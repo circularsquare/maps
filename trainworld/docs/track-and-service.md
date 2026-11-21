@@ -71,8 +71,8 @@ Full design, numbers and sources: `notes/T-008.md`.
   circle (centre and radius, `TrackApi::route_arc`) and an edit the segment's end node (`route_end`)
   to chain from. Segment ends are plain joints. **Quad drawn through points** (T-423): a segment
   ending on open ground leaves each pair its own loose end, the express pair's 8 m to its side; a
-  segment from a loose quad end (the other pair's end within 4-12 m beside it, level with it and
-  facing the same way) carries both pairs on with no swing-out or junction (T-3261: a route through corners
+  segment from a loose quad end (a loose end of the other slot of its bundle within 15 m at the same level, the
+  nearest, T-3949) carries both pairs on with no swing-out or junction (T-3261: a route through corners
   from the real-network or road snap too, each corner concentric, and ending apart on open ground): the drawn pair from the
   end clicked is the tangent arc, the other pair from the end beside it, on whichever side that
   is, concentric (so a curve on the inside needs 58 m on the drawn pair). A first segment from a
@@ -331,7 +331,17 @@ Full design, numbers and sources: `notes/T-008.md`.
   any track: quad costs two double tracks, plus junctions at ends on existing track. Drawn through
   points, the pairs end apart instead (above). A station placed on quad track (on track or on a
   node) goes on the pair clicked only (T-1687); a second click on the other pair adds its station
-  there. A station placed level with one on the pair beside (`twin_at`; its node within half that
+  there. **The two pairs are one bundle** (T-3949, `EdgeData::bundle`: an id and a slot per piece, the drawn
+  pair in one slot and the express pair in the other; a split keeps it on both halves, a joined piece takes its
+  first part's; saved in `LBN1`): drawing quad puts every piece of the stroke in one, carrying on the bundle of
+  the loose quad end it starts or ends at, and doubling up puts the run and its new pair in one (below). The
+  pair beside a point of quad track is the nearest piece of the bundle's other slot within 15 m of it
+  (`TrackApi::pair_beside`), never found by geometry alone. Track drawn beside track (12 m, below) shares a
+  bundle with the pieces of the run it lies along, in the other slot (the bundle they are in, else a new one). A save
+  from before bundles finds them once on load by the rule they replaced (`legacy::find_bundles`):
+  a piece and the nearest other piece parallel to it (sine of the angle at most 0.03) 4-15 m off at its middle
+  are one bundle in other slots, and such pieces meeting at a joint or station are one in the same slot; crossovers
+  are in none. A station placed level with one on the pair beside (`pair_beside`; its node within half that
   platform of the spot beside) takes that station's name, so the two are one complex with one label.
   A line with such a station beside every stop can run its trains on both pairs (6.3 "Both pairs of quad
   track", T-3333).
@@ -443,7 +453,7 @@ Full design, numbers and sources: `notes/T-008.md`.
   built, becomes quad with one undoable edit that adds the express pair as blueprint (built track
   too: Construct pays for the pair as for any blueprint). It covers the run the selected piece is
   on: through plain joints and stations into more double track, stopping each way at a junction,
-  a track end, single track, a crossover or track that has a pair beside it already, and short of
+  a track end, single track, a crossover or track that has a pair of its bundle beside its middle already, and short of
   a piece with a curve the pair cannot follow (under 25 m beside it, quad's rule above; T-1678),
   where the pair has its own loose end; the selected piece having one is refused
   (`RadiusTooSmall`). The pair runs 8 m to the left of the selected piece's direction, or to the
@@ -453,7 +463,8 @@ Full design, numbers and sources: `notes/T-008.md`.
   stations of its own (T-1689): the player clicks stations onto it where wanted (T-1687), and no
   crossover goes in (above). At a junction end the pair swings in to meet the junction (the T-255 taper), so lines
   can change pairs there; at any other end it has its own loose end beside the drawn pair's, or
-  carries on from a loose end of the pair beside that is there already (quad drawn earlier). The pair
+  carries on from a loose end of the pair beside that is there already (quad drawn earlier). The run and the
+  pair are one bundle, the bundle of such a loose end's pair where there is one, else a new one (T-3949). The pair
   has the piece's own track type (T-3166): high-speed track doubles up into high-speed quad, tram track
   into tram quad (street tram's pair is off-street tram track, with no street-running price, as quad tram
   drawn by hand), and a run stops where the type changes, as at single track. Refused on single track
@@ -465,7 +476,8 @@ Full design, numbers and sources: `notes/T-008.md`.
   next `preview_route` or `add_route` only): a route with no PIs whose end is open ground beside the
   run of track through `to_edge` (walked through plain joints and stations as doubling up walks, any
   track count, at most 400 pieces) ends on the line 12 m (`BESIDE_SPACING`, T-1895) from that run
-  and runs along it: `express_verts` on the run's track as fitted, cut where the route starts and
+  and runs along it, sharing a bundle with the run's pieces between where it starts and ends (T-3949, "Quad
+  track" above): `express_verts` on the run's track as fitted, cut where the route starts and
   ends (inside a curve, a corner where the tangents at the cut part's ends cross, with the curve's
   radius), every corner concentric, with T-1678's easing of inside corners. Distances and sides
   are taken from the fitted track, curves and all. The line is on the start's side, so the route

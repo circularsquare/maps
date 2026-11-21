@@ -587,6 +587,9 @@ export interface ClockEdge {
   limit: number;
   /** T-3893: the ramp length per level its ramps aim for, m (`TrackApi::edge_ramps`); 0 the default */
   ramp: number;
+  /** T-3949: the bundle it is in (`TrackApi::edge_bundles`), 0 none; its slot there */
+  bundle: number;
+  slot: number;
   levelMin: number;
   levelMax: number;
 }

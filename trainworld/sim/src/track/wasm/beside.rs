@@ -19,8 +19,8 @@ impl TrackApi {
     /// start's distance from it (at most half the way to the end). The end moves onto the line.
     /// Distances and sides are taken from the track as fitted, curves and all, and the line is cut
     /// where the start and end are, inside a curve too. None if an end is on track, or every way
-    /// onto the line would cross the track.
-    pub(super) fn beside_ends(&self, ends: &[f64], eb: u32) -> Option<(Vec<f64>, Vec<f64>, bool, Vec<u32>)> {
+    /// onto the line would cross the track. Last, the run's pieces along the stretch the route is beside.
+    pub(super) fn beside_ends(&self, ends: &[f64], eb: u32) -> Option<(Vec<f64>, Vec<f64>, bool, Vec<u32>, Vec<u32>)> {
         let net = &self.w.net;
         let at = |c: &[f64]| -> Option<(f64, f64, bool)> {
             match c[0] as i32 {
@@ -112,7 +112,13 @@ impl TrackApi {
         // at the end's level throughout: the track's own ramps are not copied (T-1722), the route
         // ramps over what it crosses by itself
         let pis = ex[lo..ex.len() - 1].iter().flat_map(|p| [p.x, p.y, p.radius, ends[9]]).collect();
-        Some((e, pis, on_line, run))
+        // T-3949: the run's pieces along the stretch the route is beside, which it shares a bundle with
+        let at = |n: u32| geom::project(&f.pieces, net.node_x[n as usize], net.node_y[n as usize]).0;
+        let along = run.iter().copied().filter(|&p| {
+            let (sa, sb) = (at(net.edge_a[p as usize]), at(net.edge_b[p as usize]));
+            sa.max(sb) > pa.0 && sa.min(sb) < pb.0
+        }).collect();
+        Some((e, pis, on_line, run, along))
     }
 
     /// The run of track through piece `ea`, through plain joints and stations, as one vertex list

@@ -85,6 +85,34 @@ impl TrackApi {
         Ok(if flying { self.with_flyovers(r, tracks) } else { r })
     }
 
+    /// T-3949: track drawn beside track shares a bundle with the run's pieces it lies along (`beside_ends`): the bundle
+    /// one of them is in, else a new one, the route in another slot. Those pieces of no bundle join it, unless the
+    /// route's own edit changes them (a start on the run splits one).
+    fn beside_bundle(&mut self, op: Op, along: &[u32]) -> Op {
+        let Op::Batch(mut ops) = op else { return op };
+        fn touches(ops: &[Op], e: u32) -> bool {
+            ops.iter().any(|o| match o {
+                Op::Edge { id, .. } | Op::DeleteEdge { id } => *id == e,
+                Op::Split { edge, new_edge, .. } => *edge == e || *new_edge == e,
+                Op::Batch(inner) => touches(inner, e),
+                _ => false,
+            })
+        }
+        let had = along.iter().map(|&e| self.w.net.edge_bundle[e as usize]).find(|b| b.is_some());
+        let run = had.unwrap_or_else(|| Bundle { id: self.w.net.new_bundle(), slot: 0 });
+        let pieces = self.route_pieces.clone();
+        put_in_bundle(&mut ops, &pieces, Bundle { id: run.id, slot: 1 - run.slot.min(1) });
+        for &e in along {
+            if touches(&ops, e) {
+                continue;
+            }
+            if let Some(d) = self.w.net.edge_data(e).filter(|d| !d.bundle.is_some()) {
+                ops.push(Op::Edge { id: e, data: Some(EdgeData { bundle: run, ..d }) });
+            }
+        }
+        Op::Batch(ops)
+    }
+
     /// The route's last end is an existing bare track end (T-3713); its start is the player's own pick of that end.
     fn route_end_bare(&self, ends: &[f64]) -> bool {
         matches!(end_from(&ends[5..10]), End::Node(n) if bare_end(&self.w.net, n))
@@ -92,7 +120,7 @@ impl TrackApi {
 
     fn route_op_plain(&mut self, ends: &[f64], pis: &[f64], tracks: u8) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
         if let Some(eb) = self.route_beside.take() {
-            if let Some((b_ends, b_pis, on_line, run)) = pis.is_empty().then(|| self.beside_ends(ends, eb)).flatten() {
+            if let Some((b_ends, b_pis, on_line, run, along)) = pis.is_empty().then(|| self.beside_ends(ends, eb)).flatten() {
                 // a start on the line leaves along it; one coming in keeps its lead-in
                 self.beside_on = on_line;
                 let r = self.route_op_ramped(&b_ends, &b_pis, tracks);
@@ -110,7 +138,8 @@ impl TrackApi {
                         let (nn, ne) = (nn.clone(), ne.clone());
                         self.release(&nn, &ne);
                     }
-                    _ => return r,
+                    _ if tracks == 4 => return r,
+                    _ => return r.map(|(op, verts, nn, ne)| (self.beside_bundle(op, &along), verts, nn, ne)),
                 }
             }
         }
@@ -210,10 +239,23 @@ impl TrackApi {
         // T-3261: a snapped route (the real network's, the roads') through its corners too: both pairs carry on
         // side by side from a loose quad end and end apart on open ground, as drawn through points
         let carry = quad && self.route_tangent;
-        let beside_a = if carry { quad_beside(&self.w.net, ra.node) } else { None };
+        let beside_a = if carry { bundle_end_beside(&self.w.net, ra.node) } else { None };
         let side = beside_a.map_or(1.0, |b| b.1);
-        let mut beside_b = if carry { quad_beside(&self.w.net, rb.node).filter(|b| b.1 == -side) } else { None };
+        let mut beside_b = if carry { bundle_end_beside(&self.w.net, rb.node).filter(|b| b.1 == -side) } else { None };
         let mut beside_a = beside_a;
+        // T-3949: quad's two pairs are one bundle, the drawn pair's slot first; carried on from a loose quad end, the
+        // bundle that end is in, each pair in the slot of the pair it carries on
+        let slots = quad.then(|| {
+            let net = &self.w.net;
+            [(ra.node, beside_a), (rb.node, beside_b)].into_iter().find_map(|(n, b)| {
+                let (own, other) = (end_bundle(net, n), end_bundle(net, b?.0));
+                (own.is_some() && own.id == other.id && own.slot != other.slot).then_some([own, other])
+            })
+        });
+        let slots = slots.map(|s| s.unwrap_or_else(|| {
+            let id = self.w.net.new_bundle();
+            [Bundle { id, slot: 0 }, Bundle { id, slot: 1 }]
+        }));
         // a dead-end station keeps its platform where it is (T-1667); on quad, its twin too. `own`
         // reads a moved twin end's position from `was`, its node not being in the network yet.
         let mut was = vec![];
@@ -407,7 +449,12 @@ impl TrackApi {
             };
             let pair = if kind == TrackKind::StreetTram { TrackKind::Tram } else { kind };
             let pieces: Vec<_> = pieces.into_iter().map(|p| (p, pair)).collect();
+            let first_express = new_edges.len();
             self.push_pieces(&pieces, own_a.map_or(ra.node, |o| o.0), own_b.map_or(rb.node, |o| o.0), tracks, &mut ops, &mut new_nodes, &mut new_edges);
+            if let Some([drawn, beside]) = slots {
+                put_in_bundle(&mut ops, &new_edges[first_piece..first_express], drawn);
+                put_in_bundle(&mut ops, &new_edges[first_express..], beside);
+            }
             express = ex_bridged.unwrap_or(ex);
         }
         self.route_junctions.clear();
@@ -966,7 +1013,7 @@ impl TrackApi {
             };
             let edge = self.w.net.alloc_edge();
             edges.push(edge);
-            ops.push(Op::Edge { id: edge, data: Some(EdgeData { a: from, b: to, tracks, pis: p[1..p.len() - 1].to_vec(), built: false, off: false, thru: vec![], crossover: false, kind, sep: false, day: 0, oneway: 0, join: [0; 2], limit: 0, ramp: stored_ramp(self.route_ramp_m, kind) }) });
+            ops.push(Op::Edge { id: edge, data: Some(EdgeData { a: from, b: to, tracks, pis: p[1..p.len() - 1].to_vec(), built: false, off: false, thru: vec![], crossover: false, kind, sep: false, day: 0, oneway: 0, join: [0; 2], limit: 0, ramp: stored_ramp(self.route_ramp_m, kind), bundle: Default::default() }) });
             from = to;
         }
     }
@@ -1063,7 +1110,7 @@ impl TrackApi {
 
     /// The station on the pair beside edge `e` (quad track) whose platform is level with chainage `s`.
     fn station_beside(&self, e: u32, s: f64) -> Option<u32> {
-        let (f, fs) = self.twin_at(e, s)?;
+        let (f, fs) = self.pair_beside(e, s)?;
         let net = &self.w.net;
         if f == u32::MAX {
             return net.is_station(fs as u32).then_some(fs as u32);
@@ -1303,29 +1350,11 @@ impl TrackApi {
         a != b && net.node_ports[n as usize].n == 1 && net.node_platform[n as usize] == 0
     }
 
-    /// The track beside edge `e` at chainage `s` on quad track (T-255): another edge running
-    /// parallel at about `QUAD_SPACING` (or the wider `BESIDE_SPACING` of track drawn beside, T-1895),
-    /// and the chainage on it level with `s`.
-    pub(super) fn twin_at(&self, e: u32, s: f64) -> Option<(u32, f64)> {
+    /// The track beside edge `e` at chainage `s` (T-255, T-3949): `piece_beside`, or the node of that piece level with
+    /// `s` where it ends there.
+    pub(super) fn pair_beside(&self, e: u32, s: f64) -> Option<(u32, f64)> {
         let net = &self.w.net;
-        let (x, y, th) = geom::pos_at(net.edge_pieces(e), s);
-        let k = net.k_at(y);
-        let mut best: Option<(u32, f64, f64)> = None;
-        for f in 0..net.edge_count() as u32 {
-            if f == e || !net.edge_ok(f) {
-                continue;
-            }
-            let (sf, dist) = net.project(f, x, y);
-            if !(QUAD_SPACING * 0.5 * k..=beside::BESIDE_SPACING * 1.25 * k).contains(&dist) {
-                continue;
-            }
-            let thf = geom::pos_at(net.edge_pieces(f), sf).2;
-            if (th - thf).sin().abs() > 0.03 || best.is_some_and(|b| b.2 <= dist) {
-                continue;
-            }
-            best = Some((f, sf, dist));
-        }
-        let (f, sf, _) = best?;
+        let (f, sf) = piece_beside(net, e, s)?;
         // level with a loose end or a joint of the pair beside (quad drawn through points, T-423):
         // the twin goes on that node, as a split needs room from it
         let len = net.edge_len[f as usize];

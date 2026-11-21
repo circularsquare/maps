@@ -82,6 +82,10 @@ impl Network {
             edge_join: vec![],
             edge_limit: vec![],
             edge_ramp: vec![],
+            edge_bundle: vec![],
+            bundle_members: Default::default(),
+            next_bundle: 1,
+            bundles_known: true,
             edge_infer: vec![],
             edge_len: vec![],
             edge_pieces: vec![],
@@ -403,6 +407,7 @@ impl Network {
         self.edge_join.push([0; 2]);
         self.edge_limit.push(0);
         self.edge_ramp.push(0);
+        self.edge_bundle.push(Bundle::NONE);
         self.edge_infer.push(0);
         self.edge_len.push(0.0);
         self.edge_pieces.push(Span::default());
@@ -490,8 +495,40 @@ impl Network {
     pub fn edge_data(&self, e: u32) -> Option<EdgeData> {
         self.edge_ok(e).then(|| {
             let i = e as usize;
-            EdgeData { a: self.edge_a[i], b: self.edge_b[i], tracks: self.edge_tracks[i], pis: self.pis.get(self.edge_pis[i]).to_vec(), built: self.edge_built[i], off: self.edge_off[i], thru: self.edge_thru[i].clone(), crossover: self.edge_crossover[i], kind: self.edge_kind[i], sep: self.edge_sep[i], day: self.edge_day[i], oneway: self.edge_oneway[i], join: self.edge_join[i], limit: self.edge_limit[i], ramp: self.edge_ramp[i] }
+            EdgeData { a: self.edge_a[i], b: self.edge_b[i], tracks: self.edge_tracks[i], pis: self.pis.get(self.edge_pis[i]).to_vec(), built: self.edge_built[i], off: self.edge_off[i], thru: self.edge_thru[i].clone(), crossover: self.edge_crossover[i], kind: self.edge_kind[i], sep: self.edge_sep[i], day: self.edge_day[i], oneway: self.edge_oneway[i], join: self.edge_join[i], limit: self.edge_limit[i], ramp: self.edge_ramp[i], bundle: self.edge_bundle[i] }
         })
+    }
+
+    /// T-3949: a new bundle's id.
+    pub fn new_bundle(&mut self) -> u32 {
+        self.next_bundle += 1;
+        self.next_bundle - 1
+    }
+
+    /// T-3949: put piece `e` in bundle `b` (or none), keeping `bundle_members`; nothing derived changes.
+    pub(crate) fn set_bundle_of(&mut self, e: u32, b: Bundle) {
+        let i = e as usize;
+        let old = self.edge_bundle[i];
+        if old.is_some() {
+            if let Some(m) = self.bundle_members.get_mut(&old.id) {
+                m.retain(|&x| x != e);
+                if m.is_empty() {
+                    self.bundle_members.remove(&old.id);
+                }
+            }
+        }
+        self.edge_bundle[i] = b;
+        if b.is_some() {
+            self.bundle_members.entry(b.id).or_default().push(e);
+            self.next_bundle = self.next_bundle.max(b.id + 1);
+        }
+    }
+
+    /// T-3949: the live pieces of `e`'s bundle in another slot than its own.
+    pub fn across(&self, e: u32) -> impl Iterator<Item = u32> + '_ {
+        let b = self.edge_bundle.get(e as usize).copied().unwrap_or_default();
+        let m: &[u32] = if b.is_some() { self.bundle_members.get(&b.id).map_or(&[], |v| v.as_slice()) } else { &[] };
+        m.iter().copied().filter(move |&f| self.edge_bundle[f as usize].slot != b.slot)
     }
     pub fn line_data(&self, l: u32) -> Option<LineData> {
         self.line_ok(l).then(|| {

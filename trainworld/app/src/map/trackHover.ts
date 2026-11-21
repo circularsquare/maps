@@ -38,7 +38,6 @@ import { loadText } from "../game/today";
 import { t, tNumber, tRich, type MessageKey } from "../i18n";
 import type { ComponentChild } from "preact";
 import { chip, kids, elevationFact, factRow, lineBullet, lineBullets, speedFact, trackCountIcon, trainSpeedFact } from "./trackTagRows";
-import { quadTwin } from "./quadTwin";
 import { stretchLoad, tripsLanded } from "./stretchLoad";
 import { crowdColour, profitColour } from "../game/palette";
 import { floorAt } from "./buildingFloors";
@@ -229,10 +228,10 @@ export function trackTip(ov: Overlay, px: number, py: number, zoom = 12, out?: {
     if (out) out.hot = { line: L.colour[i] };
     // T-473: the track under the line says its elevation and speed too; T-2387: the other lines on it
     // are left out, as they read as part of the hovered line
-    return [...lineTip(n, w, demandView.peek(), d.trackColour === "traffic", i, ov.renderer.fullStretch(L.colour[i], L.stretch ? L.stretch[i] : -1)), ...trackFacts(ov, L.edge[i], px, py, slop, countIcon(n, w, L.edge[i]))];
+    return [...lineTip(n, w, demandView.peek(), d.trackColour === "traffic", i, ov.renderer.fullStretch(L.colour[i], L.stretch ? L.stretch[i] : -1)), ...trackFacts(ov, L.edge[i], px, py, slop, countIcon(w, L.edge[i]))];
   }
   if (hit.kind !== "track") return null;
-  const facts = trackFacts(ov, hit.edge, px, py, slop, countIcon(n, w, hit.edge));
+  const facts = trackFacts(ov, hit.edge, px, py, slop, countIcon(w, hit.edge));
   if (!facts.length) return null;
   if (out) out.hot = { edge: hit.edge };
   // T-473: always the elevation, speed and lines on it, whatever the track display; no lines row
@@ -245,12 +244,13 @@ export function trackTip(ov: Overlay, px: number, py: number, zoom = 12, out?: {
   return !w && lineOnEdge(n, hit.edge) ? [...facts, t("trackHover.lineRuns")] : [...money, ...facts];
 }
 
-/** T-3727: the track count's icon in the track type's colour, for the front of the elevation row (quad where a twin
- * pair runs beside the edge, quadTwin.ts); none on a crossover or without the save. */
-function countIcon(n: NetworkBuffers, w: WorldView | null, edge: number): SVGSVGElement | null {
+/** T-3727: the track count's icon in the track type's colour, for the front of the elevation row (4 where another slot
+ * of the edge's bundle is double track, T-3949); none on a crossover or without the save. */
+function countIcon(w: WorldView | null, edge: number): SVGSVGElement | null {
   const e = w?.edges.find((x) => x.id === edge);
   if (!e || e.crossover) return null;
-  const count = e.tracks === 1 ? 1 : quadTwin(n, w!.edges, edge) >= 0 ? 4 : 2;
+  const quad = e.tracks === 2 && !!e.bundle && w!.edges.some((x) => x.bundle === e.bundle && x.slot !== e.slot && x.tracks === 2);
+  const count = e.tracks === 1 ? 1 : quad ? 4 : 2;
   return trackCountIcon(e.kind ? "tram" : e.hsr ? "hsr" : "rail", count);
 }
 

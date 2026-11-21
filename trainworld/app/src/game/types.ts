@@ -144,6 +144,9 @@ export interface TrackEdge {
   limit?: number;
   /** T-3893: the ramp length per level its ramps aim for, m; absent for the default. Pieces join only when equal. */
   ramp?: number;
+  /** T-3949: the bundle it is in (quad's two pairs), absent none; its slot there */
+  bundle?: number;
+  slot?: number;
   levelMin: Level;
   levelMax: Level;
   /** lines whose path uses it */

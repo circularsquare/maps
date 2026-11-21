@@ -15,7 +15,7 @@ use super::bridge;
 use super::cost::{BlockIndex, ClassGrid, GeoMask, MaskSet, NoWater, RunMask, TransformedMask, UnionMask, WaterMask, WorldWater};
 use super::frame::FrameKind;
 use super::geom::{self, design_radii, GeomIssue, Pi, Ramps};
-use super::net::{CrossKind, EdgeData, GroupLook, Issue, OuterGroup, LineData, LoopKind, Network, NodeData, StationData, Weekend, SPLIT_ROOM};
+use super::net::{CrossKind, Bundle, EdgeData, GroupLook, Issue, OuterGroup, LineData, LoopKind, Network, NodeData, StationData, Weekend, SPLIT_ROOM};
 use super::params::*;
 use super::profile;
 use super::roads::{self, RoadTile, Roads};
@@ -1686,6 +1686,10 @@ fn cut_at(verts: &[Pi], f: &geom::Fit, cuts: &[(usize, Pi)], scaled: bool) -> Ve
 /// Centre line to centre line between the two double tracks of quad track, m (T-255): 4 m between
 /// every pair of neighbouring tracks, as on the double track itself.
 pub const QUAD_SPACING: f64 = 8.0;
+/// T-3949: a point of a bundle's track has its neighbour across (`TrackApi::pair_beside`), or a loose end the other
+/// pair's beside it (`bundle_end_beside`), only this near, ground m: 1.25 x track drawn beside track's 12 m, as the
+/// geometry rule before bundles found them.
+const LEVEL_WITH_M: f64 = 15.0;
 /// How much nearer the drawn track an express curve may come where its concentric radius would
 /// be under `MIN_RADIUS` and it is widened to it instead, m (T-1678).
 const QUAD_EASE_TOL: f64 = 0.5;
@@ -1798,38 +1802,66 @@ fn express_verts(verts: &[Pi], first: usize, clicks: usize, scaled: bool, side: 
     Some((out, first_out, count))
 }
 
-/// The other pair's loose end beside track end `node` on quad track drawn through points
-/// (T-423): another track end at the same level, about `QUAD_SPACING` to one side, level with it
-/// and carrying on the same way. With the side it lies on, 1 left of that way and -1 right.
-fn quad_beside(net: &Network, node: u32) -> Option<(u32, f64)> {
-    let carry = |n: usize| -> Option<f64> {
-        let p = &net.node_ports[n];
-        (p.n == 1).then(|| if p.side[0] == 1 { net.node_heading[n] + PI } else { net.node_heading[n] })
-    };
-    if !net.node_ok(node) {
+/// The other pair's loose end beside track end `node` on quad track drawn through points (T-423, T-3949): the nearest
+/// loose end at the same level, within `LEVEL_WITH_M`, of a piece in another slot of the bundle of the piece ending at
+/// `node`. With the side it lies on, 1 left of the way on out of `node` and -1 right.
+fn bundle_end_beside(net: &Network, node: u32) -> Option<(u32, f64)> {
+    if !net.node_ok(node) || net.node_ports[node as usize].n != 1 {
         return None;
     }
     let i = node as usize;
-    let h = carry(i)?;
+    let p = &net.node_ports[i];
+    let h = if p.side[0] == 1 { net.node_heading[i] + PI } else { net.node_heading[i] };
     let (ux, uy) = (h.cos(), h.sin());
-    let k = net.k_at(net.node_y[i]);
+    let reach = LEVEL_WITH_M * net.k_at(net.node_y[i]);
     let mut best: Option<(u32, f64, f64)> = None;
-    for m in 0..net.node_count() {
-        if m == i || !net.node_ok(m as u32) || net.node_level[m] != net.node_level[i] {
-            continue;
+    for f in net.across(p.ends()[0] >> 1) {
+        for m in [net.edge_a[f as usize], net.edge_b[f as usize]] {
+            let j = m as usize;
+            if m == node || net.node_ports[j].n != 1 || net.node_level[j] != net.node_level[i] {
+                continue;
+            }
+            let (dx, dy) = (net.node_x[j] - net.node_x[i], net.node_y[j] - net.node_y[i]);
+            let d = dx.hypot(dy);
+            if d <= reach && !best.is_some_and(|b| b.2 <= d) {
+                best = Some((m, if ux * dy - uy * dx >= 0.0 { 1.0 } else { -1.0 }, d));
+            }
         }
-        let Some(hm) = carry(m) else { continue };
-        let (dx, dy) = (net.node_x[m] - net.node_x[i], net.node_y[m] - net.node_y[i]);
-        let (along, across) = (dx * ux + dy * uy, ux * dy - uy * dx);
-        if along.abs() > 2.0 * k || !(QUAD_SPACING * 0.5 * k..=QUAD_SPACING * 1.5 * k).contains(&across.abs()) || geom::wrap(hm - h).abs() > 0.03 {
-            continue;
-        }
-        if best.is_some_and(|b| b.2 <= across.abs()) {
-            continue;
-        }
-        best = Some((m as u32, across.signum(), across.abs()));
     }
     best.map(|b| (b.0, b.1))
+}
+
+/// T-3949: the piece beside edge `e` at chainage `s`: the nearest piece of another slot of `e`'s bundle, and the
+/// chainage on it level with `s`; none where that is over `LEVEL_WITH_M` off (the other pair ends short of `s`, or
+/// swings away to a junction).
+fn piece_beside(net: &Network, e: u32, s: f64) -> Option<(u32, f64)> {
+    let (x, y, _) = geom::pos_at(net.edge_pieces(e), s);
+    let reach = LEVEL_WITH_M * net.k_at(y);
+    let mut best: Option<(u32, f64, f64)> = None;
+    for f in net.across(e) {
+        let (sf, dist) = net.project(f, x, y);
+        if dist <= reach && !best.is_some_and(|b| b.2 <= dist) {
+            best = Some((f, sf, dist));
+        }
+    }
+    best.map(|b| (b.0, b.1))
+}
+
+/// T-3949: the new pieces `edges` among `ops` go in bundle `b`.
+fn put_in_bundle(ops: &mut [Op], edges: &[u32], b: Bundle) {
+    for op in ops {
+        if let Op::Edge { id, data: Some(d) } = op {
+            if edges.contains(id) {
+                d.bundle = b;
+            }
+        }
+    }
+}
+
+/// T-3949: the bundle a piece ending at loose end `node` is in, if any.
+fn end_bundle(net: &Network, node: u32) -> Bundle {
+    let p = &net.node_ports[node as usize];
+    if p.n == 1 { net.edge_bundle[(p.ends()[0] >> 1) as usize] } else { Bundle::NONE }
 }
 
 /// A track end within 2 m of (x, y), where the express pair's end beside `node` would go (T-708):
@@ -2246,7 +2278,7 @@ impl TrackApi {
         if self.w.net.edge_ok(id) && self.w.net.edge_built[id as usize] {
             return self.refuse(Issue::NoSuchEdge { edge: id });
         }
-        self.run(Op::Edge { id, data: Some(EdgeData { a, b, tracks, pis: pis_from(pis), built: false, off: false, thru: vec![], crossover: false, kind: TrackKind::Regular, sep: false, day: 0, oneway: 0, join: [0; 2], limit: 0, ramp: 0 }) })
+        self.run(Op::Edge { id, data: Some(EdgeData { a, b, tracks, pis: pis_from(pis), built: false, off: false, thru: vec![], crossover: false, kind: TrackKind::Regular, sep: false, day: 0, oneway: 0, join: [0; 2], limit: 0, ramp: 0, bundle: Default::default() }) })
     }
     pub fn set_station(&mut self, node: u32, platform: u16, name: String) -> u32 {
         self.run(Op::Station { node, data: Some(StationData { platform, name, named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None }) })
@@ -2334,6 +2366,8 @@ mod regional_water_tests;
 
 #[cfg(test)]
 mod quad_edit_tests;
+#[cfg(test)]
+mod bundle_tests;
 
 /// T-1615: routes ramp over or under track they would cross flat.
 #[cfg(test)]

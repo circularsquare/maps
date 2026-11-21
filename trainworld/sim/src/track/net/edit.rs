@@ -156,6 +156,13 @@ impl Network {
 
     pub fn set_edge(&mut self, id: u32, data: Option<EdgeData>) -> Result<Option<EdgeData>, Issue> {
         let old = self.edge_data(id);
+        // T-3949: a piece put in a bundle is otherwise as it was, so nothing is derived again
+        if let (Some(o), Some(d)) = (&old, &data) {
+            if o.bundle != d.bundle && (EdgeData { bundle: o.bundle, ..d.clone() }) == *o {
+                self.set_bundle_of(id, d.bundle);
+                return Ok(old);
+            }
+        }
         if let Some(d) = &data {
             if !self.node_ok(d.a) {
                 return Err(Issue::NoSuchNode { node: d.a });
@@ -204,6 +211,7 @@ impl Network {
                 self.edge_join[i] = if d.tracks == 1 { d.join } else { [0; 2] };
                 self.edge_limit[i] = piece_limit(d.limit, d.kind, d.crossover);
                 self.edge_ramp[i] = d.ramp;
+                self.set_bundle_of(id, d.bundle);
                 self.node_ports[d.a as usize].add(id << 1);
                 self.node_ports[d.b as usize].add(id << 1 | 1);
                 self.touch_node(d.a);
@@ -228,6 +236,7 @@ impl Network {
                 self.edge_join[i] = [0; 2];
                 self.edge_limit[i] = 0;
                 self.edge_ramp[i] = 0;
+                self.set_bundle_of(id, Bundle::NONE);
                 self.edge_infer[i] = 0;
                 self.edge_free.push(id);
             }

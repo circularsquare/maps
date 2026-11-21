@@ -329,6 +329,9 @@ impl TrackWorld {
         self.net.touch_all();
         let t = self.net.take_touch();
         self.net.derive(&t);
+        if !self.net.bundles_known {
+            super::legacy::find_bundles(&mut self.net);
+        }
         self.svc.update_all(&self.net);
         self.weekend_as_saved = self.net.rates_from_save && self.net.rest_solved;
         self.pace_in.clear();

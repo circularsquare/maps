@@ -94,10 +94,10 @@ raised per format that reaches master; sub-stages between two merges need not re
 | Stage | Format | Level |
 |---|---|---|
 | 1 (master) | TWT6. The decoder learns that any `TWT7` or later magic is a newer save (below). Must ship before the first merge of `tw/track` | 34 |
-| 2a-2b | TWT6 plus a trailing `LBN1` block: bundles over today's edges (count; per bundle its edges in slot order) | 35 |
-| 3b-3c | TWT7 body level 36: bundles, tracks, joins, spans; stations still on nodes, as a station section naming its node. 3g writes the starts in it | 36 |
-| 4a-4b | TWT7 body level 37: stations, platforms, out and back stop points (the body's one change of layout). 4f writes the starts in it | 37 |
-| 6c, 7a-7c, 9a-9b, 10, 11a-11b | TWT7; one raise per stage that writes a reserved field, a new trailing block or a new line field (run track choice, loops and passing tracks as presets, purpose, spreads, faces, tapers, exact stops) | 38 onward |
+| 2a-2b | TWT6 plus a trailing `LBN1` block: bundles over today's edges (count; per bundle its pieces' count, then per piece its edge index and slot), written whenever the bundles are known, even with none; a save without it finds them once on load (`legacy::find_bundles`). **Built in 2a (T-3949) at level 39**, after master's `LBO1` (level 38) | 39 |
+| 3b-3c | TWT7 body level 36: bundles, tracks, joins, spans; stations still on nodes, as a station section naming its node. 3g writes the starts in it | 39 (past master's at the time) |
+| 4a-4b | TWT7 body level 37: stations, platforms, out and back stop points (the body's one change of layout). 4f writes the starts in it | 40 |
+| 6c, 7a-7c, 9a-9b, 10, 11a-11b | TWT7; one raise per stage that writes a reserved field, a new trailing block or a new line field (run track choice, loops and passing tracks as presets, purpose, spreads, faces, tapers, exact stops) | 41 onward |
 
 Stage 8 needs no raise: its crossovers are plain single-track bundles any TWT7 build reads. Every later build reads
 every earlier level. The stage 3 station section is converted by stage 4's loader with the same function as TWT6
@@ -114,17 +114,18 @@ layout changes only once, at stage 4; everything later goes in reserved fields o
 Best effort, the "Older frames" pattern from architecture.md section 11: **convert on load, write the slot in the
 new format, keep the old bytes under a hidden key `old-model-<slot>`** (as `old-frame-<slot>`), so a converter
 fixed later can redo it from the original. Nothing is refused: what cannot be mapped is dropped and logged to the
-console, the rest plays. The converter lives in a load-only module (`track/legacy/`) holding today's record shapes
-and **frozen copies of `twin_at` and `way_station`**; stages 2 and 4 delete those rules from live code, and only the
-converter keeps them, with no other callers. Steps:
+console, the rest plays. The converter lives in a load-only module (`track/legacy.rs`, from 2a) holding today's
+record shapes and **frozen copies of `twin_at` and `way_station`**; stages 2 and 4 delete those rules from live code,
+and only the converter keeps them, with no other callers. Stage 2a did the first: `legacy::find_bundles` is the
+frozen twin rule, run once on a save without `LBN1` (notes/T-3949.md). Steps:
 
 1. **Edges to bundles** (3b). A double edge becomes a bundle of two, ways by running side. A single becomes a bundle
    of one; its way is `edge_way` at load (the inferred way included, after the `OLD_STATION_WAYS` pinning), since the
    new model infers nothing.
 2. **Crossovers** (3b). A T-338 crossover edge becomes a single-track bundle with a join to the track it meets at
    each end.
-3. **Quad** (2b). Pairs that frozen `twin_at` calls twins, with ends at the same nodes' neighbourhoods, become one
-   bundle of four (slots -6, -2, +2, +6). Where the pairs are not concentric end to end (one pair split where the
+3. **Quad** (3b). Pairs in one `LBN1` bundle (stage 2a: set by drawing and doubling up, or found once by the frozen
+   twin rule on an older save), with ends at the same nodes' neighbourhoods, become one bundle of four (slots -6, -2, +2, +6). Where the pairs are not concentric end to end (one pair split where the
    other is not), they stay **two bundles of two**, and their stations become one station with platforms on both.
 4. **Joins** (3b). Today's left/right join becomes a join to that track of the double. An unjoined end stays
    unjoined and connects to every track whose way matches (01's rule for old saves), so old merged ends load as they

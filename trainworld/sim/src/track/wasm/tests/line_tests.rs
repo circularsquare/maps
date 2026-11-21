@@ -81,7 +81,7 @@ fn draft_line_copy_symbol_save_and_undo() {
     let old = save::decode(&bytes[..extension]).unwrap();
     assert_eq!(old.line_symbol, ["", ""]);
     assert_eq!(old.next_line_number, 3);
-    assert!(save::decode(&bytes[..bytes.len()-1]).is_err(), "truncated known extension refused");
+    assert!(save::decode(&bytes[..save::bare_end(&bytes) - 1]).is_err(), "truncated known extension refused");
     assert_eq!(a.remove_line(id), 0);
     let reused = a.new_line_id();
     assert_eq!(a.next_line_name(), "Line 3", "creation numbering survives id reuse");

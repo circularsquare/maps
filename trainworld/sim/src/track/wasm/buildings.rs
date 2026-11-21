@@ -446,8 +446,9 @@ mod tests {
         assert!(ferries.windows(4).any(|w| w == b"LFR3") && !ferries.windows(4).any(|w| w == b"BLD1"));
         assert_eq!(a.add_building(&rect(-100.0, -25.0, 100.0, 25.0), "Hall".into()), 0, "{}", a.issue_kinds());
         let both = a.save();
-        assert_eq!(&both[..ferries.len()], &ferries[..], "BLD1 only follows what was there");
-        assert_eq!(&both[ferries.len()..ferries.len() + 4], b"BLD1");
+        let n = crate::track::save::bare_end(&ferries);
+        assert_eq!(&both[..n], &ferries[..n], "BLD1 only follows what was there");
+        assert_eq!(&both[n..n + 4], b"BLD1");
         assert_eq!(TrackApi::save_unread(&both), 0);
         let mut b = TrackApi::new(-73.985, 40.758, true);
         assert!(b.load(&both));

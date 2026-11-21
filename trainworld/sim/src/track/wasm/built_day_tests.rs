@@ -15,7 +15,7 @@ fn joint(a: &mut TrackApi, x: f64) -> u32 {
 }
 
 fn piece(a: u32, b: u32, built: bool) -> EdgeData {
-    EdgeData { a, b, tracks: 2, pis: vec![], built, off: false, thru: vec![], crossover: false, kind: TrackKind::Regular, sep: false, day: 0, oneway: 0, join: [0; 2], limit: 0, ramp: 0 }
+    EdgeData { a, b, tracks: 2, pis: vec![], built, off: false, thru: vec![], crossover: false, kind: TrackKind::Regular, sep: false, day: 0, oneway: 0, join: [0; 2], limit: 0, ramp: 0, bundle: Default::default() }
 }
 
 fn built_edge(a: &mut TrackApi, from: u32, to: u32) -> u32 {
@@ -192,7 +192,7 @@ fn a_damaged_day_block_loses_only_the_days() {
     let (a, e, _) = dated();
     let bytes = save::encode(&a.w.net);
     let at = bytes.windows(4).position(|w| w == b"LBD1").unwrap();
-    for cut in at + 4..bytes.len() {
+    for cut in at + 4..save::bare_end(&bytes) {
         let (net, unread) = save::decode_read(&bytes[..cut]).unwrap_or_else(|m| panic!("cut {cut}: {m}"));
         assert_eq!(unread, 0, "cut {cut}");
         assert_eq!(net.edge_day[e as usize], DAY_UNKNOWN, "cut {cut}");

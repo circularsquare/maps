@@ -184,6 +184,27 @@ pub struct EdgeData {
     /// tool's for its target speed, shorter where it had no room; 0 on track from before, whose
     /// ramps are 200 m with no speed limit.
     pub ramp: u16,
+    /// T-3949: the bundle this piece is laid in (`Bundle`), none for most track.
+    pub bundle: Bundle,
+}
+
+/// T-3949: tracks laid together as one record (notes/T-3444-design/01-model.md): quad's two pairs, set by drawing
+/// quad and doubling up, and track drawn beside track. Until track is its own edge (stage 3) a bundle groups today's
+/// edges, each with its slot: pieces of one slot run end to end, and a piece's neighbour across is the nearest piece
+/// of another slot of its bundle (`TrackApi::pair_beside`). Saved in `LBN1`; a save from before finds its bundles
+/// once on load (`legacy::find_bundles`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Bundle {
+    /// 0 for none; given out by `Network::new_bundle`, renumbered densely by a save.
+    pub id: u32,
+    pub slot: u8,
+}
+
+impl Bundle {
+    pub const NONE: Bundle = Bundle { id: 0, slot: 0 };
+    pub fn is_some(self) -> bool {
+        self.id != 0
+    }
 }
 
 /// The speed limit a piece of `kind` keeps when asked for `kmh` (T-3405): none on a crossover, for 0,
@@ -683,6 +704,16 @@ pub struct Network {
     pub edge_limit: Vec<u16>,
     /// T-3027: `EdgeData::ramp`.
     pub edge_ramp: Vec<u16>,
+    /// T-3949: `EdgeData::bundle`.
+    pub edge_bundle: Vec<Bundle>,
+    /// Derived with `edge_bundle`: each bundle's live pieces.
+    pub(crate) bundle_members: std::collections::HashMap<u32, Vec<u32>>,
+    /// The next id `new_bundle` gives out.
+    pub(crate) next_bundle: u32,
+    /// T-3949: the pieces' bundles are the player's, as drawn and saved (`LBN1`). False for a network decoded from a
+    /// save from before bundles until its load finds them (`legacy::find_bundles`), and for one a tool builds
+    /// (`realsave`), whose save then carries no `LBN1`, so its load finds them too.
+    pub bundles_known: bool,
     /// Derived (T-3137): the way single track's run takes by itself (`lanes.rs` `derive_ways`): 0
     /// both, 1 a to b, 2 b to a.
     pub edge_infer: Vec<u8>,

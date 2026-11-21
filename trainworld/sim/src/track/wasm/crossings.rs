@@ -42,6 +42,19 @@ impl TrackApi {
         cost
     }
 
+    /// T-3949: the pieces in a bundle, as threes: edge, bundle id, slot. Read with every state, so no geometry: the
+    /// track hover counts 4 tracks where another slot of the bundle has double track.
+    pub fn edge_bundles(&self) -> Vec<u32> {
+        let net = &self.w.net;
+        (0..net.edge_count() as u32)
+            .filter(|&e| net.edge_ok(e) && net.edge_bundle[e as usize].is_some())
+            .flat_map(|e| {
+                let b = net.edge_bundle[e as usize];
+                [e, b.id, b.slot as u32]
+            })
+            .collect()
+    }
+
     /// The double-up edit on the left of the piece's own direction, else on its right where the
     /// left is refused; the left's problems when both are.
     ///
@@ -101,7 +114,8 @@ impl TrackApi {
             return Err(Issue::Tracks { edge });
         }
         let kind = pair_kind(net.edge_kind[edge as usize]);
-        let doubled = |e: u32| self.twin_at(e, net.edge_len[e as usize] / 2.0).is_some();
+        // T-3949: a pair in its bundle beside its middle
+        let doubled = |e: u32| self.pair_beside(e, net.edge_len[e as usize] / 2.0).is_some();
         if doubled(edge) {
             return Err(Issue::Alongside { edge });
         }
@@ -178,6 +192,20 @@ impl TrackApi {
             ops.push(Op::Node { id: m, data: Some(NodeData { x, y, level: self.w.net.node_level[ni], flying: false }) });
             beside.push(Some((m, x, y)));
         }
+        // T-3949: the run and its new pair are one bundle; carrying on a loose pair beside an end, that pair's
+        let met = [beside[0], beside[last]].into_iter().flatten().map(|o| end_bundle(&self.w.net, o.0)).find(|b| b.is_some());
+        let pair = match met {
+            Some(b) => [Bundle { id: b.id, slot: 1 - b.slot.min(1) }, b],
+            None => {
+                let id = self.w.net.new_bundle();
+                [Bundle { id, slot: 0 }, Bundle { id, slot: 1 }]
+            }
+        };
+        for &(e, _) in run {
+            if let Some(d) = self.w.net.edge_data(e).filter(|d| d.bundle != pair[0]) {
+                ops.push(Op::Edge { id: e, data: Some(EdgeData { bundle: pair[0], ..d }) });
+            }
+        }
         for (i, verts) in shapes.iter().enumerate() {
             let (a, b) = (beside[i], beside[i + 1]);
             let Some((ex, _, _)) = express_verts(verts, 1, verts.len() - 2, scaled, side, a.map(|o| (o.1, o.2)), b.map(|o| (o.1, o.2))) else {
@@ -190,7 +218,7 @@ impl TrackApi {
             let id = self.w.net.alloc_edge();
             ne.push(id);
             let (na, nb) = (a.map_or(nodes[i], |o| o.0), b.map_or(nodes[i + 1], |o| o.0));
-            ops.push(Op::Edge { id, data: Some(EdgeData { a: na, b: nb, tracks: 2, pis: ex[1..ex.len() - 1].to_vec(), built: false, off: false, thru: vec![], crossover: false, kind: pair_kind(self.w.net.edge_kind[run[i].0 as usize]), sep: false, day: 0, oneway: 0, join: [0; 2], limit: 0, ramp: 0 }) });
+            ops.push(Op::Edge { id, data: Some(EdgeData { a: na, b: nb, tracks: 2, pis: ex[1..ex.len() - 1].to_vec(), built: false, off: false, thru: vec![], crossover: false, kind: pair_kind(self.w.net.edge_kind[run[i].0 as usize]), sep: false, day: 0, oneway: 0, join: [0; 2], limit: 0, ramp: 0, bundle: pair[1] }) });
         }
         Ok((Op::Batch(ops), nn, ne))
     }
@@ -371,7 +399,7 @@ impl TrackApi {
             ];
             let id = self.w.net.alloc_edge();
             new_edges.push(id);
-            ops.push(Op::Edge { id, data: Some(EdgeData { a: nodes[p], b: nodes[q], tracks, pis: pis.clone(), built: false, off: false, thru: vec![], crossover: true, kind, sep: false, day: 0, oneway: 0, join: [0; 2], limit: 0, ramp: 0 }) });
+            ops.push(Op::Edge { id, data: Some(EdgeData { a: nodes[p], b: nodes[q], tracks, pis: pis.clone(), built: false, off: false, thru: vec![], crossover: true, kind, sep: false, day: 0, oneway: 0, join: [0; 2], limit: 0, ramp: 0, bundle: Default::default() }) });
             let mut v = vec![Pi::new(px, py, 0.0, pl)];
             v.extend(pis);
             v.push(Pi::new(qx, qy, 0.0, ql));

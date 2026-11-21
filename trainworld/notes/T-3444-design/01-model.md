@@ -318,13 +318,13 @@ code (so the two models never live side by side for long). Stage numbers are par
 
 | Today (file) | What it does | Replaced by | Deleted in stage |
 |---|---|---|---|
-| `twin_at` (wasm/draw.rs) | finds the pair beside, 4-15 m, scans every edge | bundle slots | 2 |
+| `twin_at` (wasm/draw.rs) | finds the pair beside, 4-15 m, scans every edge | bundle slots | 2 (done, T-3949: `pair_beside`) |
 | `station_beside` / `on_track_beside` (twin.rs) | station on the other pair, 4-16 m | stations hold all their platforms; picks stored at the click | 4 |
-| `quad_beside` (wasm.rs) | the other pair's loose end, 4-12 m | the bundle's end node | 2 |
+| `quad_beside` (wasm.rs) | the other pair's loose end, 4-12 m | the bundle's end node | 2 (done: `bundle_end_beside`, its other slot's loose end) |
 | `add_crossover` and its 6-15 m search (wasm/crossings.rs) | builds a crossover between parallel edges | crossovers are single track drawn with the track tool | 8 |
-| `quadPairs.ts` | "Quad" tag, 8 ± 3 m | bundle track count | 2 |
+| `quadPairs.ts` | "Quad" tag, 8 ± 3 m | bundle track count | 2 (done: `edge_bundles`) |
 | `orderOverlapping` (stationSnap.ts) | which pair gets the station | pointer picks tracks of one bundle | 4 |
-| doubling up's `Alongside` (wasm/crossings.rs) | refuses a pair beside | Select bar 4 adds slots to the bundle | 2 |
+| doubling up's `Alongside` (wasm/crossings.rs) | refuses a pair beside | Select bar 4 adds slots to the bundle | 2 (2a: refused from the bundle; Double up itself goes in 2b) |
 | `besideSamples` / corridors (corridors.ts) | parallel edges within 20 m for line ribbons | lines on a track are known from paths; ribbons per track | 5 |
 | the complex rule written twice (twin.rs, game/complexes.ts) | complexes | one copy, in the sim, sent to the app | 4 |
 | `legShifts` / `shiftedEnds` (network.ts) | draws a single end on the joined track | each track drawn at its own offset | 3 |

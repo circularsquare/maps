@@ -47,6 +47,7 @@ pub mod ferry;
 pub mod frame;
 pub mod geom;
 pub mod lanes;
+pub mod legacy;
 pub mod localtime;
 pub mod names;
 pub mod net;
