@@ -373,8 +373,9 @@ const CYCLE_PX = 6;
 /** `chooseShared`: a click (not a hover). Where several lines are under the pointer it picks the
  * nearest, the larger by `size` (line number, segment) within 2 px, and a click with one of them
  * selected picks the next; after the last, the track, whose inspector lists them all (T-1907, which
- * replaced T-654's track first). */
-export function pick(ov: Overlay, px: number, py: number, trainsShown: boolean, current: Selection = null, chooseShared = false, size?: (num: number, seg: number) => number): Selection {
+ * replaced T-654's track first). `narrows`: whether a click on track under the pointer narrows the pick there (T-3950,
+ * `map/trackPick.ts` `narrowsAt`), so a line on it is not picked yet. */
+export function pick(ov: Overlay, px: number, py: number, trainsShown: boolean, current: Selection = null, chooseShared = false, size?: (num: number, seg: number) => number, narrows?: (edge: number) => boolean): Selection {
   const n = ov.renderer.net;
   if (!n || !ov.camMatrix) return null;
   const best = SLOP_PX * SLOP_PX + 1;
@@ -458,6 +459,12 @@ export function pick(ov: Overlay, px: number, py: number, trainsShown: boolean, 
   }
   if (li < 0 && ov.renderer.slotPx) [li] = topSeg(ov, n.lines.seg, n.lines.count, px, py, slop, B, bandPx, undefined, wide, widePx);
   const lineHit = li >= 0 ? String(n.lines.colour[li]) : null;
+  // T-3950: 4 tracks picked whole under a line: a click on them again is the second click on track, which narrows the
+  // pick to the double under the pointer (main.ts), before the line is picked again
+  if (lineHit && chooseShared && narrows && current?.kind === "track") {
+    const [ti] = topSeg(ov, n.track.seg, n.track.count, px, py, slop);
+    if (ti >= 0 && narrows(n.track.edge[ti])) return { kind: "track", edge: n.track.edge[ti] };
+  }
   if (lineHit && chooseShared) {
     // a click by the last one, with one of its lines or its track selected, goes on round its order
     const back = cycle && cycle.net === n ? ov.toScreen(cycle.x, cycle.y) : null;

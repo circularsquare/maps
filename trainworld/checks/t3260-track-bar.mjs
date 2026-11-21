@@ -53,7 +53,7 @@ try {
   s = await state();
   check(s.type === 'tram' && s.single, 'A: Tram: single tram', JSON.stringify(s));
   await type('Regular').click();
-  await btn('Quad track').click();
+  await btn('4 tracks').click();
   await type('High speed').click();
   s = await state();
   check(s.type === 'hsr' && s.quad, 'A: Quad then High speed: high-speed quad', JSON.stringify(s));

@@ -80,12 +80,12 @@ export function elevationFact(level: number, ...also: number[]): HTMLSpanElement
 /** The track count buttons' icons (ui/widgets.tsx `Icon.tracks1/2/4`), seen through a 16-unit window at 16 px so
  * their 2-unit strokes land on whole pixels. */
 const TRACK_COUNT_PATHS = { 1: "M10 3v14", 2: "M6 3v14M14 3v14", 4: "M4 3v14M8 3v14M12 3v14M16 3v14" } as const;
-const TRACK_COUNT_NAMES = { 1: "toolBar.singleTrack", 2: "toolBar.doubleTrack", 4: "toolBar.quadTrack" } as const;
+const TRACK_COUNT_NAMES = { 1: () => t("toolBar.singleTrack"), 2: () => t("toolBar.doubleTrack"), 4: () => t("toolBar.moreTracks", { count: 4 }) } as const;
 
 /** T-3714: a track count as the count button's icon, in the track type's colour; by default what the track tool
  * builds. */
 export function trackCountIcon(mode: BuildKind = buildMode(true).mode, count: 1 | 2 | 4 = buildMode(true).count): SVGSVGElement {
-  const svg = icon(TRACK_COUNT_PATHS[count], t(TRACK_COUNT_NAMES[count]));
+  const svg = icon(TRACK_COUNT_PATHS[count], TRACK_COUNT_NAMES[count]());
   svg.setAttribute("viewBox", "2 2 16 16");
   svg.classList.add("tracks");
   svg.style.color = TRACK_TYPE_COLOURS[mode];

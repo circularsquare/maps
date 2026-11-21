@@ -35,6 +35,7 @@ import type { PreviewAnswer } from "../workers/clockClient";
 import { MARKS_ZOOM, NODE_HIT_PX } from "./dragHandles";
 import { marksLayer, onScreen, placeAt } from "./screenPlace";
 import { hidden, onBlueprintsHidden } from "./visibility";
+import { clickTracks, pickAt } from "./trackPick";
 import { curveLabels, CurveLabelPool } from "./trackTagRows";
 
 /** A click, not a drag: the pointer moved less than this (px). */
@@ -325,7 +326,7 @@ export class BlueprintBox {
     if (h && e.type === "pointerup") {
       this.dropHold();
       const [x, y] = this.point(e);
-      const hit = this.under(x, y);
+      const hit = this.whole(this.under(x, y), x, y);
       if (hit.edges.length || hit.stations.length) this.toggle(hit);
       return true;
     }
@@ -456,10 +457,16 @@ export class BlueprintBox {
       return;
     }
     if (!d.add) {
-      bpPicked.value = hit;
+      // T-3950: track by the shared rule, whole there; a second click on the whole pick narrows it
+      bpPicked.value = hit.edges.length ? onlyOneKind({ edges: clickTracks(bpPicked.peek().edges, hit.edges[0], this.overlay.screenToLocal(x, y)), stations: [] }) : hit;
       return;
     }
-    this.shiftAdd(hit);
+    this.shiftAdd(this.whole(hit, x, y));
+  }
+
+  /** T-3950: a hit on track as the shared rule picks it whole at (x, y) px, the piece hit first. */
+  private whole(hit: BpPicked, x: number, y: number): BpPicked {
+    return hit.edges.length ? { ...hit, edges: pickAt(hit.edges[0], this.overlay.screenToLocal(x, y)) } : hit;
   }
 
   /** T-1680: Shift+click on track adds the shortest way there from the pick; on a picked piece or a station it
@@ -467,7 +474,7 @@ export class BlueprintBox {
   private shiftAdd(hit: BpPicked) {
     const cur = bpPicked.peek();
     if (hit.edges.length && !cur.edges.includes(hit.edges[0])) {
-      bpPicked.value = unionPicked(cur, { edges: pathTo(cur, hit.edges[0]), stations: [] });
+      bpPicked.value = unionPicked(cur, { edges: [...pathTo(cur, hit.edges[0]), ...hit.edges.slice(1)], stations: [] });
       return;
     }
     this.toggle(hit);
@@ -478,7 +485,7 @@ export class BlueprintBox {
   shiftClick(x: number, y: number): boolean {
     const hit = this.under(x, y);
     if (!hit.edges.length && !hit.stations.length) return false;
-    this.shiftAdd(hit);
+    this.shiftAdd(this.whole(hit, x, y));
     return true;
   }
 
@@ -488,15 +495,17 @@ export class BlueprintBox {
     return hit.edges.length + hit.stations.length > 0;
   }
 
-  /** T-1680: a double click on track picks its run, junction to junction (Shift adds it). */
+  /** T-1680: a double click on track picks its run, junction to junction (Shift adds it); T-3950: on 4 tracks the runs
+   * of all of them. */
   private onDblClick(e: MouseEvent) {
     if (tool.peek() !== "blueprint" || e.button !== 0) return;
     const n = this.overlay.renderer.net;
     if (!n) return;
     // the track under the pointer, even where a station is drawn over it
-    const [ti] = topSeg(this.overlay, n.track.seg, n.track.count, ...this.point(e as PointerEvent), SLOP_PX * SLOP_PX + 1);
+    const [x, y] = this.point(e as PointerEvent);
+    const [ti] = topSeg(this.overlay, n.track.seg, n.track.count, x, y, SLOP_PX * SLOP_PX + 1);
     if (ti < 0) return;
-    const run: BpPicked = { edges: runOf(n.track.edge[ti]), stations: [] };
+    const run: BpPicked = { edges: [...new Set(pickAt(n.track.edge[ti], this.overlay.screenToLocal(x, y)).flatMap(runOf))], stations: [] };
     bpPicked.value = e.shiftKey ? unionPicked(bpPicked.peek(), run) : onlyOneKind(run);
   }
 

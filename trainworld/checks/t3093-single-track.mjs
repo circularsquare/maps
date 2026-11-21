@@ -24,13 +24,13 @@ try {
   check(tb.pressed['Double track'] === true, 'double is the default');
   const double = await price();
   tb = await g.act.tool('track', { tracks: 1 });
-  check(tb.pressed['Single track'] && !tb.pressed['Quad track'], 'picking single sets it');
+  check(tb.pressed['Single track'] && !tb.pressed['4 tracks'], 'picking single sets it');
   const single = await price();
   check(single.startsWith('0.6') && double.startsWith('1.0') || single !== double, `price shows the single multiple (${double} -> ${single})`);
   tb = await g.act.tool('track', { tracks: 4 });
-  check(tb.pressed['Quad track'] && !tb.pressed['Single track'], 'quad clears single');
+  check(tb.pressed['4 tracks'] && !tb.pressed['Single track'], 'quad clears single');
   tb = await g.act.tool('track', { tracks: 1 });
-  check(tb.pressed['Single track'] && !tb.pressed['Quad track'], 'single clears quad');
+  check(tb.pressed['Single track'] && !tb.pressed['4 tracks'], 'single clears quad');
   tb = await g.act.tool('track', { type: 'hsr' }).catch(() => g.see.toolbar());
   check(tb.type === 'High speed' ? !tb.pressed['Single track'] : true, 'high speed clears single');
   tb = await g.act.tool('track', { type: 'regular', tracks: 1 }).catch(() => g.see.toolbar());

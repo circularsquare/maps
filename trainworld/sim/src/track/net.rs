@@ -581,8 +581,6 @@ pub enum Issue {
     NoParallel { edge: u32 },
     /// Doubling up track that has track beside it already (T-708).
     Alongside { edge: u32 },
-    /// Doubling up high-speed track, which has no quad form (T-817).
-    HighSpeed { edge: u32 },
     /// T-3321: double track that cannot be rebuilt as single, and the thing that needs it double
     /// (`rebuild.rs` `single_refusal`).
     NoSingle { edge: u32, why: &'static str },

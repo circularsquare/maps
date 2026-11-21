@@ -558,8 +558,7 @@ fn culprits(net: &Network, cand: &[u32], issues: &[Issue], flats: &[(u32, u32)],
             | Issue::Crossover { edge: e }
             | Issue::NoParallel { edge: e }
             | Issue::Alongside { edge: e }
-            | Issue::BuswayTrack { edge: e }
-            | Issue::HighSpeed { edge: e } => edge(e, &mut out),
+            | Issue::BuswayTrack { edge: e } => edge(e, &mut out),
             Issue::NoSuchNode { node }
             | Issue::TooManyPorts { node }
             | Issue::NodeOneSided { node }

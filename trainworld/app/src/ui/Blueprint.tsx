@@ -7,7 +7,7 @@ import { inkOn, LEVEL_COLOURS } from "../game/palette";
 import type { Level, TrackEdge } from "../game/types";
 import { distUnit, distance, levelLabel, levelName, millions, money, moneyCash, perDistance, speed, unitShort, upkeepText } from "../game/format";
 import { edgeUpkeep, nodeUpkeepOf } from "../game/regionMoney";
-import { bpPicked, clearBpPicked, dropPicked, doubleUpPicked, doubleUpPieces, enableAll, limitPieces, oneWayPicked, oneWayPieces, reversePicked, kindPicked, levelPicked, offTotals, pickedState, removePicked, switchPicked, tracksPicked } from "../game/blueprintPick";
+import { bpPicked, clearBpPicked, dropPicked, fourPicked, fourPieces, enableAll, limitPieces, oneWayPicked, oneWayPieces, reversePicked, kindPicked, levelPicked, offTotals, pickedState, removePicked, switchPicked, tracksPicked } from "../game/blueprintPick";
 import { canRebuild, type RebuildKind, rebuildKind, rebuildLevel, rebuildPicked, rebuildQuote, rebuildTip, rebuildTracks } from "../game/rebuild";
 import { busUpkeepDay, liveMoney, moneyState } from "../game/money";
 import { tool } from "../game/ui";
@@ -216,11 +216,11 @@ export function BlueprintPick() {
   );
 }
 
-/** T-1680: Double up for every run of double track in the pick; the hover gives the summed price,
- * or why not. */
-function PickDoubleUp() {
+/** T-1680, T-3950: the Select bar's 4 tracks for every run of double track in the pick (what Double up did): the
+ * runs, and its hover with the summed price, or why not (null while the price is asked for). */
+function useFour(): { pieces: number[]; tip: string | null; ok: boolean } {
   const p = bpPicked.value, w = world.value;
-  const pieces = useMemo(() => doubleUpPieces(p), [p, w]);
+  const pieces = useMemo(() => fourPieces(p), [p, w]);
   const key = pieces.join(",");
   const answer = useLatestAnswer(pieces.length ? async () => {
     let price = 0, why = "";
@@ -232,13 +232,11 @@ function PickDoubleUp() {
     }
     return { price, why };
   } : null, [key, w?.version]);
-  if (!pieces.length || !answer) return null;
-  const tip = answer.price > 0 ? [t("blueprint.doubleUp", { runs: pieces.length, price: money(answer.price * 1e6) }), t("blueprint.doubleUpRuns"), ...(answer.why ? [t("blueprint.doubleUpSome", { why: answer.why })] : [])].join("\n") : answer.why;
-  return (
-    <button class="btn icon" disabled={!(answer.price > 0)} data-tip={tip} aria-label={t("blueprint.doubleUpLabel")} onClick={() => void doubleUpPicked(pieces)}>
-      <Icon.doubleUp />
-    </button>
-  );
+  if (!pieces.length || !answer) return { pieces, tip: null, ok: false };
+  const ok = answer.price > 0;
+  const tip = ok ? [t("blueprint.fourTracks", { runs: pieces.length, price: money(answer.price * 1e6) }), t("blueprint.doubleUpRuns"), ...(answer.why ? [t("blueprint.doubleUpSome", { why: answer.why })] : [])].join("\n")
+    : [t("toolBar.moreTracks", { count: 4 }), answer.why].filter(Boolean).join("\n");
+  return { pieces, tip, ok };
 }
 
 /** The way a one-way piece runs, as an arrow turned to where its direction points on screen (its a-to-b bearing minus the map's). */
@@ -318,9 +316,12 @@ export function BlueprintBar() {
   const n = s.edges + s.stations;
   const [levels, setLevels] = useState(false);
   useEffect(() => { if (n === 0) setLevels(false); }, [n]);
+  const four = useFour();
   // T-2283, T-3746: plain selecting's pick is the track clicked and Shift+clicked (game/blueprintPick.ts)
   if ((tool.value !== "blueprint" && tool.value !== "select") || n === 0) return null;
-  const piece = t("blueprint.piece", { built: s.built, pieces: pieces(s.edges, s.stations) });
+  // T-3950: the count and length by the shared pick (4 tracks picked whole: one piece, its stretch's length)
+  const shown = s.places + s.stations;
+  const piece = t("blueprint.piece", { built: s.built, pieces: pieces(s.places, s.stations) });
   const levelTip = (l: Level) => t("blueprint.levelTip", { level: lowerWord(levelName(l)), label: levelLabel(l) });
   const canLevel = s.edges > 0;
   // T-3059: a built pick only chooses; the Rebuild button spends (game/rebuild.ts)
@@ -333,11 +334,15 @@ export function BlueprintBar() {
     : k === "tram" ? trams > 0 && s.hsr + s.regular === 0 : trams === 0 && (k === "hsr" ? s.regular : s.hsr) === 0;
   const pickType = (k: RebuildKind) => { if (s.built) rebuildKind.value = k; else void kindPicked(k); };
   // T-3321: the track count as the track tool's icons, the pick's own count on (none when it has both); picking
-  // what the rail track has already keeps it
-  const ownTracks = s.ones && !s.twos ? 1 : s.twos && !s.ones ? 2 : null;
+  // what the rail track has already keeps it. T-3950: 4 tracks when every double picked is picked with the double
+  // beside it; 4 makes the doubles 4 tracks at once, built or blueprint (new blueprint either way), and 1 and 2 wait
+  // for stage 6a on a pick holding 4 tracks
+  const ownTracks = s.ones && !s.twos ? 1 : s.twos && !s.ones ? (s.fours === s.twos ? 4 : s.fours ? null : 2) : null;
   const chosenTracks = s.built ? rebuildTracks.value ?? ownTracks : ownTracks;
-  const pickTracks = (n: 1 | 2) => {
-    if (s.built) rebuildTracks.value = n === ownTracks ? null : n;
+  const pickTracks = (n: 1 | 2 | 4) => {
+    if (n === 4) {
+      if (ownTracks !== 4 && four.ok) void fourPicked(four.pieces);
+    } else if (s.built) rebuildTracks.value = n === ownTracks ? null : n;
     else if (n !== ownTracks) void tracksPicked(n);
   };
   // T-2397: E acts on the pick with the Select tool only (map/blueprintBox.ts); Delete and Esc in both (T-3746)
@@ -354,8 +359,8 @@ export function BlueprintBar() {
   return (
     <>
       <div class="blueprint-bar" role="group" aria-label={t("blueprint.selection")}>
-        <span class="count" data-tip={t("blueprint.selectedTip", { piece })}><span class="bp-ico"><Icon.marquee /></span><span class="bp-short">{tNumber(n)}</span><span class="bp-label">{t("blueprint.selected", { count: tNumber(n) })}</span></span>
-        {s.edges > 0 && <span class="num" data-tip={lengthTip}>{distance(s.lengthM)}</span>}
+        <span class="count" data-tip={t("blueprint.selectedTip", { piece })}><span class="bp-ico"><Icon.marquee /></span><span class="bp-short">{tNumber(shown)}</span><span class="bp-label">{t("blueprint.selected", { count: tNumber(shown) })}</span></span>
+        {s.edges > 0 && <span class="num" data-tip={lengthTip}>{distance(s.placeM)}</span>}
         {canLevel && <div class="bp-levels"><LevelButtons value={chosenLevel} tip={levelTip} onPick={pickLevel} /></div>}
         {canLevel && (
           <button class={"btn bp-level" + (s.level === null ? "" : " lv on")} style={s.level === null ? undefined : { "--lc": LEVEL_COLOURS[s.level], "--lk": inkOn(LEVEL_COLOURS[s.level]) }}
@@ -369,7 +374,8 @@ export function BlueprintBar() {
           <button class={"btn" + (typeOn("tram") ? " on" : "")} onClick={() => pickType("tram")}>{t("toolBar.tram")}</button>
         </div>
       )}
-      {s.ones + s.twos > 0 && <TrackCountButtons value={chosenTracks} onPick={pickTracks} />}
+      {s.ones + s.twos > 0 && <TrackCountButtons value={chosenTracks} onPick={pickTracks} fewerOff={s.fours > 0}
+        moreOff={ownTracks !== 4 && !four.ok} moreTip={ownTracks === 4 ? undefined : four.tip ?? undefined} />}
       {s.built && (
         <button class="btn text" data-tip={rebuildTip(q)} disabled={!canRebuild(q)} onClick={() => rebuildPicked()}><Icon.wrench /><span class="bp-label">{t("blueprint.rebuild")}</span></button>
       )}
@@ -380,7 +386,6 @@ export function BlueprintBar() {
           <button class="btn text" data-tip={t("blueprint.enableTip", { keyed: keys, key: switchKey })} disabled={!s.off} onClick={() => void switchPicked(false)}><Icon.switchOn /><span class="bp-label">{t("blueprint.enable")}</span></button>
         </div>
       )}
-      <PickDoubleUp />
       <PickOneWay />
       <PickLimit />
       <button class="btn text" data-tip={t("blueprint.removeTip", { keyed: true })} onClick={() => void removePicked()}><Icon.bin /><span class="bp-label">{t("blueprint.remove")}</span></button>

@@ -60,7 +60,6 @@ const TEXT: Record<string, () => string> = {
   OutsideWorld: () => t("issues.outsideWorld"),
   Crossover: () => t("issues.crossover"),
   Alongside: () => t("issues.alongside"),
-  HighSpeed: () => t("issues.highSpeed"),
   // T-3321: what keeps double track from being rebuilt as single (`single_refusal` in sim/src/track/wasm/rebuild.rs)
   "NoSingle:Crossover": () => t("issues.singleCrossover"),
   "NoSingle:OneWay": () => t("issues.singleOneWay"),

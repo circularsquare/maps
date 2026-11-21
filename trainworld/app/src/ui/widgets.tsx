@@ -462,16 +462,20 @@ export function LevelToggles({ hidden, onToggle }: { hidden: ReadonlySet<Level>;
   );
 }
 
-/** The track count's 1-line and 2-line icon buttons, `value` on (null: neither), the track tool's (T-2931, with its
- * quad button as `children`) and the Select tool's bar's (T-3321). `single` false hides the 1-line one. */
-export function TrackCountButtons({ value, onPick, single = true, children }: { value: 1 | 2 | null; onPick: (n: 1 | 2) => void; single?: boolean; children?: ComponentChildren }) {
+/** The track count's icon buttons, `value` on (null: none): 1 line, 2 lines and More, four lines for its count of 4
+ * (T-3950; the count's choice is stage 6a), the track tool's bar's (T-2931) and the Select tool's bar's (T-3321).
+ * `single` false hides the 1-line one. `moreTip` is More's hover in place of its name, `moreOff` disables it, and
+ * `fewerOff` disables 1 and 2 (a pick of 4 tracks: going down to fewer comes with stage 6a). */
+export function TrackCountButtons({ value, onPick, single = true, moreTip, moreOff, fewerOff }: { value: 1 | 2 | 4 | null; onPick: (n: 1 | 2 | 4) => void; single?: boolean; moreTip?: string; moreOff?: boolean; fewerOff?: boolean }) {
+  const more = t("toolBar.moreTracks", { count: 4 });
   return (
     <div class="group tb-count" role="group" aria-label={t("toolBar.trackCount")}>
       {single && <button class={"btn icon" + (value === 1 ? " on" : "")} aria-label={t("toolBar.singleTrack")} aria-pressed={value === 1} data-tip={t("toolBar.singleTrack")}
-        onClick={() => onPick(1)}><Icon.tracks1 /></button>}
+        disabled={fewerOff} onClick={() => onPick(1)}><Icon.tracks1 /></button>}
       <button class={"btn icon" + (value === 2 ? " on" : "")} aria-label={t("toolBar.doubleTrack")} aria-pressed={value === 2} data-tip={t("toolBar.doubleTrack")}
-        onClick={() => onPick(2)}><Icon.tracks2 /></button>
-      {children}
+        disabled={fewerOff} onClick={() => onPick(2)}><Icon.tracks2 /></button>
+      <button class={"btn icon" + (value === 4 ? " on" : "")} aria-label={more} aria-pressed={value === 4} data-tip={moreTip ?? more}
+        disabled={moreOff} onClick={() => onPick(4)}><Icon.tracks4 /></button>
     </div>
   );
 }

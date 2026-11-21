@@ -108,11 +108,12 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   and gives the same upkeep line as the level buttons [T-2006].
   The second row: **Regular**, **High speed**, **Tram** or **Busway** track [T-255, T-817, T-2926, T-3378: Busway hides the snaps but beside, the count buttons and the ramp switch, and gives the snaps and count back when another type is picked], the
   selection bar's words, then three icon buttons, **Single track** (one line), **Double track** (two lines)
-  and **Quad track** (four lines) [T-2931, T-3093]. Single is 0.6x the cost and the single-track upkeep shown;
-  quad is two double tracks' price (2x the cost and upkeep shown). Single goes with every type, High speed and Tram too [T-3352]
-  (0.6x of the type's price); quad can be high speed [T-3126]; picking single clears quad. Quad tram is off-street tram track, so
+  and More, for now **4 tracks** (four lines; its count's choice is stage 6a of T-3444) [T-2931, T-3093, T-3950].
+  Single is 0.6x the cost and the single-track upkeep shown;
+  4 tracks is two double tracks' price (2x the cost and upkeep shown). Single goes with every type, High speed and Tram too [T-3352]
+  (0.6x of the type's price); 4 tracks can be high speed [T-3126]; picking single clears 4. 4 tracks of tram is off-street tram track, so
   picking it turns Snap to streets off, and turning that on picks Double again. A browser remembers the
-  count picked (`build.tracks`). Double up (the selection bar's) still adds the pair beside a run.
+  count picked (`build.tracks`). The selection bar's 4 tracks adds a double beside a run.
   Then the **keep placing** switch, the **snap switch** ("Snap to real world network") [T-727]:
   while it is on and the track tool is in hand, the real network is drawn at full strength
   ([ui-map.md](ui-map.md) "Real network"); what it does to drawing is [below](#snapping-to-the-real-network);
@@ -843,6 +844,16 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   drop out once any blueprint is in). A click picks the piece under the pointer (a station first,
   blueprint over constructed), a click on nothing clears the pick. A piece that is constructed or
   removed leaves a blueprint pick.
+- **4 tracks picked whole** [T-3950; `map/trackPick.ts`, notes/T-3444-design/03-tools.md "One rule all tools share"]:
+  every tool that picks track by the pointer (the Select tool, plain selecting, the track hover's count icon) asks
+  one rule: given the piece under the pointer and the point, "whole" is that piece and, for each other slot of its
+  bundle (T-3949), the piece nearest the point within 15 m (the sim's "level with"), built as the clicked piece is.
+  A click picks track whole; a click on track that is already the whole pick narrows it to the double under the
+  pointer, and the next click picks it whole again. Under a line, plain selecting's repeat click goes line, 4 tracks,
+  the double, then the line again. A double click picks the runs of all the tracks there; Shift+click and a
+  finger's tap add or take out all of them. The Delete tool still takes the double under the pointer, since its
+  first click removes (one track of a double from stage 3e). The Delete key with 4 tracks picked removes them as the
+  bar's Remove does.
 - **Runs** [T-1680; `runOf`, `pathTo` in `game/blueprintPick.ts`]: a double click on track picks
   its run, every piece out each way to the next junction or track end (through stations and
   joints where only two pieces meet), stopping where built track meets blueprint; with Shift held
@@ -877,12 +888,14 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   (its key too) becomes the track tool's as well, as if picked in the track bar (High speed with its top design
   speed, Regular with the speed before it), so the next track placed is laid the same way [T-2474]; a level
   no picked piece could take leaves the tool as it was. Then Disable and Enable as buttons with icon and word (one key, E, enables when any picked piece is off and
-  disables when all are on, T-2338; Enable's hover names it, and Disable's while all are on), each greyed when it would change nothing. For either kind: **Double up** while the pick
-  holds double track (an icon of two rails and a plus) [T-1680; `doubleUpPieces`, `doubleUpPicked`]: one
+  disables when all are on, T-2338; Enable's hover names it, and Disable's while all are on), each greyed when it would change nothing. For either kind, the track count's
+  third button, **4 tracks**, beside Single and Double [T-1680, T-3950; `fourPieces`, `fourPicked`]: one
   `TrackApi::double_up` for each run of picked double track (pieces joined where only two meet),
   one undoable edit a run, so it covers each run whole, junction to junction, even where only part
-  is picked; its hover gives the summed price and the runs' count, or the first refusal, greyed
-  when none can; then Remove (key Delete or Backspace) and Clear. E acts on the pick with the Select tool only, so
+  is picked, at once on built track too (the new double is blueprint); the pick then holds the new tracks. Its
+  hover gives the summed price and the runs' count, or the first refusal, greyed when none can. It is on while the
+  pick is 4 tracks (every picked double with the double beside it), and then Single and Double are greyed until
+  fewer tracks come (stage 6a); then Remove (key Delete or Backspace) and Clear. E acts on the pick with the Select tool only, so
   while plain selecting Disable's and Enable's hovers name no key [T-2397]; Delete and Esc act in both [T-3746]. The Build tab shows only "N disabled" while any blueprint is disabled, whatever the tool,
   and beside the blueprint total, in small muted type, what the disabled pieces would cost ("$1.54B
   disabled"; hover: the pieces and the exact sum, left out of the total, then "Double click to enable
@@ -1017,7 +1030,8 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   own (Anita, 2026-11-19: "we can have the controls only show in the selection bar at the top. if 1 piece is
   selected, or if many pieces"): a click on track while plain selecting opens it and makes that piece the pick, so
   the selection bar ([below](#the-select-tool)) shows above the map with every control for it. The title names the
-  track: Double track, Single track or High-speed track [T-817], the tram kinds, or Crossover [T-391] (its hover,
+  track: Double track, Single track or High-speed track [T-817], the tram kinds, or Crossover [T-391], and "4 tracks"
+  for 4 tracks picked whole, whose cost, upkeep, slowest curve and lines are all of them [T-3950] (its hover,
   not on touch: "Shift+click to add to selection.", since the gesture has no control); under it the
   length, kind and level, "Blueprint" and "Disabled" while they hold. A **Top speed** row gives the track's cap,
   160 km/h or 320 on high-speed track (the tram kinds' 60 and 80), its hover saying which trains run up to what while
@@ -1029,7 +1043,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
 - **One piece in the selection bar** [T-3746, T-2283; `PickOnePiece`, `PickOneWay`, `PickLimit` in
   `ui/Blueprint.tsx`]: the bar's controls work on a pick of one piece as on many: the levels, track type and count,
   Rebuild for built track (its choices dropped when a click picks other track; one grown or cut by Shift+click keeps
-  them), Disable and Enable for blueprint, **Double up** [T-708, T-1680] for double track, the **Speed limit**
+  them), Disable and Enable for blueprint, **4 tracks** [T-708, T-1680, T-3950] for double track, the **Speed limit**
   ([below](#the-select-tool) "Speed limit"), Remove and Clear. On single rail track **Run trains one way**,
   **Reverse direction** and **Use automatic way** for the pieces pinned against the way their run gives (T-3137,
   [track-and-service.md](track-and-service.md) 6.1 "Track settings"), the switch's hover "Set by the track it joins"

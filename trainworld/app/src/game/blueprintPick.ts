@@ -13,6 +13,7 @@ import type { Level, TrackEdge } from "./types";
 import { ask, buildLevel, selection, setTrackType, tool } from "./ui";
 import { edit, say, stationsByNum, world } from "./world";
 import { t, tList } from "../i18n";
+import { pairedIn, pickAt } from "../map/trackPick";
 
 export interface BpPicked {
   /** track pieces (edge ids) and stations (node ids) */
@@ -172,12 +173,14 @@ export function pathTo(p: BpPicked, edge: number): number[] {
   return out;
 }
 
-/** T-1680: one picked piece of double track for each run Double up would cover (`TrackApi::double_up`
- * stops at junctions, track ends, single track, crossovers and a change of rail, high-speed or tram track, T-3166). */
-export function doubleUpPieces(p: BpPicked): number[] {
+/** T-1680, T-3950: one picked piece of double track for each run the Select bar's 4 tracks would cover
+ * (`TrackApi::double_up` stops at junctions, track ends, single track, crossovers and a change of rail, high-speed or
+ * tram track, T-3166); none of a pick's pieces it holds as 4 tracks already. */
+export function fourPieces(p: BpPicked): number[] {
   const w = world.peek();
   if (!w) return [];
-  const picked = new Set(p.edges);
+  const paired = pairedIn(w, p.edges);
+  const picked = new Set(p.edges.filter((e) => !paired.has(e)));
   const ok = (e: TrackEdge) => e.tracks === 2 && !e.crossover && e.kind !== 4; // (T-3378: a busway never doubles up)
   const family = (e: TrackEdge) => (e.hsr ? 1 : e.kind === 4 ? 3 : e.kind ? 2 : 0);
   const adj = adjacency(w.edges);
@@ -199,18 +202,28 @@ export function doubleUpPieces(p: BpPicked): number[] {
   return out;
 }
 
-/** T-1680: Double up on every run of the pick's double track, one undoable edit a run; a run whose
- * piece went in an earlier run's edit (split by a station's crossover) is skipped. */
-export async function doubleUpPicked(pieces: number[]) {
+/** T-1680, T-3950: every run of the pick's double track made 4 tracks (the sim's double up: a double beside it, as
+ * blueprint), one undoable edit a run; a run whose piece went in an earlier run's edit (split by a station's
+ * crossover) is skipped. The pick then holds the new tracks too, so it reads as 4 tracks (one kind kept: on built
+ * track that is the new blueprint). */
+export async function fourPicked(pieces: number[]) {
   let done = 0, why = "";
+  const before = new Set(world.peek()?.edges.map((e) => e.id));
   for (const edge of pieces) {
     if (!world.peek()?.edges.some((e) => e.id === edge)) continue;
     const a = await edit({ op: "doubleUp", edge }, true);
     if (a.ok) done++;
     else why ||= describeIssues(a.issues);
   }
-  if (!done) say(why || t("blueprintPick.doubleNone"), true);
-  else if (done < pieces.length) say(t("blueprintPick.doubleSome", { done, total: pieces.length, why }).trim());
+  if (!done) say(why || t("blueprintPick.fourNone"), true);
+  else if (done < pieces.length) say(t("blueprintPick.fourSome", { done, total: pieces.length, why }).trim());
+  const w = world.peek(), p = bpPicked.peek();
+  if (!done || !w) return;
+  const bundles = new Set(w.edges.filter((e) => p.edges.includes(e.id) && e.bundle).map((e) => e.bundle));
+  const added = w.edges.filter((e) => !before.has(e.id) && e.bundle && bundles.has(e.bundle)).map((e) => e.id);
+  if (!added.length) return;
+  bpPicked.value = unionPicked({ edges: p.edges, stations: p.stations }, { edges: added, stations: [] });
+  if (tool.peek() === "select") selectPicked();
 }
 
 /** T-3101: the picked single-track pieces (no crossover), the ones the track panel's one-way switch applies to. */
@@ -241,8 +254,27 @@ export function reversePicked(pieces: readonly TrackEdge[]) {
  * elevation all of it is on (null when mixed or ramped). */
 export const pickedState = computed(() => {
   const w = world.value, p = bpPicked.value;
-  if (!w) return { edges: 0, stations: 0, off: 0, on: 0, built: false, lengthM: 0, level: null as Level | null, hsr: 0, regular: 0, tram: 0, ones: 0, twos: 0 };
+  if (!w) return { edges: 0, stations: 0, off: 0, on: 0, built: false, lengthM: 0, level: null as Level | null, hsr: 0, regular: 0, tram: 0, ones: 0, twos: 0, fours: 0, places: 0, placeM: 0 };
   const edges = new Map(w.edges.map((e) => [e.id, e]));
+  // T-3950: the doubles picked with a picked double of another slot of their bundle, held as 4 tracks
+  const paired = pairedIn(w, p.edges), fours = paired.size;
+  // T-3950: what the bar counts, by the shared pick: a piece alone is one place with its length; the pieces held as 4
+  // tracks count per bundle by the slot with the most picked length, so 4 tracks picked whole are one place
+  let places = 0, placeM = 0;
+  const bySlot = new Map<number, Map<number, [number, number]>>(); // bundle -> slot -> [pieces, m]
+  for (const id of p.edges) {
+    const e = edges.get(id);
+    if (!e) continue;
+    if (!paired.has(id)) { places++; placeM += e.lengthM; continue; }
+    const slots = bySlot.get(e.bundle!) ?? bySlot.set(e.bundle!, new Map()).get(e.bundle!)!;
+    const s = slots.get(e.slot ?? 0) ?? [0, 0];
+    slots.set(e.slot ?? 0, [s[0] + 1, s[1] + e.lengthM]);
+  }
+  for (const slots of bySlot.values()) {
+    const [n, m] = [...slots.values()].reduce((a, b) => (b[1] > a[1] ? b : a));
+    places += n;
+    placeM += m;
+  }
   const stations = stationsByNum(w);
   let off = 0, on = 0, lengthM = 0, hsr = 0, regular = 0, tram = 0, ones = 0, twos = 0;
   let level: Level | null | undefined;
@@ -258,7 +290,7 @@ export const pickedState = computed(() => {
     if (!e.crossover) e.tracks === 1 ? ones++ : twos++;
   }
   for (const id of p.stations) (stations.get(id)?.off ? off++ : on++);
-  return { edges: p.edges.length, stations: p.stations.length, off, on, built: !!p.built, lengthM, level: level ?? null, hsr, regular, tram, ones, twos };
+  return { edges: p.edges.length, stations: p.stations.length, off, on, built: !!p.built, lengthM, level: level ?? null, hsr, regular, tram, ones, twos, fours, places, placeM };
 });
 
 /** T-1898: track that can be high-speed or regular (`TrackApi::set_edges_kind`, and T-3059's rebuild for built track): double, no crossover.
@@ -378,20 +410,29 @@ effect(() => {
   const next = trimNodes({ edges: p.edges.filter((e) => edges.has(e)), stations: p.stations.filter((s) => stations.has(s)), built: p.built, ...(p.nodes ? { nodes: p.nodes } : {}) });
   const sel = selection.peek();
   if (!next.edges.length && !next.stations.length && tool.peek() === "select" && sel?.kind === "track" && w.edges.some((e) => e.id === sel.edge)) {
-    bpPicked.value = onlyOneKind({ edges: [sel.edge], stations: [] });
+    bpPicked.value = onlyOneKind({ edges: pickAt(sel.edge, null), stations: [] });
     return;
   }
   if (next.edges.length !== p.edges.length || next.stations.length !== p.stations.length || next.nodes?.length !== p.nodes?.length) bpPicked.value = next;
 });
-/** T-3746: the one piece of track the pick is, or null. */
-const onePiece = (p: BpPicked) => (p.edges.length === 1 && !p.stations.length ? p.edges[0] : null);
+/** T-3746: the one piece of track the pick is, or null; T-3950: or one place's tracks, a piece from each slot of one
+ * bundle (4 tracks picked whole), its first piece then. */
+function onePlace(p: BpPicked): number | null {
+  if (p.stations.length || !p.edges.length) return null;
+  if (p.edges.length === 1) return p.edges[0];
+  const w = world.peek();
+  const rows = p.edges.map((id) => w?.edges.find((e) => e.id === id));
+  const b = rows[0]?.bundle;
+  const slots = new Set(rows.map((e) => (e?.bundle === b ? e?.slot : undefined)));
+  return b && !slots.has(undefined) && slots.size === rows.length ? p.edges[0] : null;
+}
 
 /** T-3746: the panel's selection for the pick while plain selecting: one piece of track opens its track panel
- * (information only), anything more none, so the selection bar is the one place to act on it. Call after
- * the pick changes. */
+ * (information only), as do 4 tracks picked whole (T-3950), anything more none, so the selection bar is the one
+ * place to act on it. Call after the pick changes. */
 export function selectPicked() {
-  const one = onePiece(bpPicked.peek());
-  selection.value = one === null ? null : { kind: "track", edge: one };
+  const p = bpPicked.peek(), one = onePlace(p), sel = selection.peek();
+  selection.value = one === null ? null : { kind: "track", edge: sel?.kind === "track" && p.edges.includes(sel.edge) ? sel.edge : one };
 }
 
 /** T-3746: Esc and the bar's Clear: the pick goes, and with it the panel of its one piece. */
@@ -413,8 +454,9 @@ effect(() => {
   if (tl !== "select") return clearBpPicked();
   const p = bpPicked.peek();
   if (from === "blueprint" && (p.edges.length || p.stations.length)) return selectPicked();
-  if (sel === null) return void (onePiece(p) !== null && clearBpPicked());
+  if (sel === null) return void (onePlace(p) !== null && clearBpPicked());
   const e = sel.kind === "track" ? world.peek()?.edges.find((x) => x.id === sel.edge) : undefined;
   if (!e) return clearBpPicked();
-  if (onePiece(p) !== e.id) bpPicked.value = onlyOneKind({ edges: [e.id], stations: [] });
+  // T-3950: track opened from elsewhere is picked whole where its middle is (a click sets the pick first, main.ts)
+  if (onePlace(p) === null || !p.edges.includes(e.id)) bpPicked.value = onlyOneKind({ edges: pickAt(e.id, null), stations: [] });
 });

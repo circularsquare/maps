@@ -9,6 +9,8 @@ import { createLine } from "../../game/lineActions";
 import { moneyState } from "../../game/money";
 import { edgeUpkeep } from "../../game/regionMoney";
 import { PieceLimit } from "./PieceLimit";
+import { bpPicked } from "../../game/blueprintPick";
+import { pairedIn } from "../../map/trackPick";
 import { Built, Chip, Icon, Row } from "../widgets";
 // Shift+click has no visible control, so its instruction is a tag (T-3746)
 import { touchInput } from "../../map/touch";
@@ -17,30 +19,36 @@ export function TrackInspector({ edge }: { edge: number }) {
   const w = world.value;
   const e = w?.edges.find((e) => e.id === edge);
   if (!w || !e) return null;
-  const lines = w.save.lines.filter((l) => e.lines.includes(l.id));
+  // T-3950: 4 tracks picked whole (the pick holds the double beside it too) are one panel: its title, and the cost,
+  // upkeep and lines of all of them
+  const picked = bpPicked.value.edges;
+  const whole = picked.includes(e.id) && pairedIn(w, picked).has(e.id) ? w.edges.filter((x) => picked.includes(x.id)) : [e];
+  const four = whole.length > 1;
+  const lines = w.save.lines.filter((l) => whole.some((x) => x.lines.includes(l.id)));
   const lv = e.levelMin === e.levelMax ? t("trackInspector.level", { level: levelLabel(e.levelMin) }) : t("trackInspector.levels", { from: levelLabel(e.levelMin), to: levelLabel(e.levelMax) });
   // a crossover is one thing: both diagonals are priced, built and removed together (T-391)
   const other = e.crossover ? w.edges.find((x) => x.id === e.partner) : undefined;
-  const cost = e.cost + (other?.cost ?? 0);
+  const cost = whole.reduce((s, x) => s + x.cost, 0) + (other?.cost ?? 0);
   const m = moneyState.value;
+  const kind = e.crossover ? "crossover" : e.kind ? (e.kind === 2 ? "streetTram" : "tram") : e.hsr ? "hsr" : e.tracks === 2 ? "double" : "single";
   return (
     <>
       <div class="title">
-        <span class="name" data-tip={touchInput.value ? undefined : t("trackInspector.shiftTip")}>{e.kind && !e.crossover ? t(e.kind === 4 ? "trackInspector.nameBusway" : e.kind === 2 ? "trackInspector.nameStreetTram" : "trackInspector.nameTram") : t("trackInspector.name", { kind: e.crossover ? "crossover" : e.hsr ? "hsr" : e.tracks === 2 ? "double" : "single" })}</span>
+        <span class="name" data-tip={touchInput.value ? undefined : t("trackInspector.shiftTip")}>{four ? t("trackInspector.nameTracks", { count: 4 }) : e.kind && !e.crossover ? t(e.kind === 4 ? "trackInspector.nameBusway" : e.kind === 2 ? "trackInspector.nameStreetTram" : "trackInspector.nameTram") : t("trackInspector.name", { kind: e.crossover ? "crossover" : e.hsr ? "hsr" : e.tracks === 2 ? "double" : "single" })}</span>
       </div>
       <div class="sub muted">
-        {tSeries([distance(e.lengthM), e.kind === 4 && !e.crossover ? t("trackInspector.kindBusway") : t("trackInspector.kind", { kind: e.crossover ? "crossover" : e.kind ? (e.kind === 2 ? "streetTram" : "tram") : e.hsr ? "hsr" : e.tracks === 2 ? "double" : "single" }), lv])}
+        {tSeries([distance(e.lengthM), ...(four && kind === "double" ? [] : [e.kind === 4 && !e.crossover ? t("trackInspector.kindBusway") : t("trackInspector.kind", { kind })]), lv])}
       </div>
       <Built built={e.built} />
       {!e.built && e.off && <p class="muted" data-tip={t("trackInspector.disabledTip")}>{t("trackInspector.disabled")}</p>}
       <ul class="rows top-speed">
         {!e.crossover && e.kind !== 4 && <PieceLimit e={e} />}
-        <Row label={t("trackInspector.slowest")}>{speed(e.vminKmh)}</Row>
+        <Row label={t("trackInspector.slowest")}>{speed(Math.min(...whole.map((x) => x.vminKmh)))}</Row>
         <Row label={t("trackInspector.cost")}>{money(cost)}</Row>
         {!e.crossover && m && (
           <Row label={t("trackInspector.upkeep")}>
             <span class="money-neg" data-tip={t("trackInspector.upkeepTip", { text: upkeepText(m, e.built ? t("trackInspector.upkeepLead") : t("trackInspector.upkeepLeadPlanned")) })}>
-              {t("inspector.perDay", { value: money(edgeUpkeep({ ...e, built: true }, m)) })}
+              {t("inspector.perDay", { value: money(whole.reduce((s, x) => s + edgeUpkeep({ ...x, built: true }, m), 0)) })}
             </span>
           </Row>
         )}
