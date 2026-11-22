@@ -8,9 +8,9 @@
 //! piece exactly as before. Extra parts take ids from `EXTRA_BASE` up (a free list), above every track id, so a track
 //! block handed out later never meets one; `d_slot` packs both ranges into one index for per-key tables.
 //!
-//! Only a test makes cuts so far (`cut_piece`); stage e's anchor nodes will. A cut's node is a node of its own with no
-//! ports (as ferry ports and BRT stations are): a run passes it in `Run::nodes`, and nothing stands there yet (no
-//! platform, junction move or turn: `d_inner_to`).
+//! Anchors make the cuts (T-4035, `recut`): a station off the track, its node with no ports (as ferry ports and BRT
+//! stations are) at its platforms' middle, cuts every track of its piece there, so a run passes it in `Run::nodes` and
+//! stops there on a track with a platform. No junction move or turn stands at a cut (`d_inner_to`); a platform does.
 
 use super::compile::{TrackId, WAY_AB, WAY_BA};
 use super::net::{path_dir, path_edge, Network};
@@ -136,12 +136,38 @@ impl Network {
         dd.free.extend(freed);
     }
 
-    /// Test only, until stage e's anchors: cut every track of piece `e` at chainage `s` at node `node` (a node with
-    /// no ports), effective at the next derive of the piece (a reload, or an edit touching it).
-    #[cfg(test)]
-    pub(crate) fn cut_piece(&mut self, e: u32, s: f64, node: u32) {
-        self.dedges.cuts.push((e, s, node));
-        self.dedges.cuts.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    /// T-4035: stations `ss`' cuts made again from their records (an anchor cuts every track of its piece at its
+    /// platforms' middle, `anchor_of`); the pieces whose cuts that changes, for `derive_parts`. `ss` sorted.
+    pub(super) fn recut(&mut self, ss: &[u32]) -> Vec<u32> {
+        let add: Vec<(u32, f64, u32)> = ss.iter().filter_map(|&s| self.anchor_of(s).map(|(e, mid)| (e, mid, s))).collect();
+        if add.is_empty() && self.dedges.cuts.is_empty() {
+            return vec![];
+        }
+        let mut pieces: Vec<u32> = add.iter().map(|c| c.0).collect();
+        let cuts = &mut self.dedges.cuts;
+        cuts.retain(|c| {
+            let gone = ss.binary_search(&c.2).is_ok();
+            if gone {
+                pieces.push(c.0);
+            }
+            !gone
+        });
+        cuts.extend(add);
+        cuts.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.cmp(&b.2)));
+        pieces.sort_unstable();
+        pieces.dedup();
+        pieces
+    }
+
+    /// No anchor cuts any piece.
+    pub fn dedges_empty(&self) -> bool {
+        self.dedges.cuts.is_empty()
+    }
+
+    /// The anchors cutting piece `e` (`recut`), in chainage order.
+    pub fn anchors_on(&self, e: u32) -> impl Iterator<Item = u32> + '_ {
+        let i = self.dedges.cuts.partition_point(|c| c.0 < e);
+        self.dedges.cuts[i..].iter().take_while(move |c| c.0 == e).map(|c| c.2)
     }
 
     // ---- derived edges
@@ -230,7 +256,7 @@ impl Network {
     }
 
     /// Entry `x` arrives at a cut inside its piece, not at the piece's end: trains run straight on into the next
-    /// part, and nothing stands there in this stage.
+    /// part; only an anchor's platform stands there.
     pub fn d_inner_to(&self, x: DEntry) -> bool {
         self.part(x.edge()).is_some_and(|p| if x.dir() == 0 { p.b != u32::MAX } else { p.a != u32::MAX })
     }

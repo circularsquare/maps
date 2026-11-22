@@ -818,11 +818,26 @@ fn build_run(net: &Network, l: u32, on: &Served, rev: bool, train_len: f64, dwel
     }
     let pnodes: Vec<u32> = if cut { at.iter().map(|&k| run.nodes[k]).collect() } else { vec![] };
     let turns = net.stop_reversals(&psegs);
-    let (stop_at, stopped) = net.match_run(if cut { &pnodes } else { &run.nodes }, &stops, &turns, net.line_ones(l), &psegs)?;
+    // T-4035: a stop at an anchor (between its piece's nodes) is matched on the run's own nodes, the cuts among them
+    let anchors = cut && net.stops_at_anchors(&stops);
+    let (stop_at, stopped) = if anchors {
+        let must: Vec<usize> = turns.iter().map(|&k| at[k]).collect();
+        net.match_run(&run.nodes, &stops, &must, net.line_ones(l), &run.pentries(net))?
+    } else {
+        net.match_run(if cut { &pnodes } else { &run.nodes }, &stops, &turns, net.line_ones(l), &psegs)?
+    };
     let pidx: Vec<u32> = stop_at.into_iter().map(|k| k as u32).collect();
-    run.stop_idx = pidx.iter().map(|&k| at[k as usize] as u32).collect();
+    run.stop_idx = if anchors { pidx.clone() } else { pidx.iter().map(|&k| at[k as usize] as u32).collect() };
     run.away = stopped.iter().enumerate().filter(|x| !*x.1).map(|(j, _)| (j as u32, stops[j])).collect();
-    if stops.iter().any(|&s| net.one_side(s).is_some()) || !run.away.is_empty() {
+    if anchors {
+        run.pass = net.d_run_passes(&run.segs, &run.nodes, &run.stop_idx, on.circle);
+        for &(j, _) in &run.away {
+            run.pass[j as usize] = true;
+        }
+        if !run.pass.contains(&true) {
+            run.pass.clear();
+        }
+    } else if stops.iter().any(|&s| net.one_side(s).is_some() || net.by_track(s)) || !run.away.is_empty() {
         run.pass = net.run_passes(&psegs, &pidx, on.circle);
         for &(j, _) in &run.away {
             run.pass[j as usize] = true;

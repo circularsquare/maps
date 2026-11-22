@@ -40,21 +40,41 @@ fn fixture(single: bool, curved: bool) -> (TrackWorld, u32, f64) {
     (w, ac, s)
 }
 
-/// The twins: the piece split at a node (`Op::Split`), and the piece cut there at a node of its own with no ports.
+/// T-4035: an anchor at node `m` (no ports): a station whose platforms, `len` m, lie on piece `e`'s tracks of `keys`
+/// (at most two) with their middle at chainage `mid`.
+pub(crate) fn anchor(w: &mut TrackWorld, m: u32, e: u32, mid: f64, keys: &[u8], len: u16) -> Result<(), String> {
+    use crate::track::net::{PlatformAt, StationData};
+    let mut at = [None; 2];
+    for (k, &key) in keys.iter().enumerate() {
+        at[k] = Some(PlatformAt::On { piece: e, key, mid });
+    }
+    let one = if keys.len() == 1 { 1 } else { 0 };
+    let data = StationData { platform: len, name: format!("S{m}"), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one, fare: 0, own: String::new(), road: None, at };
+    w.apply(Op::Station { node: m, data: Some(data) }).map(|_| ()).map_err(|e| format!("{e:?}"))
+}
+
+/// The twins: the piece split at a node (`Op::Split`) with a station there, and the piece whole with an anchor station
+/// there (a node of its own with no ports) whose platforms are on every track, the compile cutting them at it.
 fn twins(single: bool, curved: bool) -> (TrackWorld, TrackWorld, u32, u32) {
     let (mut split, e, s) = fixture(single, curved);
     let (nd, _, _) = split.net.split_plan(e, s).unwrap();
     let (node_id, new_edge) = (split.net.alloc_node(), split.net.alloc_edge());
     split.apply(Op::Split { edge: e, s, node: node_id, new_edge }).unwrap();
+    // on single track one platform, a stop where trains cannot pass, as an anchor's one track has
+    // (in one edit: lines are timetabled against each other from the phases they had)
+    let one = if single { 1 } else { 0 };
+    let data = crate::track::net::StationData { platform: 200, name: format!("S{node_id}"), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one, fare: 0, own: String::new(), road: None, at: [None; 2] };
+    split.apply(Op::Station { node: node_id, data: Some(data) }).unwrap();
     split.reload();
     let (mut cut, e2, s2) = fixture(single, curved);
     assert_eq!((e2, s2), (e, s));
     let m = cut.net.alloc_node();
     assert_eq!(m, node_id);
     cut.apply(Op::Node { id: m, data: Some(nd.clone()) }).unwrap();
-    // the cut where the split put its node (a split snaps to a piece end within 2 m)
+    // the platforms' middle where the split put its node (a split snaps to a piece end within 2 m)
     let at = cut.net.project(e, nd.x, nd.y).0;
-    cut.net.cut_piece(e, at, m);
+    let keys: Vec<u8> = cut.net.edge_recs[e as usize].recs().iter().map(|r| r.key).collect();
+    anchor(&mut cut, m, e, at, &keys, 200).unwrap();
     cut.reload();
     (split, cut, e, m)
 }
@@ -205,4 +225,129 @@ fn t4032_place_kept_when_single_is_doubled() {
     let back = &w.svc.lines[l as usize].runs[1];
     assert_ne!(back.segs, old, "the return run is on the doubled piece's other track now");
     assert_eq!(offset_at(&w.net, back, at), Some(s));
+}
+
+
+/// T-4035: the twins with line 1 stopping at the new station as well: by the split twin's route through its station
+/// node, by the anchor on the same path with the stop put in (a route to an anchor is stage f's). One edit each, from
+/// twins already equal.
+fn stopping_twins(single: bool, curved: bool) -> (TrackWorld, TrackWorld, u32, u32) {
+    let (mut split, mut cut, e, m) = twins(single, curved);
+    let mut stops = split.net.line_stops(1).to_vec();
+    stops.insert(2, m);
+    let mut d = split.net.line_data(1).unwrap();
+    d.stops = stops.clone();
+    d.path = split.net.route(&stops, &[]).unwrap();
+    split.apply(Op::Line { id: 1, data: Some(d) }).unwrap();
+    let mut d = cut.net.line_data(1).unwrap();
+    d.stops = stops;
+    cut.apply(Op::Line { id: 1, data: Some(d) }).map_err(|i| format!("{i:?}")).unwrap();
+    split.reload();
+    cut.reload();
+    (split, cut, e, m)
+}
+
+/// T-4035 (stage e's capability): a station off the track, its platforms on the piece's tracks (an anchor), runs as
+/// the same station at a node splitting the piece: a line stopping there, a line passing, a line crossing; run times,
+/// stops, every capacity resource, its price and upkeep share agree; demand sees the stop (a running line's stop).
+#[test]
+fn t4035_anchor_runs_as_split_station() {
+    for (single, curved) in [(false, false), (true, false), (false, true), (true, true)] {
+        let what = format!("single {single} curved {curved}");
+        let (split, cut, e, m) = stopping_twins(single, curved);
+        assert_eq!(cut.net.node_ports[m as usize].n, 0, "{what}");
+        assert_eq!(cut.net.anchor_of(m).map(|a| a.0), Some(e), "{what}");
+        for w in [&split, &cut] {
+            let ls = &w.svc.lines[1];
+            assert!(ls.ok && !w.net.line_broken[1], "{what}");
+            for run in &ls.runs {
+                assert_eq!(run.stop_s.len(), 5, "{what}");
+                let k = run.stop_idx[2] as usize;
+                assert_eq!(run.nodes[k], m, "{what}: both runs stop at the station");
+                assert!(!run.passes(2), "{what}");
+            }
+        }
+        // the stop's platform stands at the anchor for both runs of both lines over it
+        let at_m = |w: &TrackWorld| w.svc.cap.res.iter().filter(|r| r.kind == super::super::capacity::ResKind::Platform && r.node == m).count();
+        assert_eq!(at_m(&cut), at_m(&split), "{what}");
+        assert!(at_m(&cut) >= 1, "{what}");
+        assert_eq!(cut.net.station_build_price(m), split.net.station_build_price(m), "{what}: price by its platforms' tracks");
+        assert_eq!(cut.net.station_tracks(m), split.net.station_tracks(m), "{what}");
+        assert_eq!(cut.net.one_platform(m), split.net.one_platform(m), "{what}: upkeep share");
+        let rel = if curved { 2e-5 } else { 1e-12 };
+        agree(&format!("runs, {what}"), &run_figures(&split), &run_figures(&cut), rel);
+        agree(&format!("capacity, {what}"), &cap_figures(&split), &cap_figures(&cut), rel);
+    }
+}
+
+/// T-4035: placing an anchor station is an edit whose undo gives every derived id and figure back to the bit, and
+/// doing it again gives the placed figures again; an edit splitting its piece under it is refused.
+#[test]
+fn t4035_anchor_edit_and_undo() {
+    let (mut w, e, s) = fixture(false, true);
+    let before = exact(&w);
+    let ids: Vec<u32> = w.net.d_of_piece(e).collect();
+    let (nd, _, _) = w.net.split_plan(e, s).unwrap();
+    let m = w.net.alloc_node();
+    w.apply(Op::Node { id: m, data: Some(nd.clone()) }).unwrap();
+    let keys: Vec<u8> = w.net.edge_recs[e as usize].recs().iter().map(|r| r.key).collect();
+    let at = w.net.project(e, nd.x, nd.y).0;
+    anchor(&mut w, m, e, at, &keys, 200).unwrap();
+    let placed = exact(&w);
+    let figures = (run_figures(&w), cap_figures(&w));
+    assert_ne!(placed, before);
+    assert!(w.net.d_of_piece(e).any(|d| d >= EXTRA_BASE), "the piece is cut at the anchor");
+    assert!((w.net.node_heading[m as usize] - geom_heading(&w, e, at)).abs() < 1e-6, "its heading along its piece");
+    w.undo().unwrap().unwrap();
+    assert!(w.net.d_of_piece(e).all(|d| d < EXTRA_BASE));
+    w.undo().unwrap().unwrap();
+    assert_eq!(w.net.d_of_piece(e).collect::<Vec<_>>(), ids);
+    assert_eq!(exact(&w), before, "undone to the bit");
+    w.apply(Op::Node { id: m, data: Some(nd) }).unwrap();
+    anchor(&mut w, m, e, at, &keys, 200).unwrap();
+    // (its extra ids come off the free list in another order: derived ids are compiled, not restored)
+    agree("placed again", &run_figures(&w), &figures.0, 0.0);
+    agree("placed again", &cap_figures(&w), &figures.1, 0.0);
+    let placed = exact(&w);
+    // a split of the piece under it leaves the platforms off their piece: refused
+    let (n2, e2) = (w.net.alloc_node(), w.net.alloc_edge());
+    assert!(w.apply(Op::Split { edge: e, s: 1000.0, node: n2, new_edge: e2 }).is_err(), "a split under an anchor waits for stage g");
+    assert_eq!(exact(&w), placed);
+}
+
+fn geom_heading(w: &TrackWorld, e: u32, s: f64) -> f64 {
+    super::super::geom::pos_at(w.net.edge_pieces(e), s).2
+}
+
+/// T-4035: an anchor saves its platforms' tracks (platform bit 1) and loads them back, the figures the same.
+#[test]
+fn t4035_anchor_saved_and_loaded() {
+    let (_, cut, _, m) = stopping_twins(false, false);
+    let bytes = super::super::save::encode(&cut.net);
+    let (net, unread) = super::super::save::decode_read(&bytes).unwrap();
+    assert_eq!(unread, 0, "nothing unread");
+    let mut back = TrackWorld::new(net);
+    back.reload();
+    assert_eq!(back.net.station_platforms(m).map(|p| p.and_then(|p| p.at)), cut.net.station_platforms(m).map(|p| p.and_then(|p| p.at)));
+    assert_eq!(exact(&back), exact(&cut));
+    assert_eq!(super::super::save::encode(&back.net), bytes);
+}
+
+/// T-4035: an anchor placed as an edit (the incremental derive and settle g's tool will take) gives the figures the
+/// same world gives derived from scratch.
+#[test]
+fn t4035_anchor_placed_incrementally_as_reloaded() {
+    for single in [false, true] {
+        let (mut w, e, s) = fixture(single, false);
+        let (nd, _, _) = w.net.split_plan(e, s).unwrap();
+        let m = w.net.alloc_node();
+        let keys: Vec<u8> = w.net.edge_recs[e as usize].recs().iter().map(|r| r.key).collect();
+        let at = w.net.project(e, nd.x, nd.y).0;
+        w.apply(Op::Batch(vec![Op::Node { id: m, data: Some(nd) }])).unwrap();
+        anchor(&mut w, m, e, at, &keys, 200).unwrap();
+        let (runs, caps) = (run_figures(&w), cap_figures(&w));
+        w.reload();
+        agree(&format!("single {single}"), &runs, &run_figures(&w), 1e-12);
+        agree(&format!("single {single}"), &caps, &cap_figures(&w), 1e-12);
+    }
 }

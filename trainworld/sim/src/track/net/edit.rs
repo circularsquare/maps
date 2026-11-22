@@ -11,6 +11,10 @@ impl Network {
     /// station there is a rail station, a junction there has rail's conflict time), else its first
     /// edge end's.
     pub fn node_kind(&self, n: u32) -> TrackKind {
+        // T-4035: an anchor's is its piece's
+        if let Some((e, _)) = self.anchor_of(n) {
+            return self.edge_kind.get(e as usize).copied().unwrap_or(TrackKind::Regular);
+        }
         let ends = self.node_ports[n as usize].ends();
         let kind = |c: &u32| self.edge_kind[(c >> 1) as usize];
         ends.iter().map(kind).find(|k| k.spec().family == 0).or_else(|| ends.first().map(kind)).unwrap_or(TrackKind::Regular)

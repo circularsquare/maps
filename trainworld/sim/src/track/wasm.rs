@@ -2251,6 +2251,11 @@ impl TrackApi {
     pub fn world(&self) -> &TrackWorld {
         &self.w
     }
+    /// One edit of `op` as the tools make it (T-4035: `lanes_parity` times an anchor, which no tool places yet); its
+    /// issue count.
+    pub fn run_op(&mut self, op: Op) -> u32 {
+        self.run(op)
+    }
     /// Plane metres to [lon, lat] in the loaded network's frame.
     pub fn to_lonlat(&self, x: f64, y: f64) -> Vec<f64> {
         let (lon, lat) = self.w.net.frame().to_lonlat(x, y);
@@ -2284,7 +2289,7 @@ impl TrackApi {
         self.run(Op::Edge { id, data: Some(EdgeData { a, b, tracks: Tracks::new(tracks), pis: pis_from(pis), built: false, off: false, thru: vec![], crossover: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) })
     }
     pub fn set_station(&mut self, node: u32, platform: u16, name: String) -> u32 {
-        self.run(Op::Station { node, data: Some(StationData { platform, name, named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None }) })
+        self.run(Op::Station { node, data: Some(StationData { platform, name, named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: [None; 2] }) })
     }
     /// What constructing these would cost now, US$M (junctions and crossings they complete
     /// included).
@@ -2464,6 +2469,9 @@ mod trackrec_tests;
 /// T-4033: paths name tracks: pieces of tracks of any ways.
 #[cfg(test)]
 mod trackpaths_tests;
+/// T-4035: platforms by track: stations on a way with two tracks, and anchors.
+#[cfg(test)]
+mod trackplat_tests;
 /// T-4034: the app told each entry's track.
 #[cfg(test)]
 mod trackdraw_tests;

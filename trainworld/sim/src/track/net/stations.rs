@@ -3,6 +3,7 @@
 //! keep the node-keyed shape every caller (edits, undo, the save, the app) uses, over the records.
 
 use super::*;
+use crate::track::compile::TrackId;
 
 /// The platform ids of station `s`: along its node's axis, then against it.
 fn platform_ids(s: u32) -> [usize; 2] {
@@ -97,16 +98,70 @@ impl Network {
     pub fn station_data(&self, n: u32) -> Option<StationData> {
         let platform = if self.node_ok(n) { self.platform_len(n) } else { 0 };
         let s = self.station(n).filter(|_| platform > 0)?;
-        Some(StationData { platform, name: s.name.clone(), named: s.named, built: s.built, off: s.off, upgrades: s.upgrades, berth: s.berth, day: s.day, one: self.station_one(n), fare: s.fare, own: s.own.clone(), road: s.road })
+        Some(StationData { platform, name: s.name.clone(), named: s.named, built: s.built, off: s.off, upgrades: s.upgrades, berth: s.berth, day: s.day, one: self.station_one(n), fare: s.fare, own: s.own.clone(), road: s.road, at: self.station_platforms(n).map(|p| p.and_then(|p| p.at)) })
     }
-    /// Tracks at a station (2 if any of its edges is double).
+    /// Tracks at a station (2 if any of its edges is double); an anchor's, its piece's.
     pub fn node_tracks(&self, n: u32) -> u8 {
+        if let Some((e, _)) = self.anchor_of(n) {
+            return self.edge_tracks.get(e as usize).copied().unwrap_or(1);
+        }
         let p = &self.node_ports[n as usize];
         p.ends().iter().map(|&c| self.edge_tracks[(c >> 1) as usize]).max().unwrap_or(2)
     }
-    /// Tracks a station's platforms are on, for its price: 1 for a one-track station (T-3332).
+    /// Tracks a station's platforms are on, for its price: 1 for a one-track station (T-3332); where its platforms
+    /// name their tracks (T-4035), one each.
     pub fn station_tracks(&self, n: u32) -> u8 {
-        if self.station_one(n) != 0 { 1 } else { self.node_tracks(n) }
+        if self.by_track(n) {
+            self.station_platforms(n).iter().flatten().count() as u8
+        } else if self.station_one(n) != 0 {
+            1
+        } else {
+            self.node_tracks(n)
+        }
+    }
+
+    // ---- platforms by track (T-4035)
+
+    /// Station `n`'s platforms name their tracks (`PlatformAt`), not the node's axis.
+    pub fn by_track(&self, n: u32) -> bool {
+        self.station_platforms(n).iter().flatten().any(|p| p.at.is_some())
+    }
+    /// T-4035: station `n` is an anchor (a station off the track: no ports, its platforms on a piece's tracks): that
+    /// piece and the platforms' middle there, m.
+    pub fn anchor_of(&self, n: u32) -> Option<(u32, f64)> {
+        if self.node_ports.get(n as usize).map_or(true, |p| p.n != 0) {
+            return None;
+        }
+        self.station_platforms(n).iter().flatten().find_map(|p| match p.at {
+            Some(PlatformAt::On { piece, mid, .. }) => Some((piece, mid)),
+            _ => None,
+        })
+    }
+    /// The slot of track `t` across node `n`, from the left looking along the node's axis (T-4035, `PlatformAt::Slot`);
+    /// for an anchor, its slot on its piece. None where `t` has no end at `n`.
+    pub fn axis_slot(&self, n: u32, t: TrackId) -> Option<u8> {
+        let tr = self.track(t);
+        let e = tr.piece;
+        let recs = self.edge_recs.get(e as usize)?;
+        let slot = recs.slot_of(tr.key)?;
+        if self.anchor_of(n).is_some_and(|a| a.0 == e) {
+            return Some(slot);
+        }
+        let p = &self.node_ports[n as usize];
+        let k = (0..p.n as usize).find(|&k| p.end[k] >> 1 == e)?;
+        // a piece leaving along the axis from its end a, or arriving along it at its end b, has its slots as they are
+        let as_is = (p.side[k] == 1) == (p.end[k] & 1 == 0);
+        Some(if as_is { slot } else { recs.recs().len() as u8 - 1 - slot })
+    }
+    /// The platform of station `n` (its id) whose track is `t`, where its platforms name their tracks.
+    pub(crate) fn platform_on(&self, n: u32, t: TrackId) -> Option<u32> {
+        let tr = self.track(t);
+        let at = self.axis_slot(n, t);
+        platform_ids(n).into_iter().find(|&p| match self.platforms.get(p).and_then(|x| x.as_ref()).and_then(|x| x.at) {
+            Some(PlatformAt::Slot(s)) => at == Some(s),
+            Some(PlatformAt::On { piece, key, .. }) => piece == tr.piece && key == tr.key,
+            None => false,
+        }).map(|p| p as u32)
     }
     /// T-3332: a station with its platform on one track only (`StationData::one`).
     pub fn one_track(&self, n: u32) -> bool {
@@ -149,11 +204,12 @@ impl Network {
         stop_idx.iter().map(|&k| {
             let k = k as usize;
             let n = node_at(k);
-            if self.one_side(n).is_none() {
+            if self.one_side(n).is_none() && !self.by_track(n) {
                 return false;
             }
-            let side = if k > 0 { arrive(segs[k - 1]) } else if circle { segs.last().and_then(|&p| arrive(p)) } else { self.port_side(path_edge(segs[0]), path_dir(segs[0])) };
-            side.and_then(|s| self.stop_point(n, s)).is_none()
+            let (side, p) = if k > 0 { (arrive(segs[k - 1]), segs[k - 1]) } else if circle { (segs.last().and_then(|&p| arrive(p)), *segs.last().unwrap()) } else { (self.port_side(path_edge(segs[0]), path_dir(segs[0])), segs[0]) };
+            let t = self.track_of(p).unwrap_or(TrackId(u32::MAX));
+            side.and_then(|s| self.stop_point(n, s, t)).is_none()
         }).collect()
     }
     /// A station's upgrades, US$M (`upgrades::cost` at its level, water, platform and track).
@@ -190,7 +246,12 @@ impl Network {
                 let one = d.one.min(2);
                 for (k, p) in platform_ids(node).into_iter().enumerate() {
                     let here = d.platform > 0 && (one == 0 || one as usize == k + 1);
-                    self.platforms[p] = here.then_some(Platform { station: node, len: d.platform, along: k == 0 });
+                    // (a middle to the mm, as the save holds it)
+                    let at = d.at[k].map(|a| match a {
+                        PlatformAt::On { piece, key, mid } => PlatformAt::On { piece, key, mid: (mid * 1000.0).round() / 1000.0 },
+                        slot => slot,
+                    });
+                    self.platforms[p] = here.then_some(Platform { station: node, len: d.platform, along: k == 0, at });
                 }
             }
         }
@@ -242,6 +303,10 @@ impl Network {
             out.push(Issue::PlatformLength { node: n });
         }
         let p = self.node_ports[i];
+        if p.n == 0 && self.by_track(n) {
+            self.check_anchor(n, out);
+            return;
+        }
         // A station whose track was removed waits for new track (its lines are broken).
         if p.n > 2 {
             out.push(Issue::StationJunction { node: n });
@@ -278,6 +343,61 @@ impl Network {
         }
         if self.node_level[i] == 0 && self.water_mask.is_water(self.node_x[i], self.node_y[i]) {
             out.push(Issue::StationGroundOverWater { node: n });
+        }
+    }
+
+    /// T-4035: an anchor's platforms: on one live piece, one middle, each its own track of the piece, the whole
+    /// length on the piece clear of the stations at its ends and of other anchors' platforms, level, with no flat
+    /// crossing. (No tool places one yet, so the issues are the station tool's: `Tracks` for a track not there.)
+    fn check_anchor(&self, n: u32, out: &mut Vec<Issue>) {
+        let ps: Vec<PlatformAt> = self.station_platforms(n).iter().flatten().filter_map(|p| p.at).collect();
+        let Some(PlatformAt::On { piece: e, mid, .. }) = ps.first().copied() else {
+            out.push(Issue::PlatformTooLong { node: n });
+            return;
+        };
+        let mut keys = vec![];
+        for q in &ps {
+            match *q {
+                PlatformAt::On { piece, key, mid: m } if piece == e && m == mid && self.edge_ok(e) && self.edge_recs[e as usize].slot_of(key).is_some() && !keys.contains(&key) => keys.push(key),
+                _ => {
+                    out.push(Issue::Tracks { edge: e });
+                    return;
+                }
+            }
+        }
+        let half = self.platform_len(n) as f64 / 2.0;
+        let (a, b) = (mid - half, mid + half);
+        let len = self.edge_len[e as usize];
+        for (which, room) in [(0u32, a), (1, len - b)] {
+            let other = self.end_node(e, which);
+            let reach = if self.platform_len(other) > 0 { self.platform_reach(other) } else { 0.0 };
+            if room < reach + 1.0 {
+                let ports = self.node_ports[other as usize].n;
+                out.push(if reach > 0.0 {
+                    Issue::PlatformStation { node: n }
+                } else if ports == 2 {
+                    Issue::PlatformJoint { node: n }
+                } else if ports > 2 {
+                    Issue::PlatformJunction { node: n }
+                } else {
+                    Issue::PlatformTooLong { node: n }
+                });
+            }
+        }
+        for m in self.anchors_on(e).filter(|&m| m != n) {
+            let Some((_, mm)) = self.anchor_of(m) else { continue };
+            if (mm - mid).abs() < half + self.platform_len(m) as f64 / 2.0 {
+                out.push(Issue::PlatformStation { node: n });
+            }
+        }
+        if geom::on_ramp(self.edge_vert(e), a, b) {
+            out.push(Issue::PlatformNotLevel { node: n });
+        }
+        for x in &self.crossings {
+            let s = if x.e1 == e { x.s1 } else if x.e2 == e { x.s2 } else { continue };
+            if s >= a - 1.0 && s <= b + 1.0 {
+                out.push(Issue::PlatformCrossing { node: n });
+            }
         }
     }
 }

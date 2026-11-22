@@ -169,9 +169,10 @@ impl TrackApi {
                 set_way(net, edge, d, way);
             } else {
                 d.tracks.set_slot_way(slot as usize, way, net.right_hand);
-                // T-4038: a station's platforms serve one track each way until they lie on tracks (T-4035)
+                // T-4038, T-4035: a station whose platforms go by its node's axis serves one track each way (one whose
+                // platforms name their tracks need not, `check_node`)
                 if d.tracks.shares_a_way(net.right_hand) {
-                    if let Some(node) = [d.a, d.b].into_iter().find(|&n| net.platform_len(n) > 0) {
+                    if let Some(node) = [d.a, d.b].into_iter().find(|&n| net.platform_len(n) > 0 && !net.by_track(n)) {
                         return Err(Issue::StationWays { node });
                     }
                 }

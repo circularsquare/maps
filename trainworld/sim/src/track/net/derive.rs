@@ -83,11 +83,18 @@ impl Network {
             self.grid.insert(e, &f.pieces);
             fresh.push(e);
         }
-        // Nodes: the touched ones and every node at a re-derived edge's ends.
+        // T-4035: the touched stations' cuts from their records; a piece cut anew is derived again with no new
+        // geometry (only its parts)
+        let recut = self.recut(&t.stations);
+        // Nodes: the touched ones and every node at a re-derived edge's ends, and the anchors on it.
         let mut nodes = t.nodes.clone();
         for &e in &fresh {
             nodes.push(self.edge_a[e as usize]);
             nodes.push(self.edge_b[e as usize]);
+            nodes.extend(self.anchors_on(e));
+        }
+        for &e in &recut {
+            nodes.extend(self.anchors_on(e));
         }
         nodes.sort_unstable();
         nodes.dedup();
@@ -106,6 +113,9 @@ impl Network {
         pieces.dedup();
         for &e in &pieces {
             self.compile_piece(e);
+            self.derive_parts(e);
+        }
+        for &e in recut.iter().filter(|e| pieces.binary_search(e).is_err()) {
             self.derive_parts(e);
         }
         for &e in &d.ways {
@@ -146,6 +156,7 @@ impl Network {
             self.rebuild_edge_lines();
         }
         edges.extend_from_slice(&d.ways);
+        edges.extend_from_slice(&recut);
         edges.sort_unstable();
         edges.dedup();
         // Broken flags of lines through touched edges and of touched lines.
@@ -179,8 +190,11 @@ impl Network {
         let i = n as usize;
         let ports = self.node_ports[i];
         if ports.n == 0 {
-            // T-3378: a BRT station's platform lies along its road
-            self.node_heading[i] = self.station_road(i as u32).unwrap_or(0.0);
+            // T-3378: a BRT station's platform lies along its road; T-4035: an anchor's along its piece a to b
+            self.node_heading[i] = match self.anchor_of(n).filter(|a| self.edge_ok(a.0)) {
+                Some((e, mid)) => geom::pos_at(self.edge_pieces(e), mid.clamp(0.0, self.edge_len[e as usize])).2,
+                None => self.station_road(i as u32).unwrap_or(0.0),
+            };
             return;
         }
         let (nx, ny) = (self.node_x[i], self.node_y[i]);

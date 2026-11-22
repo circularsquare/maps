@@ -263,6 +263,20 @@ pub struct StationData {
     /// T-3378: a BRT station: on no track, beside a road running on this heading (plane radians, the
     /// platform's axis). Only BRT lines stop there (`bus::reach`). None for every other station.
     pub road: Option<f64>,
+    /// T-4035: where each of its two platforms (`one` says which exist) lies by track, None for by the node's axis
+    /// (`Platform::at`).
+    pub at: [Option<PlatformAt>; 2],
+}
+
+/// T-4035 (stage e, notes/T-4035.md): a platform placed by track. `Slot`: across its station's node, beside the
+/// track at that slot counted from the left looking along the node's axis (both pieces there the same number of
+/// tracks, a slot carried on as itself, T-4033). `On`: on piece `piece`'s track `key`, its middle at chainage `mid`
+/// m, at a station off the track (an anchor: a node with no ports at that middle, the derived stop node the compile
+/// cuts every track of the piece at).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum PlatformAt {
+    Slot(u8),
+    On { piece: u32, key: u8, mid: f64 },
 }
 
 /// T-3959 (stage 4a1, notes/T-3444-design/02-station.md): a station as a record of its own, holding everything
@@ -288,12 +302,14 @@ pub struct Station {
 /// the node along its one piece at a track end), over `len` m, beside the track at that node that carries trains
 /// along the node's axis (`one_for_travel`), or against it: a double-track station has both, a one-track station
 /// (T-3332) one, a station on single track both (its passing loop, drawn, not yet track) or one (a stop where trains
-/// cannot pass). Naming its track by the axis holds only while a node has at most one track each way.
+/// cannot pass). Naming its track by the axis holds only while a node has at most one track each way; where a way
+/// has more, `at` names the track (T-4035).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Platform {
     pub station: u32,
     pub len: u16,
     pub along: bool,
+    pub at: Option<PlatformAt>,
 }
 
 /// T-3954: a line's return run routed through the network, kept with the line (`Network::line_back`): run 1's stop

@@ -866,8 +866,13 @@ them, and the unpaired one-way tracks pair in slot order, each with the nearest 
 other way (A B A B pairs 0-1 and 2-3, A A B B 1-2 and 0-3, A B B A 0-1 and 2-3; A B A leaves one unpaired, its
 lines' returns routed). A line's path names a track by its key (T-4033), and routing runs over track ends. Where two
 pieces of one count meet end to end and a way has more than one track, each slot carries on as the same slot (no
-crossover appears at a plain joint). Until platforms lie on tracks (T-4035) no piece at a station may run two
-tracks one way. The compile gives each track an id of its own, kept while the piece lives and across an undo:
+crossover appears at a plain joint). A station whose platforms go by its node's axis (every station the station
+tool places) may have no piece there running two tracks one way; one whose platforms name their tracks (T-4035: by
+slot across the node, both pieces then the same count, or on a piece's tracks for a station off the track, an
+anchor) may, and a track with no platform there runs past it: a line stopping there from that track is refused, as
+at a one-track station. An anchor is a node with no ports at its platforms' middle, where the compile cuts every
+track of its piece (`derived.rs`); no tool places one until stage g (T-4037), and an edit that splits or relays its
+piece out from under it is refused. The compile gives each track an id of its own, kept while the piece lives and across an undo:
 single track one track on the centre line (both ways, or one way as its way says, 6.1 "Track
 settings"), double track two tracks 2 m either side, each carrying one direction by the running
 side (keeping right, the right track looking from a to b carries a to b; keeping left, the left

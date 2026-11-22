@@ -554,6 +554,10 @@ fn build_sections(net: &Network, lines: &[LineSvc], cand: &[u32], in_k: &dyn Fn(
 
 /// Active station capacity follows constructed track; planned extensions cannot add platforms.
 pub(super) fn active_node_tracks(net: &Network, node: u32) -> u8 {
+    // T-4035: an anchor's are its piece's
+    if let Some((e, _)) = net.anchor_of(node) {
+        return if net.edge_built.get(e as usize) == Some(&true) { net.edge_tracks[e as usize] } else { 1 };
+    }
     net.node_ports[node as usize].ends().iter().filter_map(|&p| {
         let e = (p >> 1) as usize;
         net.edge_built[e].then_some(net.edge_tracks[e])
@@ -595,11 +599,12 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
             let k_last = run.nodes.len() - 1;
             for k in 1..k_last {
                 let n = run.nodes[k];
-                // (nothing stands at a cut inside a piece in this stage, T-4032)
-                if !in_n(n) || net.d_inner_to(run.segs[k - 1]) {
+                // at a cut inside a piece only an anchor's platform stands (T-4032, T-4035)
+                let inner = net.d_inner_to(run.segs[k - 1]);
+                if !in_n(n) || (inner && net.anchor_of(n).is_none()) {
                     continue;
                 }
-                if net.d_turns_back(run.segs[k - 1], run.segs[k]) {
+                if !inner && net.d_turns_back(run.segs[k - 1], run.segs[k]) {
                     // T-797: reversing partway turns as a line's end does; it is no junction move and no
                     // through train. At a bare track end (B3) the stub is a one-track terminus.
                     let stand = match run.stop_idx.iter().position(|&s| s as usize == k) {
@@ -616,7 +621,7 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
                 }
                 let side_in = net.d_arrive_side(run.segs[k - 1]).unwrap_or(0);
                 // T-3332: the track beside a one-track station's platform is plain track
-                if let Some(sp) = net.stop_point(n, side_in) {
+                if let Some(sp) = net.stop_point(n, side_in, net.d_track(run.segs[k - 1].edge())) {
                     let track = sp.key;
                     // T-2231: passing tracks give each direction two platform tracks, a stop pooled
                     // over them, and a train that does not stop runs past on its own track
@@ -641,7 +646,7 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
                 let (p, q) = (run.segs[k_last - 1], run.segs[0]);
                 let side_in = net.d_arrive_side(p).unwrap_or(0);
                 let at = run.stop_s.last().unwrap() - hold_back(lines, l);
-                if let Some(sp) = net.stop_point(n, side_in) {
+                if let Some(sp) = net.stop_point(n, side_in, net.d_track(p.edge())) {
                     plat.push((n, sp.key, l as u32, r as u8, -1, at, dwell + net.node_margin_s(n as u32), false));
                 }
                 if net.node_ports[n as usize].n >= 3 && !net.node_flying[n as usize] {

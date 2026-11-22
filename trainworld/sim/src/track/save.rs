@@ -5,7 +5,7 @@
 
 use super::frame::FrameKind;
 use super::geom::Pi;
-use super::net::{app_entry, path_dir, path_edge, EdgeData, GroupLook, Join, TrackRec, Tracks, LineData, OuterGroup, Network, NodeData, StationData, Weekend, ALIGHT_ONLY, BOARD_ONLY, DAY_UNKNOWN};
+use super::net::{app_entry, path_dir, path_edge, EdgeData, GroupLook, Join, TrackRec, Tracks, LineData, OuterGroup, Network, NodeData, PlatformAt, StationData, Weekend, ALIGHT_ONLY, BOARD_ONLY, DAY_UNKNOWN};
 use super::params::*;
 use super::twin::Twin;
 
@@ -1051,20 +1051,35 @@ fn body(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u32])
     }
     // T-3959 (body level 3): the stations' platforms, in station order: the station (its place among those above) as
     // a delta from the last platform's, flags (bit 0 beside the track against the node's axis, else along it; bits 1-3
-    // reserved for later stages, each a field after the flags: 1 its place on its track as bundle, slot and start
-    // chainage in mm, 2 a width in cm, 3 its faces), its length in m. A platform lies on its station's node until a
-    // stage writes its place.
-    let platforms: Vec<(u32, bool, u16)> = stations
+    // 1 its track (T-4035, `PlatformAt`), 2-3 reserved for later stages, each a field after the flags: 1 its place as
+    // the bundle + 1 (0 across its station's node), the track's slot (across the node, looking along its axis) and
+    // its middle's chainage on the bundle in mm (0 across the node), 2 a width in cm, 3 its faces), its length in m.
+    // Without bit 1 a platform lies across its station's node beside the track along or against its axis.
+    let platforms: Vec<(u32, bool, u16, Option<PlatformAt>)> = stations
         .iter()
         .enumerate()
-        .flat_map(|(k, &i)| net.station_platforms(nodes[i as usize]).into_iter().zip([false, true]).filter_map(move |(p, against)| p.map(|p| (k as u32, against, p.len))))
+        .flat_map(|(k, &i)| net.station_platforms(nodes[i as usize]).into_iter().zip([false, true]).filter_map(move |(p, against)| p.map(|p| (k as u32, against, p.len, p.at))))
         .collect();
+    let bundle_of = |e: u32| edges.iter().position(|&x| x == e).map_or(0, |i| i as u64 + 1);
     w.u(platforms.len() as u64);
     let mut prev = 0u32;
-    for (k, against, len) in platforms {
+    for (k, against, len, at) in platforms {
         w.u((k - prev) as u64);
         prev = k;
-        w.u(against as u64);
+        w.u(against as u64 | (at.is_some() as u64) << 1);
+        match at {
+            None => {}
+            Some(PlatformAt::Slot(s)) => {
+                w.u(0);
+                w.u(s as u64);
+                w.u(0);
+            }
+            Some(PlatformAt::On { piece, key, mid }) => {
+                w.u(bundle_of(piece));
+                w.u(net.edge_recs[piece as usize].slot_of(key).unwrap_or(0) as u64);
+                w.u((mid * 1000.0).round().max(0.0) as u64);
+            }
+        }
         w.u(len as u64);
     }
     // line sets (a track "Only for" some lines): none yet
@@ -1844,7 +1859,7 @@ fn read_old_body(bytes: &[u8], r: &mut R, unknown: &mut usize) -> Result<(Networ
         if flags & 2 != 0 {
             let platform = r.u()? as u16;
             let name = r.s()?;
-            net.set_station(id, Some(StationData { platform, name, named: flags >> 8 & 1 != 0, built: flags & 4 != 0, off: flags & 8 != 0, upgrades: (flags >> 4) as u8, berth: None, day: 0, one: (flags >> 9 & 3) as u8, fare: 0, own: String::new(), road: None })).map_err(|e| format!("{e:?}"))?;
+            net.set_station(id, Some(StationData { platform, name, named: flags >> 8 & 1 != 0, built: flags & 4 != 0, off: flags & 8 != 0, upgrades: (flags >> 4) as u8, berth: None, day: 0, one: (flags >> 9 & 3) as u8, fare: 0, own: String::new(), road: None, at: [None; 2] })).map_err(|e| format!("{e:?}"))?;
         }
     }
     let n_edges = r.u()? as usize;
@@ -1931,6 +1946,8 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
     }
     // stations; before body level 3 each with its platform length and one-track way, from 3 their platforms after them
     let records = level >= 3;
+    // T-4035: platforms placed by track: (station's place, which platform, bundle + 1, slot, mid mm)
+    let mut places: Vec<(usize, usize, u64, u64, u64)> = vec![];
     let mut stations: Vec<(usize, StationData)> = vec![];
     let mut node = 0usize;
     for _ in 0..r.u()? {
@@ -1944,7 +1961,7 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
         let platform = if records { 0 } else { r.u()? as u16 };
         let name = r.s()?;
         let one = if records { 0 } else { (flags >> 3 & 3) as u8 };
-        stations.push((node, StationData { platform, name, named: flags & 4 != 0, built: flags & 1 != 0, off: flags & 2 != 0, upgrades, berth: None, day: 0, one, fare: 0, own: String::new(), road: None }));
+        stations.push((node, StationData { platform, name, named: flags & 4 != 0, built: flags & 1 != 0, off: flags & 2 != 0, upgrades, berth: None, day: 0, one, fare: 0, own: String::new(), road: None, at: [None; 2] }));
     }
     if records {
         // per station its platform beside the track along its node's axis and against it, their lengths
@@ -1953,11 +1970,13 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
         for _ in 0..r.u()? {
             k += r.u()? as usize;
             let flags = r.u()?;
-            if flags >> 1 != 0 {
+            if flags >> 2 != 0 {
                 *unknown += 1;
             }
             if flags & 2 != 0 {
-                (r.u()?, r.u()?, r.u()?);
+                // T-4035: its track, resolved once the bundles are read
+                let (bundle, slot, mm) = (r.u()?, r.u()?, r.u()?);
+                places.push((k, (flags & 1) as usize, bundle, slot, mm));
             }
             if flags & 4 != 0 {
                 r.u()?;
@@ -1986,6 +2005,7 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
             };
         }
     }
+    let station_nodes: Vec<usize> = stations.iter().map(|s| s.0).collect();
     for (node, d) in stations {
         net.set_station(node as u32, Some(d)).map_err(|e| format!("{e:?}"))?;
     }
@@ -1996,9 +2016,11 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
         }
     }
     let n_edges = r.u()? as usize;
+    let mut edge_ids: Vec<u32> = Vec::with_capacity(n_edges);
     let mut prev_a = 0i64;
     for _ in 0..n_edges {
         let id = net.alloc_edge();
+        edge_ids.push(id);
         let a = prev_a + r.i()?;
         let b = a + r.i()?;
         prev_a = a;
@@ -2060,6 +2082,21 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
         }
         let (pis, thru) = pis_in(r, &net, a as usize, fl & 4 != 0, bytes.len())?;
         net.set_edge(id, Some(EdgeData { a: a as u32, b: b as u32, tracks, pis, built: fl & 1 != 0, off: fl & 2 != 0, thru, crossover: fl & 8 != 0, kind, sep: fl & 16 != 0, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).map_err(|e| format!("{e:?}"))?;
+    }
+    for (k, which, bundle, slot, mm) in places {
+        let node = station_nodes[k] as u32;
+        let at = if bundle == 0 {
+            Some(PlatformAt::Slot(slot.min(u8::MAX as u64) as u8))
+        } else {
+            edge_ids.get(bundle as usize - 1).and_then(|&e| net.edge_recs[e as usize].recs().get(slot as usize).map(|t| PlatformAt::On { piece: e, key: t.key, mid: mm as f64 / 1000.0 }))
+        };
+        match (at, net.station_data(node)) {
+            (Some(at), Some(mut d)) if d.one == 0 || d.one as usize == which + 1 => {
+                d.at[which] = Some(at);
+                net.set_station(node, Some(d)).map_err(|e| format!("{e:?}"))?;
+            }
+            _ => *unknown += 1,
+        }
     }
     Ok((net, n_nodes, n_edges))
 }
@@ -2189,7 +2226,7 @@ mod tests {
         for x in [0.0f64, 1000.0] {
             let n = net.alloc_node();
             net.set_node(n, Some(NodeData { x, y: 0.0, level: 0, flying: false })).unwrap();
-            net.set_station(n, Some(StationData { platform: 2, name: format!("S{x}"), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None })).unwrap();
+            net.set_station(n, Some(StationData { platform: 2, name: format!("S{x}"), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: [None; 2] })).unwrap();
         }
         let e = net.alloc_edge();
         net.set_edge(e, Some(EdgeData { a: 0, b: 1, tracks: Tracks::new(2), pis: vec![], built: true, off: false, thru: vec![], crossover: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
@@ -2240,7 +2277,7 @@ mod tests {
             let n = net.alloc_node();
             net.set_node(n, Some(NodeData { x: k as f64 * 1000.0, y: (k % 3) as f64 * 7.0, level: (k % 2) as i8, flying: k == 3 })).unwrap();
         }
-        let st = |name: &str, built, off, named, upgrades, one| StationData { platform: 160, name: name.into(), named, built, off, upgrades, berth: None, day: 0, one, fare: 0, own: String::new(), road: None };
+        let st = |name: &str, built, off, named, upgrades, one| StationData { platform: 160, name: name.into(), named, built, off, upgrades, berth: None, day: 0, one, fare: 0, own: String::new(), road: None, at: [None; 2] };
         net.set_station(0, Some(st("A", true, false, true, super::super::upgrades::TERMINAL, 0))).unwrap();
         net.set_station(2, Some(st("B", false, true, false, 0, 2))).unwrap();
         net.set_station(7, Some(st("C", true, false, false, super::super::upgrades::ALL, 1))).unwrap();

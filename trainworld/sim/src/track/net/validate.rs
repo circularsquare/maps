@@ -22,6 +22,14 @@ impl Network {
                 self.check_node(n, &mut out);
             }
         }
+        // T-4035: an anchor whose piece an edit changed or removed
+        for &e in edges {
+            for n in self.anchors_on(e) {
+                if self.node_ok(n) && !nodes.contains(&n) {
+                    self.check_node(n, &mut out);
+                }
+            }
+        }
         for &l in lines {
             if self.line_ok(l) && !self.line_broken[l as usize] {
                 if let Err(i) = self.check_line(l) {
@@ -183,9 +191,14 @@ impl Network {
         }
         if self.platform_len(i as u32) > 0 {
             self.check_station(n, out);
-            // T-4033: a station's platforms serve one track each way (`stop_point` goes by the side a train comes
-            // from) until platforms lie on tracks (T-4035), so no piece there runs two tracks one way
-            if let Some(&c) = p.ends().iter().find(|&&c| self.edge_recs[(c >> 1) as usize].shares_a_way(self.right_hand)) {
+            // T-4033, T-4035: where platforms go by the node's axis (`stop_point` by the side a train comes from) no
+            // piece there runs two tracks one way; where they name their tracks by slot, the pieces there have the
+            // same tracks, each slot carried on as itself, and the slot is there
+            let by_slot = self.by_track(n);
+            let counts: Vec<usize> = p.ends().iter().map(|&c| self.edge_recs[(c >> 1) as usize].recs().len()).collect();
+            let slots_ok = counts.windows(2).all(|w| w[0] == w[1])
+                && self.station_platforms(n).iter().flatten().all(|q| matches!(q.at, Some(PlatformAt::Slot(s)) if counts.first().is_some_and(|&c| (s as usize) < c)));
+            if let Some(&c) = p.ends().iter().find(|&&c| (!by_slot && self.edge_recs[(c >> 1) as usize].shares_a_way(self.right_hand)) || (by_slot && !slots_ok)) {
                 out.push(Issue::Tracks { edge: c >> 1 });
             }
         }
@@ -267,6 +280,9 @@ impl Network {
         }
         let turns = self.stop_reversals(path);
         let ones = self.line_ones(l);
+        if self.stops_at_anchors(stops) {
+            return self.check_anchor_stops(l, stops, path, once, kept).map(|_| nodes);
+        }
         let Some((at, _)) = self.match_run(&nodes, stops, &turns, ones, path) else {
             return Err(if turns.is_empty() { Issue::LineStops { line: l } } else { Issue::LinePath { line: l } });
         };
@@ -283,12 +299,54 @@ impl Network {
             }
         };
         let fwd = self.fwd_stops_of(stops, path, ones, self.line_picks(l));
-        let one = |s: &[u32]| s.iter().any(|&s| self.one_side(s).is_some());
+        let one = |s: &[u32]| s.iter().any(|&s| self.one_side(s).is_some() || self.by_track(s));
         if one(stops) || one(&fwd) || back.as_ref().is_some_and(|b| one(&b.0)) {
             let at = if fwd == stops { at } else { self.match_run(&nodes, &fwd, &turns, ones, path).map(|m| m.0).ok_or(Issue::LinePath { line: l })? };
             self.check_one_track(l, stops, path, &at, back.as_ref().map(|b| (&b.0[..], &b.1[..])))?;
         }
         Ok(nodes)
+    }
+
+    /// T-4035: `check_route_back`'s matching where a stop is an anchor (a station off the track, between its piece's
+    /// nodes): on each run's `stop_nodes`, and each stop stopped at by at least one run, its ends by both (as
+    /// `check_one_track`, on any station whose platforms name their tracks or a one-track station). Termini at an
+    /// anchor and the search to one are stage f's (T-4036): an end that is an anchor never matches.
+    fn check_anchor_stops(&self, l: u32, stops: &[u32], path: &[u32], once: bool, kept: Option<&RoutedBack>) -> Result<(), Issue> {
+        let ones = self.line_ones(l);
+        let passes = |stops: &[u32], path: &[u32]| -> Option<Vec<bool>> {
+            let sn = self.stop_nodes(path);
+            let must: Vec<usize> = self.stop_reversals(path).into_iter().map(|k| sn.at[k]).collect();
+            let (at, _) = self.match_run(&sn.nodes, stops, &must, ones, &sn.arr)?;
+            Some(at.iter().map(|&k| {
+                let n = sn.nodes[k];
+                if self.one_side(n).is_none() && !self.by_track(n) {
+                    return false;
+                }
+                let x = if k > 0 { sn.arr[k - 1] } else { path[0] };
+                let side = if self.anchor_of(n).is_some() { Some(0) } else if k > 0 { self.arrive_side(x) } else { self.port_side(path_edge(x), path_dir(x)) };
+                let t = self.track_of(x).unwrap_or(crate::track::compile::TrackId(u32::MAX));
+                side.and_then(|s| self.stop_point(n, s, t)).is_none()
+            }).collect())
+        };
+        let fwd = passes(stops, path).ok_or(Issue::LineStops { line: l })?;
+        let rev = if once { None } else {
+            let (rs, b) = match kept {
+                Some(k) => (k.stops.clone(), k.path.clone()),
+                None => self.back_run_with(stops, path, ones, self.line_picks(l)).ok_or(Issue::NoWayBack { line: l })?,
+            };
+            let mut r = passes(&rs, &b).ok_or(Issue::NoWayBack { line: l })?;
+            r.reverse();
+            Some(r)
+        };
+        let n = stops.len();
+        for j in 0..n {
+            let end = j == 0 || j + 1 == n;
+            let passed = fwd[j] && rev.as_ref().map_or(true, |r| r[j]);
+            if passed || (end && (fwd[j] || rev.as_ref().is_some_and(|r| r[j]))) {
+                return Err(Issue::OneTrackStop { line: l, node: stops[j] });
+            }
+        }
+        Ok(())
     }
 
     /// T-3332: a line's stops at one-track stations on double track: each stopped at by at least one of

@@ -91,12 +91,15 @@ def _twt7_body(r):
             nodes[at]["platform"] = r.u()
         nodes[at].update({"name": r.s(), "built": bool(flags & 1)})
         stations.append(at)
-    if level >= 3:  # platforms: station delta, flags (bit 0 against the node's axis; 1-3 fields of later stages), length
+    if level >= 3:  # platforms: station delta, flags (bit 0 against the node's axis; 1 its track, T-4035; 2-3 fields of
+        # later stages), its track (bundle + 1, 0 across its node; slot; middle's chainage in mm), length
         st = 0
         for _ in range(r.u()):
             st += r.u()
             flags = r.u()
-            assert flags >> 1 == 0, "platform fields are newer than this reader"
+            assert flags >> 2 == 0, "platform fields are newer than this reader"
+            if flags & 2:
+                nodes[stations[st]].setdefault("platform_tracks", []).append({"bundle": r.u() - 1, "slot": r.u(), "mid_mm": r.u()})
             nodes[stations[st]]["platform"] = r.u()
     assert r.u() == 0, "line sets are newer than this reader"
     edges = []
