@@ -608,14 +608,17 @@ Run with `..\venv\Scripts\python.exe` (the maps venv).
   lines lose their feed word, stations get title case without "STATION", T-1442; the sim's `load`
   runs the same on older saves), `gamesave` (the game file
   `<city>_real.save`); `ship [city ...]` copies the seven a sandbox starts from (or those named) to `data/packs/real/<id>.save`
-  (T-731; new files, since data/frozen/ links to the old ones). Tokyo's trips file is `calib_tyo.py trips` (peak trains an hour
+  (T-731; new files, since data/frozen/ links to the old ones); `resave [city ...]` (T-3958) writes the shipped files
+  again in this build's format into `REALNET_OUT` for `ship`, each network loaded as the game loads it and saved
+  (`realsave --resave <in> <out>`), header and settled rates kept, for a format change with no rebuild from sources. Tokyo's trips file is `calib_tyo.py trips` (peak trains an hour
   by tier and `REAL_PEAK`, timed at the count point, T-1751). `REALNET_OUT` stages geom, route and gamesave outside data/. `realcorridors.py <city>` (or
   `realnet.py corridors <city>`, T-1305) routes the hops again keeping their chains and writes
   `<city>_real_corridors.json`: lines routed again off other classes' track and off full pieces
   (T-1774), parallel chains grouped into corridors, cut at stations and where the
   lines change, as many double-track pairs a piece as its trains need and OSM's tracks allow and
   the lines on each, with a picture, (`realshared.py`) the track model's nodes, edges, platform
-  tracks and line paths from them (T-3790: no node over a game node's 8 ends, a bigger junction split into
+  tracks and line paths from them, each edge laid beside others marked `beside`, which `realsave` makes the game's
+  bundles by the load's run rule (`legacy::lay_bundles`, T-3958) (T-3790: no node over a game node's 8 ends, a bigger junction split into
   several joined by links, a station side over 8 through fans, and a short dead end where a line turns back at
   no stop; rules in its docstring), and (`reallevels.py`, T-1773) each node's level and each edge's
   stretches of level from OSM's layer, tunnel and bridge tags (rules in its docstring, notes/T-1773.md),
@@ -639,7 +642,8 @@ Run with `..\venv\Scripts\python.exe` (the maps venv).
   everyday, 3 crowding rounds, about 22 s for New York) and scores it (station entries, operator
   totals, rail share by home area); `calib.py score <run.json>` rescores. notes/T-509.md.
 - `realside.py <in.save> <out.save> left|right` (T-3297): a real network's game file set to a running side, the
-  file `realsave --left` gives for a network whose junctions all fly (realsave's).
+  file `realsave --left` gives for a network whose junctions all fly (realsave's). TWT4-6 only: a TWT7 file's lines
+  name their tracks by the side, so it refuses one.
 - `realauto.py` (T-3225): real networks with no hand work for the cities in `realauto.json` (`left`: built keeping left, T-3297); `extract`
   cuts noritetsu's extract (read only) to each pack as the `osm` adapter's input, with each relation's
   ways chained as its shape (`realnet.py geom` lays off-graph hops on them), the routes it dropped by

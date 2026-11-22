@@ -11,7 +11,9 @@ platforms' end, as the drawing tool puts one (nearer, where the next node that s
 A group with no stops is one
 plain or junction node. Every node gets a heading from its ends, and every edge leaves it along
 that heading through a lead point, as `realsave` does for a station. A line changing pair at a
-node is a junction there (the crossover). Every node starts on LEVEL; `reallevels.assign` then puts
+node is a junction there (the crossover). An edge laid side by side with others (a piece's pairs, a station's
+platform tracks) carries `beside`: [its group, its place across], which `realsave` makes the game's bundles from
+(T-3958). Every node starts on LEVEL; `reallevels.assign` then puts
 nodes and stretches of edge on their real levels (T-1773). Every edge is grade separated (`sep`).
 
 No node gets more than a game node's 8 edge ends (MAX_PORTS), the limit a player's junction has too
@@ -455,7 +457,7 @@ def track_model(doc, polys, net):
     # a station's own edges: junction to platform to junction; platforms side by side get leads
     # along the heading, so their edges leave the junction straight and swing out to the platform
     conn = {}
-    for g, (chain, sids) in g_chain.items():
+    for gi, (g, (chain, sids)) in enumerate(g_chain.items()):
         hv = g_side[g][0]
         for k, sid in enumerate(sids):
             for sd, j in chain:
@@ -466,6 +468,7 @@ def track_model(doc, polys, net):
                 else:
                     A, B = np.array(nodes[a]["xy"]), np.array(nodes[b]["xy"])
                     conn[(a, b)] = add_edge(a, b, hv, 1, hv, -1, np.array([A, B]))
+                    edges[conn[(a, b)]]["beside"] = [f"s{gi}", k]
     # T-3790: fans and split junctions' links, each from the node behind along the heading to the one ahead
     for a, b in link_edges:
         conn[(a, b)] = add_edge(a, b, link_hv[(a, b)], 1, link_hv[(a, b)], -1, np.array([nodes[a]["xy"], nodes[b]["xy"]], float))
@@ -496,6 +499,10 @@ def track_model(doc, polys, net):
         e1 = add_edge(a, m, ha, da, hm, -1, poly[:i + 1])
         e2 = add_edge(m, b, hm, 1, hb, db, poly[i:])
         piece_edge[(pid, k)] = [e1, e2]
+    for (pid, k), es in piece_edge.items():
+        if pieces[pid]["pairs"] > 1:
+            for e in es:
+                edges[e]["beside"] = [f"p{pid}", k]
 
     def hop(u, v, out):
         """The station edge from node u to node v, if they differ."""

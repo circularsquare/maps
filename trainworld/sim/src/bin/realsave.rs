@@ -30,6 +30,7 @@
 
 use serde_json::{json, Value};
 use trainworld_sim::track::geom::Pi;
+use trainworld_sim::track::legacy;
 use trainworld_sim::track::names;
 use trainworld_sim::track::net::{EdgeData, LineData, Network, NodeData, StationData};
 use trainworld_sim::track::params::*;
@@ -51,6 +52,9 @@ const PALETTE: [u32; 10] = [0xd7263d, 0x1b998b, 0x2e86de, 0xf46036, 0x7d3c98, 0x
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let get = |k: &str| args.iter().position(|a| a == k).map(|i| args[i + 1].clone());
+    if let Some(from) = get("--resave") {
+        return resave(&from, &args[args.len() - 1]);
+    }
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
     let dir = get("--dir").unwrap_or(format!("{root}/data/work/realnet"));
     // any realnet.py city (T-509): <city>_real.json, <city>_real_geom.json, its pack's origin
@@ -79,8 +83,6 @@ fn main() {
     let geoms = geo_j["lines"].as_array().unwrap();
 
     let mut net = Network::new(lon0, lat0, !args.iter().any(|a| a == "--left"));
-    // T-3949: its parallel lines are put in bundles by the load's rule (`legacy::find_bundles`)
-    net.bundles_known = false;
     let mut placed: Vec<(f64, f64)> = vec![];
     // per line: its node ids; per node: the station key it stands for
     let mut node_key: Vec<String> = vec![];
@@ -91,6 +93,10 @@ fn main() {
     // T-1305: `--shared` builds the network `realcorridors.py` laid out (lines sharing track, one
     // or two pairs a piece) from `<city>_real_corridors.json` instead of a track per line
     let shared = args.iter().any(|a| a == "--shared");
+    // T-3958: the shared network's bundles are the edges `realshared.py` laid side by side (`beside`: a group, the
+    // place across), laid once it is derived; a track per line gets the load's rule (`legacy::find_bundles`)
+    net.bundles_known = shared;
+    let mut beside: std::collections::BTreeMap<String, Vec<(u64, u32)>> = Default::default();
     if shared {
         let corr: Value = serde_json::from_str(&std::fs::read_to_string(first(format!("{city}_real_corridors.json"))).unwrap()).unwrap();
         let m = &corr["model"];
@@ -296,6 +302,8 @@ fn main() {
             let e = net.alloc_edge();
             if net.set_edge(e, Some(EdgeData { a, b, tracks: 2, pis, built: true, off: false, thru: vec![], crossover: false, kind: TrackKind::from_hsr(edge_hsr), sep: true, day: 0, oneway: 0, join: [0; 2], limit: 0, ramp: 0, bundle: Default::default() })).is_err() {
                 refused += 1;
+            } else if let Some(g) = ed["beside"].as_array() {
+                beside.entry(g[0].as_str().unwrap().to_string()).or_default().push((g[1].as_u64().unwrap(), e));
             }
             edge_ids.push(e);
         }
@@ -478,6 +486,15 @@ fn main() {
     // without converting it (a conversion drops the settled rates and the game settles again from
     // scratch, 40 s and more for London). Ids are kept; outputs keep the pack's local frame.
     let local_frame = net.frame();
+    // the save keeps live pieces only, in order: each edge's id after the round trip
+    let mut live_id = vec![u32::MAX; net.edge_count()];
+    let mut n_live = 0;
+    for e in 0..net.edge_count() as u32 {
+        if net.edge_ok(e) {
+            live_id[e as usize] = n_live;
+            n_live += 1;
+        }
+    }
     let net = save::decode(&save::convert_frame(&save::encode(&net), FrameKind::Merc).expect("the save converts to the game's frame")).unwrap();
     let merc_frame = net.frame();
     let local = |x: f64, y: f64| {
@@ -487,6 +504,19 @@ fn main() {
     let t0 = std::time::Instant::now();
     let mut w = TrackWorld::new(net);
     eprintln!("derive {:.0} ms", t0.elapsed().as_secs_f64() * 1000.0);
+    if shared {
+        // per group: the edges at one place across run end to end (one slot), each place beside the next
+        let mut links = vec![];
+        for es in beside.values_mut() {
+            es.sort_unstable();
+            for w2 in es.windows(2) {
+                links.push((live_id[w2[0].1 as usize], live_id[w2[1].1 as usize], ((w2[1].0 - w2[0].0) % 2) as u8));
+            }
+        }
+        legacy::lay_bundles(&mut w.net, &links);
+        let ids: std::collections::BTreeSet<u32> = w.net.edge_bundle.iter().filter(|b| b.is_some()).map(|b| b.id).collect();
+        eprintln!("bundles: {} from {} groups laid side by side", ids.len(), beside.len());
+    }
     w.allocate_unallocated();
     let bytes = save::encode(&w.net);
     std::fs::write(format!("{out_dir}/{city}_real.twt2"), &bytes).unwrap();
@@ -676,4 +706,21 @@ fn main() {
     });
     std::fs::write(format!("{out_dir}/{city}_real_track.json"), serde_json::to_string(&out).unwrap()).unwrap();
     eprintln!("-> {out_dir}/{city}_real.twt2, {out_dir}/{city}_real_track.json");
+}
+
+/// T-3958: a start's network bytes loaded as the game loads them and saved again, in this build's format: a start
+/// from an older format keeps its settled rates and pacing (the load takes them as saved) and loads settled, with no
+/// conversion, no bundle finding and no returns routed on every new game. Refuses a network that does not write back
+/// to the same bytes after a reload.
+fn resave(from: &str, to: &str) {
+    use trainworld_sim::track::wasm::TrackApi;
+    let old = std::fs::read(from).expect("track bytes");
+    let mut a = TrackApi::new(0.0, 0.0, true);
+    assert!(a.load(&old), "{from}: not a track save");
+    let bytes = a.save();
+    let mut b = TrackApi::new(0.0, 0.0, true);
+    assert!(b.load(&bytes), "{from}: the resaved bytes do not load");
+    assert!(b.save() == bytes, "{from}: the resaved bytes write back to other bytes");
+    std::fs::write(to, &bytes).unwrap();
+    eprintln!("{from}: {} {} bytes -> {} {} bytes, {to}", String::from_utf8_lossy(&old[..4]), old.len(), String::from_utf8_lossy(&bytes[..4]), bytes.len());
 }

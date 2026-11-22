@@ -599,8 +599,9 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   true ground.
 - **The old track model** [T-3953]: a slot in TWT6 loads converted the same way (the decoder reads the old body,
   `read_old_body`, into today's records) and is written again at once in TWT7; the first old copy stays under
-  `old-model-<slot>` (never replaced, so a converter fixed later can redo it), deleted with its slot. A file or a
-  real network's start converts as it loads and keeps nothing.
+  `old-model-<slot>` (never replaced, so a converter fixed later can redo it), deleted with its slot. A file
+  converts as it loads and keeps nothing, and so does a real network's start still in an older format;
+  `realnet.py resave` (T-3958) writes the starts again in this build's format, settled, for `ship`.
 
 ### When it saves, backups and versions
 

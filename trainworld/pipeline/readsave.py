@@ -1,4 +1,4 @@
-"""Read an anitabuilder .save (gzip, TWG1 header, TWT4/5/6 network) into plain Python data.
+"""Read an anitabuilder .save (gzip, TWG1 header, TWT4/5/6/7 network) into plain Python data.
 
 Mirrors sim/src/track/save.rs `decode`. Returns nodes, edges, lines (stops as node ids, path as
 (edge, dir) pairs) and links. Edge lengths are straight-line through the PIs (good enough here).
@@ -36,15 +36,21 @@ class R:
         return self.u() / 10.0
 
 
-def read(path):
-    raw = gzip.decompress(open(path, "rb").read())
-    assert raw[:4] == b"TWG1"
-    n = struct.unpack("<I", raw[4:8])[0]
-    header = json.loads(raw[8:8 + n])
-    t = raw[8 + n:]
-    magic = t[:4].decode()
-    v4 = magic in ("TWT4", "TWT5", "TWT6")
-    r = R(t, 20)
+def _pis(r, nodes, a, b, thru):
+    """A piece's points through its PIs (drawn-through points read past), and its straight-line length."""
+    pts = [(nodes[a]["x"], nodes[a]["y"])]
+    qx, qy = nodes[a]["x"], nodes[a]["y"]
+    for _ in range(r.u()):
+        qx += r.mm(); qy += r.mm(); r.u(); r.i(); pts.append((qx, qy))
+    if thru:
+        for _ in range(r.u()):
+            r.mm(); r.mm(); r.i()
+    pts.append((nodes[b]["x"], nodes[b]["y"]))
+    return pts, sum(math.dist(pts[k], pts[k + 1]) for k in range(len(pts) - 1))
+
+
+def _old_body(r):
+    """TWT4-6: nodes holding their stations, then edges."""
     r.u()  # right hand
     nodes = []
     px = py = 0.0
@@ -60,17 +66,64 @@ def read(path):
     for _ in range(r.u()):
         a = prev_a + r.i(); b = a + r.i(); prev_a = a
         tb = r.u()
-        pts = [(nodes[a]["x"], nodes[a]["y"])]
-        qx, qy = nodes[a]["x"], nodes[a]["y"]
-        for _ in range(r.u()):
-            qx += r.mm(); qy += r.mm(); r.u(); r.i(); pts.append((qx, qy))
-        if tb & 8:
-            qx, qy = nodes[a]["x"], nodes[a]["y"]
-            for _ in range(r.u()):
-                qx += r.mm(); qy += r.mm(); r.i()
-        pts.append((nodes[b]["x"], nodes[b]["y"]))
-        length = sum(math.dist(pts[k], pts[k + 1]) for k in range(len(pts) - 1))
+        pts, length = _pis(r, nodes, a, b, tb & 8)
         edges.append({"a": a, "b": b, "tracks": tb & 3, "built": bool(tb & 4), "crossover": bool(tb & 32), "hsr": bool(tb & 64), "len": length, "pts": pts})
+    return nodes, edges
+
+
+def _twt7_body(r):
+    """TWT7 (sim save.rs `body`): body level, frame, running side; nodes, stations naming their node, line sets,
+    one bundle per piece with its tracks. Returns the body level too."""
+    level = r.u()
+    assert level <= 2, f"TWT7 body level {level} is newer than this reader"
+    r.u(); r.u()  # frame, right hand
+    nodes = []
+    px = py = 0.0
+    for _ in range(r.u()):
+        x = px + r.mm(); y = py + r.mm(); px, py = x, y
+        nodes.append({"x": x, "y": y, "level": r.i(), "flying": bool(r.u() & 1)})
+    at = 0
+    for _ in range(r.u()):
+        at += r.u()
+        flags = r.u(); r.u()  # upgrades
+        nodes[at].update({"platform": r.u(), "name": r.s(), "built": bool(flags & 1)})
+    assert r.u() == 0, "line sets are newer than this reader"
+    edges = []
+    prev_a = 0
+    for _ in range(r.u()):
+        a = prev_a + r.i(); b = a + r.i(); prev_a = a
+        flags = r.u()
+        tracks = r.u()
+        for _ in range(tracks):
+            r.u()
+        pts, length = _pis(r, nodes, a, b, flags & 4)
+        edges.append({"a": a, "b": b, "tracks": tracks, "built": bool(flags & 1), "crossover": bool(flags & 8), "hsr": (flags >> 5) & 7 == 1, "len": length, "pts": pts})
+    return nodes, edges, level
+
+
+def _path(r, spans):
+    path = []; p = 0
+    for _ in range(r.u()):
+        v = r.i(); p += v >> 1; path.append((p, v & 1))
+        if spans:
+            r.u()  # the track's slot + 1
+    return path
+
+
+def read(path):
+    raw = gzip.decompress(open(path, "rb").read())
+    assert raw[:4] == b"TWG1"
+    n = struct.unpack("<I", raw[4:8])[0]
+    header = json.loads(raw[8:8 + n])
+    t = raw[8 + n:]
+    magic = t[:4].decode()
+    v4 = magic in ("TWT4", "TWT5", "TWT6", "TWT7")
+    r = R(t, 20)
+    body = 0
+    if magic == "TWT7":
+        nodes, edges, body = _twt7_body(r)
+    else:
+        nodes, edges = _old_body(r)
     lines = []
     for _ in range(r.u()):
         name = r.s(); colour = r.u()
@@ -82,9 +135,11 @@ def read(path):
         stops = []; p = 0
         for _ in range(r.u()):
             p += r.i(); stops.append(p)
-        path = []; p = 0
-        for _ in range(r.u()):
-            v = r.i(); p += v >> 1; path.append((p, v & 1))
+        path = _path(r, body >= 2)
+        if body >= 2 and r.u():  # the return run the line keeps: its stops, its path
+            for _ in range(r.u()):
+                r.i()
+            _path(r, True)
         lines.append({"name": name, "colour": "#%06x" % colour, "tph": tph, "trains": trains, "stops": stops, "path": path})
     symbols = None
     links = []

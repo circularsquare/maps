@@ -353,7 +353,8 @@ Full design, numbers and sources: `notes/T-008.md`.
   from before bundles finds them once on load by the rule they replaced (`legacy::find_bundles`):
   a piece and the nearest other piece parallel to it (sine of the angle at most 0.03) 4-15 m off at its middle
   are one bundle in other slots, and such pieces meeting at a joint or station are one in the same slot; crossovers
-  are in none. A station placed level with one on the pair beside (`pair_beside`; its node within half that
+  are in none. A real network's start built by `realsave` takes the pairs and platform tracks its pipeline laid side
+  by side instead of that guess, joined by the same rule at joints and stations (T-3958). A station placed level with one on the pair beside (`pair_beside`; its node within half that
   platform of the spot beside) takes that station's name, so the two are one complex with one label.
   A line with such a station beside every stop can run its trains on both pairs (6.3 "Both pairs of quad
   track", T-3333).

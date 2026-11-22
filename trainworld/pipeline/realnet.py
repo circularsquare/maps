@@ -12,6 +12,7 @@
                                                 # --left for lon, tyo, sdj (their metros keep left, T-3297)
     python pipeline/realnet.py gamesave <city>  # the `realsave` output as a game file, <city>_real.save
     python pipeline/realnet.py ship [city ...]   # the game files a sandbox starts from -> data/packs/real/<id>.save (T-731); the cities named, else all
+    python pipeline/realnet.py resave [city ...] # the shipped game files in this build's format -> $REALNET_OUT, for ship (T-3958)
 
 geom, route and gamesave write to $REALNET_OUT when set (else data/work/realnet) and read each
 other's files there first, so a rebuild can be staged while something else owns data/.
@@ -1440,6 +1441,35 @@ def cmd_ship():
         print(f"{city}: {os.path.getsize(p):,} bytes -> {p}")
 
 
+def cmd_resave():
+    """T-3958: each shipped city's game file with its network loaded as the game loads it and saved again in this
+    build's format (the `realsave` bin's `--resave`), header kept byte for byte -> $REALNET_OUT/<city>_real.save, for
+    `ship`. Keeps the start's settled rates, so it loads settled; for a format change, where a rebuild from the
+    sources would also take in whatever changed in them since."""
+    import gzip
+    import struct
+    import subprocess
+    import tempfile
+    import simbin
+    exe = os.environ.get("REALSAVE_EXE") or simbin.exe(ROOT, "realsave")
+    src = os.path.join(ROOT, "data", "packs", "real")
+    os.makedirs(OUT, exist_ok=True)
+    for city in sys.argv[2:] or SHIPPED:
+        assert city in SHIPPED, f"{city} is not a shipped real network"
+        raw = gzip.decompress(open(os.path.join(src, f"{city}.save"), "rb").read())
+        n = struct.unpack("<I", raw[4:8])[0]
+        with tempfile.TemporaryDirectory() as tmp:
+            a, b = os.path.join(tmp, "old.twt"), os.path.join(tmp, "new.twt")
+            open(a, "wb").write(raw[8 + n:])
+            subprocess.run([str(exe), "--resave", a, b], check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            track = open(b, "rb").read()
+        p = os.path.join(OUT, f"{city}_real.save")
+        with open(p + ".new", "wb") as f:
+            f.write(gzip.compress(raw[:8 + n] + track, mtime=0))
+        os.replace(p + ".new", p)
+        print(f"{city}: {raw[8 + n:8 + n + 4].decode()} -> {track[:4].decode()}, {os.path.getsize(p):,} bytes -> {p}")
+
+
 OVERPASS = "https://overpass-api.de/api/interpreter"
 
 
@@ -1479,4 +1509,4 @@ if __name__ == "__main__":
         import realcorridors
         sys.exit(realcorridors.build(sys.argv[2], OUT))
     {"net": cmd_net, "fetch-osm": cmd_fetch_osm, "counties": cmd_counties, "targets": cmd_targets, "geom": cmd_geom, "route": cmd_route, "colours": cmd_colours,
-     "gamesave": cmd_gamesave, "ship": cmd_ship}[cmd]()
+     "gamesave": cmd_gamesave, "ship": cmd_ship, "resave": cmd_resave}[cmd]()

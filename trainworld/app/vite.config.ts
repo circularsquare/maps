@@ -19,6 +19,9 @@ const TERRAIN_WORLD = process.env.TW_TERRAIN_WORLD ? resolve(process.env.TW_TERR
 const WORLD_WATER = process.env.TW_WORLD_WATER ? resolve(process.env.TW_WORLD_WATER) : resolve(here, "../data/terrain/world.water");
 /** T-279: the market's routed drives (pipeline/market_drives.py), served at `packs/market-drives.bin`; TW_MARKET_DRIVES: another copy. */
 const MARKET_DRIVES = process.env.TW_MARKET_DRIVES ? resolve(process.env.TW_MARKET_DRIVES) : join(PACKS, "market-drives.bin");
+/** T-3958: TW_PACKS_REAL, the dev server's real network starts (`packs/real/<id>.save`) from another folder: rebuilt
+ * starts tried before they replace data/packs/real. */
+const PACKS_REAL = process.env.TW_PACKS_REAL ? resolve(process.env.TW_PACKS_REAL) : null;
 
 /** TW_LINK_PACKS=1 (snapbuild.cmd): a build holds the packs as hard links to the data files instead of copies, 6 GB in
  * 5 s instead of 35. Safe because every pipeline writer replaces a pack (a .part renamed over it), never rewrites it in
@@ -58,6 +61,15 @@ function packs(): Plugin {
         res.setHeader("Content-Length", statSync(MARKET_DRIVES).size);
         createReadStream(MARKET_DRIVES).pipe(res);
       });
+      if (PACKS_REAL) {
+        server.middlewares.use("/packs/real", (req, res, next) => {
+          const file = join(PACKS_REAL, (req.url ?? "").split("?")[0].replace(/^\/+/, ""));
+          if (!file.startsWith(PACKS_REAL) || !existsSync(file)) return next();
+          res.setHeader("Content-Type", "application/octet-stream");
+          res.setHeader("Content-Length", statSync(file).size);
+          createReadStream(file).pipe(res);
+        });
+      }
       server.middlewares.use("/packs/terrain-world", (req, res) => {
         const file = join(TERRAIN_WORLD, (req.url ?? "").split("?")[0].replace(/^\/+/, ""));
         // never a 200 with the page for a file that is not there: the clock worker reads a failure as a failure

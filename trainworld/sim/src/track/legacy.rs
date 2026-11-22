@@ -1,5 +1,6 @@
 //! Load only: what a save from before the track rework needs to become today's records (notes/T-3444-design/
-//! 07-saves.md "How old saves load"). Frozen copies of rules live code no longer has, with no other callers.
+//! 07-saves.md "How old saves load"). Frozen copies of rules live code no longer has, with no other callers but
+//! `realsave`, which lays its bundles by the same run rule (`lay_bundles`).
 
 use super::geom;
 use super::net::{Bundle, Network};
@@ -20,18 +21,25 @@ const GRID_M: f64 = 100.0;
 /// first pair's slot, so each piece's neighbour across is still the nearest of another slot). Crossovers are in none.
 /// Needs the network derived; changes nothing else.
 pub fn find_bundles(net: &mut Network) {
+    let edges = candidates(net);
+    let beside: Vec<(u32, u32, u8)> = twins(net, &edges).into_iter().map(|(e, f)| (e, f, 1)).collect();
+    lay_bundles(net, &beside);
+}
+
+/// The bundles of pieces known to lie side by side, `beside` as (piece, piece, 1 in other slots or 0 in one): those
+/// are one bundle, and so is the next such piece through a two-ended node (a joint, a station), in the same slot, one
+/// bundle per run as drawing makes them; a link that would put a piece in both slots is left out. `find_bundles`
+/// gives it the old rule's pairs, `realsave` (T-3958) the pipeline's, which knows them. Needs the network derived.
+pub fn lay_bundles(net: &mut Network, beside_links: &[(u32, u32, u8)]) {
     net.bundles_known = true;
     let edges = candidates(net);
-    let mut beside: HashMap<u32, Vec<u32>> = HashMap::new();
-    for (e, f) in twins(net, &edges) {
-        beside.entry(e).or_default().push(f);
-        beside.entry(f).or_default().push(e);
+    let mut beside: HashMap<u32, Vec<(u32, u8)>> = HashMap::new();
+    for &(e, f, odd) in beside_links {
+        beside.entry(e).or_default().push((f, odd));
+        beside.entry(f).or_default().push((e, odd));
     }
-    // one bundle per run, as drawing makes them: pieces with a pair beside are one with those, in the other slot, and
-    // with the next such piece through a two-ended node (a joint, a station), in the same slot; a link that would put
-    // a piece in both slots is left out
     let mut sets = Parity::new(net.edge_count());
-    let mut links: Vec<(u32, u32, u8)> = beside.iter().flat_map(|(&e, fs)| fs.iter().map(move |&f| (e, f, 1))).collect();
+    let mut links: Vec<(u32, u32, u8)> = beside.iter().flat_map(|(&e, fs)| fs.iter().map(move |&(f, odd)| (e, f, odd))).collect();
     links.sort_unstable();
     for &e in &edges {
         if !beside.contains_key(&e) {
