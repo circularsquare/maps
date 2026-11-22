@@ -37,8 +37,7 @@ import { ComplexMap } from "./ComplexMap";
 import { ClosestStations } from "./ClosestStations";
 import { PurposeSplit } from "./PurposeSplit";
 import { StationUpgrades, TerminalButton } from "./StationUpgrades";
-import { PlatformTracks } from "../ToolBar";
-import { StationSides } from "./StationSides";
+import { PlatformPicture, pictureStations, usePicture, type Picture } from "./PlatformPicture";
 import { FareZoneRow } from "../FareZoneParts";
 import { fareAreas } from "../../game/fareZonePaint";
 
@@ -198,10 +197,15 @@ export function StationInspector({ id }: { id: string }) {
   const [cycling, setCycling] = useState(false);
   useToday(); // T-446: boardings in the past 24 hours, kept fresh while the panel is open
   const s = w && stationsById(w).get(id);
+  const asked = usePicture(s && !s.port && !s.brt ? s.num : null);
   if (!w || !s) return null;
+  // (the answer kept from the station shown before is not this one's)
+  const pic = asked && !s.port && !s.brt && asked.groups.some((g) => g.station === s.num) ? asked : null;
   // a station complex (T-146): the switch shows only when there is more than this station
   const members = complexOf(id);
   const asComplex = members.length > 1 && inComplexView(id);
+  // T-3964: a complex that is this station and its twin on quad's other pair shows their picture too
+  const twins = asComplex && !!pic && members.every((m) => pictureStations(pic).includes(m));
   const lines = linesAt(id);
   const props = (platform: number, name = s.name) => edit({ op: "stationProps", node: s.num, platform, name }).then((a) => a.ok);
   // T-3759: the complex view names the complex (its unbound stations keep theirs); a station on its own
@@ -272,10 +276,12 @@ export function StationInspector({ id }: { id: string }) {
       {(!s.port || !asComplex) && <StationUpgrades s={s} members={asComplex ? members : undefined} />}
       {/* T-3740: only while the fares have a fare area */}
       {asComplex && fareAreas().length > 0 && <ul class="rows"><FareZoneRow members={members.flatMap((m) => stationsById(w).get(m) ?? [])} /></ul>}
+      {twins && <div class="h">{tr("stationInspector.platformPicture")}</div>}
+      {twins && <PlatformPicture s={s} p={pic!} />}
       {asComplex ? (
         <ComplexSummary id={id} members={members} />
       ) : (
-        <StationDetails s={s} lines={lines} props={props} />
+        <StationDetails s={s} lines={lines} props={props} pic={pic} />
       )}
       <ClosestStations lng={s.lng} lat={s.lat} exclude={new Set(members)} own={s.name} />
       <StationLinks id={id} members={asComplex ? members : [id]} />
@@ -368,9 +374,10 @@ function roomOf(corners: number[], k: number, members: StationInput[]): number {
 }
 
 /** The station view's own rows and actions. */
-function StationDetails({ s, lines, props }: {
+function StationDetails({ s, lines, props, pic }: {
   s: StationInput; lines: LineInput[];
   props: (platform: number) => Promise<boolean>;
+  pic: Picture | null;
 }) {
   // T-446: each line's boardings here in the past 24 hours (re-rendered as they move: a small part of the panel)
   const t = today.value;
@@ -378,7 +385,6 @@ function StationDetails({ s, lines, props }: {
   const visits = (l: LineInput) => l.stops.flatMap((x, k) => (x === s.id ? [k] : []));
   const here = lines.map((l) => [l, visits(l).reduce((n, k) => n + (t.get(l.id)?.stops[k] ?? 0), 0)] as const);
   const m = moneyState.value;
-  const doubleHere = !!world.value?.edges.some((e) => (e.a === s.num || e.b === s.num) && e.tracks === 2);
   return (
     <>
       <Built built={s.built} />
@@ -391,15 +397,9 @@ function StationDetails({ s, lines, props }: {
             return props(to);
           }} />
         </li>}
-        {/* T-3332: on double track the platform on the left track, both or the right track; on single track
-            a stop with or without a passing loop */}
-        {!s.port && !s.brt && <li>
-          <span class="grow">{tr("stationInspector.platformTracks")}</span>
-          {doubleHere
-            ? <StationSides s={s} />
-            : <PlatformTracks one={!!s.one} oneTip={tr("stationInspector.noLoop")} bothTip={tr("stationInspector.loop")}
-                onPick={(one) => void edit({ op: "stationTracks", node: s.num, one })} />}
-        </li>}
+      </ul>
+      {pic && <PlatformPicture s={s} p={pic} />}
+      <ul class="rows">
         <FareZoneRow members={[s]} />
         {s.built && m && (
           <Row label={tr("trackInspector.upkeep")}>

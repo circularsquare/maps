@@ -6,7 +6,7 @@
 import { useEffect, useRef } from "preact/hooks";
 import { t } from "../../i18n";
 import type { StationInput, StopPicks } from "../../game/types";
-import { compass } from "./StationSides";
+import { compass } from "../../game/oneTrack";
 
 /** the picture: 14 px tall, one stroke per track */
 const W = 18, H = 14, PAD = 3;

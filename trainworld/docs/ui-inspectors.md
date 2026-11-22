@@ -889,7 +889,21 @@ order, kept and dropped as the Lines tab's is [T-1813]. Riders follows the rider
     The panel has no Trip from here button (the T key starts a trip from any tab) and no
     commuters, "where they live or work" or inter-city trips sections [T-1812].
 - **Station view** (one station opened alone) has its level under the name ("Level +1"), then in place of the
-  complex's lines and map the station's own lines, platform settings (on double track a row of three buttons, platform on the left track, on both or on the right track, as the map shows the station with its axis pointing up the screen; hover "One way station (eastbound)" or "Two way station" with the price or "Free" under it; on single track two buttons, with or without a passing loop) [T-3332], and
+  complex's lines and map the station's own lines, the **platform picture** under Station length [T-3964,
+  `PlatformPicture.tsx`, sim `station_picture`]: the station across its tracks, turned to run left to right with
+  north up (west up where the track runs more north-south, by the nearest compass word), a stroke per track in red
+  where trains head right (east or north), blue the other way, grey with both arrows for two-way (hover "Eastbound
+  track", "Two way track"), each track's stopping lines as bullets at its right end. A platform is a grey block
+  beside its track (hover "Click to remove the platform"), a place one could go a dashed box ("Click to add a
+  platform", with "Costs $X" on a built station). On single track a passing loop shows as two tracks, one each
+  way, each with its platform; without it, one grey track with a dashed box for the loop. A click is one edit
+  (`stationTracks`, `stationWay`, T-3332's): a refusal names the line that needs the platform ("B has no platform
+  on its track here."); the station's last platform stays ("A station needs one platform."). On quad the pair
+  beside shows too, under a small gap: its twin's tracks and platforms (its last platform removes the twin, asking
+  as Remove station does), or dashed boxes that place a twin with that one platform, named alike. A complex that is
+  just a station and its twin shows the picture under a "Platforms" heading. A station whose platforms name their
+  tracks (T-4035, none placed by a tool yet) is shown with no clicks. Join to station and Make a separate station
+  (03-tools) wait for stations parted from nodes (4b). And
   **Waiting now** [T-164, T-238]: each line and direction ("To Norwood-205 St") with the riders on the
   platform now in red; under it, in red, how many full trains left riders behind this hour and the
   longest wait, or else the riders arriving this hour and the longest wait. The counts drop the

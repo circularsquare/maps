@@ -4,6 +4,7 @@
 import { area, length, money, roughDistance } from "./format";
 import { t } from "../i18n";
 import type { Vehicle } from "./vehicle";
+import type { LineInput } from "./types";
 import { TRACK_SPECS } from "./trackKinds";
 import { buswayTrack, highSpeed, stationOnTram, tool, tramTrack, TRAM_PLATFORM } from "./ui";
 import { linesByNum, world } from "./world";
@@ -90,13 +91,24 @@ const TEXT: Record<string, () => string> = {
   NoSuchBuilding: () => t("issues.noSuchBuilding"),
 };
 
+/** The line the player sees for line number `line`: a hidden twin (T-3333) is the line it runs for (T-3956). */
+export function shownLine(line: number): LineInput | undefined {
+  const w = world.peek();
+  const l = w ? linesByNum(w).get(line) : undefined;
+  return l?.twinOf ? w!.save.lines.find((x) => x.id === l.twinOf) ?? l : l;
+}
+
 /** T-3094: one-way track a line cannot go round; `line` is the line's number */
 export function noWay(line: number): string {
-  const w = world.peek();
-  // T-3956: a hidden twin (T-3333) is named as the line it runs for
-  const l = w ? linesByNum(w).get(line) : undefined;
-  const shown = l?.twinOf ? w!.save.lines.find((x) => x.id === l.twinOf) ?? l : l;
-  return t("issues.oneWayNoWay", { line: shown?.name ?? "" });
+  return t("issues.oneWayNoWay", { line: shownLine(line)?.name ?? "" });
+}
+
+/** T-3964: a platform change from the station panel refused: the line that needs the platform named, else as any
+ * refusal. */
+export function platformRefusal(kinds: string[]): string {
+  const need = kinds.find((k) => k.startsWith("OneTrackStop:"));
+  const line = need ? shownLine(Number(need.split(":")[1])) : undefined;
+  return line ? t("issues.noPlatform", { line: line.name }) : describeIssues(kinds, "construction");
 }
 
 /** What a refused edit would have bought (T-1696): the money refusal names it. */
@@ -112,6 +124,8 @@ export function describeIssue(kind: string, buys?: Buys, vehicle: Vehicle = "tra
   }
   // T-3094: the line that has no other way round one-way track, by its number
   if (kind.startsWith("OneWayNoWay:")) return noWay(Number(kind.split(":")[1]));
+  // T-3964: the sim names the line; outside the station panel the stop's own text
+  if (kind.startsWith("OneTrackStop:")) return t("issues.oneTrackStop");
   const text = TEXT[kind];
   return text ? text() : t("issues.fallback");
 }

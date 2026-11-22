@@ -1036,6 +1036,25 @@ rect.now { fill-opacity: .45; }
 /* T-4013: a stop riders only board or only get off at; while stops are edited, its switch (dim while both) */
 .stops .stop-only:not(.btn) { display: inline-flex; vertical-align: -3px; margin-left: 6px; width: 16px; height: 16px; color: var(--muted); }
 .stops .stop-only:not(.btn) svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+/* T-3964: the station view's platform picture: a track per row with its lines at the right, a platform's place
+   above or below it (a grey block, or a dashed box where one could go) */
+.platform-picture { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; align-items: center; margin: 4px 0 8px; }
+.platform-picture .pp-slot { display: flex; height: 8px; align-items: center; }
+.platform-picture .pp-platform { flex: 1; height: 7px; margin: 0 16%; border-radius: 2px; cursor: pointer;
+  background: color-mix(in srgb, var(--text) 32%, var(--bg)); }
+.platform-picture .pp-platform:hover { background: color-mix(in srgb, var(--text) 50%, var(--bg)); }
+.platform-picture .pp-platform.add { box-sizing: border-box; background: none; border: 1px dashed var(--muted); }
+.platform-picture .pp-platform.add:hover { background: var(--tint); }
+.platform-picture .pp-platform.fixed { cursor: default; }
+/* a taller place to tap than the 7 px block */
+.platform-picture .pp-platform { position: relative; }
+.platform-picture .pp-platform::after { content: ""; position: absolute; inset: -3px 0; }
+.platform-picture .pp-track { height: 16px; display: flex; align-items: center; }
+.platform-picture .pp-track svg { display: block; flex: 1; min-width: 0; overflow: visible; }
+.platform-picture .pp-lines { min-height: 16px; }
+.platform-picture .pp-chip { cursor: pointer; display: inline-flex; }
+.platform-picture .pp-lines .stop-more { flex: none; width: 10px; font-size: 12px; text-align: center; color: var(--muted); }
+.platform-picture .pp-gap { height: 6px; }
 /* T-3962: the track chip after a stop's name, and its list of each way's choices */
 .stops .stop-chip { display: inline-flex; vertical-align: -3px; margin-left: 6px; height: 16px; align-items: center; cursor: pointer; }
 .stops .stop-chip svg { display: block; }

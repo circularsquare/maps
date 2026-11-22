@@ -9,6 +9,12 @@ import type { OneTrack } from "../map/trackPick";
 /** A compass word for a way along a piece: where trains running a to b (`dir` 0) or b to a head, by its ends. */
 export type Bound = "east" | "west" | "north" | "south";
 
+/** The compass word of heading `h` (rad, counter-clockwise from east), the nearest of the four. */
+export function compass(h: number): Bound {
+  const a = ((h % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+  return a < Math.PI / 4 || a >= 7 * Math.PI / 4 ? "east" : a < 3 * Math.PI / 4 ? "north" : a < 5 * Math.PI / 4 ? "west" : "south";
+}
+
 /** One track at the place: its piece, its slot there (from the left looking a to b; null on single track), the way it
  * runs on it (null: both ways), and where it lies across. */
 export interface PlaceTrack { edge: number; slot: 0 | 1 | null; dir: 0 | 1 | null; across: number }

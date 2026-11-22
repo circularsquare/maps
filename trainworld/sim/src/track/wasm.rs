@@ -935,6 +935,7 @@ mod gap;
 mod snapshot;
 mod demand;
 mod stopchip;
+mod platpic;
 mod service;
 mod upgrades;
 mod related;
@@ -2197,6 +2198,8 @@ fn issue_kind(i: &Issue) -> String {
         ),
         Issue::Crossing { overlap: true, .. } => "CrossingOverlap".into(),
         Issue::OneWayNoWay { line } => format!("OneWayNoWay:{line}"),
+        // T-3964: the station panel names the line
+        Issue::OneTrackStop { line, .. } => format!("OneTrackStop:{line}"),
         Issue::NoSingle { why, .. } => format!("NoSingle:{why}"),
         other => {
             let d = format!("{other:?}");
@@ -2500,3 +2503,6 @@ mod trackdraw_tests;
 /// T-4038: one track of a double reversed or made two-way.
 #[cfg(test)]
 mod trackflip_tests;
+/// T-3964: the station panel's platform picture.
+#[cfg(test)]
+mod platpic_tests;

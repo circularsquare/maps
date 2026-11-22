@@ -1,0 +1,12 @@
+{
+  "release": "next-track",
+  "items": [
+    {
+      "text": "added a picture of the station's tracks and platforms to the station panel, where platforms are added and removed",
+      "area": "track",
+      "task": "T-3964",
+      "by": "platpic",
+      "at": "2026-11-22"
+    }
+  ]
+}

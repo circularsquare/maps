@@ -1,7 +1,7 @@
 // T-3332: one-track stations. A 6 km double track west to east with West, Mid and East, Mid placed with its
 // platform on the south track (eastbound where trains keep right); a line over the three stops at Mid eastbound
 // only (its half dot), and one ending at Mid from the east is refused. A 4 km single track to the north with a
-// no-passing Mid. The station bar's icons, the ghost, the station panel's switch and Reverse direction.
+// no-passing Mid. The station bar's icons, the ghost, the station panel's platform picture and Reverse direction.
 // Pictures in artifacts/trainworld/t3332-*.png. From the maps root, on a Vite of your own
 // (node trainworld/checks/dev-nowatch.mjs 6150):
 //   node trainworld/checks/t3332-onetrack.mjs [dev url]
@@ -83,7 +83,7 @@ try {
   const I = made.ids;
   // a line ending at Mid from the east is refused; through it both ways it stops eastbound only
   const refused = await edit({ op: 'addLine', stops: [I.East, I.Mid], name: 'R', colour: '#2f9e44' });
-  check(refused && !refused.ok && (refused.issues ?? []).includes('OneTrackStop'), 'a line ending at Mid from the east is refused', JSON.stringify(refused?.issues));
+  check(refused && !refused.ok && (refused.issues ?? []).some((k) => k.startsWith('OneTrackStop')), 'a line ending at Mid from the east is refused', JSON.stringify(refused?.issues));
   const line = await edit({ op: 'addLine', stops: [I.West, I.Mid, I.East], name: 'A', colour: '#d6336c' });
   const nline = await edit({ op: 'addLine', stops: [I['N West'], I['N Mid'], I['N East']], name: 'N', colour: '#1c7ed6' });
   check(line?.ok && nline?.ok, 'lines over both', JSON.stringify([line, nline]));
@@ -107,19 +107,23 @@ try {
   await select({ kind: 'line', line: String(nline.line) });
   await look(0, 1500, 16.5);
   await shot('4-single-z16');
-  // the station panel: the switch and Reverse direction
+  // the station panel: its platform picture (T-3964), north track westbound on top, and no Reverse direction
   await select({ kind: 'station', station: String(I.Mid) });
   await look(0, 0, 16.2);
   const panel = await page.evaluate(() => document.querySelector('.inspector, aside')?.innerText ?? document.body.innerText);
-  check(/Station type/.test(panel) && !/Reverse direction/.test(panel), 'the station panel has the selector and no Reverse direction button');
-  const sel = await page.evaluate(() => [...document.querySelectorAll('.inspector .tb-count button, aside .tb-count button')].map((b) => b.getAttribute('aria-label') + '|' + b.getAttribute('data-tip')));
-  check(sel.length === 3 && sel.some((x) => x.startsWith("One way station (eastbound)")) && sel.some((x) => x.startsWith("One way station (westbound)")) && sel.some((x) => x.startsWith("Two way station")), "three buttons: one way eastbound, two way, one way westbound", JSON.stringify(sel));
+  const pic = await page.evaluate(() => !!document.querySelector('.platform-picture'));
+  check(pic && !/Reverse direction/.test(panel), 'the station panel has the platform picture and no Reverse direction button');
+  const slots = () => page.evaluate(() => [...document.querySelectorAll('.platform-picture .pp-platform')].map((b) => (b.classList.contains('add') ? 'add' : 'on')).join(','));
+  check(await slots() === 'add,on', 'the westbound track bare, the eastbound with its platform', await slots());
   const heading = () => page.evaluate((id) => window.tw.world.value.save.stations.find((s) => s.num === id)?.oneHeading, I.Mid);
-  const press = async (label) => { await page.evaluate((l) => [...document.querySelectorAll(".tb-count button")].find((b) => b.getAttribute("aria-label")?.startsWith(l))?.click(), label); await wait(900); };
-  await press("One way station (westbound)");
-  check(Math.cos(await heading()) < -0.99, "the westbound button moves the platform to the other track");
-  await press("One way station (eastbound)");
-  check(Math.cos(await heading()) > 0.99, "the eastbound button moves it back");
+  const press = async (k) => { await page.evaluate((k) => document.querySelectorAll('.platform-picture .pp-platform')[k].click(), k); await wait(900); };
+  await press(0);
+  check(await slots() === 'on,on', 'the dashed box adds the westbound platform', await slots());
+  await press(1);
+  check(Math.cos(await heading()) < -0.99, 'removing the eastbound platform leaves the westbound one');
+  await press(1);
+  await press(0);
+  check(Math.cos(await heading()) > 0.99, 'and back to eastbound only', await slots());
   await shot('5-panel');
   const rev = await edit({ op: 'reverseStation', node: I.Mid });
   const after = await page.evaluate((id) => window.tw.world.value.save.stations.find((s) => s.num === id)?.oneHeading, I.Mid);

@@ -1,0 +1,164 @@
+//! T-3964: the station panel's platform picture (`station_picture`).
+
+use super::*;
+
+/// The picture as (station, place kind, rows of (way, platform, lines)), groups and rows up first.
+fn picture(a: &TrackApi, n: u32) -> (f64, Vec<(f64, f64, Vec<(u8, f64, Vec<u32>)>)>) {
+    let v = a.station_picture(n);
+    let mut k = 2;
+    let mut groups = vec![];
+    for _ in 0..v[1] as usize {
+        let (st, kind, rows) = (v[k], v[k + 1], v[k + 4] as usize);
+        k += 5;
+        let mut rs = vec![];
+        for _ in 0..rows {
+            let nl = v[k + 7] as usize;
+            rs.push((v[k + 2] as u8, v[k + 3], v[k + 8..k + 8 + nl].iter().map(|&l| l as u32).collect()));
+            k += 8 + nl;
+        }
+        groups.push((st, kind, rs));
+    }
+    assert_eq!(k, v.len());
+    (v[0], groups)
+}
+
+/// An 8 km straight run west to east of `tracks`, stations at 1, 4 and 7 km on the piece through y = 0.
+fn run(tracks: u8) -> (TrackApi, [u32; 3]) {
+    run_at(tracks, 0.0, [1000.0, 4000.0, 7000.0])
+}
+
+/// The same run heading `h` (radians), stations `at` m along it.
+fn run_at(tracks: u8, h: f64, at: [f64; 3]) -> (TrackApi, [u32; 3]) {
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e6);
+    let (c, s) = (h.cos(), h.sin());
+    let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 8000.0 * c, 8000.0 * s, 0.0];
+    assert_eq!(a.add_route(&ends, &[], tracks, false), 0, "{}", a.issues());
+    let mut st = [0; 3];
+    for (i, d) in at.into_iter().enumerate() {
+        let (x, y) = (d * c, d * s);
+        let edge = (0..a.w.net.edge_count() as u32)
+            .filter(|&e| a.w.net.edge_ok(e))
+            .min_by(|&e, &f| a.w.net.project(e, x, y).1.total_cmp(&a.w.net.project(f, x, y).1))
+            .unwrap();
+        assert_eq!(a.add_station(2, edge, x, y, 200, ["S0", "Mid", "S1"][i].into()), 0, "{}", a.issues());
+        st[i] = (0..a.w.net.node_count() as u32)
+            .filter(|&n| a.w.net.platform_len(n) > 0)
+            .min_by(|&n, &m| {
+                let dist = |k: u32| (a.w.net.node_x[k as usize] - x).hypot(a.w.net.node_y[k as usize] - y);
+                dist(n).total_cmp(&dist(m))
+            })
+            .unwrap();
+    }
+    (a, st)
+}
+
+fn line(a: &mut TrackApi, stops: &[u32]) -> u32 {
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, stops, 4, 2, 0, 30.0, 180.0, 0, 0, "Line".into()), 0, "{}", a.issue_kinds());
+    id
+}
+
+/// Double track: north track westbound up top, its platform the one against the axis; a line on both; one platform
+/// taken away leaves its track bare; a line ending there on that track names itself in the refusal.
+#[test]
+fn double_track_station() {
+    let (mut a, [s0, mid, s1]) = run(2);
+    let l = line(&mut a, &[s0, mid, s1]);
+    let (right, g) = picture(&a, mid);
+    assert!(right.cos() > 0.99, "east is right: {right}");
+    assert_eq!(g.len(), 1);
+    let rows = &g[0].2;
+    assert_eq!(rows.iter().map(|r| r.0).collect::<Vec<_>>(), vec![2, 1], "westbound north (up), eastbound south");
+    assert!(rows.iter().all(|r| r.1 >= 0.0 && r.2 == vec![l]), "{rows:?}");
+    assert_ne!(rows[0].1, rows[1].1);
+    // eastbound only
+    assert_eq!(a.set_station_way(mid, 0.0), 0, "{}", a.issue_kinds());
+    let (_, g) = picture(&a, mid);
+    assert_eq!((g[0].2[0].1, g[0].2[0].2.clone()), (-1.0, vec![]), "the westbound track runs past");
+    assert!(g[0].2[1].1 >= 0.0 && g[0].2[1].2 == vec![l]);
+    // back on both, then a line ending at Mid from the east: the westbound platform can't go
+    assert_eq!(a.set_station_tracks(mid, false), 0);
+    let end = line(&mut a, &[s1, mid]);
+    let (_, g) = picture(&a, mid);
+    assert!(g[0].2[0].2.contains(&end) && !g[0].2[1].2.contains(&end), "it turns at the westbound platform: {g:?}");
+    assert_ne!(a.set_station_way(mid, 0.0), 0);
+    assert_eq!(a.issue_kinds(), format!("OneTrackStop:{end}"));
+}
+
+/// Track running at 110 degrees: right is that way (north by the nearest compass word) though `one_for_travel` calls
+/// it the way against its axis; the switch to that way keeps the platform of the row whose trains head right.
+#[test]
+fn rotated_track_station() {
+    let h = 110f64.to_radians();
+    let (mut a, [_, mid, _]) = run_at(2, h, [1000.0, 4000.0, 7000.0]);
+    let (right, g) = picture(&a, mid);
+    assert!((right - h).abs() < 1e-6, "{right}");
+    assert_eq!(g[0].2.iter().map(|r| r.0).collect::<Vec<_>>(), vec![2, 1]);
+    assert_eq!(a.set_station_way(mid, h), 0, "{}", a.issue_kinds());
+    let (_, g) = picture(&a, mid);
+    assert!(g[0].2[1].1 >= 0.0 && g[0].2[0].1 < 0.0, "{g:?}");
+}
+
+/// At a line's end on double track every train has the one stop point, so the line shows on the track it arrives
+/// on and the one it leaves by.
+#[test]
+fn end_station_on_double_track() {
+    let (mut a, [s0, mid, s1]) = run_at(2, 0.0, [0.0, 4000.0, 8000.0]);
+    assert_eq!(a.w.net.node_ports[s1 as usize].n, 1, "a track end");
+    let l = line(&mut a, &[s0, mid, s1]);
+    let (_, g) = picture(&a, s1);
+    assert_eq!(g[0].2.len(), 2);
+    assert!(g[0].2.iter().all(|r| r.1 >= 0.0 && r.2 == vec![l]), "{g:?}");
+}
+
+/// Single track: a passing loop is two rows, one each way; without it one two-way row.
+#[test]
+fn single_track_station() {
+    let (mut a, [s0, mid, s1]) = run(1);
+    let l = line(&mut a, &[s0, mid, s1]);
+    let (_, g) = picture(&a, mid);
+    let rows = &g[0].2;
+    assert_eq!(rows.iter().map(|r| r.0).collect::<Vec<_>>(), vec![2, 1], "{rows:?}");
+    assert!(rows.iter().all(|r| r.1 >= 0.0 && r.2 == vec![l]), "{rows:?}");
+    assert_eq!(a.set_station_tracks(mid, true), 0, "{}", a.issue_kinds());
+    let (_, g) = picture(&a, mid);
+    assert_eq!(g[0].2.len(), 1);
+    assert_eq!((g[0].2[0].0, g[0].2[0].2.clone()), (3, vec![l]));
+    assert!(g[0].2[0].1 >= 0.0);
+}
+
+/// Quad: the pair beside shows with no station until one is placed there, then as the twin.
+#[test]
+fn quad_station_and_its_twin() {
+    let (mut a, [_, mid, _]) = run(4);
+    let (_, g) = picture(&a, mid);
+    assert_eq!(g.len(), 2, "{g:?}");
+    let other = g.iter().find(|x| x.0 != mid as f64).unwrap();
+    assert_eq!((other.0, other.1 > 0.0, other.2.len()), (-1.0, true, 2));
+    assert!(other.2.iter().all(|r| r.1 < 0.0));
+    let v = a.station_picture(mid);
+    // place a station where the picture says, on the track of the first row
+    let mut k = 2;
+    let mut at = None;
+    for _ in 0..v[1] as usize {
+        let (st, kind, id, rows) = (v[k], v[k + 1], v[k + 2], v[k + 4] as usize);
+        if st < 0.0 {
+            at = Some((kind as u32, id, v[k + 5 + 4], v[k + 5 + 5]));
+        }
+        k += 5;
+        for _ in 0..rows {
+            k += 8 + v[k + 7] as usize;
+        }
+    }
+    let (kind, id, x, y) = at.unwrap();
+    a.set_station_one(&[x, y]);
+    assert_eq!(a.add_station(kind, id as u32, x, y, 200, String::new()), 0, "{}", a.issues());
+    a.set_station_one(&[]);
+    let (_, g) = picture(&a, mid);
+    assert_eq!(g.len(), 2);
+    let twin = g.iter().find(|x| x.0 != mid as f64).unwrap();
+    assert!(twin.0 >= 0.0 && twin.1 == 0.0, "a station by its axis: {g:?}");
+    assert_eq!(a.w.net.station_name(twin.0 as u32), a.w.net.station_name(mid), "named alike");
+    assert_eq!(twin.2.iter().filter(|r| r.1 >= 0.0).count(), 1, "one platform: {:?}", twin.2);
+}

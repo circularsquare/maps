@@ -1109,7 +1109,7 @@ impl TrackApi {
     }
 
     /// The station on the pair beside edge `e` (quad track) whose platform is level with chainage `s`.
-    fn station_beside(&self, e: u32, s: f64) -> Option<u32> {
+    pub(super) fn station_beside(&self, e: u32, s: f64) -> Option<u32> {
         let (f, fs) = self.pair_beside(e, s)?;
         let net = &self.w.net;
         if f == u32::MAX {

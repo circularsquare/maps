@@ -31,9 +31,7 @@ const MIN = 3;
 /** px: a line of text cut narrower than this, and to under half its width, is cut to nothing */
 const SQUEEZE = 12;
 /** findings left for later: [panel (substring), first name (substring), second name (substring), why] */
-const KNOWN = [
-  ['station panel', 'station length', 'way station', 'rows holding a control are 28 px (T-1802) and the station type buttons fill theirs, 2 px under the length stepper; a row gap is a design call'],
-];
+const KNOWN = [];
 
 let fail = 0;
 const check = (ok, what, detail = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${what}${detail ? `  (${detail})` : ''}`); if (!ok) fail++; };
