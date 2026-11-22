@@ -98,7 +98,7 @@ impl TrackApi {
                 for end in 0..2u32 {
                     if net.join_applies(edge << 1 | end) {
                         let away = (dir == 1) == (end == 0);
-                        d.join[end as usize] = crate::track::lanes::join_for(away, net.right_hand);
+                        d.join[end as usize] = crate::track::ways::join_for(away, net.right_hand);
                     }
                 }
             }

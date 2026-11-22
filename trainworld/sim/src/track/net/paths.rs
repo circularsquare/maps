@@ -95,10 +95,10 @@ impl Network {
 
     // ---------------------------------------------------------------- routing
 
-    /// Whether a path entry (edge, direction) may run: a lane of the piece runs its way (not
+    /// Whether a path entry (edge, direction) may run: a track of the piece runs its way (not
     /// against one-way single track, T-3094).
     pub fn dir_ok(&self, p: u32) -> bool {
-        self.lane_of(p).is_some()
+        self.track_of(p).is_some()
     }
 
     /// A rail line whose trains run its path once round, one way: a loop set to run one way (T-2981),
@@ -157,7 +157,7 @@ impl Network {
         // T-3348: a run may stop at a station beside a stop whose platform is not on its way, which
         // may leave the path, and an edit anywhere near may add or take one
         let beside = |l: u32| self.line_stops(l).iter().any(|&s| self.node_ok(s) && self.way_limited(s));
-        if (0..self.edge_count() as u32).all(|e| self.edge_way(e) == 0) && !self.node_one.iter().any(|&o| o != 0) {
+        if !(0..self.edge_count() as u32).any(|e| self.one_way_single(e)) && !self.node_one.iter().any(|&o| o != 0) {
             return vec![];
         }
         (0..self.line_count() as u32)

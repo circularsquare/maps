@@ -534,7 +534,8 @@ fn reversing_partway_turns_like_a_line_end() {
     for r in (0..cap.res.len()).filter(|&r| cap.res[r].kind == ResKind::Section) {
         if let Tag::Section { first, count } = cap.tag[r] {
             let ks = &cap.keys[first as usize..(first + count) as usize];
-            assert!(!(ks.contains(&(te * 2)) && ks.contains(&(te * 2 + 1))), "{ks:?}");
+            let te: Vec<u32> = w.net.piece_tracks(te).map(|t| t.0).collect();
+            assert!(!(te.len() == 2 && te.iter().all(|t| ks.contains(t))), "{ks:?}");
         }
     }
     same_as_global(&w, "reversal");
@@ -659,7 +660,8 @@ fn loops_join_sections_and_update_incrementally() {
     let joined = (0..cap.res.len()).filter(|&r| cap.res[r].kind == ResKind::Section).any(|r| match cap.tag[r] {
         Tag::Section { first, count } => {
             let ks = &cap.keys[first as usize..(first + count) as usize];
-            ks.iter().any(|k| k / 2 == e_in) && ks.iter().any(|k| k / 2 == e_out)
+            let piece = |k: &u32| w.net.track(crate::track::compile::TrackId(*k)).piece;
+            ks.iter().any(|k| piece(k) == e_in) && ks.iter().any(|k| piece(k) == e_out)
         }
         _ => false,
     });

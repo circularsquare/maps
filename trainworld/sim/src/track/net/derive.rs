@@ -96,10 +96,17 @@ impl Network {
                 self.derive_node(n);
             }
         }
-        // T-3137: single track's ways, then the moves they allow
+        // T-3137: single track's ways, then the compile: the touched pieces' tracks and their nodes' moves
         let mut seeds = nodes.clone();
         seeds.extend_from_slice(&t.stations);
         d.ways = self.derive_ways(&edges, &seeds);
+        let mut pieces = edges.clone();
+        pieces.extend_from_slice(&d.ways);
+        pieces.sort_unstable();
+        pieces.dedup();
+        for &e in &pieces {
+            self.compile_piece(e);
+        }
         for &e in &d.ways {
             nodes.push(self.edge_a[e as usize]);
             nodes.push(self.edge_b[e as usize]);
@@ -107,8 +114,8 @@ impl Network {
         nodes.sort_unstable();
         nodes.dedup();
         for &n in &nodes {
-            if self.node_ok(n) {
-                self.derive_moves(n);
+            if (n as usize) < self.node_count() {
+                self.compile_node(n);
             }
         }
         // Crossings of touched edges.
@@ -172,7 +179,6 @@ impl Network {
         if ports.n == 0 {
             // T-3378: a BRT station's platform lies along its road
             self.node_heading[i] = self.node_road[i].unwrap_or(0.0);
-            self.node_moves[i] = Moves::default();
             return;
         }
         let (nx, ny) = (self.node_x[i], self.node_y[i]);

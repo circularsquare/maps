@@ -12,7 +12,7 @@ use super::cost::{self, NoWater, Terrain, WaterMask};
 use super::cross::{self, Grid};
 use super::frame::{Frame, FrameKind};
 use super::geom::{self, GeomIssue, Pi, Piece};
-use super::lanes::{ends_in, Moves};
+use super::compile::{ends_in, Compiled};
 use super::params::*;
 use super::roads::{self, Roads};
 use std::cmp::Ordering;
@@ -675,8 +675,8 @@ pub struct Network {
     /// A BRT station's road heading (`StationData::road`, T-3378); None for every other node.
     pub node_road: Vec<Option<f64>>,
     pub node_ports: Vec<Ports>,
-    /// Derived with the ports: where each end's lanes lie and the moves through the node (T-3137).
-    pub node_moves: Vec<Moves>,
+    /// Derived: the compile (`compile.rs`): every piece's tracks, each track end's place across its node, the moves.
+    pub dg: Compiled,
     /// Derived: the track heading through the node.
     pub node_heading: Vec<f64>,
     node_free: Vec<u32>,
@@ -712,7 +712,7 @@ pub struct Network {
     /// save from before bundles until its load finds them (`legacy::find_bundles`), and for one a tool builds
     /// (`realsave`), whose save then carries no `LBN1`, so its load finds them too.
     pub bundles_known: bool,
-    /// Derived (T-3137): the way single track's run takes by itself (`lanes.rs` `derive_ways`): 0
+    /// Derived (T-3137): the way single track's run takes by itself (`ways.rs` `derive_ways`): 0
     /// both, 1 a to b, 2 b to a.
     pub edge_infer: Vec<u8>,
     pub edge_len: Vec<f64>,

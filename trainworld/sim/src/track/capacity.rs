@@ -10,7 +10,7 @@
 //! the global pass's, in another order (tests below check it on random edit sequences).
 
 use super::geom;
-use super::lanes::ends_in;
+use super::compile::{TrackId, WAY_AB, WAY_BA};
 use super::net::{path_dir, path_edge, CrossKind, Crossing, LoopKind, Network};
 use super::params::*;
 use super::profile::{self, Hold};
@@ -81,7 +81,7 @@ pub struct Resource {
 /// What a resource was built from, so the incremental pass knows what an edit invalidates.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Tag {
-    /// A section: its directed track keys (`edge * 2 + direction`, `edge * 2` on single track),
+    /// A section: its track keys (track ids, `Network::track_of`; one per direction on double track),
     /// a span of `Capacity::keys`.
     Section { first: u32, count: u32 },
     /// A terminus or junction move at `Resource::node`.
@@ -129,9 +129,9 @@ impl Capacity {
 
     /// The edges a resource caps the track of (T-819): a section's, and a flat crossing's two;
     /// none for stations, termini and junction moves.
-    pub fn track_edges(&self, r: usize) -> Vec<u32> {
+    pub fn track_edges(&self, net: &Network, r: usize) -> Vec<u32> {
         match self.tag[r] {
-            Tag::Section { first, count } => self.keys[first as usize..(first + count) as usize].iter().map(|k| k / 2).collect(),
+            Tag::Section { first, count } => self.keys[first as usize..(first + count) as usize].iter().map(|&k| net.track(TrackId(k)).piece).collect(),
             Tag::Crossing { yields: true, .. } => vec![self.res[r].edge],
             Tag::Crossing { other, .. } => vec![self.res[r].edge, other],
             _ => vec![],
@@ -362,24 +362,21 @@ pub fn junction_crosses(net: &Network, n: u32) -> bool {
     if p.n < 3 || net.node_flying[n as usize] {
         return false;
     }
-    let m = &net.node_moves[n as usize];
-    let moves: Vec<(f64, f64)> = (0..p.n as usize).flat_map(|i| ends_in(m.to[i]).map(move |j| m.at(p, i, j))).collect();
+    let moves = net.node_move_places(n);
     moves.iter().enumerate().any(|(k, x)| moves[k + 1..].iter().any(|y| (x.0 - y.0) * (x.1 - y.1) < 0.0))
 }
 
-/// Trains on the edge hold only their own direction's track: double track, or single track that runs one way (T-3094, T-3137).
-fn directed(net: &Network, e: u32) -> bool {
-    net.edge_tracks[e as usize] != 1 || net.edge_way(e) != 0
+/// Trains on the track hold it in their own direction only: it runs one way (each track of double track, or single
+/// track set or taken one way, T-3094, T-3137), not both.
+fn directed(net: &Network, k: u32) -> bool {
+    net.track(TrackId(k)).way != WAY_AB | WAY_BA
 }
 
-/// The directed track a path entry runs on (shared by both directions on two-way single track).
+/// The track a path entry runs on (`Network::track_of`): a track section's key, shared by both directions on
+/// two-way single track.
 fn key_of(net: &Network, p: u32) -> u32 {
-    let e = path_edge(p);
-    if !directed(net, e) {
-        e * 2
-    } else {
-        e * 2 + path_dir(p)
-    }
+    // (an entry against its piece's way takes the piece's first track, as the old key named the piece whatever)
+    net.track_of(p).or_else(|| net.piece_tracks(path_edge(p)).next()).map_or(u32::MAX, |t| t.0)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -473,7 +470,7 @@ fn build_sections(net: &Network, lines: &[LineSvc], cand: &[u32], in_k: &dyn Fn(
                     continue;
                 }
                 let (Some(a), Some(b)) = (kidx(key_of(net, p)), kidx(key_of(net, q))) else { continue };
-                let (te, tf) = (directed(net, path_edge(p)), directed(net, path_edge(q)));
+                let (te, tf) = (directed(net, key_of(net, p)), directed(net, key_of(net, q)));
                 // (single track runs on through a station with no passing loop, T-3332)
                 let join = if te && tf { sig[a as usize] == sig[b as usize] } else { !te && !tf && (net.node_platform[node] == 0 || net.no_passing(node as u32)) };
                 if join {
@@ -494,8 +491,8 @@ fn build_sections(net: &Network, lines: &[LineSvc], cand: &[u32], in_k: &dyn Fn(
     while g < grouped.len() {
         let root = grouped[g].0;
         let end = grouped[g..].partition_point(|x| x.0 == root) + g;
-        let first_edge = keys[root as usize] / 2;
-        let single = !directed(net, first_edge);
+        let first_edge = net.track(TrackId(keys[root as usize])).piece;
+        let single = !directed(net, keys[root as usize]);
         users.clear();
         joins.clear();
         let mut u = g;
@@ -1292,11 +1289,13 @@ impl Capacity {
                 }
             }
         }
-        let mut kk = vec![false; ne * 2];
+        // hot tracks: those of hot edges, and every key of a section that goes
+        let mut kk = vec![false; net.track_id_count()];
         for e in 0..ne {
             if he[e] {
-                kk[e * 2] = true;
-                kk[e * 2 + 1] = true;
+                for t in net.piece_tracks(e as u32) {
+                    kk[t.0 as usize] = true;
+                }
             }
         }
         let flag = |v: &[bool], i: u32| v.get(i as usize).copied().unwrap_or(true);
@@ -1318,7 +1317,7 @@ impl Capacity {
             let dead = match self.tag[r] {
                 Tag::Section { first, count } => {
                     let ks = &self.keys[first as usize..(first + count) as usize];
-                    if ks.iter().any(|&k| flag(&he, k / 2)) {
+                    if ks.iter().any(|&k| flag(&he, net.track(TrackId(k)).piece)) {
                         for &k in ks {
                             if let Some(x) = kk.get_mut(k as usize) {
                                 *x = true;
@@ -1371,7 +1370,7 @@ impl Capacity {
             v.sort_unstable();
             v
         };
-        let c = cand(&mut (0..ne as u32).filter(|&e| kk[e as usize * 2] || kk[e as usize * 2 + 1]));
+        let c = cand(&mut (0..ne as u32).filter(|&e| net.piece_tracks(e).any(|t| kk[t.0 as usize])));
         build_sections(net, lines, &c, &|k| kk.get(k as usize).copied().unwrap_or(false), self);
         let c = cand(&mut (0..nn as u32).filter(|&n| dn[n as usize]).flat_map(|n| net.node_ports[n as usize].ends().iter().map(|&c| c >> 1)));
         build_nodes(net, lines, &c, &|n| flag(&dn, n), self);

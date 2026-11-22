@@ -1557,7 +1557,7 @@ fn ends_before_double(net: &Network, there: &[(u32, f64, bool, bool)]) -> Vec<(u
             !t.3 && !t.2 && net.edge_tracks[e] == 1 && !net.edge_crossover[e] && net.edge_join[e][(t.0 & 1) as usize] == 0
         })
         .filter_map(|t| match net.edge_oneway[(t.0 >> 1) as usize] {
-            w @ 1..=2 => Some((t.0, crate::track::lanes::join_for((w == 1) == (t.0 & 1 == 0), net.right_hand))),
+            w @ 1..=2 => Some((t.0, crate::track::ways::join_for((w == 1) == (t.0 & 1 == 0), net.right_hand))),
             _ => None,
         })
         .collect()

@@ -412,7 +412,7 @@ fn single_refusal(net: &Network, e: u32, _kind: TrackKind) -> Option<&'static st
             if net.edge_crossover[f as usize] {
                 return Some("Crossover");
             }
-            if net.edge_tracks[f as usize] == 1 && p.side[k] != p.side[me] && net.join_away(c).is_some() && net.edge_way(f) != 0 {
+            if net.one_way_single(f) && p.side[k] != p.side[me] && net.join_away(c).is_some() {
                 return Some("OneWay");
             }
         }

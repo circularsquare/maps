@@ -63,7 +63,7 @@ impl Network {
             node_berth: vec![],
             node_road: vec![],
             node_ports: vec![],
-            node_moves: vec![],
+            dg: Default::default(),
             node_heading: vec![],
             node_free: vec![],
             edge_alive: vec![],
@@ -387,7 +387,6 @@ impl Network {
         self.node_berth.push(None);
         self.node_road.push(None);
         self.node_ports.push(Ports::default());
-        self.node_moves.push(Moves::default());
         self.node_heading.push(0.0);
     }
     pub(super) fn grow_edges(&mut self) {

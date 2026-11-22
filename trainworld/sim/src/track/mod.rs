@@ -12,6 +12,9 @@
 //! - `cross`: exact intersections and the 1 km grid.
 //! - `net`: the network as flat arrays with stable ids, derived geometry, ports, crossings,
 //!   validity, routing, split planning.
+//! - `compile`: each piece's tracks with stable ids, each track end's place across its node, and the
+//!   moves through nodes: the derived graph the sim reads (T-3444 stage 3a1).
+//! - `ways`: the way single track runs by itself, from the joins at its run's ends (T-3137).
 //! - `profile`: minimum-time run profiles as constant-acceleration phases, holds.
 //! - `capacity`: resources, utilisation, Kingman delay, holds per line.
 //! - `overtake`: passing tracks (T-2231): where slower lines wait for faster ones to pass.
@@ -41,12 +44,12 @@ pub mod bridge;
 pub mod building;
 pub mod bus;
 pub mod capacity;
+pub mod compile;
 pub mod cost;
 pub mod cross;
 pub mod ferry;
 pub mod frame;
 pub mod geom;
-pub mod lanes;
 pub mod legacy;
 pub mod localtime;
 pub mod names;
@@ -66,6 +69,7 @@ pub mod streets;
 pub mod trace;
 pub mod twin;
 pub mod upgrades;
+pub mod ways;
 /// The clock worker's API; left out of the demand workers' module (feature `track-api`, T-051).
 #[cfg(feature = "track-api")]
 pub mod wasm;

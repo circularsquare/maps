@@ -1,8 +1,8 @@
-//! T-3137: lanes inside a piece and the move table at nodes.
+//! T-3137: the tracks of a piece and the moves at nodes, now from the compile (T-3444 stage 3a1, `compile.rs`).
 
 use super::*;
 use crate::track::capacity::junction_crosses;
-use crate::track::lanes::{ends_in, WAY_AB, WAY_BA};
+use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::{path_dir, path_edge};
 
 fn api(right_hand: bool) -> TrackApi {
@@ -50,32 +50,66 @@ fn network(right_hand: bool, oneway: u8) -> TrackApi {
     a
 }
 
+/// Each piece's tracks by running side: double track's two 2 m either side of the centre line, the right one looking
+/// from a to b carrying a to b with right-hand running, the one running a to b first in id order; single track's one
+/// on the centre line running its way. Ids come in blocks of two per piece in piece order on a fresh network.
 #[test]
-fn t3137_lanes_by_running_side() {
+fn t3137_tracks_by_running_side() {
     for right_hand in [true, false] {
         let a = network(right_hand, 0);
         let net = &a.w.net;
         for e in (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e)) {
-            let lanes = net.lanes(e);
+            let ts: Vec<_> = net.piece_tracks(e).map(|t| net.track(t)).collect();
+            assert!(ts.iter().all(|t| t.piece == e));
+            assert_eq!(net.piece_tracks(e).next().unwrap().0, 2 * e, "ids in piece order");
             if net.edge_tracks[e as usize] == 1 {
-                assert_eq!(lanes.all().len(), 1);
-                assert_eq!((lanes.all()[0].off, lanes.all()[0].ways), (0.0, WAY_AB | WAY_BA));
+                assert_eq!(ts.len(), 1);
+                assert_eq!((ts[0].off, ts[0].way), (0.0, WAY_AB | WAY_BA));
                 continue;
             }
-            let [r, l] = [lanes.all()[0], lanes.all()[1]];
-            assert_eq!((r.off, l.off), (-2.0, 2.0));
-            // keep right: the right lane looking from a to b carries a to b
-            assert_eq!((r.ways, l.ways), if right_hand { (WAY_AB, WAY_BA) } else { (WAY_BA, WAY_AB) });
-            assert_eq!(net.lane_of(e << 1).unwrap(), if right_hand { r } else { l });
+            let (ab, ba) = (ts[0], ts[1]);
+            assert_eq!((ab.way, ba.way), (WAY_AB, WAY_BA));
+            // keep right: the right track looking from a to b (negative offset) carries a to b
+            assert_eq!((ab.off, ba.off), if right_hand { (-2.0, 2.0) } else { (2.0, -2.0) });
+            assert_eq!(net.track_of(e << 1).map(|t| net.track(t)), Some(ab));
+            assert_eq!(net.track_of(e << 1 | 1).map(|t| net.track(t)), Some(ba));
         }
     }
     for (oneway, ways) in [(1, WAY_AB), (2, WAY_BA)] {
         let a = network(true, oneway);
         let s = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1).unwrap();
-        assert_eq!(a.w.net.lanes(s).all()[0].ways, ways);
+        let t = a.w.net.piece_tracks(s).next().unwrap();
+        assert_eq!(a.w.net.track(t).way, ways);
         assert_eq!(a.w.net.dir_ok(s << 1), oneway == 1);
         assert_eq!(a.w.net.dir_ok(s << 1 | 1), oneway == 2);
     }
+}
+
+/// Track ids stay put (T-3444 stage 3a1): an edit elsewhere keeps every piece's, a piece deleted and brought back by
+/// undo gets its own back, and single track made double keeps its block.
+#[test]
+fn t3951_track_ids_stay_put() {
+    let mut a = network(true, 0);
+    let ids = |a: &TrackApi| -> Vec<(u32, Vec<u32>)> {
+        let n = &a.w.net;
+        (0..n.edge_count() as u32).filter(|&e| n.edge_ok(e)).map(|e| (e, n.piece_tracks(e).map(|t| t.0).collect())).collect()
+    };
+    let before = ids(&a);
+    assert_eq!(a.add_route(&ends(free(0.0, 5000.0), free(3000.0, 5000.0)), &[], 2, false), 0, "{}", a.issues());
+    let after = ids(&a);
+    assert!(after.len() > before.len() && before.iter().all(|x| after.contains(x)), "{before:?} {after:?}");
+    let e = edge_at(&a, 1000.0, 5000.0);
+    assert_eq!(a.delete_edge(e), 0, "{}", a.issues());
+    assert_eq!(a.w.net.piece_tracks(e).count(), 0);
+    a.undo();
+    assert_eq!(ids(&a), after);
+    let s = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1).unwrap();
+    let first = a.w.net.piece_tracks(s).next().unwrap();
+    let d = a.w.net.edge_data(s).unwrap();
+    a.w.apply(Op::Edge { id: s, data: Some(EdgeData { tracks: 2, oneway: 0, join: [0; 2], ..d }) }).unwrap();
+    let now: Vec<_> = a.w.net.piece_tracks(s).collect();
+    assert_eq!((now.len(), now[0]), (2, first));
+    assert!(ids(&a).iter().filter(|x| x.0 != s).all(|x| after.contains(x)));
 }
 
 /// The rank arithmetic the move table replaced: ports right to left, a double port's two tracks by
@@ -92,9 +126,9 @@ fn old_track_pos(net: &Network, n: u32, k: usize, along: bool) -> f64 {
     }
 }
 
-/// Every lane position is the old track position in metres (4 x - 2 for 8 m slots and lanes 2 m
-/// off the centre), so every crossing test comes out as before; and every move the old rule
-/// allowed (opposite sides, both ways allowed) is in the table, and no other.
+/// Every move the old rule allowed (opposite sides, both ways allowed) is in the table, and no other; and any two
+/// moves cross at the node exactly when they crossed by the old rank positions, whatever the track ends' places in
+/// metres (two double ends 8 m apart as before, a single end half its neighbour's width plus 4 m off).
 #[test]
 fn t3137_table_matches_the_rank_rule() {
     for right_hand in [true, false] {
@@ -104,18 +138,24 @@ fn t3137_table_matches_the_rank_rule() {
             assert_eq!(junctions(&a).len(), 2);
             for n in (0..net.node_count() as u32).filter(|&n| net.node_ok(n)) {
                 let p = &net.node_ports[n as usize];
-                let m = &net.node_moves[n as usize];
+                let nt = net.node_compiled(n);
+                let mut old_moves = vec![];
                 for i in 0..p.n as usize {
-                    // arriving through an end on side 0, or leaving through one on side 1, runs along the heading
-                    let (arr_along, leave_along) = (p.side[i] == 0, p.side[i] == 1);
-                    assert_eq!(m.arrive_at[i] as f64, 4.0 * old_track_pos(net, n, i, arr_along) - 2.0);
-                    assert_eq!(m.leave_at[i] as f64, 4.0 * old_track_pos(net, n, i, leave_along) - 2.0);
                     for j in 0..p.n as usize {
                         let old = p.side[i] != p.side[j] && net.dir_ok(p.end[i] ^ 1) && net.dir_ok(p.end[j]);
-                        assert_eq!(m.to[i] >> j & 1 != 0, old, "right hand {right_hand}, one way {oneway}, node {n}, {i} to {j}");
-                        assert_eq!(m.link[i] >> j & 1 != 0, p.side[i] != p.side[j]);
+                        assert_eq!(nt.to[i] >> j & 1 != 0, old, "right hand {right_hand}, one way {oneway}, node {n}, {i} to {j}");
+                        if old {
+                            // arriving through an end on side 0, or leaving through one on side 1, runs along the heading
+                            let (ai, bj) = (old_track_pos(net, n, i, p.side[i] == 0), old_track_pos(net, n, j, p.side[j] == 1));
+                            old_moves.push(if p.side[i] == 0 { (ai, bj) } else { (bj, ai) });
+                        }
                     }
                 }
+                let now = net.node_move_places(n);
+                assert_eq!(now.len(), old_moves.len());
+                let crosses = |m: &[(f64, f64)]| -> Vec<bool> { (0..m.len()).flat_map(|x| (0..m.len()).map(move |y| (x, y))).map(|(x, y)| (m[x].0 - m[y].0) * (m[x].1 - m[y].1) < 0.0).collect() };
+                // both lists follow (arriving end, leaving end) in port order
+                assert_eq!(crosses(&now), crosses(&old_moves), "node {n}");
             }
         }
     }
@@ -147,14 +187,11 @@ fn t3137_routing_reads_the_table() {
     // the branch move out of the table, both ways: no route, the line broken, no crossing left
     let ports = a.w.net.node_ports[y as usize];
     let (i, j) = (ports.find(path_edge(p), 1 - path_dir(p)).unwrap(), ports.find(path_edge(q), path_dir(q)).unwrap());
-    let m = &mut a.w.net.node_moves[y as usize];
-    m.to[i] &= !(1 << j);
-    m.to[j] &= !(1 << i);
+    a.w.net.drop_moves(y, i, j);
     assert!(!a.w.net.move_ok(p, q));
     assert_eq!(a.w.net.route(&[w, b], &[]), None);
     assert!(a.w.net.check_line(l).is_err());
-    let left: Vec<usize> = (0..ports.n as usize).flat_map(|i| ends_in(a.w.net.node_moves[y as usize].to[i])).collect();
-    assert_eq!(left.len(), 2, "only the main's two moves are left");
+    assert_eq!(a.w.net.node_compiled(y).moves.len(), 2, "only the main's two moves are left");
     assert!(!junction_crosses(&a.w.net, y));
 }
 
@@ -398,7 +435,7 @@ fn t3137_flyover_legs_way_matches_their_flags() {
 /// double track never flag a node, and bare ends never do.
 #[test]
 fn t3164_one_way_pieces_no_train_can_use() {
-    use crate::track::lanes::{UNUSABLE_IN, UNUSABLE_OUT};
+    use crate::track::compile::{UNUSABLE_IN, UNUSABLE_OUT};
     for right_hand in [true, false] {
         let mut a = api(right_hand);
         assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());

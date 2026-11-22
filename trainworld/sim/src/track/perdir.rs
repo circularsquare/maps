@@ -19,7 +19,7 @@ impl Network {
     /// on double track (T-3332).
     pub fn way_limited(&self, n: u32) -> bool {
         self.one_side(n).is_some()
-            || self.node_ports[n as usize].ends().iter().any(|&c| self.edge_tracks[(c >> 1) as usize] == 1 && self.edge_way(c >> 1) != 0)
+            || self.node_ports[n as usize].ends().iter().any(|&c| self.one_way_single(c >> 1))
     }
 
     /// Whether trains running through station `m` along its heading (`along`), or against it, can
@@ -35,7 +35,7 @@ impl Network {
             return false;
         }
         let (Some(i), Some(j)) = ((0..2).find(|&i| p.side[i] == ws), (0..2).find(|&j| p.side[j] != ws)) else { return false };
-        self.node_moves[m as usize].to[i] >> j & 1 != 0
+        self.node_compiled(m).to[i] >> j & 1 != 0
     }
 
     /// The stations a stop at `s` may use on a run its own platform does not serve, nearest first:
@@ -87,7 +87,7 @@ impl Network {
             return None;
         }
         let p = &self.node_ports[i];
-        if p.n != 2 || p.ends().iter().any(|&c| self.edge_tracks[(c >> 1) as usize] != 1 || self.edge_way(c >> 1) == 0) {
+        if p.n != 2 || p.ends().iter().any(|&c| !self.one_way_single(c >> 1)) {
             return None;
         }
         // a train leaving by side 1 runs along the heading

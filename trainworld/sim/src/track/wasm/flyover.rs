@@ -7,7 +7,7 @@
 //! high-speed track too, its legs one-way single high-speed track.
 
 use super::*;
-use crate::track::lanes::join_for;
+use crate::track::ways::join_for;
 
 /// The crossing leg's distance from the plain leg beside it, and from the main on its far side, m.
 const GAP: f64 = beside::BESIDE_SPACING;

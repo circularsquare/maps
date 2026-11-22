@@ -269,7 +269,7 @@ Full design, numbers and sources: `notes/T-008.md`.
   (`Network::edge_way`: 0, 1 a to b, 2 b to a). The player's `EdgeData.oneway` decides where set (1 a to
   b, 2 b to a, 3 both ways; saves hold it in edge flag bits 11-12, older saves read 0 = not set; never
   set on double track, a crossover, and cleared when the piece stops being
-  single). Otherwise the piece takes the way of its **run** (`lanes.rs` `derive_ways`, again on every
+  single). Otherwise the piece takes the way of its **run** (`ways.rs` `derive_ways`, again on every
   edit for each run it touches, and on load): the single-track pieces through nodes where only two of
   them meet. Each run end votes: a join gives the way trains keep to on that track (the right track
   looking out along the piece carries trains away from the node with right-hand running), a bare track
@@ -824,25 +824,27 @@ across track never rewrites the graph or line paths. Track a full level (8 m) or
 freely; nearer than that the crossing is refused (`Crossing`, "Tracks cannot cross on a ramp unless
 they are a full level apart."). Since flat track sits at whole levels, a refusal always has a ramp
 at the crossing: a ramp passing track less than a level from it, or two tracks at one level within
-1 m of a ramp's foot (`Network::find_crossings`, `CrossKind::Bad`) [T-2226]. **Lanes** (T-3137,
-`lanes.rs`): an edge stays one piece to place, price and delete, and its tracks are lanes inside it,
-derived and never stored: single track one lane on the centre line (both ways, or one way as its
-way says, 6.1 "Track settings"), double track two lanes 2 m either side, each carrying one direction by the running
-side (keeping right, the right lane looking from a to b carries a to b; keeping left, the left one, T-3297). `(edge, direction)` is the
-segment in SPEC 2.1's keyframes; on double track the direction names the lane. At a node, every
-edge end leaves along the node's heading or its reverse, and its lanes lie across the node around
-a slot of its own (its rank right to left on its side, 8 m apart), so each end's lanes stay
-together. The node's **move table**, derived on every edit with its ports, says which ends a train
-arriving through each end may leave by: any end on the other side, with a lane running each way
-the move needs. Routing, a line's check, the badge, junction capacity and the train guard all
-read it. A line's path turns back (arrives and leaves on the same side) only at a station it stops
+1 m of a ramp's foot (`Network::find_crossings`, `CrossKind::Bad`) [T-2226]. **Tracks** (T-3137,
+T-3444 stage 3a1, `compile.rs`): an edge stays one piece to place, price and delete, and the
+compile gives each of its tracks an id of its own, kept while the piece lives and across an undo:
+single track one track on the centre line (both ways, or one way as its way says, 6.1 "Track
+settings"), double track two tracks 2 m either side, each carrying one direction by the running
+side (keeping right, the right track looking from a to b carries a to b; keeping left, the left
+one, T-3297). `(edge, direction)` is the segment in SPEC 2.1's keyframes; on double track the
+direction names the track, and a track section's capacity is keyed by the track. At a node, every
+edge end leaves along the node's heading or its reverse, and its tracks lie across the node about
+a place of its own (its rank right to left on its side, neighbouring ends half their widths plus
+4 m apart: two doubles 8 m), so each end's tracks stay together. The node's **moves**, compiled on
+every edit with its ports, say which track ends a train arriving on each track may leave by: any
+on the other side running the way the move needs. Routing, a line's check, the badge, junction
+capacity and the train guard all read them. A line's path turns back (arrives and leaves on the same side) only at a station it stops
 at or at a track end, a station there or not (T-797, T-3595, 6.3). In a **junction**, two moves conflict
 when their paths cross at the same level (their lanes' positions in opposite order on the two
 sides); merges and diverges do not, as track capacity counts them. A plain double-track Y has one
 crossing pair. Single track joined to the double's track beside it and running that track's way
 crosses nothing; one running both ways (a branch to a terminus) or joined to the far track crosses
 the other direction's track, as a real single-lead junction does. Running both ways, it reaches
-both tracks whichever it is joined to (its lane sits at its own slot), and the map draws that link
+both tracks whichever it is joined to (its track sits at its own place), and the map draws that link
 as a short crossover (ui-map.md "Single-lead crossovers", T-3161). One-way single track that no
 train can use (pieces pointing into each other, or away from each other, so a node's table has no
 move out of one or into another) is badged on the map (`Network::node_unusable`, T-3164). A **flyover** removes it: real one-way legs that send the crossing move over the main

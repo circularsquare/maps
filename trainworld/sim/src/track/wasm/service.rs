@@ -329,7 +329,7 @@ impl TrackApi {
             if rho < FULL_RHO {
                 continue;
             }
-            let edges = cap.track_edges(r);
+            let edges = cap.track_edges(net, r);
             if edges.is_empty() {
                 continue;
             }
@@ -520,7 +520,7 @@ impl TrackApi {
             if cap.res[r].kind != crate::track::capacity::ResKind::SingleTrack {
                 continue;
             }
-            let mut es = cap.track_edges(r);
+            let mut es = cap.track_edges(&self.w.net, r);
             es.sort_unstable();
             es.dedup();
             out.push(es.len() as f64);

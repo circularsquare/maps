@@ -81,8 +81,8 @@ the render tiles are plain arithmetic, and the globe takes the same coordinates.
   unless `&side=left`. A real network keeps its metro's side: the saves of London, Tokyo, Osaka, Sendai, Hong
   Kong, Singapore, Madrid, Cairo and New Delhi are left-hand (`realauto.json` `left`, `realsave --left`,
   `pipeline/realside.py`), Paris, Seoul, Taipei, São Paulo and mainland China's right although their mainlines
-  keep left. `TrackApi::set_right_hand` sets an empty network's side. The sim reads it only through `lanes.rs`
-  (which lane carries which way, the way a joined single track runs, flyover legs); the map through
+  keep left. `TrackApi::set_right_hand` sets an empty network's side. The sim reads it only through `compile.rs`
+  and `ways.rs` (which track carries which way, the way a joined single track runs, flyover legs); the map through
   `ClockState.rightHand`, `NetworkBuffers.keep` and the `rightHand` signal (trains' track, picking, turn-back
   crossovers, platform sides, one-way stop dots). A left-hand game is the mirror image of a right-hand one
   (`checks/t3297-mirror.mjs`).
