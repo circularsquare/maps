@@ -484,9 +484,13 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   buffers first. A save, copy or download that fails for memory is tried again after 1 s, then just after every demand
   worker is replaced (the memory they held is free until the replacements reopen it; half the solving workers go
   for the session, as at T-2867); an autosave has them replaced at most once in 10 minutes. The header keeps `city: nyc` and adds optional region and pack metadata. The
-  network bytes are TWT6 (the Mercator world frame, T-306), which is TWT5 byte for byte but for the
-  magic; its origin fields keep the game's home origin, unused by the frame, and its radii are ground
-  metres. After the lines come optional trailing blocks (`sim/src/track/save.rs`): `LUI1` (custom
+  network bytes are TWT7 [T-3953, level 40; notes/T-3444-design/07-saves.md]: the magic and origin as TWT6's, then
+  a body level (its layout, counted on its own; a higher one is a newer save), the frame (Mercator in the game,
+  T-306) and the running side, then nodes, stations naming their node, line sets, and one bundle per piece with
+  each track's way and partner (fields the track rework's later stages fill, a node's joins, line sets, a track's
+  purpose or offset profile, are written absent and read as unread when set), then the lines as before. TWT6 (TWT5
+  byte for byte but for the magic, the Mercator frame) and older are the model from before the rework; its origin
+  fields keep the game's home origin, unused by the frame, and its radii are ground metres. After the lines come optional trailing blocks (`sim/src/track/save.rs`): `LUI1` (custom
   badge symbols and the line-name counter, T-110/T-111), then, each only when there are any, `LNK1`
   links [T-197], `LAU1` lines kept by headway [T-625] and `LHS1` lines running high-speed trains
   [T-817], then `LRT1`, the settled rates of the lines with trains to the bit and the lines the
@@ -540,8 +544,8 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   threads judge a save without the track model. A new top-level header field needs no raise:
   `headerUnread` treats a field missing from `HEADER_FIELDS` as unread in any save with a level.
   **A save from a newer build never opens** [T-3948, T-4014]: a newer header `format`, a level above
-  this build's, an unknown header field (in a save with a level), a network magic past TWT6 (`TWT7`
-  on, the track rework's; `isNewerTrackFormat`, `save::is_newer_magic` in the sim), all in
+  this build's, an unknown header field (in a save with a level), a network magic past TWT7 (builds before the
+  track rework refuse TWT7 itself; `isNewerTrackFormat`, `save::is_newer_magic` in the sim), all in
   `isNewerSave`, which `decodeSave` applies to every read of a save (slot, file, backup, account
   copy, the file picker's check; a Community share is refused as "version" by `sharedSave.ts` on
   the same level and magic); and in the clock worker, before any conversion, network bytes
@@ -583,9 +587,13 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   the one-way `sandbox` message from Settings.
 - **Older frames** [T-308; [world.md](world.md)]: a file or slot in TWT5 (the Northeast conic) or
   TWT4 (equirectangular) is converted to Mercator as it loads (`convert_save_frame` in the
-  clock worker) and the slot written again at once in TWT6; the old bytes stay under a hidden key
+  clock worker) and the slot written again at once in TWT7; the old bytes stay under a hidden key
   `old-frame-<slot>`. Cash, fleet, fares and ledger are copied as they are; track lengths follow the
   true ground.
+- **The old track model** [T-3953]: a slot in TWT6 loads converted the same way (the decoder reads the old body,
+  `read_old_body`, into today's records) and is written again at once in TWT7; the first old copy stays under
+  `old-model-<slot>` (never replaced, so a converter fixed later can redo it), deleted with its slot. A file or a
+  real network's start converts as it loads and keeps nothing.
 
 ### When it saves, backups and versions
 

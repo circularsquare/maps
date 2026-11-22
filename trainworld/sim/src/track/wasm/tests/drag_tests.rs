@@ -259,7 +259,7 @@ fn t079_track_keeps_its_shape_until_reshaped() {
     let op = Op::Edge { id: e, data: Some(EdgeData { a: n0, b: n1, tracks: 2, pis: fitted.clone(), built: false, off: false, thru: clicks.clone(), crossover: false, kind: TrackKind::Regular, sep: false, day: 0, oneway: 0, join: [0; 2], limit: 0, ramp: 0, bundle: Default::default() }) };
     assert!(a.w.apply(op).is_ok());
     let bytes = a.save();
-    assert_eq!(&bytes[..4], b"TWT4");
+    assert_eq!(crate::track::save::twt7_frame(&bytes), Some(crate::track::frame::FrameKind::Equirect));
     let mut b = api();
     assert!(b.load(&bytes));
     assert_eq!(b.edges_info(), a.edges_info(), "loads as it was");

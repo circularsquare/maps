@@ -98,7 +98,7 @@ the render tiles are plain arithmetic, and the globe takes the same coordinates.
 
 ### Save format
 
-- **TWT6**: TWT5 byte for byte, with `Merc` as the frame. The origin fields keep the game's home
+- **TWT6**: TWT5 byte for byte, with `Merc` as the frame (TWT7, T-3953, writes the frame as a field: docs/architecture.md section 11). The origin fields keep the game's home
   origin (New York), which the Mercator frame does not use but a conversion back to the conic
   does. Node positions are millimetre deltas in plane units as now; a jump from New York to London
   costs a few bytes once.
@@ -112,8 +112,8 @@ the render tiles are plain arithmetic, and the globe takes the same coordinates.
   since the legacy frame is 1.2% short at Philadelphia. Money already spent, fares and schedules do
   not move; quotes and run times do. Anita decided to convert on load, correcting anything that
   moves substantially where that is easy. The clock worker converts any save whose network is not
-  TWT6 (`trackFrameKind` in `saveFile.ts`, `TrackApi.convert_save_frame`) once, as it loads from the
-  autosave or a slot, or imports from a file, then writes the slot again in TWT6; the old bytes are
+  in the Mercator frame (`trackFrameKind` in `saveFile.ts`, TWT6 or TWT7 with frame 2; `TrackApi.convert_save_frame`) once, as it loads from the
+  autosave or a slot, or imports from a file, then writes the slot again (as TWT7 since T-3953); the old bytes are
   kept under the hidden key `old-frame-<slot>`. Money, fleet, fares and the ledger are copied. No
   curve is newly refused: a set radius, which `fit_in` reads as ground metres, behaves as before.
   The check is the ignored test `merc_tests::t308_real_save_conversion_report`.

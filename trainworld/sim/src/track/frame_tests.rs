@@ -77,6 +77,8 @@ fn arc_radius_and_curve_speed_are_right_in_the_world_frame() {
     }
 }
 
+/// The old formats (TWT4 to TWT6, read by the converter) differ only in their magic; TWT7 (T-3953) writes the frame
+/// after its body level, and everything else is the same.
 #[test]
 fn world_frame_saves_are_twt5_and_legacy_ones_stay_twt4_byte_for_byte() {
     let build = |kind| {
@@ -88,16 +90,20 @@ fn world_frame_saves_are_twt5_and_legacy_ones_stay_twt4_byte_for_byte() {
         edge(&mut w, b, c, &[(6000.0, 0.0)], 0).unwrap();
         station(&mut w, a, 200);
         station(&mut w, c, 200);
-        super::save::encode(&w.net)
+        (super::save::encode_old(&w.net), super::save::encode(&w.net))
     };
-    let (old, new) = (build(FrameKind::Equirect), build(FrameKind::Lcc));
+    let ((old, old7), (new, new7)) = (build(FrameKind::Equirect), build(FrameKind::Lcc));
     assert_eq!(&old[..4], b"TWT4");
     assert_eq!(&new[..4], b"TWT5");
     assert_eq!(old[4..], new[4..], "only the magic differs");
-    let back = super::save::decode(&new).unwrap();
-    assert_eq!(back.frame_kind, FrameKind::Lcc);
-    assert_eq!(super::save::encode(&back), new);
-    assert_eq!(super::save::decode(&old).unwrap().frame_kind, FrameKind::Equirect);
+    assert_eq!((super::save::twt7_frame(&old7), super::save::twt7_frame(&new7)), (Some(FrameKind::Equirect), Some(FrameKind::Lcc)));
+    assert_eq!((old7[..21].to_vec(), old7[22..].to_vec()), (new7[..21].to_vec(), new7[22..].to_vec()), "only the frame differs");
+    for (bytes, seven, kind) in [(&old, &old7, FrameKind::Equirect), (&new, &new7, FrameKind::Lcc)] {
+        let back = super::save::decode(bytes).unwrap();
+        assert_eq!(back.frame_kind, kind);
+        assert_eq!(&super::save::encode(&back), seven, "an old save writes back as TWT7");
+        assert_eq!(&super::save::encode(&super::save::decode(seven).unwrap()), seven);
+    }
 }
 
 #[test]
@@ -114,7 +120,7 @@ fn converting_a_save_between_frames_keeps_every_place_on_the_ground() {
     station(&mut w, a, 200);
     let legacy = super::save::encode(&w.net);
     let lcc = super::save::convert_frame(&legacy, FrameKind::Lcc).unwrap();
-    assert_eq!(&lcc[..4], b"TWT5");
+    assert_eq!(super::save::twt7_frame(&lcc), Some(FrameKind::Lcc));
     let net = super::save::decode(&lcc).unwrap();
     let f1 = net.frame();
     let n0 = super::save::decode(&legacy).unwrap();

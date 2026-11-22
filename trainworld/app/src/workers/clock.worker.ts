@@ -24,7 +24,7 @@ import { readOutlinesForPlaces } from "../map/coarseOutlines";
 import { canvasReadsTrue } from "../map/canvasRead";
 import { UPGRADE, UPGRADE_BITS } from "../game/upgrades";
 import { saveNetKey } from "./demandCache";
-import { currentZones, decodeSave, encodeSave, encodeSaveParts, refuseSaveBuffers, isThisWorld, isRetiredTrackFormat, isNewerError, SAVE_LEVEL, SAVE_NEWER, trackFrameKind, readStored, failReads, StorageReadError, SAVE_FORMAT, START_CASH, NEW_LINE_CARS, START_CLOCK, writeStored, listSlots, leaseSlot, ORIGINAL_SLOT, SAVE_DAMAGED, NO_CITIES, isDamagedError, unreadableKey, setNetworkCheck, markDamaged, rescueGood, BACKUP_STEPS, newGameName, slotName, backupSlot, takePending, sweepDeleted, WHOLE_PANEL, type NewGameSpec, type SlotSummary, type SaveHeader, cleanNewHeadways } from "./saveFile";
+import { currentZones, decodeSave, encodeSave, encodeSaveParts, refuseSaveBuffers, isThisWorld, isRetiredTrackFormat, isOldTrackModel, isNewerError, SAVE_LEVEL, SAVE_NEWER, trackFrameKind, readStored, failReads, StorageReadError, SAVE_FORMAT, START_CASH, NEW_LINE_CARS, START_CLOCK, writeStored, listSlots, leaseSlot, ORIGINAL_SLOT, SAVE_DAMAGED, NO_CITIES, isDamagedError, unreadableKey, setNetworkCheck, markDamaged, rescueGood, BACKUP_STEPS, newGameName, slotName, backupSlot, takePending, sweepDeleted, WHOLE_PANEL, type NewGameSpec, type SlotSummary, type SaveHeader, type LoadConverted, cleanNewHeadways } from "./saveFile";
 import { lineProfile } from "./lineProfile";
 import type { EditOp, RouteAsk, ToClock } from "./protocol";
 import { stampAll } from "./cloud";
@@ -283,7 +283,7 @@ async function drawSummary(): Promise<SlotSummary> {
  * format. Money, fares and the ledger load as saved, but for anything settled after the clock
  * (`unsettleAfter`). With `fresh`, the save is a real network a new game starts from (T-731): only
  * its network and fleet are kept, the rest is a new game's (fares too, T-1906). */
-async function loadGame(bytes: Uint8Array, from: "autosave" | "file" | "new", fresh?: NewGameSpec): Promise<boolean> {
+async function loadGame(bytes: Uint8Array, from: "autosave" | "file" | "new", fresh?: NewGameSpec): Promise<LoadConverted> {
   putMidLoad(true);
   try {
     return await openSave(bytes, from, fresh);
@@ -291,7 +291,7 @@ async function loadGame(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
     putMidLoad(false);
   }
 }
-async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fresh?: NewGameSpec): Promise<boolean> {
+async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fresh?: NewGameSpec): Promise<LoadConverted> {
   putTodayGen(todayGen + 1);
   putTodayLast(null);
   putRowsSent(""); // a load's service starts with no line calendars (`TrackApi.set_line_rows`)
@@ -305,11 +305,12 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
   // T-4014: a newer build's blocks or flag bits (`decodeSave` has refused its level, header and magic already); before
   // any conversion or write, which would keep only what this build read
   if (TrackApi.save_unread(track) > 0) throw new Error(SAVE_NEWER);
-  let net = track, converted = false;
+  // T-3953: a network in the model from before the track rework loads converted, so its slot is written again as TWT7
+  let net = track, converted: LoadConverted = isOldTrackModel(track) && !fresh ? "model" : false;
   if (trackFrameKind(track) !== NEW_GAME_FRAME.kind) {
     const c = TrackApi.convert_save_frame(track, frameKindNumber(NEW_GAME_FRAME.kind));
     // an unreadable network converts to nothing: let the load below say so
-    if (c.length) { net = c; converted = true; }
+    if (c.length) { net = c; converted = "frame"; }
   }
   // T-889: the demand pool opens the zones the built stations reach while the network is worked out
   const st = TrackApi.save_stations(net);
@@ -361,7 +362,7 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
   setMode(h.mode === "sandbox" ? "sandbox" : "normal");
   putLoan(mode === "sandbox" ? null : loanFromSave(h));
   putOpened(h.opened);
-  putConvertedOnLoad(converted);
+  putConvertedOnLoad(!!converted);
   restart(h.clock, from);
   return converted;
 }
@@ -535,9 +536,9 @@ async function processMessage(msg: ToClock) {
       // T-4014: a track model built from other sources than this page (a stale WASM build) would write saves the page
       // refuses as newer, or label newer bytes as its own
       if (TrackApi.save_level() !== SAVE_LEVEL) console.error(`T-4014: the track model's save level ${TrackApi.save_level()} is not the page's ${SAVE_LEVEL}; rebuild the WASM`); // i18n-ignore: console text
-      // T-3395: the save check here also decodes the network (TWT4-6; anything else is left to the load); T-4014: bytes
+      // T-3395: the save check here also decodes the network (TWT4-7; anything else is left to the load); T-4014: bytes
       // its decoder leaves over are a newer build's, as the load finds them
-      setNetworkCheck((track) => !/^TWT[456]$/.test(new TextDecoder().decode(track.subarray(0, 4))) ? "intact"
+      setNetworkCheck((track) => !/^TWT[4-7]$/.test(new TextDecoder().decode(track.subarray(0, 4))) ? "intact"
         : TrackApi.save_stations(track).length < 3 ? "damaged" : TrackApi.save_unread(track) > 0 ? "other" : "intact");
       const model = newModel();
       loadHolidays();
@@ -633,7 +634,8 @@ async function processMessage(msg: ToClock) {
       }
       if (stored) {
         try {
-          if (await loadGame(stored.bytes, "autosave") && saves.activeLease) await saveConverted(saves.activeSlot, stored);
+          const converted = await loadGame(stored.bytes, "autosave");
+          if (converted && saves.activeLease) await saveConverted(saves.activeSlot, stored, converted);
           return;
         } catch (err) {
           // T-2820: first, so a panic's stopped model is out of the way of everything below

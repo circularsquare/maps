@@ -27,7 +27,7 @@ export const SAVE_MAGIC = "TWG1";
 export const SAVE_FORMAT = 1;
 /** T-4014: this build's save level, sim/src/track/save.rs `LEVEL` (a Rust test there pins this line to it), here so
  * both threads can refuse a newer save without the track model. */
-export const SAVE_LEVEL = 39;
+export const SAVE_LEVEL = 40;
 /** SPEC 8: a new game starts on day 1 at 07:00 (game seconds). */
 export const START_CLOCK = 86400 + 7 * 3600;
 /** SPEC 6.4: US$10B to start (T-2271), in US$M; a sandbox's money since the start is the cash minus this (T-728). */
@@ -288,12 +288,25 @@ export function currentZones(h: SaveHeader, now: (id: string) => string | null =
 
 /**
  * Which frame a network's bytes are in, from their magic (T-308): TWT6 is the world's Mercator,
- * TWT5 the Northeast conic, TWT4 the legacy equirectangular frame. A load converts
- * anything but the new-game frame (`convert_save_frame`) before the track model reads it.
+ * TWT5 the Northeast conic, TWT4 the legacy equirectangular frame; TWT7 (T-3953) says it after its body level
+ * (`save::MAGIC_TWT7`). A load converts anything but the new-game frame (`convert_save_frame`) before the track model
+ * reads it.
  */
 export function trackFrameKind(track: Uint8Array): "merc" | "lcc" | "equirect" {
   const m = new TextDecoder().decode(track.subarray(0, 4));
+  if (m === "TWT7") {
+    let i = 20;
+    while (i < track.length && track[i] & 0x80) i++; // the body level, a varint
+    const k = track[i + 1];
+    return k === 2 ? "merc" : k === 1 ? "lcc" : "equirect";
+  }
   return m === "TWT6" ? "merc" : m === "TWT5" ? "lcc" : "equirect";
+}
+
+/** T-3953: whether the network bytes are in the track model from before the rework (TWT4 to TWT6), which a load
+ * converts (`save::is_old_model`), so the slot is written again in the new one with the old bytes kept. */
+export function isOldTrackModel(track: Uint8Array): boolean {
+  return /^TWT[4-6]$/.test(new TextDecoder().decode(track.subarray(0, 4)));
 }
 
 /** T-1146: whether the network bytes are in a format that no longer loads (TWT2, TWT3). */
@@ -302,13 +315,13 @@ export function isRetiredTrackFormat(track: Uint8Array): boolean {
   return m === "TWT2" || m === "TWT3";
 }
 
-/** T-3948: whether the network bytes are in a format a newer build wrote and this one cannot read at all (TWT7 and
- * later, the track rework's; `save::is_newer_magic` in the sim). Such a game does not open here and its slot is left
- * as it is, never marked damaged. */
+/** T-3948: whether the network bytes are in a format a newer build wrote and this one cannot read at all (TWT8 and
+ * later; builds before the track rework say so of TWT7; `save::is_newer_magic` in the sim). Such a game does not open
+ * here and its slot is left as it is, never marked damaged. */
 export function isNewerTrackFormat(track: Uint8Array): boolean {
   if (track.length < 4 || track[0] !== 0x54 || track[1] !== 0x57 || track[2] !== 0x54) return false;
   const c = String.fromCharCode(track[3]);
-  return c > "6" && /[0-9A-Za-z]/.test(c);
+  return c > "7" && /[0-9A-Za-z]/.test(c);
 }
 
 /** Header and network bytes -> the compressed file. In a worker (the clock worker's saves) it is made in parts
@@ -840,6 +853,7 @@ export async function deleteSlot(key: string): Promise<void> {
   await req(s.delete(SYNC_PREFIX + key));
   await req(s.delete(AHEAD_PREFIX + key));
   await req(s.delete(OLD_FRAME_PREFIX + key));
+  await req(s.delete(OLD_MODEL_PREFIX + key));
   // and its demand cache (T-328), backups (T-744) and copies kept aside as unreadable (T-743, T-3395)
   for (const k of await req(s.getAllKeys())) if (typeof k === "string" && (k.startsWith(`${DEMAND_PREFIX}${key}:`) || k.startsWith(`${BACKUP_PREFIX}${key}:`) || (k.startsWith(UNREADABLE_PREFIX) && k.endsWith(":" + key)))) s.delete(k);
   await done;
@@ -852,6 +866,11 @@ const DELETED_PREFIX = "deleted:", DELETED_BACKUP = "backup:deleted:";
 /** `old-frame-<slot>`: the slot's save as it was before a load converted it (one per slot, replaced by the next
  * conversion); it goes with its slot (`deleteSlot`, and `sweepDeleted` for any left behind) */
 export const OLD_FRAME_PREFIX = "old-frame-";
+/** T-3953: `old-model-<slot>`, the same for a save in the track model from before the rework (TWT4 to TWT6, already
+ * in the world frame) that a load wrote again as TWT7 (07-saves "How old saves load") */
+export const OLD_MODEL_PREFIX = "old-model-";
+/** What a load converted: the frame (and with it the model), the track model alone, or nothing. */
+export type LoadConverted = "frame" | "model" | false;
 export async function sweepDeleted(): Promise<void> {
   try {
     const s = await store("readwrite");
@@ -861,7 +880,7 @@ export async function sweepDeleted(): Promise<void> {
     for (const k of keys) {
       if (k.startsWith(DELETED_PREFIX) || k.startsWith(DELETED_BACKUP)) s.delete(k);
       // the old-format copy of a slot that is no longer there (kept one per slot, deleted with it)
-      else if (k.startsWith(OLD_FRAME_PREFIX) && !slots.has(k.slice(OLD_FRAME_PREFIX.length))) s.delete(k);
+      else for (const p of [OLD_FRAME_PREFIX, OLD_MODEL_PREFIX]) if (k.startsWith(p) && !slots.has(k.slice(p.length))) s.delete(k);
     }
     await done;
   } catch { /* storage unavailable */ }

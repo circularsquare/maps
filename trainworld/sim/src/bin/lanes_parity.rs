@@ -308,6 +308,19 @@ fn main() {
             a
         }
     };
+    // T-3953: `--resave <file>` saves what loaded (TWT7), writes those bytes to the file and fingerprints them loaded
+    // again, so a save converted from the old model is checked to decide everything as it did
+    if let Some(i) = args.iter().position(|x| x == "--resave") {
+        let bytes = a.save();
+        std::fs::write(&args[i + 1], &bytes).expect("write the save");
+        let mut b = TrackApi::new(-73.985, 40.758, true);
+        assert!(b.load(&bytes), "the save does not load again");
+        if !["game", "game-left", "mirror-right", "mirror-left"].contains(&src.as_str()) {
+            b.set_unlimited(true);
+        }
+        assert_eq!(b.save(), bytes, "the save writes back to other bytes");
+        a = b;
+    }
     let load = ms(t);
     let (fp, times) = fingerprint(&a);
     std::fs::write(out, &fp).expect("write fingerprint");

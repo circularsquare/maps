@@ -216,7 +216,7 @@ fn london_and_new_york_share_one_save_with_true_lengths_and_curves() {
     assert!((len_ld / len_ny - 1.0).abs() < 1e-3 && (rt_ld / rt_ny - 1.0).abs() < 1e-3);
     // Both cities in one TWT6 save, and back with everything derived the same.
     let bytes = super::save::encode(&w.net);
-    assert_eq!(&bytes[..4], b"TWT6");
+    assert_eq!(super::save::twt7_frame(&bytes), Some(FrameKind::Merc));
     let back = TrackWorld::new(super::save::decode(&bytes).unwrap());
     assert_eq!(back.net.frame_kind, FrameKind::Merc);
     assert_eq!(super::save::encode(&back.net), bytes);
@@ -259,9 +259,9 @@ fn a_conic_save_converts_to_mercator_with_lengths_moving_by_the_conic_scale() {
     let b = place(&mut w, -71.0040, 42.3880);
     let eb = edge_ll(&mut w, a, b, &[], 0).unwrap();
     let bytes = super::save::encode(&w.net);
-    assert_eq!(&bytes[..4], b"TWT5");
+    assert_eq!(super::save::twt7_frame(&bytes), Some(FrameKind::Lcc));
     let merc = super::save::convert_frame(&bytes, FrameKind::Merc).unwrap();
-    assert_eq!(&merc[..4], b"TWT6");
+    assert_eq!(super::save::twt7_frame(&merc), Some(FrameKind::Merc));
     let m = TrackWorld::new(super::save::decode(&merc).unwrap());
     for &e in edges.iter().chain([&eb]) {
         let (o, n) = (w.net.edge_len[e as usize], m.net.edge_len[e as usize]);
@@ -289,7 +289,7 @@ fn t308_real_save_conversion_report() {
     let old = TrackWorld::new(super::save::decode(&bytes).unwrap());
     let merc_bytes = super::save::convert_frame(&bytes, FrameKind::Merc).unwrap();
     let new = TrackWorld::new(super::save::decode(&merc_bytes).unwrap());
-    assert_eq!(&merc_bytes[..4], b"TWT6");
+    assert_eq!(super::save::twt7_frame(&merc_bytes), Some(FrameKind::Merc));
     let all = |w: &TrackWorld| (0..w.net.edge_count() as u32).filter(|&e| w.net.edge_ok(e)).collect::<Vec<_>>();
     let (eo, en) = (all(&old), all(&new));
     assert_eq!(eo, en);

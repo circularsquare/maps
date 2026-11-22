@@ -446,24 +446,32 @@ fn a_frequency_line_is_given_trains_on_load() {
     assert!(super::save::decode(&old).is_err());
 }
 
-/// T-3948: a network in the track rework's format (TWT7 or later) is refused as a newer save, never read as a
-/// damaged one; TWT4-6 are not.
+/// T-3948: a network in a format newer than this build's (TWT8 or later, or a TWT7 body level above `BODY_LEVEL`) is
+/// refused as a newer save, never read as a damaged one; TWT4-7 are not. T-3953: builds from before the track rework
+/// refuse what this one writes the same way (stage 1's rule, copied as it shipped).
 #[test]
 fn a_newer_network_format_is_refused_as_newer() {
     let (w, ..) = simple();
     let bytes = super::save::encode(&w.net);
     assert!(!super::save::is_newer_magic(&bytes));
-    for m in [b"TWT7", b"TWT9", b"TWTA"] {
+    let stage_1 = |bytes: &[u8]| bytes.len() >= 4 && &bytes[..3] == b"TWT" && bytes[3] > b'6' && bytes[3].is_ascii_alphanumeric();
+    assert!(stage_1(&bytes), "a build before the rework calls TWT7 newer");
+    assert!(!stage_1(&super::save::encode_old(&w.net)));
+    for m in [b"TWT8", b"TWT9", b"TWTA"] {
         let mut b = bytes.clone();
         b[..4].copy_from_slice(m);
         assert!(super::save::is_newer_magic(&b));
         assert_eq!(super::save::decode(&b).err().as_deref(), Some(super::save::NEWER_FORMAT));
     }
-    for m in [b"TWT2", b"TWT4", b"TWT5", b"TWT6", b"PNG\x89"] {
+    for m in [b"TWT2", b"TWT4", b"TWT5", b"TWT6", b"TWT7", b"PNG\x89"] {
         let mut b = bytes.clone();
         b[..4].copy_from_slice(m);
         assert!(!super::save::is_newer_magic(&b), "{m:?}");
     }
+    let mut b = bytes.clone();
+    assert_eq!(b[20] as u32, super::save::BODY_LEVEL, "the body level follows the origin");
+    b[20] += 1;
+    assert_eq!(super::save::decode(&b).err().as_deref(), Some(super::save::NEWER_FORMAT), "a later body layout");
 }
 
 #[test]

@@ -102,7 +102,7 @@ async function readChecked(gz: Uint8Array): Promise<{ header: SaveHeader; track:
   const track = raw.slice(8 + n);
   const magic = new TextDecoder().decode(track.subarray(0, 4));
   if (isRetiredTrackFormat(track) || isNewerTrackFormat(track)) throw new CopyRefused("version");
-  if (!/^TWT[4-6]$/.test(magic)) throw new CopyRefused("bad");
+  if (!/^TWT[4-7]$/.test(magic)) throw new CopyRefused("bad");
   const h = header as unknown as SaveHeader;
   if (!isThisWorld(h)) throw new CopyRefused("version");
   return { header: h, track };
