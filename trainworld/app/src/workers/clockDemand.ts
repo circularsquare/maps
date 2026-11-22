@@ -344,7 +344,8 @@ export function buildSnapshot(): NetworkSnapshot {
     const bus = a.is_bus(id) ? busSnapshot(a, id, stations) : null;
     const hopS: number[][][] = [], dwellS: number[][][] = [];
     const span = a.line_span(id);
-    // T-3960: where the way out stops at a station other than the listed stop (a pick on the other leg of a split),
+    // T-3960: where the way out stops at a station other than the listed stop (a stored pick: the other leg of a
+    // split, or the station beside a one-track station, T-3961),
     // demand reads each run's own stations, the way back's then always given
     const fwd = a.line_fwd_stops(id), listed = a.line_run_stops(id), own = a.line_back_stops(id);
     const back = own.length || !fwd.length ? own : listed;

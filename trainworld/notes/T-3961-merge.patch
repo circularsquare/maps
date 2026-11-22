@@ -1,0 +1,321 @@
+diff --git a/trainworld/sim/src/track/geom.rs b/trainworld/sim/src/track/geom.rs
+index 555bf0bc..5a7451b7 100644
+--- a/trainworld/sim/src/track/geom.rs
++++ b/trainworld/sim/src/track/geom.rs
+@@ -912,3 +912,19 @@ mod tests {
+         assert!(pts.len() > 10);
+     }
+ }
++
++/// How far off the straight between its neighbours a joint may be and still be dropped when two
++/// pieces are joined under a platform, m (`unjoin_near`, the old-save converter's `station_merge`).
++pub const JOINT_KINK_M: f64 = 1.0;
++
++/// Whether `j` lies between `p` and `q` within `JOINT_KINK_M` of the straight from one to the other.
++pub fn near_straight(p: Pi, j: Pi, q: Pi) -> bool {
++    let (dx, dy) = (q.x - p.x, q.y - p.y);
++    let l = dx.hypot(dy);
++    if l < 1.0 {
++        return false;
++    }
++    let (jx, jy) = (j.x - p.x, j.y - p.y);
++    let t = (jx * dx + jy * dy) / (l * l);
++    t > 0.0 && t < 1.0 && (jx * dy - jy * dx).abs() / l < JOINT_KINK_M
++}
+diff --git a/trainworld/sim/src/track/legacy.rs b/trainworld/sim/src/track/legacy.rs
+index 5fca0cc3..9746868d 100644
+--- a/trainworld/sim/src/track/legacy.rs
++++ b/trainworld/sim/src/track/legacy.rs
+@@ -3,7 +3,7 @@
+ //! `realsave`, which lays its bundles by the same run rule (`lay_bundles`).
+ 
+ use super::geom;
+-use super::net::{Bundle, Network};
++use super::net::{Bundle, EdgeData, Network};
+ use std::collections::HashMap;
+ 
+ /// The pair-beside rule as it stood before bundles (`twin_at`, T-255, T-1895): another piece running parallel (the sine
+@@ -210,3 +210,164 @@ impl Parity {
+         true
+     }
+ }
++
++/// T-3961 (07-saves step 6): why an old station node cannot become an anchor (a station off the track, its two pieces
++/// joined into one), the first reason met in this order.
++#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
++pub enum Unmerged {
++    /// A port, BRT stop or no station at all.
++    NotTrack,
++    /// One piece ends there (a terminus) or three or more meet (a junction).
++    EndOrJunction,
++    /// Both pieces leave on one side, or one piece is both (a loop).
++    Loop,
++    /// A piece drawn through its points (T-079), whose PIs are not yet fitted.
++    Drawn,
++    /// The two pieces differ in what `unjoin_near` joins on: built or off, track count, kind, way, limit, ramp, a
++    /// loose end, a crossover.
++    Unlike,
++    /// A piece in an `LBN1` bundle (an old quad's pair).
++    Quad,
++    /// The joint has to stay a corner (more than `JOINT_KINK_M` off the straight, or a level change).
++    Kink,
++    /// The joined piece's length is not the two pieces' to the bit.
++    Length,
++    /// The platform would reach a station or joint at the joined piece's ends.
++    Reach,
++    /// A passing loop on single track (two platforms beside one track) or a one-track station's way.
++    Platforms,
++    /// A line turns back there between its ends, or closes its loop there, or the player set it one way.
++    Lines,
++}
++
++/// T-3961: the merge `station_merge` finds for station node `n`: its pieces `keep` (whose id and direction the joined
++/// piece takes) and `gone`, the joined piece, and the platforms' middle on it, m.
++#[derive(Clone, Debug)]
++pub struct Merge {
++    pub node: u32,
++    pub keep: u32,
++    pub gone: u32,
++    /// `gone` runs against `keep`'s direction.
++    pub flip: bool,
++    /// `gone` comes before `keep` along the joined piece.
++    pub before: bool,
++    pub joined: EdgeData,
++    pub mid: f64,
++}
++
++/// T-3961: whether station node `n`'s two pieces join into one piece exactly as long (07-saves step 6: `unjoin_near`'s
++/// rule for which pieces join and how the joint is dropped, kept only where the compiled length is the two pieces'
++/// to the bit), its platforms then on that piece as an anchor. Reads the network as derived.
++pub fn station_merge(net: &Network, n: u32) -> Result<Merge, Unmerged> {
++    station_merge_within(net, n, 0.0)
++}
++
++/// `station_merge` with the joined length allowed `tol` m off the two pieces'.
++pub(crate) fn station_merge_within(net: &Network, n: u32, tol: f64) -> Result<Merge, Unmerged> {
++    use super::upgrades::PASSING;
++    let i = n as usize;
++    if !net.node_ok(n) || net.platform_len(n) == 0 || net.trackless(n) || net.anchor_of(n).is_some() || net.by_track(n) {
++        return Err(Unmerged::NotTrack);
++    }
++    let p = net.node_ports[i];
++    if p.n != 2 {
++        return Err(Unmerged::EndOrJunction);
++    }
++    let (c0, c1) = (p.end[0], p.end[1]);
++    let (keep, end, gone, which) = if c0 >> 1 <= c1 >> 1 { (c0 >> 1, c0 & 1, c1 >> 1, c1 & 1) } else { (c1 >> 1, c1 & 1, c0 >> 1, c0 & 1) };
++    if keep == gone || p.side[0] == p.side[1] {
++        return Err(Unmerged::Loop);
++    }
++    let (Some(d), Some(od)) = (net.edge_data(keep), net.edge_data(gone)) else { return Err(Unmerged::NotTrack) };
++    if !d.thru.is_empty() || !od.thru.is_empty() {
++        return Err(Unmerged::Drawn);
++    }
++    // `unjoin_near`'s rule, `gone` joined at `keep`'s end `end`
++    let flip = end == which;
++    let (way, own) = (od.tracks.single_way(), d.tracks.single_way());
++    let sense = if flip && matches!(way, 1 | 2) { 3 - way } else { way };
++    let loose = d.tracks.loose_at(end as usize) || od.tracks.loose_at(which as usize);
++    let ways = |t: &super::tracks::Tracks| t.ways(net.right_hand);
++    let unlike = od.tracks.n() > 1 && ways(&if flip { od.tracks.reversed() } else { od.tracks.clone() }) != ways(&d.tracks);
++    if od.built != d.built || od.off != d.off || od.tracks.n() != d.tracks.n() || od.kind != d.kind || od.crossover || d.crossover || sense != own || od.limit != d.limit || od.ramp != d.ramp || loose || unlike || od.sep != d.sep {
++        return Err(Unmerged::Unlike);
++    }
++    if d.bundle.is_some() || od.bundle.is_some() {
++        return Err(Unmerged::Quad);
++    }
++    let oriented = |e: u32, rev: bool| {
++        let mut v = net.edge_vertices(e);
++        let mut r = net.fit(&v).radius;
++        if rev {
++            v.reverse();
++            r.reverse();
++        }
++        (v, r)
++    };
++    let before = end == 0;
++    let mine = oriented(keep, false);
++    let theirs = oriented(gone, flip);
++    let parts = if before { [theirs, mine] } else { [mine, theirs] };
++    let (v0, v1) = (&parts[0].0, &parts[1].0);
++    let (prev, joint, next) = (v0[v0.len() - 2], v1[0], v1[1]);
++    if !(prev.level == joint.level && joint.level == next.level) || !geom::near_straight(prev, joint, next) {
++        return Err(Unmerged::Kink);
++    }
++    let mut verts: Vec<(geom::Pi, f64)> = parts[0].0.iter().copied().zip(parts[0].1.iter().copied()).take(v0.len() - 1).collect();
++    verts.extend(parts[1].0.iter().copied().zip(parts[1].1.iter().copied()).skip(1));
++    let mut pis: Vec<geom::Pi> = verts.iter().map(|v| v.0).collect();
++    let f = net.fit(&pis);
++    for j in 1..pis.len() - 1 {
++        let want = verts[j].1;
++        if want > 0.0 && (f.radius[j] - want).abs() > 0.01 {
++            pis[j].radius = super::params::quant(want);
++        }
++    }
++    let (lk, lg) = (net.edge_len[keep as usize], net.edge_len[gone as usize]);
++    let len = net.fit_edge(keep, &pis).len;
++    if (len - (lk + lg)).abs() > tol {
++        return Err(Unmerged::Length);
++    }
++    let mid = if before { lg } else { lk };
++    let half = net.platform_len(n) as f64 / 2.0;
++    let (a, b) = if before { (net.end_node(gone, 1 - which), net.end_node(keep, 1)) } else { (net.end_node(keep, 0), net.end_node(gone, 1 - which)) };
++    for (other, room) in [(a, mid - half), (b, len - mid - half)] {
++        let reach = if net.platform_len(other) > 0 { net.platform_reach(other) } else { 0.0 };
++        if room < reach + 1.0 {
++            return Err(Unmerged::Reach);
++        }
++    }
++    if (d.tracks.n() == 1 && net.station_upgrades(n) & PASSING != 0) || (d.tracks.n() == 1 && net.station_platforms(n).iter().flatten().count() > 1) {
++        return Err(Unmerged::Platforms);
++    }
++    for l in 0..net.line_count() as u32 {
++        if !net.line_ok(l) {
++            continue;
++        }
++        let (stops, path) = (net.line_stops(l), net.line_path(l));
++        let k = stops.len();
++        let turns = net.path_reversals(path).into_iter().any(|r| net.path_nodes(path[r]).0 == n || (r > 0 && net.path_nodes(path[r - 1]).1 == n));
++        if net.line_ones(l).iter().any(|x| x.0 == n) || (k > 1 && stops[0] == stops[k - 1] && stops[0] == n) || turns {
++            return Err(Unmerged::Lines);
++        }
++    }
++    let ends = |t: &super::tracks::Tracks, k: usize| t.recs().iter().map(|r| r.join[k]).collect::<Vec<_>>();
++    let mut joined = d.clone();
++    let outer = if flip { od.tracks.reversed() } else { od.tracks.clone() };
++    let far = if before { 0 } else { 1 };
++    for (t, o) in joined.tracks.recs_mut().iter_mut().zip(ends(&outer, far)) {
++        t.join[far] = o;
++    }
++    if before {
++        joined.a = net.end_node(gone, 1 - which);
++    } else {
++        joined.b = net.end_node(gone, 1 - which);
++    }
++    joined.pis = pis[1..pis.len() - 1].to_vec();
++    joined.day = super::net::earliest_day(d.day, od.day);
++    Ok(Merge { node: n, keep, gone, flip, before, joined, mid })
++}
++
++#[cfg(test)]
++#[path = "legacy_count.rs"]
++mod count;
+diff --git a/trainworld/sim/src/track/legacy_count.rs b/trainworld/sim/src/track/legacy_count.rs
+new file mode 100644
+index 00000000..5903fa33
+--- /dev/null
++++ b/trainworld/sim/src/track/legacy_count.rs
+@@ -0,0 +1,80 @@
++//! T-3961 scratch (removed before landing): per reference save, the station nodes `station_merge` would make anchors
++//! and why the rest stay. Run: cargo test --profile agent --lib t3961_count -- --ignored --nocapture
++
++use super::*;
++use std::collections::BTreeMap;
++
++const SAVES: [(&str, &str); 4] = [
++    ("ams", r"C:\Users\anita\AppData\Local\Temp\claude\dce1fefcc1d43aef\360c2881-9196-44fd-8596-05db148a51cb\scratchpad\convert\src\ams.bin"),
++    ("vie", r"C:\Users\anita\AppData\Local\Temp\claude\dce1fefcc1d43aef\360c2881-9196-44fd-8596-05db148a51cb\scratchpad\convert\src\vie.bin"),
++    ("na", r"C:\Users\anita\AppData\Local\Temp\claude\dce1fefcc1d43aef\360c2881-9196-44fd-8596-05db148a51cb\scratchpad\convert\src\na.bin"),
++    ("nyc", r"C:\Users\anita\AppData\Local\Temp\claude\dce1fefcc1d43aef\360c2881-9196-44fd-8596-05db148a51cb\scratchpad\convert\src\nyc.bin"),
++];
++
++fn load(path: &str) -> super::super::wasm::TrackApi {
++    use super::super::wasm::TrackApi;
++    let bytes = std::fs::read(path).unwrap();
++    let c = TrackApi::convert_save_frame(&bytes, 2);
++    let bytes = if c.is_empty() { bytes } else { c };
++    let mut a = TrackApi::new(-73.985, 40.758, true);
++    assert!(a.load(&bytes));
++    a
++}
++
++#[test]
++#[ignore]
++fn t3961_count() {
++    for (name, path) in SAVES {
++        let a = load(path);
++        let net = &a.world().net;
++        for tol in [0.0, 1e-9, 1e-6, 1e-3, 1e-1] {
++            let mut why: BTreeMap<String, usize> = BTreeMap::new();
++            let mut stations = 0;
++            for n in 0..net.node_count() as u32 {
++                if !net.node_ok(n) || net.platform_len(n) == 0 {
++                    continue;
++                }
++                stations += 1;
++                let k = match station_merge_within(net, n, tol) {
++                    Ok(_) => "merged".to_string(),
++                    Err(e) => format!("{e:?}"),
++                };
++                *why.entry(k).or_default() += 1;
++            }
++            eprintln!("COUNT {name} tol {tol}: {stations} stations {why:?}");
++        }
++    }
++}
++
++/// T-3961 scratch: a station split into a straight piece (no PIs) and into a curved one, then merged back: the gap.
++#[test]
++#[ignore]
++fn t3961_count_split() {
++    for (name, path) in [SAVES[3], SAVES[2], SAVES[1]] {
++        let mut a = load(path);
++        a.set_unlimited(true);
++        for want_pis in [false, true] {
++            let net = &a.world().net;
++            let ok = |e: u32| net.edge_ok(e) && net.edge_len[e as usize] > 300.0 && (net.edge_pis[e as usize].len > 0) == want_pis && net.edge_data(e).is_some_and(|d| !d.bundle.is_some() && d.thru.is_empty());
++            let Some(e) = (0..net.edge_count() as u32).find(|&e| ok(e)) else {
++                eprintln!("COUNT {name}: no such piece, curved {want_pis}");
++                continue;
++            };
++            let len = net.edge_len[e as usize];
++            let (x, y, _) = super::geom::pos_at(net.edge_pieces(e), len / 2.0);
++            if a.add_station(2, e, x, y, 100, "Probe".into()) != 0 {
++                eprintln!("COUNT {name}: refused {}", a.issue_text());
++                continue;
++            }
++            let net = &a.world().net;
++            let d = |k: u32| (net.node_x[k as usize] - x).hypot(net.node_y[k as usize] - y);
++            let m = (0..net.node_count() as u32).filter(|&k| net.node_ok(k) && net.node_ports[k as usize].n == 2).min_by(|&p, &q| d(p).total_cmp(&d(q))).unwrap();
++            let r = station_merge(net, m).map(|g| g.mid);
++            let g = station_merge_within(net, m, 1.0).map(|g| g.mid);
++            let p = net.node_ports[m as usize];
++            let halves = net.edge_len[(p.end[0] >> 1) as usize] + net.edge_len[(p.end[1] >> 1) as usize];
++            eprintln!("COUNT {name} split into a piece curved {want_pis} ({len} m, scaled frame {}): exact {r:?}; within 1 m {g:?}; halves minus the old piece {:e}", net.frame().scaled(), halves - len);
++            a.undo();
++        }
++    }
++}
+diff --git a/trainworld/sim/src/track/wasm/edits.rs b/trainworld/sim/src/track/wasm/edits.rs
+index 28b84daf..b026ebbd 100644
+--- a/trainworld/sim/src/track/wasm/edits.rs
++++ b/trainworld/sim/src/track/wasm/edits.rs
+@@ -439,7 +439,7 @@ impl TrackApi {
+         let mut before: Option<Pi> = None;
+         for (p, (v, r)) in parts.into_iter().enumerate() {
+             if let Some(prev) = before {
+-                if !(prev.level == v[0].level && v[0].level == v[1].level) || !near_straight(prev, v[0], v[1]) {
++                if !(prev.level == v[0].level && v[0].level == v[1].level) || !crate::track::geom::near_straight(prev, v[0], v[1]) {
+                     verts.push((v[0], 0.0));
+                 }
+             }
+@@ -822,19 +822,3 @@ impl TrackApi {
+ pub(super) fn lane_of(tracks: u8) -> u8 {
+     if tracks == 1 { 0 } else { 255 }
+ }
+-
+-/// How far off the straight between its neighbours a joint may be and still be dropped when two
+-/// pieces are joined under a platform, m (`unjoin_near`).
+-const JOINT_KINK_M: f64 = 1.0;
+-
+-/// Whether `j` lies between `p` and `q` within `JOINT_KINK_M` of the straight from one to the other.
+-fn near_straight(p: Pi, j: Pi, q: Pi) -> bool {
+-    let (dx, dy) = (q.x - p.x, q.y - p.y);
+-    let l = dx.hypot(dy);
+-    if l < 1.0 {
+-        return false;
+-    }
+-    let (jx, jy) = (j.x - p.x, j.y - p.y);
+-    let t = (jx * dx + jy * dy) / (l * l);
+-    t > 0.0 && t < 1.0 && (jx * dy - jy * dx).abs() / l < JOINT_KINK_M
+-}

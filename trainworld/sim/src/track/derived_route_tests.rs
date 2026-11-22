@@ -377,3 +377,118 @@ fn t4036_picks_at_anchors_as_split() {
     agree("one-track pair runs", &run_figures(&split), &run_figures(&cut), 1e-12);
     agree("one-track pair capacity", &cap_figures(&split), &cap_figures(&cut), 1e-12);
 }
+
+/// T-3961: her split (perdir_tests' `t3348_split_legs_stop_each_way_on_its_own_leg`: a double splits into two one-way
+/// singles about 150 m apart and rejoins) with its leg stations split into the legs, or as anchors on them (as the
+/// converter makes them from an old save). Returns the API, the ends P and Q, and the legs' stations N and S.
+fn split_legs(right_hand: bool, anchors: bool) -> (TrackApi, u32, u32, u32, u32) {
+    use super::super::super::net::{NodeData, PlatformAt};
+    let mut a = TrackApi::new(-73.985, 40.758, right_hand);
+    a.set_cash(1e9);
+    let free = |x: f64, y: f64| [0.0, 0.0, x, y, 0.0];
+    let ends = |p: [f64; 5], q: [f64; 5]| -> Vec<f64> { p.iter().chain(q.iter()).copied().collect() };
+    let near = |a: &TrackApi, x: f64, y: f64| {
+        let n = &a.world().net;
+        let d = |k: u32| (n.node_x[k as usize] - x).hypot(n.node_y[k as usize] - y);
+        (0..n.node_count() as u32).filter(|&k| n.node_ok(k) && n.node_ports[k as usize].n > 0).min_by(|&p, &q| d(p).total_cmp(&d(q))).unwrap()
+    };
+    let at_node = |a: &TrackApi, n: u32| [1.0, n as f64, a.world().net.node_x[n as usize], a.world().net.node_y[n as usize], 0.0];
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
+    assert_eq!(a.add_route(&ends(free(4000.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
+    let (j0, j1) = (near(&a, 2000.0, 0.0), near(&a, 4000.0, 0.0));
+    for y in [75.0, -75.0] {
+        assert_eq!(a.add_route(&ends(at_node(&a, j0), at_node(&a, j1)), &[3000.0, y, 0.0, 0.0], 1, false), 0, "{}", a.issue_text());
+    }
+    // the legs run opposite ways, both set (a way only inferred stops at a station, `derive_ways`)
+    let net = &a.world().net;
+    let legs: Vec<u32> = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1).collect();
+    let east = |net: &crate::track::net::Network, e: u32, w: u8| (net.node_x[net.edge_a[e as usize] as usize] < net.node_x[net.edge_b[e as usize] as usize]) == (w == 1);
+    let k = (0..2).find(|&k| net.edge_way(legs[k]) == 0).unwrap_or(0);
+    let o = legs[1 - k];
+    let ow = net.edge_way(o);
+    let want_east = !east(net, o, ow);
+    let w = if east(net, legs[k], 1) == want_east { 1 } else { 2 };
+    assert_eq!(a.set_edge_oneway(legs[k], w), 0, "{}", a.issue_text());
+    assert_eq!(a.set_edge_oneway(o, ow), 0, "{}", a.issue_text());
+    let (p, q) = (near(&a, 0.0, 0.0), near(&a, 6000.0, 0.0));
+    for n in [p, q] {
+        let (x, y) = (a.world().net.node_x[n as usize], a.world().net.node_y[n as usize]);
+        assert_eq!(a.add_station(1, n, x, y, 200, "T".into()), 0, "{}", a.issue_text());
+    }
+    let mut st = vec![];
+    for y in [75.0, -75.0] {
+        let net = &a.world().net;
+        let e = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1).min_by(|&p, &q| net.project(p, 3000.0, y).1.total_cmp(&net.project(q, 3000.0, y).1)).unwrap();
+        let s = net.project(e, 3000.0, y).0;
+        let (x, yy, _) = crate::track::geom::pos_at(net.edge_pieces(e), s);
+        if !anchors {
+            assert_eq!(a.add_station(2, e, x, yy, 120, "S".into()), 0, "{}", a.issue_text());
+            st.push(near(&a, x, yy));
+            continue;
+        }
+        let key = net.edge_recs[e as usize].recs()[0].key;
+        let level = net.node_level[net.edge_a[e as usize] as usize];
+        let mut d = net.station_data(p).unwrap();
+        let m = a.new_node_id();
+        (d.platform, d.name, d.one, d.upgrades, d.at) = (120, "S".into(), 1, 0, [Some(PlatformAt::On { piece: e, key, mid: s }), None]);
+        let op = Op::Batch(vec![Op::Node { id: m, data: Some(NodeData { x, y: yy, level, flying: false }) }, Op::Station { node: m, data: Some(d) }]);
+        assert_eq!(a.run_op(op), 0, "{}", a.issue_text());
+        st.push(m);
+    }
+    (a, p, q, st[0], st[1])
+}
+
+/// T-3961 (T-4036's departure 4): one-way legs as anchors are one-way stations, as split into the legs: a line clicked
+/// onto either leg's station is a two-way stop in one click, each run at its own leg, the pick stored; shift clicked it
+/// is served one way; the stops, picks, runs and every capacity resource agree with the split legs'.
+#[test]
+fn t3961_split_legs_as_anchors_as_split() {
+    for right_hand in [true, false] {
+        let mut out = vec![];
+        for anchors in [false, true] {
+            let (mut a, p, q, n, s) = split_legs(right_hand, anchors);
+            let what = format!("right hand {right_hand}, anchors {anchors}");
+            let net = &a.world().net;
+            assert_eq!(net.anchor_of(n).is_some(), anchors, "{what}");
+            assert!(net.leg_stop(n) && net.leg_stop(s), "{what}: one-way stations");
+            assert!(net.way_limited(n) && net.way_limited(s), "{what}");
+            let mut picks = vec![];
+            for click in [n, s] {
+                let l = a.world_mut().net.alloc_line();
+                assert_eq!(a.set_line_with_trains(l, &[p, q], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issue_text());
+                assert_eq!(a.add_stop(l, click), 0, "{what}: {}", a.issue_text());
+                let other = if click == n { s } else { n };
+                let net = &a.world().net;
+                assert_eq!(net.line_stops(l), &[p, click, q], "{what}");
+                assert_eq!(net.line_picks(l), &[(click, other)], "{what}");
+                assert!(!net.line_broken[l as usize] && net.check_line(l).is_ok(), "{what}");
+                assert!(net.path_reversals(net.line_path(l)).is_empty(), "{what}: no turn back on the way out");
+                let ls = &a.world().svc.lines[l as usize];
+                assert!(ls.ok && ls.runs.iter().all(|r| !r.passes(1)), "{what}: served both ways");
+                let at: Vec<u32> = ls.runs.iter().map(|r| r.nodes[r.stop_idx[1] as usize]).collect();
+                assert!(at.contains(&n) && at.contains(&s), "{what}: each run at its own leg, {at:?}");
+                // shift clicked, served one way by its own leg's run; again, both ways
+                assert_eq!(a.one_way_stop(l, click), 0, "{}", a.issue_text());
+                assert!(a.world().net.line_picks(l).is_empty(), "{what}");
+                assert_eq!(a.world().svc.lines[l as usize].runs.iter().filter(|r| r.passes(1)).count(), 1, "{what}: served one way");
+                assert_eq!(a.one_way_stop(l, click), 0, "{}", a.issue_text());
+                picks.push(a.world().net.line_picks(l).to_vec());
+            }
+            // a line listing both legs: each stop served once, by the run its leg carries (T-3605)
+            let l = a.world_mut().net.alloc_line();
+            assert_eq!(a.set_line_with_trains(l, &[p, n, s, q], 4, 2, 0, 30.0, 180.0, 0, 0, "B".into()), 0, "{what}: {}", a.issue_text());
+            let net = &a.world().net;
+            assert!(!net.line_broken[l as usize] && net.line_picks(l).is_empty(), "{what}");
+            assert_eq!(a.world().svc.lines[l as usize].runs.iter().map(|r| r.pass.iter().filter(|&&x| x).count()).collect::<Vec<_>>(), [1, 1], "{what}");
+            let stops = net.line_stops(l).to_vec();
+            a.world_mut().reload();
+            out.push((a.into_world(), picks, stops));
+        }
+        let (cut, cpicks, cstops) = out.pop().unwrap();
+        let (split, spicks, sstops) = out.pop().unwrap();
+        assert_eq!((spicks, sstops), (cpicks, cstops), "right hand {right_hand}");
+        // the legs are curved through their stations
+        agree("split legs runs", &run_figures(&split), &run_figures(&cut), 2e-5);
+        agree("split legs capacity", &cap_figures(&split), &cap_figures(&cut), 2e-5);
+    }
+}

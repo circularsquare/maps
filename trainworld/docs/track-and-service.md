@@ -1291,8 +1291,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   line's station for access; the figures credit each run's riders to its own station. The map draws the return
   run's station as a stop of the line.
 - **One-way stations** (T-3565, notes/T-3565.md; `track/perdir.rs` `leg_stop`, `track/wasm/legs.rs`): a station on
-  one-way single track (both its pieces single and one way; a one-track station on double track is none) is a
-  one-way station. A line stopping at one is served there once a round trip, by the run whose track passes it, where
+  one-way single track (both its pieces single and one way, or an anchor on a one-way single piece, T-3961; a
+  one-track station on double track is none) is a one-way station. A line stopping at one is served there once a round trip, by the run whose track passes it, where
   that run passes it; the other run goes by on its own track, neither turning back nor looping to reach it. Routing
   skips the one-way stations on the other run's track (`route_legs`, first in `route_hops`). One that neither run's
   quickest route through the other stops passes (faster track beside its leg, as passing tracks between two side

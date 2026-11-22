@@ -50,7 +50,7 @@ impl Network {
     pub fn way_limited(&self, n: u32) -> bool {
         self.one_side(n).is_some()
             || self.node_ports[n as usize].ends().iter().any(|&c| self.one_way_single(c >> 1))
-            || self.anchor_of(n).is_some_and(|(e, _)| (0..2).any(|dir| self.runs_way(e, dir) && !self.anchor_serves(n, e, dir)))
+            || self.anchor_of(n).is_some_and(|(e, _)| self.one_way_single(e) || (0..2).any(|dir| self.runs_way(e, dir) && !self.anchor_serves(n, e, dir)))
     }
 
     /// Some track of piece `e` runs `dir` (0 a to b).
@@ -133,6 +133,12 @@ impl Network {
         let i = s as usize;
         if !self.node_ok(s) || !self.is_station(s) || self.trackless(s) || self.one_side(s).is_some() {
             return None;
+        }
+        // T-3961: an anchor on one-way single track (a split's leg station off the track), by its piece's way; its
+        // heading is the piece's a to b
+        if let Some((e, _)) = self.anchor_of(s) {
+            let t = self.piece_tracks(e).next().filter(|_| self.one_way_single(e))?;
+            return Some(self.node_heading[i] + if self.track(t).way & WAY_AB != 0 { 0.0 } else { PI });
         }
         let p = &self.node_ports[i];
         if p.n != 2 || p.ends().iter().any(|&c| !self.one_way_single(c >> 1)) {

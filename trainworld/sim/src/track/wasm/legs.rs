@@ -70,8 +70,12 @@ fn place(net: &Network, skel: &[u32], legs: &[u32], memo: &mut HopMemo, ones: &[
         let mut fwd = route_memo(net, skel, memo, ones).filter(|p| !p.is_empty())?;
         let rs: Vec<u32> = skel.iter().rev().copied().collect();
         let mut back = route_memo(net, &rs, memo, ones).filter(|p| !p.is_empty())?;
+        // T-3961: on the stop nodes, so a one-way station may be an anchor (`stop_nodes_ends`; the piece nodes where
+        // no stop is one)
+        let anchors = net.stops_at_anchors(skel) || net.stops_at_anchors(&sorted);
+        let sn = |p: &[u32], s: &[u32]| net.stop_nodes_ends(p, s.first().copied(), s.last().copied(), anchors);
         // T-3651: one neither passes (faster track beside its leg) is taken by the run that can
-        let (fnodes, bnodes) = (nodes_of(net, &fwd), nodes_of(net, &back));
+        let (fnodes, bnodes) = (sn(&fwd, skel).nodes, sn(&back, &rs).nodes);
         let off: Vec<u32> = sorted.iter().copied().filter(|s| !fnodes.contains(s) && !bnodes.contains(s)).collect();
         if !off.is_empty() {
             // T-3711: a run need not reach a one-way stop the player set that the other run serves
@@ -82,7 +86,7 @@ fn place(net: &Network, skel: &[u32], legs: &[u32], memo: &mut HopMemo, ones: &[
             if let Some((_, p)) = net.take_legs(&own(skel, &fwd), &off, memo.tram) {
                 fwd = p;
             }
-            let fnodes = nodes_of(net, &fwd);
+            let fnodes = sn(&fwd, skel).nodes;
             let rest: Vec<u32> = off.into_iter().filter(|s| !fnodes.contains(s)).collect();
             if !rest.is_empty() {
                 if let Some((_, p)) = net.take_legs(&own(&rs, &back), &rest, memo.tram) {
@@ -90,10 +94,11 @@ fn place(net: &Network, skel: &[u32], legs: &[u32], memo: &mut HopMemo, ones: &[
                 }
             }
         }
-        let (fnodes, bnodes) = (nodes_of(net, &fwd), nodes_of(net, &back));
+        let (fsn, bsn) = (sn(&fwd, skel), sn(&back, &rs));
         // (a one-way stop the player set, T-3711, is in the skeleton and passed by one run: placed)
-        let fat = net.match_run(&fnodes, skel, &net.stop_reversals(&fwd), ones, &fwd)?.0;
-        let bat = net.match_run(&bnodes, &rs, &net.stop_reversals(&back), ones, &back)?.0;
+        let fat = net.match_run(&fsn.nodes, skel, &net.stop_turns(&fsn, &fwd), ones, &fsn.arr)?.0;
+        let bat = net.match_run(&bsn.nodes, &rs, &net.stop_turns(&bsn, &back), ones, &bsn.arr)?.0;
+        let (fnodes, bnodes) = (fsn.nodes, bsn.nodes);
         let m = skel.len();
         // per gap g (between skel[g] and skel[g + 1]): (run, place along that run's path, station)
         let mut gaps: Vec<Vec<(u8, usize, u32)>> = vec![vec![]; m - 1];
