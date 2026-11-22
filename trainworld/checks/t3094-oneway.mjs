@@ -115,8 +115,9 @@ try {
   const f2 = await flag(ring.e01);
   check(f2 === 3 - f1, 'reversing flips the way', `${f1} -> ${f2}`);
   const A2 = await line(A.num), B2 = await line(B.num);
-  // against the new way A must leave the piece; B is on the long way already and stays there
-  check(A2.path.length === 3 && B2.path.length === 3, 'the line that now ran against it takes the long way', `A ${A2.path} B ${B2.path}`);
+  // the ring has no junction, so the way set on one piece went all round it (T-3957): reversed, A runs against the
+  // piece and takes the long way, B gets the short way back
+  check(A2.path.length === 3 && B2.path.length === 1, 'the line that now ran against it takes the long way', `A ${A2.path} B ${B2.path}`);
 
   // one undo each
   await edit({ op: 'undo' });

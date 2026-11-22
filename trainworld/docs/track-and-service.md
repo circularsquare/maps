@@ -305,8 +305,13 @@ Full design, numbers and sources: `notes/T-008.md`.
   round (`TrackApi::set_edge_oneway`, free, one undo step, 0 to 3; `edge_oneway` gives the set value,
   `edge_infer` the run's own way, `edge_way` and `oneway_edges` the way, `join_edges` the joins that count);
   it also moves the piece's joins that count to the double track that carries a set way 1 or 2
-  (`join_applies`, `join_for`), so the map agrees with the way. The run's far end is not touched: a way that
-  contradicts it there works badly, as before. Route searches
+  (`join_applies`, `join_for`), so the map agrees with the way. **A set way spreads** (T-3957, the T-3662 fix,
+  `spread_ways` in wasm/oneway.rs): every piece of the run, out to the nearest branch points (`Network::track_trace`:
+  through nodes where just two pieces with as many tracks meet, stations included, never into a crossover; a ring
+  with none is set all round), takes it too, turned for a piece walked the other way; pieces asked for in the same
+  call keep their own. So a one-way leg never ends up one way part of the way. A line the change keeps on its path
+  must still pass its line checks, else the switch is refused naming it (before, a kerbside stop's place among a
+  line's stops could break quietly). Route searches
   (`find_path_turn`, `loop_back`) and `check_line` skip an entry against the way (`Network::dir_ok`).
   An edit that changes a run's way moves each line it left running against it through its same stops
   (`route_hops`), in the same edit (`TrackWorld::way_reroutes`); one with no such way is left broken,

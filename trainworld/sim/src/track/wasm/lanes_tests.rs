@@ -637,13 +637,12 @@ fn t3164_one_way_pieces_no_train_can_use() {
         // one way through
         assert_eq!(a.set_edge_oneway(e, 3 - ei), 0, "{}", a.issues());
         assert_eq!(flag(&a), 0, "one way straight through");
-        // pointing into each other
-        assert_eq!(a.set_edge_oneway(e, ei), 0, "{}", a.issues());
+        // pointing into each other (asked together, each keeps its own; one alone spreads through b, T-3957)
+        assert_eq!(a.set_edges_oneway(&[w, e], &[wi, ei]), 0, "{}", a.issues());
         assert_eq!(flag(&a), UNUSABLE_IN, "converging");
         assert!(all_but_b(&a), "bare ends say nothing");
         // pointing away from each other
-        assert_eq!(a.set_edge_oneway(w, 3 - wi), 0, "{}", a.issues());
-        assert_eq!(a.set_edge_oneway(e, 3 - ei), 0, "{}", a.issues());
+        assert_eq!(a.set_edges_oneway(&[w, e], &[3 - wi, 3 - ei]), 0, "{}", a.issues());
         assert_eq!(flag(&a), UNUSABLE_OUT, "diverging");
         assert!(all_but_b(&a));
         // the snapshot's flags column carries it

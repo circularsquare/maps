@@ -1,7 +1,8 @@
 //! The way single track runs by itself (T-3137, notes/T-3135.md "Direction"): the rule that fills a single track's
 //! way where the player set none, from the joins at its run's ends. The compile (`compile.rs`) reads the way it gives
-//! (`Network::edge_way`); nothing else decides a track's way. Stage 3f (notes/T-3444-design/05-sim.md section 9)
-//! replaces this rule with ways stored on each track and spread to the branch points by the edit that sets them.
+//! (`Network::edge_way`); nothing else decides a track's way. A way the player sets is spread to the branch points by
+//! the edit that sets it (`track_trace`, T-3957); ways stored on each track of a double wait for paths that name
+//! tracks (notes/T-3957.md).
 
 use super::net::Network;
 
@@ -112,6 +113,42 @@ impl Network {
             self.edge_oneway[p as usize] = 3;
         }
         !pin.is_empty()
+    }
+
+    /// T-3957: the track in slot `slot` of piece `e` (TWT7's order, from the left looking a to b) traced along its
+    /// continues out to the nearest branch points both ways: through nodes where just two pieces with as many tracks
+    /// meet (a station between them too), never into a crossover. As (piece, slot, walked a to b), from one end to
+    /// the other, `e` walked a to b; on single track it is `run_through`'s run. Empty for a dead piece or a crossover.
+    pub fn track_trace(&self, e: u32, slot: u8) -> Vec<(u32, u8, bool)> {
+        let ok = |p: u32| self.edge_ok(p) && !self.edge_crossover[p as usize] && self.edge_tracks[p as usize] == self.edge_tracks[e as usize];
+        if !ok(e) {
+            return vec![];
+        }
+        let k = self.edge_tracks[e as usize];
+        let mut seen = std::collections::HashSet::from([e]);
+        let (mut ahead, mut behind) = (vec![(e, slot, true)], vec![]);
+        for back in [false, true] {
+            // the walk leaves `cur` by its end b when `fwd`; `left` is the track's slot from the left looking along the
+            // walk, the same on every piece (a continue carries slot i on as slot i)
+            let (mut cur, mut fwd, left) = (e, !back, if back { k - 1 - slot } else { slot });
+            loop {
+                let n = self.end_node(cur, fwd as u32) as usize;
+                let p = &self.node_ports[n];
+                let here = cur << 1 | fwd as u32;
+                let Some(&o) = p.ends().iter().find(|&&c| c != here).filter(|_| p.n == 2) else { break };
+                if !ok(o >> 1) || !seen.insert(o >> 1) {
+                    break;
+                }
+                // entered by its end a: walked a to b
+                let f = o & 1 == 0;
+                let s = if f { left } else { k - 1 - left };
+                if back { behind.push((o >> 1, s, !f)) } else { ahead.push((o >> 1, s, f)) }
+                (cur, fwd) = (o >> 1, f);
+            }
+        }
+        behind.reverse();
+        behind.extend(ahead);
+        behind
     }
 
     /// The run of single track through `e`: pieces (`in_run`) through nodes where just two of them

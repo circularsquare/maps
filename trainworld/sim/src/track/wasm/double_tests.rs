@@ -101,8 +101,10 @@ fn the_stretch_ends_in_a_plain_join_and_one_way_pieces_stay() {
     assert_eq!(a.w.net.edge_tracks[edges[0] as usize], 2);
     assert!(edges[1..].iter().all(|&e| a.w.net.edge_tracks[e as usize] == 1));
     assert!(a.w.svc.lines.iter().any(|l| l.running));
-    // pinned one way: refused, and counted
-    assert_eq!(a.set_edge_oneway(edges[2], 1), 0, "{}", a.issues());
+    // pinned one way: refused, and counted (set by force: the switch would spread to edges[1] too, T-3957)
+    let mut d = a.w.net.edge_data(edges[2]).unwrap();
+    d.oneway = 1;
+    a.w.apply(Op::Edge { id: edges[2], data: Some(d) }).unwrap();
     let q = a.rebuild_quote(&edges[2..], &[], 99, 0, 2);
     assert_eq!((q[0], q[1], q[3]), (0.0, 0.0, 1.0), "{q:?}");
     assert_eq!(a.rebuild_pieces(&edges[2..], &[], 99, 0, 2), 1);

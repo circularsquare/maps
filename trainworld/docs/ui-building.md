@@ -858,9 +858,15 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   (`TrackApi::delete_track`): the piece becomes single track running the other track's way, set as the player's,
   joined to that track at nodes of double track, and drawn on the piece's centre line between its ends; its lines take
   another way through their stops, or it is refused naming the line ("{line} has no other way between its
-  stations."). The bar's 1, 2 and 4 hide while one track is picked; its way is set only on single track until stage
-  3f. A double click picks the runs of all the tracks there; Shift+click and a finger's tap add or take out all of
-  them. The Delete tool takes what a first click picks, every track there (both doubles of 4 tracks). The Delete key
+  stations."). The bar's 1, 2 and 4 hide while one track is picked; its way is set only on single track (one track
+  of a double with a way of its own waits for paths that name tracks, filed from T-3957). A double click picks the
+  runs of all the tracks there; on track that was already the pick there (whole, or one track of it) it **traces the
+  track under the pointer** instead [T-3957; `traceAt` in `map/trackPick.ts`, `TrackApi::trace_track`]: that track
+  of every piece out to the nearest branch points both ways, through stations (single track: its pieces). Which one
+  is decided by the pick before the double click's first click, so nothing waits on a timer; plain selecting does
+  the same. The panel of a traced track sums its length; Remove takes that track on every piece in one edit
+  (`delete_tracks`); Shift+click on track past it adds the trace of the track under the pointer there. Shift+click
+  and a finger's tap otherwise add or take out all the tracks of a place. The Delete tool takes what a first click picks, every track there (both doubles of 4 tracks). The Delete key
   with 4 tracks picked removes them as the bar's Remove does.
 - **Runs** [T-1680; `runOf`, `pathTo` in `game/blueprintPick.ts`]: a double click on track picks
   its run, every piece out each way to the next junction or track end (through stations and
@@ -1056,7 +1062,9 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   **Reverse direction** and **Use automatic way** for the pieces pinned against the way their run gives (T-3137,
   [track-and-service.md](track-and-service.md) 6.1 "Track settings"), the switch's hover "Set by the track it joins"
   while all of them run one way by themselves; one piece running one way shows its way as an arrow beside the
-  switch. A pick of one blueprint piece adds **Add point** [T-2951] (an icon of track with a square on it and a plus,
+  switch. Each spreads along the track to the nearest junctions (T-3957, track-and-service.md 6.1); when it went
+  past the pieces picked the notice says how far: "Set one way for 1.7 km, out to the junctions." ("Reversed 1.7 km
+  of track, ...", "Set both ways for ...", "Set the automatic way for ..."). A pick of one blueprint piece adds **Add point** [T-2951] (an icon of track with a square on it and a plus,
   not on a crossover: a point halfway along the piece, as a double click adds one; hover "Add a point halfway
   along") and **Construct for $X** (the piece, or both diagonals of a crossover, built alone at its own price).
 - **Shift+click while plain selecting** [T-3746; `selectAt` in `main.ts`, `BlueprintBox.shiftClick`]: with anything

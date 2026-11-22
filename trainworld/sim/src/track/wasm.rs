@@ -2452,3 +2452,6 @@ mod twin_tests;
 /// T-3956: extending one track of a double, merging singles, removing one track.
 #[cfg(test)]
 mod trackedit_tests;
+/// T-3957: ways spread to the branch points, traced tracks, one track of a double with its own way.
+#[cfg(test)]
+mod tracksel_tests;

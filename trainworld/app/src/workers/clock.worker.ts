@@ -1145,6 +1145,8 @@ async function handleMessage(msg: ToClock) {
       : q.what === "platformCost" ? new Float64Array([api.platform_cost(new Uint32Array(q.nodes), q.platform)])
       : q.what === "doubleUp" ? doubleUpAnswer(q.edge)
       : q.what === "oneWays" ? new Float64Array(api.oneway_effects_many(new Uint32Array(q.edges), new Uint8Array(q.dirs)))
+      : q.what === "oneWayReach" ? new Float64Array(api.oneway_reach(new Uint32Array(q.edges)))
+      : q.what === "traceTrack" ? new Float64Array(api.trace_track(q.edge, q.slot))
       : q.what === "lineAccount" ? api.line_account(q.line, q.day)
       : q.what === "linePeriods" ? api.line_periods(q.line, q.day)
       : q.what === "linesPeriods" ? linesPeriods(api, q.lines, q.day)

@@ -9,10 +9,10 @@ import { createLine } from "../../game/lineActions";
 import { moneyState } from "../../game/money";
 import { edgeUpkeep } from "../../game/regionMoney";
 import { PieceLimit } from "./PieceLimit";
-import { bpPicked, pickedTrack, pickPlace } from "../../game/blueprintPick";
-import { boundOf, placeTracks } from "../../game/oneTrack";
-import type { TrackEdge } from "../../game/types";
-import { pairedIn } from "../../map/trackPick";
+import { bpPicked, pickedTracks, pickPlace } from "../../game/blueprintPick";
+import { boundOf, placeTracks, trackDir } from "../../game/oneTrack";
+import type { Level, TrackEdge } from "../../game/types";
+import { pairedIn, type OneTrack } from "../../map/trackPick";
 import { Built, Chip, Icon, Row } from "../widgets";
 // Shift+click has no visible control, so its instruction is a tag (T-3746)
 import { touchInput } from "../../map/touch";
@@ -27,8 +27,9 @@ export function TrackInspector({ edge }: { edge: number }) {
   const whole = picked.includes(e.id) && pairedIn(w, picked).has(e.id) ? w.edges.filter((x) => picked.includes(x.id)) : [e];
   const four = whole.length > 1;
   // T-3956: one track picked (the second click): its way as its title, the place it is part of under it
-  const one = pickedTrack(bpPicked.value);
-  if (one?.edge === e.id) return <OneTrackPanel e={e} dir={one.dir} />;
+  const tracks = pickedTracks(bpPicked.value);
+  const one = tracks?.find((o) => o.edge === e.id);
+  if (tracks && one) return <OneTrackPanel e={e} slot={one.slot} tracks={tracks} />;
   const lines = w.save.lines.filter((l) => whole.some((x) => x.lines.includes(l.id)));
   const lv = e.levelMin === e.levelMax ? t("trackInspector.level", { level: levelLabel(e.levelMin) }) : t("trackInspector.levels", { from: levelLabel(e.levelMin), to: levelLabel(e.levelMax) });
   // a crossover is one thing: both diagonals are priced, built and removed together (T-391)
@@ -80,20 +81,24 @@ export function TrackInspector({ edge }: { edge: number }) {
 }
 
 /** T-3956: the panel of one track of double track: "Eastbound track", "Part of double track" (or of 4 tracks), its
- * length and level. Price, upkeep and lines stay the piece's, shown on the whole pick. */
-function OneTrackPanel({ e, dir }: { e: TrackEdge; dir: 0 | 1 }) {
+ * length and level; T-3957: a traced track's whole length, its levels and slowest curve over all its pieces. Price,
+ * upkeep and lines stay the pieces', shown on the whole pick. */
+function OneTrackPanel({ e, slot, tracks }: { e: TrackEdge; slot: 0 | 1; tracks: readonly OneTrack[] }) {
   const w = world.value!;
   const count = placeTracks(w, pickPlace(bpPicked.value) ?? [e.id]).length;
-  const lv = e.levelMin === e.levelMax ? t("trackInspector.level", { level: levelLabel(e.levelMin) }) : t("trackInspector.levels", { from: levelLabel(e.levelMin), to: levelLabel(e.levelMax) });
+  const rows = w.edges.filter((x) => tracks.some((o) => o.edge === x.id));
+  const lo = Math.min(...rows.map((x) => x.levelMin)) as Level, hi = Math.max(...rows.map((x) => x.levelMax)) as Level;
+  const lv = lo === hi ? t("trackInspector.level", { level: levelLabel(lo) }) : t("trackInspector.levels", { from: levelLabel(lo), to: levelLabel(hi) });
+  const dir = trackDir(e, slot);
   return (
     <>
       <div class="title">
-        <span class="name">{t("trackInspector.oneTrack", { bound: boundOf(w, e, dir) })}</span>
+        <span class="name">{t("trackInspector.oneTrack", { bound: dir === null ? "both" : boundOf(w, e, dir) })}</span>
       </div>
-      <div class="sub muted">{tSeries([t("trackInspector.partOf", { count }), distance(e.lengthM), lv])}</div>
-      <Built built={e.built} />
+      <div class="sub muted">{tSeries([t("trackInspector.partOf", { count }), distance(rows.reduce((m, x) => m + x.lengthM, 0)), lv])}</div>
+      <Built built={rows.every((x) => x.built)} />
       <ul class="rows top-speed">
-        <Row label={t("trackInspector.slowest")}>{speed(e.vminKmh)}</Row>
+        <Row label={t("trackInspector.slowest")}>{speed(Math.min(...rows.map((x) => x.vminKmh)))}</Row>
       </ul>
     </>
   );

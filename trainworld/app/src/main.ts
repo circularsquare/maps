@@ -71,7 +71,7 @@ import { busPlaceOf } from "./game/busLinks";
 import { EdgeEditor } from "./map/edgeEdit";
 import { BlueprintBox } from "./map/blueprintBox";
 import { FareZoneTool } from "./map/fareZoneTool";
-import { bpPicked, clearBpPicked, dropPicked, levelPicked, onlyOneKind, pickedState, pickedTrack, removePicked, selectPicked } from "./game/blueprintPick";
+import { bpPicked, clearBpPicked, dropPicked, levelPicked, onlyOneKind, pickedState, pickedTrack, pickedTracks, removePicked, selectPicked } from "./game/blueprintPick";
 import { clickTracks, narrowsAt } from "./map/trackPick";
 import { NodeDrag } from "./map/nodeDrag";
 import { EndMarkers } from "./map/endMarkers";
@@ -600,6 +600,12 @@ map.on("dblclick", (e) => {
   if (tool.peek() !== "select" || linking.peek() !== null) return;
   const { x, y } = e.point, cur = selection.peek();
   const hit = pick(overlay, x, y, display.peek().trains && !onMark(x, y), cur);
+  // T-3957: a double click on track picked there traces it, as in the Select tool (map/blueprintBox.ts)
+  if (hit?.kind === "track" && bpPicked.peek().edges.length) {
+    e.preventDefault();
+    if (blueprintBox.dblClickAt(x, y, e.originalEvent.shiftKey)) selectPicked();
+    return;
+  }
   if (hit?.kind !== "train") return;
   e.preventDefault();
   if (!(cur?.kind === "train" && cur.profile === hit.profile && cur.dep === hit.dep)) selection.value = hit;
@@ -618,7 +624,8 @@ function selectAt(x: number, y: number, add: boolean) {
   else {
     // a plain click drops the pick; track clicked becomes the pick again (game/blueprintPick.ts), T-3950: whole by
     // the shared rule, a second click on the whole pick narrowing it
-    const was = { edges: bpPicked.peek().edges, track: pickedTrack(bpPicked.peek()) ?? undefined };
+    const was = { edges: bpPicked.peek().edges, tracks: pickedTracks(bpPicked.peek()) ?? undefined };
+    blueprintBox.noteClick(was);
     clearBpPicked();
     const cur = selection.peek();
     const hit = demandOnTop(x, y, add) ?? pick(overlay, x, y, display.peek().trains && !onMark(x, y), cur, true, (num, seg) => lineSizeAt(overlay, num, seg), (edge) => narrowsAt(was, edge, overlay.screenToLocal(x, y)));

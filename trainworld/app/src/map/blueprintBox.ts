@@ -15,13 +15,13 @@ import { t } from "../i18n";
 import type { Map as MlMap } from "maplibre-gl";
 import { bpHover } from "../game/blueprintStretches";
 import { rebuildQuote } from "../game/rebuild";
-import { bpPicked, dragNodes, onlyOneKind, pathTo, pickedTrack, removePicked, runOf, togglePicked, unionPicked, withoutPicked, type BpPicked } from "../game/blueprintPick";
+import { bpPicked, dragNodes, onlyOneKind, pathTo, pickedTracks, removePicked, traceTrack, runOf, togglePicked, unionPicked, withoutPicked, type BpPicked } from "../game/blueprintPick";
 import { SWITCH_PICK_KEY } from "../ui/toolKeys";
 import { designSpeed, selection, tool } from "../game/ui";
 import { lngLatToPack } from "../game/coords";
 import { describeIssues } from "../game/issues";
 import { touchInput } from "./touch";
-import { edit, rightHand, say, world } from "../game/world";
+import { edit, say, world } from "../game/world";
 import type { ClockClient } from "../workers/clockClient";
 import { effect } from "@preact/signals";
 import { toLocal } from "./geo";
@@ -35,7 +35,7 @@ import type { PreviewAnswer } from "../workers/clockClient";
 import { MARKS_ZOOM, NODE_HIT_PX } from "./dragHandles";
 import { marksLayer, onScreen, placeAt } from "./screenPlace";
 import { hidden, onBlueprintsHidden } from "./visibility";
-import { clickTracks, pickAt } from "./trackPick";
+import { clickTracks, pickAt, traceAt, trackUnder, type TrackPick } from "./trackPick";
 import { curveLabels, CurveLabelPool } from "./trackTagRows";
 
 /** A click, not a drag: the pointer moved less than this (px). */
@@ -258,11 +258,12 @@ export class BlueprintBox {
       this.overlay.renderer.setHighlight(null);
     } else {
       const pts: Float32Array[] = [];
-      // T-3956: one track picked: that track alone, at its side of the piece
-      const one = !bpHover.peek().length && picked ? pickedTrack(bpPicked.peek()) : null;
+      // T-3956: one track picked (T-3957: or a traced track): that track alone, at its side of each piece
+      const tracks = !bpHover.peek().length && picked ? pickedTracks(bpPicked.peek()) : null;
+      const side = new Map(tracks?.map((o) => [o.edge, o.slot]));
       for (const e of edges) {
-        const a = n.edgePts.get(e);
-        if (a) pts.push(one?.edge === e ? shiftedLine(a, (one.dir === 1) === rightHand.peek() ? 2 : -2) : a);
+        const a = n.edgePts.get(e), s = side.get(e);
+        if (a) pts.push(s === undefined ? a : shiftedLine(a, s === 0 ? 2 : -2));
       }
       // T-3241: the track beyond the pick that the stations' ramps take, as far as it changes
       const q = quote, w = world.peek();
@@ -270,7 +271,7 @@ export class BlueprintBox {
         const a = n.edgePts.get(b.edge), e = w.edges.find((x) => x.id === b.edge);
         if (a && e && e.lengthM > 0) pts.push(stretchOf(a, e.a === b.from, b.m / e.lengthM));
       }
-      this.overlay.renderer.setHighlight(strokesFromEdges(pts, one ? 1 : 0));
+      this.overlay.renderer.setHighlight(strokesFromEdges(pts, tracks ? 1 : 0));
     }
     // T-3059: the pieces a rebuild would refuse for their own sake, in red over the pick (T-3088)
     const refused = quote?.red ?? [];
@@ -461,10 +462,13 @@ export class BlueprintBox {
     if (!d.add) {
       // T-3950: track by the shared rule, whole there; a second click on the whole pick narrows it to one track (T-3956)
       const cur = bpPicked.peek();
-      bpPicked.value = hit.edges.length ? onlyOneKind({ ...clickTracks({ edges: cur.edges, track: pickedTrack(cur) ?? undefined }, hit.edges[0], this.overlay.screenToLocal(x, y)), stations: [] }) : hit;
+      // T-3957: the pick before a double click's first click decides what it traces (pointer events carry no click
+      // count, so the picks before the last two clicks are kept)
+      this.picksBefore = [this.picksBefore[1], { edges: cur.edges, tracks: pickedTracks(cur) ?? undefined }];
+      bpPicked.value = hit.edges.length ? onlyOneKind({ ...clickTracks({ edges: cur.edges, tracks: pickedTracks(cur) ?? undefined }, hit.edges[0], this.overlay.screenToLocal(x, y)), stations: [] }) : hit;
       return;
     }
-    this.shiftAdd(this.whole(hit, x, y));
+    this.shiftAdd(this.whole(hit, x, y), this.overlay.screenToLocal(x, y));
   }
 
   /** T-3950: a hit on track as the shared rule picks it whole at (x, y) px, the piece hit first. */
@@ -474,8 +478,14 @@ export class BlueprintBox {
 
   /** T-1680: Shift+click on track adds the shortest way there from the pick; on a picked piece or a station it
    * takes it out or adds it. */
-  private shiftAdd(hit: BpPicked) {
+  private shiftAdd(hit: BpPicked, at: [number, number] | null = null) {
     const cur = bpPicked.peek();
+    // T-3957: with a track picked on its own (or traced), Shift+click further along traces the track there onto it
+    const one = hit.edges.length && !cur.edges.includes(hit.edges[0]) && pickedTracks(cur) ? trackUnder(hit.edges[0], at) : null;
+    if (one) {
+      void traceTrack(one, true);
+      return;
+    }
     if (hit.edges.length && !cur.edges.includes(hit.edges[0])) {
       bpPicked.value = unionPicked(cur, { edges: [...pathTo(cur, hit.edges[0]), ...hit.edges.slice(1)], stations: [] });
       return;
@@ -488,7 +498,7 @@ export class BlueprintBox {
   shiftClick(x: number, y: number): boolean {
     const hit = this.under(x, y);
     if (!hit.edges.length && !hit.stations.length) return false;
-    this.shiftAdd(this.whole(hit, x, y));
+    this.shiftAdd(this.whole(hit, x, y), this.overlay.screenToLocal(x, y));
     return true;
   }
 
@@ -499,17 +509,37 @@ export class BlueprintBox {
   }
 
   /** T-1680: a double click on track picks its run, junction to junction (Shift adds it); T-3950: on 4 tracks the runs
-   * of all of them. */
+   * of all of them. T-3957: on track that was already the pick there (whole or one track), it traces the track under
+   * the pointer out to the junctions instead (`traceAt`). Plain selecting calls it too (main.ts). */
+  dblClickAt(x: number, y: number, shift: boolean): boolean {
+    const n = this.overlay.renderer.net;
+    if (!n) return false;
+    // the track under the pointer, even where a station is drawn over it
+    const [ti] = topSeg(this.overlay, n.track.seg, n.track.count, x, y, SLOP_PX * SLOP_PX + 1);
+    if (ti < 0) return false;
+    const edge = n.track.edge[ti], at = this.overlay.screenToLocal(x, y);
+    const trace = shift ? null : traceAt(this.picksBefore[0] ?? { edges: [] }, edge, at);
+    if (trace) {
+      void traceTrack(trace, false);
+      return true;
+    }
+    const run: BpPicked = { edges: [...new Set(pickAt(edge, at).flatMap(runOf))], stations: [] };
+    bpPicked.value = shift ? unionPicked(bpPicked.peek(), run) : onlyOneKind(run);
+    return true;
+  }
+
+  /** The picks before the last two clicks, oldest first (`dblClickAt`). */
+  private picksBefore: [TrackPick | null, TrackPick | null] = [null, null];
+
+  /** The pick before a plain selecting click (main.ts), kept as the tool's own clicks keep theirs. */
+  noteClick(before: TrackPick) {
+    this.picksBefore = [this.picksBefore[1], before];
+  }
+
   private onDblClick(e: MouseEvent) {
     if (tool.peek() !== "blueprint" || e.button !== 0) return;
-    const n = this.overlay.renderer.net;
-    if (!n) return;
-    // the track under the pointer, even where a station is drawn over it
     const [x, y] = this.point(e as PointerEvent);
-    const [ti] = topSeg(this.overlay, n.track.seg, n.track.count, x, y, SLOP_PX * SLOP_PX + 1);
-    if (ti < 0) return;
-    const run: BpPicked = { edges: [...new Set(pickAt(n.track.edge[ti], this.overlay.screenToLocal(x, y)).flatMap(runOf))], stations: [] };
-    bpPicked.value = e.shiftKey ? unionPicked(bpPicked.peek(), run) : onlyOneKind(run);
+    this.dblClickAt(x, y, e.shiftKey);
   }
 
   /** The piece hit added to the pick, or taken out if it is in it. */

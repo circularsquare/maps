@@ -3154,6 +3154,7 @@
   "oneWay.yesOff": "Run both ways",
   "oneWay.no": "Cancel",
   "oneWay.reroutes": "{line} takes another way",
+  "oneWay.spread": "{how, select, reverse {Reversed {length} of track} both {Set both ways for {length}} auto {Set the automatic way for {length}} other {Set one way for {length}}}, out to the junctions.",
   "issues.oneWayNoWay": "{line} has no other way between its stations.",
   "schedule.weekdays": "Weekdays",
   "schedule.weekends": "Weekends",

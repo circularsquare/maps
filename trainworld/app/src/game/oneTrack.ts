@@ -9,8 +9,15 @@ import type { OneTrack } from "../map/trackPick";
 /** A compass word for a way along a piece: where trains running a to b (`dir` 0) or b to a head, by its ends. */
 export type Bound = "east" | "west" | "north" | "south";
 
-/** One track at the place: its piece, the way it runs on it (null: both ways), and where it lies across. */
-export interface PlaceTrack { edge: number; dir: 0 | 1 | null; across: number }
+/** One track at the place: its piece, its slot there (from the left looking a to b; null on single track), the way it
+ * runs on it (null: both ways), and where it lies across. */
+export interface PlaceTrack { edge: number; slot: 0 | 1 | null; dir: 0 | 1 | null; across: number }
+
+/** The way track `slot` of double track piece `e` runs: 0 a to b, 1 b to a, null both ways. With right-hand running
+ * the left one (slot 0) carries trains b to a. */
+export function trackDir(_e: TrackEdge, slot: 0 | 1): 0 | 1 | null {
+  return (slot === 0) === rightHand.peek() ? 1 : 0;
+}
 
 /** Where trains on piece `e` running `dir` head, east or west unless the piece runs more north-south. */
 export function boundOf(w: WorldView, e: TrackEdge, dir: 0 | 1): Bound {
@@ -39,18 +46,15 @@ export function placeTracks(w: WorldView, edges: readonly number[]): PlaceTrack[
     // its offset to the reference's left, metres (a degree of latitude is 111 km)
     const lateral = ((r.dx * (m.y - r.y) - r.dy * (m.x - r.x)) / rl) * 111_320;
     const same = r.dx * m.dx + r.dy * m.dy >= 0;
-    if (e.tracks === 1) out.push({ edge: e.id, dir: e.oneWay ? (e.oneWay === 1 ? 0 : 1) : null, across: lateral });
-    else {
-      // the piece's own left track (+2 m looking a to b) runs b to a with right-hand running
-      const leftDir: 0 | 1 = rightHand.peek() ? 1 : 0;
-      out.push({ edge: e.id, dir: leftDir, across: lateral + (same ? 2 : -2) }, { edge: e.id, dir: (1 - leftDir) as 0 | 1, across: lateral + (same ? -2 : 2) });
-    }
+    if (e.tracks === 1) out.push({ edge: e.id, slot: null, dir: e.oneWay ? (e.oneWay === 1 ? 0 : 1) : null, across: lateral });
+    // the piece's left track (slot 0) 2 m to its left looking a to b
+    else out.push({ edge: e.id, slot: 0, dir: trackDir(e, 0), across: lateral + (same ? 2 : -2) }, { edge: e.id, slot: 1, dir: trackDir(e, 1), across: lateral + (same ? -2 : 2) });
   }
   out.sort((p, q) => (leftUp ? q.across - p.across : p.across - q.across));
   return out;
 }
 
-/** Whether `t` is the track picked: the piece and, on double track, its way. */
-export function isPicked(t: PlaceTrack, one: OneTrack | null, edges: readonly number[]): boolean {
-  return one ? one.edge === t.edge && one.dir === t.dir : edges.includes(t.edge);
+/** Whether `t` is a track picked: on a pick narrowed to tracks (`tracks`) one of them, else any track of a picked piece. */
+export function isPicked(t: PlaceTrack, tracks: readonly OneTrack[] | null, edges: readonly number[]): boolean {
+  return tracks ? tracks.some((o) => o.edge === t.edge && o.slot === t.slot) : edges.includes(t.edge);
 }

@@ -8,7 +8,9 @@
 
 **Merges.** Single track drawn from the end of a double always carries on one of its tracks, never both. To bring the two tracks together into one, carry each on as its own single and draw one into the other: trains then leave on one and come back on the other. Double track from older games that meets single track with no track picked still narrows into it over 40 m, both tracks running into the single one.
 
-**One track at a time.** A click on track picks every track there; a second click picks the one track under the pointer, and the selection bar's small picture of the tracks picks any of them. One track of a double can be removed on its own: the rest becomes single track running that track's way. A line that needs the removed track takes another way, or the removal is refused naming the line.
+**One track at a time.** A click on track picks every track there; a second click picks the one track under the pointer, and the selection bar's small picture of the tracks picks any of them. One track of a double can be removed on its own: the rest becomes single track running that track's way. A line that needs the removed track takes another way, or the removal is refused naming the line. With one track picked, a double click follows that track to the junctions at both ends, through stations.
+
+**Setting a way.** A way set on single track goes along it to the junctions at both ends, so a one-way segment is never one way only part of the way. Lines that ran the other way take another way through their stops, or the change is refused naming the line.
 
 Exact rule: `docs/track-and-service.md` "Track settings" (its "Where tracks are drawn" and "Single track meeting double track") for where each track's ends sit, joins and the way single track runs; `docs/ui-map.md` "Widths and double track" for the drawing.
 In the code: `sim/src/track/drawn.rs` `drawn_tracks` `sim/src/track/compile.rs` `layout`, `compile_node` `sim/src/track/params.rs` `TRACK_PITCH_M` `app/src/map/network.ts` `trackPoints`, `leadStrokes`, `EASE_M`, `TAPER_M`

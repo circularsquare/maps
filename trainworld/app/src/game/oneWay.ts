@@ -4,6 +4,7 @@
 
 import { queryClock } from "../workers/clockClient";
 import { t } from "../i18n";
+import { distance } from "./format";
 import { noWay } from "./issues";
 import type { WorldView } from "./types";
 import { ask } from "./ui";
@@ -27,14 +28,22 @@ export function runsAgainstOneWay(w: WorldView, path: readonly number[]): boolea
 export async function setOneWays(set: readonly { edge: number; dir: 0 | 1 | 2 | 3 }[], reverse = false, off = false) {
   if (!set.length) return;
   const edges = set.map((s) => s.edge), dirs = set.map((s) => s.dir);
-  const d = await queryClock({ what: "oneWays", edges, dirs });
+  const [d, reach] = await Promise.all([queryClock({ what: "oneWays", edges, dirs }), queryClock({ what: "oneWayReach", edges })]);
   const w = world.peek();
   if (!w) return;
   const rows: { line: number; ok: boolean }[] = [];
   for (let k = 0; d && k + 1 < d.length; k += 2) rows.push({ line: d[k], ok: d[k + 1] === 1 });
   const stuck = rows.find((r) => !r.ok);
   if (stuck) return say(noWay(stuck.line), true);
-  const go = () => void edit({ op: "oneWays", edges, dirs });
+  // T-3957: the way spreads along the track to the junctions; the notice says how far when it went past the pick
+  const asked = new Set(edges), lengths = new Map(w.edges.map((e) => [e.id, e.lengthM]));
+  const spread = reach ? [...reach].some((e) => !asked.has(e)) : false;
+  const lengthM = reach ? [...reach].reduce((m, e) => m + (lengths.get(e) ?? 0), 0) : 0;
+  const how = reverse ? "reverse" : off ? "both" : dirs.every((x) => x === 0) ? "auto" : "one";
+  const go = async () => {
+    const a = await edit({ op: "oneWays", edges, dirs });
+    if (a.ok && spread) say(t("oneWay.spread", { how, length: distance(lengthM) }));
+  };
   if (!rows.length) return go();
   const byNum = linesByNum(w);
   ask.value = {

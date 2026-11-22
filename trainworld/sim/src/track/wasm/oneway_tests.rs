@@ -34,6 +34,14 @@ fn api() -> TrackApi {
     a
 }
 
+/// Piece `e` set to run `w` on its own, by force, as a load can leave it: the ring is one segment with no branch
+/// points, so `set_edge_oneway` would spread the way all round it (T-3957).
+fn force_way(a: &mut TrackApi, e: u32, w: u8) {
+    let mut d = a.w.net.edge_data(e).unwrap();
+    d.oneway = w;
+    a.w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
+}
+
 fn runs(a: &TrackApi, l: u32) -> [Vec<u32>; 2] {
     let ls = &a.w.svc.lines[l as usize];
     [ls.runs[0].segs.clone(), ls.runs[1].segs.clone()]
@@ -44,7 +52,8 @@ fn routing_never_runs_against_one_way_track() {
     let (mut a, n, e) = triangle();
     assert_eq!(a.set_edge_oneway(e[0], 1), 0, "{}", a.issues());
     assert_eq!(a.edge_oneway(e[0]), 1);
-    assert_eq!(a.oneway_edges(), vec![e[0], 1]);
+    // (the ring has no branch points: the way goes all round it, T-3957)
+    assert_eq!(a.oneway_edges(), vec![e[0], 1, e[1], 1, e[2], 1]);
     let net = &a.w.net;
     assert_eq!(net.find_path(n[0], n[1], None).unwrap().0, vec![e[0] << 1], "A to B goes with it");
     let back = net.find_path(n[1], n[0], None).unwrap().0;
@@ -82,7 +91,8 @@ fn a_line_takes_another_way_in_the_same_edit_and_undo_puts_it_back() {
     assert_eq!(a.oneway_effects(e[0], 2), vec![l as f64, 1.0]);
     assert_eq!(a.set_edge_oneway(e[0], 2), 0, "{}", a.issues());
     assert_eq!(a.w.net.line_path(l).len(), 2);
-    assert_eq!(runs(&a, l)[1].len(), 2, "back the same way round");
+    // (the whole ring turned with it, T-3957: back over AB)
+    assert_eq!(runs(&a, l)[1], vec![e[0] << 1 | 1], "back over AB");
     assert!(!a.w.net.line_broken[l as usize]);
     // one undo step each
     assert_eq!(a.undo(), 0);
@@ -122,12 +132,9 @@ fn a_broken_line_never_refuses_the_switch() {
         a.w.apply(Op::Edge { id: x, data: Some(d) }).unwrap();
     }
     assert!(a.w.net.line_broken[l as usize], "A - B has no way out of A");
-    // a switch that does not help it is not refused for it
+    // a switch on another piece is not refused for it; it takes the whole ring one way (T-3957), which mends it
     assert_eq!(a.set_edge_oneway(e[1], 2), 0, "{}", a.issues());
-    assert!(a.w.net.line_broken[l as usize], "still no way out of A");
-    // the one that mends it: CA both ways, so A - B runs out by C and back on AB
-    assert_eq!(a.set_edge_oneway(e[2], 3), 0, "{}", a.issues());
-    assert!(!a.w.net.line_broken[l as usize], "A - B runs again");
+    assert!(!a.w.net.line_broken[l as usize], "A - B runs again, out by C and back on AB");
 }
 
 #[test]
@@ -146,7 +153,7 @@ fn deleting_the_track_a_return_run_uses_breaks_the_line() {
 fn removing_track_is_never_refused_for_a_reroute_with_no_way_back() {
     let (mut a, n, e) = triangle();
     // BC one way into B: A - B could go out round by C, but never come back that way
-    assert_eq!(a.set_edge_oneway(e[1], 2), 0, "{}", a.issues());
+    force_way(&mut a, e[1], 2);
     let l = line(&mut a.w, &[n[0], n[1]], [8.0, 4.0, 2.0]);
     assert_eq!(a.w.net.line_path(l), &[e[0] << 1]);
     assert!(!a.w.net.line_broken[l as usize]);
@@ -197,10 +204,10 @@ fn one_way_single_track_has_double_tracks_capacity_per_direction() {
     assert_eq!(singles(&a), 0, "{:?}", a.w.svc.cap.res.iter().map(|r| r.kind).collect::<Vec<_>>());
     assert!(a.w.svc.cap.res.iter().any(|r| r.kind == ResKind::Section));
     assert!(a.w.svc.lines[l as usize].running);
-    // against the loop's way it has no other way
-    assert_eq!(a.set_edge_oneway(e[0], 2), 1);
-    assert_eq!(a.issue_kinds(), format!("OneWayNoWay:{l}"));
-    assert_eq!(a.edge_oneway(e[0]), 1);
+    // against the loop's way: the whole ring turns (T-3957), and the loop takes the long way to each stop
+    assert_eq!(a.set_edge_oneway(e[0], 2), 0, "{}", a.issues());
+    assert!(e.iter().all(|&x| a.edge_oneway(x) == 2));
+    assert!(!a.w.net.line_broken[l as usize]);
 }
 
 #[test]
@@ -210,12 +217,13 @@ fn the_flag_survives_a_save_and_a_split() {
     let bytes = a.save();
     let mut b = api();
     assert!(b.load(&bytes));
-    assert_eq!(b.oneway_edges(), vec![e[1], 2]);
+    // (all round the ring, T-3957)
+    assert_eq!(b.oneway_edges(), vec![e[0], 2, e[1], 2, e[2], 2]);
     // a station in the middle of it: both halves keep the way
     let (x, y) = (5000.0, 1500.0);
     assert_eq!(b.add_station(2, e[1], x, y, 200, "Mid".into()), 0, "{}", b.issues());
     let flagged: Vec<u32> = b.oneway_edges();
-    assert_eq!(flagged.len(), 4, "{flagged:?}");
+    assert_eq!(flagged.len(), 8, "{flagged:?}");
     assert!(flagged.chunks(2).all(|c| c[1] == 2));
 }
 
@@ -244,7 +252,7 @@ fn a_line_does_not_run_while_its_way_back_is_blueprint() {
 #[test]
 fn a_stop_with_no_way_back_says_so() {
     let (mut a, n, e) = triangle();
-    assert_eq!(a.set_edge_oneway(e[0], 1), 0, "{}", a.issues());
+    force_way(&mut a, e[0], 1);
     a.w.apply(Op::DeleteEdge { id: e[1] }).unwrap();
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[n[0], n[1]], 4, 2, 0, 30.0, 180.0, 0, 0, "Line".into()), 1);
