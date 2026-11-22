@@ -193,11 +193,11 @@ fn a_line_runs_the_built_part_of_its_plan_and_keeps_the_rest_planned() {
     assert_eq!(ls.part.map(|s| (s.stop0, s.stop1)), Some((0, 3)));
     assert_eq!(ls.kind, LoopKind::None);
     assert_eq!(ls.runs[0].pentries(&w.net), w.net.line_path(l)[..2].to_vec());
-    let back: Vec<u32> = ls.runs[0].pentries(&w.net).iter().rev().map(|p| p ^ 1).collect();
+    let back: Vec<u32> = ls.runs[0].pentries(&w.net).iter().rev().map(|&p| w.net.reverse_entry(p)).collect();
     assert_eq!(ls.runs[1].pentries(&w.net), back);
     assert_eq!((ls.runs[0].stop_s.len(), ls.runs[1].stop_s.len()), (3, 3), "the planned stop is not called at");
     // once the rest is built the whole plan runs
-    let cd = w.net.line_path(l)[2] >> 1;
+    let cd = crate::track::net::path_edge(w.net.line_path(l)[2]);
     let mut e = w.net.edge_data(cd).unwrap();
     e.built = true;
     w.apply(Op::Edge { id: cd, data: Some(e) }).unwrap();
@@ -261,7 +261,7 @@ fn a_gap_leaves_the_shorter_side_of_the_plan_planned() {
     let l = line(&mut w, &ns, [8.0, 4.0, 2.0]);
     assert_eq!(stretch_of(&w, l), (2, 5, 2, 4), "the longer built stretch, beyond the gap");
     let ls = &w.svc.lines[l as usize];
-    assert!(ls.running && ls.runs[0].pentries(&w.net).iter().chain(&ls.runs[1].pentries(&w.net)).all(|&p| p >> 1 != gap));
+    assert!(ls.running && ls.runs[0].pentries(&w.net).iter().chain(&ls.runs[1].pentries(&w.net)).all(|&p| crate::track::net::path_edge(p) != gap));
     assert_eq!(ls.stops, ns[2..].to_vec());
 }
 
@@ -284,7 +284,7 @@ fn a_built_arc_of_a_planned_loop_runs_both_ways() {
     set_one_way(&mut w, l, true);
     assert!(w.svc.lines[l as usize].one_way);
     // leave only the closing arc planned: the rest of the ring runs, as an open line
-    let close = w.net.line_path(l)[w.net.line_path(l).len() - 1] >> 1;
+    let close = crate::track::net::path_edge(w.net.line_path(l)[w.net.line_path(l).len() - 1]);
     let mut arc = w.net.edge_data(close).unwrap();
     arc.built = false;
     w.apply(Op::Edge { id: close, data: Some(arc) }).unwrap();
@@ -294,7 +294,7 @@ fn a_built_arc_of_a_planned_loop_runs_both_ways() {
     let ls = &w.svc.lines[l as usize];
     assert!(ls.ok && ls.running && !ls.one_way && ls.kind == LoopKind::None);
     assert_eq!(ls.stops, ns);
-    assert!(ls.runs[0].pentries(&w.net).iter().chain(&ls.runs[1].pentries(&w.net)).all(|&p| p >> 1 != close));
+    assert!(ls.runs[0].pentries(&w.net).iter().chain(&ls.runs[1].pentries(&w.net)).all(|&p| crate::track::net::path_edge(p) != close));
     // once the closing arc is built the whole loop runs, one way again
     let mut arc = w.net.edge_data(close).unwrap();
     arc.built = true;
@@ -337,7 +337,7 @@ fn a_partly_built_one_way_stretch_never_returns_over_unbuilt_track() {
     assert_eq!(stretch_of(&w, l).0..stretch_of(&w, l).1, 0..2);
     let ls = &w.svc.lines[l as usize];
     assert!(ls.ok && ls.running && ls.stops == vec![d, a]);
-    assert!(ls.runs[1].pentries(&w.net).iter().all(|&p| w.net.edge_built[(p >> 1) as usize]), "the return run stays on built track");
+    assert!(ls.runs[1].pentries(&w.net).iter().all(|&p| w.net.edge_built[crate::track::net::path_edge(p) as usize]), "the return run stays on built track");
     // A-B alone has built track out and none back: it previews
     let l2 = line(&mut w, &[a, b], [8.0, 4.0, 2.0]);
     assert!(w.net.line_stretch(l2).is_none());
@@ -1616,7 +1616,7 @@ fn a_route_without_a_reversal_wins_when_similar() {
     for n in [p, s, q] {
         station(&mut w, n, 200);
     }
-    let len = |w: &TrackWorld, path: &[u32]| path.iter().map(|&x| w.net.edge_len[(x >> 1) as usize]).sum::<f64>();
+    let len = |w: &TrackWorld, path: &[u32]| path.iter().map(|&x| w.net.edge_len[crate::track::net::path_edge(x) as usize]).sum::<f64>();
     let path = w.net.route(&[p, s, q], &[]).unwrap();
     assert!(w.net.path_reversals(&path).is_empty());
     let back = 6000.0 + len(&w, &w.net.route(&[p, q], &[]).unwrap());

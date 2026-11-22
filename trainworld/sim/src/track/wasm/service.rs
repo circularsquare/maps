@@ -505,7 +505,8 @@ impl TrackApi {
         let pairs = crate::track::capacity::move_conflicts(net, &self.w.svc.lines);
         out.push(pairs.len() as f64);
         for p in pairs {
-            out.extend(p.iter().map(|&v| v as f64));
+            out.push(p[0] as f64);
+            out.extend(p[1..].iter().map(|&v| crate::track::net::app_entry(v) as f64));
         }
         out
     }

@@ -41,7 +41,7 @@ fn dated() -> (TrackApi, u32, u32) {
     a.w.apply(Op::Station { node: p, data: Some(station("P", true)) }).unwrap();
     a.w.apply(Op::Station { node: q, data: Some(station("Q", true)) }).unwrap();
     let l = a.w.net.alloc_line();
-    a.w.apply(Op::Line { id: l, data: Some(plain_line(vec![p, q], vec![e << 1])) }).unwrap();
+    a.w.apply(Op::Line { id: l, data: Some(plain_line(vec![p, q], vec![a.w.net.entry_for(e, 0)])) }).unwrap();
     (a, e, l)
 }
 

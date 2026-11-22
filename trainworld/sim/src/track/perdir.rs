@@ -64,7 +64,7 @@ impl Network {
             return false;
         }
         let (Some(i), Some(j)) = ((0..2).find(|&i| p.side[i] == ws), (0..2).find(|&j| p.side[j] != ws)) else { return false };
-        self.node_compiled(m).to[i] >> j & 1 != 0
+        self.port_moves(m, i, j)
     }
 
     /// The stations a stop at `s` may use on a run its own platform does not serve, nearest first:
@@ -123,7 +123,7 @@ impl Network {
             return None;
         }
         // a train leaving by side 1 runs along the heading
-        let k = (0..2).find(|&k| self.dir_ok(p.end[k]))?;
+        let k = (0..2).find(|&k| self.port_entries(p.end[k]).next().is_some())?;
         Some(self.node_heading[i] + if p.side[k] == 1 { 0.0 } else { PI })
     }
 
@@ -429,7 +429,7 @@ impl Network {
                     fwd[j] = m;
                 }
             }
-            let back_ok = self.dir_ok(pout ^ 1) && self.dir_ok(pin ^ 1) && one.map_or(true, |w| arrive(pout ^ 1) == Some(w));
+            let back_ok = self.partner_entry(pout).is_some() && self.partner_entry(pin).is_some() && one.map_or(true, |w| arrive(self.reverse_entry(pout)) == Some(w));
             if !back_ok {
                 if let Some(m) = pick(s, th + PI) {
                     back[j] = m;

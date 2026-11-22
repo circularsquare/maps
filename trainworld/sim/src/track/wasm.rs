@@ -15,7 +15,7 @@ use super::bridge;
 use super::cost::{BlockIndex, ClassGrid, GeoMask, MaskSet, NoWater, RunMask, TransformedMask, UnionMask, WaterMask, WorldWater};
 use super::frame::FrameKind;
 use super::geom::{self, design_radii, GeomIssue, Pi, Ramps};
-use super::net::{CrossKind, Bundle, EdgeData, GroupLook, Issue, Join, Tracks, OuterGroup, LineData, LoopKind, Network, NodeData, StationData, Weekend, SPLIT_ROOM};
+use super::net::{app_entry, app_path, path_dir, path_edge, CrossKind, Bundle, EdgeData, GroupLook, Issue, Join, Tracks, OuterGroup, LineData, LoopKind, Network, NodeData, StationData, Weekend, SPLIT_ROOM};
 use super::params::*;
 use super::profile;
 use super::roads::{self, RoadTile, Roads};
@@ -1086,7 +1086,7 @@ fn close_path(net: &Network, line: u32, memo: &mut HopMemo) -> Option<Vec<u32>> 
     s.push(stops[0]);
     let path = route_memo(net, &s, memo, &[])?;
     let open = net.line_path(line);
-    let back_over = path.len() < open.len() || path[open.len()..].iter().any(|&p| open.iter().any(|&q| q >> 1 == p >> 1));
+    let back_over = path.len() < open.len() || path[open.len()..].iter().any(|&p| open.iter().any(|&q| path_edge(q) == path_edge(p)));
     (!back_over && net.path_reversals(&path).len() == net.path_reversals(open).len() && net.loop_kind(&s, &path) == LoopKind::Circle).then_some(path)
 }
 
@@ -1107,7 +1107,7 @@ fn nodes_of(net: &Network, path: &[u32]) -> Vec<u32> {
 /// A rough round trip of `line` run over `stops` and `path` (track time, dwells, turnarounds; a
 /// loop one way), to compare a turn with what it replaces.
 fn round_guess(net: &Network, line: u32, stops: &[u32], path: &[u32]) -> f64 {
-    let t: f64 = path.iter().map(|&p| net.edge_time[(p >> 1) as usize]).sum();
+    let t: f64 = path.iter().map(|&p| net.edge_time[path_edge(p) as usize]).sum();
     let (dwell, turn) = (net.line_dwell[line as usize] as f64, net.line_turn[line as usize] as f64);
     let n = stops.len() as f64;
     let rev = net.path_reversals(path).len() as f64 * turn;
@@ -1176,7 +1176,7 @@ fn route_plain_close(net: &Network, stops: &[u32], memo: &mut HopMemo) -> Option
     let n = stops.len();
     let mut path = route_memo(net, &stops[..n - 1], memo, &[])?;
     let &last = path.last()?;
-    let side = net.port_side(last >> 1, 1 - (last & 1));
+    let side = net.port_side(path_edge(last), 1 - path_dir(last));
     let tram = memo.tram_for(net, stops);
     let hop = memo.hops.entry((stops[n - 2], stops[n - 1], side.unwrap_or(2), 2, tram)).or_insert_with(|| net.find_path_side(stops[n - 2], stops[n - 1], side, None, tram));
     path.extend_from_slice(&hop.as_ref()?.0);
@@ -1203,7 +1203,7 @@ fn turns_of(net: &Network, line: u32, stops: &[u32], path: &[u32], memo: &mut Ho
         return if net.loop_kind(stops, path) == LoopKind::Balloon { turn_first(net, line, stops, path, memo).into_iter().collect() } else { vec![] };
     }
     let back: Vec<u32> = stops.iter().rev().copied().collect();
-    let back_path: Vec<u32> = path.iter().rev().map(|&p| p ^ 1).collect();
+    let back_path: Vec<u32> = path.iter().rev().map(|&p| net.reverse_entry(p)).collect();
     let mut out: Vec<Turn> = turn_last(net, line, stops, path, memo).into_iter().collect();
     out.extend(turn_last(net, line, &back, &back_path, memo));
     out
@@ -1308,7 +1308,7 @@ fn reroute_against_ways(net: &mut Network) -> bool {
 /// straight along it unless that way is over three times as long: a flat 5 km let a long way round
 /// lose to reversing at a stop, and clicks then built lines that went back and forth.
 fn order_cost(net: &Network, path: &[u32]) -> f64 {
-    let len: f64 = path.iter().map(|p| net.edge_len[(p >> 1) as usize]).sum();
+    let len: f64 = path.iter().map(|p| net.edge_len[path_edge(*p) as usize]).sum();
     len + net.path_reversals(path).len() as f64 * REVERSAL_INSERT_M.max(2.0 * len)
 }
 
@@ -1407,7 +1407,7 @@ fn stop_spread(net: &Network, stops: &[u32], path: &[u32], ones: &[(u32, u8)]) -
     let mut off = Vec::with_capacity(path.len() + 1);
     off.push(0.0);
     for &p in path {
-        off.push(off[off.len() - 1] + net.edge_len[(p >> 1) as usize]);
+        off.push(off[off.len() - 1] + net.edge_len[path_edge(p) as usize]);
     }
     let n = at.len() as f64;
     at.iter().enumerate().map(|(i, &k)| off[k] * (2.0 * i as f64 - n + 1.0)).sum()
@@ -1444,10 +1444,11 @@ fn reach_from(net: &Network, stops: &[u32]) -> (Vec<bool>, Vec<bool>) {
         }
     }
     while let Some(st) = queue.pop() {
-        let (_, node) = net.path_nodes(st);
+        // `st` is the edge end code it left by: it arrives at the edge's other end
+        let node = net.end_node(st >> 1, 1 - (st & 1));
         seen_node[node as usize] = true;
         let p = &net.node_ports[node as usize];
-        let arr = p.find(super::net::path_edge(st), 1 - super::net::path_dir(st));
+        let arr = p.find(st >> 1, 1 - (st & 1));
         let on = arr.map_or(0, |i| net.port_links(node, i));
         let link = if net.turn_end(node) { on | 1 << arr.unwrap_or(0) } else { on };
         for k in super::compile::ends_in(link) {
@@ -2460,3 +2461,6 @@ mod tracksel_tests;
 /// T-4031: track records and loose track ends.
 #[cfg(test)]
 mod trackrec_tests;
+/// T-4033: paths name tracks: pieces of tracks of any ways.
+#[cfg(test)]
+mod trackpaths_tests;

@@ -153,9 +153,9 @@ fn t4031_what_the_model_cannot_hold_yet_is_refused() {
     let d = a.w.net.edge_data(e).unwrap();
     let mut left = d.clone();
     left.tracks.recs_mut()[0].join[0] = Join::Left;
-    assert_ne!(a.run(Op::Edge { id: e, data: Some(left) }), 0, "a double's track joined left or right waits for stage c");
+    assert_ne!(a.run(Op::Edge { id: e, data: Some(left) }), 0, "left and right are single track's joins");
+    assert_eq!(a.w.net.edge_data(e).unwrap(), d);
     let mut way = d.clone();
     way.tracks.recs_mut()[0].way = 1;
-    assert_ne!(a.run(Op::Edge { id: e, data: Some(way) }), 0, "a double's ways follow the running side");
-    assert_eq!(a.w.net.edge_data(e).unwrap(), d);
+    assert_eq!(a.run(Op::Edge { id: e, data: Some(way) }), 0, "T-4033: a double's track may have a way of its own");
 }

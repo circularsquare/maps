@@ -223,10 +223,10 @@ impl TrackApi {
             vec![]
         }
     }
-    /// The line's path, `edge << 1 | direction`, first stop to last.
+    /// The line's path, `edge << 1 | direction` (`net::app_entry`), first stop to last.
     pub fn line_path(&self, id: u32) -> Vec<u32> {
         if self.w.net.line_ok(id) {
-            self.w.net.line_path(id).to_vec()
+            app_path(self.w.net.line_path(id))
         } else {
             vec![]
         }
@@ -245,18 +245,19 @@ impl TrackApi {
     }
     /// T-3474: the path its trains run forward, as `line_run_stops`.
     pub fn line_run_path(&self, id: u32) -> Vec<u32> {
-        self.part_of(id).map_or_else(|| self.line_path(id), |l| l.runs[0].piece_path(&self.w.net))
+        self.part_of(id).map_or_else(|| self.line_path(id), |l| app_path(&l.runs[0].piece_path(&self.w.net)))
     }
     fn part_of(&self, id: u32) -> Option<&crate::track::service::LineSvc> {
         self.w.svc.lines.get(id as usize).filter(|l| l.ok && l.part.is_some() && self.w.net.line_ok(id))
     }
     /// T-3117: the path of the line's return run, last stop to first, where it is not its path run
     /// backward (round one-way track, T-3094); else empty. T-3474: of the part it runs, for a partly
-    /// built line.
+    /// built line. As `line_path`, the app's entries: "backward" is each piece the other way, on whatever track.
     pub fn line_back_path(&self, id: u32) -> Vec<u32> {
+        let backward = |fwd: &[u32]| fwd.iter().rev().map(|&p| app_entry(p) ^ 1).collect::<Vec<_>>();
         if let Some(l) = self.part_of(id) {
-            let back = l.runs[1].piece_path(&self.w.net);
-            let same = back.iter().eq(l.runs[0].piece_path(&self.w.net).iter().rev().map(|p| p ^ 1).collect::<Vec<_>>().iter());
+            let back = app_path(&l.runs[1].piece_path(&self.w.net));
+            let same = back == backward(&l.runs[0].piece_path(&self.w.net));
             return if l.one_way || same { vec![] } else { back };
         }
         let n = &self.w.net;
@@ -264,9 +265,9 @@ impl TrackApi {
         if !n.line_ok(id) || !rail || n.line_runs_once(id) {
             return vec![];
         }
-        let back = n.back_path(id).unwrap_or_default();
+        let back = app_path(&n.back_path(id).unwrap_or_default());
         // T-3348: a return run to a one-track station beside may leave the path on two-way track too
-        if back.iter().eq(n.line_path(id).iter().rev().map(|p| p ^ 1).collect::<Vec<_>>().iter()) { vec![] } else { back }
+        if back == backward(n.line_path(id)) { vec![] } else { back }
     }
     /// T-3348: the stations the return run stops at, first stop to last (the order of `line_stops`),
     /// where one is not the line's own stop (a platform on its own track beside it); else empty.

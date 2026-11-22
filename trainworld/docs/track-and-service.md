@@ -847,12 +847,18 @@ they are a full level apart."). Since flat track sits at whole levels, a refusal
 at the crossing: a ramp passing track less than a level from it, or two tracks at one level within
 1 m of a ramp's foot (`Network::find_crossings`, `CrossKind::Bad`) [T-2226]. **Tracks** (T-3137,
 T-3444 stage 3a1, `compile.rs`): an edge stays one piece to place, price and delete. It holds its
-tracks as records (T-4031, `tracks.rs`): each with a key naming it in the piece (kept by a split, a join of pieces
-and an undo), the player's way on single track, its partner on double track, and at each end its join (single
-track's left or right, 6.1; or **loose**, a track end that connects to nothing across its node: no move through
-the node starts or ends on it, while the node's turn moves stay). One or two tracks, a double's by the running side,
-until line paths name tracks. The compile gives each track an id of its own, kept while the piece lives and across
-an undo:
+tracks as records (T-4031, `tracks.rs`): 1 to 16, each with a key naming it in the piece (kept by a split, a join
+of pieces and an undo), a way (single track's the player's or its run's, 6.1; a bundle's either all by the running
+side, A B A B from the right, or all its own), its partner, and at each end its join (single track's left or right,
+6.1; or **loose**, a track end that connects to nothing across its node: no move through the node starts or ends on
+it, while the node's turn moves stay). **Partners** follow one rule whenever tracks are laid or ways change
+(T-4033): a two-way track is its own, pairs still running opposite ways are kept, a pair left running one way loses
+them, and the unpaired one-way tracks pair in slot order, each with the nearest unpaired track before it running the
+other way (A B A B pairs 0-1 and 2-3, A A B B 1-2 and 0-3, A B B A 0-1 and 2-3; A B A leaves one unpaired, its
+lines' returns routed). A line's path names a track by its key (T-4033), and routing runs over track ends. Where two
+pieces of one count meet end to end and a way has more than one track, each slot carries on as the same slot (no
+crossover appears at a plain joint). Until platforms lie on tracks (T-4035) no piece at a station may run two
+tracks one way. The compile gives each track an id of its own, kept while the piece lives and across an undo:
 single track one track on the centre line (both ways, or one way as its way says, 6.1 "Track
 settings"), double track two tracks 2 m either side, each carrying one direction by the running
 side (keeping right, the right track looking from a to b carries a to b; keeping left, the left

@@ -4,10 +4,15 @@
 //! each its slot), its way, its partner and a join at each end. Slots run from the left looking from a to b, as
 //! TWT7 writes them (01-model "slot").
 //!
-//! A piece holds one or two tracks, and a double's tracks run one each way by the running side with each the
-//! other's partner, until line paths name tracks (stage c, T-4033): a path entry `edge << 1 | dir` can name only one
-//! track each way. So the ways and the left/right joins here are today's single-track ones, and what is new is a
-//! track end that connects to nothing (`Join::Loose`) on any track.
+//! A piece holds 1 to 16 tracks, each with a way of its own or the default (single track's from `ways.rs`, a
+//! bundle's A B A B by the running side, `compile::default_way`). Line paths name a track by its key (`net::entry`,
+//! T-4033). Partners follow 01-model's bracket rule (`repair`). Left and right joins are single track's (T-3137); a
+//! track end of any piece may be loose (`Join::Loose`).
+
+use super::compile::{default_way, WAY_AB, WAY_BA};
+
+/// The most tracks a piece holds (01-model "Bundle").
+pub const MAX_TRACKS: usize = 16;
 
 /// What a track end meets at its node.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -99,11 +104,79 @@ impl Default for Tracks {
 }
 
 impl Tracks {
-    /// `n` tracks (1 or 2) with today's defaults: keys in slot order, a double's tracks each other's partner, every
-    /// way unset and every join `Auto`.
+    /// `n` tracks (1 to 16) with the defaults: keys in slot order, every way unset and every join `Auto`, partners
+    /// as `default_way` lays the ways (doubles side by side from the right, an odd leftmost track its own).
     pub fn new(n: u8) -> Tracks {
-        let partner = |k: u8| (n == 2).then_some(1 - k);
+        let odd = n % 2;
+        let partner = |k: u8| match n {
+            1 => None,
+            _ if odd == 1 && k == 0 => Some(0),
+            _ => Some(((k - odd) ^ 1) + odd),
+        };
         Tracks((0..n).map(|k| TrackRec { key: k, way: 0, partner: partner(k), join: [Join::Auto; 2] }).collect())
+    }
+
+    /// Each slot's way (`WAY_*`) on a piece of two or more tracks: its record's, else `default_way`'s. Single track's
+    /// way needs the network (`Network::slot_ways`).
+    pub fn ways(&self, right_hand: bool) -> Vec<u8> {
+        let n = self.0.len();
+        self.0.iter().enumerate().map(|(s, t)| if t.way != 0 { t.way } else { default_way(n, s, right_hand) }).collect()
+    }
+
+    /// Ways and partners as the model holds them, run whenever tracks are laid or ways change (`set_edge`). A bundle's
+    /// ways are all left to the running side where they are its defaults, else all its own. Partners by 01-model's
+    /// rule (05-sim section 6): a two-way track is
+    /// its own; pairs still running opposite ways are kept; a pair left running the same way loses its partners;
+    /// then the unpaired one-way tracks pair in slot order, each with the nearest unpaired track before it running
+    /// the other way (a bracket match: A B A B pairs 0-1 and 2-3, A A B B 1-2 and 0-3, A B B A 0-1 and 2-3, A B A
+    /// leaves slot 2 unpaired). Single track holds none (the compile pairs it from its way).
+    pub fn repair(&mut self, right_hand: bool) {
+        let n = self.0.len();
+        if n < 2 {
+            if let Some(t) = self.0.first_mut() {
+                t.partner = None;
+            }
+            return;
+        }
+        let ways = self.ways(right_hand);
+        // a bundle's ways are either all the running side's (0, turned by the running-side flip) or all its own
+        let by_side = (0..n).all(|s| ways[s] == default_way(n, s, right_hand));
+        for (t, &w) in self.0.iter_mut().zip(&ways) {
+            t.way = if by_side { 0 } else { w };
+        }
+        let both = WAY_AB | WAY_BA;
+        let slot = |k: u8| self.0.iter().position(|t| t.key == k);
+        let mut pair: Vec<Option<usize>> = vec![None; n];
+        for s in 0..n {
+            if ways[s] == both {
+                pair[s] = Some(s);
+            } else if let Some(o) = self.0[s].partner.and_then(slot) {
+                if o != s && ways[o] != both && ways[o] != ways[s] && self.0[o].partner == Some(self.0[s].key) {
+                    pair[s] = Some(o);
+                }
+            }
+        }
+        for s in 0..n {
+            if pair[s].is_none() {
+                if let Some(o) = (0..s).rev().find(|&o| pair[o].is_none() && ways[o] != both && ways[o] != ways[s]) {
+                    pair[s] = Some(o);
+                    pair[o] = Some(s);
+                }
+            }
+        }
+        for s in 0..n {
+            self.0[s].partner = pair[s].map(|o| self.0[o].key);
+        }
+    }
+
+    /// Whether some way has more than one track on this piece (more than one track runs a to b, or b to a). Never on
+    /// a piece of one or two tracks with default ways.
+    pub fn shares_a_way(&self, right_hand: bool) -> bool {
+        if self.0.len() < 2 {
+            return false;
+        }
+        let ways = self.ways(right_hand);
+        [WAY_AB, WAY_BA].iter().any(|&w| ways.iter().filter(|&&x| x & w != 0).count() > 1)
     }
 
     /// Single track running `way` (`TrackRec::way`) with joins `join`.
@@ -125,6 +198,11 @@ impl Tracks {
 
     pub fn recs_mut(&mut self) -> &mut [TrackRec] {
         &mut self.0
+    }
+
+    /// The slot of the track keyed `key`.
+    pub fn slot_of(&self, key: u8) -> Option<u8> {
+        self.0.iter().position(|t| t.key == key).map(|s| s as u8)
     }
 
     /// Single track's way (`TrackRec::way`), 0 on any other count.
@@ -192,19 +270,24 @@ impl Tracks {
         Some(Tracks(vec![TrackRec { way, partner: None, ..*t }]))
     }
 
-    /// A piece's tracks the model can hold now: one or two, keys unique; a single with a way of 0 to 3, no partner;
-    /// a double with no way set, each track the other's partner, joins only `Auto` or `Loose`.
+    /// A piece's tracks the model can hold: 1 to 16, keys under 16 and unique, ways 0 to 3; single track with no
+    /// stored partner; on more tracks each partner its own track or one naming it back, and joins only `Auto` or
+    /// `Loose` (left and right are single track's).
     pub fn valid(&self) -> bool {
-        match &self.0[..] {
-            [t] => t.way <= 3 && t.partner.is_none(),
-            [x, y] => {
-                x.key != y.key
-                    && [x, y].iter().all(|t| t.way == 0 && t.join.iter().all(|j| matches!(j, Join::Auto | Join::Loose)))
-                    && x.partner == Some(y.key)
-                    && y.partner == Some(x.key)
-            }
-            _ => false,
+        let n = self.0.len();
+        if n == 0 || n > MAX_TRACKS || self.0.iter().any(|t| t.key as usize >= MAX_TRACKS || t.way > 3) {
+            return false;
         }
+        if (0..n).any(|i| (0..i).any(|j| self.0[i].key == self.0[j].key)) {
+            return false;
+        }
+        if n == 1 {
+            return self.0[0].partner.is_none();
+        }
+        self.0.iter().all(|t| {
+            t.join.iter().all(|j| matches!(j, Join::Auto | Join::Loose))
+                && t.partner.map_or(true, |k| k == t.key || self.0.iter().any(|o| o.key == k && o.partner == Some(t.key)))
+        })
     }
 }
 
@@ -228,15 +311,59 @@ mod tests {
     }
 
     #[test]
-    fn what_the_model_holds_now() {
-        assert!(Tracks::new(1).valid() && Tracks::new(2).valid());
+    fn what_the_model_holds() {
+        assert!((1..=16).all(|n| Tracks::new(n).valid()) && !Tracks::new(17).valid());
         let mut d = Tracks::new(2);
         d.recs_mut()[0].join[1] = Join::Left;
-        assert!(!d.valid(), "a double's track joined left or right waits for stage c");
+        assert!(!d.valid(), "left and right are single track's joins");
         let mut d = Tracks::new(2);
         d.recs_mut()[0].way = 1;
-        assert!(!d.valid(), "a double's ways follow the running side");
+        assert!(d.valid(), "a double's track may have a way of its own (T-4033)");
+        let mut d = Tracks::new(4);
+        d.recs_mut()[1].partner = Some(3);
+        assert!(!d.valid(), "a partner names its track back");
         assert!(!Tracks::from_recs(vec![]).valid());
         assert_eq!(Tracks::new(2).keep_one(1, 2).unwrap().recs()[0], TrackRec { key: 1, way: 2, partner: None, join: [Join::Auto; 2] });
+    }
+
+    /// T-4033 (01-model "Partner"): the bracket rule pairs A B A B 0-1 and 2-3, A A B B 1-2 and 0-3, A B B A 0-1 and
+    /// 2-3; A B A leaves its last unpaired; a two-way track is its own; a pair left running the same way is broken.
+    #[test]
+    fn t4033_partners_by_the_bracket_rule() {
+        let laid = |ways: &[u8]| {
+            let mut t = Tracks::new(ways.len() as u8);
+            for (r, &w) in t.recs_mut().iter_mut().zip(ways) {
+                (r.way, r.partner) = (w, None);
+            }
+            t.repair(true);
+            assert!(t.valid());
+            t.recs().iter().map(|r| r.partner).collect::<Vec<_>>()
+        };
+        let (a, b) = (WAY_AB, WAY_BA);
+        assert_eq!(laid(&[a, b, a, b]), [Some(1), Some(0), Some(3), Some(2)]);
+        assert_eq!(laid(&[a, a, b, b]), [Some(3), Some(2), Some(1), Some(0)]);
+        assert_eq!(laid(&[a, b, b, a]), [Some(1), Some(0), Some(3), Some(2)]);
+        assert_eq!(laid(&[a, b, a]), [Some(1), Some(0), None]);
+        assert_eq!(laid(&[3, a, b]), [Some(0), Some(2), Some(1)]);
+        assert_eq!(laid(&[a, a]), [None, None], "one track of a double flipped: no pair");
+        // the defaults, by the running side, keep today's pairs
+        for rh in [true, false] {
+            let mut t = Tracks::new(2);
+            t.repair(rh);
+            assert_eq!(t, Tracks::new(2));
+            let mut t = Tracks::new(5);
+            t.repair(rh);
+            assert_eq!(t, Tracks::new(5));
+        }
+        // a pair kept while it still runs opposite ways, though the bracket rule alone would pair otherwise
+        let mut t = Tracks::new(4);
+        for (r, w) in t.recs_mut().iter_mut().zip([a, b, a, b]) {
+            r.way = w;
+        }
+        for (r, p) in t.recs_mut().iter_mut().zip([3, 2, 1, 0]) {
+            r.partner = Some(p);
+        }
+        t.repair(true);
+        assert_eq!(t.recs().iter().map(|r| r.partner).collect::<Vec<_>>(), [Some(3), Some(2), Some(1), Some(0)]);
     }
 }

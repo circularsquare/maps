@@ -220,7 +220,7 @@ fn a_heading_points_the_way_the_trains_go() {
     let path = net.line_path(id);
     let i = nodes_of(net, path).iter().position(|&x| x == k).unwrap();
     let p = path[i];
-    let pts = net.edge_vertices(p >> 1);
+    let pts = net.edge_vertices(crate::track::net::path_edge(p));
     let next = if p & 1 == 0 { pts[1] } else { pts[pts.len() - 2] };
     let (px, py) = (next.x - net.node_x[k as usize], next.y - net.node_y[k as usize]);
     assert!(h.cos() * px + h.sin() * py > 0.0, "heading {h} against the way on {px},{py}");
@@ -251,7 +251,7 @@ fn branch_circle(one_way: bool) -> (TrackApi, u32, [u32; 4]) {
     assert_eq!(a.set_line_with_trains(id, &[k, b], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     let mut d = a.w.net.line_data(id).unwrap();
     d.stops = vec![k, b, k];
-    d.path = vec![kj << 1, mj << 1 | 1, bm << 1 | 1, bm << 1, mj << 1, jk << 1];
+    d.path = [(kj, 0), (mj, 1), (bm, 1), (bm, 0), (mj, 0), (jk, 0)].map(|(e, dir)| a.w.net.entry_for(e, dir)).to_vec();
     d.one_way = one_way;
     a.w.apply(Op::Line { id, data: Some(d) }).unwrap();
     (a, id, [b, k, bm, mj])
@@ -262,7 +262,7 @@ fn a_one_way_circle_with_one_branch_ends_at_the_branch() {
     // T-3141: the circle starts at B, a balloon turning at B as at an end, no reversal partway
     let (a, id, [b, k, bm, mj]) = branch_circle(true);
     assert_eq!(a.w.net.line_stops(id), &[b, k, b]);
-    assert_eq!(a.w.net.line_path(id)[..2], [bm << 1, mj << 1]);
+    assert_eq!(a.w.net.line_path(id)[..2], [a.w.net.entry_for(bm, 0), a.w.net.entry_for(mj, 0)]);
     assert_eq!(a.line_loop(id), 2);
     assert!(a.line_reversals(id).is_empty(), "{:?}", a.line_reversals(id));
     assert!(a.w.svc.lines[id as usize].ok);

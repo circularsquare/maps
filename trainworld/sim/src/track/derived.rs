@@ -177,9 +177,9 @@ impl Network {
 
     // ---- entries
 
-    /// The piece entry (`edge << 1 | dir`) derived entry `x` runs along.
+    /// The path entry (`net::entry`: piece, track key, dir) derived entry `x` runs along.
     pub fn d_pentry(&self, x: DEntry) -> u32 {
-        self.d_piece(x.edge()) << 1 | x.dir()
+        self.track_entry(self.d_track(x.edge()), x.dir())
     }
 
     /// The derived entries piece entry `p` runs over in order, appended to `out`: its track's parts (one while the

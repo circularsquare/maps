@@ -1,6 +1,120 @@
 //! Line paths, stretches, routes and path search.
 
 use super::*;
+use super::super::compile::TrackId;
+
+/// A route search over track ends (T-4033): its states are path entries, held by track and direction. Ties pop in
+/// app entry order (`app_entry`, then the entry), as when an entry named only a piece, so routes of equal time come
+/// out as they did.
+struct Search<'a> {
+    net: &'a Network,
+    buf: Buf,
+}
+
+/// A search's tables, kept between searches (`POOL`) so each starts from clean ones without filling them again: a
+/// route search on a big network touches a few hundred of its states.
+#[derive(Default)]
+struct Buf {
+    dist: Vec<f64>,
+    prev: Vec<u32>,
+    touched: Vec<u32>,
+    heap: BinaryHeap<Step>,
+}
+
+thread_local! {
+    static POOL: std::cell::RefCell<Vec<Buf>> = const { std::cell::RefCell::new(vec![]) };
+}
+
+impl Drop for Search<'_> {
+    fn drop(&mut self) {
+        let mut buf = std::mem::take(&mut self.buf);
+        for &i in &buf.touched {
+            buf.dist[i as usize] = f64::INFINITY;
+            buf.prev[i as usize] = u32::MAX;
+        }
+        buf.touched.clear();
+        buf.heap.clear();
+        POOL.with(|p| p.borrow_mut().push(buf));
+    }
+}
+
+/// A heap entry: the time, the tie order (app entry, then entry) and the state's index.
+struct Step(f64, u64, u32);
+impl PartialEq for Step {
+    fn eq(&self, o: &Self) -> bool {
+        self.cmp(o) == Ordering::Equal
+    }
+}
+impl Eq for Step {}
+impl PartialOrd for Step {
+    fn partial_cmp(&self, o: &Self) -> Option<Ordering> {
+        Some(self.cmp(o))
+    }
+}
+impl Ord for Step {
+    fn cmp(&self, o: &Self) -> Ordering {
+        o.0.total_cmp(&self.0).then(o.1.cmp(&self.1))
+    }
+}
+
+impl<'a> Search<'a> {
+    fn new(net: &'a Network) -> Search<'a> {
+        let n = 2 * net.track_id_count();
+        let mut buf = POOL.with(|p| p.borrow_mut().pop()).unwrap_or_default();
+        if buf.dist.len() < n {
+            buf.dist.resize(n, f64::INFINITY);
+            buf.prev.resize(n, u32::MAX);
+        }
+        Search { net, buf }
+    }
+
+    fn at(&self, p: u32) -> Option<usize> {
+        self.net.track_of(p).map(|t| t.0 as usize * 2 + path_dir(p) as usize)
+    }
+
+    /// Entry `p` on track `t` reached at `d` s from entry `from` (`u32::MAX` at the start), where that is sooner than
+    /// before.
+    fn reach(&mut self, p: u32, t: TrackId, d: f64, from: u32) {
+        let i = t.0 as usize * 2 + path_dir(p) as usize;
+        let b = &mut self.buf;
+        if d < b.dist[i] {
+            if b.dist[i] == f64::INFINITY {
+                b.touched.push(i as u32);
+            }
+            b.dist[i] = d;
+            b.prev[i] = from;
+            b.heap.push(Step(d, (app_entry(p) as u64) << 32 | p as u64, i as u32));
+        }
+    }
+
+    /// `reach` for an entry whose track is not known yet (a search's start).
+    fn start(&mut self, p: u32, d: f64) {
+        if let Some(t) = self.net.track_of(p) {
+            self.reach(p, t, d, u32::MAX);
+        }
+    }
+
+    /// The next entry to settle: its time, the entry and its track.
+    fn pop(&mut self) -> Option<(f64, u32, TrackId)> {
+        while let Some(Step(d, o, i)) = self.buf.heap.pop() {
+            if d <= self.buf.dist[i as usize] {
+                return Some((d, o as u32, TrackId(i / 2)));
+            }
+        }
+        None
+    }
+
+    fn path_to(&self, p: u32) -> Vec<u32> {
+        let mut out = vec![p];
+        let mut cur = p;
+        while let Some(&q) = self.at(cur).map(|i| &self.buf.prev[i]).filter(|&&q| q != u32::MAX) {
+            out.push(q);
+            cur = q;
+        }
+        out.reverse();
+        out
+    }
+}
 
 impl Network {
     /// The constructed station or edge set is complete for a line: it can carry trains.
@@ -119,7 +233,7 @@ impl Network {
     /// way back `back_run_of` finds turns back no more often than run 0's path and passes the first
     /// stop no more often (no second lap).
     pub fn back_laps(&self, stops: &[u32], path: &[u32], ones: &[(u32, u8)], picks: &[(u32, u32)]) -> bool {
-        if path.iter().all(|&p| self.dir_ok(p ^ 1)) {
+        if path.iter().all(|&p| self.partner_entry(p).is_some()) {
             return true;
         }
         let Some((_, back)) = self.back_run_with(stops, path, ones, picks) else { return false };
@@ -213,57 +327,34 @@ impl Network {
     /// any track; else it keeps off tram track (T-3889).
     pub fn find_path_side(&self, from: u32, to: u32, arrived: Option<u8>, want: Option<u8>, tram: bool) -> Option<(Vec<u32>, u8)> {
         let barred = |e: u32| self.edge_barred(e, tram);
-        let ne = self.edge_count();
-        let mut dist = vec![f64::INFINITY; 2 * ne];
-        let mut prev = vec![u32::MAX; 2 * ne];
-        let mut heap = BinaryHeap::new();
+        let mut s = Search::new(self);
         let p = &self.node_ports[from as usize];
         // at a stop the turn moves run from every arriving end on a side to every leaving end there, so turning back
         // on the side a train arrived on is the side test (`arrived` is a side, not a track)
         for (k, &c) in p.ends().iter().enumerate() {
             let turn = if arrived == Some(p.side[k]) { REVERSAL_SEARCH_S } else { 0.0 };
-            let (e, which) = (c >> 1, c & 1);
-            let st = e << 1 | which; // leaving from end a = direction 0
-            if !self.dir_ok(st) || barred(e) {
+            let e = c >> 1;
+            if barred(e) {
                 continue;
             }
-            dist[st as usize] = self.edge_time[e as usize] + turn;
-            heap.push(Key(dist[st as usize], st));
+            for st in self.port_entries(c) {
+                s.start(st, self.edge_time[e as usize] + turn);
+            }
         }
-        while let Some(Key(d, st)) = heap.pop() {
-            if d > dist[st as usize] {
-                continue;
-            }
-            let (node, arr, mut on) = self.moves_after(st);
-            let p = &self.node_ports[node as usize];
-            let arr_side = arr.map_or(0, |i| p.side[i]);
+        while let Some((d, st, t)) = s.pop() {
+            let (node, arr) = self.arrive_at(st);
+            let arr_side = arr.map_or(0, |i| self.node_ports[node as usize].side[i]);
             if node == to && want.map_or(true, |w| w == arr_side) {
-                let mut path = vec![st];
-                let mut cur = st;
-                while prev[cur as usize] != u32::MAX {
-                    cur = prev[cur as usize];
-                    path.push(cur);
-                }
-                path.reverse();
-                return Some((path, arr_side));
+                return Some((s.path_to(st), arr_side));
             }
             // a train may turn back at a track end (T-797 B3, T-3595), the way it came: onto its partner, by the
             // node's turn move
             let back = if self.turn_end(node) { arr } else { None };
-            if let Some(i) = back {
-                on |= self.node_compiled(node).turn_to[i] & 1 << i;
-            }
-            for k in ends_in(on) {
-                let nst = p.end[k];
-                let e = nst >> 1;
-                if barred(e) {
-                    continue;
-                }
-                let nd = d + self.edge_time[e as usize] + if back == Some(k) { REVERSAL_SEARCH_S } else { 0.0 };
-                if nd < dist[nst as usize] {
-                    dist[nst as usize] = nd;
-                    prev[nst as usize] = st;
-                    heap.push(Key(nd, nst));
+            let turns = back.into_iter().flat_map(|i| self.table_from(st, t, true).filter(move |x| x.1 == i));
+            for (nst, k, nt) in self.table_from(st, t, false).chain(turns) {
+                let e = path_edge(nst);
+                if !barred(e) {
+                    s.reach(nst, nt, d + self.edge_time[e as usize] + if back == Some(k) { REVERSAL_SEARCH_S } else { 0.0 }, st);
                 }
             }
         }
@@ -333,7 +424,7 @@ impl Network {
                 if self.edge_barred(c >> 1, tram) {
                     continue;
                 }
-                let m = self.path_nodes(c).1;
+                let m = self.end_node(c >> 1, 1 - (c & 1));
                 if !seen[m as usize] {
                     seen[m as usize] = true;
                     queue.push(m);
@@ -365,7 +456,7 @@ impl Network {
     /// fit); else carrying on along `path[k]` (a balloon's first pass, k <= `limit`, the earliest).
     /// Over tram track only for a tram line (`tram`, T-3889).
     pub fn loop_back(&self, path: &[u32], back: bool, limit: usize, budget: f64, tram: bool) -> Option<(Vec<u32>, usize)> {
-        let barred = |c: u32| self.edge_barred(c >> 1, tram);
+        let barred = |p: u32| self.edge_barred(path_edge(p), tram);
         let &last = path.last()?;
         let mut nodes = vec![self.path_nodes(path[0]).0];
         nodes.extend(path.iter().map(|&p| self.path_nodes(p).1));
@@ -375,7 +466,7 @@ impl Network {
         for k in 0..nodes.len().min(limit + 1) {
             let entry = if back {
                 if k == 0 { continue; }
-                path[k - 1] ^ 1
+                self.reverse_entry(path[k - 1])
             } else if k < path.len() {
                 path[k]
             } else {
@@ -383,53 +474,27 @@ impl Network {
             };
             want.entry(nodes[k]).or_default().push((k, entry));
         }
-        let ne = self.edge_count();
-        let mut dist = vec![f64::INFINITY; 2 * ne];
-        let mut prev = vec![u32::MAX; 2 * ne];
-        let mut heap = BinaryHeap::new();
-        let (node, _, on) = self.moves_after(last);
-        let p = &self.node_ports[node as usize];
-        for i in ends_in(on) {
-            let c = p.end[i];
-            if barred(c) {
-                continue;
+        let mut s = Search::new(self);
+        for (st, _) in self.moves_from(last) {
+            if !barred(st) {
+                s.start(st, self.edge_time[path_edge(st) as usize]);
             }
-            dist[c as usize] = self.edge_time[(c >> 1) as usize];
-            heap.push(Key(dist[c as usize], c));
         }
-        while let Some(Key(d, st)) = heap.pop() {
+        while let Some((d, st, t)) = s.pop() {
             if d > budget {
                 return None;
             }
-            if d > dist[st as usize] {
-                continue;
-            }
-            let (node, _, on) = self.moves_after(st);
-            let p = &self.node_ports[node as usize];
+            let (node, _) = self.arrive_at(st);
             if let Some(ks) = want.get(&node) {
-                let goes = |x: &&(usize, u32)| p.find(path_edge(x.1), path_dir(x.1)).is_some_and(|j| on >> j & 1 != 0);
+                let goes = |x: &&(usize, u32)| self.table_from(st, t, false).any(|m| m.0 == x.1);
                 let hit = if back { ks.iter().rev().find(goes) } else { ks.iter().find(goes) };
                 if let Some(&(k, _)) = hit {
-                    let mut out = vec![st];
-                    let mut cur = st;
-                    while prev[cur as usize] != u32::MAX {
-                        cur = prev[cur as usize];
-                        out.push(cur);
-                    }
-                    out.reverse();
-                    return Some((out, k));
+                    return Some((s.path_to(st), k));
                 }
             }
-            for i in ends_in(on) {
-                let c = p.end[i];
-                if barred(c) {
-                    continue;
-                }
-                let nd = d + self.edge_time[(c >> 1) as usize];
-                if nd < dist[c as usize] {
-                    dist[c as usize] = nd;
-                    prev[c as usize] = st;
-                    heap.push(Key(nd, c));
+            for (nst, _, nt) in self.table_from(st, t, false) {
+                if !barred(nst) {
+                    s.reach(nst, nt, d + self.edge_time[path_edge(nst) as usize], st);
                 }
             }
         }

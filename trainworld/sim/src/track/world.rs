@@ -3,7 +3,7 @@
 //! derived from it, and the undo history.
 
 use super::capacity::ResKind;
-use super::net::{path_edge, weekend_headway, EdgeData, Extra, Issue, LineData, Network, NodeData, RoutedBack, StationData, Weekend};
+use super::net::{path_dir, path_edge, with_piece, weekend_headway, EdgeData, Extra, Issue, LineData, Network, NodeData, RoutedBack, StationData, Weekend};
 use super::params::*;
 use super::service::{Service, ServiceDirty};
 use super::twin::Twin;
@@ -2174,6 +2174,15 @@ impl TrackWorld {
     fn apply_rerouted(&mut self, op: Op, rerouted: bool) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
         let broken = rerouted.then(|| self.net.line_broken.clone());
         let (mut inv, mut t, mut der) = self.apply_and_derive(op)?;
+        // T-4033: a line's entries on a piece whose tracks were laid again (single doubled, a double made single, the
+        // running side flipped) take the track that now runs their way, in the same edit
+        let ops = if rerouted { self.rekey_ops(&der) } else { vec![] };
+        if !ops.is_empty() {
+            if let Ok((inv2, t2, der2)) = self.apply_and_derive(Op::Batch(ops)) {
+                merge_derived(&mut t, &mut der, t2, der2);
+                inv = Op::Batch(vec![inv2, inv]);
+            }
+        }
         let ops = match &broken {
             Some(b) => self.way_reroutes(&der, b),
             None => vec![],
@@ -2210,6 +2219,28 @@ impl TrackWorld {
             }
         }
         Ok((inv, t, der))
+    }
+
+    /// T-4033: ops giving each rail line on a piece `der` laid again its entries' tracks again (`Network::rekeyed`).
+    fn rekey_ops(&self, der: &super::net::Derived) -> Vec<Op> {
+        let net = &self.net;
+        let mut lines: Vec<u32> = der.edges.iter().flat_map(|&e| net.lines_on_edge(e).iter().copied()).collect();
+        lines.sort_unstable();
+        lines.dedup();
+        lines
+            .into_iter()
+            .filter(|&l| net.line_ok(l))
+            .filter_map(|l| {
+                let path = net.line_path(l);
+                let new: Vec<u32> = path.iter().map(|&p| net.rekeyed(p).unwrap_or(p)).collect();
+                if new == path {
+                    return None;
+                }
+                let mut d = net.line_data(l)?;
+                d.path = new;
+                Some(Op::Line { id: l, data: Some(d) })
+            })
+            .collect()
     }
 
     /// T-3960: ops picking again each rail line's stored picks that no longer serve (`Network::picks_gone`): those
@@ -2363,6 +2394,20 @@ impl TrackWorld {
         self.net.rates_from_save = false;
         self.net.pace_from_save = false;
         self.reload();
+        // T-4033: a double's tracks swap ways with the side, so each entry takes the track that runs its way now
+        let mut rekeyed = false;
+        for l in 0..self.net.line_count() as u32 {
+            let Some(mut d) = self.net.line_data(l).filter(|_| self.net.line_ok(l)) else { continue };
+            let path: Vec<u32> = d.path.iter().map(|&p| self.net.rekeyed(p).unwrap_or(p)).collect();
+            if path != d.path {
+                d.path = path;
+                rekeyed |= self.net.set_line(l, Some(d)).is_ok();
+            }
+        }
+        if rekeyed {
+            self.net.line_back.iter_mut().for_each(|b| *b = None);
+            self.reload();
+        }
         self.undo.clear();
         self.redo.clear();
         let (mut ops, mut moved, mut broken) = (vec![], vec![], vec![]);
@@ -2523,13 +2568,13 @@ impl TrackWorld {
                     let mut path = Vec::with_capacity(d.path.len() + 1);
                     for &p in &d.path {
                         if path_edge(p) == edge {
-                            let dir = p & 1;
-                            if dir == 0 {
-                                path.push(edge << 1);
-                                path.push(new_edge << 1);
+                            // both halves keep the piece's records, so the track keeps its key
+                            if path_dir(p) == 0 {
+                                path.push(p);
+                                path.push(with_piece(p, new_edge));
                             } else {
-                                path.push(new_edge << 1 | 1);
-                                path.push(edge << 1 | 1);
+                                path.push(with_piece(p, new_edge));
+                                path.push(p);
                             }
                         } else {
                             path.push(p);

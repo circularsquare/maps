@@ -17,6 +17,7 @@ use std::fmt::Write as _;
 use std::time::Instant;
 use trainworld_sim::track::capacity::junction_crosses;
 use trainworld_sim::track::wasm::TrackApi;
+use trainworld_sim::track::net::app_path;
 
 fn ms(t: Instant) -> f64 {
     t.elapsed().as_secs_f64() * 1e3
@@ -205,12 +206,12 @@ fn fingerprint(a: &TrackApi) -> (String, Vec<(String, f64)>) {
 
     s += "## paths\n";
     for &l in &lines {
-        writeln!(s, "{l} stops {:?} path {:?} back {:?} broken {}", net.line_stops(l), net.line_path(l), a.line_back_path(l), net.line_broken[l as usize]).unwrap();
+        writeln!(s, "{l} stops {:?} path {:?} back {:?} broken {}", net.line_stops(l), app_path(net.line_path(l)), a.line_back_path(l), net.line_broken[l as usize]).unwrap();
     }
     s += "## reroute\n";
     let t = Instant::now();
     for &l in &rail {
-        writeln!(s, "{l} {:?}", net.route(net.line_stops(l), net.line_ones(l))).unwrap();
+        writeln!(s, "{l} {:?}", net.route(net.line_stops(l), net.line_ones(l)).map(|p| app_path(&p))).unwrap();
     }
     times.push(("reroute every rail line".into(), ms(t)));
     s += "## pairs\n";
@@ -223,7 +224,7 @@ fn fingerprint(a: &TrackApi) -> (String, Vec<(String, f64)>) {
             continue;
         }
         let arrived = [None, Some(0u8), Some(1u8)][i % 3];
-        writeln!(s, "{p} {q} {arrived:?} {:?}", net.find_path(p, q, arrived)).unwrap();
+        writeln!(s, "{p} {q} {arrived:?} {:?}", net.find_path(p, q, arrived).map(|(path, side)| (app_path(&path), side))).unwrap();
     }
     times.push((format!("find_path for {pairs} station pairs"), ms(t)));
     s += "## badges\n";
@@ -283,7 +284,7 @@ fn fingerprint(a: &TrackApi) -> (String, Vec<(String, f64)>) {
 
 /// A run's path entries as pieces (`edge << 1 | dir`), one per entry.
 fn run_entries(net: &trainworld_sim::track::net::Network, run: &trainworld_sim::track::service::Run) -> Vec<u32> {
-    run.pentries(net)
+    app_path(&run.pentries(net))
 }
 
 /// Median of `reps` timings of an edit and its undo: (edit ms, undo ms).

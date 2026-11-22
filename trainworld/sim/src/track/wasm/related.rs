@@ -1,7 +1,7 @@
 //! The lines related to a line (T-1168): the routes for `related::related`.
 
 use super::*;
-use crate::track::net::path_edge;
+use crate::track::net::{path_dir, path_edge};
 use crate::track::related::{self, Route, NONE};
 use crate::track::service::Run;
 
@@ -24,7 +24,7 @@ pub(super) fn route_of(net: &Network, line: u32, run: &Run) -> Route {
         let p = r.segs[j];
         pts.clear();
         geom::sample(net.edge_pieces(path_edge(p)), 200.0, 2.0, 0.0, &mut pts);
-        if p & 1 == 1 {
+        if path_dir(p) == 1 {
             pts.reverse();
         }
         let (s0, s1) = (r.node_s[j], r.node_s[j + 1]);
@@ -51,6 +51,8 @@ pub(super) fn route_of(net: &Network, line: u32, run: &Run) -> Route {
             r.ps.push(0.0);
         }
     }
+    // `related` works in pieces (`edge << 1 | dir`)
+    r.segs = crate::track::net::app_path(&r.segs);
     r
 }
 

@@ -318,7 +318,7 @@ fn main() {
             let stops: Vec<u32> = ml["stops"].as_array().unwrap().iter().map(|v| v.as_u64().unwrap() as u32).collect();
             let path: Vec<u32> = ml["path"].as_array().unwrap().iter().map(|v| {
                 let c = v.as_u64().unwrap() as u32;
-                edge_ids[(c >> 1) as usize] << 1 | (c & 1)
+                net.entry_for(edge_ids[(c >> 1) as usize], c & 1)
             }).collect();
             let tph: Vec<f32> = ml["tph"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap() as f32).collect();
             let cars = l["cars"].as_u64().unwrap().clamp(1, 20) as u8;
@@ -434,7 +434,7 @@ fn main() {
             pis.push(Pi::new(lead_b.0, lead_b.1, 0.0, level).quantised());
             let e = net.alloc_edge();
             net.set_edge(e, Some(EdgeData { a, b, tracks: trainworld_sim::track::tracks::Tracks::new(2), pis, built: true, off: false, thru: vec![], crossover: false, kind: trainworld_sim::track::params::TrackKind::from_hsr(hsr), sep: true, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
-            path.push(e << 1);
+            path.push(net.entry_for(e, 0));
         }
         let tph: Vec<f32> = l["tph"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap() as f32).collect();
         let id = net.alloc_line();
@@ -454,7 +454,7 @@ fn main() {
     for &(_, id) in &line_ids {
         let (mut all, mut hsr) = (0.0, 0.0);
         for &p in net.line_path(id) {
-            let Some(e) = net.edge_data(p >> 1) else { continue };
+            let Some(e) = net.edge_data(trainworld_sim::track::net::path_edge(p)) else { continue };
             let m: f64 = e.pis.windows(2).map(|w| (w[1].x - w[0].x).hypot(w[1].y - w[0].y)).sum();
             all += m;
             if e.kind == TrackKind::from_hsr(true) {
@@ -547,7 +547,7 @@ fn main() {
         let mut on = vec![0u32; w.net.edge_count()];
         for &(_, id) in &line_ids {
             for &p in w.net.line_path(id) {
-                on[(p >> 1) as usize] += 1;
+                on[trainworld_sim::track::net::path_edge(p) as usize] += 1;
             }
         }
         let mut lost: Vec<(f64, usize, f64, f64)> = vec![];
@@ -665,7 +665,7 @@ fn main() {
         let svc = &w.svc.lines[id as usize];
         if !svc.running {
             not_running += 1;
-            let bad: Vec<u32> = w.net.line_path(id).iter().map(|&p| p >> 1).filter(|&e| !w.net.edge_ok(e) || !w.net.edge_built[e as usize]).collect();
+            let bad: Vec<u32> = w.net.line_path(id).iter().map(|&p| trainworld_sim::track::net::path_edge(p)).filter(|&e| !w.net.edge_ok(e) || !w.net.edge_built[e as usize]).collect();
             let bad_stops: Vec<u32> = w.net.line_stops(id).iter().copied().filter(|&s| !w.net.node_ok(s) || !w.net.station_built(s)).collect();
             eprintln!("line {li} ({}) not running: edges {bad:?}, stops {bad_stops:?}, path {} edges, {} stops", lines[li]["name"].as_str().unwrap_or(""), w.net.line_path(id).len(), w.net.line_stops(id).len());
             continue;

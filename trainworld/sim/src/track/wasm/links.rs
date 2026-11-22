@@ -198,7 +198,7 @@ impl TrackApi {
             ports.dedup();
             return Some((vec![], ports, vec![line]));
         }
-        let mut edges: Vec<u32> = net.line_path(line).iter().map(|&p| p >> 1).collect();
+        let mut edges: Vec<u32> = net.line_path(line).iter().map(|&p| crate::track::net::path_edge(p)).collect();
         edges.extend(net.back_only_edges(line));
         Some((edges, net.line_stops(line).to_vec(), vec![]))
     }

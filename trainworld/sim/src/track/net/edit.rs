@@ -163,7 +163,8 @@ impl Network {
                 return Ok(old);
             }
         }
-        if let Some(d) = &data {
+        let mut data = data;
+        if let Some(d) = &mut data {
             if !self.node_ok(d.a) {
                 return Err(Issue::NoSuchNode { node: d.a });
             }
@@ -174,6 +175,8 @@ impl Network {
                 return Err(Issue::EdgeLoop { edge: id });
             }
             // T-3352: high-speed track has no crossover; T-3575: tram track takes them as rail does
+            // T-4033: partners by 01-model's rule, whatever laid the tracks
+            d.tracks.repair(self.right_hand);
             if !d.tracks.valid() || (d.kind.is_hsr() && d.crossover) {
                 return Err(Issue::Tracks { edge: id });
             }

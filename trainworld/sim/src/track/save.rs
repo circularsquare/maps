@@ -5,7 +5,7 @@
 
 use super::frame::FrameKind;
 use super::geom::Pi;
-use super::net::{EdgeData, GroupLook, Join, Tracks, LineData, OuterGroup, Network, NodeData, StationData, Weekend, ALIGHT_ONLY, BOARD_ONLY, DAY_UNKNOWN};
+use super::net::{app_entry, path_dir, path_edge, EdgeData, GroupLook, Join, TrackRec, Tracks, LineData, OuterGroup, Network, NodeData, StationData, Weekend, ALIGHT_ONLY, BOARD_ONLY, DAY_UNKNOWN};
 use super::params::*;
 use super::twin::Twin;
 
@@ -234,18 +234,41 @@ impl R<'_> {
 }
 
 /// The tracks of a piece as TWT7 writes them, from the left looking from a to b (01-model "slot"): per track its way
-/// (`WAY_*`; 0 on single track is the way its run takes by itself, `TrackRec::way`'s 0) and its partner's slot or
-/// none. The file holds any number of tracks, each with its own way and partner, with no pairing assumed; until a
-/// piece holds a track record of its own, a piece's follow from its track count, its single track's way and the
-/// running side, as the compile lays them (`compile::layout`), and the decoder counts anything else as unread.
-fn file_tracks(tracks: u8, oneway: u8, right_hand: bool) -> Vec<(u8, Option<u8>)> {
+/// (`WAY_*`; 0 on single track is the way its run takes by itself, `TrackRec::way`'s 0; on more tracks always the
+/// way it runs, `Tracks::ways`) and its partner's slot or none (single track's follows its way, as `compile_piece`
+/// pairs it).
+fn file_tracks(tracks: &Tracks, right_hand: bool) -> Vec<(u8, Option<u8>)> {
     use super::compile::{WAY_AB, WAY_BA};
-    if tracks == 1 {
+    let recs = tracks.recs();
+    if recs.len() == 1 {
+        let oneway = recs[0].way;
         return vec![(oneway, (oneway == 0 || oneway == WAY_AB | WAY_BA).then_some(0))];
     }
-    // the compile's slot 0 is the right track (offset -2 m): the left is written first
-    let (right, left) = if right_hand { (WAY_AB, WAY_BA) } else { (WAY_BA, WAY_AB) };
-    vec![(left, Some(1)), (right, Some(0))]
+    let slot = |k: u8| recs.iter().position(|q| q.key == k).map(|s| s as u8);
+    tracks.ways(right_hand).into_iter().zip(recs).map(|(w, t)| (w, t.partner.and_then(slot))).collect()
+}
+
+/// T-4033: the records of a bundle of two or more tracks as TWT7 holds them (`file_tracks`): keys in slot order, ways
+/// and partners as stored, then as the model holds them (`Tracks::repair`: ways that are all the running side's left
+/// to it). A way of 0, a partner past the tracks, or partners the rule would change count as unread.
+fn tracks_in(read: &[(u8, Option<u8>)], right_hand: bool, unknown: &mut usize) -> Vec<TrackRec> {
+    let n = read.len();
+    let recs: Vec<TrackRec> = read
+        .iter()
+        .enumerate()
+        .map(|(s, &(way, partner))| {
+            if way == 0 || partner.is_some_and(|p| p as usize >= n) {
+                *unknown += 1;
+            }
+            TrackRec { key: s as u8, way, partner: partner.filter(|&p| (p as usize) < n), join: [Join::Auto; 2] }
+        })
+        .collect();
+    let mut t = Tracks::from_recs(recs.clone());
+    t.repair(right_hand);
+    if t.recs().iter().zip(&recs).any(|(a, b)| a.partner != b.partner) {
+        *unknown += 1;
+    }
+    t.recs().to_vec()
 }
 
 /// A track end's join from its file code (`Join::code`); a code this build has no join for is counted unread and taken
@@ -265,8 +288,8 @@ fn path_out(w: &mut W, net: &Network, path: &[u32], edge_id: &[u32], spans: bool
     let mut prev = 0i64;
     for &p in path {
         // T-2820: a broken line's deleted edge is written as none (`edge_id`'s u32::MAX)
-        let v = edge_id.get((p >> 1) as usize).copied().unwrap_or(u32::MAX) as i64;
-        w.i(((v - prev) << 1) | (p & 1) as i64);
+        let v = edge_id.get(path_edge(p) as usize).copied().unwrap_or(u32::MAX) as i64;
+        w.i(((v - prev) << 1) | path_dir(p) as i64);
         prev = v;
         if spans {
             w.u(net.span_of(p).slot.map_or(0, |s| s as u64 + 1));
@@ -1062,11 +1085,9 @@ fn body(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u32])
         let recs = d.tracks.recs();
         let joined = recs.iter().any(|t| t.join != [Join::Auto; 2]);
         w.u(d.built as u64 | ((d.off && !d.built) as u64) << 1 | (!d.thru.is_empty() as u64) << 2 | (d.crossover as u64) << 3 | (d.sep as u64) << 4 | (d.kind as u64) << 5 | (joined as u64) << 8);
-        let ways = file_tracks(d.tracks.n(), d.tracks.single_way(), net.right_hand);
+        let ways = file_tracks(&d.tracks, net.right_hand);
         w.u(recs.len() as u64);
-        for (t, (way, derived)) in recs.iter().zip(ways) {
-            // a double's partner is its record's; single track's follows its way (`compile_piece`)
-            let partner = if recs.len() == 1 { derived } else { t.partner.and_then(|k| recs.iter().position(|q| q.key == k)).map(|s| s as u8) };
+        for (t, (way, partner)) in recs.iter().zip(ways) {
             w.u(way as u64 | partner.map_or(0, |p| p as u64 + 1) << 5);
             if joined {
                 w.u(t.join[0].code() as u64 | (t.join[1].code() as u64) << 2);
@@ -1860,8 +1881,8 @@ fn read_old_body(bytes: &[u8], r: &mut R, unknown: &mut usize) -> Result<(Networ
 /// TWT7's body up to its lines (`body`). A field this build has no record for yet (a node's joins, a line set, a
 /// track's purpose or offset profile, ways or partners other than its piece's own, more than two tracks) is counted
 /// as unread, so the game refuses the save as newer rather than lose it.
-/// `path_out`'s path. A slot other than the one the piece's track running that way has (`compile::span_slot`) is
-/// a track this build cannot name yet, counted as unread.
+/// `path_out`'s path. A slot the piece has no track in counts as unread. Without slots (body level 1, TWT4-6) an
+/// entry runs on the first track of its piece that runs its way (`Network::entry_for`).
 fn path_in(r: &mut R, net: &mut Network, n_edges: usize, dead_edge: &mut Option<u32>, spans: bool, unknown: &mut usize) -> Result<Vec<u32>, String> {
     let mut path = vec![];
     let mut prev = 0i64;
@@ -1871,14 +1892,17 @@ fn path_in(r: &mut R, net: &mut Network, n_edges: usize, dead_edge: &mut Option<
         let e = prev as u32;
         let live = (e as usize) < n_edges;
         let e = if live { e } else { *dead_edge.get_or_insert_with(|| net.alloc_edge()) };
-        let p = e << 1 | (v & 1) as u32;
-        if spans {
+        let dir = (v & 1) as u32;
+        let p = if spans {
             let slot = r.u()?.checked_sub(1);
-            let want = if live { super::compile::span_slot(net.edge_tracks[e as usize], net.right_hand, (v & 1) as u8) } else { None };
-            if slot != want.map(|s| s as u64) {
+            let n = if live { net.edge_recs[e as usize].n() as u64 } else { 0 };
+            if slot.map_or(live, |s| s >= n) {
                 *unknown += 1;
             }
-        }
+            net.span_entry(super::compile::TrackSpan { piece: e, slot: slot.filter(|&s| s < n).map(|s| s as u8), dir: dir as u8 })
+        } else {
+            net.entry_for(e, dir)
+        };
         path.push(p);
     }
     Ok(path)
@@ -2007,9 +2031,15 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
             }
             read.push(((v & 3) as u8, (v >> 5).checked_sub(1).map(|p| p.min(u8::MAX as u64) as u8)));
         }
-        let n = read.len().clamp(1, 2) as u8;
-        let oneway = if n == 1 { read.first().map_or(0, |t| t.0) } else { 0 };
-        if read != file_tracks(n, oneway, net.right_hand) {
+        if !(1..=super::tracks::MAX_TRACKS).contains(&read.len()) {
+            *unknown += 1;
+            read = file_tracks(&Tracks::new(2), net.right_hand);
+        }
+        let n = read.len() as u8;
+        let oneway = if n == 1 { read[0].0 } else { 0 };
+        let mut tracks = if n == 1 { Tracks::single(oneway, [Join::Auto; 2]) } else { Tracks::from_recs(tracks_in(&read, net.right_hand, unknown)) };
+        // (a bundle's ways and partners are checked as they are read, `tracks_in`)
+        if n == 1 && read != file_tracks(&tracks, net.right_hand) {
             *unknown += 1;
         }
         if level < 4 && n == 1 {
@@ -2017,12 +2047,11 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
         } else if level >= 4 && fl >> 9 & 7 != 0 {
             *unknown += 1;
         }
-        let mut tracks = if n == 1 { Tracks::single(oneway, [Join::Auto; 2]) } else { Tracks::new(n) };
         for (t, j) in tracks.recs_mut().iter_mut().zip(&joins) {
             t.join = *j;
         }
         if !tracks.valid() {
-            // a join this build cannot hold (left or right on a double): kept as the old rule's
+            // a join this build cannot hold (left or right on a bundle): kept as the old rule's
             *unknown += 1;
             tracks = if n == 1 { Tracks::single(oneway, [Join::Auto; 2]) } else { Tracks::new(n) };
         }
@@ -2122,7 +2151,7 @@ fn pin_old_buses(net: &mut Network, n_lines: usize) {
 fn fold_manual(net: &mut Network, l: u32) {
     let Some(mut d) = net.line_data(l) else { return };
     let (n, m) = (d.stops.len(), d.path.len());
-    if n < 3 || n % 2 == 0 || (0..n).any(|i| d.stops[i] != d.stops[n - 1 - i]) || (0..m).any(|i| d.path[i] != d.path[m - 1 - i] ^ 1) {
+    if n < 3 || n % 2 == 0 || (0..n).any(|i| d.stops[i] != d.stops[n - 1 - i]) || (0..m).any(|i| app_entry(d.path[i]) != app_entry(d.path[m - 1 - i]) ^ 1) {
         return;
     }
     d.stops.truncate(n / 2 + 1);
@@ -2165,7 +2194,8 @@ mod tests {
         let e = net.alloc_edge();
         net.set_edge(e, Some(EdgeData { a: 0, b: 1, tracks: Tracks::new(2), pis: vec![], built: true, off: false, thru: vec![], crossover: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
         let l = net.alloc_line();
-        net.set_line(l, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 1], path: vec![0], tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, twin: Default::default(), weekend: Default::default(), ones: vec![], picks: vec![], only: vec![], fare_dist: false })).unwrap();
+        let path = vec![net.entry_for(e, 0)];
+        net.set_line(l, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 1], path, tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, twin: Default::default(), weekend: Default::default(), ones: vec![], picks: vec![], only: vec![], fare_dist: false })).unwrap();
         encode(&net)
     }
 
@@ -2179,7 +2209,7 @@ mod tests {
         let w = crate::track::world::TrackWorld::new(decode(&first).unwrap());
         assert!(w.net.line_ok(0), "the line is kept");
         assert!(w.net.check_line(0).is_err(), "and is broken");
-        assert!(w.net.line_path(0).iter().all(|&p| ((p >> 1) as usize) < w.net.edge_count()), "its path stays in range");
+        assert!(w.net.line_path(0).iter().all(|&p| (path_edge(p) as usize) < w.net.edge_count()), "its path stays in range");
         let second = encode(&w.net);
         let w2 = crate::track::world::TrackWorld::new(decode(&second).unwrap());
         assert!(w2.net.line_ok(0) && w2.net.check_line(0).is_err(), "still there and still broken on the next load");
@@ -2192,13 +2222,13 @@ mod tests {
         let mut net = decode(&sample()).unwrap();
         let mut d = net.line_data(0).unwrap();
         d.stops = vec![0, 1, 0];
-        d.path = vec![0, 1];
+        d.path = vec![net.entry_for(0, 0), net.entry_for(0, 1)];
         d.hand = true;
         d.one_way = true;
         net.set_line(0, Some(d)).unwrap();
         fold_manual(&mut net, 0);
         let d = net.line_data(0).unwrap();
-        assert_eq!((d.stops, d.path, d.hand, d.one_way), (vec![0, 1], vec![0], false, false));
+        assert_eq!((d.stops, d.path, d.hand, d.one_way), (vec![0, 1], vec![net.entry_for(0, 0)], false, false));
     }
 
     /// A network with every kind of piece and station field the bodies hold: double and single track of each way,
@@ -2265,7 +2295,8 @@ mod tests {
     fn stored_picks_read_back_and_a_later_code_is_unread() {
         let mut net = varied(FrameKind::Merc, true);
         let l = net.alloc_line();
-        let d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 2], path: vec![0, 2], tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, twin: Default::default(), weekend: Default::default(), ones: vec![], picks: vec![], only: vec![], fare_dist: false };
+        let path = vec![net.entry_for(0, 0), net.entry_for(1, 0)];
+        let d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 2], path, tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, twin: Default::default(), weekend: Default::default(), ones: vec![], picks: vec![], only: vec![], fare_dist: false };
         net.set_line(l, Some(d)).unwrap();
         let none = encode(&net);
         net.line_picks[l as usize] = vec![(2, 7)];
@@ -2341,7 +2372,7 @@ mod tests {
             r.1
         }
         assert_eq!(edit(&tweak(first_track, 1 << 2)), Ok(1), "a purpose");
-        assert_eq!(edit(&tweak(first_track, 3)), Ok(1), "both ways on a double's track");
+        assert_eq!(edit(&tweak(first_track, 3)), Ok(1), "a double's track made two-way, still paired: partners the rule would change");
         // T-4031: joins of its own after the first track's varint (bit 5): loose is held, left or right on a double
         // is not yet
         fn first_flags(b: &[u8]) -> usize {

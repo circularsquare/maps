@@ -531,7 +531,7 @@ fn reversing_partway_turns_like_a_line_end() {
     assert!((cap.rho[r][HIGH] - tph * occ / 3600.0).abs() < 1e-12);
     assert!(!(0..cap.res.len()).any(|r| cap.res[r].node == t && cap.res[r].kind == ResKind::Junction));
     // No section joins across the turn: each direction of T - J is its own.
-    let te = w.net.line_path(l)[1] >> 1;
+    let te = crate::track::net::path_edge(w.net.line_path(l)[1]);
     for r in (0..cap.res.len()).filter(|&r| cap.res[r].kind == ResKind::Section) {
         if let Tag::Section { first, count } = cap.tag[r] {
             let ks = &cap.keys[first as usize..(first + count) as usize];
@@ -656,8 +656,8 @@ fn loops_join_sections_and_update_incrementally() {
     same_as_global(&w, "circle and a line beside it");
     // the circle alone on S4 - S5 - S0 - S1: one section a direction runs through S0
     let cap = &w.svc.cap;
-    let e_in = w.net.line_path(c)[5] >> 1;
-    let e_out = w.net.line_path(c)[0] >> 1;
+    let e_in = crate::track::net::path_edge(w.net.line_path(c)[5]);
+    let e_out = crate::track::net::path_edge(w.net.line_path(c)[0]);
     let joined = (0..cap.res.len()).filter(|&r| cap.res[r].kind == ResKind::Section).any(|r| match cap.tag[r] {
         Tag::Section { first, count } => {
             let ks = &cap.keys[first as usize..(first + count) as usize];

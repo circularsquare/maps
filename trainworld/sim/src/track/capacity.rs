@@ -11,7 +11,7 @@
 
 use super::geom;
 use super::derived::DEntry;
-use super::net::{CrossKind, Crossing, LoopKind, Network};
+use super::net::{app_entry, CrossKind, Crossing, LoopKind, Network};
 use super::params::*;
 use super::profile::{self, Hold};
 use super::overtake::{self, Plan};
@@ -791,7 +791,9 @@ pub fn move_conflicts(net: &Network, lines: &[LineSvc]) -> Vec<[u32; 5]> {
             }
         }
     }
-    moves.sort_by(|a, b| (a.0, a.3, a.4).cmp(&(b.0, b.3, b.4)));
+    // in the order of the app's entries first, as before tracks were named
+    let app = |m: &(u32, f64, f64, u32, u32)| (m.0, app_entry(m.3), app_entry(m.4), m.3, m.4);
+    moves.sort_by(|a, b| app(a).cmp(&app(b)));
     moves.dedup_by(|a, b| (a.0, a.3, a.4) == (b.0, b.3, b.4));
     let mut out = vec![];
     let mut i = 0;

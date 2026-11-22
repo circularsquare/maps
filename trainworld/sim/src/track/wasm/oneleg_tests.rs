@@ -425,7 +425,7 @@ fn add_centre(a: &mut TrackApi) -> Vec<u32> {
 /// Neither run of line `l` uses any of `centre`.
 fn assert_off_centre(a: &TrackApi, l: u32, centre: &[u32], what: &str) {
     for (r, run) in a.w.svc.lines[l as usize].runs.iter().enumerate() {
-        assert!(run.pentries(&a.w.net).iter().all(|&p| !centre.contains(&(p >> 1))), "{what}: run {r} runs on the passing tracks, stops {:?}", a.w.net.line_stops(l));
+        assert!(run.pentries(&a.w.net).iter().all(|&p| !centre.contains(&crate::track::net::path_edge(p))), "{what}: run {r} runs on the passing tracks, stops {:?}", a.w.net.line_stops(l));
     }
 }
 
@@ -606,7 +606,7 @@ fn t3672_lines_saved_before_the_rule_load() {
             assert_eq!(a.set_edge_oneway(e, 3), 0, "{what}: {}", a.issues());
         }
         let lines: Vec<u32> = [&[p, q][..], &[q, p], &[p, n, q], &[q, n, p], &[p, s, q], &[p, n, s, q]].iter().map(|st| new_line(&mut a, st)).collect();
-        assert!(lines.iter().any(|&l| a.w.svc.lines[l as usize].runs.iter().all(|r| r.pentries(&a.w.net).iter().any(|&x| by.contains(&(x >> 1))))), "{what}: some line runs both ways over the bypass, as on master");
+        assert!(lines.iter().any(|&l| a.w.svc.lines[l as usize].runs.iter().all(|r| r.pentries(&a.w.net).iter().any(|&x| by.contains(&crate::track::net::path_edge(x))))), "{what}: some line runs both ways over the bypass, as on master");
         for &e in &north {
             a.w.net.edge_recs[e as usize].set_way(0);
         }

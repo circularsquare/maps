@@ -398,7 +398,10 @@ impl TrackApi {
                 let sense = if flip && matches!(way, 1 | 2) { 3 - way } else { way };
                 // T-4031: a track that ends loose at the joint keeps its joint
                 let loose = net.edge_recs[cur as usize].loose_at(end) || od.tracks.loose_at(which as usize);
-                if seen.contains(&o) || od.built != d.built || od.off != d.off || od.tracks.n() != d.tracks.n() || od.kind != d.kind || od.crossover || d.crossover || sense != own || od.limit != d.limit || od.ramp != d.ramp || loose {
+                // T-4033: a bundle joins only one whose tracks run the same ways slot by slot along the joined edge
+                let bundle_ways = |t: &crate::track::net::Tracks| t.ways(net.right_hand);
+                let unlike = od.tracks.n() > 1 && bundle_ways(&if flip { od.tracks.reversed() } else { od.tracks.clone() }) != bundle_ways(&d.tracks);
+                if seen.contains(&o) || od.built != d.built || od.off != d.off || od.tracks.n() != d.tracks.n() || od.kind != d.kind || od.crossover || d.crossover || sense != own || od.limit != d.limit || od.ramp != d.ramp || loose || unlike {
                     break;
                 }
                 seen.push(o);
@@ -466,10 +469,11 @@ impl TrackApi {
             }
         }
         let joined = EdgeData { a, b, tracks, pis: pis[1..pis.len() - 1].to_vec(), built: d.built, off: d.off, thru: vec![], crossover: false, kind: d.kind, sep: d.sep, limit: d.limit, ramp: d.ramp, day: sides.iter().flatten().fold(d.day, |day, m| crate::track::net::earliest_day(day, m.2.day)), bundle: d.bundle };
-        // each part's direction that runs the joined edge's way
-        let mut forward: Vec<(u32, u32)> = vec![(e, 0)];
-        forward.extend(sides[0].iter().map(|&(o, which, _)| (o, if which == 1 { 0 } else { 1 })));
-        forward.extend(sides[1].iter().map(|&(o, which, _)| (o, if which == 0 { 0 } else { 1 })));
+        // each part's direction that runs the joined edge's way, and its tracks
+        let mut forward: Vec<(u32, u32, &crate::track::net::Tracks)> = vec![(e, 0, &d.tracks)];
+        forward.extend(sides[0].iter().map(|(o, which, od)| (*o, if *which == 1 { 0 } else { 1 }, &od.tracks)));
+        forward.extend(sides[1].iter().map(|(o, which, od)| (*o, if *which == 0 { 0 } else { 1 }, &od.tracks)));
+        let n = d.tracks.n();
         let mut ops = vec![Op::Edge { id: e, data: Some(joined) }];
         for &(o, which, _) in sides.iter().flatten() {
             ops.push(Op::Edge { id: o, data: None });
@@ -484,8 +488,12 @@ impl TrackApi {
             for &p in &ld.path {
                 let pe = crate::track::net::path_edge(p);
                 match forward.iter().find(|f| f.0 == pe) {
-                    Some(&(_, fwd)) => {
-                        let step = e << 1 | (if (p & 1) == fwd { 0 } else { 1 });
+                    Some(&(_, fwd, recs)) => {
+                        // slot i carries on as slot i along the joined edge (T-4033: the track keeps its place)
+                        let slot = recs.slot_of(crate::track::net::path_key(p)).unwrap_or(0);
+                        let slot = if fwd == 0 { slot } else { n - 1 - slot };
+                        let key = d.tracks.recs().get(slot as usize).map_or(0, |t| t.key);
+                        let step = crate::track::net::entry(e, key, if crate::track::net::path_dir(p) == fwd { 0 } else { 1 });
                         if path.last() != Some(&step) {
                             path.push(step);
                         }

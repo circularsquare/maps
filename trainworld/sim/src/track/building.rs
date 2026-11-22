@@ -253,7 +253,7 @@ pub fn platform_line(net: &Network, n: u32) -> Vec<P> {
     if ends.len() > 2 {
         // T-3962: at a junction, as the app draws it: along the edge most lines use (then the lowest id), on through
         // the node along the way most nearly opposite
-        let on = |e: u32| (0..net.line_count() as u32).filter(|&l| net.line_ok(l) && net.line_path(l).iter().any(|&p| p >> 1 == e)).count();
+        let on = |e: u32| (0..net.line_count() as u32).filter(|&l| net.line_ok(l) && net.line_path(l).iter().any(|&p| crate::track::net::path_edge(p) == e)).count();
         let first = *ends.iter().max_by(|&&a, &&b| on(a >> 1).cmp(&on(b >> 1)).then((b >> 1).cmp(&(a >> 1)))).unwrap();
         let head = |c: u32| {
             let (e, which) = (c >> 1, c & 1);

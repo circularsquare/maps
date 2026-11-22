@@ -71,8 +71,8 @@ fn t3137_tracks_by_running_side() {
             assert_eq!((ab.way, ba.way), (WAY_AB, WAY_BA));
             // keep right: the right track looking from a to b (negative offset) carries a to b
             assert_eq!((ab.off, ba.off), if right_hand { (-2.0, 2.0) } else { (2.0, -2.0) });
-            assert_eq!(net.track_of(e << 1).map(|t| net.track(t)), Some(ab));
-            assert_eq!(net.track_of(e << 1 | 1).map(|t| net.track(t)), Some(ba));
+            assert_eq!(net.track_of(net.entry_for(e, 0)).map(|t| net.track(t)), Some(ab));
+            assert_eq!(net.track_of(net.entry_for(e, 1)).map(|t| net.track(t)), Some(ba));
         }
     }
     for (oneway, ways) in [(1, WAY_AB), (2, WAY_BA)] {
@@ -80,8 +80,8 @@ fn t3137_tracks_by_running_side() {
         let s = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1).unwrap();
         let t = a.w.net.piece_tracks(s).next().unwrap();
         assert_eq!(a.w.net.track(t).way, ways);
-        assert_eq!(a.w.net.dir_ok(s << 1), oneway == 1);
-        assert_eq!(a.w.net.dir_ok(s << 1 | 1), oneway == 2);
+        assert_eq!(a.w.net.dir_ok(a.w.net.entry_for(s, 0)), oneway == 1);
+        assert_eq!(a.w.net.dir_ok(a.w.net.entry_for(s, 1)), oneway == 2);
     }
 }
 
@@ -138,12 +138,11 @@ fn t3137_table_matches_the_rank_rule() {
             assert_eq!(junctions(&a).len(), 2);
             for n in (0..net.node_count() as u32).filter(|&n| net.node_ok(n)) {
                 let p = &net.node_ports[n as usize];
-                let nt = net.node_compiled(n);
                 let mut old_moves = vec![];
                 for i in 0..p.n as usize {
                     for j in 0..p.n as usize {
-                        let old = p.side[i] != p.side[j] && net.dir_ok(p.end[i] ^ 1) && net.dir_ok(p.end[j]);
-                        assert_eq!(nt.to[i] >> j & 1 != 0, old, "right hand {right_hand}, one way {oneway}, node {n}, {i} to {j}");
+                        let old = p.side[i] != p.side[j] && net.port_entries(p.end[i] ^ 1).next().is_some() && net.port_entries(p.end[j]).next().is_some();
+                        assert_eq!(net.port_moves(n, i, j), old, "right hand {right_hand}, one way {oneway}, node {n}, {i} to {j}");
                         if old {
                             // arriving through an end on side 0, or leaving through one on side 1, runs along the heading
                             let (ai, bj) = (old_track_pos(net, n, i, p.side[i] == 0), old_track_pos(net, n, j, p.side[j] == 1));
@@ -369,10 +368,10 @@ fn t3954_partner_is_reverse() {
             let net = &a.w.net;
             for e in (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e)) {
                 for dir in 0..2 {
-                    let p = e << 1 | dir;
-                    assert_eq!(net.partner_entry(p), (net.dir_ok(p) && net.dir_ok(p ^ 1)).then_some(p ^ 1), "entry {p}");
+                    let (p, q) = (net.entry_for(e, dir), net.entry_for(e, 1 - dir));
+                    assert_eq!(net.partner_entry(p), (net.dir_ok(p) && net.dir_ok(q)).then_some(q), "entry {p}");
                     let s = net.span_of(p);
-                    assert_eq!((s.piece, s.dir as u32, s.entry_of()), (e, dir, p));
+                    assert_eq!((s.piece, s.dir as u32, net.span_entry(s)), (e, dir, p));
                     // the slot of the track running that way, from the left looking a to b
                     let t = net.piece_tracks(e).find(|&t| net.track(t).way & if dir == 0 { WAY_AB } else { WAY_BA } != 0);
                     if let (Some(t), 2) = (t, net.edge_tracks[e as usize]) {

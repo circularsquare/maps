@@ -167,7 +167,7 @@ fn a_tram_line_runs_onto_rail_track_and_a_train_line_keeps_off_tram_track() {
     assert_eq!(a.set_line_with_trains(tram, &st[1..], 6, 3, 1, DEFAULT_DWELL_S, 120.0, 2, 0xff0000, "Tram-train".into()), 0, "{}", a.issues());
     assert!(a.line_tram(tram));
     let net = &a.w.net;
-    assert!(net.line_path(tram).iter().any(|&p| net.edge_kind[(p >> 1) as usize] == TrackKind::Regular), "it runs on the rail");
+    assert!(net.line_path(tram).iter().any(|&p| net.edge_kind[crate::track::net::path_edge(p) as usize] == TrackKind::Regular), "it runs on the rail");
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let l = &a.w.svc.lines[tram as usize];
     assert!(l.running);
@@ -550,7 +550,7 @@ fn tram_track_takes_crossovers_priced_as_tram_track() {
         let price: f64 = xs.iter().map(|&x| a.w.net.edge_cost[x as usize]).sum();
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
         assert_eq!(a.set_line_with_trains(id, &st, 2, 1, 0, DEFAULT_DWELL_S, 120.0, 2, 0, "L".into()), 0, "{}", a.issue_kinds());
-        assert!(a.w.net.line_path(id).iter().any(|&p| xs.contains(&(p >> 1))), "kind {kind}: path {:?} crossovers {xs:?} stops {st:?}", a.w.net.line_path(id));
+        assert!(a.w.net.line_path(id).iter().any(|&p| xs.contains(&crate::track::net::path_edge(p))), "kind {kind}: path {:?} crossovers {xs:?} stops {st:?}", a.w.net.line_path(id));
         let bytes = a.save();
         let mut b = api();
         assert!(b.load(&bytes), "{}", b.issues());

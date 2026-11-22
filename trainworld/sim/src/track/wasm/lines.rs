@@ -1,7 +1,7 @@
 //! Lines (stops, look, cars, trains, loops) and undo.
 
 use super::*;
-use crate::track::net::{Extra, ALIGHT_ONLY};
+use crate::track::net::{app_entry, path_dir, path_edge, Extra, ALIGHT_ONLY};
 
 /// T-2987: the lowest speed limit a rail line can be given, km/h.
 const LINE_LIMIT_MIN: u32 = 40;
@@ -447,8 +447,8 @@ impl TrackApi {
         let stops = net.line_stops(line);
         let path = net.line_path(line);
         let Some(&first) = path.first() else { return vec![] };
-        let mut nodes = vec![net.end_node(first >> 1, first & 1)];
-        nodes.extend(path.iter().map(|&p| net.end_node(p >> 1, 1 - (p & 1))));
+        let mut nodes = vec![net.path_nodes(first).0];
+        nodes.extend(path.iter().map(|&p| net.path_nodes(p).1));
         let (mut gap, mut out, mut seen) = (0usize, vec![], vec![]);
         for n in nodes {
             if gap + 1 < stops.len() && n == stops[gap + 1] {
@@ -651,7 +651,7 @@ impl TrackApi {
             return vec![];
         }
         let stops = &ls.stops;
-        let side = |p: u32, leaving: bool| net.port_side(p >> 1, if leaving { p & 1 } else { 1 - (p & 1) });
+        let side = |p: u32, leaving: bool| net.port_side(path_edge(p), if leaving { path_dir(p) } else { 1 - path_dir(p) });
         // per station, the side its trains leave by, None once it is left by both
         let mut ways: Vec<(u32, Option<u8>)> = vec![];
         for (i, &node) in run.nodes[..segs.len()].iter().enumerate() {
@@ -1173,7 +1173,7 @@ fn edited_stops(net: &Network, stops: &[u32], hand: bool, ones: &[(u32, u8)]) ->
         return Some(if hand { (stops, path) } else { straighten(net, &stops, &path, ones).unwrap_or((stops, path)) });
     }
     let n = path.len();
-    if n == 0 || (0..n).any(|i| path[i] != path[n - 1 - i] ^ 1) {
+    if n == 0 || (0..n).any(|i| app_entry(path[i]) != app_entry(path[n - 1 - i]) ^ 1) {
         return Some((every_pass(net, &stops, &path), path));
     }
     let nodes: Vec<u32> = std::iter::once(net.path_nodes(path[0]).0).chain(path.iter().map(|&p| net.path_nodes(p).1)).collect();
@@ -1206,7 +1206,7 @@ fn settle_ones(net: &Network, d: &mut LineData) -> bool {
             let nodes = path_node_list(net, &d.path);
             let at = net.match_run(&nodes, &d.stops, &net.stop_reversals(&d.path), &fixed, &d.path).and_then(|m| d.stops.iter().position(|&x| x == s).map(|j| m.0[j]));
             let p = &d.path;
-            at.and_then(|at| if at > 0 { net.arrive_side(p[at - 1]) } else { net.port_side(p[0] >> 1, p[0] & 1).map(|x| 1 - x) }).unwrap_or(0)
+            at.and_then(|at| if at > 0 { net.arrive_side(p[at - 1]) } else { net.port_side(path_edge(p[0]), path_dir(p[0])).map(|x| 1 - x) }).unwrap_or(0)
         };
         let mut best: Option<(usize, LineData)> = None;
         for side in [now, 1 - now] {

@@ -55,14 +55,14 @@ fn routing_never_runs_against_one_way_track() {
     // (the ring has no branch points: the way goes all round it, T-3957)
     assert_eq!(a.oneway_edges(), vec![e[0], 1, e[1], 1, e[2], 1]);
     let net = &a.w.net;
-    assert_eq!(net.find_path(n[0], n[1], None).unwrap().0, vec![e[0] << 1], "A to B goes with it");
+    assert_eq!(net.find_path(n[0], n[1], None).unwrap().0, vec![net.entry_for(e[0], 0)], "A to B goes with it");
     let back = net.find_path(n[1], n[0], None).unwrap().0;
-    assert!(back.iter().all(|&p| net.dir_ok(p)) && !back.contains(&(e[0] << 1 | 1)), "B to A goes round by C: {back:?}");
+    assert!(back.iter().all(|&p| net.dir_ok(p)) && !back.contains(&net.entry_for(e[0], 1)), "B to A goes round by C: {back:?}");
     assert_eq!(back.len(), 2);
     // flipped, the other way round
     assert_eq!(a.set_edge_oneway(e[0], 2), 0, "{}", a.issues());
     let net = &a.w.net;
-    assert_eq!(net.find_path(n[1], n[0], None).unwrap().0, vec![e[0] << 1 | 1]);
+    assert_eq!(net.find_path(n[1], n[0], None).unwrap().0, vec![net.entry_for(e[0], 1)]);
     assert_eq!(net.find_path(n[0], n[1], None).unwrap().0.len(), 2);
     // double track has no flag
     let mut d = a.w.net.edge_data(e[0]).unwrap();
@@ -76,15 +76,15 @@ fn routing_never_runs_against_one_way_track() {
 fn a_line_takes_another_way_in_the_same_edit_and_undo_puts_it_back() {
     let (mut a, n, e) = triangle();
     let l = line(&mut a.w, &[n[0], n[1]], [8.0, 4.0, 2.0]);
-    assert_eq!(a.w.net.line_path(l), &[e[0] << 1]);
-    assert_eq!(runs(&a, l)[1], vec![e[0] << 1 | 1]);
+    assert_eq!(a.w.net.line_path(l), &[a.w.net.entry_for(e[0], 0)]);
+    assert_eq!(runs(&a, l)[1], vec![a.w.net.entry_for(e[0], 1)]);
     assert_eq!(a.oneway_effects(e[0], 1), vec![l as f64, 1.0], "its way back would change");
     assert_eq!(a.set_edge_oneway(e[0], 1), 0, "{}", a.issues());
     // out over AB, back round by C
-    assert_eq!(a.w.net.line_path(l), &[e[0] << 1]);
+    assert_eq!(a.w.net.line_path(l), &[a.w.net.entry_for(e[0], 0)]);
     let back = runs(&a, l)[1].clone();
     assert_eq!(back.len(), 2, "{back:?}");
-    assert!(!back.contains(&(e[0] << 1 | 1)));
+    assert!(!back.contains(&a.w.net.entry_for(e[0], 1)));
     assert!(!a.w.net.line_broken[l as usize]);
     assert!(a.w.svc.lines[l as usize].running);
     // reversing sends the way out round by C and the way back over AB
@@ -92,15 +92,15 @@ fn a_line_takes_another_way_in_the_same_edit_and_undo_puts_it_back() {
     assert_eq!(a.set_edge_oneway(e[0], 2), 0, "{}", a.issues());
     assert_eq!(a.w.net.line_path(l).len(), 2);
     // (the whole ring turned with it, T-3957: back over AB)
-    assert_eq!(runs(&a, l)[1], vec![e[0] << 1 | 1], "back over AB");
+    assert_eq!(runs(&a, l)[1], vec![a.w.net.entry_for(e[0], 1)], "back over AB");
     assert!(!a.w.net.line_broken[l as usize]);
     // one undo step each
     assert_eq!(a.undo(), 0);
     assert_eq!(a.edge_oneway(e[0]), 1);
-    assert_eq!(a.w.net.line_path(l), &[e[0] << 1]);
+    assert_eq!(a.w.net.line_path(l), &[a.w.net.entry_for(e[0], 0)]);
     assert_eq!(a.undo(), 0);
     assert_eq!(a.edge_oneway(e[0]), 0);
-    assert_eq!(runs(&a, l)[1], vec![e[0] << 1 | 1]);
+    assert_eq!(runs(&a, l)[1], vec![a.w.net.entry_for(e[0], 1)]);
     assert!(a.oneway_effects(e[0], 0).is_empty());
 }
 
@@ -155,7 +155,7 @@ fn removing_track_is_never_refused_for_a_reroute_with_no_way_back() {
     // BC one way into B: A - B could go out round by C, but never come back that way
     force_way(&mut a, e[1], 2);
     let l = line(&mut a.w, &[n[0], n[1]], [8.0, 4.0, 2.0]);
-    assert_eq!(a.w.net.line_path(l), &[e[0] << 1]);
+    assert_eq!(a.w.net.line_path(l), &[a.w.net.entry_for(e[0], 0)]);
     assert!(!a.w.net.line_broken[l as usize]);
     let len = a.w.net.edge_len[e[0] as usize];
     assert_eq!(a.delete_edge(e[0]), 0, "{}", a.issue_kinds());

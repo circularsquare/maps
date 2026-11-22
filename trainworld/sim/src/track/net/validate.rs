@@ -183,6 +183,11 @@ impl Network {
         }
         if self.platform_len(i as u32) > 0 {
             self.check_station(n, out);
+            // T-4033: a station's platforms serve one track each way (`stop_point` goes by the side a train comes
+            // from) until platforms lie on tracks (T-4035), so no piece there runs two tracks one way
+            if let Some(&c) = p.ends().iter().find(|&&c| self.edge_recs[(c >> 1) as usize].shares_a_way(self.right_hand)) {
+                out.push(Issue::Tracks { edge: c >> 1 });
+            }
         }
     }
 

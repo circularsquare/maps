@@ -10,7 +10,7 @@
 use std::sync::Arc;
 
 use super::capacity::ResKind;
-use super::net::Network;
+use super::net::{path_edge, Network};
 use super::overtake::Outcome;
 use super::params::SLOTS;
 use super::profile;
@@ -186,7 +186,7 @@ fn seed_split(net: &Network, svc: &Service, l: u32, split: &mut [[f32; SLOTS]]) 
     };
     let (Some(&a), Some(&b)) = (path.first(), path.last()) else { return false };
     let shared = |e: u32| net.lines_on_edge(e).iter().any(|&o| o != l && svc.lines.get(o as usize).is_some_and(|x| x.running && !x.is_bus() && x.runs_on(net, e)));
-    let want = match (shared(a >> 1), shared(b >> 1)) {
+    let want = match (shared(path_edge(a)), shared(path_edge(b))) {
         (true, false) => 1.0,
         (false, true) => 0.0,
         _ => return false,

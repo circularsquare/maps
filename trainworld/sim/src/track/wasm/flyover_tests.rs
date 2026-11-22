@@ -176,7 +176,7 @@ fn t3092_flyover_lays_two_one_way_legs() {
         assert_eq!(a.set_line_with_trains(main, &[w, e], 4, 2, 0, 30.0, 180.0, 0, 0, "Main".into()), 0, "{}", a.issues());
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
         let ls = &a.w.svc.lines[branch as usize];
-        let used = |r: usize| -> Vec<u32> { ls.runs[r].pentries(&a.w.net).iter().map(|&p| p >> 1).filter(|e| a.w.net.edge_tracks[*e as usize] == 1).collect() };
+        let used = |r: usize| -> Vec<u32> { ls.runs[r].pentries(&a.w.net).iter().map(|&p| crate::track::net::path_edge(p)).filter(|e| a.w.net.edge_tracks[*e as usize] == 1).collect() };
         let (out, back) = (used(0), used(1));
         assert!(!out.is_empty() && !back.is_empty());
         assert!(out.iter().all(|e| !back.contains(e)), "each direction its own leg: {out:?} {back:?}");
