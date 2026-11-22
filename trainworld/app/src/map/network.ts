@@ -537,9 +537,10 @@ export function strokesFromParts(parts: Float32Array[], bad: boolean, placement 
 
 /** Several edges' local polylines (x, y, z triples) as one stroke set, for the drag-selected
  * blueprint's highlight band (T-333). */
-export function strokesFromEdges(lines: Float32Array[]): Strokes {
+export function strokesFromEdges(lines: Float32Array[], singles = 0): Strokes {
   const b = new StrokeBuilder();
-  for (const pts of lines) b.add(pts, TRACK, 0xffffffff, F_PLACEMENT);
+  // T-3956: the first `singles` lines are one track each, drawn single width
+  lines.forEach((pts, i) => b.add(pts, TRACK, 0xffffffff, F_PLACEMENT, false, 0, undefined, i < singles ? 0 : 255));
   return b.build();
 }
 
@@ -698,6 +699,11 @@ const heldKey = (h: Held | null) => (h ? h.map((n) => n.map((q) => `${+q.double}
  * one stroke at their middle with their gap as its `Strokes.lane`, more each on its own (`LanePoints.more`). Points
  * are added every OFFSET_STEP_M where any offset changes.
  */
+/** T-3956: polyline `pts` shifted `off` m to its left all along (one track of double track, `HALF_GAP_M` out). */
+export function shiftedLine(pts: Float32Array, off: number): Float32Array {
+  return trackPoints(pts, [off, off, off]).lpts;
+}
+
 function trackPoints(pts: Float32Array, offs: readonly number[], held?: Held): LanePoints {
   const n = pts.length / 3, tracks = offs.length / 3;
   // on the centre line, or double track 2 m either side all along: the points as given

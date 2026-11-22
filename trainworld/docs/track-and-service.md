@@ -296,7 +296,10 @@ Full design, numbers and sources: `notes/T-008.md`.
   trains that way (an end left unjoined at double track that another of its ends joins at that node says
   nothing). Otherwise (a bare end or a station at one, an end with no join, joins that disagree, a
   junction with nothing on one side, ways that contradict round a loop) each run takes its way by its own ends,
-  and those ending at such a junction run both ways. A pre-0.4 save pins such a group whole when a station is
+  and those ending at such a junction run both ways, but for **two singles merged manually** (T-3956,
+  `merged_leg`): where two runs come into such a junction on one side and their other ends are joined at one node
+  to tracks running opposite ways (each carried on one track of a double), that junction end says nothing, so each
+  keeps its track's way and trains leave on one and come back on the other. A pre-0.4 save pins such a group whole when a station is
   on any of it. A line of a loaded save whose path runs against a way its track now takes is moved through its
   same stops on load (`reroute_against_ways`), as an edit changing a way moves it. The selection bar's "Run trains one way" switch (a piece clicked is the pick, T-3746) shows the way the piece runs, taken by itself included (hover "Set by the track it joins" then). Switched on it stores the way (the run's own, else 1), off it stores 3 where the run gives a way (pinned both ways) and 0 where it does not; "Use automatic way", shown only where the stored way differs from the run's, stores 0 again; "Reverse direction" turns it
   round (`TrackApi::set_edge_oneway`, free, one undo step, 0 to 3; `edge_oneway` gives the set value,

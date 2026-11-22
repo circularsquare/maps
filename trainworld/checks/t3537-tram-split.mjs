@@ -163,7 +163,7 @@ try {
   await page.screenshot({ path: join(ARTIFACTS, `t3537_${SHOTS}_corner.png`), clip: { x: 450, y: 200, width: 700, height: 500 } });
   await page.evaluate(() => window.tw.client.edit({ op: 'undo' }));
   await wait(1200);
-  // from the centre the single takes both tracks; on a loose end only, so D2's east end
+  // from the centre of a loose end (D2's east end)
   const e2 = await page.evaluate(([n]) => {
     const w = window.tw.world.value, deg = new Map();
     for (const e of w.edges) for (const x of [e.a, e.b]) deg.set(x, (deg.get(x) ?? 0) + 1);
@@ -181,7 +181,8 @@ try {
   await page.mouse.down(); await page.mouse.up();
   await waitEdges(n);
   const mid = await page.evaluate(([n, node]) => { const e = window.tw.world.value.edges.slice(n).find((e) => e.a === node || e.b === node); return e ? (e.a === node ? e.join & 3 : (e.join >> 2) & 3) : null; }, [n, e2]);
-  check(h?.merge && ghost[0] === 0 && mid === 0, 'a click at a loose end\'s centre merges both tracks into the single', JSON.stringify({ h, ghost, mid }));
+  // T-3956: no automatic merge: even dead on the centre the single carries on one track
+  check(h?.join && ghost[0] !== 0 && mid !== 0, 'a click at a loose end\'s centre carries on one track, never both', JSON.stringify({ h, ghost, mid }));
   await page.close();
 
   // ------------------------------------------------------------------ T-3538

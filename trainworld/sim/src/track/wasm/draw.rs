@@ -1516,13 +1516,16 @@ fn end_joins(net: &Network, r: &Resolved, out: &[Pi], at: (f64, f64), single: bo
     // T-3609: where double track splits into singles (only singles on the route's side), the single takes
     // the track on its own side whatever the pointer: the far one would cross the other single's leg
     let split_into_singles = !same.is_empty() && same.iter().all(|o| !o.1) && geometric != 0;
+    // T-3956: single track carries on one track of the double across, never both (the automatic merge is gone): the
+    // pointer's track, else the one on its side, else the one on the side the route bends to. A route dead straight
+    // with no point named stays unjoined for the next single there to join by place (T-3609); the tool always names
+    // one (`Tools.joinPoint`).
+    let side = |l: f64, dead: f64| if l > dead { 1 } else if l < -dead { 2 } else { 0 };
     let own = if !single || !there.iter().any(|t| !t.3 && t.2) {
         0
-    } else if at.0.is_finite() && at.1.is_finite() && !split_into_singles {
-        let l = left_of(at.0, at.1);
-        if l > 0.0 { 1 } else if l < 0.0 { 2 } else { 0 }
     } else {
-        geometric
+        let picked = if at.0.is_finite() && at.1.is_finite() && !split_into_singles { side(left_of(at.0, at.1), 0.0) } else { geometric };
+        if picked != 0 { picked } else { side(mine, STRAIGHT_ON_M) }
     };
     let mut theirs = vec![];
     if !split && !singles_first && r.new_junction && there.iter().any(|t| !t.3 && t.2) {
@@ -1544,6 +1547,9 @@ fn end_joins(net: &Network, r: &Resolved, out: &[Pi], at: (f64, f64), single: bo
     }
     (own, theirs)
 }
+
+/// T-3956: a route this few metres off its start's heading 200 m out runs straight on (`end_joins`).
+const STRAIGHT_ON_M: f64 = 1.0;
 
 /// A double drawn out of a node where single ends already are: each single on the far side whose
 /// way the player set joins the track that carries it, as `set_edge_oneway` does, so the double

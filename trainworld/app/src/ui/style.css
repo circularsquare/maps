@@ -1521,6 +1521,10 @@ button.save-add:hover { color: var(--text); }
   /* T-841: 260 px kept clear each side (the tool panel, the debug panel); a narrower map wraps the bar's groups onto more rows */
   flex-wrap: wrap; justify-content: center; width: max-content; max-width: max(300px, calc(100% - 600px)); }
 .blueprint-bar .count { min-width: 58px; }
+/* T-3956: the track picture, one stroke per track, a click on one picks it */
+.blueprint-bar .track-picture { display: inline-flex; align-items: center; }
+.blueprint-bar .track-picture svg { display: block; overflow: visible; width: 36px; height: auto; }
+.blueprint-bar .track-picture .tp-track { cursor: pointer; }
 .blueprint-bar .btn.lv { min-width: 27px; }
 .blueprint-bar .bp-limit { display: inline-flex; align-items: center; gap: 6px; }
 /* the bar's buttons are 28 px: the stepper as tall, so their edges line up */
@@ -1643,7 +1647,6 @@ button.save-add:hover { color: var(--text); }
 .snap-ring.branch { background: var(--bad); }
 .snap-ring.join { background: var(--yellow); }
 /* T-3204: both tracks of a double's loose end merged into the single track that carries on */
-.snap-ring.join.merge { background: var(--warn); }
 .snap-ring.beside { width: 30px; height: 30px; margin: -15px 0 0 -15px; border-color: var(--beside); }
 .beside-band { position: absolute; left: 0; top: 0; pointer-events: none; }
 :root { --beside: #3d82d6; }

@@ -7,7 +7,8 @@ import { inkOn, LEVEL_COLOURS } from "../game/palette";
 import type { Level, TrackEdge } from "../game/types";
 import { distUnit, distance, levelLabel, levelName, millions, money, moneyCash, perDistance, speed, unitShort, upkeepText } from "../game/format";
 import { edgeUpkeep, nodeUpkeepOf } from "../game/regionMoney";
-import { bpPicked, clearBpPicked, dropPicked, fourPicked, fourPieces, enableAll, limitPieces, oneWayPicked, oneWayPieces, reversePicked, kindPicked, levelPicked, offTotals, pickedState, removePicked, switchPicked, tracksPicked } from "../game/blueprintPick";
+import { bpPicked, clearBpPicked, dropPicked, fourPicked, fourPieces, enableAll, limitPieces, oneWayPicked, oneWayPieces, reversePicked, kindPicked, levelPicked, offTotals, pickedState, pickedTrack, removePicked, switchPicked, tracksPicked } from "../game/blueprintPick";
+import { TrackPicture } from "./TrackPicture";
 import { canRebuild, type RebuildKind, rebuildKind, rebuildLevel, rebuildPicked, rebuildQuote, rebuildTip, rebuildTracks } from "../game/rebuild";
 import { busUpkeepDay, liveMoney, moneyState } from "../game/money";
 import { tool } from "../game/ui";
@@ -361,6 +362,7 @@ export function BlueprintBar() {
       <div class="blueprint-bar" role="group" aria-label={t("blueprint.selection")}>
         <span class="count" data-tip={t("blueprint.selectedTip", { piece })}><span class="bp-ico"><Icon.marquee /></span><span class="bp-short">{tNumber(shown)}</span><span class="bp-label">{t("blueprint.selected", { count: tNumber(shown) })}</span></span>
         {s.edges > 0 && <span class="num" data-tip={lengthTip}>{distance(s.placeM)}</span>}
+        <TrackPicture />
         {canLevel && <div class="bp-levels"><LevelButtons value={chosenLevel} tip={levelTip} onPick={pickLevel} /></div>}
         {canLevel && (
           <button class={"btn bp-level" + (s.level === null ? "" : " lv on")} style={s.level === null ? undefined : { "--lc": LEVEL_COLOURS[s.level], "--lk": inkOn(LEVEL_COLOURS[s.level]) }}
@@ -374,7 +376,7 @@ export function BlueprintBar() {
           <button class={"btn" + (typeOn("tram") ? " on" : "")} onClick={() => pickType("tram")}>{t("toolBar.tram")}</button>
         </div>
       )}
-      {s.ones + s.twos > 0 && <TrackCountButtons value={chosenTracks} onPick={pickTracks} fewerOff={s.fours > 0}
+      {s.ones + s.twos > 0 && !pickedTrack(bpPicked.value) && <TrackCountButtons value={chosenTracks} onPick={pickTracks} fewerOff={s.fours > 0}
         moreOff={ownTracks !== 4 && !four.ok} moreTip={ownTracks === 4 ? undefined : four.tip ?? undefined} />}
       {s.built && (
         <button class="btn text" data-tip={rebuildTip(q)} disabled={!canRebuild(q)} onClick={() => rebuildPicked()}><Icon.wrench /><span class="bp-label">{t("blueprint.rebuild")}</span></button>

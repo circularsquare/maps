@@ -1,11 +1,11 @@
 // T-3950: the one rule every tool picks track by under the pointer (notes/T-3444-design/03-tools.md "One rule all
 // tools share"). A tool names the edge under the pointer, the point, and what it asks for: "whole" is every track of
 // the bundle there (4 tracks: that piece and the piece of each other slot level with it), "piece" the piece alone.
-// Until each track is its own edge (stage 3a) a piece of double track is one edge, so a double is the smallest pick.
+// A piece of double track is one edge holding two tracks, so one track is the piece and its way (`OneTrack`, T-3956).
 // Main thread, from the rows' bundle and slot (T-3949) and the drawn geometry, so a hover and a click agree.
 
 import type { TrackEdge, WorldView } from "../game/types";
-import { world } from "../game/world";
+import { rightHand, world } from "../game/world";
 import { kAtY } from "./geo";
 import { live } from "./live";
 
@@ -88,17 +88,44 @@ export function pickAt(edge: number, at: [number, number] | null, ask: TrackAsk 
   return out.filter((f) => f === edge || ids.get(f)?.built === built);
 }
 
-/** What a plain click on `edge` at `at` picks, given the pick `current`: the whole bundle there, and a click on track
- * already the whole pick narrows it to the piece under the pointer (her second click, T-3950). */
-export function clickTracks(current: readonly number[], edge: number, at: [number, number] | null): number[] {
-  const whole = pickAt(edge, at);
-  return whole.length > 1 && sameSet(current, whole) ? [edge] : whole;
+/** One track of a piece: the one running `dir` (0 a to b, 1 b to a), as a path entry names it. */
+export interface OneTrack { edge: number; dir: 0 | 1 }
+
+/** The track of piece `edge` under the local point `at`: on double track the one on the pointer's side of its centre
+ * line (with right-hand running the left track looking a to b carries trains b to a); null for single track. */
+export function trackUnder(edge: number, at: [number, number] | null): OneTrack | null {
+  const w = world.peek(), e = w?.edges.find((x) => x.id === edge), pts = live.overlay?.renderer.net?.edgePts.get(edge);
+  if (!e || e.tracks !== 2 || e.crossover || !pts || pts.length < 6) return null;
+  const [x, y] = at ?? middle(pts);
+  let best = Infinity, left = true;
+  for (let k = 0; k + 5 < pts.length; k += 3) {
+    const x0 = pts[k], y0 = pts[k + 1], dx = pts[k + 3] - x0, dy = pts[k + 4] - y0, l2 = dx * dx + dy * dy;
+    if (!(l2 > 0)) continue;
+    const t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / l2));
+    const d = (x0 + t * dx - x) ** 2 + (y0 + t * dy - y) ** 2;
+    // (local y runs south, so the left side looking along the piece has the cross product negative)
+    if (d < best) [best, left] = [d, dx * (y - y0) - dy * (x - x0) < 0];
+  }
+  return { edge, dir: left === rightHand.peek() ? 1 : 0 };
 }
 
-/** Whether the pick `current` is the whole bundle of more than one piece at `edge`'s place (a click there narrows it). */
-export function narrowsAt(current: readonly number[], edge: number, at: [number, number] | null): boolean {
-  if (current.length < 2 || !current.includes(edge)) return false;
-  return sameSet(current, pickAt(edge, at));
+/** A pick: its pieces, and `track` when it is narrowed to one track of a double piece (then `edges` is that piece). */
+export interface TrackPick { edges: number[]; track?: OneTrack }
+
+/** What a plain click on `edge` at `at` picks, given the pick `current`: the whole bundle there; a click on track
+ * already the whole pick narrows it to the one track under the pointer, on any count (her 11-21 call, T-3956), and a
+ * click on a pick narrowed so goes back to the whole. */
+export function clickTracks(current: TrackPick, edge: number, at: [number, number] | null): TrackPick {
+  const whole = pickAt(edge, at);
+  if (current.track || !sameSet(current.edges, whole)) return { edges: whole };
+  const track = trackUnder(edge, at);
+  return track ? { edges: [edge], track } : { edges: [edge] };
+}
+
+/** Whether a click on `edge` at `at` narrows the pick `current` (the whole there, holding more than one track). */
+export function narrowsAt(current: TrackPick, edge: number, at: [number, number] | null): boolean {
+  if (current.track || !current.edges.includes(edge) || !sameSet(current.edges, pickAt(edge, at))) return false;
+  return current.edges.length > 1 || trackUnder(edge, at) !== null;
 }
 
 const sameSet = (a: readonly number[], b: readonly number[]) => a.length === b.length && b.every((x) => a.includes(x));

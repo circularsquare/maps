@@ -15,17 +15,17 @@ import { t } from "../i18n";
 import type { Map as MlMap } from "maplibre-gl";
 import { bpHover } from "../game/blueprintStretches";
 import { rebuildQuote } from "../game/rebuild";
-import { bpPicked, dragNodes, onlyOneKind, pathTo, removePicked, runOf, togglePicked, unionPicked, withoutPicked, type BpPicked } from "../game/blueprintPick";
+import { bpPicked, dragNodes, onlyOneKind, pathTo, pickedTrack, removePicked, runOf, togglePicked, unionPicked, withoutPicked, type BpPicked } from "../game/blueprintPick";
 import { SWITCH_PICK_KEY } from "../ui/toolKeys";
 import { designSpeed, selection, tool } from "../game/ui";
 import { lngLatToPack } from "../game/coords";
 import { describeIssues } from "../game/issues";
 import { touchInput } from "./touch";
-import { edit, say, world } from "../game/world";
+import { edit, rightHand, say, world } from "../game/world";
 import type { ClockClient } from "../workers/clockClient";
 import { effect } from "@preact/signals";
 import { toLocal } from "./geo";
-import { previewStrokes, strokesFromEdges } from "./network";
+import { previewStrokes, shiftedLine, strokesFromEdges } from "./network";
 import { endDrag, setGrabbing } from "./nodeDrag";
 import type { Overlay } from "./overlay";
 import { SLOP_PX, topSeg } from "./pick";
@@ -258,9 +258,11 @@ export class BlueprintBox {
       this.overlay.renderer.setHighlight(null);
     } else {
       const pts: Float32Array[] = [];
+      // T-3956: one track picked: that track alone, at its side of the piece
+      const one = !bpHover.peek().length && picked ? pickedTrack(bpPicked.peek()) : null;
       for (const e of edges) {
         const a = n.edgePts.get(e);
-        if (a) pts.push(a);
+        if (a) pts.push(one?.edge === e ? shiftedLine(a, (one.dir === 1) === rightHand.peek() ? 2 : -2) : a);
       }
       // T-3241: the track beyond the pick that the stations' ramps take, as far as it changes
       const q = quote, w = world.peek();
@@ -268,7 +270,7 @@ export class BlueprintBox {
         const a = n.edgePts.get(b.edge), e = w.edges.find((x) => x.id === b.edge);
         if (a && e && e.lengthM > 0) pts.push(stretchOf(a, e.a === b.from, b.m / e.lengthM));
       }
-      this.overlay.renderer.setHighlight(strokesFromEdges(pts));
+      this.overlay.renderer.setHighlight(strokesFromEdges(pts, one ? 1 : 0));
     }
     // T-3059: the pieces a rebuild would refuse for their own sake, in red over the pick (T-3088)
     const refused = quote?.red ?? [];
@@ -457,8 +459,9 @@ export class BlueprintBox {
       return;
     }
     if (!d.add) {
-      // T-3950: track by the shared rule, whole there; a second click on the whole pick narrows it
-      bpPicked.value = hit.edges.length ? onlyOneKind({ edges: clickTracks(bpPicked.peek().edges, hit.edges[0], this.overlay.screenToLocal(x, y)), stations: [] }) : hit;
+      // T-3950: track by the shared rule, whole there; a second click on the whole pick narrows it to one track (T-3956)
+      const cur = bpPicked.peek();
+      bpPicked.value = hit.edges.length ? onlyOneKind({ ...clickTracks({ edges: cur.edges, track: pickedTrack(cur) ?? undefined }, hit.edges[0], this.overlay.screenToLocal(x, y)), stations: [] }) : hit;
       return;
     }
     this.shiftAdd(this.whole(hit, x, y));

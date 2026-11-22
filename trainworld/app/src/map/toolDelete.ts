@@ -16,6 +16,8 @@ import { BuildingFloors } from "./buildingFloors";
 import { type Snap, trimPolyline } from "./toolParts";
 import { touchStop } from "./toolTouch";
 import type { Tools } from "./tools";
+import { pickAt } from "./trackPick";
+import { removePieces } from "../game/blueprintPick";
 
 /** What a click with the delete tool would remove: a station, a flyover, else a stretch of
  * track, else a bus line (train lines are removed from the Lines tab). */
@@ -131,11 +133,11 @@ export function deleteHover(tk: Tools, px: number, py: number) {
   tk.delAt = [px, py];
   if (changed) {
     // the stretch that would go, drawn red over itself
-    // a crossover goes whole: both diagonals (T-391)
+    // a crossover goes whole: both diagonals (T-391); T-3956: every track there (4 tracks: both doubles)
     const edgePts = tk.overlay.renderer.net?.edgePts;
     const partner = h?.kind === "track" ? world.peek()?.edges.find((x) => x.id === h.edge)?.partner ?? -1 : -1;
     const parts = h?.kind === "track" && edgePts
-      ? [h.edge, partner].map((id) => edgePts.get(id)).filter((p): p is Float32Array => !!p && p.length >= 6)
+      ? [...wholeAt(h), partner].map((id) => edgePts.get(id)).filter((p): p is Float32Array => !!p && p.length >= 6)
       : [];
     // T-1161: past a station, only what goes
     if (h?.kind === "track" && parts.length) {
@@ -149,9 +151,16 @@ export function deleteHover(tk: Tools, px: number, py: number) {
   tk.place();
 }
 
+/** T-3956: the pieces a click on track removes: what a first click picks there, every track of it (`pickAt`). */
+function wholeAt(h: Removable & { lx: number; ly: number }): number[] {
+  return h.kind === "track" ? pickAt(h.edge, [h.lx, h.ly]) : [];
+}
+
 export function deleteClick(tk: Tools, e: MapMouseEvent) {
   const h = deletePick(tk, e.point.x, e.point.y);
   if (!h) return;
+  const whole = wholeAt(h);
+  const built = !!world.peek()?.edges.find((x) => x.id === whole[0])?.built;
   // on touch nothing is shown until the next tap (T-1260)
-  void removeThing(h).then(() => touchInput.peek() ? touchStop(tk) : tool.peek() === "delete" && deleteHover(tk, e.point.x, e.point.y));
+  void (whole.length > 1 ? removePieces(whole, [], built) : removeThing(h)).then(() => touchInput.peek() ? touchStop(tk) : tool.peek() === "delete" && deleteHover(tk, e.point.x, e.point.y));
 }

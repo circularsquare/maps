@@ -32,7 +32,7 @@ export const OVERLAP_PX = 4;
 /** `join` (T-3137): with single track picked, the point (local units) on the track of double track there that the
  * pointer picks (`Tools.joinPoint`) */
 export type Snap =
-  | { kind: "node"; node: number; lx: number; ly: number; join?: [number, number]; dot?: [number, number]; merge?: true }
+  | { kind: "node"; node: number; lx: number; ly: number; join?: [number, number]; dot?: [number, number] }
   | { kind: "edge"; edge: number; lx: number; ly: number; join?: [number, number]; dot?: [number, number] }
   | { kind: "free"; lx: number; ly: number };
 

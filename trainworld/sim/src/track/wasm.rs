@@ -2449,3 +2449,6 @@ mod built_day_tests;
 mod lane_preview_tests;
 #[cfg(test)]
 mod twin_tests;
+/// T-3956: extending one track of a double, merging singles, removing one track.
+#[cfg(test)]
+mod trackedit_tests;

@@ -253,13 +253,13 @@ Track is drawn through points, double and quad alike [T-418, T-422, T-423]. The 
   and adds no crossovers.
 - **The point by the pointer** [T-1721]: a red dot where a click branches off a piece of track, a
   yellow dot where it joins at a node (a track end, a junction, a station), a blue ring where the
-  segment will end beside track. The red and yellow dots are 19 px across, the blue ring 30 px [T-3163, T-3204]. With Single track picked at double track the dot shows which track the click takes: offset to that track's side (its drawn offset, at least 6 px, so it reads zoomed out; the pointer within 3 px of the centre line zoomed out takes neither), and at a double's loose end an orange dot, centred, where both tracks merge into the single one (between the tracks zoomed in, or on the centre line zoomed out) [T-3204].
+  segment will end beside track. The red and yellow dots are 19 px across, the blue ring 30 px [T-3163, T-3204]. With Single track picked at double track the dot shows which track the click takes: offset to that track's side (its drawn offset, at least 6 px, so it reads zoomed out; the pointer within 3 px of the centre line zoomed out takes neither, except at a double's loose end, where the pointer's side always picks one) [T-3204]. Single track carries on one track of a double, never both: there is no automatic merge, and two singles are merged manually by drawing one into the other [T-3956].
 - **Which track single track joins** [T-3137]: with Single track picked and the zoom where double track
   draws as two tracks (`laneState(zoom).t > 0`), a point on or at the end of double track picks the
   track nearer the pointer, for branching off and merging onto alike, except where double track splits
   into singles: there the sim gives the single the track on its own side (T-3609), while the dot still
   follows the pointer. Double track is picked across the
-  pair's whole drawn width (centre offset plus half a track's width, never under the usual 8 px) [T-3162]. A double's loose end is picked the same way: zoomed in, the pointer over one track within a node radius of the end carries on that track (the node, with that track's join), zoomed out it joins neither [T-3190]. A leg's drawn end eases back to its own centre line over 80 m (`EASE_M`, the whole piece where shorter) [T-3191]. Double track whose tracks connect only to single track there (double branching off single track, or meeting a single with no join) narrows to the single's centre line over 40 m at that end, built (from the sim's track rows, T-3955) and as the ghost (`ghostStrokes`) [T-3171]; the sim treats the junction as before: no join, no flat badge, the single trunk both ways. The dot sits on that track (as far
+  pair's whole drawn width (centre offset plus half a track's width, never under the usual 8 px) [T-3162]. A double's loose end is picked the same way: the pointer over one track within a node radius of the end carries on that track (the node, with that track's join), zoomed out the track on the pointer's side [T-3190, T-3956]. A leg's drawn end eases back to its own centre line over 80 m (`EASE_M`, the whole piece where shorter) [T-3191]. Double track whose tracks connect only to single track there (double branching off single track, or meeting a single with no join) narrows to the single's centre line over 40 m at that end, built (from the sim's track rows, T-3955) and as the ghost (`ghostStrokes`) [T-3171]; the sim treats the junction as before: no join, no flat badge, the single trunk both ways. The dot sits on that track (as far
   off the centre line as the tracks are drawn), and the route's start and end send that point as
   `RouteAsk.join` (`TrackApi::set_route_join`) with each preview and the click. Zoomed out the dot stays
   on the centre line and the track model takes the track beside the route (track-and-service.md
@@ -848,12 +848,20 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   every tool that picks track by the pointer (the Select tool, plain selecting, the track hover's count icon) asks
   one rule: given the piece under the pointer and the point, "whole" is that piece and, for each other slot of its
   bundle (T-3949), the piece nearest the point within 15 m (the sim's "level with"), built as the clicked piece is.
-  A click picks track whole; a click on track that is already the whole pick narrows it to the double under the
-  pointer, and the next click picks it whole again. Under a line, plain selecting's repeat click goes line, 4 tracks,
-  the double, then the line again. A double click picks the runs of all the tracks there; Shift+click and a
-  finger's tap add or take out all of them. The Delete tool still takes the double under the pointer, since its
-  first click removes (one track of a double from stage 3e). The Delete key with 4 tracks picked removes them as the
-  bar's Remove does.
+  A click picks track whole; a click on track that is already the whole pick narrows it to the one track under the
+  pointer, on any count (the pointer's side of a double piece's centre line; T-3956), and the next click picks it
+  whole again. Under a line, plain selecting's repeat click goes line, the whole, the one track, then the line again.
+  The map highlights only the track picked. The bar's **track picture** (`ui/TrackPicture.tsx`, `game/oneTrack.ts`)
+  shows the place's tracks as short strokes from its north side (west for north-south track), red where trains head
+  east (north), blue the other way, grey both ways, the picked ones bold; a click on a stroke picks that track, on
+  the picked one the whole again. With one track of a double picked, Remove takes that track alone
+  (`TrackApi::delete_track`): the piece becomes single track running the other track's way, set as the player's,
+  joined to that track at nodes of double track, and drawn on the piece's centre line between its ends; its lines take
+  another way through their stops, or it is refused naming the line ("{line} has no other way between its
+  stations."). The bar's 1, 2 and 4 hide while one track is picked; its way is set only on single track until stage
+  3f. A double click picks the runs of all the tracks there; Shift+click and a finger's tap add or take out all of
+  them. The Delete tool takes what a first click picks, every track there (both doubles of 4 tracks). The Delete key
+  with 4 tracks picked removes them as the bar's Remove does.
 - **Runs** [T-1680; `runOf`, `pathTo` in `game/blueprintPick.ts`]: a double click on track picks
   its run, every piece out each way to the next junction or track end (through stations and
   joints where only two pieces meet), stopping where built track meets blueprint; with Shift held

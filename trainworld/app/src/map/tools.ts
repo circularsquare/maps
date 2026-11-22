@@ -428,7 +428,7 @@ export class Tools {
     if (hit.kind === "free") return hit;
     const j = this.joinPoint(hit, px, py);
     if (!j) return hit;
-    return { ...hit, ...(j.join ? { join: j.join } : {}), ...(j.dot ? { dot: j.dot } : {}), ...(j.merge && hit.kind === "node" ? { merge: true as const } : {}) };
+    return { ...hit, ...(j.join ? { join: j.join } : {}), ...(j.dot ? { dot: j.dot } : {}) };
   }
 
   /**
@@ -436,10 +436,11 @@ export class Tools {
    * is on: `join`, the point on that track (on its centre line's normal there, as far off it as the tracks are
    * drawn, 2 m where they are not), and `dot`, where the dot sits, screen px off the hit (the track's drawn offset, at
    * least DOT_MIN_PX, so zoomed out it still reads) (T-3204). Zoomed in the pointer's side picks the track; within
-   * DEAD_PX of the centre line zoomed out, and between the tracks at a double's loose end, it takes neither: `merge`
-   * at a loose end (both tracks into the one).
+   * DEAD_PX of the centre line zoomed out it takes neither (the track model joins the track beside the route). At a
+   * double's loose end the pointer's side always picks one: single track carries on one track, never both (T-3956;
+   * merging two singles is done manually).
    */
-  joinPoint(hit: Spot, px: number, py: number): { join?: [number, number]; dot?: [number, number]; merge?: boolean } | undefined {
+  joinPoint(hit: Spot, px: number, py: number): { join?: [number, number]; dot?: [number, number] } | undefined {
     if (tool.peek() !== "track" || !singleTrack.peek()) return undefined;
     const lanes = laneState(this.map.getZoom()), t = lanes.t, w = world.peek(), n = this.overlay.renderer.net;
     if (!w || !n) return undefined;
@@ -463,14 +464,15 @@ export class Tools {
       if (seg && (!best || seg.d < best.d)) best = seg;
     }
     if (!best) return undefined;
-    const ul = Math.hypot(best.ux, best.uy), side = Math.sign(best.ux * (py - best.y) - best.uy * (px - best.x));
     const loose = hit.kind === "node" && doubles.loose.has(hit.node);
+    // (at a loose end even a pointer dead on the centre line names a track, so nothing merges)
+    const ul = Math.hypot(best.ux, best.uy), side = Math.sign(best.ux * (py - best.y) - best.uy * (px - best.x)) || (loose ? 1 : 0);
     // the pointer's distance from the centre line, screen px
     const [fx, fy] = this.screen(hit.lx, hit.ly), [ex, ey] = this.screen(hit.lx + 1, hit.ly);
     const across = (Math.abs(best.ux * (py - best.y) - best.uy * (px - best.x)) / ul) * Math.hypot(ex - fx, ey - fy);
     const laneOff = (lanes.gap * t) / 2, half = (lanes.share * lanes.gap) / 2;
-    const pick = !side ? false : t > 0 && !loose ? true : across > Math.max(DEAD_PX, laneOff - half);
-    if (!pick) return loose ? { merge: true } : undefined;
+    const pick = !side ? false : t > 0 || loose ? true : across > Math.max(DEAD_PX, laneOff - half);
+    if (!pick) return undefined;
     const off = (LANE_HALF_M * (t > 0 ? t : 1) * kAtY(hit.ly) * side) / ul;
     const near = this.screen(hit.lx - best.uy * (0.01 * side) / ul, hit.ly + best.ux * (0.01 * side) / ul), nl = Math.hypot(near[0] - fx, near[1] - fy) || 1;
     const px0 = Math.max(laneOff, DOT_MIN_PX);

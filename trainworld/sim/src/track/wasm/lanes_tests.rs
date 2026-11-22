@@ -328,7 +328,8 @@ fn t3137_hand_made_flyover_runs_one_way_with_no_badge() {
     assert_eq!(a.add_route(&ends(free(3500.0, 1500.0), free(6000.0, 3500.0)), &[], 2, false), 0, "{}", a.issues());
     let j3 = node_near(&a, 3500.0, 1500.0);
     assert_eq!(a.add_route(&ends(on_edge(&a, 1000.0, 0.0), at_node(&a, j3)), &[], 1, false), 0, "{}", a.issues());
-    assert_eq!(a.route_joins()[..2], [1, 0], "the north track, looking out along it; none at the plain joint");
+    // T-3956: at the branch's loose end too, the track that carries the leg's way (before, both: the automatic merge)
+    assert_eq!(a.route_joins()[..2], [1, 2], "the north track, looking out along it, at both ends");
     let north: Vec<u32> = singles(&a);
     let j = node_near(&a, 1000.0, 0.0);
     a.set_route_ramp(true);
@@ -664,7 +665,8 @@ fn t3164_one_way_pieces_no_train_can_use() {
 }
 
 /// T-3190: single track carried on from one track of double track's loose end joins that track, runs the
-/// way it sends trains, and the other side's join the other way; with no point named it joins neither.
+/// way it sends trains, and the other side's join the other way; with no point named it joins the one on the side it
+/// bends to (T-3956: never both, so no automatic merge).
 #[test]
 fn t3190_single_track_from_a_loose_end_joins_one_track() {
     for right_hand in [true, false] {
@@ -684,8 +686,8 @@ fn t3190_single_track_from_a_loose_end_joins_one_track() {
                 assert!(a.w.net.edge_way(s) != 0, "the way follows the join");
                 ways.push(a.w.net.edge_way(s));
             } else {
-                assert_eq!(a.w.net.edge_join[s as usize], [0; 2]);
-                assert_eq!(a.w.net.edge_way(s), 0);
+                assert_eq!(a.w.net.edge_join[s as usize][k as usize], 1, "the track on the side it bends to");
+                assert_eq!(a.w.net.edge_way(s), ways[0]);
             }
         }
         assert_ne!(ways[0], ways[1], "the two tracks send trains opposite ways");

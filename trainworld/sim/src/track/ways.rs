@@ -219,7 +219,9 @@ impl Network {
             return 0;
         }
         for (c, start) in ends {
-            match self.end_vote(c) {
+            let other = if start { ends[1].0 } else { ends[0].0 };
+            let vote = if self.merged_leg(c, other) { Vote::None } else { self.end_vote(c) };
+            match vote {
                 Vote::None => {}
                 Vote::Both => return 0,
                 Vote::Joined(away) => {
@@ -232,6 +234,31 @@ impl Network {
             }
         }
         way
+    }
+
+    /// T-3956: run end `c` is where two singles carried on from a double's two tracks merge again (her merge made
+    /// manually, notes/T-3956.md): a `single_junction` where another run comes in on the same side, and that run and
+    /// this one (whose other end is `other`) are joined at one node to tracks running opposite ways. Such an end says
+    /// nothing, so each leg keeps its track's way: trains leave on one and come back on the other.
+    fn merged_leg(&self, c: u32, other: u32) -> bool {
+        let n = self.end_node(c >> 1, c & 1);
+        let Some(mine) = self.join_away(other) else { return false };
+        if !self.single_junction(n) {
+            return false;
+        }
+        let m = self.end_node(other >> 1, other & 1);
+        let p = &self.node_ports[n as usize];
+        let Some(i) = p.find(c >> 1, c & 1) else { return false };
+        (0..p.n as usize).any(|k| {
+            if k == i || p.side[k] != p.side[i] {
+                return false;
+            }
+            let (run, closed) = self.run_through(p.end[k] >> 1);
+            if closed {
+                return false;
+            }
+            Self::run_ends(&run).iter().any(|&(o, _)| o != p.end[k] && self.end_node(o >> 1, o & 1) == m && self.join_away(o) == Some(!mine))
+        })
     }
 
     /// T-3672: a node where three or more single-track pieces (`in_run`) meet and nothing else: one

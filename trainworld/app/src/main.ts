@@ -71,7 +71,7 @@ import { busPlaceOf } from "./game/busLinks";
 import { EdgeEditor } from "./map/edgeEdit";
 import { BlueprintBox } from "./map/blueprintBox";
 import { FareZoneTool } from "./map/fareZoneTool";
-import { bpPicked, clearBpPicked, dropPicked, levelPicked, onlyOneKind, pickedState, removePicked, selectPicked } from "./game/blueprintPick";
+import { bpPicked, clearBpPicked, dropPicked, levelPicked, onlyOneKind, pickedState, pickedTrack, removePicked, selectPicked } from "./game/blueprintPick";
 import { clickTracks, narrowsAt } from "./map/trackPick";
 import { NodeDrag } from "./map/nodeDrag";
 import { EndMarkers } from "./map/endMarkers";
@@ -618,7 +618,7 @@ function selectAt(x: number, y: number, add: boolean) {
   else {
     // a plain click drops the pick; track clicked becomes the pick again (game/blueprintPick.ts), T-3950: whole by
     // the shared rule, a second click on the whole pick narrowing it
-    const was = bpPicked.peek().edges;
+    const was = { edges: bpPicked.peek().edges, track: pickedTrack(bpPicked.peek()) ?? undefined };
     clearBpPicked();
     const cur = selection.peek();
     const hit = demandOnTop(x, y, add) ?? pick(overlay, x, y, display.peek().trains && !onMark(x, y), cur, true, (num, seg) => lineSizeAt(overlay, num, seg), (edge) => narrowsAt(was, edge, overlay.screenToLocal(x, y)));
@@ -629,7 +629,7 @@ function selectAt(x: number, y: number, add: boolean) {
       const members = complexOf(cur.station);
       if (members.length > 1 && members.includes(hit.station)) { openAlone(hit.station); live.overlay?.invalidate(); return; }
     }
-    if (hit?.kind === "track") bpPicked.value = onlyOneKind({ edges: clickTracks(was, hit.edge, overlay.screenToLocal(x, y)), stations: [] });
+    if (hit?.kind === "track") bpPicked.value = onlyOneKind({ ...clickTracks(was, hit.edge, overlay.screenToLocal(x, y)), stations: [] });
     selection.value = hit;
   }
 }
@@ -773,8 +773,9 @@ window.addEventListener("keydown", (e) => {
   // Remove button; with nothing selected, Delete picks the delete tool
   if ((e.key === "Delete" || e.key === "Backspace") && tool.peek() === "select" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !ask.peek()) {
     const s = selection.peek();
-    // T-3950: 4 tracks picked whole go as by the selection bar's Remove, as the panel shows them
-    if (s?.kind === "track" && bpPicked.peek().edges.length > 1) {
+    // T-3950: 4 tracks picked whole go as by the selection bar's Remove, as the panel shows them; T-3956: so does one
+    // track picked
+    if (s?.kind === "track" && (bpPicked.peek().edges.length > 1 || pickedTrack(bpPicked.peek()))) {
       e.preventDefault();
       void removePicked();
       return;

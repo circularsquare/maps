@@ -9,7 +9,9 @@ import { createLine } from "../../game/lineActions";
 import { moneyState } from "../../game/money";
 import { edgeUpkeep } from "../../game/regionMoney";
 import { PieceLimit } from "./PieceLimit";
-import { bpPicked } from "../../game/blueprintPick";
+import { bpPicked, pickedTrack, pickPlace } from "../../game/blueprintPick";
+import { boundOf, placeTracks } from "../../game/oneTrack";
+import type { TrackEdge } from "../../game/types";
 import { pairedIn } from "../../map/trackPick";
 import { Built, Chip, Icon, Row } from "../widgets";
 // Shift+click has no visible control, so its instruction is a tag (T-3746)
@@ -24,6 +26,9 @@ export function TrackInspector({ edge }: { edge: number }) {
   const picked = bpPicked.value.edges;
   const whole = picked.includes(e.id) && pairedIn(w, picked).has(e.id) ? w.edges.filter((x) => picked.includes(x.id)) : [e];
   const four = whole.length > 1;
+  // T-3956: one track picked (the second click): its way as its title, the place it is part of under it
+  const one = pickedTrack(bpPicked.value);
+  if (one?.edge === e.id) return <OneTrackPanel e={e} dir={one.dir} />;
   const lines = w.save.lines.filter((l) => whole.some((x) => x.lines.includes(l.id)));
   const lv = e.levelMin === e.levelMax ? t("trackInspector.level", { level: levelLabel(e.levelMin) }) : t("trackInspector.levels", { from: levelLabel(e.levelMin), to: levelLabel(e.levelMax) });
   // a crossover is one thing: both diagonals are priced, built and removed together (T-391)
@@ -34,7 +39,7 @@ export function TrackInspector({ edge }: { edge: number }) {
   return (
     <>
       <div class="title">
-        <span class="name" data-tip={touchInput.value ? undefined : t("trackInspector.shiftTip")}>{four ? t("trackInspector.nameTracks", { count: 4 }) : e.kind && !e.crossover ? t(e.kind === 4 ? "trackInspector.nameBusway" : e.kind === 2 ? "trackInspector.nameStreetTram" : "trackInspector.nameTram") : t("trackInspector.name", { kind: e.crossover ? "crossover" : e.hsr ? "hsr" : e.tracks === 2 ? "double" : "single" })}</span>
+        <span class="name" data-tip={touchInput.value ? undefined : t("trackInspector.shiftTip")}>{four ? t("trackInspector.nameTracks", { count: whole.reduce((n, x) => n + x.tracks, 0) }) : e.kind && !e.crossover ? t(e.kind === 4 ? "trackInspector.nameBusway" : e.kind === 2 ? "trackInspector.nameStreetTram" : "trackInspector.nameTram") : t("trackInspector.name", { kind: e.crossover ? "crossover" : e.hsr ? "hsr" : e.tracks === 2 ? "double" : "single" })}</span>
       </div>
       <div class="sub muted">
         {tSeries([distance(e.lengthM), ...(four && kind === "double" ? [] : [e.kind === 4 && !e.crossover ? t("trackInspector.kindBusway") : t("trackInspector.kind", { kind })]), lv])}
@@ -69,6 +74,26 @@ export function TrackInspector({ edge }: { edge: number }) {
             <span class="grow">{l.name}</span>
           </li>
         ))}
+      </ul>
+    </>
+  );
+}
+
+/** T-3956: the panel of one track of double track: "Eastbound track", "Part of double track" (or of 4 tracks), its
+ * length and level. Price, upkeep and lines stay the piece's, shown on the whole pick. */
+function OneTrackPanel({ e, dir }: { e: TrackEdge; dir: 0 | 1 }) {
+  const w = world.value!;
+  const count = placeTracks(w, pickPlace(bpPicked.value) ?? [e.id]).length;
+  const lv = e.levelMin === e.levelMax ? t("trackInspector.level", { level: levelLabel(e.levelMin) }) : t("trackInspector.levels", { from: levelLabel(e.levelMin), to: levelLabel(e.levelMax) });
+  return (
+    <>
+      <div class="title">
+        <span class="name">{t("trackInspector.oneTrack", { bound: boundOf(w, e, dir) })}</span>
+      </div>
+      <div class="sub muted">{tSeries([t("trackInspector.partOf", { count }), distance(e.lengthM), lv])}</div>
+      <Built built={e.built} />
+      <ul class="rows top-speed">
+        <Row label={t("trackInspector.slowest")}>{speed(e.vminKmh)}</Row>
       </ul>
     </>
   );

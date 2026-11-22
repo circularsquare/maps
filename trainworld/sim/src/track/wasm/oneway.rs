@@ -58,6 +58,17 @@ impl TrackApi {
         }
     }
 
+    /// T-3956: remove one track of double track piece `edge`, the one running `dir` (0 a to b, 1 b to a): the piece
+    /// is single track after, running the other track's way. One undoable edit; the lines on the removed track take
+    /// another way through their stops, and it is refused (`OneWayNoWay`) when one has none. Constructed track gives
+    /// nothing back, as any removal.
+    pub fn delete_track(&mut self, edge: u32, dir: u8) -> u32 {
+        match self.track_delete_plan(edge, dir).and_then(|p| self.plan_ops(p)) {
+            Ok((ops, _)) => self.run(Op::Batch(ops)),
+            Err(i) => self.refuse(i),
+        }
+    }
+
     /// What `set_edge_oneway` would do to lines, as pairs: line, 1 if it can take another way and 0 if it
     /// has none. Empty when no line runs against it, or the edit is refused for another reason.
     pub fn oneway_effects(&mut self, edge: u32, dir: u8) -> Vec<f64> {
@@ -92,23 +103,36 @@ impl TrackApi {
             if dir > 3 || (dir != 0 && (d.tracks != 1 || d.crossover)) {
                 return Err(Issue::Tracks { edge });
             }
-            d.oneway = dir;
-            // the ends joined to a double's track move to the track that carries the set way (T-3137 C4)
-            if dir == 1 || dir == 2 {
-                for end in 0..2u32 {
-                    if net.join_applies(edge << 1 | end) {
-                        let away = (dir == 1) == (end == 0);
-                        d.join[end as usize] = crate::track::ways::join_for(away, net.right_hand);
-                    }
-                }
-            }
+            set_way(net, edge, &mut d, dir);
             ops.push(Op::Edge { id: edge, data: Some(d) });
         }
+        let edges: Vec<u32> = set.iter().map(|s| s.0).collect();
+        self.way_lines(ops, edges)
+    }
+
+    /// T-3956: piece `edge`'s track running `dir` (0 a to b, 1 b to a) taken out of its double: the piece becomes
+    /// single track running the other track's way, set as the player's (`EdgeData::oneway`), its ends joined to that
+    /// track's side where they meet double track. Lines on the removed track take another way through their stops, as
+    /// a way change sends them (`way_lines`). The kept track is drawn on the piece's centre line between its ends.
+    pub(super) fn track_delete_plan(&mut self, edge: u32, dir: u8) -> Result<(Op, Vec<(u32, Option<Vec<u32>>)>), Issue> {
+        let net = &self.w.net;
+        let mut d = net.edge_data(edge).filter(|_| net.edge_ok(edge)).ok_or(Issue::NoSuchEdge { edge })?;
+        if d.tracks != 2 || d.crossover || dir > 1 {
+            return Err(Issue::Tracks { edge });
+        }
+        d.tracks = 1;
+        set_way(net, edge, &mut d, if dir == 0 { 2 } else { 1 });
+        self.way_lines(vec![Op::Edge { id: edge, data: Some(d) }], vec![edge])
+    }
+
+    /// The edit `ops` (way changes on `edges`) and the lines it moves, each with its new path (None: it has none).
+    #[allow(clippy::type_complexity)]
+    fn way_lines(&mut self, mut ops: Vec<Op>, mut edges: Vec<u32>) -> Result<(Op, Vec<(u32, Option<Vec<u32>>)>), Issue> {
+        let net = &self.w.net;
         let op = if ops.len() == 1 { ops.remove(0) } else { Op::Batch(ops) };
         let rail = |l: u32| net.line_ok(l) && net.line_bus.get(l as usize).map_or(true, |b| b.is_none()) && net.line_ferry.get(l as usize).map_or(true, |f| f.is_none());
         // lines whose return run goes round other one-way track may now go round this
-        let mut hit: Vec<u32> = (0..net.line_count() as u32).filter(|&l| rail(l) && net.line_path(l).iter().any(|&p| set.iter().any(|s| s.0 == path_edge(p)))).collect();
-        let mut edges: Vec<u32> = set.iter().map(|s| s.0).collect();
+        let mut hit: Vec<u32> = (0..net.line_count() as u32).filter(|&l| rail(l) && net.line_path(l).iter().any(|&p| edges.contains(&path_edge(p)))).collect();
         edges.sort_unstable();
         hit.extend(net.back_watch(&edges));
         hit.sort_unstable();
@@ -143,7 +167,14 @@ impl TrackApi {
 
     /// `oneway_plan` as the ops of one edit; `OneWayNoWay` names the first line with no other way.
     fn oneway_ops(&mut self, set: &[(u32, u8)]) -> Result<(Vec<Op>, usize), Issue> {
-        let (op, rows) = self.oneway_plan(set)?;
+        let plan = self.oneway_plan(set)?;
+        self.plan_ops(plan)
+    }
+
+    /// A way plan (`way_lines`) as the ops of one edit, refused with `OneWayNoWay` naming the first line it leaves
+    /// with no way.
+    #[allow(clippy::type_complexity)]
+    pub(super) fn plan_ops(&mut self, (op, rows): (Op, Vec<(u32, Option<Vec<u32>>)>)) -> Result<(Vec<Op>, usize), Issue> {
         let mut ops = vec![op];
         for (l, path) in &rows {
             let Some(path) = path else { return Err(Issue::OneWayNoWay { line: *l }) };
@@ -154,5 +185,19 @@ impl TrackApi {
             }
         }
         Ok((ops, rows.len()))
+    }
+}
+
+/// Single track `edge`'s data `d` set to run `dir` (`EdgeData::oneway`); the ends joined to a double's track move to
+/// the track that carries the set way (T-3137 C4).
+fn set_way(net: &crate::track::net::Network, edge: u32, d: &mut EdgeData, dir: u8) {
+    d.oneway = dir;
+    if dir == 1 || dir == 2 {
+        for end in 0..2u32 {
+            if net.join_applies(edge << 1 | end) {
+                let away = (dir == 1) == (end == 0);
+                d.join[end as usize] = crate::track::ways::join_for(away, net.right_hand);
+            }
+        }
     }
 }

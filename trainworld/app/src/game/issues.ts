@@ -92,7 +92,10 @@ const TEXT: Record<string, () => string> = {
 /** T-3094: one-way track a line cannot go round; `line` is the line's number */
 export function noWay(line: number): string {
   const w = world.peek();
-  return t("issues.oneWayNoWay", { line: (w && linesByNum(w).get(line)?.name) ?? "" });
+  // T-3956: a hidden twin (T-3333) is named as the line it runs for
+  const l = w ? linesByNum(w).get(line) : undefined;
+  const shown = l?.twinOf ? w!.save.lines.find((x) => x.id === l.twinOf) ?? l : l;
+  return t("issues.oneWayNoWay", { line: shown?.name ?? "" });
 }
 
 /** What a refused edit would have bought (T-1696): the money refusal names it. */

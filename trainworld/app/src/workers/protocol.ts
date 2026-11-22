@@ -107,6 +107,9 @@ export type EditOp =
   /** single track run one way (`dir` 1 a to b, 2 b to a) or both (0), the lines that ran against it taking another way in the same edit (T-3094); refused with "OneWayNoWay:<line>" */
   | { op: "oneWay"; edge: EdgeId; dir: 0 | 1 | 2 | 3 }
   | { op: "oneWays"; edges: EdgeId[]; dirs: (0 | 1 | 2 | 3)[] }
+  /** T-3956: one track of double track `edge` removed, the one running `dir` (0 a to b, 1 b to a); the piece is single
+   * track after, its lines rerouted, refused as "oneWay" is */
+  | { op: "deleteTrack"; edge: EdgeId; dir: 0 | 1 }
   /** T-3405: a speed limit on pieces of track, km/h, 0 for none; free */
   | { op: "pieceLimit"; edges: EdgeId[]; kmh: number }
   /** a station's platform; a `name` other than the one it shows renames it as `renameStation` does */
