@@ -105,7 +105,8 @@ use super::twin::Twin;
 /// bundles (`EdgeData::bundle`): count, then per bundle its pieces' count and per piece its edge index and slot, the
 /// ids renumbered 1 up in order. Written whenever the bundles are known, even with none; a save without it is from
 /// before bundles and finds them once on load (`legacy::find_bundles`).
-/// Level 40 (T-3953) writes the network as TWT7 (`MAGIC_TWT7`); the blocks above follow its body unchanged.
+/// Level 40 (T-3953) writes the network as TWT7 (`MAGIC_TWT7`); the blocks above follow its body unchanged. TWT7's
+/// own changes go by its body level (`BODY_LEVEL`), not this one.
 const MAGIC: &[u8; 4] = b"TWT4";
 /// TWT5 (T-125) is TWT4 byte for byte except that the metres are in the Lambert conformal world
 /// frame (`frame.rs`). TWT4 and older are always the legacy equirectangular frame, and a network
@@ -117,14 +118,17 @@ const MAGIC_TWT5: &[u8; 4] = b"TWT5";
 const MAGIC_TWT6: &[u8; 4] = b"TWT6";
 /// TWT7 (T-3953, track rework stage 3b, notes/T-3444-design/07-saves.md) is what this build writes, in every frame: the
 /// same 20 bytes as TWT6 (magic, origin), then its body level, the frame (`FrameKind`), the running side, and a body
-/// of nodes, stations naming their node, line sets, and bundles of tracks (`body`), then the lines and every trailing
-/// block as TWT6's. Until the rework's later stages each piece is one bundle, `LBN1` still groups pieces into quad,
+/// of nodes, stations naming their node, line sets, and bundles of tracks (`body`), then the lines as TWT6's but for
+/// each path entry's track slot and the line's kept return run (body level 2, `path_out`), and every trailing block as
+/// TWT6's. Until the rework's later stages each piece is one bundle, `LBN1` still groups pieces into quad,
 /// and a station is still its node. TWT4 to TWT6 are read as the old model (`read_old_body`) and written again as
 /// TWT7; the app keeps the old bytes (`old-model-<slot>`).
 const MAGIC_TWT7: &[u8; 4] = b"TWT7";
 /// T-3953: the layout of TWT7's body this build writes and reads up to, counted on its own (07-saves "The body
 /// level"). A higher one is a newer build's layout: the decoder reads nothing of it and says so (`NEWER_FORMAT`).
-pub const BODY_LEVEL: u32 = 1;
+/// Level 2 (T-3954): a line's path entries name their track's slot, and a line keeps its routed return run; level 1
+/// reads as before, its returns routed on load.
+pub const BODY_LEVEL: u32 = 2;
 
 /// T-3953: the network bytes are in the model from before the track rework (TWT4, TWT5, TWT6), which a load converts.
 pub fn is_old_model(bytes: &[u8]) -> bool {
@@ -238,6 +242,23 @@ fn file_tracks(tracks: u8, oneway: u8, right_hand: bool) -> Vec<(u8, Option<u8>)
     vec![(left, Some(1)), (right, Some(0))]
 }
 
+/// A line's path: its count, then per entry the piece as a delta from the last and its direction, and with `spans`
+/// (TWT7 body level 2, T-3954) the slot + 1 of the track it runs on (`compile::TrackSpan`, 0 on a piece no longer
+/// there).
+fn path_out(w: &mut W, net: &Network, path: &[u32], edge_id: &[u32], spans: bool) {
+    w.u(path.len() as u64);
+    let mut prev = 0i64;
+    for &p in path {
+        // T-2820: a broken line's deleted edge is written as none (`edge_id`'s u32::MAX)
+        let v = edge_id.get((p >> 1) as usize).copied().unwrap_or(u32::MAX) as i64;
+        w.i(((v - prev) << 1) | (p & 1) as i64);
+        prev = v;
+        if spans {
+            w.u(net.span_of(p).slot.map_or(0, |s| s as u64 + 1));
+        }
+    }
+}
+
 /// Encode the network's inputs, as TWT7.
 pub fn encode(net: &Network) -> Vec<u8> {
     encode_as(net, false)
@@ -288,13 +309,24 @@ fn encode_as(net: &Network, old: bool) -> Vec<u8> {
             w.i(v - prev);
             prev = v;
         }
-        w.u(d.path.len() as u64);
-        let mut prev = 0i64;
-        for &p in &d.path {
-            // T-2820: a broken line's deleted edge is written as none (`edge_id`'s u32::MAX)
-            let v = edge_id.get((p >> 1) as usize).copied().unwrap_or(u32::MAX) as i64;
-            w.i(((v - prev) << 1) | (p & 1) as i64);
-            prev = v;
+        path_out(&mut w, net, &d.path, &edge_id, !old);
+        // T-3954 (body level 2): the return run the line keeps, routed (`Network::line_back`): 0 none, else 1, its
+        // stops as the line's, its path as spans
+        if !old {
+            match &net.line_back[l as usize] {
+                None => w.u(0),
+                Some(b) => {
+                    w.u(1);
+                    w.u(b.stops.len() as u64);
+                    let mut prev = 0i64;
+                    for &s in &b.stops {
+                        let v = node_id.get(s as usize).copied().unwrap_or(u32::MAX) as i64;
+                        w.i(v - prev);
+                        prev = v;
+                    }
+                    path_out(&mut w, net, &b.path, &edge_id, true);
+                }
+            }
         }
     }
     // Optional trailing inputs: older TWT4 readers safely ignore this extension.
@@ -1070,6 +1102,8 @@ pub fn convert_frame(bytes: &[u8], to: FrameKind) -> Result<Vec<u8>, String> {
             out.line_symbol[id as usize] = net.line_symbol[l as usize].clone();
         }
     }
+    // T-3954: kept returns name the same ids
+    out.line_back = net.line_back.clone();
     out.next_line_number = net.next_line_number;
     out.links = net.links.clone();
     out.buildings = net.buildings.iter().map(|b| b.as_ref().map(|b| super::building::Building { name: b.name.clone(), corners: b.corners.iter().map(|p| { let (x, y) = at(p[0], p[1]); [x, y] }).collect() })).collect();
@@ -1113,7 +1147,10 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
         return Err("not a trainworld track save".into());
     }
     let mut r = R(bytes, 20);
-    let (mut net, n_nodes, n_edges) = if twt7 { read_body(bytes, &mut r, &mut unknown)? } else { read_old_body(bytes, &mut r, &mut unknown)? };
+    // TWT7's body level (0 for the old model)
+    let mut body = 0;
+    let (mut net, n_nodes, n_edges) = if twt7 { read_body(bytes, &mut r, &mut unknown, &mut body)? } else { read_old_body(bytes, &mut r, &mut unknown)? };
+    let spans = body >= 2;
     // T-3949: until `LBN1` says otherwise, a save from before bundles
     net.bundles_known = false;
     let n_lines = r.u()? as usize;
@@ -1135,16 +1172,23 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
             let s = prev as u32;
             stops.push(if (s as usize) < n_nodes { s } else { *dead_node.get_or_insert_with(|| net.alloc_node()) });
         }
-        let mut path = vec![];
-        let mut prev = 0i64;
-        for _ in 0..r.u()? {
-            let v = r.i()?;
-            prev += v >> 1;
-            let e = prev as u32;
-            let e = if (e as usize) < n_edges { e } else { *dead_edge.get_or_insert_with(|| net.alloc_edge()) };
-            path.push(e << 1 | (v & 1) as u32);
-        }
+        let path = path_in(&mut r, &mut net, n_edges, &mut dead_edge, spans, &mut unknown)?;
+        // T-3954: the return run the line keeps (body level 2)
+        let back = if spans && r.u()? == 1 {
+            let mut stops = vec![];
+            let mut prev = 0i64;
+            for _ in 0..r.u()? {
+                prev += r.i()?;
+                let s = prev as u32;
+                stops.push(if (s as usize) < n_nodes { s } else { *dead_node.get_or_insert_with(|| net.alloc_node()) });
+            }
+            let path = path_in(&mut r, &mut net, n_edges, &mut dead_edge, true, &mut unknown)?;
+            Some(super::net::RoutedBack { stops, path })
+        } else {
+            None
+        };
         net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour, stops, path, tph, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, twin: Default::default(), weekend: Default::default(), ones: vec![], only: vec![], fare_dist: false })).map_err(|e| format!("{e:?}"))?;
+        net.line_back[id as usize] = back;
     }
     net.next_line_number = n_lines as u32 + 1;
     if r.0.get(r.1..r.1 + 4) == Some(b"LUI1") {
@@ -1733,11 +1777,37 @@ fn read_old_body(bytes: &[u8], r: &mut R, unknown: &mut usize) -> Result<(Networ
 /// TWT7's body up to its lines (`body`). A field this build has no record for yet (a node's joins, a line set, a
 /// track's purpose or offset profile, ways or partners other than its piece's own, more than two tracks) is counted
 /// as unread, so the game refuses the save as newer rather than lose it.
-fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize) -> Result<(Network, usize, usize), String> {
+/// `path_out`'s path. A slot other than the one the piece's track running that way has (`compile::span_slot`) is
+/// a track this build cannot name yet, counted as unread.
+fn path_in(r: &mut R, net: &mut Network, n_edges: usize, dead_edge: &mut Option<u32>, spans: bool, unknown: &mut usize) -> Result<Vec<u32>, String> {
+    let mut path = vec![];
+    let mut prev = 0i64;
+    for _ in 0..r.u()? {
+        let v = r.i()?;
+        prev += v >> 1;
+        let e = prev as u32;
+        let live = (e as usize) < n_edges;
+        let e = if live { e } else { *dead_edge.get_or_insert_with(|| net.alloc_edge()) };
+        let p = e << 1 | (v & 1) as u32;
+        if spans {
+            let slot = r.u()?.checked_sub(1);
+            let want = if live { super::compile::span_slot(net.edge_tracks[e as usize], net.right_hand, (v & 1) as u8) } else { None };
+            if slot != want.map(|s| s as u64) {
+                *unknown += 1;
+            }
+        }
+        path.push(p);
+    }
+    Ok(path)
+}
+
+fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Result<(Network, usize, usize), String> {
     let f = |o: usize| f64::from_le_bytes(bytes[o..o + 8].try_into().unwrap());
-    if r.u()? > BODY_LEVEL as u64 {
+    let level = r.u()?;
+    if level > BODY_LEVEL as u64 {
         return Err(NEWER_FORMAT.into());
     }
+    *body = level as u32;
     let kind = FrameKind::from_u8(r.u()? as u8).ok_or("bad frame")?;
     let mut net = Network::new_in(kind, f(4), f(12), false);
     net.right_hand = r.u()? == 1;

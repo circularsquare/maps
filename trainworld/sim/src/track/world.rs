@@ -3,7 +3,7 @@
 //! derived from it, and the undo history.
 
 use super::capacity::ResKind;
-use super::net::{path_edge, weekend_headway, EdgeData, Extra, Issue, LineData, Network, NodeData, StationData, Weekend};
+use super::net::{path_edge, weekend_headway, EdgeData, Extra, Issue, LineData, Network, NodeData, RoutedBack, StationData, Weekend};
 use super::params::*;
 use super::service::{Service, ServiceDirty};
 use super::twin::Twin;
@@ -22,6 +22,8 @@ pub enum Op {
     Edge { id: u32, data: Option<EdgeData> },
     Station { node: u32, data: Option<StationData> },
     Line { id: u32, data: Option<LineData> },
+    /// T-3954: keep `back` as a line's routed return run (`Network::line_back`), or none.
+    Back { id: u32, back: Option<RoutedBack> },
     TrainCounts { id: u32, trains: Option<[u32; ROWS]>, tph: [f32; ROWS] },
     /// T-625: set a line's headways in seconds per level (`None`: counts set by hand) with the
     /// counts it starts from; the settle then keeps the counts to the headways.
@@ -332,6 +334,8 @@ impl TrackWorld {
         if !self.net.bundles_known {
             super::legacy::find_bundles(&mut self.net);
         }
+        // T-3954: a save from before kept returns (or a line that kept none) routes them once here
+        self.net.keep_backs();
         self.svc.update_all(&self.net);
         self.weekend_as_saved = self.net.rates_from_save && self.net.rest_solved;
         self.pace_in.clear();
@@ -2095,7 +2099,8 @@ impl TrackWorld {
         for &e in &der.edges {
             lines.extend_from_slice(self.net.lines_on_edge(e));
         }
-        lines.extend(self.net.back_lines());
+        lines.extend(self.net.back_watch(&der.edges));
+        lines.extend_from_slice(&t.backs);
         if !t.stations.is_empty() {
             for l in 0..self.net.line_count() as u32 {
                 if self.net.line_ok(l) && self.net.line_stops(l).iter().any(|s| t.stations.binary_search(s).is_ok()) {
@@ -2186,7 +2191,41 @@ impl TrackWorld {
                 inv = Op::Batch(vec![inv2, inv]);
             }
         }
+        // T-3954: the return runs the edit may have changed, routed again and kept in the same edit, so its undo puts
+        // back exactly the ones it took (an undo, a redo or a rollback restores them as they were and routes nothing)
+        let ops = if rerouted { self.back_ops(&t, &der) } else { vec![] };
+        if !ops.is_empty() {
+            if let Ok((inv2, t2, der2)) = self.apply_and_derive(Op::Batch(ops)) {
+                merge_derived(&mut t, &mut der, t2, der2);
+                inv = Op::Batch(vec![inv2, inv]);
+            }
+        }
         Ok((inv, t, der))
+    }
+
+    /// T-3954 (05-sim section 6): ops keeping each return run an edit may have changed (the lines it set, those on
+    /// track it touched or stopping at a station it touched, and `Network::back_watch`'s) as `back_to_keep` routes it
+    /// now. A return no edit near it touched stays as kept: new track elsewhere never moves it, as for forward paths.
+    fn back_ops(&self, t: &super::net::Touch, der: &super::net::Derived) -> Vec<Op> {
+        let net = &self.net;
+        let mut lines: Vec<u32> = t.lines.clone();
+        for &e in &der.edges {
+            lines.extend_from_slice(net.lines_on_edge(e));
+        }
+        lines.extend(net.back_watch(&der.edges));
+        if !t.stations.is_empty() {
+            lines.extend((0..net.line_count() as u32).filter(|&l| net.line_ok(l) && net.line_stops(l).iter().any(|s| t.stations.binary_search(s).is_ok())));
+        }
+        lines.sort_unstable();
+        lines.dedup();
+        lines
+            .into_iter()
+            .filter(|&l| net.line_ok(l))
+            .filter_map(|l| {
+                let back = net.back_to_keep(l);
+                (back != net.line_back[l as usize]).then_some(Op::Back { id: l, back })
+            })
+            .collect()
     }
 
     /// T-3333: ops keeping each line run on both pairs of quad track in step with its hidden twin
@@ -2288,6 +2327,8 @@ impl TrackWorld {
             }
         }
         self.net.right_hand = !self.net.right_hand;
+        // T-3954: every one-way track runs the other way, so every kept return is routed again (`reload`)
+        self.net.line_back.iter_mut().for_each(|b| *b = None);
         // junction capacity moves with the side: rates are settled again, not kept from the save
         self.net.rates_from_save = false;
         self.net.pace_from_save = false;
@@ -2342,7 +2383,7 @@ impl TrackWorld {
         let net = &self.net;
         let mut lines: Vec<u32> = der.ways.iter().flat_map(|&e| net.lines_on_edge(e).iter().copied()).collect();
         if !der.ways.is_empty() {
-            lines.extend(net.back_lines());
+            lines.extend(net.back_watch(&der.edges));
         }
         let turned: Vec<u32> = (0..net.line_count() as u32)
             .filter(|&l| net.line_ok(l) && net.line_broken[l as usize] && {
@@ -2410,7 +2451,17 @@ impl TrackWorld {
             Op::Node { id, data } => Op::Node { id, data: n.set_node(id, data)? },
             Op::Edge { id, data } => Op::Edge { id, data: n.set_edge(id, data)? },
             Op::Station { node, data } => Op::Station { node, data: n.set_station(node, data)? },
-            Op::Line { id, data } => Op::Line { id, data: n.set_line(id, data)? },
+            Op::Line { id, data } => {
+                // T-3954: a return run the line kept goes back with it
+                let kept = n.line_back.get(id as usize).cloned().flatten();
+                let old = n.set_line(id, data)?;
+                if kept.is_some() && n.line_back.get(id as usize).cloned().flatten() != kept {
+                    Op::Batch(vec![Op::Line { id, data: old }, Op::Back { id, back: kept }])
+                } else {
+                    Op::Line { id, data: old }
+                }
+            }
+            Op::Back { id, back } => Op::Back { id, back: n.set_back(id, back)? },
             Op::TrainCounts { id, trains, tph } => {
                 let old = n.line_data(id).ok_or(Issue::NoSuchLine { line: id })?;
                 n.set_tph(id, tph)?;
@@ -2471,6 +2522,10 @@ impl TrackWorld {
                     let mut d = self.net.line_data(l).unwrap();
                     if let Some(path) = self.net.route(&d.stops, &d.ones).filter(|p| self.net.turn_count(&d.stops, p) <= turns && self.net.route_runs(l, &d.stops, p)) {
                         d.path = path;
+                        // T-3954: the kept return the new path clears goes back after the line (`inv` is reversed)
+                        if let Some(kept) = self.net.line_back[l as usize].clone() {
+                            inv.push(Op::Back { id: l, back: Some(kept) });
+                        }
                         let old = self.net.set_line(l, Some(d))?;
                         inv.push(Op::Line { id: l, data: old });
                     }
@@ -2569,7 +2624,7 @@ impl TrackWorld {
 /// Two problems are the same one, ignoring where exactly a moved crossing now is.
 /// What a second batch inside one edit touched and derived, put with the first's.
 fn merge_derived(t: &mut super::net::Touch, der: &mut super::net::Derived, t2: super::net::Touch, der2: super::net::Derived) {
-    for (v, w) in [(&mut t.nodes, t2.nodes), (&mut t.edges, t2.edges), (&mut t.stations, t2.stations), (&mut t.lines, t2.lines), (&mut t.schedules, t2.schedules), (&mut t.weekend, t2.weekend), (&mut der.edges, der2.edges), (&mut der.nodes, der2.nodes), (&mut der.ways, der2.ways)] {
+    for (v, w) in [(&mut t.nodes, t2.nodes), (&mut t.edges, t2.edges), (&mut t.stations, t2.stations), (&mut t.lines, t2.lines), (&mut t.schedules, t2.schedules), (&mut t.weekend, t2.weekend), (&mut t.backs, t2.backs), (&mut der.edges, der2.edges), (&mut der.nodes, der2.nodes), (&mut der.ways, der2.ways)] {
         v.extend(w);
         v.sort_unstable();
         v.dedup();

@@ -357,6 +357,98 @@ fn t3137_hand_made_flyover_runs_one_way_with_no_badge() {
     assert!(back.iter().any(|&p| north.contains(&path_edge(p))) && !net.line_path(l).iter().any(|&p| north.contains(&path_edge(p))));
 }
 
+/// T-3954: the return run by partner lookup is today's path run backward wherever that runs: on every piece of
+/// double, two-way single and one-way single track, either running side, an entry's partner entry is `p ^ 1` exactly
+/// where both run, and none otherwise; and each entry's span names the slot the save writes.
+#[test]
+fn t3954_partner_is_reverse() {
+    for right_hand in [true, false] {
+        for oneway in [0, 1, 2] {
+            let a = network(right_hand, oneway);
+            let net = &a.w.net;
+            for e in (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e)) {
+                for dir in 0..2 {
+                    let p = e << 1 | dir;
+                    assert_eq!(net.partner_entry(p), (net.dir_ok(p) && net.dir_ok(p ^ 1)).then_some(p ^ 1), "entry {p}");
+                    let s = net.span_of(p);
+                    assert_eq!((s.piece, s.dir as u32, s.entry_of()), (e, dir, p));
+                    // the slot of the track running that way, from the left looking a to b
+                    let t = net.piece_tracks(e).find(|&t| net.track(t).way & if dir == 0 { WAY_AB } else { WAY_BA } != 0);
+                    if let (Some(t), 2) = (t, net.edge_tracks[e as usize]) {
+                        assert_eq!(s.slot, Some((net.track(t).off > 0.0) as u8 ^ 1), "the left track is slot 0");
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// T-3954: a line whose return goes round one-way track keeps the route it found (`line_back`): an edit elsewhere
+/// leaves it and no longer rebuilds the line; an edit of a piece it runs over routes it again in the same edit,
+/// whose undo puts back the kept one exactly; the save carries it.
+#[test]
+fn t3954_kept_return_stays_until_its_track_is_touched() {
+    let mut a = api(true);
+    a.set_design_speed(80.0);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(8000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(free(3500.0, 1500.0), free(6000.0, 3500.0)), &[], 2, false), 0, "{}", a.issues());
+    let j3 = node_near(&a, 3500.0, 1500.0);
+    assert_eq!(a.add_route(&ends(on_edge(&a, 1000.0, 0.0), at_node(&a, j3)), &[], 1, false), 0, "{}", a.issues());
+    let north: Vec<u32> = singles(&a);
+    let j = node_near(&a, 1000.0, 0.0);
+    a.set_route_ramp(true);
+    let r = a.add_route(&ends(at_node(&a, j), at_node(&a, j3)), &[2000.0, -300.0, 0.0, 0.0, 2800.0, 300.0, 0.0, 0.0], 1, false);
+    a.set_route_ramp(false);
+    assert_eq!(r, 0, "{}", a.issues());
+    stations_at_ends(&mut a);
+    let (w, b) = (node_near(&a, 0.0, 0.0), node_near(&a, 6000.0, 3500.0));
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[w, b], 4, 2, 0, 30.0, 180.0, 0, 0, "F".into()), 0, "{}", a.issues());
+    let kept = a.w.net.line_back[l as usize].clone().expect("a routed return is kept");
+    let fresh = a.w.net.back_run_of(a.w.net.line_stops(l), a.w.net.line_path(l), &[]).unwrap();
+    assert_eq!((kept.stops.clone(), kept.path.clone()), fresh);
+    assert!(kept.path.iter().any(|&p| north.contains(&path_edge(p))));
+    assert_eq!(a.w.net.kept_back(l), Some(&kept), "it runs");
+    // far track: the kept return stays, and the line is no longer one an edit rebuilds whatever it touches
+    let before: Vec<u32> = (0..a.w.net.edge_count() as u32).collect();
+    assert_eq!(a.add_route(&ends(free(0.0, -5000.0), free(3000.0, -5000.0)), &[], 2, false), 0, "{}", a.issues());
+    let new: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|e| !before.contains(e) && a.w.net.edge_ok(*e)).collect();
+    assert_eq!(a.w.net.line_back[l as usize].as_ref(), Some(&kept));
+    assert!(!a.w.net.back_watch(&new).contains(&l));
+    assert!(a.w.net.back_watch(&north).contains(&l), "a piece under its return watches it");
+    // the save carries it: decoded as written, before any load routes one
+    let bytes = a.save();
+    let decoded = crate::track::save::decode(&bytes).unwrap();
+    assert_eq!(decoded.line_back[l as usize].as_ref(), Some(&kept));
+    let mut c = api(true);
+    assert!(c.load(&bytes));
+    assert_eq!(c.w.net.line_back[l as usize].as_ref(), Some(&kept));
+    assert_eq!(c.save(), bytes);
+    // a station split into the north leg: the return is routed again in the edit, over the leg's two parts; the
+    // undo puts the kept one back
+    let leg = *north.iter().find(|&&e| kept.path.iter().any(|&p| path_edge(p) == e)).unwrap();
+    let path = a.w.net.line_path(l).to_vec();
+    // a split of that leg sketched (no edit's re-route): the kept return no longer runs, so it counts for nothing
+    // and the return is worked out meanwhile; the line is never read as broken
+    let (node, new_edge) = (a.w.net.alloc_node(), a.w.net.alloc_edge());
+    let s = a.w.net.edge_len[leg as usize] / 2.0;
+    let inv = a.w.sketch(Op::Split { edge: leg, s, node, new_edge }, false).unwrap();
+    assert!(a.w.net.line_back[l as usize].is_some() && a.w.net.kept_back(l).is_none());
+    assert!(!a.w.net.line_broken[l as usize] && a.w.net.back_run(l).is_some());
+    a.w.unsketch(inv);
+    assert_eq!(a.w.net.kept_back(l), Some(&kept));
+    let (x, y, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(leg), a.w.net.edge_len[leg as usize] / 2.0);
+    assert_eq!(a.add_station(2, leg, x, y, 200, "N".into()), 0, "{}", a.issues());
+    let now = a.w.net.line_back[l as usize].clone().expect("still routed round");
+    assert_ne!(now, kept, "routed again in the edit");
+    assert_eq!(now.path.len(), kept.path.len() + 1);
+    assert_eq!(Some(now), a.w.net.back_to_keep(l));
+    a.undo();
+    assert_eq!(a.w.net.line_path(l), &path[..]);
+    assert_eq!(a.w.net.line_back[l as usize].as_ref(), Some(&kept), "the undo puts back the kept return");
+    assert!(!a.w.net.line_broken[l as usize]);
+}
+
 /// A single-track branch to a station (a terminus) runs both ways though joined to one track, and
 /// its trains back cross the other track: the badge stays. A stub to open ground runs one way.
 #[test]

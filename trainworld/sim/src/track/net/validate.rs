@@ -194,12 +194,31 @@ impl Network {
         if let Some(r) = self.line_ferry.get(l as usize).and_then(|f| f.as_ref()) {
             return super::ferry::check(self, l, self.line_stops(l), r).map(|_| vec![]);
         }
-        self.check_route(l, self.line_stops(l), self.line_path(l), self.line_runs_once(l))
+        self.check_route_back(l, self.line_stops(l), self.line_path(l), self.line_runs_once(l), self.kept_back(l))
+    }
+
+    /// T-3954: the return run line `l` keeps (`line_back`), while it still runs: one an edit broke counts for nothing
+    /// (the line's return is then worked out, as before it was kept) until `TrackWorld::back_ops` replaces it.
+    pub fn kept_back(&self, l: u32) -> Option<&RoutedBack> {
+        self.line_back.get(l as usize).and_then(|b| b.as_ref()).filter(|b| self.kept_back_runs(b))
+    }
+
+    /// T-3954: a kept return run (`line_back`) still runs: every entry on live track its way, each into the next by a
+    /// move or turn its node holds.
+    fn kept_back_runs(&self, b: &RoutedBack) -> bool {
+        !b.path.is_empty()
+            && b.path.iter().all(|&p| self.edge_ok(path_edge(p)) && self.dir_ok(p))
+            && b.path.windows(2).all(|w| self.path_nodes(w[0]).1 == self.path_nodes(w[1]).0 && (self.move_ok(w[0], w[1]) || self.turn_ok(w[0], w[1])))
     }
 
     /// `check_line` for a rail line's stops and path not yet on a line (`once`: it runs its path once
     /// round, one way); `l` names the line in the issue (T-3333: a twin is checked before it is made).
     pub fn check_route(&self, l: u32, stops: &[u32], path: &[u32], once: bool) -> Result<Vec<u32>, Issue> {
+        self.check_route_back(l, stops, path, once, None)
+    }
+
+    /// `check_route` with the return run the line keeps (`kept`), checked as it is rather than worked out.
+    fn check_route_back(&self, l: u32, stops: &[u32], path: &[u32], once: bool, kept: Option<&RoutedBack>) -> Result<Vec<u32>, Issue> {
         if stops.len() < 2 && path.is_empty() {
             if stops.iter().all(|&s| self.node_ok(s) && self.node_platform[s as usize] > 0) { return Ok(stops.to_vec()); }
             return Err(Issue::LineStops { line: l });
@@ -249,7 +268,11 @@ impl Network {
         // the return run goes round one-way track when the path back is against it (T-3094), and each
         // run stops at the platform on its own track (T-3348)
         let back = if once { None } else {
-            match self.back_run_of(stops, path, ones) {
+            let b = match kept {
+                Some(k) => Some((k.stops.clone(), k.path.clone())),
+                None => self.back_run_of(stops, path, ones),
+            };
+            match b {
                 Some(b) => Some(b),
                 None => return Err(Issue::NoWayBack { line: l }),
             }

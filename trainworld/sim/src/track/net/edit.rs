@@ -307,6 +307,10 @@ impl Network {
                 }
                 self.claim_line(id);
                 let i = id as usize;
+                // T-3954: a kept return run goes with the plan it was routed for (`Op::Line`'s inverse keeps it)
+                if old.as_ref().map_or(true, |o| o.stops != d.stops || o.path != d.path || o.ones != d.ones || d.bus.is_some() || d.ferry.is_some()) {
+                    self.line_back[i] = None;
+                }
                 let built = d.bus.as_ref().map(|r| r.built).or(d.ferry.as_ref().map(|r| r.built)).unwrap_or(true);
                 self.line_day[i] = self.day_for(built, d.day, old.as_ref().map_or(0, |o| o.day));
                 self.line_alive[i] = true;
@@ -350,6 +354,7 @@ impl Network {
                 self.line_hand[i] = false;
                 self.line_ones[i].clear();
                 self.line_only[i].clear();
+                self.line_back[i] = None;
                 self.line_one_way[i] = false;
                 self.line_limit[i] = 0;
                 self.line_fare_dist[i] = false;
@@ -371,6 +376,18 @@ impl Network {
         }
         self.touch.lines.push(id);
         self.touch.paths_changed = true;
+        Ok(old)
+    }
+
+    /// T-3954: keep `back` as line `id`'s routed return run (`line_back`); the one it had.
+    pub fn set_back(&mut self, id: u32, back: Option<RoutedBack>) -> Result<Option<RoutedBack>, Issue> {
+        if !self.line_ok(id) {
+            return Err(Issue::NoSuchLine { line: id });
+        }
+        let old = std::mem::replace(&mut self.line_back[id as usize], back);
+        if old != self.line_back[id as usize] {
+            self.touch.backs.push(id);
+        }
         Ok(old)
     }
 

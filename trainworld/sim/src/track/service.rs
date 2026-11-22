@@ -746,7 +746,9 @@ fn build_run(net: &Network, l: u32, on: &Served, rev: bool, train_len: f64, dwel
     let mut run = Run { tram: net.line_tram(l), ..Default::default() };
     // T-3348: each run's own stop nodes, run 1's in its order
     let stops = if rev {
-        let (stops, segs) = net.back_run_of(on.stops, path, net.line_ones(l))?;
+        // T-3954: the whole plan's return is the line's own (kept where routed); a part of it is worked out
+        let whole = on.stops == net.line_stops(l) && path == net.line_path(l);
+        let (stops, segs) = if whole { net.back_run(l)? } else { net.back_run_of(on.stops, path, net.line_ones(l))? };
         run.segs = segs;
         stops
     } else {

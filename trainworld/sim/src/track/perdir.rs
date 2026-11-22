@@ -6,7 +6,7 @@
 
 use std::f64::consts::PI;
 
-use super::net::{match_stops, path_dir, path_edge, Network};
+use super::net::{match_stops, path_dir, path_edge, Network, RoutedBack};
 
 /// Riders change on foot between stations up to this far apart (demand `Params::xfer_walk_m`),
 /// ground m: how far a run's own platform may be from the stop's when the two are no complex.
@@ -398,28 +398,52 @@ impl Network {
         self.way_stops(stops, path, ones).map_or_else(|| stops.to_vec(), |w| w.0)
     }
 
-    /// Run 1's stop nodes in its own order and its path (T-3094, T-3348): the forward path run
-    /// backward where every way allows it and it passes them in order; else the route through them;
-    /// failing that, the route through the line's own stops reversed. None when there is no way back.
+    /// Run 1's stop nodes in its own order and its path (T-3094, T-3348): the partner lookup
+    /// (`partner_back`) where it holds; else the route through them; failing that, the route through
+    /// the line's own stops reversed. None when there is no way back. Worked out afresh each call; a
+    /// line's own return is `back_run`.
     pub fn back_run_of(&self, stops: &[u32], path: &[u32], ones: &[(u32, u8)]) -> Option<(Vec<u32>, Vec<u32>)> {
-        let rs: Vec<u32> = stops.iter().rev().copied().collect();
+        match self.partner_back(stops, path, ones) {
+            Ok(b) => Some(b),
+            Err(own) => self.routed_back(stops, path, ones, own),
+        }
+    }
+
+    /// Run 1's own stop nodes in its order: run 1's `way_stops`, reversed.
+    fn back_own(&self, stops: &[u32], path: &[u32], ones: &[(u32, u8)]) -> Vec<u32> {
         let mut own = self.way_stops(stops, path, ones).map_or_else(|| stops.to_vec(), |w| w.1);
         own.reverse();
-        let back: Vec<u32> = path.iter().rev().map(|p| p ^ 1).collect();
+        own
+    }
+
+    /// T-3954 (05-sim section 6): the return run as a lookup, no search: the forward path mapped entry by entry,
+    /// backward, onto each track's partner (`partner_entry`), where every entry has one and the result stops at run
+    /// 1's own stops in order. Else (Err) those stops, for `routed_back`.
+    pub fn partner_back(&self, stops: &[u32], path: &[u32], ones: &[(u32, u8)]) -> Result<(Vec<u32>, Vec<u32>), Vec<u32>> {
+        let rs: Vec<u32> = stops.iter().rev().copied().collect();
+        let own = self.back_own(stops, path, ones);
+        let back: Option<Vec<u32>> = path.iter().rev().map(|&p| self.partner_entry(p)).collect();
         // T-3651: a one-way station off the forward path is the way back's to stop at, so the forward
         // path run backward (the same track) will not do
         let legs = self.legs(stops, ones);
         let legs_on = stops.iter().zip(&legs).all(|(&s, &l)| !l || self.path_serves(path, s, ones));
         // (an empty path has no stops to move, so `own == rs`)
-        if legs_on && back.iter().all(|&p| self.dir_ok(p)) {
+        if let Some(back) = back.filter(|_| legs_on) {
             let fits = own == rs || {
                 let nodes: Vec<u32> = std::iter::once(self.path_nodes(back[0]).0).chain(back.iter().map(|&p| self.path_nodes(p).1)).collect();
                 self.match_run(&nodes, &own, &self.stop_reversals(&back), ones, &back).is_some()
             };
             if fits {
-                return Some((own, back));
+                return Ok((own, back));
             }
         }
+        Err(own)
+    }
+
+    /// The return run routed through the network where the partner lookup fails (`own`: run 1's stops in its order):
+    /// the route through them, else through the line's own stops reversed.
+    fn routed_back(&self, stops: &[u32], path: &[u32], ones: &[(u32, u8)], own: Vec<u32>) -> Option<(Vec<u32>, Vec<u32>)> {
+        let rs: Vec<u32> = stops.iter().rev().copied().collect();
         // T-3889: a tram line's, or a stretch of one on tram track
         let tram = self.stops_tram(stops) || self.path_tram(path);
         if let Ok(p) = self.route_hops_t(&own, ones, tram) {
@@ -433,8 +457,32 @@ impl Network {
         None
     }
 
-    /// `back_run_of` for line `l`.
+    /// T-3954: what line `l`'s return run is to keep (`line_back`): its routed return where the partner lookup fails
+    /// and a route is found, else None (the lookup, which needs no keeping, or no way back, looked for again later).
+    pub fn back_to_keep(&self, l: u32) -> Option<RoutedBack> {
+        let (stops, path, ones) = (self.line_stops(l), self.line_path(l), self.line_ones(l));
+        if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) || path.is_empty() || self.runs_once(l, stops, path) {
+            return None;
+        }
+        let own = self.partner_back(stops, path, ones).err()?;
+        self.routed_back(stops, path, ones, own).map(|(stops, path)| RoutedBack { stops, path })
+    }
+
+    /// T-3954: every rail line that keeps no return run routes its own where it needs one (`back_to_keep`), with no
+    /// undo: on a load (a save from before kept returns), and where everything is derived again.
+    pub fn keep_backs(&mut self) {
+        for l in 0..self.line_count() as u32 {
+            if self.line_back[l as usize].is_none() {
+                self.line_back[l as usize] = self.back_to_keep(l);
+            }
+        }
+    }
+
+    /// Line `l`'s return run: the one it keeps while that runs (`kept_back`), else worked out (`back_run_of`).
     pub fn back_run(&self, l: u32) -> Option<(Vec<u32>, Vec<u32>)> {
+        if let Some(b) = self.kept_back(l) {
+            return Some((b.stops.clone(), b.path.clone()));
+        }
         self.back_run_of(self.line_stops(l), self.line_path(l), self.line_ones(l))
     }
 }

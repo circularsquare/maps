@@ -6,9 +6,10 @@
 //! keys and crossing tests, the flat-junction badge and the train guard all read it, so they agree by construction
 //! (as since T-3137).
 //!
-//! Stations are still nodes, and line paths still name a piece and a direction (`edge << 1 | dir`, with
-//! `path_edge`, `path_dir`). A piece holds at most one track each way until paths are track spans (stage 3c), so
-//! `track_of` maps an entry to its track; the port masks of `moves_after` are the same view of the move list.
+//! Stations are still nodes, and line paths in memory name a piece and a direction (`edge << 1 | dir`, with
+//! `path_edge`, `path_dir`); the save names each entry's track too (`TrackSpan`, stage 3c). A piece holds at most one
+//! track each way, so `track_of` maps an entry to its track and `span_of` to its span; the port masks of
+//! `moves_after` are the same view of the move list. A piece of more tracks needs paths held as spans in memory too.
 //!
 //! **Ids.** A piece's tracks take a block of ids (at least two) the first time it is compiled, kept with the piece's
 //! id while the piece lives, dies and comes back (an undo), and replaced only when the piece needs more tracks than
@@ -114,6 +115,35 @@ fn layout(n: usize, single: u8, right_hand: bool) -> Vec<(u8, f32, Option<usize>
     slots.iter().map(|&(way, off, s)| (way, off, Some(at[if odd_last(s) { s } else { s ^ 1 }]))).collect()
 }
 
+/// T-3954: a stretch of a line's path in authored terms, as the save names it: the piece (one bundle per piece until
+/// stations stop splitting track, stage 4a), the slot of its track from the left looking a to b (TWT7's order of a
+/// bundle's tracks; None on a piece no longer there, a broken line's), and the direction. In memory paths stay
+/// derived entries (`edge << 1 | dir`), which every consumer reads; `Network::span_of` and `entry_of` are the one
+/// crossing between the two, exact while a piece has at most one track each way.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TrackSpan {
+    pub piece: u32,
+    pub slot: Option<u8>,
+    pub dir: u8,
+}
+
+impl TrackSpan {
+    pub fn entry_of(&self) -> u32 {
+        self.piece << 1 | self.dir as u32
+    }
+}
+
+/// The slot (TWT7's order, from the left looking a to b) of the track running `dir` on a piece of `tracks` tracks:
+/// single track's one track whichever way it runs, double track's right one carrying a to b with right-hand running
+/// (as `layout` lays them). None for any other count, which no piece has yet.
+pub fn span_slot(tracks: u8, right_hand: bool, dir: u8) -> Option<u8> {
+    match tracks {
+        1 => Some(0),
+        2 => Some(((dir == 0) == right_hand) as u8),
+        _ => None,
+    }
+}
+
 /// The ends set in a bit mask of `Ports` indices, ascending.
 pub fn ends_in(mask: u8) -> impl Iterator<Item = usize> {
     (0..MAX_PORTS).filter(move |&k| mask >> k & 1 != 0)
@@ -147,6 +177,22 @@ impl Network {
     pub fn track_of(&self, p: u32) -> Option<TrackId> {
         let want = if path_dir(p) == 0 { WAY_AB } else { WAY_BA };
         self.piece_tracks(path_edge(p)).find(|&t| self.dg.tracks[t.0 as usize].way & want != 0)
+    }
+
+    /// T-3954 (05-sim section 6): the entry a return run takes for path entry `p` run backward: its track's partner,
+    /// the other way. None where the track has no partner (a one-way single) or the partner does not run that way.
+    /// On today's pieces it is `p ^ 1` exactly where that entry runs (`partner_is_reverse` in the tests).
+    pub fn partner_entry(&self, p: u32) -> Option<u32> {
+        let partner = self.track(self.track_of(p)?).partner?;
+        let q = self.track(partner).piece << 1 | (1 - path_dir(p));
+        (self.track_of(q) == Some(partner)).then_some(q)
+    }
+
+    /// T-3954: a path entry as a span of the track it runs on, as the save names it (`TrackSpan`).
+    pub fn span_of(&self, p: u32) -> TrackSpan {
+        let e = path_edge(p);
+        let slot = if self.edge_ok(e) { span_slot(self.edge_tracks[e as usize], self.right_hand, path_dir(p) as u8) } else { None };
+        TrackSpan { piece: e, slot, dir: path_dir(p) as u8 }
     }
 
     /// Piece `e`'s tracks again (an edit touched it, or the way of its single track changed). Its ids stay where its

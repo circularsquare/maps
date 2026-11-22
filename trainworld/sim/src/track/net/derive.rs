@@ -5,7 +5,7 @@ use super::*;
 impl Network {
     pub fn take_touch(&mut self) -> Touch {
         let mut t = std::mem::take(&mut self.touch);
-        for v in [&mut t.nodes, &mut t.edges, &mut t.stations, &mut t.lines, &mut t.schedules, &mut t.weekend] {
+        for v in [&mut t.nodes, &mut t.edges, &mut t.stations, &mut t.lines, &mut t.schedules, &mut t.weekend, &mut t.backs] {
             v.sort_unstable();
             v.dedup();
         }
@@ -149,6 +149,7 @@ impl Network {
         edges.dedup();
         // Broken flags of lines through touched edges and of touched lines.
         let mut lines: Vec<u32> = t.lines.clone();
+        lines.extend_from_slice(&t.backs);
         for &e in &edges {
             lines.extend_from_slice(self.lines_on_edge(e));
         }
@@ -159,7 +160,7 @@ impl Network {
                 }
             }
         }
-        lines.extend(self.back_lines());
+        lines.extend(self.back_watch(&edges));
         lines.sort_unstable();
         lines.dedup();
         for l in lines {

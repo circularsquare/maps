@@ -107,6 +107,7 @@ impl Network {
             line_hand: vec![],
             line_ones: vec![],
             line_only: vec![],
+            line_back: vec![],
             line_one_way: vec![],
             line_limit: vec![],
             line_fare_dist: vec![],
@@ -444,6 +445,7 @@ impl Network {
         self.line_hand.push(false);
         self.line_ones.push(vec![]);
         self.line_only.push(vec![]);
+        self.line_back.push(None);
         self.line_one_way.push(false);
         self.line_limit.push(0);
         self.line_fare_dist.push(false);

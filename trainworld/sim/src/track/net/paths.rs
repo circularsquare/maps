@@ -78,7 +78,7 @@ impl Network {
     /// leg (T-3422): they must be constructed for it to run, as its path's are.
     pub fn back_only_edges(&self, l: u32) -> Vec<u32> {
         let path = self.line_path(l);
-        if self.line_runs_once(l) || path.iter().all(|&p| self.dir_ok(p ^ 1)) {
+        if self.line_runs_once(l) || path.iter().all(|&p| self.partner_entry(p).is_some()) {
             return vec![];
         }
         let Some(back) = self.back_path(l) else { return vec![] };
@@ -147,29 +147,38 @@ impl Network {
         self.back_run_of(stops, path, ones).map(|r| r.1)
     }
 
+    /// Line `l`'s return path (`back_run`: the one it keeps, else worked out).
     pub fn back_path(&self, l: u32) -> Option<Vec<u32>> {
-        self.back_path_of(self.line_stops(l), self.line_path(l), self.line_ones(l))
+        self.back_run(l).map(|r| r.1)
     }
 
-    /// Rail lines whose return run takes a way of its own, round one-way track: their tracks are not
-    /// all on `lines_on_edge`, so an edit rebuilds them whatever it touches.
-    pub fn back_lines(&self) -> Vec<u32> {
-        // T-3348: a run may stop at a station beside a stop whose platform is not on its way, which
-        // may leave the path, and an edit anywhere near may add or take one
-        let beside = |l: u32| self.line_stops(l).iter().any(|&s| self.node_ok(s) && self.way_limited(s));
-        if !(0..self.edge_count() as u32).any(|e| self.one_way_single(e)) && !self.node_one.iter().any(|&o| o != 0) {
-            return vec![];
-        }
+    /// T-3954: the rail lines an edit of the pieces `edges` (sorted) may change the return run of, beyond the lines
+    /// whose own path runs over them: those keeping a routed return over one of them (`line_back`); those whose
+    /// return has no partner somewhere and keeps none (no way back was found, or a loop run one way by its track:
+    /// track built anywhere may give them one, T-3835), looked for again after every edit; and those stopping beside
+    /// a one-way platform (`way_beside`).
+    pub fn back_watch(&self, edges: &[u32]) -> Vec<u32> {
+        let over = |l: u32| self.line_back[l as usize].as_ref().is_some_and(|b| b.path.iter().any(|&p| edges.binary_search(&path_edge(p)).is_ok()));
+        let any_one_way = (0..self.edge_count() as u32).any(|e| self.one_way_single(e)) || self.node_one.iter().any(|&o| o != 0);
         (0..self.line_count() as u32)
             .filter(|&l| {
                 self.line_ok(l)
                     && self.line_bus.get(l as usize).map_or(true, |b| b.is_none())
                     && self.line_ferry.get(l as usize).map_or(true, |f| f.is_none())
-                    && (self.line_path(l).iter().any(|&p| !self.dir_ok(p ^ 1)) || beside(l))
-                    // (a loop run one way by its track stays: track built anywhere may give it a way back, T-3835)
-                    && !(self.set_once(l, self.line_stops(l), self.line_path(l)) && self.stretch_set_once(l))
+                    && (over(l)
+                        || (any_one_way
+                            && ((self.line_back[l as usize].is_none() && self.line_path(l).iter().any(|&p| self.partner_entry(p).is_none())) || self.way_beside(l))
+                            // (a loop set to run one way needs no return)
+                            && !(self.set_once(l, self.line_stops(l), self.line_path(l)) && self.stretch_set_once(l))))
             })
             .collect()
+    }
+
+    /// T-3348: line `l` stops at a station whose platform serves one way, so a run may stop at a station beside it
+    /// (`way_stops`, by distance, worked out on every edit until stops store their picks, stage 4), and an edit anywhere
+    /// near may add or take one: such a line's runs are rebuilt after every edit.
+    pub fn way_beside(&self, l: u32) -> bool {
+        self.line_stops(l).iter().any(|&s| self.node_ok(s) && self.way_limited(s))
     }
 
     /// T-3474: `line_runs_once` for the part of the plan its trains run: a loop's built arc runs

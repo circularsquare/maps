@@ -108,11 +108,13 @@ impl TrackApi {
         let rail = |l: u32| net.line_ok(l) && net.line_bus.get(l as usize).map_or(true, |b| b.is_none()) && net.line_ferry.get(l as usize).map_or(true, |f| f.is_none());
         // lines whose return run goes round other one-way track may now go round this
         let mut hit: Vec<u32> = (0..net.line_count() as u32).filter(|&l| rail(l) && net.line_path(l).iter().any(|&p| set.iter().any(|s| s.0 == path_edge(p)))).collect();
-        hit.extend(net.back_lines());
+        let mut edges: Vec<u32> = set.iter().map(|s| s.0).collect();
+        edges.sort_unstable();
+        hit.extend(net.back_watch(&edges));
         hit.sort_unstable();
         hit.dedup();
         let lines: Vec<(u32, Vec<u32>, Vec<u32>, bool, Vec<(u32, u8)>)> = hit.iter().map(|&l| (l, net.line_stops(l).to_vec(), net.line_path(l).to_vec(), net.line_runs_once(l), net.line_ones(l).to_vec())).collect();
-        let was: Vec<Option<Vec<u32>>> = lines.iter().map(|x| net.back_path_of(&x.1, &x.2, &x.4)).collect();
+        let was: Vec<Option<Vec<u32>>> = lines.iter().map(|x| net.back_path(x.0)).collect();
         // T-3647: a line already broken loses nothing here, so it never refuses the edit (it was refusing every
         // switch in the game, the one that would mend it included); it runs again if the edit gives it a way
         let broken: Vec<bool> = lines.iter().map(|x| net.line_broken.get(x.0 as usize).copied().unwrap_or(false)).collect();

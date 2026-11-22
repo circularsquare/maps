@@ -344,7 +344,7 @@ fn a_partly_built_one_way_stretch_never_returns_over_unbuilt_track() {
 }
 
 #[test]
-fn a_partly_built_one_way_loop_arc_is_one_of_back_lines() {
+fn a_partly_built_one_way_loop_arc_is_watched_for_its_way_back() {
     let (mut w, ns) = ring_fixture();
     for e in 0..w.net.edge_count() as u32 {
         let mut d = w.net.edge_data(e).unwrap();
@@ -363,7 +363,8 @@ fn a_partly_built_one_way_loop_arc_is_one_of_back_lines() {
     assert!(w.net.line_runs_once(l) && !w.net.stretch_runs_once(l));
     let ls = &w.svc.lines[l as usize];
     assert_eq!(ls.stops, ns[..2].to_vec());
-    assert!(w.net.back_lines().contains(&l), "its way back takes track off its path");
+    // T-3954: its stretch's return is worked out (no kept return for a loop run one way), so any edit looks again
+    assert!(w.net.back_watch(&[]).contains(&l), "its way back takes track off its path");
     assert!(!ls.one_way && ls.runs[1].segs.len() >= 2);
 }
 

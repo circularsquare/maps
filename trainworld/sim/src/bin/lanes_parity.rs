@@ -325,6 +325,11 @@ fn main() {
     let (fp, times) = fingerprint(&a);
     std::fs::write(out, &fp).expect("write fingerprint");
     eprintln!("load or build {load:.1} ms");
+    // T-3954: the lines keeping a routed return run (`Network::line_back`)
+    let net = &a.world().net;
+    let kept = net.line_back.iter().filter(|b| b.is_some()).count();
+    let running = (0..net.line_count() as u32).filter(|&l| net.kept_back(l).is_some()).count();
+    eprintln!("kept returns {kept}, {running} running");
     for (what, t) in times {
         eprintln!("{what} {t:.1} ms");
     }

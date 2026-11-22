@@ -299,12 +299,16 @@ Full design, numbers and sources: `notes/T-008.md`.
   (`find_path_turn`, `loop_back`) and `check_line` skip an entry against the way (`Network::dir_ok`).
   An edit that changes a run's way moves each line it left running against it through its same stops
   (`route_hops`), in the same edit (`TrackWorld::way_reroutes`); one with no such way is left broken,
-  never refused. A line's return run is its path backward, so a line that goes both ways over a
-  one-way piece takes **its own way back**: `Network::back_path_of` routes the stops in reverse order
-  when the reversed path runs against a one-way piece, and `build_run` builds the return run from it (a
-  loop that runs one way has no return run and needs none). A line with no way back is broken
-  (`check_line`), and `Network::back_lines` has every line with such a return rebuilt and checked after any
-  edit, because its way back is not on `lines_on_edge`. Setting the flag also moves the **forward** path of
+  never refused. A line's return run is its path backward on each track's **partner** (a lookup, no
+  search: `Network::partner_back`), so a line that goes both ways over a one-way piece takes **its own way
+  back**: where the lookup fails the stops are routed in reverse order (`back_run_of`), and the route found
+  is **kept with the line** (`Network::line_back`, saved, set by its own op so an undo puts it back) and
+  `build_run` builds the return run from it (a loop that runs one way has no return run and needs none). A
+  kept return is routed again only when an edit sets the line, touches a stop of it, or touches a piece
+  either run runs over (`TrackWorld::back_ops`, in the same edit); new track elsewhere never moves it, as
+  for forward paths. A line with no way back is broken (`check_line`) and is looked for again after every
+  edit (`Network::back_watch`, which also names the lines keeping a return over the touched pieces, since
+  `lines_on_edge` holds forward paths only). Setting the flag also moves the **forward** path of
   every line that ran against it, through its same stops (`route_hops_turn`), in the same edit (a Batch);
   the app asks first, listing the lines whose way changes ("{line} takes another way", `oneway_effects`),
   and the edit is refused (`OneWayNoWay`) when a line has no other way. A line already on its way keeps it. A line
@@ -1216,8 +1220,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   their own track running roughly its way (within 60 degrees), not already a stop of the line (`way_stops`). The
   line still lists one stop; its return run goes round by the other station (`back_run_of`, which the T-3094 way
   back now is); ends and stops where trains turn back keep their own. Run 0 takes another station only where its
-  path passes it. Nothing is saved: an edit works it out again (lines with such a stop are rebuilt on every
-  edit, `back_lines`). Capacity, boarding, money and the stop ways read each run's own stations; a stop served
+  path passes it. Nothing is saved for the pick: an edit works it out again (lines with such a stop are rebuilt on
+  every edit, `Network::way_beside`, until stops keep their picks, track rework stage 4). Capacity, boarding, money and the stop ways read each run's own stations; a stop served
   both ways this way has no half dot. A click adding a station that serves one way (`best_slot`) also tries the
   others of its group that do, and keeps the one whose route costs least (the clicked one on a tie), so a click on
   either leg of a split adds the one the line runs out along. Demand follows: the snapshot
@@ -1374,7 +1378,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   stop more often (round twice), as one-way track in the way makes it. Before, such a run 1 turned back at
   a station partway (a turn limiting the whole line, 15 an hour without a terminal) or went round again.
   Derived on every build, never stored: the setting stays both ways, so the line runs both ways again once
-  the track lets it (and `back_lines` keeps such a line, since track built anywhere may give it a way back).
+  the track lets it (and `back_watch` keeps such a line, since track built anywhere may give it a way back).
   The line panel's Both ways is greyed out, its hover "Part of this loop's track runs one way"
   (`TrackApi::line_one_way_by_track`). A loop whose return run has track of its own (one leg of a split
   double each way) still runs both ways. **Which way a stop is served** (T-3122, `TrackApi::line_stop_ways`,

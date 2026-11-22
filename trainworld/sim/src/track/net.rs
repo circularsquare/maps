@@ -272,6 +272,14 @@ pub struct StationData {
     pub road: Option<f64>,
 }
 
+/// T-3954: a line's return run routed through the network, kept with the line (`Network::line_back`): run 1's stop
+/// nodes in its own order and its path, `edge << 1 | dir` entries.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct RoutedBack {
+    pub stops: Vec<u32>,
+    pub path: Vec<u32>,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct LineData {
     pub name: String,
@@ -621,6 +629,9 @@ pub struct Touch {
     pub schedules: Vec<u32>,
     /// T-3521: lines whose weekend setting changed (`set_weekend`), which settle only the weekends
     pub weekend: Vec<u32>,
+    /// T-3954: lines whose kept return run changed (`set_back`): rebuilt, but not lines the player set, so not
+    /// checked as an edit of them
+    pub backs: Vec<u32>,
     pub paths_changed: bool,
     /// T-3378: a busway was added, changed or removed, so every bus line is timed again
     pub busways: bool,
@@ -741,6 +752,11 @@ pub struct Network {
     pub line_ones: Vec<Vec<(u32, u8)>>,
     /// T-4013: per line, its boarding-only and getting-off-only stops (`LineData::only`).
     pub line_only: Vec<Vec<(u32, u8)>>,
+    /// T-3954 (05-sim section 6): per rail line, its return run where the partner lookup fails, routed once and kept
+    /// (`Network::back_run`) until an edit touches the line, a stop of it, or a piece either run runs over; None where
+    /// the return is the lookup, or none was found (then it is looked for again after every edit). Saved with the
+    /// line; set by `Op::Back` so an undo puts it back as it was.
+    pub line_back: Vec<Option<RoutedBack>>,
     pub line_one_way: Vec<bool>,
     pub line_limit: Vec<u16>,
     /// T-3758: `LineData::fare_dist`.

@@ -488,7 +488,9 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   a body level (its layout, counted on its own; a higher one is a newer save), the frame (Mercator in the game,
   T-306) and the running side, then nodes, stations naming their node, line sets, and one bundle per piece with
   each track's way and partner (fields the track rework's later stages fill, a node's joins, line sets, a track's
-  purpose or offset profile, are written absent and read as unread when set), then the lines as before. TWT6 (TWT5
+  purpose or offset profile, are written absent and read as unread when set), then the lines as before but that,
+  from body level 2 [T-3954], each path entry also names its track's slot in its bundle (a span of that track), and
+  a line whose return run is routed keeps it (its stops and spans; body level 1 saves route it on load). TWT6 (TWT5
   byte for byte but for the magic, the Mercator frame) and older are the model from before the rework; its origin
   fields keep the game's home origin, unused by the frame, and its radii are ground metres. After the lines come optional trailing blocks (`sim/src/track/save.rs`): `LUI1` (custom
   badge symbols and the line-name counter, T-110/T-111), then, each only when there are any, `LNK1`
