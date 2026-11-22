@@ -96,7 +96,9 @@ const HOLD_M = 50;
 const ALIGN_M = 100;
 const ALIGN_NEAR_M = 80;
 
-interface BandLine { id: number; ok: boolean; path: number[]; bus?: unknown }
+/** `tracks` (T-4034): per path entry, the offset (m, left looking a to b) of the track it runs on where its piece is
+ * drawn track by track, else NaN; absent for none */
+interface BandLine { id: number; ok: boolean; path: number[]; bus?: unknown; tracks?: ArrayLike<number> }
 interface BandEdge { id: number; a: number; b: number }
 
 /**
@@ -152,7 +154,7 @@ export function lineBands(lines: readonly BandLine[], edges: readonly BandEdge[]
   }
   // the same paths over the same edges as last time (a rebuild for trains or a timetable): the same bands
   let sig = `${opts?.corridors ?? CORRIDORS},${opts?.within ?? ""},${bandMode};`;
-  for (const l of rail) sig += `${l.id}:${l.path.join(",")};`;
+  for (const l of rail) sig += `${l.id}:${l.path.join(",")}${l.tracks ? "/" + Array.from(l.tracks).join(",") : ""};`;
   const used = [...on.keys()].map((e) => [pts.get(e), ends.get(e)?.a, ends.get(e)?.b] as const);
   if (!opts?.debug && last && last.sig === sig && last.used.length === used.length && used.every((u, i) => u[0] === last!.used[i][0] && u[1] === last!.used[i][1] && u[2] === last!.used[i][2])) return { ...last.out, corridor: last.corridor.slice() };
   const out = bands(rail, on, ends, pts, opts);
@@ -350,6 +352,9 @@ function bands(rail: BandLine[], on: Map<number, { line: BandLine; k: number }[]
    * line's own direction, so every edge of a stretch the two share asks the same parting node
    * whatever way each edge was drawn; a walk towards a sees left of travel as right of a to b. */
   const compare = (edge: number, x: { line: BandLine; k: number }, y: { line: BandLine; k: number }) => {
+    // T-4034: on different tracks of a piece drawn track by track, the line on the track further left on the left
+    const tx = x.line.tracks?.[x.k] ?? NaN, ty = y.line.tracks?.[y.k] ?? NaN;
+    if (tx !== ty && tx === tx && ty === ty) return ty - tx;
     const lead = x.line.id < y.line.id ? x : y;
     const toB = (lead.line.path[lead.k] & 1) === 0;
     const first = part(edge, x, y, toB), second = first ? 0 : part(edge, x, y, !toB);
@@ -425,7 +430,7 @@ function bands(rail: BandLine[], on: Map<number, { line: BandLine; k: number }[]
   const changedEdges = new Set<number>();
   const fp = new Map<number, string>(), fpPts = new Map<number, Float32Array | undefined>(), fpSamples = new Map<number, EdgeSamples | undefined>();
   for (const [e, v] of on) {
-    const ed = ends.get(e), f = `${ed?.a},${ed?.b}:${linesOf(e).join(",")}:${v.map((x) => x.line.path[x.k] & 1).join("")}`;
+    const ed = ends.get(e), f = `${ed?.a},${ed?.b}:${linesOf(e).join(",")}:${v.map((x) => x.line.path[x.k] & 1).join("")}${v.map((x) => x.line.tracks?.[x.k] ?? "").join(",")}`;
     fp.set(e, f);
     fpPts.set(e, pts.get(e));
     fpSamples.set(e, samples.get(e));

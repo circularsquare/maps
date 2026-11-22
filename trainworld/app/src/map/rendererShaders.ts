@@ -990,6 +990,8 @@ uniform float u_bands;             // px a band's shift of one line width is dra
 uniform float u_bands_m;           // and of a metre to its ribbon's middle (T-2132)
 uniform vec2 u_passing;            // T-2233: px from the centre line to a passing station's outer track, 1 drawn there
 uniform float u_keep;              // T-3297: 1 where trains keep right of their travel, -1 left
+uniform bool u_tracks;             // T-4034: whether u_track_tex holds anything
+uniform highp sampler2D u_track_tex; // RGBA32F per sample (network.ts sampleTrack): run 0's and run 1's track, m left of run 0, and the band's share
 uniform int u_level_hide;          // T-3420: the levels not drawn (the strokes' u_level_hide), and per sample its height in levels
 uniform highp sampler2D u_slevel;
 out float v_alpha;
@@ -1032,6 +1034,18 @@ float shiftAt(vec4 lb, float side, float across) {
 // T-2980, set in main: its run and that run's length, m
 int g_run = 0;
 float g_len = 0.0;
+
+/** T-4034: px across to its own track of a piece drawn track by track at distance d along run 0 (network.ts
+ * \`pointAt\`), \`pxm\` px a metre there; less as its line's band comes on (u_bands_m, which is that zoomed out). */
+float trackPx(vec4 L, float d, float pxm) {
+  if (!u_tracks) return 0.0;
+  float dd = clamp(d, 0.0, L.z);
+  float i0 = clamp(floor(dd / L.w), 0.0, max(L.y - 2.0, 0.0));
+  float f = clamp((dd - i0 * L.w) / max(min(L.w, L.z - i0 * L.w), 1e-3), 0.0, 1.0);
+  int si = int(L.x + i0);
+  vec4 t = mix(texelFetch(u_track_tex, tc(si, ${TEX_W}), 0), texelFetch(u_track_tex, tc(si + (L.y > 1.5 ? 1 : 0), ${TEX_W}), 0), f);
+  return (g_run == 0 ? t.x : t.y) * (pxm - t.z * u_bands_m);
+}
 
 /** A place distance of a_bay (terminalBays.ts bayP): below 0 is a through end's, \`-p - 1\` m. */
 float bayP(float v) { return v < 0.0 ? -v - 1.0 : v; }
@@ -1136,7 +1150,8 @@ void main() {
   // turns with it rather than sliding crabwise
   float side = (g_run == 0 ? -1.0 : 1.0) * u_keep;
   vec4 lbb = laneAt(L, carD - h), lbf = laneAt(L, carD + h);
-  float shB = shiftAt(lbb, side, acrossAt(carD - h, totalM)), shF = shiftAt(lbf, side, acrossAt(carD + h, totalM));
+  float pxm = kM * u_px_per_unit;
+  float shB = shiftAt(lbb, side, acrossAt(carD - h, totalM)) + trackPx(L, carD - h, pxm), shF = shiftAt(lbf, side, acrossAt(carD + h, totalM)) + trackPx(L, carD + h, pxm);
   if (shB != shF) {
     bs += nrm * shB;
     fs += nrm * shF;
@@ -1148,7 +1163,7 @@ void main() {
       sl = sl2;
     }
     // (the ends back in the frame of the train's own centre, unshifted, for the bend below)
-    float shC0 = shiftAt(lb, side, acrossAt(carD, totalM));
+    float shC0 = shiftAt(lb, side, acrossAt(carD, totalM)) + trackPx(L, carD, pxm);
     bs -= nrm * shC0;
     fs -= nrm * shC0;
   }
@@ -1175,7 +1190,7 @@ void main() {
     k = clamp(k, -0.8 / halfq.y, 0.8 / halfq.y);
   }
   vec2 q = vec2(corner.x * halfq.x * (1.0 + halfq.y * abs(k)), corner.y < 0.0 ? min(0.0, ends) - halfq.y : max(0.0, ends) + halfq.y);
-  float shift = shiftAt(lb, side, acrossAt(carD, totalM));
+  float shift = shiftAt(lb, side, acrossAt(carD, totalM)) + trackPx(L, carD, pxm);
   c.xy += (sdir * q.x + nrm * (q.y + shift)) / half_vp * c.w;
   gl_Position = c;
   v_uv = q;

@@ -269,6 +269,23 @@ impl TrackApi {
         // T-3348: a return run to a one-track station beside may leave the path on two-way track too
         if back == backward(n.line_path(id)) { vec![] } else { back }
     }
+    /// T-4034: per entry of `line_path`, the track it runs on as its index among its piece's tracks (`track_rows`'
+    /// order); empty where no piece on it has more than two tracks (a train there keeps to its side of its piece).
+    pub fn line_path_tracks(&self, id: u32) -> Vec<u8> {
+        if !self.w.net.line_ok(id) {
+            return vec![];
+        }
+        entry_tracks(&self.w.net, self.w.net.line_path(id))
+    }
+    /// T-4034: per entry of the return run's path, last stop to first (`line_back_path` where that is not empty,
+    /// else the run path backward; of the part a partly built line runs), its track as `line_path_tracks` gives it.
+    /// Empty where `line_back_path` has no return of its own to give (a line run one way round, a bus or a ferry).
+    pub fn line_back_tracks(&self, id: u32) -> Vec<u8> {
+        let n = &self.w.net;
+        let rail = n.line_bus.get(id as usize).map_or(true, |b| b.is_none()) && n.line_ferry.get(id as usize).map_or(true, |f| f.is_none());
+        let Some(l) = self.w.svc.lines.get(id as usize).filter(|l| l.ok && rail && n.line_ok(id) && !l.one_way && !n.line_runs_once(id)) else { return vec![] };
+        entry_tracks(n, &l.runs[1].piece_path(n))
+    }
     /// T-3348: the stations the return run stops at, first stop to last (the order of `line_stops`),
     /// where one is not the line's own stop (a platform on its own track beside it); else empty.
     pub fn line_back_stops(&self, id: u32) -> Vec<u32> {
@@ -313,6 +330,15 @@ impl TrackApi {
         out
     }
 
+}
+
+/// T-4034: `line_path_tracks` for a path of entries (`net::entry`).
+fn entry_tracks(n: &Network, path: &[u32]) -> Vec<u8> {
+    if !path.iter().any(|&p| n.edge_tracks.get(path_edge(p) as usize).is_some_and(|&t| t > 2)) {
+        return vec![];
+    }
+    let key = crate::track::net::path_key;
+    path.iter().map(|&p| n.piece_tracks(path_edge(p)).position(|t| n.track(t).key == key(p)).unwrap_or(0) as u8).collect()
 }
 
 #[cfg(test)]

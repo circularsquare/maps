@@ -701,6 +701,11 @@ export interface ClockLine {
   /** T-3117: the return run's path, last stop to first, where it is not `path` run backward (round
    * one-way track: a flyover's other leg) */
   back?: number[];
+  /** T-4034: per entry of `planPath ?? path`, the track it runs on, as its index in its piece's `ClockEdge.offsets`
+   * (`TrackApi.line_path_tracks`); absent where no piece of the line has more than two tracks */
+  tracks?: number[];
+  /** T-4034: per entry of the return run's path (`back`, else `path` backward), its track as `tracks` gives it */
+  backTracks?: number[];
   /** T-3348: the return run's stations, first stop to last, where one is a platform beside the
    * line's own stop on the return run's track */
   backStops?: number[];

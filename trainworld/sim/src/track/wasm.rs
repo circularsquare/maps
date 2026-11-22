@@ -2464,3 +2464,6 @@ mod trackrec_tests;
 /// T-4033: paths name tracks: pieces of tracks of any ways.
 #[cfg(test)]
 mod trackpaths_tests;
+/// T-4034: the app told each entry's track.
+#[cfg(test)]
+mod trackdraw_tests;

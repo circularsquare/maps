@@ -633,6 +633,11 @@ function trainsPass(rnd: NetworkRenderer, c: Ctx3) {
     gl.activeTexture(gl.TEXTURE13);
     gl.bindTexture(gl.TEXTURE_2D, rnd.tex.slevel);
     gl.uniform1i(rnd.trainU.u_slevel, 13);
+    // T-4034: trains on their own track of a piece drawn track by track
+    gl.uniform1i(rnd.trainU.u_tracks, rnd.net?.sampleTrack ? 1 : 0);
+    gl.activeTexture(gl.TEXTURE14);
+    gl.bindTexture(gl.TEXTURE_2D, rnd.tex.track);
+    gl.uniform1i(rnd.trainU.u_track_tex, 14);
     gl.bindVertexArray(rnd.trainVao);
     // every train but the selected; then the selected one's halo, round the whole consist as one
     // pill; then the selected train over it (T-242)

@@ -65,6 +65,9 @@ interface Heavy {
   back: number[];
   /** T-3348: the return run's stations where one differs from `stops` (`TrackApi.line_back_stops`), else empty */
   backStops: number[];
+  /** T-4034: `ClockLine.tracks` and `backTracks`, empty where absent */
+  tracks: number[];
+  backTracks: number[];
   fromStart: number[][];
   stopS: [number[], number[]];
   stretchSpeeds: number[];
@@ -512,6 +515,7 @@ export class StateRows {
         stops: heavy.stops, path: heavy.path,
         ...(heavy.planStops.length ? { planStops: heavy.planStops, planPath: heavy.planPath, stopStart: heavy.stopStart, pathStart: heavy.pathStart } : {}),
         ...(heavy.back.length ? { back: heavy.back } : {}), ...(heavy.backStops.length ? { backStops: heavy.backStops } : {}),
+        ...(heavy.tracks.length ? { tracks: heavy.tracks } : {}), ...(heavy.backTracks.length ? { backTracks: heavy.backTracks } : {}),
         fromStart: heavy.fromStart,
         stopS: heavy.stopS,
         fast,
@@ -650,6 +654,8 @@ export class StateRows {
       outer: [...a.line_group_outer(id)].map((group, k) => ({ group, name: a.line_group_outer_name(id, k), symbol: a.line_group_outer_symbol(id, k), colour: ((c) => (c < 0 ? "" : hex(c)))(a.line_group_outer_colour(id, k)) })),
       back: [...a.line_back_path(id)],
       backStops: [...a.line_back_stops(id)],
+      tracks: [...a.line_path_tracks(id)],
+      backTracks: [...a.line_back_tracks(id)],
       fromStart: [0, 1, 2].map((lev) => [...a.stop_times(id, 0, lev)]),
       stopS: [[...a.line_stop_s(id, 0)], [...a.line_stop_s(id, 1)]],
       stretchSpeeds: ok ? [...a.line_stretch_speeds(id)] : [],

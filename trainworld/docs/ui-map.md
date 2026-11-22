@@ -147,7 +147,11 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   the tracks leaving that node beside it on the side it moves away from, as far as double track's tracks are apart,
   for up to 300 m (T-3120, so two legs leaving at a shallow angle never pinch together); double track meeting single
   track with no join narrows to it over 40 m. Two tracks of a piece are drawn as one stroke
-  at their middle with their gap as its lanes; a piece of more tracks (none yet) each on its own. So each leg
+  at their middle with their gap as its lanes; a piece of more tracks each on its own, and there each line's ribbon
+  and its trains are on the track its path names (T-4034, `TrackApi::line_path_tracks`, `line_back_tracks`): the
+  ribbon along that track's stroke (and along its return run's track, where that is another), the trains off the
+  centre line by that track's offset at true scale (`sampleTrack`, the train shader's `trackPx`, `pointAt` for
+  picking), whatever side trains keep to. So each leg
   carries on from its own track of the double. A one-way leg's arrows keep clear of
   junctions as of stations, and of every mark on the track (ramps, flat crossings and junctions,
   unusable one-way track, T-3189): one that would sit on one is skipped. A line is drawn on the track its return run takes too, where that is
@@ -180,7 +184,8 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   track (about 36 px at zoom 15 against 11.25 for others); clicks, the selection outline and the
   rest take the same width. Not picked, no hover of their own.
 - **Close in, trains keep to their side** [T-319, T-3297]: each line's run 0 is drawn on the track on the
-  game's running side of its direction (the right, or the left where trains keep left) and run 1 on the other. Under a line's two tracks is a band as wide as the pair or its traffic
+  game's running side of its direction (the right, or the left where trains keep left) and run 1 on the other; on a
+  piece of three or more tracks, on the track it runs on (T-4034, above). Under a line's two tracks is a band as wide as the pair or its traffic
   width, whichever is wider, in the line colour mixed 60% towards the casing, over one casing
   band (Anita, 2026-10-19: the tracks over the traffic width). Bare track is two grey tracks as
   much thinner than 2.4 m as it is thinner than a line; blueprint track is two blueprint tracks,
@@ -226,7 +231,9 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   segment's normal, so line and track strokes keep no segment under 8 plane m (`MIN_SEG_M` in
   network.ts, T-2258) unless it is all of its edge: a point closer than that to the last one kept
   is dropped, the edge's last point moving the segment before it.
-  Order on each edge, left to right: of two lines, the one turning more to the left where they
+  Order on each edge, left to right: of two lines on different tracks of a piece of three or more, the one on the
+  track further left (T-4034; its band's metres to the ribbon's middle are then taken from that track, and its trains
+  move from their track onto the band as it comes on zoomed out); else of two lines, the one turning more to the left where they
   part, looking ahead in the lower-numbered line's direction, else looking back, else the lower
   number on the left of that line's travel; an edge's order is by how many of the others each line
   is left of, which is the pairwise order wherever that is one. So bands cross only at a node where
