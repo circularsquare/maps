@@ -199,8 +199,9 @@ levels:
    is never a strategy, and every rail trip rides a train.
    Snapshot stations within 100 m of each other are one demand station (side-by-side platforms of
    two lines; never two neighbours on one line). **Station complexes are transfer points** (T-161):
-   the clock worker sends each constructed station's complex with the snapshot (game/complexes.ts
-   over constructed stations only, with the player's links, T-197; `DemandApi.set_complexes`), and
+   the clock worker sends each constructed station's complex with the snapshot (the track model's rule,
+   `Network::complexes`, over constructed stations only, with the player's links, T-197, and station buildings;
+   `TrackApi::demand_stations`, T-3962; `DemandApi.set_complexes`), and
    a rider leaving a train at one may walk to any other demand station of the same complex however
    far, at the same cost as any walking transfer: from the platform left to the other station's
    position, x 1.3 detour at 1.2 m/s, weighted 1.39, then the boarding's usual wait and the

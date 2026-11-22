@@ -1036,6 +1036,16 @@ rect.now { fill-opacity: .45; }
 /* T-4013: a stop riders only board or only get off at; while stops are edited, its switch (dim while both) */
 .stops .stop-only:not(.btn) { display: inline-flex; vertical-align: -3px; margin-left: 6px; width: 16px; height: 16px; color: var(--muted); }
 .stops .stop-only:not(.btn) svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+/* T-3962: the track chip after a stop's name, and its list of each way's choices */
+.stops .stop-chip { display: inline-flex; vertical-align: -3px; margin-left: 6px; height: 16px; align-items: center; cursor: pointer; }
+.stops .stop-chip svg { display: block; }
+.stops .stop-chip-pop { position: absolute; left: 28px; top: calc(100% - 2px); z-index: 30; padding: 6px 8px; background: var(--bg);
+  border: 1px solid var(--rule); display: flex; flex-direction: column; gap: 4px; }
+.stops .stop-chip-pop .chip-way { display: flex; align-items: center; gap: 4px; min-height: 28px; }
+.stops .stop-chip-pop .way { min-width: 76px; }
+.stops .stop-chip-pop .btn.icon.mini { width: 28px; min-width: 28px; height: 24px; border: 1px solid transparent; }
+.stops .stop-chip-pop .btn.icon.mini.on { border-color: var(--text); }
+.stops .stop-chip-pop .btn.icon.mini:not(.on) { opacity: 0.55; }
 .stops .btn.icon.mini.stop-only { width: 24px; min-width: 24px; height: 24px; }
 .stops .btn.icon.mini.stop-only svg { width: 14.4px; height: 14.4px; }
 .stops .btn.icon.mini.danger { width: 14px; min-width: 14px; margin: 0 -2px 0 -3px; }

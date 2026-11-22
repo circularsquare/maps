@@ -933,6 +933,8 @@ mod rebuild;
 mod lines;
 mod gap;
 mod snapshot;
+mod demand;
+mod stopchip;
 mod service;
 mod upgrades;
 mod related;

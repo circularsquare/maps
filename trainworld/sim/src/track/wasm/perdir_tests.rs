@@ -42,6 +42,20 @@ fn svc_stop(a: &TrackApi, l: u32, run: usize, k: usize) -> u32 {
 /// singles about 150 m apart, a station on each leg, and they rejoin as double. A two-way line
 /// listing one of them runs without turning back, whichever leg the click was on, on both running
 /// sides. (Pairs side by side, one stop served each way at its own platform: oneleg_tests.rs.)
+/// T-3962: the track chip's only row (`line_stop_picks`): run 0's heading, each run's station (None: it passes), each
+/// run's choices.
+fn chip_row(a: &TrackApi, l: u32) -> (f64, [Option<u32>; 2], [Vec<u32>; 2]) {
+    let c = a.line_stop_picks(l);
+    assert_eq!(c.first(), Some(&1.0), "one row, the middle stop: {c:?}");
+    let st = |x: f64| (x >= 0.0).then_some(x as u32);
+    let n0 = c[4] as usize;
+    let c0: Vec<u32> = c[5..5 + n0].iter().map(|&x| x as u32).collect();
+    let n1 = c[5 + n0] as usize;
+    let c1: Vec<u32> = c[6 + n0..6 + n0 + n1].iter().map(|&x| x as u32).collect();
+    assert_eq!(c.len(), 6 + n0 + n1, "one row: {c:?}");
+    (c[1], [st(c[2]), st(c[3])], [c0, c1])
+}
+
 #[test]
 fn t3348_split_legs_stop_each_way_on_its_own_leg() {
     for right_hand in [true, false] {
@@ -98,6 +112,18 @@ fn t3348_split_legs_stop_each_way_on_its_own_leg() {
             assert!(ls.runs.iter().all(|r| !r.passes(1)), "right hand {right_hand}: served both ways");
             assert!(a.line_stop_ways(l).is_empty(), "a full dot");
             assert!(a.w.net.check_line(l).is_ok());
+            // T-3962: the stop list's track chip: the two runs at the two legs' stations, each the only choice its way;
+            // the other leg's way can't take the clicked station, and picking what it has changes nothing
+            let chip = a.line_stop_picks(l);
+            assert_eq!(chip.len(), 8, "{chip:?}");
+            let (th, at) = (chip[1], [chip[2] as u32, chip[3] as u32]);
+            assert_eq!(chip[0], 1.0);
+            assert!(at.contains(&n) && at.contains(&s) && chip[4] == 1.0 && chip[6] == 1.0, "right hand {right_hand}: {chip:?}");
+            let (out, back) = (at[0], at[1]);
+            assert_eq!(a.set_stop_pick(l, click, th, out), 1);
+            assert_eq!(a.set_stop_pick(l, click, th + std::f64::consts::PI, back), 1);
+            assert_ne!(a.set_stop_pick(l, click, th, back), 0, "a station that doesn't serve that way is refused");
+            assert_eq!(a.w.net.line_picks(l), &[(click, other)]);
             // saved and loaded, the pick stays
             let back_in = crate::track::save::decode(&crate::track::save::encode(&a.w.net)).unwrap();
             assert_eq!(back_in.line_picks(l), &[(click, other)]);
@@ -105,6 +131,15 @@ fn t3348_split_legs_stop_each_way_on_its_own_leg() {
             assert_eq!(a.one_way_stop(l, click), 0, "{}", a.issues());
             assert!(a.w.net.line_picks(l).is_empty());
             assert_eq!(a.w.svc.lines[l as usize].runs.iter().filter(|r| r.passes(1)).count(), 1, "right hand {right_hand}: served one way");
+            // T-3962: the chip offers the other leg's station to the way that passes; picked, both ways again, one undo
+            let (th, at, choices) = chip_row(&a, l);
+            let r = (0..2).find(|&r| at[r].is_none()).expect("a way passes");
+            assert_eq!((at[1 - r], &choices[r][..]), (Some(click), &[other][..]), "right hand {right_hand}");
+            assert_eq!(a.set_stop_pick(l, click, th + if r == 1 { PI } else { 0.0 }, other), 0, "{}", a.issues());
+            assert_eq!(a.w.net.line_picks(l), &[(click, other)]);
+            assert!(a.w.svc.lines[l as usize].runs.iter().all(|r| !r.passes(1)));
+            assert_eq!(a.undo(), 0);
+            assert!(a.w.net.line_picks(l).is_empty());
             assert_eq!(a.one_way_stop(l, click), 0, "{}", a.issues());
             assert_eq!(a.w.net.line_picks(l), &[(click, other)]);
             // the other leg's station removed, nothing else stands in: the run passes, and the line runs
@@ -142,6 +177,17 @@ fn t3348_one_track_pair_on_double_stops_both_ways() {
         // T-3960: picks are made at the click and kept, so the station built after it changes nothing
         assert!(net.line_picks(l).is_empty(), "right hand {right_hand}: nothing picked after the click");
         assert_eq!(a.w.svc.lines[l as usize].runs.iter().filter(|r| r.passes(1)).count(), 1);
+        // T-3962: the chip offers the station beside to the way that passes; picking it is one edit, one undo
+        let (th, at, choices) = chip_row(&a, l);
+        let r = (0..2).find(|&r| at[r].is_none()).expect("a way passes");
+        assert_eq!((at[1 - r], &choices[r][..], &choices[1 - r][..]), (Some(e), &[w][..], &[e][..]), "right hand {right_hand}");
+        assert_eq!(a.set_stop_pick(l, e, th + if r == 1 { PI } else { 0.0 }, w), 0, "{}", a.issues());
+        assert_eq!(a.w.net.line_picks(l), &[(e, w)]);
+        assert!(a.w.svc.lines[l as usize].runs.iter().all(|r| !r.passes(1)));
+        let (_, at, _) = chip_row(&a, l);
+        assert!(at.contains(&Some(e)) && at.contains(&Some(w)), "right hand {right_hand}: one station each way, {at:?}");
+        assert_eq!(a.undo(), 0);
+        assert!(a.w.net.line_picks(l).is_empty());
         // clicked again, the stop takes it for the other way
         assert_eq!(a.set_stops(l, &[p, q]), 0, "{}", a.issues());
         assert_eq!(a.add_stop(l, e), 0, "{}", a.issues());

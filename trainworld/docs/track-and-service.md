@@ -1201,7 +1201,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   line can run its trains on both pairs of quad track, a switch in its panel ("Run trains on two pairs of tracks",
   `set_line_pairs`), offered only where it can (`line_pairs_ok`) or while it is on. It can where every stop has a
   station beside it on another track (`station_beside`, T-3356, Anita: "if they are connected at all in a station
-  complex its fine"): the nearest station of the stop's complex (`complex_of`, the map's rule worked out in the sim:
+  complex its fine"): the nearest station of the stop's complex (`complex_of`, the rule demand's complexes come from,
+  `complexes.rs`:
   centres within 100 m, platforms within 50 m, the player's links, one station building; any level) of its family,
   whose node lies on a track beside the stop's (4 to 16 m off it and parallel there, looked for up to 8 pieces either
   way), not a stop of the line; and those stations, joined in order the way any line's stops are

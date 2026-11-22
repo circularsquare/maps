@@ -49,6 +49,7 @@ import type { EditOp } from "../../workers/protocol";
 import { hasUpgrade, UPGRADE, upgradeUpkeep } from "../../game/upgrades";
 import { AverageSpeed, carsBought, carsText, type Limit, rowLabel, NO_LIMITS, PastDay, Schedule, useLinePeriods, vehicleOf } from "./schedule";
 import { LineTitle, useLineTitle } from "./LineTitle";
+import { StopChip, StopChipPop } from "./StopChip";
 import { TRACK_SPECS } from "../../game/trackKinds";
 
 const stationsNow = (): ReadonlyMap<number, StationInput> => (world.value ? stationsByNum(world.value) : new Map());
@@ -698,6 +699,9 @@ function RailLineInspector({ id }: { id: string }) {
   const [drag, setDrag] = useState<{ from: number; gap: number } | null>(null);
   const draggedRow = useRef(false);
   useEffect(() => setPendingAt(null), [l?.num, editingStops]);
+  // T-3962: the stop whose track chip's list is open
+  const [chipAt, setChipAt] = useState<number | null>(null);
+  useEffect(() => setChipAt(null), [l?.num]);
   // T-3089: a row's station is lit on the map while the pointer is on it; a row that goes takes the light with it
   useEffect(() => () => setListHot(null), [l?.num, w?.version]);
   // T-3232: a stop click's guessed row goes with the world that holds it
@@ -935,6 +939,8 @@ function RailLineInspector({ id }: { id: string }) {
     }
     const dot = dotClick(i, row);
     const only = st.stopOnly?.[s];
+    const picks = !partly ? st.stopPicks?.[i] : undefined;
+    const chipName = (m: string) => name.get(m) ?? "";
     return (
       <li class={(xfer ? "xfer" : "") + (tall ? " tall" : "") + (drag?.from === i ? " dragged" : "") + (!row && loopEnds && (i === 0 || i === nStops - 1) ? " pinned" : "") + (st.oneWayAt?.[s] !== undefined ? " oneway" : "") + dropClass(i)} data-r={drawn ? true : undefined}
         data-stop={i} data-station={s} onPointerDown={(e) => rowDown(e, i)} onMouseEnter={() => setListHot({ stations: complexOf(s) })} onMouseLeave={() => setListHot(null)}>
@@ -947,6 +953,7 @@ function RailLineInspector({ id }: { id: string }) {
           <span class="stop-name" onClick={() => { if (!draggedRow.current) selection.value = { kind: "station", station: s }; }}>
             {name.get(s)}
           </span>
+          {picks && <StopChip p={picks} stop={s} colour={shown} name={chipName} byId={(m) => byId.get(m)} open={chipAt === i} onOpen={(o) => setChipAt(o ? i : null)} />}
           {t !== undefined && <span class="t muted num" data-tip={stretchTip(st.stretches[above], st.tram)}>{duration(t)}</span>}
           {partwayReversals(st).includes(i) && (
             <span class="rev-stop" data-tip={tr("lineInspector.reverseTip", { time: duration(st.turnaroundS), vehicle: vehicleOf(st) })}>
@@ -955,6 +962,10 @@ function RailLineInspector({ id }: { id: string }) {
           )}
           {only && !editingStops && <span class="stop-only" data-tip={tr(ONLY_TIP[only])}><OnlyArrow kind={only} /></span>}
         </span>
+        {picks && chipAt === i && (
+          <StopChipPop p={picks} stop={s} colour={shown} name={chipName} byId={(m) => byId.get(m)} onClose={() => setChipAt(null)}
+            pick={(heading, at) => void stopEdit({ op: "stopPick", line: l.num, station: Number(s), heading, at: Number(at) })} />
+        )}
         <StopTransfers l={l} i={i} drawn={drawn} extra={bullets} tall={tall} noSelf={!!row} />
         <StopToday line={l.id} i={row ? row.occ : i} />
         <RouteMarks marks={flip ? marks.filter((m) => m.gap === i - 1).reverse() : marks.filter((m) => m.gap === i)} />

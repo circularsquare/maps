@@ -5,7 +5,6 @@
 //! split; the app shows the two added up. Capacity, timetables, boarding, money and demand see two
 //! ordinary lines.
 
-use super::building::{members, platform_line, seg_gap};
 use super::geom;
 use super::net::{path_edge, LineData, Network};
 
@@ -61,19 +60,6 @@ const BESIDE_SIN: f64 = 0.1;
 /// How many pieces of the stop's track either way are looked along for a station beside it: a
 /// complex's platforms reach a few hundred metres at most, and pieces end at joints and stations.
 const BESIDE_HOPS: usize = 8;
-/// Platforms (centre lines) this close are one complex, ground m (game/complexes.ts `PLATFORM_GAP_M`).
-const PLATFORM_GAP_M: f64 = 50.0;
-/// Stations whose centres are this close are one complex, ground m (game/complexes.ts `DEMAND_MERGE_M`).
-const MERGE_M: f64 = 100.0;
-
-type P = [f64; 2];
-
-/// The shortest distance between two polylines, plane units.
-fn polyline_gap(a: &[P], b: &[P]) -> f64 {
-    let segs = |p: &[P]| -> Vec<(P, P)> { if p.len() < 2 { p.iter().map(|&q| (q, q)).collect() } else { p.windows(2).map(|w| (w[0], w[1])).collect() } };
-    let (sa, sb) = (segs(a), segs(b));
-    sa.iter().flat_map(|&(p0, p1)| sb.iter().map(move |&(q0, q1)| seg_gap(p0, p1, q0, q1))).fold(f64::INFINITY, f64::min)
-}
 
 impl Network {
     pub fn line_twin_of(&self, l: u32) -> Twin {
@@ -139,89 +125,6 @@ impl Network {
             }
         }
         false
-    }
-
-    /// Whether two stations are one complex by distance, as game/complexes.ts `nearEnough` has it:
-    /// centres within 100 m, or platforms (drawn centre lines, or the straight segment of the
-    /// platform's length along the heading) within 50 m. Levels are ignored.
-    fn near_enough(&self, a: u32, b: u32) -> bool {
-        let (i, j) = (a as usize, b as usize);
-        let k = (self.k_at(self.node_y[i]) + self.k_at(self.node_y[j])) / 2.0;
-        let d = (self.node_x[i] - self.node_x[j]).hypot(self.node_y[i] - self.node_y[j]);
-        if d <= MERGE_M * k {
-            return true;
-        }
-        // a platform reaches at most its length from its node (more only on a sharp curve)
-        let (pa, pb) = (self.platform_len(i as u32) as f64, self.platform_len(j as u32) as f64);
-        if d > (1.5 * (pa + pb) + PLATFORM_GAP_M) * k {
-            return false;
-        }
-        let straight = |n: usize, p: f64| -> Vec<P> {
-            let (dx, dy) = (self.node_heading[n].cos() * p / 2.0 * k, self.node_heading[n].sin() * p / 2.0 * k);
-            vec![[self.node_x[n] - dx, self.node_y[n] - dy], [self.node_x[n] + dx, self.node_y[n] + dy]]
-        };
-        polyline_gap(&straight(i, pa), &straight(j, pb)) <= PLATFORM_GAP_M * k
-            || polyline_gap(&platform_line(self, a), &platform_line(self, b)) <= PLATFORM_GAP_M * k
-    }
-
-    /// The stations of station `n`'s complex, `n` first (game/complexes.ts, the rule the map's labels
-    /// and demand's transfers use): linked by distance (`near_enough`), by the player's links (T-197)
-    /// or by touching one station building (T-2217), directly or through others.
-    pub fn complex_of(&self, n: u32) -> Vec<u32> {
-        if !self.is_station(n) {
-            return vec![];
-        }
-        let stations: Vec<u32> = (0..self.node_count() as u32).filter(|&m| self.is_station(m)).collect();
-        // each building's corners' box, its members found only once a member of the complex is near it
-        let halls: Vec<(&[P], [f64; 4])> = self
-            .buildings
-            .iter()
-            .flatten()
-            .filter(|b| b.corners.len() >= 3)
-            .map(|b| {
-                let c = &b.corners[..];
-                (c, c.iter().fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], |r, p| [r[0].min(p[0]), r[1].min(p[1]), r[2].max(p[0]), r[3].max(p[1])]))
-            })
-            .collect();
-        let mut hall_members: Vec<Option<Vec<u32>>> = vec![None; halls.len()];
-        let links: Vec<[u32; 2]> = self.links_live().collect();
-        let mut out = vec![n];
-        let mut k = 0;
-        while k < out.len() {
-            let a = out[k];
-            k += 1;
-            let add = |m: u32, out: &mut Vec<u32>| {
-                if !out.contains(&m) {
-                    out.push(m);
-                }
-            };
-            for &[p, q] in &links {
-                if p == a {
-                    add(q, &mut out);
-                } else if q == a {
-                    add(p, &mut out);
-                }
-            }
-            let (x, y) = (self.node_x[a as usize], self.node_y[a as usize]);
-            let r = (self.platform_len(a) as f64 * 1.5 + super::building::TOUCH_M) * self.k_at(y);
-            for (h, &(c, b)) in halls.iter().enumerate() {
-                if x < b[0] - r || x > b[2] + r || y < b[1] - r || y > b[3] + r {
-                    continue;
-                }
-                let got = hall_members[h].get_or_insert_with(|| members(self, c));
-                if got.contains(&a) {
-                    for &m in got.iter() {
-                        add(m, &mut out);
-                    }
-                }
-            }
-            for &m in &stations {
-                if !out.contains(&m) && self.near_enough(a, m) {
-                    out.push(m);
-                }
-            }
-        }
-        out
     }
 
     /// The twin's stops and path for line `l`: the stations beside its stops, joined in order the way

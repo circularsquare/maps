@@ -75,6 +75,8 @@ interface Heavy {
   oneStops: number[];
   /** T-4013: `[station, kind]` pairs (`TrackApi.line_stop_only`) */
   stopOnly: number[];
+  /** T-3962: the stops the track chip shows (`TrackApi.line_stop_picks`) */
+  stopPicks: number[];
   /** T-2895: the player set its stop order by hand (`TrackApi::line_hand`) */
   hand: boolean;
 }
@@ -522,6 +524,7 @@ export class StateRows {
         ways: heavy.ways,
         oneStops: heavy.oneStops,
         ...(heavy.stopOnly.length ? { stopOnly: heavy.stopOnly } : {}),
+        ...(heavy.stopPicks.length ? { stopPicks: heavy.stopPicks } : {}),
         hand: heavy.hand,
         loopKind,
         oneWay,
@@ -656,6 +659,7 @@ export class StateRows {
       ways: [...a.line_stop_ways(id)],
       oneStops: [...a.line_one_stops(id)],
       stopOnly: [...a.line_stop_only(id)],
+      stopPicks: [...a.line_stop_picks(id)],
       hand: a.line_hand(id),
     };
   }

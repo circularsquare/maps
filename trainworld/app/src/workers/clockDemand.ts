@@ -231,10 +231,11 @@ export function bookCharge(seq: number, charge: number, trains: number) {
 
 // ---------------------------------------------------------------- the snapshot demand runs on
 
-/** T-1380: the complexes of the snapshot's built stations and of every station (`complexOfNodes`),
- * each kept up to date from the stations that changed since it was last asked for. */
-const snapshotComplexes = new ComplexBuilder();
+/** T-1380: the complexes of every station (`complexOfNodes`), kept up to date from the stations that changed since
+ * they were last asked for. */
 export const nodeComplexes = new ComplexBuilder();
+/** T-3962: `TrackApi::demand_stations`' numbers per row, and its flag for a platform touching a station building */
+const DEMAND_ROW = 7, ROW_IN_BUILDING = 1;
 export const groundK = (y: number) => (frame.kind === "merc" ? mercK(y) : 1);
 export type StationGeo = { id: string; x: number; y: number; heading: number; length: number; line?: Float32Array };
 function stationGeo(a: TrackApi, ni: ArrayLike<number>, i: number): StationGeo {
@@ -308,30 +309,21 @@ export function buildSnapshot(): NetworkSnapshot {
   const a = api!;
   const ni = a.nodes_info();
   const stations: NetworkSnapshot["stations"] = [];
-  const geo: StationGeo[] = [];
   const ups = upgradesOf(a);
   // T-3740: the stations' fare zones, where any has one
   const fz = new Map<number, number>(), zl = fares.zones ? a.station_fares() : [];
   for (let k = 0; k + 1 < zl.length; k += 2) fz.set(zl[k], zl[k + 1]);
-  for (let i = 0; i < ni.length; i += 10) {
-    if (ni[i + 7] > 0 && ni[i + 8] === 1) {
-      const u = ups.get(ni[i]), z = fz.get(ni[i]);
-      stations.push({ id: ni[i], name: stateRows.nameOf(a, ni[i], frame), x: ni[i + 1], y: ni[i + 2], level: ni[i + 3] as any, platform: ni[i + 7], ...(u ? { upgrades: u } : {}), ...(z ? { fare: z } : {}) });
-      geo.push(stationGeo(a, ni, i));
-    }
+  // T-3962: the rows are the stop nodes of the constructed stations, each with its complex among them (T-161: a
+  // blueprint platform carries nobody, so it joins nothing), from the track model's one rule
+  const rows = a.demand_stations();
+  for (let i = 0; i < rows.length; i += DEMAND_ROW) {
+    const id = rows[i], u = ups.get(id), z = fz.get(id);
+    // T-2220: a change inside a station building is quicker; the bit is the snapshot's alone, never saved
+    const up = (u ?? 0) | (rows[i + 6] & ROW_IN_BUILDING ? IN_BUILDING : 0);
+    stations.push({ id, name: stateRows.nameOf(a, id, frame), x: rows[i + 1], y: rows[i + 2], level: rows[i + 3] as any, platform: rows[i + 4], complex: rows[i + 5], ...(up ? { upgrades: up } : {}), ...(z ? { fare: z } : {}) });
   }
-  // T-161: each constructed station's complex, among constructed stations only (a blueprint
-  // platform carries nobody, so it joins nothing), with the player's links (T-197)
   const fl = a.station_links(), links: [string, string][] = [];
   for (let k = 0; k + 1 < fl.length; k += 2) links.push([String(fl[k]), String(fl[k + 1])]);
-  const cx = complexesOf(snapshotComplexes, geo, links);
-  stations.forEach((s) => (s.complex = cx.of.get(String(s.id))));
-  // T-2220: a change inside a station building is quicker; the bit is the snapshot's alone, never saved
-  const blds = buildingsOf(a);
-  if (blds.length) {
-    const inside = new Set(buildingMembers(blds, geo, groundK).flat());
-    for (const s of stations) if (inside.has(String(s.id))) s.upgrades = (s.upgrades ?? 0) | IN_BUILDING;
-  }
   // T-3378: a wait at a BRT station counts as in a waiting room; this bit too is the snapshot's alone
   const brt = a.brt_stations();
   if (brt.length) {
@@ -339,7 +331,7 @@ export function buildSnapshot(): NetworkSnapshot {
     for (const s of stations) if (on.has(Number(s.id))) s.upgrades = (s.upgrades ?? 0) | BRT_STATION;
   }
   // T-1281: the links are passages, walked faster; between constructed stations only
-  const built = new Set(geo.map((g) => g.id));
+  const built = new Set(stations.map((s) => String(s.id)));
   const passages = links.filter(([p, q]) => built.has(p) && built.has(q)).map(([p, q]) => [Number(p), Number(q)] as [number, number]);
   const li = a.lines_info();
   const lines: NetworkSnapshot["lines"] = [];

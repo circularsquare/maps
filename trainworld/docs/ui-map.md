@@ -575,7 +575,8 @@ number) and shows n as its symbol.
   complex view every member, bridge and connector is drawn selected. A click on a station picks it
   even over bubbles [T-1515].
 
-**Station complexes** [T-146, T-1859, `game/complexes.ts`]: stations whose platforms come within
+**Station complexes** [T-146, T-1859, `game/complexes.ts`; the same rule in the track model,
+`sim/src/track/complexes.rs`, gives demand's, T-3962]: stations whose platforms come within
 50 m, centre line to centre line, are linked: the drawn box's line (along the track, curved, from
 the node at a dead end; `workers/platformLines.ts`) or the straight segment of the platform's length
 through the node along the track heading (the older rule, kept so no complex splits). Stations whose

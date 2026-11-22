@@ -209,6 +209,9 @@ export type LineStatus =
 /** T-4013: what riders may do at a stop, beside both: board only, or get off only (sim `BOARD_ONLY`, `ALIGHT_ONLY`) */
 export const BOARD_ONLY = 1, ALIGHT_ONLY = 2;
 export type StopOnly = typeof BOARD_ONLY | typeof ALIGHT_ONLY;
+/** T-3962: a stop the track chip shows: run 0's heading through it (radians, world frame; run 1 the other way), and per
+ * run the station it stops at (null: it passes) and the stations it could stop at (`TrackApi::line_stop_picks`) */
+export type StopPicks = { heading: number; at: [string | null, string | null]; choices: [string[], string[]] };
 
 export interface LineStats {
   status: LineStatus;
@@ -266,6 +269,8 @@ export interface LineStats {
   /** T-4013: the stops where riders only board (1) or only get off (2), by station id (`TrackApi::line_stop_only`);
    * absent for none */
   stopOnly?: Record<string, StopOnly>;
+  /** T-3962: the stops the track chip shows, by stop index (`TrackApi::line_stop_picks`); absent for none */
+  stopPicks?: Record<number, StopPicks>;
   /** T-2895: the player set its stop order by hand (`TrackApi::line_hand`) */
   hand: boolean;
   /** a loop (T-798): its last stop is its first; a circle carries on round there, a balloon turns

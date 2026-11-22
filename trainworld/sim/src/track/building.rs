@@ -249,7 +249,24 @@ pub fn platform_line(net: &Network, n: u32) -> Vec<P> {
         let past = (d - len).max(0.0) * net.k_at(py);
         [px + past * th.cos(), py + past * th.sin()]
     };
-    let ends = net.node_ports[i].ends();
+    let mut ends = net.node_ports[i].ends().to_vec();
+    if ends.len() > 2 {
+        // T-3962: at a junction, as the app draws it: along the edge most lines use (then the lowest id), on through
+        // the node along the way most nearly opposite
+        let on = |e: u32| (0..net.line_count() as u32).filter(|&l| net.line_ok(l) && net.line_path(l).iter().any(|&p| p >> 1 == e)).count();
+        let first = *ends.iter().max_by(|&&a, &&b| on(a >> 1).cmp(&on(b >> 1)).then((b >> 1).cmp(&(a >> 1)))).unwrap();
+        let head = |c: u32| {
+            let (e, which) = (c >> 1, c & 1);
+            if net.edge_pieces(e).is_empty() {
+                return 0.0;
+            }
+            let th = geom::pos_at(net.edge_pieces(e), if which == 0 { 0.0 } else { net.edge_len[e as usize] }).2;
+            if which == 0 { th } else { th + PI }
+        };
+        let h0 = head(first);
+        let back = *ends.iter().filter(|&&c| c != first).min_by(|&&a, &&b| (head(a) - h0).cos().total_cmp(&(head(b) - h0).cos())).unwrap();
+        ends = vec![first, back];
+    }
     let step = |j: usize| j as f64 / (PLATFORM_POINTS - 1) as f64;
     match ends.len() {
         0 => {

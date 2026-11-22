@@ -445,7 +445,15 @@ The stops (above Schedule while being edited [T-670]),
   both), a click going both -> boarding only -> getting off only -> both (hovers "Make boarding only", "Make
   getting off only", "Allow boarding and getting off"); otherwise a stop with a setting carries the icon after its
   name and time, muted, hover "Boarding only" or "Getting off only". The schedule panel's timetable marks the
-  station's row the same way, and the departures board names it beside the station picker; **flat junctions and
+  station's row the same way, and the departures board names it beside the station picker; **the track chip**
+  (T-3962, `StopChip.tsx`, `TrackApi::line_stop_picks`, 04-stops in notes/T-3444-design): on a stop between the ends
+  whose two ways stop at different stations (a split's two legs, a one-track station and the platform beside it) or
+  where a way could stop at another station, a small picture right after the name, 14 px tall, a stroke per
+  station's track north first, the ones the line stops on in its colour, the rest grey; hover one line per way
+  ("Westbound trains stop at Noord", or "... trains pass without stopping"). A click opens a list under the row,
+  one row per way ("Westbound") with that way's choices as pictures, the one taken ringed, hover "Stop at
+  {station}"; a pick is one edit for that way only (`set_stop_pick`, the stop's stored pick). One row per stop, never
+  one per station. Never on plain double or single track; **flat junctions and
   flat crossings on the route** [T-629, `TrackApi.line_marks`] as small marks on the diagram's bar between the
   two stops they lie between, spread evenly in the gap (the diagram is not to scale): a white diamond for a
   junction with no flyover and no station, a cross for a flat crossing, each with a hover naming it and

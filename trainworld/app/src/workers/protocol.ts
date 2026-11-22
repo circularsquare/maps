@@ -172,6 +172,9 @@ export type EditOp =
   | { op: "oneWayStop"; line: number; station: NodeId; autoFast?: boolean }
   /** T-4013: riders at the line's stop `station` only board (kind 1), only get off (2), or both (0) */
   | { op: "stopOnly"; line: number; station: NodeId; kind: 0 | 1 | 2 }
+  /** T-3962, the track chip: the line's stop `station`, for its run heading `heading` (radians, world frame), stops at
+   * station `at` (its own platform or one beside serving that way) */
+  | { op: "stopPick"; line: number; station: NodeId; heading: number; at: NodeId }
   /** T-1791, the group view's stop edits, all keeping the line's path: stop `index` out (an end's removal cuts the path back), the line ended at stop `index` (the stops past it toward the nearer end go), a station the line passes made a stop; refused with "LinePath" */
   | { op: "dropStop"; line: number; index: number }
   | { op: "endLineAt"; line: number; index: number }
@@ -727,6 +730,8 @@ export interface ClockLine {
   oneStops: number[];
   /** T-4013: `[station, kind]` pairs, kind 1 boarding only, 2 getting off only (`TrackApi::line_stop_only`); absent for none */
   stopOnly?: number[];
+  /** T-3962: the stops the track chip shows, flat (`TrackApi::line_stop_picks`); absent for none */
+  stopPicks?: number[];
   /** T-2895: the player set its stop order by hand (`TrackApi::line_hand`) */
   hand: boolean;
   /** a loop (`TrackApi::line_loop`, T-798): 0 none, 1 a circle, 2 a balloon */

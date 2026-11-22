@@ -29,7 +29,7 @@ import { linesPending } from "../game/lineFigures";
 import { accountVersion, packArrivals, packRiders } from "../game/boarding";
 import { ask, designSpeed, guideFinished, lineDraft, marketOff, selection, tool } from "../game/ui";
 import { afterStopEdits, flipSites, rightHand, say, setEditSink, stopsQueued, world, worldIsRows } from "../game/world";
-import type { LineInput, LineStats, RowFigs, StationInput, StopOnly, TrackEdge, TrackNode, WorldView } from "../game/types";
+import type { LineInput, LineStats, RowFigs, StationInput, StopOnly, StopPicks, TrackEdge, TrackNode, WorldView } from "../game/types";
 import type { ClockLine, ClockState, EditOp, FromClock, MoneyPatch, MoneyState, NetworkSnapshot, PaidFor, PiInput, RouteAsk, StationAt, ToClock } from "./protocol";
 import { applyPatch } from "./valuePatch";
 import { anchorVersion } from "../map/anchorVersion";
@@ -57,6 +57,20 @@ import { letterOf } from "../game/lineLetter";
 function rowFigsOf(r: NonNullable<ClockLine["rows"]>): RowFigs {
   const n = r.set.length, f = (k: number) => Array.from({ length: n }, (_, i) => r.figs[i * 5 + k] ?? 0);
   return { roundTrip: f(0), trains: f(1), delay: f(2), tph: f(3), restTph: f(4), auto: r.auto ?? null, weekend: r.weekend };
+}
+
+/** T-3962: `TrackApi.line_stop_picks` by stop index */
+function stopPicksOf(v: number[]): Record<number, StopPicks> {
+  const out: Record<number, StopPicks> = {};
+  const st = (x: number) => (x < 0 ? null : String(x));
+  for (let k = 0; k + 3 < v.length; ) {
+    const index = v[k], heading = v[k + 1], at: [string | null, string | null] = [st(v[k + 2]), st(v[k + 3])];
+    k += 4;
+    const choices: [string[], string[]] = [[], []];
+    for (const r of [0, 1]) { const n = v[k++]; choices[r] = v.slice(k, k + n).map(String); k += n; }
+    out[index] = { heading, at, choices };
+  }
+  return out;
 }
 
 export function workerText(s: string): string;
@@ -358,6 +372,7 @@ function toWorld(s: ClockState): WorldView {
       ...(l.backStops?.length ? { backStops: l.backStops.map(String) } : {}),
       ...(l.oneStops?.length ? { oneStops: l.oneStops.map(String) } : {}),
       ...(l.stopOnly?.length ? { stopOnly: Object.fromEntries(Array.from({ length: l.stopOnly.length >> 1 }, (_, k) => [String(l.stopOnly![2 * k]), l.stopOnly![2 * k + 1] as StopOnly])) } : {}),
+      ...(l.stopPicks?.length ? { stopPicks: stopPicksOf(l.stopPicks) } : {}),
       hand: l.hand,
       loop: l.loopKind === 1 ? "circle" : l.loopKind === 2 ? "balloon" : null, // i18n-ignore
       oneWay: l.oneWay,

@@ -14,6 +14,7 @@
 //!   validity, routing, split planning.
 //! - `compile`: each piece's tracks with stable ids, each track end's place across its node, and the
 //!   moves through nodes: the derived graph the sim reads (T-3444 stage 3a1).
+//! - `complexes`: station complexes, the one rule (T-3962): demand's snapshot reads it.
 //! - `stops`: stop points, where a train stops at a station's platform, from the platforms (stage 4a1).
 //! - `derived`: the derived edges runs read, one track between derived nodes as a window of its piece
 //!   (T-4030 stage b).
@@ -48,6 +49,7 @@ pub mod building;
 pub mod bus;
 pub mod capacity;
 pub mod compile;
+pub mod complexes;
 pub mod cost;
 pub mod cross;
 pub mod derived;

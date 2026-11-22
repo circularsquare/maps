@@ -15,6 +15,16 @@ const WAY_WALK_M: f64 = 300.0;
 /// A station runs a run's way when its track there is within 60 degrees of the run's heading.
 const WAY_COS: f64 = 0.5;
 
+/// T-3962: a stop the track chip shows (`Network::stop_ways`): its index in the line's stops, run 0's heading through
+/// it (radians, world frame; run 1's the other way), per run the station it stops at (`u32::MAX`: it passes) and the
+/// ones it could.
+pub struct StopWay {
+    pub index: usize,
+    pub heading: f64,
+    pub at: [u32; 2],
+    pub choices: [Vec<u32>; 2],
+}
+
 /// T-3960: the first station stop `s`'s stored picks (`LineData::picks`) name, if any.
 pub fn pick_of(picks: &[(u32, u32)], s: u32) -> Option<u32> {
     picks.iter().find(|x| x.0 == s).map(|x| x.1)
@@ -430,6 +440,64 @@ impl Network {
             fwd = stops.to_vec();
         }
         Some((fwd, back))
+    }
+
+    /// T-3962 (the stop list's track chip, 04-stops): line `l`'s stops between the ends where its two runs stop at
+    /// different stations (a stored pick) or a run could stop at a station other than the one it has: per stop, run 0's heading through it, and
+    /// per run the station it stops at and the ones it could (its own platform where it serves that way, then its
+    /// group's, `way_group`, none a stop of the line or another stop's pick).
+    pub fn stop_ways(&self, l: u32) -> Vec<StopWay> {
+        let (stops, path, ones, picks) = (self.line_stops(l), self.line_path(l), self.line_ones(l), self.line_picks(l));
+        if path.is_empty() || !stops.iter().any(|&s| self.node_ok(s) && self.way_limited(s)) {
+            return vec![];
+        }
+        let Some((fwd, back)) = self.way_stops(stops, path, ones, picks) else { return vec![] };
+        let nodes: Vec<u32> = std::iter::once(self.path_nodes(path[0]).0).chain(path.iter().map(|&p| self.path_nodes(p).1)).collect();
+        let turns = self.stop_reversals(path);
+        let Some((at, stopped)) = self.match_run(&nodes, stops, &turns, ones, path) else { return vec![] };
+        let rev = self.path_reversals(path);
+        let legs = self.legs(stops, ones);
+        let mut out = vec![];
+        for j in 1..stops.len().saturating_sub(1) {
+            let (s, k) = (stops[j], at[j]);
+            let th = if legs[j] {
+                let Some(h) = self.leg_heading(s).filter(|_| !ones.iter().any(|x| x.0 == s)) else { continue };
+                if stopped[j] { h } else { h + PI }
+            } else {
+                if !stopped[j] || !self.way_limited(s) || k == 0 || k >= path.len() || rev.contains(&k) {
+                    continue;
+                }
+                let Some(side) = self.port_side(path_edge(path[k - 1]), 1 - path_dir(path[k - 1])) else { continue };
+                self.node_heading[s as usize] + if side == 0 { 0.0 } else { PI }
+            };
+            let taken: Vec<u32> = stops.iter().copied().chain(picks.iter().filter(|x| x.0 != s).map(|x| x.1)).collect();
+            let choices = |h: f64| -> Vec<u32> {
+                let own = self.serves_heading(s, h).then_some(s);
+                own.into_iter().chain(self.way_group(s, true).into_iter().filter(|&m| !taken.contains(&m) && self.serves_heading(m, h))).collect()
+            };
+            let ran = |m: u32, h: f64| if self.serves_heading(m, h) { m } else { u32::MAX };
+            let w = StopWay { index: j, heading: th, at: [ran(fwd[j], th), ran(back[j], th + PI)], choices: [choices(th), choices(th + PI)] };
+            // shown where the two ways stop at two stations, or a way has a station to pick other than its own; a
+            // way that passes with nothing beside is the half dot's alone
+            let other = (0..2).any(|r| w.choices[r].iter().any(|&m| m != w.at[r]));
+            if (w.at[0] != w.at[1] && !w.at.contains(&u32::MAX)) || other {
+                out.push(w);
+            }
+        }
+        out
+    }
+
+    /// T-3962: line `l`'s stop `s`, for its run heading `th`, to stop at station `m` (its own, or one beside serving
+    /// that way): the picks with that way's replaced. None where `m` does not serve that way.
+    pub fn picks_with(&self, l: u32, s: u32, th: f64, m: u32) -> Option<Vec<(u32, u32)>> {
+        if !self.serves_heading(m, th) {
+            return None;
+        }
+        let mut picks: Vec<(u32, u32)> = self.line_picks(l).iter().copied().filter(|x| x.0 != s || !self.serves_heading(x.1, th)).collect();
+        if m != s {
+            picks.push((s, m));
+        }
+        Some(tidy_picks(&picks, self.line_stops(l), self.line_ones(l)))
     }
 
     /// T-3960: the rule from before stored picks (T-3348, T-3605), which a save that stored none is read by: per
