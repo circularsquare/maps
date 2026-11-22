@@ -195,6 +195,94 @@ fn t3137_routing_reads_the_table() {
     assert!(!junction_crosses(&a.w.net, y));
 }
 
+/// Partners (T-3444 stage 3a2): a double's two tracks each other's, a two-way single its own, a one-way single none;
+/// on drawn quad each pair's own, never across the bundle's slots.
+#[test]
+fn t3952_partners() {
+    for oneway in [0, 1] {
+        let a = network(true, oneway);
+        let net = &a.w.net;
+        for e in (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e)) {
+            let ts: Vec<_> = net.piece_tracks(e).collect();
+            match ts[..] {
+                [t] => assert_eq!(net.track(t).partner, (oneway == 0).then_some(t), "single {e}"),
+                [x, y] => assert_eq!((net.track(x).partner, net.track(y).partner), (Some(y), Some(x)), "double {e}"),
+                _ => unreachable!(),
+            }
+        }
+    }
+    let mut a = api(true);
+    a.set_route_tangent(true);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+    let net = &a.w.net;
+    let quad: Vec<u32> = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e)).collect();
+    assert!(quad.len() >= 2 && quad.iter().all(|&e| net.edge_bundle[e as usize].is_some()));
+    for &e in &quad {
+        for t in net.piece_tracks(e) {
+            let p = net.track(t).partner.unwrap();
+            assert_eq!((net.track(p).piece, net.track(p).partner), (e, Some(t)));
+        }
+    }
+}
+
+/// Turn moves (stage 3a2): at a bare end each track to its partner (none on one-way single), none at a junction;
+/// at a station every arriving end to every leaving end on its side. Line checks and routing read them: a line
+/// turning at a station is broken once that station's turns are out of the table, and a route that turns at a bare
+/// end is no longer found once that end's are.
+#[test]
+fn t3952_turns_read_the_table() {
+    for oneway in [0, 1] {
+        let a = network(true, oneway);
+        let net = &a.w.net;
+        for n in (0..net.node_count() as u32).filter(|&n| net.node_ok(n)) {
+            let nt = net.node_compiled(n);
+            let want = match net.node_ports[n as usize].n {
+                1 if oneway != 0 && net.one_way_single(net.node_ports[n as usize].end[0] >> 1) => 0,
+                1 => 1,
+                _ => 0,
+            };
+            assert_eq!(nt.turns.len(), want, "node {n}");
+            for &(x, y) in &nt.turns {
+                let (x, y) = (nt.ends[x as usize], nt.ends[y as usize]);
+                assert_eq!((x.port, net.track(x.track).partner), (y.port, Some(y.track)));
+            }
+        }
+    }
+    let mut a = network(true, 0);
+    let ends_ = |a: &TrackApi| -> Vec<u32> { (0..a.w.net.node_count() as u32).filter(|&n| a.w.net.node_ok(n) && a.w.net.node_ports[n as usize].n == 1).collect() };
+    for n in ends_(&a) {
+        let (x, yy) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
+        assert_eq!(a.add_station(1, n, x, yy, 200, "S".into()), 0, "{}", a.issues());
+    }
+    let near = |a: &TrackApi, x: f64, y: f64| *ends_(a).iter().min_by(|&&p, &&q| {
+        let d = |n: u32| (a.w.net.node_x[n as usize] - x).hypot(a.w.net.node_y[n as usize] - y);
+        d(p).total_cmp(&d(q))
+    }).unwrap();
+    let (w, east, b) = (near(&a, 0.0, 0.0), near(&a, 6000.0, 0.0), near(&a, 3500.0, -1500.0));
+    assert_eq!(a.w.net.node_compiled(w).turns.len(), 1, "a station on a double's end: arriving track to its partner");
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[east, w, b], 4, 2, 0, 30.0, 180.0, 0, 0, "T".into()), 0, "{}", a.issues());
+    let path = a.w.net.line_path(l).to_vec();
+    let k = path.iter().position(|&p| a.w.net.path_nodes(p).1 == w).unwrap();
+    assert!(a.w.net.turns_back(path[k], path[k + 1]) && a.w.net.turn_ok(path[k], path[k + 1]));
+    assert!(a.w.net.check_line(l).is_ok());
+    a.w.net.drop_turns(w);
+    assert!(!a.w.net.turn_ok(path[k], path[k + 1]));
+    assert!(a.w.net.check_line(l).is_err());
+    // from a station east of the Y to the Y's end, the only way turns at the main's bare west end
+    let mut a = network(true, 0);
+    let b = near(&a, 3500.0, -1500.0);
+    assert_eq!(a.add_station(1, b, a.w.net.node_x[b as usize], a.w.net.node_y[b as usize], 200, "B".into()), 0, "{}", a.issues());
+    let e = edge_at(&a, 2500.0, 0.0);
+    assert_eq!(a.add_station(2, e, 2500.0, 0.0, 200, "M".into()), 0, "{}", a.issues());
+    let m = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.node_platform[n as usize] > 0 && n != b).unwrap();
+    let w = near(&a, 0.0, 0.0);
+    let path = a.w.net.route(&[m, b], &[]).expect("a route turning at the west end");
+    assert!(a.w.net.path_reversals(&path).iter().any(|&k| a.w.net.path_nodes(path[k]).0 == w), "{path:?}");
+    a.w.net.drop_turns(w);
+    assert_eq!(a.w.net.route(&[m, b], &[]), None);
+}
+
 // ---- C2: single track joined to one track of double track, and the way it runs
 
 fn on_edge(a: &TrackApi, x: f64, y: f64) -> [f64; 5] {

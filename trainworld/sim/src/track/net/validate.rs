@@ -227,9 +227,9 @@ impl Network {
                 if self.path_nodes(prev).1 != from {
                     return Err(Issue::LinePath { line: l });
                 }
-                // Through a node: a move its table holds, or a turn back at a stop or a bare track
-                // end (T-797, checked below).
-                if self.port_side(path_edge(prev), 1 - path_dir(prev)).is_none() || !(self.turns_back(prev, path[k]) || self.move_ok(prev, path[k])) {
+                // Through a node: a move or turn move its table holds (turns only at a station or a
+                // bare track end, T-797; that a turn falls on a stop is checked below).
+                if self.port_side(path_edge(prev), 1 - path_dir(prev)).is_none() || !(self.turn_ok(prev, path[k]) || self.move_ok(prev, path[k])) {
                     return Err(Issue::LinePath { line: l });
                 }
             }

@@ -209,6 +209,8 @@ impl Network {
         let mut prev = vec![u32::MAX; 2 * ne];
         let mut heap = BinaryHeap::new();
         let p = &self.node_ports[from as usize];
+        // at a stop the turn moves run from every arriving end on a side to every leaving end there, so turning back
+        // on the side a train arrived on is the side test (`arrived` is a side, not a track)
         for (k, &c) in p.ends().iter().enumerate() {
             let turn = if arrived == Some(p.side[k]) { REVERSAL_SEARCH_S } else { 0.0 };
             let (e, which) = (c >> 1, c & 1);
@@ -236,10 +238,11 @@ impl Network {
                 path.reverse();
                 return Some((path, arr_side));
             }
-            // a train may turn back at a track end (T-797 B3, T-3595), the way it came
-            let back = if self.turn_end(node) { arr.or(Some(0)) } else { None };
+            // a train may turn back at a track end (T-797 B3, T-3595), the way it came: onto its partner, by the
+            // node's turn move
+            let back = if self.turn_end(node) { arr } else { None };
             if let Some(i) = back {
-                on |= (self.dir_ok(p.end[i]) as u8) << i;
+                on |= self.node_compiled(node).turn_to[i] & 1 << i;
             }
             for k in ends_in(on) {
                 let nst = p.end[k];

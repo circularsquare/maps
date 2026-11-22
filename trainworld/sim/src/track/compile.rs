@@ -1,9 +1,10 @@
 //! The compile (T-3444 stage 3a1, notes/T-3444-design/01-model.md "The derived graph", 05-sim.md section 1): each
 //! piece is a bundle of its tracks, and the compile turns pieces and nodes into the graph the sim runs on, one track
-//! per derived edge. Each track has a stable id, its way and its offset from the piece's centre line; each track end
-//! at a node has its place across the node in metres; and each node holds the moves a train may make from one track
-//! end to another. Routing, line checks, capacity's keys and crossing tests, the flat-junction badge and the train
-//! guard all read it, so they agree by construction (as since T-3137).
+//! per derived edge. Each track has a stable id, its way, its offset from the piece's centre line and its partner;
+//! each track end at a node has its place across the node in metres; and each node holds the moves a train may make
+//! from one track end to another, and apart from them its turn moves (stage 3a2). Routing, line checks, capacity's
+//! keys and crossing tests, the flat-junction badge and the train guard all read it, so they agree by construction
+//! (as since T-3137).
 //!
 //! Stations are still nodes, and line paths still name a piece and a direction (`edge << 1 | dir`, with
 //! `path_edge`, `path_dir`). A piece holds at most one track each way until paths are track spans (stage 3c), so
@@ -40,9 +41,13 @@ pub struct Track {
     pub way: u8,
     /// From the piece's centre line, m, positive to the left looking from a to b.
     pub off: f32,
+    /// The track a return run uses (05-sim section 6): on double track the piece's other track, a two-way track
+    /// itself, a one-way single none. Derived from the piece until tracks are saved records (stage 3b), since today
+    /// a piece's track count and way fix it; partners never cross pieces, so quad's two pairs keep their own.
+    pub partner: Option<TrackId>,
 }
 
-const NO_TRACK: Track = Track { piece: u32::MAX, way: 0, off: 0.0 };
+const NO_TRACK: Track = Track { piece: u32::MAX, way: 0, off: 0.0, partner: None };
 
 /// One track's end at a node.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -65,6 +70,13 @@ pub struct NodeTracks {
     pub moves: Vec<(u8, u8)>,
     /// The moves by piece end: per arriving port, a bit per port a train may leave by.
     pub to: [u8; MAX_PORTS],
+    /// Turn moves (01-model "Node" 4, 05-sim section 3), apart from `moves` so crossing tests, badges and the
+    /// search's through moves never see them: (arriving track end, leaving track end) on the same side of the node.
+    /// At a station, every arriving end to every leaving end on its side (a line may reverse there onto another
+    /// branch, as it always could); at a bare end, each track to its partner. Nowhere else.
+    pub turns: Vec<(u8, u8)>,
+    /// The turn moves by piece end, as `to`.
+    pub turn_to: [u8; MAX_PORTS],
 }
 
 /// The derived graph (`Network::dg`).
@@ -76,24 +88,30 @@ pub struct Compiled {
     nodes: Vec<NodeTracks>,
 }
 
-/// The tracks of a piece of `n` tracks, in id order (a to b first, then across from the right): way and offset.
-/// `single` is the way of a single track's one track. Across, slots run right to left looking from a to b, 4 m
-/// apart about the centre line, in doubles side by side (01-model's default A B A B): each double's right track
-/// carries a to b with right-hand running, and an odd last track both ways. Pieces have one or two tracks until a
-/// bundle of more is a piece (stage 3b's loader at the earliest), so more than two is not yet run.
-fn layout(n: usize, single: u8, right_hand: bool) -> Vec<(u8, f32)> {
+/// The tracks of a piece of `n` tracks, in id order (a to b first, then across from the right): way, offset and the
+/// partner's index in the list. `single` is the way of a single track's one track. Across, slots run right to left
+/// looking from a to b, 4 m apart about the centre line, in doubles side by side (01-model's default A B A B, each
+/// double's two tracks partners): each double's right track carries a to b with right-hand running, and an odd last
+/// track both ways, its own partner. Pieces have one or two tracks until a bundle of more is a piece (stage 3b's
+/// loader at the earliest), so more than two is not yet run.
+fn layout(n: usize, single: u8, right_hand: bool) -> Vec<(u8, f32, Option<usize>)> {
     if n == 1 {
-        return vec![(single, 0.0)];
+        return vec![(single, 0.0, (single == WAY_AB | WAY_BA).then_some(0))];
     }
     let (right, left) = if right_hand { (WAY_AB, WAY_BA) } else { (WAY_BA, WAY_AB) };
-    let mut slots: Vec<(u8, f32)> = (0..n)
+    let odd_last = |s: usize| s + 1 == n && n % 2 == 1;
+    let mut slots: Vec<(u8, f32, usize)> = (0..n)
         .map(|s| {
-            let way = if s + 1 == n && n % 2 == 1 { WAY_AB | WAY_BA } else if s % 2 == 0 { right } else { left };
-            (way, ((s as f64 - (n as f64 - 1.0) / 2.0) * TRACK_PITCH_M) as f32)
+            let way = if odd_last(s) { WAY_AB | WAY_BA } else if s % 2 == 0 { right } else { left };
+            (way, ((s as f64 - (n as f64 - 1.0) / 2.0) * TRACK_PITCH_M) as f32, s)
         })
         .collect();
     slots.sort_by_key(|t| t.0 & WAY_AB == 0);
-    slots
+    let mut at = vec![0; n];
+    for (k, t) in slots.iter().enumerate() {
+        at[t.2] = k;
+    }
+    slots.iter().map(|&(way, off, s)| (way, off, Some(at[if odd_last(s) { s } else { s ^ 1 }]))).collect()
 }
 
 /// The ends set in a bit mask of `Ports` indices, ascending.
@@ -157,7 +175,7 @@ impl Network {
         let tracks = if n == 0 { vec![] } else { layout(n, single, self.right_hand) };
         for k in 0..size as usize {
             self.dg.tracks[first as usize + k] = match tracks.get(k) {
-                Some(&(way, off)) => Track { piece: e, way, off },
+                Some(&(way, off, partner)) => Track { piece: e, way, off, partner: partner.map(|j| TrackId(first + j as u32)) },
                 None => NO_TRACK,
             };
         }
@@ -167,7 +185,7 @@ impl Network {
     // ---- nodes
 
     pub fn node_compiled(&self, n: u32) -> &NodeTracks {
-        static NONE: NodeTracks = NodeTracks { ends: vec![], moves: vec![], to: [0; MAX_PORTS] };
+        static NONE: NodeTracks = NodeTracks { ends: vec![], moves: vec![], to: [0; MAX_PORTS], turns: vec![], turn_to: [0; MAX_PORTS] };
         self.dg.nodes.get(n as usize).unwrap_or(&NONE)
     }
 
@@ -216,11 +234,19 @@ impl Network {
                 nt.ends.push(TrackEnd { track: t, port: j as u8, arrive: tr.way & inn != 0, leave: tr.way & out != 0, pos: (place[j] + sign * tr.off as f64) as f32 });
             }
         }
+        let station = k > 0 && self.node_platform[i] > 0;
+        let bare = k > 0 && !station && self.turn_end(n);
         for (a, x) in nt.ends.iter().enumerate() {
             for (b, y) in nt.ends.iter().enumerate() {
-                if x.arrive && y.leave && p.side[x.port as usize] != p.side[y.port as usize] {
+                if !(x.arrive && y.leave) {
+                    continue;
+                }
+                if p.side[x.port as usize] != p.side[y.port as usize] {
                     nt.moves.push((a as u8, b as u8));
                     nt.to[x.port as usize] |= 1 << y.port;
+                } else if station || (bare && x.port == y.port && self.track(x.track).partner == Some(y.track)) {
+                    nt.turns.push((a as u8, b as u8));
+                    nt.turn_to[x.port as usize] |= 1 << y.port;
                 }
             }
         }
@@ -241,6 +267,14 @@ impl Network {
         for &(a, b) in &nt.moves {
             nt.to[ends[a as usize].port as usize] |= 1 << ends[b as usize].port;
         }
+    }
+
+    /// Takes node `n`'s turn moves out of its table (a test of what reads them).
+    #[cfg(test)]
+    pub(crate) fn drop_turns(&mut self, n: u32) {
+        let nt = &mut self.dg.nodes[n as usize];
+        nt.turns.clear();
+        nt.turn_to = [0; MAX_PORTS];
     }
 
     /// The track end of path entry `p` at node `n`: arriving there (`arrive`) or leaving.
@@ -267,6 +301,13 @@ impl Network {
     pub fn move_ok(&self, p: u32, q: u32) -> bool {
         let (node, _, to) = self.moves_after(p);
         self.node_ports[node as usize].find(path_edge(q), path_dir(q)).is_some_and(|j| to >> j & 1 != 0) && self.track_of(q).is_some()
+    }
+
+    /// Whether a train may turn back from path entry `p` into `q` at their node: a turn move the node's table holds.
+    pub fn turn_ok(&self, p: u32, q: u32) -> bool {
+        let (node, i, _) = self.moves_after(p);
+        let (Some(i), Some(_)) = (i, self.track_of(p)) else { return false };
+        self.node_ports[node as usize].find(path_edge(q), path_dir(q)).is_some_and(|j| self.node_compiled(node).turn_to[i] >> j & 1 != 0) && self.track_of(q).is_some()
     }
 
     /// The crossing rule's positions of the move from path entry `p` into `q` at node `n`: its track's place on the

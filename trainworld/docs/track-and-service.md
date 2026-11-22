@@ -837,8 +837,14 @@ a place of its own (its rank right to left on its side, neighbouring ends half t
 4 m apart: two doubles 8 m), so each end's tracks stay together. The node's **moves**, compiled on
 every edit with its ports, say which track ends a train arriving on each track may leave by: any
 on the other side running the way the move needs. Routing, a line's check, the badge, junction
-capacity and the train guard all read them. A line's path turns back (arrives and leaves on the same side) only at a station it stops
-at or at a track end, a station there or not (T-797, T-3595, 6.3). In a **junction**, two moves conflict
+capacity and the train guard all read them. Each track has a **partner**, the track a return run
+uses: on double track the edge's other track, on two-way single track itself, on one-way single
+track none (stage 3a2; quad's two pairs each keep their own). Apart from the moves, the compile
+makes the node's **turn moves**: at a station, from every track bringing trains in to every track
+taking them out on the same side; at a bare track end, from each track to its partner. A line's
+path turns back (arrives and leaves on the same side) only by a turn move, and only at a station it stops
+at or at a track end, a station there or not (T-797, T-3595, 6.3); a turn crosses nothing and
+holds a turn place as before. In a **junction**, two moves conflict
 when their paths cross at the same level (their lanes' positions in opposite order on the two
 sides); merges and diverges do not, as track capacity counts them. A plain double-track Y has one
 crossing pair. Single track joined to the double's track beside it and running that track's way
