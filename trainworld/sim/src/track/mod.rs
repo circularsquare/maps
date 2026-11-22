@@ -15,6 +15,8 @@
 //! - `compile`: each piece's tracks with stable ids, each track end's place across its node, and the
 //!   moves through nodes: the derived graph the sim reads (T-3444 stage 3a1).
 //! - `stops`: stop points, where a train stops at a station's platform, from the platforms (stage 4a1).
+//! - `derived`: the derived edges runs read, one track between derived nodes as a window of its piece
+//!   (T-4030 stage b).
 //! - `ways`: the way single track runs by itself, from the joins at its run's ends (T-3137).
 //! - `profile`: minimum-time run profiles as constant-acceleration phases, holds.
 //! - `capacity`: resources, utilisation, Kingman delay, holds per line.
@@ -48,6 +50,7 @@ pub mod capacity;
 pub mod compile;
 pub mod cost;
 pub mod cross;
+pub mod derived;
 pub mod drawn;
 pub mod ferry;
 pub mod frame;

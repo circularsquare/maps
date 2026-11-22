@@ -106,6 +106,7 @@ impl Network {
         pieces.dedup();
         for &e in &pieces {
             self.compile_piece(e);
+            self.derive_parts(e);
         }
         for &e in &d.ways {
             nodes.push(self.edge_a[e as usize]);

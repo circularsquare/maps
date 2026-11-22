@@ -44,7 +44,7 @@ fn force_way(a: &mut TrackApi, e: u32, w: u8) {
 
 fn runs(a: &TrackApi, l: u32) -> [Vec<u32>; 2] {
     let ls = &a.w.svc.lines[l as usize];
-    [ls.runs[0].segs.clone(), ls.runs[1].segs.clone()]
+    [ls.runs[0].pentries(&a.w.net), ls.runs[1].pentries(&a.w.net)]
 }
 
 #[test]

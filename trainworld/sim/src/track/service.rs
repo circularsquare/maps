@@ -3,8 +3,9 @@
 //! and the trips the renderer draws.
 
 use super::capacity::{self, Capacity};
+use super::derived::DEntry;
 use super::geom;
-use super::net::{path_dir, path_edge, LoopKind, Network};
+use super::net::{LoopKind, Network};
 use super::params::*;
 use super::profile::{self, Hold, Profile};
 
@@ -12,11 +13,11 @@ use super::profile::{self, Hold, Profile};
 /// stop's node.
 #[derive(Clone, Debug, Default)]
 pub struct Run {
-    /// Path entries in travel order, `edge << 1 | dir`.
-    pub segs: Vec<u32>,
+    /// Path entries in travel order, on the derived edges (`derived.rs`; the piece's own entries by `pentries`).
+    pub segs: Vec<DEntry>,
     /// Offset where each entry starts.
     pub seg_off: Vec<f64>,
-    /// Nodes passed, `segs.len() + 1`, and their offsets.
+    /// Nodes passed, `segs.len() + 1` (a cut inside a piece among them), and their offsets.
     pub nodes: Vec<u32>,
     pub node_s: Vec<f64>,
     pub len: f64,
@@ -216,8 +217,8 @@ impl LineSvc {
     }
     /// Whether its trains take edge `e` that its plan has (T-3474): always, unless it runs only part
     /// of its plan.
-    pub fn runs_on(&self, e: u32) -> bool {
-        self.part.is_none() || self.runs.iter().take(self.live_runs()).any(|r| r.segs.iter().any(|&p| path_edge(p) == e))
+    pub fn runs_on(&self, net: &Network, e: u32) -> bool {
+        self.part.is_none() || self.runs.iter().take(self.live_runs()).any(|r| r.segs.iter().any(|&p| net.d_piece(p.edge()) == e))
     }
     /// The round trip from each run's duration: a one-way loop's lap, twice a two-way loop's
     /// longer lap, or both runs and their turnarounds.
@@ -272,28 +273,38 @@ pub struct InFlight {
     /// Standing at a stop: seconds before it would have left; with `s` infinite, standing at its
     /// last stop: seconds it has stood there.
     stopped_left: Option<f64>,
-    /// The place on the ground when `s` is finite: the path entry it is on, which time that entry
+    /// The place on the ground when `s` is finite: the piece entry it is on, which time that entry
     /// comes up in the run, and the metres into it. A changed run can start somewhere else, so
-    /// the offset alone would move the train.
+    /// the offset alone would move the train. In piece terms (T-4032): an edit can give the piece
+    /// other tracks (single made double), and the train keeps its place.
     at: Option<(u32, usize, f64)>,
 }
 
+/// Where a run goes over each piece entry: the index of its first entry there (the parts of a cut
+/// track are one), and the piece entry.
+fn piece_starts(net: &Network, r: &Run) -> Vec<(usize, u32)> {
+    (0..r.segs.len()).filter(|&i| i == 0 || !net.d_inner_to(r.segs[i - 1])).map(|i| (i, net.d_pentry(r.segs[i]))).collect()
+}
+
 /// Where offset `s` is on a run's path, as `InFlight::at` keeps it.
-fn ground_at(r: &Run, s: f64) -> Option<(u32, usize, f64)> {
+pub(crate) fn ground_at(net: &Network, r: &Run, s: f64) -> Option<(u32, usize, f64)> {
     if r.segs.is_empty() {
         return None;
     }
-    let i = r.seg_off.partition_point(|&o| o <= s).saturating_sub(1).min(r.segs.len() - 1);
-    let nth = r.segs[..i].iter().filter(|&&p| p == r.segs[i]).count();
-    Some((r.segs[i], nth, s - r.seg_off[i]))
+    let starts = piece_starts(net, r);
+    let k = starts.partition_point(|&(i, _)| r.seg_off[i] <= s).saturating_sub(1);
+    let (i, p) = starts[k];
+    let nth = starts[..k].iter().filter(|x| x.1 == p).count();
+    Some((p, nth, s - r.seg_off[i]))
 }
 
 /// The offset on a run of a place `ground_at` found on its old path: None when the new path no
 /// longer has that entry.
-fn offset_at(r: &Run, at: (u32, usize, f64)) -> Option<f64> {
-    let i = (0..r.segs.len()).filter(|&i| r.segs[i] == at.0).nth(at.1)?;
-    let end = r.seg_off.get(i + 1).copied().unwrap_or(r.len);
-    Some((r.seg_off[i] + at.2).min(end))
+pub(crate) fn offset_at(net: &Network, r: &Run, at: (u32, usize, f64)) -> Option<f64> {
+    let starts = piece_starts(net, r);
+    let k = (0..starts.len()).filter(|&k| starts[k].1 == at.0).nth(at.1)?;
+    let end = starts.get(k + 1).map_or(r.len, |x| r.seg_off[x.0]);
+    Some((r.seg_off[starts[k].0] + at.2).min(end))
 }
 
 /// The service as an edit found it (`Service::before_edit`, then `note_changes`).
@@ -745,24 +756,39 @@ fn build_run(net: &Network, l: u32, on: &Served, rev: bool, train_len: f64, dwel
     let running = on.running;
     let mut run = Run { tram: net.line_tram(l), ..Default::default() };
     // T-3348: each run's own stop nodes, run 1's in its order
+    let psegs: Vec<u32>;
     let stops = if rev {
         // T-3954: the whole plan's return is the line's own (kept where routed); a part of it is worked out
         let whole = on.stops == net.line_stops(l) && path == net.line_path(l);
         let (stops, segs) = if whole { net.back_run(l)? } else { net.back_run_with(on.stops, path, net.line_ones(l), net.line_picks(l))? };
-        run.segs = segs;
+        psegs = segs;
         stops
     } else {
-        run.segs = path.to_vec();
+        psegs = path.to_vec();
         net.fwd_stops_of(on.stops, path, net.line_ones(l), net.line_picks(l))
     };
+    // T-4032: the run is on the derived edges; stops and turns are worked out on the piece path (`psegs`), and
+    // piece node k is the run's node `at[k]` (the same unless a track is cut inside its piece)
+    let mut at = Vec::with_capacity(psegs.len() + 1);
+    at.push(0);
+    for &p in &psegs {
+        let n = run.segs.len();
+        net.d_entries(p, &mut run.segs);
+        if run.segs.len() == n {
+            return None;
+        }
+        at.push(run.segs.len());
+    }
+    let cut = run.segs.len() != psegs.len();
     let mut s = 0.0;
-    run.nodes.push(net.path_nodes(run.segs[0]).0);
+    run.nodes.push(net.d_nodes(run.segs[0]).0);
     run.node_s.push(0.0);
     let mut raw: Vec<[f64; 2]> = vec![];
     let top = net.line_run_top(l);
     for &p in &run.segs {
-        let e = path_edge(p);
-        let len = net.edge_len[e as usize];
+        let e = net.d_piece(p.edge());
+        let len = net.d_len(p);
+        let (w0, w1, whole) = net.d_window(p.edge());
         run.seg_off.push(s);
         // T-817: the lowest of the curve's speed, the track's cap and the trains' top speed; T-3027:
         // and a ramp's
@@ -772,29 +798,32 @@ fn build_run(net: &Network, l: u32, on: &Served, rev: bool, train_len: f64, dwel
             Some(l) if l[1] == v => {}
             _ => raw.push([a, v]),
         };
-        if path_dir(p) == 0 {
-            for l in &lims {
-                add(s + l.s0, l.v);
+        let inside = |l: &&geom::Limit| whole || (l.s1 > w0 && l.s0 < w1);
+        if p.dir() == 0 {
+            for l in lims.iter().filter(inside) {
+                add(if whole { s + l.s0 } else { s + (l.s0.max(w0) - w0) }, l.v);
             }
         } else {
-            for l in lims.iter().rev() {
-                add(s + len - l.s1, l.v);
+            for l in lims.iter().rev().filter(inside) {
+                add(if whole { s + len - l.s1 } else { s + (w1 - l.s1.min(w1)) }, l.v);
             }
         }
         s += len;
-        run.nodes.push(net.path_nodes(p).1);
+        run.nodes.push(net.d_nodes(p).1);
         run.node_s.push(s);
     }
     run.len = s;
     if let Some(f) = raw.first_mut() {
         f[0] = 0.0;
     }
-    let turns = net.stop_reversals(&run.segs);
-    let (at, stopped) = net.match_run(&run.nodes, &stops, &turns, net.line_ones(l), &run.segs)?;
-    run.stop_idx = at.into_iter().map(|k| k as u32).collect();
+    let pnodes: Vec<u32> = if cut { at.iter().map(|&k| run.nodes[k]).collect() } else { vec![] };
+    let turns = net.stop_reversals(&psegs);
+    let (stop_at, stopped) = net.match_run(if cut { &pnodes } else { &run.nodes }, &stops, &turns, net.line_ones(l), &psegs)?;
+    let pidx: Vec<u32> = stop_at.into_iter().map(|k| k as u32).collect();
+    run.stop_idx = pidx.iter().map(|&k| at[k as usize] as u32).collect();
     run.away = stopped.iter().enumerate().filter(|x| !*x.1).map(|(j, _)| (j as u32, stops[j])).collect();
     if stops.iter().any(|&s| net.one_side(s).is_some()) || !run.away.is_empty() {
-        run.pass = net.run_passes(&run.segs, &run.stop_idx, on.circle);
+        run.pass = net.run_passes(&psegs, &pidx, on.circle);
         for &(j, _) in &run.away {
             run.pass[j as usize] = true;
         }
@@ -804,7 +833,7 @@ fn build_run(net: &Network, l: u32, on: &Served, rev: bool, train_len: f64, dwel
     }
     let node_s: Vec<f64> = run.stop_idx.iter().map(|&i| run.node_s[i as usize]).collect();
     // where it turns back at a stop it stands its turnaround there; anywhere else (a track end, T-797 B3, T-3595) too, as no stop
-    let reversals = net.path_reversals(&run.segs);
+    let reversals: Vec<usize> = net.path_reversals(&psegs).into_iter().map(|k| at[k]).collect();
     let stops_at: Vec<u32> = (0..stops.len()).filter(|&j| !run.away.iter().any(|x| x.0 as usize == j)).map(|j| run.stop_idx[j]).collect();
     let bare: Vec<usize> = reversals.iter().copied().filter(|&k| !stops_at.contains(&(k as u32))).collect();
     // Where trains stand still, in path order: a reversal's train takes at most half the gap to
@@ -1143,7 +1172,7 @@ impl Service {
         let mut add_path = |ls: &LineSvc| {
             if ls.running {
                 for run in &ls.runs {
-                    path_edges.extend(run.segs.iter().map(|&p| path_edge(p)));
+                    path_edges.extend(run.segs.iter().map(|&p| net.d_piece(p.edge())));
                     path_nodes.extend_from_slice(&run.nodes);
                 }
             }
@@ -1525,7 +1554,7 @@ impl Service {
                 }
                 let (s, v) = profile::state_at(&p.phases, tau);
                 let stopped_left = (v < 0.01).then(|| time_reaching(&p.phases, p.duration, s + 0.05) - tau);
-                let at = ground_at(&self.lines[t.line as usize].runs[t.run as usize], s);
+                let at = ground_at(net, &self.lines[t.line as usize].runs[t.run as usize], s);
                 flight.push(InFlight { line: t.line, run: t.run, level: t.level, var: t.var, dep: t.dep, s, stopped_left, at });
             }
         }
@@ -1577,7 +1606,7 @@ impl Service {
             let Some(ls) = self.lines.get(l).filter(|ls| ls.running && l < net.line_count()) else { continue };
             // T-3346 stage 2: the timetable that departure runs now (after the eras above)
             let p = ls.prof_of(f.run as usize, f.level as usize, self.var_now(net, l, f.run as usize, f.dep));
-            let moved = f.at.and_then(|a| offset_at(&ls.runs[f.run as usize], a));
+            let moved = f.at.and_then(|a| offset_at(net, &ls.runs[f.run as usize], a));
             let f = &InFlight { s: moved.unwrap_or(f.s), ..*f };
             let tau = match f.stopped_left {
                 Some(stood) if f.s.is_infinite() => p.duration + stood,
@@ -2044,9 +2073,8 @@ impl Service {
         let r = &self.lines[line as usize].runs[run];
         let i = r.seg_off.partition_point(|&o| o <= s).saturating_sub(1).min(r.segs.len() - 1);
         let p = r.segs[i];
-        let e = path_edge(p);
-        let d = (s - r.seg_off[i]).clamp(0.0, net.edge_len[e as usize]);
-        (e, path_dir(p), if path_dir(p) == 0 { d } else { net.edge_len[e as usize] - d })
+        let d = (s - r.seg_off[i]).clamp(0.0, net.d_len(p));
+        (net.d_piece(p.edge()), p.dir(), net.d_piece_s(p, d))
     }
 
     /// World position of a run's offset.

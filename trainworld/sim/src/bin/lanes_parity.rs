@@ -264,7 +264,26 @@ fn fingerprint(a: &TrackApi) -> (String, Vec<(String, f64)>) {
     for &l in &rail {
         writeln!(s, "{l} {:?}", a.passed_stations(l)).unwrap();
     }
+    // T-4032: the run tables trains are drawn and timed from (path entries as pieces, offsets, nodes, limits, each
+    // slot's profile), to the bit
+    s += "## runs\n";
+    let bits = |v: &mut dyn Iterator<Item = f64>| v.map(|x| format!("{:x}", x.to_bits())).collect::<Vec<_>>().join(",");
+    for &l in &rail {
+        let ls = &w.svc.lines[l as usize];
+        for (r, run) in ls.runs.iter().enumerate() {
+            writeln!(s, "{l} {r} segs {:?} nodes {:?} stops {:?} turn {:?} pass {:?} ends {:?}", run_entries(net, run), run.nodes, run.stop_idx, run.turn, run.pass, run.ends).unwrap();
+            writeln!(s, "  off {} node_s {} len {:x} limits {}", bits(&mut run.seg_off.iter().copied()), bits(&mut run.node_s.iter().copied()), run.len.to_bits(), bits(&mut run.limits.iter().flatten().copied())).unwrap();
+            for p in &run.prof {
+                writeln!(s, "  dur {:x} arr {} dep {}", p.duration.to_bits(), bits(&mut p.arr.iter().copied()), bits(&mut p.dep.iter().copied())).unwrap();
+            }
+        }
+    }
     (s, times)
+}
+
+/// A run's path entries as pieces (`edge << 1 | dir`), one per entry.
+fn run_entries(net: &trainworld_sim::track::net::Network, run: &trainworld_sim::track::service::Run) -> Vec<u32> {
+    run.pentries(net)
 }
 
 /// Median of `reps` timings of an edit and its undo: (edit ms, undo ms).
@@ -346,6 +365,13 @@ fn main() {
         if let Some((d, u)) = time_edit(&mut a, 5, &|a| a.add_route(&ends([2.0, e as f64, x, y, 0.0], free(bx, by)), &[], 2, false)) {
             eprintln!("double branch off edge {e}: edit {d:.1} ms, undo {u:.1} ms");
         }
+    }
+    // T-4032: those edits each undone leave every figure as it was
+    let (again, _) = fingerprint(&a);
+    let moved = fp.lines().zip(again.lines()).filter(|(x, y)| x != y).count() + fp.lines().count().abs_diff(again.lines().count());
+    eprintln!("after the timed edits and undos: {}", if moved == 0 { "fingerprint identical".to_string() } else { format!("{moved} lines differ") });
+    if moved != 0 {
+        std::fs::write(format!("{out}.undo"), &again).expect("write fingerprint");
     }
     // T-3948: a stop click (the line tool's `add_stop`) on the rail line with the most stops, at its middle stop taken
     // out first, so the click puts back a station the line passes

@@ -205,7 +205,7 @@ impl TrackApi {
                     if run.nodes[k] != node {
                         continue;
                     }
-                    let (p, q) = (run.segs[k - 1], run.segs[k]);
+                    let (p, q) = (n.d_pentry(run.segs[k - 1]), n.d_pentry(run.segs[k]));
                     let pin = (crate::track::net::path_edge(p), if crate::track::net::path_dir(p) == 0 { 1 } else { 0 });
                     let pout = (crate::track::net::path_edge(q), if crate::track::net::path_dir(q) == 0 { 0 } else { 1 });
                     let (Some(i), Some(o)) = (ports.iter().position(|&x| x == pin), ports.iter().position(|&x| x == pout)) else { continue };
@@ -535,7 +535,6 @@ impl TrackApi {
     /// to the next stop 0..1, x, y, number of other lines there, those lines' numbers]`. Other
     /// lines: those through the junction's node, or on the crossing edge.
     pub fn line_marks(&self, line: u32) -> Vec<f64> {
-        use crate::track::net::{path_dir, path_edge};
         let (net, svc) = (&self.w.net, &self.w.svc);
         let Some(ls) = svc.lines.get(line as usize).filter(|l| l.ok) else { return vec![] };
         let run = &ls.runs[0];
@@ -553,12 +552,12 @@ impl TrackApi {
         // T-3745: only where something could hold this line's trains: a junction move of its own that
         // crosses another move some line runs, a crossing with a line on its other edge
         let pairs = crate::track::capacity::move_conflicts(net, &svc.lines);
-        let used = crate::track::capacity::edges_in_use(&svc.lines);
+        let used = crate::track::capacity::edges_in_use(net, &svc.lines);
         // its moves through junctions over every run, so its other direction's crossing counts too
         let mut mine = std::collections::HashSet::new();
         for r in ls.runs.iter().take(ls.live_runs()) {
             for k in 1..r.nodes.len().saturating_sub(1) {
-                mine.insert((r.nodes[k], r.segs[k - 1], r.segs[k]));
+                mine.insert((r.nodes[k], net.d_pentry(r.segs[k - 1]), net.d_pentry(r.segs[k])));
             }
         }
         let mut marks: Vec<(f64, [f64; 5], Vec<f64>)> = vec![];
@@ -583,16 +582,16 @@ impl TrackApi {
         for c in net.crossings.iter().filter(|c| matches!(c.kind, CrossKind::Flat(_))) {
             let mut best: Option<(f64, Vec<f64>)> = None;
             for (own, s_own, other) in [(c.e1, c.s1, c.e2), (c.e2, c.s2, c.e1)] {
-                let Some(j) = run.segs.iter().position(|&p| path_edge(p) == own) else { continue };
+                // (of a track cut inside its piece, the part the crossing lies on)
+                let Some((j, a)) = run.segs.iter().enumerate().find_map(|(j, &p)| if net.d_piece(p.edge()) == own { net.d_along(p, s_own).map(|a| (j, a)) } else { None }) else { continue };
                 if used.binary_search(&other).is_err() {
                     continue;
                 }
-                let len = net.edge_len[own as usize];
-                let s = run.seg_off[j] + if path_dir(run.segs[j]) == 0 { s_own } else { len - s_own };
+                let s = run.seg_off[j] + a;
                 if s <= stop_s[0] || s >= stop_s[stop_s.len() - 1] || best.as_ref().is_some_and(|b| b.0 <= s) {
                     continue;
                 }
-                best = Some((s, others(&|r| r.segs.iter().any(|&p| path_edge(p) == other))));
+                best = Some((s, others(&|r| r.segs.iter().any(|&p| net.d_piece(p.edge()) == other))));
             }
             if let Some((s, lines)) = best {
                 let (g, f) = place(s);

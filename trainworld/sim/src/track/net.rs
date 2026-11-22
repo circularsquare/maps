@@ -701,6 +701,8 @@ pub struct Network {
     pub node_ports: Vec<Ports>,
     /// Derived: the compile (`compile.rs`): every piece's tracks, each track end's place across its node, the moves.
     pub dg: Compiled,
+    /// Derived: the derived edges runs read where a track is cut inside its piece (`derived.rs`).
+    pub dedges: super::derived::DerivedEdges,
     /// Derived: the track heading through the node.
     pub node_heading: Vec<f64>,
     node_free: Vec<u32>,

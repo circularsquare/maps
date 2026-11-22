@@ -646,7 +646,7 @@ impl TrackApi {
             return pts.map_or(vec![], |p| route_stop_ways(net, p, plan, ls.ferry));
         }
         let run = &ls.runs[0];
-        let segs = &run.segs;
+        let segs = &run.pentries(net);
         if segs.is_empty() {
             return vec![];
         }

@@ -5,24 +5,29 @@ use crate::track::net::path_edge;
 use crate::track::related::{self, Route, NONE};
 use crate::track::service::Run;
 
-/// A run as a related-lines route: its edges sampled every 200 m at most (tighter on curves).
+/// A run as a related-lines route: its edges sampled every 200 m at most (tighter on curves). In piece terms: the
+/// parts of a track cut inside its piece are one entry, and the cut is no node (T-4032).
 pub(super) fn route_of(net: &Network, line: u32, run: &Run) -> Route {
-    let mut r = Route { line, nodes: run.nodes.clone(), node_s: run.node_s.clone(), segs: run.segs.clone(), stop_at: vec![-1; run.nodes.len()], ..Default::default() };
+    let keep: Vec<usize> = (0..run.nodes.len()).filter(|&k| k == 0 || !net.d_inner_to(run.segs[k - 1])).collect();
+    let nodes = keep.iter().map(|&k| run.nodes[k]).collect();
+    let node_s = keep.iter().map(|&k| run.node_s[k]).collect();
+    let mut r = Route { line, nodes, node_s, segs: run.piece_path(net), stop_at: vec![-1; keep.len()], ..Default::default() };
     for (i, &k) in run.stop_idx.iter().enumerate() {
-        if let Some(x) = r.stop_at.get_mut(k as usize) {
+        if let Some(x) = keep.binary_search(&(k as usize)).ok().and_then(|k| r.stop_at.get_mut(k)) {
             if *x < 0 {
                 *x = i as i32;
             }
         }
     }
     let mut pts: Vec<[f64; 2]> = vec![];
-    for (j, &p) in run.segs.iter().enumerate() {
+    for j in 0..r.segs.len() {
+        let p = r.segs[j];
         pts.clear();
         geom::sample(net.edge_pieces(path_edge(p)), 200.0, 2.0, 0.0, &mut pts);
         if p & 1 == 1 {
             pts.reverse();
         }
-        let (s0, s1) = (run.node_s[j], run.node_s[j + 1]);
+        let (s0, s1) = (r.node_s[j], r.node_s[j + 1]);
         let chord: Vec<f64> = std::iter::once(0.0)
             .chain(pts.windows(2).scan(0.0, |a, w| {
                 *a += (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]);
@@ -60,13 +65,13 @@ impl TrackApi {
         let cx = |n: u32| complex_of.get(n as usize).copied().unwrap_or(NONE);
         let run = &ls.runs[0];
         let lcx: std::collections::HashSet<u32> = run.nodes.iter().map(|&n| cx(n)).filter(|&c| c != NONE).collect();
-        let ledges: std::collections::HashSet<u32> = run.segs.iter().map(|&p| path_edge(p)).collect();
+        let ledges: std::collections::HashSet<u32> = run.segs.iter().map(|&p| net.d_piece(p.edge())).collect();
         let others: Vec<Route> = svc
             .lines
             .iter()
             .enumerate()
             .filter(|&(o, os)| {
-                o != line as usize && os.ok && (os.runs[0].nodes.iter().any(|&n| lcx.contains(&cx(n))) || os.runs[0].segs.iter().any(|&p| ledges.contains(&path_edge(p))))
+                o != line as usize && os.ok && (os.runs[0].nodes.iter().any(|&n| lcx.contains(&cx(n))) || os.runs[0].segs.iter().any(|&p| ledges.contains(&net.d_piece(p.edge()))))
             })
             .map(|(o, os)| route_of(net, o as u32, &os.runs[0]))
             .collect();

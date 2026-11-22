@@ -283,7 +283,7 @@ pub fn run(km: f64, stations: usize, lines: usize, reps: usize) -> (String, Vec<
             edges.push(e);
             for &l in w.net.lines_on_edge(e) {
                 let run = &w.svc.lines[l as usize].runs[0];
-                edges.extend(run.segs.iter().map(|&p| p >> 1));
+                edges.extend(run.segs.iter().map(|&p| w.net.d_piece(p.edge())));
                 nodes.extend_from_slice(&run.nodes);
             }
         }

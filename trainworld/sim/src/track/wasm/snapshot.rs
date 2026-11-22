@@ -135,7 +135,7 @@ impl TrackApi {
     pub fn crossings_info(&self) -> Vec<f64> {
         let n = &self.w.net;
         let mut out = vec![];
-        let used = crate::track::capacity::edges_in_use(&self.w.svc.lines);
+        let used = crate::track::capacity::edges_in_use(&self.w.net, &self.w.svc.lines);
         for c in &n.crossings {
             let (kind, level) = match c.kind {
                 CrossKind::Flat(l) => (0.0, l as f64),
@@ -245,7 +245,7 @@ impl TrackApi {
     }
     /// T-3474: the path its trains run forward, as `line_run_stops`.
     pub fn line_run_path(&self, id: u32) -> Vec<u32> {
-        self.part_of(id).map_or_else(|| self.line_path(id), |l| l.runs[0].segs.clone())
+        self.part_of(id).map_or_else(|| self.line_path(id), |l| l.runs[0].piece_path(&self.w.net))
     }
     fn part_of(&self, id: u32) -> Option<&crate::track::service::LineSvc> {
         self.w.svc.lines.get(id as usize).filter(|l| l.ok && l.part.is_some() && self.w.net.line_ok(id))
@@ -255,9 +255,9 @@ impl TrackApi {
     /// built line.
     pub fn line_back_path(&self, id: u32) -> Vec<u32> {
         if let Some(l) = self.part_of(id) {
-            let back = &l.runs[1].segs;
-            let same = back.iter().eq(l.runs[0].segs.iter().rev().map(|p| p ^ 1).collect::<Vec<_>>().iter());
-            return if l.one_way || same { vec![] } else { back.clone() };
+            let back = l.runs[1].piece_path(&self.w.net);
+            let same = back.iter().eq(l.runs[0].piece_path(&self.w.net).iter().rev().map(|p| p ^ 1).collect::<Vec<_>>().iter());
+            return if l.one_way || same { vec![] } else { back };
         }
         let n = &self.w.net;
         let rail = n.line_bus.get(id as usize).map_or(true, |b| b.is_none()) && n.line_ferry.get(id as usize).map_or(true, |f| f.is_none());

@@ -10,7 +10,7 @@
 use std::sync::{Arc, Mutex};
 
 use super::capacity::{self, active_node_tracks, leave_at, reach_at};
-use super::net::{path_edge, Network};
+use super::net::Network;
 use super::service::{LineSvc, Run};
 use super::upgrades;
 use super::world::AUTO_SLACK;
@@ -374,7 +374,7 @@ pub fn passing_spots(net: &Network, lines: &[LineSvc], l: u32) -> Vec<u32> {
     }
     let mut others: Vec<u32> = vec![];
     for &p in &ls.runs[0].segs {
-        others.extend(net.lines_on_edge(path_edge(p)).iter().filter(|&&o| o != l));
+        others.extend(net.lines_on_edge(net.d_piece(p.edge())).iter().filter(|&&o| o != l));
     }
     others.sort_unstable();
     others.dedup();

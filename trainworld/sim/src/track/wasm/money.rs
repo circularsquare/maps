@@ -270,7 +270,7 @@ impl TrackApi {
         let svc = &self.w.svc.lines;
         let weight = |l: u32| w.get(l as usize).copied().unwrap_or(0.0);
         // T-3474: a line running part of its plan shares only the track its trains take
-        let weight_on = |l: u32, e: u32| if svc.get(l as usize).map_or(true, |s| s.runs_on(e)) { weight(l) } else { 0.0 };
+        let weight_on = |l: u32, e: u32| if svc.get(l as usize).map_or(true, |s| s.runs_on(n, e)) { weight(l) } else { 0.0 };
         let mut share = vec![0.0; w.len()];
         let mut rest = 0.0;
         for e in 0..n.edge_alive.len() {
@@ -361,13 +361,14 @@ impl TrackApi {
             let (mut best, mut why) = (0.0f64, 0.0);
             // T-2927: a few metres of straight (the ends of a street route's off-street corner, at
             // 80 km/h amid street track's 60) are no limit a train could reach
-            let long = run.segs[n0..n1].iter().any(|&p| net.edge_pieces(crate::track::net::path_edge(p)).iter().any(|pc| pc.len >= SHORT_PIECE_M));
+            let long = run.segs[n0..n1].iter().any(|&p| net.edge_pieces(net.d_piece(p.edge())).iter().any(|pc| pc.len >= SHORT_PIECE_M));
             for &p in &run.segs[n0..n1] {
-                let e = crate::track::net::path_edge(p);
+                let e = net.d_piece(p.edge());
                 let cap = net.v_cap(e);
                 let pcs = net.edge_pieces(e);
+                let (w0, w1, whole) = net.d_window(p.edge());
                 for l in net.edge_limits(e, f64::INFINITY) {
-                    if long && pcs[l.piece].len < SHORT_PIECE_M {
+                    if (long && pcs[l.piece].len < SHORT_PIECE_M) || !(whole || (l.s1 > w0 && l.s0 < w1)) {
                         continue;
                     }
                     // the curve's or (T-3027) the ramp's own limit

@@ -239,7 +239,7 @@ fn crossover_joins_the_pairs() {
     let over: Vec<u32> = path.iter().map(|p| p >> 1).filter(|e| xs.contains(e)).collect();
     assert_eq!(over.len(), 1, "one diagonal: {path:?}");
     let run = &a.w.svc.lines[id as usize].runs[0];
-    let k = run.segs.iter().position(|&p| p >> 1 == over[0]).unwrap();
+    let k = run.pentries(&a.w.net).iter().position(|&p| p >> 1 == over[0]).unwrap();
     let (s0, s1) = (run.seg_off[k], run.seg_off[k] + a.w.net.edge_len[over[0] as usize]);
     let v = profile::v_max(&run.free.phases, s0, s1);
     assert!(v <= V_CROSSOVER + 1e-6, "{} km/h over the crossover", v * 3.6);
