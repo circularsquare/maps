@@ -47,14 +47,14 @@ fn quad_track_and_twin_stations() {
     for (piece, at, name) in [(local[1], 60.0, "First"), (local[2], 400.0, "Last")] {
         let p = piece; let (x, y, _) = geom::pos_at(a.w.net.edge_pieces(p), at);
         assert_eq!(a.add_station(2, p, x, y, 200, name.into()), 0, "{} on {p} at {:?}: {:?} {:?}", a.issues(), a.w.net.project(p, x, y), a.w.net.edge_data(p), a.edge_pis(p));
-        let named: Vec<u32> = (0..a.w.net.node_count() as u32).filter(|&k| a.w.net.node_ok(k) && a.w.net.node_platform[k as usize] > 0 && a.w.net.node_name[k as usize] == name).collect();
+        let named: Vec<u32> = (0..a.w.net.node_count() as u32).filter(|&k| a.w.net.node_ok(k) && a.w.net.platform_len(k) > 0 && a.w.net.station_name(k) == name).collect();
         assert_eq!(named.len(), 1, "{name} alone");
         stops.push(named[0]);
     }
     // and on a joint node of the drawn pair
-    let joint = (0..a.w.net.node_count() as u32).find(|&k| a.w.net.node_ok(k) && a.w.net.node_ports[k as usize].n == 2 && a.w.net.node_platform[k as usize] == 0 && b.w.net.project(e, a.w.net.node_x[k as usize], a.w.net.node_y[k as usize]).1 < 0.5 && (1000.0..11000.0).contains(&a.w.net.node_x[k as usize])).unwrap();
+    let joint = (0..a.w.net.node_count() as u32).find(|&k| a.w.net.node_ok(k) && a.w.net.node_ports[k as usize].n == 2 && a.w.net.platform_len(k) == 0 && b.w.net.project(e, a.w.net.node_x[k as usize], a.w.net.node_y[k as usize]).1 < 0.5 && (1000.0..11000.0).contains(&a.w.net.node_x[k as usize])).unwrap();
     assert_eq!(a.add_station(1, joint, 0.0, 0.0, 200, "Joint".into()), 0, "{}", a.issues());
-    assert_eq!((0..a.w.net.node_count() as u32).filter(|&k| a.w.net.node_ok(k) && a.w.net.node_platform[k as usize] > 0 && a.w.net.node_name[k as usize] == "Joint").count(), 1);
+    assert_eq!((0..a.w.net.node_count() as u32).filter(|&k| a.w.net.node_ok(k) && a.w.net.platform_len(k) > 0 && a.w.net.station_name(k) == "Joint").count(), 1);
     assert_eq!(a.undo(), 0);
     let id = a.new_line_id();
     assert_eq!(a.set_line_with_trains(id, &stops, 6, 4, 2, 30.0, 180.0, 0, 0, "Local".into()), 0, "{}", a.issues());
@@ -140,14 +140,14 @@ fn quad_drawn_through_points_carries_both_pairs_on() {
     // twin stations: across the first joint, and on the far loose ends
     let (sx, sy, _) = geom::pos_at(a.w.net.edge_pieces(local[0]), a.w.net.edge_len[local[0] as usize] - 40.0);
     assert_eq!(a.add_station(2, local[0], sx, sy, 200, "Joint".into()), 0, "{}", a.issues());
-    let named = |a: &TrackApi, name: &str| net_nodes(a).into_iter().filter(|&k| a.w.net.node_platform[k as usize] > 0 && a.w.net.node_name[k as usize] == name).count();
+    let named = |a: &TrackApi, name: &str| net_nodes(a).into_iter().filter(|&k| a.w.net.platform_len(k) > 0 && a.w.net.station_name(k) == name).count();
     assert_eq!(named(&a, "Joint"), 1, "the pair clicked only (T-1687)");
     assert_eq!(a.add_station(1, end, 0.0, 0.0, 120, "End".into()), 0, "{}", a.issues());
     assert_eq!(named(&a, "End"), 1);
     // the express pair's loose end, clicked next: its own station, named as the one beside
     assert_eq!(a.add_station(1, ex_end, 0.0, 0.0, 120, "Other".into()), 0, "{}", a.issues());
     assert_eq!(named(&a, "End"), 2, "the loose ends both");
-    assert!(a.w.net.node_platform[ex_end as usize] > 0);
+    assert!(a.w.net.platform_len(ex_end) > 0);
     for _ in 0..3 {
         assert_eq!(a.undo(), 0);
     }
@@ -329,7 +329,7 @@ fn removing_past_a_station_stops_at_its_platform_end() {
         if built {
             assert_eq!(a.construct_all(), 0, "{}", a.issues());
         }
-        let station = |t: &TrackApi, x: f64| (0..t.w.net.node_count() as u32).find(|&n| t.w.net.node_ok(n) && t.w.net.node_platform[n as usize] > 0 && (t.w.net.node_x[n as usize] - x).abs() < 1e-6).unwrap();
+        let station = |t: &TrackApi, x: f64| (0..t.w.net.node_count() as u32).find(|&n| t.w.net.node_ok(n) && t.w.net.platform_len(n) > 0 && (t.w.net.node_x[n as usize] - x).abs() < 1e-6).unwrap();
         let edge_between = |t: &TrackApi, p: u32, q: u32| live_edges(t).into_iter().find(|&e| {
             let (ea, eb) = (t.w.net.edge_a[e as usize], t.w.net.edge_b[e as usize]);
             (ea == p && eb == q) || (ea == q && eb == p)
@@ -440,7 +440,7 @@ fn drawing_on_from_a_dead_end_station_keeps_its_platform() {
         assert_eq!(a.w.net.node_ports[st as usize].n, 2);
         assert_eq!(a.w.net.station_data(st).unwrap().built, built);
         let old_end = node_at(&a, x0 - back / 30.0);
-        assert_eq!((a.w.net.node_ports[old_end as usize].n, a.w.net.node_platform[old_end as usize]), (2, 0), "the route starts 2 m past the old end");
+        assert_eq!((a.w.net.node_ports[old_end as usize].n, a.w.net.platform_len(old_end)), (2, 0), "the route starts 2 m past the old end");
         assert_eq!(a.line_stops(l), [s0, s1]);
         assert!(!a.w.net.line_broken[l as usize]);
         let nodes: Vec<u32> = (0..a.w.net.node_count() as u32).filter(|&n| a.w.net.node_ok(n)).collect();

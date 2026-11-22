@@ -20,7 +20,7 @@ fn live(a: &TrackApi) -> Vec<u32> {
 fn joint_kind(a: &TrackApi, node: u32, cur: u32) -> (&'static str, Option<(u32, u32)>) {
     let net = &a.w.net;
     let p = net.node_ports[node as usize];
-    if net.node_platform[node as usize] > 0 {
+    if net.platform_len(node) > 0 {
         return ("station", None);
     }
     if p.n <= 1 {
@@ -109,7 +109,7 @@ fn along(a: &TrackApi, e: u32, s: f64, d: f64) -> Option<(u32, f64)> {
         let over = if t < 0.0 { -t } else { t - len };
         let node = net.end_node(cur, which);
         let p = net.node_ports[node as usize];
-        if p.n != 2 || net.node_platform[node as usize] > 0 {
+        if p.n != 2 || net.platform_len(node) > 0 {
             return None;
         }
         let (o, ow) = p.ends().iter().map(|&c| (c >> 1, c & 1)).find(|&(o, _)| o != cur)?;
@@ -265,7 +265,7 @@ fn a_station_by_a_joint_of_unlike_pieces_goes_on_it() {
     for x in [996.0, 1003.0] {
         let on = if x < 1000.0 { e[0] } else { e[1] };
         assert_eq!(a.add_station(2, on, x, 0.0, 200, "P".into()), 0, "at {x}: {}", a.issues());
-        assert!(a.w.net.node_platform[joint as usize] > 0, "at {x}: on the joint");
+        assert!(a.w.net.platform_len(joint) > 0, "at {x}: on the joint");
         assert_eq!(a.undo(), 0);
     }
     // further off, the platform reaches the joint

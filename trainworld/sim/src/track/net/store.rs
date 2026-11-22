@@ -50,18 +50,8 @@ impl Network {
             node_y: vec![],
             node_level: vec![],
             node_flying: vec![],
-            node_platform: vec![],
-            node_name: vec![],
-            node_named: vec![],
-            node_built: vec![],
-            node_day: vec![],
-            node_off: vec![],
-            node_upgrades: vec![],
-            node_one: vec![],
-            node_fare: vec![],
-            node_own: vec![],
-            node_berth: vec![],
-            node_road: vec![],
+            stations: vec![],
+            platforms: vec![],
             node_ports: vec![],
             dg: Default::default(),
             node_heading: vec![],
@@ -299,7 +289,7 @@ impl Network {
     }
     /// A live node with a station on it.
     pub fn is_station(&self, n: u32) -> bool {
-        self.node_ok(n) && self.node_platform[n as usize] > 0
+        self.node_ok(n) && self.platform_len(n) > 0
     }
     /// The player's links (T-197) whose two ends are both stations now.
     pub fn links_live(&self) -> impl Iterator<Item = [u32; 2]> + '_ {
@@ -375,18 +365,8 @@ impl Network {
         self.node_y.push(0.0);
         self.node_level.push(0);
         self.node_flying.push(false);
-        self.node_platform.push(0);
-        self.node_name.push(String::new());
-        self.node_named.push(false);
-        self.node_built.push(false);
-        self.node_day.push(0);
-        self.node_off.push(false);
-        self.node_upgrades.push(0);
-        self.node_one.push(0);
-        self.node_fare.push(0);
-        self.node_own.push(String::new());
-        self.node_berth.push(None);
-        self.node_road.push(None);
+        self.stations.push(None);
+        self.platforms.extend([None, None]);
         self.node_ports.push(Ports::default());
         self.node_heading.push(0.0);
     }
@@ -592,15 +572,15 @@ impl Network {
     }
     /// A port (T-2193): a station with a berth, on no track.
     pub fn is_port(&self, n: u32) -> bool {
-        self.is_station(n) && self.node_berth[n as usize].is_some()
+        self.is_station(n) && self.station_berth(n).is_some()
     }
     /// T-3378: a BRT station, beside a road on no track.
     pub fn is_brt_station(&self, n: u32) -> bool {
-        self.is_station(n) && self.node_road[n as usize].is_some()
+        self.is_station(n) && self.station_road(n).is_some()
     }
     /// A station on no track, a port or a BRT station: none of the track's station rules apply to it.
     pub fn trackless(&self, n: u32) -> bool {
-        self.node_berth[n as usize].is_some() || self.node_road[n as usize].is_some()
+        self.station_berth(n).is_some() || self.station_road(n).is_some()
     }
     /// A live ferry line (T-2193).
     pub fn is_ferry(&self, l: u32) -> bool {
@@ -636,12 +616,12 @@ impl Network {
     /// A station's price, US$M: a port's or a BRT station's flat price, any other by its level, platform, tracks
     /// and the water under it (`wet`, asked only for those).
     pub(super) fn station_price(&self, n: usize, wet: impl FnOnce() -> bool) -> f64 {
-        if self.node_berth[n].is_some() {
+        if self.station_berth(n as u32).is_some() {
             PORT_COST
-        } else if self.node_road[n].is_some() {
+        } else if self.station_road(n as u32).is_some() {
             BRT_STATION_COST
         } else {
-            cost::station_cost_k(self.node_kind(n as u32), self.node_level[n], self.node_platform[n], self.station_tracks(n as u32), wet())
+            cost::station_cost_k(self.node_kind(n as u32), self.node_level[n], self.platform_len(n as u32), self.station_tracks(n as u32), wet())
         }
     }
     /// A bus route's road length, m (its drawn length, times `bus::ROAD_FACTOR` where it is straight).

@@ -17,7 +17,7 @@ impl Network {
         self.touch.nodes = (0..self.node_count() as u32).filter(|&n| self.node_ok(n)).collect();
         self.touch.edges = (0..self.edge_count() as u32).filter(|&e| self.edge_ok(e)).collect();
         self.touch.lines = (0..self.line_count() as u32).filter(|&l| self.line_ok(l)).collect();
-        self.touch.stations = self.touch.nodes.iter().copied().filter(|&n| self.node_platform[n as usize] > 0).collect();
+        self.touch.stations = self.touch.nodes.iter().copied().filter(|&n| self.platform_len(n) > 0).collect();
         self.touch.paths_changed = true;
     }
 
@@ -179,7 +179,7 @@ impl Network {
         let ports = self.node_ports[i];
         if ports.n == 0 {
             // T-3378: a BRT station's platform lies along its road
-            self.node_heading[i] = self.node_road[i].unwrap_or(0.0);
+            self.node_heading[i] = self.station_road(i as u32).unwrap_or(0.0);
             return;
         }
         let (nx, ny) = (self.node_x[i], self.node_y[i]);

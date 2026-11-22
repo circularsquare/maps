@@ -456,12 +456,12 @@ impl TrackApi {
     /// T-3759: the stations not bound to their complex's name, by node id.
     pub fn unbound_stations(&self) -> Vec<u32> {
         let net = &self.w.net;
-        (0..net.node_count() as u32).filter(|&n| net.node_ok(n) && net.is_station(n) && !net.node_own[n as usize].is_empty()).collect()
+        (0..net.node_count() as u32).filter(|&n| net.node_ok(n) && net.is_station(n) && !net.station_own(n).is_empty()).collect()
     }
 
     /// T-3759: the name an unbound station shows; "" for a bound one.
     pub fn station_own(&self, node: u32) -> String {
-        self.w.net.node_own.get(node as usize).cloned().unwrap_or_default()
+        if (node as usize) < self.w.net.node_count() { self.w.net.station_own(node).to_string() } else { String::new() }
     }
 
     /// T-3759: bind a station to its complex's name, or unbind it, when it shows its own stored name
@@ -516,7 +516,7 @@ impl TrackApi {
     fn lengthen_op(&self, node: u32, station: Op) -> Op {
         let net = &self.w.net;
         let Op::Station { data: Some(d), .. } = &station else { return station };
-        if !net.node_alive[node as usize] || d.platform as f64 <= net.node_platform[node as usize] as f64 {
+        if !net.node_alive[node as usize] || d.platform as f64 <= net.platform_len(node) as f64 {
             return station;
         }
         let p = net.node_ports[node as usize];

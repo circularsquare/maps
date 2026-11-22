@@ -638,7 +638,7 @@ fn oneleg_probe() {
     let mut a = TrackApi::new(-66.9, 10.5, true);
     assert!(a.load(&super::save::convert_frame(&raw, FrameKind::Merc).unwrap()));
     let net = &a.w.net;
-    let name = |n: u32| if net.node_platform[n as usize] > 0 { net.node_name[n as usize].clone() } else { format!("#{n}") };
+    let name = |n: u32| if net.platform_len(n) > 0 { net.station_name(n).to_string() } else { format!("#{n}") };
     let verbose = std::env::var("T3565_PATHS").is_ok();
     for l in 0..net.line_count() as u32 {
         if !net.line_ok(l) || net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() {

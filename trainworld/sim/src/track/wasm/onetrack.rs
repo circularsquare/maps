@@ -74,7 +74,7 @@ impl TrackApi {
         }
         let i = node as usize;
         let wet = net.water_mask.is_water(net.node_x[i], net.node_y[i]);
-        let price = |tracks: u8| crate::track::cost::station_cost_k(net.node_kind(node), net.node_level[i], net.node_platform[i], tracks, wet);
+        let price = |tracks: u8| crate::track::cost::station_cost_k(net.node_kind(node), net.node_level[i], net.platform_len(i as u32), tracks, wet);
         (price(net.node_tracks(node)) - price(1)).max(0.0)
     }
 

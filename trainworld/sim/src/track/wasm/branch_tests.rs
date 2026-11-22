@@ -33,7 +33,7 @@ fn edge_over(a: &TrackApi, x: f64) -> u32 {
 
 fn station_at(a: &TrackApi, x: f64) -> u32 {
     let n = &a.w.net;
-    (0..n.node_count() as u32).find(|&m| n.node_ok(m) && n.node_platform[m as usize] > 0 && (n.node_x[m as usize] - x).abs() < 1.0).unwrap()
+    (0..n.node_count() as u32).find(|&m| n.node_ok(m) && n.platform_len(m) > 0 && (n.node_x[m as usize] - x).abs() < 1.0).unwrap()
 }
 
 /// The junctions (three edge ends or more) and the ground length of the track from the station to each.

@@ -74,24 +74,24 @@ fn new_stations_take_their_neighbours_fare_zone_and_a_removed_areas_codes_go() {
     let e = edge_over(&a, 2400.0);
     assert_eq!(a.add_station(2, e, 2400.0, 0.0, 200, "East".into()), 0, "{}", a.issues());
     let east = station_at(&a, 2400.0);
-    assert_eq!(a.w.net.node_fare[east as usize], code);
+    assert_eq!(a.w.net.station_fare(east), code);
     assert_eq!(a.undo(), 0);
-    assert!(!a.w.net.is_station(east) || a.w.net.node_fare[east as usize] == 0, "one undo takes the station and its zone");
+    assert!(!a.w.net.is_station(east) || a.w.net.station_fare(east) == 0, "one undo takes the station and its zone");
     assert_eq!(a.station_fares(), vec![mid, code]);
     assert_eq!(a.redo(), 0);
     let east = station_at(&a, 2400.0);
-    assert_eq!(a.w.net.node_fare[east as usize], code, "a redo puts it back zoned");
+    assert_eq!(a.w.net.station_fare(east), code, "a redo puts it back zoned");
     // the nearest zoned one wins: 300 m from a zone 5 station, 1.2 km from zone 2
     let z5 = 3 << 8 | 5;
     assert_eq!(a.set_station_fares(&[east], &[z5]), 0);
     let e = edge_over(&a, 2700.0);
     assert_eq!(a.add_station(2, e, 2700.0, 0.0, 100, "Far East".into()), 0, "{}", a.issues());
-    assert_eq!(a.w.net.node_fare[station_at(&a, 2700.0) as usize], z5);
+    assert_eq!(a.w.net.station_fare(station_at(&a, 2700.0)), z5);
     // on a piece of track farther out, over 2 km from any
     assert_eq!(a.add_route(&[0.0, 0.0, 6000.0, 0.0, 0.0, 0.0, 0.0, 9000.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
     let e = edge_over(&a, 7000.0);
     assert_eq!(a.add_station(2, e, 7000.0, 0.0, 200, "Out".into()), 0, "{}", a.issues());
-    assert_eq!(a.w.net.node_fare[station_at(&a, 7000.0) as usize], 0, "4.3 km from the nearest zoned station: none");
+    assert_eq!(a.w.net.station_fare(station_at(&a, 7000.0)), 0, "4.3 km from the nearest zoned station: none");
     // area 3 kept: nothing to tidy; area 3 gone: its three stations, on no history
     assert_eq!(a.tidy_station_fares(&[3]), 0);
     let undo_before = a.can_undo();
@@ -127,11 +127,11 @@ fn free_stations_and_ports_take_their_neighbours_fare_zone_and_a_tidy_keeps_the_
     assert_eq!(a.add_free_station(&ends, 2, 200, "Free".into()), 0, "{}", a.issues());
     let n = &a.w.net;
     let st = (0..n.node_count() as u32).find(|&m| n.is_station(m) && n.node_y[m as usize] > 300.0).unwrap();
-    assert_eq!(n.node_fare[st as usize], code, "a station on open ground 400 m away");
+    assert_eq!(n.station_fare(st), code, "a station on open ground 400 m away");
     assert_eq!(a.add_port(1500.0, -300.0, 1500.0, -200.0, "Port".into()), 0, "{}", a.issues());
-    assert_eq!(a.w.net.node_fare[a.last_port() as usize], code, "a port 300 m away");
+    assert_eq!(a.w.net.station_fare(a.last_port()), code, "a port 300 m away");
     assert_eq!(a.add_port(1500.0, -3000.0, 1500.0, -2900.0, "Far port".into()), 0, "{}", a.issues());
-    assert_eq!(a.w.net.node_fare[a.last_port() as usize], 0, "a port 3 km away");
+    assert_eq!(a.w.net.station_fare(a.last_port()), 0, "a port 3 km away");
     // an edit that splits track, then a tidy: the split's edges are still the last edit's
     let e = edge_over(&a, 2400.0);
     assert_eq!(a.add_station(2, e, 2400.0, 0.0, 200, "East".into()), 0, "{}", a.issues());

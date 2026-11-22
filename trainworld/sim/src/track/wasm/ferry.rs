@@ -45,7 +45,7 @@ impl TrackApi {
         if !self.w.net.is_port(node) {
             return vec![];
         }
-        self.w.net.node_berth[node as usize].map_or(vec![], |b| b.to_vec())
+        self.w.net.station_berth(node).map_or(vec![], |b| b.to_vec())
     }
     /// The live ports.
     pub fn ports(&self) -> Vec<u32> {
@@ -144,7 +144,7 @@ impl TrackApi {
         } else {
             0.0
         };
-        let mut new_ports: Vec<u32> = ports.iter().copied().filter(|&p| net.is_port(p) && !net.node_built[p as usize]).collect();
+        let mut new_ports: Vec<u32> = ports.iter().copied().filter(|&p| net.is_port(p) && !net.station_built(p)).collect();
         new_ports.sort_unstable();
         new_ports.dedup();
         vec![len, run, new_ports.len() as f64 * PORT_COST, ok as u8 as f64]

@@ -118,7 +118,7 @@ fn t3348_one_track_pair_on_double_stops_both_ways() {
         let w = station_near(&mut a, 1650.0, 0.0);
         a.set_station_one(&[]);
         let net = &a.w.net;
-        assert!(net.one_side(e).is_some() && net.one_side(w).is_some() && net.one_side(e) != net.one_side(w) || net.node_one[e as usize] != net.node_one[w as usize]);
+        assert!(net.one_side(e).is_some() && net.one_side(w).is_some() && net.one_side(e) != net.one_side(w) || net.station_one(e) != net.station_one(w));
         assert!(net.complex_of(e).contains(&w));
         assert!(!net.line_broken[l as usize]);
         let ls = &a.w.svc.lines[l as usize];

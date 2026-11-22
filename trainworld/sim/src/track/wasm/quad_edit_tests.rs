@@ -46,10 +46,10 @@ fn live(a: &TrackApi) -> Vec<u32> {
     (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect()
 }
 fn named(a: &TrackApi, name: &str) -> usize {
-    (0..a.w.net.node_count() as u32).filter(|&k| a.w.net.node_ok(k) && a.w.net.node_platform[k as usize] > 0 && a.w.net.node_name[k as usize] == name).count()
+    (0..a.w.net.node_count() as u32).filter(|&k| a.w.net.node_ok(k) && a.w.net.platform_len(k) > 0 && a.w.net.station_name(k) == name).count()
 }
 fn station_count(a: &TrackApi) -> usize {
-    (0..a.w.net.node_count() as u32).filter(|&k| a.w.net.node_ok(k) && a.w.net.node_platform[k as usize] > 0).count()
+    (0..a.w.net.node_count() as u32).filter(|&k| a.w.net.node_ok(k) && a.w.net.platform_len(k) > 0).count()
 }
 fn route(a: &mut TrackApi, from: [f64; 5], x: f64, y: f64, tracks: u8) -> u32 {
     let ends: Vec<f64> = from.iter().copied().chain([0.0, 0.0, x, y, 0.0]).collect();
@@ -193,7 +193,7 @@ fn track_at(a: &TrackApi, x: f64, y: f64) -> u32 {
     live(a).into_iter().filter(|&e| !a.w.net.edge_crossover[e as usize]).min_by(|&p, &q| a.w.net.project(p, x, y).1.total_cmp(&a.w.net.project(q, x, y).1)).unwrap()
 }
 fn stations(a: &TrackApi, name: &str) -> Vec<u32> {
-    (0..a.w.net.node_count() as u32).filter(|&k| a.w.net.node_ok(k) && a.w.net.node_platform[k as usize] > 0 && a.w.net.node_name[k as usize] == name).collect()
+    (0..a.w.net.node_count() as u32).filter(|&k| a.w.net.node_ok(k) && a.w.net.platform_len(k) > 0 && a.w.net.station_name(k) == name).collect()
 }
 
 /// T-1687, T-1688: a station clicked on quad track goes on the pair clicked only; a click on the
@@ -447,12 +447,12 @@ fn removed_track_keeps_a_piece_under_the_station() {
         let mut a = TrackApi::new(-73.985, 40.758, true);
         let ends = [0.0, 0.0, -140.0 * c, -140.0 * s, 0.0, 0.0, 0.0, 140.0 * c, 140.0 * s, 0.0];
         assert_eq!(a.add_free_station(&ends, 2, 200, "Lone".into()), 0, "{}", a.issues());
-        let st = (0..a.w.net.node_count() as u32).find(|&k| a.w.net.node_ok(k) && a.w.net.node_platform[k as usize] > 0).unwrap();
+        let st = (0..a.w.net.node_count() as u32).find(|&k| a.w.net.node_ok(k) && a.w.net.platform_len(k) > 0).unwrap();
         (a, st)
     };
     let on_track = |a: &TrackApi, st: u32, ports: u8| {
         let i = st as usize;
-        assert!(a.w.net.node_ok(st) && a.w.net.node_platform[i] > 0);
+        assert!(a.w.net.node_ok(st) && a.w.net.platform_len(i as u32) > 0);
         assert_eq!(a.w.net.node_ports[i].n, ports, "{}", a.issues());
         assert!((a.w.net.node_heading[i] - th).sin().abs() < 1e-3, "heading {}", a.w.net.node_heading[i]);
         assert!(a.w.net.node_x[i].hypot(a.w.net.node_y[i]) < 0.01);

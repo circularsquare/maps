@@ -30,7 +30,7 @@ fn run_of(tracks: u8, kind: u8) -> (TrackApi, [u32; 2], u32) {
             })
             .unwrap();
         assert_eq!(a.add_station(2, edge, x, 0.0, platform, format!("S{i}")), 0, "{}", a.issues());
-        st[i] = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_platform[n as usize] > 0 && a.w.net.node_x[n as usize] == x).unwrap();
+        st[i] = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.platform_len(n) > 0 && a.w.net.node_x[n as usize] == x).unwrap();
     }
     let line = a.new_line_id();
     assert_eq!(a.set_line_with_trains(line, &st, 2, 1, 0, 30.0, 180.0, 0, 0, "Test".into()), 0, "{}", a.issues());

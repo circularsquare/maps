@@ -29,7 +29,7 @@ fn tram_line() -> (TrackApi, [u32; 2]) {
         let e = edge_at(&a, x, 0.0);
         assert_eq!(a.add_station(2, e, x, 0.0, 40, format!("T{k}")), 0, "{}", a.issues());
         let net = &a.w.net;
-        stops[k] = (0..net.node_count() as u32).find(|&n| net.node_ok(n) && net.node_platform[n as usize] > 0 && (k == 0 || n != stops[0])).unwrap();
+        stops[k] = (0..net.node_count() as u32).find(|&n| net.node_ok(n) && net.platform_len(n) > 0 && (k == 0 || n != stops[0])).unwrap();
     }
     (a, stops)
 }
@@ -131,7 +131,7 @@ fn rail_and_tram_track_join_and_cross_flat() {
 
 fn station_at(a: &TrackApi, x: f64, y: f64) -> u32 {
     let net = &a.w.net;
-    (0..net.node_count() as u32).find(|&n| net.node_ok(n) && net.node_platform[n as usize] > 0 && (net.node_x[n as usize] - x).abs() < 30.0 && (net.node_y[n as usize] - y).abs() < 30.0).unwrap()
+    (0..net.node_count() as u32).find(|&n| net.node_ok(n) && net.platform_len(n) > 0 && (net.node_x[n as usize] - x).abs() < 30.0 && (net.node_y[n as usize] - y).abs() < 30.0).unwrap()
 }
 
 /// T-3889: regular track from 0 to 5 km east with a rail station at 4 km, tram track drawn on from
@@ -265,7 +265,7 @@ fn tram_over_train(tram_line: bool) -> (TrackApi, u32, u32) {
         let e = edge_at(&a, x, y);
         assert_eq!(a.add_station(2, e, x, y, platform, format!("S{x}{y}")), 0, "{}", a.issues());
         let net = &a.w.net;
-        stops.push((0..net.node_count() as u32).find(|&n| net.node_ok(n) && net.node_platform[n as usize] > 0 && (net.node_x[n as usize] - x).abs() < 30.0 && (net.node_y[n as usize] - y).abs() < 30.0).unwrap());
+        stops.push((0..net.node_count() as u32).find(|&n| net.node_ok(n) && net.platform_len(n) > 0 && (net.node_x[n as usize] - x).abs() < 30.0 && (net.node_y[n as usize] - y).abs() < 30.0).unwrap());
     }
     let mut ids = [u32::MAX; 2];
     for (k, (stops, cars, name)) in [(&stops[..2], 2u8, "Tram"), (&stops[2..], 4, "Train")].into_iter().enumerate() {
@@ -518,7 +518,7 @@ fn a_tram_stop_takes_a_terminal_and_passing_tracks_priced_as_tram_track() {
     let mut rail = api();
     assert_eq!(route(&mut rail, (0.0, 0.0), (3000.0, 0.0), 2), 0);
     assert_eq!(rail.add_station(2, edge_at(&rail, 1000.0, 0.0), 1000.0, 0.0, 200, "R".into()), 0);
-    let r = (0..rail.w.net.node_count() as u32).find(|&n| rail.w.net.node_platform[n as usize] > 0).unwrap();
+    let r = (0..rail.w.net.node_count() as u32).find(|&n| rail.w.net.platform_len(n) > 0).unwrap();
     assert!((rail.station_upgrade_cost(r, upgrades::TERMINAL) - 37.5).abs() < 1e-9);
     assert!((rail.station_upgrade_cost(r, upgrades::PASSING) - 22.5).abs() < 1e-9);
 }
@@ -536,7 +536,7 @@ fn tram_track_takes_crossovers_priced_as_tram_track() {
         for (k, (x, y)) in [(800.0, 0.0), (2200.0, 4.27)].into_iter().enumerate() {
             let e = edge_at(&a, x, y);
             assert_eq!(a.add_station(2, e, x, y, if kind == 3 { 40 } else { 200 }, format!("Q{k}")), 0, "{}", a.issues());
-            st[k] = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.node_platform[n as usize] > 0 && (k == 0 || n != st[0])).unwrap();
+            st[k] = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.platform_len(n) > 0 && (k == 0 || n != st[0])).unwrap();
         }
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
         let id = a.new_line_id();

@@ -102,7 +102,7 @@ impl TrackApi {
             None => area,
         };
         let members = building::members(net, &c);
-        let built = members.iter().filter(|&&m| net.node_built[m as usize]).count();
+        let built = members.iter().filter(|&&m| net.station_built(m)).count();
         let out = vec![area, upgrades::building_price(m2), members.len() as f64, built as f64];
         let refusal = if id != u32::MAX && self.building(id).is_none() { Some(Issue::NoSuchBuilding { building: id }) } else { building::refusal(net, id, &c) };
         self.money_short = None;

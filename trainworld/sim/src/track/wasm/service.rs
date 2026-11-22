@@ -567,7 +567,7 @@ impl TrackApi {
         for k in 1..run.nodes.len().saturating_sub(1) {
             let n = run.nodes[k];
             let i = n as usize;
-            if net.node_ports[i].n < 3 || net.node_flying[i] || net.node_platform[i] > 0 {
+            if net.node_ports[i].n < 3 || net.node_flying[i] || net.platform_len(i as u32) > 0 {
                 continue;
             }
             let s = run.node_s[k];

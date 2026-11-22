@@ -34,7 +34,7 @@ const MEMO: usize = 8;
 /// Station `n` has passing tracks that work: on double track (constructed), with a platform.
 pub fn passing_at(net: &Network, n: u32) -> bool {
     let i = n as usize;
-    net.node_platform[i] > 0 && net.node_upgrades[i] & upgrades::PASSING != 0 && active_node_tracks(net, n) > 1
+    net.platform_len(i as u32) > 0 && net.station_upgrades(i as u32) & upgrades::PASSING != 0 && active_node_tracks(net, n) > 1
 }
 
 /// A place along a stretch where either run stops, or its end.
@@ -364,7 +364,7 @@ pub fn passing_spots(net: &Network, lines: &[LineSvc], l: u32) -> Vec<u32> {
         let sr = &lines[s.line as usize].runs[s.run as usize];
         for k in s.i0 + 1..=s.i1 {
             let n = fr.nodes[k];
-            if sr.stop_idx.iter().position(|&x| x == (s.j0 + k - s.i0) as u32).is_some_and(|j| !sr.passes(j)) && !out.contains(&n) && net.is_station(n) && !net.one_track(n) && net.node_upgrades[n as usize] & upgrades::PASSING == 0 && net.node_tracks(n) > 1 {
+            if sr.stop_idx.iter().position(|&x| x == (s.j0 + k - s.i0) as u32).is_some_and(|j| !sr.passes(j)) && !out.contains(&n) && net.is_station(n) && !net.one_track(n) && net.station_upgrades(n) & upgrades::PASSING == 0 && net.node_tracks(n) > 1 {
                 out.push(n);
             }
         }

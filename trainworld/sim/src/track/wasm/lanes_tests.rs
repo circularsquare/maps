@@ -275,7 +275,7 @@ fn t3952_turns_read_the_table() {
     assert_eq!(a.add_station(1, b, a.w.net.node_x[b as usize], a.w.net.node_y[b as usize], 200, "B".into()), 0, "{}", a.issues());
     let e = edge_at(&a, 2500.0, 0.0);
     assert_eq!(a.add_station(2, e, 2500.0, 0.0, 200, "M".into()), 0, "{}", a.issues());
-    let m = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.node_platform[n as usize] > 0 && n != b).unwrap();
+    let m = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.platform_len(n) > 0 && n != b).unwrap();
     let w = near(&a, 0.0, 0.0);
     let path = a.w.net.route(&[m, b], &[]).expect("a route turning at the west end");
     assert!(a.w.net.path_reversals(&path).iter().any(|&k| a.w.net.path_nodes(path[k]).0 == w), "{path:?}");

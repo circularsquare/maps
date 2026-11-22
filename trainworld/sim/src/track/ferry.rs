@@ -106,7 +106,7 @@ impl Boat {
 
 /// A boat's length, m (drawn only): Medium's.
 pub const BOAT_LEN_M: f64 = 35.0;
-/// A port's platform length (`Network::node_platform`, which marks every station): a port has none,
+/// A port's platform length (`Network::platform_len`, which marks every station): a port has none,
 /// and no rule reads it.
 pub const PORT_PLATFORM: u16 = 1;
 /// The farthest a berth may be from its landing, ground m: the app looks within 300 m.
@@ -206,7 +206,7 @@ pub fn check(net: &Network, l: u32, ports: &[u32], r: &FerryRoute) -> Result<(),
         return Err(stops);
     }
     for (&i, &p) in at.iter().zip(ports) {
-        let Some(b) = net.node_berth[p as usize] else { return Err(stops) };
+        let Some(b) = net.station_berth(p) else { return Err(stops) };
         if ground_m(net, pts[i], b) > BERTH_TOL_M {
             return Err(stops);
         }

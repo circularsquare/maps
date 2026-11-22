@@ -238,7 +238,7 @@ fn track_drawn_beside_shares_a_bundle() {
     let s = a.w.net.project(e, 1500.0, 12.0).0;
     let (x, y, _) = geom::pos_at(a.w.net.edge_pieces(e), s);
     assert_eq!(a.add_station(2, e, x, y, 200, String::new()), 0, "{}", a.issues());
-    let named = (0..a.w.net.node_count() as u32).filter(|&n| a.w.net.is_station(n) && a.w.net.node_name[n as usize] == "Mid").count();
+    let named = (0..a.w.net.node_count() as u32).filter(|&n| a.w.net.is_station(n) && a.w.net.station_name(n) == "Mid").count();
     assert_eq!(named, 2, "the station beside takes its name");
     assert_eq!(grouping(&loaded(&a.save())), grouping(&a));
 }

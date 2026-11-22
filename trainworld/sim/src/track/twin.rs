@@ -94,7 +94,7 @@ impl Network {
     /// of its family of track (rail or tram), the nearest whose node lies on a track running beside
     /// `n`'s (4 to 16 m off it and parallel there), or with `n` on a track beside its own.
     pub fn station_beside(&self, n: u32) -> Option<u32> {
-        if !self.node_ok(n) || self.node_platform[n as usize] == 0 || self.trackless(n) {
+        if !self.node_ok(n) || self.platform_len(n) == 0 || self.trackless(n) {
             return None;
         }
         let i = n as usize;
@@ -152,7 +152,7 @@ impl Network {
             return true;
         }
         // a platform reaches at most its length from its node (more only on a sharp curve)
-        let (pa, pb) = (self.node_platform[i] as f64, self.node_platform[j] as f64);
+        let (pa, pb) = (self.platform_len(i as u32) as f64, self.platform_len(j as u32) as f64);
         if d > (1.5 * (pa + pb) + PLATFORM_GAP_M) * k {
             return false;
         }
@@ -203,7 +203,7 @@ impl Network {
                 }
             }
             let (x, y) = (self.node_x[a as usize], self.node_y[a as usize]);
-            let r = (self.node_platform[a as usize] as f64 * 1.5 + super::building::TOUCH_M) * self.k_at(y);
+            let r = (self.platform_len(a) as f64 * 1.5 + super::building::TOUCH_M) * self.k_at(y);
             for (h, &(c, b)) in halls.iter().enumerate() {
                 if x < b[0] - r || x > b[2] + r || y < b[1] - r || y > b[3] + r {
                     continue;
@@ -237,7 +237,7 @@ impl Network {
         }
         let mut twin = Vec::with_capacity(stops.len());
         // T-3332: a twin serves the same ways: a one-track station's is one-track the same way
-        let ways = |n: u32| if !self.one_track(n) { 0 } else if self.one_side(n).is_some() { self.node_one[n as usize] } else { 3 };
+        let ways = |n: u32| if !self.one_track(n) { 0 } else if self.one_side(n).is_some() { self.station_one(n) } else { 3 };
         for (k, &s) in stops.iter().enumerate() {
             match self.station_beside(s) {
                 Some(t) if !stops.contains(&t) && ways(t) == ways(s) => twin.push(t),
@@ -252,7 +252,7 @@ impl Network {
         if self.stop_reversals(&path).len() != self.stop_reversals(self.line_path(l)).len() {
             return Err(Why::Route);
         }
-        let built = path.iter().all(|&p| self.edge_built[path_edge(p) as usize]) && twin.iter().all(|&s| self.node_built[s as usize]);
+        let built = path.iter().all(|&p| self.edge_built[path_edge(p) as usize]) && twin.iter().all(|&s| self.station_built(s));
         if self.line_constructed(l) && !built {
             return Err(Why::Unbuilt);
         }

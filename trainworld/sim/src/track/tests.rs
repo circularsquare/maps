@@ -874,7 +874,7 @@ fn station_links_save_and_load() {
     let cut = bytes.windows(4).position(|x| x == b"LNK1").unwrap();
     assert!(super::save::decode(&bytes[..cut]).unwrap().links.is_empty());
     // a link to a node that is no longer a station is not saved
-    w.net.node_platform[b as usize] = 0;
+    w.net.set_platform_len(b, 0);
     assert_eq!(w.net.links_live().count(), 0);
     assert!(!super::save::encode(&w.net).windows(4).any(|x| x == b"LNK1"));
     assert!(w.net.unlink(a, b));
@@ -891,7 +891,7 @@ fn stops_closer_than_their_platforms_keep_their_order() {
     for n in [a, b] { station(&mut w, n, 100); }
     let l = line(&mut w, &[a, b], [8.0, 4.0, 2.0]);
     // the editor refuses such platforms; a save made elsewhere (Japan's N02 network) has them
-    for n in [a, b] { w.net.node_platform[n as usize] = 600; }
+    for n in [a, b] { w.net.set_platform_len(n, 600); }
     let w = TrackWorld::new(super::save::decode(&super::save::encode(&w.net)).unwrap());
     let svc = &w.svc.lines[l as usize];
     assert!(svc.ok);

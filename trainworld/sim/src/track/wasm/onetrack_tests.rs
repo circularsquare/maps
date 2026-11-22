@@ -26,7 +26,7 @@ fn run(right_hand: bool, tracks: u8, side_y: Option<f64>, built: bool) -> (Track
             _ => a.set_station_one(&[]),
         }
         assert_eq!(a.add_station(2, edge, x, 0.0, 200, ["S0", "S1", "Mid"][i].into()), 0, "{}", a.issues());
-        st[i] = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_platform[n as usize] > 0 && a.w.net.node_x[n as usize] == x).unwrap();
+        st[i] = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.platform_len(n) > 0 && a.w.net.node_x[n as usize] == x).unwrap();
     }
     a.set_station_one(&[]);
     if built {
@@ -109,7 +109,7 @@ fn a_line_ends_there_only_on_the_platforms_track() {
     // turned round under that line: refused
     assert_ne!(a.reverse_station(mid), 0);
     assert!(a.issue_kinds().contains("OneTrackStop"));
-    assert_eq!(a.w.net.node_one[mid as usize], 1);
+    assert_eq!(a.w.net.station_one(mid), 1);
     // a line through it both ways turns round with it
     a.remove_line(l);
     let l = line(&mut a, &[s1, mid, s0]);
@@ -134,7 +134,7 @@ fn switching_between_one_track_and_both() {
     let cash = a.cash();
     assert_eq!(a.set_station_tracks(mid, true), 0, "{}", a.issue_kinds());
     assert_eq!(a.cash(), cash, "free, nothing back");
-    assert_eq!(a.w.net.node_upgrades[mid as usize] & crate::track::upgrades::TERMINAL, 0, "the terminal goes");
+    assert_eq!(a.w.net.station_upgrades(mid) & crate::track::upgrades::TERMINAL, 0, "the terminal goes");
     assert_ne!(a.set_station_upgrade(&[mid], crate::track::upgrades::TERMINAL, true), 0);
     assert_eq!(a.station_one(mid), 1);
     // blueprint: free and undone
@@ -164,7 +164,7 @@ fn one_track_stations_save_and_load() {
     let bytes = a.save();
     let mut b = TrackApi::new(-73.985, 40.758, true);
     assert!(b.load(&bytes));
-    assert_eq!(b.w.net.node_one[mid as usize], a.w.net.node_one[mid as usize]);
+    assert_eq!(b.w.net.station_one(mid), a.w.net.station_one(mid));
     assert!(b.station_one_heading(mid).cos() < -0.99);
     assert!((b.w.net.station_build_price(mid) - a.w.net.station_build_price(mid)).abs() < 1e-9);
     assert_eq!(b.w.svc.lines[0].runs[1].pass, vec![false, true, false]);
@@ -243,7 +243,7 @@ fn a_twin_serves_the_same_way() {
         }
         assert_eq!(a.add_station(2, at(a, x, y), x, y, 200, "S".into()), 0, "{}", a.issues());
         a.set_station_one(&[]);
-        (0..a.w.net.node_count() as u32).filter(|&k| a.w.net.node_ok(k) && a.w.net.node_platform[k as usize] > 0).min_by(|&p, &q| {
+        (0..a.w.net.node_count() as u32).filter(|&k| a.w.net.node_ok(k) && a.w.net.platform_len(k) > 0).min_by(|&p, &q| {
             let d = |n: u32| (a.w.net.node_x[n as usize] - x).hypot(a.w.net.node_y[n as usize] - y);
             d(p).total_cmp(&d(q))
         }).unwrap()
@@ -334,7 +334,7 @@ fn trams_pass_and_turn_at_a_stop_as_trains_do() {
                 _ => a.set_station_one(&[]),
             }
             assert_eq!(a.add_station(2, edge, x, 0.0, 80, format!("S{i}")), 0, "{}", a.issues());
-            st[i] = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_platform[n as usize] > 0 && a.w.net.node_x[n as usize] == x).unwrap();
+            st[i] = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.platform_len(n) > 0 && a.w.net.node_x[n as usize] == x).unwrap();
         }
         a.set_station_one(&[]);
         assert_eq!(a.construct_all(), 0, "{}", a.issues());

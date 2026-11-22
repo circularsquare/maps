@@ -21,7 +21,7 @@ fn run() -> (TrackApi, [u32; 2], u32) {
             })
             .unwrap();
         assert_eq!(a.add_station(2, edge, x, 0.0, 200, format!("S{i}")), 0, "{}", a.issues());
-        st[i] = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_platform[n as usize] > 0 && a.w.net.node_x[n as usize] == x).unwrap();
+        st[i] = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.platform_len(n) > 0 && a.w.net.node_x[n as usize] == x).unwrap();
     }
     let line = a.new_line_id();
     assert_eq!(a.set_line_with_trains(line, &st, 2, 1, 0, 30.0, 180.0, 0, 0, "Test".into()), 0, "{}", a.issues());
@@ -64,7 +64,7 @@ fn the_whole_run_rebuilds_as_a_viaduct_for_its_full_price() {
     }
     for (i, &n) in st.iter().enumerate() {
         assert_eq!(a.w.net.station_data(n).unwrap().name, names[i]);
-        assert!(a.w.net.node_built[n as usize] && a.w.net.node_level[n as usize] == 1);
+        assert!(a.w.net.station_built(n) && a.w.net.node_level[n as usize] == 1);
     }
     assert_eq!(a.line_stops(line), st);
     assert!(a.w.svc.lines[line as usize].running && !a.w.net.line_broken[line as usize]);
@@ -225,7 +225,7 @@ fn the_level_button_takes_blueprint_stations_and_ramps_beyond() {
     for x in [1000.0, 7000.0] {
         let e = live(&a).into_iter().find(|&e| a.w.net.node_x[a.w.net.edge_a[e as usize] as usize] < x && a.w.net.node_x[a.w.net.edge_b[e as usize] as usize] > x).unwrap();
         assert_eq!(a.add_station(2, e, x, 0.0, 200, "S".into()), 0, "{}", a.issues());
-        st.push((0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_platform[n as usize] > 0 && a.w.net.node_x[n as usize] == x).unwrap());
+        st.push((0..a.w.net.node_count() as u32).find(|&n| a.w.net.platform_len(n) > 0 && a.w.net.node_x[n as usize] == x).unwrap());
     }
     let mid = *live(&a).iter().find(|&&e| ends_of(&a, e).iter().all(|n| st.contains(n))).unwrap();
     let cash = a.cash();
@@ -314,7 +314,7 @@ fn a_ramp_beyond_finds_a_straight_and_keeps_the_shape() {
             for x in [400.0, 1000.0] {
                 let e = live(&a).into_iter().find(|&e| a.w.net.node_x[a.w.net.edge_a[e as usize] as usize] < x && a.w.net.node_x[a.w.net.edge_b[e as usize] as usize] > x).unwrap();
                 assert_eq!(a.add_station(2, e, x, 0.0, 200, "S".into()), 0, "{}", a.issues());
-                st.push((0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_platform[n as usize] > 0 && (a.w.net.node_x[n as usize] - x).abs() < 0.5).unwrap());
+                st.push((0..a.w.net.node_count() as u32).find(|&n| a.w.net.platform_len(n) > 0 && (a.w.net.node_x[n as usize] - x).abs() < 0.5).unwrap());
             }
             let line = a.new_line_id();
             assert_eq!(a.set_line_with_trains(line, &st, 2, 1, 0, 30.0, 180.0, 0, 0, "Test".into()), 0, "{}", a.issue_kinds());
@@ -431,7 +431,7 @@ fn wet_run(cross: bool) -> (TrackApi, Vec<u32>, u32) {
             })
             .unwrap();
         assert_eq!(a.add_station(2, edge, x, by, 200, format!("S{i}")), 0, "{}", a.issue_kinds());
-        st.push((0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_platform[n as usize] > 0 && (a.w.net.node_x[n as usize] - x).abs() < 1.0).unwrap());
+        st.push((0..a.w.net.node_count() as u32).find(|&n| a.w.net.platform_len(n) > 0 && (a.w.net.node_x[n as usize] - x).abs() < 1.0).unwrap());
     }
     let line = a.new_line_id();
     assert_eq!(a.set_line_with_trains(line, &st, 2, 1, 0, 30.0, 180.0, 0, 0, "Test".into()), 0, "{}", a.issue_kinds());
@@ -588,7 +588,7 @@ fn a_rail_run_rebuilds_as_tram_and_back() {
     assert!(edges.iter().all(|&e| a.w.net.edge_kind[e as usize] == TrackKind::Regular));
     assert!(!a.line_tram(line) && a.w.svc.lines[l].running);
     assert_eq!((a.w.net.line_dwell[l], a.w.net.line_turn[l]), (30.0, 180.0));
-    assert!(st.iter().all(|&n| a.w.net.node_platform[n as usize] == 80));
+    assert!(st.iter().all(|&n| a.w.net.platform_len(n) == 80));
 }
 
 /// T-3889: `run` drawn in three strokes, so plain joints at 2 and 6 km: pieces 0-1, 1-2 (S0 at 1 km),
@@ -610,7 +610,7 @@ fn run_with_joints() -> (TrackApi, [u32; 2], u32) {
             })
             .unwrap();
         assert_eq!(a.add_station(2, edge, x, 0.0, 200, format!("S{i}")), 0, "{}", a.issues());
-        st[i] = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_platform[n as usize] > 0 && a.w.net.node_x[n as usize] == x).unwrap();
+        st[i] = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.platform_len(n) > 0 && a.w.net.node_x[n as usize] == x).unwrap();
     }
     let line = a.new_line_id();
     assert_eq!(a.set_line_with_trains(line, &st, 2, 1, 0, 30.0, 180.0, 0, 0, "Test".into()), 0, "{}", a.issues());
@@ -645,7 +645,7 @@ fn part_of_a_run_becomes_tram_track_joined_to_the_rail() {
     assert_eq!(a.rebuild_pieces(&part, &st[..1], 99, 3, 0), 0, "{}", a.issue_kinds());
     assert!(edges.iter().all(|&e| (a.w.net.edge_kind[e as usize] == TrackKind::Tram) == part.contains(&e)));
     assert!(a.w.net.tram_stop(st[0]) && !a.w.net.tram_stop(st[1]));
-    assert_eq!((a.w.net.node_platform[st[0] as usize], a.w.net.node_platform[st[1] as usize]), (80, 200));
+    assert_eq!((a.w.net.platform_len(st[0]), a.w.net.platform_len(st[1])), (80, 200));
     assert!(a.line_tram(line));
     let l = line as usize;
     assert_eq!((a.w.net.line_dwell[l], a.w.net.line_turn[l]), (DEFAULT_DWELL_S, 120.0));
@@ -691,7 +691,7 @@ fn blueprint_switches_between_regular_high_speed_and_tram() {
             })
             .unwrap();
         assert_eq!(a.add_station(2, edge, x, 0.0, 200, format!("S{i}")), 0, "{}", a.issues());
-        st[i] = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_platform[n as usize] > 0 && a.w.net.node_x[n as usize] == x).unwrap();
+        st[i] = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.platform_len(n) > 0 && a.w.net.node_x[n as usize] == x).unwrap();
     }
     let line = a.new_line_id();
     assert_eq!(a.set_line_with_trains(line, &st, 2, 1, 0, 30.0, 180.0, 0, 0, "Test".into()), 0, "{}", a.issues());
@@ -710,7 +710,7 @@ fn blueprint_switches_between_regular_high_speed_and_tram() {
     assert_eq!(a.set_edges_kind(&edges, 3), 0, "{}", a.issue_kinds());
     assert_eq!(a.last_skipped(), 0);
     assert!(kinds(&a, TrackKind::Tram));
-    assert!(st.iter().all(|&n| a.w.net.node_platform[n as usize] == 80 && !a.w.net.node_built[n as usize]));
+    assert!(st.iter().all(|&n| a.w.net.platform_len(n) == 80 && !a.w.net.station_built(n)));
     assert!(a.line_tram(line));
     assert_eq!((a.w.net.line_dwell[line as usize], a.w.net.line_turn[line as usize]), (DEFAULT_DWELL_S, 120.0));
     assert_eq!(a.cash(), cash);

@@ -162,7 +162,11 @@ fn an_older_save_reads_as_built_before_recording() {
     let far = joint(&mut a, 3000.0);
     a.w.apply(Op::Edge { id, data: Some(piece(a.w.net.edge_b[e as usize], far, false)) }).unwrap();
     // stamped nothing: every built element unknown, as a save from before this build
-    a.w.net.node_day.iter_mut().for_each(|d| *d = if *d > 0 { DAY_UNKNOWN } else { 0 });
+    for n in 0..a.w.net.node_count() as u32 {
+        if let Some(s) = a.w.net.station_mut(n) {
+            s.day = if s.day > 0 { DAY_UNKNOWN } else { 0 };
+        }
+    }
     a.w.net.line_day[l as usize] = DAY_UNKNOWN;
     let bytes = save::encode(&a.w.net);
     assert!(!bytes.windows(4).any(|w| w == b"LBD1"));
@@ -171,7 +175,7 @@ fn an_older_save_reads_as_built_before_recording() {
     assert_eq!(net.edge_day[e as usize], DAY_UNKNOWN);
     assert_eq!(net.edge_day[id as usize], 0, "a blueprint has no day");
     assert_eq!(net.line_day[l as usize], DAY_UNKNOWN);
-    assert!(net.node_day.contains(&DAY_UNKNOWN));
+    assert!(net.station_days().contains(&DAY_UNKNOWN));
 }
 
 #[test]
@@ -183,7 +187,7 @@ fn days_survive_a_round_trip() {
     assert_eq!(unread, 0);
     assert_eq!(net.edge_day[e as usize], a.w.net.edge_day[e as usize]);
     assert_eq!(net.line_day[l as usize], a.w.net.line_day[l as usize]);
-    assert_eq!(net.node_day, a.w.net.node_day);
+    assert_eq!(net.station_days(), a.w.net.station_days());
     assert_eq!(save::encode(&net), bytes, "and writes back the same bytes");
 }
 

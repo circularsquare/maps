@@ -530,7 +530,7 @@ fn a_station_spans_several_short_segments() {
     let mid = segs[2];
     let (x, y, _) = geom::pos_at(a.w.net.edge_pieces(mid), a.w.net.edge_len[mid as usize] / 2.0);
     assert_eq!(a.add_station(2, mid, x, y, 400, "Long".into()), 0, "{}", a.issues());
-    assert!(a.w.net.node_platform.contains(&400));
+    assert!((0..a.w.net.node_count() as u32).any(|n| a.w.net.platform_len(n) == 400));
     assert_eq!(a.undo(), 0);
     assert_eq!(live_edges(&a).len(), 6);
 }
@@ -589,7 +589,7 @@ fn a_station_on_a_short_last_segment_end() {
     assert_eq!(a.preview_station(1, end, 0.0, 0.0, 200), 0, "{}", a.issues());
     assert_eq!(a.add_station(1, end, 0.0, 0.0, 200, "End".into()), 0, "{}", a.issues());
     assert_eq!(live_edges(&a).len(), 1, "joined under the platform");
-    assert_eq!(a.w.net.node_platform[end as usize], 200);
+    assert_eq!(a.w.net.platform_len(end), 200);
     assert_eq!(a.undo(), 0);
     assert_eq!(live_edges(&a).len(), 2);
 }

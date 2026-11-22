@@ -160,12 +160,12 @@ impl Network {
         if busways > 0 && busways < p.n as usize {
             out.push(Issue::BuswayJoin { node: n });
         }
-        if busways > 0 && self.node_platform[i] > 0 && self.node_berth[i].is_none() && self.node_road[i].is_none() {
+        if busways > 0 && self.platform_len(i as u32) > 0 && self.station_berth(i as u32).is_none() && self.station_road(i as u32).is_none() {
             out.push(Issue::BuswayStation { node: n });
         }
         // T-3889: tram track joins rail, but not at a station, whose kind (tram stop or rail station) is
         // its track's: drawing on from one, or deleting one kind beside it, would change a line's kind
-        if self.node_platform[i] > 0 && self.node_berth[i].is_none() {
+        if self.platform_len(i as u32) > 0 && self.station_berth(i as u32).is_none() {
             let mut fam = p.ends().iter().map(|&c| self.edge_tram(c >> 1));
             if let Some(f0) = fam.next() {
                 if fam.any(|f| f != f0) {
@@ -175,13 +175,13 @@ impl Network {
         }
         // Two ends leaving the same way with nothing behind is a harmless fork (e.g. a junction
         // whose stem was removed); a station must have its platform track run through.
-        if p.n >= 2 && self.node_platform[i] > 0 {
+        if p.n >= 2 && self.platform_len(i as u32) > 0 {
             let b = p.side[..p.n as usize].iter().filter(|&&s| s == 1).count();
             if b == 0 || b == p.n as usize {
                 out.push(Issue::NodeOneSided { node: n });
             }
         }
-        if self.node_platform[i] > 0 {
+        if self.platform_len(i as u32) > 0 {
             self.check_station(n, out);
         }
     }
@@ -220,7 +220,7 @@ impl Network {
     /// `check_route` with the return run the line keeps (`kept`), checked as it is rather than worked out.
     fn check_route_back(&self, l: u32, stops: &[u32], path: &[u32], once: bool, kept: Option<&RoutedBack>) -> Result<Vec<u32>, Issue> {
         if stops.len() < 2 && path.is_empty() {
-            if stops.iter().all(|&s| self.node_ok(s) && self.node_platform[s as usize] > 0) { return Ok(stops.to_vec()); }
+            if stops.iter().all(|&s| self.node_ok(s) && self.platform_len(s) > 0) { return Ok(stops.to_vec()); }
             return Err(Issue::LineStops { line: l });
         }
         if path.is_empty() {
@@ -257,7 +257,7 @@ impl Network {
         if stops[0] != nodes[0] || *stops.last().unwrap() != *nodes.last().unwrap() {
             return Err(Issue::LineStops { line: l });
         }
-        if stops.iter().any(|&s| !self.node_ok(s) || self.node_platform[s as usize] == 0) {
+        if stops.iter().any(|&s| !self.node_ok(s) || self.platform_len(s) == 0) {
             return Err(Issue::LineStops { line: l });
         }
         let turns = self.stop_reversals(path);
@@ -333,7 +333,7 @@ impl Network {
     /// riders, as in a headshunt. T-3541: an end of constructed track with only blueprint beyond
     /// it is still one, so blueprint drawn on from it never moves a running line's turn there.
     pub fn bare_end(&self, n: u32) -> bool {
-        self.node_platform[n as usize] == 0 && self.turn_end(n)
+        self.platform_len(n) == 0 && self.turn_end(n)
     }
 
     /// T-3595: a track end, station or not (one constructed end, as `bare_end`): a train may turn back

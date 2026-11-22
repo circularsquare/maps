@@ -73,7 +73,7 @@ fn walk(net: &Network, from: u32, first: u32, max: f64, ok: impl Fn(u32) -> bool
         len += net.edge_len[e as usize];
         let m = if net.edge_a[e as usize] == n { net.edge_b[e as usize] } else { net.edge_a[e as usize] };
         let p = &net.node_ports[m as usize];
-        if p.n != 2 || net.node_platform[m as usize] > 0 {
+        if p.n != 2 || net.platform_len(m) > 0 {
             return Walk { segs, len, stop: Some((m, len)) };
         }
         if len >= max {
@@ -264,7 +264,7 @@ impl TrackApi {
         let net = &self.w.net;
         let i = j as usize;
         let p = net.node_ports[i];
-        if p.n != 3 || net.node_platform[i] > 0 || net.node_flying[i] {
+        if p.n != 3 || net.platform_len(i as u32) > 0 || net.node_flying[i] {
             return None;
         }
         let ends: Vec<(u32, u8)> = (0..3).map(|k| (p.end[k] >> 1, p.side[k])).collect();
@@ -309,14 +309,14 @@ impl TrackApi {
         // track when the branch leaves on the other side; it gets the leg over the main
         let crossing_out = left == net.right_hand;
         let limit = match route.stop {
-            Some((n, d)) if net.node_platform[n as usize] > 0 => d - net.node_platform[n as usize] as f64 / 2.0 - CLEAR,
+            Some((n, d)) if net.platform_len(n) > 0 => d - net.platform_len(n) as f64 / 2.0 - CLEAR,
             Some((_, d)) => d - 50.0,
             None => route.len - 50.0,
         };
         // the main ahead, as far as the next station, junction or end
         let main = walk(net, j, fwd, 3000.0, |_| true);
         let main_room = match main.stop {
-            Some((n, d)) => d - net.node_platform[n as usize] as f64 / 2.0 - CLEAR,
+            Some((n, d)) => d - net.platform_len(n) as f64 / 2.0 - CLEAR,
             None => main.len,
         };
         let leg_min = net.edge_kind[re as usize].spec().min_radius + LEG_MIN_OVER;

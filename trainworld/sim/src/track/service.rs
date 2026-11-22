@@ -835,14 +835,14 @@ fn build_run(net: &Network, l: u32, on: &Served, rev: bool, train_len: f64, dwel
         if turn {
             // T-797: the train's middle stands d short of the node on arrival and d past it in
             // the unfolded offsets on leaving, the same place on the ground.
-            let d = if ports == 1 { net.node_platform[st as usize] as f64 / 2.0 } else { train_len / 2.0 };
+            let d = if ports == 1 { net.platform_len(st) as f64 / 2.0 } else { train_len / 2.0 };
             let d = d.min(room(at));
             run.stop_s.push(at - d);
             run.jump[j] = 2.0 * d;
             continue;
         }
         if ports == 1 {
-            let half = net.node_platform[st as usize] as f64 / 2.0;
+            let half = net.platform_len(st) as f64 / 2.0;
             // never past halfway to the next stop (T-760: two stops closer than their platforms)
             at = if j == 0 {
                 (at + half).min(if stops.len() > 1 { (at + node_at(1)) / 2.0 } else { at + half })
@@ -958,7 +958,7 @@ fn build_on(net: &Network, l: u32, stops: &[u32], path: &[u32], running: bool) -
     ls.one_way = net.runs_once(l, stops, path);
     // T-3348: the platforms each run stops at
     let ways = net.way_stops(stops, path, net.line_ones(l)).unwrap_or_default();
-    let min_plat = stops.iter().chain(&ways.0).chain(&ways.1).map(|&s| net.node_platform[s as usize]).min().unwrap_or(0) as f64;
+    let min_plat = stops.iter().chain(&ways.0).chain(&ways.1).map(|&s| net.platform_len(s)).min().unwrap_or(0) as f64;
     let fit = (min_plat / CAR_LEN).floor().max(1.0) as u32;
     let want = net.line_cars[l as usize] as u32;
     ls.cars = if want == 0 { fit } else { want.min(fit) };

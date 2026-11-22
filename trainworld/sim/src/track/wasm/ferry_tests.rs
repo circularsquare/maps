@@ -102,7 +102,7 @@ fn a_ferry_line_runs_its_boats_at_its_speeds_and_pays_ports_and_boats() {
     let (c1, f1) = (a.cash(), a.fleet_ferry());
     assert_eq!(a.set_ferry_route(m, &[s, r, p], &straight(&[-8000.0, -4000.0, 0.0], &[0, 1, 2], 25.0)), 0, "{}", a.issues());
     let bought = a.fleet_ferry() - f1;
-    assert!(a.w.net.node_built[s as usize] && a.w.svc.lines[m as usize].running && a.fleet_ferry() == a.boats_needed().max(f1));
+    assert!(a.w.net.station_built(s) && a.w.svc.lines[m as usize].running && a.fleet_ferry() == a.boats_needed().max(f1));
     assert!((c1 - a.cash() - PORT_COST - bought as f64 * BOAT_PRICE).abs() < 1e-6, "{} {bought}", c1 - a.cash());
 }
 

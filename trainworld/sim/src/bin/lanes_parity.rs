@@ -50,7 +50,7 @@ fn end_at(a: &TrackApi, x: f64, y: f64) -> u32 {
 fn station_near(a: &TrackApi, x: f64, y: f64) -> u32 {
     let n = &a.world().net;
     (0..n.node_count() as u32)
-        .filter(|&k| n.node_ok(k) && n.node_platform[k as usize] > 0)
+        .filter(|&k| n.node_ok(k) && n.platform_len(k) > 0)
         .min_by(|&p, &q| {
             let d = |k: u32| (n.node_x[k as usize] - x).hypot(n.node_y[k as usize] - y);
             d(p).total_cmp(&d(q))
@@ -214,7 +214,7 @@ fn fingerprint(a: &TrackApi) -> (String, Vec<(String, f64)>) {
     }
     times.push(("reroute every rail line".into(), ms(t)));
     s += "## pairs\n";
-    let stations: Vec<u32> = (0..net.node_count() as u32).filter(|&n| net.node_ok(n) && net.node_platform[n as usize] > 0).collect();
+    let stations: Vec<u32> = (0..net.node_count() as u32).filter(|&n| net.node_ok(n) && net.platform_len(n) > 0).collect();
     let t = Instant::now();
     let pairs = stations.len().min(600);
     for i in 0..pairs {

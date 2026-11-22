@@ -125,7 +125,7 @@ impl TrackApi {
             // T-3745: a built junction shows only where two moves some line runs cross; a blueprint one always
             let crosses = crate::track::capacity::junction_crosses(n, k) && (n.built_ports(k) < 3 || busy.binary_search(&k).is_ok());
             let flags = n.node_flying[i] as u8 | (crosses as u8) << 1 | n.node_unusable(k) << 2;
-            out.extend([k as f64, n.node_x[i], n.node_y[i], n.node_level[i] as f64, n.node_ports[i].n as f64, n.built_ports(k) as f64, flags as f64, n.node_platform[i] as f64, n.node_built[i] as u8 as f64, n.node_heading[i]]);
+            out.extend([k as f64, n.node_x[i], n.node_y[i], n.node_level[i] as f64, n.node_ports[i].n as f64, n.built_ports(k) as f64, flags as f64, n.platform_len(i as u32) as f64, n.station_built(i as u32) as u8 as f64, n.node_heading[i]]);
         }
         out
     }
@@ -167,7 +167,7 @@ impl TrackApi {
         self.preview_part_lanes.clone()
     }
     pub fn node_name(&self, id: u32) -> String {
-        self.w.net.node_name.get(id as usize).cloned().unwrap_or_default()
+        if (id as usize) < self.w.net.node_count() { self.w.net.station_name(id).to_string() } else { String::new() }
     }
     /// Per live line, 22 numbers: id, colour (0xRRGGBB), ok, running, broken, tph high, medium,
     /// low, cars, path length m, round trip s x3, trains needed x3, delay s x3, dwell s,
@@ -293,8 +293,8 @@ impl TrackApi {
             out.push(0);
             if a < b && b <= r.nodes.len() {
                 for &n in &r.nodes[a..b] {
-                    if net.is_station(n) && net.node_fare[n as usize] != 0 {
-                        out.push(net.node_fare[n as usize]);
+                    if net.is_station(n) && net.station_fare(n) != 0 {
+                        out.push(net.station_fare(n));
                     }
                 }
             }

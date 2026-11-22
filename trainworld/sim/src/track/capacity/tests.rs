@@ -435,7 +435,7 @@ fn random_op(w: &mut TrackWorld, rng: &mut Rng) -> Option<Op> {
             Op::Edge { id: e, data: Some(d) }
         }
         7 => {
-            let st: Vec<u32> = nodes.iter().copied().filter(|&x| n.node_platform[x as usize] > 0).collect();
+            let st: Vec<u32> = nodes.iter().copied().filter(|&x| n.platform_len(x) > 0).collect();
             let x = *st.get(rng.below(st.len()))?;
             let d = n.station_data(x)?;
             Op::Station { node: x, data: Some(StationData { platform: if d.platform > 120 { d.platform - 40 } else { d.platform + 40 }, upgrades: d.upgrades ^ upgrades::TERMINAL, ..d }) }

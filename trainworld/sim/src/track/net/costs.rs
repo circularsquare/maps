@@ -41,22 +41,22 @@ impl Network {
             let is_wet = || self.node_is_wet(n);
             let level = self.node_level[n];
             // kind 12: ports (T-2193), a flat price
-            if self.node_platform[n] > 0 && !self.node_built[n] && !self.node_off[n] && self.node_berth[n].is_some() {
+            if self.platform_len(n as u32) > 0 && !self.station_built(n as u32) && !self.station_off(n as u32) && self.station_berth(n as u32).is_some() {
                 add(12, 0, 0, false, 0, 1.0, PORT_COST);
-                if self.node_upgrades[n] != 0 {
-                    add(8, level, 0, false, 0, 1.0, self.station_upgrades_price(n as u32, self.node_upgrades[n], false));
+                if self.station_upgrades(n as u32) != 0 {
+                    add(8, level, 0, false, 0, 1.0, self.station_upgrades_price(n as u32, self.station_upgrades(n as u32), false));
                 }
-            } else if self.node_platform[n] > 0 && !self.node_built[n] && !self.node_off[n] && self.node_road[n].is_some() {
+            } else if self.platform_len(n as u32) > 0 && !self.station_built(n as u32) && !self.station_off(n as u32) && self.station_road(n as u32).is_some() {
                 // kind 17: BRT stations (T-3378), a flat price
                 add(17, 0, 0, false, 0, 1.0, BRT_STATION_COST);
-                let ups = self.node_upgrades[n];
+                let ups = self.station_upgrades(n as u32);
                 if ups != 0 {
                     add(8, level, 0, false, 0, ups.count_ones() as f64, self.station_upgrades_price(n as u32, ups, false));
                 }
-            } else if self.node_platform[n] > 0 && !self.node_built[n] && !self.node_off[n] {
+            } else if self.platform_len(n as u32) > 0 && !self.station_built(n as u32) && !self.station_off(n as u32) {
                 let (tracks, wet) = (self.station_tracks(n as u32), is_wet());
-                add(1, level, tracks, wet, 0, 1.0, cost::station_cost_k(self.node_kind(n as u32), level, self.node_platform[n], self.station_tracks(n as u32), wet));
-                let ups = self.node_upgrades[n];
+                add(1, level, tracks, wet, 0, 1.0, cost::station_cost_k(self.node_kind(n as u32), level, self.platform_len(n as u32), self.station_tracks(n as u32), wet));
+                let ups = self.station_upgrades(n as u32);
                 if ups != 0 {
                     add(8, level, 0, wet, 0, ups.count_ones() as f64, self.station_upgrades_price(n as u32, ups, wet));
                 }
@@ -86,8 +86,8 @@ impl Network {
         // passages to stations still to be constructed (T-1281), built with them
         for ([a, b], price) in self.passages() {
             let (a, b) = (a as usize, b as usize);
-            let ready = |n: usize| self.node_built[n] || !self.node_off[n];
-            if !(self.node_built[a] && self.node_built[b]) && ready(a) && ready(b) {
+            let ready = |n: usize| self.station_built(n as u32) || !self.station_off(n as u32);
+            if !(self.station_built(a as u32) && self.station_built(b as u32)) && ready(a) && ready(b) {
                 add(9, 0, 0, false, 0, 1.0, price);
             }
         }
@@ -133,13 +133,13 @@ impl Network {
             if !self.node_alive[n] { continue; }
             let is_wet = || self.node_is_wet(n);
             let level = self.node_level[n];
-            if self.node_platform[n] > 0 && !self.node_built[n] {
+            if self.platform_len(n as u32) > 0 && !self.station_built(n as u32) {
                 let price = if self.trackless(n as u32) { self.station_price(n, || false) + self.upgrades_cost(n) } else {
                     let wet = is_wet();
-                    let ups = self.node_upgrades[n];
-                    cost::station_cost_k(self.node_kind(n as u32), level, self.node_platform[n], self.station_tracks(n as u32), wet) + if ups != 0 { self.station_upgrades_price(n as u32, ups, wet) } else { 0.0 }
+                    let ups = self.station_upgrades(n as u32);
+                    cost::station_cost_k(self.node_kind(n as u32), level, self.platform_len(n as u32), self.station_tracks(n as u32), wet) + if ups != 0 { self.station_upgrades_price(n as u32, ups, wet) } else { 0.0 }
                 };
-                row(1, n, n, price, !self.node_off[n]);
+                row(1, n, n, price, !self.station_off(n as u32));
             }
             let nn = n as u32;
             if self.priced_ends(nn, |_| true) >= 3 && self.priced_ends(nn, |e| self.edge_built[e]) < 3 {
@@ -158,8 +158,8 @@ impl Network {
         }
         for ([a, b], price) in self.passages() {
             let (a, b) = (a as usize, b as usize);
-            if !(self.node_built[a] && self.node_built[b]) {
-                let ready = |n: usize| self.node_built[n] || !self.node_off[n];
+            if !(self.station_built(a as u32) && self.station_built(b as u32)) {
+                let ready = |n: usize| self.station_built(n as u32) || !self.station_off(n as u32);
                 row(4, a, b, price, ready(a) && ready(b));
             }
         }
@@ -179,7 +179,7 @@ impl Network {
                 continue;
             }
             let wet = || self.water_mask.is_water(self.node_x[n], self.node_y[n]);
-            if self.node_platform[n] > 0 {
+            if self.platform_len(n as u32) > 0 {
                 c += self.station_price(n, wet);
                 c += self.upgrades_cost(n);
             }
@@ -216,12 +216,12 @@ impl Network {
                 continue;
             }
             let wet = || self.node_is_wet(n);
-            if self.node_platform[n] > 0 {
+            if self.platform_len(n as u32) > 0 {
                 let station = self.station_price(n, wet);
                 let upgrades = self.upgrades_cost(n);
                 t += station;
                 t += upgrades;
-                if self.node_built[n] {
+                if self.station_built(n as u32) {
                     b += station;
                     b += upgrades;
                 }
@@ -269,7 +269,7 @@ impl Network {
                 continue;
             }
             let wet = || self.water_mask.is_water(self.node_x[n], self.node_y[n]);
-            if self.node_platform[n] > 0 && self.node_built[n] {
+            if self.platform_len(n as u32) > 0 && self.station_built(n as u32) {
                 c += self.station_price(n, wet);
                 c += self.upgrades_cost(n);
             }
@@ -301,12 +301,12 @@ impl Network {
     }
 
     pub(super) fn passages_cost(&self, built: bool) -> f64 {
-        self.passages().filter(|(p, _)| !built || p.iter().all(|&n| self.node_built[n as usize])).map(|x| x.1).sum()
+        self.passages().filter(|(p, _)| !built || p.iter().all(|&n| self.station_built(n))).map(|x| x.1).sum()
     }
 
     /// A station's upgrades, US$M (T-1281).
     pub fn upgrades_cost(&self, n: usize) -> f64 {
-        let ups = self.node_upgrades[n];
+        let ups = self.station_upgrades(n as u32);
         if ups == 0 {
             return 0.0;
         }
@@ -318,8 +318,8 @@ impl Network {
     pub fn upkept_upgrades_value(&self) -> [f64; 4] {
         let (mut st, mut ports) = (0.0, 0.0);
         for n in 0..self.node_count() {
-            if self.node_alive[n] && self.node_platform[n] > 0 && self.node_built[n] && self.node_upgrades[n] != 0 {
-                if self.node_berth[n].is_some() { ports += self.upgrades_cost(n) } else { st += self.upgrades_cost(n) }
+            if self.node_alive[n] && self.platform_len(n as u32) > 0 && self.station_built(n as u32) && self.station_upgrades(n as u32) != 0 {
+                if self.station_berth(n as u32).is_some() { ports += self.upgrades_cost(n) } else { st += self.upgrades_cost(n) }
             }
         }
         [st, ports, self.passages_cost(true), super::building::value(self)]
@@ -331,12 +331,12 @@ impl Network {
     pub fn upgrade_upkeep_by_node(&self) -> (Vec<f64>, f64) {
         let mut v = vec![0.0; self.node_count()];
         for (n, x) in v.iter_mut().enumerate() {
-            if self.node_alive[n] && self.node_platform[n] > 0 {
+            if self.node_alive[n] && self.platform_len(n as u32) > 0 {
                 *x = self.upgrades_cost(n);
             }
         }
         for ([a, b], price) in self.passages() {
-            if self.node_built[a as usize] && self.node_built[b as usize] {
+            if self.station_built(a) && self.station_built(b) {
                 v[a as usize] += price / 2.0;
                 v[b as usize] += price / 2.0;
             }
@@ -344,7 +344,7 @@ impl Network {
         let mut rest = 0.0;
         for b in self.buildings.iter().flatten() {
             let price = super::upgrades::building_price(super::building::area_m2(self, &b.corners));
-            let on: Vec<u32> = super::building::members(self, &b.corners).into_iter().filter(|&m| self.node_built[m as usize]).collect();
+            let on: Vec<u32> = super::building::members(self, &b.corners).into_iter().filter(|&m| self.station_built(m)).collect();
             if on.is_empty() {
                 rest += price;
             }

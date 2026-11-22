@@ -189,7 +189,7 @@ impl TrackApi {
         let mut new_nodes = vec![];
         let mut new_edges = vec![];
         let net = &self.w.net;
-        let station = |end: End| matches!(end, End::Node(n) if net.node_ok(n) && net.node_platform[n as usize] > 0);
+        let station = |end: End| matches!(end, End::Node(n) if net.node_ok(n) && net.platform_len(n) > 0);
         let mut at_station = [station(a), station(b)];
         let b_at = match b {
             End::Free { x, y, .. } | End::Edge { x, y, .. } => (x, y),
@@ -488,7 +488,7 @@ impl TrackApi {
                     1 => vec![if p.side[0] == 1 { h + PI } else { h }],
                     _ => vec![h, h + PI],
                 };
-                Ok(Resolved { node: n, x: net.node_x[i], y: net.node_y[i], level: net.node_level[i], dirs, new_junction: p.n == 2 && net.node_platform[i] == 0, double: p.ends().iter().any(|&c| net.edge_tracks[(c >> 1) as usize] == 2 && !net.edge_crossover[(c >> 1) as usize]), ops: vec![] })
+                Ok(Resolved { node: n, x: net.node_x[i], y: net.node_y[i], level: net.node_level[i], dirs, new_junction: p.n == 2 && net.platform_len(i as u32) == 0, double: p.ends().iter().any(|&c| net.edge_tracks[(c >> 1) as usize] == 2 && !net.edge_crossover[(c >> 1) as usize]), ops: vec![] })
             }
             End::Edge { e, x, y } => {
                 if !net.edge_ok(e) {
@@ -531,7 +531,7 @@ impl TrackApi {
     pub(super) fn end_station_shift(&mut self, n: u32, nodes: &mut Vec<u32>, edges: &mut Vec<u32>) -> Option<(Vec<Op>, u32, f64, f64)> {
         let net = &self.w.net;
         let i = n as usize;
-        if !net.node_ok(n) || net.node_platform[i] == 0 || net.node_ports[i].n != 1 {
+        if !net.node_ok(n) || net.platform_len(i as u32) == 0 || net.node_ports[i].n != 1 {
             return None;
         }
         let c = net.node_ports[i].ends()[0];
@@ -539,7 +539,7 @@ impl TrackApi {
         if net.edge_a[e as usize] == net.edge_b[e as usize] {
             return None;
         }
-        let (half, len) = (net.node_platform[i] as f64 / 2.0, net.edge_len[e as usize]);
+        let (half, len) = (net.platform_len(i as u32) as f64 / 2.0, net.edge_len[e as usize]);
         let (mut nd, mut first, mut second) = net.split_plan(e, if at_b { len - half } else { half }).ok()?;
         let mut old = net.node_data(n)?;
         nd.level = old.level;
@@ -697,7 +697,7 @@ impl TrackApi {
     fn dead_end_on_ground(&self, n: u32) -> bool {
         let net = &self.w.net;
         let i = n as usize;
-        net.node_ok(n) && net.node_platform[i] == 0 && net.node_ports[i].n == 1 && net.node_level[i] == 0
+        net.node_ok(n) && net.platform_len(i as u32) == 0 && net.node_ports[i].n == 1 && net.node_level[i] == 0
     }
 
     /// `shape` as `bridged` makes it; with a ramp to try (T-1615) and track crossed at the shape's
@@ -1082,16 +1082,16 @@ impl TrackApi {
             if !self.w.net.node_ok(id) {
                 return self.refuse(Issue::NoSuchNode { node: id });
             }
-            if self.w.net.node_platform[id as usize] > 0 {
+            if self.w.net.platform_len(id) > 0 {
                 return self.refuse(Issue::StationPorts { node: id });
             }
             if let Some(&c) = self.w.net.node_ports[id as usize].ends().first() {
                 let (e, which) = (c >> 1, c & 1);
                 let s = if which == 0 { 0.0 } else { self.w.net.edge_len[e as usize] };
                 if let Some(n) = self.station_beside(e, s) {
-                    st.name = self.w.net.node_name[n as usize].clone();
-                    st.named = self.w.net.node_named[n as usize];
-                    st.own = self.w.net.node_own[n as usize].clone();
+                    st.name = self.w.net.station_name(n).to_string();
+                    st.named = self.w.net.station_named(n);
+                    st.own = self.w.net.station_own(n).to_string();
                 }
             }
             return self.station_ops(None, &[(u32::MAX, id as f64)], &st, dry);
@@ -1101,9 +1101,9 @@ impl TrackApi {
         }
         let s = self.w.net.project(id, x, y).0;
         if let Some(n) = self.station_beside(id, s) {
-            st.name = self.w.net.node_name[n as usize].clone();
-            st.named = self.w.net.node_named[n as usize];
-            st.own = self.w.net.node_own[n as usize].clone();
+            st.name = self.w.net.station_name(n).to_string();
+            st.named = self.w.net.station_named(n);
+            st.own = self.w.net.station_own(n).to_string();
         }
         self.station_ops(None, &[(id, s)], &st, dry)
     }
@@ -1120,7 +1120,7 @@ impl TrackApi {
             .into_iter()
             .filter(|&n| net.is_station(n))
             .map(|n| (n, (net.node_x[n as usize] - x).hypot(net.node_y[n as usize] - y)))
-            .filter(|&(n, d)| d <= net.node_platform[n as usize] as f64 / 2.0)
+            .filter(|&(n, d)| d <= net.platform_len(n) as f64 / 2.0)
             .min_by(|a, b| a.1.total_cmp(&b.1))
             .map(|(n, _)| n)
     }
@@ -1339,7 +1339,7 @@ impl TrackApi {
         let n = if s < 5.0 { a } else if s > len - 5.0 { b } else { return None };
         let p = &net.node_ports[n as usize];
         let bare = p.n == 1 && a != b;
-        ((p.n == 2 && p.side[0] != p.side[1]) || bare).then_some(n).filter(|&n| net.node_platform[n as usize] == 0)
+        ((p.n == 2 && p.side[0] != p.side[1]) || bare).then_some(n).filter(|&n| net.platform_len(n) == 0)
     }
 
     /// T-3412: chainage `s` of edge `e` is within a split's 5 m of a bare end of track (no other piece, no station).
@@ -1347,7 +1347,7 @@ impl TrackApi {
         let net = &self.w.net;
         let (a, b, len) = (net.edge_a[e as usize], net.edge_b[e as usize], net.edge_len[e as usize]);
         let n = if s < 5.0 { a } else if s > len - 5.0 { b } else { return false };
-        a != b && net.node_ports[n as usize].n == 1 && net.node_platform[n as usize] == 0
+        a != b && net.node_ports[n as usize].n == 1 && net.platform_len(n) == 0
     }
 
     /// The track beside edge `e` at chainage `s` (T-255, T-3949): `piece_beside`, or the node of that piece level with
@@ -1362,7 +1362,7 @@ impl TrackApi {
             let n = net.end_node(f, which);
             let ports = net.node_ports[n as usize].n;
             let near = (sf - at).abs();
-            if net.node_platform[n as usize] == 0 && ((ports == 1 && near < JOINT_SNAP) || (ports == 2 && near < 1.0)) {
+            if net.platform_len(n) == 0 && ((ports == 1 && near < JOINT_SNAP) || (ports == 2 && near < 1.0)) {
                 return Some((u32::MAX, n as f64));
             }
         }
@@ -1413,7 +1413,7 @@ fn station_room(net: &Network, x: f64, y: f64) -> f64 {
     let reach = STATION_ROOM_REACH * k;
     let mut h: f64 = 0.0;
     for m in 0..net.node_count() {
-        let p = net.node_platform[m];
+        let p = net.platform_len(m as u32);
         if p == 0 || !net.node_ok(m as u32) || (net.node_x[m] - x).abs() > reach || (net.node_y[m] - y).abs() > reach {
             continue;
         }
@@ -1570,7 +1570,7 @@ fn ends_before_double(net: &Network, there: &[(u32, f64, bool, bool)]) -> Vec<(u
 }
 
 fn branch_end(net: &Network, end: End, toward: (f64, f64)) -> Result<(End, Option<(f64, f64)>), Issue> {
-    let station = |n: u32| net.node_ok(n) && net.node_platform[n as usize] > 0 && net.node_ports[n as usize].n > 0;
+    let station = |n: u32| net.node_ok(n) && net.platform_len(n) > 0 && net.node_ports[n as usize].n > 0;
     let n = match end {
         End::Node(n) if station(n) && net.node_ports[n as usize].n >= 2 => n,
         End::Edge { e, x, y } if net.edge_ok(e) => {
@@ -1613,7 +1613,7 @@ fn branch_end(net: &Network, end: End, toward: (f64, f64)) -> Result<(End, Optio
             Ok((End::Edge { e: e2, x, y }, Some((sx, sy))))
         }
         Ok(Loc::Node(m)) => Ok((End::Node(m), Some((sx, sy)))),
-        Err(m) if m != u32::MAX && net.node_ports[m as usize].n == 1 && net.node_platform[m as usize] == 0 => Ok((End::Node(m), None)),
+        Err(m) if m != u32::MAX && net.node_ports[m as usize].n == 1 && net.platform_len(m) == 0 => Ok((End::Node(m), None)),
         Err(_) => Err(room),
     }
 }
@@ -1637,7 +1637,7 @@ fn split_room(net: &Network, end: End, toward: (f64, f64)) -> End {
     let n = net.end_node(e, which);
     let i = n as usize;
     let p = &net.node_ports[i];
-    if net.node_platform[i] == 0 && net.edge_a[e as usize] != net.edge_b[e as usize] {
+    if net.platform_len(i as u32) == 0 && net.edge_a[e as usize] != net.edge_b[e as usize] {
         if p.n == 2 && p.side[0] != p.side[1] {
             return End::Node(n);
         }
@@ -1661,7 +1661,7 @@ fn split_room(net: &Network, end: End, toward: (f64, f64)) -> End {
 }
 
 fn bare_end(net: &Network, n: u32) -> bool {
-    net.node_ok(n) && net.node_ports[n as usize].n == 1 && net.node_platform[n as usize] == 0
+    net.node_ok(n) && net.node_ports[n as usize].n == 1 && net.platform_len(n) == 0
 }
 
 /// T-3713: a bare track end the route reaches from the track's own side (it would turn back on itself

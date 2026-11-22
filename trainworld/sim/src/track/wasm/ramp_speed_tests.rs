@@ -145,7 +145,7 @@ fn ramp_ends_laid_by_bridges_and_crossings_hold_no_train() {
         let on = alive(&a).into_iter().min_by(|&p, &q| a.w.net.project(p, x, y).1.total_cmp(&a.w.net.project(q, x, y).1)).unwrap();
         assert_eq!(a.add_station(2, on, x, y, 200, format!("S{i}")), 0, "{}", a.issue_kinds());
         let n = &a.w.net;
-        st[i] = (0..n.node_count() as u32).filter(|&k| n.node_ok(k) && n.node_platform[k as usize] > 0).min_by(|&p, &q| {
+        st[i] = (0..n.node_count() as u32).filter(|&k| n.node_ok(k) && n.platform_len(k) > 0).min_by(|&p, &q| {
             let d = |k: u32| (n.node_x[k as usize] - x).hypot(n.node_y[k as usize] - y);
             d(p).total_cmp(&d(q))
         }).unwrap();

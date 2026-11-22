@@ -219,10 +219,10 @@ fn a_platform_lengthens_past_a_clicked_node() {
     let n = st(&a);
     let before = count(&a);
     assert_eq!(a.set_station_props(n, 400, "S".into()), 0, "{}", a.issues());
-    assert_eq!(a.w.net.node_platform[n as usize], 400);
+    assert_eq!(a.w.net.platform_len(n), 400);
     assert!(count(&a) < before, "the pieces under the platform were joined");
     assert_eq!(a.undo(), 0);
-    assert_eq!((a.w.net.node_platform[n as usize], count(&a)), (60, before));
+    assert_eq!((a.w.net.platform_len(n), count(&a)), (60, before));
     // a loose end stops it: 100 m from the start, 400 m needs 200 each way
     let e = edge_under(&a, 100.0, 0.0);
     assert_eq!(a.add_station(2, e, 100.0, 0.0, 60, "E".into()), 0, "{}", a.issues());
@@ -265,10 +265,10 @@ fn a_station_near_a_bare_end_goes_on_the_end_and_a_junction_still_refuses() {
         let before = a.w.net.edge_count();
         assert_eq!(a.add_station(2, e, x, 0.0, platform, "End".into()), 0, "at {x}: {}", a.issues());
         assert_eq!(a.w.net.edge_count(), before, "at {x}: no split, the end node is the station");
-        let n = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.node_platform[n as usize] > 0).expect("a station");
+        let n = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.platform_len(n) > 0).expect("a station");
         assert_eq!(a.w.net.node_ports[n as usize].n, 1, "at {x}: on the bare end");
         assert_eq!(a.undo(), 0);
-        assert!(!(0..a.w.net.node_count() as u32).any(|n| a.w.net.node_ok(n) && a.w.net.node_platform[n as usize] > 0));
+        assert!(!(0..a.w.net.node_count() as u32).any(|n| a.w.net.node_ok(n) && a.w.net.platform_len(n) > 0));
     }
     // a junction: three pieces meet, a station within 5 m of it is refused as before
     let mut a = api();

@@ -82,7 +82,7 @@ impl Network {
         let n = self.end_node(c >> 1, c & 1) as usize;
         match self.node_ports[n].n {
             // a stop at a bare end turns trains round (T-3386: a station inside a run does not decide its way)
-            1 => if self.node_platform[n] > 0 { Vote::Both } else { Vote::None },
+            1 => if self.platform_len(n as u32) > 0 { Vote::Both } else { Vote::None },
             // double track or a crossover on: the run meets track that runs both ways, unless it
             // continues one track of the double (T-3190)
             _ => self.join_away(c).map_or(Vote::Both, Vote::Joined),
@@ -104,7 +104,7 @@ impl Network {
             // both ways then
             let run: Vec<u32> = self.run_group(e).into_iter().flat_map(|r| r.0.into_iter().map(|x| x.0)).collect();
             seen.extend(run.iter().copied());
-            if run.iter().any(|&p| (0..2).any(|w| self.node_platform[self.end_node(p, w) as usize] > 0)) {
+            if run.iter().any(|&p| (0..2).any(|w| self.platform_len(self.end_node(p, w)) > 0)) {
                 pin.extend(run.into_iter().filter(|&p| self.edge_oneway[p as usize] == 0));
             }
         }
@@ -215,7 +215,7 @@ impl Network {
         // T-3647: a run with a bare end and a station on it is a terminus branch, as one with its station at
         // that end is: trains go in, stop and come back (a tail past the platform, or a stub that runs on)
         let bare = ends.iter().any(|&(c, _)| self.node_ports[self.end_node(c >> 1, c & 1) as usize].n == 1);
-        if bare && run.iter().any(|&(p, _)| (0..2).any(|w| self.node_platform[self.end_node(p, w) as usize] > 0)) {
+        if bare && run.iter().any(|&(p, _)| (0..2).any(|w| self.platform_len(self.end_node(p, w)) > 0)) {
             return 0;
         }
         for (c, start) in ends {

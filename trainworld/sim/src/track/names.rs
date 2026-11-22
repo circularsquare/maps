@@ -175,12 +175,12 @@ fn title(w: &str) -> String {
 /// Tidy every station and line name of a network in place; the counts changed.
 pub fn tidy_network(net: &mut Network) -> (usize, usize) {
     let (mut stations, mut lines) = (0, 0);
-    for i in 0..net.node_name.len() {
-        if net.node_name[i].is_empty() || net.node_named[i] {
+    for i in 0..net.node_count() as u32 {
+        if net.station_name(i).is_empty() || net.station_named(i) {
             continue;
         }
-        if let Some(n) = tidy_station(&net.node_name[i]) {
-            net.node_name[i] = n;
+        if let Some(n) = tidy_station(net.station_name(i)) {
+            net.station_mut(i).unwrap().name = n;
             stations += 1;
         }
     }

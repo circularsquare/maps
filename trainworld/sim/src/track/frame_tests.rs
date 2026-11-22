@@ -134,7 +134,7 @@ fn converting_a_save_between_frames_keeps_every_place_on_the_ground() {
     let (lon, lat) = f0.to_lonlat(px + 6000.0, py);
     let (lon2, lat2) = f1.to_lonlat(pi.x, pi.y);
     assert!(great_circle(lon, lat, lon2, lat2) < 0.002);
-    assert_eq!(net.node_platform[0], 200);
+    assert_eq!(net.platform_len(0), 200);
     // And back again to a millimetre or two: positions are on the 1 mm grid both ways.
     let back = super::save::decode(&super::save::convert_frame(&lcc, FrameKind::Equirect).unwrap()).unwrap();
     assert_eq!(back.frame_kind, FrameKind::Equirect);

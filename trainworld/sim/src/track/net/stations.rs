@@ -1,11 +1,103 @@
-//! Stations and one-track queries, with set_station, check_station and platform_reach.
+//! Stations and their platforms as records (T-3959, stage 4a1), the one-track queries, set_station, check_station and
+//! platform_reach. A station's id is its node's in this stage, and `StationData`, `station_data` and `set_station`
+//! keep the node-keyed shape every caller (edits, undo, the save, the app) uses, over the records.
 
 use super::*;
 
+/// The platform ids of station `s`: along its node's axis, then against it.
+fn platform_ids(s: u32) -> [usize; 2] {
+    [2 * s as usize, 2 * s as usize + 1]
+}
+
 impl Network {
+    // ---- the station at a node, field by field (0, false, empty or None where there is none)
+
+    pub fn station(&self, n: u32) -> Option<&Station> {
+        self.stations.get(n as usize).and_then(|s| s.as_ref())
+    }
+    pub(crate) fn station_mut(&mut self, n: u32) -> Option<&mut Station> {
+        self.stations.get_mut(n as usize).and_then(|s| s.as_mut())
+    }
+    /// Station `s`'s platforms: along its node's axis, then against it, None where it has none there.
+    pub fn station_platforms(&self, s: u32) -> [Option<&Platform>; 2] {
+        platform_ids(s).map(|p| self.platforms.get(p).and_then(|x| x.as_ref()))
+    }
+    /// Its platform length, m; 0 where node `n` has no station.
+    pub fn platform_len(&self, n: u32) -> u16 {
+        let [a, b] = self.station_platforms(n);
+        a.or(b).map_or(0, |p| p.len)
+    }
+    pub fn station_name(&self, n: u32) -> &str {
+        self.station(n).map_or("", |s| s.name.as_str())
+    }
+    pub fn station_named(&self, n: u32) -> bool {
+        self.station(n).is_some_and(|s| s.named)
+    }
+    pub fn station_built(&self, n: u32) -> bool {
+        self.station(n).is_some_and(|s| s.built)
+    }
+    pub fn station_day(&self, n: u32) -> u32 {
+        self.station(n).map_or(0, |s| s.day)
+    }
+    pub fn station_off(&self, n: u32) -> bool {
+        self.station(n).is_some_and(|s| s.off)
+    }
+    pub fn station_upgrades(&self, n: u32) -> u8 {
+        self.station(n).map_or(0, |s| s.upgrades)
+    }
+    /// `StationData::one`, from its platforms: 0 on both tracks (or none), 1 only along its node's axis, 2 only
+    /// against it.
+    pub fn station_one(&self, n: u32) -> u8 {
+        match self.station_platforms(n) {
+            [Some(_), None] => 1,
+            [None, Some(_)] => 2,
+            _ => 0,
+        }
+    }
+    pub fn station_fare(&self, n: u32) -> u32 {
+        self.station(n).map_or(0, |s| s.fare)
+    }
+    pub fn station_own(&self, n: u32) -> &str {
+        self.station(n).map_or("", |s| s.own.as_str())
+    }
+    pub fn station_berth(&self, n: u32) -> Option<[f64; 2]> {
+        self.station(n).and_then(|s| s.berth)
+    }
+    pub fn station_road(&self, n: u32) -> Option<f64> {
+        self.station(n).and_then(|s| s.road)
+    }
+    /// The days constructed stations were first constructed, by node (0 where none), for `built_days`.
+    pub fn station_days(&self) -> Vec<u32> {
+        (0..self.node_count() as u32).map(|n| self.station_day(n)).collect()
+    }
+    /// Sets station `n`'s platform length, keeping its records otherwise; 0 takes its platforms away (a test's shortcut
+    /// past `set_station`).
+    #[cfg(test)]
+    pub(crate) fn set_platform_len(&mut self, n: u32, len: u16) {
+        for p in platform_ids(n) {
+            if len == 0 {
+                self.platforms[p] = None;
+            } else if let Some(x) = self.platforms[p].as_mut() {
+                x.len = len;
+            }
+        }
+    }
+    /// A one-track station's platform to the node's other track (T-3332: the running side flipped, so its track now
+    /// carries the other way).
+    pub(crate) fn flip_one(&mut self, n: u32) {
+        let [a, b] = platform_ids(n);
+        self.platforms.swap(a, b);
+        for p in [a, b] {
+            if let Some(x) = self.platforms[p].as_mut() {
+                x.along = p == a;
+            }
+        }
+    }
+
     pub fn station_data(&self, n: u32) -> Option<StationData> {
-        (self.node_ok(n) && self.node_platform[n as usize] > 0)
-            .then(|| StationData { platform: self.node_platform[n as usize], name: self.node_name[n as usize].clone(), named: self.node_named[n as usize], built: self.node_built[n as usize], off: self.node_off[n as usize], upgrades: self.node_upgrades[n as usize], berth: self.node_berth[n as usize], day: self.node_day[n as usize], one: self.node_one[n as usize], fare: self.node_fare[n as usize], own: self.node_own[n as usize].clone(), road: self.node_road[n as usize] })
+        let platform = if self.node_ok(n) { self.platform_len(n) } else { 0 };
+        let s = self.station(n).filter(|_| platform > 0)?;
+        Some(StationData { platform, name: s.name.clone(), named: s.named, built: s.built, off: s.off, upgrades: s.upgrades, berth: s.berth, day: s.day, one: self.station_one(n), fare: s.fare, own: s.own.clone(), road: s.road })
     }
     /// Tracks at a station (2 if any of its edges is double).
     pub fn node_tracks(&self, n: u32) -> u8 {
@@ -14,16 +106,16 @@ impl Network {
     }
     /// Tracks a station's platforms are on, for its price: 1 for a one-track station (T-3332).
     pub fn station_tracks(&self, n: u32) -> u8 {
-        if self.node_one[n as usize] != 0 { 1 } else { self.node_tracks(n) }
+        if self.station_one(n) != 0 { 1 } else { self.node_tracks(n) }
     }
     /// T-3332: a station with its platform on one track only (`StationData::one`).
     pub fn one_track(&self, n: u32) -> bool {
-        self.node_ok(n) && self.node_platform[n as usize] > 0 && self.node_one[n as usize] != 0
+        self.node_ok(n) && self.platform_len(n) > 0 && self.station_one(n) != 0
     }
     /// A station whose platform is on one track: a one way station, or any stop on single track (a
     /// passing loop makes its tracks double). It pays `UPKEEP_ONE_PLATFORM_SHARE` of the upkeep.
     pub fn one_platform(&self, n: u32) -> bool {
-        self.node_ok(n) && self.node_platform[n as usize] > 0 && (self.node_one[n as usize] != 0 || (self.node_tracks(n) == 1 && self.node_upgrades[n as usize] & crate::track::upgrades::PASSING == 0))
+        self.node_ok(n) && self.platform_len(n) > 0 && (self.station_one(n) != 0 || (self.node_tracks(n) == 1 && self.station_upgrades(n) & crate::track::upgrades::PASSING == 0))
     }
     /// T-3332: a one-track station where trains cannot pass: on single track. A tram stop is the
     /// same (T-3563): one placed as a passing station is a loop its trams meet at.
@@ -41,7 +133,7 @@ impl Network {
         if !self.one_track(n) || self.node_tracks(n) < 2 || self.node_ports[n as usize].n != 2 {
             return None;
         }
-        Some(if (self.node_one[n as usize] == 1) == self.axis_along_heading(n) { 0 } else { 1 })
+        Some(if (self.station_one(n) == 1) == self.axis_along_heading(n) { 0 } else { 1 })
     }
     /// `StationData::one` for a one-track station at `n` serving trains that arrive from `side`.
     pub fn one_for_side(&self, n: u32, side: u8) -> u8 {
@@ -56,15 +148,18 @@ impl Network {
         let arrive = |p: u32| self.port_side(path_edge(p), 1 - path_dir(p));
         stop_idx.iter().map(|&k| {
             let k = k as usize;
-            let Some(want) = self.one_side(node_at(k)) else { return false };
+            let n = node_at(k);
+            if self.one_side(n).is_none() {
+                return false;
+            }
             let side = if k > 0 { arrive(segs[k - 1]) } else if circle { segs.last().and_then(|&p| arrive(p)) } else { self.port_side(path_edge(segs[0]), path_dir(segs[0])) };
-            side != Some(want)
+            side.and_then(|s| self.stop_point(n, s)).is_none()
         }).collect()
     }
     /// A station's upgrades, US$M (`upgrades::cost` at its level, water, platform and track).
     pub fn station_upgrades_price(&self, n: u32, bits: u8, wet: bool) -> f64 {
         let i = n as usize;
-        super::upgrades::cost(bits, self.node_level[i], wet, self.node_platform[i], self.node_price_kind(n))
+        super::upgrades::cost(bits, self.node_level[i], wet, self.platform_len(i as u32), self.node_price_kind(n))
     }
     pub fn set_station(&mut self, node: u32, data: Option<StationData>) -> Result<Option<StationData>, Issue> {
         if !self.node_ok(node) {
@@ -88,33 +183,22 @@ impl Network {
                         }
                     }
                 }
-                self.node_platform[i] = 0;
-                self.node_day[i] = 0;
-                self.node_name[i].clear();
-                self.node_named[i] = false;
-                self.node_built[i] = false;
-                self.node_off[i] = false;
-                self.node_upgrades[i] = 0;
-                self.node_one[i] = 0;
-                self.node_fare[i] = 0;
-                self.node_own[i].clear();
-                self.node_berth[i] = None;
-                self.node_road[i] = None;
+                self.stations[i] = None;
+                for p in platform_ids(node) {
+                    self.platforms[p] = None;
+                }
             }
             Some(d) => {
-                self.node_day[i] = self.day_for(d.built, d.day, old.as_ref().map_or(0, |o| o.day));
-                self.node_platform[i] = d.platform;
-                self.node_name[i] = d.name;
-                self.node_named[i] = d.named;
-                self.node_built[i] = d.built;
-                self.node_off[i] = d.off && !d.built;
+                let day = self.day_for(d.built, d.day, old.as_ref().map_or(0, |o| o.day));
                 // T-4012: a BRT station's waiting room is built in (`BRT_STATION`), so one a save bought is dropped, not counted twice
-                self.node_upgrades[i] = d.upgrades & super::upgrades::ALL & if d.road.is_some() { !super::upgrades::WAITING_ROOM } else { 0xff };
-                self.node_one[i] = d.one.min(2);
-                self.node_fare[i] = d.fare;
-                self.node_own[i] = d.own;
-                self.node_berth[i] = d.berth;
-                self.node_road[i] = d.road;
+                let upgrades = d.upgrades & super::upgrades::ALL & if d.road.is_some() { !super::upgrades::WAITING_ROOM } else { 0xff };
+                self.stations[i] = Some(Station { name: d.name, named: d.named, built: d.built, off: d.off && !d.built, upgrades, berth: d.berth, day, fare: d.fare, own: d.own, road: d.road });
+                // `one`: 0 a platform on each track, 1 only along the node's axis, 2 only against it
+                let one = d.one.min(2);
+                for (k, p) in platform_ids(node).into_iter().enumerate() {
+                    let here = d.platform > 0 && (one == 0 || one as usize == k + 1);
+                    self.platforms[p] = here.then_some(Platform { station: node, len: d.platform, along: k == 0 });
+                }
             }
         }
         self.touch.stations.push(node);
@@ -130,7 +214,7 @@ impl Network {
     /// How far a station's platform reaches along each of its edges.
     pub fn platform_reach(&self, n: u32) -> f64 {
         let i = n as usize;
-        let plat = self.node_platform[i] as f64;
+        let plat = self.platform_len(i as u32) as f64;
         if self.node_ports[i].n <= 1 {
             plat
         } else {
@@ -140,10 +224,10 @@ impl Network {
 
     pub(super) fn check_station(&self, n: u32, out: &mut Vec<Issue>) {
         let i = n as usize;
-        if let Some(b) = self.node_berth[i] {
+        if let Some(b) = self.station_berth(i as u32) {
             // a port's landing is on the shore, which the coarse masks may call water
             // T-3419: a waiting room is the one upgrade a port takes
-            if self.node_ports[i].n > 0 || self.node_upgrades[i] & !super::upgrades::WAITING_ROOM != 0 || self.node_level[i] != 0 {
+            if self.node_ports[i].n > 0 || self.station_upgrades(i as u32) & !super::upgrades::WAITING_ROOM != 0 || self.node_level[i] != 0 {
                 out.push(Issue::NotAtPort { node: n });
             }
             if !super::ferry::berth_ok(self, [self.node_x[i], self.node_y[i]], b) {
@@ -151,15 +235,15 @@ impl Network {
             }
             return;
         }
-        if let Some(h) = self.node_road[i] {
+        if let Some(h) = self.station_road(i as u32) {
             // T-3378: beside a road (the app's test; a road on a bridge stands over water); park and ride from an older
             // save still loads
-            if self.node_ports[i].n > 0 || self.node_upgrades[i] & !super::upgrades::PARK_RIDE != 0 || self.node_level[i] != 0 || !h.is_finite() {
+            if self.node_ports[i].n > 0 || self.station_upgrades(i as u32) & !super::upgrades::PARK_RIDE != 0 || self.node_level[i] != 0 || !h.is_finite() {
                 out.push(Issue::NotAtBrtStation { node: n });
             }
             return;
         }
-        let plat = self.node_platform[i];
+        let plat = self.platform_len(i as u32);
         let (pmin, pmax) = self.node_kind(n).spec().platform;
         if !(pmin..=pmax).contains(&plat) || plat % PLATFORM_STEP != 0 {
             out.push(Issue::PlatformLength { node: n });
@@ -175,7 +259,7 @@ impl Network {
             let (e, which) = (c >> 1, c & 1);
             let len = self.edge_len[e as usize];
             let other = self.end_node(e, 1 - which);
-            let other_reach = if self.node_platform[other as usize] > 0 { self.platform_reach(other) } else { 0.0 };
+            let other_reach = if self.platform_len(other) > 0 { self.platform_reach(other) } else { 0.0 };
             if reach + other_reach > len - 1.0 {
                 let ports = self.node_ports[other as usize].n;
                 out.push(if other_reach > 0.0 {

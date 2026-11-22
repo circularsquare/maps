@@ -10,7 +10,7 @@ fn route(a: &mut TrackApi, x0: f64, y0: f64, x1: f64, y1: f64) {
 }
 
 fn station_nodes(a: &TrackApi) -> Vec<u32> {
-    (0..a.w.net.node_count() as u32).filter(|&k| a.w.net.node_ok(k) && a.w.net.node_platform[k as usize] > 0).collect()
+    (0..a.w.net.node_count() as u32).filter(|&k| a.w.net.node_ok(k) && a.w.net.platform_len(k) > 0).collect()
 }
 
 /// A new model reports everything; after that, a station named, renamed and removed is the only name
@@ -37,7 +37,7 @@ fn changes_are_listed_once_and_only_what_an_edit_touched() {
     }
     let st = station_nodes(&a);
     assert_eq!(st.len(), 6);
-    let by_name = |a: &TrackApi, n: &str| *st.iter().find(|&&k| a.w.net.node_name[k as usize] == n).unwrap();
+    let by_name = |a: &TrackApi, n: &str| *st.iter().find(|&&k| a.w.net.station_name(k) == n).unwrap();
     let first: Vec<u32> = (0..3).map(|j| by_name(&a, &format!("S0{j}"))).collect();
     let second: Vec<u32> = (0..3).map(|j| by_name(&a, &format!("S1{j}"))).collect();
     let (l0, l1) = (a.new_line_id(), a.new_line_id());

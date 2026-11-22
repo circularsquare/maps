@@ -12,7 +12,7 @@ fn track_at(a: &TrackApi, x: f64, y: f64) -> u32 {
 fn station(a: &mut TrackApi, x: f64, y: f64, name: &str) -> u32 {
     assert_eq!(a.add_station(2, track_at(a, x, y), x, y, 200, name.into()), 0, "{}", a.issues());
     (0..a.w.net.node_count() as u32)
-        .filter(|&k| a.w.net.node_ok(k) && a.w.net.node_platform[k as usize] > 0)
+        .filter(|&k| a.w.net.node_ok(k) && a.w.net.platform_len(k) > 0)
         .min_by(|&p, &q| {
             let d = |n: u32| (a.w.net.node_x[n as usize] - x).hypot(a.w.net.node_y[n as usize] - y);
             d(p).total_cmp(&d(q))

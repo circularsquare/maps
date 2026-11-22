@@ -9,11 +9,11 @@ impl Network {
             return r.built;
         }
         if let Some(r) = self.line_ferry.get(l as usize).and_then(|f| f.as_ref()) {
-            return r.built && self.line_stops(l).iter().all(|&s| self.node_ok(s) && self.node_built[s as usize]);
+            return r.built && self.line_stops(l).iter().all(|&s| self.node_ok(s) && self.station_built(s));
         }
         self.line_path(l).iter().all(|&p| self.edge_ok(path_edge(p)) && self.edge_built[path_edge(p) as usize])
             && self.back_only_edges(l).iter().all(|&e| self.edge_ok(e) && self.edge_built[e as usize])
-            && self.line_stops(l).iter().all(|&s| self.node_ok(s) && self.node_built[s as usize])
+            && self.line_stops(l).iter().all(|&s| self.node_ok(s) && self.station_built(s))
     }
 
     /// T-3474: the part of a rail line's plan its trains run. A constructed line runs all of it; one
@@ -33,7 +33,7 @@ impl Network {
         if self.line_constructed(l) {
             return Some(Stretch { stop0: 0, stop1: stops.len() as u32, path0: 0, path1: path.len() as u32 });
         }
-        let built_stop = |s: u32| self.node_ok(s) && self.node_built[s as usize];
+        let built_stop = |s: u32| self.node_ok(s) && self.station_built(s);
         let built_edge = |e: u32| self.edge_ok(e) && self.edge_built[e as usize];
         if stops.iter().filter(|&&s| built_stop(s)).count() < 2 {
             return None;
@@ -159,7 +159,7 @@ impl Network {
     /// a one-way platform (`way_beside`).
     pub fn back_watch(&self, edges: &[u32]) -> Vec<u32> {
         let over = |l: u32| self.line_back[l as usize].as_ref().is_some_and(|b| b.path.iter().any(|&p| edges.binary_search(&path_edge(p)).is_ok()));
-        let any_one_way = (0..self.edge_count() as u32).any(|e| self.one_way_single(e)) || self.node_one.iter().any(|&o| o != 0);
+        let any_one_way = (0..self.edge_count() as u32).any(|e| self.one_way_single(e)) || (0..self.node_count() as u32).any(|n| self.station_one(n) != 0);
         (0..self.line_count() as u32)
             .filter(|&l| {
                 self.line_ok(l)
@@ -272,7 +272,7 @@ impl Network {
 
     /// Fastest path through a list of stops, hop by hop; it may turn back at a stop.
     pub fn route(&self, stops: &[u32], ones: &[(u32, u8)]) -> Option<Vec<u32>> {
-        if stops.iter().any(|&s| !self.node_ok(s) || self.node_platform[s as usize] == 0) { return None; }
+        if stops.iter().any(|&s| !self.node_ok(s) || self.platform_len(s) == 0) { return None; }
         self.route_hops(stops, ones).ok()
     }
 

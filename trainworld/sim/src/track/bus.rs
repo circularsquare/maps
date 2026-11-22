@@ -347,7 +347,7 @@ fn reach(net: &Network, poly: &Poly, built_only: bool, brt: bool) -> Vec<(f64, u
     let mut st: Vec<(f64, u32, f64)> = vec![];
     for n in 0..net.node_count() as u32 {
         let i = n as usize;
-        if !net.is_station(n) || (built_only && !net.node_built[i]) || (!brt && net.node_road[i].is_some()) {
+        if !net.is_station(n) || (built_only && !net.station_built(i as u32)) || (!brt && net.station_road(i as u32).is_some()) {
             continue;
         }
         let (x, y) = (net.node_x[i], net.node_y[i]);

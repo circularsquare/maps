@@ -111,7 +111,7 @@ impl TrackApi {
     pub fn order_fault(&self, stops: &[u32]) -> Vec<f64> {
         let net = &self.w.net;
         let stops = distinct_stops(stops);
-        if stops.iter().any(|&s| !net.node_ok(s) || net.node_platform[s as usize] == 0) {
+        if stops.iter().any(|&s| !net.node_ok(s) || net.platform_len(s) == 0) {
             return vec![];
         }
         match net.route_hops(&stops, &[]) {
@@ -490,7 +490,7 @@ impl TrackApi {
         let unturn_at = unturn_branch(net, line, &mut memo);
         let mut out = vec![];
         for n in 0..net.node_count() as u32 {
-            if !net.node_ok(n) || net.node_platform[n as usize] == 0 {
+            if !net.node_ok(n) || net.platform_len(n) == 0 {
                 continue;
             }
             let (tier, at) = if self.port_clash(&line_d, &[n]) {

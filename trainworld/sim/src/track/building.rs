@@ -234,7 +234,7 @@ pub fn platform_line(net: &Network, n: u32) -> Vec<P> {
     let i = n as usize;
     let (x, y) = (net.node_x[i], net.node_y[i]);
     let k = net.k_at(y);
-    let plat = net.node_platform[i] as f64;
+    let plat = net.platform_len(i as u32) as f64;
     // the point `d` ground m from the node along edge end `c`
     let way = |c: u32, d: f64| -> P {
         let (e, which) = (c >> 1, c & 1);
@@ -294,7 +294,7 @@ pub fn members(net: &Network, c: &[P]) -> Vec<u32> {
                 return false;
             }
             // a platform reaches at most its length from its node (more only on a sharp curve)
-            let r = net.node_platform[i] as f64 * 1.5 * k + tol;
+            let r = net.platform_len(i as u32) as f64 * 1.5 * k + tol;
             let (x, y) = (net.node_x[i], net.node_y[i]);
             x >= x0 - r && x <= x1 + r && y >= y0 - r && y <= y1 + r && touches(c, &platform_line(net, n), tol)
         })
@@ -334,7 +334,7 @@ pub fn refusal(net: &Network, id: u32, c: &[P]) -> Option<Issue> {
             return Some(Issue::BuildingOverlap { building: j as u32 });
         }
     }
-    if !members(net, c).iter().any(|&m| net.node_built[m as usize]) {
+    if !members(net, c).iter().any(|&m| net.station_built(m)) {
         return Some(Issue::BuildingNoStation);
     }
     None
@@ -346,10 +346,10 @@ pub fn refusal(net: &Network, id: u32, c: &[P]) -> Option<Issue> {
 pub fn default_name(net: &Network, members: &[u32]) -> String {
     members
         .iter()
-        .find(|&&m| net.node_named[m as usize])
-        .or_else(|| members.iter().find(|&&m| net.node_built[m as usize]))
+        .find(|&&m| net.station_named(m))
+        .or_else(|| members.iter().find(|&&m| net.station_built(m)))
         .or(members.first())
-        .map(|&m| net.node_name[m as usize].split('/').next().unwrap_or("").trim().to_string())
+        .map(|&m| net.station_name(m).split('/').next().unwrap_or("").trim().to_string())
         .unwrap_or_default()
 }
 

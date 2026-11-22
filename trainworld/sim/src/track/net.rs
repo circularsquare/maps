@@ -272,6 +272,37 @@ pub struct StationData {
     pub road: Option<f64>,
 }
 
+/// T-3959 (stage 4a1, notes/T-3444-design/02-station.md): a station as a record of its own, holding everything
+/// `StationData` holds but where its platforms are and how long (`Platform`). In this stage every station has one stop
+/// node, the node it was placed at, and its id is that node's: line stops, links and the app still name stations by
+/// node.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct Station {
+    pub name: String,
+    /// `StationData::named` and the rest, as there.
+    pub named: bool,
+    pub built: bool,
+    pub off: bool,
+    pub upgrades: u8,
+    pub berth: Option<[f64; 2]>,
+    pub day: u32,
+    pub fare: u32,
+    pub own: String,
+    pub road: Option<f64>,
+}
+
+/// T-3959 (01-model "Platform"): a platform of a station. In this stage it lies centred on its station's node (from
+/// the node along its one piece at a track end), over `len` m, beside the track at that node that carries trains
+/// along the node's axis (`one_for_travel`), or against it: a double-track station has both, a one-track station
+/// (T-3332) one, a station on single track both (its passing loop, drawn, not yet track) or one (a stop where trains
+/// cannot pass). Naming its track by the axis holds only while a node has at most one track each way.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Platform {
+    pub station: u32,
+    pub len: u16,
+    pub along: bool,
+}
+
 /// T-3954: a line's return run routed through the network, kept with the line (`Network::line_back`): run 1's stop
 /// nodes in its own order and its path, `edge << 1 | dir` entries.
 #[derive(Clone, Debug, PartialEq, Default)]
@@ -663,28 +694,11 @@ pub struct Network {
     pub node_y: Vec<f64>,
     pub node_level: Vec<i8>,
     pub node_flying: Vec<bool>,
-    /// Platform length, 0 = not a station.
-    pub node_platform: Vec<u16>,
-    pub node_name: Vec<String>,
-    /// The player typed the station's name (T-2683); no code renames it afterwards.
-    pub node_named: Vec<bool>,
-    /// The station on the node is constructed (meaningless without a platform).
-    pub node_built: Vec<bool>,
-    pub node_day: Vec<u32>,
-    /// The blueprint station is switched off (T-333).
-    pub node_off: Vec<bool>,
-    /// The station's upgrades (`StationData::upgrades`).
-    pub node_upgrades: Vec<u8>,
-    /// `StationData::one` (T-3332).
-    pub node_one: Vec<u8>,
-    /// `StationData::fare` (T-3740).
-    pub node_fare: Vec<u32>,
-    /// `StationData::own` (T-3759).
-    pub node_own: Vec<String>,
-    /// A port's berth (`StationData::berth`, T-2193); None for every other node.
-    pub node_berth: Vec<Option<[f64; 2]>>,
-    /// A BRT station's road heading (`StationData::road`, T-3378); None for every other node.
-    pub node_road: Vec<Option<f64>>,
+    /// T-3959: the stations by id (`Station`); in this stage a station's id is its node's (`net/stations.rs`).
+    pub(crate) stations: Vec<Option<Station>>,
+    /// T-3959: the platforms by id (`Platform`): a station's along its node's axis `2 * station`, against it
+    /// `2 * station + 1`.
+    pub(crate) platforms: Vec<Option<Platform>>,
     pub node_ports: Vec<Ports>,
     /// Derived: the compile (`compile.rs`): every piece's tracks, each track end's place across its node, the moves.
     pub dg: Compiled,

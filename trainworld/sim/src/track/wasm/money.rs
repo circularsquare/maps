@@ -424,7 +424,7 @@ impl TrackApi {
         if !rows.is_empty() && self.w.svc.lines.iter().any(|s| s.ok && !s.running) {
             let net = &self.w.net;
             let edges: Vec<u32> = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && !net.edge_built[e as usize] && !net.edge_off[e as usize]).collect();
-            let stations: Vec<u32> = (0..net.node_count() as u32).filter(|&n| net.node_ok(n) && net.node_platform[n as usize] > 0 && !net.node_built[n as usize] && !net.node_off[n as usize]).collect();
+            let stations: Vec<u32> = (0..net.node_count() as u32).filter(|&n| net.node_ok(n) && net.platform_len(n) > 0 && !net.station_built(n) && !net.station_off(n)).collect();
             let mut buses = net.bus_lines();
             buses.extend(net.ferry_lines());
             let ops = self.construct_ops(&edges, &stations, &buses);

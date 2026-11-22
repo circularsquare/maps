@@ -19,7 +19,7 @@ impl TrackApi {
         if net.links.contains(&[a.min(b), a.max(b)]) {
             return 0;
         }
-        let price = if net.node_built[a as usize] && net.node_built[b as usize] { upgrades::passage_price(net.passage_m(a, b)) } else { 0.0 };
+        let price = if net.station_built(a) && net.station_built(b) { upgrades::passage_price(net.passage_m(a, b)) } else { 0.0 };
         let cash = self.spendable();
         if price > cash + 1e-6 {
             self.issues.clear();
@@ -69,7 +69,7 @@ impl TrackApi {
         let mut ops = vec![Op::DeleteEdge { id }];
         let (a, b) = (net.edge_a[id as usize], net.edge_b[id as usize]);
         for n in [a, b] {
-            if net.node_ports[n as usize].n == 1 && net.node_platform[n as usize] == 0 {
+            if net.node_ports[n as usize].n == 1 && net.platform_len(n) == 0 {
                 ops.push(Op::Node { id: n, data: None });
             }
         }
@@ -108,7 +108,7 @@ impl TrackApi {
             let net = &self.w.net;
             let i = n as usize;
             let p = net.node_ports[i];
-            if net.node_platform[i] == 0 || removed.binary_search(&n).is_ok() {
+            if net.platform_len(i as u32) == 0 || removed.binary_search(&n).is_ok() {
                 continue;
             }
             let reach = net.platform_reach(n);
@@ -120,7 +120,7 @@ impl TrackApi {
                 let far = if net.edge_a[ei] == n { net.edge_b[ei] } else { net.edge_a[ei] };
                 // short of a far end that stays, so the kept piece never meets it
                 let fi = far as usize;
-                let room = if net.node_platform[fi] > 0 {
+                let room = if net.platform_len(fi as u32) > 0 {
                     net.edge_len[ei] / 2.0 - 2.0 // that station may keep a piece too
                 } else if net.node_ports[fi].n > 1 {
                     net.edge_len[ei] - 5.0
@@ -254,14 +254,14 @@ impl TrackApi {
     }
     pub fn off_stations(&self) -> Vec<u32> {
         let net = &self.w.net;
-        (0..net.node_count() as u32).filter(|&n| net.node_ok(n) && net.node_platform[n as usize] > 0 && net.node_off[n as usize]).collect()
+        (0..net.node_count() as u32).filter(|&n| net.node_ok(n) && net.platform_len(n) > 0 && net.station_off(n)).collect()
     }
 
     /// Construct the whole blueprint except what is switched off (T-333).
     pub fn construct_all(&mut self) -> u32 {
         let net = &self.w.net;
         let edges: Vec<u32> = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && !net.edge_built[e as usize] && !net.edge_off[e as usize]).collect();
-        let stations: Vec<u32> = (0..net.node_count() as u32).filter(|&n| net.node_ok(n) && net.node_platform[n as usize] > 0 && !net.node_built[n as usize] && !net.node_off[n as usize]).collect();
+        let stations: Vec<u32> = (0..net.node_count() as u32).filter(|&n| net.node_ok(n) && net.platform_len(n) > 0 && !net.station_built(n) && !net.station_off(n)).collect();
         let mut buses = net.bus_lines();
         buses.extend(net.ferry_lines());
         self.construct_with_buses(&edges, &stations, &buses)
@@ -458,7 +458,7 @@ impl TrackApi {
         nodes.dedup();
         for n in nodes {
             let left = net.node_ports[n as usize].ends().iter().any(|&c| gone.binary_search(&(c >> 1)).is_err());
-            let station = net.node_platform[n as usize] > 0 && st.binary_search(&n).is_err();
+            let station = net.platform_len(n) > 0 && st.binary_search(&n).is_err();
             if !left && !station {
                 tail.push(Op::Node { id: n, data: None });
             }
@@ -505,7 +505,7 @@ impl TrackApi {
         let mut used: Vec<u32> = vec![];
         for &n in st {
             let net = &self.w.net;
-            if !net.node_ok(n) || net.node_ports[n as usize].n != 2 || net.node_platform[n as usize] > 0 {
+            if !net.node_ok(n) || net.node_ports[n as usize].n != 2 || net.platform_len(n) > 0 {
                 continue;
             }
             let ends: Vec<u32> = net.node_ports[n as usize].ends().iter().map(|&c| c >> 1).collect();
@@ -555,10 +555,10 @@ impl TrackApi {
         if net.edge_crossover[i] {
             return false;
         }
-        let bare = |n: u32| net.node_ports[n as usize].n == 1 && net.node_platform[n as usize] == 0;
+        let bare = |n: u32| net.node_ports[n as usize].n == 1 && net.platform_len(n) == 0;
         let (a, b) = (net.edge_a[i], net.edge_b[i]);
         let st = if bare(b) { a } else if bare(a) { b } else { return false };
-        net.node_platform[st as usize] > 0 && net.edge_len[i] <= net.platform_reach(st) + STATION_STUB_M
+        net.platform_len(st) > 0 && net.edge_len[i] <= net.platform_reach(st) + STATION_STUB_M
     }
 
     /// `delete_edge` for an edge with a station at an end that has track on both sides (T-1161):
@@ -573,13 +573,13 @@ impl TrackApi {
         if a == b || net.edge_crossover[i] {
             return None;
         }
-        let keep = |n: u32| (net.node_platform[n as usize] > 0 && net.node_ports[n as usize].n == 2).then(|| net.platform_reach(n) + STATION_TRIM_MARGIN_M);
+        let keep = |n: u32| (net.platform_len(n) > 0 && net.node_ports[n as usize].n == 2).then(|| net.platform_reach(n) + STATION_TRIM_MARGIN_M);
         let (ka, kb) = (keep(a), keep(b));
         // split_plan keeps 5 m from either end of what it splits, plus a snap of 2 m
         if (ka.is_none() && kb.is_none()) || ka.unwrap_or(0.0) + kb.unwrap_or(0.0) + 7.0 > len {
             return None;
         }
-        let lone = |n: u32| net.node_ports[n as usize].n == 1 && net.node_platform[n as usize] == 0;
+        let lone = |n: u32| net.node_ports[n as usize].n == 1 && net.platform_len(n) == 0;
         let (lone_a, lone_b) = (lone(a), lone(b));
         let (n1, e1) = (self.w.net.alloc_node(), self.w.net.alloc_edge());
         Some(match (ka, kb) {

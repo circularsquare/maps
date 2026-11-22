@@ -808,7 +808,7 @@ fn a_brt_station_serves_brt_lines_only() {
     assert!(saved.windows(4).any(|w| w == b"LBT1"));
     assert!(a.load(&saved));
     let s = a.brt_stations()[0];
-    assert!(a.w.net.node_road[s as usize] == Some(0.0) && at(&a, b).is_some() && at(&a, p).is_none());
+    assert!(a.w.net.station_road(s) == Some(0.0) && at(&a, b).is_some() && at(&a, p).is_none());
     // removed as any station a bus passes is (its node with it): the line stops there no more
     assert_eq!(a.remove_station(s), 0, "{}", a.issues());
     assert!(a.brt_stations().is_empty() && !a.w.net.node_ok(s) && at(&a, b).is_none());
@@ -841,7 +841,7 @@ fn brt_stations_and_blueprint_lanes_save_together() {
     // a level-35 save: the station and the built lanes, no blueprint block
     assert!(a.load(&saved[..q]));
     assert!(a.bus_brt(built) && !a.bus_brt(bp) && !a.bus_brt_bp(bp) && a.brt_stations() == vec![s]);
-    assert!(a.w.net.node_road[s as usize] == Some(0.0));
+    assert!(a.w.net.station_road(s) == Some(0.0));
     // an older save, `LBR1` lines with no station block: the lanes are as built
     assert!(a.load(&saved[..t]));
     assert!(a.bus_brt(built) && !a.bus_brt_bp(built) && a.brt_stations().is_empty());

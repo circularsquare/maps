@@ -14,6 +14,7 @@
 //!   validity, routing, split planning.
 //! - `compile`: each piece's tracks with stable ids, each track end's place across its node, and the
 //!   moves through nodes: the derived graph the sim reads (T-3444 stage 3a1).
+//! - `stops`: stop points, where a train stops at a station's platform, from the platforms (stage 4a1).
 //! - `ways`: the way single track runs by itself, from the joins at its run's ends (T-3137).
 //! - `profile`: minimum-time run profiles as constant-acceleration phases, holds.
 //! - `capacity`: resources, utilisation, Kingman delay, holds per line.
@@ -64,6 +65,7 @@ pub mod roads;
 pub mod save;
 pub mod service;
 pub mod spacing;
+pub mod stops;
 pub mod timing;
 pub mod span;
 pub mod streets;

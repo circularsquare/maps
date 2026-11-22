@@ -280,7 +280,7 @@ impl Network {
                 nt.ends.push(TrackEnd { track: t, port: j as u8, arrive: tr.way & inn != 0, leave: tr.way & out != 0, pos: (place[j] + sign * tr.off as f64) as f32 });
             }
         }
-        let station = k > 0 && self.node_platform[i] > 0;
+        let station = k > 0 && self.platform_len(i as u32) > 0;
         let bare = k > 0 && !station && self.turn_end(n);
         for (a, x) in nt.ends.iter().enumerate() {
             for (b, y) in nt.ends.iter().enumerate() {
@@ -391,7 +391,7 @@ impl Network {
     pub fn node_unusable(&self, n: u32) -> u8 {
         let i = n as usize;
         let p = &self.node_ports[i];
-        if p.n < 2 || self.node_platform[i] > 0 {
+        if p.n < 2 || self.platform_len(i as u32) > 0 {
             return 0;
         }
         let nt = self.node_compiled(n);

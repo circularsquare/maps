@@ -137,7 +137,7 @@ pub fn synth(km: f64, stations: usize, lines: usize, seed: u64) -> Network {
         let ends = if cor.parent.is_none() { vec![cor.pts[0], *cor.pts.last().unwrap()] } else { vec![*cor.pts.last().unwrap()] };
         for p in ends {
             if let V::Node(n) = p.2 {
-                if net.node_platform[n as usize] == 0 {
+                if net.platform_len(n) == 0 {
                     net.set_station(n, Some(StationData { platform: 160, name: format!("S{n}"), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None })).unwrap();
                 }
             }
@@ -167,7 +167,7 @@ pub fn synth(km: f64, stations: usize, lines: usize, seed: u64) -> Network {
     let station_nodes = |net: &Network, path: &[u32]| {
         let mut v = vec![net.path_nodes(path[0]).0];
         v.extend(path.iter().map(|&p| net.path_nodes(p).1));
-        v.into_iter().filter(|&n| net.node_platform[n as usize] > 0).collect::<Vec<u32>>()
+        v.into_iter().filter(|&n| net.platform_len(n) > 0).collect::<Vec<u32>>()
     };
     let mut made = 0;
     let ends: Vec<(u32, u32)> = cors
@@ -232,7 +232,7 @@ pub fn run(km: f64, stations: usize, lines: usize, reps: usize) -> (String, Vec<
     let t2 = now_ms();
     let n = &w.net;
     let route_km: f64 = (0..n.edge_count()).filter(|&e| n.edge_alive[e]).map(|e| n.edge_len[e]).sum::<f64>() / 1000.0;
-    let n_st = (0..n.node_count()).filter(|&i| n.node_alive[i] && n.node_platform[i] > 0).count();
+    let n_st = (0..n.node_count()).filter(|&i| n.node_alive[i] && n.platform_len(i as u32) > 0).count();
     let n_lines = (0..n.line_count() as u32).filter(|&l| n.line_ok(l)).count();
     let ok_lines = w.svc.lines.iter().filter(|l| l.ok).count();
     let edges: Vec<u32> = (0..n.edge_count() as u32).filter(|&e| n.edge_ok(e)).collect();

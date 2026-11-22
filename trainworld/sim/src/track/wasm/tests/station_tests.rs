@@ -92,7 +92,7 @@ fn a_free_station_lays_its_own_track() {
     assert!(live_edges(&a).is_empty());
     // quad: on the drawn pair only (T-1687)
     assert_eq!(a.add_free_station(&ends, 4, 200, "Quad".into()), 0, "{}", a.issues());
-    let named = (0..a.w.net.node_count() as u32).filter(|&k| a.w.net.node_ok(k) && a.w.net.node_platform[k as usize] > 0 && a.w.net.node_name[k as usize] == "Quad").count();
+    let named = (0..a.w.net.node_count() as u32).filter(|&k| a.w.net.node_ok(k) && a.w.net.platform_len(k) > 0 && a.w.net.station_name(k) == "Quad").count();
     assert_eq!(named, 1, "the station alone");
     // across other track on the same level: refused, though a flat crossing is allowed elsewhere
     let mut b = api();
@@ -109,7 +109,7 @@ fn a_free_station_lays_its_own_track() {
 /// other (built beside blueprint) stay two.
 #[test]
 fn removing_a_station_joins_the_pieces_either_side() {
-    let station = |t: &TrackApi| (0..t.w.net.node_count() as u32).find(|&k| t.w.net.node_ok(k) && t.w.net.node_platform[k as usize] > 0).unwrap();
+    let station = |t: &TrackApi| (0..t.w.net.node_count() as u32).find(|&k| t.w.net.node_ok(k) && t.w.net.platform_len(k) > 0).unwrap();
     // on open ground
     let mut a = api();
     let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(240.0, 0.0).iter()).copied().collect();
@@ -123,7 +123,7 @@ fn removing_a_station_joins_the_pieces_either_side() {
     assert!((a.w.net.edge_len[left[0] as usize] - 240.0).abs() < 0.01);
     assert_eq!(a.undo(), 0);
     assert_eq!(live_edges(&a), before);
-    assert_eq!(a.w.net.node_platform[st as usize], 200);
+    assert_eq!(a.w.net.platform_len(st), 200);
     // splitting a constructed piece, a line stopping there and running through
     let mut b = api();
     let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(3000.0, 0.0).iter()).copied().collect();

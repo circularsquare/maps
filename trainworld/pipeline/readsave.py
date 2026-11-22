@@ -72,10 +72,10 @@ def _old_body(r):
 
 
 def _twt7_body(r):
-    """TWT7 (sim save.rs `body`): body level, frame, running side; nodes, stations naming their node, line sets,
-    one bundle per piece with its tracks. Returns the body level too."""
+    """TWT7 (sim save.rs `body`): body level, frame, running side; nodes, stations naming their node, from body level 3
+    their platforms, line sets, one bundle per piece with its tracks. Returns the body level too."""
     level = r.u()
-    assert level <= 2, f"TWT7 body level {level} is newer than this reader"
+    assert level <= 3, f"TWT7 body level {level} is newer than this reader"
     r.u(); r.u()  # frame, right hand
     nodes = []
     px = py = 0.0
@@ -83,10 +83,21 @@ def _twt7_body(r):
         x = px + r.mm(); y = py + r.mm(); px, py = x, y
         nodes.append({"x": x, "y": y, "level": r.i(), "flying": bool(r.u() & 1)})
     at = 0
+    stations = []
     for _ in range(r.u()):
         at += r.u()
         flags = r.u(); r.u()  # upgrades
-        nodes[at].update({"platform": r.u(), "name": r.s(), "built": bool(flags & 1)})
+        if level < 3:
+            nodes[at]["platform"] = r.u()
+        nodes[at].update({"name": r.s(), "built": bool(flags & 1)})
+        stations.append(at)
+    if level >= 3:  # platforms: station delta, flags (bit 0 against the node's axis; 1-3 fields of later stages), length
+        st = 0
+        for _ in range(r.u()):
+            st += r.u()
+            flags = r.u()
+            assert flags >> 1 == 0, "platform fields are newer than this reader"
+            nodes[stations[st]]["platform"] = r.u()
     assert r.u() == 0, "line sets are newer than this reader"
     edges = []
     prev_a = 0
@@ -135,6 +146,9 @@ def read(path):
         stops = []; p = 0
         for _ in range(r.u()):
             p += r.i(); stops.append(p)
+        if body >= 3:  # per stop its stored out and back stop points, 0 none yet
+            for _ in stops:
+                assert r.u() == 0, "stored stop points are newer than this reader"
         path = _path(r, body >= 2)
         if body >= 2 and r.u():  # the return run the line keeps: its stops, its path
             for _ in range(r.u()):

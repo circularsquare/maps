@@ -366,7 +366,7 @@ fn t3120_flyover_right_after_a_station() {
     assert_eq!(a.add_route(&ends(free(-3000.0, 0.0), free(5000.0, 0.0)), &[], 2, false), 0);
     let e = *alive(&a).iter().find(|&&e| a.w.net.project(e, 1000.0, 0.0).1 < 1.0).unwrap();
     assert_eq!(a.add_station(2, e, 1000.0, 0.0, 200, "S".into()), 0, "{}", a.issues());
-    let st = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.node_platform[n as usize] > 0).unwrap();
+    let st = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.platform_len(n) > 0).unwrap();
     a.set_route_ramp(true);
     assert_eq!(a.add_route(&ends([1.0, st as f64, 1000.0, 0.0, 0.0], free(3500.0, 1500.0)), &[], 2, true), 0, "{}", a.issues());
     assert_eq!(a.route_flyovers_flat(), 0);

@@ -81,7 +81,7 @@ fn stop_tiers_follow_the_line_tool() {
         let e = nearest(a, x, y);
         assert_eq!(a.add_station(2, e, x, y, 200, name.into()), 0, "{name}: {}", a.issues());
         let n = a.w.net.node_count() as u32;
-        (0..n).filter(|&k| a.w.net.node_ok(k) && a.w.net.node_platform[k as usize] > 0).min_by(|&p, &q| {
+        (0..n).filter(|&k| a.w.net.node_ok(k) && a.w.net.platform_len(k) > 0).min_by(|&p, &q| {
             let d = |k: u32| (a.w.net.node_x[k as usize] - x).hypot(a.w.net.node_y[k as usize] - y);
             d(p).total_cmp(&d(q))
         }).unwrap()
@@ -103,7 +103,7 @@ fn stop_tiers_follow_the_line_tool() {
     // T-797: the branch facing back is reached by reversing at B
     let want = [(first, 0.0), (last, 0.0), (between, 1.0), (past_end, 1.0), (before_start, 1.0), (bypass, 2.0), (branch, 1.0), (facing_back, 4.0), (other, 3.0)];
     for (n, t) in want {
-        assert_eq!(tiers[&n], t, "station {}", a.w.net.node_name[n as usize]);
+        assert_eq!(tiers[&n], t, "station {}", a.w.net.station_name(n));
     }
     for c in raw.chunks(3) {
         assert_eq!(c[2], if c[0] as u32 == facing_back { last as f64 } else { -1.0 });
@@ -112,7 +112,7 @@ fn stop_tiers_follow_the_line_tool() {
     let path = a.line_path(id);
     for (n, t) in want {
         let stops: Vec<u32> = a.insert_stop(id, n).iter().map(|&s| s as u32).collect();
-        assert_eq!(stops.is_empty(), t == 0.0 || t == 3.0, "station {}", a.w.net.node_name[n as usize]);
+        assert_eq!(stops.is_empty(), t == 0.0 || t == 3.0, "station {}", a.w.net.station_name(n));
         if stops.is_empty() {
             continue;
         }
@@ -121,7 +121,7 @@ fn stop_tiers_follow_the_line_tool() {
         if t == 4.0 {
             assert_eq!(a.line_reversals(id), vec![1.0], "trains reverse at B, stop 1 of A, B, Z");
         } else {
-            assert_eq!(grown.windows(path.len()).any(|w| w == path), t == 1.0, "station {}", a.w.net.node_name[n as usize]);
+            assert_eq!(grown.windows(path.len()).any(|w| w == path), t == 1.0, "station {}", a.w.net.station_name(n));
         }
         assert_eq!(a.undo(), 0);
     }

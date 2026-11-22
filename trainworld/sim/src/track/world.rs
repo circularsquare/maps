@@ -2323,7 +2323,7 @@ impl TrackWorld {
         // T-3332: a one-track station keeps its platform on its track, which now carries the other way
         for n in 0..self.net.node_count() as u32 {
             if self.net.one_side(n).is_some() {
-                self.net.node_one[n as usize] = 3 - self.net.node_one[n as usize];
+                self.net.flip_one(n);
             }
         }
         self.net.right_hand = !self.net.right_hand;

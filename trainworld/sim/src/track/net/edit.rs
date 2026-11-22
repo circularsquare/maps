@@ -17,7 +17,7 @@ impl Network {
     }
     /// T-3889: a station on tram track only: a tram stop.
     pub fn tram_stop(&self, n: u32) -> bool {
-        self.node_ok(n) && self.node_platform[n as usize] > 0 && self.node_berth[n as usize].is_none() && self.node_kind(n).spec().family == 1
+        self.node_ok(n) && self.platform_len(n) > 0 && self.station_berth(n).is_none() && self.node_kind(n).spec().family == 1
     }
     /// T-3889: stops with a tram stop among them: a tram line's, which may run on any track; a
     /// train line's run on rail track only.
@@ -115,7 +115,7 @@ impl Network {
                     return Ok(None);
                 }
                 let i = id as usize;
-                if self.node_ports[i].n > 0 || self.node_platform[i] > 0 {
+                if self.node_ports[i].n > 0 || self.platform_len(i as u32) > 0 {
                     return Err(Issue::NodeInUse { node: id });
                 }
                 self.node_alive[i] = false;

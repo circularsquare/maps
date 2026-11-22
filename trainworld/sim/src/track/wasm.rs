@@ -306,11 +306,11 @@ fn edge_upkeep_km(n: &Network, e: usize) -> f64 {
     super::cost::track_upkeep_km(lo, hi)
 }
 fn upkept_station(n: &Network, i: usize) -> bool {
-    n.node_alive[i] && n.node_platform[i] > 0 && n.node_built[i] && n.node_berth[i].is_none()
+    n.node_alive[i] && n.platform_len(i as u32) > 0 && n.station_built(i as u32) && n.station_berth(i as u32).is_none()
 }
 /// A constructed port (T-2193), upkept at `UPKEEP_PORT`.
 fn upkept_port(n: &Network, i: usize) -> bool {
-    n.node_alive[i] && n.node_platform[i] > 0 && n.node_built[i] && n.node_berth[i].is_some()
+    n.node_alive[i] && n.platform_len(i as u32) > 0 && n.station_built(i as u32) && n.station_berth(i as u32).is_some()
 }
 fn port_upkeep() -> f64 {
     UPKEEP_PORT * ECONOMY / 1e6
@@ -325,7 +325,7 @@ fn bus_upkeep(n: &Network, l: u32, lanes: &[f64]) -> Option<f64> {
     })
 }
 fn station_upkeep(n: &Network, i: usize) -> f64 {
-    if n.node_road[i].is_some() {
+    if n.station_road(i as u32).is_some() {
         return UPKEEP_BRT_STATION * ECONOMY / 1e6;
     }
     let share = if n.one_platform(i as u32) { UPKEEP_ONE_PLATFORM_SHARE } else { 1.0 };
@@ -881,7 +881,7 @@ impl TrackApi {
         let mut out = vec![net.frame_kind as u8 as f64, net.origin_lon, net.origin_lat];
         for k in 0..net.node_count() as u32 {
             let i = k as usize;
-            if net.node_ok(k) && net.node_platform[i] > 0 && net.node_built[i] {
+            if net.node_ok(k) && net.platform_len(i as u32) > 0 && net.station_built(i as u32) {
                 out.extend([net.node_x[i], net.node_y[i]]);
             }
         }
@@ -899,7 +899,7 @@ impl TrackApi {
         built_days(&self.w.net.edge_day)
     }
     pub fn station_built_days(&self) -> Vec<i32> {
-        built_days(&self.w.net.node_day)
+        built_days(&self.w.net.station_days())
     }
     pub fn line_built_days(&self) -> Vec<i32> {
         built_days(&self.w.net.line_day)
@@ -1042,7 +1042,7 @@ impl HopMemo {
 /// every slot searches each hop once. A loop's closing hop takes the side that carries on round
 /// (T-798) when that is worth it (`Network::carry_worth`), as `route` does.
 fn route_memo(net: &Network, stops: &[u32], memo: &mut HopMemo, ones: &[(u32, u8)]) -> Option<Vec<u32>> {
-    if stops.iter().any(|&s| !net.node_ok(s) || net.node_platform[s as usize] == 0) {
+    if stops.iter().any(|&s| !net.node_ok(s) || net.platform_len(s) == 0) {
         return None;
     }
     let tram = memo.tram_for(net, stops);
@@ -1918,7 +1918,7 @@ fn locate_or_stop(net: &Network, mut e: u32, mut s: f64) -> Result<Loc, u32> {
         let n = net.end_node(e, which);
         let i = n as usize;
         let p = &net.node_ports[i];
-        if p.n != 2 || net.node_platform[i] > 0 {
+        if p.n != 2 || net.platform_len(i as u32) > 0 {
             return Err(n);
         }
         if over.abs() < JOINT_SNAP {
@@ -2301,8 +2301,8 @@ impl TrackApi {
         // T-3474: of the stops its trains serve, as its trains are sized
         let part = self.w.svc.lines.get(line as usize).filter(|l| l.part.is_some());
         let stops = part.map_or(net.line_stops(line), |l| &l.stops[..]);
-        let Some(&s) = stops.iter().min_by_key(|&&s| net.node_platform[s as usize]) else { return vec![] };
-        vec![((net.node_platform[s as usize] as f64 / CAR_LEN).floor().max(1.0)) as u32, s]
+        let Some(&s) = stops.iter().min_by_key(|&&s| net.platform_len(s)) else { return vec![] };
+        vec![((net.platform_len(s) as f64 / CAR_LEN).floor().max(1.0)) as u32, s]
     }
     /// Per row (high, medium, low): round trip s, trains needed, delay s.
     pub fn line_summary(&self, line: u32) -> Vec<f64> {

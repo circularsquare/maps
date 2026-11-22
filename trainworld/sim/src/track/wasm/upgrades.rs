@@ -57,7 +57,7 @@ impl TrackApi {
             return 0.0;
         }
         let i = node as usize;
-        upgrades::price(bit, net.node_level[i], net.water_mask.is_water(net.node_x[i], net.node_y[i]), net.node_platform[i], net.node_price_kind(node))
+        upgrades::price(bit, net.node_level[i], net.water_mask.is_water(net.node_x[i], net.node_y[i]), net.platform_len(i as u32), net.node_price_kind(node))
     }
 
     /// T-2231: the stations where `line`'s trains get passed or would pass a slower line's, with no
@@ -93,8 +93,8 @@ impl TrackApi {
     pub fn station_upgrades(&self) -> Vec<u32> {
         let net = &self.w.net;
         (0..net.node_count() as u32)
-            .filter(|&n| net.is_station(n) && net.node_upgrades[n as usize] != 0)
-            .flat_map(|n| [n, net.node_upgrades[n as usize] as u32])
+            .filter(|&n| net.is_station(n) && net.station_upgrades(n) != 0)
+            .flat_map(|n| [n, net.station_upgrades(n) as u32])
             .collect()
     }
 
@@ -109,8 +109,8 @@ impl TrackApi {
     pub fn station_fares(&self) -> Vec<u32> {
         let net = &self.w.net;
         (0..net.node_count() as u32)
-            .filter(|&n| net.is_station(n) && net.node_fare[n as usize] != 0)
-            .flat_map(|n| [n, net.node_fare[n as usize]])
+            .filter(|&n| net.is_station(n) && net.station_fare(n) != 0)
+            .flat_map(|n| [n, net.station_fare(n)])
             .collect()
     }
 
@@ -143,7 +143,7 @@ impl TrackApi {
     pub fn tidy_station_fares(&mut self, areas: &[u32]) -> u32 {
         let net = &self.w.net;
         let ops: Vec<Op> = (0..net.node_count() as u32)
-            .filter(|&n| net.is_station(n) && net.node_fare[n as usize] != 0 && !areas.contains(&(net.node_fare[n as usize] >> 8)))
+            .filter(|&n| net.is_station(n) && net.station_fare(n) != 0 && !areas.contains(&(net.station_fare(n) >> 8)))
             .filter_map(|node| net.station_data(node).map(|d| Op::Station { node, data: Some(StationData { fare: 0, ..d }) }))
             .collect();
         let n = ops.len() as u32;
@@ -165,12 +165,12 @@ impl TrackApi {
         let reach = NEIGHBOUR_FARE_M * net.k_at(y);
         let (mut best, mut code) = (reach * reach, 0);
         for n in 0..net.node_count() {
-            if net.node_fare[n] == 0 || !net.is_station(n as u32) {
+            if net.station_fare(n as u32) == 0 || !net.is_station(n as u32) {
                 continue;
             }
             let d = (net.node_x[n] - x).powi(2) + (net.node_y[n] - y).powi(2);
             if d <= best {
-                (best, code) = (d, net.node_fare[n]);
+                (best, code) = (d, net.station_fare(n as u32));
             }
         }
         code
@@ -179,6 +179,6 @@ impl TrackApi {
     /// Stations whose name the player typed (T-2683): their nodes.
     pub fn named_stations(&self) -> Vec<u32> {
         let net = &self.w.net;
-        (0..net.node_count() as u32).filter(|&n| net.is_station(n) && net.node_named[n as usize]).collect()
+        (0..net.node_count() as u32).filter(|&n| net.is_station(n) && net.station_named(n)).collect()
     }
 }

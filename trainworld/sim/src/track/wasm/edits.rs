@@ -323,7 +323,7 @@ impl TrackApi {
         let net = &self.w.net;
         let i = node as usize;
         let p = &net.node_ports[i];
-        if p.n != 2 || net.node_platform[i] > 0 || (!built_ok && net.built_ports(node) > 0) {
+        if p.n != 2 || net.platform_len(i as u32) > 0 || (!built_ok && net.built_ports(node) > 0) {
             return None;
         }
         let (o, which) = p.ends().iter().map(|&c| (c >> 1, c & 1)).find(|&(o, _)| o != e)?;
@@ -356,7 +356,7 @@ impl TrackApi {
         let net = &self.w.net;
         let i = node as usize;
         let p = &net.node_ports[i];
-        if p.n != 2 || net.node_platform[i] > 0 || p.side[0] == p.side[1] {
+        if p.n != 2 || net.platform_len(i as u32) > 0 || p.side[0] == p.side[1] {
             return None;
         }
         let (o, which) = p.ends().iter().map(|&c| (c >> 1, c & 1)).find(|&(o, _)| o != e)?;
@@ -633,7 +633,7 @@ impl TrackApi {
         for &node in nodes {
             let Some(mut nd) = net.node_data(node) else { return Err(Issue::NoSuchNode { node }) };
             let i = node as usize;
-            if net.built_ports(node) > 0 || (net.node_platform[i] > 0 && net.node_built[i]) {
+            if net.built_ports(node) > 0 || (net.platform_len(i as u32) > 0 && net.station_built(i as u32)) {
                 return Err(Issue::NodeInUse { node });
             }
             if let Some(&c) = net.node_ports[i].ends().iter().find(|&&c| net.edge_crossover[(c >> 1) as usize]) {

@@ -107,6 +107,7 @@ use super::twin::Twin;
 /// before bundles and finds them once on load (`legacy::find_bundles`).
 /// Level 40 (T-3953) writes the network as TWT7 (`MAGIC_TWT7`); the blocks above follow its body unchanged. TWT7's
 /// own changes go by its body level (`BODY_LEVEL`), not this one.
+/// Level 41 (T-3959) writes TWT7 body level 3 (stations' platforms as records).
 const MAGIC: &[u8; 4] = b"TWT4";
 /// TWT5 (T-125) is TWT4 byte for byte except that the metres are in the Lambert conformal world
 /// frame (`frame.rs`). TWT4 and older are always the legacy equirectangular frame, and a network
@@ -127,8 +128,10 @@ const MAGIC_TWT7: &[u8; 4] = b"TWT7";
 /// T-3953: the layout of TWT7's body this build writes and reads up to, counted on its own (07-saves "The body
 /// level"). A higher one is a newer build's layout: the decoder reads nothing of it and says so (`NEWER_FORMAT`).
 /// Level 2 (T-3954): a line's path entries name their track's slot, and a line keeps its routed return run; level 1
-/// reads as before, its returns routed on load.
-pub const BODY_LEVEL: u32 = 2;
+/// reads as before, its returns routed on load. Level 3 (T-3959, stage 4a1): a station's platforms are records of their
+/// own after the stations, and each line stop has its stored out and back stop points (none yet); levels 1 and 2 read
+/// a station's platform length and one-track way from the station.
+pub const BODY_LEVEL: u32 = 3;
 
 /// T-3953: the network bytes are in the model from before the track rework (TWT4, TWT5, TWT6), which a load converts.
 pub fn is_old_model(bytes: &[u8]) -> bool {
@@ -143,7 +146,7 @@ pub const BLOCKS: [&[u8; 4]; 42] = [b"LUI1", b"LNK1", b"LAU1", b"LHS1", b"LBS1",
 /// as unknown on its own) and every new meaning of existing bytes, so an older build knows a newer
 /// save even when it has nothing left over, and refuses to open it (T-4014). Saves from before it have none, read
 /// as 0. The app keeps a copy (`SAVE_LEVEL`, app/src/workers/saveFile.ts; `the_app_knows_this_level`).
-pub const LEVEL: u32 = 40;
+pub const LEVEL: u32 = 41;
 /// T-3759: the last level from before stations could be unbound from their complex's name; a typed
 /// station there showed its own name, so loading one makes such a station unbound (the app's pass).
 pub const OLD_BOUND_NAMES: u32 = 26;
@@ -308,6 +311,13 @@ fn encode_as(net: &Network, old: bool) -> Vec<u8> {
             let v = node_id.get(s as usize).copied().unwrap_or(u32::MAX) as i64;
             w.i(v - prev);
             prev = v;
+        }
+        // T-3959 (body level 3): per stop its out and back stop points as stored, 0 for none stored (each run stops
+        // where its path passes the station's platform, as today); stage 4a2 stores them
+        if !old {
+            for _ in &d.stops {
+                w.u(0);
+            }
         }
         path_out(&mut w, net, &d.path, &edge_id, !old);
         // T-3954 (body level 2): the return run the line keeps, routed (`Network::line_back`): 0 none, else 1, its
@@ -486,7 +496,7 @@ fn encode_as(net: &Network, old: bool) -> Vec<u8> {
     // port its node index and its berth's mm deltas from the node; count, then per ferry line its
     // index, constructed (1/0), point count and per point its mm deltas from the previous, its
     // `ferry::K_*` kind and its speed in mm/s
-    let ports: Vec<(usize, [f64; 2])> = nodes.iter().enumerate().filter_map(|(i, &n)| net.node_berth[n as usize].filter(|_| net.is_station(n)).map(|b| (i, b))).collect();
+    let ports: Vec<(usize, [f64; 2])> = nodes.iter().enumerate().filter_map(|(i, &n)| net.station_berth(n).filter(|_| net.is_station(n)).map(|b| (i, b))).collect();
     let ferries: Vec<(usize, &super::ferry::FerryRoute)> = lines.iter().enumerate().filter_map(|(i, &l)| net.line_ferry[l as usize].as_ref().map(|r| (i, r))).collect();
     if !ports.is_empty() || !ferries.is_empty() {
         w.0.extend_from_slice(b"LFR3");
@@ -532,7 +542,7 @@ fn encode_as(net: &Network, old: bool) -> Vec<u8> {
     // T-2871: the build days, last, in the dense order of the constructed stations, edges and lines
     // (each list its count, then its days as deltas from the previous). A network with no known day
     // (an older save played on with no edit) writes nothing, so it saves back to the same bytes
-    let stations: Vec<u32> = nodes.iter().filter(|&&n| net.is_station(n) && net.node_built[n as usize]).map(|&n| net.node_day[n as usize]).collect();
+    let stations: Vec<u32> = nodes.iter().filter(|&&n| net.is_station(n) && net.station_built(n)).map(|&n| net.station_day(n)).collect();
     let built_edges: Vec<u32> = edges.iter().filter(|&&e| net.edge_built[e as usize]).map(|&e| net.edge_day[e as usize]).collect();
     let built_lines: Vec<u32> = lines.iter().filter(|&&l| net.route_built(l)).map(|&l| net.line_day[l as usize]).collect();
     if stations.iter().chain(&built_edges).chain(&built_lines).any(|&d| d > DAY_UNKNOWN) {
@@ -741,7 +751,7 @@ fn encode_as(net: &Network, old: bool) -> Vec<u8> {
         }
     }
     // T-3740: after LHR1, only where some station has a fare zone: count, then node index and code
-    let zoned: Vec<(usize, u32)> = nodes.iter().enumerate().filter(|(_, &n)| net.is_station(n)).map(|(i, &n)| (i, net.node_fare[n as usize])).filter(|x| x.1 != 0).collect();
+    let zoned: Vec<(usize, u32)> = nodes.iter().enumerate().filter(|(_, &n)| net.is_station(n)).map(|(i, &n)| (i, net.station_fare(n))).filter(|x| x.1 != 0).collect();
     if !zoned.is_empty() {
         w.0.extend_from_slice(b"LFZ1");
         w.u(zoned.len() as u64);
@@ -752,7 +762,7 @@ fn encode_as(net: &Network, old: bool) -> Vec<u8> {
     }
     // T-3759: after LFZ1, only where some station is not bound to its complex's name: count, then
     // node index and the name it shows
-    let apart: Vec<(usize, &str)> = nodes.iter().enumerate().filter(|(_, &n)| net.is_station(n) && !net.node_own[n as usize].is_empty()).map(|(i, &n)| (i, net.node_own[n as usize].as_str())).collect();
+    let apart: Vec<(usize, &str)> = nodes.iter().enumerate().filter(|(_, &n)| net.is_station(n) && !net.station_own(n).is_empty()).map(|(i, &n)| (i, net.station_own(n))).collect();
     if !apart.is_empty() {
         w.0.extend_from_slice(b"LSN1");
         w.u(apart.len() as u64);
@@ -837,7 +847,7 @@ fn encode_as(net: &Network, old: bool) -> Vec<u8> {
     }
     // T-3378: after LBR1, only where there are BRT stations: count, then per station its node index and its
     // road heading as f32 bits
-    let roads: Vec<(usize, f64)> = nodes.iter().enumerate().filter_map(|(i, &n)| net.node_road[n as usize].filter(|_| net.is_station(n)).map(|h| (i, h))).collect();
+    let roads: Vec<(usize, f64)> = nodes.iter().enumerate().filter_map(|(i, &n)| net.station_road(n).filter(|_| net.is_station(n)).map(|h| (i, h))).collect();
     if !roads.is_empty() {
         w.0.extend_from_slice(b"LBT1");
         w.u(roads.len() as u64);
@@ -915,13 +925,13 @@ fn old_body(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u
         w.mm(net.node_y[i] - py);
         (px, py) = (net.node_x[i], net.node_y[i]);
         w.i(net.node_level[i] as i64);
-        let plat = net.node_platform[i];
-        let ups = if plat > 0 { net.node_upgrades[i] as u64 } else { 0 };
-        let one = if plat > 0 { net.node_one[i] as u64 } else { 0 };
-        w.u(net.node_flying[i] as u64 | ((plat > 0) as u64) << 1 | ((plat > 0 && net.node_built[i]) as u64) << 2 | ((plat > 0 && net.node_off[i] && !net.node_built[i]) as u64) << 3 | ups << 4 | ((plat > 0 && net.node_named[i]) as u64) << 8 | one << 9);
+        let plat = net.platform_len(i as u32);
+        let ups = if plat > 0 { net.station_upgrades(i as u32) as u64 } else { 0 };
+        let one = if plat > 0 { net.station_one(i as u32) as u64 } else { 0 };
+        w.u(net.node_flying[i] as u64 | ((plat > 0) as u64) << 1 | ((plat > 0 && net.station_built(i as u32)) as u64) << 2 | ((plat > 0 && net.station_off(i as u32) && !net.station_built(i as u32)) as u64) << 3 | ups << 4 | ((plat > 0 && net.station_named(i as u32)) as u64) << 8 | one << 9);
         if plat > 0 {
             w.u(plat as u64);
-            w.s(&net.node_name[i]);
+            w.s(&net.station_name(i as u32));
         }
     }
     w.u(edges.len() as u64);
@@ -982,18 +992,35 @@ fn body(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u32])
         w.u(net.node_flying[i] as u64);
     }
     // stations, in node order: the node as a delta from the last, flags (bit 0 constructed, 1 switched off, 2 a
-    // name the player typed, 3-4 a one-track station's way), upgrades, platform length, name
-    let stations: Vec<usize> = nodes.iter().enumerate().filter(|(_, &n)| net.node_platform[n as usize] > 0).map(|(i, _)| i).collect();
+    // name the player typed), upgrades, name
+    let stations: Vec<u32> = nodes.iter().enumerate().filter(|(_, &n)| net.platform_len(n) > 0).map(|(i, _)| i as u32).collect();
     w.u(stations.len() as u64);
-    let mut prev = 0usize;
-    for i in stations {
-        let n = nodes[i] as usize;
+    let mut prev = 0u32;
+    for &i in &stations {
+        let n = nodes[i as usize];
         w.u((i - prev) as u64);
         prev = i;
-        w.u(net.node_built[n] as u64 | ((net.node_off[n] && !net.node_built[n]) as u64) << 1 | (net.node_named[n] as u64) << 2 | (net.node_one[n] as u64) << 3);
-        w.u(net.node_upgrades[n] as u64);
-        w.u(net.node_platform[n] as u64);
-        w.s(&net.node_name[n]);
+        w.u(net.station_built(n) as u64 | ((net.station_off(n) && !net.station_built(n)) as u64) << 1 | (net.station_named(n) as u64) << 2);
+        w.u(net.station_upgrades(n) as u64);
+        w.s(net.station_name(n));
+    }
+    // T-3959 (body level 3): the stations' platforms, in station order: the station (its place among those above) as
+    // a delta from the last platform's, flags (bit 0 beside the track against the node's axis, else along it; bits 1-3
+    // reserved for later stages, each a field after the flags: 1 its place on its track as bundle, slot and start
+    // chainage in mm, 2 a width in cm, 3 its faces), its length in m. A platform lies on its station's node until a
+    // stage writes its place.
+    let platforms: Vec<(u32, bool, u16)> = stations
+        .iter()
+        .enumerate()
+        .flat_map(|(k, &i)| net.station_platforms(nodes[i as usize]).into_iter().zip([false, true]).filter_map(move |(p, against)| p.map(|p| (k as u32, against, p.len))))
+        .collect();
+    w.u(platforms.len() as u64);
+    let mut prev = 0u32;
+    for (k, against, len) in platforms {
+        w.u((k - prev) as u64);
+        prev = k;
+        w.u(against as u64);
+        w.u(len as u64);
     }
     // line sets (a track "Only for" some lines): none yet
     w.u(0);
@@ -1073,7 +1100,7 @@ pub fn convert_frame(bytes: &[u8], to: FrameKind) -> Result<Vec<u8>, String> {
         let i = n as usize;
         let (x, y) = at(net.node_x[i], net.node_y[i]);
         out.set_node(id, Some(NodeData { x, y, level: net.node_level[i], flying: net.node_flying[i] })).map_err(|e| format!("{e:?}"))?;
-        if net.node_platform[i] > 0 {
+        if net.platform_len(i as u32) > 0 {
             let d = net.station_data(n).map(|d| StationData { berth: d.berth.map(|b| { let (x, y) = at(b[0], b[1]); [x, y] }), ..d });
             out.set_station(id, d).map_err(|e| format!("{e:?}"))?;
         }
@@ -1151,6 +1178,7 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
     let mut body = 0;
     let (mut net, n_nodes, n_edges) = if twt7 { read_body(bytes, &mut r, &mut unknown, &mut body)? } else { read_old_body(bytes, &mut r, &mut unknown)? };
     let spans = body >= 2;
+    let picks = body >= 3;
     // T-3949: until `LBN1` says otherwise, a save from before bundles
     net.bundles_known = false;
     let n_lines = r.u()? as usize;
@@ -1171,6 +1199,12 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
             prev += r.i()?;
             let s = prev as u32;
             stops.push(if (s as usize) < n_nodes { s } else { *dead_node.get_or_insert_with(|| net.alloc_node()) });
+        }
+        // T-3959 (body level 3): stored out and back stop points, which this build does not hold yet
+        if picks {
+            for _ in 0..stops.len() {
+                unknown += (r.u()? != 0) as usize;
+            }
         }
         let path = path_in(&mut r, &mut net, n_edges, &mut dead_edge, spans, &mut unknown)?;
         // T-3954: the return run the line keeps (body level 2)
@@ -1362,13 +1396,13 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
     }
     if r.0.get(r.1..r.1 + 4) == Some(b"LBD1") {
         r.1 += 4;
-        let stations: Vec<usize> = (0..n_nodes).filter(|&n| net.is_station(n as u32) && net.node_built[n]).collect();
+        let stations: Vec<usize> = (0..n_nodes).filter(|&n| net.is_station(n as u32) && net.station_built(n as u32)).collect();
         let built_edges: Vec<usize> = (0..n_edges).filter(|&e| net.edge_built[e]).collect();
         let built_lines: Vec<usize> = (0..n_lines).filter(|&l| net.route_built(l as u32)).collect();
         // a damaged block costs only the days, never the game: it is dropped with the bytes after it
         match read_days(&mut r, [stations.len(), built_edges.len(), built_lines.len()]) {
             Some([st, ed, li]) => {
-                for (n, d) in stations.into_iter().zip(st) { net.node_day[n] = d; }
+                for (n, d) in stations.into_iter().zip(st) { net.station_mut(n as u32).unwrap().day = d; }
                 for (e, d) in built_edges.into_iter().zip(ed) { net.edge_day[e] = d; }
                 for (l, d) in built_lines.into_iter().zip(li) { net.line_day[l] = d; }
             }
@@ -1537,8 +1571,8 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
         r.1 += 4;
         for _ in 0..r.u()? {
             let (i, c) = (r.u()? as usize, r.u()?);
-            if i < net.node_fare.len() && net.is_station(i as u32) && c <= u32::MAX as u64 {
-                net.node_fare[i] = c as u32;
+            if i < net.node_count() && net.is_station(i as u32) && c <= u32::MAX as u64 {
+                net.station_mut(i as u32).unwrap().fare = c as u32;
             }
         }
     }
@@ -1546,8 +1580,8 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
         r.1 += 4;
         for _ in 0..r.u()? {
             let (i, s) = (r.u()? as usize, r.s()?);
-            if i < net.node_own.len() && net.is_station(i as u32) && !s.is_empty() {
-                net.node_own[i] = s;
+            if i < net.node_count() && net.is_station(i as u32) && !s.is_empty() {
+                net.station_mut(i as u32).unwrap().own = s;
             }
         }
     }
@@ -1822,6 +1856,9 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
         *unknown += (flags >> 1 != 0) as usize;
         net.set_node(id, Some(NodeData { x, y, level, flying: flags & 1 == 1 })).map_err(|e| format!("{e:?}"))?;
     }
+    // stations; before body level 3 each with its platform length and one-track way, from 3 their platforms after them
+    let records = level >= 3;
+    let mut stations: Vec<(usize, StationData)> = vec![];
     let mut node = 0usize;
     for _ in 0..r.u()? {
         node += r.u()? as usize;
@@ -1829,9 +1866,55 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
             return Err("bad station".into());
         }
         let flags = r.u()?;
-        *unknown += (flags >> 5 != 0) as usize;
-        let (upgrades, platform, name) = (r.u()? as u8, r.u()? as u16, r.s()?);
-        net.set_station(node as u32, Some(StationData { platform, name, named: flags & 4 != 0, built: flags & 1 != 0, off: flags & 2 != 0, upgrades, berth: None, day: 0, one: (flags >> 3 & 3) as u8, fare: 0, own: String::new(), road: None })).map_err(|e| format!("{e:?}"))?;
+        *unknown += (flags >> if records { 3 } else { 5 } != 0) as usize;
+        let upgrades = r.u()? as u8;
+        let platform = if records { 0 } else { r.u()? as u16 };
+        let name = r.s()?;
+        let one = if records { 0 } else { (flags >> 3 & 3) as u8 };
+        stations.push((node, StationData { platform, name, named: flags & 4 != 0, built: flags & 1 != 0, off: flags & 2 != 0, upgrades, berth: None, day: 0, one, fare: 0, own: String::new(), road: None }));
+    }
+    if records {
+        // per station its platform beside the track along its node's axis and against it, their lengths
+        let mut sides: Vec<[Option<u16>; 2]> = vec![[None; 2]; stations.len()];
+        let mut k = 0usize;
+        for _ in 0..r.u()? {
+            k += r.u()? as usize;
+            let flags = r.u()?;
+            if flags >> 1 != 0 {
+                *unknown += 1;
+            }
+            if flags & 2 != 0 {
+                (r.u()?, r.u()?, r.u()?);
+            }
+            if flags & 4 != 0 {
+                r.u()?;
+            }
+            if flags & 8 != 0 {
+                r.u()?;
+            }
+            let len = r.u()? as u16;
+            let side = sides.get_mut(k).ok_or("bad platform")?.get_mut((flags & 1) as usize).unwrap();
+            // a second platform beside one track is a layout this build cannot hold
+            *unknown += side.is_some() as usize;
+            *side = Some(len);
+        }
+        for ((_, d), s) in stations.iter_mut().zip(&sides) {
+            (d.platform, d.one) = match *s {
+                [Some(a), Some(b)] => {
+                    *unknown += (a != b) as usize;
+                    (a, 0)
+                }
+                [Some(a), None] => (a, 1),
+                [None, Some(b)] => (b, 2),
+                [None, None] => {
+                    *unknown += 1;
+                    (0, 0)
+                }
+            };
+        }
+    }
+    for (node, d) in stations {
+        net.set_station(node as u32, Some(d)).map_err(|e| format!("{e:?}"))?;
     }
     for _ in 0..r.u()? {
         *unknown += 1;
@@ -2133,12 +2216,25 @@ mod tests {
                 w.0[i] |= set;
             }
         };
-        // the first bundle's first track byte: after the nodes, stations and the empty line sets
-        fn first_track(b: &[u8]) -> usize {
-            let mut r = R(b, 20);
+        // the first platform's flags: after the nodes and stations, and its station
+        fn stations_end(r: &mut R) {
             for _ in 0..3 { r.u().unwrap(); }
             for _ in 0..r.u().unwrap() { r.mm().unwrap(); r.mm().unwrap(); r.i().unwrap(); r.u().unwrap(); }
-            for _ in 0..r.u().unwrap() { r.u().unwrap(); r.u().unwrap(); r.u().unwrap(); r.u().unwrap(); r.s().unwrap(); }
+            for _ in 0..r.u().unwrap() { r.u().unwrap(); r.u().unwrap(); r.u().unwrap(); r.s().unwrap(); }
+        }
+        fn first_platform_flags(b: &[u8]) -> usize {
+            let mut r = R(b, 20);
+            stations_end(&mut r);
+            r.u().unwrap();
+            r.u().unwrap();
+            r.1
+        }
+        assert_eq!(edit(&tweak(first_platform_flags, 1 << 4)), Ok(1), "a platform's field of a later stage");
+        // the first bundle's first track byte: after the nodes, stations, platforms and the empty line sets
+        fn first_track(b: &[u8]) -> usize {
+            let mut r = R(b, 20);
+            stations_end(&mut r);
+            for _ in 0..r.u().unwrap() { r.u().unwrap(); r.u().unwrap(); r.u().unwrap(); }
             r.u().unwrap();
             r.u().unwrap();
             r.i().unwrap();
@@ -2263,7 +2359,7 @@ mod tests {
         for tag in &written {
             assert!(BLOCKS.iter().any(|b| &b[..] == tag.as_bytes()), "block {tag} is written but not in BLOCKS");
         }
-        assert_eq!((LEVEL, BLOCKS.len()), (40, 42), "a new block raises LEVEL: raise it, then update this pin");
+        assert_eq!((LEVEL, BLOCKS.len()), (41, 42), "a new block raises LEVEL: raise it, then update this pin");
     }
 
     /// T-4014: the app refuses a save above its level without the track model, from its own copy of LEVEL.
@@ -2307,10 +2403,10 @@ mod tests {
         assert_eq!(&with[bare_end(&bytes)..bare_end(&bytes) + 4], b"LFZ1");
         let (back, unread) = decode_read(&with).unwrap();
         assert_eq!(unread, 0);
-        assert_eq!((back.node_fare[0], back.node_fare[1]), (0, 3 << 8 | 2));
+        assert_eq!((back.station_fare(0), back.station_fare(1)), (0, 3 << 8 | 2));
         assert_eq!(encode(&back), with);
         w.undo().unwrap().unwrap();
-        assert_eq!(w.net.node_fare[1], 0);
+        assert_eq!(w.net.station_fare(1), 0);
         assert_eq!(encode(&w.net), bytes);
     }
 
@@ -2328,11 +2424,11 @@ mod tests {
         assert_eq!(&with[bare_end(&bytes)..bare_end(&bytes) + 4], b"LSN1");
         let (back, unread) = decode_read(&with).unwrap();
         assert_eq!(unread, 0);
-        assert_eq!((back.node_own[0].as_str(), back.node_own[1].as_str()), ("", "Own ✓"));
-        assert_eq!(back.node_name[1], w.net.node_name[1], "its part in the complex's name stays");
+        assert_eq!((back.station_own(0), back.station_own(1)), ("", "Own ✓"));
+        assert_eq!(back.station_name(1), w.net.station_name(1), "its part in the complex's name stays");
         assert_eq!(encode(&back), with);
         w.undo().unwrap().unwrap();
-        assert!(w.net.node_own[1].is_empty());
+        assert!(w.net.station_own(1).is_empty());
         assert_eq!(encode(&w.net), bytes);
     }
 
@@ -2365,7 +2461,7 @@ mod tests {
         assert!(at(b"LSN1") < at(b"LFD1"));
         let (back, unread) = decode_read(&both).unwrap();
         assert_eq!(unread, 0);
-        assert!(back.line_data(l).unwrap().fare_dist && back.node_own[1] == "Own");
+        assert!(back.line_data(l).unwrap().fare_dist && back.station_own(1) == "Own");
     }
 
     /// T-4013: a line's boarding-only and getting-off-only stops come back so after a network with

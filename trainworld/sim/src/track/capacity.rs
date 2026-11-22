@@ -472,7 +472,7 @@ fn build_sections(net: &Network, lines: &[LineSvc], cand: &[u32], in_k: &dyn Fn(
                 let (Some(a), Some(b)) = (kidx(key_of(net, p)), kidx(key_of(net, q))) else { continue };
                 let (te, tf) = (directed(net, key_of(net, p)), directed(net, key_of(net, q)));
                 // (single track runs on through a station with no passing loop, T-3332)
-                let join = if te && tf { sig[a as usize] == sig[b as usize] } else { !te && !tf && (net.node_platform[node] == 0 || net.no_passing(node as u32)) };
+                let join = if te && tf { sig[a as usize] == sig[b as usize] } else { !te && !tf && (net.platform_len(node as u32) == 0 || net.no_passing(node as u32)) };
                 if join {
                     uf.union(a, b);
                 }
@@ -558,12 +558,12 @@ pub(super) fn active_node_tracks(net: &Network, node: u32) -> u8 {
 }
 
 /// The places a turning train can stand at node `n` (T-3107, Anita 2026-11-10: a dead end and a
-/// through station turn alike): with a terminal every platform track, without one a single track
-/// of each pair. A track end with no station has one.
+/// through station turn alike; 05-sim section 2): with a terminal every platform track at the stop
+/// node, without one a single track of each pair. A track end with no station has one.
 pub(super) fn turn_places(net: &Network, n: u32) -> u8 {
-    if net.node_platform[n as usize] == 0 || net.one_track(n) { return 1; }
-    let tracks = active_node_tracks(net, n);
-    if net.node_upgrades[n as usize] & upgrades::TERMINAL != 0 { tracks } else { tracks.div_ceil(2).max(1) }
+    let tracks = net.platform_tracks(n);
+    if tracks <= 1 { return 1; }
+    if net.station_upgrades(n) & upgrades::TERMINAL != 0 { tracks } else { tracks.div_ceil(2) }
 }
 
 type PlatUse = (u32, u8, u32, u8, i32, f64, f64, bool);
@@ -605,7 +605,7 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
                             None => continue,
                         },
                     };
-                    let reach = net.node_platform[n as usize] as f64;
+                    let reach = net.platform_len(n) as f64;
                     let at = stand - reach.max(ls.train_len) - HOLD_MARGIN_M;
                     turn_at(net, n, l, r as u8, at, &mut term);
                     continue;
@@ -613,8 +613,8 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
                 let prev = run.segs[k - 1];
                 let side_in = net.port_side(path_edge(prev), 1 - path_dir(prev)).unwrap_or(0);
                 // T-3332: the track beside a one-track station's platform is plain track
-                if net.node_platform[n as usize] > 0 && net.one_side(n).is_none_or(|s| s == side_in) {
-                    let track = if active_node_tracks(net, n) == 1 { 0 } else { side_in };
+                if let Some(sp) = net.stop_point(n, side_in) {
+                    let track = sp.key;
                     // T-2231: passing tracks give each direction two platform tracks, a stop pooled
                     // over them, and a train that does not stop runs past on its own track
                     let passing = overtake::passing_at(net, n);
@@ -637,18 +637,16 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
                 // last entry into the first a junction move; the timing hold there is not counted
                 let (p, q) = (run.segs[k_last - 1], run.segs[0]);
                 let side_in = net.port_side(path_edge(p), 1 - path_dir(p)).unwrap_or(0);
-                let tracks = active_node_tracks(net, n);
-                let track = if tracks == 1 { 0 } else { side_in };
                 let at = run.stop_s.last().unwrap() - hold_back(lines, l);
-                if net.one_side(n).is_none_or(|s| s == side_in) {
-                    plat.push((n, track, l as u32, r as u8, -1, at, dwell + net.node_margin_s(n as u32), false));
+                if let Some(sp) = net.stop_point(n, side_in) {
+                    plat.push((n, sp.key, l as u32, r as u8, -1, at, dwell + net.node_margin_s(n as u32), false));
                 }
                 if net.node_ports[n as usize].n >= 3 && !net.node_flying[n as usize] {
                     let (pa, pb) = net.move_at(n, p, q);
                     moves.push((n, pa, pb, l as u32, r as u8, run.node_s[k_last] - hold_back(lines, l)));
                 }
             } else if in_n(n) {
-                let reach = net.node_platform[n as usize] as f64;
+                let reach = net.platform_len(n) as f64;
                 let at = run.stop_s.last().unwrap() - reach.max(ls.train_len) - HOLD_MARGIN_M;
                 turn_at(net, n, l, r as u8, at, &mut term);
             }

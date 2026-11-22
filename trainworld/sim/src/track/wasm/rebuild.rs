@@ -241,7 +241,7 @@ fn beyond(net: &Network, cand: &[u32], level: Option<i8>, built_ok: bool) -> Bey
         .flat_map(|&e| [net.edge_a[e as usize], net.edge_b[e as usize]])
         .filter(|&n| {
             let i = n as usize;
-            net.node_platform[i] > 0 && !net.trackless(i as u32) && net.node_level[i] != l && (built_ok || !net.node_built[i])
+            net.platform_len(i as u32) > 0 && !net.trackless(i as u32) && net.node_level[i] != l && (built_ok || !net.station_built(i as u32))
         })
         .collect();
     ends.sort_unstable();
@@ -249,7 +249,7 @@ fn beyond(net: &Network, cand: &[u32], level: Option<i8>, built_ok: bool) -> Bey
     let usable = |e: u32| net.edge_ok(e) && !net.edge_crossover[e as usize] && (built_ok || !net.edge_built[e as usize]) && !picked(e);
     let plain = |n: u32| {
         let i = n as usize;
-        net.node_ports[i].n == 2 && net.node_platform[i] == 0 && !net.trackless(i as u32)
+        net.node_ports[i].n == 2 && net.platform_len(i as u32) == 0 && !net.trackless(i as u32)
     };
     let other = |e: u32, n: u32| if net.edge_a[e as usize] == n { net.edge_b[e as usize] } else { net.edge_a[e as usize] };
     let node_op = |n: u32| net.node_data(n).filter(|d| d.level != l).map(|d| Op::Node { id: n, data: Some(NodeData { level: l, ..d }) });
@@ -277,7 +277,7 @@ fn beyond(net: &Network, cand: &[u32], level: Option<i8>, built_ok: bool) -> Bey
                 break;
             }
             if !plain(m) {
-                loose = net.node_ports[m as usize].n == 1 && net.node_platform[m as usize] == 0;
+                loose = net.node_ports[m as usize].n == 1 && net.platform_len(m) == 0;
                 break;
             }
             let next = net.node_ports[m as usize].ends().iter().map(|&c| c >> 1).find(|&x| x != e).unwrap_or(e);
@@ -325,7 +325,7 @@ fn beyond(net: &Network, cand: &[u32], level: Option<i8>, built_ok: bool) -> Bey
             let (e, p) = chain[k];
             let m = other(e, p);
             let reach = if k == 0 { net.platform_reach(s) } else { 0.0 };
-            let reach_m = if net.node_platform[m as usize] > 0 { net.platform_reach(m) } else { 0.0 };
+            let reach_m = if net.platform_len(m) > 0 { net.platform_reach(m) } else { 0.0 };
             if let Some((d, c)) = ramp_in(net, e, p, l, reach, reach_m) {
                 all_whole(&mut run, k, true);
                 run.ops.push(Op::Edge { id: e, data: Some(d) });
@@ -425,7 +425,7 @@ fn single_refusal(net: &Network, e: u32, _kind: TrackKind) -> Option<&'static st
 fn passing_reach(net: &Network, e: u32, which: u32) -> Option<f64> {
     let n = net.end_node(e, which);
     let i = n as usize;
-    (net.node_platform[i] > 0 && net.node_upgrades[i] & crate::track::upgrades::PASSING != 0).then(|| net.platform_reach(n) + PASSING_RUN_OUT)
+    (net.platform_len(i as u32) > 0 && net.station_upgrades(i as u32) & crate::track::upgrades::PASSING != 0).then(|| net.platform_reach(n) + PASSING_RUN_OUT)
 }
 
 /// The family (rail or tram) `e` has once the plan's pieces `cand` have changed.
@@ -451,7 +451,7 @@ fn movable(net: &Network, cand: &[u32], w: Want, n: u32) -> bool {
         return true;
     }
     net.node_ports[n as usize].ends().iter().all(|&c| cand.binary_search(&(c >> 1)).is_ok())
-        && (!(net.node_platform[n as usize] > 0 && net.node_built[n as usize]) || w.stations.binary_search(&n).is_ok())
+        && (!(net.platform_len(n) > 0 && net.station_built(n)) || w.stations.binary_search(&n).is_ok())
 }
 
 fn cornerless(net: &Network, e: u32) -> bool {
@@ -640,7 +640,7 @@ fn family_ops(net: &Network, cand: &[u32], w: Want) -> Vec<Op> {
             continue;
         }
         for n in [net.edge_a[e as usize], net.edge_b[e as usize]] {
-            if seen.contains(&n) || net.node_platform[n as usize] == 0 {
+            if seen.contains(&n) || net.platform_len(n) == 0 {
                 continue;
             }
             seen.push(n);
@@ -655,7 +655,7 @@ fn family_ops(net: &Network, cand: &[u32], w: Want) -> Vec<Op> {
         }
     }
     // `Network::tram_stop` once the pieces have changed
-    let stop_after = |n: u32| net.node_ok(n) && net.node_platform[n as usize] > 0 && !net.trackless(n) && tram_after(net, cand, w, n);
+    let stop_after = |n: u32| net.node_ok(n) && net.platform_len(n) > 0 && !net.trackless(n) && tram_after(net, cand, w, n);
     for l in 0..net.line_count() as u32 {
         if !net.line_ok(l) || net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() || !net.line_path(l).iter().any(|&p| moved(p >> 1)) {
             continue;
@@ -1019,7 +1019,7 @@ impl TrackApi {
     fn rebuild_pick(&self, edges: &[u32], stations: &[u32], level: i32, kind: i32, tracks: i32) -> (Vec<u32>, Vec<u32>, Option<i8>, Option<TrackKind>, Option<u8>) {
         let net = &self.w.net;
         let edges = edges.iter().copied().filter(|&e| net.edge_ok(e) && net.edge_built[e as usize]).collect();
-        let stations = stations.iter().copied().filter(|&n| net.node_ok(n) && net.node_platform[n as usize] > 0 && net.node_built[n as usize]).collect();
+        let stations = stations.iter().copied().filter(|&n| net.node_ok(n) && net.platform_len(n) > 0 && net.station_built(n)).collect();
         let kind = match kind {
             1 => Some(TrackKind::Regular),
             2 => Some(TrackKind::HighSpeed),
@@ -1064,7 +1064,7 @@ impl TrackApi {
         changed.sort_unstable();
         changed.dedup();
         let mut stations = stations;
-        stations.extend(plan.moved.iter().copied().filter(|&n| net.node_built[n as usize]));
+        stations.extend(plan.moved.iter().copied().filter(|&n| net.station_built(n)));
         stations.sort_unstable();
         stations.dedup();
         let retyped: Vec<u32> = plan
@@ -1086,7 +1086,7 @@ impl TrackApi {
         let mut ends: Vec<u32> = retyped.iter().flat_map(|&e| [net.edge_a[e as usize], net.edge_b[e as usize]]).collect();
         ends.sort_unstable();
         ends.dedup();
-        charged.extend(ends.into_iter().filter(|&n| net.node_platform[n as usize] > 0 && net.node_built[n as usize] && refamily(n)));
+        charged.extend(ends.into_iter().filter(|&n| net.platform_len(n) > 0 && net.station_built(n) && refamily(n)));
         // T-3296: a station on track that becomes double is a double-track station, priced as one
         let doubled: Vec<u32> = plan
             .take
@@ -1100,7 +1100,7 @@ impl TrackApi {
             doubled
                 .iter()
                 .flat_map(|&e| [net.edge_a[e as usize], net.edge_b[e as usize]])
-                .filter(|&n| net.node_platform[n as usize] > 0 && net.node_built[n as usize]),
+                .filter(|&n| net.platform_len(n) > 0 && net.station_built(n)),
         );
         charged.sort_unstable();
         charged.dedup();
