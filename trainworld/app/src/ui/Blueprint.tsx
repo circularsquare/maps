@@ -7,7 +7,7 @@ import { inkOn, LEVEL_COLOURS } from "../game/palette";
 import type { Level, TrackEdge } from "../game/types";
 import { distUnit, distance, levelLabel, levelName, millions, money, moneyCash, perDistance, speed, unitShort, upkeepText } from "../game/format";
 import { edgeUpkeep, nodeUpkeepOf } from "../game/regionMoney";
-import { bpPicked, clearBpPicked, dropPicked, fourPicked, fourPieces, enableAll, limitPieces, oneWayPicked, oneWayPieces, reversePicked, kindPicked, levelPicked, offTotals, pickedState, pickedTrack, removePicked, switchPicked, tracksPicked } from "../game/blueprintPick";
+import { bpPicked, clearBpPicked, dropPicked, fourPicked, fourPieces, enableAll, limitPieces, oneWayPicked, oneWayPieces, reversePicked, kindPicked, levelPicked, offTotals, pickedState, pickedTrack, pickedTracks, oneWayTracks, reverseTracks, tracksOneWay, removePicked, switchPicked, tracksPicked } from "../game/blueprintPick";
 import { TrackPicture } from "./TrackPicture";
 import { canRebuild, type RebuildKind, rebuildKind, rebuildLevel, rebuildPicked, rebuildQuote, rebuildTip, rebuildTracks } from "../game/rebuild";
 import { busUpkeepDay, liveMoney, moneyState } from "../game/money";
@@ -255,6 +255,17 @@ function WayArrow({ e }: { e: TrackEdge }) {
 function PickOneWay() {
   const p = bpPicked.value, w = world.value;
   const pieces = useMemo(() => oneWayPieces(p), [p, w]);
+  // T-4038: one track of double track (or a traced one) picked: the switch and Reverse act on that track
+  const tracks = pickedTracks(p);
+  if (tracks) {
+    const { all, some } = tracksOneWay(tracks);
+    return (
+      <div class="group">
+        <button class={"btn text" + (all ? " on" : "")} aria-pressed={all} onClick={() => void oneWayTracks(tracks)}>{t("trackInspector.oneWay")}</button>
+        {some && <button class="btn text" onClick={() => void reverseTracks(tracks)}>{t("trackInspector.reverse")}</button>}
+      </div>
+    );
+  }
   if (!pieces.length) return null;
   const all = pieces.every((e) => e.oneWay), some = pieces.some((e) => e.oneWay);
   const pinned = pieces.filter((e) => !!e.setWay && (e.setWay === 3 ? 0 : e.setWay) !== (e.autoWay ?? 0));

@@ -7,14 +7,14 @@ import { computed, effect, signal } from "@preact/signals";
 import { bigDistance, distance, levelLabel } from "./format";
 import { describeIssues } from "./issues";
 import { heightRunLength, noteHeight } from "./deleteHint";
-import { setOneWays } from "./oneWay";
+import { setOneWays, setTrackWays } from "./oneWay";
 import { isBigDelete, lineEffects, removeQuestion } from "./remove";
 import type { Level, TrackEdge } from "./types";
 import { ask, buildLevel, selection, setTrackType, tool } from "./ui";
 import { edit, say, stationsByNum, world } from "./world";
 import { t, tList } from "../i18n";
 import { pairedIn, pickAt, type OneTrack } from "../map/trackPick";
-import { trackDir } from "./oneTrack";
+import { defaultWay, trackDir } from "./oneTrack";
 import { queryClock } from "../workers/clockClient";
 
 export interface BpPicked {
@@ -293,6 +293,31 @@ export function reversePicked(pieces: readonly TrackEdge[]) {
   return setOneWays(pieces.filter((e) => e.oneWay).map((e) => ({ edge: e.id, dir: e.oneWay === 1 ? 2 : 1 })), true);
 }
 
+/** T-4038: the picked tracks of double track (`pickedTracks`) with their pieces and ways (`trackDir`). */
+function trackWays(tracks: readonly OneTrack[]) {
+  const rows = new Map(world.peek()?.edges.map((e) => [e.id, e]));
+  return tracks.flatMap((o) => { const e = rows.get(o.edge); return e ? [{ o, dir: trackDir(e, o.slot) }] : []; });
+}
+
+/** T-4038: the one-way switch for picked tracks of double track: all one way makes them two-way, else those running
+ * both ways go back to the way the running side gives them. One confirmation, one undo. */
+export function oneWayTracks(tracks: readonly OneTrack[]) {
+  const ts = trackWays(tracks);
+  if (ts.every((x) => x.dir !== null)) return setTrackWays(ts.map((x) => ({ ...x.o, way: 3 })), false, true);
+  return setTrackWays(ts.filter((x) => x.dir === null).map((x) => ({ ...x.o, way: defaultWay(x.o.slot) })));
+}
+
+/** T-4038: Reverse for picked tracks of double track that run one way, each turned around. */
+export function reverseTracks(tracks: readonly OneTrack[]) {
+  return setTrackWays(trackWays(tracks).filter((x) => x.dir !== null).map((x) => ({ ...x.o, way: x.dir === 0 ? 2 : 1 })), true);
+}
+
+/** T-4038: whether every picked track of double track runs one way, and whether some does. */
+export function tracksOneWay(tracks: readonly OneTrack[]): { all: boolean; some: boolean } {
+  const ts = trackWays(tracks);
+  return { all: ts.length > 0 && ts.every((x) => x.dir !== null), some: ts.some((x) => x.dir !== null) };
+}
+
 /** What the picked pieces are now: how many are switched off, their track's length, and the one
  * elevation all of it is on (null when mixed or ramped). */
 export const pickedState = computed(() => {
@@ -458,13 +483,12 @@ export async function removePieces(edges: number[], stations: number[], built: b
 async function removeTracks(tracks: readonly OneTrack[], built: boolean) {
   const rows = new Map(world.peek()?.edges.map((e) => [e.id, e]));
   const ways = tracks.map((o) => ({ o, e: rows.get(o.edge)! })).filter((x) => x.e);
-  const dirs = ways.map(({ o, e }) => trackDir(e, o.slot));
   if (!ways.length) return;
   const lengthM = ways.reduce((m, x) => m + x.e.lengthM, 0);
   const what = t("blueprintPick.trackOf", { length: (isBigDelete(lengthM) ? bigDistance : distance)(lengthM), built });
   const go = async () => {
     ask.value = null;
-    const a = await edit({ op: "deleteTracks", edges: ways.map((x) => x.o.edge), dirs: dirs.map((d) => d ?? 0) });
+    const a = await edit({ op: "deleteTracks", edges: ways.map((x) => x.o.edge), slots: ways.map((x) => x.o.slot) });
     if (a.ok) {
       say(t("remove.done", { what }));
       bpPicked.value = onlyOneKind({ edges: ways.map((x) => x.o.edge), stations: [] });

@@ -740,10 +740,11 @@ function trackLane(dr: LanePoints, t: number | undefined): LanePoints | null {
   return { lpts: t === 0 ? dr.lpts : dr.more[t - 1].pts, lane: 0, src: null };
 }
 
-function trackPoints(pts: Float32Array, offs: readonly number[], held?: Held): LanePoints {
+function trackPoints(pts: Float32Array, offs: readonly number[], held?: Held, apart = false): LanePoints {
   const n = pts.length / 3, tracks = offs.length / 3;
-  // on the centre line, or double track 2 m either side all along: the points as given
-  const plain = !offsetsMove(offs) && (tracks === 1 ? offs[0] === 0 : tracks === 2 && Math.abs(offs[0] + offs[3]) < 1e-6 && Math.abs(Math.abs(offs[0] - offs[3]) - 2 * HALF_GAP_M) < 1e-6);
+  // on the centre line, or double track 2 m either side all along: the points as given (T-4038: unless its tracks are
+  // drawn `apart`, a double running ways of its own, whose lines and trains each keep to their own track)
+  const plain = !apart && !offsetsMove(offs) && (tracks === 1 ? offs[0] === 0 : tracks === 2 && Math.abs(offs[0] + offs[3]) < 1e-6 && Math.abs(Math.abs(offs[0] - offs[3]) - 2 * HALF_GAP_M) < 1e-6);
   if (n < 2 || plain) return { lpts: pts, lane: tracks === 2 ? 255 : 0, src: null };
   const at = new Float64Array(n);
   for (let k = 1; k < n; k++) at[k] = at[k - 1] + Math.hypot(pts[k * 3] - pts[k * 3 - 3], pts[k * 3 + 1] - pts[k * 3 - 2]);
@@ -804,13 +805,12 @@ function trackPoints(pts: Float32Array, offs: readonly number[], held?: Held): L
     const s = stroke(held ? (d, x, y) => { const a = offAt(0, d) - offs[0], h = holdAt(d, x, y); return offs[0] + (Math.abs(h) > Math.abs(a) ? h : a); } : (d) => offAt(0, d), null);
     return { lpts: s.pts, lane: 0, src: s.src };
   }
-  if (tracks === 2) {
+  if (tracks === 2 && !apart) {
     const still = [1, 2].every((k) => offs[k] + offs[3 + k] === offs[0] + offs[3]);
     const s = stroke((x) => (offAt(0, x) + offAt(1, x)) / 2, (x) => Math.round(255 * Math.max(0, Math.min(1, Math.abs(offAt(0, x) - offAt(1, x)) / (2 * HALF_GAP_M)))), still);
     return { lpts: s.pts, lane: s.lane, src: s.src };
   }
-  // (none yet: a piece has one or two tracks until stage 3b's loader at the earliest) the first track carries the
-  // piece's lines, each other its own stroke
+  // the first track carries the piece's lines, each other its own stroke
   const first = stroke((x) => offAt(0, x), null);
   const more = Array.from({ length: tracks - 1 }, (_, t) => stroke((x) => offAt(t + 1, x), null)).map((s) => ({ pts: s.pts, src: s.src }));
   return { lpts: first.pts, lane: 0, src: first.src, more };
@@ -1309,6 +1309,8 @@ interface EdgeEntry extends LanePoints {
   flags: number;
   /** T-3955: its tracks' offsets as drawn (`offsetsOf`) */
   offs: number[];
+  /** T-4038: a double drawn track by track (`ClockEdge.ways`) */
+  apart: boolean;
   /** T-3120: `heldKey` of what holds its shifted ends off its line */
   held: string;
   /** T-3212: its `SplitEnd`s and length as a key, "" for none */
@@ -1572,13 +1574,14 @@ export function* networkSteps(s: ClockState, cache: NetCache = newNetCache(), de
     const offs = e.kind === 4 ? [0, 0, 0] : own.length ? ownAt(offsetsOf(e), own) : offsetsOf(e);
     const held = endsAt.size && e.kind !== 4 ? heldAt(i, s.edges, r.edgeParts!, endsAt) : null, hk = heldKey(held);
     const splitKey = split ? `${e.lengthM}|` + split.map((x) => `${+x.a},${x.p},${x.lead}`).join("|") : "";
+    const apart = e.tracks === 2 && !!e.ways && e.kind !== 4;
     let c = cache.edges.get(e.id);
-    if (c && c.a === e.a && c.b === e.b && c.flags === flags && sameArray(c.offs, offs) && c.held === hk && c.split === splitKey && (c.given === given || sameFloats(c.pts, given))) {
+    if (c && c.a === e.a && c.b === e.b && c.flags === flags && c.apart === apart && sameArray(c.offs, offs) && c.held === hk && c.split === splitKey && (c.given === given || sameFloats(c.pts, given))) {
       kept.add(e.id);
       if (c.given !== given) c = { ...c, given };
     } else {
       const copy = given.slice();
-      const tp = trackPoints(copy, offs, held ?? undefined);
+      const tp = trackPoints(copy, offs, held ?? undefined, apart);
       const sp = split ? splitPoints(tp.lpts, split, e.lengthM) : null;
       // `lp.src` per segment of `lp.lpts`: the segment of the given points it lies on
       const lp: LanePoints = sp ? { ...sp, src: tp.src || sp.src ? Array.from({ length: sp.lpts.length / 3 - 1 }, (_, j) => { const k = sp.src ? sp.src[j] : j; return tp.src ? tp.src[k] ?? 0 : k; }) : null } : tp;
@@ -1594,7 +1597,7 @@ export function* networkSteps(s: ClockState, cache: NetCache = newNetCache(), de
       const ramps: number[] = [];
       rampMarks(copy, e.built ? 0 : 1, ramps, e.tracks === 2 ? 2 : 1, e.kind ? 1 : e.hsr ? 2 : 0);
       const strokes = b.build();
-      c = { given, pts: copy, a: e.a, b: e.b, flags, offs, held: hk, split: splitKey, ...lp, src, strokes, ramps, speedGiven: undefined, vmin: NaN, speed: new Float32Array(0), train: new Float32Array(strokes.count).fill(-1) };
+      c = { given, pts: copy, a: e.a, b: e.b, flags, offs, apart, held: hk, split: splitKey, ...lp, src, strokes, ramps, speedGiven: undefined, vmin: NaN, speed: new Float32Array(0), train: new Float32Array(strokes.count).fill(-1) };
     }
     if (c.speedGiven !== sg || (!sg && c.vmin !== e.vminKmh) || c.speed.length !== c.strokes.count) {
       const n = c.strokes.count, speed = new Float32Array(n), src = c.src;

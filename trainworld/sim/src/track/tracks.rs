@@ -84,7 +84,8 @@ pub struct TrackRec {
     /// Names the track within its piece, unique there.
     pub key: u8,
     /// The player's way on single track (T-3094): 0 not set (the way its run takes by itself, `Network::edge_way`), 1 a
-    /// to b, 2 b to a, 3 both. Always 0 on a double, whose tracks run by the running side.
+    /// to b, 2 b to a, 3 both. On a bundle every track 0 (by the running side, `default_way`) or every track its own
+    /// (`repair`; T-4038 sets one track's way, `set_slot_way`).
     pub way: u8,
     /// The key of the track a return run takes (01-model "Partner"): on a double the other track. None on single
     /// track, where the compile pairs a two-way track with itself from its way, which may still be inferred.
@@ -177,6 +178,30 @@ impl Tracks {
         }
         let ways = self.ways(right_hand);
         [WAY_AB, WAY_BA].iter().any(|&w| ways.iter().filter(|&&x| x & w != 0).count() > 1)
+    }
+
+    /// Whether a piece of two or more tracks runs ways of its own (any record way set; `repair` leaves them all 0
+    /// where they are the running side's). Such a piece is drawn track by track, its lines and trains each on the
+    /// track its path names (T-4038), since keeping to a side would put them on the wrong track.
+    pub fn own_ways(&self) -> bool {
+        self.0.len() >= 2 && self.0.iter().any(|t| t.way != 0)
+    }
+
+    /// Track `slot`'s way set to `way` (`TrackRec::way`; 0 its default) on a piece of two or more tracks, the other
+    /// tracks keeping theirs: every record takes its way as laid, then `repair` (run by `set_edge`) gives them all
+    /// back to the running side where they are its defaults.
+    pub fn set_slot_way(&mut self, slot: usize, way: u8, right_hand: bool) {
+        let n = self.0.len();
+        if n < 2 {
+            return;
+        }
+        let ways = self.ways(right_hand);
+        for (t, &w) in self.0.iter_mut().zip(&ways) {
+            t.way = w;
+        }
+        if let Some(t) = self.0.get_mut(slot) {
+            t.way = if way == 0 { default_way(n, slot, right_hand) } else { way };
+        }
     }
 
     /// Single track running `way` (`TrackRec::way`) with joins `join`.

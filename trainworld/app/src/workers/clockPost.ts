@@ -256,12 +256,16 @@ export function netForPost(n: NetworkBuffers, scratch?: NetworkBuffers): Network
       at += p.length;
     }
     out.edgePts = mine;
-    for (const k of SAME_FIELDS) { const v = n[k]; if (v) keepPostedField(out, k, v); }
+    // (an optional array left out of this network is not the client's any more: never "same" next time, T-4038)
+    for (const k of SAME_FIELDS) { const v = n[k]; if (v) keepPostedField(out, k, v); else posted.arrays.delete(k); }
   } else {
     const patch = { ...n.patch!, same: [] as string[], modes, ranges, moves };
     for (const k of SAME_FIELDS) {
       const v = n[k];
-      if (!v) continue;
+      if (!v) {
+        posted.arrays.delete(k);
+        continue;
+      }
       // the phase tables are one array until a table changes (`StateRows.phases`)
       if (k === "phases" ? posted.arrays.get(k) === v : sameBytes(posted.arrays.get(k), v)) {
         patch.same.push(k);

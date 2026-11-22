@@ -107,11 +107,12 @@ export type EditOp =
   /** single track run one way (`dir` 1 a to b, 2 b to a) or both (0), the lines that ran against it taking another way in the same edit (T-3094); refused with "OneWayNoWay:<line>" */
   | { op: "oneWay"; edge: EdgeId; dir: 0 | 1 | 2 | 3 }
   | { op: "oneWays"; edges: EdgeId[]; dirs: (0 | 1 | 2 | 3)[] }
-  /** T-3956: one track of double track `edge` removed, the one running `dir` (0 a to b, 1 b to a); the piece is single
-   * track after, its lines rerouted, refused as "oneWay" is */
-  | { op: "deleteTrack"; edge: EdgeId; dir: 0 | 1 }
-  /** T-3957: `deleteTrack` for a traced track, one track of each piece in one edit */
-  | { op: "deleteTracks"; edges: EdgeId[]; dirs: (0 | 1)[] }
+  /** T-3956, T-3957: the track in slot `slots[k]` (from the left looking a to b) of each double track piece removed in
+   * one edit; each piece is single track after, its lines rerouted, refused as "oneWay" is */
+  | { op: "deleteTracks"; edges: EdgeId[]; slots: (0 | 1)[] }
+  /** T-4038: track `slots[k]` of piece `edges[k]` run `ways[k]` (1 a to b, 2 b to a, 3 both, 0 its default), spread
+   * to the junctions as "oneWays" is, refused as it is */
+  | { op: "trackWays"; edges: EdgeId[]; slots: number[]; ways: (0 | 1 | 2 | 3)[] }
   /** T-3405: a speed limit on pieces of track, km/h, 0 for none; free */
   | { op: "pieceLimit"; edges: EdgeId[]; kmh: number }
   /** a station's platform; a `name` other than the one it shows renames it as `renameStation` does */
@@ -443,7 +444,7 @@ export type ToClock =
   | {
       kind: "query";
       seq: number;
-      q: { what: "insertStop"; line: number; station: number } | { what: "stopTiers"; line: number } | { what: "stopGap"; line: number; station: number } | { what: "passedStations"; line: number } | { what: "junction"; node: number } | { what: "lineDelays"; line: number; level: number; period?: number } | { what: "lineWaits"; line: number; level: number; period?: number } | { what: "passingSpots"; line: number } | { what: "lineHeld"; line: number; rows?: boolean } | { what: "lineMarks"; line: number } | { what: "lineProfile"; line: number } |{ what: "lineRelated"; line: number } | { what: "lineTrips"; line: number; t0: number; t1: number } | { what: "stationDeps"; line: number; node: number; t0: number; t1: number } | { what: "edgePis"; edge: number } | { what: "flyover"; node: number } | { what: "upgradeCost"; node: number } | { what: "tracksCost"; node: number } | { what: "upgradeCosts"; nodes: number[]; bit: number } |{ what: "platformCost"; nodes: number[]; platform: number } | { what: "doubleUp"; edge: number } | { what: "oneWays"; edges: number[]; dirs: number[] } | { what: "oneWayReach"; edges: number[] } | { what: "traceTrack"; edge: number; slot: number } | { what: "lineAccount"; line: number; day: number } | { what: "linePeriods"; line: number; day: number } | { what: "linesPeriods"; lines: number[]; day: number } |{ what: "today" } | { what: "removal"; edges: number[]; stations: number[] } | { what: "busQuote"; line: number; route: number[] } | { what: "rebuildQuote"; edges: number[]; stations: number[]; level: number | null; kind: number; tracks: number } | { what: "blueprintQuote" } | { what: "blueprintPieces" } | { what: "lineCost"; line: number } | { what: "buildingQuote"; id: number | null; corners: number[] } | { what: "linePairs"; line: number };
+      q: { what: "insertStop"; line: number; station: number } | { what: "stopTiers"; line: number } | { what: "stopGap"; line: number; station: number } | { what: "passedStations"; line: number } | { what: "junction"; node: number } | { what: "lineDelays"; line: number; level: number; period?: number } | { what: "lineWaits"; line: number; level: number; period?: number } | { what: "passingSpots"; line: number } | { what: "lineHeld"; line: number; rows?: boolean } | { what: "lineMarks"; line: number } | { what: "lineProfile"; line: number } |{ what: "lineRelated"; line: number } | { what: "lineTrips"; line: number; t0: number; t1: number } | { what: "stationDeps"; line: number; node: number; t0: number; t1: number } | { what: "edgePis"; edge: number } | { what: "flyover"; node: number } | { what: "upgradeCost"; node: number } | { what: "tracksCost"; node: number } | { what: "upgradeCosts"; nodes: number[]; bit: number } |{ what: "platformCost"; nodes: number[]; platform: number } | { what: "doubleUp"; edge: number } | { what: "oneWays"; edges: number[]; dirs: number[] } | { what: "oneWayReach"; edges: number[] } | { what: "trackWays"; edges: number[]; slots: number[]; ways: number[] } | { what: "trackWayReach"; edges: number[]; slots: number[] } | { what: "traceTrack"; edge: number; slot: number } | { what: "lineAccount"; line: number; day: number } | { what: "linePeriods"; line: number; day: number } | { what: "linesPeriods"; lines: number[]; day: number } |{ what: "today" } | { what: "removal"; edges: number[]; stations: number[] } | { what: "busQuote"; line: number; route: number[] } | { what: "rebuildQuote"; edges: number[]; stations: number[]; level: number | null; kind: number; tracks: number } | { what: "blueprintQuote" } | { what: "blueprintPieces" } | { what: "lineCost"; line: number } | { what: "buildingQuote"; id: number | null; corners: number[] } | { what: "linePairs"; line: number };
     };
 
 /** T-531: each region's today and this hour, as the "cash" message carries them. */
@@ -602,6 +603,10 @@ export interface ClockEdge {
    * drawn at where it meets the node at a and at b; metres, left looking from a to b. Absent: on the centre line,
    * or 2 m either side for double track */
   offsets?: number[];
+  /** T-4038: on a piece of two or more tracks running ways of their own (`TrackApi::own_way_pieces`), each slot's way
+   * from the left looking a to b: 1 a to b, 2 b to a, 3 both. Such a piece is drawn track by track. Absent: by the
+   * running side */
+  ways?: number[];
   levelMin: number;
   levelMax: number;
 }
@@ -702,7 +707,7 @@ export interface ClockLine {
    * one-way track: a flyover's other leg) */
   back?: number[];
   /** T-4034: per entry of `planPath ?? path`, the track it runs on, as its index in its piece's `ClockEdge.offsets`
-   * (`TrackApi.line_path_tracks`); absent where no piece of the line has more than two tracks */
+   * (`TrackApi.line_path_tracks`); absent where no piece of the line is drawn track by track (more than two tracks, or T-4038 two running ways of their own) */
   tracks?: number[];
   /** T-4034: per entry of the return run's path (`back`, else `path` backward), its track as `tracks` gives it */
   backTracks?: number[];

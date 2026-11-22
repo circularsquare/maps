@@ -2467,3 +2467,6 @@ mod trackpaths_tests;
 /// T-4034: the app told each entry's track.
 #[cfg(test)]
 mod trackdraw_tests;
+/// T-4038: one track of a double reversed or made two-way.
+#[cfg(test)]
+mod trackflip_tests;

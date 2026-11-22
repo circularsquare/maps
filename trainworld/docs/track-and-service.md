@@ -311,7 +311,16 @@ Full design, numbers and sources: `notes/T-008.md`.
   with none is set all round), takes it too, turned for a piece walked the other way; pieces asked for in the same
   call keep their own. So a one-way leg never ends up one way part of the way. A line the change keeps on its path
   must still pass its line checks, else the switch is refused naming it (before, a kerbside stop's place among a
-  line's stops could break quietly). Route searches
+  line's stops could break quietly). **One track of a double** (T-4038, `TrackApi::set_tracks_way`, the bar's
+  switch and Reverse with one track picked) takes a way the same way: reversed (A A, or with the other one too the
+  double mirrored), two-way, or back to the running side's (0), spread along that track by its slot to the branch
+  points; the piece's records then hold every track's way (`Tracks::set_slot_way`; all back to 0 where they are the
+  running side's) and re-pair by 01's bracket rule. Its lines are moved or the edit refused naming one, as above. It
+  is refused ("Stations can't have two tracks running the same way yet", `StationWays`) where the change would leave a
+  station at an end of a piece with two tracks running one way, which the station check refuses until platforms lie
+  on tracks (T-4035). A single track joined to such a double still takes its way from the running side
+  (`join_away`), not from the joined track's own way. Removing one track names it by slot and keeps the other's way.
+  Route searches
   (`find_path_turn`, `loop_back`) and `check_line` skip an entry against the way (`Network::dir_ok`).
   An edit that changes a run's way moves each line it left running against it through its same stops
   (`route_hops`), in the same edit (`TrackWorld::way_reroutes`); one with no such way is left broken,

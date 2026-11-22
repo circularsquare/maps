@@ -1,6 +1,7 @@
 //! One-way single track (T-3094): the flag on an edge, and the lines it sends another way.
 
 use super::*;
+use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::path_edge;
 
 #[wasm_bindgen]
@@ -51,25 +52,54 @@ impl TrackApi {
 
     /// `set_edge_oneway` for several pieces at once (`dirs[k]` for `edges[k]`), still one undoable edit.
     pub fn set_edges_oneway(&mut self, edges: &[u32], dirs: &[u8]) -> u32 {
-        let set: Vec<(u32, u8)> = edges.iter().copied().zip(dirs.iter().copied()).collect();
-        match self.oneway_ops(&set) {
+        let set: Vec<(u32, u8, u8)> = edges.iter().zip(dirs).map(|(&e, &d)| (e, 0, d)).collect();
+        match self.oneway_plan(&set, false).and_then(|p| self.plan_ops(p)) {
             Ok((ops, _)) => self.run(Op::Batch(ops)),
             Err(i) => self.refuse(i),
         }
     }
 
-    /// T-3956: remove one track of double track piece `edge`, the one running `dir` (0 a to b, 1 b to a): the piece
-    /// is single track after, running the other track's way. One undoable edit; the lines on the removed track take
-    /// another way through their stops, and it is refused (`OneWayNoWay`) when one has none. Constructed track gives
-    /// nothing back, as any removal.
-    pub fn delete_track(&mut self, edge: u32, dir: u8) -> u32 {
-        self.delete_tracks(&[edge], &[dir])
+    /// T-4038: track `slots[k]` (from the left looking a to b) of piece `edges[k]` set to run `ways[k]` (1 a to b, 2 b
+    /// to a, 3 both, 0 its default: single track's automatic way, a bundle's by the running side), the way spread
+    /// along that track to the nearest branch points as single track's is (`spread_ways`). One undoable edit; lines
+    /// are moved or the edit refused as `set_edges_oneway`'s are, and refused (`StationWays`) where a station would
+    /// have two tracks running one way.
+    pub fn set_tracks_way(&mut self, edges: &[u32], slots: &[u8], ways: &[u8]) -> u32 {
+        let set = zip3(edges, slots, ways);
+        match self.oneway_plan(&set, true).and_then(|p| self.plan_ops(p)) {
+            Ok((ops, _)) => self.run(Op::Batch(ops)),
+            Err(i) => self.refuse(i),
+        }
     }
 
-    /// T-3957: `delete_track` for a traced track, one track of each piece `edges[k]` (the one running `dirs[k]`), in
-    /// one undoable edit.
-    pub fn delete_tracks(&mut self, edges: &[u32], dirs: &[u8]) -> u32 {
-        let set: Vec<(u32, u8)> = edges.iter().copied().zip(dirs.iter().copied()).collect();
+    /// T-4038: `oneway_effects_many` for `set_tracks_way`.
+    pub fn track_way_effects(&mut self, edges: &[u32], slots: &[u8], ways: &[u8]) -> Vec<f64> {
+        let set = zip3(edges, slots, ways);
+        effect_rows(self.oneway_plan(&set, true))
+    }
+
+    /// T-4038: `oneway_reach` for `set_tracks_way`: the pieces the tracks `slots[k]` of `edges[k]` spread to.
+    pub fn track_way_reach(&self, edges: &[u32], slots: &[u8]) -> Vec<u32> {
+        let set: Vec<(u32, u8, u8)> = edges.iter().zip(slots).map(|(&e, &s)| (e, s, 0)).collect();
+        let mut v: Vec<u32> = spread_ways(&self.w.net, &set, true).map(|v| v.into_iter().map(|x| x.0).collect()).unwrap_or_default();
+        v.dedup();
+        v
+    }
+
+    /// T-3956: remove one track of double track piece `edge`, the one running `dir` (0 a to b, 1 b to a; of two, the
+    /// first from the left): `delete_tracks` for one piece.
+    pub fn delete_track(&mut self, edge: u32, dir: u8) -> u32 {
+        let want = if dir == 0 { WAY_AB } else { WAY_BA };
+        let slot = if self.w.net.edge_ok(edge) { self.w.net.slot_ways(edge).iter().position(|&w| w == want) } else { None };
+        self.delete_tracks(&[edge], &[slot.map_or(u8::MAX, |s| s as u8)])
+    }
+
+    /// T-3957: the track in slot `slots[k]` of each double track piece `edges[k]` removed, in one undoable edit: each
+    /// piece is single track after, running its other track's way. The lines on a removed track take another way
+    /// through their stops, and it is refused (`OneWayNoWay`) when one has none. Constructed track gives nothing back,
+    /// as any removal. T-4038: by slot, since two tracks of a piece may run one way.
+    pub fn delete_tracks(&mut self, edges: &[u32], slots: &[u8]) -> u32 {
+        let set: Vec<(u32, u8)> = edges.iter().copied().zip(slots.iter().copied()).collect();
         match self.track_delete_plan(&set).and_then(|p| self.plan_ops(p)) {
             Ok((ops, _)) => self.run(Op::Batch(ops)),
             Err(i) => self.refuse(i),
@@ -85,8 +115,8 @@ impl TrackApi {
     /// T-3957: the pieces `set_edges_oneway` on `edges` sets, each spread to the nearest branch points (for the
     /// notice of how far it went). Empty when it is refused.
     pub fn oneway_reach(&self, edges: &[u32]) -> Vec<u32> {
-        let set: Vec<(u32, u8)> = edges.iter().map(|&e| (e, 0)).collect();
-        spread_ways(&self.w.net, &set).map(|v| v.into_iter().map(|x| x.0).collect()).unwrap_or_default()
+        let set: Vec<(u32, u8, u8)> = edges.iter().map(|&e| (e, 0, 0)).collect();
+        spread_ways(&self.w.net, &set, false).map(|v| v.into_iter().map(|x| x.0).collect()).unwrap_or_default()
     }
 
     /// T-3957: the track in slot `slot` of piece `edge` (from the left looking a to b) traced out to the nearest
@@ -97,49 +127,81 @@ impl TrackApi {
 
     /// `oneway_effects` for `set_edges_oneway`: each line once, however many of the pieces it uses.
     pub fn oneway_effects_many(&mut self, edges: &[u32], dirs: &[u8]) -> Vec<f64> {
-        let set: Vec<(u32, u8)> = edges.iter().copied().zip(dirs.iter().copied()).collect();
-        match self.oneway_plan(&set) {
-            Ok((_, rows)) => rows.iter().flat_map(|r| [r.0 as f64, r.1.is_some() as u8 as f64]).collect(),
-            Err(_) => vec![],
-        }
+        let set: Vec<(u32, u8, u8)> = edges.iter().zip(dirs).map(|(&e, &d)| (e, 0, d)).collect();
+        effect_rows(self.oneway_plan(&set, false))
+    }
+}
+
+fn zip3(edges: &[u32], slots: &[u8], ways: &[u8]) -> Vec<(u32, u8, u8)> {
+    edges.iter().zip(slots).zip(ways).map(|((&e, &s), &w)| (e, s, w)).collect()
+}
+
+/// A way plan's lines as `oneway_effects` gives them: line, 1 if it can take another way and 0 if it has none.
+#[allow(clippy::type_complexity)]
+fn effect_rows(plan: Result<(Op, Vec<(u32, Option<Vec<u32>>)>), Issue>) -> Vec<f64> {
+    match plan {
+        Ok((_, rows)) => rows.iter().flat_map(|r| [r.0 as f64, r.1.is_some() as u8 as f64]).collect(),
+        Err(_) => vec![],
     }
 }
 
 impl TrackApi {
-    /// The edge's new data and the lines it changes, each with the path through its stops that does not
+    /// The edges' new data and the lines it changes, each with the path through its stops that does not
     /// run against it (None: it has no way). A line that goes both ways runs every track it uses
     /// both ways, so setting track one way changes any line over it: its forward path moves
     /// off an entry against the flag, and its return run takes its own way back
     /// (`Network::back_path_of`). A loop that runs one way only needs its path to avoid the flag.
+    /// `set` is (piece, slot, way), single track only unless `tracks` (`spread_ways`); one op per piece.
     #[allow(clippy::type_complexity)]
-    fn oneway_plan(&mut self, set: &[(u32, u8)]) -> Result<(Op, Vec<(u32, Option<Vec<u32>>)>), Issue> {
+    pub(super) fn oneway_plan(&mut self, set: &[(u32, u8, u8)], tracks: bool) -> Result<(Op, Vec<(u32, Option<Vec<u32>>)>), Issue> {
         let net = &self.w.net;
-        let mut ops = vec![];
-        let mut edges = vec![];
-        for (edge, dir) in spread_ways(net, set)? {
-            let mut d = net.edge_data(edge).ok_or(Issue::NoSuchEdge { edge })?;
-            set_way(net, edge, &mut d, dir);
-            ops.push(Op::Edge { id: edge, data: Some(d) });
-            edges.push(edge);
+        let mut pieces: Vec<(u32, EdgeData)> = vec![];
+        for (edge, slot, way) in spread_ways(net, set, tracks)? {
+            let k = match pieces.iter().position(|x| x.0 == edge) {
+                Some(k) => k,
+                None => {
+                    pieces.push((edge, net.edge_data(edge).ok_or(Issue::NoSuchEdge { edge })?));
+                    pieces.len() - 1
+                }
+            };
+            let d = &mut pieces[k].1;
+            if d.tracks.n() == 1 || !tracks {
+                set_way(net, edge, d, way);
+            } else {
+                d.tracks.set_slot_way(slot as usize, way, net.right_hand);
+                // T-4038: a station's platforms serve one track each way until they lie on tracks (T-4035)
+                if d.tracks.shares_a_way(net.right_hand) {
+                    if let Some(node) = [d.a, d.b].into_iter().find(|&n| net.platform_len(n) > 0) {
+                        return Err(Issue::StationWays { node });
+                    }
+                }
+            }
         }
+        let edges = pieces.iter().map(|x| x.0).collect();
+        let ops = pieces.into_iter().map(|(id, d)| Op::Edge { id, data: Some(d) }).collect();
         self.way_lines(ops, edges)
     }
 
-    /// T-3956: piece `edge`'s track running `dir` (0 a to b, 1 b to a) taken out of its double: the piece becomes
-    /// single track running the other track's way, set as the player's (`TrackRec::way`), its ends joined to that
-    /// track's side where they meet double track. Lines on the removed track take another way through their stops, as
-    /// a way change sends them (`way_lines`). The kept track is drawn on the piece's centre line between its ends.
+    /// T-3956: piece `edge`'s track in slot `slot` taken out of its double: the piece becomes single track running
+    /// the other track's way, set as the player's (`TrackRec::way`), its ends joined to that track's side where they
+    /// meet double track. Lines on the removed track take another way through their stops, as a way change sends them
+    /// (`way_lines`). The kept track is drawn on the piece's centre line between its ends.
     pub(super) fn track_delete_plan(&mut self, set: &[(u32, u8)]) -> Result<(Op, Vec<(u32, Option<Vec<u32>>)>), Issue> {
         let net = &self.w.net;
         let (mut ops, mut edges) = (vec![], vec![]);
-        for &(edge, dir) in set {
+        for &(edge, slot) in set {
             let mut d = net.edge_data(edge).filter(|_| net.edge_ok(edge)).ok_or(Issue::NoSuchEdge { edge })?;
-            if d.tracks.n() != 2 || d.crossover || dir > 1 || edges.contains(&edge) {
+            if d.tracks.n() != 2 || d.crossover || slot > 1 || edges.contains(&edge) {
                 return Err(Issue::Tracks { edge });
             }
-            // the kept track keeps its record (its key); slot 0 is the left track looking a to b
-            let kept = d.tracks.recs()[crate::track::compile::span_slot(2, net.right_hand, 1 - dir).unwrap_or(0) as usize].key;
-            let way = if dir == 0 { 2 } else { 1 };
+            // the kept track keeps its record (its key) and its way, which may be its own (T-4038)
+            let other = 1 - slot as usize;
+            let kept = d.tracks.recs()[other].key;
+            let way = match net.slot_ways(edge)[other] {
+                WAY_AB => 1,
+                WAY_BA => 2,
+                _ => 3,
+            };
             d.tracks = d.tracks.keep_one(kept, way).ok_or(Issue::Tracks { edge })?;
             set_way(net, edge, &mut d, way);
             ops.push(Op::Edge { id: edge, data: Some(d) });
@@ -192,12 +254,6 @@ impl TrackApi {
         Ok((op, rows))
     }
 
-    /// `oneway_plan` as the ops of one edit; `OneWayNoWay` names the first line with no other way.
-    fn oneway_ops(&mut self, set: &[(u32, u8)]) -> Result<(Vec<Op>, usize), Issue> {
-        let plan = self.oneway_plan(set)?;
-        self.plan_ops(plan)
-    }
-
     /// A way plan (`way_lines`) as the ops of one edit, refused with `OneWayNoWay` naming the first line it leaves
     /// with no way.
     #[allow(clippy::type_complexity)]
@@ -218,26 +274,29 @@ impl TrackApi {
 /// T-3957 (her decision 10, the T-3662 fix): the ways `set` asks for (piece, `TrackRec::way`), each spread along
 /// its track to the nearest branch points (`Network::track_trace`), so a one-way leg never ends up one way part of
 /// the way: turned for each piece walked b to a. A piece asked for keeps its own; of two spreading onto a piece, the
-/// first asked wins. Refused (`Tracks`) for a way on anything but single track, as before.
-pub(super) fn spread_ways(net: &crate::track::net::Network, set: &[(u32, u8)]) -> Result<Vec<(u32, u8)>, Issue> {
-    let mut out: Vec<(u32, u8)> = vec![];
+/// first asked wins. `set` and the result are (piece, slot, way). Without `tracks`, refused (`Tracks`) for a way on
+/// anything but single track, as before; with it (T-4038), any track of a piece but a crossover, a bundle's traced
+/// by its slot (`track_trace` carries slot i on as slot i).
+pub(super) fn spread_ways(net: &crate::track::net::Network, set: &[(u32, u8, u8)], tracks: bool) -> Result<Vec<(u32, u8, u8)>, Issue> {
+    let mut out: Vec<(u32, u8, u8)> = vec![];
     let mut have = std::collections::HashSet::new();
-    for &(edge, dir) in set {
+    for &(edge, slot, dir) in set {
         let d = net.edge_data(edge).filter(|_| net.edge_ok(edge)).ok_or(Issue::NoSuchEdge { edge })?;
-        if dir > 3 || (dir != 0 && (d.tracks.n() != 1 || d.crossover)) {
+        let bad = if tracks { slot >= d.tracks.n() || d.crossover } else { dir != 0 && (d.tracks.n() != 1 || d.crossover) };
+        if dir > 3 || bad {
             return Err(Issue::Tracks { edge });
         }
-        if have.insert(edge) {
-            out.push((edge, dir));
+        if have.insert((edge, slot)) {
+            out.push((edge, slot, dir));
         }
     }
-    for &(edge, dir) in set {
-        if net.edge_tracks[edge as usize] != 1 || net.edge_crossover[edge as usize] {
+    for &(edge, slot, dir) in set {
+        if (!tracks && net.edge_tracks[edge as usize] != 1) || net.edge_crossover[edge as usize] {
             continue;
         }
-        for (p, _, fwd) in net.track_trace(edge, 0) {
-            if have.insert(p) {
-                out.push((p, if fwd || dir == 0 || dir == 3 { dir } else { 3 - dir }));
+        for (p, s, fwd) in net.track_trace(edge, slot) {
+            if have.insert((p, s)) {
+                out.push((p, s, if fwd || dir == 0 || dir == 3 { dir } else { 3 - dir }));
             }
         }
     }

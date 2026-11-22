@@ -1,6 +1,6 @@
 // T-3956 (track rework stage 3e): the tracks of one place along a bundle, as the selection bar's track picture and the
-// track panel show them. Until tracks are records of their own (05-sim), a piece of double track holds two: the left
-// one looking from a to b carries trains b to a with right-hand running (the sim's `compile::layout`).
+// track panel show them. A piece of double track holds two: by the running side the left one looking from a to b
+// carries trains b to a with right-hand running (the sim's `compile::default_way`), unless it runs ways of its own.
 
 import type { TrackEdge, WorldView } from "./types";
 import { rightHand } from "./world";
@@ -13,10 +13,19 @@ export type Bound = "east" | "west" | "north" | "south";
  * runs on it (null: both ways), and where it lies across. */
 export interface PlaceTrack { edge: number; slot: 0 | 1 | null; dir: 0 | 1 | null; across: number }
 
-/** The way track `slot` of double track piece `e` runs: 0 a to b, 1 b to a, null both ways. With right-hand running
- * the left one (slot 0) carries trains b to a. */
-export function trackDir(_e: TrackEdge, slot: 0 | 1): 0 | 1 | null {
+/** The way track `slot` of double track piece `e` runs: 0 a to b, 1 b to a, null both ways. Its own where the piece
+ * runs ways of its own (T-4038, `TrackEdge.ways`); else with right-hand running the left one (slot 0) carries trains
+ * b to a. */
+export function trackDir(e: TrackEdge, slot: 0 | 1): 0 | 1 | null {
+  const own = e.ways?.[slot];
+  if (own) return own === 1 ? 0 : own === 2 ? 1 : null;
   return (slot === 0) === rightHand.peek() ? 1 : 0;
+}
+
+/** T-4038: the way (`TrackApi::set_tracks_way`: 1 a to b, 2 b to a) track `slot` of double track piece `e` runs by the
+ * running side. */
+export function defaultWay(slot: 0 | 1): 1 | 2 {
+  return (slot === 0) === rightHand.peek() ? 2 : 1;
 }
 
 /** Where trains on piece `e` running `dir` head, east or west unless the piece runs more north-south. */

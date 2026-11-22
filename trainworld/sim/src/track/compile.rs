@@ -192,6 +192,13 @@ impl Network {
         recs.iter().enumerate().map(|(s, r)| if r.way != 0 { r.way } else { default_way(n, s, self.right_hand) }).collect()
     }
 
+    /// Whether piece `e` is drawn track by track, each line and train on the track its path names (T-4034): more than
+    /// two tracks, or (T-4038) two running ways of their own. Other pieces draw as one stroke, trains keeping to their
+    /// side.
+    pub fn drawn_by_track(&self, e: u32) -> bool {
+        self.edge_ok(e) && (self.edge_tracks[e as usize] > 2 || self.edge_recs[e as usize].own_ways())
+    }
+
     /// The entry running `dir` on piece `e` on the first track (in id order) that runs that way: how an entry that
     /// names only a piece and a direction (old saves, the app's) is read. Key 0 where none runs it (a broken line's
     /// entry on a dead piece, or against one-way single track).

@@ -173,10 +173,10 @@ function applyInner(op: EditOp): Applied {
       return { r: a.set_edges_oneway(new Uint32Array([op.edge]), new Uint8Array([op.dir])) };
     case "oneWays":
       return { r: a.set_edges_oneway(new Uint32Array(op.edges), new Uint8Array(op.dirs)) };
-    case "deleteTrack":
-      return { r: a.delete_track(op.edge, op.dir) };
     case "deleteTracks":
-      return { r: a.delete_tracks(new Uint32Array(op.edges), new Uint8Array(op.dirs)) };
+      return { r: a.delete_tracks(new Uint32Array(op.edges), new Uint8Array(op.slots)) };
+    case "trackWays":
+      return { r: a.set_tracks_way(new Uint32Array(op.edges), new Uint8Array(op.slots), new Uint8Array(op.ways)) };
     case "pieceLimit":
       return { r: a.set_edges_limit(new Uint32Array(op.edges), op.kmh) };
     case "stationTracks":

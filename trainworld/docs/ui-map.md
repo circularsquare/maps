@@ -147,7 +147,9 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   the tracks leaving that node beside it on the side it moves away from, as far as double track's tracks are apart,
   for up to 300 m (T-3120, so two legs leaving at a shallow angle never pinch together); double track meeting single
   track with no join narrows to it over 40 m. Two tracks of a piece are drawn as one stroke
-  at their middle with their gap as its lanes; a piece of more tracks each on its own, and there each line's ribbon
+  at their middle with their gap as its lanes, unless they run ways of their own (T-4038, `ClockEdge.ways`,
+  `Network::drawn_by_track`: one track of the double reversed or two-way); such a double, and a piece of more tracks,
+  draws each on its own, and there each line's ribbon
   and its trains are on the track its path names (T-4034, `TrackApi::line_path_tracks`, `line_back_tracks`): the
   ribbon along that track's stroke (and along its return run's track, where that is another), the trains off the
   centre line by that track's offset at true scale (`sampleTrack`, the train shader's `trackPx`, `pointAt` for
@@ -185,7 +187,8 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   rest take the same width. Not picked, no hover of their own.
 - **Close in, trains keep to their side** [T-319, T-3297]: each line's run 0 is drawn on the track on the
   game's running side of its direction (the right, or the left where trains keep left) and run 1 on the other; on a
-  piece of three or more tracks, on the track it runs on (T-4034, above). Under a line's two tracks is a band as wide as the pair or its traffic
+  piece drawn track by track (three or more tracks, or a double running ways of its own), on the track it runs on
+  (T-4034, T-4038, above). Under a line's two tracks is a band as wide as the pair or its traffic
   width, whichever is wider, in the line colour mixed 60% towards the casing, over one casing
   band (Anita, 2026-10-19: the tracks over the traffic width). Bare track is two grey tracks as
   much thinner than 2.4 m as it is thinner than a line; blueprint track is two blueprint tracks,

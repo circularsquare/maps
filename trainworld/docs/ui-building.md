@@ -855,11 +855,13 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   shows the place's tracks as short strokes from its north side (west for north-south track), red where trains head
   east (north), blue the other way, grey both ways, the picked ones bold; a click on a stroke picks that track, on
   the picked one the whole again. With one track of a double picked, Remove takes that track alone
-  (`TrackApi::delete_track`): the piece becomes single track running the other track's way, set as the player's,
+  (`TrackApi::delete_tracks`, by slot): the piece becomes single track running the other track's way, set as the player's,
   joined to that track at nodes of double track, and drawn on the piece's centre line between its ends; its lines take
   another way through their stops, or it is refused naming the line ("{line} has no other way between its
-  stations."). The bar's 1, 2 and 4 hide while one track is picked; its way is set only on single track (one track
-  of a double with a way of its own waits for paths that name tracks, filed from T-3957). A double click picks the
+  stations."). The bar's 1, 2 and 4 hide while one track is picked. Its "Run trains one way" switch (on when every
+  picked track runs one way; off makes them two-way, on gives a two-way one the running side's way) and "Reverse
+  direction" act on the picked tracks alone, with single track's question, notice ("Reversed 1.7 km of track, out to
+  the junctions.") and spread (T-4038, `setTrackWays` in `game/oneWay.ts`; track-and-service.md, the way rule). A double click picks the
   runs of all the tracks there; on track that was already the pick there (whole, or one track of it) it **traces the
   track under the pointer** instead [T-3957; `traceAt` in `map/trackPick.ts`, `TrackApi::trace_track`]: that track
   of every piece out to the nearest branch points both ways, through stations (single track: its pieces). Which one

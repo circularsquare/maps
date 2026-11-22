@@ -597,6 +597,9 @@ pub enum Issue {
     PortStop { line: u32 },
     /// A line's return run has no track to come back on: one-way track runs against it (T-3094).
     NoWayBack { line: u32 },
+    /// T-4038: a way set on one track would leave two tracks running the same way into station `node`, whose
+    /// platforms serve one track each way until they lie on tracks (T-4035).
+    StationWays { node: u32 },
     /// One-way single track (T-3094) that a line cannot go round: it has no other way between its stations.
     OneWayNoWay { line: u32 },
     /// T-3332: a line stops at a one-track station only on runs that pass it on the other track, or

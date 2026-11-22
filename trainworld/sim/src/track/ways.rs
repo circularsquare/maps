@@ -1,8 +1,8 @@
 //! The way single track runs by itself (T-3137, notes/T-3135.md "Direction"): the rule that fills a single track's
 //! way where the player set none, from the joins at its run's ends. The compile (`compile.rs`) reads the way it gives
 //! (`Network::edge_way`); nothing else decides a track's way. A way the player sets is spread to the branch points by
-//! the edit that sets it (`track_trace`, T-3957); ways stored on each track of a double wait for paths that name
-//! tracks (notes/T-3957.md).
+//! the edit that sets it (`track_trace`, T-3957); a double's track takes a way of its own the same way, by its slot
+//! (T-4038, `set_tracks_way`).
 
 use super::net::{Join, Network, Side};
 

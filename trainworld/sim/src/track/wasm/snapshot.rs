@@ -269,8 +269,21 @@ impl TrackApi {
         // T-3348: a return run to a one-track station beside may leave the path on two-way track too
         if back == backward(n.line_path(id)) { vec![] } else { back }
     }
+    /// T-4038: the pieces of two or more tracks running ways of their own (`Tracks::own_ways`), drawn track by track,
+    /// each as its edge id, its track count and each slot's way (`WAY_*`, slots from the left looking a to b).
+    pub fn own_way_pieces(&self) -> Vec<u32> {
+        let n = &self.w.net;
+        (0..n.edge_count() as u32)
+            .filter(|&e| n.edge_ok(e) && n.edge_recs[e as usize].own_ways())
+            .flat_map(|e| {
+                let ways = n.slot_ways(e);
+                [e, ways.len() as u32].into_iter().chain(ways.into_iter().map(u32::from)).collect::<Vec<_>>()
+            })
+            .collect()
+    }
     /// T-4034: per entry of `line_path`, the track it runs on as its index among its piece's tracks (`track_rows`'
-    /// order); empty where no piece on it has more than two tracks (a train there keeps to its side of its piece).
+    /// order); empty where no piece on it is drawn track by track (`Network::drawn_by_track`: a train there keeps to its
+    /// side of its piece).
     pub fn line_path_tracks(&self, id: u32) -> Vec<u8> {
         if !self.w.net.line_ok(id) {
             return vec![];
@@ -334,7 +347,7 @@ impl TrackApi {
 
 /// T-4034: `line_path_tracks` for a path of entries (`net::entry`).
 fn entry_tracks(n: &Network, path: &[u32]) -> Vec<u8> {
-    if !path.iter().any(|&p| n.edge_tracks.get(path_edge(p) as usize).is_some_and(|&t| t > 2)) {
+    if !path.iter().any(|&p| n.drawn_by_track(path_edge(p))) {
         return vec![];
     }
     let key = crate::track::net::path_key;

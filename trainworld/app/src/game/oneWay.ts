@@ -7,6 +7,7 @@ import { t } from "../i18n";
 import { distance } from "./format";
 import { noWay } from "./issues";
 import type { WorldView } from "./types";
+import type { EditOp } from "../workers/protocol";
 import { ask } from "./ui";
 import { edit, linesByNum, say, world } from "./world";
 
@@ -28,7 +29,24 @@ export function runsAgainstOneWay(w: WorldView, path: readonly number[]): boolea
 export async function setOneWays(set: readonly { edge: number; dir: 0 | 1 | 2 | 3 }[], reverse = false, off = false) {
   if (!set.length) return;
   const edges = set.map((s) => s.edge), dirs = set.map((s) => s.dir);
-  const [d, reach] = await Promise.all([queryClock({ what: "oneWays", edges, dirs }), queryClock({ what: "oneWayReach", edges })]);
+  const how = reverse ? "reverse" : off ? "both" : dirs.every((x) => x === 0) ? "auto" : "one";
+  return confirmWays(queryClock({ what: "oneWays", edges, dirs }), queryClock({ what: "oneWayReach", edges }), edges, how, { op: "oneWays", edges, dirs }, reverse, off);
+}
+
+/** T-4038: tracks of double track (`slot` from the left looking a to b) run one way (`way` 1 a to b, 2 b to a), both
+ * ways (3) or by the running side (0), spread along each track to the junctions: confirmed and undone as
+ * `setOneWays`. */
+export async function setTrackWays(set: readonly { edge: number; slot: number; way: 0 | 1 | 2 | 3 }[], reverse = false, off = false) {
+  if (!set.length) return;
+  const edges = set.map((s) => s.edge), slots = set.map((s) => s.slot), ways = set.map((s) => s.way);
+  const how = reverse ? "reverse" : off ? "both" : "one";
+  return confirmWays(queryClock({ what: "trackWays", edges, slots, ways }), queryClock({ what: "trackWayReach", edges, slots }), edges, how, { op: "trackWays", edges, slots, ways }, reverse, off);
+}
+
+/** The lines a way change moves (`d`: line, 1 if it has another way), asked about first; refused naming one with no
+ * way; the notice says how far the way spread (`reach`, the pieces it set) where it went past the pieces `edges`. */
+async function confirmWays(effects: Promise<Float64Array | null>, spreadTo: Promise<Float64Array | null>, edges: readonly number[], how: string, op: EditOp, reverse: boolean, off: boolean) {
+  const [d, reach] = await Promise.all([effects, spreadTo]);
   const w = world.peek();
   if (!w) return;
   const rows: { line: number; ok: boolean }[] = [];
@@ -39,9 +57,8 @@ export async function setOneWays(set: readonly { edge: number; dir: 0 | 1 | 2 | 
   const asked = new Set(edges), lengths = new Map(w.edges.map((e) => [e.id, e.lengthM]));
   const spread = reach ? [...reach].some((e) => !asked.has(e)) : false;
   const lengthM = reach ? [...reach].reduce((m, e) => m + (lengths.get(e) ?? 0), 0) : 0;
-  const how = reverse ? "reverse" : off ? "both" : dirs.every((x) => x === 0) ? "auto" : "one";
   const go = async () => {
-    const a = await edit({ op: "oneWays", edges, dirs });
+    const a = await edit(op);
     if (a.ok && spread) say(t("oneWay.spread", { how, length: distance(lengthM) }));
   };
   if (!rows.length) return go();

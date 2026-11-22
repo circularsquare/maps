@@ -144,6 +144,9 @@ export interface TrackEdge {
   limit?: number;
   /** T-3893: the ramp length per level its ramps aim for, m; absent for the default. Pieces join only when equal. */
   ramp?: number;
+  /** T-4038: each slot's way on a piece running ways of its own (`ClockEdge.ways`: 1 a to b, 2 b to a, 3 both),
+   * from the left looking a to b; absent by the running side */
+  ways?: number[];
   /** T-3949: the bundle it is in (quad's two pairs), absent none; its slot there */
   bundle?: number;
   slot?: number;
