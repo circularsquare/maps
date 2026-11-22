@@ -5,36 +5,62 @@ use crate::track::net::{path_dir, path_edge};
 use crate::track::related::{self, Route, NONE};
 use crate::track::service::Run;
 
-/// A run as a related-lines route: its edges sampled every 200 m at most (tighter on curves). In piece terms: the
-/// parts of a track cut inside its piece are one entry, and the cut is no node (T-4032).
+/// The first related-lines key of a part of a track cut inside its piece (T-4036), above every piece id.
+const PART_BASE: u32 = 1 << 30;
+
+/// A run as a related-lines route: its edges sampled every 200 m at most (tighter on curves). Its nodes are the run's,
+/// anchors among them (so a stop at one is marked, T-4036), and a part of a track cut inside its piece is an entry of
+/// its own, keyed by the piece and its place along it, so lines over the same part meet on it whatever their track.
 pub(super) fn route_of(net: &Network, line: u32, run: &Run) -> Route {
-    let keep: Vec<usize> = (0..run.nodes.len()).filter(|&k| k == 0 || !net.d_inner_to(run.segs[k - 1])).collect();
-    let nodes = keep.iter().map(|&k| run.nodes[k]).collect();
-    let node_s = keep.iter().map(|&k| run.node_s[k]).collect();
-    let mut r = Route { line, nodes, node_s, segs: run.piece_path(net), stop_at: vec![-1; keep.len()], ..Default::default() };
+    let mut r = Route { line, nodes: run.nodes.clone(), node_s: run.node_s.clone(), stop_at: vec![-1; run.nodes.len()], ..Default::default() };
     for (i, &k) in run.stop_idx.iter().enumerate() {
-        if let Some(x) = keep.binary_search(&(k as usize)).ok().and_then(|k| r.stop_at.get_mut(k)) {
+        if let Some(x) = r.stop_at.get_mut(k as usize) {
             if *x < 0 {
                 *x = i as i32;
             }
         }
     }
+    // per entry: its piece entry, and its window along the way it runs as fractions of the piece (None: all of it)
+    let mut win: Vec<Option<(f64, f64)>> = vec![];
+    for &x in &run.segs {
+        let p = net.d_pentry(x);
+        let (w0, w1, whole) = net.d_window(x.edge());
+        let e = path_edge(p);
+        if whole {
+            r.segs.push(crate::track::net::app_entry(p));
+            win.push(None);
+            continue;
+        }
+        let len = net.edge_len[e as usize].max(1e-9);
+        let mid = (w0 + w1) / 2.0;
+        let k = net.anchors_on(e).filter(|&a| net.anchor_of(a).is_some_and(|a| a.1 < mid)).count() as u32;
+        r.segs.push(if k == 0 { e } else { PART_BASE + e * 64 + k.min(63) } << 1 | path_dir(p));
+        win.push(Some(if path_dir(p) == 0 { (w0 / len, w1 / len) } else { (1.0 - w1 / len, 1.0 - w0 / len) }));
+    }
     let mut pts: Vec<[f64; 2]> = vec![];
-    for j in 0..r.segs.len() {
-        let p = r.segs[j];
+    for (j, &x) in run.segs.iter().enumerate() {
+        let p = net.d_pentry(x);
         pts.clear();
         geom::sample(net.edge_pieces(path_edge(p)), 200.0, 2.0, 0.0, &mut pts);
         if path_dir(p) == 1 {
             pts.reverse();
         }
         let (s0, s1) = (r.node_s[j], r.node_s[j + 1]);
-        let chord: Vec<f64> = std::iter::once(0.0)
+        let mut chord: Vec<f64> = std::iter::once(0.0)
             .chain(pts.windows(2).scan(0.0, |a, w| {
                 *a += (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]);
                 Some(*a)
             }))
             .collect();
-        let total = chord.last().copied().unwrap_or(0.0).max(1e-9);
+        let mut total = chord.last().copied().unwrap_or(0.0).max(1e-9);
+        if let Some((f0, f1)) = win[j] {
+            // a part: the samples inside its window, offsets from its start
+            let (c0, c1) = (f0 * total, f1 * total);
+            let keep: Vec<([f64; 2], f64)> = pts.iter().zip(&chord).filter(|x| *x.1 >= c0 - 1e-9 && *x.1 <= c1 + 1e-9).map(|(q, &c)| (*q, c - c0)).collect();
+            pts = keep.iter().map(|x| x.0).collect();
+            chord = keep.iter().map(|x| x.1).collect();
+            total = (c1 - c0).max(1e-9);
+        }
         let skip = if r.pts.is_empty() { 0 } else { 1 };
         for (q, c) in pts.iter().zip(&chord).skip(skip) {
             let s = s0 + (s1 - s0) * c / total;
@@ -51,8 +77,6 @@ pub(super) fn route_of(net: &Network, line: u32, run: &Run) -> Route {
             r.ps.push(0.0);
         }
     }
-    // `related` works in pieces (`edge << 1 | dir`)
-    r.segs = crate::track::net::app_path(&r.segs);
     r
 }
 

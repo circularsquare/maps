@@ -351,3 +351,6 @@ fn t4035_anchor_placed_incrementally_as_reloaded() {
         agree(&format!("single {single}"), &caps, &cap_figures(&w), 1e-12);
     }
 }
+
+#[path = "derived_route_tests.rs"]
+mod route;

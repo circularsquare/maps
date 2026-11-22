@@ -87,7 +87,7 @@ impl TrackApi {
                 best = best.and_then(|b| best_slot(net, &b.0, s, &mut memo, &d.ones));
             }
             let repeats = once.len() < d.stops.len();
-            if let Some((stops, path)) = best.filter(|b| repeats || order_cost(net, &b.1) < order_cost(net, &d.path) - 0.001) {
+            if let Some((stops, path)) = best.filter(|b| repeats || order_cost(net, &b.0, &b.1) < order_cost(net, &d.stops, &d.path) - 0.001) {
                 d.stops = stops;
                 d.path = path;
             }
@@ -446,9 +446,8 @@ impl TrackApi {
         }
         let stops = net.line_stops(line);
         let path = net.line_path(line);
-        let Some(&first) = path.first() else { return vec![] };
-        let mut nodes = vec![net.path_nodes(first).0];
-        nodes.extend(path.iter().map(|&p| net.path_nodes(p).1));
+        // T-4036: anchors among them
+        let nodes = net.stop_nodes_ends(path, stops.first().copied(), stops.last().copied(), true).nodes;
         let (mut gap, mut out, mut seen) = (0usize, vec![], vec![]);
         for n in nodes {
             if gap + 1 < stops.len() && n == stops[gap + 1] {
@@ -1176,9 +1175,9 @@ fn edited_stops(net: &Network, stops: &[u32], hand: bool, ones: &[(u32, u8)]) ->
     if n == 0 || (0..n).any(|i| app_entry(path[i]) != app_entry(path[n - 1 - i]) ^ 1) {
         return Some((every_pass(net, &stops, &path), path));
     }
-    let nodes: Vec<u32> = std::iter::once(net.path_nodes(path[0]).0).chain(path.iter().map(|&p| net.path_nodes(p).1)).collect();
-    let at = super::super::net::match_stops(&nodes, &stops, &net.stop_reversals(&path))?;
-    let kept: Vec<u32> = stops.iter().zip(&at).filter(|x| *x.1 <= n / 2).map(|x| *x.0).collect();
+    let sn = net.stop_nodes_for(&path, &stops);
+    let at = super::super::net::match_stops(&sn.nodes, &stops, &net.stop_turns(&sn, &path))?;
+    let kept: Vec<u32> = stops.iter().zip(&at).filter(|x| sn.path_from(*x.1) <= n / 2).map(|x| *x.0).collect();
     let kept = distinct_stops(&kept);
     let path = net.route(&kept, &[])?;
     Some((kept, path))
@@ -1203,10 +1202,10 @@ fn settle_ones(net: &Network, d: &mut LineData) -> bool {
             w
         } else {
             let fixed: Vec<(u32, u8)> = d.ones.iter().copied().filter(|x| x.1 < 2).collect();
-            let nodes = path_node_list(net, &d.path);
-            let at = net.match_run(&nodes, &d.stops, &net.stop_reversals(&d.path), &fixed, &d.path).and_then(|m| d.stops.iter().position(|&x| x == s).map(|j| m.0[j]));
+            let sn = net.stop_nodes_for(&d.path, &d.stops);
+            let at = net.match_run(&sn.nodes, &d.stops, &net.stop_turns(&sn, &d.path), &fixed, &sn.arr).and_then(|m| d.stops.iter().position(|&x| x == s).map(|j| m.0[j]));
             let p = &d.path;
-            at.and_then(|at| if at > 0 { net.arrive_side(p[at - 1]) } else { net.port_side(path_edge(p[0]), path_dir(p[0])).map(|x| 1 - x) }).unwrap_or(0)
+            at.and_then(|at| if at > 0 { net.stop_side(s, sn.arr[at - 1]) } else { net.port_side(path_edge(p[0]), path_dir(p[0])).map(|x| 1 - x) }).unwrap_or(0)
         };
         let mut best: Option<(usize, LineData)> = None;
         for side in [now, 1 - now] {
@@ -1265,11 +1264,6 @@ fn settle_picks(net: &Network, id: u32, d: &mut LineData, force: Option<(u32, bo
     d.picks = super::super::perdir::tidy_picks(&picks, &d.stops, &d.ones);
 }
 
-/// A path's node list, `path.len() + 1` nodes.
-fn path_node_list(net: &Network, path: &[u32]) -> Vec<u32> {
-    path.first().map_or(vec![], |&f| std::iter::once(net.path_nodes(f).0).chain(path.iter().map(|&p| net.path_nodes(p).1)).collect())
-}
-
 /// T-1791: a line's stops and path with stops `lo..=hi` out (one interior stop, or a run at the start
 /// or the end), the path kept between the new first and last stop. None if a train reverses at a
 /// stop that goes, for a loop's ends, below two stops, or for a bus route.
@@ -1281,7 +1275,8 @@ fn dropped(net: &Network, d: &LineData, lo: usize, hi: usize) -> Option<(Vec<u32
     if closed(&d.stops) && (lo == 0 || hi == n - 1 || n - (hi - lo + 1) < 3) {
         return None;
     }
-    let at = net.match_run(&path_node_list(net, &d.path), &d.stops, &net.stop_reversals(&d.path), &d.ones, &d.path)?.0;
+    let sn = net.stop_nodes_for(&d.path, &d.stops);
+    let at = net.match_run(&sn.nodes, &d.stops, &net.stop_turns(&sn, &d.path), &d.ones, &sn.arr)?.0;
     let stops: Vec<u32> = d.stops[..lo].iter().chain(&d.stops[hi + 1..]).copied().collect();
     if stops.windows(2).any(|w| w[0] == w[1]) {
         return None;
@@ -1298,8 +1293,9 @@ fn dropped(net: &Network, d: &LineData, lo: usize, hi: usize) -> Option<(Vec<u32
     }
     let first = if lo == 0 { hi + 1 } else { 0 };
     let last = if hi == n - 1 { lo - 1 } else { n - 1 };
-    let path = d.path[at[first]..at[last]].to_vec();
-    net.match_run(&path_node_list(net, &path), &stops, &net.stop_reversals(&path), &d.ones, &path)?;
+    let path = d.path[sn.path_from(at[first])..sn.path_to(at[last])].to_vec();
+    let sn = net.stop_nodes_for(&path, &stops);
+    net.match_run(&sn.nodes, &stops, &net.stop_turns(&sn, &path), &d.ones, &sn.arr)?;
     Some((stops, path))
 }
 
@@ -1309,17 +1305,19 @@ fn stopped_at(net: &Network, d: &LineData, station: u32) -> Option<Vec<u32>> {
     if d.bus.is_some() || d.ferry.is_some() || d.stops.contains(&station) || !net.is_station(station) {
         return None;
     }
-    let nodes = path_node_list(net, &d.path);
-    let must = net.stop_reversals(&d.path);
-    let at = net.match_run(&nodes, &d.stops, &must, &d.ones, &d.path)?.0;
-    nodes.iter().enumerate().filter(|x| *x.1 == station).find_map(|(k, _)| {
+    // T-4036: with the anchors put in where the station or a stop is one
+    let anchors = net.stops_at_anchors(&d.stops) || net.anchor_of(station).is_some();
+    let sn = net.stop_nodes_ends(&d.path, d.stops.first().copied(), d.stops.last().copied(), anchors);
+    let must = net.stop_turns(&sn, &d.path);
+    let at = net.match_run(&sn.nodes, &d.stops, &must, &d.ones, &sn.arr)?.0;
+    sn.nodes.iter().enumerate().filter(|x| *x.1 == station).find_map(|(k, _)| {
         let pos = at.iter().filter(|&&a| a < k).count();
         let mut stops = d.stops.clone();
         if pos == 0 || pos == stops.len() {
             return None;
         }
         stops.insert(pos, station);
-        net.match_run(&nodes, &stops, &must, &d.ones, &d.path).map(|_| stops)
+        net.match_run(&sn.nodes, &stops, &must, &d.ones, &sn.arr).map(|_| stops)
     })
 }
 

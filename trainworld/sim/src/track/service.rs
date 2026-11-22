@@ -5,7 +5,7 @@
 use super::capacity::{self, Capacity};
 use super::derived::DEntry;
 use super::geom;
-use super::net::{LoopKind, Network};
+use super::net::{path_edge, LoopKind, Network};
 use super::params::*;
 use super::profile::{self, Hold, Profile};
 
@@ -779,7 +779,31 @@ fn build_run(net: &Network, l: u32, on: &Served, rev: bool, train_len: f64, dwel
         }
         at.push(run.segs.len());
     }
-    let cut = run.segs.len() != psegs.len();
+    // T-4036: a run whose first or last stop is an anchor on its first or last piece starts or ends there (the path
+    // holds the whole piece)
+    let mut trimmed = false;
+    if net.stops_at_anchors(&stops) {
+        let (first, last) = (stops[0], *stops.last()?);
+        if psegs.last().is_some_and(|&p| net.anchor_of(last).is_some_and(|a| a.0 == path_edge(p))) {
+            if let Some(j) = (at[at.len() - 2]..run.segs.len()).find(|&j| net.d_nodes(run.segs[j]).1 == last) {
+                run.segs.truncate(j + 1);
+                for x in at.iter_mut() {
+                    *x = (*x).min(j + 1);
+                }
+                trimmed = true;
+            }
+        }
+        if net.anchor_of(first).is_some_and(|a| a.0 == path_edge(psegs[0])) {
+            if let Some(i) = (0..at[1]).find(|&i| net.d_nodes(run.segs[i]).0 == first) {
+                run.segs.drain(..i);
+                for x in at.iter_mut() {
+                    *x = x.saturating_sub(i);
+                }
+                trimmed = true;
+            }
+        }
+    }
+    let cut = trimmed || run.segs.len() != psegs.len();
     let mut s = 0.0;
     run.nodes.push(net.d_nodes(run.segs[0]).0);
     run.node_s.push(0.0);

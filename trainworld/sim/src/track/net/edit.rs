@@ -263,9 +263,9 @@ impl Network {
             return None;
         }
         let [k] = self.path_reversals(path)[..] else { return None };
-        let nodes: Vec<u32> = std::iter::once(self.path_nodes(path[0]).0).chain(path.iter().map(|&p| self.path_nodes(p).1)).collect();
-        let at = match_stops(&nodes, stops, &[k])?;
-        let i = at.iter().position(|&a| a == k)?;
+        let sn = self.stop_nodes_for(path, stops);
+        let at = match_stops(&sn.nodes, stops, &[sn.at[k]])?;
+        let i = at.iter().position(|&a| a == sn.at[k])?;
         let n = stops.len();
         if i == 0 || i == n - 1 {
             return None;

@@ -7,7 +7,8 @@
 
 use std::f64::consts::PI;
 
-use super::net::{match_stops, path_dir, path_edge, Network, RoutedBack};
+use super::compile::{WAY_AB, WAY_BA};
+use super::net::{match_stops, path_dir, path_edge, Arrived, Network, RoutedBack};
 
 /// Riders change on foot between stations up to this far apart (demand `Params::xfer_walk_m`),
 /// ground m: how far a run's own platform may be from the stop's when the two are no complex.
@@ -49,11 +50,26 @@ impl Network {
     pub fn way_limited(&self, n: u32) -> bool {
         self.one_side(n).is_some()
             || self.node_ports[n as usize].ends().iter().any(|&c| self.one_way_single(c >> 1))
+            || self.anchor_of(n).is_some_and(|(e, _)| (0..2).any(|dir| self.runs_way(e, dir) && !self.anchor_serves(n, e, dir)))
+    }
+
+    /// Some track of piece `e` runs `dir` (0 a to b).
+    fn runs_way(&self, e: u32, dir: u32) -> bool {
+        self.piece_tracks(e).any(|t| self.track(t).way & if dir == 0 { WAY_AB } else { WAY_BA } != 0)
+    }
+
+    /// T-4036: trains running `dir` along piece `e` (0 a to b, along its heading) stop at anchor `m`'s platform: one
+    /// stands on a track of `e` running that way.
+    fn anchor_serves(&self, m: u32, e: u32, dir: u32) -> bool {
+        self.piece_tracks(e).any(|t| self.track(t).way & if dir == 0 { WAY_AB } else { WAY_BA } != 0 && self.platform_on(m, t).is_some())
     }
 
     /// Whether trains running through station `m` along its heading (`along`), or against it, can
     /// stop at its platform.
     fn serves_way(&self, m: u32, along: bool) -> bool {
+        if let Some((e, _)) = self.anchor_of(m) {
+            return self.anchor_serves(m, e, if along { 0 } else { 1 });
+        }
         let p = &self.node_ports[m as usize];
         if p.n != 2 {
             return false;
@@ -251,7 +267,10 @@ impl Network {
     /// `route_legs` for a tram line or a train line (`tram`, T-3889).
     pub fn route_legs_t(&self, stops: &[u32], ones: &[(u32, u8)], tram: bool) -> Option<Vec<u32>> {
         let mut legs = self.legs(stops, ones);
-        let nodes = |p: &[u32]| -> Vec<u32> { std::iter::once(self.path_nodes(p[0]).0).chain(p.iter().map(|&q| self.path_nodes(q).1)).collect() };
+        let matched = |p: &[u32], stops: &[u32]| {
+            let sn = self.stop_nodes_for(p, stops);
+            self.match_run(&sn.nodes, stops, &self.stop_turns(&sn, p), ones, &sn.arr)
+        };
         let n = stops.len();
         let rs: Vec<u32> = stops.iter().rev().copied().collect();
         let on = |p: &[u32], s: u32| self.path_serves(p, s, ones);
@@ -271,8 +290,8 @@ impl Network {
                     back = self.leg_run(&rs, &rlegs, &still, ones, tram)?;
                 }
             }
-            let (_, fwd) = self.match_run(&nodes(&base), stops, &self.stop_reversals(&base), ones, &base)?;
-            let (_, rev) = self.match_run(&nodes(&back), &rs, &self.stop_reversals(&back), ones, &back)?;
+            let (_, fwd) = matched(&base, stops)?;
+            let (_, rev) = matched(&back, &rs)?;
             let missed: Vec<usize> = (0..n).filter(|&j| !fwd[j] && !rev[n - 1 - j]).collect();
             if missed.is_empty() {
                 return Some(base);
@@ -314,6 +333,16 @@ impl Network {
     /// Whether `path` runs through node `n` (its first node included).
     fn path_has_node(&self, path: &[u32], n: u32) -> bool {
         path.first().is_some_and(|&p| self.path_nodes(p).0 == n) || path.iter().any(|&p| self.path_nodes(p).1 == n)
+            || self.anchor_of(n).is_some_and(|a| path.iter().any(|&p| path_edge(p) == a.0))
+    }
+
+    /// T-4036: the side a train on entry `p` arrives at stop `n` by (`arrive_side`); at an anchor its direction along
+    /// the piece (0 a to b, along the anchor's heading).
+    pub fn stop_side(&self, n: u32, p: u32) -> Option<u8> {
+        if self.anchor_of(n).is_some_and(|a| a.0 == path_edge(p)) {
+            return Some(path_dir(p) as u8);
+        }
+        self.arrive_side(p)
     }
 
     /// T-3651: `stops` (a run's stops in its order) with each of `extra` (one-way stations, none of
@@ -324,20 +353,27 @@ impl Network {
         // `route_hops_plain` hop by hop (stops here are never a loop's), each hop's path and the side
         // it arrives on, so a slot reroutes only its own two hops and, where it arrives otherwise,
         // the hops after it
-        let hops_from = |stops: &[u32], from: usize, side: Option<u8>| -> Option<Vec<(Vec<u32>, u8)>> {
-            let mut side = side;
+        // (each hop with the stop it starts from, for `join_hop`)
+        let hops_from = |stops: &[u32], from: usize, arrived: Arrived| -> Option<Vec<(Vec<u32>, u32)>> {
+            let mut arrived = arrived;
             let mut out = vec![];
             for w in stops[from..].windows(2) {
-                let h = self.find_path_side(w[0], w[1], side, None, tram)?;
-                side = Some(h.1);
-                out.push(h);
+                let h = self.find_hop(w[0], w[1], arrived, None, tram)?.0;
+                arrived = Arrived::after(&h);
+                out.push((h, w[0]));
             }
             Some(out)
         };
-        let joined = |hops: &[(Vec<u32>, u8)]| -> Vec<u32> { hops.iter().flat_map(|h| h.0.iter().copied()).collect() };
+        let joined = |hops: &[(Vec<u32>, u32)]| -> Vec<u32> {
+            let mut p = vec![];
+            for h in hops {
+                self.join_hop(&mut p, &h.0, h.1);
+            }
+            p
+        };
         let len = |p: &[u32]| -> f64 { p.iter().map(|&q| self.edge_len[path_edge(q) as usize]).sum() };
         let mut stops = stops.to_vec();
-        let mut hops = hops_from(&stops, 0, None)?;
+        let mut hops = hops_from(&stops, 0, Arrived::None)?;
         let base = joined(&hops);
         if base.is_empty() {
             return None;
@@ -347,20 +383,21 @@ impl Network {
             if self.path_has_node(&joined(&hops), s) {
                 continue;
             }
-            let mut best: Option<(f64, usize, Vec<(Vec<u32>, u8)>)> = None;
+            let mut best: Option<(f64, usize, Vec<(Vec<u32>, u32)>)> = None;
             for slot in 1..stops.len() {
-                let side = if slot >= 2 { Some(hops[slot - 2].1) } else { None };
-                let Some(a) = self.find_path_side(stops[slot - 1], s, side, None, tram) else { continue };
-                let Some(b) = self.find_path_side(s, stops[slot], Some(a.1), None, tram) else { continue };
-                let mut t: Vec<(Vec<u32>, u8)> = hops[..slot - 1].to_vec();
-                let same = b.1 == hops[slot - 1].1;
-                let side = b.1;
-                t.push(a);
-                t.push(b);
+                let arrived = if slot >= 2 { Arrived::after(&hops[slot - 2].0) } else { Arrived::None };
+                let Some(a) = self.find_hop(stops[slot - 1], s, arrived, None, tram).map(|h| h.0) else { continue };
+                let Some(b) = self.find_hop(s, stops[slot], Arrived::after(&a), None, tram).map(|h| h.0) else { continue };
+                let mut t: Vec<(Vec<u32>, u32)> = hops[..slot - 1].to_vec();
+                // the rest of the hops stand where this one arrives as the one it replaces did
+                let same = b.last() == hops[slot - 1].0.last();
+                let arrived = Arrived::after(&b);
+                t.push((a, stops[slot - 1]));
+                t.push((b, s));
                 if same {
                     t.extend(hops[slot..].iter().cloned());
                 } else {
-                    let Some(rest) = hops_from(&stops, slot, Some(side)) else { continue };
+                    let Some(rest) = hops_from(&stops, slot, arrived) else { continue };
                     t.extend(rest);
                 }
                 let p = joined(&t);
@@ -397,12 +434,13 @@ impl Network {
         if path.is_empty() || !stops.iter().any(|&s| self.node_ok(s) && self.way_limited(s)) {
             return Some((stops.to_vec(), stops.to_vec()));
         }
-        let nodes: Vec<u32> = std::iter::once(self.path_nodes(path[0]).0).chain(path.iter().map(|&p| self.path_nodes(p).1)).collect();
-        let turns = self.stop_reversals(path);
-        let (at, stopped) = self.match_run(&nodes, stops, &turns, ones, path)?;
-        let rev = self.path_reversals(path);
+        // T-4036: on the stop nodes, so a stop may be an anchor
+        let sn = self.stop_nodes_for(path, stops);
+        let turns = self.stop_turns(&sn, path);
+        let (at, stopped) = self.match_run(&sn.nodes, stops, &turns, ones, &sn.arr)?;
+        let rev = self.path_turns(&sn, path);
         let legs = self.legs(stops, ones);
-        let arrive = |p: u32| self.port_side(path_edge(p), 1 - path_dir(p));
+        let last = sn.nodes.len() - 1;
         let (mut fwd, mut back) = (stops.to_vec(), stops.to_vec());
         for j in 1..stops.len().saturating_sub(1) {
             let (s, k) = (stops[j], at[j]);
@@ -416,27 +454,31 @@ impl Network {
                 }
                 continue;
             }
-            if !stopped[j] || !self.node_ok(s) || !self.way_limited(s) || k == 0 || k >= path.len() || rev.contains(&k) {
+            if !stopped[j] || !self.node_ok(s) || !self.way_limited(s) || k == 0 || k >= last || rev.contains(&k) {
                 continue;
             }
-            let (pin, pout) = (path[k - 1], path[k]);
+            let (pin, pout) = (sn.arr[k - 1], sn.arr[k]);
+            let arrive = |p: u32| self.stop_side(s, p);
             let Some(side) = arrive(pin) else { continue };
             // the forward run's heading through the stop
             let th = self.node_heading[s as usize] + if side == 0 { 0.0 } else { PI };
             let one = self.one_side(s);
-            if one.is_some_and(|w| w != side) {
+            // T-4036: at an anchor a run stops where its own track has a platform
+            let anchor = self.anchor_of(s).is_some();
+            let has = |p: u32| self.track_of(p).is_some_and(|t| self.platform_on(s, t).is_some());
+            if if anchor { !has(pin) } else { one.is_some_and(|w| w != side) } {
                 if let Some(m) = pick(s, th) {
                     fwd[j] = m;
                 }
             }
-            let back_ok = self.partner_entry(pout).is_some() && self.partner_entry(pin).is_some() && one.map_or(true, |w| arrive(self.reverse_entry(pout)) == Some(w));
+            let back_ok = self.partner_entry(pout).is_some() && self.partner_entry(pin).is_some() && if anchor { has(self.reverse_entry(pout)) } else { one.map_or(true, |w| arrive(self.reverse_entry(pout)) == Some(w)) };
             if !back_ok {
                 if let Some(m) = pick(s, th + PI) {
                     back[j] = m;
                 }
             }
         }
-        if fwd != stops && self.match_run(&nodes, &fwd, &turns, ones, path).is_none() {
+        if fwd != stops && self.match_run(&sn.nodes, &fwd, &turns, ones, &sn.arr).is_none() {
             fwd = stops.to_vec();
         }
         Some((fwd, back))
@@ -452,11 +494,12 @@ impl Network {
             return vec![];
         }
         let Some((fwd, back)) = self.way_stops(stops, path, ones, picks) else { return vec![] };
-        let nodes: Vec<u32> = std::iter::once(self.path_nodes(path[0]).0).chain(path.iter().map(|&p| self.path_nodes(p).1)).collect();
-        let turns = self.stop_reversals(path);
-        let Some((at, stopped)) = self.match_run(&nodes, stops, &turns, ones, path) else { return vec![] };
-        let rev = self.path_reversals(path);
+        let sn = self.stop_nodes_for(path, stops);
+        let turns = self.stop_turns(&sn, path);
+        let Some((at, stopped)) = self.match_run(&sn.nodes, stops, &turns, ones, &sn.arr) else { return vec![] };
+        let rev = self.path_turns(&sn, path);
         let legs = self.legs(stops, ones);
+        let last = sn.nodes.len() - 1;
         let mut out = vec![];
         for j in 1..stops.len().saturating_sub(1) {
             let (s, k) = (stops[j], at[j]);
@@ -464,10 +507,10 @@ impl Network {
                 let Some(h) = self.leg_heading(s).filter(|_| !ones.iter().any(|x| x.0 == s)) else { continue };
                 if stopped[j] { h } else { h + PI }
             } else {
-                if !stopped[j] || !self.way_limited(s) || k == 0 || k >= path.len() || rev.contains(&k) {
+                if !stopped[j] || !self.way_limited(s) || k == 0 || k >= last || rev.contains(&k) {
                     continue;
                 }
-                let Some(side) = self.port_side(path_edge(path[k - 1]), 1 - path_dir(path[k - 1])) else { continue };
+                let Some(side) = self.stop_side(s, sn.arr[k - 1]) else { continue };
                 self.node_heading[s as usize] + if side == 0 { 0.0 } else { PI }
             };
             let taken: Vec<u32> = stops.iter().copied().chain(picks.iter().filter(|x| x.0 != s).map(|x| x.1)).collect();
@@ -607,8 +650,8 @@ impl Network {
         // (an empty path has no stops to move, so `own == rs`)
         if let Some(back) = back.filter(|_| legs_on) {
             let fits = own == rs || {
-                let nodes: Vec<u32> = std::iter::once(self.path_nodes(back[0]).0).chain(back.iter().map(|&p| self.path_nodes(p).1)).collect();
-                self.match_run(&nodes, &own, &self.stop_reversals(&back), ones, &back).is_some()
+                let sn = self.stop_nodes_for(&back, &own);
+                self.match_run(&sn.nodes, &own, &self.stop_turns(&sn, &back), ones, &sn.arr).is_some()
             };
             if fits {
                 return Ok((own, back));

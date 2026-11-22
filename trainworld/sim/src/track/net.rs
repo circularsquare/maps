@@ -1101,3 +1101,5 @@ mod derive;
 mod validate;
 mod costs;
 mod paths;
+
+pub use paths::Arrived;

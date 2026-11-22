@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
-use crate::track::net::{entry, path_key};
+use crate::track::net::{entry, path_dir, path_key};
 use crate::track::tracks::TrackRec;
 
 fn api() -> TrackApi {

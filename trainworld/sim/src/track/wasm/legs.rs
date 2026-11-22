@@ -39,7 +39,7 @@ pub(super) fn flatten(net: &Network, skel: &[u32], legs: &[u32], memo: &mut HopM
         return a;
     }
     let b = place(net, &rs, legs, memo, ones).map(|x| x.0);
-    let key = |x: &(Vec<u32>, Vec<u32>)| (order_cost(net, &x.1), x.0.clone().min(x.0.iter().rev().copied().collect()));
+    let key = |x: &(Vec<u32>, Vec<u32>)| (order_cost(net, &x.0, &x.1), x.0.clone().min(x.0.iter().rev().copied().collect()));
     let take_b = match (&a, &b) {
         (Some(a), Some(b)) => {
             let (ka, kb) = (key(a), key(b));

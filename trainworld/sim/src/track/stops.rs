@@ -18,7 +18,23 @@ use super::net::{path_dir, path_edge, Network};
 pub struct StopNodes {
     pub nodes: Vec<u32>,
     pub at: Vec<usize>,
+    /// Per node after the first, the piece entry arriving there: `arr[j]` also leaves node `j`.
     pub arr: Vec<u32>,
+    pub off: Vec<f64>,
+    /// Per node, the path entries wholly before it, and whether it lies inside the entry after them (an anchor).
+    pub pk: Vec<usize>,
+    pub inner: Vec<bool>,
+}
+
+impl StopNodes {
+    /// The path from node `j` on starts at this entry.
+    pub fn path_from(&self, j: usize) -> usize {
+        self.pk[j]
+    }
+    /// The path up to node `j` ends before this entry.
+    pub fn path_to(&self, j: usize) -> usize {
+        self.pk[j] + self.inner[j] as usize
+    }
 }
 
 /// A stop point: the platform a train stops at, and the key of its track at the stop node.
@@ -67,20 +83,110 @@ impl Network {
         let Some(&p0) = path.first() else { return sn };
         sn.nodes.push(self.path_nodes(p0).0);
         sn.at.push(0);
-        for &p in path {
-            let mut inner: Vec<u32> = self.anchors_on(path_edge(p)).collect();
+        sn.off.push(0.0);
+        sn.pk.push(0);
+        sn.inner.push(false);
+        let mut s = 0.0;
+        for (k, &p) in path.iter().enumerate() {
+            let e = path_edge(p);
+            let len = self.edge_len[e as usize];
+            let mut inner: Vec<u32> = self.anchors_on(e).collect();
             if path_dir(p) == 1 {
                 inner.reverse();
             }
             for n in inner {
+                let mid = self.anchor_of(n).map_or(0.0, |a| a.1);
                 sn.nodes.push(n);
                 sn.arr.push(p);
+                sn.off.push(s + if path_dir(p) == 0 { mid } else { len - mid });
+                sn.pk.push(k);
+                sn.inner.push(true);
             }
+            s += len;
             sn.nodes.push(self.path_nodes(p).1);
             sn.arr.push(p);
+            sn.off.push(s);
+            sn.pk.push(k + 1);
+            sn.inner.push(false);
             sn.at.push(sn.nodes.len() - 1);
         }
         sn
+    }
+
+    /// T-4036: the nodes a run over `path` from stop `first` to stop `last` stops among (`match_run`'s): where no stop
+    /// of `stops` is an anchor the piece path's nodes as they always were (`at` one to one, `arr[k]` = `path[k]`);
+    /// else `stop_nodes`, without the nodes before `first` and after `last` where they are anchors on the path's
+    /// first and last pieces (a terminus inside a piece: the path holds the whole piece, the run starts or ends
+    /// there). `at` gives each piece node's place (0 for one left out before the start, the last for one after
+    /// the end); `off` each node's distance along the path from the first, m.
+    pub fn stop_nodes_for(&self, path: &[u32], stops: &[u32]) -> StopNodes {
+        self.stop_nodes_ends(path, stops.first().copied(), stops.last().copied(), self.stops_at_anchors(stops))
+    }
+
+    /// `stop_nodes_for` with the run's ends `first` and `last` and whether to put the anchors in (`anchors`: else the
+    /// piece nodes alone).
+    pub fn stop_nodes_ends(&self, path: &[u32], first: Option<u32>, last: Option<u32>, anchors: bool) -> StopNodes {
+        if !anchors {
+            let mut sn = StopNodes::default();
+            let Some(&p0) = path.first() else { return sn };
+            sn.nodes.push(self.path_nodes(p0).0);
+            sn.at.push(0);
+            sn.off.push(0.0);
+            sn.pk.push(0);
+            sn.inner.push(false);
+            for &p in path {
+                sn.nodes.push(self.path_nodes(p).1);
+                sn.arr.push(p);
+                sn.off.push(sn.off[sn.off.len() - 1] + self.edge_len[path_edge(p) as usize]);
+                sn.pk.push(sn.nodes.len() - 1);
+                sn.inner.push(false);
+                sn.at.push(sn.nodes.len() - 1);
+            }
+            return sn;
+        }
+        let mut sn = self.stop_nodes(path);
+        let (Some(first), Some(last)) = (first, last) else { return sn };
+        if sn.at.len() < 2 {
+            return sn;
+        }
+        // the last piece's anchors, from its end back, then the first's
+        let (a, b) = (sn.at[sn.at.len() - 2], sn.at[sn.at.len() - 1]);
+        if let Some(j) = (a + 1..b).rev().find(|&j| sn.nodes[j] == last && self.anchor_of(last).is_some()) {
+            sn.nodes.truncate(j + 1);
+            sn.arr.truncate(j);
+            sn.off.truncate(j + 1);
+            sn.pk.truncate(j + 1);
+            sn.inner.truncate(j + 1);
+            for x in sn.at.iter_mut() {
+                *x = (*x).min(j);
+            }
+        }
+        let end = sn.at[1].min(sn.nodes.len() - 1);
+        if let Some(i) = (1..end).find(|&i| sn.nodes[i] == first && self.anchor_of(first).is_some()) {
+            sn.nodes.drain(..i);
+            sn.arr.drain(..i);
+            sn.pk.drain(..i);
+            sn.inner.drain(..i);
+            let o = sn.off[i];
+            sn.off.drain(..i);
+            for x in sn.off.iter_mut() {
+                *x -= o;
+            }
+            for x in sn.at.iter_mut() {
+                *x = x.saturating_sub(i);
+            }
+        }
+        sn
+    }
+
+    /// `stop_reversals` of `path` as places in its stop nodes `sn` (`stop_nodes_for`).
+    pub fn stop_turns(&self, sn: &StopNodes, path: &[u32]) -> Vec<usize> {
+        self.stop_reversals(path).into_iter().map(|k| sn.at[k]).collect()
+    }
+
+    /// `path_reversals` of `path` as places in its stop nodes `sn`.
+    pub fn path_turns(&self, sn: &StopNodes, path: &[u32]) -> Vec<usize> {
+        self.path_reversals(path).into_iter().map(|k| sn.at[k]).collect()
     }
 
     /// A stop of `stops` is an anchor (T-4035): stops are then matched on `stop_nodes`.

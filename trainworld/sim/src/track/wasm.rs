@@ -15,7 +15,7 @@ use super::bridge;
 use super::cost::{BlockIndex, ClassGrid, GeoMask, MaskSet, NoWater, RunMask, TransformedMask, UnionMask, WaterMask, WorldWater};
 use super::frame::FrameKind;
 use super::geom::{self, design_radii, GeomIssue, Pi, Ramps};
-use super::net::{app_entry, app_path, path_dir, path_edge, CrossKind, Bundle, EdgeData, GroupLook, Issue, Join, Tracks, OuterGroup, LineData, LoopKind, Network, NodeData, StationData, Weekend, SPLIT_ROOM};
+use super::net::{app_entry, app_path, path_edge, Arrived, CrossKind, Bundle, EdgeData, GroupLook, Issue, Join, Tracks, OuterGroup, LineData, LoopKind, Network, NodeData, StationData, Weekend, SPLIT_ROOM};
 use super::params::*;
 use super::profile;
 use super::roads::{self, RoadTile, Roads};
@@ -1016,13 +1016,13 @@ fn vertex_kmh(f: &geom::Fit, i: usize, cap: f64) -> f64 {
     if rad > 0.0 && !slight { (A_LAT * rad).sqrt().min(cap) * 3.6 } else { cap * 3.6 }
 }
 
-/// Hops already searched while trying stops (T-237): `(from, to, side arrived on at from, 2 for
-/// none, tram)` to `Network::find_path_side`'s answer. Valid for one state of the network. `tram`:
+/// Hops already searched while trying stops (T-237): `(from, to, how the train arrived at from, the side it is to
+/// arrive on, 2 for any, tram)` to `Network::find_hop`'s answer. Valid for one state of the network. `tram`:
 /// the stops tried are a tram line's even where they hold no tram stop themselves (part of the
 /// line's stops, T-3889).
 #[derive(Default)]
 pub(super) struct HopMemo {
-    hops: std::collections::HashMap<(u32, u32, u8, u8, bool), Option<(Vec<u32>, u8)>>,
+    hops: std::collections::HashMap<(u32, u32, Arrived, u8, bool), Option<(Vec<u32>, u8)>>,
     tram: bool,
 }
 
@@ -1052,17 +1052,16 @@ fn route_memo(net: &Network, stops: &[u32], memo: &mut HopMemo, ones: &[(u32, u8
         return Some(p);
     }
     let mut path = vec![];
-    let mut side = None;
     let closes = stops.len() >= 3 && stops[0] == stops[stops.len() - 1];
     for (k, w) in stops.windows(2).enumerate() {
-        let want = if closes && k + 2 == stops.len() { net.carry_on_side(&path) } else { None };
-        let key = |x: Option<u8>| (w[0], w[1], side.unwrap_or(2), x.unwrap_or(2), tram);
-        let found = |memo: &mut HopMemo, x: Option<u8>| memo.hops.entry(key(x)).or_insert_with(|| net.find_path_side(w[0], w[1], side, x, tram)).is_some();
+        let arrived = Arrived::after(&path);
+        let want = if closes && k + 2 == stops.len() { net.carry_on_side(&path, stops[0]) } else { None };
+        let key = |x: Option<u8>| (w[0], w[1], arrived, x.unwrap_or(2), tram);
+        let found = |memo: &mut HopMemo, x: Option<u8>| memo.hops.entry(key(x)).or_insert_with(|| net.find_hop(w[0], w[1], arrived, x, tram)).is_some();
         let x = if want.is_some() && found(memo, want) && (!found(memo, None) || net.carry_worth(&memo.hops[&key(want)].as_ref().unwrap().0, &memo.hops[&key(None)].as_ref().unwrap().0)) { want } else { None };
         found(memo, x);
-        let (p, s) = memo.hops[&key(x)].as_ref()?;
-        path.extend_from_slice(p);
-        side = Some(*s);
+        let (p, _) = memo.hops[&key(x)].as_ref()?;
+        net.join_hop(&mut path, p, w[0]);
     }
     Some(path)
 }
@@ -1131,9 +1130,11 @@ fn turn_last(net: &Network, line: u32, stops: &[u32], path: &[u32], memo: &mut H
         return None;
     }
     let old = round_guess(net, line, stops, path);
-    let nodes = nodes_of(net, path);
-    let (_, k) = net.loop_back(path, true, nodes.len(), old + turn_allowance(old), net.line_tram(line))?;
-    let at = net.match_run(&nodes, stops, &net.stop_reversals(path), net.line_ones(line), path)?.0;
+    let (_, k) = net.loop_back(path, true, path.len() + 1, old + turn_allowance(old), net.line_tram(line))?;
+    // (on the stop nodes, a stop may be an anchor; `k` is a piece node)
+    let sn = net.stop_nodes_for(path, stops);
+    let k = sn.at[k];
+    let at = net.match_run(&sn.nodes, stops, &net.stop_turns(&sn, path), net.line_ones(line), &sn.arr)?.0;
     let branch = (0..n).rev().find(|&i| at[i] <= k)?;
     let mut new = stops.to_vec();
     new.extend((0..n - 1).rev().filter(|&i| at[i] <= k).map(|i| stops[i]));
@@ -1144,10 +1145,11 @@ fn turn_last(net: &Network, line: u32, stops: &[u32], path: &[u32], memo: &mut H
 /// the point it rejoins, round both loops.
 fn turn_first(net: &Network, line: u32, stops: &[u32], path: &[u32], memo: &mut HopMemo) -> Option<Turn> {
     let n = stops.len();
-    let nodes = nodes_of(net, path);
-    let at = net.match_run(&nodes, stops, &net.stop_reversals(path), &[], path)?.0;
+    let sn = net.stop_nodes_for(path, stops);
+    let at = net.match_run(&sn.nodes, stops, &net.stop_turns(&sn, path), &[], &sn.arr)?.0;
     let old = round_guess(net, line, stops, path);
-    let (_, k) = net.loop_back(path, false, at[open_prefix(stops)], old + turn_allowance(old), net.line_tram(line))?;
+    let (_, k) = net.loop_back(path, false, sn.path_from(at[open_prefix(stops)]), old + turn_allowance(old), net.line_tram(line))?;
+    let k = sn.at[k];
     let mut new: Vec<u32> = (1..n).filter(|&i| at[i] > k).map(|i| stops[i]).collect();
     let &first = new.first()?;
     new.push(first);
@@ -1175,11 +1177,11 @@ fn turned(net: &Network, line: u32, stops: Vec<u32>, branch: u32, old: f64, turn
 fn route_plain_close(net: &Network, stops: &[u32], memo: &mut HopMemo) -> Option<Vec<u32>> {
     let n = stops.len();
     let mut path = route_memo(net, &stops[..n - 1], memo, &[])?;
-    let &last = path.last()?;
-    let side = net.port_side(path_edge(last), 1 - path_dir(last));
+    let arrived = Arrived::after(&path);
     let tram = memo.tram_for(net, stops);
-    let hop = memo.hops.entry((stops[n - 2], stops[n - 1], side.unwrap_or(2), 2, tram)).or_insert_with(|| net.find_path_side(stops[n - 2], stops[n - 1], side, None, tram));
-    path.extend_from_slice(&hop.as_ref()?.0);
+    let hop = memo.hops.entry((stops[n - 2], stops[n - 1], arrived, 2, tram)).or_insert_with(|| net.find_hop(stops[n - 2], stops[n - 1], arrived, None, tram));
+    let hop = hop.as_ref()?.0.clone();
+    net.join_hop(&mut path, &hop, stops[n - 2]);
     Some(path)
 }
 
@@ -1239,9 +1241,10 @@ pub(super) fn every_pass(net: &Network, stops: &[u32], path: &[u32]) -> Vec<u32>
     if !closed(stops) || path.is_empty() {
         return stops.to_vec();
     }
-    let nodes = nodes_of(net, path);
+    let sn = net.stop_nodes_for(path, stops);
+    let nodes = &sn.nodes;
     let last = nodes.len() - 1;
-    let Some(at) = super::net::match_stops(&nodes, stops, &net.stop_reversals(path)).filter(|at| at[at.len() - 1] == last) else { return stops.to_vec() };
+    let Some(at) = super::net::match_stops(nodes, stops, &net.stop_turns(&sn, path)).filter(|at| at[at.len() - 1] == last) else { return stops.to_vec() };
     // the walk round, closing stop left out: per pass of a stop's station, whether it is a stop now
     let mut walk: Vec<(u32, bool)> = vec![];
     let mut j = 0;
@@ -1307,8 +1310,13 @@ fn reroute_against_ways(net: &mut Network) -> bool {
 /// least `REVERSAL_INSERT_M` (T-1899). Stops that lie along one way through the track then run
 /// straight along it unless that way is over three times as long: a flat 5 km let a long way round
 /// lose to reversing at a stop, and clicks then built lines that went back and forth.
-fn order_cost(net: &Network, path: &[u32]) -> f64 {
-    let len: f64 = path.iter().map(|p| net.edge_len[path_edge(*p) as usize]).sum();
+/// The length is the run's, from the first of `stops` to the last (T-4036: an anchor end counts its piece up to it).
+fn order_cost(net: &Network, stops: &[u32], path: &[u32]) -> f64 {
+    let len: f64 = if net.stops_at_anchors(stops) {
+        net.stop_nodes_for(path, stops).off.last().copied().unwrap_or(0.0)
+    } else {
+        path.iter().map(|p| net.edge_len[path_edge(*p) as usize]).sum()
+    };
     len + net.path_reversals(path).len() as f64 * REVERSAL_INSERT_M.max(2.0 * len)
 }
 
@@ -1359,7 +1367,7 @@ fn best_slot(net: &Network, old: &[u32], station: u32, memo: &mut HopMemo, ones:
     }
     for stops in tries {
         if let Some(path) = route_memo(net, &stops, memo, ones) {
-            let len = order_cost(net, &path);
+            let len = order_cost(net, &stops, &path);
             let wins = if len < best_len - 0.001 {
                 best_spread = None;
                 true
@@ -1394,23 +1402,20 @@ fn straighten(net: &Network, stops: &[u32], path: &[u32], ones: &[(u32, u8)]) ->
     for &s in stops {
         best = best_slot(net, &best.0, s, &mut memo, ones)?;
     }
-    (net.path_reversals(&best.1).len() < turns && order_cost(net, &best.1) < order_cost(net, path) - 0.001).then_some(best)
+    (net.path_reversals(&best.1).len() < turns && order_cost(net, &best.0, &best.1) < order_cost(net, stops, path) - 0.001).then_some(best)
 }
 
 /// The sum of the distances along `path` between every two of `stops`, as the line's trains run
 /// it: smaller when a stop on a stretch run out and back is served on the pass nearer the rest
 /// of the line (T-1674). Infinite if the stops do not match the path.
 fn stop_spread(net: &Network, stops: &[u32], path: &[u32], ones: &[(u32, u8)]) -> f64 {
-    let Some(&first) = path.first() else { return 0.0 };
-    let nodes: Vec<u32> = std::iter::once(net.path_nodes(first).0).chain(path.iter().map(|&p| net.path_nodes(p).1)).collect();
-    let Some((at, _)) = net.match_run(&nodes, stops, &net.stop_reversals(path), ones, path) else { return f64::INFINITY };
-    let mut off = Vec::with_capacity(path.len() + 1);
-    off.push(0.0);
-    for &p in path {
-        off.push(off[off.len() - 1] + net.edge_len[path_edge(p) as usize]);
+    if path.is_empty() {
+        return 0.0;
     }
+    let sn = net.stop_nodes_for(path, stops);
+    let Some((at, _)) = net.match_run(&sn.nodes, stops, &net.stop_turns(&sn, path), ones, &sn.arr) else { return f64::INFINITY };
     let n = at.len() as f64;
-    at.iter().enumerate().map(|(i, &k)| off[k] * (2.0 * i as f64 - n + 1.0)).sum()
+    at.iter().enumerate().map(|(i, &k)| sn.off[k] * (2.0 * i as f64 - n + 1.0)).sum()
 }
 
 /// The nodes where a path turns back, in order (T-797).
@@ -2350,6 +2355,23 @@ impl TrackApi {
     /// Detailed refusal text for native test failures; absent from the production WASM API.
     fn issues(&self) -> String {
         self.issues.iter().map(|i| format!("{i:?}")).collect::<Vec<_>>().join("\n")
+    }
+    /// `issues` for tests outside this module.
+    pub(crate) fn issue_text(&self) -> String {
+        self.issues()
+    }
+    /// The API over a world a test built (T-4036: the twins of `derived_tests`), money no object.
+    pub(crate) fn of_world(w: TrackWorld) -> TrackApi {
+        let mut a = TrackApi::new(0.0, 0.0, true);
+        a.w = w;
+        a.set_cash(1e9);
+        a
+    }
+    pub(crate) fn world_mut(&mut self) -> &mut TrackWorld {
+        &mut self.w
+    }
+    pub(crate) fn into_world(self) -> TrackWorld {
+        self.w
     }
 }
 

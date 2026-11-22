@@ -272,6 +272,14 @@ impl Network {
             }
             nodes.push(to);
         }
+        if self.stops_at_anchors(stops) {
+            // (a terminus may be an anchor on the path's first or last piece)
+            let sn = self.stop_nodes_for(path, stops);
+            if stops[0] != sn.nodes[0] || *stops.last().unwrap() != *sn.nodes.last().unwrap() || stops.iter().any(|&s| !self.node_ok(s) || self.platform_len(s) == 0) {
+                return Err(Issue::LineStops { line: l });
+            }
+            return self.check_anchor_stops(l, stops, path, once, kept).map(|_| nodes);
+        }
         if stops[0] != nodes[0] || *stops.last().unwrap() != *nodes.last().unwrap() {
             return Err(Issue::LineStops { line: l });
         }
@@ -280,9 +288,6 @@ impl Network {
         }
         let turns = self.stop_reversals(path);
         let ones = self.line_ones(l);
-        if self.stops_at_anchors(stops) {
-            return self.check_anchor_stops(l, stops, path, once, kept).map(|_| nodes);
-        }
         let Some((at, _)) = self.match_run(&nodes, stops, &turns, ones, path) else {
             return Err(if turns.is_empty() { Issue::LineStops { line: l } } else { Issue::LinePath { line: l } });
         };
@@ -308,14 +313,13 @@ impl Network {
     }
 
     /// T-4035: `check_route_back`'s matching where a stop is an anchor (a station off the track, between its piece's
-    /// nodes): on each run's `stop_nodes`, and each stop stopped at by at least one run, its ends by both (as
-    /// `check_one_track`, on any station whose platforms name their tracks or a one-track station). Termini at an
-    /// anchor and the search to one are stage f's (T-4036): an end that is an anchor never matches.
+    /// nodes): on each run's `stop_nodes_for` (a terminus may be one), and each stop stopped at by at least one run, its
+    /// ends by both (as `check_one_track`, on any station whose platforms name their tracks or a one-track station).
     fn check_anchor_stops(&self, l: u32, stops: &[u32], path: &[u32], once: bool, kept: Option<&RoutedBack>) -> Result<(), Issue> {
         let ones = self.line_ones(l);
         let passes = |stops: &[u32], path: &[u32]| -> Option<Vec<bool>> {
-            let sn = self.stop_nodes(path);
-            let must: Vec<usize> = self.stop_reversals(path).into_iter().map(|k| sn.at[k]).collect();
+            let sn = self.stop_nodes_for(path, stops);
+            let must = self.stop_turns(&sn, path);
             let (at, _) = self.match_run(&sn.nodes, stops, &must, ones, &sn.arr)?;
             Some(at.iter().map(|&k| {
                 let n = sn.nodes[k];
