@@ -748,12 +748,12 @@ fn build_run(net: &Network, l: u32, on: &Served, rev: bool, train_len: f64, dwel
     let stops = if rev {
         // T-3954: the whole plan's return is the line's own (kept where routed); a part of it is worked out
         let whole = on.stops == net.line_stops(l) && path == net.line_path(l);
-        let (stops, segs) = if whole { net.back_run(l)? } else { net.back_run_of(on.stops, path, net.line_ones(l))? };
+        let (stops, segs) = if whole { net.back_run(l)? } else { net.back_run_with(on.stops, path, net.line_ones(l), net.line_picks(l))? };
         run.segs = segs;
         stops
     } else {
         run.segs = path.to_vec();
-        net.fwd_stops_of(on.stops, path, net.line_ones(l))
+        net.fwd_stops_of(on.stops, path, net.line_ones(l), net.line_picks(l))
     };
     let mut s = 0.0;
     run.nodes.push(net.path_nodes(run.segs[0]).0);
@@ -957,7 +957,7 @@ fn build_on(net: &Network, l: u32, stops: &[u32], path: &[u32], running: bool) -
     ls.kind = net.loop_kind(stops, path);
     ls.one_way = net.runs_once(l, stops, path);
     // T-3348: the platforms each run stops at
-    let ways = net.way_stops(stops, path, net.line_ones(l)).unwrap_or_default();
+    let ways = net.way_stops(stops, path, net.line_ones(l), net.line_picks(l)).unwrap_or_default();
     let min_plat = stops.iter().chain(&ways.0).chain(&ways.1).map(|&s| net.platform_len(s)).min().unwrap_or(0) as f64;
     let fit = (min_plat / CAR_LEN).floor().max(1.0) as u32;
     let want = net.line_cars[l as usize] as u32;

@@ -312,11 +312,21 @@ fn encode_as(net: &Network, old: bool) -> Vec<u8> {
             w.i(v - prev);
             prev = v;
         }
-        // T-3959 (body level 3): per stop its out and back stop points as stored, 0 for none stored (each run stops
-        // where its path passes the station's platform, as today); stage 4a2 stores them
+        // T-3959, T-3960 (body level 3): per stop its stored picks, 1 + their count (none: its own platform both ways),
+        // then each station a run its platform does not serve stops at (0, none stored, is only read)
         if !old {
-            for _ in &d.stops {
-                w.u(0);
+            // a line whose save stored none, written again before a load gave it the old rule's (a frame converted)
+            let due = net.picks_due.contains(&l);
+            for &s in &d.stops {
+                if due {
+                    w.u(0);
+                    continue;
+                }
+                let ms: Vec<u32> = d.picks.iter().filter(|x| x.0 == s).filter_map(|x| node_id.get(x.1 as usize).copied().filter(|&v| v != u32::MAX)).collect();
+                w.u(1 + ms.len() as u64);
+                for v in ms {
+                    w.u(v as u64);
+                }
             }
         }
         path_out(&mut w, net, &d.path, &edge_id, !old);
@@ -1200,11 +1210,28 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
             let s = prev as u32;
             stops.push(if (s as usize) < n_nodes { s } else { *dead_node.get_or_insert_with(|| net.alloc_node()) });
         }
-        // T-3959 (body level 3): stored out and back stop points, which this build does not hold yet
+        // T-3959, T-3960 (body level 3): per stop its stored picks: 0 none stored (a save from 4a1, read by the old
+        // rule, `keep_old_picks`), else 1 + their count (one each way at most) and those stations; more is a later
+        // build's
+        let mut line_picks: Vec<(u32, u32)> = vec![];
+        let mut stored = false;
         if picks {
-            for _ in 0..stops.len() {
-                unknown += (r.u()? != 0) as usize;
+            for k in 0..stops.len() {
+                match r.u()? {
+                    0 => {}
+                    c @ 1..=3 => {
+                        stored = true;
+                        for _ in 1..c {
+                            let m = r.u()? as u32;
+                            line_picks.push((stops[k], if (m as usize) < n_nodes { m } else { *dead_node.get_or_insert_with(|| net.alloc_node()) }));
+                        }
+                    }
+                    _ => unknown += 1,
+                }
             }
+        }
+        if !stored && stops.len() > 2 {
+            net.picks_due.push(id);
         }
         let path = path_in(&mut r, &mut net, n_edges, &mut dead_edge, spans, &mut unknown)?;
         // T-3954: the return run the line keeps (body level 2)
@@ -1221,7 +1248,7 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
         } else {
             None
         };
-        net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour, stops, path, tph, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, twin: Default::default(), weekend: Default::default(), ones: vec![], only: vec![], fare_dist: false })).map_err(|e| format!("{e:?}"))?;
+        net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour, stops, path, tph, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, twin: Default::default(), weekend: Default::default(), ones: vec![], picks: line_picks, only: vec![], fare_dist: false })).map_err(|e| format!("{e:?}"))?;
         net.line_back[id as usize] = back;
     }
     net.next_line_number = n_lines as u32 + 1;
@@ -2095,7 +2122,7 @@ mod tests {
         let e = net.alloc_edge();
         net.set_edge(e, Some(EdgeData { a: 0, b: 1, tracks: 2, pis: vec![], built: true, off: false, thru: vec![], crossover: false, kind: TrackKind::Regular, sep: false, day: 0, oneway: 0, join: [0; 2], limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
         let l = net.alloc_line();
-        net.set_line(l, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 1], path: vec![0], tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, twin: Default::default(), weekend: Default::default(), ones: vec![], only: vec![], fare_dist: false })).unwrap();
+        net.set_line(l, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 1], path: vec![0], tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, twin: Default::default(), weekend: Default::default(), ones: vec![], picks: vec![], only: vec![], fare_dist: false })).unwrap();
         encode(&net)
     }
 
@@ -2187,6 +2214,33 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// T-3960: a line's stored picks read back as written, a stop written with none stored (a 4a1 save) leaves the
+    /// line to the old rule, and a later build's code is counted as unread.
+    #[test]
+    fn stored_picks_read_back_and_a_later_code_is_unread() {
+        let mut net = varied(FrameKind::Merc, true);
+        let l = net.alloc_line();
+        let d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 2], path: vec![0, 2], tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, twin: Default::default(), weekend: Default::default(), ones: vec![], picks: vec![], only: vec![], fare_dist: false };
+        net.set_line(l, Some(d)).unwrap();
+        let none = encode(&net);
+        net.line_picks[l as usize] = vec![(2, 7)];
+        let one = encode(&net);
+        let (back, unread) = decode_read(&one).unwrap();
+        assert_eq!((back.line_picks(l), unread), (&[(2, 7)][..], 0));
+        assert!(back.picks_due.is_empty());
+        // the first byte the two differ at is stop 2's count: 1 (none) against 2 (one)
+        let at = (0..none.len()).find(|&i| none[i] != one[i]).unwrap();
+        assert_eq!((none[at], one[at]), (1, 2));
+        let mut zero = none.clone();
+        zero[at - 1] = 0;
+        zero[at] = 0;
+        let (back, unread) = decode_read(&zero).unwrap();
+        assert_eq!((back.line_picks(l), unread), (&[][..], 0));
+        let mut later = none;
+        later[at] = 4;
+        assert_eq!(decode_read(&later).unwrap().1, 1, "a code past this build's");
     }
 
     /// T-3953: what the body has room for and this build has no record of (a node's joins, a line set, a track's

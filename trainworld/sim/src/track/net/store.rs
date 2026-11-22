@@ -96,6 +96,8 @@ impl Network {
             line_day: vec![],
             line_hand: vec![],
             line_ones: vec![],
+            line_picks: vec![],
+            picks_due: vec![],
             line_only: vec![],
             line_back: vec![],
             line_one_way: vec![],
@@ -424,6 +426,7 @@ impl Network {
         self.line_day.push(0);
         self.line_hand.push(false);
         self.line_ones.push(vec![]);
+        self.line_picks.push(vec![]);
         self.line_only.push(vec![]);
         self.line_back.push(None);
         self.line_one_way.push(false);
@@ -536,6 +539,7 @@ impl Network {
                 day: self.line_day[i],
                 hand: self.line_hand[i],
                 ones: self.line_ones[i].clone(),
+                picks: self.line_picks[i].clone(),
                 only: self.line_only[i].clone(),
                 one_way: self.line_one_way[i],
                 limit: self.line_limit[i],
@@ -799,6 +803,10 @@ impl Network {
     /// T-3711: a line's one-way stops the player set (`LineData::ones`).
     pub fn line_ones(&self, l: u32) -> &[(u32, u8)] {
         self.line_ones.get(l as usize).map_or(&[], |v| &v[..])
+    }
+    /// T-3960: a line's stored way picks (`LineData::picks`).
+    pub fn line_picks(&self, l: u32) -> &[(u32, u32)] {
+        self.line_picks.get(l as usize).map_or(&[], |v| &v[..])
     }
     /// T-4013: a line's boarding-only and getting-off-only stops (`LineData::only`).
     pub fn line_only(&self, l: u32) -> &[(u32, u8)] {

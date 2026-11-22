@@ -146,9 +146,12 @@ def read(path):
         stops = []; p = 0
         for _ in range(r.u()):
             p += r.i(); stops.append(p)
-        if body >= 3:  # per stop its stored out and back stop points, 0 none yet
+        if body >= 3:  # per stop its stored picks (T-3960): 0 none stored, else 1 + their count, then their stations
             for _ in stops:
-                assert r.u() == 0, "stored stop points are newer than this reader"
+                c = r.u()
+                assert c <= 3, "stored picks are newer than this reader"
+                for _ in range(max(c - 1, 0)):
+                    r.u()
         path = _path(r, body >= 2)
         if body >= 2 and r.u():  # the return run the line keeps: its stops, its path
             for _ in range(r.u()):

@@ -1230,23 +1230,29 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   `unjoin_near`), in the same edit (T-1299). A line may pass a station without stopping, and may stop at a station
   twice, never twice in a row: stops that would repeat in a row count once (`distinct_stops` in
   `sim/src/track/wasm/lines.rs`), so taking out a loop's only middle stop leaves a one-stop line.
-- **Per-direction stops** (T-3348 stage 1, notes/T-3348.md; `track/perdir.rs`): a line stops at a station, and
-  each run stops at the platform on its own track. Where a stop between the ends serves one way only (a one-track
-  station on double track; a one-way station, below, never stands for another) and a run goes the other way, that run stops instead at the nearest
-  station of the stop's complex, else within 300 m (the walk riders change on), whose platform its trains pass on
-  their own track running roughly its way (within 60 degrees), not already a stop of the line (`way_stops`). The
-  line still lists one stop; its return run goes round by the other station (`back_run_of`, which the T-3094 way
-  back now is); ends and stops where trains turn back keep their own. Run 0 takes another station only where its
-  path passes it. Nothing is saved for the pick: an edit works it out again (lines with such a stop are rebuilt on
-  every edit, `Network::way_beside`, until stops keep their picks, track rework stage 4). Capacity, boarding, money and the stop ways read each run's own stations; a stop served
-  both ways this way has no half dot. A click adding a station that serves one way (`best_slot`) also tries the
-  others of its group that do, and keeps the one whose route costs least (the clicked one on a tie), so a click on
-  either leg of a split adds the one the line runs out along. Demand follows: the snapshot
-  gives a line's return-run stations where they differ (`backStops`, `TrackApi::line_back_stops`), demand's
-  return-run route node stands at that station (`demand::Network::back_stops`, `set_back_stops`), so its riders
-  board and alight there and it counts as the line's station for access; the figures credit each run's riders
-  to its own station. The map draws the return run's station as a stop of the line, and a station a run stops
-  at this way can be taken out only with the line's stop (`StationInUse`, as a listed stop).
+- **Per-direction stops and smart allocation** (T-3348 stage 1, T-3960 track rework stage 4a2, notes/T-3960.md;
+  `track/perdir.rs`, `settle_picks` in `track/wasm/lines.rs`): a line stops at a station, and each run stops at the
+  platform on its own track. One click makes a two-way stop: where a stop between the ends serves one way only (a
+  one-track station on double track, or a one-way station, below) the click picks, for the run going the other
+  way, the nearest station of the stop's complex, else within 300 m (the walk riders change on), whose platform its
+  trains pass on their own track running roughly its way (within 60 degrees), that is no stop of the line and no
+  other stop's pick (`smart_picks`). So a click on either leg of a split takes the other leg's station for the other
+  way. The pick is stored on the line (`LineData::picks`, saved per stop) and never worked out again: a stop new to
+  the line, an end that comes to lie between the ends, or a one-way stop the player set served both ways again
+  gets one; a stop already on the line keeps its own, so a station built beside later changes nothing until the
+  stop is clicked again. A pick that becomes a stop of the line is dropped (two stations listed are two stops,
+  T-3605), and one whose station goes or no longer serves that way is picked again in the same edit (`pick_ops`), the
+  run passing where none is left. The line still lists one stop; its return run goes round by the other station
+  (`back_run_with`); ends and stops where trains turn back keep their own. Run 0 takes another station only where
+  its path passes it. A save from before stored picks takes the ones the old rule gives (`old_picks`: no one-way
+  station, picked or picking), so it runs as it did. Capacity, boarding, money and the stop ways read each run's own
+  stations; a stop served both ways this way has no half dot. A click adding a one-track station (`best_slot`) also
+  tries the others of its group that do, and keeps the one whose route costs least (the clicked one on a tie).
+  Demand follows: the snapshot gives a line's run stations where they differ (`stops` from
+  `TrackApi::line_fwd_stops`, `backStops` from `line_back_stops`), demand's route node stands at that station
+  (`demand::Network::back_stops`, `set_back_stops`), so its riders board and alight there and it counts as the
+  line's station for access; the figures credit each run's riders to its own station. The map draws the return
+  run's station as a stop of the line.
 - **One-way stations** (T-3565, notes/T-3565.md; `track/perdir.rs` `leg_stop`, `track/wasm/legs.rs`): a station on
   one-way single track (both its pieces single and one way; a one-track station on double track is none) is a
   one-way station. A line stopping at one is served there once a round trip, by the run whose track passes it, where
@@ -1262,10 +1268,12 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   those past the skeleton's ends go in where they cost least, the skeleton tried both ways round. So the same
   stations make the same line whatever order they were clicked in, up to its direction. Every stop edit (click, set,
   drop, end, sort, a passed station stopped at) and every line of a loaded save go through it; a line ordered by hand
-  (T-2895) keeps the player's order and is still served once at each. A one-way station is never paired with one on the
-  other leg, however close (T-3605, Anita 2026-11-17): it is a stop of its own (no way_group), so the stop list and
-  its half dot say where trains stop, and taking one of two side by side out leaves the other served one way. Any
-  number may sit on a leg, none on the other included. Half dots and the departures board show each one way.
+  (T-2895) keeps the player's order and is still served once at each. Clicked alone, a one-way station is a two-way
+  stop by its pick on the other leg (above); listed with that station, each is a stop of its own served one way
+  (T-3605, Anita 2026-11-17), so the stop list and its half dot say where trains stop, and taking one of two side by
+  side out leaves the other served one way (its pick is not made again). Shift-clicked, a one-way station's stop
+  drops its pick (served one way), or makes one again. Any number may sit on a leg, none on the other included. Half
+  dots and the departures board show each one served once one way.
 - **One-way stops the player sets** (T-3711, Anita 2026-11-18; `LineData::ones`, `Network::one_stop_side`,
   `settle_ones` in `track/wasm/lines.rs`): a shift-click in the line tool makes a stop of an open rail line served one
   way only, at any plain station through which track runs both ways (not a one-way station, which is one already,

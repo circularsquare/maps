@@ -359,6 +359,12 @@ pub struct LineData {
     /// fixed (set on a line with no route). Served once a round trip, as a one-way station is
     /// (`Network::legs`). Only stations among `stops`; saved in `LOS1`.
     pub ones: Vec<(u32, u8)>,
+    /// T-3960 (track rework stage 4a2, smart allocation): per stop station, the station whose platform a run that
+    /// cannot stop at its own (a one-way station's, a one-track station's on the other track) stops at, picked at the
+    /// click (`Network::smart_picks`) and kept until it no longer serves that way (`TrackWorld::pick_ops`); at most
+    /// one each way. A stop with none is served at its own platform, a run its platform does not serve passing it.
+    /// Only stations among `stops`, none naming a stop of the line; saved per stop in the line's stops.
+    pub picks: Vec<(u32, u32)>,
     /// T-4013: the stops where riders may only board (`BOARD_ONLY`) or only get off
     /// (`ALIGHT_ONLY`), on both runs; trains stop and dwell there as anywhere. Station and kind, only
     /// stations among `stops` (every visit of a station alike); a rail line's alone. Saved in `LBO1`.
@@ -764,6 +770,10 @@ pub struct Network {
     pub line_hand: Vec<bool>,
     /// T-3711: per line, its one-way stops the player set (`LineData::ones`).
     pub line_ones: Vec<Vec<(u32, u8)>>,
+    /// T-3960: per line, its stored way picks (`LineData::picks`).
+    pub line_picks: Vec<Vec<(u32, u32)>>,
+    /// T-3960: lines a load read no stored picks for, given the old rule's by `keep_old_picks`; not saved.
+    pub picks_due: Vec<u32>,
     /// T-4013: per line, its boarding-only and getting-off-only stops (`LineData::only`).
     pub line_only: Vec<Vec<(u32, u8)>>,
     /// T-3954 (05-sim section 6): per rail line, its return run where the partner lookup fails, routed once and kept

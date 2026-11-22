@@ -351,7 +351,11 @@ export function buildSnapshot(): NetworkSnapshot {
     const boat = (ferry ? a.ferry_boat(id) : MEDIUM) as Boat;
     const bus = a.is_bus(id) ? busSnapshot(a, id, stations) : null;
     const hopS: number[][][] = [], dwellS: number[][][] = [];
-    const span = a.line_span(id), back = a.line_back_stops(id);
+    const span = a.line_span(id);
+    // T-3960: where the way out stops at a station other than the listed stop (a pick on the other leg of a split),
+    // demand reads each run's own stations, the way back's then always given
+    const fwd = a.line_fwd_stops(id), listed = a.line_run_stops(id), own = a.line_back_stops(id);
+    const back = own.length || !fwd.length ? own : listed;
     for (let run = 0; run < 2; run++) {
       hopS.push([]);
       dwellS.push([]);
@@ -363,7 +367,7 @@ export function buildSnapshot(): NetworkSnapshot {
       }
     }
     lines.push({
-      id, name: a.line_name(id), stops: [...a.line_run_stops(id)], ...(back.length ? { backStops: [...back] } : {}), tph: Array.from(a.line_demand_tph(id)), hopS, dwellS,
+      id, name: a.line_name(id), stops: [...(fwd.length ? fwd : listed)], ...(back.length ? { backStops: [...back] } : {}), tph: Array.from(a.line_demand_tph(id)), hopS, dwellS,
       hopKm: [0, 1].map((run) => { const s = a.line_stop_s(id, run); return Array.from({ length: s.length - 1 }, (_, k) => (s[k + 1] - s[k]) / 1000); }),
       ...(!bus && !ferry && a.line_fast(id) ? { fast: true } : {}),
       ...(ferry ? { ferry: true } : {}),

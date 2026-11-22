@@ -174,15 +174,8 @@ impl Network {
                         return Err(Issue::StationInUse { node, line: l });
                     }
                 }
-                // T-3348: nor where a run stops in place of a stop of its line (the platform on its own
-                // track beside it): without it the line has no way back
-                if self.way_limited(node) {
-                    for l in 0..self.line_count() as u32 {
-                        if self.line_ok(l) && self.way_stops(self.line_stops(l), self.line_path(l), self.line_ones(l)).is_some_and(|(f, b)| f.contains(&node) || b.contains(&node)) {
-                            return Err(Issue::StationInUse { node, line: l });
-                        }
-                    }
-                }
+                // (a station a run stops at in place of a stop of its line, its pick, is picked again in the
+                // same edit: `TrackWorld::pick_ops`, T-3960)
                 self.stations[i] = None;
                 for p in platform_ids(node) {
                     self.platforms[p] = None;

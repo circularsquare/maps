@@ -177,8 +177,9 @@ fn t3565_far_legs_each_served_one_way() {
     }
 }
 
-/// T-3605 (Anita 2026-11-17): stations side by side on the two legs (40 m apart) are two one-way
-/// stops, never a pair. One click adds the station clicked, served one way; both clicked, each is;
+/// T-3605 (Anita 2026-11-17): stations side by side on the two legs (40 m apart), both listed, are two one-way
+/// stops, never a pair. One click adds the station clicked, served both ways with the other side picked for the
+/// other way (T-3960, her decision 3, 11-21); both clicked, each is served once;
 /// either taken out again (by a map click, `set_stops` less it, or the panel's `drop_stop`), the
 /// other is left a half dot served by its own run only, and no train stops at the one taken out.
 #[test]
@@ -192,9 +193,12 @@ fn t3605_side_by_side_stations_are_stops_of_their_own() {
                 let l = new_line(&mut a, &[p, q]);
                 assert_eq!(a.add_stop(l, side[out]), 0, "{}", a.issues());
                 assert_eq!(a.w.net.line_stops(l), &[p, side[out], q][..], "{what}: the station clicked, alone");
-                assert_served_once(&a, l, &[side[out]], &format!("{what}, one clicked"));
-                assert!(a.line_back_stops(l).is_empty(), "{what}: no way-back station stands in");
+                // T-3960 (smart allocation): one click is a two-way stop, the other side's station picked for the way
+                // the clicked one does not run
+                assert_eq!(a.w.net.line_picks(l), &[(side[out], side[keep])], "{what}: the other side picked");
+                assert!(a.w.svc.lines[l as usize].runs.iter().all(|r| !r.passes(1)), "{what}: served both ways");
                 assert_eq!(a.add_stop(l, side[keep]), 0, "{}", a.issues());
+                assert!(a.w.net.line_picks(l).is_empty(), "{what}: listed, the other side is a stop of its own");
                 assert_served_once(&a, l, &[n, s], &format!("{what}, both"));
                 let first = a.w.net.line_stops(l)[0];
                 if by_drop {

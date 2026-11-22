@@ -270,14 +270,14 @@ impl Network {
         let back = if once { None } else {
             let b = match kept {
                 Some(k) => Some((k.stops.clone(), k.path.clone())),
-                None => self.back_run_of(stops, path, ones),
+                None => self.back_run_with(stops, path, ones, self.line_picks(l)),
             };
             match b {
                 Some(b) => Some(b),
                 None => return Err(Issue::NoWayBack { line: l }),
             }
         };
-        let fwd = self.fwd_stops_of(stops, path, ones);
+        let fwd = self.fwd_stops_of(stops, path, ones, self.line_picks(l));
         let one = |s: &[u32]| s.iter().any(|&s| self.one_side(s).is_some());
         if one(stops) || one(&fwd) || back.as_ref().is_some_and(|b| one(&b.0)) {
             let at = if fwd == stops { at } else { self.match_run(&nodes, &fwd, &turns, ones, path).map(|m| m.0).ok_or(Issue::LinePath { line: l })? };

@@ -21,9 +21,11 @@ impl TrackApi {
         let Some((stops, path)) = edited_stops(&self.w.net, stops, false, &[]) else {
             return self.no_route(id, stops);
         };
-        let mut d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([high, medium, low]), auto: None, name, colour, tph: if stops.len() < 2 { [0.0; 3] } else { [6.0, 3.0, 1.0] }, stops, path, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, twin: Default::default(), weekend: Default::default(), ones: vec![], only: vec![], fare_dist: false };
+        let mut d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([high, medium, low]), auto: None, name, colour, tph: if stops.len() < 2 { [0.0; 3] } else { [6.0, 3.0, 1.0] }, stops, path, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, twin: Default::default(), weekend: Default::default(), ones: vec![], picks: vec![], only: vec![], fare_dist: false };
         // T-3542: a line of four or five rows runs its high count at midday and in the afternoon too
         d.x = Extra::of_high(&d);
+        // T-3960: each stop picked as a click would
+        settle_picks(&self.w.net, id, &mut d, None);
         self.run(Op::Line { id, data: Some(d) })
     }
     /// Change a line's stops, keeping everything else; the path is found again.
@@ -35,7 +37,7 @@ impl TrackApi {
         let Some((stops, path)) = edited_stops(&self.w.net, stops, d.hand, &d.ones) else { return self.no_route(id, stops) };
         d.stops = stops;
         d.path = path;
-        if !settle_ones(&self.w.net, &mut d) {
+        if !settle_stops(&self.w.net, id, &mut d, None) {
             return self.refuse(Issue::LinePath { line: id });
         }
         self.run(Op::Line { id, data: Some(d) })
@@ -51,7 +53,7 @@ impl TrackApi {
         d.stops = stops;
         d.path = path;
         d.hand = true;
-        if !settle_ones(&self.w.net, &mut d) {
+        if !settle_stops(&self.w.net, id, &mut d, None) {
             return self.refuse(Issue::LinePath { line: id });
         }
         self.run(Op::Line { id, data: Some(d) })
@@ -75,7 +77,7 @@ impl TrackApi {
             // T-3565: one-way stations go where the track puts them, whatever the cost
             if let Some((stops, path)) = super::legs::sorted(net, &once, &mut memo, &d.ones) {
                 (d.stops, d.path) = (stops, path);
-                if !settle_ones(&self.w.net, &mut d) {
+                if !settle_stops(&self.w.net, id, &mut d, None) {
                     return self.refuse(Issue::LinePath { line: id });
                 }
                 return self.run(Op::Line { id, data: Some(d) });
@@ -90,7 +92,7 @@ impl TrackApi {
                 d.path = path;
             }
         }
-        if !settle_ones(&self.w.net, &mut d) {
+        if !settle_stops(&self.w.net, id, &mut d, None) {
             return self.refuse(Issue::LinePath { line: id });
         }
         self.run(Op::Line { id, data: Some(d) })
@@ -149,7 +151,7 @@ impl TrackApi {
         } else {
             d.stops = stops;
         }
-        if !settle_ones(&self.w.net, &mut d) {
+        if !settle_stops(&self.w.net, id, &mut d, None) {
             return self.refuse(Issue::LinePath { line: id });
         }
         self.run(Op::Line { id, data: Some(d) })
@@ -160,7 +162,7 @@ impl TrackApi {
         let Some((stops, path)) = dropped(&self.w.net, &d, lo, hi) else { return self.refuse(Issue::LinePath { line: id }) };
         d.stops = stops;
         d.path = path;
-        if !settle_ones(&self.w.net, &mut d) {
+        if !settle_stops(&self.w.net, id, &mut d, None) {
             return self.refuse(Issue::LinePath { line: id });
         }
         self.run(Op::Line { id, data: Some(d) })
@@ -346,31 +348,15 @@ impl TrackApi {
     /// stops. A line never turns round a loop by itself; the right click does that (T-3140, `turn_end`).
     /// 2 when there is nowhere to put it.
     pub fn add_stop(&mut self, id: u32, station: u32) -> u32 {
-        let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
-        if self.port_clash(&d, &[station]) {
-            return self.refuse(Issue::PortStop { line: id });
-        }
-        let Some((stops, _)) = best_insert(&self.w.net, id, station, &mut HopMemo::new()) else {
-            if self.train_kept_off(&d.stops, station) {
-                return self.refuse(Issue::TramTrack { line: id });
-            }
-            self.issues.clear();
-            self.money_short = None;
-            return 2;
-        };
-        let Some((stops, path)) = edited_stops(&self.w.net, &stops, d.hand, &d.ones) else { return self.refuse(Issue::LinePath { line: id }) };
-        (d.stops, d.path) = (stops, path);
-        if !settle_ones(&self.w.net, &mut d) {
-            return self.refuse(Issue::LinePath { line: id });
-        }
-        self.run(Op::Line { id, data: Some(d) })
+        self.add_stop_with(id, station, None)
     }
     /// T-3711, the line tool's shift-click: `station` made a stop served one way only, the way that
     /// makes sense (`settle_ones`: the way the line goes there unless the other turns back less), put
     /// in where `add_stop` puts it if it is no stop yet; the other run passes it, or keeps to its own
     /// track. On such a stop already, it is
-    /// served both ways again. A one-way station, or one with its platform on one track, is one way
-    /// already: it goes in as `add_stop` puts it. 2 when there is nowhere to put it.
+    /// served both ways again. A station with its platform on one track is one way already: it goes in
+    /// as `add_stop` puts it. A one-way station (T-3960) goes in with no pick, served one way; on the
+    /// line, its pick is dropped (one way) or made again (both ways). 2 when there is nowhere to put it.
     pub fn one_way_stop(&mut self, id: u32, station: u32) -> u32 {
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
         let net = &self.w.net;
@@ -379,6 +365,16 @@ impl TrackApi {
         }
         if net.is_port(station) {
             return self.refuse(Issue::PortStop { line: id });
+        }
+        // T-3960: a one-way station is one way by its track; its stop is served both ways only by its pick (a station
+        // on the other leg), which the shift click drops, or makes again on a stop that has none
+        if net.leg_stop(station) && !d.ones.iter().any(|x| x.0 == station) {
+            if !d.stops.contains(&station) {
+                return self.add_stop_with(id, station, Some((station, false)));
+            }
+            let on = super::super::perdir::pick_of(&d.picks, station).is_none();
+            settle_picks(net, id, &mut d, Some((station, on)));
+            return self.run(Op::Line { id, data: Some(d) });
         }
         if !net.can_one_stop(station) {
             return if d.stops.contains(&station) { 0 } else { self.add_stop(id, station) };
@@ -406,7 +402,7 @@ impl TrackApi {
         // the way it is served comes from the route with it a plain stop; then the route with it one way
         let Some((stops, path)) = edited_stops(net, &d.stops, d.hand, &d.ones) else { return self.refuse(Issue::LinePath { line: id }) };
         (d.stops, d.path) = (stops, path);
-        if !settle_ones(net, &mut d) {
+        if !settle_stops(net, id, &mut d, None) {
             return self.refuse(Issue::LinePath { line: id });
         }
         self.run(Op::Line { id, data: Some(d) })
@@ -1106,6 +1102,28 @@ impl TrackApi {
 }
 
 impl TrackApi {
+    /// `add_stop`, the stop's pick settled with `force` (`settle_picks`).
+    fn add_stop_with(&mut self, id: u32, station: u32, force: Option<(u32, bool)>) -> u32 {
+        let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
+        if self.port_clash(&d, &[station]) {
+            return self.refuse(Issue::PortStop { line: id });
+        }
+        let Some((stops, _)) = best_insert(&self.w.net, id, station, &mut HopMemo::new()) else {
+            if self.train_kept_off(&d.stops, station) {
+                return self.refuse(Issue::TramTrack { line: id });
+            }
+            self.issues.clear();
+            self.money_short = None;
+            return 2;
+        };
+        let Some((stops, path)) = edited_stops(&self.w.net, &stops, d.hand, &d.ones) else { return self.refuse(Issue::LinePath { line: id }) };
+        (d.stops, d.path) = (stops, path);
+        if !settle_stops(&self.w.net, id, &mut d, force) {
+            return self.refuse(Issue::LinePath { line: id });
+        }
+        self.run(Op::Line { id, data: Some(d) })
+    }
+
     /// T-3889: the refusal for `stops` that have no route as line `id`'s: `TramTrack` where they are
     /// a train line's (no tram stop) and only tram track joins one of them to the first, else
     /// `LinePath`.
@@ -1209,6 +1227,42 @@ fn settle_ones(net: &Network, d: &mut LineData) -> bool {
         }
     }
     true
+}
+
+/// A stop edit's one-way stops (`settle_ones`) and then its picks (`settle_picks`) settled on `d`, line `id` as it
+/// stands before the edit. False when the one-way stops have no route.
+fn settle_stops(net: &Network, id: u32, d: &mut LineData, force: Option<(u32, bool)>) -> bool {
+    if !settle_ones(net, d) {
+        return false;
+    }
+    settle_picks(net, id, d, force);
+    true
+}
+
+/// T-3960 (smart allocation, notes/T-3960.md): `d`'s picks after a stop edit of line `id` (as it stands before the
+/// edit, if it is one). A stop keeps its pick while the pick is no stop of the line; a stop the click made (new to
+/// the line, an end that is now between the ends, or a one-way stop the player set that is served both ways again)
+/// gets one (`smart_picks`). So a click on one leg of a split takes the other leg's station for the other way, and
+/// two stations listed stay two stops (T-3605). `force`: a station whose pick is made again (true) or dropped
+/// (false), the shift click on a one-way station.
+fn settle_picks(net: &Network, id: u32, d: &mut LineData, force: Option<(u32, bool)>) {
+    if d.bus.is_some() || d.ferry.is_some() {
+        d.picks.clear();
+        return;
+    }
+    let live = net.line_ok(id);
+    let (old, old_ones): (&[u32], &[(u32, u8)]) = if live { (net.line_stops(id), net.line_ones(id)) } else { (&[], &[]) };
+    let n = old.len();
+    let fresh = |s: u32| {
+        let k = old.iter().position(|&x| x == s);
+        k.map_or(true, |k| k == 0 || k + 1 == n) || (old_ones.iter().any(|x| x.0 == s) && !d.ones.iter().any(|x| x.0 == s)) || force == Some((s, true))
+    };
+    let mut held = super::super::perdir::tidy_picks(&d.picks, &d.stops, &d.ones);
+    if let Some((s, _)) = force {
+        held.retain(|x| x.0 != s);
+    }
+    let picks = net.smart_picks(&d.stops, &d.path, &d.ones, &held, |s| force != Some((s, false)) && fresh(s));
+    d.picks = super::super::perdir::tidy_picks(&picks, &d.stops, &d.ones);
 }
 
 /// A path's node list, `path.len() + 1` nodes.

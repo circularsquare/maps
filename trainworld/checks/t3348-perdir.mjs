@@ -1,9 +1,9 @@
 // One-way stations on a split, Anita's case (reports/t3348-split-legs.png). A double track splits into two
 // one-way single legs 150 m apart, a station on each, and rejoins as double; a line West - East run both
-// ways. Each leg's station is a stop of its own, served once a round trip by the run along its leg and
-// passed by the other (T-3565, T-3605: never paired across the split; T-3348's pairing was dropped). Clicked
-// on the north (westbound) leg, the line lists it and only the way back stops there; with the south leg's
-// station added too, each run stops at its own leg's station, and demand's riders board at both. Picture in
+// ways. Clicked on the north (westbound) leg, the line lists it as one two-way stop: the way back stops there,
+// the way out at the south leg's station, picked at the click (T-3960, her decision 3). With the south leg's
+// station added too, each is a stop of its own served once a round trip by the run along its leg (T-3565,
+// T-3605), and demand's riders board at both. Picture in
 // artifacts/trainworld/t3348-perdir.png. From the maps root, on a Vite of your own
 // (node trainworld/checks/dev-nowatch.mjs 6170):
 //   node trainworld/checks/t3348-perdir.mjs [dev url]
@@ -73,12 +73,12 @@ try {
     const ways = Object.fromEntries(Object.entries(s.oneWayAt ?? {}).map(([k, h]) => [k, Math.cos(h) > 0 ? 'east' : 'west']));
     return { stops: l.stops.map(Number), ways, backStops: s.backStops?.map(Number) ?? null, stopS: s.stopS.map((r) => r.length), broken: l.broken ?? false };
   }, line.line);
-  // the click lands on the north leg, which runs westbound: only the way back stops there
+  // the click lands on the north leg, which runs westbound: the way back stops there, the way out on the south leg
   const ins = await edit({ op: 'insertStop', line: line.line, station: I.north });
   await wait(800);
   const st = await read();
   check(ins?.ok && JSON.stringify(st.stops) === JSON.stringify([I.West, I.north, I.East]), 'the north leg station clicked is the stop', JSON.stringify(st));
-  check(st.ways[I.north] === 'west' && Object.keys(st.ways).length === 1 && !st.backStops, 'served one way, by the way back (westbound); no pairing with the south leg', JSON.stringify(st));
+  check(Object.keys(st.ways).length === 0, 'served both ways, a full dot: the way out at the south leg (T-3960)', JSON.stringify(st));
   check(st.stopS[0] === 3 && st.stopS[1] === 3 && !st.broken, 'both runs run', JSON.stringify(st));
   // the south leg's station too: each run stops at its own leg's station
   const ins2 = await edit({ op: 'insertStop', line: line.line, station: I.south });

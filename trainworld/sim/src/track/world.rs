@@ -335,6 +335,7 @@ impl TrackWorld {
             super::legacy::find_bundles(&mut self.net);
         }
         // T-3954: a save from before kept returns (or a line that kept none) routes them once here
+        self.net.keep_old_picks();
         self.net.keep_backs();
         self.svc.update_all(&self.net);
         self.weekend_as_saved = self.net.rates_from_save && self.net.rest_solved;
@@ -2191,6 +2192,14 @@ impl TrackWorld {
                 inv = Op::Batch(vec![inv2, inv]);
             }
         }
+        // T-3960: a stored pick the edit took away (its station gone, or no longer serving that way) is picked again
+        let ops = if rerouted { self.pick_ops() } else { vec![] };
+        if !ops.is_empty() {
+            if let Ok((inv2, t2, der2)) = self.apply_and_derive(Op::Batch(ops)) {
+                merge_derived(&mut t, &mut der, t2, der2);
+                inv = Op::Batch(vec![inv2, inv]);
+            }
+        }
         // T-3954: the return runs the edit may have changed, routed again and kept in the same edit, so its undo puts
         // back exactly the ones it took (an undo, a redo or a rollback restores them as they were and routes nothing)
         let ops = if rerouted { self.back_ops(&t, &der) } else { vec![] };
@@ -2201,6 +2210,27 @@ impl TrackWorld {
             }
         }
         Ok((inv, t, der))
+    }
+
+    /// T-3960: ops picking again each rail line's stored picks that no longer serve (`Network::picks_gone`): those
+    /// stops alone, by smart allocation (`smart_picks`), the rest kept.
+    fn pick_ops(&self) -> Vec<Op> {
+        let net = &self.net;
+        (0..net.line_count() as u32)
+            .filter(|&l| net.line_ok(l) && !net.line_picks(l).is_empty())
+            .filter_map(|l| {
+                let gone = net.picks_gone(l);
+                if gone.is_empty() {
+                    return None;
+                }
+                let mut d = net.line_data(l)?;
+                let (stops, path, ones) = (net.line_stops(l), net.line_path(l), net.line_ones(l));
+                let held: Vec<(u32, u32)> = d.picks.iter().copied().filter(|x| !gone.contains(&x.0)).collect();
+                let picks = net.smart_picks(stops, path, ones, &held, |s| gone.contains(&s));
+                d.picks = super::perdir::tidy_picks(&picks, stops, ones);
+                Some(Op::Line { id: l, data: Some(d) })
+            })
+            .collect()
     }
 
     /// T-3954 (05-sim section 6): ops keeping each return run an edit may have changed (the lines it set, those on

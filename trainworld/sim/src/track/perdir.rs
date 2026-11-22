@@ -1,8 +1,9 @@
 //! T-3348 stage 1 (notes/T-3348.md): per-direction stops. A line stops at a station, and each run
 //! stops at the platform on its own track: where a stop's own platform is not on a run's way (a
-//! one-track station's platform on the other track; a one-way station is a stop of its own, T-3605), that
-//! run stops at the nearest station of the stop's complex, or failing that within riders' change
-//! walk, whose platform its trains pass on their own track. The line keeps one stop; nothing is saved.
+//! one-track station's platform on the other track, a one-way station's on its leg), that run stops at
+//! the station the line stored for it (T-3960, track rework stage 4a2, notes/T-3960.md: picked at the
+//! click from the stop's complex, or failing that within riders' change walk, whose platform its trains
+//! pass on their own track; `LineData::picks`). The line keeps one stop.
 
 use std::f64::consts::PI;
 
@@ -13,6 +14,24 @@ use super::net::{match_stops, path_dir, path_edge, Network, RoutedBack};
 const WAY_WALK_M: f64 = 300.0;
 /// A station runs a run's way when its track there is within 60 degrees of the run's heading.
 const WAY_COS: f64 = 0.5;
+
+/// T-3960: the first station stop `s`'s stored picks (`LineData::picks`) name, if any.
+pub fn pick_of(picks: &[(u32, u32)], s: u32) -> Option<u32> {
+    picks.iter().find(|x| x.0 == s).map(|x| x.1)
+}
+
+/// T-3960: `picks` as a line keeps them: at most two (one each way) per stop of `stops` that is not a one-way stop the
+/// player set (`ones`, served one way by her word), none naming a stop of the line (two stations listed are two
+/// stops, T-3605).
+pub fn tidy_picks(picks: &[(u32, u32)], stops: &[u32], ones: &[(u32, u8)]) -> Vec<(u32, u32)> {
+    let mut out: Vec<(u32, u32)> = vec![];
+    for &(s, m) in picks {
+        if s != m && stops.contains(&s) && !stops.contains(&m) && !ones.iter().any(|x| x.0 == s) && !out.contains(&(s, m)) && out.iter().filter(|x| x.0 == s).count() < 2 {
+            out.push((s, m));
+        }
+    }
+    out
+}
 
 impl Network {
     /// Station `n`'s platform serves one way only: on one-way single track, or a one-track station
@@ -40,17 +59,17 @@ impl Network {
 
     /// The stations a stop at `s` may use on a run its own platform does not serve, nearest first:
     /// the other stations of its complex, then any within `WAY_WALK_M`; of its family of track, no
-    /// port. T-3605 (Anita 2026-11-17): none for a one-way station (`leg_heading`), nor is one in any
-    /// group: it is a stop of its own, served one way, so the stop list says where trains stop.
-    fn way_group(&self, s: u32) -> Vec<u32> {
-        if self.leg_heading(s).is_some() {
+    /// port. `legs`: one-way stations too (T-3960's picks at a click); without, the rule saves from before
+    /// stored picks are read by (T-3605: none for a one-way station, nor is one in any group).
+    fn way_group(&self, s: u32, legs: bool) -> Vec<u32> {
+        if !legs && self.leg_heading(s).is_some() {
             return vec![];
         }
         let i = s as usize;
         let family = self.node_kind(s).spec().family;
         let dist = |m: u32| (self.node_x[m as usize] - self.node_x[i]).hypot(self.node_y[m as usize] - self.node_y[i]);
         let reach = WAY_WALK_M * self.k_at(self.node_y[i]);
-        let ok = |m: u32| m != s && self.is_station(m) && !self.trackless(m) && self.node_kind(m).spec().family == family && self.leg_heading(m).is_none();
+        let ok = |m: u32| m != s && self.is_station(m) && !self.trackless(m) && self.node_kind(m).spec().family == family && (legs || self.leg_heading(m).is_none());
         let mut out: Vec<u32> = self.complex_of(s).into_iter().filter(|&m| ok(m)).collect();
         out.sort_by(|&a, &b| dist(a).total_cmp(&dist(b)));
         let mut walk: Vec<u32> = (0..self.node_count() as u32).filter(|&m| ok(m) && !out.contains(&m) && dist(m) <= reach).collect();
@@ -61,11 +80,14 @@ impl Network {
 
     /// The station of `s`'s group (`way_group`) where a run heading `th` (radians, world frame) at
     /// `s` stops: the nearest whose platform its trains pass on their own track, none of `skip`.
-    pub fn way_station(&self, s: u32, th: f64, skip: &[u32]) -> Option<u32> {
-        self.way_group(s).into_iter().find(|&m| {
-            let c = (th - self.node_heading[m as usize]).cos();
-            !skip.contains(&m) && c.abs() >= WAY_COS && self.serves_way(m, c > 0.0)
-        })
+    fn way_station(&self, s: u32, th: f64, skip: &[u32], legs: bool) -> Option<u32> {
+        self.way_group(s, legs).into_iter().find(|&m| !skip.contains(&m) && self.serves_heading(m, th))
+    }
+
+    /// Whether trains heading `th` (radians, world frame) through station `m` stop at its platform on their own track.
+    fn serves_heading(&self, m: u32, th: f64) -> bool {
+        let c = (th - self.node_heading[m as usize]).cos();
+        self.node_ok(m) && self.is_station(m) && c.abs() >= WAY_COS && self.serves_way(m, c > 0.0)
     }
 
     /// The stations a click adding station `s` to a line may add in its place (`best_slot`): where
@@ -75,7 +97,7 @@ impl Network {
         if !self.is_station(s) || !self.way_limited(s) {
             return vec![];
         }
-        self.way_group(s).into_iter().filter(|&m| self.way_limited(m)).collect()
+        self.way_group(s, false).into_iter().filter(|&m| self.way_limited(m)).collect()
     }
 
     /// T-3565: the heading (radians, world frame) trains run through station `s` on one-way single
@@ -351,10 +373,17 @@ impl Network {
 
     /// Each run's stop nodes for a rail line's `stops` and forward `path`: run 0's, and run 1's in
     /// run 0's order (reversed, run 1's own). A stop between the ends that a run cannot stop at its
-    /// way (its platform on the other track, or its track not running that way) is that run's
-    /// `way_station` where there is one; run 0's only where the forward path passes it. Ends, and
-    /// stops where trains turn back, keep theirs. None when the stops do not match the path.
-    pub fn way_stops(&self, stops: &[u32], path: &[u32], ones: &[(u32, u8)]) -> Option<(Vec<u32>, Vec<u32>)> {
+    /// way (its platform on the other track, or its track not running that way; a one-way station the
+    /// run does not pass) is that run's stored pick (`picks`, T-3960) where it still serves that way and
+    /// is no stop of the line; run 0's only where the forward path passes it. Ends, and stops where
+    /// trains turn back, keep theirs. None when the stops do not match the path.
+    pub fn way_stops(&self, stops: &[u32], path: &[u32], ones: &[(u32, u8)], picks: &[(u32, u32)]) -> Option<(Vec<u32>, Vec<u32>)> {
+        self.way_runs(stops, path, ones, |s, th| self.pick_for(picks, s, th).filter(|m| !stops.contains(m)))
+    }
+
+    /// `way_stops` with `pick(stop, heading)` naming the station a run heading `heading` (radians, world frame)
+    /// stops at in place of `stop`; a one-way station's other run asks only where `pick` may name one for it.
+    fn way_runs(&self, stops: &[u32], path: &[u32], ones: &[(u32, u8)], mut pick: impl FnMut(u32, f64) -> Option<u32>) -> Option<(Vec<u32>, Vec<u32>)> {
         if path.is_empty() || !stops.iter().any(|&s| self.node_ok(s) && self.way_limited(s)) {
             return Some((stops.to_vec(), stops.to_vec()));
         }
@@ -367,7 +396,17 @@ impl Network {
         let (mut fwd, mut back) = (stops.to_vec(), stops.to_vec());
         for j in 1..stops.len().saturating_sub(1) {
             let (s, k) = (stops[j], at[j]);
-            if legs[j] || !stopped[j] || !self.node_ok(s) || !self.way_limited(s) || k == 0 || k >= path.len() || rev.contains(&k) {
+            if legs[j] {
+                // T-3960: a one-way station (no one-way stop the player set): the run that does not pass it on its own
+                // track stops at its pick, heading the other way along it
+                if let Some(h) = self.leg_heading(s).filter(|_| !ones.iter().any(|x| x.0 == s)) {
+                    if let Some(m) = pick(s, h + PI) {
+                        if stopped[j] { back[j] = m } else { fwd[j] = m }
+                    }
+                }
+                continue;
+            }
+            if !stopped[j] || !self.node_ok(s) || !self.way_limited(s) || k == 0 || k >= path.len() || rev.contains(&k) {
                 continue;
             }
             let (pin, pout) = (path[k - 1], path[k]);
@@ -376,13 +415,13 @@ impl Network {
             let th = self.node_heading[s as usize] + if side == 0 { 0.0 } else { PI };
             let one = self.one_side(s);
             if one.is_some_and(|w| w != side) {
-                if let Some(m) = self.way_station(s, th, stops) {
+                if let Some(m) = pick(s, th) {
                     fwd[j] = m;
                 }
             }
             let back_ok = self.dir_ok(pout ^ 1) && self.dir_ok(pin ^ 1) && one.map_or(true, |w| arrive(pout ^ 1) == Some(w));
             if !back_ok {
-                if let Some(m) = self.way_station(s, th + PI, stops) {
+                if let Some(m) = pick(s, th + PI) {
                     back[j] = m;
                 }
             }
@@ -393,25 +432,95 @@ impl Network {
         Some((fwd, back))
     }
 
+    /// T-3960: the rule from before stored picks (T-3348, T-3605), which a save that stored none is read by: per
+    /// stop a run cannot stop at, the nearest station of its group (`way_group`, no one-way station) whose platform
+    /// that run's trains pass on their own track, none a stop of the line.
+    pub fn old_picks(&self, stops: &[u32], path: &[u32], ones: &[(u32, u8)]) -> Vec<(u32, u32)> {
+        let mut out: Vec<(u32, u32)> = vec![];
+        let _ = self.way_runs(stops, path, ones, |s, th| {
+            if self.leg_heading(s).is_some() {
+                return None;
+            }
+            let m = self.way_station(s, th, stops, false)?;
+            if !out.contains(&(s, m)) {
+                out.push((s, m));
+            }
+            Some(m)
+        });
+        out
+    }
+
+    /// T-3960 (smart allocation, 04-stops): the picks for `stops` on `path` after a stop edit. A stop of `held`
+    /// keeps its pick; a stop `fresh` says is new to the line gets one for the run that cannot stop at its own
+    /// platform: the nearest station of its group (`way_group`, one-way stations included, so the click on one leg of
+    /// a split takes the other leg's station for the other way) whose platform that run's trains pass on their own
+    /// track, none a stop of the line or another stop's pick; any other stop keeps none.
+    pub fn smart_picks(&self, stops: &[u32], path: &[u32], ones: &[(u32, u8)], held: &[(u32, u32)], fresh: impl Fn(u32) -> bool) -> Vec<(u32, u32)> {
+        let mut out: Vec<(u32, u32)> = held.iter().copied().filter(|x| stops.contains(&x.0)).collect();
+        let _ = self.way_runs(stops, path, ones, |s, th| {
+            if let Some(m) = self.pick_for(&out, s, th) {
+                return Some(m);
+            }
+            if !fresh(s) {
+                return None;
+            }
+            let taken: Vec<u32> = stops.iter().copied().chain(out.iter().map(|x| x.1)).collect();
+            let m = self.way_station(s, th, &taken, true)?;
+            out.push((s, m));
+            Some(m)
+        });
+        out
+    }
+
+    /// T-3960: the stops of line `l` whose stored pick no longer serves (`way_stops` would not take it): its station
+    /// gone, or no longer serving the way it stood in for.
+    pub fn picks_gone(&self, l: u32) -> Vec<u32> {
+        let picks = self.line_picks(l);
+        let mut gone: Vec<u32> = picks.iter().filter(|&&(_, m)| !self.node_ok(m) || !self.is_station(m)).map(|x| x.0).collect();
+        if picks.is_empty() || !gone.is_empty() {
+            return gone;
+        }
+        let (stops, path, ones) = (self.line_stops(l), self.line_path(l), self.line_ones(l));
+        let _ = self.way_runs(stops, path, ones, |s, th| {
+            pick_of(picks, s)?;
+            let m = self.pick_for(picks, s, th);
+            if m.is_none() && !gone.contains(&s) {
+                gone.push(s);
+            }
+            m
+        });
+        gone
+    }
+
+    /// T-3960: of `picks`, the station stop `s` has for a run heading `th` (radians, world frame): one serving that way.
+    fn pick_for(&self, picks: &[(u32, u32)], s: u32, th: f64) -> Option<u32> {
+        picks.iter().find(|x| x.0 == s && self.serves_heading(x.1, th)).map(|x| x.1)
+    }
+
     /// Run 0's stop nodes in its order (`way_stops`).
-    pub fn fwd_stops_of(&self, stops: &[u32], path: &[u32], ones: &[(u32, u8)]) -> Vec<u32> {
-        self.way_stops(stops, path, ones).map_or_else(|| stops.to_vec(), |w| w.0)
+    pub fn fwd_stops_of(&self, stops: &[u32], path: &[u32], ones: &[(u32, u8)], picks: &[(u32, u32)]) -> Vec<u32> {
+        self.way_stops(stops, path, ones, picks).map_or_else(|| stops.to_vec(), |w| w.0)
     }
 
     /// Run 1's stop nodes in its own order and its path (T-3094, T-3348): the partner lookup
     /// (`partner_back`) where it holds; else the route through them; failing that, the route through
     /// the line's own stops reversed. None when there is no way back. Worked out afresh each call; a
-    /// line's own return is `back_run`.
+    /// line's own return is `back_run`. With no picks (`back_run_with` takes a line's).
     pub fn back_run_of(&self, stops: &[u32], path: &[u32], ones: &[(u32, u8)]) -> Option<(Vec<u32>, Vec<u32>)> {
-        match self.partner_back(stops, path, ones) {
+        self.back_run_with(stops, path, ones, &[])
+    }
+
+    /// `back_run_of` with the stored picks `picks` (T-3960).
+    pub fn back_run_with(&self, stops: &[u32], path: &[u32], ones: &[(u32, u8)], picks: &[(u32, u32)]) -> Option<(Vec<u32>, Vec<u32>)> {
+        match self.partner_back(stops, path, ones, picks) {
             Ok(b) => Some(b),
             Err(own) => self.routed_back(stops, path, ones, own),
         }
     }
 
     /// Run 1's own stop nodes in its order: run 1's `way_stops`, reversed.
-    fn back_own(&self, stops: &[u32], path: &[u32], ones: &[(u32, u8)]) -> Vec<u32> {
-        let mut own = self.way_stops(stops, path, ones).map_or_else(|| stops.to_vec(), |w| w.1);
+    fn back_own(&self, stops: &[u32], path: &[u32], ones: &[(u32, u8)], picks: &[(u32, u32)]) -> Vec<u32> {
+        let mut own = self.way_stops(stops, path, ones, picks).map_or_else(|| stops.to_vec(), |w| w.1);
         own.reverse();
         own
     }
@@ -419,9 +528,9 @@ impl Network {
     /// T-3954 (05-sim section 6): the return run as a lookup, no search: the forward path mapped entry by entry,
     /// backward, onto each track's partner (`partner_entry`), where every entry has one and the result stops at run
     /// 1's own stops in order. Else (Err) those stops, for `routed_back`.
-    pub fn partner_back(&self, stops: &[u32], path: &[u32], ones: &[(u32, u8)]) -> Result<(Vec<u32>, Vec<u32>), Vec<u32>> {
+    pub fn partner_back(&self, stops: &[u32], path: &[u32], ones: &[(u32, u8)], picks: &[(u32, u32)]) -> Result<(Vec<u32>, Vec<u32>), Vec<u32>> {
         let rs: Vec<u32> = stops.iter().rev().copied().collect();
-        let own = self.back_own(stops, path, ones);
+        let own = self.back_own(stops, path, ones, picks);
         let back: Option<Vec<u32>> = path.iter().rev().map(|&p| self.partner_entry(p)).collect();
         // T-3651: a one-way station off the forward path is the way back's to stop at, so the forward
         // path run backward (the same track) will not do
@@ -464,8 +573,20 @@ impl Network {
         if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) || path.is_empty() || self.runs_once(l, stops, path) {
             return None;
         }
-        let own = self.partner_back(stops, path, ones).err()?;
+        let own = self.partner_back(stops, path, ones, self.line_picks(l)).err()?;
         self.routed_back(stops, path, ones, own).map(|(stops, path)| RoutedBack { stops, path })
+    }
+
+    /// T-3960: the lines a load found no stored picks for (`picks_due`: a save from before them) take the picks the
+    /// rule of that time gives (`old_picks`), so they run as they did; with no undo, before their returns are kept.
+    pub fn keep_old_picks(&mut self) {
+        for l in std::mem::take(&mut self.picks_due) {
+            if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) {
+                continue;
+            }
+            let picks = self.old_picks(self.line_stops(l), self.line_path(l), self.line_ones(l));
+            self.line_picks[l as usize] = tidy_picks(&picks, self.line_stops(l), self.line_ones(l));
+        }
     }
 
     /// T-3954: every rail line that keeps no return run routes its own where it needs one (`back_to_keep`), with no
@@ -483,6 +604,6 @@ impl Network {
         if let Some(b) = self.kept_back(l) {
             return Some((b.stops.clone(), b.path.clone()));
         }
-        self.back_run_of(self.line_stops(l), self.line_path(l), self.line_ones(l))
+        self.back_run_with(self.line_stops(l), self.line_path(l), self.line_ones(l), self.line_picks(l))
     }
 }

@@ -313,6 +313,9 @@ pub fn twin_data(parent: u32, p: &LineData, stops: Vec<u32>, path: Vec<u32>, was
     d.outer.clear();
     d.hand = false;
     d.twin = Twin::Of(parent);
+    // T-3960: the parent's picks name stations on its own pair; the twin's stops take none (a one-track station's
+    // other way passes on the twin), until patterns replace the twin (stage 6c)
+    d.picks.clear();
     if let Some(w) = was {
         d.tph = w.tph;
         d.x.tph = w.x.tph;

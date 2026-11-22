@@ -276,6 +276,15 @@ impl TrackApi {
         let back: Vec<u32> = (0..n).rev().filter_map(|k| ls.stop_node(1, k)).collect();
         if back.len() != ls.stops.len() || back == ls.stops { vec![] } else { back }
     }
+    /// T-3960: the stations the forward run stops at, first stop to last, where one is not the line's own stop (a
+    /// stored pick on the other leg of a split); else empty. As `line_back_stops`, for demand. Only a one-way
+    /// station's pick, the case 4a2 made: a one-track station's (T-3348) stays as demand had it, for 4c to move.
+    pub fn line_fwd_stops(&self, id: u32) -> Vec<u32> {
+        let Some(ls) = self.w.svc.lines.get(id as usize).filter(|l| l.ok && !l.is_bus()) else { return vec![] };
+        let net = &self.w.net;
+        let fwd: Vec<u32> = (0..ls.runs[0].stop_idx.len().min(ls.stops.len())).filter_map(|k| if net.leg_stop(ls.stops[k]) { ls.stop_node(0, k) } else { Some(ls.stops[k]) }).collect();
+        if fwd.len() != ls.stops.len() || fwd == ls.stops { vec![] } else { fwd }
+    }
     /// Where each stop is along a run's path, m (the train's middle when standing).
     pub fn line_stop_s(&self, line: u32, run: usize) -> Vec<f64> {
         self.w.svc.lines.get(line as usize).filter(|l| l.ok).map_or(vec![], |l| l.runs[run].stop_s.clone())

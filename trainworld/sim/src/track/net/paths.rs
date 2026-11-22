@@ -57,7 +57,7 @@ impl Network {
                 end = next;
                 let (ss, sp) = (&stops[a..=b], &path[pos[a]..end]);
                 let once = self.runs_once(l, ss, sp);
-                if !once && !self.back_run_of(ss, sp, ones).is_some_and(|(_, back)| back.iter().all(|&p| built_edge(path_edge(p)))) {
+                if !once && !self.back_run_with(ss, sp, ones, self.line_picks(l)).is_some_and(|(_, back)| back.iter().all(|&p| built_edge(path_edge(p)))) {
                     continue;
                 }
                 let n = b - a + 1;
@@ -112,17 +112,17 @@ impl Network {
     /// round the other way as run 0 goes round (T-3835): one-way track sends it round again, or back
     /// at a station partway, which no player means by a loop.
     pub fn runs_once(&self, l: u32, stops: &[u32], path: &[u32]) -> bool {
-        self.loop_kind(stops, path) != LoopKind::None && (self.line_one_way.get(l as usize).copied().unwrap_or(false) || !self.back_laps(stops, path, self.line_ones(l)))
+        self.loop_kind(stops, path) != LoopKind::None && (self.line_one_way.get(l as usize).copied().unwrap_or(false) || !self.back_laps(stops, path, self.line_ones(l), self.line_picks(l)))
     }
 
     /// T-3835: a loop's return run goes round once as run 0 does: its path run backward runs, or the
     /// way back `back_run_of` finds turns back no more often than run 0's path and passes the first
     /// stop no more often (no second lap).
-    pub fn back_laps(&self, stops: &[u32], path: &[u32], ones: &[(u32, u8)]) -> bool {
+    pub fn back_laps(&self, stops: &[u32], path: &[u32], ones: &[(u32, u8)], picks: &[(u32, u32)]) -> bool {
         if path.iter().all(|&p| self.dir_ok(p ^ 1)) {
             return true;
         }
-        let Some((_, back)) = self.back_run_of(stops, path, ones) else { return false };
+        let Some((_, back)) = self.back_run_with(stops, path, ones, picks) else { return false };
         let first = stops[0];
         let passes = |p: &[u32]| p.iter().filter(|&&e| self.path_nodes(e).1 == first).count();
         self.path_reversals(&back).len() <= self.path_reversals(path).len() && passes(&back) <= passes(path)
@@ -175,7 +175,7 @@ impl Network {
     }
 
     /// T-3348: line `l` stops at a station whose platform serves one way, so a run may stop at a station beside it
-    /// (`way_stops`, by distance, worked out on every edit until stops store their picks, stage 4), and an edit anywhere
+    /// (`way_stops`, its stored pick, which an edit near may take away, `TrackWorld::pick_ops`), and an edit anywhere
     /// near may add or take one: such a line's runs are rebuilt after every edit.
     pub fn way_beside(&self, l: u32) -> bool {
         self.line_stops(l).iter().any(|&s| self.node_ok(s) && self.way_limited(s))

@@ -82,18 +82,37 @@ fn t3348_split_legs_stop_each_way_on_its_own_leg() {
             assert_eq!(stops.len(), 3, "one stop at the pair: {stops:?}");
             let mid = stops[1];
             assert_eq!(mid, click, "right hand {right_hand}: the station clicked");
-            // T-3565: 150 m apart the two are no pair (that is 50 m at most): the stop is a one-way
-            // station, served by the run along its leg and passed by the other on its own
+            // T-3960 (Anita's decision 3, 11-21): one click makes a two-way stop, the run its leg does not
+            // carry stopping at the other leg's station, picked at the click and stored
+            let other = if click == n { s } else { n };
+            assert_eq!(net.line_picks(l), &[(click, other)], "right hand {right_hand}");
             assert!(net.line_path(l).iter().all(|&e| net.dir_ok(e)));
             assert!(net.path_reversals(net.line_path(l)).is_empty(), "no turn back on the way out");
             let (back_stops, back) = net.back_run(l).unwrap();
-            assert_eq!(back_stops, vec![q, mid, p], "right hand {right_hand}");
             assert!(net.path_reversals(&back).is_empty(), "no turn back on the way back");
+            assert_eq!(back_stops.len(), 3);
             let ls = &a.w.svc.lines[l as usize];
             assert!(ls.ok, "the service builds");
-            assert_eq!((svc_stop(&a, l, 0, 1), svc_stop(&a, l, 1, 1)), (mid, mid));
-            assert_eq!(ls.runs.iter().filter(|r| r.passes(1)).count(), 1, "right hand {right_hand}: served one way");
+            let at = [svc_stop(&a, l, 0, 1), svc_stop(&a, l, 1, 1)];
+            assert!(at.contains(&n) && at.contains(&s), "right hand {right_hand}: each run at its own leg, {at:?}");
+            assert!(ls.runs.iter().all(|r| !r.passes(1)), "right hand {right_hand}: served both ways");
+            assert!(a.line_stop_ways(l).is_empty(), "a full dot");
             assert!(a.w.net.check_line(l).is_ok());
+            // saved and loaded, the pick stays
+            let back_in = crate::track::save::decode(&crate::track::save::encode(&a.w.net)).unwrap();
+            assert_eq!(back_in.line_picks(l), &[(click, other)]);
+            // shift-clicked, it is one way again (served by its own leg's run alone); again, both ways
+            assert_eq!(a.one_way_stop(l, click), 0, "{}", a.issues());
+            assert!(a.w.net.line_picks(l).is_empty());
+            assert_eq!(a.w.svc.lines[l as usize].runs.iter().filter(|r| r.passes(1)).count(), 1, "right hand {right_hand}: served one way");
+            assert_eq!(a.one_way_stop(l, click), 0, "{}", a.issues());
+            assert_eq!(a.w.net.line_picks(l), &[(click, other)]);
+            // the other leg's station removed, nothing else stands in: the run passes, and the line runs
+            assert_eq!(a.set_station(other, 0, String::new()), 0, "{}", a.issues());
+            assert!(a.w.net.line_picks(l).is_empty() && !a.w.net.line_broken[l as usize]);
+            assert_eq!(a.w.svc.lines[l as usize].runs.iter().filter(|r| r.passes(1)).count(), 1);
+            assert_eq!(a.undo(), 0);
+            assert_eq!(a.w.net.line_picks(l), &[(click, other)], "undo puts the station and the pick back");
             assert_eq!(a.remove_line(l), 0, "{}", a.issues());
         }
     }
@@ -120,6 +139,14 @@ fn t3348_one_track_pair_on_double_stops_both_ways() {
         let net = &a.w.net;
         assert!(net.one_side(e).is_some() && net.one_side(w).is_some() && net.one_side(e) != net.one_side(w) || net.station_one(e) != net.station_one(w));
         assert!(net.complex_of(e).contains(&w));
+        // T-3960: picks are made at the click and kept, so the station built after it changes nothing
+        assert!(net.line_picks(l).is_empty(), "right hand {right_hand}: nothing picked after the click");
+        assert_eq!(a.w.svc.lines[l as usize].runs.iter().filter(|r| r.passes(1)).count(), 1);
+        // clicked again, the stop takes it for the other way
+        assert_eq!(a.set_stops(l, &[p, q]), 0, "{}", a.issues());
+        assert_eq!(a.add_stop(l, e), 0, "{}", a.issues());
+        let net = &a.w.net;
+        assert_eq!(net.line_picks(l), &[(e, w)], "right hand {right_hand}");
         assert!(!net.line_broken[l as usize]);
         let ls = &a.w.svc.lines[l as usize];
         assert!(ls.ok);
