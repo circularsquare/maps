@@ -24,16 +24,17 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: From T-3671: the new zone clt (Chimaltenango, with Antigua Guatemala) has no ja or zh names; `place_names.mjs --zones` stalled for 13 minutes and wrote nothing.
   - Goal: clt has its names in every language that has zone names, and the stall's cause is found or recorded.
   - Other: notes/T-3671.md
-- T-4027 [P2] {L:world-tooling} Downloads break on Geofabrik's India move
-  - Context: 11-22 Geofabrik moved India into its own folder: `asia/india/eastern-zone-latest.osm.pbf` redirects to `india/eastern-zone/...` (no `asia/`, 404), and the index's new `asia/india/eastern-zone/eastern-zone-latest.osm.pbf` redirected to an unpublished `-261121` file (404). The two-level `asia/india` path still redirected correctly. T-3688's wave 1 parked haj on it; the 20 Nov file was put in data/raw/osm by hand. The URL is formatted from the extract id in world_run.py:84, routes.py:53, osm_water.py:165 and japan_zones.py:72; world_plan.py:1599 turns index URLs back into ids, which the new three-level layout would change (and the cache names with it).
-  - Goal: A fresh download of any India zone works without a hand step, with extract ids and cache names unchanged; other three-level extracts checked for the same fault. Look again first: Geofabrik may finish the move by itself.
+- T-4028 [P3] {L:census-totals} China's populations look out of date
+  - Context: You, 11-22: "one person complained about china population data being outdated and not reflecting recent growth, so we can file this as something to look into." Not started; which year China's zones use and where the player saw it is the first thing to find.
+  - Goal: The year and source of China's zone populations stated, compared with any newer published figures for the fastest-growing cities; a fix proposed to you if the gap is large.
 - T-3682 [P3] {L:world-tooling} Rates unchecked after a join
   - Context: From T-930 (regate): cross_everyday rewrites `everyday_kept_*` in every joint solve and the rates read them, but no gate checks rates after a join (before T-930 too).
   - Goal: A join's re-gate checks the rates a solve can change, or the reason it needn't is recorded.
   - Other: notes/T-930.md
-- T-3688 [P2] {L:region-redraws} Hokkaido, Manila and Muzaffarpur redraws (taking, 2026-11-21, agent redraws)
-  - Context: Your old TODO, from Discord suggestions: "generally prioritize compactness more ... hokkaido into 4; manila looks weird, make a bit smaller and surrounding regions more compact; muzafarapur, huge rural region prob should be split". You, 11-21: do the rearrangements tonight rather than new countries ("we added a lot last time"). Nearest: T-1878.
-  - Goal: The three redrawn and rebuilt overnight as unit-list edits (no full replan), old saves keeping their zones through zone_successors, before/after maps for you.
+- T-3688 [P2] {L:region-redraws} Hokkaido as four regions
+  - Context: Your old TODO: "hokkaido into 4". Muzaffarpur (split into Muzaffarpur, Hajipur, Samastipur) and Manila (smaller, keeping Malolos; San Pablo City and Lipa City new) were rebuilt 11-22. Hokkaido is your 4 regions from the picture you sent, with Dochuo one big zone with Sapporo (you, 11-22: "i'd rather do one big dochuo zone"); Japan's zones need a day session (japan_zones.py, Sapporo's pack refitted).
+  - Goal: Donan, Dohoku, Doto and Dochuo built and joined, old saves keeping their zones through zone_successors.
+  - Other: notes/T-3688.md
 - T-2578 [P3] {L:borders} Mexico-US border factor too low
   - Context: Every border pair gets the national factor 0.05, but Tijuana-San Diego and Juarez-El Paso are very busy crossings.
   - Goal: A pair factor in borders.json, checked against published crossing counts.
@@ -127,8 +128,8 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Myanmar (59 of 60 rows), Laos (11) and Timor-Leste (4) shipped 2026-11-20. Bhamo (0.44M) is parked: its busiest square sits on a GHSL pile-up of 23,697 people in one village square in Mansi, not on a town.
   - Goal: Bhamo built with its people spread off that square (or held), then gated and joined.
   - Other: notes/T-1738.md section 16
-- T-3764 [P3] {L:new-countries} Fill the gaps, Central Asia, Afghanistan and the Caucasus
-  - Context: You, 2026-11-19: "after that i guess we fill in the gaps (pakistan/bangladesh, central asia, etc)". Pakistan and Bangladesh were the first batch. The list of what is still missing, in batches, is in the notes: Central Asia with Mongolia (77M), Afghanistan (38M), the Caucasus (17M), the Levant and Yemen (63M), Nepal, Bhutan and Sri Lanka (52M), Africa beside built countries, then Papua New Guinea and the Pacific.
+- T-3764 [P3] {L:new-countries} Fill the gaps, Central Asia and beyond
+  - Context: You, 2026-11-19: "after that i guess we fill in the gaps (pakistan/bangladesh, central asia, etc)"; 11-22, hesitant about more: "maybe we can try doing georgia/armenia/azerbaijan and afghanistan". Done: Pakistan and Bangladesh (11-20), Georgia, Armenia, Azerbaijan and Afghanistan (11-22). Still missing, in batches, in the notes: Central Asia with Mongolia (77M), the Levant and Yemen (63M), Nepal, Bhutan and Sri Lanka (52M), Africa beside built countries, then Papua New Guinea and the Pacific.
   - Goal: Each batch built and joined, next Central Asia.
   - Other: notes/T-3764.md
 - T-1765 [P3] {L:region-redraws} Origins on the densest pixel, far from town
@@ -163,10 +164,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Found by T-3623: Purwokerto's registry centre sits on Banjarnegara and Kozhikode's on Manjeri; an OSM area with no node inside it still sits at its box centre (New Cairo City).
   - Goal: Each zone's centre is on its named town; areas without a node get a centre inside them.
   - Other: notes/T-3623.md
-- T-3662 [P3] {L:single-track} {after:the track rework design} Switching one kerbside piece breaks lines quietly
-  - Context: Found checking T-3647: on a kerbside pair of one-way legs, switching one piece of a leg to both ways is accepted (no refusal) but breaks the lines using that leg (A1, A3, A4 in the test scene); master does the same. Switching every piece of the leg together works.
-  - Goal: The switch either takes the whole leg with it or is refused with a message naming the line it would break.
-  - Other: notes/T-3647.md
 - T-3659 [P3] {L:solve-speed} Contributors' speed-up pull requests
   - Context: You, 2026-11-18: "there are some new PRs from caelum418 that have to do with speedups that we should look at the next time we look at this area of performance. they might help." PR 24 ported 11-20 (7f02678e, credited; layout about twice as fast on our saves); its reply is drafted in notes/T-3659.md, to post after the next sync once you've seen it. Left: caelum418's 23 (intercity assignment, 3% of a whole calculation, 25% of its intercity part), needs a port by hand. CinnamonVII's 18 and 19 were closed by their author (no gain), 20 is in via 12.
   - Goal: PR 23 measured on our saves, then ported with credit or closed with a reply you've seen; PR 24's reply posted.
@@ -383,42 +380,43 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Design agreed 11-21 (notes/T-3444-design/, her answers in answers-2026-11-21.md; three small calls still open in review/track-rework-design.md). Built in 39 stages, T-3948 to T-3985 and T-4024 (Add a track, your 11-21 call, T-4023), in four releases, on a long-lived branch tw/track merged into master at each release. Stage 1 (T-3948) is done on master; next is stage 2a (T-3949) on tw/track once the branch is cut. Your weekend notes (2026-11-16) are the heart of it.
   - Goal: Closes with the last of its stages.
   - Other: Your notes verbatim: notes/T-3444.md; sizes in notes/code-tour.md. Requirements folded in 11-20: a station placed on track that leaves its shape alone redraws no neighbours (T-2767, 0.2-0.9 s today); the drawn network rebuilds only near a change (T-2701); the Penn Station to Emeryville snapped preview (3 s, T-763) as a check case. notes/review-edit-speed-2026-11-20.md
-- T-3956 [P2] {L:track-rework} {after:T-3955} Extend and edit one track
-  - Context: A single drawn from a double's end extends the track under the pointer, with no automatic merge (your note: merging is manual); joins come from the pointer's pick; the second click goes straight to one track on any count (2b's step to one double goes, your 11-21 call), shown in the bar's track picture, and that track can be deleted or flipped; the Delete tool takes the whole run.
-  - Goal: Extending each track of a double, merging two singles manually, deleting one side and picking one track of 4 in one click all work; lines are rerouted or refused by name.
-  - Other: Closes T-3353 with it. Files: tools.ts, wasm/draw.rs, wasm/edits.rs, toolDelete.ts. 4-5 h. stage 3e
-- T-3957 [P2] {L:track-rework} {after:T-3956} Long track selections and ways
-  - Context: Your decision 10: a way set on a track spreads to the nearest branch points; a double click traces one track to the next branch points and Shift+click extends it; a selection's way is set in one edit, and the game re-pairs tracks over the same stretch, so ABBA or AABB is two way changes on 4 tracks.
-  - Goal: A long one-way leg set in one edit; T-3662's kerbside case keeps its lines.
-  - Other: Closes T-3662. Files: blueprintBox.ts, pick.ts, wasm/oneway.rs, TrackInspector.tsx. 3-4 h. stage 3f
 - T-4026 [P2] {L:track-rework} {after:the first tw/track release} TWT7 outside the game before the merge
-  - Context: From T-3953 (tracksave): before tw/track merges into master, shonei-server's save check must walk TWT7 (body levels 1-2) and levels 39-40 (deploy on your yes), `pipeline/readsave.py` must read TWT7 (realauto's keep and service take player saves), and 07-saves still says "body level 36". Master's next save level is renumbered past tw/track's 40 at that merge.
+  - Context: From T-3953 (tracksave): before tw/track merges into master, shonei-server's save check must walk TWT7 (body levels 1-4, with 4a2's per-stop picks varint and T-4031's joins per track) and levels 39-41 (deploy on your yes), `pipeline/readsave.py` must read TWT7 (realauto's keep and service take player saves), and 07-saves still says "body level 36". Master's next save level is renumbered past tw/track's 40 at that merge.
   - Goal: A TWT7 save passes the server check and readsave.py on a real save; the docs say level 40.
-- T-3958 [P2] {L:track-rework} {after:T-3953} Sandbox starts on the new format
-  - Context: `realsave` builds today's edges directly, so it changes with the format; the starts must keep loading settled (London 0.6 s, not 43 s).
-  - Goal: Every start rebuilt and loading settled.
-  - Other: Files: sim/src/bin/realsave.rs, pipeline realshared.py. 2-3 h. stage 3g
-- T-3959 [P2] {L:track-rework} {after:T-3957} Stations as platform records
-  - Context: Platforms and stations as records (level 37); stations stop cutting track; stop points compiled; the station fields on nodes go.
-  - Goal: Parity where nothing new is used.
-  - Other: Files: net/stations.rs, service.rs, the compile module. 4-6 h. stage 4a1
-- T-4024 [P2] {L:track-rework} {after:T-3959} Add a track
+- T-3958 [P2] {L:track-rework} {after:the first tw/track release} Ship the re-saved sandbox starts at the merge
+  - Context: Stage 3g landed on tw/track 11-22: `realnet.py resave` re-saves all 41 starts as TWT7 with bundles (same fingerprints, London 256 ms), but data/packs/real keeps today's TWT6 files since master can't read TWT7.
+  - Goal: At the merge, in an empty `REALNET_OUT`, `realnet.py resave` exits 0 with 41 lines, then `realnet.py ship` (never ship without it: it falls back to stale October files); steps in notes/T-3958.md.
+  - Other: notes/T-3958.md (on tw/track).
+- T-4024 [P2] {L:track-rework} {after:T-4036} Add a track
   - Context: Your 11-21 calls: Add a track replaces Double up and 2b's "4 tracks" button, on the Select bar and as a + on each side of the track picture; the new track runs the other way from its neighbour (a double becomes 4 tracks in two clicks), with no crossovers and loose at both ends: connections are manual only, though two tracks added at once connect to each other. Refusals give the reason, else "Additional track cannot fit here."; "You can have at most 16 tracks in a bundle"; "You cannot add track to a crossover track", firing only where adding really can't work (check the crossover definition so a legitimate add is never refused). "Segments" in player text, never "runs" (every track string that says run, including "Added a track on {done} of {total} segments. {why}"). The quad help answer is dropped. Per-track price.
   - Goal: A double made 4 tracks in two clicks, then connected manually, runs a line on the new tracks; each refusal names its reason; no "run" left in player text; strings listed.
-  - Other: After 4a1 so the new track runs past stations without a platform. Files: Blueprint.tsx, wasm/crossings.rs, cost.rs. 3-5 h. notes/T-4023.md
-- T-3960 [P2] {L:track-rework} {after:T-3959} Smart stop allocation
-  - Context: Your decision 3: one click makes a two-way stop, each way's stop point picked at the click and stored (the return preferring the outward track's partner), re-picked only when it goes; the "trains can't pass here" flag; `perdir` way stations and `station_beside` go.
-  - Goal: Your split legs get a two-way stop in one click; the T-3605 and T-3711 cases are unchanged.
-  - Other: Files: perdir.rs, twin.rs, wasm/lines.rs. 3-4 h. stage 4a2
-- T-3961 [P2] {L:track-rework} {after:T-3960} Old stations converted
-  - Context: Each old station node becomes a station with its platforms; each stop keeps the way picks today's rule makes.
-  - Goal: The three reference saves' figures equal to master.
+  - Other: After 4a1 so the new track runs past stations without a platform. From T-4031: making a track end loose where a line runs through is accepted by a plain edit and breaks the line, so this edit must reroute that line or refuse it by name. Files: Blueprint.tsx, wasm/crossings.rs, cost.rs. 3-5 h. notes/T-4023.md
+- T-4030 [P2] {L:track-rework} {after:T-3959} Tracks held as their own records in memory (taking, 2026-11-22, agent trackmodel)
+  - Context: Stages 3a1, 3c, 3e and 4a1 each kept today's in-memory model, where a piece is the derived edge and holds at most one track each way (tracks read from `EdgeData`: count, oneway, join); 3b saves each track on its own but loads back into that model. So stations still split pieces, one track of a double can't be flipped, and a third track can't pass a station. 01-model.md's authored bundles with tracks, compiled to the derived graph, is the design; no stage owned building it. 3f's part B (one track of a double flipped) stopped on it too: paths must name tracks (spans in memory, routing on track ends), ways stored per track, re-pairing across a bundle, trains and line strokes placed per track (notes/T-3957.md has the scope).
+  - Goal: Bundles and their tracks as stored records in memory, compiled to the derived edges, with stations no longer cutting pieces; parity gates A and B byte identical. Planned (notes/T-4030.md, about 30-37 h) as stages T-4031 to T-4037; closes when T-4037 lands.
+  - Other: 4b (T-3961), Add a track (T-4024), 4d (T-3963) and 5a (T-3966) wait on its stages. Found by maps-5a with the advisor, 11-22. notes/T-4030.md
+- T-4034 [P2] {L:track-rework} {after:T-4033} Trains and line ribbons drawn per track (taking, 2026-11-22, agent trackdraw)
+  - Context: T-4030 stage d.
+  - Goal: A 4-track piece with a line per track draws trains and ribbons on their own tracks; worker no slower than 1.2x master.
+  - Other: 3-4 h. notes/T-4030.md
+- T-4038 [P2] {L:track-rework} {after:T-4034} Flip one track of a double
+  - Context: 3f's part B (notes/T-3957.md): one track of an intact double reversed or made two-way, on T-4030's records and paths. From T-4033: the edit goes through `set_edge` (it re-pairs) and reroutes or refuses the lines on it as `way_lines` does; `track_delete_plan` must keep a track by key, not by slot.
+  - Other: 2-3 h. notes/T-4033.md
+- T-4035 [P2] {L:track-rework} {after:T-4034} Platforms placed on tracks
+  - Context: T-4030 stage e: the compile cuts tracks at stop points; a station off the track takes an anchor node with no ports.
+  - Other: 5-6 h. notes/T-4030.md
+- T-4036 [P2] {L:track-rework} {after:T-4035} Routing to stop points
+  - Context: T-4030 stage f: searches start and end at stop points mid-track; a terminus mid-piece turns there. Also T-3952's Vienna 12/600 first-stop turn, not confirmed in T-4033 (the search's first-stop turn is still a side test).
+  - Goal: Stop insertion, reroute and a mid-piece terminus each equal to the split twin.
+  - Other: 4-5 h. notes/T-4030.md
+- T-4037 [P2] {L:track-rework} {after:T-4036} Stations placed without splitting track
+  - Context: T-4030 stage g. Needs your call first: dragging a station or platform end slides it along its track (recommended), with bending done by dragging the track's own points.
+  - Other: 4-5 h. notes/T-4030.md
+- T-3961 [P2] {L:track-rework} {after:T-4036} Old stations converted
+  - Context: Each old station node becomes a station with its platforms; each stop keeps the way picks today's rule makes. From 4c (notes/T-3962.md): demand's way out at a one-track station from an old save still boards at the listed station, not where trains stop (Vienna line 25 stop 8: 2443 instead of 2385, +40 rail trips a day when fixed); a one-line change in `line_fwd_stops`, applied here.
+  - Goal: The three reference saves' figures equal to master, apart from that named fix.
   - Other: Side by side with 4c, 4d, 4e. Files: save.rs converter. 3-4 h. stage 4b
-- T-3962 [P2] {L:track-rework} {after:T-3960} Demand from stop points and the track chip
-  - Context: Demand's snapshot rows come from stop points; one complex rule, in the sim; the stop list gets its track chip.
-  - Goal: Packed demand arrays byte for byte on NYC, then the same rail trips a day.
-  - Other: Side by side with 4b, 4d, 4e. Files: demandClient.ts, demand/network.rs, complexes.ts, the line panel's stop list. 4-6 h. stage 4c
-- T-3963 [P2] {L:track-rework} {after:T-3960} Station tool templates and preview
+- T-3963 [P2] {L:track-rework} {after:T-4037} Station tool templates and preview
   - Context: Your decision 2: Side platforms, Island (zero width for now) and Single platform; the pointer picks the tracks (on more tracks, side platforms take the track under the pointer and its neighbour nearer the pointer, never by pairing); a platform placed overlapping a station joins it; the ghost shows the covered tracks and their ways.
   - Goal: All three templates on single, double and 4 tracks; strings listed.
   - Other: Side by side with 4b, 4c, 4e. Closes T-3354. Files: stationTool.ts, stationSnap.ts, ToolBar.tsx. 5-6 h. stage 4d
@@ -430,7 +428,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The starts rebuilt with stations as records, keeping today's stations.
   - Goal: Every start loads settled; rides within 2% of today's.
   - Other: Files: realsave.rs, realshared.py. 2-3 h. stage 4f
-- T-3966 [P2] {L:track-rework} {after:T-3964} Drawn network rebuilt per bundle
+- T-3966 [P2] {L:track-rework} {after:T-4037} Drawn network rebuilt per bundle
   - Context: Drawn records keyed by bundle chunk and chainage, so an edit redraws only what it touched (T-2767, T-2701).
   - Goal: A station on built track redraws no other bundle: worker 30 ms or less, shows up in 400 ms median or less on the 2,647-station save (1,925 ms today).
   - Other: Closes T-2767 and T-2701. Files: network.ts, strokeCache.ts, clockPost.ts. 4-6 h. stage 5a
@@ -700,11 +698,6 @@ Anita's playtest with a friend, filed 2026-11-03 evening (verbatim, grouped, in 
   - Context: Only if your tutorial playtest asks for more: the demand bubble hover, Train length, and the top bar's split.
   - Goal: Longer tutorial-only hovers for those three, if the playtest wants them.
   - Other: Uses `guideVerbose` from T-2263.
-- T-2264 [P2] {L:help-tutorial} {waits:Anita} One trip help panel with your wording and a graph
-  - Need from Anita: Look at the trip panel's ? on 8800 (b0647110, the dot at the selected trip) and say OK or what to change, including the labels "train", "car", "train time compared with car time", "share of trips" and "The dot is this trip, for the purpose and time of day under By transit."
-  - Context: You, 11-21: drop the city help panel; the trip panel's ? keeps "train and car the same: half each" as a graph (car and train), and takes your effective time text word for word (notes/T-2264.md "Her wording 11-21").
-  - Goal: The city ? gone; the trip ? shows your text and the train-against-car graph.
-  - Other: notes/todo-2026-11-03h.md
 - T-2268 [P2] {L:station-placement} Easier station placement over a ramp
   - Context: Give a station more room when auto-ramping over a line, and snap it to the nearest viable spot.
   - Other: notes/todo-2026-11-03h.md.
@@ -970,9 +963,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Not reproduced 2026-11-16 (bug-a): a station node's heading stays put when dragged, so the fixed axis never flips in the sim. Needs the exact drag that shows it.
   - Other: About 1 h. notes/T-3332.md.
 - T-3353 [P3] {L:single-track} {after:the track rework design} Second single from a double's end refused
-  - Context: When the first single came in at an angle, a second single to a close target gets RadiusTooSmall.
+  - Context: When the first single came in at an angle, a second single to a close target gets RadiusTooSmall. Stage 3e (T-3956) did not fix it: the node's heading, set by the first single, is the cause, not the joins; a double's two tracks extended from a straight end work.
   - Goal: A route leaves a node anywhere in the cone between the ends' headings.
-  - Other: A design call, 4-6 h. notes/T-3344.md.
+  - Other: A design call, 4-6 h. notes/T-3344.md, notes/T-3956.md.
 - T-3453 [P3] {L:schematic} Finer schematic grid near dense cities
   - Context: Option B of T-3448, queued by you 2026-11-16 for later: make the sheet's grid finer wherever stations are dense, whatever the map's size; would also help cities squished too much. A redesign of the sheet's land and water grid, a day or more.
   - Other: notes/T-3448.md
