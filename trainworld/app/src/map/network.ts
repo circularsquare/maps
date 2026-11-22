@@ -583,121 +583,42 @@ const sameBand = (a: Float32Array, b: Float32Array) => {
   return true;
 };
 
-/** Half the gap between double track's two tracks when drawn apart, m (renderer.ts `LANE_M`). */
+/** Half the gap between double track's two tracks, m (renderer.ts `LANE_M`): `Strokes.lane` 255. */
 const HALF_GAP_M = 2;
-/** How far from a junction a one-way leg's end may be drawn off its centre line, m (T-3120). */
-const LEG_REACH_M = 300;
-/** T-3191: the length over which a leg's end eases from its track back to its own centre line, m */
+/** T-3191: how far a single track's end eases from where it meets the node back to its own offset, m. */
 const EASE_M = 80;
+/** Where double track's tracks close to meet single track, m (T-658); the ghost's too. */
+export const TAPER_M = 40;
+/** Points every this many m where a track's drawn offset changes. */
+const OFFSET_STEP_M = 5;
 
-/** T-3117, T-3120: how a one-way leg's end at a junction is drawn off its centre line (`legShifts`). */
-interface LegShift {
-  /** per end (a, b): +1 left of a to b in the local frame (right on the map: local y runs south), -1 right, 0 none */
-  sign: [number, number];
-  /** per end: the other track leaving the node its way on that side, each as its points from the
-   * node out and whether it is double */
-  near: [{ pts: number[]; double: boolean }[], { pts: number[]; double: boolean }[]];
-  /** changes when any of it does, for the cache */
-  key: string;
-}
+/** An edge's points as drawn, with their `Strokes.lane` values; `src`, when points were added: per
+ * segment, the edge's own segment it lies on. `more`: a piece of more than two tracks' further tracks, each its own
+ * single-track points (T-3955). */
+interface LanePoints { lpts: Float32Array; lane: number | Uint8Array; src: number[] | null; more?: { pts: Float32Array; src: number[] }[] }
 
-/** `LegShift.sign` for an end's join (`ClockEdge.join`, `PreviewAnswer.joins`): 1 the track left looking out from
- * the node along the piece, 2 the right, on the ground; local y runs south, so the ground's left is the local
- * frame's right (`LegShift.sign` -1). `end` 0 is a, whose outward way is a to b; b's runs b to a. */
-const joinSign = (join: number, end: number) => (join === 1 ? -1 : join === 2 ? 1 : 0) * (end === 0 ? 1 : -1);
+/** A piece's tracks (T-3955, `ClockEdge.offsets`): per track its offset and where it is drawn at the piece's a and
+ * b ends, m left looking from a to b; without rows, today's: single on the centre line, double 2 m either side. */
+const offsetsOf = (e: Pick<ClockEdge, "offsets" | "tracks">): number[] =>
+  e.offsets?.length ? e.offsets : e.tracks === 2 ? [-HALF_GAP_M, -HALF_GAP_M, -HALF_GAP_M, HALF_GAP_M, HALF_GAP_M, HALF_GAP_M] : [0, 0, 0];
 
-/**
- * Where single track meets double track at a junction, which way its end is drawn off its centre line, so it
- * carries on from its own track of the double. T-3137: the track its end joins (`ClockEdge.join`); for a one-way
- * end with no join (flyovers laid before T-3137) the T-3117 guess, away from the nearest other track leaving the
- * node its way. T-3120: with the tracks it is held off, so `shiftedEnds` keeps it as far from each as the double's
- * own tracks are drawn apart and no further off its line than that needs: those leaving its way on the other side,
- * and for a join to the far track the double it crosses. `parts`: each edge's points, in `edges` order.
- */
-function legShifts(edges: readonly ClockEdge[], parts: readonly ArrayLike<number>[]): Map<number, LegShift> {
-  const out = new Map<number, LegShift>();
-  if (!edges.some((e) => e.tracks === 1 && (e.oneWay || e.join))) return out;
-  // per node, each end there: its edge's index, whether it starts at a, and the way it leaves (unit x, y)
-  const at = new Map<number, { i: number; fromA: boolean; dx: number; dy: number }[]>();
-  const dir = (pts: ArrayLike<number>, fromA: boolean) => {
-    const n = pts.length / 3;
-    if (n < 2) return null;
-    const x0 = fromA ? pts[0] : pts[(n - 1) * 3], y0 = fromA ? pts[1] : pts[(n - 1) * 3 + 1];
-    const reach = 20 * kAtY(y0);
-    let x1 = x0, y1 = y0;
-    for (let k = 1; k < n; k++) {
-      const j = fromA ? k : n - 1 - k;
-      [x1, y1] = [pts[j * 3], pts[j * 3 + 1]];
-      if (Math.hypot(x1 - x0, y1 - y0) >= reach) break;
-    }
-    const d = Math.hypot(x1 - x0, y1 - y0);
-    return d > 1e-9 ? { dx: (x1 - x0) / d, dy: (y1 - y0) / d } : null;
-  };
-  edges.forEach((e, i) => {
-    for (const [node, fromA] of [[e.a, true], [e.b, false]] as const) {
-      const d = dir(parts[i], fromA);
-      if (!d) continue;
-      const v = at.get(node) ?? [];
-      v.push({ i, fromA, ...d });
-      at.set(node, v);
-    }
-  });
-  // an end's points from its node out, x, y pairs, as far as a leg's end can be drawn off
-  const fromNode = (pts: ArrayLike<number>, fromA: boolean) => {
-    const n = pts.length / 3, xy: number[] = [];
-    if (n < 1) return xy;
-    const reach = 1.5 * LEG_REACH_M * kAtY(pts[1]);
-    let run = 0;
-    for (let k = 0; k < n; k++) {
-      const j = fromA ? k : n - 1 - k;
-      if (k > 0) run += Math.hypot(pts[j * 3] - xy[xy.length - 2], pts[j * 3 + 1] - xy[xy.length - 1]);
-      xy.push(pts[j * 3], pts[j * 3 + 1]);
-      if (run > reach) break;
-    }
-    return xy;
-  };
-  edges.forEach((e, i) => {
-    if (e.tracks !== 1 || (!e.oneWay && !e.join)) return;
-    const shift: LegShift = { sign: [0, 0], near: [[], []], key: "" };
-    [e.a, e.b].forEach((node, end) => {
-      const ends = at.get(node) ?? [];
-      const join = end === 0 ? e.join & 3 : (e.join >> 2) & 3;
-      // T-3190: a join also counts at the loose end of double track, where just the two meet
-      if (ends.length < (join ? 2 : 3) || !ends.some((x) => edges[x.i].tracks === 2)) return;
-      const me = ends.find((x) => x.i === i && x.fromA === (end === 0));
-      if (!me) return;
-      if (!join && !e.oneWay) return;
-      const cos = Math.cos(Math.PI / 3);
-      const along = ends.filter((o) => o !== me && o.dx * me.dx + o.dy * me.dy > cos);
-      const left = (o: { dx: number; dy: number }) => me.dx * o.dy - me.dy * o.dx > 0;
-      const near = (o: { i: number; fromA: boolean }) => ({ pts: fromNode(parts[o.i], o.fromA), double: edges[o.i].tracks === 2 });
-      const nearest = (os: typeof ends) => os.reduce((p, o) => (o.dx * me.dx + o.dy * me.dy > p.dx * me.dx + p.dy * me.dy ? o : p));
-      if (join) {
-        // `left` is the local frame's (joinSign)
-        const toLeft = join === 2, double = (o: { i: number }) => edges[o.i].tracks === 2;
-        const doubles = along.filter(double), main = doubles.length ? nearest(doubles) : null;
-        // a join to the far track crosses the double it leaves
-        const held = along.filter((o) => left(o) !== toLeft || (o === main && left(o) === toLeft));
-        shift.sign[end] = joinSign(join, end);
-        // leaving at an angle, the double track there
-        shift.near[end] = (held.length ? held : ends.filter((o) => o !== me && double(o))).map(near);
-        return;
-      }
-      // T-3209: a leg that carries straight on through the node (a double drawn onto its side split it) stays on its line
-      if (ends.some((o) => o !== me && edges[o.i].tracks === 1 && o.dx * me.dx + o.dy * me.dy < -0.9)) return;
-      if (!along.length) return;
-      const best = nearest(along);
-      const otherLeft = left(best);
-      // leaving from b runs b to a, so its right is a to b's left
-      shift.sign[end] = (otherLeft ? -1 : 1) * (end === 0 ? 1 : -1);
-      shift.near[end] = along.filter((o) => left(o) === otherLeft).map(near);
-    });
-    if (!shift.sign[0] && !shift.sign[1]) return;
-    shift.key = shift.sign.join() + "|" + shift.near.map((n) => n.map((o) => `${o.double}:${o.pts.length}:${o.pts[2]}:${o.pts[3]}:${o.pts[o.pts.length - 2]}`).join(";")).join("|");
-    out.set(e.id, shift);
-  });
-  return out;
-}
+/** Whether a track's drawn offset changes along its piece (`offsetsOf`'s triples). */
+const offsetsMove = (o: readonly number[]) => {
+  for (let k = 0; k + 2 < o.length; k += 3) if (o[k + 1] !== o[k] || o[k + 2] !== o[k]) return true;
+  return false;
+};
+
+/** `offsets` with the tracks of `ends` (0 a, 1 b) at their own offsets there: a station where single track splits
+ * (T-3212) draws its own way into the double, so the double keeps its tracks apart there. */
+const ownAt = (o: readonly number[], ends: readonly number[]) => o.map((v, k) => (k % 3 === 1 && ends.includes(0)) || (k % 3 === 2 && ends.includes(1)) ? o[k - (k % 3)] : v);
+
+/** T-3120: how far from a junction a single track's shifted end may be held off its line, m. */
+const LEG_REACH_M = 300;
+
+/** T-3120: per end (a, b), the tracks leaving that node beside a single track's shifted end, on the side it moves
+ * away from: each its points from the node out (x, y pairs, local units, as far as LEG_REACH_M and a half) and whether
+ * it is double track. */
+type Held = [{ pts: number[]; double: boolean }[], { pts: number[]; double: boolean }[]];
 
 /** The distance from (x, y) to the polyline `xy` (x, y pairs). */
 function distTo(xy: readonly number[], x: number, y: number): number {
@@ -711,90 +632,164 @@ function distTo(xy: readonly number[], x: number, y: number): number {
   return best;
 }
 
-/** `pts` (x, y, z triples) with each end moved (as `legShifts`) off its centre line, by as much as
- * keeps it half the drawn gap of a double's two tracks from each single track beside it and the whole
- * of it from a double's centre line, so the drawn gap never dips below the gap at the node and is the
- * real one once that is wider (T-3120, Anita's "kiss"); points added every few metres there; and per
- * segment, the segment of `pts` it lies on. */
-function shiftedEnds(pts: Float32Array, shift: LegShift): { pts: Float32Array; src: number[] } {
-  const n = pts.length / 3;
-  if (n < 2) return { pts, src: [] };
-  const at = new Float64Array(n);
-  for (let k = 1; k < n; k++) at[k] = at[k - 1] + Math.hypot(pts[k * 3] - pts[k * 3 - 3], pts[k * 3 + 1] - pts[k * 3 - 2]);
-  const len = at[n - 1], kk = kAtY(pts[1]), h = HALF_GAP_M * kk, reach = LEG_REACH_M * kk, step = 5 * kk;
-  // how far off its line the end `end` holds the point (x, y), `d` along from that end
-  const need = (end: number, x: number, y: number, d: number) => {
-    if (!shift.sign[end] || d > reach) return 0;
-    // a piece shorter than the reach has its far end on the centre line too, or it jogs where the next piece meets it
-    // (T-3379): the hold fades out over its far half
-    const far = len < reach ? Math.max(0, Math.min(1, (d / len - 0.5) / 0.5)) : 0;
-    const kept = 1 - far * far * (3 - 2 * far);
-    let m = 0;
-    for (const o of shift.near[end]) m = Math.max(m, o.double ? h - distTo(o.pts, x, y) : h - distTo(o.pts, x, y) / 2);
-    // fades out short of the reach, should the tracks still be close there
-    const t = Math.max(0, Math.min(1, (reach - d) / (0.2 * reach)));
-    // T-3191: and never back to the centre line faster than this, so a leg leaving just before the double ends (or at
-    // its end) carries on from its track and eases off its line, not bends in the moment the other track is gone
-    const e = Math.max(0, Math.min(1, d / (EASE_M * kk)));
-    return Math.max(Math.max(0, m) * t * t * (3 - 2 * t), h * (1 - e * e * (3 - 2 * e))) * kept;
+/**
+ * T-3120, T-3955: the tracks a single track's shifted ends are held off (`Held`): at each end the sim moved off its
+ * line, the other pieces leaving that node within 60 degrees of it on the side it moves away from. `at`: per node,
+ * each piece end there (its index in `edges`, whether it is the piece's a). Null when nothing holds it.
+ */
+function heldAt(i: number, edges: readonly ClockEdge[], parts: readonly ArrayLike<number>[], at: ReadonlyMap<number, { i: number; fromA: boolean }[]>): Held | null {
+  const e = edges[i], o = e.offsets;
+  if (e.tracks !== 1 || !o || o.length !== 3) return null;
+  const out: Held = [[], []];
+  let any = false;
+  const dir = (pts: ArrayLike<number>, fromA: boolean) => {
+    const n = pts.length / 3;
+    if (n < 2) return null;
+    const x0 = fromA ? pts[0] : pts[(n - 1) * 3], y0 = fromA ? pts[1] : pts[(n - 1) * 3 + 1], reach = 20 * kAtY(y0);
+    let x1 = x0, y1 = y0;
+    for (let k = 1; k < n; k++) {
+      const j = fromA ? k : n - 1 - k;
+      [x1, y1] = [pts[j * 3], pts[j * 3 + 1]];
+      if (Math.hypot(x1 - x0, y1 - y0) >= reach) break;
+    }
+    const d = Math.hypot(x1 - x0, y1 - y0);
+    return d > 1e-9 ? { dx: (x1 - x0) / d, dy: (y1 - y0) / d } : null;
   };
-  const out: number[] = [], seg: number[] = [];
-  const put = (k: number, f: number) => {
-    seg.push(k);
-    const x = pts[k * 3] + (pts[k * 3 + 3] - pts[k * 3]) * f, y = pts[k * 3 + 1] + (pts[k * 3 + 4] - pts[k * 3 + 1]) * f;
-    const z = pts[k * 3 + 2] + (pts[k * 3 + 5] - pts[k * 3 + 2]) * f;
-    const dx = pts[k * 3 + 3] - pts[k * 3], dy = pts[k * 3 + 4] - pts[k * 3 + 1], d = Math.hypot(dx, dy) || 1;
-    const s = at[k] + (at[k + 1] - at[k]) * f;
-    const o = shift.sign[0] * need(0, x, y, s) + shift.sign[1] * need(1, x, y, len - s);
-    out.push(x - (dy / d) * o, y + (dx / d) * o, z);
+  const fromNode = (pts: ArrayLike<number>, fromA: boolean) => {
+    const n = pts.length / 3, xy: number[] = [], reach = 1.5 * LEG_REACH_M * kAtY(pts[1]);
+    let run = 0;
+    for (let k = 0; k < n; k++) {
+      const j = fromA ? k : n - 1 - k;
+      if (k > 0) run += Math.hypot(pts[j * 3] - xy[xy.length - 2], pts[j * 3 + 1] - xy[xy.length - 1]);
+      xy.push(pts[j * 3], pts[j * 3 + 1]);
+      if (run > reach) break;
+    }
+    return xy;
   };
-  for (let k = 0; k < n - 1; k++) {
-    const seg = at[k + 1] - at[k];
-    put(k, 0);
-    // points every `step` where either end may hold it off
-    if (seg > step && (at[k] < reach || at[k + 1] > len - reach)) {
-      for (let d = step; d < seg - 1e-6; d += step) {
-        const s0 = at[k] + d;
-        if (s0 < reach || s0 > len - reach) put(k, d / seg);
-      }
+  for (const end of [0, 1] as const) {
+    const shift = o[1 + end] - o[0];
+    if (!shift) continue;
+    const me = dir(parts[i], end === 0);
+    if (!me) continue;
+    // whether it moves to the ground's left looking out from the node
+    const outLeft = (end === 0 ? shift : -shift) > 0;
+    for (const x of at.get(end === 0 ? e.a : e.b) ?? []) {
+      if (x.i === i) continue;
+      const d = dir(parts[x.i], x.fromA);
+      if (!d || d.dx * me.dx + d.dy * me.dy <= Math.cos(Math.PI / 3)) continue;
+      // on the ground's right of the way out (local y runs south); held only by what it moves away from
+      const right = me.dx * d.dy - me.dy * d.dx > 0;
+      if (right !== outLeft) continue;
+      out[end].push({ pts: fromNode(parts[x.i], x.fromA), double: edges[x.i].tracks === 2 });
+      any = true;
     }
   }
-  put(n - 2, 1);
-  // each segment drawn: the segment of \`pts\` it lies on
-  return { pts: new Float32Array(out), src: seg.slice(0, -1) };
+  return any ? out : null;
+}
+
+/** `Held` as a cache key. */
+const heldKey = (h: Held | null) => (h ? h.map((n) => n.map((q) => `${+q.double}:${q.pts.length}:${q.pts[2]}:${q.pts[3]}:${q.pts[q.pts.length - 2]}`).join(";")).join("|") : "");
+
+/**
+ * T-3955 (T-3444 stage 3d): an edge's points as drawn from its tracks (`offsetsOf`): each track at its own offset,
+ * eased at each end to where the sim says it meets the node (`TrackApi::track_rows`): single track over EASE_M
+ * (smoothly; on a piece shorter than that, from one end's to the other's over its length), the tracks of a piece of
+ * more over TAPER_M (evenly, half the piece at most each end). One track is drawn shifted off the centre line, two as
+ * one stroke at their middle with their gap as its `Strokes.lane`, more each on its own (`LanePoints.more`). Points
+ * are added every OFFSET_STEP_M where any offset changes.
+ */
+function trackPoints(pts: Float32Array, offs: readonly number[], held?: Held): LanePoints {
+  const n = pts.length / 3, tracks = offs.length / 3;
+  // on the centre line, or double track 2 m either side all along: the points as given
+  const plain = !offsetsMove(offs) && (tracks === 1 ? offs[0] === 0 : tracks === 2 && Math.abs(offs[0] + offs[3]) < 1e-6 && Math.abs(Math.abs(offs[0] - offs[3]) - 2 * HALF_GAP_M) < 1e-6);
+  if (n < 2 || plain) return { lpts: pts, lane: tracks === 2 ? 255 : 0, src: null };
+  const at = new Float64Array(n);
+  for (let k = 1; k < n; k++) at[k] = at[k - 1] + Math.hypot(pts[k * 3] - pts[k * 3 - 3], pts[k * 3 + 1] - pts[k * 3 - 2]);
+  const kk = kAtY(pts[1]), len = at[n - 1] / kk;
+  const smooth = (x: number) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
+  const Ls = Math.min(EASE_M, len), Lt = Math.min(TAPER_M, len / 2) || 1;
+  /** track t's offset s m from a */
+  const offAt = (t: number, s: number) => {
+    const own = offs[t * 3], ea = offs[t * 3 + 1] - own, eb = offs[t * 3 + 2] - own;
+    if (!ea && !eb) return own;
+    if (tracks === 1) return own + (ea ? ea * (1 - smooth(s / Ls)) : 0) + (eb ? eb * (1 - smooth((len - s) / Ls)) : 0);
+    return own + (ea ? ea * Math.max(0, 1 - s / Lt) : 0) + (eb ? eb * Math.max(0, 1 - (len - s) / Lt) : 0);
+  };
+  /** T-3120: how far a single track's end shifted off its line is held off it at (x, y), `s` m from a: as far from
+   * each track beside it on its other side as double track's two tracks are drawn apart (`Held`), fading out by
+   * LEG_REACH_M, and over the far half of a piece shorter than that */
+  const holdAt = (s: number, x: number, y: number) => {
+    let o = 0;
+    for (const end of [0, 1] as const) {
+      const near = held?.[end];
+      const d = end === 0 ? s : len - s, e = offs[1 + end] - offs[0];
+      if (!near?.length || !e || d > LEG_REACH_M) continue;
+      let m = 0;
+      for (const q of near) { const g = distTo(q.pts, x, y) / kk; m = Math.max(m, q.double ? HALF_GAP_M - g : HALF_GAP_M - g / 2); }
+      const t = Math.max(0, Math.min(1, (LEG_REACH_M - d) / (0.2 * LEG_REACH_M)));
+      const far = len < LEG_REACH_M ? smooth((d / len - 0.5) / 0.5) : 0;
+      o += Math.sign(e) * Math.min(Math.abs(e), Math.max(0, m) * smooth(t) * (1 - far));
+    }
+    return o;
+  };
+  // where the offsets change, m from a
+  const reach = tracks === 1 ? (held ? Math.min(LEG_REACH_M, len) : Ls) : Lt;
+  const varies = (s: number) => s < reach || s > len - reach;
+  /** one stroke's points: `place(s, x, y)` its shift left of a to b (m) at s m from a, the centre line's point (x, y),
+   * and its lane value at s m */
+  const stroke = (place: (s: number, x: number, y: number) => number, laneOf: ((s: number) => number) | null, cutsOnly = false) => {
+    const out: number[] = [], lane: number[] = [], src: number[] = [];
+    const put = (k: number, f: number) => {
+      const s = (at[k] + (at[k + 1] - at[k]) * f) / kk;
+      const dx = pts[k * 3 + 3] - pts[k * 3], dy = pts[k * 3 + 4] - pts[k * 3 + 1], d = Math.hypot(dx, dy) || 1;
+      // left on the ground is the local frame's right (local y runs south)
+      const x = pts[k * 3] + dx * f, y = pts[k * 3 + 1] + dy * f, o = place(s, x, y) * kk;
+      out.push(x + (dy / d) * o, y - (dx / d) * o, pts[k * 3 + 2] + (pts[k * 3 + 5] - pts[k * 3 + 2]) * f);
+      if (laneOf) lane.push(laneOf(s));
+      src.push(k);
+    };
+    for (let k = 0; k < n - 1; k++) {
+      put(k, 0);
+      const seg = (at[k + 1] - at[k]) / kk;
+      // (two tracks closing about their middle: a point where the narrowing starts, as before T-3955, so the stroke
+      // keeps its width zoomed out up to the node)
+      if (cutsOnly) {
+        for (const c of [Lt, len - Lt]) if (c > at[k] / kk + 1e-6 && c < at[k + 1] / kk - 1e-6) put(k, (c - at[k] / kk) / seg);
+      } else if (seg > OFFSET_STEP_M && (varies(at[k] / kk) || varies(at[k + 1] / kk)))
+        for (let d = OFFSET_STEP_M; d < seg - 1e-6; d += OFFSET_STEP_M) if (varies(at[k] / kk + d)) put(k, d / seg);
+    }
+    put(n - 2, 1);
+    src.pop();
+    return { pts: new Float32Array(out), lane: laneOf ? Uint8Array.from(lane) : 0, src };
+  };
+  if (tracks === 1) {
+    // the ease or the hold, whichever is further off the line
+    const s = stroke(held ? (d, x, y) => { const a = offAt(0, d) - offs[0], h = holdAt(d, x, y); return offs[0] + (Math.abs(h) > Math.abs(a) ? h : a); } : (d) => offAt(0, d), null);
+    return { lpts: s.pts, lane: 0, src: s.src };
+  }
+  if (tracks === 2) {
+    const still = [1, 2].every((k) => offs[k] + offs[3 + k] === offs[0] + offs[3]);
+    const s = stroke((x) => (offAt(0, x) + offAt(1, x)) / 2, (x) => Math.round(255 * Math.max(0, Math.min(1, Math.abs(offAt(0, x) - offAt(1, x)) / (2 * HALF_GAP_M)))), still);
+    return { lpts: s.pts, lane: s.lane, src: s.src };
+  }
+  // (none yet: a piece has one or two tracks until stage 3b's loader at the earliest) the first track carries the
+  // piece's lines, each other its own stroke
+  const first = stroke((x) => offAt(0, x), null);
+  const more = Array.from({ length: tracks - 1 }, (_, t) => stroke((x) => offAt(t + 1, x), null)).map((s) => ({ pts: s.pts, src: s.src }));
+  return { lpts: first.pts, lane: 0, src: first.src, more };
 }
 
 /**
  * T-3137: a single-track ghost (`pts`, x, y, z triples) with each end drawn on the track of double track it joins
- * (`PreviewAnswer.joins`, its first two), as built track's ends are (`shiftedEnds`); null when neither joins.
- * `lines`: the points of double track near the ghost (x, y, z triples), each held off at the end it passes
- * through. Per segment, the segment of `pts` it lies on.
+ * (`PreviewAnswer.joins`, its first two: 1 the track left looking out from the node along it, 2 the right), as built
+ * track's ends are (`trackPoints`); null when neither joins. Per segment, the segment of `pts` it lies on.
  */
-export function joinedGhost(pts: Float32Array, joins: ArrayLike<number>, lines: readonly Float32Array[]): { pts: Float32Array; src: number[] } | null {
-  const n = pts.length / 3;
-  const sign: [number, number] = [joinSign(joins[0] ?? 0, 0), joinSign(joins[1] ?? 0, 1)];
-  if (n < 2 || (!sign[0] && !sign[1])) return null;
-  const kk = kAtY(pts[1]), reach = 1.5 * LEG_REACH_M * kk;
-  const near: LegShift["near"] = [[], []];
-  for (const [end, k] of [[0, 0], [1, n - 1]] as const) {
-    if (!sign[end]) continue;
-    const x = pts[k * 3], y = pts[k * 3 + 1];
-    for (const line of lines) {
-      // its runs of points within reach of the end, the points either side included
-      let run: number[] = [];
-      const flush = () => {
-        if (run.length >= 4 && distTo(run, x, y) < kk) near[end].push({ pts: run, double: true });
-        run = [];
-      };
-      const m = line.length / 3, inside = (j: number) => Math.hypot(line[j * 3] - x, line[j * 3 + 1] - y) < reach;
-      for (let j = 0; j < m; j++) {
-        if (inside(j) || (j > 0 && inside(j - 1)) || (j + 1 < m && inside(j + 1))) run.push(line[j * 3], line[j * 3 + 1]);
-        else flush();
-      }
-      flush();
-    }
-  }
-  return shiftedEnds(pts, { sign, near, key: "" });
+export function joinedGhost(pts: Float32Array, joins: ArrayLike<number>): { pts: Float32Array; src: number[] } | null {
+  const side = (j: number) => (j === 1 ? HALF_GAP_M : j === 2 ? -HALF_GAP_M : 0);
+  const ea = side(joins[0] ?? 0), eb = -side(joins[1] ?? 0);
+  if (pts.length < 6 || (!ea && !eb)) return null;
+  const d = trackPoints(pts, [0, ea, eb]);
+  return { pts: d.lpts, src: d.src ?? Array.from({ length: pts.length / 3 - 1 }, (_, k) => k) };
 }
 
 /** T-3137: a route ghost's chevrons (`s`) where every piece it lays would run one way, the same way
@@ -805,43 +800,6 @@ export function ghostChevrons(s: Strokes, joins: ArrayLike<number> | undefined):
   const out: number[] = [];
   oneWayTrackChevrons(s, ways[0] as 1 | 2, [], out);
   return out.length ? new Float32Array(out) : undefined;
-}
-
-/** Where double track narrows to single, m (T-658). */
-export const TAPER_M = 40;
-
-/** An edge's points as drawn, with their `Strokes.lane` values; `src`, when points were added: per
- * segment, the edge's own segment it lies on. */
-interface LanePoints { lpts: Float32Array; lane: number | Uint8Array; src: number[] | null }
-
-/**
- * `lanes`: 1 double track, 2 and 4 narrowing to single track over TAPER_M at the a and b end (half
- * the edge at most each). A point is added where a taper starts, so it never spans a long leg.
- */
-function lanePoints(pts: Float32Array, lanes: number): LanePoints {
-  const n = pts.length / 3;
-  const tapA = (lanes & 2) !== 0, tapB = (lanes & 4) !== 0;
-  if (!(lanes & 1) || (!tapA && !tapB) || n < 2) return { lpts: pts, lane: lanes & 1 ? 255 : 0, src: null };
-  const at = new Float64Array(n);
-  for (let k = 1; k < n; k++) at[k] = at[k - 1] + Math.hypot(pts[k * 3] - pts[k * 3 - 3], pts[k * 3 + 1] - pts[k * 3 - 2]);
-  const len = at[n - 1];
-  const L = Math.max(1e-6, Math.min(TAPER_M * kAtY(pts[1]), tapA && tapB ? len / 2 : len));
-  const cuts = [...(tapA ? [L] : []), ...(tapB && (!tapA || len - L > L + 1e-6) ? [len - L] : [])];
-  const value = (d: number) => Math.round(255 * Math.max(0, Math.min(1, tapA ? d / L : 1, tapB ? (len - d) / L : 1)));
-  const out: number[] = [pts[0], pts[1], pts[2]], lane: number[] = [value(0)], src: number[] = [];
-  for (let k = 0; k < n - 1; k++) {
-    for (const c of cuts) {
-      if (c <= at[k] + 1e-6 || c >= at[k + 1] - 1e-6) continue;
-      const f = (c - at[k]) / (at[k + 1] - at[k]);
-      for (let j = 0; j < 3; j++) out.push(pts[k * 3 + j] + (pts[k * 3 + 3 + j] - pts[k * 3 + j]) * f);
-      lane.push(value(c));
-      src.push(k);
-    }
-    out.push(pts[k * 3 + 3], pts[k * 3 + 4], pts[k * 3 + 5]);
-    lane.push(value(at[k + 1]));
-    src.push(k);
-  }
-  return { lpts: new Float32Array(out), lane: new Uint8Array(lane), src };
 }
 
 /**
@@ -976,61 +934,36 @@ function oneSideAlong(heading: number, left: boolean, ax: number, ay: number): n
 const SINGLE_LEAD_M = 40;
 
 /**
- * T-3161: where single track that runs both ways joins one track of double track at a junction, the move
- * table also links it to the double's other track, crossing the one it joins (a single-lead junction,
- * track-and-service.md 6.2). Draw that link: a crossover along the double leaving the node on the other
- * side, from the joined track at the node to the other track `SINGLE_LEAD_M` out, as the turn-back
- * crossovers are drawn (`F_TURNBACK`, close in only). `way(node, edge)`: the edge's points from the node out.
+ * T-3161, T-3955: where single track that runs both ways is drawn onto one track of double track at a junction, the
+ * move the compile also gives it to the double's other track, crossing the one it joins (a single-lead junction,
+ * track-and-service.md 6.2), as the sim lists them (`ClockState.leads`, `TrackApi::track_rows`): a crossover along
+ * the double from the joined track at the node to the other track `SINGLE_LEAD_M` out, drawn as the turn-back
+ * crossovers are (`F_TURNBACK`, close in only). `way(node, edge)`: the edge's points from the node out.
  */
-function singleLeadStrokes(b: StrokeBuilder, edges: readonly ClockEdge[], way: (node: number, edge: number) => Float32Array) {
-  const byId = new Map(edges.map((e) => [e.id, e]));
-  const at = new Map<number, ClockEdge[]>();
-  for (const e of edges) for (const n of [e.a, e.b]) at.set(n, [...(at.get(n) ?? []), e]);
-  // the way an edge leaves `node`, unit x, y, from its first ~20 m
-  const out = (node: number, e: number) => {
-    const p = way(node, e), n = p.length / 3;
-    if (n < 2) return null;
-    const reach = 20 * kAtY(p[1]);
-    let k = 1;
-    while (k < n - 1 && Math.hypot(p[k * 3] - p[0], p[k * 3 + 1] - p[1]) < reach) k++;
-    const dx = p[k * 3] - p[0], dy = p[k * 3 + 1] - p[1], d = Math.hypot(dx, dy);
-    return d > 1e-9 ? { dx: dx / d, dy: dy / d, p } : null;
-  };
-  for (const e of edges) {
-    if (e.tracks !== 1 || e.oneWay || !e.join || e.crossover) continue;
-    [e.a, e.b].forEach((node, end) => {
-      const join = end === 0 ? e.join & 3 : (e.join >> 2) & 3;
-      if (!join) return;
-      const me = out(node, e.id);
-      if (!me) return;
-      // the double leaving most nearly the opposite way: trains to or from it use the link
-      let best: { id: number; dot: number; p: Float32Array } | null = null;
-      for (const o of at.get(node) ?? []) {
-        if (o.id === e.id || o.tracks !== 2 || o.crossover) continue;
-        const d = out(node, o.id);
-        const dot = d ? d.dx * me.dx + d.dy * me.dy : 1;
-        if (d && dot < 0 && (!best || dot < best.dot)) best = { id: o.id, dot, p: d.p };
-      }
-      if (!best) return;
-      const p = best.p, n = p.length / 3;
-      let len = 0;
-      for (let k = 1; k < n; k++) len += Math.hypot(p[k * 3] - p[k * 3 - 3], p[k * 3 + 1] - p[k * 3 - 2]);
-      const T = Math.min(SINGLE_LEAD_M * kAtY(p[1]), 0.8 * len);
-      // looking out along the double, away from the single, the joined track is on the other hand:
-      // join 2 (right looking out along the single) is the double's left (lane -1)
-      const v0 = join === 2 ? -1 : 1, v1 = -v0;
-      const pts: number[] = [p[0], p[1], 0], lane: number[] = [Math.round(127.5 * (1 + v0))];
-      let run = 0;
-      for (let k = 1; k < n && run < T; k++) {
-        const seg = Math.hypot(p[k * 3] - p[k * 3 - 3], p[k * 3 + 1] - p[k * 3 - 2]);
-        const f = run + seg > T ? (T - run) / seg : 1;
-        run += seg * f;
-        pts.push(p[k * 3 - 3] + (p[k * 3] - p[k * 3 - 3]) * f, p[k * 3 - 2] + (p[k * 3 + 1] - p[k * 3 - 2]) * f, 0);
-        lane.push(Math.round(127.5 * (1 + v0 + (v1 - v0) * run / T)));
-      }
-      const built = e.built && byId.get(best.id)?.built;
-      if (pts.length >= 6) b.add(pts, TRACK, best.id, (built ? 0 : F_FADED) | F_TURNBACK, false, 0, undefined, lane);
-    });
+function leadStrokes(b: StrokeBuilder, leads: ArrayLike<number> | undefined, edges: ReadonlyMap<number, ClockEdge>, way: (node: number, edge: number) => Float32Array) {
+  for (let i = 0; leads && i + 5 < leads.length; i += 6) {
+    const node = leads[i], d = edges.get(leads[i + 1]);
+    if (!d) continue;
+    const p = way(node, d.id), n = p.length / 3;
+    if (n < 2) continue;
+    let len = 0;
+    for (let k = 1; k < n; k++) len += Math.hypot(p[k * 3] - p[k * 3 - 3], p[k * 3 + 1] - p[k * 3 - 2]);
+    const T = Math.min(SINGLE_LEAD_M * kAtY(p[1]), 0.8 * len);
+    // the lane: -1 the track left of the way out along the piece, +1 the right (`F_TURNBACK`); an offset is left
+    // looking from a to b, so out from b it is the right
+    const lv = (off: number) => (leads[i + 2] === 0 ? -1 : 1) * Math.max(-1, Math.min(1, off / HALF_GAP_M));
+    const v0 = lv(leads[i + 3]), v1 = lv(leads[i + 4]);
+    const pts: number[] = [p[0], p[1], 0], lane: number[] = [Math.round(127.5 * (1 + v0))];
+    let run = 0;
+    for (let k = 1; k < n && run < T; k++) {
+      const seg = Math.hypot(p[k * 3] - p[k * 3 - 3], p[k * 3 + 1] - p[k * 3 - 2]);
+      const f = run + seg > T ? (T - run) / seg : 1;
+      run += seg * f;
+      pts.push(p[k * 3 - 3] + (p[k * 3] - p[k * 3 - 3]) * f, p[k * 3 - 2] + (p[k * 3 + 1] - p[k * 3 - 2]) * f, 0);
+      lane.push(Math.round(127.5 * (1 + v0 + (v1 - v0) * run / T)));
+    }
+    const built = d.built && edges.get(leads[i + 5])?.built;
+    if (pts.length >= 6) b.add(pts, TRACK, d.id, (built ? 0 : F_FADED) | F_TURNBACK, false, 0, undefined, lane);
   }
 }
 
@@ -1333,11 +1266,12 @@ interface EdgeEntry extends LanePoints {
   a: number;
   b: number;
   flags: number;
-  lanes: number;
+  /** T-3955: its tracks' offsets as drawn (`offsetsOf`) */
+  offs: number[];
+  /** T-3120: `heldKey` of what holds its shifted ends off its line */
+  held: string;
   /** T-3212: its `SplitEnd`s and length as a key, "" for none */
   split: string;
-  /** T-3117: `legShifts` for it, or null */
-  shift: LegShift | null;
   strokes: Strokes;
   ramps: number[];
   /** the edge speeds given, and per segment of `strokes` its speed limit (`Strokes.speed`) */
@@ -1562,21 +1496,15 @@ export function* networkSteps(s: ClockState, cache: NetCache = newNetCache(), de
   /** the edges in drawing order */
   const trackOrder: number[] = [];
   const marks: number[] = [];
-  // double track narrows to single track where the two meet at a plain node (T-658); see taperAt
-  const endCount = new Map<number, number>(), singleAt = new Set<number>(), doublesAt = new Map<number, number>();
-  for (const e of s.edges) {
-    endCount.set(e.a, (endCount.get(e.a) ?? 0) + 1).set(e.b, (endCount.get(e.b) ?? 0) + 1);
-    if (e.tracks === 1) singleAt.add(e.a).add(e.b);
-    else if (e.tracks === 2) doublesAt.set(e.a, (doublesAt.get(e.a) ?? 0) + 1).set(e.b, (doublesAt.get(e.b) ?? 0) + 1);
-  }
-  // T-3190: not where single track carries on one track of the double (a join that counts)
-  const joinedAt = new Set<number>();
-  for (const e of s.edges) if (e.tracks === 1) { if (e.join & 3) joinedAt.add(e.a); if ((e.join >> 2) & 3) joinedAt.add(e.b); }
+  const endCount = new Map<number, number>();
+  for (const e of s.edges) endCount.set(e.a, (endCount.get(e.a) ?? 0) + 1).set(e.b, (endCount.get(e.b) ?? 0) + 1);
+  // T-3120: the piece ends at each node where a single track's end is shifted off its line, for what holds it off
+  const shiftedAt = new Set<number>();
+  for (const e of s.edges) if (e.tracks === 1 && e.offsets?.length === 3) { if (e.offsets[1] !== e.offsets[0]) shiftedAt.add(e.a); if (e.offsets[2] !== e.offsets[0]) shiftedAt.add(e.b); }
+  const endsAt = new Map<number, { i: number; fromA: boolean }[]>();
+  if (shiftedAt.size) s.edges.forEach((e, i) => { for (const [n, fromA] of [[e.a, true], [e.b, false]] as const) if (shiftedAt.has(n)) { const v = endsAt.get(n); if (v) v.push({ i, fromA }); else endsAt.set(n, [{ i, fromA }]); } });
   // T-3212: single track splits into two through a station; where it does, double track meets two
   const splits = singleSplitEnds(s.edges, s.nodes);
-  // T-3171: also where double track is the only double at a junction of single track (a double branching off single)
-  const taperAt = (node: number) => singleAt.has(node) && (endCount.get(node) === 2 || doublesAt.get(node) === 1) && !joinedAt.has(node) && !splits.stations.has(node) && !splits.full.has(node);
-  const shifts = legShifts(s.edges, r.edgeParts!);
   yield;
   /** per edge id: the points and lanes its track and lines are drawn with */
   const drawn = new Map<number, LanePoints>();
@@ -1592,28 +1520,35 @@ export function* networkSteps(s: ClockState, cache: NetCache = newNetCache(), de
     builtEdge.set(e.id, e.built);
     const flags = (e.built ? 0 : F_BLUEPRINT | (e.off ? F_OFF : 0)) | (e.hsr ? F_HSR : 0) | (e.kind ? F_TRAM : 0) | (e.kind === 4 ? F_BUSWAY : 0) | (e.tracks === 1 && splits.ends.has(e.id) ? F_SPLIT : 0);
     if (flags & F_SPLIT) splitEdge.add(e.id);
-    // (a busway is one road, never two tracks parting)
-    const lanes = e.kind === 4 ? 0 : (e.tracks === 2 ? 1 : 0) | (e.tracks === 2 && taperAt(e.a) ? 2 : 0) | (e.tracks === 2 && taperAt(e.b) ? 4 : 0);
+    // each track at its own offset (T-3955); a busway is one road, never two tracks parting
     const split = e.tracks === 1 ? splits.ends.get(e.id) ?? null : null;
+    const own = [e.a, e.b].flatMap((x, k) => (e.tracks > 1 && (splits.stations.has(x) || splits.full.has(x)) ? [k] : []));
+    const offs = e.kind === 4 ? [0, 0, 0] : own.length ? ownAt(offsetsOf(e), own) : offsetsOf(e);
+    const held = endsAt.size && e.kind !== 4 ? heldAt(i, s.edges, r.edgeParts!, endsAt) : null, hk = heldKey(held);
     const splitKey = split ? `${e.lengthM}|` + split.map((x) => `${+x.a},${x.p},${x.lead}`).join("|") : "";
     let c = cache.edges.get(e.id);
-    const shift = shifts.get(e.id) ?? null;
-    if (c && c.a === e.a && c.b === e.b && c.flags === flags && c.lanes === lanes && c.split === splitKey && c.shift?.key === shift?.key && (c.given === given || sameFloats(c.pts, given))) {
+    if (c && c.a === e.a && c.b === e.b && c.flags === flags && sameArray(c.offs, offs) && c.held === hk && c.split === splitKey && (c.given === given || sameFloats(c.pts, given))) {
       kept.add(e.id);
       if (c.given !== given) c = { ...c, given };
     } else {
-      const own = given.slice();
-      const sh = shift ? shiftedEnds(own, shift) : null;
-      const lp = split ? splitPoints(sh ? sh.pts : own, split, e.lengthM) : lanePoints(sh ? sh.pts : own, lanes);
+      const copy = given.slice();
+      const tp = trackPoints(copy, offs, held ?? undefined);
+      const sp = split ? splitPoints(tp.lpts, split, e.lengthM) : null;
+      // `lp.src` per segment of `lp.lpts`: the segment of the given points it lies on
+      const lp: LanePoints = sp ? { ...sp, src: tp.src || sp.src ? Array.from({ length: sp.lpts.length / 3 - 1 }, (_, j) => { const k = sp.src ? sp.src[j] : j; return tp.src ? tp.src[k] ?? 0 : k; }) : null } : tp;
       const b = new StrokeBuilder(false, MIN_SEG_M), from: number[] = [];
       b.add(lp.lpts, TRACK, e.id, flags, false, 0, undefined, lp.lane, undefined, undefined, from);
-      const ramps: number[] = [];
-      rampMarks(own, e.built ? 0 : 1, ramps, e.tracks === 2 ? 2 : 1, e.kind ? 1 : e.hsr ? 2 : 0);
-      const strokes = b.build();
       // each stroke segment's segment of the edge's given points, for its speed
-      const srcL = from.length === lp.lpts.length / 3 - 1 ? lp.src : from.map((k) => (lp.src ? lp.src[k] : k));
-      const src = sh ? Array.from({ length: strokes.count }, (_, j) => sh.src[srcL ? srcL[j] : j] ?? 0) : srcL;
-      c = { given, pts: own, a: e.a, b: e.b, flags, lanes, split: splitKey, shift, ...lp, src, strokes, ramps, speedGiven: undefined, vmin: NaN, speed: new Float32Array(0), train: new Float32Array(strokes.count).fill(-1) };
+      const src = from.length === lp.lpts.length / 3 - 1 && !lp.more ? lp.src : from.map((k) => (lp.src ? lp.src[k] : k));
+      for (const m of lp.more ?? []) {
+        const f: number[] = [];
+        b.add(m.pts, TRACK, e.id, flags, false, 0, undefined, 0, undefined, undefined, f);
+        src!.push(...f.map((k) => m.src[k] ?? 0));
+      }
+      const ramps: number[] = [];
+      rampMarks(copy, e.built ? 0 : 1, ramps, e.tracks === 2 ? 2 : 1, e.kind ? 1 : e.hsr ? 2 : 0);
+      const strokes = b.build();
+      c = { given, pts: copy, a: e.a, b: e.b, flags, offs, held: hk, split: splitKey, ...lp, src, strokes, ramps, speedGiven: undefined, vmin: NaN, speed: new Float32Array(0), train: new Float32Array(strokes.count).fill(-1) };
     }
     if (c.speedGiven !== sg || (!sg && c.vmin !== e.vminKmh) || c.speed.length !== c.strokes.count) {
       const n = c.strokes.count, speed = new Float32Array(n), src = c.src;
@@ -1883,7 +1818,7 @@ export function* networkSteps(s: ClockState, cache: NetCache = newNetCache(), de
       return [id, out];
     });
     passingTracks(b, [...passingAt.values()], waysOut, leadOf);
-    singleLeadStrokes(b, s.edges, way);
+    leadStrokes(b, s.leads, edgeEnds, way);
   });
   // The station dot sits on the track: its node position, from the local polyline of an edge
   // that ends there (exact), else converted from lng/lat by the label code.

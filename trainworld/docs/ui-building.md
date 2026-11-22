@@ -259,12 +259,12 @@ Track is drawn through points, double and quad alike [T-418, T-422, T-423]. The 
   track nearer the pointer, for branching off and merging onto alike, except where double track splits
   into singles: there the sim gives the single the track on its own side (T-3609), while the dot still
   follows the pointer. Double track is picked across the
-  pair's whole drawn width (centre offset plus half a track's width, never under the usual 8 px) [T-3162]. A double's loose end is picked the same way: zoomed in, the pointer over one track within a node radius of the end carries on that track (the node, with that track's join), zoomed out it joins neither [T-3190]. A leg's drawn end eases back to its own centre line over at least 80 m (`EASE_M`) [T-3191]. Double track branching off single track (the only double at a node of single track) narrows to the single's centre line over 40 m at that end, built (`taperAt`) and as the ghost (`ghostStrokes`) [T-3171]; the sim treats the junction as before: no join, no flat badge, the single trunk both ways. The dot sits on that track (as far
+  pair's whole drawn width (centre offset plus half a track's width, never under the usual 8 px) [T-3162]. A double's loose end is picked the same way: zoomed in, the pointer over one track within a node radius of the end carries on that track (the node, with that track's join), zoomed out it joins neither [T-3190]. A leg's drawn end eases back to its own centre line over 80 m (`EASE_M`, the whole piece where shorter) [T-3191]. Double track whose tracks connect only to single track there (double branching off single track, or meeting a single with no join) narrows to the single's centre line over 40 m at that end, built (from the sim's track rows, T-3955) and as the ghost (`ghostStrokes`) [T-3171]; the sim treats the junction as before: no join, no flat badge, the single trunk both ways. The dot sits on that track (as far
   off the centre line as the tracks are drawn), and the route's start and end send that point as
   `RouteAsk.join` (`TrackApi::set_route_join`) with each preview and the click. Zoomed out the dot stays
   on the centre line and the track model takes the track beside the route (track-and-service.md
   "Single track meeting double track"). The ghost's ends are drawn on the joined tracks as built track's
-  are (`joinedGhost`, from the answer's `route_joins`), a far-track join crossing the near track, with
+  are (`joinedGhost`, from the answer's `route_joins`), with
   chevrons where every piece it lays would run one way, and the flat badge only where a move through the
   junction would cross. The real-network snap's ghost and a placed segment's stand-in stay on the centre
   line.

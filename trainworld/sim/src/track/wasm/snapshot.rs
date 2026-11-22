@@ -65,6 +65,29 @@ impl TrackApi {
         }
         out
     }
+    /// T-3955: how many live tracks, then per live track 7 numbers: track id, piece (edge id), way (1 a to b, 2 b to
+    /// a, 3 both), offset from the piece's centre line (m, left looking from a to b), partner's track id (-1 none), and
+    /// the offset it is drawn at where it meets the node at the piece's end a and end b; then the single-lead links to
+    /// draw, 6 numbers each: node, the piece it runs along, its end there (0 a, 1 b), the offsets (m, as the tracks')
+    /// of the track it leaves at the node and the one it reaches, and the single track's piece (`Network::drawn_tracks`).
+    pub fn track_rows(&self) -> Vec<f32> {
+        let n = &self.w.net;
+        let (at, leads) = n.drawn_tracks();
+        let mut out = vec![0.0];
+        for e in 0..n.edge_count() as u32 {
+            if !n.edge_ok(e) {
+                continue;
+            }
+            for t in n.piece_tracks(e) {
+                let tr = n.track(t);
+                let d = at[t.0 as usize];
+                out.extend([t.0 as f32, e as f32, tr.way as f32, tr.off, tr.partner.map_or(-1.0, |p| p.0 as f32), d[0], d[1]]);
+            }
+        }
+        out[0] = ((out.len() - 1) / 7) as f32;
+        out.extend(leads.iter().flat_map(|l| [l.node as f32, l.piece as f32, l.end as f32, l.from, l.to, l.single as f32]));
+        out
+    }
     /// An edge's centre line for drawing: x, y, height (m) triples.
     /// Curve-limited km/h for every consecutive segment in edge_render's point triples.
     pub fn edge_render_speeds(&self, e: u32) -> Vec<f32> {
@@ -280,4 +303,120 @@ impl TrackApi {
         out
     }
 
+}
+
+#[cfg(test)]
+mod drawn_tests {
+    //! T-3955: where each track is drawn at its ends (`Network::drawn_tracks`), both running sides.
+    use super::*;
+
+    fn api(right_hand: bool) -> TrackApi {
+        let mut a = TrackApi::new(-73.985, 40.758, right_hand);
+        a.set_cash(1e9);
+        a
+    }
+    fn free(x: f64, y: f64) -> [f64; 5] {
+        [0.0, 0.0, x, y, 0.0]
+    }
+    fn ends(a: [f64; 5], b: [f64; 5]) -> Vec<f64> {
+        a.iter().chain(b.iter()).copied().collect()
+    }
+    fn node_near(a: &TrackApi, x: f64, y: f64) -> u32 {
+        let n = &a.w.net;
+        let d = |k: u32| (n.node_x[k as usize] - x).hypot(n.node_y[k as usize] - y);
+        (0..n.node_count() as u32).filter(|&k| n.node_ok(k)).min_by(|&p, &q| d(p).total_cmp(&d(q))).unwrap()
+    }
+    fn at_node(a: &TrackApi, n: u32) -> [f64; 5] {
+        [1.0, n as f64, a.w.net.node_x[n as usize], a.w.net.node_y[n as usize], 0.0]
+    }
+    fn on_edge(a: &TrackApi, x: f64, y: f64) -> [f64; 5] {
+        let n = &a.w.net;
+        let e = (0..n.edge_count() as u32).find(|&e| n.edge_ok(e) && n.project(e, x, y).1 < 1.0).unwrap();
+        [2.0, e as f64, x, y, 0.0]
+    }
+    /// The rows of piece `e`: (offset, drawn at a, drawn at b) per track.
+    fn rows(a: &TrackApi, e: u32) -> Vec<(f32, f32, f32)> {
+        let v = a.track_rows();
+        v[1..1 + 7 * v[0] as usize].chunks(7).filter(|r| r[1] as u32 == e).map(|r| (r[3], r[5], r[6])).collect()
+    }
+    fn single(a: &TrackApi) -> u32 {
+        (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1).unwrap()
+    }
+    fn end_at(a: &TrackApi, e: u32, n: u32) -> usize {
+        (0..2u32).find(|&k| a.w.net.end_node(e, k) == n).unwrap() as usize
+    }
+
+    /// Single track from a double's loose end, joined to its north track, then not joined: joined, it meets the north
+    /// track (2 m north of the node) with a lead to the south track; not joined, the double's tracks meet it.
+    #[test]
+    fn t3955_single_from_a_loose_end() {
+        for right_hand in [true, false] {
+            for joined in [true, false] {
+                let mut a = api(right_hand);
+                assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0);
+                let n = node_near(&a, 6000.0, 0.0);
+                if joined {
+                    a.set_route_join(&[6000.0, 2.0, f64::NAN, f64::NAN]);
+                }
+                assert_eq!(a.add_route(&ends(at_node(&a, n), free(7500.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+                // a station at its far end, so it runs both ways (a terminus branch)
+                let far = node_near(&a, 7500.0, 0.0);
+                assert_eq!(a.add_station(1, far, 7500.0, 0.0, 200, "S".into()), 0, "{}", a.issues());
+                let s = single(&a);
+                let r = rows(&a, s)[0];
+                let k = end_at(&a, s, n);
+                // north is left looking east; the single runs from the node east (a) or toward it (b)
+                let north = if k == 0 { 1.0 } else { -1.0 };
+                let d = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2).unwrap();
+                let dk = end_at(&a, d, n);
+                let at_d: Vec<f32> = rows(&a, d).iter().map(|r| if dk == 0 { r.1 } else { r.2 }).collect();
+                let v = a.track_rows();
+                let leads = v[1 + 7 * v[0] as usize..].to_vec();
+                if joined {
+                    assert_eq!(if k == 0 { r.1 } else { r.2 }, 2.0 * north, "the single meets the north track");
+                    assert_eq!(if k == 0 { r.2 } else { r.1 }, 0.0, "and is on its line at its far end");
+                    assert!(at_d.iter().all(|&v| v.abs() == 2.0), "the double's tracks stay apart: {at_d:?}");
+                    assert_eq!(leads.len(), 6, "one lead: {leads:?}");
+                    assert_eq!((leads[0] as u32, leads[1] as u32, leads[5] as u32), (n, d, s));
+                    assert_eq!(leads[3], -leads[4], "from one track to the other");
+                } else {
+                    assert_eq!((r.1, r.2), (0.0, 0.0));
+                    assert_eq!(at_d, vec![0.0, 0.0], "the double's tracks meet the single");
+                    assert!(leads.is_empty());
+                }
+            }
+        }
+    }
+
+    /// One-way legs at a flyover's junction, laid without joins (before T-3137): each meets the main's track its
+    /// trains run on, on either running side.
+    #[test]
+    fn t3955_one_way_legs_meet_their_track() {
+        for right_hand in [true, false] {
+            let mut a = api(right_hand);
+            assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0);
+            assert_eq!(a.add_route(&ends(on_edge(&a, 3000.0, 0.0), free(4500.0, 1500.0)), &[], 1, false), 0, "{}", a.issues());
+            let s = single(&a);
+            for e in 0..a.w.net.edge_count() as u32 {
+                if a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1 {
+                    let d = a.w.net.edge_data(e).unwrap();
+                    a.w.apply(Op::Edge { id: e, data: Some(EdgeData { join: [0; 2], ..d }) }).unwrap();
+                }
+            }
+            for way in [1u8, 2] {
+                assert_eq!(a.set_edge_oneway(s, way), 0, "{}", a.issues());
+                let j = node_near(&a, 3000.0, 0.0);
+                let k = end_at(&a, s, j);
+                let r = rows(&a, s)[0];
+                let drawn = if k == 0 { r.1 } else { r.2 };
+                assert_eq!(drawn.abs(), 2.0, "drawn on a track of the main");
+                // the leg leaves the junction north-east: trains come in from the west (way 1, away from j at a) on the
+                // main's eastbound track, south with right-hand running; north is left looking out along the leg
+                let eastbound_north = !right_hand;
+                let into_leg = (way == 1) == (k == 0);
+                let north = (if k == 0 { drawn } else { -drawn }) > 0.0;
+                assert_eq!(north, if into_leg { eastbound_north } else { !eastbound_north }, "right_hand {right_hand} way {way}");
+            }
+        }
+    }
 }

@@ -140,10 +140,15 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   from 10 to 16 px each track narrows to 1.92 m (80%; `LANE_NARROW`, T-713) so the riders waiting
   behind show, the pair and its band narrowing with it. A station on double track then has a
   platform each side ("Stations").
-- **One-way legs from their own track** [T-3117, `legShifts` in `map/network.ts`]: where one-way
-  single track meets double track at a junction (a flyover's three), its end is drawn 2 m off its
-  centre line, away from the nearest other track leaving that node its way, easing back over 60 m,
-  so each leg carries on from its own track of the double. Its one-way arrows keep clear of
+- **Each track at its own offset** [T-3955, `trackPoints` in `map/network.ts`]: each track is drawn at its own
+  offset from its piece's centre line, and at each end at the offset where the sim says it meets the node
+  (track-and-service.md "Where tracks are drawn"): single track joined to a double's track, or a one-way leg of a
+  flyover, starts on that track and eases back to its own line over 80 m (the whole piece where shorter), held off
+  the tracks leaving that node beside it on the side it moves away from, as far as double track's tracks are apart,
+  for up to 300 m (T-3120, so two legs leaving at a shallow angle never pinch together); double track meeting single
+  track with no join narrows to it over 40 m. Two tracks of a piece are drawn as one stroke
+  at their middle with their gap as its lanes; a piece of more tracks (none yet) each on its own. So each leg
+  carries on from its own track of the double. A one-way leg's arrows keep clear of
   junctions as of stations, and of every mark on the track (ramps, flat crossings and junctions,
   unusable one-way track, T-3189): one that would sit on one is skipped. A line is drawn on the track its return run takes too, where that is
   not its path backward (a flyover's other leg): stroked in its colour, in its stretches, and
@@ -157,8 +162,8 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   a dead-end terminus's platform, and at a through station one diagonal just outside the
   platform on the side the line arrives from, from the arrival track to the departure track. Not
   picked, no hover of its own.
-- **Single-lead crossovers** [T-3161, `singleLeadStrokes` in `map/network.ts`]: close in only, where
-  single track that runs both ways joins one track of double track at a junction, the link the move
+- **Single-lead crossovers** [T-3161, `leadStrokes` in `map/network.ts`, from `TrackApi::track_rows`]: close in
+  only, where single track that runs both ways joins one track of double track at a junction, the link the move
   table gives it to the double's other track is drawn as the turn-back crossovers are: one diagonal
   40 m long along the double leaving the node on the other side, from the joined track at the node
   to the other track, faded unless both pieces are built. It shows where the flat-junction badge's

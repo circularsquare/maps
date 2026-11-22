@@ -47,6 +47,7 @@ pub mod capacity;
 pub mod compile;
 pub mod cost;
 pub mod cross;
+pub mod drawn;
 pub mod ferry;
 pub mod frame;
 pub mod geom;

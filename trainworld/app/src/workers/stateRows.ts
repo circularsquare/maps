@@ -23,6 +23,8 @@ import { META_PER_LINE, PROFILES_PER_LINE } from "../map/profiles";
 
 /** what the model answers for "every one" in `take_changed_lines` and `take_name_changes` */
 const ALL = 0xffffffff;
+/** `ClockEdge.offsets` of a piece drawn as without them (T-3955) */
+const NO_OFFSETS: number[] = [];
 
 export interface RowEnv {
   /** world metres to longitude and latitude */
@@ -158,6 +160,8 @@ export class StateRows {
   private owner: TrackApi | null = null;
   private frameKey: unknown = null;
   private edgeRows = new Map<number, ClockEdge>();
+  /** T-3955: the single-lead links `edges` read last (`ClockState.leads`) */
+  leads = new Float32Array(0);
   private nodeRows = new Map<number, ClockNode>();
   /** T-3288: the rows shown with a complex's name, by station (`foldNames`) */
   private folded = new Map<number, { from: ClockNode; name: string; hub: string | undefined; row: ClockNode }>();
@@ -284,6 +288,19 @@ export class StateRows {
     for (let k = 0; k + 1 < rp.length; k += 2) ramps.set(rp[k], rp[k + 1]);
     const bn = a.edge_bundles(), bundles = new Map<number, number>();
     for (let k = 0; k + 2 < bn.length; k += 3) bundles.set(bn[k], k);
+    // T-3955: each track's offset and where it is drawn at the piece's ends, per piece in track id order
+    const tr = a.track_rows(), offsets = new Map<number, number[]>(), rowsEnd = 1 + 7 * tr[0];
+    this.leads = tr.slice(rowsEnd);
+    // (only pieces not drawn as `offsetsOf` draws them without: single track on its centre line, double 2 m either side)
+    for (let k = 1; k + 6 < rowsEnd; k += 7) {
+      const e = tr[k + 1], o = tr[k + 3];
+      if (tr[k + 5] === o && tr[k + 6] === o && (k + 7 >= rowsEnd || tr[k + 8] !== e) && (k < 8 || tr[k - 6] !== e) && o === 0) continue;
+      let v = offsets.get(e);
+      if (!v) offsets.set(e, (v = []));
+      v.push(o, tr[k + 5], tr[k + 6]);
+    }
+    // a double whose two tracks are both at their own 2 m either side is drawn as without
+    for (const [e, v] of offsets) if (v.length === 6 && v[0] === -v[3] && Math.abs(v[0]) === 2 && v[1] === v[0] && v[2] === v[0] && v[4] === v[3] && v[5] === v[3]) offsets.delete(e);
     const out: ClockEdge[] = [];
     const kept = this.edgeRows;
     const seen = new Set<number>();
@@ -293,11 +310,12 @@ export class StateRows {
       const tracks = ei[i + 3] as 1 | 2, built = ei[i + 4] === 1, oneWay = oneWays.get(id) ?? 0, join = joins.get(id) ?? 0, limit = limits.get(id) ?? 0, ramp = ramps.get(id) ?? 0;
       const setWay = (tracks === 1 ? a.edge_oneway(id) : 0) as 0 | 1 | 2 | 3, autoWay = (tracks === 1 ? a.edge_infer(id) : 0) as 0 | 1 | 2;
       const bk = bundles.get(id), bundle = bk === undefined ? 0 : bn[bk + 1], slot = bk === undefined ? 0 : bn[bk + 2];
+      const offs = offsets.get(id) ?? NO_OFFSETS;
       let r = kept.get(id);
       if (!r || r.a !== ei[i + 1] || r.b !== ei[i + 2] || r.tracks !== tracks || r.built !== built || r.off !== off || r.hsr !== hsr || r.kind !== kind || r.oneWay !== oneWay || r.join !== join || r.limit !== limit || r.ramp !== ramp || r.setWay !== setWay || r.autoWay !== autoWay || r.crossover !== crossover || r.partner !== partner
-        || r.bundle !== bundle || r.slot !== slot
+        || r.bundle !== bundle || r.slot !== slot || !sameNumbers(r.offsets ?? NO_OFFSETS, offs)
         || !Object.is(r.lengthM, ei[i + 5]) || !Object.is(r.cost, ei[i + 6]) || !Object.is(r.vminKmh, ei[i + 7]) || r.levelMin !== ei[i + 8] || r.levelMax !== ei[i + 9]) {
-        r = { id, a: ei[i + 1], b: ei[i + 2], tracks, built, off, hsr, kind, oneWay, join, setWay, autoWay, crossover, partner, lengthM: ei[i + 5], cost: ei[i + 6], vminKmh: ei[i + 7], limit, ramp, bundle, slot, levelMin: ei[i + 8], levelMax: ei[i + 9] };
+        r = { id, a: ei[i + 1], b: ei[i + 2], tracks, built, off, hsr, kind, oneWay, join, setWay, autoWay, crossover, partner, lengthM: ei[i + 5], cost: ei[i + 6], vminKmh: ei[i + 7], limit, ramp, bundle, slot, offsets: offs, levelMin: ei[i + 8], levelMax: ei[i + 9] };
         kept.set(id, r);
       }
       seen.add(id);

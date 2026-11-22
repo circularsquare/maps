@@ -292,6 +292,7 @@ function buildState(): ClockState {
     crossings,
     conflicts,
     singles,
+    leads: stateRows.leads,
     rightHand: a.right_hand(),
     cash: a.cash(),
     builtCost,

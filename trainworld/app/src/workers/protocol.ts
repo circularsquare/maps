@@ -590,6 +590,10 @@ export interface ClockEdge {
   /** T-3949: the bundle it is in (`TrackApi::edge_bundles`), 0 none; its slot there */
   bundle: number;
   slot: number;
+  /** T-3955: per track (`TrackApi.track_rows`, in id order) its offset from the centre line, then the offset it is
+   * drawn at where it meets the node at a and at b; metres, left looking from a to b. Absent: on the centre line,
+   * or 2 m either side for double track */
+  offsets?: number[];
   levelMin: number;
   levelMax: number;
 }
@@ -915,6 +919,10 @@ export interface ClockState {
   /** T-3202: the two-way single-track stretches trains of opposite directions keep off together on
    * screen (`TrackApi.guard_singles`) */
   singles?: Float64Array;
+  /** T-3955: the single-lead links drawn close in (`TrackApi.track_rows`), 6 numbers each: node, the piece it runs
+   * along, its end there (0 a, 1 b), the offsets (m, left of a to b) of the track it leaves at the node and the one
+   * it reaches, the single track's piece */
+  leads?: Float32Array;
   /** T-3297: the running side, false where trains keep left (`TrackApi.right_hand`); absent: right */
   rightHand?: boolean;
   /** absent as posted when `moneyPatch` carries it: the client puts it back before anything reads the state */

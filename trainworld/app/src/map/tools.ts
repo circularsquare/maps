@@ -1109,13 +1109,8 @@ export class Tools {
   ghostStrokes(a: PreviewAnswer) {
     let pts = a.pts, speeds = a.speeds, lanes: number | Uint8Array = a.lanes ?? 255;
     const n = this.overlay.renderer.net, w = world.peek(), j = a.joins;
-    if (j && (j[0] || j[1]) && n && w && speeds && !speeds.some((v) => v < 0)) {
-      const doubles = this.doubleEnds(w).ids, lines = new Map<number, Float32Array>();
-      for (const k of [0, pts.length / 3 - 1]) {
-        const x = pts[k * 3], y = pts[k * 3 + 1];
-        for (const { edge, pts: ep } of edgesNear(n, x, y, kAtY(y)) ?? []) if (doubles.has(edge)) lines.set(edge, ep);
-      }
-      const sh = joinedGhost(pts, j, [...lines.values()]);
+    if (j && (j[0] || j[1]) && speeds && !speeds.some((v) => v < 0)) {
+      const sh = joinedGhost(pts, j);
       if (sh) {
         const sp = speeds, ln = lanes;
         pts = sh.pts;

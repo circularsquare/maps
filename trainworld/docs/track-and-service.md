@@ -258,13 +258,21 @@ Full design, numbers and sources: `notes/T-008.md`.
   takes the track beside it, the one it meets without crossing the
   other (on its side of the double track it leaves, or of the other single track there). Where only single
   track is on the route's side (double track splitting into singles) and the route has a side of it, the
-  track beside wins over the pointer (T-3609). The map draws a
-  joined end on its track (`network.ts` `legShifts`, from `join_edges`), easing back to the piece's centre
-  line over the turnout and crossing the near track for a far-track join; a one-way end with no join
-  (flyovers laid before joins) keeps the T-3117 guess, away from the nearest track leaving its way. A single-track
+  track beside wins over the pointer (T-3609). Where the map draws each track's ends comes from the sim
+  ("Where tracks are drawn", below). A single-track
   route that makes a junction of a plain joint between double and single track also gives that single
   end the track beside it. Splits keep each outer end's join on its half, joined pieces keep their
   outer ends', and a piece that stops being single loses its joins.
+- **Where tracks are drawn** (T-3955, `track/drawn.rs`, `TrackApi::track_rows`): every track at its own offset from
+  its piece's centre line, and at each end at the offset where it meets the tracks it connects to across the node,
+  from the compile's moves and the end's join, so the map works out nothing at nodes. Single track whose end has a
+  join that counts meets the double's track the join names. One-way single track at a junction with no join
+  (flyovers laid before joins) meets the one track its moves reach on the piece across the node it runs most nearly
+  straight into; carrying straight on as single track, it stays on its line (T-3209). Where double track's tracks
+  connect across the node only to single track not drawn onto one of its tracks (the old automatic merge), they meet
+  that track's line. A two-way single drawn onto one track that the compile also connects to the double's other
+  track has that move listed as a lead (`TrackApi::track_rows`), drawn as a short crossover. Ends are drawn at the
+  node's point: a track end's place across the node (rank spacing included) is for crossing tests only.
 - **The way single track runs** (T-3094, T-3137): every single-track piece runs both ways or one way
   (`Network::edge_way`: 0, 1 a to b, 2 b to a). The player's `EdgeData.oneway` decides where set (1 a to
   b, 2 b to a, 3 both ways; saves hold it in edge flag bits 11-12, older saves read 0 = not set; never
@@ -855,7 +863,7 @@ crossing pair. Single track joined to the double's track beside it and running t
 crosses nothing; one running both ways (a branch to a terminus) or joined to the far track crosses
 the other direction's track, as a real single-lead junction does. Running both ways, it reaches
 both tracks whichever it is joined to (its track sits at its own place), and the map draws that link
-as a short crossover (ui-map.md "Single-lead crossovers", T-3161). One-way single track that no
+as a short crossover from the sim's leads (ui-map.md "Single-lead crossovers", T-3161, T-3955). One-way single track that no
 train can use (pieces pointing into each other, or away from each other, so a node's table has no
 move out of one or into another) is badged on the map (`Network::node_unusable`, T-3164). A **flyover** removes it: real one-way legs that send the crossing move over the main
 (T-3092, 6.1 "Flyovers"), or the junction inspector's flying flag, for its price (6.4). The map's

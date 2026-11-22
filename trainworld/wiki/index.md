@@ -25,6 +25,8 @@ How trips and track money work, in plain words. Agents: open `wiki/read/<page>.m
 
 ## Trains and money
 
+- [[tracks]]: What are single, double and four tracks, and how does track join track?
+
 - [[scheduling]]: How do train counts and headways turn into a timetable?
 - [[train-speed]]: What limits how fast a train goes, and how does it speed up?
 - [[line-capacity]]: How many trains can a line run, and what happens when track or a platform is full?
