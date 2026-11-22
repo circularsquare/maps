@@ -357,7 +357,7 @@ fn a_raised_count_keeps_every_train_running() {
             if tracks == 1 {
                 for e in 0..w.net.edge_count() as u32 {
                     if let Some(mut d) = w.net.edge_data(e) {
-                        d.tracks = 1;
+                        d.tracks = crate::track::tracks::Tracks::new(1);
                         w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
                     }
                 }

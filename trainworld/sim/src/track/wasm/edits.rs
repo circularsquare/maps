@@ -282,7 +282,7 @@ impl TrackApi {
         let made: Vec<usize> = (0..d.pis.len()).filter(|&k| !old.iter().any(|o| (o.x, o.y) == (d.pis[k].x, d.pis[k].y))).collect();
         design_corners(net, &mut d, &moved, &made, self.route_cap);
         let verts = vertices_of(net, &d, &moved);
-        let (tracks, kind) = (d.tracks, d.kind);
+        let (tracks, kind) = (d.tracks.n(), d.kind);
         if moved.is_empty() {
             return Ok(Reshape { op: Op::Edge { id, data: Some(d) }, verts, tracks, kind, before: vec![], after: vec![] });
         }
@@ -388,19 +388,23 @@ impl TrackApi {
         let mut seen = vec![e];
         for (k, side) in sides.iter_mut().enumerate() {
             let (mut node, mut gap) = if k == 0 { (d.a, s) } else { (d.b, len - s) };
-            let mut cur = e;
+            // `cur`'s end at `node`
+            let (mut cur, mut end) = (e, k);
             while gap < reach {
                 let Some((o, which, od)) = self.plain_joint(node, cur) else { break };
                 // a one-way piece joins only one that runs the same way along the joined edge (T-3094)
                 let flip = if k == 0 { which == 0 } else { which == 1 };
-                let sense = if flip && matches!(od.oneway, 1 | 2) { 3 - od.oneway } else { od.oneway };
-                if seen.contains(&o) || od.built != d.built || od.off != d.off || od.tracks != d.tracks || od.kind != d.kind || od.crossover || d.crossover || sense != d.oneway || od.limit != d.limit || od.ramp != d.ramp {
+                let (way, own) = (od.tracks.single_way(), d.tracks.single_way());
+                let sense = if flip && matches!(way, 1 | 2) { 3 - way } else { way };
+                // T-4031: a track that ends loose at the joint keeps its joint
+                let loose = net.edge_recs[cur as usize].loose_at(end) || od.tracks.loose_at(which as usize);
+                if seen.contains(&o) || od.built != d.built || od.off != d.off || od.tracks.n() != d.tracks.n() || od.kind != d.kind || od.crossover || d.crossover || sense != own || od.limit != d.limit || od.ramp != d.ramp || loose {
                     break;
                 }
                 seen.push(o);
                 node = net.end_node(o, 1 - which);
                 gap += net.edge_len[o as usize];
-                cur = o;
+                (cur, end) = (o, 1 - which as usize);
                 side.push((o, which, od));
             }
         }
@@ -443,8 +447,16 @@ impl TrackApi {
         let s = s + sides[0].iter().map(|m| net.edge_len[m.0 as usize]).sum::<f64>();
         let a = sides[0].last().map_or(d.a, |m| net.end_node(m.0, 1 - m.1));
         let b = sides[1].last().map_or(d.b, |m| net.end_node(m.0, 1 - m.1));
-        // T-3137: the joined edge's ends are its outer pieces' far ends
-        let join = [sides[0].last().map_or(d.join[0], |m| m.2.join[(1 - m.1) as usize]), sides[1].last().map_or(d.join[1], |m| m.2.join[(1 - m.1) as usize])];
+        // T-3137: the joined edge's ends are its outer pieces' far ends, each track's by its slot along the joined edge
+        let mut tracks = d.tracks.clone();
+        for (k, side) in sides.iter().enumerate() {
+            if let Some(m) = side.last() {
+                let outer = if m.1 as usize == k { m.2.tracks.reversed() } else { m.2.tracks.clone() };
+                for (t, o) in tracks.recs_mut().iter_mut().zip(outer.recs()) {
+                    t.join[k] = o.join[k];
+                }
+            }
+        }
         let mut pis: Vec<Pi> = verts.iter().map(|v| v.0).collect();
         let f = net.fit(&pis);
         for j in 1..pis.len() - 1 {
@@ -453,7 +465,7 @@ impl TrackApi {
                 pis[j].radius = quant(want);
             }
         }
-        let joined = EdgeData { a, b, tracks: d.tracks, pis: pis[1..pis.len() - 1].to_vec(), built: d.built, off: d.off, thru: vec![], crossover: false, kind: d.kind, sep: d.sep, oneway: d.oneway, join, limit: d.limit, ramp: d.ramp, day: sides.iter().flatten().fold(d.day, |day, m| crate::track::net::earliest_day(day, m.2.day)), bundle: d.bundle };
+        let joined = EdgeData { a, b, tracks, pis: pis[1..pis.len() - 1].to_vec(), built: d.built, off: d.off, thru: vec![], crossover: false, kind: d.kind, sep: d.sep, limit: d.limit, ramp: d.ramp, day: sides.iter().flatten().fold(d.day, |day, m| crate::track::net::earliest_day(day, m.2.day)), bundle: d.bundle };
         // each part's direction that runs the joined edge's way
         let mut forward: Vec<(u32, u32)> = vec![(e, 0)];
         forward.extend(sides[0].iter().map(|&(o, which, _)| (o, if which == 1 { 0 } else { 1 })));
@@ -670,7 +682,7 @@ impl TrackApi {
                         p.y = quant(p.y + dy);
                     }
                     d.thru.clear();
-                    shapes.push((vertices_of(net, &d, &moves), d.kind, d.tracks, Ramps::of(d.ramp, d.kind)));
+                    shapes.push((vertices_of(net, &d, &moves), d.kind, d.tracks.n(), Ramps::of(d.ramp, d.kind)));
                     ops.push(Op::Edge { id: e, data: Some(d) });
                     continue;
                 }
@@ -718,7 +730,7 @@ impl TrackApi {
                 d.thru.clear();
                 let made: Vec<usize> = (0..made.len()).filter(|&k| made[k]).collect();
                 design_corners(net, &mut d, &moves, &made, cap);
-                shapes.push((vertices_of(net, &d, &moves), d.kind, d.tracks, Ramps::of(d.ramp, d.kind)));
+                shapes.push((vertices_of(net, &d, &moves), d.kind, d.tracks.n(), Ramps::of(d.ramp, d.kind)));
                 ops.push(Op::Edge { id: e, data: Some(d) });
             }
         }

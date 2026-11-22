@@ -37,7 +37,7 @@ fn singles(a: &TrackApi) -> Vec<u32> {
 }
 /// Piece `e`'s join at its end at node `n`.
 fn join_at(a: &TrackApi, e: u32, n: u32) -> u8 {
-    a.w.net.edge_join[e as usize][(a.w.net.end_node(e, 1) == n) as usize]
+    a.w.net.join_codes(e)[(a.w.net.end_node(e, 1) == n) as usize]
 }
 fn station(a: &mut TrackApi, x: f64, y: f64, name: &str) -> u32 {
     let n = node_near(a, x, y);

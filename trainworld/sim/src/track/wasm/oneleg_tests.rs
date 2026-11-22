@@ -542,7 +542,7 @@ fn assert_singles_one_way(a: &TrackApi, what: &str) {
     let net = &a.w.net;
     let two: Vec<u32> = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && net.edge_way(e) == 0).collect();
     assert!(two.is_empty(), "{what}: pieces {two:?} run both ways");
-    assert!(net.edge_oneway.iter().all(|&w| w == 0), "{what}: no way is set by hand");
+    assert!(net.edge_recs.iter().all(|t| t.single_way() == 0), "{what}: no way is set by hand");
 }
 
 /// T-3672 (Anita 2026-11-18, her Caracas save): side platforms on a split pair, with a bypass
@@ -608,7 +608,7 @@ fn t3672_lines_saved_before_the_rule_load() {
         let lines: Vec<u32> = [&[p, q][..], &[q, p], &[p, n, q], &[q, n, p], &[p, s, q], &[p, n, s, q]].iter().map(|st| new_line(&mut a, st)).collect();
         assert!(lines.iter().any(|&l| a.w.svc.lines[l as usize].runs.iter().all(|r| r.segs.iter().any(|&x| by.contains(&(x >> 1))))), "{what}: some line runs both ways over the bypass, as on master");
         for &e in &north {
-            a.w.net.edge_oneway[e as usize] = 0;
+            a.w.net.edge_recs[e as usize].set_way(0);
         }
         let saved = a.save();
         let mut b = api(right_hand);

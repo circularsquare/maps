@@ -13,6 +13,7 @@ use super::cross::{self, Grid};
 use super::frame::{Frame, FrameKind};
 use super::geom::{self, GeomIssue, Pi, Piece};
 use super::compile::{ends_in, Compiled};
+pub use super::tracks::{Join, Side, TrackRec, Tracks};
 use super::params::*;
 use super::roads::{self, Roads};
 use std::cmp::Ordering;
@@ -143,8 +144,8 @@ pub struct NodeData {
 pub struct EdgeData {
     pub a: u32,
     pub b: u32,
-    /// 2 = double track (default), 1 = single.
-    pub tracks: u8,
+    /// Its tracks (T-4031): one (single) or two (double), each with its key, way, partner and joins.
+    pub tracks: Tracks,
     /// Interior PIs from a to b.
     pub pis: Vec<Pi>,
     /// Constructed (paid for, can carry trains); false = blueprint (SPEC 6.4).
@@ -168,14 +169,6 @@ pub struct EdgeData {
     pub sep: bool,
     /// The day this was first constructed (T-2871), as `DAY_UNKNOWN` documents; 0 on a blueprint.
     pub day: u32,
-    /// One-way single track (T-3094), the player's: 0 not set (the way its run takes by itself,
-    /// `Network::edge_way`), 1 a to b only, 2 b to a only, 3 both ways. Single track only.
-    pub oneway: u8,
-    /// T-3137: per end (a, b), which track of the double track at that junction single track meets,
-    /// looking out from the node along this piece: 0 none (the centre, both, as before joins), 1
-    /// the left, 2 the right. Single track only; read only where the node has double track on the
-    /// end's other side (`Network::join_away`).
-    pub join: [u8; 2],
     /// T-3405: the player's speed limit on this piece, km/h; 0 none. Never on a crossover, always below
     /// the kind's top speed: a limit at or over the top is none (T-3525), so the piece joins unlimited
     /// track (`Network::set_edge` keeps it so).
@@ -727,8 +720,8 @@ pub struct Network {
     pub edge_crossover: Vec<bool>,
     pub edge_kind: Vec<TrackKind>,
     pub edge_sep: Vec<bool>,
-    pub edge_oneway: Vec<u8>,
-    pub edge_join: Vec<[u8; 2]>,
+    /// T-4031: `EdgeData::tracks`; `edge_tracks` is their count.
+    pub edge_recs: Vec<Tracks>,
     /// T-3405: `EdgeData::limit`.
     pub edge_limit: Vec<u16>,
     /// T-3027: `EdgeData::ramp`.

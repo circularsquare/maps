@@ -375,18 +375,18 @@ fn kind_ok(d: &EdgeData, w: Want) -> bool {
 /// run one way (a flyover's leg, a lane beside double track) stays single, and so does high-speed track, which
 /// is single only as such a leg.
 fn single_ok(d: &EdgeData, w: Want) -> bool {
-    w.tracks == Some(2) && d.tracks == 1 && !d.crossover && d.oneway != 1 && d.oneway != 2
+    w.tracks == Some(2) && d.tracks.n() == 1 && !d.crossover && !matches!(d.tracks.single_way(), 1 | 2)
 }
 
 /// T-3321: double track that becomes single: regular rail once the plan's track type is on it (high-speed and tram
 /// track are never single, but for a flyover's legs). What else keeps a piece double is `single_refusal`'s.
 fn double_ok(d: &EdgeData, w: Want) -> bool {
-    w.tracks == Some(1) && d.tracks == 2 && !d.crossover
+    w.tracks == Some(1) && d.tracks.n() == 2 && !d.crossover
 }
 
 /// Whether `d` is fit for the plan's track count: it has it already, or can change to it.
 fn tracks_ok(d: &EdgeData, w: Want) -> bool {
-    w.tracks.map_or(true, |t| d.tracks == t || single_ok(d, w) || double_ok(d, w))
+    w.tracks.map_or(true, |t| d.tracks.n() == t || single_ok(d, w) || double_ok(d, w))
 }
 
 /// T-3321: what keeps picked double piece `e` from becoming single track, as `Issue::NoSingle`'s `why`; None when it
@@ -474,9 +474,7 @@ fn edge_op(net: &Network, w: Want, e: u32) -> Option<Op> {
         }
     }
     if to_double || to_single {
-        d.tracks = if to_double { 2 } else { 1 };
-        d.oneway = 0;
-        d.join = [0; 2];
+        d.tracks = Tracks::new(if to_double { 2 } else { 1 });
         changed = true;
     }
     if let Some(k) = retype {
@@ -1001,9 +999,7 @@ impl TrackApi {
         for (e, mut ops, mid) in todo {
             match self.w.trial_light(Op::Batch(ops.clone()), |tw| tw.net.edge_data(mid)) {
                 Ok((_, Some(mut d))) => {
-                    d.tracks = 1;
-                    d.oneway = 0;
-                    d.join = [0; 2];
+                    d.tracks = Tracks::new(1);
                     ops.push(Op::Edge { id: mid, data: Some(d) });
                     cuts.push(Cut { edge: e, ops });
                 }
@@ -1071,7 +1067,7 @@ impl TrackApi {
             .take
             .iter()
             .filter_map(|op| match op {
-                Op::Edge { id, data: Some(d) } if !in_cut(*id) && (d.kind != net.edge_kind[*id as usize] || d.tracks > net.edge_tracks[*id as usize]) => Some(*id),
+                Op::Edge { id, data: Some(d) } if !in_cut(*id) && (d.kind != net.edge_kind[*id as usize] || d.tracks.n() > net.edge_tracks[*id as usize]) => Some(*id),
                 _ => None,
             })
             .collect();
@@ -1092,7 +1088,7 @@ impl TrackApi {
             .take
             .iter()
             .filter_map(|op| match op {
-                Op::Edge { id, data: Some(d) } if !in_cut(*id) && d.tracks > net.edge_tracks[*id as usize] => Some(*id),
+                Op::Edge { id, data: Some(d) } if !in_cut(*id) && d.tracks.n() > net.edge_tracks[*id as usize] => Some(*id),
                 _ => None,
             })
             .collect();
@@ -1117,9 +1113,9 @@ impl TrackApi {
             .take
             .iter()
             .filter_map(|op| match op {
-                Op::Edge { id, data: Some(d) } if d.tracks < net.edge_tracks[*id as usize] => {
+                Op::Edge { id, data: Some(d) } if d.tracks.n() < net.edge_tracks[*id as usize] => {
                     let old = net.edge_data(*id)?;
-                    let same = EdgeData { tracks: old.tracks, oneway: old.oneway, join: old.join, ..d.clone() } == old;
+                    let same = EdgeData { tracks: old.tracks.clone(), ..d.clone() } == old;
                     let still = !moved_ends.contains(&net.edge_a[*id as usize]) && !moved_ends.contains(&net.edge_b[*id as usize]);
                     (same && still).then_some(*id)
                 }

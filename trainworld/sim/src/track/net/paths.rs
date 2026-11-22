@@ -594,7 +594,7 @@ impl Network {
             }
         }
         let i = e as usize;
-        let (tracks, built, off, kind, sep, oneway) = (self.edge_tracks[i], self.edge_built[i], self.edge_off[i], self.edge_kind[i], self.edge_sep[i], self.edge_oneway[i]);
+        let (built, off, kind, sep) = (self.edge_built[i], self.edge_off[i], self.edge_kind[i], self.edge_sep[i]);
         // A T-079 edge's clicked points go with the half they lie on; one at the split is the
         // node now.
         let (mut t1, mut t2) = (vec![], vec![]);
@@ -606,9 +606,9 @@ impl Network {
                 t2.push(*p);
             }
         }
-        let (join, limit, ramp) = (self.edge_join[i], self.edge_limit[i], self.edge_ramp[i]);
-        let a = EdgeData { a: self.edge_a[i], b: u32::MAX, tracks, pis: p1[1..p1.len() - 1].to_vec(), built, off, thru: t1, crossover: false, kind, sep, day: self.edge_day[i], oneway, join: [join[0], 0], limit, ramp, bundle: self.edge_bundle[i] };
-        let b = EdgeData { a: u32::MAX, b: self.edge_b[i], tracks, pis: p2[1..p2.len() - 1].to_vec(), built, off, thru: t2, crossover: false, kind, sep, day: self.edge_day[i], oneway, join: [0, join[1]], limit, ramp, bundle: self.edge_bundle[i] };
+        let (tracks, limit, ramp) = (&self.edge_recs[i], self.edge_limit[i], self.edge_ramp[i]);
+        let a = EdgeData { a: self.edge_a[i], b: u32::MAX, tracks: tracks.cleared_at(1), pis: p1[1..p1.len() - 1].to_vec(), built, off, thru: t1, crossover: false, kind, sep, day: self.edge_day[i], limit, ramp, bundle: self.edge_bundle[i] };
+        let b = EdgeData { a: u32::MAX, b: self.edge_b[i], tracks: tracks.cleared_at(0), pis: p2[1..p2.len() - 1].to_vec(), built, off, thru: t2, crossover: false, kind, sep, day: self.edge_day[i], limit, ramp, bundle: self.edge_bundle[i] };
         Ok((node, a, b))
     }
 }

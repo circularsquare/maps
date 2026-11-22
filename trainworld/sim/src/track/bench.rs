@@ -7,6 +7,7 @@
 //! on its parent), the rest express lines over a corridor stopping at every third station. Same
 //! level corridors cross flat; the others pass over or under.
 
+use crate::track::tracks::Tracks;
 use super::geom::Pi;
 use super::net::{EdgeData, LineData, Network, NodeData, StationData};
 use super::params::*;
@@ -153,7 +154,7 @@ pub fn synth(km: f64, stations: usize, lines: usize, seed: u64) -> Network {
                 V::Node(n) => {
                     if let Some(a) = from {
                         let id = net.alloc_edge();
-                        net.set_edge(id, Some(EdgeData { a, b: n, tracks: 2, pis: std::mem::take(&mut pis), built: true, off: false, thru: vec![], crossover: false, kind: TrackKind::Regular, sep: false, day: 0, oneway: 0, join: [0; 2], limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
+                        net.set_edge(id, Some(EdgeData { a, b: n, tracks: Tracks::new(2), pis: std::mem::take(&mut pis), built: true, off: false, thru: vec![], crossover: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
                     }
                     from = Some(n);
                     pis.clear();
@@ -373,7 +374,7 @@ pub fn run(km: f64, stations: usize, lines: usize, reps: usize) -> (String, Vec<
         Op::Batch(vec![
             Op::Node { id: a, data: Some(NodeData { x: far, y: 0.0, level: 0, flying: false }) },
             Op::Node { id: b, data: Some(NodeData { x: far + 3000.0, y: 4000.0, level: 0, flying: false }) },
-            Op::Edge { id: e, data: Some(EdgeData { a, b, tracks: 2, pis: vec![Pi::new(far + 3000.0, 0.0, 0.0, 0)], built: true, off: false, thru: vec![], crossover: false, kind: TrackKind::Regular, sep: false, day: 0, oneway: 0, join: [0; 2], limit: 0, ramp: 0, bundle: Default::default() }) },
+            Op::Edge { id: e, data: Some(EdgeData { a, b, tracks: Tracks::new(2), pis: vec![Pi::new(far + 3000.0, 0.0, 0.0, 0)], built: true, off: false, thru: vec![], crossover: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) },
         ])
     });
     out += &report("delete the busiest edge (lines reroute or break)", &mut w, &|_| Op::DeleteEdge { id: busiest });

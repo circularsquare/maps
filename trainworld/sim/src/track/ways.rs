@@ -4,18 +4,35 @@
 //! the edit that sets it (`track_trace`, T-3957); ways stored on each track of a double wait for paths that name
 //! tracks (notes/T-3957.md).
 
-use super::net::Network;
+use super::net::{Join, Network, Side};
 
 impl Network {
     /// Single track's way: the player's `oneway` where set (3 pins both ways), else the way its run
     /// takes by itself (`derive_ways`). 0 both, 1 a to b, 2 b to a.
     pub fn edge_way(&self, e: u32) -> u8 {
         let i = e as usize;
-        match self.edge_oneway[i] {
+        match self.oneway_of(e) {
             w @ 1..=2 => w,
             3 => 0,
             _ => self.edge_infer[i],
         }
+    }
+
+    /// Single track's way as the player set it (`TrackRec::way`: 0 not set, 1 a to b, 2 b to a, 3 both); 0 on a
+    /// double.
+    pub fn oneway_of(&self, e: u32) -> u8 {
+        self.edge_recs.get(e as usize).map_or(0, |t| t.single_way())
+    }
+
+    /// Single track's join at edge end `c` (`edge << 1 | end`); `Auto` on a double.
+    pub fn end_join(&self, c: u32) -> Join {
+        self.edge_recs.get((c >> 1) as usize).map_or(Join::Auto, |t| t.single_join((c & 1) as usize))
+    }
+
+    /// Single track `e`'s joins at a and b as file codes (`Join::code`), for tests.
+    #[cfg(test)]
+    pub fn join_codes(&self, e: u32) -> [u8; 2] {
+        [self.end_join(e << 1).code(), self.end_join(e << 1 | 1).code()]
     }
 
     /// Whether edge end `c` (`edge << 1 | end`) is joined to one track of double track, and then
@@ -23,8 +40,8 @@ impl Network {
     /// counts at a junction with double track on the end's other side. The double's track to the
     /// right, looking out along the piece, carries trains away from the node with right-hand running.
     pub fn join_away(&self, c: u32) -> Option<bool> {
-        let join = self.edge_join[(c >> 1) as usize][(c & 1) as usize];
-        (join != 0 && self.join_applies(c)).then_some((join == 2) == self.right_hand)
+        let side = self.end_join(c).side()?;
+        self.join_applies(c).then_some((side == Side::Right) == self.right_hand)
     }
 
     /// T-3297: the single track to reverse when the running side changes: every piece the player set
@@ -62,7 +79,7 @@ impl Network {
                 meets[r as usize] = true;
             }
         }
-        (0..ne as u32).filter(|&e| single(e) && matches!(self.edge_oneway[e as usize], 1 | 2) && meets[root(&mut parent, e) as usize]).collect()
+        (0..ne as u32).filter(|&e| single(e) && matches!(self.oneway_of(e), 1 | 2) && meets[root(&mut parent, e) as usize]).collect()
     }
 
     /// Whether a join at edge end `c` would count: a node with double track on the end's other side, a
@@ -86,19 +103,20 @@ impl Network {
             1 => if self.platform_len(n as u32) > 0 { Vote::Both } else { Vote::None },
             // double track or a crossover on: the run meets track that runs both ways, unless it
             // continues one track of the double (T-3190)
+            _ if self.end_join(c) == Join::Loose => Vote::None,
             _ => self.join_away(c).map_or(Vote::Both, Vote::Joined),
         }
     }
 
     /// T-3647: a save from before 0.4 (save level 18 or lower) ran every single-track run with a station on it
     /// both ways, whatever its joins said (the rule T-3386 replaced). Such a run that now takes a way by itself is
-    /// pinned both ways (`EdgeData::oneway` 3, as the track panel's switch stores), so the save's lines run as they
+    /// pinned both ways (`TrackRec::way` 3, as the track panel's switch stores), so the save's lines run as they
     /// did; "Use automatic way" gives it the joins' way. Call after a derive; true when it pinned any (derive again).
     pub fn pin_station_runs(&mut self) -> bool {
         let mut pin = vec![];
         let mut seen = std::collections::HashSet::new();
         for e in 0..self.edge_count() as u32 {
-            if !self.in_run(e) || seen.contains(&e) || self.edge_oneway[e as usize] != 0 || self.edge_infer[e as usize] == 0 {
+            if !self.in_run(e) || seen.contains(&e) || self.oneway_of(e) != 0 || self.edge_infer[e as usize] == 0 {
                 continue;
             }
             // T-3672: the runs that take their way together (`run_group`) are pinned together, as they all ran
@@ -106,11 +124,11 @@ impl Network {
             let run: Vec<u32> = self.run_group(e).into_iter().flat_map(|r| r.0.into_iter().map(|x| x.0)).collect();
             seen.extend(run.iter().copied());
             if run.iter().any(|&p| (0..2).any(|w| self.platform_len(self.end_node(p, w)) > 0)) {
-                pin.extend(run.into_iter().filter(|&p| self.edge_oneway[p as usize] == 0));
+                pin.extend(run.into_iter().filter(|&p| self.oneway_of(p) == 0));
             }
         }
         for &p in &pin {
-            self.edge_oneway[p as usize] = 3;
+            self.edge_recs[p as usize].set_way(3);
         }
         !pin.is_empty()
     }
@@ -404,7 +422,7 @@ impl Network {
                 Vote::Joined(away) => votes.push(if away == start { rel[r] } else { -rel[r] }),
                 // an end the player left unjoined (drawn zoomed out) at the double track another run of the
                 // group joins there, beside it: it says nothing, and trains take it the group's way
-                Vote::Both if self.edge_join[(c >> 1) as usize][(c & 1) as usize] == 0 && self.join_applies(c) && outer.iter().any(|&(o, _, _)| o != c && node(o) == node(c) && joined(o)) => {}
+                Vote::Both if self.end_join(c) == Join::Auto && self.join_applies(c) && outer.iter().any(|&(o, _, _)| o != c && node(o) == node(c) && joined(o)) => {}
                 _ => return None,
             }
         }
@@ -424,7 +442,7 @@ enum Vote {
     Joined(bool),
 }
 
-/// The join (`EdgeData::join`) that sends trains from the node into the piece (`away`) or out of it.
-pub fn join_for(away: bool, right_hand: bool) -> u8 {
-    if away == right_hand { 2 } else { 1 }
+/// The join (`TrackRec::join`) that sends trains from the node into the piece (`away`) or out of it.
+pub fn join_for(away: bool, right_hand: bool) -> Join {
+    if away == right_hand { Join::Right } else { Join::Left }
 }

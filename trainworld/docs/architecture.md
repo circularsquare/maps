@@ -494,7 +494,9 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   T-306) and the running side, then nodes, stations naming their node, from body level 3 [T-3959, level 41] the
   stations' platforms (each its station, the track beside it by the node's axis and its length; before that a
   station held its platform length and one-track way), line sets, and one bundle per piece with
-  each track's way and partner (fields the track rework's later stages fill, a node's joins, line sets, a track's
+  each track's way and partner, and from body level 4 [T-4031] its joins of its own (single track's left or
+  right, or loose; before, single track's two joins were in the bundle's flags) (fields the track rework's later
+  stages fill, a node's joins, line sets, a track's
   purpose or offset profile, a platform's place, width or faces, are written absent and read as unread when set),
   then the lines as before but that,
   from body level 2 [T-3954], each path entry also names its track's slot in its bundle (a span of that track), and

@@ -384,15 +384,15 @@ impl TrackApi {
             self.route_join_out[k] = own;
             let piece = if k == 0 { self.route_pieces.first() } else { self.route_pieces.last() };
             if let Some(Op::Edge { data: Some(d), .. }) = ops.iter_mut().find(|o| matches!(o, Op::Edge { id, .. } if Some(id) == piece)) {
-                d.join[k] = own;
+                d.tracks.set_join(k, Join::of_code(own).unwrap_or_default());
             }
             for (c, j) in theirs {
                 // T-3609: a piece joined at both its ends by one route (a pair of singles between two
                 // doubles) takes both joins in one op
                 if let Some(Op::Edge { data: Some(d), .. }) = ops.iter_mut().rev().find(|o| matches!(o, Op::Edge { id, data: Some(_) } if *id == c >> 1)) {
-                    d.join[(c & 1) as usize] = j;
+                    d.tracks.set_join((c & 1) as usize, Join::of_code(j).unwrap_or_default());
                 } else if let Some(mut d) = self.w.net.edge_data(c >> 1) {
-                    d.join[(c & 1) as usize] = j;
+                    d.tracks.set_join((c & 1) as usize, Join::of_code(j).unwrap_or_default());
                     ops.push(Op::Edge { id: c >> 1, data: Some(d) });
                 }
             }
@@ -937,7 +937,7 @@ impl TrackApi {
         self.route_join = (p.len() >= 4).then(|| [p[0], p[1], p[2], p[3]]);
     }
 
-    /// T-3137: the last route's (preview or add) joins at its start and end (`EdgeData::join`: 0
+    /// T-3137: the last route's (preview or add) joins at its start and end (`TrackRec::join`, `Join::code`: 0
     /// none, 1 the left track looking out from the node along the route, 2 the right), then per
     /// piece in the order drawn its way after the edit: 0 both, 1 along the drawing, 2 against.
     pub fn route_joins(&self) -> Vec<u8> {
@@ -1013,7 +1013,7 @@ impl TrackApi {
             };
             let edge = self.w.net.alloc_edge();
             edges.push(edge);
-            ops.push(Op::Edge { id: edge, data: Some(EdgeData { a: from, b: to, tracks, pis: p[1..p.len() - 1].to_vec(), built: false, off: false, thru: vec![], crossover: false, kind, sep: false, day: 0, oneway: 0, join: [0; 2], limit: 0, ramp: stored_ramp(self.route_ramp_m, kind), bundle: Default::default() }) });
+            ops.push(Op::Edge { id: edge, data: Some(EdgeData { a: from, b: to, tracks: Tracks::new(tracks), pis: p[1..p.len() - 1].to_vec(), built: false, off: false, thru: vec![], crossover: false, kind, sep: false, day: 0, limit: 0, ramp: stored_ramp(self.route_ramp_m, kind), bundle: Default::default() }) });
             from = to;
         }
     }
@@ -1457,7 +1457,7 @@ pub(super) const BRANCH_CLEAR: f64 = 20.0;
 /// `JOINT_SNAP` of that), or carries on from a track end short of it. A station at the end of its
 /// track, clicked on its node or with `toward` out past that end, is extended as it is. Any other
 /// end is unchanged.
-/// T-3137: the joins (`EdgeData::join`) a route makes at its end `r` (`out` its corners from there)
+/// T-3137: the joins (`TrackRec::join`, `Join::code`) a route makes at its end `r` (`out` its corners from there)
 /// with double track there. Its own, where it is `single`: the track on `at`'s side of double track's
 /// centre line, or with `at` NaN the track beside it, which it meets without crossing the other: on
 /// its side of the double track it leaves on its side, else of the other single track there. And
@@ -1531,7 +1531,7 @@ fn end_joins(net: &Network, r: &Resolved, out: &[Pi], at: (f64, f64), single: bo
     if !split && !singles_first && r.new_junction && there.iter().any(|t| !t.3 && t.2) {
         for t in there.iter().filter(|t| t.3) {
             let e = (t.0 >> 1) as usize;
-            if net.edge_tracks[e] != 1 || net.edge_crossover[e] || net.edge_join[e][(t.0 & 1) as usize] != 0 {
+            if net.edge_tracks[e] != 1 || net.edge_crossover[e] || net.end_join(t.0) != Join::Auto {
                 continue;
             }
             let mut others: Vec<(f64, bool)> = there.iter().filter(|u| u.3 && u.0 != t.0).map(|u| (u.1, u.2)).collect();
@@ -1560,10 +1560,10 @@ fn ends_before_double(net: &Network, there: &[(u32, f64, bool, bool)]) -> Vec<(u
         .iter()
         .filter(|t| {
             let e = (t.0 >> 1) as usize;
-            !t.3 && !t.2 && net.edge_tracks[e] == 1 && !net.edge_crossover[e] && net.edge_join[e][(t.0 & 1) as usize] == 0
+            !t.3 && !t.2 && net.edge_tracks[e] == 1 && !net.edge_crossover[e] && net.end_join(t.0) == Join::Auto
         })
-        .filter_map(|t| match net.edge_oneway[(t.0 >> 1) as usize] {
-            w @ 1..=2 => Some((t.0, crate::track::ways::join_for((w == 1) == (t.0 & 1 == 0), net.right_hand))),
+        .filter_map(|t| match net.oneway_of(t.0 >> 1) {
+            w @ 1..=2 => Some((t.0, crate::track::ways::join_for((w == 1) == (t.0 & 1 == 0), net.right_hand).code())),
             _ => None,
         })
         .collect()

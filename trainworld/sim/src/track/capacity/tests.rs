@@ -1,3 +1,4 @@
+use crate::track::tracks::Tracks;
 use super::*;
 
 #[test]
@@ -70,7 +71,7 @@ fn turnback_fixture(single: bool, pass: bool) -> (TrackWorld, u32, u32, u32) {
     for (x, y) in [(a, b), (b, c)] {
         let e = edge(&mut w, x, y, &[], 0).unwrap();
         if single {
-            let mut d = w.net.edge_data(e).unwrap(); d.tracks = 1;
+            let mut d = w.net.edge_data(e).unwrap(); d.tracks = crate::track::tracks::Tracks::new(1);
             w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
         }
     }
@@ -153,7 +154,7 @@ fn two_km_of_two_way_single_track_takes_about_five_trains_an_hour_each_way() {
     let b = node(&mut w, 2000.0, 0.0, 0);
     let e = edge(&mut w, a, b, &[], 0).unwrap();
     let mut d = w.net.edge_data(e).unwrap();
-    d.tracks = 1;
+    d.tracks = crate::track::tracks::Tracks::new(1);
     w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
     station(&mut w, a, 200);
     station(&mut w, b, 200);
@@ -182,7 +183,7 @@ fn a_lone_train_on_single_track_keeps_no_margin_from_itself() {
     let b = node(&mut w, 2000.0, 0.0, 0);
     let e = edge(&mut w, a, b, &[], 0).unwrap();
     let mut d = w.net.edge_data(e).unwrap();
-    d.tracks = 1;
+    d.tracks = crate::track::tracks::Tracks::new(1);
     w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
     station(&mut w, a, 200);
     station(&mut w, b, 200);
@@ -217,7 +218,7 @@ fn a_line_alone_on_single_track_does_not_queue_against_itself() {
     edge(&mut w, a, c, &[], 0).unwrap();
     let e = edge(&mut w, c, b, &[], 0).unwrap();
     let mut d = w.net.edge_data(e).unwrap();
-    d.tracks = 1;
+    d.tracks = crate::track::tracks::Tracks::new(1);
     w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
     for n in [a, c, b] {
         station(&mut w, n, 200);
@@ -253,7 +254,7 @@ fn a_second_train_on_a_lone_shuttle_cuts_it_to_the_stretch() {
     let b = node(&mut w, 5000.0, 0.0, 0);
     let e = edge(&mut w, a, b, &[], 0).unwrap();
     let mut d = w.net.edge_data(e).unwrap();
-    d.tracks = 1;
+    d.tracks = crate::track::tracks::Tracks::new(1);
     w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
     station(&mut w, a, 200);
     station(&mut w, b, 200);
@@ -308,7 +309,7 @@ fn blueprint_extension_does_not_change_dead_end_turnaround_capacity() {
     super::super::tests::terminals_at_dead_ends(&mut w);
     let c = node(&mut w, 6000.0, 0.0, 0);
     let id = w.net.alloc_edge();
-    w.apply(Op::Edge { id, data: Some(super::super::net::EdgeData { a: b, b: c, tracks: 2, pis: vec![], built: false, off: false, thru: vec![], crossover: false, kind: TrackKind::Regular, sep: false, day: 0, oneway: 0, join: [0; 2], limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
+    w.apply(Op::Edge { id, data: Some(super::super::net::EdgeData { a: b, b: c, tracks: Tracks::new(2), pis: vec![], built: false, off: false, thru: vec![], crossover: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
     assert_eq!(w.net.built_ports(b), 1);
     let cap = &w.svc.cap;
     let term = cap.res.iter().position(|r| r.node == b && r.kind == ResKind::Terminus).unwrap();
@@ -358,11 +359,11 @@ fn double_track_blueprint_cannot_double_single_track_terminal_capacity() {
     let mut w = world();
     let a = node(&mut w, 0.0, 0.0, 0); let b = node(&mut w, 3000.0, 0.0, 0);
     let e = edge(&mut w, a, b, &[], 0).unwrap();
-    let mut d = w.net.edge_data(e).unwrap(); d.tracks = 1;
+    let mut d = w.net.edge_data(e).unwrap(); d.tracks = crate::track::tracks::Tracks::new(1);
     w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
     station(&mut w, a, 200); station(&mut w, b, 200); line(&mut w, &[a,b], [8.0,4.0,2.0]);
     let c = node(&mut w, 6000.0, 0.0, 0); let extension = w.net.alloc_edge();
-    w.apply(Op::Edge { id: extension, data: Some(super::super::net::EdgeData { a:b,b:c,tracks:2,pis:vec![],built:false,off:false,thru:vec![],crossover:false, kind: crate::track::params::TrackKind::Regular, sep: false, day: 0, oneway: 0, join: [0; 2], limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
+    w.apply(Op::Edge { id: extension, data: Some(super::super::net::EdgeData { a:b,b:c,tracks: Tracks::new(2),pis:vec![],built:false,off:false,thru:vec![],crossover:false, kind: crate::track::params::TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
     assert_eq!(w.net.node_tracks(b), 2, "planning geometry retains proposed double track");
     assert_eq!(active_node_tracks(&w.net,b),1, "active capacity sees only constructed track");
     let r = w.svc.cap.res.iter().position(|r|r.node==b&&r.kind==ResKind::Terminus).unwrap();
@@ -431,7 +432,7 @@ fn random_op(w: &mut TrackWorld, rng: &mut Rng) -> Option<Op> {
         6 => {
             let e = pick_edge(rng);
             let mut d = n.edge_data(e)?;
-            d.tracks = 3 - d.tracks;
+            d.tracks = crate::track::tracks::Tracks::new(3 - d.tracks.n());
             Op::Edge { id: e, data: Some(d) }
         }
         7 => {
@@ -607,7 +608,7 @@ fn a_tram_section_takes_about_40_trains_an_hour() {
     let c = node(&mut w, 6000.0, 0.0, 0);
     for (x, y) in [(a, b), (b, c)] {
         let e = w.net.alloc_edge();
-        let d = super::super::net::EdgeData { a: x, b: y, tracks: 2, pis: vec![], built: true, off: false, thru: vec![], crossover: false, kind: super::super::params::TrackKind::StreetTram, sep: false, day: 0, oneway: 0, join: [0; 2], limit: 0, ramp: 0, bundle: Default::default() };
+        let d = super::super::net::EdgeData { a: x, b: y, tracks: Tracks::new(2), pis: vec![], built: true, off: false, thru: vec![], crossover: false, kind: super::super::params::TrackKind::StreetTram, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() };
         w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
     }
     for n in [a, b, c] { station(&mut w, n, 40); }
@@ -875,7 +876,7 @@ fn high_speed_behind_ordinary_trains() {
     let a = node(&mut w, 0.0, 0.0, 0);
     let b = node(&mut w, 60000.0, 0.0, 0);
     let id = w.net.alloc_edge();
-    w.apply(Op::Edge { id, data: Some(super::super::net::EdgeData { a, b, tracks: 2, pis: vec![], built: true, off: false, thru: vec![], crossover: false, kind: TrackKind::HighSpeed, sep: false, day: 0, oneway: 0, join: [0; 2], limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
+    w.apply(Op::Edge { id, data: Some(super::super::net::EdgeData { a, b, tracks: Tracks::new(2), pis: vec![], built: true, off: false, thru: vec![], crossover: false, kind: TrackKind::HighSpeed, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
     station(&mut w, a, 200);
     station(&mut w, b, 200);
     let slow = line(&mut w, &[a, b], [8.0, 0.0, 0.0]);

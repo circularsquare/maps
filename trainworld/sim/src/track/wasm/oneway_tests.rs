@@ -17,7 +17,7 @@ fn triangle() -> (TrackApi, [u32; 3], [u32; 3]) {
     ];
     for &x in &e {
         let mut d = w.net.edge_data(x).unwrap();
-        d.tracks = 1;
+        d.tracks = crate::track::tracks::Tracks::new(1);
         w.apply(Op::Edge { id: x, data: Some(d) }).unwrap();
     }
     for &x in &n {
@@ -38,7 +38,7 @@ fn api() -> TrackApi {
 /// points, so `set_edge_oneway` would spread the way all round it (T-3957).
 fn force_way(a: &mut TrackApi, e: u32, w: u8) {
     let mut d = a.w.net.edge_data(e).unwrap();
-    d.oneway = w;
+    d.tracks.set_way(w);
     a.w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
 }
 
@@ -66,7 +66,7 @@ fn routing_never_runs_against_one_way_track() {
     assert_eq!(net.find_path(n[0], n[1], None).unwrap().0.len(), 2);
     // double track has no flag
     let mut d = a.w.net.edge_data(e[0]).unwrap();
-    d.tracks = 2;
+    d.tracks = crate::track::tracks::Tracks::new(2);
     a.w.apply(Op::Edge { id: e[0], data: Some(d) }).unwrap();
     assert_eq!(a.edge_oneway(e[0]), 0);
     assert_eq!(a.set_edge_oneway(e[0], 1), 1, "double track refuses");
@@ -128,7 +128,7 @@ fn a_broken_line_never_refuses_the_switch() {
     // AB and CA set one way into A, as a load can leave a save's line (set by force: nothing reroutes it)
     for (x, w) in [(e[0], 2u8), (e[2], 1)] {
         let mut d = a.w.net.edge_data(x).unwrap();
-        d.oneway = w;
+        d.tracks.set_way(w);
         a.w.apply(Op::Edge { id: x, data: Some(d) }).unwrap();
     }
     assert!(a.w.net.line_broken[l as usize], "A - B has no way out of A");

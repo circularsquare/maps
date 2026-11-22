@@ -92,10 +92,10 @@ impl Network {
             let c = p.end[j];
             if self.join_away(c).is_some() {
                 // 1 the track to the left looking out from the node along the piece, which runs b to a at end b
-                let join = self.edge_join[(c >> 1) as usize][(c & 1) as usize];
+                let left = self.end_join(c) == crate::track::net::Join::Left;
                 let h = across.iter().flat_map(|&q| self.piece_tracks(piece(q))).map(|u| self.track(u).off.abs()).fold(0.0f32, f32::max);
                 let h = if h > 0.0 { h } else { (TRACK_PITCH_M / 2.0) as f32 };
-                let off = if join == 1 { h } else { -h } * if end(j) == 0 { 1.0 } else { -1.0 };
+                let off = if left { h } else { -h } * if end(j) == 0 { 1.0 } else { -1.0 };
                 at[t.0 as usize][end(j)] = off;
                 moved[j] = true;
                 // the lead: its other moves onto the double it runs into

@@ -15,7 +15,7 @@ fn joint(a: &mut TrackApi, x: f64) -> u32 {
 }
 
 fn piece(a: u32, b: u32, built: bool) -> EdgeData {
-    EdgeData { a, b, tracks: 2, pis: vec![], built, off: false, thru: vec![], crossover: false, kind: TrackKind::Regular, sep: false, day: 0, oneway: 0, join: [0; 2], limit: 0, ramp: 0, bundle: Default::default() }
+    EdgeData { a, b, tracks: crate::track::tracks::Tracks::new(2), pis: vec![], built, off: false, thru: vec![], crossover: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }
 }
 
 fn built_edge(a: &mut TrackApi, from: u32, to: u32) -> u32 {
@@ -64,7 +64,7 @@ fn a_redrawn_or_upgraded_edge_keeps_its_day() {
     let (mut a, e, _) = dated();
     a.set_game_day(20);
     let mut d = a.w.net.edge_data(e).unwrap();
-    d.tracks = 1;
+    d.tracks = crate::track::tracks::Tracks::new(1);
     d.day = 0; // a fresh description of track that already exists
     a.w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
     assert_eq!(a.edge_built_days()[e as usize], 5);

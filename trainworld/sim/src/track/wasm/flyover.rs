@@ -504,18 +504,21 @@ impl TrackApi {
             } else {
                 (e, net.edge_data(e)?)
             };
-            d.tracks = 1;
-            d.oneway = if fwd == plain_out { 1 } else { 2 };
+            // a single keeps its record and its other ends' joins; a double's becomes one new track
+            if d.tracks.n() != 1 {
+                d.tracks = Tracks::new(1);
+            }
+            d.tracks.set_way(if fwd == plain_out { 1 } else { 2 });
             // T-3137: its ends at J and J3 join the track that runs its way
             for (k, n) in [(0, d.a), (1, d.b)] {
                 if n == j || n == j3 {
-                    d.join[k] = join_for((n == j) == plain_out, net.right_hand);
+                    d.tracks.set_join(k, join_for((n == j) == plain_out, net.right_hand));
                 }
             }
             ops.push(Op::Edge { id, data: Some(d) });
         }
         let pis = shape[1..shape.len() - 1].to_vec();
-        ops.push(Op::Edge { id: leg, data: Some(EdgeData { a: j, b: j3, tracks: 1, pis, built: false, off: false, thru: vec![], crossover: false, kind: net.edge_kind[re as usize], sep: false, day: 0, oneway: if crossing_out { 1 } else { 2 }, join: [join_for(crossing_out, net.right_hand), join_for(!crossing_out, net.right_hand)], limit: 0, ramp: super::draw::stored_ramp(RAMP_PER_LEVEL as u16, net.edge_kind[re as usize]), bundle: Default::default() }) });
+        ops.push(Op::Edge { id: leg, data: Some(EdgeData { a: j, b: j3, tracks: Tracks::single(if crossing_out { 1 } else { 2 }, [join_for(crossing_out, net.right_hand), join_for(!crossing_out, net.right_hand)]), pis, built: false, off: false, thru: vec![], crossover: false, kind: net.edge_kind[re as usize], sep: false, day: 0, limit: 0, ramp: super::draw::stored_ramp(RAMP_PER_LEVEL as u16, net.edge_kind[re as usize]), bundle: Default::default() }) });
         Some((ops, vec![j3], vec![e3b, leg], shape))
     }
 }

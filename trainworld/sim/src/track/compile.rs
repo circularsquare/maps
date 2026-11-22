@@ -17,7 +17,7 @@
 //! to b first: the order of the old `edge * 2 + dir` keys, which capacity sorts by. An unrelated edit keeps every
 //! other id.
 
-use super::net::{path_dir, path_edge, Network, Ports, MAX_PORTS};
+use super::net::{path_dir, path_edge, Join, Network, Ports, MAX_PORTS};
 use super::params::{END_GAP_M, TRACK_PITCH_M};
 
 /// Directions a track carries: a to b, b to a.
@@ -38,17 +38,21 @@ pub struct TrackId(pub u32);
 pub struct Track {
     /// The piece it is a track of; `u32::MAX` for an id no live piece uses.
     pub piece: u32,
+    /// Its record's key in the piece (`TrackRec::key`).
+    pub key: u8,
     /// `WAY_AB`, `WAY_BA` or both.
     pub way: u8,
     /// From the piece's centre line, m, positive to the left looking from a to b.
     pub off: f32,
-    /// The track a return run uses (05-sim section 6): on double track the piece's other track, a two-way track
-    /// itself, a one-way single none. Derived from the piece until tracks are saved records (stage 3b), since today
-    /// a piece's track count and way fix it; partners never cross pieces, so quad's two pairs keep their own.
+    /// The track a return run uses (05-sim section 6): on double track the partner its record names (the piece's
+    /// other track), on single track itself where it runs both ways, else none. Partners never cross pieces, so
+    /// quad's two pairs keep their own.
     pub partner: Option<TrackId>,
+    /// No move through the node starts or ends on it at the piece's end a, b (`Join::Loose`); its turns stay.
+    pub loose: [bool; 2],
 }
 
-const NO_TRACK: Track = Track { piece: u32::MAX, way: 0, off: 0.0, partner: None };
+const NO_TRACK: Track = Track { piece: u32::MAX, key: 0, way: 0, off: 0.0, partner: None, loose: [false; 2] };
 
 /// One track's end at a node.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -89,15 +93,16 @@ pub struct Compiled {
     nodes: Vec<NodeTracks>,
 }
 
-/// The tracks of a piece of `n` tracks, in id order (a to b first, then across from the right): way, offset and the
-/// partner's index in the list. `single` is the way of a single track's one track. Across, slots run right to left
+/// The tracks of a piece of `n` tracks, in id order (a to b first, then across from the right): way, offset, the
+/// partner's index in the list, and the track's slot from the left looking a to b (its record's place,
+/// `EdgeData::tracks`). `single` is the way of a single track's one track. Across, the layout runs right to left
 /// looking from a to b, 4 m apart about the centre line, in doubles side by side (01-model's default A B A B, each
 /// double's two tracks partners): each double's right track carries a to b with right-hand running, and an odd last
-/// track both ways, its own partner. Pieces have one or two tracks until a bundle of more is a piece (stage 3b's
-/// loader at the earliest), so more than two is not yet run.
-fn layout(n: usize, single: u8, right_hand: bool) -> Vec<(u8, f32, Option<usize>)> {
+/// track both ways, its own partner. Pieces hold one or two tracks until paths name tracks (stage c, T-4033), so more
+/// than two is not yet run.
+fn layout(n: usize, single: u8, right_hand: bool) -> Vec<(u8, f32, Option<usize>, usize)> {
     if n == 1 {
-        return vec![(single, 0.0, (single == WAY_AB | WAY_BA).then_some(0))];
+        return vec![(single, 0.0, (single == WAY_AB | WAY_BA).then_some(0), 0)];
     }
     let (right, left) = if right_hand { (WAY_AB, WAY_BA) } else { (WAY_BA, WAY_AB) };
     let odd_last = |s: usize| s + 1 == n && n % 2 == 1;
@@ -112,7 +117,7 @@ fn layout(n: usize, single: u8, right_hand: bool) -> Vec<(u8, f32, Option<usize>
     for (k, t) in slots.iter().enumerate() {
         at[t.2] = k;
     }
-    slots.iter().map(|&(way, off, s)| (way, off, Some(at[if odd_last(s) { s } else { s ^ 1 }]))).collect()
+    slots.iter().map(|&(way, off, s)| (way, off, Some(at[if odd_last(s) { s } else { s ^ 1 }]), n - 1 - s)).collect()
 }
 
 /// T-3954: a stretch of a line's path in authored terms, as the save names it: the piece (one bundle per piece until
@@ -219,9 +224,16 @@ impl Network {
             _ => WAY_AB | WAY_BA,
         };
         let tracks = if n == 0 { vec![] } else { layout(n, single, self.right_hand) };
+        let recs = self.edge_recs[i].recs().to_vec();
+        // the id of the track in slot `s`
+        let id_at = |s: usize| tracks.iter().position(|t| t.3 == s).map(|k| TrackId(first + k as u32));
         for k in 0..size as usize {
             self.dg.tracks[first as usize + k] = match tracks.get(k) {
-                Some(&(way, off, partner)) => Track { piece: e, way, off, partner: partner.map(|j| TrackId(first + j as u32)) },
+                Some(&(way, off, partner, slot)) => {
+                    let r = recs[slot];
+                    let partner = if n == 1 { partner.map(|j| TrackId(first + j as u32)) } else { r.partner.and_then(|p| recs.iter().position(|q| q.key == p)).and_then(id_at) };
+                    Track { piece: e, key: r.key, way, off, partner, loose: r.join.map(|j| j == Join::Loose) }
+                }
                 None => NO_TRACK,
             };
         }
@@ -282,12 +294,16 @@ impl Network {
         }
         let station = k > 0 && self.platform_len(i as u32) > 0;
         let bare = k > 0 && !station && self.turn_end(n);
+        let loose = |x: &TrackEnd| self.track(x.track).loose[(p.end[x.port as usize] & 1) as usize];
         for (a, x) in nt.ends.iter().enumerate() {
             for (b, y) in nt.ends.iter().enumerate() {
                 if !(x.arrive && y.leave) {
                     continue;
                 }
                 if p.side[x.port as usize] != p.side[y.port as usize] {
+                    if loose(x) || loose(y) {
+                        continue;
+                    }
                     nt.moves.push((a as u8, b as u8));
                     nt.to[x.port as usize] |= 1 << y.port;
                 } else if station || (bare && x.port == y.port && self.track(x.track).partner == Some(y.track)) {

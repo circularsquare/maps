@@ -174,7 +174,7 @@ impl Network {
                 return Err(Issue::EdgeLoop { edge: id });
             }
             // T-3352: high-speed track has no crossover; T-3575: tram track takes them as rail does
-            if (d.tracks != 1 && d.tracks != 2) || (d.kind.is_hsr() && d.crossover) {
+            if !d.tracks.valid() || (d.kind.is_hsr() && d.crossover) {
                 return Err(Issue::Tracks { edge: id });
             }
             for (node, which) in [(d.a, 0u32), (d.b, 1u32)] {
@@ -198,7 +198,7 @@ impl Network {
                 self.edge_alive[i] = true;
                 self.edge_a[i] = d.a;
                 self.edge_b[i] = d.b;
-                self.edge_tracks[i] = d.tracks;
+                self.edge_tracks[i] = d.tracks.n();
                 self.edge_day[i] = self.day_for(d.built, d.day, old.as_ref().map_or(0, |o| o.day));
                 self.edge_built[i] = d.built;
                 self.edge_off[i] = d.off && !d.built;
@@ -207,8 +207,7 @@ impl Network {
                 self.edge_crossover[i] = d.crossover;
                 self.edge_kind[i] = d.kind;
                 self.edge_sep[i] = d.sep;
-                self.edge_oneway[i] = if d.tracks == 1 { d.oneway } else { 0 };
-                self.edge_join[i] = if d.tracks == 1 { d.join } else { [0; 2] };
+                self.edge_recs[i] = d.tracks;
                 self.edge_limit[i] = piece_limit(d.limit, d.kind, d.crossover);
                 self.edge_ramp[i] = d.ramp;
                 self.set_bundle_of(id, d.bundle);
@@ -232,8 +231,7 @@ impl Network {
                 self.edge_crossover[i] = false;
                 self.edge_kind[i] = TrackKind::Regular;
                 self.edge_sep[i] = false;
-                self.edge_oneway[i] = 0;
-                self.edge_join[i] = [0; 2];
+                self.edge_recs[i] = Tracks::new(2);
                 self.edge_limit[i] = 0;
                 self.edge_ramp[i] = 0;
                 self.set_bundle_of(id, Bundle::NONE);

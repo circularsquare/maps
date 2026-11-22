@@ -409,7 +409,7 @@ mod drawn_tests {
             for e in 0..a.w.net.edge_count() as u32 {
                 if a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1 {
                     let d = a.w.net.edge_data(e).unwrap();
-                    a.w.apply(Op::Edge { id: e, data: Some(EdgeData { join: [0; 2], ..d }) }).unwrap();
+                    a.w.apply(Op::Edge { id: e, data: Some(EdgeData { tracks: d.tracks.cleared_at(0).cleared_at(1), ..d }) }).unwrap();
                 }
             }
             for way in [1u8, 2] {

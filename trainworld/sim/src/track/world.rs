@@ -2347,8 +2347,8 @@ impl TrackWorld {
         let was_broken = self.net.line_broken.clone();
         let reversed = self.net.flip_reversals();
         for &e in &reversed {
-            let w = &mut self.net.edge_oneway[e as usize];
-            *w = 3 - *w;
+            let w = self.net.oneway_of(e);
+            self.net.edge_recs[e as usize].set_way(3 - w);
         }
         // T-3332: a one-track station keeps its platform on its track, which now carries the other way
         for n in 0..self.net.node_count() as u32 {

@@ -846,8 +846,13 @@ freely; nearer than that the crossing is refused (`Crossing`, "Tracks cannot cro
 they are a full level apart."). Since flat track sits at whole levels, a refusal always has a ramp
 at the crossing: a ramp passing track less than a level from it, or two tracks at one level within
 1 m of a ramp's foot (`Network::find_crossings`, `CrossKind::Bad`) [T-2226]. **Tracks** (T-3137,
-T-3444 stage 3a1, `compile.rs`): an edge stays one piece to place, price and delete, and the
-compile gives each of its tracks an id of its own, kept while the piece lives and across an undo:
+T-3444 stage 3a1, `compile.rs`): an edge stays one piece to place, price and delete. It holds its
+tracks as records (T-4031, `tracks.rs`): each with a key naming it in the piece (kept by a split, a join of pieces
+and an undo), the player's way on single track, its partner on double track, and at each end its join (single
+track's left or right, 6.1; or **loose**, a track end that connects to nothing across its node: no move through
+the node starts or ends on it, while the node's turn moves stay). One or two tracks, a double's by the running side,
+until line paths name tracks. The compile gives each track an id of its own, kept while the piece lives and across
+an undo:
 single track one track on the centre line (both ways, or one way as its way says, 6.1 "Track
 settings"), double track two tracks 2 m either side, each carrying one direction by the running
 side (keeping right, the right track looking from a to b carries a to b; keeping left, the left

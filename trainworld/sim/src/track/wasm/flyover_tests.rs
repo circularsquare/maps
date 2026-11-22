@@ -135,7 +135,7 @@ fn t3092_flyover_lays_two_one_way_legs() {
         // T-3120: J is the point clicked
         assert!(js.iter().any(|&j| (net.node_x[j as usize] - 1000.0).abs() < 1.0 && net.node_y[j as usize].abs() < 1.0 && net.node_ports[j as usize].n == 4));
         let singles: Vec<u32> = alive(&a).into_iter().filter(|&e| net.edge_tracks[e as usize] == 1).collect();
-        assert!(singles.len() >= 2 && singles.iter().all(|&e| net.edge_oneway[e as usize] != 0), "{singles:?}");
+        assert!(singles.len() >= 2 && singles.iter().all(|&e| net.oneway_of(e) != 0), "{singles:?}");
         // the leg goes a level up over the main
         let up = singles.iter().any(|&e| net.edge_vert(e).iter().any(|v| v[1] >= LEVEL_H - 0.01));
         assert!(up, "the crossing leg is ramped");
@@ -325,14 +325,14 @@ fn t3170_high_speed_flyover() {
         assert_eq!(js.len(), 2, "high-speed main {hsr_main}");
         assert!(js.iter().all(|&j| !junction_crosses(net, j)));
         let singles: Vec<u32> = alive(&a).into_iter().filter(|&e| net.edge_tracks[e as usize] == 1).collect();
-        assert!(singles.len() >= 2 && singles.iter().all(|&e| net.edge_oneway[e as usize] != 0 && net.edge_kind[e as usize].is_hsr()), "{singles:?}");
+        assert!(singles.len() >= 2 && singles.iter().all(|&e| net.oneway_of(e) != 0 && net.edge_kind[e as usize].is_hsr()), "{singles:?}");
         assert!(tightest_leg(&a) >= HSR_MIN_RADIUS);
         // it saves and loads as it was
         let bytes = a.save();
         let mut b = api();
         assert!(b.load(&bytes), "{}", b.issues());
         let m = &b.w.net;
-        assert_eq!(alive(&b).into_iter().filter(|&e| m.edge_tracks[e as usize] == 1 && m.edge_kind[e as usize].is_hsr() && m.edge_oneway[e as usize] != 0).count(), singles.len());
+        assert_eq!(alive(&b).into_iter().filter(|&e| m.edge_tracks[e as usize] == 1 && m.edge_kind[e as usize].is_hsr() && m.oneway_of(e) != 0).count(), singles.len());
     }
     // T-3352: two-way single high-speed track is allowed
     let mut a = api();
@@ -340,7 +340,7 @@ fn t3170_high_speed_flyover() {
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0);
     let e = alive(&a)[0];
     let mut d = a.w.net.edge_data(e).unwrap();
-    d.tracks = 1;
+    d.tracks = crate::track::tracks::Tracks::new(1);
     assert!(a.w.net.set_edge(e, Some(d)).is_ok());
 }
 

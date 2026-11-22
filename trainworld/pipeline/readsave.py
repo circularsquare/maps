@@ -75,7 +75,7 @@ def _twt7_body(r):
     """TWT7 (sim save.rs `body`): body level, frame, running side; nodes, stations naming their node, from body level 3
     their platforms, line sets, one bundle per piece with its tracks. Returns the body level too."""
     level = r.u()
-    assert level <= 3, f"TWT7 body level {level} is newer than this reader"
+    assert level <= 4, f"TWT7 body level {level} is newer than this reader"
     r.u(); r.u()  # frame, right hand
     nodes = []
     px = py = 0.0
@@ -105,8 +105,10 @@ def _twt7_body(r):
         a = prev_a + r.i(); b = a + r.i(); prev_a = a
         flags = r.u()
         tracks = r.u()
-        for _ in range(tracks):
+        for _ in range(tracks):  # per track its varint; from body level 4, with the flags' bit 8, its joins follow
             r.u()
+            if level >= 4 and flags >> 8 & 1:
+                r.u()
         pts, length = _pis(r, nodes, a, b, flags & 4)
         edges.append({"a": a, "b": b, "tracks": tracks, "built": bool(flags & 1), "crossover": bool(flags & 8), "hsr": (flags >> 5) & 7 == 1, "len": length, "pts": pts})
     return nodes, edges, level

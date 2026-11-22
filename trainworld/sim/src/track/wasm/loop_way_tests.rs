@@ -23,7 +23,7 @@ fn triangle() -> (TrackApi, [u32; 3], [u32; 3]) {
     ];
     for &x in &e {
         let mut d = w.net.edge_data(x).unwrap();
-        d.tracks = 1;
+        d.tracks = crate::track::tracks::Tracks::new(1);
         w.apply(Op::Edge { id: x, data: Some(d) }).unwrap();
     }
     for &x in &n {

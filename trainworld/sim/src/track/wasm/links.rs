@@ -128,7 +128,7 @@ impl TrackApi {
                     net.edge_len[ei]
                 };
                 let len = (reach + STATION_TRIM_MARGIN_M).min(room).max(reach + 1.0);
-                let d = EdgeData { a: n, b: 0, tracks: net.edge_tracks[ei], pis: vec![], built: net.edge_built[ei], off: net.edge_off[ei], thru: vec![], crossover: false, kind: net.edge_kind[ei], sep: net.edge_sep[ei], day: net.edge_day[ei], oneway: net.edge_oneway[ei], join: [0; 2], limit: net.edge_limit[ei], ramp: net.edge_ramp[ei], bundle: net.edge_bundle[ei] };
+                let d = EdgeData { a: n, b: 0, tracks: net.edge_recs[ei].cleared_at(0).cleared_at(1), pis: vec![], built: net.edge_built[ei], off: net.edge_off[ei], thru: vec![], crossover: false, kind: net.edge_kind[ei], sep: net.edge_sep[ei], day: net.edge_day[ei], limit: net.edge_limit[ei], ramp: net.edge_ramp[ei], bundle: net.edge_bundle[ei] };
                 let k = len * kk(net.frame().scaled(), y);
                 let (m, id) = (self.w.net.alloc_node(), self.w.net.alloc_edge());
                 nn.push(m);

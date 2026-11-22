@@ -5,7 +5,7 @@
 
 use super::frame::FrameKind;
 use super::geom::Pi;
-use super::net::{EdgeData, GroupLook, LineData, OuterGroup, Network, NodeData, StationData, Weekend, ALIGHT_ONLY, BOARD_ONLY, DAY_UNKNOWN};
+use super::net::{EdgeData, GroupLook, Join, Tracks, LineData, OuterGroup, Network, NodeData, StationData, Weekend, ALIGHT_ONLY, BOARD_ONLY, DAY_UNKNOWN};
 use super::params::*;
 use super::twin::Twin;
 
@@ -18,7 +18,7 @@ use super::twin::Twin;
 /// Optional trailing blocks follow the lines: `LUI1` (line numbers and symbols) and, when the
 /// player linked stations, `LNK1` (T-197: count, then node pairs in the dense ids). A save without
 /// them loads with none. An edge's flags `| 32` mark a crossover's diagonal (T-338), `| 64`
-/// high-speed track (T-817); older saves have none; bits 11-12 give one-way single track (T-3094: 0 not set, 1 a to b, 2 b to a, 3 both ways, T-3137), bits 13-14 and 15-16 the joins of its ends a and b (T-3137, `EdgeData::join`). A trailing `LHS1` block (T-817) lists the
+/// high-speed track (T-817); older saves have none; bits 11-12 give one-way single track (T-3094: 0 not set, 1 a to b, 2 b to a, 3 both ways, T-3137), bits 13-14 and 15-16 the joins of its ends a and b (T-3137, `TrackRec::join`, `Join::code`). A trailing `LHS1` block (T-817) lists the
 /// lines running high-speed trains; without it all are ordinary. A trailing `LBS2` block (T-1465;
 /// `LBS1`, T-1464, is the same without a kind per point) gives the bus lines their routes; without
 /// it there are none. A trailing `LRT1` block (T-1787) carries the settled rates of the lines with
@@ -131,7 +131,10 @@ const MAGIC_TWT7: &[u8; 4] = b"TWT7";
 /// reads as before, its returns routed on load. Level 3 (T-3959, stage 4a1): a station's platforms are records of their
 /// own after the stations, and each line stop has its stored out and back stop points (none yet); levels 1 and 2 read
 /// a station's platform length and one-track way from the station.
-pub const BODY_LEVEL: u32 = 3;
+/// Level 4 (T-4031, stage a): a bundle with any track end joined (left, right or loose) sets its flags' bit 8, and
+/// then each track's varint is followed by its joins (end a in bits 0-1, end b in 2-3, `Join::code`); levels 1 to 3
+/// held single track's two joins in the flags' bits 8-11.
+pub const BODY_LEVEL: u32 = 4;
 
 /// T-3953: the network bytes are in the model from before the track rework (TWT4, TWT5, TWT6), which a load converts.
 pub fn is_old_model(bytes: &[u8]) -> bool {
@@ -231,7 +234,7 @@ impl R<'_> {
 }
 
 /// The tracks of a piece as TWT7 writes them, from the left looking from a to b (01-model "slot"): per track its way
-/// (`WAY_*`; 0 on single track is the way its run takes by itself, `EdgeData::oneway`'s 0) and its partner's slot or
+/// (`WAY_*`; 0 on single track is the way its run takes by itself, `TrackRec::way`'s 0) and its partner's slot or
 /// none. The file holds any number of tracks, each with its own way and partner, with no pairing assumed; until a
 /// piece holds a track record of its own, a piece's follow from its track count, its single track's way and the
 /// running side, as the compile lays them (`compile::layout`), and the decoder counts anything else as unread.
@@ -243,6 +246,15 @@ fn file_tracks(tracks: u8, oneway: u8, right_hand: bool) -> Vec<(u8, Option<u8>)
     // the compile's slot 0 is the right track (offset -2 m): the left is written first
     let (right, left) = if right_hand { (WAY_AB, WAY_BA) } else { (WAY_BA, WAY_AB) };
     vec![(left, Some(1)), (right, Some(0))]
+}
+
+/// A track end's join from its file code (`Join::code`); a code this build has no join for is counted unread and taken
+/// as `Auto`.
+fn join_in(c: u64, unknown: &mut usize) -> Join {
+    Join::of_code(c as u8).unwrap_or_else(|| {
+        *unknown += 1;
+        Join::Auto
+    })
 }
 
 /// A line's path: its count, then per entry the piece as a delta from the last and its direction, and with `spans`
@@ -952,7 +964,7 @@ fn old_body(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u
         w.i(a - prev_a);
         w.i(node_id[d.b as usize] as i64 - a);
         prev_a = a;
-        w.u(d.tracks as u64 | (d.built as u64) << 2 | (!d.thru.is_empty() as u64) << 3 | ((d.off && !d.built) as u64) << 4 | (d.crossover as u64) << 5 | (d.kind.is_hsr() as u64) << 6 | (d.sep as u64) << 7 | edge_kind_bits(d.kind) | (if d.tracks == 1 { d.oneway as u64 | (d.join[0] as u64) << 2 | (d.join[1] as u64) << 4 } else { 0 }) << 11);
+        w.u(d.tracks.n() as u64 | (d.built as u64) << 2 | (!d.thru.is_empty() as u64) << 3 | ((d.off && !d.built) as u64) << 4 | (d.crossover as u64) << 5 | (d.kind.is_hsr() as u64) << 6 | (d.sep as u64) << 7 | edge_kind_bits(d.kind) | (if d.tracks.n() == 1 { d.tracks.single_way() as u64 | (d.tracks.single_join(0).code() as u64) << 2 | (d.tracks.single_join(1).code() as u64) << 4 } else { 0 }) << 11);
         pis_out(w, net, &d);
     }
 }
@@ -1035,9 +1047,10 @@ fn body(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u32])
     // line sets (a track "Only for" some lines): none yet
     w.u(0);
     // bundles, one per piece: its nodes as deltas, flags (bit 0 constructed, 1 switched off, 2 drawn-through
-    // points, 3 a crossover's diagonal, 4 grade-separated, 5-7 `TrackKind`, 8-9 and 10-11 single track's joins at a
-    // and b), then its tracks from the left, each its way in bits 0-1, purpose 2-3 (0 any line), an offset profile in
-    // bit 4 (none), and its partner's slot + 1 above (0 none); then PIs and drawn-through points as TWT6's
+    // points, 3 a crossover's diagonal, 4 grade-separated, 5-7 `TrackKind`, 8 its tracks' joins follow; below body
+    // level 4, 8-11 single track's joins), then its tracks from the left, each its way in bits 0-1, purpose 2-3 (0
+    // any line), an offset profile in bit 4 (none), and its partner's slot + 1 above (0 none), then with bit 8 its
+    // joins; then PIs and drawn-through points as TWT6's
     w.u(edges.len() as u64);
     let mut prev_a = 0i64;
     for &e in edges {
@@ -1046,12 +1059,18 @@ fn body(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u32])
         w.i(a - prev_a);
         w.i(node_id[d.b as usize] as i64 - a);
         prev_a = a;
-        let join = if d.tracks == 1 { (d.join[0] as u64) << 8 | (d.join[1] as u64) << 10 } else { 0 };
-        w.u(d.built as u64 | ((d.off && !d.built) as u64) << 1 | (!d.thru.is_empty() as u64) << 2 | (d.crossover as u64) << 3 | (d.sep as u64) << 4 | (d.kind as u64) << 5 | join);
-        let tracks = file_tracks(d.tracks, if d.tracks == 1 { d.oneway } else { 0 }, net.right_hand);
-        w.u(tracks.len() as u64);
-        for (way, partner) in tracks {
+        let recs = d.tracks.recs();
+        let joined = recs.iter().any(|t| t.join != [Join::Auto; 2]);
+        w.u(d.built as u64 | ((d.off && !d.built) as u64) << 1 | (!d.thru.is_empty() as u64) << 2 | (d.crossover as u64) << 3 | (d.sep as u64) << 4 | (d.kind as u64) << 5 | (joined as u64) << 8);
+        let ways = file_tracks(d.tracks.n(), d.tracks.single_way(), net.right_hand);
+        w.u(recs.len() as u64);
+        for (t, (way, derived)) in recs.iter().zip(ways) {
+            // a double's partner is its record's; single track's follows its way (`compile_piece`)
+            let partner = if recs.len() == 1 { derived } else { t.partner.and_then(|k| recs.iter().position(|q| q.key == k)).map(|s| s as u8) };
             w.u(way as u64 | partner.map_or(0, |p| p as u64 + 1) << 5);
+            if joined {
+                w.u(t.join[0].code() as u64 | (t.join[1].code() as u64) << 2);
+            }
         }
         pis_out(w, net, &d);
     }
@@ -1830,7 +1849,10 @@ fn read_old_body(bytes: &[u8], r: &mut R, unknown: &mut usize) -> Result<(Networ
             return Err("bad edge".into());
         }
         let (pis, thru) = pis_in(r, &net, a as usize, tb & 8 != 0, bytes.len())?;
-        net.set_edge(id, Some(EdgeData { a: a as u32, b: b as u32, tracks, pis, built, off, thru, crossover, kind, sep, day: 0, oneway, join: [(tb >> 13 & 3) as u8, (tb >> 15 & 3) as u8], limit: 0, ramp: 0, bundle: Default::default() })).map_err(|e| format!("{e:?}"))?;
+        // the old model wrote 0 to 2 (left and right of a double); nothing was ever loose
+        let mut join = |c: u64| if c == 3 { join_in(4, unknown) } else { join_in(c, unknown) };
+        let tracks = if tracks == 1 { Tracks::single(oneway, [join(tb >> 13 & 3), join(tb >> 15 & 3)]) } else { Tracks::new(tracks) };
+        net.set_edge(id, Some(EdgeData { a: a as u32, b: b as u32, tracks, pis, built, off, thru, crossover, kind, sep, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).map_err(|e| format!("{e:?}"))?;
     }
     Ok((net, n_nodes, n_edges))
 }
@@ -1962,9 +1984,17 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
             *unknown += 1;
             TrackKind::Regular
         });
-        let mut read = vec![];
+        let (mut read, mut joins) = (vec![], vec![]);
+        // body level 4 (T-4031): with the bundle's flag bit 8, each track's joins follow its varint; before, single
+        // track's two were in the flags' bits 8-11
+        let joined = level >= 4 && fl >> 8 & 1 != 0;
         for _ in 0..r.u()? {
             let v = r.u()?;
+            let j = if joined { r.u()? } else { 0 };
+            joins.push([join_in(j & 3, unknown), join_in(j >> 2 & 3, unknown)]);
+            if j >> 4 != 0 {
+                *unknown += 1;
+            }
             if v >> 2 & 3 != 0 {
                 *unknown += 1;
             }
@@ -1977,17 +2007,30 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
             }
             read.push(((v & 3) as u8, (v >> 5).checked_sub(1).map(|p| p.min(u8::MAX as u64) as u8)));
         }
-        let tracks = read.len().clamp(1, 2) as u8;
-        let oneway = if tracks == 1 { read.first().map_or(0, |t| t.0) } else { 0 };
-        if read != file_tracks(tracks, oneway, net.right_hand) {
+        let n = read.len().clamp(1, 2) as u8;
+        let oneway = if n == 1 { read.first().map_or(0, |t| t.0) } else { 0 };
+        if read != file_tracks(n, oneway, net.right_hand) {
             *unknown += 1;
+        }
+        if level < 4 && n == 1 {
+            joins = vec![[join_in(fl >> 8 & 3, unknown), join_in(fl >> 10 & 3, unknown)]];
+        } else if level >= 4 && fl >> 9 & 7 != 0 {
+            *unknown += 1;
+        }
+        let mut tracks = if n == 1 { Tracks::single(oneway, [Join::Auto; 2]) } else { Tracks::new(n) };
+        for (t, j) in tracks.recs_mut().iter_mut().zip(&joins) {
+            t.join = *j;
+        }
+        if !tracks.valid() {
+            // a join this build cannot hold (left or right on a double): kept as the old rule's
+            *unknown += 1;
+            tracks = if n == 1 { Tracks::single(oneway, [Join::Auto; 2]) } else { Tracks::new(n) };
         }
         if a < 0 || b < 0 || a as usize >= n_nodes || b as usize >= n_nodes {
             return Err("bad edge".into());
         }
         let (pis, thru) = pis_in(r, &net, a as usize, fl & 4 != 0, bytes.len())?;
-        let join = if tracks == 1 { [(fl >> 8 & 3) as u8, (fl >> 10 & 3) as u8] } else { [0; 2] };
-        net.set_edge(id, Some(EdgeData { a: a as u32, b: b as u32, tracks, pis, built: fl & 1 != 0, off: fl & 2 != 0, thru, crossover: fl & 8 != 0, kind, sep: fl & 16 != 0, day: 0, oneway, join, limit: 0, ramp: 0, bundle: Default::default() })).map_err(|e| format!("{e:?}"))?;
+        net.set_edge(id, Some(EdgeData { a: a as u32, b: b as u32, tracks, pis, built: fl & 1 != 0, off: fl & 2 != 0, thru, crossover: fl & 8 != 0, kind, sep: fl & 16 != 0, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).map_err(|e| format!("{e:?}"))?;
     }
     Ok((net, n_nodes, n_edges))
 }
@@ -2120,7 +2163,7 @@ mod tests {
             net.set_station(n, Some(StationData { platform: 2, name: format!("S{x}"), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None })).unwrap();
         }
         let e = net.alloc_edge();
-        net.set_edge(e, Some(EdgeData { a: 0, b: 1, tracks: 2, pis: vec![], built: true, off: false, thru: vec![], crossover: false, kind: TrackKind::Regular, sep: false, day: 0, oneway: 0, join: [0; 2], limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
+        net.set_edge(e, Some(EdgeData { a: 0, b: 1, tracks: Tracks::new(2), pis: vec![], built: true, off: false, thru: vec![], crossover: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
         let l = net.alloc_line();
         net.set_line(l, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 1], path: vec![0], tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, twin: Default::default(), weekend: Default::default(), ones: vec![], picks: vec![], only: vec![], fare_dist: false })).unwrap();
         encode(&net)
@@ -2171,7 +2214,7 @@ mod tests {
         net.set_station(0, Some(st("A", true, false, true, super::super::upgrades::TERMINAL, 0))).unwrap();
         net.set_station(2, Some(st("B", false, true, false, 0, 2))).unwrap();
         net.set_station(7, Some(st("C", true, false, false, super::super::upgrades::ALL, 1))).unwrap();
-        let piece = |a: u32, b: u32, tracks: u8, oneway: u8, join: [u8; 2]| EdgeData { a, b, tracks, pis: vec![Pi { x: (a + b) as f64 * 500.0, y: 40.0, radius: 800.0, level: 0 }], built: a % 2 == 0, off: a == 3, thru: vec![], crossover: false, kind: TrackKind::Regular, sep: false, day: 0, oneway, join, limit: 0, ramp: 0, bundle: Default::default() };
+        let piece = |a: u32, b: u32, tracks: u8, oneway: u8, join: [u8; 2]| EdgeData { a, b, tracks: if tracks == 1 { Tracks::single(oneway, join.map(|c| Join::of_code(c).unwrap())) } else { Tracks::new(tracks) }, pis: vec![Pi { x: (a + b) as f64 * 500.0, y: 40.0, radius: 800.0, level: 0 }], built: a % 2 == 0, off: a == 3, thru: vec![], crossover: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() };
         let mut ds = vec![piece(0, 1, 2, 0, [0; 2]), piece(1, 2, 1, 0, [1, 2]), piece(2, 3, 1, 1, [0, 1]), piece(3, 4, 1, 2, [2, 0]), piece(4, 5, 1, 3, [0; 2]), piece(5, 6, 2, 0, [0; 2]), piece(5, 6, 2, 0, [0; 2]), piece(6, 7, 2, 0, [0; 2])];
         ds[4].thru = vec![Pi { x: 4500.0, y: 30.0, radius: 0.0, level: 0 }];
         ds[4].crossover = true;
@@ -2299,6 +2342,42 @@ mod tests {
         }
         assert_eq!(edit(&tweak(first_track, 1 << 2)), Ok(1), "a purpose");
         assert_eq!(edit(&tweak(first_track, 3)), Ok(1), "both ways on a double's track");
+        // T-4031: joins of its own after the first track's varint (bit 5): loose is held, left or right on a double
+        // is not yet
+        fn first_flags(b: &[u8]) -> usize {
+            let mut r = R(b, 20);
+            stations_end(&mut r);
+            for _ in 0..r.u().unwrap() { r.u().unwrap(); r.u().unwrap(); r.u().unwrap(); }
+            r.u().unwrap();
+            r.u().unwrap();
+            r.i().unwrap();
+            r.i().unwrap();
+            r.1
+        }
+        // the first bundle (a double) with its flag bit 8 and these joins after each track's varint
+        let joined = |codes: [u64; 2]| {
+            move |w: &mut W, n: &Network, a: &[u32], b: &[u32], c: &[u32]| {
+                body(w, n, a, b, c);
+                let i = first_flags(&w.0);
+                let mut r = R(&w.0, i);
+                let mut tail = W(vec![]);
+                tail.u(r.u().unwrap() | 1 << 8);
+                let count = r.u().unwrap();
+                tail.u(count);
+                for k in 0..count as usize {
+                    tail.u(r.u().unwrap());
+                    tail.u(codes[k]);
+                }
+                let end = r.1;
+                let mut out = w.0[..i].to_vec();
+                out.extend(tail.0);
+                out.extend_from_slice(&w.0[end..]);
+                w.0 = out;
+            }
+        };
+        assert_eq!(edit(&joined([0, 3 << 2])), Ok(0), "a double's track loose at its end b");
+        assert_eq!(edit(&joined([1, 0])), Ok(1), "a double's track joined left");
+        assert_eq!(edit(&joined([1 << 4, 0])), Ok(1), "a join code past this build's");
         // a node with joins of its own: node 0's flags, after its position and level
         fn first_node_flags(b: &[u8]) -> usize {
             let mut r = R(b, 20);
@@ -2347,7 +2426,7 @@ mod tests {
             let mut net = decode(&sample()).unwrap();
             let mut d = net.edge_data(0).unwrap();
             d.kind = k;
-            d.tracks = 2;
+            d.tracks = crate::track::tracks::Tracks::new(2);
             net.set_edge(0, Some(d)).unwrap();
             let (back, unread) = decode_read(&encode(&net)).unwrap();
             assert_eq!(unread, 0);
