@@ -1,33 +1,37 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session 427323a8-53ce-483c-9c28-8f1452e36f9f, name maps-6a [a48b3e], since 2026-11-21 20:45 UTC
-Updated: 2026-11-21 21:15 UTC
+Orchestrator: session 4f09b9f6-62ab-4330-bda8-3c96eb7a5896, name maps-5a [ac8bba], since 2026-11-22 03:42 UTC
+Updated: 2026-11-22 03:42 UTC
 
 Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status`; diary notes/handoff-log.md. Her time UTC-5.
 
 ## Next
-0. LIVE v0.4.5. Cap 14. Cores 0-1 hers (`reserve_cores.ps1 -Loop 30` at takeover). No publish yet ("no rush").
-   Before the next publish: fresh freeze (place index), translations (T-3986, T-3991, T-3999, T-4003, T-4010,
-   T-2264, T-3933, T-3378 s4, T-4013, T-4005 keys), smoke on a quiet machine (batchchk11's real-save final timed
-   out at cap), one shonei-server deploy (asked, a-..-20; go test passes): 04369d6, f16278a, 3b14158; push it
-   after. Standby tabs left: maps-5a, maps-17 (notes/standby.txt).
-1. master 7964bcf2 = 8800 3f917ba3 (save level 38). Batch 12 (T-4005, T-4013, T-3373 s3 flagged, T-4017, T-4014
-   with its own checker) landed; smoke on 8800 PASS. No batch checker: each risky one had its own or is flagged.
-2. TRACK (her top priority): stage 1 landed; tw/track synced to 7964bcf2. bundles T-3949 stage 2a (Opus, maps-ac's)
-   in a tree from tw/track (it will meet level 38 when it rebases): land with `agent-tree.mjs finish bundles "..."
-   --into tw/track --task T-3949`. Next stages per notes/T-3444-design/10-build-plan.md (2b T-3950...).
-3. BRT (her other priority): all landed. Open her call: busways 60 km/h for any bus (built) or BRT only.
-4. Running: maps-ac's bundles T-3949 (report via the board); mine: splitb5 T-3373 B stage 5 (Opus; s4 landed
-   de9e8154: all-China 31% faster at 2 workers, +0.07-0.18 GB), phonemem
-   T-3160 s4, airfar T-3502 (Opus), fullspeed T-3655 (Opus).
-   Held: T-3932 (B stage 7's pool), T-3060 (tool files of track 2b), T-1354/T-1610 (near splitb4's worker code).
-5. Open asks: T-3742 nudge (a-..-16), T-4008 soft rule (-17), wiki push (-18), T-3376 industrial jobs at a
-   quarter (-19); text acks for T-4005 and T-4013 strings; T-2264 help wording; busway speed;
-   server deploy (-20); T-4013 per-direction follow-up (I'd file P3). Later: T-3937 quiet machine; T-3931 held for
-   T-3231; T-3939 B's 140 MB.
+0. LIVE v0.4.5. Cap 8 (her ask 11-21 evening, "for a while"; asked whether 16 overnight, no answer). Cores 0-1 hers
+   (`reserve_cores.ps1 -Loop 30` at takeover). No publish yet. Before one: fresh freeze, translations (T-3986, T-3991,
+   T-3999, T-4003, T-4010, T-2264, T-3933, T-3378 s4, T-4013, T-4005), smoke on a quiet machine, and one batch
+   checker for batch 13 (T-3502 airports, T-3655 edit speed, T-4022, T-2264, T-3373 s4-5 flagged). Server deployed
+   3b14158 (11-22 01:26 UTC). Standby tab: maps-17.
+1. master 7788f682; 8800 = b0647110 (save level 38).
+2. TRACK (her top priority): stages 1-3d landed; tw/track 554a83b8 (TWT7 body level 2, save level 40). Quad call
+   done in the design (T-4023: any single tracks, Add a track T-4024 with her refusal wording). Next 3e T-3956, 3g
+   T-3958: asked her whether to start them at ~19% usage (I'd wait). Pre-merge items: T-4026. A finish onto
+   tw/track can stop on a docs conflict: resolve in the tree (CRLF files), rebase --continue, rerun tests, finish.
+3. T-3373 B: stages 3-5 landed under ?split=1; stage 6 (edits) next, not started (usage).
+4. Overnight: Muzaffarpur rebuild (haj into haj, hjp, sxp; uji retired), restarted 22:46 local after a Geofabrik 404
+   (T-4027), PID 23872, log artifacts/trainworld/redraws-run.log, checks in notes/T-3688.md; 8800 keeps the old zones.
+   Manila designed, not applied (a-..-22); Hokkaido designed, needs a day session (a-..-23).
+5. Waiting on her: T-2264 help panel text (graph labels), T-4025 perf ledger go, 3d sheet look. Wiki on the website
+   on hold (fan wiki; pages in artifacts/trainworld/wikisite/site-hold). No agents running.
 ## Her words
-- 11-21 ~19:20 UTC: BRT stations come with a waiting room, shown as bought (T-4012, brtwait running); tram icon's
-  top piece bigger; "text ack" (kinds2 strings); boarding-only / alighting-only stops filed (T-4013).
+- 11-21 ~20:00 local: deploy yes (done); wiki link off the site; drop the city help panel, trip panel takes her
+  text (notes/T-2264.md) and a graph; stop-mark and bookmark tweaks (T-4022); quad = any single tracks (T-4023).
+  Asked how fast walking is: 6 km/h on 1.3x the straight line (about 4.6 km/h as the crow flies).
+- 11-21 ~22:40 UTC: deploy and wiki deferred till home; T-3376 yes; T-3742 planned, start later; T-4008 no soft
+  rule, drop income groups (players say riders skip the express: T-4019); busways any bus; hide empty Bookmarked
+  tab; text ack (bookmarks, boarding-only); help panels not seen yet.
+- 11-21 ~22:20 UTC (outside): "running high on usage so i think we can wind down starting new tasks, except we
+  should keep working on anything related to track rework, or any pressing bugs". Running agents finish; no
+  replacements unless track rework or a pressing bug (overrides 4-12 agents for now).
 - 11-21 ~18:45 UTC: main priorities now: keep the track rework moving, finish and polish BRT. She's out with remote
   control on this session; standby orchestrator tabs (notes/standby.txt, docs/orchestrator.md "Your own cycling").
 - 11-21 ~17:50 UTC: "text ack" for everything listed to then (viewonly, BRT stations, modeldown, brtblueprint,
@@ -35,10 +39,6 @@ Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status`; diary 
 - 11-21 ~17:00 UTC: closed T-3365; levels -5 to +5 with the track rework, Settings toggle (T-3691). Station totals by
   mode with station timetables (T-3780). Exact sums OK ("<0.5% is never that much"). Community: open paused,
   blueprints hidden, no leave confirm (T-4002); bookmarks maybe (T-4005); raise limits (T-4006, deployed).
-- 11-21 ~16:10-16:40 UTC: bus reach 1 km; no borrowed-search bus stops ("a lie"); itch.io $0-or-donate, $5
-  suggested (T-3988).
-- 11-21 ~14:05 UTC: keep 4-12 agents. Count every Auto stop ("if people are seeing bus stops the bus stops have to
-  be real").
 - 11-21 ~12:50 UTC: BRT stations for BRT lines only; T-3373 B go, the memory limit rises (players set it: T-3932; a
   load out of memory retries lower: T-3933). Never ask again whether big saves get more workers.
 - 11-19: "player complaints take precedent over other new features"; full playtest list before every publish.

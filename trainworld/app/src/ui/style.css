@@ -219,11 +219,16 @@ svg .stroke2 { stroke-width: 2; }
 .help-q.open svg { transform: rotate(90deg); }
 .help-a { margin: 0 0 6px 16px; }
 .help-ctl { color: var(--accent); }
-/* T-2264: the explainers opened by a "?" beside the trips figures and the effective time */
+/* T-2264: the explainer opened by the "?" beside the effective time */
 .help-topic p { margin: 0 0 6px; }
-.help-topic .help-head { margin-bottom: 2px; color: var(--muted); }
 .help-topic ul { margin: 0 0 8px; padding-left: 18px; }
 .help-topic li { margin-bottom: 2px; }
+.help-topic h3 { margin: 8px 0 2px; color: var(--muted); }
+.split-graph { display: block; width: 100%; height: auto; margin-top: 6px; }
+.split-graph text { stroke: none; }
+.sg-in { fill: #fff; font-size: 12px; }
+.sg-guide { stroke: #fff; stroke-width: 1; stroke-dasharray: 3 3; stroke-opacity: .8; }
+.sg-dot { fill: #fff; stroke: var(--text); stroke-width: 1.5; }
 /* T-2603: the timetable chart (MareyChart.tsx) under the schedule panel's timetable; T-3817: its trains on a canvas,
    redrawn as the table zooms and scrolls; the rules, labels and now line in SVG over and under it */
 .marey-chart { position: relative; }
@@ -1030,8 +1035,11 @@ rect.now { fill-opacity: .45; }
 .stops .rev-stop svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 /* T-4013: a stop riders only board or only get off at; while stops are edited, its switch (dim while both) */
 .stops .stop-only:not(.btn) { display: inline-flex; vertical-align: -3px; margin-left: 6px; width: 16px; height: 16px; color: var(--muted); }
-.stops .stop-only:not(.btn) svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.stops .btn.stop-only:not(.on) { opacity: 0.45; }
+.stops .stop-only:not(.btn) svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.stops .btn.icon.mini.stop-only { width: 24px; min-width: 24px; height: 24px; }
+.stops .btn.icon.mini.stop-only svg { width: 14.4px; height: 14.4px; }
+.stops .btn.icon.mini.danger { width: 14px; min-width: 14px; margin: 0 -2px 0 -3px; }
+.stops .btn.stop-only:not(.on) { opacity: 0.3; }
 .stops .btn.stop-only:not(.on):hover { opacity: 1; }
 .stops .stop-more { flex: none; width: 10px; font-size: 12px; text-align: center; color: var(--muted); }
 .stops .n { width: 40px; text-align: right; }
