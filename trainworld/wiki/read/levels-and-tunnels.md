@@ -6,6 +6,8 @@ Double track costs this much a km, in US$ millions:
 
 | Level | Price a km |
 |---|---|
+| Up 5 | 225.0 |
+| Up 4 | 187.5 |
 | Up 3 | 150.0 |
 | Up 2 | 112.5 |
 | Viaduct, up 1 | 75.0 |
@@ -13,6 +15,10 @@ Double track costs this much a km, in US$ millions:
 | Cut and cover, down 1 | 75.0 |
 | Bored tunnel, down 2 | 120.0 |
 | Deep tunnel, down 3 | 150.0 |
+| Down 4 | 180.0 |
+| Down 5 | 210.0 |
+
+The level buttons go from 3 up to 3 down. Tick **Use levels −5 to +5** in Settings and you get two more each way. Track already built further up or down works the same with it off.
 
 Each stretch of an edge costs its length, times the base price a km, times its level's multiplier plus whatever the ground or water adds, times a factor for the kind of track. Long edges are cut into stretches wherever any of those change.
 

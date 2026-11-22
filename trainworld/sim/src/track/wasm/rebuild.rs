@@ -1022,7 +1022,7 @@ impl TrackApi {
             3 => Some(TrackKind::Tram),
             _ => None,
         };
-        (edges, stations, (-3..=3).contains(&level).then_some(level as i8), kind, matches!(tracks, 1 | 2).then_some(tracks as u8))
+        (edges, stations, (MIN_LEVEL as i32..=MAX_LEVEL as i32).contains(&level).then_some(level as i8), kind, matches!(tracks, 1 | 2).then_some(tracks as u8))
     }
 
     /// What a rebuild changes: its plan, the edges it changes, those of them it charges for (all but double

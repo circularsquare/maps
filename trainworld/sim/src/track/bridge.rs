@@ -127,10 +127,11 @@ pub fn bridge(verts: &[Pi], scaled: bool, mask: &dyn WaterMask, lift: [bool; 2])
 
 /// `verts`, running at level `base`, taken a level up (`up`) or down over each stretch `spans`
 /// finds, by the bridge's ramps and rules (T-1615: over or under other track): the alignment seen
-/// with `base` as level 0 and the way taken as up. `long` as for `bridge_long`.
-pub fn ramp_over(verts: &[Pi], scaled: bool, spans: Spans, base: i8, up: bool, lift: [bool; 2], long: bool) -> Result<Option<Vec<Pi>>, NoRoom> {
+/// with `base` as level 0 and the way taken as up, never past `reach` up or down unless toward the
+/// ground (T-3691). `long` as for `bridge_long`.
+pub fn ramp_over(verts: &[Pi], scaled: bool, spans: Spans, base: i8, up: bool, lift: [bool; 2], long: bool, reach: i8) -> Result<Option<Vec<Pi>>, NoRoom> {
     let dir: i8 = if up { 1 } else { -1 };
-    if !(MIN_LEVEL..=MAX_LEVEL).contains(&(base + dir)) {
+    if !(MIN_LEVEL..=MAX_LEVEL).contains(&(base + dir)) || ((base + dir).abs() > reach && (base + dir).abs() > base.abs()) {
         return Err(NoRoom);
     }
     let rel: Vec<Pi> = verts.iter().map(|p| Pi { level: (p.level - base) * dir, ..*p }).collect();

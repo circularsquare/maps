@@ -2037,6 +2037,7 @@
   "settingsTab.rotate": "Settings, Map: checkbox; dragging with the right mouse button turns the map.",
   "settingsTab.units": "Settings: section heading over the units (US units) and the currency.",
   "settingsTab.busOneWay": "Settings, Show: checkbox under Buses and ferries; ticked, a bus route drives a one-way street only the way it runs and goes around the block otherwise. Off by default.",
+  "settingsTab.allLevels": "Settings, Game: checkbox under Buses obey one-way streets, off by default; ticked, the track level buttons offer levels −5 (deepest tunnel) to +5 (highest viaduct) instead of −3 to +3. Track already built at those levels keeps working either way.",
   "settingsTab.bindNew": "Settings, Game: checkbox, off for a new player; ticked, each station placed from now on shows the name of its complex (the group of platforms it belongs to); unticked, each new station keeps a name of its own. Stations already placed do not change.",
   "settingsTab.bindAllQuestion": "Question in a confirmation dialog (buttons Cancel, 'Apply to new stations only', 'Rename all stations') after the player ticks 'Name new stations after their complex' while some stations have names of their own: should only stations placed from now on take their complex's name, or every station already placed too?",
   "settingsTab.bindAll": "Button in that dialog and in the one after unticking it (settingsTab.unbindAllQuestion): the setting changes and every existing station is renamed by it (after its complex, or with a name of its own, the one it shows now).",

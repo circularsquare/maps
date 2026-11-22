@@ -1,7 +1,7 @@
 // The build tools and the keys that pick things (main.ts, HelpPanel.tsx, the Dock, the Build and Settings tabs).
 
 import type { JSX } from "preact";
-import { LEVELS, type Level } from "../game/types";
+import { BASE_LEVELS, type Level } from "../game/types";
 import { closeNetworkView, isBuildTool, tool, type Tab, type Tool } from "../game/ui";
 import { live } from "../map/live";
 import { Icon } from "./widgets";
@@ -54,12 +54,12 @@ export const TAB_KEYS: Record<string, Tab> = { b: "build", l: "lines", a: "stati
 /** the key shown in a tab's hover */
 export const tabKeyName = (t: Tab) => Object.keys(TAB_KEYS).find((k) => TAB_KEYS[k] === t)?.toUpperCase();
 
-/** T-1701: Shift+1 to Shift+7 set the drawing elevation, in the order of the elevation row (+3 down
- * to -3). Matched by key code, since Shift changes the character on some layouts. Digit row only: Shift
- * turns the numpad into cursor keys. */
-export const levelOfKeyCode = (code: string): Level | null => /^Digit[1-7]$/.test(code) ? LEVELS[Number(code[5]) - 1] : null;
-/** the key shown in an elevation button's hover */
-export const levelKeyName = (l: Level) => `Shift+${LEVELS.indexOf(l) + 1}`; // i18n-ignore (key name)
+/** T-1701: Shift+1 to Shift+7 set the drawing elevation, +3 down to -3 (T-3691: the outer levels have no key,
+ * so the keys stay where they were). Matched by key code, since Shift changes the character on some layouts.
+ * Digit row only: Shift turns the numpad into cursor keys. */
+export const levelOfKeyCode = (code: string): Level | null => /^Digit[1-7]$/.test(code) ? BASE_LEVELS[Number(code[5]) - 1] : null;
+/** the key shown in an elevation button's hover, null for a level with none */
+export const levelKeyName = (l: Level) => (BASE_LEVELS.includes(l) ? `Shift+${BASE_LEVELS.indexOf(l) + 1}` : null); // i18n-ignore (key name)
 
 /** Pick a build tool; the one in use again, or Select, goes back to selecting. Starting a build tool
  * closes the line, station and other network views; Select keeps them. */

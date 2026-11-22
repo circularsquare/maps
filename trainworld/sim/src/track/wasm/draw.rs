@@ -672,7 +672,7 @@ impl TrackApi {
         let up_node = |m: u32| net.node_data(m).map(|p| Op::Node { id: m, data: Some(NodeData { level: 1, ..p }) });
         let far = if at_b { d.a } else { d.b };
         let mut ops = vec![up_node(n)?];
-        match bridge::ramp_over(&shape, scaled, &near_end, 0, true, [false, true], shape.len() > LONG_ROUTE_VERTS) {
+        match bridge::ramp_over(&shape, scaled, &near_end, 0, true, [false, true], shape.len() > LONG_ROUTE_VERTS, MAX_LEVEL) {
             Ok(Some(mut up)) => {
                 if !at_b {
                     up.reverse();
@@ -739,7 +739,7 @@ impl TrackApi {
                 }
                 s
             };
-            r = bridge::ramp_over(shape, scaled, &spans, base, up, if wet { lift } else { [false; 2] }, n > LONG_ROUTE_VERTS);
+            r = bridge::ramp_over(shape, scaled, &spans, base, up, if wet { lift } else { [false; 2] }, n > LONG_ROUTE_VERTS, self.level_reach);
             if r.is_ok() {
                 break;
             }

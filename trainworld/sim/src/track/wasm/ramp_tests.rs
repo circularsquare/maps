@@ -72,9 +72,48 @@ fn below_ground_the_route_ramps_under() {
     assert!((pv - built).abs() < 1e-6);
     let ((lo, hi), n, _, _) = cross(1, true, 0.0, 2);
     assert_eq!((lo, hi, n), (LEVEL_H, 2.0 * LEVEL_H, 0));
-    // at the top level there is no way up, so it goes under
+    // at the top level the game offers there is no way up, so it goes under
     let ((lo, hi), n, _, _) = cross(3, true, 0.0, 2);
     assert_eq!((lo, hi, n), (2.0 * LEVEL_H, 3.0 * LEVEL_H, 0));
+}
+
+/// T-3691: with the app's setting for -5 to +5 on, a route at +3 ramps up to +4 and one at +5 under; track at
+/// the outer levels is built, priced by its level and comes back from a save with the setting off.
+#[test]
+fn levels_past_three_with_the_setting() {
+    let mut a = api();
+    a.set_level_reach(true);
+    assert_eq!(a.add_route(&ends(&a, (1500.0, -1500.0), (1500.0, 1500.0), 3), &[], 2, false), 0, "{}", a.issue_kinds());
+    let before = alive(&a);
+    a.set_route_ramp(true);
+    assert_eq!(a.add_route(&ends(&a, (0.0, 0.0), (3000.0, 0.0), 3), &[], 2, false), 0, "{}", a.issue_kinds());
+    assert_eq!(span(&a, &before), (3.0 * LEVEL_H, 4.0 * LEVEL_H));
+    let mut b = api();
+    b.set_level_reach(true);
+    b.set_route_ramp(true);
+    assert_eq!(b.add_route(&ends(&b, (1500.0, -1500.0), (1500.0, 1500.0), 5), &[], 2, false), 0, "{}", b.issue_kinds());
+    let before = alive(&b);
+    assert_eq!(b.add_route(&ends(&b, (0.0, 0.0), (3000.0, 0.0), 5), &[], 2, false), 0, "{}", b.issue_kinds());
+    assert_eq!(span(&b, &before), (4.0 * LEVEL_H, 5.0 * LEVEL_H));
+    // with the setting off, track already at +5 still ramps toward the ground
+    b.set_level_reach(false);
+    let before = alive(&b);
+    assert_eq!(b.add_route(&ends(&b, (0.0, 600.0), (3000.0, 600.0), 5), &[], 2, false), 0, "{}", b.issue_kinds());
+    assert_eq!(span(&b, &before), (4.0 * LEVEL_H, 5.0 * LEVEL_H));
+    // -5 and +5 at their prices (US$210M and 225M a km), saved and loaded where the setting is off
+    let mut c = api();
+    assert_eq!(c.add_route(&ends(&c, (0.0, 5000.0), (1000.0, 5000.0), -5), &[], 2, false), 0, "{}", c.issue_kinds());
+    assert_eq!(c.add_route(&ends(&c, (0.0, 7000.0), (1000.0, 7000.0), 5), &[], 2, false), 0, "{}", c.issue_kinds());
+    let mut got: Vec<f64> = alive(&c).iter().map(|&e| (c.w.net.edge_cost[e as usize] / c.w.net.edge_len[e as usize] * 1000.0 * 10.0).round() / 10.0).collect();
+    got.sort_by(f64::total_cmp);
+    assert_eq!(got, vec![210.0, 225.0]);
+    let bytes = c.save();
+    let mut d = api();
+    assert!(d.load(&bytes));
+    let mut lv: Vec<i8> = (0..d.w.net.node_count()).filter(|&i| d.w.net.node_alive[i]).map(|i| d.w.net.node_level[i]).collect();
+    lv.sort();
+    assert_eq!(lv, vec![-5, -5, 5, 5]);
+    assert_eq!(d.save(), bytes);
 }
 
 #[test]

@@ -9,8 +9,8 @@ import { PLANE_PATH } from "../map/glyphs";
 import { bulletDraw, bulletEpoch, bulletText, bulletTextSoon, type BulletDraw } from "./bullet";
 import { shapeOf } from "../game/lineShapeState";
 import { LINE_SHAPES, type LineShape, type PickShape } from "../game/lineShape";
-import { LEVELS, type Level, type LineInput } from "../game/types";
-import { selection, uiScale, type ListSort } from "../game/ui";
+import type { Level, LineInput } from "../game/types";
+import { pickLevels, selection, uiScale, type ListSort } from "../game/ui";
 import { knock } from "../game/world";
 import { transitParts, type TransitShares } from "../game/transitModes";
 import type { Signal } from "@preact/signals";
@@ -434,11 +434,12 @@ export function TransitSegs({ train, shares }: { train: number; shares: TransitS
   return <>{transitParts(train, shares).map((p) => <i key={p.mode} class="seg" style={{ width: p.n + "%", background: p.colour }} />)}</>;
 }
 
-/** The elevation buttons in the level colours, `value` on; `tip` words each hover; `levels`, only those. */
-export function LevelButtons({ value, onPick, tip, levels = LEVELS }: { value: Level | null; onPick: (l: Level) => void; tip: (l: Level) => string; levels?: readonly Level[] }) {
+/** The elevation buttons in the level colours, `value` on; `tip` words each hover; `levels`, only those (the
+ * levels Settings offers, T-3691). */
+export function LevelButtons({ value, onPick, tip, levels }: { value: Level | null; onPick: (l: Level) => void; tip: (l: Level) => string; levels?: readonly Level[] }) {
   return (
     <div class="group levels">
-      {levels.map((l) => (
+      {(levels ?? pickLevels.value).map((l) => (
         <button class={"btn lv" + (l === value ? " on" : "")} style={{ "--lc": LEVEL_COLOURS[l], "--lk": inkOn(LEVEL_COLOURS[l]) }}
           data-tip={tip(l)} aria-label={t("widgets.level", { level: levelLabel(l) })} aria-pressed={l === value} onClick={() => onPick(l)}>
           {levelLabel(l)}
@@ -452,7 +453,7 @@ export function LevelButtons({ value, onPick, tip, levels = LEVELS }: { value: L
 export function LevelToggles({ hidden, onToggle }: { hidden: ReadonlySet<Level>; onToggle: (l: Level) => void }) {
   return (
     <div class="group levels level-toggles">
-      {LEVELS.map((l) => (
+      {pickLevels.value.map((l) => (
         <button class={"btn lv" + (hidden.has(l) ? "" : " on")} style={{ "--lc": LEVEL_COLOURS[l], "--lk": inkOn(LEVEL_COLOURS[l]) }}
           aria-label={t("widgets.level", { level: levelLabel(l) })} aria-pressed={!hidden.has(l)} onClick={() => onToggle(l)}>
           {levelLabel(l)}

@@ -847,6 +847,8 @@ async function handleMessage(msg: ToClock) {
     saves.dirty = saves.edited = true; saves.editAt = Date.now();
   } else if (msg.kind === "bindNew") {
     api.set_bind_new(msg.on);
+  } else if (msg.kind === "levelReach") {
+    api.set_level_reach(msg.all);
   } else if (msg.kind === "hideLines") {
     putHiddenLines(new Set(msg.lines));
     saves.dirty = saves.edited = true; saves.editAt = Date.now();

@@ -464,6 +464,9 @@ body.resizing, body.resizing * { user-select: none; }
 .level-head { display: flex; align-items: center; gap: 10px; height: 24px; }
 .level-head .btn.text.mini { height: 22px; padding: 0 7px; font-size: 12px; }
 .level-show { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+/* T-3691: eleven levels share the dock's width, each button narrowing to fit */
+.level-show .level-toggles { align-self: stretch; max-width: 360px; }
+.level-toggles > .btn.lv { flex: 1 1 0; min-width: 0; padding: 0; }
 .row-ghost { position: fixed; z-index: 50; pointer-events: none; display: flex; align-items: center; gap: 6px; padding: 3px 8px;
   background: var(--bg); border: 1px solid var(--rule); border-radius: 4px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.25); }
 /* T-1791 stage 2: the group view */
@@ -2254,6 +2257,8 @@ html.no-blueprints .stn-label.plan { display: none; }
   .blueprint-bar .btn.bp-level { display: inline-grid; }
   .blueprint-levels .btn.lv { min-width: calc(40px / var(--ui, 1)); }
   .blueprint-levels { display: block; position: absolute; left: 50%; bottom: calc(36px / var(--ui, 1) + 26px); transform: translateX(-50%); z-index: 4; }
+  /* T-3691: eleven levels are wider than a phone held upright: two rows there */
+  :is(.tool-bar-pop, .blueprint-levels) .group.levels { flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100vw / var(--ui, 1) - 32px); }
 }
 
 /* T-195: the trip explorer's inspector and its canvas over the demand views' */

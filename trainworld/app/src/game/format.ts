@@ -352,7 +352,9 @@ export function levelLabel(l: number): string {
 }
 
 const LEVEL_NAMES: Record<Level, () => string> = {
+  5: () => t("format.levelHighViaduct"), 4: () => t("format.levelHighViaduct"),
   3: () => t("format.levelHighViaduct"), 2: () => t("format.levelViaduct"), 1: () => t("format.levelViaduct"), 0: () => t("format.levelGround"),
   [-1]: () => t("format.levelCutCover"), [-2]: () => t("format.levelTunnel"), [-3]: () => t("format.levelDeepTunnel"),
+  [-4]: () => t("format.levelDeepTunnel"), [-5]: () => t("format.levelDeepTunnel"),
 };
 export const levelName = (l: Level): string => LEVEL_NAMES[l]();

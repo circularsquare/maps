@@ -5,7 +5,7 @@
 // on a map missing a level. map/visibility.ts is what the renderer and the picks read.
 
 import { effect, signal } from "@preact/signals";
-import type { Level } from "./types";
+import { LEVEL_MAX, type Level } from "./types";
 
 /** Line ids not drawn. */
 export const hiddenLines = signal<ReadonlySet<string>>(new Set());
@@ -60,5 +60,5 @@ export function toggleLevel(l: Level) {
 /** Show every level. */
 export function showAllLevels() { if (hiddenLevels.peek().size) hiddenLevels.value = new Set(); }
 
-/** `hiddenLevels` as the shaders' bits, one per level from -3. */
-export const levelBits = (s: ReadonlySet<Level>) => [...s].reduce<number>((m, l) => m | (1 << (l + 3)), 0);
+/** `hiddenLevels` as the shaders' bits, one per level from -5. */
+export const levelBits = (s: ReadonlySet<Level>) => [...s].reduce<number>((m, l) => m | (1 << (l + LEVEL_MAX)), 0);

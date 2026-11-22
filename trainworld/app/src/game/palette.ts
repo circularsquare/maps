@@ -11,18 +11,22 @@ import type { Level } from "./types";
 export const LINE_PALETTE = ["#d7263d", "#1f6fd1", "#1a9a4a", "#f08a00", "#8a3fb8", "#f2c200", "#8f5a2a", "#0e9a9a",
   "#74797e", "#9ccb19", "#f59dc6", "#e62aa6", "#5cc3f0", "#6f7a0f", "#ee7d63", "#a9a0e8"];
 
-/** Track colour by height: blue-green, blue and indigo going up (open sky), green at ground, then
- * yellow, orange and red-orange going down (deep; T-480). Neighbours are at least 30 apart in
- * CIELAB (T-478). The one source for the drawn track, the build ghost, the Build tab's level
- * buttons and the Height key. */
+/** Track colour by height: blue-green, blue, periwinkle, light purple and light violet going up (open
+ * sky), green at ground, then yellow, orange, red-orange, maroon and dark magenta going down (deep;
+ * T-480, T-3691 Anita's picks for the outer levels). Neighbours are at least 30 apart in CIELAB (T-478).
+ * The one source for the drawn track, the build ghost, the Build tab's level buttons and the Height key. */
 export const LEVEL_COLOURS: Record<Level, string> = {
-  3: "#4a2c9a",
+  5: "#e8bcf6",
+  4: "#c27ce6",
+  3: "#9db2fa",
   2: "#2f6fd0",
   1: "#16a39a",
   0: "#58b04a",
   [-1]: "#f0b928",
   [-2]: "#ee7a1a",
   [-3]: "#c2351c",
+  [-4]: "#7a1630",
+  [-5]: "#8e1a7e",
 };
 
 /** The Speed display's colours by km/h, one ramp for trains, trams, buses and ferries (T-3013);

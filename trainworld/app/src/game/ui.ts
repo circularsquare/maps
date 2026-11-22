@@ -10,7 +10,7 @@ import { loadNunito } from "./fonts";
 import { mobileDevice } from "../workers/deviceMemory";
 import { DEFAULT_RAMP, setBubbleColours, setBubbleShade, type BubbleScheme } from "./palette";
 import type { PurposeFilter } from "./purposes";
-import { LEVELS, type BubbleEnd, type Level, type Selection } from "./types";
+import { BASE_LEVELS, BASE_REACH, LEVELS, type BubbleEnd, type Level, type Selection } from "./types";
 import { isLineShape, MODE_SHAPES, type LineShape } from "./lineShape";
 import type { Vehicle } from "./vehicle";
 import type { SnapMode } from "./realFollow";
@@ -118,6 +118,9 @@ export interface DisplaySettings {
   busOneWay: boolean;
   /** T-3759: new stations start bound to their complex's name (game/stationBinding.ts), in every game */
   bindNew: boolean;
+  /** T-3691: the level buttons offer -5 to +5, and the game's own tools (a ramp over track, a flyover) may go
+   * there; off, -3 to +3. Track already at the outer levels draws and works either way */
+  allLevels: boolean;
   /** T-3268: the plus and minus buttons at the map's right edge (ui/ZoomButtons.tsx) */
   zoomButtons: boolean;
   /** T-3765: the top bar's pause, 1x, 4x and custom-speed buttons instead of pause, slower, speed and faster (ui/TopBar.tsx `Speed`) */
@@ -185,6 +188,7 @@ const DEFAULT_DISPLAY: DisplaySettings = {
   busOneWay: false,
   // T-3814: a new player names stations independently (an existing one keeps on, below)
   bindNew: false,
+  allLevels: false,
   chartOtherLines: true,
   intercityTrips: !mobileDevice(),
   modeShapes: { ...MODE_SHAPES },
@@ -365,6 +369,12 @@ export const stationOnTram = computed(() => stationKind.value === "tram");
 /** T-468: the track bar's settings below are remembered per browser with the rest of the
  * UI state; anything unreadable falls back to the defaults. */
 export const buildLevel = signal<Level>(saved.build?.tram === true ? 0 : LEVELS.includes(saved.build?.level as Level) ? (saved.build!.level as Level) : 1);
+/** T-3691: the levels the level buttons offer, -5 to +5 with Settings' `allLevels` on, else -3 to +3. */
+export const pickLevels = computed<readonly Level[]>(() => (display.value.allLevels ? LEVELS : BASE_LEVELS));
+/** `l` brought within the levels offered: the nearest of them. */
+export const offeredLevel = (l: Level): Level => (display.peek().allLevels ? l : (Math.max(-BASE_REACH, Math.min(BASE_REACH, l)) as Level));
+// the drawing level comes back within them when the setting goes off
+effect(() => { if (!display.value.allLevels) { const l = buildLevel.peek(), to = offeredLevel(l); if (to !== l) buildLevel.value = to; } });
 /** T-1822: this browser has finished the Getting started guide once, so new games start without it. */
 export const guideFinished = signal(saved.guide === true);
 /** T-2263: the tutorial card is up in this game, so a few hovers it leads to give a longer wording

@@ -40,5 +40,6 @@ export function upkeepAt(l: Level, t: TrackType, m: MoneyState | null, quad = fa
 
 /** A level button's hover: "Viaduct (Shift+3)", "1.0x cost, $75M per km", "1.0x upkeep". */
 export function levelTip(l: Level, tt: TrackType, m: MoneyState | null, quad = false, single = false): string {
-  return [`${levelName(l)} (${levelKeyName(l)})`, t("trackPrice.cost", { mult: multText(l, tt, quad, single), price: millions(unitPrice(l, tt, quad, single)), unit: distUnit() }), upkeepAt(l, tt, m, quad, single)].filter(Boolean).join("\n");
+  const key = levelKeyName(l);
+  return [key ? `${levelName(l)} (${key})` : levelName(l), t("trackPrice.cost", { mult: multText(l, tt, quad, single), price: millions(unitPrice(l, tt, quad, single)), unit: distUnit() }), upkeepAt(l, tt, m, quad, single)].filter(Boolean).join("\n");
 }

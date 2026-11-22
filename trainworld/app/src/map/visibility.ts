@@ -3,9 +3,10 @@
 // hidden lines still run, hidden track still carries them. A switched-off level is drawn faint
 // (LEVEL_FADE) and skipped by picks, snaps and the select tool (T-3560); a hidden line is not drawn.
 
-import type { Level } from "../game/types";
+import { LEVEL_MAX, type Level } from "../game/types";
+import { levelOfCode } from "./levelCode";
 
-/** Line numbers not drawn (a hidden line's twin too), the levels not drawn as bits (`1 << (level + 3)`),
+/** Line numbers not drawn (a hidden line's twin too), the levels not drawn as bits (`1 << (level + LEVEL_MAX)`),
  * and a station's and a node's level by id, for the picks and the station boxes. `v` counts changes. */
 export const hidden = {
   lines: new Set<number>(),
@@ -48,19 +49,18 @@ export const LEVEL_FADE = 0.08;
  * switched-off one, and between them along a ramp, so a ramp fades toward a switched-off level. */
 export function levelShown(z: number, mask = hidden.levels): number {
   if (!mask) return 1;
-  const c = Math.max(-3, Math.min(3, z)), lo = Math.floor(c), f = c - lo;
-  const on = (l: number) => (l > 3 || (mask & (1 << (l + 3))) === 0 ? 1 : LEVEL_FADE);
+  const c = Math.max(-LEVEL_MAX, Math.min(LEVEL_MAX, z)), lo = Math.floor(c), f = c - lo;
+  const on = (l: number) => (l > LEVEL_MAX || (mask & (1 << (l + LEVEL_MAX))) === 0 ? 1 : LEVEL_FADE);
   return on(lo) * (1 - f) + on(lo + 1) * f;
 }
 
 /** Whether a whole level is hidden. */
-export const levelHidden = (l: number) => (hidden.levels & (1 << (Math.max(-3, Math.min(3, Math.round(l))) + 3))) !== 0;
+export const levelHidden = (l: number) => (hidden.levels & (1 << (Math.max(-LEVEL_MAX, Math.min(LEVEL_MAX, Math.round(l))) + LEVEL_MAX))) !== 0;
 
 /** Whether a stroke segment with `levelCode` `code` (map/network.ts) is hidden: both its ends past half faded. */
 export function codeHidden(code: number): boolean {
   if (!hidden.levels) return false;
-  const q0 = Math.floor(code / 256), q1 = code - q0 * 256;
-  return Math.max(levelShown(q0 / 32 - 4), levelShown(q1 / 32 - 4)) < 0.5;
+  return Math.max(levelShown(levelOfCode(code, 0)), levelShown(levelOfCode(code, 1))) < 0.5;
 }
 
 /** Per stroke set (by its `seg` array), which segments a pick passes over: those not drawn. */
@@ -69,8 +69,8 @@ export const pickSkip = new WeakMap<Float32Array, (i: number) => boolean>();
 /** The shaders' share of a height drawn (as `levelShown`), from `u_level_hide`. */
 export const LEVEL_SHOWN_GLSL = `float levelShown(float z) {
   if (u_level_hide == 0) return 1.0;
-  float c = clamp(z, -3.0, 3.0), lo = floor(c);
-  int a = int(lo) + 3, b = min(a + 1, 6);
+  float c = clamp(z, -${LEVEL_MAX}.0, ${LEVEL_MAX}.0), lo = floor(c);
+  int a = int(lo) + ${LEVEL_MAX}, b = min(a + 1, ${2 * LEVEL_MAX});
   float sa = ((u_level_hide >> a) & 1) != 0 ? ${LEVEL_FADE.toFixed(2)} : 1.0;
   float sb = ((u_level_hide >> b) & 1) != 0 ? ${LEVEL_FADE.toFixed(2)} : 1.0;
   return mix(sa, sb, c - lo);

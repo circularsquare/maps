@@ -220,7 +220,12 @@ Full design, numbers and sources: `notes/T-008.md`.
   slope plays no part (T-3871). Ramps on track from before T-3027 (`EdgeData::ramp` 0) are 200 m
   a level with no limit, so no line got slower; such a ramp squeezed shorter by a reshape takes
   the rule.
-- **Levels** -3 to +3, **8 m apart** (+1 viaduct, -1 cut and cover, -2 bored, -3 deep). **Ramp
+- **Levels** -5 to +5, **8 m apart** (+1 viaduct, -1 cut and cover, -2 bored, -3 and below deep; T-3691). The
+  level buttons offer -3 to +3 unless Settings' "Use levels −5 to +5" is ticked (`DisplaySettings.allLevels`, off by
+  default), and the game's own tools (a ramp over track, a flyover) go no further than the buttons do
+  (`TrackApi::set_level_reach`); track already at -5, -4, +4 or +5 draws, prices and runs the same either way. Colours
+  (`LEVEL_COLOURS`), +5 down: light violet, light purple, periwinkle, blue, blue-green, green at 0, yellow, orange,
+  red-orange, maroon, dark magenta. Shift+1 to Shift+7 stay on +3 to -3. **Ramp
   length per level** is the piece's (`EdgeData::ramp`, saved in `LRA1`): the drawing tool's is the
   target max speed's (`ramp_for`: 200 m at 160, 400 m at 320 on high-speed track; ordinary track at
   most its 160's 200 m, tram track 100 m), stored as 0 where it is 200 m off high-speed track. Other
@@ -683,7 +688,8 @@ Full design, numbers and sources: `notes/T-008.md`.
   ramps have no room that way, the point is tried (T-1708). At level 0 going up the water
   is bridged in the same pass. The route tries the preferred way, then the other, then a flat
   crossing as with the switch off: a way is skipped where the ramps have no room, where it would
-  pass +3 or -3, where it would make a flat crossing at the new level, or where the edit's checks
+  go away from the ground past +3 or -3 (+5 or -5 with the setting above on; track already further out may still
+  ramp toward the ground), where it would make a flat crossing at the new level, or where the edit's checks
   fail (a ramp across other track, ground over water). Quad's express pair ramps on its own the
   same way. The drawing tool sends the switch with each route (`ramp`); an edit API route
   without it crosses flat, a station placed on open ground never ramps, and saved track is never
@@ -1703,10 +1709,13 @@ Ground is the cheap level, as open country is; in a city it pays for the roads i
 bored tunnel is near a cheap-country metro such as Korea's or Spain's, about
 US$100-150M a tunnelled km with its stations (T-805):
 
-| Level | +3 | +2 | +1 | 0 | -1 | -2 | -3 |
-|---|---|---|---|---|---|---|---|
-| Multiplier | 2.0 | 1.5 | 1.0 | 0.5 | 1.0 | 1.6 | 2.0 |
-| US$M per km | 150 | 112.5 | 75 | 37.5 | 75 | 120 | 150 |
+| Level | +5 | +4 | +3 | +2 | +1 | 0 | -1 | -2 | -3 | -4 | -5 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Multiplier | 3.0 | 2.5 | 2.0 | 1.5 | 1.0 | 0.5 | 1.0 | 1.6 | 2.0 | 2.4 | 2.8 |
+| US$M per km | 225 | 187.5 | 150 | 112.5 | 75 | 37.5 | 75 | 120 | 150 | 180 | 210 |
+
+Past +1 each level up adds 0.5, past -2 each level down 0.4 (T-3691 carried both on). Tram track's table is rail's
+less 0.4 off the ground: 2.6, 2.1, 1.6, 1.1, 0.6 from +5 to +1 and 0.6, 1.2, 1.6, 2.0, 2.4 from -1 to -5.
 
 In a **sandbox** game [T-728] every price, fare and cost is the same, but no edit is refused for
 money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-panels.md).
@@ -1715,15 +1724,15 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   3.5x, a -2 tunnel 4.1x); stations, junctions and crossings over water cost 2x. **Level 0 cannot be built
   over water**; a ground-level segment drawn across it becomes a bridge (6.1). Water comes from a
   mask in the pack (T-030), and outside every pack's mask from the world's coarse mask (T-1285).
-- **Long water** (T-1930, Anita 2026-11-02): a viaduct (+1 to +3, the bridge a ground segment
+- **Long water** (T-1930, Anita 2026-11-02): a viaduct (+1 to +5, the bridge a ground segment
   becomes included) or a cut and cover tunnel (-1) is refused over more than 30 km of unbroken
   water (`WATER_SPAN_MAX`, `Issue::WaterTooLong`; Hangzhou Bay's rail bridge is 29 km), counted
-  along the track and across edges that meet at a node in the water. Bored tunnels (-2, -3) have no
+  along the track and across edges that meet at a node in the water. Bored tunnels (-2 to -5) have no
   limit, and a bored stretch ends the count. No depth is known, so there is no depth rule. Track
   already built is not refused again, but an edit touching it is checked.
 - **Terrain** (T-1270, Anita 2026-10-25, design notes/T-1270.md; added, not multiplied, since
-  T-1890): each zone's ground is in four classes, and track at elevation -1 to +3 adds the class's
-  surcharge to its level's multiplier; bored tunnels (-2, -3) cost the same anywhere. So in
+  T-1890): each zone's ground is in four classes, and track at elevation -1 to +5 adds the class's
+  surcharge to its level's multiplier; bored tunnels (-2 to -5) cost the same anywhere. So in
   mountains a tunnel is the cheapest way through, then ground track, then a viaduct. Over water
   only the water's +2.5 counts. A ramp is charged at the dearer of its two levels with the surcharge
   counted. Stations, junctions, crossings and upkeep take no surcharge; nothing is refused for
@@ -1733,7 +1742,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   |---|---|---|---|---|
   | Mean 30 m slope over a cell | under 2.5° | 2.5-5.5° | 5.5-11° | 11° and over |
   | Ground around it (the cap) | under 1.25° | 1.25-2.5° | 2.5-5° | 5° and over |
-  | Surcharge at -1 to +3 (`TERRAIN_SURCHARGE`) | +0 | +0.5 | +1.2 | +3 |
+  | Surcharge at -1 to +5 (`TERRAIN_SURCHARGE`) | +0 | +0.5 | +1.2 | +3 |
   | US$M a km at ground level (0.5 +) | 37.5 | 75 | 127.5 | 262.5 |
   | US$M a km on a +1 viaduct (1.0 +) | 75 | 112.5 | 165 | 300 |
   | US$M a km in a -2 tunnel (1.6) | 120 | 120 | 120 | 120 |
@@ -1801,10 +1810,11 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   whole table.
 - Stations (200 m, two platform tracks), US$M: a fixed 50 that every station has wherever it is
   (platforms, halls, systems), plus a part by level, 25 at grade, 25 + 15 a level up, 50 + 25 a
-  level down: 75 at grade, 90/105/120 at +1/+2/+3, 125/150/175 at -1/-2/-3 (T-1267). So a ground
+  level down: 75 at grade, 90/105/120/135/150 at +1 to +5, 125/150/175/200/225 at -1 to -5 (T-1267, T-3691). So a ground
   station costs half a -2 one, where ground track costs under a third of -2 track. Scaled by
   `0.4 + 0.6 x length / 200`.
-- Junction: 0.25 km of track at its level; a flyover adds 0.6 km one level away; flat
+- Junction: 0.25 km of track at its level; a flyover adds 0.6 km one level away from the ground (toward it
+  from +3 and -3 out); flat
   crossing 0.1 km (cheap to build, dear in delay). Station upgrades (6.1, T-1281): a terminal
   1 km of track at the station's level (US$37.5M at grade, US$120M at -2, 2x over water; a tram stop's at the tram kind's table, T-3574: the same US$37.5M off street at grade, US$7.5M on a street), passing
   tracks the platform plus 0.4 km of it, 1.5x on high-speed track (US$22.5M for a 200 m station at
@@ -1932,13 +1942,13 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   and the line panel's train length hover "Running costs on this line: 0.39x", where not 1.
 - **Upkeep** (T-867, notes/T-867.md): constructed track and stations cost money every game day
   whether trains run or not, draining evenly through the day: a route-km of double track US$35k
-  on the ground, US$50k on a viaduct (+1 to +3), US$100k in cut and cover (-1) and US$130k in a
-  bored tunnel (-2, -3) (T-1931; figures Anita's, T-2619, 2026-11-06, after research/upkeep-france.md),
+  on the ground, US$50k on a viaduct (+1 to +5), US$100k in cut and cover (-1) and US$130k in a
+  bored tunnel (-2 to -5) (T-1931; figures Anita's, T-2619, 2026-11-06, after research/upkeep-france.md),
   so a tunnel's gains are mountains and long water, a
   viaduct's cheaper upkeep. An edge pays the dearest structure between its lowest and highest level
   (a ramp into a tunnel makes the whole edge a tunnel's rate; a -1 to -2 edge pays bored). Times
   its price factor (`track_factor`: high-speed 1.5x, single 0.6x; quad is two double-track edges,
-  so twice). A constructed station pays US$200k underground (its level -1 to -3, where its price takes
+  so twice). A constructed station pays US$200k underground (its level -1 to -5, where its price takes
   the dearer step a level, 6.4 "Stations") and US$50k at grade or above (T-2619), either one times
   `UPKEEP_ONE_PLATFORM_SHARE` (0.6, Anita 2026-11-13) when its platform is on one track only: a one way
   station, or a stop on single track without a passing loop (`Network::one_platform`; the app reads the set

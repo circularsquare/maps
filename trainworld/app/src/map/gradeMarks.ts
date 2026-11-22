@@ -20,6 +20,7 @@ import { BAD_RED, rgbf } from "../game/palette";
 import { perfOff } from "../perfFlags";
 import { shadeColours } from "../game/shades";
 import { display } from "../game/ui";
+import { LEVEL_MAX } from "../game/types";
 import { compileOptional, interp, PROJECT_GLSL, PROJECT_UNIFORMS, setCamera, uniforms, type LocalCamera } from "./gl";
 import type { Overlay } from "./overlay";
 import { crossTrams, M_BAD, M_CONVERGE, M_CROSSING, M_DIVERGE, M_JUNCTION, M_PORTAL, M_RAMP, M_RAMPEND, M_REPEAT, MARK_STRIDE } from "./markData";
@@ -76,7 +77,7 @@ void main() {
   if (u_ramps < 0.5 && ramp) r = 0.0;
   if (u_flat < 0.5 && (shape == ${M_CROSSING} || shape == ${M_JUNCTION})) r = 0.0;
   if (u_no_bp == 1 && (rend ? (int(a_style.x + 0.5) & 1) == 1 : a_style.x > 0.5)) r = 0.0;
-  v_fade = ((u_level_hide >> (clamp(int(round(a_style.y)), -3, 3) + 3)) & 1) != 0 ? ${LEVEL_FADE.toFixed(2)} : 1.0;
+  v_fade = ((u_level_hide >> (clamp(int(round(a_style.y)), -${LEVEL_MAX}, ${LEVEL_MAX}) + ${LEVEL_MAX})) & 1) != 0 ? ${LEVEL_FADE.toFixed(2)} : 1.0;
   if (r <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float rq = rend ? length(vec2(0.5625 * r, 0.5 * u_thick)) + 2.0 : ramp ? 1.8 * r + 3.0 : r + 3.0;
   vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
@@ -104,7 +105,7 @@ uniform vec3 u_fill;         // the badge, and the halo round a ramp mark
 uniform vec3 u_bad;
 uniform float u_dpr;
 uniform float u_quiet;
-uniform vec3 u_level_colours[7];
+uniform vec3 u_level_colours[${2 * LEVEL_MAX + 1}];
 uniform float u_thick;       // a ramp end's thickness, device px
 in vec2 v_p;
 flat in vec4 v_m;
@@ -142,9 +143,9 @@ void mark() {
     vec2 q = vec2(dot(v_p, dir), dot(v_p, vec2(-dir.y, dir.x)));
     vec2 e = abs(q) - vec2(0.5 * u_thick, 0.5625 * r);
     float d = length(max(e, 0.0)) + min(max(e.x, e.y), 0.0);
-    float lh = clamp(3.0 - v_s.y, 0.0, 6.0);
+    float lh = clamp(${LEVEL_MAX.toFixed(1)} - v_s.y, 0.0, ${(2 * LEVEL_MAX).toFixed(1)});
     int lo = int(floor(lh));
-    vec3 lc = mix(u_level_colours[lo], u_level_colours[min(lo + 1, 6)], lh - float(lo));
+    vec3 lc = mix(u_level_colours[lo], u_level_colours[min(lo + 1, ${2 * LEVEL_MAX})], lh - float(lo));
     float a = cov(d) * ${RAMPEND_ALPHA.toFixed(2)};
     vec3 col = mix(lc, u_ink, ${RAMPEND_DARK.toFixed(2)});
     o = vec4(col * a, a);
@@ -158,7 +159,7 @@ void mark() {
     float d = quad(q, vec2(-0.65 * r, -r), vec2(-0.65 * r, r), vec2(0.65 * r, 0.25 * r), vec2(0.65 * r, -0.25 * r));
     float rim = max(1.0, 1.1 * u_dpr);
     float halo = 1.4 * u_dpr;
-    vec3 lc = u_level_colours[clamp(3 - int(round(v_s.y)), 0, 6)];
+    vec3 lc = u_level_colours[clamp(${LEVEL_MAX} - int(round(v_s.y)), 0, ${2 * LEVEL_MAX})];
     float body = cov(d), edge = cov(abs(d + rim * 0.5) - rim * 0.5), outer = cov(d - halo);
     vec3 col = mix(u_fill, mix(lc, ink, edge), body);
     float a = outer * (blueprint ? 1.0 : u_quiet);
@@ -203,7 +204,7 @@ void mark() {
     }
     glyph = max(over, under);
   }
-  ink = shape == ${M_BAD} || shape == ${M_CONVERGE} || shape == ${M_DIVERGE} ? u_bad : u_level_colours[clamp(3 - int(round(v_s.y)), 0, 6)];
+  ink = shape == ${M_BAD} || shape == ${M_CONVERGE} || shape == ${M_DIVERGE} ? u_bad : u_level_colours[clamp(${LEVEL_MAX} - int(round(v_s.y)), 0, ${2 * LEVEL_MAX})];
   vec3 col = mix(u_fill, ink, max(ring, glyph));
   float a = cov(d) * (blueprint ? 1.0 : u_quiet);
   o = vec4(col * a, a);

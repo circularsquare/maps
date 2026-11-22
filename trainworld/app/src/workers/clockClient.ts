@@ -27,7 +27,7 @@ import { AVERAGE_DAY, AWAY_DAY, awaySoon, BACK_DAY, DAY_KINDS, OUT_DAY, rushSoon
 import { demandByDay, demandView, marketIn, platformTransfers, roughZones, zoneViews } from "../game/demand";
 import { linesPending } from "../game/lineFigures";
 import { accountVersion, packArrivals, packRiders } from "../game/boarding";
-import { ask, designSpeed, guideFinished, lineDraft, marketOff, selection, tool } from "../game/ui";
+import { ask, designSpeed, display, guideFinished, lineDraft, marketOff, selection, tool } from "../game/ui";
 import { afterStopEdits, flipSites, rightHand, say, setEditSink, stopsQueued, world, worldIsRows } from "../game/world";
 import type { LineInput, LineStats, RowFigs, StationInput, StopOnly, StopPicks, TrackEdge, TrackNode, WorldView } from "../game/types";
 import type { ClockLine, ClockState, EditOp, FromClock, MoneyPatch, MoneyState, NetworkSnapshot, PaidFor, PiInput, RouteAsk, StationAt, ToClock } from "./protocol";
@@ -839,6 +839,7 @@ export class ClockClient {
     // T-3759: the player's setting for new stations, again on each change (a worker with no game yet drops it,
     // so each load sends it too)
     effect(() => this.post({ kind: "bindNew", on: bindNewStations.value }));
+    effect(() => this.post({ kind: "levelReach", all: display.value.allLevels }));
     current = this;
     if (moddedWhy.length) this.post({ kind: "modded", why: moddedWhy });
     if (tripsOff.peek()) this.post({ kind: "moneyFrozen" }); // T-3851
@@ -1353,6 +1354,7 @@ export class ClockClient {
         // the game now in the worker may be in the other frame (T-125); first, before anything reads positions
         setWorldFrame(msg.frame);
         this.post({ kind: "bindNew", on: bindNewStations.peek() });
+        this.post({ kind: "levelReach", all: display.peek().allLevels });
         this.lastLoad = { from: msg.from, converted: !!msg.converted };
         noteLoad(msg.error ? "clock worker: game did not open" : `game open in clock worker (${msg.from})`);
         this.loadedInto = msg.error ? "" : msg.slot ?? "";

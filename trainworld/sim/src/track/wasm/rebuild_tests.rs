@@ -193,7 +193,7 @@ fn a_piece_between_two_stations_takes_them_and_ramps_beyond() {
         // the stretches beyond: the platform's end and the ramp, at the new level's rate (a ramp is charged
         // at its dearer end), not the rest of those pieces at ground
         let part = q[0] - net.edge_cost[mid as usize] - st.iter().map(|&n| net.station_build_price(n)).sum::<f64>();
-        let want = 2.0 * ramp / 1000.0 * BASE_COST_PER_KM * LEVEL_MULT[(level + 3) as usize];
+        let want = 2.0 * ramp / 1000.0 * BASE_COST_PER_KM * LEVEL_MULT[level_ix(level as i8)];
         assert!((part - want).abs() < 0.1, "{level}: the stretches beyond cost {part}, wanted {want}");
         assert!(st.iter().all(|&n| net.node_level[n as usize] == level), "{level}: both stations moved");
         flat_at(&a, mid, level);

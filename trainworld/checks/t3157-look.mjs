@@ -91,12 +91,12 @@ try {
     const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
     const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0);
     const lc = tw.renderer.levelColours;
-    const colourAt = (h) => { const lh = Math.max(0, Math.min(6, 3 - h)), lo = Math.floor(lh), f = lh - lo, hi = Math.min(6, lo + 1); return [0, 1, 2].map((k) => 255 * (lc[lo * 3 + k] + (lc[hi * 3 + k] - lc[lo * 3 + k]) * f)); };
+    const colourAt = (h) => { const lh = Math.max(0, Math.min(10, 5 - h)), lo = Math.floor(lh), f = lh - lo, hi = Math.min(10, lo + 1); return [0, 1, 2].map((k) => 255 * (lc[lo * 3 + k] + (lc[hi * 3 + k] - lc[lo * 3 + k]) * f)); };
     const out = { ramp: 0, heights: [], match: 0, rows: [], whole: colourAt(0).concat(colourAt(1)) };
     for (let i = 0; i < T.count; i++) {
       const q0 = Math.floor(T.level[i] / 256), q1 = T.level[i] - q0 * 256;
       if (q0 === q1) continue;
-      const h = (q0 + q1) / 2 / 32 - 4;
+      const h = (q0 + q1) / 2 / 16 - 8; // map/levelCode.ts (T-3691)
       const x = (T.seg[i * 4] + T.seg[i * 4 + 2]) / 2, y = (T.seg[i * 4 + 1] + T.seg[i * 4 + 3]) / 2;
       const p = map.project(geo.toLngLat(x, y));
       const px = Math.round(p.x + rect.left), py = Math.round(p.y + rect.top);

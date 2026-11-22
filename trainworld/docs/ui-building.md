@@ -93,7 +93,8 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   are `levelTip` in `ui/trackPrice.ts`; the price's chip hover in the track bar ends with the same
   upkeep line). The Money tab's Upkeep hover gives a viaduct's dollars a km a day and the other levels
   as these multiples, and so do the blueprint's and the track inspector's upkeep hovers (`upkeepLines`,
-  `upkeepRule`); totals stay in dollars. Shift+1 to Shift+7 pick the drawing level from
+  `upkeepRule`); totals stay in dollars. Shift+1 to Shift+7 pick the drawing level (+3 to -3; the outer levels
+  -5, -4, +4 and +5 have no key, T-3691) from
   any tab, by key code, 4 being 0 [T-1701, T-1834], except that while the selection bar shows a blueprint pick
   with its level buttons they put the pick at that level, as the buttons do, and leave the drawing level alone [T-2285]; every segment's open-ground end takes the level
   picked (`Tools.freeLevel`). Then the **ramp switch** (track humping over a line seen side on; hover
@@ -143,7 +144,7 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   button (showing the target max speed) opens both, one labelled stepper each.
   There is no crossover tool, and the game adds none: the player draws crossing track [T-733, T-1688,
   [track-and-service.md](track-and-service.md) 6.1]. Everything the player reads says level for the
-  track's seven steps, never elevation ("Level", "Level +1", "Levels go from −3 to +3."; "ground
+  track's steps, never elevation ("Level", "Level +1", "Levels go from −5 to +5."; "ground
   level" is one of them) [T-2226, reversing T-526].
 - **The station bar**, one row: first what the tool places [T-3999], four icon buttons with their names as hovers,
   **Train station** (the default), **Tram stop**, **BRT station** and **Port**, remembered per browser (`build.stationKind`);

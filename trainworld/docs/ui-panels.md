@@ -591,7 +591,7 @@ with Ctrl, Meta or Alt held]. Each button's or tab's hover shows its key.
 | Key | Does | From |
 |---|---|---|
 | 1, 2, 3, 4 | tool: draw track, place stations, delete, select; opens Build (`TOOLS`) | any tab |
-| Shift+1 to Shift+7 | draw at elevation +3 down to -3 (Shift+4 is ground level); by key code, digit row only; with a blueprint pick in the selection bar, put the pick at that level instead [T-2285] | any tab |
+| Shift+1 to Shift+7 | draw at elevation +3 down to -3 (Shift+4 is ground level; -5, -4, +4 and +5 have no key, T-3691); by key code, digit row only; with a blueprint pick in the selection bar, put the pick at that level instead [T-2285] | any tab |
 | B, L, A, F, Y | open the Build, Lines, Stations, Finances or Cities tab (`TAB_KEYS`; a half-drawn route stays) | any tab |
 | U, O | start a new bus line, a new ferry line (`BUS_KEY`, `FERRY_KEY`) | any tab |
 | M | swap the map for the network diagram, and back (`DIAGRAM_KEY`, `diagram/view.ts`) | any tab |
@@ -749,6 +749,9 @@ row "Tutorial" with a Start again button (restarts the [tutorial card](#tutorial
 sits under the mode [T-1822, T-1835]. Then "Name new stations after their complex" [T-3759], off for a new player
 (on for one who had settings stored before T-3814) and remembered in the browser, shown before a game is loaded too ([ui-inspectors.md](ui-inspectors.md) "Renaming"). Last in the section, "Buses obey one-way streets" [T-3480; moved here from Show, T-3579], off by default and remembered
 in the browser: a bus route runs a one-way street only its way, with arrows on those streets in the bus tool. It shows before a game is loaded too.
+Then "Use levels −5 to +5" [T-3691], off by default and remembered in the browser: on, the level buttons (and Show
+levels) list -5 to +5 and the game's own ramps and flyovers may go there; off, -3 to +3, the drawing level brought
+back within them ([track-and-service.md](track-and-service.md) "Levels").
 
 ## Finances tab (id `money`)
 

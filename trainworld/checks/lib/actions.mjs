@@ -93,7 +93,7 @@ export function actions(d) {
 
     /**
      * Pick a build tool (track, station, delete, select) in the Build tab and set its bar's options, each
-     * pressed only when it differs: track `type` (regular, hsr, tram), `tracks` (1, 2, 4), `level` (-3..3),
+     * pressed only when it differs: track `type` (regular, hsr, tram), `tracks` (1, 2, 4), `level` (-3..3; -5..5 with Settings' Use levels −5 to +5 ticked),
      * `snap` ({ streets, real, roads, beside }: true or false each), `keepPlacing`, `ramp`; station `oneTrack`.
      */
     async tool(name, opts = {}) {

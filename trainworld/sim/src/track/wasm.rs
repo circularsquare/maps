@@ -174,6 +174,9 @@ pub struct TrackApi {
     load_level: u32,
     /// T-3759: new stations start bound to their complex's name (the game's setting, sent by the app).
     bind_new: bool,
+    /// T-3691: the highest level up or down the game's own tools go to (a ramp over track, a flyover):
+    /// `BASE_REACH`, or `MAX_LEVEL` while the app's setting for levels -5 to +5 is on.
+    pub(super) level_reach: i8,
     /// T-3759: the last load was a save from before stations could be unbound (`take_old_names`).
     old_names: bool,
 }
@@ -453,6 +456,7 @@ impl TrackApi {
             run_factor: vec![],
             load_level: save::LEVEL,
             bind_new: true,
+            level_reach: BASE_REACH,
             old_names: false,
         }
     }
@@ -776,6 +780,11 @@ impl TrackApi {
     /// saved before 0.4 keeps the way its single track ran then (`Network::pin_station_runs`). Taken by that load.
     pub fn set_load_level(&mut self, level: u32) {
         self.load_level = level;
+    }
+
+    /// T-3691: the app's setting for levels -5 to +5: on, the game's own tools may go to them too.
+    pub fn set_level_reach(&mut self, all: bool) {
+        self.level_reach = if all { MAX_LEVEL } else { BASE_REACH };
     }
 
     /// Replace the network with a saved one. False if the bytes are not a save.

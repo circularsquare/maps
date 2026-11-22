@@ -606,7 +606,7 @@ pub fn terrain_surcharge(level: i8, class: u8) -> f64 {
 }
 
 /// Upkeep rate a route-km of double track, real US$, for an edge whose levels run from `lo` to `hi`:
-/// the dearest structure in that range (bored -2 and -3, then cut and cover -1, then viaduct, then
+/// the dearest structure in that range (bored -2 to -5, then cut and cover -1, then viaduct, then
 /// ground) (T-1931).
 pub fn track_upkeep_km(lo: i32, hi: i32) -> f64 {
     if lo <= -2 { UPKEEP_BORED_KM } else if lo == -1 { UPKEEP_CUT_KM } else if hi > 0 { UPKEEP_VIADUCT_KM } else { UPKEEP_GROUND_KM }
@@ -618,13 +618,13 @@ pub fn station_cost_k(kind: TrackKind, level: i8, platform: u16, tracks: u8, wet
     match kind.spec().station_flat {
         None => station_cost(level, platform, tracks, wet),
         Some(flat) => {
-            let at = |l: i8| STATION_FIXED_200 + STATION_LEVEL_200[(l.clamp(MIN_LEVEL, MAX_LEVEL) + 3) as usize];
+            let at = |l: i8| STATION_FIXED_200 + STATION_LEVEL_200[level_ix(l)];
             flat * at(level) / at(0) * if wet { WATER_COST } else { 1.0 }
         }
     }
 }
 
-/// Upkeep rate of a station at a level, real US$ a day (T-2619): underground (-1 to -3) or not.
+/// Upkeep rate of a station at a level, real US$ a day (T-2619): underground (-1 to -5) or not.
 pub fn station_upkeep(level: i8) -> f64 {
     if level < 0 { UPKEEP_STATION_UNDER } else { UPKEEP_STATION }
 }
@@ -694,7 +694,7 @@ pub fn track_cost_parts_t(len: f64, vert: &[[f64; 2]], water: &[[f64; 2]], terra
         let wet = water.iter().any(|s| m >= s[0] && m < s[1]);
         // over water the water's surcharge stands for the crossing; the ground's class adds nothing
         let class = if wet { 0 } else { terrain.iter().find(|s| m >= s[0] && m < s[1]).map_or(0, |s| s[2] as u8) };
-        let dear = |l: i8| spec.level_mult[(l.clamp(MIN_LEVEL, MAX_LEVEL) + 3) as usize] + terrain_surcharge(l, class) * spec.terrain_mult;
+        let dear = |l: i8| spec.level_mult[level_ix(l)] + terrain_surcharge(l, class) * spec.terrain_mult;
         let i = vert.partition_point(|p| p[0] <= m).clamp(1, vert.len().max(2) - 1);
         let (level, ramp) = if vert.len() < 2 {
             (level_of(vert.first().map_or(0.0, |p| p[1])), false)
@@ -711,21 +711,21 @@ pub fn track_cost_parts_t(len: f64, vert: &[[f64; 2]], water: &[[f64; 2]], terra
 /// Station cost, US$M: the 200 m price for its level (a fixed part and a part by level) scaled by
 /// `0.4 + 0.6 x length / 200`.
 pub fn station_cost(level: i8, platform: u16, tracks: u8, wet: bool) -> f64 {
-    let base = STATION_FIXED_200 + STATION_LEVEL_200[(level.clamp(MIN_LEVEL, MAX_LEVEL) + 3) as usize];
+    let base = STATION_FIXED_200 + STATION_LEVEL_200[level_ix(level)];
     base * (0.4 + 0.6 * platform as f64 / 200.0)
         * if tracks == 1 { SINGLE_TRACK_STATION } else { 1.0 }
         * if wet { WATER_COST } else { 1.0 }
 }
 
 /// Junction switches: 0.25 km of track at its level; a flying junction adds 0.6 km one level away
-/// from the ground (toward it at +3 and -3).
+/// from the ground (toward it from +3 and -3 out, T-3691: as before levels -5 to +5 came).
 pub fn junction_cost(level: i8, flying: bool, wet: bool) -> f64 {
     let w = if wet { WATER_COST } else { 1.0 };
     let mut c = JUNCTION_KM * BASE_COST_PER_KM * level_mult(level);
     if flying {
         let away = match level {
-            MAX_LEVEL => MAX_LEVEL - 1,
-            MIN_LEVEL => MIN_LEVEL + 1,
+            l if l >= BASE_REACH => l - 1,
+            l if l <= -BASE_REACH => l + 1,
             l if l >= 0 => l + 1,
             l => l - 1,
         };
@@ -739,7 +739,7 @@ pub fn crossover_cost(level: i8, wet: bool, kind: TrackKind) -> f64 {
     if kind.spec().family == 0 {
         return junction_cost(level, false, wet);
     }
-    JUNCTION_KM * BASE_COST_PER_KM * kind.spec().level_mult[(level.clamp(MIN_LEVEL, MAX_LEVEL) + 3) as usize] * if wet { WATER_COST } else { 1.0 }
+    JUNCTION_KM * BASE_COST_PER_KM * kind.spec().level_mult[level_ix(level)] * if wet { WATER_COST } else { 1.0 }
 }
 
 /// A flat crossing: 0.1 km of track at its level.
@@ -796,8 +796,8 @@ mod tests {
         // Ramp +1 -> -1 is priced at the dearer end level (both 1.0), not at 0.
         let r2 = [[0.0, 8.0], [400.0, -8.0]];
         assert!((track_cost(400.0, &r2, &[], 2, TrackKind::Regular) - 30.0).abs() < 1e-9);
-        // every level's price for 1 km, double track (T-1928)
-        for (l, want) in [(-3, 150.0), (-2, 120.0), (-1, 75.0), (0, 37.5), (1, 75.0), (2, 112.5), (3, 150.0)] {
+        // every level's price for 1 km, double track (T-1928, T-3691)
+        for (l, want) in [(-5, 210.0), (-4, 180.0), (-3, 150.0), (-2, 120.0), (-1, 75.0), (0, 37.5), (1, 75.0), (2, 112.5), (3, 150.0), (4, 187.5), (5, 225.0)] {
             let v = [[0.0, l as f64 * 8.0], [1000.0, l as f64 * 8.0]];
             assert!((track_cost(1000.0, &v, &[], 2, TrackKind::Regular) - want).abs() < 1e-9, "level {l}");
         }

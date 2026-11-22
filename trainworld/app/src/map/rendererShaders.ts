@@ -8,6 +8,8 @@ import { PSI_PER_UNIT } from "./geo";
 import { BAND_M_RANGE, BAND_RANGE, BAND_SHARE } from "./lineBands";
 import { PROJECT_GLSL } from "./gl";
 import { LEVEL_FADE, LEVEL_SHOWN_GLSL } from "./visibility";
+import { LEVEL_OF_GLSL } from "./levelCode";
+import { LEVEL_MAX } from "../game/types";
 import { TURNBACK_M } from "./terminalBays";
 import { ONE_BULGE_K, ONE_BUMP, ONE_END, PASS_LEAD_M, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_PASSING, ST_ROOM, ST_SINGLE, ST_TERMINAL, ST_TRAM, TRAM_BOX, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
 import { PROFILES_PER_LINE, PROFILES_PER_RUN } from "./profiles";
@@ -121,7 +123,7 @@ uniform int u_by_speed;
 uniform int u_by_profit;      // T-2420: coloured by u_profit, per edge id (TEX_W wide), u_profit_n of them
 uniform highp sampler2D u_profit;
 uniform int u_profit_n;
-uniform vec3 u_level_colours[7];
+uniform vec3 u_level_colours[${2 * LEVEL_MAX + 1}];   // T-3691: from +5 down to -5
 uniform vec3 u_track;
 uniform vec3 u_bad;
 uniform vec3 u_sel;
@@ -148,7 +150,7 @@ uniform float u_band;        // T-1799: how far lines sharing track are drawn si
 uniform int u_band_traffic;  // 1: the Traffic view's bands, each its riders' width (a_wmul.yz)
 uniform float u_band_gap;    // T-2126: px of casing between bands side by side
 uniform float u_band_m;     // T-2132: px a metre of ground is drawn, for a band's metres to its ribbon's middle
-uniform int u_level_hide;   // T-3420: the levels not drawn, a bit each from level -3; a line not drawn has its colour's alpha 0
+uniform int u_level_hide;   // T-3420: the levels not drawn, a bit each from level -5; a line not drawn has its colour's alpha 0
 in vec4 a_seg;
 in uint a_colour;
 in uint a_edge;
@@ -198,8 +200,8 @@ void main() {
   float shown0 = 1.0, shown1 = 1.0;
   if (u_level_hide != 0 && u_kind != 2) {
     float hq = floor(a_level / 256.0);
-    shown0 = levelShown(hq / 32.0 - 4.0);
-    shown1 = levelShown((a_level - hq * 256.0) / 32.0 - 4.0);
+    shown0 = levelShown(${LEVEL_OF_GLSL("hq")});
+    shown1 = levelShown(${LEVEL_OF_GLSL("(a_level - hq * 256.0)")});
   }
   bool sel = (u_kind == 1 && selectedLine(int(a_colour))) || (u_kind == 0 && int(a_edge) == u_sel_edge);
   bool blueprint = (flags & 1) != 0;
@@ -358,11 +360,11 @@ void main() {
   // that do not run (faded) stay see-through.
   bool bp = blueprint && !placement;
   v_alpha = (!placement && !bp && (flags & 2) != 0 ? 0.55 : 1.0) * faint * (u_kind == 1 && !sel ? u_dim : 1.0) * (along < 0.5 ? shown0 : shown1);
-  // the height at this end (levelCode in network.ts), its colour blended between the whole levels either side
+  // the height at this end (map/levelCode.ts), its colour blended between the whole levels either side
   float lq0 = floor(a_level / 256.0);
-  float lh = clamp(3.0 - ((along < 0.5 ? lq0 : a_level - lq0 * 256.0) / 32.0 - 4.0), 0.0, 6.0);
+  float lh = clamp(${LEVEL_MAX.toFixed(1)} - ${LEVEL_OF_GLSL("(along < 0.5 ? lq0 : a_level - lq0 * 256.0)")}, 0.0, ${(2 * LEVEL_MAX).toFixed(1)});
   int lo = int(floor(lh));
-  vec3 lc = mix(u_level_colours[lo], u_level_colours[min(lo + 1, 6)], lh - float(lo));
+  vec3 lc = mix(u_level_colours[lo], u_level_colours[min(lo + 1, ${2 * LEVEL_MAX})], lh - float(lo));
   bool bpMid = false;
   if (ghost && u_ghost_layer < 2) v_color = u_ghost_layer == 0 ? u_ghost_rgb : u_bp_rail;
   // T-1152: a weaker edge towards the casing's colour, not see-through, which would bead at the joints

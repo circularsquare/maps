@@ -13,7 +13,7 @@ import { buildMode, type BuildKind } from "../game/buildMode";
 import { BASE_M_PER_KM, trackMult } from "../ui/trackPrice";
 import { TERRAIN_COLOURS, TERRAIN_NAMES, TERRAIN_SURCHARGES, WATER_SURCHARGE } from "../game/terrain";
 import { guideVerbose, highSpeed, trackType, type TrackType } from "../game/ui";
-import type { Level, LineInput } from "../game/types";
+import { LEVEL_MAX, type Level, type LineInput } from "../game/types";
 import type { PreviewAnswer } from "../workers/clockClient";
 import { onScreen, placeAt } from "./screenPlace";
 
@@ -71,7 +71,7 @@ export function elevationFact(level: number, ...also: number[]): HTMLSpanElement
   s.className = "tag-fact";
   s.append(icon(ELEVATION_PATH, t("trackTagRows.level")));
   for (const v of [level, ...also]) {
-    const l = Math.max(-3, Math.min(3, Math.round(v))) as Level;
+    const l = Math.max(-LEVEL_MAX, Math.min(LEVEL_MAX, Math.round(v))) as Level;
     s.append(chip(levelLabel(l), LEVEL_COLOURS[l]));
   }
   return s;

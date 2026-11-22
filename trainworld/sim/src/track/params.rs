@@ -64,8 +64,19 @@ pub const END_GAP_M: f64 = 4.0;
 
 // ---- levels (SPEC 6.1) ----
 
-pub const MIN_LEVEL: i8 = -3;
-pub const MAX_LEVEL: i8 = 3;
+/// T-3691: -5 to +5; the app offers the outer two each side only with its setting on (`TrackApi::level_reach`).
+pub const MIN_LEVEL: i8 = -5;
+pub const MAX_LEVEL: i8 = 5;
+/// How many levels there are, the length of every table by level (`level_ix`).
+pub const LEVELS: usize = (MAX_LEVEL - MIN_LEVEL + 1) as usize;
+/// The highest level up or down the game's own tools (a ramp over track, a flyover) go to while the app's
+/// setting for the outer levels is off (`TrackApi::set_level_reach`).
+pub const BASE_REACH: i8 = 3;
+/// A level's index in a table by level, from `MIN_LEVEL`.
+pub const fn level_ix(level: i8) -> usize {
+    let l = if level < MIN_LEVEL { MIN_LEVEL } else if level > MAX_LEVEL { MAX_LEVEL } else { level };
+    (l - MIN_LEVEL) as usize
+}
 /// Height between levels, m.
 pub const LEVEL_H: f64 = 8.0;
 pub const MAX_GRADE: f64 = 0.04;
@@ -117,8 +128,8 @@ pub const TRAM_BRAKE: f64 = 0.9;
 /// Anita 2026-11-02, notes/T-1897.md): ground is 0.5 of it (US$37.5M; T-2017), bored tunnels 1.6 and 2.0, a
 /// bored tunnel near cheap-country metros (Korea, Spain: about $100-150M a tunnelled km with stations).
 pub const BASE_COST_PER_KM: f64 = 75.0;
-/// Multiplier per level, index `level + 3` (-3 .. +3): up and down mirror each other.
-pub const LEVEL_MULT: [f64; 7] = [2.0, 1.6, 1.0, 0.5, 1.0, 1.5, 2.0];
+/// Multiplier per level, index `level_ix` (-5 .. +5): 0.5 a level up from +1, 0.4 a level down from -2 (T-3691).
+pub const LEVEL_MULT: [f64; LEVELS] = [2.8, 2.4, 2.0, 1.6, 1.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0];
 pub const SINGLE_TRACK_COST: f64 = 0.6;
 /// High-speed track's price over double track at the same level (T-817, notes/T-817.md).
 pub const HSR_COST: f64 = 1.5;
@@ -134,10 +145,10 @@ pub const SINGLE_ROW_OFFSET: u8 = 3;
 pub const BUSWAY_ROW: u8 = 9;
 pub const WATER_COST: f64 = 2.0;
 /// 200 m station with two platform tracks: the part every station has wherever it is (platforms,
-/// halls, systems), plus its structure's part by level, index `level + 3`: 50 + 25 a level down,
+/// halls, systems), plus its structure's part by level, index `level_ix`: 50 + 25 a level down,
 /// 25 + 15 a level up. Ground to -2 is 75 to 150, half, where track is 0.45 (T-1267).
 pub const STATION_FIXED_200: f64 = 50.0;
-pub const STATION_LEVEL_200: [f64; 7] = [125.0, 100.0, 75.0, 25.0, 40.0, 55.0, 70.0];
+pub const STATION_LEVEL_200: [f64; LEVELS] = [175.0, 150.0, 125.0, 100.0, 75.0, 25.0, 40.0, 55.0, 70.0, 85.0, 100.0];
 pub const SINGLE_TRACK_STATION: f64 = 0.7;
 pub const JUNCTION_KM: f64 = 0.25;
 pub const FLYOVER_KM: f64 = 0.6;
@@ -157,7 +168,7 @@ pub const WATER_SURCHARGE: f64 = 2.5;
 /// The most unbroken water a viaduct or a cut and cover tunnel may cross, m (T-1930): Hangzhou Bay's
 /// rail bridge is 29 km. Bored tunnels have no limit.
 pub const WATER_SPAN_MAX: f64 = 30_000.0;
-/// The lowest level the terrain surcharge applies to: bored tunnels (-2, -3) cost the same anywhere.
+/// The lowest level the terrain surcharge applies to: bored tunnels (-2 to -5) cost the same anywhere.
 pub const TERRAIN_MIN_LEVEL: i8 = -1;
 /// Terrain sampling step along track, m: under a quarter of the class grid's ~115 m cell (T-1854).
 pub const TERRAIN_STEP: f64 = 25.0;
@@ -192,10 +203,10 @@ pub const HS_RUN_COST_CAR_KM: f64 = 3.0;
 /// Upkeep a day, real US$ (US$35k, 50k, 100k, 130k, 50k and 200k a game day at `ECONOMY`), charged
 /// whether trains run or not (T-867, notes/T-867.md): per route-km of constructed double track,
 /// times `track_factor` (so quad track, two pairs, pays twice), and per constructed station.
-/// Track pays by structure (T-1931, Anita 2026-11-02): ground, viaduct (+1 to +3), cut and cover
-/// (-1), bored tunnel (-2, -3); an edge pays the dearest it touches (`cost::track_upkeep_km`). A
+/// Track pays by structure (T-1931, Anita 2026-11-02): ground, viaduct (+1 to +5), cut and cover
+/// (-1), bored tunnel (-2 to -5); an edge pays the dearest it touches (`cost::track_upkeep_km`). A
 /// station pays `UPKEEP_STATION` at grade or above and `UPKEEP_STATION_UNDER` below ground, -1 to
-/// -3, where its construction price takes the dearer per-level step (`cost::station_upkeep`).
+/// -5, where its construction price takes the dearer per-level step (`cost::station_upkeep`).
 /// Anita's figures (T-2619, 2026-11-06; research/upkeep-france.md).
 pub const UPKEEP_GROUND_KM: f64 = 350.0;
 pub const UPKEEP_VIADUCT_KM: f64 = 500.0;
@@ -266,7 +277,7 @@ pub const LARGE_RUN_COST_BOAT_KM: f64 = 75.0;
 pub const BOAT_CRUSH: f64 = 2.0 * super::boarding::CRUSH_PER_CAR;
 
 pub fn level_mult(level: i8) -> f64 {
-    LEVEL_MULT[(level.clamp(MIN_LEVEL, MAX_LEVEL) + 3) as usize]
+    LEVEL_MULT[level_ix(level)]
 }
 
 // ---- track kinds (T-2921 section 5, T-2925) ----
@@ -327,8 +338,8 @@ pub struct TrackSpec {
     pub family: u8,
     pub v_cap_kmh: f64,
     pub min_radius: f64,
-    /// Price multiplier per level, index `level + 3`, in the units of `LEVEL_MULT`.
-    pub level_mult: [f64; 7],
+    /// Price multiplier per level, index `level_ix`, in the units of `LEVEL_MULT`.
+    pub level_mult: [f64; LEVELS],
     /// What terrain (hills, mountains) and what water add to a level's multiplier are scaled by.
     pub terrain_mult: f64,
     pub water_mult: f64,
@@ -353,8 +364,18 @@ pub struct TrackSpec {
     pub car: CarSpec,
 }
 
-const fn scaled(m: [f64; 7], k: f64) -> [f64; 7] {
-    [m[0] * k, m[1] * k, m[2] * k, m[3] * k, m[4] * k, m[5] * k, m[6] * k]
+/// Tram track's multipliers by level: rail's less 0.4 off the ground (T-2926), on streets 0.1 at ground (T-2927).
+const TRAM_MULT: [f64; LEVELS] = [2.4, 2.0, 1.6, 1.2, 0.6, 0.5, 0.6, 1.1, 1.6, 2.1, 2.6];
+const STREET_TRAM_MULT: [f64; LEVELS] = [2.4, 2.0, 1.6, 1.2, 0.6, 0.1, 0.6, 1.1, 1.6, 2.1, 2.6];
+
+const fn scaled(m: [f64; LEVELS], k: f64) -> [f64; LEVELS] {
+    let mut out = m;
+    let mut i = 0;
+    while i < LEVELS {
+        out[i] = m[i] * k;
+        i += 1;
+    }
+    out
 }
 
 pub static TRACK_SPECS: [TrackSpec; TRACK_KINDS] = [
@@ -404,7 +425,7 @@ pub static TRACK_SPECS: [TrackSpec; TRACK_KINDS] = [
         family: 1,
         v_cap_kmh: 60.0,
         min_radius: TRAM_MIN_RADIUS,
-        level_mult: [1.6, 1.2, 0.6, 0.1, 0.6, 1.1, 1.6],
+        level_mult: STREET_TRAM_MULT,
         // T-2928: half the water street tram track pays (Anita, 2026-11-09)
         terrain_mult: TRAM_TERRAIN,
         water_mult: 0.5,
@@ -427,7 +448,7 @@ pub static TRACK_SPECS: [TrackSpec; TRACK_KINDS] = [
         family: 1,
         v_cap_kmh: TRAM_V_CAP_KMH,
         min_radius: TRAM_MIN_RADIUS,
-        level_mult: [1.6, 1.2, 0.6, 0.5, 0.6, 1.1, 1.6],
+        level_mult: TRAM_MULT,
         terrain_mult: TRAM_TERRAIN,
         water_mult: 1.0,
         price_scale: 1.0,
@@ -450,7 +471,7 @@ pub static TRACK_SPECS: [TrackSpec; TRACK_KINDS] = [
         family: 2,
         v_cap_kmh: BUSWAY_KMH,
         min_radius: BUSWAY_MIN_RADIUS,
-        level_mult: scaled([1.6, 1.2, 0.6, 0.5, 0.6, 1.1, 1.6], BUSWAY_COST),
+        level_mult: scaled(TRAM_MULT, BUSWAY_COST),
         terrain_mult: TRAM_TERRAIN,
         water_mult: 1.0,
         price_scale: 1.0,
@@ -756,7 +777,7 @@ mod kind_tests {
     fn regular_and_high_speed_rows_are_the_old_constants() {
         let (r, h) = (TrackKind::Regular.spec(), TrackKind::HighSpeed.spec());
         assert_eq!(r.level_mult, LEVEL_MULT);
-        for i in 0..7 {
+        for i in 0..LEVELS {
             assert_eq!(h.level_mult[i], LEVEL_MULT[i] * HSR_COST);
         }
         assert_eq!((TrackKind::Regular.v_cap(), TrackKind::HighSpeed.v_cap()), (V_TOP, V_HSR));
@@ -771,8 +792,9 @@ mod kind_tests {
     #[test]
     fn tram_rows_hold_annitas_prices() {
         let (s, t) = (TrackKind::StreetTram.spec(), TrackKind::Tram.spec());
-        assert_eq!(s.level_mult, [1.6, 1.2, 0.6, 0.1, 0.6, 1.1, 1.6]);
-        assert_eq!(t.level_mult, [1.6, 1.2, 0.6, 0.5, 0.6, 1.1, 1.6]);
+        // the old -3 .. +3 prices, then T-3691: the same 0.4 under rail off the ground at -5, -4, +4 and +5
+        assert_eq!(s.level_mult, [2.4, 2.0, 1.6, 1.2, 0.6, 0.1, 0.6, 1.1, 1.6, 2.1, 2.6]);
+        assert_eq!(t.level_mult, [2.4, 2.0, 1.6, 1.2, 0.6, 0.5, 0.6, 1.1, 1.6, 2.1, 2.6]);
         assert_eq!((s.upkeep, t.upkeep), (0.6, 1.0));
         assert_eq!((s.v_cap_kmh, t.v_cap_kmh), (60.0, 75.0));
         assert!(!s.road_crossings && !t.road_crossings);
@@ -796,7 +818,7 @@ mod kind_tests {
         assert!((track_cost(1000.0, &flat, &[], 2, TrackKind::Regular) - 37.5).abs() < 1e-9);
         // T-3378: a busway, two thirds of off-road tram track: US$25M a km at ground, 30 a level up
         assert!((track_cost(1000.0, &flat, &[], 2, TrackKind::Busway) - 25.0).abs() < 1e-9);
-        assert!((TrackKind::Busway.spec().level_mult[4] * BASE_COST_PER_KM - 30.0).abs() < 1e-9);
+        assert!((TrackKind::Busway.spec().level_mult[level_ix(1)] * BASE_COST_PER_KM - 30.0).abs() < 1e-9);
         assert!(TrackKind::Busway.is_busway() && TrackKind::Busway.spec().upkeep == TrackKind::Tram.spec().upkeep);
         // T-2928: over water street tram track pays half water's 2.5, off-street tram track all of it
         let wet = [[0.0, 1000.0]];

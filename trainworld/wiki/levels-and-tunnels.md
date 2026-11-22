@@ -6,19 +6,25 @@ Double track costs this much a km, in US$ millions:
 
 | Level | Price a km |
 |---|---|
-| Up {{sim/src/track/params.rs:MAX_LEVEL|0}} | {{sim/src/track/params.rs:BASE_COST_PER_KM*LEVEL_MULT[6]|1}} |
-| Up {{sim/src/track/params.rs:MAX_LEVEL-1|0}} | {{sim/src/track/params.rs:BASE_COST_PER_KM*LEVEL_MULT[5]|1}} |
-| Viaduct, up {{sim/src/track/params.rs:MAX_LEVEL-2|0}} | {{sim/src/track/params.rs:BASE_COST_PER_KM*LEVEL_MULT[4]|1}} |
-| Ground | {{sim/src/track/params.rs:BASE_COST_PER_KM*LEVEL_MULT[3]|1}} |
-| Cut and cover, down {{sim/src/track/params.rs:MAX_LEVEL-2|0}} | {{sim/src/track/params.rs:BASE_COST_PER_KM*LEVEL_MULT[2]|1}} |
-| Bored tunnel, down {{sim/src/track/params.rs:MAX_LEVEL-1|0}} | {{sim/src/track/params.rs:BASE_COST_PER_KM*LEVEL_MULT[1]|1}} |
-| Deep tunnel, down {{sim/src/track/params.rs:MAX_LEVEL|0}} | {{sim/src/track/params.rs:BASE_COST_PER_KM*LEVEL_MULT[0]|1}} |
+| Up {{sim/src/track/params.rs:MAX_LEVEL|0}} | {{sim/src/track/params.rs:BASE_COST_PER_KM*LEVEL_MULT[10]|1}} |
+| Up {{sim/src/track/params.rs:MAX_LEVEL-1|0}} | {{sim/src/track/params.rs:BASE_COST_PER_KM*LEVEL_MULT[9]|1}} |
+| Up {{sim/src/track/params.rs:BASE_REACH|0}} | {{sim/src/track/params.rs:BASE_COST_PER_KM*LEVEL_MULT[8]|1}} |
+| Up {{sim/src/track/params.rs:BASE_REACH-1|0}} | {{sim/src/track/params.rs:BASE_COST_PER_KM*LEVEL_MULT[7]|1}} |
+| Viaduct, up {{sim/src/track/params.rs:BASE_REACH-2|0}} | {{sim/src/track/params.rs:BASE_COST_PER_KM*LEVEL_MULT[6]|1}} |
+| Ground | {{sim/src/track/params.rs:BASE_COST_PER_KM*LEVEL_MULT[5]|1}} |
+| Cut and cover, down {{sim/src/track/params.rs:BASE_REACH-2|0}} | {{sim/src/track/params.rs:BASE_COST_PER_KM*LEVEL_MULT[4]|1}} |
+| Bored tunnel, down {{sim/src/track/params.rs:BASE_REACH-1|0}} | {{sim/src/track/params.rs:BASE_COST_PER_KM*LEVEL_MULT[3]|1}} |
+| Deep tunnel, down {{sim/src/track/params.rs:BASE_REACH|0}} | {{sim/src/track/params.rs:BASE_COST_PER_KM*LEVEL_MULT[2]|1}} |
+| Down {{sim/src/track/params.rs:MAX_LEVEL-1|0}} | {{sim/src/track/params.rs:BASE_COST_PER_KM*LEVEL_MULT[1]|1}} |
+| Down {{sim/src/track/params.rs:MAX_LEVEL|0}} | {{sim/src/track/params.rs:BASE_COST_PER_KM*LEVEL_MULT[0]|1}} |
+
+The level buttons go from {{sim/src/track/params.rs:BASE_REACH|0}} up to {{sim/src/track/params.rs:BASE_REACH|0}} down. Tick **Use levels −{{sim/src/track/params.rs:MAX_LEVEL|0}} to +{{sim/src/track/params.rs:MAX_LEVEL|0}}** in Settings and you get two more each way. Track already built further up or down works the same with it off.
 
 Each stretch of an edge costs its length, times the base price a km, times its level's multiplier plus whatever the ground or water adds, times a factor for the kind of track. Long edges are cut into stretches wherever any of those change.
 
 High-speed track is {{sim/src/track/params.rs:HSR_COST}} times that. Four tracks are two lots of double, and regular, high-speed and tram track can all have four. Single track costs {{sim/src/track/params.rs:SINGLE_TRACK_COST}} of double for every type.
 
-**Ground isn't always cheap.** Ground-level track through a city has to knock things down, so it adds US${{sim/src/track/params.rs:ROAD_CROSSING_COST|0}}M for every road it crosses, more for a motorway. A viaduct or a tunnel goes past all of them, so past about {{sim/src/track/params.rs:BASE_COST_PER_KM*(LEVEL_MULT[4]-LEVEL_MULT[3])/ROAD_CROSSING_COST|1}} roads a km a viaduct is cheaper than the ground. Out in the country there's hardly a road to cross and the ground stays cheapest.
+**Ground isn't always cheap.** Ground-level track through a city has to knock things down, so it adds US${{sim/src/track/params.rs:ROAD_CROSSING_COST|0}}M for every road it crosses, more for a motorway. A viaduct or a tunnel goes past all of them, so past about {{sim/src/track/params.rs:BASE_COST_PER_KM*(LEVEL_MULT[6]-LEVEL_MULT[5])/ROAD_CROSSING_COST|1}} roads a km a viaduct is cheaper than the ground. Out in the country there's hardly a road to cross and the ground stays cheapest.
 
 **Ramps.** Going up or down a level takes a ramp, and the ramp costs as much as the dearer of its two levels. At a target max speed of {{sim/src/track/params.rs:RAMP_PER_LEVEL*RAMP_KMH_PER_M|0}} km/h a ramp is {{sim/src/track/params.rs:RAMP_PER_LEVEL|0}} m a level. A higher target makes it longer where there is room, and where there isn't it can be as short as {{sim/src/track/params.rs:RAMP_FLOOR|0}} m. A short ramp is steep and slows trains, like a tight bend ([[train-speed]]).
 

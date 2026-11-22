@@ -74,12 +74,12 @@ function rowName(r: BlueprintItem) {
 // A display copy of the price list (sim/src/track/params.rs and cost.rs own the real one), so a row's
 // hover can show its price as the sum it is.
 const BASE_M_PER_KM = 75;
-const MULT: Record<Level, number> = { 3: 2.0, 2: 1.5, 1: 1.0, 0: 0.5, [-1]: 1.0, [-2]: 1.6, [-3]: 2.0 };
-const STATION_M: Record<Level, number> = { 3: 70, 2: 55, 1: 40, 0: 25, [-1]: 75, [-2]: 100, [-3]: 125 };
+const MULT: Record<Level, number> = { 5: 3.0, 4: 2.5, 3: 2.0, 2: 1.5, 1: 1.0, 0: 0.5, [-1]: 1.0, [-2]: 1.6, [-3]: 2.0, [-4]: 2.4, [-5]: 2.8 };
+const STATION_M: Record<Level, number> = { 5: 100, 4: 85, 3: 70, 2: 55, 1: 40, 0: 25, [-1]: 75, [-2]: 100, [-3]: 125, [-4]: 150, [-5]: 175 };
 const STATION_FIXED_M = 50;
 const SINGLE_STATION = 0.7, SINGLE_TRACK = 0.6, HSR_TRACK = 1.5, WATER = 2;
 /** the level a flying junction's flyover sits at (sim `junction_cost`) */
-const awayLevel = (l: Level): Level => (l === 3 ? 2 : l === -3 ? -2 : l >= 0 ? l + 1 : l - 1) as Level;
+const awayLevel = (l: Level): Level => (l >= 3 ? l - 1 : l <= -3 ? l + 1 : l >= 0 ? l + 1 : l - 1) as Level;
 const num = (v: number) => tNumber(v, { maximumFractionDigits: 2 });
 const mil = millions;
 /** "3.7 km" */

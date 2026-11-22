@@ -16,8 +16,13 @@ export type LineId = string;
 export type StationId = string;
 export type EdgeId = number;
 export type NodeId = number;
-export type Level = -3 | -2 | -1 | 0 | 1 | 2 | 3;
-export const LEVELS: Level[] = [3, 2, 1, 0, -1, -2, -3];
+export type Level = -5 | -4 | -3 | -2 | -1 | 0 | 1 | 2 | 3 | 4 | 5;
+/** Every level, top first (T-3691: -5 to +5, the sim's `MIN_LEVEL` to `MAX_LEVEL`). */
+export const LEVELS: readonly Level[] = [5, 4, 3, 2, 1, 0, -1, -2, -3, -4, -5];
+export const LEVEL_MAX = 5;
+/** The levels offered while the setting for the outer ones is off (`DisplaySettings.allLevels`), the sim's `BASE_REACH`. */
+export const BASE_LEVELS: readonly Level[] = [3, 2, 1, 0, -1, -2, -3];
+export const BASE_REACH = 3;
 
 /** Scheduling bands (SPEC 6.3): high = the two peaks, medium = midday and evening, low = night. */
 export type Demand = "high" | "medium" | "low";

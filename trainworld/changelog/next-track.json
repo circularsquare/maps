@@ -2,6 +2,13 @@
   "release": "next-track",
   "items": [
     {
+      "text": "added track levels −5 to +5, turned on in settings",
+      "area": "track",
+      "task": "T-3691",
+      "by": "levels",
+      "at": "2026-11-22"
+    },
+    {
       "text": "added a picture of the station's tracks and platforms to the station panel, where platforms are added and removed",
       "area": "track",
       "task": "T-3964",

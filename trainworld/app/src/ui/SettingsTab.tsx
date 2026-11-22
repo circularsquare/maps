@@ -352,6 +352,10 @@ function GameMode() {
       <Check checked={display.value.busOneWay} onChange={(v) => setDisplay("busOneWay", v)}>
         {t("settingsTab.busOneWay")}
       </Check>
+      {/* T-3691: off, the level buttons offer -3 to +3; track already further up or down draws and works either way */}
+      <Check checked={display.value.allLevels} onChange={(v) => setDisplay("allLevels", v)}>
+        {t("settingsTab.allLevels")}
+      </Check>
     </div>
   );
   if (!m) return <><div class="h">{t("settingsTab.game")}</div>{playerChecks}</>;

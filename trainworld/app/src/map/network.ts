@@ -7,6 +7,7 @@
 // each line is resampled every 50 m into `samples`; run 1's offset s is `length - s` on run 0.
 
 import { rgb } from "../game/palette";
+import { levelCode } from "./levelCode";
 import { boatOf } from "../game/boats";
 import { hasUpgrade, UPGRADE } from "../game/upgrades";
 import type { PreviewAnswer } from "../workers/clockClient";
@@ -66,14 +67,7 @@ export const TRAM_MARK = 0.5;
 /** The cars a `lineCars` entry stands for: a bus (below 1) and a boat (below 0) as given, a tram's without its mark. */
 export const carsOf = (raw: number) => (raw >= 1 ? Math.floor(raw) : raw);
 
-/** T-3157: `Strokes.level` packs a segment's heights (m) at its start and end, each in 1/32 levels (8 m) from level -4
- * in 8 bits, as start * 256 + end, exact in a float; the stroke shader blends the level colours along it. */
-export const levelCode = (z0: number, z1: number) => {
-  const q = (z: number) => Math.max(0, Math.min(255, Math.round((z / 8 + 4) * 32)));
-  return q(z0) * 256 + q(z1);
-};
-/** The whole level a packed segment starts at. */
-export const levelAtStart = (code: number) => Math.round(Math.floor(code / 256) / 32 - 4);
+export { levelAtStart, levelCode } from "./levelCode";
 
 export interface Strokes {
   /** per segment: x0, y0, x1, y1 */

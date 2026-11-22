@@ -11,7 +11,7 @@ import { SHADES } from "../../game/shadeTable";
 import { display, shade } from "../../game/ui";
 import { linesByNum, stationsByNum, world } from "../../game/world";
 import { groundAt, groundVersion, GROUND_MAX_Z, loadUnder, zoomFor } from "../../game/groundHeights";
-import type { Level, LineInput } from "../../game/types";
+import { LEVEL_MAX, type Level, type LineInput } from "../../game/types";
 import { useClockQuery } from "../useClockQuery";
 import { Chip } from "../widgets";
 
@@ -103,7 +103,7 @@ function pointAt(p: Profile, at: number): [number, number, number] {
 }
 
 
-const levelOf = (simH: number) => Math.max(-3, Math.min(3, Math.round(simH / SIM_LEVEL_M))) as Level;
+const levelOf = (simH: number) => Math.max(-LEVEL_MAX, Math.min(LEVEL_MAX, Math.round(simH / SIM_LEVEL_M))) as Level;
 const drawnH = (simH: number) => (simH / SIM_LEVEL_M) * PROFILE_LEVEL_M;
 
 /** A height in the player's units, to the metre or foot. */
