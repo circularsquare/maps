@@ -44,10 +44,14 @@ incidents behind the rules here are in `notes/rule-history.md`.
   directly), check it in `ListAgents`, SendMessage it "Please run /takeover trainworld now (Skill takeover, args
   trainworld).", and delete its line from standby.txt once it answers. Otherwise run
   `venv\Scripts\python.exe trainworld/tools/ops/next_orchestrator.py trainworld --advisor fable` (a new Windows
-  Terminal tab running /takeover), day or night. Keep starting agents until then. The rest of the steps (what to finish,
+  Terminal tab running /takeover, in Code Mode: her usual procedure since 11-23), day or night. The same when she
+  asks for a handover: she wants the orchestrator in Windows Terminal, not the VS Code panel. Keep starting agents until then. The rest of the steps (what to finish,
   what to tell her and the new orchestrator, your agents still running) are in the `handoff` skill, "After
   another session takes over".
-- **Never go quiet on her** (she once waited 25 minutes for an answer): anything you run that takes over a
+- **Never go quiet on her** (she once waited 25 minutes for an answer, twice: the second time, 11-23, the orchestrator
+  dug into a full disk itself). You don't investigate: looking into anything (disk use, a bug, a slow load) is an
+  agent's job, emergencies included; you run bookkeeping and landing commands. Her message mid-turn ends the chain:
+  reply, then go on. Anything you run that takes over a
   minute (a landing with a WebAssembly rebuild, smoke, a 8800 rebuild) starts in the background, and you answer her
   message first. The board keeps itself current from the tools: `tasks.py start` writes an agent's start time,
   `snap8800.py` writes the 8800 build id when it swaps, and the takeover sets the orchestrator's name
@@ -56,11 +60,11 @@ incidents behind the rules here are in `notes/rule-history.md`.
   continues. Overnight, while she sleeps, an agent may keep going past that; the orchestrator still cycles.
 - **Supervising**: check long runs (process and `world_run.py status`) at least every couple of hours; ask after any
   agent quiet for about 45 minutes.
-- **Keep 4-12 agents running** (her rule, 11-21: "we basically always want to have 4-12 agents running"), within the
-  ledger's core cap, unless nothing in TASKS can go ahead without her. When an agent reports, start its replacement
-  in the same turn, before replying to anything else. A file collision rules out only the tasks that share files with
-  a running agent; name them, and start something else. Below 4 with startable work is a slip to fix at once, not
-  a judgement call.
+- **Keep 2-8 agents running** (her rule, 11-23, down from 4-12 on 11-21), within the ledger's core cap, unless
+  nothing in TASKS can go ahead without her. When an agent reports, start its replacement in the same turn, before
+  replying to anything else. A file collision rules out only the tasks that share files with a running agent; name
+  them, and start something else. Below 2 with startable work is a slip to fix at once, not a judgement call; above 8
+  is too many.
 - **Cores 0-1 are hers** (her ask, 11-21): at takeover start, in the background,
   `powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/reserve_cores.ps1 -Loop 30`. Every 30 s
   it pins everything under this session's claude.exe to the other cores at below-normal priority, and keeps
@@ -114,7 +118,7 @@ incidents behind the rules here are in `notes/rule-history.md`.
   acknowledged, comments) land in `notes/board-inbox.jsonl`; her scratch pad arrives there as one `pad-send` (all her
   rough thoughts), reported at once: split it, merge duplicates, file the rest (notes/T-3391.md "Scratch pad"). At takeover start the watch with Monitor
   (longest timeout, re-arm): `venv\Scripts\python.exe -u trainworld/board/watch.py --session <your session id>`; it prints a line when a batch is
-  ready (her Send now, or 3 idle minutes), and an `idle:` line hourly (and after an agent report) when fewer than 4 agents run or 4+ cores sit free, naming tasks to start. `watch.py pending` lists them; apply each in TASKS.md / LINES.md (a reorder
+  ready (her Send now, or 3 idle minutes), a `disk:` line (with a chime for Anita) when free space falls under 30 GB, then 10 GB (T-4088), and an `idle:` line hourly (and after an agent report) when fewer than 2 agents run, or fewer than 8 with 4+ cores free, naming tasks to start. `watch.py pending` lists them; apply each in TASKS.md / LINES.md (a reorder
   moves the line in LINES.md: that order is the area's queue), then `watch.py handled <ids> --by <you> --note "..."`.
   Line format and how each type applies: notes/T-3391.md "Stage 2".
 - **Player requests on the board**: once a day (and when she pastes reports), `venv\Scripts\python.exe

@@ -354,14 +354,15 @@ pub fn build_graph(net: &Network, p: &Params) -> Graph {
     // walking transfers: from each route node (having ridden) to the stations nearby, and to every
     // other station of its complex however far (T-161), from its platform to the other station's
     // position
-    let cut2 = p.xfer_walk_m * p.xfer_walk_m;
+    // T-4079: a bus stop's walks reach less far
+    let cut2 = |a: usize, b: usize| net.walk_reach_m(a, b, p.xfer_walk_m).powi(2);
     let d2 = |a: usize, b: usize| (net.st_x[b] - net.st_x[a]).powi(2) + (net.st_y[b] - net.st_y[a]).powi(2);
     let mut near: Vec<Vec<u32>> = vec![vec![]; s];
     if p.xfer_walk_m > 0.0 && s > 1 {
         let grid = StationGrid::new(net, p.xfer_walk_m, p.xfer_walk_m);
         for a in 0..s {
             grid.near(net.st_x[a], net.st_y[a], |b| {
-                if b as usize != a && d2(a, b as usize) <= cut2 {
+                if b as usize != a && d2(a, b as usize) <= cut2(a, b as usize) {
                     near[a].push(b);
                 }
             });
@@ -372,7 +373,7 @@ pub fn build_graph(net: &Network, p: &Params) -> Graph {
             for &a in &members {
                 for &b in &members {
                     // within the walk limit the edge is there already
-                    if a != b && (p.xfer_walk_m <= 0.0 || d2(a as usize, b as usize) > cut2) {
+                    if a != b && (p.xfer_walk_m <= 0.0 || d2(a as usize, b as usize) > cut2(a as usize, b as usize)) {
                         near[a as usize].push(b);
                     }
                 }
@@ -381,7 +382,7 @@ pub fn build_graph(net: &Network, p: &Params) -> Graph {
     }
     // a passage (T-1281) walks the straight line, on moving walkways
     let passage = |a: u32, b: u32| !net.st_passage.is_empty() && net.st_passage.binary_search(&[a.min(b), a.max(b)]).is_ok();
-    let walk_min = |a: u32, b: u32, d: f32| if passage(a, b) { d / upgrades::PASSAGE_MPS / 60.0 } else { p.xfer_min(d) };
+    let walk_min = |a: u32, b: u32, d: f32| if passage(a, b) { d / upgrades::PASSAGE_MPS / 60.0 } else { p.xfer_min(d) + net.connection_min(a as usize, b as usize) };
     let (mut st_walk_off, mut st_walk_to, mut st_walk_min) = (vec![0u32], vec![], vec![]);
     for (a, list) in near.iter().enumerate() {
         for &b in list {
@@ -1254,7 +1255,7 @@ impl<'a> DestSearch<'a> {
         assert_eq!(a.board, b.board, "T-2652: accepted departures towards {dst}");
         assert_eq!(bits(&a.offer), bits(&b.offer), "T-2652: offers towards {dst}");
         assert_eq!(sorted(&a.order), sorted(&b.order), "T-2652: settled nodes towards {dst}");
-        let cn = |q: &Search| q.cn.iter().map(|c| (c.st, c.line, c.ban, c.cut.to_bits(), c.n, c.dist.to_bits(), c.done, c.feed, c.bits)).collect::<Vec<_>>();
+        let cn = |q: &Search| q.cn.iter().map(|c| (c.st, c.line, c.ban, c.back, c.even, c.cut.to_bits(), c.n, c.dist.to_bits(), c.done, c.feed, c.bits)).collect::<Vec<_>>();
         assert_eq!(cn(a), cn(b), "T-2652: change nodes towards {dst}");
         assert_eq!((&a.cn_bits, &a.cn_feed), (&b.cn_bits, &b.cn_feed), "T-2652: change nodes' departures towards {dst}");
         assert_eq!(a.share, b.share, "T-2652: departures' shares towards {dst}");
@@ -1462,6 +1463,10 @@ pub(super) struct Change {
     pub(super) st: u32,
     pub(super) line: u32,
     pub(super) ban: [u32; 2],
+    /// T-4064: the station whose way every departure is barred, and the evenly spaced service whose
+    /// departures are (`Search::xbar`); `NONE` for none
+    pub(super) back: u32,
+    pub(super) even: u32,
     pub(super) cut: f32,
     /// How many lines it accepts, and their list in `Search::lines_at` (cost from boarding,
     /// departures an hour, route node, next; `NONE` ends it).
@@ -1510,7 +1515,7 @@ pub(super) struct Search<'a> {
     pub(super) lines: Vec<u32>,
     /// A settling station's change nodes to be, (line, `ban`), and (index in `keys`, incoming
     /// edge) for its arrivals that need one.
-    pub(super) keys: Vec<(u32, [u32; 2])>,
+    pub(super) keys: Vec<Bar>,
     pub(super) feed: Vec<(u32, u32)>,
     /// Each route node's next and previous stop, past a circle's stand at its own station.
     pub(super) nst: Vec<u32>,
@@ -1565,6 +1570,11 @@ pub(super) struct Search<'a> {
     pub(super) banned_off: Vec<u32>,
     pub(super) banned: Vec<u32>,
     pub(super) banned_all: Vec<bool>,
+    /// T-4064: per route node, what an arrival off it at its own station is barred beyond its own
+    /// line's departures (`Bar`'s `back` and `even`, `NONE` where nothing there is), and per route
+    /// node the evenly spaced service of the route node riding into it (empty while none is)
+    pub(super) xbar: Vec<(u32, u32)>,
+    pub(super) prev_even: Vec<u32>,
     /// T-3295: per route node, its stop's place in its line's list, its way along it (1 out, -1
     /// back) and, for a circle, its number of stops (0 otherwise), for `walk_ban`.
     pub(super) at: Vec<(i32, i32, i32)>,
@@ -1635,6 +1645,26 @@ pub(super) fn barred(g: &Graph, nst: &[u32], r: usize, line: u32, ban: [u32; 2])
     g.rn_line[r] == line && (ban == WHOLE || ban.contains(&nst[r]))
 }
 
+/// What a change node bars: its line's departures (`line`, `ban`: `barred`) and, T-4064 (Anita
+/// 11-23: "makes more sense to just wait for a train that they can take all the way"), any line's
+/// towards the station the rider came from (`back`), and the departures of the evenly spaced service
+/// they rode in on (`even`, T-4050: that train is right behind theirs). `NONE` bars nothing.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) struct Bar {
+    pub(super) line: u32,
+    pub(super) ban: [u32; 2],
+    pub(super) back: u32,
+    pub(super) even: u32,
+}
+
+impl Search<'_> {
+    /// Whether `b` bars route node `r`.
+    #[inline(always)]
+    pub(super) fn bars(&self, r: usize, b: Bar) -> bool {
+        barred(self.g, &self.nst, r, b.line, b.ban) || (b.back != NONE && self.nst[r] == b.back) || (b.even != NONE && self.prev_even[r] == b.even)
+    }
+}
+
 impl Search<'_> {
     pub(super) fn new<'a>(g: &'a Graph, p: &'a Params) -> Search<'a> {
         let (s, n) = (g.n_st, g.n);
@@ -1686,6 +1716,23 @@ impl Search<'_> {
             }
             banned_off[a + 1] = banned.len() as u32;
         }
+        // T-4064: per arrival at its own station, the bars beyond its own line's departures that
+        // some other line's departure there meets
+        let prev_even: Vec<u32> = if g.rn_even.is_empty() { vec![] } else { back.iter().map(|&b| if b == NONE { NONE } else { g.rn_even[b as usize] }).collect() };
+        let xbar: Vec<(u32, u32)> = (0..nr)
+            .map(|a| {
+                let (v, line, from) = (g.rn_station[a] as usize, g.rn_line[a], pst[a]);
+                let even = if prev_even.is_empty() { NONE } else { prev_even[a] };
+                let (mut xb, mut xe) = (NONE, NONE);
+                for e in g.adj_off[v] as usize..g.adj_off[v + 1] as usize {
+                    let r = g.adj_to[e] as usize - s;
+                    if g.rn_line[r] == line || g.rn_tph[r] == 0.0 { continue; }
+                    if from != NONE && nst[r] == from { xb = from; }
+                    if even != NONE && prev_even[r] == even { xe = even; }
+                }
+                (xb, xe)
+            })
+            .collect();
         // a line's route nodes are its stops out, then back in reverse (`build_graph`)
         let mut at = vec![(0, 1, 0); nr];
         let mut r0 = 0;
@@ -1809,6 +1856,8 @@ impl Search<'_> {
             banned_off,
             banned,
             banned_all,
+            xbar,
+            prev_even,
             at,
         }
     }
@@ -2314,7 +2363,8 @@ impl Search<'_> {
     }
 
     /// Route node `r`'s departures, at cost `d` from boarding, offered to its station's strategy,
-    /// or once that is settled, to the station's change nodes that do not bar it.
+    /// or once that is settled, to the station's change nodes that do not bar it and are still in
+    /// the queue (a change node takes no late lines: T-4054, DECISIONS 2026-11-23).
     pub(super) fn offer_line(&mut self, r: usize, d: f32) {
         let g = self.g;
         let (from, f) = (g.rn_station[r] as usize, g.rn_tph[r]);
@@ -2349,17 +2399,14 @@ impl Search<'_> {
         let (a, b) = self.cn_of[from];
         let i = self.edge_ix[r] as usize;
         for k in a as usize..b as usize {
+            let c = &self.cn[k];
+            if c.done || !(d < c.cut) || self.bars(r, Bar { line: c.line, ban: c.ban, back: c.back, even: c.even }) { continue; }
             let c = &mut self.cn[k];
-            if !(d < c.cut) || barred(g, &self.nst, r, c.line, c.ban) { continue; }
             c.cut = c.cut.min(d + spread);
             c.n += 1;
             self.cn_bits[c.bits as usize + i / 64] |= 1 << (i % 64);
             let head = self.cn[k].head;
             self.cn[k].head = self.add_line(head, d, r);
-            if self.cn[k].done {
-                self.late.push(((self.n + k) as u32, r as u32));
-                continue;
-            }
             let cost = if self.cn[k].n == 1 {
                 self.one_cost(from, r, d)
             } else {
@@ -2380,19 +2427,26 @@ impl Search<'_> {
     /// the one their train goes on to; a line passing `v` again leaves it for other stops, so a rider
     /// off a lollipop's loop may change at its junction onto the line on round (T-1268). A walk from
     /// another station takes the line only away from where they rode (`walk_ban`, T-3295).
-    pub(super) fn ban(&self, a: usize, v: usize) -> Option<(u32, [u32; 2])> {
+    pub(super) fn ban(&self, a: usize, v: usize) -> Option<Bar> {
         let g = self.g;
         let line = g.rn_line[a];
-        if !self.lines.contains(&line) { return None; }
-        if g.rn_station[a] as usize != v { return self.walk_ban(a, v, line); }
-        let boarded = self.banned[self.banned_off[a] as usize..self.banned_off[a + 1] as usize].iter().any(|&r| self.board[r as usize >> 6] >> (r & 63) & 1 == 1);
-        if !boarded {
-            None
-        } else if self.banned_all[a] {
-            Some((line, WHOLE))
-        } else {
-            Some((line, ban_of(&self.pst, &self.nst, a)))
+        let own = g.rn_station[a] as usize == v;
+        let (back, even) = if own { self.xbar[a] } else { (NONE, NONE) };
+        let lb = if self.banned_all[a] { WHOLE } else { ban_of(&self.pst, &self.nst, a) };
+        if back != NONE || even != NONE {
+            // T-4064: barred beyond its own line's departures, where the strategy boards one
+            let b = Bar { line, ban: lb, back, even };
+            let s = self.s;
+            let hit = (g.adj_off[v] as usize..g.adj_off[v + 1] as usize).any(|e| {
+                let r = g.adj_to[e] as usize - s;
+                self.board[r >> 6] >> (r & 63) & 1 == 1 && self.bars(r, b)
+            });
+            return hit.then_some(b);
         }
+        if !self.lines.contains(&line) { return None; }
+        if !own { return self.walk_ban(a, v, line).map(|(line, ban)| Bar { line, ban, back: NONE, even: NONE }); }
+        let boarded = self.banned[self.banned_off[a] as usize..self.banned_off[a + 1] as usize].iter().any(|&r| self.board[r as usize >> 6] >> (r & 63) & 1 == 1);
+        boarded.then_some(Bar { line, ban: lb, back: NONE, even: NONE })
     }
 
     /// `ban` for a rider walking to `v` off route node `a` of `line` (T-3295): barred are the
@@ -2520,7 +2574,7 @@ impl Search<'_> {
                 continue;
             }
             match self.ban(from - s, v) {
-                Some((l, WHOLE)) if l == self.lone[v] => {}
+                Some(Bar { line: l, ban: WHOLE, .. }) if l == self.lone[v] => {}
                 Some(key) => {
                     let k = self.keys.iter().position(|&x| x == key).unwrap_or_else(|| {
                         self.keys.push(key);
@@ -2532,17 +2586,17 @@ impl Search<'_> {
             }
         }
         for ki in 0..self.keys.len() {
-            let (line, ban) = self.keys[ki];
+            let bar = self.keys[ki];
             let k = self.cn.len();
             let b0 = self.cn_bits.len();
             self.cn_bits.resize(b0 + (e1 - e0).div_ceil(64), 0);
-            let mut c = Change { st: v as u32, line, ban, cut: f32::INFINITY, n: 0, head: NONE, dist: f32::INFINITY, done: true, feed: (0, 0), bits: b0 as u32 };
+            let mut c = Change { st: v as u32, line: bar.line, ban: bar.ban, back: bar.back, even: bar.even, cut: f32::INFINITY, n: 0, head: NONE, dist: f32::INFINITY, done: true, feed: (0, 0), bits: b0 as u32 };
             let mut at = self.st_head[v];
             while at != NONE {
                 let (d, f, r, nx) = self.lines_at[at as usize];
                 at = nx;
                 let ru = r as usize;
-                if self.board[ru >> 6] >> (ru & 63) & 1 == 0 || barred(g, &self.nst, ru, line, ban) {
+                if self.board[ru >> 6] >> (ru & 63) & 1 == 0 || self.bars(ru, bar) {
                     continue;
                 }
                 let e = self.edge_ix[ru] as usize;
@@ -2793,7 +2847,7 @@ impl Search<'_> {
             let from = g.rev_from[j] as usize;
             if self.done[from] { continue; }
             match self.ban(from - s, v) {
-                Some((line, WHOLE)) if line == lone => {}
+                Some(Bar { line, ban: WHOLE, .. }) if line == lone => {}
                 Some(key) => {
                     let k = self.keys.iter().position(|&x| x == key).unwrap_or_else(|| {
                         self.keys.push(key);
@@ -2810,14 +2864,14 @@ impl Search<'_> {
         let first = self.cn.len() as u32;
         if !self.feed.is_empty() && lone != NONE {
             for ki in 0..self.keys.len() {
-                let (line, ban) = self.keys[ki];
+                let bar = self.keys[ki];
                 let f0 = self.cn_feed.len();
                 self.cn_feed.extend(self.feed.iter().filter(|f| f.0 == ki as u32).map(|f| f.1));
                 if self.cn_feed.len() == f0 { continue; }
                 self.cand.clear();
                 for e in e0..e1 {
                     let r = g.adj_to[e] as usize - s;
-                    if !barred(g, &self.nst, r, line, ban) && self.offer[r].is_finite() {
+                    if !self.bars(r, bar) && self.offer[r].is_finite() {
                         self.cand.push((self.offer[r], r as u32));
                     }
                 }
@@ -2828,7 +2882,7 @@ impl Search<'_> {
                 let b0 = self.cn_bits.len();
                 self.cn_bits.resize(b0 + (e1 - e0).div_ceil(64), 0);
                 // T-4041: every line offered so far that can be first (all settled already)
-                let mut c = Change { st: v as u32, line, ban, cut: f32::INFINITY, n: 0, head: NONE, dist: f32::INFINITY, done: false, feed: (f0 as u32, self.cn_feed.len() as u32), bits: b0 as u32 };
+                let mut c = Change { st: v as u32, line: bar.line, ban: bar.ban, back: bar.back, even: bar.even, cut: f32::INFINITY, n: 0, head: NONE, dist: f32::INFINITY, done: false, feed: (f0 as u32, self.cn_feed.len() as u32), bits: b0 as u32 };
                 // (the cost does not depend on the lines' order: `pool_cost`)
                 self.pl.clear();
                 self.pk.clear();
@@ -2921,14 +2975,12 @@ pub fn wait_spread(f: f32, wait_f: f32, planned: bool) -> f32 {
 /// unless it is sure to arrive after the latest the best line would (`pool_cost`).
 pub const FIRST_ARRIVAL_SHARE: f32 = 0.75;
 
-/// Gauss-Legendre nodes and weights on [-1, 1], 1 to 6 points (exact to degree 11).
-const GAUSS: [&[(f64, f64)]; 6] = [
+/// Gauss-Legendre nodes and weights on [-1, 1], 1 and 2 points (exact to degree 3). Two at most
+/// (T-4054, DECISIONS 2026-11-23): pools of up to three lines that can be first are integrated
+/// exactly, larger ones nearly.
+const GAUSS: [&[(f64, f64)]; 2] = [
     &[(0.0, 2.0)],
     &[(-0.577_350_269_189_625_8, 1.0), (0.577_350_269_189_625_8, 1.0)],
-    &[(-0.774_596_669_241_483_4, 0.555_555_555_555_555_6), (0.0, 0.888_888_888_888_888_9), (0.774_596_669_241_483_4, 0.555_555_555_555_555_6)],
-    &[(-0.861_136_311_594_052_6, 0.347_854_845_137_453_9), (-0.339_981_043_584_856_3, 0.652_145_154_862_546_1), (0.339_981_043_584_856_3, 0.652_145_154_862_546_1), (0.861_136_311_594_052_6, 0.347_854_845_137_453_9)],
-    &[(-0.906_179_845_938_664, 0.236_926_885_056_189_1), (-0.538_469_310_105_683_1, 0.478_628_670_499_366_5), (0.0, 0.568_888_888_888_888_9), (0.538_469_310_105_683_1, 0.478_628_670_499_366_5), (0.906_179_845_938_664, 0.236_926_885_056_189_1)],
-    &[(-0.932_469_514_203_152, 0.171_324_492_379_170_3), (-0.661_209_386_466_264_5, 0.360_761_573_048_138_6), (-0.238_619_186_083_196_9, 0.467_913_934_572_691), (0.238_619_186_083_196_9, 0.467_913_934_572_691), (0.661_209_386_466_264_5, 0.360_761_573_048_138_6), (0.932_469_514_203_152, 0.171_324_492_379_170_3)],
 ];
 
 /// Scratch for `pool_cost`: per line, (earliest arrival, latest, 1 / spread, place in `lines`).
@@ -2982,6 +3034,9 @@ pub(super) fn pool_cost(lines: &[(f32, f32)], wait_f: f32, change_f: f32, planne
     w.acc.clear();
     w.acc.resize(if want { m } else { 0 }, 0.0);
     let mut tail = 0.0f64;
+    // each quadrature's nodes and weights on its stretch: the nodes are gone through together,
+    // line by line, so their products run side by side
+    let (mut nt, mut nq) = ([0f64; 2], [0f64; 2]);
     // between one line's earliest arrival and the next's, the first k + 1 lines can be first
     for k in 0..m {
         let t0 = w.v[k].0;
@@ -2990,22 +3045,27 @@ pub(super) fn pool_cost(lines: &[(f32, f32)], wait_f: f32, change_f: f32, planne
         if len <= 0.0 {
             continue;
         }
-        let nodes = GAUSS[((k + 1) / 2).min(GAUSS.len() - 1)];
-        for &(x, wt) in nodes {
-            let t = t0 + (x + 1.0) * len / 2.0;
-            let q = wt * len / 2.0;
-            let mut surv = 1.0;
-            for l in &w.v[..=k] {
-                surv *= (l.1 - t) * l.2;
+        let nn = nodes_on(GAUSS[((k + 1) / 2).min(GAUSS.len() - 1)], t0, len, &mut nt, &mut nq);
+        let mut surv = [1.0f64; 2];
+        for l in &w.v[..=k] {
+            for i in 0..nn {
+                surv[i] *= (l.1 - nt[i]) * l.2;
             }
-            tail += q * surv;
-            if want {
-                for (j, l) in w.v[..=k].iter().enumerate() {
-                    let own = (l.1 - t) * l.2;
+        }
+        for i in 0..nn {
+            surv[i] *= nq[i];
+            tail += surv[i];
+        }
+        if want {
+            for (j, l) in w.v[..=k].iter().enumerate() {
+                let mut a = w.acc[j];
+                for i in 0..nn {
+                    let own = (l.1 - nt[i]) * l.2;
                     if own > 0.0 {
-                        w.acc[j] += q * surv / own * l.2;
+                        a += surv[i] / own * l.2;
                     }
                 }
+                w.acc[j] = a;
             }
         }
     }
@@ -3027,20 +3087,24 @@ pub(super) fn pool_cost(lines: &[(f32, f32)], wait_f: f32, change_f: f32, planne
         let t1 = w.e[k].0;
         let len = t1 - t0;
         if len > 0.0 {
-            // m - k uniform factors: a polynomial of that degree
-            let nodes = GAUSS[((m - k + 1) / 2).min(GAUSS.len() - 1)];
-            for &(x, wt) in nodes {
-                let t = t0 + (x + 1.0) * len / 2.0;
-                let q = wt * len / 2.0;
-                let mut surv = 1.0;
-                for (j, l) in w.v[..m].iter().enumerate() {
-                    surv *= 1.0 - t.min(w.ej[j]) * l.2;
+            let nn = nodes_on(GAUSS[((m - k + 1) / 2).min(GAUSS.len() - 1)], t0, len, &mut nt, &mut nq);
+            let mut surv = [1.0f64; 2];
+            for (j, l) in w.v[..m].iter().enumerate() {
+                for i in 0..nn {
+                    surv[i] *= 1.0 - nt[i].min(w.ej[j]) * l.2;
                 }
-                lazy_wait += q * surv;
-                for &(_, j) in &w.e[k..] {
-                    let l = w.v[j];
-                    w.lz[j] += q * surv / (1.0 - t * l.2) * l.2;
+            }
+            for i in 0..nn {
+                surv[i] *= nq[i];
+                lazy_wait += surv[i];
+            }
+            for &(_, j) in &w.e[k..] {
+                let l = w.v[j];
+                let mut a = w.lz[j];
+                for i in 0..nn {
+                    a += surv[i] / (1.0 - nt[i] * l.2) * l.2;
                 }
+                w.lz[j] = a;
             }
         }
         t0 = t1;
@@ -3065,6 +3129,16 @@ pub(super) fn pool_cost(lines: &[(f32, f32)], wait_f: f32, change_f: f32, planne
         wait = (a * (first - ride) + (1.0 - a) * lazy_wait).max(0.0);
     }
     (cost as f32 + p.change_at(change_f), wait as f32)
+}
+
+/// `pool_cost`'s quadrature on [t0, t0 + len]: its nodes into `t` and weights into `q`; how many.
+#[inline(always)]
+fn nodes_on(nodes: &[(f64, f64)], t0: f64, len: f64, t: &mut [f64; 2], q: &mut [f64; 2]) -> usize {
+    for (i, &(x, wt)) in nodes.iter().enumerate() {
+        t[i] = t0 + (x + 1.0) * len / 2.0;
+        q[i] = wt * len / 2.0;
+    }
+    nodes.len()
 }
 
 /// `pool_cost` for two lines, in closed form (most stations and change nodes that take more than
@@ -3146,6 +3220,8 @@ impl Shares {
 pub(super) struct SharesBuild {
     at: Vec<(u32, u32)>,
     val: Vec<f32>,
+    /// `finish`'s scratch: per node its last entry in `at`
+    last: Vec<u32>,
 }
 
 impl SharesBuild {
@@ -3165,19 +3241,23 @@ impl SharesBuild {
         // each entry's values run to the next entry's, in push order; a node noted again (its late
         // lines, `Search::late_fix`) keeps its last
         let n = self.at.len();
-        let mut by: Vec<usize> = (0..n).collect();
-        by.sort_unstable_by_key(|&k| (self.at[k].0, std::cmp::Reverse(k)));
-        by.dedup_by_key(|k| self.at[*k].0);
+        let ids = self.at.iter().map(|x| x.0 as usize + 1).max().unwrap_or(0);
+        self.last.clear();
+        self.last.resize(ids, NONE);
+        for (k, x) in self.at.iter().enumerate() {
+            self.last[x.0 as usize] = k as u32;
+        }
         let mut val = Vec::with_capacity(self.val.len());
-        let out = by
-            .iter()
-            .map(|&k| {
-                let (i, end) = (self.at[k].1 as usize, if k + 1 < n { self.at[k + 1].1 as usize } else { self.val.len() });
-                let o = val.len() as u32;
-                val.extend_from_slice(&self.val[i..end]);
-                (self.at[k].0, o)
-            })
-            .collect::<Vec<_>>();
+        let mut out = Vec::with_capacity(n);
+        for (v, &k) in self.last.iter().enumerate() {
+            if k == NONE {
+                continue;
+            }
+            let k = k as usize;
+            let (i, end) = (self.at[k].1 as usize, if k + 1 < n { self.at[k + 1].1 as usize } else { self.val.len() });
+            out.push((v as u32, val.len() as u32));
+            val.extend_from_slice(&self.val[i..end]);
+        }
         Shares { at: out.into(), val: val.into() }
     }
 }

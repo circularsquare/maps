@@ -43,7 +43,7 @@ function LoadingScreen() {
     <div class="loading-box failed">
       <p class="big">{text}</p>
       {/* the reason as the failure gave it (also in the console), so a rare one can be told apart */}
-      {why && <p class="small muted load-why">{why}</p>}
+      {why && why !== text && <p class="small muted load-why">{why}</p>}
       <div class="loading-actions">
         <button class="btn" onClick={() => location.reload()}>{t("loadingScreen.tryAgain")}</button>
         {/* T-3630: where a failed load leaves the player; the report carries the failure's text */}

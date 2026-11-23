@@ -785,8 +785,8 @@ notes/T-420.md has the tables.
   average extra wait for full trains, worked out per period with the boarding account's rule:
   arrivals peaking mid-period at the US busiest-hour factors, trains taking riders up to crush
   (240 a 20 m car, 150% of its rated 160, T-2186; a bus a third of a car, 80, T-2919), the extra wait in plain minutes like any wait (T-585) and
-  capped at 60 minutes. Riders left behind wait at their station: nobody changes onto the line
-  they left back towards the stop they came from, so nobody rides a full line the other way to
+  capped at 60 minutes. Riders left behind wait at their station: nobody changes onto a line
+  back towards the stop they came from (T-575, T-4064), so nobody rides a full line the other way to
   board upstream (Anita, T-575; a line passing a station twice may be changed onto there towards
   other stops, T-1268, and one looping back near itself across the bend, never back towards the
   stop walked from, T-3295), though
@@ -1046,6 +1046,8 @@ notes/T-420.md has the tables.
 
 - **Station merge and walking transfer distances** (100 m merge, 300 m walks). Fine for US
   stations; very large hubs (Shinjuku, Châtelet) have transfers over much longer underground walks.
+  A bus stop's walks reach 150 m (`network::BUS_WALK_M`, T-4079, Anita 2026-11-23: at 300 m a dense
+  bus network's connections looked "kinda silly / web-like"), against 300 m between stations.
   A trip may start with the same walk it may end with (to a station within 300 m or of its
   complex, at a walking transfer's cost, no change minutes or transfer fare; T-3718, Anita
   2026-11-18: "let trips start with walk"), so a commute's way home (its station pair reversed)
@@ -1071,6 +1073,13 @@ notes/T-420.md has the tables.
   (Paris's Chatelet, Tokyo's Otemachi, Hong Kong's Central-Hong Kong walkway) have stairs, gates
   and crowds that slow them below 2 m/s, and riders dislike them more than their minutes say.
   Check: a few published passage times against the rule.
+- **Bus connections without a passage** (T-4079, Anita 2026-11-23: "raw connections lose 1
+  minute"). A change on foot touching a bus stop or a BRT station, through no passage, takes 1 real
+  minute more than its walk (`network::CONNECTION_MIN`, in the walk edge, so the walking rule counts it
+  too), so a passage there saves that minute; train-to-train walks are unchanged. A judgement figure,
+  the size of a station building's saving. Why it may not carry over: a kerbside change between two
+  bus stops can be quicker than a station's, with no stairs or gates. Check: none needed; it is the
+  player's to buy away.
 - **Changes inside a station building** (T-2220, Anita's yes, 2026-11-03: "changes inside it a
   little faster"; T-2276, 2026-11-03: "reduce to 1 minute instead of 2. also it should count as a
   waiting room"). At a station the player has drawn a building round, a change's fixed 2 perceived

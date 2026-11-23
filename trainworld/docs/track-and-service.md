@@ -734,7 +734,7 @@ Full design, numbers and sources: `notes/T-008.md`.
   apart into one complex by a **passage** and remove it (T-197, T-1281; saved with the network as
   `Network::links`, not in the undo history; links from older saves are passages, never charged).
   Riders change between any two stations of a complex on foot, however far apart (4.4, T-161),
-  through a passage along the straight line at 2 m/s. A **station building** joins stations too
+  through a passage along the straight line at 2 m/s. A bus stop takes no passage (its stops place themselves again with every edit); a BRT station does, and there it saves the minute a change on foot without one takes (T-4079, demand-worldwide.md "Bus connections without a passage"). A **station building** joins stations too
   (below).
 - **One-track stations** (T-3332, notes/T-3332.md; `StationData::one`, `wasm/onetrack.rs`): a station's
   platform on one track only (a **one way station**; both tracks is a **two way station**), picked with the two icons in the station bar (remembered in
@@ -2455,7 +2455,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   train there as at the station itself: the walk from the route to the station is not counted.
   Two stops of different bus lines within demand's 100 m station merge of each other (a station's stop
   from the station's place) are one demand station, so riders change there with no walk, whoever placed
-  them (T-2992; further apart, up to 300 m, they change on foot as between any stations, `xfer_walk_m`);
+  them (T-2992; further apart they change on foot, up to 150 m from a bus stop and 300 m between stations, T-4079, `walk_reach_m`, with a minute added where no passage joins them, `connection_min`);
   the map draws such a pair, and a pair a walk apart, a connector (ui-map.md "Bus lines", T-3890), and
   Manual editing snaps to the other line's stop.
 - **A line's own stop spacing** (T-2885; `BusRoute::spacing`, m; 0, the default, is the placing above).
@@ -2477,7 +2477,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   length (below) stands, the first stop placed makes that one a placed stop too, and the last placed one cannot be
   taken out. An edit that leaves the stops as they were (compared stop by stop) is no edit. In all other ways it is a line with its own spacing: 400 m of
   `cover` each way, `bus::spaced_profile`. A redraw keeps the stops within 200 m of the new route, moved onto
-  it. Leaving to a spacing keeps the stops in `BusRoute::hand_kept` for the session (not saved); choosing hand again gives them back (T-2939). The Save keeps them (`LBH1`).
+  it. Leaving to a spacing keeps the stops in `BusRoute::hand_kept` for the session (not saved); choosing hand again gives them back (T-2939). The Save keeps them (`LBH1`). A stop placed with Ctrl+click (T-4069) is never a station's: `BusRoute::exact` lists those points, `StopRule::Hand` takes them beside the hand points, and the Save keeps them in a trailing `LBE1` block after `LBO1` (level 42; master builds before the track merge wrote it at 39).
 - **Run** (T-2904, `streets.rs`, `bus::Pace`): a hop between two stops takes the car's time over its road
   at the bus's moving speed, plus 28 s for the stop (`BUS_STOP_S`: 20 standing, 8 speeding up and slowing
   down). The moving speed is 85% of the car's (`BUS_SHARE`, 90% until T-3856), never under 25 km/h (`BUS_LANE_KMH`, its own

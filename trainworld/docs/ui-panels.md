@@ -1151,7 +1151,13 @@ station count (1.64 GB plus 0.8 GB per 1,000 stations plus, per solving worker p
 stations, as many as the pool's memory rule lets run and, past the first, only while they fit in the budget, T-3373,
 T-3757; within about 20% on the real-network saves and players' 53-64 city games). Where the browser reports the device's memory (Chrome, Edge) or is 32-bit, a game over the budget
 shows it in red and its Open (saves panel and start menu, not the versions list) first asks "This game needs about 5 GB of
-memory and this device has about 4. It may not load." with Open anyway and Cancel. Elsewhere the line is plain and nothing asks.
+memory and this device has about 4. It may not load." with Open anyway and Cancel. On a phone or tablet whose browser reports no
+memory (every iPhone and iPad browser, iPadOS Safari told by its Mac user agent with touch; Firefox on Android) a game of 1,600
+stations or more is red and asks "This game is big for a phone or tablet and may run out of memory while loading." [T-3940;
+the shipped Tokyo start, 1,454 stations, loads; players' games of 1,646-2,090 died on iPhones, notes/T-3940.md]. Elsewhere (desktop
+Safari and Firefox) the line is plain and nothing asks. On the start menu the saved game whose load last died in this browser
+asks too, whatever its size: "This game ran out of memory the last time it loaded." (until it loads with its trips), and the
+start menu's question has Open anyway and Cancel.
 This is separate from the refusal [T-1197], which judges a save by its zones and still blocks a game no worker can hold.
 
 ### Card actions

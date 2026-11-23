@@ -271,6 +271,15 @@ function setLoadFlag(on: boolean, kind = "unknown") {
   else mark = null;
   writeMark();
 }
+/** T-3940: the slot whose load last died in this browser, in localStorage so a closed tab keeps it too: the start
+ * menu asks before opening it again. Kept until that slot loads with its trips. */
+const DIED_SLOT = "tw-died-slot";
+export function diedSlot(): string | null {
+  try { return localStorage.getItem(DIED_SLOT); } catch { return null; }
+}
+function setDiedSlot(slot: string | null) {
+  try { if (slot) localStorage.setItem(DIED_SLOT, slot); else localStorage.removeItem(DIED_SLOT); } catch { /* storage unavailable */ }
+}
 /** T-3927: a step of the load in hand (a name), and what is known of the game; no-op when no load is in hand or nothing
  * changed. Zones, a city, counts and the solving workers are kept once known. */
 export function noteLoad(step: string, known: { zones?: string[]; city?: string; stations?: number; lines?: number; workers?: number } = {}) {
@@ -343,6 +352,7 @@ export function lastLoadDied(): boolean {
           slot: typeof m.slot === "string" && m.slot ? m.slot : undefined,
           retry: m.retry === true,
         };
+        if (died.slot) setDiedSlot(died.slot);
       }
     } catch { /* an older flag ("1") has no fields */ }
     return true;
@@ -376,7 +386,12 @@ export function reloadForRetry() {
 let onLoadFail: ((why: string, memory: boolean) => boolean) | null = null;
 export const handleLoadFail = (f: (why: string, memory: boolean) => boolean) => { onLoadFail = f; };
 if (typeof addEventListener === "function") addEventListener("pagehide", () => { if (!leavingForRetry) setLoadFlag(false); });
-effect(() => { if ((gameReady.value || demandIdle.value) && !leavingForRetry) setLoadFlag(false); });
+effect(() => {
+  if (!(gameReady.value || demandIdle.value) || leavingForRetry) return;
+  // T-3940: the slot that died loaded whole this time
+  if (mark?.slot && mark.slot === diedSlot() && !loadFailure.peek()) setDiedSlot(null);
+  setLoadFlag(false);
+});
 
 /** Demand could not load. At startup the loading screen says so and offers a way on; later the
  * clock is released at once, since there is no result to wait for. `retried`: T-3933's retry already passed on it. */

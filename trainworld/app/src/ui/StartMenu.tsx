@@ -7,7 +7,7 @@
 import { h, render, type ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { HOME_CITY, isCity } from "../game/cities";
-import { choosing } from "../game/loading";
+import { choosing, diedSlot } from "../game/loading";
 import { display, dropMarket } from "../game/ui";
 import { FeedbackOpen } from "./FeedbackPanel";
 import { IntercityCheck, MoreCoresCheck, UiScaleStepper } from "./SettingsTab";
@@ -189,6 +189,8 @@ function Menu({ slots: first0, unread: unread0, pick: pickGame, settling }: { sl
   const [warned, setWarned] = useState<{ text: string; go: (lite?: boolean) => void } | null>(null);
   // T-3329: a game bigger than the device can give asks before it opens
   const [memWarn, setMemWarn] = useState<{ key: string; stations: number } | null>(null);
+  // T-3940: the saved game whose load last died here asks before it opens, whatever its size
+  const [died] = useState(diedSlot);
   const open = async (key: string) => {
     await Promise.race([settling, new Promise((r) => setTimeout(r, SETTLE_WAIT_MS))]);
     // T-988: an account game is downloaded into a new slot first
@@ -269,13 +271,13 @@ function Menu({ slots: first0, unread: unread0, pick: pickGame, settling }: { sl
             const s = g.top.kind === "slot" ? g.top.slot : cardOf(g.top.game);
             return <li key={g.origin} data-origin={g.origin} class={g.others.length ? "has-versions" : undefined}>
               <div class="start-slot">
-                <button class="start-save" data-slot={s.key} onClick={() => { if (overBudget(s.stations)) setMemWarn({ key: s.key, stations: s.stations! }); else void open(s.key); }}>
+                <button class="start-save" data-slot={s.key} onClick={() => { if (overBudget(s.stations) || s.key === died) setMemWarn({ key: s.key, stations: s.stations ?? 0 }); else void open(s.key); }}>
                   <SlotThumb slot={s} />
                   <span class="save-info"><SlotTitle slot={s} /><SlotFacts slot={s} now={now} /></span>
                 </button>
                 <button class="btn icon start-delete" data-tip={t("startMenu.delete")} aria-label={t("startMenu.deleteGame", { name: s.name })} onClick={() => setRemoving(g.origin)}><Icon.bin /></button>
               </div>
-              {memWarn?.key === s.key && <MemoryWarn stations={memWarn.stations} onGo={() => { setMemWarn(null); void open(s.key); }} onCancel={() => setMemWarn(null)} />}
+              {memWarn?.key === s.key && <MemoryWarn stations={memWarn.stations} died={s.key === died} onGo={() => { setMemWarn(null); void open(s.key); }} onCancel={() => setMemWarn(null)} />}
               <VersionsLine group={g} now={now} act={actions(g)} />
               {removing === g.origin && <div class="callout bad">
                 <DeleteAsk group={g} yesLabel={t("startMenu.deleteSave")} keepLabel={t("startMenu.keepIt")} yesClass="start-delete-yes" onYes={() => void remove(groupHeads(g))} onKeep={() => setRemoving(null)} />

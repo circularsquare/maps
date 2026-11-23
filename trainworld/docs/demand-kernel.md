@@ -128,7 +128,8 @@ levels:
    plus cost from boarding is least; the rest board the first departure that can still get them
    there by cut, so their share of a slow line fades to nothing as it nears cut. The station's
    cost is the two groups' expected arrival, weighed, plus the change's fixed cost
-   (`search::pool_cost`, integrated exactly; it can rise when a slow line joins), and each line's
+   (`search::pool_cost`, integrated on two Gauss points a stretch: exactly up to three lines that
+   can be first, nearly for more, T-4054; it can rise when a slow line joins), and each line's
    share of the riders is the two groups' chances weighed. One line costs half its headway, as
    before; two lines every 10 minutes with the same ride, from platforms of their own or with
    different stops, wait a third of the headway, not a quarter (they are not spread evenly; on one
@@ -155,8 +156,8 @@ levels:
    every 5 really wait about 1.9 minutes, not 1.67); the cost is continuous but a line's share is
    not: one dearer (a fare, crowding) by less than half the other's headway keeps its trains-an-hour
    share, by more it gets none, so crowding can move a line of a pair in and out between rounds;
-   a line of the service taken to the split and a change there sometimes beats waiting, though its
-   train runs just ahead of the one it changes to.
+   riders past the split wait for their own line at their own station (no change onto the line
+   right behind their train, below).
    **The service span** (T-842, Anita 2026-10-21: "demand should know the schedule, roughly").
    Riders differ in how long they would wait for the next train rather than go another way: the
    tolerance is spread log-uniformly from 30 minutes to 6 hours (half of riders take up to 1.7 h;
@@ -198,8 +199,8 @@ levels:
    and the walk between the two platforms' centres (below); the first boarding pays neither the
    fixed cost nor a platform walk. A line joins only if it can be first (its cost from boarding
    is under every joined line's plus that line's whole headway); wrong branches add nothing. A line
-   offered after its station (or change node) has left the search's queue joins too
-   (`Search::late_fix`, T-4041): riders who came straight in off that line get a change node that
+   offered after its station has left the search's queue joins too (`Search::late_fix`, T-4041; a
+   change node takes no late line, T-4054): riders who came straight in off that line get a change node that
    bars it, the settle order is made again so every node comes after the nodes it sends riders to,
    and a late line whose riders would come back round to the station is left out. Lines are offered to a station cheapest
    first by their cost from boarding, which includes the extra wait where full trains leave riders
@@ -207,10 +208,15 @@ levels:
    (T-552). **The lie** (T-4041): a late line lowers its station's cost, but not the costs of the
    nodes settled before it (those keep a slightly higher cost); riders who came off a line into a
    station where it joined late are barred it, as at any change, though some would rather have
-   stayed on; and lines being independent, a frequent line to a junction is sometimes taken to
+   stayed on; riders changing trains never take a line offered after their change node left the
+   queue (a slower line that could still come first; T-4054, Anita 11-23); and lines being independent, a frequent line to a junction is sometimes taken to
    change there, its train not timed with the other line's. **A rider
    never changes onto the line they left towards the stop they came from** (Anita, T-575), **nor
-   towards the one their train goes on to**: where full trains leave riders behind they wait at
+   towards the one their train goes on to**, **nor onto any line towards the stop they came from,
+   nor onto a line that ran one evenly spaced service with theirs on the stop they just rode**
+   (`Graph::rn_even`, above: its train is right behind theirs; T-4064, Anita 2026-11-23: "makes
+   more sense to just wait for a train that they can take all the way"), so riders bound past a
+   split wait for their own branch where they start: where full trains leave riders behind they wait at
    their station, and the trip explorer shows that wait in the boarding, rather than ride the
    other way to board upstream. Where the line passes the station again (a lollipop's junction, a
    line turning back at a stop it passed before) its departures towards other stops are open, at
@@ -223,7 +229,7 @@ levels:
    walk over and ride on, or back around the bend from the far side, where that beats riding
    round; a walk to the next stop or the last one never rides the line back. A station whose
    strategy boards a departure barred to some arrival has a change node for those arrivals (one
-   per line and the barred departures' next stops, at most two, else the whole line), with its own strategy over the
+   per line and the barred departures' next stops, at most two, else the whole line, and the T-4064 bars, `Bar`), with its own strategy over the
    departures left; one with no other departure has none, and the alighting there leads nowhere
    for this destination. A rider may still ride out on one line and back on another (another line
    from the stop upstream, or one parallel to the full line), as any change is allowed. A rider leaving
