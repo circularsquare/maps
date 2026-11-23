@@ -2522,3 +2522,6 @@ mod addtrack_tests;
 /// T-4116: panics found by replaying random edits on real saves.
 #[cfg(test)]
 mod t4116_tests;
+/// T-4112: stations placed away from a piece's ramps leave them where they were.
+#[cfg(test)]
+mod t4112_tests;

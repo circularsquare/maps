@@ -2,6 +2,14 @@
   "release": "next-track",
   "items": [
     {
+      "text": "fixed stations on curved track sometimes being refused for track over water at a ramp far away",
+      "area": "track",
+      "fix": true,
+      "task": "T-4112",
+      "by": "stationwater",
+      "at": "2026-11-23"
+    },
+    {
       "text": "added add a track to the selection bar in place of 4 tracks: one more track beside the selected track, in the blueprint until you construct it",
       "area": "track",
       "task": "T-4024",
