@@ -9,7 +9,7 @@
 import { h, render } from "preact";
 import { clock } from "../game/clock";
 import { world } from "../game/world";
-import { cardEnding, choosing, clockStepNow, continueWithoutDemand, demandIdle, gameFailed, graphicsGone, lastAlive, loadCannotFinish, loadFailure, loadGraphicsGone, loadStepNow, loadStuck, loadProgress, noSimd, noWebgl2, startup } from "../game/loading";
+import { cardEnding, choosing, clockStepNow, continueWithoutDemand, demandIdle, gameFailed, graphicsGone, lastAlive, loadCannotFinish, loadFailure, loadGraphicsGone, loadStepNow, loadStuck, loadProgress, noSimd, quietLoad, noWebgl2, startup } from "../game/loading";
 import { contextsLost, freshContextWorks } from "../map/graphicsInfo";
 import { GL_LOST } from "../map/gl";
 import { leftText, STAGE_TEXT } from "../game/loadBar";
@@ -60,7 +60,7 @@ function LoadingScreen() {
 
 /** True while the loading card is up: a loaded game's clock waits for its demand (T-180). */
 export function loadingCardShown(): boolean {
-  return clock.held.value && !loadFailure.value && !demandIdle.value && !choosing.value; // T-318: nothing to load over dead space
+  return clock.held.value && !quietLoad.value && !loadFailure.value && !demandIdle.value && !choosing.value; // T-318: nothing to load over dead space
 }
 
 /** T-243: a bar filling as the load goes, in place of a percentage; the percentage is its hover.

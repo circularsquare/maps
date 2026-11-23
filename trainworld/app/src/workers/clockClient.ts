@@ -1430,7 +1430,7 @@ export class ClockClient {
           if (msg.from === "file") break;
         }
         // a different game: its clock waits for its demand (T-149); the snapshot follows
-        holdForGameLoad(msg.from === "new" ? "new" : msg.slot || saveSlotsState.peek().active || undefined);
+        holdForGameLoad(msg.from === "new" ? "new" : msg.slot || saveSlotsState.peek().active || undefined, msg.reason === "rebuilt");
         // Ids are renumbered by a load: nothing old may stay selected or half drawn.
         selection.value = null;
         // T-3297: the last side switch's list is this game's only (a switch comes back as "rebuilt")

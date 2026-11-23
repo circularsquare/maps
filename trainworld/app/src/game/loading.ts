@@ -41,6 +41,7 @@ const END_BEAT_MS = 400;
 let endingTimer: ReturnType<typeof setTimeout> | undefined;
 export function endCardFull(p: LoadProgress | null) {
   clearTimeout(endingTimer);
+  if (quietLoad.peek()) p = null;
   cardEnding.value = p && { ...p, fraction: 1, leftMs: null };
   if (p) endingTimer = setTimeout(() => (cardEnding.value = null), END_BEAT_MS);
 }
@@ -80,11 +81,16 @@ export function whenGameReady(): Promise<void> {
     });
   });
 }
+/** T-4110: the game in play loads again (its model rebuilt after a panic, the sides flipped): the clock waits for demand as
+ * at a first open, but the small top-of-screen bar says so, not the centred card, and the map stays drawn. A first open
+ * of a save or a new game is not quiet. */
+export const quietLoad = signal(false);
+effect(() => { if (gameReady.value || demandIdle.value) quietLoad.value = false; });
 /** T-1051: the map shows only the basemap: behind the start menu, and while a game loads (the loading
  * card's span, from the pick to the clock's release). Nothing is drawn over it then, so what comes at
  * the end (hidden realms shaded, circles, cities for the shown realms) arrives in one step. Not while
  * demand has nothing to load (demandIdle). */
-export const mapBlank = computed(() => choosing.value || (!gameReady.value && !demandIdle.value && !viewFigures.value));
+export const mapBlank = computed(() => choosing.value || (!gameReady.value && !demandIdle.value && !viewFigures.value && !quietLoad.value));
 /** T-1533: the zone in view's first figures of the game being loaded are in (a cached result, a rough
  * solve's, an estimate): the map shows them behind the card while the clock waits for the final.
  * `gameLoadSeq` counts the loads, so the demand client tells figures of this load from the last game's. */
@@ -119,10 +125,11 @@ export function startGameWait(key: string, choice?: { slot?: string; newGame?: b
 }
 
 /** A whole game was loaded or started (workers/clockClient.ts): hold the clock until its demand is done. */
-export function holdForGameLoad(key?: string) {
+export function holdForGameLoad(key?: string, quiet = false) {
   if (loadFailure.peek()) return; // no demand to wait for
   endCardFull(null);
   gameReady.value = false;
+  quietLoad.value = quiet;
   if (!holdArmed) { viewFigures.value = false; gameLoadSeq.value++; }
   wait = holdArmed ? { ...wait, key: key ?? wait.key } : { seq: wait.seq + 1, since: performance.now(), key: key ?? "last" };
   holdArmed = true;
