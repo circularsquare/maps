@@ -112,7 +112,10 @@ impl Network {
     /// name their tracks (T-4035), one each.
     pub fn station_tracks(&self, n: u32) -> u8 {
         if self.by_track(n) {
-            self.station_platforms(n).iter().flatten().count() as u8
+            // a station on single track has both its platforms on its one track
+            let mut keys: Vec<Option<PlatformAt>> = self.station_platforms(n).iter().flatten().map(|p| p.at.map(|a| match a { PlatformAt::On { piece, key, .. } => PlatformAt::On { piece, key, mid: 0.0 }, s => s })).collect();
+            keys.dedup();
+            keys.len() as u8
         } else if self.station_one(n) != 0 {
             1
         } else {
@@ -136,6 +139,31 @@ impl Network {
             Some(PlatformAt::On { piece, mid, .. }) => Some((piece, mid)),
             _ => None,
         })
+    }
+    /// T-4037: where an anchor's platforms go on piece `e`, their middle at `mid`, for `one` (`StationData::one`):
+    /// platform 0 carries trains along the node's axis, 1 against it (`set_station`), as at a node station: each on
+    /// the outer track trains run that way on (slots run from the left looking from a to b), on single track both on
+    /// its one track (a passing place, its loop drawn); a one-track station's only the one its way names. None each
+    /// where `e` is not live.
+    pub fn anchor_at(&self, e: u32, mid: f64, one: u8) -> [Option<PlatformAt>; 2] {
+        let mut at = [None; 2];
+        if !self.edge_ok(e) {
+            return at;
+        }
+        let recs = self.edge_recs[e as usize].recs();
+        let n = recs.len();
+        if n == 0 {
+            return at;
+        }
+        let th = geom::pos_at(self.edge_pieces(e), mid.clamp(0.0, self.edge_len[e as usize])).2;
+        let ab = if self.right_hand { n - 1 } else { 0 };
+        let slots = if one_for_travel(th) == 1 { [ab, n - 1 - ab] } else { [n - 1 - ab, ab] };
+        for (k, &i) in slots.iter().enumerate() {
+            if one == 0 || one as usize == k + 1 {
+                at[k] = Some(PlatformAt::On { piece: e, key: recs[i].key, mid });
+            }
+        }
+        at
     }
     /// T-4037: the anchors on piece `e` by their records, not the compiled cuts (which an edit's batch has not derived
     /// yet), in chainage order: (node, middle).
@@ -201,7 +229,7 @@ impl Network {
     /// T-3332: a one-track station on double track: the side (`port_side`) the trains it serves
     /// arrive from (a train arriving from side 0 runs along the heading). None for any other node.
     pub fn one_side(&self, n: u32) -> Option<u8> {
-        if !self.one_track(n) || self.node_tracks(n) < 2 || self.node_ports[n as usize].n != 2 {
+        if !self.one_track(n) || self.node_tracks(n) < 2 || (self.node_ports[n as usize].n != 2 && self.anchor_of(n).is_none()) {
             return None;
         }
         Some(if (self.station_one(n) == 1) == self.axis_along_heading(n) { 0 } else { 1 })
@@ -374,7 +402,7 @@ impl Network {
         let mut keys = vec![];
         for q in &ps {
             match *q {
-                PlatformAt::On { piece, key, mid: m } if piece == e && m == mid && self.edge_ok(e) && self.edge_recs[e as usize].slot_of(key).is_some() && !keys.contains(&key) => keys.push(key),
+                PlatformAt::On { piece, key, mid: m } if piece == e && m == mid && self.edge_ok(e) && self.edge_recs[e as usize].slot_of(key).is_some() && (!keys.contains(&key) || self.edge_recs[e as usize].recs().len() == 1) => keys.push(key),
                 _ => {
                     out.push(Issue::PlatformOffTrack { node: n });
                     return;

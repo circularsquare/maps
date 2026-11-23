@@ -55,6 +55,10 @@ impl TrackApi {
         if self.holds_station(id) {
             return self.refuse(Issue::StationTrack { edge: id });
         }
+        // T-4037: a piece holding anchors is cut past their platforms first
+        if !self.w.net.anchors_by_record(id).is_empty() {
+            return self.delete_pieces(&[id], &[]);
+        }
         // a station the removal would leave at a bare end keeps its place (T-1161); where the
         // trimmed removal is refused, the whole edge goes as before
         if let Some((ops, nodes, edges)) = self.station_trim_ops(id) {
@@ -395,9 +399,9 @@ impl TrackApi {
             return self.refuse(Issue::StationTrack { edge: edges[0] });
         }
         // T-1895: a removal is never refused for what the track it keeps or joins would be (a
-        // curve, a crossing): refused that way, it goes without them
-        for plain in [false, true] {
-            let Some((ops, (nn, ne), st)) = self.pieces_ops(edges, stations, plain) else {
+        // curve, a crossing): refused that way, it goes without them; T-4037: last, without the cuts past anchors
+        for (trim, plain) in [(true, false), (true, true), (false, true)] {
+            let Some((ops, (nn, ne), st)) = self.removal_ops(edges, stations, plain, trim) else {
                 return self.refuse(Issue::NoSuchEdge { edge: edges.first().copied().unwrap_or(u32::MAX) });
             };
             let r = self.run(Op::Batch(ops));
@@ -406,18 +410,107 @@ impl TrackApi {
                 return 0;
             }
             self.release(&nn, &ne);
-            if plain {
+            if !trim {
                 return r;
             }
         }
         unreachable!()
     }
 
+    /// `pieces_ops`, with each piece named that holds anchors (stations in `stations` aside) cut first just past
+    /// their platforms (`anchor_keep`), so only the track between goes and every anchor keeps its platform on track,
+    /// as a trimmed removal keeps a node station's (T-1161, T-1699). `trim` false: the pieces go whole.
+    fn removal_ops(&mut self, edges: &[u32], stations: &[u32], plain: bool, trim: bool) -> Option<(Vec<Op>, (Vec<u32>, Vec<u32>), Vec<u32>)> {
+        let cut = if trim { self.anchor_trims(edges, stations) } else { None };
+        let Some((splits, gaps, mut nn, mut ne)) = cut else { return self.pieces_ops(edges, stations, plain) };
+        let inv = match self.w.sketch(Op::Batch(splits.clone()), false) {
+            Ok(inv) => inv,
+            Err(_) => {
+                self.release(&nn, &ne);
+                return self.pieces_ops(edges, stations, plain);
+            }
+        };
+        let r = if gaps.is_empty() && stations.is_empty() { None } else { self.pieces_ops(&gaps, stations, plain) };
+        self.w.unsketch(inv);
+        let Some((ops, (n2, e2), st)) = r else {
+            self.release(&nn, &ne);
+            return None;
+        };
+        nn.extend(n2);
+        ne.extend(e2);
+        Some(([splits, ops].concat(), (nn, ne), st))
+    }
+
+    /// T-4037: the splits cutting each piece of `edges` that holds anchors (those in `removed` aside) at the ends of
+    /// what it keeps (`anchor_keep`), and the pieces to remove in place of `edges` (ids after the splits), with the
+    /// node and edge ids the splits claim. None where no piece named holds such an anchor or none can be cut.
+    fn anchor_trims(&mut self, edges: &[u32], removed: &[u32]) -> Option<(Vec<Op>, Vec<u32>, Vec<u32>, Vec<u32>)> {
+        let (mut splits, mut gaps, mut nn, mut ne) = (vec![], vec![], vec![], vec![]);
+        let mut any = false;
+        for &e in edges {
+            let Some(keep) = self.anchor_keep(e, removed) else {
+                gaps.push(e);
+                continue;
+            };
+            any = true;
+            let len = self.w.net.edge_len[e as usize];
+            let mut cuts: Vec<f64> = keep.iter().flat_map(|&(a, b)| [a, b]).filter(|&s| s > 0.0 && s < len).collect();
+            cuts.dedup();
+            // from the far end, so each split's chainage is still the piece's own
+            let mut pieces = vec![];
+            for &s in cuts.iter().rev() {
+                let (node, new_edge) = (self.w.net.alloc_node(), self.w.net.alloc_edge());
+                nn.push(node);
+                ne.push(new_edge);
+                splits.push(Op::Split { edge: e, s, node, new_edge });
+                pieces.push((s, new_edge));
+            }
+            pieces.push((0.0, e));
+            for (i, &(s, p)) in pieces.iter().enumerate() {
+                let end = if i == 0 { len } else { pieces[i - 1].0 };
+                let m = (s + end) / 2.0;
+                if !keep.iter().any(|&(a, b)| m > a && m < b) {
+                    gaps.push(p);
+                }
+            }
+        }
+        if !any {
+            return None;
+        }
+        Some((splits, gaps, nn, ne))
+    }
+
+    /// T-4037: the stretches of piece `e` a removal keeps for the anchors on it (those in `removed` aside): each
+    /// platform plus `STATION_TRIM_MARGIN_M` either side, run together where they meet, out to the piece's end where
+    /// less than a split's room is left there. None where it holds no anchor.
+    fn anchor_keep(&self, e: u32, removed: &[u32]) -> Option<Vec<(f64, f64)>> {
+        let net = &self.w.net;
+        if !net.edge_ok(e) {
+            return None;
+        }
+        let len = net.edge_len[e as usize];
+        let mut keep: Vec<(f64, f64)> = vec![];
+        for (m, mid) in net.anchors_by_record(e) {
+            if removed.contains(&m) {
+                continue;
+            }
+            let r = net.platform_len(m) as f64 / 2.0 + STATION_TRIM_MARGIN_M;
+            // split_plan keeps 5 m from either end of what it splits, plus a snap of 2 m
+            let (a, b) = (mid - r, mid + r);
+            let (a, b) = (if a < 7.0 { 0.0 } else { a }, if b > len - 7.0 { len } else { b });
+            match keep.last_mut() {
+                Some(k) if a <= k.1 + 7.0 => k.1 = k.1.max(b),
+                _ => keep.push((a, b)),
+            }
+        }
+        (!keep.is_empty()).then_some(keep)
+    }
+
     /// What `delete_pieces` would do to lines (T-859), tried and rolled back: per line that stops
     /// at a removed station or would be left broken (and was not), three numbers: the line, 1 if
     /// it loses a stop, 1 if it would be broken.
     pub fn removal_lines(&mut self, edges: &[u32], stations: &[u32]) -> Vec<f64> {
-        let Some((ops, (nn, ne), st)) = self.pieces_ops(edges, stations, false) else { return vec![] };
+        let Some((ops, (nn, ne), st)) = self.removal_ops(edges, stations, false, true) else { return vec![] };
         let net = &self.w.net;
         let lines: Vec<u32> = (0..net.line_count() as u32).filter(|&l| net.line_ok(l)).collect();
         let was: Vec<bool> = lines.iter().map(|&l| net.line_broken[l as usize]).collect();
@@ -448,14 +541,24 @@ impl TrackApi {
         gone.sort_unstable();
         gone.dedup();
         let mut st: Vec<u32> = stations.iter().copied().filter(|&n| net.station_data(n).is_some()).collect();
-        // T-4037: a piece's anchors go with it (a station off the track has no track end to wait at)
-        st.extend(gone.iter().flat_map(|&e| net.anchors_on(e)));
         st.sort_unstable();
         st.dedup();
         if gone.is_empty() && st.is_empty() {
             return None;
         }
         let mut ops: Vec<Op> = gone.iter().map(|&id| Op::DeleteEdge { id }).collect();
+        // T-4037 (her 11-23: removing track never removes a station): an anchor whose piece goes untrimmed
+        // (`removal_ops` cuts the piece past its platform first where it can) waits for new track as a station on its
+        // node, its platforms by the node's axis, so it never names a piece id a later edit may reuse
+        for &e in &gone {
+            for (m, _) in net.anchors_by_record(e) {
+                if st.binary_search(&m).is_err() {
+                    if let Some(d) = net.station_data(m) {
+                        ops.push(Op::Station { node: m, data: Some(StationData { at: [None; 2], ..d }) });
+                    }
+                }
+            }
+        }
         let mut tail = vec![];
         let mut nodes: Vec<u32> = gone.iter().flat_map(|&e| [net.edge_a[e as usize], net.edge_b[e as usize]]).chain(st.iter().copied()).collect();
         nodes.sort_unstable();
@@ -575,6 +678,9 @@ impl TrackApi {
     /// would keep there (`STATION_STUB_M` past the platform), so a removal would change nothing.
     /// The app's `stationStub` is the same rule.
     fn holds_station(&self, id: u32) -> bool {
+        if let Some(keep) = self.anchor_keep(id, &[]) {
+            return keep == [(0.0, self.w.net.edge_len[id as usize])];
+        }
         let net = &self.w.net;
         let i = id as usize;
         if net.edge_crossover[i] {

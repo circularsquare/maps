@@ -188,3 +188,56 @@ fn t4037_anchor_removed_and_piece_reshaped() {
     assert_eq!(a.undo(), 0, "{}", a.issues());
     assert_eq!(bytes(&a), start, "undone to the bit");
 }
+
+/// Her call 11-23: removing track never removes a station. The piece under an anchor is cut just past its platform
+/// and only the rest goes, as a trimmed removal keeps a node station's platform on track (T-1161); the stub left is
+/// refused (T-2797); every removal undoes to the bit.
+#[test]
+fn t4037_removing_the_track_keeps_the_anchor_on_a_stub() {
+    let Placed { mut a, piece, m, .. } = placed();
+    let start = bytes(&a);
+    for whole in [false, true] {
+        let r = if whole { a.delete_pieces(&[piece], &[]) } else { a.delete_edge(piece) };
+        assert_eq!(r, 0, "{}", a.issues());
+        assert!(a.w.net.station_data(m).is_some(), "the station stays");
+        let (on, mid) = a.w.net.anchor_of(m).expect("still an anchor, on track");
+        let len = a.w.net.edge_len[on as usize];
+        assert!(a.w.net.edge_ok(on) && (len - 208.0).abs() < 4.5, "a stub the platform plus 4 m each side: {len}");
+        assert!((mid - len / 2.0).abs() < 2.5, "{mid} of {len}");
+        let (px, py, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(on), mid);
+        assert!((px - 2000.0).abs() < 2.5 && py.abs() < 0.5, "where it was: {px} {py}");
+        assert_eq!(a.delete_edge(on), 1, "the stub alone is refused");
+        assert_eq!(a.issue_kinds(), "StationTrack");
+        assert_eq!(a.delete_pieces(&[on], &[]), 1);
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_eq!(bytes(&a), start, "undone to the bit");
+    }
+    // named with the track, the station goes too
+    assert_eq!(a.delete_pieces(&[piece], &[m]), 0, "{}", a.issues());
+    assert!(a.w.net.station_data(m).is_none() && anchors(&a).is_empty());
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(bytes(&a), start);
+}
+
+/// T-4112: a station placed on curved high speed track leaves the piece and its ramp where they were (a split
+/// re-centred a ramp on a curve, 920 m along it in one case, and the track it left at ground level crossed water).
+#[test]
+fn t4112_a_station_on_a_curve_keeps_the_ramp_where_it_was() {
+    let e: Vec<f64> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 9000.0, 3000.0, 1.0].to_vec();
+    for hsr in [true, false] {
+        for k in [0.3, 0.5] {
+            let mut a = api();
+            a.set_route_hsr(hsr);
+            assert_eq!(a.add_route(&e, &[5000.0, 0.0, 7000.0, 0.0], 2, false), 0, "{}", a.issues());
+            let piece = *pieces(&a).last().unwrap();
+            let (len, vert, pis) = (a.w.net.edge_len[piece as usize], a.w.net.edge_vert(piece).to_vec(), a.w.net.edge_data(piece).unwrap().pis);
+            let (x, y) = (5000.0 + 4000.0 * k, 3000.0 * k);
+            // on the ramp itself it is refused for that, the station's own problem
+            let r = a.add_station(3, piece, x, y, 400, "S".into());
+            assert!(r == 0 || a.issue_kinds() == "PlatformNotLevel", "hsr {hsr} at {k}: {}", a.issues());
+            assert!(a.w.net.edge_ok(piece) && a.w.net.edge_len[piece as usize] == len, "the piece left whole");
+            assert_eq!(a.w.net.edge_vert(piece), &vert[..], "hsr {hsr} at {k}: its levels and ramps unchanged");
+            assert_eq!(a.w.net.edge_data(piece).unwrap().pis, pis);
+        }
+    }
+}

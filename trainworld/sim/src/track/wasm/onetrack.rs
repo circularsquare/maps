@@ -109,7 +109,11 @@ impl TrackApi {
 impl TrackApi {
     /// A station change from the panel: charged when constructed (going to both tracks costs the
     /// difference; to one, nothing back).
-    fn station_one_op(&mut self, node: u32, d: StationData) -> u32 {
+    fn station_one_op(&mut self, node: u32, mut d: StationData) -> u32 {
+        // T-4037: an anchor's platforms go where its new way puts them on its piece
+        if let Some((e, mid)) = self.w.net.anchor_of(node) {
+            d.at = self.w.net.anchor_at(e, mid, d.one);
+        }
         let op = Op::Station { node, data: Some(d.clone()) };
         if d.built { self.run_charged(op) } else { self.run(op) }
     }
@@ -119,6 +123,10 @@ impl TrackApi {
     /// the end of single track.
     pub(super) fn one_fits(&self, node: u32) -> bool {
         let net = &self.w.net;
+        // T-4037: an anchor lies inside one piece, the same tracks both sides
+        if let Some((e, _)) = net.anchor_of(node) {
+            return matches!(net.edge_tracks[e as usize], 1 | 2);
+        }
         let p = &net.node_ports[node as usize];
         // the end of single track is a one-platform stop too (T-3411)
         if p.n == 1 {

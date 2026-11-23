@@ -2248,6 +2248,17 @@ impl TrackWorld {
                 if (x - nd.x).hypot(y - nd.y) > 0.05 || level != nd.level {
                     ops.push(Op::Node { id: m, data: Some(NodeData { x: quant(x), y: quant(y), level, ..nd }) });
                 }
+                // T-4037: its piece laid again with other tracks (single or double, a rebuild): its platforms go where
+                // its way puts them on the tracks there now
+                let Some(d) = net.station_data(m) else { continue };
+                let recs = net.edge_recs[e as usize].recs();
+                let keys: Vec<u8> = d.at.iter().flatten().filter_map(|a| match a { super::net::PlatformAt::On { key, .. } => Some(*key), _ => None }).collect();
+                let lost = keys.iter().any(|&k| !recs.iter().any(|r| r.key == k));
+                let doubled = recs.len() > 1 && keys.len() == 2 && keys[0] == keys[1];
+                if lost || doubled {
+                    let at = net.anchor_at(e, mid, d.one);
+                    ops.push(Op::Station { node: m, data: Some(StationData { at, ..d }) });
+                }
             }
         }
         ops

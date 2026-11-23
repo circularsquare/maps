@@ -2,6 +2,9 @@
 
 use super::*;
 
+/// T-4037 g3b: `add_station` kind 2 places an anchor too while this is on (the tools are moved onto anchors under it).
+const TOOL_ANCHORS: bool = false;
+
 #[wasm_bindgen]
 impl TrackApi {
     // ---- the drawing tool (T-023, T-092)
@@ -1107,7 +1110,7 @@ impl TrackApi {
             st.named = self.w.net.station_named(n);
             st.own = self.w.net.station_own(n).to_string();
         }
-        self.station_ops(None, &[(id, s)], &st, dry, kind == 3)
+        self.station_ops(None, &[(id, s)], &st, dry, kind == 3 || (kind == 2 && TOOL_ANCHORS))
     }
 
     /// The station on the pair beside edge `e` (quad track) whose platform is level with chainage `s`.
@@ -1341,24 +1344,8 @@ impl TrackApi {
         let net = &self.w.net;
         let (nd, _, _) = net.split_plan(e, s)?;
         let mid = (net.project(e, nd.x, nd.y).0 * 1000.0).round() / 1000.0;
-        let recs = net.edge_recs[e as usize].recs();
-        let n = recs.len();
-        let slots: Vec<usize> = if st.one != 0 {
-            let pt = self.station_one.unwrap_or([nd.x, nd.y]);
-            let (x, y, th) = geom::pos_at(net.edge_pieces(e), mid);
-            // slots run from the left looking from a to b
-            let left = th.cos() * (pt[1] - y) - th.sin() * (pt[0] - x) > 0.0;
-            vec![if left { 0 } else { n - 1 }]
-        } else if n <= 2 {
-            (0..n).collect()
-        } else {
-            vec![0, n - 1]
-        };
-        let mut at = [None; 2];
-        for (k, &i) in slots.iter().enumerate() {
-            at[k] = Some(crate::track::net::PlatformAt::On { piece: e, key: recs[i].key, mid });
-        }
-        let data = StationData { one: if slots.len() == 1 { 1 } else { 0 }, at, ..st.clone() };
+        // a one-track station's way (`st.one`, from `one_at`) names the track nearer the point set
+        let data = StationData { at: net.anchor_at(e, mid, st.one), ..st.clone() };
         let k = net.anchors_on(e).filter(|&a| net.anchor_of(a).is_some_and(|x| x.1 < mid)).count() as u32;
         let lines = (0..net.line_count() as u32)
             .filter(|&l| net.line_ok(l) && net.line_path(l).iter().any(|&p| crate::track::net::path_edge(p) == e))
