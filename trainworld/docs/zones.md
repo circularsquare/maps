@@ -635,7 +635,9 @@ is known without its files (T-302, T-400):
   (only the zone under the centre when the view is over 400 km wide), and for every zone whose box,
   widened by 2 km, a loaded network's track meets; the network then opens over those masks (read from
   the save's nodes and curve points before the load, so it is derived once; a zone only the drawn
-  curves reach still costs a second opening; T-737). A
+  curves reach still costs a second opening; T-737). A load waits at most 20 s for its masks, and never twice for
+  one (T-4072): a mask later than that is installed when it lands, reworking only the track in its box, and until
+  then that track is priced as on land; a failed one under loaded track is fetched again (2 s, doubling to 30 s). A
   preview or an edit that makes track (a route, new PIs, a node moved) is first worked out, and if
   its geometry comes within 2 km of a zone whose mask is not in, it waits for the mask and is worked
   out again, so ground over water is never accepted because a mask was late. A mask that cannot be
@@ -689,7 +691,7 @@ centre's (its own pack's; T-3621), else the registry centre; each pack the circl
 own trips, and trips between packs are left out. The well-known starts (every metro built as a city,
 the suggested starts and zones with over 1.5M people in the circle, 465) are cut 26.7% easy, 60% medium and
 13.3% hard (thirds with medium widened by 80% of its count, a fifth of that taken from easy and three fifths
-from hard: Anita, 2026-11-07, T-2748): easy from 12,175, medium from 3,998 (2026-11-18). The new game sheet's search names each result's tier, and the
+from hard: Anita, 2026-11-07, T-2748): easy from 12,178, medium from 4,140 (2026-11-23). The new game sheet's search names each result's tier, and the
 zoomed-out map colours unopened zones' dots by it until the first line is set up
 (ui-panels.md "The new game sheet", ui-demand-views.md "Zoomed far out"). Rerun the script after
 packs change; `--tiers` re-cuts in seconds.

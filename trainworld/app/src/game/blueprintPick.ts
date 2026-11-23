@@ -419,18 +419,19 @@ export async function tracksPicked(tracks: 1 | 2) {
 }
 
 /** T-829: remove every picked piece in one edit: blueprint at once (one undo), constructed or
- * changing a line after a yes, as for one piece (game/remove.ts). */
-export async function removePicked() {
+/** T-829: remove every picked piece in one edit: blueprint at once (one undo), constructed or
+ * changing a line after a yes, as for one piece (game/remove.ts); `now` (Shift+click) skips the yes (T-4068). */
+export async function removePicked(now = false) {
   const p = bpPicked.peek();
   if (!p.edges.length && !p.stations.length) return;
   const tracks = pickedTracks(p);
-  if (tracks) return removeTracks(tracks, !!p.built);
-  return removePieces(p.edges, p.stations, !!p.built);
+  if (tracks) return removeTracks(tracks, !!p.built, now);
+  return removePieces(p.edges, p.stations, !!p.built, now);
 }
 
 /** Remove these pieces and stations in one edit (the pick's Remove, and the Delete tool on more than one piece,
- * T-3956): blueprint at once, constructed or changing a line after a yes. */
-export async function removePieces(edges: number[], stations: number[], built: boolean) {
+ * T-3956): blueprint at once, constructed or changing a line after a yes; `now` skips the yes (T-4068). */
+export async function removePieces(edges: number[], stations: number[], built: boolean, now = false) {
   const w = world.peek();
   const lengthM = (w?.edges ?? []).reduce((m, e) => m + (edges.includes(e.id) ? e.lengthM : 0), 0);
   const big = isBigDelete(lengthM);
@@ -444,6 +445,7 @@ export async function removePieces(edges: number[], stations: number[], built: b
     if (a.ok) say(t("remove.done", { what }));
     else if (!a.issues.length) say(t("remove.failed"), true);
   };
+  if (now) return void go();
   const lines = await lineEffects(edges, stations);
   if (!built && !lines.length && !big) return void go();
   ask.value = { ...removeQuestion(what, built, big), run: () => void go(), lines };
@@ -452,7 +454,7 @@ export async function removePieces(edges: number[], stations: number[], built: b
 /** T-3956, T-3957: the picked tracks of double track removed (one, or a traced track's, in one edit); each piece is
  * single track after, its lines rerouted by the track model or the edit refused naming the line. Built track asks
  * first, as any removal of it. */
-async function removeTracks(tracks: readonly OneTrack[], built: boolean) {
+async function removeTracks(tracks: readonly OneTrack[], built: boolean, now = false) {
   const rows = new Map(world.peek()?.edges.map((e) => [e.id, e]));
   const ways = tracks.map((o) => ({ o, e: rows.get(o.edge)! })).filter((x) => x.e);
   if (!ways.length) return;
@@ -466,7 +468,7 @@ async function removeTracks(tracks: readonly OneTrack[], built: boolean) {
       bpPicked.value = onlyOneKind({ edges: ways.map((x) => x.o.edge), stations: [] });
     } else if (!a.issues.length) say(t("remove.failed"), true);
   };
-  if (!built) return void go();
+  if (!built || now) return void go();
   ask.value = { ...removeQuestion(what, built, false), run: () => void go(), lines: [] };
 }
 

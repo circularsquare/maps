@@ -318,9 +318,11 @@ export function buildSnapshot(): NetworkSnapshot {
   const rows = a.demand_stations();
   for (let i = 0; i < rows.length; i += DEMAND_ROW) {
     const id = rows[i], u = ups.get(id), z = fz.get(id);
+    // T-4041: a tram stop on street track (`TrackKind::StreetTram`) at ground
+    const street = rows[i + 3] === 0 && a.node_kind(id) === 2;
     // T-2220: a change inside a station building is quicker; the bit is the snapshot's alone, never saved
     const up = (u ?? 0) | (rows[i + 6] & ROW_IN_BUILDING ? IN_BUILDING : 0);
-    stations.push({ id, name: stateRows.nameOf(a, id, frame), x: rows[i + 1], y: rows[i + 2], level: rows[i + 3] as any, platform: rows[i + 4], complex: rows[i + 5], ...(up ? { upgrades: up } : {}), ...(z ? { fare: z } : {}) });
+    stations.push({ id, name: stateRows.nameOf(a, id, frame), x: rows[i + 1], y: rows[i + 2], level: rows[i + 3] as any, platform: rows[i + 4], complex: rows[i + 5], ...(up ? { upgrades: up } : {}), ...(z ? { fare: z } : {}), ...(street ? { street: true as const } : {}) });
   }
   const fl = a.station_links(), links: [string, string][] = [];
   for (let k = 0; k + 1 < fl.length; k += 2) links.push([String(fl[k]), String(fl[k + 1])]);

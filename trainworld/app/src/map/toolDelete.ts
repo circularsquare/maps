@@ -159,8 +159,8 @@ function wholeAt(h: Removable & { lx: number; ly: number }): number[] {
 export function deleteClick(tk: Tools, e: MapMouseEvent) {
   const h = deletePick(tk, e.point.x, e.point.y);
   if (!h) return;
-  const whole = wholeAt(h);
+  const shift = e.originalEvent.shiftKey, whole = wholeAt(h);
   const built = !!world.peek()?.edges.find((x) => x.id === whole[0])?.built;
   // on touch nothing is shown until the next tap (T-1260)
-  void (whole.length > 1 ? removePieces(whole, [], built) : removeThing(h)).then(() => touchInput.peek() ? touchStop(tk) : tool.peek() === "delete" && deleteHover(tk, e.point.x, e.point.y));
+  void (whole.length > 1 ? removePieces(whole, [], built, shift) : removeThing(h, shift)).then(() => touchInput.peek() ? touchStop(tk) : tool.peek() === "delete" && deleteHover(tk, e.point.x, e.point.y));
 }

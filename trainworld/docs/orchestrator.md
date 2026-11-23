@@ -9,12 +9,11 @@ incidents behind the rules here are in `notes/rule-history.md`.
 ## Agents
 
 - **Model**: Sonnet by default; Opus for UI layout, design calls nobody has made, and debugging nobody understands.
-  No Fable as a model unless she asks for one; Fable as advisor is on trial (below).
-- **Advisor trial** (since 2026-11-16): orchestrators start with `--advisor fable`, and every agent they start
-  inherits it. When to call it: trainworld/CLAUDE.md "Advisor". For you, also when an agent's report doesn't add
-  up, and not for bookkeeping, landing or routine runs. About 3 calls a session, a soft limit ("not the end of
-  the world"). Log each call in notes/handoff-log.md: what was asked, whether the advice changed anything. This
-  week's usage stance, if any, is in the handoff's standing asks.
+  No Fable as a model unless she asks for one; Fable as advisor only sparingly (below).
+- **Advisor** (Fable; since 11-23 her rule is "more sparing ... only for like big design decisions"): when a session
+  has one, call it only for a big design decision nobody has made (trainworld/CLAUDE.md "Advisor"). Not for
+  debugging, causes, reports that don't add up, bookkeeping or routine work. Briefs don't invite it otherwise. Log
+  each call in notes/handoff-log.md: what was asked, whether the advice changed anything.
 - **Briefs**: the goal in her words, the decisions already made, scope, what done looks like, the files other agents
   own (leave them alone), the task ids the agent may file, its own scratchpad subfolder and Vite port. Point to
   trainworld/CLAUDE.md for Vite, cores, Rust and commit rules rather than restating them. End every brief with
@@ -95,7 +94,9 @@ incidents behind the rules here are in `notes/rule-history.md`.
 - **Triage player reports** (tw-feedback): a literal bug that would touch a decent number of
   players may be looked into; a design question (a new feature, a change to numbers or what can be built) goes to
   her for a call, however many asked; something few players would meet is filed, usually P3, and not started while
-  the task list is long (Sendai's Senzan Line). Say the reach guess in the task line.
+  the task list is long (Sendai's Senzan Line). Say the reach guess in the task line. When a complaint is
+  confusing, rebuilding the player's own case can help (it found the express boarding rule in T-4019, where averages
+  had looked fine).
 - **Asks.** Every open ask goes in through
   `venv\Scripts\python.exe trainworld/tools/asks.py add --title "<few words, like a task name>" --text "<the whole question>" --by <you>`.
   The title keeps the board's cards short.
@@ -142,6 +143,12 @@ Concise checkers: the brief names the 3-5 riskiest cases per change, reuses exis
 building new ones, and caps the round at about 45 minutes plus 15 per change past three; the report lists what it
 skipped.
 
+**Speedups that shift riders** (her 11-23): a speedup may change the figures if the agent measures the saving and
+the shift on a big real-world save (the real NYC save; total rail trips, the lines that move most), and names the
+network shape that would show the shift worst. She decides with those numbers. Speed is measured on real saves only:
+a hand-built save is too small to show a saving against the noise ("not feasible for me to build it"); hand-built
+saves are for correctness checks. Speedups that keep every figure the same land as before.
+
 `node trainworld/checks/smoke.mjs [url]` from the maps root runs Node checks, then a new game and the real save in
 headless Chrome, about 3 minutes; `$env:TW_CORES='4'` for a light run on your own Vite.
 1. Smoke on your dev server. Landing a tree or a batch: skip your own smoke when the agent's ran on the final state;
@@ -182,6 +189,8 @@ The steps are in the `publish` skill (`.claude/skills/publish/SKILL.md`). Run it
 before asking her for the yes; it also covers the shonei-server deploy, the open-source sync, PR replies and
 purging old R2 versions. What holds between publishes:
 
+- Don't ask her when to publish (her 11-23: "it just depends on what we get done, which neither of us really
+  knows"). Bring a publish up once an update is ready, and run this skill then.
 - When landing agent work, check its changelog item exists and has an area.
 - After a big batch of landings, run the skill's changelog review step.
 - A publish waits for her OK on new player text. Her yes to the release is not that OK, and neither is the

@@ -657,8 +657,9 @@ notes/T-420.md has the tables.
   (people 65+ are 29% of Japan, 3% of Nigeria). Check: a country's travel survey walk shares by
   distance (NHTS, England's NTS, France's EMP, Japan's person-trip surveys) and its census
   walk-to-work share.
-- **The boarding cost** (T-3888, T-3910). A trip pays 2 perceived minutes at its first boarding and 2 at
-  its last alighting, on a train or a tram at any level; nothing on a bus or ferry, or at a change.
+- **The boarding cost** (T-3888, T-3910, T-4041). A trip pays 2 perceived minutes at its first boarding and 2 at
+  its last alighting, on a train or a tram at any level, but not at a tram stop on the street;
+  nothing on a bus or ferry, or at a change.
   One number for every place. Why it may not carry over: the depth of stations (Moscow's or Kyiv's
   deep stations take minutes of escalator, a street-level light rail none), lifts and escalators. Check: station access times from a travel survey or an
   operator's published entrance-to-platform times.
@@ -745,6 +746,16 @@ notes/T-420.md has the tables.
   are richer than the countryside), survey years differ by decades, and the trip rate by income
   within a country is taken from the one between countries. Check: a country's long-distance
   travel survey by income band.
+- **Which line riders take** (Anita 2026-11-22, T-4041). Where several lines go towards a
+  rider's stop, riders turn up at random; three quarters take whichever gets them there first
+  and a quarter the first train that comes (unless it is sure to arrive after the others would),
+  each line's wait uniform over its headway and independent of the others'; lines on one track and
+  stops with nowhere to pass are one evenly spaced service where their riders get off alike (T-4050:
+  two lines every 10 minutes wait 2.5 minutes, not 3.3; docs/demand-kernel.md 4). One rule for every
+  place. Why it may not carry over: elsewhere real timetables also space lines that share only a
+  platform or meet at a junction, and where riders check a live departure board or an app they
+  know the next train, which this rule assumes they act on. Check: the split between an express and a local on
+  a corridor with published line counts.
 - **Waiting and crowding penalties.** A wait counts as plain minutes, half the headway, with no
   weight (Anita, T-585), where the literature (mostly US and European) weighs a platform wait
   1.5-2.5 times a minute aboard and a long wait at home before a known departure less. The
@@ -1107,7 +1118,7 @@ notes/T-420.md has the tables.
   extra minutes weigh less. Check: night and late-evening rail shares on a real network with
   service ending early (a commuter line without evening trains) against the model's.
 - **Bus corridors** (T-1464, Anita's yes to the design, 2026-10-26; docs/demand-kernel.md step 2).
-  A home within 1 km of a bus route (T-3995; 600 m from T-3856, 300 m before) walks its distance to the route plus 100 m to the nearest of its stops, every stop
+  A home within 600 m of a bus route walks its distance to the route plus 100 m to the nearest of its stops, every stop
   the line draws (T-3924, Anita: "if people are seeing bus stops the bus stops have to be real"; Auto's about every 400 m),
   and rides at the bus's run time (T-2904: a hop takes the
   car's time at 85% of its speed, never under 30 km/h for a bus lane, plus 28 s for the stop; about 19 km/h at
@@ -1116,12 +1127,12 @@ notes/T-420.md has the tables.
   boarding cost of 6 perceived minutes from T-1576, 4 from T-3522, was dropped). Judgement
   figures, not fitted: 300 m and the boarding cost were first chosen so a drawn route's riders per route-km
   land in the range of busy real routes (notes/T-1466.md); T-3856 (Anita) dropped the boarding cost and doubled the
-  reach to 600 m so buses win short, thin trips (notes/T-3856.md), and T-3995 (Anita) raised it to 1 km (notes/T-3934.md, T-3995.md). Why they may not carry over: bus speeds
+  reach to 600 m so buses win short, thin trips (notes/T-3856.md). Why they may not carry over: bus speeds
   run from about 10 km/h in dense Asian and African centres to 25-30 in North American suburbs, and
   the model gives every dense centre a bus lane's speed (Seoul's median lanes, Anita 2026-11-09), so
   buses where traffic holds them up in reality are faster here than real ones;
   where buses are informal or fares flat and separate (minibus taxis, many Latin American cities),
-  the one fare curve and the free change to rail overstate the feeder; a 1 km corridor is long
+  the one fare curve and the free change to rail overstate the feeder; a 600 m corridor is long
   where people with cars will not walk that far to a bus, and short where blocks are huge. Check: a
   city's bus ridership per route-km against the model's on a similar drawn network.
 - **Ferries as lines** (T-2195, design notes/T-2177.md 3.6; docs/demand-kernel.md step 4). A ferry
