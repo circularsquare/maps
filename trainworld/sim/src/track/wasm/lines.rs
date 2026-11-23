@@ -1,5 +1,6 @@
 //! Lines (stops, look, cars, trains, loops) and undo.
 
+use crate::track::net::PathEntry;
 use super::*;
 use crate::track::net::{app_entry, path_dir, path_edge, Extra, ALIGHT_ONLY};
 
@@ -650,7 +651,7 @@ impl TrackApi {
             return vec![];
         }
         let stops = &ls.stops;
-        let side = |p: u32, leaving: bool| net.port_side(path_edge(p), if leaving { path_dir(p) } else { 1 - path_dir(p) });
+        let side = |p: PathEntry, leaving: bool| net.port_side(path_edge(p), if leaving { path_dir(p) } else { 1 - path_dir(p) });
         // per station, the side its trains leave by, None once it is left by both
         let mut ways: Vec<(u32, Option<u8>)> = vec![];
         for (i, &node) in run.nodes[..segs.len()].iter().enumerate() {
@@ -1159,7 +1160,7 @@ fn distinct_stops(stops: &[u32]) -> Vec<u32> {
 /// turns back takes a straighter order of the same stops where one exists (T-1899, `straighten`),
 /// unless the player set its order by hand (`hand`, T-2895). A loop stops at every pass of a station
 /// it stops at (T-3122, `every_pass`).
-fn edited_stops(net: &Network, stops: &[u32], hand: bool, ones: &[(u32, u8)]) -> Option<(Vec<u32>, Vec<u32>)> {
+fn edited_stops(net: &Network, stops: &[u32], hand: bool, ones: &[(u32, u8)]) -> Option<(Vec<u32>, Vec<PathEntry>)> {
     let stops = distinct_stops(stops);
     // T-3565: one-way stations where the track puts them
     if !hand {
@@ -1267,7 +1268,7 @@ fn settle_picks(net: &Network, id: u32, d: &mut LineData, force: Option<(u32, bo
 /// T-1791: a line's stops and path with stops `lo..=hi` out (one interior stop, or a run at the start
 /// or the end), the path kept between the new first and last stop. None if a train reverses at a
 /// stop that goes, for a loop's ends, below two stops, or for a bus route.
-fn dropped(net: &Network, d: &LineData, lo: usize, hi: usize) -> Option<(Vec<u32>, Vec<u32>)> {
+fn dropped(net: &Network, d: &LineData, lo: usize, hi: usize) -> Option<(Vec<u32>, Vec<PathEntry>)> {
     let n = d.stops.len();
     if d.bus.is_some() || d.ferry.is_some() || lo > hi || hi >= n || !(lo == hi || lo == 0 || hi == n - 1) || n - (hi - lo + 1) < 2 {
         return None;

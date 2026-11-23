@@ -5,7 +5,7 @@
 use super::capacity::{self, Capacity};
 use super::derived::DEntry;
 use super::geom;
-use super::net::{path_edge, LoopKind, Network};
+use super::net::{path_edge, LoopKind, Network, PathEntry};
 use super::params::*;
 use super::profile::{self, Hold, Profile};
 
@@ -277,17 +277,17 @@ pub struct InFlight {
     /// comes up in the run, and the metres into it. A changed run can start somewhere else, so
     /// the offset alone would move the train. In piece terms (T-4032): an edit can give the piece
     /// other tracks (single made double), and the train keeps its place.
-    at: Option<(u32, usize, f64)>,
+    at: Option<(PathEntry, usize, f64)>,
 }
 
 /// Where a run goes over each piece entry: the index of its first entry there (the parts of a cut
 /// track are one), and the piece entry.
-fn piece_starts(net: &Network, r: &Run) -> Vec<(usize, u32)> {
+fn piece_starts(net: &Network, r: &Run) -> Vec<(usize, PathEntry)> {
     (0..r.segs.len()).filter(|&i| i == 0 || !net.d_inner_to(r.segs[i - 1])).map(|i| (i, net.d_pentry(r.segs[i]))).collect()
 }
 
 /// Where offset `s` is on a run's path, as `InFlight::at` keeps it.
-pub(crate) fn ground_at(net: &Network, r: &Run, s: f64) -> Option<(u32, usize, f64)> {
+pub(crate) fn ground_at(net: &Network, r: &Run, s: f64) -> Option<(PathEntry, usize, f64)> {
     if r.segs.is_empty() {
         return None;
     }
@@ -300,7 +300,7 @@ pub(crate) fn ground_at(net: &Network, r: &Run, s: f64) -> Option<(u32, usize, f
 
 /// The offset on a run of a place `ground_at` found on its old path: None when the new path no
 /// longer has that entry.
-pub(crate) fn offset_at(net: &Network, r: &Run, at: (u32, usize, f64)) -> Option<f64> {
+pub(crate) fn offset_at(net: &Network, r: &Run, at: (PathEntry, usize, f64)) -> Option<f64> {
     let starts = piece_starts(net, r);
     let k = (0..starts.len()).filter(|&k| starts[k].1 == at.0).nth(at.1)?;
     let end = starts.get(k + 1).map_or(r.len, |x| r.seg_off[x.0]);
@@ -746,7 +746,7 @@ pub struct Service {
 /// partly built line runs, T-3474).
 struct Served<'a> {
     stops: &'a [u32],
-    path: &'a [u32],
+    path: &'a [PathEntry],
     running: bool,
     circle: bool,
 }
@@ -756,7 +756,7 @@ fn build_run(net: &Network, l: u32, on: &Served, rev: bool, train_len: f64, dwel
     let running = on.running;
     let mut run = Run { tram: net.line_tram(l), ..Default::default() };
     // T-3348: each run's own stop nodes, run 1's in its order
-    let psegs: Vec<u32>;
+    let psegs: Vec<PathEntry>;
     let stops = if rev {
         // T-3954: the whole plan's return is the line's own (kept where routed); a part of it is worked out
         let whole = on.stops == net.line_stops(l) && path == net.line_path(l);
@@ -768,12 +768,15 @@ fn build_run(net: &Network, l: u32, on: &Served, rev: bool, train_len: f64, dwel
         net.fwd_stops_of(on.stops, path, net.line_ones(l), net.line_picks(l))
     };
     // T-4032: the run is on the derived edges; stops and turns are worked out on the piece path (`psegs`), and
-    // piece node k is the run's node `at[k]` (the same unless a track is cut inside its piece)
+    // piece node k is the run's node `at[k]` (the same unless a track is cut inside its piece). T-4037: each entry is
+    // one derived entry, but part 0 of a cut track stands for the whole track where the path names no other part of
+    // its piece (stage f's whole-piece paths, until routing names parts)
     let mut at = Vec::with_capacity(psegs.len() + 1);
     at.push(0);
-    for &p in &psegs {
+    let whole = super::derived::reads_whole(&psegs);
+    for (k, &p) in psegs.iter().enumerate() {
         let n = run.segs.len();
-        net.d_entries(p, &mut run.segs);
+        net.d_entries(p, whole[k], &mut run.segs);
         if run.segs.len() == n {
             return None;
         }
@@ -1015,7 +1018,7 @@ fn build_line(net: &Network, l: u32) -> LineSvc {
 }
 
 /// A rail line's service over `stops` and `path` (its plan, or the part of it it runs).
-fn build_on(net: &Network, l: u32, stops: &[u32], path: &[u32], running: bool) -> LineSvc {
+fn build_on(net: &Network, l: u32, stops: &[u32], path: &[PathEntry], running: bool) -> LineSvc {
     let mut ls = LineSvc::default();
     ls.stops = stops.to_vec();
     if ls.stops.len() < 2 { return ls; }

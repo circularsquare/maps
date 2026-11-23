@@ -505,8 +505,8 @@ impl TrackApi {
         let pairs = crate::track::capacity::move_conflicts(net, &self.w.svc.lines);
         out.push(pairs.len() as f64);
         for p in pairs {
-            out.push(p[0] as f64);
-            out.extend(p[1..].iter().map(|&v| crate::track::net::app_entry(v) as f64));
+            out.push(p.0 as f64);
+            out.extend(p.1.iter().map(|&v| crate::track::net::app_entry(v) as f64));
         }
         out
     }
@@ -571,7 +571,7 @@ impl TrackApi {
                 continue;
             }
             let s = run.node_s[k];
-            if !pairs.iter().any(|c| c[0] == n && [[c[1], c[2]], [c[3], c[4]]].iter().any(|m| mine.contains(&(n, m[0], m[1])))) {
+            if !pairs.iter().any(|(c0, c)| *c0 == n && [[c[0], c[1]], [c[2], c[3]]].iter().any(|m| mine.contains(&(n, m[0], m[1])))) {
                 continue;
             }
             if s <= stop_s[0] || s >= stop_s[stop_s.len() - 1] || !seen_nodes.insert(n) {

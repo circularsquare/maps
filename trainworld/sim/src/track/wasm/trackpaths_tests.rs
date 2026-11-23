@@ -1,6 +1,7 @@
 //! T-4033 (track rework stage c): line paths name tracks, so a piece may hold tracks of any ways, several of them one
 //! way, and lines run on the one they name.
 
+use crate::track::net::PathEntry;
 use super::*;
 use crate::track::net::{path_dir, path_edge, path_key};
 use crate::track::tracks::TrackRec;
@@ -88,7 +89,7 @@ fn t4033_a_line_on_slot_2_of_abba_out_and_its_partner_back() {
     assert_eq!(nt.moves.len(), 3, "slots 0, 2 and 3 carry on through M; the loose slot 1 does not");
     assert!(nt.moves.iter().all(|&(i, j)| slot_of(nt.ends[i as usize].track) == slot_of(nt.ends[j as usize].track)), "no move changes track at a plain joint");
     let l = line(&mut a, &[e, w]);
-    let on = |path: &[u32], piece: u32| path.iter().filter(|&&p| path_edge(p) == piece).map(|&p| (path_key(p), path_dir(p))).collect::<Vec<_>>();
+    let on = |path: &[PathEntry], piece: u32| path.iter().filter(|&&p| path_edge(p) == piece).map(|&p| (path_key(p), path_dir(p))).collect::<Vec<_>>();
     let path = a.w.net.line_path(l).to_vec();
     assert_eq!((on(&path, xm), on(&path, my)), (vec![(2, 1)], vec![(2, 1)]), "out westbound on slot 2");
     let back = a.w.net.back_path(l).unwrap();

@@ -369,7 +369,7 @@ fn t3954_partner_is_reverse() {
             for e in (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e)) {
                 for dir in 0..2 {
                     let (p, q) = (net.entry_for(e, dir), net.entry_for(e, 1 - dir));
-                    assert_eq!(net.partner_entry(p), (net.dir_ok(p) && net.dir_ok(q)).then_some(q), "entry {p}");
+                    assert_eq!(net.partner_entry(p), (net.dir_ok(p) && net.dir_ok(q)).then_some(q), "entry {p:?}");
                     let s = net.span_of(p);
                     assert_eq!((s.piece, s.dir as u32, net.span_entry(s)), (e, dir, p));
                     // the slot of the track running that way, from the left looking a to b

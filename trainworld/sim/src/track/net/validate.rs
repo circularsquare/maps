@@ -231,12 +231,12 @@ impl Network {
 
     /// `check_line` for a rail line's stops and path not yet on a line (`once`: it runs its path once
     /// round, one way); `l` names the line in the issue (T-3333: a twin is checked before it is made).
-    pub fn check_route(&self, l: u32, stops: &[u32], path: &[u32], once: bool) -> Result<Vec<u32>, Issue> {
+    pub fn check_route(&self, l: u32, stops: &[u32], path: &[PathEntry], once: bool) -> Result<Vec<u32>, Issue> {
         self.check_route_back(l, stops, path, once, None)
     }
 
     /// `check_route` with the return run the line keeps (`kept`), checked as it is rather than worked out.
-    fn check_route_back(&self, l: u32, stops: &[u32], path: &[u32], once: bool, kept: Option<&RoutedBack>) -> Result<Vec<u32>, Issue> {
+    fn check_route_back(&self, l: u32, stops: &[u32], path: &[PathEntry], once: bool, kept: Option<&RoutedBack>) -> Result<Vec<u32>, Issue> {
         if stops.len() < 2 && path.is_empty() {
             if stops.iter().all(|&s| self.node_ok(s) && self.platform_len(s) > 0) { return Ok(stops.to_vec()); }
             return Err(Issue::LineStops { line: l });
@@ -315,9 +315,9 @@ impl Network {
     /// T-4035: `check_route_back`'s matching where a stop is an anchor (a station off the track, between its piece's
     /// nodes): on each run's `stop_nodes_for` (a terminus may be one), and each stop stopped at by at least one run, its
     /// ends by both (as `check_one_track`, on any station whose platforms name their tracks or a one-track station).
-    fn check_anchor_stops(&self, l: u32, stops: &[u32], path: &[u32], once: bool, kept: Option<&RoutedBack>) -> Result<(), Issue> {
+    fn check_anchor_stops(&self, l: u32, stops: &[u32], path: &[PathEntry], once: bool, kept: Option<&RoutedBack>) -> Result<(), Issue> {
         let ones = self.line_ones(l);
-        let passes = |stops: &[u32], path: &[u32]| -> Option<Vec<bool>> {
+        let passes = |stops: &[u32], path: &[PathEntry]| -> Option<Vec<bool>> {
             let sn = self.stop_nodes_for(path, stops);
             let must = self.stop_turns(&sn, path);
             let (at, _) = self.match_run(&sn.nodes, stops, &must, ones, &sn.arr)?;
@@ -357,7 +357,7 @@ impl Network {
     /// its runs, and its ends (a loop's first stop too) arrived at on the platform's track. `at`
     /// places run 0's stop nodes on `path`; `back` is run 1's stop nodes in its order and its path
     /// (T-3348).
-    pub(super) fn check_one_track(&self, l: u32, stops: &[u32], path: &[u32], at: &[usize], back: Option<(&[u32], &[u32])>) -> Result<(), Issue> {
+    pub(super) fn check_one_track(&self, l: u32, stops: &[u32], path: &[PathEntry], at: &[usize], back: Option<(&[u32], &[PathEntry])>) -> Result<(), Issue> {
         let circle = self.loop_kind(stops, path) == LoopKind::Circle;
         let idx: Vec<u32> = at.iter().map(|&k| k as u32).collect();
         let fwd = self.run_passes(path, &idx, circle);
@@ -386,13 +386,13 @@ impl Network {
 
     /// Whether a path turns back between entries `a` and `b`: it arrives at their node and leaves
     /// on the same side (T-797).
-    pub fn turns_back(&self, a: u32, b: u32) -> bool {
+    pub fn turns_back(&self, a: PathEntry, b: PathEntry) -> bool {
         let arr = self.port_side(path_edge(a), 1 - path_dir(a));
         arr.is_some() && arr == self.port_side(path_edge(b), path_dir(b))
     }
 
     /// The indices into a path's node list (`path.len() + 1` nodes) where it turns back.
-    pub fn path_reversals(&self, path: &[u32]) -> Vec<usize> {
+    pub fn path_reversals(&self, path: &[PathEntry]) -> Vec<usize> {
         (1..path.len()).filter(|&k| self.turns_back(path[k - 1], path[k])).collect()
     }
 
@@ -413,12 +413,12 @@ impl Network {
 
     /// `path_reversals` that must fall on a stop: all but those at a track end (`turn_end`), where a
     /// train turns back whether the line stops there or not.
-    pub fn stop_reversals(&self, path: &[u32]) -> Vec<usize> {
+    pub fn stop_reversals(&self, path: &[PathEntry]) -> Vec<usize> {
         self.path_reversals(path).into_iter().filter(|&k| !self.turn_end(self.path_nodes(path[k]).0)).collect()
     }
 
     /// What kind of loop stops and a path make (T-798).
-    pub fn loop_kind(&self, stops: &[u32], path: &[u32]) -> LoopKind {
+    pub fn loop_kind(&self, stops: &[u32], path: &[PathEntry]) -> LoopKind {
         match (stops.first(), stops.last(), path.first(), path.last()) {
             (Some(a), Some(b), Some(&p0), Some(&p1)) if stops.len() >= 3 && a == b => {
                 if self.turns_back(p1, p0) { LoopKind::Balloon } else { LoopKind::Circle }
@@ -432,7 +432,7 @@ impl Network {
     }
 
     /// Where a line's trains reverse: partway, and where a balloon loop closes.
-    pub fn turn_count(&self, stops: &[u32], path: &[u32]) -> usize {
+    pub fn turn_count(&self, stops: &[u32], path: &[PathEntry]) -> usize {
         self.path_reversals(path).len() + (self.loop_kind(stops, path) == LoopKind::Balloon) as usize
     }
 

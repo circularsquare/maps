@@ -32,7 +32,7 @@ use serde_json::{json, Value};
 use trainworld_sim::track::geom::Pi;
 use trainworld_sim::track::legacy;
 use trainworld_sim::track::names;
-use trainworld_sim::track::net::{EdgeData, LineData, Network, NodeData, StationData};
+use trainworld_sim::track::net::{EdgeData, LineData, Network, NodeData, PathEntry, StationData};
 use trainworld_sim::track::params::*;
 use trainworld_sim::track::frame::FrameKind;
 use trainworld_sim::track::save;
@@ -316,7 +316,7 @@ fn main() {
                 continue;
             }
             let stops: Vec<u32> = ml["stops"].as_array().unwrap().iter().map(|v| v.as_u64().unwrap() as u32).collect();
-            let path: Vec<u32> = ml["path"].as_array().unwrap().iter().map(|v| {
+            let path: Vec<PathEntry> = ml["path"].as_array().unwrap().iter().map(|v| {
                 let c = v.as_u64().unwrap() as u32;
                 net.entry_for(edge_ids[(c >> 1) as usize], c & 1)
             }).collect();

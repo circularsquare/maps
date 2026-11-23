@@ -19,7 +19,7 @@ struct Goal {
     mid: f64,
     want: Option<u8>,
     best: f64,
-    entry: u32,
+    entry: PathEntry,
 }
 
 /// The heap index of a search's `Goal`.
@@ -30,7 +30,8 @@ const GOAL: u32 = u32::MAX;
 #[derive(Default)]
 struct Buf {
     dist: Vec<f64>,
-    prev: Vec<u32>,
+    /// The entry each state was reached from (`PathEntry::raw`), 0 for none.
+    prev: Vec<u64>,
     touched: Vec<u32>,
     heap: BinaryHeap<Step>,
 }
@@ -44,7 +45,7 @@ impl Drop for Search<'_> {
         let mut buf = std::mem::take(&mut self.buf);
         for &i in &buf.touched {
             buf.dist[i as usize] = f64::INFINITY;
-            buf.prev[i as usize] = u32::MAX;
+            buf.prev[i as usize] = 0;
         }
         buf.touched.clear();
         buf.heap.clear();
@@ -59,12 +60,12 @@ impl Drop for Search<'_> {
 pub enum Arrived {
     None,
     Side(u8),
-    On(u32),
+    On(PathEntry),
 }
 
 impl Arrived {
     /// The arrival after a hop whose path is `p`.
-    pub fn after(p: &[u32]) -> Arrived {
+    pub fn after(p: &[PathEntry]) -> Arrived {
         p.last().map_or(Arrived::None, |&q| Arrived::On(q))
     }
 }
@@ -94,14 +95,14 @@ impl<'a> Search<'a> {
         let mut buf = POOL.with(|p| p.borrow_mut().pop()).unwrap_or_default();
         if buf.dist.len() < n {
             buf.dist.resize(n, f64::INFINITY);
-            buf.prev.resize(n, u32::MAX);
+            buf.prev.resize(n, 0);
         }
         Search { net, buf, goal: None }
     }
 
     /// The search's goal reached along entry `p`, entered at `enter` s at its piece's start (`from`: at that chainage
     /// instead, a start inside the piece), where the goal lies ahead on `p`'s piece.
-    fn toward(&mut self, p: u32, enter: f64, from: Option<f64>) {
+    fn toward(&mut self, p: PathEntry, enter: f64, from: Option<f64>) {
         let Some(g) = self.goal.as_mut() else { return };
         if path_edge(p) != g.piece || g.want.is_some_and(|w| w != path_dir(p) as u8) {
             return;
@@ -119,17 +120,17 @@ impl<'a> Search<'a> {
         if d < g.best {
             g.best = d;
             g.entry = p;
-            self.buf.heap.push(Step(d, (app_entry(p) as u64) << 32 | p as u64, GOAL));
+            self.buf.heap.push(Step(d, p.app_order(), GOAL));
         }
     }
 
-    fn at(&self, p: u32) -> Option<usize> {
+    fn at(&self, p: PathEntry) -> Option<usize> {
         self.net.track_of(p).map(|t| t.0 as usize * 2 + path_dir(p) as usize)
     }
 
-    /// Entry `p` on track `t` reached at `d` s from entry `from` (`u32::MAX` at the start), where that is sooner than
+    /// Entry `p` on track `t` reached at `d` s from entry `from` (None at the start), where that is sooner than
     /// before.
-    fn reach(&mut self, p: u32, t: TrackId, d: f64, from: u32) -> bool {
+    fn reach(&mut self, p: PathEntry, t: TrackId, d: f64, from: Option<PathEntry>) -> bool {
         let i = t.0 as usize * 2 + path_dir(p) as usize;
         let b = &mut self.buf;
         if d < b.dist[i] {
@@ -137,40 +138,40 @@ impl<'a> Search<'a> {
                 b.touched.push(i as u32);
             }
             b.dist[i] = d;
-            b.prev[i] = from;
-            b.heap.push(Step(d, (app_entry(p) as u64) << 32 | p as u64, i as u32));
+            b.prev[i] = from.map_or(0, |q| q.raw());
+            b.heap.push(Step(d, p.app_order(), i as u32));
             return true;
         }
         false
     }
 
     /// `reach` for an entry whose track is not known yet (a search's start).
-    fn start(&mut self, p: u32, d: f64) {
+    fn start(&mut self, p: PathEntry, d: f64) {
         if let Some(t) = self.net.track_of(p) {
-            self.reach(p, t, d, u32::MAX);
+            self.reach(p, t, d, None);
         }
     }
 
     /// The next entry to settle: its time, the entry and its track (`TrackId(GOAL)`: the goal, reached on the entry).
-    fn pop(&mut self) -> Option<(f64, u32, TrackId)> {
+    fn pop(&mut self) -> Option<(f64, PathEntry, TrackId)> {
         while let Some(Step(d, o, i)) = self.buf.heap.pop() {
             if i == GOAL {
                 if self.goal.as_ref().is_some_and(|g| d <= g.best) {
-                    return Some((d, o as u32, TrackId(GOAL)));
+                    return Some((d, PathEntry::from_app_order(o), TrackId(GOAL)));
                 }
                 continue;
             }
             if d <= self.buf.dist[i as usize] {
-                return Some((d, o as u32, TrackId(i / 2)));
+                return Some((d, PathEntry::from_app_order(o), TrackId(i / 2)));
             }
         }
         None
     }
 
-    fn path_to(&self, p: u32) -> Vec<u32> {
+    fn path_to(&self, p: PathEntry) -> Vec<PathEntry> {
         let mut out = vec![p];
         let mut cur = p;
-        while let Some(&q) = self.at(cur).map(|i| &self.buf.prev[i]).filter(|&&q| q != u32::MAX) {
+        while let Some(q) = self.at(cur).map(|i| self.buf.prev[i]).filter(|&q| q != 0).map(PathEntry::from_raw) {
             out.push(q);
             cur = q;
         }
@@ -277,7 +278,7 @@ impl Network {
 
     /// Whether a path entry (edge, direction) may run: a track of the piece runs its way (not
     /// against one-way single track, T-3094).
-    pub fn dir_ok(&self, p: u32) -> bool {
+    pub fn dir_ok(&self, p: PathEntry) -> bool {
         self.track_of(p).is_some()
     }
 
@@ -291,44 +292,44 @@ impl Network {
     /// runs once round, one way: set so (T-2981), or set both ways where its return run cannot go
     /// round the other way as run 0 goes round (T-3835): one-way track sends it round again, or back
     /// at a station partway, which no player means by a loop.
-    pub fn runs_once(&self, l: u32, stops: &[u32], path: &[u32]) -> bool {
+    pub fn runs_once(&self, l: u32, stops: &[u32], path: &[PathEntry]) -> bool {
         self.loop_kind(stops, path) != LoopKind::None && (self.line_one_way.get(l as usize).copied().unwrap_or(false) || !self.back_laps(stops, path, self.line_ones(l), self.line_picks(l)))
     }
 
     /// T-3835: a loop's return run goes round once as run 0 does: its path run backward runs, or the
     /// way back `back_run_of` finds turns back no more often than run 0's path and passes the first
     /// stop no more often (no second lap).
-    pub fn back_laps(&self, stops: &[u32], path: &[u32], ones: &[(u32, u8)], picks: &[(u32, u32)]) -> bool {
+    pub fn back_laps(&self, stops: &[u32], path: &[PathEntry], ones: &[(u32, u8)], picks: &[(u32, u32)]) -> bool {
         if path.iter().all(|&p| self.partner_entry(p).is_some()) {
             return true;
         }
         let Some((_, back)) = self.back_run_with(stops, path, ones, picks) else { return false };
         let first = stops[0];
-        let passes = |p: &[u32]| p.iter().filter(|&&e| self.path_nodes(e).1 == first).count();
+        let passes = |p: &[PathEntry]| p.iter().filter(|&&e| self.path_nodes(e).1 == first).count();
         self.path_reversals(&back).len() <= self.path_reversals(path).len() && passes(&back) <= passes(path)
     }
 
     /// T-4000: whether line `l` runs over `stops` and `path`, by `check_line`'s rules (a way back
     /// included). A removal reroutes a line only onto such a path, else leaves it broken: a reroute
     /// `check_line` refuses would refuse the removal.
-    pub fn route_runs(&self, l: u32, stops: &[u32], path: &[u32]) -> bool {
+    pub fn route_runs(&self, l: u32, stops: &[u32], path: &[PathEntry]) -> bool {
         self.check_route(l, stops, path, self.runs_once(l, stops, path)).is_ok()
     }
 
     /// A loop set to run one way (T-2981), over `stops` and `path`, whatever its track allows.
-    pub(super) fn set_once(&self, l: u32, stops: &[u32], path: &[u32]) -> bool {
+    pub(super) fn set_once(&self, l: u32, stops: &[u32], path: &[PathEntry]) -> bool {
         self.line_one_way.get(l as usize).copied().unwrap_or(false) && self.loop_kind(stops, path) != LoopKind::None
     }
 
     /// The path of a line's return run (T-3094): its path run backward, or where that runs against a
     /// one-way track, the route back through its run 1 stops (`back_run_of`, T-3348). None when
     /// there is no way back.
-    pub fn back_path_of(&self, stops: &[u32], path: &[u32], ones: &[(u32, u8)]) -> Option<Vec<u32>> {
+    pub fn back_path_of(&self, stops: &[u32], path: &[PathEntry], ones: &[(u32, u8)]) -> Option<Vec<PathEntry>> {
         self.back_run_of(stops, path, ones).map(|r| r.1)
     }
 
     /// Line `l`'s return path (`back_run`: the one it keeps, else worked out).
-    pub fn back_path(&self, l: u32) -> Option<Vec<u32>> {
+    pub fn back_path(&self, l: u32) -> Option<Vec<PathEntry>> {
         self.back_run(l).map(|r| r.1)
     }
 
@@ -384,14 +385,14 @@ impl Network {
     /// back at a track end at the same cost, a station there or not (T-797, T-3595: never at a
     /// through station it passes or a junction). Returns the path and the side it arrives on at `to`.
     /// Tram track only for a hop to or from a tram stop (T-3889).
-    pub fn find_path(&self, from: u32, to: u32, arrived: Option<u8>) -> Option<(Vec<u32>, u8)> {
+    pub fn find_path(&self, from: u32, to: u32, arrived: Option<u8>) -> Option<(Vec<PathEntry>, u8)> {
         self.find_path_side(from, to, arrived, None, self.tram_stop(from) || self.tram_stop(to))
     }
 
     /// `find_path` arriving at `to` on the side `want` when given (T-798: a loop's closing hop
     /// arrives so the train carries on round). `tram`: the hop is a tram line's, which may run on
     /// any track; else it keeps off tram track (T-3889).
-    pub fn find_path_side(&self, from: u32, to: u32, arrived: Option<u8>, want: Option<u8>, tram: bool) -> Option<(Vec<u32>, u8)> {
+    pub fn find_path_side(&self, from: u32, to: u32, arrived: Option<u8>, want: Option<u8>, tram: bool) -> Option<(Vec<PathEntry>, u8)> {
         self.find_hop(from, to, arrived.map_or(Arrived::None, Arrived::Side), want, tram)
     }
 
@@ -403,11 +404,11 @@ impl Network {
     /// on along it (a cut has no moves; it never turns back there between a line's ends); a hop to one ends on the
     /// piece's entry, ranked by the time to the anchor. The side a train arrives on at an anchor is its direction along
     /// the piece (0 a to b).
-    pub fn find_hop(&self, from: u32, to: u32, arrived: Arrived, want: Option<u8>, tram: bool) -> Option<(Vec<u32>, u8)> {
+    pub fn find_hop(&self, from: u32, to: u32, arrived: Arrived, want: Option<u8>, tram: bool) -> Option<(Vec<PathEntry>, u8)> {
         let barred = |e: u32| self.edge_barred(e, tram);
         let mut s = Search::new(self);
         if let Some((piece, mid)) = self.anchor_of(to).filter(|a| !barred(a.0)) {
-            s.goal = Some(Goal { piece, mid, want, best: f64::INFINITY, entry: u32::MAX });
+            s.goal = Some(Goal { piece, mid, want, best: f64::INFINITY, entry: entry(piece, 0, 0) });
         }
         let on = match arrived {
             Arrived::On(p) => self.track_of(p).filter(|_| self.arrive_at(p).0 == from).map(|t| (p, t)),
@@ -429,7 +430,7 @@ impl Network {
                         continue;
                     }
                     let d = if dir == 0 { self.piece_time(e, mid, len) } else { self.piece_time(e, 0.0, mid) };
-                    if s.reach(p, t, d, u32::MAX) {
+                    if s.reach(p, t, d, None) {
                         s.toward(p, 0.0, Some(mid));
                     }
                 }
@@ -437,7 +438,7 @@ impl Network {
         } else if let Some((p, t)) = on {
             for (nst, k, nt) in self.table_from(p, t, false).map(|m| (m, 0.0)).chain(self.table_from(p, t, true).map(|m| (m, REVERSAL_SEARCH_S))).map(|((q, _, nt), c)| (q, c, nt)) {
                 let e = path_edge(nst);
-                if !barred(e) && s.reach(nst, nt, self.edge_time[e as usize] + k, u32::MAX) {
+                if !barred(e) && s.reach(nst, nt, self.edge_time[e as usize] + k, None) {
                     s.toward(nst, k, None);
                 }
             }
@@ -458,7 +459,7 @@ impl Network {
                 }
                 for st in self.port_entries(c) {
                     if let Some(t) = self.track_of(st) {
-                        if s.reach(st, t, self.edge_time[e as usize] + turn, u32::MAX) {
+                        if s.reach(st, t, self.edge_time[e as usize] + turn, None) {
                             s.toward(st, turn, None);
                         }
                     }
@@ -482,7 +483,7 @@ impl Network {
                 let e = path_edge(nst);
                 if !barred(e) {
                     let enter = d + if back == Some(k) { REVERSAL_SEARCH_S } else { 0.0 };
-                    if s.reach(nst, nt, enter + self.edge_time[e as usize], st) {
+                    if s.reach(nst, nt, enter + self.edge_time[e as usize], Some(st)) {
                         s.toward(nst, enter, None);
                     }
                 }
@@ -509,7 +510,7 @@ impl Network {
     }
 
     /// Fastest path through a list of stops, hop by hop; it may turn back at a stop.
-    pub fn route(&self, stops: &[u32], ones: &[(u32, u8)]) -> Option<Vec<u32>> {
+    pub fn route(&self, stops: &[u32], ones: &[(u32, u8)]) -> Option<Vec<PathEntry>> {
         if stops.iter().any(|&s| !self.node_ok(s) || self.platform_len(s) == 0) { return None; }
         self.route_hops(stops, ones).ok()
     }
@@ -517,13 +518,13 @@ impl Network {
     /// `route` over stops that are all stations, or the first hop with no path (T-2895: hop k runs
     /// from stop k to stop k + 1). Past a one-way station on the way back's track (T-3565,
     /// `route_legs`), and a one-way stop the player set (`ones`, T-3711) the other way.
-    pub fn route_hops(&self, stops: &[u32], ones: &[(u32, u8)]) -> Result<Vec<u32>, usize> {
+    pub fn route_hops(&self, stops: &[u32], ones: &[(u32, u8)]) -> Result<Vec<PathEntry>, usize> {
         self.route_hops_t(stops, ones, self.stops_tram(stops))
     }
 
     /// `route_hops` for a tram line's stops or a train line's (`tram`, T-3889: the whole line's, which
     /// `stops` may be only part of).
-    pub fn route_hops_t(&self, stops: &[u32], ones: &[(u32, u8)], tram: bool) -> Result<Vec<u32>, usize> {
+    pub fn route_hops_t(&self, stops: &[u32], ones: &[(u32, u8)], tram: bool) -> Result<Vec<PathEntry>, usize> {
         if let Some(p) = self.route_legs_t(stops, ones, tram) {
             return Ok(p);
         }
@@ -531,12 +532,12 @@ impl Network {
     }
 
     /// `route_hops` through every stop.
-    pub fn route_hops_plain(&self, stops: &[u32]) -> Result<Vec<u32>, usize> {
+    pub fn route_hops_plain(&self, stops: &[u32]) -> Result<Vec<PathEntry>, usize> {
         self.route_hops_plain_t(stops, self.stops_tram(stops))
     }
 
-    pub fn route_hops_plain_t(&self, stops: &[u32], tram: bool) -> Result<Vec<u32>, usize> {
-        let mut path: Vec<u32> = vec![];
+    pub fn route_hops_plain_t(&self, stops: &[u32], tram: bool) -> Result<Vec<PathEntry>, usize> {
+        let mut path: Vec<PathEntry> = vec![];
         let closes = stops.len() >= 3 && stops[0] == stops[stops.len() - 1];
         for (k, w) in stops.windows(2).enumerate() {
             let arrived = Arrived::after(&path);
@@ -554,7 +555,7 @@ impl Network {
 
     /// A hop's path from stop `at` put on the end of the path so far: a hop from an anchor (a stop inside a piece,
     /// T-4036) starts on the piece entry the one before it ended on, which the path holds once.
-    pub fn join_hop(&self, path: &mut Vec<u32>, hop: &[u32], at: u32) {
+    pub fn join_hop(&self, path: &mut Vec<PathEntry>, hop: &[PathEntry], at: u32) {
         let skip = (path.last().is_some() && path.last() == hop.first() && self.anchor_of(at).is_some()) as usize;
         path.extend_from_slice(&hop[skip.min(hop.len())..]);
     }
@@ -601,7 +602,7 @@ impl Network {
     /// The side a path ending at its first node must arrive on to carry straight on into its first
     /// entry (T-798: a circle line).
     /// At an anchor (`first`, T-4036) it arrives running the way the path leaves.
-    pub fn carry_on_side(&self, path: &[u32], first: u32) -> Option<u8> {
+    pub fn carry_on_side(&self, path: &[PathEntry], first: u32) -> Option<u8> {
         let &p0 = path.first()?;
         if self.anchor_of(first).is_some_and(|a| a.0 == path_edge(p0)) {
             return Some(path_dir(p0) as u8);
@@ -612,8 +613,8 @@ impl Network {
     /// Whether a loop's closing hop that carries on round (`carry`) is taken over the plain one,
     /// which may turn back at the first stop (`plain`): when it is at most `CARRY_SLACK_S` slower,
     /// so a closing never runs a long way round the network to avoid a turn (T-3021).
-    pub fn carry_worth(&self, carry: &[u32], plain: &[u32]) -> bool {
-        let t = |p: &[u32]| p.iter().map(|&x| self.edge_time[path_edge(x) as usize]).sum::<f64>();
+    pub fn carry_worth(&self, carry: &[PathEntry], plain: &[PathEntry]) -> bool {
+        let t = |p: &[PathEntry]| p.iter().map(|&x| self.edge_time[path_edge(x) as usize]).sum::<f64>();
         t(carry) <= t(plain) + CARRY_SLACK_S
     }
 
@@ -623,14 +624,14 @@ impl Network {
     /// train leaves node k over `path[k - 1]` the other way, k >= 1, the latest k where several
     /// fit); else carrying on along `path[k]` (a balloon's first pass, k <= `limit`, the earliest).
     /// Over tram track only for a tram line (`tram`, T-3889).
-    pub fn loop_back(&self, path: &[u32], back: bool, limit: usize, budget: f64, tram: bool) -> Option<(Vec<u32>, usize)> {
-        let barred = |p: u32| self.edge_barred(path_edge(p), tram);
+    pub fn loop_back(&self, path: &[PathEntry], back: bool, limit: usize, budget: f64, tram: bool) -> Option<(Vec<PathEntry>, usize)> {
+        let barred = |p: PathEntry| self.edge_barred(path_edge(p), tram);
         let &last = path.last()?;
         let mut nodes = vec![self.path_nodes(path[0]).0];
         nodes.extend(path.iter().map(|&p| self.path_nodes(p).1));
         self.port_side(path_edge(last), 1 - path_dir(last))?;
         // per node of the path, the rejoins there: (k, the entry the train carries on into)
-        let mut want: std::collections::HashMap<u32, Vec<(usize, u32)>> = Default::default();
+        let mut want: std::collections::HashMap<u32, Vec<(usize, PathEntry)>> = Default::default();
         for k in 0..nodes.len().min(limit + 1) {
             let entry = if back {
                 if k == 0 { continue; }
@@ -654,7 +655,7 @@ impl Network {
             }
             let (node, _) = self.arrive_at(st);
             if let Some(ks) = want.get(&node) {
-                let goes = |x: &&(usize, u32)| self.table_from(st, t, false).any(|m| m.0 == x.1);
+                let goes = |x: &&(usize, PathEntry)| self.table_from(st, t, false).any(|m| m.0 == x.1);
                 let hit = if back { ks.iter().rev().find(goes) } else { ks.iter().find(goes) };
                 if let Some(&(k, _)) = hit {
                     return Some((s.path_to(st), k));
@@ -662,7 +663,7 @@ impl Network {
             }
             for (nst, _, nt) in self.table_from(st, t, false) {
                 if !barred(nst) {
-                    s.reach(nst, nt, d + self.edge_time[path_edge(nst) as usize], st);
+                    s.reach(nst, nt, d + self.edge_time[path_edge(nst) as usize], Some(st));
                 }
             }
         }

@@ -29,7 +29,7 @@ impl Network {
         stops.iter().any(|&n| self.tram_stop(n))
     }
     /// Whether a path runs on tram track anywhere.
-    pub fn path_tram(&self, path: &[u32]) -> bool {
+    pub fn path_tram(&self, path: &[PathEntry]) -> bool {
         path.iter().any(|&p| self.edge_tram(path_edge(p)))
     }
     pub fn edge_tram(&self, e: u32) -> bool {
@@ -257,7 +257,7 @@ impl Network {
     /// loop), started at that stop: a balloon, so they turn there as at an end of the line rather than
     /// reversing partway. The same stops in the same order round the lap, and the same path. None for
     /// any other line.
-    pub fn branch_end(&self, d: &LineData) -> Option<(Vec<u32>, Vec<u32>)> {
+    pub fn branch_end(&self, d: &LineData) -> Option<(Vec<u32>, Vec<PathEntry>)> {
         let (stops, path) = (&d.stops, &d.path);
         if !d.one_way || d.bus.is_some() || d.ferry.is_some() || self.loop_kind(stops, path) != LoopKind::Circle {
             return None;
@@ -272,7 +272,7 @@ impl Network {
         }
         let mut s: Vec<u32> = stops[i..n - 1].iter().chain(&stops[..i]).copied().collect();
         s.push(stops[i]);
-        let p: Vec<u32> = path[k..].iter().chain(&path[..k]).copied().collect();
+        let p: Vec<PathEntry> = path[k..].iter().chain(&path[..k]).copied().collect();
         Some((s, p))
     }
 

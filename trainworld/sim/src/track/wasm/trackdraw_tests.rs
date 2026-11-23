@@ -1,6 +1,7 @@
 //! T-4034 (track rework stage d): the app is told which track each path entry runs on, so it draws trains and line
 //! ribbons on their own track of a piece of more than two.
 
+use crate::track::net::PathEntry;
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::{entry, path_dir, path_key};
@@ -89,7 +90,7 @@ fn t4034_the_app_is_told_each_entrys_track() {
         let back = a.line_back_tracks(l);
         assert!(a.line_back_path(l).is_empty(), "the return is the path backward at the app's level");
         assert_eq!(back.len(), fwd.len());
-        let on = |v: &[u8], path: &[u32]| path.iter().zip(v).filter(|(p, _)| quads.contains(&path_edge(**p))).map(|(_, &t)| t).collect::<Vec<_>>();
+        let on = |v: &[u8], path: &[PathEntry]| path.iter().zip(v).filter(|(p, _)| quads.contains(&path_edge(**p))).map(|(_, &t)| t).collect::<Vec<_>>();
         let back_path = a.w.svc.lines[l as usize].runs[1].piece_path(&a.w.net);
         let ret = if k == 2 { 3 } else { k as u8 };
         assert_eq!((on(&fwd, &path), on(&back, &back_path)), (vec![idx(k as u8); 2], vec![idx(ret); 2]), "L{k}");

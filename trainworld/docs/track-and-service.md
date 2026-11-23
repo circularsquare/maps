@@ -880,8 +880,11 @@ at a one-track station. An anchor is a node with no ports at its platforms' midd
 track of its piece (`derived.rs`); no tool places one until stage g (T-4037), and an edit that splits or relays its
 piece out from under it is refused. Routing reaches an anchor (T-4036): a train sets off from one along its piece
 either way on any track running so, after arriving carries straight on along its track (it never turns back there
-between a line's ends), and a hop to one ends on its piece. A line's path still holds whole pieces, so a line ending
-at an anchor holds the whole of its end piece and its runs start or end at the anchor; stops are matched on the
+between a line's ends), and a hop to one ends on its piece. A path entry may name a **part** of its track (T-4037):
+part k is the stretch between the k-th and next cut along the piece, the same on every track of it, and part 0 is
+the whole track on a piece nothing cuts; a run maps each entry to the one derived edge it names. Routing still writes
+whole pieces, a part 0 standing for the whole cut track where its path names no other part of the piece, so a line
+ending at an anchor holds the whole of its end piece and its runs start or end at the anchor; stops are matched on the
 path's nodes with the anchors put in (`stop_nodes_for`). Each hop after a line's first leaves by the moves and turns
 of the track it arrived on. The compile gives each track an id of its own, kept while the piece lives and across an undo:
 single track one track on the centre line (both ways, or one way as its way says, 6.1 "Track

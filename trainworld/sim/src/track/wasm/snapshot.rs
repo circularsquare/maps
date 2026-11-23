@@ -1,5 +1,6 @@
 //! What the last edit changed, and the network for the main thread's snapshot.
 
+use crate::track::net::PathEntry;
 use super::*;
 
 #[wasm_bindgen]
@@ -231,6 +232,24 @@ impl TrackApi {
             vec![]
         }
     }
+    /// T-4037: per entry of `line_path`, the window of its piece it runs over, `[from, to]` as fractions of the
+    /// piece's length from its end a (`[0, 1]` for a whole piece, every entry where no station is off the track).
+    pub fn line_path_windows(&self, id: u32) -> Vec<f64> {
+        let n = &self.w.net;
+        if !n.line_ok(id) {
+            return vec![];
+        }
+        let path = n.line_path(id);
+        let whole = crate::track::derived::reads_whole(path);
+        path.iter()
+            .zip(whole)
+            .flat_map(|(&p, w)| {
+                let len = n.edge_len.get(path_edge(p) as usize).copied().unwrap_or(0.0).max(1e-9);
+                let (a, b) = n.path_window(p, w).unwrap_or((0.0, len));
+                [(a / len).clamp(0.0, 1.0), (b / len).clamp(0.0, 1.0)]
+            })
+            .collect()
+    }
     /// T-3474: where a rail line's trains run only part of its plan, that part as
     /// `[stop0, stop1, path0, path1]` (ranges of `line_stops` and `line_path`); else empty.
     pub fn line_part(&self, id: u32) -> Vec<u32> {
@@ -254,7 +273,7 @@ impl TrackApi {
     /// backward (round one-way track, T-3094); else empty. T-3474: of the part it runs, for a partly
     /// built line. As `line_path`, the app's entries: "backward" is each piece the other way, on whatever track.
     pub fn line_back_path(&self, id: u32) -> Vec<u32> {
-        let backward = |fwd: &[u32]| fwd.iter().rev().map(|&p| app_entry(p) ^ 1).collect::<Vec<_>>();
+        let backward = |fwd: &[PathEntry]| fwd.iter().rev().map(|&p| app_entry(p) ^ 1).collect::<Vec<_>>();
         if let Some(l) = self.part_of(id) {
             let back = app_path(&l.runs[1].piece_path(&self.w.net));
             let same = back == backward(&l.runs[0].piece_path(&self.w.net));
@@ -345,7 +364,7 @@ impl TrackApi {
 }
 
 /// T-4034: `line_path_tracks` for a path of entries (`net::entry`).
-fn entry_tracks(n: &Network, path: &[u32]) -> Vec<u8> {
+fn entry_tracks(n: &Network, path: &[PathEntry]) -> Vec<u8> {
     if !path.iter().any(|&p| n.drawn_by_track(path_edge(p))) {
         return vec![];
     }

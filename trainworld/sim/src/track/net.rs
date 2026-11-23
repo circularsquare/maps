@@ -317,7 +317,7 @@ pub struct Platform {
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct RoutedBack {
     pub stops: Vec<u32>,
-    pub path: Vec<u32>,
+    pub path: Vec<PathEntry>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -327,8 +327,8 @@ pub struct LineData {
     pub colour: u32,
     /// Station nodes in order.
     pub stops: Vec<u32>,
-    /// The exact path from the first stop to the last, `edge << 1 | dir` (dir 0 = a to b).
-    pub path: Vec<u32>,
+    /// The exact path from the first stop to the last (`PathEntry`).
+    pub path: Vec<PathEntry>,
     /// Trains per hour for high, medium and low demand (SPEC 6.3).
     pub tph: [f32; 3],
     /// Whole trains allocated across both directions. None only for a line known by its rate alone (a TWT4 save's
@@ -905,7 +905,7 @@ pub struct Network {
     pub line_broken: Vec<bool>,
     line_free: Vec<u32>,
     pub stops: Pool<u32>,
-    pub paths: Pool<u32>,
+    pub paths: Pool<PathEntry>,
 
     /// Stations the player linked into one complex by hand (T-197): node pairs, smaller id first.
     /// Not part of the undo history (a setting, like fares); a pair whose node is no longer a
@@ -981,55 +981,94 @@ impl Stretch {
     pub fn stops<'a>(&self, stops: &'a [u32]) -> &'a [u32] {
         &stops[self.stop0 as usize..self.stop1 as usize]
     }
-    pub fn path<'a>(&self, path: &'a [u32]) -> &'a [u32] {
+    pub fn path<'a>(&self, path: &'a [PathEntry]) -> &'a [PathEntry] {
         &path[self.path0 as usize..self.path1 as usize]
     }
 }
 
-/// T-4033: a line path entry names a piece, one of its tracks by key (`TrackRec::key`) and a direction (0 a to b):
-/// `TAG | piece << 5 | key << 1 | dir`. Port codes (`Ports::end`, `edge << 1 | end`) and the app's entries
-/// (`app_entry`) are other encodings; the tag makes one used for the other fail loudly in tests (`entry_check`).
-pub const ENTRY_TAG: u32 = 1 << 31;
+/// A line path entry (T-4033, T-4037): a piece, one of its tracks by key (`TrackRec::key`), a part of that track and a
+/// direction (0 a to b), as `TAG | piece << 21 | part << 5 | key << 1 | dir`. Part k is the window between the k-th
+/// and (k + 1)-th cut along the piece (`Network::recut`; an anchor cuts every track of its piece, so part k is the
+/// same window on every track); part 0 is the whole track where the piece is not cut. A newtype, so port codes
+/// (`Ports::end`, `edge << 1 | end`) and the app's entries (`app_entry`) cannot be taken for one; the tag stays for the
+/// raw value (`raw`) the save and fingerprints see. Ordered by piece, part, key, dir: where every part is 0, the
+/// order of the `u32` entries before it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct PathEntry(u64);
 
-pub fn entry(piece: u32, key: u8, dir: u32) -> u32 {
-    if cfg!(test) {
-        assert!(piece < 1 << 26 && key < 16 && dir < 2, "entry({piece}, {key}, {dir})");
+pub const ENTRY_TAG: u64 = 1 << 63;
+/// Parts per piece a path entry can name.
+pub const MAX_PARTS: u32 = 1 << 16;
+
+impl PathEntry {
+    /// The packed value (for hashes and tests); `from_raw` takes it back.
+    pub fn raw(self) -> u64 {
+        self.0
     }
-    ENTRY_TAG | piece << 5 | (key as u32) << 1 | dir
-}
-
-#[inline]
-fn entry_check(p: u32) {
-    if cfg!(test) {
-        assert!(p & ENTRY_TAG != 0, "{p:#x} is not a path entry");
+    pub fn from_raw(v: u64) -> PathEntry {
+        if cfg!(test) {
+            assert!(v & ENTRY_TAG != 0, "{v:#x} is not a path entry");
+        }
+        PathEntry(v)
+    }
+    /// A key ordering entries by their app entry (`app_entry`), then as entries (part, then key): the route search's
+    /// tie order, so equal-time routes come out as when entries named only a piece. `from_app_order` takes it back.
+    pub fn app_order(self) -> u64 {
+        (path_edge(self) as u64) << 21 | (path_dir(self) as u64) << 20 | (path_part(self) as u64) << 4 | path_key(self) as u64
+    }
+    pub fn from_app_order(k: u64) -> PathEntry {
+        entry_part((k >> 21) as u32, (k & 15) as u8, (k >> 4 & (MAX_PARTS as u64 - 1)) as u32, (k >> 20 & 1) as u32)
     }
 }
 
-pub fn path_edge(p: u32) -> u32 {
-    entry_check(p);
-    (p & !ENTRY_TAG) >> 5
+pub fn entry(piece: u32, key: u8, dir: u32) -> PathEntry {
+    entry_part(piece, key, 0, dir)
 }
-pub fn path_dir(p: u32) -> u32 {
-    entry_check(p);
-    p & 1
+
+pub fn entry_part(piece: u32, key: u8, part: u32, dir: u32) -> PathEntry {
+    if cfg!(test) {
+        assert!(piece < 1 << 26 && key < 16 && part < MAX_PARTS && dir < 2, "entry_part({piece}, {key}, {part}, {dir})");
+    }
+    PathEntry(ENTRY_TAG | (piece as u64) << 21 | (part as u64) << 5 | (key as u64) << 1 | dir as u64)
+}
+
+pub fn path_edge(p: PathEntry) -> u32 {
+    ((p.0 & !ENTRY_TAG) >> 21) as u32
+}
+pub fn path_dir(p: PathEntry) -> u32 {
+    (p.0 & 1) as u32
 }
 /// The key of the track a path entry runs on.
-pub fn path_key(p: u32) -> u8 {
-    entry_check(p);
-    (p >> 1 & 15) as u8
+pub fn path_key(p: PathEntry) -> u8 {
+    (p.0 >> 1 & 15) as u8
+}
+/// The part of its track a path entry runs over (0 on a piece no anchor cuts).
+pub fn path_part(p: PathEntry) -> u32 {
+    (p.0 >> 5 & (MAX_PARTS as u64 - 1)) as u32
 }
 
-/// The same track and direction on piece `e` (a split's other half, a piece renumbered).
-pub fn with_piece(p: u32, e: u32) -> u32 {
-    entry(e, path_key(p), path_dir(p))
+/// The same track, part and direction on piece `e` (a piece renumbered).
+pub fn with_piece(p: PathEntry, e: u32) -> PathEntry {
+    entry_part(e, path_key(p), path_part(p), path_dir(p))
 }
 
-/// A path entry as the app and the fingerprints read it, `edge << 1 | dir`: the track goes (stage d sends it apart).
-pub fn app_entry(p: u32) -> u32 {
+/// The same piece, part and direction on the track keyed `key` (a rekey: part k is the same window on every track).
+pub fn with_key(p: PathEntry, key: u8) -> PathEntry {
+    entry_part(path_edge(p), key, path_part(p), path_dir(p))
+}
+
+/// The same piece, track and direction on part `part`.
+pub fn with_part(p: PathEntry, part: u32) -> PathEntry {
+    entry_part(path_edge(p), path_key(p), part, path_dir(p))
+}
+
+/// A path entry as the app and the fingerprints read it, `edge << 1 | dir`: the track and part go (stage d sends the
+/// track apart, `line_path` the part's window).
+pub fn app_entry(p: PathEntry) -> u32 {
     path_edge(p) << 1 | path_dir(p)
 }
 
-pub fn app_path(path: &[u32]) -> Vec<u32> {
+pub fn app_path(path: &[PathEntry]) -> Vec<u32> {
     path.iter().map(|&p| app_entry(p)).collect()
 }
 

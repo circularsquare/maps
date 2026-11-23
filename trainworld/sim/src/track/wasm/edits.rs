@@ -1,5 +1,6 @@
 //! New ids, the low-level edits and dragging a blueprint node.
 
+use crate::track::net::PathEntry;
 use super::*;
 
 #[wasm_bindgen]
@@ -484,7 +485,7 @@ impl TrackApi {
                 continue;
             }
             let mut ld = net.line_data(l)?;
-            let mut path: Vec<u32> = vec![];
+            let mut path: Vec<PathEntry> = vec![];
             for &p in &ld.path {
                 let pe = crate::track::net::path_edge(p);
                 match forward.iter().find(|f| f.0 == pe) {

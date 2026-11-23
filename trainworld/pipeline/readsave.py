@@ -118,12 +118,13 @@ def _twt7_body(r):
 
 
 def _path(r, spans):
-    path = []; p = 0
+    """(piece, dir) per entry, and per entry its part of the track (T-4037: 0 unless a station off the track cuts it)."""
+    path = []; parts = []; p = 0
     for _ in range(r.u()):
         v = r.i(); p += v >> 1; path.append((p, v & 1))
-        if spans:
-            r.u()  # the track's slot + 1
-    return path
+        # the track's slot + 1, plus 17 times the part
+        parts.append(r.u() // 17 if spans else 0)
+    return path, parts
 
 
 def read(path):
@@ -157,12 +158,12 @@ def read(path):
                 assert c <= 3, "stored picks are newer than this reader"
                 for _ in range(max(c - 1, 0)):
                     r.u()
-        path = _path(r, body >= 2)
+        path, parts = _path(r, body >= 2)
         if body >= 2 and r.u():  # the return run the line keeps: its stops, its path
             for _ in range(r.u()):
                 r.i()
             _path(r, True)
-        lines.append({"name": name, "colour": "#%06x" % colour, "tph": tph, "trains": trains, "stops": stops, "path": path})
+        lines.append({"name": name, "colour": "#%06x" % colour, "tph": tph, "trains": trains, "stops": stops, "path": path, "path_parts": parts})
     symbols = None
     links = []
     if t[r.o:r.o + 4] == b"LUI1":

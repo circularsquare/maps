@@ -2,6 +2,7 @@
 //! branch points, its lines moved or the edit refused naming one, and undone exactly; the piece then drawn track by
 //! track.
 
+use crate::track::net::PathEntry;
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::{path_dir, path_edge};
@@ -77,7 +78,7 @@ fn runs(a: &TrackApi, l: u32) -> bool {
 }
 
 /// Whether `path` runs west (b to a) over piece `e`.
-fn west_on(path: &[u32], e: u32) -> bool {
+fn west_on(path: &[PathEntry], e: u32) -> bool {
     path.iter().any(|&p| path_edge(p) == e && path_dir(p) == 1)
 }
 

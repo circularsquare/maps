@@ -221,7 +221,7 @@ fn a_heading_points_the_way_the_trains_go() {
     let i = nodes_of(net, path).iter().position(|&x| x == k).unwrap();
     let p = path[i];
     let pts = net.edge_vertices(crate::track::net::path_edge(p));
-    let next = if p & 1 == 0 { pts[1] } else { pts[pts.len() - 2] };
+    let next = if crate::track::net::path_dir(p) == 0 { pts[1] } else { pts[pts.len() - 2] };
     let (px, py) = (next.x - net.node_x[k as usize], next.y - net.node_y[k as usize]);
     assert!(h.cos() * px + h.sin() * py > 0.0, "heading {h} against the way on {px},{py}");
     // T-3139: along the track's tangent there, which points at the edge's first bend

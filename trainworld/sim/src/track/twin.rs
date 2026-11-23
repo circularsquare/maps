@@ -5,6 +5,7 @@
 //! split; the app shows the two added up. Capacity, timetables, boarding, money and demand see two
 //! ordinary lines.
 
+use crate::track::net::PathEntry;
 use super::geom;
 use super::net::{path_edge, LineData, Network};
 
@@ -129,7 +130,7 @@ impl Network {
 
     /// The twin's stops and path for line `l`: the stations beside its stops, joined in order the way
     /// any line's are (`route_hops`), turning back where it does, with a way back, and built where `l` is.
-    pub fn twin_plan(&self, l: u32) -> Result<(Vec<u32>, Vec<u32>), Why> {
+    pub fn twin_plan(&self, l: u32) -> Result<(Vec<u32>, Vec<PathEntry>), Why> {
         let i = l as usize;
         if !self.line_ok(l) || self.line_bus[i].is_some() || self.line_ferry[i].is_some() {
             return Err(Why::NotRail);
@@ -201,7 +202,7 @@ pub fn double(d: &mut LineData) {
 
 /// The twin line's data for `parent` (its data now) on `stops` and `path`, keeping `was` (the
 /// twin as it stands) where the settle owns a figure: a headway line's counts, every rate.
-pub fn twin_data(parent: u32, p: &LineData, stops: Vec<u32>, path: Vec<u32>, was: Option<&LineData>) -> LineData {
+pub fn twin_data(parent: u32, p: &LineData, stops: Vec<u32>, path: Vec<PathEntry>, was: Option<&LineData>) -> LineData {
     let mut d = p.clone();
     // T-4013: the twin's stop beside each of the line's lets riders on and off as the line's does
     if stops.len() == p.stops.len() {

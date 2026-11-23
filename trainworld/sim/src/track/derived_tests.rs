@@ -352,5 +352,59 @@ fn t4035_anchor_placed_incrementally_as_reloaded() {
     }
 }
 
+/// T-4037 (stage g1): a path entry names a part of a cut track. Each part's entry maps to its derived entry and back
+/// (both ways, every track of the cut piece, both directions); a whole-piece path read whole gives the run the same
+/// derived entries as the path written in parts read one entry to one; and a line whose path names parts saves the
+/// part in the slot varint and loads the same entries, re-saved to the same bytes. (Parts in a line's own path only
+/// pass the line check once the compile gives a cut its moves, g2: here the line is set on the store.)
+#[test]
+fn t4037_path_over_parts() {
+    use crate::track::net::{path_dir, path_edge, path_part, with_part};
+    let (_, mut cut, e, m) = twins(false, false);
+    let net = &cut.net;
+    for t in net.piece_tracks(e) {
+        for dir in (0..2).filter(|&dir| net.track_of(net.track_entry(t, dir)) == Some(t)) {
+            for k in 0..2 {
+                let p = with_part(net.track_entry(t, dir), k);
+                let x = net.d_entry(p).unwrap();
+                assert_eq!(net.d_path_entry(x), p, "track {t:?} dir {dir} part {k}");
+                let (a, b) = net.d_nodes(x);
+                assert!((k == 0) == (if dir == 0 { b == m } else { a == m }), "part {k} dir {dir}: the anchor at its end on the cut side");
+            }
+            assert!(net.d_entry(with_part(net.track_entry(t, dir), 2)).is_none(), "a part past the cuts names nothing");
+        }
+    }
+    // line 0 passes the anchor on its whole-piece path: the same path in parts maps to its run's entries one to one
+    let path = net.line_path(0).to_vec();
+    let parts: Vec<_> = path
+        .iter()
+        .flat_map(|&p| if path_edge(p) != e { vec![p] } else if path_dir(p) == 0 { vec![with_part(p, 0), with_part(p, 1)] } else { vec![with_part(p, 1), with_part(p, 0)] })
+        .collect();
+    assert_eq!(parts.len(), path.len() + 1);
+    let whole = reads_whole(&parts);
+    assert!(whole.iter().zip(&parts).all(|(&w, &p)| w == (path_edge(p) != e)));
+    let mut segs = vec![];
+    for (k, &p) in parts.iter().enumerate() {
+        let n = segs.len();
+        net.d_entries(p, whole[k], &mut segs);
+        assert_eq!(segs.len(), n + 1, "one derived entry per entry");
+    }
+    assert_eq!(segs, cut.svc.lines[0].runs[0].segs, "the run read whole");
+    assert_eq!(segs.iter().map(|&x| net.d_path_entry(x)).collect::<Vec<_>>(), parts, "and back to the entries");
+    // saved and loaded with its parts
+    let old = super::super::save::encode(&cut.net);
+    let net = &mut cut.net;
+    let mut d = net.line_data(0).unwrap();
+    d.path = parts.clone();
+    net.set_line(0, Some(d)).unwrap();
+    let bytes = super::super::save::encode(net);
+    assert_ne!(bytes, old, "the parts are written");
+    let (back, unread) = super::super::save::decode_read(&bytes).unwrap();
+    assert_eq!(unread, 0, "nothing unread");
+    assert_eq!(back.line_path(0), &parts[..]);
+    assert!(back.line_path(0).iter().any(|&p| path_part(p) == 1));
+    assert_eq!(super::super::save::encode(&back), bytes);
+}
+
 #[path = "derived_route_tests.rs"]
 mod route;

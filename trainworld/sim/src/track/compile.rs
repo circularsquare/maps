@@ -16,7 +16,7 @@
 //! to b first: the order of the old `edge * 2 + dir` keys, which capacity sorts by. An unrelated edit keeps every
 //! other id.
 
-use super::net::{entry, path_dir, path_edge, path_key, Join, Network, Ports, MAX_PORTS};
+use super::net::{entry, entry_part, path_dir, path_edge, path_key, path_part, with_part, Join, Network, PathEntry, Ports, MAX_PORTS};
 use super::params::{END_GAP_M, TRACK_PITCH_M};
 
 /// Directions a track carries: a to b, b to a.
@@ -120,6 +120,8 @@ fn layout(ways: &[u8]) -> Vec<(usize, f32)> {
 pub struct TrackSpan {
     pub piece: u32,
     pub slot: Option<u8>,
+    /// The part of the track (`net::path_part`).
+    pub part: u32,
     pub dir: u8,
 }
 
@@ -165,14 +167,14 @@ impl Network {
 
     /// The track a path entry runs on; None where its piece has no track of its key, or that track does not run its
     /// way.
-    pub fn track_of(&self, p: u32) -> Option<TrackId> {
+    pub fn track_of(&self, p: PathEntry) -> Option<TrackId> {
         let want = if path_dir(p) == 0 { WAY_AB } else { WAY_BA };
         let key = path_key(p);
         self.piece_tracks(path_edge(p)).find(|&t| self.dg.tracks[t.0 as usize].key == key).filter(|t| self.dg.tracks[t.0 as usize].way & want != 0)
     }
 
     /// The entry of track `t` running `dir`.
-    pub fn track_entry(&self, t: TrackId, dir: u32) -> u32 {
+    pub fn track_entry(&self, t: TrackId, dir: u32) -> PathEntry {
         let tr = self.track(t);
         entry(tr.piece, tr.key, dir)
     }
@@ -209,7 +211,7 @@ impl Network {
     /// The entry running `dir` on piece `e` on the first track (in id order) that runs that way: how an entry that
     /// names only a piece and a direction (old saves, the app's) is read. Key 0 where none runs it (a broken line's
     /// entry on a dead piece, or against one-way single track).
-    pub fn entry_for(&self, e: u32, dir: u32) -> u32 {
+    pub fn entry_for(&self, e: u32, dir: u32) -> PathEntry {
         if !self.edge_ok(e) {
             return entry(e, 0, dir);
         }
@@ -222,48 +224,48 @@ impl Network {
 
     /// Path entry `p` on the track of its piece that runs its way where the track it names no longer does (its key
     /// gone, or the track laid again another way); None where it runs, or no track of its piece runs that way.
-    pub fn rekeyed(&self, p: u32) -> Option<u32> {
+    pub fn rekeyed(&self, p: PathEntry) -> Option<PathEntry> {
         let e = path_edge(p);
         if !self.edge_ok(e) || self.track_of(p).is_some() {
             return None;
         }
-        let q = self.entry_for(e, path_dir(p));
+        let q = with_part(self.entry_for(e, path_dir(p)), path_part(p));
         self.track_of(q).is_some().then_some(q)
     }
 
     /// T-3954 (05-sim section 6): the entry a return run takes for path entry `p` run backward: its track's partner,
     /// the other way. None where the track has no partner (a one-way single) or the partner does not run that way.
-    pub fn partner_entry(&self, p: u32) -> Option<u32> {
+    pub fn partner_entry(&self, p: PathEntry) -> Option<PathEntry> {
         let partner = self.track(self.track_of(p)?).partner?;
-        let q = self.track_entry(partner, 1 - path_dir(p));
+        let q = with_part(self.track_entry(partner, 1 - path_dir(p)), path_part(p));
         (self.track_of(q) == Some(partner)).then_some(q)
     }
 
     /// Path entry `p`'s piece run the other way: on its partner where that runs so (`partner_entry`), else on the
     /// first track that runs that way (`entry_for`; which may be none, so the entry does not run).
-    pub fn reverse_entry(&self, p: u32) -> u32 {
-        self.partner_entry(p).unwrap_or_else(|| self.entry_for(path_edge(p), 1 - path_dir(p)))
+    pub fn reverse_entry(&self, p: PathEntry) -> PathEntry {
+        self.partner_entry(p).unwrap_or_else(|| with_part(self.entry_for(path_edge(p), 1 - path_dir(p)), path_part(p)))
     }
 
     /// The entries leaving through port end code `c` (`edge << 1 | end`): one per track of its piece that runs
     /// away from the node there.
-    pub fn port_entries(&self, c: u32) -> impl Iterator<Item = u32> + '_ {
+    pub fn port_entries(&self, c: u32) -> impl Iterator<Item = PathEntry> + '_ {
         let (e, which) = (c >> 1, c & 1);
         let want = if which == 0 { WAY_AB } else { WAY_BA };
         self.piece_tracks(e).filter(move |&t| self.track(t).way & want != 0).map(move |t| self.track_entry(t, which))
     }
 
     /// T-3954: a path entry as a span of the track it runs on, as the save names it (`TrackSpan`).
-    pub fn span_of(&self, p: u32) -> TrackSpan {
+    pub fn span_of(&self, p: PathEntry) -> TrackSpan {
         let e = path_edge(p);
         let slot = if self.edge_ok(e) { self.edge_recs[e as usize].slot_of(path_key(p)) } else { None };
-        TrackSpan { piece: e, slot, dir: path_dir(p) as u8 }
+        TrackSpan { piece: e, slot, part: path_part(p), dir: path_dir(p) as u8 }
     }
 
     /// A span as a path entry: the track in its slot (key 0 on a dead piece or a slot past the piece's tracks).
-    pub fn span_entry(&self, s: TrackSpan) -> u32 {
+    pub fn span_entry(&self, s: TrackSpan) -> PathEntry {
         let key = s.slot.filter(|_| self.edge_ok(s.piece)).and_then(|k| self.edge_recs[s.piece as usize].recs().get(k as usize)).map_or(0, |r| r.key);
-        entry(s.piece, key, s.dir as u32)
+        entry_part(s.piece, key, s.part, s.dir as u32)
     }
 
     /// Piece `e`'s tracks again (an edit touched it, or the way of its single track changed). Its ids stay where its
@@ -415,36 +417,36 @@ impl Network {
     }
 
     /// The track end of path entry `p` at node `n`: arriving there (`arrive`) or leaving.
-    fn end_of(&self, n: u32, p: u32, arrive: bool) -> Option<&TrackEnd> {
+    fn end_of(&self, n: u32, p: PathEntry, arrive: bool) -> Option<&TrackEnd> {
         self.end_index(n, p, arrive).map(|k| &self.node_compiled(n).ends[k])
     }
 
     /// `end_of`'s index into the node's `ends`.
-    fn end_index(&self, n: u32, p: u32, arrive: bool) -> Option<usize> {
+    fn end_index(&self, n: u32, p: PathEntry, arrive: bool) -> Option<usize> {
         let t = self.track_of(p)?;
         let port = self.node_ports[n as usize].find(path_edge(p), if arrive { 1 - path_dir(p) } else { path_dir(p) })?;
         self.node_compiled(n).ends.iter().position(|x| x.track == t && x.port as usize == port)
     }
 
     /// The node a path entry arrives at and the index there of the piece end it arrives by.
-    pub fn arrive_at(&self, p: u32) -> (u32, Option<usize>) {
+    pub fn arrive_at(&self, p: PathEntry) -> (u32, Option<usize>) {
         let (_, node) = self.path_nodes(p);
         (node, self.node_ports[node as usize].find(path_edge(p), 1 - path_dir(p)))
     }
 
     /// The entries a train arriving on path entry `p` may run on into through its node without turning back (the
     /// node's moves from its track end), with the index of the piece end each leaves by.
-    pub fn moves_from(&self, p: u32) -> impl Iterator<Item = (u32, usize)> + '_ {
+    pub fn moves_from(&self, p: PathEntry) -> impl Iterator<Item = (PathEntry, usize)> + '_ {
         self.track_of(p).into_iter().flat_map(move |t| self.table_from(p, t, false)).map(|(q, k, _)| (q, k))
     }
 
     /// The entries a train arriving on path entry `p` may turn back onto at its node (the node's turn moves).
-    pub fn turns_from(&self, p: u32) -> impl Iterator<Item = (u32, usize)> + '_ {
+    pub fn turns_from(&self, p: PathEntry) -> impl Iterator<Item = (PathEntry, usize)> + '_ {
         self.track_of(p).into_iter().flat_map(move |t| self.table_from(p, t, true)).map(|(q, k, _)| (q, k))
     }
 
     /// `moves_from` (`turns`: `turns_from`) for entry `p` on track `t`, with each entry's track.
-    pub(super) fn table_from(&self, p: u32, t: TrackId, turns: bool) -> impl Iterator<Item = (u32, usize, TrackId)> + '_ {
+    pub(super) fn table_from(&self, p: PathEntry, t: TrackId, turns: bool) -> impl Iterator<Item = (PathEntry, usize, TrackId)> + '_ {
         let (node, port) = self.arrive_at(p);
         let nt = self.node_compiled(node);
         let from = port.and_then(|port| nt.ends.iter().position(|x| x.track == t && x.port as usize == port));
@@ -459,12 +461,12 @@ impl Network {
 
     /// Whether a train may run on from path entry `p` into `q` through their node without turning
     /// back.
-    pub fn move_ok(&self, p: u32, q: u32) -> bool {
+    pub fn move_ok(&self, p: PathEntry, q: PathEntry) -> bool {
         self.moves_from(p).any(|(x, _)| x == q)
     }
 
     /// Whether a train may turn back from path entry `p` into `q` at their node: a turn move the node's table holds.
-    pub fn turn_ok(&self, p: u32, q: u32) -> bool {
+    pub fn turn_ok(&self, p: PathEntry, q: PathEntry) -> bool {
         self.turns_from(p).any(|(x, _)| x == q)
     }
 
@@ -476,7 +478,7 @@ impl Network {
 
     /// The crossing rule's positions of the move from path entry `p` into `q` at node `n`: its track's place on the
     /// node's side 0, then on side 1. Two moves cross at the node when `(a1 - a2)(b1 - b2) < 0`.
-    pub fn move_at(&self, n: u32, p: u32, q: u32) -> (f64, f64) {
+    pub fn move_at(&self, n: u32, p: PathEntry, q: PathEntry) -> (f64, f64) {
         let a = self.end_of(n, p, true).map_or(0.0, |x| x.pos as f64);
         let b = self.end_of(n, q, false).map_or(0.0, |x| x.pos as f64);
         let side_in = self.node_ports[n as usize].find(path_edge(p), 1 - path_dir(p)).map_or(0, |i| self.node_ports[n as usize].side[i]);

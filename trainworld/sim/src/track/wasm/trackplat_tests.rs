@@ -62,7 +62,7 @@ fn track(a: &TrackApi, e: u32, key: u8) -> TrackId {
 }
 
 /// A line of `stops` on `path` as set by the player (no route asked for), from line `like`'s data; its issues.
-fn set_line(a: &mut TrackApi, like: u32, stops: &[u32], path: impl FnOnce(&TrackApi) -> Vec<u32>) -> (u32, u32) {
+fn set_line(a: &mut TrackApi, like: u32, stops: &[u32], path: impl FnOnce(&TrackApi) -> Vec<crate::track::net::PathEntry>) -> (u32, u32) {
     let path = path(a);
     let id = a.new_line_id();
     let mut d = a.w.net.line_data(like).unwrap();
@@ -72,7 +72,7 @@ fn set_line(a: &mut TrackApi, like: u32, stops: &[u32], path: impl FnOnce(&Track
 }
 
 /// W to E east: the doubles' eastbound tracks, `key` on the two triples.
-fn east(a: &TrackApi, ns: &[u32; 5], ps: [u32; 2], key: u8) -> Vec<u32> {
+fn east(a: &TrackApi, ns: &[u32; 5], ps: [u32; 2], key: u8) -> Vec<crate::track::net::PathEntry> {
     let net = &a.w.net;
     vec![net.entry_for(piece(a, ns[0], ns[1]), 0), entry(ps[0], key, 0), entry(ps[1], key, 0), net.entry_for(piece(a, ns[3], ns[4]), 0)]
 }

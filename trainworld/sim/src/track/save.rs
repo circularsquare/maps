@@ -5,7 +5,7 @@
 
 use super::frame::FrameKind;
 use super::geom::Pi;
-use super::net::{app_entry, path_dir, path_edge, EdgeData, GroupLook, Join, TrackRec, Tracks, LineData, OuterGroup, Network, NodeData, PlatformAt, StationData, Weekend, ALIGHT_ONLY, BOARD_ONLY, DAY_UNKNOWN};
+use super::net::{app_entry, path_dir, path_edge, EdgeData, GroupLook, Join, TrackRec, Tracks, LineData, OuterGroup, Network, PathEntry, MAX_PARTS, NodeData, PlatformAt, StationData, Weekend, ALIGHT_ONLY, BOARD_ONLY, DAY_UNKNOWN};
 use super::params::*;
 use super::twin::Twin;
 
@@ -280,10 +280,14 @@ fn join_in(c: u64, unknown: &mut usize) -> Join {
     })
 }
 
+/// The step a part takes in an entry's slot varint: slot + 1 runs 0-16.
+const PART_STEP: u64 = 17;
+
 /// A line's path: its count, then per entry the piece as a delta from the last and its direction, and with `spans`
 /// (TWT7 body level 2, T-3954) the slot + 1 of the track it runs on (`compile::TrackSpan`, 0 on a piece no longer
-/// there).
-fn path_out(w: &mut W, net: &Network, path: &[u32], edge_id: &[u32], spans: bool) {
+/// there), plus 17 times its part (T-4037, `net::path_part`: 0 on a piece no anchor cuts, so every older save's
+/// bytes; an older reader takes a part as a slot past the piece and counts it unread).
+fn path_out(w: &mut W, net: &Network, path: &[PathEntry], edge_id: &[u32], spans: bool) {
     w.u(path.len() as u64);
     let mut prev = 0i64;
     for &p in path {
@@ -292,7 +296,8 @@ fn path_out(w: &mut W, net: &Network, path: &[u32], edge_id: &[u32], spans: bool
         w.i(((v - prev) << 1) | path_dir(p) as i64);
         prev = v;
         if spans {
-            w.u(net.span_of(p).slot.map_or(0, |s| s as u64 + 1));
+            let s = net.span_of(p);
+            w.u(s.slot.map_or(0, |s| s as u64 + 1) + PART_STEP * s.part as u64);
         }
     }
 }
@@ -1898,7 +1903,7 @@ fn read_old_body(bytes: &[u8], r: &mut R, unknown: &mut usize) -> Result<(Networ
 /// as unread, so the game refuses the save as newer rather than lose it.
 /// `path_out`'s path. A slot the piece has no track in counts as unread. Without slots (body level 1, TWT4-6) an
 /// entry runs on the first track of its piece that runs its way (`Network::entry_for`).
-fn path_in(r: &mut R, net: &mut Network, n_edges: usize, dead_edge: &mut Option<u32>, spans: bool, unknown: &mut usize) -> Result<Vec<u32>, String> {
+fn path_in(r: &mut R, net: &mut Network, n_edges: usize, dead_edge: &mut Option<u32>, spans: bool, unknown: &mut usize) -> Result<Vec<PathEntry>, String> {
     let mut path = vec![];
     let mut prev = 0i64;
     for _ in 0..r.u()? {
@@ -1909,12 +1914,14 @@ fn path_in(r: &mut R, net: &mut Network, n_edges: usize, dead_edge: &mut Option<
         let e = if live { e } else { *dead_edge.get_or_insert_with(|| net.alloc_edge()) };
         let dir = (v & 1) as u32;
         let p = if spans {
-            let slot = r.u()?.checked_sub(1);
+            let x = r.u()?;
+            let (slot, part) = ((x % PART_STEP).checked_sub(1), x / PART_STEP);
             let n = if live { net.edge_recs[e as usize].n() as u64 } else { 0 };
-            if slot.map_or(live, |s| s >= n) {
+            if slot.map_or(live, |s| s >= n) || part >= MAX_PARTS as u64 {
                 *unknown += 1;
             }
-            net.span_entry(super::compile::TrackSpan { piece: e, slot: slot.filter(|&s| s < n).map(|s| s as u8), dir: dir as u8 })
+            let part = if part < MAX_PARTS as u64 { part as u32 } else { 0 };
+            net.span_entry(super::compile::TrackSpan { piece: e, slot: slot.filter(|&s| s < n).map(|s| s as u8), part, dir: dir as u8 })
         } else {
             net.entry_for(e, dir)
         };

@@ -11,7 +11,7 @@
 use super::capacity::active_node_tracks;
 use super::compile::TrackId;
 use super::derived::DEntry;
-use super::net::{path_dir, path_edge, Network};
+use super::net::{path_dir, path_edge, Network, PathEntry};
 
 /// `Network::stop_nodes`.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -19,7 +19,7 @@ pub struct StopNodes {
     pub nodes: Vec<u32>,
     pub at: Vec<usize>,
     /// Per node after the first, the piece entry arriving there: `arr[j]` also leaves node `j`.
-    pub arr: Vec<u32>,
+    pub arr: Vec<PathEntry>,
     pub off: Vec<f64>,
     /// Per node, the path entries wholly before it, and whether it lies inside the entry after them (an anchor).
     pub pk: Vec<usize>,
@@ -78,7 +78,7 @@ impl Network {
     /// T-4035: a piece path's nodes (`path_nodes`) with the anchors its pieces are cut at put in, in running order:
     /// the nodes, each piece node's place among them (`at`, `path.len() + 1`), and per node after the first the piece
     /// entry arriving there (`arr`, for `match_run`'s path). So a line stops at an anchor its path runs through.
-    pub fn stop_nodes(&self, path: &[u32]) -> StopNodes {
+    pub fn stop_nodes(&self, path: &[PathEntry]) -> StopNodes {
         let mut sn = StopNodes::default();
         let Some(&p0) = path.first() else { return sn };
         sn.nodes.push(self.path_nodes(p0).0);
@@ -119,13 +119,13 @@ impl Network {
     /// first and last pieces (a terminus inside a piece: the path holds the whole piece, the run starts or ends
     /// there). `at` gives each piece node's place (0 for one left out before the start, the last for one after
     /// the end); `off` each node's distance along the path from the first, m.
-    pub fn stop_nodes_for(&self, path: &[u32], stops: &[u32]) -> StopNodes {
+    pub fn stop_nodes_for(&self, path: &[PathEntry], stops: &[u32]) -> StopNodes {
         self.stop_nodes_ends(path, stops.first().copied(), stops.last().copied(), self.stops_at_anchors(stops))
     }
 
     /// `stop_nodes_for` with the run's ends `first` and `last` and whether to put the anchors in (`anchors`: else the
     /// piece nodes alone).
-    pub fn stop_nodes_ends(&self, path: &[u32], first: Option<u32>, last: Option<u32>, anchors: bool) -> StopNodes {
+    pub fn stop_nodes_ends(&self, path: &[PathEntry], first: Option<u32>, last: Option<u32>, anchors: bool) -> StopNodes {
         if !anchors {
             let mut sn = StopNodes::default();
             let Some(&p0) = path.first() else { return sn };
@@ -180,12 +180,12 @@ impl Network {
     }
 
     /// `stop_reversals` of `path` as places in its stop nodes `sn` (`stop_nodes_for`).
-    pub fn stop_turns(&self, sn: &StopNodes, path: &[u32]) -> Vec<usize> {
+    pub fn stop_turns(&self, sn: &StopNodes, path: &[PathEntry]) -> Vec<usize> {
         self.stop_reversals(path).into_iter().map(|k| sn.at[k]).collect()
     }
 
     /// `path_reversals` of `path` as places in its stop nodes `sn`.
-    pub fn path_turns(&self, sn: &StopNodes, path: &[u32]) -> Vec<usize> {
+    pub fn path_turns(&self, sn: &StopNodes, path: &[PathEntry]) -> Vec<usize> {
         self.path_reversals(path).into_iter().map(|k| sn.at[k]).collect()
     }
 

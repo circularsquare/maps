@@ -7,6 +7,7 @@
 //! on its parent), the rest express lines over a corridor stopping at every third station. Same
 //! level corridors cross flat; the others pass over or under.
 
+use crate::track::net::PathEntry;
 use crate::track::tracks::Tracks;
 use super::geom::Pi;
 use super::net::{EdgeData, LineData, Network, NodeData, StationData};
@@ -165,7 +166,7 @@ pub fn synth(km: f64, stations: usize, lines: usize, seed: u64) -> Network {
     // Derive once so routing can see edge times and ports.
     let mut w = TrackWorld::new(net);
     let net = &mut w.net;
-    let station_nodes = |net: &Network, path: &[u32]| {
+    let station_nodes = |net: &Network, path: &[PathEntry]| {
         let mut v = vec![net.path_nodes(path[0]).0];
         v.extend(path.iter().map(|&p| net.path_nodes(p).1));
         v.into_iter().filter(|&n| net.platform_len(n) > 0).collect::<Vec<u32>>()

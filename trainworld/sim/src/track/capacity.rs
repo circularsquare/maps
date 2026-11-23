@@ -11,7 +11,7 @@
 
 use super::geom;
 use super::derived::DEntry;
-use super::net::{app_entry, CrossKind, Crossing, LoopKind, Network};
+use super::net::{app_entry, CrossKind, Crossing, LoopKind, Network, PathEntry};
 use super::params::*;
 use super::profile::{self, Hold};
 use super::overtake::{self, Plan};
@@ -778,8 +778,8 @@ fn build_crossings(net: &Network, lines: &[LineSvc], cand: &[u32], sel: &dyn Fn(
 /// other's junction resource with), over every line that is ok, running or not, for the map's
 /// train guard: per pair, the node and each move's arriving and leaving path entries as its run
 /// lists them.
-pub fn move_conflicts(net: &Network, lines: &[LineSvc]) -> Vec<[u32; 5]> {
-    let mut moves: Vec<(u32, f64, f64, u32, u32)> = vec![]; // node, pA, pB, in entry, out entry
+pub fn move_conflicts(net: &Network, lines: &[LineSvc]) -> Vec<(u32, [PathEntry; 4])> {
+    let mut moves: Vec<(u32, f64, f64, PathEntry, PathEntry)> = vec![]; // node, pA, pB, in entry, out entry
     for ls in lines {
         if !ls.ok || ls.is_bus() {
             continue;
@@ -797,7 +797,7 @@ pub fn move_conflicts(net: &Network, lines: &[LineSvc]) -> Vec<[u32; 5]> {
         }
     }
     // in the order of the app's entries first, as before tracks were named
-    let app = |m: &(u32, f64, f64, u32, u32)| (m.0, app_entry(m.3), app_entry(m.4), m.3, m.4);
+    let app = |m: &(u32, f64, f64, PathEntry, PathEntry)| (m.0, app_entry(m.3), app_entry(m.4), m.3, m.4);
     moves.sort_by(|a, b| app(a).cmp(&app(b)));
     moves.dedup_by(|a, b| (a.0, a.3, a.4) == (b.0, b.3, b.4));
     let mut out = vec![];
@@ -808,7 +808,7 @@ pub fn move_conflicts(net: &Network, lines: &[LineSvc]) -> Vec<[u32; 5]> {
             for b in a + 1..end {
                 let (x, y) = (&moves[a], &moves[b]);
                 if (x.1 - y.1) * (x.2 - y.2) < 0.0 {
-                    out.push([x.0, x.3, x.4, y.3, y.4]);
+                    out.push((x.0, [x.3, x.4, y.3, y.4]));
                 }
             }
         }
@@ -820,7 +820,7 @@ pub fn move_conflicts(net: &Network, lines: &[LineSvc]) -> Vec<[u32; 5]> {
 /// T-3745: the junction nodes where two moves some line runs cross (a line's own two directions
 /// count), sorted. A flat junction no line's moves cross at holds nothing, so the map hides its badge.
 pub fn conflict_nodes(net: &Network, lines: &[LineSvc]) -> Vec<u32> {
-    let mut nodes: Vec<u32> = move_conflicts(net, lines).iter().map(|p| p[0]).collect();
+    let mut nodes: Vec<u32> = move_conflicts(net, lines).iter().map(|p| p.0).collect();
     nodes.sort_unstable();
     nodes.dedup();
     nodes

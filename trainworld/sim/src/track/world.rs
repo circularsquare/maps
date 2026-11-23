@@ -2,6 +2,7 @@
 //! notes/T-008.md 7). `TrackWorld` is what the clock worker owns: the network, the service
 //! derived from it, and the undo history.
 
+use crate::track::net::PathEntry;
 use super::capacity::ResKind;
 use super::net::{path_dir, path_edge, with_piece, weekend_headway, EdgeData, Extra, Issue, LineData, Network, NodeData, RoutedBack, StationData, Weekend};
 use super::params::*;
@@ -2232,7 +2233,7 @@ impl TrackWorld {
             .filter(|&l| net.line_ok(l))
             .filter_map(|l| {
                 let path = net.line_path(l);
-                let new: Vec<u32> = path.iter().map(|&p| net.rekeyed(p).unwrap_or(p)).collect();
+                let new: Vec<PathEntry> = path.iter().map(|&p| net.rekeyed(p).unwrap_or(p)).collect();
                 if new == path {
                     return None;
                 }
@@ -2398,7 +2399,7 @@ impl TrackWorld {
         let mut rekeyed = false;
         for l in 0..self.net.line_count() as u32 {
             let Some(mut d) = self.net.line_data(l).filter(|_| self.net.line_ok(l)) else { continue };
-            let path: Vec<u32> = d.path.iter().map(|&p| self.net.rekeyed(p).unwrap_or(p)).collect();
+            let path: Vec<PathEntry> = d.path.iter().map(|&p| self.net.rekeyed(p).unwrap_or(p)).collect();
             if path != d.path {
                 d.path = path;
                 rekeyed |= self.net.set_line(l, Some(d)).is_ok();

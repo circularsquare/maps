@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
-use crate::track::net::path_edge;
+use crate::track::net::{path_edge, PathEntry};
 
 #[wasm_bindgen]
 impl TrackApi {
@@ -138,7 +138,7 @@ fn zip3(edges: &[u32], slots: &[u8], ways: &[u8]) -> Vec<(u32, u8, u8)> {
 
 /// A way plan's lines as `oneway_effects` gives them: line, 1 if it can take another way and 0 if it has none.
 #[allow(clippy::type_complexity)]
-fn effect_rows(plan: Result<(Op, Vec<(u32, Option<Vec<u32>>)>), Issue>) -> Vec<f64> {
+fn effect_rows(plan: Result<(Op, Vec<(u32, Option<Vec<PathEntry>>)>), Issue>) -> Vec<f64> {
     match plan {
         Ok((_, rows)) => rows.iter().flat_map(|r| [r.0 as f64, r.1.is_some() as u8 as f64]).collect(),
         Err(_) => vec![],
@@ -153,7 +153,7 @@ impl TrackApi {
     /// (`Network::back_path_of`). A loop that runs one way only needs its path to avoid the flag.
     /// `set` is (piece, slot, way), single track only unless `tracks` (`spread_ways`); one op per piece.
     #[allow(clippy::type_complexity)]
-    pub(super) fn oneway_plan(&mut self, set: &[(u32, u8, u8)], tracks: bool) -> Result<(Op, Vec<(u32, Option<Vec<u32>>)>), Issue> {
+    pub(super) fn oneway_plan(&mut self, set: &[(u32, u8, u8)], tracks: bool) -> Result<(Op, Vec<(u32, Option<Vec<PathEntry>>)>), Issue> {
         let net = &self.w.net;
         let mut pieces: Vec<(u32, EdgeData)> = vec![];
         for (edge, slot, way) in spread_ways(net, set, tracks)? {
@@ -187,7 +187,7 @@ impl TrackApi {
     /// the other track's way, set as the player's (`TrackRec::way`), its ends joined to that track's side where they
     /// meet double track. Lines on the removed track take another way through their stops, as a way change sends them
     /// (`way_lines`). The kept track is drawn on the piece's centre line between its ends.
-    pub(super) fn track_delete_plan(&mut self, set: &[(u32, u8)]) -> Result<(Op, Vec<(u32, Option<Vec<u32>>)>), Issue> {
+    pub(super) fn track_delete_plan(&mut self, set: &[(u32, u8)]) -> Result<(Op, Vec<(u32, Option<Vec<PathEntry>>)>), Issue> {
         let net = &self.w.net;
         let (mut ops, mut edges) = (vec![], vec![]);
         for &(edge, slot) in set {
@@ -213,7 +213,7 @@ impl TrackApi {
 
     /// The edit `ops` (way changes on `edges`) and the lines it moves, each with its new path (None: it has none).
     #[allow(clippy::type_complexity)]
-    pub(super) fn way_lines(&mut self, mut ops: Vec<Op>, mut edges: Vec<u32>) -> Result<(Op, Vec<(u32, Option<Vec<u32>>)>), Issue> {
+    pub(super) fn way_lines(&mut self, mut ops: Vec<Op>, mut edges: Vec<u32>) -> Result<(Op, Vec<(u32, Option<Vec<PathEntry>>)>), Issue> {
         let net = &self.w.net;
         let op = if ops.len() == 1 { ops.remove(0) } else { Op::Batch(ops) };
         let rail = |l: u32| net.line_ok(l) && net.line_bus.get(l as usize).map_or(true, |b| b.is_none()) && net.line_ferry.get(l as usize).map_or(true, |f| f.is_none());
@@ -223,8 +223,8 @@ impl TrackApi {
         hit.extend(net.back_watch(&edges));
         hit.sort_unstable();
         hit.dedup();
-        let lines: Vec<(u32, Vec<u32>, Vec<u32>, bool, Vec<(u32, u8)>)> = hit.iter().map(|&l| (l, net.line_stops(l).to_vec(), net.line_path(l).to_vec(), net.line_runs_once(l), net.line_ones(l).to_vec())).collect();
-        let was: Vec<Option<Vec<u32>>> = lines.iter().map(|x| net.back_path(x.0)).collect();
+        let lines: Vec<(u32, Vec<u32>, Vec<PathEntry>, bool, Vec<(u32, u8)>)> = hit.iter().map(|&l| (l, net.line_stops(l).to_vec(), net.line_path(l).to_vec(), net.line_runs_once(l), net.line_ones(l).to_vec())).collect();
+        let was: Vec<Option<Vec<PathEntry>>> = lines.iter().map(|x| net.back_path(x.0)).collect();
         // T-3647: a line already broken loses nothing here, so it never refuses the edit (it was refusing every
         // switch in the game, the one that would mend it included); it runs again if the edit gives it a way
         let broken: Vec<bool> = lines.iter().map(|x| net.line_broken.get(x.0 as usize).copied().unwrap_or(false)).collect();
@@ -258,7 +258,7 @@ impl TrackApi {
     /// A way plan (`way_lines`) as the ops of one edit, refused with `OneWayNoWay` naming the first line it leaves
     /// with no way.
     #[allow(clippy::type_complexity)]
-    pub(super) fn plan_ops(&mut self, (op, rows): (Op, Vec<(u32, Option<Vec<u32>>)>)) -> Result<(Vec<Op>, usize), Issue> {
+    pub(super) fn plan_ops(&mut self, (op, rows): (Op, Vec<(u32, Option<Vec<PathEntry>>)>)) -> Result<(Vec<Op>, usize), Issue> {
         let mut ops = vec![op];
         for (l, path) in &rows {
             let Some(path) = path else { return Err(Issue::OneWayNoWay { line: *l }) };

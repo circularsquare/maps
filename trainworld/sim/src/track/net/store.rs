@@ -793,7 +793,7 @@ impl Network {
     pub fn edge_roads(&self, e: u32) -> &[[f64; 2]] {
         self.road_spans.get(self.edge_roads[e as usize])
     }
-    pub fn line_path(&self, l: u32) -> &[u32] {
+    pub fn line_path(&self, l: u32) -> &[PathEntry] {
         self.paths.get(self.line_path[l as usize])
     }
     pub fn line_stops(&self, l: u32) -> &[u32] {
@@ -841,7 +841,7 @@ impl Network {
         }
     }
     /// Entry and exit node of a path entry.
-    pub fn path_nodes(&self, p: u32) -> (u32, u32) {
+    pub fn path_nodes(&self, p: PathEntry) -> (u32, u32) {
         let e = path_edge(p);
         if path_dir(p) == 0 {
             (self.edge_a[e as usize], self.edge_b[e as usize])

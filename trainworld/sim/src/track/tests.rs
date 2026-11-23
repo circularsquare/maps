@@ -1,5 +1,6 @@
 //! End-to-end tests of the track model through edit operations.
 
+use crate::track::net::PathEntry;
 use crate::track::tracks::Tracks;
 use super::capacity::ResKind;
 use super::cost::{RunMask, WaterMask};
@@ -193,7 +194,7 @@ fn a_line_runs_the_built_part_of_its_plan_and_keeps_the_rest_planned() {
     assert_eq!(ls.part.map(|s| (s.stop0, s.stop1)), Some((0, 3)));
     assert_eq!(ls.kind, LoopKind::None);
     assert_eq!(ls.runs[0].pentries(&w.net), w.net.line_path(l)[..2].to_vec());
-    let back: Vec<u32> = ls.runs[0].pentries(&w.net).iter().rev().map(|&p| w.net.reverse_entry(p)).collect();
+    let back: Vec<PathEntry> = ls.runs[0].pentries(&w.net).iter().rev().map(|&p| w.net.reverse_entry(p)).collect();
     assert_eq!(ls.runs[1].pentries(&w.net), back);
     assert_eq!((ls.runs[0].stop_s.len(), ls.runs[1].stop_s.len()), (3, 3), "the planned stop is not called at");
     // once the rest is built the whole plan runs
@@ -638,13 +639,13 @@ fn junction_delay_matches_the_spec_example() {
     // T-1966: the map's guard gets the same pair, as the two owners' moves
     let pairs = super::capacity::move_conflicts(&w.net, &w.svc.lines);
     assert_eq!(pairs.len(), 1, "{pairs:?}");
-    assert_eq!(pairs[0][0], j);
+    assert_eq!(pairs[0].0, j);
     let moves_of = |l: u32, r: usize| {
         let run = &w.svc.lines[l as usize].runs[r];
         let k = run.nodes.iter().position(|&n| n == j).unwrap();
         [w.net.d_pentry(run.segs[k - 1]), w.net.d_pentry(run.segs[k])]
     };
-    let got = [[pairs[0][1], pairs[0][2]], [pairs[0][3], pairs[0][4]]];
+    let got = [[pairs[0].1[0], pairs[0].1[1]], [pairs[0].1[2], pairs[0].1[3]]];
     assert!(got.contains(&moves_of(a, 0)) && got.contains(&moves_of(b, 1)), "{got:?}");
     // A flying junction removes it.
     let (w, _, _, _) = y_junction([15.0, 18.0, 0.0], true);
@@ -1616,7 +1617,7 @@ fn a_route_without_a_reversal_wins_when_similar() {
     for n in [p, s, q] {
         station(&mut w, n, 200);
     }
-    let len = |w: &TrackWorld, path: &[u32]| path.iter().map(|&x| w.net.edge_len[crate::track::net::path_edge(x) as usize]).sum::<f64>();
+    let len = |w: &TrackWorld, path: &[PathEntry]| path.iter().map(|&x| w.net.edge_len[crate::track::net::path_edge(x) as usize]).sum::<f64>();
     let path = w.net.route(&[p, s, q], &[]).unwrap();
     assert!(w.net.path_reversals(&path).is_empty());
     let back = 6000.0 + len(&w, &w.net.route(&[p, q], &[]).unwrap());

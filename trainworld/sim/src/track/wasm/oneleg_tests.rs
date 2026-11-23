@@ -136,7 +136,7 @@ fn assert_all_served(a: &TrackApi, l: u32, what: &str) {
 }
 
 /// A line as stored: its stops, path and way back.
-type Made = (Vec<u32>, Vec<u32>, Option<Vec<u32>>);
+type Made = (Vec<u32>, Vec<crate::track::net::PathEntry>, Option<Vec<crate::track::net::PathEntry>>);
 fn made(a: &TrackApi, l: u32) -> Made {
     (a.w.net.line_stops(l).to_vec(), a.w.net.line_path(l).to_vec(), a.w.net.back_path(l))
 }

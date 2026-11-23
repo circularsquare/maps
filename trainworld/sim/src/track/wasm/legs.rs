@@ -24,7 +24,7 @@ pub(super) fn split(net: &Network, stops: &[u32]) -> Option<(Vec<u32>, Vec<u32>)
 /// cost least (`best_slot`), in station order, tried with the skeleton both ways round and the
 /// cheaper kept, so the line is the same whichever way round the skeleton came. None when that
 /// leaves no route or no way back.
-pub(super) fn flatten(net: &Network, skel: &[u32], legs: &[u32], memo: &mut HopMemo, ones: &[(u32, u8)]) -> Option<(Vec<u32>, Vec<u32>)> {
+pub(super) fn flatten(net: &Network, skel: &[u32], legs: &[u32], memo: &mut HopMemo, ones: &[(u32, u8)]) -> Option<(Vec<u32>, Vec<PathEntry>)> {
     if skel.windows(2).any(|w| w[0] == w[1]) {
         return None;
     }
@@ -39,7 +39,7 @@ pub(super) fn flatten(net: &Network, skel: &[u32], legs: &[u32], memo: &mut HopM
         return a;
     }
     let b = place(net, &rs, legs, memo, ones).map(|x| x.0);
-    let key = |x: &(Vec<u32>, Vec<u32>)| (order_cost(net, &x.0, &x.1), x.0.clone().min(x.0.iter().rev().copied().collect()));
+    let key = |x: &(Vec<u32>, Vec<PathEntry>)| (order_cost(net, &x.0, &x.1), x.0.clone().min(x.0.iter().rev().copied().collect()));
     let take_b = match (&a, &b) {
         (Some(a), Some(b)) => {
             let (ka, kb) = (key(a), key(b));
@@ -58,7 +58,7 @@ pub(super) fn flatten(net: &Network, skel: &[u32], legs: &[u32], memo: &mut HopM
 }
 
 /// `flatten` with the skeleton as given, and whether some one-way station went in by cost.
-fn place(net: &Network, skel: &[u32], legs: &[u32], memo: &mut HopMemo, ones: &[(u32, u8)]) -> Option<((Vec<u32>, Vec<u32>), bool)> {
+fn place(net: &Network, skel: &[u32], legs: &[u32], memo: &mut HopMemo, ones: &[(u32, u8)]) -> Option<((Vec<u32>, Vec<PathEntry>), bool)> {
     let mut sorted = legs.to_vec();
     sorted.sort_unstable();
     sorted.dedup();
@@ -73,13 +73,13 @@ fn place(net: &Network, skel: &[u32], legs: &[u32], memo: &mut HopMemo, ones: &[
         // T-3961: on the stop nodes, so a one-way station may be an anchor (`stop_nodes_ends`; the piece nodes where
         // no stop is one)
         let anchors = net.stops_at_anchors(skel) || net.stops_at_anchors(&sorted);
-        let sn = |p: &[u32], s: &[u32]| net.stop_nodes_ends(p, s.first().copied(), s.last().copied(), anchors);
+        let sn = |p: &[PathEntry], s: &[u32]| net.stop_nodes_ends(p, s.first().copied(), s.last().copied(), anchors);
         // T-3651: one neither passes (faster track beside its leg) is taken by the run that can
         let (fnodes, bnodes) = (sn(&fwd, skel).nodes, sn(&back, &rs).nodes);
         let off: Vec<u32> = sorted.iter().copied().filter(|s| !fnodes.contains(s) && !bnodes.contains(s)).collect();
         if !off.is_empty() {
             // T-3711: a run need not reach a one-way stop the player set that the other run serves
-            let own = |s: &[u32], p: &[u32]| -> Vec<u32> {
+            let own = |s: &[u32], p: &[PathEntry]| -> Vec<u32> {
                 let n = s.len();
                 (0..n).filter(|&j| j == 0 || j + 1 == n || net.one_stop_side(ones, s[j]).is_none() || net.path_serves(p, s[j], ones)).map(|j| s[j]).collect()
             };
@@ -131,7 +131,7 @@ fn place(net: &Network, skel: &[u32], legs: &[u32], memo: &mut HopMemo, ones: &[
 /// `stops` with their one-way stations where `flatten` puts them, the skeleton kept in its order
 /// unless it turns back and a straighter one exists (T-1899, `straighten`); None for a line with
 /// none, or where `flatten` gives nothing.
-pub(super) fn ordered(net: &Network, stops: &[u32], memo: &mut HopMemo, ones: &[(u32, u8)]) -> Option<(Vec<u32>, Vec<u32>)> {
+pub(super) fn ordered(net: &Network, stops: &[u32], memo: &mut HopMemo, ones: &[(u32, u8)]) -> Option<(Vec<u32>, Vec<PathEntry>)> {
     let (skel, legs) = split(net, stops)?;
     memo.tram |= net.stops_tram(stops);
     let skel = route_memo(net, &skel, memo, ones).and_then(|p| straighten(net, &skel, &p, ones)).map_or(skel, |s| s.0);
@@ -141,7 +141,7 @@ pub(super) fn ordered(net: &Network, stops: &[u32], memo: &mut HopMemo, ones: &[
 /// A click adding `station` to an open line with `old` stops (`best_insert`): a one-way station
 /// joins the set, any other goes into the skeleton where `best_slot` puts it; then `flatten`.
 /// None when the line would have no one-way station, for `best_slot` over all the stops.
-pub(super) fn insert(net: &Network, old: &[u32], station: u32, memo: &mut HopMemo, ones: &[(u32, u8)]) -> Option<(Vec<u32>, Vec<u32>)> {
+pub(super) fn insert(net: &Network, old: &[u32], station: u32, memo: &mut HopMemo, ones: &[(u32, u8)]) -> Option<(Vec<u32>, Vec<PathEntry>)> {
     // T-3889: a memo shared by every station tried (`stop_tiers`) keeps the line's own kind after
     let was = memo.tram;
     let out = insert_in(net, old, station, memo, ones);
@@ -149,7 +149,7 @@ pub(super) fn insert(net: &Network, old: &[u32], station: u32, memo: &mut HopMem
     out
 }
 
-fn insert_in(net: &Network, old: &[u32], station: u32, memo: &mut HopMemo, ones: &[(u32, u8)]) -> Option<(Vec<u32>, Vec<u32>)> {
+fn insert_in(net: &Network, old: &[u32], station: u32, memo: &mut HopMemo, ones: &[(u32, u8)]) -> Option<(Vec<u32>, Vec<PathEntry>)> {
     if old.contains(&station) || closed(old) || !old.iter().chain(std::iter::once(&station)).any(|&s| net.leg_heading(s).is_some()) {
         return None;
     }
@@ -169,7 +169,7 @@ fn insert_in(net: &Network, old: &[u32], station: u32, memo: &mut HopMemo, ones:
 
 /// `sort_stops` for a line with one-way stations: the skeleton put in again one stop at a time as
 /// clicks would, then `flatten`. None for a line with none.
-pub(super) fn sorted(net: &Network, stops: &[u32], memo: &mut HopMemo, ones: &[(u32, u8)]) -> Option<(Vec<u32>, Vec<u32>)> {
+pub(super) fn sorted(net: &Network, stops: &[u32], memo: &mut HopMemo, ones: &[(u32, u8)]) -> Option<(Vec<u32>, Vec<PathEntry>)> {
     let (skel, legs) = split(net, stops)?;
     memo.tram |= net.stops_tram(stops);
     let mut s: Vec<u32> = vec![];

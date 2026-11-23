@@ -198,9 +198,9 @@ impl Network {
     /// on the other track from its platform. At a run's first stop it is the track a train arriving
     /// to turn there comes in on (the one it leaves by, the other way), or for a circle the one it
     /// comes round on.
-    pub fn run_passes(&self, segs: &[u32], stop_idx: &[u32], circle: bool) -> Vec<bool> {
+    pub fn run_passes(&self, segs: &[PathEntry], stop_idx: &[u32], circle: bool) -> Vec<bool> {
         let node_at = |k: usize| if k == 0 { self.path_nodes(segs[0]).0 } else { self.path_nodes(segs[k - 1]).1 };
-        let arrive = |p: u32| self.port_side(path_edge(p), 1 - path_dir(p));
+        let arrive = |p: PathEntry| self.port_side(path_edge(p), 1 - path_dir(p));
         stop_idx.iter().map(|&k| {
             let k = k as usize;
             let n = node_at(k);

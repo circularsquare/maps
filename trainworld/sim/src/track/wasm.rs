@@ -10,6 +10,7 @@
 //! real; it, removing constructed track or stations, and changing a constructed junction or
 //! platform are final (they clear the undo history). Money is US$M.
 
+use crate::track::net::PathEntry;
 use super::boarding::Boarding;
 use super::bridge;
 use super::cost::{BlockIndex, ClassGrid, GeoMask, MaskSet, NoWater, RunMask, TransformedMask, UnionMask, WaterMask, WorldWater};
@@ -1032,7 +1033,7 @@ fn vertex_kmh(f: &geom::Fit, i: usize, cap: f64) -> f64 {
 /// line's stops, T-3889).
 #[derive(Default)]
 pub(super) struct HopMemo {
-    hops: std::collections::HashMap<(u32, u32, Arrived, u8, bool), Option<(Vec<u32>, u8)>>,
+    hops: std::collections::HashMap<(u32, u32, Arrived, u8, bool), Option<(Vec<PathEntry>, u8)>>,
     tram: bool,
 }
 
@@ -1053,7 +1054,7 @@ impl HopMemo {
 /// `Network::route`, with each hop's search kept in `memo`: the same answer, but trying a stop in
 /// every slot searches each hop once. A loop's closing hop takes the side that carries on round
 /// (T-798) when that is worth it (`Network::carry_worth`), as `route` does.
-fn route_memo(net: &Network, stops: &[u32], memo: &mut HopMemo, ones: &[(u32, u8)]) -> Option<Vec<u32>> {
+fn route_memo(net: &Network, stops: &[u32], memo: &mut HopMemo, ones: &[(u32, u8)]) -> Option<Vec<PathEntry>> {
     if stops.iter().any(|&s| !net.node_ok(s) || net.platform_len(s) == 0) {
         return None;
     }
@@ -1086,7 +1087,7 @@ fn closed(stops: &[u32]) -> bool {
 /// came makes no loop). A closing that turns back at the first stop, or runs back over the line's
 /// own track (past its stations without stopping), is not offered: a loop at an end is `turns`
 /// (T-3021).
-fn close_path(net: &Network, line: u32, memo: &mut HopMemo) -> Option<Vec<u32>> {
+fn close_path(net: &Network, line: u32, memo: &mut HopMemo) -> Option<Vec<PathEntry>> {
     let stops = net.line_stops(line);
     if stops.len() < 2 || closed(stops) || stops.len() == 2 && stops[0] == stops[1] {
         return None;
@@ -1104,18 +1105,18 @@ fn close_path(net: &Network, line: u32, memo: &mut HopMemo) -> Option<Vec<u32>> 
 #[derive(Debug, PartialEq)]
 struct Turn {
     stops: Vec<u32>,
-    path: Vec<u32>,
+    path: Vec<PathEntry>,
     branch: u32,
 }
 
 /// A path's node list, `path.len() + 1` nodes.
-fn nodes_of(net: &Network, path: &[u32]) -> Vec<u32> {
+fn nodes_of(net: &Network, path: &[PathEntry]) -> Vec<u32> {
     path.first().map_or(vec![], |&f| std::iter::once(net.path_nodes(f).0).chain(path.iter().map(|&p| net.path_nodes(p).1)).collect())
 }
 
 /// A rough round trip of `line` run over `stops` and `path` (track time, dwells, turnarounds; a
 /// loop one way), to compare a turn with what it replaces.
-fn round_guess(net: &Network, line: u32, stops: &[u32], path: &[u32]) -> f64 {
+fn round_guess(net: &Network, line: u32, stops: &[u32], path: &[PathEntry]) -> f64 {
     let t: f64 = path.iter().map(|&p| net.edge_time[path_edge(p) as usize]).sum();
     let (dwell, turn) = (net.line_dwell[line as usize] as f64, net.line_turn[line as usize] as f64);
     let n = stops.len() as f64;
@@ -1134,7 +1135,7 @@ fn turn_allowance(old: f64) -> f64 {
 
 /// The open line `stops`/`path` turned round a loop past its last stop: out to the end, round the
 /// loop, and back over the stops before the point it rejoins, closing at the first stop.
-fn turn_last(net: &Network, line: u32, stops: &[u32], path: &[u32], memo: &mut HopMemo) -> Option<Turn> {
+fn turn_last(net: &Network, line: u32, stops: &[u32], path: &[PathEntry], memo: &mut HopMemo) -> Option<Turn> {
     let n = stops.len();
     if n < 2 || path.is_empty() {
         return None;
@@ -1153,7 +1154,7 @@ fn turn_last(net: &Network, line: u32, stops: &[u32], path: &[u32], memo: &mut H
 
 /// A balloon turned round a loop past its first stop too, a circle: from the first stop after
 /// the point it rejoins, round both loops.
-fn turn_first(net: &Network, line: u32, stops: &[u32], path: &[u32], memo: &mut HopMemo) -> Option<Turn> {
+fn turn_first(net: &Network, line: u32, stops: &[u32], path: &[PathEntry], memo: &mut HopMemo) -> Option<Turn> {
     let n = stops.len();
     let sn = net.stop_nodes_for(path, stops);
     let at = net.match_run(&sn.nodes, stops, &net.stop_turns(&sn, path), &[], &sn.arr)?.0;
@@ -1172,10 +1173,10 @@ fn turned(net: &Network, line: u32, stops: Vec<u32>, branch: u32, old: f64, turn
     if !closed(&stops) || stops.windows(2).any(|w| w[0] == w[1]) {
         return None;
     }
-    let ok = |s: &[u32], path: &[u32]| net.path_reversals(path).len() == turns && net.loop_kind(s, path) != LoopKind::None && round_guess(net, line, s, path) <= old + turn_allowance(old);
+    let ok = |s: &[u32], path: &[PathEntry]| net.path_reversals(path).len() == turns && net.loop_kind(s, path) != LoopKind::None && round_guess(net, line, s, path) <= old + turn_allowance(old);
     // the closing hop may carry on round a loop at the first stop's end too; if that is too long,
     // the turn alone (a balloon) is offered
-    let take = |path: Vec<u32>| {
+    let take = |path: Vec<PathEntry>| {
         let s = every_pass(net, &stops, &path);
         ok(&s, &path).then_some(Turn { stops: s, path, branch })
     };
@@ -1184,7 +1185,7 @@ fn turned(net: &Network, line: u32, stops: Vec<u32>, branch: u32, old: f64, turn
 
 /// `route_memo` for a loop's stops with the closing hop the quickest way, turning back at the
 /// first stop if that is it.
-fn route_plain_close(net: &Network, stops: &[u32], memo: &mut HopMemo) -> Option<Vec<u32>> {
+fn route_plain_close(net: &Network, stops: &[u32], memo: &mut HopMemo) -> Option<Vec<PathEntry>> {
     let n = stops.len();
     let mut path = route_memo(net, &stops[..n - 1], memo, &[])?;
     let arrived = Arrived::after(&path);
@@ -1210,12 +1211,12 @@ fn turns(net: &Network, line: u32, memo: &mut HopMemo) -> Vec<Turn> {
 }
 
 /// `turns` for a line run over `stops` and `path`, each end's.
-fn turns_of(net: &Network, line: u32, stops: &[u32], path: &[u32], memo: &mut HopMemo) -> Vec<Turn> {
+fn turns_of(net: &Network, line: u32, stops: &[u32], path: &[PathEntry], memo: &mut HopMemo) -> Vec<Turn> {
     if closed(stops) {
         return if net.loop_kind(stops, path) == LoopKind::Balloon { turn_first(net, line, stops, path, memo).into_iter().collect() } else { vec![] };
     }
     let back: Vec<u32> = stops.iter().rev().copied().collect();
-    let back_path: Vec<u32> = path.iter().rev().map(|&p| net.reverse_entry(p)).collect();
+    let back_path: Vec<PathEntry> = path.iter().rev().map(|&p| net.reverse_entry(p)).collect();
     let mut out: Vec<Turn> = turn_last(net, line, stops, path, memo).into_iter().collect();
     out.extend(turn_last(net, line, &back, &back_path, memo));
     out
@@ -1247,7 +1248,7 @@ fn unturn_branch(net: &Network, line: u32, memo: &mut HopMemo) -> Option<u32> {
 /// before or after another at the same station: a turn round a loop with no stop of its own between
 /// stops there once. The path is kept. An open line, or stops that do not match the path, come back
 /// as they are.
-pub(super) fn every_pass(net: &Network, stops: &[u32], path: &[u32]) -> Vec<u32> {
+pub(super) fn every_pass(net: &Network, stops: &[u32], path: &[PathEntry]) -> Vec<u32> {
     if !closed(stops) || path.is_empty() {
         return stops.to_vec();
     }
@@ -1321,7 +1322,7 @@ fn reroute_against_ways(net: &mut Network) -> bool {
 /// straight along it unless that way is over three times as long: a flat 5 km let a long way round
 /// lose to reversing at a stop, and clicks then built lines that went back and forth.
 /// The length is the run's, from the first of `stops` to the last (T-4036: an anchor end counts its piece up to it).
-fn order_cost(net: &Network, stops: &[u32], path: &[u32]) -> f64 {
+fn order_cost(net: &Network, stops: &[u32], path: &[PathEntry]) -> f64 {
     let len: f64 = if net.stops_at_anchors(stops) {
         net.stop_nodes_for(path, stops).off.last().copied().unwrap_or(0.0)
     } else {
@@ -1332,7 +1333,7 @@ fn order_cost(net: &Network, stops: &[u32], path: &[u32]) -> f64 {
 
 /// The line's stops with `station` inserted where its path costs least (`order_cost`), and that
 /// path (`TrackApi::insert_stop`). None if the line is not there.
-fn best_insert(net: &Network, line: u32, station: u32, memo: &mut HopMemo) -> Option<(Vec<u32>, Vec<u32>)> {
+fn best_insert(net: &Network, line: u32, station: u32, memo: &mut HopMemo) -> Option<(Vec<u32>, Vec<PathEntry>)> {
     if !net.line_ok(line) {
         return None;
     }
@@ -1350,11 +1351,11 @@ fn best_insert(net: &Network, line: u32, station: u32, memo: &mut HopMemo) -> Op
 /// the route search `set_stops` uses. Between slots with the same path (a stretch the line runs out
 /// and back over), the one whose stops lie closest together along it wins (T-1674), then the end.
 /// None if no slot has a route, or it is a stop already.
-fn best_slot(net: &Network, old: &[u32], station: u32, memo: &mut HopMemo, ones: &[(u32, u8)]) -> Option<(Vec<u32>, Vec<u32>)> {
+fn best_slot(net: &Network, old: &[u32], station: u32, memo: &mut HopMemo, ones: &[(u32, u8)]) -> Option<(Vec<u32>, Vec<PathEntry>)> {
     if old.contains(&station) {
         return None;
     }
-    let mut best: Option<(Vec<u32>, Vec<u32>)> = None;
+    let mut best: Option<(Vec<u32>, Vec<PathEntry>)> = None;
     let mut best_len = f64::INFINITY;
     let mut best_spread = None;
     // a loop takes new stops between its first stop and its closing one (T-798); a balloon also
@@ -1402,13 +1403,13 @@ fn best_slot(net: &Network, old: &[u32], station: u32, memo: &mut HopMemo, ones:
 /// as a click puts a stop in (`best_slot`): that order and its path if it turns back fewer times
 /// and costs less. Catches lines an edit left going back and forth along one way, whichever
 /// edit it was.
-fn straighten(net: &Network, stops: &[u32], path: &[u32], ones: &[(u32, u8)]) -> Option<(Vec<u32>, Vec<u32>)> {
+fn straighten(net: &Network, stops: &[u32], path: &[PathEntry], ones: &[(u32, u8)]) -> Option<(Vec<u32>, Vec<PathEntry>)> {
     let turns = net.path_reversals(path).len();
     if turns == 0 || stops.len() < 3 || closed(stops) {
         return None;
     }
     let mut memo = HopMemo::of(net.stops_tram(stops) || net.path_tram(path));
-    let mut best: (Vec<u32>, Vec<u32>) = (vec![], vec![]);
+    let mut best: (Vec<u32>, Vec<PathEntry>) = (vec![], vec![]);
     for &s in stops {
         best = best_slot(net, &best.0, s, &mut memo, ones)?;
     }
@@ -1418,7 +1419,7 @@ fn straighten(net: &Network, stops: &[u32], path: &[u32], ones: &[(u32, u8)]) ->
 /// The sum of the distances along `path` between every two of `stops`, as the line's trains run
 /// it: smaller when a stop on a stretch run out and back is served on the pass nearer the rest
 /// of the line (T-1674). Infinite if the stops do not match the path.
-fn stop_spread(net: &Network, stops: &[u32], path: &[u32], ones: &[(u32, u8)]) -> f64 {
+fn stop_spread(net: &Network, stops: &[u32], path: &[PathEntry], ones: &[(u32, u8)]) -> f64 {
     if path.is_empty() {
         return 0.0;
     }
@@ -1429,7 +1430,7 @@ fn stop_spread(net: &Network, stops: &[u32], path: &[u32], ones: &[(u32, u8)]) -
 }
 
 /// The nodes where a path turns back, in order (T-797).
-fn turn_nodes(net: &Network, path: &[u32]) -> Vec<u32> {
+fn turn_nodes(net: &Network, path: &[PathEntry]) -> Vec<u32> {
     net.path_reversals(path).into_iter().map(|k| net.path_nodes(path[k]).0).collect()
 }
 

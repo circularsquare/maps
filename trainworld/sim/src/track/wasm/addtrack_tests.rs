@@ -165,7 +165,7 @@ fn t4024_double_to_four_tracks_in_two_adds() {
         let l2 = line(&mut a, &[w, e]);
         let mut d = a.w.net.line_data(l2).unwrap();
         d.path = new_path(&a);
-        let ws: Vec<u32> = d.path.clone();
+        let ws: Vec<crate::track::net::PathEntry> = d.path.clone();
         assert_eq!(a.run(Op::Line { id: l2, data: Some(d) }), 0, "{}", a.issues());
         assert!(runs(&a, l2), "{:?}", a.w.net.check_line(l2));
         assert!(a.w.net.line_path(l2).iter().any(|&p| path_edge(p) == xm && path_key(p) >= 2), "on a new track: {ws:?}");

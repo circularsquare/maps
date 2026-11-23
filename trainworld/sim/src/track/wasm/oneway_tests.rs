@@ -42,7 +42,7 @@ fn force_way(a: &mut TrackApi, e: u32, w: u8) {
     a.w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
 }
 
-fn runs(a: &TrackApi, l: u32) -> [Vec<u32>; 2] {
+fn runs(a: &TrackApi, l: u32) -> [Vec<crate::track::net::PathEntry>; 2] {
     let ls = &a.w.svc.lines[l as usize];
     [ls.runs[0].pentries(&a.w.net), ls.runs[1].pentries(&a.w.net)]
 }

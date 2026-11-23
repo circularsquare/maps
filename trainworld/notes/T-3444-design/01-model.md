@@ -228,8 +228,11 @@ side at any level, and those the player joins to it. The complex stays as today 
 
 ### Line
 
-- **Path**: stored in authored terms, as a list of (track id, direction) spans from first stop to last. A span
-  covers a whole bundle track from node to node, so placing or removing a platform changes no line's path.
+- **Path**: stored in authored terms, as a list of (track, part, direction) spans from first stop to last. A span
+  covers a part of a bundle track: the stretch between two stations' cuts (or a node) along the piece, the whole
+  track where no station stands on it. Every station is then a node of the path and a turn at one is an ordinary
+  turn. Placing or removing a station rewrites the paths over its piece in the same edit (T-4037, notes/T-4037-design.md
+  section 3, (b), Anita's pick 11-23); the pieces the player draws, prices and deletes stay whole.
 - **Return run**: by default the forward path mapped track by track to its stored **partner** (on a double, the
   other track). That is a lookup, not a search, so a line on ordinary double, quad or AA/BB costs nothing to rebuild
   on an unrelated edit. Only where a track has no partner (one-way legs drawn as separate singles) is the return
