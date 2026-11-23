@@ -2519,3 +2519,6 @@ mod platpic_tests;
 /// T-4024: Add a track.
 #[cfg(test)]
 mod addtrack_tests;
+/// T-4116: panics found by replaying random edits on real saves.
+#[cfg(test)]
+mod t4116_tests;
