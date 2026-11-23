@@ -319,11 +319,19 @@ fn t4035_anchor_edit_and_undo() {
     // (its extra ids come off the free list in another order: derived ids are compiled, not restored)
     agree("placed again", &run_figures(&w), &figures.0, 0.0);
     agree("placed again", &cap_figures(&w), &figures.1, 0.0);
-    let placed = exact(&w);
-    // a split of the piece under it leaves the platforms off their piece: refused
+    let bytes = super::super::save::encode(&w.net);
+    // T-4037: a split of the piece beside it keeps the anchor on its half and the paths in parts, undone to the bit
     let (n2, e2) = (w.net.alloc_node(), w.net.alloc_edge());
-    assert!(w.apply(Op::Split { edge: e, s: 1000.0, node: n2, new_edge: e2 }).is_err(), "a split under an anchor waits for stage g");
-    assert_eq!(exact(&w), placed);
+    w.apply(Op::Split { edge: e, s: at / 2.0, node: n2, new_edge: e2 }).unwrap();
+    let (on, mid) = w.net.anchor_of(m).unwrap();
+    assert!(on == e2 && (mid - at / 2.0).abs() < 2.5, "{on} {mid}");
+    assert!((0..w.net.line_count() as u32).all(|l| !w.net.line_ok(l) || w.net.check_line(l).is_ok()));
+    w.undo().unwrap().unwrap();
+    // (records to the bit; the cut's extra ids come off the free list again and a crossing's place is found again to
+    // 1e-14, so compare figures, not ids)
+    assert_eq!(super::super::save::encode(&w.net), bytes);
+    agree("split undone", &run_figures(&w), &figures.0, 1e-12);
+    agree("split undone", &cap_figures(&w), &figures.1, 1e-12);
 }
 
 fn geom_heading(w: &TrackWorld, e: u32, s: f64) -> f64 {

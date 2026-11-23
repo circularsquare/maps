@@ -1,0 +1,190 @@
+//! T-4037 (track rework g3): a station placed inside a piece as an anchor (`add_station` kind 3) leaves the track
+//! whole; a line stops and turns back there; it slides between its neighbours; a split or a join beside it and its
+//! removal keep the lines over the piece in parts; every edit undoes to the bit.
+
+use super::*;
+use crate::track::net::{path_edge, path_part, PathEntry};
+
+fn api() -> TrackApi {
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e9);
+    a
+}
+fn free(x: f64, y: f64) -> [f64; 5] {
+    [0.0, 0.0, x, y, 0.0]
+}
+fn ends(a: [f64; 5], b: [f64; 5]) -> Vec<f64> {
+    a.iter().chain(b.iter()).copied().collect()
+}
+fn node_near(a: &TrackApi, x: f64, y: f64) -> u32 {
+    let n = &a.w.net;
+    let d = |k: u32| (n.node_x[k as usize] - x).hypot(n.node_y[k as usize] - y);
+    (0..n.node_count() as u32).filter(|&k| n.node_ok(k) && n.node_ports[k as usize].n > 0).min_by(|&p, &q| d(p).total_cmp(&d(q))).unwrap()
+}
+fn bytes(a: &TrackApi) -> Vec<u8> {
+    crate::track::save::encode(&a.w.net)
+}
+fn pieces(a: &TrackApi) -> Vec<u32> {
+    let n = &a.w.net;
+    (0..n.edge_count() as u32).filter(|&e| n.edge_ok(e)).collect()
+}
+fn anchors(a: &TrackApi) -> Vec<u32> {
+    let n = &a.w.net;
+    (0..n.node_count() as u32).filter(|&k| n.node_ok(k) && n.anchor_of(k).is_some()).collect()
+}
+/// The parts of piece `e` a path runs over, in order.
+fn parts_on(path: &[PathEntry], e: u32) -> Vec<u32> {
+    path.iter().filter(|&&p| path_edge(p) == e).map(|&p| path_part(p)).collect()
+}
+fn line_ok(a: &TrackApi, l: u32) -> bool {
+    let net = &a.w.net;
+    !net.line_broken[l as usize] && net.check_line(l).is_ok() && a.w.svc.lines[l as usize].ok
+}
+
+struct Placed {
+    a: TrackApi,
+    piece: u32,
+    w: u32,
+    e: u32,
+    m: u32,
+    l: u32,
+    /// the state before the anchor, and its line's path then
+    before: Vec<u8>,
+    path0: Vec<PathEntry>,
+}
+
+/// A double W (0, 0) to E (4000, 0) with stations at its ends and a line W - E, then a station placed at its middle
+/// as an anchor.
+fn placed() -> Placed {
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let (w, e) = (node_near(&a, 0.0, 0.0), node_near(&a, 4000.0, 0.0));
+    for n in [w, e] {
+        let (x, y) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
+        assert_eq!(a.add_station(1, n, x, y, 200, "S".into()), 0, "{}", a.issues());
+    }
+    let l = a.w.net.alloc_line();
+    assert_eq!(a.set_line_with_trains(l, &[w, e], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    let piece = pieces(&a)[0];
+    let (before, path0) = (bytes(&a), a.w.net.line_path(l).to_vec());
+    assert_eq!(a.add_station(3, piece, 2000.0, 30.0, 200, "M".into()), 0, "{}", a.issues());
+    let m = anchors(&a)[0];
+    Placed { a, piece, w, e, m, l, before, path0 }
+}
+
+#[test]
+fn t4037_anchor_placed_stops_turns_and_undoes() {
+    let Placed { mut a, piece, w, e, m, l, before, path0 } = placed();
+    let net = &a.w.net;
+    assert_eq!(pieces(&a), [piece], "the track stays one piece");
+    let (on, mid) = net.anchor_of(m).unwrap();
+    assert!(on == piece && (mid - 2000.0).abs() < 2.1, "{mid}");
+    assert_eq!(net.node_tracks(m), 2);
+    assert_eq!(net.station_platforms(m).iter().flatten().count(), 2, "a platform on each track");
+    assert_eq!(parts_on(net.line_path(l), piece), [0, 1], "the line over it in parts");
+    assert!(line_ok(&a, l));
+    assert_eq!(a.add_stop(l, m), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_stops(l), &[w, m, e]);
+    assert!(line_ok(&a, l));
+    // a line from W to it turns back there
+    let l2 = a.w.net.alloc_line();
+    assert_eq!(a.set_line_with_trains(l2, &[w, m], 4, 2, 0, 30.0, 180.0, 0, 0, "T".into()), 0, "{}", a.issues());
+    assert!(line_ok(&a, l2));
+    assert!(parts_on(a.w.net.line_path(l2), piece).iter().all(|&k| k == 0), "on the part before it");
+    let runs = &a.w.svc.lines[l2 as usize].runs;
+    assert!(runs.iter().all(|r| !r.nodes.contains(&e)) && runs.iter().any(|r| r.nodes.contains(&m)), "its trains turn at the anchor");
+    for _ in 0..3 {
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+    }
+    assert_eq!(a.w.net.line_path(l), &path0[..]);
+    assert_eq!(bytes(&a), before, "undone to the bit");
+}
+
+#[test]
+fn t4037_anchor_slides_between_its_neighbours() {
+    let Placed { mut a, piece, l, m, .. } = placed();
+    assert_eq!(a.add_stop(l, m), 0, "{}", a.issues());
+    let (start, path) = (bytes(&a), a.w.net.line_path(l).to_vec());
+    let (x, y) = (a.w.net.node_x[m as usize], a.w.net.node_y[m as usize]);
+    let mid = |a: &TrackApi| a.w.net.anchor_of(m).unwrap().1;
+    let was = mid(&a);
+    assert_eq!(a.move_node(m, x + 300.0, y + 50.0), 0, "{}", a.issues());
+    assert!((mid(&a) - was - 300.0).abs() < 0.01, "slid along its piece to the nearest point, {}", mid(&a));
+    let (px, py, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(piece), mid(&a));
+    assert!((a.w.net.node_x[m as usize] - px).hypot(a.w.net.node_y[m as usize] - py) < 0.01, "its node on the track");
+    assert_eq!(a.w.net.line_path(l), &path[..], "no path changes");
+    assert!(line_ok(&a, l));
+    // past the far end: as near as a platform may come to E's (200 m back from that track end)
+    assert_eq!(a.move_node(m, 9000.0, 0.0), 0, "{}", a.issues());
+    let len = a.w.net.edge_len[piece as usize];
+    assert!(mid(&a) < len - 301.0 && mid(&a) > len - 302.0, "{} of {len}", mid(&a));
+    // never past another station: a second anchor at 1000 stops it
+    assert_eq!(a.add_station(3, piece, 1000.0, 0.0, 200, "N".into()), 0, "{}", a.issues());
+    assert_eq!(a.move_node(m, 0.0, 0.0), 0, "{}", a.issues());
+    let other = anchors(&a).into_iter().find(|&k| k != m).unwrap();
+    let gap = mid(&a) - a.w.net.anchor_of(other).unwrap().1;
+    assert!((200.0..200.1).contains(&gap), "stopped beside it, {gap}");
+    assert!(line_ok(&a, l));
+    for _ in 0..4 {
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+    }
+    assert_eq!(bytes(&a), start, "undone to the bit");
+}
+
+#[test]
+fn t4037_split_and_join_beside_an_anchor() {
+    let Placed { mut a, piece, l, m, .. } = placed();
+    assert_eq!(a.add_stop(l, m), 0, "{}", a.issues());
+    let start = bytes(&a);
+    let trip = a.w.svc.lines[l as usize].round_trip.clone();
+    let agree = |a: &TrackApi, what: &str| {
+        let now = &a.w.svc.lines[l as usize].round_trip;
+        assert!(trip.iter().zip(now).all(|(x, y)| (x - y).abs() <= 1e-6 * x.abs().max(1.0)), "{what}: {trip:?} {now:?}");
+    };
+    // a station placed at 600 the old way splits the piece: the anchor goes with the half it is on, the paths follow
+    assert_eq!(a.add_station(2, piece, 600.0, 0.0, 200, "S".into()), 0, "{}", a.issues());
+    let s = node_near(&a, 600.0, 0.0);
+    let (on, mid) = a.w.net.anchor_of(m).unwrap();
+    assert!(on != piece && a.w.net.edge_ok(on) && (mid - 1400.0).abs() < 2.5, "on the second half, {on} {mid}");
+    assert_eq!(parts_on(a.w.net.line_path(l), on), [0, 1]);
+    assert!(line_ok(&a, l));
+    agree(&a, "split");
+    // that station removed, the halves join again, the anchor on the joined piece where it was
+    let split = bytes(&a);
+    assert_eq!(a.remove_station(s), 0, "{}", a.issues());
+    assert_eq!(pieces(&a).len(), 1, "joined");
+    let (on, mid) = a.w.net.anchor_of(m).unwrap();
+    assert!(a.w.net.edge_ok(on) && (mid - 2000.0).abs() < 2.5, "{on} {mid}");
+    assert_eq!(parts_on(a.w.net.line_path(l), on), [0, 1]);
+    assert!(line_ok(&a, l));
+    agree(&a, "joined");
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(bytes(&a), split, "the join undone to the bit");
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(bytes(&a), start, "the split undone to the bit");
+}
+
+#[test]
+fn t4037_anchor_removed_and_piece_reshaped() {
+    let Placed { mut a, piece, w, e, m, l, path0, .. } = placed();
+    assert_eq!(a.add_stop(l, m), 0, "{}", a.issues());
+    let start = bytes(&a);
+    // removed: the line loses the stop, its path whole again
+    assert_eq!(a.remove_station(m), 0, "{}", a.issues());
+    assert!(!a.w.net.node_ok(m) && anchors(&a).is_empty());
+    assert_eq!(a.w.net.line_stops(l), &[w, e]);
+    assert_eq!(a.w.net.line_path(l), &path0[..]);
+    assert!(line_ok(&a, l));
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(bytes(&a), start, "undone to the bit");
+    // W dragged off the line: the piece reshapes, the anchor keeps its chainage and its node goes with the track
+    let mid = a.w.net.anchor_of(m).unwrap().1;
+    assert_eq!(a.move_node(w, 0.0, 400.0), 0, "{}", a.issues());
+    assert_eq!(a.w.net.anchor_of(m).unwrap(), (piece, mid));
+    let (px, py, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(piece), mid);
+    assert!((a.w.net.node_x[m as usize] - px).hypot(a.w.net.node_y[m as usize] - py) < 0.01, "its node on the reshaped track");
+    assert!(a.w.net.node_y[m as usize] > 150.0);
+    assert!(line_ok(&a, l));
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(bytes(&a), start, "undone to the bit");
+}

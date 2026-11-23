@@ -4,7 +4,7 @@
 
 use crate::track::net::PathEntry;
 use super::capacity::ResKind;
-use super::net::{path_dir, path_edge, with_piece, weekend_headway, EdgeData, Extra, Issue, LineData, Network, NodeData, RoutedBack, StationData, Weekend};
+use super::net::{path_dir, path_edge, path_part, with_part, with_piece, weekend_headway, EdgeData, Extra, Issue, LineData, Network, NodeData, PlatformAt, RoutedBack, StationData, Weekend};
 use super::params::*;
 use super::service::{Service, ServiceDirty};
 use super::twin::Twin;
@@ -2175,6 +2175,15 @@ impl TrackWorld {
     fn apply_rerouted(&mut self, op: Op, rerouted: bool) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
         let broken = rerouted.then(|| self.net.line_broken.clone());
         let (mut inv, mut t, mut der) = self.apply_and_derive(op)?;
+        // T-4037: an anchor on a piece the edit laid again (reshaped, joined, levelled) keeps its platforms' middle, by
+        // chainage; its node goes to where that is now, in the same edit
+        let ops = if rerouted { self.anchor_follow_ops(&der) } else { vec![] };
+        if !ops.is_empty() {
+            if let Ok((inv2, t2, der2)) = self.apply_and_derive(Op::Batch(ops)) {
+                merge_derived(&mut t, &mut der, t2, der2);
+                inv = Op::Batch(vec![inv2, inv]);
+            }
+        }
         // T-4033: a line's entries on a piece whose tracks were laid again (single doubled, a double made single, the
         // running side flipped) take the track that now runs their way, in the same edit
         let ops = if rerouted { self.rekey_ops(&der) } else { vec![] };
@@ -2220,6 +2229,28 @@ impl TrackWorld {
             }
         }
         Ok((inv, t, der))
+    }
+
+    /// T-4037: ops moving each anchor on a piece `der` derived again to its platforms' middle on the piece as it is now
+    /// (`apply_rerouted`), where it is more than 5 cm off or on another level.
+    fn anchor_follow_ops(&self, der: &super::net::Derived) -> Vec<Op> {
+        let net = &self.net;
+        if net.dedges_empty() {
+            return vec![];
+        }
+        let mut ops = vec![];
+        for &e in der.edges.iter().filter(|&&e| net.edge_ok(e)) {
+            for m in net.anchors_on(e) {
+                let (Some((_, mid)), Some(nd)) = (net.anchor_of(m), net.node_data(m)) else { continue };
+                let s = mid.clamp(0.0, net.edge_len[e as usize]);
+                let (x, y, _) = super::geom::pos_at(net.edge_pieces(e), s);
+                let level = super::cost::level_of(super::geom::height_at(net.edge_vert(e), s));
+                if (x - nd.x).hypot(y - nd.y) > 0.05 || level != nd.level {
+                    ops.push(Op::Node { id: m, data: Some(NodeData { x: quant(x), y: quant(y), level, ..nd }) });
+                }
+            }
+        }
+        ops
     }
 
     /// T-4033: ops giving each rail line on a piece `der` laid again its entries' tracks again (`Network::rekeyed`).
@@ -2563,28 +2594,50 @@ impl TrackWorld {
                 let (nd, mut first, mut second) = n.split_plan(edge, s)?;
                 first.b = node;
                 second.a = node;
-                let mut ops = vec![Op::Node { id: node, data: Some(nd) }, Op::Edge { id: edge, data: Some(first) }, Op::Edge { id: new_edge, data: Some(second) }];
+                // T-4037: the anchors on the piece by their records (a batch's ops before this one are not derived)
+                let anchors = n.anchors_by_record(edge);
+                // where the split falls on the piece (its geometry does not change; lengths are derived later)
+                let len1 = n.project(edge, nd.x, nd.y).0;
+                let inv = self.apply_raw(Op::Batch(vec![Op::Node { id: node, data: Some(nd) }, Op::Edge { id: edge, data: Some(first) }, Op::Edge { id: new_edge, data: Some(second) }]))?;
+                let n = &self.net;
+                // those past where it fell (a split snaps its place) go to the second half, and a path's parts
+                // follow: the c-th part, cut by the split, is the first half's last and the second's first
+                let c = anchors.iter().filter(|a| a.1 < len1).count() as u32;
+                let mut ops = vec![];
+                for &(m, mid) in anchors.iter().filter(|a| a.1 >= len1) {
+                    let Some(mut d) = n.station_data(m) else { continue };
+                    for a in d.at.iter_mut().flatten() {
+                        if let PlatformAt::On { piece, mid: x, .. } = a {
+                            (*piece, *x) = (new_edge, mid - len1);
+                        }
+                    }
+                    ops.push(Op::Station { node: m, data: Some(d) });
+                }
                 for l in lines_using(n, edge) {
                     let mut d = n.line_data(l).unwrap();
                     let mut path = Vec::with_capacity(d.path.len() + 1);
                     for &p in &d.path {
-                        if path_edge(p) == edge {
-                            // both halves keep the piece's records, so the track keeps its key
-                            if path_dir(p) == 0 {
-                                path.push(p);
-                                path.push(with_piece(p, new_edge));
-                            } else {
-                                path.push(with_piece(p, new_edge));
-                                path.push(p);
-                            }
-                        } else {
+                        let j = path_part(p);
+                        if path_edge(p) != edge || j < c {
                             path.push(p);
+                        } else if j > c {
+                            path.push(with_part(with_piece(p, new_edge), j - c));
+                        } else {
+                            // both halves keep the piece's records, so the track keeps its key
+                            let second = with_part(with_piece(p, new_edge), 0);
+                            path.extend(if path_dir(p) == 0 { [p, second] } else { [second, p] });
                         }
                     }
                     d.path = path;
                     ops.push(Op::Line { id: l, data: Some(d) });
                 }
-                self.apply_raw(Op::Batch(ops))?
+                match self.apply_raw(Op::Batch(ops)) {
+                    Ok(inv2) => Op::Batch(vec![inv2, inv]),
+                    Err(e) => {
+                        let _ = self.apply_raw(inv);
+                        return Err(e);
+                    }
+                }
             }
             Op::DeleteEdge { id } => {
                 if !n.edge_ok(id) {

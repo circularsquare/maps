@@ -2504,6 +2504,9 @@ mod trackpaths_tests;
 /// T-4035: platforms by track: stations on a way with two tracks, and anchors.
 #[cfg(test)]
 mod trackplat_tests;
+/// T-4037: stations placed as anchors: stops, turns, slides, splits and joins beside them, removal, undo.
+#[cfg(test)]
+mod anchor_tests;
 /// T-4034: the app told each entry's track.
 #[cfg(test)]
 mod trackdraw_tests;

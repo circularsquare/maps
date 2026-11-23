@@ -39,6 +39,7 @@ const TEXT: Record<string, () => string> = {
   PlatformLength: () => t("issues.platformLength", onTram() ? { tram: true, min: length(TRAM_PLATFORM.min), max: length(TRAM_PLATFORM.max) } : { tram: false, min: length(60), max: length(400) }),
   PlatformTooLong: () => t("issues.platformTooLong", { tram: onTram() }),
   PlatformJoint: () => t("issues.platformJoint", { tram: onTram() }),
+  PlatformOffTrack: () => t("issues.platformOffTrack", { tram: onTram() }),
   PlatformNotLevel: () => t("issues.platformNotLevel", { tram: onTram() }),
   PlatformCrossing: () => t("issues.platformCrossing", { tram: onTram() }),
   StationGroundOverWater: () => t("issues.stationInWater"),

@@ -886,15 +886,23 @@ tool places) may have no piece there running two tracks one way; one whose platf
 slot across the node, both pieces then the same count, or on a piece's tracks for a station off the track, an
 anchor) may, and a track with no platform there runs past it: a line stopping there from that track is refused, as
 at a one-track station. An anchor is a node with no ports at its platforms' middle, where the compile cuts every
-track of its piece (`derived.rs`); no tool places one until stage g (T-4037), and an edit that splits or relays its
-piece out from under it is refused. A path entry names a **part** of its track (T-4037): part k is the stretch
+track of its piece (`derived.rs`). `add_station` kind 3 places one (T-4037 g3; the station tool still splits the piece
+until its other tools take anchors): at the node a split would make, platforms on every track of single or double
+track, on three or more the two outer ones, a one-track station's on the track nearer the point, with every line over
+the piece written in parts at the new cut in the same edit. A split of its piece moves the anchors past it to the far
+half and renumbers the parts; a join carries them onto the joined piece at the same place; an edit that lays the
+piece again (a drag, a level) keeps each anchor's middle by chainage and moves its node there; removing one makes the
+two parts either side one again on every line over the piece, and removing a piece removes its anchors. Dragged
+alone, an anchor slides along its piece to the nearest point, never past another station on it nor nearer the
+piece's ends than a platform may come; a constructed one stays. An edit that would leave a platform off its piece's
+tracks is refused (`PlatformOffTrack`). A path entry names a **part** of its track (T-4037): part k is the stretch
 between the k-th and next cut along the piece, the same on every track of it, and part 0 is the whole track on a
 piece nothing cuts; a run maps each entry to the one derived edge it names, and an entry's nodes are its part's, so
 an anchor is a node of every path through it and stops are matched on a path's own nodes. At a cut a train runs
 straight on into the next part of its track, or, at a stop there, turns back onto the same part on any track of the
 piece running the other way, as at a station node; it never turns back at a cut it only passes, and the side it
-arrives on is its direction along the piece. `cut_path` writes a path in parts at a new cut (for the station
-tool, which does not yet place anchors). The app is sent a path's parts run in a row as one entry. Each hop after a line's
+arrives on is its direction along the piece. `cut_path` writes a path in parts at a new cut and `uncut_path`
+takes one away. The app is sent a path's parts run in a row as one entry. Each hop after a line's
 first leaves by the moves and turns of the track it arrived on. The compile gives each track an id of its own, kept while the piece lives and across an undo:
 single track one track on the centre line (both ways, or one way as its way says, 6.1 "Track
 settings"), double track two tracks 2 m either side, each carrying one direction by the running

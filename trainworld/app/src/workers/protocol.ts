@@ -44,7 +44,8 @@ export type RouteEnd =
  * straight piece of new track from (x0, y0) to (x1, y1) under it (T-794). */
 export type StationAt = (
   | { kind: "node"; node: NodeId }
-  | { kind: "edge"; edge: EdgeId; x: number; y: number }
+  /** T-4037: `anchor`, placed on the track as an anchor, the track left whole (`add_station` kind 3) */
+  | { kind: "edge"; edge: EdgeId; x: number; y: number; anchor?: boolean }
   | { kind: "free"; x0: number; y0: number; x1: number; y1: number; level: Level; quad: boolean; hsr?: boolean; tram?: boolean }
 ) & {
   /** T-3332: a one-track station, its platform on the track nearer this point (sim x, y) */

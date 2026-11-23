@@ -1144,6 +1144,7 @@
   "issues.platformLength": "Refusal of placing a platform. min: \"60 m\"; max: \"400 m\". tram: true for a tram stop or tram track, otherwise a train's.",
   "issues.platformTooLong": "Refusal of placing a platform. tram: true for a tram stop or tram track, otherwise a train's.",
   "issues.platformJoint": "Refusal of placing a platform. tram: true for a tram stop or tram track, otherwise a train's.",
+  "issues.platformOffTrack": "Refusal of an edit that would take away the track under a station placed on the track without cutting it (T-4037). tram: true for a tram stop or tram track, otherwise a train's.",
   "issues.platformNotLevel": "Refusal of placing a platform. tram: true for a tram stop or tram track, otherwise a train's.",
   "issues.platformCrossing": "Refusal of placing a platform. tram: true for a tram stop or tram track, otherwise a train's.",
   "issues.stationInWater": "Refusal of placing a station.",

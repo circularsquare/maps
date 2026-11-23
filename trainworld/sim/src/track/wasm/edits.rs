@@ -479,7 +479,39 @@ impl TrackApi {
         forward.extend(sides[0].iter().map(|(o, which, od)| (*o, if *which == 1 { 0 } else { 1 }, &od.tracks)));
         forward.extend(sides[1].iter().map(|(o, which, od)| (*o, if *which == 0 { 0 } else { 1 }, &od.tracks)));
         let n = d.tracks.n();
+        // T-4037: the pieces in the joined edge's order, each whether it runs against it, its tracks, where it starts
+        // along the joined edge and the joined edge's part its first part becomes (the cuts before it)
+        let mut order: Vec<(u32, bool, &crate::track::net::Tracks, f64, u32)> = vec![];
+        let (mut off, mut base) = (0.0, 0);
+        let pieces = sides[0].iter().rev().map(|(o, which, od)| (*o, *which == 0, &od.tracks)).chain([(e, false, &d.tracks)]).chain(sides[1].iter().map(|(o, which, od)| (*o, *which == 1, &od.tracks)));
+        for (q, flip, recs) in pieces {
+            order.push((q, flip, recs, off, base));
+            off += net.edge_len[q as usize];
+            base += net.anchors_on(q).count() as u32;
+        }
+        // slot i carries on as slot i along the joined edge (T-4033: the track keeps its place)
+        let joined_key = |recs: &crate::track::net::Tracks, key: u8, flip: bool| {
+            let slot = recs.slot_of(key).unwrap_or(0);
+            let slot = if flip { n - 1 - slot } else { slot };
+            d.tracks.recs().get(slot as usize).map_or(0, |t| t.key)
+        };
         let mut ops = vec![Op::Edge { id: e, data: Some(joined) }];
+        // anchors on the pieces go along with them, at the same place
+        for &(q, flip, recs, off, _) in &order {
+            let len = net.edge_len[q as usize];
+            for m in net.anchors_on(q) {
+                let Some(was) = net.station_data(m) else { continue };
+                let mut sd = was.clone();
+                for a in sd.at.iter_mut().flatten() {
+                    if let crate::track::net::PlatformAt::On { piece, key, mid } = a {
+                        (*piece, *key, *mid) = (e, joined_key(recs, *key, flip), off + if flip { len - *mid } else { *mid });
+                    }
+                }
+                if sd != was {
+                    ops.push(Op::Station { node: m, data: Some(sd) });
+                }
+            }
+        }
         for &(o, which, _) in sides.iter().flatten() {
             ops.push(Op::Edge { id: o, data: None });
             ops.push(Op::Node { id: net.end_node(o, which), data: None });
@@ -494,11 +526,12 @@ impl TrackApi {
                 let pe = crate::track::net::path_edge(p);
                 match forward.iter().find(|f| f.0 == pe) {
                     Some(&(_, fwd, recs)) => {
-                        // slot i carries on as slot i along the joined edge (T-4033: the track keeps its place)
-                        let slot = recs.slot_of(crate::track::net::path_key(p)).unwrap_or(0);
-                        let slot = if fwd == 0 { slot } else { n - 1 - slot };
-                        let key = d.tracks.recs().get(slot as usize).map_or(0, |t| t.key);
-                        let step = crate::track::net::entry(e, key, if crate::track::net::path_dir(p) == fwd { 0 } else { 1 });
+                        let key = joined_key(recs, crate::track::net::path_key(p), fwd == 1);
+                        // T-4037: its part counted along the joined edge
+                        let &(_, flip, _, _, base) = order.iter().find(|x| x.0 == pe).unwrap();
+                        let (j, c) = (crate::track::net::path_part(p), net.anchors_on(pe).count() as u32);
+                        let part = base + if flip { c.saturating_sub(j) } else { j };
+                        let step = crate::track::net::entry_part(e, key, part, if crate::track::net::path_dir(p) == fwd { 0 } else { 1 });
                         if path.last() != Some(&step) {
                             path.push(step);
                         }
@@ -650,9 +683,56 @@ impl TrackApi {
         self.preview_moved(op, shapes)
     }
 
+    /// T-4037: anchor `node` (on piece `e`, its platforms' middle at `mid`) slid toward its place moved by (dx, dy): to
+    /// the nearest point of its piece, kept between its neighbours (the stations either side of it on the piece, or as
+    /// near the piece's ends as a platform may come, `check_anchor`'s room), so it never passes another station and
+    /// no path changes. A constructed station stays where it is, as a constructed node does.
+    fn slid(&self, node: u32, e: u32, mid: f64, dx: f64, dy: f64) -> Result<Op, Issue> {
+        let net = &self.w.net;
+        if net.station_built(node) {
+            return Err(Issue::NodeInUse { node });
+        }
+        let (Some(nd), Some(mut sd)) = (net.node_data(node), net.station_data(node)) else { return Err(Issue::NoSuchNode { node }) };
+        let (s, _) = net.project(e, nd.x + dx, nd.y + dy);
+        let half = net.platform_len(node) as f64 / 2.0;
+        let reach = |which: u32| {
+            let o = net.end_node(e, which);
+            if net.platform_len(o) > 0 { net.platform_reach(o) } else { 0.0 }
+        };
+        // (2 mm inside the checks' bounds, as a middle is kept to the mm)
+        let (mut lo, mut hi) = (half + reach(0) + 1.002, net.edge_len[e as usize] - half - reach(1) - 1.002);
+        for m in net.anchors_on(e).filter(|&m| m != node) {
+            let Some((_, at)) = net.anchor_of(m) else { continue };
+            let gap = half + net.platform_len(m) as f64 / 2.0 + 0.002;
+            if at < mid {
+                lo = lo.max(at + gap);
+            } else {
+                hi = hi.min(at - gap);
+            }
+        }
+        let s = if lo > hi { mid } else { (s.clamp(lo, hi) * 1000.0).round() / 1000.0 };
+        let (x, y, _) = geom::pos_at(net.edge_pieces(e), s);
+        let level = crate::track::cost::level_of(geom::height_at(net.edge_vert(e), s));
+        for a in sd.at.iter_mut().flatten() {
+            if let crate::track::net::PlatformAt::On { mid: m, .. } = a {
+                *m = s;
+            }
+        }
+        Ok(Op::Batch(vec![Op::Node { id: node, data: Some(NodeData { x: quant(x), y: quant(y), level, ..nd }) }, Op::Station { node, data: Some(sd) }]))
+    }
+
     /// The edit moving `nodes` by (dx, dy), and each changed edge's vertices.
     pub(super) fn moved_by(&self, nodes: &[u32], dx: f64, dy: f64) -> Result<(Op, Vec<(Vec<Pi>, TrackKind, u8, Ramps)>), Issue> {
         let net = &self.w.net;
+        // T-4037: an anchor dragged alone slides along its piece; moved with others it keeps its place on its piece,
+        // which an edit moving the piece takes it along with (`TrackWorld::anchor_follow_ops`)
+        if let [node] = *nodes {
+            if let Some((e, mid)) = net.anchor_of(node) {
+                return self.slid(node, e, mid, dx, dy).map(|op| (op, vec![]));
+            }
+        }
+        let kept: Vec<u32> = nodes.iter().copied().filter(|&n| net.anchor_of(n).is_none()).collect();
+        let nodes = &kept[..];
         let mut ops = vec![];
         let mut moves: Vec<(u32, f64, f64)> = vec![];
         for &node in nodes {

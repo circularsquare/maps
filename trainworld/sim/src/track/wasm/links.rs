@@ -448,6 +448,8 @@ impl TrackApi {
         gone.sort_unstable();
         gone.dedup();
         let mut st: Vec<u32> = stations.iter().copied().filter(|&n| net.station_data(n).is_some()).collect();
+        // T-4037: a piece's anchors go with it (a station off the track has no track end to wait at)
+        st.extend(gone.iter().flat_map(|&e| net.anchors_on(e)));
         st.sort_unstable();
         st.dedup();
         if gone.is_empty() && st.is_empty() {
@@ -484,6 +486,27 @@ impl TrackApi {
             }
             if let Some(inv) = inv {
                 self.w.unsketch(inv);
+            }
+        }
+        // T-4037: an anchor removed from a piece that stays takes its cut away: every line over the piece has the parts
+        // either side of it as one again (the lines just routed too, planned while the cut was there)
+        let net = &self.w.net;
+        let mut cuts: Vec<(u32, u32)> = st.iter().filter_map(|&n| net.cut_at(n)).filter(|c| gone.binary_search(&c.0).is_err()).collect();
+        cuts.sort_unstable_by(|a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)));
+        for l in (0..net.line_count() as u32).filter(|&l| !cuts.is_empty() && net.line_ok(l)) {
+            let i = ops.iter().rposition(|o| matches!(o, Op::Line { id, data: Some(_) } if *id == l));
+            let Some(mut d) = (match i.map(|i| &ops[i]) {
+                Some(Op::Line { data, .. }) => data.clone(),
+                _ => net.line_data(l),
+            }) else { continue };
+            let path = cuts.iter().fold(d.path.clone(), |p, &(e, k)| net.uncut_path(&p, e, k));
+            if path != d.path {
+                d.path = path;
+                let op = Op::Line { id: l, data: Some(d) };
+                match i {
+                    Some(i) => ops[i] = op,
+                    None => ops.push(op),
+                }
             }
         }
         ops.extend(st.iter().map(|&node| Op::Station { node, data: None }));

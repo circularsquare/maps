@@ -264,6 +264,27 @@ impl Network {
         out
     }
 
+    /// T-4037: `cut_path` undone: `path` with the `k`-th cut along piece `e` gone (its anchor removed): the two parts
+    /// either side of it are one again, the later parts move down by one. A path that turned back at the cut keeps
+    /// the turn, inside a part now, which the line check refuses.
+    pub fn uncut_path(&self, path: &[PathEntry], e: u32, k: u32) -> Vec<PathEntry> {
+        let mut out: Vec<PathEntry> = Vec::with_capacity(path.len());
+        for &p in path {
+            let j = path_part(p);
+            if path_edge(p) != e || j <= k {
+                if !(path_edge(p) == e && j == k && out.last() == Some(&p)) {
+                    out.push(p);
+                }
+                continue;
+            }
+            let q = with_part(p, j - 1);
+            if !(j == k + 1 && out.last() == Some(&q)) {
+                out.push(q);
+            }
+        }
+        out
+    }
+
     // ---- derived edges
 
     /// The track derived edge `d` is part of.

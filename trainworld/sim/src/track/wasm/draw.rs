@@ -1037,7 +1037,9 @@ impl TrackApi {
     }
 
     /// A blueprint station: on an existing node (kind 1, `id`) or splitting an edge near (x, y)
-    /// (kind 2, `id` = edge).
+    /// (kind 2, `id` = edge). T-4037: kind 3, inside edge `id` near (x, y) as an anchor, the track left whole (a station
+    /// within a split's reach of a joint or a track end still goes on that node); the station tool takes it once its
+    /// other tools work on anchors (notes/T-4037.md, g3).
     pub fn add_station(&mut self, kind: u32, id: u32, x: f64, y: f64, platform: u16, name: String) -> u32 {
         self.station_at(kind, id, x, y, platform, name, false)
     }
@@ -1094,7 +1096,7 @@ impl TrackApi {
                     st.own = self.w.net.station_own(n).to_string();
                 }
             }
-            return self.station_ops(None, &[(u32::MAX, id as f64)], &st, dry);
+            return self.station_ops(None, &[(u32::MAX, id as f64)], &st, dry, false);
         }
         if !self.w.net.edge_ok(id) {
             return self.refuse(Issue::NoSuchEdge { edge: id });
@@ -1105,7 +1107,7 @@ impl TrackApi {
             st.named = self.w.net.station_named(n);
             st.own = self.w.net.station_own(n).to_string();
         }
-        self.station_ops(None, &[(id, s)], &st, dry)
+        self.station_ops(None, &[(id, s)], &st, dry, kind == 3)
     }
 
     /// The station on the pair beside edge `e` (quad track) whose platform is level with chainage `s`.
@@ -1181,7 +1183,7 @@ impl TrackApi {
         let own = self.new_own(&name);
         let st = StationData { platform, name, named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own, road: None, at: [None; 2] };
         // on quad, the drawn pair's only (T-1687)
-        let r = self.station_ops(Some(&route), &[(e, s)], &st, dry);
+        let r = self.station_ops(Some(&route), &[(e, s)], &st, dry, false);
         if r != 0 || dry {
             self.release(&nn, &ne);
         }
@@ -1192,8 +1194,9 @@ impl TrackApi {
     /// drawn route (T-244, T-418) within a platform's reach go first: the pieces become one edge
     /// again, so the platform has room. `(u32::MAX, node)` puts one on an existing node instead.
     /// `route`: new track laid first in the same edit (`add_free_station`, T-794), sketched while
-    /// the stations are planned on it.
-    pub(super) fn station_ops(&mut self, route: Option<&Op>, at: &[(u32, f64)], st: &StationData, dry: bool) -> u32 {
+    /// the stations are planned on it. T-4037: `anchor`, a station inside a piece is an anchor (`anchor_ops`) and
+    /// leaves the track whole.
+    pub(super) fn station_ops(&mut self, route: Option<&Op>, at: &[(u32, f64)], st: &StationData, dry: bool, anchor: bool) -> u32 {
         let mut ops = vec![];
         let sketched = match route {
             Some(r) => match self.w.sketch(r.clone(), false) {
@@ -1221,6 +1224,7 @@ impl TrackApi {
             }
         }
         let (mut nodes, mut edges) = (vec![], vec![]);
+        let mut failed = None;
         for (&(e, s), &one) in at.iter().zip(&ones) {
             // T-3740: a new station takes its neighbours' fare zone, in the same edit (one Ctrl+Z)
             let fare = if st.fare != 0 || dry {
@@ -1258,16 +1262,33 @@ impl TrackApi {
                 ops.push(Op::Station { node: n, data: Some(st.clone()) });
                 continue;
             }
-            ops.extend(more);
-            let (node, new_edge) = (self.w.net.alloc_node(), self.w.net.alloc_edge());
-            nodes.push(node);
-            edges.push(new_edge);
-            ops.extend([Op::Split { edge: e, s, node, new_edge }, Op::Station { node, data: Some(st.clone()) }]);
+            if !anchor {
+                ops.extend(more);
+                let (node, new_edge) = (self.w.net.alloc_node(), self.w.net.alloc_edge());
+                nodes.push(node);
+                edges.push(new_edge);
+                ops.extend([Op::Split { edge: e, s, node, new_edge }, Op::Station { node, data: Some(st.clone()) }]);
+                continue;
+            }
+            match self.anchor_ops(e, s, st, &more) {
+                Ok((node, placed)) => {
+                    nodes.push(node);
+                    ops.extend(more);
+                    ops.extend(placed);
+                }
+                Err(i) => {
+                    failed = Some(i);
+                    break;
+                }
+            }
         }
         if let Some(inv) = sketched {
             self.w.unsketch(inv);
         }
-        let r = self.attempt(Op::Batch(ops), dry);
+        let r = match failed {
+            Some(i) => self.done(Err(vec![i])),
+            None => self.attempt(Op::Batch(ops), dry),
+        };
         if r != 0 || dry {
             self.release(&nodes, &edges);
         }
@@ -1290,6 +1311,64 @@ impl TrackApi {
             self.issues.retain(|i| !matches!(i, Issue::PlatformNotLevel { .. } | Issue::PlatformTooLong { .. } | Issue::PlatformJoint { .. } | Issue::PlatformJunction { .. } | Issue::PlatformStation { .. } | Issue::PlatformCrossing { .. }));
         }
         r
+    }
+
+    /// T-4037: a station placed inside piece `e` at chainage `s` as an anchor (a node of its own with no ports, its
+    /// platforms on the piece's tracks there, the track left whole), with every line over the piece written in parts at
+    /// the new cut, planned on the track as `joins` (`unjoin_near`'s ops, applied first) leave it. The new node id and
+    /// the ops after `joins`.
+    fn anchor_ops(&mut self, e: u32, s: f64, st: &StationData, joins: &[Op]) -> Result<(u32, Vec<Op>), Issue> {
+        let inv = match joins {
+            [] => None,
+            _ => Some(self.w.sketch(Op::Batch(joins.to_vec()), false).map_err(|v| v.into_iter().next().unwrap_or(Issue::NoSuchEdge { edge: e }))?),
+        };
+        let plan = self.anchor_plan(e, s, st);
+        if let Some(inv) = inv {
+            self.w.unsketch(inv);
+        }
+        let (nd, data, lines) = plan?;
+        let node = self.w.net.alloc_node();
+        let mut ops = vec![Op::Node { id: node, data: Some(nd) }, Op::Station { node, data: Some(data) }];
+        ops.extend(lines.into_iter().map(|(id, d)| Op::Line { id, data: Some(d) }));
+        Ok((node, ops))
+    }
+
+    /// `anchor_ops`' node, station and lines. The node goes where a split would put its node (`split_plan`: a piece
+    /// boundary within 2 m, refused on a ramp), so the figures are a split station's. Platforms on every track of single
+    /// or double track, on three or more tracks the two outer ones (until the station tool's templates, T-3963); a
+    /// one-track station's (`st.one`) on the track nearer the point set (`set_station_one`).
+    fn anchor_plan(&self, e: u32, s: f64, st: &StationData) -> Result<(NodeData, StationData, Vec<(u32, LineData)>), Issue> {
+        let net = &self.w.net;
+        let (nd, _, _) = net.split_plan(e, s)?;
+        let mid = (net.project(e, nd.x, nd.y).0 * 1000.0).round() / 1000.0;
+        let recs = net.edge_recs[e as usize].recs();
+        let n = recs.len();
+        let slots: Vec<usize> = if st.one != 0 {
+            let pt = self.station_one.unwrap_or([nd.x, nd.y]);
+            let (x, y, th) = geom::pos_at(net.edge_pieces(e), mid);
+            // slots run from the left looking from a to b
+            let left = th.cos() * (pt[1] - y) - th.sin() * (pt[0] - x) > 0.0;
+            vec![if left { 0 } else { n - 1 }]
+        } else if n <= 2 {
+            (0..n).collect()
+        } else {
+            vec![0, n - 1]
+        };
+        let mut at = [None; 2];
+        for (k, &i) in slots.iter().enumerate() {
+            at[k] = Some(crate::track::net::PlatformAt::On { piece: e, key: recs[i].key, mid });
+        }
+        let data = StationData { one: if slots.len() == 1 { 1 } else { 0 }, at, ..st.clone() };
+        let k = net.anchors_on(e).filter(|&a| net.anchor_of(a).is_some_and(|x| x.1 < mid)).count() as u32;
+        let lines = (0..net.line_count() as u32)
+            .filter(|&l| net.line_ok(l) && net.line_path(l).iter().any(|&p| crate::track::net::path_edge(p) == e))
+            .filter_map(|l| {
+                let mut d = net.line_data(l)?;
+                d.path = net.cut_path(&d.path, e, k);
+                Some((l, d))
+            })
+            .collect();
+        Ok((nd, data, lines))
     }
 
     /// T-3332: the next station placed has its platform on one track, the one nearer `p` (x, y) on

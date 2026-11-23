@@ -137,6 +137,22 @@ impl Network {
             _ => None,
         })
     }
+    /// T-4037: the anchors on piece `e` by their records, not the compiled cuts (which an edit's batch has not derived
+    /// yet), in chainage order: (node, middle).
+    pub fn anchors_by_record(&self, e: u32) -> Vec<(u32, f64)> {
+        let mut v: Vec<(u32, f64)> = self
+            .platforms
+            .iter()
+            .flatten()
+            .filter_map(|p| match p.at {
+                Some(PlatformAt::On { piece, mid, .. }) if piece == e && self.node_ports.get(p.station as usize).is_some_and(|x| x.n == 0) => Some((p.station, mid)),
+                _ => None,
+            })
+            .collect();
+        v.sort_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)));
+        v.dedup_by_key(|a| a.0);
+        v
+    }
     /// The slot of track `t` across node `n`, from the left looking along the node's axis (T-4035, `PlatformAt::Slot`);
     /// for an anchor, its slot on its piece. None where `t` has no end at `n`.
     pub fn axis_slot(&self, n: u32, t: TrackId) -> Option<u8> {
@@ -360,7 +376,7 @@ impl Network {
             match *q {
                 PlatformAt::On { piece, key, mid: m } if piece == e && m == mid && self.edge_ok(e) && self.edge_recs[e as usize].slot_of(key).is_some() && !keys.contains(&key) => keys.push(key),
                 _ => {
-                    out.push(Issue::Tracks { edge: e });
+                    out.push(Issue::PlatformOffTrack { node: n });
                     return;
                 }
             }
