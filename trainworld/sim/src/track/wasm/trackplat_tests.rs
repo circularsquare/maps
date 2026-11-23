@@ -151,7 +151,7 @@ fn t4035_station_by_slot_on_three_tracks() {
 }
 
 /// At an anchor on X to M (no ports, its platforms on the west and east tracks): the same, the compile cutting every
-/// track there; the stop's platform stands at the anchor.
+/// track there (the paths written in parts, T-4037); the stop's platform stands at the anchor.
 #[test]
 fn t4035_anchor_on_three_tracks() {
     let (mut a, ns, ps) = triple();
@@ -170,13 +170,13 @@ fn t4035_anchor_on_three_tracks() {
         assert_eq!(a.set_line_with_trains(id, &[ns[0], ns[4]], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
         id
     };
-    let (past, n) = set_line(&mut a, like, &[ns[0], ns[4]], |a: &TrackApi| east(a, &ns, ps, 0));
+    let (past, n) = set_line(&mut a, like, &[ns[0], ns[4]], |a: &TrackApi| a.w.net.cut_path(&east(a, &ns, ps, 0), e, 0));
     assert_eq!(n, 0, "{}", a.issues());
     assert!(a.w.svc.lines[past as usize].runs[0].nodes.contains(&s), "it runs through the cut");
     assert_eq!(platforms_at(&a, s, past), (0, vec![false, false]), "and past: the two-way track has no platform");
-    let (_, n) = set_line(&mut a, like, &[ns[0], s, ns[4]], |a: &TrackApi| east(a, &ns, ps, 0));
+    let (_, n) = set_line(&mut a, like, &[ns[0], s, ns[4]], |a: &TrackApi| a.w.net.cut_path(&east(a, &ns, ps, 0), e, 0));
     assert_ne!(n, 0, "a stop at the anchor from the two-way track is refused");
-    let (stop, n) = set_line(&mut a, like, &[ns[0], s, ns[4]], |a: &TrackApi| east(a, &ns, ps, 2));
+    let (stop, n) = set_line(&mut a, like, &[ns[0], s, ns[4]], |a: &TrackApi| a.w.net.cut_path(&east(a, &ns, ps, 2), e, 0));
     assert_eq!(n, 0, "{}", a.issues());
     let ls = &a.w.svc.lines[stop as usize];
     assert!(ls.ok && ls.runs.iter().all(|r| r.stop_s.len() == 3 && !r.passes(1)), "both runs stop at the anchor");

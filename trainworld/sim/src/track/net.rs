@@ -1068,8 +1068,23 @@ pub fn app_entry(p: PathEntry) -> u32 {
     path_edge(p) << 1 | path_dir(p)
 }
 
+/// A path as the app's entries, the parts of a track run in a row as one (`app_groups`).
 pub fn app_path(path: &[PathEntry]) -> Vec<u32> {
-    path.iter().map(|&p| app_entry(p)).collect()
+    app_groups(path).into_iter().map(|r| app_entry(path[r.start])).collect()
+}
+
+/// T-4037: the entries of `path` each of `app_path`'s entries stands for, as index ranges: the parts of a track a
+/// path runs over in a row are one app entry, since the app draws whole pieces (until it clips lines to their
+/// windows, `TrackApi::line_path_windows`).
+pub fn app_groups(path: &[PathEntry]) -> Vec<std::ops::Range<usize>> {
+    let mut out: Vec<std::ops::Range<usize>> = vec![];
+    for (i, &p) in path.iter().enumerate() {
+        match out.last_mut() {
+            Some(r) if app_entry(path[r.end - 1]) == app_entry(p) => r.end = i + 1,
+            _ => out.push(i..i + 1),
+        }
+    }
+    out
 }
 
 /// Where each stop falls in a path's node list: the earliest matching that stops at every index

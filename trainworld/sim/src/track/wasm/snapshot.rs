@@ -233,19 +233,18 @@ impl TrackApi {
         }
     }
     /// T-4037: per entry of `line_path`, the window of its piece it runs over, `[from, to]` as fractions of the
-    /// piece's length from its end a (`[0, 1]` for a whole piece, every entry where no station is off the track).
+    /// piece's length from its end a (`[0, 1]` for a whole piece): the parts it stands for (`app_groups`) together.
     pub fn line_path_windows(&self, id: u32) -> Vec<f64> {
         let n = &self.w.net;
         if !n.line_ok(id) {
             return vec![];
         }
         let path = n.line_path(id);
-        let whole = crate::track::derived::reads_whole(path);
-        path.iter()
-            .zip(whole)
-            .flat_map(|(&p, w)| {
-                let len = n.edge_len.get(path_edge(p) as usize).copied().unwrap_or(0.0).max(1e-9);
-                let (a, b) = n.path_window(p, w).unwrap_or((0.0, len));
+        crate::track::net::app_groups(path)
+            .into_iter()
+            .flat_map(|r| {
+                let len = n.edge_len.get(path_edge(path[r.start]) as usize).copied().unwrap_or(0.0).max(1e-9);
+                let (a, b) = path[r].iter().map(|&p| n.path_window(p).unwrap_or((0.0, len))).fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), w| (a.min(w.0), b.max(w.1)));
                 [(a / len).clamp(0.0, 1.0), (b / len).clamp(0.0, 1.0)]
             })
             .collect()
@@ -255,7 +254,10 @@ impl TrackApi {
     pub fn line_part(&self, id: u32) -> Vec<u32> {
         self.part_of(id).map_or_else(Vec::new, |l| {
             let s = l.part.unwrap();
-            vec![s.stop0, s.stop1, s.path0, s.path1]
+            // the path's places as `line_path`'s entries (`app_groups`)
+            let groups = crate::track::net::app_groups(self.w.net.line_path(id));
+            let at = |i: u32| groups.partition_point(|r| r.end <= i as usize) as u32;
+            vec![s.stop0, s.stop1, at(s.path0), at(s.path1.saturating_sub(1)) + 1]
         })
     }
     /// T-3474: the stops its trains serve: `line_stops`, or the part of them a partly built line runs.
@@ -379,13 +381,13 @@ impl TrackApi {
 
 }
 
-/// T-4034: `line_path_tracks` for a path of entries (`net::entry`).
+/// T-4034: `line_path_tracks` for a path of entries (`net::entry`), one per `app_path` entry.
 fn entry_tracks(n: &Network, path: &[PathEntry]) -> Vec<u8> {
     if !path.iter().any(|&p| n.drawn_by_track(path_edge(p))) {
         return vec![];
     }
     let key = crate::track::net::path_key;
-    path.iter().map(|&p| n.piece_tracks(path_edge(p)).position(|t| n.track(t).key == key(p)).unwrap_or(0) as u8).collect()
+    crate::track::net::app_groups(path).into_iter().map(|r| path[r.start]).map(|p| n.piece_tracks(path_edge(p)).position(|t| n.track(t).key == key(p)).unwrap_or(0) as u8).collect()
 }
 
 #[cfg(test)]

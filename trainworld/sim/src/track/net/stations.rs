@@ -200,14 +200,14 @@ impl Network {
     /// comes round on.
     pub fn run_passes(&self, segs: &[PathEntry], stop_idx: &[u32], circle: bool) -> Vec<bool> {
         let node_at = |k: usize| if k == 0 { self.path_nodes(segs[0]).0 } else { self.path_nodes(segs[k - 1]).1 };
-        let arrive = |p: PathEntry| self.port_side(path_edge(p), 1 - path_dir(p));
+        let arrive = |p: PathEntry| self.arrive_side(p);
         stop_idx.iter().map(|&k| {
             let k = k as usize;
             let n = node_at(k);
             if self.one_side(n).is_none() && !self.by_track(n) {
                 return false;
             }
-            let (side, p) = if k > 0 { (arrive(segs[k - 1]), segs[k - 1]) } else if circle { (segs.last().and_then(|&p| arrive(p)), *segs.last().unwrap()) } else { (self.port_side(path_edge(segs[0]), path_dir(segs[0])), segs[0]) };
+            let (side, p) = if k > 0 { (arrive(segs[k - 1]), segs[k - 1]) } else if circle { (segs.last().and_then(|&p| arrive(p)), *segs.last().unwrap()) } else { (self.leave_side(segs[0]), segs[0]) };
             let t = self.track_of(p).unwrap_or(TrackId(u32::MAX));
             side.and_then(|s| self.stop_point(n, s, t)).is_none()
         }).collect()

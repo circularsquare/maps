@@ -163,7 +163,7 @@ impl TrackApi {
                 };
             }
         }
-        // the lines stopping here, each beside the platform it stops at (its stop point, found as `d_run_passes` finds
+        // the lines stopping here, each beside the platform it stops at (its stop point, found as `run_passes` finds
         // it); in a passing loop, on the loop track its way takes; at a track end, on the track it arrives on or
         // leaves by
         let through = net.by_track(n) || net.node_ports[n as usize].n == 2;

@@ -216,6 +216,71 @@ fn t4036_rerouted_to_anchor_as_split() {
     }
 }
 
+/// T-4037: lines turning back at the station between their ends (A out to it and back past A to B0; C out to it and
+/// back past C to D), made as the Lines tab makes them (the stops put in that order by the player, `order_stops`): the stops, path, runs, every capacity resource and where the
+/// trains turn agree with the split station's; the turn is at the anchor, a stop.
+#[test]
+fn t4037_turn_at_middle_anchor_as_split() {
+    for (single, curved) in COMBOS {
+        let what = format!("single {single} curved {curved}");
+        let (split, cut, e, m) = twins(single, curved);
+        let mut out = vec![];
+        for w in [split, cut] {
+            let (b0, a, c, d) = (at(&w, -3000.0, 0.0), at(&w, 0.0, 0.0), at(&w, 6000.0, 0.0), at(&w, 9000.0, 0.0));
+            let mut api = api_of(w);
+            for stops in [vec![a, m, b0], vec![c, m, d]] {
+                let id = api.world_mut().net.alloc_line();
+                assert_eq!(api.set_line_with_trains(id, &stops, 4, 2, 1, 30.0, 180.0, 0, 0, format!("T{id}")), 0, "{what}: {}", api.issue_text());
+                assert_eq!(api.order_stops(id, &stops), 0, "{what}: {}", api.issue_text());
+                let net = &api.world_mut().net;
+                assert_eq!(net.line_stops(id), &stops[..], "{what}");
+                assert!(!net.line_broken[id as usize] && net.check_line(id).is_ok(), "{what}");
+                let path = net.line_path(id);
+                let turns = net.path_reversals(path);
+                assert_eq!(turns.len(), 1, "{what}: one turn");
+                assert_eq!(net.path_nodes(path[turns[0]]).0, m, "{what}: at the station");
+            }
+            api.world_mut().reload();
+            out.push(api.into_world());
+        }
+        let cut = out.pop().unwrap();
+        let split = out.pop().unwrap();
+        // (a curved split is fitted again: a delay here moves by some 2e-5 of itself)
+        same(&what, &split, &cut, e, m, if curved { 1e-4 } else { 1e-12 });
+        for l in 3..5 {
+            for w in [&split, &cut] {
+                let ls = &w.svc.lines[l];
+                assert!(ls.ok && ls.runs.iter().all(|r| r.turn.get(1) == Some(&true) && r.nodes[r.stop_idx[1] as usize] == m), "{what}: line {l} turns at the station");
+            }
+        }
+        assert!(at_node(&cut, ResKind::Terminus, m) >= 1, "{what}");
+        assert_eq!(at_node(&cut, ResKind::Terminus, m), at_node(&split, ResKind::Terminus, m), "{what}");
+    }
+}
+
+/// T-4037: a circle closing at a station on the barbell's loop (K - J, the station on it): routed round from the
+/// station and closed carrying on through it, as at the split station.
+#[test]
+fn t4037_loop_closing_at_anchor_as_split() {
+    use super::super::super::net::LoopKind;
+    let (split, cut, m) = twins_of(barbell, 3, 2000.0);
+    let mut out = vec![];
+    for w in [split, cut] {
+        let k = at(&w, 2000.0, 750.0);
+        let mut api = api_of(w);
+        let id = api.world_mut().net.alloc_line();
+        assert_eq!(api.set_line_with_trains(id, &[m, k, m], 4, 2, 1, 30.0, 180.0, 0, 0, "C".into()), 0, "{}", api.issue_text());
+        let net = &api.world_mut().net;
+        assert_eq!(net.line_loop(id), LoopKind::Circle, "it carries on round through the station");
+        assert!(!net.line_broken[id as usize] && net.check_line(id).is_ok());
+        api.world_mut().reload();
+        out.push(api.into_world());
+    }
+    let cut = out.pop().unwrap();
+    let split = out.pop().unwrap();
+    same("loop", &split, &cut, 3, m, 2e-5);
+}
+
 /// Twins of the world `make` builds, on its piece `e` at chainage `s`: split there with a station at the new node, or
 /// whole with an anchor station there (as `twins`).
 fn twins_of(make: fn() -> TrackWorld, e: u32, s: f64) -> (TrackWorld, TrackWorld, u32) {
@@ -492,3 +557,4 @@ fn t3961_split_legs_as_anchors_as_split() {
         agree("split legs capacity", &cap_figures(&split), &cap_figures(&cut), 2e-5);
     }
 }
+

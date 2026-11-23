@@ -248,7 +248,8 @@ impl Network {
             return Err(Issue::LineStops { line: l });
         }
         for &p in path {
-            if !self.edge_ok(path_edge(p)) || !self.dir_ok(p) || self.edge_busway(path_edge(p)) {
+            // (a track of its piece running its way, and the part it names there)
+            if !self.edge_ok(path_edge(p)) || self.entry_d(p).is_none() || self.edge_busway(path_edge(p)) {
                 return Err(Issue::LinePath { line: l });
             }
         }
@@ -266,19 +267,11 @@ impl Network {
                 }
                 // Through a node: a move or turn move its table holds (turns only at a station or a
                 // bare track end, T-797; that a turn falls on a stop is checked below).
-                if self.port_side(path_edge(prev), 1 - path_dir(prev)).is_none() || !(self.turn_ok(prev, path[k]) || self.move_ok(prev, path[k])) {
+                if self.arrive_side(prev).is_none() || !(self.turn_ok(prev, path[k]) || self.move_ok(prev, path[k])) {
                     return Err(Issue::LinePath { line: l });
                 }
             }
             nodes.push(to);
-        }
-        if self.stops_at_anchors(stops) {
-            // (a terminus may be an anchor on the path's first or last piece)
-            let sn = self.stop_nodes_for(path, stops);
-            if stops[0] != sn.nodes[0] || *stops.last().unwrap() != *sn.nodes.last().unwrap() || stops.iter().any(|&s| !self.node_ok(s) || self.platform_len(s) == 0) {
-                return Err(Issue::LineStops { line: l });
-            }
-            return self.check_anchor_stops(l, stops, path, once, kept).map(|_| nodes);
         }
         if stops[0] != nodes[0] || *stops.last().unwrap() != *nodes.last().unwrap() {
             return Err(Issue::LineStops { line: l });
@@ -310,47 +303,6 @@ impl Network {
             self.check_one_track(l, stops, path, &at, back.as_ref().map(|b| (&b.0[..], &b.1[..])))?;
         }
         Ok(nodes)
-    }
-
-    /// T-4035: `check_route_back`'s matching where a stop is an anchor (a station off the track, between its piece's
-    /// nodes): on each run's `stop_nodes_for` (a terminus may be one), and each stop stopped at by at least one run, its
-    /// ends by both (as `check_one_track`, on any station whose platforms name their tracks or a one-track station).
-    fn check_anchor_stops(&self, l: u32, stops: &[u32], path: &[PathEntry], once: bool, kept: Option<&RoutedBack>) -> Result<(), Issue> {
-        let ones = self.line_ones(l);
-        let passes = |stops: &[u32], path: &[PathEntry]| -> Option<Vec<bool>> {
-            let sn = self.stop_nodes_for(path, stops);
-            let must = self.stop_turns(&sn, path);
-            let (at, _) = self.match_run(&sn.nodes, stops, &must, ones, &sn.arr)?;
-            Some(at.iter().map(|&k| {
-                let n = sn.nodes[k];
-                if self.one_side(n).is_none() && !self.by_track(n) {
-                    return false;
-                }
-                let x = if k > 0 { sn.arr[k - 1] } else { path[0] };
-                let side = if self.anchor_of(n).is_some() { Some(0) } else if k > 0 { self.arrive_side(x) } else { self.port_side(path_edge(x), path_dir(x)) };
-                let t = self.track_of(x).unwrap_or(crate::track::compile::TrackId(u32::MAX));
-                side.and_then(|s| self.stop_point(n, s, t)).is_none()
-            }).collect())
-        };
-        let fwd = passes(stops, path).ok_or(Issue::LineStops { line: l })?;
-        let rev = if once { None } else {
-            let (rs, b) = match kept {
-                Some(k) => (k.stops.clone(), k.path.clone()),
-                None => self.back_run_with(stops, path, ones, self.line_picks(l)).ok_or(Issue::NoWayBack { line: l })?,
-            };
-            let mut r = passes(&rs, &b).ok_or(Issue::NoWayBack { line: l })?;
-            r.reverse();
-            Some(r)
-        };
-        let n = stops.len();
-        for j in 0..n {
-            let end = j == 0 || j + 1 == n;
-            let passed = fwd[j] && rev.as_ref().map_or(true, |r| r[j]);
-            if passed || (end && (fwd[j] || rev.as_ref().is_some_and(|r| r[j]))) {
-                return Err(Issue::OneTrackStop { line: l, node: stops[j] });
-            }
-        }
-        Ok(())
     }
 
     /// T-3332: a line's stops at one-track stations on double track: each stopped at by at least one of
@@ -385,10 +337,10 @@ impl Network {
     }
 
     /// Whether a path turns back between entries `a` and `b`: it arrives at their node and leaves
-    /// on the same side (T-797).
+    /// on the same side (T-797); at a cut (an anchor), onto its piece the other way.
     pub fn turns_back(&self, a: PathEntry, b: PathEntry) -> bool {
-        let arr = self.port_side(path_edge(a), 1 - path_dir(a));
-        arr.is_some() && arr == self.port_side(path_edge(b), path_dir(b))
+        let arr = self.arrive_side(a);
+        arr.is_some() && arr == self.leave_side(b)
     }
 
     /// The indices into a path's node list (`path.len() + 1` nodes) where it turns back.

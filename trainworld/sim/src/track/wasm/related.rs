@@ -32,8 +32,7 @@ pub(super) fn route_of(net: &Network, line: u32, run: &Run) -> Route {
             continue;
         }
         let len = net.edge_len[e as usize].max(1e-9);
-        let mid = (w0 + w1) / 2.0;
-        let k = net.anchors_on(e).filter(|&a| net.anchor_of(a).is_some_and(|a| a.1 < mid)).count() as u32;
+        let k = crate::track::net::path_part(net.d_path_entry(x));
         r.segs.push(if k == 0 { e } else { PART_BASE + e * 64 + k.min(63) } << 1 | path_dir(p));
         win.push(Some(if path_dir(p) == 0 { (w0 / len, w1 / len) } else { (1.0 - w1 / len, 1.0 - w0 / len) }));
     }

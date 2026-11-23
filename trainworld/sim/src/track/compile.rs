@@ -294,11 +294,12 @@ impl Network {
     }
 
     /// The entries leaving through port end code `c` (`edge << 1 | end`): one per track of its piece that runs
-    /// away from the node there.
+    /// away from the node there, on the part at that end.
     pub fn port_entries(&self, c: u32) -> impl Iterator<Item = PathEntry> + '_ {
         let (e, which) = (c >> 1, c & 1);
         let want = if which == 0 { WAY_AB } else { WAY_BA };
-        self.piece_tracks(e).filter(move |&t| self.track(t).way & want != 0).map(move |t| self.track_entry(t, which))
+        let k = self.enter_part(e, which);
+        self.piece_tracks(e).filter(move |&t| self.track(t).way & want != 0).map(move |t| with_part(self.track_entry(t, which), k))
     }
 
     /// T-3954: a path entry as a span of the track it runs on, as the save names it (`TrackSpan`).
@@ -483,26 +484,55 @@ impl Network {
     /// The entries a train arriving on path entry `p` may run on into through its node without turning back (the
     /// node's moves from its track end), with the index of the piece end each leaves by.
     pub fn moves_from(&self, p: PathEntry) -> impl Iterator<Item = (PathEntry, usize)> + '_ {
-        self.track_of(p).into_iter().flat_map(move |t| self.table_from(p, t, false)).map(|(q, k, _)| (q, k))
+        self.entry_d(p).into_iter().flat_map(move |d| self.table_from(p, d, false).chain(self.cut_from(p, d, false))).map(|(q, k, _)| (q, k))
     }
 
     /// The entries a train arriving on path entry `p` may turn back onto at its node (the node's turn moves).
     pub fn turns_from(&self, p: PathEntry) -> impl Iterator<Item = (PathEntry, usize)> + '_ {
-        self.track_of(p).into_iter().flat_map(move |t| self.table_from(p, t, true)).map(|(q, k, _)| (q, k))
+        self.entry_d(p).into_iter().flat_map(move |d| self.table_from(p, d, true).chain(self.cut_from(p, d, true))).map(|(q, k, _)| (q, k))
     }
 
-    /// `moves_from` (`turns`: `turns_from`) for entry `p` on track `t`, with each entry's track.
-    pub(super) fn table_from(&self, p: PathEntry, t: TrackId, turns: bool) -> impl Iterator<Item = (PathEntry, usize, TrackId)> + '_ {
+    /// `moves_from` (`turns`: `turns_from`) for entry `p` on derived edge `d` arriving at a piece's end: the node's
+    /// compiled moves, with each entry's derived edge and the index of the piece end it leaves by (nothing at a cut:
+    /// `cut_from`).
+    pub(super) fn table_from(&self, p: PathEntry, d: u32, turns: bool) -> impl Iterator<Item = (PathEntry, usize, u32)> + '_ {
+        let t = self.d_track(d);
         let (node, port) = self.arrive_at(p);
         let nt = self.node_compiled(node);
         let from = port.and_then(|port| nt.ends.iter().position(|x| x.track == t && x.port as usize == port));
         let ports = &self.node_ports[node as usize];
         let table = if turns { &nt.turns } else { &nt.moves };
-        table.iter().filter(move |m| Some(m.0 as usize) == from).map(move |&(_, b)| {
+        table.iter().filter(move |m| Some(m.0 as usize) == from).filter_map(move |&(_, b)| {
             let y = &nt.ends[b as usize];
-            // a train leaves through end a on the track's a to b way
-            (self.track_entry(y.track, ports.end[y.port as usize] & 1), y.port as usize, y.track)
+            // a train leaves through end a on the track's a to b way, on the part at that end
+            let c = ports.end[y.port as usize];
+            let k = self.enter_part(c >> 1, c & 1);
+            Some((with_part(self.track_entry(y.track, c & 1), k), y.port as usize, self.d_of(y.track, k)?))
         })
+    }
+
+    /// T-4037: `table_from` for entry `p` arriving at a cut inside its piece (an anchor): the move is the next part on
+    /// the same track, and the turns are onto the same part on every track of the piece running the other way, as at a
+    /// station splitting the piece (01-model's stop-node turn). No compiled table holds them, so crossing tests and
+    /// badges never see them; the piece end index is `usize::MAX`. Nothing where `p` does not end at a cut.
+    pub(super) fn cut_from(&self, p: PathEntry, d: u32, turns: bool) -> Vec<(PathEntry, usize, u32)> {
+        let mut out = vec![];
+        if !self.at_cut(p) {
+            return out;
+        }
+        let (e, k, dir) = (path_edge(p), path_part(p), path_dir(p));
+        if !turns {
+            let k2 = if dir == 0 { k + 1 } else { k - 1 };
+            out.extend(self.d_of(self.d_track(d), k2).map(|d2| (with_part(p, k2), usize::MAX, d2)));
+            return out;
+        }
+        for u in self.piece_tracks(e) {
+            let q = with_part(self.track_entry(u, 1 - dir), k);
+            if self.track_of(q) == Some(u) {
+                out.extend(self.d_of(u, k).map(|d2| (q, usize::MAX, d2)));
+            }
+        }
+        out
     }
 
     /// Whether a train may run on from path entry `p` into `q` through their node without turning

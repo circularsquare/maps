@@ -88,7 +88,7 @@ impl TrackApi {
                 best = best.and_then(|b| best_slot(net, &b.0, s, &mut memo, &d.ones));
             }
             let repeats = once.len() < d.stops.len();
-            if let Some((stops, path)) = best.filter(|b| repeats || order_cost(net, &b.0, &b.1) < order_cost(net, &d.stops, &d.path) - 0.001) {
+            if let Some((stops, path)) = best.filter(|b| repeats || order_cost(net, &b.1) < order_cost(net, &d.path) - 0.001) {
                 d.stops = stops;
                 d.path = path;
             }
@@ -447,8 +447,7 @@ impl TrackApi {
         }
         let stops = net.line_stops(line);
         let path = net.line_path(line);
-        // T-4036: anchors among them
-        let nodes = net.stop_nodes_ends(path, stops.first().copied(), stops.last().copied(), true).nodes;
+        let nodes = net.stop_nodes_for(path, stops).nodes;
         let (mut gap, mut out, mut seen) = (0usize, vec![], vec![]);
         for n in nodes {
             if gap + 1 < stops.len() && n == stops[gap + 1] {
@@ -1206,7 +1205,7 @@ fn settle_ones(net: &Network, d: &mut LineData) -> bool {
             let sn = net.stop_nodes_for(&d.path, &d.stops);
             let at = net.match_run(&sn.nodes, &d.stops, &net.stop_turns(&sn, &d.path), &fixed, &sn.arr).and_then(|m| d.stops.iter().position(|&x| x == s).map(|j| m.0[j]));
             let p = &d.path;
-            at.and_then(|at| if at > 0 { net.stop_side(s, sn.arr[at - 1]) } else { net.port_side(path_edge(p[0]), path_dir(p[0])).map(|x| 1 - x) }).unwrap_or(0)
+            at.and_then(|at| if at > 0 { net.arrive_side(sn.arr[at - 1]) } else { net.leave_side(p[0]).map(|x| 1 - x) }).unwrap_or(0)
         };
         let mut best: Option<(usize, LineData)> = None;
         for side in [now, 1 - now] {
@@ -1306,9 +1305,7 @@ fn stopped_at(net: &Network, d: &LineData, station: u32) -> Option<Vec<u32>> {
     if d.bus.is_some() || d.ferry.is_some() || d.stops.contains(&station) || !net.is_station(station) {
         return None;
     }
-    // T-4036: with the anchors put in where the station or a stop is one
-    let anchors = net.stops_at_anchors(&d.stops) || net.anchor_of(station).is_some();
-    let sn = net.stop_nodes_ends(&d.path, d.stops.first().copied(), d.stops.last().copied(), anchors);
+    let sn = net.stop_nodes_for(&d.path, &d.stops);
     let must = net.stop_turns(&sn, &d.path);
     let at = net.match_run(&sn.nodes, &d.stops, &must, &d.ones, &sn.arr)?.0;
     sn.nodes.iter().enumerate().filter(|x| *x.1 == station).find_map(|(k, _)| {

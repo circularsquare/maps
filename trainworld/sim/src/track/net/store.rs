@@ -853,14 +853,11 @@ impl Network {
             self.edge_b[e as usize]
         }
     }
-    /// Entry and exit node of a path entry.
+    /// Entry and exit node of a path entry: its part's (`part_nodes`), an anchor where it is cut.
+    #[inline]
     pub fn path_nodes(&self, p: PathEntry) -> (u32, u32) {
-        let e = path_edge(p);
-        if path_dir(p) == 0 {
-            (self.edge_a[e as usize], self.edge_b[e as usize])
-        } else {
-            (self.edge_b[e as usize], self.edge_a[e as usize])
-        }
+        let (a, b) = self.part_nodes(path_edge(p), path_part(p));
+        if path_dir(p) == 0 { (a, b) } else { (b, a) }
     }
     /// Side (0 = A, 1 = B) of an edge end at its node.
     pub fn port_side(&self, e: u32, which: u32) -> Option<u8> {

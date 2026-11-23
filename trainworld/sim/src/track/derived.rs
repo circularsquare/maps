@@ -10,7 +10,11 @@
 //!
 //! Anchors make the cuts (T-4035, `recut`): a station off the track, its node with no ports (as ferry ports and BRT
 //! stations are) at its platforms' middle, cuts every track of its piece there, so a run passes it in `Run::nodes` and
-//! stops there on a track with a platform. No junction move or turn stands at a cut (`d_inner_to`); a platform does.
+//! stops there on a track with a platform. No junction stands at a cut (`d_inner_to`): a train runs straight on into
+//! the next part of its track, or at a stop there turns back onto the same part the other way (`Network::table_from`).
+//!
+//! **Paths in parts** (T-4037): a line path's entry names a part of its track (`net::path_part`), so each entry is one
+//! derived entry (`d_entry`, `d_path_entry` back) and every station a path passes, an anchor too, is a node of it.
 
 use super::compile::{TrackId, WAY_AB, WAY_BA};
 use super::net::{path_dir, path_edge, path_part, with_part, Network, PathEntry};
@@ -39,8 +43,8 @@ impl DEntry {
 }
 
 /// One part of a cut track: its window of the piece's chainage, the nodes at its two ends (`u32::MAX`: the piece's
-/// own end), the part after it along the piece, and its place along the piece (the part a path entry names,
-/// `net::path_part`).
+/// own end), the part after it along the piece, its place along the piece (the part a path entry names,
+/// `net::path_part`) and its running time, s (its share of the piece's `edge_time`, `piece_time`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Part {
     track: TrackId,
@@ -51,6 +55,7 @@ struct Part {
     b: u32,
     next: u32,
     index: u32,
+    time: f64,
 }
 
 /// The derived edges apart from the tracks (`Network::dedges`): only cut tracks hold anything.
@@ -68,6 +73,7 @@ pub struct DerivedEdges {
 }
 
 impl Network {
+    #[inline]
     fn part(&self, d: u32) -> Option<&Part> {
         if d >= EXTRA_BASE {
             self.dedges.extra.get((d - EXTRA_BASE) as usize)
@@ -99,6 +105,9 @@ impl Network {
         }
         let cuts: Vec<(f64, u32)> = dd.cuts.iter().filter(|c| c.0 == e).map(|c| (c.1, c.2)).collect();
         let tracks: Vec<TrackId> = if cuts.is_empty() || !self.edge_ok(e) { vec![] } else { self.piece_tracks(e).collect() };
+        // every track of the piece is cut alike, so each part's time is the same on each
+        let len = self.edge_len[e as usize];
+        let times: Vec<f64> = (0..=cuts.len()).map(|k| self.piece_time(e, if k == 0 { 0.0 } else { cuts[k - 1].0 }, cuts.get(k).map_or(len, |c| c.0))).collect();
         let dd = &mut self.dedges;
         for &t in &tracks {
             if dd.first.len() <= t.0 as usize {
@@ -116,7 +125,7 @@ impl Network {
                         id
                     }
                     None => dd.free.pop().unwrap_or_else(|| {
-                        dd.extra.push(Part { track: t, piece: u32::MAX, s0: 0.0, s1: 0.0, a: 0, b: 0, next: u32::MAX, index: 0 });
+                        dd.extra.push(Part { track: t, piece: u32::MAX, s0: 0.0, s1: 0.0, a: 0, b: 0, next: u32::MAX, index: 0, time: 0.0 });
                         EXTRA_BASE + dd.extra.len() as u32 - 1
                     }),
                 };
@@ -132,6 +141,7 @@ impl Network {
                     b: cuts.get(k).map_or(u32::MAX, |c| c.1),
                     next: ids.get(k + 1).copied().unwrap_or(u32::MAX),
                     index: k as u32,
+                    time: times[k],
                 };
                 if id >= EXTRA_BASE {
                     dd.extra[(id - EXTRA_BASE) as usize] = part;
@@ -172,15 +182,92 @@ impl Network {
         self.dedges.cuts.is_empty()
     }
 
+    /// The cuts of piece `e` (`recut`), in chainage order: (piece, chainage, node).
+    #[inline]
+    fn cuts_of(&self, e: u32) -> &[(u32, f64, u32)] {
+        let c = &self.dedges.cuts;
+        let i = c.partition_point(|x| x.0 < e);
+        let j = i + c[i..].partition_point(|x| x.0 == e);
+        &c[i..j]
+    }
+
     /// The anchors cutting piece `e` (`recut`), in chainage order.
     pub fn anchors_on(&self, e: u32) -> impl Iterator<Item = u32> + '_ {
-        let i = self.dedges.cuts.partition_point(|c| c.0 < e);
-        self.dedges.cuts[i..].iter().take_while(move |c| c.0 == e).map(|c| c.2)
+        self.cuts_of(e).iter().map(|c| c.2)
+    }
+
+    /// T-4037: the nodes at the ends of part `k` of piece `e`, a to b: the cuts it lies between, or the piece's own
+    /// end nodes (every part 0 where nothing cuts the piece).
+    #[inline]
+    pub fn part_nodes(&self, e: u32, k: u32) -> (u32, u32) {
+        let (a, b) = (self.edge_a[e as usize], self.edge_b[e as usize]);
+        if self.dedges.cuts.is_empty() {
+            return (a, b);
+        }
+        let c = self.cuts_of(e);
+        let k = k as usize;
+        (if k == 0 { a } else { c.get(k - 1).map_or(a, |x| x.2) }, c.get(k).map_or(b, |x| x.2))
+    }
+
+    /// The part of piece `e` an entry running `dir` from the piece's own end starts on: the first, or running b to a
+    /// the last.
+    #[inline]
+    pub fn enter_part(&self, e: u32, dir: u32) -> u32 {
+        if dir == 0 || self.dedges.cuts.is_empty() { 0 } else { self.cuts_of(e).len() as u32 }
+    }
+
+    /// Path entry `p` ends at a cut inside its piece, not at the piece's end: no junction stands there, only an
+    /// anchor's platforms; a train runs straight on into the next part, or turns back at a stop there.
+    #[inline]
+    pub fn at_cut(&self, p: PathEntry) -> bool {
+        if self.dedges.cuts.is_empty() {
+            return false;
+        }
+        let k = path_part(p);
+        if path_dir(p) == 0 { (k as usize) < self.cuts_of(path_edge(p)).len() } else { k > 0 }
+    }
+
+    /// Path entry `p` starts at a cut inside its piece.
+    #[inline]
+    pub fn from_cut(&self, p: PathEntry) -> bool {
+        if self.dedges.cuts.is_empty() {
+            return false;
+        }
+        let k = path_part(p);
+        if path_dir(p) == 0 { k > 0 } else { (k as usize) < self.cuts_of(path_edge(p)).len() }
+    }
+
+    /// The cut anchor `n` makes: its piece and its place among the piece's cuts (part `k` arrives at it a to b, part
+    /// `k + 1` b to a).
+    pub fn cut_at(&self, n: u32) -> Option<(u32, u32)> {
+        let (e, _) = self.anchor_of(n)?;
+        self.cuts_of(e).iter().position(|c| c.2 == n).map(|k| (e, k as u32))
+    }
+
+    /// T-4037: `path` with an entry over piece `e` named in parts after a new cut, the `k`-th along it, is made
+    /// there: the part it cuts becomes its two parts in running order, the later parts move up by one. How a station
+    /// placed on a piece rewrites the paths over it.
+    pub fn cut_path(&self, path: &[PathEntry], e: u32, k: u32) -> Vec<PathEntry> {
+        let mut out = Vec::with_capacity(path.len() + 1);
+        for &p in path {
+            let j = path_part(p);
+            if path_edge(p) != e || j < k {
+                out.push(p);
+            } else if j > k {
+                out.push(with_part(p, j + 1));
+            } else if path_dir(p) == 0 {
+                out.extend([p, with_part(p, k + 1)]);
+            } else {
+                out.extend([with_part(p, k + 1), p]);
+            }
+        }
+        out
     }
 
     // ---- derived edges
 
     /// The track derived edge `d` is part of.
+    #[inline]
     pub fn d_track(&self, d: u32) -> TrackId {
         self.part(d).map_or(TrackId(d), |p| p.track)
     }
@@ -196,6 +283,7 @@ impl Network {
     }
 
     /// An index for derived edge `d` in tables of `d_slots` (extra parts after the track ids).
+    #[inline]
     pub fn d_slot(&self, d: u32) -> usize {
         if d >= EXTRA_BASE { self.track_id_count() + (d - EXTRA_BASE) as usize } else { d as usize }
     }
@@ -211,8 +299,8 @@ impl Network {
 
     // ---- entries
 
-    /// The whole-track path entry (`net::entry`: piece, track key, dir, part 0) derived entry `x` runs along: how the
-    /// readers of whole-piece paths (stage f's, until routing names parts) see it.
+    /// The whole-track path entry (`net::entry`: piece, track key, dir, part 0) derived entry `x` runs along, for the
+    /// readers that ask only which track of which piece, which way (a train's place in piece terms, a move's places).
     pub fn d_pentry(&self, x: DEntry) -> PathEntry {
         self.track_entry(self.d_track(x.edge()), x.dir())
     }
@@ -236,31 +324,71 @@ impl Network {
         Some(DEntry::new(d, path_dir(p)))
     }
 
-    /// The window of its piece path entry `p` runs over, m from the piece's end a: its part's, or with `whole` on
-    /// part 0 of a cut track (`reads_whole`), the whole piece. None where `d_entry` has no part for it.
-    pub fn path_window(&self, p: PathEntry, whole: bool) -> Option<(f64, f64)> {
+    /// The window of its piece path entry `p` runs over, m from the piece's end a. None where `d_entry` has no part
+    /// for it.
+    pub fn path_window(&self, p: PathEntry) -> Option<(f64, f64)> {
         let x = self.d_entry(p)?;
         let (a, b, _) = self.d_window(x.edge());
-        Some(if whole && path_part(p) == 0 { (0.0, self.edge_len[path_edge(p) as usize]) } else { (a, b) })
+        Some((a, b))
     }
 
-    /// The derived entries path entry `p` runs over in order, appended to `out`: the part it names, or with `whole`
-    /// on part 0 of a cut track, every part of it (stage f's whole-piece paths; `build_run`). Nothing where `d_entry`
-    /// has none.
-    pub fn d_entries(&self, p: PathEntry, whole: bool, out: &mut Vec<DEntry>) {
-        let Some(x) = self.d_entry(p) else { return };
-        if !(whole && path_part(p) == 0 && self.part(x.edge()).is_some()) {
-            out.push(x);
-            return;
+    /// The derived edge of part `k` of track `t`: the track itself where it is not cut. None for a part it lacks.
+    #[inline]
+    pub fn d_of(&self, t: TrackId, k: u32) -> Option<u32> {
+        match self.dedges.chains.get(t.0 as usize).filter(|c| !c.is_empty()) {
+            Some(c) => c.get(k as usize).copied(),
+            None => (k == 0).then_some(t.0),
         }
-        let from = out.len();
-        let mut d = x.edge();
-        while d != u32::MAX {
-            out.push(DEntry::new(d, x.dir()));
-            d = self.part(d).map_or(u32::MAX, |x| x.next);
+    }
+
+    /// The derived edge path entry `p` runs on: its part of the track it names, where that track runs its way.
+    pub fn entry_d(&self, p: PathEntry) -> Option<u32> {
+        self.track_of(p).and_then(|t| self.d_of(t, path_part(p)))
+    }
+
+    /// The derived edge of slot `i` of a table of `d_slots` (`d_slot` back).
+    #[inline]
+    pub fn d_of_slot(&self, i: usize) -> u32 {
+        let n = self.track_id_count();
+        if i < n { i as u32 } else { EXTRA_BASE + (i - n) as u32 }
+    }
+
+    /// Derived edge `d`'s running time, s, at the speed limits (the route search's cost).
+    pub fn d_time(&self, d: u32) -> f64 {
+        match self.part(d) {
+            Some(p) => p.time,
+            None => self.edge_time[self.d_piece(d) as usize],
         }
-        if x.dir() == 1 {
-            out[from..].reverse();
+    }
+
+    /// `d_time` for derived edge `d` of path entry `p` (the search's, which knows both).
+    #[inline]
+    pub(super) fn entry_d_time(&self, p: PathEntry, d: u32) -> f64 {
+        match self.part(d) {
+            Some(x) => x.time,
+            None => self.edge_time[path_edge(p) as usize],
+        }
+    }
+
+    /// Path entry `p`'s running time, s: its part's share of its piece's.
+    pub fn entry_time(&self, p: PathEntry) -> f64 {
+        if self.dedges.cuts.is_empty() {
+            return self.edge_time[path_edge(p) as usize];
+        }
+        match self.entry_d(p) {
+            Some(d) => self.d_time(d),
+            None => self.edge_time[path_edge(p) as usize],
+        }
+    }
+
+    /// Path entry `p`'s length, m: its part's.
+    pub fn entry_len(&self, p: PathEntry) -> f64 {
+        if self.dedges.cuts.is_empty() {
+            return self.edge_len[path_edge(p) as usize];
+        }
+        match self.d_entry(p) {
+            Some(x) => self.d_len(x),
+            None => self.edge_len[path_edge(p) as usize],
         }
     }
 
@@ -282,11 +410,7 @@ impl Network {
 
     /// The nodes entry `x` runs from and to.
     pub fn d_nodes(&self, x: DEntry) -> (u32, u32) {
-        let (a, b) = self.path_nodes(self.d_pentry(x));
-        let Some(p) = self.part(x.edge()) else { return (a, b) };
-        // (a, b) are the piece's ends in travel order; a part's own ends replace them where it is cut
-        let (pa, pb) = if x.dir() == 0 { (p.a, p.b) } else { (p.b, p.a) };
-        (if pa == u32::MAX { a } else { pa }, if pb == u32::MAX { b } else { pb })
+        self.path_nodes(self.d_path_entry(x))
     }
 
     /// Entry `x` arrives at a cut inside its piece, not at the piece's end: trains run straight on into the next
@@ -318,9 +442,9 @@ impl Network {
         }
     }
 
-    /// A run turns back from `x` into `y` at their node (`turns_back` on their pieces); never at a cut.
+    /// A run turns back from `x` into `y` at their node (`turns_back`): at a cut, onto the same part the other way.
     pub fn d_turns_back(&self, x: DEntry, y: DEntry) -> bool {
-        !self.d_inner_to(x) && self.turns_back(self.d_pentry(x), self.d_pentry(y))
+        self.turns_back(self.d_path_entry(x), self.d_path_entry(y))
     }
 
     /// The crossing rule's positions of the move from `x` into `y` at node `n` (`move_at` on their pieces).
@@ -343,31 +467,15 @@ impl Network {
     }
 }
 
-/// T-4037: per entry of `path`, whether a part-0 entry stands for its whole track where the track is cut: where the
-/// path names no other part of its piece. Stage f's routing still writes whole pieces through anchors; until routing
-/// names parts (g2), this is how `build_run` and the app's windows read them. Every part 0 where nothing is cut.
-pub fn reads_whole(path: &[PathEntry]) -> Vec<bool> {
-    let parted: Vec<u32> = path.iter().filter(|&&p| path_part(p) > 0).map(|&p| path_edge(p)).collect();
-    path.iter().map(|&p| !parted.contains(&path_edge(p))).collect()
-}
-
 impl Run {
     /// Its entries as piece entries, one per entry (so they line up with `nodes`).
     pub fn pentries(&self, net: &Network) -> Vec<PathEntry> {
         self.segs.iter().map(|&x| net.d_pentry(x)).collect()
     }
 
-    /// The piece path it was built from: its entries as piece entries, the parts of a cut track as one.
+    /// The path it was built from: one path entry per entry (`d_path_entry`).
     pub fn piece_path(&self, net: &Network) -> Vec<PathEntry> {
-        let mut out: Vec<PathEntry> = Vec::with_capacity(self.segs.len());
-        let mut joined = false;
-        for &x in &self.segs {
-            if !joined {
-                out.push(net.d_pentry(x));
-            }
-            joined = net.d_inner_to(x);
-        }
-        out
+        self.segs.iter().map(|&x| net.d_path_entry(x)).collect()
     }
 }
 

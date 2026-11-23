@@ -374,7 +374,7 @@ fn directed(net: &Network, k: u32) -> bool {
 
 /// The derived edge a run's entry is on (T-4032; on a whole track the track `Network::track_of` gives): a track
 /// section's key, shared by both directions on two-way single track. (An entry against its piece's way is on the
-/// piece's first track, as the old key named the piece whatever: `Network::d_entries`.)
+/// piece's first track, as the old key named the piece whatever: `Network::d_entry`.)
 fn key_of(p: DEntry) -> u32 {
     p.edge()
 }
@@ -515,8 +515,8 @@ fn build_sections(net: &Network, lines: &[LineSvc], cand: &[u32], in_k: &dyn Fn(
                 _ => net.d_piece(run.segs[i0 - 1].edge()),
             };
             // (arriving on the track it leaves on: it turns back there, no join; past a cut it runs straight on)
-            let inner = i0 > 0 && net.d_inner_to(run.segs[i0 - 1]);
-            joins.push((run.nodes[i0], if from == net.d_piece(run.segs[i0].edge()) && !inner { u32::MAX } else { from }));
+            let on = i0 > 0 && net.d_inner_to(run.segs[i0 - 1]) && !net.d_turns_back(run.segs[i0 - 1], run.segs[i0]);
+            joins.push((run.nodes[i0], if from == net.d_piece(run.segs[i0].edge()) && !on { u32::MAX } else { from }));
             let ph = &run.free.phases;
             let occ_s = if single {
                 profile::time_at(ph, exit) - profile::time_at(ph, entry) + SINGLE_TRACK_MARGIN_S
@@ -604,7 +604,7 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
                 if !in_n(n) || (inner && net.anchor_of(n).is_none()) {
                     continue;
                 }
-                if !inner && net.d_turns_back(run.segs[k - 1], run.segs[k]) {
+                if net.d_turns_back(run.segs[k - 1], run.segs[k]) {
                     // T-797: reversing partway turns as a line's end does; it is no junction move and no
                     // through train. At a bare track end (B3) the stub is a one-track terminus.
                     let stand = match run.stop_idx.iter().position(|&s| s as usize == k) {

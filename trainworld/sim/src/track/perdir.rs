@@ -172,9 +172,22 @@ impl Network {
         self.node_ok(s) && self.is_station(s) && !self.trackless(s) && self.one_side(s).is_none() && self.node_ports[i].n == 2 && !self.leg_stop(s)
     }
 
-    /// The port side of the node a path's entry `p` arrives at, by which it arrives.
+    /// The port side of the node a path's entry `p` arrives at, by which it arrives. T-4037: at a cut inside its
+    /// piece (an anchor), its direction along the piece (0 a to b, along the anchor's heading).
     pub fn arrive_side(&self, p: PathEntry) -> Option<u8> {
+        if self.at_cut(p) {
+            return Some(path_dir(p) as u8);
+        }
         self.port_side(path_edge(p), 1 - path_dir(p))
+    }
+
+    /// The port side of the node a path's entry `p` leaves, by which it leaves; at a cut, the side a train arriving
+    /// the other way along the piece comes by (`arrive_side`), so carrying straight on leaves by the other side.
+    pub fn leave_side(&self, p: PathEntry) -> Option<u8> {
+        if self.from_cut(p) {
+            return Some(1 - path_dir(p) as u8);
+        }
+        self.port_side(path_edge(p), path_dir(p))
     }
 
     /// Whether a run on `path` stops at stop `s` a line serves once (`legs`): its path passes the
@@ -340,16 +353,6 @@ impl Network {
     /// Whether `path` runs through node `n` (its first node included).
     fn path_has_node(&self, path: &[PathEntry], n: u32) -> bool {
         path.first().is_some_and(|&p| self.path_nodes(p).0 == n) || path.iter().any(|&p| self.path_nodes(p).1 == n)
-            || self.anchor_of(n).is_some_and(|a| path.iter().any(|&p| path_edge(p) == a.0))
-    }
-
-    /// T-4036: the side a train on entry `p` arrives at stop `n` by (`arrive_side`); at an anchor its direction along
-    /// the piece (0 a to b, along the anchor's heading).
-    pub fn stop_side(&self, n: u32, p: PathEntry) -> Option<u8> {
-        if self.anchor_of(n).is_some_and(|a| a.0 == path_edge(p)) {
-            return Some(path_dir(p) as u8);
-        }
-        self.arrive_side(p)
     }
 
     /// T-3651: `stops` (a run's stops in its order) with each of `extra` (one-way stations, none of
@@ -360,25 +363,18 @@ impl Network {
         // `route_hops_plain` hop by hop (stops here are never a loop's), each hop's path and the side
         // it arrives on, so a slot reroutes only its own two hops and, where it arrives otherwise,
         // the hops after it
-        // (each hop with the stop it starts from, for `join_hop`)
-        let hops_from = |stops: &[u32], from: usize, arrived: Arrived| -> Option<Vec<(Vec<PathEntry>, u32)>> {
+        let hops_from = |stops: &[u32], from: usize, arrived: Arrived| -> Option<Vec<Vec<PathEntry>>> {
             let mut arrived = arrived;
             let mut out = vec![];
             for w in stops[from..].windows(2) {
                 let h = self.find_hop(w[0], w[1], arrived, None, tram)?.0;
                 arrived = Arrived::after(&h);
-                out.push((h, w[0]));
+                out.push(h);
             }
             Some(out)
         };
-        let joined = |hops: &[(Vec<PathEntry>, u32)]| -> Vec<PathEntry> {
-            let mut p = vec![];
-            for h in hops {
-                self.join_hop(&mut p, &h.0, h.1);
-            }
-            p
-        };
-        let len = |p: &[PathEntry]| -> f64 { p.iter().map(|&q| self.edge_len[path_edge(q) as usize]).sum() };
+        let joined = |hops: &[Vec<PathEntry>]| -> Vec<PathEntry> { hops.concat() };
+        let len = |p: &[PathEntry]| -> f64 { p.iter().map(|&q| self.entry_len(q)).sum() };
         let mut stops = stops.to_vec();
         let mut hops = hops_from(&stops, 0, Arrived::None)?;
         let base = joined(&hops);
@@ -390,17 +386,17 @@ impl Network {
             if self.path_has_node(&joined(&hops), s) {
                 continue;
             }
-            let mut best: Option<(f64, usize, Vec<(Vec<PathEntry>, u32)>)> = None;
+            let mut best: Option<(f64, usize, Vec<Vec<PathEntry>>)> = None;
             for slot in 1..stops.len() {
-                let arrived = if slot >= 2 { Arrived::after(&hops[slot - 2].0) } else { Arrived::None };
+                let arrived = if slot >= 2 { Arrived::after(&hops[slot - 2]) } else { Arrived::None };
                 let Some(a) = self.find_hop(stops[slot - 1], s, arrived, None, tram).map(|h| h.0) else { continue };
                 let Some(b) = self.find_hop(s, stops[slot], Arrived::after(&a), None, tram).map(|h| h.0) else { continue };
-                let mut t: Vec<(Vec<PathEntry>, u32)> = hops[..slot - 1].to_vec();
+                let mut t: Vec<Vec<PathEntry>> = hops[..slot - 1].to_vec();
                 // the rest of the hops stand where this one arrives as the one it replaces did
-                let same = b.last() == hops[slot - 1].0.last();
+                let same = b.last() == hops[slot - 1].last();
                 let arrived = Arrived::after(&b);
-                t.push((a, stops[slot - 1]));
-                t.push((b, s));
+                t.push(a);
+                t.push(b);
                 if same {
                     t.extend(hops[slot..].iter().cloned());
                 } else {
@@ -465,7 +461,7 @@ impl Network {
                 continue;
             }
             let (pin, pout) = (sn.arr[k - 1], sn.arr[k]);
-            let arrive = |p: PathEntry| self.stop_side(s, p);
+            let arrive = |p: PathEntry| self.arrive_side(p);
             let Some(side) = arrive(pin) else { continue };
             // the forward run's heading through the stop
             let th = self.node_heading[s as usize] + if side == 0 { 0.0 } else { PI };
@@ -517,7 +513,7 @@ impl Network {
                 if !stopped[j] || !self.way_limited(s) || k == 0 || k >= last || rev.contains(&k) {
                     continue;
                 }
-                let Some(side) = self.stop_side(s, sn.arr[k - 1]) else { continue };
+                let Some(side) = self.arrive_side(sn.arr[k - 1]) else { continue };
                 self.node_heading[s as usize] + if side == 0 { 0.0 } else { PI }
             };
             let taken: Vec<u32> = stops.iter().copied().chain(picks.iter().filter(|x| x.0 != s).map(|x| x.1)).collect();

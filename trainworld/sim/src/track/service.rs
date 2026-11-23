@@ -5,7 +5,7 @@
 use super::capacity::{self, Capacity};
 use super::derived::DEntry;
 use super::geom;
-use super::net::{path_edge, LoopKind, Network, PathEntry};
+use super::net::{LoopKind, Network, PathEntry};
 use super::params::*;
 use super::profile::{self, Hold, Profile};
 
@@ -767,46 +767,11 @@ fn build_run(net: &Network, l: u32, on: &Served, rev: bool, train_len: f64, dwel
         psegs = path.to_vec();
         net.fwd_stops_of(on.stops, path, net.line_ones(l), net.line_picks(l))
     };
-    // T-4032: the run is on the derived edges; stops and turns are worked out on the piece path (`psegs`), and
-    // piece node k is the run's node `at[k]` (the same unless a track is cut inside its piece). T-4037: each entry is
-    // one derived entry, but part 0 of a cut track stands for the whole track where the path names no other part of
-    // its piece (stage f's whole-piece paths, until routing names parts)
-    let mut at = Vec::with_capacity(psegs.len() + 1);
-    at.push(0);
-    let whole = super::derived::reads_whole(&psegs);
-    for (k, &p) in psegs.iter().enumerate() {
-        let n = run.segs.len();
-        net.d_entries(p, whole[k], &mut run.segs);
-        if run.segs.len() == n {
-            return None;
-        }
-        at.push(run.segs.len());
+    // T-4032, T-4037: the run is on the derived edges, one per path entry (each names a part of its track), so its
+    // nodes are the path's and stops and turns are worked out on the path (`psegs`)
+    for &p in &psegs {
+        run.segs.push(net.d_entry(p)?);
     }
-    // T-4036: a run whose first or last stop is an anchor on its first or last piece starts or ends there (the path
-    // holds the whole piece)
-    let mut trimmed = false;
-    if net.stops_at_anchors(&stops) {
-        let (first, last) = (stops[0], *stops.last()?);
-        if psegs.last().is_some_and(|&p| net.anchor_of(last).is_some_and(|a| a.0 == path_edge(p))) {
-            if let Some(j) = (at[at.len() - 2]..run.segs.len()).find(|&j| net.d_nodes(run.segs[j]).1 == last) {
-                run.segs.truncate(j + 1);
-                for x in at.iter_mut() {
-                    *x = (*x).min(j + 1);
-                }
-                trimmed = true;
-            }
-        }
-        if net.anchor_of(first).is_some_and(|a| a.0 == path_edge(psegs[0])) {
-            if let Some(i) = (0..at[1]).find(|&i| net.d_nodes(run.segs[i]).0 == first) {
-                run.segs.drain(..i);
-                for x in at.iter_mut() {
-                    *x = x.saturating_sub(i);
-                }
-                trimmed = true;
-            }
-        }
-    }
-    let cut = trimmed || run.segs.len() != psegs.len();
     let mut s = 0.0;
     run.nodes.push(net.d_nodes(run.segs[0]).0);
     run.node_s.push(0.0);
@@ -843,28 +808,12 @@ fn build_run(net: &Network, l: u32, on: &Served, rev: bool, train_len: f64, dwel
     if let Some(f) = raw.first_mut() {
         f[0] = 0.0;
     }
-    let pnodes: Vec<u32> = if cut { at.iter().map(|&k| run.nodes[k]).collect() } else { vec![] };
     let turns = net.stop_reversals(&psegs);
-    // T-4035: a stop at an anchor (between its piece's nodes) is matched on the run's own nodes, the cuts among them
-    let anchors = cut && net.stops_at_anchors(&stops);
-    let (stop_at, stopped) = if anchors {
-        let must: Vec<usize> = turns.iter().map(|&k| at[k]).collect();
-        net.match_run(&run.nodes, &stops, &must, net.line_ones(l), &run.pentries(net))?
-    } else {
-        net.match_run(if cut { &pnodes } else { &run.nodes }, &stops, &turns, net.line_ones(l), &psegs)?
-    };
+    let (stop_at, stopped) = net.match_run(&run.nodes, &stops, &turns, net.line_ones(l), &psegs)?;
     let pidx: Vec<u32> = stop_at.into_iter().map(|k| k as u32).collect();
-    run.stop_idx = if anchors { pidx.clone() } else { pidx.iter().map(|&k| at[k as usize] as u32).collect() };
+    run.stop_idx = pidx.clone();
     run.away = stopped.iter().enumerate().filter(|x| !*x.1).map(|(j, _)| (j as u32, stops[j])).collect();
-    if anchors {
-        run.pass = net.d_run_passes(&run.segs, &run.nodes, &run.stop_idx, on.circle);
-        for &(j, _) in &run.away {
-            run.pass[j as usize] = true;
-        }
-        if !run.pass.contains(&true) {
-            run.pass.clear();
-        }
-    } else if stops.iter().any(|&s| net.one_side(s).is_some() || net.by_track(s)) || !run.away.is_empty() {
+    if stops.iter().any(|&s| net.one_side(s).is_some() || net.by_track(s)) || !run.away.is_empty() {
         run.pass = net.run_passes(&psegs, &pidx, on.circle);
         for &(j, _) in &run.away {
             run.pass[j as usize] = true;
@@ -875,7 +824,7 @@ fn build_run(net: &Network, l: u32, on: &Served, rev: bool, train_len: f64, dwel
     }
     let node_s: Vec<f64> = run.stop_idx.iter().map(|&i| run.node_s[i as usize]).collect();
     // where it turns back at a stop it stands its turnaround there; anywhere else (a track end, T-797 B3, T-3595) too, as no stop
-    let reversals: Vec<usize> = net.path_reversals(&psegs).into_iter().map(|k| at[k]).collect();
+    let reversals: Vec<usize> = net.path_reversals(&psegs);
     let stops_at: Vec<u32> = (0..stops.len()).filter(|&j| !run.away.iter().any(|x| x.0 as usize == j)).map(|j| run.stop_idx[j]).collect();
     let bare: Vec<usize> = reversals.iter().copied().filter(|&k| !stops_at.contains(&(k as u32))).collect();
     // Where trains stand still, in path order: a reversal's train takes at most half the gap to

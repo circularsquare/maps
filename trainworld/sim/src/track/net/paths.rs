@@ -1,29 +1,14 @@
 //! Line paths, stretches, routes and path search.
 
 use super::*;
-use super::super::compile::TrackId;
 
-/// A route search over track ends (T-4033): its states are path entries, held by track and direction. Ties pop in
-/// app entry order (`app_entry`, then the entry), as when an entry named only a piece, so routes of equal time come
-/// out as they did.
+/// A route search over track ends (T-4033): its states are path entries, held by derived edge (a part of a track,
+/// T-4037) and direction. Ties pop in app entry order (`app_entry`, then the entry), as when an entry named only a
+/// piece, so routes of equal time come out as they did.
 struct Search<'a> {
     net: &'a Network,
     buf: Buf,
-    goal: Option<Goal>,
 }
-
-/// T-4036: a search's end at an anchor (a stop inside a piece): ranked in the heap by the time a train reaches it,
-/// not the time at its piece's end.
-struct Goal {
-    piece: u32,
-    mid: f64,
-    want: Option<u8>,
-    best: f64,
-    entry: PathEntry,
-}
-
-/// The heap index of a search's `Goal`.
-const GOAL: u32 = u32::MAX;
 
 /// A search's tables, kept between searches (`POOL`) so each starts from clean ones without filling them again: a
 /// route search on a big network touches a few hundred of its states.
@@ -91,78 +76,53 @@ impl Ord for Step {
 
 impl<'a> Search<'a> {
     fn new(net: &'a Network) -> Search<'a> {
-        let n = 2 * net.track_id_count();
+        let n = 2 * net.d_slots();
         let mut buf = POOL.with(|p| p.borrow_mut().pop()).unwrap_or_default();
         if buf.dist.len() < n {
             buf.dist.resize(n, f64::INFINITY);
             buf.prev.resize(n, 0);
         }
-        Search { net, buf, goal: None }
+        Search { net, buf }
     }
 
-    /// The search's goal reached along entry `p`, entered at `enter` s at its piece's start (`from`: at that chainage
-    /// instead, a start inside the piece), where the goal lies ahead on `p`'s piece.
-    fn toward(&mut self, p: PathEntry, enter: f64, from: Option<f64>) {
-        let Some(g) = self.goal.as_mut() else { return };
-        if path_edge(p) != g.piece || g.want.is_some_and(|w| w != path_dir(p) as u8) {
-            return;
-        }
-        let net = self.net;
-        let len = net.edge_len[g.piece as usize];
-        let (lo, hi) = match (path_dir(p), from) {
-            (0, f) => (f.unwrap_or(0.0), g.mid),
-            (_, f) => (g.mid, f.unwrap_or(len)),
-        };
-        if hi < lo + 1e-9 {
-            return;
-        }
-        let d = enter + net.piece_time(g.piece, lo, hi);
-        if d < g.best {
-            g.best = d;
-            g.entry = p;
-            self.buf.heap.push(Step(d, p.app_order(), GOAL));
-        }
+    #[inline]
+    fn index(&self, d: u32, p: PathEntry) -> usize {
+        self.net.d_slot(d) * 2 + path_dir(p) as usize
     }
 
     fn at(&self, p: PathEntry) -> Option<usize> {
-        self.net.track_of(p).map(|t| t.0 as usize * 2 + path_dir(p) as usize)
+        self.net.entry_d(p).map(|d| self.index(d, p))
     }
 
-    /// Entry `p` on track `t` reached at `d` s from entry `from` (None at the start), where that is sooner than
-    /// before.
-    fn reach(&mut self, p: PathEntry, t: TrackId, d: f64, from: Option<PathEntry>) -> bool {
-        let i = t.0 as usize * 2 + path_dir(p) as usize;
+    /// Entry `p` on derived edge `d` reached at `t` s from entry `from` (None at the start), where that is sooner
+    /// than before.
+    fn reach(&mut self, p: PathEntry, d: u32, t: f64, from: Option<PathEntry>) -> bool {
+        let i = self.index(d, p);
         let b = &mut self.buf;
-        if d < b.dist[i] {
+        if t < b.dist[i] {
             if b.dist[i] == f64::INFINITY {
                 b.touched.push(i as u32);
             }
-            b.dist[i] = d;
+            b.dist[i] = t;
             b.prev[i] = from.map_or(0, |q| q.raw());
-            b.heap.push(Step(d, p.app_order(), i as u32));
+            b.heap.push(Step(t, p.app_order(), i as u32));
             return true;
         }
         false
     }
 
-    /// `reach` for an entry whose track is not known yet (a search's start).
-    fn start(&mut self, p: PathEntry, d: f64) {
-        if let Some(t) = self.net.track_of(p) {
-            self.reach(p, t, d, None);
+    /// `reach` for an entry whose derived edge is not known yet (a search's start), at its running time plus `extra`.
+    fn start(&mut self, p: PathEntry, extra: f64) {
+        if let Some(d) = self.net.entry_d(p) {
+            self.reach(p, d, self.net.entry_d_time(p, d) + extra, None);
         }
     }
 
-    /// The next entry to settle: its time, the entry and its track (`TrackId(GOAL)`: the goal, reached on the entry).
-    fn pop(&mut self) -> Option<(f64, PathEntry, TrackId)> {
-        while let Some(Step(d, o, i)) = self.buf.heap.pop() {
-            if i == GOAL {
-                if self.goal.as_ref().is_some_and(|g| d <= g.best) {
-                    return Some((d, PathEntry::from_app_order(o), TrackId(GOAL)));
-                }
-                continue;
-            }
-            if d <= self.buf.dist[i as usize] {
-                return Some((d, PathEntry::from_app_order(o), TrackId(i / 2)));
+    /// The next entry to settle: its time, the entry and its derived edge.
+    fn pop(&mut self) -> Option<(f64, PathEntry, u32)> {
+        while let Some(Step(t, o, i)) = self.buf.heap.pop() {
+            if t <= self.buf.dist[i as usize] {
+                return Some((t, PathEntry::from_app_order(o), self.net.d_of_slot(i as usize / 2)));
             }
         }
         None
@@ -246,7 +206,7 @@ impl Network {
                 if !built_stop(stops[b]) || next <= end || !path[end..next].iter().all(|&p| built_entry(p)) {
                     break;
                 }
-                len += path[end..next].iter().map(|&p| self.edge_len[path_edge(p) as usize]).sum::<f64>();
+                len += path[end..next].iter().map(|&p| self.entry_len(p)).sum::<f64>();
                 end = next;
                 let (ss, sp) = (&stops[a..=b], &path[pos[a]..end]);
                 let once = self.runs_once(l, ss, sp);
@@ -411,47 +371,23 @@ impl Network {
     /// `find_path_side` for a hop of a line: the train at `from` arrived as `arrived` says (on the previous hop's last
     /// entry, T-4036), so it leaves by its track end's moves and turns there by the node's turn moves.
     ///
-    /// T-4036: a stop may be an anchor (a station inside a piece, where the compile cuts its tracks): from one a train
-    /// sets off along its piece either way on any track running so, or after arriving on a track carries straight
-    /// on along it (a cut has no moves; it never turns back there between a line's ends); a hop to one ends on the
-    /// piece's entry, ranked by the time to the anchor. The side a train arrives on at an anchor is its direction along
-    /// the piece (0 a to b).
+    /// A stop may be an anchor (a station inside a piece, where the compile cuts its tracks, T-4036): its cut is a node
+    /// of the path like any other (T-4037), a train carrying straight on through it into the next part of its track or
+    /// turning back onto the same part the other way (`table_from`). The side a train arrives on at an anchor is its
+    /// direction along the piece (0 a to b, `arrive_side`).
     pub fn find_hop(&self, from: u32, to: u32, arrived: Arrived, want: Option<u8>, tram: bool) -> Option<(Vec<PathEntry>, u8)> {
         let barred = |e: u32| self.edge_barred(e, tram);
         let mut s = Search::new(self);
-        if let Some((piece, mid)) = self.anchor_of(to).filter(|a| !barred(a.0)) {
-            s.goal = Some(Goal { piece, mid, want, best: f64::INFINITY, entry: entry(piece, 0, 0) });
-        }
         let on = match arrived {
-            Arrived::On(p) => self.track_of(p).filter(|_| self.arrive_at(p).0 == from).map(|t| (p, t)),
+            Arrived::On(p) => self.entry_d(p).filter(|_| self.arrive_at(p).0 == from).map(|d| (p, d)),
             _ => None,
         };
-        if let Some((e, mid)) = self.anchor_of(from) {
-            if barred(e) {
-                return None;
-            }
-            let len = self.edge_len[e as usize];
-            let along = match arrived {
-                Arrived::On(p) if path_edge(p) == e => Some(p),
-                _ => None,
-            };
-            for t in self.piece_tracks(e) {
-                for dir in 0..2 {
-                    let p = self.track_entry(t, dir);
-                    if self.track_of(p) != Some(t) || along.is_some_and(|q| q != p) {
-                        continue;
-                    }
-                    let d = if dir == 0 { self.piece_time(e, mid, len) } else { self.piece_time(e, 0.0, mid) };
-                    if s.reach(p, t, d, None) {
-                        s.toward(p, 0.0, Some(mid));
-                    }
-                }
-            }
-        } else if let Some((p, t)) = on {
-            for (nst, k, nt) in self.table_from(p, t, false).map(|m| (m, 0.0)).chain(self.table_from(p, t, true).map(|m| (m, REVERSAL_SEARCH_S))).map(|((q, _, nt), c)| (q, c, nt)) {
-                let e = path_edge(nst);
-                if !barred(e) && s.reach(nst, nt, self.edge_time[e as usize] + k, None) {
-                    s.toward(nst, k, None);
+        if let Some((p, d)) = on {
+            let on = self.table_from(p, d, false).chain(self.cut_from(p, d, false)).map(|m| (m, 0.0));
+            let turn = self.table_from(p, d, true).chain(self.cut_from(p, d, true)).map(|m| (m, REVERSAL_SEARCH_S));
+            for (nst, k, nd) in on.chain(turn).map(|((q, _, nd), c)| (q, c, nd)) {
+                if !barred(path_edge(nst)) {
+                    s.reach(nst, nd, self.entry_d_time(nst, nd) + k, None);
                 }
             }
         } else {
@@ -460,44 +396,59 @@ impl Network {
                 Arrived::Side(x) => Some(x),
                 Arrived::On(p) => self.arrive_side(p),
             };
-            let p = &self.node_ports[from as usize];
-            // at a stop the turn moves run from every arriving end on a side to every leaving end there, so turning
-            // back on the side a train arrived on is the side test (`arrived` is a side, not a track)
-            for (k, &c) in p.ends().iter().enumerate() {
-                let turn = if arrived == Some(p.side[k]) { REVERSAL_SEARCH_S } else { 0.0 };
-                let e = c >> 1;
-                if barred(e) {
-                    continue;
+            // the entries leaving `from`, each by a side: by its ports, or from an anchor's cut both ways along its piece on
+            // every track (carrying straight on leaves by the other side from the one arrived on); at a stop the turn
+            // moves run from every arriving end on a side to every leaving end there, so turning back on the side a
+            // train arrived on is the side test (`arrived` is a side, not a track)
+            let seed = |s: &mut Search, st: PathEntry, side: u8| {
+                if !barred(path_edge(st)) {
+                    s.start(st, if arrived == Some(side) { REVERSAL_SEARCH_S } else { 0.0 });
                 }
-                for st in self.port_entries(c) {
-                    if let Some(t) = self.track_of(st) {
-                        if s.reach(st, t, self.edge_time[e as usize] + turn, None) {
-                            s.toward(st, turn, None);
+            };
+            if let Some((e, k)) = self.cut_at(from) {
+                for t in self.piece_tracks(e) {
+                    for dir in 0..2 {
+                        let p = with_part(self.track_entry(t, dir), if dir == 0 { k + 1 } else { k });
+                        if self.track_of(p) == Some(t) {
+                            seed(&mut s, p, 1 - dir as u8);
                         }
+                    }
+                }
+            } else {
+                let p = &self.node_ports[from as usize];
+                for (k, &c) in p.ends().iter().enumerate() {
+                    for q in self.port_entries(c) {
+                        seed(&mut s, q, p.side[k]);
                     }
                 }
             }
         }
-        while let Some((d, st, t)) = s.pop() {
-            if t.0 == GOAL {
-                return Some((s.path_to(st), path_dir(st) as u8));
-            }
+        while let Some((t, st, d)) = s.pop() {
             let (node, arr) = self.arrive_at(st);
-            let arr_side = arr.map_or(0, |i| self.node_ports[node as usize].side[i]);
+            let arr_side = match arr {
+                Some(i) => self.node_ports[node as usize].side[i],
+                None => if self.at_cut(st) { path_dir(st) as u8 } else { 0 },
+            };
             if node == to && want.map_or(true, |w| w == arr_side) {
                 return Some((s.path_to(st), arr_side));
+            }
+            if arr.is_none() {
+                // a cut passed on the way (a train never turns back at a stop it passes): on into the next part
+                for (nst, _, nd) in self.cut_from(st, d, false) {
+                    if !barred(path_edge(nst)) {
+                        s.reach(nst, nd, t + self.entry_d_time(nst, nd), Some(st));
+                    }
+                }
+                continue;
             }
             // a train may turn back at a track end (T-797 B3, T-3595), the way it came: onto its partner, by the
             // node's turn move
             let back = if self.turn_end(node) { arr } else { None };
-            let turns = back.into_iter().flat_map(|i| self.table_from(st, t, true).filter(move |x| x.1 == i));
-            for (nst, k, nt) in self.table_from(st, t, false).chain(turns) {
-                let e = path_edge(nst);
-                if !barred(e) {
-                    let enter = d + if back == Some(k) { REVERSAL_SEARCH_S } else { 0.0 };
-                    if s.reach(nst, nt, enter + self.edge_time[e as usize], Some(st)) {
-                        s.toward(nst, enter, None);
-                    }
+            let turns = back.into_iter().flat_map(|i| self.table_from(st, d, true).filter(move |x| x.1 == i));
+            for (nst, k, nd) in self.table_from(st, d, false).chain(turns) {
+                if !barred(path_edge(nst)) {
+                    let enter = t + if back == Some(k) { REVERSAL_SEARCH_S } else { 0.0 };
+                    s.reach(nst, nd, enter + self.entry_d_time(nst, nd), Some(st));
                 }
             }
         }
@@ -553,23 +504,16 @@ impl Network {
         let closes = stops.len() >= 3 && stops[0] == stops[stops.len() - 1];
         for (k, w) in stops.windows(2).enumerate() {
             let arrived = Arrived::after(&path);
-            let want = if closes && k + 2 == stops.len() { self.carry_on_side(&path, stops[0]) } else { None };
+            let want = if closes && k + 2 == stops.len() { self.carry_on_side(&path) } else { None };
             let carry = want.and_then(|_| self.find_hop(w[0], w[1], arrived, want, tram));
             let plain = self.find_hop(w[0], w[1], arrived, None, tram);
             let (p, _) = match (carry, plain) {
                 (Some(c), Some(p)) => if self.carry_worth(&c.0, &p.0) { c } else { p },
                 (c, p) => c.or(p).ok_or(k)?,
             };
-            self.join_hop(&mut path, &p, w[0]);
+            path.extend_from_slice(&p);
         }
         Ok(path)
-    }
-
-    /// A hop's path from stop `at` put on the end of the path so far: a hop from an anchor (a stop inside a piece,
-    /// T-4036) starts on the piece entry the one before it ended on, which the path holds once.
-    pub fn join_hop(&self, path: &mut Vec<PathEntry>, hop: &[PathEntry], at: u32) {
-        let skip = (path.last().is_some() && path.last() == hop.first() && self.anchor_of(at).is_some()) as usize;
-        path.extend_from_slice(&hop[skip.min(hop.len())..]);
     }
 
     /// Whether any track joins two nodes, whatever way a train would have to turn on it (T-2895).
@@ -612,21 +556,16 @@ impl Network {
     }
 
     /// The side a path ending at its first node must arrive on to carry straight on into its first
-    /// entry (T-798: a circle line).
-    /// At an anchor (`first`, T-4036) it arrives running the way the path leaves.
-    pub fn carry_on_side(&self, path: &[PathEntry], first: u32) -> Option<u8> {
-        let &p0 = path.first()?;
-        if self.anchor_of(first).is_some_and(|a| a.0 == path_edge(p0)) {
-            return Some(path_dir(p0) as u8);
-        }
-        self.port_side(path_edge(p0), path_dir(p0)).map(|s| 1 - s)
+    /// entry (T-798: a circle line); at an anchor, running the way the path leaves (`leave_side`).
+    pub fn carry_on_side(&self, path: &[PathEntry]) -> Option<u8> {
+        self.leave_side(*path.first()?).map(|s| 1 - s)
     }
 
     /// Whether a loop's closing hop that carries on round (`carry`) is taken over the plain one,
     /// which may turn back at the first stop (`plain`): when it is at most `CARRY_SLACK_S` slower,
     /// so a closing never runs a long way round the network to avoid a turn (T-3021).
     pub fn carry_worth(&self, carry: &[PathEntry], plain: &[PathEntry]) -> bool {
-        let t = |p: &[PathEntry]| p.iter().map(|&x| self.edge_time[path_edge(x) as usize]).sum::<f64>();
+        let t = |p: &[PathEntry]| p.iter().map(|&x| self.entry_time(x)).sum::<f64>();
         t(carry) <= t(plain) + CARRY_SLACK_S
     }
 
@@ -641,7 +580,7 @@ impl Network {
         let &last = path.last()?;
         let mut nodes = vec![self.path_nodes(path[0]).0];
         nodes.extend(path.iter().map(|&p| self.path_nodes(p).1));
-        self.port_side(path_edge(last), 1 - path_dir(last))?;
+        self.arrive_side(last)?;
         // per node of the path, the rejoins there: (k, the entry the train carries on into)
         let mut want: std::collections::HashMap<u32, Vec<(usize, PathEntry)>> = Default::default();
         for k in 0..nodes.len().min(limit + 1) {
@@ -658,7 +597,7 @@ impl Network {
         let mut s = Search::new(self);
         for (st, _) in self.moves_from(last) {
             if !barred(st) {
-                s.start(st, self.edge_time[path_edge(st) as usize]);
+                s.start(st, 0.0);
             }
         }
         while let Some((d, st, t)) = s.pop() {
@@ -667,15 +606,15 @@ impl Network {
             }
             let (node, _) = self.arrive_at(st);
             if let Some(ks) = want.get(&node) {
-                let goes = |x: &&(usize, PathEntry)| self.table_from(st, t, false).any(|m| m.0 == x.1);
+                let goes = |x: &&(usize, PathEntry)| self.table_from(st, t, false).chain(self.cut_from(st, t, false)).any(|m| m.0 == x.1);
                 let hit = if back { ks.iter().rev().find(goes) } else { ks.iter().find(goes) };
                 if let Some(&(k, _)) = hit {
                     return Some((s.path_to(st), k));
                 }
             }
-            for (nst, _, nt) in self.table_from(st, t, false) {
+            for (nst, _, nt) in self.table_from(st, t, false).chain(self.cut_from(st, t, false)) {
                 if !barred(nst) {
-                    s.reach(nst, nt, d + self.edge_time[path_edge(nst) as usize], Some(st));
+                    s.reach(nst, nt, d + self.entry_d_time(nst, nt), Some(st));
                 }
             }
         }

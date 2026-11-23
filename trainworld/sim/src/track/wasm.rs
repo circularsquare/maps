@@ -1066,13 +1066,13 @@ fn route_memo(net: &Network, stops: &[u32], memo: &mut HopMemo, ones: &[(u32, u8
     let closes = stops.len() >= 3 && stops[0] == stops[stops.len() - 1];
     for (k, w) in stops.windows(2).enumerate() {
         let arrived = Arrived::after(&path);
-        let want = if closes && k + 2 == stops.len() { net.carry_on_side(&path, stops[0]) } else { None };
+        let want = if closes && k + 2 == stops.len() { net.carry_on_side(&path) } else { None };
         let key = |x: Option<u8>| (w[0], w[1], arrived, x.unwrap_or(2), tram);
         let found = |memo: &mut HopMemo, x: Option<u8>| memo.hops.entry(key(x)).or_insert_with(|| net.find_hop(w[0], w[1], arrived, x, tram)).is_some();
         let x = if want.is_some() && found(memo, want) && (!found(memo, None) || net.carry_worth(&memo.hops[&key(want)].as_ref().unwrap().0, &memo.hops[&key(None)].as_ref().unwrap().0)) { want } else { None };
         found(memo, x);
         let (p, _) = memo.hops[&key(x)].as_ref()?;
-        net.join_hop(&mut path, p, w[0]);
+        path.extend_from_slice(p);
     }
     Some(path)
 }
@@ -1117,7 +1117,7 @@ fn nodes_of(net: &Network, path: &[PathEntry]) -> Vec<u32> {
 /// A rough round trip of `line` run over `stops` and `path` (track time, dwells, turnarounds; a
 /// loop one way), to compare a turn with what it replaces.
 fn round_guess(net: &Network, line: u32, stops: &[u32], path: &[PathEntry]) -> f64 {
-    let t: f64 = path.iter().map(|&p| net.edge_time[path_edge(p) as usize]).sum();
+    let t: f64 = path.iter().map(|&p| net.entry_time(p)).sum();
     let (dwell, turn) = (net.line_dwell[line as usize] as f64, net.line_turn[line as usize] as f64);
     let n = stops.len() as f64;
     let rev = net.path_reversals(path).len() as f64 * turn;
@@ -1192,7 +1192,7 @@ fn route_plain_close(net: &Network, stops: &[u32], memo: &mut HopMemo) -> Option
     let tram = memo.tram_for(net, stops);
     let hop = memo.hops.entry((stops[n - 2], stops[n - 1], arrived, 2, tram)).or_insert_with(|| net.find_hop(stops[n - 2], stops[n - 1], arrived, None, tram));
     let hop = hop.as_ref()?.0.clone();
-    net.join_hop(&mut path, &hop, stops[n - 2]);
+    path.extend_from_slice(&hop);
     Some(path)
 }
 
@@ -1321,13 +1321,8 @@ fn reroute_against_ways(net: &mut Network) -> bool {
 /// least `REVERSAL_INSERT_M` (T-1899). Stops that lie along one way through the track then run
 /// straight along it unless that way is over three times as long: a flat 5 km let a long way round
 /// lose to reversing at a stop, and clicks then built lines that went back and forth.
-/// The length is the run's, from the first of `stops` to the last (T-4036: an anchor end counts its piece up to it).
-fn order_cost(net: &Network, stops: &[u32], path: &[PathEntry]) -> f64 {
-    let len: f64 = if net.stops_at_anchors(stops) {
-        net.stop_nodes_for(path, stops).off.last().copied().unwrap_or(0.0)
-    } else {
-        path.iter().map(|p| net.edge_len[path_edge(*p) as usize]).sum()
-    };
+fn order_cost(net: &Network, path: &[PathEntry]) -> f64 {
+    let len: f64 = path.iter().map(|&p| net.entry_len(p)).sum();
     len + net.path_reversals(path).len() as f64 * REVERSAL_INSERT_M.max(2.0 * len)
 }
 
@@ -1378,7 +1373,7 @@ fn best_slot(net: &Network, old: &[u32], station: u32, memo: &mut HopMemo, ones:
     }
     for stops in tries {
         if let Some(path) = route_memo(net, &stops, memo, ones) {
-            let len = order_cost(net, &stops, &path);
+            let len = order_cost(net, &path);
             let wins = if len < best_len - 0.001 {
                 best_spread = None;
                 true
@@ -1413,7 +1408,7 @@ fn straighten(net: &Network, stops: &[u32], path: &[PathEntry], ones: &[(u32, u8
     for &s in stops {
         best = best_slot(net, &best.0, s, &mut memo, ones)?;
     }
-    (net.path_reversals(&best.1).len() < turns && order_cost(net, &best.0, &best.1) < order_cost(net, stops, path) - 0.001).then_some(best)
+    (net.path_reversals(&best.1).len() < turns && order_cost(net, &best.1) < order_cost(net, path) - 0.001).then_some(best)
 }
 
 /// The sum of the distances along `path` between every two of `stops`, as the line's trains run

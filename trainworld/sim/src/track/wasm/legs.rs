@@ -39,7 +39,7 @@ pub(super) fn flatten(net: &Network, skel: &[u32], legs: &[u32], memo: &mut HopM
         return a;
     }
     let b = place(net, &rs, legs, memo, ones).map(|x| x.0);
-    let key = |x: &(Vec<u32>, Vec<PathEntry>)| (order_cost(net, &x.0, &x.1), x.0.clone().min(x.0.iter().rev().copied().collect()));
+    let key = |x: &(Vec<u32>, Vec<PathEntry>)| (order_cost(net, &x.1), x.0.clone().min(x.0.iter().rev().copied().collect()));
     let take_b = match (&a, &b) {
         (Some(a), Some(b)) => {
             let (ka, kb) = (key(a), key(b));
@@ -70,10 +70,7 @@ fn place(net: &Network, skel: &[u32], legs: &[u32], memo: &mut HopMemo, ones: &[
         let mut fwd = route_memo(net, skel, memo, ones).filter(|p| !p.is_empty())?;
         let rs: Vec<u32> = skel.iter().rev().copied().collect();
         let mut back = route_memo(net, &rs, memo, ones).filter(|p| !p.is_empty())?;
-        // T-3961: on the stop nodes, so a one-way station may be an anchor (`stop_nodes_ends`; the piece nodes where
-        // no stop is one)
-        let anchors = net.stops_at_anchors(skel) || net.stops_at_anchors(&sorted);
-        let sn = |p: &[PathEntry], s: &[u32]| net.stop_nodes_ends(p, s.first().copied(), s.last().copied(), anchors);
+        let sn = |p: &[PathEntry], s: &[u32]| net.stop_nodes_for(p, s);
         // T-3651: one neither passes (faster track beside its leg) is taken by the run that can
         let (fnodes, bnodes) = (sn(&fwd, skel).nodes, sn(&back, &rs).nodes);
         let off: Vec<u32> = sorted.iter().copied().filter(|s| !fnodes.contains(s) && !bnodes.contains(s)).collect();
