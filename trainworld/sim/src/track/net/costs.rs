@@ -34,6 +34,14 @@ impl Network {
                 if n > 0.0 {
                     add(7, 0, 0, false, 0, n, c);
                 }
+            } else if self.edge_planned(e as u32) {
+                // T-4085: tracks still in the blueprint on constructed track, their share of its track only
+                let kind = self.edge_kind[e];
+                let row = if kind.is_hsr() { HSR_ROW } else if kind == TrackKind::Tram { TRAM_ROW } else if kind == TrackKind::StreetTram { STREET_TRAM_ROW } else { 2 };
+                cost::track_cost_parts_s(self.edge_len[e], self.edge_vert(e as u32), self.edge_water(e as u32), self.edge_terrain(e as u32), self.edge_share(e as u32) - self.built_share(e as u32), kind, |level, wet, _ramp, class, m, c| {
+                    let class = if cost::terrain_surcharge(level, class) == 0.0 { 0 } else { class };
+                    add(0, level, row, wet, class, m, c);
+                });
             }
         }
         for n in 0..self.node_count() {
@@ -128,6 +136,8 @@ impl Network {
         for e in 0..self.edge_count() {
             if self.edge_alive[e] && !self.edge_built[e] {
                 row(0, e, e, self.edge_cost[e], !self.edge_off[e]);
+            } else if self.edge_planned(e as u32) {
+                row(0, e, e, self.planned_cost(e as u32), true);
             }
         }
         for n in 0..self.node_count() {
@@ -208,7 +218,7 @@ impl Network {
             if self.edge_alive[e] {
                 t += self.edge_cost[e];
                 if self.edge_built[e] {
-                    b += self.edge_cost[e];
+                    b += self.edge_cost[e] - self.planned_cost(e as u32);
                 }
             }
         }
@@ -223,7 +233,7 @@ impl Network {
                 t += station;
                 t += upgrades;
                 if self.station_built(n as u32) {
-                    b += station;
+                    b += self.station_price_built(n, wet);
                     b += upgrades;
                 }
             }
@@ -253,7 +263,8 @@ impl Network {
         (t + self.passages_cost(false) + self.bus_cost(false) + halls, b + self.passages_cost(true) + self.bus_cost(true) + halls)
     }
 
-    /// Build cost of what is constructed, US$M (SPEC 6.4): constructed edges and stations, a
+    /// Build cost of what is constructed, US$M (SPEC 6.4): constructed edges (less their tracks still in the
+    /// blueprint, `planned_cost`) and stations, a
     /// junction once three of its edge ends are constructed, a flat crossing once both its edges
     /// are, a passage once both its stations are, station buildings always (T-2217).
     /// `total_cost() - built_cost()` is what the
@@ -262,7 +273,7 @@ impl Network {
         let mut c = 0.0;
         for e in 0..self.edge_count() {
             if self.edge_alive[e] && self.edge_built[e] {
-                c += self.edge_cost[e];
+                c += self.edge_cost[e] - self.planned_cost(e as u32);
             }
         }
         for n in 0..self.node_count() {
@@ -271,7 +282,7 @@ impl Network {
             }
             let wet = || self.water_mask.is_water(self.node_x[n], self.node_y[n]);
             if self.platform_len(n as u32) > 0 && self.station_built(n as u32) {
-                c += self.station_price(n, wet);
+                c += self.station_price_built(n, wet);
                 c += self.upgrades_cost(n);
             }
             if self.priced_ends(n as u32, |e| self.edge_built[e]) >= 3 {

@@ -156,7 +156,7 @@ impl Network {
         if self.stop_reversals(&path).len() != self.stop_reversals(self.line_path(l)).len() {
             return Err(Why::Route);
         }
-        let built = path.iter().all(|&p| self.edge_built[path_edge(p) as usize]) && twin.iter().all(|&s| self.station_built(s));
+        let built = path.iter().all(|&p| self.entry_built(p)) && twin.iter().all(|&s| self.station_built(s));
         if self.line_constructed(l) && !built {
             return Err(Why::Unbuilt);
         }

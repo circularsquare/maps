@@ -556,11 +556,11 @@ fn build_sections(net: &Network, lines: &[LineSvc], cand: &[u32], in_k: &dyn Fn(
 pub(super) fn active_node_tracks(net: &Network, node: u32) -> u8 {
     // T-4035: an anchor's are its piece's
     if let Some((e, _)) = net.anchor_of(node) {
-        return if net.edge_built.get(e as usize) == Some(&true) { net.edge_tracks[e as usize] } else { 1 };
+        return if net.edge_built.get(e as usize) == Some(&true) { net.built_tracks(e) } else { 1 };
     }
     net.node_ports[node as usize].ends().iter().filter_map(|&p| {
-        let e = (p >> 1) as usize;
-        net.edge_built[e].then_some(net.edge_tracks[e])
+        let e = p >> 1;
+        net.edge_built[e as usize].then_some(net.built_tracks(e))
     }).max().unwrap_or(1)
 }
 

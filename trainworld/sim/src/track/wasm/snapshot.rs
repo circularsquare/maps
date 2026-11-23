@@ -300,6 +300,22 @@ impl TrackApi {
             })
             .collect()
     }
+    /// T-4085: the tracks still in the blueprint on constructed pieces (`TrackRec::planned`), as threes: edge, the
+    /// track's index among its piece's tracks (`track_rows`' order), its slot (from the left looking a to b).
+    pub fn planned_tracks(&self) -> Vec<u32> {
+        let n = &self.w.net;
+        let mut out = vec![];
+        for e in (0..n.edge_count() as u32).filter(|&e| n.edge_planned(e)) {
+            let recs = n.edge_recs[e as usize].recs();
+            for (k, t) in n.piece_tracks(e).enumerate() {
+                let key = n.track(t).key;
+                if let Some(s) = recs.iter().position(|r| r.key == key && r.planned) {
+                    out.extend([e, k as u32, s as u32]);
+                }
+            }
+        }
+        out
+    }
     /// T-4034: per entry of `line_path`, the track it runs on as its index among its piece's tracks (`track_rows`'
     /// order); empty where no piece on it is drawn track by track (`Network::drawn_by_track`: a train there keeps to its
     /// side of its piece).

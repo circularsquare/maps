@@ -2,7 +2,7 @@
   "release": "next-track",
   "items": [
     {
-      "text": "added add a track to the selection bar in place of 4 tracks: one more track beside the selected track, up to 16 side by side",
+      "text": "added add a track to the selection bar in place of 4 tracks: one more track beside the selected track, in the blueprint until you construct it",
       "area": "track",
       "task": "T-4024",
       "by": "addtrack",

@@ -22,7 +22,7 @@ import { boatOf } from "./boats";
 import { TRACK_SPECS, TRAM_STOP_UPKEEP } from "./trackKinds";
 import { lineFares } from "./fareInEffect";
 import { stopsById, world } from "./world";
-import { tracksShare } from "./oneTrack";
+import { builtShare } from "./oneTrack";
 import type { WorldView } from "./types";
 import type { MoneyState, PaidFor } from "../workers/protocol";
 import { newDay, newHour, type DayLedger, type HourLedger } from "../workers/saveFile";
@@ -107,12 +107,13 @@ export const lineShares = computed(() => {
  * shares, `runFactorOf`); the clock worker charges it the same. 1 before the line is placed. */
 export const lineRunFactor = (num: number): number => runFactorOf(lineShares.value.get(num)?.run, zoneCountry);
 
-/** T-867: a constructed edge's upkeep a game day, US$ (0 for blueprint and crossovers). */
-export function edgeUpkeep(e: { built: boolean; crossover?: boolean; tracks: number; ways?: number[]; hsr?: boolean; kind?: number; lengthM: number; levelMin: number; levelMax: number }, m: Pick<MoneyState, "upkeepTrackKm" | "upkeepViaductKm" | "upkeepCutKm" | "upkeepBoredKm" | "upkeepSingle" | "upkeepHsr" | "economy">): number {
+/** T-867: a constructed edge's upkeep a game day, US$ (0 for blueprint and crossovers; T-4085: its tracks still in the
+ * blueprint, `plannedSlots`, left out). */
+export function edgeUpkeep(e: { built: boolean; crossover?: boolean; tracks: number; ways?: number[]; plannedSlots?: number[]; hsr?: boolean; kind?: number; lengthM: number; levelMin: number; levelMax: number }, m: Pick<MoneyState, "upkeepTrackKm" | "upkeepViaductKm" | "upkeepCutKm" | "upkeepBoredKm" | "upkeepSingle" | "upkeepHsr" | "economy">): number {
   if (!e.built || e.crossover) return 0;
   // T-1931: the dearest structure the edge touches, as the track model counts it
   const rate = e.levelMin <= -2 ? m.upkeepBoredKm : e.levelMin === -1 ? m.upkeepCutKm : e.levelMax > 0 ? m.upkeepViaductKm : m.upkeepTrackKm;
-  return (e.lengthM / 1000) * rate * tracksShare(e.tracks, e.ways, m.upkeepSingle) * (e.hsr ? m.upkeepHsr : e.kind ? TRACK_SPECS[e.kind === 4 ? "busway" : e.kind === 2 ? "streetTram" : "tram"].upkeep : 1) * m.economy;
+  return (e.lengthM / 1000) * rate * builtShare(e.tracks, e.ways, e.plannedSlots, m.upkeepSingle) * (e.hsr ? m.upkeepHsr : e.kind ? TRACK_SPECS[e.kind === 4 ? "busway" : e.kind === 2 ? "streetTram" : "tram"].upkeep : 1) * m.economy;
 }
 /** T-1502: a bus route's road km by region, each piece of the route's own points (about 200 m of it) to the region
  * at its middle, the drawn ground distances scaled to the road length; a route with no points keeps T-1464's

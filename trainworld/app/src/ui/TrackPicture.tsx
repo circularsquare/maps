@@ -19,21 +19,21 @@ const W = 36, STEP = 8, PAD = 4, PLUS = 10;
 /** T-4024: Add a track's preview for the pick's pieces on `side` (1 left, -1 right of the first, 0 the roomier side):
  * whether it can, its hover (the price and the segments, or why not; null while asked for) and the counts its notice
  * says. */
-export function useAddTrack(pieces: number[], side: -1 | 0 | 1): { tip: string | null; ok: boolean; ask: { done: number; total: number; why: string; paid: boolean; price: number } | null } {
+export function useAddTrack(pieces: number[], side: -1 | 0 | 1): { tip: string | null; ok: boolean; counts: { done: number; total: number; why: string } | null } {
   const w = world.value;
   const key = pieces.join(",");
   const answer = useLatestAnswer(pieces.length ? async () => {
     const d = await queryClock({ what: "addTrack", edges: pieces, side });
     if (!d) return null;
-    const why = d.length > 4 ? describeIssues(String.fromCharCode(...d.subarray(4)).split("\n").filter(Boolean)) : "";
-    return { price: d[0], done: d[1], total: d[2], paid: d[3] > 0, why };
+    const why = d.length > 3 ? describeIssues(String.fromCharCode(...d.subarray(3)).split("\n").filter(Boolean)) : "";
+    return { price: d[0], done: d[1], total: d[2], why };
   } : null, [key, side, w?.version]);
-  if (!pieces.length || !answer) return { tip: null, ok: false, ask: null };
+  if (!pieces.length || !answer) return { tip: null, ok: false, counts: null };
   const ok = answer.price >= 0 && answer.done > 0;
   const tip = ok
-    ? [t("blueprint.addTrackFor", { segments: answer.done, price: money(answer.price * 1e6), paid: answer.paid }), ...(side === 0 ? [t("blueprint.addTrackSegments")] : []), ...(answer.why ? [t("blueprint.addTrackSome", { why: answer.why })] : [])].join("\n")
+    ? [t("blueprint.addTrackFor", { segments: answer.done, price: money(answer.price * 1e6) }), ...(side === 0 ? [t("blueprint.addTrackSegments")] : []), ...(answer.why ? [t("blueprint.addTrackSome", { why: answer.why })] : [])].join("\n")
     : [t("blueprint.addTrack"), answer.why || t("blueprintPick.addNone")].join("\n");
-  return { tip, ok, ask: { done: answer.done, total: answer.total, why: answer.why, paid: answer.paid, price: answer.price } };
+  return { tip, ok, counts: { done: answer.done, total: answer.total, why: answer.why } };
 }
 
 export function TrackPicture() {
@@ -63,7 +63,7 @@ export function TrackPicture() {
   const h = PAD * 2 + STEP * (tracks.length - 1);
   const plus = (a: ReturnType<typeof useAddTrack>, e: TrackEdge, side: -1 | 1) => (
     <button class="btn icon tp-add" aria-label={t("trackPicture.addSide")} data-tip={a.tip ?? undefined} disabled={!a.ok}
-      onClick={() => void addTrackPicked([e.id], side, a.ask)}>
+      onClick={() => void addTrackPicked([e.id], side, a.counts)}>
       <svg width={PLUS} height={PLUS} viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5v7M1.5 5h7" /></svg>
     </button>
   );

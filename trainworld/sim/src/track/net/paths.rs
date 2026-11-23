@@ -189,9 +189,21 @@ impl Network {
         if let Some(r) = self.line_ferry.get(l as usize).and_then(|f| f.as_ref()) {
             return r.built && self.line_stops(l).iter().all(|&s| self.node_ok(s) && self.station_built(s));
         }
-        self.line_path(l).iter().all(|&p| self.edge_ok(path_edge(p)) && self.edge_built[path_edge(p) as usize])
-            && self.back_only_edges(l).iter().all(|&e| self.edge_ok(e) && self.edge_built[e as usize])
-            && self.line_stops(l).iter().all(|&s| self.node_ok(s) && self.station_built(s))
+        self.line_path(l).iter().all(|&p| self.entry_built(p)) && self.back_built(l) && self.line_stops(l).iter().all(|&s| self.node_ok(s) && self.station_built(s))
+    }
+
+    /// Whether a rail line's return run is on constructed track (`entry_built`): its path's partners where every entry
+    /// has one (T-4085: a partner may be a track still in the blueprint), else its routed return (T-3422).
+    fn back_built(&self, l: u32) -> bool {
+        let path = self.line_path(l);
+        if self.line_runs_once(l) {
+            return true;
+        }
+        let partners: Option<Vec<u32>> = path.iter().map(|&p| self.partner_entry(p)).collect();
+        match partners {
+            Some(q) => q.iter().all(|&p| self.entry_built(p)),
+            None => self.back_path(l).map_or(true, |b| b.iter().all(|&p| self.entry_built(p))),
+        }
     }
 
     /// T-3474: the part of a rail line's plan its trains run. A constructed line runs all of it; one
@@ -212,7 +224,7 @@ impl Network {
             return Some(Stretch { stop0: 0, stop1: stops.len() as u32, path0: 0, path1: path.len() as u32 });
         }
         let built_stop = |s: u32| self.node_ok(s) && self.station_built(s);
-        let built_edge = |e: u32| self.edge_ok(e) && self.edge_built[e as usize];
+        let built_entry = |p: u32| self.entry_built(p);
         if stops.iter().filter(|&&s| built_stop(s)).count() < 2 {
             return None;
         }
@@ -231,14 +243,14 @@ impl Network {
             for b in a + 1..stops.len() {
                 let next = end_of[b];
                 // a stop passed twice (a balloon, a loop back past its first stop) ends the stretch
-                if !built_stop(stops[b]) || next <= end || !path[end..next].iter().all(|&p| built_edge(path_edge(p))) {
+                if !built_stop(stops[b]) || next <= end || !path[end..next].iter().all(|&p| built_entry(p)) {
                     break;
                 }
                 len += path[end..next].iter().map(|&p| self.edge_len[path_edge(p) as usize]).sum::<f64>();
                 end = next;
                 let (ss, sp) = (&stops[a..=b], &path[pos[a]..end]);
                 let once = self.runs_once(l, ss, sp);
-                if !once && !self.back_run_with(ss, sp, ones, self.line_picks(l)).is_some_and(|(_, back)| back.iter().all(|&p| built_edge(path_edge(p)))) {
+                if !once && !self.back_run_with(ss, sp, ones, self.line_picks(l)).is_some_and(|(_, back)| back.iter().all(|&p| built_entry(p))) {
                     continue;
                 }
                 let n = b - a + 1;

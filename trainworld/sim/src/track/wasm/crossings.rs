@@ -12,8 +12,6 @@ pub(super) struct AddPlan {
     pub done: usize,
     pub total: usize,
     pub why: Option<Issue>,
-    /// Some piece taking a track is constructed: the edit is paid for at once.
-    pub built: bool,
 }
 
 #[wasm_bindgen]
@@ -24,20 +22,21 @@ impl TrackApi {
     /// track end, change of track count or kind, through plain joints and stations), on `side` of the first picked
     /// piece's direction (1 left, -1 right; 0 the side with more room, the left where neither has less). The new
     /// track runs the other way from the track beside it and connects to nothing at the segment's ends (her 11-21
-    /// call: connections are manual); along the segment it carries on from piece to piece. One undoable edit; on
-    /// constructed track paid for at once. Refused segments are skipped; with none left, refused with the first's
+    /// call: connections are manual); along the segment it carries on from piece to piece. One undoable blueprint
+    /// edit; on constructed track the new track is in the blueprint beside the built ones (T-4085,
+    /// `TrackRec::planned`), paid on Construct. Refused segments are skipped; with none left, refused with the first's
     /// reason (`Issue::AddTrack` and the station and line issues).
     pub fn add_track(&mut self, edges: &[u32], side: i32) -> u32 {
         let p = match self.add_track_plan(edges, side) {
             Ok(p) => p,
             Err(i) => return self.refuse(i),
         };
-        if p.built { self.run_charged(Op::Batch(p.ops)) } else { self.run(Op::Batch(p.ops)) }
+        self.run(Op::Batch(p.ops))
     }
 
-    /// What `add_track` would do: `[price US$M (what the new track costs, blueprint or charged), segments taking a
-    /// track, segments asked for, 1 if paid at once]`, or `[-1, 0, segments]` when refused. `issue_kinds()` gives the
-    /// first refused segment's reason either way.
+    /// What `add_track` would do: `[price US$M (what the new track adds to the blueprint), segments taking a track,
+    /// segments asked for]`, or `[-1, 0, segments]` when refused. `issue_kinds()` gives the first refused segment's
+    /// reason either way.
     pub fn preview_add_track(&mut self, edges: &[u32], side: i32) -> Vec<f64> {
         let p = match self.add_track_plan(edges, side) {
             Ok(p) => p,
@@ -64,7 +63,7 @@ impl TrackApi {
         if !ok {
             return vec![-1.0, 0.0, p.total as f64];
         }
-        vec![price, p.done as f64, p.total as f64, p.built as u8 as f64]
+        vec![price, p.done as f64, p.total as f64]
     }
 }
 
@@ -136,14 +135,13 @@ impl TrackApi {
             0 => self.roomier_left(first),
             s => s > 0,
         };
-        let (mut ops, mut pieces, mut why, mut done, mut built) = (vec![], vec![], None, 0, false);
+        let (mut ops, mut pieces, mut why, mut done) = (vec![], vec![], None, 0);
         for (run, nodes) in &segs {
             let lft = if run[0].0 == first { left } else { left == self.same_way(first, run[0].0) };
             match self.segment_ops(run, nodes, lft) {
                 Ok(seg) => match self.w.trial(Op::Batch(seg.clone())) {
                     Ok(_) => {
                         done += 1;
-                        built |= run.iter().any(|r| self.w.net.edge_built[r.0 as usize]);
                         pieces.extend(run.iter().map(|r| r.0));
                         ops.extend(seg);
                     }
@@ -165,7 +163,7 @@ impl TrackApi {
         }
         let (ops, _) = self.way_lines(ops, pieces).and_then(|p| self.plan_ops(p))?;
         // `plan_ops` wraps the batch: one op of the tracks, then the lines moved
-        Ok(AddPlan { ops, done, total, why, built })
+        Ok(AddPlan { ops, done, total, why })
     }
 
     /// Whether pieces `e` and `f` run roughly the same way (their a-to-b bearings within a right angle).
@@ -213,8 +211,9 @@ impl TrackApi {
         let net = &self.w.net;
         let rh = net.right_hand;
         let (e0, n) = (run[0].0, net.edge_tracks[run[0].0 as usize] as usize);
+        // T-4085: no limit of the game's own, only the model's (a path entry's track key)
         if n >= MAX_TRACKS {
-            return Err(Issue::AddTrack { edge: e0, why: "Most" });
+            return Err(Issue::AddTrack { edge: e0, why: "NoFit" });
         }
         // a busway takes none; nor street tram track, whose more tracks would leave the street (doubling up laid its
         // pair as off-street tram track, T-3166), a call not made yet
@@ -249,7 +248,8 @@ impl TrackApi {
             let key = (0..MAX_TRACKS as u8).find(|k| d.tracks.slot_of(*k).is_none()).unwrap_or(0);
             let join = [end(d.a), end(d.b)].map(|loose| if loose { Join::Loose } else { Join::Auto });
             let mut recs: Vec<TrackRec> = d.tracks.recs().iter().map(|r| TrackRec { join: r.join.map(|j| if j.side().is_some() && n == 1 { Join::Auto } else { j }), ..*r }).collect();
-            recs.insert(s, TrackRec { key, way: 0, partner: None, join });
+            // T-4085: on constructed track it waits in the blueprint for Construct
+            recs.insert(s, TrackRec { key, way: 0, partner: None, join, planned: d.built });
             for (r, &w) in recs.iter_mut().zip(&all) {
                 r.way = w;
             }

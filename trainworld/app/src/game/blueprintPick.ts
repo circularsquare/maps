@@ -4,7 +4,7 @@
 // pieces in the track model (`off`, saved with the game) and Construct and the quote skip what is off.
 
 import { computed, effect, signal } from "@preact/signals";
-import { bigDistance, distance, levelLabel, money } from "./format";
+import { bigDistance, distance, levelLabel } from "./format";
 import { describeIssues } from "./issues";
 import { heightRunLength, noteHeight } from "./deleteHint";
 import { setOneWays, setTrackWays } from "./oneWay";
@@ -224,19 +224,14 @@ export function addTrackPieces(p: BpPicked): number[] {
 }
 
 /** T-4024: Add a track on every segment of `pieces`, on `side` of the first (1 left, -1 right looking a to b, 0 the
- * side with more room), one undoable edit. `preview` is the preview's answer, whose counts and reason the notice
- * says; on constructed track, which is paid at once and cannot be undone, a yes first. The pick keeps its pieces,
- * which now hold the new track too. */
-export async function addTrackPicked(pieces: number[], side: -1 | 0 | 1, preview: { done: number; total: number; why: string; paid: boolean; price: number } | null) {
-  const go = async () => {
-    ask.value = null;
-    const a = await edit({ op: "addTrack", edges: pieces, side }, true);
-    if (!a.ok) return say(describeIssues(a.issues) || t("blueprintPick.addNone"), true);
-    if (preview && preview.done < preview.total) say(t("blueprintPick.addSome", { done: preview.done, total: preview.total, why: preview.why }).trim());
-    if (tool.peek() === "select") selectPicked();
-  };
-  if (!preview?.paid) return go();
-  ask.value = { text: t("blueprintPick.addPaid", { price: money(preview.price * 1e6) }), yes: t("blueprint.addTrack"), no: t("blueprintPick.addCancel"), run: () => void go() };
+ * side with more room), one undoable blueprint edit (T-4085: on constructed track too, built on Construct). `preview`
+ * is the preview's counts and reason, which the notice says. The pick keeps its pieces, which now hold the new track
+ * too. */
+export async function addTrackPicked(pieces: number[], side: -1 | 0 | 1, preview: { done: number; total: number; why: string } | null) {
+  const a = await edit({ op: "addTrack", edges: pieces, side }, true);
+  if (!a.ok) return say(describeIssues(a.issues) || t("blueprintPick.addNone"), true);
+  if (preview && preview.done < preview.total) say(t("blueprintPick.addSome", { done: preview.done, total: preview.total, why: preview.why }).trim());
+  if (tool.peek() === "select") selectPicked();
 }
 
 /** T-3101: the picked single-track pieces (no crossover), the ones the track panel's one-way switch applies to. */

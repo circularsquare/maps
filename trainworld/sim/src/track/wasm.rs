@@ -298,7 +298,7 @@ const CAR_PRICES: [f64; FLEETS] = [CAR_PRICE, HS_CAR_PRICE, BUS_PRICE, BOAT_PRIC
 /// nothing on top of their track (T-867).
 fn edge_upkeep(n: &Network, e: usize) -> Option<f64> {
     (n.edge_alive[e] && n.edge_built[e] && !n.edge_crossover[e])
-        .then(|| n.edge_len[e] / 1000.0 * edge_upkeep_km(n, e) * super::cost::share_factor(n.edge_share(e as u32), n.edge_kind[e]) * ECONOMY / 1e6)
+        .then(|| n.edge_len[e] / 1000.0 * edge_upkeep_km(n, e) * super::cost::share_factor(n.built_share(e as u32), n.edge_kind[e]) * ECONOMY / 1e6)
 }
 /// An edge's upkeep rate a route-km, real US$ (T-1931): the dearest structure between its lowest and
 /// highest level. The app reads the same two levels from `edges_info`, so its figures match

@@ -386,7 +386,8 @@ fn double_ok(d: &EdgeData, w: Want) -> bool {
 
 /// Whether `d` is fit for the plan's track count: it has it already, or can change to it.
 fn tracks_ok(d: &EdgeData, w: Want) -> bool {
-    w.tracks.map_or(true, |t| d.tracks.n() == t || single_ok(d, w) || double_ok(d, w))
+    // T-4085: a piece with a track still in the blueprint keeps its count until Construct
+    w.tracks.map_or(true, |t| d.tracks.n() == t || !d.tracks.any_planned() && (single_ok(d, w) || double_ok(d, w)))
 }
 
 /// T-3321: what keeps picked double piece `e` from becoming single track, as `Issue::NoSingle`'s `why`; None when it
@@ -1133,7 +1134,8 @@ impl TrackApi {
 /// The full price of building `edges` and `stations` new as they stand, and of the constructed stretches
 /// `beyond` (edge, the node it starts at, metres), US$M.
 fn full_price(w: &TrackWorld, edges: &[u32], stations: &[u32], beyond: &[(u32, u32, f64)]) -> f64 {
-    edges.iter().map(|&e| w.net.edge_cost[e as usize]).sum::<f64>()
+    // T-4085: tracks still in the blueprint stay there, paid on Construct at the new settings
+    edges.iter().map(|&e| w.net.edge_cost[e as usize] - w.net.planned_cost(e)).sum::<f64>()
         + stations.iter().map(|&n| w.net.station_build_price(n)).sum::<f64>()
         + beyond.iter().map(|&(e, from, m)| stretch_price(&w.net, e, from, m)).sum::<f64>()
 }
@@ -1147,14 +1149,14 @@ fn stretch_price(net: &Network, e: u32, from: u32, m: f64) -> f64 {
     }
     let len = net.edge_len[i];
     if m >= len - 1e-6 {
-        return net.edge_cost[i];
+        return net.edge_cost[i] - net.planned_cost(e);
     }
     // the stretch as [0, m] of a copy shifted so that it starts at 0
     let off = if net.edge_a[i] == from { 0.0 } else { len - m };
     let vert: Vec<[f64; 2]> = net.edge_vert(e).iter().map(|p| [p[0] - off, p[1]]).collect();
     let water: Vec<[f64; 2]> = net.edge_water(e).iter().map(|p| [p[0] - off, p[1] - off]).collect();
     let terrain: Vec<[f64; 3]> = net.edge_terrain(e).iter().map(|p| [p[0] - off, p[1] - off, p[2]]).collect();
-    let track = crate::track::cost::track_cost_s(m, &vert, &water, &terrain, net.edge_share(i as u32), net.edge_kind[i]);
+    let track = crate::track::cost::track_cost_s(m, &vert, &water, &terrain, net.built_share(i as u32), net.edge_kind[i]);
     let roads: Vec<[f64; 2]> = net.edge_roads(e).iter().copied().filter(|c| c[0] >= off && c[0] <= off + m).collect();
     track + crate::track::roads::charge(net.edge_vert(e), &roads).1
 }

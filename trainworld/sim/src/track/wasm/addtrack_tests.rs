@@ -85,7 +85,7 @@ fn t4024_double_to_four_tracks_in_two_adds() {
         let l = line(&mut a, &[w, m, e]);
         let (path, bytes0) = (a.w.net.line_path(l).to_vec(), a.save());
         let price = a.preview_add_track(&[xm], 0);
-        assert_eq!(&price[1..], &[1.0, 1.0, 0.0], "one segment, blueprint");
+        assert_eq!(&price[1..], &[1.0, 1.0], "one segment");
         let before = a.w.net.edge_cost[xm as usize] + a.w.net.edge_cost[my as usize];
         assert!((price[0] - 0.5 * before).abs() < 1e-6, "a third track is half a double: {} of {before}", price[0]);
 
@@ -185,8 +185,8 @@ fn t4024_double_to_four_tracks_in_two_adds() {
     }
 }
 
-/// The right side, asked for, puts the new track in the right slot; past 16 tracks and on nothing but a crossover's
-/// diagonal it is refused with its own reason.
+/// The right side, asked for, puts the new track in the right slot; past the model's 16 tracks it is refused as not
+/// fitting (T-4085: no limit of the game's own to name), and on nothing but a crossover's diagonal with its own reason.
 #[test]
 fn t4024_side_and_refusals() {
     let Scene { mut a, nodes, xm, my } = scene(true);
@@ -201,7 +201,7 @@ fn t4024_side_and_refusals() {
     });
     assert_eq!(a.run(Op::Batch(ops.to_vec())), 0, "{}", a.issues());
     assert_ne!(a.add_track(&[xm], 0), 0);
-    assert_eq!(a.issue_kinds(), "AddTrack:Most");
+    assert_eq!(a.issue_kinds(), "AddTrack:NoFit");
     let p = a.preview_add_track(&[xm], 0);
     assert_eq!(p[0], -1.0);
     // a pick of a segment that cannot and one that can (W - X, its terminus station pinned): one done of two, the
@@ -211,7 +211,7 @@ fn t4024_side_and_refusals() {
     assert_eq!(p[0] > 0.0, true, "{p:?} {} {:?}", a.issue_kinds(), a.w.net.station_data(w).map(|s| s.at));
     let p = a.preview_add_track(&[xm, wx], 0);
     assert_eq!(&p[1..3], &[1.0, 2.0], "{p:?} {}", a.issue_kinds());
-    assert_eq!(a.issue_kinds(), "AddTrack:Most");
+    assert_eq!(a.issue_kinds(), "AddTrack:NoFit");
     assert_eq!(a.add_track(&[xm, wx], 0), 0, "{}", a.issue_kinds());
     assert_eq!(a.w.net.edge_recs[wx as usize].n(), 3);
     assert!(a.w.net.by_track(w));
@@ -258,6 +258,90 @@ fn t4024_single_with_a_line_both_ways() {
         }
         assert!(runs(&a, l));
     }
+}
+
+/// T-4085: on constructed track the new track waits in the blueprint: nothing paid, the built value unchanged, the
+/// blueprint total up by the preview's price, the line on the built tracks running, saved and loaded with it, undone
+/// in one step; Construct all pays the price and builds it.
+#[test]
+fn t4085_built_double_takes_a_blueprint_track() {
+    for rh in [true, false] {
+        let Scene { mut a, nodes, xm, my } = scene(rh);
+        let [w, _, m, _, e] = nodes;
+        let l = line(&mut a, &[w, m, e]);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        assert!(a.w.svc.lines[l as usize].running);
+        let (cash, built, bytes0, path) = (a.cash(), a.costs()[1], a.save(), a.w.net.line_path(l).to_vec());
+        assert!(a.blueprint_cost().abs() < 1e-6);
+        let price = a.preview_add_track(&[xm], 0)[0];
+        let before = a.w.net.edge_cost[xm as usize] + a.w.net.edge_cost[my as usize];
+        assert!((price - 0.5 * before).abs() < 1e-6, "{price} of {before}");
+
+        assert_eq!(a.add_track(&[xm], 0), 0, "{}", a.issue_kinds());
+        assert_eq!(a.cash(), cash, "nothing paid");
+        assert!((a.costs()[1] - built).abs() < 1e-6, "the built value unchanged");
+        assert!((a.blueprint_cost() - price).abs() < 1e-6, "in the blueprint: {} of {price}", a.blueprint_cost());
+        for p in [xm, my] {
+            let recs = a.w.net.edge_recs[p as usize].recs();
+            assert_eq!(recs.iter().map(|r| r.planned).collect::<Vec<_>>(), [true, false, false], "the new track (slot 0) planned");
+            assert!(a.w.net.edge_built[p as usize] && a.w.net.edge_planned(p) && a.w.net.drawn_by_track(p));
+            assert!(!a.w.net.entry_built(entry(p, recs[0].key, 0)) && !a.w.net.entry_built(entry(p, recs[0].key, 1)));
+            assert_eq!(a.w.net.built_tracks(p), 2);
+        }
+        let rows = a.blueprint_piece_costs();
+        let sum: f64 = rows.chunks(5).filter(|r| r[0] == 0.0).map(|r| r[3]).sum();
+        assert!((sum - price).abs() < 1e-6, "the breakdown has it: {rows:?}");
+        let planned = a.planned_tracks();
+        assert_eq!(planned.len(), 6, "one track on each piece: {planned:?}");
+        assert_eq!(a.w.net.line_path(l), &path[..]);
+        assert!(a.w.svc.lines[l as usize].running, "the line on the built tracks keeps running");
+
+        // saved and loaded with it
+        let bytes = a.save();
+        let mut b = api(rh);
+        assert!(b.load(&bytes));
+        assert_eq!(b.w.net.edge_recs[xm as usize].recs().iter().map(|r| r.planned).collect::<Vec<_>>(), [true, false, false]);
+        assert_eq!(b.save(), bytes);
+        assert!((b.blueprint_cost() - price).abs() < 1e-6);
+
+        // undone in one step, then Construct all pays it
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_eq!(a.save(), bytes0);
+        assert_eq!(a.add_track(&[xm], 0), 0, "{}", a.issue_kinds());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        assert!((cash - a.cash() - price).abs() < 1e-6, "paid {} of {price}", cash - a.cash());
+        assert!(a.blueprint_cost().abs() < 1e-6 && !a.w.net.edge_planned(xm) && !a.w.net.edge_planned(my));
+        assert!((a.costs()[1] - built - price).abs() < 1e-6);
+        assert!(a.w.svc.lines[l as usize].running);
+        assert!(a.planned_tracks().is_empty());
+    }
+}
+
+/// T-4085: built two-way single track between termini given a second track: the station's double-track price and the
+/// track wait for Construct; the line, whose return moves onto the new track, runs again once it is built.
+#[test]
+fn t4085_built_single_waits_for_construct() {
+    let mut a = api(true);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    let (w, e) = (node_near(&a, 0.0, 0.0), node_near(&a, 6000.0, 0.0));
+    for n in [w, e] {
+        let (px, py) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
+        assert_eq!(a.add_station(1, n, px, py, 200, "S".into()), 0, "{}", a.issues());
+    }
+    let l = line(&mut a, &[w, e]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(a.w.svc.lines[l as usize].running);
+    let p = (0..a.w.net.edge_count() as u32).find(|&x| a.w.net.edge_ok(x)).unwrap();
+    let (cash, built) = (a.cash(), a.costs()[1]);
+    let price = a.preview_add_track(&[p], 0)[0];
+    assert_eq!(a.add_track(&[p], 0), 0, "{}", a.issue_kinds());
+    assert_eq!(a.cash(), cash, "nothing paid, the stations' price included");
+    assert!((a.costs()[1] - built).abs() < 1e-6);
+    assert!((a.blueprint_cost() - price).abs() < 1e-6, "{} of {price}", a.blueprint_cost());
+    assert!(!a.w.svc.lines[l as usize].running, "its return is on the planned track");
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!((cash - a.cash() - price).abs() < 1e-6, "paid {} of {price}", cash - a.cash());
+    assert!(a.w.svc.lines[l as usize].running && runs(&a, l));
 }
 
 /// A line ending at a terminus whose station takes its platforms by slot (W - X, W a terminus) keeps its path and

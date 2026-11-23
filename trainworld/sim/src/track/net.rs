@@ -638,9 +638,9 @@ pub enum Issue {
     NoParallel { edge: u32 },
     /// Doubling up track that has track beside it already (T-708).
     Alongside { edge: u32 },
-    /// T-4024: Add a track refused on piece `edge`'s segment: `why` "Most" (it has the most tracks a piece holds),
-    /// "Crossover" (only a crossover's diagonal picked), "Tight" (a curve too tight for the new outer track),
-    /// "NoFit" (anything else).
+    /// T-4024: Add a track refused on piece `edge`'s segment: `why` "Crossover" (only a crossover's diagonal picked),
+    /// "Tight" (a curve too tight for the new outer track), "NoFit" (anything else, the most tracks a piece holds
+    /// among them, T-4085).
     AddTrack { edge: u32, why: &'static str },
     /// T-3321: double track that cannot be rebuilt as single, and the thing that needs it double
     /// (`rebuild.rs` `single_refusal`).

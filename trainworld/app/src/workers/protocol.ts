@@ -611,6 +611,11 @@ export interface ClockEdge {
    * from the left looking a to b: 1 a to b, 2 b to a, 3 both. Such a piece is drawn track by track. Absent: by the
    * running side */
   ways?: number[];
+  /** T-4085: on constructed track, its tracks still in the blueprint (`TrackApi::planned_tracks`): each one's index in
+   * `offsets`' order, drawn as blueprint. Absent: none */
+  planned?: number[];
+  /** the same tracks' slots, from the left looking a to b (`ways`' order) */
+  plannedSlots?: number[];
   levelMin: number;
   levelMax: number;
 }

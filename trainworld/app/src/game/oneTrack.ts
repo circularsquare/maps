@@ -87,3 +87,11 @@ export function tracksShare(n: number, ways: readonly number[] | undefined, sing
   for (let s = 0; s < n; s++) sum += (s > 0 && other(w[s - 1], w[s])) || (s + 1 < n && other(w[s], w[s + 1])) ? 0.5 : single;
   return sum;
 }
+
+/** T-4085 (the sim's `Network::built_share`): `tracksShare` of the tracks not in `planned` (slots still in the
+ * blueprint on constructed track). */
+export function builtShare(n: number, ways: readonly number[] | undefined, planned: readonly number[] | undefined, single: number): number {
+  if (!planned?.length) return tracksShare(n, ways, single);
+  const w = Array.from({ length: n }, (_, s) => ways?.[s] || defaultWay(s, n)).filter((_, s) => !planned.includes(s));
+  return tracksShare(w.length, w, single);
+}

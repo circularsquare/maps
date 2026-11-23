@@ -497,7 +497,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   station held its platform length and one-track way), line sets, and one bundle per piece with
   each track's way and partner (any number of tracks, any ways and pairs, T-4033), and from body level 4 [T-4031]
   its joins of its own (single track's left or right, or loose; before, single track's two joins were in the
-  bundle's flags) (fields the track rework's later
+  bundle's flags), and from body level 5 [T-4085] whether it is still in the blueprint on a constructed bundle (fields the track rework's later
   stages fill, a node's joins, line sets, a track's
   purpose or offset profile, a platform's place, width or faces, are written absent and read as unread when set),
   then the lines as before but that,

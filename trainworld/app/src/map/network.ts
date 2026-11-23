@@ -1305,6 +1305,8 @@ interface EdgeEntry extends LanePoints {
   offs: number[];
   /** T-4038: a double drawn track by track (`ClockEdge.ways`) */
   apart: boolean;
+  /** T-4085: its tracks drawn as blueprint on constructed track (`ClockEdge.planned`) as a key, "" for none */
+  planned: string;
   /** T-3120: `heldKey` of what holds its shifted ends off its line */
   held: string;
   /** T-3212: its `SplitEnd`s and length as a key, "" for none */
@@ -1568,9 +1570,12 @@ export function* networkSteps(s: ClockState, cache: NetCache = newNetCache(), de
     const offs = e.kind === 4 ? [0, 0, 0] : own.length ? ownAt(offsetsOf(e), own) : offsetsOf(e);
     const held = endsAt.size && e.kind !== 4 ? heldAt(i, s.edges, r.edgeParts!, endsAt) : null, hk = heldKey(held);
     const splitKey = split ? `${e.lengthM}|` + split.map((x) => `${+x.a},${x.p},${x.lead}`).join("|") : "";
-    const apart = e.tracks === 2 && !!e.ways && e.kind !== 4;
+    // T-4085: a track still in the blueprint on constructed track is drawn on its own, as blueprint
+    const planned = e.planned ?? NO_TRACKS, plannedKey = planned.join(",");
+    const apart = e.tracks === 2 && (!!e.ways || planned.length > 0) && e.kind !== 4;
+    const flagsOf = (t: number) => (planned.includes(t) ? flags | F_BLUEPRINT : flags);
     let c = cache.edges.get(e.id);
-    if (c && c.a === e.a && c.b === e.b && c.flags === flags && c.apart === apart && sameArray(c.offs, offs) && c.held === hk && c.split === splitKey && (c.given === given || sameFloats(c.pts, given))) {
+    if (c && c.a === e.a && c.b === e.b && c.flags === flags && c.apart === apart && c.planned === plannedKey && sameArray(c.offs, offs) && c.held === hk && c.split === splitKey && (c.given === given || sameFloats(c.pts, given))) {
       kept.add(e.id);
       if (c.given !== given) c = { ...c, given };
     } else {
@@ -1580,18 +1585,18 @@ export function* networkSteps(s: ClockState, cache: NetCache = newNetCache(), de
       // `lp.src` per segment of `lp.lpts`: the segment of the given points it lies on
       const lp: LanePoints = sp ? { ...sp, src: tp.src || sp.src ? Array.from({ length: sp.lpts.length / 3 - 1 }, (_, j) => { const k = sp.src ? sp.src[j] : j; return tp.src ? tp.src[k] ?? 0 : k; }) : null } : tp;
       const b = new StrokeBuilder(false, MIN_SEG_M), from: number[] = [];
-      b.add(lp.lpts, TRACK, e.id, flags, false, 0, undefined, lp.lane, undefined, undefined, from);
+      b.add(lp.lpts, TRACK, e.id, flagsOf(0), false, 0, undefined, lp.lane, undefined, undefined, from);
       // each stroke segment's segment of the edge's given points, for its speed
       const src = from.length === lp.lpts.length / 3 - 1 && !lp.more ? lp.src : from.map((k) => (lp.src ? lp.src[k] : k));
-      for (const m of lp.more ?? []) {
+      for (const [j, m] of (lp.more ?? []).entries()) {
         const f: number[] = [];
-        b.add(m.pts, TRACK, e.id, flags, false, 0, undefined, 0, undefined, undefined, f);
+        b.add(m.pts, TRACK, e.id, flagsOf(j + 1), false, 0, undefined, 0, undefined, undefined, f);
         src!.push(...f.map((k) => m.src[k] ?? 0));
       }
       const ramps: number[] = [];
       rampMarks(copy, e.built ? 0 : 1, ramps, e.tracks === 2 ? 2 : 1, e.kind ? 1 : e.hsr ? 2 : 0);
       const strokes = b.build();
-      c = { given, pts: copy, a: e.a, b: e.b, flags, offs, apart, held: hk, split: splitKey, ...lp, src, strokes, ramps, speedGiven: undefined, vmin: NaN, speed: new Float32Array(0), train: new Float32Array(strokes.count).fill(-1) };
+      c = { given, pts: copy, a: e.a, b: e.b, flags, offs, apart, planned: plannedKey, held: hk, split: splitKey, ...lp, src, strokes, ramps, speedGiven: undefined, vmin: NaN, speed: new Float32Array(0), train: new Float32Array(strokes.count).fill(-1) };
     }
     if (c.speedGiven !== sg || (!sg && c.vmin !== e.vminKmh) || c.speed.length !== c.strokes.count) {
       const n = c.strokes.count, speed = new Float32Array(n), src = c.src;

@@ -401,7 +401,11 @@ impl TrackApi {
                 let loose = net.edge_recs[cur as usize].loose_at(end) || od.tracks.loose_at(which as usize);
                 // T-4033: a bundle joins only one whose tracks run the same ways slot by slot along the joined edge
                 let bundle_ways = |t: &crate::track::net::Tracks| t.ways(net.right_hand);
-                let unlike = od.tracks.n() > 1 && bundle_ways(&if flip { od.tracks.reversed() } else { od.tracks.clone() }) != bundle_ways(&d.tracks);
+                let along = if flip { od.tracks.reversed() } else { od.tracks.clone() };
+                let unlike = od.tracks.n() > 1 && bundle_ways(&along) != bundle_ways(&d.tracks);
+                // T-4085: and with the same tracks still in the blueprint
+                let planned = |t: &crate::track::net::Tracks| t.recs().iter().map(|r| r.planned).collect::<Vec<_>>();
+                let unlike = unlike || planned(&along) != planned(&d.tracks);
                 if seen.contains(&o) || od.built != d.built || od.off != d.off || od.tracks.n() != d.tracks.n() || od.kind != d.kind || od.crossover || d.crossover || sense != own || od.limit != d.limit || od.ramp != d.ramp || loose || unlike {
                     break;
                 }

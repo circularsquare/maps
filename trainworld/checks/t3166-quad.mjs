@@ -6,6 +6,8 @@
 //     tram tracks (two tram doubles) and a station goes on each pair.
 //  C  an off-street tram double with a line given a track: 3 tram tracks, half an off-street double more, the line kept.
 //  D  a station and a line on each pair of the drawn tram quad.
+//  E  (T-4085) a built double with a line given a track: built pieces, the new track blueprint beside the built ones,
+//     the line kept; undo takes it out, Construct builds it.
 // Pictures in artifacts/trainworld/t3166-*.png.
 // From the maps root, on a Vite of your own (node trainworld/checks/dev-nowatch.mjs 6120):
 //   node trainworld/checks/t3166-quad.mjs [dev url]
@@ -76,18 +78,21 @@ try {
   const lineState = (id) => page.evaluate((id) => { const w = window.tw.world.value, l = w.save.lines.find((x) => x.id === String(id) || x.num === id); return l ? { stops: (l.planStops ?? l.stops).map(Number), status: w.lineStats[l.id]?.status ?? null } : null; }, id);
 
   // T-4024: Add a track on every piece of a double, `addTrack` and its preview (price US$M, segments taking a
-  // track, segments picked, paid at once); each add costs half the double (03-tools "Price": 0.5 a track beside
+  // track, segments picked); each add costs half the double (03-tools "Price": 0.5 a track beside
   // one running the other way). Edge costs are US$.
   const sum = (es) => es.reduce((s, e) => s + e.cost, 0) / 1e6;
   const near = (a, b) => Math.abs(a - b) < 0.005 * Math.max(Math.abs(b), 1e-9);
   const addTrack = async (name, ids, double0) => {
     const q = await page.evaluate((ids) => window.tw.client.query({ what: 'addTrack', edges: ids, side: 0 }).then((a) => a && [...a]), ids);
-    check(q && q[0] > 0 && q[1] === 1 && q[2] === 1 && q[3] === 0, `${name}: Add a track is offered on one segment, as blueprint`, JSON.stringify(q));
-    check(q && near(q[0], double0 / 2), `${name}: its price is half the double's`, `${q?.[0]} vs ${double0 / 2}`);
+    check(q && q[0] > 0 && q[1] === 1 && q[2] === 1 && q.length === 3, `${name}: Add a track is offered on one segment`, JSON.stringify(q));
+    // (double0 null: on street grid, whose road crossings are the piece's and not halved)
+    if (double0 !== null) check(q && near(q[0], double0 / 2), `${name}: its price is half the double's`, `${q?.[0]} vs ${double0 / 2}`);
     const r = await edit({ op: 'addTrack', edges: ids, side: 0 });
     check(r.ok, `${name}: Add a track works`, JSON.stringify(r));
     await wait(800);
-    return (await edges()).filter((e) => ids.includes(e.id));
+    const out = (await edges()).filter((e) => ids.includes(e.id));
+    out.price = q?.[0];
+    return out;
   };
 
   // ---- A: a high-speed double with two stations and a line, made 3 tracks, then 4; the line kept
@@ -202,6 +207,38 @@ try {
   for (const e of made) await stationsAndLine('D: tram quad drawn', e.id);
   const bad0 = await page.evaluate(() => window.tw.world.value.lines?.map((l) => ({ id: l.id, ok: l.broken !== true })) ?? []);
   console.log('lines:', JSON.stringify(bad0));
+  // ---- E (T-4085): a built double given a track: the pieces stay built, the new track is blueprint beside the built
+  // ones (`plannedSlots`) and the line keeps its status; undo takes it out; Construct builds it
+  r = await route([2500, -1500], [4900, -1500], {});
+  check(r.ok, 'E: a double is drawn', JSON.stringify(r));
+  await wait(600);
+  const others = new Set([...a0, ...tr, ...made].map((e) => e.id).concat(before));
+  const e0 = (await edges()).filter((e) => !others.has(e.id) && !e.hsr && e.kind === 0);
+  const lineE = await stationsAndLine('E', e0[0].id);
+  const builtE = await edit({ op: 'constructAll' });
+  check(builtE.ok, 'E: constructed', JSON.stringify(builtE));
+  await wait(800);
+  const rows = () => page.evaluate(() => window.tw.world.value.edges.filter((e) => (e.kind ?? 0) === 0 && !e.hsr && e.built).map((e) => ({ id: e.id, tracks: e.tracks, planned: e.plannedSlots ?? [] })));
+  const de = (await rows()).filter((e) => !others.has(e.id));
+  const dIds = de.map((e) => e.id), mine = (v) => v.filter((e) => dIds.includes(e.id));
+  const lineE0 = await lineState(lineE);
+  const e3 = await addTrack('E', dIds, null);
+  check(e3.every((e) => e.built && e.tracks === 3), 'E: built pieces of 3 tracks', JSON.stringify(e3));
+  const pe = mine(await rows());
+  check(pe.length === de.length && pe.every((e) => e.planned.length === 1), 'E: one track a piece is blueprint', JSON.stringify(pe));
+  check(JSON.stringify(await lineState(lineE)) === JSON.stringify(lineE0), 'E: the line keeps its stops and status', JSON.stringify(lineE0));
+  check(lineE0 !== null, 'E: a line on it', String(lineE));
+  await jump([3700, -1500], 17);
+  await shot('built-added-blueprint');
+  const un = await edit({ op: 'undo' });
+  await wait(600);
+  check(un.ok && mine(await rows()).every((e) => e.tracks === 2 && !e.planned.length), 'E: undo takes the blueprint track out', JSON.stringify(un));
+  const e3b = await addTrack('E again', dIds, null);
+  const ce = await edit({ op: 'constructAll' });
+  await wait(800);
+  check(ce.ok && mine(await rows()).every((e) => e.tracks === 3 && !e.planned.length), 'E: Construct builds it', JSON.stringify(ce));
+  check(near(ce.charge ?? 0, e3b.price), 'E: Construct charges the preview price', `${ce.charge} vs ${e3b.price}`);
+
   // a save round trip keeps every kind
   const rt = await page.evaluate(async () => { const s = await window.tw.client.save?.(); return s ? 1 : 0; }).catch(() => 0);
   console.log('save round trip available:', rt);

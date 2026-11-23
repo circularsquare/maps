@@ -152,6 +152,8 @@ export interface TrackEdge {
   /** T-4038: each slot's way on a piece running ways of its own (`ClockEdge.ways`: 1 a to b, 2 b to a, 3 both),
    * from the left looking a to b; absent by the running side */
   ways?: number[];
+  /** T-4085: on constructed track, the slots of its tracks still in the blueprint (`ClockEdge.plannedSlots`) */
+  plannedSlots?: number[];
   /** T-3949: the bundle it is in (quad's two pairs), absent none; its slot there */
   bundle?: number;
   slot?: number;

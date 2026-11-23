@@ -217,8 +217,10 @@ impl TrackApi {
         }
         for &e in &all {
             if let Some(mut d) = net.edge_data(e) {
-                if !d.built {
+                // T-4085: and the tracks still in the blueprint on constructed track
+                if !d.built || d.tracks.any_planned() {
                     d.built = true;
+                    d.tracks = d.tracks.all_built();
                     ops.push(Op::Edge { id: e, data: Some(d) });
                 }
             }
@@ -260,7 +262,7 @@ impl TrackApi {
     /// Construct the whole blueprint except what is switched off (T-333).
     pub fn construct_all(&mut self) -> u32 {
         let net = &self.w.net;
-        let edges: Vec<u32> = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && !net.edge_built[e as usize] && !net.edge_off[e as usize]).collect();
+        let edges = net.blueprint_edges();
         let stations: Vec<u32> = (0..net.node_count() as u32).filter(|&n| net.node_ok(n) && net.platform_len(n) > 0 && !net.station_built(n) && !net.station_off(n)).collect();
         let mut buses = net.bus_lines();
         buses.extend(net.ferry_lines());

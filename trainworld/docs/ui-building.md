@@ -908,7 +908,8 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   disables when all are on, T-2338; Enable's hover names it, and Disable's while all are on), each greyed when it would change nothing. For either kind, Single and Double, greyed on a pick
   holding more (stage 6a), then **Add a track** [T-4024; `addTrackPieces`, `addTrackPicked`, `useAddTrack`]: one
   `TrackApi::add_track` for the whole pick, one undoable edit, each picked piece's segment whole, junction to
-  junction (track-and-service.md "Add a track"), blueprint at once and paid at once on built track. Its hover:
+  junction (track-and-service.md "Add a track"), blueprint on built track too (drawn as blueprint beside the
+  built tracks, paid on Construct) [T-4085]. Its hover:
   "Add a track for {price} (blueprint)" or "on # segments", "Each segment goes to the next junction or track end",
   and "Some cannot: {why}"; greyed with the reason when none can. With the whole place picked the track picture has
   a + above and below, adding the track on that side (hover: the price line). Then Remove (key Delete or Backspace) and Clear. E acts on the pick with the Select tool only, so

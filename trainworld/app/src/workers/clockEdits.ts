@@ -541,10 +541,10 @@ export function rebuildQuoteAnswer(edges: number[], stations: number[], level: n
 }
 
 /** T-4024: Add a track's preview (`TrackApi::preview_add_track`): price (US$M, -1 refused), segments taking a track,
- * segments picked, 1 if paid at once, then the first refused segment's reason as character codes. */
+ * segments picked, then the first refused segment's reason as character codes. */
 export function addTrackAnswer(edges: number[], side: number): Float64Array {
   const p = api!.preview_add_track(new Uint32Array(edges), side);
-  const head = [p[0], p[1] ?? 0, p[2] ?? 0, p[3] ?? 0];
+  const head = [p[0], p[1] ?? 0, p[2] ?? 0];
   const kinds = p[0] < 0 || p[1] < p[2] ? api!.issue_kinds() : "";
   return new Float64Array([...head, ...Array.from(kinds, (c) => c.charCodeAt(0))]);
 }

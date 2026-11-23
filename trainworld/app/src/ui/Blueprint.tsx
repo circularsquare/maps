@@ -160,6 +160,8 @@ export function BlueprintControls() {
   let upkeep = 0;
   if (w && m && total > 0) {
     for (const e of w.edges) if (!e.built && !e.off) upkeep += edgeUpkeep({ ...e, built: true }, m);
+    // T-4085: and the tracks still in the blueprint on constructed track
+    else if (e.plannedSlots) upkeep += edgeUpkeep({ ...e, plannedSlots: undefined }, m) - edgeUpkeep(e, m);
     // T-2194: a port's upkeep is its own, a fifth of a station's
     for (const s of w.save.stations) if (!s.built && !s.off) upkeep += nodeUpkeepOf(m, s);
     for (const st of Object.values(w.lineStats)) if (st.bus && !st.bus.built && !st.bus.ferry) upkeep += busUpkeepDay(m, st.bus) * m.economy;
@@ -338,7 +340,7 @@ export function BlueprintBar() {
   let upkeep = 0;
   if (m && w && s.edges > 0) {
     const picked = new Set(bpPicked.value.edges);
-    for (const e of w.edges) if (picked.has(e.id) && !e.crossover) upkeep += edgeUpkeep({ ...e, built: true }, m);
+    for (const e of w.edges) if (picked.has(e.id) && !e.crossover) upkeep += edgeUpkeep({ ...e, built: true, plannedSlots: undefined }, m);
   }
   const lengthTip = m ? `${t("blueprint.lengthTip")}\n${tipGrid([[t("trackInspector.upkeep"), t("inspector.perDay", { value: money(upkeep) })]])}` : t("blueprint.lengthTip");
   return (
@@ -362,7 +364,7 @@ export function BlueprintBar() {
       )}
       {s.ones + s.twos > 0 && !pickedTrack(bpPicked.value) && <TrackCountButtons value={chosenTracks} onPick={pickTracks} fewerOff={s.fours > 0 || s.many > 0} more={false} />}
       {addPieces.length > 0 && !pickedTrack(bpPicked.value) && (
-        <button class="btn text" data-tip={add.tip ?? undefined} disabled={!add.ok} onClick={() => void addTrackPicked(addPieces, 0, add.ask)}>
+        <button class="btn text" data-tip={add.tip ?? undefined} disabled={!add.ok} onClick={() => void addTrackPicked(addPieces, 0, add.counts)}>
           <Icon.addTrack /><span class="bp-label">{t("blueprint.addTrack")}</span>
         </button>
       )}

@@ -11,7 +11,8 @@
 
 use super::compile::{default_way, WAY_AB, WAY_BA};
 
-/// The most tracks a piece holds (01-model "Bundle").
+/// The most tracks a piece holds: a line path entry names its track by a key of 4 bits (`net::entry`). The game sets
+/// no limit of its own (T-4085, her 11-23 call); Add a track reaching this one says only that it cannot fit.
 pub const MAX_TRACKS: usize = 16;
 
 /// What a track end meets at its node.
@@ -92,6 +93,10 @@ pub struct TrackRec {
     pub partner: Option<u8>,
     /// At end a and end b.
     pub join: [Join; 2],
+    /// T-4085: still in the blueprint on a constructed piece (Add a track there): priced into the blueprint, built on
+    /// Construct, and no line runs on it until then (`Network::entry_built`). Never set on a blueprint piece, whose
+    /// tracks are all blueprint.
+    pub planned: bool,
 }
 
 /// A piece's tracks in slot order.
@@ -114,7 +119,7 @@ impl Tracks {
             _ if odd == 1 && k == 0 => Some(0),
             _ => Some(((k - odd) ^ 1) + odd),
         };
-        Tracks((0..n).map(|k| TrackRec { key: k, way: 0, partner: partner(k), join: [Join::Auto; 2] }).collect())
+        Tracks((0..n).map(|k| TrackRec { key: k, way: 0, partner: partner(k), join: [Join::Auto; 2], planned: false }).collect())
     }
 
     /// Each slot's way (`WAY_*`) on a piece of two or more tracks: its record's, else `default_way`'s. Single track's
@@ -206,7 +211,17 @@ impl Tracks {
 
     /// Single track running `way` (`TrackRec::way`) with joins `join`.
     pub fn single(way: u8, join: [Join; 2]) -> Tracks {
-        Tracks(vec![TrackRec { key: 0, way, partner: None, join }])
+        Tracks(vec![TrackRec { key: 0, way, partner: None, join, planned: false }])
+    }
+
+    /// T-4085: whether any track is still in the blueprint (`TrackRec::planned`).
+    pub fn any_planned(&self) -> bool {
+        self.0.iter().any(|t| t.planned)
+    }
+
+    /// T-4085: the same tracks with none still in the blueprint (Construct built them).
+    pub fn all_built(&self) -> Tracks {
+        Tracks(self.0.iter().map(|t| TrackRec { planned: false, ..*t }).collect())
     }
 
     pub fn from_recs(recs: Vec<TrackRec>) -> Tracks {
@@ -348,7 +363,7 @@ mod tests {
         d.recs_mut()[1].partner = Some(3);
         assert!(!d.valid(), "a partner names its track back");
         assert!(!Tracks::from_recs(vec![]).valid());
-        assert_eq!(Tracks::new(2).keep_one(1, 2).unwrap().recs()[0], TrackRec { key: 1, way: 2, partner: None, join: [Join::Auto; 2] });
+        assert_eq!(Tracks::new(2).keep_one(1, 2).unwrap().recs()[0], TrackRec { key: 1, way: 2, partner: None, join: [Join::Auto; 2], planned: false });
     }
 
     /// T-4033 (01-model "Partner"): the bracket rule pairs A B A B 0-1 and 2-3, A A B B 1-2 and 0-3, A B B A 0-1 and

@@ -627,6 +627,19 @@ impl Network {
             cost::station_cost_k(self.node_kind(n as u32), self.node_level[n], self.platform_len(n as u32), self.station_tracks(n as u32), wet())
         }
     }
+    /// T-4085: `station_price` as built: a station by its node's axis beside a track still in the blueprint (single
+    /// track given a second) is priced on its constructed tracks, the difference paid on Construct.
+    pub(super) fn station_price_built(&self, n: usize, wet: impl FnOnce() -> bool) -> f64 {
+        let ends = self.node_ports[n].ends();
+        let planned = |e: u32| self.edge_planned(e);
+        let near = self.anchor_of(n as u32).map_or_else(|| ends.iter().any(|&c| planned(c >> 1)), |(e, _)| planned(e));
+        if !near || self.station_berth(n as u32).is_some() || self.station_road(n as u32).is_some() || self.by_track(n as u32) || self.station_one(n as u32) != 0 {
+            return self.station_price(n, wet);
+        }
+        let tracks = |e: u32| if planned(e) { self.built_tracks(e) } else { self.edge_tracks[e as usize] };
+        let tracks = self.anchor_of(n as u32).map_or_else(|| ends.iter().map(|&c| tracks(c >> 1)).max().unwrap_or(2), |(e, _)| tracks(e));
+        cost::station_cost_k(self.node_kind(n as u32), self.node_level[n], self.platform_len(n as u32), tracks, wet())
+    }
     /// A bus route's road length, m (its drawn length, times `bus::ROAD_FACTOR` where it is straight).
     pub fn bus_road_m(&self, l: u32) -> f64 {
         match self.line_bus.get(l as usize).and_then(|b| b.as_ref()) {

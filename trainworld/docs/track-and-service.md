@@ -486,8 +486,9 @@ Full design, numbers and sources: `notes/T-008.md`.
   end and ends them apart, as quad drawn through points does (T-3261, below).
 - **Add a track** (T-4024, her 11-21 call, `TrackApi::add_track`; it replaced doubling up, T-708): one more track
   record on every piece of each picked segment (through plain joints and stations into pieces of the same track
-  count and kind, stopping at a junction, a crossover's end, a track end or another count or kind), up to 16
-  (`tracks::MAX_TRACKS`). One undoable edit for the whole pick; a segment that cannot take one is skipped and named
+  count and kind, stopping at a junction, a crossover's end, a track end or another count or kind). No limit of the
+  game's own (her 11-23 call, T-4085): the model holds 16 a piece (`tracks::MAX_TRACKS`, a path entry's 4-bit track
+  key), and past that it is refused as any track that does not fit. One undoable blueprint edit for the whole pick; a segment that cannot take one is skipped and named
   ("Added a track on {done} of {total} segments."). Its side: the one asked for (the track picture's +), else away
   from the nearest other track within 40 m of the first piece's middle, the left where neither side has any. Its
   way: the other way from the track beside it, so a double becomes A B A then A B A B (the running side's 4, its
@@ -499,11 +500,19 @@ Full design, numbers and sources: `notes/T-008.md`.
   move 2 m sideways. A station inside the segment where a way gets two tracks takes its platforms by slot (each
   platform the slot of the track it served, `axis_slot`), and a station by slot has its slots moved past the new
   track; refused (`StationWays`) at a one-platform station or a station where other track meets the segment's end.
-  Refused with `AddTrack`: "Most" (16), "Crossover" (nothing but a diagonal picked), "Tight" (a curve whose inside
-  outer track would be under the kind's smallest radius), "NoFit" (a busway, or the trial's own refusal). Other
+  Refused with `AddTrack`: "Crossover" (nothing but a diagonal picked), "Tight" (a curve whose inside outer track
+  would be under the kind's smallest radius), "NoFit" (16 tracks, a busway, or the trial's own refusal). Other
   track, water or a bridge beside the segment are not checked (the game has no structure width). Priced by the
   per-track rule (cost.rs `tracks_share`: single 0.6 of double; else each track 0.5 beside one running the other
-  way or two-way, 0.6 otherwise); blueprint at once, on constructed track paid at once (`built` is per piece).
+  way or two-way, 0.6 otherwise). On constructed track the new track is **blueprint beside built tracks** (T-4085,
+  `TrackRec::planned`): the piece stays constructed, the new track is drawn as blueprint, adds its share of the
+  piece's track (`planned_cost`; the road crossings are the piece's, already paid) to the blueprint total and is built
+  by Construct (all, or a line's or piece's Construct taking its piece), undone like any blueprint edit before that.
+  No line runs on it until then (`entry_built`: a path or return entry on it is unbuilt), so lines on the built
+  tracks keep running, and a line whose return moves onto it (two-way single track given a second) waits for
+  Construct. A station by its node's axis there is priced on its built tracks until then (`station_price_built`).
+  Upkeep and station capacity count built tracks only; a rebuild pays for the built tracks and leaves the new one in
+  the blueprint, and does not change the count of a piece holding one.
 
 #### Routes beside track, crossovers and junctions
 

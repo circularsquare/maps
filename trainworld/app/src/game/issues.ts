@@ -61,7 +61,6 @@ const TEXT: Record<string, () => string> = {
   OutsideWorld: () => t("issues.outsideWorld"),
   Crossover: () => t("issues.crossover"),
   // T-4024: what keeps a segment from taking another track (`Issue::AddTrack`)
-  "AddTrack:Most": () => t("issues.addTrackMost", { max: 16 }),
   "AddTrack:Crossover": () => t("issues.addTrackCrossover"),
   "AddTrack:Tight": () => t("issues.addTrackTight"),
   "AddTrack:NoFit": () => t("blueprintPick.addNone"),

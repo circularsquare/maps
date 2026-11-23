@@ -307,6 +307,14 @@ export class StateRows {
     // T-4038: pieces running ways of their own, each slot's way; drawn track by track, so their offsets stay
     const own = a.own_way_pieces(), slotWays = new Map<number, number[]>();
     for (let k = 0; k + 1 < own.length; k += 2 + own[k + 1]) slotWays.set(own[k], Array.from(own.subarray(k + 2, k + 2 + own[k + 1])));
+    // T-4085: tracks still in the blueprint on constructed pieces, by index and by slot
+    const pl = a.planned_tracks(), planned = new Map<number, [number[], number[]]>();
+    for (let k = 0; k + 2 < pl.length; k += 3) {
+      let v = planned.get(pl[k]);
+      if (!v) planned.set(pl[k], (v = [[], []]));
+      v[0].push(pl[k + 1]);
+      v[1].push(pl[k + 2]);
+    }
     // a double whose two tracks are both at their own 2 m either side is drawn as without
     for (const [e, v] of offsets) if (!slotWays.has(e) && v.length === 6 && v[0] === -v[3] && Math.abs(v[0]) === 2 && v[1] === v[0] && v[2] === v[0] && v[4] === v[3] && v[5] === v[3]) offsets.delete(e);
     const out: ClockEdge[] = [];
@@ -318,12 +326,13 @@ export class StateRows {
       const tracks = ei[i + 3] as 1 | 2, built = ei[i + 4] === 1, oneWay = oneWays.get(id) ?? 0, join = joins.get(id) ?? 0, limit = limits.get(id) ?? 0, ramp = ramps.get(id) ?? 0;
       const setWay = (tracks === 1 ? a.edge_oneway(id) : 0) as 0 | 1 | 2 | 3, autoWay = (tracks === 1 ? a.edge_infer(id) : 0) as 0 | 1 | 2;
       const bk = bundles.get(id), bundle = bk === undefined ? 0 : bn[bk + 1], slot = bk === undefined ? 0 : bn[bk + 2];
-      const offs = offsets.get(id) ?? NO_OFFSETS, ways = slotWays.get(id);
+      const offs = offsets.get(id) ?? NO_OFFSETS, ways = slotWays.get(id), pt = planned.get(id);
       let r = kept.get(id);
       if (!r || r.a !== ei[i + 1] || r.b !== ei[i + 2] || r.tracks !== tracks || r.built !== built || r.off !== off || r.hsr !== hsr || r.kind !== kind || r.oneWay !== oneWay || r.join !== join || r.limit !== limit || r.ramp !== ramp || r.setWay !== setWay || r.autoWay !== autoWay || r.crossover !== crossover || r.partner !== partner
         || r.bundle !== bundle || r.slot !== slot || !sameNumbers(r.offsets ?? NO_OFFSETS, offs) || !sameNumbers(r.ways ?? NO_OFFSETS, ways ?? NO_OFFSETS)
+        || !sameNumbers(r.planned ?? NO_OFFSETS, pt?.[0] ?? NO_OFFSETS) || !sameNumbers(r.plannedSlots ?? NO_OFFSETS, pt?.[1] ?? NO_OFFSETS)
         || !Object.is(r.lengthM, ei[i + 5]) || !Object.is(r.cost, ei[i + 6]) || !Object.is(r.vminKmh, ei[i + 7]) || r.levelMin !== ei[i + 8] || r.levelMax !== ei[i + 9]) {
-        r = { id, a: ei[i + 1], b: ei[i + 2], tracks, built, off, hsr, kind, oneWay, join, setWay, autoWay, crossover, partner, lengthM: ei[i + 5], cost: ei[i + 6], vminKmh: ei[i + 7], limit, ramp, bundle, slot, offsets: offs, ...(ways ? { ways } : {}), levelMin: ei[i + 8], levelMax: ei[i + 9] };
+        r = { id, a: ei[i + 1], b: ei[i + 2], tracks, built, off, hsr, kind, oneWay, join, setWay, autoWay, crossover, partner, lengthM: ei[i + 5], cost: ei[i + 6], vminKmh: ei[i + 7], limit, ramp, bundle, slot, offsets: offs, ...(ways ? { ways } : {}), ...(pt ? { planned: pt[0], plannedSlots: pt[1] } : {}), levelMin: ei[i + 8], levelMax: ei[i + 9] };
         kept.set(id, r);
       }
       seen.add(id);

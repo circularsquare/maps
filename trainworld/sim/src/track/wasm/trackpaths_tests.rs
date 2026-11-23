@@ -55,7 +55,7 @@ fn lay(a: &mut TrackApi, e: u32, ways: &[u8], loose: &[usize]) {
     let recs = ways
         .iter()
         .enumerate()
-        .map(|(s, &way)| TrackRec { key: s as u8, way, partner: None, join: [if loose.contains(&s) { Join::Loose } else { Join::Auto }; 2] })
+        .map(|(s, &way)| TrackRec { key: s as u8, way, partner: None, join: [if loose.contains(&s) { Join::Loose } else { Join::Auto }; 2], planned: false })
         .collect();
     d.tracks = Tracks::from_recs(recs);
     assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
@@ -150,7 +150,7 @@ fn t4033_stations_on_shared_ways_wait_and_relaid_tracks_keep_their_lines() {
     let ab = crate::track::compile::WAY_AB;
     let ba = crate::track::compile::WAY_BA;
     let mut d = a.w.net.edge_data(piece(&a, w, x)).unwrap();
-    d.tracks = Tracks::from_recs(vec![TrackRec { key: 0, way: ab, partner: None, join: [Join::Auto; 2] }, TrackRec { key: 1, way: ba, partner: None, join: [Join::Auto; 2] }, TrackRec { key: 2, way: ab, partner: None, join: [Join::Auto; 2] }]);
+    d.tracks = Tracks::from_recs(vec![TrackRec { key: 0, way: ab, partner: None, join: [Join::Auto; 2], planned: false }, TrackRec { key: 1, way: ba, partner: None, join: [Join::Auto; 2], planned: false }, TrackRec { key: 2, way: ab, partner: None, join: [Join::Auto; 2], planned: false }]);
     assert_ne!(a.run(Op::Edge { id: piece(&a, w, x), data: Some(d) }), 0, "two tracks east into the station at W");
     let l = line(&mut a, &[w, e]);
     let mut d = a.w.net.edge_data(xm).unwrap();

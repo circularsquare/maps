@@ -201,11 +201,57 @@ impl Network {
         if recs.n() < 2 { super::cost::tracks_share(&[0]) } else { super::cost::tracks_share(&recs.ways(self.right_hand)) }
     }
 
+    // ---- T-4085: tracks still in the blueprint on a constructed piece (`TrackRec::planned`)
+
+    /// Constructed piece `e` has tracks still in the blueprint.
+    pub fn edge_planned(&self, e: u32) -> bool {
+        self.edge_ok(e) && self.edge_built[e as usize] && self.edge_recs[e as usize].any_planned()
+    }
+
+    /// The pieces Construct all builds: blueprint ones not switched off, and constructed ones with planned tracks.
+    pub fn blueprint_edges(&self) -> Vec<u32> {
+        (0..self.edge_count() as u32).filter(|&e| self.edge_ok(e) && (!self.edge_built[e as usize] && !self.edge_off[e as usize] || self.edge_planned(e))).collect()
+    }
+
+    /// Path entry `p` runs on constructed track: its piece is constructed and its track is not still in the blueprint.
+    pub fn entry_built(&self, p: u32) -> bool {
+        let e = path_edge(p);
+        self.edge_ok(e) && self.edge_built[e as usize] && !self.edge_recs[e as usize].recs().iter().any(|t| t.key == path_key(p) && t.planned)
+    }
+
+    /// How many of piece `e`'s tracks are constructed.
+    pub fn built_tracks(&self, e: u32) -> u8 {
+        if !self.edge_ok(e) || !self.edge_built[e as usize] {
+            return 0;
+        }
+        self.edge_recs[e as usize].recs().iter().filter(|t| !t.planned).count() as u8
+    }
+
+    /// `edge_share` of piece `e`'s constructed tracks alone (all of them where none is planned).
+    pub fn built_share(&self, e: u32) -> f64 {
+        if !self.edge_planned(e) {
+            return self.edge_share(e);
+        }
+        let ways = self.slot_ways(e);
+        let built: Vec<u8> = self.edge_recs[e as usize].recs().iter().zip(ways).filter(|(t, _)| !t.planned).map(|(_, w)| w).collect();
+        if built.is_empty() { 0.0 } else { super::cost::tracks_share(&built) }
+    }
+
+    /// What piece `e`'s planned tracks add to its price, US$M: their share of its track (`edge_share` less
+    /// `built_share`), the road crossings being the piece's and paid with it.
+    pub fn planned_cost(&self, e: u32) -> f64 {
+        if !self.edge_planned(e) {
+            return 0.0;
+        }
+        let i = e as usize;
+        super::cost::track_cost_s(self.edge_len[i], self.edge_vert(e), self.edge_water(e), self.edge_terrain(e), self.edge_share(e) - self.built_share(e), self.edge_kind[i])
+    }
+
     /// Whether piece `e` is drawn track by track, each line and train on the track its path names (T-4034): more than
-    /// two tracks, or (T-4038) two running ways of their own. Other pieces draw as one stroke, trains keeping to their
-    /// side.
+    /// two tracks, or (T-4038) two running ways of their own, or (T-4085) a constructed piece with a track still in the
+    /// blueprint, which is drawn as blueprint. Other pieces draw as one stroke, trains keeping to their side.
     pub fn drawn_by_track(&self, e: u32) -> bool {
-        self.edge_ok(e) && (self.edge_tracks[e as usize] > 2 || self.edge_recs[e as usize].own_ways())
+        self.edge_ok(e) && (self.edge_tracks[e as usize] > 2 || self.edge_recs[e as usize].own_ways() || self.edge_planned(e))
     }
 
     /// The entry running `dir` on piece `e` on the first track (in id order) that runs that way: how an entry that
