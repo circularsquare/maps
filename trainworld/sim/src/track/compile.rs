@@ -214,7 +214,7 @@ impl Network {
     }
 
     /// Path entry `p` runs on constructed track: its piece is constructed and its track is not still in the blueprint.
-    pub fn entry_built(&self, p: u32) -> bool {
+    pub fn entry_built(&self, p: PathEntry) -> bool {
         let e = path_edge(p);
         self.edge_ok(e) && self.edge_built[e as usize] && !self.edge_recs[e as usize].recs().iter().any(|t| t.key == path_key(p) && t.planned)
     }

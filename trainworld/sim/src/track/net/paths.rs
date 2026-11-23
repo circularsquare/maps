@@ -199,7 +199,7 @@ impl Network {
         if self.line_runs_once(l) {
             return true;
         }
-        let partners: Option<Vec<u32>> = path.iter().map(|&p| self.partner_entry(p)).collect();
+        let partners: Option<Vec<PathEntry>> = path.iter().map(|&p| self.partner_entry(p)).collect();
         match partners {
             Some(q) => q.iter().all(|&p| self.entry_built(p)),
             None => self.back_path(l).map_or(true, |b| b.iter().all(|&p| self.entry_built(p))),
@@ -224,7 +224,7 @@ impl Network {
             return Some(Stretch { stop0: 0, stop1: stops.len() as u32, path0: 0, path1: path.len() as u32 });
         }
         let built_stop = |s: u32| self.node_ok(s) && self.station_built(s);
-        let built_entry = |p: u32| self.entry_built(p);
+        let built_entry = |p: PathEntry| self.entry_built(p);
         if stops.iter().filter(|&&s| built_stop(s)).count() < 2 {
             return None;
         }
