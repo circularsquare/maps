@@ -1,10 +1,356 @@
-//! Doubling up (T-708) and the crossover tool (T-338).
+//! Add a track (T-4024), doubling up (T-708, kept for the tests' old quad) and the crossover tool (T-338).
 
 use super::*;
+use crate::track::compile::{default_way, WAY_AB, WAY_BA};
+use crate::track::net::PlatformAt;
+use crate::track::tracks::{TrackRec, MAX_TRACKS};
+
+/// T-4024: what `TrackApi::add_track` would do: the ops of one edit (tracks, stations pinned to slots, lines moved),
+/// how many segments take a track and how many were asked for, and the first refused segment's reason.
+pub(super) struct AddPlan {
+    pub ops: Vec<Op>,
+    pub done: usize,
+    pub total: usize,
+    pub why: Option<Issue>,
+    /// Some piece taking a track is constructed: the edit is paid for at once.
+    pub built: bool,
+}
 
 #[wasm_bindgen]
 impl TrackApi {
-    // ---- doubling up (T-708)
+    // ---- Add a track (T-4024)
+
+    /// Add a track: one more track on each segment of `edges` (each picked piece's stretch out to the next junction,
+    /// track end, change of track count or kind, through plain joints and stations), on `side` of the first picked
+    /// piece's direction (1 left, -1 right; 0 the side with more room, the left where neither has less). The new
+    /// track runs the other way from the track beside it and connects to nothing at the segment's ends (her 11-21
+    /// call: connections are manual); along the segment it carries on from piece to piece. One undoable edit; on
+    /// constructed track paid for at once. Refused segments are skipped; with none left, refused with the first's
+    /// reason (`Issue::AddTrack` and the station and line issues).
+    pub fn add_track(&mut self, edges: &[u32], side: i32) -> u32 {
+        let p = match self.add_track_plan(edges, side) {
+            Ok(p) => p,
+            Err(i) => return self.refuse(i),
+        };
+        if p.built { self.run_charged(Op::Batch(p.ops)) } else { self.run(Op::Batch(p.ops)) }
+    }
+
+    /// What `add_track` would do: `[price US$M (what the new track costs, blueprint or charged), segments taking a
+    /// track, segments asked for, 1 if paid at once]`, or `[-1, 0, segments]` when refused. `issue_kinds()` gives the
+    /// first refused segment's reason either way.
+    pub fn preview_add_track(&mut self, edges: &[u32], side: i32) -> Vec<f64> {
+        let p = match self.add_track_plan(edges, side) {
+            Ok(p) => p,
+            Err(i) => {
+                self.refuse(i);
+                return vec![-1.0, 0.0, self.segments_of(edges).len() as f64];
+            }
+        };
+        let why = p.why.clone();
+        let r = self.w.trial(Op::Batch(p.ops));
+        let price = r.as_ref().map_or(-1.0, |r| r.cost_after - r.cost_before);
+        let ok = r.is_ok();
+        self.done(r.map(|mut r| {
+            r.dirty = Default::default();
+            r
+        }));
+        self.last = None;
+        match why {
+            Some(i) if ok => {
+                self.refuse(i);
+            }
+            _ => {}
+        }
+        if !ok {
+            return vec![-1.0, 0.0, p.total as f64];
+        }
+        vec![price, p.done as f64, p.total as f64, p.built as u8 as f64]
+    }
+}
+
+impl TrackApi {
+    /// The segments of `edges` (`track_segment`), each once, in the order first picked; crossovers and dead pieces
+    /// left out.
+    fn segments_of(&self, edges: &[u32]) -> Vec<(Vec<(u32, bool)>, Vec<u32>)> {
+        let net = &self.w.net;
+        let mut out: Vec<(Vec<(u32, bool)>, Vec<u32>)> = vec![];
+        for &e in edges {
+            if !net.edge_ok(e) || net.edge_crossover[e as usize] || out.iter().any(|s| s.0.iter().any(|r| r.0 == e)) {
+                continue;
+            }
+            out.push(self.track_segment(e));
+        }
+        out
+    }
+
+    /// T-4024: the segment through piece `edge`: its pieces in order (piece, whether it runs b to a), starting with
+    /// `edge` itself run a to b, and its nodes end to end. It carries on through plain joints and stations into
+    /// pieces of the same track count and kind, and stops at a junction (crossovers' ends among them), a track end,
+    /// another count or kind, or a crossover.
+    fn track_segment(&self, edge: u32) -> (Vec<(u32, bool)>, Vec<u32>) {
+        let net = &self.w.net;
+        let n = net.edge_tracks[edge as usize];
+        let kind = net.edge_kind[edge as usize];
+        let mut run = vec![(edge, false)];
+        let mut nodes = vec![net.edge_a[edge as usize], net.edge_b[edge as usize]];
+        for back in [false, true] {
+            loop {
+                let (node, from) = if back { (nodes[0], run[0].0) } else { (*nodes.last().unwrap(), run.last().unwrap().0) };
+                let p = &net.node_ports[node as usize];
+                if p.n != 2 || p.side[0] == p.side[1] {
+                    break;
+                }
+                let Some(&c) = p.ends().iter().find(|&&c| c >> 1 != from) else { break };
+                let e = c >> 1;
+                if run.iter().any(|r| r.0 == e) || net.edge_crossover[e as usize] || net.edge_tracks[e as usize] != n || net.edge_kind[e as usize] != kind {
+                    break;
+                }
+                let far = net.end_node(e, 1 - (c & 1));
+                if back {
+                    run.insert(0, (e, c & 1 == 0));
+                    nodes.insert(0, far);
+                } else {
+                    run.push((e, c & 1 == 1));
+                    nodes.push(far);
+                }
+            }
+        }
+        (run, nodes)
+    }
+
+    /// T-4024: `add_track`'s plan. Each segment is tried alone (its tracks and stations), so one that cannot take a
+    /// track is skipped with its reason; the segments that can then go in one edit, with the lines that ran on a
+    /// track whose way changed (two-way single track made double) moved or the edit refused naming one, as a way
+    /// change is (`way_lines`).
+    pub(super) fn add_track_plan(&mut self, edges: &[u32], side: i32) -> Result<AddPlan, Issue> {
+        let segs = self.segments_of(edges);
+        let total = segs.len();
+        if total == 0 {
+            let edge = edges.iter().copied().find(|&e| self.w.net.edge_ok(e)).ok_or(Issue::NoSuchEdge { edge: edges.first().copied().unwrap_or(0) })?;
+            return Err(Issue::AddTrack { edge, why: "Crossover" });
+        }
+        // the first picked piece's direction decides the side of every segment of the pick: a segment starts with
+        // its own picked piece run a to b, so its side is turned where that piece runs the other way
+        let first = segs[0].0[0].0;
+        let left = match side {
+            0 => self.roomier_left(first),
+            s => s > 0,
+        };
+        let (mut ops, mut pieces, mut why, mut done, mut built) = (vec![], vec![], None, 0, false);
+        for (run, nodes) in &segs {
+            let lft = if run[0].0 == first { left } else { left == self.same_way(first, run[0].0) };
+            match self.segment_ops(run, nodes, lft) {
+                Ok(seg) => match self.w.trial(Op::Batch(seg.clone())) {
+                    Ok(_) => {
+                        done += 1;
+                        built |= run.iter().any(|r| self.w.net.edge_built[r.0 as usize]);
+                        pieces.extend(run.iter().map(|r| r.0));
+                        ops.extend(seg);
+                    }
+                    Err(mut v) => {
+                        let i = v.swap_remove(0);
+                        why.get_or_insert(match i {
+                            Issue::Tracks { .. } | Issue::Crossing { .. } => Issue::AddTrack { edge: run[0].0, why: "NoFit" },
+                            i => i,
+                        });
+                    }
+                },
+                Err(i) => {
+                    why.get_or_insert(i);
+                }
+            }
+        }
+        if done == 0 {
+            return Err(why.unwrap_or(Issue::AddTrack { edge: first, why: "NoFit" }));
+        }
+        let (ops, _) = self.way_lines(ops, pieces).and_then(|p| self.plan_ops(p))?;
+        // `plan_ops` wraps the batch: one op of the tracks, then the lines moved
+        Ok(AddPlan { ops, done, total, why, built })
+    }
+
+    /// Whether pieces `e` and `f` run roughly the same way (their a-to-b bearings within a right angle).
+    fn same_way(&self, e: u32, f: u32) -> bool {
+        let net = &self.w.net;
+        let dir = |e: u32| {
+            let (a, b) = (net.edge_a[e as usize] as usize, net.edge_b[e as usize] as usize);
+            (net.node_x[b] - net.node_x[a], net.node_y[b] - net.node_y[a])
+        };
+        let (u, v) = (dir(e), dir(f));
+        u.0 * v.0 + u.1 * v.1 >= 0.0
+    }
+
+    /// T-4024: the bar's Add a track goes on the side of piece `e` (looking a to b) away from the nearest other track
+    /// beside its middle; true for the left, also where nothing is near on either side.
+    fn roomier_left(&self, e: u32) -> bool {
+        let net = &self.w.net;
+        let len = net.edge_len[e as usize];
+        let (x, y, h) = geom::pos_at(net.edge_pieces(e), len / 2.0);
+        let reach = ROOM_REACH_M * net.k_at(y);
+        let mut near: Option<(f64, bool)> = None;
+        for f in 0..net.edge_count() as u32 {
+            if f == e || !net.edge_ok(f) || net.edge_crossover[f as usize] {
+                continue;
+            }
+            let (a, b) = (net.edge_a[f as usize] as usize, net.edge_b[f as usize] as usize);
+            let span = net.edge_len[f as usize] * net.k_at(y) + reach;
+            if (net.node_x[a] - x).hypot(net.node_y[a] - y) > span && (net.node_x[b] - x).hypot(net.node_y[b] - y) > span {
+                continue;
+            }
+            let (sf, d) = net.project(f, x, y);
+            if d > reach || near.is_some_and(|n| n.0 <= d) {
+                continue;
+            }
+            let (fx, fy, _) = geom::pos_at(net.edge_pieces(f), sf);
+            near = Some((d, h.cos() * (fy - y) - h.sin() * (fx - x) > 0.0));
+        }
+        near.map_or(true, |n| !n.1)
+    }
+
+    /// T-4024: one segment's ops: each piece with one more track on the segment's `left` (or right), and the stations
+    /// along it pinned to slots where a way would have two tracks there. Refused with the reason the segment cannot
+    /// take one.
+    fn segment_ops(&self, run: &[(u32, bool)], nodes: &[u32], left: bool) -> Result<Vec<Op>, Issue> {
+        let net = &self.w.net;
+        let rh = net.right_hand;
+        let (e0, n) = (run[0].0, net.edge_tracks[run[0].0 as usize] as usize);
+        if n >= MAX_TRACKS {
+            return Err(Issue::AddTrack { edge: e0, why: "Most" });
+        }
+        // a busway takes none; nor street tram track, whose more tracks would leave the street (doubling up laid its
+        // pair as off-street tram track, T-3166), a call not made yet
+        if net.edge_kind[e0 as usize].is_busway() || net.edge_kind[e0 as usize] == TrackKind::StreetTram {
+            return Err(Issue::AddTrack { edge: e0, why: "NoFit" });
+        }
+        let ring = nodes.first() == nodes.last();
+        let end = |m: u32| !ring && (m == nodes[0] || m == *nodes.last().unwrap());
+        let mut ops = vec![];
+        // per piece: the slot the new track takes, for the stations
+        let mut at_slot: Vec<(u32, usize)> = vec![];
+        for &(e, rev) in run {
+            let d = net.edge_data(e).ok_or(Issue::NoSuchEdge { edge: e })?;
+            // the segment's left is the piece's left (slot 0) where it runs a to b
+            let s = if left != rev { 0 } else { n };
+            let ways = net.slot_ways(e);
+            let beside = ways[if s == 0 { 0 } else { n - 1 }];
+            let both = WAY_AB | WAY_BA;
+            let mut all: Vec<u8> = ways.clone();
+            let new_way = if beside != both {
+                beside ^ both
+            } else if n == 1 {
+                // two-way single track made double: both take the running side's ways
+                all = vec![default_way(2, 1 - s.min(1), rh)];
+                default_way(2, s.min(1), rh)
+            } else {
+                // beside a two-way track, the other way from the first one-way track inward, else two-way too
+                let inward: Vec<u8> = if s == 0 { ways.clone() } else { ways.iter().rev().copied().collect() };
+                inward.iter().find(|&&w| w != both).map_or(both, |&w| w ^ both)
+            };
+            all.insert(s, new_way);
+            let key = (0..MAX_TRACKS as u8).find(|k| d.tracks.slot_of(*k).is_none()).unwrap_or(0);
+            let join = [end(d.a), end(d.b)].map(|loose| if loose { Join::Loose } else { Join::Auto });
+            let mut recs: Vec<TrackRec> = d.tracks.recs().iter().map(|r| TrackRec { join: r.join.map(|j| if j.side().is_some() && n == 1 { Join::Auto } else { j }), ..*r }).collect();
+            recs.insert(s, TrackRec { key, way: 0, partner: None, join });
+            for (r, &w) in recs.iter_mut().zip(&all) {
+                r.way = w;
+            }
+            let tracks = Tracks::from_recs(recs);
+            self.tight_for(e, n, kind_min_radius(d.kind))?;
+            at_slot.push((e, s));
+            ops.push(Op::Edge { id: e, data: Some(EdgeData { tracks, ..d }) });
+        }
+        // stations at the segment's nodes: a station by the node's axis where a way gets two tracks takes its
+        // platforms by slot (`check_node`); one by slot has its slots moved past the new track
+        for &m in nodes.iter().take(if ring { nodes.len() - 1 } else { nodes.len() }) {
+            if net.platform_len(m) == 0 {
+                continue;
+            }
+            let Some(sd) = net.station_data(m) else { continue };
+            // where the new track is across the node, looking along its axis
+            let p = &net.node_ports[m as usize];
+            let Some((k, &(_, s))) = (0..p.n as usize).find_map(|k| at_slot.iter().find(|x| x.0 == p.end[k] >> 1).map(|x| (k, x))) else { continue };
+            let as_is = (p.side[k] == 1) == (p.end[k] & 1 == 0);
+            let shift = (if as_is { s } else { n - s }) == 0;
+            let moved = |slot: u8| if shift { slot + 1 } else { slot };
+            let shares = ops.iter().any(|o| matches!(o, Op::Edge { id, data: Some(d) } if [d.a, d.b].contains(&m) && at_slot.iter().any(|x| x.0 == *id) && d.tracks.shares_a_way(rh)));
+            let at = if net.by_track(m) {
+                sd.at.map(|a| match a {
+                    Some(PlatformAt::Slot(s)) => Some(PlatformAt::Slot(moved(s))),
+                    a => a,
+                })
+            } else if shares {
+                // a one-platform station and a station where other track meets the segment stay by the axis
+                if sd.one != 0 || end(m) && p.n != 1 {
+                    return Err(Issue::StationWays { node: m });
+                }
+                self.axis_platform_slots(m).map(|s| s.map(moved).map(PlatformAt::Slot))
+            } else {
+                continue;
+            };
+            if at != sd.at {
+                ops.push(Op::Station { node: m, data: Some(StationData { at, ..sd }) });
+            }
+        }
+        Ok(ops)
+    }
+
+    /// T-4024: the slot (across node `m`, looking along its axis) of the track each of the station's two platforms
+    /// serves by the axis today (`stop_point`), None for a platform it does not have.
+    fn axis_platform_slots(&self, m: u32) -> [Option<u8>; 2] {
+        let net = &self.w.net;
+        let p = &net.node_ports[m as usize];
+        let mut out = [None; 2];
+        for k in 0..p.n as usize {
+            let c = p.end[k];
+            // trains arrive at the node there on tracks running toward its end `c & 1`
+            let inn = if c & 1 == 0 { WAY_BA } else { WAY_AB };
+            for t in net.piece_tracks(c >> 1) {
+                if net.track(t).way & inn == 0 {
+                    continue;
+                }
+                let Some(sp) = net.stop_point(m, p.side[k], t) else { continue };
+                let i = (sp.platform - 2 * m) as usize;
+                if i < 2 && out[i].is_none() {
+                    out[i] = net.axis_slot(m, t);
+                }
+            }
+        }
+        // a platform no arriving track stops at (a terminus's second, where trains arrive one way only) takes a
+        // track the other does not
+        let have = net.station_data(m).map_or(0, |d| d.one);
+        for i in 0..2 {
+            if out[i].is_none() && (have == 0 || have as usize == i + 1) && p.n > 0 {
+                let c = p.end[0];
+                out[i] = net.piece_tracks(c >> 1).filter_map(|t| net.axis_slot(m, t)).find(|s| out[1 - i] != Some(*s));
+            }
+        }
+        out
+    }
+
+    /// T-4024: refused (`AddTrack` "Tight") where a curve of piece `e` would be under `min_r` on the inside of the
+    /// outermost track once it has `n + 1` tracks (they lie about its centre line, `TRACK_PITCH_M` apart), and was not
+    /// with `n`.
+    fn tight_for(&self, e: u32, n: usize, min_r: f64) -> Result<(), Issue> {
+        let Some(d) = self.editable(e) else { return Ok(()) };
+        let f = self.w.net.fit(&vertices_of(&self.w.net, &d, &[]));
+        let (was, now) = ((n as f64 - 1.0) / 2.0 * TRACK_PITCH_M, n as f64 / 2.0 * TRACK_PITCH_M);
+        if f.radius.iter().any(|&r| r > 0.0 && r - was >= min_r - 1e-6 && r - now < min_r - 1e-6) {
+            return Err(Issue::AddTrack { edge: e, why: "Tight" });
+        }
+        Ok(())
+    }
+}
+
+/// T-4024: how far the bar's Add a track looks for other track beside a segment, m.
+const ROOM_REACH_M: f64 = 40.0;
+
+/// The smallest radius track of `kind` takes, m.
+fn kind_min_radius(kind: TrackKind) -> f64 {
+    kind.spec().min_radius
+}
+
+#[cfg(test)]
+impl TrackApi {
+    // ---- doubling up (T-708): Add a track replaced it in the game (T-4024); the tests build old quad with it
 
     /// Double up: an express pair beside double track, as blueprint, making it quad. One undoable
     /// edit. The rules are in docs/track-and-service.md 6.1 ("Doubling up").
@@ -41,7 +387,10 @@ impl TrackApi {
         self.last = None;
         cost
     }
+}
 
+#[wasm_bindgen]
+impl TrackApi {
     /// T-3949: the pieces in a bundle, as threes: edge, bundle id, slot. Read with every state, so no geometry: the
     /// track hover counts 4 tracks where another slot of the bundle has double track.
     pub fn edge_bundles(&self) -> Vec<u32> {
@@ -54,7 +403,10 @@ impl TrackApi {
             })
             .collect()
     }
+}
 
+#[cfg(test)]
+impl TrackApi {
     /// The double-up edit on the left of the piece's own direction, else on its right where the
     /// left is refused; the left's problems when both are.
     ///
@@ -222,7 +574,10 @@ impl TrackApi {
         }
         Ok((Op::Batch(ops), nn, ne))
     }
+}
 
+#[wasm_bindgen]
+impl TrackApi {
     // ---- crossovers (T-338)
 
     /// Place a crossover on edge `edge` near (x, y): both diagonals between it and the track
@@ -569,6 +924,7 @@ impl TrackApi {
 
 /// The kind of the express pair beside a piece of `kind` (T-3166): its own, except street tram
 /// track, whose pair is off-street tram track. A run covers pieces of one such kind.
+#[cfg(test)]
 fn pair_kind(kind: TrackKind) -> TrackKind {
     if kind == TrackKind::StreetTram { TrackKind::Tram } else { kind }
 }

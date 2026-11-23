@@ -17,21 +17,23 @@ export function compass(h: number): Bound {
 
 /** One track at the place: its piece, its slot there (from the left looking a to b; null on single track), the way it
  * runs on it (null: both ways), and where it lies across. */
-export interface PlaceTrack { edge: number; slot: 0 | 1 | null; dir: 0 | 1 | null; across: number }
+export interface PlaceTrack { edge: number; slot: number | null; dir: 0 | 1 | null; across: number }
 
-/** The way track `slot` of double track piece `e` runs: 0 a to b, 1 b to a, null both ways. Its own where the piece
- * runs ways of its own (T-4038, `TrackEdge.ways`); else with right-hand running the left one (slot 0) carries trains
- * b to a. */
-export function trackDir(e: TrackEdge, slot: 0 | 1): 0 | 1 | null {
+/** The way track `slot` of piece `e` (two or more tracks) runs: 0 a to b, 1 b to a, null both ways. Its own where the
+ * piece runs ways of its own (T-4038, `TrackEdge.ways`); else by the running side (`defaultWay`). */
+export function trackDir(e: TrackEdge, slot: number): 0 | 1 | null {
   const own = e.ways?.[slot];
-  if (own) return own === 1 ? 0 : own === 2 ? 1 : null;
-  return (slot === 0) === rightHand.peek() ? 1 : 0;
+  const way = own || defaultWay(slot, e.tracks);
+  return way === 1 ? 0 : way === 2 ? 1 : null;
 }
 
-/** T-4038: the way (`TrackApi::set_tracks_way`: 1 a to b, 2 b to a) track `slot` of double track piece `e` runs by the
- * running side. */
-export function defaultWay(slot: 0 | 1): 1 | 2 {
-  return (slot === 0) === rightHand.peek() ? 2 : 1;
+/** T-4038, T-4024: the way (`TrackApi::set_tracks_way`: 1 a to b, 2 b to a, 3 both) track `slot` of a piece of `n`
+ * tracks runs by the running side (the sim's `compile::default_way`): doubles side by side from the right, the right
+ * one of each carrying a to b with right-hand running, an odd leftmost track both ways. */
+export function defaultWay(slot: number, n = 2): 1 | 2 | 3 {
+  const s = n - 1 - slot;
+  if (s + 1 === n && n % 2 === 1) return 3;
+  return (s % 2 === 0) === rightHand.peek() ? 1 : 2;
 }
 
 /** Where trains on piece `e` running `dir` head, east or west unless the piece runs more north-south. */
@@ -62,8 +64,8 @@ export function placeTracks(w: WorldView, edges: readonly number[]): PlaceTrack[
     const lateral = ((r.dx * (m.y - r.y) - r.dy * (m.x - r.x)) / rl) * 111_320;
     const same = r.dx * m.dx + r.dy * m.dy >= 0;
     if (e.tracks === 1) out.push({ edge: e.id, slot: null, dir: e.oneWay ? (e.oneWay === 1 ? 0 : 1) : null, across: lateral });
-    // the piece's left track (slot 0) 2 m to its left looking a to b
-    else out.push({ edge: e.id, slot: 0, dir: trackDir(e, 0), across: lateral + (same ? 2 : -2) }, { edge: e.id, slot: 1, dir: trackDir(e, 1), across: lateral + (same ? -2 : 2) });
+    // slot s lies (n - 1) / 2 - s pitches (4 m) to the left of its line looking a to b (T-4024: any count)
+    else for (let s = 0; s < e.tracks; s++) out.push({ edge: e.id, slot: s, dir: trackDir(e, s), across: lateral + (same ? 1 : -1) * ((e.tracks - 1) / 2 - s) * 4 });
   }
   out.sort((p, q) => (leftUp ? q.across - p.across : p.across - q.across));
   return out;
@@ -72,4 +74,16 @@ export function placeTracks(w: WorldView, edges: readonly number[]): PlaceTrack[
 /** Whether `t` is a track picked: on a pick narrowed to tracks (`tracks`) one of them, else any track of a picked piece. */
 export function isPicked(t: PlaceTrack, tracks: readonly OneTrack[] | null, edges: readonly number[]): boolean {
   return tracks ? tracks.some((o) => o.edge === t.edge && o.slot === t.slot) : edges.includes(t.edge);
+}
+
+/** T-4024 (the sim's `cost::tracks_share`): what a piece's `n` tracks cost against double track: single track `single`
+ * (0.6); else each track half a double beside a track running the other way (a two-way track counts as the other
+ * way), `single` of one otherwise. `ways` are its own ways by slot (`TrackEdge.ways`), else the running side's. */
+export function tracksShare(n: number, ways: readonly number[] | undefined, single: number): number {
+  if (n < 2) return single;
+  const w = Array.from({ length: n }, (_, s) => ways?.[s] || defaultWay(s, n));
+  const other = (a: number, b: number) => (a | b) === 3;
+  let sum = 0;
+  for (let s = 0; s < n; s++) sum += (s > 0 && other(w[s - 1], w[s])) || (s + 1 < n && other(w[s], w[s + 1])) ? 0.5 : single;
+  return sum;
 }

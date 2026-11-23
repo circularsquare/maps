@@ -654,6 +654,30 @@ pub fn track_factor(tracks: u8, kind: TrackKind) -> f64 {
     if tracks == 1 { SINGLE_TRACK_COST * kind.spec().upkeep } else { kind.spec().upkeep }
 }
 
+/// T-4024 (03-tools "Price"): a piece's tracks against double track, from each slot's way (`WAY_*`, slot order):
+/// single track 0.6; else each track half a double beside a track running the other way (a two-way track counts as
+/// the other way), 0.6 of one otherwise. So double 1.0, three side by side 1.5, A B A B 2.0, A A B B 2.2.
+pub fn tracks_share(ways: &[u8]) -> f64 {
+    use super::compile::{WAY_AB, WAY_BA};
+    if ways.len() < 2 {
+        return SINGLE_TRACK_COST;
+    }
+    let other = |a: u8, b: u8| a | b == WAY_AB | WAY_BA;
+    (0..ways.len()).map(|s| if (s > 0 && other(ways[s - 1], ways[s])) || ways.get(s + 1).is_some_and(|&b| other(ways[s], b)) { 0.5 } else { SINGLE_TRACK_COST }).sum()
+}
+
+/// What `track_factor` gives a piece whose tracks cost `share` of double track (`tracks_share`).
+pub fn share_factor(share: f64, kind: TrackKind) -> f64 {
+    share * kind.spec().upkeep
+}
+
+/// `track_cost_t` for a piece whose tracks cost `share` of double track (`tracks_share`).
+pub fn track_cost_s(len: f64, vert: &[[f64; 2]], water: &[[f64; 2]], terrain: &[[f64; 3]], share: f64, kind: TrackKind) -> f64 {
+    let mut c = 0.0;
+    track_cost_parts_s(len, vert, water, terrain, share, kind, |_, _, _, _, _, cost| c += cost);
+    c
+}
+
 /// What the preview's multiplier is measured against: single track's 0.6, and the kind's own price scale
 /// (high speed's 1.5), so the multiplier is the level's figure from the kind's table.
 pub fn price_scale(tracks: u8, kind: TrackKind) -> f64 {
@@ -667,7 +691,13 @@ pub fn track_cost_parts(len: f64, vert: &[[f64; 2]], water: &[[f64; 2]], tracks:
 
 /// Visit each priced interval: charged level, water, ramp, terrain class, metres, US$M.
 /// Shared by the price and its explanation, including the dearer end of a ramp (terrain counted).
-pub fn track_cost_parts_t(len: f64, vert: &[[f64; 2]], water: &[[f64; 2]], terrain: &[[f64; 3]], tracks: u8, kind: TrackKind, mut part: impl FnMut(i8, bool, bool, u8, f64, f64)) {
+pub fn track_cost_parts_t(len: f64, vert: &[[f64; 2]], water: &[[f64; 2]], terrain: &[[f64; 3]], tracks: u8, kind: TrackKind, part: impl FnMut(i8, bool, bool, u8, f64, f64)) {
+    // T-3352: single track is 0.6x its kind's price
+    track_cost_parts_s(len, vert, water, terrain, if tracks == 1 { SINGLE_TRACK_COST } else { 1.0 }, kind, part)
+}
+
+/// `track_cost_parts_t` for a piece whose tracks cost `share` of double track (`tracks_share`).
+pub fn track_cost_parts_s(len: f64, vert: &[[f64; 2]], water: &[[f64; 2]], terrain: &[[f64; 3]], share: f64, kind: TrackKind, mut part: impl FnMut(i8, bool, bool, u8, f64, f64)) {
     let mut cuts: Vec<f64> = Vec::with_capacity(vert.len() + 2 * water.len() + 2 * terrain.len() + 2);
     cuts.push(0.0);
     cuts.push(len);
@@ -682,9 +712,8 @@ pub fn track_cost_parts_t(len: f64, vert: &[[f64; 2]], water: &[[f64; 2]], terra
     }
     cuts.sort_by(|a, b| a.total_cmp(b));
     cuts.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
-    // T-3352: single track is 0.6x its kind's price
     let spec = kind.spec();
-    let track_f = if tracks == 1 { SINGLE_TRACK_COST } else { 1.0 };
+    let track_f = share;
     for w in cuts.windows(2) {
         let (u, v) = (w[0].max(0.0), w[1].min(len));
         if v <= u {
@@ -750,6 +779,18 @@ pub fn crossing_cost(level: i8, wet: bool) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// T-4024: 03-tools' per-track figures, single and double exactly as before.
+    #[test]
+    fn t4024_tracks_share_by_the_per_track_rule() {
+        use super::super::compile::{WAY_AB as A, WAY_BA as B};
+        let both = A | B;
+        for (ways, want) in [(&[A][..], 0.6), (&[B, A], 1.0), (&[A, A], 1.2), (&[A, B, A], 1.5), (&[both, B, A], 1.5), (&[A, B, A, B], 2.0), (&[A, A, B, B], 2.2), (&[A, B, B, A], 2.0), (&[A, B, A, B, A, B], 3.0)] {
+            assert!((tracks_share(ways) - want).abs() < 1e-12, "{ways:?}: {}", tracks_share(ways));
+        }
+        assert_eq!(tracks_share(&[B, A]), 1.0);
+        assert_eq!(tracks_share(&[A]), SINGLE_TRACK_COST);
+    }
 
     #[test]
     fn transformed_water_union_keeps_cell_edges_and_uncovered_land() {

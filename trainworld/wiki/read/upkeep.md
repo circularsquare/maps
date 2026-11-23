@@ -13,7 +13,7 @@ A km of double track costs this much a game day:
 
 A piece's upkeep is its length, times the rate of the dearest structure on it, times the track kind's factor, scaled to game money.
 
-A piece of track pays the dearest thing it touches, so a ramp down into a tunnel makes the whole piece a tunnel. High-speed track is 1.5 times that. Four tracks pay twice.
+A piece of track pays the dearest thing it touches, so a ramp down into a tunnel makes the whole piece a tunnel. High-speed track is 1.5 times that. Track pays by its tracks: each pays half of double track where a track beside it runs the other way (or both ways), and 0.6 of it otherwise, so four tracks side by side pay twice what double track does.
 
 A station costs $50k a day at ground level or above, and $200k underground. A station with a platform on one track only (a one way station, or a stop on single track without a passing loop) pays 60% of that. Junctions and flyovers cost nothing on top.
 

@@ -102,14 +102,14 @@ export type EditOp =
   | { op: "addPort"; x: number; y: number; bx: number; by: number; name: string }
   /** a crossover on track `edge` near x, y and the track running beside it (T-338) */
   | { op: "crossover"; edge: EdgeId; x: number; y: number }
-  /** an express pair beside double track `edge` and the run it is on, as blueprint (T-708) */
-  | { op: "doubleUp"; edge: EdgeId }
+  /** T-4024: one more track on each segment of the picked pieces, on `side` of the first (1 left, -1 right looking a to b, 0 the side with more room); loose at the segments' ends; on constructed track paid at once */
+  | { op: "addTrack"; edges: EdgeId[]; side: -1 | 0 | 1 }
   /** single track run one way (`dir` 1 a to b, 2 b to a) or both (0), the lines that ran against it taking another way in the same edit (T-3094); refused with "OneWayNoWay:<line>" */
   | { op: "oneWay"; edge: EdgeId; dir: 0 | 1 | 2 | 3 }
   | { op: "oneWays"; edges: EdgeId[]; dirs: (0 | 1 | 2 | 3)[] }
   /** T-3956, T-3957: the track in slot `slots[k]` (from the left looking a to b) of each double track piece removed in
    * one edit; each piece is single track after, its lines rerouted, refused as "oneWay" is */
-  | { op: "deleteTracks"; edges: EdgeId[]; slots: (0 | 1)[] }
+  | { op: "deleteTracks"; edges: EdgeId[]; slots: number[] }
   /** T-4038: track `slots[k]` of piece `edges[k]` run `ways[k]` (1 a to b, 2 b to a, 3 both, 0 its default), spread
    * to the junctions as "oneWays" is, refused as it is */
   | { op: "trackWays"; edges: EdgeId[]; slots: number[]; ways: (0 | 1 | 2 | 3)[] }
@@ -438,7 +438,7 @@ export type ToClock =
   /** inspector queries (T-031), answered with "answer": a junction's moves
    * (`TrackApi.junction_info`), where a line waits at a demand level (`line_delays`), a blueprint
    * stretch's PIs with their curves (`edge_pis`, T-064), a flyover's price (`[US$M]`, T-080), or
-   * what doubling up a track adds to the blueprint (`[US$M]`, or `[-1, ...]` and the refusal's
+   * what adding a track adds to the blueprint (`[US$M]`, or `[-1, ...]` and the refusal's
    * kinds as character codes, joined by newlines; T-708), or what removing pieces does to lines
    * (`removal_lines`, T-859), the blueprint's quote rows (`blueprint_cost_items`, seven numbers a
    * row, US$M), its pieces' prices (`blueprint_piece_costs`, five a row, T-2269) or a planned line's `[build, trains]` in US$M (T-1171: priced only when a panel asks),
@@ -446,7 +446,7 @@ export type ToClock =
   | {
       kind: "query";
       seq: number;
-      q: { what: "insertStop"; line: number; station: number } | { what: "stopTiers"; line: number } | { what: "stopGap"; line: number; station: number } | { what: "passedStations"; line: number } | { what: "junction"; node: number } | { what: "lineDelays"; line: number; level: number; period?: number } | { what: "lineWaits"; line: number; level: number; period?: number } | { what: "passingSpots"; line: number } | { what: "lineHeld"; line: number; rows?: boolean } | { what: "lineMarks"; line: number } | { what: "lineProfile"; line: number } |{ what: "lineRelated"; line: number } | { what: "lineTrips"; line: number; t0: number; t1: number } | { what: "stationDeps"; line: number; node: number; t0: number; t1: number } | { what: "edgePis"; edge: number } | { what: "flyover"; node: number } | { what: "upgradeCost"; node: number } | { what: "tracksCost"; node: number } | { what: "stationPicture"; node: number } | { what: "upgradeCosts"; nodes: number[]; bit: number } |{ what: "platformCost"; nodes: number[]; platform: number } | { what: "doubleUp"; edge: number } | { what: "oneWays"; edges: number[]; dirs: number[] } | { what: "oneWayReach"; edges: number[] } | { what: "trackWays"; edges: number[]; slots: number[]; ways: number[] } | { what: "trackWayReach"; edges: number[]; slots: number[] } | { what: "traceTrack"; edge: number; slot: number } | { what: "lineAccount"; line: number; day: number } | { what: "linePeriods"; line: number; day: number } | { what: "linesPeriods"; lines: number[]; day: number } |{ what: "today" } | { what: "removal"; edges: number[]; stations: number[] } | { what: "busQuote"; line: number; route: number[] } | { what: "rebuildQuote"; edges: number[]; stations: number[]; level: number | null; kind: number; tracks: number } | { what: "blueprintQuote" } | { what: "blueprintPieces" } | { what: "lineCost"; line: number } | { what: "buildingQuote"; id: number | null; corners: number[] } | { what: "linePairs"; line: number };
+      q: { what: "insertStop"; line: number; station: number } | { what: "stopTiers"; line: number } | { what: "stopGap"; line: number; station: number } | { what: "passedStations"; line: number } | { what: "junction"; node: number } | { what: "lineDelays"; line: number; level: number; period?: number } | { what: "lineWaits"; line: number; level: number; period?: number } | { what: "passingSpots"; line: number } | { what: "lineHeld"; line: number; rows?: boolean } | { what: "lineMarks"; line: number } | { what: "lineProfile"; line: number } |{ what: "lineRelated"; line: number } | { what: "lineTrips"; line: number; t0: number; t1: number } | { what: "stationDeps"; line: number; node: number; t0: number; t1: number } | { what: "edgePis"; edge: number } | { what: "flyover"; node: number } | { what: "upgradeCost"; node: number } | { what: "tracksCost"; node: number } | { what: "stationPicture"; node: number } | { what: "upgradeCosts"; nodes: number[]; bit: number } |{ what: "platformCost"; nodes: number[]; platform: number } | { what: "addTrack"; edges: number[]; side: number } | { what: "oneWays"; edges: number[]; dirs: number[] } | { what: "oneWayReach"; edges: number[] } | { what: "trackWays"; edges: number[]; slots: number[]; ways: number[] } | { what: "trackWayReach"; edges: number[]; slots: number[] } | { what: "traceTrack"; edge: number; slot: number } | { what: "lineAccount"; line: number; day: number } | { what: "linePeriods"; line: number; day: number } | { what: "linesPeriods"; lines: number[]; day: number } |{ what: "today" } | { what: "removal"; edges: number[]; stations: number[] } | { what: "busQuote"; line: number; route: number[] } | { what: "rebuildQuote"; edges: number[]; stations: number[]; level: number | null; kind: number; tracks: number } | { what: "blueprintQuote" } | { what: "blueprintPieces" } | { what: "lineCost"; line: number } | { what: "buildingQuote"; id: number | null; corners: number[] } | { what: "linePairs"; line: number };
     };
 
 /** T-531: each region's today and this hour, as the "cash" message carries them. */

@@ -114,7 +114,7 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   4 tracks is two double tracks' price (2x the cost and upkeep shown). Single goes with every type, High speed and Tram too [T-3352]
   (0.6x of the type's price); 4 tracks can be high speed [T-3126]; picking single clears 4. 4 tracks of tram is off-street tram track, so
   picking it turns Snap to streets off, and turning that on picks Double again. A browser remembers the
-  count picked (`build.tracks`). The selection bar's 4 tracks adds a double beside a run.
+  count picked (`build.tracks`). The selection bar has Single and Double, and **Add a track** in place of More (T-4024).
   Then the **keep placing** switch, the **snap switch** ("Snap to real world network") [T-727]:
   while it is on and the track tool is in hand, the real network is drawn at full strength
   ([ui-map.md](ui-map.md) "Real network"); what it does to drawing is [below](#snapping-to-the-real-network);
@@ -905,14 +905,13 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   (its key too) becomes the track tool's as well, as if picked in the track bar (High speed with its top design
   speed, Regular with the speed before it), so the next track placed is laid the same way [T-2474]; a level
   no picked piece could take leaves the tool as it was. Then Disable and Enable as buttons with icon and word (one key, E, enables when any picked piece is off and
-  disables when all are on, T-2338; Enable's hover names it, and Disable's while all are on), each greyed when it would change nothing. For either kind, the track count's
-  third button, **4 tracks**, beside Single and Double [T-1680, T-3950; `fourPieces`, `fourPicked`]: one
-  `TrackApi::double_up` for each run of picked double track (pieces joined where only two meet),
-  one undoable edit a run, so it covers each run whole, junction to junction, even where only part
-  is picked, at once on built track too (the new double is blueprint); the pick then holds the new tracks. Its
-  hover gives the summed price and the runs' count, or the first refusal, greyed when none can. It is on while the
-  pick is 4 tracks (every picked double with the double beside it), and then Single and Double are greyed until
-  fewer tracks come (stage 6a); then Remove (key Delete or Backspace) and Clear. E acts on the pick with the Select tool only, so
+  disables when all are on, T-2338; Enable's hover names it, and Disable's while all are on), each greyed when it would change nothing. For either kind, Single and Double, greyed on a pick
+  holding more (stage 6a), then **Add a track** [T-4024; `addTrackPieces`, `addTrackPicked`, `useAddTrack`]: one
+  `TrackApi::add_track` for the whole pick, one undoable edit, each picked piece's segment whole, junction to
+  junction (track-and-service.md "Add a track"), blueprint at once and paid at once on built track. Its hover:
+  "Add a track for {price} (blueprint)" or "on # segments", "Each segment goes to the next junction or track end",
+  and "Some cannot: {why}"; greyed with the reason when none can. With the whole place picked the track picture has
+  a + above and below, adding the track on that side (hover: the price line). Then Remove (key Delete or Backspace) and Clear. E acts on the pick with the Select tool only, so
   while plain selecting Disable's and Enable's hovers name no key [T-2397]; Delete and Esc act in both [T-3746]. The Build tab shows only "N disabled" while any blueprint is disabled, whatever the tool,
   and beside the blueprint total, in small muted type, what the disabled pieces would cost ("$1.54B
   disabled"; hover: the pieces and the exact sum, left out of the total, then "Double click to enable

@@ -604,7 +604,7 @@ impl Network {
         if self.edge_crossover[i] {
             cost::crossover_cost(self.node_level[self.edge_a[i] as usize], !wet.is_empty(), self.edge_kind[i])
         } else {
-            cost::track_cost_t(self.edge_len[i], vert, wet, terrain, self.edge_tracks[i], self.edge_kind[i]) + roads::charge(vert, cross).1
+            cost::track_cost_s(self.edge_len[i], vert, wet, terrain, self.edge_share(i as u32), self.edge_kind[i]) + roads::charge(vert, cross).1
         }
     }
 }

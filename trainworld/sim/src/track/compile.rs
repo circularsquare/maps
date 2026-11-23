@@ -192,6 +192,13 @@ impl Network {
         recs.iter().enumerate().map(|(s, r)| if r.way != 0 { r.way } else { default_way(n, s, self.right_hand) }).collect()
     }
 
+    /// T-4024: what piece `e`'s tracks cost against double track (`cost::tracks_share`), from its records alone, so
+    /// a price never waits on the compile.
+    pub fn edge_share(&self, e: u32) -> f64 {
+        let recs = &self.edge_recs[e as usize];
+        if recs.n() < 2 { super::cost::tracks_share(&[0]) } else { super::cost::tracks_share(&recs.ways(self.right_hand)) }
+    }
+
     /// Whether piece `e` is drawn track by track, each line and train on the track its path names (T-4034): more than
     /// two tracks, or (T-4038) two running ways of their own. Other pieces draw as one stroke, trains keeping to their
     /// side.

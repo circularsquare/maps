@@ -4,7 +4,7 @@
 // pieces in the track model (`off`, saved with the game) and Construct and the quote skip what is off.
 
 import { computed, effect, signal } from "@preact/signals";
-import { bigDistance, distance, levelLabel } from "./format";
+import { bigDistance, distance, levelLabel, money } from "./format";
 import { describeIssues } from "./issues";
 import { heightRunLength, noteHeight } from "./deleteHint";
 import { setOneWays, setTrackWays } from "./oneWay";
@@ -92,7 +92,7 @@ export const pickedTrack = (p: BpPicked): OneTrack | null => pickedTracks(p)?.[0
 
 /** T-3957: the pick made the track `one` traced out to the junctions both ways (the sim's `trace_track`), one track of
  * each piece; on single track (`slot` null) the pieces themselves. One kind kept, as every pick. */
-export async function traceTrack(one: { edge: number; slot: 0 | 1 | null }, add: boolean) {
+export async function traceTrack(one: { edge: number; slot: number | null }, add: boolean) {
   const d = await queryClock({ what: "traceTrack", edge: one.edge, slot: one.slot ?? 0 });
   if (!d || !d.length) return;
   const edges: number[] = [], tracks: OneTrack[] = [];
@@ -216,57 +216,27 @@ export function pathTo(p: BpPicked, edge: number): number[] {
   return out;
 }
 
-/** T-1680, T-3950: one picked piece of double track for each run the Select bar's 4 tracks would cover
- * (`TrackApi::double_up` stops at junctions, track ends, single track, crossovers and a change of rail, high-speed or
- * tram track, T-3166); none of a pick's pieces it holds as 4 tracks already. */
-export function fourPieces(p: BpPicked): number[] {
-  const w = world.peek();
-  if (!w) return [];
-  const paired = pairedIn(w, p.edges);
-  const picked = new Set(p.edges.filter((e) => !paired.has(e)));
-  const ok = (e: TrackEdge) => e.tracks === 2 && !e.crossover && e.kind !== 4; // (T-3378: a busway never doubles up)
-  const family = (e: TrackEdge) => (e.hsr ? 1 : e.kind === 4 ? 3 : e.kind ? 2 : 0);
-  const adj = adjacency(w.edges);
-  const seen = new Set<number>(), out: number[] = [];
-  for (const e0 of w.edges) {
-    if (!picked.has(e0.id) || !ok(e0) || seen.has(e0.id)) continue;
-    out.push(e0.id);
-    const stack = [e0];
-    seen.add(e0.id);
-    while (stack.length) {
-      const e = stack.pop()!;
-      for (const n of [e.a, e.b]) {
-        const at = adj.get(n) ?? [];
-        const o = at.length === 2 ? at.find((x) => x !== e) : undefined;
-        if (o && picked.has(o.id) && ok(o) && family(o) === family(e) && !seen.has(o.id)) seen.add(o.id), stack.push(o);
-      }
-    }
-  }
-  return out;
+/** T-4024: the picked pieces Add a track works on: track that is no crossover's diagonal and no busway (T-3378). The
+ * sim takes each one's segment out to the junctions. */
+export function addTrackPieces(p: BpPicked): number[] {
+  const rows = new Map(world.peek()?.edges.map((e) => [e.id, e]));
+  return p.edges.filter((id) => { const e = rows.get(id); return !!e && e.kind !== 4; });
 }
 
-/** T-1680, T-3950: every run of the pick's double track made 4 tracks (the sim's double up: a double beside it, as
- * blueprint), one undoable edit a run; a run whose piece went in an earlier run's edit (split by a station's
- * crossover) is skipped. The pick then holds the new tracks too, so it reads as 4 tracks (one kind kept: on built
- * track that is the new blueprint). */
-export async function fourPicked(pieces: number[]) {
-  let done = 0, why = "";
-  const before = new Set(world.peek()?.edges.map((e) => e.id));
-  for (const edge of pieces) {
-    if (!world.peek()?.edges.some((e) => e.id === edge)) continue;
-    const a = await edit({ op: "doubleUp", edge }, true);
-    if (a.ok) done++;
-    else why ||= describeIssues(a.issues);
-  }
-  if (!done) say(why || t("blueprintPick.fourNone"), true);
-  else if (done < pieces.length) say(t("blueprintPick.fourSome", { done, total: pieces.length, why }).trim());
-  const w = world.peek(), p = bpPicked.peek();
-  if (!done || !w) return;
-  const bundles = new Set(w.edges.filter((e) => p.edges.includes(e.id) && e.bundle).map((e) => e.bundle));
-  const added = w.edges.filter((e) => !before.has(e.id) && e.bundle && bundles.has(e.bundle)).map((e) => e.id);
-  if (!added.length) return;
-  bpPicked.value = unionPicked({ edges: p.edges, stations: p.stations }, { edges: added, stations: [] });
-  if (tool.peek() === "select") selectPicked();
+/** T-4024: Add a track on every segment of `pieces`, on `side` of the first (1 left, -1 right looking a to b, 0 the
+ * side with more room), one undoable edit. `preview` is the preview's answer, whose counts and reason the notice
+ * says; on constructed track, which is paid at once and cannot be undone, a yes first. The pick keeps its pieces,
+ * which now hold the new track too. */
+export async function addTrackPicked(pieces: number[], side: -1 | 0 | 1, preview: { done: number; total: number; why: string; paid: boolean; price: number } | null) {
+  const go = async () => {
+    ask.value = null;
+    const a = await edit({ op: "addTrack", edges: pieces, side }, true);
+    if (!a.ok) return say(describeIssues(a.issues) || t("blueprintPick.addNone"), true);
+    if (preview && preview.done < preview.total) say(t("blueprintPick.addSome", { done: preview.done, total: preview.total, why: preview.why }).trim());
+    if (tool.peek() === "select") selectPicked();
+  };
+  if (!preview?.paid) return go();
+  ask.value = { text: t("blueprintPick.addPaid", { price: money(preview.price * 1e6) }), yes: t("blueprint.addTrack"), no: t("blueprintPick.addCancel"), run: () => void go() };
 }
 
 /** T-3101: the picked single-track pieces (no crossover), the ones the track panel's one-way switch applies to. */
@@ -304,7 +274,8 @@ function trackWays(tracks: readonly OneTrack[]) {
 export function oneWayTracks(tracks: readonly OneTrack[]) {
   const ts = trackWays(tracks);
   if (ts.every((x) => x.dir !== null)) return setTrackWays(ts.map((x) => ({ ...x.o, way: 3 })), false, true);
-  return setTrackWays(ts.filter((x) => x.dir === null).map((x) => ({ ...x.o, way: defaultWay(x.o.slot) })));
+  const n = (edge: number) => world.peek()?.edges.find((e) => e.id === edge)?.tracks;
+  return setTrackWays(ts.filter((x) => x.dir === null).map((x) => ({ ...x.o, way: defaultWay(x.o.slot, n(x.o.edge)) })));
 }
 
 /** T-4038: Reverse for picked tracks of double track that run one way, each turned around. */
@@ -322,7 +293,7 @@ export function tracksOneWay(tracks: readonly OneTrack[]): { all: boolean; some:
  * elevation all of it is on (null when mixed or ramped). */
 export const pickedState = computed(() => {
   const w = world.value, p = bpPicked.value;
-  if (!w) return { edges: 0, stations: 0, off: 0, on: 0, built: false, lengthM: 0, level: null as Level | null, hsr: 0, regular: 0, tram: 0, ones: 0, twos: 0, fours: 0, places: 0, placeM: 0 };
+  if (!w) return { edges: 0, stations: 0, off: 0, on: 0, built: false, lengthM: 0, level: null as Level | null, hsr: 0, regular: 0, tram: 0, ones: 0, twos: 0, fours: 0, many: 0, places: 0, placeM: 0 };
   const edges = new Map(w.edges.map((e) => [e.id, e]));
   // T-3950: the doubles picked with a picked double of another slot of their bundle, held as 4 tracks
   const paired = pairedIn(w, p.edges), fours = paired.size;
@@ -344,7 +315,7 @@ export const pickedState = computed(() => {
     placeM += m;
   }
   const stations = stationsByNum(w);
-  let off = 0, on = 0, lengthM = 0, hsr = 0, regular = 0, tram = 0, ones = 0, twos = 0;
+  let off = 0, on = 0, lengthM = 0, hsr = 0, regular = 0, tram = 0, ones = 0, twos = 0, many = 0;
   let level: Level | null | undefined;
   for (const id of p.edges) {
     const e = edges.get(id);
@@ -356,9 +327,10 @@ export const pickedState = computed(() => {
     if (canBeHsr(e)) e.hsr ? hsr++ : regular++;
     else if (e.kind && e.kind !== 4 && !e.crossover) tram++; // T-3378: a busway is never retyped
     if (!e.crossover) e.tracks === 1 ? ones++ : twos++;
+    if (!e.crossover && e.tracks > 2) many++; // T-4024: pieces of three or more tracks
   }
   for (const id of p.stations) (stations.get(id)?.off ? off++ : on++);
-  return { edges: p.edges.length, stations: p.stations.length, off, on, built: !!p.built, lengthM, level: level ?? null, hsr, regular, tram, ones, twos, fours, places, placeM };
+  return { edges: p.edges.length, stations: p.stations.length, off, on, built: !!p.built, lengthM, level: level ?? null, hsr, regular, tram, ones, twos, fours, many, places, placeM };
 });
 
 /** T-1898: track that can be high-speed or regular (`TrackApi::set_edges_kind`, and T-3059's rebuild for built track): double, no crossover.

@@ -58,7 +58,6 @@ function questions(): [string, string][] {
   list.push(
     [t("help.qRebuild"), t("help.aRebuild", { touch, tool: m(selectName), key: m(selectKey), rebuild: m(t("blueprint.rebuild")) })],
     [t("help.qEditTrack"), t("help.aEditTrack", { touch, del: m(deleteName), delKey: m(deleteKey), tool: m(selectName), key: m(selectKey), rebuild: m(t("blueprint.rebuild")), remove: m(t("blueprint.remove")) })],
-    [t("help.qFourTracks"), t("help.aFourTracks")],
     // T-3527: "Recalculate trips while paused" is on by default, so pausing alone still works trips out after each edit
     [t("help.qRecalc"), t("help.aRecalc", { setting: m(t("settingsTab.recalcWhilePaused")) })],
     [t("help.qTripMode"), t("help.aTripMode", { touch, homes: m(t("demandSelector.homes")), destinations: m(t("demandSelector.destinations")), total: m(t("demandSelector.total")) })],

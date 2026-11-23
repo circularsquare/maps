@@ -1,23 +1,54 @@
 // T-3956: the selection bar's track picture (notes/T-3444-design/03-tools.md "The second click"): one short stroke per
 // track of the place picked, red where trains head east (north on north-south track), blue the other way, grey both
 // ways, the picked ones bold. A click on a stroke picks that one track; on the one picked, the whole place again.
+// T-4024: with the whole place picked, a + above and below adds a track on that side (Add a track).
 
 import { t } from "../i18n";
-import { bpPicked, onlyOneKind, pickedTracks, pickPlace, selectPicked } from "../game/blueprintPick";
+import { addTrackPicked, bpPicked, onlyOneKind, pickedTracks, pickPlace, selectPicked } from "../game/blueprintPick";
 import { boundOf, isPicked, placeTracks, type PlaceTrack } from "../game/oneTrack";
+import type { TrackEdge } from "../game/types";
 import { tool } from "../game/ui";
 import { world } from "../game/world";
+import { describeIssues } from "../game/issues";
+import { money } from "../game/format";
+import { useLatestAnswer } from "./useClockQuery";
+import { queryClock } from "../workers/clockClient";
 
-const W = 36, STEP = 8, PAD = 4;
+const W = 36, STEP = 8, PAD = 4, PLUS = 10;
+
+/** T-4024: Add a track's preview for the pick's pieces on `side` (1 left, -1 right of the first, 0 the roomier side):
+ * whether it can, its hover (the price and the segments, or why not; null while asked for) and the counts its notice
+ * says. */
+export function useAddTrack(pieces: number[], side: -1 | 0 | 1): { tip: string | null; ok: boolean; ask: { done: number; total: number; why: string; paid: boolean; price: number } | null } {
+  const w = world.value;
+  const key = pieces.join(",");
+  const answer = useLatestAnswer(pieces.length ? async () => {
+    const d = await queryClock({ what: "addTrack", edges: pieces, side });
+    if (!d) return null;
+    const why = d.length > 4 ? describeIssues(String.fromCharCode(...d.subarray(4)).split("\n").filter(Boolean)) : "";
+    return { price: d[0], done: d[1], total: d[2], paid: d[3] > 0, why };
+  } : null, [key, side, w?.version]);
+  if (!pieces.length || !answer) return { tip: null, ok: false, ask: null };
+  const ok = answer.price >= 0 && answer.done > 0;
+  const tip = ok
+    ? [t("blueprint.addTrackFor", { segments: answer.done, price: money(answer.price * 1e6), paid: answer.paid }), ...(side === 0 ? [t("blueprint.addTrackSegments")] : []), ...(answer.why ? [t("blueprint.addTrackSome", { why: answer.why })] : [])].join("\n")
+    : [t("blueprint.addTrack"), answer.why || t("blueprintPick.addNone")].join("\n");
+  return { tip, ok, ask: { done: answer.done, total: answer.total, why: answer.why, paid: answer.paid, price: answer.price } };
+}
 
 export function TrackPicture() {
   const p = bpPicked.value, w = world.value;
-  const place = pickPlace(p);
-  if (!w || !place) return null;
-  const tracks = placeTracks(w, place);
-  if (tracks.length < 2) return null;
+  const place = w ? pickPlace(p) : null;
+  const tracks = w && place ? placeTracks(w, place) : [];
   const picked = pickedTracks(p);
-  const row = (id: number) => w.edges.find((e) => e.id === id)!;
+  const row = (id: number) => w!.edges.find((e) => e.id === id)!;
+  // the top of the picture is a piece's left looking a to b where it heads east or north (`placeTracks`)
+  const leftUp = (e: TrackEdge) => { const b = boundOf(w!, e, 0); return b === "east" || b === "north"; };
+  const whole = tracks.length >= 2 && !picked && tracks.every((x) => !row(x.edge).crossover && row(x.edge).kind !== 4);
+  const top = whole ? row(tracks[0].edge) : null, bottom = whole ? row(tracks[tracks.length - 1].edge) : null;
+  const up = useAddTrack(top ? [top.id] : [], top && leftUp(top) ? 1 : -1);
+  const down = useAddTrack(bottom ? [bottom.id] : [], bottom && leftUp(bottom) ? -1 : 1);
+  if (!w || !place || tracks.length < 2) return null;
   const colour = (tr: PlaceTrack) => {
     if (tr.dir === null) return "var(--none-grey)";
     const b = boundOf(w, row(tr.edge), tr.dir);
@@ -30,8 +61,15 @@ export function TrackPicture() {
     if (tool.peek() === "select") selectPicked();
   };
   const h = PAD * 2 + STEP * (tracks.length - 1);
+  const plus = (a: ReturnType<typeof useAddTrack>, e: TrackEdge, side: -1 | 1) => (
+    <button class="btn icon tp-add" aria-label={t("trackPicture.addSide")} data-tip={a.tip ?? undefined} disabled={!a.ok}
+      onClick={() => void addTrackPicked([e.id], side, a.ask)}>
+      <svg width={PLUS} height={PLUS} viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5v7M1.5 5h7" /></svg>
+    </button>
+  );
   return (
-    <span class="track-picture" role="group" aria-label={t("trackPicture.label")}>
+    <span class={"track-picture" + (whole ? " with-add" : "")} role="group" aria-label={t("trackPicture.label")}>
+      {top && plus(up, top, leftUp(top) ? 1 : -1)}
       <svg width={W} height={h} viewBox={`0 0 ${W} ${h}`}>
         {tracks.map((tr, i) => {
           const y = PAD + STEP * i, on = isPicked(tr, picked, p.edges);
@@ -43,6 +81,7 @@ export function TrackPicture() {
           );
         })}
       </svg>
+      {bottom && plus(down, bottom, leftUp(bottom) ? -1 : 1)}
     </span>
   );
 }

@@ -149,7 +149,7 @@ function makeModel(seed) {
     constructLine: (m) => api.construct_line(pick(m.lines).id),
     constructAll: () => (rnd() < 0.15 ? api.construct_all() : -1),
     blueprintOff: (m) => { const es = m.edges.filter((e) => !e.built); return es.length ? api.set_blueprint_off(Uint32Array.from([pick(es).id]), new Uint32Array(), rnd() < 0.5) : -1; },
-    doubleUp: (m) => api.double_up(pick(m.edges).id),
+    addTrack: (m) => api.add_track(new Uint32Array([pick(m.edges).id]), 0),
     deleteEdge: (m) => api.delete_edge(pick(m.edges.filter((e) => !e.built).concat(m.edges.slice(0, 1))).id),
     flying: (m) => api.set_flying(pick(m.nodes).id, rnd() < 0.5),
     moveNode: (m) => { const n = pick(m.nodes.filter((x) => x.builtPorts === 0).concat(m.nodes.slice(0, 1))); return api.move_node(n.id, n.x + (rnd() - 0.5) * 120, n.y + (rnd() - 0.5) * 120); },
@@ -165,7 +165,7 @@ function makeModel(seed) {
   return { api, model, water, edit: (kind) => ops[kind](model()) };
 }
 
-const kinds = ['routeFree', 'routeFromNode', 'stationAtNode', 'stationOnEdge', 'removeStation', 'rename', 'setStops', 'addLine', 'copyLine', 'removeLine', 'trains', 'headway', 'lineFast', 'lineCars', 'lineLook', 'construct', 'constructLine', 'constructAll', 'blueprintOff', 'doubleUp', 'deleteEdge', 'flying', 'moveNode', 'link', 'upgrade', 'undo', 'redo', 'preview', 'busLine', 'busRoute', 'fleet'];
+const kinds = ['routeFree', 'routeFromNode', 'stationAtNode', 'stationOnEdge', 'removeStation', 'rename', 'setStops', 'addLine', 'copyLine', 'removeLine', 'trains', 'headway', 'lineFast', 'lineCars', 'lineLook', 'construct', 'constructLine', 'constructAll', 'blueprintOff', 'addTrack', 'deleteEdge', 'flying', 'moveNode', 'link', 'upgrade', 'undo', 'redo', 'preview', 'busLine', 'busRoute', 'fleet'];
 const weights = { busLine: 2, busRoute: 2, undo: 3, redo: 2, trains: 3, headway: 2, rename: 3, setStops: 3, routeFree: 2, routeFromNode: 2, stationAtNode: 3, removeStation: 2, construct: 3 };
 const kindPool = kinds.flatMap((k) => Array(weights[k] ?? 1).fill(k));
 

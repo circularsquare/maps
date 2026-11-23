@@ -25,7 +25,8 @@ export function TrackInspector({ edge }: { edge: number }) {
   // upkeep and lines of all of them
   const picked = bpPicked.value.edges;
   const whole = picked.includes(e.id) && pairedIn(w, picked).has(e.id) ? w.edges.filter((x) => picked.includes(x.id)) : [e];
-  const four = whole.length > 1;
+  // T-4024: one piece of three or more tracks is titled by its count too
+  const four = whole.length > 1 || (e.tracks > 2 && !e.crossover);
   // T-3956: one track picked (the second click): its way as its title, the place it is part of under it
   const tracks = pickedTracks(bpPicked.value);
   const one = tracks?.find((o) => o.edge === e.id);
@@ -36,7 +37,7 @@ export function TrackInspector({ edge }: { edge: number }) {
   const other = e.crossover ? w.edges.find((x) => x.id === e.partner) : undefined;
   const cost = whole.reduce((s, x) => s + x.cost, 0) + (other?.cost ?? 0);
   const m = moneyState.value;
-  const kind = e.crossover ? "crossover" : e.kind ? (e.kind === 2 ? "streetTram" : "tram") : e.hsr ? "hsr" : e.tracks === 2 ? "double" : "single";
+  const kind = e.crossover ? "crossover" : e.kind ? (e.kind === 2 ? "streetTram" : "tram") : e.hsr ? "hsr" : e.tracks >= 2 ? "double" : "single";
   return (
     <>
       <div class="title">
@@ -83,7 +84,7 @@ export function TrackInspector({ edge }: { edge: number }) {
 /** T-3956: the panel of one track of double track: "Eastbound track", "Part of double track" (or of 4 tracks), its
  * length and level; T-3957: a traced track's whole length, its levels and slowest curve over all its pieces. Price,
  * upkeep and lines stay the pieces', shown on the whole pick. */
-function OneTrackPanel({ e, slot, tracks }: { e: TrackEdge; slot: 0 | 1; tracks: readonly OneTrack[] }) {
+function OneTrackPanel({ e, slot, tracks }: { e: TrackEdge; slot: number; tracks: readonly OneTrack[] }) {
   const w = world.value!;
   const count = placeTracks(w, pickPlace(bpPicked.value) ?? [e.id]).length;
   const rows = w.edges.filter((x) => tracks.some((o) => o.edge === x.id));

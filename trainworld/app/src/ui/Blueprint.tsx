@@ -1,14 +1,11 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { lowerWord, t, tNumber, tSeries, type MessageKey } from "../i18n";
-import { describeIssues } from "../game/issues";
-import { useLatestAnswer } from "./useClockQuery";
-import { queryClock } from "../workers/clockClient";
 import { inkOn, LEVEL_COLOURS } from "../game/palette";
 import type { Level, TrackEdge } from "../game/types";
 import { distUnit, distance, levelLabel, levelName, millions, money, moneyCash, perDistance, speed, unitShort, upkeepText } from "../game/format";
 import { edgeUpkeep, nodeUpkeepOf } from "../game/regionMoney";
-import { bpPicked, clearBpPicked, dropPicked, fourPicked, fourPieces, enableAll, limitPieces, oneWayPicked, oneWayPieces, reversePicked, kindPicked, levelPicked, offTotals, pickedState, pickedTrack, pickedTracks, oneWayTracks, reverseTracks, tracksOneWay, removePicked, switchPicked, tracksPicked } from "../game/blueprintPick";
-import { TrackPicture } from "./TrackPicture";
+import { bpPicked, clearBpPicked, dropPicked, addTrackPicked, addTrackPieces, enableAll, limitPieces, oneWayPicked, oneWayPieces, reversePicked, kindPicked, levelPicked, offTotals, pickedState, pickedTrack, pickedTracks, oneWayTracks, reverseTracks, tracksOneWay, removePicked, switchPicked, tracksPicked } from "../game/blueprintPick";
+import { TrackPicture, useAddTrack } from "./TrackPicture";
 import { canRebuild, type RebuildKind, rebuildKind, rebuildLevel, rebuildPicked, rebuildQuote, rebuildTip, rebuildTracks } from "../game/rebuild";
 import { busUpkeepDay, liveMoney, moneyState } from "../game/money";
 import { tool } from "../game/ui";
@@ -217,29 +214,6 @@ export function BlueprintPick() {
   );
 }
 
-/** T-1680, T-3950: the Select bar's 4 tracks for every run of double track in the pick (what Double up did): the
- * runs, and its hover with the summed price, or why not (null while the price is asked for). */
-function useFour(): { pieces: number[]; tip: string | null; ok: boolean } {
-  const p = bpPicked.value, w = world.value;
-  const pieces = useMemo(() => fourPieces(p), [p, w]);
-  const key = pieces.join(",");
-  const answer = useLatestAnswer(pieces.length ? async () => {
-    let price = 0, why = "";
-    for (const edge of pieces) {
-      const d = await queryClock({ what: "doubleUp", edge });
-      if (!d) return null;
-      if (d[0] >= 0) price += d[0];
-      else why ||= describeIssues(String.fromCharCode(...d.subarray(1)).split("\n").filter(Boolean));
-    }
-    return { price, why };
-  } : null, [key, w?.version]);
-  if (!pieces.length || !answer) return { pieces, tip: null, ok: false };
-  const ok = answer.price > 0;
-  const tip = ok ? [t("blueprint.fourTracks", { runs: pieces.length, price: money(answer.price * 1e6) }), t("blueprint.doubleUpRuns"), ...(answer.why ? [t("blueprint.doubleUpSome", { why: answer.why })] : [])].join("\n")
-    : [t("toolBar.moreTracks", { count: 4 }), answer.why].filter(Boolean).join("\n");
-  return { pieces, tip, ok };
-}
-
 /** The way a one-way piece runs, as an arrow turned to where its direction points on screen (its a-to-b bearing minus the map's). */
 function WayArrow({ e }: { e: TrackEdge }) {
   const nodes = world.value?.nodes, a = nodes?.get(e.a), b = nodes?.get(e.b);
@@ -328,7 +302,8 @@ export function BlueprintBar() {
   const n = s.edges + s.stations;
   const [levels, setLevels] = useState(false);
   useEffect(() => { if (n === 0) setLevels(false); }, [n]);
-  const four = useFour();
+  const addPieces = useMemo(() => addTrackPieces(bpPicked.value), [bpPicked.value, world.value]);
+  const add = useAddTrack(addPieces, 0);
   // T-2283, T-3746: plain selecting's pick is the track clicked and Shift+clicked (game/blueprintPick.ts)
   if ((tool.value !== "blueprint" && tool.value !== "select") || n === 0) return null;
   // T-3950: the count and length by the shared pick (4 tracks picked whole: one piece, its stretch's length)
@@ -346,15 +321,13 @@ export function BlueprintBar() {
     : k === "tram" ? trams > 0 && s.hsr + s.regular === 0 : trams === 0 && (k === "hsr" ? s.regular : s.hsr) === 0;
   const pickType = (k: RebuildKind) => { if (s.built) rebuildKind.value = k; else void kindPicked(k); };
   // T-3321: the track count as the track tool's icons, the pick's own count on (none when it has both); picking
-  // what the rail track has already keeps it. T-3950: 4 tracks when every double picked is picked with the double
-  // beside it; 4 makes the doubles 4 tracks at once, built or blueprint (new blueprint either way), and 1 and 2 wait
-  // for stage 6a on a pick holding 4 tracks
-  const ownTracks = s.ones && !s.twos ? 1 : s.twos && !s.ones ? (s.fours === s.twos ? 4 : s.fours ? null : 2) : null;
+  // what the rail track has already keeps it. 1 and 2 wait for stage 6a on a pick holding more (T-3950's 4 tracks
+  // picked whole, or a piece of three or more). T-4024: Add a track beside them takes any count one more
+  const ownTracks = s.ones && !s.twos ? 1 : s.twos && !s.ones && !s.fours && !s.many ? 2 : null;
   const chosenTracks = s.built ? rebuildTracks.value ?? ownTracks : ownTracks;
   const pickTracks = (n: 1 | 2 | 4) => {
-    if (n === 4) {
-      if (ownTracks !== 4 && four.ok) void fourPicked(four.pieces);
-    } else if (s.built) rebuildTracks.value = n === ownTracks ? null : n;
+    if (n === 4) return;
+    if (s.built) rebuildTracks.value = n === ownTracks ? null : n;
     else if (n !== ownTracks) void tracksPicked(n);
   };
   // T-2397: E acts on the pick with the Select tool only (map/blueprintBox.ts); Delete and Esc in both (T-3746)
@@ -387,8 +360,12 @@ export function BlueprintBar() {
           <button class={"btn" + (typeOn("tram") ? " on" : "")} onClick={() => pickType("tram")}>{t("toolBar.tram")}</button>
         </div>
       )}
-      {s.ones + s.twos > 0 && !pickedTrack(bpPicked.value) && <TrackCountButtons value={chosenTracks} onPick={pickTracks} fewerOff={s.fours > 0}
-        moreOff={ownTracks !== 4 && !four.ok} moreTip={ownTracks === 4 ? undefined : four.tip ?? undefined} />}
+      {s.ones + s.twos > 0 && !pickedTrack(bpPicked.value) && <TrackCountButtons value={chosenTracks} onPick={pickTracks} fewerOff={s.fours > 0 || s.many > 0} more={false} />}
+      {addPieces.length > 0 && !pickedTrack(bpPicked.value) && (
+        <button class="btn text" data-tip={add.tip ?? undefined} disabled={!add.ok} onClick={() => void addTrackPicked(addPieces, 0, add.ask)}>
+          <Icon.addTrack /><span class="bp-label">{t("blueprint.addTrack")}</span>
+        </button>
+      )}
       {s.built && (
         <button class="btn text" data-tip={rebuildTip(q)} disabled={!canRebuild(q)} onClick={() => rebuildPicked()}><Icon.wrench /><span class="bp-label">{t("blueprint.rebuild")}</span></button>
       )}

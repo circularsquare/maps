@@ -648,7 +648,13 @@ impl Network {
     pub fn partner_back(&self, stops: &[u32], path: &[u32], ones: &[(u32, u8)], picks: &[(u32, u32)]) -> Result<(Vec<u32>, Vec<u32>), Vec<u32>> {
         let rs: Vec<u32> = stops.iter().rev().copied().collect();
         let own = self.back_own(stops, path, ones, picks);
-        let back: Option<Vec<u32>> = path.iter().rev().map(|&p| self.partner_entry(p)).collect();
+        // T-4024: a partner may end loose where its pair runs on (an added track), so a step onto or off a track with
+        // a loose end must be a move or a turn its node holds (only such steps are asked: old saves have no loose
+        // end, so their returns stay as they were)
+        let loose = |p: u32| self.track_of(p).is_some_and(|t| self.track(t).loose.contains(&true));
+        let back: Option<Vec<u32>> = path.iter().rev().map(|&p| self.partner_entry(p)).collect::<Option<Vec<u32>>>().filter(|b| {
+            b.windows(2).all(|w| path_edge(w[0]) == path_edge(w[1]) || !(loose(w[0]) || loose(w[1])) || self.move_ok(w[0], w[1]) || self.turn_ok(w[0], w[1]))
+        });
         // T-3651: a one-way station off the forward path is the way back's to stop at, so the forward
         // path run backward (the same track) will not do
         let legs = self.legs(stops, ones);

@@ -60,7 +60,11 @@ const TEXT: Record<string, () => string> = {
   Tracks: () => t("issues.tracks"),
   OutsideWorld: () => t("issues.outsideWorld"),
   Crossover: () => t("issues.crossover"),
-  Alongside: () => t("issues.alongside"),
+  // T-4024: what keeps a segment from taking another track (`Issue::AddTrack`)
+  "AddTrack:Most": () => t("issues.addTrackMost", { max: 16 }),
+  "AddTrack:Crossover": () => t("issues.addTrackCrossover"),
+  "AddTrack:Tight": () => t("issues.addTrackTight"),
+  "AddTrack:NoFit": () => t("blueprintPick.addNone"),
   // T-3321: what keeps double track from being rebuilt as single (`single_refusal` in sim/src/track/wasm/rebuild.rs)
   "NoSingle:Crossover": () => t("issues.singleCrossover"),
   "NoSingle:OneWay": () => t("issues.singleOneWay"),

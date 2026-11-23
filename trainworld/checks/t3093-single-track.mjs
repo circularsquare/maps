@@ -46,12 +46,12 @@ try {
   const st = await g.act.placeStation([(W[0] + E[0]) / 2, (W[1] + E[1]) / 2]);
   check(st.ok, `a station goes on single track ${JSON.stringify({ ok: st.ok, issue: st.ok ? null : st.notes.map((n) => n.text).join(" / ") })}`);
 
-  // double up on single track, and a single branch off double track: both answer without a fault
+  // Add a track on single track (T-4024; was double up), and a single branch off double track: both answer without a fault
   const odd = await g.page.evaluate(async () => {
     const tw = window.tw, c = tw.client;
     const pause = (ms) => new Promise((d) => setTimeout(d, ms));
     const one = tw.world.value.edges.find((e) => e.tracks === 1);
-    const up = await c.edit({ op: 'doubleUp', edge: one.id });
+    const up = await c.edit({ op: 'addTrack', edges: [one.id], side: 0 });
     await pause(300);
     const p = tw.lngLatToPack(-79.6, 40.5), q = tw.lngLatToPack(-79.55, 40.5);
     const dbl = await c.edit({ op: 'route', from: { kind: 'free', x: p.x, y: p.y, level: 0 }, to: { kind: 'free', x: q.x, y: q.y, level: 0 }, pis: [], single: false });

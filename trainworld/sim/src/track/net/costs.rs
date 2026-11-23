@@ -21,8 +21,9 @@ impl Network {
                 let a = self.edge_a[e] as usize;
                 add(2, self.node_level[a], 0, !self.edge_water(e as u32).is_empty(), 0, 1.0, self.edge_cost[e]);
             } else if self.edge_alive[e] && !self.edge_built[e] && !self.edge_off[e] {
-                let (tracks, kind) = (self.edge_tracks[e], self.edge_kind[e]);
-                cost::track_cost_parts_t(self.edge_len[e], self.edge_vert(e as u32), self.edge_water(e as u32), self.edge_terrain(e as u32), tracks, kind, |level, wet, _ramp, class, m, c| {
+                // T-4024: three or more rail tracks go in double track's row (their price is their share of it)
+                let (tracks, kind) = (self.edge_tracks[e].min(2), self.edge_kind[e]);
+                cost::track_cost_parts_s(self.edge_len[e], self.edge_vert(e as u32), self.edge_water(e as u32), self.edge_terrain(e as u32), self.edge_share(e as u32), kind, |level, wet, _ramp, class, m, c| {
                     // T-1839: the whole price, keyed by terrain class (0 where it does not count)
                     let class = if cost::terrain_surcharge(level, class) == 0.0 { 0 } else { class };
                     let row = if kind.is_hsr() { HSR_ROW } else if kind == TrackKind::Tram { TRAM_ROW } else if kind == TrackKind::StreetTram { STREET_TRAM_ROW } else if kind.is_busway() { BUSWAY_ROW } else { tracks };

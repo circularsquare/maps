@@ -1557,6 +1557,11 @@ button.save-add:hover { color: var(--text); }
 .blueprint-bar .track-picture { display: inline-flex; align-items: center; }
 .blueprint-bar .track-picture svg { display: block; overflow: visible; width: 36px; height: auto; }
 .blueprint-bar .track-picture .tp-track { cursor: pointer; }
+/* T-4024: a small + above and below the strokes adds a track on that side */
+.blueprint-bar .track-picture.with-add { flex-direction: column; gap: 1px; }
+.blueprint-bar .track-picture .btn.icon.tp-add { width: 36px; height: 12px; min-height: 0; padding: 0; border-color: transparent; background: transparent; display: flex; align-items: center; justify-content: center; }
+.blueprint-bar .track-picture .btn.icon.tp-add:hover:not(:disabled) { border-color: var(--rule); }
+.blueprint-bar .track-picture .tp-add svg { width: 10px; stroke: currentColor; stroke-width: 1.5; fill: none; }
 .blueprint-bar .btn.lv { min-width: 27px; }
 .blueprint-bar .bp-limit { display: inline-flex; align-items: center; gap: 6px; }
 /* the bar's buttons are 28 px: the stepper as tall, so their edges line up */

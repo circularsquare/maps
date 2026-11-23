@@ -297,7 +297,7 @@ const CAR_PRICES: [f64; FLEETS] = [CAR_PRICE, HS_CAR_PRICE, BUS_PRICE, BOAT_PRIC
 /// nothing on top of their track (T-867).
 fn edge_upkeep(n: &Network, e: usize) -> Option<f64> {
     (n.edge_alive[e] && n.edge_built[e] && !n.edge_crossover[e])
-        .then(|| n.edge_len[e] / 1000.0 * edge_upkeep_km(n, e) * super::cost::track_factor(n.edge_tracks[e], n.edge_kind[e]) * ECONOMY / 1e6)
+        .then(|| n.edge_len[e] / 1000.0 * edge_upkeep_km(n, e) * super::cost::share_factor(n.edge_share(e as u32), n.edge_kind[e]) * ECONOMY / 1e6)
 }
 /// An edge's upkeep rate a route-km, real US$ (T-1931): the dearest structure between its lowest and
 /// highest level. The app reads the same two levels from `edges_info`, so its figures match
@@ -1885,6 +1885,7 @@ fn end_bundle(net: &Network, node: u32) -> Bundle {
 /// A track end within 2 m of (x, y), where the express pair's end beside `node` would go (T-708):
 /// at the same level and running the same way, so a double-up carries on from the pair beside
 /// that is there already.
+#[cfg(test)]
 fn loose_near(net: &Network, node: u32, x: f64, y: f64) -> Option<u32> {
     let h = net.node_heading[node as usize];
     let reach = 2.0 * net.k_at(y);
@@ -2210,6 +2211,7 @@ fn issue_kind(i: &Issue) -> String {
         // T-3964: the station panel names the line
         Issue::OneTrackStop { line, .. } => format!("OneTrackStop:{line}"),
         Issue::NoSingle { why, .. } => format!("NoSingle:{why}"),
+        Issue::AddTrack { why, .. } => format!("AddTrack:{why}"),
         other => {
             let d = format!("{other:?}");
             d.split(|c: char| c == ' ' || c == '{' || c == '(').next().unwrap_or("").to_string()
@@ -2515,3 +2517,6 @@ mod trackflip_tests;
 /// T-3964: the station panel's platform picture.
 #[cfg(test)]
 mod platpic_tests;
+/// T-4024: Add a track.
+#[cfg(test)]
+mod addtrack_tests;

@@ -556,6 +556,7 @@ fn culprits(net: &Network, cand: &[u32], issues: &[Issue], flats: &[(u32, u32)],
             | Issue::Crossover { edge: e }
             | Issue::NoParallel { edge: e }
             | Issue::Alongside { edge: e }
+            | Issue::AddTrack { edge: e, .. }
             | Issue::BuswayTrack { edge: e } => edge(e, &mut out),
             Issue::NoSuchNode { node }
             | Issue::TooManyPorts { node }
@@ -1153,7 +1154,7 @@ fn stretch_price(net: &Network, e: u32, from: u32, m: f64) -> f64 {
     let vert: Vec<[f64; 2]> = net.edge_vert(e).iter().map(|p| [p[0] - off, p[1]]).collect();
     let water: Vec<[f64; 2]> = net.edge_water(e).iter().map(|p| [p[0] - off, p[1] - off]).collect();
     let terrain: Vec<[f64; 3]> = net.edge_terrain(e).iter().map(|p| [p[0] - off, p[1] - off, p[2]]).collect();
-    let track = crate::track::cost::track_cost_t(m, &vert, &water, &terrain, net.edge_tracks[i], net.edge_kind[i]);
+    let track = crate::track::cost::track_cost_s(m, &vert, &water, &terrain, net.edge_share(i as u32), net.edge_kind[i]);
     let roads: Vec<[f64; 2]> = net.edge_roads(e).iter().copied().filter(|c| c[0] >= off && c[0] <= off + m).collect();
     track + crate::track::roads::charge(net.edge_vert(e), &roads).1
 }

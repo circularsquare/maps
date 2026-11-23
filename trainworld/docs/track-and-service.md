@@ -330,7 +330,7 @@ Full design, numbers and sources: `notes/T-008.md`.
   An edit that changes a run's way moves each line it left running against it through its same stops
   (`route_hops`), in the same edit (`TrackWorld::way_reroutes`); one with no such way is left broken,
   never refused. A line's return run is its path backward on each track's **partner** (a lookup, no
-  search: `Network::partner_back`), so a line that goes both ways over a one-way piece takes **its own way
+  search: `Network::partner_back`; T-4024: only where each step on the partners is a move or turn their nodes hold, since an added track ends loose), so a line that goes both ways over a one-way piece takes **its own way
   back**: where the lookup fails the stops are routed in reverse order (`back_run_of`), and the route found
   is **kept with the line** (`Network::line_back`, saved, set by its own op so an undo puts it back) and
   `build_run` builds the return run from it (a loop that runs one way has no return run and needs none). A
@@ -368,7 +368,7 @@ Full design, numbers and sources: `notes/T-008.md`.
   there. **The two pairs are one bundle** (T-3949, `EdgeData::bundle`: an id and a slot per piece, the drawn
   pair in one slot and the express pair in the other; a split keeps it on both halves, a joined piece takes its
   first part's; saved in `LBN1`): drawing quad puts every piece of the stroke in one, carrying on the bundle of
-  the loose quad end it starts or ends at, and doubling up puts the run and its new pair in one (below). The
+  the loose quad end it starts or ends at (doubling up did the same with a run and its new pair until Add a track replaced it, T-4024). The
   pair beside a point of quad track is the nearest piece of the bundle's other slot within 15 m of it
   (`TrackApi::pair_beside`), never found by geometry alone. Track drawn beside track (12 m, below) shares a
   bundle with the pieces of the run it lies along, in the other slot (the bundle they are in, else a new one). A save
@@ -484,26 +484,26 @@ Full design, numbers and sources: `notes/T-008.md`.
   for following a road. Ctrl held draws by hand, free to the pointer (ui-building.md "Ctrl", T-3608). A pointer
   with no road within 100 m draws an ordinary segment. Quad track on roads carries both pairs on from a loose quad
   end and ends them apart, as quad drawn through points does (T-3261, below).
-- **Doubling up** (T-708, `TrackApi::double_up`): double track already placed, blueprint or
-  built, becomes quad with one undoable edit that adds the express pair as blueprint (built track
-  too: Construct pays for the pair as for any blueprint). It covers the run the selected piece is
-  on: through plain joints and stations into more double track, stopping each way at a junction,
-  a track end, single track, a crossover or track that has a pair of its bundle beside its middle already, and short of
-  a piece with a curve the pair cannot follow (under 25 m beside it, quad's rule above; T-1678),
-  where the pair has its own loose end; the selected piece having one is refused
-  (`RadiusTooSmall`). The pair runs 8 m to the left of the selected piece's direction, or to the
-  right where the left is refused (crossing other track, water) or would stop short where the right would not, every
-  corner concentric, one piece beside each piece with a joint
-  beside each joint. The pair passes the run's stations with a plain joint beside each and gets no
-  stations of its own (T-1689): the player clicks stations onto it where wanted (T-1687), and no
-  crossover goes in (above). At a junction end the pair swings in to meet the junction (the T-255 taper), so lines
-  can change pairs there; at any other end it has its own loose end beside the drawn pair's, or
-  carries on from a loose end of the pair beside that is there already (quad drawn earlier). The run and the
-  pair are one bundle, the bundle of such a loose end's pair where there is one, else a new one (T-3949). The pair
-  has the piece's own track type (T-3166): high-speed track doubles up into high-speed quad, tram track
-  into tram quad (street tram's pair is off-street tram track, with no street-running price, as quad tram
-  drawn by hand), and a run stops where the type changes, as at single track. Refused on single track
-  (`Tracks`), a crossover, and track with a pair beside it (`Alongside`).
+- **Add a track** (T-4024, her 11-21 call, `TrackApi::add_track`; it replaced doubling up, T-708): one more track
+  record on every piece of each picked segment (through plain joints and stations into pieces of the same track
+  count and kind, stopping at a junction, a crossover's end, a track end or another count or kind), up to 16
+  (`tracks::MAX_TRACKS`). One undoable edit for the whole pick; a segment that cannot take one is skipped and named
+  ("Added a track on {done} of {total} segments."). Its side: the one asked for (the track picture's +), else away
+  from the nearest other track within 40 m of the first piece's middle, the left where neither side has any. Its
+  way: the other way from the track beside it, so a double becomes A B A then A B A B (the running side's 4, its
+  ways back to 0); beside two-way single track both take the running side's ways (lines that ran the other way are
+  moved or the edit refused naming one, `way_lines`). Partners by the bracket rule (A B A leaves it unpaired). Its
+  ends are `Join::Loose` at the segment's two end nodes and `Auto` at the joints inside it, so the new tracks carry
+  on from piece to piece and connect to nothing else: connecting is the player's (no tool joins one track of a 3+
+  track piece yet; stage 8). The tracks lie about the piece's centre line as `layout` puts them, so the old ones
+  move 2 m sideways. A station inside the segment where a way gets two tracks takes its platforms by slot (each
+  platform the slot of the track it served, `axis_slot`), and a station by slot has its slots moved past the new
+  track; refused (`StationWays`) at a one-platform station or a station where other track meets the segment's end.
+  Refused with `AddTrack`: "Most" (16), "Crossover" (nothing but a diagonal picked), "Tight" (a curve whose inside
+  outer track would be under the kind's smallest radius), "NoFit" (a busway, or the trial's own refusal). Other
+  track, water or a bridge beside the segment are not checked (the game has no structure width). Priced by the
+  per-track rule (cost.rs `tracks_share`: single 0.6 of double; else each track 0.5 beside one running the other
+  way or two-way, 0.6 otherwise); blueprint at once, on constructed track paid at once (`built` is per piece).
 
 #### Routes beside track, crossovers and junctions
 

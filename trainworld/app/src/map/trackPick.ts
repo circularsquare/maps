@@ -90,7 +90,7 @@ export function pickAt(edge: number, at: [number, number] | null, ask: TrackAsk 
 
 /** One track of a piece of double track, by its slot from the left looking a to b (TWT7's order, T-3957): 0 the left,
  * 1 the right. Its way is the piece's (`game/oneTrack.ts` `trackDir`). */
-export interface OneTrack { edge: number; slot: 0 | 1 }
+export interface OneTrack { edge: number; slot: number }
 
 /** The track of piece `edge` under the local point `at`: on double track the one on the pointer's side of its centre
  * line; null for single track. */

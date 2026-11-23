@@ -97,7 +97,7 @@ export const Icon = {
   related: () => <svg viewBox="0 0 16 16"><path d="M6 1.5v13M10 1.5v8c0 1.8 1 3 3 5" /><rect x="3.5" y="4.5" width="9" height="3.5" rx="1.75" /></svg>,
   // two parallel tracks with an express pair added beside them
   arrowUp: () => <svg viewBox="0 0 16 16"><path d="M8 14V2.5M3.5 7 8 2.5 12.5 7" /></svg>,
-  doubleUp: () => <svg viewBox="0 0 16 16"><path d="M1.5 3h13M1.5 6h13M8 9v6M5 12h6" /></svg>,
+  addTrack: () => <svg viewBox="0 0 16 16"><path d="M1.5 3h13M1.5 6h13M8 9v6M5 12h6" /></svg>,
   // T-2951: track with a square point on it, and a plus
   addPoint: () => <svg viewBox="0 0 16 16"><path d="M1.5 13.5l4.5-3M10 10.5l4.5 3M12 1.5v5M9.5 4h5" /><rect x="6" y="8.5" width="4" height="4" /></svg>,
   bus: () => <svg viewBox="0 0 16 16"><rect x="3" y="2.5" width="10" height="9" rx="2" /><path d="M3 7h10M5.5 11.5v2M10.5 11.5v2" /><circle class="solid" cx="5.5" cy="9.3" r=".7" /><circle class="solid" cx="10.5" cy="9.3" r=".7" /></svg>,
@@ -465,9 +465,9 @@ export function LevelToggles({ hidden, onToggle }: { hidden: ReadonlySet<Level>;
 
 /** The track count's icon buttons, `value` on (null: none): 1 line, 2 lines and More, four lines for its count of 4
  * (T-3950; the count's choice is stage 6a), the track tool's bar's (T-2931) and the Select tool's bar's (T-3321).
- * `single` false hides the 1-line one. `moreTip` is More's hover in place of its name, `moreOff` disables it, and
+ * `single` false hides the 1-line one, `more` false More (the Select bar, whose Add a track stands for it, T-4024). `moreTip` is More's hover in place of its name, `moreOff` disables it, and
  * `fewerOff` disables 1 and 2 (a pick of 4 tracks: going down to fewer comes with stage 6a). */
-export function TrackCountButtons({ value, onPick, single = true, moreTip, moreOff, fewerOff }: { value: 1 | 2 | 4 | null; onPick: (n: 1 | 2 | 4) => void; single?: boolean; moreTip?: string; moreOff?: boolean; fewerOff?: boolean }) {
+export function TrackCountButtons({ value, onPick, single = true, more: showMore = true, moreTip, moreOff, fewerOff }: { value: 1 | 2 | 4 | null; onPick: (n: 1 | 2 | 4) => void; single?: boolean; more?: boolean; moreTip?: string; moreOff?: boolean; fewerOff?: boolean }) {
   const more = t("toolBar.moreTracks", { count: 4 });
   return (
     <div class="group tb-count" role="group" aria-label={t("toolBar.trackCount")}>
@@ -475,8 +475,8 @@ export function TrackCountButtons({ value, onPick, single = true, moreTip, moreO
         disabled={fewerOff} onClick={() => onPick(1)}><Icon.tracks1 /></button>}
       <button class={"btn icon" + (value === 2 ? " on" : "")} aria-label={t("toolBar.doubleTrack")} aria-pressed={value === 2} data-tip={t("toolBar.doubleTrack")}
         disabled={fewerOff} onClick={() => onPick(2)}><Icon.tracks2 /></button>
-      <button class={"btn icon" + (value === 4 ? " on" : "")} aria-label={more} aria-pressed={value === 4} data-tip={moreTip ?? more}
-        disabled={moreOff} onClick={() => onPick(4)}><Icon.tracks4 /></button>
+      {showMore && <button class={"btn icon" + (value === 4 ? " on" : "")} aria-label={more} aria-pressed={value === 4} data-tip={moreTip ?? more}
+        disabled={moreOff} onClick={() => onPick(4)}><Icon.tracks4 /></button>}
     </div>
   );
 }

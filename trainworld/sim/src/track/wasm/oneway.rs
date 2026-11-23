@@ -213,7 +213,7 @@ impl TrackApi {
 
     /// The edit `ops` (way changes on `edges`) and the lines it moves, each with its new path (None: it has none).
     #[allow(clippy::type_complexity)]
-    fn way_lines(&mut self, mut ops: Vec<Op>, mut edges: Vec<u32>) -> Result<(Op, Vec<(u32, Option<Vec<u32>>)>), Issue> {
+    pub(super) fn way_lines(&mut self, mut ops: Vec<Op>, mut edges: Vec<u32>) -> Result<(Op, Vec<(u32, Option<Vec<u32>>)>), Issue> {
         let net = &self.w.net;
         let op = if ops.len() == 1 { ops.remove(0) } else { Op::Batch(ops) };
         let rail = |l: u32| net.line_ok(l) && net.line_bus.get(l as usize).map_or(true, |b| b.is_none()) && net.line_ferry.get(l as usize).map_or(true, |f| f.is_none());

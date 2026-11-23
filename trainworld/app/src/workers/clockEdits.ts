@@ -167,8 +167,8 @@ function applyInner(op: EditOp): Applied {
       return { r: a.add_brt_station(op.x, op.y, op.heading, op.name) };
     case "crossover":
       return { r: a.add_crossover(op.edge, op.x, op.y) };
-    case "doubleUp":
-      return { r: a.double_up(op.edge) };
+    case "addTrack":
+      return { r: a.add_track(new Uint32Array(op.edges), op.side) };
     case "oneWay":
       return { r: a.set_edges_oneway(new Uint32Array([op.edge]), new Uint8Array([op.dir])) };
     case "oneWays":
@@ -500,8 +500,8 @@ export function paidFor(op: EditOp): PaidFor | undefined {
   switch (op.op) {
     case "stationUpgrade": case "moveNodes": nodes.push(...op.nodes); break;
     case "flying": case "stationTracks": case "stationWay": case "reverseStation": case "stationProps": case "moveNode": nodes.push(op.node); break;
-    case "edgeLevel": case "doubleUp": case "edgePis": edges.push(op.edge); break;
-    case "edgesLevel": case "edgesKind": case "edgesTracks": edges.push(...op.edges); break;
+    case "edgeLevel": case "edgePis": edges.push(op.edge); break;
+    case "edgesLevel": case "edgesKind": case "edgesTracks": case "addTrack": edges.push(...op.edges); break;
     case "rebuild": edges.push(...op.edges); nodes.push(...op.stations); break;
   }
   if (nodes.length) paid.nodes = nodes;
@@ -540,11 +540,13 @@ export function rebuildQuoteAnswer(edges: number[], stations: number[], level: n
   return out;
 }
 
-export function doubleUpAnswer(edge: number): Float64Array {
-  const price = api!.preview_double_up(edge);
-  if (price >= 0) return new Float64Array([price]);
-  const kinds = api!.issue_kinds();
-  return new Float64Array([-1, ...Array.from(kinds, (c) => c.charCodeAt(0))]);
+/** T-4024: Add a track's preview (`TrackApi::preview_add_track`): price (US$M, -1 refused), segments taking a track,
+ * segments picked, 1 if paid at once, then the first refused segment's reason as character codes. */
+export function addTrackAnswer(edges: number[], side: number): Float64Array {
+  const p = api!.preview_add_track(new Uint32Array(edges), side);
+  const head = [p[0], p[1] ?? 0, p[2] ?? 0, p[3] ?? 0];
+  const kinds = p[0] < 0 || p[1] < p[2] ? api!.issue_kinds() : "";
+  return new Float64Array([...head, ...Array.from(kinds, (c) => c.charCodeAt(0))]);
 }
 
 /** T-1685: the pieces a route beside track runs along, for `set_route_beside` (none: u32::MAX) */
