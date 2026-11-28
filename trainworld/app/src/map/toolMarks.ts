@@ -250,6 +250,8 @@ export function placeMarks(tk: Tools) {
     const lines = helpLines(tk, h, real);
     if (lines.length) showTag(tk, lines, false, ...at!);
     else tk.tag.style.display = "none";
+  } else if (t === "track" && !tk.start && h?.kind === "node" && h.connect) {
+    showTag(tk, tr("tools.connectTrack"), false, ...at!);
   } else tk.tag.style.display = "none";
 }
 

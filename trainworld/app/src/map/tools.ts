@@ -445,6 +445,22 @@ export class Tools {
         }
       }
     }
+    // T-4593: single track picked, a track end connected to nothing is picked where it is drawn, as far as 3 or more
+    // tracks put it from the node (6 m on 4 tracks), which the node's own radius misses
+    if (!hit && nodes && singleTrack.peek() && tool.peek() === "track" && at) {
+      for (const node of this.looseIndex(w).keys()) {
+        const nd = w.nodes.get(node);
+        if (!nd || nd.bus || nd.port || nd.brtStation || nodeOff(node, nd.builtPorts)) continue;
+        const [lx, ly] = toLocal(nd.lng, nd.lat);
+        const end = this.nearestEnd(w, n, node, lx, ly, fx, fy);
+        if (!end?.loose) continue;
+        const [ex, ey] = this.screen(end.x, end.y), d = (ex - px) ** 2 + (ey - py) ** 2;
+        if (d < best) {
+          best = d;
+          hit = { kind: "node", node, lx, ly };
+        }
+      }
+    }
     if (hit) return this.withJoin(hit, fx, fy);
     // T-3560, T-4400, T-4407: hidden track (blueprint hidden, wholly on hidden levels, or of a hidden kind) is no snap target
     const offEdges = hidden.levels || hidden.modes || hidden.blueprints ? new Set(w.edges.filter(edgeOff).map((e) => e.id)) : null;
@@ -569,9 +585,19 @@ export class Tools {
    * `link_pick`), the dot on it and `connect`; else none, and the double's pick as before.
    */
   looseAt(w: NonNullable<ReturnType<typeof world.peek>>, n: NonNullable<Tools["pickNet"]>, hit: Extract<Spot, { kind: "node" }>, px: number, py: number): { join: [number, number]; dot: [number, number]; connect: true } | undefined {
-    const at = this.looseIndex(w).get(hit.node);
-    if (!at) return undefined;
-    const k = kAtY(hit.ly);
+    const best = this.nearestEnd(w, n, hit.node, hit.lx, hit.ly, px, py);
+    if (!best?.loose) return undefined;
+    const [fx, fy] = this.screen(hit.lx, hit.ly), [tx, ty] = this.screen(best.x, best.y), dl = Math.hypot(tx - fx, ty - fy);
+    const px0 = Math.max(dl, DOT_MIN_PX);
+    return { join: [best.x, best.y], dot: dl > 0.5 ? [((tx - fx) / dl) * px0, ((ty - fy) / dl) * px0] : [0, 0], connect: true };
+  }
+
+  /** every track end at node (lx, ly) as drawn where it meets the node, of those the one nearest (px, py), local units;
+   * only at a node where a track ends connected to nothing (`looseIndex`) */
+  nearestEnd(w: NonNullable<ReturnType<typeof world.peek>>, n: NonNullable<Tools["pickNet"]>, node: number, lx: number, ly: number, px: number, py: number): { d: number; x: number; y: number; loose: boolean } | null {
+    const at = this.looseIndex(w).get(node);
+    if (!at) return null;
+    const hit = { lx, ly, node }, k = kAtY(ly);
     let best: { d: number; x: number; y: number; loose: boolean } | null = null;
     for (const e of at) {
       const pts = n.edgePts.get(e.id);
@@ -588,10 +614,7 @@ export class Tools {
         if (!best || d < best.d) best = { d, x, y, loose: (((e.loose?.[tk] ?? 0) >> (fromA ? 0 : 1)) & 1) === 1 };
       }
     }
-    if (!best?.loose) return undefined;
-    const [fx, fy] = this.screen(hit.lx, hit.ly), [tx, ty] = this.screen(best.x, best.y), dl = Math.hypot(tx - fx, ty - fy);
-    const px0 = Math.max(dl, DOT_MIN_PX);
-    return { join: [best.x, best.y], dot: dl > 0.5 ? [((tx - fx) / dl) * px0, ((ty - fy) / dl) * px0] : [0, 0], connect: true };
+    return best;
   }
 
   looseIndex_: { edges: unknown; at: Map<number, TrackEdge[]> } | null = null;
