@@ -66,6 +66,7 @@ impl TrackApi {
     /// T-4543: switch the waits from real gaps (`shared_gaps`) on or off; off at first.
     pub fn set_real_gaps(&mut self, on: bool) {
         self.real_gaps = on;
+        self.w.gap_on = on;
     }
     /// All phase tables: 4 floats per phase (t, s, v, a). notes/T-040.md "Keyframes".
     pub fn phases(&self) -> Vec<f32> {

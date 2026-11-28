@@ -175,17 +175,15 @@ fn members_now(members: &[Member], q: usize, pats: &HashMap<u32, Vec<Option<Pat>
         .collect()
 }
 
-/// Every shared stretch of the running train and tram lines, per period: runs leaving one station node for one station
-/// node at the next stop, rides within `SAME_RIDE_S` of the shortest, of two or more lines (one line's two runs, as
-/// a balloon's down its trunk, are not spaced against each other), as demand's `even_classes` makes its classes.
-pub fn groups(net: &Network, svc: &Service) -> Vec<Group> {
-    // hops (node, next node) two or more lines run, the only ones that can be shared: per hop its first line, or
-    // `SHARED` once another runs it too (none on a save of lines with their own stations, so no departures laid out)
-    const SHARED: u32 = u32::MAX;
-    let rail = |l: usize| svc.lines.get(l).filter(|ls| ls.running && !ls.is_bus() && !ls.ferry);
+/// A hop two or more lines run, in `shared_hops`.
+pub const SHARED: u32 = u32::MAX;
+
+/// The hops (node, next node) of the running train and tram lines: per hop its first line, or `SHARED` once another runs it
+/// too (none on a save of lines with their own stations, so no departures need laying out).
+pub fn shared_hops(svc: &Service) -> HashMap<(u32, u32), u32> {
     let mut hops: HashMap<(u32, u32), u32> = HashMap::new();
     for l in 0..svc.lines.len() {
-        let Some(ls) = rail(l) else { continue };
+        let Some(ls) = svc.lines.get(l).filter(|ls| ls.running && !ls.is_bus() && !ls.ferry) else { continue };
         for r in 0..2 {
             for k in 0..ls.stops.len().saturating_sub(1) {
                 let (Some(a), Some(b)) = (ls.stop_node(r, k), ls.stop_node(r, k + 1)) else { continue };
@@ -196,6 +194,17 @@ pub fn groups(net: &Network, svc: &Service) -> Vec<Group> {
             }
         }
     }
+    hops
+}
+
+/// Every shared stretch of the running train and tram lines, per period: runs leaving one station node for one station
+/// node at the next stop, rides within `SAME_RIDE_S` of the shortest, of two or more lines (one line's two runs, as
+/// a balloon's down its trunk, are not spaced against each other), as demand's `even_classes` makes its classes.
+pub fn groups(net: &Network, svc: &Service) -> Vec<Group> {
+    // hops (node, next node) two or more lines run, the only ones that can be shared: per hop its first line, or
+    // `SHARED` once another runs it too (none on a save of lines with their own stations, so no departures laid out)
+    let rail = |l: usize| svc.lines.get(l).filter(|ls| ls.running && !ls.is_bus() && !ls.ferry);
+    let hops = shared_hops(svc);
     let mut pats: HashMap<u32, Vec<Option<Pat>>> = HashMap::new();
     // (period, node, next node, ride, member)
     let mut by: Vec<(u8, u32, u32, f64, Member)> = vec![];

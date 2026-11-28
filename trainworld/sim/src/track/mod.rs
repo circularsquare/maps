@@ -46,6 +46,7 @@ pub mod cost;
 pub mod cross;
 pub mod ferry;
 pub mod frame;
+pub mod gap_pass;
 pub mod geom;
 pub mod lanes;
 pub mod localtime;
@@ -84,6 +85,8 @@ mod slot_tests;
 mod hours_tests;
 #[cfg(test)]
 mod moves_tests;
+#[cfg(test)]
+mod gap_pass_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

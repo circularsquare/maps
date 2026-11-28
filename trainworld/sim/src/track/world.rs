@@ -546,6 +546,8 @@ pub struct EditResult {
 pub struct TrackWorld {
     pub net: Network,
     pub svc: Service,
+    /// T-4552: the 90 s gap between lines at shared stops (`gap_pass`) is off until T-4559 switches it on (tests set it).
+    pub gap_on: bool,
     undo: Vec<Back>,
     /// each with the undo stack's length right after its undo (the entries above that are edits off
     /// the history made since, which a redo takes back first) and the edits off the history its undo
@@ -615,7 +617,7 @@ impl TrackWorld {
         // T-4550: a save's moved trains run from the start, as they did before it was saved (clamped at the first `retime`)
         let mut svc = Service::default();
         svc.moves = net.line_moves.clone();
-        let mut w = TrackWorld { net, svc, undo: vec![], redo: vec![], restore_to: None, switching: None, settle_scope: None, settle_edited: vec![], settle_edited_rest: vec![], settle_reshare: vec![], settle_reshare_rest: vec![], off_history: false, svc_rest: None, weekend_as_saved: false, rebuild_all: false, pace_in: vec![], pace_in_rest: vec![], owed: None, owed_done: None, runs: 0 };
+        let mut w = TrackWorld { net, svc, gap_on: false, undo: vec![], redo: vec![], restore_to: None, switching: None, settle_scope: None, settle_edited: vec![], settle_edited_rest: vec![], settle_reshare: vec![], settle_reshare_rest: vec![], off_history: false, svc_rest: None, weekend_as_saved: false, rebuild_all: false, pace_in: vec![], pace_in_rest: vec![], owed: None, owed_done: None, runs: 0 };
         w.reload();
         w
     }
@@ -662,6 +664,7 @@ impl TrackWorld {
     /// service has settled and the departures are placed.
     pub fn retime(&mut self) {
         self.clamp_moves();
+        self.gap_moves();
         super::timing::retime(&self.net, &mut self.svc);
     }
 

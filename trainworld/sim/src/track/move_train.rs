@@ -70,7 +70,7 @@ fn none(why: Why) -> Refused {
 
 impl TrackWorld {
     /// The longest time one of line `l`'s trains holds a place it uses running run `run` (`User::occ`).
-    fn line_occ(&self, l: u32, run: u8) -> f64 {
+    pub(super) fn line_occ(&self, l: u32, run: u8) -> f64 {
         let cap = &self.svc.cap;
         // (a following loss's users hold no place: the owner's `occ` is where its stretch ends)
         (0..cap.res.len()).filter(|&r| !cap.is_follow(r)).flat_map(|r| cap.users_of(r)).filter(|u| u.line == l && u.run == run).map(|u| u.occ).fold(0.0, f64::max)
@@ -287,7 +287,7 @@ impl TrackWorld {
             }
             for _ in 0..3 {
                 let eff: Vec<Move> = st.iter().map(|m| Move { secs: self.clamped(l as u32, m), ..*m }).collect();
-                if *moves::sorted(eff.clone()) == *self.svc.moves_of(l) {
+                if *moves::sorted(eff.clone()) == *self.svc.moves_of(l).iter().copied().filter(|m| m.kind != MoveKind::Gap).collect::<Vec<Move>>() {
                     break;
                 }
                 self.svc.set_eff(l, eff);
