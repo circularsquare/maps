@@ -44,14 +44,14 @@ By purpose         [bar]
 Top lines          ...                    boardings today
 Top stations       ...
 Border multipliers
-  Germany          396k/day      0.22x
+  Germany          396k/day      0.5x
   Belgium          ...           ...
   (10 rows)
   Show all countries
 ```
 
-In a sandbox the multiplier is a stepper, `[-] 0.22x [+]`; a click on the value lets her type one, and a changed
-pair also has the back icon (hover "Back to 0.22x"), as Advanced fares' country rows do. A row's name opens that
+In a sandbox the multiplier is a stepper, `[-] 0.5x [+]`; a click on the value lets her type one, and a changed
+pair also has the back icon (hover "Back to 0.5x"), as Advanced fares' country rows do. A row's name opens that
 country's view. A country with no built stop (opened from such a row) shows its title and Border multipliers only.
 
 Hovers: the trips figure "396,431 trips per day between France and Germany" (following the day shown, as the Cities
@@ -73,26 +73,26 @@ No pack holds two countries, so the local layer meets no national border.
 Today's figures from `app/src/game/market-rows.json` (a weekday, both ways; commutes as two trips a commuter;
 "shown" is section 3's number):
 
-| Pair | Long trips | Long factor | Commute trips | Commute factor | Shown |
-|---|---|---|---|---|---|
-| France-Germany | 341,000 | 0.5 | 55,000 | 0.05 | 0.22 |
-| Spain-Portugal | 112,000 | 0.5 | 15,000 | 0.05 | 0.24 |
-| Germany-Poland | 167,000 | 0.5 | 45,000 | 0.05 | 0.17 |
-| US-Canada | 329,000 | 0.20 | 104,000 | 0.05 | 0.12 |
-| US-Mexico | 155,000 | 0.068 | 313,000 | 0.05 | 0.055 |
-| China-Hong Kong | 852,000 | 0.18 | 224,000 | 0.05 | 0.12 |
-| Malaysia-Singapore | 160,000 | 0.22 | 793,000 | 0.5 | 0.41 |
-| Japan-Korea | 171,000 | 0.14 | 300 | 0.05 | 0.14 |
-| China-Vietnam | 59,000 | 0.026 | 143,000 | 0.05 | 0.039 |
-| India-Bangladesh | 88,000 | 0.010 | 1,523,000 | 0.05 | 0.041 |
-| Brazil-Argentina | 14,000 | 0.05 | 44,000 | 0.05 | 0.05 |
-| Israel-Palestine | 9,000 | 0.011 | 15,000 | 0.01 | 0.01 |
-| South Korea-North Korea | 5,000 | 0.006 | 0 | 0 (closed) | 0.006 |
-| India-Pakistan | 24,000 | 0.006 | 0 | 0 (closed) | 0.006 |
-| Russia-Ukraine | 18,000 | 0.044 | 0 | 0 (closed) | 0.044 |
+| Pair | Long trips | Long factor (shown) | Commute trips | Commute factor |
+|---|---|---|---|---|
+| France-Germany | 341,000 | 0.5 | 55,000 | 0.05 |
+| Spain-Portugal | 112,000 | 0.5 | 15,000 | 0.05 |
+| Germany-Poland | 167,000 | 0.5 | 45,000 | 0.05 |
+| US-Canada | 329,000 | 0.2 | 104,000 | 0.05 |
+| US-Mexico | 163,000 | 0.068 | 313,000 | 0.05 |
+| China-Hong Kong | 852,000 | 0.18 | 224,000 | 0.05 |
+| Malaysia-Singapore | 321,000 | 0.16 | 793,000 | 0.5 |
+| Japan-Korea | 171,000 | 0.14 | 300 | 0.05 |
+| China-Vietnam | 59,000 | 0.026 | 143,000 | 0.05 |
+| India-Bangladesh | 88,000 | 0.01 | 1,523,000 | 0.05 |
+| Brazil-Argentina | 14,000 | 0.05 | 44,000 | 0.05 |
+| Israel-Palestine | 9,000 | 0.011 | 15,000 | 0.01 |
+| South Korea-North Korea | 5,000 | 0.0057 | 0 | 0 (closed) |
+| India-Pakistan | 24,000 | 0.0059 | 0 | 0 (closed) |
+| Russia-Ukraine | 18,000 | 0.044 | 0 | 0 (closed) |
 
-The long factor here is the share of the no-border long trips that happen, weighed by trips; near pairs split by the
-rule's own direction ratio, so it is an estimate.
+The long factor is the share of the no-border long trips that happen, weighed by trips; near pairs split by the
+rule's own direction ratio, so it is an estimate. It is the number the panel shows (section 3).
 
 **Found on the way: closed borders are open to long trips.** `borders.json`'s zeros (the Koreas, India-Pakistan,
 Russia and Belarus with Ukraine, Armenia-Azerbaijan, Armenia-Turkey, Azerbaijan with Georgia and Russia,
@@ -102,11 +102,14 @@ long trips cross at the income rule: Seoul-Pyongyang 213 a day each way, Amritsa
 
 ## 3. The number shown
 
-One number per pair, the same from either side: the share of the trips there would be with no border that still
-happen, long trips and commutes together, both ways. Worked out in the page from the rows: long trips with and without
-their factor per place pair, commutes divided by their factor. Everyday outings across are not in the rows; they move
-with the number but are not in it. Shown as fare multiples are ("0.22x"), two significant figures under 0.1
-("0.055x"). The trips beside it are the same rows' long trips and commute trips, both ways.
+Long trips only (her 11-28: "lets do long trips only to show a simple number"). One number per pair, the same from
+either side: the share of the long trips there would be with no border that still happen, both ways, weighed by
+trips. Worked out in the page from the rows: each place pair's long trips with and without its factor (near pairs
+split by the rule's own direction ratio). France-Germany 0.5x, US-Canada 0.2x, China-Hong Kong 0.18x,
+Malaysia-Singapore 0.16x, US-Mexico 0.068x. Shown as fare multiples are, two significant figures under 0.1. The trips
+beside it are every trip between the two the rows hold (long trips and commutes), both ways. In a sandbox the ratio of
+her value to the shown one still moves commutes and everyday trips too (section 4); call 6 asks whether they should
+follow the long-trip factor in a normal game as well.
 
 ## 4. A change in a sandbox
 
@@ -133,14 +136,12 @@ with the number but are not in it. Shown as fare multiples are ("0.22x"), two si
 - Each demand worker updates the pairs of the two countries and works out the corridors and their book again: at
   most about 5 s a worker on NYC's market (2.7 s to compose and 2.3 s for the book without the corridor file, against
   0.6 s with it; Node, notes/T-4199.md), less if only the two countries' pairs are redone. A save with changed borders
-  would load that much slower and use about 45 MB more a worker (174 against 129 MB), unless stage 3 finds the file's
-  corridors can be scaled in place (their trips are linear in the factor).
-- Trips are calculated again only for a network that serves zones in both countries: the market makes pairs only
-  between zones a station serves. A network inside one country calculates nothing; only the figures for trips no station
-  carries move (To other places, Top destinations, the trips beside the multipliers), with no solve to wait for.
-  Stage 1 lists which figures those are. A network across the border waits as for an edit there: NYC-size about a minute (loads 61-95 s on
-  perf_bench), Belgrade's Balkan network about 13 minutes (784-817 s), her Asia save about 7.5 minutes to the final
-  (455 s, notes/T-3917.md).
+  would load that much slower and use about 45 MB more a worker (174 against 129 MB), ; the corridor file is refused while a table is set, since it holds sums by place and cannot be scaled in place (notes/T-4617.md).
+- Trips are calculated again in every network after a change, as after a fare change: the market is composed again
+  with the table, so no worker holds its old results (stage 1, notes/T-4617.md). A network inside one country waits too,
+  though the figures for trips it carries come out the same. NYC-size about a minute (loads 61-95 s on perf_bench),
+  Belgrade's Balkan network about 13 minutes (784-817 s), her Asia save about 7.5 minutes to the final (455 s,
+  notes/T-3917.md).
 - The kept trips beside each slot and the corridor file take the table into their keys, so a stale result never
   shows.
 
@@ -169,10 +170,7 @@ built cities), By trip length (a trip between two of its cities would count twic
 
 ## 8. Calls for her
 
-1. **What the number is.** (a) One number for all travel between the two, both ways (France-Germany 0.22x: long
-   trips 0.5, commutes 0.05), and + and - move every kind together. (b) Long trips only (France-Germany 0.5x, US-Canada
-   0.2x); commutes still move with it, unseen. (c) A plain 1x on top of today's rules, the same on every pair until
-   changed, so a normal game shows nothing worth seeing. **I'd take (a).**
+1. **What the number is**: settled 11-28, long trips only (section 3).
 2. **Closed borders let long trips through** (section 2). Close them to long trips too: a separate small task, a
    demand rule change, before stage 4 so the panel reads 0x there. **I'd do it.**
 3. **Range and steps**: 0 to 1, 1 meaning no border, the steps in section 4, typing for anything between. Nothing
@@ -180,8 +178,43 @@ built cities), By trip length (a trip between two of its cities would count twic
 4. **Country view**: leave out Trips within, To other places, By trip length, Top destinations and Goals reached for
    now. **I'd leave them out**; "Trips within France" and "To other countries" could be a later stage.
 5. **Trips beside each multiplier** ("396k/day"), so a change shows its effect. **I'd show them.**
+6. **One ratio for every kind of trip** (her 11-28: "would it be hard to just make all types of trips use the same
+   ratio (probably the long trip ratio, i assume most of the trips are long trips usually)?"). Long trips are most of
+   the trips across rich borders, not where commutes lead. A weekday, both ways, commuters and outings as two trips each;
+   the last column scales each commute and outing pair by its home's long factor over today's commute factor, with no
+   rebalancing:
+
+   | Pair | Long | Commutes | Everyday | Long share | All now | All on the long factor |
+   |---|---|---|---|---|---|---|
+   | Hong Kong-Shenzhen (the two zones) | 394k | 149k | 85k | 63% | 628k | 1.17M (x1.9) |
+   | France-Germany | 341k | 55k | 56k | 75% | 452k | 1.45M (x3.2) |
+   | US-Canada | 329k | 104k | 53k | 68% | 486k | 1.00M (x2.1) |
+   | US-Mexico | 163k | 313k | 191k | 24% | 667k | 1.96M (x2.9) |
+   | Malaysia-Singapore | 321k | 793k | 450k | 21% | 1.56M | 0.70M (x0.45) |
+   | India-Bangladesh | 88k | 1.52M | 421k | 4% | 2.03M | 0.51M (x0.25) |
+
+   What it would do: open-area commutes and outings x10 (0.05 to 0.5), France-Germany's 28,000 commuters a day to about
+   280,000, far above the real few tens of thousands; Hong Kong-Shenzhen about doubles, where 0.05 was kept because it
+   matched the Immigration Department's crossing counts (T-3484); US-Mexico triples, mostly US residents commuting into
+   Mexico (their long factor 0.26), the backwards flow T-3489 flags; Malaysia-Singapore falls to about 140,000
+   commuters against the 250,000-400,000 a day T-1738 matched; India-Bangladesh falls to a quarter (both sides'
+   long factor about 0.01).
+
+   How hard: (a) **in the game only**: stage 3 already scales the shipped commute and outing pairs for the sandbox;
+   the same code could use the long factor over today's commute factor everywhere, about 30 more minutes of that
+   agent. The lie: extra commuters and outings come on top of trips at home (nothing is rebalanced), and pairs the
+   offline solve dropped (under 1 a day) stay missing. (b) **properly, offline**: `joint_gravity.rs` and
+   `demand/cross.rs` take the long-trip rule by direction (the home's income, the open area) in place of
+   borders.json's national factor, zeros kept for closed borders, about one sim agent (40-60 min). Then every country
+   with a border pair within 150 km is solved again (17-30 min a country, China 2.4 h; on the order of two days of
+   solving for about 100 countries), with cross_everyday and market_zones.py after each, and every pack uploaded
+   again: a world data release. **I'd do neither now**: keep today's commute and everyday factors (two of them were
+   matched to counts), show the long-trip number, and let a sandbox move all kinds by one ratio. EU commutes too low is
+   T-810, better fixed with a factor checked against counts.
 
 ## 9. Player text
+
+Acknowledged by her 11-28.
 
 New:
 
@@ -207,28 +240,17 @@ Changelog, at the last stage: "added countries to the cities tab, with border mu
 
 ## 10. Stages
 
-One agent each. Estimates from `tools/agent_tokens.py stats` (median minutes: app logic 14, trip figures and sim 38,
-all agents 23).
+Stage 1, the read-only plan, is done (11-28): notes/T-4617.md, file by file. Its calls: the market is composed again
+with a ratio per country pair, the one way every reader sees one table; the corridor file is refused while a table is
+set; closed borders are closed in the game from the world, with no rows rebuilt.
 
-1. **Read-only plan** (Opus, about 200k, about 25 min). From the code, settle: every reader of trips across a border
-   in sim and app (`PairRule.b`, `place_eachway`'s near rows, `apart`, selection.rs, market_trip.rs, the corridor
-   file's corridors and sums, the commute and everyday pair builders, the airports' outside outings, marketRule.ts
-   `border`, `placeTrips`, `rowsAnswer`, the zone hover's `marketKinds`); how the table reaches each worker (a
-   Service field checked each solve, as fares are, or a market call such as `set_fare_factors`) and whether the
-   shared `Market` can change in place or is composed again; where demandClient decides which clusters a change
-   dirties (only those serving both countries); the corridor file, scaled or refused; the kept trips key. Time the
-   adjacency over outlines.json in Node. Writes notes/T-4617.md with stages 2-4 file by file.
-2. **Countries in the Cities tab** (Sonnet, about 250k, about 20 min; can run beside stage 3). The toggle, the
-   countries list and the country view without its border section. Budget: UI, typecheck and 1 screenshot.
-3. **The table in the demand WASM and workers** (Opus, about 400k, about 45 min; after call 2's task if she says
-   yes). Rust tests: no table gives today's bits, a pair's trips scale by the ratio, 1 equals no border, a closed pair
-   opens on the ordinary rule. Budget: trip figures, 1 figure diff on the real NYC save, which must not move.
-4. **Border multipliers** (Opus, or Sonnet if stage 1's plan leaves no open questions; about 350k, about 30 min).
-   Adjacency, the shown numbers and trips from the rows, the sandbox stepper and back icon, the header field, one
-   undo, the kept trips key; the docs below, DECISIONS (section 4's lies), the changelog item. Budget: app logic,
-   typecheck and 1 game run: a sandbox game near a border, change one, see the trips move, reload, Ctrl+Z.
+2. **Countries in the Cities tab**, T-4631 (Sonnet; can run beside 3). Budget: UI, typecheck and 1 screenshot.
+3. **The table in the demand WASM and workers**, T-4632 (Opus). The Rust tests notes/T-4617.md lists; 1 figure diff on
+   the real NYC save, which must not move.
+4. **Border multipliers**, T-4617 itself (Opus, or Sonnet). Budget: app logic, typecheck and 1 game run: a sandbox game
+   near a border, change one, see the trips move, reload, Ctrl+Z.
 
-About two hours of agent time in all.
+Closed borders closed to long trips: its own task, before 4 (notes/T-4617.md has its draft).
 
 ## 11. Docs to change when built
 

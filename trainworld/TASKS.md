@@ -170,10 +170,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4095 [P3] {L:checks} Agent worktrees with only trainworld checked out
   - Context: From T-4088: each tree is a full 1.4 GB copy of maps/, of which about 0.2 GB is trainworld; a sparse checkout in agent-tree.mjs would save 10-15 GB with 10 trees.
   - Goal: New trees hold only trainworld (and what its builds need); land and remove still work.
-- T-4153 [P2] {L:edit-speed} Redraw only the cut stretch of a line
-  - Context: You, 11-23: "this is the entire issue". Stages 10-11 landed 11-27: per-line passes and train speeds redone only for the lines an edit changed. Left: the bands' last whole-line copies (10-15 ms on your Asia save) and sample tables kept per line (a station edit copies one whole, up to 3.3 MB).
-  - Goal: A station on a line's track on Asia under 100 ms of network build, timed on a quiet machine; no sample table copied whole.
-  - Other: Folds in T-4429, T-4459. notes/T-4153.md "Stage 11"; notes/T-4267.md section 4 (B4, B5)
+- T-4153 [P2] {L:edit-speed} Redraw only the cut stretch of a line (taking, 2026-11-28, agent cut4153)
+  - Context: You, 11-23: "this is the entire issue". Stage 12 (tree cut4153, 11-28): the samples' tables written in place and each line's strokes its own, so a station edit copies no table in the build. Left: the bands' last whole-line copies for a cut line (10-15 ms on your Asia save), the counts map, a cut line's inner stops.
+  - Goal: A station on a line's track on Asia under 100 ms of network build, timed on a quiet machine.
+  - Other: Folds in T-4429, T-4459. notes/T-4153.md "Stage 12"; notes/T-4267.md section 4 (B4)
 - T-4284 [P2] {L:edit-speed} The page redoes only what an edit changed, stage 6
   - Context: Stage 5 (tree pagestage5b, 11-28): a state's signals set in one go, the world's lookups kept per list, the busiest station and the pick grids by what changed. Not measured on your Asia save. Left: whole map copies each state (nodes, stops, edge points), the demand figures' built zones, fare income's pass over every line (the base pool's rule).
   - Goal: Under 20 ms of the page's own work for a station placed or removed on Asia, measured there.
@@ -183,7 +183,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: Under 0.5 ms an edit on Asia.
   - Other: notes/T-4150.md "Left"
 - T-4431 [P1] {L:edit-speed} A station's owed settle under 40 ms on the trunk (taking, 2026-11-28, agent settle2)
-  - Context: Stage 1 (11-28, tree settle): the weekend service shares the weekdays' rebuilt passing plans, so placing weekend departures no longer works their outcomes out again (exact). The rest is the shared stretch's own work: a new stop moves every later meeting, and nothing past it is reused to the bit. Left: T-4445, T-4446, T-4590, T-4591, T-4432.
+  - Context: Stages 1-2 (11-28, exact): the weekend service shares the weekdays' rebuilt passing plans, and takes their rebuilt lines and each timetable its holds leave the same (small on your Asia trunk: its lines run other weekend rates). The rest is the shared stretch's own work: a new stop moves every later meeting. Left: T-4445, T-4446, T-4590, T-4591, T-4432.
   - Goal: Under 40 ms natively on the click run's trunk, measured once those land.
   - Other: notes/T-4431.md; notes/T-4281.md "Stage 4"
 - T-4590 [P2] {L:edit-speed} Passing plans worked out with less sweeping
@@ -191,8 +191,8 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: Half the plans' cost on that click, the figure shift (total rail trips, lines that move most) brought to you before landing.
   - Other: notes/T-4504.md; notes/T-4431.md
 - T-4591 [P2] {L:edit-speed} Rebuilt lines' profiles keep the hops a new stop leaves
-  - Context: From T-4431: a station rebuilds its lines' whole runs and profiles on weekdays and weekends (about 20 ms in Node on your Asia trunk), though past the two hops around it every hop and hold is the same, moved a few mm along the track.
-  - Goal: Those hops taken from before, figures within rounding; the lines' rebuild and profiles under 5 ms on that click.
+  - Context: From T-4431: a station rebuilds its lines' whole runs and profiles (the weekend copy takes the weekdays' since stage 2). Past the two hops around it each bare hop is the same, moved a few mm; on your Asia trunk the passing plans' waits move along the whole shared stretch, so those holds are planned again anyway.
+  - Goal: The hops and holds a new stop leaves taken from before, figures within rounding, if a first measure on the trunk shows them worth it.
   - Other: notes/T-4431.md
 - T-4291 [P2] {L:edit-speed} The worker's state after an edit, what's left
   - Context: Most landed 11-25 to 11-27. Your Asia save in Node now: model calls 3.3-4.1 ms a state, rows 11-53, post about 15. Still whole per edit: line stamps and money keys, edges compared, phase tables, line ends, samples and bends, marks and full track lists, bus rows read 25 times, the drawn network's arrays in the post.
@@ -210,10 +210,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: From review30 of T-4272: a purchase is shared by value between every line whose cars rose, across fleets, so part of a bus purchase can be booked to a rail line's regions. The total is right.
   - Goal: Each mode's purchase booked only to lines of that mode.
   - Other: notes/T-4272.md "Left"
-- T-4442 [P1] {L:edit-speed} Later clicks on running track under 100 ms
-  - Context: Your Asia save, 11-25: later clicks in a run about 100 ms (p90 255, up to 350 on a 3-line trunk), each waiting for the click before's train work. Stages: a quick run shares its train work (your 11-27 yes), trains noted only for lines reached, far lines settled a moment later only if still slow. T-4431 runs beside it.
+- T-4442 [P1] {L:edit-speed} Later clicks on running track under 100 ms (taking, 2026-11-28, agent clicks4442)
+  - Context: Stage 1 (11-28, tree clicks4442): a quick run shares its train work (your 11-27 yes), which now runs in three pieces a click can go between; a click during the last (the settle and timing) still waits. Left: that piece split, trains noted only for lines reached, far lines later only if still slow, then your Asia click run.
   - Goal: Every station and track delete of the click run confirmed within 100 ms on your Asia save, timed in the page.
-  - Other: Folds in T-4272, T-4432 (splitting the settle, the fallback), T-4446, T-4464. Stages A1, C4, C7 in notes/T-4267.md section 4; notes/T-4281.md "Stage 4"; notes/T-4272.md
+  - Other: Folds in T-4272, T-4432 (splitting the settle, the fallback), T-4446, T-4464. Stages A1, C4, C7 in notes/T-4267.md section 4; notes/T-4281.md "Stage 4"; notes/T-4272.md; notes/T-4442.md
 - T-4445 [P2] {L:edit-speed} {after:T-4431} The weekend work costs only the edited lines
   - Context: T-4267 stage C3. After a click the weekend service copy and its departures take 49 of the 152 ms train work on your Asia trunk (T-4441), for 3 lines; most of it goes over every line, some of it three times. T-4431 (running) works on the same settle: read its notes first.
   - Goal: Under 10 ms in T-4441's run (49 there), the same weekend timetables to the bit.
@@ -251,14 +251,18 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: A standing check of every layer against a whole build after random edits; then every later click under 100 ms and a station built under 200 ms on Asia.
   - Other: notes/T-4267.md
 - T-4501 [P1] {L:loading} A city's bubbles wait minutes on one core (taking, 2026-11-28, agent bubbles2)
-  - Context: Landed 11-28 (17b4e2074): a city a new line reaches gets its light copy back. Gemini's review still finds waits: the zone in view's first ask cached from a busy worker; regional and airport legs asked of busy workers; a cluster-final zone showing 0 rail; a failed copy download dropping the zone; reopened copies never closing.
+  - Context: Fixed in tree bubbles2, 11-28, what Gemini's review found: a city's first ask no longer waits on the busy worker, nor do its trips with other places; its own first figures show with rail; a failed copy leaves it as it was; copies close after you leave. Reading, New York save: bubbles 0.5 s after its copy opened.
   - Goal: You say on 8800 that a city's bubbles show soon after building to it.
   - Other: Review: `reports.py show r-fe3793f0 --full`, Gemini's answer artifacts/trainworld/gemini/T-4501-gemini-out.md; notes/T-4501.md
-- T-4614 [P2] {L:edit-speed} A newly reached city shows no rail for minutes
-  - Context: You, 11-28, Chongqing: your line reached 17 new cities in three edits, so the recalculation restarted with no quick local stage (T-3925), and the side solve (T-4220) takes at most 5 new cities. Their trips showed no rail until it ended, about 6 minutes on one core.
+- T-4614 [P2] {L:edit-speed} A newly reached city shows no rail for minutes (taking, 2026-11-28, agent reach4614)
+  - Context: You, 11-28, Chongqing. Found (tree reach4614): your line opened 38 new market packs, so the market was composed again and the edit lost its quick local stage; the restarts cost only 20 s. A reached city's rail is mostly trips to other places, which only the whole recalculation gives now: 6+ minutes on one core.
   - Goal: A city a new line reaches shows its rail trips within a minute, on your Asia save on Auto.
+  - Other: notes/T-4501.md, notes/T-4614.md
+- T-4625 [P3] {L:loading} Bubbles turned on during a recalculation wait for it
+  - Context: Found by bubbles2 (T-4501), 11-28, New York save: bubbles turned on (or a purpose picked) during a whole recalculation after a line in that zone came only at its final, 127 s later. The figures on screen can't be drawn on the zone's new stations.
+  - Goal: Those bubbles show within seconds, from the figures on screen.
   - Other: notes/T-4501.md
-- T-4585 [P2] {L:loading} Reloads stopped feeling instant
+- T-4585 [P2] {L:loading} Reloads stopped feeling instant (taking, 2026-11-28, agent reload4585)
   - Context: Found (tree reloadcache): kept trips come back only if the calculation for the exact network was stored, no city or drive-time data changed (country runs), and the same cities were open; even then the card waits for the network (NYC 18 s). Diagnostics now log each kept-trips read and write. Your 11-27 Asia load's network changed once without an edit.
   - Goal: Your next slow reload's diagnostics name why it missed, and a big save's network no longer changes during its load without an edit.
   - Other: notes/T-4585.md
@@ -502,9 +506,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Other: notes/T-1200.md and notes/T-1211.md.
 
 ## Interface
-- T-4622 [P2] {L:loading} Reload and quit prompts save first
-  - Context: You, 11-28: "if we are asking people to reload, if it makes sense for them to save, we should say save and reload or save and quit rather than just reload or quit, so they dont have to do it themselves." T-4618 does its own prompt; the rest (crash notes, memory notes, update notes, menus) are left.
-  - Goal: Every prompt that asks a player to reload or quit saves first where saving is possible, and its button says so.
 - T-4373 [P4] {L:small-fixes} Line panel shows another city's line and won't close
   - Context: A player on 0.4.7.1 (tw-feedback 1795758918-74f19db0, 11-27): with the list filtered to Tokyo, the open panel showed a Gifu to Nagoya line's stops under a Tokyo line. Not reproduced 11-27: the panel keys by line id, and Escape or a map click close it.
   - Goal: Reopen if another player reports it with steps or a diagnostics download.
@@ -560,13 +561,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Stage 3g landed on tw/track 11-22: `realnet.py resave` re-saves all 41 starts as TWT7 with bundles (same fingerprints, London 256 ms), but data/packs/real keeps today's TWT6 files since master can't read TWT7. T-3965 rebuilds them with station records first.
   - Goal: At the merge, in an empty `REALNET_OUT`, `realnet.py resave` exits 0 with 41 lines, then `realnet.py ship` (never ship without it: stale October files). Steps in notes/T-3958.md.
   - Other: notes/T-3958.md (on tw/track).
-- T-4593 [P2] {L:track-rework} Connecting a track checked by pointer in a game (taking, 2026-11-28, agent join4593)
-  - Context: T-4067 links a single drawn from an added track's loose end. Cargo passes, and in a game a route from the game's own hover there (node, join point, dot) links it. But one play.mjs press-press run made no link (that single started on open ground beside the end), and a probe saw no tag.
-  - Goal: Her sequence by pointer in a new NYC game: a double made 4 tracks, a single from each new track's end, a line on them running, the tag shown.
-  - Other: notes/T-4067.md
-- T-4624 [P2] {L:track-rework} A second Add a track charges the station upgrade early
-  - Context: Gemini on T-4520 (notes/release-findings.md): on tw/track a second Add a track on a held single (3 tracks) turns a node station by_track in station_price_built (net/store.rs:695-697), so its 1 to 2 track cost is charged at once, before Construct.
-  - Goal: The upgrade is charged at Construct only; the quote shows it, cash unchanged until then.
 - T-4030 [P2] {L:track-rework} {after:T-4037} Tracks held as their own records in memory
   - Context: Stages a to f landed on tw/track 11-22 (T-4031 to T-4036): track records on pieces, runs on derived edges, paths naming tracks, trains and ribbons per track, platforms on tracks, routing to stop points. Stage g, stations placed without cutting track, is T-4037.
   - Goal: Closes with T-4037.
@@ -576,7 +570,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: The single reads the joined track's real way, with `way_lines` checking lines in the same edit.
   - Other: notes/T-4038.md
 - T-4037 [P2] {L:track-rework} Stations placed without splitting track (taking, 2026-11-28, agent g3c)
-  - Context: Your (b), 11-23: routes written on the track as stations cut it. Built on tw/track: g1, g2, g3, and part of g3b (failing tests 82 to 50). Left: one-track stations, one-way leg cases, test rewrites, the branch review's station bugs, then the station tool switched, and g4, the drawing.
+  - Context: Stations go on the track as anchors (`add_station` kind 2) and the whole Rust suite passes on them (g3c, 11-28), but the app still sends a split (`STATION_KIND` 4) until T-4628's last gaps close. Design: notes/T-4037-design.md.
   - Goal: The station tool places stations without cutting track on single, double and 4 tracks; figures equal to a split on the reference saves; undo exact.
   - Other: About 5-7.5 h. Design notes/T-4037-design.md; progress notes/T-4037.md (on tw/track); notes/T-3444-design/10-build-plan.md
 - T-4517 [P2] {L:track-rework} {after:T-4043} Platform ids apart from node ids
@@ -590,6 +584,14 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: T-4518 made level, track type, single/double and rebuild take a part of a piece between stations (cut out in the same edit), but the app still picks whole pieces, so nothing sends a part yet.
   - Goal: A click on track with stations on it picks and outlines only the part under the pointer; the bar's edits and quote change that part, one undo.
   - Other: About 1.5-2.5 h, with the station tool switch (T-4037). notes/T-4518.md "Left"
+- T-4627 [P2] {L:track-rework} {after:T-4608} Delete takes the part between stations
+  - Context: With stations off the track, a piece runs junction to junction past them, so deleting the stretch past a station removes the whole piece and keeps each station on a short stub. T-4518 gave the other pick edits parts; delete has none yet.
+  - Goal: Deleting the part past a station removes only that part, the station keeping its platform end (as T-1161).
+  - Other: notes/T-4037.md "g3c"
+- T-4628 [P2] {L:track-rework} Last anchor gaps before the station tool switch (taking, 2026-11-28, agent g3d)
+  - Context: Three tests still fail placing anchors (parked on splits): a stop added past a line's end moves trains by the extension, removing an end stop with its track breaks the line, a station edit redraws whole runs. Plus release findings T-4520 lines 12-13 and the free station.
+  - Goal: Those pass on anchors, then `STATION_KIND` 2 in clockEdits.ts, one game run and the NYC figure diff.
+  - Other: notes/T-4037.md "g3c", Left 1-6
 - T-3961 [P2] {L:track-rework} {after:T-4037} Old station nodes merged into anchors
   - Context: Stage 4b. Under your (b) the converter renumbers line paths into parts, exactly; lengths merge within 1 mm (to the bit merged 22 of 4,581 reference stations, within 1 mm 2,790). Every field keyed by an old station node moves with it: fare zones, BRT, links, separated pairs, kept bus stops' connections, lines' stops and picks.
   - Goal: Old saves' station nodes become stations on anchors, figures equal to before within the tolerance.
@@ -761,10 +763,10 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
 - T-2984 [P2] {L:borders} Border factors for named pack pairs
   - Context: Gaza and the West Bank should be 0 and Jerusalem's halves higher than IL|PS; today the pack line's 0.5 applies.
   - Goal: A separate hand list is read by joint_gravity.rs and demand/cross.rs; needed before Gaza is built.
-- T-4617 [P2] {L:borders} Countries in the cities panel, with border multipliers (taking, 2026-11-28, agent none)
-  - Context: Your 11-28 ask: a toggle at the Cities tab's top left between cities and countries; a country shows its cities' figures summed and its 10 nearest countries, each with its border multiplier, adjustable in sandbox. The design is written; nothing built. Takes the border half of T-3857.
-  - Goal: Countries listed in the Cities tab with summed figures and a border list; in sandbox, a pair's multiplier scales every trip across that border and is saved with the game.
-  - Other: notes/T-4617-design.md
+- T-4617 [P2] {L:borders} Border multipliers in the country view (taking, 2026-11-28, agent borders4)
+  - Context: Your 11-28 ask: each country's 10 nearest countries with their long-trip factor, adjustable in sandbox. The countries list (T-4631) and the table in the demand workers (T-4632) are built; left is the panel (stage 4). Takes the border half of T-3857.
+  - Goal: In sandbox, a pair's multiplier scales every trip across that border, saved, one Ctrl+Z; clicking again recalculates on the newest setting at once (your 11-28).
+  - Other: notes/T-4617.md, notes/T-4617-design.md
 - T-2985 [P3] {L:census-totals} Israel's people on the end-2024 register
   - Context: The census totals for Israel (T-2964) leave out 2-3 years of growth since the 2022 census.
   - Goal: People from CBS's end-2024 locality register spread over the census statistical areas.
@@ -1006,14 +1008,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Your 11-27: single-train moves, a 90 s minimum gap between lines at shared stops and an auto-space option per line land in one release with the real-gap waits (T-4514). Design updated 11-28: about 29 h in 18 stages, T-4543 to T-4560, each landing switched off until T-4559.
   - Goal: All 18 stages landed and switched on; closes with T-4560.
   - Other: notes/T-4511.md
-- T-4551 [P2] {L:timetables} {after:T-4550} Real-gap waits read moved trains
-  - Context: Stage 9 of 18 (T-4511). The waits at shared stops lay out each line's real departures, moves included, instead of one even pattern per period.
-  - Goal: A moved train changes the wait as its gaps say; with no moves, T-4514's figures to the bit. About 1 h.
-  - Other: notes/T-4511.md "Stages"
-- T-4552 [P2] {L:timetables} {after:T-4551} Minimum 90 s gap between lines at shared stops
-  - Context: Stage 10 of 18 (T-4511). Your 11-27 ask: after each edit the game moves single trains so lines leaving one platform onto the same track are 90 s apart, the less frequent line's train moving, within its range.
-  - Goal: Lines every 11 and 14 min on one stretch keep 90 s all day with no extra trains; NYC's real save unchanged. 2 h.
-  - Other: notes/T-4511.md "Stages"
 - T-4553 [P2] {L:timetables} {after:T-4552} Minimum gap with player moves and partners
   - Context: Stage 11 of 18 (T-4511). A player's step that would leave its train under 90 s from another line's is refused with the reason; partners move together; what can't be cleared is counted.
   - Goal: The refusal names the other train; a whole Asia pass under 20 ms natively. 1-1.5 h.
@@ -1021,14 +1015,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-4554 [P2] {L:timetables} {after:T-4553} Auto-space a line's trains in the sim
   - Context: Stage 12 of 18 (T-4511). Your 11-27 idea: an option per line, off by default, moving its trains to even out gaps at stops it shares, counting its own stops too, so a short shared stretch barely moves it.
   - Goal: Lines every 11 and 14 min, one spaced, get within 15% of even waits there; every Belgrade line on under 25 ms an edit natively. 2-3 h.
-  - Other: notes/T-4511.md "Stages"
-- T-4612 [P2] {L:timetables} {after:T-4556} Reset moved trains and open the schedule on a train
-  - Context: The rest of stage 14 (T-4511). T-4556 gave a picked train its arrows, the knock with its reason and a dot. Left: "Reset N moved trains" in the table's tools as one undo, the train view's schedule icon opening the window on that train, and the hover naming trains timed with it.
-  - Goal: A game run: three moved trains reset in one click and back with one Ctrl+Z. About 1.5 h.
-  - Other: notes/T-4556.md "Left"
-- T-4557 [P2] {L:timetables} {after:T-4556} Weekdays and weekends switch for the timetable
-  - Context: Stage 15 of 18 (T-4511). A Weekdays / Weekends switch over the schedule window's table, chart and board, so weekend moves can be seen and made.
-  - Goal: A game run: a weekday move shows on the weekday table only. 1.5-2 h.
   - Other: notes/T-4511.md "Stages"
 - T-4558 [P2] {L:timetables} {after:T-4557} Auto-space toggle in the schedule window
   - Context: Stage 16 of 18 (T-4511). The per-line option "Space trains evenly with other lines" in the table's tools, shown only for lines on a shared stop.

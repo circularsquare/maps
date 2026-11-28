@@ -62,6 +62,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-16 (Anita, T-534): A neighbourhood can name a station if within 3.5 km of its nearest fellow (Anita, was 3 km), so Harlem, Williamsburg and Midtown qualify; Manhattan (12 km) does not.
 
 ## Lines and scheduling
+- 2026-11-28 (T-4557): A moved train is stored in the row of the kind of day it runs on, so a weekend move shows on the weekend table only; a weekend train moves alone, since timed partners are worked out for weekdays only. notes/T-4612.md
 - 2026-11-28 (T-4556): A picked train's arrows sit in a 30 px band that opens over the timetable's hour marks while a train is picked (the table steps down). A step past a limit goes to the limit; the knock and its reason come on the next click. notes/T-4556.md
 - 2026-11-27 (Anita, T-4336): Cable car cabins hold 10 riders, as Mi Teleferico's, every 12 s at the most: 3,000 an hour each way. Counted at crush, so the rated load is 6.7 (every vehicle's crush is 1.5 times its rated load). notes/T-4334.md
 - 2026-11-27 (Anita, T-4514): A nudge calculates trips only where it moves a shared stretch's wait past 5 s since demand's network. Other waits are by headway; a stop's first and last trains move by up to the offset, reaching demand at the line's next edit (the lie). notes/T-4514.md
@@ -96,6 +97,7 @@ artifacts/trainworld/T-4120/.
 
 ## Demand
 
+- 2026-11-28 (Anita, T-4634): Borders closed to commutes (borders.json zeros) carry no long trips either, closed in the game, not the rows. Lie: those trips vanish while the normalisers still count them; trips with places that have no zone stay the rule's under a closed border or sandbox table. notes/T-4632.md
 - 2026-11-28 (Anita, T-4617): The countries panel shows each border's long-trip factor; a sandbox border multiplier moves long trips, commutes and everyday trips by one ratio. Today's commute and everyday factors stay (two matched to counts); one factor for all kinds was ruled out. notes/T-4617-design.md
 - 2026-11-28 (T-4610): A zone's everyday trips with each partner zone are split from the place's everyday total by the partners' weekday shares, so a pair's bubble can be 0.1% off its hover (943,376 against 944,131). Lie: each place's mix of periods and purposes is taken as the market's. notes/T-4610.md
 - 2026-11-28 (T-4567): A market access list also keeps the best station of a line longer than any already listed (still at most 10), so an inter-city station stays listed once the metro reaches it. Lie: line length stands for how far a line goes. notes/T-4567.md
@@ -284,7 +286,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-10 (Anita, T-087): A train's fill is a gauge: half full when seats are taken, full at crush, red rim over, showing the busiest hour by default. Fill in proportion to crush and colouring trains by load were rejected.
 
 ## Saves and performance
-- 2026-11-28 (T-4501): A zone in view or beside it that a station reaches before a solve covering it shows opens its bare copy again for its bubbles. Lie: until that solve lands they show no rail, and trips with other places as last answered (none if never). The copy closes 60 s after leaving the map. notes/T-4501.md
+- 2026-11-28 (T-4501): A zone in view or beside it that a station reaches before a solve covering it shows takes its bubbles from a bare copy again. Lie: until that solve lands, no rail, and trips with other places as last answered (none if never). notes/T-4501.md
 - 2026-11-28 (Anita, T-4586): A kept result stands in when only the market differs (a country run's market packs and drives, or which markets are open); changed city packs still mean a full load (cells may be renumbered). Lie: minutes of old trips to other places; new places show none.
 - 2026-11-28 (T-3659): Of caelum418's PR 23 we took stations-only fare columns and each far station's weight log taken once a zone in the pass. Stored f64 logs would double the access lists in WASM (98 MB on all China); its deferred walking times clash with T-4179's dropped waits. notes/T-3659.md
 - 2026-11-28 (T-3160): The commutes' station pairs, read only by the station and place views, are kept as 16-bit half floats under one power-of-two scale: Tokyo's real-network start solves in 20 MB less (40 to 20). Lie: each pair within 1 part in 2,048; rail figures untouched. notes/T-3160.md

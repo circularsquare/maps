@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c050",
+      "text": "no long trips cross closed borders, like between the two koreas or india and pakistan",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4634",
+      "by": "borders3b",
+      "at": "2026-11-28T17:34:45Z",
+      "rev": 1,
+      "area": "demand",
+      "fix": false
+    },
+    {
       "id": "c049",
       "text": "fixed new lines earning almost no fares while their trips were being calculated",
       "edited": null,

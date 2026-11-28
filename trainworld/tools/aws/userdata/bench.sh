@@ -27,6 +27,7 @@ main() {
     v=GET_$t; [ -n "${!v:-}" ] || continue
     mkdir -p /w/$t; curl -sSf -m 300 "${!v}" | tar xz -C /w/$t
     ln -sfn /w/data /w/$t/trainworld/data
+    mkdir -p /w/$t/artifacts/trainworld/perfbench
   done
   curl -sSf -m 300 https://nodejs.org/dist/$NODE/node-$NODE-linux-x64.tar.xz | tar xJ -C /opt
   export PATH=/opt/node-$NODE-linux-x64/bin:$PATH
@@ -34,7 +35,7 @@ main() {
   step chrome
   curl -sSf -m 300 -o /tmp/chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
   apt-get update -q >/dev/null
-  apt-get install -y -q /tmp/chrome.deb >/dev/null
+  apt-get install -y -q /tmp/chrome.deb build-essential >/dev/null
   google-chrome --version
   step rust
   curl -sSf -m 300 https://sh.rustup.rs | sh -s -- -y -q --profile minimal --default-toolchain $RUST --target wasm32-unknown-unknown
