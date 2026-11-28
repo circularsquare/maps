@@ -1256,7 +1256,7 @@ impl TrackApi {
         let own = self.new_own(&name);
         let st = StationData { platform, name, named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own, road: None, at: [None; 2] };
         // on quad, the drawn pair's only (T-1687)
-        let r = self.station_ops(Some(&route), &[(e, s)], &st, dry, false);
+        let r = self.station_ops(Some(&route), &[(e, s)], &st, dry, true);
         if r != 0 || dry {
             self.release(&nn, &ne);
         }

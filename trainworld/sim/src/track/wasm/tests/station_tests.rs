@@ -51,12 +51,28 @@ fn a_station_placed_before_its_name_takes_it_after() {
 }
 
 /// T-2797: the short piece past a station's platform cannot be removed (a removal would lay it
-/// back), and says so; removing the station frees it.
+/// back), and says so; removing the station frees it. A station on open ground is an anchor
+/// (T-4037), its piece no longer than it keeps: the same.
 #[test]
 fn a_stations_end_piece_is_refused_until_the_station_goes() {
-    let mut a = api();
     let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(240.0, 0.0).iter()).copied().collect();
-    assert_eq!(a.add_free_station(&ends, 2, 200, "Open".into()), 0, "{}", a.issues());
+    let mut b = api();
+    assert_eq!(b.add_free_station(&ends, 2, 200, "Open".into()), 0, "{}", b.issues());
+    let station = b.nodes_info().chunks(10).find(|c| c[7] > 0.0).unwrap()[0] as u32;
+    assert!(live_edges(&b).len() == 1 && b.w.net.anchor_of(station).is_some(), "one piece, the station on it");
+    // the piece past the platform's trim goes, then what is left under it is refused
+    assert_eq!(b.delete_edge(live_edges(&b)[0]), 0, "{}", b.issues());
+    let one = live_edges(&b);
+    assert_eq!(one.len(), 1);
+    assert_eq!(b.delete_edge(one[0]), 1);
+    assert_eq!(b.issue_kinds(), "StationTrack");
+    assert_eq!(b.remove_station(station), 0, "{}", b.issues());
+    assert_eq!(b.delete_edge(one[0]), 0, "{}", b.issues());
+    assert!(live_edges(&b).is_empty());
+    // (a station splitting its piece, as placed before T-4037)
+    let mut a = api();
+    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_station(4, live_edges(&a)[0], 120.0, 0.0, 200, "Open".into()), 0, "{}", a.issues());
     let station = a.nodes_info().chunks(10).find(|c| c[7] > 0.0).unwrap()[0] as u32;
     // 120 m each side of a 200 m platform: the part past the trim goes
     for e in live_edges(&a) {
@@ -134,16 +150,16 @@ fn a_free_station_lays_its_own_track() {
 #[test]
 fn removing_a_station_joins_the_pieces_either_side() {
     let station = |t: &TrackApi| (0..t.w.net.node_count() as u32).find(|&k| t.w.net.node_ok(k) && t.w.net.platform_len(k) > 0).unwrap();
-    // on open ground
+    // on open ground: an anchor (T-4037), its piece never cut
     let mut a = api();
     let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(240.0, 0.0).iter()).copied().collect();
     assert_eq!(a.add_free_station(&ends, 2, 200, "Open".into()), 0, "{}", a.issues());
     let (st, before) = (station(&a), live_edges(&a));
-    assert_eq!(before.len(), 2);
+    assert_eq!(before.len(), 1);
     assert_eq!(a.remove_station(st), 0, "{}", a.issues());
     let left = live_edges(&a);
-    assert_eq!(left.len(), 1, "one piece left");
-    assert!(!a.w.net.node_ok(st), "the joint went too");
+    assert_eq!(left, before, "the one piece left");
+    assert!(!a.w.net.node_ok(st), "its node went too");
     assert!((a.w.net.edge_len[left[0] as usize] - 240.0).abs() < 0.01);
     assert_eq!(a.undo(), 0);
     assert_eq!(live_edges(&a), before);

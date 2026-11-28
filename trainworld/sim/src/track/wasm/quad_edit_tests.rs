@@ -446,7 +446,11 @@ fn removed_track_keeps_a_piece_under_the_station() {
     let fresh = || {
         let mut a = TrackApi::new(-73.985, 40.758, true);
         let ends = [0.0, 0.0, -140.0 * c, -140.0 * s, 0.0, 0.0, 0.0, 140.0 * c, 140.0 * s, 0.0];
-        assert_eq!(a.add_free_station(&ends, 2, 200, "Lone".into()), 0, "{}", a.issues());
+        assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+        // (a station splitting its piece, as placed before T-4037: the rule is a node station's; an anchor keeps its
+        // platform's stretch of the piece, `anchor_keep`)
+        let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+        assert_eq!(a.add_station(4, e, 0.0, 0.0, 200, "Lone".into()), 0, "{}", a.issues());
         let st = (0..a.w.net.node_count() as u32).find(|&k| a.w.net.node_ok(k) && a.w.net.platform_len(k) > 0).unwrap();
         (a, st)
     };

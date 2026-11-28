@@ -906,17 +906,21 @@ them, and the unpaired one-way tracks pair in slot order, each with the nearest 
 other way (A B A B pairs 0-1 and 2-3, A A B B 1-2 and 0-3, A B B A 0-1 and 2-3; A B A leaves one unpaired, its
 lines' returns routed). A line's path names a track by its key (T-4033), and routing runs over track ends. Where two
 pieces of one count meet end to end and a way has more than one track, each slot carries on as the same slot (no
-crossover appears at a plain joint). A station whose platforms go by its node's axis (every station the station
-tool places) may have no piece there running two tracks one way; one whose platforms name their tracks (T-4035: by
+crossover appears at a plain joint). A station whose platforms go by its node's axis (one on a node: the station
+tool's at a track end or a joint) may have no piece there running two tracks one way; one whose platforms name their tracks (T-4035: by
 slot across the node, both pieces then the same count, or on a piece's tracks for a station off the track, an
 anchor) may, and a track with no platform there runs past it: a line stopping there from that track is refused, as
 at a one-track station. An anchor is a node with no ports at its platforms' middle, where the compile cuts every
-track of its piece (`derived.rs`). `add_station` kind 2 places one (kind 4 splits the piece, as stations were placed before T-4037; the station tool
-sends 4 until T-4628, `STATION_KIND` in clockEdits.ts): at the node a split would make, platforms on every track of single or double
+track of its piece (`derived.rs`). The station tool places one inside a piece (`add_station` kind 2, `STATION_KIND` in
+clockEdits.ts; kind 4 splits the piece, as stations were placed before T-4037), and a station on open ground is one on
+its own new piece (`add_free_station`): at the node a split would make, platforms on every track of single or double
 track, on three or more the two outer ones, a one-track station's on the track nearer the point, with every line over
 the piece written in parts at the new cut in the same edit. A split of its piece moves the anchors past it to the far
 half and renumbers the parts; a join carries them onto the joined piece at the same place; an edit that lays the
-piece again (a drag, a level) keeps each anchor's middle by chainage and moves its node there; removing one makes the
+piece again (a drag, a level) keeps each anchor's middle by chainage and moves its node there, and its platforms go
+where `anchor_at` lays them when one's track is gone or still in the blueprint, both stand on one track of more, or a
+one-track station's track no longer runs its trains' way (Construct giving a held track its own way); Add a track,
+Construct and a way change plan their lines with the platforms moved so (`way_lines`, T-4628). Removing one makes the
 two parts either side one again on every line over the piece, and removing a piece removes its anchors. Dragged
 alone, an anchor slides along its piece to the nearest point, never past another station on it nor nearer the
 piece's ends than a platform may come; a constructed one stays. An edit that would leave a platform off its piece's

@@ -2032,6 +2032,19 @@ impl TrackWorld {
         self.unsketch(inv);
         Err(issues)
     }
+    /// T-4628: `sketch` (unchecked) with the anchors on the pieces it lays again moved as the edit itself moves them
+    /// (`anchor_follow_ops`, `planned` as there), so a plan made on it sees their platforms where they will be.
+    pub(crate) fn sketch_followed(&mut self, op: Op, planned: bool) -> Result<Op, Vec<Issue>> {
+        let (inv, _, der) = self.apply_and_derive(op)?;
+        let ops = self.anchor_follow_ops(&der, planned);
+        if ops.is_empty() {
+            return Ok(inv);
+        }
+        Ok(match self.apply_and_derive(Op::Batch(ops)) {
+            Ok((inv2, _, _)) => Op::Batch(vec![inv2, inv]),
+            Err(_) => inv,
+        })
+    }
     pub(crate) fn unsketch(&mut self, inv: Op) {
         let _ = self.apply_and_derive(inv);
     }
@@ -2602,7 +2615,7 @@ impl TrackWorld {
         let (mut inv, mut t, mut der) = self.apply_and_derive(op)?;
         // T-4037: an anchor on a piece the edit laid again (reshaped, joined, levelled) keeps its platforms' middle, by
         // chainage; its node goes to where that is now, in the same edit
-        let ops = if rerouted { self.anchor_follow_ops(&der) } else { vec![] };
+        let ops = if rerouted { self.anchor_follow_ops(&der, false) } else { vec![] };
         if !ops.is_empty() {
             if let Ok((inv2, t2, der2)) = self.apply_and_derive(Op::Batch(ops)) {
                 merge_derived(&mut t, &mut der, t2, der2);
@@ -2668,8 +2681,9 @@ impl TrackWorld {
     }
 
     /// T-4037: ops moving each anchor on a piece `der` derived again to its platforms' middle on the piece as it is now
-    /// (`apply_rerouted`), where it is more than 5 cm off or on another level.
-    fn anchor_follow_ops(&self, der: &super::net::Derived) -> Vec<Op> {
+    /// (`apply_rerouted`), where it is more than 5 cm off or on another level, and its platforms onto the tracks there
+    /// (`anchor_laid`, `planned`: those still in the blueprint too, as Construct will leave them).
+    fn anchor_follow_ops(&self, der: &super::net::Derived, planned: bool) -> Vec<Op> {
         let net = &self.net;
         if net.dedges_empty() {
             return vec![];
@@ -2684,16 +2698,24 @@ impl TrackWorld {
                 if (x - nd.x).hypot(y - nd.y) > 0.05 || level != nd.level {
                     ops.push(Op::Node { id: m, data: Some(NodeData { x: quant(x), y: quant(y), level, ..nd }) });
                 }
-                // T-4037: its piece laid again with other tracks (single or double, a rebuild): its platforms go where
-                // its way puts them on the tracks there now
+                // T-4037: its piece laid again with other tracks (single or double, a rebuild, Construct giving a held
+                // track its own way): its platforms go where its way puts them on the tracks there now (T-4520: on the
+                // tracks trains run on, so one in the blueprint gets a platform once built)
                 let Some(d) = net.station_data(m) else { continue };
-                // T-4520: the tracks trains run on (`anchor_at`): one in the blueprint gets a platform once built
-                let recs: Vec<_> = net.edge_recs[e as usize].recs().iter().filter(|r| !r.planned).collect();
-                let keys: Vec<u8> = d.at.iter().flatten().filter_map(|a| match a { super::net::PlatformAt::On { key, .. } => Some(*key), _ => None }).collect();
-                let lost = keys.iter().any(|&k| !recs.iter().any(|r| r.key == k));
-                let doubled = recs.len() > 1 && keys.len() == 2 && keys[0] == keys[1];
-                if lost || doubled {
-                    let at = net.anchor_at(e, mid, d.one);
+                let recs = net.edge_recs[e as usize].recs();
+                let usable = |i: usize| planned || !recs[i].planned;
+                let ways = net.slot_ways(e);
+                // platform k serves trains along the node's axis (0) or against it (`anchor_laid`): one way of the piece
+                let along = super::net::one_for_travel(super::geom::pos_at(net.edge_pieces(e), s).2);
+                let need = |k: usize| if along as usize == k + 1 { super::compile::WAY_AB } else { super::compile::WAY_BA };
+                let keys: Vec<(usize, u8)> = d.at.iter().enumerate().filter_map(|(k, a)| match a { Some(super::net::PlatformAt::On { key, .. }) => Some((k, *key)), _ => None }).collect();
+                // a platform whose track is gone or still in the blueprint, a one-track station's whose track no longer
+                // runs the way its trains go (a held track given its own way at Construct), both on one track where
+                // trains have more
+                let off = keys.iter().any(|&(k, key)| recs.iter().position(|r| r.key == key).filter(|&i| usable(i)).map_or(true, |i| d.one != 0 && ways.get(i).map_or(true, |&w| (w & need(k)) == 0)));
+                let doubled = (0..recs.len()).filter(|&i| usable(i)).count() > 1 && keys.len() == 2 && keys[0].1 == keys[1].1;
+                if off || doubled {
+                    let at = net.anchor_laid(e, mid, d.one, planned);
                     ops.push(Op::Station { node: m, data: Some(StationData { at, ..d }) });
                 }
             }

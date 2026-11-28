@@ -181,7 +181,7 @@ impl TrackApi {
         }
         let edges = pieces.iter().map(|x| x.0).collect();
         let ops = pieces.into_iter().map(|(id, d)| Op::Edge { id, data: Some(d) }).collect();
-        self.way_lines(ops, edges)
+        self.way_lines(ops, edges, false)
     }
 
     /// T-3956: piece `edge`'s track in slot `slot` taken out of its double: the piece becomes single track running
@@ -209,12 +209,14 @@ impl TrackApi {
             ops.push(Op::Edge { id: edge, data: Some(d) });
             edges.push(edge);
         }
-        self.way_lines(ops, edges)
+        self.way_lines(ops, edges, false)
     }
 
-    /// The edit `ops` (way changes on `edges`) and the lines it moves, each with its new path (None: it has none).
+    /// The edit `ops` (way changes on `edges`) and the lines it moves, each with its new path (None: it has none). The
+    /// anchors on those pieces are planned on with their platforms where the edit puts them (`sketch_followed`; `planned`:
+    /// laid over the tracks still in the blueprint too, for a plan as Construct will leave the track).
     #[allow(clippy::type_complexity)]
-    pub(super) fn way_lines(&mut self, mut ops: Vec<Op>, mut edges: Vec<u32>) -> Result<(Op, Vec<(u32, Option<Vec<PathEntry>>)>), Issue> {
+    pub(super) fn way_lines(&mut self, mut ops: Vec<Op>, mut edges: Vec<u32>, planned: bool) -> Result<(Op, Vec<(u32, Option<Vec<PathEntry>>)>), Issue> {
         let net = &self.w.net;
         let op = if ops.len() == 1 { ops.remove(0) } else { Op::Batch(ops) };
         let rail = |l: u32| net.line_ok(l) && net.line_bus.get(l as usize).map_or(true, |b| b.is_none()) && net.line_ferry.get(l as usize).map_or(true, |f| f.is_none());
@@ -229,7 +231,7 @@ impl TrackApi {
         // T-3647: a line already broken loses nothing here, so it never refuses the edit (it was refusing every
         // switch in the game, the one that would mend it included); it runs again if the edit gives it a way
         let broken: Vec<bool> = lines.iter().map(|x| net.line_broken.get(x.0 as usize).copied().unwrap_or(false)).collect();
-        let inv = self.w.sketch(op.clone(), false).map_err(|mut v| v.swap_remove(0))?;
+        let inv = self.w.sketch_followed(op.clone(), planned).map_err(|mut v| v.swap_remove(0))?;
         let net = &self.w.net;
         let mut rows = vec![];
         for (k, (l, stops, path, once, ones)) in lines.into_iter().enumerate() {

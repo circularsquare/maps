@@ -416,6 +416,75 @@ fn t4520_an_anchor_on_built_single_is_paid_on_construct() {
     assert!(a.w.svc.lines[l as usize].running && runs(&a, l));
 }
 
+/// Built two-way single track from W to a bare end with the anchor M at 3000 m on it, a line from W calling at M (and on
+/// to E at the end when `e_stop`; M on one track when `one`): the piece and M, and the line.
+fn anchor_on_built_single(e_stop: bool, one: bool) -> (TrackApi, u32, u32, u32) {
+    let mut a = api(true);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    let mut stops = vec![];
+    for (x, on) in [(0.0, true), (6000.0, e_stop)] {
+        let n = node_near(&a, x, 0.0);
+        if on {
+            let (px, py) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
+            assert_eq!(a.add_station(1, n, px, py, 200, "S".into()), 0, "{}", a.issues());
+            stops.push(n);
+        }
+    }
+    let p = (0..a.w.net.edge_count() as u32).find(|&x| a.w.net.edge_ok(x)).unwrap();
+    assert_eq!(a.add_station(2, p, 3000.0, 0.0, 200, "M".into()), 0, "{}", a.issues());
+    let m = (0..a.w.net.node_count() as u32).find(|&k| a.w.net.node_ok(k) && a.w.net.anchor_of(k).is_some()).unwrap();
+    if one {
+        assert_eq!(a.set_station_tracks(m, true), 0, "{}", a.issues());
+    }
+    stops.insert(1, m);
+    let l = line(&mut a, &stops);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(a.w.svc.lines[l as usize].running && runs(&a, l));
+    (a, p, m, l)
+}
+
+fn platform_keys(a: &TrackApi, m: u32) -> [Option<u8>; 2] {
+    a.w.net.station_data(m).unwrap().at.map(|x| match x { Some(PlatformAt::On { key, .. }) => Some(key), _ => None })
+}
+
+/// T-4628 (release findings, T-4520): a line turning back at an anchor on built two-way single track is planned on with
+/// the platforms where the edit lays them, so Add a track (its check as Construct will leave the track) and Construct
+/// both go through, on either side, Construct laying one platform on each track.
+#[test]
+fn t4628_a_line_ending_at_an_anchor_on_built_single_takes_a_second_track() {
+    for side in [1, -1] {
+        let (mut a, p, m, l) = anchor_on_built_single(false, false);
+        assert_eq!(a.add_track(&[p], side), 0, "side {side}: {}", a.issue_kinds());
+        assert!(runs(&a, l), "side {side}");
+        assert_eq!(a.construct_all(), 0, "side {side}: {}", a.issue_kinds());
+        let k = platform_keys(&a, m);
+        assert!(k[0].is_some() && k[1].is_some() && k[0] != k[1], "side {side}: one platform on each track: {k:?}");
+        assert!(a.w.svc.lines[l as usize].running && runs(&a, l), "side {side}");
+    }
+}
+
+/// T-4628 (release findings, T-4520): a one-track anchor on built single track keeps its platform on the one track
+/// through Add a track, and at Construct takes the track running the way its trains go (`anchor_at`), whichever side
+/// the new track went.
+#[test]
+fn t4628_a_one_track_anchor_takes_the_track_of_its_way_at_construct() {
+    for side in [1, -1] {
+        let (mut a, p, m, l) = anchor_on_built_single(true, true);
+        let one = a.w.net.station_data(m).unwrap().one;
+        assert_eq!(platform_keys(&a, m), if one == 1 { [Some(0), None] } else { [None, Some(0)] });
+        assert_eq!(a.add_track(&[p], side), 0, "side {side}: {}", a.issue_kinds());
+        assert_eq!(a.construct_all(), 0, "side {side}: {}", a.issue_kinds());
+        let (e, mid) = a.w.net.anchor_of(m).unwrap();
+        assert_eq!(a.w.net.station_data(m).unwrap().at, a.w.net.anchor_at(e, mid, one), "side {side}");
+        // platform 0 carries trains along the station's axis: on the track running that way
+        let key = platform_keys(&a, m).into_iter().flatten().next().unwrap();
+        let slot = a.w.net.edge_recs[p as usize].slot_of(key).unwrap() as usize;
+        let along = (a.w.net.node_heading[m as usize].cos() > 0.0) == (one == 1);
+        assert_eq!(a.w.net.slot_ways(p)[slot], if along { WAY_AB } else { WAY_BA }, "side {side}");
+        assert!(a.w.svc.lines[l as usize].running && runs(&a, l), "side {side}");
+    }
+}
+
 /// A line ending at a terminus whose station takes its platforms by slot (W - X, W a terminus) keeps its path and
 /// runs; a pick of nothing but a crossover's diagonal is refused with its own reason.
 #[test]

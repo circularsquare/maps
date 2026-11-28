@@ -436,6 +436,13 @@ impl Network {
         }
     }
 
+    /// Entry `was`, from before an edit, and entry `now` run along the same track the same way: a cut track's parts
+    /// past a cut placed or removed take other ids, and a part freed keeps its track.
+    pub fn d_same_track(&self, was: DEntry, now: DEntry) -> bool {
+        let t = if was.edge() >= EXTRA_BASE { self.part(was.edge()).map(|p| p.track) } else { Some(TrackId(was.edge())) };
+        was.dir() == now.dir() && t == Some(self.d_track(now.edge()))
+    }
+
     /// Entry `x`'s length, m.
     pub fn d_len(&self, x: DEntry) -> f64 {
         match self.d_window(x.edge()) {

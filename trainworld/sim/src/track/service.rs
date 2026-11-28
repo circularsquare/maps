@@ -295,16 +295,39 @@ pub struct InFlight {
     /// comes up in the run, and the metres into it. A changed run can start somewhere else, so
     /// the offset alone would move the train. In piece terms (T-4032): an edit can give the piece
     /// other tracks (single made double), and the train keeps its place.
-    at: Option<(PathEntry, usize, f64)>,
+    at: Option<Place>,
     /// T-4133: what `note_changes` reads of its profile and run (`train_key`): the same after the edit,
     /// the train stands where it was.
     key: u64,
 }
 
-/// Where a run goes over each piece entry: the index of its first entry there (the parts of a cut
-/// track are one), and the piece entry; None on track an edit since took away (`Network::d_live`).
+/// Where a run goes over each piece entry: the index of its first entry there, and the piece entry; None on track an
+/// edit since took away (`Network::d_live`). The parts of a cut track it runs straight on over (past an anchor, not a
+/// piece's end) are one. Read from the run's own tracks and nodes, as an answered edit's owed services read a run built
+/// before the edit over the track after it (`pay_owed`).
 fn piece_starts(net: &Network, r: &Run) -> Vec<(usize, Option<PathEntry>)> {
-    (0..r.segs.len()).filter(|&i| i == 0 || !net.d_inner_to(r.segs[i - 1])).map(|i| (i, net.d_live(r.segs[i].edge()).then(|| net.d_pentry(r.segs[i])))).collect()
+    let on = |i: usize| {
+        let (x, y) = (r.segs[i - 1], r.segs[i]);
+        if !net.d_live(x.edge()) || !net.d_live(y.edge()) || net.d_pentry(x) != net.d_pentry(y) {
+            return false;
+        }
+        let e = net.d_piece(y.edge()) as usize;
+        r.nodes[i] != net.edge_a[e] && r.nodes[i] != net.edge_b[e]
+    };
+    (0..r.segs.len()).filter(|&i| i == 0 || !on(i)).map(|i| (i, net.d_live(r.segs[i].edge()).then(|| net.d_pentry(r.segs[i])))).collect()
+}
+
+/// Where a train is on its run's path (`ground_at`), as `InFlight::at` keeps it: the piece entry, which time the run
+/// comes onto it, the nodes either side of the train there (piece ends and anchors' cuts, which stay where they are when
+/// an edit cuts the piece again or the run starts elsewhere on it) with the metres back to the one before and on to the
+/// one after, and the metres from where the run came onto the entry.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Place {
+    entry: PathEntry,
+    nth: usize,
+    from: (u32, f64),
+    to: (u32, f64),
+    into: f64,
 }
 
 /// T-4133: the bits of what moving a train again reads: its profile's phases and length, and its
@@ -334,25 +357,35 @@ impl TrainKeys {
 }
 
 /// Where offset `s` is on a run's path, as `InFlight::at` keeps it.
-pub(crate) fn ground_at(net: &Network, r: &Run, s: f64) -> Option<(PathEntry, usize, f64)> {
+pub(crate) fn ground_at(net: &Network, r: &Run, s: f64) -> Option<Place> {
     if r.segs.is_empty() {
         return None;
     }
     let starts = piece_starts(net, r);
     let k = starts.partition_point(|&(i, _)| r.seg_off[i] <= s).saturating_sub(1);
     let (i, p) = starts[k];
-    let p = p?;
-    let nth = starts[..k].iter().filter(|x| x.1 == Some(p)).count();
-    Some((p, nth, s - r.seg_off[i]))
+    let entry = p?;
+    let nth = starts[..k].iter().filter(|x| x.1 == Some(entry)).count();
+    let end = starts.get(k + 1).map_or(r.segs.len(), |x| x.0);
+    let j = i + r.seg_off[i..end].partition_point(|&o| o <= s).saturating_sub(1);
+    Some(Place { entry, nth, from: (r.nodes[j], s - r.seg_off[j]), to: (r.nodes[j + 1], r.node_s[j + 1] - s), into: s - r.seg_off[i] })
 }
 
-/// The offset on a run of a place `ground_at` found on its old path: None when the new path no
-/// longer has that entry.
-pub(crate) fn offset_at(net: &Network, r: &Run, at: (PathEntry, usize, f64)) -> Option<f64> {
+/// The offset on a run of a place `ground_at` found on its old path, within the run's stretch of that entry: from the
+/// node before it, else the one after, else where the run comes onto the entry. None when the new path no longer has
+/// that entry.
+pub(crate) fn offset_at(net: &Network, r: &Run, at: Place) -> Option<f64> {
     let starts = piece_starts(net, r);
-    let k = (0..starts.len()).filter(|&k| starts[k].1 == Some(at.0)).nth(at.1)?;
-    let end = starts.get(k + 1).map_or(r.len, |x| r.seg_off[x.0]);
-    Some((r.seg_off[starts[k].0] + at.2).min(end))
+    let k = (0..starts.len()).filter(|&k| starts[k].1 == Some(at.entry)).nth(at.nth)?;
+    let (i, next) = (starts[k].0, starts.get(k + 1).map_or(r.segs.len(), |x| x.0));
+    let s = match (i..next).find(|&q| r.nodes[q] == at.from.0) {
+        Some(q) => r.seg_off[q] + at.from.1,
+        None => match (i + 1..=next).find(|&q| r.nodes[q] == at.to.0) {
+            Some(q) => r.node_s[q] - at.to.1,
+            None => r.seg_off[i] + at.into,
+        },
+    };
+    Some(s.min(r.node_s[next]).max(r.seg_off[i]))
 }
 
 /// The service as an edit found it (`Service::before_edit`, then `note_changes`).
@@ -828,18 +861,19 @@ pub struct Span {
 const SPAN_EPS_M: f64 = 1e-6;
 
 /// T-4281: run `x`'s span against what it was (`segs`, `off`, `len`), its entries on track `touched` says the edit
-/// touched counted as changed, except on a piece only cut again (`recut`, T-4037: an anchor placed or removed), where an
-/// entry the same part as long as before is alike; None when nothing past the start is alike.
-fn span_of(x: &Run, segs: &[DEntry], off: &[f64], len: f64, touched: &dyn Fn(DEntry) -> bool, recut: &dyn Fn(DEntry) -> bool) -> Option<Span> {
+/// touched counted as changed, except where `recut` says an entry before and one now run along the same track the same
+/// way on a piece only cut again (T-4037: an anchor placed or removed renumbers the parts past it), alike where it is as
+/// long; None when nothing past the start is alike.
+fn span_of(x: &Run, segs: &[DEntry], off: &[f64], len: f64, touched: &dyn Fn(DEntry) -> bool, recut: &dyn Fn(DEntry, DEntry) -> bool) -> Option<Span> {
     let (n0, n1) = (segs.len().min(off.len()), x.segs.len().min(x.seg_off.len()));
     // entry `a` before and `b` now: on a piece only cut again, alike where it is as long (its window, the shape as it was)
     let long = |o: &[f64], k: usize, total: f64| o.get(k + 1).copied().unwrap_or(total) - o[k];
-    let same_edge = |a: usize, b: usize| {
+    let alike = |a: usize, b: usize| {
         let p = x.segs[b];
-        !touched(p) || (recut(p) && (long(off, a, len) - long(&x.seg_off, b, x.len)).abs() <= SPAN_EPS_M)
+        if touched(p) { recut(segs[a], p) && (long(off, a, len) - long(&x.seg_off, b, x.len)).abs() <= SPAN_EPS_M } else { segs[a] == p }
     };
     let mut i = 0;
-    while i < n0 && i < n1 && segs[i] == x.segs[i] && off[i].to_bits() == x.seg_off[i].to_bits() && same_edge(i, i) {
+    while i < n0 && i < n1 && off[i].to_bits() == x.seg_off[i].to_bits() && alike(i, i) {
         i += 1;
     }
     let shift = x.len - len;
@@ -851,7 +885,7 @@ fn span_of(x: &Run, segs: &[DEntry], off: &[f64], len: f64, touched: &dyn Fn(DEn
     while j < n0 - i && j < n1 - i {
         let (a, b) = (n0 - 1 - j, n1 - 1 - j);
         let moved = x.seg_off[b] - off[a];
-        if segs[a] != x.segs[b] || !same_edge(a, b) || (moved - shift).abs() > SPAN_EPS_M {
+        if !alike(a, b) || (moved - shift).abs() > SPAN_EPS_M {
             break;
         }
         drift = drift.max(moved.abs());
@@ -1479,7 +1513,7 @@ impl Service {
                 // T-4281: a train line that stays ok, on edges an edit touched (not a global pass): where each run moved
                 let local = ls.ok && *ok && ls.bus.is_none() && net.route_points(l).is_none();
                 for (r, (segs, off, len)) in runs.iter().enumerate() {
-                    let s = touched.as_ref().filter(|_| local).and_then(|t| span_of(&ls.runs[r], segs, off, *len, &|p| t.binary_search(&net.d_piece(p.edge())).is_ok(), &|p| recut.binary_search(&net.d_piece(p.edge())).is_ok()));
+                    let s = touched.as_ref().filter(|_| local).and_then(|t| span_of(&ls.runs[r], segs, off, *len, &|p| t.binary_search(&net.d_piece(p.edge())).is_ok(), &|a, b| recut.binary_search(&net.d_piece(b.edge())).is_ok() && net.d_same_track(a, b)));
                     let key = (l, r as u8);
                     let merged = match self.spans.get(&key) {
                         None => s,
@@ -2433,7 +2467,7 @@ mod span_tests {
         let was_off = [0.0, 10.0, 20.0];
         let moved = 1e-7;
         let x = Run { segs: vec![e(1), e(4), e(5), e(3)], seg_off: vec![0.0, 10.0, 15.0, 20.0 + moved], len: 30.0, ..Default::default() };
-        let s = span_of(&x, &was_segs, &was_off, 30.0, &|p| [2, 4, 5].contains(&p.edge()), &|_| false).expect("a span");
+        let s = span_of(&x, &was_segs, &was_off, 30.0, &|p| [2, 4, 5].contains(&p.edge()), &|_, _| false).expect("a span");
         assert_eq!((s.lo, s.hi), (10.0, 20.0 + moved));
         assert!(s.drift >= (20.0 + moved) - 20.0, "drift {}", s.drift);
     }

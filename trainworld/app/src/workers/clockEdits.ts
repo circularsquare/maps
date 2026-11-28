@@ -11,9 +11,9 @@ import { FARE_BASELINE, FARE_E, keepOwn } from "../game/income";
 import { type SaveHeader } from "./saveFile";
 import type { EditOp, PaidFor, PiInput, RouteAsk, RouteEnd, StationAt } from "./protocol";
 
-/** `add_station`'s kind for a station placed on an edge, the click and its ghost alike: 4 splits the edge; 2 places it
- * off the track as an anchor, the edge left whole (T-4037, once T-4628 is done). */
-export const STATION_KIND = 4;
+/** `add_station`'s kind for a station placed on an edge, the click and its ghost alike: 2 places it off the track as an
+ * anchor, the edge left whole (T-4037); 4 would split the edge, as stations were placed before. */
+export const STATION_KIND = 2;
 import { saves } from "./slots";
 import { addPorts, newLineRows, newLineWeekends, nextBusName, renameBusStop, renameComplex, renameStation, renameStations } from "./clockDemand";
 import { cityFares, setLineFare } from "./clockFares";

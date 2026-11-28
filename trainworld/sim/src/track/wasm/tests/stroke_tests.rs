@@ -570,16 +570,16 @@ fn a_station_spans_several_short_segments() {
 
 /// T-859: removing stations a line stops at takes them out of its stops and routes it again;
 /// where the track between its stops is gone too it is left broken. One undo restores it all.
+/// (The last stretch is a piece of its own: deleting the part of a piece past a station is T-4627.)
 #[test]
 fn removing_a_stop_reroutes_or_breaks_the_line() {
     let mut a = api();
-    let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(3000.0, 0.0).iter()).copied().collect();
-    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+    let joint = piece(&mut a, Err((0.0, 0.0, 0)), &[], (2500.0, 0.0, 0));
+    piece(&mut a, Ok(joint), &[], (3000.0, 0.0, 0));
     let node_at = |a: &TrackApi, x: f64| (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - x).abs() < 1.0 && a.w.net.node_y[n as usize].abs() < 1.0).unwrap();
     for x in [1000.0, 2000.0] {
         let e = edge_under(&a, x, 0.0);
-        // (a station splitting the track, as placed before T-4037: on an anchor this still fails, T-4628)
-        assert_eq!(a.add_station(4, e, x, 0.0, 200, format!("S{x}")), 0, "{}", a.issues());
+        assert_eq!(a.add_station(2, e, x, 0.0, 200, format!("S{x}")), 0, "{}", a.issues());
     }
     for x in [0.0, 3000.0] {
         let n = node_at(&a, x);
@@ -597,7 +597,8 @@ fn removing_a_stop_reroutes_or_breaks_the_line() {
     assert_eq!(a.undo(), 0);
     assert_eq!(a.w.net.line_stops(l), &st[..]);
     // the end stop and its track: the line ends a stop sooner
-    let last = edge_under(&a, 2500.0, 0.0);
+    let last = edge_under(&a, 2750.0, 0.0);
+    assert_ne!(last, edge_under(&a, 2250.0, 0.0), "two pieces");
     assert_eq!(a.delete_pieces(&[last], &[st[3]]), 0, "{}", a.issues());
     assert_eq!(a.w.net.line_stops(l), &st[..3]);
     assert!(!a.w.net.line_broken[l as usize]);
