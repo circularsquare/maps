@@ -2713,3 +2713,5 @@ mod t4152_tests;
 /// T-4597: moved trains in the timetable's readout and the edit that moves one.
 #[cfg(test)]
 mod move_tests;
+#[cfg(test)]
+mod gap_timing_tests;

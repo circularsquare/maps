@@ -12,6 +12,7 @@
 //! `hand_over` pairs trains by the unmoved times (`Trip::ready`), so a move in range never brings a train into service
 //! or sends one away.
 
+use super::gap_pass::Hypo;
 use super::moves::{self, Move, MoveKind, MAX_MOVE_S};
 use super::service::move_dep;
 use super::timing::TURN_MIN_S;
@@ -35,6 +36,8 @@ pub enum Why {
     Arrives { node: u32, at: f64 },
     /// Too close to its line's train leaving at `at` (rule 2).
     Close { at: f64 },
+    /// T-4553: under the gap from the train of line `line` leaving a stop they share at `at`, which cannot move aside.
+    Gap { line: u32, at: f64 },
     /// The furthest any train moves.
     Far,
     /// Its line runs no timetable of its own (rule 3).
@@ -46,6 +49,9 @@ pub enum Why {
 /// A train's range: the seconds it is moved now, and the furthest it may be (total, from where its pattern puts it).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Range {
+    /// where its pattern draws it on that day, unmoved
+    pub base: f64,
+    /// the seconds the player has moved it (not the game's gap moves)
     pub now: f64,
     pub lo: f64,
     pub hi: f64,
@@ -89,7 +95,15 @@ impl TrackWorld {
         let (dur, hcap) = self.svc.reach(net, l);
         let trips = self.svc.line_trips(net, l, dep - dur - hcap - 120.0, dep + 2.0 * hcap + MAX_MOVE_S + 120.0);
         let Some(me) = trips.iter().find(|t| t.run == run && (t.dep - dep).abs() < 0.5) else { return Err(none(Why::NoTrain)) };
-        let (cur, base) = (me.moved as f64, me.draw - me.moved as f64);
+        let base = me.draw - me.moved as f64;
+        // the game's own gap moves are not the player's: a step starts from the player's
+        let cur = match self.svc.moves_of(l).iter().any(|m| m.kind == MoveKind::Gap).then(|| self.svc.lattice(net, l)).flatten() {
+            Some(lat) => {
+                let ng: Vec<Move> = self.svc.moves_of(l).iter().copied().filter(|m| m.kind != MoveKind::Gap).collect();
+                moves::secs(&ng, run as usize, me.dep, me.hw, lat.shift + lat.lead, lat.row_at(me.dep))
+            }
+            None => me.moved as f64,
+        };
         let stand = ls.close_stand(net, line).min(TURN_MIN_S);
         let stops = net.line_stops(line);
         let (first, last) = if run == 0 { (stops.first(), stops.last()) } else { (stops.last(), stops.first()) };
@@ -135,7 +149,7 @@ impl TrackWorld {
         if hi < cur {
             (hi, hi_why) = (cur, hi_why);
         }
-        Ok(Range { now: cur, lo, hi, lo_why, hi_why, raw_lo, raw_hi })
+        Ok(Range { base, now: cur, lo, hi, lo_why, hi_why, raw_lo, raw_hi })
     }
 
     /// The trains that move with the one of line `line` leaving at `dep` (T-4548): those `retime` timed directly with it, as
@@ -198,6 +212,20 @@ impl TrackWorld {
         let to = r.now + delta;
         let delta = if to.abs() < MIN_STEP_S { -r.now } else { delta };
         let to = if to.abs() < MIN_STEP_S { 0.0 } else { to };
+        // T-4553: under the gap from another line's train that cannot move aside (the pass runs with the step made)
+        if let Some(lat) = self.svc.lattice(&self.net, line as usize) {
+            let hypo: Vec<Hypo> = group
+                .iter()
+                .enumerate()
+                .map(|(i, &(l, run, dep, rg))| {
+                    let total = if i == 0 { to } else { rg.now + delta };
+                    Hypo { line: l, run, dep, key: 0.0, base: rg.base, total: if total.abs() < MIN_STEP_S { 0.0 } else { total } }
+                })
+                .collect();
+            if let Some(c) = self.gap_clash(lat.row_at(dep), &hypo) {
+                return Err(Refused { limit: r.now, why: Why::Gap { line: c.line, at: c.at } });
+            }
+        }
         let mut lists: std::collections::BTreeMap<u32, Vec<Move>> = Default::default();
         for (i, &(l, run, dep, rg)) in group.iter().enumerate() {
             let total = if i == 0 { to } else { rg.now + delta };
