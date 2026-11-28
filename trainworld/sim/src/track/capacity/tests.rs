@@ -143,11 +143,11 @@ fn single_track_platform_shares_stops_and_a_short_turn_has_its_own_pool() {
 }
 
 /// T-3112 (Anita, 2026-11-10): a two-way single-track stretch holds each train for its run time plus
-/// SINGLE_TRACK_MARGIN_S, both directions together, so 2 km takes about 5 trains an hour each way.
+/// SINGLE_TRACK_MARGIN_S, both directions together, so 2 km takes about 8 trains an hour each way.
 #[test]
-fn two_km_of_two_way_single_track_takes_about_five_trains_an_hour_each_way() {
+fn two_km_of_two_way_single_track_takes_about_eight_trains_an_hour_each_way() {
     use super::super::tests::{edge, line, node, station, world};
-    assert_eq!(SINGLE_TRACK_MARGIN_S, 240.0);
+    assert_eq!(SINGLE_TRACK_MARGIN_S, 120.0);
     let mut w = world();
     let a = node(&mut w, 0.0, 0.0, 0);
     let b = node(&mut w, 2000.0, 0.0, 0);
@@ -166,9 +166,9 @@ fn two_km_of_two_way_single_track_takes_about_five_trains_an_hour_each_way() {
     assert_eq!(users.len(), 2, "one user per direction");
     let occ = users[0].occ;
     assert!((users[1].occ - occ).abs() < 1e-9);
-    // 2 km at line speed with stops is roughly 2 minutes, so about 6 minutes held per train
+    // 2 km at line speed with stops is roughly 2 minutes, so about 4 minutes held per train
     let each_way = 3600.0 / (2.0 * occ);
-    assert!((4.0..=6.0).contains(&each_way), "occ {occ} s gives {each_way} an hour each way");
+    assert!((7.0..=9.0).contains(&each_way), "occ {occ} s gives {each_way} an hour each way");
     assert!((cap.rho[r][0] - 2.0 * w.net.line_tph[only as usize][HIGH] as f64 * occ / 3600.0).abs() < 1e-12);
 }
 

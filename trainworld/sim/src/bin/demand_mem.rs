@@ -395,7 +395,7 @@ fn save_net(raw: &[u8], with_gaps: bool) -> (RealNet, Vec<f64>, Vec<f32>, Vec<(u
             let mem: Vec<String> = g.members.iter().map(|m| {
                 let p = pats.entry(m.line).or_insert_with(|| gaps::line_pats(&w.net, &w.svc, m.line));
                 let n = w.svc.lines[m.line as usize].stops.len();
-                match p.get((m.run as usize) * n + m.k as usize).copied().flatten() {
+                match p.get((m.run as usize) * n + m.k as usize).and_then(|o| o.as_ref()) {
                     Some(x) => format!("{}r{}k{} hw{:.0} ph{:.0} ride{:.0}", m.line, m.run, m.k, x.hw, x.t.rem_euclid(x.hw), x.ride),
                     None => format!("{}r{}k{} -", m.line, m.run, m.k),
                 }
