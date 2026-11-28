@@ -2,7 +2,8 @@
 
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import { anchor, EARTH_C, makeAnchor, toMerc01, type Anchor } from "../map/geo";
-import { type NetworkBuffers } from "../map/network";
+import { writesOf, type NetworkBuffers } from "../map/network";
+import { fault } from "../map/selfTest";
 import { besideSamples } from "../map/corridors";
 import { sameCorridor } from "../map/lineBands";
 import { bandEdges, diagramGraph, type DiagramGraph } from "../diagram/graph";
@@ -157,7 +158,7 @@ const runKey = (l: { id: number; from?: number }): number | string => (l.from ==
  * from scratch and compares (the client compares the merged state too); otherwise changes only */
 export let patchMode = "1";
 /** the network's typed arrays that, when as last posted, are left out of the message (`NetPatch.same`) */
-export const SAME_FIELDS = ["phases", "meta", "samples", "lineTable", "sampleBend", "bends", "lineCars", "lineColours", "sampleLane", "sampleBand", "samplePass", "passing", "corridor", "sampleStretch", "sampleStroke", "stations", "stationAxis", "stationShape", "stationLine", "stationLength", "stationLinkIdx", "stationLinks", "lots", "junctions", "marks"] as const;
+export const SAME_FIELDS = ["phases", "meta", "samples", "lineTable", "sampleBend", "bends", "lineCars", "lineColours", "sampleLane", "sampleBand", "samplePass", "passing", "corridor", "sampleStretch", "sampleStroke", "sampleStrokeBase", "stations", "stationAxis", "stationShape", "stationLine", "stationLength", "stationLinkIdx", "stationLinks", "lots", "junctions", "marks"] as const;
 type SameField = (typeof SAME_FIELDS)[number];
 /** What the client holds: the last network posted (its serial, draw anchor, a copy of each
  * `SAME_FIELDS` array and its edges' points) and the rows of the last state, by id. Cleared to post
@@ -165,6 +166,9 @@ type SameField = (typeof SAME_FIELDS)[number];
 export const posted = {
   net: null as null | { serial: number; anchor: number; pts: Map<number, Float32Array> },
   arrays: new Map<string, ArrayBufferView>(),
+  /** T-4153 stage 12: per array kept by reference, how many times its maker had written it in place when it was posted
+   * (map/network.ts `writesOf`) */
+  writes: new Map<string, number>(),
   edges: new Map<number, ClockEdge>(), nodes: new Map<number, ClockNode>(), lines: new Map<number, ClockLine>(),
   edgeIds: [] as number[], nodeIds: [] as number[], lineIds: [] as number[],
   /** T-4291: the first rows read (workers/rowLog.ts) the client has not had, once a state was posted */
@@ -227,15 +231,21 @@ export function sameBytes(a: ArrayBufferView | undefined, b: ArrayBufferView): b
 export function keepPosted(k: string, v: ArrayBufferView) {
   posted.arrays.set(k, (v as Float32Array).slice());
 }
-/** arrays kept by reference and posted as a copy: their makers keep them as they are, never changed in place, and hand
- * out the same array while unchanged: the rows' phase tables (`StateRows.phases`), the bands' Traffic table (T-4187,
- * `LineBands.corridor`, which the bands read again) and the train samples' tables (T-4153 stage 10, `NetCache.tables`,
- * which the next build patches) */
+/** arrays kept by reference and posted as a copy, their makers handing out the same array while unchanged: the rows' phase
+ * tables (`StateRows.phases`) and the bands' Traffic table (T-4187, `LineBands.corridor`, which the bands read again), never
+ * changed in place, and the train samples' tables (T-4153, `NetCache.tables`), which the next build writes in place where
+ * they differ, counting it (`writesOf`) */
 const BY_REFERENCE: ReadonlySet<SameField> = new Set(["phases", "corridor", "sampleStroke", "sampleLane", "sampleBand", "sampleStretch", "samplePass"]);
+/** the train samples' tables, which `?patch=check` follows as the page holds them (`checkPosted`) */
+const SAMPLE_TABLES = ["sampleStroke", "sampleLane", "sampleBand", "sampleStretch", "samplePass"] as const;
 function keepPostedField(out: NetworkBuffers, k: SameField, v: ArrayBufferView) {
   if (!BY_REFERENCE.has(k)) return keepPosted(k, v);
-  posted.arrays.set(k, v);
+  keepReference(k, v);
   (out as Record<SameField, unknown>)[k] = (v as Float32Array).slice();
+}
+function keepReference(k: SameField, v: ArrayBufferView) {
+  posted.arrays.set(k, v);
+  posted.writes.set(k, writesOf(v));
 }
 /** the phase tables of a state that does not use them (the network's are posted as changes) */
 export const NO_PHASES = new Float32Array(0);
@@ -284,12 +294,14 @@ export function netForPost(n: NetworkBuffers, scratch?: NetworkBuffers): Network
     for (const k of SAME_FIELDS) {
       const v = n[k];
       if (!v) continue;
-      // the phase tables are one array until a table changes (`StateRows.phases`)
-      if (k === "phases" ? posted.arrays.get(k) === v : sameBytes(posted.arrays.get(k), v)) {
+      // the phase tables are one array until a table changes (`StateRows.phases`); T-4153 stage 12: an array written in
+      // place since it was posted no longer holds what the page has, whatever it holds now
+      const was = posted.arrays.get(k), clean = fault === "posted" || writesOf(was) === (posted.writes.get(k) ?? 0);
+      if (clean && (k === "phases" ? was === v : sameBytes(was, v))) {
         patch.same.push(k);
         (out as Record<SameField, unknown>)[k] = undefined;
         // (T-4187: the maker's new array alike, held in place of the last, which it no longer keeps)
-        if (BY_REFERENCE.has(k)) posted.arrays.set(k, v);
+        if (BY_REFERENCE.has(k)) keepReference(k, v);
       } else keepPostedField(out, k, v);
     }
     timing.pSame = performance.now() - ts0;
@@ -300,7 +312,21 @@ export function netForPost(n: NetworkBuffers, scratch?: NetworkBuffers): Network
     out.patch = patch;
   }
   posted.net = { serial: n.serial!, anchor: anchorNow, pts };
+  if (patchMode === "check") checkPosted(n, out);
   return out;
+}
+
+/** `?patch=check` (T-4153 stage 12): each train samples' table as the page holds it, the copy last sent, against the
+ * network's own, which its build writes in place */
+const pageHas = new Map<string, ArrayBufferView>();
+function checkPosted(n: NetworkBuffers, out: NetworkBuffers) {
+  const bad: string[] = [];
+  for (const k of SAMPLE_TABLES) {
+    const v = n[k], sent = out[k];
+    if (sent) pageHas.set(k, sent.slice());
+    else if (v && !sameBytes(pageHas.get(k), v)) bad.push(k);
+  }
+  if (bad.length) console.error(`T-4153 check: the page keeps ${bad.join(", ")} as last posted, which differ from the network's`);
 }
 
 /** T-1170's check (`?patch=shiftcheck`): a build from pieces moved to a new anchor against one from

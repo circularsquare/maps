@@ -164,9 +164,13 @@ export interface NetworkBuffers {
   bends?: Float32Array;
   /** Actual 20 m cars per train, indexed by line id; absent in old synthetic fixtures. */
   lineCars?: Float32Array;
-  /** per sample of `samples`: a line stroke segment of the same stretch of path, -1 if none
-   * (T-084: its stretch gives the train's load) */
+  /** per sample of `samples`: a line stroke segment of the same stretch of path, numbered within its own line's strokes
+   * (with its slot's `sampleStrokeBase` added, its index in `lines`: `strokeSpans`), -1 if none (T-084: its stretch gives
+   * the train's load) */
   sampleStroke?: Int32Array;
+  /** T-4153: per line table slot, its line's first segment in `lines` (a return run's slot, its line's), so a line whose
+   * stroke count changes moves no other line's `sampleStroke` values; absent: those are indices in `lines` */
+  sampleStrokeBase?: Int32Array;
   /** per sample of `samples`: how far apart its track's two tracks are drawn there (T-658), 0
    * single track to 1 double, as `Strokes.lane`; absent: 1 */
   sampleLane?: Float32Array;
@@ -2115,11 +2119,16 @@ function makeSamples(c: LineEntry, path: readonly number[], lens: number[], coun
   return { c, path, count, step, lens, rel, lane, band, bus, ks };
 }
 
-/** T-4153 stage 10: one of the train samples' tables as a build makes it: the last finished build's (`own` false) until a
- * slot is written to other values in it, then a copy of its own (the kept one is posted by reference, never changed) */
-interface SampleTab<A extends Int32Array | Float32Array> { t: A; own: boolean }
+/** T-4153: one of the train samples' tables as a build makes it: new (`kept` false), or the last finished build's, written
+ * in place where a slot's values differ (stage 12; the slot's kept record is marked stale before, so the next build compares
+ * it again if this one is dropped part way); `wrote`: written in place by this build */
+interface SampleTab<A extends Int32Array | Float32Array> { t: A; kept: boolean; wrote: boolean }
+/** T-4153 stage 12: how many builds wrote each kept samples' table in place; the post compares it with the count when it
+ * posted that array, since the same array then no longer holds what the page has (workers/clockPost.ts) */
+const tableWrites = new WeakMap<ArrayBufferView, number>();
+export const writesOf = (v: ArrayBufferView | undefined): number => (v ? tableWrites.get(v) ?? 0 : 0);
 const owned = <A extends Int32Array | Float32Array>(x: SampleTab<A>): A => {
-  if (!x.own) { x.t = x.t.slice() as A; x.own = true; netWork.tables++; }
+  if (x.kept && !x.wrote) { x.wrote = true; tableWrites.set(x.t, writesOf(x.t) + 1); netWork.tables++; }
   return x.t;
 };
 /** T-4153: a run's samples' strokes (`valueOf` its line's stroke, from its first) or stretches into a samples' table at
@@ -2173,7 +2182,7 @@ interface PassRec { row: LineRow; path: readonly number[]; inner: ReadonlySet<nu
 /** T-4153 stage 10: the train samples' tables of the last finished build (`NetworkBuffers.sampleStroke` and the rest, posted
  * by reference: workers/clockPost.ts `BY_REFERENCE`), a copy of the line table they are laid out by, and per slot what its
  * range was written from (its samples, its line's first stroke and stretches, its passing values) */
-interface SampleTables { table: Float32Array; stroke: Int32Array; lane: Float32Array; band: Float32Array; stretch: Float32Array; pass: Float32Array; slots: Map<number, { first: number; count: number; base: number; sm: LineSamples; stretchOf: ArrayLike<number>; pv: Float32Array | null }> }
+interface SampleTables { table: Float32Array; stroke: Int32Array; lane: Float32Array; band: Float32Array; stretch: Float32Array; pass: Float32Array; base: Int32Array; slots: Map<number, { first: number; count: number; base: number; sm: LineSamples; stretchOf: ArrayLike<number>; pv: Float32Array | null; stale?: boolean }> }
 
 /** T-2233: per sample of a run `step` m apart, how far it is past the nearest passing place's platform (`linePassing`) */
 function passValues(mine: readonly number[], count: number, step: number): Float32Array {
@@ -2917,16 +2926,17 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   const passing: number[] = [];
   const nSamples = r.samples.length / 2;
   // T-4153 stage 10: laid out as the last finished build's (each slot's first sample and count as then), the samples' tables
-  // are that build's, each copied once a slot is written to other values in it, and the slots written then and not now put
+  // are that build's, written in place where a slot's values differ (stage 12), and the slots written then and not now put
   // back to the fill values after the lines
   const tk = cache.tables;
   const laid = !!tk && tk.stroke.length === nSamples && tk.pass.length === (passingAt.size ? nSamples : 0) && sameLayout(tk.table, r.lineTable);
-  const tab = <A extends Int32Array | Float32Array>(kept: A | undefined, make: () => A): SampleTab<A> => (laid ? { t: kept!, own: false } : { t: make(), own: true });
+  const tab = <A extends Int32Array | Float32Array>(kept: A | undefined, make: () => A): SampleTab<A> => (laid ? { t: kept!, kept: true, wrote: false } : { t: make(), kept: false, wrote: false });
   const samplePass = tab(tk?.pass, () => new Float32Array(passingAt.size ? nSamples : 0).fill(1e9));
   const sampleStroke = tab(tk?.stroke, () => new Int32Array(nSamples).fill(-1));
   const sampleLane = tab(tk?.lane, () => new Float32Array(nSamples).fill(1));
   const sampleBand = tab(tk?.band, () => new Float32Array(nSamples * 2));
   const sampleStretch = tab(tk?.stretch, () => new Float32Array(Math.max(1, nSamples)).fill(-1));
+  const sampleStrokeBase = new Int32Array(r.lineTable.length / 4);
   const slotsSeen: SampleTables["slots"] = new Map();
   for (const l of s.lines) lineColours.set([...rgb(l.colour), 255], l.id * 4);
   lap("lines.arrays");
@@ -3072,13 +3082,27 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
       }
       samplesSeen.set(key, sm!);
       // (T-4153 stage 10: a slot's range in each table written only when what it was written from at the last build differs,
-      // and then only where the values do)
-      const stretchOf = c!.strokes.stretch!, w = laid ? tk!.slots.get(slot) : undefined, at = !!w && w.first === first && w.count === count;
-      if (!(at && w!.sm === sm && (w!.base === base || fault === "tables"))) putEntries(sampleStroke, first, sm!, (f) => base + f, laid);
-      if (!(at && w!.sm === sm && w!.stretchOf === stretchOf)) putEntries(sampleStretch, first, sm!, (f) => stretchOf[f], laid);
+      // and then only where the values do; stage 12: its strokes are its line's own, so a line before it in drawing order
+      // whose stroke count changed moves only its base)
+      const stretchOf = c!.strokes.stretch!, w = laid ? tk!.slots.get(slot) : undefined, at = !!w && !w.stale && w.first === first && w.count === count;
+      sampleStrokeBase[slot] = fault === "tables" && at && w!.sm === sm ? tk!.base[slot] : base;
+      // (before a kept table is written in place, the slot's kept record is marked stale)
+      let marked = !laid || fault === "tables-drop";
+      const touch = () => {
+        if (marked) return;
+        marked = true;
+        if (w) w.stale = true;
+        else tk!.slots.set(slot, { first, count, base, sm: sm!, stretchOf, pv: null, stale: true });
+      };
       if (!(at && w!.sm === sm)) {
+        touch();
+        putEntries(sampleStroke, first, sm!, (f) => f, laid);
         putRange(sampleLane, first, count, sm!.lane, 1, laid);
         putRange(sampleBand, first * 2, count * 2, sm!.band.length ? sm!.band : null, 0, laid);
+      }
+      if (!(at && w!.sm === sm && w!.stretchOf === stretchOf)) {
+        touch();
+        putEntries(sampleStretch, first, sm!, (f) => stretchOf[f], laid);
       }
       let mine = NO_PASS, pvs: Float32Array | null = null;
       if (passingAt.size && !l.bus) {
@@ -3111,7 +3135,10 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
           pvs = pv.v;
         }
       }
-      if (samplePass.t.length && !(at && w!.pv === pvs)) putRange(samplePass, first, count, pvs, 1e9, laid);
+      if (samplePass.t.length && !(at && w!.pv === pvs)) {
+        touch();
+        putRange(samplePass, first, count, pvs, 1e9, laid);
+      }
       slotsSeen.set(slot, { first, count, base, sm: sm!, stretchOf, pv: pvs });
       // (T-4280: the same passing places along the same samples give the same values)
       if (mine.length) passOf.set(key, mine);
@@ -3125,6 +3152,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   }
   // (T-4153 stage 10: a slot written at the last build and not now holds the fill values, as a whole build's tables do)
   if (laid) for (const [slot, w] of tk!.slots) if (!slotsSeen.has(slot)) {
+    if (fault !== "tables-drop") w.stale = true;
     putRange(sampleStroke, w.first, w.count, null, -1, true);
     putRange(sampleStretch, w.first, w.count, null, -1, true);
     putRange(sampleLane, w.first, w.count, null, 1, true);
@@ -3667,7 +3695,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   cache.inner = innerAt?.state ?? null;
   cache.passAt = passingAt;
   cache.passRecs = passRecsSeen;
-  cache.tables = { table: r.lineTable.slice(), stroke: sampleStroke.t, lane: sampleLane.t, band: sampleBand.t, stretch: sampleStretch.t, pass: samplePass.t, slots: slotsSeen };
+  cache.tables = { table: r.lineTable.slice(), stroke: sampleStroke.t, lane: sampleLane.t, band: sampleBand.t, stretch: sampleStretch.t, pass: samplePass.t, base: sampleStrokeBase, slots: slotsSeen };
   // (over the builds from a kept cache alone, not `?patch=check`'s from scratch)
   if (diff) {
     netWork.passMadeAll += netWork.passMade;
@@ -3737,6 +3765,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     stationShape,
     stationLine,
     sampleStroke: sampleStroke.t,
+    sampleStrokeBase,
     sampleLane: sampleLane.t,
     sampleBand: sampleBand.t,
     corridor: bands.corridor,
@@ -3867,6 +3896,21 @@ function lineAtX(n: NetworkBuffers, line: number, d: number): [number, number] {
     return [ax + (ax - bx) * f, ay + (ay - by) * f];
   }
   return lineAt(n, line, d);
+}
+
+/** T-4153: the line table's slots that have samples, in the order of their first sample: (first, count, base) triples, `base`
+ * what that slot's `sampleStroke` values other than -1 add up with to their segment in `lines` (0 with no `sampleStrokeBase`) */
+export function strokeSpans(n: Pick<NetworkBuffers, "lineTable" | "sampleStrokeBase">): Int32Array {
+  const T = n.lineTable, B = n.sampleStrokeBase, slots: number[] = [];
+  for (let r = 0; r * 4 + 1 < T.length; r++) if (T[r * 4 + 1] > 0) slots.push(r);
+  slots.sort((a, b) => T[a * 4] - T[b * 4]);
+  const out = new Int32Array(slots.length * 3);
+  slots.forEach((r, k) => {
+    out[k * 3] = T[r * 4];
+    out[k * 3 + 1] = T[r * 4 + 1];
+    out[k * 3 + 2] = B ? B[r] ?? 0 : 0;
+  });
+  return out;
 }
 
 /** How far apart the two tracks are at offset `d` along run 0 of a line, 0-1 (`sampleLane`). */

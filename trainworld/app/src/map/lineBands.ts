@@ -2711,10 +2711,10 @@ interface TrafficStrokes { seg: Float32Array; colour: Uint32Array; edge: Uint32A
 /**
  * The Traffic view's bands (T-1799 stage 2): the Line view's ribbons and eases (`lineBands`, whose
  * recipes `table` holds), each band as wide as its line's riders (`width`, per segment, line widths),
- * so a ribbon is their sum. `samples` and `sampleStroke` as `NetworkBuffers`'. Null when no line
- * has a band.
+ * so a ribbon is their sum. `samples` and `sampleStroke` as `NetworkBuffers`', `spans` its slots' bases (network.ts
+ * `strokeSpans`). Null when no line has a band.
  */
-export function trafficBands(L: TrafficStrokes, width: Float32Array, samples: Float32Array, sampleStroke: Int32Array | undefined, table?: Float32Array): TrafficBands | null {
+export function trafficBands(L: TrafficStrokes, width: Float32Array, samples: Float32Array, sampleStroke: Int32Array | undefined, spans: Int32Array, table?: Float32Array): TrafficBands | null {
   const n = L.count, seg = L.seg;
   if (!table || table.length < 3 || !L.band || L.band.length < n * BAND_STRIDE) return null;
   // the table: ribbons, recipes, then per line and edge its knots' recipes
@@ -2831,9 +2831,9 @@ export function trafficBands(L: TrafficStrokes, width: Float32Array, samples: Fl
   // the run, by walking the run's segments forwards with the line's samples
   const ns = samples.length / 2, sample = new Float32Array(ns * 2), MU = BAND_M_RANGE / 32767;
   let lastRun = -1, s = 0;
-  for (let q = 0; sampleStroke && q < ns; q++) {
-    const f = sampleStroke[q];
-    if (f < 0 || f >= n) continue;
+  for (let u = 0; sampleStroke && u < spans.length; u += 3) for (let q = spans[u], qe = Math.min(ns, q + spans[u + 1]); q < qe; q++) {
+    const rel = sampleStroke[q], f = rel + spans[u + 2];
+    if (rel < 0 || f >= n) continue;
     const r = runOf[f], i1 = start[r + 1];
     if (r !== lastRun) (lastRun = r), (s = start[r]);
     const x = samples[q * 2], y = samples[q * 2 + 1];
