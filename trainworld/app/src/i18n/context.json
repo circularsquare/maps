@@ -725,6 +725,8 @@
   "demandSelector.purpose": "Screen-reader label of the drop-down that narrows the map's demand to one trip purpose.",
   "demandSelector.allPurposes": "First option of the trip purpose drop-down on the map.",
   "demandStopped.note": "Notice at the top centre of the map when the demand model (the part that works out where people travel) has stopped for good; the game is paused when it appears. memory: true when it ran out of memory, otherwise it stopped on an error. The Reload page button sits beside it.",
+  "demandStopped.updated": "Same notice at the top centre of the map, shown when the demand model could not start a part of itself because the game was published again while this tab was open. The game is paused when it appears. The Save and reload button sits beside it.",
+  "demandStopped.saveReload": "Button in the notice above (demandStopped.updated). Saves the game, then reloads the web page. Short.",
   "demandStopped.graphics": "Same notice at the top centre of the map, shown when the browser took away the map's graphics (usually memory short on a phone) and did not give them back. The game is paused when it appears. The Reload page button sits beside it.",
   "noMarketNote.text": "Short note at the bottom of the map on a phone, once each time a game loads, with a close button. Phones do not work out trips that go from one city to another unless the player turns that on in Settings, to save memory.",
   "noMarketNote.memory": "Short note at the bottom of the map, once each time a game loads, with a close button. Shown when the browser reports 4 GB of memory or less; on a phone it comes first in the same note as the intercity sentence (noMarketNote.text). RAM: the device's working memory.",

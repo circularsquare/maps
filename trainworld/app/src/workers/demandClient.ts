@@ -27,6 +27,7 @@
 //   has landed, then swaps it in whole (free flow first, again after each crowding round).
 
 import { t } from "../i18n";
+import { buildChanged } from "../game/staleBuild";
 import { ownModesFrom } from "../game/corridorFigures";
 import { batch, effect } from "@preact/signals";
 import { activeCity, CITIES, cityById, getWorldFrame, HOME_CITY, isCity, LEGACY_FRAME, MARKET_FRAME, viewedZone, worldFrameEpoch, worldToCity, cityToMarket, type CityId } from "../game/cities";
@@ -3375,7 +3376,7 @@ class DemandClient {
   private selFirst: CityId | null = null;
 
   /** Stop the pool; also called for a load that cannot finish for another reason (T-950). */
-  fail(why: string) {
+  fail(why: string, updated = false) {
     if (!this.status.startsWith("failed")) this.statusBefore = this.status;
     this.status = "failed: " + why;
     demandUpdating.value = false;
@@ -3394,7 +3395,7 @@ class DemandClient {
     this.pushed.clear();
     zoneLoads.value = new Map();
     console.error("demand:", why);
-    loadFailed(why);
+    loadFailed(why, false, updated);
   }
 
   // --- T-1174: a worker whose WASM panicked is replaced ---------------------------------------------
@@ -3473,7 +3474,12 @@ class DemandClient {
   private scriptFailed(i: number) {
     if (this.failed) return;
     const k = this.scriptTries[i] ?? 0;
-    if (k >= SCRIPT_WAITS_MS.length) return this.fail(`worker ${i}: its code could not be downloaded`); // i18n-ignore
+    if (k >= SCRIPT_WAITS_MS.length) {
+      // T-4618: a file gone from the server because the game was published again says so, instead of a download error
+      const why = `worker ${i}: its code could not be downloaded`; // i18n-ignore
+      void buildChanged().then((updated) => { if (!this.failed) this.fail(why, updated); });
+      return;
+    }
     this.scriptTries[i] = k + 1;
     const dead = this.workers[i];
     setTimeout(() => { if (this.workers[i] === dead) this.workerDied(i, "its code did not download", false, true); }, SCRIPT_WAITS_MS[k]); // i18n-ignore

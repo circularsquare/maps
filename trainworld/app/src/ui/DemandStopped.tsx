@@ -21,8 +21,8 @@ export function DemandStopped({ save }: { save: () => Promise<void> }) {
   const reload = () => { void save().finally(() => location.reload()); };
   return <div class="demand-stopped-note" role="alert">
     <div class="dsn-row">
-      <span>{why === "graphics" ? t("demandStopped.graphics") : t("demandStopped.note", { memory: why === "memory" })}</span>
-      <button class="btn" onClick={reload}>{t("demandStopped.reload")}</button>
+      <span>{why === "graphics" ? t("demandStopped.graphics") : why === "updated" ? t("demandStopped.updated") : t("demandStopped.note", { memory: why === "memory" })}</span>
+      <button class="btn" onClick={reload}>{t(why === "updated" ? "demandStopped.saveReload" : "demandStopped.reload")}</button>
       {why === "memory" && !marketOff() && <button class="btn" onClick={() => playWithoutIntercity()}>{t("loadingScreen.playWithoutIntercity")}</button>}
     </div>
     {why === "error" && error && <div class="dsn-detail muted" data-tip={error}>{error}</div>}

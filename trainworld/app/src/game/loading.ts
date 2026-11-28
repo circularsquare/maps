@@ -184,7 +184,7 @@ export function networkInWithoutTrips() {
 
 /** T-757: demand stopped after startup (a worker failed mid-game: out of memory, an error), as the
  * player is told it in the notice at the top centre (ui/DemandStopped.tsx); the figures shown stay. */
-export const demandStopped = signal<"memory" | "error" | "graphics" | null>(null);
+export const demandStopped = signal<"memory" | "error" | "graphics" | "updated" | null>(null);
 
 /** T-2794: how long a lost WebGL context may stay lost before the player is told (phones lose one when
  * memory is short and often get it back within a second or two) */
@@ -406,9 +406,9 @@ effect(() => {
   setLoadFlag(false);
 });
 
-/** Demand could not load. At startup the loading screen says so and offers a way on; later the
+/** Demand could not load (`updated`: because the game was published again since this tab opened). At startup the loading screen says so and offers a way on; later the
  * clock is released at once, since there is no result to wait for. `retried`: T-3933's retry already passed on it. */
-export function loadFailed(why: string, retried = false) {
+export function loadFailed(why: string, retried = false, updated = false) {
   if (!retried && mark && onLoadFail?.(why, isMemoryFailure(why))) { console.warn("load failed, opening it again:", why); return; } // i18n-ignore
   console.error("load failed:", why); // i18n-ignore
   loadFailure.value = why;
@@ -422,7 +422,7 @@ export function loadFailed(why: string, retried = false) {
     clock?.setHeld(false);
     // (T-2849: a real failure replaces the graphics notice, which goes away when the context returns)
     if (!demandStopped.peek() || demandStopped.peek() === "graphics") {
-      demandStopped.value = isMemoryFailure(why) ? "memory" : "error";
+      demandStopped.value = updated ? "updated" : isMemoryFailure(why) ? "memory" : "error";
       clock?.setRunning(false); // T-2657: paused once; the player may run it again
     }
   }
