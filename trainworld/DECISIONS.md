@@ -110,7 +110,7 @@ artifacts/trainworld/T-4120/.
 
 ## Demand
 
-- 2026-11-28 (T-4657): Tier 0 airport staff: a published count where one is found, else 800 jobs a million passengers both ways (published counts 500-1,300), topped up on the points within 3 km of the airport's point and taken from the rest of the pack. Lie: the 3 km circle stands for the airport's land, so jobs land on the airfield as well as the terminals. Real job counts are left alone. notes/T-4657.md
+- 2026-11-28 (T-4657): Tier 0 airport staff are a published count, else 800 jobs per million passengers (published 500-1,300), put within 3 km of the airport and taken from the rest of the pack; real job counts are left alone. Lie: jobs land on the airfield too. notes/T-4657.md
 - 2026-11-28 (T-4617): A sandbox border multiplier scales only the trips across that border: normalisers and commutes are not balanced again, so more trips abroad take none from home, and pairs never solved (under 1 a day, a closed border's commutes) stay missing. notes/T-4617.md
 - 2026-11-28 (Anita, T-4634): Borders closed to commutes (borders.json zeros) carry no long trips either, closed in the game, not the rows. Lie: those trips vanish while the normalisers still count them; trips with places that have no zone stay the rule's under a closed border or sandbox table. notes/T-4632.md
 - 2026-11-28 (Anita, T-4617): The countries panel shows each border's long-trip factor; a sandbox border multiplier moves long trips, commutes and everyday trips by one ratio. Today's commute and everyday factors stay (two matched to counts); one factor for all kinds was ruled out. notes/T-4617-design.md

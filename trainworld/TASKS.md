@@ -310,6 +310,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Each airport outing starts at a home, job or leisure-job cell (hotels) and ends at the terminal, so a visitor's hotel shows in Homes bubbles. You, 11-28: "yeah lets flip it."
   - Goal: The job and leisure-job ends of airport trips count under Destinations, residents' ends under Homes; trip figures unchanged.
   - Other: Design in notes/T-4658.md (a sim split by origin mix plus demandClient.ts's airportAcross); kind Trip figures, sim.
+- T-4659 [P2] {L:airports} Istanbul and other big cities rebuilt with airport staff
+  - Context: You, 11-28: "people complained specifically about istanbul so might be nice to get that in too, as well as other major cities". T-4657's staff rule applies only on a row rebuild; no command yet resets a shipped row.
+  - Goal: A command to rebuild shipped rows, and queued night jobs for Istanbul, Beijing, Guangzhou, Madrid and Barcelona.
 - T-4424 [P2] {L:checks} Second Claude account
   - Context: You, 11-27: "i think i'll get a second claude subscription." Set up 11-27: the claude2 command, the .claude-2 folder, shared maps memory, tools look in both folders, next_orchestrator.py --account 2. Logged in 11-27; sessions on the two accounts do not see each other (no messages between them). Left: memory check from a claude2 session.
   - Goal: A claude2 session in maps uses the shared memory and your global CLAUDE.md.
@@ -633,7 +636,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The starts rebuilt with stations as records, keeping today's stations.
   - Goal: Every start loads settled; rides within 2% of today's.
   - Other: Then T-3958 ships them. Files: realsave.rs, realshared.py. 1-2 h. stage 4f
-- T-3966 [P2] {L:track-rework} Drawn network rebuilt per bundle
+- T-3966 [P2] {L:track-rework} Drawn network rebuilt per bundle (taking, 2026-11-28, agent speed3966)
   - Context: 11-28: a station on built track redraws no other piece or line (a false way back fixed): NYC 15-19 ms. The 2,647-station save is still 70-86 ms: rows compared field by field after the sim re-times a piece, and about eight whole-network passes each build.
   - Goal: A station on built track no slower than master's for the same click, on real NYC and the 2,647-station save; ?patch=check clean.
   - Other: Closes T-2767 and T-2701. notes/T-3966.md
@@ -1406,7 +1409,7 @@ Also T-1344's Paris and London items if those metros are rebuilt.
 - T-235 [P3] {L:jobs-places} Rerun the park draw on new population
   - Context: T-234 changed the population the park draw uses.
   - Other: notes/someday.md
-- T-1933 [P2] {L:airports} Airport jobs on the terminals
+- T-1933 [P2] {L:airports} Airport jobs on the terminals (taking, 2026-11-28, agent jobs1933)
   - Context: A census block's jobs over an airport go to its airport_trips cells, so JFK is one cluster instead of about 30 equal bubbles. You said later rebuild.
   - Goal: Airport jobs land on the terminals (build_city.py block spread).
   - Other: notes/T-1905.md
