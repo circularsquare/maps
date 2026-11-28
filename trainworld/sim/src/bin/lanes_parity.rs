@@ -286,7 +286,7 @@ fn fingerprint(a: &mut TrackApi) -> (String, Vec<(String, f64)>) {
 
 /// A run's path entries as pieces (`edge << 1 | dir`), one per entry.
 fn run_entries(net: &trainworld_sim::track::net::Network, run: &trainworld_sim::track::service::Run) -> Vec<u32> {
-    app_path(&run.pentries(net))
+    app_path(&run.piece_path(net))
 }
 
 /// Median of `reps` timings of an edit and its undo: (edit ms, undo ms).

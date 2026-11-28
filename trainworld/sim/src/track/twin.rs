@@ -107,8 +107,13 @@ impl Network {
         let j = m as usize;
         let (x, y, th) = (self.node_x[j], self.node_y[j], self.node_heading[j]);
         let k = self.k_at(y);
-        for &c in self.node_ports[n as usize].ends() {
-            let (mut e, mut from) = (c >> 1, n);
+        // the pieces to look along from `n`: from its track ends, or an anchor's piece both ways (T-4037)
+        let starts: Vec<(u32, u32)> = match self.anchor_of(n) {
+            Some((e, _)) => vec![(e, self.edge_a[e as usize]), (e, self.edge_b[e as usize])],
+            None => self.node_ports[n as usize].ends().iter().map(|&c| (c >> 1, n)).collect(),
+        };
+        for (e0, from0) in starts {
+            let (mut e, mut from) = (e0, from0);
             for _ in 0..BESIDE_HOPS {
                 let (s, dist) = self.project(e, x, y);
                 let d = dist / k;

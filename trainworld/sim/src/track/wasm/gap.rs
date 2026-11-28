@@ -21,7 +21,7 @@ impl Side {
 
     /// Where the track stops: nodes with one track end or none; every node (thinned) if there is none.
     fn ends(&self, net: &Network) -> Vec<u32> {
-        let loose: Vec<u32> = self.nodes.iter().copied().filter(|&n| net.node_ports[n as usize].n <= 1).collect();
+        let loose: Vec<u32> = self.nodes.iter().copied().filter(|&n| net.node_ports[n as usize].n <= 1 && net.anchor_of(n).is_none()).collect();
         if !loose.is_empty() {
             return loose;
         }

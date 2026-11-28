@@ -16,7 +16,7 @@ pub mod check;
 /// stop's node.
 #[derive(Clone, Debug, Default)]
 pub struct Run {
-    /// Path entries in travel order, on the derived edges (`derived.rs`; the piece's own entries by `pentries`).
+    /// Path entries in travel order, on the derived edges (`derived.rs`; the piece's own entries by `piece_path`).
     pub segs: Vec<DEntry>,
     /// Offset where each entry starts.
     pub seg_off: Vec<f64>,

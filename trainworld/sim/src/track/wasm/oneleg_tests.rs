@@ -95,7 +95,7 @@ fn assert_served_once(a: &TrackApi, l: u32, legs: &[u32], what: &str) -> (f64, f
     assert!(ls.ok, "{what}: the service builds");
     let n = ls.stops.len();
     for (r, run) in ls.runs.iter().enumerate() {
-        assert!(net.path_reversals(&run.pentries(net)).is_empty(), "{what}: run {r} turns back, stops {:?}", ls.stops);
+        assert!(net.path_reversals(&run.piece_path(net)).is_empty(), "{what}: run {r} turns back, stops {:?}", ls.stops);
     }
     for (k, &st) in ls.stops.iter().enumerate() {
         let stop = |r: usize| !ls.runs[r].passes(if r == 0 { k } else { n - 1 - k });
@@ -442,9 +442,13 @@ fn t3565_way_off_and_on() {
         let l = new_line(&mut a, &[p, n, s, q]);
         let before = made(&a, l);
         let net = &a.w.net;
-        let e = net.node_ports[n as usize].ends()[0] >> 1;
-        let w = net.edge_way(e);
-        let legs: Vec<u32> = (0..net.edge_count() as u32).filter(|&x| net.edge_ok(x) && net.edge_tracks[x as usize] == 1 && net.edge_way(x) == w && net.node_ports[n as usize].ends().iter().any(|&c| c >> 1 == x)).collect();
+        // the leg's pieces at the station: either side of its node, or the one it is an anchor on (T-4037)
+        let at: Vec<u32> = match net.anchor_of(n) {
+            Some((e, _)) => vec![e],
+            None => net.node_ports[n as usize].ends().iter().map(|&c| c >> 1).collect(),
+        };
+        let w = net.edge_way(at[0]);
+        let legs: Vec<u32> = at.into_iter().filter(|&x| net.edge_tracks[x as usize] == 1 && net.edge_way(x) == w).collect();
         for &x in &legs {
             assert_eq!(a.set_edge_oneway(x, 0), 0, "{}", a.issues());
         }
@@ -469,7 +473,7 @@ fn add_centre(a: &mut TrackApi) -> Vec<u32> {
 /// Neither run of line `l` uses any of `centre`.
 fn assert_off_centre(a: &TrackApi, l: u32, centre: &[u32], what: &str) {
     for (r, run) in a.w.svc.lines[l as usize].runs.iter().enumerate() {
-        assert!(run.pentries(&a.w.net).iter().all(|&p| !centre.contains(&crate::track::net::path_edge(p))), "{what}: run {r} runs on the passing tracks, stops {:?}", a.w.net.line_stops(l));
+        assert!(run.piece_path(&a.w.net).iter().all(|&p| !centre.contains(&crate::track::net::path_edge(p))), "{what}: run {r} runs on the passing tracks, stops {:?}", a.w.net.line_stops(l));
     }
 }
 
@@ -650,7 +654,7 @@ fn t3672_lines_saved_before_the_rule_load() {
             assert_eq!(a.set_edge_oneway(e, 3), 0, "{what}: {}", a.issues());
         }
         let lines: Vec<u32> = [&[p, q][..], &[q, p], &[p, n, q], &[q, n, p], &[p, s, q], &[p, n, s, q]].iter().map(|st| new_line(&mut a, st)).collect();
-        assert!(lines.iter().any(|&l| a.w.svc.lines[l as usize].runs.iter().all(|r| r.pentries(&a.w.net).iter().any(|&x| by.contains(&crate::track::net::path_edge(x))))), "{what}: some line runs both ways over the bypass, as on master");
+        assert!(lines.iter().any(|&l| a.w.svc.lines[l as usize].runs.iter().all(|r| r.piece_path(&a.w.net).iter().any(|&x| by.contains(&crate::track::net::path_edge(x))))), "{what}: some line runs both ways over the bypass, as on master");
         for &e in &north {
             a.w.net.edge_recs[e as usize].set_way(0);
         }
@@ -670,7 +674,7 @@ fn t3672_lines_saved_before_the_rule_load() {
                 continue;
             }
             for (r, run) in b.w.svc.lines[l as usize].runs.iter().enumerate() {
-                assert!(net.path_reversals(&run.pentries(net)).is_empty(), "{what}: line {l} {:?} run {r} turns back", net.line_stops(l));
+                assert!(net.path_reversals(&run.piece_path(net)).is_empty(), "{what}: line {l} {:?} run {r} turns back", net.line_stops(l));
             }
         }
     }
@@ -693,7 +697,7 @@ fn oneleg_probe() {
             continue;
         }
         let ls = &a.w.svc.lines[l as usize];
-        let runs: Vec<String> = ls.runs.iter().map(|r| format!("{:.0} m {:.0} s rev {}", r.len, r.free.duration, net.path_reversals(&r.pentries(net)).len())).collect();
+        let runs: Vec<String> = ls.runs.iter().map(|r| format!("{:.0} m {:.0} s rev {}", r.len, r.free.duration, net.path_reversals(&r.piece_path(net)).len())).collect();
         println!(
             "PROBE line {l} {:?} broken {} hand {} stops {:?} runs {:?} round {:.0}",
             net.line_name[l as usize],
@@ -739,7 +743,7 @@ fn t3711_one_way_stop_at_a_two_way_platform() {
         let rh = format!("right hand {right_hand}");
         let (mut a, [p, q, n, s]) = split_two_way_north(right_hand);
         let l = new_line(&mut a, &[p, n, s, q]);
-        let zig = a.w.svc.lines[l as usize].runs.iter().any(|r| !a.w.net.path_reversals(&r.pentries(&a.w.net)).is_empty());
+        let zig = a.w.svc.lines[l as usize].runs.iter().any(|r| !a.w.net.path_reversals(&r.piece_path(&a.w.net)).is_empty());
         assert!(zig, "{rh}: the line zigzags without it, stops {:?}", a.w.net.line_stops(l));
         assert_eq!(a.one_way_stop(l, n), 0, "{rh}: {}", a.issues());
         assert!(a.w.net.line_ones(l).iter().any(|&(x, w)| x == n && w < 2), "{rh}: N one way, {:?}", a.w.net.line_ones(l));

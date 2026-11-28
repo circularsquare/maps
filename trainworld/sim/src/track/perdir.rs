@@ -166,10 +166,11 @@ impl Network {
     }
 
     /// T-3711: station `s` can be made a one-way stop: a plain station through which track runs
-    /// (two port sides), serving both ways (no one-way station, no platform on one track only).
+    /// (two port sides, or an anchor inside its piece), serving both ways (no one-way station, no platform on one
+    /// track only).
     pub fn can_one_stop(&self, s: u32) -> bool {
         let i = s as usize;
-        self.node_ok(s) && self.is_station(s) && !self.trackless(s) && self.one_side(s).is_none() && self.node_ports[i].n == 2 && !self.leg_stop(s)
+        self.node_ok(s) && self.is_station(s) && !self.trackless(s) && self.one_side(s).is_none() && (self.node_ports[i].n == 2 || self.anchor_of(s).is_some()) && !self.leg_stop(s)
     }
 
     /// The port side of the node a path's entry `p` arrives at, by which it arrives. T-4037: at a cut inside its

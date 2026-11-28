@@ -341,7 +341,8 @@ impl Network {
     pub fn platform_reach(&self, n: u32) -> f64 {
         let i = n as usize;
         let plat = self.platform_len(i as u32) as f64;
-        if self.node_ports[i].n <= 1 {
+        // an anchor's platforms lie either side of its middle, as a through station's
+        if self.node_ports[i].n <= 1 && self.anchor_of(n).is_none() {
             plat
         } else {
             plat / 2.0
@@ -377,6 +378,7 @@ impl Network {
         let p = self.node_ports[i];
         if p.n == 0 && self.by_track(n) {
             self.check_anchor(n, out);
+            self.check_ground_water(n, out);
             return;
         }
         // A station whose track was removed waits for new track (its lines are broken).
@@ -413,6 +415,12 @@ impl Network {
                 }
             }
         }
+        self.check_ground_water(n, out);
+    }
+
+    /// A station at ground level over water.
+    fn check_ground_water(&self, n: u32, out: &mut Vec<Issue>) {
+        let i = n as usize;
         if self.node_level[i] == 0 && self.water_mask.is_water(self.node_x[i], self.node_y[i]) {
             out.push(Issue::StationGroundOverWater { node: n });
         }

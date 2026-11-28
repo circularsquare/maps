@@ -2,7 +2,7 @@
 
 use crate::track::net::PathEntry;
 use super::*;
-use crate::track::net::{app_entry, path_dir, path_edge, DayFleet, Extra, ALIGHT_ONLY};
+use crate::track::net::{app_entry, DayFleet, Extra, ALIGHT_ONLY};
 
 /// T-4149: every line's track limits (`Capacity::line_limits`), worked out once for the reads that share them while
 /// the model stands still (`TrackWorld::weekend_counts_in`).
@@ -720,12 +720,12 @@ impl TrackApi {
             return pts.map_or(vec![], |p| route_stop_ways(net, p, plan, ls.ferry));
         }
         let run = &ls.runs[0];
-        let segs = &run.pentries(net);
+        let segs = &run.piece_path(net);
         if segs.is_empty() {
             return vec![];
         }
         let stops = &ls.stops;
-        let side = |p: PathEntry, leaving: bool| net.port_side(path_edge(p), if leaving { path_dir(p) } else { 1 - path_dir(p) });
+        let side = |p: PathEntry, leaving: bool| if leaving { net.leave_side(p) } else { net.arrive_side(p) };
         // per station, the side its trains leave by, None once it is left by both
         let mut ways: Vec<(u32, Option<u8>)> = vec![];
         for (i, &node) in run.nodes[..segs.len()].iter().enumerate() {

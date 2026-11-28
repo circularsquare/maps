@@ -1644,7 +1644,12 @@ fn reach_from(net: &Network, stops: &[u32]) -> (Vec<bool>, Vec<bool>) {
             continue;
         }
         seen_node[s as usize] = true;
-        for &c in net.node_ports[s as usize].ends() {
+        // an anchor leaves along its piece either way (T-4037)
+        let from: Vec<u32> = match net.anchor_of(s) {
+            Some((e, _)) => vec![e << 1, e << 1 | 1],
+            None => net.node_ports[s as usize].ends().to_vec(),
+        };
+        for c in from {
             if !seen[c as usize] {
                 seen[c as usize] = true;
                 queue.push(c);
@@ -1664,6 +1669,14 @@ fn reach_from(net: &Network, stops: &[u32]) -> (Vec<bool>, Vec<bool>) {
             if !seen[c as usize] {
                 seen[c as usize] = true;
                 queue.push(c);
+            }
+        }
+    }
+    // the anchors on the pieces reached are reached with them
+    for e in 0..net.edge_count() as u32 {
+        if seen[2 * e as usize] || seen[2 * e as usize + 1] {
+            for m in net.anchors_on(e) {
+                seen_node[m as usize] = true;
             }
         }
     }

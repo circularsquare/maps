@@ -1121,9 +1121,11 @@ impl TrackApi {
             return net.is_station(fs as u32).then_some(fs as u32);
         }
         let (x, y, _) = geom::pos_at(net.edge_pieces(f), fs);
+        // the stations at that piece's ends, or on it as anchors (T-4037)
         [net.edge_a[f as usize], net.edge_b[f as usize]]
             .into_iter()
             .filter(|&n| net.is_station(n))
+            .chain(net.anchors_on(f))
             .map(|n| (n, (net.node_x[n as usize] - x).hypot(net.node_y[n as usize] - y)))
             .filter(|&(n, d)| d <= net.platform_len(n) as f64 / 2.0)
             .min_by(|a, b| a.1.total_cmp(&b.1))
@@ -1676,43 +1678,57 @@ fn ends_before_double(net: &Network, there: &[(u32, f64, bool, bool)]) -> Vec<(u
 
 fn branch_end(net: &Network, end: End, toward: (f64, f64)) -> Result<(End, Option<(f64, f64)>), Issue> {
     let station = |n: u32| net.node_ok(n) && net.platform_len(n) > 0 && net.node_ports[n as usize].n > 0;
+    // T-4037: the anchors on piece `e` whose platform reaches within 1 m of chainage `s`, with how far their middle is
+    let anchors_near = |e: u32, s: f64| {
+        net.anchors_on(e).filter_map(move |m| net.anchor_of(m).map(|a| (m, (a.1 - s).abs()))).filter(|&(m, d)| d < net.platform_reach(m) + 1.0)
+    };
     let n = match end {
         End::Node(n) if station(n) && net.node_ports[n as usize].n >= 2 => n,
+        End::Node(n) if net.node_ok(n) && net.platform_len(n) > 0 && net.anchor_of(n).is_some() => n,
         End::Edge { e, x, y } if net.edge_ok(e) => {
             let (s, _) = net.project(e, x, y);
             let len = net.edge_len[e as usize];
-            let within = |(w, d): &(u32, f64)| {
-                let m = net.end_node(e, *w);
-                station(m) && *d < net.platform_reach(m) + 1.0
-            };
-            match [(0, s), (1, len - s)].into_iter().filter(within).min_by(|a, b| a.1.total_cmp(&b.1)) {
-                Some((w, _)) => net.end_node(e, w),
+            let ends = [(0, s), (1, len - s)].into_iter().map(|(w, d)| (net.end_node(e, w), d)).filter(|&(m, d)| station(m) && d < net.platform_reach(m) + 1.0);
+            match ends.chain(anchors_near(e, s)).min_by(|a, b| a.1.total_cmp(&b.1)) {
+                Some((m, _)) => m,
                 None => return Ok((end, None)),
             }
         }
         _ => return Ok((end, None)),
     };
     let i = n as usize;
-    let p = net.node_ports[i];
     let (sx, sy, h) = (net.node_x[i], net.node_y[i], net.node_heading[i]);
-    // the port on the side `toward` lies (side 1 leaves along the heading)
-    let want = if (toward.0 - sx) * h.cos() + (toward.1 - sy) * h.sin() >= 0.0 { 1 } else { 0 };
-    let Some(k) = (0..p.n as usize).find(|&k| p.side[k] == want) else {
-        return Ok((End::Node(n), None));
-    };
-    let (e, which) = (p.end[k] >> 1, p.end[k] & 1);
     let d = net.platform_reach(n) + BRANCH_CLEAR;
-    let s = if which == 0 { d } else { net.edge_len[e as usize] - d };
+    let (e, s) = match net.anchor_of(n) {
+        // an anchor: along its piece from its middle, on the side `toward` lies
+        Some((e, mid)) => {
+            let th = geom::pos_at(net.edge_pieces(e), mid).2;
+            (e, if (toward.0 - sx) * th.cos() + (toward.1 - sy) * th.sin() >= 0.0 { mid + d } else { mid - d })
+        }
+        None => {
+            let p = net.node_ports[i];
+            // the port on the side `toward` lies (side 1 leaves along the heading)
+            let want = if (toward.0 - sx) * h.cos() + (toward.1 - sy) * h.sin() >= 0.0 { 1 } else { 0 };
+            let Some(k) = (0..p.n as usize).find(|&k| p.side[k] == want) else {
+                return Ok((End::Node(n), None));
+            };
+            let (e, which) = (p.end[k] >> 1, p.end[k] & 1);
+            (e, if which == 0 { d } else { net.edge_len[e as usize] - d })
+        }
+    };
     let room = Issue::BranchNoRoom { node: n };
     match locate_or_stop(net, e, s) {
         Ok(Loc::Split(e2, s2)) => {
-            // clear of another station's platform reaching in along that piece
+            // clear of another station's platform reaching in along that piece, or on it
             let len = net.edge_len[e2 as usize];
             for (w, dist) in [(0, s2), (1, len - s2)] {
                 let m = net.end_node(e2, w);
                 if station(m) && dist < net.platform_reach(m) + 1.0 {
                     return Err(room);
                 }
+            }
+            if anchors_near(e2, s2).any(|(m, _)| m != n) {
+                return Err(room);
             }
             let (x, y, _) = geom::pos_at(net.edge_pieces(e2), s2);
             Ok((End::Edge { e: e2, x, y }, Some((sx, sy))))

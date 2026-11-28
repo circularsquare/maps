@@ -36,18 +36,20 @@ fn station_at(a: &TrackApi, x: f64) -> u32 {
     (0..n.node_count() as u32).find(|&m| n.node_ok(m) && n.platform_len(m) > 0 && (n.node_x[m as usize] - x).abs() < 1.0).unwrap()
 }
 
-/// The junctions (three edge ends or more) and the ground length of the track from the station to each.
+/// The junctions (three edge ends or more) and the ground length of the track from the station to each: at the far
+/// ends of its pieces, or of the piece it is an anchor on (T-4037).
 fn junctions(a: &TrackApi, st: u32) -> Vec<(u32, f64)> {
     let n = &a.w.net;
-    let mut out = vec![];
-    for &c in n.node_ports[st as usize].ends() {
-        let (e, which) = (c >> 1, c & 1);
-        let other = n.end_node(e, 1 - which);
-        if n.node_ports[other as usize].n >= 3 {
-            out.push((other, n.edge_len[e as usize]));
-        }
-    }
-    out
+    let ends: Vec<(u32, f64)> = match n.anchor_of(st) {
+        Some((e, mid)) => vec![(n.edge_a[e as usize], mid), (n.edge_b[e as usize], n.edge_len[e as usize] - mid)],
+        None => n.node_ports[st as usize].ends().iter().map(|&c| (n.end_node(c >> 1, 1 - (c & 1)), n.edge_len[(c >> 1) as usize])).collect(),
+    };
+    ends.into_iter().filter(|&(m, _)| n.node_ports[m as usize].n >= 3).collect()
+}
+
+/// Track runs through station `st`: two track ends at its node, or it is an anchor inside its piece (T-4037).
+fn through(a: &TrackApi, st: u32) -> bool {
+    a.w.net.node_ports[st as usize].n == 2 || a.w.net.anchor_of(st).is_some()
 }
 
 /// A straight double track 0..3000 (plane m) with a 200 m station at 1500.
@@ -68,7 +70,7 @@ fn from_a_through_station_node_the_branch_leaves_past_the_platform() {
         let pv = a.preview_route(&ends(node(st), free(to.0, to.1)), &[], 2, false);
         assert_eq!(pv[0], 1.0, "{}", a.issues());
         assert_eq!(a.add_route(&ends(node(st), free(to.0, to.1)), &[], 2, false), 0, "{}", a.issues());
-        assert_eq!(a.w.net.node_ports[st as usize].n, 2, "the station keeps two track ends");
+        assert!(through(&a, st), "the station keeps two track ends");
         let j = junctions(&a, st);
         assert_eq!(j.len(), 1, "{j:?}");
         assert!((j[0].1 - (100.0 + BRANCH_CLEAR)).abs() < 0.5, "{j:?}");
@@ -92,7 +94,7 @@ fn a_click_on_the_platform_and_an_end_on_the_station_branch_the_same_way() {
     assert_eq!(a.add_route(&ends(free(800.0, 700.0), node(st)), &[], 2, false), 0, "{}", a.issues());
     let j = junctions(&a, st);
     assert!(j.len() == 1 && a.w.net.node_x[j[0].0 as usize] < 1500.0, "{j:?}");
-    assert_eq!(a.w.net.node_ports[st as usize].n, 2);
+    assert!(through(&a, st));
 }
 
 #[test]
@@ -149,7 +151,7 @@ fn quad_and_high_speed_branch_past_the_platform() {
     assert_eq!(a.add_station(2, e, 1500.0, 0.0, 200, "Mid".into()), 0, "{}", a.issues());
     let st = station_at(&a, 1500.0);
     assert_eq!(a.add_route(&ends(node(st), free(2200.0, -700.0)), &[], 4, false), 0, "{}", a.issues());
-    assert_eq!(a.w.net.node_ports[st as usize].n, 2);
+    assert!(through(&a, st));
     // the crossover past the station is a junction too, 50 m beyond the platform
     let j = junctions(&a, st);
     assert_eq!(j.iter().filter(|j| (j.1 - (100.0 + BRANCH_CLEAR)).abs() < 0.5).count(), 1, "{j:?}");

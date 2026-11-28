@@ -504,12 +504,7 @@ impl Network {
 }
 
 impl Run {
-    /// Its entries as piece entries, one per entry (so they line up with `nodes`).
-    pub fn pentries(&self, net: &Network) -> Vec<PathEntry> {
-        self.segs.iter().map(|&x| net.d_pentry(x)).collect()
-    }
-
-    /// The path it was built from: one path entry per entry (`d_path_entry`).
+    /// The path it was built from: one path entry per entry (`d_path_entry`), so they line up with `nodes`.
     pub fn piece_path(&self, net: &Network) -> Vec<PathEntry> {
         self.segs.iter().map(|&x| net.d_path_entry(x)).collect()
     }

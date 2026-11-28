@@ -44,7 +44,7 @@ fn force_way(a: &mut TrackApi, e: u32, w: u8) {
 
 fn runs(a: &TrackApi, l: u32) -> [Vec<crate::track::net::PathEntry>; 2] {
     let ls = &a.w.svc.lines[l as usize];
-    [ls.runs[0].pentries(&a.w.net), ls.runs[1].pentries(&a.w.net)]
+    [ls.runs[0].piece_path(&a.w.net), ls.runs[1].piece_path(&a.w.net)]
 }
 
 #[test]
