@@ -164,7 +164,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 
 ## Demand
 
-- T-4045 [P2] {L:small-fixes} {after:next week's usage} Adding stops to a line with many one-way stations is very slow
+- T-4045 [P2] {L:small-fixes} {after:next week's usage} Adding stops is slow on lines with one-way stations
   - Context: A player, 11-22: a line with 21 one-way platforms is "extremely laggy", once 40 minutes for the stops to register. You: "dont have to spend a lot of time looking into this since we're doing a track rework but if we see an easy fix, would be interested". Tree onewaylag has a memo making stop_tiers 2.3x faster (uncommitted). Notes/T-4045.md.
   - Goal: The cause of the slow stop adding named; fixed if the fix is small, else a note of what it would take.
 - T-4095 [P3] {L:checks} Agent worktrees with only trainworld checked out
@@ -206,7 +206,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: From review30 of T-4272: the game's new hour waits for a click's follow-up, so clicking nonstop for 3 s or more at the fastest clock holds the hour up to 5 s, over a game hour; trains vanish until its trips come.
   - Goal: The hour turns on time however fast the player clicks.
   - Other: notes/T-4272.md "Left"
-- T-4353 [P4] {L:edit-speed} {after:T-4442} Trains bought after a click booked to the right mode's lines
+- T-4353 [P4] {L:edit-speed} {after:T-4442} Click-bought trains booked to the right mode's lines
   - Context: From review30 of T-4272: a purchase is shared by value between every line whose cars rose, across fleets, so part of a bus purchase can be booked to a rail line's regions. The total is right.
   - Goal: Each mode's purchase booked only to lines of that mode.
   - Other: notes/T-4272.md "Left"
@@ -258,7 +258,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Your 11-28 yes, "doesnt have to be a super high priority... fine to do later": a quick stage for edits opening new cities, solving their trips with other places alone (Rust, more memory while it runs). Since T-4614 their figures show at the first estimate, 78 s on your Asia save on one core.
   - Goal: A city a new line reaches shows its rail trips within a minute, on your Asia save on Auto.
   - Other: notes/T-4614.md
-- T-4533 [P3] {L:loading} A city picked zoomed out before any station gets no trips to other places
+- T-4533 [P3] {L:loading} City picked zoomed out gets no trips to other places
   - Context: Found in T-4502 (from the code): with no station and the map zoomed out too far for zones to load, nothing is needed, so no market pack opens and no calculation runs. The city view shows "To other places 0" and "No intercity trips are modeled here yet."
   - Goal: A city selected there opens its market pack and shows its trips to other places.
   - Other: notes/T-4502.md
@@ -274,9 +274,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: From T-4359: a load adds each zone viewed while it runs and keeps it open until the load ends (Lantian 208 s in your session); a game load's card still does. At a save's load the default zone (New York) kept a "Loading city data" bar for 7 s after the view left it.
   - Goal: A zone viewed during a load opens and closes on its own.
   - Other: notes/T-4359.md
-- T-4645 [P2] {L:board} Board titles capped and In progress by task (taking, 2026-11-28, agent boardcap)
-  - Context: You, 11-28: "we should hard cap these lengths and reject ones that are too long, as it messses up the twboard layout"; "in progress" should show "the particular tasks that were in progress rather than th elines, like in the Up Next column". The long part was the taking mark added to the title.
-  - Goal: tasks.py refuses a title over 10 words, the board shows the taking mark apart from the title, and In progress lists tasks like Up next.
 - T-4424 [P2] {L:checks} Second Claude account
   - Context: You, 11-27: "i think i'll get a second claude subscription." Set up 11-27: the claude2 command, the .claude-2 folder, shared maps memory, tools look in both folders, next_orchestrator.py --account 2. Logged in 11-27; sessions on the two accounts do not see each other (no messages between them). Left: memory check from a claude2 session.
   - Goal: A claude2 session in maps uses the shared memory and your global CLAUDE.md.
@@ -305,14 +302,14 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: From T-4055 (11-24): an edit made while a new game's load hold is on opens its zones coarse, then the level check reopens them fine: an extra download and solve for nothing.
   - Goal: Those zones open once, at the level they end at.
   - Other: notes/T-4055.md
-- T-4192 [P3] {L:solve-consistency} Live and reloaded total trips differ after edits on the North America save
+- T-4192 [P3] {L:solve-consistency} Live and reloaded trips differ after edits, North America save
   - Context: Batch checks 4 and 5 (11-24): after edits reaching new zones (Managua, Bogota, San Jose) then Ctrl+Z, total trips differ 0.06-0.08% between the live game and a reload of its save; rail trips equal. Same on the build before T-4055. Ctrl+Z also left the San Jose line in place, maybe the cause.
   - Goal: The gap explained; live and reload equal, or the reason they can't be named.
   - Other: notes/batchcheck-2026-11-24-check5.md
-- T-4141 [P3] {L:station-placement} Track placed by an edit call crossed the Hudson at ground level
+- T-4141 [P3] {L:station-placement} Edit-call track crossed the Hudson at ground level
   - Context: Seen by T-4112: a route entered through the game's edit call crossed the Hudson at ground level without a refusal, while pointer-drawn track nearby was bridged. Water may not have been loaded under part of it.
   - Other: notes/T-4112.md
-- T-4116 [P2] {L:track-rework} {after:T-3967} Track model panic after a route edit on the track branch
+- T-4116 [P2] {L:track-rework} {after:T-3967} Track model panic after a route edit on the branch
   - Context: Your panic on 8800 (track branch build): store.rs:851 under nodes_info, after a route edit and colour changes. Not reproduced in 1,800 random edits each on NYC and your North America save; likely a run still naming removed track. A second panic is fixed. Your 11-27 call: crash testing all at once near the release, so this leads that round (T-4519).
   - Goal: Reproduced with the fuzzer or your save in the crash round, and fixed with a test.
   - Other: notes/T-4116.md
@@ -414,7 +411,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-4245 [P3] {L:timetables} Timetables for bus and ferry lines
   - Context: A player request (tw-feedback, 11-24). You, 11-24: "should be easy i think". The schedule panel's timetable is rail only: the sim keeps no trip timetable for bus and ferry lines, so the sim has to work one out first.
   - Goal: A bus or ferry line's schedule panel shows its timetable like a rail line's.
-- T-4238 [P3] {L:timetables} Bus weekend rows run more often than weekdays on the same fleet
+- T-4238 [P3] {L:timetables} Bus weekend rows run more often than weekdays
   - Context: Seen by the batch checker (11-24): a midtown bus line with 25 buses showed a 1 min headway on its weekend rows and 1.5 min on weekdays. May be right (shorter weekend trips) or a slip near T-4227's weekend share-out; not read yet.
   - Goal: The code says why, and it's fixed if it's a slip.
 - T-3572 [P4] {L:accounts-server} Money and costs much higher on another device
@@ -712,11 +709,11 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-3654 [P3] {L:map-look} Draw on the map for planning
   - Context: Your pad, 2026-11-18, from Discord, "not high prio": "some people want draw on map tool for planning stuff. could add it in a discreet way, hideable".
   - Goal: A design to you first (what can be drawn, whether it saves and shares, where the hide control sits), then a first version.
-- T-4021 [P3] {L:line-rates} Load's cap lowering can miss a line after an early edit
+- T-4021 [P3] {L:line-rates} Load cap lowering can miss a line after early edit
   - Context: Seen by fullspeed (T-3655), 11-21, on London's save: with a count edit about 2 s after the load's final, the load's cap lowering never reached Victoria for the whole session (368/136/7); an edit 10 s after, or a single edit right after, let it finish (37 lines lowered). Cause unknown; not from T-3655. Not started while usage is high.
   - Goal: The cause named, and the lowering always finishes whatever the edit timing.
   - Other: notes/T-3655.md
-- T-3894 [P3] {L:line-rates} A line with no trains still caps the lines it crosses
+- T-3894 [P3] {L:line-rates} A line with no trains still caps crossing lines
   - Context: Found by fullrate (T-3646), 11-20: on Tokyo a crossing of lines [150, 42, 42] at 100% stays capped by a line with no trains. Not looked at further.
   - Goal: A line with no trains in a period holds no share of a crossing or shared track in it, or the reason it should.
 - T-3231 [P3] {L:trains-drawn} {after:T-3264} Two lines drawn over each other at a terminal
@@ -1177,7 +1174,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Your TODO.md, 11-20, from player suggestions: "station logo?? paint it?" Design for you first.
 
 ## Track and trains
-- T-4378 [P3] {L:buses} Bus stop name labels flicker and the last stop is misnamed
+- T-4378 [P3] {L:buses} Bus stop labels flicker and the last stop is misnamed
   - Context: A player on 0.4.7 (tw-feedback 1795764714-6043c5df, 11-27), Paris, 174 lines: with many bus stops named, the map's labels pop in and out and overlap other labels, and a route's last stop shows the wrong name. T-4080's naming landed 11-25. Reach: players who name many stops.
   - Goal: Named stop labels stay put while names are edited and the last stop shows its own name, shown on a small case.
 - T-4369 [P3] {L:passing-tracks} Up trains skip a passing loop down trains use
@@ -1241,7 +1238,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Ports, industrial estates and airports with no residents stay dark (Tuas and Jurong were fixed by hand 11-13). Half done: units keep outlines with 0.2 km2 of built surface.
   - Goal: A free unit under the floor sharing half its land border with one metro joins it, after a worldwide count.
   - Other: notes/T-3287.md
-- T-3840 [P3] {L:line-rates} Loop stop list three laps long after a leg station click
+- T-3840 [P3] {L:line-rates} Loop stop list three laps long after a station click
   - Context: Found by T-3835: clicking a station on one leg of a one-way pair into a both-ways circle makes the line's stop list three laps long (before T-3835 the return run ran nine laps). Reach: few, loops over one-way pairs.
   - Other: notes/T-3835.md
 - T-3836 [P3] {L:real-networks} Real network names in the player's language

@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-4645 [P2] {L:board} Board titles capped and In progress by task (2026-11-28): Title cap 10 words in tasks.py (check flags, start refuses), taking mark shown apart from the title, In progress lists task cards like Up next; 11 long titles shortened. notes/T-4645.md.
+- T-4154 [P2] {L:checks} Agent browsers run past their core claim (2026-11-28): launchChrome claims before it starts Chrome; watchChrome re-pins the browser every 2 s and stops it if its checking process dies (notes/T-4154.md)
+- T-4625 [P3] {L:loading} Bubbles turned on during a recalculation wait for it (2026-11-28): bubbles turned on or a purpose picked while a whole solve runs after a station reached the zone now come from the bare copy in seconds (21.8 s on the NYC save, 2 cores) instead of the final; no rail until it lands.
 - T-4627 [P2] {L:track-rework} Delete takes the part between stations (2026-11-28): delete_parts / removal_parts_lines in the sim take only the picked part between stations, anchors keep their platform stubs; app still has to send parts.
 - T-4585 [P2] {L:loading} Reloads stopped feeling instant (2026-11-28): a zone's street speeds landing after a load re-time only the bus lines whose pace they move (before: a whole re-settle that moved Asia's network with no edit, a second solve and a missed next reload); diagnostics name what sent each network, what changed in it, and what a missed reload's slot kept instead; NYC work and figures identical. notes/T-4585.md.
 - T-4614 [P2] {L:edit-speed} A newly reached city shows no rail for minutes (2026-11-28): A city a new line reaches shows its own figures, and the line its riders, at the recalculation's first estimate: 78 s after the edit on her Asia save on one core (was 271 s); under a minute is T-4640. notes/T-4614.md.
