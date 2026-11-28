@@ -5,7 +5,8 @@ import { anchor, anchorShift, EARTH_C, toMerc01, type Anchor } from "../map/geo"
 import { PERIODS } from "../game/periods";
 import { DAY_KINDS } from "../game/days";
 import { runLag } from "../game/moneyTiming";
-import { networkFromState, networkSteps, newNetCache, runsTrains, shiftNetCache, type NetworkBuffers } from "../map/network";
+import { bandLaps, bandWork } from "../map/lineBands";
+import { netLaps, netWork, networkFromState, networkSteps, newNetCache, runsTrains, shiftNetCache, type NetworkBuffers } from "../map/network";
 import { terminalEnds } from "../map/terminalBays";
 import { packCross } from "../map/markData";
 import { alignList, StateRows, upgradesOf, type RowEnv } from "./stateRows";
@@ -801,6 +802,10 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   s.ms = [t1 - t0, t2 - t1 - between];
   timing.state = t1 - t0;
   timing.buffers = t2 - t1 - between;
+  for (const k in netLaps) timing["n." + k] = netLaps[k];
+  for (const [k, v] of Object.entries(netWork)) if (typeof v === "number") timing["w." + k] = v;
+  for (const k in bandLaps) timing["b." + k] = bandLaps[k];
+  for (const [k, v] of Object.entries(bandWork)) if (typeof v === "number" && v) timing["bw." + k] = v;
   const bufs = new Set<ArrayBufferLike>([r.meta.buffer, r.samples.buffer, r.lineTable.buffer]);
   for (const st of [out.track, out.lines]) for (const v of Object.values(st)) if (ArrayBuffer.isView(v) && v.byteLength) bufs.add(v.buffer);
   for (const k of SAME_FIELDS) { const v = out[k]; if (v) bufs.add(v.buffer); }

@@ -2967,7 +2967,9 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   // (T-4153: the edges whose row or points may differ from the last finished build's, which the bands' last call most
   // likely had, so the bands look at those alone)
   const changed = dirty && kept0 && prevSide ? { pts: kept0.edgePts, ends: prevSide.edgeEnds, edges: diff!.removed.length ? new Set([...dirty, ...diff!.removed.map((e) => e.id)]) : dirty } : undefined;
-  const bands = lineBands(s.lines.some((l) => l.tracks) ? s.lines.map((l) => (l.tracks ? { ...l, tracks: entryOffsets(l.path, l.tracks, l.pathStart ?? 0) } : l)) : s.lines, s.edges, edgePts, { state: cache.bands, ends: edgeEnds, changed });
+  const bandIn = s.lines.some((l) => l.tracks) ? s.lines.map((l) => (l.tracks ? { ...l, tracks: entryOffsets(l.path, l.tracks, l.pathStart ?? 0) } : l)) : s.lines;
+  lap("lines.bandRows");
+  const bands = lineBands(bandIn, s.edges, edgePts, { state: cache.bands, ends: edgeEnds, changed });
   lap("lines.bands");
   for (const l of lineDrawOrder(s.lines)) {
     if (!l.ok) continue;
