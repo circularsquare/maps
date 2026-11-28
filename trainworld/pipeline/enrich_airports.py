@@ -118,8 +118,9 @@ def od_shares():
 PANDEMIC = (2020, 2021, 2022)
 OLDEST_GOOD = 2016
 WIKIDATA_BATCH = 200
-# the rule's answers; a new name when the rule changes, so every code is asked again
-BOARDINGS_CACHE = "wikidata_boardings.v2.json"
+# the rule's answers; a new name when the rule changes or the answers are old, so every code is asked again
+# (v3, T-4657: v2's were asked 2026-11-12, and 1,366 of its 2,283 answers were 2019's)
+BOARDINGS_CACHE = "wikidata_boardings.v3.json"
 
 
 def wikidata_rows(codes):
@@ -297,6 +298,26 @@ HUB_OD_SHARE = {
     "OMDB": 0.5,   # Dubai: 47% connecting (OAG via Gulf Times, 2025)
     "WSSS": 0.7,   # Singapore: no published share found; judgement as Heathrow's
 }
+
+
+# T-4657: people working on an airport (every employer there, not only the operator), where the airport or its
+# operator publishes a count; else STAFF_PER_MPAX for every million passengers both ways (the published counts at
+# JFK, Newark, Heathrow, Incheon and Hong Kong run 500-1,300; notes/T-4657.md). Two figures: the lower (Anita,
+# 2026-11-12). Tier 0 jobs only (tier0.airport_staff): real job counts (LODES, BRES, a census) have them already.
+AIRPORT_STAFF = {
+    "RKSI": (94000, "Incheon Airport, about 900 organisations (Korea Times, 2026-07-07)"),
+    "VHHH": (60000, "Hong Kong International Airport, start of 2024 (Wikipedia; 78,000 in HKIA's 2018/19 report)"),
+}
+STAFF_PER_MPAX = 800.0
+# the airport's land for its staff: the signal points this near its OurAirports point
+STAFF_RADIUS_M = 3000.0
+
+
+def staff_of(ap, boardings):
+    """(people working at the airport, where the figure came from) for an airport with these boardings a year."""
+    if ap["ident"] in AIRPORT_STAFF:
+        return AIRPORT_STAFF[ap["ident"]]
+    return STAFF_PER_MPAX * 2.0 * boardings / 1e6, f"{STAFF_PER_MPAX:.0f} a million passengers"
 
 
 def od_share_of(ap, cfg):

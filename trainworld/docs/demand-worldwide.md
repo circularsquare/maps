@@ -916,12 +916,27 @@ notes/T-420.md has the tables.
   one that places nothing is warned of in the build log. The O&D share (passengers not connecting)
   is the city's config, else `enrich_airports.HUB_OD_SHARE` (1 minus the published transfer share,
   rounded down: Istanbul and Frankfurt 0.5, Munich 0.55, Amsterdam 0.6, Doha 0.25, Dubai 0.5,
-  Singapore 0.7 by judgement), else DB1B for a US airport (Atlanta 0.45), else 1.
+  Singapore 0.7 by judgement), else DB1B for a US airport (Atlanta 0.45), else 1. The national table
+  also holds an operator's or statistics office's newer year where Wikidata's is old (T-4657: Doha,
+  Jeddah, Riyadh, Dammam, Kuala Lumpur, Sydney, 2024).
+- **Airport staff** (T-4657, Anita 2026-11-28). Where jobs are tier 0's proxy (no workplace counts),
+  each airport's land (the points within 3 km of its OurAirports point) is topped up to its staff:
+  a published count in `enrich_airports.AIRPORT_STAFF` (Incheon 94,000, Hong Kong 60,000), else 800
+  a million passengers both ways (published counts run 500-1,300). The jobs come from the rest of the
+  pack, so its total stays; an airport the proxy already gives more keeps them. Staff are ordinary
+  commuters. Packs with workplace counts (LODES, BRES, INSEE, the Pendleratlas, DENUE, Japan's census
+  mesh, Shanghai's census) have them already and are left alone. It is in tier 0's jobs step, so a pack gets
+  it when it is built again (a world run's row, a hand pack's `build_city.py`); the light pass does
+  not reach it.
 - **Airport trips across zone lines** (T-2896 item 5, Anita 2026-11-11). The pack keeps its share
   of each airport's outings (GHSL people x exp(-d / 20 km) inside its boundary); the rest, the
   people outside it, go to the neighbouring packs through `cross_everyday` (docs/zones.md 4a), so
   Wuhan's airport in the Huangpi zone takes its passengers from Wuhan. Unbuilt land and sea keep
-  their share out (never handed to the built packs).
+  their share out (never handed to the built packs). People in another country (Natural Earth's
+  outlines) count at the border factor the draw gives them (`borders.json`; T-3501), so the pack
+  keeps what its neighbours cannot take: Hong Kong's people in Shenzhen weigh 0.05, and Hong Kong
+  keeps 73% of its airport's outings instead of 42%. A pack whose header has no country takes the
+  registry's in the draw (lon, par, sao, tor were read as US).
 - **Big airports reach farther** (T-3502, issue 6; everyday.rs `air_far`). An airport's O&D
   passengers a year over 10M, kept between 1 and 3, multiply its 20 km decay and its 80 km reach,
   the reach at most 150 km and faded over its last 40 km (today's 40-80 km at 10M and under): 20M

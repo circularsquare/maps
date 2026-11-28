@@ -5,7 +5,7 @@ shipped tier 0 pack (docs/world-run.md "The light pass").
     python -I pipeline/world_run.py step light_pass plan          the id lists and what would run, nothing written
 
 Steps, in order (each its own process and log in ../artifacts/trainworld/light_pass/<batch>/):
-  backup     data/packs and data/work/res9 into data/work/pre-T3244/ as hard links (every writer replaces a
+  backup     data/packs and data/work/res9 into data/work/pre-T3244/ (`--backup NAME`: data/work/NAME/) as hard links (every writer replaces a
              pack file, so a link keeps the old file at no space; the small merge stamps are copied)
   campus     campus_outlines.py split: each pack's universities and colleges with outlines (the bands must
              be fetched: `campus_outlines.py fetch`)
@@ -13,6 +13,7 @@ Steps, in order (each its own process and log in ../artifacts/trainworld/light_p
              then campus_pools.py build (each institution's count shared over its campuses in the world)
   through    merge_cells --through, --keep-going, N workers: "tier0 {id} --education --airports" for the
              packs whose airport audit names an airport, "tier0 {id} --education" for the rest
+             (`--airports-only`: the first alone, "tier0 {id} --airports"; `--with a,b` adds hand-made tier 0 packs)
   cross      cross_everyday.py --group auto with N threads (universities cross zone lines)
   market     market_zones.py --workers N --full: every zone file and every market row
   trips      zones.local_trips: every registered zone's localTrips in the registry
@@ -77,6 +78,13 @@ class Run:
         f = opt(args, "--ids")
         self.only = set(Path(f).read_text().split()) if f else None
         self.air, self.rest = id_lists(self.only)
+        # T-4657: `--with a,b` hand-made tier 0 packs (lon, seo, sha: not plan rows) with the airport packs, where
+        # they have a res-9 copy; `--airports-only` the airports step alone, on the packs with airports
+        self.air += [i for i in (opt(args, "--with") or "").split(",") if i and i not in self.air and (WORK / "res9" / f"{i}.bin").exists()]
+        self.airports_only = "--airports-only" in args
+        if self.airports_only:
+            self.rest = []
+        self.backup_dir = WORK / opt(args, "--backup", "pre-T3244")
         self.steps = opt(args, "--steps", "").split(",") if "--steps" in args else None  # these alone, in this order
         self.times = {}
 
@@ -102,7 +110,7 @@ class Run:
 
     # ---------------------------------------------------------------- the steps
     def backup(self):
-        dst = WORK / "pre-T3244"
+        dst = self.backup_dir
         n = 0
         for src_dir, sub in ((PACKS, "packs"), (WORK / "res9", "res9")):
             (dst / sub).mkdir(parents=True, exist_ok=True)
@@ -130,7 +138,8 @@ class Run:
 
     def through(self):
         failed = []
-        for ids, tmpl, name in ((self.air, "tier0 {id} --education --airports", "through-airports"),
+        air = "tier0 {id} --airports" if self.airports_only else "tier0 {id} --education --airports"
+        for ids, tmpl, name in ((self.air, air, "through-airports"),
                                 (self.rest, "tier0 {id} --education", "through-education")):
             if not ids:
                 continue
