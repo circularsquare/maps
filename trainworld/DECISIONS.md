@@ -10,6 +10,7 @@ artifacts/trainworld/T-4120/.
 
 ## Track
 
+- 2026-11-28 (T-4037 g4): On tw/track, lines sharing a piece with a line that ends at a mid-piece station still leave its room in their ribbon past the station, until T-3967. notes/T-4037.md
 - 2026-11-28 (T-4518): A pick between stations is cut out of its piece. An end station goes with it when picked, for a level change or doubling (cut past its platform); made single or retyped it keeps its track (cut 20 m short). notes/T-4518.md (on tw/track)
 - 2026-11-28 (T-4520): A way set on built track is free (trains still bought). Lie: the per-track price values a same-way pair above a double, so a flip raises the built value with no charge; charging it made flip and undo a cash drain, since nothing refunds. notes/T-4520.md (on tw/track)
 - 2026-11-28 (T-4542): Double up's price on the selection bar comes from no trial edit: each run's pair on the side the edit tries first, priced as the edit prices it. Lie: a run the edit's checks refuse is still priced, and the pair's flat crossings are its run's. notes/T-4542.md
@@ -46,6 +47,7 @@ artifacts/trainworld/T-4120/.
 
 ## Stations
 
+- 2026-11-28 (T-4628): On tw/track free stations are anchors too, and a one-track anchor is re-laid only when its track no longer runs its trains' way; platforms set on chosen tracks are kept. notes/T-4628.md
 - 2026-11-24 (T-4048): Remove on a passage, in the station panel or on its map button, also splits the complex there where the distance rule joins the two stations, so one Remove means they no longer connect at that join. notes/T-4048.md
 - 2026-11-24 (Anita, T-4247): Tram stops can have parking, listed with their improvements like a station's ("lets just allow parking at tram stops and include it in the list"). The line view's "Add parking at all stations" already added it with no way to remove it.
 - 2026-11-24 (Anita's ask, T-4048): Removing a connection the distance rule draws splits the complex at that join: every pair the rule links across it is kept apart (saved, free, one Ctrl+Z step), and demand neither merges nor walks those pairs. Passages and buildings still join. notes/T-4048.md
@@ -97,6 +99,7 @@ artifacts/trainworld/T-4120/.
 
 ## Demand
 
+- 2026-11-28 (T-4617): A sandbox border multiplier scales only the trips across that border: normalisers and commutes are not balanced again, so more trips abroad take none from home, and pairs never solved (under 1 a day, a closed border's commutes) stay missing. notes/T-4617.md
 - 2026-11-28 (Anita, T-4634): Borders closed to commutes (borders.json zeros) carry no long trips either, closed in the game, not the rows. Lie: those trips vanish while the normalisers still count them; trips with places that have no zone stay the rule's under a closed border or sandbox table. notes/T-4632.md
 - 2026-11-28 (Anita, T-4617): The countries panel shows each border's long-trip factor; a sandbox border multiplier moves long trips, commutes and everyday trips by one ratio. Today's commute and everyday factors stay (two matched to counts); one factor for all kinds was ruled out. notes/T-4617-design.md
 - 2026-11-28 (T-4610): A zone's everyday trips with each partner zone are split from the place's everyday total by the partners' weekday shares, so a pair's bubble can be 0.1% off its hover (943,376 against 944,131). Lie: each place's mix of periods and purposes is taken as the market's. notes/T-4610.md
@@ -286,6 +289,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-10 (Anita, T-087): A train's fill is a gauge: half full when seats are taken, full at crush, red rim over, showing the busiest hour by default. Fill in proportion to crush and colouring trains by load were rejected.
 
 ## Saves and performance
+- 2026-11-28 (T-4614): During an edit's whole solve, a zone no shown solve covers takes the zone in view's cluster's free-flow preview, then each period as solved; a line shown with an estimate takes the preview's. Lie: uncrowded figures meanwhile (Yichang 4,302 against 4,038); never final, so stars wait. notes/T-4614.md
 - 2026-11-28 (T-4501): A zone in view or beside it that a station reaches before a solve covering it shows takes its bubbles from a bare copy again. Lie: until that solve lands, no rail, and trips with other places as last answered (none if never). notes/T-4501.md
 - 2026-11-28 (Anita, T-4586): A kept result stands in when only the market differs (a country run's market packs and drives, or which markets are open); changed city packs still mean a full load (cells may be renumbered). Lie: minutes of old trips to other places; new places show none.
 - 2026-11-28 (T-3659): Of caelum418's PR 23 we took stations-only fare columns and each far station's weight log taken once a zone in the pass. Stored f64 logs would double the access lists in WASM (98 MB on all China); its deferred walking times clash with T-4179's dropped waits. notes/T-3659.md

@@ -254,18 +254,15 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Fixed in tree bubbles2, 11-28, what Gemini's review found: a city's first ask no longer waits on the busy worker, nor do its trips with other places; its own first figures show with rail; a failed copy leaves it as it was; copies close after you leave. Reading, New York save: bubbles 0.5 s after its copy opened.
   - Goal: You say on 8800 that a city's bubbles show soon after building to it.
   - Other: Review: `reports.py show r-fe3793f0 --full`, Gemini's answer artifacts/trainworld/gemini/T-4501-gemini-out.md; notes/T-4501.md
-- T-4614 [P2] {L:edit-speed} A newly reached city shows no rail for minutes (taking, 2026-11-28, agent reach4614)
-  - Context: You, 11-28, Chongqing. Found (tree reach4614): your line opened 38 new market packs, so the market was composed again and the edit lost its quick local stage; the restarts cost only 20 s. A reached city's rail is mostly trips to other places, which only the whole recalculation gives now: 6+ minutes on one core.
+- T-4640 [P2] {L:edit-speed} {waits:Anita} A newly reached city's rail in under a minute
+  - Need from Anita: Build a quick stage for edits opening new cities (their trips with other places solved alone)? Rust work, more memory while it runs; I'd say yes, after this release.
+  - Context: T-4614 (11-28): a line reaching new cities now shows their figures and its riders at the recalculation's first estimate, 78 s after the edit on your Asia save on one core (was 271 s), about 1.5-2 minutes in your Chongqing case.
   - Goal: A city a new line reaches shows its rail trips within a minute, on your Asia save on Auto.
-  - Other: notes/T-4501.md, notes/T-4614.md
+  - Other: notes/T-4614.md
 - T-4625 [P3] {L:loading} Bubbles turned on during a recalculation wait for it
   - Context: Found by bubbles2 (T-4501), 11-28, New York save: bubbles turned on (or a purpose picked) during a whole recalculation after a line in that zone came only at its final, 127 s later. The figures on screen can't be drawn on the zone's new stations.
   - Goal: Those bubbles show within seconds, from the figures on screen.
   - Other: notes/T-4501.md
-- T-4585 [P2] {L:loading} Reloads stopped feeling instant (taking, 2026-11-28, agent reload4585)
-  - Context: Found (tree reloadcache): kept trips come back only if the calculation for the exact network was stored, no city or drive-time data changed (country runs), and the same cities were open; even then the card waits for the network (NYC 18 s). Diagnostics now log each kept-trips read and write. Your 11-27 Asia load's network changed once without an edit.
-  - Goal: Your next slow reload's diagnostics name why it missed, and a big save's network no longer changes during its load without an edit.
-  - Other: notes/T-4585.md
 - T-4533 [P3] {L:loading} A city picked zoomed out before any station gets no trips to other places
   - Context: Found in T-4502 (from the code): with no station and the map zoomed out too far for zones to load, nothing is needed, so no market pack opens and no calculation runs. The city view shows "To other places 0" and "No intercity trips are modeled here yet."
   - Goal: A city selected there opens its market pack and shows its trips to other places.
@@ -569,10 +566,14 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: From T-4038: a single joined to a double whose tracks run ways of their own still takes its way from the running side (`join_away`, `join_for`), not from the joined track. Only meets a flip whose segment ends at a junction with a joined single. Reach: few players until they flip tracks.
   - Goal: The single reads the joined track's real way, with `way_lines` checking lines in the same edit.
   - Other: notes/T-4038.md
-- T-4037 [P2] {L:track-rework} Stations placed without splitting track (taking, 2026-11-28, agent g3c)
-  - Context: Stations go on the track as anchors (`add_station` kind 2) and the whole Rust suite passes on them (g3c, 11-28), but the app still sends a split (`STATION_KIND` 4) until T-4628's last gaps close. Design: notes/T-4037-design.md.
+- T-4037 [P2] {L:track-rework} Stations placed without splitting track (taking, 2026-11-28, agent g4draw)
+  - Context: On tw/track the station tool places anchors (STATION_KIND 2, g3c and g3d, 11-28); the suite passes and NYC's figures are unchanged. Left: g4, a line ending at an anchor draws its ribbon on to the track's end (g4draw), and T-4627. Design: notes/T-4037-design.md.
   - Goal: The station tool places stations without cutting track on single, double and 4 tracks; figures equal to a split on the reference saves; undo exact.
   - Other: About 5-7.5 h. Design notes/T-4037-design.md; progress notes/T-4037.md (on tw/track); notes/T-3444-design/10-build-plan.md
+- T-4644 [P2] {L:track-rework} {after:T-4037} Traffic view stretches past a station placed mid-piece
+  - Context: From T-4037 g4: the map gets a line's path as whole pieces and finds its stops at piece ends, so a line stopping at a station placed mid-piece, without ending or turning there, counts every later stretch as that one: the Traffic view draws them all with its riders.
+  - Goal: A line through two stations placed on one piece shows three stretches, each with its own riders.
+  - Other: notes/T-4037.md "g4"
 - T-4517 [P2] {L:track-rework} {after:T-4043} Platform ids apart from node ids
   - Context: From T-4035: a station holds at most two platforms, each on one track (ids 2s and 2s+1 from its node), so an island serving two tracks or a station on 4 tracks can't be placed. T-4043 keeps platform ids tied to the node, so it doesn't cover this.
   - Goal: A station of two islands on 4 tracks saved, loaded and undone with every platform kept.
@@ -580,18 +581,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-4568 [P3] {L:timetables} Headways from train count disagree between periods
   - Context: A French player, 11-27 (g183): on some lines the headway worked out from the train count differs between periods; "did not do this before". One report, maybe T-4238.
   - Other: notes/requests-sort-2026-11-28.md
-- T-4608 [P2] {L:track-rework} {after:T-4518} Click picks the part between stations
+- T-4608 [P2] {L:track-rework} {after:T-4627} Click picks the part between stations (taking, 2026-11-28, agent pick4608b)
   - Context: T-4518 made level, track type, single/double and rebuild take a part of a piece between stations (cut out in the same edit), but the app still picks whole pieces, so nothing sends a part yet.
   - Goal: A click on track with stations on it picks and outlines only the part under the pointer; the bar's edits and quote change that part, one undo.
-  - Other: About 1.5-2.5 h, with the station tool switch (T-4037). notes/T-4518.md "Left"
-- T-4627 [P2] {L:track-rework} {after:T-4608} Delete takes the part between stations
-  - Context: With stations off the track, a piece runs junction to junction past them, so deleting the stretch past a station removes the whole piece and keeps each station on a short stub. T-4518 gave the other pick edits parts; delete has none yet.
-  - Goal: Deleting the part past a station removes only that part, the station keeping its platform end (as T-1161).
-  - Other: notes/T-4037.md "g3c"
-- T-4628 [P2] {L:track-rework} Last anchor gaps before the station tool switch (taking, 2026-11-28, agent g3d)
-  - Context: Three tests still fail placing anchors (parked on splits): a stop added past a line's end moves trains by the extension, removing an end stop with its track breaks the line, a station edit redraws whole runs. Plus release findings T-4520 lines 12-13 and the free station.
-  - Goal: Those pass on anchors, then `STATION_KIND` 2 in clockEdits.ts, one game run and the NYC figure diff.
-  - Other: notes/T-4037.md "g3c", Left 1-6
+  - Other: About 1.5-2.5 h, with the station tool switch (T-4037). Design: notes/T-4608.md (on tw/track); notes/T-4518.md "Left"
 - T-3961 [P2] {L:track-rework} {after:T-4037} Old station nodes merged into anchors
   - Context: Stage 4b. Under your (b) the converter renumbers line paths into parts, exactly; lengths merge within 1 mm (to the bit merged 22 of 4,581 reference stations, within 1 mm 2,790). Every field keyed by an old station node moves with it: fare zones, BRT, links, separated pairs, kept bus stops' connections, lines' stops and picks.
   - Goal: Old saves' station nodes become stations on anchors, figures equal to before within the tolerance.
@@ -763,10 +756,6 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
 - T-2984 [P2] {L:borders} Border factors for named pack pairs
   - Context: Gaza and the West Bank should be 0 and Jerusalem's halves higher than IL|PS; today the pack line's 0.5 applies.
   - Goal: A separate hand list is read by joint_gravity.rs and demand/cross.rs; needed before Gaza is built.
-- T-4617 [P2] {L:borders} Border multipliers in the country view (taking, 2026-11-28, agent borders4)
-  - Context: Your 11-28 ask: each country's 10 nearest countries with their long-trip factor, adjustable in sandbox. The countries list (T-4631) and the table in the demand workers (T-4632) are built; left is the panel (stage 4). Takes the border half of T-3857.
-  - Goal: In sandbox, a pair's multiplier scales every trip across that border, saved, one Ctrl+Z; clicking again recalculates on the newest setting at once (your 11-28).
-  - Other: notes/T-4617.md, notes/T-4617-design.md
 - T-2985 [P3] {L:census-totals} Israel's people on the end-2024 register
   - Context: The census totals for Israel (T-2964) leave out 2-3 years of growth since the 2022 census.
   - Goal: People from CBS's end-2024 locality register spread over the census statistical areas.

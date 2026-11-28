@@ -1,19 +1,19 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session 5ee01cdb-31a2-4253-b808-077363d0e612, name maps-87, account 2 (claude2), since 2026-11-28 15:25 UTC
-Updated: 2026-11-28 17:47 UTC. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status`;
+Updated: 2026-11-28 18:48 UTC. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status`;
 diary notes/handoff-log.md. Her time UTC-5 (write dates to her in her time). Core cap 14 (her word 11-28 00:05 her time: "we can raise core cap back to 14, and use a few more for country run if helpful").
 
 Her messenger: maps-a2 (remote control, no Code Mode, 11-28 16:05 UTC). Answer its "From Anita:" messages by SendMessage to it (docs/orchestrator.md "Her messenger").
 
 ## Next
-0. Before the next publish: redo shift8's shonei-server save check for save level 44 (notes/T-4550-savecheck.patch no longer applies at trainworld_savecheck.go:50), deploy with the publish. Server deploys only for a test that needs one or right before a publish (her 11-28). perf_bench NYC cpu.load +16% vs v0.4.7 (benchhold, notes/T-4603.md): a trade-off for her at release if it holds.
-1. Daytime short-term work; country adds overnight only. Main features: track rework, then train shifting. Start rule and Up next (5-10, waiting chains included): docs/orchestrator.md "Running agents". Edit-speed P1s: T-4431, T-4442.
-2. Landing queue: gap4552 (T-4552) once gapfix resolves its world.rs rebase conflict; then snap8800. benchm checks stop reorder on master (cut4153 read 244 ms vs 115).
-3. Track rework (tw/track): g3d on T-4628 (the 3 parked tests, T-4520 findings 12-13, free station), then STATION_KIND to 2 with an NYC figure diff; then T-4608, T-3961, T-4030, T-4627. Next Gemini review of plan and branch when merge 1's station stages land or by 12-01 (last 11-27 evening).
-4. Train shifting (off until T-4559): T-4553 after gap4552 lands; new strings for T-4560's review in notes/T-4556.md, T-4612.md.
-5. Borders: borders4 on T-4617 stage 4 (writes saves: saves review before landing). reach4614b on T-4614 step 1 (reached zones show the recalculation's first preview; a Rust local stage for under a minute is her call, T-4640 reserved). reload4585 on T-4585.
-6. Tonight: country batch 3 (TJ, KG, TM, MN) from notes/country-plan-2026-11-28.md. AWS: history started 11-28 (r7a.medium spot, 30 min, $0.02, notes/aws-usage.md); recheck `bench.py status` that spot request sir-rcii2ftk cleared; remind her to re-ask the raise about 12-05. T-4501 closes on her word on 8800 (asked via messenger).
+0. Before the next publish: redo shift8's shonei-server save check for save level 44 (notes/T-4550-savecheck.patch no longer applies at trainworld_savecheck.go:50), deploy with the publish. Server deploys only for a test that needs one or right before a publish (her 11-28). perf_bench NYC cpu.load +16% vs v0.4.7 (notes/T-4603.md): a trade-off for her at release if it holds.
+1. Daytime short-term work; country adds overnight only. Main features: track rework, then train shifting. Start rule and Up next (5-10, waiting chains included): docs/orchestrator.md "Running agents". Register each agent on the board at launch (tasks.py launch <name>); brief.py's "--agent" line is wrong for done (it takes none) and its --tree none says .tw-trees/none: fix brief.py when there's a slot.
+2. Track rework (tw/track): anchors on (T-4628), g4 drawing and T-4627 sim landed. Running: pick4608b (T-4608 build from pick4608's design + delete parts in the app), merge3961 (T-3961, old station nodes to anchors: saves review before landing). Then T-4030, T-4644 (stops found only at piece ends), T-4037 closes after T-4608. Next Gemini review of plan and branch when merge 1's station stages land or by 12-01.
+3. Train shifting (off until T-4559): space4553 on T-4553; then T-4554. Strings for T-4560's review in notes/T-4556.md, T-4612.md.
+4. Borders: T-4617 done; T-4640 (quick stage for edits opening new cities) asked (a-9). bub4625 on T-4625.
+5. Tonight: country batch 3 (TJ, KG, TM, MN) from notes/country-plan-2026-11-28.md, and T-1981 (thread scaling) if cores allow. AWS: recheck `bench.py status` that spot request sir-rcii2ftk cleared; remind her to re-ask the raise about 12-05. T-4501 and T-4585 close on her word / her next diagnostics.
+6. Master edit_bench: no regression (regress1, notes/T-4139.md); time master with --runs 3 under the core hold.
 
 ## Her words
 - 11-28 10:30-12:30 her time: reply within a minute (nudge at 1 min, no blocks); Up next always 5-10, waiting track steps included; start by free cores and memory, 4-10 agents; the board counts every agent (T-4633); server deploys only for a test or a publish; her messenger tab maps-a2 (no Code Mode); orchestrators keep Code Mode on claude2; no duplicated messages, only what's new; borders calls taken as recommended, full recalculation per change fine, restart on the newest setting; 1-vCPU AWS run yes.

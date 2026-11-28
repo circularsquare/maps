@@ -3,6 +3,30 @@
   "line": "",
   "items": [
     {
+      "id": "c052",
+      "text": "added countries to the cities tab, with border multipliers you can change in sandbox",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4617",
+      "by": "borders4",
+      "at": "2026-11-28T18:25:24Z",
+      "rev": 1,
+      "area": "demand",
+      "fix": false
+    },
+    {
+      "id": "c051",
+      "text": "fixed cities a new line reaches showing no train trips until all trips were calculated",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4614",
+      "by": "reach4614b",
+      "at": "2026-11-28T18:20:23Z",
+      "rev": 1,
+      "area": "demand",
+      "fix": true
+    },
+    {
       "id": "c050",
       "text": "no long trips cross closed borders, like between the two koreas or india and pakistan",
       "edited": null,
