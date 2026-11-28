@@ -26,7 +26,7 @@
 import { t as tr, tSeries } from "../i18n";
 import { tPlace } from "../i18n/places";
 import { computed, effect, signal, untracked } from "@preact/signals";
-import { mapBlank, zoneLoads } from "../game/loading";
+import { mapBlank, tripsOff, zoneLoads } from "../game/loading";
 import type { Map as MlMap } from "maplibre-gl";
 import { activeCity, cityById, CITIES, type City } from "../game/cities";
 import { shownRealms, zoneShown } from "../game/realms";
@@ -448,6 +448,12 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
       view.setDiscs("inter", null);
       return;
     }
+    // T-4664: opened without calculating trips, the zones' bubbles would all be one flat colour and say nothing
+    if (tripsOff.peek()) {
+      cityOverview.value = false;
+      view.setDiscs("inter", null);
+      return;
+    }
     // the regional market has no purposes: its bubbles show for all purposes only (T-158, T-305);
     // the inspector keeps the numbers
     const filter = purposeFilter.peek();
@@ -543,6 +549,7 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
     loadingZones.value;
     shownRealms.value;
     mapBlank.value;
+    tripsOff.value;
     farAreaPerTrip.value;
     render();
   });
