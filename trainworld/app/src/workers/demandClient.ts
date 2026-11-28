@@ -30,7 +30,7 @@ import { t } from "../i18n";
 import { buildChanged } from "../game/staleBuild";
 import { ownModesFrom } from "../game/corridorFigures";
 import { batch, effect } from "@preact/signals";
-import { activeCity, CITIES, cityById, getWorldFrame, HOME_CITY, isCity, LEGACY_FRAME, MARKET_FRAME, viewedZone, worldFrameEpoch, worldToCity, cityToMarket, type CityId } from "../game/cities";
+import { activeCity, CITIES, cityById, getWorldFrame, HOME_CITY, LEGACY_FRAME, MARKET_FRAME, viewedZone, worldFrameEpoch, worldToCity, cityToMarket, type CityId } from "../game/cities";
 import type { FrameSpec } from "../game/frame";
 import { splitOf } from "../game/types";
 import { BACK_DAY, DEMAND_DAYS, OUT_DAY, PLAIN_KIND, rushRun, type DayKind, type DemandDay } from "../game/days";
@@ -73,8 +73,6 @@ import {
   setRowsSource,
   setEverydaySource,
   demandSolving,
-  roughZones,
-  refiningZone,
   focusZones,
   demandAskTurn,
   editsSettling,
@@ -102,9 +100,10 @@ import { cityReach, LEVEL, marketZonesNear } from "./demandClusters";
 import { citiesReached, footprintOf, loadFootprints, REACH_M, zonesNearStations, type Footprint } from "./cityReach";
 import { nearbyZones, zoneAt, zonesLoadForView } from "../game/zones";
 import { packToLngLat } from "../game/coords";
-import { addOpened, reportDemandFine } from "../game/openedZones";
+import { addOpened } from "../game/openedZones";
 import { memoryNeed } from "../game/memoryCheck";
-import { builtKeep, firstFine, LEFT_ALONE_MS, LOD_COARSE, LOD_FINE, lodBudgetGB, lodMode, planFine, VIEW_SETTLE_MS, EDIT_KEEP_MS, zoneGB, zonesGB } from "./demandLod";
+import { LOD_COARSE, LOD_FINE, VIEW_SETTLE_MS, zoneGB } from "./demandLod";
+import { DEBUG_LOD, DemandLod } from "./demandLodState";
 import { stopsById, world } from "../game/world";
 import { stopFareScales } from "../game/money";
 import { trackZones } from "../game/trackZones";
@@ -351,7 +350,7 @@ export function forgetPoolCapAtLeave() {
 }
 
 /** The service demand reads, with the UI's ids. */
-interface Service {
+export interface Service {
   frame: FrameSpec;
   fare: { base: number; perKm: number; nodes?: [number, number][]; scales?: Record<string, number>; byCity?: boolean; cityScales?: Record<string, number>; hsr?: number; ferry?: number; ferrySmall?: number; ferryLarge?: number; bus?: number; brt?: number; transfer?: number; lines?: Record<string, number>; zones?: FareArea[] };
   /** `complex`: the station's complex (T-161); absent = a complex of its own; `fare`: its fare zone's code (T-3740) */
@@ -1271,20 +1270,20 @@ class DemandClient {
     // T-801: a selected zone's market opens for its partner bubbles
     // T-2453: and the zone the city view shows goes first after the zone in view
     // T-4501: and during a load the focus pool takes it once the zone in view has its first figures from it
-    effect(() => { selection.value; this.selectedFirst(); this.ensure(); this.lodSoon(); this.focusSoon(); queueMicrotask(() => this.lengthsAhead()); });
+    effect(() => { selection.value; this.selectedFirst(); this.ensure(); this.levels.lodSoon(); this.focusSoon(); queueMicrotask(() => this.lengthsAhead()); });
     // T-1223: the zone in view goes fine once it has been in view VIEW_SETTLE_MS
     effect(() => {
       const id = viewedZone.value && zonesLoadForView.value ? activeCity.value : null;
-      if (id === this.viewAt.id) return;
-      this.viewAt = { id, at: Date.now() };
-      this.lodShown();
-      this.lodSoon(VIEW_SETTLE_MS + 50);
+      if (id === this.levels.viewAt.id) return;
+      this.levels.viewAt = { id, at: Date.now() };
+      this.levels.lodShown();
+      this.levels.lodSoon(VIEW_SETTLE_MS + 50);
     });
     // T-2180: the level changes held while edits settled go at once after
-    effect(() => { if (!editsSettling.value) this.lodSoon(); });
+    effect(() => { if (!editsSettling.value) this.levels.lodSoon(); });
     // T-4117: the player's setting changed: every open zone opens again at its new level
     let coarse = display.peek().coarseDemand;
-    effect(() => { if (display.value.coarseDemand !== coarse) { coarse = display.peek().coarseDemand; this.lodSwitched(); } });
+    effect(() => { if (display.value.coarseDemand !== coarse) { coarse = display.peek().coarseDemand; this.levels.lodSwitched(); } });
     // T-1047: zones built track crosses open bare for their figures
     effect(() => { trackZones.value; this.ensure(); });
     // T-351: a building tool picked in a game with no station readies the viewed zone for its solve
@@ -1391,7 +1390,7 @@ class DemandClient {
    */
   stationsAhead(frame: FrameSpec, xy: Float64Array, fine: string[] | null = null, built: string[][] | null = null) {
     // T-1223: a game loading: its fine set is made afresh, from the save's list if it has one
-    this.lodReset(fine, built);
+    this.levels.lodReset(fine, built);
     queueMicrotask(() => this.releaseView()); // after the camera's move to the save's view, which follows this call
     if (this.failed || xy.length < 2) return;
     this.endFocus(); // (a game picked while another loaded)
@@ -1407,7 +1406,7 @@ class DemandClient {
       if (a?.svc !== svc || this.failed) return;
       const reached = this.reachedSet(svc);
       if (!reached?.size) return;
-      if (this.lod === "auto" && !this.lodZones) this.initFine([...this.withoutBroken(new Set(reached))]);
+      if (this.levels.lod === "auto" && !this.levels.lodZones) this.levels.initFine([...this.withoutBroken(new Set(reached))]);
       // T-3373: a big save's pool is cut before its packs open, by their estimate
       const need = memoryNeed([...reached]);
       this.capAhead(need.wasmGB * 2 ** 30 + MEM_WORKER, need.auxGB * 2 ** 30);
@@ -1659,10 +1658,10 @@ class DemandClient {
     const reached = this.knownReach();
     // T-1223: a game's first fine set before any of its packs is sent (not a loading save's before its
     // network arrives: the reach known now is the last game's)
-    if (this.lod === "auto" && !this.lodZones && reached && (!this.ahead || this.ahead.arrived)) this.initFine([...this.withoutBroken(new Set(reached))]);
+    if (this.levels.lod === "auto" && !this.levels.lodZones && reached && (!this.ahead || this.ahead.arrived)) this.levels.initFine([...this.withoutBroken(new Set(reached))]);
     // (the loaded network's reach can pass what its stations ahead gave: those zones are the load's
     // too, coarse unless the first fine set has them)
-    else if (this.lod === "auto" && this.lodZones && reached && this.hold && (!this.ahead || this.ahead.arrived)) for (const id of reached) this.lodZones.add(id);
+    else if (this.levels.lod === "auto" && this.levels.lodZones && reached && this.hold && (!this.ahead || this.ahead.arrived)) for (const id of reached) this.levels.lodZones.add(id);
     // T-1533: the zone in view's pack first, ahead of the markets and the other zones
     // (T-2453: then the selected zone's)
     for (const id of this.firstZones()) if (need.has(id)) this.want(id, reached === null ? null : reached.has(id));
@@ -1687,155 +1686,17 @@ class DemandClient {
     if (on !== marketComing.peek()) marketComing.value = on;
   }
 
-  // --- Level of detail (T-1223, notes/T-1206.md) -------------------------------------------------
+  // --- Level of detail (T-1223, notes/T-1206.md): the state and checks are in demandLodState.ts ---
 
-  private get lod() { return lodMode(display.peek().coarseDemand); }
-  /** the zones wanted fine; `lodZones` the zones the last check decided for (a zone reached since
-   * opens fine: a station was just built there) */
-  private fine = new Set<CityId>();
-  private lodZones: Set<CityId> | null = null;
-  /** the save's `demandFine` (null: it has none), until the first fine set is made */
-  private savedFine: string[] | null = null;
-  /** the level each zone's pack was last sent to the solving workers at */
-  private levelPosted = new Map<CityId, number>();
-  /** zones being opened again at another level: open as far as loading goes */
-  private releveling = new Set<CityId>();
-  /** wall ms each zone was last in priorities 1-3, was made fine, was edited */
-  private touched = new Map<CityId, number>();
-  private madeFine = new Map<CityId, number>();
-  private edited = new Map<CityId, number>();
-  /** T-2005: wall ms each zone last had a station placed or a stop added (never pruned); a loaded
-   * save's last two builds (`demandBuilt`) start at 2 and 1, before any build of this session */
-  private built = new Map<CityId, number>();
-  private viewAt: { id: CityId | null; at: number } = { id: null, at: 0 };
-  private lodTimer = 0;
-  private lodTick = 0;
-
-  /** The level zone `id` is to be opened at now. */
-  private levelFor(id: CityId): number {
-    if (this.lod !== "auto") return this.lod === "fine" ? LOD_FINE : LOD_COARSE;
-    return !this.lodZones?.has(id) || this.fine.has(id) ? LOD_FINE : LOD_COARSE;
-  }
-  private coarseOf(cities: CityId[]): CityId[] {
-    return cities.filter((id) => this.levelPosted.get(id) === LOD_COARSE);
-  }
-
-  /** Priorities 1-3 (notes/T-1206.md section 3), highest first: the zone in view once settled, the
-   * selected zones, zones edited within EDIT_KEEP_MS. */
-  private heldZones(now: number): CityId[] {
-    const out: CityId[] = [];
-    const add = (id: CityId | null | undefined) => { if (id && !out.includes(id)) out.push(id); };
-    const v = this.viewedSet().has(activeCity.peek()) ? activeCity.peek() : null;
-    // (T-4103: on a phone the view keeps a fine zone fine but never refines a coarse one: about 140 MB for a minute
-    // after a pan, for a few MB of detail)
-    if (v && this.viewAt.id === v && now - this.viewAt.at >= VIEW_SETTLE_MS && (!phoneLoad() || this.fine.has(v))) add(v);
-    const sel = selection.peek();
-    const at = (x: number, y: number) => zoneAt(...packToLngLat(x, y));
-    if (sel?.kind === "city") add(sel.city as CityId);
-    else if (sel?.kind === "commuters") add(activeCity.peek());
-    else if (sel?.kind === "trip") { add(at(...sel.from)); if (sel.to) add(at(...sel.to)); }
-    else if (sel?.kind === "station") {
-      const s = world.peek()?.save.stations.find((x) => x.id === sel.station);
-      if (s) add(zoneAt(s.lng, s.lat));
-    }
-    for (const [id, t] of [...this.edited].sort((a, b) => b[1] - a[1])) if (now - t < EDIT_KEEP_MS) add(id);
-    return out;
-  }
-
-  /** Check soon (a view settling, a click, an edit). */
-  private lodSoon(ms = 0) {
-    if (this.lod === "fine") return;
-    clearTimeout(this.lodTimer);
-    this.lodTimer = setTimeout(() => this.lodCheck(), ms) as unknown as number;
-    if (!this.lodTick && this.lod === "auto") this.lodTick = setInterval(() => this.lodCheck(), 30_000) as unknown as number;
-  }
-
-  /** The zones a solve covers, once their reach is known. */
-  private lodReach(): CityId[] | null {
-    const r = this.knownReach();
-    return r ? [...this.withoutBroken(new Set(r))] : null;
-  }
-
-  /** A game is loading: its fine set is made afresh once its reach is known (`saved`: its save's list;
-   * `built`: its save's last two builds, latest first). */
-  private lodReset(saved: string[] | null, built: string[][] | null = null) {
-    this.lodZones = null;
-    this.lastReg.clear();
-    this.lastAir.clear();
-    this.savedFine = saved;
-    this.fine = new Set();
-    this.touched.clear();
-    this.madeFine.clear();
-    this.edited.clear();
-    this.built.clear();
-    (built ?? []).slice(0, 2).forEach((ids, i) => { for (const id of ids) if (isCity(id) && !this.built.has(id as CityId)) this.built.set(id as CityId, 2 - i); });
-  }
-
-  /** A game's first fine set (`firstFine`), from the save's list or the budget. */
-  private initFine(zones: CityId[]) {
-    const c = viewCentre.peek() ?? cityById(activeCity.peek())?.center ?? [0, 0], k = Math.cos((c[1] * Math.PI) / 180);
-    const d = (id: CityId) => { const z = cityById(id); return z ? ((z.center[0] - c[0]) * k) ** 2 + (z.center[1] - c[1]) ** 2 : Infinity; };
-    const order = [activeCity.peek(), ...nearbyZones.peek(), ...zones.slice().sort((a, b) => d(a) - d(b))];
-    this.fine = firstFine(zones, order, this.savedFine, lodBudgetGB());
-    this.lodZones = new Set(zones);
-    const now = Date.now();
-    for (const id of this.fine) { this.touched.set(id, now); this.madeFine.set(id, now); }
-    this.savedFine = null;
-    if (DEBUG_LOD) console.info(`T1223 first fine set: ${this.fine.size} of ${zones.length} zones fine (${[...this.fine].slice(0, 8).join(",")})`);
-  }
-
-  /** Work the fine set out again and open the zones whose level changed at their new one. */
-  private lodCheck() {
-    clearTimeout(this.lodTimer);
-    this.lodTimer = 0;
-    // (a game loading makes its first fine set from its own reach, in `ensure` or `stationsAhead`)
-    if (this.lod === "fine" || this.failed || this.hold || this.cacheSolve || gameLoadArmed() || (this.ahead && !this.ahead.arrived)) return;
-    if (this.lod === "auto" && !this.lodZones) return;
-    const now = Date.now();
-    // T-2180: no level changes while edits settle (the edit note's figures would mix them in), and
-    // that time counts as looked at, so a fine zone's ten minutes left alone start after
-    if (editsSettling.peek()) {
-      for (const id of this.fine) this.touched.set(id, now);
-      return;
-    }
-    if (this.lod === "coarse") return void this.lodApply();
-    const zones = this.lodReach();
-    if (!zones) return;
-    const held = this.heldZones(now);
-    for (const id of held) this.touched.set(id, now);
-    // a zone reached since the last check counts as just made fine (it opened fine)
-    const fresh = zones.filter((id) => !this.lodZones!.has(id));
-    for (const id of fresh) { this.fine.add(id); this.touched.set(id, now); this.madeFine.set(id, now); }
-    const keep = builtKeep(this.built, new Set(zones));
-    const next = planFine({ zones, held, near: nearbyZones.peek(), fine: this.fine, touched: this.touched, madeFine: this.madeFine, now, budget: lodBudgetGB(), keep });
-    for (const id of next) if (!this.fine.has(id)) this.madeFine.set(id, now);
-    for (const id of [...this.edited.keys()]) if (now - this.edited.get(id)! >= EDIT_KEEP_MS) this.edited.delete(id);
-    for (const id of [...this.touched.keys()]) if (!next.has(id) && now - this.touched.get(id)! >= LEFT_ALONE_MS) this.touched.delete(id);
-    this.fine = next;
-    this.lodZones = new Set(zones);
-    reportDemandFine(zones.filter((id) => next.has(id)), keep);
-    this.lodApply();
-  }
-
-  /** T-4117: the setting changed. Back to the rules, the fine set is made afresh as a game's first (the save's list
-   * while this game has not made one), then the next check opens each zone at its level; coarse, every zone goes
-   * coarse at that check. A loading game's card holds the change until it goes. */
-  private lodSwitched() {
-    if (this.lod === "auto") {
-      this.lodZones = null;
-      const zones = this.lodReach();
-      if (zones) this.initFine(zones);
-    }
-    this.lodSoon();
-  }
-
-  /** Open again, in every worker, each zone open at a level it should no longer have: zones that
-   * change together in one check do so together, so one solve covers them (`flush`). */
-  private lodApply() {
-    const change = [...this.levelPosted].filter(([id, level]) => this.opened.has(id) && !this.releveling.has(id) && this.fetching.has(id) && level !== this.levelFor(id)).map(([id]) => id);
-    if (DEBUG_LOD && change.length) console.info(`T1223 levels change: ${change.map((id) => `${id}:${this.levelFor(id)}`).join(",")}`);
-    for (const id of change) {
-      this.releveling.add(id);
+  private readonly levels = new DemandLod({
+    knownReach: () => this.knownReach(),
+    withoutBroken: (ids) => this.withoutBroken(ids),
+    viewedSet: () => this.viewedSet(),
+    waiting: () => this.failed || !!this.hold || !!this.cacheSolve || !!(this.ahead && !this.ahead.arrived),
+    clearSums: () => { this.lastReg.clear(); this.lastAir.clear(); },
+    isOpen: (id) => this.opened.has(id),
+    relevelable: (id) => this.opened.has(id) && this.fetching.has(id),
+    reopen: (id) => {
       this.opened.delete(id);
       this.unack(id);
       this.packAcks.delete(id);
@@ -1844,57 +1705,11 @@ class DemandClient {
       if (this.auxShared) this.dropCells(id);
       else this.zsq.delete(id);
       this.fetchCity(id, "full");
-    }
-    this.lodShown();
-    if (change.length) this.refineAside();
-  }
-
-  /** The zones whose shown figures are coarse (`roughZones`) and the zone in view being worked out
-   * in detail (`refiningZone`). `cities` and `coarse`: a solve's zones just shown and which of them
-   * were coarse. */
-  private lodShown(cities?: CityId[], coarse?: CityId[]) {
-    if (cities) {
-      const c = new Set(coarse ?? []), next = new Set(roughZones.peek());
-      let changed = false;
-      for (const id of cities) if (c.has(id) !== next.has(id)) { changed = true; if (c.has(id)) next.add(id); else next.delete(id); }
-      if (changed) roughZones.value = next;
-    }
-    const v = activeCity.peek();
-    const refining = roughZones.peek().has(v) && this.levelPosted.has(v) && this.levelFor(v) === LOD_FINE ? v : null;
-    if (refiningZone.peek() !== refining) refiningZone.value = refining;
-  }
-
+    },
+    refineAside: () => this.refineAside(),
+  });
   /** T-1223, `?debug=1`: the fine set and levels, for checks. */
-  lodState() {
-    const zones = this.lodReach() ?? [];
-    const open = [...this.levelPosted].filter(([id]) => this.opened.has(id));
-    return { mode: this.lod, fine: [...this.fine], fineOpen: open.filter(([, l]) => l === LOD_FINE).map(([id]) => id), coarseOpen: open.filter(([, l]) => l === LOD_COARSE).map(([id]) => id), releveling: [...this.releveling], refining: refiningZone.peek(), rough: [...roughZones.peek()], built: [...this.built].sort((a, b) => b[1] - a[1]).map(([id]) => id), zonesGB: zonesGB(zones, this.fine), budgetGB: lodBudgetGB() };
-  }
-
-  /** The zones a new network changed (stations added, removed or moved; lines whose stops, trains or
-   * cars changed: the zones of the stops that changed, else of the stops in the zone in view). */
-  private noteEdits(prev: Service, next: Service) {
-    const f = makeFrame(next.frame), zone = (s: { x: number; y: number }) => zoneAt(...f.toLonLat(s.x, s.y));
-    const was = new Map(prev.stations.map((s) => [s.id, s])), now = new Map(next.stations.map((s) => [s.id, s]));
-    const zones = new Set<CityId | null>(), built = new Set<CityId | null>();
-    for (const s of next.stations) { const o = was.get(s.id); if (!o || o.x !== s.x || o.y !== s.y) { zones.add(zone(s)); built.add(zone(s)); } }
-    for (const s of prev.stations) if (!now.has(s.id)) zones.add(zone(s));
-    const lines = new Map(prev.lines.map((l) => [l.id, l]));
-    const view = activeCity.peek();
-    for (const l of next.lines) {
-      const o = lines.get(l.id);
-      if (o && o.stops.join() === l.stops.join() && o.tph.join() === l.tph.join() && o.cars === l.cars) continue;
-      const had = new Set(o?.stops ?? []), has = new Set(l.stops);
-      const moved = [...l.stops.filter((s) => !had.has(s)), ...(o?.stops ?? []).filter((s) => !has.has(s))];
-      const at = (id: string) => { const s = now.get(id) ?? was.get(id); return s ? zone(s) : null; };
-      if (moved.length) for (const id of moved) zones.add(at(id));
-      else if (l.stops.some((id) => at(id) === view)) zones.add(view);
-      for (const id of l.stops) if (!had.has(id)) built.add(at(id));
-    }
-    const t = Date.now();
-    for (const id of zones) if (id) this.edited.set(id, t);
-    for (const id of built) if (id) this.built.set(id, t);
-  }
+  lodState() { return this.levels.lodState(); }
 
   // --- Closing what is no longer needed (T-301) ---------------------------------------------------
 
@@ -2016,8 +1831,8 @@ class DemandClient {
       this.fetching.delete(id);
       this.prefetched.delete(id as CityId);
       this.cityVersion.delete(id as CityId);
-      this.levelPosted.delete(id as CityId);
-      this.releveling.delete(id as CityId);
+      this.levels.levelPosted.delete(id as CityId);
+      this.levels.releveling.delete(id as CityId);
       this.dropCells(id);
       this.logLoad(id, false, "closedAt");
     }
@@ -2308,8 +2123,8 @@ class DemandClient {
           this.workers[this.auxAt].postMessage({ kind: "open", packs: [{ ...pack, bin: copy }], bare: true, ...(this.firstZones().includes(id) ? { first: true } : {}) } satisfies ToDemand, [copy]);
         }
         // T-1223: at the level the fine set gives it now
-        const level = this.levelFor(id);
-        this.levelPosted.set(id, level);
+        const level = this.levels.levelFor(id);
+        this.levels.levelPosted.set(id, level);
         this.post({ pack: { ...pack, level } });
         return this.postMarkets();
       }
@@ -2364,7 +2179,7 @@ class DemandClient {
   /** T-4501: a zone sent to every worker before it was drawn, or left out by the final just shown (one sent now takes its
    * copy from the download, `bareFirst`) */
   private bareForBubbles() {
-    for (const id of this.drawnZones()) if (this.levelPosted.has(id) && this.bubblesBare(id)) this.fetchCity(id, "bare");
+    for (const id of this.drawnZones()) if (this.levels.levelPosted.has(id) && this.bubblesBare(id)) this.fetchCity(id, "bare");
   }
   /** T-4501: a bare copy wanted beside the zone's open in every worker (`bubblesBare`, `bareFirst`) could not be had:
    * the zone stays as it is in every worker, its bubbles wait for the solve that covers it, and the copy is asked for
@@ -2457,7 +2272,7 @@ class DemandClient {
     this.fetchingBare.delete(item as CityId);
     this.fetchingUndecided.delete(item as CityId);
     this.prefetched.delete(item as CityId);
-    this.releveling.delete(item as CityId);
+    this.levels.releveling.delete(item as CityId);
     this.onOpen = this.onOpen.filter((w) => (w.item === item ? (w.f(false), false) : true));
     const tries = (this.broken.get(item)?.tries ?? 0) + 1;
     const wait = BROKEN_RETRY_MS[Math.min(tries, BROKEN_RETRY_MS.length) - 1];
@@ -2558,7 +2373,7 @@ class DemandClient {
       const log = lastLoad(this.start.loads, (l) => l.item === item && !l.bare);
       if (log?.downloadedAt !== undefined && log.openedAt === undefined) this.marketOpenMs = performance.now() - log.downloadedAt;
     }
-    if (this.releveling.delete(item as CityId)) this.lodShown();
+    if (this.levels.releveling.delete(item as CityId)) this.levels.lodShown();
     if (this.openFails.delete(item)) this.recovered(item);
     this.logLoad(item, false, "openedAt");
     this.settleWaiters();
@@ -2643,7 +2458,7 @@ class DemandClient {
    * `s` was sent). Else a solve follows once they are open (`flush`), and `s`'s final is not its network's. */
   private covers(s: Solve, need: Set<CityId>): boolean {
     const coarse = new Set(s.coarse ?? []);
-    return [...need].every((id) => this.opened.has(id) && s.cities.includes(id) && coarse.has(id) === (this.levelPosted.get(id) === LOD_COARSE))
+    return [...need].every((id) => this.opened.has(id) && s.cities.includes(id) && coarse.has(id) === (this.levels.levelPosted.get(id) === LOD_COARSE))
       && this.marketWanted.every((id) => this.opened.has(marketItem(id)) || !this.fetching.has(marketItem(id)))
       && [...this.opened].every((item) => !isMarket(item) || s.markets.includes(marketZone(item)));
   }
@@ -2662,7 +2477,7 @@ class DemandClient {
     if (!reached) return;
     for (const id of this.unknownReach) if (reached.has(id) || !this.fetching.has(id)) this.unknownReach.delete(id);
     const viewed = this.viewedSet();
-    const stray = [...this.unknownReach].filter((id) => !viewed.has(id) && this.opened.has(id) && !this.releveling.has(id));
+    const stray = [...this.unknownReach].filter((id) => !viewed.has(id) && this.opened.has(id) && !this.levels.releveling.has(id));
     if (stray.length) this.closeFull(stray, []);
   }
 
@@ -2736,7 +2551,7 @@ class DemandClient {
     const now = performance.now();
     // T-2793: its figures are this zone's riders alone: over a final result they are for the zone's own view, no line's
     const onFinal = !!demandView.peek()?.final;
-    this.cur = { version, svc, layout, results: PERIODS.map(() => null), byRound: Array.from({ length: ROUNDS + 1 }, () => PERIODS.map(() => null)), published: -1, arrivedAt: now, sentAt: now, periodMs: [], setupMs: [], memBytes: [], cities: [id], markets: [], coarse: this.coarseOf([id]), showEstimates: !shown && !onFinal, newZones: !shown && onFinal, rough: true };
+    this.cur = { version, svc, layout, results: PERIODS.map(() => null), byRound: Array.from({ length: ROUNDS + 1 }, () => PERIODS.map(() => null)), published: -1, arrivedAt: now, sentAt: now, periodMs: [], setupMs: [], memBytes: [], cities: [id], markets: [], coarse: this.levels.coarseOf([id]), showEstimates: !shown && !onFinal, newZones: !shown && onFinal, rough: true };
     this.log.push(this.cur);
     if (this.log.length > 50) this.log.shift();
     demandUpdating.value = true;
@@ -2935,7 +2750,7 @@ class DemandClient {
     // T-325: a city the solves must cover is loaded when open in every worker; another, when open bare
     const sn = this.solveNeed(this.latest());
     // (T-484: a pack waiting to be tried again counts as done: the load does not wait for it)
-    const loaded = (item: string) => this.broken.has(item) || this.releveling.has(item as CityId) || (isMarket(item) || sn === null || sn.has(item as CityId) ? this.opened.has(item) : this.isOpen(item));
+    const loaded = (item: string) => this.broken.has(item) || this.levels.releveling.has(item as CityId) || (isMarket(item) || sn === null || sn.has(item as CityId) ? this.opened.has(item) : this.isOpen(item));
     const marketsMissing = this.marketWanted.map(marketItem).filter((item) => !this.opened.has(item));
     // T-328: a zone the shown cached result covers has its figures; it loads unseen (T-347: not
     // while a game load's card is up, which counts everything to the fresh final)
@@ -3217,8 +3032,8 @@ class DemandClient {
       if (pre) return void (log.miss = pre);
       if (!late()) this.expectCache(log, true);
       // (T-1223: the levels the solve will have; before the fine set is made, the save's list's)
-      const saved = !this.lodZones && this.lod === "auto" ? this.savedFine : null;
-      const coarse = cities.filter((id) => (saved ? !saved.includes(id) : this.levelFor(id) === LOD_COARSE));
+      const saved = !this.levels.lodZones && this.levels.lod === "auto" ? this.levels.savedFine : null;
+      const coarse = cities.filter((id) => (saved ? !saved.includes(id) : this.levels.levelFor(id) === LOD_COARSE));
       const key = await this.keyFor(cities, markets, coarse);
       const differs = sameKey(stored, key);
       const why = differs && (stand ? noStandIn(stored, key) : differs);
@@ -3273,7 +3088,7 @@ class DemandClient {
       for (const w of this.workers) w.postMessage({ kind: "solve", version, ...(({ net, ids }) => ({ net, ids }))(packService(this.cur.svc)), rounds: ROUNDS, only: [] } satisfies ToDemand);
     }
     this.days = days;
-    this.lodShown(cities, cities.filter((id) => this.levelFor(id) === LOD_COARSE));
+    this.levels.lodShown(cities, cities.filter((id) => this.levels.levelFor(id) === LOD_COARSE));
     this.addBareViews();
     demandUpdating.value = true;
     // T-2560: the card and the held clock go now, once the network is in (`cacheDone`)
@@ -3440,8 +3255,8 @@ class DemandClient {
       // T-1223: levels wait for a load's card; T-1733: and the load's own time is no zone's time left
       // alone (all of Japan's 17 minutes made 44 of 45 zones coarse the moment it ended)
       const now = Date.now();
-      for (const id of this.fine) if (this.touched.has(id)) this.touched.set(id, now);
-      this.lodSoon();
+      this.levels.touchFine(now);
+      this.levels.lodSoon();
     }
   }
 
@@ -3623,7 +3438,7 @@ class DemandClient {
     const stale = () => this.respawn.get(i) !== r || this.failed;
     const city = (id: CityId) => this.reopenSlot(stale, async () => {
       const [header, bin] = await this.downloadPack(id);
-      return { id, header: new TextDecoder().decode(header), bin: bin.slice().buffer as ArrayBuffer, level: this.levelPosted.get(id) ?? LOD_FINE };
+      return { id, header: new TextDecoder().decode(header), bin: bin.slice().buffer as ArrayBuffer, level: this.levels.levelPosted.get(id) ?? LOD_FINE };
     });
     try {
       const markets = items.filter(isMarket).map(marketZone);
@@ -3876,7 +3691,7 @@ class DemandClient {
     ent.expMs = plan.ms;
     if (!plan.fresh.length) return no("nothing", "no zone's view moved"); // i18n-ignore
     if (plan.ms === null) return no("time", "a fresh population's pass times are not known"); // i18n-ignore
-    const level = plan.fresh.filter((z) => (this.levelPosted.get(z.id) ?? LOD_FINE) !== z.level);
+    const level = plan.fresh.filter((z) => (this.levels.levelPosted.get(z.id) ?? LOD_FINE) !== z.level);
     if (level.length) return no("level", `${level.map((z) => z.id).join(",")} held at another level now`); // i18n-ignore
     if (!this.asideFits(plan.fresh)) return no("memory", `with ${ent.fresh.join(",")} open there the side pool would pass the memory budget`); // i18n-ignore
     const openExp = this.asideOpenMs(plan.fresh), main = this.asideMainMs(s, held, plan);
@@ -4291,7 +4106,7 @@ class DemandClient {
     const t0 = performance.now(), plan = await this.devPlan(on);
     if (!plan || plan.refused) return plan && { plan };
     const { net, ids, layout, cities, version, shown } = on;
-    const off = plan.fresh.filter((z) => (this.levelPosted.get(z.id) ?? LOD_FINE) !== z.level);
+    const off = plan.fresh.filter((z) => (this.levels.levelPosted.get(z.id) ?? LOD_FINE) !== z.level);
     // i18n-ignore
     if (off.length) { console.info(`T4220 aside v${version}: refused, level: ${off.map((z) => z.id).join(",")} held at another level now`); return { plan: { ...plan, refused: "level" as const, why: off.map((z) => z.id).join(",") } }; }
     const tOpen = performance.now(), pool = this.apool;
@@ -4728,11 +4543,11 @@ class DemandClient {
    */
   private refineAside() {
     const id = activeCity.peek(), s = this.cur, svc = this.latest();
-    if (this.lod !== "auto" || this.failed || this.hold || gameLoadArmed() || this.asideJob || this.asideTimer || (this.fpool?.alive && !this.frefine)) return;
+    if (this.levels.lod !== "auto" || this.failed || this.hold || gameLoadArmed() || this.asideJob || this.asideTimer || (this.fpool?.alive && !this.frefine)) return;
     if (!s || !svc || !this.firm() || !this.solveNeed(svc)?.has(id)) return;
     // the zone gone fine, which the solve in hand covers coarse; or an edit of the zone held behind that solve
-    const relevel = this.levelPosted.has(id) && this.levelFor(id) === LOD_FINE && s.cities.includes(id) && this.coarseIn(s, id);
-    const edit = svc !== s.svc && this.asideNone.has(svc) && this.side?.svc !== svc && (this.edited.get(id) ?? -Infinity) > Date.now() - (performance.now() - s.arrivedAt);
+    const relevel = this.levels.levelPosted.has(id) && this.levels.levelFor(id) === LOD_FINE && s.cities.includes(id) && this.coarseIn(s, id);
+    const edit = svc !== s.svc && this.asideNone.has(svc) && this.side?.svc !== svc && (this.levels.edited.get(id) ?? -Infinity) > Date.now() - (performance.now() - s.arrivedAt);
     if (!relevel && !edit) return;
     if (this.fpool?.alive && this.frefine === id && (this.fsolve?.svc ?? svc) === svc) return;
     this.endAside();
@@ -4915,7 +4730,7 @@ class DemandClient {
         fl.got = performance.now();
         if (this.fpool !== p) return;
         const own = bin.byteOffset === 0 && bin.byteLength === bin.buffer.byteLength ? bin.buffer as ArrayBuffer : bin.slice().buffer;
-        p.post({ id, header: new TextDecoder().decode(header), bin: own, level: this.levelFor(id) });
+        p.post({ id, header: new TextDecoder().decode(header), bin: own, level: this.levels.levelFor(id) });
       }, () => this.ffetching.delete(id));
       return;
     }
@@ -4923,7 +4738,7 @@ class DemandClient {
     const { net, layout, ids } = packService(svc);
     const version = ++this.version;
     const now = performance.now();
-    const s: Solve = { version, svc, layout, results: PERIODS.map(() => null), byRound: Array.from({ length: ROUNDS + 1 }, () => PERIODS.map(() => null)), published: -1, arrivedAt: now, sentAt: now, periodMs: [], setupMs: [], memBytes: [], cities: [id], markets: [], coarse: this.levelFor(id) === LOD_COARSE ? [id] : [], showEstimates: true, rough: true, barrier: true };
+    const s: Solve = { version, svc, layout, results: PERIODS.map(() => null), byRound: Array.from({ length: ROUNDS + 1 }, () => PERIODS.map(() => null)), published: -1, arrivedAt: now, sentAt: now, periodMs: [], setupMs: [], memBytes: [], cities: [id], markets: [], coarse: this.levels.levelFor(id) === LOD_COARSE ? [id] : [], showEstimates: true, rough: true, barrier: true };
     this.fsolve = s;
     this.fversions.add(version);
     this.log.push(s);
@@ -5005,7 +4820,7 @@ class DemandClient {
       if (!alone) this.askTurn(); // T-2453
       const l = this.flog.find((x) => x.version === s.version);
       if (l) l.roundAt[round] = performance.now();
-      this.lodShown([id], s.coarse);
+      this.levels.lodShown([id], s.coarse);
       this.progress();
       this.checkHold();
       this.retireFocus();
@@ -5036,7 +4851,7 @@ class DemandClient {
       this.askTurn();
       const l = this.flog.find((x) => x.version === s.version);
       if (l) l.roundAt[round] = performance.now();
-      this.lodShown([id], []);
+      this.levels.lodShown([id], []);
     });
   }
 
@@ -5468,9 +5283,9 @@ class DemandClient {
     demandStep.value = { done: 0, of: 1 }; // T-1790: no count until the solve's own steps are known
     // T-1223: a game loaded with no stations ahead makes its fine set afresh; an edit marks its zones
     const prev = this.latest();
-    if (gameLoad && !this.ahead) this.lodReset(null);
-    else if (!gameLoad && prev) this.noteEdits(prev, svc);
-    this.lodSoon();
+    if (gameLoad && !this.ahead) this.levels.lodReset(null);
+    else if (!gameLoad && prev) this.levels.noteEdits(prev, svc);
+    this.levels.lodSoon();
     // T-840: the game's own load replaces what loaded before its network was known; a game loaded while
     // the last one's bar is up starts the bar over (T-884: not the pick's own wait, which goes on)
     if (gameLoad && this.job) {
@@ -5610,7 +5425,7 @@ class DemandClient {
       prev.cutAfter = Math.round(performance.now() - prev.sentAt);
       solveRestarted.value++;
     }
-    this.cur = { ...(chainFrom !== undefined ? { chainFrom } : {}), ...(restartFrom !== undefined ? { restartFrom } : {}), version, svc, layout, results: PERIODS.map(() => null), byRound: Array.from({length: ROUNDS + 1}, () => PERIODS.map(() => null)), published: -1, arrivedAt, sentAt: performance.now(), periodMs: [], setupMs: [], memBytes: [], cities, markets, coarse: this.coarseOf(cities), sent: { cities: [...cities], markets: [...markets] }, showEstimates, newZones, barrier, ...(refresh ? { refresh: { shown: false } } : {}) };
+    this.cur = { ...(chainFrom !== undefined ? { chainFrom } : {}), ...(restartFrom !== undefined ? { restartFrom } : {}), version, svc, layout, results: PERIODS.map(() => null), byRound: Array.from({length: ROUNDS + 1}, () => PERIODS.map(() => null)), published: -1, arrivedAt, sentAt: performance.now(), periodMs: [], setupMs: [], memBytes: [], cities, markets, coarse: this.levels.coarseOf(cities), sent: { cities: [...cities], markets: [...markets] }, showEstimates, newZones, barrier, ...(refresh ? { refresh: { shown: false } } : {}) };
     this.log.push(this.cur);
     if (this.log.length > 50) this.log.shift();
     if (this.cacheShown()) this.retireFocus(); // (T-2533)
@@ -5830,7 +5645,7 @@ class DemandClient {
     const viaFocus = (id: CityId) => !this.opened.has(id) && !!this.fpool?.open.includes(id);
     // (T-4265: a zone opening again at another level is held by the aux worker as before meanwhile, which a solving worker's
     // solve in hand may hold up for minutes)
-    const held = (id: CityId) => viaFocus(id) || (this.releveling.has(id) && !this.auxShared);
+    const held = (id: CityId) => viaFocus(id) || (this.levels.releveling.has(id) && !this.auxShared);
     const load = (id: CityId) => (held(id) ? Promise.resolve(true) : this.whenOpen(id)).then(async (ok): Promise<CityCells | null> => {
       if (!ok) return null;
       const [r] = viaFocus(id) ? await this.askFocusAux((q) => ({ kind: "cells", id: q, frame: frameOf() }), other) : await this.ask((q) => ({ kind: "cells", id: q, frame: frameOf() }), [this.auxAt], [], other);
@@ -6864,7 +6679,7 @@ class DemandClient {
       // T-2045: the zones the focus pool has as far on keep its figures until this solve's final
       this.days = this.withFocus(days, s, round, final);
       if (final) finalWorld.value = this.netWorld.get(s.svc) ?? -1;
-      this.lodShown(s.cities, this.shownCoarse(s));
+      this.levels.lodShown(s.cities, this.shownCoarse(s));
       if (final && s === this.cur && !this.refineKept(s)) this.endFocus();
       else this.retireFocus();
       if (final) this.asideIdle(); // (T-4220)
@@ -6901,8 +6716,8 @@ class DemandClient {
           if (s.svc === this.cacheSolve) {
             this.cacheSolve = null;
             const now = Date.now();
-            for (const id of this.fine) if (this.touched.has(id)) this.touched.set(id, now);
-            this.lodSoon();
+            this.levels.touchFine(now);
+            this.levels.lodSoon();
           }
         }
         const t = this.timeRest;
@@ -7001,7 +6816,7 @@ class DemandClient {
       });
       if (!any) return;
       this.days = next;
-      this.lodShown([...filled], s.coarse);
+      this.levels.lodShown([...filled], s.coarse);
     });
   }
 
@@ -7097,7 +6912,7 @@ class DemandClient {
       }
       return { ...d, cities };
     });
-    this.lodShown(now, s.coarse);
+    this.levels.lodShown(now, s.coarse);
   }
 
   /**
@@ -7229,7 +7044,7 @@ class DemandClient {
         });
         this.days = this.refineOver(merged, s);
       }
-      this.lodShown(c.cities, this.shownCoarse(s));
+      this.levels.lodShown(c.cities, this.shownCoarse(s));
       if (final) {
         for (const id of c.cities) this.cityVersion.set(id, s.version);
         this.keepShownSums(s.version);
@@ -7339,7 +7154,6 @@ export const coresAuto = (): number => client?.autoCores() ?? poolSize(null);
 export const coresChanged = (): boolean => !!client && client.picked !== coresPicked();
 
 const TEST = new URLSearchParams(location.search).get("demandTest") === "1";
-const DEBUG_LOD = new URLSearchParams(location.search).get("debug") === "1";
 /** T-351: the page starts a new game (`?new=1`, or the start menu's New game, T-677): no stations,
  * so the viewed zone opens bare from the start. */
 let NEW_GAME = false;
