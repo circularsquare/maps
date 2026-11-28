@@ -309,9 +309,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4657 [P2] {L:airports} Airport trips too low, three questions
   - Context: Players keep saying airport demand is too low. You, 11-28: do we count airport workers; can we find better daily passenger counts per airport; and why not model arriving visitors as living at the airport ("i feel like we could do tht").
   - Goal: Each question answered with figures against real airport rail counts, and a proposal for you.
-- T-4658 [P2] {L:airports} Airport trips' visitor ends count as Destinations (taking, 2026-11-28, agent air4658)
+- T-4658 [P2] {L:airports} Airport trips' visitor ends count as Destinations (taking, 2026-11-28, agent air4658b)
   - Context: Each airport outing starts at a home, job or leisure-job cell (hotels) and ends at the terminal, so a visitor's hotel shows in Homes bubbles. You, 11-28: "yeah lets flip it."
   - Goal: The job and leisure-job ends of airport trips count under Destinations, residents' ends under Homes; trip figures unchanged.
+  - Other: Design in notes/T-4658.md (a sim split by origin mix plus demandClient.ts's airportAcross); kind Trip figures, sim.
 - T-4424 [P2] {L:checks} Second Claude account
   - Context: You, 11-27: "i think i'll get a second claude subscription." Set up 11-27: the claude2 command, the .claude-2 folder, shared maps memory, tools look in both folders, next_orchestrator.py --account 2. Logged in 11-27; sessions on the two accounts do not see each other (no messages between them). Left: memory check from a claude2 session.
   - Goal: A claude2 session in maps uses the shared memory and your global CLAUDE.md.
@@ -640,9 +641,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: A station on built track no slower than master's for the same click, on real NYC and the 2,647-station save; ?patch=check clean.
   - Other: Closes T-2767 and T-2701. notes/T-3966.md
 - T-3967 [P2] {L:track-rework} Line ribbons per track (taking, 2026-11-28, agent ribbons3967)
-  - Context: Lines side by side on one track laid out from their paths; `besideSamples` goes for the ribbons and the network diagram, which reads it too (clockPost.ts, diagram/graph.ts). Left by T-4034: Traffic view trains off their band on 3+ tracks; ribbons crossing into track order where 4 tracks begin; a line's own way back over 3+ tracks never ran.
-  - Goal: Midtown's ribbons and the diagram look as today; the Penn Station to Emeryville preview timed (3 s on 10-19).
-  - Other: Closes T-763. Files: lineBands.ts, corridors.ts, clockPost.ts, diagram/graph.ts. 2-4 h. stage 5b
+  - Context: Bundle mates take their side-by-side order from the bundle; `besideSamples` stays for pieces outside a bundle (70% of NYC's side-by-side track is, notes/T-3967.md). Left by T-4034: Traffic view trains off their band on 3+ tracks; ribbons crossing into track order where 4 tracks begin; a line's own way back over 3+ tracks never ran.
+  - Goal: Midtown's ribbons and the diagram look as today; the three T-4034 leftovers fixed.
+  - Other: Files: lineBands.ts, corridors.ts. 2-4 h. stage 5b. notes/T-3967.md
 - T-4519 [P2] {L:track-rework} {after:T-3967} Crash round before release 1
   - Context: You, 11-27: "we'll have to be careful with edit speed and crashes ... we can do that all at once closer to release". The edit fuzzer (T-4116's edit_fuzz) on Amsterdam test, Vienna, real NYC, North America 383 and your Asia save; your own saves played; a Gemini adversarial read of the branch. T-4116's panic first.
   - Goal: Every panic, refused reload or broken invariant found has a test and a fix; the fuzzer runs clean on all five saves.

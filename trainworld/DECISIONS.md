@@ -20,6 +20,7 @@ artifacts/trainworld/T-4120/.
 
 ## Track
 
+- 2026-11-28 (Anita, T-3967): Lines side by side keep drawing as ribbons as today: bundle mates take theirs from the bundle and the side-by-side search (besideSamples) stays for the rest, since on real NYC 70% of side-by-side length is outside any bundle. Replaces T-3444's plan to delete it. notes/T-3967.md
 - 2026-11-28 (T-4037 g4): On tw/track, lines sharing a piece with a line that ends at a mid-piece station still leave its room in their ribbon past the station, until T-3967. notes/T-4037.md
 - 2026-11-28 (T-4518): A pick between stations is cut out of its piece. An end station goes with it when picked, for a level change or doubling (cut past its platform); made single or retyped it keeps its track (cut 20 m short). notes/T-4518.md (on tw/track)
 - 2026-11-28 (T-4520): A way set on built track is free (trains still bought). Lie: the per-track price values a same-way pair above a double, so a flip raises the built value with no charge; charging it made flip and undo a cash drain, since nothing refunds. notes/T-4520.md (on tw/track)
