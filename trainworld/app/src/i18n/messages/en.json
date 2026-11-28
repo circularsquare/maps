@@ -2614,6 +2614,8 @@
   "trainMove.leaves": "Its train has to leave {station} again at {time}",
   "trainMove.movedEarlier": "Moved {by} earlier",
   "trainMove.movedLater": "Moved {by} later",
+  "trainMove.reset": "{count, plural, one {Reset # moved train} other {Reset # moved trains}}",
+  "trainMove.timed": "{count, plural, one {{lines} is timed with this train and moves with it} other {{lines} are timed with this train and move with it}}",
   "trainStops.aStation": "a station",
   "trainStops.arrives": "Arrives in {time}",
   "trainStops.gettingOff": "disembarking",

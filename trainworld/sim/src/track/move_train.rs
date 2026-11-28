@@ -16,6 +16,8 @@ use super::moves::{self, Move, MoveKind, MAX_MOVE_S};
 use super::service::move_dep;
 use super::timing::TURN_MIN_S;
 use super::net::LoopKind;
+use super::params::WEEKDAYS;
+use std::collections::BTreeMap;
 use super::world::{Op, TrackWorld};
 
 const DAY: f64 = 86400.0;
@@ -142,6 +144,10 @@ impl TrackWorld {
         let mut out = vec![(line, run, dep, own)];
         let net = &self.net;
         let Some(lat) = self.svc.lattice(net, line as usize) else { return out };
+        // timed pairs are worked out on a weekday only
+        if lat.row_at(dep) != WEEKDAYS {
+            return out;
+        }
         let Some(me) = self.svc.train_at(net, line as usize, run, moves::key_of(dep, lat.shift + lat.lead)) else { return out };
         for p in self.svc.partners(me) {
             let (Some(k), Some(pl)) = (self.svc.place_key(net, p), self.svc.lattice(net, p.line as usize)) else { continue };
@@ -154,6 +160,14 @@ impl TrackWorld {
                 out.push((p.line, p.run, t.dep, r));
             }
         }
+        out
+    }
+
+    /// T-4612: the lines of the trains timed with the one of `line` leaving at `dep`, in line order.
+    pub fn partner_lines(&self, line: u32, run: u8, dep: f64, own: Range) -> Vec<u32> {
+        let mut out: Vec<u32> = self.group(line, run, dep, own).into_iter().skip(1).map(|g| g.0).collect();
+        out.sort();
+        out.dedup();
         out
     }
 
@@ -197,12 +211,13 @@ impl TrackWorld {
                 continue;
             };
             let key = moves::key_of(dep, lat.shift + lat.lead);
+            let row = lat.row_at(dep);
             let list = lists.entry(l).or_insert_with(|| self.net.stored_moves(l as usize).to_vec());
-            let near = |m: &Move| m.run == run && moves::apart(m.at, key) < 0.5 * hw.max(1.0);
+            let near = |m: &Move| m.run == run && m.row as usize == row && moves::apart(m.at, key) < 0.5 * hw.max(1.0);
             let kind = if i > 0 && !list.iter().any(|m| near(m) && m.kind == MoveKind::Own) { MoveKind::With } else { MoveKind::Own };
             list.retain(|m| !near(m));
             if total != 0.0 {
-                list.push(Move { run, at: key, secs: total as f32, kind, row: 0 });
+                list.push(Move { run, at: key, secs: total as f32, kind, row: row as u8 });
             }
         }
         let mut ops: Vec<Op> = lists.into_iter().map(|(line, moves)| Op::MoveTrain { line, moves }).collect();
@@ -211,6 +226,45 @@ impl TrackWorld {
 }
 
 impl TrackWorld {
+    /// T-4612: how many of line `l`'s trains the player moved (their own and those moved with a train timed to them), those
+    /// waiting for their departure included.
+    pub fn moved_count(&self, l: u32) -> usize {
+        self.net.stored_moves(l as usize).iter().filter(|m| matches!(m.kind, MoveKind::Own | MoveKind::With)).count()
+    }
+
+    /// T-4612: the one edit that takes every train the player moved on line `line` back to its pattern: each train it moved
+    /// goes to 0 through `move_op` (so the trains timed with it go back too, on their lines), and the moves waiting for a
+    /// train and those made with a partner go with them. None for a line with none.
+    pub fn reset_moves_op(&self, line: u32) -> Option<Op> {
+        let stored = self.net.stored_moves(line as usize);
+        if !stored.iter().any(|m| matches!(m.kind, MoveKind::Own | MoveKind::With)) {
+            return None;
+        }
+        let mut kept: BTreeMap<u32, Vec<Move>> = BTreeMap::new();
+        kept.insert(line, stored.to_vec());
+        let Some(lat) = self.svc.lattice(&self.net, line as usize) else {
+            let list: Vec<Move> = stored.iter().copied().filter(|m| !matches!(m.kind, MoveKind::Own | MoveKind::With)).collect();
+            return Some(Op::MoveTrain { line, moves: list });
+        };
+        let mut buf = vec![];
+        for m in stored.iter().filter(|m| m.kind == MoveKind::Own) {
+            let Some(d) = move_dep(&lat, m, self.svc.ref_day_row(line as usize, m.row as usize), &mut buf) else { continue };
+            let Ok(r) = self.move_range(line, m.run, d.0) else { continue };
+            // a move only ever takes moves away: what an op leaves of a line's list is what stays
+            if let Ok(Some(op)) = self.move_op(line, m.run, d.0, -r.now) {
+                let ops = match op { Op::Batch(v) => v, o => vec![o] };
+                for o in ops {
+                    if let Op::MoveTrain { line: l, moves } = o {
+                        kept.entry(l).or_insert_with(|| self.net.stored_moves(l as usize).to_vec()).retain(|x| moves.contains(x));
+                    }
+                }
+            }
+        }
+        kept.get_mut(&line).unwrap().retain(|m| !matches!(m.kind, MoveKind::Own | MoveKind::With));
+        let mut ops: Vec<Op> = kept.into_iter().map(|(line, moves)| Op::MoveTrain { line, moves }).collect();
+        Some(if ops.len() == 1 { ops.pop().unwrap() } else { Op::Batch(ops) })
+    }
+
     /// T-4550: put line `l`'s moved trains as the player made them (`Network::line_moves`, replacing them); they run as made
     /// until the next `clamp_moves`.
     pub fn set_moves(&mut self, l: usize, v: Vec<Move>) {

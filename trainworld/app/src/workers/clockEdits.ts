@@ -444,6 +444,8 @@ function applyInner(op: EditOp): Applied {
       return { r: a.set_line_row_weekend(op.line, Uint32Array.from(op.counts), Uint32Array.from(op.headways)) };
     case "nudgeRow":
       return { r: a.nudge_row(op.line, op.row, op.by, !!op.weekend) };
+    case "resetMoves":
+      return { r: a.reset_moves(op.line) };
     case "moveTrain": {
       const r = a.move_train(op.line, op.run, op.dep, op.by);
       const why = r === 0 ? "" : a.move_refusal(op.line, op.run, op.dep, op.by);

@@ -682,7 +682,7 @@ fn moved_by(svc: &crate::track::service::Service, net: &Network, t: &crate::trac
     };
     let k = moves::key_of(t.dep, lat.shift + lat.lead);
     mv.iter()
-        .filter(|m| m.run == t.run && moves::apart(m.at, k) < 0.5 * t.hw)
+        .filter(|m| m.run == t.run && m.row as usize == lat.row_at(t.dep) && moves::apart(m.at, k) < 0.5 * t.hw)
         .min_by(|a, b| moves::apart(a.at, k).total_cmp(&moves::apart(b.at, k)))
         .map_or(0, |m| match m.kind {
             MoveKind::Own => 1,

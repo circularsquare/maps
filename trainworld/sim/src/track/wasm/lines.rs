@@ -891,6 +891,24 @@ impl TrackApi {
             }
         }
     }
+    /// T-4612: take every train the player moved on line `id` back to its pattern, as one undoable service edit (`TrackWorld::reset_moves_op`).
+    /// 0 when it went ahead or there was nothing to reset.
+    pub fn reset_moves(&mut self, id: u32) -> u32 {
+        match self.w.reset_moves_op(id) {
+            Some(op) => self.run(op),
+            None => 0,
+        }
+    }
+    /// T-4612: how many trains of line `id` the player moved, waiting ones included (what `reset_moves` takes back).
+    pub fn line_move_count(&self, id: u32) -> u32 {
+        if self.w.net.line_ok(id) { self.w.moved_count(id) as u32 } else { 0 }
+    }
+    /// T-4612: the lines whose trains move with the train of line `id` run `run` leaving at `dep` (`line_trips`' fifth number),
+    /// by line number: those `retime` timed directly with it on a weekday.
+    pub fn train_partners(&self, id: u32, run: u32, dep: f64) -> Vec<u32> {
+        let Ok(r) = self.w.move_range(id, u8::try_from(run).unwrap_or(u8::MAX), dep) else { return vec![] };
+        self.w.partner_lines(id, u8::try_from(run).unwrap_or(u8::MAX), dep, r)
+    }
     /// T-4597: why `move_train` with these arguments is refused at a limit, as `issue_kinds` words a refusal, empty when it is
     /// not: `TrainMove:<why>:<limit>:<node>:<at>`, `limit` the seconds the train may be moved that way in all (from where its
     /// pattern puts it), and why no further: `Leaves` (its train has to leave stop `node` again at game time `at`), `Arrives` (the

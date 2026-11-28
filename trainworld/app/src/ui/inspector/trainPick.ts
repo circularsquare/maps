@@ -14,6 +14,9 @@ export const MOVES_SHOWN = typeof location !== "undefined" && new URLSearchParam
  * (`TrackApi.line_trips`'s, moves included); `at` its departure in its line's pattern, which no move changes (T-4556). */
 export interface TrainAt { line: number; run: number; dep: number; at?: number }
 
+/** T-4557: the kind of day the schedule window's table, chart and board show (0 Weekdays, 1 Weekends); null for today's. */
+export const dayKind = signal<number | null>(null);
+
 /** The picked train, the departure as last found; null for none. */
 export const pickedTrain = signal<TrainAt | null>(null);
 

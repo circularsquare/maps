@@ -1299,6 +1299,8 @@ async function handleMessage(msg: ToClock) {
       : q.what === "today" ? today()
       : q.what === "lineHeld" ? (q.rows && api.line_period_count(q.line) > 3 ? api.line_row_held(q.line) : api.line_held(q.line))
       : q.what === "lineNudges" ? api.line_nudges(q.line, !!q.weekend)
+      : q.what === "lineMoveCount" ? Float64Array.of(api.line_move_count(q.line))
+      : q.what === "trainPartners" ? Float64Array.from(api.train_partners(q.line, q.run, q.dep))
       : q.what === "lineMarks" ? api.line_marks(q.line)
       : q.what === "lineRelated" ? api.line_related(q.line, complexOfNodes())
       // T-2603: the line's timetable and chart, `TRIP_STRIDE` numbers a trip (`TrackApi.line_trips`, ui/inspector/lineTrips.ts)

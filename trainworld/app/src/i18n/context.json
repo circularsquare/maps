@@ -2610,6 +2610,8 @@
   "trainMove.leaves": "Hover on the arrow moving a train later in the timetable, at its limit: its train has to set off again from the last stop {station} at {time} (a time of day, 8:14).",
   "trainMove.movedEarlier": "Hover on a train's bullet in the timetable for a train moved earlier than its row puts it; by is a duration (2 min, 1m15s).",
   "trainMove.movedLater": "Hover on a train's bullet in the timetable for a train moved later than its row puts it; by is a duration (2 min, 1m15s).",
+  "trainMove.reset": "Button among the timetable's tools in the schedule window, shown when the player has moved trains of the line: puts all of them back where their row puts them. count is how many.",
+  "trainMove.timed": "Hover on the value between a picked train's arrows: other lines' trains timed with it move with it. lines is a list of line names (Express, Red and Blue); count how many lines.",
   "trainStops.aStation": "Stands in for a station with no name in the Next stops list of a train view.",
   "trainStops.arrives": "Hover on the minutes beside a stop in a train view's Next stops. time: \"3 min 20 s\".",
   "trainStops.gettingOff": "Small right-aligned caption on the Next stops heading of a train view: the figures are riders getting off.",

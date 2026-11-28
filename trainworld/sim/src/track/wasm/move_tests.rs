@@ -125,3 +125,44 @@ fn a_train_that_ran_moved_reads_the_move_it_ran() {
     assert!(me[5] == 60.0 && me[6] == 1.0, "{me:?}");
     assert!(all.iter().filter(|r| r[4] >= now).all(|r| r[5] == 0.0 && r[6] == 0.0), "the trains after it run unmoved");
 }
+
+/// T-4612: three trains moved are counted and reset in one edit (one undo brings them back), and a train moved on a weekend
+/// day is a weekend move: the weekday's departure at that time of day stays where it was (T-4557).
+#[test]
+fn moved_trains_reset_in_one_edit_and_a_weekend_move_is_the_weekends_only() {
+    use crate::track::params::row_of_day;
+    let (w, _, c) = crate::track::hours_tests::corridor(3);
+    let (mut a, c) = (api_on(w), c as u32);
+    let at = |day: i64| (day as f64 * DAY + 8.0 * 3600.0, day as f64 * DAY + 11.0 * 3600.0);
+    let wk = (2..14i64).find(|&d| row_of_day(d) == 0).unwrap();
+    let rest = (2..14i64).find(|&d| row_of_day(d) == 1).unwrap();
+    let (t0, t1) = at(wk);
+    let base = rows(&a, c, t0, t1);
+    let v: Vec<[f64; 7]> = base.iter().filter(|r| run_of(&a, r) == 0).copied().collect();
+    assert!(v.len() >= 5, "{} departures", v.len());
+    let picked = [v[0], v[2], v[4]];
+    for t in picked {
+        assert_eq!(a.move_train(c, 0, t[4], 60.0), 0, "{}", a.issues());
+    }
+    assert_eq!(a.line_move_count(c), 3);
+    let moved = rows(&a, c, t0, t1);
+    assert_ne!(bits(&moved), bits(&base));
+    assert_eq!(a.reset_moves(c), 0, "{}", a.issues());
+    assert_eq!(a.line_move_count(c), 0);
+    assert_eq!(bits(&rows(&a, c, t0, t1)), bits(&base), "back to the pattern");
+    a.undo();
+    assert_eq!(a.line_move_count(c), 3, "one undo brings all three back");
+    assert_eq!(bits(&rows(&a, c, t0, t1)), bits(&moved));
+    assert_eq!(a.reset_moves(c), 0);
+    // a weekend day's train
+    let (r0, r1) = at(rest);
+    let rbase = rows(&a, c, r0, r1);
+    let rv: Vec<[f64; 7]> = rbase.iter().filter(|r| run_of(&a, r) == 0).copied().collect();
+    assert!(rv.len() >= 3, "{} weekend departures", rv.len());
+    let t = rv[rv.len() / 2];
+    assert_eq!(a.move_train(c, 0, t[4], 60.0), 0, "{}", a.issues());
+    let me = rows(&a, c, r0, r1).into_iter().find(|r| r[4] == t[4] && run_of(&a, r) == 0).unwrap();
+    assert!(me[5] == 60.0 && me[6] == 1.0, "{me:?}");
+    assert_eq!(bits(&rows(&a, c, t0, t1)), bits(&base), "the weekdays are as they were");
+    assert_eq!(a.line_move_count(c), 1);
+}
