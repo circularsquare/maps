@@ -246,6 +246,22 @@ CONFIGS = {
         "national_total": (37_543_167, 0.01),  # the page's 14 regions; the units without a polygon short of it
         "mode": "factor",
     },
+    # T-4656: GHS-POP holds Baghdad's Sadr City I and II at 0.42-0.49 of the 2024 census (909,000 people, 407,000 in the
+    # packs) and the governorates at 0.75-1.19 of it, so the census by qadha as citypopulation.de lists it, on OSM's
+    # qadha relations where their area is the census's; each governorate's other qadhas (split or redrawn since OSM's
+    # lines) share its remainder (tools/country/citypop_units.py). Dohuk's Akra, Shaikhan and Bardarash (415,140) lie in
+    # OSM's Ninawa and stay out
+    "IQ": {
+        "source": "Central Statistical Organization of Iraq, 2024 census (2024-11-25) by qadha, from citypopulation.de, on "
+                  "OpenStreetMap's qadha boundaries (ODbL)",
+        "polygons": {"file": "IQ/iq_units.gpkg", "made_by": "tools/country/citypop_units.py IQ",
+                     "layer": "units", "code": "code", "name": "name"},
+        "totals": {"file": "IQ/iq_units.gpkg", "made_by": "tools/country/citypop_units.py IQ",
+                   "layer": "units", "code": "code", "pop": "pop"},
+        "parent": None,
+        "national_total": (46_118_793, 0.01),  # the page's 19 governorates (the census's 46,118,793); Dohuk's three short
+        "mode": "factor",
+    },
     # T-3764: GHS-POP holds 0.41-0.59 of every Balochistan district's 2023 count (Quetta 1.11M against 2.27M; the
     # province 8.24M against 14.56M), the rest of Pakistan 0.82-1.06 of it by province, so Balochistan only. The census
     # districts as religiondots drew them (COD-AB PAK districts, Lehri's tehsils returned to Sibi and Kachhi;

@@ -187,7 +187,7 @@ ZONE_RULES = {"CHN": {"floor": 1_000_000, "cap": 2_500_000, "min_density": 0.0, 
                       "module": "admin_totals", "plan_people": "IR", "task": "T-3763"},
               "IRQ": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True, "reach": (150.0, 100_000),
                       "reach_from_people": True, "join_km": 150.0, "fua_whole": 500_000, "plan_units": True,
-                      "task": "T-3763"},
+                      "module": "admin_totals", "task": "T-3763"},  # people by the 2024 census's qadhas (T-4656)
               # Pakistan on Iran's desert rule: at the default 20 a km2 Balochistan's and Gilgit-Baltistan's towns were
               # dead space (Kharan, Pasni, Ormara, Dalbandin, Aliabad); Balochistan's people scaled to the 2023 census by
               # district (GHS-POP holds about half of each, `admin_totals` PK) (T-3764)
@@ -472,7 +472,8 @@ ARCHETYPE = {"GBR": ("A", "england"), "FRA": ("A", "france"), "DEU": ("A", "germ
              "LAO": ("C", "admin_totals"), "NZL": ("C", "admin_totals"), "IRN": ("C", "admin_totals"),
              "TUR": ("C", "admin_totals"), "MEX": ("C", "mexico"), "COL": ("C", "admin_totals"),
              "EGY": ("C", "admin_totals"), "ISR": ("C", "admin_totals"), "PSE": ("C", "admin_totals"),
-             "PAK": ("C", "admin_totals"), "AZE": ("C", "admin_totals"), "UZB": ("C", "admin_totals")}
+             "PAK": ("C", "admin_totals"), "AZE": ("C", "admin_totals"), "UZB": ("C", "admin_totals"),
+             "IRQ": ("C", "admin_totals")}
 NE_FIX = {"KOS": "XKX", "SOL": "SOM", "CYN": "CYP", "SAH": "ESH"}
 # T-3762: territories geoBoundaries lists apart that Natural Earth's countries file folds into another (France's
 # Guadeloupe, Martinique and French Guiana, the Netherlands' Bonaire, Saba and Sint Eustatius): (that country, own alpha-2).

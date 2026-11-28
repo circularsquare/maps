@@ -1,0 +1,171 @@
+{
+ "task": "T-4656",
+ "iso": "IRQ",
+ "set": {
+  "bag": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mou": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "bas": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "erb": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "alh": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "aln": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "kir": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "kal": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "duo": {
+   "module": "admin_totals",
+   "archetype": "C",
+   "gate_relax": {
+    "pop_vs_plan": "T-4656: the 2024 census by qadha, 0.66x the plan's GHSL people (Dohuk)"
+   }
+  },
+  "alw": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "akx": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "akl": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "aly": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "bcj": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "aqr": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "ard": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "zak": {
+   "module": "admin_totals",
+   "archetype": "C",
+   "gate_relax": {
+    "pop_vs_plan": "T-4656: the 2024 census by qadha, 0.50x the plan's GHSL people (Zakho)"
+   }
+  },
+  "asm": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "tlf": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "aas": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "aki": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "ahs": {
+   "module": "admin_totals",
+   "archetype": "C",
+   "gate_relax": {
+    "pop_vs_plan": "T-4656: the 2024 census by qadha, 1.92x the plan's GHSL people (GHS-POP holds Al-Hindiyah at 0.19 of its count)"
+   }
+  },
+  "afl": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "azu": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "aht": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "aqn": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "sqa": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "arf": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "ahi": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "tke": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "cmm": {
+   "module": "admin_totals",
+   "archetype": "C",
+   "gate_relax": {
+    "pop_vs_plan": "T-4656: the 2024 census by qadha, 0.35x the plan's GHSL people"
+   }
+  },
+  "asi": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "toz": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "amh": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "akm": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "hlb": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "aam": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "ahd": {
+   "module": "admin_totals",
+   "archetype": "C"
+  }
+ },
+ "why": "GHS-POP holds Baghdad's Sadr City I and II at 0.42-0.49 of the 2024 census; the rows take admin_totals IQ (the census by qadha on OSM's qadhas) on rebuild"
+}
