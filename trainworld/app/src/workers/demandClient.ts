@@ -1172,6 +1172,9 @@ class DemandClient {
   private bareOpen = new Map<CityId, BareFigures>();
   /** T-301: the figures of zones open bare and closed since, still shown (no station reaches them) */
   private bareKept = new Map<CityId, BareFigures>();
+  /** T-4625: per zone, the solve whose figures shown could not be drawn (the zone's stations changed under a whole
+   * solve running: no worker holds that layout); the zone's bubbles come from a bare copy until the solve shown changes */
+  private unreadable = new Map<CityId, number>();
   /** T-301: when each open item was last needed, and the sweep's next timed run */
   private lastNeeded = new Map<string, number>();
   private closeTimer = 0;
@@ -1606,7 +1609,9 @@ class DemandClient {
   /** T-4501: zone `id` shows the figures of a solve that covers it: the focus pool's (T-2045), its cluster's final
    * (T-392) or the solve shown's */
   private solvedShown(id: CityId): boolean {
-    if ((this.fpool?.alive && this.fshown.has(id)) || this.cityVersion.has(id)) return true;
+    if (this.fpool?.alive && this.fshown.has(id)) return true;
+    if (this.unreadable.get(id) === this.shownOf(id)) return false;
+    if (this.cityVersion.has(id)) return true;
     const v = demandView.peek()?.version;
     return !!this.log.find((s) => s.version === v)?.cities.includes(id);
   }
@@ -2341,6 +2346,16 @@ class DemandClient {
    * Its figures kept from a closed bare copy (`bareKept`) show meanwhile; its bubbles otherwise wait for that solve (after
    * a restarted edit its final: minutes on a big save on one solving worker). `?perfOff=bubblesBare` off.
    */
+  /** T-4625: zone `id`'s figures of solve `version` could not be drawn, though its newer solve is under way (`gone`): its
+   * bubbles come from a bare copy, no rail, until that solve lands */
+  private markUnreadable(id: CityId, version: number) {
+    if (!this.gone(id, version) || this.unreadable.get(id) === this.shownOf(id)) return;
+    const shown = this.shownOf(id);
+    if (shown === undefined || shown !== version) return;
+    this.unreadable.set(id, shown);
+    if (this.bubblesBare(id)) this.fetchCity(id, "bare");
+    else if (this.bareOpen.has(id)) demandAskTurn.value++;
+  }
   private bubblesBare(id: CityId): boolean {
     if (perfOff("bubblesBare") || !this.bareAfterFinal() || this.bareOpen.has(id) || this.fetchingBare.has(id) || this.broken.has(id)) return false;
     if ((this.bareMiss.get(id)?.until ?? 0) > performance.now()) return false;
@@ -2563,7 +2578,7 @@ class DemandClient {
     }
     this.addBareViews();
     // (T-4501: a zone reached since the solve shown, whose bubbles asked and found nothing, asks again)
-    if (this.drawnZones().some((id) => id in figures && this.fetching.has(id))) demandAskTurn.value++;
+    if (this.drawnZones().some((id) => id in figures && (this.fetching.has(id) || this.unreadable.has(id)))) demandAskTurn.value++;
     this.settleWaiters();
     if (trackZones.peek().built.size) this.ensure(); // T-1047: the next zone track crosses
   }
@@ -5893,7 +5908,10 @@ class DemandClient {
         }
         let mask = 0;
         for (const r of byMask(await this.ask((id) => ({ kind: "purposeModes", id, version: at.version, purpose: kind }), undefined, [], other, other === undefined ? this.liveAt(at) : at))) {
-          if (r.kind !== "purposeModes" || !r.modes) return null;
+          if (r.kind !== "purposeModes" || !r.modes) {
+            this.markUnreadable(city, at.version);
+            return null;
+          }
           mask |= r.mask;
           if (r.modes.length === modes.length) addInto(modes, r.modes);
         }
@@ -6244,7 +6262,10 @@ class DemandClient {
       }
       if (!sums || mask !== ALL_PERIODS) return null;
       const [r] = await this.ask((id) => ({ kind: "cellModes", id, version: at.version, sums: sums! }), [this.auxAt], [sums.buffer], other, at);
-      if (r?.kind !== "cellModes" || !r.modes) return null;
+      if (r?.kind !== "cellModes" || !r.modes) {
+        if (r?.kind === "cellModes") this.markUnreadable(city, at.version);
+        return null;
+      }
       // (T-1533: a later round of the same solve published meanwhile still takes these: its bubbles ask
       // again, and an older round's beat none while a slow answer chases the rounds)
       if (!stillShown(other, city, version, day)) return null;
