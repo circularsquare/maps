@@ -110,6 +110,7 @@ artifacts/trainworld/T-4120/.
 
 ## Demand
 
+- 2026-11-28 (T-4657): Tier 0 airport staff: a published count where one is found, else 800 jobs a million passengers both ways (published counts 500-1,300), topped up on the points within 3 km of the airport's point and taken from the rest of the pack. Lie: the 3 km circle stands for the airport's land, so jobs land on the airfield as well as the terminals. Real job counts are left alone. notes/T-4657.md
 - 2026-11-28 (T-4617): A sandbox border multiplier scales only the trips across that border: normalisers and commutes are not balanced again, so more trips abroad take none from home, and pairs never solved (under 1 a day, a closed border's commutes) stay missing. notes/T-4617.md
 - 2026-11-28 (Anita, T-4634): Borders closed to commutes (borders.json zeros) carry no long trips either, closed in the game, not the rows. Lie: those trips vanish while the normalisers still count them; trips with places that have no zone stay the rule's under a closed border or sandbox table. notes/T-4632.md
 - 2026-11-28 (Anita, T-4617): The countries panel shows each border's long-trip factor; a sandbox border multiplier moves long trips, commutes and everyday trips by one ratio. Today's commute and everyday factors stay (two matched to counts); one factor for all kinds was ruled out. notes/T-4617-design.md
@@ -221,6 +222,7 @@ artifacts/trainworld/T-4120/.
 - 2026-11-04 (Anita, T-2450): Ferries run 32 km/h in open water (was 25), on Anita's "a little faster lol": harbour ferries a little faster than real slow ones, well under real fast ferries. Old saves' routes move to the new curve.
 
 ## Map and UI
+- 2026-11-28 (T-3967, on tw/track): Tracks side by side stay found by geometry (`besideSamples`); bundles add nothing yet. On real NYC 70% of side-by-side track is outside any bundle, and only 8 of 710 pair rules are all bundle mates. Revisit when real saves are built as bundles. notes/T-3967.md
 - 2026-11-28 (Anita, T-4607): A city or realm counts as built once it has any built stop of any mode (station, bus stop, tram, ferry), not only a station. One rule, `builtCitiesOf` in game/worldTotals.ts; its station count stays stations only. notes/T-4607.md
 - 2026-11-27 (T-4502): The city view's trips to other places wait ("Calculating trips") only while the figures shown have no market at all. A zone whose own market pack is still opening shows them at once: any composed market holds every place's trips. notes/T-4502.md
 - 2026-11-28 (Anita, T-4049): A city counts as served once its zone has 1,000 transit trips a day on any kind of line, buses included, so Cities served is known only once demand is final. notes/T-4049.md

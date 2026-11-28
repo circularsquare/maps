@@ -306,9 +306,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: T-4647 found GHSL putting Tashkent's people in its outer districts (Sergeli 5x its real density). You, 11-28: "we should def check other places where we use GHSL. this comes before adding new countries." Worth a check first: Thailand, Kyrgyzstan, Vietnam.
   - Goal: Every shipped country on GHSL alone screened; those off by 2x or more in a city get a census hook and a queued rebuild.
   - Other: notes/T-4647.md (ghsl_steps.py screen)
-- T-4657 [P2] {L:airports} Airport trips too low, three questions
-  - Context: Players keep saying airport demand is too low. You, 11-28: do we count airport workers; can we find better daily passenger counts per airport; and why not model arriving visitors as living at the airport ("i feel like we could do tht").
-  - Goal: Each question answered with figures against real airport rail counts, and a proposal for you.
 - T-4658 [P2] {L:airports} Airport trips' visitor ends count as Destinations (taking, 2026-11-28, agent air4658b)
   - Context: Each airport outing starts at a home, job or leisure-job cell (hotels) and ends at the terminal, so a visitor's hotel shows in Homes bubbles. You, 11-28: "yeah lets flip it."
   - Goal: The job and leisure-job ends of airport trips count under Destinations, residents' ends under Homes; trip figures unchanged.
@@ -435,10 +432,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The code tour (notes/code-tour.md) counts 283 of 320 checks named after the task that made them, 42 more in checks/old, 45,700 lines, more than the pipeline. You 11-16: Claude leans a bit too much toward writing checks.
   - Goal: Checks that no longer guard anything are deleted, the rest named by what they check; smoke and the standing set still pass.
 - T-4020 [P3] {L:airports} {after:next world rebuild} Rerun airports for packs with a hub over 10M
-  - Context: T-3502 landed the farther reach for big airports in sim and tier0, but sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). Rerun the airports step for packs with a hub over 10M, then `cross_everyday` and `market_zones` for their units; T-3485 cause 2 needs the same rerun. The tier0 path is unit-tested only.
+  - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
 - T-3501 [P2] {L:airports} {after:next world rebuild} Border airports lose ground trips in the build
-  - Context: From T-3485: the airport's pack share counts people across a border at full weight, then the border factor drops what doesn't land: Hong Kong loses 54% of its ground trips, Luton 77%, Basel 71%, Geneva 42%; 0.6M a day worldwide.
+  - Context: Built in T-4657 (tree air4657b): people across a border weigh the border factor in the pack share; Luton's loss was London's header missing its country. Waits for the queue job t3501-air (held until the tree lands).
   - Goal: Outside people weighed by the border factor in the pack share at the next world rebuild; Hong Kong near its published ground trips.
   - Other: notes/T-3485.md
 - T-4244 [P3] {L:airports} Airport rail rides against real counts
@@ -640,10 +637,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: 11-28: a station on built track redraws no other piece or line (a false way back fixed): NYC 15-19 ms. The 2,647-station save is still 70-86 ms: rows compared field by field after the sim re-times a piece, and about eight whole-network passes each build.
   - Goal: A station on built track no slower than master's for the same click, on real NYC and the 2,647-station save; ?patch=check clean.
   - Other: Closes T-2767 and T-2701. notes/T-3966.md
-- T-3967 [P2] {L:track-rework} Line ribbons per track (taking, 2026-11-28, agent ribbons3967)
-  - Context: Bundle mates take their side-by-side order from the bundle; `besideSamples` stays for pieces outside a bundle (70% of NYC's side-by-side track is, notes/T-3967.md). Left by T-4034: Traffic view trains off their band on 3+ tracks; ribbons crossing into track order where 4 tracks begin; a line's own way back over 3+ tracks never ran.
-  - Goal: Midtown's ribbons and the diagram look as today; the three T-4034 leftovers fixed.
-  - Other: Files: lineBands.ts, corridors.ts. 2-4 h. stage 5b. notes/T-3967.md
 - T-4519 [P2] {L:track-rework} {after:T-3967} Crash round before release 1
   - Context: You, 11-27: "we'll have to be careful with edit speed and crashes ... we can do that all at once closer to release". The edit fuzzer (T-4116's edit_fuzz) on Amsterdam test, Vienna, real NYC, North America 383 and your Asia save; your own saves played; a Gemini adversarial read of the branch. T-4116's panic first.
   - Goal: Every panic, refused reload or broken invariant found has a test and a fix; the fuzzer runs clean on all five saves.

@@ -71,6 +71,43 @@
     "t1988-air"
    ],
    "est_min": 2
+  },
+  {
+   "id": "t3501-air",
+   "task": "T-3501",
+   "what": "every tier 0 pack's airports again (border factor in the pack share, newer passenger counts, Wikidata asked again) with lon, seo and sha, then the cross draw, market, trips, gate and a freeze",
+   "kind": "rebuild",
+   "cmd": [
+    "{py}",
+    "-I",
+    "trainworld/pipeline/world_run.py",
+    "step",
+    "light_pass",
+    "run",
+    "--jobs",
+    "{cores}",
+    "--airports-only",
+    "--with",
+    "lon,seo,sha",
+    "--backup",
+    "pre-T4657",
+    "--steps",
+    "backup,wikidata,through,cross,market,trips,gate,freeze"
+   ],
+   "cores": 8,
+   "min": 4,
+   "writes": [
+    "packs",
+    "registry"
+   ],
+   "locks": "own",
+   "backup": false,
+   "when": "night",
+   "after": [
+    "t1988-after"
+   ],
+   "est_min": 120,
+   "note": "also T-4020 (lon, seo, sha get airport.sites; lon's header gets its country, which ends Luton's 77% loss) and T-4657 item 3; light_pass backs up data/packs and res9 itself into data/work/pre-T4657/"
   }
  ]
 }
