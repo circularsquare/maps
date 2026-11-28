@@ -109,8 +109,20 @@ impl Network {
         p.ends().iter().map(|&c| self.edge_tracks[(c >> 1) as usize]).max().unwrap_or(2)
     }
     /// Tracks a station's platforms are on, for its price: 1 for a one-track station (T-3332); where its platforms
-    /// name their tracks (T-4035), one each.
+    /// name their tracks (T-4035), one each. T-4520: an anchor on a piece with a track still in the blueprint, as
+    /// Construct will lay its platforms (`anchor_follow_ops`), so the blueprint total holds what Construct charges.
     pub fn station_tracks(&self, n: u32) -> u8 {
+        if let Some((e, mid)) = self.anchor_of(n).filter(|a| self.edge_planned(a.0)) {
+            let mut keys: Vec<u8> = self.anchor_laid(e, mid, self.station_one(n), true).iter().flatten().filter_map(|a| match a { PlatformAt::On { key, .. } => Some(*key), _ => None }).collect();
+            keys.dedup();
+            return keys.len() as u8;
+        }
+        self.platform_tracks_now(n)
+    }
+
+    /// `station_tracks` by where its platforms are now: an anchor beside a track in the blueprint priced as built
+    /// (`station_price_built`, T-4520).
+    pub(crate) fn platform_tracks_now(&self, n: u32) -> u8 {
         if self.by_track(n) {
             // a station on single track has both its platforms on its one track
             let mut keys: Vec<Option<PlatformAt>> = self.station_platforms(n).iter().flatten().map(|p| p.at.map(|a| match a { PlatformAt::On { piece, key, .. } => PlatformAt::On { piece, key, mid: 0.0 }, s => s })).collect();
@@ -144,13 +156,18 @@ impl Network {
     /// platform 0 carries trains along the node's axis, 1 against it (`set_station`), as at a node station: each on
     /// the outer track trains run that way on (slots run from the left looking from a to b), on single track both on
     /// its one track (a passing place, its loop drawn); a one-track station's only the one its way names. None each
-    /// where `e` is not live.
+    /// where `e` is not live. T-4520: on the tracks trains run on, so none on a track still in the blueprint (it gets
+    /// its platform once built, `anchor_follow_ops`).
     pub fn anchor_at(&self, e: u32, mid: f64, one: u8) -> [Option<PlatformAt>; 2] {
+        self.anchor_laid(e, mid, one, false)
+    }
+    /// `anchor_at`, with `planned` over every track of `e` as Construct leaves them (those still in the blueprint too).
+    pub fn anchor_laid(&self, e: u32, mid: f64, one: u8, planned: bool) -> [Option<PlatformAt>; 2] {
         let mut at = [None; 2];
         if !self.edge_ok(e) {
             return at;
         }
-        let recs = self.edge_recs[e as usize].recs();
+        let recs: Vec<&super::super::tracks::TrackRec> = self.edge_recs[e as usize].recs().iter().filter(|r| planned || !r.planned).collect();
         let n = recs.len();
         if n == 0 {
             return at;
@@ -413,7 +430,8 @@ impl Network {
         let mut keys = vec![];
         for q in &ps {
             match *q {
-                PlatformAt::On { piece, key, mid: m } if piece == e && m == mid && self.edge_ok(e) && self.edge_recs[e as usize].slot_of(key).is_some() && (!keys.contains(&key) || self.edge_recs[e as usize].recs().len() == 1) => keys.push(key),
+                // both on one track where the piece has one trains run on (T-4520: a second still in the blueprint)
+                PlatformAt::On { piece, key, mid: m } if piece == e && m == mid && self.edge_ok(e) && self.edge_recs[e as usize].slot_of(key).is_some() && (!keys.contains(&key) || self.edge_recs[e as usize].recs().iter().filter(|r| !r.planned).count() == 1) => keys.push(key),
                 _ => {
                     out.push(Issue::PlatformOffTrack { node: n });
                     return;

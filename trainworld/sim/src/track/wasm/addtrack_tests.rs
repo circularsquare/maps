@@ -5,7 +5,7 @@
 
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
-use crate::track::net::{entry, path_edge, path_key};
+use crate::track::net::{entry, path_edge, path_key, PlatformAt};
 
 fn api(right_hand: bool) -> TrackApi {
     let mut a = TrackApi::new(-73.985, 40.758, right_hand);
@@ -222,7 +222,8 @@ fn t4024_side_and_refusals() {
 /// naming the line, nothing changed; where they are termini, the stations' turnbacks take the line back on it.
 #[test]
 fn t4024_single_with_a_line_both_ways() {
-    for junctions in [true, false] {
+    // T-4520: on built track too, where the line can't get onto the new track at Construct
+    for (junctions, built) in [(true, false), (false, false), (true, true)] {
         let mut a = api(true);
         let xs = if junctions { vec![0.0, 2000.0, 4000.0, 6000.0] } else { vec![0.0, 6000.0] };
         assert_eq!(a.add_route(&ends(free(xs[0], 0.0), free(xs[1], 0.0)), &[], 1, false), 0, "{}", a.issues());
@@ -241,6 +242,9 @@ fn t4024_single_with_a_line_both_ways() {
             assert_eq!(a.add_station(1, n, px, py, 200, "S".into()), 0, "{}", a.issues());
         }
         let l = line(&mut a, &[w, e]);
+        if built {
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        }
         let bytes = a.save();
         let (fx, tx) = if junctions { (2000.0, 4000.0) } else { (0.0, 6000.0) };
         let (m, n) = (node_near(&a, fx, 0.0), node_near(&a, tx, 0.0));
@@ -317,10 +321,70 @@ fn t4085_built_double_takes_a_blueprint_track() {
     }
 }
 
-/// T-4085: built two-way single track between termini given a second track: the station's double-track price and the
-/// track wait for Construct; the line, whose return moves onto the new track, runs again once it is built.
+/// T-4085, T-4520: built two-way single track between termini given a second track: the track and the stations'
+/// double-track price wait for Construct, and the old track runs both ways until then (held), so the line keeps its
+/// path, its return and its trains running; saved and loaded with the hold, undone in one step. Construct pays the
+/// price, lays both tracks by the running side and moves the line's return onto the new one.
 #[test]
-fn t4085_built_single_waits_for_construct() {
+fn t4520_built_single_keeps_running_until_construct() {
+    for rh in [true, false] {
+        let mut a = api(rh);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+        let (w, e) = (node_near(&a, 0.0, 0.0), node_near(&a, 6000.0, 0.0));
+        for n in [w, e] {
+            let (px, py) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
+            assert_eq!(a.add_station(1, n, px, py, 200, "S".into()), 0, "{}", a.issues());
+        }
+        let l = line(&mut a, &[w, e]);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        assert!(a.w.svc.lines[l as usize].running);
+        let p = (0..a.w.net.edge_count() as u32).find(|&x| a.w.net.edge_ok(x)).unwrap();
+        let (cash, built, bytes0) = (a.cash(), a.costs()[1], a.save());
+        let (path, back) = (a.w.net.line_path(l).to_vec(), a.w.net.back_path(l));
+        let price = a.preview_add_track(&[p], 0)[0];
+        assert_eq!(a.add_track(&[p], 0), 0, "{}", a.issue_kinds());
+        assert_eq!(a.cash(), cash, "nothing paid, the stations' price included");
+        assert!((a.costs()[1] - built).abs() < 1e-6);
+        assert!((a.blueprint_cost() - price).abs() < 1e-6, "{} of {price}", a.blueprint_cost());
+        let t = a.w.net.edge_recs[p as usize].clone();
+        let old = t.slot_of(0).unwrap() as usize;
+        assert!(t.holds(old) && t.recs()[1 - old].planned, "the old track held, the new one planned: {t:?}");
+        assert_eq!(a.w.net.slot_ways(p)[old], WAY_AB | WAY_BA, "the old track runs both ways");
+        assert_eq!(a.w.net.line_path(l), &path[..], "the line keeps its path");
+        assert_eq!(a.w.net.back_path(l), back, "and its return");
+        assert!(a.w.svc.lines[l as usize].running && runs(&a, l), "the line keeps running (rh {rh})");
+
+        // saved and loaded with the hold
+        let bytes = a.save();
+        let mut b = api(rh);
+        assert!(b.load(&bytes));
+        assert!(b.w.net.edge_recs[p as usize].holds(old));
+        assert_eq!(b.save(), bytes);
+        assert!(b.w.svc.lines[l as usize].running);
+
+        // one undo, then Construct all
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_eq!(a.save(), bytes0);
+        assert_eq!(a.add_track(&[p], 0), 0, "{}", a.issue_kinds());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        assert!((cash - a.cash() - price).abs() < 1e-6, "paid {} of {price}", cash - a.cash());
+        let t = &a.w.net.edge_recs[p as usize];
+        assert!(!t.any_held() && !t.any_planned());
+        let ways = a.w.net.slot_ways(p);
+        assert!(ways[0] != ways[1] && ways[0] | ways[1] == WAY_AB | WAY_BA, "a double by the running side: {ways:?}");
+        assert!(a.w.svc.lines[l as usize].running && runs(&a, l));
+        let new = t.recs()[1 - old].key;
+        let on_new = a.w.net.line_path(l).iter().chain(a.w.net.back_path(l).iter().flatten()).any(|&q| path_edge(q) == p && path_key(q) == new);
+        let partners = a.w.net.line_path(l).iter().all(|&q| a.w.net.partner_entry(q).is_some_and(|r| path_key(r) == new || path_key(q) == new));
+        assert!(on_new || partners, "one way of the line on the new track");
+    }
+}
+
+/// T-4520 (the branch review's 2): an anchor station on built two-way single track, both platforms on its one track,
+/// keeps them there when a second track is added (nothing paid, none on the planned track), the blueprint total holding
+/// its double-track price; Construct lays them one on each track and charges what the blueprint total said.
+#[test]
+fn t4520_an_anchor_on_built_single_is_paid_on_construct() {
     let mut a = api(true);
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
     let (w, e) = (node_near(&a, 0.0, 0.0), node_near(&a, 6000.0, 0.0));
@@ -328,19 +392,27 @@ fn t4085_built_single_waits_for_construct() {
         let (px, py) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
         assert_eq!(a.add_station(1, n, px, py, 200, "S".into()), 0, "{}", a.issues());
     }
-    let l = line(&mut a, &[w, e]);
+    let p = (0..a.w.net.edge_count() as u32).find(|&x| a.w.net.edge_ok(x)).unwrap();
+    assert_eq!(a.add_station(3, p, 3000.0, 0.0, 200, "M".into()), 0, "{}", a.issues());
+    let m = (0..a.w.net.node_count() as u32).find(|&k| a.w.net.node_ok(k) && a.w.net.anchor_of(k).is_some()).unwrap();
+    let l = line(&mut a, &[w, m, e]);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert!(a.w.svc.lines[l as usize].running);
-    let p = (0..a.w.net.edge_count() as u32).find(|&x| a.w.net.edge_ok(x)).unwrap();
+    let keys = |a: &TrackApi| a.w.net.station_data(m).unwrap().at.map(|x| match x { Some(PlatformAt::On { key, .. }) => Some(key), _ => None });
+    assert_eq!(keys(&a), [Some(0), Some(0)], "both platforms on the one track");
     let (cash, built) = (a.cash(), a.costs()[1]);
     let price = a.preview_add_track(&[p], 0)[0];
     assert_eq!(a.add_track(&[p], 0), 0, "{}", a.issue_kinds());
-    assert_eq!(a.cash(), cash, "nothing paid, the stations' price included");
-    assert!((a.costs()[1] - built).abs() < 1e-6);
-    assert!((a.blueprint_cost() - price).abs() < 1e-6, "{} of {price}", a.blueprint_cost());
-    assert!(!a.w.svc.lines[l as usize].running, "its return is on the planned track");
+    assert_eq!(a.cash(), cash, "nothing paid");
+    assert!((a.costs()[1] - built).abs() < 1e-6, "the built value unchanged");
+    assert_eq!(keys(&a), [Some(0), Some(0)], "no platform on the planned track");
+    let quote = a.blueprint_cost();
+    assert!((quote - price).abs() < 1e-6, "{quote} of {price}");
+    assert!(a.w.svc.lines[l as usize].running && runs(&a, l));
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
-    assert!((cash - a.cash() - price).abs() < 1e-6, "paid {} of {price}", cash - a.cash());
+    assert!((cash - a.cash() - quote).abs() < 1e-6, "paid {} of the blueprint's {quote}", cash - a.cash());
+    let k = keys(&a);
+    assert!(k[0].is_some() && k[1].is_some() && k[0] != k[1], "one platform on each track: {k:?}");
     assert!(a.w.svc.lines[l as usize].running && runs(&a, l));
 }
 

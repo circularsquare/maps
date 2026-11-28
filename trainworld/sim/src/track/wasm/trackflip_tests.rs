@@ -227,3 +227,28 @@ fn t4038_one_track_of_an_aa_double_removed_by_slot() {
         assert_eq!((recs.len(), recs[0].key, recs[0].way), (1, kept, 1), "the other track kept, running east");
     }
 }
+
+/// T-4520 (the branch review's 1): a way set on built track charges nothing, though the per-track price values the
+/// same-way pair it makes above a double (`cost::tracks_share`): the built value follows the layout, the cash does not,
+/// and undo and redo charge nothing either, however often.
+#[test]
+fn t4520_a_way_set_on_built_track_is_free() {
+    let Scene { mut a, xm, bypass, .. } = scene(true);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (cash, built) = (a.cash(), a.costs()[1]);
+    let s = slot(&a, xm, WAY_BA);
+    for _ in 0..3 {
+        assert_eq!(a.set_tracks_way(&[xm], &[s], &[WAY_AB]), 0, "{}", a.issues());
+        assert_eq!(a.w.net.slot_ways(xm), [WAY_AB, WAY_AB]);
+        assert!(a.costs()[1] > built + 1e-6, "A A is valued above a double");
+        assert_eq!(a.cash(), cash, "the way is free");
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_eq!(a.cash(), cash, "and its undo");
+        assert!((a.costs()[1] - built).abs() < 1e-6);
+        assert_eq!(a.redo(), 0, "{}", a.issues());
+        assert_eq!(a.cash(), cash, "and its redo");
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+    }
+    assert_eq!(a.set_edge_oneway(bypass, 1), 0, "{}", a.issues());
+    assert_eq!(a.cash(), cash, "single track's way too");
+}

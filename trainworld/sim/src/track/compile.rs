@@ -180,7 +180,8 @@ impl Network {
     }
 
     /// Each slot's way (`WAY_*`) on piece `e` from its records, as the compile lays them: a record's own way, else
-    /// single track's from `edge_way`, a bundle's from `default_way`.
+    /// single track's from `edge_way`, a bundle's from `default_way`; both ways for a track held until Construct
+    /// (T-4520, `Tracks::holds`). The ways as laid, held ones their own, are `Tracks::ways`.
     pub fn slot_ways(&self, e: u32) -> Vec<u8> {
         let recs = self.edge_recs[e as usize].recs();
         let n = recs.len();
@@ -191,7 +192,8 @@ impl Network {
                 _ => WAY_AB | WAY_BA,
             }];
         }
-        recs.iter().enumerate().map(|(s, r)| if r.way != 0 { r.way } else { default_way(n, s, self.right_hand) }).collect()
+        let t = &self.edge_recs[e as usize];
+        recs.iter().enumerate().map(|(s, r)| if t.holds(s) { WAY_AB | WAY_BA } else if r.way != 0 { r.way } else { default_way(n, s, self.right_hand) }).collect()
     }
 
     /// T-4024: what piece `e`'s tracks cost against double track (`cost::tracks_share`), from its records alone, so
@@ -342,8 +344,10 @@ impl Network {
             self.dg.tracks[first as usize + k] = match tracks.get(k) {
                 Some(&(slot, off)) => {
                     let (r, way) = (recs[slot], ways[slot]);
-                    // single track pairs with itself where it runs both ways, whatever its record says
-                    let partner = if n == 1 { (way == WAY_AB | WAY_BA).then_some(TrackId(first)) } else { r.partner.and_then(|p| recs.iter().position(|q| q.key == p)).and_then(id_at) };
+                    // single track pairs with itself where it runs both ways, whatever its record says; so does a
+                    // track held running both ways (T-4520), its partner still planned
+                    let held = self.edge_recs[i].holds(slot);
+                    let partner = if n == 1 || held { (way == WAY_AB | WAY_BA).then_some(TrackId(first + k as u32)) } else { r.partner.and_then(|p| recs.iter().position(|q| q.key == p)).and_then(id_at) };
                     Track { piece: e, key: r.key, way, off, partner, loose: r.join.map(|j| j == Join::Loose) }
                 }
                 None => NO_TRACK,

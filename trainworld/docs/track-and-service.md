@@ -326,7 +326,9 @@ Full design, numbers and sources: `notes/T-008.md`.
   switch and Reverse with one track picked) takes a way the same way: reversed (A A, or with the other one too the
   double mirrored), two-way, or back to the running side's (0), spread along that track by its slot to the branch
   points; the piece's records then hold every track's way (`Tracks::set_slot_way`; all back to 0 where they are the
-  running side's) and re-pair by 01's bracket rule. Its lines are moved or the edit refused naming one, as above. It
+  running side's) and re-pair by 01's bracket rule. Free, as single track's way (T-4520, `run_free`): the per-track
+  price values a same-way pair above a double, which is set when track is laid, so the built value follows the ways
+  and the cash does not. Its lines are moved or the edit refused naming one, as above. It
   is refused ("Stations can't have two tracks running the same way yet", `StationWays`) where the change would leave a
   station at an end of a piece with two tracks running one way, which the station check refuses until platforms lie
   on tracks (T-4035). A single track joined to such a double still takes its way from the running side
@@ -515,8 +517,14 @@ Full design, numbers and sources: `notes/T-008.md`.
   piece's track (`planned_cost`; the road crossings are the piece's, already paid) to the blueprint total and is built
   by Construct (all, or a line's or piece's Construct taking its piece), undone like any blueprint edit before that.
   No line runs on it until then (`entry_built`: a path or return entry on it is unbuilt), so lines on the built
-  tracks keep running, and a line whose return moves onto it (two-way single track given a second) waits for
-  Construct. A station by its node's axis there is priced on its built tracks until then (`station_price_built`).
+  tracks keep running. Two-way single track given a second keeps running both ways until then (T-4520,
+  `TrackRec::held`): its record holds the way it takes once the new track is built, the compile lays it both ways as
+  its own partner, so its lines keep their paths and returns; Construct lays both by the running side and moves the
+  lines that ran the other way onto the new track (`way_lines`), refused naming one left with no way. The add is
+  refused where that move would be (the new track loose at junctions), as on blueprint track. A station by its node's
+  axis there is priced on its built tracks until then (`station_price_built`); a station off the track keeps its
+  platforms on the built tracks (`anchor_at` lays none on a planned one), is priced as Construct will lay them
+  (`station_tracks`: one on each track) and built on its platforms' tracks now, and Construct lays them so.
   Upkeep and station capacity count built tracks only; a rebuild pays for the built tracks and leaves the new one in
   the blueprint, and does not change the count of a piece holding one.
 

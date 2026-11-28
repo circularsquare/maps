@@ -1834,6 +1834,11 @@ impl TrackWorld {
     /// that edit's undo takes it back and its redo makes it again (the load's cap lowering, which can
     /// come after the first edits). Without, it stays whatever the history does (a removed fare area).
     pub fn apply_off_history(&mut self, op: Op, cash: f64, extra: &dyn Fn(&TrackWorld) -> f64, with_edit: bool) -> Result<(EditResult, f64), ChargeError> {
+        self.apply_off_history_priced(op, cash, extra, with_edit, None)
+    }
+
+    /// `apply_off_history` with the track's charge set by `price` on the edited network (`apply_priced`'s).
+    pub fn apply_off_history_priced(&mut self, op: Op, cash: f64, extra: &dyn Fn(&TrackWorld) -> f64, with_edit: bool, price: Option<&dyn Fn(&TrackWorld) -> f64>) -> Result<(EditResult, f64), ChargeError> {
         self.settle_owed_here();
         let phases = self.phases();
         let again = op.clone();
@@ -1841,7 +1846,10 @@ impl TrackWorld {
         // fleet (London's realnet save) had every cap lowering on load refused for money, and the first
         // let through charged the whole shortfall
         let x0 = extra(self);
-        let (r, inv) = self.commit_off_history(op).map_err(ChargeError::Issues)?;
+        let (mut r, inv) = self.commit_off_history(op).map_err(ChargeError::Issues)?;
+        if let Some(price) = price {
+            r.charge = price(self);
+        }
         let x = (extra(self) - x0).max(0.0);
         let need = r.charge + x;
         if need > 1e-9 && need > cash + 1e-6 {
@@ -2678,7 +2686,8 @@ impl TrackWorld {
                 // T-4037: its piece laid again with other tracks (single or double, a rebuild): its platforms go where
                 // its way puts them on the tracks there now
                 let Some(d) = net.station_data(m) else { continue };
-                let recs = net.edge_recs[e as usize].recs();
+                // T-4520: the tracks trains run on (`anchor_at`): one in the blueprint gets a platform once built
+                let recs: Vec<_> = net.edge_recs[e as usize].recs().iter().filter(|r| !r.planned).collect();
                 let keys: Vec<u8> = d.at.iter().flatten().filter_map(|a| match a { super::net::PlatformAt::On { key, .. } => Some(*key), _ => None }).collect();
                 let lost = keys.iter().any(|&k| !recs.iter().any(|r| r.key == k));
                 let doubled = recs.len() > 1 && keys.len() == 2 && keys[0] == keys[1];

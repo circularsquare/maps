@@ -49,7 +49,7 @@ fn triple() -> (TrackApi, [u32; 5], [u32; 2]) {
     let ps = [piece(&a, ns[1], ns[2]), piece(&a, ns[2], ns[3])];
     for p in ps {
         let mut d = a.w.net.edge_data(p).unwrap();
-        d.tracks = Tracks::from_recs((0..3).map(|s| TrackRec { key: s as u8, way: [WAY_AB | WAY_BA, WAY_BA, WAY_AB][s], partner: None, join: [Join::Auto; 2], planned: false }).collect());
+        d.tracks = Tracks::from_recs((0..3).map(|s| TrackRec { key: s as u8, way: [WAY_AB | WAY_BA, WAY_BA, WAY_AB][s], partner: None, join: [Join::Auto; 2], planned: false, held: false }).collect());
         assert_eq!(a.run(Op::Edge { id: p, data: Some(d) }), 0, "{}", a.issues());
     }
     assert!(a.w.net.edge_recs[ps[0] as usize].shares_a_way(true), "the two-way track runs with each of the others");

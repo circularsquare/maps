@@ -157,7 +157,9 @@ const MAGIC_TWT7: &[u8; 4] = b"TWT7";
 /// held single track's two joins in the flags' bits 8-11.
 /// Level 5 (T-4085): a track still in the blueprint on a constructed bundle (`TrackRec::planned`) sets bit 4 of its
 /// joins, which are written whenever a track of the bundle is joined or planned; levels 1 to 4 hold none.
-pub const BODY_LEVEL: u32 = 5;
+/// Level 6 (T-4520): a constructed track held running both ways until the planned track beside it is built
+/// (`TrackRec::held`, `Tracks::holds`) sets bit 5 of its joins; levels 1 to 5 hold none.
+pub const BODY_LEVEL: u32 = 6;
 
 /// T-3953: the network bytes are in the model from before the track rework (TWT4, TWT5, TWT6), which a load converts.
 pub fn is_old_model(bytes: &[u8]) -> bool {
@@ -283,7 +285,7 @@ fn tracks_in(read: &[(u8, Option<u8>)], right_hand: bool, unknown: &mut usize) -
             if way == 0 || partner.is_some_and(|p| p as usize >= n) {
                 *unknown += 1;
             }
-            TrackRec { key: s as u8, way, partner: partner.filter(|&p| (p as usize) < n), join: [Join::Auto; 2], planned: false }
+            TrackRec { key: s as u8, way, partner: partner.filter(|&p| (p as usize) < n), join: [Join::Auto; 2], planned: false, held: false }
         })
         .collect();
     let mut t = Tracks::from_recs(recs.clone());
@@ -1171,6 +1173,9 @@ fn body(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u32])
     for (k, against, len, at) in platforms {
         w.u((k - prev) as u64);
         prev = k;
+        // T-4520: a platform on a piece no longer there waits by its node's axis, as a removal leaves an anchor's (its
+        // bundle written as 0 would read back as a slot across the node)
+        let at = at.filter(|a| !matches!(a, PlatformAt::On { piece, .. } if !net.edge_ok(*piece)));
         w.u(against as u64 | (at.is_some() as u64) << 1);
         match at {
             None => {}
@@ -1205,13 +1210,14 @@ fn body(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u32])
         prev_a = a;
         let recs = d.tracks.recs();
         let joined = recs.iter().any(|t| t.join != [Join::Auto; 2] || t.planned);
+        let held = |s: usize| d.tracks.holds(s);
         w.u(d.built as u64 | ((d.off && !d.built) as u64) << 1 | (!d.thru.is_empty() as u64) << 2 | (d.crossover as u64) << 3 | (d.sep as u64) << 4 | (d.kind as u64) << 5 | (joined as u64) << 8);
         let ways = file_tracks(&d.tracks, net.right_hand);
         w.u(recs.len() as u64);
-        for (t, (way, partner)) in recs.iter().zip(ways) {
+        for (s, (t, (way, partner))) in recs.iter().zip(ways).enumerate() {
             w.u(way as u64 | partner.map_or(0, |p| p as u64 + 1) << 5);
             if joined {
-                w.u(t.join[0].code() as u64 | (t.join[1].code() as u64) << 2 | (t.planned as u64) << 4);
+                w.u(t.join[0].code() as u64 | (t.join[1].code() as u64) << 2 | (t.planned as u64) << 4 | (held(s) as u64) << 5);
             }
         }
         pis_out(w, net, &d);
@@ -1285,6 +1291,28 @@ pub fn convert_frame(bytes: &[u8], to: FrameKind) -> Result<Vec<u8>, String> {
         if let Some(d) = net.edge_data(e) {
             let d = EdgeData { pis: d.pis.iter().map(&moved).collect(), thru: d.thru.iter().map(&moved).collect(), ..d };
             out.set_edge(id, Some(d)).map_err(|e| format!("{e:?}"))?;
+        }
+    }
+    // T-4520: an anchor's platforms keep their place along their piece, whose length the new frame changes (its ids are
+    // the same, allocated in order); measured on the shapes, since neither network is derived
+    for n in 0..net.node_count() as u32 {
+        let Some(mut d) = out.station_data(n) else { continue };
+        let mut moved = false;
+        for a in d.at.iter_mut().flatten() {
+            if let PlatformAt::On { piece, mid, .. } = a {
+                if !net.edge_ok(*piece) || !out.edge_ok(*piece) {
+                    continue;
+                }
+                let len = |m: &Network| m.fit_edge(*piece, &m.edge_vertices(*piece)).len;
+                let (was, now) = (len(&net), len(&out));
+                if was > 0.0 {
+                    *mid = (*mid * now / was).clamp(0.0, now);
+                    moved = true;
+                }
+            }
+        }
+        if moved {
+            out.set_station(n, Some(d)).map_err(|e| format!("{e:?}"))?;
         }
     }
     for l in 0..net.line_count() as u32 {
@@ -2228,9 +2256,10 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
             *unknown += 1;
             TrackKind::Regular
         });
-        let (mut read, mut joins, mut planned) = (vec![], vec![], vec![]);
+        let (mut read, mut joins, mut planned, mut held) = (vec![], vec![], vec![], vec![]);
         // body level 4 (T-4031): with the bundle's flag bit 8, each track's joins follow its varint; before, single
-        // track's two were in the flags' bits 8-11. Body level 5 (T-4085): their bit 4, the track still in the blueprint
+        // track's two were in the flags' bits 8-11. Body level 5 (T-4085): their bit 4, the track still in the blueprint;
+        // body level 6 (T-4520): their bit 5, a constructed track held running both ways
         let joined = level >= 4 && fl >> 8 & 1 != 0;
         let built = fl & 1 != 0;
         for _ in 0..r.u()? {
@@ -2240,7 +2269,8 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
             // a planned track on a blueprint bundle is no state the model holds: blueprint as the bundle is, counted unread
             let p = level >= 5 && j >> 4 & 1 != 0;
             planned.push(p && built);
-            if j >> if level >= 5 { 5 } else { 4 } != 0 || p && !built {
+            held.push(level >= 6 && j >> 5 & 1 != 0);
+            if j >> match level { 0..=4 => 4, 5 => 5, _ => 6 } != 0 || p && !built {
                 *unknown += 1;
             }
             if v >> 2 & 3 != 0 {
@@ -2271,9 +2301,17 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
         } else if level >= 4 && fl >> 9 & 7 != 0 {
             *unknown += 1;
         }
-        for ((t, j), &p) in tracks.recs_mut().iter_mut().zip(&joins).zip(&planned) {
+        for (((t, j), &p), &h) in tracks.recs_mut().iter_mut().zip(&joins).zip(&planned).zip(&held) {
             t.join = *j;
             t.planned = p;
+            t.held = h;
+        }
+        // a held track with no planned track beside it (or itself planned) is no state the model holds
+        for s in 0..tracks.n() as usize {
+            if tracks.recs()[s].held && !tracks.holds(s) {
+                *unknown += 1;
+                tracks.recs_mut()[s].held = false;
+            }
         }
         if !tracks.valid() {
             // a join this build cannot hold (left or right on a bundle): kept as the old rule's
@@ -2672,7 +2710,10 @@ mod tests {
         };
         assert_eq!(edit(&joined([0, 3 << 2])), Ok(0), "a double's track loose at its end b");
         assert_eq!(edit(&joined([1, 0])), Ok(1), "a double's track joined left");
-        assert_eq!(edit(&joined([1 << 5, 0])), Ok(1), "a join code past this build's");
+        assert_eq!(edit(&joined([1 << 6, 0])), Ok(1), "a join code past this build's");
+        // T-4520 (body level 6): bit 5, held both ways, only beside a planned track
+        assert_eq!(edit(&joined([1 << 5, 0])), Ok(1), "held with nothing planned beside it");
+        assert_eq!(edit(&joined([1 << 5, 1 << 4])), Ok(0), "held beside a planned track");
         // T-4085 (body level 5): bit 4, a track still in the blueprint, on this constructed bundle
         assert_eq!(edit(&joined([1 << 4, 0])), Ok(0), "a track of a built double still planned");
         // a node with joins of its own: node 0's flags, after its position and level

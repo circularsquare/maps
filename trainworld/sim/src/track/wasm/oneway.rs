@@ -54,7 +54,7 @@ impl TrackApi {
     pub fn set_edges_oneway(&mut self, edges: &[u32], dirs: &[u8]) -> u32 {
         let set: Vec<(u32, u8, u8)> = edges.iter().zip(dirs).map(|(&e, &d)| (e, 0, d)).collect();
         match self.oneway_plan(&set, false).and_then(|p| self.plan_ops(p)) {
-            Ok((ops, _)) => self.run(Op::Batch(ops)),
+            Ok((ops, _)) => self.run_free(Op::Batch(ops), false),
             Err(i) => self.refuse(i),
         }
     }
@@ -63,11 +63,12 @@ impl TrackApi {
     /// to a, 3 both, 0 its default: single track's automatic way, a bundle's by the running side), the way spread
     /// along that track to the nearest branch points as single track's is (`spread_ways`). One undoable edit; lines
     /// are moved or the edit refused as `set_edges_oneway`'s are, and refused (`StationWays`) where a station would
-    /// have two tracks running one way.
+    /// have two tracks running one way. Free, as any way (T-4520): the per-track price (`cost::tracks_share`) puts a
+    /// same-way pair above an A B pair, which is set when track is laid, never charged for a way set on built track.
     pub fn set_tracks_way(&mut self, edges: &[u32], slots: &[u8], ways: &[u8]) -> u32 {
         let set = zip3(edges, slots, ways);
         match self.oneway_plan(&set, true).and_then(|p| self.plan_ops(p)) {
-            Ok((ops, _)) => self.run(Op::Batch(ops)),
+            Ok((ops, _)) => self.run_free(Op::Batch(ops), false),
             Err(i) => self.refuse(i),
         }
     }

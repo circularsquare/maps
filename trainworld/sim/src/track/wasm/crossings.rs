@@ -120,7 +120,8 @@ impl TrackApi {
     /// T-4024: `add_track`'s plan. Each segment is tried alone (its tracks and stations), so one that cannot take a
     /// track is skipped with its reason; the segments that can then go in one edit, with the lines that ran on a
     /// track whose way changed (two-way single track made double) moved or the edit refused naming one, as a way
-    /// change is (`way_lines`).
+    /// change is (`way_lines`). T-4520: on constructed track that track runs both ways until Construct (held), so its
+    /// lines stay where they are, and the refusal is the one the way change would give at Construct.
     pub(super) fn add_track_plan(&mut self, edges: &[u32], side: i32) -> Result<AddPlan, Issue> {
         let segs = self.segments_of(edges);
         let total = segs.len();
@@ -160,6 +161,16 @@ impl TrackApi {
         }
         if done == 0 {
             return Err(why.unwrap_or(Issue::AddTrack { edge: first, why: "NoFit" }));
+        }
+        if ops.iter().any(|o| matches!(o, Op::Edge { data: Some(d), .. } if d.tracks.any_held())) {
+            let after: Vec<Op> = ops
+                .iter()
+                .map(|o| match o {
+                    Op::Edge { id, data: Some(d) } => Op::Edge { id: *id, data: Some(EdgeData { tracks: d.tracks.released(), ..d.clone() }) },
+                    o => o.clone(),
+                })
+                .collect();
+            self.way_lines(after, pieces.clone()).and_then(|p| self.plan_ops(p))?;
         }
         let (ops, _) = self.way_lines(ops, pieces).and_then(|p| self.plan_ops(p))?;
         // `plan_ops` wraps the batch: one op of the tracks, then the lines moved
@@ -229,15 +240,19 @@ impl TrackApi {
             let d = net.edge_data(e).ok_or(Issue::NoSuchEdge { edge: e })?;
             // the segment's left is the piece's left (slot 0) where it runs a to b
             let s = if left != rev { 0 } else { n };
-            let ways = net.slot_ways(e);
+            // a bundle's ways as laid: a track held both ways until Construct by the way it takes then
+            let ways = if n == 1 { net.slot_ways(e) } else { d.tracks.ways(rh) };
             let beside = ways[if s == 0 { 0 } else { n - 1 }];
             let both = WAY_AB | WAY_BA;
             let mut all: Vec<u8> = ways.clone();
+            let mut hold = false;
             let new_way = if beside != both {
                 beside ^ both
             } else if n == 1 {
-                // two-way single track made double: both take the running side's ways
+                // two-way single track made double: both take the running side's ways; on constructed track (T-4520)
+                // the old one runs both ways until Construct builds the new one, so the lines on it keep running
                 all = vec![default_way(2, 1 - s.min(1), rh)];
+                hold = d.built;
                 default_way(2, s.min(1), rh)
             } else {
                 // beside a two-way track, the other way from the first one-way track inward, else two-way too
@@ -249,9 +264,12 @@ impl TrackApi {
             let join = [end(d.a), end(d.b)].map(|loose| if loose { Join::Loose } else { Join::Auto });
             let mut recs: Vec<TrackRec> = d.tracks.recs().iter().map(|r| TrackRec { join: r.join.map(|j| if j.side().is_some() && n == 1 { Join::Auto } else { j }), ..*r }).collect();
             // T-4085: on constructed track it waits in the blueprint for Construct
-            recs.insert(s, TrackRec { key, way: 0, partner: None, join, planned: d.built });
+            recs.insert(s, TrackRec { key, way: 0, partner: None, join, planned: d.built, held: false });
             for (r, &w) in recs.iter_mut().zip(&all) {
                 r.way = w;
+            }
+            if hold {
+                recs[1 - s.min(1)].held = true;
             }
             let tracks = Tracks::from_recs(recs);
             self.tight_for(e, n, kind_min_radius(d.kind))?;

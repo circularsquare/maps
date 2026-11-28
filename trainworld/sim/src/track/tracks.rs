@@ -97,6 +97,10 @@ pub struct TrackRec {
     /// Construct, and no line runs on it until then (`Network::entry_built`). Never set on a blueprint piece, whose
     /// tracks are all blueprint.
     pub planned: bool,
+    /// T-4520: a constructed track that runs both ways until its piece's planned tracks are built, `way` being the way it
+    /// takes then: two-way single track given a second (Add a track), so the lines on it keep running until Construct.
+    /// Read through `Tracks::holds`, which counts it only while a planned track is beside it.
+    pub held: bool,
 }
 
 /// A piece's tracks in slot order.
@@ -119,7 +123,7 @@ impl Tracks {
             _ if odd == 1 && k == 0 => Some(0),
             _ => Some(((k - odd) ^ 1) + odd),
         };
-        Tracks((0..n).map(|k| TrackRec { key: k, way: 0, partner: partner(k), join: [Join::Auto; 2], planned: false }).collect())
+        Tracks((0..n).map(|k| TrackRec { key: k, way: 0, partner: partner(k), join: [Join::Auto; 2], planned: false, held: false }).collect())
     }
 
     /// Each slot's way (`WAY_*`) on a piece of two or more tracks: its record's, else `default_way`'s. Single track's
@@ -206,12 +210,14 @@ impl Tracks {
         }
         if let Some(t) = self.0.get_mut(slot) {
             t.way = if way == 0 { default_way(n, slot, right_hand) } else { way };
+            // T-4520: a way the player sets runs from now
+            t.held = false;
         }
     }
 
     /// Single track running `way` (`TrackRec::way`) with joins `join`.
     pub fn single(way: u8, join: [Join; 2]) -> Tracks {
-        Tracks(vec![TrackRec { key: 0, way, partner: None, join, planned: false }])
+        Tracks(vec![TrackRec { key: 0, way, partner: None, join, planned: false, held: false }])
     }
 
     /// T-4085: whether any track is still in the blueprint (`TrackRec::planned`).
@@ -219,9 +225,24 @@ impl Tracks {
         self.0.iter().any(|t| t.planned)
     }
 
-    /// T-4085: the same tracks with none still in the blueprint (Construct built them).
+    /// T-4085: the same tracks with none still in the blueprint (Construct built them), so none held either.
     pub fn all_built(&self) -> Tracks {
-        Tracks(self.0.iter().map(|t| TrackRec { planned: false, ..*t }).collect())
+        Tracks(self.0.iter().map(|t| TrackRec { planned: false, held: false, ..*t }).collect())
+    }
+
+    /// T-4520: whether the track in `slot` runs both ways until Construct (`TrackRec::held`).
+    pub fn holds(&self, slot: usize) -> bool {
+        self.0.get(slot).is_some_and(|t| t.held && !t.planned) && self.any_planned()
+    }
+
+    /// T-4520: whether any track runs both ways until Construct (`holds`).
+    pub fn any_held(&self) -> bool {
+        (0..self.0.len()).any(|s| self.holds(s))
+    }
+
+    /// T-4520: the same tracks with each held one running its own way now, as Construct leaves them.
+    pub fn released(&self) -> Tracks {
+        Tracks(self.0.iter().map(|t| TrackRec { held: false, ..*t }).collect())
     }
 
     pub fn from_recs(recs: Vec<TrackRec>) -> Tracks {
@@ -307,7 +328,7 @@ impl Tracks {
     /// joins kept, no partner.
     pub fn keep_one(&self, key: u8, way: u8) -> Option<Tracks> {
         let t = self.0.iter().find(|t| t.key == key)?;
-        Some(Tracks(vec![TrackRec { way, partner: None, ..*t }]))
+        Some(Tracks(vec![TrackRec { way, partner: None, held: false, ..*t }]))
     }
 
     /// A piece's tracks the model can hold: 1 to 16, keys under 16 and unique, ways 0 to 3; single track with no
@@ -363,7 +384,7 @@ mod tests {
         d.recs_mut()[1].partner = Some(3);
         assert!(!d.valid(), "a partner names its track back");
         assert!(!Tracks::from_recs(vec![]).valid());
-        assert_eq!(Tracks::new(2).keep_one(1, 2).unwrap().recs()[0], TrackRec { key: 1, way: 2, partner: None, join: [Join::Auto; 2], planned: false });
+        assert_eq!(Tracks::new(2).keep_one(1, 2).unwrap().recs()[0], TrackRec { key: 1, way: 2, partner: None, join: [Join::Auto; 2], planned: false, held: false });
     }
 
     /// T-4033 (01-model "Partner"): the bracket rule pairs A B A B 0-1 and 2-3, A A B B 1-2 and 0-3, A B B A 0-1 and

@@ -203,7 +203,17 @@ impl TrackApi {
         if ops.is_empty() {
             return self.refuse(Issue::NothingToConstruct);
         }
-        self.run_charged(Op::Batch(ops))
+        // T-4520: a track held running both ways takes its own way as its partner is built: the lines on it move as a
+        // way change moves them, or Construct is refused naming one left with no way
+        let net = &self.w.net;
+        let held: Vec<u32> = ops.iter().filter_map(|o| match o { Op::Edge { id, .. } if net.edge_recs[*id as usize].any_held() => Some(*id), _ => None }).collect();
+        if held.is_empty() {
+            return self.run_charged(Op::Batch(ops));
+        }
+        match self.way_lines(ops, held).and_then(|p| self.plan_ops(p)) {
+            Ok((ops, _)) => self.run_charged(Op::Batch(ops)),
+            Err(i) => self.refuse(i),
+        }
     }
 
     /// What a line still needs constructed costs, US$M.

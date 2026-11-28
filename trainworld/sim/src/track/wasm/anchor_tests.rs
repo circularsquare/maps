@@ -260,3 +260,34 @@ fn t4444_capacity_update_is_whole_at_an_anchor() {
         crate::track::capacity::update_is_whole(&mut a.w, &[x], None);
     }
 }
+
+/// T-4520 (the branch review's 11): a network converted to another frame keeps its anchor's platforms under its node:
+/// their middle follows the piece's length in the new frame.
+#[test]
+fn t4520_a_frame_conversion_keeps_an_anchor_in_place() {
+    let Placed { a, .. } = placed();
+    let to = if a.w.net.frame_kind == crate::track::frame::FrameKind::Merc { crate::track::frame::FrameKind::Lcc } else { crate::track::frame::FrameKind::Merc };
+    let mut b = api();
+    assert!(b.load(&crate::track::save::convert_frame(&bytes(&a), to).unwrap()));
+    let m = anchors(&b)[0];
+    let n = &b.w.net;
+    let (e, mid) = n.anchor_of(m).unwrap();
+    let (x, y, _) = crate::track::geom::pos_at(n.edge_pieces(e), mid);
+    let off = (x - n.node_x[m as usize]).hypot(y - n.node_y[m as usize]);
+    assert!(off < 0.05, "the platforms' middle {off} m from the anchor's node ({mid} of {})", n.edge_len[e as usize]);
+}
+
+/// T-4520 (the branch review's 12): no edit leaves an anchor on a removed piece (a removal puts its platforms by its
+/// node's axis first); were one to, its save writes the station waiting by its node as a removal leaves it, not as a
+/// platform across a node it never had, and opens.
+#[test]
+fn t4520_a_platform_on_a_removed_piece_saves_by_its_node() {
+    let Placed { mut a, piece, .. } = placed();
+    a.w.net.set_edge(piece, None).unwrap();
+    let (net, unread) = crate::track::save::decode_read(&bytes(&a)).unwrap();
+    assert_eq!(unread, 0);
+    let m = (0..net.node_count() as u32).find(|&k| net.station_data(k).is_some_and(|d| d.name == "M")).unwrap();
+    assert_eq!(net.station_data(m).unwrap().at, [None; 2], "by its node's axis");
+    let mut b = api();
+    assert!(b.load(&bytes(&a)));
+}

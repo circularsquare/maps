@@ -224,14 +224,21 @@ impl TrackApi {
 
     /// T-3378: an edit that charges nothing for construction (trains it needs still paid), final or undoable:
     /// taking a bus line off BRT, or deleting a bus line, where the lanes another BRT line shared are counted
-    /// on that line again and could move the built value up by a step.
+    /// on that line again and could move the built value up by a step; a way set on built track (T-4520), which
+    /// can move the built value too (`cost::tracks_share`). Undoable, it takes back with the edit before it as
+    /// `run` does (T-4185).
     pub(super) fn run_free(&mut self, op: Op, final_: bool) -> u32 {
         self.pay_owed();
         let fleet = self.fleet;
         let at = self.edit_start();
         let before = self.w.svc.before_edit(&self.w.net, at);
         let cash = self.spendable();
-        let r = self.w.apply_priced(op, cash, final_, &|w| trains_to_buy(w, fleet), Some(&|_: &TrackWorld| 0.0));
+        let free: &dyn Fn(&TrackWorld) -> f64 = &|_| 0.0;
+        let r = if self.join && !final_ {
+            self.w.apply_off_history_priced(op, cash, &|w| trains_to_buy(w, fleet), true, Some(free))
+        } else {
+            self.w.apply_priced(op, cash, final_, &|w| trains_to_buy(w, fleet), Some(free))
+        };
         self.settle(r, Some(&before))
     }
 

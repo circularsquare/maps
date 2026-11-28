@@ -106,7 +106,7 @@ impl Network {
         if self.platform_len(n) == 0 {
             0
         } else if self.by_track(n) {
-            self.station_tracks(n).min(active_node_tracks(self, n))
+            self.platform_tracks_now(n).min(active_node_tracks(self, n))
         } else if self.one_track(n) {
             1
         } else {
