@@ -321,7 +321,7 @@ function buildView() {
       for (const id of l.tasks) counts[DATA.tasks[id].status] += 1;
       l.counts = counts;
       l.open = l.tasks.length;
-      l.status = ['progress', 'you', 'ready', 'after'].find((k) => counts[k]) || (l.done_recent ? 'done' : null);
+      l.status = ['you', 'ready', 'after'].find((k) => counts[k]) || (l.done_recent ? 'done' : null);
     }
   }
   VIEW = order.map((s) => bySlug.get(s));
@@ -577,6 +577,7 @@ function renderGrid() {
   }
   const perCol = {};
   perCol.upnext = upnextTasks(q, update).length;
+  perCol.progress = progressTasks(q, update).length;
   for (const line of VIEW) if (shown.has(line.slug)) { const k = colId(line); perCol[k] = (perCol[k] || 0) + 1; }
   const asks = (DATA.asks || []).filter((a) => !q || `${a.title || ''} ${a.text}`.toLowerCase().includes(q));
   if (asks.length && !update) perCol.you = (perCol.you || 0) + asks.length;
@@ -600,8 +601,8 @@ function renderGrid() {
     grid.append(el('div', { class: 'rowhead' }, area.name, colGrip(0)));
     for (const [i, col] of cols.entries()) {
       const cell = el('div', { class: 'cell', 'data-area': area.slug, 'data-status': col.key }, i + 1 < last ? colGrip(i + 1) : null);
-      if (col.key === 'upnext') {
-        for (const t of upnextTasks(q, update)) if (upnextArea(t) === area.slug) cell.append(taskCard(t));
+      if (col.key === 'upnext' || col.key === 'progress') {
+        for (const t of col.key === 'upnext' ? upnextTasks(q, update) : progressTasks(q, update)) if (upnextArea(t) === area.slug) cell.append(taskCard(t, col.key));
         grid.append(cell);
         continue;
       }
@@ -691,11 +692,17 @@ function upnextTasks(q, update) {
   return (DATA.upnext || []).map((id) => DATA.tasks[id]).filter((t) => t && (!q || taskHits(t, q)) &&
     (!update || (DATA.lines.find((l) => l.slug === t.line) || {}).update === update));
 }
+// "In progress" lists the tasks agents are on, like Up next, in priority then id order.
+function progressTasks(q, update) {
+  return Object.values(DATA.tasks).filter((t) => t.status === 'progress' && (!q || taskHits(t, q)) &&
+    (!update || (DATA.lines.find((l) => l.slug === t.line) || {}).update === update))
+    .sort((a, b) => (PRI_RANK[a.pri] || 9) - (PRI_RANK[b.pri] || 9) || num(a.id) - num(b.id));
+}
 function upnextArea(t) { return (DATA.lines.find((l) => l.slug === t.line) || {}).area || 'ops'; }
-function taskCard(t) {
+function taskCard(t, col) {
   const line = DATA.lines.find((l) => l.slug === t.line);
-  return el('button', { class: 'card task', type: 'button', style: colour('upnext'), 'data-task': t.id, onclick: () => goTask(t.id) },
-    el('div', { class: 'row' }, el('div', { class: 'name' }, t.id), priBadge(t.pri)),
+  return el('button', { class: 'card task', type: 'button', style: colour(col), 'data-task': t.id, onclick: () => goTask(t.id) },
+    el('div', { class: 'row' }, el('div', { class: 'name' }, t.id), col === 'progress' && t.agent ? el('div', { class: 'agent' }, t.agent) : null, priBadge(t.pri)),
     el('div', { class: 'ttl' }, t.text),
     line ? el('div', { class: 'sub' }, line.name) : null);
 }

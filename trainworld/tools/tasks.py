@@ -8,7 +8,7 @@ their ids from it.
 set --orchestrator "<id> (<name>)" / --build 8800=<hash>: the board header (the takeover and snap8800.py call it).
 launch <names...> [--model m] [--what "..."]: puts agents on the board with no task (the orchestrator, when it launches
 one); the reports hook drops them when their report lands, and start on the same name gives them a task.
-start: adds "(taking, <date>, agent <name>)" to each head line and the agent to notes/board-live.json.
+start: refuses a task whose title is over 10 words; else adds "(taking, <date>, agent <name>)" to each head line and the agent to notes/board-live.json.
 done / close: moves the task block to the top of ARCHIVE.md, sets the line's done: in LINES.md when it was the
 line's last open task, drops the agent from board-live.json when it has no other taken task, and marks the task's
 agent reports read (tools/reports.py).
@@ -34,7 +34,13 @@ TAKING = re.compile(r" \(taking, [^,)]*, agent ([^)]+)\)")
 LTAG = re.compile(r"\{L:([^}]*)\}")
 ARCHIVE_ANCHOR = "New entries go at the top, under this line."
 DECISION_WORDS = 50  # a DECISIONS.md entry, counted after its "- " (T-4120)
+TITLE_WORDS = 10  # a task title, without its tags and taking mark; the board lays cards out for it
 FIELD_WORDS = {"Need from Anita": 30, "Context": 60, "Goal": 30}   # CLAUDE.md Tasks rules
+
+
+def plain_title(rest):
+    """A head line's title: the text after the priority without its {tags} and taking mark."""
+    return re.sub(r"\{(?:L|waits|after):[^}]*\}", "", TAKING.sub("", rest)).strip()
 
 
 def read(path):
@@ -174,6 +180,11 @@ def cmd_start(r, a):
             print(f"{tid}: {'not found' if not hits else 'several head lines'}, skipped")
             continue
         l = lines[hits[0]]
+        hm = HEAD.match(l)
+        n_words = len(plain_title(hm.group(3)).split()) if hm else 0
+        if n_words > TITLE_WORDS:
+            print(f"{tid}: title is {n_words} words (at most {TITLE_WORDS}); shorten it first, skipped")
+            continue
         if TAKING.search(l):
             print(f"{tid}: already marked taking, skipped")
             continue
@@ -362,8 +373,8 @@ def cmd_check(r, a):
             plain = plain.replace(tg, "")
         plain = plain.strip()
         words = len(plain.split())
-        if words > 14 or len(plain) > 110:
-            problems.append(f"{where}: old shape or long head line ({words} words); needs head plus Context field")
+        if words > TITLE_WORDS:
+            problems.append(f"{where}: title is {words} words (at most {TITLE_WORDS})")
         elif words < 2:
             problems.append(f"{where}: title under 2 words")
         elif plain.endswith((".", ":")) or ": " in plain:
