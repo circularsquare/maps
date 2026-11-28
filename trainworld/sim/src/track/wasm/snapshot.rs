@@ -337,7 +337,9 @@ impl TrackApi {
     /// backward (round one-way track, T-3094); else empty. T-3474: of the part it runs, for a partly
     /// built line. As `line_path`, the app's entries: "backward" is each piece the other way, on whatever track.
     pub fn line_back_path(&self, id: u32) -> Vec<u32> {
-        let backward = |fwd: &[PathEntry]| fwd.iter().rev().map(|&p| app_entry(p) ^ 1).collect::<Vec<_>>();
+        // (T-3966: the app's entries backward, so a piece the path runs in two parts, as at a station placed on it, is one entry
+        // both ways and the return is not sent as a way of its own)
+        let backward = |fwd: &[PathEntry]| app_path(fwd).into_iter().rev().map(|p| p ^ 1).collect::<Vec<_>>();
         if let Some(l) = self.part_of(id) {
             let back = app_path(&l.runs[1].piece_path(&self.w.net));
             let same = back == backward(&l.runs[0].piece_path(&self.w.net));
