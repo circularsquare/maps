@@ -49,6 +49,10 @@ fn the_whole_run_rebuilds_as_a_viaduct_for_its_full_price() {
     let q = a.rebuild_quote(&edges, &st, 1, 0, 0);
     assert!(q[0] > 0.0 && q[1] as usize == edges.len() && q[2] == 2.0 && q[3] == 0.0, "{q:?} {}", a.issues());
     assert_eq!(q.len(), 5 + edges.len(), "the changed edges follow the (no) refused ones");
+    // T-3060: the preview's looks name every changed edge at the new level, before anything is applied
+    let looks = a.rebuild_quote_looks();
+    assert_eq!(looks.len(), 5 * edges.len(), "{looks:?}");
+    assert!(looks.chunks(5).all(|c| c[3] == 1.0 && c[4] == 1.0 && edges.contains(&(c[0] as u32))), "{looks:?}");
     let (cash, built) = (a.cash(), a.built_cost());
     assert_eq!(a.rebuild_pieces(&edges, &st, 1, 0, 0), 0, "{}", a.issues());
     assert_eq!(a.last_skipped(), 0);

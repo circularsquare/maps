@@ -75,6 +75,8 @@ pub struct TrackApi {
     preview_leg_rows: Vec<f64>,
     /// T-3027: the last route or edge preview's ramps slower than the track's cap (`preview_ramp_labels`).
     preview_ramps: Vec<f64>,
+    /// T-3060: the last `rebuild_quote`'s changed edges as they would look (`rebuild_quote_looks`).
+    rebuild_looks: Vec<f64>,
     /// T-3092: how many junctions of the last route asked about fell back to flat for want of room.
     flyover_fell_back: u32,
     /// T-656: the last route's alignment once bridged over water (what is built and drawn), else
@@ -462,6 +464,7 @@ impl TrackApi {
             route_legs: vec![],
             preview_leg_rows: vec![],
             preview_ramps: vec![],
+            rebuild_looks: vec![],
             flyover_fell_back: 0,
             route_bridged: vec![],
             bridge_refused: false,

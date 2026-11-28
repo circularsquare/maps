@@ -644,14 +644,18 @@ export function buildingQuoteAnswer(id: number | null, corners: number[]): Float
 }
 
 /** T-3321: the "rebuildQuote" query's answer: the quote's length, `TrackApi::rebuild_quote`'s quote, then the
- * kinds of why pieces are refused as character codes, joined by newlines. */
+ * kinds of why pieces are refused as character codes, joined by newlines, then (T-3060) how the changed edges would look
+ * (`rebuild_quote_looks`) and its length as the last number. */
 export function rebuildQuoteAnswer(edges: number[], stations: number[], level: number | null, kind: number, tracks: number): Float64Array {
   const q = api!.rebuild_quote(new Uint32Array(edges), new Uint32Array(stations), level ?? 99, kind, tracks);
   const kinds = api!.issue_kinds();
-  const out = new Float64Array(1 + q.length + kinds.length);
+  const looks = api!.rebuild_quote_looks();
+  const out = new Float64Array(1 + q.length + kinds.length + looks.length + 1);
   out[0] = q.length;
   out.set(q, 1);
   for (let i = 0; i < kinds.length; i++) out[1 + q.length + i] = kinds.charCodeAt(i);
+  out.set(looks, 1 + q.length + kinds.length);
+  out[out.length - 1] = looks.length;
   return out;
 }
 

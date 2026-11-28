@@ -4,15 +4,16 @@
 // charges the full price of what changed (nothing for double track made single, T-3321). The pieces it would refuse are named in the quote and drawn in red
 // on the map (map/blueprintBox.ts) before anything is spent. Main thread only, not saved.
 
-import { computed, effect, signal } from "@preact/signals";
+import { computed, effect, signal, untracked } from "@preact/signals";
 import { queryClock } from "../workers/clockClient";
 import { distance, levelLabel, money } from "./format";
 import { bpPicked, pickedState } from "./blueprintPick";
 import { heightRunLength, noteHeight } from "./deleteHint";
 import type { Level } from "./types";
-import { ask } from "./ui";
 import { edit, say, world } from "./world";
-import { ahead } from "./pending";
+import { ahead, setPreview } from "./pending";
+import type { EdgeLook } from "../workers/protocol";
+import { ask, tool } from "./ui";
 import { describeIssues } from "./issues";
 import { t, tList } from "../i18n";
 
@@ -39,6 +40,8 @@ export interface RebuildQuote {
   /** T-3241: track outside the pick that the ramps of the stations at its ends take: the edge, the node the
    * change starts at, and how far along the edge it reaches, m */
   beyond: { edge: number; from: number; m: number }[];
+  /** T-3060: how the changed edges look once rebuilt, for the preview on the map */
+  looks: Map<number, EdgeLook>;
   /** T-4181: the world version and the pick and choices it was worked out for */
   v: number;
   for: string;
@@ -64,8 +67,9 @@ export async function fetchRebuildQuote(p: RebuildTarget, c: RebuildChoice): Pro
   const answer = await queryClock({ what: "rebuildQuote", ...op });
   if (!answer) return null;
   // the quote, then why pieces are refused (clock.worker.ts `rebuildQuoteAnswer`)
-  const d = answer.subarray(1, 1 + answer[0]);
-  const kinds = String.fromCharCode(...answer.subarray(1 + answer[0])).split("\n").filter((k) => k.startsWith("NoSingle:"));
+  const d = answer.subarray(1, 1 + answer[0]), nLooks = answer[answer.length - 1], looksAt = answer.length - 1 - nLooks;
+  const kinds = String.fromCharCode(...answer.subarray(1 + answer[0], looksAt)).split("\n").filter((k) => k.startsWith("NoSingle:"));
+  const looks = looksOf(answer.subarray(looksAt, looksAt + nLooks));
   const refused = d[3], red = d[4], end = 5 + refused + d[1];
   const beyond: RebuildQuote["beyond"] = [];
   for (let k = end; k + 2 < d.length; k += 3) beyond.push({ edge: d[k], from: d[k + 1], m: d[k + 2] });
@@ -77,9 +81,22 @@ export async function fetchRebuildQuote(p: RebuildTarget, c: RebuildChoice): Pro
     why: describeIssues(kinds),
     red: Array.from(d.subarray(5, 5 + red), Number),
     beyond,
+    looks,
     v,
     for: JSON.stringify(op),
   };
+}
+
+/** The edge looks of `rebuild_quote_looks`: id, track type, track count, lowest and highest level each. A level is drawn only
+ * where the edge stays on one (a ramp's slope has no look of its own, as an applied edit's word, workers/clockWordPieces.ts). */
+function looksOf(d: ArrayLike<number>): Map<number, EdgeLook> {
+  const out = new Map<number, EdgeLook>();
+  for (let k = 0; k + 4 < d.length; k += 5) {
+    const look: EdgeLook = { kind: d[k + 1] as EdgeLook["kind"], tracks: d[k + 2] === 1 ? 1 : 2 };
+    if (d[k + 3] === d[k + 4]) look.level = [d[k + 3], d[k + 4]];
+    out.set(d[k], look);
+  }
+  return out;
 }
 
 const barChoice = (): RebuildChoice => ({ level: rebuildLevel.peek(), kind: rebuildKind.peek(), tracks: rebuildTracks.peek() });
@@ -107,6 +124,13 @@ effect(() => {
   void fetchRebuildQuote(p, { level, kind, tracks }).then((q) => {
     if (mine === seq && q) rebuildQuote.value = q;
   });
+});
+
+// T-3060: the pick drawn as it would be rebuilt, while the choices are made; gone with the quote, a pick left, or the tool
+effect(() => {
+  const q = rebuildQuote.value;
+  const looks = q && tool.value === "blueprint" ? q.looks : null;
+  untracked(() => setPreview(looks));
 });
 
 /** What the pick would become, in words: "level +1 and high-speed track". */

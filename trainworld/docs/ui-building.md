@@ -984,7 +984,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   change."), or that none could. The phone bar's one button's hover is the level's name ("Viaduct"),
   or "Level of the selected track: mixed".
 - **Rebuild** [T-3059; `game/rebuild.ts`, `TrackApi::rebuild_quote` and `rebuild_pieces` in
-  `sim/src/track/wasm/rebuild.rs`; the preview of the new shape is T-3060; one piece clicked too, T-3408, T-3746]: a pick of built track and
+  `sim/src/track/wasm/rebuild.rs`; one piece clicked too, T-3408, T-3746]: a pick of built track and
   stations has the same level buttons and Regular / High speed as a blueprint pick, plus **Tram** (T-3088, the
   track tool's word), but they only choose (the chosen ones are solid; nothing is chosen at first), and a
   **Rebuild** button (wrench icon and word) spends: it is greyed until a choice is made. The track and the
@@ -999,7 +999,9 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   track model refuses (no room to ramp to unpicked track or beyond a station, a crossing, a curve too tight for
   trains, track under a train line that would then run on tram track, one side of a station only) is **refused**: the quote names it, the map outlines it in red over the pick's band,
   and the hover and the question count it ("3 of 12 pieces can't change"); it stays as it was, and the rest
-  ramps to it (T-3087). When nothing can change, Rebuild asks nothing and says why (the track model's refusal, such
+  ramps to it (T-3087). While choices stand, the changed pieces are drawn on the map at their new track type, count
+  and level (T-3060; `TrackApi::rebuild_quote_looks`, `game/pending.ts` `setPreview`): a piece that would end on a ramp keeps its
+  look until rebuilt, and stations are not redrawn. When nothing can change, Rebuild asks nothing and says why (the track model's refusal, such
   as "Trains can't run on tram track."). The price is the full price of the changed track, and of the
   stations whose level or type changed (picked or not), built new at the new settings, with nothing back for what was there
   (Anita, 2026-11-10: "full new price, that feels more fair"); trains the longer round trips need are bought as
