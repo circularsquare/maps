@@ -298,9 +298,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4655 [P2] {L:world-tooling} A rebuild queue for spare cores
   - Context: You, 11-28: "do we have a general like 'rebuild queue' that we can draw from if we have lots of free compute? lets build that. i think we probably have lots of stuff that could potentiall go into it." Today rebuilds wait as {after:next world rebuild} tags on about 10 tasks and in T-3245.
   - Goal: One queue of ready rebuild jobs that runs the top one whenever the core ledger has room, yields to claims, and shows on the board.
-- T-4660 [P2] {L:track-rework} Lane table write out of bounds on your Asia save
-  - Context: speed3966b on tw/track, 11-28: loading your Asia save, no edit, throws "offset is out of bounds" in putSlots (trainSlots.ts) 9 times; with ?patch=check "T-4274 check: ... lane (208 slots, keys 0 2 4 6)". NYC clean. Not known whether master has it too.
-  - Goal: Cause found and fixed on whichever branch has it, with the Asia save loading clean.
 - T-4424 [P2] {L:checks} Second Claude account
   - Context: You, 11-27: "i think i'll get a second claude subscription." Set up 11-27: the claude2 command, the .claude-2 folder, shared maps memory, tools look in both folders, next_orchestrator.py --account 2. Logged in 11-27; sessions on the two accounts do not see each other (no messages between them). Left: memory check from a claude2 session.
   - Goal: A claude2 session in maps uses the shared memory and your global CLAUDE.md.
@@ -604,7 +601,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: T-4518 made level, track type, single/double and rebuild take a part of a piece between stations (cut out in the same edit), but the app still picks whole pieces, so nothing sends a part yet.
   - Goal: A click on track with stations on it picks and outlines only the part under the pointer; the bar's edits and quote change that part, one undo.
   - Other: About 1.5-2.5 h, with the station tool switch (T-4037). Design: notes/T-4608.md (on tw/track); notes/T-4518.md "Left"
-- T-3961 [P2] {L:track-rework} {after:T-4037} Old station nodes merged into anchors
+- T-3961 [P2] {L:track-rework} {after:T-4037} Old station nodes merged into anchors (taking, 2026-11-28, agent merge3961)
   - Context: Stage 4b. Under your (b) the converter renumbers line paths into parts, exactly; lengths merge within 1 mm (to the bit merged 22 of 4,581 reference stations, within 1 mm 2,790). Every field keyed by an old station node moves with it: fare zones, BRT, links, separated pairs, kept bus stops' connections, lines' stops and picks.
   - Goal: Old saves' station nodes become stations on anchors, figures equal to before within the tolerance.
   - Other: About 2-3 h. notes/T-3961.md (on tw/track); notes/T-3444-design/07-saves.md step 6
@@ -624,8 +621,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The starts rebuilt with stations as records, keeping today's stations.
   - Goal: Every start loads settled; rides within 2% of today's.
   - Other: Then T-3958 ships them. Files: realsave.rs, realshared.py. 1-2 h. stage 4f
-- T-3966 [P2] {L:track-rework} Drawn network rebuilt per bundle
-  - Context: 11-28: a station on built track redraws no other line, and re-timed lines, one-way chevrons and repeat marks reuse the last build (NYC station 147 to 115 ms). Left: time the 2,647-station save (was 70-86 ms) and trim the remaining whole-network passes if still over.
+- T-3966 [P2] {L:track-rework} Drawn network rebuilt per bundle (taking, 2026-11-28, agent chunk3966)
+  - Context: 11-28: a changed line already redraws only its changed stretch (strokes, samples, speeds, bands copied entry by entry). A station on a 3-line piece of the 2,647-station save costs about 50 ms of whole-network passes either way (edges loop, track walk, node slots, line counts, bands). Left: trim those.
   - Goal: A station on built track no slower than master's for the same click, on real NYC and the 2,647-station save; ?patch=check clean.
   - Other: Closes T-2767 and T-2701. notes/T-3966.md
 - T-4519 [P2] {L:track-rework} {after:T-3967} Crash round before release 1

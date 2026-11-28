@@ -1,14 +1,14 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session 28f9b56b-67ef-48f9-aae2-b6b560f2524f, name maps-56, account 2 (claude2), since 2026-11-28 18:51 UTC
-Updated: 2026-11-28 22:00 UTC. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status`;
+Updated: 2026-11-28 22:24 UTC. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status`;
 diary notes/handoff-log.md. Her time UTC-5 (write dates to her in her time). Core cap 10 since 11-28 16:32 her time, "for a few hours" (was 14); ask her before raising it back.
 
 Her messenger: maps-a2 (remote control, no Code Mode, 11-28 16:05 UTC). Answer its "From Anita:" messages by SendMessage to it (docs/orchestrator.md "Her messenger").
 
 ## Next
 0. Before the next publish: redo shift8's shonei-server save check for save level 44 (notes/T-4550-savecheck.patch), deploy with the publish. perf_bench NYC cpu.load +16% vs v0.4.7 (notes/T-4603.md): a trade-off for her at release if it holds.
-1. Track rework first (her 11-28), two chains side by side, 2-3 track agents. Running on tw/track: pick4608b (T-4608), merge3961 (T-3961, saves review before landing), chunk3966 (T-3966 per-piece line rebuild; big-save timing), lanes4660 (T-4660 lane table bug on her Asia save; check master too). Then T-4043, T-3965, T-4644, T-4030 closes with T-4037 after T-4608; T-4026 left at the merge (server deploy on her yes). tw/track needs a sync-track (120 master commits, conflicts): an agent, once pick4608b and merge3961 land. Edit-speed tasks on track or drawing wait for T-4521.
+1. Track rework first (her 11-28), two chains side by side, 2-3 track agents. Running on tw/track: pick4608b (T-4608), merge3961 (T-3961, saves review before landing), probe3966 (times master vs track for T-3966's goal; closes it if track is no slower). Then T-4043, T-3965, T-4644, T-4030 closes with T-4037 after T-4608; T-4026 left at the merge (server deploy on her yes). tw/track needs a sync-track (120+ master commits, conflicts): an agent, once pick4608b and merge3961 land. Edit-speed tasks on track or drawing wait for T-4521. Launch agents with `tasks.py launch <name> --task <id>` (T-4661) so the board stays right.
 2. Rebuild queue (T-4655): runner in this session's background (`rebuildq.py run`; restart it in a new session). One job at a time, 4 cores, day ok (her 11-28). Holds: the airport refresh, T-3501/T-4020 airports, Istanbul/China/Spain staff (T-4659), census rebuilds UZ, IQ, KW, QA, MA (T-4647, T-4656); t1933-us waits for the next US rebuild. Check each finished city and close T-3501, T-4020, T-4647 after.
 3. Country batch 3 (TJ, KG, TM, MN, notes/country-plan-2026-11-28.md) may start now that T-4656 is done; Kyrgyzstan gets a census check first. Night only.
 4. Code health (docs/code-health.md, next run about 12-12): follow-ups T-4651 (after batch 3), T-4652 (after T-4521), T-4649, T-4653. T-4650 done.
@@ -43,6 +43,8 @@ Her messenger: maps-a2 (remote control, no Code Mode, 11-28 16:05 UTC). Answer i
   kinda just flavor." (DECISIONS T-4097.) Asia: station adds 1-3 s, removal about 4 s.
 
 ## Only a person knows
+- trainworld/app/src/game/market-rows.json is the rebuild queue's t1988-air output, uncommitted: commit it once t1988-after passes (rebuildq.py status).
+- The rebuild queue runner runs in maps-56's background; if `rebuildq.py status` says the runner isn't running, start `rebuildq.py run` (detached, short timeout).
 - Undoing a redrawn country, if she finds one wrong: notes/T-4364.md "The job" (restore.py T4364<cc> pre).
 - Uncommitted, not ours (an 11-23 checks reorganisation): SPEC.md "What is covered", docs/code-tour.md,
   docs/interface.md, checks/old moves, checks/INDEX.md, tools/checks_index.py. Landings touching them: patch dance
