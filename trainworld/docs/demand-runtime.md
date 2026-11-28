@@ -109,13 +109,17 @@ solved with no station in it.
   opens bare in the auxiliary worker first, from the same download and ahead of its open in every
   worker there (T-4051, `bareFirst`), so the solve covering it finds its figures and runs as any
   edit's solve, not round by round with a barrier (`newZones`: 3.5x the wait on a big game); never a
-  loading save's zones, which open ahead of its network and are solved with the barrier anyway (T-4433). The
-  auxiliary worker keeps its bare copy (WASM memory never shrinks). A zone whose bubbles are drawn (in view, or
-  beside it) that a station reaches and the shown solve does not cover keeps a bare copy there for them until a
-  shown solve covers it: one closed since (`bareKept`, its figures still shown) opens bare again, from that same
-  download, or from a download of its own when it comes into view later (T-4501, `bubblesBare`,
+  loading save's zones, which open ahead of its network and are solved with the barrier anyway (T-4433). A zone whose
+  bubbles are drawn (in view, or beside it) that a station reaches and whose figures shown are no solve's covering it
+  (the solve shown's, its cluster's final, the focus pool's: `solvedShown`) keeps a bare copy there for them until
+  they are: one closed since (`bareKept`, its figures still shown) opens bare again, from that same download, from a
+  download of its own when it comes into view later, or at a final that leaves it out (T-4501, `bubblesBare`,
   `?perfOff=bubblesBare` off). Without it those bubbles waited for that solve, which after an edit cut short by the
-  next (T-3925) is its final.
+  next (T-3925) is its final. Its trips with other places come from the last answer meanwhile (`lastLegs`, none for
+  a zone not asked about before): the solving workers' would wait behind their pass, for the network before the line.
+  A bare copy beside an open in every worker (T-4051's, T-4501's) closes once a solve's figures show (at the next
+  sweep or final), or as a spare zone's (60 s after its bubbles leave the map, at most 2 kept); one that fails to
+  download or open is dropped alone, the zone staying open in every worker, and asked for again 10, 30, 60 s later.
   Memory and timings of a pan with bare zones: notes/demand-measurements.md.
 - **Zones track crosses** (T-1047, `openCrossed`): a zone built track crosses (game/trackZones.ts)
   that no station reaches opens bare too, outside a load's card and only while no other bare
