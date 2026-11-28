@@ -14,7 +14,7 @@ import { setHintShower } from "../game/deleteHint";
 import { moneyState } from "../game/money";
 import { touchInput } from "../map/touch";
 import { TOOLS } from "./toolKeys";
-import { ask, selection, tab } from "../game/ui";
+import { ask, selection, showCountries, tab } from "../game/ui";
 import type { ComponentChildren } from "preact";
 import { t, tRich } from "../i18n";
 import { gameStamp } from "../workers/clockClient";
@@ -30,15 +30,26 @@ export function openAchievements() {
   selection.value = { kind: "achievements" };
 }
 
+/** T-4631: the network diagram's button, then the toggle between the cities and countries lists. */
+function LeftButtons() {
+  const on = showCountries.value, tip = t("cities.showCountries");
+  return (
+    <span class="ach-left">
+      <DiagramButton />
+      <button type="button" class={"btn icon" + (on ? " on" : "")} data-tip={tip} aria-label={tip} aria-pressed={on} onClick={() => (showCountries.value = !on)}><Icon.flag /></button>
+    </span>
+  );
+}
+
 export function AchievementsButton() {
   const m = moneyState.value;
   const sandbox = !m || m.mode === "sandbox";
   const on = selection.value?.kind === "achievements";
   // T-2161: the network diagram's button at the row's left, in every mode (Anita, 2026-11-03)
-  if (sandbox && accountState.value !== "on") return <div class="ach-head"><DiagramButton /></div>;
+  if (sandbox && accountState.value !== "on") return <div class="ach-head"><LeftButtons /></div>;
   return (
     <div class="ach-head">
-      <DiagramButton />
+      <LeftButtons />
       <LeaderboardButton />
       {!sandbox && <button class={"btn text ach-open" + (on ? " on" : "")} data-tip={t("achievements.title")} aria-label={t("achievements.title")} aria-pressed={on}
         onClick={() => (on ? (selection.value = null) : openAchievements())}>

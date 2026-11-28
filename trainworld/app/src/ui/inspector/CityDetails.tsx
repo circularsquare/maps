@@ -31,10 +31,10 @@ import { pct1, pctWhole } from "./tripText";
 const TOP = 5;
 
 /** Each line stopping in the city, with the indices of its stops there. */
-function cityScope(id: CityId, stations: Map<string, StationInput>, lines: readonly LineInput[]): { line: LineInput; at: number[] }[] {
+function cityScope(ids: ReadonlySet<CityId>, stations: Map<string, StationInput>, lines: readonly LineInput[]): { line: LineInput; at: number[] }[] {
   const out: { line: LineInput; at: number[] }[] = [];
   for (const l of lines) {
-    const at = l.stops.flatMap((s, k) => { const st = stations.get(s); return st && stationZone(st) === id ? [k] : []; });
+    const at = l.stops.flatMap((s, k) => { const st = stations.get(s); return st && ids.has(stationZone(st)!) ? [k] : []; });
     if (at.length) out.push({ line: l, at });
   }
   return out;
@@ -51,7 +51,7 @@ export function CityFigures({ city, built }: { city: City; built: boolean }) {
   // T-1892: the same counts as the Cities tab's hover and Trips column, and the lines that stop here
   const w = world.value;
   const stations = builtCities().get(city.id) ?? 0;
-  const lines = w ? cityScope(city.id, stationsById(w), listedLines(w)).length : 0;
+  const lines = w ? cityScope(new Set([city.id]), stationsById(w), listedLines(w)).length : 0;
   return (
     <>
     <ul class="rows">
@@ -96,12 +96,15 @@ export function CityFigures({ city, built }: { city: City; built: boolean }) {
   );
 }
 
-export function CityNetwork({ city }: { city: City }) {
+export const CityNetwork = ({ city }: { city: City }) => <PlacesNetwork ids={new Set([city.id])} name={city.name} />;
+
+/** T-4631: a city's, or a country's, boardings by purpose and its top lines and stations. */
+export function PlacesNetwork({ ids, name }: { ids: ReadonlySet<CityId>; name: string }) {
   useToday();
   const w = world.value;
   if (!w) return null;
   const byId = stationsById(w);
-  const scope = cityScope(city.id, byId, listedLines(w));
+  const scope = cityScope(ids, byId, listedLines(w));
   if (!scope.length) return null;
   const t = today.value, known = t.size > 0;
   const lineRows = scope
@@ -115,7 +118,7 @@ export function CityNetwork({ city }: { city: City }) {
   const seen = new Set<string>();
   const stationRows: { lead: StationInput; n: number }[] = [];
   for (const s of w.save.stations) {
-    if (!s.built || seen.has(s.id) || stationZone(s) !== city.id) continue;
+    if (!s.built || seen.has(s.id) || !ids.has(stationZone(s)!)) continue;
     const members = membersOf(cx, s.id);
     let lead = s, n = 0;
     for (const id of members) {
@@ -135,7 +138,7 @@ export function CityNetwork({ city }: { city: City }) {
         <>
           <div class="h">{tr("cityDetails.byPurpose")}</div>
           <ul class="rows">
-            <PurposeSplit scope={purposeScope} unit={tr("cityDetails.boardingsIn", { city: city.name })} />
+            <PurposeSplit scope={purposeScope} unit={tr("cityDetails.boardingsIn", { city: name })} />
           </ul>
         </>
       )}
@@ -145,7 +148,7 @@ export function CityNetwork({ city }: { city: City }) {
           <li onClick={() => (selection.value = { kind: "line", line: line.id })}>
             <Chip line={line} />
             <span class="grow">{line.name}</span>
-            <span class="val" data-tip={known ? tr("cityDetails.lineBoardings", { count: count(n), line: line.name, city: city.name }) : undefined}>{known ? count(n) : ""}</span>
+            <span class="val" data-tip={known ? tr("cityDetails.lineBoardings", { count: count(n), line: line.name, city: name }) : undefined}>{known ? count(n) : ""}</span>
           </li>
         ))}
       </ul>

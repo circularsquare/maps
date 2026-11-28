@@ -492,6 +492,8 @@
   "cities.allLower": "The all-cities row's name in the middle of a sentence, in cities.profitTip.",
   "cities.where": "A phrase after \"Trips per day\" and \"train trips per day\" in hovers. city: a city name; dayed: true when a day type is chosen; day: a phrase such as \"on weekdays\".",
   "cities.whereAll": "The same phrase for the All cities row. dayed: true when a day type is chosen; day: a phrase such as \"on weekdays\".",
+  "cities.allCountries": "Name of the first row of the Cities tab when it lists countries; it sums every country below.",
+  "cities.showCountries": "Toggle at the top left of the Cities tab: list countries in place of cities. Label starts with a verb.",
   "cities.allTip": "Hover of the All cities name. The first line is a title. name: \"All cities\"; cities and stations: counts, e.g. 3 and 41.",
   "cities.rowTip": "Hover of a city's name in the Cities tab. The first line is a title. name: a city name; stations: count, e.g. 12.",
   "cities.tripsTip": "Hover of the trips figure in the Cities tab. count: e.g. \"1.2M\"; where: a cities.where or cities.whereAll phrase, e.g. \"in Osaka on weekdays\".",

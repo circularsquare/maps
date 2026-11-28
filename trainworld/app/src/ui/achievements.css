@@ -16,7 +16,8 @@
 .ach-head .btn.lb-open { width: 24px; height: 24px; border: 1px solid var(--rule); color: var(--accent); }
 .ach-head .btn.lb-open:hover { color: var(--accent); background: var(--tint); }
 /* T-2161: the network diagram's button at the row's left */
-.ach-head .map-diagram { margin-right: auto; width: 24px; height: 24px; }
+.ach-head .ach-left { margin-right: auto; display: flex; gap: 4px; }
+.ach-head .ach-left .btn { width: 24px; height: 24px; }
 .ach-mark { display: inline-flex; color: var(--accent); flex: none; }
 .title .ach-mark svg { width: 20px; height: 20px; }
 

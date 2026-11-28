@@ -4,7 +4,7 @@
 
 import { signal } from "@preact/signals";
 import { cityDemandViews, type DemandView } from "./demand";
-import { hashView, type CityId } from "./cities";
+import { hashView, zoneCountry, type CityId } from "./cities";
 import { stationZone } from "./listScope";
 import { busStopsById, world } from "./world";
 import type { ModeSplit, WorldView } from "./types";
@@ -75,6 +75,18 @@ export function builtCitiesOf(w: WorldView | null | undefined): Map<CityId, numb
 }
 
 export const builtCities = () => builtCitiesOf(world.value);
+
+/** T-4631: the built cities by country (ISO code), in a place with no country left out. */
+export function builtCountries(): Map<string, CityId[]> {
+  const out = new Map<string, CityId[]>();
+  for (const id of builtCities().keys()) {
+    const cc = zoneCountry(id);
+    if (!cc) continue;
+    const list = out.get(cc);
+    if (list) list.push(id); else out.set(cc, [id]);
+  }
+  return out;
+}
 
 /** The world's figures for the top bar: the sums over `builtCities()` with the day's demand views
  * (`citySplit` their own split), the world's split from them, and the counts the name's hover gives. */

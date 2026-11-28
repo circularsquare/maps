@@ -434,6 +434,8 @@ export type Selection =
   | { kind: "city"; city: string }
   /** T-2395: the all cities view, the Cities tab's first row */
   | { kind: "world" }
+  /** T-4631: a country's view, opened from the Cities tab's countries list; ISO 3166 alpha-2 */
+  | { kind: "country"; country: string }
   /** T-2124: the achievements, opened from the Cities tab */
   | { kind: "achievements" }
   /** the trip explorer (T-195): where a trip starts and ends, world metres; `to` null until the

@@ -482,6 +482,8 @@
   "cities.pointsPastAll": "{points} points in all cities",
   "cities.starTip": "Star earned on {when}, once the transit share in {city} reached {share}%",
   "cities.all": "All cities",
+  "cities.allCountries": "All countries",
+  "cities.showCountries": "Show countries",
   "cities.allLower": "all cities",
   "cities.where": "{dayed, select, true {in {city} {day}} other {in {city}}}",
   "cities.whereAll": "{dayed, select, true {in all cities {day}} other {in all cities}}",
