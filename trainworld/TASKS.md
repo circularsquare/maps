@@ -349,10 +349,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4070 [P2] {L:station-placement} {after:T-4037} Ctrl click draws a station box without snapping
   - Context: Your scratch pad, 11-23: "some people also dislike the snapping when drawing station boxes, we can also ctrl click to override here." Same gesture as T-4069; the track rework's station tool (T-4037 g3/g4) is changing placement now, so after that lands.
   - Goal: Ctrl+click draws the station box where the pointer is, no snapping.
-- T-4083 [P2] {L:buses} Manual connections between bus stops and stations
-  - Context: Your scratch pad, 11-23: "allow making manual connections between bus stops and other stations." Split from T-4079. A bus stop gets a new id whenever an edit places the stops again, so a connection needs a stop that keeps its identity across edits and saves; T-4080 (naming bus stops) needs the same, so one design.
-  - Goal: A player connects a bus stop to a station or stop up to 1 km away; riders change on foot as within a complex; it survives edits and a save.
-  - Other: notes/T-4079.md
 - T-4232 [P3] {L:buses} Riders who wanted a bus counted twice in the hover
   - Context: From T-4052 (11-24): the line hover's "riders who wanted a bus" is carried plus left behind, so a rider who boards a later bus counts twice (rail too). Fix: count everyone who came to the stops; shifts the issues row's 3% threshold a little.
   - Goal: The hover's share left behind counts each rider once.
@@ -582,6 +578,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: From T-4038: a single joined to a double whose tracks run ways of their own still takes its way from the running side (`join_away`, `join_for`), not from the joined track. Only meets a flip whose segment ends at a junction with a joined single. Reach: few players until they flip tracks.
   - Goal: The single reads the joined track's real way, with `way_lines` checking lines in the same edit.
   - Other: notes/T-4038.md
+- T-4663 [P2] {L:track-rework} Raised part past a station keeps no ramp
+  - Context: From T-4608's game run on tw/track: Level +2 on the part between two stations raised the track past the second station to the piece's free end, with no ramp there; the other end kept its ramp. The app sent one part, so it is the sim's level rule (T-4518).
+  - Goal: Changing a part's level changes only that part, with a ramp at each end.
+  - Other: notes/T-4608.md (on tw/track)
 - T-4037 [P2] {L:track-rework} Stations placed without splitting track
   - Context: On tw/track the station tool places anchors (STATION_KIND 2, g3c and g3d), ribbons stop at an anchor (g4) and the sim deletes parts (T-4627), all 11-28. Closes after T-4608. Design: notes/T-4037-design.md.
   - Goal: The station tool places stations without cutting track on single, double and 4 tracks; figures equal to a split on the reference saves; undo exact.
@@ -597,10 +597,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-4568 [P3] {L:timetables} Headways from train count disagree between periods
   - Context: A French player, 11-27 (g183): on some lines the headway worked out from the train count differs between periods; "did not do this before". One report, maybe T-4238.
   - Other: notes/requests-sort-2026-11-28.md
-- T-4608 [P2] {L:track-rework} {after:T-4627} Click picks the part between stations (taking, 2026-11-28, agent pick4608b)
-  - Context: T-4518 made level, track type, single/double and rebuild take a part of a piece between stations (cut out in the same edit), but the app still picks whole pieces, so nothing sends a part yet.
-  - Goal: A click on track with stations on it picks and outlines only the part under the pointer; the bar's edits and quote change that part, one undo.
-  - Other: About 1.5-2.5 h, with the station tool switch (T-4037). Design: notes/T-4608.md (on tw/track); notes/T-4518.md "Left"
 - T-3961 [P2] {L:track-rework} {after:T-4037} Old station nodes merged into anchors (taking, 2026-11-28, agent merge3961)
   - Context: Stage 4b. Under your (b) the converter renumbers line paths into parts, exactly; lengths merge within 1 mm (to the bit merged 22 of 4,581 reference stations, within 1 mm 2,790). Every field keyed by an old station node moves with it: fare zones, BRT, links, separated pairs, kept bus stops' connections, lines' stops and picks.
   - Goal: Old saves' station nodes become stations on anchors, figures equal to before within the tolerance.
@@ -621,10 +617,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The starts rebuilt with stations as records, keeping today's stations.
   - Goal: Every start loads settled; rides within 2% of today's.
   - Other: Then T-3958 ships them. Files: realsave.rs, realshared.py. 1-2 h. stage 4f
-- T-3966 [P2] {L:track-rework} Drawn network rebuilt per bundle (taking, 2026-11-28, agent chunk3966)
-  - Context: 11-28: a changed line already redraws only its changed stretch (strokes, samples, speeds, bands copied entry by entry). A station on a 3-line piece of the 2,647-station save costs about 50 ms of whole-network passes either way (edges loop, track walk, node slots, line counts, bands). Left: trim those.
-  - Goal: A station on built track no slower than master's for the same click, on real NYC and the 2,647-station save; ?patch=check clean.
-  - Other: Closes T-2767 and T-2701. notes/T-3966.md
 - T-4519 [P2] {L:track-rework} {after:T-3967} Crash round before release 1
   - Context: You, 11-27: "we'll have to be careful with edit speed and crashes ... we can do that all at once closer to release". The edit fuzzer (T-4116's edit_fuzz) on Amsterdam test, Vienna, real NYC, North America 383 and your Asia save; your own saves played; a Gemini adversarial read of the branch. T-4116's panic first.
   - Goal: Every panic, refused reload or broken invariant found has a test and a fix; the fuzzer runs clean on all five saves.
@@ -645,6 +637,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The hidden twin line goes; a line runs equal shares of its trains on each track it uses; panels read one line.
   - Goal: The t3333 save gives the same trains and rides.
   - Other: Side by side with 6a and 6b. Closes T-3335. Files: twin.rs, service.rs, world.rs twin_ops, the line panel. 3-5 h. stage 6c. Nudges and retime's plan memo by pattern: notes/T-3444-design/10-build-plan.md "What later master changes mean"
+- T-4662 [P2] {L:passing-tracks} Halve the single track margin to 120 s (taking, 2026-11-28, agent margin4662)
+  - Context: You, 11-28: players on Discord find the gap on two-way single track too long, and track rework may make it more confusing; "if its easy to keep this gap, we can maybe reduce it by approximately half". It is run time + 240 s today (T-3112).
+  - Goal: Run time + 120 s; the rule's test, docs, wiki and DECISIONS say 120.
 - T-3971 [P3] {L:passing-tracks} {after:T-3970} Real passing loops on single track
   - Context: The loop drawn at a single-track station becomes real track; a little less waiting where lines share one, and a terminal there turns 30 an hour (decision 20).
   - Goal: Parity B except the reviewed differences part 5 lists.

@@ -1,6 +1,6 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session 28f9b56b-67ef-48f9-aae2-b6b560f2524f, name maps-56, account 2 (claude2), since 2026-11-28 18:51 UTC
+Orchestrator: session 7bdb4452-e019-483e-8fc0-0750a4fe8ce6, name maps-9a, account 2 (claude2), since 2026-11-28 22:24 UTC
 Updated: 2026-11-28 22:24 UTC. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status`;
 diary notes/handoff-log.md. Her time UTC-5 (write dates to her in her time). Core cap 10 since 11-28 16:32 her time, "for a few hours" (was 14); ask her before raising it back.
 
@@ -8,7 +8,7 @@ Her messenger: maps-a2 (remote control, no Code Mode, 11-28 16:05 UTC). Answer i
 
 ## Next
 0. Before the next publish: redo shift8's shonei-server save check for save level 44 (notes/T-4550-savecheck.patch), deploy with the publish. perf_bench NYC cpu.load +16% vs v0.4.7 (notes/T-4603.md): a trade-off for her at release if it holds.
-1. Track rework first (her 11-28), two chains side by side, 2-3 track agents. Running on tw/track: pick4608b (T-4608), merge3961 (T-3961, saves review before landing), probe3966 (times master vs track for T-3966's goal; closes it if track is no slower). Then T-4043, T-3965, T-4644, T-4030 closes with T-4037 after T-4608; T-4026 left at the merge (server deploy on her yes). tw/track needs a sync-track (120+ master commits, conflicts): an agent, once pick4608b and merge3961 land. Edit-speed tasks on track or drawing wait for T-4521. Launch agents with `tasks.py launch <name> --task <id>` (T-4661) so the board stays right.
+1. Track rework first (her 11-28), two chains side by side, 2-3 track agents. Running on tw/track: pick4608b (T-4608, fresh Opus agent from maps-9a on the stopped agent's dirty tree), merge3961 (T-3961, fresh Sonnet agent, saves review before landing), probe3966 (times master vs track for T-3966's goal; closes it if track is no slower). Then T-4043, T-3965, T-4644, T-4030 closes with T-4037 after T-4608; T-4026 left at the merge (server deploy on her yes). tw/track needs a sync-track (120+ master commits, conflicts): an agent, once pick4608b and merge3961 land. Edit-speed tasks on track or drawing wait for T-4521. pick4608b done 22:40, ready to land into tw/track once Previous clears (then T-4663 ramp bug, T-4037 close check).
 2. Rebuild queue (T-4655): runner in this session's background (`rebuildq.py run`; restart it in a new session). One job at a time, 4 cores, day ok (her 11-28). Holds: the airport refresh, T-3501/T-4020 airports, Istanbul/China/Spain staff (T-4659), census rebuilds UZ, IQ, KW, QA, MA (T-4647, T-4656); t1933-us waits for the next US rebuild. Check each finished city and close T-3501, T-4020, T-4647 after.
 3. Country batch 3 (TJ, KG, TM, MN, notes/country-plan-2026-11-28.md) may start now that T-4656 is done; Kyrgyzstan gets a census check first. Night only.
 4. Code health (docs/code-health.md, next run about 12-12): follow-ups T-4651 (after batch 3), T-4652 (after T-4521), T-4649, T-4653. T-4650 done.
@@ -33,8 +33,6 @@ Her messenger: maps-a2 (remote control, no Code Mode, 11-28 16:05 UTC). Answer i
 - 11-27 17:08 her time: "lets just ideally remove all references to other games. i think that'd be best"; "its harmless to make this change and probably better to state the game in its own terms". Current docs done (743e8a373); the rest is T-4427.
 - 11-27 ~13:50 her time (to maps-2c, account 2): pushed master on her yes; Windows 11 upgrade coming (machine restarts; agents diskclean and win11guide running for it). Gemini for adversarial review only now that there are two Claude subs (DECISIONS). AWS raise to ~5 vCPU refused, wants usage history: use it now and then, e.g. country adds (docs/aws.md).
 - 11-27 11:26 her time: Gemini quota out; "oki we can move bus fix to sonnet. but mostly just pause starting new work". Core cap 10 "for a while".
-  to perform worse cuz u feel limited"; after the release, mostly quiet-machine work. T-4346 is P3.
-  work if there's room; keep the up-next items.
   weekend solve after loads are faster; plays with Use more cores off; account cap 128 MB; PRs 21, 24 closed.
 - 11-24 evening: edit speed's root cause is the main focus ("we should *only be targeting the root cause*"). Use more
   cores: she plays off; test off, both after big loading changes. Bars: past half only on a bounded time left. Don't

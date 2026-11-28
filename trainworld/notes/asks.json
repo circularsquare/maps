@@ -1,9 +1,9 @@
 [
   {
-    "id": "a-2026-11-28-9",
-    "title": "Quick stage for edits that open new cities",
-    "text": "T-4640: an edit that opens new cities (a line reaching them) has no quick first stage, so a reached city's figures wait for the recalculation's first estimate: 78 s on your Asia save on one core now (271 s this morning), about 1.5-2 min for your Chongqing case. Under a minute needs a quick stage that solves the new cities' trips to other places across the market change: Rust work, more memory. Recommended: yes, after this release.",
+    "id": "a-2026-11-28-10",
+    "title": "T-4083 strings",
+    "text": "T-4083 bus stop connections, new in-game text:\n- \"Connections\"\n- \"Add connection\"\n- \"Click a station or bus stop up to {distance} away. Esc stops.\"\n- \"Tap a station or bus stop up to {distance} away.\"\n- \"New connection from {name}\"\n- \"Connection between {a} and {b} added.\"\n- \"{name} is {away} away. A connection reaches {reach}.\"\n- \"{name} is already at this stop.\"\n- \"{name} is already connected.\"\nReused: \"Connection between {a} and {b} removed.\", \"Remove\", \"Station\" (fallback name for an unnamed station).\nChanged: \"Bus stops can't have passages.\" -> \"Bus stops can't have passages. Use Add connection in the bus stop's panel.\"",
     "since": "2026-11-28",
-    "by": "maps-87"
+    "by": "maps-9a"
   }
 ]
