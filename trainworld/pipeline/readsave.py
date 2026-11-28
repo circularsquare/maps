@@ -6,6 +6,9 @@ Mirrors sim/src/track/save.rs `decode`. Returns nodes, edges, lines (stops as no
 import gzip, json, math, struct, sys
 
 QUANT = 0.001
+# sim/src/track/save.rs BODY_LEVEL: TWT7's own layout counter, read up to here. A raise that changes the layout adds a
+# branch on `level` in _twt7_body, as read_body has it; a bit or reserved field that carries bytes is read past (below).
+MAX_BODY_LEVEL = 7
 
 
 class R:
@@ -75,7 +78,7 @@ def _twt7_body(r):
     """TWT7 (sim save.rs `body`): body level, frame, running side; nodes, stations naming their node, from body level 3
     their platforms, line sets, one bundle per piece with its tracks. Returns the body level too."""
     level = r.u()
-    assert level <= 7, f"TWT7 body level {level} is newer than this reader"
+    assert level <= MAX_BODY_LEVEL, f"TWT7 body level {level} is newer than this reader"
     r.u(); r.u()  # frame, right hand
     nodes = []
     px = py = 0.0
@@ -97,11 +100,15 @@ def _twt7_body(r):
         for _ in range(r.u()):
             st += r.u()
             flags = r.u()
-            assert flags >> 2 == 0, "platform fields are newer than this reader"
             if flags & 2:
                 nodes[stations[st]].setdefault("platform_tracks", []).append({"bundle": r.u() - 1, "slot": r.u(), "mid_mm": r.u()})
+            for bit in (4, 8):  # reserved: a width, its faces; read past, as read_body does
+                if flags & bit:
+                    r.u()
             nodes[stations[st]]["platform"] = r.u()
-    assert r.u() == 0, "line sets are newer than this reader"
+    for _ in range(r.u()):  # line sets (a track "Only for" some lines): the line indexes, read past
+        for _ in range(r.u()):
+            r.u()
     edges = []
     prev_a = 0
     for _ in range(r.u()):
@@ -111,13 +118,17 @@ def _twt7_body(r):
         for _ in range(tracks):  # per track its varint; from body level 4, with the flags' bit 8, its joins follow
             # (from body level 5 with bit 4 set where the track is still in the blueprint on a constructed bundle; from
             # body level 6 bit 5 where a constructed track runs both ways until then, T-4520)
-            r.u()
+            v = r.u()
             if level >= 4 and flags >> 8 & 1:
                 j = r.u()
                 if level >= 7:  # body level 7 (T-4067): bits 6 and 7, end a or b linked by hand, its link varint after
                     for end in (0, 1):
                         if j >> (6 + end) & 1:
                             r.u()
+            if v >> 4 & 1:  # reserved: an offset profile, a base offset then zones of four numbers; read past
+                r.i()
+                for _ in range(r.u()):
+                    r.u(); r.u(); r.i(); r.u()
         pts, length = _pis(r, nodes, a, b, flags & 4)
         edges.append({"a": a, "b": b, "tracks": tracks, "built": bool(flags & 1), "crossover": bool(flags & 8), "hsr": (flags >> 5) & 7 == 1, "len": length, "pts": pts})
     return nodes, edges, level

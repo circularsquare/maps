@@ -95,9 +95,9 @@ raised per format that reaches master; sub-stages between two merges need not re
 | Stage | Format | Level |
 |---|---|---|
 | 1 (master) | TWT6. The decoder learns that any `TWT7` or later magic is a newer save (below). Must ship before the first merge of `tw/track` | 34 |
-| 2a-2b | TWT6 plus a trailing `LBN1` block: bundles over today's edges (count; per bundle its pieces' count, then per piece its edge index and slot), written whenever the bundles are known, even with none; a save without it finds them once on load (`legacy::find_bundles`). **Built in 2a (T-3949) at level 39**, after master's `LBO1` (level 38) | 39 |
-| 3b-3c | TWT7 body level 36: bundles, tracks, joins, spans; stations still on nodes, as a station section naming its node. 3g writes the starts in it | 39 (past master's at the time) |
-| 4a-4b | TWT7 body level 37: stations, platforms, out and back stop points (the body's one change of layout). 4f writes the starts in it | 40 |
+| 2a-2b | TWT6 plus a trailing `LBN1` block: bundles over today's edges (count; per bundle its pieces' count, then per piece its edge index and slot), written whenever the bundles are known, even with none; a save without it finds them once on load (`legacy::find_bundles`). **Built in 2a (T-3949) at level 39**, after master's `LBO1` (level 38) | 39 (44 since the 11-28 sync) |
+| 3b-3c | TWT7 body levels 1 and 2 (the body level is its own counter, from 1): bundles, tracks, spans; stations still on nodes, as a station section naming its node. 3g writes the starts in it | 40 (44 since the 11-28 sync) |
+| 4a-4b | TWT7 body levels 3 to 7 as built: stations' platforms and the lines' stored picks (3), track joins (4, T-4031), planned tracks (5, T-4085), held tracks (6, T-4520), hand links (7, T-4067). 4f writes the starts in it | 40 to 44: the sync of 11-28 put every one at 44 |
 | 6c, 7a-7c, 9a-9b, 10, 11a-11b | TWT7; one raise per stage that writes a reserved field, a new trailing block or a new line field (run track choice, loops and passing tracks as presets, purpose, spreads, faces, tapers, exact stops) | 41 onward |
 
 Stage 8 needs no raise: its crossovers are plain single-track bundles any TWT7 build reads. Every later build reads
