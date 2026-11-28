@@ -612,6 +612,7 @@ function buildState(rowsOnly = false): ClockState {
       edgeParts: drawn,
       edgeSpeedParts: speedParts,
       phases,
+      ...(rowsOnly ? {} : { tables: new Map(stateRows.phaseTablesLaid) }),
       meta,
       samples,
       lineTable,

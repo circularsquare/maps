@@ -1499,6 +1499,9 @@ export class StateRows {
    * array as last time while no line's tables changed; never to be transferred or changed.
    * `meta` (`profile_meta`, read with them): T-3896, tables laid out to another length than it counts
    * are read whole, since every line's after the first wrong one would be read from the wrong place. */
+  /** T-3966: each line's table as `phases` last laid them out (the kept arrays: never to be changed) */
+  get phaseTablesLaid(): ReadonlyMap<number, Float32Array> { return this.phaseTables; }
+
   phases(a: TrackApi, meta?: Float32Array): Float32Array {
     const ids = new Set(this.phasePending);
     this.phasePending.clear();

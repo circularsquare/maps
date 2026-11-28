@@ -1478,10 +1478,11 @@ function metaOf(id: number, r: ClockState["render"]): Float64Array {
   }
   return out;
 }
+/** (T-3966: its first phase's place in `phases` aside, which moves when an earlier line's tables change length) */
 const sameMetaOf = (kept: Float64Array, id: number, r: ClockState["render"]) => {
   for (const run of [0, 1]) {
     const m = profileOf(id, run, ROW_SLOT[SPEED_LEVEL]) * 4;
-    for (let j = 0; j < 4; j++) if (!Object.is(kept[run * 4 + j], r.meta[m + j])) return false;
+    for (let j = 1; j < 4; j++) if (!Object.is(kept[run * 4 + j], r.meta[m + j])) return false;
   }
   return true;
 };
@@ -1975,6 +1976,8 @@ interface LineSpeeds {
   /** T-4153: the line's row, the phase tables and its own profile meta (`metaOf`) these were worked out with */
   row: ClockState["lines"][number];
   phases: Float32Array;
+  /** T-3966: the line's own table within `phases` (`ClockRender.tables`; null none, undefined not known) */
+  table: Float32Array | null | undefined;
   meta: Float64Array;
   path: number[];
   lens: number[];
@@ -2259,11 +2262,15 @@ export interface NetCache {
   nodes: { rows: readonly ClockState["nodes"][number][]; idx?: Int32Array; st?: ClockState["nodes"][number][]; jn?: ClockState["nodes"][number][]; stationIds?: string[] } | null;
   /** T-4153: the last build's pieces of track as a whole, and what they were made from */
   loop: { side: EdgeSide; splits: ReturnType<typeof singleSplitEnds>; split?: SplitState; edgePts: Map<number, Float32Array>; splitEdge: Set<number>; trackOrder: number[]; ramps: number[] } | null;
+  /** T-3966: the one-way track's chevrons (`oneWayTrackRuns`) and the edges and clear points they were made from */
+  oneWay: { runs: OneWayEdge[]; clear: number[]; out: number[] } | null;
+  /** T-3966: per line, the piece its run goes over twice (`repeatedEdge`) and the row it is of */
+  repeats: Map<number, { row: ClockState["lines"][number]; id: number | null }>;
   serial: number;
   last: { serial: number; track: EdgeEntry[]; lines: LineEntry[]; trackCount: number; lineCount: number; pts: Map<number, Float32Array> } | null;
 }
 
-export const newNetCache = (): NetCache => ({ edges: new Map(), lines: new Map(), stations: new Map(), speeds: new Map(), trains: new Map(), samples: new Map(), passages: new Map(), facilities: newFacilityCache(), bands: newBandState(), side: null, lineRows: new Map(), counts: null, ways: null, lined: null, turnbacks: new Map(), nodeSlots: new Map(), bldBoxes: newEdgeBoxes(), turnStrokes: null, outside: new Map(), stArr: null, passTracks: new Map(), passOf: new Map(), passVals: new Map(), inner: null, passAt: null, passRecs: new Map(), tables: null, edgeLines: new Map(), edgeRows: new Map(), nodes: null, loop: null, serial: 0, last: null });
+export const newNetCache = (): NetCache => ({ edges: new Map(), lines: new Map(), stations: new Map(), speeds: new Map(), trains: new Map(), samples: new Map(), passages: new Map(), facilities: newFacilityCache(), bands: newBandState(), side: null, lineRows: new Map(), counts: null, ways: null, lined: null, turnbacks: new Map(), nodeSlots: new Map(), bldBoxes: newEdgeBoxes(), turnStrokes: null, outside: new Map(), stArr: null, passTracks: new Map(), passOf: new Map(), passVals: new Map(), inner: null, passAt: null, passRecs: new Map(), tables: null, edgeLines: new Map(), edgeRows: new Map(), nodes: null, loop: null, oneWay: null, repeats: new Map(), serial: 0, last: null });
 
 /**
  * T-1170: the cache's pieces moved to a new draw anchor, so the next build reuses them rather than
@@ -2275,6 +2282,7 @@ export const newNetCache = (): NetCache => ({ edges: new Map(), lines: new Map()
  * clock worker's at the old anchor) is left out and built anew.
  */
 export function shiftNetCache(cache: NetCache, was: ReadonlyMap<number, Float32Array>, given: ReadonlyMap<number, Float32Array>, dx: number, dy: number) {
+  cache.oneWay = null;
   const moved = new Map<TrackStrokes, TrackStrokes>();
   // (T-4187: packed again, so the moved segments do not leave the old ones held in the piece's buffer)
   const strokes = <S extends TrackStrokes>(s: S): S => {
@@ -3218,9 +3226,11 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   const pathDirty = (path: readonly number[]) => { for (const p of path) trainDirty.add(p >> 1); };
   // (T-4153: a line's phase tables compared where they lie, copied out only for a line worked out again)
   const phaseBits = new Uint32Array(r.phases.buffer, r.phases.byteOffset, r.phases.length);
+  // (T-3966: a line's own table the same array as then is the same numbers, whichever other line's moved)
+  const tableOf = (id: number) => (r.tables ? r.tables.get(id) ?? null : undefined);
   for (const l of s.lines) {
     let sp = cache.speeds.get(l.id);
-    if (sp && sp.row === l && sp.phases === r.phases && sameMetaOf(sp.meta, l.id, r) && (loopSame || (!!diff && !touched.has(l.id)) || sp.path.every((p) => sameEdge(p >> 1)) || sp.path.every((p, k) => { const e = p >> 1; return edgesSeen.get(e)?.strokes === sp!.strokes[k] && (builtEdge.get(e) === true) === sp!.built[k] && runLen(l, k) === sp!.lens[k]; }))) {
+    if (sp && sp.row === l && (sp.phases === r.phases || (sp.table !== undefined && sp.table === tableOf(l.id))) && sameMetaOf(sp.meta, l.id, r) && (loopSame || (!!diff && !touched.has(l.id)) || sp.path.every((p) => sameEdge(p >> 1)) || sp.path.every((p, k) => { const e = p >> 1; return edgesSeen.get(e)?.strokes === sp!.strokes[k] && (builtEdge.get(e) === true) === sp!.built[k] && runLen(l, k) === sp!.lens[k]; }))) {
       speedsSeen.set(l.id, sp);
       continue;
     }
@@ -3265,8 +3275,8 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
         if (sp) pathDirty(sp.path);
         pathDirty(l.path);
       }
-      sp = { row: l, phases: r.phases, meta, path: l.path.slice(), lens, ph, strokes, built, out };
-    } else sp = { ...sp!, row: l, phases: r.phases, meta };
+      sp = { row: l, phases: r.phases, table: tableOf(l.id), meta, path: l.path.slice(), lens, ph, strokes, built, out };
+    } else sp = { ...sp!, row: l, phases: r.phases, table: tableOf(l.id), meta };
     speedsSeen.set(l.id, sp);
   }
   for (const [id, sp] of cache.speeds) if (!speedsSeen.has(id)) pathDirty(sp.path);
@@ -3644,9 +3654,14 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   const cx = s.crossings;
   if (cx) for (let k = 0; k + 4 < cx.length; k += 5) marks.push(cx[k], cx[k + 1], cx[k + 2] === 1 ? M_BAD : M_CROSSING, 0, cx[k + 4] === 1 ? 0 : 1, cx[k + 3]);
   // T-3562: a loop at the first piece a line's run goes over twice in the same direction, at the piece's middle
+  // (T-3966: looked for again only on a line whose row changed)
+  const repeatsSeen: NetCache["repeats"] = new Map();
   for (const l of s.lines) {
     if (l.bus || l.twinOf !== undefined) continue;
-    const id = repeatedEdge(l), pts = id === null ? undefined : edgePts.get(id);
+    let rp = cache.repeats.get(l.id);
+    if (rp?.row !== l) rp = { row: l, id: repeatedEdge(l) };
+    repeatsSeen.set(l.id, rp);
+    const id = rp.id, pts = id === null ? undefined : edgePts.get(id);
     if (!pts || pts.length < 6) continue;
     const k = Math.floor((pts.length / 3 - 1) / 2) * 3, f = ((pts.length / 3 - 1) % 2) / 2;
     const z = pts[k + 2] + f * (pts[k + 5] - pts[k + 2]);
@@ -3654,7 +3669,8 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   }
   lap("rest.marks");
   // T-3094: chevrons along one-way single track, clear of stations
-  const oneWayTrack: number[] = [];
+  let oneWayTrack: number[] = [];
+  let oneWaySeen: NetCache["oneWay"] = null;
   if (s.edges.some((e) => e.oneWay)) {
     // T-3117: clear of junctions too, where two legs leaving one node would put their arrows side by side;
     // T-3189: and of every mark (ramps, flat crossings and junctions, unusable track), which they hid
@@ -3679,7 +3695,13 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
       const c = e.oneWay ? edgesSeen.get(e.id) : undefined;
       if (c) runs.push({ a: e.a, b: e.b, way: e.oneWay as 1 | 2, strokes: c.strokes });
     }
-    oneWayTrackRuns(runs, clear, oneWayTrack);
+    // (T-3966: the last build's chevrons while the one-way pieces, their strokes and every clear point are as then)
+    const flat: number[] = [];
+    for (const p of clear) flat.push(p[0], p[1]);
+    const k = cache.oneWay;
+    if (k && sameArray(k.clear, flat) && k.runs.length === runs.length && k.runs.every((x, i) => { const y = runs[i]; return x.a === y.a && x.b === y.b && x.way === y.way && x.strokes === y.strokes; })) oneWayTrack = k.out;
+    else oneWayTrackRuns(runs, clear, oneWayTrack);
+    oneWaySeen = { runs, clear: flat, out: oneWayTrack };
   }
   lap("rest.oneWayTrack");
   // per line its path, and per return run on its own way back (T-3250) that way, at its `backSlot`
@@ -3732,6 +3754,8 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   cache.lined = { side, counts: onEdge, lined };
   cache.turnbacks = turnbacksSeen;
   cache.turnStrokes = turnStrokes;
+  cache.oneWay = oneWaySeen;
+  cache.repeats = repeatsSeen;
   cache.outside = outsideSeen;
   cache.passTracks = passSeen;
   cache.passOf = passOf;

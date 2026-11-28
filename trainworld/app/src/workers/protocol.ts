@@ -907,6 +907,9 @@ export interface ClockRender {
   meta: Float32Array;
   samples: Float32Array;
   lineTable: Float32Array;
+  /** T-3966, in the clock worker only (never posted): each line's own table within `phases`, the same array while its
+   * numbers are, so a line's tables are known unchanged when another's moved */
+  tables?: ReadonlyMap<number, Float32Array>;
   /** T-4075, per sample and per bend point: `NetworkBuffers.sampleBend` and `bends` */
   sampleBend?: Float32Array;
   bends?: Float32Array;
