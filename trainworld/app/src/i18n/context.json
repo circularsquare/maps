@@ -1143,6 +1143,7 @@
   "intercityView.between": "Hover tag over another city's bubble while a city is selected. a, b: city names, \"Boston\" and \"Providence\".",
   "intercityView.explore": "Hover tag row over a bubble in the inter-city view that opens those trips.",
   "intercityView.label": "Label on the map beside a regional bubble. name: \"Boston\"; count: \"12k\".",
+  "intercityView.kind": "Count line of a regional bubble's hover. kind: inter (long trips), commute or other (everyday trips); amount: \"12k\". Short.",
   "intercityView.interCityTrips": "The kind of trips in the far-end hover tag when all longer trips are shown; fills intercityView.farTag's trips.",
   "intercityView.purposeTrips": "The kind of trips in the far-end hover tag when a purpose filter is on; fills intercityView.farTag's trips. purpose: \"leisure\".",
   "intercityView.here": "Stands for a place with no name in intercityView.farTag.",
