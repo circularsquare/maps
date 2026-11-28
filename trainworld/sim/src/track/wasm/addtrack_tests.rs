@@ -487,3 +487,25 @@ fn t4624_second_add_a_track_pays_on_construct() {
         assert!((cash - a.cash() - quote).abs() < 1e-6, "paid {} of the blueprint's {quote}", cash - a.cash());
     }
 }
+
+/// T-4635: a through-station pinned by slot between two pieces given a track each: Construct of one piece charges the
+/// station's upgrade (any end built counts), and deleting the other, still planned, piece then charges nothing more.
+#[test]
+fn t4635_deleting_a_planned_end_charges_no_upgrade() {
+    for rh in [true, false] {
+        let Scene { mut a, nodes, xm, my } = scene(rh);
+        let [w, _, m, _, e] = nodes;
+        let _l = line(&mut a, &[w, m, e]);
+        assert_eq!(a.add_track(&[xm], 0), 0, "{}", a.issue_kinds());
+        assert_eq!(a.add_track(&[my], 0), 0, "{}", a.issue_kinds());
+        assert!(a.w.net.by_track(m), "M pinned by slot");
+        let (cash0, built0) = (a.cash(), a.costs()[1]);
+        assert_eq!(a.construct(&[xm], &[]), 0, "{}", a.issues());
+        let (cash1, built1) = (a.cash(), a.costs()[1]);
+        eprintln!("T4635 rh={rh} construct xm: paid {} built +{}", cash0 - cash1, built1 - built0);
+        assert_eq!(a.delete_edge(my), 0, "{}", a.issues());
+        let (cash2, built2) = (a.cash(), a.costs()[1]);
+        eprintln!("T4635 rh={rh} delete my: paid {} built +{}", cash1 - cash2, built2 - built1);
+        assert!((cash1 - cash2).abs() < 1e-6, "deleting the planned end paid {}", cash1 - cash2);
+    }
+}
