@@ -170,7 +170,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4095 [P3] {L:checks} Agent worktrees with only trainworld checked out
   - Context: From T-4088: each tree is a full 1.4 GB copy of maps/, of which about 0.2 GB is trainworld; a sparse checkout in agent-tree.mjs would save 10-15 GB with 10 trees.
   - Goal: New trees hold only trainworld (and what its builds need); land and remove still work.
-- T-4153 [P2] {L:edit-speed} Redraw only the cut stretch of a line (taking, 2026-11-28, agent cut4153)
+- T-4153 [P2] {L:edit-speed} Redraw only the cut stretch of a line
   - Context: You, 11-23: "this is the entire issue". Stage 12 (tree cut4153, 11-28): the samples' tables written in place and each line's strokes its own, so a station edit copies no table in the build. Left: the bands' last whole-line copies for a cut line (10-15 ms on your Asia save), the counts map, a cut line's inner stops.
   - Goal: A station on a line's track on Asia under 100 ms of network build, timed on a quiet machine.
   - Other: Folds in T-4429, T-4459. notes/T-4153.md "Stage 12"; notes/T-4267.md section 4 (B4)
@@ -182,7 +182,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Paused: already under 50 ms (her 11-27). From T-4284: after each edit, in idle time, the page's upkeep shares go over every edge, station and bus route point (3.5-6.3 ms on your Asia save), and the region shares post their whole table.
   - Goal: Under 0.5 ms an edit on Asia.
   - Other: notes/T-4150.md "Left"
-- T-4431 [P1] {L:edit-speed} A station's owed settle under 40 ms on the trunk (taking, 2026-11-28, agent settle2)
+- T-4431 [P1] {L:edit-speed} A station's owed settle under 40 ms on the trunk
   - Context: Stages 1-2 (11-28, exact): the weekend service shares the weekdays' rebuilt passing plans, and takes their rebuilt lines and each timetable its holds leave the same (small on your Asia trunk: its lines run other weekend rates). The rest is the shared stretch's own work: a new stop moves every later meeting. Left: T-4445, T-4446, T-4590, T-4591, T-4432.
   - Goal: Under 40 ms natively on the click run's trunk, measured once those land.
   - Other: notes/T-4431.md; notes/T-4281.md "Stage 4"
@@ -210,7 +210,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: From review30 of T-4272: a purchase is shared by value between every line whose cars rose, across fleets, so part of a bus purchase can be booked to a rail line's regions. The total is right.
   - Goal: Each mode's purchase booked only to lines of that mode.
   - Other: notes/T-4272.md "Left"
-- T-4442 [P1] {L:edit-speed} Later clicks on running track under 100 ms (taking, 2026-11-28, agent clicks4442)
+- T-4442 [P1] {L:edit-speed} Later clicks on running track under 100 ms
   - Context: Stage 1 (11-28, tree clicks4442): a quick run shares its train work (your 11-27 yes), which now runs in three pieces a click can go between; a click during the last (the settle and timing) still waits. Left: that piece split, trains noted only for lines reached, far lines later only if still slow, then your Asia click run.
   - Goal: Every station and track delete of the click run confirmed within 100 ms on your Asia save, timed in the page.
   - Other: Folds in T-4272, T-4432 (splitting the settle, the fallback), T-4446, T-4464. Stages A1, C4, C7 in notes/T-4267.md section 4; notes/T-4281.md "Stage 4"; notes/T-4272.md; notes/T-4442.md
@@ -250,19 +250,14 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: T-4267 stage D3. Each stage checks its own layer; nothing yet checks every layer kept by record together against a whole build.
   - Goal: A standing check of every layer against a whole build after random edits; then every later click under 100 ms and a station built under 200 ms on Asia.
   - Other: notes/T-4267.md
-- T-4501 [P1] {L:loading} A city's bubbles wait minutes on one core (taking, 2026-11-28, agent bubbles2)
+- T-4501 [P1] {L:loading} A city's bubbles wait minutes on one core
   - Context: Fixed in tree bubbles2, 11-28, what Gemini's review found: a city's first ask no longer waits on the busy worker, nor do its trips with other places; its own first figures show with rail; a failed copy leaves it as it was; copies close after you leave. Reading, New York save: bubbles 0.5 s after its copy opened.
   - Goal: You say on 8800 that a city's bubbles show soon after building to it.
   - Other: Review: `reports.py show r-fe3793f0 --full`, Gemini's answer artifacts/trainworld/gemini/T-4501-gemini-out.md; notes/T-4501.md
-- T-4640 [P2] {L:edit-speed} {waits:Anita} A newly reached city's rail in under a minute
-  - Need from Anita: Build a quick stage for edits opening new cities (their trips with other places solved alone)? Rust work, more memory while it runs; I'd say yes, after this release.
-  - Context: T-4614 (11-28): a line reaching new cities now shows their figures and its riders at the recalculation's first estimate, 78 s after the edit on your Asia save on one core (was 271 s), about 1.5-2 minutes in your Chongqing case.
+- T-4640 [P3] {L:edit-speed} A newly reached city's rail in under a minute
+  - Context: Your 11-28 yes, "doesnt have to be a super high priority... fine to do later": a quick stage for edits opening new cities, solving their trips with other places alone (Rust, more memory while it runs). Since T-4614 their figures show at the first estimate, 78 s on your Asia save on one core.
   - Goal: A city a new line reaches shows its rail trips within a minute, on your Asia save on Auto.
   - Other: notes/T-4614.md
-- T-4625 [P3] {L:loading} Bubbles turned on during a recalculation wait for it
-  - Context: Found by bubbles2 (T-4501), 11-28, New York save: bubbles turned on (or a purpose picked) during a whole recalculation after a line in that zone came only at its final, 127 s later. The figures on screen can't be drawn on the zone's new stations.
-  - Goal: Those bubbles show within seconds, from the figures on screen.
-  - Other: notes/T-4501.md
 - T-4533 [P3] {L:loading} A city picked zoomed out before any station gets no trips to other places
   - Context: Found in T-4502 (from the code): with no station and the map zoomed out too far for zones to load, nothing is needed, so no market pack opens and no calculation runs. The city view shows "To other places 0" and "No intercity trips are modeled here yet."
   - Goal: A city selected there opens its market pack and shows its trips to other places.
@@ -279,13 +274,13 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: From T-4359: a load adds each zone viewed while it runs and keeps it open until the load ends (Lantian 208 s in your session); a game load's card still does. At a save's load the default zone (New York) kept a "Loading city data" bar for 7 s after the view left it.
   - Goal: A zone viewed during a load opens and closes on its own.
   - Other: notes/T-4359.md
+- T-4645 [P2] {L:board} Board titles capped and In progress by task
+  - Context: You, 11-28: "we should hard cap these lengths and reject ones that are too long, as it messses up the twboard layout"; "in progress" should show "the particular tasks that were in progress rather than th elines, like in the Up Next column". The long part was the taking mark added to the title.
+  - Goal: tasks.py refuses a title over 10 words, the board shows the taking mark apart from the title, and In progress lists tasks like Up next.
 - T-4424 [P2] {L:checks} Second Claude account
   - Context: You, 11-27: "i think i'll get a second claude subscription." Set up 11-27: the claude2 command, the .claude-2 folder, shared maps memory, tools look in both folders, next_orchestrator.py --account 2. Logged in 11-27; sessions on the two accounts do not see each other (no messages between them). Left: memory check from a claude2 session.
   - Goal: A claude2 session in maps uses the shared memory and your global CLAUDE.md.
   - Other: notes/T-4424.md
-- T-4154 [P2] {L:checks} Agent browsers run past their core claim
-  - Context: 11-24 at cap 10: three agent games (play.mjs on 6151 and 6168, a smoke) ran on 14 cores with no claim in the ledger, and the edit bench's renderer used 8 cores on a 4-core claim.
-  - Goal: Every agent browser stays on its claimed cores for its whole life, or stops when its claim ends.
 - T-4151 [P3] {L:checks} The edit bench calculates trips in its loaded pass
   - Context: From T-4144: both saves load final from the cache and a paused clock never calculates again, so the bench's while-calculating pass measures nothing.
   - Goal: That pass runs during a real calculation.
@@ -333,7 +328,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4070 [P2] {L:station-placement} {after:T-4037} Ctrl click draws a station box without snapping
   - Context: Your scratch pad, 11-23: "some people also dislike the snapping when drawing station boxes, we can also ctrl click to override here." Same gesture as T-4069; the track rework's station tool (T-4037 g3/g4) is changing placement now, so after that lands.
   - Goal: Ctrl+click draws the station box where the pointer is, no snapping.
-- T-4083 [P2] {L:buses} Manual connections between bus stops and stations
+- T-4083 [P2] {L:buses} Manual connections between bus stops and stations (taking, 2026-11-28, agent busstop1)
   - Context: Your scratch pad, 11-23: "allow making manual connections between bus stops and other stations." Split from T-4079. A bus stop gets a new id whenever an edit places the stops again, so a connection needs a stop that keeps its identity across edits and saves; T-4080 (naming bus stops) needs the same, so one design.
   - Goal: A player connects a bus stop to a station or stop up to 1 km away; riders change on foot as within a complex; it survives edits and a save.
   - Other: notes/T-4079.md
@@ -566,8 +561,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: From T-4038: a single joined to a double whose tracks run ways of their own still takes its way from the running side (`join_away`, `join_for`), not from the joined track. Only meets a flip whose segment ends at a junction with a joined single. Reach: few players until they flip tracks.
   - Goal: The single reads the joined track's real way, with `way_lines` checking lines in the same edit.
   - Other: notes/T-4038.md
-- T-4037 [P2] {L:track-rework} Stations placed without splitting track (taking, 2026-11-28, agent g4draw)
-  - Context: On tw/track the station tool places anchors (STATION_KIND 2, g3c and g3d, 11-28); the suite passes and NYC's figures are unchanged. Left: g4, a line ending at an anchor draws its ribbon on to the track's end (g4draw), and T-4627. Design: notes/T-4037-design.md.
+- T-4037 [P2] {L:track-rework} Stations placed without splitting track
+  - Context: On tw/track the station tool places anchors (STATION_KIND 2, g3c and g3d), ribbons stop at an anchor (g4) and the sim deletes parts (T-4627), all 11-28. Closes after T-4608. Design: notes/T-4037-design.md.
   - Goal: The station tool places stations without cutting track on single, double and 4 tracks; figures equal to a split on the reference saves; undo exact.
   - Other: About 5-7.5 h. Design notes/T-4037-design.md; progress notes/T-4037.md (on tw/track); notes/T-3444-design/10-build-plan.md
 - T-4644 [P2] {L:track-rework} {after:T-4037} Traffic view stretches past a station placed mid-piece
@@ -809,7 +804,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Your 2026-11-10 note: "we should like precompute and save this so that it displays normally". The hover has no figure before a solve.
   - Goal: Each city's inter-city trips are precomputed into registry.json (interTrips) by pipeline/zones.py.
   - Other: Needs a registry rebuild and upload; fold into the next data batch with T-3033. notes/T-3074.md
-- T-3060 [P2] {L:rebuild-track} Rebuild preview before spending
+- T-3060 [P2] {L:rebuild-track} Rebuild preview before spending (taking, 2026-11-28, agent preview3060)
   - Context: Stage 2 of T-3052. Design approved with T-3059; comes after it.
 - T-3036 [P3] {L:track-drawing} {after:track rework} Debug overlay for street gaps
   - Context: A `?roadgaps=1` overlay would ring unjoined street ends, so a gap you see can be checked against the street graph.
@@ -997,10 +992,10 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Your 11-27: single-train moves, a 90 s minimum gap between lines at shared stops and an auto-space option per line land in one release with the real-gap waits (T-4514). Design updated 11-28: about 29 h in 18 stages, T-4543 to T-4560, each landing switched off until T-4559.
   - Goal: All 18 stages landed and switched on; closes with T-4560.
   - Other: notes/T-4511.md
-- T-4553 [P2] {L:timetables} {after:T-4552} Minimum gap with player moves and partners
-  - Context: Stage 11 of 18 (T-4511). A player's step that would leave its train under 90 s from another line's is refused with the reason; partners move together; what can't be cleared is counted.
-  - Goal: The refusal names the other train; a whole Asia pass under 20 ms natively. 1-1.5 h.
-  - Other: notes/T-4511.md "Stages"
+- T-4553 [P2] {L:timetables} Gap pass fast enough on your Asia save
+  - Context: Refusals and partners landed 11-28 (72a0420ba, gap still off). The pass alone takes 170-220 ms on your Asia save (was about 1,000), and a refused-step check runs it twice. Left: skip the pass when nothing it reads changed, or run it per cluster of lines sharing stops.
+  - Goal: A whole Asia pass under 20 ms natively.
+  - Other: notes/T-4553.md; notes/T-4511.md "Stages"
 - T-4554 [P2] {L:timetables} {after:T-4553} Auto-space a line's trains in the sim
   - Context: Stage 12 of 18 (T-4511). Your 11-27 idea: an option per line, off by default, moving its trains to even out gaps at stops it shares, counting its own stops too, so a short shared stretch barely moves it.
   - Goal: Lines every 11 and 14 min, one spaced, get within 15% of even waits there; every Belgrade line on under 25 ms an edit natively. 2-3 h.

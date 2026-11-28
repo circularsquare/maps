@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session 5ee01cdb-31a2-4253-b808-077363d0e612, name maps-87, account 2 (claude2), since 2026-11-28 15:25 UTC
-Updated: 2026-11-28 18:48 UTC. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status`;
+Orchestrator: session 28f9b56b-67ef-48f9-aae2-b6b560f2524f, name maps-56, account 2 (claude2), since 2026-11-28 18:51 UTC
+Updated: 2026-11-28 18:58 UTC. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status`;
 diary notes/handoff-log.md. Her time UTC-5 (write dates to her in her time). Core cap 14 (her word 11-28 00:05 her time: "we can raise core cap back to 14, and use a few more for country run if helpful").
 
 Her messenger: maps-a2 (remote control, no Code Mode, 11-28 16:05 UTC). Answer its "From Anita:" messages by SendMessage to it (docs/orchestrator.md "Her messenger").
@@ -11,6 +11,7 @@ Her messenger: maps-a2 (remote control, no Code Mode, 11-28 16:05 UTC). Answer i
 1. Daytime short-term work; country adds overnight only. Main features: track rework, then train shifting. Start rule and Up next (5-10, waiting chains included): docs/orchestrator.md "Running agents". Register each agent on the board at launch (tasks.py launch <name>); brief.py's "--agent" line is wrong for done (it takes none) and its --tree none says .tw-trees/none: fix brief.py when there's a slot.
 2. Track rework (tw/track): anchors on (T-4628), g4 drawing and T-4627 sim landed. Running: pick4608b (T-4608 build from pick4608's design + delete parts in the app), merge3961 (T-3961, old station nodes to anchors: saves review before landing). Then T-4030, T-4644 (stops found only at piece ends), T-4037 closes after T-4608. Next Gemini review of plan and branch when merge 1's station stages land or by 12-01.
 3. Train shifting (off until T-4559): space4553 on T-4553; then T-4554. Strings for T-4560's review in notes/T-4556.md, T-4612.md.
+3b. Bus stops (T-4080 design, her yes 11-24): busstop1 builds the sim and WASM stages of T-4083; panels and map labels go to a later agent. T-4442 stage 2 waits on space4553 (both edit track/world.rs).
 4. Borders: T-4617 done; T-4640 (quick stage for edits opening new cities) asked (a-9). bub4625 on T-4625.
 5. Tonight: country batch 3 (TJ, KG, TM, MN) from notes/country-plan-2026-11-28.md, and T-1981 (thread scaling) if cores allow. AWS: recheck `bench.py status` that spot request sir-rcii2ftk cleared; remind her to re-ask the raise about 12-05. T-4501 and T-4585 close on her word / her next diagnostics.
 6. Master edit_bench: no regression (regress1, notes/T-4139.md); time master with --runs 3 under the core hold.
