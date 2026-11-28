@@ -98,8 +98,9 @@ export function CityFigures({ city, built }: { city: City; built: boolean }) {
 
 export const CityNetwork = ({ city }: { city: City }) => <PlacesNetwork ids={new Set([city.id])} name={city.name} />;
 
-/** T-4631: a city's, or a country's, boardings by purpose and its top lines and stations. */
-export function PlacesNetwork({ ids, name }: { ids: ReadonlySet<CityId>; name: string }) {
+/** T-4631: a city's, or a country's, boardings by purpose and its top lines and stations. T-4646: `headed` false (the
+ * country view) leaves the purpose bar without its heading, and says so while the trips behind it are still being calculated. */
+export function PlacesNetwork({ ids, name, headed = true }: { ids: ReadonlySet<CityId>; name: string; headed?: boolean }) {
   useToday();
   const w = world.value;
   if (!w) return null;
@@ -136,12 +137,13 @@ export function PlacesNetwork({ ids, name }: { ids: ReadonlySet<CityId>; name: s
     <>
       {purposes && purposes.parts.some((p) => p.n > 0) && (
         <>
-          <div class="h">{tr("cityDetails.byPurpose")}</div>
+          {headed && <div class="h">{tr("cityDetails.byPurpose")}</div>}
           <ul class="rows">
             <PurposeSplit scope={purposeScope} unit={tr("cityDetails.boardingsIn", { city: name })} />
           </ul>
         </>
       )}
+      {!headed && !purposes && <p class="muted">{tr("cityInspector.calculating")}</p>}
       <div class="h">{tr("cityDetails.topLines")}<span class="right muted small">{tr("cityDetails.boardingsToday")}</span></div>
       <ul class="rows pick">
         {lineRows.map(({ line, n }) => (

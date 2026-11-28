@@ -80,14 +80,14 @@ row's figures and hovers, losses red).
 [T-4631, T-4617; `ui/inspector/CountryView.tsx`] Opened by a click on a country in the Cities tab's countries list, or
 on a country's name in another country's border multipliers. The title, the country's name, then the go-to icon (its
 built stations). Rows as the all cities view's over the country's built cities: **Transit share**, **Cities**,
-**Stations**, **Lines**, **Transit trips**, **Points**, **Profit**; then By purpose, Top lines and Top stations as the
+**Stations**, **Lines**, **Transit trips**, **Points**, **Profit**; then the purpose bar (the city view's, over the boardings at the country's stations and with no heading; "Calculating trips" in its place while trips are calculated), Top lines and Top stations as the
 city view's. Trips within, trips to other places, trip lengths, destinations and goals are left out. A country with no
 built stop shows its title and border multipliers only.
 
 **Border multipliers** (`game/borderMults.ts`): the countries touching it, by trips between the two, then the rest by
 the gap between their coarse outlines (`game/countryNear.ts`, in a worker, once per country; a strait under about
-10 km touches), ten rows and then "Show all countries", which lists every other country with zones, those with no
-gap found by trips. A row: the country's name (a click opens its view); the trips a day between the two both ways
+10 km touches), ten rows and then a grey "Show more +", which lists every other country with zones, those with no
+gap found by trips. A row: the country's name (a click opens its view); the trips a day between the two, in a column of their own, both ways
 on the day shown, long trips and commutes as the market rows hold them (hover "396,431 trips per day between
 France and Germany"); and the long-trip factor, the share of the long trips there would be with no border that
 still happen, weighed by trips (0.50x inside the open-border area, 0 across a closed border), shown as fare

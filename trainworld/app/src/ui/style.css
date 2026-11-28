@@ -693,6 +693,10 @@ body.resizing, body.resizing * { user-select: none; }
 .place-link { cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 /* T-4617: the country view's border rows keep the multipliers in one column whether or not a row has its back button */
 .border-rows > li > .border-back { width: 28px; flex: none; }
+/* T-4646: the trips a day in one column, right-aligned, whatever the figure's length */
+.border-rows > li > .border-trips { width: 64px; flex: none; }
+.border-rows > li > .border-mult { width: 52px; flex: none; }
+.border-rows .show-more { color: var(--muted); }
 /* T-521: a station row keeps at least 3 bullets, its name gives way */
 .rows.stations > li { gap: 4px; }
 .rows.stations .grow { flex: 1 1 0; min-width: 0; }

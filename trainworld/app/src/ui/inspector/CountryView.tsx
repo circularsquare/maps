@@ -66,7 +66,7 @@ export function CountryView({ cc }: { cc: string }) {
               <span class={"val" + (f && moneyNegative(net(f.d) * 1e6) ? " money-neg" : "")} data-tip={f ? moneyTip(name, f) : undefined}>{f ? tr("inspector.perDay", { value: money(net(f.d) * 1e6) }) : "–"}</span>
             </li>
           </ul>
-          <PlacesNetwork ids={set} name={name} />
+          <PlacesNetwork ids={set} name={name} headed={false} />
         </>
       )}
       <BorderRows cc={cc} name={name} />
@@ -74,7 +74,7 @@ export function CountryView({ cc }: { cc: string }) {
   );
 }
 
-/** How many countries the border multipliers list before "Show all countries" */
+/** How many countries the border multipliers list before "Show more +" */
 const BORDERS_SHOWN = 10;
 
 /** T-4617: the border multipliers with the countries touching or nearest `cc`: each one's trips a day with it and
@@ -104,11 +104,11 @@ function BorderRows({ cc, name }: { cc: string; name: string }) {
           return (
             <li>
               <span class="grow place-link" onClick={() => (selection.value = { kind: "country", country: o })}>{other}</span>
-              <span class="val" data-tip={tr("cityInspector.destinationTip", { count: exact(trips), phrase: shownDayPhrase.value, city: name, place: other })}>{tr("inspector.perDay", { value: count(trips) })}</span>
+              <span class="val border-trips" data-tip={tr("cityInspector.destinationTip", { count: exact(trips), phrase: shownDayPhrase.value, city: name, place: other })}>{tr("inspector.perDay", { value: count(trips) })}</span>
               {sandbox
                 ? <Stepper value={borderText(v)} label={tr("countryView.borderLabel")} onStep={(d) => put(stepBorder(v, own, d))}
                     type={{ text: Number.isFinite(v) ? String(Number(v.toPrecision(3))) : "", set: (x) => { if (!Number.isFinite(x)) return false; put(Math.min(1, Math.max(0, x))); return true; }, tip }} />
-                : <span class="val" data-tip={tip + "\n" + tr("countryView.sandboxOnly")}>{borderText(v)}</span>}
+                : <span class="val border-mult" data-tip={tip + "\n" + tr("countryView.sandboxOnly")}>{borderText(v)}</span>}
               {sandbox && (set !== undefined
                 ? <button class="btn icon" aria-label={tr("moneyTab.backTo", { value: borderText(own) })} data-tip={tr("moneyTab.backTo", { value: borderText(own) })} onClick={() => void changeBorder(key, null)}><Icon.undo /></button>
                 : <span class="border-back" />)}
@@ -116,7 +116,7 @@ function BorderRows({ cc, name }: { cc: string; name: string }) {
           );
         })}
         {order && all !== cc && order.length > BORDERS_SHOWN && (
-          <li><button class="btn text mini" onClick={() => setAll(cc)}>{tr("countryView.showAll")}</button></li>
+          <li><button class="btn text mini show-more" onClick={() => setAll(cc)}>{tr("countryView.showMore")}</button></li>
         )}
       </ul>
     </>

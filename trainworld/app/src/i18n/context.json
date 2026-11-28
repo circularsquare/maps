@@ -529,7 +529,7 @@
   "countryView.borderTip": "Hover on a border multiplier in the country view, such as \"0.50x\": the factor long trips across that border get (1 means no border). country: the other country's name, \"Germany\".",
   "countryView.sandboxOnly": "Second line of the border multiplier hover in a normal game: the value can be changed only in a sandbox game.",
   "countryView.borderLabel": "What the border multiplier stepper in the country view sets, lowercase; read inside widgets.less and widgets.more (\"Less border multiplier\").",
-  "countryView.showAll": "Button under the first ten countries of the country view's border multipliers: list every other country too.",
+  "countryView.showMore": "Grey button under the first ten countries of the country view's border multipliers: list every other country too.",
   "cityInspector.calculating": "Muted line in the city view while the trips are still being worked out.",
   "cityInspector.car": "Name of the car part of a trip mode bar in the city view (hover and legend).",
   "cityInspector.destinationTip": "Hover on a row of Top destinations in the city view. count: \"12,430\"; phrase: \"per day\" or \"on Sundays\"; city: \"Boston\"; place: another city's name.",

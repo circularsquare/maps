@@ -34,7 +34,7 @@ export function openAchievements() {
 function LeftButtons() {
   const on = showCountries.value, tip = t("cities.showCountries");
   return (
-    <span class="ach-left">
+    <span class="ach-btns">
       <DiagramButton />
       <button type="button" class={"btn icon" + (on ? " on" : "")} data-tip={tip} aria-label={tip} aria-pressed={on} onClick={() => (showCountries.value = !on)}><Icon.flag /></button>
     </span>
