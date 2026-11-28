@@ -20,7 +20,7 @@
 // T-301: `close` frees packs (and the market) the page no longer needs; one the solve in hand
 // covers goes when that solve ends.
 
-import init, { DemandApi, EverydayApi, IntercityApi, MarketPacks, day_factors, demand_periods, everyday_warm_up, last_panic, release_skims, set_heap_step, trip_length_edges, wasm_heap_bytes, wasm_heap_peak, wasm_memory_bytes } from "../wasm/demand/sim"; // demand only (T-051)
+import init, { DemandApi, EverydayApi, IntercityApi, MarketPacks, airport_visitors, day_factors, demand_periods, everyday_warm_up, last_panic, release_skims, set_heap_step, trip_length_edges, wasm_heap_bytes, wasm_heap_peak, wasm_memory_bytes } from "../wasm/demand/sim"; // demand only (T-051)
 import { shareCode } from "../game/corridorShares";
 import { CITIES, REGISTRY, cityById, cityToMarket, cityToWorld, lonLatToCity, marketWorld, setWorldFrame, widenBox, worldToCity, worldToLonLat, zoneBox, type CityId } from "../game/cities";
 import { loadAttractions, type Attraction } from "../game/attractions";
@@ -1372,7 +1372,7 @@ onmessage = (e: MessageEvent<ToDemand>) => {
         const t2 = performance.now();
         const warmMs = warmUp() + everydayWarmMs;
         started = true;
-        sendMessage({ kind: "ready", cityInfo, wasmMs: t1 - t0, openMs: t2 - t1, warmMs, periods: Array.from(demand_periods()), days: Array.from(day_factors()), memBytes: wasm_memory_bytes(), heap: heap() });
+        sendMessage({ kind: "ready", cityInfo, wasmMs: t1 - t0, openMs: t2 - t1, warmMs, periods: Array.from(demand_periods()), days: Array.from(day_factors()), airportVisitors: airport_visitors(), memBytes: wasm_memory_bytes(), heap: heap() });
       } catch (err) {
         failed(err);
       }

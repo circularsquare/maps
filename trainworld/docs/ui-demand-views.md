@@ -241,7 +241,7 @@ hover and clicks. They do not enlarge the station's click target.
   the mix, `airport_visitor` in `everyday.rs`) count the other way round [T-4658]: the terminal is
   the home end and the hotel's cell the destination, so hotels show under Destinations. The trip
   explorer counts them the same way. Trips, rides and totals do not move. Across the zone line
-  the visitor share is a flat half of each airport leg (`AIRPORT_VISITORS`, `demandQueries.ts`);
+  the visitor share is a flat half of each airport leg (`AIRPORT_RESIDENTS` in `everyday.rs`, read through `airport_visitors()`);
   a selection's airport legs across the zone line keep the terminal as destination.
 - **Attractions** [T-263, `map/attractionMarks.ts`]: a small classical front (12 px, map ink with
   a land-coloured halo) on each attraction of the world file, with or without bubbles. From zoom

@@ -415,6 +415,8 @@ export type FromDemand =
       /** T-260 `day_factors()`: load factor per kind of day, purpose and period, then each day's
        * trip rate per purpose (sim/src/demand/days.rs) */
       days: number[];
+      /** `airport_visitors()`: the visitors' share of an airport's trip ends (sim/src/demand/everyday.rs) */
+      airportVisitors: number;
       /** WASM linear memory, bytes */
       memBytes: number;
       heap?: Heap;

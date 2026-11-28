@@ -144,16 +144,14 @@ function cellModesOf(version: number, day: DemandDay, data: Float32Array, copy =
   return { version, day, homeRail: b(0), homeWalk: b(1), homeDrive: b(2), workRail: b(3), workWalk: b(4), workDrive: b(5), homeNone: b(6), workNone: b(7) };
 }
 const AIRPORT_KIND = EVERYDAY_KEYS.indexOf("airport");
-/** T-4658: the share of an airport trip across a zone line whose zone end is a visitor's (a hotel, not a home), counted
- * at the destination end like the local trips' (`EverydayApi.airport_visitor`, which keeps each cell's: the half of the
- * mix that is not residents, sim/src/demand/everyday.rs). */
-const AIRPORT_VISITORS = 0.5;
-/** `modes` (eight blocks of `n`) with `v` added at index `i` of a destination-end block: with `flip` (the bubbles) the visitor
- * share of it at the same cell's home end instead, as an airport's terminal is one */
-function addAir(modes: Float32Array, n: number, i: number, v: number, flip: boolean) {
+/** `modes` (eight blocks of `n`) with `v` added at index `i` of a destination-end block: with `flip` (the bubbles) the `visitors`
+ * share of it at the same cell's home end instead, as an airport's terminal is one. T-4658: `visitors` is the share of an
+ * airport trip across a zone line whose zone end is a visitor's (a hotel, not a home), counted at the destination end like
+ * the local trips' (`airport_visitors()`, sim/src/demand/everyday.rs, which also gives each cell's own). */
+function addAir(modes: Float32Array, n: number, i: number, v: number, flip: boolean, visitors: number) {
   if (!flip || i < 3 * n) { modes[i] += v; return; }
-  modes[i] += (1 - AIRPORT_VISITORS) * v;
-  modes[i - 3 * n] += AIRPORT_VISITORS * v;
+  modes[i] += (1 - visitors) * v;
+  modes[i - 3 * n] += visitors * v;
 }
 
 /** T-3503: what the last regional answers may hold (a zone's answer is 48 bytes a square: New York about 2 MB,
@@ -214,6 +212,8 @@ export interface QueriesHost {
   readonly levels: { readonly releveling: Set<CityId> };
   readonly refreshing: boolean;
   readonly cachedModes: StoredDemand["modes"] | null;
+  /** the visitors' share of an airport's trip ends, from the workers' WASM (0 until the first is ready) */
+  readonly airportVisitors: number;
   readonly cityVersion: Map<CityId, number>;
   readonly pushed: Map<string, SumsParts[]>;
   readonly fpool: FocusPool | null;
@@ -583,7 +583,7 @@ export class DemandQueries {
       at.forEach((c, i) => {
         const rail = Math.max(0, s[3 * i + 1]), walk = Math.max(0, s[3 * i + 2]);
         const v = [rail, walk, Math.max(0, s[3 * i] - rail - walk)];
-        for (let b = 0; b < 3; b++) { addAir(modes, n, (o + b) * n + c, v[b], flip); put.push((o + b) * n + c); add.push(v[b]); }
+        for (let b = 0; b < 3; b++) { addAir(modes, n, (o + b) * n + c, v[b], flip, this.h.airportVisitors); put.push((o + b) * n + c); add.push(v[b]); }
       });
     });
     if (keep === undefined) return;
@@ -596,7 +596,7 @@ export class DemandQueries {
   lastAir = new Map<string, { n: number; at: Int32Array; add: Float64Array }>();
   private addLastAir(modes: Float32Array, city: CityId, flip: boolean) {
     const last = this.lastAir.get(`${city}:${shownDay.peek()}`);
-    if (last && last.n === modes.length) for (let i = 0; i < last.at.length; i++) addAir(modes, modes.length / 8, last.at[i], last.add[i], flip);
+    if (last && last.n === modes.length) for (let i = 0; i < last.at.length; i++) addAir(modes, modes.length / 8, last.at[i], last.add[i], flip, this.h.airportVisitors);
   }
 
   /** T-3503: the trips with other places added to a zone's legs of every purpose (`everydayToo`) or
@@ -696,7 +696,7 @@ export class DemandQueries {
         const o = 6 * i + 3 * end, b = 3 * end;
         const legs = sum[o], rail = Math.max(0, sum[o + 1]), walk = Math.max(0, sum[o + 2]);
         if (!(legs > 0)) continue;
-        const v = [f * rail, f * walk, f * Math.max(0, legs - rail - walk)], moved = visitors && end === 0 ? AIRPORT_VISITORS : 0;
+        const v = [f * rail, f * walk, f * Math.max(0, legs - rail - walk)], moved = visitors && end === 0 ? this.h.airportVisitors : 0;
         for (let m = 0; m < 3; m++) {
           modes[(b + m) * n + c] += (1 - moved) * v[m];
           if (moved) modes[(b + 3 + m) * n + c] += moved * v[m];

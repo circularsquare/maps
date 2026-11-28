@@ -93,6 +93,15 @@ fn sample_count(kind: usize, trips: f32) -> usize {
 }
 /// No airport trip ends this close to a terminal (its own jobs are not its passengers' ends).
 pub(crate) const AIRPORT_CLEAR_M: f32 = 1500.0;
+/// T-4658: the residents' share of the ends of an airport's ground trips; the rest are visitors', half business jobs and half
+/// leisure jobs (hotels, restaurants, attractions). The page counts a far zone's airport trips at the visitors' share
+/// (`airport_visitors`).
+pub(crate) const AIRPORT_RESIDENTS: f64 = 0.5;
+/// The visitors' share of an airport's trip ends, for the page (`AIRPORT_RESIDENTS`).
+#[wasm_bindgen]
+pub fn airport_visitors() -> f64 {
+    1.0 - AIRPORT_RESIDENTS
+}
 /// T-3502: big airports draw ground trips from farther away. An airport's O&D passengers a year
 /// over `AIR_FAR_FROM`, kept between 1 and `AIR_FAR_MAX`, multiply its decay length and its reach
 /// (`AIR_REACH_M`, where `local_share` ends), the reach at most `AIR_REACH_MAX_M` and faded over its
@@ -1898,16 +1907,17 @@ impl EverydayApi {
         };
         let air_decay = |k: usize| decay[AIRPORT] * air_m.get(k).copied().unwrap_or(1.0);
         let airport_reach: Vec<f32> = if air_m.iter().any(|&m| m > 1.0) { air_m.iter().map(|&m| air_reach_m(m)).collect() } else { vec![] };
-        // Airports: the home and visitor ends are half residents, a quarter jobs (business
-        // visitors) and a quarter leisure jobs (hotels, restaurants, attractions), each normalised.
+        // Airports: the home and visitor ends are `AIRPORT_RESIDENTS` residents (half), then equal shares of jobs (business
+        // visitors) and leisure jobs (hotels, restaurants, attractions), each normalised.
         // Each airport keeps its own total: its trips are divided by its draw over every origin
         // (`airport_draw`), so an origin cell's sampled destinations pick airports by that
         // normalised mass times the decay, and the cell sends its weight times their sum.
         let (airport_origin, airport_visitor, airport_mass) = match &airport_trips {
             Some(trips) => {
                 let tj = sum(engine.jobs()).max(1e-9);
+                let each = (1.0 - AIRPORT_RESIDENTS) / 2.0;
                 let mut origin: Vec<f32> = (0..n)
-                    .map(|c| (0.5 * engine.pop()[c] as f64 / tp + 0.25 * engine.jobs()[c] as f64 / tj + 0.25 * leisure[c] as f64 / tl.max(1e-9)) as f32)
+                    .map(|c| (AIRPORT_RESIDENTS * engine.pop()[c] as f64 / tp + each * engine.jobs()[c] as f64 / tj + each * leisure[c] as f64 / tl.max(1e-9)) as f32)
                     .collect();
                 // the airport's own jobs are not where its passengers come from (a terminal's
                 // block holds tens of thousands of airport jobs): no ends within 1.5 km of one
@@ -1919,7 +1929,7 @@ impl EverydayApi {
                     }
                 }
                 let mass = airport_draw(&engine.z, &members, &origin, trips, air_decay);
-                let visitor = (0..n).map(|c| if origin[c] > 0.0 { (1.0 - (0.5 * engine.pop()[c] as f64 / tp) / origin[c] as f64).clamp(0.0, 1.0) as f32 } else { 0.0 }).collect();
+                let visitor = (0..n).map(|c| if origin[c] > 0.0 { (1.0 - (AIRPORT_RESIDENTS * engine.pop()[c] as f64 / tp) / origin[c] as f64).clamp(0.0, 1.0) as f32 } else { 0.0 }).collect();
                 (origin, visitor, Some(mass))
             }
             None => (vec![], vec![], None),
