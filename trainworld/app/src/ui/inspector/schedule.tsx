@@ -478,12 +478,16 @@ function rowNudges(d: Float64Array): RowNudge[] {
   for (let i = 0; i + 4 <= d.length; i += 4 + d[i + 3]) out.push({ offset: d[i], half: d[i + 1], held: d[i + 2] > 0, others: Array.from(d.subarray(i + 4, i + 4 + d[i + 3])) });
   return out;
 }
-/** A click's step, s: 1 min, with Shift 15 s, with Ctrl 10 min. */
-const NUDGE_STEPS: [number, number, number] = [60, 15, 600];
+/** A click's step, s: 1 min, with Shift 15 s, with Ctrl 10 min (also a moved train's, TrainMove.tsx). */
+export const NUDGE_STEPS: [number, number, number] = [60, 15, 600];
+/** "4 min", "1m15s": seconds as an offset's size. */
+export function offsetSize(s: number): string {
+  const a = Math.abs(Math.round(s));
+  return a % 60 === 0 ? t("inspector.min", { n: tNumber(a / 60) }) : duration(a);
+}
 /** "+4 min", "−1m15s", "0 min". */
-function offsetText(s: number): string {
-  const r = Math.round(s), a = Math.abs(r);
-  const v = a % 60 === 0 ? t("inspector.min", { n: tNumber(a / 60) }) : duration(a);
+export function offsetText(s: number): string {
+  const r = Math.round(s), v = offsetSize(r);
   return r > 0 ? "+" + v : r < 0 ? "−" + v : v;
 }
 

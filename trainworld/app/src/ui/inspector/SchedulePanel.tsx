@@ -24,6 +24,7 @@ import { limitsFrom } from "./LineInspector";
 import { useChartLinks } from "./MareyChart";
 import { TrainTable, useRelated } from "./TrainTable";
 import { pickedTrain } from "./trainPick";
+import { undoKeys } from "../../game/fareUndo";
 import { NO_LIMITS, Schedule, useLinePeriods, vehicleOf, vehiclesText } from "./schedule";
 import { ONLY_TIP, OnlyIcon } from "./stopOnly";
 
@@ -287,7 +288,7 @@ function Frame({ label, title, mode, narrow = false, children }: { label: string
       onCancel={(e) => { e.preventDefault(); escape(); }}
       onPointerDown={(e) => { pressedOutside.current = e.target === e.currentTarget; }}
       onClick={(e) => { if (e.target === e.currentTarget && pressedOutside.current) close(); }}
-      onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Escape") { e.preventDefault(); escape(); } }}>
+      onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Escape") { e.preventDefault(); escape(); } else undoKeys(e); }}>
       <div class="saves-inner">
         <div class="saves-head sp-title">
           <h2>{title}<span class="sp-word">{t("schedulePanel.schedule")}</span></h2>

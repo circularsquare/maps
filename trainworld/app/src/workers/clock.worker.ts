@@ -33,7 +33,7 @@ import { isMemoryFailure, loadFailKey } from "../game/loadText";
 import { autosave, bindSlots, CLOUD_RETRY_MS, pastedClips, cloudFlush, cloudKick, cloudUp, heldFrom, heldNew, hold, intoNewSlot, intoView, leave, letGoSlot, manageSlot, NO_MEMORY_TO_SAVE, noteUnsaved, pendingGame, publishSlots, saveConverted, saves } from "./slots";
 import { rowsFirst } from "./clockWordLines";
 import { bookCharge, buildSnapshot, busQuoteLL, complexOfNodes, editSteps, nameOnly, putPreviewAt, putXferSet, sameFloats, scheduleSnapshot, sendTrips, snapStations, stationsKey, stepBoarding, turnHour, xferSet } from "./clockDemand";
-import { apply, buildingQuoteAnswer, CLIP_GONE, CLIP_NEWER, CLIP_UNREADABLE, designOf, doubleUpAnswer, DROP_REFUSED, holdClip, freeEnds, INSERT_REFUSED, issues, newLineShape, ORDER_REFUSED, paidFor, pisArr, rebuildQuoteAnswer, routeArgs, savedHidden, savedShapes } from "./clockEdits";
+import { apply, buildingQuoteAnswer, CLIP_GONE, CLIP_NEWER, CLIP_UNREADABLE, designOf, doubleUpAnswer, DROP_REFUSED, holdClip, freeEnds, INSERT_REFUSED, issues, MOVE_REFUSED, newLineShape, ORDER_REFUSED, paidFor, pisArr, rebuildQuoteAnswer, routeArgs, savedHidden, savedShapes } from "./clockEdits";
 import { goneLineFares, loadFares, newLineFare, pinFareRef, startFares, tidyLineFares, tidyStationFares } from "./clockFares";
 import { EARLY_WAIT_MS, followTimer, followUp, goesAhead, guardedFollowUp, heldEdges, HOLD_MS, holdOn, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, passesHeld, previewStaleSeq, putPreviewStaleSeq, sendStale, settleOwedNow, stale, standAside, startNow, stepThenRun, takeForced, waitsFollowUp, Waiting, whenStateWent } from "./clockFollowUp";
 import { masksForClip, putLoadMaskWait } from "./clockGround";
@@ -1063,7 +1063,7 @@ async function handleMessage(msg: ToClock) {
     // an op of two edits (T-1899) says what both charged
     const charge = r === 0 ? charged ?? api.last_charge() : 0;
     const op = msg.op, seq = msg.seq;
-    const answer = (early?: boolean, held?: Float32Array[]) => send({ kind: "edited", seq, ok: r === 0, issues: r === 0 ? why ?? [] : r === INSERT_REFUSED ? ["InsertStop"] : r === DROP_REFUSED ? ["DropStop"] : r === ORDER_REFUSED && fault ? [`StopOrder:${fault.join(":")}`] : r === CLIP_NEWER ? ["ClipNewer"] : r === CLIP_UNREADABLE ? ["ClipUnreadable"] : r === CLIP_GONE ? ["ClipGone"] : issues(), charge, line, node, paid: paidFor(op), skipped, pasted, ms: { apply: tB - tA, ...timing, ...forced, ...waited, total: performance.now() - tA }, early, held }); // i18n-ignore
+    const answer = (early?: boolean, held?: Float32Array[]) => send({ kind: "edited", seq, ok: r === 0, issues: r === 0 ? why ?? [] : r === INSERT_REFUSED ? ["InsertStop"] : r === DROP_REFUSED ? ["DropStop"] : r === ORDER_REFUSED && fault ? [`StopOrder:${fault.join(":")}`] : r === MOVE_REFUSED && why ? why : r === CLIP_NEWER ? ["ClipNewer"] : r === CLIP_UNREADABLE ? ["ClipUnreadable"] : r === CLIP_GONE ? ["ClipGone"] : issues(), charge, line, node, paid: paidFor(op), skipped, pasted, ms: { apply: tB - tA, ...timing, ...forced, ...waited, total: performance.now() - tA }, early, held }); // i18n-ignore
     if (r !== 0) return answer();
     placedNameless(api, msg.op, game);
     // T-4145: what the page can show of the edit, before its rows and network (a stop click's line path, T-4114)
@@ -1301,7 +1301,7 @@ async function handleMessage(msg: ToClock) {
       : q.what === "lineNudges" ? api.line_nudges(q.line, !!q.weekend)
       : q.what === "lineMarks" ? api.line_marks(q.line)
       : q.what === "lineRelated" ? api.line_related(q.line, complexOfNodes())
-      // T-2603: the line's timetable chart, four numbers a trip (`TrackApi.line_trips`)
+      // T-2603: the line's timetable and chart, `TRIP_STRIDE` numbers a trip (`TrackApi.line_trips`, ui/inspector/lineTrips.ts)
       : q.what === "lineTrips" ? api.line_trips(q.line, q.t0, q.t1)
       // T-3346: a station's departures board, three numbers a departure (`TrackApi.station_departures`)
       : q.what === "stationDeps" ? api.station_departures(q.line, q.node, q.t0, q.t1)

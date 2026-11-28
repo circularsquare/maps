@@ -2706,3 +2706,6 @@ mod t4112_tests;
 /// T-4152: joining onto the end of other track.
 #[cfg(test)]
 mod t4152_tests;
+/// T-4597: moved trains in the timetable's readout and the edit that moves one.
+#[cfg(test)]
+mod move_tests;

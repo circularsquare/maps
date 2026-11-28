@@ -332,6 +332,10 @@ table.sched td.sched-offset .stepper .v { min-width: 50px; }
 .tt-col.on { background: var(--shade); opacity: 1; }
 /* T-4555: the picked train, its column tinted in its line's ink, over the drawn columns it lands on */
 .tt-col.picked, .tt-bullet.picked { z-index: 1; }
+/* T-4556: the picked train's arrows, over its column in the head's top band; a dot over a moved train's bullet */
+.tt-move { position: absolute; top: 3px; z-index: 1; transform: translateX(-50%); white-space: nowrap; }
+.tt-move .stepper .v { min-width: 52px; background: var(--bg); }
+.tt-bullet.moved::before { content: ""; position: absolute; top: -4px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--text); }
 .tt-col.picked { opacity: 1; color: var(--ink); background-color: color-mix(in srgb, var(--ink) 15%, var(--bg)); background-image: inherit; }
 .tt-chart { margin-top: 6px; cursor: grab; user-select: none; touch-action: pan-x pan-y; }
 .tt-scroll.dragging, .tt-scroll.dragging *, .tt-chart:active { cursor: grabbing; }

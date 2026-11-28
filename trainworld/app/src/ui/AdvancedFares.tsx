@@ -16,7 +16,7 @@ import { countryFareScales, faresIn } from "../game/fareDefault";
 import { cityById, isCity, zoneCountry } from "../game/cities";
 import { goToCity } from "./Cities";
 import { moneyState, stationCity, stationCountry } from "../game/money";
-import { redo, undo, changeFares } from "../game/fareUndo";
+import { undoKeys, changeFares } from "../game/fareUndo";
 import { ask, selection } from "../game/ui";
 import { setFareByCity, setFareRef, world } from "../game/world";
 import { currencySpec, fromShown, price, priceTyped, toShown, unitMetres, unitShort } from "../game/format";
@@ -213,12 +213,7 @@ function Panel({ start }: { start: string }) {
         // Esc in a typed value's box only cancels the typing (the box's own handler)
         if (e.key === "Escape") { e.preventDefault(); if (!(e.target instanceof HTMLInputElement)) escape(); return; }
         // the game's undo keys, which stop at the dialog: fare changes and then the track's (T-1130)
-        const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement;
-        if ((e.ctrlKey || e.metaKey) && !e.altKey && !typing) {
-          const k = e.key.toLowerCase();
-          if (k === "z" && !e.shiftKey) { e.preventDefault(); void undo(); }
-          else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); void redo(); }
-        }
+        undoKeys(e);
       }}>
       <div class="saves-inner">
         <div class="saves-head sp-title">

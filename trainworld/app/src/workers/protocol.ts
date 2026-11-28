@@ -220,6 +220,10 @@ export type EditOp =
   /** T-3742: row `row` of a rail line (its rows in the day's order) nudged `by` seconds later, earlier when
    * negative, within half its headway (`TrackApi.nudge_row`). Undoable; buys nothing */
   | { op: "nudgeRow"; line: number; row: number; by: number; weekend?: boolean }
+  /** T-4597: line `line`'s train of run `run` leaving at `dep` in its pattern (`lineTrips`' `at`) moved `by` seconds later,
+   * earlier when negative, as far as it and the trains timed with it may go (`TrackApi.move_train`). Undoable; buys
+   * nothing. Refused at a limit with `TrainMove:<why>:<limit>:<node>:<at>` (`TrackApi.move_refusal`) */
+  | { op: "moveTrain"; line: number; run: number; dep: number; by: number }
   /** a field left out keeps the line's own as the worker has it now, so an edit never carries a stale
    * name, colour or symbol over one still on its way (T-1812); `letter` is the symbol set by hand, "" for none */
   | { op: "lineLook"; line: number; name?: string; colour?: string; letter?: string }

@@ -23,6 +23,7 @@ import type { NetworkBuffers } from "../../map/network";
 import { queryClock } from "../../workers/clockClient";
 import { useClockQuery } from "../useClockQuery";
 import { clipPath, gradePasses, sharedStretches, type Pass, type Shared } from "./mareyShare";
+import { lineTrips, type LineTrip } from "./lineTrips";
 import { profileRun } from "../../map/profiles";
 
 const TOP = 8, AXIS = 22;
@@ -80,8 +81,8 @@ function reachTau(pts: number[], s: number): number {
   return pts[pts.length - 2] ?? 0;
 }
 
-interface Trip { p: number; dep: number; end: number }
-const tripsOf = (d: Float64Array): Trip[] => Array.from({ length: d.length / 4 }, (_, i) => ({ p: d[i * 4], dep: d[i * 4 + 1], end: d[i * 4 + 2] }));
+type Trip = LineTrip;
+const tripsOf = lineTrips;
 
 /** What the chart draws besides the line's own trains (T-2660): the lines over its track and the
  * at-grade crossings of its path, by the network build. */

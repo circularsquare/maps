@@ -105,8 +105,9 @@ fn blueprint_construct_run() {
     let t0 = 8.0 * 3600.0;
     let one = a.line_trips(id, t0, t0 + 3600.0);
     let all = a.trips(t0);
-    assert_eq!(one.len(), all.len(), "{one:?} {all:?}");
-    for (x, y) in one.chunks(4).zip(all.chunks(4)) {
+    let stride = a.line_trip_stride() as usize;
+    assert_eq!(one.len() / stride, all.len() / 4, "{one:?} {all:?}");
+    for (x, y) in one.chunks(stride).zip(all.chunks(4)) {
         assert_eq!(x[0] as f32, y[0]);
         assert!((x[1] - t0 - y[1] as f64).abs() < 0.01 && (x[2] - t0 - y[2] as f64).abs() < 0.01, "{x:?} {y:?}");
     }

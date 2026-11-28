@@ -1,0 +1,73 @@
+// T-4556 (T-4511 stage 14): moving the train picked in the schedule window's timetable, from the arrows above its column:
+// an undoable service edit that buys nothing (`moveTrain`, TrackApi.move_train). Steps made while one is out add up into
+// the next, as an Offset step's do (nudge.ts); a step refused at a limit knocks and keeps the reason for the arrow's hover.
+
+import { signal } from "@preact/signals";
+import { edit, knock, world } from "./world";
+
+/** A train as a move names it: its line's number, its run and its departure in the line's pattern (`lineTrips`' `at`). */
+export interface MoveTarget { line: number; run: number; at: number }
+export const moveKey = (m: MoveTarget) => `${m.line}:${m.run}:${m.at}`;
+
+/** A train's move as stepped and not yet in the timetable's trips: `target` the seconds the value shows meanwhile, `sent`
+ * what the edits sent reach, `from` the world version holding them (Infinity while one is out). */
+interface Pending { key: string; target: number; sent: number; busy: boolean; from: number }
+export const pendingMove = signal<Pending | null>(null);
+
+/** Why a train can't move further one way (`TrackApi.move_refusal`): `dir` the way (-1 earlier, 1 later), `limit` the seconds
+ * it is moved at that end, the reason and the stop and game time it names (null where it names none). */
+export interface MoveLimit { key: string; dir: number; limit: number; why: "Leaves" | "Arrives" | "Close" | "Far" | "NoTimetable" | "NoTrain"; node: number | null; at: number | null }
+export const moveLimit = signal<MoveLimit | null>(null);
+
+const WHYS = new Set(["Leaves", "Arrives", "Close", "Far", "NoTimetable", "NoTrain"]);
+/** A refusal's words (`TrainMove:<why>:<limit>:<node>:<at>`) for train `key` stepped way `dir`; null for another refusal. */
+export function moveLimitOf(key: string, dir: number, issue: string): MoveLimit | null {
+  const [kind, why, limit, node, at] = issue.split(":");
+  if (kind !== "TrainMove" || !WHYS.has(why)) return null;
+  const num = (s: string | undefined) => (s ? Number(s) : null);
+  return { key, dir, limit: Number(limit), why: why as MoveLimit["why"], node: num(node), at: num(at) };
+}
+
+let sending: Promise<boolean> | null = null;
+
+/** Step train `m` from the seconds it is moved now (`now`) to `to`. Resolves false when a step was refused at a limit (the
+ * knock has played), true when the steps went ahead. */
+export function stepMove(m: MoveTarget, now: number, to: number): Promise<boolean> {
+  const key = moveKey(m), p = pendingMove.peek();
+  const was = p?.key === key ? p : { key, target: now, sent: now, busy: false, from: Infinity };
+  pendingMove.value = { ...was, target: to };
+  if (was.busy && sending) return sending;
+  return (sending = send(m, key));
+}
+
+function put(key: string, p: Partial<Pending>) {
+  const was = pendingMove.peek();
+  if (was?.key === key) pendingMove.value = { ...was, ...p };
+}
+
+async function send(m: MoveTarget, key: string): Promise<boolean> {
+  put(key, { busy: true, from: Infinity });
+  for (;;) {
+    const p = pendingMove.peek();
+    if (p?.key !== key) return true;
+    const by = p.target - p.sent;
+    if (Math.abs(by) < 0.5) break;
+    const a = await edit({ op: "moveTrain", line: m.line, run: m.run, dep: m.at, by }, true, true);
+    if (!a.ok) {
+      moveLimit.value = moveLimitOf(key, Math.sign(by), a.issues[0] ?? "");
+      knock();
+      // the steps that went ahead show until the trips do
+      put(key, { target: p.sent, busy: false, from: world.peek()?.version ?? 0 });
+      return false;
+    }
+    put(key, { sent: p.sent + by });
+  }
+  put(key, { busy: false, from: world.peek()?.version ?? 0 });
+  return true;
+}
+
+/** The timetable's trips read at world version `version`: a move they hold shows from them. */
+export function movesSeen(version: number): void {
+  const p = pendingMove.peek();
+  if (p && !p.busy && version >= p.from) pendingMove.value = null;
+}

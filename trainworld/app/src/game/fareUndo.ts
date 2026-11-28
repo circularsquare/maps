@@ -79,3 +79,14 @@ export function redo() {
   version.value++;
   return send(s.to);
 }
+
+/** The game's undo keys (Ctrl+Z; Ctrl+Y or Ctrl+Shift+Z to redo) for a dialog that keeps keys from the game's own handler
+ * (main.ts), not while typing in a box; true when it was one. */
+export function undoKeys(e: KeyboardEvent): boolean {
+  const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement;
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || typing) return false;
+  const k = e.key.toLowerCase();
+  if (k === "z" && !e.shiftKey) { e.preventDefault(); void undo(); return true; }
+  if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); void redo(); return true; }
+  return false;
+}
