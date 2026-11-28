@@ -311,8 +311,8 @@ fn set_way(net: &crate::track::net::Network, edge: u32, d: &mut EdgeData, dir: u
     d.tracks.set_way(dir);
     if dir == 1 || dir == 2 {
         for end in 0..2u32 {
-            // T-4031: a loose end stays loose
-            if net.join_applies(edge << 1 | end) && d.tracks.single_join(end as usize) != Join::Loose {
+            // T-4031: a loose end stays loose; T-4067: a linked one linked
+            if net.join_applies(edge << 1 | end) && !d.tracks.single_join(end as usize).apart() {
                 let away = (dir == 1) == (end == 0);
                 d.tracks.set_join(end as usize, crate::track::ways::join_for(away, net.right_hand));
             }

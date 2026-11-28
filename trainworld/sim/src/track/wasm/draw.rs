@@ -401,6 +401,10 @@ impl TrackApi {
                 }
             }
         }
+        // T-4067: a single drawn from a loose track end (or one already linked) across its node links to that end alone
+        if tracks == 1 {
+            self.link_ends(&mut ops, [(&ra, &verts, (at[0], at[1])), (&rb, &back, (at[2], at[3]))]);
+        }
         self.route_bridged = bridged.unwrap_or_default();
         let mut express = vec![];
         if quad {
@@ -469,6 +473,40 @@ impl TrackApi {
         }
         self.route_express = express;
         Ok((Op::Batch(ops), verts, new_nodes, new_edges))
+    }
+
+    /// T-4067: a single route's ends (start, end: its resolved end, its corners out from there, the pointer's join
+    /// point) each linked by hand (`Join::Link`) to the track end across its node the pointer picks where that one
+    /// connects to nothing (`Join::Loose`) or is linked already (a second single then shares its link, a turnout):
+    /// the route's end piece and that track's record in `ops`, a new link where it had none. Other ends are left as
+    /// `end_joins` made them.
+    fn link_ends(&mut self, ops: &mut Vec<Op>, ends: [(&Resolved, &Vec<Pi>, (f64, f64)); 2]) {
+        let mut fresh = None;
+        for (k, (r, out, at)) in ends.into_iter().enumerate() {
+            let net = &self.w.net;
+            let Some((c, slot, had)) = link_pick(net, r, out, at) else { continue };
+            // (a piece this route splits is laid again by the split: leave it unlinked)
+            if ops.iter().any(|o| matches!(o, Op::Split { edge, .. } if *edge == c >> 1)) {
+                continue;
+            }
+            let link = had.unwrap_or_else(|| {
+                let next = fresh.unwrap_or_else(|| net.next_link());
+                fresh = Some(next.saturating_add(1));
+                next
+            });
+            let piece = if k == 0 { self.route_pieces.first() } else { self.route_pieces.last() };
+            if let Some(Op::Edge { data: Some(d), .. }) = ops.iter_mut().find(|o| matches!(o, Op::Edge { id, .. } if Some(id) == piece)) {
+                d.tracks.set_join(k, Join::Link(link));
+            }
+            self.route_join_out[k] = 3;
+            let (e, end) = (c >> 1, (c & 1) as usize);
+            if let Some(Op::Edge { data: Some(d), .. }) = ops.iter_mut().rev().find(|o| matches!(o, Op::Edge { id, data: Some(_) } if *id == e)) {
+                d.tracks.recs_mut()[slot].join[end] = Join::Link(link);
+            } else if let Some(mut d) = self.w.net.edge_data(e) {
+                d.tracks.recs_mut()[slot].join[end] = Join::Link(link);
+                ops.push(Op::Edge { id: e, data: Some(d) });
+            }
+        }
     }
 
     pub(super) fn resolve(&mut self, end: End, other_split: Option<(u32, f64)>, nodes: &mut Vec<u32>, edges: &mut Vec<u32>) -> Result<Resolved, Issue> {
@@ -942,7 +980,8 @@ impl TrackApi {
     }
 
     /// T-3137: the last route's (preview or add) joins at its start and end (`TrackRec::join`, `Join::code`: 0
-    /// none, 1 the left track looking out from the node along the route, 2 the right), then per
+    /// none, 1 the left track looking out from the node along the route, 2 the right; T-4067: 3 linked by hand to the
+    /// track the pointer picked, `link_ends`), then per
     /// piece in the order drawn its way after the edit: 0 both, 1 along the drawing, 2 against.
     pub fn route_joins(&self) -> Vec<u8> {
         self.route_join_out.iter().chain(&self.route_ways).copied().collect()
@@ -1653,6 +1692,51 @@ fn end_joins(net: &Network, r: &Resolved, out: &[Pi], at: (f64, f64), single: bo
         theirs = ends_before_double(net, &there);
     }
     (own, theirs)
+}
+
+/// T-4067: the track end across the node at route end `r` (an existing node; `out` the route's corners from there)
+/// nearest the pointer's join point `at` (none without one), where it connects to nothing (`Join::Loose`) or is
+/// linked by hand (`Join::Link`): as (piece end code, slot, its link). Each track end lies at the node's point, its
+/// offset off its piece's centre line, as the map draws it. None where the nearest is any other.
+fn link_pick(net: &Network, r: &Resolved, out: &[Pi], at: (f64, f64)) -> Option<(u32, usize, Option<u16>)> {
+    if !(at.0.is_finite() && at.1.is_finite()) || r.dirs.is_empty() || out.len() < 2 || !r.ops.is_empty() || !net.node_ok(r.node) {
+        return None;
+    }
+    let (dx, dy) = (out[1].x - r.x, out[1].y - r.y);
+    let along = |th: f64| th.cos() * dx + th.sin() * dy;
+    let th = if r.dirs.len() == 1 || along(r.dirs[0]) >= along(r.dirs[1]) { r.dirs[0] } else { r.dirs[1] };
+    let k = kk(net.frame().scaled(), r.y);
+    let mut best: Option<(f64, u32, usize, Join)> = None;
+    for &c in net.node_ports[r.node as usize].ends() {
+        let (e, which) = (c >> 1, c & 1);
+        let (pcs, len) = (net.edge_pieces(e), net.edge_len[e as usize]);
+        if pcs.is_empty() || net.edge_crossover[e as usize] {
+            continue;
+        }
+        // its heading leaving the node, and its a to b heading there
+        let h = if which == 0 { geom::pos_at(pcs, 0.0).2 } else { geom::pos_at(pcs, len).2 + PI };
+        if (h - th).cos() > 0.0 {
+            continue;
+        }
+            let ab = if which == 0 { h } else { h - PI };
+        let recs = net.edge_recs[e as usize].recs();
+        for t in net.piece_tracks(e) {
+            let tr = net.track(t);
+            let Some(slot) = recs.iter().position(|q| q.key == tr.key) else { continue };
+            // (metres to the frame's units there)
+            let off = tr.off as f64 * k;
+            let (x, y) = (r.x - off * ab.sin(), r.y + off * ab.cos());
+            let d = (x - at.0).hypot(y - at.1);
+            if best.as_ref().map_or(true, |b| d < b.0) {
+                best = Some((d, c, slot, recs[slot].join[which as usize]));
+            }
+        }
+    }
+    match best? {
+        (_, c, slot, Join::Loose) => Some((c, slot, None)),
+        (_, c, slot, Join::Link(k)) => Some((c, slot, Some(k))),
+        _ => None,
+    }
 }
 
 /// T-3956: a route this few metres off its start's heading 200 m out runs straight on (`end_joins`).

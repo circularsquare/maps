@@ -656,9 +656,9 @@ impl Network {
         let rs: Vec<u32> = stops.iter().rev().copied().collect();
         let own = self.back_own(stops, path, ones, picks);
         // T-4024: a partner may end loose where its pair runs on (an added track), so a step onto or off a track with
-        // a loose end must be a move or a turn its node holds (only such steps are asked: old saves have no loose
-        // end, so their returns stay as they were)
-        let loose = |p: PathEntry| self.track_of(p).is_some_and(|t| self.track(t).loose.contains(&true));
+        // a loose end (T-4067: or one linked by hand) must be a move or a turn its node holds (only such steps are
+        // asked: old saves have no such end, so their returns stay as they were)
+        let loose = |p: PathEntry| self.track_of(p).is_some_and(|t| self.track(t).apart());
         let back: Option<Vec<PathEntry>> = path.iter().rev().map(|&p| self.partner_entry(p)).collect::<Option<Vec<PathEntry>>>().filter(|b| {
             b.windows(2).all(|w| path_edge(w[0]) == path_edge(w[1]) || !(loose(w[0]) || loose(w[1])) || self.move_ok(w[0], w[1]) || self.turn_ok(w[0], w[1]))
         });

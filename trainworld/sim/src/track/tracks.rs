@@ -7,7 +7,8 @@
 //! A piece holds 1 to 16 tracks, each with a way of its own or the default (single track's from `ways.rs`, a
 //! bundle's A B A B by the running side, `compile::default_way`). Line paths name a track by its key (`net::entry`,
 //! T-4033). Partners follow 01-model's bracket rule (`repair`). Left and right joins are single track's (T-3137); a
-//! track end of any piece may be loose (`Join::Loose`).
+//! track end of any piece may be loose (`Join::Loose`) or linked by hand to the track ends sharing its link
+//! (`Join::Link`, T-4067).
 
 use super::compile::{default_way, WAY_AB, WAY_BA};
 
@@ -33,13 +34,19 @@ pub enum Join {
     /// for a move from the arriving track, so an edit making an end loose at a station must check its lines itself
     /// (notes/T-4031.md).
     Loose,
+    /// T-4067: connected by hand to the track ends across its node that hold the same link, and to nothing else there
+    /// (the track tool's connect: a single drawn from a loose end, `draw.rs` `link_pick`). Its turns stay, as a loose
+    /// end's. Links name no piece or key, so splits, joins of pieces, undo and a load (keys become slots) keep them;
+    /// an end whose link no other end at its node holds connects to nothing (a deleted connection). The number is
+    /// unique in the network (`Network::next_link`).
+    Link(u16),
 }
 
 impl Join {
-    /// The file's code (TWT7): 0 auto, 1 left, 2 right, 3 loose.
+    /// The file's code (TWT7): 0 auto, 1 left, 2 right, 3 loose. A link writes 0 here and its number apart (`save.rs`).
     pub fn code(self) -> u8 {
         match self {
-            Join::Auto => 0,
+            Join::Auto | Join::Link(_) => 0,
             Join::Left => 1,
             Join::Right => 2,
             Join::Loose => 3,
@@ -63,6 +70,19 @@ impl Join {
             Join::Right => Some(Side::Right),
             _ => None,
         }
+    }
+
+    /// T-4067: the link of a linked end, else none.
+    pub fn link(self) -> Option<u16> {
+        match self {
+            Join::Link(k) => Some(k),
+            _ => None,
+        }
+    }
+
+    /// T-4067: an end that takes none of `Auto`'s moves across its node: loose, or linked by hand.
+    pub fn apart(self) -> bool {
+        matches!(self, Join::Loose | Join::Link(_))
     }
 
     pub fn of_side(s: Side) -> Join {
@@ -301,6 +321,16 @@ impl Tracks {
         self.0.iter().any(|t| t.join[end] == Join::Loose)
     }
 
+    /// Whether any track end at `end` takes none of `Auto`'s moves (`Join::apart`: loose, or linked by hand).
+    pub fn apart_at(&self, end: usize) -> bool {
+        self.0.iter().any(|t| t.join[end].apart())
+    }
+
+    /// T-4067: the largest link any of these tracks holds.
+    pub fn max_link(&self) -> Option<u16> {
+        self.0.iter().flat_map(|t| t.join).filter_map(Join::link).max()
+    }
+
     /// The same tracks with every join at `end` back to `Auto`: a piece split in two, whose halves meet at a new
     /// plain node there, where slot i carries on as slot i.
     pub fn cleared_at(&self, end: usize) -> Tracks {
@@ -332,8 +362,8 @@ impl Tracks {
     }
 
     /// A piece's tracks the model can hold: 1 to 16, keys under 16 and unique, ways 0 to 3; single track with no
-    /// stored partner; on more tracks each partner its own track or one naming it back, and joins only `Auto` or
-    /// `Loose` (left and right are single track's).
+    /// stored partner; on more tracks each partner its own track or one naming it back, and joins only `Auto`,
+    /// `Loose` or `Link` (left and right are single track's).
     pub fn valid(&self) -> bool {
         let n = self.0.len();
         if n == 0 || n > MAX_TRACKS || self.0.iter().any(|t| t.key as usize >= MAX_TRACKS || t.way > 3) {
@@ -346,7 +376,7 @@ impl Tracks {
             return self.0[0].partner.is_none();
         }
         self.0.iter().all(|t| {
-            t.join.iter().all(|j| matches!(j, Join::Auto | Join::Loose))
+            t.join.iter().all(|j| matches!(j, Join::Auto | Join::Loose | Join::Link(_)))
                 && t.partner.map_or(true, |k| k == t.key || self.0.iter().any(|o| o.key == k && o.partner == Some(t.key)))
         })
     }

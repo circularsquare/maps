@@ -103,9 +103,63 @@ impl Network {
             1 => if self.platform_len(n as u32) > 0 { Vote::Both } else { Vote::None },
             // double track or a crossover on: the run meets track that runs both ways, unless it
             // continues one track of the double (T-3190)
-            _ if self.end_join(c) == Join::Loose => Vote::None,
-            _ => self.join_away(c).map_or(Vote::Both, Vote::Joined),
+            _ => match self.end_join(c) {
+                Join::Loose => Vote::None,
+                // T-4067: linked by hand, the run takes the way of the tracks it is linked to
+                Join::Link(k) => self.link_vote(c, k),
+                _ => self.join_away(c).map_or(Vote::Both, Vote::Joined),
+            },
         }
+    }
+
+    /// T-4067: what the tracks across the node that run end `c` is linked to (`linked_ends`) say about its way: trains
+    /// from the node into the run where they all bring trains in, out of it where they all take trains away, else
+    /// both; nothing where none holds the link. A single track linked to is taken as running both ways (its own way
+    /// is still being worked out here).
+    fn link_vote(&self, c: u32, k: u16) -> Vote {
+        use super::compile::{WAY_AB, WAY_BA};
+        let (mut into, mut out) = (false, false);
+        let linked = self.linked_ends(c, k);
+        for &(o, slot) in &linked {
+            let q = o >> 1;
+            let way = if self.edge_tracks[q as usize] == 1 { WAY_AB | WAY_BA } else { self.slot_ways(q).get(slot).copied().unwrap_or(0) };
+            // trains come into the node on a track running towards the piece end there
+            let (arrive, leave) = if o & 1 == 1 { (WAY_AB, WAY_BA) } else { (WAY_BA, WAY_AB) };
+            into |= way & arrive != 0;
+            out |= way & leave != 0;
+        }
+        match (into, out) {
+            _ if linked.is_empty() => Vote::None,
+            (true, false) => Vote::Joined(true),
+            (false, true) => Vote::Joined(false),
+            _ => Vote::Both,
+        }
+    }
+
+    /// T-4067: the track ends across the node from edge end `c` (`edge << 1 | end`) that hold link `k`
+    /// (`Join::Link`), as (their edge end, slot), from the records alone.
+    pub fn linked_ends(&self, c: u32, k: u16) -> Vec<(u32, usize)> {
+        let n = self.end_node(c >> 1, c & 1);
+        let p = &self.node_ports[n as usize];
+        let Some(i) = p.find(c >> 1, c & 1) else { return vec![] };
+        let mut out = vec![];
+        for j in 0..p.n as usize {
+            let o = p.end[j];
+            if p.side[j] == p.side[i] || !self.edge_ok(o >> 1) {
+                continue;
+            }
+            for (s, t) in self.edge_recs[(o >> 1) as usize].recs().iter().enumerate() {
+                if t.join[(o & 1) as usize] == Join::Link(k) {
+                    out.push((o, s));
+                }
+            }
+        }
+        out
+    }
+
+    /// T-4067: a link no track end holds yet (`Join::Link`).
+    pub fn next_link(&self) -> u16 {
+        (0..self.edge_count() as u32).filter(|&e| self.edge_ok(e)).filter_map(|e| self.edge_recs[e as usize].max_link()).max().map_or(0, |k| k.saturating_add(1))
     }
 
     /// T-3647: a save from before 0.4 (save level 18 or lower) ran every single-track run with a station on it

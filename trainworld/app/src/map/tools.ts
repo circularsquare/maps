@@ -48,7 +48,7 @@ import { gameStamp, onRoadsLanded, type ClockClient, type PreviewAnswer } from "
 import { roadTileTemplate } from "./busRoads";
 import { kAtY, toLngLat, toLocal } from "./geo";
 import { laneState } from "./renderer";
-import { planStopsOf, type Level } from "../game/types";
+import { planStopsOf, type Level, type TrackEdge } from "../game/types";
 import { endHeading } from "./curveCircle";
 import { ahead, asRun, editsSentCount, lastSentSeq, setRunBreak, type Ahead, type Show } from "../game/pending";
 import { ghostTangent, LOCAL_PX, sameLine, warmGhostLocal, type TangentSpec } from "./ghostLocal";
@@ -489,7 +489,7 @@ export class Tools {
     if (hit.kind === "free") return hit;
     const j = this.joinPoint(hit, px, py);
     if (!j) return hit;
-    return { ...hit, ...(j.join ? { join: j.join } : {}), ...(j.dot ? { dot: j.dot } : {}) };
+    return { ...hit, ...(j.join ? { join: j.join } : {}), ...(j.dot ? { dot: j.dot } : {}), ...(j.connect && hit.kind === "node" ? { connect: true as const } : {}) };
   }
 
   /**
@@ -501,10 +501,14 @@ export class Tools {
    * double's loose end the pointer's side always picks one: single track carries on one track, never both (T-3956;
    * merging two singles is done manually).
    */
-  joinPoint(hit: Spot, px: number, py: number): { join?: [number, number]; dot?: [number, number] } | undefined {
+  joinPoint(hit: Spot, px: number, py: number): { join?: [number, number]; dot?: [number, number]; connect?: true } | undefined {
     if (tool.peek() !== "track" || !singleTrack.peek()) return undefined;
     const lanes = laneState(this.map.getZoom()), t = lanes.t, w = clickWorld(), n = this.pickNet;
     if (!w || !n) return undefined;
+    if (hit.kind === "node") {
+      const c = this.looseAt(w, n, hit, px, py);
+      if (c) return c;
+    }
     const doubles = this.doubleEnds(w);
     const edges = hit.kind === "edge" ? (doubles.ids.has(hit.edge) ? [hit.edge] : []) : doubles.byNode.get(hit.node) ?? [];
     // the double's centre line at the hit: per edge its segment through it, of those the one nearest the pointer
@@ -556,6 +560,59 @@ export class Tools {
       if (singles.has(edge)) single = true;
     }
     return single;
+  }
+
+  /**
+   * T-4067: with single track picked at node `hit`, where a track ends connected to nothing (an added track's loose
+   * end, `ClockEdge.loose`): of every track end there, as drawn where it meets the node, the one nearest the pointer
+   * (px, py, local units). Where that one is loose, its point (`join`: the sim connects the route to it alone,
+   * `link_pick`), the dot on it and `connect`; else none, and the double's pick as before.
+   */
+  looseAt(w: NonNullable<ReturnType<typeof world.peek>>, n: NonNullable<Tools["pickNet"]>, hit: Extract<Spot, { kind: "node" }>, px: number, py: number): { join: [number, number]; dot: [number, number]; connect: true } | undefined {
+    const at = this.looseIndex(w).get(hit.node);
+    if (!at) return undefined;
+    const k = kAtY(hit.ly);
+    let best: { d: number; x: number; y: number; loose: boolean } | null = null;
+    for (const e of at) {
+      const pts = n.edgePts.get(e.id);
+      if (!pts || pts.length < 6) continue;
+      const fromA = e.a === hit.node, i = fromA ? 0 : pts.length - 6;
+      // its a to b direction at the node
+      const ux = pts[i + 3] - pts[i], uy = pts[i + 4] - pts[i + 1], ul = Math.hypot(ux, uy);
+      if (!(ul > 0)) continue;
+      const offs = e.offsets?.length ? e.offsets : e.tracks === 2 ? [-LANE_HALF_M, -LANE_HALF_M, -LANE_HALF_M, LANE_HALF_M, LANE_HALF_M, LANE_HALF_M] : [0, 0, 0];
+      for (let tk = 0; 3 * tk + 2 < offs.length; tk++) {
+        // where it meets the node, left of a to b (left on the ground is the local frame's right: local y runs south)
+        const o = offs[3 * tk + (fromA ? 1 : 2)] * k;
+        const x = hit.lx + (uy / ul) * o, y = hit.ly - (ux / ul) * o, d = Math.hypot(x - px, y - py);
+        if (!best || d < best.d) best = { d, x, y, loose: (((e.loose?.[tk] ?? 0) >> (fromA ? 0 : 1)) & 1) === 1 };
+      }
+    }
+    if (!best?.loose) return undefined;
+    const [fx, fy] = this.screen(hit.lx, hit.ly), [tx, ty] = this.screen(best.x, best.y), dl = Math.hypot(tx - fx, ty - fy);
+    const px0 = Math.max(dl, DOT_MIN_PX);
+    return { join: [best.x, best.y], dot: dl > 0.5 ? [((tx - fx) / dl) * px0, ((ty - fy) / dl) * px0] : [0, 0], connect: true };
+  }
+
+  looseIndex_: { edges: unknown; at: Map<number, TrackEdge[]> } | null = null;
+  /** T-4067: per node where a track ends connected to nothing (`ClockEdge.loose`), every piece there, kept while the
+   * world's edges are the same */
+  looseIndex(w: NonNullable<ReturnType<typeof world.peek>>): Map<number, TrackEdge[]> {
+    if (this.looseIndex_?.edges !== w.edges) {
+      const want = new Set<number>(), at = new Map<number, TrackEdge[]>();
+      for (const e of w.edges) for (const b of e.loose ?? []) {
+        if (b & 1) want.add(e.a);
+        if (b & 2) want.add(e.b);
+      }
+      if (want.size) for (const e of w.edges) for (const node of e.a === e.b ? [e.a] : [e.a, e.b]) {
+        if (!want.has(node)) continue;
+        const v = at.get(node);
+        if (v) v.push(e);
+        else at.set(node, [e]);
+      }
+      this.looseIndex_ = { edges: w.edges, at };
+    }
+    return this.looseIndex_.at;
   }
 
   doubleIndex: { edges: unknown; ids: Set<number>; byNode: Map<number, number[]>; loose: Map<number, { edge: number; fromA: boolean }>; singles: Set<number> } | null = null;
@@ -1552,6 +1609,18 @@ export class Tools {
     return { ...a, pts: moved(a.pts, 3)!, verts: moved(a.verts, 4)!, arc, marks: moved(a.marks, 3), legs: moved(a.legs, 4), ramps: moved(a.ramps, 3) };
   }
 
+  /** T-4067: how far join point `at` (local units) lies left of a ghost's drawing (`pts` triples) at its start
+   * (`end` 0) or its end, in metres, as `joinedGhost` takes a linked end's offset; 0 without one */
+  linkedOff(pts: Float32Array, end: 0 | 1, at?: [number, number]): number {
+    const m = pts.length / 3;
+    if (!at || m < 2) return 0;
+    const i = end === 0 ? 0 : m - 1, j = end === 0 ? 1 : m - 2;
+    const s = end === 0 ? 1 : -1, ux = s * (pts[j * 3] - pts[i * 3]), uy = s * (pts[j * 3 + 1] - pts[i * 3 + 1]), ul = Math.hypot(ux, uy);
+    if (!(ul > 0)) return 0;
+    // left on the ground is the local frame's right (local y runs south)
+    return ((at[0] - pts[i * 3]) * uy - (at[1] - pts[i * 3 + 1]) * ux) / ul / kAtY(pts[i * 3 + 1]);
+  }
+
   /** A route preview's ghost: single track as one track close in, double and quad as two each (T-658), as the sim
    * says per segment (T-3134); T-3137: single track's ends on the track of double track they join, as built track's
    * are drawn, and chevrons where it would run one way. */
@@ -1559,7 +1628,7 @@ export class Tools {
     let pts = a.pts, speeds = a.speeds, lanes: number | Uint8Array = a.lanes ?? 255;
     const n = this.pickNet, w = clickWorld(), j = a.joins;
     if (j && (j[0] || j[1]) && speeds && !speeds.some((v) => v < 0)) {
-      const sh = joinedGhost(pts, j);
+      const sh = joinedGhost(pts, j, [this.linkedOff(pts, 0, this.start?.join), this.linkedOff(pts, 1, this.hover?.kind === "node" ? this.hover.join : undefined)]);
       if (sh) {
         const sp = speeds, ln = lanes;
         pts = sh.pts;

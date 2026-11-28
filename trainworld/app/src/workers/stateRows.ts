@@ -716,7 +716,15 @@ export class StateRows {
     }
     // a double whose two tracks are both at their own 2 m either side is drawn as without
     for (const [e, v] of offsets) if (!ways.has(e) && v.length === 6 && v[0] === -v[3] && Math.abs(v[0]) === 2 && v[1] === v[0] && v[2] === v[0] && v[4] === v[3] && v[5] === v[3]) offsets.delete(e);
-    return { bundles, offsets, ways, planned, leads };
+    // T-4067: track ends connected to nothing across their node, per piece each track's bits in id order (1 a, 2 b)
+    const lt = a.loose_track_ends(), loose = new Map<number, number[]>();
+    for (let k = 0; k + 2 < lt.length; k += 3) {
+      let v = loose.get(lt[k]);
+      if (!v) loose.set(lt[k], (v = []));
+      while (v.length <= lt[k + 1]) v.push(0);
+      v[lt[k + 1]] |= 1 << lt[k + 2];
+    }
+    return { bundles, offsets, ways, planned, leads, loose };
   }
   /** the pieces whose `trackSets` records differ between two reads */
   private static tracksMoved(was: TrackSets, now: TrackSets, into: Set<number>) {
@@ -729,14 +737,15 @@ export class StateRows {
     cmp(was.offsets, now.offsets, (m, k) => m.get(k) ?? NO_OFFSETS);
     cmp(was.ways, now.ways, (m, k) => m.get(k) ?? NO_OFFSETS);
     cmp(was.planned, now.planned, pairs);
+    cmp(was.loose, now.loose, (m, k) => m.get(k) ?? NO_OFFSETS);
   }
 
   /** an edge's row from its `edges_info` numbers at `ei[i]`, the sets and its own calls (T-4214: the one place a row is made) */
   private static edgeRow(id: number, ei: ArrayLike<number>, i: number, s: ReturnType<typeof StateRows.edgeSets>, tk: TrackSets, kind: number, setWay: 0 | 1 | 2 | 3, autoWay: 0 | 1 | 2): ClockEdge {
-    const bs = tk.bundles.get(id), ways = tk.ways.get(id), pt = tk.planned.get(id);
+    const bs = tk.bundles.get(id), ways = tk.ways.get(id), pt = tk.planned.get(id), lo = tk.loose.get(id);
     return { id, a: ei[i + 1], b: ei[i + 2], tracks: ei[i + 3] as 1 | 2, built: ei[i + 4] === 1, off: s.offEdges.has(id), hsr: s.hsrEdges.has(id), kind, oneWay: s.oneWays.get(id) ?? 0, join: s.joins.get(id) ?? 0, setWay, autoWay,
       crossover: s.crossovers.has(id), partner: s.crossovers.get(id) ?? -1, lengthM: ei[i + 5], cost: ei[i + 6], vminKmh: ei[i + 7], limit: s.limits.get(id) ?? 0, ramp: s.ramps.get(id) ?? 0,
-      bundle: bs?.[0] ?? 0, slot: bs?.[1] ?? 0, offsets: tk.offsets.get(id) ?? NO_OFFSETS, ...(ways ? { ways } : {}), ...(pt ? { planned: pt[0], plannedSlots: pt[1] } : {}), levelMin: ei[i + 8], levelMax: ei[i + 9] };
+      bundle: bs?.[0] ?? 0, slot: bs?.[1] ?? 0, offsets: tk.offsets.get(id) ?? NO_OFFSETS, ...(ways ? { ways } : {}), ...(pt ? { planned: pt[0], plannedSlots: pt[1] } : {}), ...(lo ? { loose: lo } : {}), levelMin: ei[i + 8], levelMax: ei[i + 9] };
   }
   /** an edge's own calls: its kind, and on single track its way as set and as worked out */
   private static edgeOwn(a: TrackApi, id: number, tracks: number): { kind: number; setWay: 0 | 1 | 2 | 3; autoWay: 0 | 1 | 2 } {
@@ -805,6 +814,7 @@ export class StateRows {
       && r.join === (s.joins.get(id) ?? 0) && r.limit === (s.limits.get(id) ?? 0) && r.ramp === (s.ramps.get(id) ?? 0) && r.setWay === setWay && r.autoWay === autoWay && r.crossover === s.crossovers.has(id) && r.partner === (s.crossovers.get(id) ?? -1)
       && r.bundle === (bs?.[0] ?? 0) && r.slot === (bs?.[1] ?? 0) && sameNumbers(r.offsets ?? NO_OFFSETS, tk.offsets.get(id) ?? NO_OFFSETS) && sameNumbers(r.ways ?? NO_OFFSETS, tk.ways.get(id) ?? NO_OFFSETS)
       && sameNumbers(r.planned ?? NO_OFFSETS, pt?.[0] ?? NO_OFFSETS) && sameNumbers(r.plannedSlots ?? NO_OFFSETS, pt?.[1] ?? NO_OFFSETS)
+      && sameNumbers(r.loose ?? NO_OFFSETS, tk.loose.get(id) ?? NO_OFFSETS)
       && Object.is(r.lengthM, ei[i + 5]) && Object.is(r.cost, ei[i + 6]) && Object.is(r.vminKmh, ei[i + 7]) && r.levelMin === ei[i + 8] && r.levelMax === ei[i + 9];
   }
 

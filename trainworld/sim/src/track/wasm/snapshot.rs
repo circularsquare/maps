@@ -110,6 +110,29 @@ impl TrackApi {
         out.extend(leads.iter().flat_map(|l| [l.node as f32, l.piece as f32, l.end as f32, l.from, l.to, l.single as f32]));
         out
     }
+    /// T-4067: the track ends that connect to nothing across their node (`Join::Loose`, or a link no end across holds,
+    /// `Join::Link`), which the track tool connects a single to: 3 numbers each, the piece, the track's index in id
+    /// order (`track_rows`' order) and its end (0 a, 1 b).
+    pub fn loose_track_ends(&self) -> Vec<u32> {
+        let n = &self.w.net;
+        let mut out = vec![];
+        for e in 0..n.edge_count() as u32 {
+            if !n.edge_ok(e) || !n.edge_recs[e as usize].recs().iter().any(|t| t.join.iter().any(|j| j.apart())) {
+                continue;
+            }
+            for (i, t) in n.piece_tracks(e).enumerate() {
+                let tr = n.track(t);
+                for end in 0..2u32 {
+                    let free = tr.loose[end as usize] || tr.link[end as usize].is_some_and(|k| n.linked_ends(e << 1 | end, k).is_empty());
+                    if free {
+                        out.extend([e, i as u32, end]);
+                    }
+                }
+            }
+        }
+        out
+    }
+
     /// An edge's centre line for drawing: x, y, height (m) triples.
     /// Curve-limited km/h for every consecutive segment in edge_render's point triples.
     pub fn edge_render_speeds(&self, e: u32) -> Vec<f32> {

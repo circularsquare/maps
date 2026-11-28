@@ -503,8 +503,10 @@ Full design, numbers and sources: `notes/T-008.md`.
   ways back to 0); beside two-way single track both take the running side's ways (lines that ran the other way are
   moved or the edit refused naming one, `way_lines`). Partners by the bracket rule (A B A leaves it unpaired). Its
   ends are `Join::Loose` at the segment's two end nodes and `Auto` at the joints inside it, so the new tracks carry
-  on from piece to piece and connect to nothing else: connecting is the player's (no tool joins one track of a 3+
-  track piece yet; stage 8). The tracks lie about the piece's centre line as `layout` puts them, so the old ones
+  on from piece to piece and connect to nothing else: connecting is the player's. **Connecting** (T-4067): single
+  track drawn from or to a node, the pointer on a track there that connects to nothing across it (or one already
+  linked: a turnout), is linked to that track alone, both ends in the route's own edit; the single takes that track's
+  way and is drawn meeting it. The pointer on a connected track links nothing (the join as before). The tracks lie about the piece's centre line as `layout` puts them, so the old ones
   move 2 m sideways. A station inside the segment where a way gets two tracks takes its platforms by slot (each
   platform the slot of the track it served, `axis_slot`), and a station by slot has its slots moved past the new
   track; refused (`StationWays`) at a one-platform station or a station where other track meets the segment's end.
@@ -896,7 +898,9 @@ tracks as records (T-4031, `tracks.rs`): 1 to 16, each with a key naming it in t
 of pieces and an undo), a way (single track's the player's or its run's, 6.1; a bundle's either all by the running
 side, A B A B from the right, or all its own), its partner, and at each end its join (single track's left or right,
 6.1; or **loose**, a track end that connects to nothing across its node: no move through the node starts or ends on
-it, while the node's turn moves stay). **Partners** follow one rule whenever tracks are laid or ways change
+it, while the node's turn moves stay; or **linked** by hand, T-4067: its moves across the node are only to the track
+ends there holding the same link, which names no piece or key, so splits, joins and loads keep it; a link no other end
+there holds connects to nothing). **Partners** follow one rule whenever tracks are laid or ways change
 (T-4033): a two-way track is its own, pairs still running opposite ways are kept, a pair left running one way loses
 them, and the unpaired one-way tracks pair in slot order, each with the nearest unpaired track before it running the
 other way (A B A B pairs 0-1 and 2-3, A A B B 1-2 and 0-3, A B B A 0-1 and 2-3; A B A leaves one unpaired, its

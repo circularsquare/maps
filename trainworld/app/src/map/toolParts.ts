@@ -30,9 +30,10 @@ export const BESIDE_PX = 40;
 export const OVERLAP_PX = 4;
 
 /** `join` (T-3137): with single track picked, the point (local units) on the track of double track there that the
- * pointer picks (`Tools.joinPoint`) */
+ * pointer picks (`Tools.joinPoint`); `connect` (T-4067): that track ends there connected to nothing, and a single
+ * drawn from or to it is connected to it alone */
 export type Snap =
-  | { kind: "node"; node: number; lx: number; ly: number; join?: [number, number]; dot?: [number, number] }
+  | { kind: "node"; node: number; lx: number; ly: number; join?: [number, number]; dot?: [number, number]; connect?: true }
   | { kind: "edge"; edge: number; lx: number; ly: number; join?: [number, number]; dot?: [number, number] }
   | { kind: "free"; lx: number; ly: number };
 

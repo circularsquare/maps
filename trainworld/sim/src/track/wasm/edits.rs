@@ -578,8 +578,8 @@ impl TrackApi {
                 let flip = if k == 0 { which == 0 } else { which == 1 };
                 let (way, own) = (od.tracks.single_way(), d.tracks.single_way());
                 let sense = if flip && matches!(way, 1 | 2) { 3 - way } else { way };
-                // T-4031: a track that ends loose at the joint keeps its joint
-                let loose = net.edge_recs[cur as usize].loose_at(end) || od.tracks.loose_at(which as usize);
+                // T-4031: a track that ends loose at the joint keeps its joint; T-4067: so does one linked there by hand
+                let loose = net.edge_recs[cur as usize].apart_at(end) || od.tracks.apart_at(which as usize);
                 // T-4033: a bundle joins only one whose tracks run the same ways slot by slot along the joined edge
                 let bundle_ways = |t: &crate::track::net::Tracks| t.ways(net.right_hand);
                 let along = if flip { od.tracks.reversed() } else { od.tracks.clone() };

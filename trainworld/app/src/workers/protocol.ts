@@ -643,6 +643,9 @@ export interface ClockEdge {
   planned?: number[];
   /** the same tracks' slots, from the left looking a to b (`ways`' order) */
   plannedSlots?: number[];
+  /** T-4067: its track ends that connect to nothing across their node (`TrackApi::loose_track_ends`), per track in
+   * `offsets`' order: 1 at a, 2 at b. Absent: none */
+  loose?: number[];
   levelMin: number;
   levelMax: number;
 }
@@ -1128,8 +1131,8 @@ export type FromClock =
       /** T-3134: a node drag's track per part: 0 single, 255 double */
       partLanes?: Uint8Array;
       /** T-3137: a route's `TrackApi::route_joins`: the track of double track its start and end join (0 none, 1
-       * left, 2 right, looking out from that end along the route), then per piece in order drawn its way (0 both, 1
-       * along the drawing, 2 against) */
+       * left, 2 right, looking out from that end along the route; T-4067: 3 linked to the track at the end's join
+       * point), then per piece in order drawn its way (0 both, 1 along the drawing, 2 against) */
       joins?: Uint8Array;
       /** several alignments (a node drag moves every edge there, T-093): where each starts in
        * `pts`, in triples, and the end; absent = one */

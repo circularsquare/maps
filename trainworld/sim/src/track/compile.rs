@@ -49,9 +49,19 @@ pub struct Track {
     pub partner: Option<TrackId>,
     /// No move through the node starts or ends on it at the piece's end a, b (`Join::Loose`); its turns stay.
     pub loose: [bool; 2],
+    /// T-4067: at end a, b, linked by hand (`Join::Link`): its moves there are only to the track ends across holding
+    /// the same link.
+    pub link: [Option<u16>; 2],
 }
 
-const NO_TRACK: Track = Track { piece: u32::MAX, key: 0, way: 0, off: 0.0, partner: None, loose: [false; 2] };
+impl Track {
+    /// T-4067: an end of it takes none of `Auto`'s moves (loose, or linked by hand).
+    pub fn apart(&self) -> bool {
+        self.loose.contains(&true) || self.link.iter().any(Option::is_some)
+    }
+}
+
+const NO_TRACK: Track = Track { piece: u32::MAX, key: 0, way: 0, off: 0.0, partner: None, loose: [false; 2], link: [None; 2] };
 
 /// One track's end at a node.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -348,7 +358,7 @@ impl Network {
                     // track held running both ways (T-4520), its partner still planned
                     let held = self.edge_recs[i].holds(slot);
                     let partner = if n == 1 || held { (way == WAY_AB | WAY_BA).then_some(TrackId(first + k as u32)) } else { r.partner.and_then(|p| recs.iter().position(|q| q.key == p)).and_then(id_at) };
-                    Track { piece: e, key: r.key, way, off, partner, loose: r.join.map(|j| j == Join::Loose) }
+                    Track { piece: e, key: r.key, way, off, partner, loose: r.join.map(|j| j == Join::Loose), link: r.join.map(Join::link) }
                 }
                 None => NO_TRACK,
             };
@@ -411,6 +421,8 @@ impl Network {
         let station = k > 0 && self.platform_len(i as u32) > 0;
         let bare = k > 0 && !station && self.turn_end(n);
         let loose = |x: &TrackEnd| self.track(x.track).loose[(p.end[x.port as usize] & 1) as usize];
+        // T-4067: a linked end moves only to an end across holding its link, and an end with none never to a linked one
+        let link = |x: &TrackEnd| self.track(x.track).link[(p.end[x.port as usize] & 1) as usize];
         // 01-model "Node" 1: where two pieces of one count meet end to end, slot i carries on as slot i. `Auto`'s
         // "every track across whose way fits" says the same while each way has one track a piece; where a way has
         // more, it would make every such joint a crossover, so there the slots decide
@@ -436,7 +448,7 @@ impl Network {
                     continue;
                 }
                 if p.side[x.port as usize] != p.side[y.port as usize] {
-                    if loose(x) || loose(y) || (continues && !carries_on(x, y)) {
+                    if loose(x) || loose(y) || link(x) != link(y) || (link(x).is_none() && continues && !carries_on(x, y)) {
                         continue;
                     }
                     nt.moves.push((a as u8, b as u8));

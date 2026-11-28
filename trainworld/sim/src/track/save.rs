@@ -159,7 +159,9 @@ const MAGIC_TWT7: &[u8; 4] = b"TWT7";
 /// joins, which are written whenever a track of the bundle is joined or planned; levels 1 to 4 hold none.
 /// Level 6 (T-4520): a constructed track held running both ways until the planned track beside it is built
 /// (`TrackRec::held`, `Tracks::holds`) sets bit 5 of its joins; levels 1 to 5 hold none.
-pub const BODY_LEVEL: u32 = 6;
+/// Level 7 (T-4067): a track end linked by hand (`Join::Link`) sets bit 6 (end a) or 7 (end b) of its joins, its code
+/// there 0, and each such end's link follows as a varint, a's first; levels 1 to 6 hold none.
+pub const BODY_LEVEL: u32 = 7;
 
 /// T-3953: the network bytes are in the model from before the track rework (TWT4, TWT5, TWT6), which a load converts.
 pub fn is_old_model(bytes: &[u8]) -> bool {
@@ -1217,7 +1219,11 @@ fn body(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u32])
         for (s, (t, (way, partner))) in recs.iter().zip(ways).enumerate() {
             w.u(way as u64 | partner.map_or(0, |p| p as u64 + 1) << 5);
             if joined {
-                w.u(t.join[0].code() as u64 | (t.join[1].code() as u64) << 2 | (t.planned as u64) << 4 | (held(s) as u64) << 5);
+                let linked = |end: usize| t.join[end].link().is_some() as u64;
+                w.u(t.join[0].code() as u64 | (t.join[1].code() as u64) << 2 | (t.planned as u64) << 4 | (held(s) as u64) << 5 | linked(0) << 6 | linked(1) << 7);
+                for k in t.join.iter().filter_map(|j| j.link()) {
+                    w.u(k as u64);
+                }
             }
         }
         pis_out(w, net, &d);
@@ -2259,18 +2265,30 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
         let (mut read, mut joins, mut planned, mut held) = (vec![], vec![], vec![], vec![]);
         // body level 4 (T-4031): with the bundle's flag bit 8, each track's joins follow its varint; before, single
         // track's two were in the flags' bits 8-11. Body level 5 (T-4085): their bit 4, the track still in the blueprint;
-        // body level 6 (T-4520): their bit 5, a constructed track held running both ways
+        // body level 6 (T-4520): their bit 5, a constructed track held running both ways; body level 7 (T-4067): bits 6
+        // and 7, an end linked by hand, its link after
         let joined = level >= 4 && fl >> 8 & 1 != 0;
         let built = fl & 1 != 0;
         for _ in 0..r.u()? {
             let v = r.u()?;
             let j = if joined { r.u()? } else { 0 };
-            joins.push([join_in(j & 3, unknown), join_in(j >> 2 & 3, unknown)]);
+            let mut ends = [join_in(j & 3, unknown), join_in(j >> 2 & 3, unknown)];
+            for (end, at) in ends.iter_mut().enumerate() {
+                if level >= 7 && j >> (6 + end) & 1 != 0 {
+                    let k = r.u()?;
+                    if *at != Join::Auto || k > u16::MAX as u64 {
+                        *unknown += 1;
+                    } else {
+                        *at = Join::Link(k as u16);
+                    }
+                }
+            }
+            joins.push(ends);
             // a planned track on a blueprint bundle is no state the model holds: blueprint as the bundle is, counted unread
             let p = level >= 5 && j >> 4 & 1 != 0;
             planned.push(p && built);
             held.push(level >= 6 && j >> 5 & 1 != 0);
-            if j >> match level { 0..=4 => 4, 5 => 5, _ => 6 } != 0 || p && !built {
+            if j >> match level { 0..=4 => 4, 5 => 5, 6 => 6, _ => 8 } != 0 || p && !built {
                 *unknown += 1;
             }
             if v >> 2 & 3 != 0 {
@@ -2710,7 +2728,7 @@ mod tests {
         };
         assert_eq!(edit(&joined([0, 3 << 2])), Ok(0), "a double's track loose at its end b");
         assert_eq!(edit(&joined([1, 0])), Ok(1), "a double's track joined left");
-        assert_eq!(edit(&joined([1 << 6, 0])), Ok(1), "a join code past this build's");
+        assert_eq!(edit(&joined([1 << 8, 0])), Ok(1), "a join code past this build's");
         // T-4520 (body level 6): bit 5, held both ways, only beside a planned track
         assert_eq!(edit(&joined([1 << 5, 0])), Ok(1), "held with nothing planned beside it");
         assert_eq!(edit(&joined([1 << 5, 1 << 4])), Ok(0), "held beside a planned track");

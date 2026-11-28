@@ -5,7 +5,8 @@
 //! The rule at a node, in this order:
 //! - **Join**: single track whose end has a join that counts (`join_away`) meets the double's track the join names.
 //! - **One-way leg**: one-way single track at a junction meets the track its trains come from or go to: the one track
-//!   its moves reach on the piece across the node it runs most nearly straight into.
+//!   its moves reach on the piece across the node it runs most nearly straight into. So does single track linked by
+//!   hand there (`Join::Link`, T-4067), at any node, whichever way it runs.
 //! - **Merge**: where double track's tracks connect across the node only to single track that was not drawn onto one
 //!   of its tracks, its tracks meet that single track's line (the old automatic merge, which old saves keep until
 //!   stage 3e's tools stop making it).
@@ -112,7 +113,7 @@ impl Network {
                         }
                     }
                 }
-            } else if self.track(t).way != WAY_AB | WAY_BA && k >= 3 {
+            } else if self.track(t).way != WAY_AB | WAY_BA && k >= 3 || self.track(t).link[end(j)].is_some() {
                 // (T-3209: a leg carrying straight on as single track, a double branching there, stays on its line)
                 let reached: Vec<usize> = links(x).collect();
                 let Some(q) = straightest(j, &mut reached.iter().map(|&y| nt.ends[y].port as usize)) else { continue };

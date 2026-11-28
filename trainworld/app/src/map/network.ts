@@ -1106,11 +1106,13 @@ function trackPoints(pts: Float32Array, offs: readonly number[], held?: Held, ap
 /**
  * T-3137: a single-track ghost (`pts`, x, y, z triples) with each end drawn on the track of double track it joins
  * (`PreviewAnswer.joins`, its first two: 1 the track left looking out from the node along it, 2 the right), as built
- * track's ends are (`trackPoints`); null when neither joins. Per segment, the segment of `pts` it lies on.
+ * track's ends are (`trackPoints`); null when neither joins. Per segment, the segment of `pts` it lies on. T-4067: an
+ * end linked to the track at its join point (3) meets it there, `linked`'s offset at that end (m, left of the
+ * drawing), as drawn.rs draws it.
  */
-export function joinedGhost(pts: Float32Array, joins: ArrayLike<number>): { pts: Float32Array; src: number[] } | null {
+export function joinedGhost(pts: Float32Array, joins: ArrayLike<number>, linked: [number, number] = [0, 0]): { pts: Float32Array; src: number[] } | null {
   const side = (j: number) => (j === 1 ? HALF_GAP_M : j === 2 ? -HALF_GAP_M : 0);
-  const ea = side(joins[0] ?? 0), eb = -side(joins[1] ?? 0);
+  const ea = joins[0] === 3 ? linked[0] : side(joins[0] ?? 0), eb = joins[1] === 3 ? linked[1] : -side(joins[1] ?? 0);
   if (pts.length < 6 || (!ea && !eb)) return null;
   const d = trackPoints(pts, [0, ea, eb]);
   return { pts: d.lpts, src: d.src ?? Array.from({ length: pts.length / 3 - 1 }, (_, k) => k) };

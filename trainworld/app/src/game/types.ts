@@ -154,6 +154,10 @@ export interface TrackEdge {
   ways?: number[];
   /** T-4085: on constructed track, the slots of its tracks still in the blueprint (`ClockEdge.plannedSlots`) */
   plannedSlots?: number[];
+  /** T-4067: its track ends connected to nothing across their node (`ClockEdge.loose`), with the tracks' offsets
+   * (`ClockEdge.offsets`); absent none */
+  loose?: number[];
+  offsets?: number[];
   /** T-3949: the bundle it is in (quad's two pairs), absent none; its slot there */
   bundle?: number;
   slot?: number;
