@@ -107,8 +107,13 @@ Switch it off with `schtasks /Change /TN "trainworld orchestrator watchdog" /DIS
 - **Tasks**: `venv\Scripts\python.exe trainworld/tools/tasks.py` from the maps root, `check` at the end of a round. By
   hand: trainworld/CLAUDE.md "Done", plus grepping notes/asks.json for the id. Builds and runs in `board-live.json`
   are yours. File only TODO.md's short-term section unless she points at an item; her words go in Context. A task
-  duplicating another may be folded in without asking. When you launch an agent that has no task yet, run `tasks.py
-  launch <name>` so the board counts it; the reports hook drops it when its report lands.
+  duplicating another may be folded in without asking. Launch every agent with one call (`brief.py` prints
+  it): `tasks.py launch <name> --task T-1,T-2 --tree <tree> --model <m>`. It puts the agent on the board and marks its tasks, so
+  In progress is right with no work from the agent, who runs `start` only for another task it picks up. An agent with no
+  task (research) is `launch <name>` alone. The agent leaves the board and its marks clear when its tree lands
+  (`agent-tree.mjs finish` or `land`) or its final report arrives, whichever is first (`tasks.py release <name>` by hand);
+  an agent that keeps working after a landing needs `launch` again. `tasks.py check` flags a board agent with no worktree
+  that has been quiet 30 minutes.
 - **Player reports** (tw-feedback): a literal bug touching a decent number of players may be looked into; a design
   question (a feature, numbers, what can be built) goes to her, however many asked; something few players would meet
   is filed, usually P3, not started while the list is long. Put the reach guess in the task line. For a confusing

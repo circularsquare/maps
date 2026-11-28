@@ -6,17 +6,21 @@
 upnext add <ids> [--at N] / remove <ids> / list: the board's "Up next" queue (board-live.json "upnext"); start, done and close drop
 their ids from it.
 set --orchestrator "<id> (<name>)" / --build 8800=<hash>: the board header (the takeover and snap8800.py call it).
-launch <names...> [--model m] [--what "..."]: puts agents on the board with no task (the orchestrator, when it launches
-one); the reports hook drops them when their report lands, and start on the same name gives them a task.
+launch <name> [--task T-1,T-2] [--tree t] [--model m] [--what "..."]: the orchestrator's one call when it starts an agent:
+puts it on the board and, with --task, marks those tasks as start does. Several names with no --task put task-less agents
+on the board. The agent runs start only for another task it picks up.
+release <name or tree> ...: takes the agent off the board and clears its taking marks. agent-tree.mjs finish/land and the
+reports hook call it when a tree lands or the final report arrives, whichever is first.
 start: refuses a task whose title is over 10 words; else adds "(taking, <date>, agent <name>)" to each head line and the agent to notes/board-live.json.
 done / close: moves the task block to the top of ARCHIVE.md, sets the line's done: in LINES.md when it was the
 line's last open task, drops the agent from board-live.json when it has no other taken task, and marks the task's
 agent reports read (tools/reports.py).
 check: badly formed task lines, tags naming a line not in LINES.md, taking marks with no agent on the board, duplicate
-ids, board agents whose task is not marked, a long handoff.md, a DECISIONS.md entry over 50 words. Exit 1 when it finds
+ids, board agents whose task is not marked, board agents with no tree and no activity for 30 minutes, a long handoff.md, a DECISIONS.md entry over 50 words. Exit 1 when it finds
 anything.
 --root <dir> runs on another copy of trainworld/ (for testing)."""
 import argparse
+import glob
 import json
 import os
 import re
@@ -35,6 +39,7 @@ LTAG = re.compile(r"\{L:([^}]*)\}")
 ARCHIVE_ANCHOR = "New entries go at the top, under this line."
 DECISION_WORDS = 50  # a DECISIONS.md entry, counted after its "- " (T-4120)
 TITLE_WORDS = 10  # a task title, without its tags and taking mark; the board lays cards out for it
+STALE_MIN = 30  # a board agent with no worktree and no transcript or start within this many minutes is flagged by check
 FIELD_WORDS = {"Need from Anita": 30, "Context": 60, "Goal": 30}   # CLAUDE.md Tasks rules
 
 
@@ -169,12 +174,12 @@ def cmd_upnext(r, a):
     return 0
 
 
-def cmd_start(r, a):
-    text, eol = read(r.tasks)
-    lines = text.split("\n")
+def mark_heads(lines, ids, agent):
+    """Add the taking mark for agent to each id's head line in lines (edited in place). Returns (held, changed): the ids
+    agent holds now (an id it already holds counts) and whether any line changed."""
     today = date.today().isoformat()
-    marked = []
-    for tid in a.ids:
+    held, changed = [], False
+    for tid in ids:
         hits = find_head(lines, tid)
         if len(hits) != 1:
             print(f"{tid}: {'not found' if not hits else 'several head lines'}, skipped")
@@ -185,51 +190,110 @@ def cmd_start(r, a):
         if n_words > TITLE_WORDS:
             print(f"{tid}: title is {n_words} words (at most {TITLE_WORDS}); shorten it first, skipped")
             continue
-        if TAKING.search(l):
-            print(f"{tid}: already marked taking, skipped")
+        mark = TAKING.search(l)
+        if mark:
+            if mark.group(1).strip() == agent:
+                held.append(tid)
+                print(f"{tid}: already marked for {agent}")
+            else:
+                print(f"{tid}: already marked taking by {mark.group(1).strip()}, skipped")
             continue
         if l.endswith(" Open."):
             l = l[: -len(" Open.")]
-        lines[hits[0]] = f"{l} (taking, {today}, agent {a.agent})"
-        marked.append(tid)
+        lines[hits[0]] = f"{l} (taking, {today}, agent {agent})"
+        held.append(tid)
+        changed = True
         print(f"{tid}: marked")
-    if not marked:
-        return 1
-    write(r.tasks, "\n".join(lines), eol)
-    b = r.board()
-    mine = next((x for x in b["agents"] if x["name"] == a.agent), None)
+    return held, changed
+
+
+def put_on_board(b, agent, held, model=None, what=None, tree=None):
+    """The board entry for agent, made if it is not there, with held added to its tasks."""
+    mine = next((x for x in b["agents"] if x["name"] == agent), None)
     if mine is None:
-        mine = {"name": a.agent, "task": "", "model": a.model or "", "what": a.what or "",
+        mine = {"name": agent, "task": "", "model": model or "", "what": what or "",
                 "started": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}   # board.js shows it as "N min"
         b["agents"].append(mine)
     have = [t.strip() for t in mine["task"].split(",") if t.strip()]
-    mine["task"] = ", ".join(have + [t for t in marked if t not in have])
-    if a.model:
-        mine["model"] = a.model
-    if a.what:
-        mine["what"] = a.what
-    if a.tree:
-        mine["tree"] = a.tree
-    gone = drop_upnext(b, marked)
+    mine["task"] = ", ".join(have + [t for t in held if t not in have])
+    if model:
+        mine["model"] = model
+    if what:
+        mine["what"] = what
+    if tree:
+        mine["tree"] = tree
+    return mine
+
+
+def take(r, ids, agent, model=None, what=None, tree=None, launch=False):
+    """Mark ids for agent in TASKS.md and put agent on the board; the one path start and launch share. A start with
+    nothing marked changes nothing (exit 1); a launch still puts the agent on the board, and exits 1 when a task was refused."""
+    text, eol = read(r.tasks)
+    lines = text.split("\n")
+    held, changed = mark_heads(lines, ids, agent)
+    if changed:
+        write(r.tasks, "\n".join(lines), eol)
+    if not held and not launch:
+        return 1
+    b = r.board()
+    mine = put_on_board(b, agent, held, model, what, tree)
+    gone = drop_upnext(b, held)
     r.save_board(b)
     if gone:
         print(f"up next: dropped {', '.join(gone)}")
-    print(f"board: {a.agent} on {mine['task']}")
-    return 0
+    print(f"board: {agent} on {mine['task'] or 'no task'}")
+    return 0 if len(held) == len(ids) or (held and not launch) else 1
+
+
+def cmd_start(r, a):
+    return take(r, a.ids, a.agent, a.model, a.what, a.tree)
 
 
 def cmd_launch(r, a):
-    """Put an agent on the board with no task, so the board counts everything that runs; the reports hook drops it
-    when its report lands (reports.Box.drop_launched). tasks.py start on the same name fills its task in."""
-    b = r.board()
+    """The orchestrator's one call when it starts an agent: the board entry and, with --task, the taking marks."""
+    ids = [t.strip() for t in (a.task or "").split(",") if t.strip()]
+    if len(a.names) > 1 and (ids or a.tree):
+        print("--task and --tree go with one agent name")
+        return 2
+    code = 0
     for name in a.names:
-        if any(x["name"] == name for x in b["agents"]):
+        if not ids and any(x["name"] == name for x in r.board()["agents"]):
             print(f"board: {name} already there")
             continue
-        b["agents"].append({"name": name, "task": "", "model": a.model or "", "what": a.what or "",
-                            "started": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")})
-        print(f"board: {name} launched, no task")
+        code = take(r, ids, name, a.model, a.what, a.tree, launch=True) or code
+    return code
+
+
+def release_marks(text, names):
+    """TASKS text with the taking marks of these agents taken off."""
+    out = []
+    for l in text.split("\n"):
+        if HEAD.match(l):
+            l = TAKING.sub(lambda m: "" if m.group(1).strip() in names else m.group(0), l)
+        out.append(l)
+    return "\n".join(out)
+
+
+def release(r, keys):
+    """Take agents off the board and clear their taking marks (keys: board names or trees). Call it inside the lock.
+    Returns the names released."""
+    b = r.board()
+    names = {x["name"] for x in b["agents"] if x["name"] in keys or x.get("tree") in keys}
+    names |= {k for k in keys if k in r.taken_by(read(r.tasks)[0])}
+    if not names:
+        return []
+    text, eol = read(r.tasks)
+    new = release_marks(text, names)
+    if new != text:
+        write(r.tasks, new, eol)
+    b["agents"] = [x for x in b["agents"] if x["name"] not in names]
     r.save_board(b)
+    return sorted(names)
+
+
+def cmd_release(r, a):
+    gone = release(r, set(a.keys))
+    print(f"released {', '.join(gone)}" if gone else f"nothing to release for {', '.join(a.keys)}")
     return 0
 
 
@@ -329,6 +393,49 @@ def finish(r, a, how):
     return 0
 
 
+def transcripts_mtime(r, board, name):
+    """Newest write time (epoch s) of the orchestrator session's subagent transcripts whose description starts with
+    name (the "<name>: T-1 what" convention), or None."""
+    sid = (board.get("orchestrator") or "").split(" ")[0]
+    if not sid:
+        return None
+    sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))   # the maps root, where claude2.py is
+    try:
+        import claude2
+        dirs = claude2.project_dirs()
+    except ImportError:
+        return None
+    newest = None
+    for d in dirs:
+        for meta in glob.glob(os.path.join(d, "*", sid + "*", "subagents", "agent-*.meta.json")):
+            try:
+                with open(meta, encoding="utf-8") as f:
+                    desc = json.load(f).get("description", "")
+                path = meta[: -len(".meta.json")] + ".jsonl"
+                m = os.path.getmtime(path)
+            except (OSError, ValueError):
+                continue
+            if desc.split(":")[0].strip() == name and (newest is None or m > newest):
+                newest = m
+    return newest
+
+
+def quiet_minutes(r, ag):
+    """Minutes since a board agent without a worktree last showed life (its start, or its transcript), else None
+    when its worktree is there (an agent in a tree is the tree's business, and agent-tree.mjs finish releases it)."""
+    name = ag["name"]
+    if os.path.isdir(os.path.join(os.path.dirname(r.root), ".tw-trees", ag.get("tree") or name)):
+        return None
+    last = None
+    try:
+        last = datetime.strptime(ag.get("started", ""), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp()
+    except ValueError:
+        pass
+    seen = transcripts_mtime(r, r.board(), name)
+    last = max(x for x in (last, seen) if x is not None) if (last or seen) else None
+    return None if last is None else (time.time() - last) / 60
+
+
 def cmd_check(r, a):
     problems = []
     text, _ = read(r.tasks)
@@ -402,8 +509,12 @@ def cmd_check(r, a):
         if re.search(rf"^- {tid} \[", atext, re.M):
             problems.append(f"{tid}: open in TASKS.md and archived in ARCHIVE.md")
     for name, ag in agents.items():
-        if ag.get("task") and not taken.get(name):   # a launched agent has no task yet
+        if ag.get("task") and not taken.get(name):   # a launched agent may have no task
             problems.append(f"board-live.json: agent '{name}' ({ag.get('task')}) has no task marked taking")
+    for name, ag in agents.items():
+        quiet = quiet_minutes(r, ag)
+        if quiet is not None and quiet > STALE_MIN:
+            problems.append(f"board-live.json: agent '{name}' has no worktree and was quiet for {int(quiet)} min; if it has finished, tasks.py release {name}")
     if os.path.exists(r.handoff):
         n = len(read(r.handoff)[0].split("\n"))
         if n > 60:
@@ -444,8 +555,12 @@ def main():
     u.add_argument("--at", type=int, help="1-based place in the queue (default: the end)")
     l = sub.add_parser("launch")
     l.add_argument("names", nargs="+")
+    l.add_argument("--task", help="task ids to mark for the agent, comma-separated")
+    l.add_argument("--tree", help="the agent's worktree folder name under .tw-trees")
     l.add_argument("--model")
     l.add_argument("--what")
+    x = sub.add_parser("release")
+    x.add_argument("keys", nargs="+", help="agent names or trees")
     t = sub.add_parser("set")
     t.add_argument("--orchestrator", help='"<session id short> (<name>)", shown on the board')
     t.add_argument("--build", help='"8800=<hash>" or "master=<hash>"')
@@ -454,8 +569,9 @@ def main():
     r = Root(a.root)
     cmds = {"start": lambda: cmd_start(r, a), "done": lambda: finish(r, a, "done"),
             "close": lambda: finish(r, a, "close"), "check": lambda: cmd_check(r, a), "upnext": lambda: cmd_upnext(r, a),
-            "set": lambda: cmd_set(r, a), "launch": lambda: cmd_launch(r, a)}
-    writes = a.cmd in ("start", "done", "close", "set", "launch") or (a.cmd == "upnext" and a.action != "list")
+            "set": lambda: cmd_set(r, a), "launch": lambda: cmd_launch(r, a),
+            "release": lambda: cmd_release(r, a)}
+    writes = a.cmd in ("start", "done", "close", "set", "launch", "release") or (a.cmd == "upnext" and a.action != "list")
     if writes:
         with r.locked():
             code = cmds[a.cmd]()
@@ -464,4 +580,5 @@ def main():
     sys.exit(code)
 
 
-main()
+if __name__ == "__main__":
+    main()

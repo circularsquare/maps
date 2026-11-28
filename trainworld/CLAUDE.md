@@ -102,7 +102,7 @@ new standing process.
   - Priorities: P1 now, P2 this milestone, P3 later, P4 lowest (set by her on the board). Someday tasks are P4 and
     don't count as open.
   - Use only the ids your brief gives you. A new task joins an existing line or adds one.
-  - `venv\Scripts\python.exe trainworld/tools/tasks.py start <ids> --agent <name>` before starting, `done <id>
+  - `venv\Scripts\python.exe trainworld/tools/tasks.py start <ids> --agent <name>` only for a task you pick up beyond your brief's (the orchestrator's launch marks that one), `done <id>
     --outcome "..."` when done (it also sets the line's `done:`), `check` for malformed lines.
   - Word limits per field, which `tasks.py check` flags: Need from Anita 30, Context 60, Goal 30. Anita reads these on
     the board; the middle task's Context is 23 words and 90% of tasks fit 60, so the limit cuts only the sprawl.

@@ -10,7 +10,8 @@ orchestrator is current reads it, not only the session that started the agent. R
   venv\Scripts\python.exe trainworld/tools/reports.py add --name <agent> --text-file <f> [--task T-1] [--kind gemini]
                                                         keep a report that no hook sees (gemini_agent.py calls Box.add)
 
-The hook also adds the agent's tokens to notes/agent-tokens.jsonl (tools/agent_tokens.py).
+The hook also takes the agent off the board and clears its taking marks (tasks.py release; the board agent is found by the
+name its description starts with, the --agent or worktree its brief names, else the one agent on its task) and adds the agent's tokens to notes/agent-tokens.jsonl (tools/agent_tokens.py).
 The hook (registered in .claude/settings.json) fires when any subagent of any maps session stops. It keeps only
 top-level agents of a session that orchestrates trainworld: one registered by `watch.py --session`, or named on
 notes/handoff.md's Orchestrator or Previous line. The reports are the agent's successful SubagentHandback
@@ -170,29 +171,37 @@ class Box:
         """The session id on the handoff's Orchestrator line, or ''."""
         return self.handoff_sessions().get("Orchestrator", "")
 
-    def drop_launched(self, name):
-        """Take a task-less board agent (tasks.py launch) off the board when its report has landed."""
-        path = os.path.join(self.root, "notes", "board-live.json")
-        try:
-            with open(path, encoding="utf-8") as f:
-                b = json.load(f)
-        except (OSError, ValueError):
-            return False
-        keep = [a for a in b.get("agents") or [] if not (a.get("name") == name and not a.get("task"))]
-        if len(keep) == len(b.get("agents") or []):
-            return False
+    def release_from_board(self, names):
+        """Take agents off the board and clear their taking marks (tasks.py release) once their report has landed."""
+        if not names:
+            return []
+        import tasks
         from filelock import FileLock
-        with FileLock(os.path.join(self.root, "notes", "tasks.lock")):
-            with open(path, encoding="utf-8") as f:     # re-read under the lock: tasks.py may have written meanwhile
-                b = json.load(f)
-            b["agents"] = [a for a in b.get("agents") or [] if not (a.get("name") == name and not a.get("task"))]
-            b["updated"] = now_iso()[:16] + "Z"
-            tmp = path + f".{os.getpid()}.tmp"
-            with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-                json.dump(b, f, indent=2, ensure_ascii=False)
-                f.write("\n")
-            os.replace(tmp, path)
-        return True
+        r = tasks.Root(self.root)
+        try:
+            with FileLock(r.lock):
+                return tasks.release(r, set(names))
+        except (OSError, ValueError, KeyError):
+            return []
+
+    def board_agents(self, task, desc, prompt):
+        """Names of the board agents a report belongs to: the name its description starts with ("<name>: T-1 ..."), the
+        name or tree its brief gives (--agent, the worktree path), else the one agent on its task."""
+        try:
+            with open(os.path.join(self.root, "notes", "board-live.json"), encoding="utf-8") as f:
+                agents = json.load(f).get("agents") or []
+        except (OSError, ValueError):
+            return []
+        keys = {desc.split(":")[0].strip()}
+        for rx in (r"--agent ([\w.-]+)", r"\.tw-trees/([\w.-]+)"):
+            m = re.search(rx, prompt[:6000])
+            if m:
+                keys.add(m.group(1).rstrip("."))
+        hit = [a["name"] for a in agents if a["name"] in keys or a.get("tree") in keys]
+        if not hit and task:
+            on_task = [a["name"] for a in agents if task in re.findall(r"T-\d+", str(a.get("task", "")))]
+            hit = on_task if len(on_task) == 1 else []
+        return hit
 
     def board_name(self, task):
         try:
@@ -303,7 +312,8 @@ def record(box, session, agent_id, meta, es, kind, ts, text):
         name = m.group(1) if m else None
     rid = "r-" + hashlib.sha1(f"{agent_id}\0{kind}\0{text}".encode("utf-8")).hexdigest()[:8]
     return {"id": rid, "at": ts or now_iso(), "session": session, "agent_id": agent_id, "name": name or desc[:40],
-            "task": task, "description": desc, "model": meta.get("model"), "kind": kind, "text": text}
+            "task": task, "description": desc, "model": meta.get("model"), "kind": kind, "text": text,
+            "board": box.board_agents(task, desc, first_prompt_text(es))}
 
 
 def is_compaction_summary(text):
@@ -441,8 +451,7 @@ def main():
                 return 0                         # the rewrite reaches us on the next stop
             for rec in from_stop(box, data):
                 box.write(rec)
-                if rec.get("name"):
-                    box.drop_launched(rec["name"])
+                box.release_from_board(rec.get("board"))   # its report is in: it leaves the board, marks cleared
             try:
                 import agent_tokens                  # tokens per finished agent (T-4600), notes/agent-tokens.jsonl
                 agent_tokens.add_from_stop(box, data)

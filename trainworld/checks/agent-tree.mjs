@@ -535,6 +535,14 @@ const pythonExe = () => {
   const v = path.join(maps, 'venv', 'Scripts', 'python.exe');
   return fs.existsSync(v) ? v : 'python';
 };
+// T-4661: the agent leaves the board and its taking marks clear once its tree lands (tasks.py release); a failure only warns.
+function releaseBoard(name) {
+  if (process.env.TW_NO_BOARD) return;
+  const r = spawnSync(pythonExe(), [path.join(maps, 'trainworld', 'tools', 'tasks.py'), 'release', name], { cwd: maps, encoding: 'utf8', windowsHide: true });
+  const out = `${r.stdout ?? ''}${r.stderr ?? ''}`.trim();
+  if (r.status !== 0) warn(`tasks.py release ${name} failed (exit ${r.status}): ${out}`);
+  else if (out) { if (LOG) fs.appendFileSync(LOG, `${out}\n`); else console.log(out); }
+}
 const readJsonText = (text) => { try { return JSON.parse(text); } catch (e) { throw new Error(`${CHANGELOG} is not valid JSON: ${e.message}`); } };
 
 // New items in the tree's next.json (ids the tree's base does not have) and whether anything else in it differs.
@@ -658,6 +666,7 @@ function finishTree(args) {
       holdLanding();
       const tw = landTree(dir, branch, message, o.coauthor, t);
       state.landed = true;
+      if (!o.keep) releaseBoard(name);
       state.simChanged = tw.some((f) => f.startsWith('trainworld/sim/'));
       line(2, `landed ${branch} on ${targetName}: ${git(t.dir, 'log', '-1', '--format=%h %s')} (${tw.length} trainworld file(s))`);
     }
@@ -814,6 +823,7 @@ if (cmd === 'new') {
   }
   holdLanding();
   const tw = landTree(dir, branch, words.join(' ').trim(), [], t);
+  releaseBoard(name);
   if (tw.some((f) => f.startsWith('trainworld/sim/'))) rebuildWasm(t.dir);
   releaseLanding();
 } else if (cmd === 'sync-track') {
