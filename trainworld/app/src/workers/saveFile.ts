@@ -20,7 +20,7 @@ import successors from "../game/zone-successors.json";
 import { zoneName } from "../game/zoneNames";
 import { compressGzip, decompressGzip } from "./gzip";
 import { compressGzipParts, GZIP_DAMAGED } from "./gzipCore";
-import { editOf } from "./versions";
+import { editOf, slotOrigins } from "./versions";
 import type { LineShape } from "../game/lineShape";
 import { MAIN_SAVE_DB, SAVE_DB, TRACK_BUILD } from "../game/trackBuild";
 
@@ -789,13 +789,15 @@ export class SlotTakenError extends Error { constructor() { super("The slot was 
  * name last seen, where the slot has gone, T-1829) and its origin and latest change when `v` has none
  * (T-2037); true if the slot was not there before. With `seenEdit`, a slot whose latest change is newer
  * is left as it is and a SlotTakenError thrown (T-3611). */
-export async function writeSlot(key: string, v: StoredSave, lastName?: string, seenEdit?: number): Promise<boolean> {
+/** `drop`: keys deleted in the same transaction (T-1447: clips the save now holds, so a page closed after the write never pastes them again) */
+export async function writeSlot(key: string, v: StoredSave, lastName?: string, seenEdit?: number, drop: string[] = []): Promise<boolean> {
   const s = await store("readwrite");
   const done = committed(s.transaction);
   const old = await req<StoredSave | undefined>(s.get(key));
   // T-3611: the slot holds a change this tab never read (another tab saved it): nothing is written
   if (seenEdit !== undefined && old && editOf(old) > seenEdit) throw new SlotTakenError();
   await req(s.put({ ...v, name: v.name ?? old?.name ?? lastName ?? slotName(key), origin: v.origin ?? old?.origin, edit: v.edit ?? old?.edit }, key));
+  for (const k of drop) s.delete(k);
   await done;
   return !old;
 }
@@ -946,8 +948,12 @@ export async function deleteClips(keys: string[]): Promise<void> {
     await done;
   } catch { /* storage unavailable: they wait for the next load, as unpasted */ }
 }
-/** T-1447: a game deleted whole takes the clips waiting for it along. */
+/** T-1447: a game deleted whole takes the clips waiting for it along, once no slot of it (`slotOrigins`) is left
+ * here: called after each delete has run (the clock worker's of the slot being played too), so one refused or failed,
+ * or a list that cannot be read, keeps them. */
 export async function deleteClipsOf(origin: string): Promise<void> {
+  const left = await listSlots().catch(() => null);
+  if (!left || [...slotOrigins(left).values()].includes(origin)) return;
   await deleteClips((await listClips(origin)).map((c) => c.key));
 }
 

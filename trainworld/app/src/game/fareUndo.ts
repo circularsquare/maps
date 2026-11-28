@@ -20,20 +20,23 @@ const undone: ("setting" | "sim")[] = [];
 let at = 0, atGame = 0;
 const version = signal(0);
 
-/** The setting last sent from here and when: the game's own copy may not have caught up yet. */
-let sent: { ends: Ends; t: number } | null = null;
-const recent = () => !!sent && performance.now() - sent.t < 3000;
+/** Each setting last sent from here and when, by `what`: the game's own copy may not have caught up yet. */
+const sent = new Map<string, { ends: Ends; t: number }>();
+const what = (e: Ends) => ("fares" in e ? "fares" : e.pair);
+/** The value of setting `key` sent in the past 3 s, if any */
+const recent = (key: string): Ends | undefined => { const s = sent.get(key); return s && performance.now() - s.t < 3000 ? s.ends : undefined; };
 
 const sameNodes = (a: FareNode[] | undefined, b: FareNode[]) => !!a && JSON.stringify(a) === JSON.stringify(b);
 const borderNow = (pair: string) => moneyState.peek()?.borders?.[pair] ?? null;
 /** Whether the game's setting is `e`, or is about to be (sent in the past 3 s); after a load it
  * is neither, so a step from the game before cannot apply. */
 function isNow(e: Ends): boolean {
-  if ("fares" in e) return sameNodes(moneyState.peek()?.fares.nodes, e.fares) || (recent() && "fares" in sent!.ends && sameNodes(sent!.ends.fares, e.fares));
-  return borderNow(e.pair) === e.value || (recent() && "pair" in sent!.ends && sent!.ends.pair === e.pair && sent!.ends.value === e.value);
+  const r = recent(what(e));
+  if ("fares" in e) return sameNodes(moneyState.peek()?.fares.nodes, e.fares) || (!!r && "fares" in r && sameNodes(r.fares, e.fares));
+  return borderNow(e.pair) === e.value || (!!r && "pair" in r && r.value === e.value);
 }
 const send = (e: Ends) => {
-  sent = { ends: e, t: performance.now() };
+  sent.set(what(e), { ends: e, t: performance.now() });
   if ("pair" in e) return setBorder(e.pair, e.value);
   noteFareEdit();
   return setFares(e.fares);
@@ -41,17 +44,18 @@ const send = (e: Ends) => {
 const fresh = () => {
   if (editsSent.peek() === at && gameStamp.peek() === atGame) return;
   undos.length = redos.length = undone.length = 0;
-  sent = null;
+  sent.clear();
   at = editsSent.peek();
   atGame = gameStamp.peek();
 };
 /** The step an undo of a setting would take back, if the setting is still where it left it. */
 const nextUndo = () => { fresh(); const s = undos[undos.length - 1]; return s && isNow(s.to) ? s : undefined; };
 
-/** Whether Ctrl+Z would take back a fare change (or a border multiplier's) now (the Money tab's undo button). */
+/** Whether Ctrl+Z would take back a fare change now (the Fare graph's undo button); a border step next is not one. */
 export const canUndoFares = computed(() => {
   void version.value; void editsSent.value; void gameStamp.value; void moneyState.value;
-  return !!nextUndo();
+  const s = nextUndo();
+  return !!s && "fares" in s.to;
 });
 
 /** A setting changed by the player: sent, and kept as a step to undo. */
@@ -68,7 +72,8 @@ function change(from: Ends | undefined, to: Ends, same: boolean) {
 /** The player's fare change: sent, and kept as a step to undo. */
 export function changeFares(nodes: FareNode[]) {
   fresh();
-  const was = recent() && "fares" in sent!.ends ? sent!.ends.fares : moneyState.peek()?.fares.nodes;
+  const r = recent("fares");
+  const was = r && "fares" in r ? r.fares : moneyState.peek()?.fares.nodes;
   const to = tidyNodes(nodes);
   return change(was && { fares: was }, { fares: to }, !!was && sameNodes(was, to));
 }
@@ -76,7 +81,8 @@ export function changeFares(nodes: FareNode[]) {
 /** T-4617: the player's border multiplier for `pair` ("DE|FR"), null for the pair's own: sent, and kept as a step. */
 export function changeBorder(pair: string, value: number | null) {
   fresh();
-  const was = recent() && "pair" in sent!.ends && sent!.ends.pair === pair ? sent!.ends.value : borderNow(pair);
+  const r = recent(pair);
+  const was = r && "pair" in r ? r.value : borderNow(pair);
   return change({ pair, value: was }, { pair, value }, was === value);
 }
 

@@ -43,6 +43,13 @@ export interface OriginEntry { id: string; name: string; origin?: string }
  * as its base name ("Tokyo at 6:17 PM" and "Tokyo copy" to "Tokyo"), the one with an origin already or
  * else the lowest id; with no save of that name, the saves sharing the base name go together under the
  * lowest id among them. The same list gives the same answer on every device. */
+/** T-1447: each slot's game origin as its card has it (`groupVersions` without account games), by slot key: the
+ * origin clips are kept under. */
+export function slotOrigins(slots: SaveSlot[]): Map<string, string> {
+  const o = assignOrigins(slots.map((s) => ({ id: s.cloud?.id || s.key, name: s.name, origin: s.origin })));
+  return new Map(slots.map((s) => [s.key, o.get(s.cloud?.id || s.key)!]));
+}
+
 export function assignOrigins(entries: OriginEntry[]): Map<string, string> {
   const out = new Map<string, string>();
   const byId = (a: OriginEntry, b: OriginEntry) => (a.origin ? 0 : 1) - (b.origin ? 0 : 1) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);

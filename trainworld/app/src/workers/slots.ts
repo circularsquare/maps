@@ -6,10 +6,10 @@
 import type { MessageKey } from "../i18n"; // type only: this worker sends keys, the page words them (docs/localization.md "Workers")
 import type { TrackApi } from "../wasm/track/sim";
 import { HOME_CITY } from "../game/cities";
-import { listSlots, writeSlot, SlotTakenError, renameSlot, leaseSlot, ORIGINAL_SLOT, OLD_FRAME_PREFIX, readStored, writeStored, listBackups, writeBackup, backupSlot, BACKUP_STEPS, slotName, writePending, readSync, writeSync, makeRoom, lastSync, deleteClips, type PendingLoad, type SlotBackup, type SlotLease, type SlotSummary, type StoredSave } from "./saveFile";
+import { listSlots, writeSlot, SlotTakenError, renameSlot, leaseSlot, ORIGINAL_SLOT, OLD_FRAME_PREFIX, readStored, writeStored, listBackups, writeBackup, backupSlot, BACKUP_STEPS, slotName, writePending, readSync, writeSync, makeRoom, lastSync, deleteClipsOf, type PendingLoad, type SlotBackup, type SlotLease, type SlotSummary, type StoredSave } from "./saveFile";
 import type { FromClock, ToClock } from "./protocol";
 import { claim, editedHere, editedThere, fetchGame, GAP_MS, lastListFailure, listGames, newGameId, onTokenGone, removeSlot, sendDeletes, settle as settleCloud, splitOff, tieNew, tiedTo, upload, writeFetched, type CloudContext } from "./cloud";
-import { editOf, syncedEditOf } from "./versions";
+import { editOf, slotOrigins, syncedEditOf } from "./versions";
 import { modelDown } from "./clockPanic";
 import { SAVE_DB } from "../game/trackBuild";
 
@@ -460,7 +460,12 @@ export async function pendingGame(p: Exclude<PendingLoad, { kind: "new" }>): Pro
 
 /** T-1196: the page reloads into another game, which frees all of this one's memory: the game in
  * hand is saved and its slot let go (the reloaded page's worker takes the next) */
-export async function leave(msg: Extract<ToClock, { kind: "leave" }>, opening = false) {
+export function leave(msg: Extract<ToClock, { kind: "leave" }>, opening = false): Promise<void> {
+  return (lastLeave = leaveNow(msg, opening));
+}
+/** the latest leave, which a `stay` waits for (a leave of a game still opening is not queued behind the others) */
+let lastLeave: Promise<void> = Promise.resolve();
+async function leaveNow(msg: Extract<ToClock, { kind: "leave" }>, opening: boolean) {
   try {
     // T-3478: a game still opening has nothing changed to save (its edits wait behind the load), and
     // its model may hold an empty network between steps, so it is let go as it is in storage
@@ -471,6 +476,20 @@ export async function leave(msg: Extract<ToClock, { kind: "leave" }>, opening = 
     saves.activeLease = null;
     send({ kind: "left" });
   } catch (err) { send({ kind: "left", error: (err as Error).message }); }
+}
+
+/** T-4408: the page stopped waiting for a leave and plays on (`stayInSlot`): the slot it let go is held again, unless
+ * another tab has taken it meanwhile (then the page says so), so autosave goes on. Handled after that leave, as the
+ * worker takes messages in order. */
+export async function stay() {
+  await lastLeave;
+  saves.switching = false;
+  if (!saves.activeLease && saves.activeSlot && !saves.leaseTaken && saves.viewing === null && !saves.testPage) {
+    const lease = await leaseSlot(saves.activeSlot);
+    if (lease) hold(lease);
+    else saves.leaseTaken = true;
+  }
+  await publishSlots();
 }
 
 /** T-1852: the game being played is deleted (its backups and account copy with it); nothing may write
@@ -485,7 +504,9 @@ async function deletePlaying() {
     saves.byHandNext = false;
     saves.unwritten = null;
     saves.newSlotName = null;
+    const origin = slotOrigins(await listSlots().catch(() => [])).get(key);
     await removeSlot(key);
+    if (origin) await deleteClipsOf(origin);
     saves.activeLease.release();
     hold(null);
     saves.activeSlot = "";
@@ -503,8 +524,16 @@ async function deletePlaying() {
   }
 }
 
-/** T-1447: clips pasted since the last slot write began, deleted once a write holding them has gone through */
-export const pastedClips: string[] = [];
+/** T-1447: clips pasted into the game in hand since its last slot write began, deleted in the transaction of the
+ * first write holding them (`takeClips`). Another game put in hand starts a new box (`newClipBox`), so a paste never
+ * saved stays waiting for its game, and a write that fails puts its clips back in the box it took them from. */
+let clipBox: string[] = [];
+export function notePasted(key: string) { clipBox.push(key); }
+export function newClipBox() { clipBox = []; }
+function takeClips(): { keys: string[]; putBack: () => void } {
+  const box = clipBox, keys = box.splice(0);
+  return { keys, putBack: () => { box.unshift(...keys); } };
+}
 
 export function autosave(): Promise<boolean> {
   if (saves.saveInFlight) return saves.saveInFlight.then(ok => saves.dirty && ok ? autosave() : ok);
@@ -522,7 +551,7 @@ export function autosave(): Promise<boolean> {
   const wasEdited = saves.edited;
   saves.byHandNext = false;
   saves.dirty = saves.edited = false;
-  const clipsIn = pastedClips.splice(0);
+  const clips = takeClips(), clipsIn = clips.keys;
   saves.saveInFlight = (async () => {
     try {
       // T-3869: made and written again while it fails for want of memory, the page's demand workers replaced first
@@ -539,7 +568,7 @@ export function autosave(): Promise<boolean> {
         // is out of room, with the demand caches dropped
         // T-3611: the lease may have been taken while the save was built, and the message saying so may not have
         // arrived: the write itself refuses a slot another tab saved since this one read it
-        const write = () => { if (saves.activeLease !== lease) throw new SlotTakenError(); return writeSlot(key, record, lastName, saves.seenEdit); };
+        const write = () => { if (saves.activeLease !== lease) throw new SlotTakenError(); return writeSlot(key, record, lastName, saves.seenEdit, clipsIn); };
         const fresh = await write().catch(async (err) => { if (err instanceof SlotTakenError || !await makeRoom(err)) throw err; return write(); });
         return { bytes, at, day, summary, edit, name, fresh };
       }, force);
@@ -556,14 +585,13 @@ export function autosave(): Promise<boolean> {
       saves.seenEdit = saves.editAt;
       saves.saveFailure = undefined;
       send({ kind: "saved", at });
-      if (clipsIn.length) void deleteClips(clipsIn);
       await publishSlots();
       slotChanges?.postMessage({ key });
       return true;
     } catch (err) {
       saves.dirty = true;
       saves.edited ||= wasEdited;
-      pastedClips.unshift(...clipsIn);
+      clips.putBack();
       if (err instanceof SlotTakenError) {
         // another tab holds the slot now: autosave stays off here until a save by hand takes it back
         if (saves.activeLease === lease) { saves.activeLease = null; saves.leaseTaken = true; }
@@ -640,6 +668,9 @@ export async function manageSlot(msg: Extract<ToClock, { kind: "saveSlot" }>) {
       const key = "slot-" + crypto.randomUUID();
       const lease = await leaseSlot(key);
       if (!lease) throw new Error("This browser cannot protect save slots. Download the game as a file instead.");
+      // T-1447: a write already out holds the pastes it took, and puts them back if it fails: the copy takes them after
+      if (saves.saveInFlight) await saves.saveInFlight.catch(() => false);
+      const clips = takeClips();
       try {
         // T-2037: a copy is another version of the same game
         saves.gameOrigin ??= newGameId();
@@ -647,7 +678,7 @@ export async function manageSlot(msg: Extract<ToClock, { kind: "saveSlot" }>) {
         await host.roomFor(async () => {
           const [bytes, summary] = await Promise.all([saveBytes(), slotSummary()]);
           // i18n-ignore: a stored name or a developer diagnostic
-          await writeSlot(key, { bytes, at: Date.now(), day: Math.floor(gameNow() / 86400), city, name: msg.name?.trim() || "Saved game", ...summary, origin: saves.gameOrigin, edit: saves.editAt || undefined });
+          await writeSlot(key, { bytes, at: Date.now(), day: Math.floor(gameNow() / 86400), city, name: msg.name?.trim() || "Saved game", ...summary, origin: saves.gameOrigin, edit: saves.editAt || undefined }, undefined, undefined, clips.keys);
         }, true).catch((err) => { throw host.outOfRoom(err) ? new Error(NO_MEMORY_TO_SAVE) : err; });
         saves.seenEdit = saves.editAt;
         void cloudAfterWrite(key, false, true); // T-988: a new game on the account
@@ -660,7 +691,7 @@ export async function manageSlot(msg: Extract<ToClock, { kind: "saveSlot" }>) {
         saves.saveFailure = undefined;
         saves.dirty = true;
         saves.savedAt = Date.now();
-      } catch (err) { lease.release(); throw err; }
+      } catch (err) { clips.putBack(); lease.release(); throw err; }
     } else if (msg.action === "open") {
       const key = msg.key;
       if (!key || key === saves.activeSlot) { await publishSlots(); return; }

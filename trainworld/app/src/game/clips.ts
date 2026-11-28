@@ -8,7 +8,7 @@ import { gameReady } from "./loading";
 import { edit, say, world } from "./world";
 import { copyTo, gameStamp, saveSlotsState } from "../workers/clockClient";
 import { listClips } from "../workers/saveFile";
-import { groupVersions } from "../workers/versions";
+import { slotOrigins } from "../workers/versions";
 import { locateNodes } from "../ui/locate";
 import { t } from "../i18n";
 
@@ -53,8 +53,7 @@ effect(() => {
   const s = saveSlotsState.value, game = gameStamp.value;
   if (game === pastedFor || !s.writable || !s.active || s.viewing) return;
   // the origin its card has, which the copy panel keys the clip by
-  const origin = s.slots.find((x) => x.key === s.active)?.origin
-    ?? groupVersions(s.slots, [], {}, s.active).find((g) => g.top.kind === "slot" && g.top.slot.key === s.active)?.origin;
+  const origin = slotOrigins(s.slots).get(s.active);
   if (!origin) return;
   pastedFor = game;
   void pasteWaiting(origin);

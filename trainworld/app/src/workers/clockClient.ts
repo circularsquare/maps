@@ -969,6 +969,12 @@ function saveOrGo(go: () => void) {
   current.leave(undefined, once, undefined, once);
   setTimeout(once, SAVE_WAIT_MS);
 }
+/** T-4408: the page gave up waiting for a `saveThen` and plays on: the clock worker holds its slot again, after that
+ * leave has let it go. */
+export function stayInSlot() {
+  current?.abandonLeave();
+  current?.post({ kind: "stay" });
+}
 /** T-4408: `go` runs once the game in hand is saved through `leave()`; `failed` runs instead if it could not be (the
  * notice is up). With no game running yet, `go` runs at once. */
 export function saveThen(go: () => void, failed?: () => void) {
@@ -1524,6 +1530,15 @@ export class ClockClient {
   /** T-1196: what to do once the worker has saved and let go of the game in hand */
   private onLeft: (() => void) | null = null;
   private onLeftFailed: (() => void) | null = null;
+  /** T-4408: "left" answers of leaves the page gave up on (`abandonLeave`), still to come and ignored */
+  private leftIgnored = 0;
+  /** T-4408: the leave on its way is given up on: its "left" is ignored when it comes, and a leave asked after this one
+   * is posted (behind it in the worker's queue) instead of waiting on its answer */
+  abandonLeave() {
+    if (!this.onLeft) return;
+    this.onLeft = this.onLeftFailed = null;
+    this.leftIgnored++;
+  }
   leave(pending: PendingLoad | undefined, then: () => void, instead?: ToClock, failed?: () => void) {
     if (this.onLeft) {
       // a leave is on its way: this one's end follows it (a slot switch's own then may already navigate)
@@ -2055,6 +2070,7 @@ export class ClockClient {
         toStartMenu();
         break;
       case "left": {
+        if (this.leftIgnored > 0) { this.leftIgnored--; break; }
         const then = this.onLeft, failed = this.onLeftFailed;
         this.onLeft = null;
         if (msg.error) { say(workerText(msg.error), true); failed?.(); }

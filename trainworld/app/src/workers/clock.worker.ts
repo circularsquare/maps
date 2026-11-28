@@ -30,7 +30,7 @@ import { lineProfile } from "./lineProfile";
 import type { EditOp, RouteAsk, ToClock } from "./protocol";
 import { stampAll } from "./cloud";
 import { isMemoryFailure, loadFailKey } from "../game/loadText";
-import { autosave, bindSlots, CLOUD_RETRY_MS, pastedClips, cloudFlush, cloudKick, cloudUp, heldFrom, heldNew, hold, intoNewSlot, intoView, leave, letGoSlot, manageSlot, NO_MEMORY_TO_SAVE, noteUnsaved, pendingGame, publishSlots, saveConverted, saves } from "./slots";
+import { autosave, bindSlots, CLOUD_RETRY_MS, newClipBox, notePasted, stay, cloudFlush, cloudKick, cloudUp, heldFrom, heldNew, hold, intoNewSlot, intoView, leave, letGoSlot, manageSlot, NO_MEMORY_TO_SAVE, noteUnsaved, pendingGame, publishSlots, saveConverted, saves } from "./slots";
 import { rowsFirst } from "./clockWordLines";
 import { bookCharge, buildSnapshot, busQuoteLL, complexOfNodes, editSteps, nameOnly, putPreviewAt, putXferSet, sameFloats, scheduleSnapshot, sendTrips, snapStations, stationsKey, stepBoarding, turnHour, xferSet } from "./clockDemand";
 import { apply, buildingQuoteAnswer, CLIP_GONE, CLIP_NEWER, CLIP_UNREADABLE, designOf, doubleUpAnswer, DROP_REFUSED, holdClip, freeEnds, INSERT_REFUSED, issues, MOVE_REFUSED, newLineShape, ORDER_REFUSED, paidFor, pisArr, rebuildQuoteAnswer, routeArgs, savedHidden, savedShapes } from "./clockEdits";
@@ -299,6 +299,7 @@ async function drawSummary(): Promise<SlotSummary> {
  * (`unsettleAfter`). With `fresh`, the save is a real network a new game starts from (T-731): only
  * its network and fleet are kept, the rest is a new game's (fares too, T-1906). */
 async function loadGame(bytes: Uint8Array, from: "autosave" | "file" | "new", fresh?: NewGameSpec): Promise<boolean> {
+  newClipBox(); // T-1447: pastes into the game before, never saved, stay waiting for it
   putMidLoad(true);
   try {
     return await openSave(bytes, from, fresh);
@@ -336,7 +337,7 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
   // (China's 17-42 s); awaited here, since the load below holds the worker
   if (st.length > 3) {
     send({ kind: "loadStep", step: "kept trips' key" }); // i18n-ignore
-    await saveNetKey(net, h).then((key) => send({ kind: "netAhead", key }), () => {});
+    await saveNetKey(net, { ...h, borders: savedBorders(h.borders) }).then((key) => send({ kind: "netAhead", key }), () => {});
   }
   // T-3647: a player's game saved before 0.4 keeps the way its single track ran then
   if (import.meta.env.DEV && panicOnLoad) { putPanicOnLoad(false); panicNow(); }
@@ -756,6 +757,7 @@ async function processMessage(msg: ToClock) {
   }
   if (msg.kind === "release") return;
   if (msg.kind === "leave") return await leave(msg);
+  if (msg.kind === "stay") return await stay();
   if (!api) return;
   if (modelDown) {
     const asked = msg.kind === "edit" || msg.kind === "saveSlot" || msg.kind === "import" || msg.kind === "export" || msg.kind === "newGame";
@@ -1069,7 +1071,7 @@ async function handleMessage(msg: ToClock) {
     // T-1447: a pasted clip goes once a slot write holding the paste has gone through (slots.ts `autosave`); one that put
     // nothing in or does not read goes now; one a newer build wrote waits
     if (msg.op.op === "pasteClip") {
-      if (r === 0) pastedClips.push(msg.op.key);
+      if (r === 0) notePasted(msg.op.key);
       else if (r !== CLIP_NEWER && r !== CLIP_GONE) void deleteClips([msg.op.key]);
     }
     refusedLast = r === 0 ? -1 : msg.seq;

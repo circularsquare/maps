@@ -102,7 +102,7 @@ function BorderRows({ cc, name }: { cc: string; name: string }) {
           // a step or a typed value on the pair's own factor takes the pair back to it
           const put = (x: number) => void changeBorder(key, Math.abs(x - own) < 1e-9 ? null : x);
           return (
-            <li>
+            <li key={o}>
               <span class="grow place-link" onClick={() => (selection.value = { kind: "country", country: o })}>{other}</span>
               <span class="val border-trips" data-tip={tr("cityInspector.destinationTip", { count: exact(trips), phrase: shownDayPhrase.value, city: name, place: other })}>{tr("inspector.perDay", { value: count(trips) })}</span>
               {sandbox

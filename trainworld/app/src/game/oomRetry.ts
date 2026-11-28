@@ -61,8 +61,11 @@ export function retryDiedLoad(): GameChoice | null {
 
 /** The page's own sight of a load running out of memory (`loadFailed`): save the game, then reload into the retry
  * (the slot is known once the save lands), else the failure screen after all, also when the save fails.
- * `save`: main.ts's save before a reload, which rejects if the game could not be saved. */
-export function retryLoadsInPage(save: () => Promise<void>) {
+ * `save`: main.ts's save before a reload, which rejects if the game could not be saved. A save with no answer in
+ * SAVE_WAIT_MS counts as failed, so the page is never left waiting with no screen. `stay`: the page plays on after
+ * all, so the slot that save let go is held again (a save that lands after the give-up let it go too). */
+const SAVE_WAIT_MS = 30_000; // a big save written short of memory can take many seconds
+export function retryLoadsInPage(save: () => Promise<void>, stay: () => void) {
   let reloading = false;
   handleLoadFail((why, memory) => {
     if (reloading) return true; // (another worker's failure on the way out)
@@ -70,12 +73,15 @@ export function retryLoadsInPage(save: () => Promise<void>) {
     if (!d || !retryPlan(d)) return false;
     reloading = true;
     keepLoadForRetry(true);
-    const giveUp = () => { reloading = false; keepLoadForRetry(false); loadFailed(why, true); };
+    let ended = false;
+    const giveUp = (because: string) => { if (ended) return; ended = true; no(because); reloading = false; keepLoadForRetry(false); stay(); loadFailed(why, true); };
+    const timer = setTimeout(() => giveUp("its game was not saved in time"), SAVE_WAIT_MS);
     void save().then(() => {
-      if (loadInHand()?.slot) return reloadForRetry();
-      no("its game was not in a slot yet");
-      giveUp();
-    }, () => { no("its game could not be saved"); giveUp(); });
+      clearTimeout(timer);
+      if (ended) return;
+      if (loadInHand()?.slot) { ended = true; return reloadForRetry(); }
+      giveUp("its game was not in a slot yet");
+    }, () => { clearTimeout(timer); giveUp("its game could not be saved"); });
     return true;
   });
 }

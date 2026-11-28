@@ -169,6 +169,20 @@ fn a_weekday_pattern_line_has_its_own_weekend_phase_once_set() {
     assert!(!w.svc.lattice(&w.net, b as usize).unwrap().rest_on);
 }
 
+/// A weekday-pattern line's weekend row counts from the spacing too: it shows the weekday's offset until held, a
+/// weekend nudge adds to it, and back at the weekday's it is unheld again.
+#[test]
+fn a_weekend_row_shows_what_runs() {
+    let (mut w, _, _, b, _) = two_on_one_track();
+    assert!(nudge_on(&mut w, b, 0, 90.0, false));
+    assert_eq!(w.row_nudge(b, 0, true).unwrap().0, 90.0);
+    assert!(nudge_on(&mut w, b, 0, 30.0, true));
+    assert_eq!(w.row_nudge(b, 0, true).unwrap().0, 120.0);
+    assert!((w.net.weekend_phase_of(b)[HIGH] - w.net.line_phase_of(b)[HIGH] - 30.0).abs() < 1e-3);
+    assert!(nudge_on(&mut w, b, 0, -30.0, true));
+    assert!(!w.net.any_offset_rest(b));
+}
+
 /// The anchor rule: an express timed through passing stations behind its local holds no offset of its own. A nudge
 /// of either moves the local's, and both lines by the same seconds, so the express keeps its place and its waits.
 #[test]
