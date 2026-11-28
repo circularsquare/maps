@@ -274,6 +274,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: From T-4359: a load adds each zone viewed while it runs and keeps it open until the load ends (Lantian 208 s in your session); a game load's card still does. At a save's load the default zone (New York) kept a "Loading city data" bar for 7 s after the view left it.
   - Goal: A zone viewed during a load opens and closes on its own.
   - Other: notes/T-4359.md
+- T-4646 [P2] {L:borders} Country view tidied and its purpose split (taking, 2026-11-28, agent country4646)
+  - Context: You, 11-28: the flag button goes to the right of the network diagram button, "theres no reason to make a new row for this"; the border factors' "45k/day" figures "should be in a column"; "show all coutnries" -> "show more +", grey; drop "By purpose" and show the purpose split, "aggregate the data from the component regions".
+  - Goal: One button row, aligned trip figures, and the country's purpose split summed from its regions.
 - T-4424 [P2] {L:checks} Second Claude account
   - Context: You, 11-27: "i think i'll get a second claude subscription." Set up 11-27: the claude2 command, the .claude-2 folder, shared maps memory, tools look in both folders, next_orchestrator.py --account 2. Logged in 11-27; sessions on the two accounts do not see each other (no messages between them). Left: memory check from a claude2 session.
   - Goal: A claude2 session in maps uses the shared memory and your global CLAUDE.md.
@@ -597,7 +600,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The starts rebuilt with stations as records, keeping today's stations.
   - Goal: Every start loads settled; rides within 2% of today's.
   - Other: Then T-3958 ships them. Files: realsave.rs, realshared.py. 1-2 h. stage 4f
-- T-3966 [P2] {L:track-rework} {after:T-4037} Drawn network rebuilt per bundle
+- T-3966 [P2] {L:track-rework} {after:T-4037} Drawn network rebuilt per bundle (taking, 2026-11-28, agent bundles3966)
   - Context: Master's T-4153 now redraws only what an edit touched (your 11-23 call), so this stage keeps that true on tw/track with stations off the track: ribbons keyed by a line's tracks with parts merged, so a station placed redraws no other bundle or line.
   - Goal: A station on built track no slower than master's for the same click, on real NYC and the 2,647-station save; ?patch=check clean.
   - Other: Closes T-2767 and T-2701. Files: network.ts, lineBands.ts, strokePost.ts, strokeSlots.ts. 1.5-3 h. stage 5a
@@ -777,10 +780,6 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Stage 3 of T-3012, after the tram release: unit-list edits for those rows and their neighbours, never a full replan. Mansoura, the 37th, is done (2026-11-18, T-3671: it took the Sinbillawin zone); each of the 36 needs its mend worked out.
   - Goal: The 36 rows are rebuilt (about 4 core-hours) and checks/split_zones.py passes.
   - Other: plan in notes/T-3012.md; rows in artifacts/trainworld/split-zones.json
-- T-3052 [P2] {L:rebuild-track} {after:T-3060} Rebuild built track with new properties
-  - Context: You asked 2026-11-10 to change built track's height or kind from an edit button. Design approved: change pieces in place, from the Select bar, with price and confirm.
-  - Goal: Built track changes level or kind in place, keeping stations and lines.
-  - Other: Stages T-3059 (sim and bar) and T-3060 (preview). notes/T-3052.md.
 - T-3514 [P3] {L:trams} The rest of trams stage 3
   - Context: T-2929's other items were folded into T-3069, which did only the real snap: real network start saves still build tram lines as train track, and there is no junction helper or stop spacing for trams.
   - Goal: Real network saves build tram lines as tram track, with a both-ways junction helper and stops about every N m along a new tram line, each if players want it.
@@ -801,8 +800,6 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Your 2026-11-10 note: "we should like precompute and save this so that it displays normally". The hover has no figure before a solve.
   - Goal: Each city's inter-city trips are precomputed into registry.json (interTrips) by pipeline/zones.py.
   - Other: Needs a registry rebuild and upload; fold into the next data batch with T-3033. notes/T-3074.md
-- T-3060 [P2] {L:rebuild-track} Rebuild preview before spending (taking, 2026-11-28, agent preview3060)
-  - Context: Stage 2 of T-3052. Design approved with T-3059; comes after it.
 - T-3036 [P3] {L:track-drawing} {after:track rework} Debug overlay for street gaps
   - Context: A `?roadgaps=1` overlay would ring unjoined street ends, so a gap you see can be checked against the street graph.
   - Goal: The overlay exists, and short alley links join streets.

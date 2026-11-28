@@ -13,7 +13,7 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 - station-placement | Station placement | Placing stations: room on ramps, snapping to a good spot, clearer refusals, the name a new station shows. | update:track-stations
 - track-drawing | Track drawing tool | Drawing and dragging track: curves, ramps, bridges, snapping, and copying blueprints. | update:track-stations
 - track-rework | Track rework | Tracks, platforms and stations rebuilt as records: every track its own, stations that don't cut track, any count of tracks, on the tw/track branch (T-3444). | update:track-stations
-- rebuild-track | Rebuild built track | Changing built track's level or kind in place. Rebuilding landed; the preview before you pay is left. | update:track-stations
+- rebuild-track | Rebuild built track | Changing built track's level or kind in place. Rebuilding landed; the preview before you pay is left. | update:track-stations | done:2026-11-28
 - trams | Trams | Trams after their release: snapping to real light rail, shorter ramps, crossing water on a road bridge.
 - buses | Buses, BRT and ferries | Bus balance against trams and a possible BRT upgrade, long distance buses, and small bus and ferry fixes.
 - track-speed | Track speed, slopes and maglev | Ideas that change how fast trains go on track: slopes slowing trains, a speed cap in mountains, maglev.
@@ -84,6 +84,7 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 ## Ops and code health {area:ops}
 
 - board | Anita's board | This board, and her answers reaching the orchestrator. | done:2026-11-28
+- code-health | Code health | Findings of the weekly code health review (docs/code-health.md) worth fixing.
 - cleanup | Code and docs cleanup | Splitting big files, removing old paths, shorter agent docs.
 - checks | Checks and agent tools | Standing checks that fail or test the wrong thing, and agent tool fixes.
 - workflow | Workflow round 2026-11-18 | The seven proposals in research/workflow-2026-11-18.md: cheaper agents, steadier landings and handoffs. | done:2026-11-18
