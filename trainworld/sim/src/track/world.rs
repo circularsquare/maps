@@ -1260,7 +1260,8 @@ impl TrackWorld {
     /// (`Service::update_scoped`, the same lines and track) on the weekends' rates and counts, so the
     /// next weekend settle starts from it rather than working every line out again.
     fn mirror_weekend(&mut self, lines: &[u32], schedules: &[u32], cap_dirty: bool, edges: &[u32], nodes: &[u32]) {
-        // T-4431: the plans the weekdays' update just built, for the weekend copy to share where it builds them alike
+        // T-4431: the plans the weekdays' update just built, for the weekend copy to share where it builds them alike, as it
+        // does their rebuilt lines (`Service::update_mirrored`)
         let donor = std::mem::take(&mut self.svc.cap.fresh);
         if !self.net.rest_solved {
             self.svc_rest = None;
@@ -1273,7 +1274,7 @@ impl TrackWorld {
         std::mem::swap(&mut self.net.line_tph, &mut self.net.line_tph_rest);
         if let Some(rest) = self.svc_rest.as_mut() {
             rest.cap.donor = donor;
-            rest.update_scoped(&self.net, lines, schedules, cap_dirty, Some((edges, nodes)));
+            rest.update_mirrored(&self.net, lines, schedules, cap_dirty, Some((edges, nodes)), &self.svc);
             rest.cap.donor.clear();
         }
         std::mem::swap(&mut self.net.line_tph, &mut self.net.line_tph_rest);
@@ -3383,6 +3384,58 @@ mod circle_tests {
         let mut g = crate::track::service::Service::default();
         g.update_all(&w.net);
         assert_eq!(w.svc.cap.canonical(), g.cap.canonical());
+    }
+
+    /// T-4431: an edit's weekend copy takes the weekdays' builds of the lines it rebuilt, with their profiles in the slots
+    /// whose holds come out the same (a line on track of its own, run alike on weekends); every weekend line is laid as a
+    /// build of it would be
+    #[test]
+    fn the_weekend_service_takes_the_weekdays_rebuilt_lines() {
+        use crate::track::tests::{edge, headway_line, node, station, terminals_at_dead_ends};
+        let (mut w, n, _, express) = shinkansen();
+        set_passing(&mut w, &n[1..6], true);
+        let m: Vec<u32> = (0..4).map(|k| node(&mut w, k as f64 * 5_000.0, 50_000.0, 0)).collect();
+        for k in 0..3 {
+            edge(&mut w, m[k], m[k + 1], &[], 0).unwrap();
+        }
+        for &x in &m {
+            station(&mut w, x, 200);
+        }
+        terminals_at_dead_ends(&mut w);
+        let alone = headway_line(&mut w, &m, [6.0, 3.0, 0.0]);
+        // and an express over it, stopping at its ends: not rebuilt by the edit below, held otherwise after it
+        let over = headway_line(&mut w, &[m[0], m[3]], [6.0, 3.0, 0.0]);
+        w.apply(Op::Weekend { id: express, weekend: Weekend { share: 50, ..Weekend::default() } }).unwrap();
+        assert!(w.svc_rest.is_some(), "a weekend service of its own");
+        // one edit rebuilding all three: passing tracks off at D, where both trunk lines stop, and on at the other line's
+        // second station
+        let taken = || crate::track::service::PROFILES_TAKEN.with(|c| c.get());
+        let held = |w: &TrackWorld| w.svc.lines[over as usize].runs.clone().map(|r| r.holds);
+        let was = held(&w);
+        let t0 = taken();
+        let ops = [(n[3], false), (m[1], true)].map(|(x, on)| {
+            let mut d = w.net.station_data(x).unwrap();
+            d.upgrades = if on { d.upgrades | crate::track::upgrades::PASSING } else { d.upgrades & !crate::track::upgrades::PASSING };
+            Op::Station { node: x, data: Some(d) }
+        });
+        w.apply(Op::Batch(ops.to_vec())).unwrap();
+        let slots = w.net.slots().count() as u32;
+        let now = held(&w);
+        let moved = (0..2).map(|r| w.net.slots().filter(|&lev| now[r][lev] != was[r][lev]).count() as u32).sum::<u32>();
+        let rest = w.svc_rest.as_ref().unwrap();
+        eprintln!("{} slot profiles taken from the weekdays; the express held otherwise in {moved}", taken() - t0);
+        assert!(moved > 0, "the express over the other line is held otherwise");
+        assert!(taken() - t0 >= 2 * slots + moved, "the other line's both runs in each of {slots} slots, the express's {moved}: {}", taken() - t0);
+        for l in [alone, over] {
+            for r in 0..2 {
+                assert_eq!(rest.lines[l as usize].runs[r].prof, w.svc.lines[l as usize].runs[r].prof, "line {l} run {r}");
+            }
+        }
+        for l in 0..w.net.line_count() as u32 {
+            if rest.lines.get(l as usize).is_some_and(|ls| ls.ok) {
+                assert!(crate::track::service::laid_afresh(&w.net, l, &rest.lines[l as usize]), "line {l} on weekends");
+            }
+        }
     }
 }
 

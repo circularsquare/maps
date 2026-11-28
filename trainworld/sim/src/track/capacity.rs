@@ -1665,7 +1665,7 @@ pub fn holds_with(cap: &Capacity, delay: &[[f64; SLOTS]], lines: &[LineSvc], wan
     // T-4444: only the resources of the lines wanted, in resource order, so the holds come out in the same order
     let some: Option<Vec<u32>> = want.map(|w| cap.resources_of_lines((0..w.len() as u32).filter(|&l| w[l as usize]), true));
     let all = 0..cap.res.len() as u32;
-    for r in some.map_or_else(|| all.collect::<Vec<u32>>(), |v| v).into_iter().map(|r| r as usize) {
+    for r in some.unwrap_or_else(|| all.collect()).into_iter().map(|r| r as usize) {
         if let Tag::Follow { line } = cap.tag[r] {
             // T-2018: the loss as slower running over the whole stretch, never a stand between
             // stops (the app's trainGuard keeps it behind the train it follows)

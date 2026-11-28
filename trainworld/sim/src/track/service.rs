@@ -1304,6 +1304,36 @@ fn build_ferry(net: &Network, l: u32, r: &super::ferry::FerryRoute) -> LineSvc {
     ls
 }
 
+#[cfg(test)]
+thread_local! {
+    /// T-4431: the slot profiles `Service::update_mirrored` kept from `week`'s build instead of laying them
+    pub(crate) static PROFILES_TAKEN: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// T-4431: two builds of a line alike in what a build lays (not the holds or profiles an update gives them).
+#[cfg(test)]
+fn same_build(a: &LineSvc, b: &LineSvc) -> bool {
+    let run = |x: &Run, y: &Run| {
+        x.segs == y.segs && x.seg_off == y.seg_off && x.nodes == y.nodes && x.node_s == y.node_s && x.len == y.len && x.stop_idx == y.stop_idx
+            && x.stop_s == y.stop_s && x.turn == y.turn && x.jump == y.jump && x.pass == y.pass && x.away == y.away && x.ends == y.ends
+            && x.limits == y.limits && x.tram == y.tram && x.free == y.free
+    };
+    a.ok == b.ok && a.running == b.running && a.stops == b.stops && a.only == b.only && a.kind == b.kind && a.one_way == b.one_way
+        && a.cars == b.cars && a.train_len == b.train_len && a.shift == b.shift && a.ferry == b.ferry && (0..2).all(|r| run(&a.runs[r], &b.runs[r]))
+}
+
+/// T-4431: line `l`'s service `ls` is as a build of it now lays it, each worked slot's profile the one its holds give.
+#[cfg(test)]
+pub(crate) fn laid_afresh(net: &Network, l: u32, ls: &LineSvc) -> bool {
+    same_build(ls, &build_line(net, l)) && (0..2).all(|r| net.slots().all(|lev| ls.runs[r].prof[lev] == profile_for(net, l, &ls.runs[r], lev)))
+}
+
+/// T-4431: two rail runs alike in all their profiles read (`profile_for`, beside their holds and the line's dwell and turnaround).
+fn same_track(a: &Run, b: &Run) -> bool {
+    a.stop_s == b.stop_s && a.stop_idx == b.stop_idx && a.jump == b.jump && a.turn == b.turn && a.pass == b.pass && a.ends == b.ends && a.limits == b.limits
+        && a.tram == b.tram
+}
+
 fn profile_for(net: &Network, l: u32, run: &Run, level: usize) -> Profile {
     if net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() {
         return run.free.clone();
@@ -1342,6 +1372,17 @@ impl Service {
     /// `update`, with the capacity pass rebuilt only around `touched` (the edges and nodes the
     /// edit touched, T-050) instead of from scratch. `None` runs the global pass.
     pub fn update_scoped(&mut self, net: &Network, rebuilt: &[u32], rescheduled: &[u32], capacity: bool, touched: Option<(&[u32], &[u32])>) -> ServiceDirty {
+        self.update_from(net, rebuilt, rescheduled, capacity, touched, None)
+    }
+
+    /// T-4431: `update_scoped` of the weekend service (`TrackWorld::mirror_weekend`) right after `week`'s own over the same
+    /// lines on the same track: each rebuilt line is `week`'s build of it (a build reads nothing the two services differ in,
+    /// rates and trains), and a slot whose holds come out as `week`'s takes `week`'s profile, on any line laid alike.
+    pub(crate) fn update_mirrored(&mut self, net: &Network, rebuilt: &[u32], rescheduled: &[u32], capacity: bool, touched: Option<(&[u32], &[u32])>, week: &Service) -> ServiceDirty {
+        self.update_from(net, rebuilt, rescheduled, capacity, touched, Some(week))
+    }
+
+    fn update_from(&mut self, net: &Network, rebuilt: &[u32], rescheduled: &[u32], capacity: bool, touched: Option<(&[u32], &[u32])>, week: Option<&Service>) -> ServiceDirty {
         if !capacity && rebuilt.is_empty() && rescheduled.is_empty() {
             return ServiceDirty::default();
         }
@@ -1381,6 +1422,8 @@ impl Service {
         for &l in rebuilt {
             add_path(&self.lines[l as usize]);
         }
+        // the rebuilt lines that are `week`'s builds, ascending
+        let mut taken: Vec<u32> = vec![];
         for &l in rebuilt {
             let (old_ok, old_run) = (self.lines[l as usize].ok, self.lines[l as usize].running);
             let old_stops = std::mem::take(&mut self.lines[l as usize].stops);
@@ -1390,7 +1433,15 @@ impl Service {
                     held.extend(super::timing::take(&mut self.lines[l as usize]).map(|h| (l, h)));
                 }
             }
-            self.lines[l as usize] = build_line(net, l);
+            let built = week.and_then(|w| w.lines.get(l as usize)).cloned();
+            #[cfg(test)]
+            if let Some(b) = &built {
+                assert!(same_build(b, &build_line(net, l)), "line {l}: the weekdays' build is not this one's");
+            }
+            if built.is_some() {
+                taken.push(l);
+            }
+            self.lines[l as usize] = built.unwrap_or_else(|| build_line(net, l));
             let now = &self.lines[l as usize];
             if now.ok != old_ok || now.running != old_run || now.stops != old_stops || now.only != old_only {
                 demand.push(l);
@@ -1431,22 +1482,39 @@ impl Service {
                 continue;
             }
             let forced = rebuilt.binary_search(&(l as u32)).is_ok();
+            // (a rebuilt line taken from `week` holds `week`'s holds and the profiles they gave)
+            let unlaid = forced && taken.binary_search(&(l as u32)).is_err();
             let before: [Vec<Vec<f64>>; 2] = if forced {
                 old_times.iter().find(|o| o.0 == l as u32).map(|o| o.1.clone()).unwrap_or_default()
             } else {
                 std::array::from_fn(|r| (0..SLOTS).map(|lev| ls.stop_to_stop_safe(r, lev)).collect())
             };
             let mut changed = false;
+            let rail = net.line_bus[l].is_none() && net.line_ferry[l].is_none();
             for r in 0..2 {
+                // `week`'s run of a line not rebuilt here, where laid alike
+                let mut like: Option<Option<&Run>> = None;
                 for lev in net.slots() {
                     let (h, sh) = &holds[l][r][lev];
                     let run = &mut ls.runs[r];
-                    if forced || *h != run.holds[lev] || *sh != run.stop_holds[lev] {
+                    if unlaid || *h != run.holds[lev] || *sh != run.stop_holds[lev] {
                         run.holds[lev] = h.clone();
                         run.stop_holds[lev] = sh.clone();
-                        run.prof[lev] = profile_for(net, l as u32, run, lev);
+                        let w = *like.get_or_insert_with(|| week.and_then(|w| w.lines.get(l)).map(|w| &w.runs[r]).filter(|w| !forced && rail && same_track(w, run)));
+                        run.prof[lev] = match w.filter(|w| w.holds[lev] == *h && w.stop_holds[lev] == *sh) {
+                            Some(w) => {
+                                #[cfg(test)]
+                                PROFILES_TAKEN.with(|c| c.set(c.get() + 1));
+                                w.prof[lev].clone()
+                            }
+                            None => profile_for(net, l as u32, run, lev),
+                        };
                         changed = true;
+                    } else if forced {
+                        #[cfg(test)]
+                        PROFILES_TAKEN.with(|c| c.set(c.get() + 1));
                     }
+                    changed |= forced;
                 }
             }
             let resched = rescheduled.binary_search(&(l as u32)).is_ok();

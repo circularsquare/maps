@@ -1196,6 +1196,7 @@ fn same_fare_weight_keeps_periods() {
 /// Native x86_64 has no asymmetric NEON/VFP FTZ, so `-0.0` (`0x8000_0000`) guards against
 /// regressing back to float `!= 0.0`, alongside subnormals in the last column.
 #[test]
+#[allow(clippy::erasing_op)] // (each index written row * s + column, row 0 too)
 fn columns_pack_uses_integer_nonzero_for_subnormals() {
     let s = 8;
     let mut od = vec![0.0f32; s * s];
