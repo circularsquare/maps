@@ -75,6 +75,29 @@ cities' trips, the row's bar; hover its split "in all cities"), **Cities**, **St
 a stop at a built station in one of the cities), **Train trips** ("12.3M/day"), **Points** and **Profit** (the
 row's figures and hovers, losses red).
 
+## The country view
+
+[T-4631, T-4617; `ui/inspector/CountryView.tsx`] Opened by a click on a country in the Cities tab's countries list, or
+on a country's name in another country's border multipliers. The title, the country's name, then the go-to icon (its
+built stations). Rows as the all cities view's over the country's built cities: **Transit share**, **Cities**,
+**Stations**, **Lines**, **Transit trips**, **Points**, **Profit**; then By purpose, Top lines and Top stations as the
+city view's. Trips within, trips to other places, trip lengths, destinations and goals are left out. A country with no
+built stop shows its title and border multipliers only.
+
+**Border multipliers** (`game/borderMults.ts`): the countries touching it, by trips between the two, then the rest by
+the gap between their coarse outlines (`game/countryNear.ts`, in a worker, once per country; a strait under about
+10 km touches), ten rows and then "Show all countries", which lists every other country with zones, those with no
+gap found by trips. A row: the country's name (a click opens its view); the trips a day between the two both ways
+on the day shown, long trips and commutes as the market rows hold them (hover "396,431 trips per day between
+France and Germany"); and the long-trip factor, the share of the long trips there would be with no border that
+still happen, weighed by trips (0.50x inside the open-border area, 0 across a closed border), shown as fare
+multiples are, two significant figures under 0.1. Hover "Multiplier applied to international travel with Germany",
+and in a normal game "Adjustable in sandbox mode" under it. In a sandbox the factor is a stepper (0, 0.01, 0.02,
+0.05, 0.1, 0.2, 0.3, 0.5, 0.7 and 1, plus the pair's own; a click on the value types any value, held to 0 to 1), with
+the back icon on a changed pair (hover "Back to 0.50x"). A change is a setting, as a fare change is: one Ctrl+Z
+(`game/fareUndo.ts`), saved with the game (`SaveHeader.borders`), and trips are calculated again in every network
+(docs/regional.md 5.1 "A border table"); a change while they are calculated starts them again at once.
+
 ## The past 24 hours, shown as today
 
 [T-293, T-446, T-1893] The line and station panels and the Lines and Stations tabs count the past 24

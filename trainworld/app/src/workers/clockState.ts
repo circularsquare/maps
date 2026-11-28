@@ -228,6 +228,9 @@ export let copyOf: string | undefined;
  * its own and the page's, never fewer; undefined for the published game's own */
 export let pageModded: string[] = [];
 export let modded: string[] | undefined;
+/** T-4617: a sandbox's border multipliers (`SaveHeader.borders`): by country pair, the long-trip factor the player set;
+ * empty in a normal game */
+export let borders: Record<string, number> = {};
 /** T-3851: the page runs without calculating trips (the "moneyFrozen" message): no fares, running costs, upkeep or loan
  * payments are settled, so cash stays as saved while trains run */
 export let moneyFrozen = false;
@@ -444,6 +447,7 @@ export function putLoan(v: typeof loan) { loan = v; }
 export function putMessages(v: typeof messages) { messages = v; }
 export function putMidLoad(v: typeof midLoad) { midLoad = v; }
 export function putModded(v: typeof modded) { modded = v; }
+export function putBorders(v: typeof borders) { borders = v; }
 export function putNewLineCars(v: typeof newLineCars) { newLineCars = v; }
 export function putNewLineHeadway(v: typeof newLineHeadway) { newLineHeadway = v; }
 export function putNewLineWeekendShare(v: typeof newLineWeekendShare) { newLineWeekendShare = v; }

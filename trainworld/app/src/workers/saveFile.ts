@@ -180,6 +180,19 @@ export interface SaveHeader {
   /** T-3707: why the game is modded (game/modded.ts: a mod's name, "unofficial build", "site:<host>"), every reason
    * seen, never removed; a modded game's figures never reach the leaderboards. Absent for the published game's */
   modded?: string[];
+  /** T-4617: a sandbox's border multipliers the player set, by country pair ("DE|FR", alphabetical ISO 3166 codes), each
+   * the long-trip factor chosen, 0 to 1 (`savedBorders`); absent for none, and never read outside a sandbox */
+  borders?: Record<string, number>;
+}
+
+/** T-4617: a border pair as `SaveHeader.borders` keys it: two different codes, in order */
+export const isBorderPair = (k: string): boolean => /^[A-Z]{2}\|[A-Z]{2}$/.test(k) && k.slice(0, 2) < k.slice(3);
+/** T-4617: the well-formed pairs of a header's `borders` (a pair and a finite value 0 to 1) */
+export function savedBorders(v: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return out;
+  for (const [k, x] of Object.entries(v)) if (isBorderPair(k) && typeof x === "number" && x >= 0 && x <= 1) out[k] = x;
+  return out;
 }
 
 /** T-2395: `SaveHeader.home` for all the player's cities (the built area, zoomed out) */
@@ -199,7 +212,7 @@ export interface GuideSave { done: number; hidden?: true; closed?: true; card?: 
 const HEADER_FIELDS: Record<keyof SaveHeader, true> = {
   game: true, format: true, city: true, region: true, cities: true, clock: true, cash: true, loan: true, loanPay: true, loanDays: true, fleet: true, fleetFast: true,
   fleetBus: true, fleetFerry: true, fleetFerrySmall: true, fleetFerryLarge: true, fleetTram: true, fares: true, ledger: true, hours: true, regions: true, lineDays: true, stars: true, goals: true, notes: true, shapes: true, hidden: true, schematic: true, mode: true, start: true,
-  dayShift: true, opened: true, demandFine: true, demandBuilt: true, newCars: true, newHeadway: true, newWeekendShare: true, level: true, guide: true, achievements: true, home: true, copy: true, modded: true,
+  dayShift: true, opened: true, demandFine: true, demandBuilt: true, newCars: true, newHeadway: true, newWeekendShare: true, level: true, guide: true, achievements: true, home: true, copy: true, modded: true, borders: true,
 };
 /** T-3115: the header fields, for checking a stranger's save (game/sharedSave.ts) */
 export const SAVE_HEADER_FIELDS: ReadonlySet<string> = new Set(Object.keys(HEADER_FIELDS));

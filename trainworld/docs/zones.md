@@ -371,7 +371,8 @@ over every job in reach, in its own zone or another, so moving a zone line moves
   pack's own fit for the pairs it was fitted on. National borders take a factor per country pair
   (US-Canada 0.05 for now, judgement from Windsor-Detroit's few thousand cross-border commuters
   against a gravity that would send several times more; fitted when a zone pair across the border
-  is built).
+  is built). A sandbox's border multiplier scales a pair's commutes by the ratio it scales the long trips by, held
+  where the factor reaches 1 (T-4617; docs/regional.md 5.1 "A border table").
 - The solve gives each pack new balancing factors (`row`, `col` in its gravity block) and the
   within-pack trip totals of each gravity zone (`home_trips`, `work_trips`), so the pack's runtime
   rebuilds exactly the within-zone part. A pack's cells count commuters from those totals rather
@@ -467,7 +468,8 @@ from both sides, so the everyday draw does not stop at the line.
   and every other loaded pack's (the unit's fixed neighbours included) whose centres are within 80 km
   (where `local_share` reaches nothing). Social's three parts are each scaled to their pack's people,
   so packs compare. Inside a country a line takes no factor; a national border takes the commutes'
-  national factor (`borders.json`). Attractions keep each site's own total and do not cross.
+  national factor (`borders.json`), which a sandbox's border multiplier scales as it scales the commutes (T-4617).
+  Attractions keep each site's own total and do not cross.
 - **Airports** (T-2896) keep their pack share in the pack (`airport_trips`, unchanged by this step).
   The rest, each airport's outings of the people outside its pack (the header's `airport.sites`:
   `outside_outings`, and `outside_weight`, those people x exp(-d / 20 km) by GHSL), is drawn over

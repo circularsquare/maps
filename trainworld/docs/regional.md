@@ -49,7 +49,11 @@ Generate **total** all-mode trips, then let the player's network earn rail's sha
   times what that does to the pair's trips both ways at the places' centres; its commutes and everyday outings
   across a zone line are times the second. Every market part is composed again under a new table, without the
   corridor file. With a table or a closed border, a place's trips with places that have no zone (`leaving_by`,
-  a selection's away) stay the rule's.
+  a selection's away) stay the rule's. The table is a sandbox's border multipliers (T-4617, game/borderMults.ts):
+  the player's long-trip factor v for a pair over the pair's own s (the share of its long trips with no border that
+  the rule keeps, both ways, weighed by trips, as if open on a closed pair) is the first ratio, 10^6 for v = 1 (no
+  border at all), and the same held at 1 / today's commute factor the second. A change composes every part again,
+  so every network's trips are calculated again, as after a fare change; one during that starts them again at once.
 - **The long-trip pull** (T-3240, `pipeline/market_pull.json`, `"on": true` from the 2026-11-12 world
   rebuild, which rebuilt every pack's market file with it, so packs, rows and registry rule never mix
   with and without it): a destination place's

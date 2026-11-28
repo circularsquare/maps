@@ -76,10 +76,12 @@ export interface CacheAhead { save: string; snapshot: NetworkSnapshot }
  * header fields the snapshot reads, and the app build (T-3926: the clock worker that works the snapshot
  * out is not in DEMAND_KEY, so another build's stored snapshot may not be this build's). Equal keys give
  * the same snapshot. */
-export async function saveNetKey(track: Uint8Array, h: { city?: string; fares?: unknown; fleet?: number; fleetFast?: number; fleetBus?: number; mode?: string }): Promise<string> {
+export async function saveNetKey(track: Uint8Array, h: { city?: string; fares?: unknown; fleet?: number; fleetFast?: number; fleetBus?: number; mode?: string; borders?: Record<string, number> }): Promise<string> {
   // T-2679: the reference country changes no fare, so no key
   const { ref: _, ...fares } = (h.fares ?? {}) as { ref?: unknown };
-  const head = new TextEncoder().encode(JSON.stringify([h.city ?? "", h.fares ? fares : null, h.fleet ?? 0, h.fleetFast ?? 0, h.fleetBus ?? 0, h.mode ?? "normal", BUILD]));
+  // T-4617: a sandbox's border multipliers, which only a sandbox reads; none leaves the key as it was
+  const borders = h.mode === "sandbox" && h.borders ? Object.entries(h.borders).sort(([a], [b]) => (a < b ? -1 : 1)) : [];
+  const head = new TextEncoder().encode(JSON.stringify([h.city ?? "", h.fares ? fares : null, h.fleet ?? 0, h.fleetFast ?? 0, h.fleetBus ?? 0, h.mode ?? "normal", BUILD, ...(borders.length ? [borders] : [])]));
   const net = withoutEras(track);
   const all = new Uint8Array(net.length + head.length);
   all.set(net);
@@ -107,6 +109,8 @@ interface Svc {
   lines: { id: string; stops: string[]; back?: string[]; tph: unknown; hopS: unknown; hopKm?: unknown; fast?: boolean; ferry?: boolean; boat?: number; brt?: boolean; catches?: unknown; tram?: boolean; fareDist?: boolean; passFares?: unknown; dwellS: unknown; wrapS?: number; cars: number; span?: unknown; gaps?: unknown }[];
   passages?: [string, string][];
   apart?: [string, string][];
+  /** T-4632: the border table, absent for none */
+  borders?: string;
 }
 
 /** T-3542: five periods' values (morning, midday, afternoon, evening, night) as the three rows they
@@ -141,7 +145,9 @@ export function canonical(svc: Svc): { text: string; stationIds: string[]; lineI
   const passages = svc.passages?.length ? { passages: svc.passages.map(([a, b]) => [place.get(a) ?? -1, place.get(b) ?? -1]) } : {};
   // T-4048: the separated pairs alike
   const apart = svc.apart?.length ? { apart: svc.apart.map(([a, b]) => [place.get(a) ?? -1, place.get(b) ?? -1]) } : {};
-  return { text: JSON.stringify({ frame: svc.frame, fare: svc.fare, stations, lines, ...passages, ...apart }), stationIds: svc.stations.map((s) => s.id), lineIds: svc.lines.map((l) => l.id) };
+  // T-4617: a sandbox's border table alike (another table is other trips)
+  const borders = svc.borders ? { borders: svc.borders } : {};
+  return { text: JSON.stringify({ frame: svc.frame, fare: svc.fare, stations, lines, ...passages, ...apart, ...borders }), stationIds: svc.stations.map((s) => s.id), lineIds: svc.lines.map((l) => l.id) };
 }
 
 export async function sha256(data: BufferSource | string): Promise<string> {

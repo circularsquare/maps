@@ -20,3 +20,7 @@
 - T-4067: app/src/map/tools.ts:583 and workers/stateRows.ts:718 assume right-hand order of tracks 0 and 1; in a left-hand city a 2-track piece with a loose end swaps them, so hover picks the wrong track for the link.
 - T-4067: sim/src/track/snapshot.rs:1131-1149 stops reporting a linked end of a 3+ track piece, so a second single from it can't be drawn in the UI; Snap.connect (tools.ts:492,594) is not read by toolMarks.ts, so the connectTrack tag never shows.
 - T-4067: sim/src/track/ways.rs:161-163 next_link saturates at 65535 and would reuse a number (crafted save only).
+- T-4617: game/fareUndo.ts keeps one `sent` slot, so two settings changed (a fare and a border, or two pairs) within 3 s can leave Ctrl+Z skipping a step to the sim's undo (needs two edits inside 3 s).
+- T-4617: workers/demandCache.ts:83 saveNetKey hashes the raw `h.borders` before savedBorders() cleans it (clock.worker.ts:379), so a hand-edited save's key differs from what loads (no crash).
+- T-4617: ui/inspector/CountryView.tsx:105 the country rows' `<li>` has no key, so a Stepper's typed text can carry over to another country when its link is clicked.
+- T-4617: the Fare graph's "Undo fare change" button (canUndoFares) also lights for a border step and undoes the border multiplier.

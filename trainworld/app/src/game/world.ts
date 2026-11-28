@@ -157,7 +157,7 @@ export async function edit(op: EditOp, quiet = false, silent = false, early: boo
   if ((op.op === "undo" || op.op === "redo") && stopsQueued.peek() > 0) await afterStopEdits();
   if ((op.op === "undo" || op.op === "redo") && clicksBusy()) await afterClicks();
   noteEdit(op, world.peek());
-  if (op.op !== "fares" && op.op !== "undo" && op.op !== "redo") editsSent.value++;
+  if (op.op !== "fares" && op.op !== "border" && op.op !== "undo" && op.op !== "redo") editsSent.value++;
   // `early` (T-1407): the answer may come before `world` holds the edit (`a.early`); "rows" (T-2766, a stop click):
   // the answer comes with `world` holding the edit, its network a moment later; "click" (T-4214, a station or a delete
   // clicked on the map): the answer may come once the map the tools pick on holds it (map/clickMap.ts), before `world`
@@ -917,6 +917,11 @@ export function setHours(cuts: number[], line?: LineId) {
 /** The fare curve for the whole network (T-883, game/fareCurve.ts): its nodes, km and US$. */
 export function setFares(nodes: FareNode[]) {
   return edit({ op: "fares", nodes: tidyNodes(nodes) });
+}
+
+/** T-4617: a sandbox's border multiplier for pair `pair` ("DE|FR"), null for the pair's own; through game/fareUndo.ts */
+export function setBorder(pair: string, value: number | null) {
+  return edit({ op: "border", pair, value });
 }
 /** T-1277: a country's fare scale, null for its income's. */
 export function setFareScale(country: string, scale: number | null) {

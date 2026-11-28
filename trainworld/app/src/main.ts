@@ -97,6 +97,7 @@ import { soundLog, startBuildSounds } from "./map/buildSound";
 import { openings, startOpeningDay } from "./game/openingDay";
 import { startLineFigures } from "./game/lineFigures";
 import { startEditNote } from "./game/editNote";
+import { startBorderMults } from "./game/borderMults";
 import { perfOff } from "./perfFlags";
 import type { Selection } from "./game/types";
 import { anchor, kAtY, toLngLat, toLocal } from "./map/geo";
@@ -579,6 +580,7 @@ effect(() => labels.setVisible(display.value.stationNames && display.value.stati
 startOpeningDay(); // T-1434
 startLineFigures(); // T-1665
 startEditNote(); // T-2125
+startBorderMults(); // T-4617
 effect(() => {
   openings.value;
   const w = world.peek();

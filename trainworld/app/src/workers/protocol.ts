@@ -266,6 +266,9 @@ export type EditOp =
   /** T-3567: line `line`'s own fare multiplier, 0 to 3 (1: none); refused for a line that is gone */
   | { op: "fareLine"; line: number; mul: number }
   | { op: "fareTransfer"; usd: number }
+  /** T-4617: a sandbox's border multiplier for a country pair ("DE|FR"), the long-trip factor 0 to 1, null for the pair's
+   * own again; a setting, not undoable in the sim (game/fareUndo.ts keeps its steps) */
+  | { op: "border"; pair: string; value: number | null }
   /** T-3740: the fare areas as a whole (game/fareZones.ts), and at least this next id; a setting, not undoable */
   | { op: "fareZones"; zones: FareArea[]; zoneNext?: number }
   /** T-3740: stations' fare zone codes (one each, or one for all; 0 none), one undoable edit */
@@ -492,6 +495,8 @@ export interface MoneyState {
   copy?: boolean;
   /** T-3707: played in a page that is not the published game, or with a mod (`SaveHeader.modded`): never ranks */
   modded?: boolean;
+  /** T-4617: a sandbox's border multipliers (`SaveHeader.borders`), absent for none */
+  borders?: Record<string, number>;
   /** T-3734: the game this money is (the worker's load count, `loaded`'s `game`). A load sends the new game's money
    * before the slot list says it is playing, so the page scores a game only while this is the slot list's `game`
    * (T-3687). */

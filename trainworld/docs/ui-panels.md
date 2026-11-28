@@ -1012,6 +1012,14 @@ list (and above "No stations yet."), at the right, the medal and the count of ac
 ([Achievements](#achievements)); a sandbox has no medal. Before it, when accounts are on (a sandbox
 too), a trophy (hover "Leaderboards") opens the leaderboards ([Account and leaderboards](#account-and-leaderboards)) [T-2179].
 
+**Countries** [T-4631]: a flag beside the network diagram button at the top left (hover "Show countries"), lit while
+on and off at each load as Show stations separately is, lists countries in place of cities: the same columns, headers
+and narrow-dock rules, a first row "All countries" with the All cities sums (a click opens the all cities view), then
+one row per country with a built stop, its figures summed over its built cities the All cities way, so the rows add up
+to the first row (`placesTotals`, `builtCountries` in `game/worldTotals.ts`; a city with no country is left out).
+Hovers as a city row's with the country's name. A click opens the country view
+([ui-inspectors.md](ui-inspectors.md#the-country-view)), a double click also moves the camera to its built stations.
+
 ## Achievements
 
 [T-2124, `game/achievements.ts`, `ui/Achievements.tsx`, `ui/inspector/AchievementsView.tsx`; design and
@@ -1271,7 +1279,8 @@ then removed from the address bar; other URL parameters are untouched [T-310, T-
 **The new game sheet** [T-728, T-731; `ui/NewGame.tsx`], the start menu's and the saves panel's:
 - **Mode**: Normal (lit to begin with) or Sandbox, two buttons, each with a hover saying what it
   means. A sandbox is the normal game with nothing refused for money and the cash hidden; demand,
-  fares, running costs, line money, the Money tab, points and stars are worked out as in normal.
+  fares, running costs, line money, the Money tab, points and stars are worked out as in normal, but for the
+  border multipliers a sandbox can change in the country view [T-4617].
 - **Start in**, three ways separated by a small muted "or" [T-1132]. First New York, London, Paris,
   Guangzhou and Tokyo (`START_CITIES`, a fixed list of easy starts, T-2690) and Current location, one lit at most; New York
   is lit to begin with, so Start reads "Start in New York" [T-2123]. A click on a lit city keeps it

@@ -394,7 +394,7 @@ another game [T-743]. The Select tool's pick can be copied into another saved ga
 and added when that game next opens here [T-1447]. A game is normal or a sandbox (nothing refused for money, the cash hidden;
 a normal game can become one once, never back), starts in a city or on the world map, and a sandbox
 in one of 37 cities can start from its real network [T-728, T-731, T-3225; docs/ui-panels.md "Saved
-games"]. Each slot keeps backups reaching back about 10 minutes, an hour, a day and a week, and
+games"]. A sandbox's border multipliers are saved in the header [T-4617]. Each slot keeps backups reaching back about 10 minutes, an hour, a day and a week, and
 one from before the account's copy last replaced it, each restorable as a new slot [T-744,
 T-1826]. A damaged save (cut short, or unreadable) is never uploaded, written over a slot or kept as a
 backup; its card offers its last undamaged copy, from this browser or the account, opened as a new slot

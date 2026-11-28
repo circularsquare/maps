@@ -7,6 +7,9 @@ import { signal } from "@preact/signals";
 
 export type BorderRatios = Record<string, readonly [number, number]>;
 export const borderRatios = signal<BorderRatios>({});
+/** The table is being worked out for the game's values (it needs market rows, so it is later than the money that asks for it):
+ * a network solved before it lands would be solved without the borders. */
+export const bordersPending = signal(false);
 
 /** The table as `set_borders` reads it, its pairs in order so equal tables give one text; "" when empty. */
 export function bordersJson(t: BorderRatios = borderRatios.peek()): string {

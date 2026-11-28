@@ -121,7 +121,7 @@ import { demandTestSnapshot } from "./demandTest";
 import type { NetworkSnapshot } from "./protocol";
 import { dataUrl } from "../game/dataBase";
 import { fetchMarketDrives } from "../game/marketRule";
-import { borderRatios, bordersJson } from "../game/borderTable";
+import { borderRatios, bordersJson, bordersPending } from "../game/borderTable";
 import { lineFareMul, ownLineFare, type FareArea, type Fares } from "../game/fareCurve";
 import { takesMarketless } from "../game/fareInEffect";
 import { localStep } from "./demandSteps";
@@ -1289,13 +1289,16 @@ class DemandClient {
     effect(() => { rushRun.value; this.refreshDays(); });
     // T-4632: a new border table solves the network in hand again (the table is in the service); a game loading
     // instead reads it with its first network
+    // (a network that arrived while the table was on its way waited for it: `borderHeld`, solved even in a game's load)
     let borders = bordersJson();
     effect(() => {
       const now = bordersJson(borderRatios.value);
-      if (now === borders) return;
+      if (bordersPending.value) return;
+      if (now === borders && !this.borderHeld) return;
       borders = now;
-      const s = this.lastSnap;
-      if (s) queueMicrotask(() => { if (!gameLoadArmed()) this.submitNetwork(s); });
+      const s = this.lastSnap, held = this.borderHeld;
+      this.borderHeld = false;
+      if (s) queueMicrotask(() => { if (held || !gameLoadArmed()) this.submitNetwork(s); });
     });
     // T-1904: the day shown and the zones with bubbles, for the sums a solve sends unasked
     effect(() => {
@@ -2671,10 +2674,12 @@ class DemandClient {
   }
 
   /** T-3925: a newer network (an edit, not a zone opened or at another level) stops `s`'s whole solve now
-   * (`RESTART_SHARE`); while the time left can't be told it waits as before */
+   * (`RESTART_SHARE`); while the time left can't be told it waits as before. T-4617: a new border table always does. */
   private restarts(s: Solve): boolean {
     const w = this.waiting;
     if (!w || w.svc === s.svc || perfOff("restart")) return false;
+    // T-4617: under another border table every figure of the solve in hand is out of date: it stops at once, each time
+    if ((w.svc.borders ?? "") !== (s.svc.borders ?? "")) return true;
     const now = performance.now(), left = unitsLeft(s, this.computeN, now);
     if (left === null) return false;
     const ran = now - s.sentAt, all = ran + left;
@@ -5367,9 +5372,13 @@ class DemandClient {
 
   /** the last network from the clock worker, solved again when the border table changes (T-4632) */
   private lastSnap: NetworkSnapshot | null = null;
+  /** a network waits for the border table (the table is in the service, and its cached result is kept under the save's key with the borders) */
+  private borderHeld = false;
   /** A network from the clock worker (T-025), or the test network. */
   submitNetwork(snap: NetworkSnapshot) {
     this.lastSnap = snap;
+    if (bordersPending.peek()) { this.borderHeld = true; return; }
+    this.borderHeld = false;
     this.releaseView();
     let svc = serviceFromSnapshot(snap);
     const key = keyOf(svc);

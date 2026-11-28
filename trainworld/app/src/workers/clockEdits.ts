@@ -547,6 +547,9 @@ function applyInner(op: EditOp): Applied {
     case "borrow":
     case "repay":
       return { r: loanOp(op) };
+    case "border":
+      // T-4617: the clock worker's message handler sets it, outside any apply
+      return { r: 1 };
     case "link":
       return { r: op.on ? a.link_stations(op.a, op.b) : a.unlink_stations(op.a, op.b) };
     case "separate":

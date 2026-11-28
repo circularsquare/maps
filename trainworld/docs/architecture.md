@@ -747,7 +747,8 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   quietly once the loaded game's first final result is in. A header `points` block (per region totals, written by builds
   between T-684 and T-694) is ignored. Ledger entries after the header's clock are dropped on load
   and their net returned to the cash ([track-and-service.md](track-and-service.md) 6.4, T-715).
-  `mode` (`normal` or `sandbox`), `start` (the start zone's id, absent for a start on the world map)
+  `borders` (T-4617: a sandbox's border multipliers, `{"DE|FR": 0.7}`, written and read only in a sandbox; an older build
+  refuses a save that has them as newer). `mode` (`normal` or `sandbox`), `start` (the start zone's id, absent for a start on the world map)
   and `opened` (the zones opened in this game, in order: the start zone at first, then each zone
   reached by a station or crossed by built track; T-729, T-1047, read only for the zoomed-out dots,
   T-976, docs/zones.md 6) come from T-728; a
@@ -1038,7 +1039,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   save also holds that network snapshot and the key of the save's network inputs (a SHA-256 of the
   save's track bytes, which a save numbers densely, without their eras tail (the trains changing over
   after an edit, drawn only and pruned as the clock runs, T-2588), the header fields the snapshot
-  reads, and the app build, since the clock worker that works the snapshot out is not in the demand code's
+  reads, a sandbox's border multipliers (T-4617), and the app build, since the clock worker that works the snapshot out is not in the demand code's
   version (T-3926; after a release the result shows once the network is in): `saveNetKey`), with a small pointer `ahead:<slot>` to it. The clock worker sends that key as a
   load starts (`netAhead`), before it works the network out (17-42 s on the China save), and the
   page shows the result through the same key checks, on the stored network; the network that
