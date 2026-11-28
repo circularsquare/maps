@@ -459,9 +459,9 @@ def start(a):
     flags = 0x08000000 | 0x200 | 0x01000000  # CREATE_NO_WINDOW, CREATE_NEW_PROCESS_GROUP, CREATE_BREAKAWAY_FROM_JOB
     kw = dict(cwd=str(MAPS), stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, close_fds=True)
     try:
-        p = subprocess.Popen(args, creationflags=flags, **kw)
+        subprocess.Popen(args, creationflags=flags, **kw)
     except OSError:                       # a job that forbids breakaway: still detached from this console
-        p = subprocess.Popen(args, creationflags=flags & ~0x01000000, **kw)
+        subprocess.Popen(args, creationflags=flags & ~0x01000000, **kw)
     print("started Gemini agent %s in tree %s, up to %d min; its report arrives in the inbox (reports.py list). "
           "Run folder: %s" % (a.name, a.tree, a.timeout, run_dir))
 

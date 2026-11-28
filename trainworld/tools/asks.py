@@ -11,7 +11,6 @@ import json
 import os
 import re
 import sys
-import time
 from datetime import date, datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))

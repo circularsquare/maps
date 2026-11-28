@@ -161,7 +161,10 @@ waiting (11-21). If the batch raises the save level, tell her a save made there 
    --outcome "..." [--notes notes/T-1.md]`, `--dry-run` first when unsure, `--coauthor` for a contributor's PR (as
    earlier commits write it). Quote the final changelog ids it prints; check each change has its item, with an area. A
    moved item that repeats or contradicts an unpublished one: merge or hide it yourself (`changelog.py reword`,
-   `hide`), tell her in one line, no question.
+   `hide`), tell her in one line, no question. It first runs the quick checks for the folders the tree changed (typecheck
+   for app/, ruff and the pipeline's unit tests for pipeline/ and tools/ .py files; seconds) and stops on a failure;
+   `--skip-checks` only for one already failing on master. A rebase conflict in DECISIONS.md or notes stops it: decide
+   the text in the tree, `git rebase --continue`, land again (only ARCHIVE.md is merged by keeping both sides).
    - The track rework (T-3444) lands with `--into tw/track`; `.tw-trees/_track` must have no uncommitted edits. After
      a batch touching track, station, line or save files: `agent-tree.mjs sync-track [--dry-run]`.
 

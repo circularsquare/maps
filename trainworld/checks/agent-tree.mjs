@@ -7,6 +7,10 @@
 //   node trainworld/checks/agent-tree.mjs finish <name> "<one sentence>" [--task T-1,T-2 --outcome "..." [--notes notes/T-1.md]]
 //        [--keep-tree] [--dry-run] [--log <file>] [--into tw/track]   orchestrator: land + archive in one go, one line per step (T-3554)
 //        [--coauthor "Name <email>"]   repeatable: a contributor credited in the commit's trailer
+//        [--skip-checks]   land although a quick check fails
+// T-4648: `land` and `finish` first run the quick checks for the folders the tree changed (typecheck for app/, ruff for
+// pipeline/ and tools/ .py files, the pipeline's unit tests for pipeline/), a few seconds, before anything is changed; a failure
+// stops the landing and prints the tail of its output. `--skip-checks` is for a check already failing on master.
 //   node trainworld/checks/agent-tree.mjs sync-track [tw/track] [--dry-run]   merge master into tw/track (T-4016)
 // `--into tw/<x>` (default master; `finish` and `land`) lands on that branch instead: rebased onto it, squashed into one
 // commit, fast-forwarded in the branch's own worktree maps/.tw-trees/_<x> (made on first use, with the same junctions),
@@ -14,9 +18,9 @@
 // trainworld/changelog/next-track.json on the branch, for the release merge. `tasks.py done` still runs in the main tree.
 // `sync-track` merges master into the branch there, with the same conflict rule as land; a conflict elsewhere leaves the
 // merge open in the worktree and says so.
-// A rebase conflict in DECISIONS.md, ARCHIVE.md, notes/*.md or research/*.md keeps both sides (master's first); any other
-// conflict stops. If master will not fast-forward over the main tree's uncommitted edits, the message names the files
-// and the command. `remove` and `finish` name the processes that may hold a tree (never kill them), refuse when this
+// A rebase conflict in ARCHIVE.md (the one doc that only grows) keeps both sides (master's first); any other conflict stops,
+// DECISIONS.md and notes included, since those are edited in place and keeping both would land the replaced text too (T-4648).
+// If master will not fast-forward over the main tree's uncommitted edits, the message names the files and the command. `remove` and `finish` name the processes that may hold a tree (never kill them), refuse when this
 // shell's cwd is inside it, and clean up an empty folder a failed removal left (T-3665).
 // T-4180: `land` and `finish` stop (before changing anything) when the tree has a merge, rebase, cherry-pick or revert in
 // progress. Merge commits already on the branch (master merged into the tree) are handled: the branch is squashed to its net
@@ -197,9 +201,10 @@ function restoreGameJson(dir) {
   fs.rmSync(copiedFile(dir), { force: true });
 }
 
-// T-3665: a rebase conflict in a doc that only ever grows (both sides added lines, or both added the same note) keeps
-// both texts, master's first; any other conflict stops as before. If one side already holds the other, that side is kept.
-const APPEND_ONLY = /^trainworld\/(DECISIONS\.md|ARCHIVE\.md|notes\/.+\.md|research\/.+\.md)$/;
+// T-3665: a rebase conflict in a doc that only ever grows (both sides added lines) keeps both texts, master's first; any other
+// conflict stops. If one side already holds the other, that side is kept. T-4648: only ARCHIVE.md grows that way now;
+// DECISIONS.md, notes/ and research/ are rewritten in place, so keeping both would land the replaced text beside the new.
+const APPEND_ONLY = /^trainworld\/ARCHIVE\.md$/;
 const CONFLICT = /^<<<<<<< [^\n]*\n([\s\S]*?)(?:^\|\|\|\|\|\|\| [^\n]*\n[\s\S]*?)?^=======\r?\n([\s\S]*?)^>>>>>>> [^\n]*(?:\n|$)/gm;
 function keepBoth(text) {
   return text.replace(CONFLICT, (_, a, b) => {
@@ -218,7 +223,7 @@ function rebaseOnto(dir, onto = 'master') {
     const bad = unmerged.filter((l) => !/^(AA|UU) /.test(l) || !APPEND_ONLY.test(l.slice(3).trim()));
     if (bad.length) {
       fail(`the rebase onto ${onto} stopped on a conflict in ${dir}: ${bad.map((l) => l.slice(3).trim()).join(', ')}. Resolve there and \`git rebase --continue\`, or \`git rebase --abort\`; then land again ` +
-        `(only a conflict in DECISIONS.md, ARCHIVE.md, notes/*.md or research/*.md is merged by keeping both sides)`);
+        `(only a conflict in ARCHIVE.md, which only grows, is merged by keeping both sides; DECISIONS.md and notes are edited in place, so decide those by hand)`);
     }
     for (const l of unmerged) {
       const rel = l.slice(3).trim();
@@ -354,6 +359,33 @@ function writeTrackLog(dir, items) {
   }
   fs.writeFileSync(file, JSON.stringify(doc, null, 2) + '\n');
   return n;
+}
+
+// T-4648: the quick checks for the folders a landing touches, run in the tree before anything changes. Typecheck when app/
+// changed, ruff when a .py under pipeline/ or tools/ did (the rule set is trainworld/ruff.toml), the pipeline's unit tests when
+// a .py under pipeline/ did. Returns a summary line; a failure throws with the tail of the output.
+function quickChecks(dir, into = 'master') {
+  const { tw } = changes(dir, into);
+  const touched = (folder, ext) => tw.some((f) => f.startsWith(`trainworld/${folder}/`) && (!ext || f.endsWith(ext)));
+  const root = path.join(dir, 'trainworld');
+  const steps = [];
+  if (touched('app')) steps.push(['typecheck', process.execPath, [path.join(root, 'app', 'node_modules', 'typescript', 'bin', 'tsc'), '--noEmit'], path.join(root, 'app')]);
+  if (touched('pipeline', '.py') || touched('tools', '.py')) steps.push(['ruff', path.join(maps, 'venv', 'Scripts', 'ruff.exe'), ['check', 'pipeline', 'tools'], root]);
+  if (touched('pipeline', '.py')) steps.push(['pipeline tests', pythonExe(), ['-m', 'unittest', 'discover', '-s', 'pipeline', '-p', 'test_*.py'], root]);
+  if (!steps.length) return 'quick checks: nothing to run for the folders changed';
+  const done = [];
+  for (const [label, cmd, args, cwd] of steps) {
+    const t0 = Date.now();
+    const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true, env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+    const secs = ((Date.now() - t0) / 1000).toFixed(1);
+    if (LOG) fs.appendFileSync(LOG, `quick check ${label} (${secs} s, exit ${r.status})\n${r.stdout ?? ''}${r.stderr ?? ''}`);
+    if (r.error || r.status !== 0) {
+      const out = r.error ? String(r.error.message) : `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n').slice(-40).join('\n');
+      throw new Error(`the ${label} check failed, so nothing was landed or changed:\n${out}\nFix it in the tree and land again (--skip-checks lands anyway, for a check already failing on master).`);
+    }
+    done.push(`${label} ok ${secs} s`);
+  }
+  return `quick checks: ${done.join(', ')}`;
 }
 
 // T-4180: a tree mid-merge, mid-rebase or mid-cherry-pick must not be landed: committing it would make a merge commit
@@ -492,6 +524,7 @@ function finishTree(args) {
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a === '--keep-tree') o.keep = true;
+    else if (a === '--skip-checks') o.skipChecks = true;
     else if (a === '--dry-run') o.dry = true;
     else if (a === '--into') {
       if (i + 1 >= args.length) { console.error('--into needs a branch'); process.exit(2); }
@@ -536,6 +569,10 @@ function finishTree(args) {
   };
   { const p = inProgress(dir); if (p) { console.error(`finish stopped before changing anything: ${p}`); process.exit(1); } }
   try {
+    // 0: quick checks, before anything is changed
+    step = 0;
+    if (o.skipChecks) console.log('[0] quick checks skipped (--skip-checks)');
+    else console.log(`[0] ${tag}${quickChecks(dir, into)}`);
     // 1: changelog items an agent put in its own tree
     step = 1;
     const cl = treeChangelog(dir, into);
@@ -625,7 +662,7 @@ function finishTree(args) {
     else console.log('dry run: nothing changed');
   } catch (e) {
     releaseLanding();
-    const names = ['', 'changelog', 'land', 'wasm', 'remove tree', 'tasks'];
+    const names = ['quick checks', 'changelog', 'land', 'wasm', 'remove tree', 'tasks'];
     console.error(`FAILED at step ${step}/5 (${names[step]}):\n${e.message}`);
     console.error(`state: ${state.moved.length ? `${state.moved.length} changelog item(s) already moved to the main tree and reverted in the tree (do not move again). ` : ''}${state.landed ? `${into} has the landing commit (${git(maps, 'log', '-1', '--format=%h', into)}). ` : `${into} is unchanged by this run. `}${state.removed ? 'tree removed. ' : 'tree still there. '}${state.doneTasks.length ? `tasks archived: ${state.doneTasks.join(', ')}. ` : ''}`);
     const left = later();
@@ -635,7 +672,7 @@ function finishTree(args) {
   }
 }
 
-// T-4016: merge master into the track branch, in its own worktree. A conflict in an append-only doc keeps both sides; any
+// T-4016: merge master into the track branch, in its own worktree. A conflict in ARCHIVE.md keeps both sides; any
 // other conflict stops with the merge left open there. master is only read.
 function syncTrack(args) {
   const dry = args.includes('--dry-run');
@@ -664,7 +701,7 @@ function syncTrack(args) {
     const bad = unmerged.filter((l) => !/^(AA|UU) /.test(l) || !APPEND_ONLY.test(l.slice(3).trim()));
     if (bad.length) {
       fail(`the merge of master into ${t.branch} stopped on a conflict in ${t.dir}: ${bad.map((l) => l.slice(3).trim()).join(', ')}. Resolve there and \`git commit\`, or \`git merge --abort\`; then sync-track again ` +
-        `(only a conflict in DECISIONS.md, ARCHIVE.md, notes/*.md or research/*.md is merged by keeping both sides)`);
+        `(only a conflict in ARCHIVE.md, which only grows, is merged by keeping both sides; DECISIONS.md and notes are edited in place, so decide those by hand)`);
     }
     for (const l of unmerged) {
       const rel = l.slice(3).trim();
@@ -718,15 +755,17 @@ if (cmd === 'new') {
 } else if (cmd === 'land') {
   const { dir, branch } = treeOf(name);
   const words = [];
-  let intoArg, dry = false;
+  let intoArg, dry = false, skipChecks = false;
   for (let i = 0; i < rest.length; i++) {
     if (rest[i] === '--into') { intoArg = rest[++i]; if (!intoArg) fail('--into needs a branch'); }
     else if (rest[i] === '--dry-run') dry = true;
+    else if (rest[i] === '--skip-checks') skipChecks = true;
     else words.push(rest[i]);
   }
   const t = intoOf(intoArg);
+  if (!fs.existsSync(dir)) fail(`no tree ${dir}`);
+  if (!skipChecks) { try { console.log(quickChecks(dir, t.branch)); } catch (e) { fail(e.message); } }
   if (dry) {
-    if (!fs.existsSync(dir)) fail(`no tree ${dir}`);
     if (t.track && !hasBranch(t.branch)) fail(`no branch ${t.branch}`);
     { const p = inProgress(dir); if (p) fail(p); }
     const ch = changes(dir, t.branch);

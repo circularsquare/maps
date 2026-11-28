@@ -23,7 +23,6 @@ the script says so and writes nothing. Reads data only; nothing in data/packs or
 
 import argparse
 import gzip
-import io
 import json
 import math
 import os
@@ -42,7 +41,7 @@ import numpy as np
 from matplotlib import font_manager as fm
 from matplotlib.patches import Rectangle
 from pyproj import CRS, Transformer
-from shapely.geometry import Polygon, box
+from shapely.geometry import Polygon
 from shapely.ops import transform, unary_union
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -228,7 +227,6 @@ def main():
     for z in new_ids:
         pieces.append(decode(qa, za[z]))
         labels.append(z)
-    before_geoms = {}
     grown = []
     for z, r in za.items():
         if z in zb and (qb != qa or zb[z] != r):

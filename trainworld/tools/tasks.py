@@ -341,10 +341,7 @@ def cmd_check(r, a):
         agents, _e = {}, problems.append(f"board-live.json: {e}")
     seen = {}
     taken = {}
-    section = ""
     for n, l in enumerate(lines, 1):
-        if l.startswith("#"):
-            section = l.strip("# ")
         m = HEAD.match(l)
         if not m:
             if l.startswith("- T-"):

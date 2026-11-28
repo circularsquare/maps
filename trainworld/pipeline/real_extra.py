@@ -18,7 +18,6 @@ Passenger-served track that also carries freight is not needed here: the game dr
 under the passenger layer, so overlap is hidden.
 """
 import argparse
-import gzip
 import json
 import math
 import os
