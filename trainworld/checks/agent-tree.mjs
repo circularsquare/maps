@@ -364,18 +364,55 @@ function writeTrackLog(dir, items) {
 // T-4648: the quick checks for the folders a landing touches, run in the tree before anything changes. Typecheck when app/
 // changed, ruff when a .py under pipeline/ or tools/ did (the rule set is trainworld/ruff.toml), the pipeline's unit tests when
 // a .py under pipeline/ did. Returns a summary line; a failure throws with the tail of the output.
+// Ruff judges only what the tree changed: the .py files it touched, and only the diagnostics those files did not already
+// have at the merge base (so an old tree, or a landing into tw/track, is not stopped by errors master fixed since).
+function ruffOwn(dir, tw, ruff, into) {
+  const root = path.join(dir, 'trainworld');
+  const base = git(dir, 'merge-base', 'HEAD', into);
+  const rels = tw.filter((f) => /^trainworld\/(pipeline|tools)\/.*\.py$/.test(f) && fs.existsSync(path.join(dir, f))).map((f) => f.slice('trainworld/'.length));
+  if (!rels.length) return { ok: true, out: '' };
+  const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1' };
+  const json = (r) => { try { return JSON.parse(r.stdout || '[]'); } catch { return null; } };
+  const r = spawnSync(ruff, ['check', '--output-format', 'json', '--no-cache', ...rels], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true, env });
+  if (r.error) return { ok: false, out: String(r.error.message) };
+  if (r.status === 0) return { ok: true, out: '' };
+  const now = json(r);
+  if (!now) return { ok: false, out: `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n').slice(-40).join('\n') };
+  const key = (d) => `${path.relative(root, d.filename).replace(/\\/g, '/')}|${d.code}`;
+  const had = new Map();
+  for (const rel of new Set(now.map((d) => key(d).split('|')[0]))) {
+    let text = null;
+    try { text = execFileSync('git', ['-C', dir, 'show', `${base}:trainworld/${rel}`], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { /* new file: nothing was there */ }
+    if (text === null) continue;
+    const b = spawnSync(ruff, ['check', '--output-format', 'json', '--no-cache', '--stdin-filename', rel, '-'], { cwd: root, input: text, encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true, env });
+    for (const d of json(b) ?? []) { const k = `${rel}|${d.code}`; had.set(k, (had.get(k) ?? 0) + 1); }
+  }
+  // per file and rule, the first N diagnostics are the old ones; any beyond that the tree added
+  const seen = new Map();
+  const added = now.filter((d) => { const k = key(d); const n = (seen.get(k) ?? 0) + 1; seen.set(k, n); return n > (had.get(k) ?? 0); });
+  if (!added.length) return { ok: true, out: '' };
+  return { ok: false, out: added.slice(0, 40).map((d) => `${key(d).split('|')[0]}:${d.location?.row}:${d.location?.column}: ${d.code} ${d.message}`).join('\n') };
+}
 function quickChecks(dir, into = 'master') {
   const { tw } = changes(dir, into);
   const touched = (folder, ext) => tw.some((f) => f.startsWith(`trainworld/${folder}/`) && (!ext || f.endsWith(ext)));
   const root = path.join(dir, 'trainworld');
   const steps = [];
   if (touched('app')) steps.push(['typecheck', process.execPath, [path.join(root, 'app', 'node_modules', 'typescript', 'bin', 'tsc'), '--noEmit'], path.join(root, 'app')]);
-  if (touched('pipeline', '.py') || touched('tools', '.py')) steps.push(['ruff', path.join(maps, 'venv', 'Scripts', 'ruff.exe'), ['check', 'pipeline', 'tools'], root]);
+  if (touched('pipeline', '.py') || touched('tools', '.py')) steps.push(['ruff', null, null, root]);
   if (touched('pipeline', '.py')) steps.push(['pipeline tests', pythonExe(), ['-m', 'unittest', 'discover', '-s', 'pipeline', '-p', 'test_*.py'], root]);
   if (!steps.length) return 'quick checks: nothing to run for the folders changed';
   const done = [];
   for (const [label, cmd, args, cwd] of steps) {
     const t0 = Date.now();
+    if (label === 'ruff') {
+      const o = ruffOwn(dir, tw, path.join(maps, 'venv', 'Scripts', 'ruff.exe'), into);
+      const secs = ((Date.now() - t0) / 1000).toFixed(1);
+      if (LOG) fs.appendFileSync(LOG, `quick check ruff (${secs} s, ${o.ok ? 'ok' : 'failed'})\n${o.out}\n`);
+      if (!o.ok) throw new Error(`the ruff check failed on what this tree changed, so nothing was landed or changed:\n${o.out}\nFix it in the tree and land again (--skip-checks lands anyway, for a check already failing on master).`);
+      done.push(`ruff ok ${secs} s`);
+      continue;
+    }
     const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true, env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
     const secs = ((Date.now() - t0) / 1000).toFixed(1);
     if (LOG) fs.appendFileSync(LOG, `quick check ${label} (${secs} s, exit ${r.status})\n${r.stdout ?? ''}${r.stderr ?? ''}`);
