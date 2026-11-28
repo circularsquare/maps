@@ -459,3 +459,31 @@ fn t4444_capacity_update_is_whole_on_four_tracks() {
     crate::track::capacity::update_is_whole(&mut a.w, &[l], Some((&[], &[m])));
     crate::track::capacity::update_is_whole(&mut a.w, &[l], None);
 }
+
+/// T-4624: a second Add a track on a held single (3 tracks, the stations' platforms pinned by slot) charges nothing until Construct, the stations' upgrade
+/// included, and the built value stays.
+#[test]
+fn t4624_second_add_a_track_pays_on_construct() {
+    for rh in [true, false] {
+        let mut a = api(rh);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+        let (w, e) = (node_near(&a, 0.0, 0.0), node_near(&a, 6000.0, 0.0));
+        for n in [w, e] {
+            let (px, py) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
+            assert_eq!(a.add_station(1, n, px, py, 200, "S".into()), 0, "{}", a.issues());
+        }
+        let l = line(&mut a, &[w, e]);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let p = (0..a.w.net.edge_count() as u32).find(|&x| a.w.net.edge_ok(x)).unwrap();
+        let (cash, built) = (a.cash(), a.costs()[1]);
+        assert_eq!(a.add_track(&[p], 0), 0, "{}", a.issue_kinds());
+        let one = a.blueprint_cost();
+        assert_eq!(a.add_track(&[p], 0), 0, "{}", a.issue_kinds());
+        assert_eq!(a.cash(), cash, "nothing paid");
+        assert!((a.costs()[1] - built).abs() < 1e-6, "the built value unchanged");
+        let quote = a.blueprint_cost();
+        assert!(a.w.svc.lines[l as usize].running && runs(&a, l));
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        assert!((cash - a.cash() - quote).abs() < 1e-6, "paid {} of the blueprint's {quote}", cash - a.cash());
+    }
+}
