@@ -1,21 +1,19 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session 28f9b56b-67ef-48f9-aae2-b6b560f2524f, name maps-56, account 2 (claude2), since 2026-11-28 18:51 UTC
-Updated: 2026-11-28 18:58 UTC. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status`;
-diary notes/handoff-log.md. Her time UTC-5 (write dates to her in her time). Core cap 14 (her word 11-28 00:05 her time: "we can raise core cap back to 14, and use a few more for country run if helpful").
+Updated: 2026-11-28 22:00 UTC. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status`;
+diary notes/handoff-log.md. Her time UTC-5 (write dates to her in her time). Core cap 10 since 11-28 16:32 her time, "for a few hours" (was 14); ask her before raising it back.
 
 Her messenger: maps-a2 (remote control, no Code Mode, 11-28 16:05 UTC). Answer its "From Anita:" messages by SendMessage to it (docs/orchestrator.md "Her messenger").
 
 ## Next
-0. Before the next publish: redo shift8's shonei-server save check for save level 44 (notes/T-4550-savecheck.patch no longer applies at trainworld_savecheck.go:50), deploy with the publish. Server deploys only for a test that needs one or right before a publish (her 11-28). perf_bench NYC cpu.load +16% vs v0.4.7 (notes/T-4603.md): a trade-off for her at release if it holds.
-1. Daytime short-term work; country adds overnight only. Main features: track rework, then train shifting. Start rule and Up next (5-10, waiting chains included): docs/orchestrator.md "Running agents". Register each agent on the board at launch (tasks.py launch <name>); brief.py's "--agent" line is wrong for done (it takes none) and its --tree none says .tw-trees/none: fix brief.py when there's a slot.
-2. Track rework (tw/track): anchors on (T-4628), g4 drawing and T-4627 sim landed. Running: pick4608b (T-4608 build from pick4608's design + delete parts in the app), merge3961 (T-3961, old station nodes to anchors: saves review before landing). Then T-4030, T-4644 (stops found only at piece ends), T-4037 closes after T-4608. Next Gemini review of plan and branch when merge 1's station stages land or by 12-01.
-3. Train shifting (off until T-4559): space4553 on T-4553; then T-4554. Strings for T-4560's review in notes/T-4556.md, T-4612.md.
-3b. Bus stops (T-4080 design, her yes 11-24): busstop1 builds the sim and WASM stages of T-4083; panels and map labels go to a later agent. T-4442 stage 2 waits on space4553 (both edit track/world.rs).
-4. Borders: T-4617 done; T-4640 (quick stage for edits opening new cities) asked (a-9). bub4625 on T-4625.
-5. Tonight: Uzbekistan's 36 rows rebuilt on its new census hook (T-4647 Context has the steps). Country batch 3 waits for T-4656 (GHSL-only countries checked first, her 11-28: "this comes before adding new countries") (TJ, KG, TM, MN) from notes/country-plan-2026-11-28.md, and T-1981 (thread scaling) if cores allow. AWS: recheck `bench.py status` that spot request sir-rcii2ftk cleared; remind her to re-ask the raise about 12-05. T-4501 and T-4585 close on her word / her next diagnostics.
-5b. Rebuild queue (T-4655): runner started 20:13 UTC in this session's background (`rebuildq.py run`; `status` shows why each job waits). Add rebuilds as jobs in notes/rebuildq.json; T-4657's go here too.
-6. Master edit_bench: no regression (regress1, notes/T-4139.md); time master with --runs 3 under the core hold.
+0. Before the next publish: redo shift8's shonei-server save check for save level 44 (notes/T-4550-savecheck.patch), deploy with the publish. perf_bench NYC cpu.load +16% vs v0.4.7 (notes/T-4603.md): a trade-off for her at release if it holds.
+1. Track rework first (her 11-28), two chains side by side, 2-3 track agents. Running on tw/track: pick4608b (T-4608), merge3961 (T-3961, saves review before landing), chunk3966 (T-3966 per-piece line rebuild; big-save timing), lanes4660 (T-4660 lane table bug on her Asia save; check master too). Then T-4043, T-3965, T-4644, T-4030 closes with T-4037 after T-4608; T-4026 left at the merge (server deploy on her yes). tw/track needs a sync-track (120 master commits, conflicts): an agent, once pick4608b and merge3961 land. Edit-speed tasks on track or drawing wait for T-4521.
+2. Rebuild queue (T-4655): runner in this session's background (`rebuildq.py run`; restart it in a new session). One job at a time, 4 cores, day ok (her 11-28). Holds: the airport refresh, T-3501/T-4020 airports, Istanbul/China/Spain staff (T-4659), census rebuilds UZ, IQ, KW, QA, MA (T-4647, T-4656); t1933-us waits for the next US rebuild. Check each finished city and close T-3501, T-4020, T-4647 after.
+3. Country batch 3 (TJ, KG, TM, MN, notes/country-plan-2026-11-28.md) may start now that T-4656 is done; Kyrgyzstan gets a census check first. Night only.
+4. Code health (docs/code-health.md, next run about 12-12): follow-ups T-4651 (after batch 3), T-4652 (after T-4521), T-4649, T-4653. T-4650 done.
+5. Airports: T-4658 flip landed. Train shifting: T-4553 timing goal left, then T-4554. Bus stops: T-4083 panels next.
+6. AWS: recheck `bench.py status` (spot request sir-rcii2ftk); remind her to re-ask the raise about 12-05.
 
 ## Her words
 - 11-28 15:00-15:30 her time: airport proposal (T-4657) pre-approved, rebuilds into the queue; airport workforces mostly P3, ride along with any country's next rebuild, no rebuilds just for them. GHSL check (T-4656) before new countries. Code health review every two weeks. Lines side by side keep their ribbons (DECISIONS).

@@ -624,7 +624,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The starts rebuilt with stations as records, keeping today's stations.
   - Goal: Every start loads settled; rides within 2% of today's.
   - Other: Then T-3958 ships them. Files: realsave.rs, realshared.py. 1-2 h. stage 4f
-- T-3966 [P2] {L:track-rework} Drawn network rebuilt per bundle (taking, 2026-11-28, agent speed3966b)
+- T-3966 [P2] {L:track-rework} Drawn network rebuilt per bundle
   - Context: 11-28: a station on built track redraws no other line, and re-timed lines, one-way chevrons and repeat marks reuse the last build (NYC station 147 to 115 ms). Left: time the 2,647-station save (was 70-86 ms) and trim the remaining whole-network passes if still over.
   - Goal: A station on built track no slower than master's for the same click, on real NYC and the 2,647-station save; ?patch=check clean.
   - Other: Closes T-2767 and T-2701. notes/T-3966.md
