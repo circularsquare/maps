@@ -302,6 +302,13 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4655 [P2] {L:world-tooling} A rebuild queue for spare cores
   - Context: You, 11-28: "do we have a general like 'rebuild queue' that we can draw from if we have lots of free compute? lets build that. i think we probably have lots of stuff that could potentiall go into it." Today rebuilds wait as {after:next world rebuild} tags on about 10 tasks and in T-3245.
   - Goal: One queue of ready rebuild jobs that runs the top one whenever the core ledger has room, yields to claims, and shows on the board.
+- T-4656 [P1] {L:census-totals} GHSL-only countries checked against census before new countries
+  - Context: T-4647 found GHSL putting Tashkent's people in its outer districts (Sergeli 5x its real density). You, 11-28: "we should def check other places where we use GHSL. this comes before adding new countries." Worth a check first: Thailand, Kyrgyzstan, Vietnam.
+  - Goal: Every shipped country on GHSL alone screened; those off by 2x or more in a city get a census hook and a queued rebuild.
+  - Other: notes/T-4647.md (ghsl_steps.py screen)
+- T-4657 [P2] {L:airports} Airport trips too low, three questions
+  - Context: Players keep saying airport demand is too low. You, 11-28: do we count airport workers; can we find better daily passenger counts per airport; and why not model arriving visitors as living at the airport ("i feel like we could do tht").
+  - Goal: Each question answered with figures against real airport rail counts, and a proposal for you.
 - T-4424 [P2] {L:checks} Second Claude account
   - Context: You, 11-27: "i think i'll get a second claude subscription." Set up 11-27: the claude2 command, the .claude-2 folder, shared maps memory, tools look in both folders, next_orchestrator.py --account 2. Logged in 11-27; sessions on the two accounts do not see each other (no messages between them). Left: memory check from a claude2 session.
   - Goal: A claude2 session in maps uses the shared memory and your global CLAUDE.md.
