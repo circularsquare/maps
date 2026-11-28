@@ -13,7 +13,7 @@ Her messenger: maps-a2 (remote control, no Code Mode, 11-28 16:05 UTC). Answer i
 3. Train shifting (off until T-4559): space4553 on T-4553; then T-4554. Strings for T-4560's review in notes/T-4556.md, T-4612.md.
 3b. Bus stops (T-4080 design, her yes 11-24): busstop1 builds the sim and WASM stages of T-4083; panels and map labels go to a later agent. T-4442 stage 2 waits on space4553 (both edit track/world.rs).
 4. Borders: T-4617 done; T-4640 (quick stage for edits opening new cities) asked (a-9). bub4625 on T-4625.
-5. Tonight: country batch 3 (TJ, KG, TM, MN) from notes/country-plan-2026-11-28.md, and T-1981 (thread scaling) if cores allow. AWS: recheck `bench.py status` that spot request sir-rcii2ftk cleared; remind her to re-ask the raise about 12-05. T-4501 and T-4585 close on her word / her next diagnostics.
+5. Tonight: Uzbekistan's 36 rows rebuilt on its new census hook (T-4647 Context has the steps), then country batch 3 (TJ, KG, TM, MN) from notes/country-plan-2026-11-28.md, and T-1981 (thread scaling) if cores allow. AWS: recheck `bench.py status` that spot request sir-rcii2ftk cleared; remind her to re-ask the raise about 12-05. T-4501 and T-4585 close on her word / her next diagnostics.
 6. Master edit_bench: no regression (regress1, notes/T-4139.md); time master with --runs 3 under the core hold.
 
 ## Her words
