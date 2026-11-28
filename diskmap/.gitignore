@@ -1,2 +1,4 @@
 data.js
 data.js.tmp
+*.tmp
+scan.lock
