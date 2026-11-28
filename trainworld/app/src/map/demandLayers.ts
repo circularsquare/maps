@@ -207,7 +207,7 @@ export function buildLayers(net: NetworkBuffers, w: WorldView, dv: DemandView | 
   }
   t = stepSince("layers.widths", t);
   // lines sharing track side by side, each band its riders' width (T-1799 stage 2)
-  const bands = on.lineLoad ? trafficBands(L, lineWidth, net.samples, net.sampleStroke, net.corridor) : null;
+  const bands = on.lineLoad ? trafficBands(L, lineWidth, net.samples, net.sampleStroke, net.corridor, net.sampleBand, net.sampleTrack) : null;
   t = stepSince("layers.bands", t);
 
   // the trains: gauges per sample, kept per line table row (`rowKey`, T-4314); PENDING for a running line demand has no

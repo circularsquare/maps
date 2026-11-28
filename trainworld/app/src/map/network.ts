@@ -2106,6 +2106,8 @@ function makeSamples(c: LineEntry, path: readonly number[], lens: number[], coun
       const p = path[j], ec = trk.piece(p >> 1), t0 = trk.t0s[j];
       if (!ec?.more?.length || t0 === undefined || t0 > ec.more.length) continue;
       const t1 = trk.t1s?.[j] ?? t0, dl = trk.len(p >> 1, ec.pts), rev = (p & 1) === 1, sgn = rev ? -1 : 1;
+      // (a band takes the train over only where its samples have one: a return run's entry with no band stays on its track)
+      const banded = !!B && (bandOf ? bandOf(j) : j) >= 0;
       const wa = winFrom(wins, j), ww = winTo(wins, j) - wa, w0 = rev ? 1 - wa - ww : wa;
       for (let k = ks[j]; k < ks[j + 1]; k++) {
         const along = w0 + ww * (len > 0 ? Math.max(0, Math.min(1, 1 - (endT - k * step) / len)) : 0), s = (rev ? 1 - along : along) * dl;
@@ -2113,7 +2115,7 @@ function makeSamples(c: LineEntry, path: readonly number[], lens: number[], coun
         track[k * 4] = sgn * offsetAlong(ec.offs, t0, s, dl);
         track[k * 4 + 1] = t1 <= ec.more.length ? sgn * offsetAlong(ec.offs, t1, s, dl) : track[k * 4];
         // (its line's band, where it has one, takes it over as the ribbons fold together zoomed out)
-        track[k * 4 + 2] = B ? 1 : 0;
+        track[k * 4 + 2] = banded ? 1 : 0;
         lane[k] = 0;
       }
     }
@@ -3050,11 +3052,19 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
         const own = new Map<number | string, number>();
         l.path.forEach((p, k) => { const key = keyOf(p >> 1, tracks[k + runStart]); if (!own.has(key)) own.set(key, firstStroke[k + runStart]); });
         const last = Math.max(0, l.stops.length - 2);
+        const fwdEntry = new Map<number, number>();
+        l.path.forEach((p, k) => { if (!fwdEntry.has(p >> 1)) fwdEntry.set(p >> 1, k + runStart); });
         let bd = 0, back = 0, nextBack = l.stops.length - 2;
         for (const [j, p] of l.back.entries()) {
           const e = p >> 1, piece = drawn.get(e), dr = (piece ? trackLane(piece, backTracks[j]) : null) ?? piece, ends = edgeEnds.get(e), key = keyOf(e, backTracks[j]);
+          const fk = fwdEntry.get(e);
           if (own.has(key)) backStroke[j] = own.get(key)!;
-          else if (dr) {
+          else if (band && dr && dr !== piece && fk !== undefined && winFrom(windows, fk) === 0 && winTo(windows, fk) === 1 && dr.lpts.length >= 6) {
+            // T-3967: on another track of a piece drawn track by track that its path runs too, drawn as the path's entry
+            // there (its band, its direction), so it folds into its path's ribbon zoomed out as its trains do
+            backStroke[j] = lines.count;
+            bd = addEntry(fk, dr, true, backTracks[j], bd, Math.max(0, Math.min(last, last - back)));
+          } else if (dr) {
             const flags = (l.running ? 0 : F_FADED | (builtEdge.get(e) ? 0 : F_BLUEPRINT | (offEdge.has(e) ? F_OFF : 0))) | (l.tram && tramEdge.has(e) ? F_TRAM : 0) | (splitEdge.has(e) ? F_SPLIT : 0);
             if (dr.lpts.length >= 6) backStroke[j] = lines.count;
             bd = lines.add(dr.lpts, l.id, e, flags, (p & 1) === 1, bd, Math.max(0, Math.min(last, last - back)), dr.lane);

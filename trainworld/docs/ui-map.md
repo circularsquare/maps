@@ -158,14 +158,16 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   junctions as of stations, and of every mark on the track (ramps, flat crossings and junctions,
   unusable one-way track, T-3189): one that would sit on one is skipped. A line is drawn on the track its return run takes too, where that is
   not its path backward (a flyover's other leg): stroked in its colour, in its stretches, and
-  picked out with it when selected. That run's trains are drawn along it, as the sim runs them [T-3250]:
+  picked out with it when selected; on a piece drawn track by track that its path runs too, on another track, it takes
+  the path's band there, as a return that is the path backward does (T-3967), and its trains move onto that band as it
+  comes on; elsewhere it has no band and its trains keep to its track. That run's trains are drawn along it, as the sim runs them [T-3250]:
   the clock worker samples the run on its own (`run_polyline` run 1) into a second half of the line
   table (row lines + line, `backSlotOf`), and the train shader, `tripAt`, picking and the train guard
   place them along that row as a run 0 of its own. A line that ends or turns at a station placed on a piece without
   splitting it (T-4037) is drawn only to that station's middle, as at a station between two pieces, and its trains'
   lanes and the Speed view's fastest train read that stretch of the piece alone (`ClockLine.windows`,
   `TrackApi::line_path_windows`). Lines sharing the piece still leave its room in their ribbon past the station (bands
-  are laid out over whole pieces until T-3967).
+  are laid out over whole pieces).
 - **Turn-back crossovers** [T-658d, `turnbackStrokes` in `map/network.ts`]: close in only, where
   a line ends at a double-track station, the crossover the game assumes there (6.2) is drawn in
   bare-track grey over the line's two tracks, 50 m long: a scissors (both diagonals) just outside
@@ -240,8 +242,9 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   is dropped, the edge's last point moving the segment before it.
   Order on each edge, left to right: of two lines on different tracks of a piece of three or more, the one on the
   track further left (T-4034; its band's metres to the ribbon's middle are then taken from that track, and its trains
-  move from their track onto the band as it comes on zoomed out); else of two lines, the one turning more to the left where they
-  part, looking ahead in the lower-numbered line's direction, else looking back, else the lower
+  move from their track onto the band as it comes on zoomed out, in the Traffic view too); else of two lines, the one turning more to the left where they
+  part, a piece where they run on different tracks counting as their parting (the one on the track further left of the
+  way looked, T-3967, so lines meet a four-track piece already in their tracks' order), looking ahead in the lower-numbered line's direction, else looking back, else the lower
   number on the left of that line's travel; an edge's order is by how many of the others each line
   is left of, which is the pairwise order wherever that is one. So bands cross only at a node where
   the two routes part or meet, or where three or more lines' partings go around in a circle (some

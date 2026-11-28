@@ -618,7 +618,7 @@ function sameOrderLines(m: OrderMemo, v: readonly { line: BandLine; k: number }[
   if (m.lines.length !== v.length) return false;
   for (let i = 0; i < v.length; i++) {
     const x = v[i];
-    if (x.line.id !== m.lines[i].id || x.k !== m.ks[i] || diffOf(m.paths[i], x.line.path)) return false;
+    if (x.line.id !== m.lines[i].id || x.k !== m.ks[i] || diffOf(m.paths[i], x.line.path) || !sameTracks(m.lines[i].tracks, x.line.tracks)) return false;
   }
   return true;
 }
@@ -727,6 +727,15 @@ function bands(rail: BandLine[], on: Map<number, OnEdge[]>, ends: Map<number, Ba
         return ta > tb ? -1 : ta < tb ? 1 : 0;
       }
       if (orderReads && entryAt(x, fx, j) !== entryAt(y, fy, j)) odd = true;
+      // on different tracks of a piece drawn track by track the two have parted already, the one on the track further
+      // left of the walk on the left, so their bands do not cross where the tracks begin
+      const tx = x.line.tracks?.[fx ? x.k + j : x.k - j] ?? NaN, ty = y.line.tracks?.[fy ? y.k + j : y.k - j] ?? NaN;
+      if (tx === tx && ty === ty && tx !== ty) {
+        walkEnd = odd ? 0 : j;
+        orderReads?.push(a[0]);
+        const s = ends.get(a[0])!.a === a[1] ? 1 : -1;
+        return tx * s > ty * s ? -1 : 1;
+      }
       prev = a[0];
     }
     walkEnd = 0;
@@ -818,7 +827,8 @@ function bands(rail: BandLine[], on: Map<number, OnEdge[]>, ends: Map<number, Ba
     if (!fresh) for (let i = 0, o = 0; i < m; i++) {
       const id = v[i].line.id;
       while (o < was!.lines.length && was!.lines[o].id < id) o++;
-      if (o === was!.lines.length || was!.lines[o].id !== id || broken.has(id)) continue;
+      // (a line whose tracks changed has its pairs walked again: `walkNow` follows only path changes)
+      if (o === was!.lines.length || was!.lines[o].id !== id || broken.has(id) || !sameTracks(was!.lines[o].tracks, v[i].line.tracks)) continue;
       const k = was!.ks[o], d = diffOf(was!.paths[o], v[i].line.path);
       // (its entry on this edge where it was, moved by what changed before it)
       if ((!d ? k : k < d.pre ? k : k >= d.was - d.suf ? k + d.p.length - d.was : -1) !== v[i].k) continue;
@@ -2726,10 +2736,10 @@ interface TrafficStrokes { seg: Float32Array; colour: Uint32Array; edge: Uint32A
 /**
  * The Traffic view's bands (T-1799 stage 2): the Line view's ribbons and eases (`lineBands`, whose
  * recipes `table` holds), each band as wide as its line's riders (`width`, per segment, line widths),
- * so a ribbon is their sum. `samples` and `sampleStroke` as `NetworkBuffers`'. Null when no line
- * has a band.
+ * so a ribbon is their sum. `samples`, `sampleStroke`, `sampleBand` and `sampleTrack` as `NetworkBuffers`'. Null when no
+ * line has a band.
  */
-export function trafficBands(L: TrafficStrokes, width: Float32Array, samples: Float32Array, sampleStroke: Int32Array | undefined, table?: Float32Array): TrafficBands | null {
+export function trafficBands(L: TrafficStrokes, width: Float32Array, samples: Float32Array, sampleStroke: Int32Array | undefined, table?: Float32Array, sampleBand?: Float32Array, sampleTrack?: Float32Array): TrafficBands | null {
   const n = L.count, seg = L.seg;
   if (!table || table.length < 3 || !L.band || L.band.length < n * BAND_STRIDE) return null;
   // the table: ribbons, recipes, then per line and edge its knots' recipes
@@ -2861,7 +2871,9 @@ export function trafficBands(L: TrafficStrokes, width: Float32Array, samples: Fl
       }
       const u = Math.max(0, Math.min(1, t));
       sample[q * 2] = out[s * 2] + (out[s * 2 + 1] - out[s * 2]) * u;
-      sample[q * 2 + 1] = (LB[s * BAND_STRIDE + 4] + (LB[s * BAND_STRIDE + 5] - LB[s * BAND_STRIDE + 4]) * u) * MU;
+      // (a train on its own track of a piece drawn track by track is placed from the centre line, its stroke from its track:
+      // its metres are the Line view's, which the ribbons share)
+      sample[q * 2 + 1] = sampleTrack && sampleBand && sampleTrack[q * 4 + 2] > 0 ? sampleBand[q * 2 + 1] : (LB[s * BAND_STRIDE + 4] + (LB[s * BAND_STRIDE + 5] - LB[s * BAND_STRIDE + 4]) * u) * MU;
       break;
     }
   }
