@@ -41,6 +41,8 @@ The rules broken most (maps-e0 broke them on 11-27 and filled 500k in under two 
 
 ## Running agents
 
+- **Big files split first** (her 11-28): a file over about 1,500 lines that made 2 or more agents compact gets no new
+  feature brief until a moves-only split lands (figures to the bit).
 - **Start more** (her 11-28) when fewer than 10 agents run, at least 4 cores are free in `cores.py list` with no claim waiting, and
   about 8 GB of memory is free; keep at least 4 running while Up next has work, however busy the machine. Heavy agents
   (Rust builds, big saves) fill the machine with fewer. Start one when its work is ready, not to fill a slot. A file
@@ -134,10 +136,10 @@ waiting (11-21). If the batch raises the save level, tell her a save made there 
 
 - **Review during development** only for a diff that changes what a save writes or reads, writes, clears or reloads a
   slot, or settles cash: a saves review before landing, by Gemini (`tools/gemini_audit.py`) whenever its quota allows, else a fresh Sonnet reviewer (her 11-28: "we should be [using gemini], whenever its available. for reviews"). Everything else lands on its own tests.
-- **Fix a finding during development only if** it is a save that won't load, lost edits, a crash, or wrong money or
-  figures written into a save. Every other finding is one line in `notes/release-findings.md` (task id, line, what
-  breaks): no fix agent, no task. The fixing agent checks a finding against the code first; no re-review unless the
-  fix touches saves or money. A master bench that moves when the batch didn't touch speed is noted, not chased.
+- **Fix review findings when found** (her 11-28: "to keep it simple we can just do them when we find them"): a real
+  finding gets a fix agent, batched by area; `notes/release-findings.md` holds only those not yet handed out. The
+  fixing agent checks a finding against the code first; no re-review unless the fix touches saves or money. A master
+  bench that moves when the batch didn't touch speed is noted, not chased.
 - **Never wait for Gemini during development**; quota out, skip it, and a saves review falls back to Sonnet.
 - **Release prep** (the `publish` skill): one Gemini adversarial pass over everything since the last publish, split by
   area, given each change's Goal (not the builders' reports) and `notes/release-findings.md`; one fix round; then the
@@ -183,7 +185,7 @@ checks (smoke, perf_bench, strings) current meanwhile; after a big batch of land
 - Daily: `tools/ops/check_resources.py` (read-only, about 2 minutes); every flagged line (OVER, HIGH, SOON, MISSING)
   goes in that day's report to her with what docs/ops-checks.md says to do. Last run: 2026-11-28 03:57 UTC; update it
   when you run it.
-- **Code health review**, about weekly (her 11-28): docs/code-health.md. Last run: 2026-11-28 (first).
+- **Code health review**, every two weeks (her 11-28): docs/code-health.md. Last run: 2026-11-28 (first).
 - **Non-default settings check** (T-4426): after cpu, memory, loading or worker changes, about weekly, at most daily. Run `node trainworld/checks/settings-matrix.mjs`
   (about 5 minutes, 3 cores, its own Vite); it logs each full run to `notes/settings-check-ledger.jsonl`, refuses within a day of the last and warns within 7. `--last` says when it ran.
 - **Gemini for adversarial review only** (her 11-27), at release prep and on every big design before it's built

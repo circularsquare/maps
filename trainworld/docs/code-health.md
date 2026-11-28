@@ -1,13 +1,16 @@
 # Code health review
 
-A read-only look at whether the code is getting harder to change, about weekly (Anita, 2026-11-28). It complements the
+A read-only look at whether the code is getting harder to change, every two weeks (Anita, 2026-11-28). It complements the
 bug-hunting reviews (saves reviews, the release's Gemini pass); it looks for cost, not bugs. Expect this procedure to
 change after each run: note what to do differently at the end of that run's findings file.
 
 ## Running it
 
-- One Opus agent per area, read-only: no edits outside its findings file, no game runs, no benchmarks. Counting and
-  history are fine (`wc -l`, `git log --stat`, `rg`).
+- First run the metrics script (T-4653: sizes, longest functions, churn without data files, fix commits, perfOff uses)
+  and give each agent its area's table; review the areas that changed most since the last run, not all of them.
+- One Opus agent per area, read-only: no edits outside its findings file, no game runs, no benchmarks. Counting,
+  history and fast checks are fine (`wc -l`, `git log --stat`, `rg`, lint, unit tests under 10 s).
+- The brief lists switches and paused work that are meant to stay (TASKS.md), so they aren't reported as dead.
 - Areas skip what a big branch is about to rewrite (in 2026-11: track and drawing wait for track rework's merge, T-4521).
 - Each agent writes `notes/code-health-<date>-<area>.md`; the orchestrator writes `notes/code-health-<date>.md`: a
   short index, which findings became tasks, and what to change about the procedure next time.

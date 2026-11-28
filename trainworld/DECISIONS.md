@@ -402,6 +402,9 @@ artifacts/trainworld/T-4120/.
 
 ## Tooling and process
 
+- 2026-11-28 (Anita): Review findings are fixed when found; the old rule parked all but save, crash and money ones until release, meant to spare fixes later work would undo, but "to keep it simple we can just do them when we find them". docs/orchestrator.md
+- 2026-11-28 (Anita): Code health review every two weeks, not weekly (the first run cost about 936k tokens; Gemini said monthly). notes/code-health-2026-11-28.md
+- 2026-11-28 (Anita): A big file is split first when agents compact on it, not by commit count ("we do get a lot done in a month"). Unit tests only where they save more time than they take.
 - 2026-11-28 (Anita): Reviews use Gemini whenever its quota allows ("we should be, whenever its available. for reviews"): saves reviews, big designs before they are built, release prep; a fresh Sonnet reviewer only when Gemini is out.
 - 2026-11-28 (Anita, T-4600): Agent tasks are sized by tokens, 200-500k per agent context, from measured data (notes/agent-tokens.jsonl); an agent gets a note at 400k. Estimates to her stay real minutes of one agent. Why: hours mixed agent and real time, and agents ran to 500-600k.
 - 2026-11-28 (Anita): Timing runs (perf_bench, edit_bench) go to AWS by default, "since our AWS request got rejected because we didnt use it enough"; usage kept in notes/aws-usage.md and told to her. While AWS allows only 1 vCPU, see notes/aws-usage.md.

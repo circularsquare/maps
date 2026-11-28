@@ -109,7 +109,9 @@ new standing process.
     Longer detail goes in `notes/T-###.md` (linked in Other). Keep her words where short; cut quotes to the part that asks.
   - Rewrite a task's fields, never append to the head line. When the main work is done but the task stays open, rewrite
     its title, Context and Goal to the part that's left.
-- **Done** means it runs, the spec matches, any decision is recorded, and the task is archived. Then grep TASKS.md for
+- **Done** means it runs, the spec matches, any decision is recorded, the switches, probes and one-off scripts the
+  task added are gone (or named in the report with why they stay; a replaced tool goes with its allowlist and doc
+  lines), and the task is archived. Then grep TASKS.md for
   the id, close a parent whose last stage this was, and name any other open task your work also did. New work found
   on the way is a new task.
 - **Shared files**: re-read right before editing, small edits, never rewrite TASKS, DECISIONS or ARCHIVE wholesale.
@@ -147,6 +149,9 @@ new standing process.
   /b` through Git Bash. Nothing may open a window on her screen: a process you start from code gets `windowsHide:
   true` (Node) or `creationflags=subprocess.CREATE_NO_WINDOW` (Python), never `DETACHED_PROCESS` (with no console,
   the venv's python.exe and every console program under it each open a window; her 11-25).
+- **One copy per rule**: a list, format or table used in more than one place lives once (a table the typecheck checks,
+  a shared helper, `--json` output); a second hand-kept copy is a slip. Where copies already exist and your task adds
+  to them, name them in your report; the code health review files the fold.
 - **Advisor** (when your session has one): only for a big design decision nobody has made (her 11-23). Not when
   stuck, not to confirm a cause, not for routine steps, wording, small UI, or a choice already going to Anita. Say in
   your report whether you called it and what changed.
@@ -181,6 +186,9 @@ new standing process.
   No smoke or standing checks in your tree, except the save checks near a change to how saves are written or loaded. A standing check
   only for a bug that really happened and could quietly come back; first grep `checks/INDEX.md`. End your report with
   one line: benchmark runs and minutes of game checks used.
+- **Unit tests** (Node or cargo) only when they save more time than they cost (her 11-28): a rule likely to break again
+  and slow to check any other way. Not for code unlikely to be broken. One-off check scripts go in your scratchpad, never
+  checks/.
 - **Reproducing a bug she reported** (her 11-24): don't rebuild her steps to find the cause when her description, her
   diagnostics download (`node trainworld/tools/diag_report.mjs <file>`) or the code already shows it; read those first.
   Reproduce only when the cause is still unclear after that, and then on the smallest case (a new game in one city,
