@@ -6,6 +6,8 @@
 upnext add <ids> [--at N] / remove <ids> / list: the board's "Up next" queue (board-live.json "upnext"); start, done and close drop
 their ids from it.
 set --orchestrator "<id> (<name>)" / --build 8800=<hash>: the board header (the takeover and snap8800.py call it).
+launch <names...> [--model m] [--what "..."]: puts agents on the board with no task (the orchestrator, when it launches
+one); the reports hook drops them when their report lands, and start on the same name gives them a task.
 start: adds "(taking, <date>, agent <name>)" to each head line and the agent to notes/board-live.json.
 done / close: moves the task block to the top of ARCHIVE.md, sets the line's done: in LINES.md when it was the
 line's last open task, drops the agent from board-live.json when it has no other taken task, and marks the task's
@@ -205,6 +207,21 @@ def cmd_start(r, a):
     return 0
 
 
+def cmd_launch(r, a):
+    """Put an agent on the board with no task, so the board counts everything that runs; the reports hook drops it
+    when its report lands (reports.Box.drop_launched). tasks.py start on the same name fills its task in."""
+    b = r.board()
+    for name in a.names:
+        if any(x["name"] == name for x in b["agents"]):
+            print(f"board: {name} already there")
+            continue
+        b["agents"].append({"name": name, "task": "", "model": a.model or "", "what": a.what or "",
+                            "started": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")})
+        print(f"board: {name} launched, no task")
+    r.save_board(b)
+    return 0
+
+
 def cmd_set(r, a):
     """Board header fields the orchestrator and the 8800 rebuild keep current."""
     b = r.board()
@@ -377,7 +394,7 @@ def cmd_check(r, a):
         if re.search(rf"^- {tid} \[", atext, re.M):
             problems.append(f"{tid}: open in TASKS.md and archived in ARCHIVE.md")
     for name, ag in agents.items():
-        if not taken.get(name):
+        if ag.get("task") and not taken.get(name):   # a launched agent has no task yet
             problems.append(f"board-live.json: agent '{name}' ({ag.get('task')}) has no task marked taking")
     if os.path.exists(r.handoff):
         n = len(read(r.handoff)[0].split("\n"))
@@ -417,6 +434,10 @@ def main():
     u.add_argument("action", choices=["add", "remove", "list"])
     u.add_argument("ids", nargs="*")
     u.add_argument("--at", type=int, help="1-based place in the queue (default: the end)")
+    l = sub.add_parser("launch")
+    l.add_argument("names", nargs="+")
+    l.add_argument("--model")
+    l.add_argument("--what")
     t = sub.add_parser("set")
     t.add_argument("--orchestrator", help='"<session id short> (<name>)", shown on the board')
     t.add_argument("--build", help='"8800=<hash>" or "master=<hash>"')
@@ -425,8 +446,8 @@ def main():
     r = Root(a.root)
     cmds = {"start": lambda: cmd_start(r, a), "done": lambda: finish(r, a, "done"),
             "close": lambda: finish(r, a, "close"), "check": lambda: cmd_check(r, a), "upnext": lambda: cmd_upnext(r, a),
-            "set": lambda: cmd_set(r, a)}
-    writes = a.cmd in ("start", "done", "close", "set") or (a.cmd == "upnext" and a.action != "list")
+            "set": lambda: cmd_set(r, a), "launch": lambda: cmd_launch(r, a)}
+    writes = a.cmd in ("start", "done", "close", "set", "launch") or (a.cmd == "upnext" and a.action != "list")
     if writes:
         with r.locked():
             code = cmds[a.cmd]()

@@ -170,6 +170,30 @@ class Box:
         """The session id on the handoff's Orchestrator line, or ''."""
         return self.handoff_sessions().get("Orchestrator", "")
 
+    def drop_launched(self, name):
+        """Take a task-less board agent (tasks.py launch) off the board when its report has landed."""
+        path = os.path.join(self.root, "notes", "board-live.json")
+        try:
+            with open(path, encoding="utf-8") as f:
+                b = json.load(f)
+        except (OSError, ValueError):
+            return False
+        keep = [a for a in b.get("agents") or [] if not (a.get("name") == name and not a.get("task"))]
+        if len(keep) == len(b.get("agents") or []):
+            return False
+        from filelock import FileLock
+        with FileLock(os.path.join(self.root, "notes", "tasks.lock")):
+            with open(path, encoding="utf-8") as f:     # re-read under the lock: tasks.py may have written meanwhile
+                b = json.load(f)
+            b["agents"] = [a for a in b.get("agents") or [] if not (a.get("name") == name and not a.get("task"))]
+            b["updated"] = now_iso()[:16] + "Z"
+            tmp = path + f".{os.getpid()}.tmp"
+            with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+                json.dump(b, f, indent=2, ensure_ascii=False)
+                f.write("\n")
+            os.replace(tmp, path)
+        return True
+
     def board_name(self, task):
         try:
             with open(os.path.join(self.root, "notes", "board-live.json"), encoding="utf-8") as f:
@@ -417,6 +441,8 @@ def main():
                 return 0                         # the rewrite reaches us on the next stop
             for rec in from_stop(box, data):
                 box.write(rec)
+                if rec.get("name"):
+                    box.drop_launched(rec["name"])
             try:
                 import agent_tokens                  # tokens per finished agent (T-4600), notes/agent-tokens.jsonl
                 agent_tokens.add_from_stop(box, data)

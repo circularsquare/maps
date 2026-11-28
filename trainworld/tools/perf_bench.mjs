@@ -72,6 +72,7 @@ const git = (dir, ...a) => spawnSync('git', ['-C', dir, ...a], { encoding: 'utf8
 /** cores from the ledger: `want`, or fewer once at least `min` are free; cores.py waits (never past the cap) up to
  * 30 minutes. Null when it gave up: the caller measures nothing rather than run on one core. */
 function claim(want, name, what, min = want) {
+  if (process.env.TW_CORE_HOLD) return Number(process.env.TW_CORE_HOLD);  // tools/ops/bench_hold.ps1 holds the cores and claimed them
   const r = spawnSync('python', [join(MAPS, 'cores.py'), 'claim', String(want), name, '--pid', String(process.pid), '--min', String(min), '--timeout', '1800', what], { encoding: 'utf8', windowsHide: true, cwd: MAPS });
   const n = Number((r.stdout ?? '').trim().split('\n').at(-1));
   return r.status === 0 && n >= 1 ? n : null;

@@ -14,8 +14,8 @@ The rules broken most (maps-e0 broke them on 11-27 and filled 500k in under two 
    refused; reading code there (or in `tools/`, the hooks) gets a reminder to brief an agent, never a block (git diff
    and git show stay quiet); and after about 40k characters of tool output since she last wrote, another reminder appears.
    The refusal says how to allow a real exception (a merge conflict while landing).
-3. **Count before each agent start**: what runs, the files those agents hold, what the cores are doing. 3-10 agents,
-   run by load; under 3 with startable work is a slip to fix at once; above 10 is asked first (11-27).
+3. **Count before each agent start**: what runs, the files those agents hold, what the cores are doing. 4-10 agents,
+   by the load rule under Running agents; under 4 with startable work is a slip to fix at once; above 10 is asked first.
 4. **The core cap changes only on her explicit word** (11-24): not back to a daytime number, not to the machine's max
    overnight. Agents stay within it; queue instead.
 5. **Short briefs**: point to trainworld/CLAUDE.md, never restate it or paste task blocks.
@@ -41,10 +41,12 @@ The rules broken most (maps-e0 broke them on 11-27 and filled 500k in under two 
 
 ## Running agents
 
-- **Start more** when agents + claimed cores / 2 is under 10 (11-27). **By load** (11-23): nothing at a limit (cores,
-  disk, shared files, her review), run more; something struggling (claims waiting at the cap, smoke timing out, agents
-  colliding, timings that need a quiet machine), fewer. Start one when its work is ready, not to fill a slot. A file
+- **Start more** (her 11-28) when fewer than 10 agents run, at least 4 cores are free in `cores.py list` with no claim waiting, and
+  about 8 GB of memory is free; keep at least 4 running while Up next has work, however busy the machine. Heavy agents
+  (Rust builds, big saves) fill the machine with fewer. Start one when its work is ready, not to fill a slot. A file
   collision rules out only the tasks sharing files with a running agent: name them, start something else.
+- **Up next** on the board holds 5-10 tasks in order, each ready to brief (her 11-28): a free slot starts the top one;
+  refill it on every sweep (`tasks.py upnext`). The board watch's `idle:` line is the nudge.
 - **Size tasks to one agent context, 200-500k tokens** (her 11-28), from the record: `brief.py` prints what finished
   agents of the same budget row used, and `tools/agent_tokens.py stats` lists every row. Split bigger work before it
   starts (each stage its own id and report); "split it" in the brief's size line means similar ones ran past 500k.
@@ -69,6 +71,7 @@ The rules broken most (maps-e0 broke them on 11-27 and filled 500k in under two 
 - **Supervising**: check long runs (process and `world_run.py status`) and ask long-running agents their size at least
   every couple of hours; ask after any agent quiet for about 45 minutes. An agent past about 500k tokens with real
   work left writes its state to its notes and a fresh one continues, day and night (11-23).
+- **Her messenger** (her 11-28): a claude2 tab without Code Mode, with remote control on, passes her words to the session on the Orchestrator line and passes replies back. Answer it there too (SendMessage to its `from`), in full. A publish, deploy or restore still waits for her yes in this tab.
 - **Reports** land in `notes/agent-reports/`; `reports.py read` each once acted on. An adopted agent can't be resumed:
   a follow-up goes to a fresh agent on its tree and notes. Thank an agent in your reply when its work is done.
 - **What's next**: now and then, end a message with a few bullets of what you would start next; after a publish,
@@ -87,7 +90,7 @@ The rules broken most (maps-e0 broke them on 11-27 and filled 500k in under two 
 
 At about 500k tokens, day or night, hand over without waiting for her; keep starting agents until then. What to finish
 and tell people: the `handoff` skill. Successor: if `notes/standby.txt` lists a standby session (pre-started by her
-with remote control), check it in `ListAgents`, SendMessage it "Please run /takeover trainworld now (Skill takeover,
+in Code Mode on claude2; her messenger tab is never one), check it in `ListAgents`, SendMessage it "Please run /takeover trainworld now (Skill takeover,
 args trainworld).", and delete its line once it answers. Otherwise `venv\Scripts\python.exe
 trainworld/tools/ops/next_orchestrator.py trainworld --advisor fable` (a Windows Terminal tab in Code Mode). The same
 when she asks for a handover: she wants it in Windows Terminal, not the VS Code panel. The successor starts on this session's
@@ -101,7 +104,8 @@ Switch it off with `schtasks /Change /TN "trainworld orchestrator watchdog" /DIS
 - **Tasks**: `venv\Scripts\python.exe trainworld/tools/tasks.py` from the maps root, `check` at the end of a round. By
   hand: trainworld/CLAUDE.md "Done", plus grepping notes/asks.json for the id. Builds and runs in `board-live.json`
   are yours. File only TODO.md's short-term section unless she points at an item; her words go in Context. A task
-  duplicating another may be folded in without asking.
+  duplicating another may be folded in without asking. When you launch an agent that has no task yet, run `tasks.py
+  launch <name>` so the board counts it; the reports hook drops it when its report lands.
 - **Player reports** (tw-feedback): a literal bug touching a decent number of players may be looked into; a design
   question (a feature, numbers, what can be built) goes to her, however many asked; something few players would meet
   is filed, usually P3, not started while the list is long. Put the reach guess in the task line. For a confusing
@@ -161,6 +165,8 @@ waiting (11-21). If the batch raises the save level, tell her a save made there 
 
 ## Publishing and servers (each only on her word, never overnight)
 
+Ask for a server deploy only when something can't be tested without it, or right before a publish (her 11-28); otherwise
+server changes wait for the next publish.
 Steps: the `publish` skill. Don't ask her when to publish or for the yes (11-24): she says when it's ready. Keep its
 checks (smoke, perf_bench, strings) current meanwhile; after a big batch of landings, run its changelog review step.
 

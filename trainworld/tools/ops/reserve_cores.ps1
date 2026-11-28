@@ -92,6 +92,18 @@ function Invoke-Session($t, [int]$Root, $wtAll) {
   $script:pinned += $done; $script:refused += $failed
 }
 
+# Every terminal host and claude.exe goes back on every core at AboveNormal each pass (T-4623): a hold or an old
+# narrower pin can leave them on cores 2-11, which made her typing lag. Only changes one that is off.
+function Invoke-Terminals {
+  foreach ($p in (Get-Process -Name WindowsTerminal, OpenConsole, claude -ErrorAction SilentlyContinue)) {
+    if ($WhatIf) { continue }
+    try {
+      if ([int64]$p.ProcessorAffinity -ne $allMask) { $p.ProcessorAffinity = [IntPtr]$allMask }
+      if ($p.PriorityClass -ne 'AboveNormal') { $p.PriorityClass = 'AboveNormal' }
+    } catch {}
+  }
+}
+
 # Gemini code agents (tools/gemini_agent.py run) break away from the shell that started them, so no claude.exe is above
 # them: pin each runner and everything under it the same way.
 function Invoke-Runners($t) {
@@ -129,7 +141,7 @@ try {
     }
     $script:pinned = 0; $script:refused = 0
     foreach ($r in $roots) { Invoke-Session $t $r $wt }
-    if ($All) { Invoke-Runners $t }
+    if ($All) { Invoke-Runners $t; Invoke-Terminals }
     $done = $script:pinned; $failed = $script:refused
     if ($Loop -le 0) {
       Write-Output ("{0} claude.exe above normal on all cores ({1}); {2} processes under them on cores {3}-{4} at below normal ({5} gone or refused)" -f $roots.Count, ($roots -join ','), $done, $Reserved, ($n - 1), $failed)

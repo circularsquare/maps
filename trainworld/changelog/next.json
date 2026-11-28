@@ -3,6 +3,30 @@
   "line": "",
   "items": [
     {
+      "id": "c049",
+      "text": "fixed new lines earning almost no fares while their trips were being calculated",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4615",
+      "by": "linefare",
+      "at": "2026-11-28T15:38:53Z",
+      "rev": 1,
+      "area": "fares",
+      "fix": true
+    },
+    {
+      "id": "c048",
+      "text": "fixed demand stopping on a page left open across two updates",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4618",
+      "by": "staleworker",
+      "at": "2026-11-28T15:27:57Z",
+      "rev": 1,
+      "area": "demand",
+      "fix": true
+    },
+    {
       "id": "c047",
       "text": "fixed a city's bubbles taking minutes to show after a new line first reaches it",
       "edited": null,

@@ -440,11 +440,11 @@ function renderStrip() {
   const groups = [];
   for (const a of live.agents) {
     const doing = a.doing || a.what || '';
-    const g = groups.find((x) => x.task === a.task && x.doing === doing && x.tree === a.tree);
+    const g = !a.task ? null : groups.find((x) => x.task === a.task && x.doing === doing && x.tree === a.tree);
     if (g) g.names.push(a.name);
     else groups.push({ task: a.task, doing, tree: a.tree, started: a.started, names: [a.name] });
   }
-  strip.append(row(live.orchestrator ? `Agents, ${live.orchestrator}` : 'Agents',
+  strip.append(row(`Agents ${live.agents.length}${live.orchestrator ? `, ${live.orchestrator}` : ''}`,
     groups.length ? groups.map((g) => el('span', { class: 'sitem agent' },
       el('b', {}, g.names.join(', ')), ' ', taskLink(g.task),
       g.doing ? el('span', { class: 'doing' }, ' ', rich(g.doing)) : null,

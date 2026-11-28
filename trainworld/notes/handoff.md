@@ -1,16 +1,19 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session e4482553-ed27-4817-abf8-a654e5f6c3ac, name maps-f0, account 2 (claude2), since 2026-11-28 12:44 UTC
-Updated: 2026-11-28 15:24 UTC. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status`;
+Orchestrator: session 5ee01cdb-31a2-4253-b808-077363d0e612, name maps-87, account 2 (claude2), since 2026-11-28 15:25 UTC
+Updated: 2026-11-28 15:27 UTC. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status`;
 diary notes/handoff-log.md. Her time UTC-5 (write dates to her in her time). Core cap 14 (her word 11-28 00:05 her time: "we can raise core cap back to 14, and use a few more for country run if helpful").
 
+Her messenger: maps-a2 (remote control, no Code Mode, 11-28 16:05 UTC). Answer its "From Anita:" messages by SendMessage to it (docs/orchestrator.md "Her messenger").
+
 ## Next
+0. Before the next publish: redo shift8's shonei-server save check for save level 44 (notes/T-4550-savecheck.patch no longer applies at trainworld_savecheck.go:50) and deploy it with the publish. Server deploys only for a test that needs one or right before a publish (her 11-28).
 1. Daytime is short-term work; country adds overnight only (her 11-28). Main features: track rework, then train shifting. 3-10 agents; reviews by Gemini when its quota allows (DECISIONS). Edit-speed P1s are T-4431 and T-4442 only (sweep, her yes).
-2. Land staleworker (T-4618: 8800 and deploy keep 2 days of builds) before the next 8800 rebuild, then snap8800 at master (8800 is at ef76965ae; zonebubble, cityload2, phonemem3 stage 9 landed after). Smoke after.
+2. staleworker (T-4618) landed d9d093f1a; snap8800 at d9d093f1a started 15:28 UTC by maps-87. Smoke on master after it swaps (cores allowing).
 3. Track rework (tw/track): pick4518 on T-4518. Next: T-4593 (join drawn by pointer, not shown in game) and a fix agent for release-findings' T-4520 store.rs:695 (a second Add a track charges the station upgrade before Construct: money); the rest of T-4037 (notes/T-4037.md groups) after T-4518.
 4. Train shifting (switched off until T-4559): shift8 on T-4550 (save block: Gemini saves review before landing), shiftarrows on T-4597 then T-4556; next T-4551.
 5. Running bugs: linefare (T-4615, Sichuan profit before the solve settles), tokyodrop (T-4605, Tokyo -9.4% rail trips on the iPhone path), benchhold (T-4603 core hold, then the owed master timing runs incl. Asia edit_bench --steps for the edit-speed sweep), geminidesign (T-4617 design review), boardq (T-3002, T-3003 "already done?").
-6. Her open asks: a-5 countries and borders design calls (build T-4617 stages after her answer and the Gemini review), a-6 updated-page text. AWS: 1-vCPU jobs now and then for usage history; remind her to re-ask the raise about 12-05 (notes/aws-usage.md). Country batch 3 (TJ, KG, TM, MN) tonight from notes/country-plan-2026-11-28.md.
+6. Her open asks: a-7 borders calls 2-6 (call 1 long trips only and strings acked; build T-4617 stage 1 after her answer, its brief takes Gemini's 7 checked findings from `reports.py show r-4c86dbd3 --full`). AWS: 1-vCPU jobs now and then for usage history; remind her to re-ask the raise about 12-05 (notes/aws-usage.md). Country batch 3 (TJ, KG, TM, MN) tonight from notes/country-plan-2026-11-28.md.
 
 ## Her words
 - 11-28 10:20 her time: reload/quit prompts save first ("Save and reload"; CLAUDE.md Player text, T-4622); T-4617 shows long trips' factor only, and she asks how hard one ratio for every trip kind would be (borders agent answering); Gemini review of the T-4501 bubbles fix, she is skeptical it covers every case (geminibubbles); text acknowledged.

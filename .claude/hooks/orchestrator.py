@@ -187,7 +187,7 @@ def stop(data):
                                  "one line, 'talk to <new name> now', and nothing more.", replace=True)
 
 
-REPLY_AFTER = 180   # Anita 2026-11-23: she should get a reply within a couple of minutes
+REPLY_AFTER = 60    # Anita 2026-11-28: a reply within a minute (was 180 from 11-23)
 NUDGE_TAIL = 3_000_000
 
 

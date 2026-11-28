@@ -68,6 +68,7 @@ const log = (...a) => console.log(...a);
 // ------------------------------------------------------------------------------------------ cores, lock, load
 
 function claim(want, name, what, min) {
+  if (process.env.TW_CORE_HOLD) return Number(process.env.TW_CORE_HOLD);  // tools/ops/bench_hold.ps1 holds the cores and claimed them
   const r = spawnSync('python', [join(MAPS, 'cores.py'), 'claim', String(want), name, '--pid', String(process.pid), '--min', String(min), '--timeout', '1800', what], { encoding: 'utf8', windowsHide: true, cwd: MAPS, stdio: ['ignore', 'pipe', 'inherit'] });
   const n = Number((r.stdout ?? '').trim().split('\n').at(-1));
   return r.status === 0 && n >= 1 ? n : null;

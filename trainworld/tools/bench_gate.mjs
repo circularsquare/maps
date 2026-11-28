@@ -58,6 +58,6 @@ export function noiseWatch(own) {
   return {
     sample() { const c = claimedNow(); if (c != null) seen.push(Math.max(0, c - own)); },
     /** the most others seen when it was over the limit, else null */
-    stamp() { const m = Math.max(0, ...seen); return m > NOISY_OTHERS ? m : null; },
+    stamp() { if (process.env.TW_CORE_HOLD) return null; /* cores held (bench_hold.ps1): other claims no longer share them */ const m = Math.max(0, ...seen); return m > NOISY_OTHERS ? m : null; },
   };
 }
