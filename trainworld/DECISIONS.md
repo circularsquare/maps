@@ -406,7 +406,7 @@ artifacts/trainworld/T-4120/.
 
 ## Tooling and process
 
-- 2026-11-28 (T-4655): The rebuild queue starts only its top ready job, and only with that job's cores free plus 4 more by day (2 at night; Anita 11-28: rebuilds may run slowly by day): a running job is never stopped, so room for agents' checks is kept at the start. notes/T-4655.md
+- 2026-11-28 (T-4655): The rebuild queue starts only its top ready job, with that job's cores free plus 4 more by day (2 at night; Anita: rebuilds may run slowly by day). A running job is never stopped. notes/T-4655.md
 - 2026-11-28 (Anita): Review findings are fixed when found; the old rule parked all but save, crash and money ones until release, meant to spare fixes later work would undo, but "to keep it simple we can just do them when we find them". docs/orchestrator.md
 - 2026-11-28 (Anita): Code health review every two weeks, not weekly (the first run cost about 936k tokens; Gemini said monthly). notes/code-health-2026-11-28.md
 - 2026-11-28 (Anita): A big file is split first when agents compact on it, not by commit count ("we do get a lot done in a month"). Unit tests only where they save more time than they take.

@@ -275,16 +275,12 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: A zone viewed during a load opens and closes on its own.
   - Other: notes/T-4359.md
 - T-4647 [P2] {L:region-redraws} Tashkent's Sergeli far denser than the centre
-  - Context: GHSL itself puts Tashkent's people in its outer districts (Sergeli 16,500/km² shipped vs 3,360 published; the centre a quarter of its figure), all over Uzbekistan. A census hook landed 11-28; rebuild of the 36 UZ rows runs tonight with batch 3 (plan_edit.py --go with notes/T-4647/plan_edit.json, the rows, the join).
+  - Context: GHSL itself puts Tashkent's people in its outer districts (Sergeli 16,500/km² shipped vs 3,360 published; the centre a quarter of its figure), all over Uzbekistan. A census hook landed 11-28; rebuild of the 36 UZ rows is queue job t4647-uz.
   - Goal: Tashkent's districts at their published figures on 8800.
   - Other: notes/T-4647.md; worth a census check next: Thailand, Kyrgyzstan, Vietnam
 - T-4649 [P3] {L:checks} Archive standing checks unrun in 30 days
   - Context: Code health review 11-28: 326 standing checks, most never run; your yes to archiving over sweeping them.
   - Goal: checks/ keeps only checks run in the last 30 days, smoke's, and ones a doc names; the rest move to checks/old.
-- T-4650 [P2] {L:code-health} demandClient.ts split by moves only
-  - Context: Code health review 11-28: one 6,273-line class, 6 of 7 T-4220 agents compacted on it; your yes to splitting big files first. The findings file has the split table.
-  - Goal: demandClient.ts under 1,500 lines in four stages (LOD, progress, queries, aside and focus), figures to the bit.
-  - Other: notes/code-health-2026-11-28-demand.md
 - T-4651 [P2] {L:code-health} {after:country batch 3} Country rules out of world_plan.py
   - Context: Code health review 11-28: world_plan.py is 3,753 lines; per-country tables (ZONE_RULES and about 15 more) sit in it and most of its commits add rows.
   - Goal: The tables in one data-only file and world_plan.py split in three, a zones dry run identical before and after.
@@ -302,13 +298,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4655 [P2] {L:world-tooling} A rebuild queue for spare cores
   - Context: You, 11-28: "do we have a general like 'rebuild queue' that we can draw from if we have lots of free compute? lets build that. i think we probably have lots of stuff that could potentiall go into it." Today rebuilds wait as {after:next world rebuild} tags on about 10 tasks and in T-3245.
   - Goal: One queue of ready rebuild jobs that runs the top one whenever the core ledger has room, yields to claims, and shows on the board.
-- T-4656 [P1] {L:census-totals} GHSL-only countries checked against census before new countries
-  - Context: Stage 1 (11-28): every GHSL-only row screened; Bangkok, Vietnam, Karachi, Dhaka, Delhi and most of Europe fine; Iraq hooked (Baghdad's Tarmiyah 8.4x its census), rebuild of its 38 rows queued after Uzbekistan's. Stage 2 runs: Manila, Johannesburg, Casablanca, Doha, Hong Kong, Kolkata, Bengaluru and others. You, 11-28: "this comes before adding new countries."
-  - Goal: Every flagged city compared to a published figure; those off by 2x or more hooked and their rebuilds queued.
-  - Other: notes/T-4656.md
-- T-4659 [P2] {L:airports} Istanbul and other big cities rebuilt with airport staff
-  - Context: You, 11-28: "people complained specifically about istanbul so might be nice to get that in too, as well as other major cities". T-4657's staff rule applies only on a row rebuild; no command yet resets a shipped row.
-  - Goal: A command to rebuild shipped rows, and queued night jobs for Istanbul, Beijing, Guangzhou, Madrid and Barcelona.
 - T-4424 [P2] {L:checks} Second Claude account
   - Context: You, 11-27: "i think i'll get a second claude subscription." Set up 11-27: the claude2 command, the .claude-2 folder, shared maps memory, tools look in both folders, next_orchestrator.py --account 2. Logged in 11-27; sessions on the two accounts do not see each other (no messages between them). Left: memory check from a claude2 session.
   - Goal: A claude2 session in maps uses the shared memory and your global CLAUDE.md.
@@ -632,7 +621,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The starts rebuilt with stations as records, keeping today's stations.
   - Goal: Every start loads settled; rides within 2% of today's.
   - Other: Then T-3958 ships them. Files: realsave.rs, realshared.py. 1-2 h. stage 4f
-- T-3966 [P2] {L:track-rework} Drawn network rebuilt per bundle
+- T-3966 [P2] {L:track-rework} Drawn network rebuilt per bundle (taking, 2026-11-28, agent speed3966b)
   - Context: 11-28: a station on built track redraws no other line, and re-timed lines, one-way chevrons and repeat marks reuse the last build (NYC station 147 to 115 ms). Left: time the 2,647-station save (was 70-86 ms) and trim the remaining whole-network passes if still over.
   - Goal: A station on built track no slower than master's for the same click, on real NYC and the 2,647-station save; ?patch=check clean.
   - Other: Closes T-2767 and T-2701. notes/T-3966.md
@@ -1405,10 +1394,6 @@ Also T-1344's Paris and London items if those metros are rebuilt.
 - T-235 [P3] {L:jobs-places} Rerun the park draw on new population
   - Context: T-234 changed the population the park draw uses.
   - Other: notes/someday.md
-- T-1933 [P2] {L:airports} Airport jobs on the terminals (taking, 2026-11-28, agent jobs1933)
-  - Context: A census block's jobs over an airport go to its airport_trips cells, so JFK is one cluster instead of about 30 equal bubbles. You said later rebuild.
-  - Goal: Airport jobs land on the terminals (build_city.py block spread).
-  - Other: notes/T-1905.md
 T-203, T-548 and T-235 re-enrich the nine US metro packs. Also T-1345's LODES lumps (T-043).
 
 ### China's next rebuild
