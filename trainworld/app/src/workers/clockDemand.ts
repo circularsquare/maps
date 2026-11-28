@@ -13,7 +13,7 @@ import { buildingMembers, buildingsFrom, withBuildingLinks, type BuildingInput }
 import { BRT_STATION, IN_BUILDING } from "../game/upgrades";
 import { type NewHeadways } from "./saveFile";
 import { rowGeo, upgradesOf, type StationGeo } from "./stateRows";
-import type { KeepInput } from "../game/types";
+import { NO_KEEP, type KeepInput } from "../game/types";
 import type { ClockBus, ClockNode, EditOp, FerryPortIn, FerryRow, NetworkSnapshot } from "./protocol";
 import { demandFares, tidyLineFares } from "./clockFares";
 import { followUp, putServiceEditMs, REST_MS, whenNoneWaits } from "./clockFollowUp";
@@ -311,7 +311,6 @@ export function renameStations(a: TrackApi, nodes: number[], names: string[]): n
   });
   return to.length ? a.rename_stations(new Uint32Array(to), as, new Uint8Array(kinds)) : 0;
 }
-const NO_KEEP = 0xffffffff;
 /** T-4080: name a bus stop as its panel does: the name goes to the kept stop its place already has (the first of `stops` with
  * one), else a new one at (x, y); an empty name clears it. */
 export function renameBusStop(a: TrackApi, stops: number[], x: number, y: number, name: string): number {
@@ -325,15 +324,15 @@ export function connectBusStop(a: TrackApi, stops: number[], x: number, y: numbe
   return a.connect_keep(id ?? NO_KEEP, x, y, kind, target, tx, ty);
 }
 let keepsRead: { epoch: number; list: KeepInput[] } | null = null;
-/** T-4080: the kept stops that have a name, read again when the sim says the kept stops changed (`keep_epoch`, which a load
+/** T-4080: the kept stops that have a name or a connection (T-4083), read again when the sim says the kept stops changed (`keep_epoch`, which a load
  * starts over: `forgetKeeps`) */
-export function namedKeeps(a: TrackApi): KeepInput[] {
+export function keptStops(a: TrackApi): KeepInput[] {
   const epoch = a.keep_epoch();
   if (keepsRead?.epoch === epoch) return keepsRead.list;
   const flat = a.keeps(), list: KeepInput[] = [];
   for (let k = 0; k + 2 < flat.length; k += 3) {
-    const name = a.keep_name(flat[k]);
-    if (name) list.push({ id: flat[k], x: flat[k + 1], y: flat[k + 2], name });
+    const name = a.keep_name(flat[k]), links = Array.from(a.keep_links(flat[k]));
+    if (name || links.length) list.push({ id: flat[k], x: flat[k + 1], y: flat[k + 2], name, links });
   }
   keepsRead = { epoch, list };
   return list;

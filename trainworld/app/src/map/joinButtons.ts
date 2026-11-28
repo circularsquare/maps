@@ -99,7 +99,8 @@ export class JoinButtons {
 
   place() {
     let k = 0;
-    if (linking.peek() !== null && this.map.getZoom() >= STATION_BOX_ZOOM) {
+    // (a passage's pick only: a bus stop's connection removes no join)
+    if (typeof linking.peek() === "string" && this.map.getZoom() >= STATION_BOX_ZOOM) {
       this.refresh();
       const W = this.overlay.cssW, H = this.overlay.cssH, half = SIDE / 2 + PAD, p = this.scratch;
       const taken = new BoxGrid();

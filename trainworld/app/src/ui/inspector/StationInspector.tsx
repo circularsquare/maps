@@ -21,7 +21,7 @@ import { linking, linksAmong, unlink } from "../../game/links";
 import { selection, TRAM_PLATFORM } from "../../game/ui";
 import { TRAM_STOP_UPKEEP } from "../../game/trackKinds";
 import { vehicleOf } from "../../game/vehicle";
-import { edit, linesAt, say, stationNames, stationsById, world } from "../../game/world";
+import { edit, linesAt, say, stationNames, stationsById, stopLabel, world } from "../../game/world";
 import { live } from "../../map/live";
 import { removeThing } from "../../game/remove";
 import { shownStation } from "../../map/stationAhead";
@@ -34,6 +34,7 @@ import { nodeUpkeepOf } from "../../game/regionMoney";
 import { Actions, Built, Chip, Icon, Row, Stepper } from "../widgets";
 import { nextSuggestion } from "../../map/stationNames";
 import { NameEdit } from "./NameEdit";
+import { StationConnections } from "./BusConnections";
 import { RENAME_KEY } from "../toolKeys";
 import { complexTitle } from "../../game/complexLead";
 import { locateStation } from "../locate";
@@ -287,6 +288,7 @@ export function StationInspector({ id }: { id: string }) {
       )}
       <ClosestStations lng={s.lng} lat={s.lat} exclude={new Set(members)} own={s.name} />
       <StationLinks id={id} members={asComplex ? members : [id]} />
+      {world.value && <StationConnections w={world.value} members={asComplex ? members : [id]} />}
       {!s.port && !s.brt && <StationBuilding id={id} members={members} />}
       {!asComplex && <Actions><button class="btn text danger" data-tip={tipMutedLine(tr("common.shiftSkip"))} onClick={remove}>{tr(s.port ? "stationInspector.removePort" : "stationInspector.removeStation")}</button></Actions>}
     </>
@@ -303,7 +305,7 @@ function StationLinks({ id, members }: { id: string; members: string[] }) {
   const byId = stationsById(w);
   const end = (x: string) => (
     <>
-      <span>{byId.get(x)?.name ?? ""}</span>
+      <span>{stopLabel(w, x)}</span>
       <span class="bullets">{linesAt(x).map((l) => <Chip line={l} size="sm" />)}</span>
     </>
   );

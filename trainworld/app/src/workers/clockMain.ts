@@ -13,7 +13,7 @@ import { PlatformLines } from "./platformLines";
 import type { ClockEdge, ClockLine, ClockNode, ClockState } from "./protocol";
 import { publishSlots, saves } from "./slots";
 import { META_PER_LINE, profileOf } from "../map/profiles";
-import { buildSnapshot, busRow, complexInputs, complexOfNodes, forgetKeeps, groundK, loadsLater, namedKeeps, putXferSet, sendTrips, shownBuildings, snapTimer, takeSnapWhy } from "./clockDemand";
+import { buildSnapshot, busRow, complexInputs, complexOfNodes, forgetKeeps, groundK, loadsLater, keptStops, putXferSet, sendTrips, shownBuildings, snapTimer, takeSnapWhy } from "./clockDemand";
 import { pinFareRef } from "./clockFares";
 import { moneyState } from "./clockMoney";
 import { keep } from "./clockPanic";
@@ -610,7 +610,7 @@ function buildState(rowsOnly = false): ClockState {
     links: Array.from(a.station_links()),
     apart: Array.from(a.station_apart()),
     buildings: timed("sBld", () => shownBuildings(a)),
-    keeps: namedKeeps(a),
+    keeps: keptStops(a),
     render: {
       edgeParts: drawn,
       edgeSpeedParts: speedParts,

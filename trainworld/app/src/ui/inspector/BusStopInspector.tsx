@@ -6,16 +6,16 @@
 import { effect } from "@preact/signals";
 import { t } from "../../i18n";
 import { busPlaces, groundM, type BusPlace, type BusPlaces } from "../../game/busLinks";
+import type { LineInput } from "../../game/types";
 import { count, length } from "../../game/format";
-import type { LineInput, WorldView } from "../../game/types";
 import { selection } from "../../game/ui";
 import { today, useToday } from "../../game/today";
-import { busStopsById, edit, linesById, stationNames, stationsById, world } from "../../game/world";
-import { live } from "../../map/live";
+import { busStopsById, edit, stationNames, stationsById, world } from "../../game/world";
 import { locateStation } from "../locate";
 import { Built, Chip, Icon } from "../widgets";
 import { BoardingsToday, Waiting } from "./StationInspector";
 import { NameEdit } from "./NameEdit";
+import { BusStopConnections, linesAtStation, openPlace, placeLines, placeName } from "./BusConnections";
 
 /** A stop placed again by an edit is found again this near where it was, ground m. */
 const REFIND_M = 60;
@@ -44,30 +44,6 @@ effect(() => {
   else if (found.station >= 0) selection.value = stationsById(w).has(String(found.station)) ? { kind: "station", station: String(found.station) } : null;
   else if (String(found.id) !== s.stop || found.lng !== s.at[0] || found.lat !== s.at[1]) selection.value = { kind: "busStop", stop: String(found.id), at: [found.lng, found.lat] };
 });
-
-/** The lines at a place in line order, a hidden twin as the line it runs for (T-3333). */
-function placeLines(w: WorldView, pl: BusPlace): LineInput[] {
-  const byId = linesById(w), out: LineInput[] = [];
-  for (const id of pl.lines) {
-    const l = byId.get(id), shown = l?.twinOf ? byId.get(l.twinOf) : l;
-    if (shown && !out.includes(shown)) out.push(shown);
-  }
-  return out;
-}
-
-/** A place's name: its train station's, else its first stop's. */
-function placeName(w: WorldView, pl: BusPlace): string {
-  const st = pl.stations.length ? stationsById(w).get(pl.stations[0]) : undefined;
-  return st?.name ?? stationNames(w).get(String(pl.stops[0]?.id)) ?? t("world.busStop");
-}
-
-/** Open a place a walk away: its train station's panel, else its first plain stop's. */
-function openPlace(pl: BusPlace | null, stations: string[]) {
-  const plain = pl?.stops.find((s) => s.station < 0);
-  if (stations.length) selection.value = { kind: "station", station: stations[0] };
-  else if (plain) selection.value = { kind: "busStop", stop: String(plain.id), at: [plain.lng, plain.lat] };
-  live.overlay?.invalidate();
-}
 
 export function BusStopInspector({ stop, at }: { stop: string; at: [number, number] }) {
   const w = world.value;
@@ -148,12 +124,9 @@ export function BusStopInspector({ stop, at }: { stop: string; at: [number, numb
           </ul>
         </>
       )}
+      <BusStopConnections w={w} pl={pl} stop={stop} at={at} />
     </>
   );
 }
 
-/** The lines stopping at a train station, by id. */
-function linesAtStation(w: WorldView, id: string): string[] {
-  return w.save.lines.filter((l) => l.stops.includes(id)).map((l) => l.id);
-}
 

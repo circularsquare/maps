@@ -45,6 +45,7 @@ import { factRow, headingChevron, lineBullet } from "./trackTagRows";
 import type { TipLine } from "./networkTips";
 import { ARROW_SPREAD, ARROW_ZOOM, ONE_WAY_STEP_M, oneWayEvery } from "./oneWayMarks";
 import { brtJoins, busPlaceOf, busPlaces, busStopLinks } from "../game/busLinks";
+import { drawnConnections } from "../game/busConnections";
 import { dotGroups } from "../game/complexView";
 import { checkPatches, worldDiff } from "../game/worldDiff";
 import { ROW_SLOT, profileOf } from "./profiles";
@@ -604,7 +605,7 @@ export class BusLayer {
     this.lastW = w;
     this.lastHide = hide;
     // T-4150: an edit that changed no bus line, no BRT station and no passage, the places and the groups as they were
-    if (w && was && w !== was && !this.over && groups === this.lastGroups && sameSet(hide, wasHide) && busPlaces(w) === busPlaces(was) && !this.drawnChanged(was, w)) {
+    if (w && was && w !== was && !this.over && groups === this.lastGroups && sameSet(hide, wasHide) && busPlaces(w) === busPlaces(was) && w.save.keeps === was.save.keeps && !this.drawnChanged(was, w)) {
       if (checkPatches() && this.rebuilt(w, hide)) console.error("T-4150 check: the bus layer kept differs from a whole build");
       return false;
     }
@@ -661,6 +662,11 @@ export class BusLayer {
       for (const k of busPlaces(w).links) {
         const la = byNum.get(k.a.line), lb = byNum.get(k.b.line);
         if (la && lb) nextLinks.push({ at: [k.a.lng, k.a.lat, k.b.lng, k.b.lat], lines: [k.a.line, k.b.line], stops: [k.a.id, k.b.id], bp: !la.built || !lb.built, walk: k.walk });
+      }
+      // T-4083: the connections made from bus stops, dashed as a walk; a station's end lit with the station's stop
+      for (const { a, b } of drawnConnections(w)) {
+        const la = byNum.get(a.line), lb = b.line >= 0 ? byNum.get(b.line) : undefined;
+        if (la && (lb || b.line < 0)) nextLinks.push({ at: [a.lng, a.lat, b.lng, b.lat], lines: [a.line, b.line], stops: [a.id, b.id], bp: !la.built || !b.built, walk: true });
       }
       // T-4079: a BRT station's joins with no passage, lit with the station's stop (its id the station's node)
       for (const [a, b] of brtJoins(w, dotGroups.peek()?.members.values() ?? [])) nextLinks.push({ at: [a.lng, a.lat, b.lng, b.lat], lines: [-2, -2], stops: [a.num, b.num], bp: !a.built || !b.built, walk: true });

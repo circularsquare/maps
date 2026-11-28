@@ -563,7 +563,7 @@ function pairsKept(flat: number[], k: "links" | "apart", keep: boolean): [string
 let keepsLast: ClockState["keeps"];
 function keepsKept(k: ClockState["keeps"], keep: boolean): ClockState["keeps"] {
   if (!k?.length) return undefined;
-  if (keepsLast && keepsLast.length === k.length && k.every((x, i) => x.id === keepsLast![i].id && x.x === keepsLast![i].x && x.y === keepsLast![i].y && x.name === keepsLast![i].name)) return keepsLast;
+  if (keepsLast && keepsLast.length === k.length && k.every((x, i) => x.id === keepsLast![i].id && x.x === keepsLast![i].x && x.y === keepsLast![i].y && x.name === keepsLast![i].name && x.links.length === keepsLast![i].links.length && x.links.every((v, j) => v === keepsLast![i].links[j]))) return keepsLast;
   if (keep) keepsLast = k;
   return k;
 }

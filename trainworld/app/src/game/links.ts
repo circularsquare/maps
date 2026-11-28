@@ -4,7 +4,8 @@
 // `link_stations`); complexes take them in (game/complexes.ts), and so does demand, which lets
 // riders change between any two stations of a complex (T-161). While a passage is being placed, each
 // join drawn has a remove button (map/joinButtons.ts, T-4048): a passage's removes it, a join the
-// distance rule makes keeps the stations on either side of it apart (`removeJoin`).
+// distance rule makes keeps the stations on either side of it apart (`removeJoin`). T-4083: the same pick from a bus
+// stop's panel connects it to a station or another bus stop (`connectPicked`), the sim's kept stops (game/busConnections.ts).
 
 import { t } from "../i18n";
 import { signal } from "@preact/signals";
@@ -16,7 +17,10 @@ import { distance, money, roughDistance } from "./format";
 import { linkFarePlan } from "./fareZonePaint";
 import type { Selection, StationId } from "./types";
 import { ask } from "./ui";
-import { edit, say, world } from "./world";
+import { busStopsById, edit, say, stationsById, stopLabel, world } from "./world";
+import { busPlaces } from "./busLinks";
+import { keepLinked, placeKeeps, type Connection } from "./busConnections";
+import { NO_KEEP } from "./types";
 import { ahead, shown, type Show } from "./pending";
 import type { EditOp } from "../workers/protocol";
 import { passagePrice } from "./upgrades";
@@ -34,8 +38,28 @@ export function linkGuess(op: EditOp): Show | null {
   return { fields: new Map([["links", { pairs }]]) };
 }
 
-/** The station a link starts from while the player picks the other one; null otherwise. */
-export const linking = signal<StationId | null>(null);
+/** T-4083: a connection being made from a bus stop (the selection's stop and where it is drawn, lng, lat) */
+export interface BusStopFrom { stop: string; at: [number, number] }
+
+/** What a link starts from while the player picks the other end: a station, for a passage, or a bus stop, for a
+ * connection (T-4083); null otherwise. */
+export const linking = signal<StationId | BusStopFrom | null>(null);
+
+export const fromBusStop = (v: StationId | BusStopFrom | null): v is BusStopFrom => typeof v === "object" && v !== null;
+
+export function startConnect(stop: string, at: [number, number]) {
+  linking.value = { stop, at };
+}
+
+/** Whether picking from `from` goes on with `s` selected: while its station or bus stop is. */
+export function linkHolds(from: StationId | BusStopFrom, s: Selection): boolean {
+  return fromBusStop(from) ? s?.kind === "busStop" && s.stop === from.stop : s?.kind === "station" && s.station === from;
+}
+
+/** Whether a click on a thing of this kind would be taken as the other end. */
+export function linkTarget(kind: string | undefined): boolean {
+  return kind === "station" || (kind === "busStop" && fromBusStop(linking.peek()));
+}
 
 export function startLink(id: StationId) {
   linking.value = id;
@@ -48,15 +72,18 @@ export function cancelLink(): boolean {
   return true;
 }
 
+/** A station's or bus stop's name for a notice, "Station" or "Bus stop" while it has none. */
+const nameOf = (id: string) => { const w = world.peek(); return w ? stopLabel(w, id) : t("world.station"); };
+
 /** Why `a` and `b` cannot be linked, or null if they can. */
 export function linkRefusal(a: StationId, b: StationId): string | null {
   const st = world.peek()?.save.stations ?? [];
   const sa = st.find((s) => s.id === a), sb = st.find((s) => s.id === b);
   if (!sa || !sb) return t("links.pickStation");
   if (a === b) return t("links.pickAnother");
-  if (complexOf(a).includes(b)) return t("links.alreadyComplex", { name: sb.name });
+  if (complexOf(a).includes(b)) return t("links.alreadyComplex", { name: nameOf(sb.id) });
   const d = groundDist(sa.x, sa.y, sb.x, sb.y);
-  if (d > LINK_MAX_M) return t("links.tooFar", { name: sb.name, away: distance(d), reach: roughDistance(LINK_MAX_M) });
+  if (d > LINK_MAX_M) return t("links.tooFar", { name: nameOf(sb.id), away: distance(d), reach: roughDistance(LINK_MAX_M) });
   return null;
 }
 
@@ -66,6 +93,7 @@ export function linkRefusal(a: StationId, b: StationId): string | null {
 export async function linkPicked(picked: Selection): Promise<void> {
   const from = linking.peek();
   if (from === null) return;
+  if (fromBusStop(from)) return connectPicked(from, picked);
   // T-4079: a bus stop is no station (its line's stops move with every edit), so it takes no passage
   if (picked?.kind === "busStop") {
     say(t("links.busStop"), true);
@@ -92,7 +120,7 @@ export async function linkPicked(picked: Selection): Promise<void> {
   const cost = sa.built && sb.built ? passagePrice(groundDist(sa.x, sa.y, sb.x, sb.y)) : 0;
   const a = await ahead({ cost }).send(() => edit({ op: "link", a: sa.num, b: sb.num, on: true }));
   if (a.ok && fares) await fares.apply();
-  if (a.ok) say(a.charge > 0 ? t("links.built", { a: sa.name, b: sb.name, cost: money(a.charge * 1e6) }) : t("links.added", { a: sa.name, b: sb.name }));
+  if (a.ok) say(a.charge > 0 ? t("links.built", { a: nameOf(sa.id), b: nameOf(sb.id), cost: money(a.charge * 1e6) }) : t("links.added", { a: nameOf(sa.id), b: nameOf(sb.id) }));
 }
 
 /** The station panel's Remove on a passage: the map's remove button on it (`removeJoin`), so either one means the two
@@ -152,11 +180,56 @@ export async function removeJoin(a: StationId, b: StationId, joins = drawnJoins.
   const apart = cutPairs(a, b, joins).flatMap(([x, y]) => [num.get(x)!, num.get(y)!]);
   if (!passage && !apart.length) return;
   const r = await edit({ op: "separate", a: sa.num, b: sb.num, apart });
-  if (r.ok) say(t(passage ? "links.removed" : "links.separated", { a: sa.name, b: sb.name }));
+  if (r.ok) say(t(passage ? "links.removed" : "links.separated", { a: nameOf(sa.id), b: nameOf(sb.id) }));
 }
 
 /** The player's links with an end in `members` (a station or a complex). */
 export function linksAmong(members: readonly StationId[]): [StationId, StationId][] {
   const inside = new Set(members);
   return shownLinks().filter(([a, b]) => inside.has(a) || inside.has(b));
+}
+
+/** T-4083: a map click while connecting from a bus stop: a station or another bus stop up to `LINK_MAX_M` away is
+ * connected to it, free (her call 2 in notes/T-4080-design.md), and the bus stop stays selected; a click on anything else
+ * stops. A refused pick says why and keeps picking. */
+async function connectPicked(from: BusStopFrom, picked: Selection): Promise<void> {
+  const w = world.peek();
+  const p = w ? busPlaces(w) : null, k = p?.placeOf.get(Number(from.stop));
+  const pl = p && k !== undefined ? p.places[k] : null, here = w ? busStopsById(w).get(from.stop) : undefined;
+  if (!w || !pl || !here || (picked?.kind !== "station" && picked?.kind !== "busStop")) {
+    linking.value = null;
+    return;
+  }
+  const mine = placeKeeps(w, pl);
+  let to: { kind: 0 | 1; target: number; tx: number; ty: number; name: string; x: number; y: number; same: boolean; already: boolean };
+  if (picked.kind === "station") {
+    const st = stationsById(w).get(picked.station);
+    if (!st) return;
+    to = { kind: 0, target: st.num, tx: 0, ty: 0, name: stopLabel(w, st.id), x: st.x, y: st.y, same: pl.stations.includes(st.id), already: mine.some((m) => keepLinked(m, 0, st.num)) };
+  } else {
+    const o = busStopsById(w).get(picked.stop), at = p!.placeOf.get(Number(picked.stop));
+    if (!o || at === undefined) return;
+    // the other place's kept stop, else a new one at the stop clicked
+    const theirs = placeKeeps(w, p!.places[at]);
+    to = { kind: 1, target: theirs[0]?.id ?? NO_KEEP, tx: o.x, ty: o.y, name: stopLabel(w, picked.stop), x: theirs[0]?.x ?? o.x, y: theirs[0]?.y ?? o.y, same: at === k, already: mine.some((m) => theirs.some((x) => keepLinked(m, 1, x.id))) };
+  }
+  // measured between the kept stops where there are any, as the sim does
+  const ox = mine[0]?.x ?? here.x, oy = mine[0]?.y ?? here.y, d = groundDist(ox, oy, to.x, to.y);
+  const why = to.same ? t("links.samePlace", { name: to.name }) : to.already ? t("links.alreadyConnected", { name: to.name })
+    : d > LINK_MAX_M ? t("links.connectTooFar", { name: to.name, away: distance(d), reach: roughDistance(LINK_MAX_M) }) : null;
+  if (why) {
+    say(why, true);
+    return; // still picking
+  }
+  linking.value = null;
+  const name = stopLabel(w, from.stop);
+  const stops = [here.num, ...pl.stops.filter((s) => s.station < 0 && String(s.id) !== from.stop).map((s) => s.id)];
+  const a = await edit({ op: "connectBusStop", stops, x: here.x, y: here.y, kind: to.kind, target: to.target, tx: to.tx, ty: to.ty });
+  if (a.ok) say(t("links.connected", { a: name, b: to.name }));
+}
+
+/** T-4083: remove a connection made from a bus stop (Remove on its row in either panel); free and undoable. */
+export async function disconnect(c: Connection, a: string, b: string) {
+  const r = await edit({ op: "disconnectBusStop", keep: c.keep.id, kind: c.kind, target: c.target });
+  if (r.ok) say(t("links.disconnected", { a, b }));
 }

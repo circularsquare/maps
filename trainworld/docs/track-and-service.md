@@ -2460,7 +2460,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   Making, moving or removing a kept stop places again the stops of the lines passing within 50 m of it; a name or a
   connection alone moves no stop. One no stop takes waits for the session (an undo finds it again, and a line drawn past
   it stops there) and is forgotten at the next load. Saved in a trailing `LBK1` block after `LBE1` (level 40). The
-  bus stop panel's naming and connections, riders changing over a connection and map labels come in later stages.
+  panels name and connect them (docs/ui-inspectors.md "A bus stop's panel"); map labels for named stops are a later stage.
 - **Run** (T-2904, `streets.rs`, `bus::Pace`): a hop between two stops takes the car's time over its road
   at the bus's moving speed, plus 28 s for the stop (`BUS_STOP_S`: 20 standing, 8 speeding up and slowing
   down). The moving speed is 85% of the car's (`BUS_SHARE`, 90% until T-3856), never under 25 km/h (`BUS_LANE_KMH`, its own

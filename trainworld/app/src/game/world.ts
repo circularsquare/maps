@@ -1017,7 +1017,7 @@ function namedNear(stations: readonly StationInput[], x: number, y: number, r: n
 /** A bus line's stops that are no station, each with its name, and the box (world m) a station must be in to change one */
 type BusNamed = { bus: NonNullable<LineStats["bus"]>; plain: string; keeps: Save["keeps"]; box: [number, number, number, number]; stops: { id: string; stop: StationInput; name: string; custom: boolean }[] };
 /** T-4080: a bus stop takes the name of the nearest named kept stop this near (`bus::KEEP_M` in the sim), ground m */
-const KEEP_M = 50;
+export const KEEP_M = 50;
 function namedBus(w: WorldView, b: NonNullable<LineStats["bus"]>, plain: string): BusNamed {
   const stops: BusNamed["stops"] = [];
   const box: BusNamed["box"] = [Infinity, Infinity, -Infinity, -Infinity];
@@ -1030,7 +1030,7 @@ function namedBus(w: WorldView, b: NonNullable<LineStats["bus"]>, plain: string)
     if (w.save.keeps) {
       const rk = KEEP_M * groundScale(p.y) * 1.1;
       for (const k of w.save.keeps) {
-        if (Math.abs(k.x - p.x) > rk || Math.abs(k.y - p.y) > rk) continue;
+        if (!k.name || Math.abs(k.x - p.x) > rk || Math.abs(k.y - p.y) > rk) continue;
         const d = groundDist(k.x, k.y, p.x, p.y);
         if (d <= away) { away = d; kept = k.name; }
       }
@@ -1110,6 +1110,8 @@ export const busStopsById = (w: WorldView) => stopsOf(w).bus;
 export const namedBusStops = (w: WorldView) => stopsOf(w).custom;
 /** Every stop's name by id, a bus stop's included. */
 export const stationNames = (w: WorldView) => stopsOf(w).names;
+/** A station's or bus stop's name as text names it, by id: "Station" or "Bus stop" while it has none (T-4083). */
+export const stopLabel = (w: WorldView, id: string): string => stationNames(w).get(id) || t(busStopsById(w).has(id) ? "world.busStop" : "world.station");
 export const stationsByNum = (w: WorldView) => lookup(w.save.stations, "stationNums", (s) => { const m = new Map<number, StationInput>(); for (const x of s) m.set(x.num, x); return m; });
 export const linesById = (w: WorldView) => lookup(w.save.lines, "lines", (s) => new Map(s.map((l) => [l.id, l])));
 export const linesByNum = (w: WorldView) => lookup(w.save.lines, "lineNums", (s) => new Map(s.map((l) => [l.num, l])));
