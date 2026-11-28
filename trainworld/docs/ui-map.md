@@ -161,7 +161,11 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   picked out with it when selected. That run's trains are drawn along it, as the sim runs them [T-3250]:
   the clock worker samples the run on its own (`run_polyline` run 1) into a second half of the line
   table (row lines + line, `backSlotOf`), and the train shader, `tripAt`, picking and the train guard
-  place them along that row as a run 0 of its own.
+  place them along that row as a run 0 of its own. A line that ends or turns at a station placed on a piece without
+  splitting it (T-4037) is drawn only to that station's middle, as at a station between two pieces, and its trains'
+  lanes and the Speed view's fastest train read that stretch of the piece alone (`ClockLine.windows`,
+  `TrackApi::line_path_windows`). Lines sharing the piece still leave its room in their ribbon past the station (bands
+  are laid out over whole pieces until T-3967).
 - **Turn-back crossovers** [T-658d, `turnbackStrokes` in `map/network.ts`]: close in only, where
   a line ends at a double-track station, the crossover the game assumes there (6.2) is drawn in
   bare-track grey over the line's two tracks, 50 m long: a scissors (both diagonals) just outside

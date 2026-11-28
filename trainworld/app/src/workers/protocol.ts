@@ -749,6 +749,10 @@ export interface ClockLine {
   /** T-4034: per entry of `planPath ?? path`, the track it runs on, as its index in its piece's `ClockEdge.offsets`
    * (`TrackApi.line_path_tracks`); absent where no piece of the line is drawn track by track (more than two tracks, or T-4038 two running ways of their own) */
   tracks?: number[];
+  /** T-4037: per entry of `planPath ?? path`, the stretch of its piece it runs over, `[from, to]` as fractions of the piece
+   * from its end a (`TrackApi.line_path_windows`): a line ending or turning at a station placed on a piece runs only to
+   * it; absent where every entry runs its whole piece */
+  windows?: number[];
   /** T-4034: per entry of the return run's path (`back`, else `path` backward), its track as `tracks` gives it */
   backTracks?: number[];
   /** T-3348: the return run's stations, first stop to last, where one is a platform beside the

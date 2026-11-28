@@ -128,6 +128,12 @@ export interface RowEnv {
   complexInputs?(a: TrackApi): ComplexInputs;
 }
 
+/** T-4037: `TrackApi.line_path_windows` as `ClockLine.windows`: empty where every entry runs its whole piece */
+function windowsOf(w: Float64Array): number[] {
+  for (let i = 0; i < w.length; i += 2) if (w[i] > 0 || w[i + 1] < 1) return Array.from(w);
+  return [];
+}
+
 /** What a line row holds that costs several model calls and changes only when the line's service or
  * net does. `passed` is in the state, not asked for after it, so the line panel never draws new stops
  * with old gaps (T-648). */
@@ -156,6 +162,8 @@ interface Heavy {
   /** T-4034: `ClockLine.tracks` and `backTracks`, empty where absent */
   tracks: number[];
   backTracks: number[];
+  /** T-4037: `ClockLine.windows`, empty where absent */
+  windows: number[];
   fromStart: number[][];
   stopS: [number[], number[]];
   stretchSpeeds: number[];
@@ -1341,7 +1349,7 @@ export class StateRows {
         stops: heavy.stops, path: heavy.path,
         ...(heavy.planStops.length ? { planStops: heavy.planStops, planPath: heavy.planPath, stopStart: heavy.stopStart, pathStart: heavy.pathStart } : {}),
         ...(heavy.back.length ? { back: heavy.back } : {}), ...(heavy.backStops.length ? { backStops: heavy.backStops } : {}),
-        ...(heavy.tracks.length ? { tracks: heavy.tracks } : {}), ...(heavy.backTracks.length ? { backTracks: heavy.backTracks } : {}),
+        ...(heavy.tracks.length ? { tracks: heavy.tracks } : {}), ...(heavy.backTracks.length ? { backTracks: heavy.backTracks } : {}), ...(heavy.windows.length ? { windows: heavy.windows } : {}),
         fromStart: heavy.fromStart,
         stopS: heavy.stopS,
         fast,
@@ -1609,6 +1617,7 @@ export class StateRows {
       backStops: [...a.line_back_stops(id)],
       tracks: [...a.line_path_tracks(id)],
       backTracks: [...a.line_back_tracks(id)],
+      windows: windowsOf(a.line_path_windows(id)),
       fromStart: [0, 1, 2].map((lev) => [...a.stop_times(id, 0, lev)]),
       stopS: [[...a.line_stop_s(id, 0)], [...a.line_stop_s(id, 1)]],
       stretchSpeeds: ok ? [...a.line_stretch_speeds(id)] : [],
