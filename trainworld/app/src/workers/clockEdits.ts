@@ -175,21 +175,21 @@ function applyInner(op: EditOp): Applied {
     case "edgeLevel":
       return { r: a.set_edge_level(op.edge, op.level) };
     case "edgesLevel": {
-      const r = a.set_edges_level(new Uint32Array(op.edges), op.level);
+      const r = a.set_parts_level(new Uint32Array(op.edges), new Uint32Array(op.parts ?? []), op.level);
       return { r, skipped: a.last_skipped() };
     }
     case "edgesKind": {
-      const r = a.set_edges_kind(new Uint32Array(op.edges), op.kind);
+      const r = a.set_parts_kind(new Uint32Array(op.edges), new Uint32Array(op.parts ?? []), op.kind);
       return { r, skipped: a.last_skipped() };
     }
     case "edgesTracks": {
-      const r = a.set_edges_tracks(new Uint32Array(op.edges), op.tracks);
+      const r = a.set_parts_tracks(new Uint32Array(op.edges), new Uint32Array(op.parts ?? []), op.tracks);
       const skipped = a.last_skipped();
       // T-3321: why some stayed, for the notice
       return { r, skipped, why: r === 0 && skipped ? issues() : undefined };
     }
     case "rebuild": {
-      const r = a.rebuild_pieces(new Uint32Array(op.edges), new Uint32Array(op.stations), op.level ?? 99, op.kind, op.tracks);
+      const r = a.rebuild_parts(new Uint32Array(op.edges), new Uint32Array(op.parts ?? []), new Uint32Array(op.stations), op.level ?? 99, op.kind, op.tracks);
       return { r, skipped: a.last_skipped() };
     }
     case "removeEdge":
@@ -593,10 +593,11 @@ export function buildingQuoteAnswer(id: number | null, corners: number[]): Float
   return new Float64Array([...q, ...Array.from(kinds, (c) => c.charCodeAt(0))]);
 }
 
-/** T-3321: the "rebuildQuote" query's answer: the quote's length, `TrackApi::rebuild_quote`'s quote, then the
- * kinds of why pieces are refused as character codes, joined by newlines. */
-export function rebuildQuoteAnswer(edges: number[], stations: number[], level: number | null, kind: number, tracks: number): Float64Array {
-  const q = api!.rebuild_quote(new Uint32Array(edges), new Uint32Array(stations), level ?? 99, kind, tracks);
+/** T-3321: the "rebuildQuote" query's answer: the quote's length, `TrackApi::rebuild_parts_quote`'s quote (T-4518: with
+ * `parts`, its ids those after the parts are cut out), then the kinds of why pieces are refused as character codes,
+ * joined by newlines. */
+export function rebuildQuoteAnswer(edges: number[], stations: number[], level: number | null, kind: number, tracks: number, parts: number[] = []): Float64Array {
+  const q = api!.rebuild_parts_quote(new Uint32Array(edges), new Uint32Array(parts), new Uint32Array(stations), level ?? 99, kind, tracks);
   const kinds = api!.issue_kinds();
   const out = new Float64Array(1 + q.length + kinds.length);
   out[0] = q.length;

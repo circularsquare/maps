@@ -29,7 +29,7 @@ fn run_of(tracks: u8, kind: u8) -> (TrackApi, [u32; 2], u32) {
                 n.edge_ok(e) && n.node_x[n.edge_a[e as usize] as usize] < x && n.node_x[n.edge_b[e as usize] as usize] > x
             })
             .unwrap();
-        assert_eq!(a.add_station(2, edge, x, 0.0, platform, format!("S{i}")), 0, "{}", a.issues());
+        assert_eq!(a.add_station(3, edge, x, 0.0, platform, format!("S{i}")), 0, "{}", a.issues());
         st[i] = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.platform_len(n) > 0 && a.w.net.node_x[n as usize] == x).unwrap();
     }
     let line = a.new_line_id();
@@ -89,26 +89,35 @@ fn blueprint_single_track_becomes_double_and_undoes() {
 }
 
 /// Where doubled track meets single, the single end stays as it was (a plain double-to-single joint), and
-/// a one-way single piece stays single and is refused.
+/// a one-way single piece stays single and is refused. T-4518: the part from the west end to S0 made double takes
+/// S0 with it, as a split station where double met single was a double-track station, the double running on
+/// `PASSING_RUN_OUT` past its platform.
 #[test]
 fn the_stretch_ends_in_a_plain_join_and_one_way_pieces_stay() {
-    let (mut a, _, _) = run(1);
+    let (mut a, st, _) = run(1);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let edges = live(&a);
-    assert_eq!(edges.len(), 3);
-    let part = &edges[..1];
-    assert_eq!(a.rebuild_pieces(part, &[], 99, 0, 2), 0, "{}", a.issue_kinds());
-    assert_eq!(a.w.net.edge_tracks[edges[0] as usize], 2);
-    assert!(edges[1..].iter().all(|&e| a.w.net.edge_tracks[e as usize] == 1));
+    assert_eq!(edges.len(), 1);
+    let k = a.part_at(edges[0], 500.0, 0.0);
+    assert_eq!(a.rebuild_parts(&edges, &[k], &[], 99, 0, 2), 0, "{}", a.issue_kinds());
+    assert_eq!(live(&a).len(), 2);
+    let (west, east) = (edge_at(&a, 500.0, 0.0), edge_at(&a, 4000.0, 0.0));
+    assert_eq!((a.w.net.edge_tracks[west as usize], a.w.net.edge_tracks[east as usize]), (2, 1));
+    assert!((a.w.net.edge_len[west as usize] - 1120.0).abs() < 2.5, "{}", a.w.net.edge_len[west as usize]);
+    assert_eq!((a.w.net.node_tracks(st[0]), a.w.net.node_tracks(st[1])), (2, 1));
     assert!(a.w.svc.lines.iter().any(|l| l.running));
-    // pinned one way: refused, and counted (set by force: the switch would spread to edges[1] too, T-3957)
-    let mut d = a.w.net.edge_data(edges[2]).unwrap();
+    // pinned one way: refused, and counted (a piece no line runs on; set by force, as the switch spreads, T-3957)
+    let n = node_near(&a, 8000.0, 0.0);
+    assert_eq!(a.add_route(&ends([1.0, n as f64, 0.0, 0.0, 0.0], free(9000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let stub = edge_at(&a, 8500.0, 0.0);
+    let mut d = a.w.net.edge_data(stub).unwrap();
     d.tracks.set_way(1);
-    a.w.apply(Op::Edge { id: edges[2], data: Some(d) }).unwrap();
-    let q = a.rebuild_quote(&edges[2..], &[], 99, 0, 2);
+    a.w.apply(Op::Edge { id: stub, data: Some(d) }).unwrap();
+    let q = a.rebuild_quote(&[stub], &[], 99, 0, 2);
     assert_eq!((q[0], q[1], q[3]), (0.0, 0.0, 1.0), "{q:?}");
-    assert_eq!(a.rebuild_pieces(&edges[2..], &[], 99, 0, 2), 1);
-    assert_eq!(a.w.net.edge_tracks[edges[2] as usize], 1);
+    assert_eq!(a.rebuild_pieces(&[stub], &[], 99, 0, 2), 1);
+    assert_eq!(a.w.net.edge_tracks[stub as usize], 1);
 }
 
 // ---- T-3321: double track rebuilt as single
@@ -176,17 +185,20 @@ fn built_double_track_rebuilds_as_single_for_free() {
 }
 
 /// Part of a stretch made single: a station between a single and a double piece stays a double-track
-/// station (its platform on the double side), and the line still runs.
+/// station (its platform on the double side), and the line still runs. T-4518: the part from the west end to
+/// S0, cut `PASSING_RUN_OUT` short of its platform.
 #[test]
 fn part_of_a_stretch_goes_single_and_its_station_keeps_the_double_side() {
     let (mut a, st, line) = run(2);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let edges = live(&a);
-    assert_eq!(edges.len(), 3);
-    let first = *edges.iter().find(|&&e| { let n = &a.w.net; let ends = [n.edge_a[e as usize], n.edge_b[e as usize]]; ends.contains(&st[0]) && ends.iter().any(|&k| n.node_ports[k as usize].n == 1) }).unwrap();
-    assert_eq!(a.rebuild_pieces(&[first], &[], 99, 0, 1), 0, "{}", a.issue_kinds());
+    assert_eq!(edges.len(), 1);
+    let k = a.part_at(edges[0], 500.0, 0.0);
+    assert_eq!(a.rebuild_parts(&edges, &[k], &[], 99, 0, 1), 0, "{}", a.issue_kinds());
+    let first = edge_at(&a, 500.0, 0.0);
     assert_eq!(a.w.net.edge_tracks[first as usize], 1);
-    assert_eq!(edges.iter().filter(|&&e| a.w.net.edge_tracks[e as usize] == 2).count(), 2);
+    assert!((a.w.net.edge_len[first as usize] - 880.0).abs() < 2.5, "{}", a.w.net.edge_len[first as usize]);
+    assert_eq!(live(&a).iter().filter(|&&e| a.w.net.edge_tracks[e as usize] == 2).count(), 1);
     assert_eq!(a.w.net.node_tracks(st[0]), 2);
     assert!(a.w.svc.lines[line as usize].running && !a.w.net.line_broken[line as usize]);
 }
@@ -258,7 +270,7 @@ fn quad_run() -> (TrackApi, [u32; 2], u32) {
     assert_eq!(a.double_up(live(&a)[0]), 0, "{}", a.issue_kinds());
     let mut st = [0; 2];
     for (i, x) in [1000.0, 5000.0].into_iter().enumerate() {
-        assert_eq!(a.add_station(2, edge_at(&a, x, 0.0), x, 0.0, 200, format!("Q{i}")), 0, "{}", a.issues());
+        assert_eq!(a.add_station(3, edge_at(&a, x, 0.0), x, 0.0, 200, format!("Q{i}")), 0, "{}", a.issues());
         st[i] = node_near(&a, x, 0.0);
     }
     let line = a.new_line_id();
@@ -274,7 +286,7 @@ fn quad_track_goes_single_pair_by_pair() {
     let (mut a, st, line) = quad_run();
     let edges = live(&a);
     let (express, drawn): (Vec<u32>, Vec<u32>) = edges.iter().partition(|&&e| mid_y(&a, e) > 4.0);
-    assert!(!express.is_empty() && drawn.len() >= 3);
+    assert!(!express.is_empty() && !drawn.is_empty());
     let q = a.rebuild_quote(&edges, &[], 99, 0, 1);
     assert_eq!((q[0], q[1] as usize, q[3]), (0.0, edges.len(), 0.0), "{q:?} {}", a.issue_kinds());
     let cash = a.cash();
@@ -376,11 +388,11 @@ fn a_station_with_passing_tracks_stays_the_double_passing_place() {
             assert_eq!(a.construct_all(), 0, "{}", a.issues());
         }
         let edges = live(&a);
-        assert_eq!(edges.len(), 3);
+        assert_eq!(edges.len(), 1, "T-4518: the stations on the track");
         let cash = a.cash();
         if built {
             let q = a.rebuild_quote(&edges, &[], 99, 0, 1);
-            assert_eq!((q[0], q[1] as usize, q[2], q[3]), (0.0, 3, 0.0, 0.0), "{q:?} {}", a.issue_kinds());
+            assert_eq!((q[0], q[1] as usize, q[2], q[3]), (0.0, 1, 0.0, 0.0), "{q:?} {}", a.issue_kinds());
             assert_eq!(a.rebuild_pieces(&edges, &[], 99, 0, 1), 0, "{}", a.issue_kinds());
         } else {
             assert_eq!(a.set_edges_tracks(&edges, 1), 0, "{}", a.issue_kinds());
@@ -389,12 +401,11 @@ fn a_station_with_passing_tracks_stays_the_double_passing_place() {
         assert_eq!(a.cash(), cash, "free");
         let net = &a.w.net;
         let now = live(&a);
-        assert_eq!(now.len(), 5, "the two pieces at the station split");
-        let at_st: Vec<u32> = now.iter().copied().filter(|&e| net.edge_a[e as usize] == st[0] || net.edge_b[e as usize] == st[0]).collect();
-        assert_eq!(at_st.len(), 2);
+        assert_eq!(now.len(), 3, "the piece split either side of the station");
+        let at_st = vec![net.anchor_of(st[0]).unwrap().0];
         for &e in &at_st {
             assert_eq!(net.edge_tracks[e as usize], 2);
-            assert!((net.edge_len[e as usize] - (100.0 + super::rebuild::PASSING_RUN_OUT)).abs() < 1.0, "platform half and run-out: {}", net.edge_len[e as usize]);
+            assert!((net.edge_len[e as usize] - (200.0 + 2.0 * super::rebuild::PASSING_RUN_OUT)).abs() < 2.5, "platform and run-out: {}", net.edge_len[e as usize]);
             assert_eq!(net.edge_built[e as usize], built);
         }
         assert!(now.iter().filter(|e| !at_st.contains(e)).all(|&e| net.edge_tracks[e as usize] == 1));

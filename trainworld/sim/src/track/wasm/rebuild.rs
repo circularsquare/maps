@@ -54,6 +54,32 @@ const PAST_PLATFORM: f64 = 2.0;
 /// T-3241: the most pieces a station's ramp runs on through, joint after joint.
 const BEYOND_PIECES: usize = 8;
 
+/// T-4518: in a pick's parts (`parts[k]` for piece `edges[k]`), the whole piece.
+pub(super) const WHOLE: u32 = u32::MAX;
+
+/// T-4518: a part this short once its stations' platforms are kept out of it, m, has nothing left to change.
+const MIN_WINDOW: f64 = 10.0;
+
+/// T-4518: a cut keeps this far from a piece's ends, m: `split_plan` keeps 5 m from either end and snaps 2 m.
+const CUT_ROOM: f64 = 7.0;
+
+/// T-4518: a pick with parts of pieces cut out of them (`TrackApi::windows`).
+#[derive(Default)]
+pub(super) struct Windows {
+    /// The splits, each piece's from its far end, so a split's chainage is still its piece's own.
+    splits: Vec<Op>,
+    /// The pieces picked, ids after the splits.
+    picked: Vec<u32>,
+    /// The joints the splits make at a part's end whose station changes with it: a level change ramps beyond them
+    /// (`beyond`), as beyond a station at the pick's end.
+    joints: Vec<u32>,
+    /// Pieces of parts left with no room between the platforms they keep out.
+    empty: Vec<u32>,
+    /// The pieces named, as they were.
+    asked: Vec<u32>,
+    fresh: (Vec<u32>, Vec<u32>),
+}
+
 /// T-3241: a station at an end of a level change's pick goes to the new level with it, and the ramp goes on
 /// the track beyond it, outside the pick.
 #[derive(Default)]
@@ -129,6 +155,16 @@ fn ramp_in_at(net: &Network, e: u32, p: u32, l: i8, reach: f64, reach_m: f64) ->
         return None;
     }
     let n = old.len();
+    // T-4518: the platforms of the stations on it stay off the ramp
+    let len = net.edge_len[e as usize];
+    let platforms: Vec<(f64, f64)> = net
+        .anchors_by_record(e)
+        .iter()
+        .map(|&(m, mid)| {
+            let r = net.platform_len(m) as f64 / 2.0 + 1.0;
+            if flip { (len - mid - r, len - mid + r) } else { (mid - r, mid + r) }
+        })
+        .collect();
     let bad = |g: &geom::Fit| g.issues.len() > f0.issues.len() || g.issues.iter().any(|i| matches!(i, GeomIssue::RampTooShort(_) | GeomIssue::LevelRange(_)));
     let judge = |v: &[Pi], moved: bool| -> Option<f64> {
         let g = net.fit(v);
@@ -146,7 +182,7 @@ fn ramp_in_at(net: &Network, e: u32, p: u32, l: i8, reach: f64, reach_m: f64) ->
             }
         }
         let flat = (geom::height_at(&g.vert, 0.0) - l as f64 * LEVEL_H).abs() < 1e-6 && !geom::on_ramp(&g.vert, 0.0, reach + 1.0);
-        if !flat || (reach_m > 0.0 && geom::on_ramp(&g.vert, g.len - reach_m - 1.0, g.len)) {
+        if !flat || (reach_m > 0.0 && geom::on_ramp(&g.vert, g.len - reach_m - 1.0, g.len)) || platforms.iter().any(|&(a, b)| geom::on_ramp(&g.vert, a, b)) {
             return None;
         }
         Some(changed_to(&f0.vert, &g.vert, g.len))
@@ -232,7 +268,9 @@ fn whole_at(net: &Network, e: u32, l: i8) -> Option<EdgeData> {
 /// those pieces and joints moving whole. Track running on to another station that moves, or back into the
 /// pick, moves whole; a loose end with no room for the ramp moves with it. A station with no room for its
 /// ramp (a junction or another station too close, constructed track in a blueprint pick) stays.
-fn beyond(net: &Network, cand: &[u32], level: Option<i8>, built_ok: bool) -> Beyond {
+/// T-4518: `joints`, where a part picked between stations was cut out past a station that changes with it, ramp
+/// beyond as such a station does (no platform of their own: the station's is on the picked piece).
+fn beyond(net: &Network, cand: &[u32], level: Option<i8>, built_ok: bool, joints: &[u32]) -> Beyond {
     let mut out = Beyond::default();
     let Some(l) = level else { return out };
     let picked = |e: u32| cand.binary_search(&e).is_ok();
@@ -241,7 +279,8 @@ fn beyond(net: &Network, cand: &[u32], level: Option<i8>, built_ok: bool) -> Bey
         .flat_map(|&e| [net.edge_a[e as usize], net.edge_b[e as usize]])
         .filter(|&n| {
             let i = n as usize;
-            net.platform_len(i as u32) > 0 && !net.trackless(i as u32) && net.node_level[i] != l && (built_ok || !net.station_built(i as u32))
+            let station = net.platform_len(i as u32) > 0 && !net.trackless(i as u32) && (built_ok || !net.station_built(i as u32));
+            (station || joints.contains(&n)) && net.node_level[i] != l
         })
         .collect();
     ends.sort_unstable();
@@ -421,6 +460,32 @@ fn single_refusal(net: &Network, e: u32, _kind: TrackKind) -> Option<&'static st
     None
 }
 
+/// T-3339: the stretches of double piece `e` that stations with passing tracks keep double, from end a, m: from a
+/// station at its end, `passing_reach`; T-4518: around a station on it, its platform and `PASSING_RUN_OUT` either
+/// side. Run together where less than `MIN_WINDOW` is left between, and out to an end where less than `CUT_ROOM` is.
+fn passing_keep(net: &Network, e: u32) -> Vec<(f64, f64)> {
+    let len = net.edge_len[e as usize];
+    let mut keep: Vec<(f64, f64)> = vec![];
+    keep.extend(passing_reach(net, e, 0).map(|r| (0.0, r)));
+    for (m, mid) in net.anchors_by_record(e) {
+        if net.station_upgrades(m) & crate::track::upgrades::PASSING != 0 {
+            let r = net.platform_len(m) as f64 / 2.0 + PASSING_RUN_OUT;
+            keep.push((mid - r, mid + r));
+        }
+    }
+    keep.extend(passing_reach(net, e, 1).map(|r| (len - r, len)));
+    keep.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut out: Vec<(f64, f64)> = vec![];
+    for (a, b) in keep {
+        let (a, b) = (if a < CUT_ROOM { 0.0 } else { a }, if b > len - CUT_ROOM { len } else { b });
+        match out.last_mut() {
+            Some(k) if a < k.1 + MIN_WINDOW => k.1 = k.1.max(b),
+            _ => out.push((a, b)),
+        }
+    }
+    out
+}
+
 /// T-3339: a station with passing tracks at end `which` of `e`: how far from that end its double track reaches
 /// along `e` (the platform, then `PASSING_RUN_OUT`), m; None for any other node.
 fn passing_reach(net: &Network, e: u32, which: u32) -> Option<f64> {
@@ -441,6 +506,9 @@ fn family_after(net: &Network, cand: &[u32], w: Want, e: u32) -> u8 {
 /// Whether node `n` is all tram track once `cand` have changed (where rail meets tram it is rail, as
 /// `Network::node_kind` has it).
 fn tram_after(net: &Network, cand: &[u32], w: Want, n: u32) -> bool {
+    if let Some((e, _)) = net.anchor_of(n) {
+        return family_after(net, cand, w, e) == 1;
+    }
     let ends = net.node_ports[n as usize].ends();
     !ends.is_empty() && ends.iter().all(|&c| family_after(net, cand, w, c >> 1) == 1)
 }
@@ -522,6 +590,8 @@ fn culprits(net: &Network, cand: &[u32], issues: &[Issue], flats: &[(u32, u32)],
     let at_node = |n: u32, out: &mut Vec<u32>| {
         if net.node_ok(n) {
             out.extend(net.node_ports[n as usize].ends().iter().map(|&c| c >> 1).filter(|&e| picked(e)));
+            // T-4518: a station on a piece, that piece
+            out.extend(net.anchor_of(n).map(|a| a.0).filter(|&e| picked(e)));
             out.extend(bey.anchor_of_node(n));
         }
     };
@@ -601,7 +671,7 @@ fn culprits(net: &Network, cand: &[u32], issues: &[Issue], flats: &[(u32, u32)],
 fn one_track_ops(net: &Network, cand: &[u32], w: Want, ops: &mut Vec<Op>) {
     for &e in cand {
         let Some(d) = net.edge_data(e).filter(|d| single_ok(d, w)) else { continue };
-        for n in [d.a, d.b] {
+        for n in [d.a, d.b].into_iter().chain(net.anchors_by_record(e).into_iter().map(|a| a.0)) {
             if !net.one_track(n) {
                 continue;
             }
@@ -639,7 +709,7 @@ fn family_ops(net: &Network, cand: &[u32], w: Want) -> Vec<Op> {
         if !moved(e) {
             continue;
         }
-        for n in [net.edge_a[e as usize], net.edge_b[e as usize]] {
+        for n in [net.edge_a[e as usize], net.edge_b[e as usize]].into_iter().chain(net.anchors_by_record(e).into_iter().map(|a| a.0)) {
             if seen.contains(&n) || net.platform_len(n) == 0 {
                 continue;
             }
@@ -746,7 +816,9 @@ impl TrackApi {
     /// T-3241: a level change takes the stations on the picked track with it, picked or not, and a station
     /// at an end of the pick ramps on the track beyond it (`beyond`); one whose ramp has no room there stays,
     /// and the picked piece ramps to it as before.
-    pub(super) fn plan_edges(&mut self, ids: &[u32], level: Option<i8>, kind: Option<TrackKind>, tracks: Option<u8>, built_ok: bool, picked_stations: &[u32]) -> Plan {
+    ///
+    /// T-4518: `joints` ramp beyond as a station at the pick's end does (`beyond`).
+    pub(super) fn plan_edges(&mut self, ids: &[u32], level: Option<i8>, kind: Option<TrackKind>, tracks: Option<u8>, built_ok: bool, picked_stations: &[u32], joints: &[u32]) -> Plan {
         let mut stations = picked_stations.to_vec();
         stations.sort_unstable();
         let net = &self.w.net;
@@ -807,7 +879,7 @@ impl TrackApi {
         let mut why: Vec<(u32, Vec<Issue>)> = vec![];
         for round in 0.. {
             loop {
-                bey = beyond(&self.w.net, &cand, level, built_ok);
+                bey = beyond(&self.w.net, &cand, level, built_ok, joints);
                 for x in &bey.no_room {
                     if !no_room.contains(x) {
                         no_room.push(*x);
@@ -960,6 +1032,162 @@ impl TrackApi {
         Plan { take, refused, root, issues: last_issues, beyond, moved, fresh }
     }
 
+
+    /// T-4518 (her 11-27: a click still picks between two stations): the pick `edges` with each part named in `parts`
+    /// (`parts[k]` for `edges[k]`, `Network::part_nodes`; `WHOLE` or none the whole piece) cut out of its piece. A
+    /// station at an end of a part changes with it when picked (`stations`) or when the change takes the track to
+    /// another level or makes it double, as a split station at the pick's end did (T-3241, T-3296): the cut falls past
+    /// its platform, `PAST_PLATFORM` for a level change (the ramp beyond starts there), else `PASSING_RUN_OUT`, and
+    /// past any station that would leave on it too. Otherwise (made single, another track type) it keeps its track and
+    /// the cut falls `PASSING_RUN_OUT` short of its platform. Parts next to each other are one stretch.
+    pub(super) fn windows(&mut self, edges: &[u32], parts: &[u32], stations: &[u32], level: Option<i8>, tracks: Option<u8>) -> Windows {
+        let mut out = Windows::default();
+        let part = |k: usize| parts.get(k).copied().unwrap_or(WHOLE);
+        let mut whole: Vec<u32> = edges.iter().enumerate().filter(|&(k, _)| part(k) == WHOLE).map(|(_, &e)| e).collect();
+        whole.sort_unstable();
+        whole.dedup();
+        let mut named: Vec<(u32, u32)> = edges.iter().enumerate().filter(|&(k, &e)| part(k) != WHOLE && whole.binary_search(&e).is_err()).map(|(k, &e)| (e, part(k))).collect();
+        named.sort_unstable();
+        named.dedup();
+        out.asked = whole.iter().copied().chain(named.iter().map(|x| x.0)).collect();
+        out.asked.sort_unstable();
+        out.asked.dedup();
+        out.picked = whole;
+        let all_with = level.is_some() || tracks == Some(2);
+        let margin = if level.is_some() && tracks != Some(2) { PAST_PLATFORM } else { PASSING_RUN_OUT };
+        for group in named.chunk_by(|a, b| a.0 == b.0) {
+            let e = group[0].0;
+            let net = &self.w.net;
+            if !net.edge_ok(e) {
+                continue;
+            }
+            let len = net.edge_len[e as usize];
+            let anchors = net.anchors_by_record(e);
+            let n = anchors.len() as u32;
+            let ks: Vec<u32> = group.iter().map(|x| x.1).filter(|&k| k <= n).collect();
+            if ks.is_empty() {
+                continue;
+            }
+            if ks.len() as u32 == n + 1 {
+                out.picked.push(e);
+                continue;
+            }
+            let half = |m: u32| net.platform_len(m) as f64 / 2.0;
+            let with = |m: u32| all_with || stations.contains(&m);
+            // each stretch of parts in a row: from, to (chainage from end a), and whether each end's station goes with it
+            let mut stretches: Vec<(f64, f64, bool, bool)> = vec![];
+            for run in ks.chunk_by(|a, b| b == &(a + 1)) {
+                let (k0, k1) = (run[0], run[run.len() - 1]);
+                let (mut s0, mut s1, mut w0, mut w1) = (0.0, len, false, false);
+                if k0 > 0 {
+                    let (m, mid) = anchors[k0 as usize - 1];
+                    w0 = with(m);
+                    s0 = if w0 { mid - half(m) - margin } else { mid + half(m) + PASSING_RUN_OUT };
+                }
+                if k1 < n {
+                    let (m, mid) = anchors[k1 as usize];
+                    w1 = with(m);
+                    s1 = if w1 { mid + half(m) + margin } else { mid - half(m) - PASSING_RUN_OUT };
+                }
+                // a cut past a station never falls on the next one's platform: that one goes with it too
+                for &(m, mid) in anchors.iter().rev() {
+                    if w0 && mid - half(m) - margin < s0 && s0 < mid + half(m) + margin {
+                        s0 = mid - half(m) - margin;
+                    }
+                }
+                for &(m, mid) in &anchors {
+                    if w1 && mid - half(m) - margin < s1 && s1 < mid + half(m) + margin {
+                        s1 = mid + half(m) + margin;
+                    }
+                }
+                let (s0, s1) = (if s0 < CUT_ROOM { 0.0 } else { s0 }, if s1 > len - CUT_ROOM { len } else { s1 });
+                if s1 - s0 < MIN_WINDOW {
+                    out.empty.push(e);
+                    continue;
+                }
+                match stretches.last_mut() {
+                    Some(x) if s0 <= x.1 + MIN_WINDOW => (x.1, x.3) = (x.1.max(s1), w1),
+                    _ => stretches.push((s0, s1, w0, w1)),
+                }
+            }
+            if stretches.is_empty() {
+                continue;
+            }
+            if stretches.len() == 1 && stretches[0].0 == 0.0 && stretches[0].1 == len {
+                out.picked.push(e);
+                continue;
+            }
+            let mut cuts: Vec<(f64, bool)> = stretches.iter().flat_map(|x| [(x.0, x.2), (x.1, x.3)]).filter(|x| x.0 > 0.0 && x.0 < len).collect();
+            cuts.dedup_by(|a, b| a.0 == b.0);
+            let mut bounds = vec![0.0];
+            bounds.extend(cuts.iter().map(|c| c.0));
+            bounds.push(len);
+            let mut ids = vec![e; bounds.len() - 1];
+            for (i, &(s, joint)) in cuts.iter().enumerate().rev() {
+                let (node, new_edge) = (self.w.net.alloc_node(), self.w.net.alloc_edge());
+                out.fresh.0.push(node);
+                out.fresh.1.push(new_edge);
+                out.splits.push(Op::Split { edge: e, s, node, new_edge });
+                ids[i + 1] = new_edge;
+                if joint {
+                    out.joints.push(node);
+                }
+            }
+            for (i, b) in bounds.windows(2).enumerate() {
+                let m = (b[0] + b[1]) / 2.0;
+                if stretches.iter().any(|x| m > x.0 && m < x.1) {
+                    out.picked.push(ids[i]);
+                }
+            }
+        }
+        out.picked.sort_unstable();
+        out.joints.sort_unstable();
+        out
+    }
+
+    /// T-4518: `f` run with the pick's parts cut out (`windows`), the cuts sketched and taken back after; Err with the
+    /// problems when they cannot be made.
+    fn on_windows<T>(&mut self, win: &Windows, f: impl FnOnce(&mut Self) -> T) -> Result<T, Vec<Issue>> {
+        if win.splits.is_empty() {
+            return Ok(f(self));
+        }
+        let inv = self.w.sketch(Op::Batch(win.splits.clone()), false)?;
+        let r = f(self);
+        self.w.unsketch(inv);
+        Ok(r)
+    }
+
+    /// `plan_edges` for a pick with parts of pieces between stations (`windows`): the plan's ops after the cuts, in
+    /// one edit, its ids those after them.
+    pub(super) fn plan_pick(&mut self, edges: &[u32], parts: &[u32], level: Option<i8>, kind: Option<TrackKind>, tracks: Option<u8>, built_ok: bool, stations: &[u32]) -> Plan {
+        let win = self.windows(edges, parts, stations, level, tracks);
+        let r = self.on_windows(&win, |api| api.plan_edges(&win.picked, level, kind, tracks, built_ok, stations, &win.joints));
+        self.windows_plan(win, r)
+    }
+
+    /// The plan made on the cut pick (`on_windows`), with the cuts first and their ids its to give back; refused whole
+    /// when the cuts cannot be made, and the parts with no room counted as refused.
+    fn windows_plan(&mut self, win: Windows, r: Result<Plan, Vec<Issue>>) -> Plan {
+        let mut plan = match r {
+            Ok(p) => p,
+            Err(issues) => Plan { take: vec![], refused: win.asked.clone(), root: win.asked.clone(), issues, beyond: vec![], moved: vec![], fresh: (vec![], vec![]) },
+        };
+        if !plan.take.is_empty() && !win.splits.is_empty() {
+            plan.take = [win.splits, std::mem::take(&mut plan.take)].concat();
+        }
+        for e in win.empty {
+            if !plan.refused.contains(&e) {
+                plan.refused.push(e);
+                plan.root.push(e);
+            }
+        }
+        plan.refused.sort_unstable();
+        plan.root.sort_unstable();
+        plan.fresh.0.extend(win.fresh.0);
+        plan.fresh.1.extend(win.fresh.1);
+        plan
+    }
+
     /// T-3339: the double pieces of `doubles` (going single) that end at a station with passing tracks. The
     /// station keeps double track along its platform and `PASSING_RUN_OUT` past it on that piece, and the rest of
     /// the piece goes single: split there (`Cut`). A piece too short for that, one that will not split there (a
@@ -969,40 +1197,46 @@ impl TrackApi {
         let (mut cuts, mut stay, mut fresh) = (vec![], vec![], (vec![], vec![]));
         // every id is handed out before any trial: a trial's undo frees the ids it used, and a later hand-out
         // would give them again
-        let mut todo: Vec<(u32, Vec<Op>, u32)> = vec![];
+        let mut todo: Vec<(u32, Vec<Op>, Vec<u32>)> = vec![];
         for &e in doubles {
             let net = &self.w.net;
-            let (ra, rb) = (passing_reach(net, e, 0), passing_reach(net, e, 1));
-            if ra.is_none() && rb.is_none() {
+            let keep = passing_keep(net, e);
+            if keep.is_empty() {
                 continue;
             }
             let len = net.edge_len[e as usize];
-            let (from, to) = (ra.unwrap_or(0.0), len - rb.unwrap_or(0.0));
-            if level.is_some() || kind.is_some_and(|k| k != net.edge_kind[e as usize]) || to - from < 10.0 {
+            let mut cuts_at: Vec<f64> = keep.iter().flat_map(|&(a, b)| [a, b]).filter(|&s| s > 0.0 && s < len).collect();
+            cuts_at.dedup();
+            // the pieces between the cuts, each by its middle: those outside what is kept go single
+            let mut bounds = vec![0.0];
+            bounds.extend(&cuts_at);
+            bounds.push(len);
+            let single: Vec<bool> = bounds.windows(2).map(|b| (b[0] + b[1]) / 2.0).map(|m| !keep.iter().any(|&(a, b)| m > a && m < b)).collect();
+            let long = bounds.windows(2).zip(&single).any(|(b, &s)| s && b[1] - b[0] >= MIN_WINDOW);
+            if level.is_some() || kind.is_some_and(|k| k != net.edge_kind[e as usize]) || !long {
                 stay.push(e);
                 continue;
             }
-            // the far split first, so `e` keeps its a end through both; the part between them goes single
+            // from the far end, so `e` keeps its a end and each split's chainage is still its own
             let mut ops = vec![];
-            let mut mid = e;
-            for (at, cut) in [(to, rb.is_some()), (from, ra.is_some())] {
-                if cut {
-                    let (node, new_edge) = (self.w.net.alloc_node(), self.w.net.alloc_edge());
-                    fresh.0.push(node);
-                    fresh.1.push(new_edge);
-                    ops.push(Op::Split { edge: e, s: at, node, new_edge });
-                    if at == from {
-                        mid = new_edge;
-                    }
-                }
+            let mut ids = vec![e; bounds.len() - 1];
+            for (i, &at) in cuts_at.iter().enumerate().rev() {
+                let (node, new_edge) = (self.w.net.alloc_node(), self.w.net.alloc_edge());
+                fresh.0.push(node);
+                fresh.1.push(new_edge);
+                ops.push(Op::Split { edge: e, s: at, node, new_edge });
+                ids[i + 1] = new_edge;
             }
-            todo.push((e, ops, mid));
+            let gone: Vec<u32> = ids.iter().zip(&single).filter(|x| *x.1).map(|x| *x.0).collect();
+            todo.push((e, ops, gone));
         }
-        for (e, mut ops, mid) in todo {
-            match self.w.trial_light(Op::Batch(ops.clone()), |tw| tw.net.edge_data(mid)) {
-                Ok((_, Some(mut d))) => {
-                    d.tracks = Tracks::new(1);
-                    ops.push(Op::Edge { id: mid, data: Some(d) });
+        for (e, mut ops, gone) in todo {
+            match self.w.trial_light(Op::Batch(ops.clone()), |tw| gone.iter().map(|&p| tw.net.edge_data(p)).collect::<Option<Vec<_>>>()) {
+                Ok((_, Some(ds))) => {
+                    for (&p, mut d) in gone.iter().zip(ds) {
+                        d.tracks = Tracks::new(1);
+                        ops.push(Op::Edge { id: p, data: Some(d) });
+                    }
                     cuts.push(Cut { edge: e, ops });
                 }
                 _ => stay.push(e),
@@ -1014,9 +1248,11 @@ impl TrackApi {
 
     /// The edges and stations of a rebuild pick that are constructed (a blueprint piece is not rebuilt
     /// but built: Construct), the level (None: kept) and the track type (None: kept) the numbers name.
-    fn rebuild_pick(&self, edges: &[u32], stations: &[u32], level: i32, kind: i32, tracks: i32) -> (Vec<u32>, Vec<u32>, Option<i8>, Option<TrackKind>, Option<u8>) {
+    /// T-4518: `parts` kept beside their edges.
+    fn rebuild_pick(&self, edges: &[u32], parts: &[u32], stations: &[u32], level: i32, kind: i32, tracks: i32) -> (Vec<u32>, Vec<u32>, Vec<u32>, Option<i8>, Option<TrackKind>, Option<u8>) {
         let net = &self.w.net;
-        let edges = edges.iter().copied().filter(|&e| net.edge_ok(e) && net.edge_built[e as usize]).collect();
+        let (edges, parts): (Vec<u32>, Vec<u32>) =
+            edges.iter().enumerate().filter(|&(_, &e)| net.edge_ok(e) && net.edge_built[e as usize]).map(|(k, &e)| (e, parts.get(k).copied().unwrap_or(WHOLE))).unzip();
         let stations = stations.iter().copied().filter(|&n| net.node_ok(n) && net.platform_len(n) > 0 && net.station_built(n)).collect();
         let kind = match kind {
             1 => Some(TrackKind::Regular),
@@ -1024,15 +1260,29 @@ impl TrackApi {
             3 => Some(TrackKind::Tram),
             _ => None,
         };
-        (edges, stations, (MIN_LEVEL as i32..=MAX_LEVEL as i32).contains(&level).then_some(level as i8), kind, matches!(tracks, 1 | 2).then_some(tracks as u8))
+        (edges, parts, stations, (MIN_LEVEL as i32..=MAX_LEVEL as i32).contains(&level).then_some(level as i8), kind, matches!(tracks, 1 | 2).then_some(tracks as u8))
     }
 
     /// What a rebuild changes: its plan, the edges it changes, those of them it charges for (all but double
     /// track only made single, T-3321), and the stations it charges for (those in the pick or moving with it
     /// whose level or track type changes, any whose track changes family, and those on track made double).
-    fn rebuild_plan(&mut self, edges: &[u32], stations: &[u32], level: i32, kind: i32, tracks: i32) -> (Plan, Vec<u32>, Vec<u32>, Vec<u32>) {
-        let (edges, stations, level, kind, tracks) = self.rebuild_pick(edges, stations, level, kind, tracks);
-        let plan = self.plan_edges(&edges, level, kind, tracks, true, &stations);
+    /// T-4518: with `parts` of pieces picked between stations (`windows`), the ids those after the cuts.
+    fn rebuild_plan(&mut self, edges: &[u32], parts: &[u32], stations: &[u32], level: i32, kind: i32, tracks: i32) -> (Plan, Vec<u32>, Vec<u32>, Vec<u32>) {
+        let (edges, parts, stations, level, kind, tracks) = self.rebuild_pick(edges, parts, stations, level, kind, tracks);
+        let win = self.windows(&edges, &parts, &stations, level, tracks);
+        let r = self.on_windows(&win, |api| api.rebuild_changes(&win.picked, &stations, level, kind, tracks, &win.joints));
+        let (plan, rest) = match r {
+            Ok((p, changed, priced, charged)) => (Ok(p), (changed, priced, charged)),
+            Err(issues) => (Err(issues), Default::default()),
+        };
+        let plan = self.windows_plan(win, plan);
+        (plan, rest.0, rest.1, rest.2)
+    }
+
+    /// `rebuild_plan` on the pick as cut.
+    fn rebuild_changes(&mut self, edges: &[u32], stations: &[u32], level: Option<i8>, kind: Option<TrackKind>, tracks: Option<u8>, joints: &[u32]) -> (Plan, Vec<u32>, Vec<u32>, Vec<u32>) {
+        let stations = stations.to_vec();
+        let plan = self.plan_edges(edges, level, kind, tracks, true, &stations, joints);
         let net = &self.w.net;
         // an edge with no corners has no level of its own: its nodes' levels are its profile; the track
         // beyond the pick that a station's ramp takes is charged for the stretch that changes
@@ -1100,6 +1350,21 @@ impl TrackApi {
                 .flat_map(|&e| [net.edge_a[e as usize], net.edge_b[e as usize]])
                 .filter(|&n| net.platform_len(n) > 0 && net.station_built(n)),
         );
+        // T-4518: a station on a piece (an anchor) changes with it: charged where its piece goes to another level
+        // (its corners, or both its ends), changes type or is made double
+        let moved_nodes: Vec<u32> = plan.take.iter().filter_map(|op| match op { Op::Node { id, data: Some(_) } => Some(*id), _ => None }).collect();
+        let levels = |d: &EdgeData| d.pis.iter().chain(d.thru.iter()).map(|p| p.level).collect::<Vec<i8>>();
+        for &e in &changed {
+            if in_cut(e) || !net.edge_ok(e) {
+                continue;
+            }
+            let i = e as usize;
+            let releveled = plan.take.iter().any(|op| matches!(op, Op::Edge { id, data: Some(d) } if *id == e && net.edge_data(e).is_some_and(|o| levels(&o) != levels(d))));
+            let ends_moved = moved_nodes.contains(&net.edge_a[i]) && moved_nodes.contains(&net.edge_b[i]);
+            if releveled || ends_moved || retyped.contains(&e) {
+                charged.extend(net.anchors_by_record(e).into_iter().map(|a| a.0).filter(|&n| net.station_built(n)));
+            }
+        }
         charged.sort_unstable();
         charged.dedup();
         // T-3321: double track made single and nothing else is free (no level or type change, no node of it moved)
@@ -1175,7 +1440,25 @@ impl TrackApi {
     /// the stations at its ends take, `edge, the node its change starts at, metres changed` each (in the
     /// price, not among the changed ids).
     pub fn rebuild_quote(&mut self, edges: &[u32], stations: &[u32], level: i32, kind: i32, tracks: i32) -> Vec<f64> {
-        let (plan, changed, priced, charged) = self.rebuild_plan(edges, stations, level, kind, tracks);
+        self.rebuild_parts_quote(edges, &[], stations, level, kind, tracks)
+    }
+
+    /// T-4518: the part of piece `edge` (`Network::part_nodes`: between the stations on it, or a piece end) at its point
+    /// nearest (`x`, `y`), for a pick between stations; `u32::MAX` (the whole piece) where `edge` is not live.
+    pub fn part_at(&self, edge: u32, x: f64, y: f64) -> u32 {
+        let net = &self.w.net;
+        if !net.edge_ok(edge) {
+            return WHOLE;
+        }
+        let s = net.project(edge, x, y).0;
+        net.anchors_by_record(edge).iter().filter(|a| a.1 < s).count() as u32
+    }
+
+    /// T-4518: `rebuild_quote` with parts of pieces picked between stations (`parts[k]` the part of `edges[k]`,
+    /// `Network::part_nodes`; `u32::MAX` or none the whole piece), each cut out of its piece (`windows`). The ids are
+    /// those after the cuts: a part's own piece, and what is left either side, have new ids.
+    pub fn rebuild_parts_quote(&mut self, edges: &[u32], parts: &[u32], stations: &[u32], level: i32, kind: i32, tracks: i32) -> Vec<f64> {
+        let (plan, changed, priced, charged) = self.rebuild_plan(edges, parts, stations, level, kind, tracks);
         let price = if plan.take.is_empty() {
             0.0
         } else {
@@ -1198,7 +1481,13 @@ impl TrackApi {
     /// lines, names and upgrades stay. Pieces the track model refuses are left as they are and counted in
     /// `last_skipped`. 1 when nothing changed or the cash is short (`money_short`).
     pub fn rebuild_pieces(&mut self, edges: &[u32], stations: &[u32], level: i32, kind: i32, tracks: i32) -> u32 {
-        let (plan, _, priced, charged) = self.rebuild_plan(edges, stations, level, kind, tracks);
+        self.rebuild_parts(edges, &[], stations, level, kind, tracks)
+    }
+
+    /// T-4518: `rebuild_pieces` with parts of pieces picked between stations, as `rebuild_parts_quote`; the cuts are
+    /// in the same edit.
+    pub fn rebuild_parts(&mut self, edges: &[u32], parts: &[u32], stations: &[u32], level: i32, kind: i32, tracks: i32) -> u32 {
+        let (plan, _, priced, charged) = self.rebuild_plan(edges, parts, stations, level, kind, tracks);
         self.skipped = plan.refused.len() as u32;
         // ids the edit does not take are given back (`release` skips live ones)
         let fresh = plan.fresh.clone();

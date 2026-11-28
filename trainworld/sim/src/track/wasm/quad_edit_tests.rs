@@ -72,7 +72,7 @@ fn beside(a: &TrackApi, ex: &[u32], local: &[u32], taper: f64) {
     }
 }
 
-/// T-708: doubling up. A double-track run of three pieces (a joint, then a station) gets an
+/// T-708: doubling up. A double-track run of two pieces (a joint, then a station on the second, T-4518) gets an
 /// express pair beside it, one piece each, a plain joint beside each, no station, loose ends at
 /// both ends; one undo takes it all back. Track with a pair beside already, single track and
 /// a crossover are refused. A branch from a junction swings in to meet at it. Constructed
@@ -85,15 +85,15 @@ fn double_up_makes_quad() {
     let end = route(&mut a, [1.0, j as f64, 0.0, 0.0, 0.0], 1800.0, 300.0, 2);
     let second = *live(&a).last().unwrap();
     let (sx, sy, _) = geom::pos_at(a.w.net.edge_pieces(second), 450.0);
-    assert_eq!(a.add_station(2, second, sx, sy, 160, "Mid".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, second, sx, sy, 160, "Mid".into()), 0, "{}", a.issues());
     let local = live(&a);
-    assert_eq!(local.len(), 3);
+    assert_eq!(local.len(), 2);
     let price = a.preview_double_up(local[0]);
     assert!(price > 0.0, "{}", a.issues());
     let before = a.total_cost();
     let mut old = TrackApi::new(-73.985, 40.758, true);
     assert!(old.load(&a.save()));
-    assert_eq!(a.double_up(local[2]), 0, "{}", a.issues());
+    assert_eq!(a.double_up(local[1]), 0, "{}", a.issues());
     assert!((a.total_cost() - before - price).abs() < 1e-6);
     assert!(a.crossover_edges().is_empty(), "no crossover goes in (T-1688)");
     let on_old = |e: u32| {
@@ -104,7 +104,7 @@ fn double_up_makes_quad() {
     let plain: Vec<u32> = live(&a).into_iter().filter(|&e| !a.w.net.edge_crossover[e as usize]).collect();
     let ex: Vec<u32> = plain.iter().copied().filter(|&e| !on_old(e)).collect();
     let now_local: Vec<u32> = plain.iter().copied().filter(|&e| on_old(e)).collect();
-    assert_eq!((ex.len(), now_local.len()), (3, 3), "one express piece per piece");
+    assert_eq!((ex.len(), now_local.len()), (2, 2), "one express piece per piece");
     beside(&a, &ex, &now_local, 0.0);
     assert_eq!(named(&a, "Mid"), 1, "no station on the express pair (T-1689)");
     assert_eq!(station_count(&a), 1);
@@ -144,7 +144,7 @@ fn double_up_makes_quad() {
     assert_eq!(a.double_up(local[1]), 0, "{}", a.issues());
     assert!((a.cash - cash).abs() < 1e-5, "blueprint costs nothing until constructed: {}", a.cash - cash);
     let ex: Vec<u32> = live(&a).into_iter().filter(|e| !built.contains(e)).collect();
-    assert_eq!(ex.len(), 3, "three express pieces");
+    assert_eq!(ex.len(), 2, "two express pieces");
     assert!(ex.iter().all(|&e| !a.w.net.edge_built[e as usize]), "blueprint");
     assert!(price > 0.0);
 }
@@ -205,16 +205,16 @@ fn quad_station_one_pair_per_click_and_no_crossovers() {
     a.set_route_tangent(true);
     route(&mut a, [0.0, 0.0, 0.0, 0.0, 0.0], 3000.0, 0.0, 4);
     assert!(a.crossover_edges().is_empty(), "drawing quad adds none");
-    assert_eq!(a.add_station(2, track_at(&a, 800.0, 0.0), 800.0, 0.0, 200, "West".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, track_at(&a, 800.0, 0.0), 800.0, 0.0, 200, "West".into()), 0, "{}", a.issues());
     let west = stations(&a, "West");
     assert_eq!(west.len(), 1, "the pair clicked only");
     assert!(a.w.net.node_y[west[0] as usize].abs() < 1.0);
-    assert_eq!(a.add_station(2, track_at(&a, 790.0, QUAD_SPACING), 790.0, QUAD_SPACING, 200, "Other".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, track_at(&a, 790.0, QUAD_SPACING), 790.0, QUAD_SPACING, 200, "Other".into()), 0, "{}", a.issues());
     assert_eq!(stations(&a, "West").len(), 2, "the second click's station takes the name level with it");
     assert!(stations(&a, "Other").is_empty());
     assert_eq!(a.undo(), 0);
     assert_eq!(stations(&a, "West").len(), 1);
-    assert_eq!(a.add_station(2, track_at(&a, 2200.0, QUAD_SPACING), 2200.0, QUAD_SPACING, 200, "East".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, track_at(&a, 2200.0, QUAD_SPACING), 2200.0, QUAD_SPACING, 200, "East".into()), 0, "{}", a.issues());
     let east = stations(&a, "East");
     assert!(east.len() == 1 && a.w.net.node_y[east[0] as usize] > 1.0, "the express pair's");
     assert!(a.crossover_edges().is_empty(), "stations add none");
@@ -245,7 +245,7 @@ fn passed_stations_in_path_order() {
         route(&mut a, [0.0, 0.0, 0.0, 0.0, 0.0], 6000.0, 0.0, tracks);
         let xs = [500.0, 1700.0, 2900.0, 4100.0, 5500.0];
         for (k, &x) in xs.iter().enumerate() {
-            assert_eq!(a.add_station(2, track_at(&a, x, 0.0), x, 0.0, 120, format!("S{k}")), 0, "{}", a.issues());
+            assert_eq!(a.add_station(3, track_at(&a, x, 0.0), x, 0.0, 120, format!("S{k}")), 0, "{}", a.issues());
         }
         let on_drawn = |a: &TrackApi, k: usize| *stations(a, &format!("S{k}")).iter().min_by(|&&p, &&q| a.w.net.node_y[p as usize].abs().total_cmp(&a.w.net.node_y[q as usize].abs())).unwrap();
         let s: Vec<u32> = (0..xs.len()).map(|k| on_drawn(&a, k)).collect();
@@ -278,7 +278,7 @@ fn drop_stop_end_line_and_stop_passed_keep_the_path() {
     route(&mut a, [0.0, 0.0, 0.0, 0.0, 0.0], 6000.0, 0.0, 4);
     let xs = [500.0, 1700.0, 2900.0, 4100.0, 5500.0];
     for (k, &x) in xs.iter().enumerate() {
-        assert_eq!(a.add_station(2, track_at(&a, x, 0.0), x, 0.0, 120, format!("S{k}")), 0, "{}", a.issues());
+        assert_eq!(a.add_station(3, track_at(&a, x, 0.0), x, 0.0, 120, format!("S{k}")), 0, "{}", a.issues());
     }
     let on_drawn = |a: &TrackApi, k: usize| *stations(a, &format!("S{k}")).iter().min_by(|&&p, &&q| a.w.net.node_y[p as usize].abs().total_cmp(&a.w.net.node_y[q as usize].abs())).unwrap();
     let s: Vec<u32> = (0..xs.len()).map(|k| on_drawn(&a, k)).collect();
@@ -332,7 +332,7 @@ fn line_train_length_capped_by_platforms() {
     a.set_route_tangent(true);
     route(&mut a, [0.0, 0.0, 0.0, 0.0, 0.0], 4000.0, 0.0, 2);
     for (x, name) in [(500.0, "A"), (3500.0, "B")] {
-        assert_eq!(a.add_station(2, track_at(&a, x, 0.0), x, 0.0, 200, name.into()), 0, "{}", a.issues());
+        assert_eq!(a.add_station(3, track_at(&a, x, 0.0), x, 0.0, 200, name.into()), 0, "{}", a.issues());
     }
     let (sa, sb) = (stations(&a, "A")[0], stations(&a, "B")[0]);
     let id = a.new_line_id();
@@ -374,7 +374,7 @@ fn old_saves_with_crossovers_and_single_track_still_run() {
     // single track with two stations
     route(&mut a, [0.0, 0.0, 0.0, 0.0, 0.0], 0.0, 3000.0, 1);
     for (y, name) in [(500.0, "S1"), (2500.0, "S2")] {
-        assert_eq!(a.add_station(2, track_at(&a, 0.0, y), 0.0, y, 160, name.into()), 0, "{}", a.issues());
+        assert_eq!(a.add_station(3, track_at(&a, 0.0, y), 0.0, y, 160, name.into()), 0, "{}", a.issues());
     }
     let single = a.new_line_id();
     let ss = [stations(&a, "S1")[0], stations(&a, "S2")[0]];
@@ -382,7 +382,7 @@ fn old_saves_with_crossovers_and_single_track_still_run() {
     // quad with a station on each pair and a crossover placed by hand between
     route(&mut a, [0.0, 0.0, 2000.0, 0.0, 0.0], 6000.0, 0.0, 4);
     for (x, y, name) in [(2500.0, 0.0, "Q1"), (5500.0, QUAD_SPACING, "Q2")] {
-        assert_eq!(a.add_station(2, track_at(&a, x, y), x, y, 120, name.into()), 0, "{}", a.issues());
+        assert_eq!(a.add_station(3, track_at(&a, x, y), x, y, 120, name.into()), 0, "{}", a.issues());
     }
     assert_eq!(a.add_crossover(track_at(&a, 4000.0, 0.0), 4000.0, 0.0), 0, "{}", a.issues());
     let (q1, q2) = (stations(&a, "Q1")[0], stations(&a, "Q2")[0]);

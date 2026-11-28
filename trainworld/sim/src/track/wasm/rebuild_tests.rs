@@ -20,7 +20,7 @@ fn run() -> (TrackApi, [u32; 2], u32) {
                 n.edge_ok(e) && n.node_x[n.edge_a[e as usize] as usize] < x && n.node_x[n.edge_b[e as usize] as usize] > x
             })
             .unwrap();
-        assert_eq!(a.add_station(2, edge, x, 0.0, 200, format!("S{i}")), 0, "{}", a.issues());
+        assert_eq!(a.add_station(3, edge, x, 0.0, 200, format!("S{i}")), 0, "{}", a.issues());
         st[i] = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.platform_len(n) > 0 && a.w.net.node_x[n as usize] == x).unwrap();
     }
     let line = a.new_line_id();
@@ -159,36 +159,53 @@ fn ends_of(a: &TrackApi, e: u32) -> [u32; 2] {
     [a.w.net.edge_a[e as usize], a.w.net.edge_b[e as usize]]
 }
 
+/// The live piece within a metre of (`x`, `y`).
+fn piece_at(a: &TrackApi, x: f64, y: f64) -> u32 {
+    live(a).into_iter().find(|&e| a.w.net.project(e, x, y).1 < 1.0).unwrap()
+}
+
+/// T-4518: the piece at (`x`, 0) and its part there, as a click between stations picks it.
+fn between(a: &TrackApi, x: f64) -> (u32, u32) {
+    let e = piece_at(a, x, 0.0);
+    (e, a.part_at(e, x, 0.0))
+}
+
 /// No track rule broken anywhere.
 fn all_valid(a: &TrackApi) {
     let nodes: Vec<u32> = (0..a.w.net.node_count() as u32).filter(|&n| a.w.net.node_ok(n)).collect();
     assert_eq!(a.w.net.validate(&live(a), &nodes, &[]), vec![]);
 }
 
-/// T-3241, the players' case (a 4.3 km piece between Roissy-en-Brie and Ozoir-la-Ferriere to -2): the one
-/// piece between two stations rebuilt to -2, and to +1, the stations not picked. Both stations go to the level
-/// with it, platforms flat, and each ramps on the piece beyond it, starting just past its platform; nothing is
-/// refused, the line runs, and the price is the piece, the two stations and the stretches beyond as built new.
+/// T-3241, the players' case (a 4.3 km stretch between Roissy-en-Brie and Ozoir-la-Ferriere to -2), T-4518: the
+/// part of the piece between two stations rebuilt to -2, and to +1, the stations not picked. It is cut out just past
+/// both platforms, so both stations go to the level with it, platforms flat, and the track beyond each ramps from the
+/// cut; nothing is refused, the line runs, and the price is the part, the two stations and the ramps beyond as built
+/// new.
 #[test]
 fn a_piece_between_two_stations_takes_them_and_ramps_beyond() {
     for level in [-2i8, 1] {
         let (mut a, st, line) = run();
-        let mid = *live(&a).iter().find(|&&e| ends_of(&a, e).iter().all(|n| st.contains(n))).unwrap();
-        let outer: Vec<u32> = live(&a).into_iter().filter(|&e| e != mid).collect();
-        assert!(a.w.net.edge_data(mid).unwrap().pis.is_empty(), "a piece with no corners, as drawn");
-        let q = a.rebuild_quote(&[mid], &[], level as i32, 0, 0);
-        assert_eq!((q[1], q[2], q[3]), (1.0, 2.0, 0.0), "{level}: the piece and two stations, nothing refused: {q:?} {}", a.issue_kinds());
+        assert_eq!(live(&a).len(), 1, "the stations on the track, not cutting it");
+        let (e, k) = between(&a, 4000.0);
+        assert_eq!(k, 1);
+        let q = a.rebuild_parts_quote(&[e], &[k], &[], level as i32, 0, 0);
+        assert_eq!((q[1], q[2], q[3]), (1.0, 2.0, 0.0), "{level}: the part and two stations, nothing refused: {q:?} {}", a.issue_kinds());
         let bey = beyond_of(&q);
-        let ramp = 100.0 + 2.0 + 200.0 * (level as f64).abs();
+        // from the cut 2 m past the platform, the ramp 2 m on
+        let ramp = 2.0 + 200.0 * (level as f64).abs();
         assert_eq!(bey.len(), 2, "{bey:?}");
-        for &(e, from, m) in &bey {
-            assert!(outer.contains(&e) && st.contains(&from) && ends_of(&a, e).contains(&from), "{bey:?}");
-            assert!((m - ramp).abs() < 0.5, "{level}: the ramp ends {m} m past the station, wanted about {ramp}");
+        for &(_, _, m) in &bey {
+            assert!((m - ramp).abs() < 0.5, "{level}: the ramp ends {m} m past the cut, wanted about {ramp}");
         }
         let cash = a.cash();
-        assert_eq!(a.rebuild_pieces(&[mid], &[], level as i32, 0, 0), 0, "{}", a.issue_kinds());
+        assert_eq!(a.rebuild_parts(&[e], &[k], &[], level as i32, 0, 0), 0, "{}", a.issue_kinds());
         assert_eq!(a.last_skipped(), 0);
         assert!((cash - a.cash() - q[0]).abs() < 1e-9, "charged {} quoted {}", cash - a.cash(), q[0]);
+        assert!(!a.can_undo(), "built: final, cut and all");
+        let mid = piece_at(&a, 4000.0, 0.0);
+        assert!((a.w.net.edge_len[mid as usize] - (6000.0 + 2.0 * 102.0)).abs() < 2.5, "cut 2 m past both platforms: {}", a.w.net.edge_len[mid as usize]);
+        let outer: Vec<u32> = [500.0, 7500.0].iter().map(|&x| piece_at(&a, x, 0.0)).collect();
+        let bey: Vec<(u32, u32, f64)> = outer.iter().map(|&o| (o, ends_of(&a, o).into_iter().find(|n| ends_of(&a, mid).contains(n)).unwrap(), ramp)).collect();
         let net = &a.w.net;
         // the stretches beyond: the platform's end and the ramp, at the new level's rate (a ramp is charged
         // at its dearer end), not the rest of those pieces at ground
@@ -201,8 +218,8 @@ fn a_piece_between_two_stations_takes_them_and_ramps_beyond() {
             let far = ends_of(&a, e).into_iter().find(|&n| n != from).unwrap();
             assert_eq!(net.node_level[far as usize], 0, "the far end stays");
             for (s, h) in profile_from(&a, e, from) {
-                if s <= 102.0 {
-                    assert!((h - level as f64).abs() < 1e-9, "{level}: flat at the platform, {s} m: {h}");
+                if s <= 2.0 {
+                    assert!((h - level as f64).abs() < 1e-9, "{level}: flat past the platform, {s} m: {h}");
                 }
                 if s >= ramp + 0.5 {
                     assert!(h.abs() < 1e-9, "{level}: back at ground by {s} m: {h}");
@@ -224,19 +241,20 @@ fn the_level_button_takes_blueprint_stations_and_ramps_beyond() {
     let mut st = vec![];
     for x in [1000.0, 7000.0] {
         let e = live(&a).into_iter().find(|&e| a.w.net.node_x[a.w.net.edge_a[e as usize] as usize] < x && a.w.net.node_x[a.w.net.edge_b[e as usize] as usize] > x).unwrap();
-        assert_eq!(a.add_station(2, e, x, 0.0, 200, "S".into()), 0, "{}", a.issues());
+        assert_eq!(a.add_station(3, e, x, 0.0, 200, "S".into()), 0, "{}", a.issues());
         st.push((0..a.w.net.node_count() as u32).find(|&n| a.w.net.platform_len(n) > 0 && a.w.net.node_x[n as usize] == x).unwrap());
     }
-    let mid = *live(&a).iter().find(|&&e| ends_of(&a, e).iter().all(|n| st.contains(n))).unwrap();
+    let (e, k) = between(&a, 4000.0);
     let cash = a.cash();
-    assert_eq!(a.set_edges_level(&[mid], -2), 0, "{}", a.issue_kinds());
+    assert_eq!(a.set_parts_level(&[e], &[k], -2), 0, "{}", a.issue_kinds());
     assert_eq!(a.last_skipped(), 0);
     assert_eq!(a.cash(), cash);
     assert!(st.iter().all(|&n| a.w.net.node_level[n as usize] == -2));
-    flat_at(&a, mid, -2);
+    flat_at(&a, piece_at(&a, 4000.0, 0.0), -2);
     all_valid(&a);
     assert_eq!(a.undo(), 0);
     assert!(st.iter().all(|&n| a.w.net.node_level[n as usize] == 0));
+    assert_eq!(live(&a), vec![e], "one undo, the cuts too");
     assert!(live(&a).iter().all(|&e| a.w.net.edge_data(e).unwrap().pis.is_empty()), "the ramps' corners gone with the undo");
 }
 
@@ -245,15 +263,15 @@ fn the_level_button_takes_blueprint_stations_and_ramps_beyond() {
 #[test]
 fn no_room_beyond_a_station_before_a_junction() {
     let (mut a, st, _) = run();
-    let tail = *live(&a).iter().find(|&&e| ends_of(&a, e).contains(&st[1]) && !ends_of(&a, e).contains(&st[0])).unwrap();
+    let tail = piece_at(&a, 7500.0, 0.0);
     let ends = [2.0, tail as f64, 7300.0, 0.0, 0.0, 0.0, 0.0, 9500.0, 1500.0, 0.0];
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issue_kinds());
     assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
-    let mid = *live(&a).iter().find(|&&e| ends_of(&a, e).iter().all(|n| st.contains(n))).unwrap();
-    let q = a.rebuild_quote(&[mid], &[], -2, 0, 0);
+    let (e, k) = between(&a, 4000.0);
+    let q = a.rebuild_parts_quote(&[e], &[k], &[], -2, 0, 0);
     assert_eq!((q[1], q[3]), (0.0, 1.0), "{q:?}");
     assert!(a.issue_kinds().contains("RampTooShort"), "{}", a.issue_kinds());
-    assert_eq!(a.rebuild_pieces(&[mid], &[], -2, 0, 0), 1);
+    assert_eq!(a.rebuild_parts(&[e], &[k], &[], -2, 0, 0), 1);
     assert!(st.iter().all(|&n| a.w.net.node_level[n as usize] == 0));
 }
 
@@ -276,21 +294,22 @@ fn a_short_piece_beyond_carries_the_ramp_on_through_a_joint() {
     route(&mut a, [1.0, joint as f64, 0.0, 0.0, 0.0], 6000.0);
     assert_eq!(a.add_station(1, n3000, 0.0, 0.0, 200, "S0".into()), 0, "{}", a.issue_kinds());
     let e0 = live(&a).into_iter().find(|&e| ends_of(&a, e).contains(&n3000) && !ends_of(&a, e).contains(&joint)).unwrap();
-    assert_eq!(a.add_station(2, e0, 500.0, 0.0, 200, "S1".into()), 0, "{}", a.issue_kinds());
+    assert_eq!(a.add_station(3, e0, 500.0, 0.0, 200, "S1".into()), 0, "{}", a.issue_kinds());
     let s1 = node_at(&a, 500.0);
     let line = a.new_line_id();
     assert_eq!(a.set_line_with_trains(line, &[s1, n3000], 2, 1, 0, 30.0, 180.0, 0, 0, "Test".into()), 0, "{}", a.issue_kinds());
     assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
     assert_eq!(a.w.net.node_ports[joint as usize].n, 2, "a plain joint");
-    let mid = *live(&a).iter().find(|&&e| ends_of(&a, e).contains(&s1) && ends_of(&a, e).contains(&n3000)).unwrap();
+    // T-4518: S1 on e0, the part between it and S0 at e0's end picked
+    let k = a.part_at(e0, 1500.0, 0.0);
     let short = *live(&a).iter().find(|&&e| ends_of(&a, e).contains(&n3000) && ends_of(&a, e).contains(&joint)).unwrap();
     let long = *live(&a).iter().find(|&&e| ends_of(&a, e).contains(&joint) && e != short).unwrap();
-    let q = a.rebuild_quote(&[mid], &[], -2, 0, 0);
+    let q = a.rebuild_parts_quote(&[e0], &[k], &[], -2, 0, 0);
     assert_eq!(q[3], 0.0, "{q:?} {}", a.issue_kinds());
     let bey = beyond_of(&q);
     assert!(bey.iter().any(|&(e, f, m)| e == short && f == n3000 && (m - 150.0).abs() < 0.5), "{bey:?}");
     assert!(bey.iter().any(|&(e, f, m)| e == long && f == joint && (m - 402.0).abs() < 0.5), "{bey:?}");
-    assert_eq!(a.rebuild_pieces(&[mid], &[], -2, 0, 0), 0, "{}", a.issue_kinds());
+    assert_eq!(a.rebuild_parts(&[e0], &[k], &[], -2, 0, 0), 0, "{}", a.issue_kinds());
     assert_eq!((a.w.net.node_level[n3000 as usize], a.w.net.node_level[joint as usize], a.w.net.node_level[s1 as usize]), (-2, -2, -2));
     flat_at(&a, short, -2);
     all_valid(&a);
@@ -313,43 +332,51 @@ fn a_ramp_beyond_finds_a_straight_and_keeps_the_shape() {
             let mut st = vec![];
             for x in [400.0, 1000.0] {
                 let e = live(&a).into_iter().find(|&e| a.w.net.node_x[a.w.net.edge_a[e as usize] as usize] < x && a.w.net.node_x[a.w.net.edge_b[e as usize] as usize] > x).unwrap();
-                assert_eq!(a.add_station(2, e, x, 0.0, 200, "S".into()), 0, "{}", a.issues());
+                assert_eq!(a.add_station(3, e, x, 0.0, 200, "S".into()), 0, "{}", a.issues());
                 st.push((0..a.w.net.node_count() as u32).find(|&n| a.w.net.platform_len(n) > 0 && (a.w.net.node_x[n as usize] - x).abs() < 0.5).unwrap());
             }
             let line = a.new_line_id();
             assert_eq!(a.set_line_with_trains(line, &st, 2, 1, 0, 30.0, 180.0, 0, 0, "Test".into()), 0, "{}", a.issue_kinds());
             assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
-            let mid = *live(&a).iter().find(|&&e| ends_of(&a, e).iter().all(|n| st.contains(n))).unwrap();
-            let curve = *live(&a).iter().find(|&&e| !a.w.net.edge_data(e).unwrap().pis.is_empty()).unwrap();
-            assert!(ends_of(&a, curve).contains(&st[1]));
+            // T-4518: one piece, the stations on it; the part between them picked
+            let whole = live(&a);
+            assert_eq!(whole.len(), 1);
+            let (p, k) = (whole[0], a.part_at(whole[0], 700.0, 0.0));
             let info = |a: &TrackApi, e: u32| a.edges_info().chunks(10).find(|c| c[0] as u32 == e).unwrap().to_vec();
-            let (before, shape) = (info(&a, curve), a.w.net.edge_pieces(curve).to_vec());
-            let q = a.rebuild_quote(&[mid], &[], level as i32, 0, 0);
+            let (before, shape) = (info(&a, p), a.w.net.edge_pieces(p).to_vec());
+            let q = a.rebuild_parts_quote(&[p], &[k], &[], level as i32, 0, 0);
             assert_eq!(q[3], 0.0, "{hsr} {level}: {q:?} {}", a.issue_kinds());
-            let bey = beyond_of(&q);
-            let on_curve = bey.iter().find(|x| x.0 == curve).unwrap().2;
-            assert_eq!(a.w.net.edge_kind[curve as usize].is_hsr(), hsr);
+            // the ramp past the east station (the west one, 298 m to a loose end, takes no more room)
+            let on_curve = beyond_of(&q).iter().map(|x| x.2).fold(0.0, f64::max);
             let top = if hsr { V_HSR } else { V_TOP };
             let slow = |p: &[crate::track::geom::Piece]| p.iter().filter(|p| p.v_curve() < top - 0.01).count();
             if level == -1 {
-                assert!((on_curve - 302.0).abs() < 0.5, "{hsr} {level}: on the straight before the curve, {on_curve}");
+                assert!((on_curve - 202.0).abs() < 0.5, "{hsr} {level}: on the straight before the curve, {on_curve}");
             } else {
-                assert!(on_curve > 650.0 && on_curve < 1100.0, "{hsr} {level}: on the straight after the curve, {on_curve}");
+                assert!(on_curve > 548.0 && on_curve < 998.0, "{hsr} {level}: on the straight after the curve, {on_curve}");
             }
-            assert_eq!(a.rebuild_pieces(&[mid], &[], level as i32, 0, 0), 0, "{}", a.issue_kinds());
+            assert_eq!(a.rebuild_parts(&[p], &[k], &[], level as i32, 0, 0), 0, "{}", a.issue_kinds());
+            let far = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - 3000.0).hypot(a.w.net.node_y[n as usize] - 1777.0) < 1.0).unwrap();
+            let curve = live(&a).into_iter().find(|&e| ends_of(&a, e).contains(&far)).unwrap();
+            let joint = ends_of(&a, curve).into_iter().find(|&n| n != far).unwrap();
+            assert_eq!(a.w.net.edge_kind[curve as usize].is_hsr(), hsr);
             let after = info(&a, curve);
-            assert!((after[5] - before[5]).abs() < 0.05, "{hsr} {level}: length {} to {}", before[5], after[5]);
+            let total: f64 = live(&a).iter().map(|&e| a.w.net.edge_len[e as usize]).sum();
+            assert!((total - before[5]).abs() < 0.15, "{hsr} {level}: length {} to {total}", before[5]);
+            let c = before[5] - after[5];
+            assert!((c - 1102.0).abs() < 2.5, "{hsr} {level}: cut 2 m past the east platform, {c}");
             assert_eq!(after[7], before[7], "{hsr} {level}: the speed limit stays");
             assert_eq!(slow(a.w.net.edge_pieces(curve)), slow(&shape), "{hsr} {level}: no new curve under the track's top speed");
             let mut s = 0.0;
-            while s < before[5] {
-                let (p, n) = (crate::track::geom::pos_at(&shape, s), crate::track::geom::pos_at(a.w.net.edge_pieces(curve), s));
+            while s < after[5] {
+                let (p, n) = (crate::track::geom::pos_at(&shape, c + s), crate::track::geom::pos_at(a.w.net.edge_pieces(curve), s));
                 assert!((p.0 - n.0).hypot(p.1 - n.1) < 0.25, "{hsr} {level}: the shape moved at {s}");
                 s += 10.0;
             }
-            for (s, h) in profile_from(&a, curve, st[1]) {
-                if s <= 102.0 {
-                    assert!((h - level as f64).abs() < 1e-9, "{hsr} {level}: flat at the platform, {s} m: {h}");
+            assert!(st.iter().all(|&n| a.w.net.node_level[n as usize] == level));
+            for (s, h) in profile_from(&a, curve, joint) {
+                if s <= 2.0 {
+                    assert!((h - level as f64).abs() < 1e-9, "{hsr} {level}: flat past the platform, {s} m: {h}");
                 }
                 if s >= on_curve + 0.5 {
                     assert!(h.abs() < 1e-9, "{hsr} {level}: back at ground by {s} m: {h}");
@@ -372,20 +399,20 @@ fn a_terminus_moves_and_a_short_stub_beyond_moves_whole() {
     let t = node_at(&a, 0.0);
     assert_eq!(a.add_station(1, t, 0.0, 0.0, 200, "T".into()), 0, "{}", a.issues());
     let e = live(&a)[0];
-    assert_eq!(a.add_station(2, e, 3850.0, 0.0, 200, "S".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e, 3850.0, 0.0, 200, "S".into()), 0, "{}", a.issues());
     let s = node_at(&a, 3850.0);
     let line = a.new_line_id();
     assert_eq!(a.set_line_with_trains(line, &[t, s], 2, 1, 0, 30.0, 180.0, 0, 0, "Test".into()), 0, "{}", a.issue_kinds());
     assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
-    let mid = *live(&a).iter().find(|&&e| ends_of(&a, e).contains(&t)).unwrap();
-    let stub = *live(&a).iter().find(|&&e| e != mid).unwrap();
-    let end = ends_of(&a, stub).into_iter().find(|&n| n != s).unwrap();
-    let q = a.rebuild_quote(&[mid], &[], -1, 0, 0);
+    // T-4518: S on the track, the part from T to it picked; past S, 48 m to the loose end
+    let (mid, k) = between(&a, 2000.0);
+    let end = node_at(&a, 4000.0);
+    let q = a.rebuild_parts_quote(&[mid], &[k], &[], -1, 0, 0);
     assert_eq!((q[2], q[3]), (2.0, 0.0), "{q:?} {}", a.issue_kinds());
     assert_eq!(beyond_of(&q).len(), 1, "only the stub; nothing beyond the terminus");
-    assert_eq!(a.rebuild_pieces(&[mid], &[], -1, 0, 0), 0, "{}", a.issue_kinds());
+    assert_eq!(a.rebuild_parts(&[mid], &[k], &[], -1, 0, 0), 0, "{}", a.issue_kinds());
     assert_eq!((a.w.net.node_level[t as usize], a.w.net.node_level[s as usize], a.w.net.node_level[end as usize]), (-1, -1, -1));
-    flat_at(&a, stub, -1);
+    flat_at(&a, piece_at(&a, 3980.0, 0.0), -1);
     all_valid(&a);
     assert!(a.w.svc.lines[line as usize].running);
 }
@@ -430,7 +457,7 @@ fn wet_run(cross: bool) -> (TrackApi, Vec<u32>, u32) {
                 n.edge_ok(e) && n.node_x[n.edge_a[e as usize] as usize] < x && n.node_x[n.edge_b[e as usize] as usize] > x
             })
             .unwrap();
-        assert_eq!(a.add_station(2, edge, x, by, 200, format!("S{i}")), 0, "{}", a.issue_kinds());
+        assert_eq!(a.add_station(3, edge, x, by, 200, format!("S{i}")), 0, "{}", a.issue_kinds());
         st.push((0..a.w.net.node_count() as u32).find(|&n| a.w.net.platform_len(n) > 0 && (a.w.net.node_x[n as usize] - x).abs() < 1.0).unwrap());
     }
     let line = a.new_line_id();
@@ -609,7 +636,7 @@ fn run_with_joints() -> (TrackApi, [u32; 2], u32) {
                 n.edge_ok(e) && n.node_x[n.edge_a[e as usize] as usize] < x && n.node_x[n.edge_b[e as usize] as usize] > x
             })
             .unwrap();
-        assert_eq!(a.add_station(2, edge, x, 0.0, 200, format!("S{i}")), 0, "{}", a.issues());
+        assert_eq!(a.add_station(3, edge, x, 0.0, 200, format!("S{i}")), 0, "{}", a.issues());
         st[i] = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.platform_len(n) > 0 && a.w.net.node_x[n as usize] == x).unwrap();
     }
     let line = a.new_line_id();
@@ -620,13 +647,13 @@ fn run_with_joints() -> (TrackApi, [u32; 2], u32) {
 
 /// T-3889: part of a run becomes tram track, joining the rail beside it at a plain joint. The station
 /// all on tram track is a tram stop, cut to 80 m, and the line, with a tram stop now, a tram line running
-/// onto the rail. The middle piece alone would put the train line (no tram stop) on tram track, and a
-/// piece ending at a station would leave it where tram meets rail: both refused, saying so.
+/// onto the rail. The middle piece alone would put the train line (no tram stop) on tram track, and so would
+/// the part up to a station (T-4518: the station keeps its rail): both refused, saying so.
 #[test]
 fn part_of_a_run_becomes_tram_track_joined_to_the_rail() {
     let (mut a, st, line) = run_with_joints();
     let edges = live(&a);
-    assert_eq!(edges.len(), 5);
+    assert_eq!(edges.len(), 3, "0-2 with S0, 2-6, 6-8 with S1");
     let x = |a: &TrackApi, e: u32| (a.w.net.node_x[a.w.net.edge_a[e as usize] as usize] + a.w.net.node_x[a.w.net.edge_b[e as usize] as usize]) / 2.0;
     let piece = |a: &TrackApi, at: f64| *edges.iter().find(|&&e| (x(a, e) - at).abs() < 1.0).unwrap();
     let middle = piece(&a, 4000.0);
@@ -634,14 +661,15 @@ fn part_of_a_run_becomes_tram_track_joined_to_the_rail() {
     assert_eq!((q[1], q[3]), (0.0, 1.0), "{q:?}");
     assert!(a.issue_kinds().contains("TramTrack"), "{}", a.issue_kinds());
     assert_eq!(a.rebuild_pieces(&[middle], &[], 99, 3, 0), 1);
-    let at_station = piece(&a, 6500.0);
-    a.rebuild_quote(&[at_station], &[], 99, 3, 0);
-    assert!(a.issue_kinds().contains("StationFamily"), "{}", a.issue_kinds());
+    let at_station = piece(&a, 7000.0);
+    let q = a.rebuild_parts_quote(&[at_station], &[a.part_at(at_station, 6500.0, 0.0)], &[], 99, 3, 0);
+    assert_eq!((q[1], q[3]), (0.0, 1.0), "{q:?}");
+    assert!(a.issue_kinds().contains("TramTrack"), "{}", a.issue_kinds());
     assert!(edges.iter().all(|&e| a.w.net.edge_kind[e as usize] == TrackKind::Regular));
 
-    let part = vec![piece(&a, 500.0), piece(&a, 1500.0)];
+    let part = vec![piece(&a, 1000.0)];
     let q = a.rebuild_quote(&part, &st[..1], 99, 3, 0);
-    assert_eq!((q[1], q[3]), (2.0, 0.0), "{q:?} {}", a.issue_kinds());
+    assert_eq!((q[1], q[3]), (1.0, 0.0), "{q:?} {}", a.issue_kinds());
     assert_eq!(a.rebuild_pieces(&part, &st[..1], 99, 3, 0), 0, "{}", a.issue_kinds());
     assert!(edges.iter().all(|&e| (a.w.net.edge_kind[e as usize] == TrackKind::Tram) == part.contains(&e)));
     assert!(a.w.net.tram_stop(st[0]) && !a.w.net.tram_stop(st[1]));
@@ -690,7 +718,7 @@ fn blueprint_switches_between_regular_high_speed_and_tram() {
                 n.edge_ok(e) && n.node_x[n.edge_a[e as usize] as usize] < x && n.node_x[n.edge_b[e as usize] as usize] > x
             })
             .unwrap();
-        assert_eq!(a.add_station(2, edge, x, 0.0, 200, format!("S{i}")), 0, "{}", a.issues());
+        assert_eq!(a.add_station(3, edge, x, 0.0, 200, format!("S{i}")), 0, "{}", a.issues());
         st[i] = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.platform_len(n) > 0 && a.w.net.node_x[n as usize] == x).unwrap();
     }
     let line = a.new_line_id();
@@ -699,11 +727,16 @@ fn blueprint_switches_between_regular_high_speed_and_tram() {
     let kinds = |a: &TrackApi, k: TrackKind| edges.iter().all(|&e| a.w.net.edge_kind[e as usize] == k);
     let cash = a.cash();
 
-    // T-3889: part of the run would leave a station where tram meets rail: nothing changes
-    let part: Vec<u32> = edges.iter().copied().filter(|&e| a.w.net.edge_a[e as usize] == st[0] || a.w.net.edge_b[e as usize] == st[0]).collect();
-    assert_eq!(a.set_edges_kind(&part, 3), 1);
-    assert_eq!(a.last_skipped(), 2);
-    assert!(a.issue_kinds().contains("StationFamily"), "{}", a.issue_kinds());
+    // T-4518: the part up to a station goes tram alone, the station keeping its rail (and its platform), in one
+    // undoable edit
+    assert_eq!(edges.len(), 1);
+    assert_eq!(a.set_parts_kind(&edges, &[0], 3), 0, "{}", a.issue_kinds());
+    let west = live(&a).into_iter().find(|&e| a.w.net.edge_kind[e as usize] == TrackKind::Tram).unwrap();
+    assert!((a.w.net.edge_len[west as usize] - 880.0).abs() < 2.5, "to 20 m short of the platform: {}", a.w.net.edge_len[west as usize]);
+    assert_eq!(live(&a).len(), 2);
+    assert!(!a.w.net.tram_stop(st[0]) && a.w.net.platform_len(st[0]) == 200 && !a.line_tram(line));
+    assert_eq!(a.undo(), 0);
+    assert_eq!(live(&a), edges);
     assert!(kinds(&a, TrackKind::Regular));
 
     // rail to tram: stations cut to 80 m, the line a tram line with the tram dwell, nothing paid
@@ -723,12 +756,62 @@ fn blueprint_switches_between_regular_high_speed_and_tram() {
     assert_eq!(a.set_edges_kind(&edges, 3), 0, "{}", a.issue_kinds());
     assert!(kinds(&a, TrackKind::Tram) && a.line_tram(line));
 
-    // a lone piece ending at a station cannot leave its family (T-3889: no station where tram meets
-    // rail); the whole run goes to regular in one go, and one undo reverts it
-    assert_eq!(a.set_edges_kind(&edges[..1], 2), 1);
-    assert!(a.issue_kinds().contains("StationFamily"), "{}", a.issue_kinds());
+    // the whole run goes to regular in one go, and one undo reverts it
     assert_eq!(a.set_edges_kind(&edges, 1), 0, "{}", a.issue_kinds());
     assert!(kinds(&a, TrackKind::Regular) && !a.line_tram(line));
     a.undo();
     assert!(kinds(&a, TrackKind::Tram) && a.line_tram(line));
+}
+
+/// T-4518 (her 11-27: a click still picks between two stations): on blueprint double track with three stations on one
+/// piece, the part between the first two made single in one edit, cut `PASSING_RUN_OUT` short of both platforms so both
+/// stations keep their double track; the two parts either side of the middle station raised together, all three
+/// stations with them and the track beyond ramping from cuts 2 m past the outer platforms. One undo each puts the piece
+/// back whole.
+#[test]
+fn t4518_parts_between_stations_go_single_and_up_in_one_undo() {
+    let mut a = api();
+    let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 8000.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+    let mut st = vec![];
+    for x in [1000.0, 4000.0, 7000.0] {
+        let e = piece_at(&a, x, 0.0);
+        assert_eq!(a.add_station(3, e, x, 0.0, 200, "S".into()), 0, "{}", a.issues());
+        st.push((0..a.w.net.node_count() as u32).find(|&n| a.w.net.platform_len(n) > 0 && a.w.net.node_x[n as usize] == x).unwrap());
+    }
+    let line = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(line, &st, 2, 1, 0, 30.0, 180.0, 0, 0, "Test".into()), 0, "{}", a.issues());
+    let whole = live(&a);
+    assert_eq!(whole.len(), 1);
+    let e = whole[0];
+    let (_, k) = between(&a, 2500.0);
+    assert_eq!(k, 1);
+    assert_eq!(a.set_parts_tracks(&[e], &[k], 1), 0, "{}", a.issue_kinds());
+    assert_eq!(a.last_skipped(), 0);
+    let single = piece_at(&a, 2500.0, 0.0);
+    assert_eq!(a.w.net.edge_tracks[single as usize], 1);
+    assert!((a.w.net.edge_len[single as usize] - (3000.0 - 2.0 * 120.0)).abs() < 2.5, "{}", a.w.net.edge_len[single as usize]);
+    assert_eq!(live(&a).len(), 3);
+    assert!(st.iter().all(|&n| a.w.net.node_tracks(n) == 2), "every station keeps its double track");
+    assert!(!a.w.net.line_broken[line as usize]);
+    assert_eq!(a.undo(), 0);
+    assert_eq!(live(&a), whole);
+    assert_eq!(a.w.net.edge_tracks[e as usize], 2);
+
+    let parts = [a.part_at(e, 2500.0, 0.0), a.part_at(e, 5500.0, 0.0)];
+    assert_eq!(a.set_parts_level(&[e, e], &parts, 1), 0, "{}", a.issue_kinds());
+    assert_eq!(a.last_skipped(), 0);
+    let up = piece_at(&a, 4000.0, 0.0);
+    assert!((a.w.net.edge_len[up as usize] - (6000.0 + 2.0 * 102.0)).abs() < 2.5, "{}", a.w.net.edge_len[up as usize]);
+    flat_at(&a, up, 1);
+    assert!(st.iter().all(|&n| a.w.net.node_level[n as usize] == 1), "all three stations up with it");
+    for x in [100.0, 7900.0] {
+        let o = piece_at(&a, x, 0.0);
+        let far = ends_of(&a, o).into_iter().find(|n| !ends_of(&a, up).contains(n)).unwrap();
+        assert_eq!(a.w.net.node_level[far as usize], 0, "the ends stay at ground and the track ramps to them");
+    }
+    all_valid(&a);
+    assert_eq!(a.undo(), 0);
+    assert_eq!(live(&a), whole);
+    assert!(st.iter().all(|&n| a.w.net.node_level[n as usize] == 0));
 }
