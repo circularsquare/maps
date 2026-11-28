@@ -38,6 +38,18 @@ Generate **total** all-mode trips, then let the player's network earn rail's sha
   area (the EU 27, Norway, Iceland, Switzerland, Liechtenstein and the UK, by the rows' `country`;
   `OPEN_AREA_BORDER`, T-809), else `0.26 x min(y_i / y_US, 1)^1.5` (the origin's income). Each
   6 km zone's two normalisers are computed offline at its centre.
+- **Closed borders** (T-4634): `b` is 0 between two countries `pipeline/borders.json` gives a commute factor of
+  0 (the two Koreas, India and Pakistan, Ukraine with Russia and Belarus, Armenia with Azerbaijan and Turkey,
+  Azerbaijan with Georgia and Russia, Algeria and Morocco), which reach the market as the world's `closed`
+  (registry `market.national`, game/cities.ts `CLOSED_BORDERS`). The rows, near totals and normalisers are made
+  without it: the composition takes the near totals across a closed border to 0, and those trips are gone, not
+  sent elsewhere.
+- **A border table** (T-4632, `MarketPacks::set_borders`, game/borderTable.ts): per country pair two ratios. A
+  pair's `b` is times the first, held at 1 (on a closed pair the rule's `b`), and the near totals the rows carry
+  times what that does to the pair's trips both ways at the places' centres; its commutes and everyday outings
+  across a zone line are times the second. Every market part is composed again under a new table, without the
+  corridor file. With a table or a closed border, a place's trips with places that have no zone (`leaving_by`,
+  a selection's away) stay the rule's.
 - **The long-trip pull** (T-3240, `pipeline/market_pull.json`, `"on": true` from the 2026-11-12 world
   rebuild, which rebuilt every pack's market file with it, so packs, rows and registry rule never mix
   with and without it): a destination place's

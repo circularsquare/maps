@@ -28,7 +28,7 @@ use trainworld_sim::demand::alloc;
 use trainworld_sim::demand::api::{release_skims, DemandApi};
 use trainworld_sim::demand::clock::now_ms;
 use trainworld_sim::demand::everyday::EverydayApi;
-use trainworld_sim::demand::intercity::{IntercityApi, MarketPacks};
+use trainworld_sim::demand::intercity::{closed_borders, IntercityApi, MarketPacks};
 use trainworld_sim::demand::network::{RealNet, PERIODS};
 use trainworld_sim::demand::pack;
 use trainworld_sim::track::frame::Frame;
@@ -101,7 +101,7 @@ fn main() {
         let by_id: Value = serde_json::from_str(&std::fs::read_to_string(format!("{root}/app/src/game/market-rows.json")).unwrap()).unwrap();
         let m = &reg["market"];
         let rows: Vec<Value> = reg["cities"].as_array().unwrap().iter().filter_map(|c| by_id.get(c["id"].as_str()?).cloned()).collect();
-        let world = serde_json::json!({"frame": m["frame"], "rule": m["rule"], "places": m["places"].as_array().unwrap().len(), "rows": rows}).to_string();
+        let world = serde_json::json!({"frame": m["frame"], "rule": m["rule"], "places": m["places"].as_array().unwrap().len(), "rows": rows, "closed": closed_borders(m)}).to_string();
         drop((by_id, rows));
         let mut h = MarketPacks::new(&world).unwrap();
         drop(world);

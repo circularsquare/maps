@@ -34758,6 +34758,25 @@
       },
       "near_km": 250.0,
       "min_trips": 0.01
+    },
+    "national": {
+      "pairs": {
+        "AM|AZ": 0,
+        "AM|TR": 0,
+        "AZ|GE": 0,
+        "AZ|RU": 0,
+        "BY|UA": 0,
+        "CA|US": 0.05,
+        "CN|HK": 0.05,
+        "DZ|MA": 0,
+        "IL|PS": 0.01,
+        "IN|PK": 0,
+        "KP|KR": 0,
+        "MF|SX": 0.5,
+        "MY|SG": 0.5,
+        "RU|UA": 0
+      },
+      "default": 0.05
     }
   },
   "cities": [

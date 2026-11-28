@@ -616,6 +616,10 @@ struct WorldIn {
     places: usize,
     #[serde(default)]
     rows: Option<Vec<Row>>,
+    /// T-4634: the country pairs closed to long trips ("AM|AZ"; game/cities.ts `CLOSED_BORDERS`), before the
+    /// attractions so the corridor file's key (`world_key`) holds them
+    #[serde(default)]
+    closed: Vec<String>,
     /// T-1374: the world's attractions as the app gives them (attractions.json): longitude,
     /// latitude, visitors a year
     #[serde(default)]
@@ -836,7 +840,7 @@ impl PairRule {
 /// The ordered pair (i, j)'s border factor, the tail's income factor, j's pull and unfaded local pull on
 /// i's trips (each less 1), near or not, and the distance between their centres (`pair_rule`'s first part).
 #[inline]
-fn pair_trip_rule(places: &[Place], countries: &[String], rule: &Rule, ground: bool, i: usize, j: usize) -> (f64, f64, f64, f64, bool, f64) {
+fn pair_trip_rule(places: &[Place], countries: &[String], rule: &Rule, borders: &Borders, ground: bool, i: usize, j: usize) -> (f64, f64, f64, f64, bool, f64) {
     let (p, q) = (&places[i], &places[j]);
     let km = if i == j {
         0.
@@ -846,15 +850,16 @@ fn pair_trip_rule(places: &[Place], countries: &[String], rule: &Rule, ground: b
         ((p.x - q.x).hypot(p.y - q.y) / 1000.) as f64
     };
     let (pc, qc) = (&countries[p.country as usize], &countries[q.country as usize]);
-    let b = border_factor(rule, pc, p.inc, qc);
+    let b = borders.long_b(border_factor(rule, pc, p.inc, qc), p.country, q.country);
     let rel = if p.inc > 0. { (q.inc / p.inc).min(1.).powf(rule.eps_t) } else { 1. };
     let pull = if q.px > 0. { (rule.pull_gamma_of(pc, qc) * q.px).exp_m1() } else { 0. };
     let pull_near = if q.px > 0. { (rule.pull_near_gamma_of(pc, qc) * q.px).exp_m1() } else { 0. };
     (b, rel, pull, pull_near, km < rule.near_km, km)
 }
 /// The ordered pair (i, j)'s rule (`PairRule`).
-fn pair_rule(places: &[Place], countries: &[String], rule: &Rule, ground: bool, mp: &Params, drives: &Drives, i: usize, j: usize) -> PairRule {
-    let (b, rel, pull, pull_near, near, km) = pair_trip_rule(places, countries, rule, ground, i, j);
+#[allow(clippy::too_many_arguments)]
+fn pair_rule(places: &[Place], countries: &[String], rule: &Rule, borders: &Borders, ground: bool, mp: &Params, drives: &Drives, i: usize, j: usize) -> PairRule {
+    let (b, rel, pull, pull_near, near, km) = pair_trip_rule(places, countries, rule, borders, ground, i, j);
     pair_mode_rule(places, countries, mp, drives, i, j, near, km, PairRule { b, rel, pull, pull_near, near, km, ..PairRule::default() })
 }
 /// `pair_rule`'s modes for the ordered pair (i, j), near or not, `km` apart, into `r`: whether a car
@@ -971,7 +976,11 @@ struct Market {
     mp: Params,
     /// T-279: the routed drives between places
     drives: Rc<Drives>,
+    /// T-4632, T-4634: the factors by country pair beyond the rule's (`borders.rs`)
+    borders: Borders,
     near: HashMap<(u32, u32), f64>,
+    /// the near totals `Market::scale_near` moved, as the rows had them (the rule's)
+    near_was: HashMap<(u32, u32), f64>,
     zones: Vec<Zone>,
     n_gid: usize,
     gid_place: Vec<u32>,
@@ -1178,7 +1187,9 @@ mod exports;
 mod mem;
 mod selection;
 mod corridor_file;
+mod borders;
 use corridor_file::*;
+use borders::*;
 use logsum::*;
 pub use costs::*;
 pub use build::*;
@@ -1192,3 +1203,5 @@ mod t2652;
 mod t2216;
 #[cfg(test)]
 mod t4199;
+#[cfg(test)]
+mod t4632;

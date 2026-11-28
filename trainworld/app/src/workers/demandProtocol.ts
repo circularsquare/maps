@@ -56,6 +56,9 @@ export interface DemandNetwork {
   /** cars per train, per line */
   cars: Float32Array;
   fare: { base: number; perKm: number; nodes?: [number, number][]; scales?: Record<string, number>; byCity?: boolean; cityScales?: Record<string, number>; hsr?: number; ferry?: number; ferrySmall?: number; ferryLarge?: number; bus?: number; brt?: number; transfer?: number; lines?: Record<string, number>; zones?: FareArea[] };
+  /** T-4632: a sandbox's border table (game/borderTable.ts `bordersJson`), which every market part is composed with;
+   * absent where it is empty */
+  borders?: string;
   /** T-3740 (`DemandApi.set_fare_zones`): each station's fare zone code (game/fareZones.ts, the fare area's id), 0
    * for none; absent where none has one */
   fz?: Uint32Array;
@@ -197,7 +200,10 @@ export type ToDemand =
    * view's pack, opened ahead of the opens waiting and on its own. A pack's `level` (T-1223, `lod::COARSE` 1;
    * fine when absent): a solving worker holding the zone at another level opens it again at this one
    * (once the solve in hand ends, if it covers the zone); the aux worker opens every zone fine */
-  | { kind: "open"; packs: { id: CityId; header: string; bin: ArrayBuffer; level?: number }[]; intercity?: MarketPack[]; rows?: MarketRows; drives?: Uint8Array; corridors?: Uint8Array; bare?: boolean; first?: boolean }
+  | { kind: "open"; packs: { id: CityId; header: string; bin: ArrayBuffer; level?: number }[]; intercity?: MarketPack[]; rows?: MarketRows; drives?: Uint8Array; corridors?: Uint8Array; bare?: boolean; first?: boolean;
+      /** T-4632: with `rows`, the border table the solves will have (`DemandNetwork.borders`), so the worker's first
+       * composition is made with it */
+      borders?: string }
   /** T-301: close city packs and zones' market packs (`markets`) no longer needed, freeing their
    * WASM memory for the next pack; `bare`: the aux worker's bare copies. A pack the solve in hand
    * covers closes when that solve ends, unless an `open` of it comes first. Answered by `closed`. */

@@ -354,6 +354,9 @@ impl IntercityApi {
             let row: Vec<_> = m.zone_row(z).into_iter().map(|(b, trips)| (b as u32, at(z, b), at(b, z), trips, zones.at(m.zones[b].gid as usize))).collect();
             let far: Vec<_> = closed.iter().map(|&p| (p, m.zone_place_eachway(&m.zones[z], p))).filter(|(_, t)| *t > 0.).collect();
             let known = row.iter().map(|r| r.3).sum::<f64>() + far.iter().map(|f| f.1).sum::<f64>();
+            // (T-4632: its trips with places that have no zone stay the rule's across a border `Borders` moves)
+            let shift = m.known_shift(z, &closed);
+            let known = if shift != 0. { known + shift } else { known };
             away_z.insert(z, (m.zones[z].dep - known).max(0.));
             rows.insert(z, (row, far));
         }

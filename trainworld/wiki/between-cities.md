@@ -8,7 +8,7 @@ Longer trips, from one city to another, start the same way as every trip: someon
 
 **Resort towns in Japan.** Hot spring and mountain towns like Hakone, Atami and Kusatsu draw far more trips than their few people would. For a list of Japanese resort towns the game takes the visitors a year from their prefecture's tourism count, and each visitor a day counts as {{pipeline/market_tourism.json:beta|0}} more people there when long trips pick where to go. The visitors are spread over the town's hotels and shops. Again nobody travels more: Tokyo sends as many long trips as before, and more of them end in Hakone and Izu.
 
-Crossing a border cuts the trips. Between two countries outside the open-border area (the EU, the UK and a few more) a trip keeps {{pipeline/longhaul.json:border}} of its chance at the US income level, and less for a poorer origin. Inside the open-border area it keeps half.
+Crossing a border cuts the trips. Between two countries outside the open-border area (the EU, the UK and a few more) a trip keeps {{pipeline/longhaul.json:border}} of its chance at the US income level, and less for a poorer origin. Inside the open-border area it keeps half. A border closed to crossings, like the one between the two Koreas or between India and Pakistan, has no long trips across it at all.
 
 Places closer than {{sim/src/demand/intercity.rs:NEAR_KM|0}} km pair up zone by zone. Farther ones pair as whole places, spread over their zones.
 

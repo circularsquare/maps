@@ -1965,7 +1965,7 @@ pub(crate) fn real_world(root: &str, ids: Option<&[&str]>) -> String {
         .filter(|id| ids.map_or(true, |l| l.contains(id)))
         .filter_map(|id| std::fs::read_to_string(format!("{root}/data/packs/{id}.market.json")).ok())
         .collect();
-    let world = serde_json::json!({"frame": m["frame"], "rule": m["rule"], "places": m["places"].as_array().unwrap().len(), "rows": rows});
+    let world = serde_json::json!({"frame": m["frame"], "rule": m["rule"], "places": m["places"].as_array().unwrap().len(), "rows": rows, "closed": closed_borders(m)});
     format!("{{\"world\":{},\"zones\":[{}]}}", world, packs.join(","))
 }
 /// T-718: the regional layer shares a trip's riders over station pairs at the local layers' scale
@@ -2240,7 +2240,7 @@ fn t1204_signature() {
     let by_id: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(format!("{root}/app/src/game/market-rows.json")).unwrap()).unwrap();
     let m = &reg["market"];
     let rows: Vec<serde_json::Value> = reg["cities"].as_array().unwrap().iter().filter_map(|c| by_id.get(c["id"].as_str()?).cloned()).collect();
-    let world = serde_json::json!({"frame": m["frame"], "rule": m["rule"], "places": m["places"].as_array().unwrap().len(), "rows": rows}).to_string();
+    let world = serde_json::json!({"frame": m["frame"], "rule": m["rule"], "places": m["places"].as_array().unwrap().len(), "rows": rows, "closed": closed_borders(m)}).to_string();
     let packs: Vec<String> = ids.iter().map(|id| std::fs::read_to_string(format!("{root}/data/packs/{id}.market.json")).unwrap()).collect();
     let mut h = MarketPacks::new(&world).unwrap();
     let heap0 = alloc::current();

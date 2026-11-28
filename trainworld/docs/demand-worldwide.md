@@ -1191,7 +1191,8 @@ notes/T-420.md has the tables.
   onset 25-50 km, max(d, 25)^-2.37, fading out over 300-700 km) and a long-haul tail (0.00473, from
   300-700 km, d^-0.70, toward dense places), both scaled by GDP per head^0.7, a poorer destination damped by its income over
   the origin's, a border factor 0.26 x origin income^1.5, except 0.5 between two countries of the
-  open-border area (the EU 27, Norway, Iceland, Switzerland, Liechtenstein and the UK; T-809).
+  open-border area (the EU 27, Norway, Iceland, Switzerland, Liechtenstein and the UK; T-809) and 0 across
+  a border closed to crossings (those whose commute factor below is 0; T-4634).
   From the world rebuild after 2026-11-11 (T-3240, regional.md 5.1 "The long-trip pull"), a
   destination's attraction is also times its pull, exp(0.6 x its Natural Earth rank above what its
   people predict, at most 3), faded in over 300-700 km (the tail's window), 0.25 for trips from abroad,

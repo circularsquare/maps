@@ -707,7 +707,7 @@ packs change; `--tiers` re-cuts in seconds.
 Every rule above is per country: the unit (US county, Canadian census division, NUTS-3), the data
 adapters, the border factors. The joint commute gravity spans countries: a pair across the US-Canada border takes the national border factor, and
 the market's longer trips across any border T-376's factor (0.26 times the origin's income factor
-to the power 1.5). A world with separate clusters of zones (the Northeast, Toronto, London, Tokyo)
+to the power 1.5; 0 across a border closed to crossings, T-4634, regional.md 5.1). A world with separate clusters of zones (the Northeast, Toronto, London, Tokyo)
 needs nothing special: the commute gravity has no pairs between them, the market's longer trips
 between them are place to place, and clusters merge only through track (T-362 decision 6).
 

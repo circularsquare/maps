@@ -7,7 +7,8 @@
 // checks/t1148-market-rule.mjs holds it to the sim's figures on a few thousand pairs.
 
 import { signal } from "@preact/signals";
-import { CITIES, REGISTRY, widenBox, zoneBox, ZONE_REACH_M } from "./cities";
+import { CITIES, CLOSED_BORDERS, REGISTRY, widenBox, zoneBox, ZONE_REACH_M } from "./cities";
+import { borderRatios } from "./borderTable";
 import { dataUrl } from "./dataBase";
 import { carUsdPerKm, curveWeight, fareWeight, incomeGroups } from "./income";
 import { AVERAGE_DAY, BACK_DAY, OUT_DAY } from "./days";
@@ -386,10 +387,25 @@ const tail = (d: number) => {
   return on === 0 || RULE.Rt === 0 ? 0 : on / Math.max(d, RULE.D1_km) ** RULE.G;
 };
 const income = (r: MarketRow) => Math.min(r.inc, 1);
-function border(p: MarketRow, q: MarketRow): number {
+/** The rule's border factor from place p to place q (intercity.rs `border_factor`). */
+function ruleBorder(p: MarketRow, q: MarketRow): number {
   const general = RULE.border * income(p) ** RULE.border_eps;
   if (p.country === q.country) return 1;
   return OPEN_AREA.has(p.country) && OPEN_AREA.has(q.country) ? Math.max(OPEN_AREA_BORDER, general) : general;
+}
+const CLOSED = new Set(CLOSED_BORDERS);
+/** T-4632, T-4634: what the long trips' border factor between two countries is multiplied by (intercity.rs `Borders`):
+ * a sandbox's ratio where it has one, else 0 across a closed border, else 1. */
+function borderX(a: string, b: string): number {
+  if (a === b) return 1;
+  const key = a < b ? `${a}|${b}` : `${b}|${a}`;
+  const r = borderRatios.value[key];
+  return r ? r[0] : CLOSED.has(key) ? 0 : 1;
+}
+/** The border factor from place p to place q: the rule's times `borderX`, held at 1. */
+function border(p: MarketRow, q: MarketRow): number {
+  const b = ruleBorder(p, q), x = borderX(p.country, q.country);
+  return x === 1 ? b : Math.min(1, b * x);
 }
 /** T-3240: q's pull on trips from p at `d` km, plus T-3254's unfaded local pull (intercity.rs
  * `PairRule::pull`, `pull_near`, `Market::pull_w`). */
@@ -405,12 +421,21 @@ function pullOf(p: MarketRow, q: MarketRow, d: number): number {
   const [p0, p1] = RULE.pull_phase_km ?? [50, 150];
   return 1 + (full > 0 ? full : 0) * Math.min(1, Math.max(0, (d - p0) / (p1 - p0))) + near;
 }
-/** Trips a day from place p to q's attraction at `d` km (`Market::directed`). */
-function directed(p: MarketRow, q: MarketRow, d: number): number {
+/** Trips a day from place p to q's attraction at `d` km (`Market::directed`), at border factor `b`. */
+function directed(p: MarketRow, q: MarketRow, d: number, b = border(p, q)): number {
   const rel = income(p) > 0 ? Math.min(income(q) / income(p), 1) ** RULE.eps_t : 1;
   const gr = p.g > 0 ? p.g * ground(d) * q.a : 0;
   const tl = p.t > 0 ? p.t * tail(d) * q.ta * rel : 0;
-  return border(p, q) * pullOf(p, q, d) * (gr + tl);
+  return b * pullOf(p, q, d) * (gr + tl);
+}
+/** T-4632: what a near pair's trips from the rows (made with the rule's border factor) are multiplied by: both ways at
+ * the centres, with the factor now against the rule's (`Market::near_scale`). */
+function nearScale(p: MarketRow, q: MarketRow, km: number): number {
+  const at = (d: number) => [directed(p, q, d) + directed(q, p, d), directed(p, q, d, ruleBorder(p, q)) + directed(q, p, d, ruleBorder(q, p))];
+  let [now, was] = at(km);
+  // (centres nearer than the ground's onset: the curve is common to both ways, so judged where it is on)
+  if (!(was > 0)) [now, was] = at(Math.max(km, RULE.onset_km[1]));
+  return was > 0 ? now / was : 1;
 }
 /** Two places' longer trips a weekday each way: near ones from the rows, far ones by the rule at
  * their centres (`place_eachway`). */
@@ -418,7 +443,10 @@ export function placeTrips(a: number, b: number): number {
   const p = marketRow(a), q = marketRow(b);
   if (!p || !q || a === b) return 0;
   const km = placeKm(p, q);
-  if (km < RULE.near_km) return (p.near.find((x) => x[0] === b) ?? q.near.find((x) => x[0] === a))?.[1] ?? 0;
+  if (km < RULE.near_km) {
+    const t = (p.near.find((x) => x[0] === b) ?? q.near.find((x) => x[0] === a))?.[1] ?? 0;
+    return t > 0 && borderX(p.country, q.country) !== 1 ? t * nearScale(p, q, km) : t;
+  }
   return 0.5 * (directed(p, q, km) + directed(q, p, km));
 }
 

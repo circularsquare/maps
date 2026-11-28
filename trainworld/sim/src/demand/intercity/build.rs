@@ -13,6 +13,8 @@ pub(super) struct Built {
     pub(super) legacy_commutes: Vec<(u32, u32, f32)>,
     pub(super) drives: Rc<Drives>,
     pub(super) attractions: Vec<[f64; 3]>,
+    /// T-4632, T-4634: the world's closed borders and a sandbox's table
+    pub(super) borders: BorderIn,
 }
 pub(super) fn single_pack(pack: LegacyPack) -> Result<Built, String> {
     let zm = pack.zone_m;
@@ -62,7 +64,7 @@ pub(super) fn single_pack(pack: LegacyPack) -> Result<Built, String> {
     // the commutes name pack sites: keep each site's place and place-local index for them
     let site_at = at;
     let zones = zones.into_iter().map(|z| Rc::new(ZoneIn::from(z))).collect();
-    let mut built = Built { zones, rule: Rule::closed(pack.trip_rate), out: pack.frame.clone(), places: markets, rows: None, world: false, closed: true, legacy_commutes: vec![], drives: Rc::default(), attractions: vec![] };
+    let mut built = Built { zones, rule: Rule::closed(pack.trip_rate), out: pack.frame.clone(), places: markets, rows: None, world: false, closed: true, legacy_commutes: vec![], drives: Rc::default(), attractions: vec![], borders: BorderIn::default() };
     built.legacy_commutes = legacy_commutes
         .into_iter()
         .map(|(h, w, n)| {
@@ -79,7 +81,8 @@ pub(super) fn compose(c: ComposeIn) -> Result<Built, String> {
         return Err("invalid market rule".into());
     }
     make_frame(&c.world.frame)?;
-    Ok(Built { zones: c.zones.into_iter().map(Rc::new).collect(), rule: c.world.rule, out: Some(c.world.frame), places: c.world.places, rows: c.world.rows, world: true, closed: false, legacy_commutes: vec![], drives: Rc::default(), attractions: c.world.attractions })
+    let borders = BorderIn { closed: BorderIn::closed_of(&c.world.closed)?, table: BTreeMap::new() };
+    Ok(Built { zones: c.zones.into_iter().map(Rc::new).collect(), rule: c.world.rule, out: Some(c.world.frame), places: c.world.places, rows: c.world.rows, world: true, closed: false, legacy_commutes: vec![], drives: Rc::default(), attractions: c.world.attractions, borders })
 }
 
 pub(super) fn build(b: Built) -> Result<Market, String> {
@@ -90,7 +93,7 @@ pub(super) fn build(b: Built) -> Result<Market, String> {
 /// `reuse`: the corridors' figures of an earlier composition of the same world with rows; else `file`'s
 /// (T-4199: the market's corridor file) where its samples agree.
 pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Corridors>>, file: Option<&CorridorFile>) -> Result<Market, String> {
-    let Built { mut zones, rule, out, places: np, rows, world, closed, legacy_commutes, drives, attractions } = b;
+    let Built { mut zones, rule, out, places: np, rows, world, closed, legacy_commutes, drives, attractions, borders: border_in } = b;
     let out_frame = match &out {
         Some(f) => Some(make_frame(f)?),
         None => None,
@@ -451,6 +454,15 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
             }
         }
     }
+    // (every place's country known from here)
+    let borders = Borders::of(&countries, &border_in);
+    if borders.any_local() {
+        for (p, list) in commute_rows.iter_mut().enumerate() {
+            for e in list.iter_mut().filter(|e| (e.0 as usize) < np) {
+                e.1 *= borders.local(places[p].country, places[e.0 as usize].country);
+            }
+        }
+    }
     for pl in places.iter_mut() {
         if pl.has {
             if let Some(o) = &out_frame {
@@ -471,7 +483,7 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
     }
     rules.out.reserve_exact(rules.open.len() * rules.open.len());
     for &i in &rules.open {
-        rules.out.extend(rules.open.iter().map(|&j| pair_rule(&places, &countries, &rule, ground, &mp, &drives, i, j)));
+        rules.out.extend(rules.open.iter().map(|&j| pair_rule(&places, &countries, &rule, &borders, ground, &mp, &drives, i, j)));
     }
     let grouped = places.iter().any(|p| p.groups().iter().any(|g| g.1 != 1.));
     site_land.sort_unstable();
@@ -491,7 +503,9 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
         rules,
         mp,
         drives,
+        borders,
         near,
+        near_was: HashMap::new(),
         zones: mz,
         n_gid,
         gid_place,
@@ -510,6 +524,9 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
     };
     for (c, z) in m.zones.iter().enumerate() {
         m.comp_of_gid[z.gid as usize] = c as u32;
+    }
+    if from_rows {
+        m.scale_near();
     }
     // ---- near totals added up from the zones (no rows: the pipeline, a closed world)
     if !from_rows {
@@ -560,7 +577,7 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
                 }
                 let wg = m.places[wp].off + w;
                 if m.zones[first + h].gid != wg {
-                    *by_pair.entry(((first + h) as u32, wg)).or_default() += n as f64;
+                    *by_pair.entry(((first + h) as u32, wg)).or_default() += n as f64 * m.borders.local(m.places[zin.place].country, m.places[wp].country);
                 }
             }
         }
@@ -581,9 +598,10 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
             }
             let ag = m.places[ap].off + a;
             if m.zones[first + h].gid != ag {
+                let x = m.borders.local(m.places[zin.place].country, m.places[ap].country);
                 let e = by_kind.entry(((first + h) as u32, ag, k)).or_default();
-                e.0 += n as f64;
-                e.1 += (n * w) as f64;
+                e.0 += n as f64 * x;
+                e.1 += (n * w) as f64 * x;
             }
         }
     }
@@ -670,6 +688,8 @@ pub struct MarketPacks {
     pub(super) drives: Rc<Drives>,
     /// T-4199: the market's corridor file, and the keys it is checked against
     pub(super) held: FileHeld,
+    /// T-4632, T-4634: the world's closed borders, and the table `set_borders` gave
+    pub(super) borders: BorderIn,
 }
 #[wasm_bindgen]
 impl MarketPacks {
@@ -682,7 +702,8 @@ impl MarketPacks {
             return Err("invalid market rule".into());
         }
         make_frame(&world.frame)?;
-        Ok(MarketPacks { world, zones: BTreeMap::new(), corridors: RefCell::new(None), drives: Rc::default(), held: FileHeld { world: key, ..FileHeld::default() } })
+        let borders = BorderIn { closed: BorderIn::closed_of(&world.closed)?, table: BTreeMap::new() };
+        Ok(MarketPacks { world, zones: BTreeMap::new(), corridors: RefCell::new(None), drives: Rc::default(), held: FileHeld { world: key, ..FileHeld::default() }, borders })
     }
     /// T-279: the routed drives between places (`market-drives.bin`, pipeline/market_drives.py),
     /// for the compositions after; the pairs placed. Without them every drive is the rule's.
@@ -716,13 +737,31 @@ impl MarketPacks {
     pub fn forget_corridors(&self) {
         *self.corridors.borrow_mut() = None;
     }
+    /// T-4632: a sandbox's border table for the compositions after, `{"A|B": [k, kc]}` (game/borderTable.ts, codes in
+    /// order): `k` multiplies the pair's long trips' border factor (held at 1), `kc` its commutes and everyday outings
+    /// across a zone line; "{}" for none. Another table drops the corridors kept; while one is set the corridor file is
+    /// not read (`FILE_BORDERS`: it holds the world's figures without one).
+    pub fn set_borders(&mut self, json: &str) -> Result<(), String> {
+        let table = BorderIn::table_of(json)?;
+        if table != self.borders.table {
+            self.borders.table = table;
+            self.forget_corridors();
+        }
+        Ok(())
+    }
     /// The market of every pack held, with no network yet.
     pub fn market(&self) -> Result<IntercityApi, String> {
         let w = self.world.clone();
         let rows = w.rows.is_some();
-        let b = Built { zones: self.zones.values().cloned().collect(), rule: w.rule, out: Some(w.frame), places: w.places, rows: w.rows, world: true, closed: false, legacy_commutes: vec![], drives: self.drives.clone(), attractions: w.attractions };
+        let b = Built { zones: self.zones.values().cloned().collect(), rule: w.rule, out: Some(w.frame), places: w.places, rows: w.rows, world: true, closed: false, legacy_commutes: vec![], drives: self.drives.clone(), attractions: w.attractions, borders: self.borders.clone() };
         let reuse = self.corridors.borrow().clone();
-        let file = if reuse.is_none() && rows { self.held.usable(true) } else { None };
+        let tabled = !self.borders.table.is_empty();
+        if tabled {
+            self.held.state.set(FILE_BORDERS);
+        } else if self.held.state.get() == FILE_BORDERS {
+            self.held.state.set(FILE_NONE);
+        }
+        let file = if reuse.is_none() && rows && !tabled { self.held.usable(true) } else { None };
         let m = build_for(b, None, reuse, file.as_deref())?;
         if file.is_some() {
             if m.cw.book.is_some() {
@@ -751,6 +790,13 @@ pub(super) fn parse_built(header: &str) -> Result<Built, String> {
     } else {
         compose(serde_json::from_value(v).map_err(|e| e.to_string())?)
     }
+}
+/// T-4634: the world's `closed` from the registry's `market`: `national`'s zeros, in order (game/cities.ts
+/// `CLOSED_BORDERS`, for the native tools that make a world as the page does).
+pub fn closed_borders(market: &serde_json::Value) -> Vec<String> {
+    let mut v: Vec<String> = market["national"]["pairs"].as_object().map_or(vec![], |p| p.iter().filter(|(_, f)| f.as_f64() == Some(0.)).map(|(k, _)| k.clone()).collect());
+    v.sort();
+    v
 }
 /// T-377: the registry rows of every place a composition holds (the world given without rows):
 /// what `bin/market_pack.rs` writes into the registry.

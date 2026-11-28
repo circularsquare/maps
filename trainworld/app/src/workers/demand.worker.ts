@@ -60,6 +60,9 @@ let marketRows: MarketRows | null = null;
 /** T-279: the routed drives that came with them, and (T-4199) the corridor file */
 let marketDrives: Uint8Array | null = null;
 let corridorFile: Uint8Array | null = null;
+/** T-4632: the border table `marketPacks` composes with (`DemandNetwork.borders`, "" for none), and the newest the page
+ * sent, which a `marketPacks` made later takes before its first composition */
+let bordersHeld = "", bordersWanted = "";
 let intercity: IntercityApi | null = null;
 /** T-409: the market's parts by `Cluster.marketKey`, one per cluster the market reaches, each on its
  * cluster's network alone (`IntercityApi.beside`). A part keeps the composition it was made from
@@ -1036,6 +1039,8 @@ function openPacks(packs: { id: CityId; header: string; bin: ArrayBuffer; level?
         console.warn("market drives:", err); // the rule's drives everywhere
       }
       if (corridorFile) marketPacks.set_corridors(corridorFile);
+      if (bordersWanted) marketPacks.set_borders(bordersWanted);
+      bordersHeld = bordersWanted;
       marketRows = marketDrives = corridorFile = null;
     }
     const have = new Set(marketPacks.places());
@@ -1184,19 +1189,24 @@ const closeLater = { ids: new Set<CityId>(), markets: new Set<CityId>() };
 function recompose() {
   const old = intercity;
   marketZones = null;
-  const key = marketPacks?.places().join(",") ?? "";
+  // (T-4632: a part composed under another border table is another market)
+  const places = marketPacks?.places().join(",") ?? "";
+  const key = places && (bordersHeld ? `${places}|${bordersHeld}` : places);
   if (old && ![...marketParts.values()].includes(old)) { intercity = null; forget([old]); }
   const same = key ? [...marketParts.values()].find((p) => composedOf.get(p) === key) : undefined;
   intercity = same ?? (key ? marketPacks!.market() : null);
   if (intercity && !same) composedOf.set(intercity, key);
   // T-4199: a corridor file that was given and not used: the corridors were worked out here, slower
   const cs = marketPacks?.corridors_state() ?? 0;
-  if (cs > 1 && !corridorsWarned) {
+  // (T-4632: not while a border table is set, `FILE_BORDERS`: the file is the world's without one)
+  if (cs > 1 && cs !== FILE_BORDERS && !corridorsWarned) {
     corridorsWarned = true;
     console.warn(`market corridor file not used (${["", "", "other rows or drives", "another sim build", "unreadable", "samples differ"][cs]}): tools/corridor_file.mjs makes it again`); // i18n-ignore
   }
 }
 let corridorsWarned = false;
+/** sim corridor_file.rs `FILE_BORDERS` */
+const FILE_BORDERS = 6;
 /** T-1198: the market packs (places, in order) each composition and its parts were made of */
 const composedOf = new WeakMap<IntercityApi, string>();
 
@@ -1299,7 +1309,7 @@ function openQueued(epoch: number): Promise<void> {
     if (!started || dead) return;
     try {
       const t0 = performance.now();
-      for (const m of batch) if (m.rows && !marketPacks) [marketRows, marketDrives, corridorFile] = [m.rows, m.drives ?? null, m.corridors ?? null];
+      for (const m of batch) if (m.rows && !marketPacks) [marketRows, marketDrives, corridorFile, bordersWanted] = [m.rows, m.drives ?? null, m.corridors ?? null, m.borders ?? bordersWanted];
       const packs = batch.flatMap((m) => m.packs), market = batch.flatMap((m) => m.intercity ?? []);
       const rejected: OpenRejected[] = [];
       const cityInfo = openPacks(packs, market, isBare, rejected);
@@ -1392,6 +1402,7 @@ onmessage = (e: MessageEvent<ToDemand>) => {
     if (pending?.aside) sendMessage({ kind: "asideDone", version: pending.version, gen: pending.aside.gen, plan: { fresh: [], clusters: [], periods: [], ms: null, planMs: 0 }, ms: 0, stale: true });
     // (a `freshParts` not yet taken up carries over to the solve that supersedes it)
     pending = pending?.freshParts && !job.freshParts ? { ...job, freshParts: true } : job;
+    if (!msg.aside) bordersWanted = msg.net.borders ?? "";
     wake?.();
     if (msg.only) startRough();
     else void opening.then(() => { if (started && !busy) run(); });
@@ -2785,7 +2796,16 @@ async function run() {
       // open now, as the replacement did, so all hold the same market and corridor table
       // (T-1205: not in a worker started since, whose one composition is already from every pack open:
       // a second, fresh corridors and all, left a replacement's memory about 30% above its need)
-      if (job.freshParts && marketPacks && solvedOnce && !only) {
+      // T-4632: another border table: every market part made afresh under it, whatever the worker solved before. Read
+      // from the job's network, so a job superseded or a rough one in between cannot lose it.
+      const borders = job.net.borders ?? "";
+      const newBorders = !!marketPacks && !only && borders !== bordersHeld;
+      if (newBorders) {
+        marketPacks!.set_borders(borders || "{}");
+        bordersHeld = borders;
+        job = { ...job, freshParts: true };
+      }
+      if (job.freshParts && marketPacks && (solvedOnce || newBorders) && !only) {
         const old = [...new Set([...marketParts.values(), ...(intercity ? [intercity] : [])])];
         marketParts.clear();
         intercity = null;

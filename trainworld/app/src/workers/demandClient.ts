@@ -121,6 +121,7 @@ import { demandTestSnapshot } from "./demandTest";
 import type { NetworkSnapshot } from "./protocol";
 import { dataUrl } from "../game/dataBase";
 import { fetchMarketDrives } from "../game/marketRule";
+import { borderRatios, bordersJson } from "../game/borderTable";
 import { lineFareMul, ownLineFare, type FareArea, type Fares } from "../game/fareCurve";
 import { takesMarketless } from "../game/fareInEffect";
 import { localStep } from "./demandSteps";
@@ -365,6 +366,8 @@ interface Service {
   /** T-2410: stations no line stops at, left out of `stations`: their positions only reach zones
    * (opened ahead of a line on them); never in the key */
   alone?: [number, number][];
+  /** T-4632: the border table (`DemandNetwork.borders`), in the key, so a change solves again as a fare change does */
+  borders?: string;
 }
 
 /** A network's stations as lon, lat pairs, the zones whose boxes they come near (T-404), and the
@@ -846,6 +849,7 @@ function serviceFromSnapshot(s: NetworkSnapshot): Service {
   const alone = s.stations.filter((st) => !used.has(String(st.id))).map((st): [number, number] => [st.x, st.y]);
   const passages = (s.passages ?? []).filter(([a, b]) => used.has(String(a)) && used.has(String(b)));
   const apart = (s.apart ?? []).filter(([a, b]) => used.has(String(a)) && used.has(String(b)));
+  const borders = bordersJson();
   return {
     frame: s.frame ?? LEGACY_FRAME,
     fare: s.fare ?? { base: 2, perKm: 0 }, // legacy fixed 6 perceived minutes
@@ -854,6 +858,7 @@ function serviceFromSnapshot(s: NetworkSnapshot): Service {
     ...(passages.length ? { passages: passages.map(([a, b]) => [String(a), String(b)] as [string, string]) } : {}),
     ...(apart.length ? { apart: apart.map(([a, b]) => [String(a), String(b)] as [string, string]) } : {}),
     ...(alone.length ? { alone } : {}),
+    ...(borders ? { borders } : {}),
   };
 }
 
@@ -913,6 +918,7 @@ function packService(svc: Service): { net: DemandNetwork; layout: Solve["layout"
     tph: new Float32Array(lines.flatMap((l) => l.tph)),
     cars: new Float32Array(lines.map((l) => l.cars)),
     fare: svc.fare,
+    ...(svc.borders ? { borders: svc.borders } : {}),
     hopKm: new Float32Array(2 * nStops),
     span: lines.some((l) => l.span) ? new Float32Array(PERIODS.length * 2 * nStops).fill(1) : new Float32Array(0),
     // T-4514: the shared stretches' gaps, only where one is past 1
@@ -1281,6 +1287,16 @@ class DemandClient {
     effect(() => { tool.value; this.prefetchViewed(); });
     // T-1373: a superholiday's rush days near or gone redo the shown views with them or without
     effect(() => { rushRun.value; this.refreshDays(); });
+    // T-4632: a new border table solves the network in hand again (the table is in the service); a game loading
+    // instead reads it with its first network
+    let borders = bordersJson();
+    effect(() => {
+      const now = bordersJson(borderRatios.value);
+      if (now === borders) return;
+      borders = now;
+      const s = this.lastSnap;
+      if (s) queueMicrotask(() => { if (!gameLoadArmed()) this.submitNetwork(s); });
+    });
     // T-1904: the day shown and the zones with bubbles, for the sums a solve sends unasked
     effect(() => {
       const v = this.viewMsg();
@@ -2211,7 +2227,7 @@ class DemandClient {
       const ms = open.intercity?.map((m) => ({ id: m.id, pack: own(m.bytes) })), r = rows && own(rows);
       const dr = r?.byteLength && this.drives ? this.drives.slice() : undefined;
       const cf = r?.byteLength && this.corridorFile ? this.corridorFile.slice() : undefined;
-      const msg: ToDemand = { kind: "open", packs: pack ? [pack] : [], ...(ms ? { intercity: ms } : {}), ...(r?.byteLength ? { rows: r } : {}), ...(dr ? { drives: dr } : {}), ...(cf ? { corridors: cf } : {}) };
+      const msg: ToDemand = { kind: "open", packs: pack ? [pack] : [], ...(ms ? { intercity: ms } : {}), ...(r?.byteLength ? { rows: r, borders: bordersJson() } : {}), ...(dr ? { drives: dr } : {}), ...(cf ? { corridors: cf } : {}) };
       const transfer: Transferable[] = pack ? [pack.bin] : [];
       for (const m of ms ?? []) if (m.pack.byteLength) transfer.push(m.pack.buffer as ArrayBuffer);
       if (r?.byteLength) transfer.push(r.buffer as ArrayBuffer);
@@ -3589,7 +3605,7 @@ class DemandClient {
       r.left = new Set([...full.map((p) => p.id as string), ...mk.map((m) => marketItem(m.id)), ...bares.map((p) => p.id as string)]);
       const w = this.workers[i];
       const corridors = mk.length && this.corridorFile ? this.corridorFile.slice() : undefined;
-      if (full.length || mk.length) w.postMessage({ kind: "open", packs: full, ...(mk.length ? { intercity: mk, rows, ...(drives ? { drives } : {}), ...(corridors ? { corridors } : {}) } : {}) } satisfies ToDemand, [...full.map((p) => p.bin), ...mk.map((m) => m.pack.buffer as ArrayBuffer), ...(mk.length && rows ? [rows.buffer as ArrayBuffer] : []), ...(mk.length && drives ? [drives.buffer as ArrayBuffer] : []), ...(corridors ? [corridors.buffer as ArrayBuffer] : [])]);
+      if (full.length || mk.length) w.postMessage({ kind: "open", packs: full, ...(mk.length ? { intercity: mk, rows, borders: bordersJson(), ...(drives ? { drives } : {}), ...(corridors ? { corridors } : {}) } : {}) } satisfies ToDemand, [...full.map((p) => p.bin), ...mk.map((m) => m.pack.buffer as ArrayBuffer), ...(mk.length && rows ? [rows.buffer as ArrayBuffer] : []), ...(mk.length && drives ? [drives.buffer as ArrayBuffer] : []), ...(corridors ? [corridors.buffer as ArrayBuffer] : [])]);
       if (bares.length) w.postMessage({ kind: "open", packs: bares, bare: true } satisfies ToDemand, bares.map((p) => p.bin));
       if (!r.left.size) this.reopened(i);
     } catch (err) {
@@ -5349,8 +5365,11 @@ class DemandClient {
     return true;
   }
 
+  /** the last network from the clock worker, solved again when the border table changes (T-4632) */
+  private lastSnap: NetworkSnapshot | null = null;
   /** A network from the clock worker (T-025), or the test network. */
   submitNetwork(snap: NetworkSnapshot) {
+    this.lastSnap = snap;
     this.releaseView();
     let svc = serviceFromSnapshot(snap);
     const key = keyOf(svc);

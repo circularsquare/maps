@@ -230,7 +230,7 @@ impl Market {
         if si != u32::MAX && sj != u32::MAX {
             r.out[si as usize * r.open.len() + sj as usize]
         } else {
-            pair_rule(&self.places, &self.countries, &self.rule, self.ground, &self.mp, &self.drives, i, j)
+            pair_rule(&self.places, &self.countries, &self.rule, &self.borders, self.ground, &self.mp, &self.drives, i, j)
         }
     }
     /// T-2216 stage 2: zone `z`'s land (`Zone::land`), its place's landmass on its pack's main part.
@@ -395,12 +395,15 @@ impl Market {
     pub(super) fn zone_place_eachway(&self, z: &Zone, j: usize) -> f64 {
         let r = self.pr(z.place, j);
         if r.near {
-            let p = &self.places[z.place];
-            let share = 0.5 * (if p.g > 0. { z.g / p.g } else { 0. } + if p.a > 0. { z.a / p.a } else { 0. });
-            return self.place_eachway(z.place, j) * share;
+            return self.place_eachway(z.place, j) * self.place_share(z);
         }
         let (q, back) = (&self.places[j], self.pr(j, z.place));
         (self.directed_by(r.b, r.rel, r.pull, r.pull_near, z.g, z.t, q.a, q.ta, r.km) + self.directed_by(back.b, back.rel, back.pull, back.pull_near, q.g, q.t, z.a, z.ta, r.km)) * 0.5
+    }
+    /// Zone z's share of its place's departures and attraction (`zone_place_eachway`'s for a near place).
+    pub(super) fn place_share(&self, z: &Zone) -> f64 {
+        let p = &self.places[z.place];
+        0.5 * (if p.g > 0. { z.g / p.g } else { 0. } + if p.a > 0. { z.a / p.a } else { 0. })
     }
     /// The corridor of places i and j (either order): pairs a <= b numbered a then b.
     pub(super) fn corridor(&self, i: usize, j: usize) -> usize {
@@ -493,7 +496,8 @@ impl Market {
         (commute.into_iter().collect(), commuters)
     }
     /// Every corridor's longer trips (`Table`), with their sum a day both ways, each place's trips with
-    /// every place (its own pairs counted once) and the directed place pairs with trips.
+    /// every place (its own pairs counted once; T-4632: the rule's across a border `Borders` moves, so
+    /// `leaving_by` stays the rule's) and the directed place pairs with trips.
     pub(super) fn corridor_table(&self, prep: &TripPrep) -> (Table, f64, Vec<f64>, usize) {
         let np = self.places.len();
         // (corridor order is this loop's order, so the lists come sorted; sized for every pair of places
@@ -518,10 +522,13 @@ impl Market {
                     at[c / 64] |= 1 << (c % 64);
                     ct.push((2. * t) as f32);
                     daily += 2. * t;
-                    // a place's own pairs both start there
-                    to_places[i] += t;
-                    to_places[j] += t;
                     pairs += if i == j { 1 } else { 2 };
+                }
+                let known = if self.borders.moved(self.places[i].country, self.places[j].country) { prep.trip_rule(self, i, j) } else { t };
+                if known > 0. {
+                    // a place's own pairs both start there
+                    to_places[i] += known;
+                    to_places[j] += known;
                 }
             }
         }
