@@ -93,6 +93,13 @@ pub fn secs(moves: &[Move], r: usize, d: f64, hw: f64, ofs: f64, row: usize) -> 
     best.map_or(0.0, |b| b.1.clamp(-MAX_MOVE_S, MAX_MOVE_S))
 }
 
+/// T-4550: whether a save keeps the move and a load takes it (`LMV1`): the player's or one moved with another train, on a
+/// run, on a kind of day this build has, with a key within a day and finite seconds. A save writes only these, so the
+/// load never refuses what the game wrote.
+pub fn saveable(m: &Move) -> bool {
+    matches!(m.kind, MoveKind::Own | MoveKind::With) && m.run <= 1 && (m.row as usize) < super::params::DAY_ROWS && (0.0..=DAY).contains(&m.at) && m.secs.is_finite()
+}
+
 /// What a hash of a line's departures reads of its moves (nothing for none, so their keys stay as they were).
 pub fn words(moves: &[Move]) -> Vec<u64> {
     moves.iter().flat_map(|m| [m.at.to_bits(), (m.row as u64) << 48 | (m.run as u64) << 40 | (m.kind as u64) << 32 | m.secs.to_bits() as u64]).collect()

@@ -836,13 +836,10 @@ pub struct Service {
     /// Per line, trains running when an edit changed their profile: (run, departure, seconds
     /// their drawing is moved by), so each carries on from where it was (T-206). Pruned with eras.
     pub shifts: Vec<Vec<(u8, f64, f64)>>,
-    /// T-4544: per line, its moved departures (`moves`) as they run now, each clamped to its range (T-4547); empty for most.
-    /// Not saved yet.
+    /// T-4544: per line, its moved departures as they run now: the player's (`Network::line_moves`), each clamped to the room
+    /// its train has now (T-4547, `TrackWorld::clamp_moves`), so a train that has lost its room runs less, and runs the
+    /// stored seconds again when the room comes back. Empty for most.
     pub moves: Vec<Moves>,
-    /// T-4547: per line, the moves as the player made them (or a partner's): what an edit keeps and an undo gives back.
-    /// `moves` is this clamped to the room each train has now (`TrackWorld::clamp_moves`), so a train that has lost its
-    /// room runs less, and runs the stored seconds again when the room comes back.
-    pub stored: Vec<Moves>,
     /// T-4548: the pairs of trains `timing::retime` timed directly with each other, by the line whose train is timed against
     /// the other's; worked out with the variants and dropped with them (`Service::partners`).
     pub pairs: std::collections::HashMap<u32, Vec<Pair>>,
@@ -2207,25 +2204,8 @@ impl Service {
         self.moves.get(l).cloned().unwrap_or_default()
     }
 
-    /// T-4544: put a line's moves (replacing them), noting the line as changed so what reads its departures does so again.
-    pub fn set_moves(&mut self, l: usize, v: Vec<Move>) {
-        if self.moves.len() <= l {
-            self.moves.resize(l + 1, Moves::default());
-        }
-        if self.stored.len() <= l {
-            self.stored.resize(l + 1, Moves::default());
-        }
-        self.stored[l] = moves::sorted(v);
-        self.moves[l] = self.stored[l].clone();
-        self.note_changed(&[l as u32]);
-    }
-
-    /// T-4547: line `l`'s moves as the player made them (`stored`).
-    pub fn stored_of(&self, l: usize) -> Moves {
-        self.stored.get(l).cloned().unwrap_or_default()
-    }
-
-    /// T-4547: the moves line `l` runs, whatever it stores (`TrackWorld::clamp_moves`).
+    /// T-4547: the moves line `l` runs, whatever the network stores (`TrackWorld::clamp_moves`), noting the line as changed so
+    /// what reads its departures does so again.
     pub fn set_eff(&mut self, l: usize, v: Vec<Move>) {
         if self.moves.len() <= l {
             self.moves.resize(l + 1, Moves::default());
@@ -2260,7 +2240,7 @@ impl Service {
         }
         let Some(lat) = self.lattice(net, l) else { return held };
         let mut buf: Vec<Dep> = vec![];
-        for m in self.stored_of(l).iter().filter(|m| matches!(m.kind, MoveKind::Own | MoveKind::With)) {
+        for m in net.stored_moves(l).iter().filter(|m| matches!(m.kind, MoveKind::Own | MoveKind::With)) {
             if let Some((_, lev, _, _)) = move_dep(&lat, m, self.ref_day_row(l, m.row as usize), &mut buf) {
                 if (lev as usize) < SLOTS {
                     held[lev as usize] = true;
@@ -2307,7 +2287,7 @@ impl Service {
     /// T-4547: how many of line `l`'s own and partner moves match no departure now (they wait, kept and saved, and
     /// come back with their train).
     pub fn moves_waiting(&self, net: &Network, l: usize) -> usize {
-        let st = self.stored_of(l);
+        let st = net.stored_moves(l);
         let Some(lat) = self.lattice(net, l) else { return st.iter().filter(|m| matches!(m.kind, MoveKind::Own | MoveKind::With)).count() };
         let mut buf = vec![];
         st.iter().filter(|m| matches!(m.kind, MoveKind::Own | MoveKind::With) && move_dep(&lat, m, self.ref_day_row(l, m.row as usize), &mut buf).is_none()).count()

@@ -197,7 +197,7 @@ impl TrackWorld {
                 continue;
             };
             let key = moves::key_of(dep, lat.shift + lat.lead);
-            let list = lists.entry(l).or_insert_with(|| self.svc.stored_of(l as usize).to_vec());
+            let list = lists.entry(l).or_insert_with(|| self.net.stored_moves(l as usize).to_vec());
             let near = |m: &Move| m.run == run && moves::apart(m.at, key) < 0.5 * hw.max(1.0);
             let kind = if i > 0 && !list.iter().any(|m| near(m) && m.kind == MoveKind::Own) { MoveKind::With } else { MoveKind::Own };
             list.retain(|m| !near(m));
@@ -211,16 +211,23 @@ impl TrackWorld {
 }
 
 impl TrackWorld {
+    /// T-4550: put line `l`'s moved trains as the player made them (`Network::line_moves`, replacing them); they run as made
+    /// until the next `clamp_moves`.
+    pub fn set_moves(&mut self, l: usize, v: Vec<Move>) {
+        let v = self.net.set_stored_moves(l, v);
+        self.svc.set_eff(l, v.to_vec());
+    }
+
     /// T-4547: each line's stored moves clamped to the room its trains have now (`Range::raw_lo`, `raw_hi`; a train is always
     /// let stay unmoved), as they run (`Service::moves`). A move with no departure to take it, or on a line that runs no
     /// timetable, runs as stored. Run before `retime`, which reads what runs; a train's room depends on its neighbours'
     /// moves, so it goes round until they stop changing (three times at most, the next edit goes on from there).
     pub(super) fn clamp_moves(&mut self) {
-        if self.svc.stored.iter().all(|s| s.is_empty()) {
+        if self.net.line_moves.iter().all(|s| s.is_empty()) {
             return;
         }
-        for l in 0..self.svc.stored.len() {
-            let st = self.svc.stored_of(l);
+        for l in 0..self.net.line_moves.len() {
+            let st = self.net.stored_moves(l);
             if st.is_empty() {
                 continue;
             }

@@ -8,6 +8,7 @@ use super::geom::Pi;
 use super::net::{EdgeData, GroupLook, LineData, OuterGroup, Network, NodeData, StationData, Weekend, ALIGHT_ONLY, BOARD_ONLY, DAY_UNKNOWN};
 use super::params::*;
 use super::twin::Twin;
+use super::moves::{self, Move, MoveKind};
 use super::bus::keep::{KeepLink, KeptStop};
 
 /// TWT4 (T-104) is the oldest format read (TWT2 and TWT3 stopped loading, T-1146). A line carries
@@ -116,6 +117,11 @@ use super::bus::keep::{KeepLink, KeptStop};
 /// offset's f32 bits; without it none are held. The saved phases already include the offsets. A slot of at least
 /// `SLOTS` is a weekend one (`Network::line_offset_rest`, slot minus `SLOTS`) and has one more value, its held
 /// phase's f32 bits (`line_hold_rest`), which `LWP1` does not carry.
+/// A trailing `LMV1` block (T-4550, level 44, after `LOF1`) gives the trains the player moved off their pattern
+/// (`Network::line_moves`, waiting ones included) and the lines with auto-space on (`line_autospace`): count, then per
+/// move its line index, run, 0 (the player's) or 1 (moved with another train), kind of day (`WEEKDAYS`, `WEEKEND`), its
+/// key's f64 bits and its seconds' f32 bits (`moves::Move`); then count and the line indexes with auto-space on. Without
+/// it no train is moved. A move no build writes (`moves::saveable`) or a line past the save's refuses the save as damaged.
 /// A trailing `LBO1` block (T-4013, level 38) gives the lines with boarding-only or getting-off-only stops
 /// (`LineData::only`): count, then per line its index, its count and per stop its place in the line's stops and
 /// its kind (1 boarding only, 2 getting off only); without it every stop lets riders on and off.
@@ -131,13 +137,13 @@ const MAGIC_TWT6: &[u8; 4] = b"TWT6";
 
 /// T-1826: the trailing blocks this build reads, in the order they are written. A block it does not
 /// know stops the decoder, which then reports the bytes left over (`decode_read`).
-pub const BLOCKS: [&[u8; 4]; 46] = [b"LUI1", b"LNK1", b"LAU1", b"LHS1", b"LBS1", b"LBS2", b"LRT1", b"LGR1", b"LGL1", b"LOR1", b"LPH1", b"LSP1", b"LFR1", b"LFR2", b"LFR3", b"BLD1", b"LBD1", b"LBP1", b"LHO1", b"LMN1", b"LBH1", b"LOW1", b"LSL1", b"LPC1", b"LTW1", b"LPS1", b"LWE1", b"LOS1", b"LPD1", b"LHR1", b"LFZ1", b"LSN1", b"LFD1", b"LGN1", b"LRA1", b"LWP1", b"LFB1", b"LBR1", b"LBT1", b"LBQ1", b"LBO1", b"LBE1", b"LBK1", b"LAP1", b"LAF1", b"LOF1"];
+pub const BLOCKS: [&[u8; 4]; 47] = [b"LUI1", b"LNK1", b"LAU1", b"LHS1", b"LBS1", b"LBS2", b"LRT1", b"LGR1", b"LGL1", b"LOR1", b"LPH1", b"LSP1", b"LFR1", b"LFR2", b"LFR3", b"BLD1", b"LBD1", b"LBP1", b"LHO1", b"LMN1", b"LBH1", b"LOW1", b"LSL1", b"LPC1", b"LTW1", b"LPS1", b"LWE1", b"LOS1", b"LPD1", b"LHR1", b"LFZ1", b"LSN1", b"LFD1", b"LGN1", b"LRA1", b"LWP1", b"LFB1", b"LBR1", b"LBT1", b"LBQ1", b"LBO1", b"LBE1", b"LBK1", b"LAP1", b"LAF1", b"LOF1", b"LMV1"];
 /// T-1826: the save level this build writes into the game header (`level`) and reads up to. Raised
 /// with every new block, every new field inside a header field (a new top-level header field is seen
 /// as unknown on its own) and every new meaning of existing bytes, so an older build knows a newer
 /// save even when it has nothing left over, and refuses to open it (T-4014). Saves from before it have none, read
 /// as 0. The app keeps a copy (`SAVE_LEVEL`, app/src/workers/saveFile.ts; `the_app_knows_this_level`).
-pub const LEVEL: u32 = 43;
+pub const LEVEL: u32 = 44;
 /// T-3759: the last level from before stations could be unbound from their complex's name; a typed
 /// station there showed its own name, so loading one makes such a station unbound (the app's pass).
 pub const OLD_BOUND_NAMES: u32 = 26;
@@ -938,6 +944,28 @@ pub fn encode(net: &Network) -> Vec<u8> {
             if let Some(p) = p { w.u(p.to_bits() as u64); }
         }
     }
+    // T-4550: after LOF1, only where the player moved a train or turned auto-space on
+    let mut moved: Vec<(usize, Move)> = vec![];
+    for (i, &l) in lines.iter().enumerate() {
+        moved.extend(net.stored_moves(l as usize).iter().filter(|m| moves::saveable(m)).map(|&m| (i, m)));
+    }
+    let spaced: Vec<usize> = lines.iter().enumerate().filter(|&(_, &l)| net.autospace(l as usize)).map(|(i, _)| i).collect();
+    if !moved.is_empty() || !spaced.is_empty() {
+        w.0.extend_from_slice(b"LMV1");
+        w.u(moved.len() as u64);
+        for (i, m) in moved {
+            w.u(i as u64);
+            w.u(m.run as u64);
+            w.u((m.kind == MoveKind::With) as u64);
+            w.u(m.row as u64);
+            w.u(m.at.to_bits());
+            w.u(m.secs.to_bits() as u64);
+        }
+        w.u(spaced.len() as u64);
+        for i in spaced {
+            w.u(i as u64);
+        }
+    }
     w.0
 }
 
@@ -1722,12 +1750,46 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
             }
         }
     }
+    if r.0.get(r.1..r.1 + 4) == Some(b"LMV1") {
+        r.1 += 4;
+        read_lmv1(&mut r, &mut net, n_lines)?;
+    }
     for l in manual {
         fold_manual(&mut net, l);
     }
     bump_tram_dwell(&mut net);
     net.take_touch();
     Ok((net, bytes.len() - r.1 + unknown))
+}
+
+/// T-4550: an `LMV1` block (`encode`): the moved trains and the lines with auto-space on, refused as damaged where a move is
+/// none a build writes or a line is past the save's.
+fn read_lmv1(r: &mut R, net: &mut Network, n_lines: usize) -> Result<(), String> {
+    let mut by_line: Vec<Vec<Move>> = vec![vec![]; n_lines];
+    for _ in 0..r.u()? {
+        let (i, run, with, row) = (r.u()? as usize, r.u()?, r.u()?, r.u()?);
+        let at = f64::from_bits(r.u()?);
+        let secs = u32::try_from(r.u()?).map_err(|_| "LMV1: seconds past f32 bits")?;
+        let m = Move { run: run.min(2) as u8, at, secs: f32::from_bits(secs), kind: if with == 1 { MoveKind::With } else { MoveKind::Own }, row: row.min(DAY_ROWS as u64) as u8 };
+        if i >= n_lines || with > 1 || !moves::saveable(&m) {
+            return Err(format!("LMV1: a moved train no build writes ({i} {run} {with} {row} {at} {})", m.secs));
+        }
+        by_line[i].push(m);
+    }
+    for _ in 0..r.u()? {
+        let i = r.u()? as usize;
+        if i >= n_lines {
+            return Err(format!("LMV1: auto-space on line {i} of {n_lines}"));
+        }
+        if net.line_autospace.len() <= i {
+            net.line_autospace.resize(i + 1, false);
+        }
+        net.line_autospace[i] = true;
+    }
+    for (i, v) in by_line.into_iter().enumerate().filter(|(_, v)| !v.is_empty()) {
+        net.set_stored_moves(i, v);
+    }
+    Ok(())
 }
 
 /// T-3921: a tram line standing the old tram default (15 s dwell, 120 s turnaround) stands the
@@ -1980,7 +2042,67 @@ mod tests {
         for tag in &written {
             assert!(BLOCKS.iter().any(|b| &b[..] == tag.as_bytes()), "block {tag} is written but not in BLOCKS");
         }
-        assert_eq!((LEVEL, BLOCKS.len()), (43, 46), "a new block raises LEVEL: raise it, then update this pin");
+        assert_eq!((LEVEL, BLOCKS.len()), (44, 47), "a new block raises LEVEL: raise it, then update this pin");
+    }
+
+    /// T-4550 (level 44): the moved trains' block follows the held rows' (T-3742, level 43). A level 43 save loads whole at
+    /// its level and at this one, with no train moved; moves of both kinds and kinds of day and an auto-space flag come back
+    /// and write the same bytes; a block no build writes refuses the save as damaged.
+    #[test]
+    fn moved_trains_follow_held_rows_and_a_damaged_block_is_refused() {
+        let mut net = decode(&sample()).unwrap();
+        net.line_offset = vec![[None; SLOTS]];
+        net.line_offset[0][HIGH] = Some(30.0);
+        let held = encode(&net);
+        assert!(held.windows(4).any(|w| w == b"LOF1") && !held.windows(4).any(|w| w == b"LMV1"), "nothing moved: no block");
+        for level in [43, LEVEL] {
+            let (back, unread) = decode_read_at(&held, level).unwrap();
+            assert_eq!(unread, 0, "level {level}");
+            assert!(back.stored_moves(0).is_empty() && !back.autospace(0));
+            assert_eq!(encode(&back), held, "level {level}");
+        }
+        let moved = vec![
+            Move { run: 0, at: 7.5 * 3600.0, secs: 90.0, kind: MoveKind::Own, row: WEEKDAYS as u8 },
+            Move { run: 1, at: 3.25 * 3600.0, secs: -45.5, kind: MoveKind::With, row: WEEKEND as u8 },
+        ];
+        net.set_stored_moves(0, moved.clone());
+        net.line_autospace = vec![true];
+        let both = encode(&net);
+        assert_eq!(&both[..held.len()], &held[..], "LMV1 after LOF1");
+        let (back, unread) = decode_read(&both).unwrap();
+        assert_eq!(unread, 0);
+        assert_eq!(&*back.stored_moves(0), &*moves::sorted(moved));
+        assert!(back.autospace(0));
+        assert_eq!(encode(&back), both, "to the bit");
+
+        // one move and the flagged lines, after the held rows
+        let block = |i: u64, run: u64, with: u64, row: u64, at: f64, secs: u64, spaced: &[u64]| {
+            let mut w = W(held.clone());
+            w.0.extend_from_slice(b"LMV1");
+            for v in [1, i, run, with, row, at.to_bits(), secs, spaced.len() as u64] {
+                w.u(v);
+            }
+            spaced.iter().for_each(|&s| w.u(s));
+            w.0
+        };
+        let s = 90f32.to_bits() as u64;
+        assert!(decode(&block(0, 1, 1, 1, 3600.0, s, &[0])).is_ok());
+        assert!(decode(&block(0, 0, 0, 0, 86400.0, s, &[])).is_ok(), "a key a whole day round, as rem_euclid can give it");
+        for (what, bytes) in [
+            ("a line past the save's", block(1, 0, 0, 0, 3600.0, s, &[])),
+            ("a third run", block(0, 2, 0, 0, 3600.0, s, &[])),
+            ("a kind neither the player's nor moved with a train", block(0, 0, 2, 0, 3600.0, s, &[])),
+            ("a kind of day this build lacks", block(0, 0, 0, DAY_ROWS as u64, 3600.0, s, &[])),
+            ("a key past a day", block(0, 0, 0, 0, 86400.5, s, &[])),
+            ("a key before the day", block(0, 0, 0, 0, -1.0, s, &[])),
+            ("a key that is no number", block(0, 0, 0, 0, f64::NAN, s, &[])),
+            ("seconds that are no number", block(0, 0, 0, 0, 3600.0, f32::NAN.to_bits() as u64, &[])),
+            ("seconds past f32 bits", block(0, 0, 0, 0, 3600.0, 1 << 33, &[])),
+            ("auto-space on a line past the save's", block(0, 0, 0, 0, 3600.0, s, &[1])),
+            ("cut inside a move", block(0, 0, 0, 0, 3600.0, s, &[])[..held.len() + 8].to_vec()),
+        ] {
+            assert!(decode(&bytes).is_err(), "{what}");
+        }
     }
 
     /// T-4048 (level 41): the separated pairs' block follows the kept stops' (T-4080, level 40). A level 40 save

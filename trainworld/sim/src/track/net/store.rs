@@ -146,6 +146,8 @@ impl Network {
             line_offset: vec![],
             line_offset_rest: vec![],
             line_hold_rest: vec![],
+            line_moves: vec![],
+            line_autospace: vec![],
             placing_rest: false,
             phases_placed: false,
             period_slot: PERIOD_SLOT_3,

@@ -563,7 +563,10 @@ pub enum ChargeError {
 
 impl TrackWorld {
     pub fn new(net: Network) -> TrackWorld {
-        let mut w = TrackWorld { net, svc: Service::default(), undo: vec![], redo: vec![], restore_to: None, switching: None, settle_scope: None, settle_edited: vec![], settle_edited_rest: vec![], settle_reshare: vec![], settle_reshare_rest: vec![], off_history: false, svc_rest: None, weekend_as_saved: false, rebuild_all: false, pace_in: vec![], pace_in_rest: vec![], owed: None, owed_done: None };
+        // T-4550: a save's moved trains run from the start, as they did before it was saved (clamped at the first `retime`)
+        let mut svc = Service::default();
+        svc.moves = net.line_moves.clone();
+        let mut w = TrackWorld { net, svc, undo: vec![], redo: vec![], restore_to: None, switching: None, settle_scope: None, settle_edited: vec![], settle_edited_rest: vec![], settle_reshare: vec![], settle_reshare_rest: vec![], off_history: false, svc_rest: None, weekend_as_saved: false, rebuild_all: false, pace_in: vec![], pace_in_rest: vec![], owed: None, owed_done: None };
         w.reload();
         w
     }
@@ -2732,7 +2735,7 @@ impl TrackWorld {
                 let i = match out.iter().position(|o| o.0 == t) {
                     Some(i) => i,
                     None => {
-                        let st = self.svc.stored_of(l).to_vec();
+                        let st = self.net.stored_moves(l).to_vec();
                         if st.is_empty() {
                             continue;
                         }
@@ -2950,7 +2953,7 @@ impl TrackWorld {
                 let gone = data.is_none();
                 // T-4547: a line removed takes its moved trains with it, one turned round (its first and last stops swapped)
                 // keeps each in the other direction; the undo gives them back
-                let was_moves = self.svc.stored_of(id as usize);
+                let was_moves = self.net.stored_moves(id as usize);
                 let new_moves: Option<Vec<Move>> = if was_moves.is_empty() {
                     None
                 } else if gone {
@@ -2968,7 +2971,7 @@ impl TrackWorld {
                     back.push(Op::Nudge(held));
                 }
                 if let Some(list) = new_moves {
-                    self.svc.set_moves(id as usize, list);
+                    self.set_moves(id as usize, list);
                     back.push(Op::MoveTrain { line: id, moves: was_moves.to_vec() });
                 }
                 if back.len() == 1 { back.pop().unwrap() } else { Op::Batch(back) }
@@ -2982,7 +2985,7 @@ impl TrackWorld {
                 } else {
                     let mut back = vec![inv];
                     for (line, was, now) in shifted {
-                        self.svc.set_moves(line as usize, now);
+                        self.set_moves(line as usize, now);
                         back.push(Op::MoveTrain { line, moves: was });
                     }
                     Op::Batch(back)
@@ -2992,8 +2995,8 @@ impl TrackWorld {
                 if !self.net.line_ok(line) {
                     return Err(Issue::NoSuchLine { line });
                 }
-                let was = self.svc.stored_of(line as usize).to_vec();
-                self.svc.set_moves(line as usize, moves);
+                let was = self.net.stored_moves(line as usize).to_vec();
+                self.set_moves(line as usize, moves);
                 Op::MoveTrain { line, moves: was }
             }
             Op::Keep { id, data } => Op::Keep { id, data: n.set_keep(id, data)? },

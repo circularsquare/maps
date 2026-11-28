@@ -840,6 +840,14 @@ pub struct Network {
     /// through edits like the weekdays'; undone with `Op::Nudge`; saved in `LOF1` too.
     pub line_offset_rest: Vec<[Option<f32>; SLOTS]>,
     pub line_hold_rest: Vec<[f32; SLOTS]>,
+    /// T-4550: by line id, the trains the player moved off their pattern (`moves::Move`: their own and those moved with
+    /// another train, T-4545 and T-4548), sorted, waiting ones included: what an edit keeps and an undo gives back
+    /// (`Op::MoveTrain`, `TrackWorld::set_moves`). The service runs them clamped to the room each train has now
+    /// (`Service::moves`, `TrackWorld::clamp_moves`). Saved in `LMV1`.
+    pub line_moves: Vec<super::moves::Moves>,
+    /// T-4550: by line id, auto-space on (T-4554: the line's trains moved to even out the gaps at the stops it shares).
+    /// Saved in `LMV1`; until T-4554 only a load sets it.
+    pub line_autospace: Vec<bool>,
     /// While the weekends' departures are placed (`TrackWorld::place_weekend`): `offset_at` reads the weekend holds,
     /// the spacing keeping those slots where they stand, and no weekend phase is read over the weekdays'.
     pub placing_rest: bool,

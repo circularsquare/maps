@@ -3,6 +3,7 @@
 use super::hours_tests::corridor;
 use super::moves::{self, Move, MoveKind};
 use super::params::*;
+use super::save;
 use super::service::{lattice_deps, lattice_deps_moved, Trip};
 use super::world::{Op, TrackWorld};
 
@@ -34,13 +35,13 @@ fn t4544_one_departure_moves_and_nothing_else() {
     let lat0 = w.svc.lattice(&w.net, c).unwrap();
     let key = |d: f64| moves::key_of(d, lat0.shift + lat0.lead);
     // a move whose key no departure is within half a headway of waits: it moves no trip, to the bit
-    w.svc.set_moves(c, vec![own(0, key(target + 0.5 * base[0][k].hw), 60.0)]);
+    w.set_moves(c, vec![own(0, key(target + 0.5 * base[0][k].hw), 60.0)]);
     for r in 0..2 {
         assert_eq!(format!("{:?}", trips(&w, c, r, a, b)), format!("{:?}", base[r]), "a waiting move moves no one");
     }
 
     // (two moves for one departure leave the nearer)
-    w.svc.set_moves(c, vec![own(0, key(target + 10.0), 500.0), own(0, key(target), 120.0)]);
+    w.set_moves(c, vec![own(0, key(target + 10.0), 500.0), own(0, key(target), 120.0)]);
     let got = trips(&w, c, 0, a, b);
     assert_eq!(got.len(), base[0].len());
     for (i, (g, o)) in got.iter().zip(&base[0]).enumerate() {
@@ -77,7 +78,7 @@ fn t4544_one_departure_moves_and_nothing_else() {
     assert!(after.iter().any(|x| (x.0 - (d + 120.0)).abs() < 1e-6), "moved into the window");
 
     // no moves again: to the bit
-    w.svc.set_moves(c, vec![]);
+    w.set_moves(c, vec![]);
     for r in 0..2 {
         assert_eq!(format!("{:?}", trips(&w, c, r, a, b)), format!("{:?}", base[r]));
     }
@@ -87,7 +88,7 @@ fn t4544_one_departure_moves_and_nothing_else() {
 #[test]
 fn t4544_eras_keep_their_moves() {
     let (mut w, _, c) = corridor(3);
-    w.svc.set_moves(c, vec![own(0, 9.0 * 3600.0, 90.0)]);
+    w.set_moves(c, vec![own(0, 9.0 * 3600.0, 90.0)]);
     let now = 2.0 * DAY + 8.0 * 3600.0;
     let before = w.svc.before_edit(&w.net, now);
     let tph = slots_to_rows(w.net.line_tph[c]);
@@ -98,7 +99,7 @@ fn t4544_eras_keep_their_moves() {
     assert_eq!(eras.len(), 1);
     // (the era holds what ran before the edit; the line's own are clamped to the room it leaves)
     assert_eq!((eras[0].moves.len(), eras[0].moves[0].secs), (1, 90.0));
-    assert_eq!(&*w.svc.stored_of(c), &*eras[0].moves);
+    assert_eq!(&*w.net.stored_moves(c), &*eras[0].moves);
 }
 
 /// T-4549: a move belongs to one kind of day: a weekday move is absent on a weekend day, a weekend move is absent on weekdays.
@@ -114,12 +115,12 @@ fn t4549_a_move_runs_on_its_kind_of_day_only() {
     let key = moves::key_of(target, lat.shift + lat.lead);
     let at_day = |v: &[Trip], day: f64| v.iter().find(|t| (t.dep - (target + (day - 2.0) * DAY)).abs() < 1.0).map(|t| t.moved);
 
-    w.svc.set_moves(c, vec![own(0, key, 120.0)]);
+    w.set_moves(c, vec![own(0, key, 120.0)]);
     let (a, b) = (trips(&w, c, 0, wk, wk + DAY), trips(&w, c, 0, we, we + DAY));
     assert_eq!((at_day(&a, 2.0), at_day(&b, 6.0)), (Some(120.0), Some(0.0)), "a weekday move");
     assert_eq!(format!("{:?}", b), format!("{:?}", base_we), "the weekend as it was");
 
-    w.svc.set_moves(c, vec![Move { row: WEEKEND as u8, ..own(0, key, 60.0) }]);
+    w.set_moves(c, vec![Move { row: WEEKEND as u8, ..own(0, key, 60.0) }]);
     let (a, b) = (trips(&w, c, 0, wk, wk + DAY), trips(&w, c, 0, we, we + DAY));
     assert_eq!((at_day(&a, 2.0), at_day(&b, 6.0)), (Some(0.0), Some(60.0)), "a weekend move");
     assert_eq!(format!("{:?}", a), format!("{:?}", base_wk), "the weekdays as they were");
@@ -128,4 +129,39 @@ fn t4549_a_move_runs_on_its_kind_of_day_only() {
     let mut v = vec![];
     w.svc.run_deps_as(&w.net, c, 0, we, we + DAY, Some(WEEKDAYS), &mut v);
     assert!(v.iter().all(|t| t.moved == 0.0), "a weekday row has no weekend move");
+}
+
+/// T-4550: a save keeps the player's moved trains, a waiting one (a weekend move here) and an auto-space flag: after a load
+/// the line runs every train where it ran before, its row is still held, the waiting move still waits, and the save writes
+/// the same bytes.
+#[test]
+fn t4550_a_save_keeps_moved_trains_and_a_waiting_one() {
+    let (mut w, h, c) = corridor(3);
+    let (a, b) = (2.0 * DAY, 3.0 * DAY);
+    let base = trips(&w, c, 0, a, b);
+    let t = base[base.len() / 2];
+    let op = w.move_op(c as u32, t.run, t.dep, 60.0).unwrap().unwrap();
+    w.apply(op).unwrap();
+    let lat = w.svc.lattice(&w.net, c).unwrap();
+    let key = |d: f64| moves::key_of(d, lat.shift + lat.lead);
+    // halfway between two departures no train takes it; a weekend move the other way
+    let mut list = w.net.stored_moves(c).to_vec();
+    list.extend([own(0, key(t.dep + 0.5 * t.hw), -30.0), Move { row: WEEKEND as u8, ..own(1, key(t.dep), 45.0) }]);
+    w.apply(Op::MoveTrain { line: c as u32, moves: list }).unwrap();
+    w.net.line_autospace = vec![false; h.max(c) + 1];
+    w.net.line_autospace[h] = true;
+    assert_eq!((w.net.stored_moves(c).len(), w.svc.moves_waiting(&w.net, c)), (3, 1));
+    let days = [(a, b), (6.0 * DAY, 7.0 * DAY)];
+    let runs = |w: &TrackWorld| -> Vec<String> { days.iter().flat_map(|&(x, y)| (0..2).map(move |r| (x, y, r))).map(|(x, y, r)| format!("{:?}", trips(w, c, r, x, y))).collect() };
+    assert!(trips(&w, c, 0, a, b).iter().any(|x| x.moved == 60.0));
+
+    let bytes = save::encode(&w.net);
+    let back = TrackWorld::new(save::decode(&bytes).unwrap());
+    assert_eq!(&*back.net.stored_moves(c), &*w.net.stored_moves(c));
+    assert_eq!(&*back.svc.moves_of(c), &*w.svc.moves_of(c), "run as before the save");
+    assert!(back.net.autospace(h) && !back.net.autospace(c));
+    assert_eq!(back.svc.moves_waiting(&back.net, c), 1, "the waiting move still waits");
+    assert_eq!(back.svc.move_holds(&back.net, c), w.svc.move_holds(&w.net, c), "its row still held");
+    assert_eq!(runs(&back), runs(&w), "every train where it ran");
+    assert_eq!(save::encode(&back.net), bytes, "and the same bytes again");
 }
