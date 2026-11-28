@@ -29,6 +29,7 @@ import shapefile  # pyshp
 from shapely.geometry import mapping, shape
 from shapely import make_valid, union_all
 
+import airport_jobs
 import group_quarters
 import packio
 import regions
@@ -1101,9 +1102,14 @@ def main(city):
     # corrections to office/headquarters commuting employment.
     adj_df["errand_jobs"] = df["CNS07"] + df["CNS19"]
     adj_df["leisure_jobs"] = df["CNS17"] + df["CNS18"]
+    # T-1933: an airport's jobs go to its terminals, not over its land
+    polygons = {}
+    for fips in sorted(county_set):
+        polygons.update(spread.block_polygons(fips, fetch, set(adj_df["geoid"])))
+    adj_df, _ = airport_jobs.move_to_terminals(adj_df, polygons, city, boundary)
     # T-162: each cell's state, for the gravity's zones and border factor (pipeline/regions.py)
     adj_df, region_codes, region_cols = regions.add_columns(adj_df)
-    uniq, vals, st = spread.spread(adj_df, county_set, fetch, mask, lon0, lat0,
+    uniq, vals, st = spread.spread(adj_df, county_set, fetch, mask, lon0, lat0, polygons=polygons,
                                    cols=("pop", "jobs", "home_c", "work_c", "errand_jobs", "leisure_jobs") + tuple(region_cols))
     pop, job, hc, wc = vals["pop"], vals["jobs"], vals["home_c"], vals["work_c"]
     print(f"spread: {st}")
@@ -1202,4 +1208,5 @@ if __name__ == "__main__":
     if "--boundary-only" in sys.argv:
         boundary_only(ids)
     else:
-        main(ids[0] if ids else "nyc")
+        for i in ids or ["nyc"]:
+            main(i)

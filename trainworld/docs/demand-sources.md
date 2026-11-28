@@ -251,7 +251,10 @@ O&D passengers a year has a longer decay and reach, up to 60 km and 150 km: docs
 "Big airports reach farther"). Two stratified
 destination samples a home cell, not sixteen: the destinations are a handful of airports, and
 each sample costs the same at opening. Airport staff are commuters already (LODES) and are not
-counted again; tier 0's jobs proxy gets them put on the airport (docs/demand-worldwide.md "Airport staff"). Connecting passengers are not modelled. In tier 0 packs (every world-run zone) the
+counted again. In a US pack the jobs of the census blocks holding an airport's point or terminals (at most its staff,
+800 a million passengers both ways) go to its terminal cells by footprint, the cells its trips use, instead of
+over the block's land (T-1933, `pipeline/airport_jobs.py`, in `build_city.py` before the spread); tier 0's jobs proxy gets
+staff put on the airport (docs/demand-worldwide.md "Airport staff"). Connecting passengers are not modelled. In tier 0 packs (every world-run zone) the
 people outside the pack reach the airport across the zone line through `cross_everyday` (T-2896,
 docs/zones.md 4a); the hand-built US and Ontario packs do not send theirs yet (Springfield to
 Bradley, Washington to BWI). Figures outside the US and Ontario: docs/demand-worldwide.md

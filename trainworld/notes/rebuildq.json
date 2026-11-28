@@ -108,6 +108,34 @@
    ],
    "est_min": 120,
    "note": "also T-4020 (lon, seo, sha get airport.sites; lon's header gets its country, which ends Luton's 77% loss) and T-4657 item 3; light_pass backs up data/packs and res9 itself into data/work/pre-T4657/"
+  },
+  {
+   "id": "t1933-us",
+   "task": "T-1933",
+   "what": "the nine US metro packs built again so each airport's jobs sit on its terminals",
+   "kind": "rebuild",
+   "cmd": [
+    "{py}",
+    "-I",
+    "trainworld/pipeline/build_city.py",
+    "bal",
+    "pvd",
+    "nhv",
+    "spf",
+    "bos",
+    "wdc",
+    "phl",
+    "nyc",
+    "wor"
+   ],
+   "cores": 3,
+   "min": 2,
+   "writes": [
+    "packs"
+   ],
+   "hold": "waits for the next US rebuild (T-1189's US part, with T-203, T-548 and T-235; her 11-28: airport job fixes ride along, no rebuild of their own)",
+   "est_min": 120,
+   "note": "build_city.py only: the chain after it (places, routes, merge_cells, everyday_rates, market_zones, the joint solve, gate, freeze) is that rebuild's; the job is the command to fold into it, or to run with the hold lifted"
   }
  ]
 }
