@@ -29,7 +29,6 @@
    ],
    "cores": 1,
    "writes": [],
-   "not_before": "2026-11-29T09:00",
    "est_min": 2,
    "note": "after tonight's country batch, since each registration makes air_direct stale again"
   },
@@ -94,7 +93,7 @@
     "--steps",
     "backup,wikidata,through,cross,market,trips,gate,freeze"
    ],
-   "cores": 8,
+   "cores": 4,
    "min": 4,
    "writes": [
     "packs",
@@ -102,7 +101,7 @@
    ],
    "locks": "own",
    "backup": false,
-   "when": "night",
+   "when": "any",
    "after": [
     "t1988-after"
    ],
@@ -136,6 +135,108 @@
    "hold": "waits for the next US rebuild (T-1189's US part, with T-203, T-548 and T-235; her 11-28: airport job fixes ride along, no rebuild of their own)",
    "est_min": 120,
    "note": "build_city.py only: the chain after it (places, routes, merge_cells, everyday_rates, market_zones, the joint solve, gate, freeze) is that rebuild's; the job is the command to fold into it, or to run with the hold lifted"
+  },
+  {
+   "id": "t4659-ist",
+   "task": "T-4659",
+   "what": "Istanbul built again on today's code (airport staff in the jobs step), then its join and a freeze",
+   "kind": "rebuild",
+   "cmd": [
+    "{py}",
+    "-I",
+    "trainworld/pipeline/world_run.py",
+    "run",
+    "--rows",
+    "ist",
+    "--rebuild",
+    "T-4659",
+    "--jobs",
+    "{cores}",
+    "--port",
+    "6393"
+   ],
+   "cores": 4,
+   "min": 2,
+   "writes": [
+    "packs",
+    "registry"
+   ],
+   "locks": "own",
+   "backup": false,
+   "when": "any",
+   "after": [
+    "t3501-air"
+   ],
+   "est_min": 100,
+   "note": "airport jobs within 3 km: IST 7.7k -> 67.6k (84.5M passengers), SAW 86.3k already over its 38.7k; backs up TR and its neighbours' packs (about 2.1 GB) to data/work/pre-T4659/<batch>; exit 3 names the restore.py undo"
+  },
+  {
+   "id": "t4659-cn",
+   "task": "T-4659",
+   "what": "Beijing and Guangzhou built again on today's code, then one join for China and a freeze",
+   "kind": "rebuild",
+   "cmd": [
+    "{py}",
+    "-I",
+    "trainworld/pipeline/world_run.py",
+    "run",
+    "--rows",
+    "bei,gua",
+    "--rebuild",
+    "T-4659",
+    "--jobs",
+    "{cores}",
+    "--port",
+    "6393"
+   ],
+   "cores": 4,
+   "min": 2,
+   "writes": [
+    "packs",
+    "registry"
+   ],
+   "locks": "own",
+   "backup": false,
+   "when": "any",
+   "after": [
+    "t3501-air"
+   ],
+   "est_min": 180,
+   "note": "airport jobs within 3 km: PKX 4.7k -> 42.9k, PEK 27.1k -> 56.6k, CAN 35.5k -> 66.9k; both 15M+ rows, one China join; backup CN, HK, MO, TW about 3.6 GB"
+  },
+  {
+   "id": "t4659-es",
+   "task": "T-4659",
+   "what": "Madrid and Barcelona built again on today's code, then one join for Spain and a freeze",
+   "kind": "rebuild",
+   "cmd": [
+    "{py}",
+    "-I",
+    "trainworld/pipeline/world_run.py",
+    "run",
+    "--rows",
+    "mad,bar",
+    "--rebuild",
+    "T-4659",
+    "--jobs",
+    "{cores}",
+    "--port",
+    "6393"
+   ],
+   "cores": 4,
+   "min": 2,
+   "writes": [
+    "packs",
+    "registry"
+   ],
+   "locks": "own",
+   "backup": false,
+   "when": "any",
+   "after": [
+    "t3501-air"
+   ],
+   "est_min": 100,
+   "note": "airport jobs within 3 km: MAD 27.0k -> 53.0k, BCN 23.7k -> 46.0k; backup ES and neighbours about 1.7 GB"
   }
  ]
 }
