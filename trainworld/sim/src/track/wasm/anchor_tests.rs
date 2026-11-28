@@ -219,6 +219,40 @@ fn t4037_removing_the_track_keeps_the_anchor_on_a_stub() {
     assert_eq!(bytes(&a), start);
 }
 
+/// T-4627: deleting one part of a piece between stations takes only that track. The anchor keeps its platform on a
+/// stub, the other part stays whole, the whole-piece delete still takes both, and every removal undoes to the bit.
+#[test]
+fn t4627_delete_takes_only_the_part_picked() {
+    let Placed { mut a, piece, m, .. } = placed();
+    let start = bytes(&a);
+    let reach = |a: &TrackApi, from: u32| {
+        let n = &a.w.net;
+        pieces(a).iter().filter(|&&e| n.edge_ok(e)).map(|&e| n.edge_len[e as usize]).fold(0.0, f64::max) + from as f64
+    };
+    // the part from the anchor to E
+    assert_eq!(a.delete_parts(&[piece], &[1], &[]), 0, "{}", a.issues());
+    assert!(a.w.net.station_data(m).is_some() && a.w.net.anchor_of(m).is_some(), "the anchor stays on track");
+    let (on, mid) = a.w.net.anchor_of(m).unwrap();
+    let len = a.w.net.edge_len[on as usize];
+    assert!((len - mid - 104.0).abs() < 4.5, "it ends 100 m past the platform, as a stub: {mid} of {len}");
+    let n = &a.w.net;
+    let long = pieces(&a).iter().map(|&e| n.edge_len[e as usize]).fold(0.0, f64::max);
+    assert!(long > 1890.0, "the part before it is untouched: {long} {}", reach(&a, 0));
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(bytes(&a), start, "undone to the bit");
+    // the part from W to the anchor
+    assert_eq!(a.delete_parts(&[piece], &[0], &[]), 0, "{}", a.issues());
+    let (on, mid) = a.w.net.anchor_of(m).unwrap();
+    assert!((mid - 104.0).abs() < 4.5 && a.w.net.edge_len[on as usize] > 1890.0, "the stub on the W side: {mid}");
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    // both parts is the whole piece
+    assert_eq!(a.delete_parts(&[piece, piece], &[0, 1], &[]), 0, "{}", a.issues());
+    let (on, _) = a.w.net.anchor_of(m).unwrap();
+    assert!((a.w.net.edge_len[on as usize] - 208.0).abs() < 4.5, "a stub only");
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(bytes(&a), start);
+}
+
 /// T-4112: a station placed on curved high speed track leaves the piece and its ramp where they were (a split
 /// re-centred a ramp on a curve, 920 m along it in one case, and the track it left at ground level crossed water).
 #[test]

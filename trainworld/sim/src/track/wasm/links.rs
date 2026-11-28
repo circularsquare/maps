@@ -444,13 +444,23 @@ impl TrackApi {
     /// a removed station loses that stop and is routed again through the rest (T-859), else left
     /// broken, as removed track leaves it.
     pub fn delete_pieces(&mut self, edges: &[u32], stations: &[u32]) -> u32 {
-        if stations.is_empty() && !edges.is_empty() && edges.iter().all(|&e| self.w.net.edge_ok(e) && self.holds_station(e)) {
+        self.delete_parts(edges, &[], stations)
+    }
+
+    /// T-4627: `delete_pieces` with parts of pieces picked between stations (`parts[k]` the part of `edges[k]`,
+    /// `Network::part_nodes`; `u32::MAX` or none the whole piece): only the track of those parts goes, in the same
+    /// edit, and the stations at their ends keep their platforms and the track beside them (`anchor_keep`). A removal
+    /// of parts is never done as whole pieces: where the trimmed removal cannot be made it is refused.
+    pub fn delete_parts(&mut self, edges: &[u32], parts: &[u32], stations: &[u32]) -> u32 {
+        let partial = (0..edges.len()).any(|k| self.is_partial(edges, parts, k));
+        if stations.is_empty() && !edges.is_empty() && edges.iter().enumerate().all(|(k, &e)| self.w.net.edge_ok(e) && !self.is_partial(edges, parts, k) && self.holds_station(e)) {
             return self.refuse(Issue::StationTrack { edge: edges[0] });
         }
         // T-1895: a removal is never refused for what the track it keeps or joins would be (a
         // curve, a crossing): refused that way, it goes without them; T-4037: last, without the cuts past anchors
-        for (trim, plain) in [(true, false), (true, true), (false, true)] {
-            let Some((ops, (nn, ne), st)) = self.removal_ops(edges, stations, plain, trim) else {
+        let passes: &[(bool, bool)] = if partial { &[(true, false), (true, true)] } else { &[(true, false), (true, true), (false, true)] };
+        for &(trim, plain) in passes {
+            let Some((ops, (nn, ne), st)) = self.removal_ops(edges, parts, stations, plain, trim) else {
                 return self.refuse(Issue::NoSuchEdge { edge: edges.first().copied().unwrap_or(u32::MAX) });
             };
             // T-4272: as a delete clicked on the map, answered from what it touches; a removal builds nothing, so the
@@ -462,24 +472,47 @@ impl TrackApi {
                 return 0;
             }
             self.release(&nn, &ne);
-            if !trim {
+            if !trim || (partial && plain) {
                 return r;
             }
         }
         unreachable!()
     }
 
+    /// T-4627: whether `edges[k]` is picked as some of its parts rather than whole (`parts_picked`).
+    fn is_partial(&self, edges: &[u32], parts: &[u32], k: usize) -> bool {
+        self.parts_picked(edges, parts, edges[k]).is_some()
+    }
+
+    /// T-4627: the parts of piece `e` the pick names, sorted; None when it names the whole piece (a whole entry,
+    /// every part, or a piece without anchors).
+    fn parts_picked(&self, edges: &[u32], parts: &[u32], e: u32) -> Option<Vec<u32>> {
+        let n = self.w.net.anchors_by_record(e).len() as u32;
+        let mut ks = vec![];
+        for (k, _) in edges.iter().enumerate().filter(|x| *x.1 == e) {
+            match parts.get(k).copied() {
+                None | Some(super::rebuild::WHOLE) => return None,
+                Some(p) if p <= n => ks.push(p),
+                _ => {}
+            }
+        }
+        ks.sort_unstable();
+        ks.dedup();
+        (ks.len() as u32 <= n).then_some(ks)
+    }
+
     /// `pieces_ops`, with each piece named that holds anchors (stations in `stations` aside) cut first just past
     /// their platforms (`anchor_keep`), so only the track between goes and every anchor keeps its platform on track,
     /// as a trimmed removal keeps a node station's (T-1161, T-1699). `trim` false: the pieces go whole.
-    fn removal_ops(&mut self, edges: &[u32], stations: &[u32], plain: bool, trim: bool) -> Option<(Vec<Op>, (Vec<u32>, Vec<u32>), Vec<u32>)> {
-        let cut = if trim { self.anchor_trims(edges, stations) } else { None };
+    fn removal_ops(&mut self, edges: &[u32], parts: &[u32], stations: &[u32], plain: bool, trim: bool) -> Option<(Vec<Op>, (Vec<u32>, Vec<u32>), Vec<u32>)> {
+        let cut = if trim { self.anchor_trims(edges, parts, stations) } else { None };
         let Some((splits, gaps, mut nn, mut ne)) = cut else { return self.pieces_ops(edges, stations, plain) };
         let inv = match self.w.sketch(Op::Batch(splits.clone()), false) {
             Ok(inv) => inv,
             Err(_) => {
                 self.release(&nn, &ne);
-                return self.pieces_ops(edges, stations, plain);
+                // a pick of parts is never removed whole
+                return if parts.iter().any(|&p| p != super::rebuild::WHOLE) { None } else { self.pieces_ops(edges, stations, plain) };
             }
         };
         let r = if gaps.is_empty() && stations.is_empty() { None } else { self.pieces_ops(&gaps, stations, plain) };
@@ -494,20 +527,37 @@ impl TrackApi {
     }
 
     /// T-4037: the splits cutting each piece of `edges` that holds anchors (those in `removed` aside) at the ends of
-    /// what it keeps (`anchor_keep`), and the pieces to remove in place of `edges` (ids after the splits), with the
+    /// what it keeps (`anchor_keep`; T-4627: for a piece picked as parts, only the parts, every anchor kept and no cut
+    /// where nothing goes), and the pieces to remove in place of `edges` (ids after the splits), with the
     /// node and edge ids the splits claim. None where no piece named holds such an anchor or none can be cut.
-    fn anchor_trims(&mut self, edges: &[u32], removed: &[u32]) -> Option<(Vec<Op>, Vec<u32>, Vec<u32>, Vec<u32>)> {
+    fn anchor_trims(&mut self, edges: &[u32], parts: &[u32], removed: &[u32]) -> Option<(Vec<Op>, Vec<u32>, Vec<u32>, Vec<u32>)> {
         let (mut splits, mut gaps, mut nn, mut ne) = (vec![], vec![], vec![], vec![]);
         let mut any = false;
+        let mut done: Vec<u32> = vec![];
         for &e in edges {
-            let Some(keep) = self.anchor_keep(e, removed) else {
+            if done.contains(&e) {
+                continue;
+            }
+            done.push(e);
+            let sel = self.parts_picked(edges, parts, e);
+            let Some(keep) = self.anchor_keep(e, if sel.is_some() { &[] } else { removed }) else {
                 gaps.push(e);
                 continue;
             };
             any = true;
             let len = self.w.net.edge_len[e as usize];
+            let mids: Vec<f64> = self.w.net.anchors_by_record(e).iter().map(|a| a.1).collect();
+            let goes = |a: f64, b: f64| {
+                let m = (a + b) / 2.0;
+                !keep.iter().any(|&(x, y)| m > x && m < y) && sel.as_ref().map_or(true, |s| s.contains(&(mids.iter().filter(|&&d| d < m).count() as u32)))
+            };
             let mut cuts: Vec<f64> = keep.iter().flat_map(|&(a, b)| [a, b]).filter(|&s| s > 0.0 && s < len).collect();
             cuts.dedup();
+            if sel.is_some() {
+                let bounds: Vec<f64> = [vec![0.0], cuts.clone(), vec![len]].concat();
+                let flags: Vec<bool> = bounds.windows(2).map(|b| goes(b[0], b[1])).collect();
+                cuts = cuts.iter().enumerate().filter(|&(j, _)| flags[j] || flags[j + 1]).map(|x| *x.1).collect();
+            }
             // from the far end, so each split's chainage is still the piece's own
             let mut pieces = vec![];
             for &s in cuts.iter().rev() {
@@ -520,8 +570,7 @@ impl TrackApi {
             pieces.push((0.0, e));
             for (i, &(s, p)) in pieces.iter().enumerate() {
                 let end = if i == 0 { len } else { pieces[i - 1].0 };
-                let m = (s + end) / 2.0;
-                if !keep.iter().any(|&(a, b)| m > a && m < b) {
+                if goes(s, end) {
                     gaps.push(p);
                 }
             }
@@ -562,7 +611,12 @@ impl TrackApi {
     /// at a removed station or would be left broken (and was not), three numbers: the line, 1 if
     /// it loses a stop, 1 if it would be broken.
     pub fn removal_lines(&mut self, edges: &[u32], stations: &[u32]) -> Vec<f64> {
-        let Some((ops, (nn, ne), st)) = self.removal_ops(edges, stations, false, true) else { return vec![] };
+        self.removal_parts_lines(edges, &[], stations)
+    }
+
+    /// T-4627: `removal_lines` for `delete_parts`.
+    pub fn removal_parts_lines(&mut self, edges: &[u32], parts: &[u32], stations: &[u32]) -> Vec<f64> {
+        let Some((ops, (nn, ne), st)) = self.removal_ops(edges, parts, stations, false, true) else { return vec![] };
         let net = &self.w.net;
         let lines: Vec<u32> = (0..net.line_count() as u32).filter(|&l| net.line_ok(l)).collect();
         let was: Vec<bool> = lines.iter().map(|&l| net.line_broken[l as usize]).collect();
