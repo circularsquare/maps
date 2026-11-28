@@ -397,7 +397,10 @@ zone in view's first (T-393), then the city view's zone's (T-2453), each to its 
 period after period, each through all its rounds (T-2624, `?perfOff=wholeSteps` off: round after round; periods
 share no rider, so the figures are the same), each period's final sent as it lands (`cluster.step`); where no local
 result of the solve was shown (none solved, or a solve restarted by T-3925) the page shows them as the local
-result's steps (below), a line priced at other fares than shown (a fare edit) keeping its shown figures until the final (T-3303). Each cluster but the last is sent as soon as it is
+result's steps (below), a line priced at other fares than shown (a fare edit) keeping its shown figures until the final (T-3303). A
+zone of that cluster no shown solve covers (reached since, its bare copy's figures with no rail: `solvedShown`) takes
+the preview in its own view, then each step's periods over the preview's others (`fillNewZones`, T-4614; never final,
+so a star waits); its bubbles stay its bare copy's until a final covers it. Each cluster but the last is sent as soon as it is
 done, as one result per period with that cluster's figures alone (`result.cluster`), and the page
 puts its lines, their stations, its zones' views and, if the market is in it, the regional market's
 into the shown result at once. The network-wide totals wait for the solve's final: once every
@@ -592,7 +595,7 @@ is shown, and over a final result in that zone's own view alone, no line's figur
 per line are that one zone's, so a long line would read near zero). A cached result shown beats it. During
 a game load the focus pool (below) does this instead, to the zone's last round. After
 an edit the zone in view's cluster sends its free-flow round as soon as it has it, which gives new
-lines their first figures (T-324) without waiting for its last round; only when a line is new or has other stops
+lines their first figures (T-324) without waiting for its last round, over a rough solve's or an older preview's (T-4614); only when a line is new or has other stops
 than the shown figures' solve gave it (T-2624, `noPreview`, `?perfOff=preview` off: else its parts are work for
 nothing, 8-9 s a worker on the New York save).
 **The city view's zone next** (T-2453, notes/T-2453.md, `?perfOff=selected` off). A zone selected in

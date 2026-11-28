@@ -523,10 +523,12 @@ Web first, so it can be shared as a link.
   notes/demand-measurements.md, notes/demand-kernel-history.md.
 - **Only final results replace final results** [T-232, T-324]: after an edit every figure keeps the
   last finished forecast until the new solve's last round lands; earlier rounds are shown only where
-  nothing final is (startup, a whole-game load), for a zone just opened (its own view alone, never a
-  line's figures: `fillNewZones`, T-2793), and for lines new or changed by the edit, which take the
-  free-flow estimate's riders as soon as it lands (from a rough solve, which is one zone's riders, only
-  lines with no figures at all). A cluster solved ahead
+  nothing final is (startup, a whole-game load), for a zone no shown solve covers (just opened, or reached
+  since and showing its bare copy's figures: its own view alone, never final and never a line's figures; after
+  an edit the free-flow preview, then its periods as solved: `fillNewZones`, T-2793, T-4614), and for lines
+  new or changed by the edit, which take the free-flow estimate's riders as soon as it lands (from a rough
+  solve, which is one zone's riders, only lines with no figures at all; a whole solve's preview replaces an
+  estimate shown, T-4614). A cluster solved ahead
   of the rest of its solve replaces its own figures with its final as soon as it is done [T-392].
   What the player sees:
   [ui-panels.md](ui-panels.md) "Loading".

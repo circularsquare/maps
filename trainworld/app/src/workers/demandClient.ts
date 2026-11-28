@@ -574,10 +574,10 @@ interface Solve {
   /** T-232: its estimates before the final round are shown (startup, a game load, a city with no
    * figures yet); otherwise the last final result stays shown until this one's final round */
   showEstimates: boolean;
-  /** T-2793: a final result is shown and this solve covers zones with no figures: its rounds give those zones their
-   * figures alone (`fillNewZones`), and the lines stay as shown */
+  /** T-2793: a final result is shown and this solve covers zones with no figures: it goes with the barrier, and its
+   * rounds give those zones their figures alone (`fillNewZones`), the lines staying as shown */
   newZones?: boolean;
-  /** T-2793: the zones `fillNewZones` has given this solve's figures */
+  /** T-2793, T-4614: the zones `fillNewZones` has given this solve's figures */
   filled?: Set<CityId>;
   /** T-1533: a rough solve of the zone in view alone, sent while a whole solve waits for packs; never final */
   rough?: boolean;
@@ -6804,8 +6804,9 @@ class DemandClient {
     if (!final && !s.showEstimates) {
       if (s.newZones) this.fillNewZones(s, round, res);
       // T-324: lines new or changed since the shown result have no figures; theirs come from the
-      // first estimate at once, every other figure waits for the final round as above
-      if (round === 0 && s === this.cur) this.publishNewLines(s, res);
+      // first estimate at once, every other figure waits for the final round as above (after an edit its rounds
+      // all come with its final: the zone in view's cluster's preview gives them, `publishCluster`)
+      if (round === 0 && s === this.cur && s.barrier !== false) this.publishNewLines(s, res);
       if (this.cacheShown()) this.retireFocus(); // (T-2533: a cached result's network solved again)
       return;
     }
@@ -6887,9 +6888,10 @@ class DemandClient {
       // a line given early figures by an earlier solve's estimate is still "new" against the base
       // (T-2793: a rough solve's figures are one zone's riders, only for a line that has no figures yet; a cluster's round
       // has only its own lines' (T-1533), so a line outside would read none; any other line with its shown figures carried
-      // onto its new stops keeps them until the final)
+      // onto its new stops keeps them until the final. T-4614: an estimate shown, a rough solve's above all, which an
+      // intercity line reads as near none, takes a whole solve's)
       const inRes = cluster ? new Set(Array.from(cluster, (k) => s.layout[k]?.id)) : null;
-      const fresh = s.layout.filter((l) => had.get(l.id) !== l.stops.join(",") && (!inRes || inRes.has(l.id)) && (!shown.lines.has(l.id) || (!s.rough && !lineLoadsFor(shown, l.id, "all", l.stops))));
+      const fresh = s.layout.filter((l) => had.get(l.id) !== l.stops.join(",") && (!inRes || inRes.has(l.id)) && (!shown.lines.has(l.id) || (!s.rough && (!!shown.lines.get(l.id)!.estimate || !lineLoadsFor(shown, l.id, "all", l.stops)))));
       if (!fresh.length) return;
       s.earlyAt = performance.now();
       s.earlyLines = fresh.map((l) => l.id);
@@ -6918,22 +6920,34 @@ class DemandClient {
     });
   }
 
-  /** T-2793: this solve's round for the zones with no figures shown: their views only. A round's riders per line are
-   * partial, and over a final result they would take every line's figures down with them. */
+  /** T-2793, T-4614: `s`'s early output takes the zones no solve shown covers (`solvedShown`: none at all, or a zone reached
+   * since, its bare copy's with no rail) before its final: a barrier's rounds, an edit's preview and steps */
+  private fillsNew(s: Solve): boolean {
+    return !s.showEstimates && (!!s.newZones || (s.barrier === false && !s.rough && !s.refresh));
+  }
+  /** T-2793: this solve's round for the zones no solve shown covers (`fillsNew`): their views only, never final (a star
+   * or an achievement waits for one). A round's riders per line are partial, and over a final result they would take
+   * every line's figures down with them. `res`: a whole result or a cluster's (T-392), whose own zones alone it fills. */
   private fillNewZones(s: Solve, round: number, res: Result[]) {
+    const ids = s.cities.filter((id) => res.every((r) => r.citySummary[id]));
+    // (T-4614: with the solve shown gone from the log, which zones it covered is not known)
+    if (!ids.length || !this.log.some((x) => x.version === demandView.peek()?.version)) return;
     this.inOrder(async () => {
+      if (s !== this.cur || !ids.some((id) => !this.solvedShown(id))) return;
       const ests = await this.daysOf(s, [], round, false, res, true);
       if (s !== this.cur) return;
+      // (a cluster's final, the focus pool's figures or a final covering it beat these, filled before or not)
+      const want = ids.filter((id) => !this.solvedShown(id));
       const filled = (s.filled ??= new Set());
       let any = false;
       const next = this.days.map((d, k) => {
         if (!d.view) return d;
         let cities = d.cities;
-        for (const id of s.cities) {
+        for (const id of want) {
           const v = ests[k]?.cities.get(id);
-          if (!v || (d.cities.has(id) && !filled.has(id))) continue;
+          if (!v) continue;
           if (cities === d.cities) cities = new Map(d.cities);
-          cities.set(id, { ...d.view, tripsPerDay: v.tripsPerDay, railTripsPerDay: v.railTripsPerDay, trainShareByPeriod: v.trainShareByPeriod, split: v.split });
+          cities.set(id, { ...d.view, final: false, tripsPerDay: v.tripsPerDay, railTripsPerDay: v.railTripsPerDay, trainShareByPeriod: v.trainShareByPeriod, split: v.split });
           filled.add(id);
           any = true;
         }
@@ -7056,7 +7070,7 @@ class DemandClient {
    * The same for an edit's whole solve of the zone in view's cluster (`step`) where no local result was shown,
    * each period's final as it lands; the cluster's or the solve's final replaces them.
    */
-  private publishStep(s: Solve, e: { published: number; steps?: Step }, res: (Result | null)[], c: { cities: CityId[]; lines: Uint32Array; market: boolean; local?: boolean }) {
+  private publishStep(s: Solve, e: { published: number; steps?: Step; byRound?: (Result | null)[][] }, res: (Result | null)[], c: { cities: CityId[]; lines: Uint32Array; market: boolean; local?: boolean }) {
     if (s !== this.cur || s.barrier !== false || s.rough || s.refresh || e.published >= ROUNDS) return;
     const local = !!c.local, n = this.computeN;
     const off = () => (local ? s.wholeSent : s.localShownAt !== undefined);
@@ -7064,6 +7078,12 @@ class DemandClient {
     if (off() || (local && !Array.from({ length: n }, (_, k) => s.localPlans?.[k]).every((v) => v !== undefined && v > 0))) return;
     const got = res.find((r): r is Result => !!r);
     if (!got) return;
+    // T-4614: a whole solve's step gives the zones no solve shown covers their solved periods, the preview's for the rest
+    const pre = local ? undefined : e.byRound?.[0];
+    if (pre && this.fillsNew(s)) {
+      const mixed = res.map((r, q) => r ?? pre[q]);
+      if (mixed.every(Boolean)) this.fillNewZones(s, ROUNDS, mixed as Result[]);
+    }
     const solved = res.map(Boolean), full = res.map((r) => r ?? got);
     const st = (e.steps ??= { base: null, asked: [], shown: [] });
     st.asked.push(performance.now());
@@ -7104,7 +7124,8 @@ class DemandClient {
   private publishCluster(s: Solve, res: Result[], c: { cities: CityId[]; market: boolean; lines: Uint32Array; local?: boolean }, round: number) {
     if (s !== this.cur) return;
     const final = round >= ROUNDS;
-    if (!final && s.newZones) this.fillNewZones(s, round, res);
+    // (T-4614: after an edit, the zone in view's cluster's free-flow round, the only one before its final)
+    if (!final && this.fillsNew(s)) this.fillNewZones(s, round, res);
     // T-1533: after an edit, the zone in view's cluster's free-flow round gives new lines their figures
     if (round === 0 && !final && !s.showEstimates) return this.publishNewLines(s, res, c.lines);
     // T-1790: the zone in view's cluster solved ahead counts its own rounds

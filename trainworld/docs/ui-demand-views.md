@@ -16,7 +16,7 @@ hour and the clock's own day ([ui-map.md](ui-map.md)).
 
 **Data is asked for, not pushed** ([demand-views.md](demand-views.md)): each view asks again when the demand
 result changes and keeps its last answer meanwhile. After an edit only the final round is shown
-[T-232], so views rebuild once; at startup or a game load each estimate shows, and a zone just opened shows its own estimates in its view while the lines keep their final figures [T-2793].
+[T-232], so views rebuild once; at startup or a game load each estimate shows, and a zone no shown solve covers (just opened, or reached since and showing its bare copy's figures) shows its own estimates in its view while the lines keep their final figures [T-2793, T-4614].
 
 **Scope.** Bubbles and selections cover the focused zone's modelled local trips and its regional
 trips with other places, each at the end that is in the zone ("Local trip bubbles" below); a station
