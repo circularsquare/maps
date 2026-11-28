@@ -214,20 +214,23 @@ Web first, so it can be shared as a link.
   split is read off. **A station or a track delete is applied from what it touches** [T-4272]: a station placed or removed,
   or track deleted, is applied and checked where it lands (the edit, its geometry, crossings and platforms), charged no
   construction (it builds nothing: a split's or a join's re-pricing is no purchase) and never refused for money; it goes
-  on the undo history and is answered at once, its services owed (`commit_local`). The follow-up's first piece works
+  on the undo history and is answered at once, its services owed (`commit_local`). The follow-up's first pieces work
   them out before the state reads them as the whole path would have (`settle_owed`; `?patch=check` names a state built
-  while any are owed): the trains running then noted
+  while any are owed), in three (`settle_owed_step`: the weekdays' services rebuilt, their weekend copy, then the settle,
+  placing and timing), so a click can come between them [T-4442]: the trains running when the first begins noted
   where they are, the trains the services need bought whatever the cash, which may go below zero as a loan payment
   can (Anita 11-25), with any the running lines lacked before the click (the click raises no fleet), booked by the
   lines whose trains rose and told to the page for its notice (`trainsBought`); then the drawn lines they moved are
   dropped and the boarding account's lines they moved stepped, whichever path worked them out (`StateAsk.board`). Any
   other edit, an undo or redo, a trial with services and a reload for the water work them out first in the track model
   (`TrackApi::pay_owed`), a save does, and autosave waits for them and for the cars so bought to be booked
-  (`owed_left`). One that can move a running line's trains (a running line uses the track, nodes or stations it touched, or a
-  bus line or way back it reached, or it made or removed a crossing: `moves_no_train`) is owed alone, what was owed
-  before it worked out first, so its services, trains and undo are the whole path's edit for edit; those that move
-  none are owed together, the first one's undo putting back exactly what their services moved and a later one's
-  settling as an edit does. One that sets a line's trains, rates, rows or twin goes the whole way at the click
+  (`owed_left`). Clicks are owed together, those that can move a running line's trains too (Anita 11-27): one that comes
+  before the work of those before it ends joins it, and the work begins again over all of them (only the first two
+  pieces, which set no rate, can be begun again), so a quick run is worked out as the whole path's one edit making all
+  of it, with its trains noted and bought once. Lie: on shared track a settle depends on where it starts, so a line
+  there can end a train up or down from the same clicks made slowly. The run's first click's undo puts back exactly
+  what was there before the run once its later clicks are undone, unless a line they did not move moved since; a later
+  click's undo settles as an edit does. One that sets a line's trains, rates, rows or twin goes the whole way at the click
   (`sets_rates`), unrefused too. Rows sent to answer an edit before its state hold them, and the patch leaves out a
   line whose owed services could say otherwise of it (broken or mended, a partly built line's run, its return run's
   stops). The client's rows the worker's changes are posted against are never patched. **Clicks wait for the

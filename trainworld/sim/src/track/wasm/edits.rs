@@ -75,15 +75,9 @@ impl TrackApi {
             return self.run_free(op, false);
         }
         self.edit_start();
-        let mut r = self.w.commit_local(op.clone());
-        if matches!(r, Ok(Local::SettleFirst)) {
-            self.pay_owed();
-            r = self.w.commit_local(op.clone());
-        }
-        match r {
+        match self.w.commit_local(op.clone()) {
             Ok(Local::Answered(r)) => self.settle(Ok((r, 0.0)), None),
             Ok(Local::Whole) => self.unrefused(|a| a.run_free(op, false)),
-            Ok(Local::SettleFirst) => unreachable!("nothing is owed once worked out"),
             Err(e) => self.settle(Err(ChargeError::Issues(e)), None),
         }
     }
@@ -94,17 +88,34 @@ impl TrackApi {
     /// waits in `owed_pending` for the next edit's result or `settle_owed`. Run first in every edit, undo, redo, trial
     /// with services and reload, so each reads, pays and undoes as on the whole path.
     pub(super) fn pay_owed(&mut self) {
+        while self.pay_owed_step() {}
+    }
+
+    /// T-4442: one piece of `pay_owed` (`TrackWorld::settle_owed_step`); whether more is left. The trains running are
+    /// noted when the first piece begins, and kept through clicks owed together after it (which begin the work again on
+    /// services it already rebuilt), so a run's trains are noted when its train work runs, as one click's are.
+    fn pay_owed_step(&mut self) -> bool {
         self.settled_running |= self.w.owes_trains();
-        let had = self.w.owes().then(|| {
-            let at = self.now;
-            let before = self.w.svc.before_edit(&self.w.net, at);
-            let had = line_car_value(&self.w);
-            self.w.settle_owed();
+        // (another run's, worked out by a path that did not come here: `settle_owed_here`)
+        let run = self.w.owed_run();
+        if self.owed_from.as_ref().is_some_and(|f| f.3 != run) {
+            self.owed_from = None;
+        }
+        let mut had = None;
+        if self.w.owes() {
+            if self.owed_from.is_none() {
+                let at = self.now;
+                self.owed_from = Some((self.w.svc.before_edit(&self.w.net, at), line_car_value(&self.w), at, run));
+            }
+            if self.w.settle_owed_step() {
+                return true;
+            }
+            let (before, cars, at, _) = self.owed_from.take().expect("noted as the work began");
             self.w.svc.note_changes(&self.w.net, &before, at);
-            had
-        });
+            had = Some(cars);
+        }
         // (or what a path that did not come here first worked out: no trains noted then, `settle_owed_here`)
-        let Some(d) = self.w.take_owed_done() else { return };
+        let Some(d) = self.w.take_owed_done() else { return false };
         let fleet = self.fleet;
         let need = cars_needed(&self.w);
         let trains: f64 = (0..FLEETS).map(|k| need[k].saturating_sub(fleet[k]) as f64 * CAR_PRICES[k]).sum();
@@ -122,6 +133,13 @@ impl TrackApi {
             Some(p) => crate::track::world::merge_dirty(p, d),
             None => self.owed_pending = Some(d),
         }
+        false
+    }
+
+    /// T-4442: one piece of what answered edits owe (`pay_owed_step`), the clock worker's pieces before `settle_owed` takes
+    /// in what they worked out, so a click can come between them; whether more is left.
+    pub fn settle_owed_step(&mut self) -> bool {
+        self.pay_owed_step()
     }
 
     /// T-4272: the services answered edits owe, worked out (`pay_owed`): the clock worker's first step after their

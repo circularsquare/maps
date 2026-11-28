@@ -99,6 +99,8 @@ function joined(a: FollowUp, b: FollowUp): FollowUp {
     step: b.step ?? a.step,
   };
 }
+/** T-4442: the owed train work's pieces, by name for the worker's laps (`settle_owed_step`) */
+const SETTLE_PIECES = ["settle: services", "settle: weekend copy", "settle: trains"];
 /** the follow-up's state, its trips, and its edits' work after it, a piece per `next` */
 function* followSteps(f: FollowUp): Generator<void, void, void> {
   putTiming({});
@@ -108,7 +110,14 @@ function* followSteps(f: FollowUp): Generator<void, void, void> {
   // reads them (an edit coming after it goes ahead of the rest), then the boarding account's lines they moved, a few a
   // piece, as an edit's are before its state (`editSteps`), whichever path worked them out (`board`; kept until the
   // steps end, as an edit between them begins this again)
+  // T-4442: the owed train work itself in pieces (the weekdays' services, their weekend copy, then the settle and timing),
+  // so a click can come between them: it is owed with the work, which begins again over both
+  const model = api!;
   putPiece("settle");
+  if (model.owes()) {
+    model.set_now(gameNow());
+    for (let k = 0; (putPiece(SETTLE_PIECES[Math.min(k, 2)]), model.settle_owed_step()); k++) yield;
+  }
   if (settleOwed(f)) yield;
   putPiece("board");
   if (f.ask.board) {

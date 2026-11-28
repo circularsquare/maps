@@ -124,6 +124,9 @@ pub struct TrackApi {
     bought_fleets: u8,
     /// T-4272: owed services that could move running lines' trains were worked out since `take_settled_running`
     settled_running: bool,
+    /// T-4442: owed train work begun (`pay_owed_step`): the trains running then, each line's cars' value, the game time and
+    /// the run (`TrackWorld::owed_run`)
+    owed_from: Option<(crate::track::service::Before, Vec<f64>, f64, u64)>,
     /// T-3137: the points the next route's ends join double track nearest (`set_route_join`), and
     /// while one is laid out (`route_op`) the ones it uses; NaN for the nearer track.
     route_join: Option<[f64; 4]>,
@@ -522,6 +525,7 @@ impl TrackApi {
             trains_bought: vec![],
             bought_fleets: 0,
             settled_running: false,
+            owed_from: None,
             clip_left: 0,
             pasted: vec![],
         }
