@@ -231,6 +231,21 @@ CONFIGS = {
         "mode": "shares",
         "hold": r"^(AZ)\d+$",
     },
+    # T-4647: GHS-POP puts whole cities' people on the districts round them (Tashkent's Sergeli 4.8x the agency's
+    # figure and the old centre 0.2-0.35x; Nukus district 7.8x and Nukus city 0.04x; Samarkand city 0.31x), so the
+    # statistics agency's 2025-01-01 estimates by district and city, as citypopulation.de lists them, on OSM's district
+    # and city relations (tools/country/uzbekistan_census.py; Fergana district and Shirin city have no polygon, 0.65%)
+    "UZ": {
+        "source": "Statistics Agency of Uzbekistan, population estimates 2025-01-01 by district and city, from "
+                  "citypopulation.de, on OpenStreetMap's district and city boundaries (ODbL)",
+        "polygons": {"file": "UZ/uz_units.gpkg", "made_by": "tools/country/uzbekistan_census.py",
+                     "layer": "units", "code": "code", "name": "name"},
+        "totals": {"file": "UZ/uz_units.gpkg", "made_by": "tools/country/uzbekistan_census.py",
+                   "layer": "units", "code": "code", "pop": "pop"},
+        "parent": None,
+        "national_total": (37_543_167, 0.01),  # the page's 14 regions; the units without a polygon short of it
+        "mode": "factor",
+    },
     # T-3764: GHS-POP holds 0.41-0.59 of every Balochistan district's 2023 count (Quetta 1.11M against 2.27M; the
     # province 8.24M against 14.56M), the rest of Pakistan 0.82-1.06 of it by province, so Balochistan only. The census
     # districts as religiondots drew them (COD-AB PAK districts, Lehri's tehsils returned to Sibi and Kachhi;

@@ -245,6 +245,9 @@ ZONE_RULES = {"CHN": {"floor": 1_000_000, "cap": 2_500_000, "min_density": 0.0, 
                       "task": "T-2111"},
               "CAN": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True,
                       "reach": (150.0, 100_000), "join_km": 150.0, "plan_units": True, "task": "T-1191"},
+              # the default rule; people scaled to the statistics agency's 2025 estimates by district and city: GHS-POP put
+              # Tashkent's people on Sergeli and Yangihayot (4.7-4.9x) and Nukus city's on Nukus district (T-4647)
+              "UZB": {"module": "admin_totals", "task": "T-4647"},
               # Kazakhstan's towns and the corridors between on Canada's rule: steppe and desert districts with next to
               # no one between the towns (country plan 2026-11-28)
               "KAZ": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True,
@@ -469,7 +472,7 @@ ARCHETYPE = {"GBR": ("A", "england"), "FRA": ("A", "france"), "DEU": ("A", "germ
              "LAO": ("C", "admin_totals"), "NZL": ("C", "admin_totals"), "IRN": ("C", "admin_totals"),
              "TUR": ("C", "admin_totals"), "MEX": ("C", "mexico"), "COL": ("C", "admin_totals"),
              "EGY": ("C", "admin_totals"), "ISR": ("C", "admin_totals"), "PSE": ("C", "admin_totals"),
-             "PAK": ("C", "admin_totals"), "AZE": ("C", "admin_totals")}
+             "PAK": ("C", "admin_totals"), "AZE": ("C", "admin_totals"), "UZB": ("C", "admin_totals")}
 NE_FIX = {"KOS": "XKX", "SOL": "SOM", "CYN": "CYP", "SAH": "ESH"}
 # T-3762: territories geoBoundaries lists apart that Natural Earth's countries file folds into another (France's
 # Guadeloupe, Martinique and French Guiana, the Netherlands' Bonaire, Saba and Sint Eustatius): (that country, own alpha-2).
