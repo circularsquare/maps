@@ -148,12 +148,16 @@ export function slottedLineTable(table: Float32Array, base: number, L: SlotLayou
 export function bendRows(sampleBend: ArrayLike<number>, rows: readonly number[]): number[] {
   const out: number[] = [];
   for (let i = 0; i < rows.length; i += 3) {
-    let a = rows[i + 1], z = rows[i + 1] + rows[i + 2] - 1;
-    while (a <= z && !(sampleBend[a] > 0)) a++;
-    if (a > z) continue;
-    while (!(sampleBend[z] > 0)) z--;
-    const lo = Math.floor(sampleBend[a] / 32), hi = Math.floor(sampleBend[z] / 32) + (sampleBend[z] % 32);
-    out.push(rows[i], lo, hi - lo);
+    // (the worker lists a run's intervals in no set order, so the first and last coded sample don't hold its lowest and highest point)
+    let lo = Infinity, hi = -Infinity;
+    for (let s = rows[i + 1], z = s + rows[i + 2]; s < z; s++) {
+      const code = sampleBend[s];
+      if (!(code > 0)) continue;
+      const p = Math.floor(code / 32);
+      if (p < lo) lo = p;
+      if (p + (code % 32) > hi) hi = p + (code % 32);
+    }
+    if (hi > lo) out.push(rows[i], lo, hi - lo);
   }
   return out;
 }
