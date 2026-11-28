@@ -57,6 +57,8 @@ station buildings and T-2278's parking by income). The full rules are in demand.
   city (Wuhan's, Istanbul's) takes its passengers from the city, up to the airport's published
   passengers and never more. These come with the next rebuild of the data, and so do a big
   airport's trips from cities in other zones up to 150 km away (Suzhou to Pudong).
+  An airport trip's far end is half residents and half visitors (business and hotel stays): the map
+  shows the visitors' end under Destinations, since they travel from the airport to their hotel.
   A longer trip goes to a place by its people and jobs; in Japan, about 80 resort towns (Hakone,
   Atami, Kusatsu, Beppu and the like) also count 4 people for every visitor a day in their published
   tourism figures, so Tokyo's day trips and weekends away go to Hakone and Izu (Hakone about 9,100 a

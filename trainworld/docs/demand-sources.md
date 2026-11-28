@@ -243,7 +243,8 @@ military terminals left out by name; the airport's point where none is mapped). 
 trip to the terminal and one from it (a passenger leaving, a passenger arriving): boardings and
 alightings are about equal, so legs a day are twice the outings. The other end is half
 residents, a quarter jobs (business visitors) and a quarter leisure jobs (hotels, food,
-attractions), each normalised, none within 1.5 km of a terminal (its own jobs are not its
+attractions), each normalised (the demand views count the jobs and leisure jobs share, the visitors',
+with the terminal as the home end and their cell as the destination: T-4658), none within 1.5 km of a terminal (its own jobs are not its
 passengers' ends), drawn with a 20 km exponential decay and normalised per airport, so each
 airport keeps its total before the 150 m exclusion and the 40-80 km taper (an airport over 10M
 O&D passengers a year has a longer decay and reach, up to 60 km and 150 km: docs/demand-worldwide.md

@@ -708,7 +708,7 @@ export interface DemandQueries {
   transfers(members: string[]): Promise<ComplexTransfers | null>;
   platformTransfers(): Promise<Float32Array | null>;
   cityCells(city?: CityId): Promise<CityCells | null>;
-  cellModes(purpose?: PurposeFilter, city?: CityId): Promise<CellModes | null>;
+  cellModes(purpose?: PurposeFilter, city?: CityId, terminals?: boolean): Promise<CellModes | null>;
   stationRiders(stationId: string, top?: number, members?: string[]): Promise<StationRiders | null>;
   flows(end: "home" | "work", cells: Uint32Array): Promise<Flows | null>;
   intercitySelection(end: "home" | "work", cells: Uint32Array, still?: () => boolean): Promise<IntercitySelection | null>;
@@ -729,8 +729,9 @@ export const cityCells = (city?: CityId): Promise<CityCells | null> => queries?.
 export const zoneTripLengths = (zone?: CityId): Promise<TripLengths | null> => queries?.tripLengths(zone) ?? Promise.resolve(null);
 /** Local trip legs a day per cell by mode, for the solve `demandView` shows. One 4.9 MB answer in
  * New York. `purpose`: one purpose's legs only (T-158); longer trips have no local legs (zeros).
- * `city`: a nearby zone's (T-276), not cached; null while that zone is not in the solve shown. */
-export const cellModes = (purpose: PurposeFilter = "all", city?: CityId): Promise<CellModes | null> => queries?.cellModes(purpose, city) ?? Promise.resolve(null);
+ * `city`: a nearby zone's (T-276), not cached; null while that zone is not in the solve shown. `terminals` (T-4658): the
+ * airport purpose with its terminals alone at the destination end, not its visitors' cells too. */
+export const cellModes = (purpose: PurposeFilter = "all", city?: CityId, terminals = false): Promise<CellModes | null> => queries?.cellModes(purpose, city, terminals) ?? Promise.resolve(null);
 /** T-2508: which solve `cellModes` would read the zone's legs from now (bubbles built from another are stale) */
 export const legsKey = (city?: CityId): string => queries?.legsKey(city) ?? "";
 /** A station's catchment and where its riders go, for the solve `demandView` shows; `top` zones

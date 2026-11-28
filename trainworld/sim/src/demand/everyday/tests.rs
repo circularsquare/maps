@@ -657,16 +657,32 @@ fn airport_and_medical_purposes_conserve_and_stay_optional() {
     for q in 0..5 {
         assert!(a.solve(q));
     }
-    let selected = a.selection(1, &[1]);
+    // T-4658: the visitors' share of the trips counts the other way round, the terminal at the home end
+    let visitors = a.airport_visitor[0] as f64;
+    assert!(visitors > 0.0 && visitors < 1.0, "{visitors}");
     let stride = 30 + 3 * 2;
-    let air = &selected[AIRPORT * stride..(AIRPORT + 1) * stride];
-    assert!((air[..15].iter().sum::<f32>() - 50.0).abs() < 1e-3);
-    assert!((air[15..30].iter().sum::<f32>() - 50.0).abs() < 1e-3);
-    let early = (0..3).map(|m| air[m * 5 + 4]).sum::<f32>();
-    assert!((early / 50.0 - OUTWARD[AIRPORT][4]).abs() < 1e-5);
+    let timing = |end: u32, cell: u32| {
+        let selected = a.selection(end, &[cell]);
+        let air = &selected[AIRPORT * stride..(AIRPORT + 1) * stride];
+        let sum = |part: &[f32]| part.iter().sum::<f32>() as f64;
+        (sum(&air[..15]), sum(&air[15..30]), (0..3).map(|m| air[m * 5 + 4]).sum::<f32>() as f64)
+    };
+    let (out, back, early) = timing(1, 1);
+    assert!((out - 50.0 * (1.0 - visitors)).abs() < 1e-3 && (back - 50.0 * (1.0 - visitors)).abs() < 1e-3, "{out} {back}");
+    assert!((early / out - OUTWARD[AIRPORT][4] as f64).abs() < 1e-5);
+    assert!((timing(0, 1).0 - 50.0 * visitors).abs() < 1e-3, "the terminal is the visitors' home end");
+    assert!((timing(0, 0).0 - 50.0 * (1.0 - visitors)).abs() < 1e-3 && (timing(1, 0).0 - 50.0 * visitors).abs() < 1e-3);
     let modes = a.cell_modes();
     let all = modes[..6].iter().sum::<f32>() as f64;
     assert!((all - 2.0 * a.totals.iter().sum::<f64>()).abs() < 1e-2);
+    // the terminals' orientation is the old one: all at the activity end, and the same total
+    let old = a.cell_modes_of_day_terminals(AIRPORT as u32, WEEKDAY as u32);
+    let (home, act) = (old[..3 * 2].iter().sum::<f32>() as f64, old[3 * 2..6 * 2].iter().sum::<f32>() as f64);
+    assert!((home - act).abs() < 1e-2 && (act - 2.0 * a.totals[AIRPORT]).abs() < 1e-2);
+    assert!(old[3 * 2..6 * 2].chunks(2).all(|b| b[0] == 0.0), "no trips end at the first cell: {old:?}");
+    let flipped = a.cell_modes_of(AIRPORT as u32);
+    let at_hotel: f64 = flipped[3 * 2..6 * 2].chunks(2).map(|b| b[0] as f64).sum();
+    assert!((at_hotel - 2.0 * a.totals[AIRPORT] * visitors).abs() < 1e-2, "{at_hotel}");
     // optional: airport without medical, and a pack with no airport (Springfield) keeps the slot
     let (h, b) = facility_fixture(&x, Some(&[0.0, 50.0]), None);
     assert_eq!(EverydayApi::new(&h, &b).unwrap().purpose_count(), 5);

@@ -79,7 +79,7 @@ export function startAirportMarks(map: MlMap, overlay: Overlay) {
     const key = `${zone}:${day}`, at = demandView.peek();
     if (!at || known.get(key)?.at === at || asked.has(key)) return;
     asked.add(key);
-    const [cells, modes] = await Promise.all([cityCells(focus ? undefined : zone), cellModes("airport", focus ? undefined : zone)]);
+    const [cells, modes] = await Promise.all([cityCells(focus ? undefined : zone), cellModes("airport", focus ? undefined : zone, true)]);
     asked.delete(key);
     if (!cells || !modes || modes.day !== day) {
       // a result landed while it was asked for, or the zone is not in the solve yet: ask again

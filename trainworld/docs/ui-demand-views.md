@@ -226,8 +226,8 @@ hover and clicks. They do not enlarge the station's click target.
   bubble adds "Click to explore this trip". Every demand hover with a mode split uses the bar (the
   airport badges too). A bubble's hover has no split by trip purpose (Anita, 2026-10-19, T-697).
 - **Airports** [T-448, T-674, `map/airportMarks.ts`]: a small black plane (14 px, a thin white
-  halo) on each airport's busiest terminal cell, so on its biggest destination bubble; no bubble
-  of its own. Shown with Destinations or Total under All purposes or Airport, for the focused zone and the
+  halo) on each airport's busiest terminal cell, found from the terminals' own legs (a terminal is a
+  Homes bubble too, as the airport's visitors are counted: below); no bubble of its own. Shown with Destinations or Total under All purposes or Airport, for the focused zone and the
   nearby zones, hidden while a bubble is selected and in the city overview. Airports are the cells
   that receive the airport purpose's legs (500 a day or more), terminal cells within 2.5 km sharing
   one plane. Planes take no clicks (a click reaches the bubble under); the hover, within 8 px of
@@ -237,6 +237,12 @@ hover and clicks. They do not enlarge the station's click target.
   from across the zone line too (an airport in a zone apart from its city, T-2896): each 6 km zone's
   share of them at the airport end spread over its terminal cells by the cells' own airport legs
   [T-3500], and at the home end over its homes as the other regional trips [T-3503].
+  Under Homes and Destinations the airport trips' visitor ends (the jobs and leisure jobs half of
+  the mix, `airport_visitor` in `everyday.rs`) count the other way round [T-4658]: the terminal is
+  the home end and the hotel's cell the destination, so hotels show under Destinations. The trip
+  explorer counts them the same way. Trips, rides and totals do not move. Across the zone line
+  the visitor share is a flat half of each airport leg (`AIRPORT_VISITORS`, `demandQueries.ts`);
+  a selection's airport legs across the zone line keep the terminal as destination.
 - **Attractions** [T-263, `map/attractionMarks.ts`]: a small classical front (12 px, map ink with
   a land-coloured halo) on each attraction of the world file, with or without bubbles. From zoom
   12, or 10 with the purpose filter on Attractions (each mark follows its attraction every frame

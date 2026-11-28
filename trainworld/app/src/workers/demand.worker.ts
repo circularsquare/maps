@@ -1567,8 +1567,8 @@ function selectionSquares(id: CityId, a: DemandApi, end: number, cells: Uint32Ar
     i++;
   }
   if (end !== 1 || !e || AIRPORT_KIND < 0 || AIRPORT_KIND >= e.purpose_count()) return { xy, share };
-  const m = e.cell_modes_of_day(AIRPORT_KIND, day);
-  if (m.length !== 6 * n) return { xy, share };
+  const m = e.cell_modes_of_day_terminals(AIRPORT_KIND, day);
+  if (m.length !== 8 * n) return { xy, share };
   const chosen = new Set(cells);
   const by = new Map<number, [number, number]>();
   for (let c = 0; c < n; c++) {
@@ -1728,7 +1728,7 @@ function query(msg: Query) {
     } else if (msg.kind === "purposeModes") {
       // one everyday purpose's legs (T-158); a city without that purpose answers empty, not null
       const layer = live ? everyday.get(msg.city) : undefined;
-      const modes = !live ? null : layer && msg.purpose < layer.purpose_count() ? withNone(layer.cell_modes_of_day(msg.purpose, day), layer.cell_unreach_day(msg.purpose, day)) : new Float32Array(0);
+      const modes = !live ? null : layer && msg.purpose < layer.purpose_count() ? (msg.terminals ? layer.cell_modes_of_day_terminals(msg.purpose, day) : withNone(layer.cell_modes_of_day(msg.purpose, day), layer.cell_unreach_day(msg.purpose, day))) : new Float32Array(0);
       sendMessage({ kind: "purposeModes", id: msg.id, version: msg.version, mask: live ? a!.solved_mask() : 0, modes }, modes ? [modes.buffer] : []);
     } else if (msg.kind === "transfers") {
       if (split) {
@@ -1798,7 +1798,7 @@ function query(msg: Query) {
       const e = msg.purpose === -2 ? null : b?.e;
       const has = !!e && msg.purpose < e.purpose_count();
       // each part its own buffer, even empty: every one is transferred
-      const parts = !e ? [] : groupMasks.map((m) => has ? withNone(msg.purpose === -1 ? e.cell_modes_mask_day(m, day) : e.cell_modes_of_mask_day(msg.purpose, m, day), e.cell_unreach_mask_day(msg.purpose, m, day)) : new Float32Array(0));
+      const parts = !e ? [] : groupMasks.map((m) => has ? (msg.terminals ? e.cell_modes_of_mask_day_terminals(msg.purpose, m, day) : withNone(msg.purpose === -1 ? e.cell_modes_mask_day(m, day) : e.cell_modes_of_mask_day(msg.purpose, m, day), e.cell_unreach_mask_day(msg.purpose, m, day))) : new Float32Array(0));
       sendMessage({ kind: "bare", id: msg.id, commute, masks: parts.length ? groupMasks : [], parts }, [...(commute ? [commute.buffer] : []), ...parts.map((p) => p.buffer)]);
     } else if (msg.kind === "bareFlows") {
       // T-336: a bare zone's selection with no rail: the commuters' far end as `flows` gives it

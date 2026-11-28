@@ -348,7 +348,9 @@ export type ToDemand =
   | { kind: "icStation"; id: number; city: CityId; version: number; round: number; station: number }
   /** one everyday purpose's local trip legs per cell by mode over this worker's periods
    * (`EverydayApi.cell_modes_of`, T-158); `purpose` indexes `EVERYDAY_KEYS` (game/purposes.ts) */
-  | { kind: "purposeModes"; id: number; city: CityId; version: number; round: number; purpose: number }
+  | { kind: "purposeModes"; id: number; city: CityId; version: number; round: number; purpose: number;
+      /** T-4658: the airport's terminals alone at the activity end (`EverydayApi.cell_modes_of_day_terminals`), not its visitors' ends counted as destinations */
+      terminals?: boolean }
   /** transfers over this worker's periods (T-176), every population and purpose together, with
    * either end at one of `nodes` (route nodes, the result arrays' order) */
   | { kind: "transfers"; id: number; city: CityId; version: number; round: number; nodes: Uint32Array }
@@ -366,7 +368,7 @@ export type ToDemand =
       near?: { place: number; gid: number } }
   /** T-325, the aux worker: a bare zone's legs per cell with no rail, any version. `purpose` -1:
    * commutes and every everyday purpose, -2: commutes alone, k >= 0: everyday kind k alone */
-  | { kind: "bare"; id: number; city: CityId; version: number; round: number; purpose: number }
+  | { kind: "bare"; id: number; city: CityId; version: number; round: number; purpose: number; terminals?: boolean }
   /** T-336, the aux worker: a bubble selection of a bare zone, as `flows` and `purposes` answer
    * for a solved one; any version */
   | { kind: "bareFlows"; id: number; city: CityId; version: number; round: number; end: number; cells: Uint32Array }
