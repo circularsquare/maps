@@ -281,7 +281,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4649 [P3] {L:checks} Archive standing checks unrun in 30 days
   - Context: Code health review 11-28: 326 standing checks, most never run; your yes to archiving over sweeping them.
   - Goal: checks/ keeps only checks run in the last 30 days, smoke's, and ones a doc names; the rest move to checks/old.
-- T-4650 [P2] {L:code-health} demandClient.ts split by moves only (taking, 2026-11-28, agent split4650)
+- T-4650 [P2] {L:code-health} demandClient.ts split by moves only
   - Context: Code health review 11-28: one 6,273-line class, 6 of 7 T-4220 agents compacted on it; your yes to splitting big files first. The findings file has the split table.
   - Goal: demandClient.ts under 1,500 lines in four stages (LOD, progress, queries, aside and focus), figures to the bit.
   - Other: notes/code-health-2026-11-28-demand.md
@@ -296,7 +296,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4653 [P3] {L:code-health} {after:T-4648} Metrics script for the code health review
   - Context: Code health review 11-28: each reviewer spent about a third of its run building size and churn tables.
   - Goal: One script prints, per area, file sizes, longest functions, churn without data files, fix commits and perfOff uses.
-- T-4654 [P2] {L:code-health} Fix the parked review findings (taking, 2026-11-28, agent fix4654)
+- T-4654 [P2] {L:code-health} Fix the parked review findings
   - Context: Your 11-28 call: findings are fixed when found, so the ones parked in notes/release-findings.md get fixed now, money and lost data first (T-4624, T-4520, T-1447).
   - Goal: Each finding checked against the code and fixed, or struck with why; the file empty.
 - T-4655 [P2] {L:world-tooling} A rebuild queue for spare cores
@@ -309,6 +309,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4657 [P2] {L:airports} Airport trips too low, three questions
   - Context: Players keep saying airport demand is too low. You, 11-28: do we count airport workers; can we find better daily passenger counts per airport; and why not model arriving visitors as living at the airport ("i feel like we could do tht").
   - Goal: Each question answered with figures against real airport rail counts, and a proposal for you.
+- T-4658 [P2] {L:airports} Airport trips' visitor ends count as Destinations (taking, 2026-11-28, agent air4658)
+  - Context: Each airport outing starts at a home, job or leisure-job cell (hotels) and ends at the terminal, so a visitor's hotel shows in Homes bubbles. You, 11-28: "yeah lets flip it."
+  - Goal: The job and leisure-job ends of airport trips count under Destinations, residents' ends under Homes; trip figures unchanged.
 - T-4424 [P2] {L:checks} Second Claude account
   - Context: You, 11-27: "i think i'll get a second claude subscription." Set up 11-27: the claude2 command, the .claude-2 folder, shared maps memory, tools look in both folders, next_orchestrator.py --account 2. Logged in 11-27; sessions on the two accounts do not see each other (no messages between them). Left: memory check from a claude2 session.
   - Goal: A claude2 session in maps uses the shared memory and your global CLAUDE.md.
@@ -360,7 +363,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4070 [P2] {L:station-placement} {after:T-4037} Ctrl click draws a station box without snapping
   - Context: Your scratch pad, 11-23: "some people also dislike the snapping when drawing station boxes, we can also ctrl click to override here." Same gesture as T-4069; the track rework's station tool (T-4037 g3/g4) is changing placement now, so after that lands.
   - Goal: Ctrl+click draws the station box where the pointer is, no snapping.
-- T-4083 [P2] {L:buses} Manual connections between bus stops and stations (taking, 2026-11-28, agent busstop1)
+- T-4083 [P2] {L:buses} Manual connections between bus stops and stations
   - Context: Your scratch pad, 11-23: "allow making manual connections between bus stops and other stations." Split from T-4079. A bus stop gets a new id whenever an edit places the stops again, so a connection needs a stop that keeps its identity across edits and saves; T-4080 (naming bus stops) needs the same, so one design.
   - Goal: A player connects a bus stop to a station or stop up to 1 km away; riders change on foot as within a complex; it survives edits and a save.
   - Other: notes/T-4079.md
@@ -578,9 +581,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: Closes with the last of its stages; release 1 merges into master after the crash round and the Asia edit speed run (T-4519, T-4521).
   - Other: Your notes verbatim: notes/T-3444.md; the plan: notes/T-3444-design/10-build-plan.md. Requirements folded in 11-20 (T-2767, T-2701, T-763): notes/review-edit-speed-2026-11-20.md
 - T-4026 [P2] {L:track-rework} {after:T-3963} TWT7 outside the game before the merge
-  - Context: Before tw/track merges into master: shonei-server's save check must walk TWT7 (every body level) at the final save level, building on T-4435's level 43 (not deployed), and `pipeline/readsave.py` must read TWT7 with its path parts. One server deploy on your yes, before release 1 ships.
+  - Context: Built 11-28: shonei-server's save check walks TWT7 body levels 1-7 (branch tw-track-save-check, 68c721b, not deployed) and readsave.py reads it. Left at the merge: one side renumbers the save level (master's LMV1 block), the server walks LMV1, rebase, then one deploy on your yes.
   - Goal: A TWT7 save at the final level passes the server check and readsave.py on a real save.
-  - Other: notes/T-3444-design/07-saves.md "Save level"
+  - Other: notes/T-4026.md
 - T-3958 [P2] {L:track-rework} {after:T-3965} Ship the re-saved sandbox starts at the merge
   - Context: Stage 3g landed on tw/track 11-22: `realnet.py resave` re-saves all 41 starts as TWT7 with bundles (same fingerprints, London 256 ms), but data/packs/real keeps today's TWT6 files since master can't read TWT7. T-3965 rebuilds them with station records first.
   - Goal: At the merge, in an empty `REALNET_OUT`, `realnet.py resave` exits 0 with 41 lines, then `realnet.py ship` (never ship without it: stale October files). Steps in notes/T-3958.md.
@@ -632,11 +635,11 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The starts rebuilt with stations as records, keeping today's stations.
   - Goal: Every start loads settled; rides within 2% of today's.
   - Other: Then T-3958 ships them. Files: realsave.rs, realshared.py. 1-2 h. stage 4f
-- T-3966 [P2] {L:track-rework} {after:T-4037} Drawn network rebuilt per bundle (taking, 2026-11-28, agent bundles3966)
-  - Context: Master's T-4153 now redraws only what an edit touched (your 11-23 call), so this stage keeps that true on tw/track with stations off the track: ribbons keyed by a line's tracks with parts merged, so a station placed redraws no other bundle or line.
+- T-3966 [P2] {L:track-rework} Drawn network rebuilt per bundle
+  - Context: 11-28: a station on built track redraws no other piece or line (a false way back fixed): NYC 15-19 ms. The 2,647-station save is still 70-86 ms: rows compared field by field after the sim re-times a piece, and about eight whole-network passes each build.
   - Goal: A station on built track no slower than master's for the same click, on real NYC and the 2,647-station save; ?patch=check clean.
-  - Other: Closes T-2767 and T-2701. Files: network.ts, lineBands.ts, strokePost.ts, strokeSlots.ts. 1.5-3 h. stage 5a
-- T-3967 [P2] {L:track-rework} {after:T-3966} Line ribbons per track
+  - Other: Closes T-2767 and T-2701. notes/T-3966.md
+- T-3967 [P2] {L:track-rework} Line ribbons per track (taking, 2026-11-28, agent ribbons3967)
   - Context: Lines side by side on one track laid out from their paths; `besideSamples` goes for the ribbons and the network diagram, which reads it too (clockPost.ts, diagram/graph.ts). Left by T-4034: Traffic view trains off their band on 3+ tracks; ribbons crossing into track order where 4 tracks begin; a line's own way back over 3+ tracks never ran.
   - Goal: Midtown's ribbons and the diagram look as today; the Penn Station to Emeryville preview timed (3 s on 10-19).
   - Other: Closes T-763. Files: lineBands.ts, corridors.ts, clockPost.ts, diagram/graph.ts. 2-4 h. stage 5b
@@ -1391,25 +1394,25 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
 Also T-1344's Paris and London items if those metros are rebuilt.
 
 ### US replan (T-1189's US part)
-- T-1019 [P3] {L:jobs-places} {after:US replan} Schools, colleges and airports for planned US rows
+- T-1019 [P3] {L:jobs-places} Schools, colleges and airports for planned US rows
   - Context: Planned US rows lack NCES schools, IPEDS and FAA enplanements.
   - Other: notes/someday.md
-- T-1034 [P3] {L:jobs-places} {after:US replan} Planned US rows' home end from LODES
+- T-1034 [P3] {L:jobs-places} Planned US rows' home end from LODES
   - Context: Planned US rows need home ends by block.
   - Other: notes/someday.md
-- T-142 [P3] {L:jobs-places} {after:US replan} Private schools in US packs
+- T-142 [P3] {L:jobs-places} Private schools in US packs
   - Context: US packs lack private schools.
   - Other: notes/T-142.md
-- T-203 [P3] {L:jobs-places} {after:US replan} Medical sites mapped as multipolygons
+- T-203 [P3] {L:jobs-places} Medical sites mapped as multipolygons
   - Context: Medical sites mapped as multipolygon relations are skipped.
   - Other: notes/someday.md
-- T-548 [P3] {L:jobs-places} {after:US replan} {after:T-203} Rerun hospital beds pool after T-203
+- T-548 [P3] {L:jobs-places} {after:T-203} Rerun hospital beds pool after T-203
   - Context: The bed pool predates the multipolygon medical sites fix (T-203).
   - Other: notes/T-387.md
-- T-235 [P3] {L:jobs-places} {after:US replan} Rerun the park draw on new population
+- T-235 [P3] {L:jobs-places} Rerun the park draw on new population
   - Context: T-234 changed the population the park draw uses.
   - Other: notes/someday.md
-- T-1933 [P2] {L:airports} {after:US replan} Airport jobs on the terminals
+- T-1933 [P2] {L:airports} Airport jobs on the terminals
   - Context: A census block's jobs over an airport go to its airport_trips cells, so JFK is one cluster instead of about 30 equal bubbles. You said later rebuild.
   - Goal: Airport jobs land on the terminals (build_city.py block spread).
   - Other: notes/T-1905.md
