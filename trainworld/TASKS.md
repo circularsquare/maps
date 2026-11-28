@@ -170,7 +170,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4095 [P3] {L:checks} Agent worktrees with only trainworld checked out
   - Context: From T-4088: each tree is a full 1.4 GB copy of maps/, of which about 0.2 GB is trainworld; a sparse checkout in agent-tree.mjs would save 10-15 GB with 10 trees.
   - Goal: New trees hold only trainworld (and what its builds need); land and remove still work.
-- T-4153 [P2] {L:edit-speed} Redraw only the cut stretch of a line
+- T-4153 [P2] {L:edit-speed} {after:T-4521} Redraw only the cut stretch of a line
   - Context: You, 11-23: "this is the entire issue". Stage 12 (tree cut4153, 11-28): the samples' tables written in place and each line's strokes its own, so a station edit copies no table in the build. Left: the bands' last whole-line copies for a cut line (10-15 ms on your Asia save), the counts map, a cut line's inner stops.
   - Goal: A station on a line's track on Asia under 100 ms of network build, timed on a quiet machine.
   - Other: Folds in T-4429, T-4459. notes/T-4153.md "Stage 12"; notes/T-4267.md section 4 (B4)
@@ -182,15 +182,15 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Paused: already under 50 ms (her 11-27). From T-4284: after each edit, in idle time, the page's upkeep shares go over every edge, station and bus route point (3.5-6.3 ms on your Asia save), and the region shares post their whole table.
   - Goal: Under 0.5 ms an edit on Asia.
   - Other: notes/T-4150.md "Left"
-- T-4431 [P1] {L:edit-speed} A station's owed settle under 40 ms on the trunk
+- T-4431 [P1] {L:edit-speed} {after:T-4521} A station's owed settle under 40 ms on the trunk
   - Context: Stages 1-2 (11-28, exact): the weekend service shares the weekdays' rebuilt passing plans, and takes their rebuilt lines and each timetable its holds leave the same (small on your Asia trunk: its lines run other weekend rates). The rest is the shared stretch's own work: a new stop moves every later meeting. Left: T-4445, T-4446, T-4590, T-4591, T-4432.
   - Goal: Under 40 ms natively on the click run's trunk, measured once those land.
   - Other: notes/T-4431.md; notes/T-4281.md "Stage 4"
-- T-4590 [P2] {L:edit-speed} Passing plans worked out with less sweeping
+- T-4590 [P2] {L:edit-speed} {after:T-4521} Passing plans worked out with less sweeping
   - Context: From T-4431 and T-4504: after a station on your Asia trunk, the passing plans' outcomes are most of both capacity updates (66 a click, about 0.4 ms each in Node). On the long stretches 87% of each sweep's trains are warm-up, and 24 phases are tried. Fewer of either moves figures slightly.
   - Goal: Half the plans' cost on that click, the figure shift (total rail trips, lines that move most) brought to you before landing.
   - Other: notes/T-4504.md; notes/T-4431.md
-- T-4591 [P2] {L:edit-speed} Rebuilt lines' profiles keep the hops a new stop leaves
+- T-4591 [P2] {L:edit-speed} {after:T-4521} Rebuilt lines' profiles keep the hops a new stop leaves
   - Context: From T-4431: a station rebuilds its lines' whole runs and profiles (the weekend copy takes the weekdays' since stage 2). Past the two hops around it each bare hop is the same, moved a few mm; on your Asia trunk the passing plans' waits move along the whole shared stretch, so those holds are planned again anyway.
   - Goal: The hops and holds a new stop leaves taken from before, figures within rounding, if a first measure on the trunk shows them worth it.
   - Other: notes/T-4431.md
@@ -210,7 +210,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: From review30 of T-4272: a purchase is shared by value between every line whose cars rose, across fleets, so part of a bus purchase can be booked to a rail line's regions. The total is right.
   - Goal: Each mode's purchase booked only to lines of that mode.
   - Other: notes/T-4272.md "Left"
-- T-4442 [P1] {L:edit-speed} Later clicks on running track under 100 ms
+- T-4442 [P1] {L:edit-speed} {after:T-4521} Later clicks on running track under 100 ms
   - Context: Stage 1 (11-28, tree clicks4442): a quick run shares its train work (your 11-27 yes), which now runs in three pieces a click can go between; a click during the last (the settle and timing) still waits. Left: that piece split, trains noted only for lines reached, far lines later only if still slow, then your Asia click run.
   - Goal: Every station and track delete of the click run confirmed within 100 ms on your Asia save, timed in the page.
   - Other: Folds in T-4272, T-4432 (splitting the settle, the fallback), T-4446, T-4464. Stages A1, C4, C7 in notes/T-4267.md section 4; notes/T-4281.md "Stage 4"; notes/T-4272.md; notes/T-4442.md
@@ -234,7 +234,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: After every edit the worker copies the whole save for crash recovery (3-20 ms, twice 74-99 on your Asia save), and autosave runs once a minute and after each paid edit (60-100 ms more on a 44-year save). A click that lands on either waits behind it.
   - Goal: No crash copy or autosave between an edit's answer and the next click; a recovery still loses no edit.
   - Other: Folds in T-4350. notes/T-4267.md section 4 (D4); notes/T-4348.md
-- T-4460 [P2] {L:edit-speed} Renderer leftovers by changed stations and lines
+- T-4460 [P2] {L:edit-speed} {after:T-4521} Renderer leftovers by changed stations and lines
   - Context: T-4267 stage B8. After each edit the renderer still redoes its train guard (2-14 ms), its groups (2-13) and transfer bubbles (3-6) over the whole save, and with a demand view on sends the whole layer again.
   - Goal: Renderer and the frame after under 20 ms for a station on Asia.
   - Other: notes/T-4267.md
@@ -274,7 +274,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: From T-4359: a load adds each zone viewed while it runs and keeps it open until the load ends (Lantian 208 s in your session); a game load's card still does. At a save's load the default zone (New York) kept a "Loading city data" bar for 7 s after the view left it.
   - Goal: A zone viewed during a load opens and closes on its own.
   - Other: notes/T-4359.md
-- T-4645 [P2] {L:board} Board titles capped and In progress by task
+- T-4645 [P2] {L:board} Board titles capped and In progress by task (taking, 2026-11-28, agent boardcap)
   - Context: You, 11-28: "we should hard cap these lengths and reject ones that are too long, as it messses up the twboard layout"; "in progress" should show "the particular tasks that were in progress rather than th elines, like in the Up Next column". The long part was the taking mark added to the title.
   - Goal: tasks.py refuses a title over 10 words, the board shows the taking mark apart from the title, and In progress lists tasks like Up next.
 - T-4424 [P2] {L:checks} Second Claude account
