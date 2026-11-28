@@ -298,6 +298,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4655 [P2] {L:world-tooling} A rebuild queue for spare cores
   - Context: You, 11-28: "do we have a general like 'rebuild queue' that we can draw from if we have lots of free compute? lets build that. i think we probably have lots of stuff that could potentiall go into it." Today rebuilds wait as {after:next world rebuild} tags on about 10 tasks and in T-3245.
   - Goal: One queue of ready rebuild jobs that runs the top one whenever the core ledger has room, yields to claims, and shows on the board.
+- T-4660 [P2] {L:track-rework} Lane table write out of bounds on your Asia save
+  - Context: speed3966b on tw/track, 11-28: loading your Asia save, no edit, throws "offset is out of bounds" in putSlots (trainSlots.ts) 9 times; with ?patch=check "T-4274 check: ... lane (208 slots, keys 0 2 4 6)". NYC clean. Not known whether master has it too.
+  - Goal: Cause found and fixed on whichever branch has it, with the Asia save loading clean.
 - T-4424 [P2] {L:checks} Second Claude account
   - Context: You, 11-27: "i think i'll get a second claude subscription." Set up 11-27: the claude2 command, the .claude-2 folder, shared maps memory, tools look in both folders, next_orchestrator.py --account 2. Logged in 11-27; sessions on the two accounts do not see each other (no messages between them). Left: memory check from a claude2 session.
   - Goal: A claude2 session in maps uses the shared memory and your global CLAUDE.md.
