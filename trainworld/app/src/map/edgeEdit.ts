@@ -15,6 +15,7 @@ import { lngLatToPack, packToLngLat } from "../game/coords";
 import { describeIssues } from "../game/issues";
 import { designSpeed, selection, tool } from "../game/ui";
 import { edit, world } from "../game/world";
+import { dragAhead } from "../game/pieceAhead";
 import type { ClockClient, PreviewAnswer } from "../workers/clockClient";
 import { queryClock } from "../workers/clockClient";
 import type { PiInput } from "../workers/protocol";
@@ -27,8 +28,8 @@ import type { Overlay } from "./overlay";
 import { trackAt } from "./pick";
 import { marksLayer, placeAt } from "./screenPlace";
 import { touchInput } from "./touch";
-import { hidden, onBlueprintsHidden } from "./visibility";
-import { curveLabelled, curveLabels, CurveLabelPool, rampLabels, type CurveLabel } from "./trackTagRows";
+import { edgeOff, onBlueprintsHidden } from "./visibility";
+import { curveLabelled, curveLabels, CurveLabelPool, rampLabels, slowestFirst, type CurveLabel } from "./trackTagRows";
 
 /** A PI of a stretch, pack metres. */
 export interface EdgePi {
@@ -177,7 +178,11 @@ export class EdgeEditor {
     if (!d) return;
     this.drag = null;
     const edge = this.edge;
-    if (d.moved && edge >= 0) await edit({ op: "edgePis", edge, pis: this.shape.pis.map(toInput), design: designSpeed.peek() });
+    if (d.moved && edge >= 0) {
+      const pv = this.preview, e = world.peek()?.edges.find((x) => x.id === edge);
+      const strokes = pv?.ok && pv.pts.length >= 6 ? strokesFromPreview(pv.pts, false, undefined, false, pv.marks, pv.lanes ?? (e?.tracks === 1 ? 0 : 255), !!e?.hsr, !!e?.kind) : null;
+      await dragAhead(strokes, [edge], () => edit({ op: "edgePis", edge, pis: this.shape.pis.map(toInput), design: designSpeed.peek() }));
+    }
     this.endPreview();
   }
 
@@ -204,7 +209,8 @@ export class EdgeEditor {
   /** Squares and curve labels to the camera. */
   place() {
     // hidden while a node of the stretch is being dragged (map/nodeDrag.ts): they would be stale
-    const on = !this.loading && this.edge >= 0 && this.target() === this.edge && !live.nodeDrag?.dragging && !(hidden.blueprints && world.peek()?.edges.find((x) => x.id === this.edge)?.built === false);
+    const ed = this.edge >= 0 ? world.peek()?.edges.find((x) => x.id === this.edge) : undefined;
+    const on = !this.loading && !!ed && this.target() === this.edge && !live.nodeDrag?.dragging && !edgeOff(ed);
     const pis = on ? this.shape.pis : [];
     for (let i = 0; i < pis.length; i++) {
       const [x, y] = this.overlay.toScreen(...this.local(pis[i]));
@@ -221,15 +227,15 @@ export class EdgeEditor {
     const labels: CurveLabel[] = !on
       ? []
       : pv
-        ? [...rampLabels(pv.ramps), ...curveLabels(pv.verts)]
+        ? slowestFirst(rampLabels(pv.ramps), curveLabels(pv.verts))
         : this.shape.legacy
           ? []
-          : this.shape.pis
+          : slowestFirst(this.shape.pis
               .filter((c) => curveLabelled(c.used, c.kmh))
               .map((c) => {
                 const [x, y] = this.local({ x: c.mx, y: c.my });
                 return { x, y, kmh: c.kmh };
-              });
+              }));
     this.labels.place(labels, (x, y) => this.overlay.toScreen(x, y), this.overlay.cssW, this.overlay.cssH);
     if (pv && !pv.ok && this.drag) {
       const [x, y] = this.overlay.toScreen(...this.local(pis[this.drag.i]));

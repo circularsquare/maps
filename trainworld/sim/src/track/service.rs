@@ -5,9 +5,12 @@
 use super::capacity::{self, Capacity};
 use super::derived::DEntry;
 use super::geom;
-use super::net::{LoopKind, Network, PathEntry};
+use super::net::{DayFleet, LoopKind, Network, PathEntry};
 use super::params::*;
 use super::profile::{self, Hold, Profile};
+
+pub mod bends;
+pub mod check;
 
 /// One direction of a line. Offsets are metres along this direction's path, from the first
 /// stop's node.
@@ -137,6 +140,11 @@ impl Run {
 }
 
 impl LineSvc {
+    /// Whether a run names track an edit took away since it was built (an answered edit's owed services, T-4272). The
+    /// readers that look up the piece under each entry answer such a line as one not running until it is built again.
+    pub fn stale(&self, net: &Network) -> bool {
+        !self.is_bus() && self.runs.iter().take(self.live_runs()).any(|r| r.segs.iter().any(|p| !net.d_live(p.edge())))
+    }
     /// A line with no track: a bus or a ferry line.
     pub fn is_bus(&self) -> bool {
         self.bus.is_some()
@@ -162,6 +170,16 @@ impl LineSvc {
             return Some(s);
         }
         r.nodes.get(*r.stop_idx.get(k)? as usize).copied()
+    }
+    /// T-1067, T-4052: the most riders waiting at stop `k` of run `run`: a platform side's `WAITING_CAP` at a
+    /// station or a port; at a bus line's stop, which has no platform, `BUS_STOP_WAITING`, or `BRT_STATION_WAITING`
+    /// at a BRT station.
+    pub fn waiting_cap(&self, net: &Network, run: usize, k: usize) -> f64 {
+        use super::boarding::{BRT_STATION_WAITING, BUS_STOP_WAITING, WAITING_CAP};
+        let Some(plan) = self.bus.as_ref().filter(|_| !self.ferry) else { return WAITING_CAP };
+        let n = plan.stops.len();
+        let at = plan.stops.get(if run == 0 { k } else { n.wrapping_sub(1 + k) }).and_then(|s| s.station);
+        if at.is_some_and(|s| net.is_brt_station(s)) { BRT_STATION_WAITING } else { BUS_STOP_WAITING }
     }
 }
 
@@ -278,12 +296,41 @@ pub struct InFlight {
     /// the offset alone would move the train. In piece terms (T-4032): an edit can give the piece
     /// other tracks (single made double), and the train keeps its place.
     at: Option<(PathEntry, usize, f64)>,
+    /// T-4133: what `note_changes` reads of its profile and run (`train_key`): the same after the edit,
+    /// the train stands where it was.
+    key: u64,
 }
 
 /// Where a run goes over each piece entry: the index of its first entry there (the parts of a cut
-/// track are one), and the piece entry.
-fn piece_starts(net: &Network, r: &Run) -> Vec<(usize, PathEntry)> {
-    (0..r.segs.len()).filter(|&i| i == 0 || !net.d_inner_to(r.segs[i - 1])).map(|i| (i, net.d_pentry(r.segs[i]))).collect()
+/// track are one), and the piece entry; None on track an edit since took away (`Network::d_live`).
+fn piece_starts(net: &Network, r: &Run) -> Vec<(usize, Option<PathEntry>)> {
+    (0..r.segs.len()).filter(|&i| i == 0 || !net.d_inner_to(r.segs[i - 1])).map(|i| (i, net.d_live(r.segs[i].edge()).then(|| net.d_pentry(r.segs[i])))).collect()
+}
+
+/// T-4133: the bits of what moving a train again reads: its profile's phases and length, and its
+/// run's path and offsets.
+fn train_key(r: &Run, p: &Profile) -> u64 {
+    let bits = p.phases.iter().flat_map(|x| [x.t, x.s, x.v, x.a]).chain([p.duration, r.len]).chain(r.seg_off.iter().copied()).map(f64::to_bits);
+    bits.chain(r.segs.iter().map(|&x| x.raw() as u64)).fold(0xcbf2_9ce4_8422_2325, |h, x| (h ^ x).wrapping_mul(0x100_0000_01b3))
+}
+
+/// T-4133: `train_key` once per line, run, slot and variant (per line, the few it has).
+struct TrainKeys(Vec<Vec<([u8; 3], u64)>>);
+
+impl TrainKeys {
+    fn new(lines: usize) -> TrainKeys {
+        TrainKeys(vec![vec![]; lines])
+    }
+    fn of(&mut self, ls: &LineSvc, l: u32, run: u8, level: u8, var: u8) -> u64 {
+        let v = &mut self.0[l as usize];
+        let at = [run, level, var];
+        if let Some(&(_, k)) = v.iter().find(|x| x.0 == at) {
+            return k;
+        }
+        let k = train_key(&ls.runs[run as usize], ls.prof_of(run as usize, level as usize, var));
+        v.push((at, k));
+        k
+    }
 }
 
 /// Where offset `s` is on a run's path, as `InFlight::at` keeps it.
@@ -294,7 +341,8 @@ pub(crate) fn ground_at(net: &Network, r: &Run, s: f64) -> Option<(PathEntry, us
     let starts = piece_starts(net, r);
     let k = starts.partition_point(|&(i, _)| r.seg_off[i] <= s).saturating_sub(1);
     let (i, p) = starts[k];
-    let nth = starts[..k].iter().filter(|x| x.1 == p).count();
+    let p = p?;
+    let nth = starts[..k].iter().filter(|x| x.1 == Some(p)).count();
     Some((p, nth, s - r.seg_off[i]))
 }
 
@@ -302,7 +350,7 @@ pub(crate) fn ground_at(net: &Network, r: &Run, s: f64) -> Option<(PathEntry, us
 /// longer has that entry.
 pub(crate) fn offset_at(net: &Network, r: &Run, at: (PathEntry, usize, f64)) -> Option<f64> {
     let starts = piece_starts(net, r);
-    let k = (0..starts.len()).filter(|&k| starts[k].1 == at.0).nth(at.1)?;
+    let k = (0..starts.len()).filter(|&k| starts[k].1 == Some(at.0)).nth(at.1)?;
     let end = starts.get(k + 1).map_or(r.len, |x| r.seg_off[x.0]);
     Some((r.seg_off[starts[k].0] + at.2).min(end))
 }
@@ -313,6 +361,9 @@ pub struct Before {
     lat: Vec<Option<Lattice>>,
     flight: Vec<InFlight>,
     lens: Vec<[f64; 2 * SLOTS]>,
+    /// T-4133: how many lines `changed` held: what the edit notes after this is what it touched
+    /// (`Service::touched_since`).
+    noted: usize,
 }
 
 /// The earliest time a profile's train has reached `s` (it never goes back), within `[0, dur]`.
@@ -732,14 +783,74 @@ pub struct Service {
     /// them all (a world just made or reloaded).
     changed: Vec<u32>,
     pub changed_all: bool,
+    /// T-4299: the same lines for the model's kept money (`wasm/kept.rs`, `take_kept`), its own cursor
+    kept_changed: Vec<u32>,
+    kept_all: bool,
     /// Per line id, its own calendar (`Cal`): the kind of day of its holidays and its country's
     /// weekend. Not saved; the clock worker sends it (`TrackApi::set_line_rows`).
     pub cal: Vec<Cal>,
     /// T-3346 stage 2: the profiles `timing::retime` built last time, by what they were built
     /// from, so an edit elsewhere builds none of them again.
     pub timing_memo: std::collections::HashMap<(u32, u8, Vec<u64>), Profile>,
-    /// T-3346 stage 2: what `timing::retime` read last time; the same again keeps its variants.
-    pub timing_key: Vec<u64>,
+    /// T-4132: per cluster of lines `timing::retime` times together, by its first line: what it read
+    /// last time and the state it left its lines' variants in; both the same again keep them.
+    pub timing_keys: std::collections::HashMap<u32, (Vec<u64>, Vec<u64>)>,
+    /// T-4132: while a trial times no train (`TrackWorld::trial_with`), the variants each line it
+    /// rebuilds had before it, to put back after (`timing::put_back`); None otherwise.
+    pub timing_held: Option<Vec<(u32, super::timing::Held)>>,
+    /// T-4149: the lines whose runs lie anywhere new on the track since `take_moved` (`update_scoped`), for the clock
+    /// worker's drawn runs; None for every line (a service just made, never taken from). Put back after a trial
+    /// (`TrackWorld::trial_with`), with `spans`.
+    pub(crate) moved: Option<Vec<u32>>,
+    /// T-4281: per moved line and run, where it moved since `take_moved` (`Span`), None where that is not known; put
+    /// back after a trial with `moved`.
+    pub(crate) spans: std::collections::HashMap<(u32, u8), Option<Span>>,
+    /// T-4281: the spans of the lines the last `take_moved` listed (`take_spans`)
+    taken_spans: Vec<(u32, u8, Span)>,
+}
+
+/// T-4281: where a rebuilt line's run lies anywhere new: from offset `lo` to `hi` (offsets of the run now); before
+/// `lo` its points are where they were, bit for bit; past `hi` they are the same track's, each moved along it by
+/// at most `drift` metres (the run's length changed by about that much before them: a station splitting an edge moves
+/// the pieces' lengths by a few mm). Several rebuilds since a take add up.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Span {
+    pub lo: f64,
+    pub hi: f64,
+    pub drift: f64,
+}
+
+/// T-4281: how far apart two offsets of the same entry past a change may be and still count as moved by the run's
+/// length change alone, m
+const SPAN_EPS_M: f64 = 1e-6;
+
+/// T-4281: run `x`'s span against what it was (`segs`, `off`, `len`), its entries on track `touched` says the edit
+/// touched counted as changed; None when nothing past the start is alike.
+fn span_of(x: &Run, segs: &[DEntry], off: &[f64], len: f64, touched: &dyn Fn(DEntry) -> bool) -> Option<Span> {
+    let same_edge = |p: DEntry| !touched(p);
+    let (n0, n1) = (segs.len().min(off.len()), x.segs.len().min(x.seg_off.len()));
+    let mut i = 0;
+    while i < n0 && i < n1 && segs[i] == x.segs[i] && off[i].to_bits() == x.seg_off[i].to_bits() && same_edge(x.segs[i]) {
+        i += 1;
+    }
+    let shift = x.len - len;
+    if !shift.is_finite() {
+        return None;
+    }
+    // (the most an entry past the change moved along the run: the length change, give or take `SPAN_EPS_M`)
+    let (mut j, mut drift) = (0, shift.abs());
+    while j < n0 - i && j < n1 - i {
+        let (a, b) = (n0 - 1 - j, n1 - 1 - j);
+        let moved = x.seg_off[b] - off[a];
+        if segs[a] != x.segs[b] || !same_edge(x.segs[b]) || (moved - shift).abs() > SPAN_EPS_M {
+            break;
+        }
+        drift = drift.max(moved.abs());
+        j += 1;
+    }
+    let lo = if i < n1 { x.seg_off[i] } else { x.len };
+    let hi = if j > 0 { x.seg_off[n1 - j] } else { x.len };
+    (i > 0 || j > 0).then_some(Span { lo, hi: hi.max(lo), drift })
 }
 
 /// One run of the stops and path its trains run (`line`: the whole plan, or the part of it a
@@ -887,10 +998,23 @@ fn build_run(net: &Network, l: u32, on: &Served, rev: bool, train_len: f64, dwel
 /// each end, leaving out the stops it passes (T-3332); `arr`/`dep` keep every stop, a passed one
 /// timed as the train goes by.
 fn run_profile(run: &Run, dw: &[f64], turn: f64, holds: &[Hold]) -> Profile {
+    run_profile_planned(run, dw, turn, &hold_plan(run, holds, &mut profile::PlanMemo::default()))
+}
+
+/// What `holds` do on a run's hops (`profile::plan_holds`), the same for every timetable of it.
+pub(crate) fn hold_plan(run: &Run, holds: &[Hold], memo: &mut profile::PlanMemo) -> profile::HoldPlan {
+    match with_ends(run, &[], 0.0) {
+        None => profile::plan_holds(&run.limits, &run.stop_s, &run.jump, holds, run.brake(), memo),
+        Some((s, jump, ..)) => profile::plan_holds(&run.limits, &s, &jump, holds, run.brake(), memo),
+    }
+}
+
+/// `run_profile` with the holds planned.
+fn run_profile_planned(run: &Run, dw: &[f64], turn: f64, plan: &profile::HoldPlan) -> Profile {
     let Some((s, jump, stand, keep)) = with_ends(run, dw, turn) else {
-        return profile::run_with(&run.limits, &run.stop_s, &run.jump, dw, holds, &run.hops, run.brake());
+        return profile::run_planned(&run.limits, &run.stop_s, &run.jump, dw, plan, &run.hops, run.brake());
     };
-    let mut p = profile::run_with(&run.limits, &s, &jump, &stand, holds, &run.hops, run.brake());
+    let mut p = profile::run_planned(&run.limits, &s, &jump, &stand, plan, &run.hops, run.brake());
     let n = run.stop_s.len();
     let (mut arr, mut dep) = (vec![0.0; n], vec![0.0; n]);
     for (i, k) in keep.iter().enumerate() {
@@ -1022,8 +1146,30 @@ fn build_bus(net: &Network, l: u32, r: &super::bus::BusRoute) -> LineSvc {
     let rev_dw: Vec<f64> = fwd_dw.iter().rev().copied().collect();
     let rev_cut: Vec<f64> = fwd_cut.iter().rev().copied().collect();
     let rev_street: Vec<f64> = plan.street.iter().rev().map(|s| len - s).collect();
-    let make = |s: Vec<f64>, dw: &[f64], cut: &[f64], street: &[f64], pace: &super::bus::Pace| {
-        let p = super::bus::profile_cut(&s, dw, cut, street, pace, r.rule() != super::bus::StopRule::Auto);
+    // T-4380: a by-hand line whose start is no stop still runs from it: the trip is worked out from the route's end (a point
+    // that is no stop, `lead`), and the stops' own times are kept
+    let lead = plan.first_off && plan.stops[0].s > 0.0;
+    let make = |s: Vec<f64>, dw: &[f64], cut: &[f64], street: &[f64], pace: &super::bus::Pace, pre: bool, post: bool| {
+        let (mut ps, mut pd, mut pc) = (s.clone(), dw.to_vec(), cut.to_vec());
+        if pre {
+            ps.insert(0, 0.0);
+            pd.insert(0, 0.0);
+            pc.insert(0, 0.0);
+        }
+        if post {
+            ps.push(len);
+            pd.push(0.0);
+            pc.push(0.0);
+        }
+        let mut p = super::bus::profile_cut(&ps, &pd, &pc, street, pace, r.rule() != super::bus::StopRule::Auto);
+        if pre {
+            p.arr.remove(0);
+            p.dep.remove(0);
+        }
+        if post {
+            p.arr.pop();
+            p.dep.pop();
+        }
         let top = p.phases.iter().map(|x| x.v).fold(0.0, f64::max);
         Run {
             len,
@@ -1044,7 +1190,7 @@ fn build_bus(net: &Network, l: u32, r: &super::bus::BusRoute) -> LineSvc {
         ls.kind = LoopKind::Circle;
         ls.one_way = net.line_one_way[l as usize];
     }
-    ls.runs = [make(fwd_s, &fwd_dw, &fwd_cut, &plan.street, &pace), make(rev_s, &rev_dw, &rev_cut, &rev_street, &pace.reversed())];
+    ls.runs = [make(fwd_s, &fwd_dw, &fwd_cut, &plan.street, &pace, lead, false), make(rev_s, &rev_dw, &rev_cut, &rev_street, &pace.reversed(), false, lead)];
     ls.cars = 1;
     ls.train_len = super::bus::BUS_LEN_M;
     ls.ok = true;
@@ -1114,12 +1260,17 @@ fn profile_for(net: &Network, l: u32, run: &Run, level: usize) -> Profile {
 /// A rail run's profile with these extra dwells per stop and track holds (T-3346 stage 2: a
 /// variant's, or the slot's).
 pub(crate) fn profile_with(net: &Network, l: u32, run: &Run, stop_holds: &[f64], holds: &[Hold]) -> Profile {
+    profile_with_plan(net, l, run, stop_holds, &hold_plan(run, holds, &mut profile::PlanMemo::default()))
+}
+
+/// `profile_with` for holds already planned (`hold_plan`).
+pub(crate) fn profile_with_plan(net: &Network, l: u32, run: &Run, stop_holds: &[f64], plan: &profile::HoldPlan) -> Profile {
     let turn = net.line_turn[l as usize] as f64;
     let mut dw = stand_times(run, net.line_dwell[l as usize] as f64, turn);
     for (d, h) in dw.iter_mut().zip(stop_holds) {
         *d += h;
     }
-    let mut p = run_profile(run, &dw, turn, holds);
+    let mut p = run_profile_planned(run, &dw, turn, plan);
     p.hold += stop_holds.iter().sum::<f64>();
     p
 }
@@ -1149,6 +1300,11 @@ impl Service {
         let (rebuilt, rescheduled) = (&sorted(rebuilt)[..], &sorted(rescheduled)[..]);
         let mut d = ServiceDirty { rebuilt: rebuilt.to_vec(), ..Default::default() };
         self.lines.resize(net.line_count(), LineSvc::default());
+        // T-4149: what places each rebuilt line's runs on the track, to tell the lines that run anywhere new
+        let old_geo: Vec<(bool, [(Vec<DEntry>, Vec<f64>, f64); 2])> = rebuilt
+            .iter()
+            .map(|&l| { let ls = &self.lines[l as usize]; (ls.ok, std::array::from_fn(|r| (ls.runs[r].segs.clone(), ls.runs[r].seg_off.clone(), ls.runs[r].len))) })
+            .collect();
         let old_times: Vec<(u32, [Vec<Vec<f64>>; 2])> = rebuilt
             .iter()
             .map(|&l| (l, std::array::from_fn(|r| (0..SLOTS).map(|lev| self.lines[l as usize].stop_to_stop_safe(r, lev)).collect())))
@@ -1171,21 +1327,22 @@ impl Service {
         for &l in rebuilt {
             add_path(&self.lines[l as usize]);
         }
-        // T-3346 stage 2: a rebuilt line has lost its variants, so the next retime works them out
-        // whatever else it reads
-        if !rebuilt.is_empty() {
-            self.timing_key.clear();
-        }
         for &l in rebuilt {
             let (old_ok, old_run) = (self.lines[l as usize].ok, self.lines[l as usize].running);
             let old_stops = std::mem::take(&mut self.lines[l as usize].stops);
             let old_only = std::mem::take(&mut self.lines[l as usize].only);
+            if let Some(held) = &mut self.timing_held {
+                if !held.iter().any(|h| h.0 == l) {
+                    held.extend(super::timing::take(&mut self.lines[l as usize]).map(|h| (l, h)));
+                }
+            }
             self.lines[l as usize] = build_line(net, l);
             let now = &self.lines[l as usize];
             if now.ok != old_ok || now.running != old_run || now.stops != old_stops || now.only != old_only {
                 demand.push(l);
             }
         }
+        self.note_moved(net, rebuilt, &old_geo, touched.map(|t| t.0));
         // Lines whose holds may have changed: all of them after the global pass; after the
         // incremental one, the owners of resources rebuilt or re-solved, plus every rebuilt or
         // rescheduled line.
@@ -1265,17 +1422,8 @@ impl Service {
             }
         }
         // One step: lines sharing a resource with a line that changed.
-        let mut seed = vec![false; self.lines.len()];
-        for &l in rebuilt.iter().chain(rescheduled) {
-            if let Some(x) = seed.get_mut(l as usize) {
-                *x = true;
-            }
-        }
-        for r in 0..self.cap.res.len() {
-            let us = self.cap.users_of(r);
-            if us.iter().any(|u| seed[u.line as usize]) {
-                d.shared.extend(us.iter().map(|u| u.line));
-            }
+        for r in self.cap.resources_of_lines(rebuilt.iter().chain(rescheduled).copied(), false) {
+            d.shared.extend(self.cap.users_of(r as usize).iter().map(|u| u.line));
         }
         for v in [&mut d.shared, &mut demand] {
             v.sort_unstable();
@@ -1288,12 +1436,110 @@ impl Service {
         d
     }
 
+    /// T-4132: the next `timing::retime` works every line out again, as from a load.
+    pub fn forget_timing(&mut self) {
+        self.timing_keys.clear();
+        self.timing_memo.clear();
+    }
+
+    /// T-4149: of the lines just rebuilt (`was`: each one's ok and runs' entries, offsets and length before), those whose
+    /// runs can lie anywhere new: a train line whose entries, offsets or length moved, or with an edge under it in
+    /// `edges` (touched: its shape may have), every bus and ferry line (laid along its route), every line after a global
+    /// pass (`edges` None). An edit rebuilds every bus line and every line with a way back on most edits; most run where
+    /// they ran.
+    fn note_moved(&mut self, net: &Network, rebuilt: &[u32], was: &[(bool, [(Vec<DEntry>, Vec<f64>, f64); 2])], edges: Option<&[u32]>) {
+        let Some(moved) = self.moved.as_mut() else { return };
+        let mut touched = edges.map(|e| e.to_vec());
+        if let Some(t) = touched.as_mut() {
+            t.sort_unstable();
+            t.dedup();
+        }
+        for (&l, (ok, runs)) in rebuilt.iter().zip(was) {
+            let ls = &self.lines[l as usize];
+            let bits = |a: &[f64], b: &[f64]| a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x.to_bits() == y.to_bits());
+            let same = touched.as_ref().is_some_and(|t| {
+                ls.ok == *ok && ls.bus.is_none() && net.route_points(l).is_none()
+                    && (0..2).all(|r| {
+                        let (x, (segs, off, len)) = (&ls.runs[r], &runs[r]);
+                        x.segs == *segs && x.len.to_bits() == len.to_bits() && bits(&x.seg_off, off) && !x.segs.iter().any(|&p| t.binary_search(&net.d_piece(p.edge())).is_ok())
+                    })
+            });
+            if !same {
+                moved.push(l);
+                // T-4281: a train line that stays ok, on edges an edit touched (not a global pass): where each run moved
+                let local = ls.ok && *ok && ls.bus.is_none() && net.route_points(l).is_none();
+                for (r, (segs, off, len)) in runs.iter().enumerate() {
+                    let s = touched.as_ref().filter(|_| local).and_then(|t| span_of(&ls.runs[r], segs, off, *len, &|p| t.binary_search(&net.d_piece(p.edge())).is_ok()));
+                    let key = (l, r as u8);
+                    let merged = match self.spans.get(&key) {
+                        None => s,
+                        Some(None) => None,
+                        // (the earlier span in the offsets of now: it moved by at most the later drift)
+                        Some(Some(a)) => s.map(|b| Span { lo: a.lo.min(b.lo) - b.drift, hi: a.hi.max(b.hi) + b.drift, drift: a.drift + b.drift }),
+                    };
+                    self.spans.insert(key, merged);
+                }
+            }
+        }
+        if moved.len() > 1 << 16 {
+            self.moved = None;
+            self.spans.clear();
+        }
+    }
+
+    /// T-4149: the lines whose runs lie anywhere new on the track since the last call (`note_moved`), ascending;
+    /// `[u32::MAX]` for all of them.
+    pub fn take_moved(&mut self) -> Vec<u32> {
+        let spans = std::mem::take(&mut self.spans);
+        match self.moved.replace(vec![]) {
+            None => {
+                self.taken_spans.clear();
+                vec![u32::MAX]
+            }
+            Some(mut v) => {
+                v.sort_unstable();
+                v.dedup();
+                self.taken_spans = spans.into_iter().filter_map(|((l, r), s)| s.map(|s| (l, r, s))).collect();
+                self.taken_spans.sort_unstable_by(|a, b| (a.0, a.1).cmp(&(b.0, b.1)));
+                v
+            }
+        }
+    }
+
+    /// T-4281: the spans of the runs the last `take_moved` listed that are known (`Span`), by line and run; a listed
+    /// line with no span here may lie anywhere new
+    pub fn take_spans(&mut self) -> Vec<(u32, u8, Span)> {
+        std::mem::take(&mut self.taken_spans)
+    }
+
     pub fn note_changed(&mut self, lines: &[u32]) {
         if self.changed.len() > 1 << 20 {
             self.changed.clear();
             self.changed_all = true;
         }
         self.changed.extend_from_slice(lines);
+        if self.kept_changed.len() > 1 << 20 {
+            self.kept_changed.clear();
+            self.kept_all = true;
+        }
+        self.kept_changed.extend_from_slice(lines);
+    }
+
+    /// Every line changed (a world just made or reloaded), for both readers.
+    pub fn note_all(&mut self) {
+        self.changed_all = true;
+        self.kept_all = true;
+    }
+
+    /// T-4299: the lines noted since the last call (`note_changed`), ascending, or None for every line.
+    pub fn take_kept(&mut self) -> Option<Vec<u32>> {
+        let mut v = std::mem::take(&mut self.kept_changed);
+        if std::mem::take(&mut self.kept_all) {
+            return None;
+        }
+        v.sort_unstable();
+        v.dedup();
+        Some(v)
     }
 
     /// The lines whose service changed since the last call, ascending; `[u32::MAX]` for all of them.
@@ -1403,6 +1649,27 @@ impl Service {
         out
     }
 
+    /// T-4227: line `l`'s fleet on kind of day `row` (`params::WEEKDAYS`, `WEEKEND`), as its
+    /// departures share a slot its hours mix out by (`Network::place_tph_in`): on weekends the
+    /// weekend fleet where it runs weekend rates of its own (`rest_fleet`), else the weekdays'.
+    pub fn fleet_on(&self, net: &Network, l: usize, row: usize) -> Option<DayFleet> {
+        if row == WEEKEND && net.runs_own_weekend(l) { self.rest_fleet(net, l) } else { net.fleet(l) }
+    }
+
+    /// T-4227: line `l`'s weekend fleet: its weekend trains at each place (`Network::weekend_places_by`;
+    /// a headway line at a percent the trains its weekend headway takes over the round trip, not cut
+    /// to what the track lets run, which cuts the slot's rate instead), its weekend headways, and its
+    /// settled weekend rates and pacing.
+    pub fn rest_fleet(&self, net: &Network, l: usize) -> Option<DayFleet> {
+        let ls = self.lines.get(l);
+        let trains = net.weekend_places_by(l, |slots, h| {
+            let ls = ls?;
+            let each = if ls.paired() { 2 } else { 1 };
+            Some(slots.iter().map(|&s| each * super::world::auto_trains(ls.round_trip[s] / each as f64, h)).max().unwrap_or(0))
+        })?;
+        Some(DayFleet { trains, auto: net.weekend_auto(l), tph: std::array::from_fn(|s| net.line_tph_on(l, WEEKEND, s)), pace: net.line_pace_rest_of(l as u32) })
+    }
+
     /// A running line's departure pattern now (None when it is not running).
     pub fn lattice(&self, net: &Network, l: usize) -> Option<Lattice> {
         let ls = self.lines.get(l)?;
@@ -1443,10 +1710,14 @@ impl Service {
         // times its weekend trains are drawn on (the weekdays'); any other its weekday pattern
         let own = rest_tph != tph;
         let (split_r, p_r, auto_r, pace_r) = if own {
-            (net.line_split_rest_of(l as u32), net.line_phase_rest_of(l as u32), net.weekend_auto(l), net.line_pace_rest_of(l as u32))
+            (net.line_split_rest_of(l as u32), net.weekend_phase_of(l as u32), net.weekend_auto(l), net.line_pace_rest_of(l as u32))
         } else {
-            (split, p, net.auto_of(l), net.line_pace_of(l as u32))
+            // T-4510: its weekday ones, over the slots held on weekends
+            (split, net.weekend_phase_of(l as u32), net.auto_of(l), net.line_pace_of(l as u32))
         };
+        // T-4227: a slot its hours share between rows shares its weekend rate out by the weekend's
+        // trains (`fleet_on`), so a row with none there on weekdays runs its weekend ones
+        let fleet_r = net.mix(l).and_then(|_| self.fleet_on(net, l, WEEKEND));
         let spare_r = |lev: usize, t: f64| self.spare_paced(net, l, lev, t, auto_r.map(|a| a[net.place(l, lev)]), pace_r[lev]);
         // T-3542: pieces of a slot the line's hours share between rows run each row's own rate
         let hours_of = |rest: &[f32; SLOTS]| -> Hours {
@@ -1465,14 +1736,14 @@ impl Service {
                 let (a, ar) = (auto.map(|a| a[k]), auto_r.map(|a| a[k]));
                 let tk = net.place_tph(l, s, k, tph[s], ls.round_trip[s]);
                 h.own[i][WEEKDAYS] = (tk, off_at(sr, tk, &split, &|lev, t| self.spare_with(net, l, lev, t, a)), phase_in(&p, sr, tk));
-                let tk = net.place_tph(l, s, k, rest[s], ls.round_trip[s]);
+                let tk = fleet_r.as_ref().map_or(rest[s], |f| net.place_tph_in(l, s, k, rest[s], ls.round_trip[s], f));
                 h.own[i][WEEKEND] = (tk, off_at(sr, tk, &split_r, &|lev, t| self.spare_paced(net, l, lev, t, ar, pace_r[lev])), phase_in(&p_r, sr, tk));
             }
             h
         };
         let week = Lattice { tph, off, lead, shift: ls.shift, phase, rest_tph: tph, rest_off: off, rest_phase: phase, rest_on: false, cal: Cal::NONE, period_slot: net.period_slot(), hours: hours_of(&tph) };
         // T-3521: no line runs other trains on weekends: every day the weekdays' pattern, at no cost
-        if !net.rest_solved {
+        if !net.rest_solved && !net.any_offset_rest(l as u32) {
             return Some(self.joined(net, l, week));
         }
         let rest_off = std::array::from_fn(|lev| if net.slot_worked(lev) { off_at(lev, rest_tph[lev], &split_r, &spare_r) } else { 0.0 });
@@ -1484,7 +1755,7 @@ impl Service {
             match twin_of {
                 Some(q) if t > 0.0 => {
                     let pt = net.line_tph_on(q, WEEKEND, lev);
-                    let qp = if own { net.line_phase_rest_of(q as u32) } else { net.line_phase_of(q as u32) };
+                    let qp = net.weekend_phase_of(q as u32);
                     let pp = qp[lev] as f64 + if pt > 0.0 { 1800.0 / pt as f64 } else { 0.0 };
                     pp.rem_euclid(3600.0 / t as f64)
                 }
@@ -1529,28 +1800,53 @@ impl Service {
     /// Every line's pattern and every train running at `now`, before an edit (`note_changes`
     /// after it).
     pub fn before_edit(&self, net: &Network, now: f64) -> Before {
+        #[cfg(not(target_arch = "wasm32"))]
+        let t0 = std::time::Instant::now();
         let lat = (0..self.lines.len()).map(|l| self.lattice(net, l)).collect();
         let mut flight = vec![];
         if now.is_finite() {
+            let mut keys = TrainKeys::new(self.lines.len());
             for t in self.trips(net, now, now + 1e-3) {
-                let p = self.lines[t.line as usize].prof_of(t.run as usize, t.level as usize, t.var);
+                let ls = &self.lines[t.line as usize];
+                let p = ls.prof_of(t.run as usize, t.level as usize, t.var);
+                let key = keys.of(ls, t.line, t.run, t.level, t.var);
                 let tau = now - t.draw;
                 if tau < 0.0 {
                     continue;
                 }
                 if tau >= p.duration {
                     // standing at the terminal: as long again after the new profile's arrival
-                    flight.push(InFlight { line: t.line, run: t.run, level: t.level, var: t.var, dep: t.dep, s: f64::INFINITY, stopped_left: Some(tau - p.duration), at: None });
+                    flight.push(InFlight { line: t.line, run: t.run, level: t.level, var: t.var, dep: t.dep, s: f64::INFINITY, stopped_left: Some(tau - p.duration), at: None, key });
                     continue;
                 }
                 let (s, v) = profile::state_at(&p.phases, tau);
                 let stopped_left = (v < 0.01).then(|| time_reaching(&p.phases, p.duration, s + 0.05) - tau);
-                let at = ground_at(net, &self.lines[t.line as usize].runs[t.run as usize], s);
-                flight.push(InFlight { line: t.line, run: t.run, level: t.level, var: t.var, dep: t.dep, s, stopped_left, at });
+                let at = ground_at(net, &ls.runs[t.run as usize], s);
+                flight.push(InFlight { line: t.line, run: t.run, level: t.level, var: t.var, dep: t.dep, s, stopped_left, at, key });
             }
         }
         let lens = (0..self.lines.len()).map(|l| self.trip_lens(net, l)).collect();
-        Before { lat, flight, lens }
+        #[cfg(not(target_arch = "wasm32"))]
+        check::before(t0, flight.len());
+        Before { lat, flight, lens, noted: self.changed.len() }
+    }
+
+    /// T-4133: per line, whether the edit since `before` noted it (`note_changed`: rebuilt,
+    /// rescheduled, its profiles recomputed or its variants moved by `timing::retime`, or the net
+    /// changed under it): what the clock worker reads again. A line it did not note runs the
+    /// profiles and variants it ran, so its trains stand where they were.
+    fn touched_since(&self, before: &Before) -> Vec<bool> {
+        let n = self.lines.len();
+        if self.changed_all || self.changed.len() < before.noted {
+            return vec![true; n];
+        }
+        let mut on = vec![false; n];
+        for &l in &self.changed[before.noted..] {
+            if let Some(x) = on.get_mut(l as usize) {
+                *x = true;
+            }
+        }
+        on
     }
 
     /// A line's trip lengths (run and turnaround) per run and slot.
@@ -1568,6 +1864,12 @@ impl Service {
         if !now.is_finite() {
             return;
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        let (t0, shadow) = (std::time::Instant::now(), check::shadow(self));
+        // T-4133: the trains to move again: those of lines the edit touched or whose pattern moved
+        let mut moved = if check::full() { vec![true; self.lines.len()] } else { self.touched_since(before) };
+        // (a line noted is often one a settle scheduled again as it was: `train_key` below finds its
+        // trains unchanged)
         self.eras.resize(self.lines.len(), vec![]);
         self.shifts.resize(self.lines.len(), vec![]);
         for l in 0..self.lines.len() {
@@ -1579,6 +1881,7 @@ impl Service {
             let was = before.lat.get(l).copied().flatten().unwrap_or(Lattice::NONE);
             let lens = self.trip_lens(net, l);
             let reshaped = before.lens.get(l).is_some_and(|b| b.iter().zip(&lens).any(|(x, y)| (x - y).abs() > 1e-6));
+            moved[l] |= was != after || reshaped;
             let v = &mut self.eras[l];
             match v.last() {
                 // a change at the same instant: the pattern before the instant stands for
@@ -1592,11 +1895,27 @@ impl Service {
                 _ => {}
             }
         }
-        for f in &before.flight {
+        let (full, mut keys) = (check::full(), TrainKeys::new(self.lines.len()));
+        #[cfg(not(target_arch = "wasm32"))]
+        let (mut walked, mut skip) = (0, u32::MAX);
+        for f in before.flight.iter().filter(|f| moved.get(f.line as usize).copied().unwrap_or(true)) {
             let l = f.line as usize;
             let Some(ls) = self.lines.get(l).filter(|ls| ls.running && l < net.line_count()) else { continue };
             // T-3346 stage 2: the timetable that departure runs now (after the eras above)
-            let p = ls.prof_of(f.run as usize, f.level as usize, self.var_now(net, l, f.run as usize, f.dep));
+            let var = self.var_now(net, l, f.run as usize, f.dep);
+            // T-4133: on the profile and run it had, a train stands where it was (moving it again
+            // would only round its shift)
+            if !full && keys.of(ls, f.line, f.run, f.level, var) == f.key {
+                continue;
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                if check::skip_line(&mut skip, f.line) {
+                    continue;
+                }
+                walked += 1;
+            }
+            let p = ls.prof_of(f.run as usize, f.level as usize, var);
             let moved = f.at.and_then(|a| offset_at(net, &ls.runs[f.run as usize], a));
             let f = &InFlight { s: moved.unwrap_or(f.s), ..*f };
             let tau = match f.stopped_left {
@@ -1615,6 +1934,8 @@ impl Service {
                 v.push((f.run, f.dep, by));
             }
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        check::after(net, self, shadow, before, walked, now, t0);
     }
 
     /// Forget eras whose trains can no longer be drawn at `now`, or that lie more than an hour
@@ -2086,5 +2407,24 @@ impl LineSvc {
             return vec![];
         }
         self.stop_to_stop(r, lev)
+    }
+}
+
+#[cfg(test)]
+mod span_tests {
+    use super::*;
+
+    /// T-4285: an entry past a station's split that moved by less than `SPAN_EPS_M` while the run's length came out the
+    /// same bit for bit is counted in the span's drift, so the clock worker's kept samples are checked within it
+    #[test]
+    fn drift_covers_every_kept_entry() {
+        let e = |edge: u32| DEntry::of(edge, 0);
+        let was_segs = [e(1), e(2), e(3)];
+        let was_off = [0.0, 10.0, 20.0];
+        let moved = 1e-7;
+        let x = Run { segs: vec![e(1), e(4), e(5), e(3)], seg_off: vec![0.0, 10.0, 15.0, 20.0 + moved], len: 30.0, ..Default::default() };
+        let s = span_of(&x, &was_segs, &was_off, 30.0, &|p| [2, 4, 5].contains(&p.edge())).expect("a span");
+        assert_eq!((s.lo, s.hi), (10.0, 20.0 + moved));
+        assert!(s.drift >= (20.0 + moved) - 20.0, "drift {}", s.drift);
     }
 }

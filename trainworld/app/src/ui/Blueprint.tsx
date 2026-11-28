@@ -21,6 +21,7 @@ import { locateNodes } from "./locate";
 import { redo, undo } from "../game/fareUndo";
 import { Icon, LevelButtons, Stepper, TrackCountButtons } from "./widgets";
 import { usePieceLimit } from "./inspector/PieceLimit";
+import { withShown } from "../game/pieceAhead";
 import { SWITCH_PICK_KEY } from "./toolKeys";
 import { TERRAIN_NAMES, TERRAIN_SURCHARGES, WATER_SURCHARGE } from "../game/terrain";
 import { kindLevelMult, TRACK_SPECS } from "../game/trackKinds";
@@ -230,7 +231,7 @@ function WayArrow({ e }: { e: TrackEdge }) {
  * its way as an arrow, and Use automatic way (T-3137) for the pieces pinned against the way their run gives. */
 function PickOneWay() {
   const p = bpPicked.value, w = world.value;
-  const pieces = useMemo(() => oneWayPieces(p), [p, w]);
+  const pieces = withShown(useMemo(() => oneWayPieces(p), [p, w]));
   // T-4038: one track of double track (or a traced one) picked: the switch and Reverse act on that track
   const tracks = pickedTracks(p);
   if (tracks) {
@@ -283,7 +284,7 @@ function PickOnePiece() {
  * selecting too, one piece included, since the track panel has no controls. */
 function PickLimit() {
   const p = bpPicked.value, w = world.value;
-  const pieces = useMemo(() => limitPieces(p), [p, w]);
+  const pieces = withShown(useMemo(() => limitPieces(p), [p, w]));
   const { value, on, toggle, step } = usePieceLimit(pieces);
   if (!pieces.length) return null;
   const label = t("blueprint.speedLimit");
@@ -345,7 +346,7 @@ export function BlueprintBar() {
   const lengthTip = m ? `${t("blueprint.lengthTip")}\n${tipGrid([[t("trackInspector.upkeep"), t("inspector.perDay", { value: money(upkeep) })]])}` : t("blueprint.lengthTip");
   return (
     <>
-      <div class="blueprint-bar" role="group" aria-label={t("blueprint.selection")}>
+      <div class={"blueprint-bar" + (keys ? " under-bar" : "")} role="group" aria-label={t("blueprint.selection")}>
         <span class="count" data-tip={t("blueprint.selectedTip", { piece })}><span class="bp-ico"><Icon.marquee /></span><span class="bp-short">{tNumber(shown)}</span><span class="bp-label">{t("blueprint.selected", { count: tNumber(shown) })}</span></span>
         {s.edges > 0 && <span class="num" data-tip={lengthTip}>{distance(s.placeM)}</span>}
         <TrackPicture />

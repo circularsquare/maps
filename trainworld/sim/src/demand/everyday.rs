@@ -629,13 +629,17 @@ impl Columns {
     /// Moves one kind's trips out of `od` (`od[a * s + b]`), leaving it zero. Counted, then placed
     /// in arrays of the kind's own exact length, so packing copies nothing: the everyday pass sets
     /// a solving worker's peak (T-3160).
+    ///
+    /// Both passes test `to_bits() != 0` (integer comparison) rather than `!= 0.0`: on 32-bit ARM
+    /// WebAssembly, an auto-vectorised `f32x4.ne` (NEON) flushes subnormals to zero while scalar
+    /// `f32.ne` (VFP) keeps them, making the placing pass write past the counted length (T-4390).
     fn pack(&mut self, od: &mut [f32], s: usize, kind: usize) {
         debug_assert!(self.off[kind].is_empty(), "the pairs are stored purpose by purpose");
         let mut off = vec![0u32; s + 1];
         for (a, row) in od.chunks_exact(s).enumerate() {
             if self.rows[a] {
                 for (b, v) in row.iter().enumerate() {
-                    off[b + 1] += (*v != 0.0) as u32;
+                    off[b + 1] += (v.to_bits() != 0) as u32;
                 }
             }
         }
@@ -650,7 +654,7 @@ impl Columns {
                 continue;
             }
             for (b, v) in row.iter_mut().enumerate() {
-                if *v != 0.0 {
+                if v.to_bits() != 0 {
                     let j = at[b] as usize;
                     (src[j], trips[j]) = (a as u32, *v);
                     at[b] += 1;
@@ -883,7 +887,7 @@ impl LaneWalk<'_> {
                 } else {
                     add_lanes(&mut l.alight[g.rn_station[v - s] as usize], &f);
                     add_lanes(&mut l.rn_alight[v - s], &f);
-                    let (st, hx) = if to < s { (to, to) } else { (cn.st[to - n] as usize, s + to - n) };
+                    let (st, hx) = if to < s { (to, to) } else { (cn.station(to - n), s + to - n) };
                     if st != dst {
                         if let Some((ix, _)) = xfer.as_ref() {
                             let e = (g.adj_off[v] as usize..g.adj_off[v + 1] as usize).find(|&e| g.adj_to[e] as usize == st).unwrap();
@@ -1077,11 +1081,13 @@ impl EverydayApi {
     }
     /// As `DemandApi::transfers` (T-176): every purpose's transfers over the periods held.
     pub fn transfers(&self, sel: &[u8]) -> Vec<f32> {
+        let Some(svc) = self.engine.svc.as_ref() else { return vec![] };
+        let dsel = svc.in_any(sel);
         let mut out = vec![];
         for st in self.per.iter().flatten() {
-            transfer_pairs(&st.g, &st.xi, &st.xfer, sel, &mut out);
+            transfer_pairs(&st.g, &st.xi, &st.xfer, &dsel, &mut out);
         }
-        out
+        svc.out_pairs(out, sel)
     }
     /// `cell_modes` for one purpose kind only (T-158's display filter).
     pub fn cell_modes_of(&self, kind: u32) -> Vec<f32> {
@@ -2148,6 +2154,10 @@ impl EverydayApi {
     pub fn set_passages(&mut self, pairs: &[u32]) {
         self.engine.set_passages(pairs);
     }
+    /// `DemandApi::set_apart` (T-4048).
+    pub fn set_apart(&mut self, pairs: &[u32]) {
+        self.engine.set_apart(pairs);
+    }
     /// `DemandApi::set_span` (T-842).
     pub fn set_span(&mut self, span: &[f32]) {
         self.engine.set_span(span);
@@ -2405,6 +2415,9 @@ impl EverydayApi {
         }
     }
     pub fn crowd_with_external(&mut self, q: usize, total: &[f32]) -> bool {
+        // T-4094: the page's totals, on the snapshot's route nodes
+        let t = self.engine.svc.as_ref().and_then(|s| s.fold.as_ref()).map(|f| f.in_total(total));
+        let total = t.as_deref().unwrap_or(total);
         let Some(Some(st)) = self.per.get(q) else {
             return false;
         };
@@ -2459,6 +2472,8 @@ impl EverydayApi {
     /// entries at the end it sets out from that still fit, those stations weighed as its access
     /// costs weigh them.
     pub fn cap_with_external(&mut self, q: usize, total: &[f32]) -> bool {
+        let t = self.engine.svc.as_ref().and_then(|s| s.fold.as_ref()).map(|f| f.in_total(total));
+        let total = t.as_deref().unwrap_or(total);
         let Some(Some(st)) = self.per.get(q) else { return false };
         let Some(fit) = capacity_fit(&st.g, &st.net, &st.p, total) else { return false };
         if !fit.any || self.engine.sz.is_none() {
@@ -2579,43 +2594,45 @@ impl EverydayApi {
         self.per
             .get(q)
             .and_then(|v| v.as_ref())
-            .map_or(vec![], |s| s.loads.seg.clone())
+            .map_or(vec![], |s| self.engine.svc().out_load(s.loads.seg.clone()))
     }
     pub fn board(&self, q: usize) -> Vec<f32> {
         self.per
             .get(q)
             .and_then(|v| v.as_ref())
-            .map_or(vec![], |s| s.loads.rn_board.clone())
+            .map_or(vec![], |s| self.engine.svc().out_split(s.loads.rn_board.clone()))
     }
     pub fn alight(&self, q: usize) -> Vec<f32> {
         self.per
             .get(q)
             .and_then(|v| v.as_ref())
-            .map_or(vec![], |s| s.loads.rn_alight.clone())
+            .map_or(vec![], |s| self.engine.svc().out_split(s.loads.rn_alight.clone()))
     }
     /// As `DemandApi::base_extra`.
     pub fn base_extra(&self, q: usize) -> Vec<f32> {
-        self.per.get(q).and_then(|v| v.as_ref()).map_or(vec![], |s| fare_x_usd(&s.loads.rn_base_x, s.p.fare_w))
+        self.per.get(q).and_then(|v| v.as_ref()).map_or(vec![], |s| self.engine.svc().out_split(fare_x_usd(&s.loads.rn_base_x, s.p.fare_w)))
     }
     /// As `DemandApi::fare_extra`.
     pub fn fare_extra(&self, q: usize) -> Vec<f32> {
-        self.per.get(q).and_then(|v| v.as_ref()).map_or(vec![], |s| fare_extra_usd(&s.loads.rn_fare_x, &s.p, &s.g, &s.xi, &s.xfer))
+        self.per.get(q).and_then(|v| v.as_ref()).map_or(vec![], |s| self.engine.svc().out_split(fare_extra_usd(&s.loads.rn_fare_x, &s.p, &s.g, &s.xi, &s.xfer)))
     }
     pub fn load_of_crush(&self, q: usize) -> Vec<f32> {
         let Some(Some(st)) = self.per.get(q) else {
             return vec![];
         };
-        (0..st.loads.seg.len())
-            .map(|r| {
-                let l = st.g.rn_line[r] as usize;
-                let cap = 60.0 / st.net.line_headway_min[l][q] * st.net.line_crush[l];
-                if cap > 0.0 {
-                    st.loads.seg[r] / st.p.period_hours * st.p.peak_hour_factor / cap
-                } else {
-                    0.0
-                }
-            })
-            .collect()
+        self.engine.svc().out_load(
+            (0..st.loads.seg.len())
+                .map(|r| {
+                    let l = st.g.rn_line[r] as usize;
+                    let cap = 60.0 / st.net.line_headway_min[l][q] * st.net.line_crush[l];
+                    if cap > 0.0 {
+                        st.loads.seg[r] / st.p.period_hours * st.p.peak_hour_factor / cap
+                    } else {
+                        0.0
+                    }
+                })
+                .collect(),
+        )
     }
     pub fn solved_mask(&self) -> u32 {
         (0..5)
@@ -2635,7 +2652,7 @@ impl EverydayApi {
             out.extend_from_slice(&part.rn_board);
             out.extend_from_slice(&part.rn_alight);
         }
-        out
+        self.engine.svc().out_loads3(out)
     }
     /// Six mode-major cell blocks, home and activity ends, trip legs over solved periods.
     pub fn cell_modes(&self) -> Vec<f32> {
@@ -2754,16 +2771,18 @@ impl EverydayApi {
     /// Riders in period `q` boarding at each route node after changing lines, every purpose (T-1530).
     pub fn transfers_in(&self, q: usize) -> Vec<f32> {
         let Some(Some(st)) = self.per.get(q) else { return vec![] };
-        transfers_in(&st.g, &st.xi, &st.xfer)
+        self.engine.svc().out_split(transfers_in(&st.g, &st.xi, &st.xfer))
     }
     /// `transfers` on a kind of day (T-260). The purposes' transfers are kept together, so each
     /// period's are scaled by its rail riders' mean load factor that day.
     pub fn transfers_day(&self, sel: &[u8], day: u32) -> Vec<f32> {
+        let Some(svc) = self.engine.svc.as_ref() else { return vec![] };
+        let dsel = svc.in_any(sel);
         let mut out = vec![];
         for (q, st) in self.per.iter().enumerate() {
             let Some(st) = st else { continue };
             let at = out.len();
-            transfer_pairs(&st.g, &st.xi, &st.xfer, sel, &mut out);
+            transfer_pairs(&st.g, &st.xi, &st.xfer, &dsel, &mut out);
             if day as usize != WEEKDAY {
                 let k = self.kind_totals(q);
                 let (mut rail, mut weighted) = (0.0, 0.0);
@@ -2774,7 +2793,7 @@ impl EverydayApi {
                 scale_triples(&mut out[at..], if rail > 0.0 { (weighted / rail) as f32 } else { 0.0 });
             }
         }
-        out
+        svc.out_pairs(out, sel)
     }
 }
 

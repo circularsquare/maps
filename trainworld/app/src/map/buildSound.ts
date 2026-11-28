@@ -22,13 +22,15 @@ function soundOf(i: Intent): BuildSound | null {
   switch (i.op) {
     case "stationUpgrade": case "link":
       return i.on ? null : "pop"; // building one sounds when the worker accepts it (afterEditSound)
+    case "separate":
+      return "pop";
     case "stationProps": {
       // a new platform length changes the stop; a new name does not
       const s = world.peek()?.save.stations.find((x) => x.num === i.node);
       return s && s.length !== i.platform ? "pop" : null;
     }
     case "setTrainCount": case "setHeadway": case "lineCars": case "lineFast": case "lineOneWay": case "linePairs": case "lineLimit":
-    case "setStops": case "insertStop": case "oneWayStop": case "dropStop": case "endLineAt": case "stopPassed": case "orderStops": case "sortStops": case "turnEnd": case "openLoop": case "removeLine": case "copyLine": case "lineGroup": case "groupMembers":
+    case "setStops": case "insertStop": case "toggleStop": case "oneWayStop": case "dropStop": case "endLineAt": case "stopPassed": case "orderStops": case "sortStops": case "turnEnd": case "openLoop": case "removeLine": case "copyLine": case "lineGroup": case "groupMembers":
     case "busSpacing": case "busHand": case "busHandStop": case "busBrt": // T-2940: a bus line's stops, as a train line's
     case "addTrack": case "addPoint": case "edgeLevel": case "edgesLevel": case "edgesKind": case "edgesTracks": case "flying":
       return "pop";

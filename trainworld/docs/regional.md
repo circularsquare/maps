@@ -82,7 +82,7 @@ Generate **total** all-mode trips, then let the player's network earn rail's sha
 - **Pairs**: places whose centres are under **250 km** apart pair 6 km zone to 6 km zone at their
   own distance; farther places pair at the distance between the places' centres, so their 6 km
   pairs add up to the places' trips exactly, each end's share by its zones' departures over the
-  normalisers and its attraction (DECISIONS-to-2026-10-19 2026-10-15, T-377). Opposite totals are averaged;
+  normalisers and its attraction (T-377). Opposite totals are averaged;
   pairs under 0.01 trips a day each way are pruned. Distances are great circles [T-128]. Local
   outings taper over 40-80 km, so the two layers meet without a gap or double count.
 - **Market rows**: each place's row (`app/src/game/market-rows.json` by zone id, T-776: its zones' sums, centre, country, income,
@@ -268,7 +268,7 @@ affiliation bypasses the player's local network.
 **Seeing them** [T-118, T-3503]: the bubbles count them at the end in the zone in view (a
 Philadelphia bubble's trips to New York at its homes; one between two parts of one zone at both
 its ends, and in its Trips within, T-3509), and a selected bubble set and a selected
-station list them by place and draw them by far zone ([ui-demand-views.md](ui-demand-views.md) "Inter-city trips"). A selection of
+station list them by place and draw them by far zone, a selection's own zone's from 50 km out ([ui-demand-views.md](ui-demand-views.md) "Inter-city trips", T-4140). A selection of
 local cells is mapped to the market through its 600 m squares: the sites were built from the same
 cells, so each selected cell falls in one site's square; a square counts the selected share of its
 people (homes) or attraction (destinations), and a site's share of its zone's departures is its

@@ -1,10 +1,18 @@
 """Hooks for orchestrator continuity: the live handoff file each project keeps in notes/handoff.md.
 
     session-start  prints this session's id and where each project's handoff stands
-    stop           warns once per 100k tokens past 500k that it is time for a fresh session
-    agent-guard    stops a handed-over orchestrator from starting new agents
+    stop           once at 200k, a look at what filled the context; then once per 100k tokens past 500k that it is
+                   time for a fresh session
+    agent-guard    stops a handed-over orchestrator from starting new agents; starting one also resets
+                   the intake count below
     reply-nudge    (PostToolUse) once per message: if her latest message has gone REPLY_AFTER seconds
-                   with no reply text from this orchestrator, add a reminder to the tool result
+                   with no reply text from this orchestrator, add a reminder to the tool result;
+                   also the intake reminder (post is the same command)
+    code-guard     (PreToolUse on edits and shell) refuses an orchestrator's edits to code under
+                   app/, sim/, pipeline/, checks/ of trainworld and isochrone: brief an agent instead.
+                   Anything else (notes, docs, tasks, tools) stays open. Subagents are never affected
+                   (they share the orchestrator's session_id but their payloads carry agent_id).
+                   Fails open on any internal error.
 
 The skills that use this are .claude/skills/takeover and .claude/skills/handoff.
 """
@@ -12,10 +20,12 @@ import json
 import os
 import re
 import sys
+import time
 from pathlib import Path
 
 MAPS = Path(__file__).resolve().parents[2]
 CYCLE_AT = 500_000   # Anita 2026-11-17: orchestrators start their successor at ~500k (was 400k)
+EARLY_AT = 200_000   # Anita 2026-11-27: one early look at what fills the context, long before cycling
 BAND = 100_000
 STATE_DIR = Path(os.environ.get("TEMP", MAPS / ".claude")) / "claude-orchestrator"
 
@@ -80,9 +90,30 @@ def context_tokens(transcript):
     return 0
 
 
+def early(data, tokens):
+    """Once a session, at EARLY_AT: how fast the context filled, and where an orchestrator's usually goes."""
+    state = STATE_DIR / f"{data.get('session_id', 'unknown')}-early.txt"
+    if state.exists():
+        return
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    state.write_text("1")
+    try:
+        mins = int((time.time() - os.path.getctime(data.get("transcript_path", ""))) // 60)
+        age = f" after {mins} min"
+    except (OSError, ValueError, TypeError):
+        age = ""
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "Stop", "additionalContext":
+        f"Context is at {tokens // 1000}k tokens{age}. If this session orchestrates, look at what filled it: "
+        "docs/orchestrator.md \"Your own context\" (verdict lines only, short briefs, no investigating, "
+        "bookkeeping once a round, short messages)."}}))
+
+
 def stop(data):
     tokens = context_tokens(data.get("transcript_path", ""))
+    if tokens < EARLY_AT:
+        return
     if tokens < CYCLE_AT:
+        early(data, tokens)
         return
     band = tokens // BAND
     state = STATE_DIR / f"{data.get('session_id', 'unknown')}.txt"
@@ -101,11 +132,11 @@ def stop(data):
             "hookEventName": "Stop",
             "additionalContext": f"Context is at {k}k tokens, past the ~500k cycling point. If you are "
                                  "orchestrating: finish anything mid-landing, bring notes/handoff.md current "
-                                 "(/handoff), then start your successor yourself with "
-                                 "`venv\\Scripts\\python.exe trainworld/tools/ops/next_orchestrator.py <project>` "
-                                 "from the maps root (a new Windows Terminal tab running /takeover), and wind down "
-                                 "per /handoff once it messages you (Anita 2026-11-16). After handing over, send her one line, "
-                                 "'talk to <new name> now', and nothing more.",
+                                 "(/handoff), then start your successor as your project's orchestrator doc "
+                                 "describes (trainworld: docs/orchestrator.md, \"Your own cycling\": standby "
+                                 "session first, else next_orchestrator.py with its flags), and wind down per "
+                                 "/handoff once it messages you (Anita 2026-11-16). After handing over, send her "
+                                 "one line, 'talk to <new name> now', and nothing more.",
         },
     }))
 
@@ -177,31 +208,192 @@ def waiting_message(transcript):
 
 
 def reply_nudge(data):
-    import time
+    """The reminder text, or None."""
     if data.get("agent_id"):          # a subagent's tool call, not the orchestrator
-        return
+        return None
     sid = data.get("session_id", "")
     found = waiting_message(data.get("transcript_path", ""))
     if not sid or not found:
-        return
+        return None
     sent, key = found
     waited = time.time() - sent
     if waited < REPLY_AFTER:
-        return
+        return None
     if not any(sid in orch for _, _, orch, _, _ in handoffs()):
-        return
+        return None
     state = STATE_DIR / f"{sid}.nudge"
     try:
         if state.read_text() == str(key):
-            return
+            return None
     except OSError:
         pass
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     state.write_text(str(key))
+    return (f"Anita's message has waited {int(waited // 60)} min with no reply: reply to her "
+            "now (a short text message, even mid-task), then go on.")
+
+
+INTAKE_LIMIT = 40_000    # chars of tool output an orchestrator takes in before the delegate reminder (Anita 2026-11-27)
+INTAKE_GAP = 300         # seconds between two reminders at the earliest; and another INTAKE_LIMIT must come in
+NOT_INTAKE = {"Agent", "SendMessage", "Poll", "Monitor", "TaskStop", "Skill", "ExitWorktree", "EnterWorktree"}
+
+
+def _intake_size(data):
+    """Characters this call put into the orchestrator's context, or None when it doesn't count. Calls made
+    inside a REPL script (tool_use_id repl_...) are skipped: only what the script returns reaches the context,
+    and that is the REPL call's own result."""
+    name = data.get("tool_name", "")
+    if name in NOT_INTAKE or str(data.get("tool_use_id", "")).startswith("repl_"):
+        return None
+    resp = data.get("tool_response")
+    if name == "REPL" and isinstance(resp, dict):
+        return sum(len(resp.get(k) or "") for k in ("result", "stdout", "stderr") if isinstance(resp.get(k), str))
+    if isinstance(resp, str):
+        return len(resp)
+    return len(json.dumps(resp, ensure_ascii=False)) if resp is not None else 0
+
+
+def _intake_state(sid):
+    path = STATE_DIR / f"{sid}.intake.json"
+    try:
+        return path, json.loads(path.read_text())
+    except (OSError, ValueError):
+        return path, {}
+
+
+def intake_reset(sid, prompt_id=""):
+    path, st = _intake_state(sid)
+    st.update({"chars": 0, "since": 0, "prompt": prompt_id or st.get("prompt", "")})
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(st))
+
+
+def intake(data):
+    """Reminder text once an orchestrator has taken in INTAKE_LIMIT chars since its last agent start or since
+    Anita last wrote (a new prompt_id), else None. Never blocks."""
+    sid = data.get("session_id", "")
+    if data.get("agent_id") or not sid:
+        return None
+    size = _intake_size(data)
+    if size is None:
+        return None
+    if not any(sid in orch for _, _, orch, _, _ in handoffs()):
+        return None
+    path, st = _intake_state(sid)
+    pid = data.get("prompt_id") or ""
+    if pid and st.get("prompt") and pid != st["prompt"]:
+        st.update({"chars": 0, "since": 0})
+    if pid:
+        st["prompt"] = pid
+    st["chars"] = st.get("chars", 0) + size
+    st["since"] = st.get("since", 0) + size
+    now = time.time()
+    msg = None
+    if st["chars"] >= INTAKE_LIMIT and st["since"] >= INTAKE_LIMIT and now - st.get("at", 0) >= INTAKE_GAP:
+        st["at"], st["since"] = now, 0
+        msg = (f"You have read about {st['chars'] // 1000}k characters of tool output since you last briefed an "
+               "agent or Anita wrote. Delegate, don't investigate: brief an agent with the question "
+               "(docs/orchestrator.md, rule 2).")
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(st))
+    return msg
+
+
+def post(data):
+    """PostToolUse: every reminder that is due, as one additionalContext."""
+    parts = []
+    for fn in (reply_nudge, intake):
+        try:
+            text = fn(data)
+        except Exception:
+            text = None
+        if text:
+            parts.append(text)
+    if parts:
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse",
+                                                 "additionalContext": " ".join(parts)}}))
+
+
+PROTECTED = re.compile(r"/(?:trainworld|isochrone)/(?:app|sim|pipeline|checks)/", re.I)
+OPEN_SUFFIXES = (".md", ".txt")          # a check index or a README is bookkeeping, not code
+ALLOW_MINUTES = 30
+SHELL_WRITES = re.compile(r"\bsed\s+(?:-[a-z]*i|--in-place)|\bperl\s+-[a-z]*i|\btee\b|\bSet-Content\b|\bAdd-Content\b"
+                          r"|\bOut-File\b|\bgit\s+apply\b|\bpatch\b|\bcp\b|\bmv\b|\bCopy-Item\b|\bMove-Item\b"
+                          r"|\bRemove-Item\b|\brm\b", re.I)
+PROTECTED_TOKEN = re.compile(r"(?:trainworld|isochrone)[/\\](?:app|sim|pipeline|checks)[/\\]", re.I)
+
+
+def _is_protected(path):
+    p = "/" + str(path).replace("\\", "/").lstrip("/")
+    return bool(PROTECTED.search(p)) and not p.lower().endswith(OPEN_SUFFIXES)
+
+
+LANDING = re.compile(r"^\s*(?:\S*(?:node|python(?:\.exe)?)(?:\s+-\S+)*\s+)?(?:\S*[/\\])?(?:agent-tree\.mjs|snap8800\.py)\b|^\s*git\b", re.I)
+
+
+def _mask_quotes(cmd):
+    """The command with the inside of every quoted string blanked (same length), so a commit message that
+    says 'patch' or names a path is not read as a command."""
+    return re.sub(r"'[^']*'|\"[^\"]*\"", lambda m: m.group(0)[0] + "_" * (len(m.group(0)) - 2) + m.group(0)[-1], cmd)
+
+
+def _shell_edits_code(cmd):
+    """A shell command that writes into protected code: a redirect to it, or an editing/copying/removing
+    command naming it (the file's .md/.txt names don't count). Judged per command of a ; && | chain, on the
+    program and its verbs outside quotes; landing commands (agent-tree.mjs, snap8800.py, git) are never refused."""
+    masked = _mask_quotes(cmd)
+    start = 0
+    for m in list(re.finditer(r"&&|\|\||;|\||\n", masked)) + [None]:
+        end = m.start() if m else len(masked)
+        seg_m, seg = masked[start:end], cmd[start:end]
+        start = m.end() if m else end
+        if LANDING.search(seg_m):
+            continue
+        for r in re.finditer(r">>?\s*['\"]?([^\s'\"|;&]+)", seg_m):
+            tgt = seg[r.start(1):r.end(1)]
+            if PROTECTED_TOKEN.search(tgt) and _is_protected("/" + tgt.replace("\\", "/")):
+                return True
+        if not SHELL_WRITES.search(seg_m):
+            continue
+        for tok in re.findall(r"[^\s'\"|;&<>]*(?:trainworld|isochrone)[/\\](?:app|sim|pipeline|checks)[/\\][^\s'\"|;&<>]*", seg, re.I):
+            if _is_protected("/" + tok.replace("\\", "/")):
+                return True
+    return False
+
+
+def code_guard(data):
+    """PreToolUse: refuse an orchestrator's own edits to code. Anything unexpected allows."""
+    if data.get("agent_id"):
+        return
+    sid = data.get("session_id", "")
+    name = data.get("tool_name", "")
+    ti = data.get("tool_input") or {}
+    if not sid or not isinstance(ti, dict):
+        return
+    if name in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
+        hit = _is_protected(ti.get("file_path") or ti.get("notebook_path") or "")
+    elif name in ("Bash", "PowerShell"):
+        cmd = ti.get("command") or ""
+        hit = bool(PROTECTED_TOKEN.search(cmd)) and _shell_edits_code(cmd)
+    else:
+        return
+    if not hit:
+        return
+    if not any(sid in orch for _, _, orch, _, _ in handoffs()):
+        return
+    try:
+        if time.time() - (STATE_DIR / f"{sid}.allow-code").stat().st_mtime < ALLOW_MINUTES * 60:
+            return
+    except OSError:
+        pass
     print(json.dumps({"hookSpecificOutput": {
-        "hookEventName": "PostToolUse",
-        "additionalContext": f"Anita's message has waited {int(waited // 60)} min with no reply: reply to her "
-                             "now (a short text message, even mid-task), then go on.",
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "deny",
+        "permissionDecisionReason":
+            "An orchestrator doesn't edit code (Anita 11-27): brief an agent with what to change and where "
+            "(docs/orchestrator.md, rule 2). Notes, tasks, docs, tools, the board and landing commands stay open. "
+            f"For a real exception, such as a merge conflict while landing, create the file {STATE_DIR}/{sid}.allow-code "
+            f"(good for {ALLOW_MINUTES} min), and say so to Anita.",
     }}))
 
 
@@ -210,6 +402,11 @@ def agent_guard(data):
     desc = ((data.get("tool_input") or {}).get("description") or "").strip().lower()
     if not sid or desc.startswith("in-flight"):
         return
+    if not data.get("agent_id"):          # the orchestrator briefing an agent: intake starts again from zero
+        try:
+            intake_reset(sid)
+        except Exception:
+            pass
     for project, path, orch, prev, _ in handoffs():
         if sid in prev and sid not in orch:
             print(json.dumps({"hookSpecificOutput": {
@@ -229,8 +426,16 @@ def main():
         data = json.loads(sys.stdin.buffer.read().decode("utf-8", errors="replace"))
     except ValueError:
         data = {}
-    {"session-start": session_start, "stop": stop, "agent-guard": agent_guard,
-     "reply-nudge": reply_nudge}[sys.argv[1]](data)
+    if not isinstance(data, dict):
+        data = {}
+    cmds = {"session-start": session_start, "stop": stop, "agent-guard": agent_guard,
+            "reply-nudge": post, "post": post, "code-guard": code_guard}
+    try:
+        cmds[sys.argv[1]](data)
+    except Exception:
+        # A broken guard must never break a session: print nothing, which allows.
+        if os.environ.get("ORCH_DEBUG"):
+            raise
 
 
 if __name__ == "__main__":

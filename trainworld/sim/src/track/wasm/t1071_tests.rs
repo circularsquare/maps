@@ -71,6 +71,28 @@ fn undo_and_redo_of_a_count_change_are_service_edits() {
     assert!(a.step_is_service(false));
 }
 
+/// T-4185: edits made while `join_edit` is on are one undo with the edit before them, and one redo.
+#[test]
+fn joined_edits_undo_and_redo_with_the_first() {
+    let (mut a, id) = line_api();
+    let first = a.new_line_id();
+    let stops = a.line_stops(id);
+    assert_eq!(a.set_line_with_trains(first, &stops, 6, 4, 2, 30.0, 180.0, 0, 0, "N".into()), 0, "{}", a.issues());
+    a.join_edit(true);
+    assert_eq!(a.set_line_badge(first, "N2".into(), 5, "Z".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_train_counts(first, 3, 3, 3), 0, "{}", a.issues());
+    a.join_edit(false);
+    assert!(a.w.net.line_ok(first));
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert!(!a.w.net.line_ok(first), "one undo takes back the line and its later edits");
+    assert!(a.w.net.line_ok(id));
+    assert_eq!(a.redo(), 0, "{}", a.issues());
+    assert!(a.w.net.line_ok(first));
+    assert_eq!(a.line_name(first), "N2");
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert!(!a.w.net.line_ok(first));
+}
+
 /// T-1072: a stop added past one end moves no train on the ground, the other direction's included.
 #[test]
 fn a_stop_added_at_an_end_moves_no_train() {
@@ -478,4 +500,31 @@ fn an_unrecorded_lowering_is_free_where_the_fleet_is_short() {
     assert_eq!(a.cash(), 1.0, "the lowering costs nothing");
     assert_eq!(a.fleet(), 0, "and gives no cars");
     assert_eq!(a.set_train_counts_unrecorded(id, 5, 5, 5), 1, "a rise still pays for its trains");
+}
+
+
+/// T-4149: the weekend reads of many lines at once, the track limits worked out once, are each line's own reads, number
+/// for number: a headway line at a weekend share (which reads the limits), a copy of it, a count line, a line gone.
+#[test]
+fn line_weekends_are_each_lines_own_reads() {
+    let (mut a, id) = line_api();
+    assert_eq!(a.set_auto_headway(id, 120, 120, 120), 0, "{}", a.issues());
+    assert_eq!(a.set_line_weekend_share(id, 50), 0, "{}", a.issues());
+    let copy = a.new_line_id();
+    assert_eq!(a.copy_line(id, copy, "C".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_weekend_share(copy, 150), 0, "{}", a.issues());
+    let count = a.new_line_id();
+    assert_eq!(a.copy_line(id, count, "N".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_train_counts(count, 3, 2, 1), 0, "{}", a.issues());
+    let ids = [id, copy, count, 9999];
+    let mut want = vec![];
+    for &l in &ids {
+        for v in [a.line_weekend(l), a.line_row_weekend(l)] {
+            want.push(v.len() as f64);
+            want.extend(v);
+        }
+    }
+    assert!(want.len() > 12, "the lines read something: {want:?}");
+    let got = a.line_weekends(&ids);
+    assert_eq!(got.iter().map(|x| x.to_bits()).collect::<Vec<_>>(), want.iter().map(|x| x.to_bits()).collect::<Vec<_>>(), "{got:?} against {want:?}");
 }

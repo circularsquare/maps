@@ -5,8 +5,10 @@ import { lngLatToPack } from "../game/coords";
 import { tool } from "../game/ui";
 import { removeThing, stationStub, stationTrim, type Removable } from "../game/remove";
 import { pointerLocal } from "./pick";
-import { edgesNear } from "./snapIndex";
-import { world } from "../game/world";
+import { edgesNear, nodesNear } from "./snapIndex";
+import { edgeOf } from "../game/worldDiff";
+import { timed } from "../game/stepTimes";
+import { clickWorld } from "./clickMap";
 import { toLocal } from "./geo";
 import { strokesFromParts } from "./network";
 import { fractionAlong } from "./stationSnap";
@@ -18,12 +20,13 @@ import { touchStop } from "./toolTouch";
 import type { Tools } from "./tools";
 import { pickAt } from "./trackPick";
 import { removePieces } from "../game/blueprintPick";
+import { edgeOff, nodeOff, stationOff } from "./visibility";
 
 /** What a click with the delete tool would remove: a station, a flyover, else a stretch of
  * track, else a bus line (train lines are removed from the Lines tab). */
 export function deletePick(tk: Tools, px: number, py: number): (Removable & { lx: number; ly: number }) | null {
-  const w = world.peek();
-  const n = tk.overlay.renderer.net;
+  const w = clickWorld();
+  const n = tk.pickNet;
   if (!w || !n) return null;
   const near = (lx: number, ly: number, slop: number) => {
     const [x, y] = tk.screen(lx, ly);
@@ -31,16 +34,29 @@ export function deletePick(tk: Tools, px: number, py: number): (Removable & { lx
     return d < slop ? d : Infinity;
   };
   let best = Infinity, hit: (Removable & { lx: number; ly: number }) | null = null;
-  const station=tk.overlay.renderer.stationAt(px,py,(x,y)=>tk.screen(x,y),5);
-  if (station>=0) {
+  const station = timed("hover.stationAt", () => tk.overlay.renderer.stationAt(px, py, (x, y) => tk.screen(x, y), 5));
+  // (T-4214: a drawn station an edit since took out is not there to pick)
+  if (station>=0 && (w.nodes.get(Number(n.stationIds[station]))?.platform ?? 0) > 0) {
     // T-3629: track under the box that is not the station's own platform stretch (a siding) is the pick
     const node = Number(n.stationIds[station]);
     const s = tk.snap(px, py, tk.map.unproject([px, py]));
-    if (s.kind === "edge" && !w.edges.some((e) => e.id === s.edge && (e.a === node || e.b === node))) return { kind: "track", edge: s.edge, lx: s.lx, ly: s.ly };
+    const e = s.kind === "edge" ? edgeOf(w, s.edge) : undefined;
+    if (s.kind === "edge" && !(e && (e.a === node || e.b === node))) return { kind: "track", edge: s.edge, lx: s.lx, ly: s.ly };
     return {kind:"station",node,lx:n.stations[station*3],ly:n.stations[station*3+1]};
   }
-  for (const node of w.nodes.values()) {
-    if (!node.flying || node.ports < 3) continue;
+  // T-4284: only the nodes near the pointer (12 px and more), in the world's order; every node with the map pitched
+  const at = pointerLocal(tk.overlay, px, py);
+  const picks = (at && nodesNear(w, at[0], at[1], 12 * at[2], "pick")) ?? [...w.nodes.values()];
+  // T-4214: a station placed since the drawn network was built has no box yet; the patched world has its node
+  for (const node of picks) {
+    if (!(node.platform > 0) || node.bus || node.port || tk.overlay.renderer.stationStyle.hidden || stationOff(String(node.id))) continue; // (hidden stations are never picked, T-205, T-4260, T-4407)
+    const [lx, ly] = toLocal(node.lng, node.lat);
+    const d = near(lx, ly, 12);
+    if (d < best && !n.stationIds.some((id) => Number(id) === node.id)) [best, hit] = [d, { kind: "station", node: node.id, lx, ly }];
+  }
+  if (hit) return hit;
+  for (const node of picks) {
+    if (!node.flying || node.ports < 3 || nodeOff(node.id, node.builtPorts)) continue;
     const [lx, ly] = toLocal(node.lng, node.lat);
     const d = near(lx, ly, 10);
     if (d < best) [best, hit] = [d, { kind: "flyover", node: node.id, lx, ly }];
@@ -54,10 +70,12 @@ export function deletePick(tk: Tools, px: number, py: number): (Removable & { lx
     // a plain node (track end, junction): the stretch nearest to the pointer there
     let e = -1, bd = Infinity;
     const tryPoint = (edge: number, pts: Float32Array, k: number) => {
+      const ed = edgeOf(w, edge);
+      if (ed && edgeOff(ed)) return;
       const d = near(pts[k], pts[k + 1], 14);
       if (d < bd) [bd, e] = [d, edge];
     };
-    const at = pointerLocal(tk.overlay, px, py), close = at ? edgesNear(n, at[0], at[1], 14 * at[2]) : null;
+    const close = at ? edgesNear(n, at[0], at[1], 14 * at[2]) : null;
     if (close) {
       for (const { edge, pts, ks } of close) for (const k of ks) tryPoint(edge, pts, k), tryPoint(edge, pts, k + 3);
     } else {
@@ -86,11 +104,11 @@ export function deletePick(tk: Tools, px: number, py: number): (Removable & { lx
  * station's short end piece, bare end included, which a removal could only lay back (T-2797). Not
  * where stations are hidden (T-205). */
 export function stationUnder(tk: Tools, s: Snap): (Removable & { lx: number; ly: number }) | null {
-  const w = world.peek(), n = tk.overlay.renderer.net;
+  const w = clickWorld(), n = tk.pickNet;
   if (!w || !n || tk.overlay.renderer.stationStyle.hidden || (s.kind !== "node" && s.kind !== "edge")) return null;
   const station = (id: number) => {
     const node = w.nodes.get(id);
-    return node && node.platform > 0 && !node.bus && !node.port ? node : null;
+    return node && node.platform > 0 && !node.bus && !node.port && !stationOff(String(id)) ? node : null;
   };
   const hit = (id: number) => {
     const node = w.nodes.get(id)!, [lx, ly] = toLocal(node.lng, node.lat);
@@ -106,7 +124,7 @@ export function stationUnder(tk: Tools, s: Snap): (Removable & { lx: number; ly:
   }
   const held = stub(s.edge);
   if (held) return held;
-  const e = w.edges.find((x) => x.id === s.edge), pts = n.edgePts.get(s.edge);
+  const e = edgeOf(w, s.edge), pts = n.edgePts.get(s.edge);
   if (!e || !pts || e.crossover) return null;
   const along = fractionAlong(pts, s.lx, s.ly) * e.lengthM;
   const reach = (id: number, d: number) => {
@@ -126,7 +144,10 @@ export function clearDelHover(tk: Tools) {
 }
 
 export function deleteHover(tk: Tools, px: number, py: number) {
-  const h = deletePick(tk, px, py);
+  timed("hover.delete", () => deleteHoverNow(tk, px, py));
+}
+function deleteHoverNow(tk: Tools, px: number, py: number) {
+  const h = timed("hover.pick", () => deletePick(tk, px, py));
   const same = (a: Removable | null, b: Removable | null) => JSON.stringify(a && { ...a, lx: 0, ly: 0 }) === JSON.stringify(b && { ...b, lx: 0, ly: 0 });
   const changed = !same(h, tk.delHover);
   tk.delHover = h;
@@ -134,21 +155,21 @@ export function deleteHover(tk: Tools, px: number, py: number) {
   if (changed) {
     // the stretch that would go, drawn red over itself
     // a crossover goes whole: both diagonals (T-391); T-3956: every track there (4 tracks: both doubles)
-    const edgePts = tk.overlay.renderer.net?.edgePts;
-    const partner = h?.kind === "track" ? world.peek()?.edges.find((x) => x.id === h.edge)?.partner ?? -1 : -1;
+    const edgePts = tk.pickNet?.edgePts, cw = clickWorld(), he = h?.kind === "track" && cw ? edgeOf(cw, h.edge) : undefined;
+    const partner = he?.partner ?? -1;
     const parts = h?.kind === "track" && edgePts
       ? [...wholeAt(h), partner].map((id) => edgePts.get(id)).filter((p): p is Float32Array => !!p && p.length >= 6)
       : [];
     // T-1161: past a station, only what goes
     if (h?.kind === "track" && parts.length) {
-      const [ka, kb] = stationTrim(h.edge), len = world.peek()?.edges.find((x) => x.id === h.edge)?.lengthM ?? 0;
+      const [ka, kb] = stationTrim(h.edge), len = he?.lengthM ?? 0;
       if ((ka || kb) && len > 0) parts[0] = trimPolyline(parts[0], ka / len, kb / len);
     }
-    tk.overlay.renderer.setPreview(parts.length ? strokesFromParts(parts, true, false, h?.kind === "track" && world.peek()?.edges.find((x) => x.id === h.edge)?.tracks === 1 ? 0 : 255) : null);
+    timed("hover.preview", () => tk.overlay.renderer.setPreview(parts.length ? strokesFromParts(parts, true, false, he?.tracks === 1 ? 0 : 255) : null));
     tk.overlay.invalidate();
   }
   tk.map.getCanvas().style.cursor = h ? "pointer" : "crosshair";
-  tk.place();
+  timed("hover.place", () => tk.place());
 }
 
 /** T-3956: the pieces a click on track removes: what a first click picks there, every track of it (`pickAt`). */
@@ -156,11 +177,11 @@ function wholeAt(h: Removable & { lx: number; ly: number }): number[] {
   return h.kind === "track" ? pickAt(h.edge, [h.lx, h.ly]) : [];
 }
 
-export function deleteClick(tk: Tools, e: MapMouseEvent) {
+export function deleteClick(tk: Tools, e: MapMouseEvent): Promise<unknown> | undefined {
   const h = deletePick(tk, e.point.x, e.point.y);
   if (!h) return;
   const shift = e.originalEvent.shiftKey, whole = wholeAt(h);
-  const built = !!world.peek()?.edges.find((x) => x.id === whole[0])?.built;
+  const cw = clickWorld(), built = !!(cw && edgeOf(cw, whole[0])?.built);
   // on touch nothing is shown until the next tap (T-1260)
-  void (whole.length > 1 ? removePieces(whole, [], built, shift) : removeThing(h, shift)).then(() => touchInput.peek() ? touchStop(tk) : tool.peek() === "delete" && deleteHover(tk, e.point.x, e.point.y));
+  return (whole.length > 1 ? removePieces(whole, [], built, shift) : removeThing(h, shift)).then(() => touchInput.peek() ? touchStop(tk) : tool.peek() === "delete" && deleteHover(tk, e.point.x, e.point.y));
 }

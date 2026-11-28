@@ -18,6 +18,9 @@
 // conflict stops. If master will not fast-forward over the main tree's uncommitted edits, the message names the files
 // and the command. `remove` and `finish` name the processes that may hold a tree (never kill them), refuse when this
 // shell's cwd is inside it, and clean up an empty folder a failed removal left (T-3665).
+// T-4180: `land` and `finish` stop (before changing anything) when the tree has a merge, rebase, cherry-pick or revert in
+// progress. Merge commits already on the branch (master merged into the tree) are handled: the branch is squashed to its net
+// diff against the merge base first, because the rebase would drop them and their work.
 // `land` takes everything changed under trainworld/ in the tree (committed on the branch or not), rebases it
 // onto master, squashes it into one commit and fast-forwards master to it. Master's own uncommitted edits
 // stay; git stops the fast-forward if one of them is in a file the commit touches. A landing that
@@ -62,6 +65,36 @@ ${(r.stderr || r.stdout || '').trim()}`);
 const gitLoud = (cwd, ...args) => run('git', ['-C', cwd, ...args]);
 const fail = (msg) => { if (LOG) throw new Error(msg); console.error(msg); process.exit(1); };
 const isLink = (p) => { try { return fs.lstatSync(p).isSymbolicLink(); } catch { return false; } };
+
+// T-4121: a new tree starts from a warm copy of an earlier tree's trainworld/sim/target (agent profile, native and wasm32),
+// so its first test and wasm build recompile only the sim crate, incrementally. A copy, never a link or a shared
+// CARGO_TARGET_DIR: trees on different branches overwrite each other's artifacts, and cargo itself refuses to share
+// one target between parallel builds. Cargo fingerprints source mtimes, so stale artifacts only cost a rebuild.
+// The seed is the target of the last tree removed that had built both (renamed, so it costs no copy and no disk).
+const seedDir = path.join(trees, '_seed', 'target');
+const stamp = path.join(trees, '_seed', 'stamp');
+const SEED_MAX_AGE_H = 12;
+function seedTarget(dir) {
+  if (!fs.existsSync(seedDir) || process.env.TW_NO_SEED) return false;
+  const t0 = Date.now();
+  const r = spawnSync('robocopy', [seedDir, path.join(dir, 'trainworld', 'sim', 'target'), '/E', '/MT:8', '/NFL', '/NDL', '/NJH', '/NJS', '/NP', '/NC', '/NS'], { stdio: 'ignore', windowsHide: true });
+  if (r.status === null || r.status >= 8) { warn('the warm Rust cache could not be copied; the first build starts from nothing'); return false; }
+  say(`warm Rust cache copied in ${Math.round((Date.now() - t0) / 1000)} s`);
+  return true;
+}
+function keepSeed(dir) {
+  const tgt = path.join(dir, 'trainworld', 'sim', 'target');
+  const built = ['agent', path.join('wasm32-unknown-unknown', 'agent')].every((d) => fs.existsSync(path.join(tgt, d)));
+  if (!built) return;
+  try {
+    if (fs.existsSync(seedDir) && fs.existsSync(stamp) && Date.now() - fs.statSync(stamp).mtimeMs < SEED_MAX_AGE_H * 3600e3) return;
+    fs.rmSync(seedDir, { recursive: true, force: true });
+    fs.mkdirSync(path.dirname(seedDir), { recursive: true });
+    fs.renameSync(tgt, seedDir);
+    fs.writeFileSync(stamp, dir);
+    say(`kept ${path.basename(dir)}'s Rust target as the warm cache for new trees`);
+  } catch (e) { warn(`could not keep the Rust cache: ${e.message.split('\n')[0]}`); }
+}
 
 function treeOf(name) {
   if (!/^[a-z0-9][a-z0-9-]{0,30}$/.test(name ?? '')) fail(`a name is lowercase letters, digits and dashes: "${name ?? ''}"`);
@@ -250,6 +283,7 @@ function removeTree(dir, branch) {
     }
     gitLoud(maps, 'worktree', 'prune');
   }
+  if (fs.existsSync(path.join(dir, '.git'))) keepSeed(dir);
   if (fs.existsSync(dir)) {
     unlinkJunctions(dir);
     try { gitLoud(maps, 'worktree', 'remove', '--force', dir); } catch (e) {
@@ -322,11 +356,24 @@ function writeTrackLog(dir, items) {
   return n;
 }
 
+// T-4180: a tree mid-merge, mid-rebase or mid-cherry-pick must not be landed: committing it would make a merge commit
+// that the rebase below drops (lost work, 2026-11-24). Returns the problem as a sentence, or '' when the tree is clean.
+function inProgress(dir) {
+  const has = (n) => fs.existsSync(path.resolve(dir, git(dir, 'rev-parse', '--git-path', n)));
+  const found = [['MERGE_HEAD', 'a merge'], ['CHERRY_PICK_HEAD', 'a cherry-pick'], ['REVERT_HEAD', 'a revert'], ['rebase-merge', 'a rebase'], ['rebase-apply', 'a rebase']].filter(([n]) => has(n)).map(([, w]) => w);
+  if (!found.length) return '';
+  return `${dir} has ${[...new Set(found)].join(' and ')} in progress, so nothing was landed. Finish it there (resolve and commit, or --abort), then land again`;
+}
+// Merge commits on the branch since it left the target (an agent merged master into its tree). Rebase drops merges, so landTree
+// first squashes the branch to its net diff against the merge base, which is the work without what the merge brought in.
+const mergesOnBranch = (dir, into) => Number(git(dir, 'rev-list', '--merges', '--count', `${git(dir, 'merge-base', into, 'HEAD')}..HEAD`));
+
 // Puts the tree's work on the target as one commit; returns the trainworld/ files it changed.
 function landTree(dir, branch, message, coauthors = [], t = intoOf('master')) {
   if (!message) fail('land needs a commit message');
   if (!fs.existsSync(dir)) fail(`no tree ${dir}`);
   if (t.track && !hasBranch(t.branch)) fail(`no branch ${t.branch}`);
+  { const p = inProgress(dir); if (p) fail(p); }
   restoreGameJson(dir);
   if (t.track) {
     // a plain `land` has no changelog step: take the items here (finish already did and parked them)
@@ -342,6 +389,12 @@ function landTree(dir, branch, message, coauthors = [], t = intoOf('master')) {
   // The links are untracked junctions; `add trainworld` must not see them as content.
   gitLoud(dir, 'add', '--all', '--', 'trainworld');
   if (git(dir, 'diff', '--cached', '--name-only')) gitLoud(dir, 'commit', '-q', '-m', 'agent-tree: work in progress');
+  if (mergesOnBranch(dir, t.branch)) {
+    const n = mergesOnBranch(dir, t.branch);
+    gitLoud(dir, 'reset', '-q', '--soft', git(dir, 'merge-base', t.branch, 'HEAD'));
+    gitLoud(dir, 'commit', '-q', '-m', 'agent-tree: work in progress');
+    say(`${n} merge commit(s) on the branch: squashed its net diff against ${t.branch} before the rebase`);
+  }
   rebaseOnto(dir, t.branch);
   if (pending.length) {
     say(`changelog: ${writeTrackLog(dir, pending)} item(s) added to ${TRACK_LOG}`);
@@ -464,6 +517,7 @@ function finishTree(args) {
     for (const t of tasks.filter((t) => !state.doneTasks.includes(t))) todo.push(`venv\\Scripts\\python.exe trainworld/tools/tasks.py done ${t} --outcome "..."`);
     return todo;
   };
+  { const p = inProgress(dir); if (p) { console.error(`finish stopped before changing anything: ${p}`); process.exit(1); } }
   try {
     // 1: changelog items an agent put in its own tree
     step = 1;
@@ -500,6 +554,8 @@ function finishTree(args) {
     // 2: land
     step = 2;
     if (o.dry) {
+      const pr = inProgress(dir);
+      if (pr) throw new Error(pr);
       const ch = changes(dir, into);
       const tw = ch.tw.filter((f) => !(f === CHANGELOG && cl.exists && cl.differs));
       if (ch.other.length) throw new Error(`changes outside trainworld/, land them by hand:\n  ${ch.other.join('\n  ')}`);
@@ -625,7 +681,8 @@ if (cmd === 'new') {
   const wasm = path.join(maps, 'trainworld', 'app', 'src', 'wasm');
   if (fs.existsSync(wasm)) fs.cpSync(wasm, path.join(dir, 'trainworld', 'app', 'src', 'wasm'), { recursive: true });
   console.log(`\n${dir}\nbranch ${branch} from ${git(dir, 'rev-parse', '--short', 'HEAD')}`);
-  console.log(`Rust builds into the tree's own trainworld/sim/target (first wasm build a few minutes).`);
+  const warm = seedTarget(dir);
+  console.log(`Rust builds into the tree's own trainworld/sim/target (${warm ? 'started from a warm copy' : 'first build from nothing, several minutes'}).`);
   const copied = copyGameJson(dir);
   warnGameJson(dir, 'new', copied);
 } else if (cmd === 'list') {
@@ -651,7 +708,10 @@ if (cmd === 'new') {
   if (dry) {
     if (!fs.existsSync(dir)) fail(`no tree ${dir}`);
     if (t.track && !hasBranch(t.branch)) fail(`no branch ${t.branch}`);
+    { const p = inProgress(dir); if (p) fail(p); }
     const ch = changes(dir, t.branch);
+    const nm = mergesOnBranch(dir, t.branch);
+    if (nm) console.log(`${nm} merge commit(s) on the branch: the real land squashes its net diff first`);
     console.log(`(dry run) land ${branch} onto ${t.branch}: ${ch.tw.length} trainworld file(s), ${git(dir, 'rev-list', '--count', `${t.branch}..HEAD`)} branch commit(s) plus any uncommitted work${ch.other.length ? `; ${ch.other.length} change(s) outside trainworld/ would stop it` : ''}`);
     if (t.track && fs.existsSync(path.join(t.dir, '.git')) && git(t.dir, 'status', '--porcelain', '--untracked-files=no')) console.log(`${t.dir} has uncommitted edits: the real land would stop`);
     process.exit(0);

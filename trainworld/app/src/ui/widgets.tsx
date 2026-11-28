@@ -1,9 +1,9 @@
 // Small shared pieces: line chip, stepper, segmented buttons, checkbox, icons (inline SVG).
 
-import type { ComponentChildren } from "preact";
+import type { ComponentChildren, JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { levelLabel } from "../game/format";
-import { inkOn, LEVEL_COLOURS } from "../game/palette";
+import { inkOn, LEVEL_COLOURS, MODE_ICON_COLOURS } from "../game/palette";
 import { IDLE_TIP, isIdleLine } from "../game/lineRunning";
 import { PLANE_PATH } from "../map/glyphs";
 import { bulletDraw, bulletEpoch, bulletText, bulletTextSoon, type BulletDraw } from "./bullet";
@@ -12,7 +12,7 @@ import { LINE_SHAPES, type LineShape, type PickShape } from "../game/lineShape";
 import type { Level, LineInput } from "../game/types";
 import { pickLevels, selection, uiScale, type ListSort } from "../game/ui";
 import { knock } from "../game/world";
-import { transitParts, type TransitShares } from "../game/transitModes";
+import { transitName, transitParts, type TransitMode, type TransitShares } from "../game/transitModes";
 import type { Signal } from "@preact/signals";
 import { t, type MessageKey } from "../i18n";
 import { mobileDevice } from "../workers/deviceMemory";
@@ -20,7 +20,11 @@ import { mobileDevice } from "../workers/deviceMemory";
 /** the snap switches' magnet, its two pole tips apart from its body (T-3069) */
 const SNAP_MAGNET = "M1.75 1.5v1.2M6.75 1.5v1.2M1.75 4.2v1.3a2.5 2.5 0 005 0V4.2";
 
+/** T-4135: the station tool's Auto, the A of Nunito (700) outlined, its ink centred in the 16 box */
+const AUTO_A = "M3.58 13.5Q3.22 13.5 3 13.33Q2.77 13.16 2.73 12.88Q2.68 12.6 2.84 12.25L6.86 3.32Q7.06 2.88 7.34 2.69Q7.63 2.5 7.99 2.5Q8.34 2.5 8.63 2.69Q8.91 2.88 9.11 3.32L13.15 12.25Q13.32 12.6 13.27 12.89Q13.23 13.18 13.01 13.34Q12.8 13.5 12.45 13.5Q12.02 13.5 11.78 13.29Q11.55 13.09 11.36 12.66L10.37 10.36L11.2 10.89H4.76L5.58 10.36L4.61 12.66Q4.41 13.1 4.19 13.3Q3.98 13.5 3.58 13.5ZM7.96 4.74 5.83 9.82 5.43 9.33H10.53L10.14 9.82L7.99 4.74Z";
+
 export const Icon = {
+  auto: () => <svg viewBox="0 0 16 16"><path class="solid" stroke="none" d={AUTO_A} /></svg>,
   minus: () => <svg viewBox="0 0 16 16"><path d="M4 8h8" /></svg>,
   plus: () => <svg viewBox="0 0 16 16"><path d="M4 8h8M8 4v8" /></svg>,
   pencil: () => <svg viewBox="0 0 16 16"><path d="M10.5 3l2.5 2.5L6 12.5H3.5V10z" /></svg>,
@@ -95,6 +99,10 @@ export const Icon = {
   // the line panel's related lines (T-1168), as its diagram looks (T-1860, Anita's sketch): two lines side by side, a station pill across both, the right one curving away at the bottom
   allStops: () => <svg viewBox="0 0 16 16"><path d="M8 1.5v13M5 3.5h6M5 6.5h6M5 9.5h6M5 12.5h6" /></svg>,
   related: () => <svg viewBox="0 0 16 16"><path d="M6 1.5v13M10 1.5v8c0 1.8 1 3 3 5" /><rect x="3.5" y="4.5" width="9" height="3.5" rx="1.75" /></svg>,
+  // T-4510: two arrows pointing opposite ways, one set off the other: the schedule's offset column
+  shift: () => <svg viewBox="0 0 16 16"><path d="M1.5 5.5h10M9 3l2.5 2.5L9 8M14.5 10.5h-10M7 8l-2.5 2.5L7 13" /></svg>,
+  // T-4259: names in a list, with the text cursor
+  rename: () => <svg viewBox="0 0 16 16"><path d="M1.5 4.5h6M1.5 8h6M1.5 11.5h6M12 2.5v11M10.5 2.5h3M10.5 13.5h3" /></svg>,
   // two parallel tracks with an express pair added beside them
   arrowUp: () => <svg viewBox="0 0 16 16"><path d="M8 14V2.5M3.5 7 8 2.5 12.5 7" /></svg>,
   addTrack: () => <svg viewBox="0 0 16 16"><path d="M1.5 3h13M1.5 6h13M8 9v6M5 12h6" /></svg>,
@@ -133,6 +141,8 @@ export const Icon = {
   goOut: () => <svg viewBox="0 0 16 16"><path d="M2.5 8h10M9 4.5L12.5 8 9 11.5" /></svg>,
   chevron: () => <svg viewBox="0 0 16 16"><path d="M6 3.5L10.5 8 6 12.5" /></svg>,
   leaveGroup: () => <svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="8" height="11" rx="1" /><path d="M6.5 8h8M12 5.5L14.5 8 12 10.5" /></svg>,
+  // T-4411: collapse a station's line groups into one pill per group
+  collapseGroups: () => <svg viewBox="0 0 16 16"><rect x="1.5" y="4.5" width="13" height="7" rx="3.5" /><circle class="solid" cx="5.5" cy="8" r="1.1" /><circle class="solid" cx="10.5" cy="8" r="1.1" /></svg>,
   goBack: () => <svg viewBox="0 0 16 16"><path d="M13.5 8h-10M7 4.5L3.5 8 7 11.5" /></svg>,
   pin: () =><svg viewBox="0 0 16 16"><path d="M8 14.5s4.5-4.2 4.5-7.6a4.5 4.5 0 00-9 0c0 3.4 4.5 7.6 4.5 7.6z" /><circle cx="8" cy="6.8" r="1.6" /></svg>,
   globe: () => <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" /><path d="M2 8h12M8 2c-2.2 2-2.2 10 0 12M8 2c2.2 2 2.2 10 0 12" /></svg>,
@@ -278,9 +288,10 @@ export function shakeEl(el: HTMLElement | null) {
  * refusal, shaken and knocked like a step's (T-3152). `text` is what the box
  * starts with, `tip` the value's hover. `onStep` returns false for a step refused (T-1844): the
  * stepper shakes and the refusal knock plays; a promise of false is an edit the worker refused. */
-export function Stepper(p: { value: ComponentChildren; onStep: (d: number) => boolean | void | Promise<boolean>; wide?: boolean; label: string; jump?: boolean; jumpUnit?: string; type?: { text: string; set: (v: number) => void | boolean; tip?: string }; tipDown?: string; tipUp?: string; tipValue?: string }) {
-  const by = (e: MouseEvent) => (p.jump ? (e.ctrlKey ? 20 : e.shiftKey ? 5 : 1) : 1);
-  const jump = p.jump && !mobileDevice() ? (p.jumpUnit ? t("widgets.jumpUnit", { unit: p.jumpUnit }) : t("widgets.jump")) : undefined;
+export function Stepper(p: { value: ComponentChildren; onStep: (d: number) => boolean | void | Promise<boolean>; wide?: boolean; label: string; jump?: boolean; jumpUnit?: string; type?: { text: string; set: (v: number) => void | boolean; tip?: string }; tipDown?: string; tipUp?: string; tipValue?: string; steps?: { by: [number, number, number]; tip: string } }) {
+  // T-3742: `steps`: a click's step, with Shift and with Ctrl, and the hover's line saying so
+  const by = (e: MouseEvent) => (p.steps ? p.steps.by[e.ctrlKey ? 2 : e.shiftKey ? 1 : 0] : p.jump ? (e.ctrlKey ? 20 : e.shiftKey ? 5 : 1) : 1);
+  const jump = mobileDevice() ? undefined : p.steps ? p.steps.tip : p.jump ? (p.jumpUnit ? t("widgets.jumpUnit", { unit: p.jumpUnit }) : t("widgets.jump")) : undefined;
   const tip = (own?: string) => (own && jump ? own + "\n" + jump : own ?? jump);
   const box = useRef<HTMLSpanElement>(null);
   // T-1844: a step that returns false was refused (a limit, or no money): the stepper shakes and the
@@ -449,7 +460,7 @@ export function LevelButtons({ value, onPick, tip, levels }: { value: Level | nu
   );
 }
 
-/** T-3420: the level buttons with every level shown lit; a click fades or restores that level (T-3560). */
+/** T-3420: the level buttons with every level shown lit; a click hides or shows that level. */
 export function LevelToggles({ hidden, onToggle }: { hidden: ReadonlySet<Level>; onToggle: (l: Level) => void }) {
   return (
     <div class="group levels level-toggles">
@@ -458,6 +469,29 @@ export function LevelToggles({ hidden, onToggle }: { hidden: ReadonlySet<Level>;
           aria-label={t("widgets.level", { level: levelLabel(l) })} aria-pressed={!hidden.has(l)} onClick={() => onToggle(l)}>
           {levelLabel(l)}
         </button>
+      ))}
+    </div>
+  );
+}
+
+/** T-4400, T-4423: the kinds of line in the Lines tab's Type order, with its icons and station/track-tool mode colours */
+const SHOW_MODES: [TransitMode, () => JSX.Element, string][] = [
+  ["train", Icon.train, MODE_ICON_COLOURS.rail],
+  ["hsr", Icon.highSpeed, MODE_ICON_COLOURS.hsr],
+  ["tram", Icon.tram, MODE_ICON_COLOURS.tram],
+  ["bus", Icon.bus, MODE_ICON_COLOURS.bus],
+  ["ferry", Icon.ferry, MODE_ICON_COLOURS.ferry],
+];
+
+/** T-4400, T-4406, T-4423: a button per kind of line, lit in the mode's colour like the level buttons while drawn, pale while hidden; a click hides or shows it. */
+export function ModeToggles({ hidden, onToggle }: { hidden: ReadonlySet<TransitMode>; onToggle: (m: TransitMode) => void }) {
+  return (
+    <div class="group mode-toggles">
+      {SHOW_MODES.map(([m, I, c]) => (
+        <button key={m} class={"btn icon" + (hidden.has(m) ? "" : " on")}
+          style={{ "--lc": c, "--lk": inkOn(c) }}
+          data-tip={transitName(m)} aria-label={transitName(m)}
+          aria-pressed={!hidden.has(m)} onClick={() => onToggle(m)}><I /></button>
       ))}
     </div>
   );

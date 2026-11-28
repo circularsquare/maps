@@ -4,9 +4,9 @@
 //   import { playwright, launchChrome, collectErrors } from './lib.mjs';
 import { spawn } from 'node:child_process';
 import { readdir, mkdtemp, mkdir, rm, stat } from 'node:fs/promises';
-import { existsSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { isAbsolute, join } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { corePlan, chromeAffinity, workersInit } from './cores.mjs';
@@ -19,9 +19,10 @@ export const ARTIFACTS = fileURLToPath(new URL('../../artifacts/trainworld/', im
 export const REAL_SAVE = fileURLToPath(new URL('../T-007-real-nyc.save', import.meta.url));
 /** smoke's figures by url (T-1135), for checks that compare against the current data */
 export const SMOKE_FIGURES = fileURLToPath(new URL('../../artifacts/trainworld/smoke-figures.json', import.meta.url));
-export const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+/** Linux is the AWS bench machine (tools/aws/bench.py): Chrome from Google's .deb, WebGL on SwiftShader (no GPU there) */
+export const CHROME = process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : (process.env.TW_CHROME ?? '/usr/bin/google-chrome');
 /** Chrome flags that give the page a real GL context (`ANGLE` alone for the checks that never added the blocklist flag) */
-export const ANGLE = ['--use-angle=d3d11'];
+export const ANGLE = process.platform === 'win32' ? ['--use-angle=d3d11'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 export const GL = [...ANGLE, '--ignore-gpu-blocklist'];
 /** network noise that is not the game's: the basemap's tiles and fonts when offline, the favicon */
 export const NOISE = /favicon|openfreemap|AJAXError/;
@@ -191,6 +192,7 @@ export async function startVite(port) {
  * ('src/map/network.ts'), or the source of a virtual entry whose `@app` stands for app's folder:
  * "export { a } from '@app/src/x.ts';".
  */
+const loadAppDirs = [];
 export async function loadApp(spec) {
   const { build } = await import(pathToFileURL(join(HERE, '../app/node_modules/vite/dist/node/index.js')).href);
   const app = fileURLToPath(new URL('../app', import.meta.url)).replace(/\\/g, '/');
@@ -198,10 +200,20 @@ export async function loadApp(spec) {
   const bundle = await build({
     configFile: false, logLevel: 'silent',
     plugins: virtual ? [{ name: 'app-entry', resolveId(id) { if (id.endsWith('app-entry')) return '\0app-entry'; }, load(id) { if (id === '\0app-entry') return spec.replaceAll('@app', app); } }] : [],
+    worker: { format: 'es' }, // the app's own setting: its workers import modules with top-level await (i18n)
     build: { write: false, minify: false, lib: { entry: virtual ? 'app-entry' : `${app}/${spec}`, formats: ['es'] } },
   });
-  const code = (Array.isArray(bundle) ? bundle[0] : bundle).output.find((o) => o.type === 'chunk').code;
-  return import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
+  // written out, since the entry imports its own chunks (a dynamic import, the workers' files) by relative path
+  const out = (Array.isArray(bundle) ? bundle[0] : bundle).output;
+  const dir = await mkdtemp(join(tmpdir(), 'tw-loadapp-'));
+  loadAppDirs.push(dir);
+  if (loadAppDirs.length === 1) process.on('exit', () => { for (const d of loadAppDirs) try { rmSync(d, { recursive: true, force: true }); } catch {} });
+  writeFileSync(join(dir, 'package.json'), '{"type":"module"}'); // the chunks are ES modules whatever their extension
+  for (const o of out) {
+    mkdirSync(dirname(join(dir, o.fileName)), { recursive: true });
+    writeFileSync(join(dir, o.fileName), o.type === 'chunk' ? o.code : o.source);
+  }
+  return import(pathToFileURL(join(dir, out.find((o) => o.type === 'chunk' && o.isEntry).fileName)).href);
 }
 
 /**

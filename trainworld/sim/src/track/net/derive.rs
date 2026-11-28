@@ -1,6 +1,7 @@
 //! Derived data and crossings.
 
 use super::*;
+use crate::track::compile::NodeTracks;
 
 impl Network {
     pub fn take_touch(&mut self) -> Touch {
@@ -38,12 +39,16 @@ impl Network {
         edges.sort_unstable();
         edges.dedup();
         let mut fresh = vec![];
+        // T-4249: the re-fitted edges whose shape or time came out otherwise
+        let mut refit = vec![];
         for &e in &edges {
             let i = e as usize;
             let old = self.edge_pieces[i];
+            let mut was = None;
             if old.len > 0 {
                 let p = self.pieces.get(old).to_vec();
                 self.grid.remove(e, &p);
+                was = Some((p, self.verts.get(self.edge_vert[i]).to_vec(), self.edge_len[i], self.edge_time[i]));
             }
             if !self.edge_alive[i] {
                 self.pieces.free(old);
@@ -75,8 +80,11 @@ impl Network {
             self.edge_cost[i] = self.edge_price(i, &f.vert, &wet, &ground, &cross);
             self.edge_terrain[i] = self.terrain_spans.replace(self.edge_terrain[i], &ground);
             self.edge_roads[i] = self.road_spans.replace(self.edge_roads[i], &cross);
-            let cap = self.v_cap(e);
+            let cap = self.v_cap_on(e, &f.vert);
             self.edge_time[i] = geom::run_time(&f.pieces, &f.vert, self.edge_ramp[i] == 0, cap).max(1e-3);
+            if was.is_none_or(|(p, v, len, time)| p != f.pieces || v != f.vert || len != f.len || time != self.edge_time[i]) {
+                refit.push(e);
+            }
             self.edge_pieces[i] = self.pieces.replace(old, &f.pieces);
             self.edge_vert[i] = self.verts.replace(self.edge_vert[i], &f.vert);
             self.edge_water[i] = self.water.replace(self.edge_water[i], &wet);
@@ -98,6 +106,17 @@ impl Network {
         }
         nodes.sort_unstable();
         nodes.dedup();
+        // T-4249: each node's ends as lines read them before this derive
+        let mut seen: std::collections::HashMap<u32, (Vec<EndSeen>, usize)> = Default::default();
+        let mut see = |net: &Self, n: u32| {
+            if net.node_ok(n) && !seen.contains_key(&n) {
+                let (p, built) = t.ports_before.get(&n).copied().unwrap_or_else(|| (net.node_ports[n as usize], net.built_ports(n)));
+                seen.insert(n, (ends_seen(&p, net.node_compiled(n)), built));
+            }
+        };
+        for &n in &nodes {
+            see(self, n);
+        }
         for &n in &nodes {
             if self.node_ok(n) {
                 self.derive_node(n);
@@ -125,10 +144,31 @@ impl Network {
         nodes.sort_unstable();
         nodes.dedup();
         for &n in &nodes {
+            see(self, n);
+        }
+        for &n in &nodes {
             if (n as usize) < self.node_count() {
                 self.compile_node(n);
             }
         }
+        // (an anchor's piece is recut when it is touched: its parts and the moves at its cuts are new)
+        let mut moved: Vec<u32> = t.edges.iter().chain(&refit).chain(&d.ways).chain(&recut).copied().collect();
+        for (&n, (before, built)) in &seen {
+            if !self.node_ok(n) {
+                continue;
+            }
+            let after = ends_seen(&self.node_ports[n as usize], self.node_compiled(n));
+            // a stop reads how many ends its node has (`build_line`), and a station touched every one
+            let whole = before.len() != after.len() || *built != self.built_ports(n) || t.stations.binary_search(&n).is_ok();
+            for a in &after {
+                if whole || !before.iter().any(|b| same_end(b, a, before, &after)) {
+                    moved.push(a.0 >> 1);
+                }
+            }
+        }
+        moved.sort_unstable();
+        moved.dedup();
+        d.moved = moved;
         // Crossings of touched edges.
         let before = self.crossings.len();
         let is_touched = |e: u32| edges.binary_search(&e).is_ok();
@@ -333,4 +373,37 @@ impl Network {
     }
 
     // ---------------------------------------------------------------- validity
+}
+
+/// A move or turn from a track end, as the piece end code and track id it leaves on.
+type MoveSeen = (u32, u32);
+
+/// One track end at a piece end: its track id, whether trains arrive and leave on it, its place across the node, and
+/// its moves and turns.
+type TrackSeen = (u32, bool, bool, f32, Vec<MoveSeen>, Vec<MoveSeen>);
+
+/// T-4249: what a line through a node reads of one piece end there (the compile's `NodeTracks`): its end code, side
+/// and rank, and its track ends.
+type EndSeen = (u32, u8, u8, Vec<TrackSeen>);
+
+/// `p` the ports `nt` was compiled with.
+fn ends_seen(p: &Ports, nt: &NodeTracks) -> Vec<EndSeen> {
+    let to = |list: &[(u8, u8)], a: usize| -> Vec<MoveSeen> {
+        list.iter().filter(|m| m.0 as usize == a).filter_map(|m| nt.ends.get(m.1 as usize)).filter(|y| (y.port as usize) < p.n as usize).map(|y| (p.end[y.port as usize], y.track.0)).collect()
+    };
+    (0..p.n as usize)
+        .map(|j| {
+            let tracks = nt.ends.iter().enumerate().filter(|(_, x)| x.port as usize == j).map(|(a, x)| (x.track.0, x.arrive, x.leave, x.pos, to(&nt.moves, a), to(&nt.turns, a))).collect();
+            (p.end[j], p.side[j], p.rank[j], tracks)
+        })
+        .collect()
+}
+
+/// The same end before and after, its moves compared over the ends there both times: an end added or removed is
+/// track set (`Touch::edges`), and moves into it are no line's yet.
+fn same_end(b: &EndSeen, a: &EndSeen, before: &[EndSeen], after: &[EndSeen]) -> bool {
+    let kept = |c: u32| before.iter().any(|x| x.0 == c) && after.iter().any(|x| x.0 == c);
+    let both = |v: &[MoveSeen]| v.iter().filter(|m| kept(m.0)).copied().collect::<Vec<MoveSeen>>();
+    let same_track = |x: &TrackSeen, y: &TrackSeen| (x.0, x.1, x.2, x.3) == (y.0, y.1, y.2, y.3) && both(&x.4) == both(&y.4) && both(&x.5) == both(&y.5);
+    b.0 == a.0 && (b.1, b.2) == (a.1, a.2) && b.3.len() == a.3.len() && b.3.iter().zip(&a.3).all(|(x, y)| same_track(x, y))
 }

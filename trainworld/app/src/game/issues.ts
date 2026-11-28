@@ -27,7 +27,7 @@ const TEXT: Record<string, () => string> = {
   BridgeNoRoomJunction: () => t("issues.bridgeNoRoomJunction"),
   BridgeNoRoomBuilt: () => t("issues.bridgeNoRoomBuilt"),
   WaterTooLong: () => t("issues.waterTooLong", { distance: roughDistance(30000) }),
-  Crossing: () => t("issues.crossing"),
+  Crossing: () => t("issues.crossing", { ramp: length(onTram() ? 100 : 160) }), // T-3027: the floor, as RampTooShort
   CrossingOverlap: () => t("issues.crossingOverlap"),
   NodeHeading: () => t("issues.nodeHeading"),
   NodeOneSided: () => t("issues.nodeOneSided"),
@@ -45,6 +45,10 @@ const TEXT: Record<string, () => string> = {
   StationGroundOverWater: () => t("issues.stationInWater"),
   StationInUse: () => t("issues.stationInUse"),
   LineStops: () => t("issues.lineStops"),
+  // T-4374: what LineStops once said for every problem with a line's stops
+  StopTwice: () => t("issues.stopTwice"),
+  StopNotStation: () => t("issues.stopNotStation"),
+  StopsOffPath: () => t("issues.linePath"),
   LinePath: () => t("issues.linePath"),
   InsertStop: () => t("issues.insertStop"),
   DropStop: () => t("issues.dropStop"),

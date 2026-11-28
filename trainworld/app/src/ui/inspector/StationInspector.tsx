@@ -13,7 +13,7 @@ import { buildingMembersById, buildingOf, hallWaiting } from "../../game/buildin
 import { hallRoom } from "../../game/buildingLayout";
 import { platformOffsets } from "../../game/complexes";
 import { passagePrice } from "../../game/upgrades";
-import type { LineInput, StationInput } from "../../game/types";
+import type { BuildingInput, LineInput, StationInput } from "../../game/types";
 import { complexOf, inComplexView, openAlone } from "../../game/complexView";
 import { complexNow, waitToward, type ComplexNow } from "../../game/complexLive";
 import { LINK_MAX_M } from "../../game/complexes";
@@ -24,14 +24,17 @@ import { vehicleOf } from "../../game/vehicle";
 import { edit, linesAt, say, stationNames, stationsById, world } from "../../game/world";
 import { live } from "../../map/live";
 import { removeThing } from "../../game/remove";
+import { shownStation } from "../../map/stationAhead";
 import { CAR_M, nextLeavingAt, platformsAt, stepPlatform } from "../../game/boarding";
 import { carsText } from "./schedule";
 import { today, useToday, type LineToday } from "../../game/today";
+import { stationLineOrder } from "../stationLines";
 import { moneyState } from "../../game/money";
 import { nodeUpkeepOf } from "../../game/regionMoney";
 import { Actions, Built, Chip, Icon, Row, Stepper } from "../widgets";
 import { nextSuggestion } from "../../map/stationNames";
 import { NameEdit } from "./NameEdit";
+import { RENAME_KEY } from "../toolKeys";
 import { complexTitle } from "../../game/complexLead";
 import { locateStation } from "../locate";
 import { ComplexMap } from "./ComplexMap";
@@ -67,12 +70,12 @@ interface ComplexRow {
 /** Bullets a station's row shows before the "+" (as the line view's stop rows do). */
 const ROW_CHIPS = 3;
 
-function complexRows(members: string[], lines: LineInput[], byId: Map<string, StationInput>, now: ComplexNow | null, today: Map<string, LineToday>): ComplexRow[] {
+function complexRows(members: string[], lines: LineInput[], byId: Map<string, StationInput>, now: ComplexNow | null, today: Map<string, LineToday>, sortLines: (ls: readonly LineInput[]) => LineInput[]): ComplexRow[] {
   const rows: ComplexRow[] = [];
   for (const m of members) {
     const station = byId.get(m);
     if (!station) continue;
-    const byName = new Map<string, { l: LineInput; n: number }>();
+    const byName = new Map<string, LineInput>();
     let boardings = 0, todayB: number | null = null;
     for (const l of lines) {
       const t = today.get(l.id);
@@ -81,19 +84,18 @@ function complexRows(members: string[], lines: LineInput[], byId: Map<string, St
         const n = lineDemand(l.id)?.boardings[k] ?? 0;
         boardings += n;
         if (t) todayB = (todayB ?? 0) + (t.stops[k] ?? 0);
-        const have = byName.get(l.name);
-        byName.set(l.name, { l: have?.l ?? l, n: (have?.n ?? 0) + n });
+        if (!byName.has(l.name)) byName.set(l.name, l);
       });
     }
-    const own = [...byName.values()].sort((a, b) => b.n - a.n);
-    const first = own[0] && world.peek()?.lineStats[own[0].l.id];
+    const own = sortLines([...byName.values()]);
+    const first = own[0] && world.peek()?.lineStats[own[0].id];
     const vehicle = first ? vehicleOf(first) : "train";
     const qs = (now?.queues ?? []).filter((q) => q.station === m);
     const waiting = now && now.platforms.size && own.length ? qs.reduce((a, q) => a + q.waiting, 0) : null;
     const p = now?.platforms.get(m);
     const full = qs.some((q) => q.leftBehind) || (!!p && Math.max(p.side[0], p.side[1]) >= p.room);
     rows.push({
-      station, lines: own.map((x) => x.l), built: station.built, waiting, full, boardings, today: todayB,
+      station, lines: own, built: station.built, waiting, full, boardings, today: todayB,
       waitTip: waiting === null ? tr("stationInspector.noTrain", { vehicle })
         : [...waitToward(qs).map((w) => (w.to ? tr("complexMap.waitToward", { count: count(w.count), name: w.to }) : tr("complexMap.waitOpen", { count: count(w.count) }))), ...(full ? [tr("stationInspector.leftBehind", { vehicle })] : [])].join("\n"),
     });
@@ -151,7 +153,9 @@ function ComplexSummary({ id, members }: { id: string; members: string[] }) {
  * the station's terminal button. A click on the row opens the station alone; a chip selects its line. Its
  * own component, re-rendered as today's counts move. */
 function ComplexStations({ id, members, lines, byId, now }: { id: string; members: string[]; lines: LineInput[]; byId: Map<string, StationInput>; now: ComplexNow | null }) {
-  const rows = complexRows(members, lines, byId, now, today.value);
+  const w = world.value, tod = today.value;
+  const order = w ? stationLineOrder(w) : null;
+  const rows = complexRows(members, lines, byId, now, tod, (ls) => order ? order.sortLines(ls, (l) => tod.get(l.id)?.riders ?? 0) : [...ls]);
   return (
     <ul class="rows pick complex-stations">
       <li class="cols muted small">
@@ -197,9 +201,11 @@ export function StationInspector({ id }: { id: string }) {
   const w = world.value;
   const [cycling, setCycling] = useState(false);
   useToday(); // T-446: boardings in the past 24 hours, kept fresh while the panel is open
-  const s = w && stationsById(w).get(id);
-  const asked = usePicture(s && !s.port && !s.brt ? s.num : null);
-  if (!w || !s) return null;
+  const s0 = w && stationsById(w).get(id);
+  const asked = usePicture(s0 && !s0.port && !s0.brt ? s0.num : null);
+  if (!w || !s0) return null;
+  // T-4146: its figures as edited, before the world holds them
+  const s = shownStation(s0);
   // (the answer kept from the station shown before is not this one's)
   const pic = asked && !s.port && !s.brt && asked.groups.some((g) => g.station === s.num) ? asked : null;
   // a station complex (T-146): the switch shows only when there is more than this station
@@ -208,6 +214,7 @@ export function StationInspector({ id }: { id: string }) {
   // T-3964: a complex that is this station and its twin on quad's other pair shows their picture too
   const twins = asComplex && !!pic && members.every((m) => pictureStations(pic).includes(m));
   const lines = linesAt(id);
+  // T-4146: the platform drawn and shown at its new length at the click (map/stationAhead.ts); what it costs comes off with the worker's word
   const props = (platform: number, name = s.name) => edit({ op: "stationProps", node: s.num, platform, name }).then((a) => a.ok);
   // T-3759: the complex view names the complex (its unbound stations keep theirs); a station on its own
   // takes the name alone when unbound, else renames its complex (T-3750)
@@ -238,7 +245,7 @@ export function StationInspector({ id }: { id: string }) {
     <>
       <div class="title">
         <span class="st-glyph" />
-        <NameEdit key={id} name={title} onRename={(n) => rename(n)}>
+        <NameEdit key={id} name={title} onRename={(n) => rename(n)} hotkey={RENAME_KEY}>
           {/* T-3759: one station of a complex, bound to the complex's name or not */}
           {!asComplex && !s.port && members.length > 1 && (
             <button class={"btn icon" + (s.unbound ? "" : " on")} aria-pressed={!s.unbound} data-tip={tr("stationInspector.bound")} aria-label={tr("stationInspector.bound")}
@@ -331,10 +338,21 @@ function StationLinks({ id, members }: { id: string; members: string[] }) {
   );
 }
 
-/** T-2218: the station building the complex belongs to: its name, floor, Edit outline and Remove building. */
+/** T-2218: the station building the complex belongs to. */
 function StationBuilding({ id, members }: { id: string; members: string[] }) {
   const b = buildingOf(members);
-  if (!b) return null;
+  return b ? <BuildingSection b={b} from={id} /> : null;
+}
+
+/** T-4341: a station building with no station inside, picked on its floor: the same section, so it can still be
+ * removed once its last station is gone. */
+export function BuildingInspector({ id }: { id: number }) {
+  const b = world.value?.save.buildings?.find((x) => x.id === id);
+  return b ? <BuildingSection b={b} from={null} /> : null;
+}
+
+/** A station building's name, floor, Edit outline and Remove building; `from` the station whose panel it is in. */
+function BuildingSection({ b, from }: { b: BuildingInput; from: string | null }) {
   const n = b.corners.length / 2;
   let my = 0;
   for (let i = 0; i < n; i++) my += b.corners[2 * i + 1] / n;
@@ -353,7 +371,7 @@ function StationBuilding({ id, members }: { id: string; members: string[] }) {
         {inside.length > 0 && <li><span class="grow">{tr("stationInspector.room")}</span><span class="val" data-tip={tr("stationInspector.roomTip")}>{tr("stationInspector.roomFigure", { figure: waiting >= 1 ? `${whole(waiting)}/${whole(room)}` : whole(room) })}</span></li>}
       </ul>
       <Actions>
-        <button class="btn text" onClick={() => live.tools?.building.begin(b.corners, b.id, id)}>{tr("stationInspector.editOutline")}</button>
+        <button class="btn text" onClick={() => live.tools?.building.begin(b.corners, b.id, from)}>{tr("stationInspector.editOutline")}</button>
         <button class="btn text danger" data-tip={tipMutedLine(tr("common.shiftSkip"))} onClick={(e) => void removeThing({ kind: "building", id: b.id }, e.shiftKey)}>{tr("stationInspector.removeBuilding")}</button>
       </Actions>
     </>

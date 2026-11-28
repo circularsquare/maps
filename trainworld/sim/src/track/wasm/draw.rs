@@ -287,7 +287,9 @@ impl TrackApi {
         };
         let mut verts: Vec<Pi> = vec![Pi::new(ra.x, ra.y, 0.0, ra.level)];
         let next_a = pis.first().map_or((rb.x, rb.y), |p| (p.x, p.y));
-        let prev_b = pis.last().map_or((ra.x, ra.y), |p| (p.x, p.y));
+        let beside_on = self.beside_on;
+        let plain = |r: &Resolved, toward| lead_in(r, toward, scaled, cap).filter(|_| !beside_on);
+        let (lead_a, lead_b) = tram_leads.unwrap_or_else(|| end_leads(|t| plain(&ra, t), |t| plain(&rb, t), (ra.x, ra.y), (rb.x, rb.y), &pis));
         let tangent = through && rb.dirs.is_empty() && (!quad || beside_a.is_some()) && !self.beside_on;
         if let (true, Some(dir)) = (tangent, nearer_dir(&ra, next_a)) {
             let (pi, circle) = tangent_arc(ra.x, ra.y, ra.level, rb.level, dir, next_a, scaled, cap);
@@ -301,12 +303,11 @@ impl TrackApi {
                     return Err(Issue::Geom { edge: u32::MAX, issue: GeomIssue::Reversal(1) });
                 }
             }
-        } else if let Some(p) = tram_leads.map_or_else(|| lead_in(&ra, next_a, scaled, cap).filter(|_| !self.beside_on), |l| l.0) {
+        } else if let Some(p) = lead_a {
             verts.push(p);
         }
         let first_click = verts.len();
         verts.extend_from_slice(&pis);
-        let lead_b = tram_leads.map_or_else(|| lead_in(&rb, prev_b, scaled, cap).filter(|_| !self.beside_on), |l| l.1);
         if let Some(p) = lead_b {
             verts.push(p);
         }
@@ -832,7 +833,7 @@ impl TrackApi {
             self.preview_speeds.push(joint);
             self.preview_lanes.push(255);
             render_samples(&f.pieces, &f.vert, &mut out);
-            self.preview_speeds.extend(render_speeds(&f.pieces, &f.vert, kind.v_cap(), false));
+            self.preview_speeds.extend(render_speeds(&f.pieces, &f.vert, kind.v_cap_on(&f.vert), false));
             self.preview_lanes.resize(self.preview_speeds.len(), 255);
         }
         // T-3092: each flyover's crossing leg, after a step with no track; T-3168: its slowest
@@ -845,10 +846,10 @@ impl TrackApi {
                 self.preview_speeds.push(-1.0);
                 self.preview_lanes.push(0);
                 render_samples(&f.pieces, &f.vert, &mut out);
-                self.preview_speeds.extend(render_speeds(&f.pieces, &f.vert, cap, false));
+                self.preview_speeds.extend(render_speeds(&f.pieces, &f.vert, if cap == TrackKind::StreetTram.v_cap() { TrackKind::StreetTram.v_cap_on(&f.vert) } else { cap }, false));
                 self.preview_lanes.resize(self.preview_speeds.len(), 0);
                 let mut rows = vec![];
-                vertex_rows(&f, leg, &mut rows, cap);
+                vertex_rows(&f, leg, &mut rows, cap, false);
                 if let Some(slow) = rows.chunks_exact(4).filter(|r| r[2] > 0.0).min_by(|a, b| a[3].total_cmp(&b[3])) {
                     self.preview_leg_rows.extend_from_slice(slow);
                 }
@@ -882,7 +883,7 @@ impl TrackApi {
     /// Clamped to `DESIGN_MIN_KMH`..320 (T-3121: any speed, below 160 too, curves as tight as it
     /// allows); 160 is the drawing tool as before.
     pub fn set_design_speed(&mut self, kmh: f64) {
-        let kmh = if kmh.is_finite() { kmh.clamp(DESIGN_MIN_KMH, DESIGN_SPEEDS[DESIGN_SPEEDS.len() - 1]) } else { DESIGN_SPEEDS[0] };
+        let kmh = design_kmh(kmh);
         self.route_cap = design_radius(kmh);
         self.route_kmh = kmh;
     }
@@ -1049,28 +1050,27 @@ impl TrackApi {
 
     /// Whether `add_station` with these arguments would succeed, without doing it (T-311): the
     /// placement ghost's colour. The same code as `add_station` with the edit tried and rolled
-    /// back, so the ghost and the click cannot disagree (cash included). 0 when it would work;
-    /// otherwise `issue_kinds()` says why.
+    /// back, so the ghost and the click agree on every check and on the construction price
+    /// (T-4249: the services as they are, `attempt`). 0 when it would work; otherwise
+    /// `issue_kinds()` says why.
     pub fn preview_station(&mut self, kind: u32, id: u32, x: f64, y: f64, platform: u16) -> u32 {
         self.station_at(kind, id, x, y, platform, String::new(), true)
     }
 
-    /// An edit, or with `dry` a trial of it: checked as a real edit is, then rolled back.
+    /// An edit, or with `dry` a trial of it: checked as a real edit is, then rolled back. T-4249: the
+    /// trial leaves the services as they are (`trial_light`): rebuilding them (every bus line and way
+    /// back on a station, the settle, the retiming) made a station's ghost check cost more than the
+    /// edit itself (25-80 ms on her Asia save), and a click arriving meanwhile waited behind it.
+    /// T-4272: no money check, as the click is never refused for money (`run_answered`).
     pub(super) fn attempt(&mut self, op: Op, dry: bool) -> u32 {
         if !dry {
-            return self.run(op);
+            return self.run_answered(op);
         }
-        let fleet = self.fleet;
-        match self.w.trial_with(op, |w| trains_to_buy(w, fleet)) {
-            Ok((r, trains)) => {
+        match self.w.trial_light(op, |_| ()) {
+            Ok((r, ())) => {
                 self.station_cost = r.cost_after - r.cost_before;
-                let need = r.charge + trains;
                 self.issues.clear();
                 self.money_short = None;
-                if need > 1e-9 && need > self.spendable() + 1e-6 {
-                    self.money_short = Some((need, self.cash));
-                    return 1;
-                }
                 0
             }
             Err(e) => self.done(Err(e)),
@@ -1147,6 +1147,38 @@ impl TrackApi {
     /// What the last station tried (`preview_*station`) or placed adds to the blueprint, US$M.
     pub fn station_cost(&self) -> f64 {
         self.station_cost
+    }
+
+    /// T-4214: the station nodes the last `add_station` or `add_free_station` placed (none when refused).
+    pub fn last_stations(&self) -> Vec<u32> {
+        self.last_stations.clone()
+    }
+
+    /// T-4214: name stations placed before their name was known (the page sends a station at its
+    /// click and its name when the name lookup ends): each of `nodes` still a station with no name
+    /// takes `name`, as it would have at its placing (and as its own name where new stations start
+    /// unbound; not a BRT station's or a port's). Outside the undo history: an undo of the placing
+    /// takes the station away whatever it is called, and its redo brings it back as it was then.
+    /// How many it named.
+    pub fn name_new_stations(&mut self, nodes: &[u32], name: String) -> u32 {
+        let mut n = 0;
+        for &node in nodes {
+            let Some(old) = self.w.net.station_data(node) else { continue };
+            if !old.name.is_empty() || name.is_empty() {
+                continue;
+            }
+            let own = if old.own.is_empty() && old.road.is_none() && old.berth.is_none() { self.new_own(&name) } else { old.own.clone() };
+            if self.w.net.set_station(node, Some(StationData { name: name.clone(), own, ..old })).is_ok() {
+                n += 1;
+            }
+        }
+        if n > 0 {
+            // (a name moves no track, platform or service: nothing is derived again, and the next state reads the rows)
+            let _ = self.w.net.take_touch();
+            self.touched.note(&crate::track::world::Dirty { nodes: nodes.to_vec(), ..Default::default() });
+            self.kept.note_records(&[], nodes);
+        }
+        n
     }
 
     pub(super) fn free_station(&mut self, ends: &[f64], tracks: u8, platform: u16, name: String, dry: bool) -> u32 {
@@ -1226,7 +1258,7 @@ impl TrackApi {
                 }
             }
         }
-        let (mut nodes, mut edges) = (vec![], vec![]);
+        let (mut nodes, mut edges, mut made) = (vec![], vec![], vec![]);
         let mut failed = None;
         for (&(e, s), &one) in at.iter().zip(&ones) {
             // T-3740: a new station takes its neighbours' fare zone, in the same edit (one Ctrl+Z)
@@ -1253,6 +1285,7 @@ impl TrackApi {
                     }
                 }
                 ops.push(Op::Station { node: n, data: Some(st.clone()) });
+                made.push(n);
                 continue;
             }
             // T-3412: within a split's reach of a bare end the platform runs back from it, so the joints
@@ -1263,6 +1296,7 @@ impl TrackApi {
             if let Some(n) = self.joint_at(e, &more, s) {
                 ops.extend(more);
                 ops.push(Op::Station { node: n, data: Some(st.clone()) });
+                made.push(n);
                 continue;
             }
             if !anchor {
@@ -1271,11 +1305,13 @@ impl TrackApi {
                 nodes.push(node);
                 edges.push(new_edge);
                 ops.extend([Op::Split { edge: e, s, node, new_edge }, Op::Station { node, data: Some(st.clone()) }]);
+                made.push(node);
                 continue;
             }
             match self.anchor_ops(e, s, st, &more) {
                 Ok((node, placed)) => {
                     nodes.push(node);
+                    made.push(node);
                     ops.extend(more);
                     ops.extend(placed);
                 }
@@ -1294,6 +1330,9 @@ impl TrackApi {
         };
         if r != 0 || dry {
             self.release(&nodes, &edges);
+        }
+        if !dry {
+            self.last_stations = if r == 0 { made } else { vec![] };
         }
         // a split refused on a ramp is the platform's ramp, said as such (T-1964)
         if r != 0 && self.issues.iter().any(|i| matches!(i, Issue::SplitPoint { .. })) {

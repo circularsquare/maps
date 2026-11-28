@@ -8,6 +8,7 @@ use super::geom::Pi;
 use super::net::{app_entry, path_dir, path_edge, EdgeData, GroupLook, Join, TrackRec, Tracks, LineData, OuterGroup, Network, PathEntry, MAX_PARTS, NodeData, PlatformAt, StationData, Weekend, ALIGHT_ONLY, BOARD_ONLY, DAY_UNKNOWN};
 use super::params::*;
 use super::twin::Twin;
+use super::bus::keep::{KeepLink, KeptStop};
 
 /// TWT4 (T-104) is the oldest format read (TWT2 and TWT3 stopped loading, T-1146). A line carries
 /// its whole-line train allocation; derived frequencies are not saved for allocated lines. A line
@@ -98,21 +99,36 @@ use super::twin::Twin;
 /// (`BusRoute::brt_bp`): count, then line indexes; without it none is, and `LBR1`'s lines have theirs built.
 /// Level 37 (T-3378) adds no block: an edge's kind 4 in its flag bits 8-10 is a busway. An older build refuses the
 /// save by its level (T-4014; builds before that played it without writing it, T-1826).
-/// A trailing `LBE1` block (T-4069, level 42, after `LBO1`) gives the by-hand bus stops placed exactly
+/// A trailing `LBE1` block (T-4069, level 39, after `LBO1`) gives the by-hand bus stops placed exactly
 /// (Ctrl+click, `BusRoute::exact`) that no station takes: count, then per line its index and those stops as
 /// `LBH1` has them; without it every stop near a station is that station's.
+/// A trailing `LBK1` block (T-4080, level 40, after `LBE1`) gives the kept bus stops (`bus::keep`): count, then per
+/// kept stop with a name or a connection that holds its place (mm, from the last one's), its name and those connections
+/// (count, then per connection 0 and a node index for a station, 1 and a kept stop's index here for a kept stop);
+/// without it there are none.
+/// A load then drops those no bus stop took (`Network::drop_keeps_except`).
+/// A trailing `LAP1` block (T-4048, level 41, after `LBK1`) gives the station pairs the player separated
+/// (`Network::apart`): count, then node pairs in the dense ids, as `LNK1`; without it none are.
+/// A trailing `LAF1` block (T-4380, level 42, after `LAP1`) gives the by-hand bus lines whose route start is no stop
+/// (`BusRoute::first_off`): count, then line indexes; without it every start is one.
+/// A trailing `LOF1` block (T-3742, level 43, after `LAF1`) gives the slots of lines a player held at an offset from
+/// where the spacing placed them (`Network::line_offset`): count, then per slot the line index, the slot and the
+/// offset's f32 bits; without it none are held. The saved phases already include the offsets. A slot of at least
+/// `SLOTS` is a weekend one (`Network::line_offset_rest`, slot minus `SLOTS`) and has one more value, its held
+/// phase's f32 bits (`line_hold_rest`), which `LWP1` does not carry.
 /// A trailing `LBO1` block (T-4013, level 38) gives the lines with boarding-only or getting-off-only stops
 /// (`LineData::only`): count, then per line its index, its count and per stop its place in the line's stops and
 /// its kind (1 boarding only, 2 getting off only); without it every stop lets riders on and off.
-/// A trailing `LBN1` block (T-3949, level 39, written last) gives the pieces'
+/// A trailing `LBN1` block (T-3949, level 44, written last, after `LOF1`) gives the pieces'
 /// bundles (`EdgeData::bundle`): count, then per bundle its pieces' count and per piece its edge index and slot, the
 /// ids renumbered 1 up in order. Written whenever the bundles are known, even with none; a save without it is from
 /// before bundles and finds them once on load (`legacy::find_bundles`).
-/// Level 40 (T-3953) writes the network as TWT7 (`MAGIC_TWT7`); the blocks above follow its body unchanged. TWT7's
+/// Level 44 (T-3953) also writes the network as TWT7 (`MAGIC_TWT7`); the blocks above follow its body unchanged. TWT7's
 /// own changes go by its body level (`BODY_LEVEL`), not this one.
-/// Level 41 (T-3959) writes TWT7 body level 3 (stations' platforms as records).
-/// Level 42 joins two lines of builds (tracksync2): master's level 39 added `LBE1`, the track rework's 39 to 41 `LBN1`
-/// and TWT7, so a save at 39 may hold either; no read depends on a level from 39 to 41, and 42 holds both.
+/// TWT7 body level 3 and up (T-3959) holds stations' platforms as records.
+/// Level 44 is the track rework's (T-3444, tracksync of 11-28: `LBN1` and TWT7 after master's 39 to 43). Its builds
+/// before that wrote 39 to 42 for `LBN1`, TWT7 and its body levels, so a save at 39 to 42 may hold `LBN1` and TWT7 or
+/// master's blocks of those levels; every read goes by a block's tag or the magic, none by a level from 39 to 44.
 const MAGIC: &[u8; 4] = b"TWT4";
 /// TWT5 (T-125) is TWT4 byte for byte except that the metres are in the Lambert conformal world
 /// frame (`frame.rs`). TWT4 and older are always the legacy equirectangular frame, and a network
@@ -150,13 +166,13 @@ pub fn is_old_model(bytes: &[u8]) -> bool {
 
 /// T-1826: the trailing blocks this build reads, in the order they are written. A block it does not
 /// know stops the decoder, which then reports the bytes left over (`decode_read`).
-pub const BLOCKS: [&[u8; 4]; 43] = [b"LUI1", b"LNK1", b"LAU1", b"LHS1", b"LBS1", b"LBS2", b"LRT1", b"LGR1", b"LGL1", b"LOR1", b"LPH1", b"LSP1", b"LFR1", b"LFR2", b"LFR3", b"BLD1", b"LBD1", b"LBP1", b"LHO1", b"LMN1", b"LBH1", b"LOW1", b"LSL1", b"LPC1", b"LTW1", b"LPS1", b"LWE1", b"LOS1", b"LPD1", b"LHR1", b"LFZ1", b"LSN1", b"LFD1", b"LGN1", b"LRA1", b"LWP1", b"LFB1", b"LBR1", b"LBT1", b"LBQ1", b"LBO1", b"LBE1", b"LBN1"];
+pub const BLOCKS: [&[u8; 4]; 47] = [b"LUI1", b"LNK1", b"LAU1", b"LHS1", b"LBS1", b"LBS2", b"LRT1", b"LGR1", b"LGL1", b"LOR1", b"LPH1", b"LSP1", b"LFR1", b"LFR2", b"LFR3", b"BLD1", b"LBD1", b"LBP1", b"LHO1", b"LMN1", b"LBH1", b"LOW1", b"LSL1", b"LPC1", b"LTW1", b"LPS1", b"LWE1", b"LOS1", b"LPD1", b"LHR1", b"LFZ1", b"LSN1", b"LFD1", b"LGN1", b"LRA1", b"LWP1", b"LFB1", b"LBR1", b"LBT1", b"LBQ1", b"LBO1", b"LBE1", b"LBK1", b"LAP1", b"LAF1", b"LOF1", b"LBN1"];
 /// T-1826: the save level this build writes into the game header (`level`) and reads up to. Raised
 /// with every new block, every new field inside a header field (a new top-level header field is seen
 /// as unknown on its own) and every new meaning of existing bytes, so an older build knows a newer
 /// save even when it has nothing left over, and refuses to open it (T-4014). Saves from before it have none, read
 /// as 0. The app keeps a copy (`SAVE_LEVEL`, app/src/workers/saveFile.ts; `the_app_knows_this_level`).
-pub const LEVEL: u32 = 42;
+pub const LEVEL: u32 = 44;
 /// T-3759: the last level from before stations could be unbound from their complex's name; a typed
 /// station there showed its own name, so loading one makes such a station unbound (the app's pass).
 pub const OLD_BOUND_NAMES: u32 = 26;
@@ -298,12 +314,15 @@ fn path_out(w: &mut W, net: &Network, path: &[PathEntry], edge_id: &[u32], spans
     w.u(path.len() as u64);
     let mut prev = 0i64;
     for &p in path {
-        // T-2820: a broken line's deleted edge is written as none (`edge_id`'s u32::MAX)
-        let v = edge_id.get(path_edge(p) as usize).copied().unwrap_or(u32::MAX) as i64;
+        let s = spans.then(|| net.span_of(p));
+        // T-2820: a broken line's deleted edge is written as none (`edge_id`'s u32::MAX); so is an entry whose track its
+        // piece no longer has (a track deleted under a broken line), since a live piece with no slot reads as a newer
+        // build's
+        let gone = s.is_some_and(|s| s.slot.is_none());
+        let v = if gone { u32::MAX } else { edge_id.get(path_edge(p) as usize).copied().unwrap_or(u32::MAX) } as i64;
         w.i(((v - prev) << 1) | path_dir(p) as i64);
         prev = v;
-        if spans {
-            let s = net.span_of(p);
+        if let Some(s) = s {
             w.u(s.slot.map_or(0, |s| s as u64 + 1) + PART_STEP * s.part as u64);
         }
     }
@@ -955,7 +974,65 @@ fn encode_as(net: &Network, old: bool) -> Vec<u8> {
             }
         }
     }
-    // T-3949: last, after LBE1, whenever the bundles are known, even with none: count, then per bundle its pieces' count
+    // T-4080: after LBE1, only where there are kept bus stops; one with no name and no connection that holds (its
+    // station removed) is not kept past the session
+    let keeps: Vec<u32> = net.keep_ids().filter(|&k| net.keep(k).is_some_and(|p| !p.name.trim().is_empty()) || !net.keep_links(k).is_empty()).collect();
+    if !keeps.is_empty() {
+        w.0.extend_from_slice(b"LBK1");
+        w.u(keeps.len() as u64);
+        let (mut px, mut py) = (0.0, 0.0);
+        for &k in &keeps {
+            let p = net.keep(k).unwrap();
+            w.mm(p.x - px);
+            w.mm(p.y - py);
+            (px, py) = (p.x, p.y);
+            w.s(&p.name);
+            let live: Vec<(u64, u64)> = p.links.iter().copied().filter(|&l| net.link_live(l)).filter_map(|l| match l {
+                KeepLink::Station(n) => Some((0, node_id[n as usize] as u64)),
+                KeepLink::Keep(o) => keeps.iter().position(|&x| x == o).filter(|_| o != k).map(|i| (1, i as u64)),
+            }).collect();
+            w.u(live.len() as u64);
+            for (kind, i) in live {
+                w.u(kind);
+                w.u(i);
+            }
+        }
+    }
+    // T-4048: after LBK1, only where the player separated stations: the pairs, as LNK1's
+    let apart: Vec<[u32; 2]> = net.apart_live().collect();
+    if !apart.is_empty() {
+        w.0.extend_from_slice(b"LAP1");
+        w.u(apart.len() as u64);
+        for [a, b] in apart {
+            w.u(node_id[a as usize] as u64);
+            w.u(node_id[b as usize] as u64);
+        }
+    }
+    // T-4380: after LAP1, only where a by-hand bus line's start is no stop: count, then line indexes
+    let off: Vec<usize> = lines.iter().enumerate().filter(|(_, &l)| net.line_bus[l as usize].as_ref().is_some_and(|r| r.hand.is_some() && r.first_off)).map(|(i, _)| i).collect();
+    if !off.is_empty() {
+        w.0.extend_from_slice(b"LAF1");
+        w.u(off.len() as u64);
+        for i in off { w.u(i as u64); }
+    }
+    // T-3742: after LAF1, only where some line's departures are held at an offset. T-4510: and a weekend slot's, as the
+    // slot plus `SLOTS`, with its held phase's bits after the offset's
+    let held: Vec<(usize, usize, f32, Option<f32>)> = lines.iter().enumerate().flat_map(|(i, &l)| (0..SLOTS).flat_map(move |s| {
+        let day = net.offset_at(l, s).map(|o| (i, s, o, None));
+        let rest = net.offset_rest_at(l, s).map(|o| (i, s + SLOTS, o, Some(net.line_hold_rest.get(l as usize).map_or(0.0, |h| h[s]))));
+        [day, rest]
+    })).flatten().collect();
+    if !held.is_empty() {
+        w.0.extend_from_slice(b"LOF1");
+        w.u(held.len() as u64);
+        for (i, s, o, p) in held {
+            w.u(i as u64);
+            w.u(s as u64);
+            w.u(o.to_bits() as u64);
+            if let Some(p) = p { w.u(p.to_bits() as u64); }
+        }
+    }
+    // T-3949: last, after LOF1, whenever the bundles are known, even with none: count, then per bundle its pieces' count
     // and per piece its edge index and slot
     if net.bundles_known {
         let mut order: Vec<u32> = vec![];
@@ -1227,6 +1304,8 @@ pub fn convert_frame(bytes: &[u8], to: FrameKind) -> Result<Vec<u8>, String> {
     out.line_back = net.line_back.clone();
     out.next_line_number = net.next_line_number;
     out.links = net.links.clone();
+    out.keeps = net.keeps.iter().map(|k| k.as_ref().map(|k| { let (x, y) = at(k.x, k.y); KeptStop { x, y, ..k.clone() } })).collect();
+    out.apart = net.apart.clone();
     out.buildings = net.buildings.iter().map(|b| b.as_ref().map(|b| super::building::Building { name: b.name.clone(), corners: b.corners.iter().map(|p| { let (x, y) = at(p[0], p[1]); [x, y] }).collect() })).collect();
     Ok(encode(&out))
 }
@@ -1821,6 +1900,80 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
             if let Some(Some(b)) = net.line_bus.get_mut(i) { b.exact = stops; }
         }
     }
+    if r.0.get(r.1..r.1 + 4) == Some(b"LBK1") {
+        r.1 += 4;
+        let n = r.u()? as usize;
+        let (mut px, mut py) = (0.0, 0.0);
+        let mut keeps = Vec::with_capacity(n.min(1 << 16));
+        for j in 0..n as u64 {
+            let (x, y) = (quant(px + r.mm()?), quant(py + r.mm()?));
+            (px, py) = (x, y);
+            let name = r.s()?;
+            let mut links = vec![];
+            for _ in 0..r.u()? {
+                let (kind, i) = (r.u()?, r.u()?);
+                let l = match kind {
+                    0 if i < net.node_count() as u64 && net.is_station(i as u32) => KeepLink::Station(i as u32),
+                    1 if i < n as u64 && i != j => KeepLink::Keep(i as u32),
+                    _ => continue,
+                };
+                if !links.contains(&l) { links.push(l); }
+            }
+            keeps.push(KeptStop { x, y, name, links });
+        }
+        for (k, p) in keeps.into_iter().enumerate() {
+            // outside the world (a frame conversion can do it): skipped, as other blocks skip a bad entry
+            let _ = net.set_keep(k as u32, Some(p));
+        }
+        // a skipped entry's slot is free for a later kept stop, so no link may point at it
+        let live: Vec<bool> = net.keeps.iter().map(|k| k.is_some()).collect();
+        for p in net.keeps.iter_mut().flatten() {
+            p.links.retain(|l| !matches!(l, KeepLink::Keep(k) if !live.get(*k as usize).copied().unwrap_or(false)));
+        }
+    }
+    if r.0.get(r.1..r.1 + 4) == Some(b"LAP1") {
+        r.1 += 4;
+        for _ in 0..r.u()? {
+            let (a, b) = (r.u()? as u32, r.u()? as u32);
+            // a pair naming no station is dropped rather than refusing the whole save
+            if net.is_station(a) && net.is_station(b) {
+                net.set_pair(true, [a, b], true);
+            }
+        }
+    }
+    if r.0.get(r.1..r.1 + 4) == Some(b"LAF1") {
+        r.1 += 4;
+        for _ in 0..r.u()? {
+            let i = r.u()? as usize;
+            if let Some(Some(route)) = net.line_bus.get_mut(i).filter(|_| i < n_lines) {
+                route.first_off = true;
+            }
+            if net.line_bus.get(i).and_then(|b| b.as_ref()).is_some_and(|r| !super::bus::first_off_ok(&net, i as u32, r)) {
+                net.line_bus[i].as_mut().unwrap().first_off = false;
+            }
+        }
+    }
+    if r.0.get(r.1..r.1 + 4) == Some(b"LOF1") {
+        r.1 += 4;
+        for _ in 0..r.u()? {
+            let (i, s, o) = (r.u()? as usize, r.u()? as usize, f32::from_bits(r.u()? as u32));
+            // T-4510: a weekend slot has its held phase after the offset
+            let rest = s >= SLOTS;
+            let (s, p) = if rest { (s - SLOTS, f32::from_bits(r.u()? as u32)) } else { (s, 0.0) };
+            // a slot this build does not work out is left to the spacing, as is a line not there
+            if i < n_lines && s < SLOTS && net.slot_worked(s) && o.is_finite() && p.is_finite() {
+                if rest {
+                    net.line_offset_rest.resize(net.line_offset_rest.len().max(i + 1), [None; SLOTS]);
+                    net.line_hold_rest.resize(net.line_hold_rest.len().max(i + 1), [0.0; SLOTS]);
+                    net.line_offset_rest[i][s] = Some(o);
+                    net.line_hold_rest[i][s] = p;
+                } else {
+                    net.line_offset.resize(net.line_offset.len().max(i + 1), [None; SLOTS]);
+                    net.line_offset[i][s] = Some(o);
+                }
+            }
+        }
+    }
     if r.0.get(r.1..r.1 + 4) == Some(b"LBN1") {
         r.1 += 4;
         // a damaged block costs only the bundles, found again on load as for a save from before them
@@ -2303,6 +2456,30 @@ mod tests {
         encode(&w2.net);
     }
 
+    /// T-4520 (Gemini's branch review, 11-27): a broken line whose track its piece no longer has (a track deleted under
+    /// it) saves as one on a deleted edge, and the save reads whole.
+    #[test]
+    fn a_line_on_a_track_its_piece_lost_saves_readably() {
+        let mut stale = 0;
+        for dir in 0..2 {
+            let mut net = decode(&sample()).unwrap();
+            let mut d = net.line_data(0).unwrap();
+            d.path = vec![net.entry_for(0, dir)];
+            net.set_line(0, Some(d)).unwrap();
+            let e = net.edge_data(0).unwrap();
+            net.set_edge(0, Some(EdgeData { tracks: Tracks::new(1), ..e })).unwrap();
+            if net.span_of(net.line_path(0)[0]).slot.is_some() {
+                continue;
+            }
+            stale += 1;
+            let (back, unread) = decode_read(&encode(&net)).unwrap();
+            assert_eq!(unread, 0, "read whole");
+            let w = crate::track::world::TrackWorld::new(back);
+            assert!(w.net.line_ok(0) && w.net.check_line(0).is_err(), "the line is kept, broken");
+        }
+        assert!(stale > 0, "one way's track went with the second track");
+    }
+
     /// T-3109: a line saved in manual mode as a plain out-and-back loads as its open line.
     #[test]
     fn a_manual_out_and_back_folds_on_load() {
@@ -2612,7 +2789,46 @@ mod tests {
         for tag in &written {
             assert!(BLOCKS.iter().any(|b| &b[..] == tag.as_bytes()), "block {tag} is written but not in BLOCKS");
         }
-        assert_eq!((LEVEL, BLOCKS.len()), (42, 43), "a new block raises LEVEL: raise it, then update this pin");
+        assert_eq!((LEVEL, BLOCKS.len()), (44, 47), "a new block raises LEVEL: raise it, then update this pin");
+    }
+
+    /// T-4048 (level 41): the separated pairs' block follows the kept stops' (T-4080, level 40). A level 40 save
+    /// (kept stops, no pairs) loads whole at its level and at this one; one with both reads both and writes them again.
+    #[test]
+    fn separated_pairs_follow_kept_stops() {
+        let mut net = decode(&sample()).unwrap();
+        net.set_keep(0, Some(KeptStop { x: 10.0, y: 20.0, name: "Elm St".into(), links: vec![KeepLink::Station(0)] })).unwrap();
+        let forty = encode(&net);
+        assert!(forty.windows(4).any(|w| w == b"LBK1") && !forty.windows(4).any(|w| w == b"LAP1"));
+        for level in [40, LEVEL] {
+            let (back, unread) = decode_read_at(&forty, level).unwrap();
+            assert_eq!(unread, 0, "level {level}");
+            assert_eq!(encode(&back), forty, "level {level}");
+        }
+        net.set_pair(true, [1, 0], true);
+        let both = encode(&net);
+        // (LBN1 is written last: the blocks before it)
+        let f = bare_end(&forty);
+        assert_eq!(&both[..f], &forty[..f], "LAP1 after LBK1");
+        let (back, unread) = decode_read(&both).unwrap();
+        assert_eq!(unread, 0);
+        assert!(back.is_apart(0, 1) && back.keep(0).is_some_and(|k| k.name == "Elm St"));
+        assert_eq!(encode(&back), both);
+    }
+
+    /// The track rework's builds before the 11-28 sync wrote level 42 with `LBN1` straight after `LBE1` (her saves on
+    /// 8800 from f382ee54); with none of master's `LBK1`, `LAP1`, `LAF1` or `LOF1` those are this build's bytes, and
+    /// they read whole at that level.
+    #[test]
+    fn a_rework_save_at_level_42_opens() {
+        let net = varied(FrameKind::Merc, true);
+        let bytes = encode(&net);
+        let has = |t: &[u8]| bytes.windows(4).any(|w| w == t);
+        assert!(has(b"LBN1"));
+        assert!(![&b"LBK1"[..], b"LAP1", b"LAF1", b"LOF1"].iter().any(|t| has(t)), "the old branch's layout");
+        let (back, unread) = decode_read_at(&bytes, 42).unwrap();
+        assert_eq!(unread, 0);
+        assert_eq!(encode(&back), bytes);
     }
 
     /// T-4014: the app refuses a save above its level without the track model, from its own copy of LEVEL.

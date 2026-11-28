@@ -40,6 +40,15 @@ impl DEntry {
     pub fn dir(self) -> u32 {
         self.0 & 1
     }
+    /// The packed value, for hashes and fingerprints only (no arithmetic on it).
+    pub fn raw(self) -> u32 {
+        self.0
+    }
+    /// An entry on derived edge `edge` (a test's, with no network to name one).
+    #[cfg(test)]
+    pub(crate) fn of(edge: u32, dir: u32) -> DEntry {
+        DEntry::new(edge, dir)
+    }
 }
 
 /// One part of a cut track: its window of the piece's chainage, the nodes at its two ends (`u32::MAX`: the piece's
@@ -291,6 +300,12 @@ impl Network {
     #[inline]
     pub fn d_track(&self, d: u32) -> TrackId {
         self.part(d).map_or(TrackId(d), |p| p.track)
+    }
+
+    /// Derived edge `d` is still a live track's (or a live part of one). A run built before an edit took its track away
+    /// holds dead ones until it is built again (an answered edit's owed services, T-4272): they map to no entry.
+    pub fn d_live(&self, d: u32) -> bool {
+        (d < EXTRA_BASE || self.part(d).is_some_and(|p| p.piece != u32::MAX)) && self.track(self.d_track(d)).piece != u32::MAX
     }
 
     /// The piece derived edge `d` lies on.

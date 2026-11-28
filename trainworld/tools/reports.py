@@ -2,17 +2,22 @@
 orchestrator is current reads it, not only the session that started the agent. Run from the maps root:
 
   venv\Scripts\python.exe trainworld/tools/reports.py list [--all]          unread reports, one line each
-  venv\Scripts\python.exe trainworld/tools/reports.py show <key> ...        full text (key: report id, T-id or agent name)
+  venv\Scripts\python.exe trainworld/tools/reports.py show <key> ... [--full]  first 10 lines, or all with --full (key: report id, T-id or agent name)
   venv\Scripts\python.exe trainworld/tools/reports.py read <key> ... | --session <id>  --by <name> [--note "..."]
                                                         mark read once acted on (tasks.py done/close does it for its T-id)
   venv\Scripts\python.exe trainworld/tools/reports.py sweep [--session <id>] [--since <ISO time>]
   venv\Scripts\python.exe trainworld/tools/reports.py hook                  the SubagentStop hook (stdin JSON)
+  venv\Scripts\python.exe trainworld/tools/reports.py add --name <agent> --text-file <f> [--task T-1] [--kind gemini]
+                                                        keep a report that no hook sees (gemini_agent.py calls Box.add)
 
 The hook (registered in .claude/settings.json) fires when any subagent of any maps session stops. It keeps only
 top-level agents of a session that orchestrates trainworld: one registered by `watch.py --session`, or named on
 notes/handoff.md's Orchestrator or Previous line. The reports are the agent's successful SubagentHandback
 messages and SendMessages to "main"; a spawned agent (one with a .meta.json) without a SubagentHandback tool reports by its last text, unless that is a compaction summary. It always
-exits 0 and prints nothing, so it can never hold an agent back.
+exits 0. It prints nothing, except once per agent stop: a final-text report of more than 18 non-empty lines
+(REPORT_MAX_LINES) is answered with {"decision":"block","reason":...}, which makes the agent rewrite it in 15 or
+fewer. The second stop (stop_hook_active, or an agent already in notes/agent-reports/blocked/) always passes, so
+nothing loops. Reports delivered by SubagentHandback are already sent, so they are not measured.
 
 Files: notes/agent-reports/<id>.json unread, read/<id>.json once marked; one file per report, written by temp file
 and os.replace, so agents finishing together never clash and a repeat stop writes nothing new.
@@ -27,6 +32,9 @@ import re
 import sys
 import time
 from datetime import datetime, timedelta, timezone
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+import claude2  # noqa: E402 (maps root; the list of Claude config folders)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TASK = re.compile(r"\bT-\d+\b")
@@ -110,6 +118,16 @@ class Box:
             json.dump(rec, f, ensure_ascii=False, indent=1)
         os.replace(tmp, os.path.join(self.dir, rec["id"] + ".json"))
         return True
+
+    def add(self, name, text, task=None, kind="gemini", session="gemini", agent_id=None, model=None, description=""):
+        """Keep a report from an agent outside Claude's hooks. The watch prints it as long as session is not the
+        watching orchestrator's id, so "gemini" rather than a session id."""
+        agent_id = agent_id or f"{kind}-{name}"
+        rid = "r-" + hashlib.sha1(f"{agent_id}\0{kind}\0{text}".encode("utf-8")).hexdigest()[:8]
+        rec = {"id": rid, "at": now_iso(), "session": session, "agent_id": agent_id, "name": name, "task": task,
+               "description": description, "model": model, "kind": kind, "text": text}
+        self.write(rec)
+        return rec
 
     def load(self, d):
         out = []
@@ -294,14 +312,47 @@ def from_stop(box, data):
     return [record(box, sid, agent_id, meta, es, k, ts, t) for k, ts, t, _ in sent]
 
 
-def projects_dir():
-    return os.path.join(os.path.expanduser("~"), ".claude", "projects")
+REPORT_MAX_LINES = 18
+REPORT_TARGET = 15
+SHOW_LINES = 10
+
+
+def too_long(box, data):
+    """The block reason if this stop's final-text report is over the limit and the agent hasn't been blocked yet."""
+    sid = data.get("session_id") or ""
+    path = data.get("agent_transcript_path") or ""
+    if data.get("stop_hook_active") or not sid or not box.accepts(sid):
+        return None
+    meta = meta_for(path)
+    if not meta or int(meta.get("spawnDepth") or 1) > 1:
+        return None
+    text = (data.get("last_assistant_message") or "").strip()
+    if not text or is_compaction_summary(text):
+        return None
+    if deliveries(entries(path))[0] or mentions_handback(path):
+        return None                              # it reports through SubagentHandback: already sent, can't be held
+    n = sum(1 for l in text.splitlines() if l.strip())
+    if n <= REPORT_MAX_LINES:
+        return None
+    agent_id = data.get("agent_id") or os.path.basename(path)[6:-6]
+    mark = os.path.join(box.dir, "blocked", re.sub(r"[^\w.-]", "_", agent_id) + ".txt")
+    if os.path.exists(mark):
+        return None
+    os.makedirs(os.path.dirname(mark), exist_ok=True)
+    with open(mark, "w", encoding="utf-8") as f:
+        f.write(f"{now_iso()} {n} lines\n")
+    return (f"Your report is {n} lines; the orchestrator's limit is {REPORT_TARGET}. Rewrite it in {REPORT_TARGET} lines "
+            "or fewer: what changed and where, check results, strings, anything for Anita. Detail goes in your notes file.")
+
+
+def projects_dirs():
+    return claude2.project_dirs()
 
 
 def sweep(box, sessions, since):
     made = []
     for sid in sessions:
-        for path in glob.glob(os.path.join(projects_dir(), "*", sid, "subagents", "agent-*.jsonl")):
+        for path in [p for d in projects_dirs() for p in glob.glob(os.path.join(d, "*", sid, "subagents", "agent-*.jsonl"))]:
             meta = meta_for(path)
             if int(meta.get("spawnDepth") or 1) > 1:
                 continue
@@ -336,6 +387,7 @@ def main():
     l.add_argument("--all", action="store_true")
     s = sub.add_parser("show")
     s.add_argument("keys", nargs="+")
+    s.add_argument("--full", action="store_true", help=f"print every line, not the first {SHOW_LINES}")
     r = sub.add_parser("read")
     r.add_argument("keys", nargs="*")
     r.add_argument("--session", help="every unread report from this session (id or its first 8 characters)")
@@ -346,12 +398,22 @@ def main():
     w.add_argument("--since", help="ISO time; default each session's registration, else 12 hours ago")
     g = sub.add_parser("register")
     g.add_argument("session")
+    d = sub.add_parser("add")
+    d.add_argument("--name", required=True)
+    d.add_argument("--text-file", required=True)
+    d.add_argument("--task")
+    d.add_argument("--kind", default="gemini")
+    d.add_argument("--model")
     a = ap.parse_args()
     box = Box(a.root)
 
     if a.cmd == "hook":
         try:
             data = json.loads(sys.stdin.buffer.read().decode("utf-8", errors="replace") or "{}")
+            reason = too_long(box, data)
+            if reason:
+                print(json.dumps({"decision": "block", "reason": reason}))
+                return 0                         # the rewrite reaches us on the next stop
             for rec in from_stop(box, data):
                 box.write(rec)
         except Exception as ex:                  # never block or disturb an agent's stop
@@ -364,6 +426,11 @@ def main():
         return 0
     if a.cmd == "register":
         print("registered" if box.register(a.session) else "already registered")
+        return 0
+    if a.cmd == "add":
+        with open(a.text_file, encoding="utf-8") as f:
+            rec = box.add(a.name, f.read().strip(), task=a.task, kind=a.kind, model=a.model)
+        print("  " + line(rec))
         return 0
     if a.cmd == "list":
         rs = box.all() if a.all else box.unread()
@@ -383,7 +450,10 @@ def main():
         for rec in hits:
             if a.cmd == "show":
                 print(f"== {line(rec, 200).split(': ')[0]}" + (f"; read by {rec['read_by']}" if rec.get("read_by") else ""))
-                print(rec.get("text", ""))
+                body = (rec.get("text", "") or "").splitlines()
+                print("\n".join(body if a.full else body[:SHOW_LINES]))
+                if not a.full and len(body) > SHOW_LINES:
+                    print(f"... {len(body) - SHOW_LINES} more lines cut (--full shows all {len(body)})")
             else:
                 box.mark_read(rec, a.by, a.note)
                 print(f"read: {rec['id']} {rec.get('name')} {rec.get('task') or ''}")

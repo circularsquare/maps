@@ -17,11 +17,12 @@ import { bpHover } from "../game/blueprintStretches";
 import { rebuildQuote } from "../game/rebuild";
 import { bpPicked, dragNodes, onlyOneKind, pathTo, pickedTracks, removePicked, traceTrack, runOf, togglePicked, unionPicked, withoutPicked, type BpPicked } from "../game/blueprintPick";
 import { SWITCH_PICK_KEY } from "../ui/toolKeys";
-import { designSpeed, selection, tool } from "../game/ui";
+import { designSpeed, selection, selectMode, tool } from "../game/ui";
 import { lngLatToPack } from "../game/coords";
 import { describeIssues } from "../game/issues";
 import { touchInput } from "./touch";
-import { edit, say, world } from "../game/world";
+import { edit, say, stationsByNum, world } from "../game/world";
+import { dragAhead } from "../game/pieceAhead";
 import type { ClockClient } from "../workers/clockClient";
 import { effect } from "@preact/signals";
 import { toLocal } from "./geo";
@@ -34,12 +35,15 @@ import { packToLngLat } from "../game/coords";
 import type { PreviewAnswer } from "../workers/clockClient";
 import { MARKS_ZOOM, NODE_HIT_PX } from "./dragHandles";
 import { marksLayer, onScreen, placeAt } from "./screenPlace";
-import { hidden, onBlueprintsHidden } from "./visibility";
+import { edgeOff, hidden, nodeOff, onBlueprintsHidden, stationOff } from "./visibility";
 import { clickTracks, pickAt, traceAt, trackUnder, type TrackPick } from "./trackPick";
-import { curveLabels, CurveLabelPool } from "./trackTagRows";
+import { curveLabels, CurveLabelPool, slowestFirst } from "./trackTagRows";
 
 /** A click, not a drag: the pointer moved less than this (px). */
 const CLICK_PX = 4;
+
+/** T-4330: the Select tool picks demand bubbles, so the left button and a finger are the bubbles' (map/commuterView.ts). */
+const pickingBubbles = () => tool.peek() === "blueprint" && selectMode.peek() === "demand";
 
 /** The part of an edge's polyline (x, y, z triples, a to b) within `frac` of its length from its a end
  * (`fromA`) or its b end. */
@@ -150,7 +154,7 @@ export class BlueprintBox {
     }
     for (let i = k; i < this.squares.length; i++) this.squares[i].style.display = "none";
     const pv = m?.preview;
-    this.labels.place(pv ? curveLabels(pv.verts) : [], (x, y) => this.overlay.toScreen(x, y), cw, ch);
+    this.labels.place(pv ? slowestFirst(curveLabels(pv.verts)) : [],(x, y) => this.overlay.toScreen(x, y), cw, ch);
     if (m && pv && !pv.ok && m.px !== undefined) {
       this.tag.textContent = describeIssues(pv.issues) || t("blueprintBox.cannotMove");
       this.tag.style.display = "";
@@ -169,7 +173,7 @@ export class BlueprintBox {
     return e;
   }
 
-  private movableOf: { pick: BpPicked | null; version: number; nodes: number[] } = { pick: null, version: -1, nodes: [] };
+  private movableOf: { pick: BpPicked | null; version: number; visV: number; nodes: number[] } = { pick: null, version: -1, visV: -1, nodes: [] };
   /** The pick's nodes that can move: every edge there blueprint, no crossover, station not
    * constructed (of `dragNodes`: those a box held, or the ends of picked track and picked stations). */
   private movable(): number[] {
@@ -177,18 +181,20 @@ export class BlueprintBox {
     if (hidden.blueprints) return [];
     if (!w || (!p.edges.length && !p.stations.length)) return [];
     const was = this.movableOf;
-    if (was.pick === p && was.version === w.version) return was.nodes;
+    if (was.pick === p && was.version === w.version && was.visV === hidden.v) return was.nodes;
     const ids = dragNodes(p);
     const fixed = new Set<number>();
     for (const e of w.edges) if (e.crossover) fixed.add(e.a), fixed.add(e.b);
-    const built = new Set(w.save.stations.filter((s) => s.built).map((s) => s.num));
+    const stByNum = stationsByNum(w);
     const nodes: number[] = [];
     for (const id of ids) {
       const n = w.nodes.get(id);
-      if (!n || n.builtPorts > 0 || fixed.has(id) || built.has(id)) continue;
+      if (!n || n.builtPorts > 0 || fixed.has(id)) continue;
+      const st = stByNum.get(id);
+      if (st?.built || (st ? stationOff(st.id, st.built) : nodeOff(id, n.builtPorts))) continue;
       nodes.push(id);
     }
-    this.movableOf = { pick: p, version: w.version, nodes };
+    this.movableOf = { pick: p, version: w.version, visV: hidden.v, nodes };
     return nodes;
   }
 
@@ -340,6 +346,7 @@ export class BlueprintBox {
 
   private onDown(e: PointerEvent) {
     if (tool.peek() !== "blueprint") return;
+    if (pickingBubbles() && (e.pointerType === "touch" || e.button === 0)) return;
     if (e.pointerType === "touch") return this.touchDown(e);
     if (this.drag || this.move) return;
     const [x, y] = this.point(e);
@@ -369,7 +376,7 @@ export class BlueprintBox {
     const d = this.drag;
     if (!d) {
       // the grab cursor over what a press would drag (T-474)
-      const over = tool.peek() === "blueprint" && e.buttons === 0 && e.target === this.map.getCanvas();
+      const over = tool.peek() === "blueprint" && !pickingBubbles() && e.buttons === 0 && e.target === this.map.getCanvas();
       if (over) {
         const c = this.grabAt(...this.point(e)) ? "grab" : "crosshair";
         if (this.map.getCanvas().style.cursor !== c) this.map.getCanvas().style.cursor = c;
@@ -435,7 +442,9 @@ export class BlueprintBox {
         this.drag = { x0: m.x0, y0: m.y0, x: m.x0, y: m.y0, add, base: add ? bpPicked.peek() : { edges: [], stations: [] }, pan: false, moved: false };
       } else {
         this.client.dropPreview();
-        const a = await edit({ op: "moveNodes", nodes: m.nodes, dx: m.dx, dy: m.dy, design: designSpeed.peek() });
+        const touching = world.peek()?.edges.filter((x) => m.nodes.includes(x.a) || m.nodes.includes(x.b)) ?? [];
+        const strokes = m.preview?.ok ? previewStrokes(m.preview, touching.some((x) => x.hsr)) : null;
+        const a = await dragAhead(strokes, touching.map((x) => x.id), () => edit({ op: "moveNodes", nodes: m.nodes, dx: m.dx, dy: m.dy, design: designSpeed.peek() }));
         if (!a.ok && !a.issues.length) say(m.issues.length ? describeIssues(m.issues) : t("blueprintBox.cannotMoveThis"), true);
         this.endMove();
         return;
@@ -537,7 +546,7 @@ export class BlueprintBox {
   }
 
   private onDblClick(e: MouseEvent) {
-    if (tool.peek() !== "blueprint" || e.button !== 0) return;
+    if (tool.peek() !== "blueprint" || e.button !== 0 || pickingBubbles()) return;
     const [x, y] = this.point(e as PointerEvent);
     this.dblClickAt(x, y, e.shiftKey);
   }
@@ -560,6 +569,7 @@ export class BlueprintBox {
     const p = new Float64Array(4);
     if (this.map.getZoom() >= STATIONS_ZOOM) {
       for (let i = 0; i < n.stationCount; i++) {
+        if (this.overlay.renderer.stationHidden(i)) continue;
         this.overlay.toScreenInto(n.stations[i * 3], n.stations[i * 3 + 1], p, 0);
         if (p[0] >= r[0] && p[0] <= r[2] && p[1] >= r[1] && p[1] <= r[3]) out.stations.push(Number(n.stationIds[i]));
       }
@@ -580,7 +590,7 @@ export class BlueprintBox {
       return v;
     };
     for (const e of w.edges) {
-      if (!holds(e.a) || !holds(e.b) || !n.edgePts.has(e.id)) continue;
+      if (edgeOff(e) || !holds(e.a) || !holds(e.b) || !n.edgePts.has(e.id)) continue;
       out.edges.push(e.id);
       inside.add(e.a);
       inside.add(e.b);
@@ -601,8 +611,9 @@ export class BlueprintBox {
     }
     const [ti] = topSeg(this.overlay, n.track.seg, n.track.count, x, y, SLOP_PX * SLOP_PX + 1);
     if (ti >= 0) hits.push({ edges: [n.track.edge[ti]], stations: [] });
-    const bp = hits.map(onlyOneKind);
-    return bp.find((h) => !h.built && (h.edges.length || h.stations.length)) ?? bp[0] ?? none;
+    // a hit the mode leaves out (T-4330: blueprint under Built track only) is empty, so the next one under it counts
+    const bp = hits.map(onlyOneKind).filter((h) => h.edges.length || h.stations.length);
+    return bp.find((h) => !h.built) ?? bp[0] ?? none;
   }
 
   /** The E key: switch the pick on, or off when all of it is on (T-2338); Delete removes it (T-829). True if used. */

@@ -241,3 +241,22 @@ fn t4112_a_station_on_a_curve_keeps_the_ramp_where_it_was() {
         }
     }
 }
+
+/// T-4444: the capacity an update for the records an edit touched gives (`Capacity::update`, finding what to drop by the
+/// sections' pieces) is the whole build's where an anchor cuts its piece, the parts derived edges past the track ids: a
+/// line stopping at the anchor and one turning back there, both running, each with its rates moved, the cut piece and
+/// the anchor touched, then everything their runs pass.
+#[test]
+fn t4444_capacity_update_is_whole_at_an_anchor() {
+    let Placed { mut a, piece, w, m, l, .. } = placed();
+    assert_eq!(a.add_stop(l, m), 0, "{}", a.issues());
+    let back = a.w.net.alloc_line();
+    assert_eq!(a.set_line_with_trains(back, &[w, m], 4, 2, 0, 30.0, 180.0, 0, 0, "T".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(a.w.net.d_of_piece(piece).any(|d| d >= crate::track::derived::EXTRA_BASE), "the anchor cuts the piece in parts");
+    assert!([l, back].iter().all(|&x| a.w.svc.lines[x as usize].running));
+    for x in [l, back] {
+        crate::track::capacity::update_is_whole(&mut a.w, &[x], Some((&[piece], &[m])));
+        crate::track::capacity::update_is_whole(&mut a.w, &[x], None);
+    }
+}

@@ -19,12 +19,6 @@ use super::service::LineSvc;
 use super::upgrades;
 use std::sync::Arc;
 
-/// T-3378: the resource `Capacity::line_limits` names where a BRT lane's room limits a bus line (no index of
-/// `Capacity::res`); its wire kind is `LANE_KIND`.
-pub const LANE_RES: u32 = u32::MAX - 1;
-/// T-3378: the kind the app words a full BRT lane by (`Capacity::wire_kind`'s numbers).
-pub const LANE_KIND: u8 = 15;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ResKind {
     /// A run of directed double track over which the set of lines does not change.
@@ -33,7 +27,7 @@ pub enum ResKind {
     SingleTrack,
     /// One platform track at a station: stopping and passing trains.
     Platform,
-    /// Reversing trains at a line's end.
+    /// Reversing trains at a line's end or partway (T-797).
     Terminus,
     /// A junction move, loaded by the moves that cross it at the same level.
     Junction,
@@ -111,6 +105,13 @@ pub struct Capacity {
     pub delay: Vec<[f64; SLOTS]>,
     tag: Vec<Tag>,
     keys: Vec<u32>,
+    /// Each key's piece when its section was built (`places.rs` lists a section under these: a key whose track an edit
+    /// since took away has no piece now, and its section is still listed where it was until it is dropped).
+    key_pieces: Vec<u32>,
+    /// T-4309: each line's limits and the resources it uses (`limits.rs`).
+    lim: limits::Index,
+    /// T-4444: each resource by the edges, nodes and lines it belongs to (`places.rs`).
+    places: places::Places,
     /// T-2231: per resource, the overtake plans it reads: a following loss's, one per slower user
     /// marked `FOLLOW_PASSING` in order; a wait's, its one plan. Empty for every other resource.
     plans: Vec<Vec<Arc<Plan>>>,
@@ -205,49 +206,97 @@ impl Capacity {
     /// T-679: per line and level, the most trains an hour it can run with every other line's rate
     /// as it stands, and the limiting resource that sets it: (trains an hour, resource), or
     /// (infinity, MAX) where nothing limits it. `fill` cuts a line at the same rate.
-    pub fn line_limits(&self, net: &Network) -> Vec<[(f64, u32); SLOTS]> {
-        self.line_limits_lone(net, true)
-    }
-
     /// `line_limits`, with `lone` false counting single track's margin for a lone train too
     /// (T-3526): the limit a second train would meet, which a line's train count is capped by.
     pub fn line_limits_lone(&self, net: &Network, lone: bool) -> Vec<[(f64, u32); SLOTS]> {
         let mut out = vec![[(f64::INFINITY, u32::MAX); SLOTS]; net.line_count()];
+        self.each_limit(net, lone, |l, lev, most, r| {
+            let b = &mut out[l as usize][lev];
+            if most < b.0 {
+                *b = (most, r as u32);
+            }
+        });
+        out
+    }
+
+    /// Each limiting resource `r`, for each line it can hold back and each level: `at(line, level, the most
+    /// trains an hour it lets the line run with every other rate as it stands, r)`.
+    fn each_limit(&self, net: &Network, lone: bool, mut at: impl FnMut(u32, usize, f64, usize)) {
         let mut own: Vec<(u32, f64, bool)> = vec![];
         for r in (0..self.res.len()).filter(|&r| self.limits(r)) {
-            let single = self.res[r].kind == ResKind::SingleTrack;
-            for lev in net.slots() {
-                own.clear();
-                for u in self.users_of(r) {
-                    let occ = if lone { occ_at(net, self.users_of(r), single, u, lev) } else { u.occ } / 3600.0;
-                    match own.iter_mut().find(|o| o.0 == u.line) {
-                        Some(o) => o.1 += occ,
-                        None => own.push((u.line, occ, self.caps(r, u))),
-                    }
+            self.each_limit_at(net, lone, r, &mut own, &mut at);
+        }
+    }
+
+    /// `each_limit` for the limiting resource `r`; `own` is scratch.
+    fn each_limit_at(&self, net: &Network, lone: bool, r: usize, own: &mut Vec<(u32, f64, bool)>, mut at: impl FnMut(u32, usize, f64, usize)) {
+        let single = self.res[r].kind == ResKind::SingleTrack;
+        for lev in net.slots() {
+            own.clear();
+            for u in self.users_of(r) {
+                let occ = if lone { occ_at(net, self.users_of(r), single, u, lev) } else { u.occ } / 3600.0;
+                match own.iter_mut().find(|o| o.0 == u.line) {
+                    Some(o) => o.1 += occ,
+                    None => own.push((u.line, occ, self.caps(r, u))),
                 }
-                let load: f64 = own.iter().map(|&(l, a, _)| net.line_tph[l as usize][lev] as f64 * a).sum();
-                for &(l, a, _) in own.iter().filter(|o| o.1 > 0.0 && o.2) {
-                    let most = (net.line_tph[l as usize][lev] as f64 + (1.0 - load) / a).max(0.0);
-                    let b = &mut out[l as usize][lev];
-                    if most < b.0 {
-                        *b = (most, r as u32);
+            }
+            let load: f64 = own.iter().map(|&(l, a, _)| net.line_tph[l as usize][lev] as f64 * a).sum();
+            for &(l, a, _) in own.iter().filter(|o| o.1 > 0.0 && o.2) {
+                at(l, lev, (net.line_tph[l as usize][lev] as f64 + (1.0 - load) / a).max(0.0), r);
+            }
+        }
+    }
+
+    /// T-4178 (Anita 2026-11-24: the reversal icon only where it is the limiting factor): the turns partway
+    /// (`partway(line, run, node)`) that limit a line, as (line, node, the most trains an hour the turn lets it
+    /// run, the fewest over the levels): at some worked level the turn is `TURN_LIMIT_RHO` full and tighter
+    /// than every other spot the line uses by `TURN_LIMIT_MARGIN_TPH`, so a tie with another turn (its end's,
+    /// say) is no limit of the reversal's own. In line order, then node.
+    pub fn turn_limits(&self, net: &Network, partway: impl Fn(u32, u8, u32) -> bool) -> Vec<(u32, u32, f64)> {
+        // the near-full partway turns: (line, level, resource)
+        let mut cand: Vec<(u32, usize, usize)> = vec![];
+        for r in (0..self.res.len()).filter(|&r| self.res[r].kind == ResKind::Terminus) {
+            for lev in net.slots().filter(|&s| self.worked[s] && self.rho[r][s] >= TURN_LIMIT_RHO) {
+                for u in self.users_of(r).iter().filter(|u| partway(u.line, u.run, self.res[r].node)) {
+                    if !cand.contains(&(u.line, lev, r)) {
+                        cand.push((u.line, lev, r));
                     }
                 }
             }
         }
-        // T-3378: a BRT lane's way, as track (`LANE_RES`)
-        for w in &net.brt_room().ways {
-            for lev in net.slots() {
-                let load: f64 = w.lines.iter().map(|&l| net.line_tph[l as usize][lev] as f64).sum();
-                for &l in &w.lines {
-                    let most = (net.line_tph[l as usize][lev] as f64 + super::bus::lanes::LANE_BUSES_H - load).max(0.0);
-                    let b = &mut out[l as usize][lev];
-                    if most < b.0 {
-                        *b = (most, LANE_RES);
-                    }
+        if cand.is_empty() {
+            return vec![];
+        }
+        // per candidate line and level, its two tightest spots: (most, resource)
+        let mut two: Vec<((u32, usize), [(f64, usize); 2])> = cand.iter().map(|c| ((c.0, c.1), [(f64::INFINITY, usize::MAX); 2])).collect();
+        two.sort_by_key(|x| x.0);
+        two.dedup_by_key(|x| x.0);
+        let mut want: Vec<u32> = two.iter().map(|x| x.0 .0).collect();
+        want.dedup();
+        self.each_limit_of(net, true, &want, |l, lev, most, r| {
+            if let Ok(k) = two.binary_search_by_key(&(l, lev), |x| x.0) {
+                let t = &mut two[k].1;
+                if most < t[0].0 {
+                    t[1] = t[0];
+                    t[0] = (most, r);
+                } else if most < t[1].0 {
+                    t[1] = (most, r);
                 }
             }
+        });
+        let mut out: Vec<(u32, u32, f64)> = vec![];
+        for &(l, lev, r) in &cand {
+            let t = two[two.binary_search_by_key(&(l, lev), |x| x.0).unwrap()].1;
+            if t[0].1 != r || t[1].0 - t[0].0 < TURN_LIMIT_MARGIN_TPH {
+                continue;
+            }
+            let n = self.res[r].node;
+            match out.iter_mut().find(|o| (o.0, o.1) == (l, n)) {
+                Some(o) => o.2 = o.2.min(t[0].0),
+                None => out.push((l, n, t[0].0)),
+            }
         }
+        out.sort_by_key(|o| (o.0, o.1));
         out
     }
 
@@ -273,20 +322,6 @@ impl Capacity {
                         Some(c) => c.1 += occ / 3600.0,
                         None => coef.push((s, occ / 3600.0)),
                     },
-                }
-            }
-            if !coef.is_empty() {
-                res.push((fixed, coef));
-            }
-        }
-        // T-3378: each way of a BRT lane takes `LANE_BUSES_H` buses an hour, filled as track is
-        let lane = 1.0 / super::bus::lanes::LANE_BUSES_H;
-        for w in &net.brt_room().ways {
-            let (mut fixed, mut coef) = (0.0, vec![]);
-            for &l in &w.lines {
-                match slot.get(l as usize).copied().unwrap_or(u32::MAX) {
-                    u32::MAX => fixed += net.line_tph[l as usize][lev] as f64 * lane,
-                    s => coef.push((s, lane)),
                 }
             }
             if !coef.is_empty() {
@@ -464,16 +499,18 @@ fn build_sections(net: &Network, lines: &[LineSvc], cand: &[u32], in_k: &dyn Fn(
                 let node = run.nodes[i + 1] as usize;
                 let (p, q) = (run.segs[i], run.segs[(i + 1) % ns]);
                 // (a cut inside a piece is a node of two ends: the track runs straight on)
-                if !net.d_inner_to(p) && net.node_ports[node].n != 2 && live_ports(net, lines, node as u32) != 2 {
-                    continue;
-                }
+                let parts = !net.d_inner_to(p) && net.node_ports[node].n != 2 && live_ports(net, lines, node as u32) != 2;
                 if net.d_turns_back(p, q) {
                     continue;
                 }
                 let (Some(a), Some(b)) = (kidx(key_of(p)), kidx(key_of(q))) else { continue };
                 let (te, tf) = (directed(net, key_of(p)), directed(net, key_of(q)));
-                // (single track runs on through a station with no passing loop, T-3332)
-                let join = if te && tf { sig[a as usize] == sig[b as usize] } else { !te && !tf && (net.platform_len(node as u32) == 0 || net.no_passing(node as u32)) };
+                // (single track runs on through a station with no passing loop, T-3332.) Directed track
+                // runs on through a junction too where the same trains come in and go on: where double
+                // track parts into a track each way and meets again (a one-way pair, T-3565) no train
+                // joins or leaves the others, so no queue starts there; a merge or a parting changes the
+                // set, and single track stops at any junction.
+                let join = if te && tf { sig[a as usize] == sig[b as usize] } else { !parts && !te && !tf && (net.platform_len(node as u32) == 0 || net.no_passing(node as u32)) };
                 if join {
                     uf.union(a, b);
                 }
@@ -529,6 +566,7 @@ fn build_sections(net: &Network, lines: &[LineSvc], cand: &[u32], in_k: &dyn Fn(
         let me = members[m..].partition_point(|x| x.0 == root) + m;
         let kf = cap.keys.len() as u32;
         cap.keys.extend(members[m..me].iter().map(|x| x.1));
+        cap.key_pieces.extend(members[m..me].iter().map(|x| net.d_piece(x.1)));
         m = me;
         // T-2185: lines joining this track from two or more edges at one node (a merge) wait there
         // for it, so it sits at that node and is worded as the merge (`node` set, wire kind 12)
@@ -672,6 +710,15 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
         i = end;
     }
     term.sort_by(|a, b| (a.0, a.1, a.2).cmp(&(b.0, b.1, b.2)));
+    // T-4178 (Anita 2026-11-24): a line holds a turn no longer a round trip than a turn at its end, so
+    // a reversal partway, turned by each direction, counts half a turn each way
+    let mut i = 0;
+    while i < term.len() {
+        let end = term[i..].partition_point(|x| (x.0, x.1) == (term[i].0, term[i].1)) + i;
+        let k = (end - i) as f64;
+        term[i..end].iter_mut().for_each(|x| x.4 /= k);
+        i = end;
+    }
     let mut i = 0;
     while i < term.len() {
         let end = term[i..].partition_point(|x| x.0 == term[i].0) + i;
@@ -788,7 +835,8 @@ pub fn move_conflicts(net: &Network, lines: &[LineSvc]) -> Vec<(u32, [PathEntry;
             for k in 1..run.nodes.len().saturating_sub(1) {
                 let n = run.nodes[k];
                 let (p, q) = (run.segs[k - 1], run.segs[k]);
-                if net.d_inner_to(p) || net.node_ports[n as usize].n < 3 || net.node_flying[n as usize] || net.d_turns_back(p, q) {
+                // (a run left on track an edit took away until its services are built again holds no move: `d_live`)
+                if net.d_inner_to(p) || net.node_ports[n as usize].n < 3 || net.node_flying[n as usize] || !net.d_live(p.edge()) || !net.d_live(q.edge()) || net.d_turns_back(p, q) {
                     continue;
                 }
                 let (pa, pb) = net.d_move_at(n, p, q);
@@ -832,7 +880,7 @@ pub fn edges_in_use(net: &Network, lines: &[LineSvc]) -> Vec<u32> {
     let mut edges: Vec<u32> = vec![];
     for ls in lines.iter().filter(|l| l.ok && !l.is_bus()) {
         for run in ls.runs.iter().take(ls.live_runs()) {
-            edges.extend(run.segs.iter().map(|&p| net.d_piece(p.edge())));
+            edges.extend(run.segs.iter().filter(|p| net.d_live(p.edge())).map(|&p| net.d_piece(p.edge())));
         }
     }
     edges.sort_unstable();
@@ -1179,6 +1227,25 @@ impl Capacity {
         }
         out
     }
+
+    /// T-3742: the pairs `follow_targets` times together, as lines only, (faster, slower), both running at level
+    /// `lev`: without working out where (a plan's outcome is the costly part).
+    pub fn follow_pairs(&self, net: &Network, lev: usize) -> Vec<(u32, u32)> {
+        let runs = |l: u32| net.line_tph.get(l as usize).is_some_and(|t| t[lev] > 0.0);
+        let mut out = vec![];
+        for r in (0..self.res.len()).filter(|&r| matches!(self.tag[r], Tag::Follow { .. })) {
+            let us = self.users_of(r);
+            let Some(f) = us.iter().find(|u| u.owner) else { continue };
+            for u in us.iter().filter(|u| !u.owner && (u.stop == FOLLOW_TIMED || u.stop == FOLLOW_PASSING)) {
+                if u.line != f.line && runs(f.line) && runs(u.line) {
+                    out.push((f.line, u.line));
+                }
+            }
+        }
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
 }
 
 /// Every resource and who uses it, from the lines' runs (paths, stops, free profiles).
@@ -1201,8 +1268,13 @@ fn occ_at(net: &Network, us: &[User], single: bool, u: &User, lev: usize) -> f64
     if lone { (u.occ - SINGLE_TRACK_MARGIN_S).max(0.0) } else { u.occ }
 }
 
-fn solve_one(us: &[User], net: &Network, streams: &mut Vec<((u32, u8), f64)>, tag: Tag, single: bool, plans: &[Arc<Plan>]) -> ([f64; SLOTS], [f64; SLOTS]) {
+fn solve_one(us: &[User], net: &Network, streams: &mut Vec<((u32, u8), f64)>, tag: Tag, kind: ResKind, plans: &[Arc<Plan>]) -> ([f64; SLOTS], [f64; SLOTS]) {
     let (mut rho_r, mut delay_r) = ([0.0; SLOTS], [0.0; SLOTS]);
+    let single = kind == ResKind::SingleTrack;
+    // T-4178: a line's own trains over one place are timetabled to it, so they are one stream (as T-3526's
+    // two-way single track): both ways of a reversal partway at its turn, and on the stretch a switchback
+    // runs out and back over, both runs on each direction, as one line alone at its end waits for nothing
+    let one_stream = matches!(kind, ResKind::SingleTrack | ResKind::Terminus | ResKind::Section);
     if matches!(tag, Tag::Follow { .. } | Tag::Wait { .. }) {
         // T-1924: no utilisation, so no map dot; only the faster line's loss, or (T-2231) the
         // slower line's wait at a passing station
@@ -1228,7 +1300,7 @@ fn solve_one(us: &[User], net: &Network, streams: &mut Vec<((u32, u8), f64)>, ta
             // T-3526: on two-way single track a line's two directions are timetabled to meet (the
             // margin is the meeting), so they are one stream: one line alone waits for nothing until
             // the track is full, as on any other resource. Different lines still queue.
-            let key = (u.line, if single { 0 } else { u.run });
+            let key = (u.line, if one_stream { 0 } else { u.run });
             match streams.iter_mut().find(|s| s.0 == key) {
                 Some(s) => s.1 = s.1.max(tph),
                 None => streams.push((key, tph)),
@@ -1253,7 +1325,7 @@ pub fn solve(cap: &mut Capacity, net: &Network) {
     cap.rho.resize(n, [0.0; SLOTS]);
     cap.delay.resize(n, [0.0; SLOTS]);
     for r in 0..n {
-        let (rho, delay) = solve_one(cap.users_of(r), net, &mut streams, cap.tag[r], cap.res[r].kind == ResKind::SingleTrack, &cap.plans[r]);
+        let (rho, delay) = solve_one(cap.users_of(r), net, &mut streams, cap.tag[r], cap.res[r].kind, &cap.plans[r]);
         cap.rho[r] = rho;
         cap.delay[r] = delay;
     }
@@ -1268,52 +1340,65 @@ impl Capacity {
     /// to a different delay, i.e. whether its holds may have changed.
     pub fn update(&mut self, net: &Network, lines: &[LineSvc], edges: &[u32], nodes: &[u32], rescheduled: &[u32]) -> Vec<bool> {
         self.worked = std::array::from_fn(|s| net.slot_worked(s));
+        self.ensure_places();
         let (ne, nn) = (net.edge_count(), net.node_count());
+        // what the edit touched, as flags and as lists: nothing below goes over every edge or node
         let mut de = vec![false; ne];
+        let mut de_list: Vec<u32> = vec![];
         for &e in edges {
             if let Some(x) = de.get_mut(e as usize) {
-                *x = true;
+                if !*x {
+                    *x = true;
+                    de_list.push(e);
+                }
             }
         }
         let mut dn = vec![false; nn];
+        let mut dn_list: Vec<u32> = vec![];
         for &n in nodes {
             if let Some(x) = dn.get_mut(n as usize) {
-                *x = true;
+                if !*x {
+                    *x = true;
+                    dn_list.push(n);
+                }
             }
         }
-        for e in 0..ne {
-            if de[e] {
-                for n in [net.edge_a[e], net.edge_b[e]] {
-                    if let Some(x) = dn.get_mut(n as usize) {
+        for &e in &de_list {
+            for n in [net.edge_a[e as usize], net.edge_b[e as usize]] {
+                if let Some(x) = dn.get_mut(n as usize) {
+                    if !*x {
                         *x = true;
+                        dn_list.push(n);
                     }
                 }
             }
         }
         // Hot edges: touched, or ending at a touched node (a section through it may change).
         let mut he = de.clone();
-        for n in 0..nn {
-            if dn[n] {
-                for &c in net.node_ports[n].ends() {
+        let mut he_list = de_list.clone();
+        for &n in &dn_list {
+            for &c in net.node_ports[n as usize].ends() {
+                if !he[(c >> 1) as usize] {
                     he[(c >> 1) as usize] = true;
+                    he_list.push(c >> 1);
                 }
             }
         }
-        // hot tracks: those of hot edges, and every key of a section that goes
+        // hot tracks: those of hot edges, and every key of a section that goes (T-3444: by derived slot; the pieces
+        // listed, `kk_list`, by `d_piece`, as a key is no longer `edge * 2 + dir`)
         let mut kk = vec![false; net.d_slots()];
-        for e in 0..ne {
-            if he[e] {
-                for d in net.d_of_piece(e as u32) {
-                    kk[net.d_slot(d)] = true;
-                }
+        let mut kk_list = he_list.clone();
+        for &e in &he_list {
+            for d in net.d_of_piece(e) {
+                kk[net.d_slot(d)] = true;
             }
         }
         let flag = |v: &[bool], i: u32| v.get(i as usize).copied().unwrap_or(true);
         // T-1924: a line's following losses come from every line on its track, so all of them go
         // and are built again when any edge it runs over is hot
         let mut follow = vec![false; lines.len()];
-        for e in (0..ne).filter(|&e| he[e]) {
-            for &l in net.lines_on_edge(e as u32) {
+        for &e in &he_list {
+            for &l in net.lines_on_edge(e) {
                 if let Some(x) = follow.get_mut(l as usize) {
                     *x = true;
                 }
@@ -1322,15 +1407,24 @@ impl Capacity {
 
         // ---- drop what the edit invalidates
         let mut affected = vec![false; lines.len()];
+        let mut near = self.resources_at(&he_list, &dn_list);
+        near.extend(self.tagged_where(|l| flag(&follow, l) || !lines.get(l as usize).is_some_and(|l| l.running)));
+        near.sort_unstable();
+        near.dedup();
         let mut kill = vec![];
-        for r in 0..self.res.len() {
+        let mut old_plans: Vec<Arc<Plan>> = vec![];
+        for r in near.into_iter().map(|r| r as usize) {
             let dead = match self.tag[r] {
                 Tag::Section { first, count } => {
                     let ks = &self.keys[first as usize..(first + count) as usize];
                     if ks.iter().any(|&k| flag(&he, net.d_piece(k))) {
                         for &k in ks {
-                            if let Some(x) = kk.get_mut(net.d_slot(k)) {
-                                *x = true;
+                            let ki = net.d_slot(k);
+                            if ki < kk.len() {
+                                if !kk[ki] {
+                                    kk_list.push(net.d_piece(k));
+                                }
+                                kk[ki] = true;
                             }
                         }
                         true
@@ -1352,6 +1446,11 @@ impl Capacity {
             }
         }
         for &r in kill.iter().rev() {
+            self.index_drop(r);
+            self.places_drop(r);
+            if matches!(self.tag[r], Tag::Follow { .. }) {
+                old_plans.extend(self.plans[r].iter().cloned());
+            }
             self.dead_users += self.res[r].count as usize;
             if let Tag::Section { count, .. } = self.tag[r] {
                 self.dead_keys += count as usize;
@@ -1380,20 +1479,40 @@ impl Capacity {
             v.sort_unstable();
             v
         };
-        let c = cand(&mut (0..ne as u32).filter(|&e| net.d_of_piece(e).any(|d| kk[net.d_slot(d)])));
+        kk_list.sort_unstable();
+        kk_list.dedup();
+        let c = cand(&mut kk_list.iter().copied());
         build_sections(net, lines, &c, &|k| kk.get(net.d_slot(k)).copied().unwrap_or(false), self);
-        let c = cand(&mut (0..nn as u32).filter(|&n| dn[n as usize]).flat_map(|n| net.node_ports[n as usize].ends().iter().map(|&c| c >> 1)));
+        let c = cand(&mut dn_list.iter().flat_map(|&n| net.node_ports[n as usize].ends().iter().map(|&c| c >> 1)));
         build_nodes(net, lines, &c, &|n| flag(&dn, n), self);
         let sel = |x: &Crossing| flag(&de, x.e1) || flag(&de, x.e2);
         let c = cand(&mut net.crossings.iter().filter(|x| matches!(x.kind, CrossKind::Flat(_)) && sel(x)).flat_map(|x| [x.e1, x.e2]));
         build_crossings(net, lines, &c, &sel, self);
         let owners: Vec<u32> = (0..lines.len() as u32).filter(|&l| follow[l as usize]).collect();
         build_follow(net, lines, &owners, self);
+        // a plan the edit left as it was keeps what it worked out (a rebuilt following loss of a line far from the edit)
+        let mut kept: Vec<(*const Plan, Arc<Plan>)> = vec![];
+        for r in first_new..self.res.len() {
+            for p in &mut self.plans[r] {
+                let at = Arc::as_ptr(p);
+                match kept.iter().find(|k| k.0 == at) {
+                    Some(k) => *p = k.1.clone(),
+                    None => {
+                        if let Some(o) = old_plans.iter().find(|o| o.same_as(p)) {
+                            kept.push((at, o.clone()));
+                            *p = o.clone();
+                        }
+                    }
+                }
+            }
+        }
+        self.index_attach(first_new);
+        self.places_attach(first_new);
 
         // ---- solve the new ones, and the old ones a rescheduled line uses
         let mut streams = vec![];
         for r in first_new..self.res.len() {
-            let (rho, delay) = solve_one(self.users_of(r), net, &mut streams, self.tag[r], self.res[r].kind == ResKind::SingleTrack, &self.plans[r]);
+            let (rho, delay) = solve_one(self.users_of(r), net, &mut streams, self.tag[r], self.res[r].kind, &self.plans[r]);
             self.rho[r] = rho;
             self.delay[r] = delay;
             for u in self.users_of(r) {
@@ -1403,17 +1522,9 @@ impl Capacity {
             }
         }
         if !rescheduled.is_empty() {
-            let mut rs = vec![false; lines.len()];
-            for &l in rescheduled {
-                if let Some(x) = rs.get_mut(l as usize) {
-                    *x = true;
-                }
-            }
-            for r in 0..first_new {
-                if !self.users_of(r).iter().any(|u| rs[u.line as usize]) {
-                    continue;
-                }
-                let (rho, delay) = solve_one(self.users_of(r), net, &mut streams, self.tag[r], self.res[r].kind == ResKind::SingleTrack, &self.plans[r]);
+            let old: Vec<u32> = self.resources_of_lines(rescheduled.iter().copied(), false).into_iter().filter(|&r| (r as usize) < first_new).collect();
+            for r in old.into_iter().map(|r| r as usize) {
+                let (rho, delay) = solve_one(self.users_of(r), net, &mut streams, self.tag[r], self.res[r].kind, &self.plans[r]);
                 self.rho[r] = rho;
                 if delay != self.delay[r] {
                     self.delay[r] = delay;
@@ -1426,6 +1537,8 @@ impl Capacity {
             }
         }
         self.compact();
+        #[cfg(test)]
+        assert!(self.places_match_fresh(), "the resources by edge, node and line differ from a fresh pass");
         affected
     }
 
@@ -1449,7 +1562,7 @@ impl Capacity {
             let new = if dead {
                 [0.0; SLOTS]
             } else if !rescheduled.is_empty() && self.users_of(r).iter().any(|u| rs[u.line as usize]) {
-                solve_one(self.users_of(r), net, &mut streams, self.tag[r], self.res[r].kind == ResKind::SingleTrack, &self.plans[r]).1
+                solve_one(self.users_of(r), net, &mut streams, self.tag[r], self.res[r].kind, &self.plans[r]).1
             } else {
                 continue;
             };
@@ -1479,14 +1592,18 @@ impl Capacity {
         }
         if self.dead_keys * 2 > self.keys.len() {
             let mut keys = Vec::with_capacity(self.keys.len() - self.dead_keys);
+            let mut pieces = Vec::with_capacity(keys.capacity());
             for t in &mut self.tag {
                 if let Tag::Section { first, count } = t {
                     let f = keys.len() as u32;
-                    keys.extend_from_slice(&self.keys[*first as usize..(*first + *count) as usize]);
+                    let at = *first as usize..(*first + *count) as usize;
+                    keys.extend_from_slice(&self.keys[at.clone()]);
+                    pieces.extend_from_slice(&self.key_pieces[at]);
                     *first = f;
                 }
             }
             self.keys = keys;
+            self.key_pieces = pieces;
             self.dead_keys = 0;
         }
     }
@@ -1532,7 +1649,10 @@ pub fn holds_with(cap: &Capacity, delay: &[[f64; SLOTS]], lines: &[LineSvc], wan
             std::array::from_fn(|r| std::array::from_fn(|s| (vec![], if wanted(l) && cap.worked[s] { vec![0.0; ls.runs[r].stop_s.len()] } else { vec![] })))
         })
         .collect();
-    for r in 0..cap.res.len() {
+    // T-4444: only the resources of the lines wanted, in resource order, so the holds come out in the same order
+    let some: Option<Vec<u32>> = want.map(|w| cap.resources_of_lines((0..w.len() as u32).filter(|&l| w[l as usize]), true));
+    let all = 0..cap.res.len() as u32;
+    for r in some.map_or_else(|| all.collect::<Vec<u32>>(), |v| v).into_iter().map(|r| r as usize) {
         if let Tag::Follow { line } = cap.tag[r] {
             // T-2018: the loss as slower running over the whole stretch, never a stand between
             // stops (the app's trainGuard keeps it behind the train it follows)
@@ -1576,6 +1696,11 @@ pub fn holds_with(cap: &Capacity, delay: &[[f64; SLOTS]], lines: &[LineSvc], wan
     }
     out
 }
+
+mod limits;
+mod places;
+#[cfg(test)]
+pub(crate) use places::update_is_whole;
 
 #[cfg(test)]
 mod tests;

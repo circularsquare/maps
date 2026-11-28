@@ -98,8 +98,8 @@ levels:
    scattering each station over the cells near it. With routes (T-275) each station's walk is
    searched once per position, every station once per worker on opening; an edit searches only
    its new or moved stations (timings: notes/T-275.md). **Bus corridors** (T-1464): a bus stop
-   that is no station is never walked to straight; each of them serves a stretch of its route (the
-   route's points nearer it than any other such stop of the line), and a cell within 600 m (`BUS_REACH_M`; 300 until T-3856) of a
+   that is no station is never walked to straight. On automatic lines its stretch ends halfway to
+   each neighboring stop, including a station stop. A cell within 500 m (`BUS_REACH_M`; 300 until T-3856, 600 until T-4224) of a
    stretch reaches that stop with a walk of its distance to the route plus 100 m (the mean walk
    along it to a street stop). A cell keeps its 6 stations and adds at most 2 such bus stops, the
    nearest, so a bus never hides a station.
@@ -174,7 +174,7 @@ levels:
    `phi` rounds to 0 has no departures in the search. The same numbers carry marks beside the share
    (`track::span::stop_span`, kept through demand's clamp to 0..1): -1 marks a stop the run passes on
    the other track from a one-track station's platform (T-3332): no boarding, alighting or walking
-   change there, the ride carrying on through it. A stop the player keeps to getting off only
+   change there, the ride carrying on through it. A stop the player keeps to disembarking only
    (T-4013, `LineData::only`) is -2: no boarding edge and no departures (`rn_tph` 0), alighting and
    walking on as usual. One kept to boarding only is 2 plus its share: boarding as usual, no
    alighting edge and no walk on from its route node, so nobody gets off there by train or on foot.
@@ -183,8 +183,10 @@ levels:
    like one whose trains an hour did (T-124), and the cache key (T-328) includes it. The wait
    inside service stays half the period's headway.
    **Boarding a bus** costs what boarding a train does (T-3856; from T-1576 to then a bus boarding cost 6, later 4,
-   perceived minutes). A bus line (`Network::bus_line`: the snapshot's bus cars, or a bus-only stop) differs only in its
-   crowding (`BUS_CROWD_START`).
+   perceived minutes). A bus line (`Network::bus_line`: the snapshot's bus cars, or a bus-only stop, a BRT line too)
+   differs in its crowding (`BUS_CROWD_START`), in counting each minute aboard `BUS_RIDE_WEIGHT` (1.1) times, and in
+   a headway of at least twice `BUS_MIN_WAIT_MIN` (2 minutes) in `build_graph`, so its wait is at least 2 minutes and
+   its share of a stop's boardings is worked from that headway (T-4224); its real minutes and room are unchanged.
    **Ferries** (T-2195, design notes/T-2177.md 3.6): a ferry line is a line like any other in the
    snapshot (`SnapshotLine.ferry`), its stops its ports, which are stations: walked to as any station
    (a landing the pack's walk grid calls water starts its walks from the nearest land pixels, as any
@@ -249,9 +251,19 @@ levels:
    along that ride. So boarding only to walk to another station or platform, or to alight again,
    is never a strategy, and every rail trip rides a train.
    Snapshot stations within 100 m of each other are one demand station (side-by-side platforms of
-   two lines; never two neighbours on one line). **Station complexes are transfer points** (T-161):
+   two lines; never two neighbours on one line). **Bus stops along a line** (T-4094, `busmerge.rs`): a line's
+   consecutive bus-only places (no BRT, tram or train station there) served by the same lines are one more
+   demand station while all of them are within 500 m of each other (`MERGE_M`, T-4158, Anita), the lines visiting it once; lines are taken
+   in order and a run starts only at a place no earlier run took, so a crossing line's place stays apart, and no
+   line is left with one stop. A run's ride time goes half to the hop before and half to the hop after; a
+   group's platforms are at its centre (its lines share its stops), and walks to change at a group are measured
+   between the real stops. Only demand sees it: every figure
+   read out (boardings, alightings, transfers, purposes, a stop's riders, the trip explorer's stops) is split
+   back over the real stops, by each stop's catchment (the population and jobs of the cells nearest it, at
+   least a quarter of the run's mean), and the loads inside a run move with the split boardings and alightings.
+   **Station complexes are transfer points** (T-161):
    the clock worker sends each constructed station's complex with the snapshot (the track model's rule,
-   `Network::complexes`, over constructed stations only, with the player's links, T-197, and station buildings;
+   `Network::complexes`, over constructed stations only, with the player's links, T-197, the pairs the player separated, T-4048, and station buildings;
    `TrackApi::demand_stations`, T-3962; `DemandApi.set_complexes`), and
    a rider leaving a train at one may walk to any other demand station of the same complex however
    far, at the same cost as any walking transfer: from the platform left to the other station's
@@ -272,9 +284,12 @@ levels:
    than one merged station: each keeps its own catchment and position, a long link is not a free
    teleport, and transfers stay counted platform to platform for the complex map (T-176). The
    trip explorer shows such a change as a walk between the two stations. The 100 m merge is single
-   linkage, so a chain of platforms is one demand station; complexes add walks only between
-   members more than 300 m apart (long platforms end to end, a long chained complex the player
-   builds, linked stations; the real New York save has none, notes/T-161.md).
+   linkage, so a chain of platforms is one demand station (two stations the player kept apart, T-4048,
+   `DemandApi::set_apart`, are never merged, not even through a third station near both, nor given the 300 m
+   walk); complexes add the walks between members the 300 m walk does not give: members more than 300 m apart
+   (long platforms end to end, a long chained complex the player builds, linked stations; the real New York
+   save has none, notes/T-161.md), and a pair kept apart that a passage, a building or a third station joins
+   into one complex again.
    Destination strategies and boarding frequencies
    are kept for loading. Each destination's search is independent, so only stations someone can
    end a rail trip at are searched towards (`egress_stations`: the walks of subzones with jobs, and
@@ -286,14 +301,23 @@ levels:
    graph each. A worker keeps two tables; when a third graph comes, the table with the fewest
    searched destinations gives way, and only to one with at least as many to search (a cheaper one
    is searched for that call alone), so the order populations are solved in does not change what
-   is searched (T-405). A table is stations² costs and stations² real minutes (u16, as metres walked at walking's pace, T-1059, T-2265) plus, per searched destination, each node's next
+   is searched (T-405). That call-alone table is kept as a spare until the next caller: if it brings
+   the same graph (a smaller zone's everyday layer right after its commutes) it carries on from it,
+   any other caller drops it before searching, so it never sits beside a new table (T-4123). The
+   worker solves each zone's everyday layer right after its commutes for this (`solveOrder`, T-4057). It drops every
+   table after each period's round, on every solve path: a crowding round prices a new graph, so no table of the round
+   before serves the next (T-4433; New York's is about 40 MB). A table is stations² costs and stations² real minutes (u16, as metres walked at walking's pace, T-1059, T-2265) plus, per searched destination, each node's next
    node and the settle order (u16 ids below 65,535 nodes, change nodes included), one bit per
    boarding route node for the departures accepted there, each change node's station and a bit per
-   boarding edge of that station for the departures it accepts: about 4 bytes a node and 16 a
+   boarding edge of that station for the departures it accepts: about 4 bytes a node and 10 a
    change node (T-398, T-581; sizes in notes/T-581.md); and for the stations and change nodes
-   accepting more than one departure, the expected wait and each departure's share (`Shares`,
-   T-4041), and for the stations whose inter-city start boards otherwise, its departures and shares
-   at the planned waits (`EntryDeps`). The search's queue pops by cost, then id; a lower cost for a node already
+   accepting more than one departure, each departure's share (`Shares`, T-4041), and for the
+   stations whose inter-city start boards otherwise, its departures and shares at the planned waits
+   (`EntryDeps`) and its start cost (`Skims::entry`). Only a market reads those two, so a cached table
+   leaves them out while no market (`IntercityApi`) is live on the thread, as on a phone: a third of
+   Tokyo's night table (T-3160). Station, node and offset lists are u16 where every value fits, and a table keeps
+   no expected waits (only a search's own walk and the trip explorer read them; the explorer
+   searches its destination again): the real New York save's table is 48 MB, not 62 (T-4179). The search's queue pops by cost, then id; a lower cost for a node already
    queued adds a copy, and the stale copy is skipped when it pops (T-1647).
    **Leaf stations stay out of the queue** (T-2652, design notes/T-2642.md). A station is a leaf
    when its departures are all one line's, no walk comes in or goes out, and every arrival there
@@ -319,7 +343,8 @@ levels:
    two walks together pass `pair_walk_max` (80 perceived minutes, 4.3) are skipped without being
    visited: each zone's destinations are kept cheapest walk first, and the destination zones by
    their cheapest walk, so an origin stops at the first that is too far. Zone pairs carrying under
-   0.1 trips in the period (`COMMUTE_CHUNK`; effect in notes/T-874.md; 1 trip in a zone opened coarse, T-1222) are dealt their trips in chunks (T-874, as the market's, T-780): per origin zone and block of
+   1 person a day (`COMMUTE_CHUNK_DAY`, the number to tune, T-921: that day's share in the period's trips; at least
+   0.1 trips, `COMMUTE_CHUNK`, and 1 trip in a zone opened coarse, T-1222) are dealt their trips in chunks (T-874, as the market's, T-780): per origin zone and block of
    8 x 8 destination zones, the block's small pairs in zone order are sampled by trips from a
    start fixed by the zone and block, each pair drawn carrying its draws' trips and the rest
    skipped. Each block's trips stay exact and the deal depends on trips alone, never on rail's
@@ -429,7 +454,7 @@ levels:
    the same trains, except that demand uses even headways, each period stands alone (no queue
    carried in from the period before) and nobody goes another way (the account's T-1067). Per period, not per hour; weekdays only, the weekend keeping
    the weekday's waits with its route and mode choices (4.2). Why, and the effect on the real New
-   York save: DECISIONS-to-2026-10-19 2026-10-13 (T-188), notes/T-188.md.
+   York save: notes/T-188.md.
 
    **The trains' room, as a queue** (Anita, T-1070, T-1255; `kernel::capacity_fit`,
    `cap_with_external`). The averaging keeps a share of the free-flow pass (a quarter after three

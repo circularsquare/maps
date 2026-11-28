@@ -19,6 +19,8 @@ pub struct Graph {
     /// leave riders on the platform (T-188, `left_behind`), plus `rn_span`. Added to the
     /// boarding's cost.
     pub rn_left: Vec<f32>,
+    /// Perceived minutes per real minute of each route node's ride (a bus line's `BUS_RIDE_WEIGHT`); empty when none is a bus.
+    pub rn_busw: Vec<f32>,
     /// Perceived minutes added to boarding where only a share `phi` of the period's riders have a
     /// train due within their tolerance (T-842, `Network::span`): -ln(phi) / `Params::beta`, the
     /// logit's own form for an option open to that share. 0 with service all period.
@@ -337,15 +339,26 @@ pub fn build_graph(net: &Network, p: &Params) -> Graph {
     let phi = |r: usize| at(r).0;
     let boards = |r: usize| at(r).1;
     let alights = |r: usize| at(r).2;
+    // T-4224: a bus line's headway counts as at least twice `BUS_MIN_WAIT_MIN`, and its rides weigh `BUS_RIDE_WEIGHT`
+    let is_bus: Vec<bool> = (0..net.n_lines()).map(|l| net.bus_line(l)).collect();
+    let headway = |l: usize| {
+        let h = net.line_headway_min[l][p.period];
+        if is_bus[l] { h.max(2.0 * super::super::network::BUS_MIN_WAIT_MIN) } else { h }
+    };
+    let rn_busw: Vec<f32> = if is_bus.iter().any(|&b| b) {
+        rn_line.iter().map(|&l| if is_bus[l as usize] { super::super::network::BUS_RIDE_WEIGHT } else { 1.0 }).collect()
+    } else {
+        vec![]
+    };
     let mut edges: Vec<(u32, u32, f32, u32)> = vec![];
     for (r, &st) in rn_station.iter().enumerate() {
         let node = (s + r) as u32;
         let l = rn_line[r] as usize;
         if rn_next[r] != NONE {
             if !rn_wrap[r] && boards(r) {
-                edges.push((st, node, board_cost(net.line_headway_min[l][p.period], st_wait[st as usize], change_f_of(&st_bld, st as usize), p), NONE));
+                edges.push((st, node, board_cost(headway(l), st_wait[st as usize], change_f_of(&st_bld, st as usize), p), NONE));
             }
-            edges.push((node, rn_next[r], rn_ride[r], node));
+            edges.push((node, rn_next[r], rn_ride[r] * rn_busw.get(r).copied().unwrap_or(1.0), node));
         }
         if alights(r) {
             edges.push((node, st, 0.0, NONE));
@@ -356,24 +369,38 @@ pub fn build_graph(net: &Network, p: &Params) -> Graph {
     // position
     // T-4079: a bus stop's walks reach less far
     let cut2 = |a: usize, b: usize| net.walk_reach_m(a, b, p.xfer_walk_m).powi(2);
-    let d2 = |a: usize, b: usize| (net.st_x[b] - net.st_x[a]).powi(2) + (net.st_y[b] - net.st_y[a]).powi(2);
+    // T-4094: a walk with a merged group of bus stops at either end is measured between the real stops
+    let bw = net.bus_walks.as_deref();
+    let merged = |a: usize| bw.is_some_and(|w| w.merged(a));
+    let d2 = |a: usize, b: usize| match bw.filter(|_| merged(a) || merged(b)) {
+        Some(w) => w.between(a as u32, b as u32).map_or(f32::INFINITY, |d| d * d),
+        None => (net.st_x[b] - net.st_x[a]).powi(2) + (net.st_y[b] - net.st_y[a]).powi(2),
+    };
     let mut near: Vec<Vec<u32>> = vec![vec![]; s];
+    // T-4048: two stations the player separated are no walk apart
+    let apart = |a: usize, b: u32| !net.st_apart.is_empty() && net.st_apart.binary_search(&[(a as u32).min(b), (a as u32).max(b)]).is_ok();
     if p.xfer_walk_m > 0.0 && s > 1 {
         let grid = StationGrid::new(net, p.xfer_walk_m, p.xfer_walk_m);
         for a in 0..s {
             grid.near(net.st_x[a], net.st_y[a], |b| {
-                if b as usize != a && d2(a, b as usize) <= cut2(a, b as usize) {
+                if b as usize != a && !merged(a) && !merged(b as usize) && d2(a, b as usize) <= cut2(a, b as usize) && !apart(a, b) {
                     near[a].push(b);
                 }
             });
+        }
+        for (a, b) in bw.into_iter().flat_map(|w| w.pairs()) {
+            if d2(a as usize, b as usize) <= cut2(a as usize, b as usize) && !apart(a as usize, b) {
+                near[a as usize].push(b);
+            }
         }
     }
     if net.st_group.len() == s {
         for members in complex_members(&net.st_group) {
             for &a in &members {
                 for &b in &members {
-                    // within the walk limit the edge is there already
-                    if a != b && (p.xfer_walk_m <= 0.0 || d2(a as usize, b as usize) > cut2(a as usize, b as usize)) {
+                    // any two of a complex walk once: the walk limit's edge where it gave one, else this one (T-4048:
+                    // a separated pair that a passage, a building or a third station joins again has none from it)
+                    if a != b && !near[a as usize].contains(&b) {
                         near[a as usize].push(b);
                     }
                 }
@@ -398,7 +425,7 @@ pub fn build_graph(net: &Network, p: &Params) -> Graph {
         }
         let (x, y) = (net.st_x[st as usize] + rn_dx[r], net.st_y[st as usize] + rn_dy[r]);
         for &b in &near[st as usize] {
-            let d = ((net.st_x[b as usize] - x).powi(2) + (net.st_y[b as usize] - y).powi(2)).sqrt();
+            let d = if merged(st as usize) || merged(b as usize) { d2(st as usize, b as usize).sqrt() } else { ((net.st_x[b as usize] - x).powi(2) + (net.st_y[b as usize] - y).powi(2)).sqrt() };
             edges.push(((s + r) as u32, b, walk_min(st, b, d) * p.w_xfer, NONE));
         }
     }
@@ -417,7 +444,7 @@ pub fn build_graph(net: &Network, p: &Params) -> Graph {
     for i in 0..n { rev_off[i + 1] += rev_off[i]; }
     // a share that rounds to 0 is no service at that stop (T-842)
     let rn_tph: Vec<f32> = rn_line.iter().enumerate().map(|(r, &l)| {
-        let h = net.line_headway_min[l as usize][p.period];
+        let h = headway(l as usize);
         if h > 0.0 && h.is_finite() && phi(r) > 0.0 && boards(r) { 60.0 / h } else { 0.0 }
     }).collect();
     let rn_even = even_classes(net, s, &rn_station, &rn_line, &rn_next, &rn_ride, &rn_dx, &rn_dy, &rn_wrap, &rn_tph);
@@ -436,6 +463,7 @@ pub fn build_graph(net: &Network, p: &Params) -> Graph {
         rn_in,
         rn_out,
         rn_left: rn_span.clone(),
+        rn_busw,
         rn_span,
         rn_dx,
         rn_dy,
@@ -487,7 +515,7 @@ pub fn set_crowding(g: &mut Graph, factor: &[f32]) {
         let seg = g.adj_seg[e];
         if seg != NONE {
             let r = seg as usize - g.n_st;
-            g.adj_cost[e] = g.rn_ride[r] * factor[r] + g.rn_fare[r];
+            g.adj_cost[e] = g.rn_ride[r] * factor[r] * g.rn_busw.get(r).copied().unwrap_or(1.0) + g.rn_fare[r];
         }
     }
 }
@@ -532,6 +560,9 @@ pub struct Skims {
     pub share: Vec<Shares>,
     /// Per searched destination, its inter-city starts' departures (`DestStrategy::entry_dep`).
     pub entry_dep: Vec<EntryDeps>,
+    /// Whether `entry` and `entry_dep` are filled (else empty per destination): only a market reads
+    /// them, and at night they were a third of Tokyo's table (T-3160, `with_skims`).
+    pub entries: bool,
 }
 
 /// A station as reached off one of the lines its own strategy boards (T-575): a rider never changes
@@ -540,10 +571,11 @@ pub struct Skims {
 /// the station again, its departures towards other stops (T-1268). Change node k is node `n + k`;
 /// a route node of the line that leaves the train there, or walks there, has it as its next node. Each holds its station and a bit per
 /// boarding edge of the station for the departures it accepts, `bits[off[k]..off[k + 1]]` (bit i
-/// of word w is the station's edge 64 w + i).
-#[derive(Clone, Default)]
+/// of word w is the station's edge 64 w + i). `off` is empty where every change node has one word (T-4179: a
+/// station with more than 64 edges is rare, and the offsets were a quarter of the skims tables' change nodes).
+#[derive(Clone, Default, PartialEq, Debug)]
 pub struct ChangeNodes {
-    pub st: Box<[u32]>,
+    pub st: Ix,
     pub off: Box<[u32]>,
     pub bits: Box<[u64]>,
 }
@@ -552,14 +584,80 @@ impl ChangeNodes {
     pub fn len(&self) -> usize {
         self.st.len()
     }
+    /// Change node `k`'s station.
+    #[inline(always)]
+    pub fn station(&self, k: usize) -> usize {
+        self.st.get(k)
+    }
+    /// Change node `k`'s words of accepted departures.
+    #[inline(always)]
+    pub fn words(&self, k: usize) -> &[u64] {
+        if self.off.is_empty() { std::slice::from_ref(&self.bits[k]) } else { &self.bits[self.off[k] as usize..self.off[k + 1] as usize] }
+    }
+    pub fn bytes(&self) -> usize {
+        self.st.bytes() + 4 * self.off.len() + 8 * self.bits.len()
+    }
     /// Departures an hour change node `k` accepts at route node `r`.
     pub fn tph(&self, g: &Graph, k: usize, r: usize) -> f32 {
-        let st = self.st[k] as usize;
+        let st = self.station(k);
         let e0 = g.adj_off[st] as usize;
         match (e0..g.adj_off[st + 1] as usize).position(|e| g.adj_to[e] as usize == g.n_st + r) {
-            Some(i) if self.bits[self.off[k] as usize + i / 64] >> (i % 64) & 1 == 1 => g.rn_tph[r],
+            Some(i) if self.words(k)[i / 64] >> (i % 64) & 1 == 1 => g.rn_tph[r],
             _ => 0.0,
         }
+    }
+}
+
+/// T-4179: ascending or plain lists of station, node or offset numbers, as u16 where every value fits (most
+/// networks), else u32: the skims tables' change nodes, shares and inter-city starts hold them.
+#[derive(Clone, PartialEq, Debug)]
+pub enum Ix {
+    Short(Box<[u16]>),
+    Long(Box<[u32]>),
+}
+
+impl Default for Ix {
+    fn default() -> Self {
+        Ix::Short(Box::new([]))
+    }
+}
+
+impl Ix {
+    pub fn of(v: impl ExactSizeIterator<Item = u32> + Clone) -> Ix {
+        if v.clone().all(|x| x < u16::MAX as u32) { Ix::Short(v.map(|x| x as u16).collect()) } else { Ix::Long(v.collect()) }
+    }
+    #[inline(always)]
+    pub fn get(&self, i: usize) -> usize {
+        match self {
+            Ix::Short(v) => v[i] as usize,
+            Ix::Long(v) => v[i] as usize,
+        }
+    }
+    pub fn len(&self) -> usize {
+        match self {
+            Ix::Short(v) => v.len(),
+            Ix::Long(v) => v.len(),
+        }
+    }
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+    pub fn bytes(&self) -> usize {
+        match self {
+            Ix::Short(v) => 2 * v.len(),
+            Ix::Long(v) => 4 * v.len(),
+        }
+    }
+    /// Where `x` is in an ascending list.
+    #[inline(always)]
+    pub fn find(&self, x: usize) -> Option<usize> {
+        match self {
+            Ix::Short(v) => if x < u16::MAX as usize { v.binary_search(&(x as u16)).ok() } else { None },
+            Ix::Long(v) => v.binary_search(&(x as u32)).ok(),
+        }
+    }
+    pub fn iter(&self) -> impl Iterator<Item = usize> + '_ {
+        (0..self.len()).map(|i| self.get(i))
     }
 }
 
@@ -611,10 +709,11 @@ pub(super) fn accepted(bits: &[u64], g: &Graph, r: usize) -> f32 {
 
 impl Skims {
     pub fn empty(g: &Graph) -> Skims {
-        Skims { s: g.n_st, n: g.n, r: vec![f32::INFINITY; g.n_st * g.n_st], walk: vec![u16::MAX; g.n_st * g.n_st], walk_max: vec![0; g.n_st], slot: vec![NONE; g.n_st], next: vec![], board: vec![], order: vec![], change: vec![], entry: vec![], start: vec![], share: vec![], entry_dep: vec![] }
+        Skims { s: g.n_st, n: g.n, r: vec![f32::INFINITY; g.n_st * g.n_st], walk: vec![u16::MAX; g.n_st * g.n_st], walk_max: vec![0; g.n_st], slot: vec![NONE; g.n_st], next: vec![], board: vec![], order: vec![], change: vec![], entry: vec![], start: vec![], share: vec![], entry_dep: vec![], entries: true }
     }
     /// `r` with the first boarding at the planned wait (T-1430), as the inter-city trips cost it.
     pub fn entry_r(&self) -> std::borrow::Cow<'_, [f32]> {
+        debug_assert!(self.entries, "a table without inter-city starts");
         if self.entry.iter().all(|e| e.is_empty()) {
             return std::borrow::Cow::Borrowed(&self.r);
         }
@@ -688,10 +787,10 @@ pub fn skims_extend(sk: &mut Skims, g: &Graph, p: &Params, want: &[bool]) {
         sk.board.push(d.board);
         sk.order.push(d.order);
         sk.change.push(d.change);
-        sk.entry.push(d.entry);
+        sk.entry.push(if sk.entries { d.entry } else { Box::default() });
         sk.start.push(d.start);
-        sk.share.push(d.share);
-        sk.entry_dep.push(d.entry_dep);
+        sk.share.push(d.share.without_waits());
+        sk.entry_dep.push(if sk.entries { d.entry_dep } else { EntryDeps::default() });
     }
 }
 
@@ -712,12 +811,12 @@ fn start_platform_min(g: &Graph, board: &[u64], share: &Shares, b: usize, p: &Pa
         return 0.0;
     }
     let s = g.n_st;
-    let at = share.find(b);
+    let at = share.first(b);
     let (mut f, mut w, mut j) = (0f32, 0f32, 0);
     for e in g.adj_off[b] as usize..g.adj_off[b + 1] as usize {
         let r = g.adj_to[e] as usize - s;
         if accepted(board, g, r) != 0.0 {
-            let a = at.map_or(1.0, |i| share.val[i + 1 + j]);
+            let a = at.map_or(1.0, |i| share.val[i + j]);
             j += 1;
             f += a;
             w += a * g.rn_dx[r].hypot(g.rn_dy[r]);
@@ -778,7 +877,7 @@ pub(super) fn walk_column_in<I: Id>(g: &Graph, p: &Params, st: Strategy, dst: us
             }
             let r = id - s;
             let here = g.rn_station[r] as usize;
-            let to = if nx < s { nx } else { st.change.st[nx - n] as usize };
+            let to = if nx < s { nx } else { st.change.station(nx - n) };
             let walk = if to != here {
                 (g.adj_off[id] as usize..g.adj_off[id + 1] as usize).find(|&e| g.adj_to[e] as usize == to).map_or(0.0, |e| g.adj_cost[e] * to_min)
             } else {
@@ -1092,22 +1191,27 @@ pub struct DestStrategy {
 }
 
 /// T-4041: per station, the departures a trip starting there boards at the planned waits, (route
-/// node, share), each station's from its first in `dep` to the next station's; stations ascending.
+/// node, share) in `rn` and `share`, station `st[i]`'s from `off[i]` to the next station's; stations ascending.
 #[derive(Clone, Default, PartialEq, Debug)]
 pub struct EntryDeps {
-    pub at: Box<[(u32, u32)]>,
-    pub dep: Box<[(u32, f32)]>,
+    pub st: Ix,
+    pub off: Ix,
+    pub rn: Ix,
+    pub share: Box<[f32]>,
 }
 
 impl EntryDeps {
-    pub fn bytes(&self) -> usize {
-        8 * self.at.len() + 8 * self.dep.len()
+    pub(super) fn of_lists(at: &[(u32, u32)], dep: &[(u32, f32)]) -> EntryDeps {
+        EntryDeps { st: Ix::of(at.iter().map(|x| x.0)), off: Ix::of(at.iter().map(|x| x.1)), rn: Ix::of(dep.iter().map(|x| x.0)), share: dep.iter().map(|x| x.1).collect() }
     }
-    /// Station `v`'s, or None where a trip starting there boards as the plain strategy does.
-    pub fn of(&self, v: usize) -> Option<&[(u32, f32)]> {
-        let i = self.at.binary_search_by_key(&(v as u32), |x| x.0).ok()?;
-        let end = self.at.get(i + 1).map_or(self.dep.len(), |x| x.1 as usize);
-        Some(&self.dep[self.at[i].1 as usize..end])
+    pub fn bytes(&self) -> usize {
+        self.st.bytes() + self.off.bytes() + self.rn.bytes() + 4 * self.share.len()
+    }
+    /// Station `v`'s, (route node, share), or None where a trip starting there boards as the plain strategy does.
+    pub fn of(&self, v: usize) -> Option<impl Iterator<Item = (usize, f32)> + '_> {
+        let i = self.st.find(v)?;
+        let end = if i + 1 < self.off.len() { self.off.get(i + 1) } else { self.share.len() };
+        Some((self.off.get(i)..end).map(|k| (self.rn.get(k), self.share[k])))
     }
 }
 
@@ -1160,7 +1264,7 @@ impl NodeIds {
 
 impl DestStrategy {
     pub fn bytes(&self) -> usize {
-        self.next.bytes() + self.order.bytes() + 8 * self.board.len() + 4 * (self.change.st.len() + self.change.off.len()) + 8 * self.change.bits.len() + 8 * self.entry.len() + 8 * self.start.len() + self.share.bytes() + self.entry_dep.bytes()
+        self.next.bytes() + self.order.bytes() + 8 * self.board.len() + self.change.bytes() + 8 * self.entry.len() + 8 * self.start.len() + self.share.bytes() + self.entry_dep.bytes()
     }
     pub fn view(&self) -> Strategy<'_> {
         Strategy { next: &self.next, board: &self.board, order: &self.order, change: &self.change, start: &self.start, share: &self.share, entry_dep: &self.entry_dep }
@@ -1310,7 +1414,7 @@ impl<'a> DestSearch<'a> {
         let ids = n + q.cn.len();
         let start = q.start_walks(dst).into_boxed_slice();
         q.entry_costs(dst);
-        let entry_dep = EntryDeps { at: q.entry_at.as_slice().into(), dep: q.entry_dep.as_slice().into() };
+        let entry_dep = EntryDeps::of_lists(&q.entry_at, &q.entry_dep);
         let mut d = DestStrategy { next: NodeIds::of(&q.next, ids), board: std::mem::take(&mut q.board), order: NodeIds::of(&q.order, ids), change: q.change_nodes(), entry: Box::new([]), start, share: std::mem::take(&mut q.share), entry_dep };
         if let Some(mut put) = put {
             let curve = &q.g.fare_curve;
@@ -1561,6 +1665,8 @@ pub(super) struct Search<'a> {
     /// After `entry_costs`, `EntryDeps`' two lists.
     pub(super) entry_at: Vec<(u32, u32)>,
     pub(super) entry_dep: Vec<(u32, f32)>,
+    /// The stations `entry_costs` goes through: a line there is slower than 15 minutes or left behind.
+    pub(super) entry_st: Vec<u32>,
     /// Each incoming edge's cost (`Graph::rev_edge`'s), read in edge order.
     pub(super) rev_cost: Vec<f32>,
     /// Per route node, what settling it reads, in one place (T-1647).
@@ -1747,6 +1853,16 @@ impl Search<'_> {
             r0 = r1;
         }
         let rev_cost: Vec<f32> = g.rev_edge.iter().map(|&e| g.adj_cost[e as usize]).collect();
+        // the stations where a planned pool can differ from the plain one (`entry_costs`)
+        let entry_st: Vec<u32> = (0..s as u32)
+            .filter(|&v| {
+                let v = v as usize;
+                (g.adj_off[v] as usize..g.adj_off[v + 1] as usize).any(|e| {
+                    let r = g.adj_to[e] as usize - s;
+                    g.rn_tph[r] > 0.0 && (g.rn_span[r] != 0.0 || !same_spread(g.rn_tph[r], g.st_wait[v]))
+                })
+            })
+            .collect();
         let boards = |r: usize| edge_ix[r] != NONE && g.rn_tph[r] > 0.0;
         let rn = (0..nr)
             .map(|r| {
@@ -1844,6 +1960,7 @@ impl Search<'_> {
             share: Shares::default(),
             entry_at: vec![],
             entry_dep: vec![],
+            entry_st,
             late: vec![],
             late_out: vec![],
             mark: vec![],
@@ -1872,32 +1989,61 @@ impl Search<'_> {
         self.entry.resize(s, f32::INFINITY);
         self.entry_at.clear();
         self.entry_dep.clear();
-        for v in 0..s {
+        #[cfg(test)]
+        {
+            let mut skipped = vec![true; s];
+            for &v in &self.entry_st {
+                skipped[v as usize] = false;
+            }
+            for v in 0..s {
+                if skipped[v] && v != dst && self.dist[v].is_finite() {
+                    self.check_not_kept(v);
+                }
+            }
+        }
+        for i in 0..self.entry_st.len() {
+            let v = self.entry_st[i] as usize;
             if v == dst || !self.dist[v].is_finite() {
                 continue;
             }
             self.cand.clear();
+            // where every line's planned spread is its plain one and none is left behind, the
+            // planned pool is the plain pool (the station's own cost), never kept
+            let mut same_all = true;
             for e in g.adj_off[v] as usize..g.adj_off[v + 1] as usize {
                 let r = g.adj_to[e] as usize - s;
                 if g.rn_tph[r] > 0.0 && self.offer[r].is_finite() {
                     self.cand.push((self.offer[r] - g.rn_span[r], r as u32));
+                    same_all &= g.rn_span[r] == 0.0 && same_spread(g.rn_tph[r], g.st_wait[v]);
                 }
+            }
+            #[cfg(test)]
+            if same_all { self.check_not_kept(v); }
+            if same_all {
+                continue;
             }
             self.cand.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
             // T-4041: every line that can be first, at the planned waits
             self.pl.clear();
             self.pk.clear();
             let mut cut = f32::INFINITY;
+            let mut same = true;
             for &(d, r) in &self.cand {
                 if !(d < cut) {
                     break;
                 }
                 let f = g.rn_tph[r as usize];
+                same &= g.rn_span[r as usize] == 0.0 && same_spread(f, g.st_wait[v]);
                 cut = cut.min(d + wait_spread(f, g.st_wait[v], true));
                 self.pl.push((d, f));
                 self.pk.push(r);
             }
             if self.pl.is_empty() {
+                continue;
+            }
+            #[cfg(test)]
+            if same { self.check_not_kept(v); }
+            if same {
                 continue;
             }
             self.sh.clear();
@@ -1909,7 +2055,7 @@ impl Search<'_> {
                 continue;
             }
             let r0 = self.cand[0].1 as usize;
-            let plain_one = self.pl.len() == 1 && self.board[r0 >> 6] >> (r0 & 63) & 1 == 1 && self.share.find(v).is_none()
+            let plain_one = self.pl.len() == 1 && self.board[r0 >> 6] >> (r0 & 63) & 1 == 1 && self.share.first(v).is_none()
                 && (g.adj_off[v] as usize..g.adj_off[v + 1] as usize).filter(|&e| { let r = g.adj_to[e] as usize - s; self.board[r >> 6] >> (r & 63) & 1 == 1 }).count() == 1;
             if !plain_one {
                 self.entry_at.push((v as u32, self.entry_dep.len() as u32));
@@ -1920,6 +2066,40 @@ impl Search<'_> {
                 }
             }
         }
+    }
+
+    /// Test only: the entry of a station skipped for having the same planned and plain pool is not kept.
+    #[cfg(test)]
+    fn check_not_kept(&mut self, v: usize) {
+        let (g, s) = (self.g, self.s);
+        let (pl, pk, sh) = (self.pl.clone(), self.pk.clone(), self.sh.clone());
+        self.cand.clear();
+        for e in g.adj_off[v] as usize..g.adj_off[v + 1] as usize {
+            let r = g.adj_to[e] as usize - s;
+            if g.rn_tph[r] > 0.0 && self.offer[r].is_finite() {
+                self.cand.push((self.offer[r] - g.rn_span[r], r as u32));
+            }
+        }
+        self.cand.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        self.pl.clear();
+        self.pk.clear();
+        let mut cut = f32::INFINITY;
+        for &(d, r) in &self.cand {
+            if !(d < cut) {
+                break;
+            }
+            let f = g.rn_tph[r as usize];
+            cut = cut.min(d + wait_spread(f, g.st_wait[v], true));
+            self.pl.push((d, f));
+            self.pk.push(r);
+        }
+        if !self.pl.is_empty() {
+            self.sh.clear();
+            self.sh.resize(self.pl.len(), 1.0);
+            let e = self.pool_lines(v, true, false).0;
+            assert!(!(e < self.dist[v] - 1e-4), "entry kept at station {v}: {e} against {}", self.dist[v]);
+        }
+        (self.pl, self.pk, self.sh) = (pl, pk, sh);
     }
 
     /// T-3718: after `run`, the stations whose trips towards `dst` do better to walk first to a
@@ -2951,12 +3131,19 @@ impl Search<'_> {
 
     /// This destination's change nodes, settled or not (an unsettled one is nobody's next node).
     pub(super) fn change_nodes(&self) -> ChangeNodes {
+        let one = self.cn.iter().enumerate().all(|(k, c)| c.bits as usize == k) && self.cn_bits.len() == self.cn.len();
         ChangeNodes {
-            st: self.cn.iter().map(|c| c.st).collect(),
-            off: self.cn.iter().map(|c| c.bits).chain([self.cn_bits.len() as u32]).collect(),
+            st: Ix::of(self.cn.iter().map(|c| c.st)),
+            off: if one { Box::new([]) } else { self.cn.iter().map(|c| c.bits).chain([self.cn_bits.len() as u32]).collect() },
             bits: self.cn_bits.as_slice().into(),
         }
     }
+}
+
+/// A line's planned spread is its plain one (a headway of 15 minutes or less).
+#[inline(always)]
+fn same_spread(f: f32, wait_f: f32) -> bool {
+    wait_spread(f, wait_f, true) == wait_spread(f, wait_f, false)
 }
 
 /// T-4041: how far a wait for a line with `f` departures an hour spreads, perceived minutes: its
@@ -3190,19 +3377,45 @@ fn pool_two(lines: &[(f32, f32)], wait_f: f32, change_f: f32, planned: bool, p: 
 /// more (stations; change nodes from `Graph::n`): each node's first value in `val`, by node,
 /// ascending. There the real expected wait (minutes), then each accepted departure's share in edge
 /// order. A node accepting one departure is not listed: its share is 1, its wait half its headway.
+/// T-4179: the nodes in `node`, each's first share at `off` in `val` and its wait in `wait`. A skims table
+/// keeps no waits (`without_waits`, a ninth of the table on the real New York save): only a search's own
+/// readers (`walk_column`) and the trip explorer (`trip::routes`, which searches its destination again) read them.
 #[derive(Clone, Default, PartialEq, Debug)]
 pub struct Shares {
-    pub at: Box<[(u32, u32)]>,
+    pub node: Ix,
+    pub off: Ix,
     pub val: Box<[f32]>,
+    pub wait: Box<[f32]>,
 }
 
 impl Shares {
+    /// Where node `v`'s first share is in `val`, if it has shares.
     #[inline]
-    pub fn find(&self, v: usize) -> Option<usize> {
-        self.at.binary_search_by_key(&(v as u32), |x| x.0).ok().map(|i| self.at[i].1 as usize)
+    pub fn first(&self, v: usize) -> Option<usize> {
+        self.node.find(v).map(|i| self.off.get(i))
     }
     pub fn bytes(&self) -> usize {
-        8 * self.at.len() + 4 * self.val.len()
+        self.node.bytes() + self.off.bytes() + 4 * (self.val.len() + self.wait.len())
+    }
+    pub fn is_empty(&self) -> bool {
+        self.node.is_empty()
+    }
+    pub fn without_waits(mut self) -> Shares {
+        self.wait = Box::new([]);
+        self
+    }
+    /// From the entries as a search notes them (`SharesBuild`): node, then its wait and shares from that offset.
+    fn of(at: &[(u32, u32)], inline: &[f32]) -> Shares {
+        let mut val = Vec::with_capacity(inline.len() - at.len());
+        let mut off = Vec::with_capacity(at.len());
+        let mut wait = Vec::with_capacity(at.len());
+        for (k, &(_, i)) in at.iter().enumerate() {
+            let end = at.get(k + 1).map_or(inline.len(), |x| x.1 as usize);
+            wait.push(inline[i as usize]);
+            off.push(val.len() as u32);
+            val.extend_from_slice(&inline[i as usize + 1..end]);
+        }
+        Shares { node: Ix::of(at.iter().map(|x| x.0)), off: Ix::of(off.into_iter()), val: val.into(), wait: wait.into() }
     }
     /// The real expected wait at node `v`, its accepted departures `dep` (`departures`).
     #[inline]
@@ -3210,7 +3423,7 @@ impl Shares {
         match dep {
             [] => f32::INFINITY,
             [(e, _)] => 30.0 / g.rn_tph[g.adj_to[*e as usize] as usize - g.n_st],
-            _ => self.find(v).map_or_else(|| 30.0 / dep.iter().map(|&(e, _)| g.rn_tph[g.adj_to[e as usize] as usize - g.n_st]).sum::<f32>(), |i| self.val[i]),
+            _ => self.node.find(v).map_or_else(|| 30.0 / dep.iter().map(|&(e, _)| g.rn_tph[g.adj_to[e as usize] as usize - g.n_st]).sum::<f32>(), |i| self.wait[i]),
         }
     }
 }
@@ -3236,7 +3449,7 @@ impl SharesBuild {
     }
     pub(super) fn finish(&mut self) -> Shares {
         if self.at.windows(2).all(|x| x[0].0 < x[1].0) {
-            return Shares { at: self.at.as_slice().into(), val: self.val.as_slice().into() };
+            return Shares::of(&self.at, &self.val);
         }
         // each entry's values run to the next entry's, in push order; a node noted again (its late
         // lines, `Search::late_fix`) keeps its last
@@ -3258,7 +3471,7 @@ impl SharesBuild {
             out.push((v as u32, val.len() as u32));
             val.extend_from_slice(&self.val[i..end]);
         }
-        Shares { at: out.into(), val: val.into() }
+        Shares::of(&out, &val)
     }
 }
 
@@ -3366,14 +3579,53 @@ impl SkimKey {
     }
 }
 
-/// Skims tables a thread keeps (`with_skims`). Each holds stations² route costs plus about 4
-/// bytes a node per searched destination (u16 ids): on the real New York save 18 MB for New
-/// York's table (T-398).
+/// Skims tables a thread keeps (`with_skims`). Each holds stations² route costs plus about 11
+/// bytes a node per searched destination (u16 ids, change nodes, shares): on the real New York
+/// save 48 MB for New York's table (T-398, T-4179).
 pub(super) const SKIM_TABLES: usize = 2;
 
+/// A thread's skims (`with_skims`): `kept`, the graphs solved most recently, newest last (T-119);
+/// `spare`, the last table searched for one call alone, for the next caller if it brings the same
+/// graph (a zone's everyday right after its commutes), dropped by any other caller before it
+/// searches, so it never sits beside a new table (T-4123).
+struct SkimCache {
+    kept: Vec<(SkimKey, Skims)>,
+    spare: Option<(SkimKey, Skims)>,
+}
+
 thread_local! {
-    /// Skims of the graphs a worker solved most recently, newest last (T-119).
-    static SKIM_CACHE: std::cell::RefCell<Vec<(SkimKey, Skims)>> = const { std::cell::RefCell::new(Vec::new()) };
+    static SKIM_CACHE: std::cell::RefCell<SkimCache> = const { std::cell::RefCell::new(SkimCache { kept: Vec::new(), spare: None }) };
+    static MARKETS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// One live market (`IntercityApi`) on this thread, while held. A table `with_skims` makes with none
+/// live leaves out the inter-city starts (`Skims::entries`), which only a market reads.
+pub struct MarketLive(());
+
+impl MarketLive {
+    pub fn hold() -> MarketLive {
+        MARKETS.with(|m| m.set(m.get() + 1));
+        MarketLive(())
+    }
+}
+
+impl Drop for MarketLive {
+    fn drop(&mut self) {
+        MARKETS.with(|m| m.set(m.get() - 1));
+    }
+}
+
+/// Whether the cached table `sk` of a graph serves this thread's callers: it has the inter-city
+/// starts, or no market is live to read them.
+fn serves(sk: &Skims) -> bool {
+    sk.entries || MARKETS.with(|m| m.get()) == 0
+}
+
+/// A new table for `with_skims`, with the inter-city starts only while a market is live.
+fn cache_table(g: &Graph) -> Skims {
+    let mut sk = Skims::empty(g);
+    sk.entries = MARKETS.with(|m| m.get()) > 0;
+    sk
 }
 
 /// Run `f` on the skims of `g` towards the stations in `want`, searching only what no earlier
@@ -3384,30 +3636,38 @@ thread_local! {
 /// are, so a period can bring a graph per city: `SKIM_TABLES` are kept, and which go is chosen by
 /// what they cost to search again, so the order the populations come in does not decide (T-405).
 pub fn with_skims<R>(g: &Graph, p: &Params, want: &[bool], f: impl FnOnce(&Skims) -> R) -> R {
-    SKIM_CACHE.with(|c| {
-        let mut c = c.borrow_mut();
-        match c.iter().position(|(k, _)| k.same(g, p)) {
+    SKIM_CACHE.with(|cell| {
+        let mut c = cell.borrow_mut();
+        // a table without the inter-city starts goes once a market is live
+        c.kept.retain(|(_, sk)| serves(sk));
+        let spare = c.spare.take().filter(|(k, sk)| k.same(g, p) && serves(sk));
+        match c.kept.iter().position(|(k, _)| k.same(g, p)) {
             Some(i) => {
-                let e = c.remove(i);
-                c.push(e);
+                let e = c.kept.remove(i);
+                c.kept.push(e);
             }
             None => {
-                if c.len() >= SKIM_TABLES {
+                if c.kept.len() >= SKIM_TABLES {
                     // the table cheapest to search again (fewest destinations, the oldest of
                     // equals) gives way, and only to one that will cost at least as much: a
-                    // cheaper one is searched for this call alone
+                    // cheaper one is searched for this call alone (and kept as the spare)
                     let todo = (0..g.n_st).filter(|&d| want.get(d).copied().unwrap_or(false)).count();
-                    let (i, kept) = c.iter().enumerate().map(|(i, e)| (i, e.1.next.len())).min_by_key(|e| e.1).unwrap();
+                    let (i, kept) = c.kept.iter().enumerate().map(|(i, e)| (i, e.1.next.len())).min_by_key(|e| e.1).unwrap();
                     if todo < kept {
                         drop(c);
-                        return f(&skims_for(g, p, want));
+                        let (k, mut sk) = spare.unwrap_or_else(|| (SkimKey::of(g, p), cache_table(g)));
+                        skims_extend(&mut sk, g, p, want);
+                        let r = f(&sk);
+                        cell.borrow_mut().spare = Some((k, sk));
+                        return r;
                     }
-                    c.remove(i);
+                    c.kept.remove(i);
                 }
-                c.push((SkimKey::of(g, p), Skims::empty(g)));
+                let e = spare.unwrap_or_else(|| (SkimKey::of(g, p), cache_table(g)));
+                c.kept.push(e);
             }
         }
-        let sk = &mut c.last_mut().unwrap().1;
+        let sk = &mut c.kept.last_mut().unwrap().1;
         skims_extend(sk, g, p, want);
         f(sk)
     })
@@ -3415,12 +3675,16 @@ pub fn with_skims<R>(g: &Graph, p: &Params, want: &[bool], f: impl FnOnce(&Skims
 
 /// Whether this thread holds skims of `g` (`with_skims`).
 pub fn skims_cached(g: &Graph, p: &Params) -> bool {
-    SKIM_CACHE.with(|c| c.borrow().iter().any(|(k, _)| k.same(g, p)))
+    SKIM_CACHE.with(|c| c.borrow().kept.iter().any(|(k, sk)| k.same(g, p) && serves(sk)))
 }
 
 /// Forget the cached skims (a worker calls this when it has finished a period's stage, so the
 /// tables do not sit in memory while it waits).
 pub fn clear_skim_cache() {
-    SKIM_CACHE.with(|c| c.borrow_mut().clear());
+    SKIM_CACHE.with(|c| {
+        let mut c = c.borrow_mut();
+        c.kept.clear();
+        c.spare = None;
+    });
 }
 

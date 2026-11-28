@@ -7,7 +7,8 @@ import { PROFIT_STOPS, rgb, SPEED_STOPS } from "../game/palette";
 import { PSI_PER_UNIT } from "./geo";
 import { BAND_M_RANGE, BAND_RANGE, BAND_SHARE } from "./lineBands";
 import { PROJECT_GLSL } from "./gl";
-import { LEVEL_FADE, LEVEL_SHOWN_GLSL } from "./visibility";
+import { F_HOLE } from "./strokeSlots";
+import { LEVEL_SHOWN_GLSL, MODE_BIT } from "./visibility";
 import { LEVEL_OF_GLSL } from "./levelCode";
 import { LEVEL_MAX } from "../game/types";
 import { TURNBACK_M } from "./terminalBays";
@@ -109,7 +110,10 @@ uniform int u_sel_n;         // T-1812: more lines drawn selected, a selected gr
 uniform int u_sel_set[${SEL_SET_MAX}];
 uniform int u_sel_edge;
 uniform ivec2 u_hot;         // the hovered line and bare track edge, -1 none (T-730)
-uniform ivec2 u_hide;        // T-2763: two edges just removed, not drawn before the state without them lands, -2 none
+uniform highp sampler2D u_ahead_lines; // T-4145: per line id (LINES_W wide), 1: drawn ahead of the network (map/lineAhead.ts), its network strokes not
+uniform highp sampler2D u_ahead_edges; // per edge id (TEX_W wide), 1: neither track nor lines on it drawn from the network
+uniform ivec2 u_ahead_n;     // how many line and edge ids those cover, 0 none
+uniform int u_ahead;         // T-4114: 1 for the passes drawing the strokes ahead
 uniform int u_only_sel;
 uniform int u_bp_part;       // T-695: 0 every stroke, 1 all but blueprint, 2 blueprint only
 uniform vec4 u_lanes;        // T-658: 4 m in px, how far the tracks have parted (0-1), how far the
@@ -151,6 +155,7 @@ uniform int u_band_traffic;  // 1: the Traffic view's bands, each its riders' wi
 uniform float u_band_gap;    // T-2126: px of casing between bands side by side
 uniform float u_band_m;     // T-2132: px a metre of ground is drawn, for a band's metres to its ribbon's middle
 uniform int u_level_hide;   // T-3420: the levels not drawn, a bit each from level -5; a line not drawn has its colour's alpha 0
+uniform int u_mode_hide;    // T-4400: the kinds of track not drawn (visibility.ts MODE_BIT)
 in vec4 a_seg;
 in uint a_colour;
 in uint a_edge;
@@ -182,6 +187,8 @@ void main() {
   v_inner = vec4(0.0);
   v_aa = 0.0;
   int flags = int(a_flags + 0.5);
+  // T-4262: a slot of a network's set no segment holds (strokeSlots.ts F_HOLE)
+  if ((flags & ${F_HOLE}) != 0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   bool hsr = (flags & 256) != 0;
   bool tram = (flags & 4096) != 0;
   // T-3378: a busway, drawn as tram track (its flag is set too) in a road's grey with a dashed white centre line
@@ -194,18 +201,23 @@ void main() {
   v_wire_dash = 0.0;
   v_road = 0.0;
   v_dash = u_full_pass == 1 ? u_full_dash : 0.0;
-  if (int(a_edge) == u_hide.x || int(a_edge) == u_hide.y) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   // T-3420: a line the player hid, and track and lines on a hidden level, a ramp fading toward it
   if (u_kind == 1 && texelFetch(u_line_colours, ivec2(int(a_colour) % ${LINES_W}, int(a_colour) / ${LINES_W}), 0).a < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if (u_ahead == 0 && u_kind != 2 && int(a_edge) < u_ahead_n.y && texelFetch(u_ahead_edges, ivec2(int(a_edge) % ${TEX_W}, int(a_edge) / ${TEX_W}), 0).r > 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if (u_kind == 1 && u_ahead == 0 && int(a_colour) < u_ahead_n.x && texelFetch(u_ahead_lines, ivec2(int(a_colour) % ${LINES_W}, int(a_colour) / ${LINES_W}), 0).r > 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float shown0 = 1.0, shown1 = 1.0;
   if (u_level_hide != 0 && u_kind != 2) {
     float hq = floor(a_level / 256.0);
     shown0 = levelShown(${LEVEL_OF_GLSL("hq")});
     shown1 = levelShown(${LEVEL_OF_GLSL("(a_level - hq * 256.0)")});
+    if (shown0 <= 0.0 && shown1 <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   }
   bool sel = (u_kind == 1 && selectedLine(int(a_colour))) || (u_kind == 0 && int(a_edge) == u_sel_edge);
   bool blueprint = (flags & 1) != 0;
   bool placement = (flags & 32) != 0;
+  // T-4400: track of a kind the player hid (a busway is the buses'); what is being placed shows whatever its kind
+  if (u_kind == 0 && u_mode_hide != 0 && !placement
+    && (u_mode_hide & (busway ? ${MODE_BIT.bus} : tram ? ${MODE_BIT.tram} : hsr ? ${MODE_BIT.hsr} : ${MODE_BIT.train})) != 0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   // the ghost is drawn as blueprint track in three layers, outline then rails then middle (T-1054)
   bool ghost = u_ghost == 1 && placement;
   if (ghost ? u_ghost_layer < 0 : u_ghost_layer >= 0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
@@ -510,7 +522,7 @@ uniform float u_pixel;
 in vec3 a_st;
 in vec2 a_axis;          // half the platform along its track at its middle, local units
 in vec4 a_shape;         // the platform's middle from the node (xy), half the turn along it (z, not read), half its true width (w), local units
-in float a_sel;          // 1 drawn selected, -1 not drawn (on a hidden level, T-3420)
+in float a_sel;          // 1 drawn selected, -1 not drawn (hidden, T-3420)
 in vec4 a_crowd;         // riders waiting (T-219): how full the platform's + and - side is (0-1),
                          // and whether that side is full (zw)
 in vec2 a_dcrowd;        // zoomed out (T-228): the station's fullest platform side, 0-1, and 1 if
@@ -549,8 +561,8 @@ vec2 centreAt(vec2 q[${PLATFORM_POINTS}], float t) {
 void main() {
   v_hot = 0.0;
   for (int k = 0; k < ${HOT_STATIONS}; k++) if (k < u_hot_n && u_hot_st[k] == gl_InstanceID) v_hot = 1.0;
-  // T-3420, T-3560: a station on a switched-off level (a_sel -1) is drawn faint, without its crowd
-  float lvFade = a_sel < -0.5 ? ${LEVEL_FADE.toFixed(2)} : 1.0;
+  // T-3420: a hidden station (a_sel -1) is not drawn
+  if (a_sel < -0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   v_dot = 0.0;
   v_bulge = vec2(0.0);
   v_scr = vec4(1.0, 0.0, 0.0, 1.0);
@@ -558,12 +570,12 @@ void main() {
   int flags = int(a_st.z + 0.5);
   // 2: double track with passing tracks (T-2249)
   v_lane = (flags & 16) != 0 ? ((flags & ${ST_PASSING}) != 0 ? 2.0 : 1.0) : 0.0;
-  v_alpha = ((flags & 8) != 0 ? 0.3 : (flags & 2) != 0 ? 0.6 : 1.0) * lvFade; // 8: a blueprint switched off (T-333)
+  v_alpha = (flags & 8) != 0 ? 0.3 : (flags & 2) != 0 ? 0.6 : 1.0; // 8: a blueprint switched off (T-333)
   vec2 half_vp = u_viewport * 0.5;
   vec2 corner = vec2(float(gl_VertexID & 1) * 2.0 - 1.0, gl_VertexID < 2 ? -1.0 : 1.0);
   bool boxes = u_boxes > 0.5;
   bool sel = a_sel > 0.5;
-  bool noCrowd = !boxes || (flags & 2) != 0 || max(a_crowd.x, a_crowd.y) <= 0.0 || lvFade < 1.0;
+  bool noCrowd = !boxes || (flags & 2) != 0 || max(a_crowd.x, a_crowd.y) <= 0.0;
   bool noAnnex = u_room > 0 && (!boxes || (flags & ${ST_ROOM}) == 0);
   bool inBld = (flags & ${ST_BUILDING}) != 0;
   if ((u_no_bp == 1 && (flags & 2) != 0) || (u_pass == 1) != sel || (u_layer == 2 && noCrowd) || noAnnex || (u_bld == 1 && inBld) || (u_bld == 2 && !inBld)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
@@ -907,6 +919,8 @@ uniform highp sampler2D u_phases;  // RGBA32F: t, s, v, a
 uniform highp sampler2D u_meta;    // RGBA32F per profile: first phase, count, trip s, length m
 uniform highp sampler2D u_samples; // RG32F: run 0 of each line, x/y local units
 uniform highp sampler2D u_lines;   // RGBA32F per line: first sample, count, length m, step m
+uniform highp sampler2D u_bend_at; // R32F per sample: its bend points' first times 32 plus their count (T-4075, network.ts bendAt)
+uniform highp sampler2D u_bends;   // RG32F per bend point: its offset from the straight between its samples
 uniform int u_back_base;           // T-3250: lines in the table (0 none); row base + line is that line's return run on its own way back, where it has one
 in vec2 a_trip;              // profile, departure - epoch (s)
 in float a_end;              // drawn until - epoch (s): standing at the terminal for its next departure (T-206)
@@ -929,7 +943,18 @@ vec2 lineAt(vec4 L, float d) {
   int si = int(first + i0);
   vec2 p0 = texelFetch(u_samples, tc(si, ${TEX_W}), 0).xy;
   vec2 p1 = texelFetch(u_samples, tc(si + 1, ${TEX_W}), 0).xy;
-  return mix(p0, p1, f);
+  vec2 p = mix(p0, p1, f);
+  // T-4075: where the track bends between the two, through its bend points
+  int code = int(texelFetch(u_bend_at, tc(si, ${TEX_W}), 0).x + 0.5);
+  if (code > 0) {
+    int m = code & 31, start = code >> 5;
+    float u = f * float(m + 1);
+    int j = min(int(floor(u)), m);
+    vec2 a = j > 0 ? texelFetch(u_bends, tc(start + j - 1, ${TEX_W}), 0).xy : vec2(0.0);
+    vec2 b = j < m ? texelFetch(u_bends, tc(start + j, ${TEX_W}), 0).xy : vec2(0.0);
+    p += mix(a, b, u - float(j));
+  }
+  return p;
 }
 
 /** The train's distance along run 0 of its line now; false if it is not on the track. */
@@ -1117,11 +1142,12 @@ void main() {
   d = centre;
   float offsetM = u_detail ? (float(car) + 0.5) * pitchM - totalM * 0.5 : 0.0;
   float carD = u_detail ? centre + offsetM : d;
-  // T-3420, T-3560: a car on a switched-off level is drawn faint
+  // T-3420: a car on a hidden level is not drawn, one on a ramp toward it fades out
   float lvShown = 1.0;
   if (u_level_hide != 0) {
     int sl = int(L.x + clamp(floor(clamp(carD, 0.0, L.z) / max(L.w, 1e-6)), 0.0, max(L.y - 1.0, 0.0)));
     lvShown = levelShown(texelFetch(u_slevel, tc(sl, ${TEX_W}), 0).x);
+    if (lvShown <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   }
   vec2 p = lineAtX(L, carD);
   // local units per metre of ground where the train is (T-307: mercator's scale, 1 / cos(lat))
@@ -1170,10 +1196,11 @@ void main() {
     fs -= nrm * shC0;
   }
   // A train as one pill bends with its track (T-189): along the circle through its two ends and
-  // its middle, as a station's platform does (SHAPE_GLSL); a car close up is short enough to stay
-  // straight. k: curvature, 1/px, towards +nrm; ends: where the ends lie across the frame.
+  // its middle, as a station's platform does (SHAPE_GLSL); a car close up bends along its own (a tram's
+  // street corner is tighter than a car is long, T-4075). k: curvature, 1/px, towards +nrm; ends: where
+  // the ends lie across the frame.
   float k = 0.0, ends = 0.0;
-  if (!u_detail && !bus && sl > 1e-3) {
+  if (!bus && sl > 1e-3) {
     float hc = 0.5 * sl, s = dot(c.xy / c.w * half_vp - 0.5 * (bs + fs), nrm);
     k = clamp(-2.0 * s / (hc * hc + s * s), -2.0 / px.x, 2.0 / px.x);
     ends = -s;

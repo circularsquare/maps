@@ -2,7 +2,38 @@
 
 use crate::track::net::PathEntry;
 use super::*;
-use crate::track::net::{app_entry, path_dir, path_edge, Extra, ALIGHT_ONLY};
+use crate::track::net::{app_entry, path_dir, path_edge, DayFleet, Extra, ALIGHT_ONLY};
+
+/// T-4149: every line's track limits (`Capacity::line_limits`), worked out once for the reads that share them while
+/// the model stands still (`TrackWorld::weekend_counts_in`).
+pub(super) type Limits = Option<Vec<[(f64, u32); crate::track::params::SLOTS]>>;
+
+impl TrackApi {
+    /// `line_weekend` with the track limits shared (`Limits`).
+    pub(super) fn line_weekend_in(&self, id: u32, most: &mut Limits) -> Vec<f64> {
+        let (net, l) = (&self.w.net, id as usize);
+        if !net.line_ok(id) { return vec![] }
+        let (Some(w), Some(Some(t))) = (net.line_weekend.get(l).copied(), net.line_trains.get(l).copied()) else { return vec![] };
+        let k = if pairs_split(net, id) { 2 } else { 1 };
+        let c = self.w.weekend_counts_in(l, most).map(|c| crate::track::params::unplace(c).0).unwrap_or(t);
+        let h = if w.counts.is_some() { w.headways.map(|h| h / k) } else { [0; 3] };
+        vec![w.share as f64, w.counts.is_some() as u8 as f64, (c[0] * k) as f64, (c[1] * k) as f64, (c[2] * k) as f64, h[0] as f64, h[1] as f64, h[2] as f64]
+    }
+    /// `line_row_weekend` with the track limits shared (`Limits`).
+    pub(super) fn line_row_weekend_in(&self, id: u32, most: &mut Limits) -> Vec<f64> {
+        let (net, l) = (&self.w.net, id as usize);
+        if !net.line_ok(id) { return vec![] }
+        let (Some(w), Some(t)) = (net.line_weekend.get(l).copied(), net.trains_of(l)) else { return vec![] };
+        let k = if pairs_split(net, id) { 2 } else { 1 };
+        let c = self.w.weekend_counts_in(l, most).unwrap_or(t);
+        let h = if w.counts.is_some() { places(w.headways, net.line_x[l].weekend_headways).map(|h| h / k) } else { [0; 5] };
+        let rows = ROW_PLACES[net.rows(l) - ROWS_MIN];
+        let mut out = vec![w.share as f64, w.counts.is_some() as u8 as f64];
+        out.extend(rows.iter().map(|&p| (c[p] * k) as f64));
+        out.extend(rows.iter().map(|&p| h[p] as f64));
+        out
+    }
+}
 
 /// T-2987: the lowest speed limit a rail line can be given, km/h.
 const LINE_LIMIT_MIN: u32 = 40;
@@ -345,6 +376,41 @@ impl TrackApi {
     pub fn insert_stop(&self, line: u32, station: u32) -> Vec<f64> {
         best_insert(&self.w.net, line, station, &mut HopMemo::new()).map_or(vec![], |(stops, _)| stops.iter().map(|&s| s as f64).collect())
     }
+    /// T-4147: the edges (path order, one entry a path step, then the return run's, `drawn_edges`) the line's path would
+    /// take once `insert_stop`'s stops are set, read while the pointer is over the station so a click can draw them before the edit is applied.
+    /// Empty where there is nowhere to put it.
+    pub fn insert_path(&self, line: u32, station: u32) -> Vec<f64> {
+        let net = &self.w.net;
+        best_insert(net, line, station, &mut HopMemo::new()).map_or(vec![], |(stops, path)| drawn_edges(net, line, &stops, &path, net.line_ones(line)))
+    }
+    /// T-4097: the edges a plain click on `station` leaves the line's strokes drawing: `take_path` on one of its stops,
+    /// else `insert_path`, as the worker's `toggleStop` tells them apart. Read in message order, so a read asked after a
+    /// stop click is of the line that click left.
+    pub fn click_path(&self, line: u32, station: u32) -> Vec<f64> {
+        if self.w.net.line_ok(line) && self.w.net.line_stops(line).contains(&station) { self.take_path(line, station) } else { self.insert_path(line, station) }
+    }
+    /// T-4097: the line tool's plain click on a stop: every visit of `station` out (`without_stop`), the path found
+    /// again as `set_stops` finds it.
+    pub fn take_stop(&mut self, id: u32, station: u32) -> u32 {
+        let stops = self.w.net.line_data(id).map_or(vec![], |d| without_stop(&d.stops, station));
+        self.set_stops(id, &stops)
+    }
+    /// T-4097: the edges (path order) the line's path would take once `take_stop` takes `station` out, read while the
+    /// pointer is over the stop so a click can draw them before the edit is applied (`insert_path`'s twin). Empty where
+    /// it is no stop of the line or the edit would be refused.
+    pub fn take_path(&self, line: u32, station: u32) -> Vec<f64> {
+        let net = &self.w.net;
+        let Some(mut d) = net.line_data(line) else { return vec![] };
+        if d.bus.is_some() || d.ferry.is_some() || !d.stops.contains(&station) {
+            return vec![];
+        }
+        let Some((stops, path)) = edited_stops(net, &without_stop(&d.stops, station), d.hand, &d.ones) else { return vec![] };
+        (d.stops, d.path) = (stops, path);
+        if !settle_ones(net, &mut d) {
+            return vec![];
+        }
+        drawn_edges(net, line, &d.stops, &d.path, &d.ones)
+    }
     /// The line tool's click: `station` put in where `insert_stop` puts it, as `set_stops` takes those
     /// stops. A line never turns round a loop by itself; the right click does that (T-3140, `turn_end`).
     /// 2 when there is nowhere to put it.
@@ -475,14 +541,22 @@ impl TrackApi {
         if !net.line_ok(line) {
             return vec![];
         }
+        let mut memo = HopMemo::for_stop_scan(net, net.line_stops(line));
+        self.stop_tiers_with(line, &mut memo)
+    }
+
+    pub(super) fn stop_tiers_with(&self, line: u32, memo: &mut HopMemo) -> Vec<f64> {
+        let net = &self.w.net;
+        if !net.line_ok(line) {
+            return vec![];
+        }
         let Some(line_d) = net.line_data(line) else { return vec![] };
         let stops = net.line_stops(line);
         let old = net.line_path(line);
         let old_turns = turn_nodes(net, old);
         let reach = reachable_from(net, stops);
-        let mut memo = HopMemo::new();
-        let turn_at: Vec<u32> = turns(net, line, &mut memo).into_iter().map(|t| t.branch).collect();
-        let unturn_at = unturn_branch(net, line, &mut memo);
+        let turn_at: Vec<u32> = turns(net, line, memo).into_iter().map(|t| t.branch).collect();
+        let unturn_at = unturn_branch(net, line, memo);
         let mut out = vec![];
         for n in 0..net.node_count() as u32 {
             if !net.node_ok(n) || net.platform_len(n) == 0 {
@@ -494,7 +568,7 @@ impl TrackApi {
                 (7.0, -1.0)
             } else if stops.first() == Some(&n) && closed(stops) {
                 (6.0, -1.0)
-            } else if (stops.first() == Some(&n) || stops.last() == Some(&n)) && close_path(net, line, &mut memo).is_some() {
+            } else if (stops.first() == Some(&n) || stops.last() == Some(&n)) && close_path(net, line, memo).is_some() {
                 (5.0, -1.0)
             } else if turn_at.contains(&n) {
                 (7.0, -1.0)
@@ -505,7 +579,8 @@ impl TrackApi {
             } else if !stops.is_empty() && !reach[n as usize] {
                 (3.0, -1.0)
             } else {
-                match best_insert(net, line, n, &mut memo) {
+                memo.try_station(n);
+                match best_insert(net, line, n, memo) {
                     None if self.train_kept_off(stops, n) => (9.0, -1.0),
                     None => (3.0, -1.0),
                     Some((_, path)) => match turn_nodes(net, &path).into_iter().find(|t| !old_turns.contains(t)) {
@@ -730,13 +805,7 @@ impl TrackApi {
     /// whole trains at high, medium and low demand on weekends (the weekdays' where it runs those),
     /// whole-line counts as `set_train_counts` takes them. Empty for no line.
     pub fn line_weekend(&self, id: u32) -> Vec<f64> {
-        let (net, l) = (&self.w.net, id as usize);
-        if !net.line_ok(id) { return vec![] }
-        let (Some(w), Some(Some(t))) = (net.line_weekend.get(l).copied(), net.line_trains.get(l).copied()) else { return vec![] };
-        let k = if pairs_split(net, id) { 2 } else { 1 };
-        let c = self.w.weekend_counts(l).unwrap_or(t);
-        let h = if w.counts.is_some() { w.headways.map(|h| h / k) } else { [0; 3] };
-        vec![w.share as f64, w.counts.is_some() as u8 as f64, (c[0] * k) as f64, (c[1] * k) as f64, (c[2] * k) as f64, h[0] as f64, h[1] as f64, h[2] as f64]
+        self.line_weekend_in(id, &mut None)
     }
     /// T-3521: a line's trains an hour at level `lev` (a row: high, medium, low) on kind of day
     /// `row` (0 weekdays, 1 weekends; `Network::line_tph_on`).
@@ -791,6 +860,29 @@ impl TrackApi {
         if was == weekend { return 0; }
         let op = self.high_rows(id, Op::Weekend { id, weekend }, |x| (x.weekend_counts, x.weekend_headways) = ([c[0]; 2], [headways[0]; 2]));
         self.run(op)
+    }
+    /// T-3742: nudge row `row` of line `id` (its rows in the day's order) `by` seconds later, earlier when negative,
+    /// within half its headway (`TrackWorld::nudge_op`), on weekends when `weekend` (T-4510): one undoable service edit that buys nothing. 0 when it went
+    /// ahead or there was nothing to move.
+    pub fn nudge_row(&mut self, id: u32, row: u32, by: f64, weekend: bool) -> u32 {
+        match self.w.nudge_op(id, row as usize, by, weekend) {
+            Ok(Some(op)) => self.run(op),
+            Ok(None) => 0,
+            Err(e) => self.refuse(e),
+        }
+    }
+    /// T-3742: each row of line `id`'s offset as its schedule shows it (`TrackWorld::row_nudge`), in the day's order:
+    /// per row the offset (s), half its headway (the range either way, s; 0 where it runs nothing), 1 if held, the
+    /// count of other lines timed with it, then their ids; on weekends when `weekend` (T-4510). Empty for a line a nudge cannot move.
+    pub fn line_nudges(&self, id: u32, weekend: bool) -> Vec<f64> {
+        let mut out = vec![];
+        if !self.w.net.line_ok(id) { return out }
+        for row in 0..self.w.net.row_slots(id as usize).len() {
+            let Some((offset, half, held, others)) = self.w.row_nudge(id, row, weekend) else { return vec![] };
+            out.extend([offset, half, held as u8 as f64, others.len() as f64]);
+            out.extend(others.iter().map(|&o| o as f64));
+        }
+        out
     }
     /// T-3521: run every line's weekends at `share` percent of its weekdays, counts set by hand
     /// dropped (`set_line_weekend_share`), as one undoable edit. A hidden twin follows its line.
@@ -892,6 +984,14 @@ impl TrackApi {
     /// T-3542: line `id`'s trains follow a headway in seconds per row (`line_row_trains`'s order and
     /// count; 0 no service), as `set_auto_headway` does for three rows.
     pub fn set_line_row_headways(&mut self, id: u32, headways: Vec<u32>) -> u32 {
+        self.row_headways(id, headways, true)
+    }
+    /// T-4104: `set_line_row_headways` as part of the player's edit before it (a line's kind changed and its
+    /// headways follow): that edit's undo takes it back and its redo makes it again (`TrackWorld::apply_off_history`).
+    pub fn set_line_row_headways_with_edit(&mut self, id: u32, headways: Vec<u32>) -> u32 {
+        self.row_headways(id, headways, false)
+    }
+    fn row_headways(&mut self, id: u32, headways: Vec<u32>, recorded: bool) -> u32 {
         let Some(d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
         let (net, l) = (&self.w.net, id as usize);
         let rows = ROW_PLACES[net.rows(l) - ROWS_MIN];
@@ -910,7 +1010,8 @@ impl TrackApi {
             }
         };
         let ((am, ax), (tm, tx)) = (unplace(a), unplace(trains));
-        self.run(Op::Batch(vec![Op::AutoTrains { id, auto: Some(am), trains: Some(tm) }, Op::Extra { id, x: Extra { auto: ax, trains: tx, ..d.x } }]))
+        let op = Op::Batch(vec![Op::AutoTrains { id, auto: Some(am), trains: Some(tm) }, Op::Extra { id, x: Extra { auto: ax, trains: tx, ..d.x } }]);
+        if recorded { self.run(op) } else { self.run_off_history(op, true) }
     }
     /// T-3542: line `id`'s settled trains an hour in each of the five periods (its slot's), on
     /// weekdays.
@@ -982,6 +1083,10 @@ impl TrackApi {
         let svc = self.w.svc.lines.get(l).filter(|s| s.ok);
         let twin = net.twin_line(id);
         let placed = net.trains_of(l).unwrap_or([0; 5]);
+        // T-4227: a slot its hours share between rows shares a weekend rate out by the weekend's
+        // trains, as its weekend departures do
+        let rest_fleet = |m: usize| net.mix(m).and_then(|_| self.w.svc.fleet_on(net, m, WEEKEND));
+        let fleets = (rest_fleet(l), twin.and_then(|t| rest_fleet(t as usize)));
         let mut out = vec![];
         for (k, slots) in net.row_slots(l) {
             let most = |f: &dyn Fn(usize) -> f64| slots.iter().map(|&s| f(s)).fold(f64::NEG_INFINITY, f64::max).max(0.0);
@@ -994,7 +1099,11 @@ impl TrackApi {
             // T-3542: in a slot its hours share between rows, the row's own rate there
             let trip = |x: usize| svc.map_or(0.0, |s| s.round_trip[x]);
             let tph = least(&|x| net.place_tph(l, x, k, net.line_tph[l][x], trip(x)) as f64);
-            let rest = least(&|x| (net.place_tph(l, x, k, net.line_tph_on(l, WEEKEND, x), trip(x)) + twin.map_or(0.0, |t| net.place_tph(t as usize, x, k, net.line_tph_on(t as usize, WEEKEND, x), trip(x)))) as f64);
+            let rest_in = |m: usize, f: Option<&DayFleet>, x: usize| {
+                let tph = net.line_tph_on(m, WEEKEND, x);
+                f.map_or(tph, |f| net.place_tph_in(m, x, k, tph, trip(x), f))
+            };
+            let rest = least(&|x| (rest_in(l, fleets.0.as_ref(), x) + twin.map_or(0.0, |t| rest_in(t as usize, fleets.1.as_ref(), x))) as f64);
             out.extend([if tph.is_finite() { tph } else { 0.0 }, if rest.is_finite() { rest } else { 0.0 }]);
         }
         out
@@ -1003,16 +1112,23 @@ impl TrackApi {
     /// where its counts are set by hand, then its whole trains per row on weekends (whole-line counts)
     /// and the headways stepped to per row (seconds, 0 none), rows in the day's order.
     pub fn line_row_weekend(&self, id: u32) -> Vec<f64> {
-        let (net, l) = (&self.w.net, id as usize);
-        if !net.line_ok(id) { return vec![] }
-        let (Some(w), Some(t)) = (net.line_weekend.get(l).copied(), net.trains_of(l)) else { return vec![] };
-        let k = if pairs_split(net, id) { 2 } else { 1 };
-        let c = self.w.weekend_places(l).unwrap_or(t);
-        let h = if w.counts.is_some() { places(w.headways, net.line_x[l].weekend_headways).map(|h| h / k) } else { [0; 5] };
-        let rows = ROW_PLACES[net.rows(l) - ROWS_MIN];
-        let mut out = vec![w.share as f64, w.counts.is_some() as u8 as f64];
-        out.extend(rows.iter().map(|&p| (c[p] * k) as f64));
-        out.extend(rows.iter().map(|&p| h[p] as f64));
+        self.line_row_weekend_in(id, &mut None)
+    }
+    /// T-4149: `line_weekend` then `line_row_weekend` of each line in `ids`, each as its length and its numbers. Each
+    /// call alone works out every line's track limits (`Capacity::line_limits`, a pass over the whole network); here
+    /// they are worked out once for all of them.
+    pub fn line_weekends(&mut self, ids: &[u32]) -> Vec<f64> {
+        // (T-4299: the limits of this model state, shared with the stamps and the fleets' needs)
+        self.kept_now();
+        let mut most = self.kept.take_limits();
+        let mut out = vec![];
+        for &id in ids {
+            for v in [self.line_weekend_in(id, &mut most), self.line_row_weekend_in(id, &mut most)] {
+                out.push(v.len() as f64);
+                out.extend(v);
+            }
+        }
+        self.kept.put_limits(most);
         out
     }
     /// T-3542: set line `id`'s whole trains on weekends per row by hand (`line_period_count` of them,
@@ -1072,12 +1188,13 @@ impl TrackApi {
         self.step(true)
     }
     pub(super) fn step(&mut self, redo: bool) -> u32 {
+        self.pay_owed();
         let fleet = self.fleet;
         let at = self.edit_start();
         let before = self.w.svc.before_edit(&self.w.net, at);
         let cash = self.spendable();
         match self.w.step_paid(redo, cash, &|w| trains_to_buy(w, fleet)) {
-            Some(r) => self.settle(r, &before),
+            Some(r) => self.settle(r, Some(&before)),
             None => {
                 self.money_short = None;
                 self.issues.clear();
@@ -1159,7 +1276,7 @@ fn distinct_stops(stops: &[u32]) -> Vec<u32> {
 /// turns back takes a straighter order of the same stops where one exists (T-1899, `straighten`),
 /// unless the player set its order by hand (`hand`, T-2895). A loop stops at every pass of a station
 /// it stops at (T-3122, `every_pass`).
-fn edited_stops(net: &Network, stops: &[u32], hand: bool, ones: &[(u32, u8)]) -> Option<(Vec<u32>, Vec<PathEntry>)> {
+pub(super) fn edited_stops(net: &Network, stops: &[u32], hand: bool, ones: &[(u32, u8)]) -> Option<(Vec<u32>, Vec<PathEntry>)> {
     let stops = distinct_stops(stops);
     // T-3565: one-way stations where the track puts them
     if !hand {
@@ -1297,6 +1414,24 @@ fn dropped(net: &Network, d: &LineData, lo: usize, hi: usize) -> Option<(Vec<u32
     let sn = net.stop_nodes_for(&path, &stops);
     net.match_run(&sn.nodes, &stops, &net.stop_turns(&sn, &path), &d.ones, &sn.arr)?;
     Some((stops, path))
+}
+
+/// T-4097: the edges line `line`'s strokes would draw run over `stops` and `path`: the path's, and its return run's where
+/// that takes a way of its own (`line_back_path`); one entry a step of the app's path (`app_path`), as the worker's word
+/// reads them.
+fn drawn_edges(net: &Network, line: u32, stops: &[u32], path: &[PathEntry], ones: &[(u32, u8)]) -> Vec<f64> {
+    let back = if net.line_runs_once(line) { vec![] } else { net.back_path_of(stops, path, ones).unwrap_or_default() };
+    crate::track::net::app_path(path).into_iter().chain(crate::track::net::app_path(&back)).map(|p| (p >> 1) as f64).collect()
+}
+
+/// T-4097: `stops` with every visit of `station` out; a loop that loses its first stop closes again on its new first
+/// stop (T-3050).
+fn without_stop(stops: &[u32], station: u32) -> Vec<u32> {
+    let mut out: Vec<u32> = stops.iter().copied().filter(|&s| s != station).collect();
+    if closed(stops) && out.len() >= 2 && out[0] != out[out.len() - 1] {
+        out.push(out[0]);
+    }
+    out
 }
 
 /// T-1791: a line's stops with a station its path passes put in, the path untouched. None if it is

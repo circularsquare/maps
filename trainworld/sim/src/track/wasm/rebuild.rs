@@ -1208,6 +1208,7 @@ impl TrackApi {
             self.issues = plan.issues;
             return 1;
         }
+        self.pay_owed();
         let fleet = self.fleet;
         let at = self.edit_start();
         let before = self.w.svc.before_edit(&self.w.net, at);
@@ -1215,6 +1216,6 @@ impl TrackApi {
         let beyond = plan.beyond;
         let r = self.w.apply_priced(Op::Batch(plan.take), cash, true, &|w| trains_to_buy(w, fleet), Some(&|w: &TrackWorld| full_price(w, &priced, &charged, &beyond)));
         self.release(&fresh.0, &fresh.1);
-        self.settle(r, &before)
+        self.settle(r, Some(&before))
     }
 }

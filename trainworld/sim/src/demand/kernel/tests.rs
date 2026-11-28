@@ -19,7 +19,7 @@ fn common_test_net(lines: &[&[u32]], tph: &[f32], ride: &[f32]) -> Network {
         hop_min: vec![], hop_back: vec![], line_speed_kmh: vec![0.0; lines.len()],
         line_headway_min: tph.iter().map(|t| [if *t > 0.0 { 60.0 / t } else { f32::INFINITY }; network::PERIODS]).collect(),
         line_seats: vec![100.0; lines.len()], line_rated: vec![], line_crush: vec![200.0; lines.len()],
-        st_group: vec![], stop_x: vec![], stop_y: vec![], line_wrap: vec![], span: vec![], st_ups: vec![], st_passage: vec![], catches: vec![], st_bus: vec![], st_tram: vec![], back_stops: vec![], line_pier: vec![], stop_street: vec![],
+        st_group: vec![], stop_x: vec![], stop_y: vec![], line_wrap: vec![], span: vec![], st_ups: vec![], st_passage: vec![], st_apart: vec![], catches: vec![], st_bus: vec![], st_tram: vec![], back_stops: vec![], line_pier: vec![], stop_street: vec![], bus_walks: None,
     };
     for (l, stops) in lines.iter().enumerate() {
         net.line_stops.extend_from_slice(stops);
@@ -691,7 +691,7 @@ fn a_circle_rides_the_short_way_through_its_first_stop() {
             line_name: vec![String::new()], line_off: vec![0, 7], line_stops: stops.to_vec(),
             hop_min: ride, hop_back: back, line_speed_kmh: vec![0.0],
             line_headway_min: vec![[5.0; network::PERIODS]], line_seats: vec![100.0], line_rated: vec![], line_crush: vec![200.0],
-            st_group: vec![], stop_x: vec![], stop_y: vec![], line_wrap: vec![wrap], span: vec![], st_ups: vec![], st_passage: vec![], catches: vec![], st_bus: vec![], st_tram: vec![], back_stops: vec![], line_pier: vec![], stop_street: vec![],
+            st_group: vec![], stop_x: vec![], stop_y: vec![], line_wrap: vec![wrap], span: vec![], st_ups: vec![], st_passage: vec![], st_apart: vec![], catches: vec![], st_bus: vec![], st_tram: vec![], back_stops: vec![], line_pier: vec![], stop_street: vec![], bus_walks: None,
         }
     };
     let g = build_graph(&ring(true), &p);
@@ -749,7 +749,7 @@ fn a_passed_stop_boards_and_alights_nobody() {
         line_name: vec![String::new()], line_off: vec![0, 3], line_stops: vec![0, 1, 2],
         hop_min: vec![2.0, 2.0, 0.0], hop_back: vec![0.0, 1.5, 1.5], line_speed_kmh: vec![0.0],
         line_headway_min: vec![[5.0; network::PERIODS]], line_seats: vec![100.0], line_rated: vec![], line_crush: vec![200.0],
-        st_group: vec![], stop_x: vec![], stop_y: vec![], line_wrap: vec![false], span: vec![], st_ups: vec![], st_passage: vec![], catches: vec![], st_bus: vec![], st_tram: vec![], back_stops: vec![], line_pier: vec![], stop_street: vec![],
+        st_group: vec![], stop_x: vec![], stop_y: vec![], line_wrap: vec![false], span: vec![], st_ups: vec![], st_passage: vec![], st_apart: vec![], catches: vec![], st_bus: vec![], st_tram: vec![], back_stops: vec![], line_pier: vec![], stop_street: vec![], bus_walks: None,
     };
     // route nodes: run 0 = 0..3 (stations 0, 1, 2), run 1 = 3..6 (2, 1, 0)
     net.span = (0..network::PERIODS).flat_map(|_| (0..6).map(|r| if r == 4 { -1.0 } else { 1.0 })).collect();
@@ -777,7 +777,7 @@ fn only_net(at_1: f32) -> Network {
         line_name: vec![String::new()], line_off: vec![0, 3], line_stops: vec![0, 1, 2],
         hop_min: vec![2.0, 2.0, 0.0], hop_back: vec![0.0, 2.0, 2.0], line_speed_kmh: vec![0.0],
         line_headway_min: vec![[5.0; network::PERIODS]], line_seats: vec![100.0], line_rated: vec![], line_crush: vec![200.0],
-        st_group: vec![], stop_x: vec![], stop_y: vec![], line_wrap: vec![false], span: vec![], st_ups: vec![], st_passage: vec![], catches: vec![], st_bus: vec![], st_tram: vec![], back_stops: vec![], line_pier: vec![], stop_street: vec![],
+        st_group: vec![], stop_x: vec![], stop_y: vec![], line_wrap: vec![false], span: vec![], st_ups: vec![], st_passage: vec![], st_apart: vec![], catches: vec![], st_bus: vec![], st_tram: vec![], back_stops: vec![], line_pier: vec![], stop_street: vec![], bus_walks: None,
     };
     // route nodes: run 0 = 0..3 (stations 0, 1, 2), run 1 = 3..6 (2, 1, 0); stop 1 is 1 and 4
     net.span = (0..network::PERIODS).flat_map(|_| (0..6).map(move |r| if r == 1 || r == 4 { at_1 } else { 1.0 })).collect();
@@ -1185,6 +1185,37 @@ fn a_passage_walks_the_straight_line_faster() {
     assert!((walk(&net) - 2000.0 / 2.0 / 60.0 * p.w_xfer).abs() < 1e-4, "{}", walk(&net));
 }
 
+/// T-4048: two stations the player separated are no walk apart, however near; joined into one complex again (a
+/// third station near both, a passage, a building) they walk as any two of a complex do, once.
+#[test]
+fn separated_stations_take_no_walk() {
+    let p = Params { xfer_walk_m: 300.0, ..common_test_params() };
+    // `third`: station 3 placed between them, one complex with both; `passage`: a passage between them
+    let walks = |apart: bool, third: bool, passage: bool| {
+        let mut net = common_test_net(&[&[0, 2]], &[6.0], &[2.0]);
+        net.st_x[1] = 100.0;
+        if apart { net.st_apart = vec![[0, 1]] }
+        if third {
+            (net.st_x[3], net.st_y[3]) = (50.0, 20.0);
+            net.st_group = vec![0, 0, 2, 0];
+        }
+        if passage {
+            net.st_passage = vec![[0, 1]];
+            net.st_group = vec![0, 0, 2, 3];
+        }
+        let g = build_graph(&net, &p);
+        let rn = g.rn_station.iter().position(|&s| s == 0).unwrap() + g.n_st;
+        (g.adj_off[rn] as usize..g.adj_off[rn + 1] as usize).filter(|&e| g.adj_to[e] == 1).map(|e| g.adj_cost[e]).collect::<Vec<f32>>()
+    };
+    let plain = walks(false, false, false);
+    assert_eq!(plain.len(), 1, "100 m: a walk");
+    assert!(walks(true, false, false).is_empty(), "kept apart: none");
+    assert_eq!(walks(true, true, false), plain, "a third station joins them again: the same walk");
+    let by_passage = walks(false, false, true);
+    assert!(by_passage.len() == 1 && by_passage[0] < plain[0], "a passage's own walk: {by_passage:?} against {plain:?}");
+    assert_eq!(walks(true, false, true), by_passage, "kept apart, then a passage: its walk");
+}
+
 /// T-4079: a bus stop's walks reach `BUS_WALK_M`, not `xfer_walk_m`; a walk with no passage at a bus stop or a
 /// BRT station takes `CONNECTION_MIN` more; a passage there walks as any passage; between stations, as before.
 #[test]
@@ -1331,7 +1362,7 @@ fn a_lollipop_line_changes_onto_itself_at_its_junction() {
             line_name: vec![String::new()], line_off: vec![0, n as u32], line_stops: stops,
             hop_min: (0..n).map(|k| if k + 1 < n { 2.0 } else { 0.0 }).collect(), hop_back: vec![], line_speed_kmh: vec![0.0],
             line_headway_min: vec![[5.0; network::PERIODS]], line_seats: vec![100.0], line_rated: vec![], line_crush: vec![200.0],
-            st_group: vec![], stop_x: vec![], stop_y: vec![], line_wrap: vec![false], span: vec![], st_ups: vec![], st_passage: vec![], catches: vec![], st_bus: vec![], st_tram: vec![], back_stops: vec![], line_pier: vec![], stop_street: vec![],
+            st_group: vec![], stop_x: vec![], stop_y: vec![], line_wrap: vec![false], span: vec![], st_ups: vec![], st_passage: vec![], st_apart: vec![], catches: vec![], st_bus: vec![], st_tram: vec![], back_stops: vec![], line_pier: vec![], stop_street: vec![], bus_walks: None,
         }
     };
     let g = build_graph(&lolly(true), &p);
@@ -1393,7 +1424,7 @@ fn bent_line(gap: f32) -> Network {
         line_name: vec![String::new()], line_off: vec![0, 7], line_stops: (0..7).collect(),
         hop_min: vec![3.0, 6.0, 6.0, 6.0, 6.0, 3.0, 0.0], hop_back: vec![], line_speed_kmh: vec![0.0],
         line_headway_min: vec![[5.0; network::PERIODS]], line_seats: vec![100.0], line_rated: vec![], line_crush: vec![200.0],
-        st_group: vec![], stop_x: vec![], stop_y: vec![], line_wrap: vec![false], span: vec![], st_ups: vec![], st_passage: vec![], catches: vec![], st_bus: vec![], st_tram: vec![], back_stops: vec![], line_pier: vec![], stop_street: vec![],
+        st_group: vec![], stop_x: vec![], stop_y: vec![], line_wrap: vec![false], span: vec![], st_ups: vec![], st_passage: vec![], st_apart: vec![], catches: vec![], st_bus: vec![], st_tram: vec![], back_stops: vec![], line_pier: vec![], stop_street: vec![], bus_walks: None,
     }
 }
 
@@ -1619,8 +1650,42 @@ fn partial_skims_equal_full_skims_where_searched() {
         assert_eq!(sk.slot.iter().filter(|&&v| v != NONE).count(), 1);
         assert_eq!((0..s).map(|src| sk.r[src * s + 1]).collect::<Vec<_>>(), (0..s).map(|src| full3.r[src * s + 1]).collect::<Vec<_>>());
     });
+    // T-4123: that table is the spare, carried on by the next caller with the same graph
+    with_skims(&g3, &p, &[false, false, false, true], |sk| {
+        assert_eq!(sk.slot.iter().filter(|&&v| v != NONE).count(), 2);
+        for dst in [1, 3] {
+            assert_eq!((0..s).map(|src| sk.r[src * s + dst]).collect::<Vec<_>>(), (0..s).map(|src| full3.r[src * s + dst]).collect::<Vec<_>>());
+        }
+    });
     with_skims(&g2, &p, &[false; 4], |sk| assert_eq!(sk.r, full2.r));
     with_skims(&g, &p, &[false; 4], |sk| assert_eq!(sk.r, full.r));
+    // and any other caller drops it
+    with_skims(&g3, &p, &[false, false, false, true], |sk| assert_eq!(sk.slot.iter().filter(|&&v| v != NONE).count(), 1));
+    clear_skim_cache();
+}
+
+/// T-3160: a cached table leaves out the inter-city starts while no market is live on the thread,
+/// with the same costs and loads; with a market live a table has them again.
+#[test]
+fn cached_skims_keep_inter_city_starts_only_for_a_market() {
+    let p = common_test_params();
+    let g = build_graph(&common_test_net(&[&[0, 1], &[0, 1]], &[1.0, 1.0], &[2.0, 20.0]), &p);
+    let full = skims(&g, &p);
+    assert!(full.entries && full.entry.iter().any(|e| !e.is_empty()) && full.entry_dep.iter().any(|e| *e != EntryDeps::default()));
+    let mut od = vec![0.0; g.n_st * g.n_st];
+    od[1] = 100.0;
+    let want = vec![true; g.n_st];
+    clear_skim_cache();
+    with_skims(&g, &p, &want, |sk| {
+        assert!(!sk.entries && sk.entry.iter().all(|e| e.is_empty()) && sk.entry_dep.iter().all(|e| *e == EntryDeps::default()));
+        assert_eq!((&sk.r, &sk.walk), (&full.r, &full.walk));
+        let (a, b) = (assign(&g, sk, &od), assign(&g, &full, &od));
+        assert_eq!((a.seg, a.rn_board, a.rn_alight), (b.seg, b.rn_board, b.rn_alight));
+    });
+    let live = MarketLive::hold();
+    assert!(!skims_cached(&g, &p), "a table without the starts is not a market's");
+    with_skims(&g, &p, &want, |sk| assert!(sk.entries && sk.entry == full.entry && sk.entry_dep == full.entry_dep));
+    drop(live);
     clear_skim_cache();
 }
 
@@ -2361,7 +2426,7 @@ fn leaf_stations_leave_every_strategy_as_it_was() {
             line_name: vec![String::new()], line_off: vec![0, 7], line_stops: vec![0, 1, 2, 3, 4, 5, 0],
             hop_min: (0..7).map(|k| if k < 6 { 2.0 } else if wrap { 0.5 } else { 0.0 }).collect(), hop_back: vec![], line_speed_kmh: vec![0.0],
             line_headway_min: vec![[5.0; network::PERIODS]], line_seats: vec![100.0], line_rated: vec![], line_crush: vec![200.0],
-            st_group: vec![], stop_x: vec![], stop_y: vec![], line_wrap: vec![wrap], span: vec![], st_ups: vec![], st_passage: vec![], catches: vec![], st_bus: vec![], st_tram: vec![], back_stops: vec![], line_pier: vec![], stop_street: vec![],
+            st_group: vec![], stop_x: vec![], stop_y: vec![], line_wrap: vec![wrap], span: vec![], st_ups: vec![], st_passage: vec![], st_apart: vec![], catches: vec![], st_bus: vec![], st_tram: vec![], back_stops: vec![], line_pier: vec![], stop_street: vec![], bus_walks: None,
         }
     };
     let nets = [network::synth_network(), ring(true), ring(false), common_test_net(&[&[0, 1, 2, 3], &[0, 1, 2]], &[6.0, 12.0], &[2.0, 3.0])];

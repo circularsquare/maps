@@ -25,7 +25,7 @@ and the regional layer. Changing zone clears cell-indexed selections and cached 
 
 ## Colours
 
-**Mode colours**, Subway Builder's (Anita) [T-097, T-099; `game/palette.ts`]: driving red #e61e1e,
+**Mode colours** (Anita) [T-097, T-099; `game/palette.ts`]: driving red #e61e1e,
 train blue #1e3ce6, walking green #1eaa3c, near-pure so a mix reads as RGB (all car red, all train
 blue, half and half magenta). A bubble's mix is pulled towards a grey (190, 190, 190 in the dark theme,
 160, 160, 160 in the light one, T-1694) as its smallest
@@ -287,7 +287,9 @@ riders counters keep their own smoothing (Live feel).
   filling as it loads (the top bar's load for the zones in it, a
   loaded game's zone still solving its solve's rounds and time against its expected final, else
   the zone's own download and opening, then for a zone a solve covers that solve's rounds, to its final with the
-  barrier and to its first round without [T-2552]; a bar keeps its place as the card's does, and starts from its own
+  barrier and to its first round without [T-2552]; those are guesses, to half the bar at most, and past half only
+  the solve's share by its workers' units once they bound it, the zone open (T-4264, ui-panels.md "Every bar passes
+  half only on a time left it can bound"); a bar keeps its place as the card's does, and starts from its own
   share when the card goes). Its hover [T-2524] is "Loading Toronto, 40%", then the
   stage it waits on ("Loading city data", or "Calculating demand" once its pack is open and the solve
   covering it runs), then the time left as the loading card words it ("About 2 min left", counted
@@ -391,8 +393,10 @@ inspector lists no commuters or inter-city riders [T-1812].
 - On the map a bubble selection's are always drawn (no setting), except under a local purpose
   filter, which draws only that purpose's outings across a zone line [T-1229] (none under Work,
   Airport and Attractions): the far end of its own end (Homes: where the trips go; Destinations:
-  where they come from; Total: both summed by place and zone, hover "to and from" [T-1903]). Only zones other than the focused one are drawn;
-  same-zone counts stay in the inspector [T-139].
+  where they come from; Total: both summed by place and zone, hover "to and from" [T-1903]). The focused zone's own far 6 km zones
+  are drawn only from 50 km of the selection's busiest cell (`OWN_FAR_M`), past where its local everyday outings
+  end, so they don't sit among its local far end (T-139); zoomed out, the focused zone is never one of the
+  labelled bubbles [T-4140].
 - Above zoom 9.5 every far 6 km zone with trips is a disc at its position. At 9.5 and below they
   become one labelled bubble per other zone at its registry centre, names and
   daily totals as labels that avoid each other and stay on screen, at most eight at once, the biggest

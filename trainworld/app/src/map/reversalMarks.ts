@@ -1,8 +1,9 @@
-// Reversal icons (T-797, docs/ui-map.md): a U-turn sign over every station or bare track end
-// where a line's trains reverse partway, in the built flat junction badge's style and size (T-1772),
+// Reversal icons (T-797, docs/ui-map.md): a U-turn sign over a station or bare track end where a
+// line's trains reverse partway and that turn limits the line (T-4178, `WorldView.turnLimits`), in the
+// built flat junction badge's style and size (T-1772),
 // larger with a placing tool on. It floats just above the station, clear of the stop editing
-// marker on it, and hides with the stations below STATIONS_ZOOM. Hovering it names the lines that
-// reverse there; a click selects the first of them (not while stops are edited).
+// marker on it, and hides with the stations below STATIONS_ZOOM. Hovering it names the lines it
+// limits; a click selects the first of them (not while stops are edited).
 
 import { t } from "../i18n";
 import { effect } from "@preact/signals";
@@ -10,12 +11,13 @@ import type { Map as MlMap } from "maplibre-gl";
 import type { WorldView } from "../game/types";
 import { selection, stopEditing, tool } from "../game/ui";
 import { partwayReversals } from "../game/turnedLine";
-import { world } from "../game/world";
+import { stationsById, world } from "../game/world";
 import { anchorVersion } from "./anchorVersion";
 import { anchor, toLocal } from "./geo";
 import { tipBeside } from "./labelLayout";
 import type { Overlay } from "./overlay";
 import { quietBadgeRadius, STATIONS_ZOOM } from "./stationGeometry";
+import { hidden, nodeOff, stationOff } from "./visibility";
 
 const PLACING = new Set<string>(["track", "station", "line", "blueprint", "bus", "ferry", "building"]);
 /** how much larger the icon is with a placing tool on (T-1581) */
@@ -29,31 +31,38 @@ interface Item {
   ly: number;
   shown: boolean;
   transform: string;
+  /** the station or track end (`Reversal.station`) and the lines, by number, whose sign it is */
+  at: string;
+  lines: number[];
+  /** T-4400: every one of its lines hidden, or its station or track end */
+  off: boolean;
 }
 
-type Reversal = { station: string; name: string; lng: number; lat: number; lines: { id: string; name: string }[] };
+type Reversal = { station: string; name: string; lng: number; lat: number; lines: { id: string; name: string; tph: number; tram: boolean }[] };
 
-/** Where lines reverse: per station or bare track end (T-797 B3, keyed `end:<node>`), its name,
- * place and the lines (id, name), from the world. */
+/** Where a line's turn partway limits it (T-4178): per station or bare track end (T-797 B3, keyed
+ * `end:<node>`), its name, place and the lines it limits (id, name, the most trains an hour it lets
+ * the line run), from the world. */
 export function reversalsOf(w: WorldView): Reversal[] {
-  const stations = new Map(w.save.stations.map((s) => [s.id, s]));
+  // (T-4150 stage 2: the world's own lookup, made once for every reader)
+  const stations = stationsById(w);
   const out = new Map<string, Reversal>();
-  const add = (key: string, name: string, lng: number, lat: number, l: { id: string; name: string }) => {
+  const add = (key: string, name: string, lng: number, lat: number, l: { id: string; name: string }, tph: number) => {
     const at = out.get(key) ?? { station: key, name, lng, lat, lines: [] };
-    if (!at.lines.some((x) => x.id === l.id)) at.lines.push({ id: l.id, name: l.name });
+    if (!at.lines.some((x) => x.id === l.id)) at.lines.push({ id: l.id, name: l.name, tph, tram: !!w.lineStats[l.id]?.tram });
     out.set(key, at);
   };
   for (const l of w.save.lines) {
+    const st = w.lineStats[l.id], limits = w.turnLimits.get(l.id);
     // a bus turns at its ends: no reversal to mark
-    if (w.lineStats[l.id]?.bus) continue;
-    const st = w.lineStats[l.id];
-    for (const k of st ? partwayReversals(st) : []) {
-      const s = stations.get(l.stops[k]);
-      if (s) add(s.id, s.name, s.lng, s.lat, l);
+    if (!st || st.bus || !limits) continue;
+    for (const k of partwayReversals(st)) {
+      const s = stations.get(l.stops[k]), tph = limits.get(Number(l.stops[k]));
+      if (s && tph !== undefined) add(s.id, s.name, s.lng, s.lat, l, tph);
     }
-    for (const n of w.lineStats[l.id]?.endTurns ?? []) {
-      const node = w.nodes.get(n);
-      if (node) add(`end:${n}`, "Track end", node.lng, node.lat, l);
+    for (const n of st.endTurns ?? []) {
+      const node = w.nodes.get(n), tph = limits.get(n);
+      if (node && tph !== undefined) add(`end:${n}`, "Track end", node.lng, node.lat, l, tph);
     }
   }
   return [...out.values()];
@@ -67,6 +76,8 @@ export class ReversalMarks {
   private on = true;
   private big = false;
   private size = "";
+  /** the `hidden.v` the items' `off` were worked out for */
+  private hiddenV = -1;
 
   constructor(private map: MlMap, private overlay: Overlay) {
     const c = map.getContainer();
@@ -108,7 +119,7 @@ export class ReversalMarks {
       el.innerHTML = ICON;
       const words = [
         r.name,
-        ...r.lines.map((l) => t("reversalMarks.reverses", { name: l.name })),
+        ...r.lines.map((l) => t("reversalMarks.reverses", { name: l.name, n: Math.floor(l.tph * 10) / 10, vehicle: l.tram ? "tram" : "train" })),
       ];
       el.onmouseenter = el.onmousemove = () => tipBeside(this.tip, el, this.map.getContainer(), words, "right");
       el.onmouseleave = () => (this.tip.style.display = "none");
@@ -119,8 +130,9 @@ export class ReversalMarks {
       };
       this.box.appendChild(el);
       const [lx, ly] = toLocal(r.lng, r.lat);
-      return { el, lx, ly, shown: true, transform: "" };
+      return { el, lx, ly, shown: true, transform: "", at: r.station, lines: r.lines.map((l) => Number(l.id)), off: false };
     });
+    this.hiddenV = -1;
     this.place();
   }
 
@@ -135,9 +147,14 @@ export class ReversalMarks {
     const size = `${Math.round(2 * quietBadgeRadius(zoom) * (this.big ? PLACING_SCALE : 1) * 2) / 2}px`;
     if (size !== this.size) this.box.style.setProperty("--rs", (this.size = size));
     const W = this.overlay.cssW, H = this.overlay.cssH;
+    // T-4400: a sign goes when all its lines are hidden, or its station or track end is
+    if (hidden.v !== this.hiddenV) {
+      this.hiddenV = hidden.v;
+      for (const it of this.items) it.off = it.lines.every((l) => hidden.lines.has(l)) || (it.at.startsWith("end:") ? nodeOff(Number(it.at.slice(4))) : stationOff(it.at));
+    }
     for (const it of this.items) {
       const [x, y] = this.overlay.toScreen(it.lx, it.ly);
-      const on = x > -40 && y > -60 && x < W + 40 && y < H + 20;
+      const on = !it.off && x > -40 && y > -60 && x < W + 40 && y < H + 20;
       if (on !== it.shown) {
         it.el.style.display = on ? "" : "none";
         it.shown = on;

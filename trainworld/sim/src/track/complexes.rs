@@ -1,6 +1,7 @@
 //! Station complexes (T-146, T-161, T-197, T-1859, T-2217): stations whose centres are within `MERGE_M`, whose
 //! platforms come within `PLATFORM_GAP_M`, that the player linked, or whose platforms touch one station building,
-//! directly or through others (single linkage). Levels are ignored. The one rule: demand's snapshot reads the
+//! directly or through others (single linkage); a pair the player separated (`Network::apart`, T-4048) is not joined by
+//! distance, only by a link or a building. Levels are ignored. The one rule: demand's snapshot reads the
 //! partition (`complexes`, `TrackApi::demand_stations`, T-3962) and `complex_of` walks the same pairs. The app's
 //! game/complexes.ts keeps the rule for the map's complex views, which have no track model at hand.
 
@@ -83,6 +84,12 @@ impl Network {
         polyline_gap(&a.straight, &b.straight) <= PLATFORM_GAP_M * k || polyline_gap(self.shape_line(a), self.shape_line(b)) <= PLATFORM_GAP_M * k
     }
 
+    /// Whether stations `a` and `b` are one complex by distance (the pairs `complexes` joins before links and buildings;
+    /// T-4048 drops a separated pair once it is not).
+    pub(crate) fn near_enough(&self, a: u32, b: u32) -> bool {
+        self.near_shapes(&self.complex_shape(a), &self.complex_shape(b))
+    }
+
     /// The complexes of the stations `keep` admits (of `is_station`), with the player's links and the station
     /// buildings among them.
     pub fn complexes(&self, keep: impl Fn(u32) -> bool) -> Complexes {
@@ -120,7 +127,7 @@ impl Network {
                 for gx in cx - 1..=cx + 1 {
                     for gy in cy - 1..=cy + 1 {
                         for &j in grid.get(&(gx, gy)).map_or(&[][..], |v| &v[..]) {
-                            if j > i && self.near_shapes(&shapes[i], &shapes[j]) {
+                            if j > i && !self.is_apart(stations[i], stations[j]) && self.near_shapes(&shapes[i], &shapes[j]) {
                                 join(&mut parent, i, j);
                             }
                         }
@@ -211,11 +218,38 @@ impl Network {
             }
             let sa = &shapes[at(a)];
             for (j, &m) in stations.iter().enumerate() {
-                if !out.contains(&m) && self.near_shapes(sa, &shapes[j]) {
+                if !out.contains(&m) && !self.is_apart(a, m) && self.near_shapes(sa, &shapes[j]) {
                     out.push(m);
                 }
             }
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::track::tests::{edge, node, station, world};
+    use crate::track::world::TrackWorld;
+
+    /// T-4048: a pair the player separated stays two complexes, though its stations are near enough to be one.
+    #[test]
+    fn a_separated_pair_stays_two_complexes() {
+        let mut w = world();
+        let a = [node(&mut w, 0.0, 0.0, 0), node(&mut w, 1000.0, 0.0, 0)];
+        let b = [node(&mut w, 0.0, 60.0, 0), node(&mut w, 1000.0, 60.0, 0)];
+        edge(&mut w, a[0], a[1], &[], 0).unwrap();
+        edge(&mut w, b[0], b[1], &[], 0).unwrap();
+        station(&mut w, a[0], 200);
+        station(&mut w, b[0], 200);
+        let one = |w: &TrackWorld| {
+            let c = w.net.complexes(|_| true);
+            let of = |n: u32| c.of[c.stations.iter().position(|&s| s == n).unwrap()];
+            of(a[0]) == of(b[0])
+        };
+        assert!(one(&w) && w.net.complex_of(a[0]).contains(&b[0]), "near enough to be one");
+        w.net.set_pair(true, [a[0], b[0]], true);
+        assert!(!one(&w), "two complexes");
+        assert!(!w.net.complex_of(a[0]).contains(&b[0]) && !w.net.complex_of(b[0]).contains(&a[0]));
     }
 }

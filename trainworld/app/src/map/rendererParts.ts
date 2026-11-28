@@ -1,5 +1,6 @@
 // Constants, option types and helpers of the network renderer (renderer.ts), moved out of it (T-2374).
 
+import type { SlotLayout } from "./strokeSlots";
 import { BAD_RED, rgbf } from "../game/palette";
 import { PASS_GAP_PX, PASS_TRACK_M, STATION_BOX_ZOOM } from "./stationGeometry";
 import { kAtY, pxPerUnitAt } from "./geo";
@@ -53,7 +54,13 @@ export function setSelLines(gl: WebGL2RenderingContext, u: Record<string, WebGLU
 
 export function shownSpeed(limit: Float32Array, trains?: Float32Array): Float32Array {
   if (!trains || trains.length !== limit.length) return limit;
-  return limit.map((v, i) => (trains[i] >= 0 ? trains[i] : v));
+  // (a loop: `map` with a closure took 18 ms over her Asia save's track in the frame after each edit, T-4262)
+  const out = new Float32Array(limit.length);
+  for (let i = 0; i < limit.length; i++) {
+    const t = trains[i];
+    out[i] = t >= 0 ? t : limit[i];
+  }
+  return out;
 }
 /** The ghost of track being placed (T-1038, Anita: "a decent minimum width ... see the track in full
  * length"), drawn as blueprint track with a thin dark outline (T-1054): never thinner than this
@@ -117,7 +124,8 @@ export const TRACK_IN_BOX = 0.3;
 /** Stations as the complex rule's distances group them (game/complexView.ts `dotGroups`): zoomed out
  * each group's dots are joined by connectors, the shortest set that links them all (T-313). */
 export interface StationGroups {
-  members: string[][];
+  /** by group number (game/complexes.ts `Complexes`) */
+  members: ReadonlyMap<number, string[]>;
 }
 
 export interface DrawOptions {
@@ -172,6 +180,14 @@ export interface StrokeVao {
   count: number;
   /** the per-segment width multipliers, rewritten by `setLayers` */
   wmulBuf: WebGLBuffer;
+  /** T-4262: `wmulBuf` holds the plain widths (`plainWmul`), or else `wmulHeld`, a copy of what it holds */
+  wmulPlain?: boolean;
+  wmulHeld?: Float32Array | null;
+  /** T-4262 stage 2: a network's set, where its segments sit in its buffers (strokeSlots.ts), and the slots drawn */
+  layout?: SlotLayout;
+  drawn?: number;
+  /** T-4262: the last set's culling boxes, whose chunks before segment `upTo` are this set's too (`chunkBoxes`) */
+  boxesFrom?: { boxes: ChunkBoxes; upTo: number };
   /** per segment its traffic mark (T-819, `writeFull`) and where along its run it starts (`fullAttr`) */
   fullBuf: WebGLBuffer;
   /** the network's strokes (T-1028): each attribute's buffer and bytes a segment, in `STROKE_ATTRIBS`
@@ -180,7 +196,7 @@ export interface StrokeVao {
   res?: { del: () => void }[];
 }
 
-export type TexName = "phases" | "meta" | "samples" | "lines" | "colours" | "fill" | "cars" | "stretch" | "stationLine" | "lane" | "slevel" | "track";
+export type TexName = "phases" | "meta" | "samples" | "bendAt" | "bends" | "lines" | "colours" | "fill" | "cars" | "stretch" | "stationLine" | "lane" | "slevel" | "track";
 
 /** `a_wmul` for `n` plain segments: width 1, no Traffic view band shift (T-1799) */
 export function plainWmul(n: number): Float32Array {
@@ -234,6 +250,10 @@ export interface StrokeLodState {
   bands: Map<number, StrokeBand>;
   /** the zoom band whose copy is being made (`workBand`), null for none */
   making: number | null;
+  /** T-4274: the zoom band whose copy was drawn last and the stroke redraw that drew it (`strokeRedraws`): an edit carries
+   * that copy while the view shows it (`carryLod`) */
+  drawn?: number;
+  drawnAt?: number;
 }
 /** a simplified copy of a stroke set for one zoom band, with the arrays its buffers hold (T-1644) */
 export interface StrokeBand { vao: StrokeVao; strokes: Strokes; first: Uint32Array; boxes: ChunkBoxes; v: number; res: { del: () => void }[]; wm: Float32Array | null; fu: Float32Array | null }
@@ -246,10 +266,14 @@ export interface NetworkLayers {
   /** per line stroke segment: width multiple */
   lineWidth: Float32Array;
   /** per train sample: how full run 0's and run 1's trains are (2 each: 0-1 of the gauge, 2 over
-   * full, -1 not known) */
-  fill: Float32Array;
+   * full, -1 not known), keyed by line table row (`trainSlots.ts` `rowKey`, T-4314) */
+  fill: ReadonlyMap<number, Float32Array>;
   /** the widths are the riders' (the traffic view) */
   traffic?: boolean;
   /** the traffic view's bands side by side (T-1799 stage 2), null where no track is shared */
   bands?: TrafficBands | null;
+  /** T-4284: every width 1 and no bands (the plain drawing's widths) */
+  plain?: boolean;
+  /** T-4284, T-4314: `fill` differs from `from` (the last layers' fill) only in the line table's rows `keys` (`rowKey`) */
+  fillChanged?: { from: ReadonlyMap<number, Float32Array>; keys: ReadonlySet<number> };
 }

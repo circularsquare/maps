@@ -196,7 +196,9 @@ fn game(right_hand: bool, sx: f64, quad: bool) -> TrackApi {
     a
 }
 
-fn fingerprint(a: &TrackApi) -> (String, Vec<(String, f64)>) {
+fn fingerprint(a: &mut TrackApi) -> (String, Vec<(String, f64)>) {
+    let guard = a.guard_conflicts();
+    let a = &*a;
     let w = a.world();
     let net = &w.net;
     let mut times = vec![];
@@ -243,7 +245,7 @@ fn fingerprint(a: &TrackApi) -> (String, Vec<(String, f64)>) {
         }
     }
     s += "## guard\n";
-    for c in a.guard_conflicts().chunks(5) {
+    for c in guard.chunks(5) {
         writeln!(s, "{c:?}").unwrap();
     }
     s += "## capacity\n";
@@ -342,7 +344,7 @@ fn main() {
         a = b;
     }
     let load = ms(t);
-    let (fp, times) = fingerprint(&a);
+    let (fp, times) = fingerprint(&mut a);
     std::fs::write(out, &fp).expect("write fingerprint");
     eprintln!("load or build {load:.1} ms");
     // T-3954: the lines keeping a routed return run (`Network::line_back`)
@@ -386,7 +388,7 @@ fn main() {
         }
     }
     // T-4032: those edits each undone leave every figure as it was
-    let (again, _) = fingerprint(&a);
+    let (again, _) = fingerprint(&mut a);
     let moved = fp.lines().zip(again.lines()).filter(|(x, y)| x != y).count() + fp.lines().count().abs_diff(again.lines().count());
     eprintln!("after the timed edits and undos: {}", if moved == 0 { "fingerprint identical".to_string() } else { format!("{moved} lines differ") });
     if moved != 0 {

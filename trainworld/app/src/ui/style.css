@@ -219,7 +219,7 @@ svg .stroke2 { stroke-width: 2; }
 @media (hover: hover) { .help-q:hover { color: var(--accent); } }
 .help-q svg { width: 12px; height: 12px; flex: none; }
 .help-q.open svg { transform: rotate(90deg); }
-.help-a { margin: 0 0 6px 16px; }
+.help-a { margin: 0 0 6px 16px; white-space: pre-line; }
 .help-ctl { color: var(--accent); }
 /* T-2264: the explainer opened by the "?" beside the effective time */
 .help-topic p { margin: 0 0 6px; }
@@ -262,6 +262,9 @@ svg .stroke2 { stroke-width: 2; }
 .sp-title .sp-close { margin-left: auto; }
 .sp-body { display: flex; gap: 28px; align-items: flex-start; }
 .sp-left { flex: 0 0 330px; min-width: 0; }
+/* T-3742: a rail line's Offset column */
+.sp-left.sp-nudge { flex-basis: 430px; }
+table.sched td.sched-offset .stepper .v { min-width: 50px; }
 .sp-left .h:first-child { margin-top: 6px; }
 .sp-left .h.set-by { font-weight: 400; color: var(--muted); align-items: center; }
 .sp-left .h.set-by .right { margin-left: 12px; color: var(--text); }
@@ -293,7 +296,7 @@ svg .stroke2 { stroke-width: 2; }
 .sp-row.now .sp-hour { background: color-mix(in srgb, var(--accent) 22%, var(--bg)); }
 @media (max-width: 720px) {
   .sp-body { flex-direction: column; gap: 8px; }
-  .sp-left { flex: none; width: 100%; }
+  .sp-left, .sp-left.sp-nudge { flex: none; width: 100%; }
   .sp-right { width: 100%; }
 }
 /* T-3469: the timetable (TrainTable.tsx), as a printed one: a column per train, small type */
@@ -330,6 +333,16 @@ svg .stroke2 { stroke-width: 2; }
 .tt-scroll.dragging, .tt-scroll.dragging *, .tt-chart:active { cursor: grabbing; }
 /* T-3817: over a drawn column the hovered one lands on, the table's own background */
 .tt-cover { position: absolute; top: 0; bottom: 0; z-index: 1; background-color: var(--bg); background-image: inherit; pointer-events: none; }
+/* T-4276: a group's looks b and c, each line on rows of its own: a column's border and hover only where it has a time */
+.tt-body.lanes { background-image: none; }
+.tt-body.lanes .tt-col { border-left: none; pointer-events: none; }
+.tt-body.lanes .tt-col span:not(:empty) { border-left: 1px solid var(--shade); pointer-events: auto; }
+.tt-rule { position: absolute; left: 0; right: 0; z-index: 2; height: 1px; background: var(--rule); pointer-events: none; }
+.tt-rule.faint { background: var(--shade); }
+.tt-names span.ln { display: flex; justify-content: flex-end; align-items: center; gap: 4px; }
+.tt-names span.ln.band { justify-content: flex-start; padding-left: 2px; font-weight: 700; }
+.tt-names span.ln > .nm { height: auto; min-width: 0; padding: 0; line-height: inherit; }
+.tt-names span.tt-lane { flex: none; height: 11px; min-width: 11px; padding: 0 2px; border-radius: 3px; background: var(--c); color: var(--ct); font-weight: 700; line-height: 11px; text-align: center; overflow: visible; }
 .help-panel dl { display: grid; grid-template-columns: 170px 1fr; gap: 3px 12px; margin: 0; }
 .help-panel dt { color: var(--muted); }
 .help-panel dd { margin: 0; }
@@ -461,8 +474,8 @@ body.resizing, body.resizing * { user-select: none; }
 .lines-box.vis-on .rows > li.in-group { padding-left: 6px; }
 .lines-box.vis-on .rows > li.in-group > .vis-check { margin-right: calc(18px * var(--depth, 1) - 2px); }
 .lines-box.vis-on .sort-head > :is(.sort-btn, .sort-lead):first-child { padding-left: calc(11 * var(--px) + 8px); }
-/* T-3420: Settings' Show levels, the label over the level buttons */
-:is(:root, :root[data-shade="dark"]) .level-toggles .btn.lv.on { border-color: color-mix(in srgb, var(--lc) 60%, var(--bg)); box-shadow: none; }
+/* T-3420, T-4406: Settings' Show, the label over the level and mode buttons */
+:is(:root, :root[data-shade="dark"]) :is(.level-toggles .btn.lv, .mode-toggles .btn).on { border-color: color-mix(in srgb, var(--lc) 60%, var(--bg)); box-shadow: none; }
 .level-head { display: flex; align-items: center; gap: 10px; height: 24px; }
 .level-head .btn.text.mini { height: 22px; padding: 0 7px; font-size: 12px; }
 .level-show { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
@@ -593,6 +606,13 @@ body.resizing, body.resizing * { user-select: none; }
 /* a hairline slider (the settings pane's) */
 .slider { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
 .memory-bad { color: var(--bad); }
+/* T-3932: the Cores slider, its lines closer under it than the list's rows are to each other */
+.cores { display: flex; flex-direction: column; gap: 2px; }
+/* (in a narrow dock the Auto and Reload buttons go under their row rather than past the panel's edge) */
+.cores > .slider { margin-top: 0; flex-wrap: wrap; row-gap: 4px; }
+.cores > .slider input { min-width: 60px; }
+.cores-reload { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.cores .btn.text.mini { height: 22px; padding: 0 7px; font-size: 12px; }
 .shape-grid .slider { margin-top: 0; }
 .shape-grid .slider > span { min-width: 56px; }
 .shape-grid .slider + .slider .group > .btn { margin-top: -1px; }
@@ -791,6 +811,7 @@ svg.junction-map { display: block; margin: 8px auto 2px; width: 112px; height: 1
 .complex-stations { margin-top: 6px; }
 .complex-stations .val { min-width: 40px; }
 .complex-stations .val.bad, .rows .val.bad { color: var(--bad); }
+.rows > li.line-fare-cap { color: var(--bad); font-size: 12px; min-height: 0; padding: 0 0 4px; }
 /* T-3154, T-3173: a station's row: name, a Lines column of up to 3 bullets and a "+", figures, terminal button */
 .rows.pick.complex-stations > li { padding-top: 1px; padding-bottom: 1px; }
 .complex-stations .terminal-slot { flex: none; width: 28px; display: inline-flex; justify-content: flex-end; }
@@ -803,6 +824,18 @@ svg.junction-map { display: block; margin: 8px auto 2px; width: 112px; height: 1
 .board-bar .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); }
 .board-bar .fill.over { background: var(--warn); }
 .board-bar .seats { position: absolute; top: -3px; bottom: -3px; width: 1px; background: var(--text); }
+/* T-4243: the train panel's speed dial (ui/inspector/Speedometer.tsx); the rim is a conic gradient under the svg */
+/* her 11-25: the next stop's label over its name, two 24 px rows, with the dial beside them at the panel's right */
+.next-stop { display: flex; align-items: center; gap: 8px; margin: 4px 0 2px; }
+.next-stop-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.next-stop-text > div { padding: 2px 0; }
+.speedo { position: relative; flex: none; overflow: hidden; }
+.speedo-rim { position: absolute; left: 0; top: 0; border-radius: 50%; }
+.speedo svg { position: relative; display: block; width: 100%; height: 100%; overflow: visible; stroke: none; }
+.speedo-needle { stroke: var(--text); stroke-width: 2; stroke-linecap: round; }
+.speedo-hub { fill: var(--bg); stroke: var(--rule); }
+.speedo-fig { font-size: 14px; font-weight: 700; text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; }
+.speedo-unit { font-size: 12px; fill: var(--muted); text-anchor: middle; }
 .rows .grow.chip-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .moves .what { display: flex; flex-direction: column; gap: 1px; }
 /* T-164: a station's waiting riders, a line and direction a row */
@@ -945,9 +978,9 @@ rect.now { fill-opacity: .45; }
 .hist-hol { fill: #ff5fa2; stroke: none; }
 .hist-hol.rush { fill: #ffafd0; }
 
-.stepper { display: inline-flex; vertical-align: middle; }
+.stepper { display: inline-flex; align-items: stretch; vertical-align: middle; }
 .stepper .btn { height: 24px; min-width: 24px; width: 24px; padding: 0; }
-.stepper .v { min-width: 38px; height: 24px; display: grid; place-items: center;
+.stepper .v { min-width: 38px; min-height: 24px; display: grid; place-items: center;
               border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
               font-variant-numeric: tabular-nums; }
 .stepper.wide .v { min-width: 52px; }
@@ -1011,6 +1044,13 @@ rect.now { fill-opacity: .45; }
 .order li.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
 .order li.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
 .h .sort-stops { margin-left: 8px; font-weight: 400; }
+/* T-4259: a line's stations renamed together, a box per station on the line's bar */
+.stops.rename li { min-height: 28px; }
+.rename-box { flex: 1; min-width: 0; height: 24px; box-sizing: border-box; margin: 0; padding: 0 4px; font: inherit; color: var(--text);
+  background: var(--bg); border: 1px solid var(--rule); border-radius: 0; }
+.rename-box:focus { border-color: var(--accent); outline: 0; }
+.rename-box.changed { font-weight: 700; }
+.rename-stops .line-stop-actions { margin: 8px 0 12px; }
 /* T-1464: a bus line's stops: a square at each end, a ring at a station, small rings for the street stops */
 .bus-stops { list-style: none; margin: 0; padding: 0; }
 .bus-stops li { display: flex; align-items: center; gap: 8px; min-height: 25px; }
@@ -1085,9 +1125,10 @@ rect.now { fill-opacity: .45; }
 .stops .route-mark.crossing::after { transform: rotate(-45deg); }
 /* T-1168: the stops with the related lines; the drawing (--gw wide, the line at --spine) is one SVG
    beside the rows, so the rows draw no bar or dot of their own */
-.h .related-toggle { align-self: center; margin-left: 6px; color: var(--muted); width: 22px; min-width: 22px; height: 22px; }
-.h .related-toggle svg { width: 19px; height: 19px; }
-.h .related-toggle:hover { color: var(--text); }
+.h .related-toggle, .h .rename-toggle { align-self: center; margin-left: 6px; color: var(--muted); width: 22px; min-width: 22px; height: 22px; }
+.h .related-toggle svg, .h .rename-toggle svg { width: 19px; height: 19px; }
+.h .related-toggle:hover, .h .rename-toggle:hover { color: var(--text); }
+.h .related-toggle + .rename-toggle { margin-left: 2px; }
 .h .btn.related-toggle.on { background: var(--tint); color: var(--text); }
 .related { position: relative; }
 .related-draw { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: 1; }
@@ -1287,16 +1328,23 @@ button.status-tag:hover { background: var(--shade); color: var(--text); }
 .map-find { display: flex; align-items: center; gap: 6px; max-width: 100%; }
 .demand-selector { display: flex; flex-wrap: wrap; max-width: 100%; }
 /* T-2657: demand stopped for good, top centre above the other bars; the error is the small line under it */
-.demand-stopped-note { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 6; zoom: var(--ui, 1);
+.demand-stopped-note { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 8; zoom: var(--ui, 1);
   width: max-content; max-width: calc(100% - 20px); padding: 8px 10px; background: var(--bg); border: 1px solid var(--bad);
   color: var(--text); font-size: 13px; }
 @container map-column (max-width: 1350px) { .demand-stopped-note { top: 46px; } }
 @container map-column (max-width: 1000px) { .demand-stopped-note { top: 80px; } }
 @container map-column (max-width: 680px) { .demand-stopped-note { top: 148px; } }
 /* T-2802: low on the map and clear of the tutorial's card; taps go through the words, only the close button takes them */
-.no-market-note { position: absolute; left: 8px; right: 8px; bottom: 26px; z-index: 5; zoom: var(--ui, 1); display: flex; align-items: center; justify-content: space-between; gap: 8px;
+.no-market-note { position: absolute; left: 8px; right: 8px; bottom: 26px; z-index: 8; zoom: var(--ui, 1); display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 4px 4px 4px 10px; background: var(--bg); border: 1px solid var(--accent); color: var(--text); font-size: 13px; pointer-events: none; }
 .no-market-note .btn { flex: none; pointer-events: auto; }
+/* T-4106: the install note, clear of the map's attribution button under it, its Install and close buttons side by
+   side. Never over the tutorial card: hidden while the whole card is out, which is always except on a phone held
+   upright with the card folded (the card's rules below). */
+.install-banner { bottom: 40px; }
+.install-acts { flex: none; display: flex; align-items: center; gap: 4px; }
+body:has(.guide.open) .install-banner { display: none; }
+@media not ((max-width: 600px) and (min-height: 560px)) { body:has(.guide) .install-banner { display: none; } }
 .dsn-row { display: flex; align-items: center; gap: 10px; }
 .dsn-row span { min-width: 0; }
 .dsn-row .btn { flex: none; border-color: var(--bad); color: var(--bad); }
@@ -1308,7 +1356,7 @@ button.status-tag:hover { background: var(--shade); color: var(--text); }
 .demand-selector .hint-cell { flex: none; display: grid; place-items: center; width: 28px; height: 28px;
   border: 1px solid var(--rule); background: var(--bg); color: var(--text); }
 /* T-1835: no outline, a lighter purple */
-.hint-cell .bubble { fill: color-mix(in oklab, color-mix(in oklab, #ff4d4d, #4d4dff) 62%, #fff); stroke: none; }
+.hint-cell .bubble, .select-bar .bubble { fill: color-mix(in oklab, color-mix(in oklab, #ff4d4d, #4d4dff) 62%, #fff); stroke: none; }
 /* T-1851: the track row's icon has a yellow line along its lower right; the station row's has a small
    blue station circle on top (the entries blue of map/stationCircles.ts) */
 .hint-cell .yline { stroke: var(--yellow); stroke-width: 1.8; }
@@ -1340,8 +1388,17 @@ button.status-tag:hover { background: var(--shade); color: var(--text); }
    under it keeps every pointer event. */
 .loading-card-wrap { position: absolute; left: 0; right: 0; top: var(--bar-h); bottom: 0; z-index: 6;
   display: grid; place-items: center; padding: 16px; pointer-events: none; }
-.loading-card { background: var(--bg); border: 1px solid var(--rule); padding: 14px 20px;
-  min-width: min(260px, 100%); max-width: 100%; text-align: center; }
+.loading-card-wrap.dragged { z-index: 40; }
+/* T-4346: the box a drag places, in window px (it is not zoomed). It holds the card's width and the card fills it: a
+   percentage on the card would be of this box's own shrink-to-fit width (T-4440). */
+.loading-card-pos { pointer-events: none; min-width: min(calc(260px * var(--ui, 1)), 100%); max-width: 100%; }
+.loading-card { position: relative; background: var(--bg); border: 1px solid var(--rule); padding: 14px 20px; text-align: center; }
+.loading-card.movable { pointer-events: auto; cursor: grab; user-select: none; touch-action: none; }
+.loading-card.dragging { cursor: grabbing; }
+.btn.icon.loading-card-close { position: absolute; top: 6px; right: 6px; width: 22px; min-width: 22px; height: 22px;
+  border-color: transparent; background: none; }
+.btn.icon.loading-card-close:hover { background: var(--shade); }
+.loading-card-close svg { width: 12px; height: 12px; }
 .loading-card p + p { margin-top: 2px; }
 /* T-1479: the share done at the bar's left end, the time left at its right */
 .loading-card .load-left { display: flex; justify-content: space-between; gap: 12px; margin-top: 0; }
@@ -1431,8 +1488,10 @@ section + section > .changelog-head { margin-top: 16px; }
 /* T-1612: the bin sits on the card's bottom right, where the saves panel's buttons are */
 .start-slot { position: relative; }
 .start-delete { position: absolute; right: 8px; bottom: 8px; }
-/* T-3395: the damaged line is the card's last, beside the bin */
-.start-save .save-damaged { padding-right: 36px; }
+/* T-4126: Download beside the bin */
+.start-download { position: absolute; right: 42px; bottom: 8px; }
+/* T-3395: the damaged line is the card's last, beside the buttons */
+.start-save .save-damaged { padding-right: 70px; }
 .start-saves .pane-foot { justify-content: flex-start; margin-top: 6px; }
 .start-save .save-info { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 /* T-728: the new game sheet, in the start menu's box or the saves panel */
@@ -1591,6 +1650,12 @@ button.save-add:hover { color: var(--text); }
 .tool-bar .stepper.wide .v { min-width: 72px; }
 .tool-bar .btn.icon svg { width: 19px; height: 19px; }
 .tool-bar .tb-narrow, .tool-bar-pop { display: none; }
+/* T-4330: the Select tool's modes, her icons: track in the blueprint blue (game/shadeTable.ts markBlueprint), track in
+   grey, the purple bubble; the selection bar under the bar (its 28 px buttons, 6 px padding, 3 px of border, a 6 px gap) */
+.select-bar .sm-blueprint { color: #2f62b3; }
+:root[data-shade="dark"] .select-bar .sm-blueprint { color: #8db6ee; }
+.select-bar .sm-track { color: var(--muted); }
+.blueprint-bar.under-bar { margin-top: 49px; }
 /* T-2284: the click mode's colour round the map, full at the edge and gone 8 px in; nothing at the
    map's edges sits within it (the tool notes, the attribution, the phone bars are 10 px in) */
 .mode-aura { position: absolute; inset: 0; z-index: 6; pointer-events: none;
@@ -1602,11 +1667,11 @@ button.save-add:hover { color: var(--text); }
 /* T-1837: the three toggles after the track type share one line, wrapping together */
 .build-toggles { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
 /* T-478: each level button carries its level's track colour (--lc, palette.ts), the chosen one in full */
-.btn.lv { min-width: 32px; padding: 0 4px; font-variant-numeric: tabular-nums;
-          background: color-mix(in srgb, var(--lc) 30%, var(--bg)); border-color: color-mix(in srgb, var(--lc) 60%, var(--bg)); }
-.btn.lv:hover { background: color-mix(in srgb, var(--lc) 48%, var(--bg)); }
-.btn.lv.on { background: var(--lc); color: var(--lk); border-color: var(--net-ink); box-shadow: inset 0 0 0 1px var(--net-ink); }
-:root[data-shade="dark"] .btn.lv.on { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+.btn.lv, .mode-toggles .btn { background: color-mix(in srgb, var(--lc) 30%, var(--bg)); border-color: color-mix(in srgb, var(--lc) 60%, var(--bg)); }
+.btn.lv { min-width: 32px; padding: 0 4px; font-variant-numeric: tabular-nums; }
+.btn.lv:hover, .mode-toggles .btn:hover { background: color-mix(in srgb, var(--lc) 48%, var(--bg)); }
+:is(.btn.lv, .mode-toggles .btn).on { background: var(--lc); color: var(--lk); border-color: var(--net-ink); box-shadow: inset 0 0 0 1px var(--net-ink); }
+:root[data-shade="dark"] :is(.btn.lv, .mode-toggles .btn).on { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
 /* the four tools, two by two (T-1128) */
 .tool-pick { display: grid; grid-template-columns: 1fr 1fr; }
 .group.tool-pick > .btn:nth-child(n+3) { margin-top: -1px; }
@@ -1661,9 +1726,12 @@ button.save-add:hover { color: var(--text); }
 .tool-tag .tip-grid > .tip-gap { height: 4px; }
 .tool-tag .tip-swatch { display: inline-block; width: 8px; height: 8px; margin-right: 4px; vertical-align: 0; }
 /* T-2271: a count's size on a log scale, a tick at each power of ten (the station tool's trips near) */
+.tool-tag .near-row { display: flex; align-items: center; gap: 4px; }
+.tool-tag .near-row .kind-icon { display: flex; flex: none; }
+.tool-tag .near-row svg { width: 14px; height: 14px; }
 .tool-tag .size-bar { position: relative; width: 0; min-width: 100%; height: 4px; margin: 3px 0 2px;
   background: color-mix(in srgb, var(--map-ink) 14%, transparent); }
-.tool-tag .size-bar i { display: block; height: 100%; background: color-mix(in srgb, var(--map-ink) 62%, transparent); }
+.tool-tag .size-bar i { display: block; height: 100%; background: var(--kind, color-mix(in srgb, var(--map-ink) 62%, transparent)); }
 .tool-tag .size-bar::after { content: ""; position: absolute; inset: 0;
   background: repeating-linear-gradient(to right, transparent 0 calc(33.333% - 1px), var(--map-land) calc(33.333% - 1px) 33.333%); }
 /* T-1495: a coloured span in a tag stops 2 px short at the bottom, so the spans of rows below one another leave a gap
@@ -1681,6 +1749,11 @@ button.save-add:hover { color: var(--text); }
 .grabbing, .grabbing * { cursor: grabbing !important; }
 .pi-mark.drag:hover::before { background: var(--tint); }
 .snap-ring { width: 16px; height: 16px; margin: -8px 0 0 -8px; border: 2px solid var(--accent); border-radius: 50%; }
+/* T-4048: a passage's or connection's remove button while a passage is placed (map/joinButtons.ts); hovered, the
+   delete tool's ring round a station about to go */
+.btn.icon.join-x { position: absolute; left: 0; top: 0; width: 18px; min-width: 18px; height: 18px; margin: -9px 0 0 -9px; pointer-events: auto; }
+.btn.icon.join-x svg { width: 12px; height: 12px; }
+.btn.icon.join-x:hover { background: var(--bg); outline: 2px solid var(--accent); outline-offset: 0; }
 /* T-1721: the track tool's point: branching off track, joining it, or running beside it */
 .snap-ring.branch, .snap-ring.join { width: 19px; height: 19px; margin: -9.5px 0 0 -9.5px; border-color: var(--bg); }
 .snap-ring.branch { background: var(--bad); }
@@ -1710,6 +1783,7 @@ button.save-add:hover { color: var(--text); }
 .touch-handle::after { content: ""; position: absolute; left: 15px; top: 15px; width: 10px; height: 10px; border-radius: 50%;
   background: #fff; border: 2px solid var(--net-ink); }
 .stn-label.plan { opacity: 0.6; }
+.stn-label.bus { font-size: calc(10.5px * var(--ui, 1)); opacity: 0.85; }
 html.no-blueprints .stn-label.plan { display: none; }
 .track-modes .group { display: grid; grid-template-columns: 1fr 1fr; }
 .track-modes .btn { white-space: normal; height: auto; min-height: 40px; line-height: 1.35; padding: 4px 6px; }
@@ -2122,9 +2196,10 @@ html.no-blueprints .stn-label.plan { display: none; }
 .search-mark { width: 10px; height: 10px; margin: 0 3px; flex: none; border-radius: 50%; background: #fff; border: 2px solid var(--net-ink); }
 .search-mark.city { border-radius: 0; background: var(--muted); border-color: var(--muted); }
 .search-mark.place { background: none; border-color: var(--muted); }
-/* T-1822: the tutorial card, a flat post-it under the search button. Under the search results (z-index 4)
-   when they open. */
-.guide { position: absolute; right: 10px; top: 46px; z-index: 3; width: 240px; max-width: calc(100% - 20px);
+/* T-1822: the tutorial card, a flat post-it under the search button. In front of everything drawn on the map
+   (labels, marks, hover tags; the highest of those is 6), under the search results when they open (T-4099). */
+.map-top-left:has(.map-search:not(.closed)) { z-index: 8; }
+.guide { position: absolute; right: 10px; top: 46px; z-index: 7; width: 240px; max-width: calc(100% - 20px);
   padding: 8px 10px 10px; background: color-mix(in srgb, var(--yellow) 24%, var(--bg)); color: var(--text);
   zoom: var(--ui, 1); }
 :root[data-shade="dark"] .guide { background: color-mix(in srgb, var(--yellow) 14%, var(--bg)); }
@@ -2209,10 +2284,12 @@ html.no-blueprints .stn-label.plan { display: none; }
   .sky-status .status-tag { width: max-content; max-width: calc(100cqw - 20px); }
   #map:has(.sky-status .status-tag) .guide { top: 66px; }
   .blueprint-bar { top: 178px; }
+  .blueprint-bar.under-bar { top: 148px; }
 }
 /* T-1868: with no room for the picture beside the demand row, the purpose filter goes first */
 @container map-column (max-width: 460px) {
-  #map { --sky-w: clamp(100px, calc(100cqw / var(--ui, 1) - 250px), 250px); }
+  /* the strip shrinks (to 100 px at 360) so the demand row, Total included, stays on one line (T-4128) */
+  #map { --sky-w: clamp(100px, calc(100cqw / var(--ui, 1) - 300px), 250px); }
   .demand-selector .purpose-filter { display: none; }
 }
 /* T-1263: on a phone the Select tool's bar sits on the map's bottom edge in one row that fits a 390 px
@@ -2245,6 +2322,9 @@ html.no-blueprints .stn-label.plan { display: none; }
   .tool-bar-pop .btn.lv { min-width: calc(40px / var(--ui, 1)); }
   /* the tool notes (the mode's descriptor first) right above a bar */
   #main:has(.tool-bar, .blueprint-bar) #tools { bottom: calc(36px / var(--ui, 1) + 26px); }
+  /* T-4330: the selection bar over the Select tool's bar, the tool notes and the level choices over both */
+  .blueprint-bar.under-bar { top: auto; margin: 0 0 calc(36px / var(--ui, 1) + 17px); }
+  #main:has(.under-bar) #tools { bottom: calc(72px / var(--ui, 1) + 43px); }
   /* T-3516: the track bar's one row is about 500 px of buttons, so on a phone the snap buttons take a row of their own under the rest */
   @media (max-width: 540px) {
     .track-bar { flex-wrap: wrap; overflow-x: hidden; }
@@ -2266,6 +2346,7 @@ html.no-blueprints .stn-label.plan { display: none; }
   .blueprint-levels { display: block; position: absolute; left: 50%; bottom: calc(36px / var(--ui, 1) + 26px); transform: translateX(-50%); z-index: 4; }
   /* T-3691: eleven levels are wider than a phone held upright: two rows there */
   :is(.tool-bar-pop, .blueprint-levels) .group.levels { flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100vw / var(--ui, 1) - 32px); }
+  .under-bar ~ .blueprint-levels { bottom: calc(72px / var(--ui, 1) + 43px); }
 }
 
 /* T-195: the trip explorer's inspector and its canvas over the demand views' */

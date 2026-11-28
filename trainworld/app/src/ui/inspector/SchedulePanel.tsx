@@ -1,8 +1,8 @@
 // T-3346 stage 1: the schedule panel, centred like Community (notes/T-3346.md). A line's, opened
 // from its panel's schedule heading: the schedule in Simple mode on the left (the line panel's own
 // table, steppers and dots), its departures board and timetable chart on the right. A group's,
-// opened from the group view: the group's chart, the longest line's stops down its side and the
-// others drawn where they share its track. A bus or ferry line's (T-3703) is the left side without the board.
+// opened from the group view: a timetable of every station of its lines (T-4276) over the chart of
+// the longest line, the others drawn where they share its track. A bus or ferry line's (T-3703) is the left side without the board.
 // docs/ui-panels.md "Schedule panel".
 
 import { signal } from "@preact/signals";
@@ -231,8 +231,8 @@ function LineBody({ l, st }: { l: LineInput; st: LineStats }) {
   const any = related.length > 0 || (!!links && (links.shared.size > 0 || links.passes.length > 0));
   return (
     <div class="sp-body">
-      <div class="sp-left">
-        <Schedule l={l} st={st} period={periodAt(lineSeconds(st))} limits={limits} crowd={periods} label={t("schedulePanel.setBy")} weekends hours above={<Periods l={l} st={st} />} />
+      <div class="sp-left sp-nudge">
+        <Schedule l={l} st={st} period={periodAt(lineSeconds(st))} limits={limits} crowd={periods} label={t("schedulePanel.setBy")} weekends hours nudge above={<Periods l={l} st={st} />} />
         <Board key={l.num} l={l} st={st} />
       </div>
       <div class="sp-right">
@@ -246,14 +246,10 @@ function LineBody({ l, st }: { l: LineInput; st: LineStats }) {
  * T-3767: its periods and hours as a rail line's. */
 function BusBody({ l, st }: { l: LineInput; st: LineStats }) {
   const { periods } = useLinePeriods(l.id, l);
-  // T-3378: a BRT line's headways are limited by its lanes' room
-  const w = world.value!;
-  const lanes = !!st.bus?.brt && !!st.bus.built;
-  const limits = useClockQuery(lanes ? { what: "lineHeld", line: l.num, rows: true } : null, [l.num, w.version, lanes], (d) => limitsFrom(d, "bus")) ?? NO_LIMITS;
   return (
     <div class="sp-body">
       <div class="sp-left">
-        <Schedule l={l} st={st} period={periodAt(lineSeconds(st))} limits={limits} crowd={periods} label={t("schedulePanel.setBy")} weekends hours above={<Periods l={l} st={st} />} />
+        <Schedule l={l} st={st} period={periodAt(lineSeconds(st))} crowd={periods} label={t("schedulePanel.setBy")} weekends hours above={<Periods l={l} st={st} />} />
       </div>
     </div>
   );
@@ -342,10 +338,11 @@ export function ScheduleButton({ l, st }: { l: LineInput; st: LineStats }) {
   return <button class="btn icon mini sched-open" aria-label={tip} data-tip={tip} onClick={() => (scheduleShown.value = { kind: "line", line: l.id })}><Icon.timetable /></button>;
 }
 
-/** The group view's icon: the group's chart, for a group of two or more running rail lines. */
+/** The group view's icon: the group's timetable and chart, for a group of two or more running rail lines; the
+ * line panel's icon and hover, so it is found where a line's is (T-4276). */
 export function GroupChartButton({ ls }: { ls: readonly LineInput[] }) {
   const w = world.value;
   if (!w || ls.filter((l) => charted(w.lineStats[l.id], l)).length < 2 || !ls[0].group) return null;
-  const tip = t("schedulePanel.groupChart");
-  return <button class="btn icon mini related-toggle" aria-label={tip} data-tip={tip} onClick={() => (scheduleShown.value = { kind: "group", group: ls[0].group! })}><Icon.marey /></button>;
+  const tip = t("schedulePanel.open");
+  return <button class="btn icon mini related-toggle" aria-label={tip} data-tip={tip} onClick={() => (scheduleShown.value = { kind: "group", group: ls[0].group! })}><Icon.timetable /></button>;
 }

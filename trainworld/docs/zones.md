@@ -170,7 +170,12 @@ whole si, gun and gu less what a metro or Seoul's pack holds. Ulleung and Ongjin
 with no zone within 10 km, are dead space. **Malaysia** (T-1738) zones its mukim the same way, by
 district, with the floor, cap and no-exclaves rule but the usual density floor (the interiors of Pahang,
 Sabah and Sarawak dead space); its geoBoundaries ADM3 joins same-named mukim of different states into one
-feature, so `world_plan.GB_SPLIT_FAR` makes each part over 50 km away a unit of its own. **Indonesia**
+feature, so `world_plan.GB_SPLIT_FAR` makes each part over 50 km away a unit of its own. **Norway** (T-4364):
+GISCO's NUTS file draws Hvaler's islets into Buskerud and Færder's into Telemark, so `world_plan.NUTS_STRAY` gives a
+listed unit's parts over 20 km from its biggest part to the unit named (Østfold, Vestfold); a distance rule alone would
+also move Trøndelag's Frøya skerries. **Macau** (T-4364): Natural Earth's outline predates the reclamations (NAPE, east
+Taipa, Cotai), so `world_plan.NE_REPLACE` takes OSM's Macau relation's land as Macau's and cuts it out of every other
+country's, China's units and Zhuhai's zone included. **Indonesia**
 (T-1738) zones its kabupaten with the floor, cap and no-exclaves rule and a density floor of **10** a km2
 (Kalimantan's river towns are zones; its far interior and Papua's southern swamps dead space). **Canada zones its cities and the corridors
 between**: a census subdivision whose own centre has fewer than **100,000** people within **150 km**
@@ -656,8 +661,9 @@ is known without its files (T-302, T-400):
   not list is sea, known flat; one it lists that cannot be had is a failure, retried, never read as flat.
 - **Street speeds** (clock worker, T-1577): for a bus's speed, a zone's own pack is asked for ranges of its `.bin`
   (people and jobs per cell, the cell's zone, the zones' squares and land) whenever its mask is for the view or an
-  edit, and where a bus route is drawn or loaded (a game's load: its bus routes' zones only, T-3686); nothing but a
-  load waits for it, and bus lines are timed again when it lands. A pack without those arrays
+  edit, and where a bus route is drawn or loaded (a game's load: its bus routes' zones only, T-3686, read from the save and
+  put in before the network, so the load's one settle times its buses on them, T-4193); nothing but a load waits for it. When it lands only the bus lines whose route meets its squares are timed again (all of them for the
+  first speeds of a game), and the clock worker sends a state only if one was [T-4155]. A pack without those arrays
   leaves its buses at the top speed (track-and-service.md 6.7).
 - **Outlines**: one source and line layer hold the outlines of the zones whose boxes meet the view,
   fetched as the view comes near them at zoom 5 to 10.5 (they fade out at 10.5); a zone's footprint

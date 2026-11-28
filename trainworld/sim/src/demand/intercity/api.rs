@@ -43,11 +43,13 @@ impl IntercityApi {
     }
     /// As `DemandApi::transfers` (T-176): this market's transfers over the periods held.
     pub fn transfers(&self, sel: &[u8]) -> Vec<f32> {
+        let Some(svc) = self.svc.as_ref() else { return vec![] };
+        let dsel = svc.in_any(sel);
         let mut out = vec![];
         for st in self.per.iter().flatten() {
-            transfer_pairs(&st.g, &st.xi, &st.xfer, sel, &mut out);
+            transfer_pairs(&st.g, &st.xi, &st.xfer, &dsel, &mut out);
         }
-        out
+        svc.out_pairs(out, sel)
     }
     /// Where the longer trips of a selection of local cells go and come from (T-118).
     ///
@@ -154,6 +156,8 @@ pub(super) fn access_list(weights: BTreeMap<usize, f32>, positive: bool, comp: &
 #[wasm_bindgen]
 pub struct IntercityApi {
     pub(super) m: Rc<Market>,
+    /// T-3160: keeps the inter-city starts in this thread's skims tables (`MarketLive`).
+    pub(super) _live: MarketLive,
     /// The zone pairs between zones some station serves (T-174), two by two: (lower zone, higher
     /// zone), then the same reversed, in the order of (lower, higher) (`pair_at` searches it).
     pub(super) pairs: Vec<Pair>,
@@ -192,6 +196,7 @@ pub struct IntercityApi {
     pub(super) ups_in: Vec<u8>,
     /// The passages of the next `set_network` (`set_passages`, T-1281).
     pub(super) passages_in: Vec<u32>,
+    pub(super) apart_in: Vec<u32>,
     /// `DemandApi::set_span` (T-842).
     pub(super) span_in: Vec<f32>,
     /// set_bus (T-1464)

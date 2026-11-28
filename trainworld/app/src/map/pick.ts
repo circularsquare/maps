@@ -18,8 +18,9 @@ import { LOT_STRIDE } from "./facilityPlace";
 import { BAND_M_RANGE, BAND_RANGE, BAND_STRIDE } from "./lineBands";
 import { floorAt } from "./buildingFloors";
 import { buildingMembersById } from "../game/buildingView";
-import { hidden, levelHidden, pickSkip } from "./visibility";
+import { hidden, nodeOff, pickSkip } from "./visibility";
 import { profileLine } from "./profiles";
+import { timed } from "../game/stepTimes";
 
 export const SLOP_PX = 7;
 /** projected points, reused (topSeg runs over every segment on each pointer move) */
@@ -72,15 +73,15 @@ const widest = new WeakMap<Float32Array, number>();
 export function carryGrids(was: NetworkBuffers | null, n: NetworkBuffers, check = false) {
   const p = n.patch;
   if (!was || !p || was.serial !== p.base) return;
-  for (const [name, a, b, runs] of [["track", was.track, n.track, p.track], ["lines", was.lines, n.lines, p.lines]] as const) {
+  for (const [name, a, b, runs] of [["track", was.track, n.track, p.track], ["lines", was.lines, n.lines, p.lines]] as const) timed("net.grids." + name, () => {
     const g = grids.get(a.seg);
-    if (!g || g.count !== a.count || grids.has(b.seg)) continue;
+    if (!g || g.count !== a.count || grids.has(b.seg)) return;
     const seg = b.seg;
     const levels = CellLevels.carried(g.levels, runs, () => seg, b.count);
     grids.set(seg, { count: b.count, levels });
     const bad = check ? levels.verify() : [];
     if (bad.length) console.error(`T-1030 check: the ${name} pick grid carried over differs from one built anew at ${bad.join(", ")}`);
-  }
+  });
 }
 
 /** Every segment whose box comes within `reach` (local units) of (lx, ly), into NEAR highest index
@@ -94,7 +95,8 @@ function segsNear(seg: Float32Array, count: number, lx: number, ly: number, reac
   }
   let g = grids.get(seg);
   if (!g || g.count !== count) grids.set(seg, (g = { count, levels: new CellLevels(() => seg, count) }));
-  const grid = g.levels.for(reach);
+  const lv = g.levels;
+  const grid = timed("pick.level", () => lv.for(reach));
   if (!grid) return -1;
   let n = 0;
   grid.near(lx, ly, reach, (i) => {
@@ -280,6 +282,15 @@ function buildBlocks(n: NetworkBuffers): LineBlocks {
         if (x > x1) x1 = x;
         if (y < y0) y0 = y;
         if (y > y1) y1 = y;
+        // (T-4075: and the points where the track bends before the next sample)
+        const code = j < count - 1 ? n.sampleBend?.[s0 + j] ?? 0 : 0, m = code % 32, start = (code - m) / 32;
+        for (let q = 1; q <= m && n.bends; q++) {
+          const f = q / (m + 1), bx = x + (S[(s0 + j + 1) * 2] - x) * f + n.bends[(start + q - 1) * 2], by = y + (S[(s0 + j + 1) * 2 + 1] - y) * f + n.bends[(start + q - 1) * 2 + 1];
+          if (bx < x0) x0 = bx;
+          if (bx > x1) x1 = bx;
+          if (by < y0) y0 = by;
+          if (by > y1) y1 = by;
+        }
       }
       box[at * 4] = x0, box[at * 4 + 1] = y0, box[at * 4 + 2] = x1, box[at * 4 + 3] = y1;
       at++;
@@ -370,6 +381,33 @@ function rankLines(near: { num: number; i: number; d: number }[], size?: (num: n
 let cycle: { net: NetworkBuffers; x: number; y: number; order: { num: number; i: number }[]; edge: number } | null = null;
 const CYCLE_PX = 6;
 
+/** The click-again cycle over every route under the pointer: rail and tram lines (nearest first), then
+ * bus and ferry routes, then the track under the rail ones. Undefined where one route or none is there. */
+function cycleShared(ov: Overlay, n: NetworkBuffers, px: number, py: number, slop: number, current: Selection, size?: (num: number, seg: number) => number): Selection | undefined {
+  // a click by the last one, with one of its lines or its track selected, goes on round its order
+  const back = cycle && cycle.net === n ? ov.toScreen(cycle.x, cycle.y) : null;
+  const was = back && Math.hypot(px - back[0], py - back[1]) <= CYCLE_PX ? cycle : null;
+  const at = !was ? -1 : current?.kind === "line" ? was.order.findIndex((x) => String(x.num) === current.line)
+    : current?.kind === "track" && current.edge === was.edge ? was.order.length : -1;
+  if (was && at >= 0) {
+    const next = (at + 1) % (was.order.length + (was.edge >= 0 ? 1 : 0));
+    if (next === was.order.length) return { kind: "track", edge: was.edge };
+    return { kind: "line", line: String(was.order[next].num) };
+  }
+  const rail = rankLines(linesNear(ov, n, px, py, slop), size);
+  const order: { num: number; i: number }[] = rail.map(({ num, i }) => ({ num, i }));
+  // a bus route has no stroke in the buffers (i is -1)
+  if (ov.renderer.busesShown) for (const id of ov.renderer.buses.linesAt(ov, px, py, 16, (id) => order.some((x) => x.num === id))) order.push({ num: id, i: -1 });
+  if (order.length > 1) {
+    const here = ov.screenToLocal(px, py);
+    cycle = here ? { net: n, x: here[0], y: here[1], order, edge: rail.length ? n.lines.edge[rail[0].i] : -1 } : null;
+    const cur = current?.kind === "line" ? order.findIndex((x) => String(x.num) === current.line) : -1;
+    return { kind: "line", line: String(order[cur === 0 ? 1 : 0].num) };
+  }
+  cycle = null;
+  return undefined;
+}
+
 /** `chooseShared`: a click (not a hover). Where several lines are under the pointer it picks the
  * nearest, the larger by `size` (line number, segment) within 2 px, and a click with one of them
  * selected picks the next; after the last, the track, whose inspector lists them all (T-1907, which
@@ -410,8 +448,9 @@ export function pick(ov: Overlay, px: number, py: number, trainsShown: boolean, 
     for (let k = r.tripCount - (first >= 0 ? 0 : 1); k >= 0; k--) {
       const i = k === r.tripCount ? first : k;
       if (k < r.tripCount && i === first) continue;
-      // drawn where the guard holds it (T-1965)
-      const prof = trips[i * 2], dep = trips[i * 2 + 1] + r.tripsEpoch + r.tripLag(i);
+      // drawn where the guard holds it (T-1965); the selection keeps the timetable's departure, which its readers find
+      // the trip by and add the lag to
+      const prof = trips[i * 2], sel = trips[i * 2 + 1] + r.tripsEpoch, dep = sel + r.tripLag(i);
       if (marked && !tripMayBeNear(n, marked, prof, dep, t)) continue;
       if (hidden.lines.has(profileLine(prof))) continue; // T-3420
       const at = tripAt(n, prof, dep, t, r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity, r.laneShiftM, r.bandShiftM, r.sampleBand, r.bandOn, r.passShiftM, r.tripBays ?? undefined, i * BAY_STRIDE);
@@ -425,7 +464,7 @@ export function pick(ov: Overlay, px: number, py: number, trainsShown: boolean, 
           const u = Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / (len * len)));
           const d = (x0 + u * dx - px) ** 2 + (y0 + u * dy - py) ** 2;
           if (d < best) {
-            return { kind: "train", line: String(at.line), profile: prof, dep };
+            return { kind: "train", line: String(at.line), profile: prof, dep: sel };
           }
         }
         continue;
@@ -433,7 +472,7 @@ export function pick(ov: Overlay, px: number, py: number, trainsShown: boolean, 
       const [x, y] = ov.toScreen(at.x, at.y);
       const d = (x - px) ** 2 + (y - py) ** 2;
       if (d < best) {
-        return { kind: "train", line: String(at.line), profile: prof, dep };
+        return { kind: "train", line: String(at.line), profile: prof, dep: sel };
       }
     }
   }
@@ -466,30 +505,13 @@ export function pick(ov: Overlay, px: number, py: number, trainsShown: boolean, 
     if (ti >= 0 && narrows(n.track.edge[ti])) return { kind: "track", edge: n.track.edge[ti] };
   }
   if (lineHit && chooseShared) {
-    // a click by the last one, with one of its lines or its track selected, goes on round its order
-    const back = cycle && cycle.net === n ? ov.toScreen(cycle.x, cycle.y) : null;
-    const was = back && Math.hypot(px - back[0], py - back[1]) <= CYCLE_PX ? cycle : null;
-    const at = !was ? -1 : current?.kind === "line" ? was.order.findIndex((x) => String(x.num) === current.line)
-      : current?.kind === "track" && current.edge === was.edge ? was.order.length : -1;
-    if (was && at >= 0) {
-      const next = (at + 1) % (was.order.length + 1);
-      if (next === was.order.length) return { kind: "track", edge: was.edge };
-      return { kind: "line", line: String(was.order[next].num) };
-    }
-    const near = linesNear(ov, n, px, py, slop);
-    if (near.length > 1) {
-      const order = rankLines(near, size);
-      const here = ov.screenToLocal(px, py);
-      cycle = here ? { net: n, x: here[0], y: here[1], order, edge: n.lines.edge[order[0].i] } : null;
-      const cur = current?.kind === "line" ? order.findIndex((x) => String(x.num) === current.line) : -1;
-      return { kind: "line", line: String(order[cur === 0 ? 1 : 0].num) };
-    }
-    cycle = null;
+    const shared = cycleShared(ov, n, px, py, slop, current, size);
+    if (shared) return shared;
   }
   if (lineHit && !(current?.kind === "line" && current.line === lineHit)) return { kind: "line", line: lineHit };
 
   for (let i = n.junctionIds.length - 1; i >= 0; i--) {
-    if (hidden.levels) { const l = hidden.nodeLevel(n.junctionIds[i]); if (l !== undefined && levelHidden(l)) continue; }
+    if (nodeOff(n.junctionIds[i])) continue;
     ov.toScreenInto(n.junctions[i * 2], n.junctions[i * 2 + 1], SCRATCH, 0);
     const d = (SCRATCH[0] - px) ** 2 + (SCRATCH[1] - py) ** 2;
     if (d < best) {
@@ -506,7 +528,7 @@ export function pick(ov: Overlay, px: number, py: number, trainsShown: boolean, 
     const stop = busStopHit(ov, px, py);
     if (stop) return stop;
     const bus = ov.renderer.buses.lineAt(ov, px, py);
-    if (bus >= 0) return { kind: "line", line: String(bus) };
+    if (bus >= 0) return (chooseShared && cycleShared(ov, n, px, py, slop, current, size)) || { kind: "line", line: String(bus) };
   }
   if (lineHit) return { kind: "line", line: lineHit };
   // a car park, under everything (T-1528): the station its hover names, so its complex

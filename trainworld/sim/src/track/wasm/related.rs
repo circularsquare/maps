@@ -86,7 +86,7 @@ impl TrackApi {
     /// Only lines through a complex on its route or on one of its edges are measured.
     pub fn line_related(&self, line: u32, complex_of: &[u32]) -> Vec<f64> {
         let (net, svc) = (&self.w.net, &self.w.svc);
-        let Some(ls) = svc.lines.get(line as usize).filter(|l| l.ok) else { return vec![] };
+        let Some(ls) = svc.lines.get(line as usize).filter(|l| l.ok && !l.stale(net)) else { return vec![] };
         let cx = |n: u32| complex_of.get(n as usize).copied().unwrap_or(NONE);
         let run = &ls.runs[0];
         let lcx: std::collections::HashSet<u32> = run.nodes.iter().map(|&n| cx(n)).filter(|&c| c != NONE).collect();
@@ -96,7 +96,7 @@ impl TrackApi {
             .iter()
             .enumerate()
             .filter(|&(o, os)| {
-                o != line as usize && os.ok && (os.runs[0].nodes.iter().any(|&n| lcx.contains(&cx(n))) || os.runs[0].segs.iter().any(|&p| ledges.contains(&net.d_piece(p.edge()))))
+                o != line as usize && os.ok && !os.stale(net) && (os.runs[0].nodes.iter().any(|&n| lcx.contains(&cx(n))) || os.runs[0].segs.iter().any(|&p| ledges.contains(&net.d_piece(p.edge()))))
             })
             .map(|(o, os)| route_of(net, o as u32, &os.runs[0]))
             .collect();

@@ -9,9 +9,11 @@ import { describeIssues } from "./issues";
 import { heightRunLength, noteHeight } from "./deleteHint";
 import { setOneWays, setTrackWays } from "./oneWay";
 import { isBigDelete, lineEffects, removeQuestion } from "./remove";
-import type { Level, TrackEdge } from "./types";
-import { ask, buildLevel, selection, setTrackType, tool } from "./ui";
+import type { Level, TrackEdge, WorldView } from "./types";
+import { checkPatches, sameBuilt, worldDiff } from "./worldDiff";
+import { ask, buildLevel, selection, selectMode, setTrackType, tool } from "./ui";
 import { edit, say, stationsByNum, world } from "./world";
+import { edgeOff, stationOff } from "../map/visibility";
 import { t, tList } from "../i18n";
 import { pairedIn, pickAt, type OneTrack } from "../map/trackPick";
 import { defaultWay, trackDir } from "./oneTrack";
@@ -59,17 +61,25 @@ export const clearBpPicked = () => {
   if (bpPicked.peek().edges.length || bpPicked.peek().stations.length) bpPicked.value = NONE;
 };
 
-/** One kind only (Anita, T-829): any blueprint in it keeps only the blueprint, else constructed. */
+/** T-4330: the Select tool's Built track only mode is on; plain selecting keeps the usual rule. */
+const builtOnly = () => tool.peek() === "blueprint" && selectMode.peek() === "track";
+
+const builtPick = (edges: number[], stations: number[], nodes: { nodes?: BpPicked["nodes"] }) => trimNodes({ edges, stations, built: edges.length + stations.length > 0, ...nodes });
+
+/** One kind only (Anita, T-829): any blueprint in it keeps only the blueprint, else constructed; in the Select
+ * tool's Built track only mode always constructed (T-4330). Every pick of the tool and of plain selecting passes here. */
 export function onlyOneKind(p: BpPicked): BpPicked {
   const w = world.peek();
   if (!w) return p;
-  const builtEdge = new Set(w.edges.filter((e) => e.built).map((e) => e.id));
-  const builtStation = new Set(w.save.stations.filter((s) => s.built).map((s) => s.num));
-  const bp = p.edges.some((e) => !builtEdge.has(e)) || p.stations.some((s) => !builtStation.has(s));
+  const edgeById = new Map(w.edges.map((e) => [e.id, e]));
+  const stByNum = stationsByNum(w);
+  const visEdges = p.edges.filter((id) => { const e = edgeById.get(id); return !!e && !edgeOff(e); });
+  const visStations = p.stations.filter((num) => { const s = stByNum.get(num); return !!s && !stationOff(s.id, s.built); });
+  const bp = !builtOnly() && (visEdges.some((id) => !edgeById.get(id)!.built) || visStations.some((num) => !stByNum.get(num)!.built));
   const nodes = p.nodes ? { nodes: p.nodes } : {};
-  const out = trimNodes(bp
-    ? { edges: p.edges.filter((e) => !builtEdge.has(e)), stations: p.stations.filter((s) => !builtStation.has(s)), ...nodes }
-    : { edges: p.edges, stations: p.stations, built: p.edges.length + p.stations.length > 0, ...nodes });
+  const out = bp
+    ? trimNodes({ edges: visEdges.filter((id) => !edgeById.get(id)!.built), stations: visStations.filter((num) => !stByNum.get(num)!.built), ...nodes })
+    : builtPick(visEdges.filter((id) => edgeById.get(id)!.built), visStations.filter((num) => stByNum.get(num)!.built), nodes);
   if (!p.tracks || out.stations.length) return out;
   const tracks = p.tracks.filter((o) => out.edges.includes(o.edge));
   return tracks.length && tracks.length === out.edges.length ? { ...out, tracks } : out;
@@ -136,7 +146,7 @@ function adjacency(edges: TrackEdge[]): Adj {
 export function runOf(edge: number): number[] {
   const w = world.peek();
   const start = w?.edges.find((e) => e.id === edge);
-  if (!w || !start) return [];
+  if (!w || !start || edgeOff(start)) return [];
   const adj = adjacency(w.edges);
   const out = new Set([edge]);
   for (let node of [start.a, start.b]) {
@@ -144,7 +154,7 @@ export function runOf(edge: number): number[] {
     for (;;) {
       const at = adj.get(node) ?? [];
       const next = at.length === 2 ? at.find((e) => e !== cur) : undefined;
-      if (!next || next.built !== start.built || out.has(next.id)) break;
+      if (!next || next.built !== start.built || edgeOff(next) || out.has(next.id)) break;
       out.add(next.id);
       cur = next;
       node = next.a === node ? next.b : next.a;
@@ -173,9 +183,9 @@ function nodeDist(w: NonNullable<ReturnType<typeof world.peek>>, a: number, b: n
 export function pathTo(p: BpPicked, edge: number): number[] {
   const w = world.peek();
   const target = w?.edges.find((e) => e.id === edge);
-  if (!w || !target || !p.edges.length || target.crossover) return [edge];
+  if (!w || !target || !p.edges.length || target.crossover || edgeOff(target)) return [edge];
   const built = p.built ?? target.built;
-  const usable = w.edges.filter((e) => e.built === built && !e.crossover);
+  const usable = w.edges.filter((e) => e.built === built && !e.crossover && !edgeOff(e));
   const adj = adjacency(usable);
   const goal = new Set<number>();
   const picked = new Set(p.edges);
@@ -286,9 +296,11 @@ export function tracksOneWay(tracks: readonly OneTrack[]): { all: boolean; some:
 
 /** What the picked pieces are now: how many are switched off, their track's length, and the one
  * elevation all of it is on (null when mixed or ramped). */
+const NOTHING_PICKED = { edges: 0, stations: 0, off: 0, on: 0, built: false, lengthM: 0, level: null as Level | null, hsr: 0, regular: 0, tram: 0, ones: 0, twos: 0, fours: 0, many: 0, places: 0, placeM: 0 };
 export const pickedState = computed(() => {
   const w = world.value, p = bpPicked.value;
-  if (!w) return { edges: 0, stations: 0, off: 0, on: 0, built: false, lengthM: 0, level: null as Level | null, hsr: 0, regular: 0, tram: 0, ones: 0, twos: 0, fours: 0, many: 0, places: 0, placeM: 0 };
+  // (T-4150 stage 2: with nothing picked, nothing of the world is read)
+  if (!w || (!p.edges.length && !p.stations.length)) return { ...NOTHING_PICKED, built: !!w && !!p.built };
   const edges = new Map(w.edges.map((e) => [e.id, e]));
   // T-3950: the doubles picked with a picked double of another slot of their bundle, held as 4 tracks
   const paired = pairedIn(w, p.edges), fours = paired.size;
@@ -332,11 +344,25 @@ export const pickedState = computed(() => {
  * Tram track (`tram` in `pickedState`) can become either, and rail tram (T-3088, T-3108). */
 const canBeHsr = (e: TrackEdge) => !e.crossover && !e.kind;
 
-/** Every blueprint piece switched off, for the Build tab. */
+/** Every blueprint piece switched off, for the Build tab. T-4284: the last world's counts moved by the pieces its diff
+ * names, not a pass over every piece */
+let offLast: { w: WorldView; edges: number; stations: number } | null = null;
+const isOff = (p: { built: boolean; off?: boolean } | undefined) => (p && !p.built && p.off ? 1 : 0);
+const offWhole = (w: WorldView) => ({ edges: w.edges.filter((e) => !e.built && e.off).length, stations: w.save.stations.filter((s) => !s.built && s.off).length });
 export const offTotals = computed(() => {
   const w = world.value;
-  if (!w) return { edges: 0, stations: 0 };
-  return { edges: w.edges.filter((e) => !e.built && e.off).length, stations: w.save.stations.filter((s) => !s.built && s.off).length };
+  if (!w) return (offLast = null), { edges: 0, stations: 0 };
+  const was = offLast, d = was ? worldDiff(was.w, w) : null;
+  let out: { edges: number; stations: number };
+  if (was && d) {
+    let edges = was.edges, stations = was.stations;
+    for (const [x, y] of d.edges.values()) edges += isOff(y) - isOff(x);
+    for (const [x, y] of d.stations.values()) stations += isOff(y) - isOff(x);
+    out = { edges, stations };
+    if (checkPatches() && !sameBuilt(out, offWhole(w))) console.error("T-4284 check: the blueprint pieces switched off, counted by the diff, differ from a whole count");
+  } else out = offWhole(w);
+  offLast = { w, ...out };
+  return out;
 });
 
 /** Switch the picked pieces off (Construct and the quote leave them out) or on: one undoable edit. */

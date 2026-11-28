@@ -7,6 +7,8 @@
 //
 // URL parameters: docs/code-map.md, "URL switches".
 
+// T-4126: before anything reads storage
+import "./game/trackStorage";
 import "./ui/style.css";
 import "./ui/zenmaru.css";
 // each language's font faces (T-2636); here, not in i18n/index.ts, which the workers import and where CSS injection throws
@@ -18,7 +20,7 @@ import { clock, startClock } from "./game/clock";
 import { getWorldFrame, HOME_CITY } from "./game/cities";
 import { ZONE_LOAD_ZOOM } from "./game/zones";
 import { packToLngLat, lngLatToPack } from "./game/coords";
-import { ask, buildLevel, display, isBuildTool, mapShade, selection, shade, snapRealTram, snapRoads, snapStreets, stopEditing, tab, tool, tramTrack, VIDEO } from "./game/ui";
+import { ask, buildLevel, display, isBuildTool, mapShade, selection, selectMode, shade, snapRealTram, snapRoads, snapStreets, stopEditing, tab, tool, tramTrack, VIDEO } from "./game/ui";
 import { groupHover, lineGroups } from "./game/lineGroups";
 import { complexOf, dotGroups, inComplexView, openAlone, singleStation } from "./game/complexView";
 import { hot, onHot } from "./map/hovered";
@@ -28,8 +30,13 @@ import { addAllPassedSelected, constructBlueprints, newLineKey, toggleEditStopsS
 import { hideUiKey } from "./ui/hideUi";
 import { helpKey } from "./ui/HelpPanel";
 import { followCapsLock, keyIsTheirs, releaseSelectsAfterMousePick } from "./ui/keys";
-import { stopsById, world } from "./game/world";
-import { hiddenLevels, hiddenLines, hideBlueprints, hideBlueprintsView, hideBuses, levelBits } from "./game/lineVisibility";
+import { stationsById, world } from "./game/world";
+import { aheadMapMoved } from "./map/aheadShow"; // T-4145: draws the edits waiting to show (game/pending.ts)
+import { pendingNetIn, pendingTaken } from "./game/pending";
+import { drawnEdgesOf } from "./map/lineAhead";
+import type { NetworkBuffers } from "./map/network";
+import { hiddenLevels, hiddenLines, hiddenModes, hideBlueprints, hideBlueprintsView, levelBits, modeBits, stationModes, trackModes } from "./game/lineVisibility";
+import { modeOf } from "./game/vehicle";
 import { setBlueprintsHidden, setHidden } from "./map/visibility";
 import "./game/capLoad";
 import { removeThing, setTrackHider } from "./game/remove";
@@ -55,7 +62,10 @@ import { stationIndexOf, tripAt } from "./map/network";
 import { cityOverview } from "./map/intercityView";
 import { Overlay } from "./map/overlay";
 import { carryGrids, pick } from "./map/pick";
+import { floorAt } from "./map/buildingFloors";
 import { carryEdgeGrid } from "./map/snapIndex";
+import { timed } from "./game/stepTimes";
+import { clickNetIn, clickPatched, clickWorld, patchClickNet } from "./map/clickMap";
 import { NetworkRenderer } from "./map/renderer";
 import { followTrain } from "./map/trainFollow";
 import { rebaseFollow, startFollow } from "./map/cameraFollow";
@@ -75,6 +85,7 @@ import { bpPicked, clearBpPicked, dropPicked, levelPicked, onlyOneKind, pickedSt
 import { clickTracks, narrowsAt } from "./map/trackPick";
 import { NodeDrag } from "./map/nodeDrag";
 import { EndMarkers } from "./map/endMarkers";
+import { JoinButtons } from "./map/joinButtons";
 import { hoverAbove } from "./map/demandHover";
 import { CapacityMarkers } from "./map/capacityMarkers";
 import { ReversalMarks } from "./map/reversalMarks";
@@ -97,8 +108,11 @@ import { DemandStopped } from "./ui/DemandStopped";
 import { NewVersion } from "./ui/NewVersion";
 import { FiguresStopped } from "./ui/FiguresStopped";
 import { figuresPeaks, figuresStopped, watchFigures } from "./game/figuresStopped";
+import { ModelStopped } from "./ui/ModelStopped";
 import { DeviceNote, deviceNoteApplies } from "./ui/DeviceNote";
 import { RetryNote } from "./ui/RetryNote";
+import { BasemapNote } from "./ui/BasemapNote";
+import { InstallBanner, installBannerApplies } from "./ui/InstallBanner";
 import { retryDiedLoad, retryLoadsInPage } from "./game/oomRetry";
 import { MapSky, TopBar } from "./ui/TopBar";
 import { cycleDemandEnd, MapTopLeft } from "./ui/DemandSelector";
@@ -122,7 +136,7 @@ import { choiceFromUrl, showStartMenu, START_LOGO, worldCover } from "./ui/Start
 import { viewStart } from "./ui/locate";
 import { enterGame, fitAhead, startOpenFit } from "./ui/locate";
 import { realmsAhead } from "./game/realms";
-import { ClockClient, clockWorkerStatus, manageSaveSlot, onNetAhead, onNetworkSnapshot, onSaveRoom, onStationsAhead, retryGround, saveSlotsState } from "./workers/clockClient";
+import { ClockClient, clockWorkerStatus, manageSaveSlot, onNetAhead, onNetworkSnapshot, onSaveRoom, onStationsAhead, retryGround, saveSlotsState, saveThen } from "./workers/clockClient";
 import { demandStuckSince, netAhead, retryPackDownloads, saveRoom, startDemand, stationsAhead, submitNetwork } from "./workers/demandClient";
 import { startDemandViews, viewStats } from "./map/demandViews";
 import { startTripView } from "./map/tripView";
@@ -217,7 +231,8 @@ map.getContainer().appendChild(demandStoppedRoot);
 // the notices below can fire before the clock client exists (the graphics lost while the game loads): nothing to save then
 let earlyClient: ClockClient | null = null;
 const saveGame = () => earlyClient ? earlyClient.saveBeforeReload() : Promise.resolve();
-retryLoadsInPage(saveGame); // T-3933: a load the page sees run out of memory opens again with fewer workers
+// T-4408: through the slot switch's own save, which waits for the write and says if it failed
+retryLoadsInPage(() => new Promise<void>((done, fail) => (earlyClient ? saveThen(done, fail) : done()))); // T-3933: a load the page sees run out of memory opens again with fewer workers
 render(h(DemandStopped, { save: saveGame }), demandStoppedRoot);
 // T-3582: the browser refused the page graphics mid-game: the game is saved before the player restarts the browser
 onGraphicsGone(() => { void saveGame(); });
@@ -229,11 +244,25 @@ render(h(NewVersion, { save: saveGame }), newVersionRoot);
 const figuresStoppedRoot = document.createElement("div");
 map.getContainer().appendChild(figuresStoppedRoot);
 render(h(FiguresStopped, { save: saveGame }), figuresStoppedRoot);
+// T-4109: the track model stopped: a notice with Reload
+const modelStoppedRoot = document.createElement("div");
+map.getContainer().appendChild(modelStoppedRoot);
+render(h(ModelStopped, null), modelStoppedRoot);
 // T-2802, T-2839: a phone has no trips between cities, and a device reporting 4 GB or less may not run well; said once per game load
 if (deviceNoteApplies()) {
   const noMarketRoot = document.createElement("div");
   map.getContainer().appendChild(noMarketRoot);
   render(h(DeviceNote, null), noMarketRoot);
+}
+// T-4275: the base map's style or tiles refused (an ad blocker): said once the game is ready, until closed
+const basemapNoteRoot = document.createElement("div");
+map.getContainer().appendChild(basemapNoteRoot);
+render(h(BasemapNote, null), basemapNoteRoot);
+// T-4106: on a phone or tablet after 2 hours of play, how to install the game as an app
+if (installBannerApplies()) {
+  const installRoot = document.createElement("div");
+  map.getContainer().appendChild(installRoot);
+  render(h(InstallBanner, null), installRoot);
 }
 // T-3933: a load that ran out of memory opened again with fewer workers
 if (lastDied) {
@@ -256,11 +285,11 @@ mountGuide(map.getContainer()); // T-1822: the Getting started card under the da
 mountKeepDot(); // T-1832: counts the hour of play before the yellow dot by the search glass shows
 const renderer = new NetworkRenderer();
 renderer.checkPatch = params.get("patch") === "check"; // T-1029
-// T-2763: blueprint track the player removes leaves the screen at the click
+// T-2763: whether a line is drawn over track the player removes
 setTrackHider({
-  hide: (edge) => renderer.hideEdge(edge),
-  show: () => renderer.unhideEdges(),
   onLine: (edge) => {
+    // T-4214: track patched in since the network drawn (no line moved under a patch: the world's rows say it)
+    if (clickPatched(edge)) return !!clickWorld()?.edges.find((e) => e.id === edge)?.lines.length;
     const l = renderer.net?.lines;
     if (!l) return true;
     for (let i = 0; i < l.count; i++) if (l.edge[i] === edge) return true;
@@ -364,15 +393,32 @@ if (SYNTH) {
   demandClick = views.click;
   demandHover = views.hover;
   let trackSoon = false;
+  // T-4214: an edit's edges laid on the network the tools pick on, when it is drawn at the patch's anchor
+  client.onPatch = (set, gone, order, at) => {
+    const n = renderer.net;
+    if (!n || (n.anchor?.version ?? 0) !== at) return false;
+    patchClickNet(n, order, set, gone);
+    // (stage E: what is drawn ahead from that map, once the patch's rows are laid too)
+    queueMicrotask(aheadMapMoved);
+    return true;
+  };
   client.onState = (s) => {
     const put = () => {
       // a train count: the same buffers with the new run profiles (T-229)
-      if (s.service && renderer.net) renderer.setService(s.render.phases, s.render.meta);
+      if (s.service && renderer.net) renderer.setService(s.render.phases, s.render.meta, s.touched);
       else if (s.net) {
         const was = renderer.net;
-        renderer.setNetwork(s.net); // built in the worker (T-063)
-        carryGrids(was, s.net, renderer.checkPatch); // T-1030
-        carryEdgeGrid(was, s.net, renderer.checkPatch);
+        // T-4145: what is drawn ahead of the edits this network holds goes with it (built once, by setNetwork)
+        const held = pendingTaken(client.orderOf(s), { net: true });
+        renderer.setNetwork(s.net, s.touched); // built in the worker (T-063)
+        if (import.meta.env.DEV) timed("dev.checkHeld", () => checkHeld(s.net!, held));
+        renderer.netVersion = s.version;
+        timed("net.grids", () => { carryGrids(was, s.net!, renderer.checkPatch); carryEdgeGrid(was, s.net!, renderer.checkPatch); }); // T-1030
+        // T-4214: the patches of the edits it holds go from the map the tools pick on, later ones are laid on it again
+        timed("net.clickNetIn", () => clickNetIn(s.net!, client.orderOf(s)));
+        aheadMapMoved();
+        // T-4214: the map clicks pick on holds these edits now (a click waiting for them goes, map/toolWait.ts)
+        pendingNetIn(client.orderOf(s));
         // T-1047; T-1021: a task of its own right after, so a big network's first state is two tasks
         if (!trackSoon) { trackSoon = true; setTimeout(() => { trackSoon = false; followTrack(renderer.net, world.peek()); }, 0); }
         // the placers that follow the network (the select tool's squares) run on map frames, which a paused game has none of (T-1537)
@@ -473,13 +519,13 @@ effect(() => {
 });
 const demandOnTop = (x: number, y: number, add: boolean) => (onMark(x, y) || netFirst(x, y) ? undefined : demandClick?.(x, y, add));
 
-// T-3420: the lines and levels the player hid; a hidden line's twin with it (T-3333)
+// T-3420: the lines, levels and kinds (T-4400) the player hid; a hidden line's twin with it (T-3333)
 /** Settings' Show blueprints, as it stands in the game in hand: a viewed community network has its own (T-4002) */
 const blueprintsOff = computed(() => (saveSlotsState.value.viewing ? hideBlueprintsView : hideBlueprints).value);
 const hiddenNums = computed(() => {
-  const ids = hiddenLines.value, w = world.value, out = new Set<number>();
+  const ids = hiddenLines.value, w = world.value, modes = hiddenModes.value, out = new Set<number>();
   for (const id of ids) out.add(Number(id));
-  if (hideBuses.value && w) for (const l of w.save.lines) if (w.lineStats[l.id]?.bus) out.add(l.num);
+  if (modes.size && w) for (const l of w.save.lines) { const st = w.lineStats[l.id]; if (st && modes.has(modeOf(st))) out.add(l.num); }
   // a planned bus line is a blueprint too; hidden as a bus line is, so the picks pass over it
   if (blueprintsOff.value && w) for (const l of w.save.lines) { const st = w.lineStats[l.id]; if (st?.bus && st.status === "planned") out.add(l.num); }
   if (w && ids.size) for (const [twin, of] of w.twins) if (ids.has(of)) out.add(Number(twin));
@@ -487,9 +533,18 @@ const hiddenNums = computed(() => {
 });
 effect(() => {
   const w = world.value;
-  const stations = new Map((w?.save.stations ?? []).map((s) => [s.id, s.level]));
-  const changed = setHidden(hiddenNums.value, levelBits(hiddenLevels.value), (id) => stations.get(id), (id) => w?.nodes.get(id)?.level);
-  if (changed) overlay.invalidate();
+  // (T-4150 stage 2: the stations by id only once a hidden level or kind asks)
+  const changed = setHidden(hiddenNums.value, levelBits(hiddenLevels.value), modeBits(hiddenModes.value), {
+    stationLevel: (id) => (w ? stationsById(w).get(id)?.level : undefined),
+    nodeLevel: (id) => w?.nodes.get(id)?.level,
+    stationModes: (id) => (w ? stationModes(w).get(id) ?? 0 : 0),
+    nodeModes: (id) => (w ? trackModes(w).nodes.get(id) ?? 0 : 0),
+    edgeModes: (id) => (w ? trackModes(w).edges.get(id) ?? 0 : 0),
+    stationBuilt: (id) => (w ? stationsById(w).get(id)?.built : undefined),
+    nodeBuiltPorts: (id) => w?.nodes.get(id)?.builtPorts,
+  });
+  // (a MapLibre frame too: the station names, capacity gauges and reversal signs are placed on its frames)
+  if (changed) overlay.invalidate(), map.triggerRepaint();
 });
 // Settings' Show blueprints: every blueprint piece is not drawn or picked (map/visibility.ts)
 effect(() => {
@@ -516,6 +571,7 @@ effect(() => {
 
 const labels = new StationLabels(map.getContainer(), overlay, map);
 fareZoneTool.nameBoxes = () => labels.shownBoxes();
+const joinButtons = new JoinButtons(map, overlay); // T-4048
 effect(() => {
   const w = world.value;
   if (w && !SYNTH) labels.set(w);
@@ -530,6 +586,7 @@ effect(() => {
   if (w && !SYNTH) labels.set(w);
 });
 const capacity = new CapacityMarkers(map.getContainer(), overlay, map);
+joinButtons.nameBoxes = () => [...labels.shownBoxes(), ...capacity.shownBoxes()];
 capacity.demandClick = demandOnTop;
 effect(() => {
   const w = world.value;
@@ -591,6 +648,7 @@ effect(() => {
 // ---- picking and tools ----
 map.on("click", (e) => {
   if (tool.peek() === "trip") tripTool.click(e); // T-195
+  else if (pickingBubbles()) pickBubble(e.point.x, e.point.y, e.originalEvent.shiftKey);
   else if (tool.peek() === "blueprint" || tool.peek() === "fares") return; // their pointer handlers pick (map/blueprintBox.ts, map/fareZoneTool.ts)
   else if (tool.peek() !== "select") touchInput.peek() ? tools.tap(e) : tools.click(e);
   else selectAt(e.point.x, e.point.y, e.originalEvent.shiftKey);
@@ -637,10 +695,20 @@ function selectAt(x: number, y: number, add: boolean) {
       if (members.length > 1 && members.includes(hit.station)) { openAlone(hit.station); live.overlay?.invalidate(); return; }
     }
     if (hit?.kind === "track") bpPicked.value = onlyOneKind({ ...clickTracks(was, hit.edge, overlay.screenToLocal(x, y)), stations: [] });
-    selection.value = hit;
+    // T-4341: a floor pick() left is an empty building's (pick() stays without it for the hovers, the cursor and the build tools)
+    const floor = hit ? null : floorAt(overlay, x, y);
+    selection.value = hit ?? (floor ? { kind: "building", id: floor.id } : null);
   }
 }
 capacity.selectClick = selectAt;
+/** T-4330: the Select tool picks demand bubbles: a box drag is map/commuterView.ts's, a click is here. */
+const pickingBubbles = () => tool.peek() === "blueprint" && selectMode.peek() === "demand";
+/** A click with the Select tool on demand bubbles: the bubble under it, Shift adding; a click on none clears. */
+function pickBubble(x: number, y: number, add: boolean) {
+  const hit = demandClick?.(x, y, add);
+  if (hit) selection.value = hit;
+  else if (!add) selection.value = null;
+}
 const hasPick = () => bpPicked.peek().edges.length + bpPicked.peek().stations.length > 0;
 // T-3634, T-3746: a Shift press on track or a station with something picked is a click, not the start of
 // MapLibre's zoom box (which would swallow the click); elsewhere Shift+drag zooms as before
@@ -660,6 +728,11 @@ if (!SYNTH && !perfOff("hover")) // ?perfOff=hover: T-045 measurement only
     if (tool.peek() === "trip") {
       // a station under the pointer is picked as the trip's end (T-221)
       const c = tripTool.stationAt(e.point.x, e.point.y) ? "pointer" : "crosshair";
+      if (map.getCanvas().style.cursor !== c) map.getCanvas().style.cursor = c;
+      return;
+    }
+    if (pickingBubbles()) {
+      const c = demandHover?.(e.point.x, e.point.y) ? "pointer" : "crosshair";
       if (map.getCanvas().style.cursor !== c) map.getCanvas().style.cursor = c;
       return;
     }
@@ -974,7 +1047,7 @@ if (DEBUG) {
       const w = world.peek(), m = moneyState.peek();
       if (!w || !m) return null;
       const base = faresOf(m.fares, m.fares).base * m.economy;
-      return Object.fromEntries([...baseTrips(w, dv, m.fares, stopsById(w), byBoardings)].map(([id, t]) => [id, t * base]));
+      return Object.fromEntries([...baseTrips(w, dv, m.fares, "probe", byBoardings)].map(([id, t]) => [id, t * base]));
     },
     frame: () => { const f = getWorldFrame(); return { kind: f.kind, lon: f.lon, lat: f.lat }; }, packToLngLat, lngLatToPack,
     select: (s: unknown) => (selection.value = s as any),
@@ -1001,3 +1074,20 @@ if (DEBUG) {
   };
 }
 setupDone(); // T-950: an uncaught error before this line ends the loading card
+
+/** T-4145, dev builds: a network taken after an edit's word holds the line edges the word drew (message order). A line
+ * edited again before this network can differ, so this warns, never throws. */
+function checkHeld(n: NetworkBuffers, held: Map<number, Set<number> | null>) {
+  let track: Set<number> | undefined;
+  for (const [line, word] of held) {
+    let edges = word;
+    const drawn = drawnEdgesOf(n, line);
+    // a removed station's two halves are drawn ahead under both ids, and the joined piece keeps only one (clockWordStations `said`)
+    if (edges) {
+      track ??= new Set(n.track.edge.subarray(0, n.track.count));
+      for (const e of [...edges]) if (!drawn.has(e) && !track.has(e)) edges = new Set([...edges].filter((x) => x !== e));
+    }
+    const same = edges ? edges.size === drawn.size && [...edges].every((e) => drawn.has(e)) : drawn.size === 0;
+    if (!same) console.warn(`T-4145: the network after line ${line}'s word draws other edges than the word (${drawn.size} drawn, ${edges?.size ?? 0} in the word)`);
+  }
+}

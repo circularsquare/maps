@@ -65,3 +65,80 @@ Reworded (reword marks them edited):
 
 Sorted by area (track, demand, scheduling, fares, schematic, community, other), features before fixes, hidden last.
 Highlights: c037 (tram joins rail), c051 (plain buses), c014 (timetable zoom), c010 (schematic cities list), c022 (new countries), c048 (small and large ferries), c058 (BRT).
+
+
+## 2026-11-24, before v0.4.6 (agent clreview)
+
+Ids restarted after the v0.4.5 publish. Reviewed: all of c001-c088 (c056, c032, c021, c015, c013, c012, c007 were already hidden; Anita's "(edited)" items were kept unless folded into a merge).
+
+Hidden:
+- c070, c076, c078, c081, c083, c084, c085: single edit-speed lines, folded into c080
+- c086: folded into c064 (same bus-merge speedup, T-4158 builds on T-4094)
+- c068: folded into c035 (station tool)
+- c018: folded into c017 (brt lanes)
+- c031: overlaps c019 (memory on big networks)
+- c029 (credits folded), c028 (lines list money on narrow panel), c040 (hover staying up), c067 (labels over tutorial card): tiny
+- c025 (simulation stopped message), c042 (out-of-memory load retry), c049 (bubbles after graphics loss), c057 (startup after graphics crash), c071 (edits failing after model stop): rare failure paths
+- c054 (community search misses), c077 (curved-track station over water), c079 (track end almost in line): minor or obscure
+
+Reworded (old -> new):
+- c080: "edits on a big world show up faster, placing or deleting a station and deleting a line most of all" -> "edits on a big world show up at the click: placing or deleting a station, deleting track or a line, constructing, undoing, and changing a line's stops, colour or settings"
+- c064: "bus-heavy games calculate trips 20-40% faster and use 20-40% less memory" -> "bus-heavy games calculate trips 20-40% faster and use 20-40% less memory, and about 20% faster still on belgrade (16 min to 13 min)"
+- c035: "the station tool picks train station, tram stop, BRT station or port; BRT stations snap to bus routes, ports no longer need a ferry line, and stations can go on open ground again with two clicks" -> same plus "and its Auto choice picks from what is under the pointer" and "show trips within 600 m"
+- c017: "a brt lane takes 100 buses an hour each way, and lines sharing a full lane run fewer buses" -> "a brt lane takes 100 buses an hour each way, lines on the same road share its lanes, paid for once with the upkeep split, and lines sharing a full lane run fewer buses"
+- c027: "added the Discord and leaderboards links to Community, and report is now a flag icon that asks which problem before sending" -> "added the leaderboards link to Community, and report is now ..." (the discord link was removed by c056)
+
+Sorted by area, features before fixes, hidden last. 58 shown items.
+Highlights: c080 (edit speed), c064 (bus-heavy speedup), c088 (reversal capacity), c035 (station tool), c043 (busways), c022 (brt stations), c051 (plain buses and expresses).
+
+## 2026-11-24, second pass (agent clreview2)
+
+Reviewed: c089, c090, c091, c092, c019 (reworded by its task). Kept: c089, c091, c019.
+
+Hidden:
+- c090: big games use 10-60 MB less memory (overlaps c019 and c063, memory items)
+- c092: riders on new lines changing again after trips were calculated (rare edge)
+
+Merged: none. Reworded: none. Sorted: c091 among track fixes, c089 after c065 in performance, hidden last.
+Highlights: unchanged (7).
+
+## 2026-11-24, third pass (agent clreview3)
+
+Reviewed: c093-c105 (c094 was already hidden; c019 and c089-c092 were done in the second pass).
+
+Kept: c093, c095, c096, c097, c102, c103, c104, c105.
+
+Hidden:
+- c098: folded into c104 (track ghost fix)
+- c099: folded into c104 (track ghost fix)
+- c100: loading time left jumping, too minor
+- c101: grouping, ending a line at a stop and bus/ferry route edits showing up at once; same edit-speed theme as c080
+
+Merged: c098 + c099 + c104 into c104. c105 stays separate (it is about edits acting on the old map, not the ghost).
+
+Reworded (old -> new):
+- c104: "fixed the track ghost wiggling while drawing and vanishing for a moment after a click" -> "fixed the track ghost wiggling, jumping or pointing off while drawing, after a click or after zooming"
+- c105: "fixed quick edits right after another acting on the old map, like deleting the wrong track" -> "fixed edits made right after another acting on the old map, like deleting the wrong track"
+- c097: "big games no longer recalculate all their trips now and then to free memory" -> "big games no longer recalculate all their trips now and then" (memory claim dropped, overall memory went up)
+
+Sorted by area (track, demand, scheduling, fares, schematic, community, performance, other), features before fixes with highlights first, hidden last. 55 shown items.
+Highlights: unchanged (7): c043, c035, c051, c088, c080, c048, c072. (c022 and c064 still carry a highlight flag but are hidden.)
+
+## 2026-11-25, 0.4.7 pass (agent clreview047)
+
+Reviewed: c001-c043 (c004, c007, c015, c025, c030, c032 were already hidden). 37 were shown at the start; 7 hidden, 30 kept.
+
+Hidden:
+- c001: trips 7% faster in big cities, too small to notice
+- c020: adding stops to lines faster, covered by c002 (edits on big networks show up faster)
+- c022: city trips slow after load with use more cores on, niche setting; covered by c009
+- c026: loading bars stuck near 90%, too fiddly
+- c028: a city's bubbles waiting after an edit, duplicate of c009
+- c039: profit percent row in a hover, hover only
+- c008: income jumping briefly after a fare change, too minor
+
+Merged: c020 and c028 into c002 and c009 (hidden, no reword; those lines are Anita's wording). c010, c018, c034, c012 and c037 stay separate: each is a different action a player would notice.
+Reworded: none (edited items keep her wording; c031 shows "added R hotkey to rename station", already edited).
+
+Sorted by area (track, demand, scheduling, fares, performance, other), features before fixes, biggest first, hidden last. 30 shown items.
+Highlights (7): c002, c018, c009, c034 (edit speed on big networks), c035 (bus stop names), c024 (stops on busways), c012 (saves with many bus lines load faster). Stale flags cleared elsewhere.

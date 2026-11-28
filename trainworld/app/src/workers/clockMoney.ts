@@ -6,14 +6,15 @@ import { loanDrain } from "../game/loan";
 import { foldLedger } from "./ledgerFold";
 import { kindOfIn, rowOfDay, rowOfIn, type DayRow } from "../game/holidayCalendar";
 import { type KindOf } from "../game/moneyTiming";
+import type { Vehicle } from "../game/vehicle";
 import { newDay, newHour, addEntry, type DayLedger, type HourLedger, type SaveHeader } from "./saveFile";
 import type { MoneyState, RegionNow } from "./protocol";
 import { saves } from "./slots";
 import { serviceEditMs } from "./clockFollowUp";
-import { game } from "./clockMain";
+import { game, moneyLag } from "./clockMain";
 import { kept } from "./clockPanic";
-import { moneyPost } from "./clockPost";
-import { achievements, api, clk, copyOf, costHour, dayShift, fareHour, fares, goals, guide, heldCharges, holidayData, hourLedger, hourShape, incomePerHour, kindOfLine, ledger, LEDGER_DAYS, LEDGER_HOURS, ledgerDay, lineCountries, lineIncome, lineNotes, linePoints, lineRides, lineShares, loan, modded, mode, moneyFrozen, NP, partCost, partFare, partHour, prices, putHourLedger, putLedger, putLoan, putPartCost, putPartFare, putPartHour, putSettledT, rideHour, ridesPerHour, rowOfLine, runTail, send, settledT, stars, syncHolidays, TEN, upkeepRegions, wallNow } from "./clockState";
+import { moneyPost, patchMode } from "./clockPost";
+import { achievements, api, clk, copyOf, costHour, dayShift, fareHour, fares, goals, guide, heldCharges, holidayData, hourLedger, hourShape, incomePerHour, kindOfLine, ledger, LEDGER_DAYS, LEDGER_HOURS, ledgerDay, lineCountries, lineIncome, lineNotes, linePoints, lineRides, lineShares, loan, modded, mode, moneyFrozen, NP, partCost, partFare, partHour, peakC, prices, putHourLedger, putLedger, putLoan, putPartCost, putPartFare, putPartHour, putSettledT, rideHour, ridesPerHour, rowOfLine, runTail, send, settledT, stars, syncHolidays, TEN, upkeepRegions, wallNow } from "./clockState";
 
 /** T-531: each region's ledgers, kept as the network's (a zone id; "" outside every zone or not yet
  * placed, so the regions add up to the network) */
@@ -70,6 +71,27 @@ export function hourEntry(hour: number): HourLedger {
   return entryIn(hourLedger, (d) => d.hour, hour, () => newHour(hour), LEDGER_HOURS);
 }
 
+/** T-4272: the trains bought once what answered edits owed was worked out (`TrackApi::take_trains_bought`: line and US$M
+ * each, line -1 for none), on the ledger now: each line's in the regions its trains run in (`lineShares`), the rest in "";
+ * and told to the page, which says what they cost (no answer carries it: the click was answered before) and names the
+ * vehicle bought */
+export function bookTrains(bought: ArrayLike<number>) {
+  const vehicle = BOUGHT_VEHICLE[api!.take_bought_vehicle()] ?? "train";
+  if (!bought.length) return;
+  const d = dayEntry(ledgerDay(moneyNow())), e = hourEntry(Math.floor(moneyNow() / 3600));
+  let cost = 0;
+  for (let i = 0; i + 1 < bought.length; i += 2) {
+    const v = bought[i + 1], shares = bought[i] >= 0 ? lineShares.get(bought[i])?.run : undefined;
+    cost += v;
+    d.trains += v;
+    e.trains += v;
+    if (shares?.length) for (const [z, s] of shares) for (const x of regionEntries(z, d.day, e.hour)) x.trains += v * s;
+    else for (const x of regionEntries("", d.day, e.hour)) x.trains += v;
+  }
+  if (cost > 0) send({ kind: "trainsBought", cost, vehicle });
+}
+/** `TrackApi::take_bought_vehicle`'s codes */
+const BOUGHT_VEHICLE: readonly (Vehicle | undefined)[] = [undefined, "train", "tram", "bus", "boat"];
 /** T-531: a region's entries for game day `day` and hour `hour`, made if missing. */
 export function regionEntries(zone: string, day: number, hour: number): [DayLedger, HourLedger] {
   let r = regions.get(zone);
@@ -271,10 +293,31 @@ function upkeepNow(): MoneyState["upkeep"] {
   return { track: u[1], stations: u[2], km: u[3], count: u[4], buses: u[5] ?? 0, busKm: u[6] ?? 0, ports: u[7] ?? 0, portCount: u[8] ?? 0, upgrades: u[9] ?? 0 };
 }
 
+/** T-4149: the last copy made of each ledger entry, given again while the entry is as it was: the money record's unchanged
+ * entries are then the same objects state after state, which the post's diff passes by identity (`moneyPost`), and
+ * which are never changed (the worker changes its own entries, and makes a new copy once one differs). */
+const entryCopies = new WeakMap<object, object>();
+function keptCopy<T extends object>(e: T): T {
+  const c = entryCopies.get(e) as T | undefined;
+  if (c && sameShallow(c, e)) return c;
+  const n = { ...e };
+  entryCopies.set(e, n);
+  return n;
+}
+const sameFloats64 = (a: Float64Array, b: Float64Array) => a.length === b.length && a.every((v, i) => Object.is(v, b[i]));
+function sameShallow(a: object, b: object): boolean {
+  const ka = Object.keys(a), kb = Object.keys(b);
+  if (ka.length !== kb.length) return false;
+  for (let i = 0; i < ka.length; i++) if (ka[i] !== kb[i] || !Object.is((a as Record<string, unknown>)[ka[i]], (b as Record<string, unknown>)[kb[i]])) return false;
+  return true;
+}
+
 export function moneyState(): MoneyState {
   const a = api!;
   dayEntry(ledgerDay(moneyNow()));
   hourEntry(Math.floor(moneyNow() / 3600));
+  // T-4291: every fleet's need in one call (each alone works out every line's weekends)
+  const [carsNeeded, carsNeededFast, busesNeeded, boatsNeeded, tramsNeeded, boatsNeededSmall, boatsNeededLarge] = a.fleet_needed();
   return {
     cash: a.cash(),
     dayShift,
@@ -283,28 +326,28 @@ export function moneyState(): MoneyState {
     ...(modded ? { modded: true } : {}),
     game,
     fleet: a.fleet(),
-    carsNeeded: a.cars_needed(),
+    carsNeeded,
     fleetFast: a.fleet_fast(),
-    carsNeededFast: a.cars_needed_fast(),
+    carsNeededFast,
     fleetBus: a.fleet_bus(),
-    busesNeeded: a.buses_needed(),
+    busesNeeded,
     fleetFerry: a.fleet_ferry(),
-    boatsNeeded: a.boats_needed(),
+    boatsNeeded,
     fleetFerrySmall: a.fleet_ferry_small(),
-    boatsNeededSmall: a.boats_needed_small(),
+    boatsNeededSmall,
     fleetFerryLarge: a.fleet_ferry_large(),
-    boatsNeededLarge: a.boats_needed_large(),
+    boatsNeededLarge,
     fleetTram: a.fleet_tram(),
-    tramsNeeded: a.trams_needed(),
+    tramsNeeded,
     tramPrice: TrackApi.kind_defaults(3)[4],
     ...prices,
     upkeep: upkeepNow(),
     loan: loan && { ...loan },
     fares: { ...fares },
     runningPerHour: PERIODS.map((_, p) => a.running_cost_period(p)),
-    ledger: ledger.map((d) => ({ ...d })),
-    hours: hourLedger.map((d) => ({ ...d })),
-    regions: savedRegions(),
+    ledger: ledger.map(keptCopy),
+    hours: hourLedger.map(keptCopy),
+    regions: savedRegions(keptCopy),
     lineDays: savedLineDays(),
     stars: Object.fromEntries(stars),
     goals: Object.fromEntries(goals),
@@ -474,6 +517,8 @@ export function linesPeriods(a: TrackApi, lines: number[], day: number): Float64
   const P = PERIODS.length, block = P * 11;
   const per = lines.map((n) => {
     const v = a.line_periods(n, day);
+    // T-4149: kept in the track model per line while its account stands
+    if (patchMode === "check" && !sameFloats64(v, a.line_periods_whole(n, day))) console.error(`T-4149 check: line ${n}'s periods read from the kept ones differ from a whole read`);
     // per period: 11 numbers, 2 per stop, 3 per stretch (stops - 1): 5 * stops + 8
     const stops = (v.length / P - 8) / 5, tail = Number.isInteger(stops) && stops > 1 ? P * (stops - 1) : 0;
     if (v.length < block) return v;
@@ -522,6 +567,8 @@ function pastDays(now: number): LineDay[] {
   const a = api!;
   syncHolidays();
   const v = a.past_day(now), count = v[0], hNow = Math.floor(now / 3600);
+  // T-4149: each line's block is kept in the track model while what it reads stands
+  if (patchMode === "check" && !sameFloats64(v, a.past_day_whole(now))) console.error("T-4149 check: the past day read from kept lines differs from a whole read");
   const h0 = hNow - 24, wNow = hNow === partHour ? partFare : 0;
   const out: LineDay[] = [];
   let i = 1;
@@ -530,13 +577,45 @@ function pastDays(now: number): LineDay[] {
     const sh = a.line_shift(id), per = lineIncome.get(id);
     let f = 0, day = 0;
     if (per) {
-      for (let h = h0; h <= hNow; h++) f += fareHour(per, h * 3600 + sh, kindOfLine(id)) * (h === hNow ? wNow : h === h0 ? 1 - wNow : 1);
-      for (let h = Math.floor((now + sh) / 86400) * 24 - sh / 3600, e = h + 24; h < e; h++) day += fareHour(per, h * 3600 + sh, kindOfLine(id));
+      const kf = lineFares(id, per, sh, hNow, Math.floor((now + sh) / 86400));
+      for (let h = h0; h <= hNow; h++) f += kf.hours[h - h0] * (h === hNow ? wNow : h === h0 ? 1 - wNow : 1);
+      day = kf.day;
     }
     out.push({ id, block: v.subarray(i, i + len), fare: f, day });
     i += len;
   }
+  if (faresKept.size > count) {
+    const ids = new Set(out.map((d) => d.id));
+    for (const id of faresKept.keys()) if (!ids.has(id)) faresKept.delete(id);
+  }
   return out;
+}
+
+/** T-4281: per line, its fares in each hour of the past 24 (`fareHour`) and over its local day, kept while the hour,
+ * the local day and all `fareHour` reads for the line stand (its income, its kind of each day, the shapes, the lag): a
+ * `today` question while the clock runs otherwise works out every line's 49 hours again, about as long as the track
+ * model's part once that was kept. */
+const faresKept = new Map<number, { h: number; d: number; sh: number; per: number[][]; kindOf: KindOf; peak: number[][]; lag: number; hours: number[]; day: number }>();
+function lineFares(id: number, per: number[][], sh: number, hNow: number, dNow: number) {
+  const kindOf = kindOfLine(id);
+  const k = faresKept.get(id);
+  if (k && k.h === hNow && k.d === dNow && k.sh === sh && k.per === per && k.kindOf === kindOf && k.lag === moneyLag && k.peak.every((row, i) => row === peakC[i])) {
+    if (patchMode === "check") {
+      const w = faresOf(per, sh, hNow, dNow, kindOf);
+      if (!sameFloats64(Float64Array.from(w.hours), Float64Array.from(k.hours)) || !Object.is(w.day, k.day)) console.error(`T-4281 check: line ${id}'s kept fares differ from a whole read`);
+    }
+    return k;
+  }
+  const kept = { h: hNow, d: dNow, sh, per, kindOf, peak: [...peakC], lag: moneyLag, ...faresOf(per, sh, hNow, dNow, kindOf) };
+  faresKept.set(id, kept);
+  return kept;
+}
+function faresOf(per: number[][], sh: number, hNow: number, dNow: number, kindOf: KindOf) {
+  const hours: number[] = [];
+  for (let h = hNow - 24; h <= hNow; h++) hours.push(fareHour(per, h * 3600 + sh, kindOf));
+  let day = 0;
+  for (let h = dNow * 24 - sh / 3600, e = h + 24; h < e; h++) day += fareHour(per, h * 3600 + sh, kindOf);
+  return { hours, day };
 }
 
 /** The flat array the panels read (game/today.ts `readToday`): the line count, each line's block,

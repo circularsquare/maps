@@ -4,11 +4,11 @@
 
 import { signal } from "@preact/signals";
 import type { LineInput, OuterGroup, Selection } from "./types";
+import { shown } from "./pending";
 
-/** A line's groups, its own first, then each one around it. */
+/** A line's groups, its own first, then each one around it (an edit waiting to show gives its own, game/groupAhead.ts). */
 export function groupChain(l: LineInput): OuterGroup[] {
-  if (!l.group) return [];
-  return [{ group: l.group, name: l.groupName ?? "", symbol: l.groupSymbol ?? "", colour: l.groupColour ?? "" }, ...(l.outer ?? [])];
+  return shown<OuterGroup[]>("line:" + l.num, "chain", l.group ? [{ group: l.group, name: l.groupName ?? "", symbol: l.groupSymbol ?? "", colour: l.groupColour ?? "" }, ...(l.outer ?? [])] : []);
 }
 
 /** Each group's lines at any depth, oldest (lowest number) first; only groups of two or more. */
@@ -89,6 +89,9 @@ export const groupAllStops = signal(false);
 
 /** The groups the player closed in the Lines tab, kept while the page is open; the rest show open (T-1818). */
 export const closedGroups = signal<ReadonlySet<number>>(new Set());
+
+/** T-4329: close every group of `ids`, or (null) open them all. */
+export function setAllGroups(ids: Iterable<number> | null) { closedGroups.value = new Set(ids ?? []); }
 
 export function toggleGroup(g: number) {
   const s = new Set(closedGroups.peek());

@@ -7,7 +7,7 @@
 
 use crate::track::net::PathEntry;
 use super::geom;
-use super::net::{path_edge, LineData, Network};
+use super::net::{LineData, Network};
 
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -127,6 +127,7 @@ impl Network {
         }
         false
     }
+
 
     /// The twin's stops and path for line `l`: the stations beside its stops, joined in order the way
     /// any line's are (`route_hops`), turning back where it does, with a way back, and built where `l` is.

@@ -217,7 +217,7 @@ pub const UPKEEP_STATION_UNDER: f64 = 2000.0;
 /// A station with one platform track (a one way station, or a stop on single track with no passing
 /// loop) pays this share of either station figure (Anita, 2026-11-13); `Network::one_platform`.
 pub const UPKEEP_ONE_PLATFORM_SHARE: f64 = 0.6;
-/// The economy runs at 100x (T-081; Anita, 2026-10-09, as Subway Builder does): fares and running
+/// The economy runs at 100x (T-081; Anita, 2026-10-09): fares and running
 /// costs per game day are this many times the real figures, so a line pays back in about a game
 /// week. Construction and train prices stay real. The one constant: running costs here, fares in
 /// app/src/game/money.ts (which reads it through `TrackApi.money_params`).
@@ -506,6 +506,13 @@ impl TrackKind {
         self.spec().v_cap_kmh / 3.6
     }
 
+    /// Top speed of this kind of track along an alignment with height breakpoints `vert`, m/s: street
+    /// tram track keeps its 60 km/h only at grade; raised or sunk it is priced as tram track and
+    /// takes tram track's cap (T-4438, Anita 2026-11-27).
+    pub fn v_cap_on(self, vert: &[[f64; 2]]) -> f64 {
+        if self == TrackKind::StreetTram && super::roads::off_ground(vert) { TrackKind::Tram.v_cap() } else { self.v_cap() }
+    }
+
     pub fn is_hsr(self) -> bool {
         self == TrackKind::HighSpeed
     }
@@ -560,6 +567,10 @@ pub const RHO_KNEE: f64 = 0.9;
 pub const OVERLOAD_WINDOW_S: f64 = 3600.0;
 /// A resource at this utilisation counts as full: count schedules are cut to fit (T-517).
 pub const FULL_RHO: f64 = 0.9999;
+/// T-4178: a turn partway this full, the map's "near full" orange, limits its line when it is the line's
+/// tightest spot by `TURN_LIMIT_MARGIN_TPH` trains an hour (`Capacity::turn_limits`).
+pub const TURN_LIMIT_RHO: f64 = 0.9;
+pub const TURN_LIMIT_MARGIN_TPH: f64 = 0.1;
 /// Delays are rounded to whole seconds; under this they are dropped.
 pub const HOLD_MIN_S: f64 = 2.0;
 /// A hold point closer than this to the previous stop becomes extra dwell there.
@@ -787,6 +798,17 @@ mod kind_tests {
             assert!(s.road_crossings && s.ramps_over && s.family == 0);
         }
         assert_eq!((r.upkeep, h.upkeep), (1.0, HSR_COST));
+    }
+
+    #[test]
+    fn street_tram_keeps_60_only_at_grade() {
+        let st = TrackKind::StreetTram;
+        let (flat, up, down, ramp) = ([[0.0, 0.0], [100.0, 0.0]], [[0.0, 7.0], [100.0, 7.0]], [[0.0, -7.0], [100.0, -7.0]], [[0.0, 0.0], [100.0, 7.0]]);
+        assert_eq!((st.v_cap_on(&flat) * 3.6).round(), 60.0);
+        assert_eq!((st.v_cap_on(&ramp) * 3.6).round(), 60.0);
+        assert_eq!((st.v_cap_on(&up) * 3.6).round(), 75.0);
+        assert_eq!((st.v_cap_on(&down) * 3.6).round(), 75.0);
+        assert_eq!((TrackKind::Regular.v_cap_on(&up) * 3.6).round(), 160.0);
     }
 
     #[test]

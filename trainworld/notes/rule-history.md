@@ -1,11 +1,16 @@
 # Where some rules came from
 
 The rules themselves live in `trainworld/CLAUDE.md`, `docs/orchestrator.md` and the maps skills. This file keeps the
-dates and the incidents behind them, moved out of those files on 2026-11-20 so the rules read shorter. Grep it;
+dates and the incidents behind them, moved out of those files on 2026-11-20 and 2026-11-23 (T-4115) so the rules
+read shorter. Grep it;
 don't read it whole. Add a line when a rule is added for a reason worth remembering.
 
 ## trainworld/CLAUDE.md
 
+- Start more when agents + claimed cores / 2 is under 8: Anita, 2026-11-24, seeing 4 agents and 5 cores busy.
+- Read before you run; a test confirms, never hunts; batch checkers became code reviews with Gemini: Anita, 2026-11-24, after
+  the T-4223 loop fix passed 40 of 40 invented shapes while players still hit refusals on ordinary circles, and a 22-minute
+  play round (check11) could not get trips to recalculate. "if it doesnt work, we can always go back later."
 - Estimates, no deadlines unless she gives one: Anita, 2026-11-17.
 - A player request alone is no reason to change what can be built (350 km/h high speed): Anita, 2026-11-12.
 - Speed and waiting wording ("loads", "shows up", "calculating trips"): Anita, 2026-11-17.
@@ -23,6 +28,21 @@ don't read it whole. Add a line when a rule is added for a reason worth remember
   terminals, 2026-11-18.
 - Lean testing ("a bit too test heavy"): Anita, 2026-11-17.
 - Local demand factors allowed again where published figures show a gap: Anita, 2026-11-11.
+- Estimates checked against similar past tasks: T-3137 C1 was guessed at days and took about 45 minutes.
+- A time saving as a percent of the whole wait, since seconds alone don't say much: Anita, 2026-11-23.
+- "Segment", never "run" ("i dont like the terminology runs in general"): Anita, 2026-11-21.
+- Advisor only for big design decisions ("more sparing ... only for like big design decisions"): Anita, 2026-11-23.
+- Git worktrees only through agent-tree.mjs: 2026-11-23; a tree's junctions mean a forced remove or a deleted folder
+  deletes the shared node_modules and data.
+- Core claims wait at the cap instead of going over: T-4108, 2026-11-23.
+- The agent cargo profile: about 70 s warm against 180 s for `cargo test --release` (T-3664).
+- Speedups that shift riders are measured on a big real save, and she decides: Anita, 2026-11-23. Hand-built saves are
+  too small to show a saving against the noise ("not feasible for me to build it"). Moved here from orchestrator.md
+  on 2026-11-23, since the agent measuring needs it.
+- No `cmd /c start ... /b` through Git Bash: /b becomes B:/ and the quotes are stripped, so Windows error dialogs
+  popped up on her screen.
+- Never edit docs with PowerShell Get-Content/Set-Content: moved from orchestrator.md on 2026-11-23, since every agent
+  edits docs.
 
 ## docs/orchestrator.md
 
@@ -67,3 +87,52 @@ don't read it whole. Add a line when a rule is added for a reason worth remember
 - One line to her when winding down: on 2026-11-17 she was getting the same news from two tabs.
 - Keep the work moving ("there are times when we have lots of stuff to potentially work on but we're only doing a
   bit at a time, or stopping"): Anita, 2026-11-03.
+- Advisor calls logged in notes/handoff-log.md; more sparing from 2026-11-23 ("only for like big design decisions").
+- A TODO.md short-term item goes into the brief verbatim: a paraphrase lost her formula tooltip (T-1839).
+- Agent reports inbox (`notes/agent-reports/`, SubagentStop hook): T-3668.
+- Standby session for the next orchestrator: her idea, 2026-11-21. next_orchestrator.py in Code Mode is her usual
+  procedure since 2026-11-23; she wants the orchestrator in Windows Terminal, not the VS Code panel.
+- Never go quiet, second time: on 2026-11-23 she waited 25 minutes again while the orchestrator dug into a full disk
+  itself; since then the orchestrator doesn't investigate. A reply-nudge hook followed (T-4090).
+- Agents 2-8: 2026-11-23, down from 4-12 on 2026-11-21. Briefly "usually 3-5, 8 a ceiling" ("why do we have 8 agents
+  running? we dont need to do that right?"), then run by load the same day. 11-24, 12 running: "why didn't you just ask for
+  clarification if we were going to exit the 2-8 range?" Now asked first.
+- Smoke only on master after a batch and before a publish: Anita, 2026-11-24, after agents' tree smokes took 35+ min
+  each on a full machine.
+- Cores 0-1 hers: Anita, 2026-11-21. claude.exe itself stays on all cores: pinned, her typing lagged 4 s.
+- Overnight core cap at the machine's max ("we should have been running with max core cap cuz it was overnight"):
+  Anita, 2026-11-21. Replaced 2026-11-24: the cap changes only on her explicit word, not even back to a daytime number
+  or to the overnight max.
+- One worktree per code agent: T-792. Bookkeeping by command: T-3451. finish in one command: T-3554.
+- Disk alert in the watch (30 GB, then 10 GB): T-4088, 2026-11-23, after the disk filled.
+- Batch checking of risky changes: Anita, 2026-11-20, T-3902. 8800 rebuilt without waiting for the checker:
+  2026-11-21.
+- Check the staged diff of shared docs before committing: an agent's half-written paragraph rode along once.
+- Triage: Sendai's Senzan Line is the example of a report few players would meet; rebuilding the player's own case
+  found the express boarding rule in T-4019, where averages had looked fine.
+- Don't ask her when to publish ("it just depends on what we get done, which neither of us really knows"): Anita,
+  2026-11-23.
+- Nobody drafts a reply to a player unless she asks: Anita, 2026-11-23.
+- Deleted games restore: T-3789. Resources check once a day since 2026-11-11 (T-3243).
+- Task sweeps leave a dated notes file: 2026-11-23, when she asked when the last sweep was and no record said.
+- Her asking for something is not a start; it is queued unless there is room: Anita, 2026-11-24.
+- Biggest cost first, not left to later work: Anita, 2026-11-23, on the drawn network rebuild during edit speed ("the
+  entire issue. this is what we should fix"), which had been left to the track rework.
+- Her standing calls moved to the top of orchestrator.md, and her direction calls go into DECISIONS.md when she says
+  them, not only the handoff: Anita, 2026-11-24 (T-4165).
+- The "Your own context" card at the top of orchestrator.md (T-4422, 2026-11-27): maps-e0 filled 500k in under two
+  hours on 11-27 (her: "you were doing way too much work yourself and not delegating enough"), mostly by breaking rules
+  already written: it investigated, restated CLAUDE.md and pasted task blocks into briefs, rewrote the handoff with live
+  state, committed bookkeeping a dozen times and wrote long messages.
+- Don't read files inside a tree: maps-48, 2026-11-27; each read loaded that tree's two CLAUDE.md files, about 10k tokens.
+- Claude agents by default: Anita, 2026-11-27, with two Claude subscriptions; Gemini is the tighter limit.
+- Gemini for adversarial review only: Anita, 2026-11-27, superseding 11-25's Gemini-first. The earlier split, kept in
+  case she switches back: Gemini for release and design reviews, PR surveys, sorting player requests, task sweeps,
+  scoping a task from the code, research reading; Claude for orchestration, bookkeeping, game runs, benchmarks and
+  player text; Gemini code agents for code that needs only a typecheck, Rust tests or a node check. Gemini as the
+  adversarial reviewer: "if we run out i'll likely upgrade the sub" (Anita, 2026-11-24).
+- PR closing comments in normal capitalization: they are ours, not her voice (2026-11-25).
+- Stash by name, pop by index: on 2026-11-24 two agents bare-popped at once and swapped changes.
+- No `tail -F` on a PowerShell job's log: on 2026-11-26 the open handle made Add-Content fail and the log went silent.
+- Rust-constants trials into a notes/ patch: T-3029.
+- The last full task sweep before T-4422 was notes/task-sweep-2026-11-18.md.

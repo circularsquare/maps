@@ -206,6 +206,22 @@ struct Train {
 }
 
 impl Plan {
+    /// T-4132: what `timing` reads of the plan, as bits (its cluster's key).
+    pub fn key_into(&self, net: &Network, key: &mut Vec<u64>) {
+        key.extend([self.fast.0 as u64, self.fast.1 as u64, self.slow.0 as u64, self.slow.1 as u64, self.spacing.to_bits(), self.headway_cap(net).to_bits()]);
+        key.extend(self.start.iter().chain(&self.at).map(|x| x.to_bits()));
+        for p in &self.points {
+            key.extend(p.slow.iter().chain(&p.fast).chain([&p.at, &p.fat]).map(|x| x.to_bits()));
+            key.extend([p.passing as u64, p.stop as u64, p.node as u64]);
+        }
+        key.extend(self.next.iter().map(|&x| x as u64));
+    }
+
+    /// T-4444: the same two runs over the same stretch, at the same times, so every outcome is the other plan's.
+    pub fn same_as(&self, o: &Plan) -> bool {
+        self.fast == o.fast && self.slow == o.slow && self.start == o.start && self.at == o.at && self.spacing == o.spacing && self.points == o.points && self.next == o.next
+    }
+
     /// The next passing point after point `p`, or the stretch's end.
     pub fn next_passing(&self, p: usize) -> usize {
         self.next[p]
@@ -358,6 +374,10 @@ impl Plan {
 /// planned count as well as running ones.
 pub fn passing_spots(net: &Network, lines: &[LineSvc], l: u32) -> Vec<u32> {
     let Some(ls) = lines.get(l as usize).filter(|x| x.ok && !x.is_bus()) else { return vec![] };
+    // the stretches look up the piece under each shared entry, which a line still owed its services may have lost
+    if lines.iter().any(|x| x.ok && x.stale(net)) {
+        return vec![];
+    }
     let live = |x: &LineSvc| x.ok;
     let mut out: Vec<u32> = vec![];
     let mut add = |fr: &Run, s: &capacity::Stretch| {

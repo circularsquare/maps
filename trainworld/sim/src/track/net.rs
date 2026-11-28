@@ -203,7 +203,8 @@ impl Bundle {
 /// The speed limit a piece of `kind` keeps when asked for `kmh` (T-3405): none on a crossover, for 0,
 /// or at or over the kind's top speed (T-3525); else at least `EDGE_LIMIT_MIN`.
 pub fn piece_limit(kmh: u16, kind: TrackKind, crossover: bool) -> u16 {
-    let top = (kind.v_cap() * 3.6).round() as u16;
+    // street tram track raised or sunk runs at tram track's cap, so a limit is kept up to that (T-4438)
+    let top = ((if kind == TrackKind::StreetTram { TrackKind::Tram } else { kind }).v_cap() * 3.6).round() as u16;
     if crossover || kmh == 0 || kmh >= top { 0 } else { kmh.max(EDGE_LIMIT_MIN) }
 }
 
@@ -442,6 +443,18 @@ impl Default for Weekend {
     }
 }
 
+/// T-4227: what a line runs on one kind of day, as a slot its hours share between rows shares its
+/// rate out by (`Network::place_tph_in`): its whole trains and headways at its five places, and its
+/// rates and pacing per slot. The weekdays' (or what a weekend settle swaps in) are
+/// `Network::fleet`, the weekends' `Service::rest_fleet`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DayFleet {
+    pub trains: [u32; 5],
+    pub auto: Option<[u32; 5]>,
+    pub tph: [f32; SLOTS],
+    pub pace: [f32; SLOTS],
+}
+
 /// T-3542: the slots `period_slot` uses, in order, and how many (`Network::slots`).
 fn slot_list(p: [usize; 5]) -> ([usize; SLOTS], usize) {
     let (mut l, mut n) = ([0; SLOTS], 0);
@@ -566,6 +579,8 @@ pub enum Issue {
     Crossing { e1: u32, e2: u32, x: f64, y: f64, overlap: bool },
     NoSuchNode { node: u32 },
     NoSuchEdge { edge: u32 },
+    /// T-4080: no such kept bus stop, or one placed outside the world.
+    NoSuchKeep { keep: u32 },
     /// T-2797: the piece is only the track a station stands on; removing it would lay it back.
     StationTrack { edge: u32 },
     NoSuchLine { line: u32 },
@@ -607,7 +622,15 @@ pub enum Issue {
     PlatformOffTrack { node: u32 },
     StationGroundOverWater { node: u32 },
     StationInUse { node: u32, line: u32 },
+    /// A line with fewer than two stops that has a path to run.
     LineStops { line: u32 },
+    /// T-4374: a line stopping at one station twice in a row.
+    StopTwice { line: u32, node: u32 },
+    /// T-4374: a stop of a line that is no station (a ferry line's: no port).
+    StopNotStation { line: u32, node: u32 },
+    /// T-4374: a line's stops not along its path in order, or a path that does not start at the
+    /// first stop and end at the last (a ferry route not calling at its ports).
+    StopsOffPath { line: u32 },
     LinePath { line: u32 },
     /// T-3889: a line with no tram stop (a train line) would run on tram track.
     TramTrack { line: u32 },
@@ -690,6 +713,17 @@ pub struct Touch {
     pub paths_changed: bool,
     /// T-3378: a busway was added, changed or removed, so every bus line is timed again
     pub busways: bool,
+    /// T-4080: where kept bus stops were made, moved or removed: the bus lines passing near place their stops again
+    pub keeps: Vec<[f64; 2]>,
+    /// T-4249: where a station was made or removed, built, made a BRT station or moved (from and to), and whether it
+    /// was constructed before or after: what a bus line's stops read of it (`bus::lines_touched`)
+    pub station_places: Vec<([f64; 2], bool)>,
+    /// T-4249: the routes of bus lines set, as they were and as they are, where the route or its stops' rules
+    /// changed or the line came or went: the bus lines crossing one place their stops again
+    pub bus_routes: Vec<Vec<[f64; 2]>>,
+    /// T-4249: each node's ends as the last `derive` left them, and how many were constructed, kept at the first
+    /// `set_edge` that changes them: what `derive` compares to tell the ends whose lines see a change
+    pub ports_before: std::collections::HashMap<u32, (Ports, usize)>,
 }
 
 /// What `derive` rebuilt.
@@ -701,6 +735,10 @@ pub struct Derived {
     pub crossings: Vec<[f64; 3]>,
     /// Single track whose way (`Network::edge_way`) changed (T-3137); also in `edges`.
     pub ways: Vec<u32>,
+    /// T-4249: of `edges`, those a line on them reads a change of: set (`Touch::edges`), of another shape or time,
+    /// a way changed, or with an end where the ports or moves a line through it reads changed. A station on track no
+    /// line runs over re-derives every edge at that track's ends, and leaves them all as they were.
+    pub moved: Vec<u32>,
 }
 
 pub struct Network {
@@ -880,6 +918,20 @@ pub struct Network {
     /// T-3584: `line_pace` of the weekends (`TrackWorld::settle_weekend`), saved in `LWP1`; empty:
     /// the weekdays'.
     pub line_pace_rest: Vec<[f32; SLOTS]>,
+    /// T-3742: by line id, the offset (s) a player nudged each slot's departures by from where the spacing placed them,
+    /// None where not held. A held slot is never placed again (`spacing::place`): its `line_phase` (and on weekends
+    /// `line_phase_rest`) already includes the offset, which is kept raw (wrapped by the headway only when shown). In
+    /// the undo history (`Op::Nudge`); saved in `LOF1`.
+    pub line_offset: Vec<[Option<f32>; SLOTS]>,
+    /// T-4510: `line_offset` for weekends: the offset a weekend row is held at, and in `line_hold_rest` the weekend
+    /// departure phase it is held at (`weekend_phase_of`: read over whatever the weekend would run otherwise, so a
+    /// line running its weekday departures on weekends has its own weekend phase only for the slots held). Held
+    /// through edits like the weekdays'; undone with `Op::Nudge`; saved in `LOF1` too.
+    pub line_offset_rest: Vec<[Option<f32>; SLOTS]>,
+    pub line_hold_rest: Vec<[f32; SLOTS]>,
+    /// While the weekends' departures are placed (`TrackWorld::place_weekend`): `offset_at` reads the weekend holds,
+    /// the spacing keeping those slots where they stand, and no weekend phase is read over the weekdays'.
+    pub placing_rest: bool,
     /// T-1925: `line_phase` is placed (a save carried it, or a load placed every line), so a
     /// reload keeps it rather than placing every line
     pub phases_placed: bool,
@@ -913,9 +965,20 @@ pub struct Network {
     /// Not part of the undo history (a setting, like fares); a pair whose node is no longer a
     /// station is ignored (`links_live`) and not saved.
     pub links: Vec<[u32; 2]>,
+    /// Stations the player separated (T-4048): node pairs, smaller id first, that the distance rule
+    /// (`near_enough`) does not join; a link or a building still does. In the undo history
+    /// (`Op::Apart`); a pair whose node is no longer a station is ignored (`apart_live`) and not saved.
+    pub apart: Vec<[u32; 2]>,
     /// The station buildings (T-2217, `building.rs`) by id, None where one was removed. Outside the
     /// undo history, like the links; saved in `BLD1`, renumbered densely.
     pub buildings: Vec<Option<super::building::Building>>,
+    /// T-4080: the kept bus stops (`bus::keep`) by id, None where one was removed; set only through `set_keep`.
+    /// Saved in `LBK1`, renumbered densely.
+    pub keeps: Vec<Option<super::bus::keep::KeptStop>>,
+    keep_free: Vec<u32>,
+    /// T-4080: counts the changes to the kept stops (names and connections too), for the clock worker to read
+    /// them again after an edit, undo or redo; not saved.
+    pub keep_epoch: u32,
 
     pub crossings: Vec<Crossing>,
     pub grid: Grid,
@@ -942,6 +1005,8 @@ pub struct Network {
     names_all: bool,
     /// Edge prices worked out again outside an edit (water or terrain installed), since `take_repriced`.
     repriced: bool,
+    /// T-4299: the edges whose price moved outside an edit (a road tile, water, terrain), since `take_priced`
+    priced: Vec<u32>,
     /// T-1540: whether each node lies on water, kept as (x, y, mask epoch, answer) and used only
     /// while the node is where it was and the mask the one it was asked of (`node_is_wet`).
     node_wet: std::cell::RefCell<Vec<(f64, f64, u32, bool)>>,
@@ -949,9 +1014,7 @@ pub struct Network {
     mask_epoch: u32,
     /// Off: every node is asked of the mask each time (the rows check compares the two).
     pub wet_cache: bool,
-    /// T-3378: the BRT lanes' room (`brt_room`), kept with a hash of everything it was worked out from.
-    brt_room: std::cell::RefCell<Option<(u64, std::sync::Arc<super::bus::lanes::Room>)>>,
-    /// T-3378: every BRT line's lanes (`brt_lanes`), kept the same way.
+    /// T-3378: every BRT line's lanes (`brt_lanes`), kept with a hash of everything it was worked out from.
     brt_lanes: std::cell::RefCell<Option<(u64, std::sync::Arc<(super::bus::lanes::Lanes, u32)>)>>,
     /// T-3378 stage 4: the constructed busways (`busways`), kept with `busway_key`.
     busways: std::cell::RefCell<Option<(u64, std::sync::Arc<super::bus::busway::Busways>)>>,
@@ -1163,3 +1226,6 @@ mod costs;
 mod paths;
 
 pub use paths::Arrived;
+#[cfg(feature = "track-api")]
+pub(crate) use paths::PathTree;
+mod keeps;

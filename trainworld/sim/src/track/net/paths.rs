@@ -140,6 +140,41 @@ impl<'a> Search<'a> {
     }
 }
 
+
+/// T-4255: the first arrivals at every node from one origin (on side 0, side 1 and either), kept to answer the many hops
+/// of a stop-marker scan with the same tie order as a single hop (`find_hop`); valid for one state of the network. It
+/// holds only the states its search reached.
+#[cfg(feature = "track-api")]
+pub(crate) struct PathTree {
+    /// per node reached, its first arrival on side 0, side 1 and either (`PathEntry::raw`, 0 for none)
+    arrivals: std::collections::HashMap<u32, [u64; 3]>,
+    /// each state reached (`Search::index`) and the entry it was reached from (raw, 0 for none), by state
+    prev: Vec<(u32, u64)>,
+}
+
+#[cfg(feature = "track-api")]
+impl PathTree {
+    pub(crate) fn path(&self, net: &Network, to: u32, want: Option<u8>) -> Option<(Vec<PathEntry>, u8)> {
+        let a = self.arrivals.get(&to)?;
+        let end = a[want.map_or(2, |w| w as usize)];
+        if end == 0 {
+            return None;
+        }
+        let mut cur = PathEntry::from_raw(end);
+        let mut out = vec![cur];
+        while let Some(i) = net.entry_d(cur).map(|d| net.d_slot(d) * 2 + path_dir(cur) as usize) {
+            let Ok(k) = self.prev.binary_search_by_key(&(i as u32), |x| x.0) else { break };
+            if self.prev[k].1 == 0 {
+                break;
+            }
+            cur = PathEntry::from_raw(self.prev[k].1);
+            out.push(cur);
+        }
+        out.reverse();
+        Some((out, u8::from(end != a[0])))
+    }
+}
+
 impl Network {
     /// The constructed station or edge set is complete for a line: it can carry trains.
     pub fn line_constructed(&self, l: u32) -> bool {
@@ -376,6 +411,32 @@ impl Network {
     /// turning back onto the same part the other way (`table_from`). The side a train arrives on at an anchor is its
     /// direction along the piece (0 a to b, `arrive_side`).
     pub fn find_hop(&self, from: u32, to: u32, arrived: Arrived, want: Option<u8>, tram: bool) -> Option<(Vec<PathEntry>, u8)> {
+        let (s, hit) = self.search_hop(from, arrived, tram, |node, _, side| node == to && want.map_or(true, |w| w == side));
+        hit.map(|(st, side)| (s.path_to(st), side))
+    }
+
+    /// T-4255: every node's first arrivals from `from` in one search (`PathTree`), for a stop-marker scan.
+    #[cfg(feature = "track-api")]
+    pub(crate) fn path_tree(&self, from: u32, arrived: Arrived, tram: bool) -> PathTree {
+        let mut arrivals: std::collections::HashMap<u32, [u64; 3]> = std::collections::HashMap::new();
+        let (s, _) = self.search_hop(from, arrived, tram, |node, st, side| {
+            let at = arrivals.entry(node).or_insert([0; 3]);
+            if at[side as usize] == 0 {
+                at[side as usize] = st.raw();
+            }
+            if at[2] == 0 {
+                at[2] = st.raw();
+            }
+            false
+        });
+        let mut prev: Vec<(u32, u64)> = s.buf.touched.iter().map(|&i| (i, s.buf.prev[i as usize])).collect();
+        prev.sort_unstable_by_key(|x| x.0);
+        PathTree { arrivals, prev }
+    }
+
+    /// A hop's search from `from`: the entries settled in time order, each with its node and the side it arrives on
+    /// there, handed to `done` until it says stop (then that entry and side).
+    fn search_hop(&self, from: u32, arrived: Arrived, tram: bool, mut done: impl FnMut(u32, PathEntry, u8) -> bool) -> (Search<'_>, Option<(PathEntry, u8)>) {
         let barred = |e: u32| self.edge_barred(e, tram);
         let mut s = Search::new(self);
         let on = match arrived {
@@ -429,8 +490,8 @@ impl Network {
                 Some(i) => self.node_ports[node as usize].side[i],
                 None => if self.at_cut(st) { path_dir(st) as u8 } else { 0 },
             };
-            if node == to && want.map_or(true, |w| w == arr_side) {
-                return Some((s.path_to(st), arr_side));
+            if done(node, st, arr_side) {
+                return (s, Some((st, arr_side)));
             }
             if arr.is_none() {
                 // a cut passed on the way (a train never turns back at a stop it passes): on into the next part
@@ -452,7 +513,7 @@ impl Network {
                 }
             }
         }
-        None
+        (s, None)
     }
 
     /// T-4036: the running time over chainage `s0..s1` of piece `e`, s: its share of `edge_time` by the speed limits
@@ -508,7 +569,7 @@ impl Network {
             let carry = want.and_then(|_| self.find_hop(w[0], w[1], arrived, want, tram));
             let plain = self.find_hop(w[0], w[1], arrived, None, tram);
             let (p, _) = match (carry, plain) {
-                (Some(c), Some(p)) => if self.carry_worth(&c.0, &p.0) { c } else { p },
+                (Some(c), Some(p)) => if self.carry_worth(&path, &c.0, &p.0) { c } else { p },
                 (c, p) => c.or(p).ok_or(k)?,
             };
             path.extend_from_slice(&p);
@@ -562,11 +623,19 @@ impl Network {
     }
 
     /// Whether a loop's closing hop that carries on round (`carry`) is taken over the plain one,
-    /// which may turn back at the first stop (`plain`): when it is at most `CARRY_SLACK_S` slower,
-    /// so a closing never runs a long way round the network to avoid a turn (T-3021).
-    pub fn carry_worth(&self, carry: &[PathEntry], plain: &[PathEntry]) -> bool {
+    /// which may turn back at the first stop (`plain`), both leaving the end of `before`: when it is
+    /// at most `CARRY_SLACK_S` slower, so a closing never runs a long way round the network to avoid a
+    /// turn (T-3021). A plain hop that turns back on the way more often (where it leaves, or at a track
+    /// end) goes back over the line's own track and makes no loop at all: the carry is taken however
+    /// long, as a long stretch with no stops before the first stop would otherwise never close (T-4223).
+    pub fn carry_worth(&self, before: &[PathEntry], carry: &[PathEntry], plain: &[PathEntry]) -> bool {
+        let turns = |hop: &[PathEntry]| {
+            let mut p: Vec<PathEntry> = before.last().copied().into_iter().collect();
+            p.extend_from_slice(hop);
+            self.path_reversals(&p).len()
+        };
         let t = |p: &[PathEntry]| p.iter().map(|&x| self.entry_time(x)).sum::<f64>();
-        t(carry) <= t(plain) + CARRY_SLACK_S
+        turns(plain) > turns(carry) || t(carry) <= t(plain) + CARRY_SLACK_S
     }
 
     /// T-3021: the quickest way on from a path's last node, round a loop of track and back onto the

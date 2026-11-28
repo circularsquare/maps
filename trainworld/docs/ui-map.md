@@ -523,7 +523,7 @@ number) and shows n as its symbol.
   then every white, so overlapping dots have one outline. Dots that do not touch are joined by a
   **connector**: a straight band centre to centre with the dots' rim along both sides and white 30%
   of an ordinary dot's white radius either side of its middle, drawn in the same passes, so dots
-  and connectors are one white shape. Connectors join the stations the complex distance rule groups
+  and connectors are one white shape. Connectors join the stations the complex distance rule groups (less pairs the player kept apart, T-4048)
   (`dotGroups` in `game/complexView.ts`) by the shortest set of joins, and each player link between
   two groups [T-225]. A connector is blue like a blueprint station when either station is a blueprint. A BRT
   station's joins with no passage are none of these: the bus layer dashes them (above, T-4079).
@@ -651,9 +651,12 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
   Width 3 px at zoom 10, 5.25 at 11, 6 at 12, 9 at 15 (linear between, held outside; true width only from
   about zoom 19), shared by pills and cars so the switch never shrinks a train. A pill is never
   shorter than 11, 17.6 and 26.4 px at those zooms and bends with its track along the circle
-  through its ends and middle. Each car is turned along the chord between its ends, so the consist
-  snakes round curves and stays on the route at terminals (notes/T-047.md). One instanced draw for
-  all trains, positions from keyframes on the GPU, less each train's lag (below). A click on any car selects the train; one drawn
+  through its ends and middle. Each car is turned along the chord between its ends and bends along its own
+  circle the same way, so the consist snakes round curves (a tram's street corner too) and stays on the route
+  at terminals (notes/T-047.md, T-4075). One instanced draw for all trains, positions from keyframes on the
+  GPU, less each train's lag (below). A line's run is sampled every 50 m, and where its track strays more than
+  0.25 m from the straight between two samples the clock worker adds points between them (the interval cut
+  in 2-32 equal parts, `run_bends`), so trains, trams and buses are drawn on their track or road (T-4075). A click on any car selects the train; one drawn
   over a station selects the train.
 - **On its own track** [T-658b]: as double track parts into two (about zoom 17, "Lines and
   track"), a train moves from the centre line to the right-hand track of its direction of travel
@@ -995,9 +998,14 @@ those who got on, less the load carried on.
   than select is on they take no pointer events, so a press reaches what is under them. With
   select, a dot that opens nothing of its own (not a junction) selects what is under it, its station
   first.
-- **Reversal icons** [T-797, T-1581; `map/reversalMarks.ts`]: over every station where a line's trains
-  reverse partway (`LineStats.reversals`, from `TrackApi::line_reversals`) and every bare track end
-  they reverse at (`LineStats.endTurns`, `TrackApi::line_end_turns`); a loop that turns back at its
+- **Reversal icons** [T-797, T-1581, T-4178; `map/reversalMarks.ts`]: over a station where a line's trains
+  reverse partway (`LineStats.reversals`, from `TrackApi::line_reversals`) or a bare track end
+  they reverse at (`LineStats.endTurns`, `TrackApi::line_end_turns`), only where that turn limits the line
+  (Anita 2026-11-24: "not show the little yellow icon if its not the limiting factor"): at some demand
+  level the turn is 90% full or more and the line's tightest spot by 0.1 trains an hour or more, so a tie
+  with its ends, or a stretch it runs out and back over, keeps it off (`WorldView.turnLimits`, from
+  `TrackApi::turn_limits`, `Capacity::turn_limits`). The line panel's stop list marks those stops alike, and the
+  issues list lists only those places. A loop that turns back at its
   first stop and at one other stop, nowhere else, runs out and back between them (over a one-way pair,
   say), so both are its ends and neither is marked, nor given the stop list's turn icon
   (`partwayReversals` in `game/turnedLine.ts`, T-3538). The icon is a badge in the built flat
@@ -1009,8 +1017,8 @@ those who got on, less the load carried on.
   4.5 and 9.5), 1.6 times that while a placing tool is on (track, station, line, blueprint or bus),
   switching at once. It hides with the stations below zoom 9 (`STATIONS_ZOOM`), never for names,
   and shows during stop editing too. Hover
-  (a game tag) names the station ("Track end" at a bare end), each line "<line> reverses here", and
-  that 12 trains an hour at most reverse there (from each side, at a station). With select, a click selects the first of those lines (not
+  (a game tag) names the station ("Track end" at a bare end) and for each line the most trains it lets
+  the line run ("Reversing here limits <line> to 15 trains per hour"). With select, a click selects the first of those lines (not
   while stops are edited); with another tool it takes no pointer events.
 
 ## Hover tags on the network
@@ -1105,7 +1113,7 @@ pointer (drawn over each other, or side by side [T-1799]) a click selects the ne
 lines within 2 px of each other the one with more riders per day on that stretch (more trains an
 hour times cars before demand answers); a click with one of them selected selects the next in that
 order, and after the last the track, whose inspector lists them all [T-1907, `pick`'s
-`chooseShared` and `size`, `lineSizeAt` in `map/trackHover.ts`]. Clicking a selection's longer-trip discs keeps the
+`chooseShared` and `size`, `lineSizeAt` in `map/trackHover.ts`]. Bus, BRT and ferry routes join the same cycle [T-4046, `cycleShared`]: they come after the train and tram lines (in the order of `BusLayer.linesAt`, nearest first), so bus routes on one street, or under a tram line, are each reached by clicking again; with no train or tram line there the cycle goes round the routes with no track step. A bus stop under the pointer still takes the click first where no train or tram line is there. Clicking a selection's longer-trip discs keeps the
 parent selection. Selected editing handles stay draggable above the
 demand view.
 

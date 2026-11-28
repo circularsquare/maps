@@ -34,6 +34,11 @@ export interface LoadProgress {
 
 /** What the demand pool is loading now; null when nothing is. */
 export const loadProgress = signal<LoadProgress | null>(null);
+/** T-4346: the player closed the first load's card into the top status tag (resets on each load) */
+export const cardDismissed = signal(false);
+export function dismissLoadingCard() {
+  cardDismissed.value = true;
+}
 /** T-2574: a card whose load ended at a cached result, shown full for END_BEAT_MS after the clock runs, so its bar
  * reaches the end before it goes (ui/LoadingScreen.tsx) */
 export const cardEnding = signal<LoadProgress | null>(null);
@@ -42,11 +47,11 @@ let endingTimer: ReturnType<typeof setTimeout> | undefined;
 export function endCardFull(p: LoadProgress | null) {
   clearTimeout(endingTimer);
   if (quietLoad.peek()) p = null;
-  cardEnding.value = p && { ...p, fraction: 1, leftMs: null };
-  if (p) endingTimer = setTimeout(() => (cardEnding.value = null), END_BEAT_MS);
+  cardEnding.value = p && !cardDismissed.peek() ? { ...p, fraction: 1, leftMs: null } : null;
+  if (cardEnding.value) endingTimer = setTimeout(() => (cardEnding.value = null), END_BEAT_MS);
 }
-/** the card's last progress, so any load that ends with the card up shows its bar full first (the bar is drawn well
- * short of full near the end, `shownShare`) */
+/** the card's last progress, so any load that ends with the card up shows its bar full first (a guess leaves the bar
+ * at half at most, `barPlace`) */
 let lastCardLoad: LoadProgress | null = null;
 loadProgress.subscribe((p) => { if (p) lastCardLoad = p; });
 /** T-343: each zone being loaded whose figures have not arrived yet, with its share done (0-1).
@@ -117,8 +122,10 @@ export function startGameWait(key: string, choice?: { slot?: string; newGame?: b
   // T-3927: the kind for a died-load report (the slot's name stays out of it)
   const kind = !choice ? "unknown" : choice.game?.real ? "real network" : choice.newGame ? "new game" : choice.pending ? "file, backup or shared game" : "saved slot";
   setLoadFlag(true, kind);
+  if (choice?.slot) noteLoadSlot(choice.slot);
   if (choice?.game?.start) noteLoad("picked", { city: choice.game.start });
   wait ={ seq: wait.seq, since: performance.now(), key };
+  cardDismissed.value = false;
   gameReady.value = false;
   viewFigures.value = false;
   gameLoadSeq.value++;
@@ -128,6 +135,7 @@ export function startGameWait(key: string, choice?: { slot?: string; newGame?: b
 export function holdForGameLoad(key?: string, quiet = false) {
   if (loadFailure.peek()) return; // no demand to wait for
   endCardFull(null);
+  cardDismissed.value = false;
   gameReady.value = false;
   quietLoad.value = quiet;
   if (!holdArmed) { viewFigures.value = false; gameLoadSeq.value++; }
@@ -159,6 +167,7 @@ export function loadComplete() {
   if (holdArmed) return;
   if (clock?.held.peek() && lastCardLoad && !cardEnding.peek()) endCardFull(lastCardLoad);
   lastCardLoad = null;
+  cardDismissed.value = false;
   clock?.setHeld(false);
   // T-1655: a chime for a wait over 30 s, once per game
   if (!gameReady.peek() && performance.now() - wait.since > LONG_LOAD_MS) onLoadChime?.();
@@ -262,10 +271,12 @@ const LOAD_FLAG = "tw-load-started";
  * that ran out of memory may have cut them before the tab died), the slot the game is in once the page knows it
  * (`slot`), whether this load is itself the retry of one that died (`retry`), and whether the page saw its failure and
  * reloaded for the retry (`caught`). */
-interface LoadMark { kind: string; zones?: string; city?: string; stations?: number; lines?: number; step: string; ms: number; workers?: number; slot?: string; retry?: boolean; caught?: boolean }
+/** T-3933, T-4396: what an out-of-memory retry lowered for the next load */
+export type RetryKind = "cores" | "intercity" | "detail";
+interface LoadMark { kind: string; zones?: string; city?: string; stations?: number; lines?: number; step: string; ms: number; workers?: number; slot?: string; retry?: boolean | RetryKind; caught?: boolean }
 let mark: (LoadMark & { t0: number }) | null = null;
-/** T-3933: the next load to start is the retry of one that died (main.ts) */
-let nextIsRetry = false;
+/** T-3933, T-4396: the next load to start is the retry of one that died (main.ts) */
+let nextIsRetry: RetryKind | null = null;
 function writeMark() {
   try {
     if (!mark) { sessionStorage.removeItem(LOAD_FLAG); return; }
@@ -274,7 +285,7 @@ function writeMark() {
   } catch { /* storage unavailable */ }
 }
 function setLoadFlag(on: boolean, kind = "unknown") {
-  if (on) { mark = { kind, step: "picked", ms: 0, t0: Date.now(), ...(nextIsRetry ? { retry: true } : {}) }; nextIsRetry = false; }
+  if (on) { mark = { kind, step: "picked", ms: 0, t0: Date.now(), ...(nextIsRetry ? { retry: nextIsRetry } : {}) }; nextIsRetry = null; }
   else mark = null;
   writeMark();
 }
@@ -332,7 +343,7 @@ export function noteClockStep(step: string) {
 }
 export const clockStepNow = () => (clockStep ? `${clockStep.step}, ${Math.round((performance.now() - clockStep.at) / 1000)} s ago` : ""); // i18n-ignore
 /** T-3933: what a retry of the died load needs (null when none died, or an old flag) */
-let died: Pick<LoadMark, "workers" | "slot" | "retry"> | null = null;
+let died: { workers?: number; slot?: string; retry?: boolean } | null = null;
 export const diedLoad = () => died;
 /** Whether the last load in this tab never ended; the flag is cleared. */
 export function lastLoadDied(): boolean {
@@ -350,14 +361,16 @@ export function lastLoadDied(): boolean {
           m.city ? "start city " + String(m.city).slice(0, 40) : "",
           m.stations !== undefined ? `${m.stations} stations, ${m.lines ?? "?"} lines` : "counts not known yet",
           m.workers !== undefined ? `up to ${m.workers} solving workers` : "",
-          m.retry ? "it was the retry with fewer workers" : "",
+          m.retry === "intercity" ? "it was the retry without intercity trips"
+            : m.retry === "detail" ? "it was the retry in less detail"
+            : m.retry ? "it was the retry with fewer workers" : "",
           m.caught ? "a worker ran out of memory and the page reloaded to load it again" : "",
           `last step: ${String(m.step ?? "?").slice(0, 80)}, ${secs(m.ms)} s after the pick`,
         ].filter(Boolean).join("; ");
         died = {
           workers: Number.isInteger(m.workers) && m.workers! >= 1 ? m.workers : undefined,
           slot: typeof m.slot === "string" && m.slot ? m.slot : undefined,
-          retry: m.retry === true,
+          retry: Boolean(m.retry),
         };
         if (died.slot) setDiedSlot(died.slot);
       }
@@ -365,14 +378,14 @@ export function lastLoadDied(): boolean {
     return true;
   } catch { return false; }
 }
-/** T-3933: the load main.ts starts next retries one that died; the notice is up until a while after it is ready */
-export const loadRetried = signal(false);
-export function startRetry() {
-  nextIsRetry = true;
-  loadRetried.value = true;
+/** T-3933, T-4396: the load main.ts starts next retries one that died; the notice is up until a while after it is ready */
+export const loadRetried = signal<RetryKind | null>(null);
+export function startRetry(kind: RetryKind) {
+  nextIsRetry = kind;
+  loadRetried.value = kind;
 }
 /** T-3933: the load in hand, for a retry of it (null when none) */
-export const loadInHand = (): Pick<LoadMark, "workers" | "slot" | "retry"> | null => mark && { workers: mark.workers, slot: mark.slot, retry: mark.retry };
+export const loadInHand = (): { workers?: number; slot?: string; retry?: boolean } | null => mark && { workers: mark.workers, slot: mark.slot, retry: Boolean(mark.retry) };
 /** T-3933: the page is about to reload to open the load in hand again (it saves first), so its flag stays set for the
  * next page; `keepLoadForRetry(false)` lets it go after all */
 let leavingForRetry = false;
@@ -407,6 +420,7 @@ export function loadFailed(why: string, retried = false) {
   console.error("load failed:", why); // i18n-ignore
   loadFailure.value = why;
   loadProgress.value = null;
+  cardDismissed.value = false;
   holdArmed = false;
   gameReady.value = true;
   if (startup.peek() === "loading") startup.value = "failed";
@@ -439,8 +453,9 @@ export const STALL_MS = Number(typeof location === "undefined" ? 0 : new URLSear
 export interface ZoneStep { step: string; leftMs: number | null; at: number }
 export const zoneSteps = signal<ReadonlyMap<CityId, ZoneStep>>(new Map());
 /** T-2524: the running whole solve's time still expected (a load's, or the same network solved again after
- * a cached result), as of `at`; null when no such solve runs or there is no estimate */
-export const solveLeft = signal<{ version: number; leftMs: number; at: number } | null>(null);
+ * a cached result), as of `at`; null when no such solve runs or there is no estimate. T-4264: `bounded` when its
+ * workers' units bound it (game/editLeft.ts `editLeftOf`), not the model's guess. */
+export const solveLeft = signal<{ version: number; leftMs: number; at: number; bounded?: boolean } | null>(null);
 /** The quiet since the last step, ms, once it is STALL_MS or more; else 0. */
 export const stalledMs = (now = performance.now()) => (now - stepAt >= STALL_MS ? now - stepAt : 0);
 /** T-2524: a load's hover lines after its name: the stage, then the time left counted down from `at`, or once
@@ -459,6 +474,11 @@ export const memoryResolve = signal(false);
 let downloadProbe: () => number | null = () => null;
 export function setDownloadProbe(f: () => number | null) { downloadProbe = f; }
 export const oldestDownload = () => downloadProbe();
+/** T-4343: the quiet the loading card's watchdog allows while a solving worker is inside one of a solve's periods,
+ * ms (0 when none is); the demand pool sets it */
+let unitQuietProbe: () => number = () => 0;
+export function setUnitQuietProbe(f: () => number) { unitQuietProbe = f; }
+export const unitQuietMs = () => unitQuietProbe();
 
 /** T-950: the demand pool's own stop (workers/demandClient.ts), so a failure found outside it ends
  * its work too */
@@ -505,6 +525,7 @@ export function loadNoSimd() {
 
 /** Carry on without demand after a failed startup (the loading screen's second button). */
 export function continueWithoutDemand() {
+  cardDismissed.value = false;
   clock?.setHeld(false);
   gameReady.value = true;
   startup.value = "ready";

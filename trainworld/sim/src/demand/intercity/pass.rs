@@ -7,6 +7,7 @@ impl IntercityApi {
     pub(super) fn on(m: Rc<Market>) -> Self {
         IntercityApi {
             m,
+            _live: MarketLive::hold(),
             pairs: vec![],
             served: vec![],
             served_at: vec![],
@@ -32,6 +33,7 @@ impl IntercityApi {
             complex_in: vec![],
             ups_in: vec![],
             passages_in: vec![],
+            apart_in: vec![],
             span_in: vec![],
             bus_in: (vec![], vec![]),
             back_in: vec![],

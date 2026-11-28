@@ -10,6 +10,10 @@ says yes to that action. Commands run from the maps root.
 
 ## Before asking for the yes
 
+0. **Release review.** Run one Gemini adversarial pass over everything since the last publish, plus every line in
+   `trainworld/notes/release-findings.md` (trainworld/docs/orchestrator.md "Landing, commits, 8800"); one fix round; clear
+   the list after the publish.
+
 1. **Changelog review.** A fresh Sonnet agent reads every shown item not yet reviewed and asks as a player "would i
    ever care about this / want to read it in a changelog". It hides each no (`changelog.py hide <id>`), may tighten
    wording, and lists what it hid and why in `notes/changelog-review.md` (ids reviewed, so the next pass skips
@@ -35,6 +39,10 @@ says yes to that action. Commands run from the maps root.
    live game's zones with data/packs) and give her `artifacts/trainworld/review/<version>-new-zones.png`. Nothing
    new, no image.
 8. `checks/smoke8800.cmd` (light then dark; logs `artifacts/trainworld/smoke8800-*.log`).
+9. **The bench, all three saves** (T-4025, about 40 minutes with the build): `node trainworld/tools/perf_bench.mjs build
+   <hash> --label <version>`, then `run artifacts/trainworld/perfbench/dist/<version> --label <version>`. Anything it
+   flags (more than 10% worse than the last publish on CPU, memory, bytes or solver time) goes to her as a trade-off
+   with the numbers, before the yes. After the publish: `perf_bench.mjs published <version> <version>`.
 
 ## Publishing the game
 
@@ -47,7 +55,9 @@ changelog (T-3424):
 3. `changelog.py publish --version vX.Y.Z --dry-run`, then without `--dry-run`. It writes her wording, hidden items
    left out, sorted by area, groups' items under them. It refuses an item with no area: `changelog.py set <id>
    --area ...`.
-4. Translate the new `updates.vXYZ*` keys.
+4. Translate the new `updates.vXYZ*` keys, and every key `node trainworld/checks/i18n.mjs --stale` lists as missing
+   or stale in any language (docs/localization.md "Translating"); otherwise new interface text ships in English
+   (T-4354 found 117 keys a language).
 5. deploy.py. Its rclone can saturate her Wi-Fi upload and slow her game.
 
 ## Wiki pages for the website (T-3447)

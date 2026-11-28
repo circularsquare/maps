@@ -16,6 +16,12 @@ pub const BUS_CARS: f32 = 1.0 / 3.0;
 /// lines to the old bus, minded from 56 and full at 80. The penalty then rises over the same share
 /// of the rated load as a train's.
 pub const BUS_CROWD_START: f32 = 0.85;
+/// Perceived minutes per real minute in a bus's or BRT bus's seat, against 1 on a train or tram (Anita 2026-11-24,
+/// T-4224: "a 1.1x bus minute mult, can maybe adjust more later"). Crowding multiplies it.
+pub const BUS_RIDE_WEIGHT: f32 = 1.1;
+/// The least a bus line's expected wait counts, however often it runs (Anita 2026-11-24, T-4224: "waits at least 2
+/// minutes"). A line's headway counts as at least twice this, which is also what its boarding share is worked from.
+pub const BUS_MIN_WAIT_MIN: f32 = 2.0;
 /// A tram section's share of a rail car's riders (T-2926; `track::params` `riders_scale` of the tram kinds).
 pub const TRAM_CARS: f32 = 0.75;
 /// T-4079: a bus stop's walks to change reach this far, m, against `Params::xfer_walk_m` (300) between
@@ -70,6 +76,9 @@ pub struct Network {
     /// Station pairs joined by a passage (T-1281), smaller first, sorted: a change between them
     /// walks the straight line at `PASSAGE_MPS` (`build_graph`). Empty: none.
     pub st_passage: Vec<[u32; 2]>,
+    /// Station pairs the player separated (T-4048), smaller first, sorted: no walk joins them
+    /// (`build_graph`). Empty: none.
+    pub st_apart: Vec<[u32; 2]>,
     /// Bus corridors (T-1464): per bus stop that is no train station, the stretch of its route whose
     /// homes walk to the route and ride from it (`Catch`). Empty: no buses.
     pub catches: Vec<Catch>,
@@ -88,6 +97,9 @@ pub struct Network {
     /// T-4041: per stop (parallel to `line_stops`), whether it is a tram stop on the street, where a
     /// trip pays no boarding cost (both runs take the listed stop's). Empty: none is.
     pub stop_street: Vec<bool>,
+    /// T-4094: the walks of bus stops merged along lines (`busmerge::Walks`), measured between their real
+    /// stops; None with none merged.
+    pub bus_walks: Option<std::sync::Arc<super::busmerge::Walks>>,
 }
 
 /// A bus stop's stretch of route (T-1464): its demand station and the stretch as points in the
@@ -273,12 +285,14 @@ pub fn synth_network() -> Network {
         span: vec![],
         st_ups: vec![],
         st_passage: vec![],
+        st_apart: vec![],
         catches: vec![],
         st_bus: vec![],
         st_tram: vec![],
         back_stops: vec![],
         line_pier: vec![],
         stop_street: vec![],
+        bus_walks: None,
     };
     for &(name, kind, pts) in LINES {
         let mut stops: Vec<u32> = vec![];

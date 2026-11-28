@@ -73,7 +73,11 @@ impl Network {
     /// The speed limit an edge puts on every piece of it, m/s: its kind's (`v_kind_cap`) under the
     /// player's limit on it (T-3405).
     pub fn v_cap(&self, e: u32) -> f64 {
-        let cap = self.v_kind_cap(e);
+        self.v_cap_on(e, self.edge_vert(e))
+    }
+    /// `v_cap` for the edge with height breakpoints `vert` (an edge being derived has not stored them yet).
+    pub fn v_cap_on(&self, e: u32, vert: &[[f64; 2]]) -> f64 {
+        let cap = self.v_kind_cap_on(e, vert);
         match self.edge_limit[e as usize] {
             0 => cap,
             lim => cap.min(lim as f64 / 3.6),
@@ -82,7 +86,11 @@ impl Network {
     /// The speed limit of an edge's kind of track, m/s: `V_CROSSOVER` on a crossover, 320 km/h on
     /// high-speed track, 160 on other rail, the tram kinds' own (T-817).
     pub fn v_kind_cap(&self, e: u32) -> f64 {
-        if self.edge_crossover[e as usize] { V_CROSSOVER } else { self.edge_kind[e as usize].v_cap() }
+        self.v_kind_cap_on(e, self.edge_vert(e))
+    }
+    /// street tram track raised or sunk takes tram track's cap (`TrackKind::v_cap_on`, T-4438).
+    pub fn v_kind_cap_on(&self, e: u32, vert: &[[f64; 2]]) -> f64 {
+        if self.edge_crossover[e as usize] { V_CROSSOVER } else { self.edge_kind[e as usize].v_cap_on(vert) }
     }
     /// A line's trains' top speed, m/s: high-speed trains or ordinary ones (T-817), trams at the tram
     /// track's 75 km/h wherever they run (T-3889).
@@ -131,6 +139,11 @@ impl Network {
                 }
                 self.claim_node(id);
                 let i = id as usize;
+                // T-4249: a station moved (a blueprint's node) is seen by the bus lines near where it was and is
+                if old.is_some() && self.platform_len(id) > 0 && (self.node_x[i], self.node_y[i]) != (d.x, d.y) {
+                    let built = self.station_built(id);
+                    self.touch.station_places.extend([([self.node_x[i], self.node_y[i]], built), ([d.x, d.y], built)]);
+                }
                 self.node_alive[i] = true;
                 self.node_x[i] = d.x;
                 self.node_y[i] = d.y;
@@ -190,6 +203,12 @@ impl Network {
                 if p.n as usize >= MAX_PORTS && !mine {
                     return Err(Issue::TooManyPorts { node });
                 }
+            }
+        }
+        for n in old.as_ref().map(|o| [o.a, o.b]).into_iter().chain(data.as_ref().map(|d| [d.a, d.b])).flatten() {
+            if !self.touch.ports_before.contains_key(&n) {
+                let seen = (self.node_ports[n as usize], self.built_ports(n));
+                self.touch.ports_before.insert(n, seen);
             }
         }
         if let Some(o) = &old {
@@ -299,6 +318,9 @@ impl Network {
 
     pub fn set_line(&mut self, id: u32, data: Option<LineData>) -> Result<Option<LineData>, Issue> {
         let old = self.line_data(id);
+        // T-4249: a bus route as other bus lines' stops read it (`bus::plan_by`'s crossings), as it was and as it is
+        let (was, now) = (old.as_ref().and_then(|o| o.bus.as_ref()), data.as_ref().and_then(|d| d.bus.as_ref()));
+        let routes: Vec<Vec<[f64; 2]>> = if was != now { [was, now].into_iter().flatten().map(|r| r.points.clone()).collect() } else { vec![] };
         match data {
             Some(mut d) => {
                 if let Some((stops, path)) = self.branch_end(&d) {
@@ -342,6 +364,9 @@ impl Network {
                 self.line_weekend[i] = d.weekend;
                 self.line_twin[i] = if d.bus.is_some() || d.ferry.is_some() { Default::default() } else { d.twin };
                 self.line_bus[i] = d.bus;
+                if self.line_bus[i].as_ref().is_some_and(|r| r.first_off && !crate::track::bus::first_off_ok(self, id, r)) {
+                    self.line_bus[i].as_mut().unwrap().first_off = false;
+                }
                 self.line_ferry[i] = d.ferry;
                 // after its kind and twin, which decide its rows (`rows`)
                 self.line_tph[i] = self.places_in(i, places(d.tph, d.x.tph), 0.0);
@@ -382,6 +407,7 @@ impl Network {
             }
         }
         self.touch.lines.push(id);
+        self.touch.bus_routes.extend(routes);
         self.touch.paths_changed = true;
         Ok(old)
     }
@@ -562,7 +588,11 @@ impl Network {
             all.extend_from_slice(&cross);
             all.sort_by(|x, y| x[0].total_cmp(&y[0]));
             self.edge_roads[i] = self.road_spans.replace(self.edge_roads[i], &all);
-            self.edge_cost[i] = self.edge_price(i, self.verts.get(self.edge_vert[i]), self.water.get(self.edge_water[i]), self.terrain_spans.get(self.edge_terrain[i]), self.road_spans.get(self.edge_roads[i]));
+            let price = self.edge_price(i, self.verts.get(self.edge_vert[i]), self.water.get(self.edge_water[i]), self.terrain_spans.get(self.edge_terrain[i]), self.road_spans.get(self.edge_roads[i]));
+            if price.to_bits() != self.edge_cost[i].to_bits() {
+                self.priced.push(e);
+            }
+            self.edge_cost[i] = price;
         }
     }
 
@@ -594,6 +624,9 @@ impl Network {
             let price = self.edge_price(i, self.verts.get(self.edge_vert[i]), self.water.get(self.edge_water[i]), self.terrain_spans.get(self.edge_terrain[i]), self.road_spans.get(self.edge_roads[i]));
             // a block over edges whose ground is flat changes no line's rows, and a view brings many
             self.repriced |= (price - self.edge_cost[i]).abs() > 1e-9;
+            if price.to_bits() != self.edge_cost[i].to_bits() {
+                self.priced.push(e);
+            }
             self.edge_cost[i] = price;
         }
     }

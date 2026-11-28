@@ -368,3 +368,22 @@ fn t4024_terminus_with_a_line_and_a_crossover() {
         assert_eq!(a.issue_kinds(), "AddTrack:Crossover");
     }
 }
+
+/// T-4444: the capacity an update for the records an edit touched gives (`Capacity::update`, finding what to drop by the
+/// sections' pieces) is the whole build's on a piece of 4 tracks, whose track ids come from a block past the double's:
+/// the line W - M - E running over it with its rates moved, the station M between two such pieces touched, then
+/// everything its runs pass.
+#[test]
+fn t4444_capacity_update_is_whole_on_four_tracks() {
+    let Scene { mut a, nodes, xm, my } = scene(true);
+    let [w, _, m, _, e] = nodes;
+    let l = line(&mut a, &[w, m, e]);
+    assert_eq!(a.add_track(&[xm], 0), 0, "{}", a.issue_kinds());
+    assert_eq!(a.add_track(&[my], 0), 0, "{}", a.issue_kinds());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(a.w.net.edge_tracks[xm as usize], 4);
+    assert!(a.w.svc.lines[l as usize].running);
+    assert!(a.w.net.piece_tracks(xm).all(|t| t.0 / 2 != xm), "no track of the piece keyed as edge * 2 + dir");
+    crate::track::capacity::update_is_whole(&mut a.w, &[l], Some((&[], &[m])));
+    crate::track::capacity::update_is_whole(&mut a.w, &[l], None);
+}

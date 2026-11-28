@@ -12,10 +12,11 @@ import { ask, display, setDisplay, shade, SHADE_NAMES, theme, THEMES, UI_SCALES,
 import { moneyState } from "../game/money";
 import type { BubbleScheme } from "../game/palette";
 import { DETAIL_RANGE } from "../map/demandOverlay";
-import { makeSandbox, saveGuide, saveSlotsState } from "../workers/clockClient";
+import { canReloadIntoGame, clockRunning, makeSandbox, reloadIntoGame, saveGuide, saveSlotsState } from "../workers/clockClient";
+import { coresAuto, coresCapped, coresChanged, coresEstimate, coresMax, coresPicked, forgetPoolCap, forgetPoolCapAtLeave } from "../workers/demandClient";
 import { mobileDevice } from "../workers/deviceMemory";
-import { Check, Icon, LevelToggles, Segmented, ShapePicker, Stepper } from "./widgets";
-import { hiddenLevels, hideBlueprints, hideBlueprintsView, hideBuses, showAllLevels, toggleLevel } from "../game/lineVisibility";
+import { Check, Icon, LevelToggles, ModeToggles, Segmented, ShapePicker, Stepper } from "./widgets";
+import { hiddenLevels, hiddenModes, hideBlueprints, hideBlueprintsView, showAllShown, toggleLevel, toggleMode } from "../game/lineVisibility";
 import { SHAPE_MODES } from "../game/lineShape";
 import type { Vehicle } from "../game/vehicle";
 import { Credits } from "./Credits";
@@ -26,7 +27,7 @@ import { AccountButton, AccountSection, loginText } from "./AccountPanel";
 import { CommunityButton } from "./Community";
 import { PurposeSelect } from "./DemandSelector";
 import { FeedbackButton } from "./FeedbackPanel";
-import { t, tNumber, type MessageKey } from "../i18n";
+import { t, tDuration, tNumber, type MessageKey } from "../i18n";
 import { LanguageSelect } from "./LanguageSelect";
 import { SideRow } from "./SideSwitch";
 import { SettingsSearch } from "./SettingsSearch";
@@ -59,6 +60,7 @@ export function SettingsTab() {
   if (rush && wOut) days.push(["out", <span class="day-away" data-tip={t("settingsTab.dayOf", { holiday: wOut })} aria-label={wOut}><Icon.goOut /></span>]);
   if (away && wAway) days.push(["away", <span class="day-away" data-tip={t("settingsTab.dayOf", { holiday: wAway })} aria-label={wAway}><Icon.calendar /></span>]);
   if (rush && wBack) days.push(["back", <span class="day-away" data-tip={t("settingsTab.dayOf", { holiday: wBack })} aria-label={wBack}><Icon.goBack /></span>]);
+  const anyHidden = !!(hiddenLevels.value.size || hiddenModes.value.size);
   return (
     <>
       <SettingsSearch list={list} />
@@ -151,20 +153,18 @@ export function SettingsTab() {
           <span data-tip={t("settingsTab.terrainTip")}>{t("settingsTab.terrain")}</span>
         </Check>
       </div>
-      {/* T-3420: every level lit; a click draws that level's track, lines, stations and trains faint and not pickable (T-3560) while the page is open */}
-      <div class="level-show">
+      {/* T-3420, T-4400, T-4406: every level and kind of line lit; a click hides its track, lines, stations and trains while the page is open */}
+      <div class="level-show" data-search-alias="settingsSearch.aliasLevels">
         <div class="level-head">
-          <span>{t("settingsTab.showLevels")}</span>
+          <span>{t("settingsTab.show")}</span>
           {/* the space is kept while nothing is hidden, so the row below does not move */}
-          <button class="btn text mini" style={{ visibility: hiddenLevels.value.size ? undefined : "hidden" }} tabIndex={hiddenLevels.value.size ? undefined : -1}
-            aria-hidden={!hiddenLevels.value.size} onClick={showAllLevels}>{t("settingsTab.showAllLevels")}</button>
+          <button class="btn text mini" style={{ visibility: anyHidden ? undefined : "hidden" }} tabIndex={anyHidden ? undefined : -1}
+            aria-hidden={!anyHidden} onClick={showAllShown}>{t("settingsTab.showAll")}</button>
         </div>
         <LevelToggles hidden={hiddenLevels.value} onToggle={toggleLevel} />
+        <ModeToggles hidden={hiddenModes.value} onToggle={toggleMode} />
       </div>
       <div class="checks">
-        <Check checked={!hideBuses.value} onChange={(v) => (hideBuses.value = !v)}>
-          {t("settingsTab.busesFerries")}
-        </Check>
         <Check checked={!(saveSlotsState.value.viewing ? hideBlueprintsView : hideBlueprints).value}
           onChange={(v) => ((saveSlotsState.peek().viewing ? hideBlueprintsView : hideBlueprints).value = !v)}>
           {t("settingsTab.blueprints")}
@@ -224,8 +224,8 @@ export function SettingsTab() {
       </div>
       <CurrencyRow />
       <div class="h">{t("settingsTab.performance")}</div>
+      <CoresRow />
       <div class="checks">
-        <MoreCoresCheck />
         <Check checked={d.runInBackground} onChange={(v) => setDisplay("runInBackground", v)}>
           {t("settingsTab.runInBackground")}
         </Check>
@@ -233,6 +233,7 @@ export function SettingsTab() {
           {t("settingsTab.recalcWhilePaused")}
         </Check>
         <IntercityCheck />
+        <CoarseDemandCheck />
       </div>
       <MemoryRow />
       <div class="h">{t("settingsTab.lineShapes")}</div>
@@ -404,11 +405,54 @@ export function UiScaleStepper() {
   return <Stepper wide label={t("settingsTab.uiScaleLabel")} value={<span>{percent(s)}</span>} onStep={step} />;
 }
 
-/** T-381: more demand workers, read when a game loads; here and in the start menu's settings (T-3630). */
-export function MoreCoresCheck() {
+/** a wait as the Cores lines say it: to 5 s under a minute, to 10 s under ten minutes, else to the minute */
+const waitText = (ms: number) => {
+  const s = ms / 1000;
+  return tDuration(s < 60 ? Math.max(5, Math.round(s / 5) * 5) : s < 600 ? Math.round(s / 10) * 10 : Math.round(s / 60) * 60);
+};
+
+/** T-3932 (replacing T-381's "Use more cores"): the solving workers a game loads with, Auto (lit) for the game's own
+ * pick. Under it, in a game, its memory and waits on the count shown (red as the Memory row, past 85% of the limit),
+ * then once the pick differs from the one the game loaded with a note with Reload (none while viewing a shared
+ * network, which a reload would leave), else the count running where memory keeps it under the pick. Here and in the
+ * start menu's settings (T-3630), where no game runs yet; none where there is only one to have. */
+export function CoresRow() {
+  const [, tick] = useState(0);
+  useEffect(() => { const id = setInterval(() => tick((k) => k + 1), 2000); return () => clearInterval(id); }, []);
+  const max = coresMax();
+  if (max < 2) return null;
+  const picked = coresPicked(display.value.cores), auto = picked === null;
+  const n = picked ?? coresAuto();
+  const pick = (v: number | null) => { setDisplay("cores", v); if (clockRunning()) forgetPoolCapAtLeave(); else forgetPoolCap(); };
+  const est = coresEstimate(n), capped = coresCapped(), changed = coresChanged();
+  const gb = est ? est.bytes / 2 ** 30 : null, budget = budgetGB();
+  const bad = gb !== null && budgetKind() !== "unknown" && gb > 0.85 * budget;
   return (
-    <Check checked={display.value.moreCores} onChange={(v) => setDisplay("moreCores", v)}>
-      <span data-tip={t("settingsTab.moreCoresTip")}>{t("settingsTab.moreCores")}</span>
+    <div class="cores">
+      <div class="slider">
+        <span data-tip={t("settingsTab.coresTip")}>{t("settingsTab.cores")}</span>
+        <input type="range" min={1} max={max} step={1} value={n} aria-label={t("settingsTab.cores")} onInput={(e) => pick(Number((e.target as HTMLInputElement).value))} />
+        <span class="slider-pct">{tNumber(n)}</span>
+        <button class={"btn text mini" + (auto ? " on" : "")} aria-pressed={auto} onClick={() => pick(auto ? n : null)}>{t("settingsTab.coresAuto")}</button>
+      </div>
+      {gb !== null && <div class={bad ? "memory-bad" : "muted"} data-tip={bad && auto ? t("settingsTab.coresMemoryTip", { gb: gbText(budget) }) : undefined}>{t(changed ? "settingsTab.coresMemoryWill" : "settingsTab.coresMemory", { gb: gbText(gb) })}</div>}
+      {est?.loadMs != null && <div class="muted">{t(changed ? "settingsTab.coresLoadWill" : "settingsTab.coresLoad", { time: waitText(est.loadMs) })}</div>}
+      {est?.editMs != null && <div class="muted">{t(changed ? "settingsTab.coresEditWill" : "settingsTab.coresEdit", { time: waitText(est.editMs) })}</div>}
+      {changed
+        ? <div class="cores-reload">
+            <span class="muted">{t("settingsTab.coresReload")}</span>
+            {canReloadIntoGame() && <button class="btn text mini" onClick={() => reloadIntoGame(forgetPoolCap)}>{t("settingsTab.coresReloadButton")}</button>}
+          </div>
+        : capped !== null && <div class="muted">{t("settingsTab.coresRunning", { count: capped })}</div>}
+    </div>
+  );
+}
+
+/** T-4117: every zone coarse, on every device; here and in the start menu's settings. */
+export function CoarseDemandCheck() {
+  return (
+    <Check checked={display.value.coarseDemand} onChange={(v) => setDisplay("coarseDemand", v)}>
+      <span data-tip={t("settingsTab.coarseDemandTip")}>{t("settingsTab.coarseDemand")}</span>
     </Check>
   );
 }

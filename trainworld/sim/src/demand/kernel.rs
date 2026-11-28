@@ -153,6 +153,10 @@ pub struct Params {
     /// those trips in chunks of about this size, per block of `CHUNK_BLOCK` destination zones
     /// (`mode_choice`); 0 solves every pair.
     pub commute_chunk: f32,
+    /// T-921: the chunk in people a day, taking effect where it is larger than `commute_chunk`
+    /// (`day x period_share` trips in the period, so every period deals the same pairs); 0 leaves
+    /// `commute_chunk` alone. `commute_chunk` 0 still solves every pair.
+    pub commute_chunk_day: f32,
     /// Mixed into where the chunks start (0 in the game; the level test's other draws, T-1222).
     pub chunk_salt: u32,
     /// Subzone pairs whose cheapest walks at the two ends together cost more than this many
@@ -203,11 +207,13 @@ pub struct Params {
     /// change minutes) are more than walking the whole way's, around water where the pack routes
     /// walks. All in metres walked at walking's pace (`walk_eq_m`). 0 turns it off.
     pub walk_rule: f32,
-    /// The transfer walk is on foot: speed and perceived weight (Subway Builder's 1.39).
+    /// The transfer walk is on foot: speed and perceived weight (1.39).
     pub xfer_mps: f32,
     pub w_xfer: f32,
     /// Stations of the snapshot this close together are one demand station (`api::merge_stations`).
     pub station_merge_m: f32,
+    /// T-4094: a line's consecutive bus stops this close are one demand station (`busmerge`); 0 for none.
+    pub bus_merge_m: f32,
     /// Riders left behind by full trains wait longer (T-188, `left_behind`): each crowding round
     /// adds the average extra wait at each line, direction and stop to that boarding's cost.
     pub left_behind: bool,
@@ -371,6 +377,7 @@ impl Default for Params {
             crowd_start: 0.7,
             prune_trips: 0.0,
             commute_chunk: COMMUTE_CHUNK,
+            commute_chunk_day: COMMUTE_CHUNK_DAY,
             chunk_salt: 0,
             // T-090: holds the pairs at what the 2.5 km edge had; on the real New York network
             // 0.3% of rail trips have walks of 70-80 perceived minutes together and 0.2% were
@@ -399,6 +406,7 @@ impl Default for Params {
             xfer_mps: 1.2,
             w_xfer: 1.39,
             station_merge_m: 100.0,
+            bus_merge_m: super::busmerge::MERGE_M,
             left_behind: true,
             routes: None,
             parts: None,
@@ -461,6 +469,7 @@ impl Params {
             "xfer_walk_m" => self.xfer_walk_m = v,
             "walk_rule" => self.walk_rule = v,
             "station_merge_m" => self.station_merge_m = v,
+            "bus_merge_m" => self.bus_merge_m = v,
             // the gravity holds the walk's costs: `DemandApi::refresh_walk` after these
             "walk_trip_w" => self.walk_trip_w = v,
             "walk_bonus_min" => self.walk_bonus_min = v,
@@ -478,6 +487,8 @@ impl Params {
             "pair_walk_max" => self.pair_walk_max = v,
             "prune_trips" => self.prune_trips = v,
             "commute_chunk" => self.commute_chunk = v,
+            "commute_chunk_day" => self.commute_chunk_day = v,
+            "chunk_salt" => self.chunk_salt = v as u32,
             "road_detour" => self.road_detour = v,
             "road_routed_scale" => self.road_routed_scale = v,
             "road_local_km" => self.road_local_km = v,

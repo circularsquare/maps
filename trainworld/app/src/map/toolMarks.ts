@@ -1,6 +1,8 @@
 // The tools' marks on the map: the curve circle and tangent, the band, the marks and the tag (T-2374, moved out of tools.ts).
 
+import { render } from "preact";
 import { t as tr } from "../i18n";
+import { Icon } from "../ui/widgets";
 import { distance } from "../game/format";
 import { metresBetween } from "../game/walks";
 import { buildLevel, besideOn, buswayTrack, stationKind, tool, tramTrack } from "../game/ui";
@@ -11,7 +13,8 @@ import { type PreviewAnswer } from "../workers/clockClient";
 import { toLngLat, toLocal } from "./geo";
 import { circleOnScreen, drawTangent, endHeading } from "./curveCircle";
 import { placeAt } from "./screenPlace";
-import { curveLabels, legCurveLabels, placeCurveLabels, placementTag, rampLabels } from "./trackTagRows";
+import { curveLabels, legCurveLabels, placeCurveLabels, placementTag, rampLabels, slowestFirst } from "./trackTagRows";
+import { MODE_ICON_COLOURS } from "../game/palette";
 import { TRACK_SPECS } from "../game/trackKinds";
 import { logShare } from "./modeBar";
 import { NEAR_BAR_LO, NEAR_BAR_HI, BESIDE_PX, type Snap, tooFarText, withName } from "./toolParts";
@@ -102,19 +105,20 @@ export function placeMarks(tk: Tools) {
     placeAt(m, x, y, dx, dy);
   };
   const t = tool.peek();
-  if (t === "track" && tk.start) {
-    const pv = tk.lastPreview;
+  const start = t === "track" ? tk.ghostStart : null;
+  if (start) {
+    const pv = tk.shownPreview;
     // where the segment starts, which from a station is past its platform (T-1155)
     if (pv && pv.verts.length >= 2) put(el(tk, k++, "pi-mark"), pv.verts[0], pv.verts[1]);
-    else put(el(tk, k++, "pi-mark"), ...toLocal(tk.start.lng, tk.start.lat));
+    else put(el(tk, k++, "pi-mark"), ...toLocal(start.lng, start.lat));
     if (pv) {
       const from = k;
-      k += placeCurveLabels([...legCurveLabels(pv.legs), ...rampLabels(pv.ramps), ...curveLabels(pv.verts)], (x, y) => tk.screen(x, y), tk.overlay.cssW, tk.overlay.cssH, (i) => el(tk, from + i, "pi-label"));
+      k += placeCurveLabels(slowestFirst(legCurveLabels(pv.legs), rampLabels(pv.ramps), curveLabels(pv.verts)), (x, y) => tk.screen(x, y), tk.overlay.cssW, tk.overlay.cssH, (i) => el(tk, from + i, "pi-label"));
     }
   }
   for (let i = k; i < tk.marks.length; i++) tk.marks[i].style.display = "none";
-  curveCircle(tk, t === "track" && tk.start ? tk.lastPreview : null);
-  curveTangent(tk, t === "track" && tk.start ? tk.lastPreview : null);
+  curveCircle(tk, start ? tk.shownPreview : null);
+  curveTangent(tk, start ? tk.shownPreview : null);
 
   // the platform ghost shows only while the station tool snaps (below)
   if (tk.ghost) tk.ghost.style.display = "none";
@@ -168,7 +172,9 @@ export function placeMarks(tk: Tools) {
     if (b) {
       boxGhost(tk, b.lx, b.ly, b.ways, b.perM, false, null, BRT_STATION_PLATFORM, false, null, true);
       stationRings(tk, { ...here, lx: b.lx, ly: b.ly });
-      showTag(tk, helpLines(tk, { ...here, lx: b.lx, ly: b.ly }, tr("stationInspector.brtStation")), false, p.px, p.py);
+      const lines = helpLines(tk, { ...here, lx: b.lx, ly: b.ly }, null);
+      if (lines.length) showTag(tk, lines, false, p.px, p.py);
+      else tk.tag.style.display = "none";
     } else if (b === null) showTag(tk, ...withName(real, tr("tools.notBesideRoad")), p.px, p.py);
     else tk.tag.style.display = "none";
     return;
@@ -221,7 +227,7 @@ export function placeMarks(tk: Tools) {
     tk.ring.style.display = "";
     put(tk.ring, ...toLocal(...tk.street.ringAt));
   } else tk.ring.style.display = "none";
-  const pv = tk.lastPreview, rt = t === "track" && tk.start && h ? tk.real.tag() ?? tk.street.tag() : null;
+  const pv = tk.shownPreview, rt = t === "track" && tk.start && h ? tk.real.tag() ?? tk.street.tag() : null;
   const at = h ? tk.screen(h.lx, h.ly) : null;
   if (rt) {
     // T-727d: a real route still being found (the spinner once it takes a while), or none
@@ -230,9 +236,9 @@ export function placeMarks(tk: Tools) {
     if (rt.text) kids.push(rt.text);
     if (kids.length) showTag(tk, kids, rt.bad, ...at!);
     else tk.tag.style.display = "none";
-  } else if (t === "track" && tk.start && h && !tk.snapped && tk.tooFar(h)) {
+  } else if (t === "track" && tk.ghostStart && h && !tk.snapped && tk.tooFar(h, tk.ghostStart)) {
     showTag(tk, tooFarText(), true, ...at!);
-  } else if (t === "track" && tk.start && h && (pv || tk.waiting())) {
+  } else if (t === "track" && tk.ghostStart && h && (pv || tk.waiting())) {
     const rows: HTMLDivElement[] = pv ? placementTag(pv, buildLevel.peek(), !tramTrack.peek() ? TRACK_SPECS.regular : buswayTrack.peek() ? TRACK_SPECS.busway : tk.street.active ? TRACK_SPECS.streetTram : TRACK_SPECS.tram) : [document.createElement("div")];
     // T-1039: still working on the newest ghost or the click
     if (tk.waiting()) rows[0].prepend(Object.assign(document.createElement("i"), { className: "spin row-dot" }));
@@ -246,6 +252,9 @@ export function placeMarks(tk: Tools) {
     else tk.tag.style.display = "none";
   } else tk.tag.style.display = "none";
 }
+
+const KIND_ICON = { rail: Icon.train, tram: Icon.tram, bus: Icon.brt, port: Icon.anchor };
+const KIND_COLOUR = { rail: MODE_ICON_COLOURS.rail, tram: MODE_ICON_COLOURS.tram, bus: MODE_ICON_COLOURS.brt, port: MODE_ICON_COLOURS.ferry };
 
 /** The cursor tag with `content`, red when `bad`, by the screen point (x, y). */
 export function showTag(tk: Tools, content: string | (string | Node)[], bad: boolean, x: number, y: number) {
@@ -265,11 +274,20 @@ export function helpLines(tk: Tools, h: Snap, first: string | null): HTMLDivElem
   if (last) lines.push(row(tr("tools.fromLast", { distance: distance(metresBetween(lng, lat, last.lng, last.lat)), name: last.name })));
   const trips = tripsNear(tk, lng, lat);
   if (trips) {
+    const colour = KIND_COLOUR[stationKind.peek()];
     const bar = Object.assign(document.createElement("div"), { className: "size-bar" });
+    bar.style.setProperty("--kind", colour);
     const fill = document.createElement("i");
     fill.style.width = `${(100 * logShare(trips.legs, NEAR_BAR_LO, NEAR_BAR_HI)).toFixed(1)}%`;
     bar.append(fill);
-    lines.push(row(trips.text), bar);
+    const text = row(trips.text);
+    // T-4105, T-4135: the row starts with the icon of the kind a click would place; no row names the kind
+    const icon = Object.assign(document.createElement("span"), { className: "kind-icon" });
+    icon.style.color = colour;
+    render(KIND_ICON[stationKind.peek()](), icon);
+    text.prepend(icon);
+    text.className = "near-row";
+    lines.push(text, bar);
   }
   return lines;
 }

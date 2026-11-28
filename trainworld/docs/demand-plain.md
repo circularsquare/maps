@@ -138,7 +138,7 @@ only reach stations on it. The city panel counts these trips as "No route" until
   platforms mean waiting a third of 10 minutes, not a quarter, since their trains aren't spread out
   evenly.
 - Lines on the same track and the same stops (Anita, 2026-11-22, the 4 and 5 trains): the
-  timetable spaces them evenly, so for people getting off at the same stop they are one line,
+  timetable spaces them evenly, so for people disembarking at the same stop they are one line,
   and two lines every 10 minutes mean waiting 2.5 minutes, people splitting by trains an hour. Where
   one line skips a stop (the 4 beside the 6), stops at its own platform, or is a bus, they stay
   separate as above. On a shared trunk that splits into branches, people going past the split
@@ -163,13 +163,17 @@ only reach stations on it. The city panel counts these trips as "No route" until
   for the next train. Platforms 80 m apart add 2 minutes; across one platform, nothing. Between
   two stations the player joined by a passage the walk is the straight line at 2 m/s, moving
   walkways: 300 m takes 2.5 minutes rather than 5.4. A bus stop changes on foot only within 150 m, and a
-  walk at a bus stop or BRT station with no passage takes a minute more (T-4079). Inside a station building the player drew,
+  walk at a bus stop or BRT station with no passage takes a minute more (T-4079). To calculate faster, a bus
+  line's stops under 500 m apart that the same lines serve count as one stop for trips; every number shown is
+  shared back out over the real stops by the people and jobs near each (T-4094, T-4158). Inside a station building the player drew,
   the fixed 2 minutes count 1, and the wait counts as in a waiting room; the walk is as anywhere. Nobody changes onto a line going back the
   way they came: on a full line people wait at their station. Where a line
   comes back through a station (a loop on a stalk), people may change there onto the same line
   heading somewhere else, like any change.
 - A trip can start or end with a walk from its station to another within 300 m (or anywhere in
-  its complex), counted like a change's walk but with no fixed 2 minutes and no transfer fare. So
+  its complex), counted like a change's walk but with no fixed 2 minutes and no transfer fare. Two
+  stations the player took apart with the passage tool's remove button are no walk, unless a passage, a
+  building or a station near both puts them in one complex again (T-4048). So
   a trip home can take the way out backwards, walk included, without an extra change.
 - If the train is full when it arrives, the wait for one with room counts too, minute for minute,
   up to an hour.
@@ -196,7 +200,7 @@ only reach stations on it. The city panel counts these trips as "No route" until
   player's own; older saves keep their fares), paid once a trip; choosing
   between routes sees only its first stretch. On high-speed lines the fare above the base is 1.25
   times as much (or the player's multiplier), by the share of the trip's km on them, so riders weigh
-  the dearer fare. Each line also has its own fare multiple (0 to 3, 1 to start) that works the same way
+  the dearer fare. Each line also has its own fare multiple (0 to 10, 1 to start, capped at a $1,000 base fare) that works the same way
   on its km and scales the base too: a trip pays the base times the highest multiple among the lines it
   rides, so one at 1.5 and one at 2 pays twice the base. A transfer fare the player sets ($0 to start) is paid at each change of line,
   except a change between two zone rides in one fare area, which is free, times the country's scale too; people weigh it when picking a route and the train, and the line
@@ -309,11 +313,12 @@ The walk to and from the station. A train that is fast still has to be reached: 
 end is 39 perceived minutes before the train has moved, more than most short drives cost. Where
 parking is paid, rail wins easily (Hempstead to Midtown). The trip explorer shows any trip's real minutes and its effective time (the perceived minutes above) by train, car and walking, each with its sum in a hover.
 
-The player's answer is a bus (since T-1464). Anyone within 600 m of a bus route (300 m before T-3856) walks to it (their
+The player's answer is a bus (since T-1464). Anyone within 500 m of a bus route (300 m before T-3856, 600 m before T-4224) walks to it (their
 distance to the route plus 100 m), waits and rides to a station at 85% of what a car does on the road there, never under 25 km/h while moving (a bus lane; 35 on a line upgraded to BRT), losing 28 seconds at each stop: about 17 km/h with stops every 400 m in a dense centre like Manhattan. The change to the
 train is free: one fare for the whole trip on the same curve, the bus kilometres' part above the base at 0.8
 times unless the player sets another Bus multiple (on a BRT line 1.0 times, the BRT multiple). Boarding a bus costs only the wait, as boarding a train does
-(since T-3856; before, every bus boarding added 4 perceived minutes). A home
+(since T-3856; before, every bus boarding added 4 perceived minutes). Two things count against a bus (since T-4224):
+each minute aboard feels like 1.1, and the wait feels like at least 2 minutes, however often it comes. A home
 1.5 km from a station walks 29 perceived minutes to it, or about 18 by bus. Trips by bus alone count
 as rail. A bus is a third of a train car: riders mind its crowding from 45 aboard, it is at 100% with 53
 and takes 80 at the most (a train car: 112, 160 and 240).

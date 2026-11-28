@@ -9,6 +9,7 @@ import { trackFrameKind, SAVE_DAMAGED } from "./saveFile";
 import { RoadFeed } from "./roadFeed";
 import { scheduleSnapshot } from "./clockDemand";
 import { sendStateOutside, stale } from "./clockFollowUp";
+import { patchOutside } from "./clockPatch";
 import { api, emptyTrack, frame, midLoad, putFrame, send, syncFrame } from "./clockState";
 
 // ---------------------------------------------------------------- water masks on demand (T-302)
@@ -98,6 +99,7 @@ export async function ensureMasks(ids: Iterable<string>, streets = true): Promis
     const r = g.r;
     if (r) { api!.add_pack_water(r.cell, r.x0, r.y0, r.w, r.h, r.rows, r.runs, r.lon, r.lat); added++; }
   });
+  if (added && api) patchOutside(api);
   return added;
 }
 
@@ -194,6 +196,7 @@ export async function ensureBlocks(keys: Iterable<number>): Promise<void> {
   const a = api;
   if (!a) return;
   const before = a.blueprint_cost();
+  let laid = 0;
   todo.forEach((k, n) => {
     const g = got[n];
     if (!g) return;
@@ -206,6 +209,7 @@ export async function ensureBlocks(keys: Iterable<number>): Promise<void> {
         return;
       }
       blocksIn.add(k);
+      laid++;
     }
     if (viewBlocks.has(k) && !tintSent.has(k)) {
       tintSent.add(k);
@@ -213,6 +217,7 @@ export async function ensureBlocks(keys: Iterable<number>): Promise<void> {
     }
   });
   trimBlocks();
+  if (laid) patchOutside(a);
   if (Math.abs(a.blueprint_cost() - before) > 1e-9) sendStateOutside();
 }
 
@@ -362,27 +367,29 @@ function fetchStreets(id: string): Promise<StreetData | null> {
 }
 
 /** Install the street speeds of `ids` (fetching those not fetched); resolves once each is in or failed.
- * Bus lines are timed again, so the state and the snapshot follow. */
+ * The bus lines whose route meets them are timed again, and only then do the state and the snapshot follow. */
 export async function ensureStreets(ids: Iterable<string>): Promise<void> {
   const todo = [...new Set(ids)].filter((id) => !streetsIn.has(id));
   if (!todo.length || !api) return;
   const got = await Promise.all(todo.map((id) => fetchStreets(id).then((d) => ({ d }), () => null)));
   const a = api;
   if (!a) return;
-  let added = false;
+  let retimed = false;
   todo.forEach((id, k) => {
     const g = got[k];
     if (!g || streetsIn.has(id)) return;
     streetsIn.add(id);
     const d = g.d;
-    if (d && a.add_pack_streets(d.zoneM, d.x0, d.y0, d.w, d.h, d.pop, d.jobs, d.zone, d.gx, d.gy, d.size, d.cells9, d.lon, d.lat)) {
-      added = true;
+    const lines = d ? a.add_pack_streets(d.zoneM, d.x0, d.y0, d.w, d.h, d.pop, d.jobs, d.zone, d.gx, d.gy, d.size, d.cells9, d.lon, d.lat) : -1;
+    if (lines >= 0) {
+      // T-4155: a state only when a bus line was timed again; speeds where no bus runs change nothing drawn or counted
+      if (lines > 0) retimed = true;
       // T-3913: where BRT runs faster, for the bus tool's road hint
       const outline = a.last_town_outline();
       if (outline.length > 1) send({ kind: "town", id, outline }, [outline.buffer]);
     }
   });
-  if (added && a.bus_lines().length) {
+  if (retimed) {
     sendStateOutside();
     scheduleSnapshot();
   }
@@ -420,7 +427,7 @@ export function worldWaterIntoModel(): Promise<void> {
   return worldWaterFetch.then((b) => {
     if (worldWaterIn || !api) return;
     // a server that answers a missing file with a page gives no mask either
-    if (b) api.add_world_water(new Uint8Array(b));
+    if (b) { api.add_world_water(new Uint8Array(b)); patchOutside(api); }
     worldWaterIn = true;
   }, () => {});
 }
@@ -479,6 +486,7 @@ export const roadFeed = new RoadFeed(() => {
 }, () => {
   const before = roadsBefore;
   roadsBefore = null;
+  if (api) patchOutside(api);
   if (api && before !== null && Math.abs(api.blueprint_cost() - before) > 1e-9) sendStateOutside();
   // the ghost asks again
   send({ kind: "roads" });
@@ -602,21 +610,30 @@ async function loadMasks(ids: string[]) {
 }
 
 /** Before a load (T-737): the masks of the zones the save's nodes and curve points fall in, so the
- * network is derived once (a load is about 3 s in WASM for Japan's 709 lines). `masksForLoaded`
- * still catches a zone only the drawn curves reach. */
+ * network is derived once (a load is about 3 s in WASM for Japan's 709 lines), and (T-4193) the street speeds of
+ * the zones its bus routes meet, so the load times its buses on them and settles once (each zone's speeds landing
+ * after it settle the whole network again: 13 minutes on a save with 92 bus lines in 19 zones, T-4188).
+ * `masksForLoaded` still catches a zone only the drawn curves reach. */
 async function masksBeforeLoad(net: Uint8Array) {
   askedAtLoad = new Set();
   if (trackFrameKind(net) !== NEW_GAME_FRAME.kind) return;
-  const pts = TrackApi.save_points(net);
-  if (!pts.length) return; // undecodable: the load says so
+  const pts = TrackApi.save_points(net), busPts = TrackApi.save_bus_points(net);
+  if (!pts.length && !busPts.length) return; // undecodable: the load says so (T-4260: a save of bus lines alone has no rail points)
   const shown = frame;
   putFrame(makeFrame(NEW_GAME_FRAME));
   const missing = zonesOfPoints(pts).filter((id) => !masksIn.has(id));
+  const streets = zonesOfPoints(busPts).filter((id) => !streetsIn.has(id));
   putFrame(shown);
-  if (!missing.length) return;
+  if (!missing.length && !streets.length) return;
   for (const id of missing) askedAtLoad.add(id);
+  // installed in the last game's network, they would rework its track and time its buses again
   api!.load(emptyTrack!);
-  await loadMasks(missing);
+  const speeds = ensureStreets(streets);
+  if (missing.length) await loadMasks(missing);
+  if (streets.length) {
+    loadStep(`street speeds for ${streets.length} zones`); // i18n-ignore
+    await speeds;
+  }
 }
 
 /** Put a network (in the world frame) in the track model, with the masks of the zones it meets. `level`: the
@@ -653,15 +670,16 @@ async function masksForLoaded(net: Uint8Array, level?: number) {
     const r = a.edge_render(ei[i]);
     for (let k = 0; k + 2 < r.length; k += 3) xy.push(r[k], r[k + 1]);
   }
-  // T-1577: the street speeds under the bus routes (their points are no track); T-2499: waited for,
-  // so the load's network is the save's alone (its buses timed on them), not whichever fetch won
+  // T-1577: the street speeds under the bus routes (their points are no track), in before the load unless a fetch
+  // failed or the save was in another frame; T-2499: waited for, so the load's network is the save's alone (its
+  // buses timed on them), not whichever fetch won
   const bus: number[] = [];
   for (const id of a.bus_lines()) {
     const r = a.bus_route(id);
     for (let k = 1; k + 2 < r.length; k += 3) bus.push(r[k], r[k + 1]);
   }
-  if (bus.length) {
-    const busZones = zonesOfPoints(bus);
+  const busZones = bus.length ? zonesOfPoints(bus).filter((id) => !streetsIn.has(id)) : [];
+  if (busZones.length) {
     loadStep(`street speeds for ${busZones.length} zones`); // i18n-ignore
     await ensureStreets(busZones);
   }
