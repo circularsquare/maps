@@ -4,7 +4,7 @@ use crate::track::wasm::TrackApi;
 use crate::track::world::TrackWorld;
 
 fn pat(hw: f64, t: f64) -> Pat {
-    Pat { hw, t, ride: 0.0 }
+    Pat { hw, t, ride: 0.0, deps: None }
 }
 
 /// Her case (11-27): every 20 minutes each, B 2 minutes after A, then 18 minutes to the next A: 8.2 minutes, not 5.
@@ -142,4 +142,33 @@ fn real_save_shared_stretches() {
     let past = gs.iter().filter(|g| factor_sent(g.factor) > 1.0).count();
     println!("{running} running lines; {} shared stretches by period, {past} past 1; {ms:.1} ms", gs.len());
     assert!(Sent::of(gs).triples(&w.svc).is_empty());
+}
+
+/// T-4551: a train moved 2 minutes off an even pair changes its stretch's wait by the real gaps (the gaps beside it 5 minutes
+/// become 7 and 3), only in the period it runs in; without the move the figures are the same to the bit.
+#[test]
+fn a_moved_train_changes_the_wait_by_its_gaps() {
+    let (mut w, a, b) = two_on_one_track();
+    let before = groups(&w.net, &w.svc);
+    let mut v = vec![];
+    w.svc.run_deps(&w.net, b as usize, 0, 86400.0, 2.0 * 86400.0, &mut v);
+    let (h0, h1) = PERIOD_HOURS[0];
+    let mid = 86400.0 + 0.5 * (h0 + h1) * 3600.0;
+    let t = v.iter().min_by(|x, y| (x.dep - mid).abs().total_cmp(&(y.dep - mid).abs())).unwrap().dep;
+    let lat = w.svc.lattice(&w.net, b as usize).unwrap();
+    let key = crate::track::moves::key_of(t, lat.shift + lat.lead);
+    w.set_moves(b as usize, vec![crate::track::moves::Move { run: 0, at: key, secs: 120.0, kind: crate::track::moves::MoveKind::Own, row: 0 }]);
+    let after = groups(&w.net, &w.svc);
+    assert_eq!(before.len(), after.len());
+    let mut changed = 0;
+    for (x, y) in before.iter().zip(&after) {
+        assert_eq!(x.members, y.members);
+        if x.wait.to_bits() == y.wait.to_bits() && x.factor.to_bits() == y.factor.to_bits() {
+            continue;
+        }
+        changed += 1;
+        assert!(x.q == 0 && y.wait > x.wait + 1.0 && y.factor > 1.0, "{x:?} {y:?}");
+    }
+    assert!(changed > 0, "the peak stretches' wait follows the moved train");
+    assert!(changed < 8, "run 1 and the stops after the moved train's own periods are the same: {changed}");
 }

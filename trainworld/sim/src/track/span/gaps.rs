@@ -6,10 +6,12 @@
 //! their sum squared, 1 where every gap is the same.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use crate::track::net::{Network, ALIGHT_ONLY};
 use crate::track::params::PERIOD_HOURS;
-use crate::track::service::{lattice_deps_local, Cal, Lattice, LineSvc, Service};
+use crate::track::moves::Move;
+use crate::track::service::{lattice_deps_local, Dep, lattice_deps_local_moved, Cal, Lattice, LineSvc, Service};
 
 use super::{DAY, PERIODS};
 
@@ -31,12 +33,15 @@ pub struct Member {
 }
 
 /// A stop's departures in a period: the headway, one departure (game seconds), and the ride on to the next stop as
-/// demand's run times count it (the dwell there and the hop), seconds.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// demand's run times count it (the dwell there and the hop), seconds. `deps`: where a moved train changes the period's
+/// departures, all of them there with the moves (sorted, line-local time, a period either side of the middle's); None
+/// where the pattern is regular, which `real_wait` lays out from `hw` and `t`.
+#[derive(Clone, Debug, PartialEq)]
 pub struct Pat {
     pub hw: f64,
     pub t: f64,
     pub ride: f64,
+    pub deps: Option<Arc<[f64]>>,
 }
 
 /// The lines leaving one platform for one platform at the next stop in one period, and their wait (s) and factor.
@@ -51,20 +56,27 @@ pub struct Group {
 /// Line `ls`'s pattern at each stop it is boarded at, per run and period, `[(q * 2 + r) * n + k]` (`line_span`'s
 /// layout): from its weekday departures (demand's day), the departure nearest the period's middle and its headway.
 /// None at a stop the run passes or only lets riders off at, at its last stop, and in a period it does not run.
-pub fn stop_pats(ls: &LineSvc, lat: &Lattice) -> Vec<Option<Pat>> {
+pub fn stop_pats(ls: &LineSvc, lat: &Lattice, mv: &[Move]) -> Vec<Option<Pat>> {
     let n = ls.stops.len();
     let mut out = vec![None; PERIODS * 2 * n];
     let lat = Lattice { rest_on: false, cal: Cal::NONE, ..*lat };
-    let mut deps = vec![];
+    let (mut deps, mut mdeps) = (vec![], vec![]);
     for r in 0..2 {
         deps.clear();
         lattice_deps_local(&lat, r, DAY - LOOKBACK_S, 2.0 * DAY, &mut deps);
         deps.sort_by(|a, b| a.0.total_cmp(&b.0));
+        mdeps.clear();
+        if mv.iter().any(|m| m.run as usize == r) {
+            lattice_deps_local_moved(&lat, mv, r, DAY - LOOKBACK_S, 2.0 * DAY, &mut mdeps);
+            mdeps.sort_by(|a, b| a.0.total_cmp(&b.0));
+        }
         let run = &ls.runs[r];
         for q in 0..PERIODS {
             let (h0, h1) = PERIOD_HOURS[q];
             let (a, b) = (DAY + h0 * 3600.0, DAY + h1 * 3600.0);
             let mid = 0.5 * (a + b);
+            let span = b - a;
+            let win = |d: &[Dep], want: f64| -> std::ops::Range<usize> { d.partition_point(|x| x.0 < want - span)..d.partition_point(|x| x.0 < want + span) };
             let p = &run.prof[lat.period_slot[q]];
             let m = p.dep.len().min(p.arr.len()).min(n);
             for k in 0..m.saturating_sub(1) {
@@ -74,8 +86,14 @@ pub fn stop_pats(ls: &LineSvc, lat: &Lattice) -> Vec<Option<Pat>> {
                     continue;
                 }
                 let want = mid - p.dep[k];
-                let i = deps.partition_point(|d| d.0 < want);
-                let near = [i.checked_sub(1), Some(i)].into_iter().flatten().filter_map(|j| deps.get(j)).min_by(|x, y| (x.0 - want).abs().total_cmp(&(y.0 - want).abs()));
+                // moved where a train moved in or out of the stop's window, a period either side of the middle
+                let moved = !mdeps.is_empty() && {
+                    let (u, m) = (&deps[win(&deps, want)], &mdeps[win(&mdeps, want)]);
+                    u.len() != m.len() || u.iter().zip(m).any(|(x, y)| x.0.to_bits() != y.0.to_bits())
+                };
+                let ds = if moved { &mdeps } else { &deps };
+                let i = ds.partition_point(|d| d.0 < want);
+                let near = [i.checked_sub(1), Some(i)].into_iter().flatten().filter_map(|j| ds.get(j)).min_by(|x, y| (x.0 - want).abs().total_cmp(&(y.0 - want).abs()));
                 let Some(&(d, lev, hw, _)) = near else { continue };
                 let Some(&at) = run.prof[lev as usize].dep.get(k) else { continue };
                 let t = d + at;
@@ -83,7 +101,10 @@ pub fn stop_pats(ls: &LineSvc, lat: &Lattice) -> Vec<Option<Pat>> {
                     continue;
                 }
                 let ride = p.arr[k + 1] - p.dep[k] + if k > 0 { p.dep[k] - p.arr[k] } else { 0.0 };
-                out[(q * 2 + r) * n + k] = Some(Pat { hw, t: t - lat.shift, ride });
+                let deps = moved.then(|| {
+                    ds[win(ds, want)].iter().filter_map(|x| Some(x.0 + run.prof[x.1 as usize].dep.get(k)? - lat.shift)).collect::<Vec<f64>>().into()
+                });
+                out[(q * 2 + r) * n + k] = Some(Pat { hw, t: t - lat.shift, ride, deps });
             }
         }
     }
@@ -93,7 +114,7 @@ pub fn stop_pats(ls: &LineSvc, lat: &Lattice) -> Vec<Option<Pat>> {
 /// `stop_pats` of line `l` as it runs now, empty for a line that is not a running train or tram line.
 pub fn line_pats(net: &Network, svc: &Service, l: u32) -> Vec<Option<Pat>> {
     let Some(ls) = svc.lines.get(l as usize).filter(|ls| !ls.is_bus() && !ls.ferry) else { return vec![] };
-    svc.lattice(net, l as usize).map_or(vec![], |lat| stop_pats(ls, &lat))
+    svc.lattice(net, l as usize).map_or(vec![], |lat| stop_pats(ls, &lat, &svc.moves_of(l as usize)))
 }
 
 /// The factor on the even wait and the mean wait (s) of riders turning up at random against these patterns' combined
@@ -103,12 +124,16 @@ pub fn real_wait(pats: &[Pat], span: f64) -> (f64, f64) {
     let Some(first) = pats.first() else { return (1.0, 0.0) };
     let hw = first.hw;
     let mut t: Vec<f64> = vec![];
-    let round = pats.iter().all(|p| (p.hw - hw).abs() <= 1e-9 * hw);
+    let round = pats.iter().all(|p| p.deps.is_none() && (p.hw - hw).abs() <= 1e-9 * hw);
     if round {
         t.extend(pats.iter().map(|p| p.t.rem_euclid(hw)));
     } else {
         let (a, b) = (first.t - 0.5 * span, first.t + 0.5 * span);
         for p in pats {
+            if let Some(d) = &p.deps {
+                t.extend(d.iter().copied().filter(|&x| x >= a && x < b));
+                continue;
+            }
             let mut x = p.t + ((a - p.t) / p.hw).ceil() * p.hw;
             while x < b {
                 t.push(x);
@@ -145,7 +170,7 @@ fn members_now(members: &[Member], q: usize, pats: &HashMap<u32, Vec<Option<Pat>
         .iter()
         .filter_map(|m| {
             let n = svc.lines.get(m.line as usize)?.stops.len();
-            pats.get(&m.line)?.get((q * 2 + m.run as usize) * n + m.k as usize).copied().flatten()
+            pats.get(&m.line)?.get((q * 2 + m.run as usize) * n + m.k as usize).cloned().flatten()
         })
         .collect()
 }
@@ -188,7 +213,7 @@ pub fn groups(net: &Network, svc: &Service) -> Vec<Group> {
         for q in 0..PERIODS {
             for r in 0..2 {
                 for k in 0..n {
-                    let Some(p) = v[(q * 2 + r) * n + k] else { continue };
+                    let Some(p) = &v[(q * 2 + r) * n + k] else { continue };
                     let Some((a, b)) = hop(r, k) else { continue };
                     by.push((q as u8, a, b, p.ride, Member { line: l, run: r as u8, k: k as u32 }));
                 }
