@@ -1,0 +1,11 @@
+{
+ "task": "T-4656",
+ "iso": "MAR",
+ "set": {
+  "cas": {
+   "module": "admin_totals",
+   "archetype": "C"
+  }
+ },
+ "why": "GHS-POP holds Casablanca's Al Fida at 0.35 of the 2024 census, Hay Hassani 0.54; cas takes admin_totals MA (the census by arrondissement) on rebuild, the only MAR row its units touch"
+}

@@ -1,0 +1,18 @@
+{
+ "task": "T-4656",
+ "iso": "QAT",
+ "set": {
+  "doh": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "xah": {
+   "module": "admin_totals",
+   "archetype": "C",
+   "gate_relax": {
+    "pop_vs_plan": "T-4656: the 2020 census by zone, 0.50x the plan's GHSL people (GHS-POP holds Al Khor's and Al Shahaniya's zones at 2x their count)"
+   }
+  }
+ },
+ "why": "GHS-POP holds Doha's labour-camp zones at 0.33-0.53 of the 2020 census; the rows take admin_totals QA (the census by zone on COD-AB's zones) on rebuild"
+}

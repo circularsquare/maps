@@ -1,0 +1,15 @@
+{
+ "task": "T-4656",
+ "iso": "KWT",
+ "set": {
+  "kuw": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "brm": {
+   "module": "admin_totals",
+   "archetype": "C"
+  }
+ },
+ "why": "GHS-POP holds Kuwait's dense migrant areas at 0.16-0.35 of the 2021 census (Jleeb al-Shuyukh, Mahboula); the rows take admin_totals KW (the census by area on OSM's areas) on rebuild"
+}
