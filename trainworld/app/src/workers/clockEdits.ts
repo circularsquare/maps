@@ -11,7 +11,7 @@ import { FARE_BASELINE, FARE_E, keepOwn } from "../game/income";
 import { type Clip, type SaveHeader } from "./saveFile";
 import type { EditOp, PaidFor, PiInput, RouteAsk, RouteEnd, StationAt } from "./protocol";
 import { saves } from "./slots";
-import { addPorts, newLineRows, newLineWeekends, nextBusName, renameBusStop, renameComplex, renameStation, renameStations } from "./clockDemand";
+import { addPorts, connectBusStop, newLineRows, newLineWeekends, nextBusName, renameBusStop, renameComplex, renameStation, renameStations } from "./clockDemand";
 import { cityFares, setLineFare } from "./clockFares";
 import { stateRows } from "./clockMain";
 import { settleOwedNow } from "./clockFollowUp";
@@ -243,6 +243,10 @@ function applyInner(op: EditOp): Applied {
       return { r: renameStations(a, op.nodes, op.names) };
     case "renameBusStop":
       return { r: renameBusStop(a, op.stops, op.x, op.y, op.name) };
+    case "connectBusStop":
+      return { r: connectBusStop(a, op.stops, op.x, op.y, op.kind, op.target, op.tx, op.ty) };
+    case "disconnectBusStop":
+      return { r: a.disconnect_keep(op.keep, op.kind, op.target) };
     case "bindStation":
       return { r: a.set_station_bound(op.node, op.bound) };
     case "bindAll":

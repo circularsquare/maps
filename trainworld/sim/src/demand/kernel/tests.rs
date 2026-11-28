@@ -1370,6 +1370,26 @@ fn a_bus_stops_walks_are_shorter_and_slower_without_a_passage() {
     }
 }
 
+/// T-4083: a bus stop the player connected to a station is in its complex: riders change on foot whatever the
+/// distance, a walk of `xfer_min` and `CONNECTION_MIN`.
+#[test]
+fn a_bus_stop_connected_to_a_station_walks_at_any_distance() {
+    use crate::demand::network::CONNECTION_MIN;
+    let p = Params { xfer_walk_m: 300.0, ..common_test_params() };
+    let walk = |d: f32, joined: bool| {
+        let mut net = common_test_net(&[&[0, 2]], &[6.0], &[2.0]);
+        net.st_x[1] = d;
+        net.st_bus = vec![false, true, false, false];
+        if joined { net.st_group = vec![0, 0, 2, 3] }
+        let g = build_graph(&net, &p);
+        let rn = g.rn_station.iter().position(|&s| s == 0).unwrap() + g.n_st;
+        (g.adj_off[rn] as usize..g.adj_off[rn + 1] as usize).find(|&e| g.adj_to[e] == 1).map(|e| g.adj_cost[e] / p.w_xfer)
+    };
+    assert_eq!(walk(900.0, false), None, "no connection, no walk");
+    let w = walk(900.0, true).expect("connected");
+    assert!(w.is_finite() && (w - p.xfer_min(900.0) - CONNECTION_MIN).abs() < 1e-4, "{w}");
+}
+
 #[test]
 fn common_lines_are_destination_specific_and_ignore_unhelpful_service() {
     let p = common_test_params();

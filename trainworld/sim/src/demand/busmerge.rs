@@ -164,6 +164,24 @@ pub(crate) fn places_ok(st_map: &[u32], n: usize, off: &[u32], stops: &[u32], bu
     ok
 }
 
+/// T-4083: a place holding a stop of a complex of more than one station (a bus stop the player connected to a station
+/// or another stop, which the snapshot gives that complex) never merges: a merged group's walks reach only
+/// `network::BUS_WALK_M` (`Walks::between`), and a connection reaches 1 km.
+pub(crate) fn unmerge_connected(ok: &mut [bool], st_map: &[u32], complex: &[u32]) {
+    if complex.len() != st_map.len() {
+        return;
+    }
+    let mut size: HashMap<u32, u32> = HashMap::new();
+    for &c in complex {
+        *size.entry(c).or_default() += 1;
+    }
+    for (i, &c) in complex.iter().enumerate() {
+        if size[&c] > 1 {
+            ok[st_map[i] as usize] = false;
+        }
+    }
+}
+
 fn same(r: &Real) -> Layout {
     Layout {
         st_x: r.px.to_vec(),

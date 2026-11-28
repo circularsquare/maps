@@ -1090,6 +1090,12 @@ notes/T-420.md has the tables.
   the size of a station building's saving. Why it may not carry over: a kerbside change between two
   bus stops can be quicker than a station's, with no stairs or gates. Check: none needed; it is the
   player's to buy away.
+- **Bus stop connections** (T-4083, Anita 2026-11-24: free, no upkeep). A bus stop the player connected to a
+  station or another bus stop (a kept stop's connections, up to 1 km) is in that station's complex in the
+  snapshot (`clockDemand.joinConnected`): riders change on foot between them at any distance, the walk plus
+  `CONNECTION_MIN`. Such a place is never folded into a run of merged bus stops (`busmerge::unmerge_connected`),
+  whose walks reach only 150 m. A kept stop joining two stations makes them one complex for demand, not for the
+  app's complexes, as station links through a third station do.
 - **Changes inside a station building** (T-2220, Anita's yes, 2026-11-03: "changes inside it a
   little faster"; T-2276, 2026-11-03: "reduce to 1 minute instead of 2. also it should count as a
   waiting room"). At a station the player has drawn a building round, a change's fixed 2 perceived

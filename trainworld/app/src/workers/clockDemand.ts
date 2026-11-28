@@ -318,6 +318,12 @@ export function renameBusStop(a: TrackApi, stops: number[], x: number, y: number
   const id = stops.map((s) => a.bus_stop_keep(s)).find((k) => k !== NO_KEEP);
   return a.name_keep(id ?? NO_KEEP, x, y, name);
 }
+/** T-4083: connect a bus stop as its panel does: from the kept stop its place already has (the first of `stops` with one),
+ * else a new one at (x, y); to a station (kind 0) or another kept stop (kind 1, or NO_KEEP for the bus stop at tx, ty). */
+export function connectBusStop(a: TrackApi, stops: number[], x: number, y: number, kind: 0 | 1, target: number, tx: number, ty: number): number {
+  const id = stops.map((s) => a.bus_stop_keep(s)).find((k) => k !== NO_KEEP);
+  return a.connect_keep(id ?? NO_KEEP, x, y, kind, target, tx, ty);
+}
 let keepsRead: { epoch: number; list: KeepInput[] } | null = null;
 /** T-4080: the kept stops that have a name, read again when the sim says the kept stops changed (`keep_epoch`, which a load
  * starts over: `forgetKeeps`) */
@@ -443,6 +449,8 @@ export function buildSnapshot(): NetworkSnapshot {
   for (let k = 0; k + 1 < fa.length; k += 2) if (built.has(String(fa[k])) && built.has(String(fa[k + 1]))) apart.push([fa[k], fa[k + 1]]);
   const li = a.lines_info();
   const lines: NetworkSnapshot["lines"] = [];
+  // T-4083: the bus stops' kept stops, read only where a connection exists
+  const links = a.keep_connections(), keepOf = links.length ? new Map<number, number>() : null;
   // T-4514: per line, each stop past 1 on its shared stretch's factor (`TrackApi.shared_gaps`: line, place, factor)
   const gapAt = new Map<number, number[]>(), sg = a.shared_gaps();
   for (let k = 0; k + 2 < sg.length; k += 3) { const v = gapAt.get(sg[k]); if (v) v.push(sg[k + 1], sg[k + 2]); else gapAt.set(sg[k], [sg[k + 1], sg[k + 2]]); }
@@ -452,7 +460,7 @@ export function buildSnapshot(): NetworkSnapshot {
     const ferry = a.is_ferry(id);
     // T-3892: a boat holds its size's cars' riders, and its fares take its size's multiple
     const boat = (ferry ? a.ferry_boat(id) : MEDIUM) as Boat;
-    const bus = a.is_bus(id) ? busSnapshot(a, id, stations) : null;
+    const bus = a.is_bus(id) ? busSnapshot(a, id, stations, keepOf) : null;
     const hopS: number[][][] = [], dwellS: number[][][] = [];
     const span = a.line_span(id), back = a.line_back_stops(id), runStops = [...a.line_run_stops(id)], gapList = gapAt.get(id);
     const gaps = gapList ? new Array<number>(PERIODS.length * 2 * runStops.length).fill(1) : null;
@@ -487,10 +495,39 @@ export function buildSnapshot(): NetworkSnapshot {
       ...(gaps ? { gaps } : {}),
     });
   }
+  if (keepOf) joinConnected(links, stations, keepOf);
   if (fz.size) busStopFares(stations);
   snapStations = stationsKey(ni);
   tidyLineFares(a);
   return { version: ++snapVersion, city, frame: frameSpec(), stations, lines, fare: demandFares(), ...(passages.length ? { passages } : {}), ...(apart.length ? { apart } : {}) };
+}
+
+const CONNECTED_COMPLEX = 1 << 30;
+/** T-4083: the connections the player made from bus stops (`keep_connections`: kept stop, kind, station node or kept stop) as
+ * complexes: the bus stops of a kept stop (`keepOf`) take the complex of the built stations it is connected to, so riders
+ * change on foot between them at any distance (the connection's walk, as a passage-less change at a bus stop); stops
+ * connected only to each other, or to a station not built, take a complex of their own past every other
+ * (`CONNECTED_COMPLEX`). A kept stop joining two stations of different complexes makes them one complex for demand (as station
+ * links through a third station do), the app's complexes unchanged. */
+function joinConnected(links: ArrayLike<number>, stations: NetworkSnapshot["stations"], keepOf: Map<number, number>) {
+  const parent = new Map<string, string>();
+  const find = (k: string): string => {
+    if (!parent.has(k)) parent.set(k, k);
+    while (parent.get(k) !== k) { const g = parent.get(parent.get(k)!)!; parent.set(k, g); k = g; }
+    return k;
+  };
+  const union = (a: string, b: string) => { const x = find(a), y = find(b); if (x !== y) parent.set(y, x); };
+  for (let i = 0; i + 2 < links.length; i += 3) union(`k${links[i]}`, links[i + 1] === 0 ? `s${links[i + 2]}` : `k${links[i + 2]}`);
+  // the built stations a group reaches bring their complexes into it
+  for (const s of stations) if (!s.bus && s.complex !== undefined && parent.has(`s${s.id}`)) union(`s${s.id}`, `c${s.complex}`);
+  const label = new Map<string, number>();
+  for (const k of parent.keys()) if (k[0] === "c") { const r = find(k), c = Number(k.slice(1)); label.set(r, Math.min(label.get(r) ?? c, c)); }
+  let fresh = 0;
+  const of = (k: string) => { const r = find(k); let c = label.get(r); if (c === undefined) label.set(r, (c = CONNECTED_COMPLEX + fresh++)); return c; };
+  for (const s of stations) {
+    if (s.bus) { const k = keepOf.get(Number(s.id)); if (k !== undefined && parent.has(`k${k}`)) s.complex = of(`k${k}`); }
+    else if (s.complex !== undefined && parent.has(`c${s.complex}`)) s.complex = of(`c${s.complex}`);
+  }
 }
 
 /** T-3740: a bus stop that is no station takes the fare zone of the nearest station with one within
@@ -692,12 +729,13 @@ const BUS_DEMAND_CARS = 1 / 3;
 /** T-1464: a running bus line's stops that are no station, added to the snapshot's stations once
  * (two lines' stops at one crossing are two stations, merged by demand), and each stop's stretch of
  * route for demand's corridor. */
-function busSnapshot(a: TrackApi, id: number, stations: NetworkSnapshot["stations"]): number[][] {
-  const st = a.bus_stops(id), have = new Set(stations.map((s) => s.id));
+function busSnapshot(a: TrackApi, id: number, stations: NetworkSnapshot["stations"], keepOf: Map<number, number> | null): number[][] {
+  const st = a.bus_stops(id), have = new Set(stations.map((s) => s.id)), keeps = keepOf ? a.bus_stop_keeps(id) : null;
   for (let k = 0; k + 7 < st.length; k += 8) {
     if (st[k + 5] >= 0 || have.has(st[k])) continue;
     stations.push({ id: st[k], name: "", x: st[k + 1], y: st[k + 2], level: 0, platform: 0, bus: true });
     have.add(st[k]);
+    if (keeps && keeps[k / 8] >= 0) keepOf!.set(st[k], keeps[k / 8]);
   }
   const c = a.bus_catches(id), out: number[][] = [];
   for (let k = 0; k < c.length; ) {
@@ -720,7 +758,8 @@ export function stationsKey(ni = api!.nodes_info()): string {
   const axis = (h: number) => `${Math.round(Math.cos(2 * h) * 1e3)};${Math.round(Math.sin(2 * h) * 1e3)}`;
   for (let i = 0; i < ni.length; i += 10) if (ni[i + 7] > 0 && ni[i + 8] === 1) out.push(ni[i], ni[i + 1], ni[i + 2], ni[i + 3], ni[i + 7], axis(ni[i + 9]));
   // T-3740: and their fare zones, where the fares have areas (the snapshot's only then)
-  return `${out.join(",")}|${api!.station_upgrades().join(",")}${fares.zones ? `|${api!.station_fares().join(",")}` : ""}`;
+  // T-4083: and the connections from bus stops (their complexes are the snapshot's)
+  return `${out.join(",")}|${api!.station_upgrades().join(",")}${fares.zones ? `|${api!.station_fares().join(",")}` : ""}|${api!.keep_connections().join(",")}`;
 }
 
 /** T-1168, T-4300: each node's station complex for `line_related`, the drawn network and the schematic, over every

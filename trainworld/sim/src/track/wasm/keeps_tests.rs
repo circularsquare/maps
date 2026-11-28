@@ -249,6 +249,7 @@ fn connections_are_made_from_a_bus_stop_removed_from_either_side_and_undone() {
     assert_eq!(a.connect_keep(u32::MAX, p[1], p[2], 0, st[1], 0.0, 0.0), 0, "{}", a.issues());
     let k = a.last_keep();
     assert_eq!((a.keep_links(k), a.station_keeps(st[1]), a.keep_name(k)), (vec![0, st[1]], vec![k], String::new()));
+    assert_eq!(a.keep_connections(), vec![k, 0, st[1]], "every connection that holds, with its kept stop");
     assert_eq!(a.cash(), cash);
     assert_eq!(bits(&a, b).len(), bus_bits.len());
     // refused: again, too far, no such station, itself

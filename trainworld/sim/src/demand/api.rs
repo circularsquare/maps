@@ -476,7 +476,9 @@ impl Service {
             let n = px.len();
             let (_, bus) = demand_catches(&places, n, stops, i.bus.0, i.bus.1);
             let tram = tram_stops(&places, n, stops, &line_off, i.tram, i.ups);
-            busmerge::places_ok(&places, n, &line_off, stops, &bus, &tram, &demand_ups(&places, n, i.ups), i.back, i.span)
+            let mut ok = busmerge::places_ok(&places, n, &line_off, stops, &bus, &tram, &demand_ups(&places, n, i.ups), i.back, i.span);
+            busmerge::unmerge_connected(&mut ok, &places, i.complex);
+            ok
         } else {
             vec![]
         };

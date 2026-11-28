@@ -123,6 +123,10 @@ export type EditOp =
   /** T-4080: name a bus stop (empty: clear it). `stops` are its place's plain stops, its own first; the name goes to the first
    * one with a kept stop, else to a new one at (x, y), the first stop's place. */
   | { op: "renameBusStop"; stops: number[]; x: number; y: number; name: string }
+  // T-4083: connect a bus stop (its place's `stops`, at x, y) to a station (kind 0, `target` its node) or to another kept
+  // stop (kind 1: `target` its id, or NO_KEEP for the bus stop at tx, ty); and take a connection off
+  | { op: "connectBusStop"; stops: number[]; x: number; y: number; kind: 0 | 1; target: number; tx: number; ty: number }
+  | { op: "disconnectBusStop"; keep: number; kind: 0 | 1; target: number }
   /** T-3759: rename the complex station `node` is in (its unbound stations keep their names) */
   | { op: "renameComplex"; node: NodeId; name: string }
   /** T-3759: bind a station to its complex's name, or unbind it */
