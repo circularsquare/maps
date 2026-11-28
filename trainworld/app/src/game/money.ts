@@ -165,7 +165,7 @@ export const incomeByDay = computed<Income[]>(() => {
   const was = incomeMemo, same = !!was && was.w === w && was.t === t && was.zl === zl;
   if (same && sameList(views, was.views)) return was.out;
   const own = views.map((v, k) => (!kindMade(k, near, rush) ? null : same && v === was.views[k] ? was.out[k] : timed("money.income", () => incomeFor(w, t, v, was?.out[k], k))));
-  if (checkPatches()) own.forEach((x, k) => { if (x && x !== was?.out[k] && !sameBuilt(x, freshly(() => incomeFor(w, t, views[k], was?.out[k], k)))) console.error("T-4150 check: the fare income kept per line differs from a whole build"); });
+  if (checkPatches()) own.forEach((x, k) => { if (x && x !== was?.out[k] && !sameBuilt(x, freshly(() => incomeFor(w, t, views[k], was?.out[k], k)), SNAP_CHECK)) console.error("T-4150 check: the fare income kept per line differs from a whole build"); });
   const out = own.map((x, k) => x ?? own[PLAIN_KIND[k]]!);
   incomeMemo = { w, t, zl, views, out };
   return out;
@@ -295,6 +295,12 @@ const baseLast = new WeakMap<DemandView, { w: WorldView; fares: MoneyTerms["fare
  * the world last read, null for a line that takes none */
 type BasePart = { extra: number[]; pk: number; sc: number; b: number; own: number };
 const baseLinesBy = new Map<unknown, PerLine<BasePart | null>>();
+/** T-4284: the part of the base fares last given to each line, by kind (see `baseTrips`) */
+const snappedLast = new Map<unknown, Map<string, number>>();
+/** a line's part of the base fares counts as unmoved within this fraction of itself: far under what any figure shows */
+const BASE_SNAP = 1e-6;
+/** what the DEV checks of the figures made from those parts allow between a kept build and a whole one */
+export const SNAP_CHECK = 1e-5;
 
 /** `kind`: which of the caller's demand views `dv` is (each line's parts are kept per kind, T-4284) */
 export function baseTrips(w: WorldView, dv: DemandView | null, fares: MoneyTerms["fares"], kind: unknown, byBoardings = BASE_BY_BOARDINGS): ReadonlyMap<string, number> {
@@ -347,8 +353,19 @@ export function baseTrips(w: WorldView, dv: DemandView | null, fares: MoneyTerms
     for (let i = 0; i < ids.length; i++) if (!held[i] && c * wt[i] > cap[i]) { held[i] = true; got[i] = cap[i]; left -= cap[i]; more = true; }
     if (!more) { for (let i = 0; i < ids.length; i++) if (!held[i]) got[i] = c * wt[i]; break; }
   }
-  ids.forEach((id, i) => out.set(id, got[i]));
-  if (!freshNow()) baseLast.set(dv, { w, fares, by: byBoardings, zl, out });
+  if (freshNow()) ids.forEach((id, i) => out.set(id, got[i]));
+  else {
+    // T-4284: a part within BASE_SNAP of the one last given for this kind is that one, so a line the edit did not touch
+    // keeps its money (every line's part moves in the last digits when any line's does)
+    let was = snappedLast.get(kind);
+    if (!was) snappedLast.set(kind, was = new Map());
+    ids.forEach((id, i) => {
+      const o = was!.get(id), v = got[i], s = o !== undefined && Math.abs(v - o) <= BASE_SNAP * Math.abs(o) ? o : v;
+      was!.set(id, s);
+      out.set(id, s);
+    });
+    baseLast.set(dv, { w, fares, by: byBoardings, zl, out });
+  }
   return out;
 }
 /** A running line's own part of the base share, null when it takes none (not running, no figures for its stops). */
