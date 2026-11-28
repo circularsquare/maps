@@ -38,6 +38,7 @@ to 7 and 11 of `docs/adding-a-city-by-hand.md` for it, with the gate (its sectio
     venv\Scripts\python.exe -I trainworld\pipeline\world_run.py status             rows by status, locks held
     venv\Scripts\python.exe -I trainworld\pipeline\world_run.py join               the joint solve for gated rows
     venv\Scripts\python.exe -I trainworld\pipeline\world_run.py join --market-only the market and trips step of a failed join, again
+    venv\Scripts\python.exe -I trainworld\pipeline\world_run.py run --rows ist --rebuild T-4659   shipped rows built again on today's code
 
 `--rows a,b` or `--countries GB,PT` instead of `--limit`; `--jobs N` the cores in all (default 2,
 up to 12 on an overnight run Anita approves). A run builds `--workers` rows at once (default N),
@@ -50,6 +51,15 @@ something already answers on that port (T-1079, T-1986). Set `TW_SIM_DIR` and `T
 `sim/` may be mid-edit (`docs/adding-a-city-by-hand.md` 4); the run prints, and reports as a problem, every file where that
 copy is not HEAD's `sim/`, saying which match the tree (a change not yet committed). Run it in the
 background and wait once for the process.
+
+**Rebuilding shipped rows** (T-4659): `run --rows a,b --rebuild T-123` (`plan` with the same flags shows it, writing
+nothing). It refuses the whole call if any row is built, gated, held, claimed by a live run, or shipped but missing
+from the registry; otherwise it backs up the shared files and the packs of every country the rows' joint solve
+touches (`tools/country/backup.py T123 <batch>`; Istanbul's is about 2 GB, Beijing with Guangzhou 3.6 GB), then sets
+the rows planned and claims them in one plan write, so no other run or replan takes them in between. The old pack
+serves until the new one gates; the run joins and freezes as any run does. It exits 3 when a row ends unshipped,
+printing the `restore.py` command that undoes the batch (only while nothing else has written since). A queue job
+for it (`tools/rebuildq.py`) takes `"locks": "own"` and `"backup": false`.
 
 ### Several countries and zone rows
 
