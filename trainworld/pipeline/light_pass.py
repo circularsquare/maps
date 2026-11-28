@@ -220,9 +220,12 @@ class Run:
     def go(self, start):
         sys.path.insert(0, str(HERE))
         import shared_lock
-        # waits until all jobs are free (a claim is never granted past the cap); exits if none come
-        subprocess.run([PY, MAPS / "cores.py", "claim", str(self.jobs), "light-pass", "--pid", str(os.getpid()),
-                        f"T-3244 light pass {self.batch}"], cwd=str(MAPS), check=True)
+        # waits until all jobs are free (a claim is never granted past the cap); exits if none come. A parent that
+        # claimed for it (tools/rebuildq.py) says so with TW_CORES, or this would wait for the parent's cores.
+        own_claim = not os.environ.get("TW_CORES")
+        if own_claim:
+            subprocess.run([PY, MAPS / "cores.py", "claim", str(self.jobs), "light-pass", "--pid", str(os.getpid()),
+                            f"T-3244 light pass {self.batch}"], cwd=str(MAPS), check=True)
         print(f"light pass {self.batch}: {len(self.air)} packs with airports, {len(self.rest)} without; jobs {self.jobs}; "
               f"logs {self.logs}", flush=True)
         t0 = time.time()
@@ -235,7 +238,8 @@ class Run:
                     getattr(self, s)()
                     (self.logs / "done.json").write_text(json.dumps({"last": s, "times": self.times}, indent=1))
         finally:
-            subprocess.run([PY, MAPS / "cores.py", "release", "light-pass"], cwd=str(MAPS))
+            if own_claim:
+                subprocess.run([PY, MAPS / "cores.py", "release", "light-pass"], cwd=str(MAPS))
             print(f"light pass: {time.time() - t0:.0f} s; times {self.times}", flush=True)
 
 

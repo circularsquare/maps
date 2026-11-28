@@ -85,6 +85,7 @@ The rules broken most (maps-e0 broke them on 11-27 and filled 500k in under two 
 - On a low-disk warning (under 30 GB), clear to at least 60 GB free (her 11-24: otherwise "we will be in a perpetual
   state of clearing"). What can go: notes/T-4088.md.
 - **Timing runs** (her 11-28) go through `trainworld/tools/ops/bench_hold.ps1 -Cores 4 <bench command>`: it holds 2 physical cores for the run (T-4603), so no waiting for a quiet machine; the summary lands in artifacts/trainworld/benchhold/.
+- **Spare cores go to the rebuild queue** (T-4655): rebuild jobs that need no agent are entries in `notes/rebuildq.json`; after landing work that readies one, add it (`rebuildq.py check`), and when cores sit idle start the runner (`tools/rebuildq.py run` in a .cmd through `tools/country/start_hidden.ps1`; it yields to waiting claims, world runs, landings and 8800 builds, and ends when nothing is left; while one of its packs jobs runs, rebuild 8800 with a freeze). Big figure changes go in with `hold` until she says yes.
 - **Cores 0-1 are hers** (11-21): at takeover start, in the background, `powershell -NoProfile -ExecutionPolicy Bypass
   -File trainworld/tools/ops/reserve_cores.ps1 -All -Loop 30` (one loop serves every session; a second copy exits).
 

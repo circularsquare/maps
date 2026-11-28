@@ -1,0 +1,462 @@
+"""T-4655: the rebuild queue. Jobs that wait for spare cores (rebuilds that need no agent, checks over the data),
+started one at a time when the core ledger has room, so free compute does queued work.
+
+    venv\Scripts\python.exe trainworld/tools/rebuildq.py status [--json]   every job and why it is or isn't starting
+    venv\Scripts\python.exe trainworld/tools/rebuildq.py tick              start the top ready job if it may start now
+    venv\Scripts\python.exe trainworld/tools/rebuildq.py run               tick every minute until nothing is left to start
+    venv\Scripts\python.exe trainworld/tools/rebuildq.py stop              the runner starts nothing more and ends (a job running finishes)
+    venv\Scripts\python.exe trainworld/tools/rebuildq.py again <id>        forget a job's done or failed record so it can run again
+    venv\Scripts\python.exe trainworld/tools/rebuildq.py check             the queue file's format
+
+The queue is notes/rebuildq.json in the main tree, edited by hand, top job first:
+
+    {"jobs": [{
+      "id": "t1988-air",                 short and unique; its claim in cores.py is rq-<id>
+      "task": "T-1988",
+      "what": "every market pack's airports and direct routes refreshed",
+      "cmd": ["{py}", "-I", "trainworld/pipeline/market_zones.py", "--air"],
+                                         run from the maps root; {py} the venv's python, {cores} the cores granted
+      "cores": 2, "min": 2,              cores wanted, and the fewest it will start with (default: cores)
+      "writes": ["packs", "registry"],   what it writes; two jobs sharing a tag never run at once ("packs" meets
+                                         "packs:<anything>")
+      "locks": "packs",                  "packs" (default when writes has packs): the runner holds the world run's
+                                         packs lock for the job; "own": the command takes it itself (light_pass, a join)
+      "backup": true,                    packs writers: data/packs hard-linked into data/work/pre-<task>/ first
+                                         (default true; false when the command backs up itself)
+      "kind": "rebuild",                 rebuild | check | country (a country add: night only, her 11-28)
+      "when": "any",                     any | night (22:00-08:00 local)
+      "after": ["other-id"],             jobs that must have ended clean first
+      "not_before": "2026-11-29T09:00",  local time
+      "hold": "Anita: ...",              set: never started (waits on her word, or on something named here)
+      "est_min": 5}]}
+
+A job starts only when all of these hold (status prints the first that doesn't):
+  - no STOP file (data/work/rebuildq/STOP), no landing under way (data/work/landing.lock, as world_run's gate reads it)
+  - no claim is waiting in cores.py (cores-waiting.json): claims coming in stop new starts; a running job finishes
+  - the ledger has the job's cores free and RESERVE_DAY (RESERVE_NIGHT at night) more, for agents' checks
+  - a packs writer: no world run owns data/packs (no batch-*, gate-* or packs lock held) and 8800 isn't building
+    (data/work/snapbuild.lock, snap8800.py)
+  - nothing running shares one of its writes tags
+Only the top job that is ready (not held, its after jobs done, in its window, no overlap) is considered; if it doesn't fit
+the cores, nothing starts, so a big job isn't starved by small ones below it.
+
+Each job runs in its own process (rebuildq.py exec <id>), which claims the cores with its own pid (TW_CORES=<granted> for
+the command, so a child that claims honours it), takes the packs lock and makes the backup, runs the command with its
+output in artifacts/trainworld/rebuildq/<id>-<stamp>.log, and records the end in data/work/rebuildq/state.json. A job
+that fails stays failed (its log named) until "again"; nothing is retried. The runner never runs as a standing process
+by itself: the orchestrator starts it (tools/country/start_hidden.ps1 on a .cmd) and it ends when nothing is left to
+start. REBUILDQ_ROOT=<a trainworld-shaped folder> points queue, state, locks and packs elsewhere, for tests.
+"""
+import contextlib
+import datetime
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+_maps = HERE.parents[1]
+MAPS = _maps.parent.parent if _maps.parent.name == ".tw-trees" else _maps   # the main tree, from a worktree too
+TW = Path(os.environ["REBUILDQ_ROOT"]).resolve() if os.environ.get("REBUILDQ_ROOT") else MAPS / "trainworld"
+QUEUE = TW / "notes" / "rebuildq.json"
+WORK = TW / "data" / "work"
+STATE_DIR = WORK / "rebuildq"
+STATE = STATE_DIR / "state.json"
+STOP = STATE_DIR / "STOP"
+LOGS = MAPS / "artifacts" / "trainworld" / "rebuildq"
+PY = MAPS / "venv" / "Scripts" / "python.exe"
+CORES = _maps / "cores.py"      # this tree's copy; any copy uses the main tree's ledger
+TICK_S = int(os.environ.get("REBUILDQ_TICK", 60))
+RESERVE_DAY, RESERVE_NIGHT = 6, 2
+NIGHT = (22, 8)
+KINDS = ("rebuild", "check", "country")
+FIELDS = {"id", "task", "what", "cmd", "cores", "min", "writes", "locks", "backup", "kind", "when", "after",
+          "not_before", "hold", "est_min", "note"}
+NO_WINDOW = 0x08000000
+
+sys.path.insert(0, str(HERE.parent / "pipeline"))
+import shared_lock  # noqa: E402
+
+sys.path.insert(0, str(_maps))
+import cores as ledger  # noqa: E402
+
+
+def now():
+    return datetime.datetime.now()
+
+
+def stamp(t=None):
+    return (t or now()).isoformat(timespec="seconds")
+
+
+def is_night(t=None):
+    h = (t or now()).hour
+    return h >= NIGHT[0] or h < NIGHT[1]
+
+
+def load_queue():
+    try:
+        return shared_lock.read_json(QUEUE).get("jobs", [])
+    except FileNotFoundError:
+        return []
+
+
+def load_state():
+    try:
+        return shared_lock.read_json(STATE)
+    except (FileNotFoundError, ValueError):
+        return {"jobs": {}}
+
+
+def change_state(fn):
+    """Read, change and write the state under its lock (the runner and every job's process write it)."""
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    with shared_lock.held("rebuildq", "rebuildq state", root=TW):
+        st = load_state()
+        out = fn(st)
+        shared_lock.write_atomic(STATE, json.dumps(st, indent=1, ensure_ascii=False) + "\n")
+    return out
+
+
+def writes_packs(job):
+    return any(w == "packs" or w.startswith("packs:") for w in job.get("writes", []))
+
+
+def overlaps(a, b):
+    def norm(ws):
+        return {"packs" if w.startswith("packs") else w for w in ws}
+    return bool(norm(a.get("writes", [])) & norm(b.get("writes", [])))
+
+
+def pid_alive(pid):
+    return bool(pid) and ledger.alive(int(pid))
+
+
+def lock_file_live(path, limit_s=45 * 60):
+    """A {pid, since} lock file (landing.lock, snapbuild.lock) whose owner lives and is under limit_s old, as
+    world_run.wait_for_landing reads it."""
+    try:
+        pid = json.loads(path.read_text(encoding="utf-8")).get("pid")
+        age = time.time() - path.stat().st_mtime
+    except (OSError, ValueError, AttributeError):
+        return False
+    return pid_alive(pid) and age <= limit_s
+
+
+def run_owns_packs():
+    """Why a world run, light pass or freeze owns data/packs now, or None."""
+    locks = WORK / "world_run" / "locks"
+    for p in sorted(locks.glob("batch-*.lock")) + sorted(locks.glob("gate-*.lock")) + [locks / "packs.lock"]:
+        if p.exists() and shared_lock.is_held(p.stem, root=TW):
+            w = shared_lock.who(p.stem, root=TW) or {}
+            return f"{p.stem} is held (pid {w.get('pid')}: {w.get('what')})"
+    return None
+
+
+def job_status(job, st):
+    """(status, reason): running, done, failed, waits (held), blocked (rule of its own), ready."""
+    rec = st["jobs"].get(job["id"]) or {}
+    s = rec.get("status")
+    if s == "running":
+        return ("running", "") if pid_alive(rec.get("pid")) else ("failed", "its process died")
+    if s in ("done", "failed"):
+        return s, rec.get("why", "")
+    if job.get("hold"):
+        return "waits", job["hold"]
+    for a in job.get("after", []):
+        if (st["jobs"].get(a) or {}).get("status") != "done":
+            return "blocked", f"after {a}"
+    if job.get("not_before") and now() < datetime.datetime.fromisoformat(job["not_before"]):
+        return "blocked", f"not before {job['not_before']}"
+    if (job.get("when") == "night" or job.get("kind") == "country") and not is_night():
+        return "blocked", "night only"
+    return "ready", ""
+
+
+def snapshot():
+    """Jobs with their status, and what is running."""
+    jobs, st = load_queue(), load_state()
+    rows = [(j, *job_status(j, st)) for j in jobs]
+    return rows, st
+
+
+def why_not(job, rows):
+    """None if the job may start now, else the first rule that stops it; the claim is the exec's."""
+    if STOP.exists():
+        return "STOP file"
+    if lock_file_live(WORK / "landing.lock"):
+        return "a landing is under way"
+    waiting = ledger.load_waiting()
+    if waiting:
+        return "a claim is waiting: " + ", ".join(f"{w['name']} ({w['cores']})" for w in waiting)
+    for j, s, _ in rows:
+        if s == "running" and overlaps(j, job):
+            return f"{j['id']} is running and writes the same"
+    if writes_packs(job):
+        owner = run_owns_packs()
+        if owner:
+            return f"a run owns data/packs: {owner}"
+        if lock_file_live(WORK / "snapbuild.lock"):
+            return "8800 is building (snapbuild.lock)"
+    cap, claims = ledger.load()
+    claims, _ = ledger.prune(claims)
+    free = cap - ledger.claimed(claims)
+    reserve = RESERVE_NIGHT if is_night() else RESERVE_DAY
+    need = job.get("min", job["cores"])
+    if free - need < reserve:
+        return f"{free} of cap {cap} free; it needs {need} and leaves {reserve} for others"
+    return None
+
+
+def top_ready(rows):
+    return next((j for j, s, _ in rows if s == "ready"), None)
+
+
+def tick():
+    """Start the top ready job if it may start; returns what happened in a line."""
+    rows, st = snapshot()
+
+    def mark_dead(st):
+        # read again under the lock: a job's process records its end under it before it exits, so a running record
+        # whose process is gone here really died
+        for rec in st["jobs"].values():
+            if rec.get("status") == "running" and not pid_alive(rec.get("pid")):
+                rec.update(status="failed", why="its process died", ended=stamp())
+    change_state(mark_dead)
+    job = top_ready(rows)
+    if job is None:
+        return "nothing ready"
+    why = why_not(job, rows)
+    if why:
+        return f"{job['id']} waits: {why}"
+    subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "exec", job["id"]], cwd=str(MAPS),
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     creationflags=NO_WINDOW if os.name == "nt" else 0)
+    return f"started {job['id']}"
+
+
+def leftover(rows):
+    """Whether the runner has anything left to wait for: a job running or ready, one blocked only by the clock, or
+    one after such a job."""
+    live = {j["id"] for j, s, r in rows if s in ("running", "ready") or (s == "blocked" and not r.startswith("after "))}
+    grew = True
+    while grew:
+        grew = False
+        for j, s, r in rows:
+            if j["id"] not in live and s == "blocked" and r[len("after "):] in live:
+                live.add(j["id"])
+                grew = True
+    return bool(live)
+
+
+def run():
+    if shared_lock.is_held("rebuildq-runner", root=TW):
+        print("a runner is already running")
+        return 1
+    STOP.unlink(missing_ok=True)
+    with shared_lock.held("rebuildq-runner", "rebuildq run", root=TW):
+        while True:
+            print(stamp(), tick(), flush=True)
+            rows, _ = snapshot()
+            if STOP.exists():
+                if not any(s == "running" for _, s, _ in rows):
+                    print(stamp(), "stopped")
+                    return 0
+            elif not leftover(rows):
+                print(stamp(), "nothing left to start")
+                return 0
+            time.sleep(TICK_S)
+
+
+def backup(job):
+    """data/packs hard-linked into data/work/pre-<task>/ (every pack writer replaces files, so a link keeps the old
+    file at no space). Kept if it is already there: the first backup of a task is the state before it."""
+    dest = WORK / f"pre-{(job.get('task') or job['id']).replace('-', '')}" / "packs"
+    if dest.exists():
+        return dest, "kept"
+    src = TW / "data" / "packs"
+    tmp = dest.with_name("packs.part")
+    shutil.rmtree(tmp, ignore_errors=True)
+    n = 0
+    for root, _, files in os.walk(src):
+        rel = Path(root).relative_to(src)
+        (tmp / rel).mkdir(parents=True, exist_ok=True)
+        for f in files:
+            os.link(Path(root) / f, tmp / rel / f)
+            n += 1
+    os.replace(tmp, dest)
+    return dest, f"{n} files"
+
+
+def exec_job(jid):
+    job = next((j for j in load_queue() if j["id"] == jid), None)
+    if job is None:
+        return f"no job {jid}"
+    LOGS.mkdir(parents=True, exist_ok=True)
+    log = LOGS / f"{jid}-{now().strftime('%Y%m%d-%H%M%S')}.log"
+
+    def begin(st):
+        if (st["jobs"].get(jid) or {}).get("status") == "running" and pid_alive(st["jobs"][jid].get("pid")):
+            return False
+        st["jobs"][jid] = {"status": "running", "pid": os.getpid(), "started": stamp(), "log": str(log)}
+        return True
+    if not change_state(begin):
+        return f"{jid} is already running"
+
+    def unstart(st):
+        st["jobs"].pop(jid, None)
+    name = f"rq-{jid}"
+    r = subprocess.run([sys.executable, str(CORES), "claim", str(job["cores"]), name, "--pid", str(os.getpid()),
+                        "--min", str(job.get("min", job["cores"])), "--timeout", "0", f"rebuildq {jid}: {job['what']}"[:120]],
+                       capture_output=True, text=True, creationflags=NO_WINDOW if os.name == "nt" else 0)
+    if r.returncode != 0:
+        change_state(unstart)
+        return f"{jid}: no cores ({r.stderr.strip()})"
+    granted = int(r.stdout.strip().splitlines()[-1])
+    rc, why = None, ""
+    try:
+        with open(log, "w", encoding="utf-8", errors="replace") as out, contextlib.ExitStack() as hold:
+            out.write(f"{stamp()} rebuildq {jid} ({job.get('task', '')}): {job['what']}; {granted} cores\n")
+            if writes_packs(job) and job.get("locks", "packs") == "packs":
+                if shared_lock.is_held("packs", root=TW):
+                    change_state(unstart)
+                    return f"{jid}: the packs lock was taken meanwhile"
+                hold.enter_context(shared_lock.held("packs", f"rebuildq {jid}", root=TW, say=lambda s: out.write(s + "\n")))
+                owner = run_owns_packs_but_packs()
+                if owner:       # a run started between the check and the lock
+                    change_state(unstart)
+                    return f"{jid}: {owner}"
+            if writes_packs(job) and job.get("backup", True):
+                dest, what = backup(job)
+                out.write(f"{stamp()} backup {dest}: {what}\n")
+            cmd = [str(a).replace("{py}", str(PY)).replace("{cores}", str(granted)).replace("{maps}", str(MAPS))
+                   for a in job["cmd"]]
+            out.write(f"{stamp()} {subprocess.list2cmdline(cmd)}\n")
+            out.flush()
+            env = {**os.environ, "TW_CORES": str(granted), "REBUILDQ_JOB": jid, "PYTHONUNBUFFERED": "1"}
+            rc = subprocess.run(cmd, cwd=str(MAPS), stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                                env=env, creationflags=NO_WINDOW if os.name == "nt" else 0).returncode
+            out.write(f"{stamp()} exit {rc}\n")
+    except Exception as e:  # noqa: BLE001 (the record must say why whatever went wrong)
+        why = f"{type(e).__name__}: {e}"
+    finally:
+        subprocess.run([sys.executable, str(CORES), "release", name], capture_output=True,
+                       creationflags=NO_WINDOW if os.name == "nt" else 0)
+
+    def end(st):
+        if (st["jobs"].get(jid) or {}).get("pid") != os.getpid():
+            return
+        rec = st["jobs"][jid]
+        rec.update(status="done" if rc == 0 else "failed", rc=rc, ended=stamp(),
+                   why=why or ("" if rc == 0 else f"exit {rc}"))
+    change_state(end)
+    return f"{jid}: {'done' if rc == 0 else 'failed ' + (why or f'exit {rc}')}"
+
+
+def run_owns_packs_but_packs():
+    """run_owns_packs for a process holding the packs lock itself (its own lock reads as held)."""
+    locks = WORK / "world_run" / "locks"
+    for p in sorted(locks.glob("batch-*.lock")) + sorted(locks.glob("gate-*.lock")):
+        if shared_lock.is_held(p.stem, root=TW):
+            return f"{p.stem} is held"
+    return None
+
+
+def age(t):
+    s = int((now() - datetime.datetime.fromisoformat(t)).total_seconds())
+    return f"{s // 3600}h{s % 3600 // 60:02d}m" if s >= 3600 else f"{s // 60}m"
+
+
+def status(as_json):
+    rows, st = snapshot()
+    top = top_ready(rows)
+    gate = why_not(top, rows) if top else None
+    out = []
+    for j, s, why in rows:
+        rec = st["jobs"].get(j["id"]) or {}
+        if j is top:
+            why = gate or "starts at the next tick"
+        out.append({"id": j["id"], "task": j.get("task"), "what": j["what"], "cores": j["cores"], "status": s,
+                    "why": why, "started": rec.get("started"), "ended": rec.get("ended"), "log": rec.get("log")})
+    if as_json:
+        ended = sorted((r for r in out if r["ended"]), key=lambda r: r["ended"])
+        print(json.dumps({"jobs": out, "running": [r for r in out if r["status"] == "running"],
+                          "queued": sum(r["status"] in ("ready", "blocked") for r in out),
+                          "waits": sum(r["status"] == "waits" for r in out),
+                          "last": ended[-1] if ended else None,
+                          "runner": shared_lock.is_held("rebuildq-runner", root=TW)}, ensure_ascii=False))
+        return
+    if not out:
+        print(f"no jobs in {QUEUE}")
+    for r in out:
+        when = f" {age(r['ended'])} ago" if r["ended"] else (f" for {age(r['started'])}" if r["status"] == "running" else "")
+        print(f"{r['id']:22} {r['status']:8} {r['cores']:>2}  {r['task'] or '':7} {r['what'][:60]}{when}"
+              + (f"\n{'':24}{r['why']}" if r["why"] else ""))
+    print("runner: " + ("running" if shared_lock.is_held("rebuildq-runner", root=TW) else "not running"))
+
+
+def check():
+    jobs, bad, seen = load_queue(), [], set()
+    for j in jobs:
+        jid = j.get("id", "?")
+        if jid in seen:
+            bad.append(f"{jid}: twice")
+        seen.add(jid)
+        for k in ("id", "what", "cmd", "cores"):
+            if k not in j:
+                bad.append(f"{jid}: no {k}")
+        for k in set(j) - FIELDS:
+            bad.append(f"{jid}: unknown field {k}")
+        if j.get("kind", "rebuild") not in KINDS:
+            bad.append(f"{jid}: kind {j.get('kind')}")
+        if j.get("when", "any") not in ("any", "night"):
+            bad.append(f"{jid}: when {j.get('when')}")
+        if j.get("locks", "packs") not in ("packs", "own"):
+            bad.append(f"{jid}: locks {j.get('locks')}")
+        if not re.fullmatch(r"[a-z0-9-]+", str(jid)):
+            bad.append(f"{jid}: an id is lowercase letters, digits and dashes")
+        if not isinstance(j.get("cmd"), list):
+            bad.append(f"{jid}: cmd is a list of arguments")
+        if isinstance(j.get("cores"), int) and j["cores"] > ledger.MACHINE:
+            bad.append(f"{jid}: {j['cores']} cores")
+    for j in jobs:
+        for a in j.get("after", []):
+            if a not in seen:
+                bad.append(f"{j['id']}: after {a}, which is not in the queue")
+    print("\n".join(bad) or f"{len(jobs)} jobs, all well formed")
+    return 1 if bad else 0
+
+
+def main(argv):
+    cmd = argv[0] if argv else ""
+    if cmd == "status":
+        return status("--json" in argv)
+    if cmd == "tick":
+        print(tick())
+        return 0
+    if cmd == "run":
+        return run()
+    if cmd == "stop":
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        STOP.write_text(stamp(), encoding="utf-8")
+        print("the runner starts nothing more; a job running finishes")
+        return 0
+    if cmd == "again" and len(argv) == 2:
+        change_state(lambda st: st["jobs"].pop(argv[1], None))
+        print(f"{argv[1]} forgotten")
+        return 0
+    if cmd == "check":
+        return check()
+    if cmd == "exec" and len(argv) == 2:
+        print(exec_job(argv[1]))
+        return 0
+    print(__doc__)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

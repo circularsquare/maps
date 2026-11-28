@@ -471,7 +471,20 @@ function renderStrip() {
       el('span', { class: 'slab inline' }, 'Long runs'), runs.length ? runs : el('span', { class: 'sitem quiet' }, 'none'),
       el('span', { class: 'slab inline' }, 'Cores'),
       c && c.cap != null ? el('span', { class: 'sitem' }, `${c.claimed} of ${c.cap} claimed`) : el('span', { class: 'sitem quiet' }, 'ledger not readable'),
-      claims.map((x) => el('span', { class: 'sitem' }, el('b', {}, x.name), ` ${x.cores}`, el('span', { class: 'time' }, ` ${x.age}`))))));
+      claims.map((x) => el('span', { class: 'sitem' }, el('b', {}, x.name), ` ${x.cores}`, el('span', { class: 'time' }, ` ${x.age}`))),
+      rebuildQueue(DATA.rebuildq))));
+}
+
+// tools/rebuildq.py: what runs, how many wait, the last to end
+function rebuildQueue(q) {
+  if (!q || !q.jobs || !q.jobs.length) return null;
+  const items = q.running.map((r) => el('span', { class: 'sitem' }, el('b', {}, r.id), ' ', taskLink(r.task),
+    el('span', { class: 'time' }, ` ${ago(r.started)}`)));
+  if (q.queued) items.push(el('span', { class: 'sitem' }, `${q.queued} queued`));
+  if (q.waits) items.push(el('span', { class: 'sitem' }, `${q.waits} waiting on you`));
+  if (q.last) items.push(el('span', { class: 'sitem' }, 'last ', el('b', {}, q.last.id), ` ${q.last.status}`,
+    el('span', { class: 'time' }, ` ${ago(q.last.ended)}`)));
+  return [el('span', { class: 'slab inline' }, 'Rebuild queue'), ...(items.length ? items : [el('span', { class: 'sitem quiet' }, 'empty')])];
 }
 
 // ---------- open tasks over time ----------

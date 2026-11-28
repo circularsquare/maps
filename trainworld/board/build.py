@@ -1,6 +1,6 @@
 """Writes trainworld/board/data.json for the board page (twboard on 8800).
 
-Reads TASKS.md, LINES.md, notes/board-live.json, the core ledger and git HEAD. The format and the
+Reads TASKS.md, LINES.md, notes/board-live.json, the core ledger, the rebuild queue (tools/rebuildq.py) and git HEAD. The format and the
 status rules are in notes/T-3389.md "Format (decided)"; notes/T-3391.md says what is where.
 
     venv\\Scripts\\python.exe trainworld/board/build.py [--tasks F] [--lines F] [--live F] [--out F]
@@ -200,6 +200,16 @@ def cores():
     return res
 
 
+def rebuild_queue():
+    """The rebuild queue as `rebuildq.py status --json` gives it (running, queued, waits, last), or None."""
+    try:
+        out = subprocess.run([sys.executable, str(TW / "tools" / "rebuildq.py"), "status", "--json"], cwd=MAPS,
+                             capture_output=True, text=True, timeout=20).stdout
+        return json.loads(out)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
 def git_head():
     try:
         out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=MAPS,
@@ -327,6 +337,7 @@ def main():
         "live": {"updated": live.get("updated"), "orchestrator": live.get("orchestrator"),
                  "builds": live.get("builds") or {}, "agents": agents, "runs": live.get("runs") or []},
         "cores": cores(),
+        "rebuildq": rebuild_queue(),
         "worktrees": worktrees(),
         "asks": read_asks(args.asks, warnings),
         "warnings": warnings,

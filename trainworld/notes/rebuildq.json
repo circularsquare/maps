@@ -1,0 +1,76 @@
+{
+ "jobs": [
+  {
+   "id": "market-check",
+   "task": "T-2775",
+   "what": "every registered market pack checked against the registry (read only)",
+   "kind": "check",
+   "cmd": [
+    "{py}",
+    "-I",
+    "trainworld/checks/market_check.py"
+   ],
+   "cores": 1,
+   "writes": [],
+   "est_min": 2,
+   "note": "a cheap health check; exit 1 names a pack market_pack would refuse"
+  },
+  {
+   "id": "t1988-before",
+   "task": "T-1988",
+   "what": "market packs' zone and row counts saved before the airports refresh",
+   "kind": "check",
+   "cmd": [
+    "{py}",
+    "-I",
+    "trainworld/checks/market_check.py",
+    "--save",
+    "artifacts/trainworld/rebuildq/t1988-before.json"
+   ],
+   "cores": 1,
+   "writes": [],
+   "not_before": "2026-11-29T09:00",
+   "est_min": 2,
+   "note": "after tonight's country batch, since each registration makes air_direct stale again"
+  },
+  {
+   "id": "t1988-air",
+   "task": "T-1988",
+   "what": "every market pack's airports and direct routes refreshed, then the market rows they reach",
+   "cmd": [
+    "{py}",
+    "-I",
+    "trainworld/pipeline/market_zones.py",
+    "--air"
+   ],
+   "cores": 2,
+   "writes": [
+    "packs",
+    "registry"
+   ],
+   "after": [
+    "t1988-before"
+   ],
+   "est_min": 10
+  },
+  {
+   "id": "t1988-after",
+   "task": "T-1988",
+   "what": "market packs checked and compared with the counts before",
+   "kind": "check",
+   "cmd": [
+    "{py}",
+    "-I",
+    "trainworld/checks/market_check.py",
+    "--against",
+    "artifacts/trainworld/rebuildq/t1988-before.json"
+   ],
+   "cores": 1,
+   "writes": [],
+   "after": [
+    "t1988-air"
+   ],
+   "est_min": 2
+  }
+ ]
+}
