@@ -16,7 +16,7 @@ done / close: moves the task block to the top of ARCHIVE.md, sets the line's don
 line's last open task, drops the agent from board-live.json when it has no other taken task, and marks the task's
 agent reports read (tools/reports.py).
 check: badly formed task lines, tags naming a line not in LINES.md, taking marks with no agent on the board, duplicate
-ids, board agents whose task is not marked, board agents with no tree and no activity for 30 minutes, a long handoff.md, a DECISIONS.md entry over 50 words. Exit 1 when it finds
+ids, board agents whose task is not marked, board agents with no tree edit and no transcript write for 45 minutes, a long handoff.md, a DECISIONS.md entry over 50 words. Exit 1 when it finds
 anything.
 --root <dir> runs on another copy of trainworld/ (for testing)."""
 import argparse
@@ -24,6 +24,7 @@ import glob
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 from datetime import date, datetime, timezone
@@ -39,7 +40,7 @@ LTAG = re.compile(r"\{L:([^}]*)\}")
 ARCHIVE_ANCHOR = "New entries go at the top, under this line."
 DECISION_WORDS = 50  # a DECISIONS.md entry, counted after its "- " (T-4120)
 TITLE_WORDS = 10  # a task title, without its tags and taking mark; the board lays cards out for it
-STALE_MIN = 30  # a board agent with no worktree and no transcript or start within this many minutes is flagged by check
+STALE_MIN = 45  # a board agent whose tree files and transcript both stay unchanged this many minutes is quiet (check, the board watch); one reading code touches no files, hence the transcript
 FIELD_WORDS = {"Need from Anita": 30, "Context": 60, "Goal": 30}   # CLAUDE.md Tasks rules
 
 
@@ -420,20 +421,38 @@ def transcripts_mtime(r, board, name):
     return newest
 
 
-def quiet_minutes(r, ag):
-    """Minutes since a board agent without a worktree last showed life (its start, or its transcript), else None
-    when its worktree is there (an agent in a tree is the tree's business, and agent-tree.mjs finish releases it)."""
-    name = ag["name"]
-    if os.path.isdir(os.path.join(os.path.dirname(r.root), ".tw-trees", ag.get("tree") or name)):
+def tree_mtime(r, ag):
+    """Newest write time (epoch s) of the files the agent has changed or added in its worktree, or None (no worktree,
+    nothing changed yet). Asks git, since the tree links node_modules and data from the shared copy."""
+    tree = os.path.join(os.path.dirname(r.root), ".tw-trees", ag.get("tree") or ag["name"])
+    if not os.path.isdir(tree):
         return None
-    last = None
     try:
-        last = datetime.strptime(ag.get("started", ""), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp()
+        out = subprocess.run(["git", "-C", tree, "ls-files", "-m", "-o", "--exclude-standard"], capture_output=True,
+                             text=True, encoding="utf-8", timeout=60,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    newest = None
+    for rel in out.splitlines():
+        try:
+            m = os.path.getmtime(os.path.join(tree, rel))
+        except OSError:
+            continue   # a deleted file
+        if newest is None or m > newest:
+            newest = m
+    return newest
+
+
+def quiet_minutes(r, ag, board=None):
+    """Minutes since a board agent last showed life: its start, its transcript, or a file changed in its tree.
+    None when none of them can be read."""
+    try:
+        started = datetime.strptime(ag.get("started", ""), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp()
     except ValueError:
-        pass
-    seen = transcripts_mtime(r, r.board(), name)
-    last = max(x for x in (last, seen) if x is not None) if (last or seen) else None
-    return None if last is None else (time.time() - last) / 60
+        started = None
+    seen = [x for x in (started, transcripts_mtime(r, board or r.board(), ag["name"]), tree_mtime(r, ag)) if x is not None]
+    return (time.time() - max(seen)) / 60 if seen else None
 
 
 def cmd_check(r, a):
@@ -511,10 +530,11 @@ def cmd_check(r, a):
     for name, ag in agents.items():
         if ag.get("task") and not taken.get(name):   # a launched agent may have no task
             problems.append(f"board-live.json: agent '{name}' ({ag.get('task')}) has no task marked taking")
+    board = r.board()
     for name, ag in agents.items():
-        quiet = quiet_minutes(r, ag)
+        quiet = quiet_minutes(r, ag, board)
         if quiet is not None and quiet > STALE_MIN:
-            problems.append(f"board-live.json: agent '{name}' has no worktree and was quiet for {int(quiet)} min; if it has finished, tasks.py release {name}")
+            problems.append(f"board-live.json: agent '{name}' changed no file in its tree and wrote no transcript for {int(quiet)} min; if it has finished, tasks.py release {name}")
     if os.path.exists(r.handoff):
         n = len(read(r.handoff)[0].split("\n"))
         if n > 60:
