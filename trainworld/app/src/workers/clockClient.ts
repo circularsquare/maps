@@ -154,6 +154,8 @@ export interface EditAnswer {
   node?: number;
   /** pieces an edgesLevel left out (T-815) */
   skipped?: number;
+  /** T-4608: after an edit of picked parts, the pieces they came to */
+  picked?: number[];
   /** T-1407: answered before the edit's state, which `world` does not hold yet */
   early?: boolean;
   /** T-2404: an early answer whose state waits for the pointer's rest: the blueprint edges it made
@@ -2134,7 +2136,7 @@ export class ClockClient {
         // (an early answer's world comes with its state, T-1407)
         if (msg.ok && msg.charge > 0 && msg.early) this.earlyShares = { seq: msg.seq, line: msg.line, paid: msg.paid };
         else if (msg.ok && msg.charge > 0 && world.value) this.post({ kind: "chargeShares", seq: msg.seq, ...chargeShares(this.worldBefore, world.value, msg.line, msg.paid) });
-        f?.({ ok: msg.ok, issues: msg.issues, charge: msg.charge, line: msg.line, node: msg.node, skipped: msg.skipped, early: msg.early, held: msg.held });
+        f?.({ ok: msg.ok, issues: msg.issues, charge: msg.charge, line: msg.line, node: msg.node, skipped: msg.skipped, picked: msg.picked, early: msg.early, held: msg.held });
         break;
       }
       case "preview": {

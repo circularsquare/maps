@@ -14,6 +14,10 @@ import { LIMIT_MIN } from "./pieceLimit";
 import { TRACK_SPECS } from "./trackKinds";
 import { planStopsOf, type TrackEdge, type WorldView } from "./types";
 import { linesByNum, stationsById, world } from "./world";
+import { WHOLE_PIECE } from "./pickParts";
+
+/** T-4608: an edit's pieces named whole: a piece with a part named is cut by the edit, and the part is not its row */
+const wholeOf = (op: { edges: number[]; parts?: number[] }) => (op.parts ? op.edges.filter((_, k) => (op.parts![k] ?? WHOLE_PIECE) === WHOLE_PIECE) : op.edges);
 
 /** the station buffers' blueprint flag (map/network.ts flags a station: 2 blueprint) */
 const ST_BLUEPRINT = 2;
@@ -104,12 +108,12 @@ export function pieceGuess(op: EditOp): Show | null {
     }
     case "edgesKind": {
       const b = byId(), kind = KIND_OF_OP[op.kind], edges = new Map<number, EdgeLook>();
-      for (const id of op.edges) { const e = b.get(id); if (e && !e.built && !e.crossover && e.tracks === 2 && e.kind !== 4 && kindOf(e) !== kind) edges.set(id, { kind }); }
+      for (const id of wholeOf(op)) { const e = b.get(id); if (e && !e.built && !e.crossover && e.tracks === 2 && e.kind !== 4 && kindOf(e) !== kind) edges.set(id, { kind }); }
       return edges.size ? { edges } : null;
     }
     case "rebuild": {
       const b = byId(), edges = new Map<number, EdgeLook>();
-      for (const id of op.edges) {
+      for (const id of wholeOf(op)) {
         const e = b.get(id);
         if (!e || !e.built || e.crossover) continue;
         const look: EdgeLook = {};
@@ -122,17 +126,17 @@ export function pieceGuess(op: EditOp): Show | null {
     }
     case "edgesLevel": {
       const b = byId(), edges = new Map<number, { level: [number, number] }>();
-      for (const id of op.edges) { const e = b.get(id); if (e && !e.built && !e.crossover) edges.set(id, { level: [op.level, op.level] }); }
+      for (const id of wholeOf(op)) { const e = b.get(id); if (e && !e.built && !e.crossover) edges.set(id, { level: [op.level, op.level] }); }
       return edges.size ? { edges } : null;
     }
     case "edgesTracks": {
       const b = byId(), edges = new Map<number, { tracks: 1 | 2 }>();
-      for (const id of op.edges) { const e = b.get(id); if (e && !e.built && !e.crossover) edges.set(id, { tracks: op.tracks }); }
+      for (const id of wholeOf(op)) { const e = b.get(id); if (e && !e.built && !e.crossover) edges.set(id, { tracks: op.tracks }); }
       return edges.size ? { edges } : null;
     }
     case "removePieces": {
       const b = byId(), hide = new Set<number>();
-      for (const id of op.edges) { const e = b.get(id); if (!e) continue; hide.add(id); if (e.crossover && e.partner !== undefined) hide.add(e.partner); }
+      for (const id of wholeOf(op)) { const e = b.get(id); if (!e) continue; hide.add(id); if (e.crossover && e.partner !== undefined) hide.add(e.partner); }
       return hide.size || op.stations.length ? { hideEdges: hide, hideStations: op.stations } : null;
     }
     case "pieceLimit": {

@@ -193,6 +193,8 @@ pub struct TrackApi {
     edit_at: f64,
     /// Pieces the last batch level change left out (T-815).
     skipped: u32,
+    /// T-4608: the last pick's cuts (`last_cuts`) and the pieces it came to (`last_cut_pick`), `rebuild::windows`.
+    cuts: (Vec<f64>, Vec<u32>),
     /// What the last `link_stations` paid, US$M (T-1281).
     link_charge: f64,
     /// The node of the port the last `add_port` added (T-2193), `u32::MAX` if refused.
@@ -501,6 +503,7 @@ impl TrackApi {
             lead: 0.0,
             edit_at: f64::NAN,
             skipped: 0,
+            cuts: (vec![], vec![]),
             link_charge: 0.0,
             last_port: u32::MAX,
             last_brt_station: u32::MAX,

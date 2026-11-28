@@ -7,7 +7,8 @@
 import { computed, effect, signal } from "@preact/signals";
 import { queryClock } from "../workers/clockClient";
 import { distance, levelLabel, money } from "./format";
-import { bpPicked, pickedState } from "./blueprintPick";
+import { bpPicked, pickedState, pickNow, pickAfterCut } from "./blueprintPick";
+import { partsOp, type PickPart } from "./pickParts";
 import { heightRunLength, noteHeight } from "./deleteHint";
 import type { Level } from "./types";
 import { ask } from "./ui";
@@ -42,7 +43,14 @@ export interface RebuildQuote {
   /** T-4181: the world version and the pick and choices it was worked out for */
   v: number;
   for: string;
+  /** T-4608: with parts picked, the ids above are those after the parts are cut out of their pieces: each such id's
+   * stretch of a piece now, m from its end a, with the nodes at its ends (`TrackApi::last_cuts`); an id not here is a
+   * piece now, whole */
+  cuts: Map<number, Stretch>;
 }
+
+/** T-4608: a stretch of piece `edge` (`len` m long) from `s0` to `s1` m from its end a, ending at nodes `a` and `b`. */
+export interface Stretch { edge: number; s0: number; s1: number; len: number; a: number; b: number }
 
 /** The quote for the pick and choices now; null with nothing chosen, or while it is being worked out. */
 export const rebuildQuote = signal<RebuildQuote | null>(null);
@@ -52,20 +60,23 @@ const version = computed(() => world.value?.version);
 
 /** What to rebuild (built pieces and stations) and what to: the selection bar's pick and choices. A null choice
  * keeps what the pieces have. */
-export interface RebuildTarget { edges: number[]; stations: number[] }
+export interface RebuildTarget { edges: number[]; stations: number[]; parts?: PickPart[] }
 export interface RebuildChoice { level: Level | null; kind: RebuildKind | null; tracks: 1 | 2 | null }
 
 const opOf = (p: RebuildTarget, c: RebuildChoice) =>
-  ({ edges: p.edges, stations: p.stations, level: c.level, kind: c.kind ? KIND[c.kind] : 0 as const, tracks: c.tracks ?? 0 as const });
+  ({ ...partsOp(p.edges, p.parts), stations: p.stations, level: c.level, kind: c.kind ? KIND[c.kind] : 0 as const, tracks: c.tracks ?? 0 as const });
 
 /** The track model's quote for rebuilding `p` to `c`; null when the clock has no answer. */
 export async function fetchRebuildQuote(p: RebuildTarget, c: RebuildChoice): Promise<RebuildQuote | null> {
   const v = world.peek()?.version ?? -1, op = opOf(p, c);
   const answer = await queryClock({ what: "rebuildQuote", ...op });
   if (!answer) return null;
-  // the quote, then why pieces are refused (clock.worker.ts `rebuildQuoteAnswer`)
-  const d = answer.subarray(1, 1 + answer[0]);
-  const kinds = String.fromCharCode(...answer.subarray(1 + answer[0])).split("\n").filter((k) => k.startsWith("NoSingle:"));
+  // the quote, the cuts' stretches, then why pieces are refused (clockEdits.ts `rebuildQuoteAnswer`)
+  const d = answer.subarray(1, 1 + answer[0]), nc = answer[1 + answer[0]], rows = answer.subarray(2 + answer[0], 2 + answer[0] + nc);
+  const kinds = String.fromCharCode(...answer.subarray(2 + answer[0] + nc)).split("\n").filter((k) => k.startsWith("NoSingle:"));
+  const cuts = new Map<number, Stretch>(), len = new Map<number, number>();
+  for (let k = 0; k + 5 < rows.length; k += 6) len.set(rows[k + 1], Math.max(len.get(rows[k + 1]) ?? 0, rows[k + 3]));
+  for (let k = 0; k + 5 < rows.length; k += 6) cuts.set(rows[k], { edge: rows[k + 1], s0: rows[k + 2], s1: rows[k + 3], len: len.get(rows[k + 1])!, a: rows[k + 4], b: rows[k + 5] });
   const refused = d[3], red = d[4], end = 5 + refused + d[1];
   const beyond: RebuildQuote["beyond"] = [];
   for (let k = end; k + 2 < d.length; k += 3) beyond.push({ edge: d[k], from: d[k + 1], m: d[k + 2] });
@@ -79,6 +90,7 @@ export async function fetchRebuildQuote(p: RebuildTarget, c: RebuildChoice): Pro
     beyond,
     v,
     for: JSON.stringify(op),
+    cuts,
   };
 }
 
@@ -126,9 +138,11 @@ export function lengthOf(ids: number[]): number {
   return w.edges.reduce((s, e) => s + (set.has(e.id) ? e.lengthM : 0), 0);
 }
 
-/** The track a quote changes, m: the changed edges and the stretches beyond the pick (T-3241). */
+/** The track a quote changes, m: the changed edges (T-4608: a stretch of a piece where parts were cut out) and the
+ * stretches beyond the pick (T-3241). */
 export function quoteLength(q: RebuildQuote): number {
-  return lengthOf(q.changed) + q.beyond.reduce((s, b) => s + b.m, 0);
+  const cut = q.changed.reduce((s, id) => { const c = q.cuts.get(id); return c ? s + c.s1 - c.s0 : s; }, 0);
+  return lengthOf(q.changed.filter((id) => !q.cuts.has(id))) + cut + q.beyond.reduce((s, b) => s + b.m, 0);
 }
 
 /** The Rebuild button's hover: the length and what it becomes, the price, and how many of the `n` picked
@@ -155,8 +169,8 @@ export const canRebuild = (q: RebuildQuote | null) => !!q && (q.changed.length >
 
 /** Ask, then rebuild the pick. A short purse, or terrain not loaded, is explained by the refusal; so
  * is a pick none of which can change, which is not asked about. */
-export function rebuildPicked() {
-  const p = bpPicked.peek();
+export async function rebuildPicked() {
+  const p = await pickNow();
   if (!p.built) return;
   rebuildPieces(p, barChoice(), rebuildQuote.peek(), () => { rebuildLevel.value = rebuildKind.value = rebuildTracks.value = null; });
 }
@@ -183,7 +197,9 @@ export function rebuildPieces(p: RebuildTarget, c: RebuildChoice, q: RebuildQuot
     // refuses stay as they are)
     const op = opOf(p, c), fresh = q.v === world.peek()?.version && q.for === JSON.stringify(op);
     const look = { ...(level !== null ? { level: [level, level] as [number, number] } : {}), ...(tracks ? { tracks } : {}) };
-    const shown = fresh ? ahead({ cost: q.price, ...(Object.keys(look).length ? { edges: new Map(q.changed.map((id) => [id, look])) } : {}) }) : null;
+    // (a stretch of a piece cut out is not drawn ahead: the piece's row is all of it)
+    const whole = q.changed.filter((id) => !q.cuts.has(id));
+    const shown = fresh ? ahead({ cost: q.price, ...(Object.keys(look).length && whole.length ? { edges: new Map(whole.map((id) => [id, look])) } : {}) }) : null;
     const send = () => edit({ op: "rebuild", ...op });
     const a = await (shown ? shown.send(send) : send());
     if (!a.ok) {
@@ -191,6 +207,7 @@ export function rebuildPieces(p: RebuildTarget, c: RebuildChoice, q: RebuildQuot
       return;
     }
     done?.();
+    pickAfterCut(p, a.picked);
     const skipped = a.skipped ?? 0;
     if (level !== null && skipped < n) noteHeight(row, n);
     say(skipped ? t("rebuild.doneSome", { done: n - skipped, n, to, skipped }) : t("rebuild.done", { n, to }));

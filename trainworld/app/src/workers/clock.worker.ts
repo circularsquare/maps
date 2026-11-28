@@ -33,7 +33,7 @@ import { isMemoryFailure, loadFailKey } from "../game/loadText";
 import { autosave, bindSlots, CLOUD_RETRY_MS, cloudFlush, cloudKick, cloudUp, heldFrom, heldNew, hold, intoNewSlot, intoView, leave, letGoSlot, manageSlot, NO_MEMORY_TO_SAVE, noteUnsaved, pendingGame, publishSlots, saveConverted, saves } from "./slots";
 import { rowsFirst } from "./clockWordLines";
 import { bookCharge, buildSnapshot, busQuoteLL, complexOfNodes, editSteps, nameOnly, putPreviewAt, putXferSet, sameFloats, scheduleSnapshot, sendTrips, snapStations, stationsKey, stepBoarding, turnHour, xferSet } from "./clockDemand";
-import { apply, buildingQuoteAnswer, designOf, addTrackAnswer, DROP_REFUSED, freeEnds, INSERT_REFUSED, issues, newLineShape, ORDER_REFUSED, paidFor, pisArr, rebuildQuoteAnswer, routeArgs, savedHidden, savedShapes, STATION_KIND } from "./clockEdits";
+import { apply, buildingQuoteAnswer, designOf, addTrackAnswer, DROP_REFUSED, freeEnds, INSERT_REFUSED, issues, newLineShape, ORDER_REFUSED, paidFor, partsAtAnswer, pisArr, rebuildQuoteAnswer, routeArgs, savedHidden, savedShapes, STATION_KIND } from "./clockEdits";
 import { goneLineFares, loadFares, newLineFare, pinFareRef, startFares, tidyLineFares, tidyStationFares } from "./clockFares";
 import { EARLY_WAIT_MS, followTimer, followUp, goesAhead, guardedFollowUp, heldEdges, HOLD_MS, holdOn, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, passesHeld, previewStaleSeq, putPreviewStaleSeq, sendStale, settleOwedNow, stale, standAside, startNow, stepThenRun, takeForced, waitsFollowUp, Waiting, whenStateWent } from "./clockFollowUp";
 import { putLoadMaskWait } from "./clockGround";
@@ -1039,7 +1039,7 @@ async function handleMessage(msg: ToClock) {
     // T-4272: trains owed services needed, bought as the edit began (their services worked out first)
     bookTrains(api.take_trains_bought());
     const moved = api.take_service_moved();
-    const { r, fault, line, node, skipped, charge: charged, trainCharge, why } = applied;
+    const { r, fault, line, node, skipped, charge: charged, trainCharge, why, picked } = applied;
     refusedLast = r === 0 ? -1 : msg.seq;
     if (msg.op.op === "route") routeEnded(msg.seq, r === 0 ? node : undefined);
     api.set_edit_lead(0); // a refused edit leaves it set
@@ -1049,7 +1049,7 @@ async function handleMessage(msg: ToClock) {
     // an op of two edits (T-1899) says what both charged
     const charge = r === 0 ? charged ?? api.last_charge() : 0;
     const op = msg.op, seq = msg.seq;
-    const answer = (early?: boolean, held?: Float32Array[]) => send({ kind: "edited", seq, ok: r === 0, issues: r === 0 ? why ?? [] : r === INSERT_REFUSED ? ["InsertStop"] : r === DROP_REFUSED ? ["DropStop"] : r === ORDER_REFUSED && fault ? [`StopOrder:${fault.join(":")}`] : issues(), charge, line, node, paid: paidFor(op), skipped, ms: { apply: tB - tA, ...timing, ...forced, total: performance.now() - tA }, early, held }); // i18n-ignore
+    const answer = (early?: boolean, held?: Float32Array[]) => send({ kind: "edited", seq, ok: r === 0, issues: r === 0 ? why ?? [] : r === INSERT_REFUSED ? ["InsertStop"] : r === DROP_REFUSED ? ["DropStop"] : r === ORDER_REFUSED && fault ? [`StopOrder:${fault.join(":")}`] : issues(), charge, line, node, paid: paidFor(op), skipped, picked, ms: { apply: tB - tA, ...timing, ...forced, total: performance.now() - tA }, early, held }); // i18n-ignore
     if (r !== 0) return answer();
     placedNameless(api, msg.op, game);
     // T-4145: what the page can show of the edit, before its rows and network (a stop click's line path, T-4114)
@@ -1291,7 +1291,8 @@ async function handleMessage(msg: ToClock) {
       : q.what === "lineTrips" ? api.line_trips(q.line, q.t0, q.t1)
       // T-3346: a station's departures board, three numbers a departure (`TrackApi.station_departures`)
       : q.what === "stationDeps" ? api.station_departures(q.line, q.node, q.t0, q.t1)
-      : q.what === "removal" ? new Float64Array(api.removal_lines(new Uint32Array(q.edges), new Uint32Array(q.stations)))
+      : q.what === "removal" ? new Float64Array(api.removal_parts_lines(new Uint32Array(q.edges), new Uint32Array(q.parts ?? []), new Uint32Array(q.stations)))
+      : q.what === "partsAt" ? partsAtAnswer(q.edges, q.x, q.y)
       : q.what === "busQuote" ? busQuoteLL(api, q.line, q.route)
       : q.what === "rebuildQuote" ? rebuildQuoteAnswer(q.edges, q.stations, q.level, q.kind, q.tracks, q.parts)
       : q.what === "blueprintQuote" ? Float64Array.from(api.blueprint_cost_items())

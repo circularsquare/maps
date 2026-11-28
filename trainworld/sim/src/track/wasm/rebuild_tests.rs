@@ -786,10 +786,22 @@ fn t4518_parts_between_stations_go_single_and_up_in_one_undo() {
     let e = whole[0];
     let (_, k) = between(&a, 2500.0);
     assert_eq!(k, 1);
+    let marks = a.part_marks(e);
+    assert_eq!(marks.len(), 4);
+    assert!((marks[0] - 8000.0).abs() < 0.5 && (marks[1] - 1000.0).abs() < 0.5 && (marks[2] - 4000.0).abs() < 0.5, "{marks:?}");
     assert_eq!(a.set_parts_tracks(&[e], &[k], 1), 0, "{}", a.issue_kinds());
     assert_eq!(a.last_skipped(), 0);
     let single = piece_at(&a, 2500.0, 0.0);
     assert_eq!(a.w.net.edge_tracks[single as usize], 1);
+    // T-4608: the pick after the edit is the part's own piece, and the cuts name every stretch with its chainage
+    assert_eq!(a.last_cut_pick(), vec![single]);
+    let cuts = a.last_cuts();
+    assert_eq!(cuts.len(), 6 * 3, "{cuts:?}");
+    let own = cuts.chunks(6).find(|c| c[0] as u32 == single).unwrap();
+    assert_eq!(own[1] as u32, e);
+    assert!(own[2] < 2500.0 && own[3] > 2500.0 && (own[3] - own[2] - a.w.net.edge_len[single as usize]).abs() < 0.5, "{own:?}");
+    assert_eq!(ends_of(&a, single), [own[4] as u32, own[5] as u32]);
+    assert_eq!(a.part_marks(single), vec![a.w.net.edge_len[single as usize]]);
     assert!((a.w.net.edge_len[single as usize] - (3000.0 - 2.0 * 120.0)).abs() < 2.5, "{}", a.w.net.edge_len[single as usize]);
     assert_eq!(live(&a).len(), 3);
     assert!(st.iter().all(|&n| a.w.net.node_tracks(n) == 2), "every station keeps its double track");
@@ -803,6 +815,7 @@ fn t4518_parts_between_stations_go_single_and_up_in_one_undo() {
     assert_eq!(a.last_skipped(), 0);
     let up = piece_at(&a, 4000.0, 0.0);
     assert!((a.w.net.edge_len[up as usize] - (6000.0 + 2.0 * 102.0)).abs() < 2.5, "{}", a.w.net.edge_len[up as usize]);
+    assert_eq!(a.last_cut_pick(), vec![up]);
     flat_at(&a, up, 1);
     assert!(st.iter().all(|&n| a.w.net.node_level[n as usize] == 1), "all three stations up with it");
     for x in [100.0, 7900.0] {

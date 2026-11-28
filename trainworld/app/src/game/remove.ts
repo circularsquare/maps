@@ -15,6 +15,7 @@ import { edit, linesByNum, say, stationsByNum } from "./world";
 import { clickWorld } from "../map/clickMap";
 import { planStopsOf } from "./types";
 import { edgeOf } from "./worldDiff";
+import { partsOp, type PickPart } from "./pickParts";
 
 /** `bus`: a bus line by its number, route and line together; `building` a station building by its id (T-2218). */
 export type Removable = { kind: "track"; edge: number } | { kind: "station"; node: number } | { kind: "flyover"; node: number } | { kind: "bus"; line: number } | { kind: "building"; id: number };
@@ -98,8 +99,8 @@ export function describeRemovable(r: Removable): { what: string; built: boolean 
 
 /** What removing these does to lines (T-859), from the track model's trial of it: a row per line
  * that loses a stop or stops running. */
-export async function lineEffects(edges: number[], stations: number[]): Promise<{ line: number; text: string }[]> {
-  const d = await queryClock({ what: "removal", edges, stations });
+export async function lineEffects(edges: number[], stations: number[], parts?: PickPart[]): Promise<{ line: number; text: string }[]> {
+  const d = await queryClock({ what: "removal", ...partsOp(edges, parts), stations });
   const w = clickWorld();
   if (!d || !w) return [];
   const gone = new Set(stations);

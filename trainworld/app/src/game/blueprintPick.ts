@@ -15,9 +15,10 @@ import { ask, buildLevel, selection, selectMode, setTrackType, tool } from "./ui
 import { edit, say, stationsByNum, world } from "./world";
 import { edgeOff, stationOff } from "../map/visibility";
 import { t, tList } from "../i18n";
-import { pairedIn, pickAt, type OneTrack } from "../map/trackPick";
+import { offPart, pairedIn, pickAt, type OneTrack } from "../map/trackPick";
 import { defaultWay, trackDir } from "./oneTrack";
 import { queryClock } from "../workers/clockClient";
+import { grownTo, joinedPart, partsAgain, partsAt, partsOp, sameParts, toEnd, worldAt, type PickPart } from "./pickParts";
 
 export interface BpPicked {
   /** track pieces (edge ids) and stations (node ids) */
@@ -31,6 +32,62 @@ export interface BpPicked {
   /** T-3956: the pick narrowed to one track of double track (the second click), or T-3957 to a traced track (a double
    * click), one track of each piece; `edges` is then those pieces */
   tracks?: OneTrack[];
+  /** T-4608: the pieces of `edges` picked between stations, a part each (game/pickParts.ts); the rest are whole. The
+   * level, track type, single or double, rebuild and remove change only those parts; every other action takes the
+   * whole piece */
+  parts?: PickPart[];
+}
+
+/** `parts` of the pieces in `edges`, as a pick's field (none left: no field). */
+const partsIn = (parts: readonly PickPart[] | undefined, edges: readonly number[]): { parts?: PickPart[] } => {
+  const kept = parts?.filter((p) => edges.includes(p.edge)) ?? [];
+  return kept.length ? { parts: kept } : {};
+};
+
+/** T-4608: the pick's parts read again (game/pickParts.ts) or being read: an edit of the pick waits for them
+ * (`pickNow`), never sending a part number from another network or a whole piece for a part. */
+let reading: Promise<unknown> | null = null;
+function whileReading(p: Promise<unknown>) {
+  const mine = p.finally(() => { if (reading === mine) reading = null; });
+  reading = mine;
+}
+
+/** The pick once its parts are read. */
+export async function pickNow(): Promise<BpPicked> {
+  while (reading) await reading;
+  return bpPicked.peek();
+}
+
+/** T-4608: a click's pick `p` (a piece, or a bundle of 4 tracks, whole), then cut to the part between stations under
+ * local point `at` on each piece with stations on it. */
+export function clickPick(p: BpPicked, at: [number, number] | null) {
+  bpPicked.value = p;
+  if (!at || p.tracks || !p.edges.length || p.stations.length) return;
+  whileReading(partsAt(p.edges, worldAt(at)).then((parts) => {
+    if (parts?.length && bpPicked.peek() === p) bpPicked.value = { ...p, parts };
+  }));
+}
+
+/** T-4608: a Shift+click at local point `at` on picked piece `edge` off the part picked of it adds the parts from it
+ * to there; false where the pick has no part of `edge` or `at` is on it. */
+export function growPick(cur: BpPicked, edge: number, at: [number, number]): boolean {
+  const part = cur.parts?.find((x) => x.edge === edge);
+  if (!part || !offPart(cur, edge, at)) return false;
+  whileReading(grownTo(part, worldAt(at)).then((grown) => {
+    if (grown === undefined || bpPicked.peek() !== cur) return;
+    const rest = (cur.parts ?? []).filter((x) => x !== part), parts = grown ? [...rest, grown] : rest;
+    const out: BpPicked = { ...cur, parts };
+    if (!parts.length) delete out.parts;
+    bpPicked.value = out;
+  }));
+  return true;
+}
+
+/** T-4608: after an edit of picked parts, the pick is the pieces it came to, whole (`picked`, the track model's
+ * `last_cut_pick`), while it still holds the pieces the edit was sent for (`was`). */
+export function pickAfterCut(was: { edges: readonly number[] }, picked: number[] | undefined) {
+  const cur = bpPicked.peek();
+  if (picked && cur.edges.length === was.edges.length && cur.edges.every((e) => was.edges.includes(e))) bpPicked.value = { edges: [...new Set(picked)], stations: cur.stations, built: cur.built };
 }
 
 const NONE: BpPicked = { edges: [], stations: [] };
@@ -77,9 +134,10 @@ export function onlyOneKind(p: BpPicked): BpPicked {
   const visStations = p.stations.filter((num) => { const s = stByNum.get(num); return !!s && !stationOff(s.id, s.built); });
   const bp = !builtOnly() && (visEdges.some((id) => !edgeById.get(id)!.built) || visStations.some((num) => !stByNum.get(num)!.built));
   const nodes = p.nodes ? { nodes: p.nodes } : {};
-  const out = bp
+  const kind = bp
     ? trimNodes({ edges: visEdges.filter((id) => !edgeById.get(id)!.built), stations: visStations.filter((num) => !stByNum.get(num)!.built), ...nodes })
     : builtPick(visEdges.filter((id) => edgeById.get(id)!.built), visStations.filter((num) => stByNum.get(num)!.built), nodes);
+  const out = { ...kind, ...partsIn(p.parts, kind.edges) };
   if (!p.tracks || out.stations.length) return out;
   const tracks = p.tracks.filter((o) => out.edges.includes(o.edge));
   return tracks.length && tracks.length === out.edges.length ? { ...out, tracks } : out;
@@ -123,12 +181,52 @@ export async function traceTrack(one: { edge: number; slot: number | null }, add
 /** Merge two picks (shift adds), one kind kept. */
 export function unionPicked(a: BpPicked, b: BpPicked): BpPicked {
   const nodes = a.nodes || b.nodes ? { nodes: [...new Set([...dragNodes(a), ...dragNodes(b)])] } : {};
-  return onlyOneKind({ edges: [...new Set([...a.edges, ...b.edges])], stations: [...new Set([...a.stations, ...b.stations])], ...nodes });
+  const edges = [...new Set([...a.edges, ...b.edges])];
+  return onlyOneKind({ edges, stations: [...new Set([...a.stations, ...b.stations])], ...nodes, ...partsIn(unionParts(a, b), edges) });
+}
+
+/** T-4608: the parts of two picks merged: a piece whole in either is whole, one picked in parts in both runs from the
+ * first part to the last. */
+function unionParts(a: BpPicked, b: BpPicked): PickPart[] {
+  const of = (p: BpPicked, e: number) => (p.edges.includes(e) ? p.parts?.find((x) => x.edge === e) ?? null : undefined);
+  const out: PickPart[] = [];
+  for (const e of new Set([...a.edges, ...b.edges])) {
+    const x = of(a, e), y = of(b, e);
+    if (x === null || y === null) continue;
+    const j = x && y ? joinedPart(x, y) : x ?? y;
+    if (j) out.push(j);
+  }
+  return out;
+}
+
+/** T-1680: Shift+click's way to other track (`pathTo`) added to the pick; T-4608: a part picked runs on to the end of
+ * its piece the way joins, so the pick has no gap there. */
+export function addPath(cur: BpPicked, way: number[]): BpPicked {
+  return partsJoined(unionPicked(cur, { edges: way, stations: [] }), way);
+}
+
+/** `p`'s parts run out to the ends of their pieces that the pieces `added` reach. */
+function partsJoined(p: BpPicked, added: readonly number[]): BpPicked {
+  const w = world.peek();
+  if (!p.parts?.length || !w) return p;
+  const rows = new Map(w.edges.map((e) => [e.id, e]));
+  const ends = new Set(added.flatMap((id) => { const e = rows.get(id); return e ? [e.a, e.b] : []; }));
+  const parts = p.parts.flatMap((x) => {
+    const e = rows.get(x.edge);
+    let q: PickPart | null = x;
+    if (q && e && ends.has(e.a)) q = toEnd(q, 0);
+    if (q && e && ends.has(e.b)) q = toEnd(q, 1);
+    return q ? [q] : [];
+  });
+  const out: BpPicked = { ...p, ...partsIn(parts, p.edges) };
+  if (!parts.length) delete out.parts;
+  return out;
 }
 
 /** `p` less the pieces in `out` (a Shift+click on a picked piece). */
 export function withoutPicked(p: BpPicked, out: BpPicked): BpPicked {
-  return trimNodes({ edges: p.edges.filter((v) => !out.edges.includes(v)), stations: p.stations.filter((v) => !out.stations.includes(v)), built: p.built, ...(p.nodes ? { nodes: p.nodes } : {}) });
+  const edges = p.edges.filter((v) => !out.edges.includes(v));
+  return trimNodes({ edges, stations: p.stations.filter((v) => !out.stations.includes(v)), built: p.built, ...(p.nodes ? { nodes: p.nodes } : {}), ...partsIn(p.parts, edges) });
 }
 
 type Adj = Map<number, TrackEdge[]>;
@@ -302,6 +400,9 @@ export const pickedState = computed(() => {
   // (T-4150 stage 2: with nothing picked, nothing of the world is read)
   if (!w || (!p.edges.length && !p.stations.length)) return { ...NOTHING_PICKED, built: !!w && !!p.built };
   const edges = new Map(w.edges.map((e) => [e.id, e]));
+  // T-4608: a piece picked between stations counts that part's length
+  const part = new Map(p.parts?.map((x) => [x.edge, x.s1 - x.s0]));
+  const lengthOf = (e: TrackEdge) => part.get(e.id) ?? e.lengthM;
   // T-3950: the doubles picked with a picked double of another slot of their bundle, held as 4 tracks
   const paired = pairedIn(w, p.edges), fours = paired.size;
   // T-3950: what the bar counts, by the shared pick: a piece alone is one place with its length; the pieces held as 4
@@ -311,10 +412,10 @@ export const pickedState = computed(() => {
   for (const id of p.edges) {
     const e = edges.get(id);
     if (!e) continue;
-    if (!paired.has(id)) { places++; placeM += e.lengthM; continue; }
+    if (!paired.has(id)) { places++; placeM += lengthOf(e); continue; }
     const slots = bySlot.get(e.bundle!) ?? bySlot.set(e.bundle!, new Map()).get(e.bundle!)!;
     const s = slots.get(e.slot ?? 0) ?? [0, 0];
-    slots.set(e.slot ?? 0, [s[0] + 1, s[1] + e.lengthM]);
+    slots.set(e.slot ?? 0, [s[0] + 1, s[1] + lengthOf(e)]);
   }
   for (const slots of bySlot.values()) {
     const [n, m] = [...slots.values()].reduce((a, b) => (b[1] > a[1] ? b : a));
@@ -328,7 +429,7 @@ export const pickedState = computed(() => {
     const e = edges.get(id);
     if (!e) continue;
     e.off ? off++ : on++;
-    lengthM += e.lengthM;
+    lengthM += lengthOf(e);
     const l = e.levelMin === e.levelMax ? e.levelMin : null;
     level = level === undefined || level === l ? l : null;
     if (canBeHsr(e)) e.hsr ? hsr++ : regular++;
@@ -389,10 +490,11 @@ export async function enableAll() {
  * change (a flat crossing would form, no corners to raise, a ramp with no room) are left as they
  * are and counted. */
 export async function levelPicked(level: Level) {
-  const p = bpPicked.peek();
+  const p = await pickNow();
   if (p.built || !p.edges.length) return;
   const row = heightRunLength();
-  const a = await edit({ op: "edgesLevel", edges: p.edges, level }, true);
+  const a = await edit({ op: "edgesLevel", ...partsOp(p.edges, p.parts), level }, true);
+  pickAfterCut(p, a.picked);
   const n = p.edges.length, skipped = a.skipped ?? 0, to = t("blueprintPick.levelTo", { level: levelLabel(level) });
   if (a.ok && skipped < n) noteHeight(row, n);
   // T-2474: the track tool lays new track the way the player just set this
@@ -407,9 +509,10 @@ export async function levelPicked(level: Level) {
  * stretches with their stations and lines; the pieces that cannot are left as they are, counted in the notice
  * as `levelPicked` does. */
 export async function kindPicked(kind: "regular" | "hsr" | "tram") {
-  const p = bpPicked.peek();
+  const p = await pickNow();
   if (p.built || !p.edges.length) return;
-  const a = await edit({ op: "edgesKind", edges: p.edges, kind: kind === "regular" ? 1 : kind === "hsr" ? 2 : 3 }, true);
+  const a = await edit({ op: "edgesKind", ...partsOp(p.edges, p.parts), kind: kind === "regular" ? 1 : kind === "hsr" ? 2 : 3 }, true);
+  pickAfterCut(p, a.picked);
   const n = p.edges.length, skipped = a.skipped ?? 0;
   if (!a.ok) {
     say(t("blueprintPick.cannotGo", { n, to: t(TO[kind]) }), true);
@@ -426,9 +529,10 @@ const TO = { regular: "blueprintPick.toRegular", hsr: "blueprintPick.toHsr", tra
 /** T-3296, T-3321: the picked blueprint track made single or double track, one undoable edit and free
  * (`TrackApi::set_edges_tracks`). Pieces that cannot stay and are counted, with why where the track model says. */
 export async function tracksPicked(tracks: 1 | 2) {
-  const p = bpPicked.peek();
+  const p = await pickNow();
   if (p.built || !p.edges.length) return;
-  const a = await edit({ op: "edgesTracks", edges: p.edges, tracks }, true);
+  const a = await edit({ op: "edgesTracks", ...partsOp(p.edges, p.parts), tracks }, true);
+  pickAfterCut(p, a.picked);
   const n = p.edges.length, skipped = a.skipped ?? 0, to = t(tracks === 1 ? "blueprintPick.toSingle" : "blueprintPick.toDouble");
   const why = describeIssues(a.issues);
   if (!a.ok) {
@@ -443,31 +547,35 @@ export async function tracksPicked(tracks: 1 | 2) {
 /** T-829: remove every picked piece in one edit: blueprint at once (one undo), constructed or
  * changing a line after a yes, as for one piece (game/remove.ts); `now` (Shift+click) skips the yes (T-4068). */
 export async function removePicked(now = false) {
-  const p = bpPicked.peek();
+  const p = await pickNow();
   if (!p.edges.length && !p.stations.length) return;
   const tracks = pickedTracks(p);
   if (tracks) return removeTracks(tracks, !!p.built, now);
-  return removePieces(p.edges, p.stations, !!p.built, now);
+  return removePieces(p.edges, p.stations, !!p.built, now, p.parts);
 }
 
 /** Remove these pieces and stations in one edit (the pick's Remove, and the Delete tool on more than one piece,
- * T-3956): blueprint at once, constructed or changing a line after a yes; `now` skips the yes (T-4068). */
-export async function removePieces(edges: number[], stations: number[], built: boolean, now = false) {
+ * T-3956): blueprint at once, constructed or changing a line after a yes; `now` skips the yes (T-4068). T-4627: of a
+ * piece in `parts`, only that part's track goes, and the piece leaves the pick. */
+export async function removePieces(edges: number[], stations: number[], built: boolean, now = false, parts?: PickPart[]) {
   const w = world.peek();
-  const lengthM = (w?.edges ?? []).reduce((m, e) => m + (edges.includes(e.id) ? e.lengthM : 0), 0);
+  const part = new Map(parts?.map((x) => [x.edge, x.s1 - x.s0]));
+  const lengthM = (w?.edges ?? []).reduce((m, e) => m + (edges.includes(e.id) ? part.get(e.id) ?? e.lengthM : 0), 0);
   const big = isBigDelete(lengthM);
   const what = tList([edges.length ? t("blueprintPick.trackOf", { length: (big ? bigDistance : distance)(lengthM), built }) : "", stations.length ? t("blueprintPick.stationsPicked", { n: stations.length, built }) : ""].filter(Boolean));
   const go = async () => {
     ask.value = null;
-    const a = await edit({ op: "removePieces", edges, stations });
+    const a = await edit({ op: "removePieces", ...partsOp(edges, parts), stations });
     // T-3746: the panel of a removed piece clicked while plain selecting closes with it
     const sel = selection.peek();
     if (a.ok && sel?.kind === "track" && edges.includes(sel.edge)) selection.value = null;
+    // (a piece a part was taken out of stays, as the track either side)
+    if (a.ok && parts?.length) bpPicked.value = withoutPicked(bpPicked.peek(), { edges: parts.map((x) => x.edge), stations: [] });
     if (a.ok) say(t("remove.done", { what }));
     else if (!a.issues.length) say(t("remove.failed"), true);
   };
   if (now) return void go();
-  const lines = await lineEffects(edges, stations);
+  const lines = await lineEffects(edges, stations, parts);
   if (!built && !lines.length && !big) return void go();
   ask.value = { ...removeQuestion(what, built, big), run: () => void go(), lines };
 }
@@ -501,13 +609,22 @@ effect(() => {
   if (!w || (!p.edges.length && !p.stations.length)) return;
   const edges = new Set(w.edges.filter((e) => e.built === !!p.built).map((e) => e.id));
   const stations = new Set(w.save.stations.filter((s) => s.built === !!p.built).map((s) => s.num));
-  const next = trimNodes({ edges: p.edges.filter((e) => edges.has(e)), stations: p.stations.filter((s) => stations.has(s)), built: p.built, ...(p.nodes ? { nodes: p.nodes } : {}) });
+  const kept = p.edges.filter((e) => edges.has(e));
+  const next = trimNodes({ edges: kept, stations: p.stations.filter((s) => stations.has(s)), built: p.built, ...(p.nodes ? { nodes: p.nodes } : {}), ...partsIn(p.parts, kept) });
   const sel = selection.peek();
   if (!next.edges.length && !next.stations.length && tool.peek() === "select" && sel?.kind === "track" && w.edges.some((e) => e.id === sel.edge)) {
     bpPicked.value = onlyOneKind({ edges: pickAt(sel.edge, null), stations: [] });
     return;
   }
   if (next.edges.length !== p.edges.length || next.stations.length !== p.stations.length || next.nodes?.length !== p.nodes?.length) bpPicked.value = next;
+  // T-4608: the network moved under the parts picked: read again where they were clicked
+  const now = bpPicked.peek();
+  if (now.parts?.length) whileReading(partsAgain(now.parts).then((parts) => {
+    if (!parts || bpPicked.peek() !== now || sameParts(parts, now.parts)) return;
+    const out: BpPicked = { ...now, ...partsIn(parts, now.edges) };
+    if (!parts.length) delete out.parts;
+    bpPicked.value = out;
+  }));
 });
 /** T-3746: the one piece of track the pick is, or null; T-3950: or one place's tracks, a piece from each slot of one
  * bundle (4 tracks picked whole), its first piece then. */

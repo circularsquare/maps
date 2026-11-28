@@ -1042,6 +1042,7 @@ impl TrackApi {
     /// the cut falls `PASSING_RUN_OUT` short of its platform. Parts next to each other are one stretch.
     pub(super) fn windows(&mut self, edges: &[u32], parts: &[u32], stations: &[u32], level: Option<i8>, tracks: Option<u8>) -> Windows {
         let mut out = Windows::default();
+        self.cuts = (vec![], vec![]);
         let part = |k: usize| parts.get(k).copied().unwrap_or(WHOLE);
         let mut whole: Vec<u32> = edges.iter().enumerate().filter(|&(k, _)| part(k) == WHOLE).map(|(_, &e)| e).collect();
         whole.sort_unstable();
@@ -1123,12 +1124,15 @@ impl TrackApi {
             bounds.extend(cuts.iter().map(|c| c.0));
             bounds.push(len);
             let mut ids = vec![e; bounds.len() - 1];
+            let mut ends = vec![self.w.net.edge_a[e as usize]; bounds.len()];
+            ends[bounds.len() - 1] = self.w.net.edge_b[e as usize];
             for (i, &(s, joint)) in cuts.iter().enumerate().rev() {
                 let (node, new_edge) = (self.w.net.alloc_node(), self.w.net.alloc_edge());
                 out.fresh.0.push(node);
                 out.fresh.1.push(new_edge);
                 out.splits.push(Op::Split { edge: e, s, node, new_edge });
                 ids[i + 1] = new_edge;
+                ends[i + 1] = node;
                 if joint {
                     out.joints.push(node);
                 }
@@ -1138,10 +1142,12 @@ impl TrackApi {
                 if stretches.iter().any(|x| m > x.0 && m < x.1) {
                     out.picked.push(ids[i]);
                 }
+                self.cuts.0.extend([ids[i] as f64, e as f64, b[0], b[1], ends[i] as f64, ends[i + 1] as f64]);
             }
         }
         out.picked.sort_unstable();
         out.joints.sort_unstable();
+        self.cuts.1 = out.picked.clone();
         out
     }
 
@@ -1452,6 +1458,28 @@ impl TrackApi {
         }
         let s = net.project(edge, x, y).0;
         net.anchors_by_record(edge).iter().filter(|a| a.1 < s).count() as u32
+    }
+
+    /// T-4608: piece `edge`'s length, then the middles of the anchors on it in chainage order, m from its end a
+    /// (`anchors_by_record`): part k runs between the k-th and the next (`part_at`). Empty where `edge` is not live.
+    pub fn part_marks(&self, edge: u32) -> Vec<f64> {
+        let net = &self.w.net;
+        if !net.edge_ok(edge) {
+            return vec![];
+        }
+        std::iter::once(net.edge_len[edge as usize]).chain(net.anchors_by_record(edge).into_iter().map(|a| a.1)).collect()
+    }
+
+    /// T-4608: the stretches the cuts of the last pick (`windows`: the last edit or quote of picked parts) made of
+    /// their pieces, six numbers each: its id after the cuts, the piece, its chainage from and to (m from the piece's
+    /// end a), and the nodes at those two ends. A quote's ids with parts are these.
+    pub fn last_cuts(&self) -> Vec<f64> {
+        self.cuts.0.clone()
+    }
+
+    /// T-4608: the pieces the last pick (`windows`) came to after its cuts: after an edit of parts, what it changed.
+    pub fn last_cut_pick(&self) -> Vec<u32> {
+        self.cuts.1.clone()
     }
 
     /// T-4518: `rebuild_quote` with parts of pieces picked between stations (`parts[k]` the part of `edges[k]`,

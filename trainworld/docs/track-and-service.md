@@ -1996,6 +1996,13 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   under 10 m left between kept platforms is refused. A station on a picked piece changes with it, charged as a station
   at a picked piece's end is, and a ramp beyond keeps off the platforms of stations on that track. One way needs no
   part: a way set on single track spreads to the nearest branch points past stations, as before (`track_trace`).
+  In the app (T-4608, game/pickParts.ts) a click on track with stations on it picks the part under the pointer (each
+  piece of 4 tracks there its own) and outlines that part alone; a second click on it narrows the pick to one track of
+  the whole piece. Shift+click on another part of a picked piece adds the parts between, on the part picked takes the
+  piece out, and a way to other track runs the part on to that end of its piece. Level, track type, single or double,
+  rebuild and Remove change only the parts (Remove: T-4627, the stations at a part's ends keeping their platforms); after
+  such an edit the pick is the pieces it came to, whole. Every other action on the pick (switch off, Construct, a speed
+  limit, one way, Add a track, a drag) takes whole pieces.
   An unused blueprint extension leaves a constructed line's endpoint stopping position, run
   time and capacity unchanged. Planned lines preview the full planned station geometry (T-108).
   **Disabled blueprint** (T-333): a blueprint edge or station can be switched off (`off` on
