@@ -303,9 +303,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: You, 11-28: "do we have a general like 'rebuild queue' that we can draw from if we have lots of free compute? lets build that. i think we probably have lots of stuff that could potentiall go into it." Today rebuilds wait as {after:next world rebuild} tags on about 10 tasks and in T-3245.
   - Goal: One queue of ready rebuild jobs that runs the top one whenever the core ledger has room, yields to claims, and shows on the board.
 - T-4656 [P1] {L:census-totals} GHSL-only countries checked against census before new countries
-  - Context: T-4647 found GHSL putting Tashkent's people in its outer districts (Sergeli 5x its real density). You, 11-28: "we should def check other places where we use GHSL. this comes before adding new countries." Worth a check first: Thailand, Kyrgyzstan, Vietnam.
-  - Goal: Every shipped country on GHSL alone screened; those off by 2x or more in a city get a census hook and a queued rebuild.
-  - Other: notes/T-4647.md (ghsl_steps.py screen)
+  - Context: Stage 1 (11-28): every GHSL-only row screened; Bangkok, Vietnam, Karachi, Dhaka, Delhi and most of Europe fine; Iraq hooked (Baghdad's Tarmiyah 8.4x its census), rebuild of its 38 rows queued after Uzbekistan's. Stage 2 runs: Manila, Johannesburg, Casablanca, Doha, Hong Kong, Kolkata, Bengaluru and others. You, 11-28: "this comes before adding new countries."
+  - Goal: Every flagged city compared to a published figure; those off by 2x or more hooked and their rebuilds queued.
+  - Other: notes/T-4656.md
 - T-4659 [P2] {L:airports} Istanbul and other big cities rebuilt with airport staff
   - Context: You, 11-28: "people complained specifically about istanbul so might be nice to get that in too, as well as other major cities". T-4657's staff rule applies only on a row rebuild; no command yet resets a shipped row.
   - Goal: A command to rebuild shipped rows, and queued night jobs for Istanbul, Beijing, Guangzhou, Madrid and Barcelona.
@@ -632,8 +632,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The starts rebuilt with stations as records, keeping today's stations.
   - Goal: Every start loads settled; rides within 2% of today's.
   - Other: Then T-3958 ships them. Files: realsave.rs, realshared.py. 1-2 h. stage 4f
-- T-3966 [P2] {L:track-rework} Drawn network rebuilt per bundle (taking, 2026-11-28, agent speed3966)
-  - Context: 11-28: a station on built track redraws no other piece or line (a false way back fixed): NYC 15-19 ms. The 2,647-station save is still 70-86 ms: rows compared field by field after the sim re-times a piece, and about eight whole-network passes each build.
+- T-3966 [P2] {L:track-rework} Drawn network rebuilt per bundle
+  - Context: 11-28: a station on built track redraws no other line, and re-timed lines, one-way chevrons and repeat marks reuse the last build (NYC station 147 to 115 ms). Left: time the 2,647-station save (was 70-86 ms) and trim the remaining whole-network passes if still over.
   - Goal: A station on built track no slower than master's for the same click, on real NYC and the 2,647-station save; ?patch=check clean.
   - Other: Closes T-2767 and T-2701. notes/T-3966.md
 - T-4519 [P2] {L:track-rework} {after:T-3967} Crash round before release 1
