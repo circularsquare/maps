@@ -126,7 +126,8 @@ import { lineFareMul, ownLineFare, type FareArea, type Fares } from "../game/far
 import { takesMarketless } from "../game/fareInEffect";
 import { localStep } from "./demandSteps";
 import { awaitFirstState, onFirstState, saveSlotsState } from "./clockClient";
-import { readDemandAhead, readDemandCache, writeDemandCache } from "./saveFile";
+import { readDemandAhead, readDemandCache, readDemandNet, writeDemandCache } from "./saveFile";
+import { netDigest, netDiff, type NetDigest } from "./netDigest";
 import { DEMAND_KEY, CACHE_FORMAT, CACHE_VERSION, MARKET, cacheAvailable, canonical, fromStored, noStandIn, sameKey, sha256, storedSize, toStored, type CacheKey, type StoredDemand } from "./demandCache";
 import { patientFetch } from "./patientFetch";
 import { binGzOf, isGzip, unpackBin } from "./packZip";
@@ -1224,7 +1225,7 @@ class DemandClient {
   private cachedLocal = false;
   private cacheSeq = 0;
   /** what the last read and write did (window.twDemand.client.cacheLog with ?debug=1) */
-  cacheLog: { at: number; ahead?: boolean; hash?: string; readMs?: number; miss?: string; standIn?: string; shownAt?: number; skip?: string; wrote?: { at: number; ms: number; bytes: number; ok: boolean; ahead?: boolean } } | null = null;
+  cacheLog: { at: number; ahead?: boolean; hash?: string; readMs?: number; miss?: string; missWhy?: Record<string, unknown>; standIn?: string; shownAt?: number; skip?: string; wrote?: { at: number; ms: number; bytes: number; ok: boolean; ahead?: boolean } } | null = null;
   /** every read's `cacheLog`, oldest first */
   cacheLogs: NonNullable<DemandClient["cacheLog"]>[] = [];
 
@@ -3174,7 +3175,11 @@ class DemandClient {
       const hash = (log.hash = await sha256(canon.text));
       const stored = ahead ?? await readDemandCache<StoredDemand>(hash, saveSlotsState.peek().active);
       log.readMs = performance.now() - log.at;
-      if (!stored) return void (log.miss = "none");
+      if (!stored) {
+        log.miss = "none";
+        if (!ahead) void this.whyMissed(log, svc);
+        return;
+      }
       // the zones it covered must be the ones this solve will cover
       await loadFootprints(this.nearOf(svc).near);
       const need = this.solveNeed(svc);
@@ -3214,6 +3219,16 @@ class DemandClient {
     } finally {
       if (log.miss) this.expectCache(log, false);
     }
+  }
+
+  /** T-4585: a load found no kept result for its network: what the network of the slot's kept result was, and what
+   * differs (the diagnostics' dm-cache) */
+  private async whyMissed(log: NonNullable<DemandClient["cacheLog"]>, svc: Service) {
+    try {
+      const kept = await readDemandNet<NetDigest>(saveSlotsState.peek().active);
+      if (!kept) return void (log.missWhy = { kept: null });
+      log.missWhy = { kept: new Date(kept.at).toISOString(), diff: netDiff(kept.net, netDigest(svc)) ?? "none in the digests" };
+    } catch { /* diagnostics only */ }
   }
 
   /** Show a cached result as a final one under CACHE_VERSION; the solve of the same network carries
@@ -3287,7 +3302,8 @@ class DemandClient {
     // T-2136: with the zone in view's and the built zones' corridor rows, which no worker has at the next load until it holds the market
     const bookKey = days[0].intercity?.corridors.book.key;
     const rows = bookKey ? heldRows(bookKey, cityById(activeCity.peek())?.place ?? -1, CACHED_ROWS) : [];
-    const ok = await this.writeStored(slots.active, hash, { ...key, at: Date.now(), round: s.published, days: stored, ...(modes ? { modes } : {}), ...(ahead ? { ahead } : {}), ...(rows.length ? { rows } : {}), ...(local ? { local: true as const } : {}) } satisfies StoredDemand);
+    const net = netDigest(s.svc); // (T-4585)
+    const ok = await this.writeStored(slots.active, hash, { ...key, at: Date.now(), round: s.published, days: stored, ...(modes ? { modes } : {}), ...(ahead ? { ahead } : {}), ...(rows.length ? { rows } : {}), ...(local ? { local: true as const } : {}), net } satisfies StoredDemand);
     this.cachedHash = hash;
     this.cachedLocal = local;
     this.cachedAhead = ahead?.save ?? null;

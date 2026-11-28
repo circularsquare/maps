@@ -831,9 +831,10 @@ impl TrackWorld {
     }
 
     /// The bus lines timed again after street speeds were added (T-1577); nothing else is touched. With `area`, the
-    /// new speeds' lon/lat box (T-4155), only the lines whose route meets it, and every BRT line with one of them (their
-    /// lanes are worked out together): a grid only speaks where no earlier one does, and a bus samples the streets
-    /// along its route's points. None when no line meets it. Returns how many lines were timed again.
+    /// lon/lat box of the grid just added (the last one, T-4155), only the lines whose route meets it and whose pace it
+    /// moves (T-4585), and every BRT line with one of them (their lanes are worked out together): a grid only speaks where
+    /// no earlier one does, and a bus samples the streets along its route's points. None when no line's pace moves.
+    /// Returns how many lines were timed again.
     pub fn rework_buses(&mut self, area: Option<[f64; 4]>) -> usize {
         let mut buses = self.net.bus_lines();
         if let Some([w, s, e, n]) = area {
@@ -850,8 +851,23 @@ impl TrackWorld {
                     b[0] - SLACK <= e && b[2] + SLACK >= w && b[1] - SLACK <= n && b[3] + SLACK >= s
                 })
             };
-            let brt = |l: u32| self.net.line_bus[l as usize].as_ref().is_some_and(|r| r.brt_any());
             let mut hit: Vec<u32> = buses.iter().copied().filter(|&l| meets(l)).collect();
+            // T-4585: a load puts in the speeds of every zone near its buses first, so a zone's speeds landing later (a
+            // view's) mostly move no bus; timing the lines again then only settles the network again, and a settle is
+            // path dependent (T-4239): on a big save it moved lines, so the network changed with no edit
+            let paces = |net: &Network, ls: &[u32]| -> Vec<super::bus::Pace> {
+                ls.iter().map(|&l| net.line_bus[l as usize].as_ref().map_or_else(Default::default, |r| super::bus::route_pace(net, &r.points, &r.kinds))).collect()
+            };
+            let now = paces(&self.net, &hit);
+            let new = self.net.streets.grids.pop();
+            let was = paces(&self.net, &hit);
+            self.net.streets.grids.extend(new);
+            let mut k = 0;
+            hit.retain(|_| {
+                k += 1;
+                now[k - 1] != was[k - 1]
+            });
+            let brt = |l: u32| self.net.line_bus[l as usize].as_ref().is_some_and(|r| r.brt_any());
             if hit.iter().any(|&l| brt(l)) {
                 hit.extend(buses.iter().copied().filter(|&l| brt(l)));
                 hit.sort_unstable();

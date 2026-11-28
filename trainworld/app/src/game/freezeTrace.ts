@@ -22,6 +22,12 @@ export function trace(event: string, detail: unknown = null) {
   try { recorder?.postMessage({ event, detail }); } catch { /* diagnostics must not affect play */ }
 }
 
+/** T-4585: what sent the clock's newest network snapshot (protocol `why`), for workers/demandTrace.ts' dm-network */
+export let snapshotWhy: string | undefined;
+export function noteSnapshotWhy(why: string | undefined) {
+  snapshotWhy = why;
+}
+
 export function editTrace(op: EditOp) {
   const out: Record<string, unknown> = { op: op.op };
   for (const [key, value] of Object.entries(op)) {

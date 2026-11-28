@@ -800,10 +800,19 @@ function nodeArray(cx: Complexes): Uint32Array {
   return of;
 }
 
-export function scheduleSnapshot() {
+/** T-4585: what asked for the snapshot on its way, for the diagnostics (`why`) */
+const snapWhy = new Set<string>();
+export function scheduleSnapshot(why = "edit") {
   clearTimeout(snapTimer);
   if (midLoad) return;
-  snapTimer = setTimeout(() => { if (!midLoad) lapped("demand's snapshot", () => send({ kind: "snapshot", snapshot: buildSnapshot() })); }, SNAPSHOT_DEBOUNCE_MS) as unknown as number;
+  snapWhy.add(why);
+  snapTimer = setTimeout(() => { if (!midLoad) lapped("demand's snapshot", () => send({ kind: "snapshot", snapshot: buildSnapshot(), why: takeSnapWhy() })); }, SNAPSHOT_DEBOUNCE_MS) as unknown as number;
+}
+/** what asked for the snapshot since the last one went, and none from then on */
+export function takeSnapWhy(): string {
+  const why = [...snapWhy].join(", ");
+  snapWhy.clear();
+  return why;
 }
 export function putPreviewAt(v: typeof previewAt) { previewAt = v; }
 export function putXferSet(v: typeof xferSet) { xferSet = v; }

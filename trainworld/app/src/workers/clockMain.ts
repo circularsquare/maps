@@ -13,7 +13,7 @@ import { PlatformLines } from "./platformLines";
 import type { ClockEdge, ClockLine, ClockNode, ClockState } from "./protocol";
 import { publishSlots, saves } from "./slots";
 import { META_PER_LINE, profileOf } from "../map/profiles";
-import { buildSnapshot, busRow, complexInputs, complexOfNodes, forgetKeeps, groundK, loadsLater, namedKeeps, putXferSet, sendTrips, shownBuildings, snapTimer } from "./clockDemand";
+import { buildSnapshot, busRow, complexInputs, complexOfNodes, forgetKeeps, groundK, loadsLater, namedKeeps, putXferSet, sendTrips, shownBuildings, snapTimer, takeSnapWhy } from "./clockDemand";
 import { pinFareRef } from "./clockFares";
 import { moneyState } from "./clockMoney";
 import { keep } from "./clockPanic";
@@ -679,7 +679,8 @@ export function restart(t: number, from: "autosave" | "file" | "new", reason?: "
   convertedOnLoad = false;
   sendState();
   clearTimeout(snapTimer);
-  send({ kind: "snapshot", snapshot: buildSnapshot() });
+  takeSnapWhy();
+  send({ kind: "snapshot", snapshot: buildSnapshot(), why: "load" });
 }
 
 /** the last build's pieces of the renderer's buffers (T-496) */

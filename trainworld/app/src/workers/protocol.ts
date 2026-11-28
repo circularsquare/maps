@@ -1135,7 +1135,8 @@ export type FromClock =
    * `trips` (`TrackApi.boarding_hour_kept`, game/boarding.ts reads it; T-164), the ms it took, the
    * lines worked out again since the last, and the ms spent stepping through them (all, longest) */
   | { kind: "trips"; version: number; epoch: number; trips: Float32Array; ends?: Float32Array; nexts?: Float32Array; bays?: Float32Array; board?: Float32Array; boardMs?: number; redone?: number; prepMs?: number; prepMax?: number; timing?: Record<string, number> }
-  | { kind: "snapshot"; snapshot: NetworkSnapshot }
+  /** `why` (T-4585): what sent it, for the diagnostics ("load", "edit <op>", "streets <zones>", ...) */
+  | { kind: "snapshot"; snapshot: NetworkSnapshot; why?: string }
   /** T-2159: the network diagram's graph, after a network state while the diagram is shown */
   /** one graph per region of the network (T-3448), each in a frame of its own */
   /** T-3409: `cut`: the graphs are of the chosen cities alone; `whole`: the whole network's, when asked for */

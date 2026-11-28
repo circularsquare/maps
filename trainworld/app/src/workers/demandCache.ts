@@ -19,6 +19,7 @@ import type { CorridorBook, CorridorRows, DayDemand, DemandView, IntercityDemand
 import type { DemandDay } from "../game/days";
 import type { PurposeKey } from "../game/purposes";
 import type { ModeSplit } from "../game/types";
+import type { NetDigest } from "./netDigest";
 import type { NetworkSnapshot } from "./protocol";
 
 declare const __TW_BUILD__: string | undefined;
@@ -67,7 +68,9 @@ export interface StoredDemand extends CacheKey { at: number; round: number; days
    * and the built zones'), so a cached result shows them before any worker holds the market */
   rows?: { place: number; rows: CorridorRows }[];
   /** T-2188: the figures are a city edit's local results, not a whole solve's: a load schedules the quiet refresh */
-  local?: true }
+  local?: true;
+  /** T-4585: the network's digest (netDigest.ts), kept beside the result too (saveFile.ts `readDemandNet`) for the diagnostics */
+  net?: NetDigest }
 /** T-1539: the network a load of a save works out, when this result is that network's: `save` the
  * clock worker's key of the save's network inputs (`saveNetKey`), `snapshot` the network it sent */
 export interface CacheAhead { save: string; snapshot: NetworkSnapshot }

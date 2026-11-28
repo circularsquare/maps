@@ -4,7 +4,7 @@
 // with `onNetworkSnapshot` (the demand pool, T-026).
 
 import { t, tDate, type MessageKey } from "../i18n";
-import { attachClockTrace, editTrace, trace, tracing } from "../game/freezeTrace";
+import { attachClockTrace, editTrace, noteSnapshotWhy, trace, tracing } from "../game/freezeTrace";
 import { batch, effect, signal } from "@preact/signals";
 import type { DiagramGraph } from "../diagram/graph";
 import { clock } from "../game/clock";
@@ -2179,6 +2179,7 @@ export class ClockClient {
       }
       case "snapshot":
         networkSnapshot.value = msg.snapshot;
+        noteSnapshotWhy(msg.why);
         for (const f of snapshotListeners) f(msg.snapshot);
         break;
     }

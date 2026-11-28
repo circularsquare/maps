@@ -4,8 +4,9 @@
 // a change of the "calculating trips" state, a demand cache read or write). Times are epoch ms, the clock every recorder entry uses. The pool's
 // code carries two one-line calls (startDemand, workerDied); nothing here changes what it does.
 import { demandHeld, demandScope, demandStep, demandUpdating, demandView, editHeld, editsSettling } from "../game/demand";
-import { setDemandSnapshot, trace } from "../game/freezeTrace";
+import { setDemandSnapshot, snapshotWhy, trace } from "../game/freezeTrace";
 import { loadProgress, zoneLoads, zoneSteps } from "../game/loading";
+import { netDigest, netDiff, type NetDigest } from "./netDigest";
 
 const epoch = (ms: number | undefined) => (ms === undefined ? undefined : Math.round(performance.timeOrigin + ms));
 const MARKET = "market:";
@@ -99,10 +100,12 @@ export function startDemandTrace(client: any) {
     // T-4585: each demand cache read once settled (why it missed, or when it showed) and each write (or why none was made)
     for (const c of [...(client.cacheLogs ?? []), client.cacheLog].filter(Boolean)) {
       if (!c.miss && c.shownAt === undefined && !c.skip && !c.wrote) continue;
-      const k = JSON.stringify([c.miss, c.standIn, c.shownAt, c.skip, c.wrote?.at]);
-      if (cacheSeen.get(c) === k) continue;
+      const k = JSON.stringify([c.miss, c.missWhy, c.standIn, c.shownAt, c.skip, c.wrote?.at]);
+      const seen = cacheSeen.get(c);
+      if (seen === k) continue;
       cacheSeen.set(c, k);
-      trace("dm-cache", { t: epoch(c.at), ahead: c.ahead ? 1 : undefined, readMs: c.readMs === undefined ? undefined : Math.round(c.readMs), miss: c.miss, standIn: c.standIn, shown: epoch(c.shownAt), skip: c.skip,
+      // (a read's own time; what a read's log gains later, its write or why none was made, when it is seen)
+      trace("dm-cache", { t: epoch(seen === undefined ? c.at : now), ahead: c.ahead ? 1 : undefined, readMs: c.readMs === undefined ? undefined : Math.round(c.readMs), miss: c.miss, missWhy: c.missWhy, standIn: c.standIn, shown: epoch(c.shownAt), skip: c.skip,
         wrote: c.wrote && { t: epoch(c.wrote.at), ok: c.wrote.ok, MB: Math.round(c.wrote.bytes / 104857.6) / 10, ahead: c.wrote.ahead ? 1 : undefined } });
     }
     const view = demandView.peek();
@@ -121,12 +124,23 @@ export function startDemandTrace(client: any) {
     const sh = JSON.stringify(shown);
     if (sh !== tag) { tag = sh; trace("dm-tag", { t: epoch(now), ...shown }); }
   };
-  // every network the clock sends, and whether it changed anything demand reads (a train count does not: no pass follows)
+  // every network the clock sends, whether it changed anything demand reads (a train count does not: no pass follows),
+  // and (T-4585) what sent it and what changed in it since the last network that changed (none after a game's load)
+  let lastNet: NetDigest | null = null;
   const submit = client.submitNetwork?.bind(client);
   if (submit) client.submitNetwork = (snap: unknown) => {
-    const key = client.lastKey, at = epoch(performance.now());
+    const key = client.lastKey, at = epoch(performance.now()), why = snapshotWhy;
     const out = submit(snap);
-    trace("dm-network", { t: at, changed: client.lastKey !== key });
+    const changed = client.lastKey !== key;
+    let diff: Record<string, unknown> | null = null;
+    if (changed) {
+      try {
+        const d = netDigest(client.latest());
+        if (lastNet && why !== "load" && why !== "start") diff = netDiff(lastNet, d);
+        lastNet = d;
+      } catch { /* diagnostics must not affect play */ }
+    }
+    trace("dm-network", { t: at, changed, why, ...(diff ? { diff } : {}) });
     return out;
   };
   setInterval(() => { try { sample(); } catch { /* diagnostics must not affect play */ } }, 250);

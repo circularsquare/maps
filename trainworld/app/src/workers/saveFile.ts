@@ -1162,9 +1162,11 @@ export async function readDemandCache<T>(hash: string, slot: string): Promise<T 
 }
 
 /** Store a slot's demand result for a network hash, removing the slot's older one; and, T-1539, the
- * slot's pointer to it from the save inputs whose load works out that network (`ahead.save`), if any. */
+ * slot's pointer to it from the save inputs whose load works out that network (`ahead.save`), if any; and, T-4585, the
+ * digest of that network (`net`) on its own, small, for a load that misses to say what differed. */
 export async function writeDemandCache(slot: string, hash: string, v: unknown): Promise<boolean> {
   const save = (v as { ahead?: { save?: string } } | null)?.ahead?.save;
+  const { net, at } = (v ?? {}) as { net?: unknown; at?: number };
   try {
     const s = await store("readwrite");
     const done = committed(s.transaction);
@@ -1173,10 +1175,32 @@ export async function writeDemandCache(slot: string, hash: string, v: unknown): 
     await req(s.put(v, key));
     if (save) await req(s.put({ save, hash }, AHEAD_PREFIX + slot));
     else s.delete(AHEAD_PREFIX + slot);
+    if (net) await req(s.put({ hash, at, net }, `${DEMAND_PREFIX}${slot}:${NET_KEY}`));
     await done;
     return true;
   } catch {
     return false;
+  }
+}
+
+/** T-4585: the slot's kept result's network digest, beside it (`demand:<slot>:net`, so it goes with the slot's result) */
+const NET_KEY = "net";
+
+/** T-4585: what the network of slot `slot`'s kept demand result was (its hash, when it was written, its digest), or the
+ * newest of any slot's with no slot named; null if none was kept with one */
+export async function readDemandNet<T>(slot: string | null | undefined): Promise<{ hash: string; at: number; net: T } | null> {
+  try {
+    const s = await store("readonly");
+    if (slot) return ((await req(s.get(`${DEMAND_PREFIX}${slot}:${NET_KEY}`))) as { hash: string; at: number; net: T } | undefined) ?? null;
+    let best: { hash: string; at: number; net: T } | null = null;
+    for (const k of await req(s.getAllKeys())) {
+      if (typeof k !== "string" || !k.startsWith(DEMAND_PREFIX) || !k.endsWith(":" + NET_KEY)) continue;
+      const v = (await req(s.get(k))) as { hash: string; at: number; net: T } | undefined;
+      if (v && (!best || v.at > best.at)) best = v;
+    }
+    return best;
+  } catch {
+    return null;
   }
 }
 

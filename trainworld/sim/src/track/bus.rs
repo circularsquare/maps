@@ -785,6 +785,17 @@ pub fn town_m(net: &Network, pts: &[[f64; 2]], kinds: &[u8]) -> f64 {
     Pace::along(net, pts, &poly.road, kinds, len).town_m(len)
 }
 
+/// T-4585: the pace a route's service reads the streets through: its timing, `town_m` and the BRT lanes all sample the
+/// streets along its road metres this way, so the same pace with other street speeds installed gives the same service.
+pub fn route_pace(net: &Network, pts: &[[f64; 2]], kinds: &[u8]) -> Pace {
+    if pts.len() < 2 {
+        return Pace::default();
+    }
+    let poly = Poly::new(net, pts, kinds);
+    let len = poly.road_len();
+    Pace::along(net, pts, &poly.road, kinds, len)
+}
+
 /// What a route's road is like along it: per `step` road metres the car's local street speed there,
 /// km/h, and whether it is a trunk road. Empty: open country and no trunk all the way.
 #[derive(Clone, Debug, Default, PartialEq)]
