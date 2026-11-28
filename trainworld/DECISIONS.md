@@ -1,8 +1,18 @@
 # Decisions
 
-Choices someone might revisit, by area, newest first in each: a rule, a number Anita picked, a trade-off, the lie an
-approximation tells, something tried and ruled out. Not records that a rule was followed, how a feature works (the docs
-hold that) or bookkeeping. An entry is the date, one or two sentences under 50 words (the choice and what it replaced),
+Why the game and the project are the way they are, by area, newest first in each.
+
+**What gets an entry**: a choice that both lasts (it holds until someone chooses otherwise, not until a task finishes or
+a merge lands) and could be undone in good faith (a later agent reading the code and the spec could reasonably do the
+opposite, or ask Anita again). A rule, a number she picked, a trade-off, the lie an approximation tells, something tried
+and ruled out. Not: temporary holds and priorities (a task's {after:} tag, the handoff), how a feature works, a rule
+followed, bookkeeping.
+
+**Where each part goes**: the rule itself in the spec or docs (CLAUDE.md for how agents work); its reason, and what was
+ruled out, only here; the working-out (measurements, options compared) in notes/, linked from the entry. A reason found
+elsewhere (a task's Context, notes, a code comment, the handoff) moves here when you come across it, leaving a pointer.
+
+An entry is the date, one or two sentences under 50 words (the choice and what it replaced),
 the task id, and a notes link when the notes hold the reasoning. A new choice goes at the top of its area; a later
 choice on the same thing replaces the old entry. Cut from 2,426 entries on 2026-11-23 (T-4120, notes/T-4120.md); the
 entries before the cut are in git history and in
@@ -296,7 +306,6 @@ artifacts/trainworld/T-4120/.
 - 2026-11-28 (T-3160): The commutes' station pairs, read only by the station and place views, are kept as 16-bit half floats under one power-of-two scale: Tokyo's real-network start solves in 20 MB less (40 to 20). Lie: each pair within 1 part in 2,048; rail figures untouched. notes/T-3160.md
 - 2026-11-28 (T-1447): A copied selection waits in this browser and is pasted at the target game's next load, in the tab that saves it; the copying page never writes the target's slot, since only a loaded game has its network, water masks and undo. notes/T-1447.md
 - 2026-11-27 (T-4449): Retime plans a run's holds once and lays held hops from their start, offset by when the train takes them. Lie: last-bit differences in timetables (Asia: 12 of 5,253 rows move up to 0.024 s); NYC to the bit. notes/T-4449.md
-- 2026-11-28 (Anita): Edit-speed tasks on track edits or redrawing lines wait for track rework's release 1 merge (T-4521), since its later stages replace those paths. Demand-side edit speed may go on.
 - 2026-11-27 (Anita, T-4267): Edit-speed work stops at 50 ms an action ("pause any edit speed work for actions that already take under 50ms"): a stage whose only target is an action already under 50 ms on her Asia save, as felt in the page, waits at P4. notes/T-4267.md
 - 2026-11-27 (T-4501): During a game load the focus pool moves from the zone in view, once it has shown it a round, to a city selected in the city view that has no figures yet. Lie: the zone in view's later rounds come from the main pool, later. notes/T-4501.md
 - 2026-11-27 (T-4396): A load on one worker that runs out of memory retries once on its own, with intercity trips off, else in less detail, by changing the real Settings toggles so the player can turn them back. notes/T-4396.md

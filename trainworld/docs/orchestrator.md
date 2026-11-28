@@ -36,7 +36,7 @@ The rules broken most (maps-e0 broke them on 11-27 and filled 500k in under two 
 - **When a call is hers, ask and wait**: trainworld/CLAUDE.md "What waits for her word", plus a restore's `--yes` and
   any reply to a player. A pull request is never closed without a comment (11-25): the reason, thankful rather than
   apologetic, normal capitalization; closing waits for her OK on it.
-- **Her direction calls** go in DECISIONS.md when she makes them, not only in the handoff.
+- **Her lasting calls** go in DECISIONS.md when she makes them (what qualifies: its top); temporary holds go on the tasks.
 - **Biggest cost first**, fixed now, not left to later work (11-23).
 
 ## Running agents

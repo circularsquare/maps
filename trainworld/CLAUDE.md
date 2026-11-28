@@ -90,10 +90,8 @@ new standing process.
 - **Comments** only for a why the code doesn't show (a non-obvious choice, a unit, an invariant); never what the code
   does, never history.
 - **ARCHIVE.md is grepped, never read whole** (`ARCHIVE-to-2026-10-19.md` too). An entry: id, title, date, outcome, notes link.
-- **DECISIONS.md** holds choices someone might revisit: a rule, a number she picked, a trade-off, the lie an
-  approximation tells, something tried and ruled out; not a rule followed, how a feature works, or bookkeeping.
-  An entry is date, one or two sentences under 50 words, task id, at the top of its area's section; a later choice on
-  the same thing replaces the old entry.
+- **DECISIONS.md** holds the reasons for lasting choices; what qualifies, and where the rule and its working-out go
+  instead, is at its top.
 - **Tasks**: written to her and very short; leave out what you're unsure of. Examples: notes/T-3394.md.
   - Head line `- T-012 [P2] {L:slug} Title`: a 2-10 word title, no full stop or colon; `{L:<slug>}` from `LINES.md`
     right after the priority, plus `{waits:Anita}` or `{after:<task id or phrase>}` when it waits.
