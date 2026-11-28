@@ -1,5 +1,5 @@
 // T-757, T-2657: a demand worker failed after startup (out of memory on a very big network, or an error):
-// the game is paused once (game/loading.ts) and this notice sits at the top centre of the map with a Reload
+// the game is paused once (game/loading.ts) and this notice sits at the top centre of the map with a Save and reload
 // button; the technical error is the small line under it. The figures shown stay.
 
 import { t } from "../i18n";
@@ -22,7 +22,7 @@ export function DemandStopped({ save }: { save: () => Promise<void> }) {
   return <div class="demand-stopped-note" role="alert">
     <div class="dsn-row">
       <span>{why === "graphics" ? t("demandStopped.graphics") : why === "updated" ? t("demandStopped.updated") : t("demandStopped.note", { memory: why === "memory" })}</span>
-      <button class="btn" onClick={reload}>{t(why === "updated" ? "demandStopped.saveReload" : "demandStopped.reload")}</button>
+      <button class="btn" onClick={reload}>{t("demandStopped.saveReload")}</button>
       {why === "memory" && !marketOff() && <button class="btn" onClick={() => playWithoutIntercity()}>{t("loadingScreen.playWithoutIntercity")}</button>}
     </div>
     {why === "error" && error && <div class="dsn-detail muted" data-tip={error}>{error}</div>}
