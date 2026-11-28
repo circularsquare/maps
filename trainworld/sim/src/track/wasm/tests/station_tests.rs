@@ -156,7 +156,8 @@ fn removing_a_station_joins_the_pieces_either_side() {
     let (w, east) = (end(&b, 0.0), end(&b, 3000.0));
     assert_eq!(b.add_station(1, w, 0.0, 0.0, 200, "West".into()), 0);
     assert_eq!(b.add_station(1, east, 0.0, 0.0, 200, "East".into()), 0);
-    assert_eq!(b.add_station(2, live_edges(&b)[0], 1500.0, 0.0, 200, "Middle".into()), 0, "{}", b.issues());
+    // (a station splitting the piece, as stations were placed before T-4037)
+    assert_eq!(b.add_station(4, live_edges(&b)[0], 1500.0, 0.0, 200, "Middle".into()), 0, "{}", b.issues());
     let mid = end(&b, 1500.0);
     let id = b.new_line_id();
     assert_eq!(b.set_line_with_trains(id, &[w, mid, east], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", b.issues());

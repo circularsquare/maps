@@ -101,7 +101,8 @@ fn a_stop_added_at_an_end_moves_no_train() {
     let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 12000.0, 0.0, 0.0];
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
     let node = |t: &TrackApi, x: f64| t.nodes_info().chunks(10).find(|c| (c[1] - x).abs() < 1e-6).unwrap()[0] as u32;
-    assert_eq!(a.add_station(2, 0, 6000.0, 0.0, 200, "S".into()), 0, "{}", a.issues());
+    // (a station splitting the track, as placed before T-4037: on an anchor this still fails, T-4628)
+    assert_eq!(a.add_station(4, 0, 6000.0, 0.0, 200, "S".into()), 0, "{}", a.issues());
     for x in [0.0, 12000.0] {
         let n = node(&a, x);
         assert_eq!(a.add_station(1, n, x, 0.0, 200, "S".into()), 0, "{}", a.issues());

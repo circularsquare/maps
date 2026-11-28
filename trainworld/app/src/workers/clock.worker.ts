@@ -33,7 +33,7 @@ import { isMemoryFailure, loadFailKey } from "../game/loadText";
 import { autosave, bindSlots, CLOUD_RETRY_MS, cloudFlush, cloudKick, cloudUp, heldFrom, heldNew, hold, intoNewSlot, intoView, leave, letGoSlot, manageSlot, NO_MEMORY_TO_SAVE, noteUnsaved, pendingGame, publishSlots, saveConverted, saves } from "./slots";
 import { rowsFirst } from "./clockWordLines";
 import { bookCharge, buildSnapshot, busQuoteLL, complexOfNodes, editSteps, nameOnly, putPreviewAt, putXferSet, sameFloats, scheduleSnapshot, sendTrips, snapStations, stationsKey, stepBoarding, turnHour, xferSet } from "./clockDemand";
-import { apply, buildingQuoteAnswer, designOf, addTrackAnswer, DROP_REFUSED, freeEnds, INSERT_REFUSED, issues, newLineShape, ORDER_REFUSED, paidFor, pisArr, rebuildQuoteAnswer, routeArgs, savedHidden, savedShapes } from "./clockEdits";
+import { apply, buildingQuoteAnswer, designOf, addTrackAnswer, DROP_REFUSED, freeEnds, INSERT_REFUSED, issues, newLineShape, ORDER_REFUSED, paidFor, pisArr, rebuildQuoteAnswer, routeArgs, savedHidden, savedShapes, STATION_KIND } from "./clockEdits";
 import { goneLineFares, loadFares, newLineFare, pinFareRef, startFares, tidyLineFares, tidyStationFares } from "./clockFares";
 import { EARLY_WAIT_MS, followTimer, followUp, goesAhead, guardedFollowUp, heldEdges, HOLD_MS, holdOn, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, passesHeld, previewStaleSeq, putPreviewStaleSeq, sendStale, settleOwedNow, stale, standAside, startNow, stepThenRun, takeForced, waitsFollowUp, Waiting, whenStateWent } from "./clockFollowUp";
 import { putLoadMaskWait } from "./clockGround";
@@ -1308,7 +1308,7 @@ async function handleMessage(msg: ToClock) {
     const at = msg.at;
     api.set_station_one(at.one ? new Float64Array([at.one.x, at.one.y]) : new Float64Array(0));
     const r = at.kind === "node" ? api.preview_station(1, at.node, 0, 0, msg.platform)
-      : at.kind === "edge" ? api.preview_station(2, at.edge, at.x, at.y, msg.platform)
+      : at.kind === "edge" ? api.preview_station(STATION_KIND, at.edge, at.x, at.y, msg.platform)
       : (api.set_route_kind(at.tram ? 3 : 0), api.set_route_hsr(!!at.hsr), api.preview_free_station(freeEnds(at), at.quad ? 4 : 2, msg.platform));
     send({ kind: "stationCheck", seq: msg.seq, ok: r === 0, issues: r === 0 ? [] : issues(), cost: r === 0 ? api.station_cost() : 0 });
   } else if (msg.kind === "previewCrossover") {

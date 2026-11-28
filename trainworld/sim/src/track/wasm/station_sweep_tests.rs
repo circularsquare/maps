@@ -244,7 +244,7 @@ fn a_platform_over_a_slightly_bent_joint_joins_the_pieces() {
             let on = if s < a.w.net.edge_len[e[0] as usize] - 1.0 { e[0] } else { e[1] };
             let got = a.add_station(2, on, x, 0.0, 200, "P".into());
             assert_eq!(got, 0, "y {y} at {x}: {}", a.issues());
-            assert_eq!(live(&a).len(), 2, "y {y} at {x}: one piece each side of the station");
+            assert_eq!(live(&a).len(), 1, "y {y} at {x}: one piece, the station on it (T-4037)");
             // the track moved by no more than the joint was off the straight
             for k in 0..=20 {
                 let px = 100.0 * k as f64;

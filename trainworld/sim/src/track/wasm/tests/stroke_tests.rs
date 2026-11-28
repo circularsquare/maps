@@ -165,7 +165,7 @@ fn a_station_next_to_a_joint_joins_the_pieces() {
     let (x, y, _) = geom::pos_at(a.w.net.edge_pieces(edges[1]), len - 30.0);
     assert_eq!(a.add_station(2, edges[1], x, y, 200, "Middle".into()), 0, "{}", a.issues());
     assert!(!a.w.net.node_ok(j), "the joint went");
-    assert_eq!(live_edges(&a).len(), 4, "two pieces joined, then split at the station");
+    assert_eq!(live_edges(&a).len(), 3, "two pieces joined, the station on them");
     let (b, e) = one_edge(&pis);
     same_track(&a, &b, e, 0.005);
     assert!(!a.w.net.line_broken[id as usize]);
@@ -458,14 +458,14 @@ fn high_speed_track_survives_split_and_join() {
         let r = a.add_station(2, e, 960.0, 0.0, 200, "P".into());
         if second {
             assert_eq!(r, 0, "{}", a.issues());
-            assert_eq!(live_edges(&a).len(), 2, "joined, then split at the station");
+            assert_eq!(live_edges(&a).len(), 1, "joined, the station on the joined piece");
             assert_eq!(a.hsr_edges(), live_edges(&a), "both halves high speed");
         } else {
             assert_ne!(r, 0, "high-speed and ordinary track are not joined");
             assert!(a.issue_kinds().contains("PlatformJoint"), "{}", a.issue_kinds());
-            // a station clear of the joint splits the high-speed piece into two high-speed halves
+            // a station clear of the joint splitting the high-speed piece (as stations did before T-4037): two high-speed halves
             let e = edge_under(&a, 400.0, 0.0);
-            assert_eq!(a.add_station(2, e, 400.0, 0.0, 200, "Q".into()), 0, "{}", a.issues());
+            assert_eq!(a.add_station(4, e, 400.0, 0.0, 200, "Q".into()), 0, "{}", a.issues());
             assert_eq!(a.hsr_edges().len(), 2);
             assert_eq!(live_edges(&a).len(), 3);
         }
@@ -578,7 +578,8 @@ fn removing_a_stop_reroutes_or_breaks_the_line() {
     let node_at = |a: &TrackApi, x: f64| (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - x).abs() < 1.0 && a.w.net.node_y[n as usize].abs() < 1.0).unwrap();
     for x in [1000.0, 2000.0] {
         let e = edge_under(&a, x, 0.0);
-        assert_eq!(a.add_station(2, e, x, 0.0, 200, format!("S{x}")), 0, "{}", a.issues());
+        // (a station splitting the track, as placed before T-4037: on an anchor this still fails, T-4628)
+        assert_eq!(a.add_station(4, e, x, 0.0, 200, format!("S{x}")), 0, "{}", a.issues());
     }
     for x in [0.0, 3000.0] {
         let n = node_at(&a, x);

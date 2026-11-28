@@ -209,7 +209,8 @@ fn a_station_on_a_lines_track_moves_its_runs_only_around_it() {
     };
     let station = |a: &mut TrackApi, x: f64, y: f64, name: &str| {
         let e = near(a, x, y);
-        assert_eq!(a.add_station(2, e, x, y, 120, name.into()), 0, "{}", a.issues());
+        // (a station splitting the track, as placed before T-4037: on an anchor this still fails, T-4628)
+        assert_eq!(a.add_station(4, e, x, y, 120, name.into()), 0, "{}", a.issues());
         a.settle_owed();
     };
     station(&mut a, 300.0, 0.0, "A");
@@ -284,7 +285,7 @@ fn a_station_on_a_lines_track_moves_its_runs_only_around_it() {
     let before: Vec<_> = (0..2).map(|r| whole(&a, r)).collect();
     for (x, n) in [(1200.0, "C"), (2200.0, "D")] {
         let e = near(&a, x, 0.0);
-        assert_eq!(a.add_station(2, e, x, 0.0, 120, n.into()), 0, "{}", a.issues());
+        assert_eq!(a.add_station(4, e, x, 0.0, 120, n.into()), 0, "{}", a.issues());
         a.settle_owed();
     }
     check(&mut a, &before, &[1200.0, 2200.0], "two stations before one take");

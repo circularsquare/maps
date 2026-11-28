@@ -190,7 +190,7 @@ fn on_single_track_it_is_a_stop_with_no_passing() {
 #[test]
 fn on_one_way_single_track() {
     let (mut a, [_, mid, _]) = run(true, 1, None, false);
-    let e = a.w.net.node_ports[mid as usize].ends()[0] >> 1;
+    let e = a.w.net.anchor_of(mid).unwrap().0;
     assert_eq!(a.set_edge_oneway(e, 1), 0, "{}", a.issue_kinds());
     assert_ne!(a.w.net.edge_way(e), 0);
     assert_eq!(a.set_station_tracks(mid, true), 0, "{}", a.issue_kinds());

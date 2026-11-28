@@ -710,14 +710,14 @@ fn split_with_a_station(right_hand: bool) -> TrackApi {
     a
 }
 
-/// T-3386: a station inside single track that runs one way by its joins splits it into two pieces, both still
-/// running that way.
+/// T-3386: a station inside single track that runs one way by its joins leaves it running that way (on the piece, T-4037,
+/// which it no longer splits).
 #[test]
 fn t3386_a_station_inside_the_run_keeps_its_way() {
     for right_hand in [true, false] {
         let a = split_with_a_station(right_hand);
         let ways: Vec<u8> = singles(&a).into_iter().map(|e| a.w.net.edge_way(e)).collect();
-        assert_eq!(ways.len(), 4);
+        assert_eq!(ways.len(), 3);
         assert!(ways.iter().all(|&w| w != 0), "right hand {right_hand}: {ways:?}");
     }
 }
@@ -737,7 +737,7 @@ fn t3647_a_terminus_branch_runs_both_ways_wherever_its_station() {
         assert_ne!(a.w.net.edge_way(s), 0, "one way by its join with no station");
         assert_eq!(a.add_station(2, s, 7500.0, 0.0, 200, "S".into()), 0, "{}", a.issues());
         let ways: Vec<u8> = singles(&a).into_iter().map(|e| a.w.net.edge_way(e)).collect();
-        assert_eq!(ways, vec![0, 0], "right hand {right_hand}");
+        assert_eq!(ways, vec![0], "right hand {right_hand}");
         // a line to it runs in and back
         let (w, st) = (node_near(&a, 0.0, 0.0), node_near(&a, 7500.0, 0.0));
         assert_eq!(a.add_station(1, w, 0.0, 0.0, 200, "W".into()), 0, "{}", a.issues());

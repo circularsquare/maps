@@ -911,8 +911,8 @@ tool places) may have no piece there running two tracks one way; one whose platf
 slot across the node, both pieces then the same count, or on a piece's tracks for a station off the track, an
 anchor) may, and a track with no platform there runs past it: a line stopping there from that track is refused, as
 at a one-track station. An anchor is a node with no ports at its platforms' middle, where the compile cuts every
-track of its piece (`derived.rs`). `add_station` kind 3 places one (T-4037 g3; the station tool still splits the piece
-until its other tools take anchors): at the node a split would make, platforms on every track of single or double
+track of its piece (`derived.rs`). `add_station` kind 2 places one (kind 4 splits the piece, as stations were placed before T-4037; the station tool
+sends 4 until T-4628, `STATION_KIND` in clockEdits.ts): at the node a split would make, platforms on every track of single or double
 track, on three or more the two outer ones, a one-track station's on the track nearer the point, with every line over
 the piece written in parts at the new cut in the same edit. A split of its piece moves the anchors past it to the far
 half and renumbers the parts; a join carries them onto the joined piece at the same place; an edit that lays the

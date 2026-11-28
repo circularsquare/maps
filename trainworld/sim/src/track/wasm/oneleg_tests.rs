@@ -575,11 +575,12 @@ fn split_bypass(right_hand: bool, gap: f64, bypass: Option<bool>) -> (TrackApi, 
             a.set_route_join(&[f64::NAN, f64::NAN, 3900.0, 8.0]);
         }
         assert_eq!(a.add_route(&ends([2.0, e as f64, px, py, 0.0], at_node(&a, j1)), &[3000.0, gap / 2.0, 0.0, 0.0], 1, false), 0, "{}", a.issues());
-        // the north leg's pieces each touch J0 or N; the bypass's neither
+        // the north leg's pieces each touch J0 or hold N (an anchor on it, or a split's node at its end); the bypass's neither
         let net = &a.w.net;
         let (ea, eb) = (&net.edge_a, &net.edge_b);
         let mid_y = |e: u32| (net.node_y[ea[e as usize] as usize] + net.node_y[eb[e as usize] as usize]) / 2.0;
-        by = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && mid_y(e) > 0.0 && ![ea[e as usize], eb[e as usize]].iter().any(|&m| m == j0 || m == n)).collect();
+        let holds_n = |e: u32| net.anchor_of(n).is_some_and(|x| x.0 == e);
+        by = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && mid_y(e) > 0.0 && !holds_n(e) && ![ea[e as usize], eb[e as usize]].iter().any(|&m| m == j0 || m == n)).collect();
         assert!(!by.is_empty(), "the bypass");
     }
     (a, [p, q, n, s], by)

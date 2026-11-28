@@ -219,9 +219,9 @@ fn the_flag_survives_a_save_and_a_split() {
     assert!(b.load(&bytes));
     // (all round the ring, T-3957)
     assert_eq!(b.oneway_edges(), vec![e[0], 2, e[1], 2, e[2], 2]);
-    // a station in the middle of it: both halves keep the way
+    // a station in the middle of it, splitting it as stations did before T-4037: both halves keep the way
     let (x, y) = (5000.0, 1500.0);
-    assert_eq!(b.add_station(2, e[1], x, y, 200, "Mid".into()), 0, "{}", b.issues());
+    assert_eq!(b.add_station(4, e[1], x, y, 200, "Mid".into()), 0, "{}", b.issues());
     let flagged: Vec<u32> = b.oneway_edges();
     assert_eq!(flagged.len(), 8, "{flagged:?}");
     assert!(flagged.chunks(2).all(|c| c[1] == 2));

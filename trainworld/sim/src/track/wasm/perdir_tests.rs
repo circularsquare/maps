@@ -145,7 +145,8 @@ fn t3348_split_legs_stop_each_way_on_its_own_leg() {
             assert_eq!(a.one_way_stop(l, click), 0, "{}", a.issues());
             assert_eq!(a.w.net.line_picks(l), &[(click, other)]);
             // the other leg's station removed, nothing else stands in: the run passes, and the line runs
-            assert_eq!(a.set_station(other, 0, String::new()), 0, "{}", a.issues());
+            assert_eq!(a.remove_station(other), 0, "{}", a.issues());
+            a.settle_owed();
             assert!(a.w.net.line_picks(l).is_empty() && !a.w.net.line_broken[l as usize]);
             assert_eq!(a.w.svc.lines[l as usize].runs.iter().filter(|r| r.passes(1)).count(), 1);
             assert_eq!(a.undo(), 0);

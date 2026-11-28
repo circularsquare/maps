@@ -551,6 +551,25 @@ impl Network {
         out
     }
 
+    /// The entries a train may arrive on to turn back into path entry `p` where it starts (the inverse of
+    /// `turns_from`): at a cut, the same part on every track of the piece running the other way; at a node, its ends'
+    /// arrivals whose turn moves reach `p`.
+    pub fn turns_into(&self, p: PathEntry) -> Vec<PathEntry> {
+        let arrivals = |e: u32, k: u32, dir: u32| {
+            self.piece_tracks(e).map(move |u| (u, with_part(self.track_entry(u, dir), k))).filter(|&(u, q)| self.track_of(q) == Some(u)).map(|x| x.1)
+        };
+        if self.from_cut(p) {
+            return arrivals(path_edge(p), path_part(p), 1 - path_dir(p)).collect();
+        }
+        let n = self.path_nodes(p).0;
+        let mut out = vec![];
+        for &c in self.node_ports[n as usize].ends() {
+            let (e, which) = (c >> 1, c & 1);
+            out.extend(arrivals(e, self.enter_part(e, which), 1 - which).filter(|&q| self.turns_from(q).any(|x| x.0 == p)));
+        }
+        out
+    }
+
     /// Whether a train may run on from path entry `p` into `q` through their node without turning
     /// back.
     pub fn move_ok(&self, p: PathEntry, q: PathEntry) -> bool {

@@ -10,6 +10,10 @@ import { capTransfer, faresOf, FERRY_FARE_KEYS, kindFares, MEDIUM, tidyHsr, tidy
 import { FARE_BASELINE, FARE_E, keepOwn } from "../game/income";
 import { type SaveHeader } from "./saveFile";
 import type { EditOp, PaidFor, PiInput, RouteAsk, RouteEnd, StationAt } from "./protocol";
+
+/** `add_station`'s kind for a station placed on an edge, the click and its ghost alike: 4 splits the edge; 2 places it
+ * off the track as an anchor, the edge left whole (T-4037, once T-4628 is done). */
+export const STATION_KIND = 4;
 import { saves } from "./slots";
 import { addPorts, newLineRows, newLineWeekends, nextBusName, renameBusStop, renameComplex, renameStation, renameStations } from "./clockDemand";
 import { cityFares, setLineFare } from "./clockFares";
@@ -205,7 +209,7 @@ function applyInner(op: EditOp): Applied {
       return op.at.kind === "node"
         ? { r: a.add_station(1, op.at.node, 0, 0, op.platform, op.name) }
         : op.at.kind === "edge"
-          ? { r: a.add_station(op.at.anchor ? 3 : 2, op.at.edge, op.at.x, op.at.y, op.platform, op.name) }
+          ? { r: a.add_station(STATION_KIND, op.at.edge, op.at.x, op.at.y, op.platform, op.name) }
           : (a.set_route_kind(op.at.tram ? 3 : 0), a.set_route_hsr(!!op.at.hsr), { r: a.add_free_station(freeEnds(op.at), op.at.quad ? 4 : 2, op.platform, op.name) });
     case "addPort":
       return { r: a.add_port(op.x, op.y, op.bx, op.by, op.name) };

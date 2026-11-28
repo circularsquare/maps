@@ -42,12 +42,11 @@ export type RouteEnd =
   | { kind: "edge"; edge: EdgeId; x: number; y: number }
   | { kind: "endOf"; seq: number };
 
-/** Where a station goes: on a node, splitting an edge near a point, or on open ground with a
+/** Where a station goes: on a node, on an edge near a point (the edge left whole, T-4037), or on open ground with a
  * straight piece of new track from (x0, y0) to (x1, y1) under it (T-794). */
 export type StationAt = (
   | { kind: "node"; node: NodeId }
-  /** T-4037: `anchor`, placed on the track as an anchor, the track left whole (`add_station` kind 3) */
-  | { kind: "edge"; edge: EdgeId; x: number; y: number; anchor?: boolean }
+  | { kind: "edge"; edge: EdgeId; x: number; y: number }
   | { kind: "free"; x0: number; y0: number; x1: number; y1: number; level: Level; quad: boolean; hsr?: boolean; tram?: boolean }
 ) & {
   /** T-3332: a one-track station, its platform on the track nearer this point (sim x, y) */

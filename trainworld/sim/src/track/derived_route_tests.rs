@@ -487,7 +487,7 @@ fn split_legs(right_hand: bool, anchors: bool) -> (TrackApi, u32, u32, u32, u32)
         let s = net.project(e, 3000.0, y).0;
         let (x, yy, _) = crate::track::geom::pos_at(net.edge_pieces(e), s);
         if !anchors {
-            assert_eq!(a.add_station(2, e, x, yy, 120, "S".into()), 0, "{}", a.issue_text());
+            assert_eq!(a.add_station(4, e, x, yy, 120, "S".into()), 0, "{}", a.issue_text());
             st.push(near(&a, x, yy));
             continue;
         }

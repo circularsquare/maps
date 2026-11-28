@@ -807,6 +807,9 @@ pub struct Service {
     pub(crate) spans: std::collections::HashMap<(u32, u8), Option<Span>>,
     /// T-4281: the spans of the lines the last `take_moved` listed (`take_spans`)
     taken_spans: Vec<(u32, u8, Span)>,
+    /// T-4037: of the next scoped update's touched edges, those only cut again (`Derived::recut_only`), whose runs'
+    /// entries `span_of` compares part by part; taken by that update.
+    pub(crate) recut_only: Vec<u32>,
 }
 
 /// T-4281: where a rebuilt line's run lies anywhere new: from offset `lo` to `hi` (offsets of the run now); before
@@ -825,12 +828,18 @@ pub struct Span {
 const SPAN_EPS_M: f64 = 1e-6;
 
 /// T-4281: run `x`'s span against what it was (`segs`, `off`, `len`), its entries on track `touched` says the edit
-/// touched counted as changed; None when nothing past the start is alike.
-fn span_of(x: &Run, segs: &[DEntry], off: &[f64], len: f64, touched: &dyn Fn(DEntry) -> bool) -> Option<Span> {
-    let same_edge = |p: DEntry| !touched(p);
+/// touched counted as changed, except on a piece only cut again (`recut`, T-4037: an anchor placed or removed), where an
+/// entry the same part as long as before is alike; None when nothing past the start is alike.
+fn span_of(x: &Run, segs: &[DEntry], off: &[f64], len: f64, touched: &dyn Fn(DEntry) -> bool, recut: &dyn Fn(DEntry) -> bool) -> Option<Span> {
     let (n0, n1) = (segs.len().min(off.len()), x.segs.len().min(x.seg_off.len()));
+    // entry `a` before and `b` now: on a piece only cut again, alike where it is as long (its window, the shape as it was)
+    let long = |o: &[f64], k: usize, total: f64| o.get(k + 1).copied().unwrap_or(total) - o[k];
+    let same_edge = |a: usize, b: usize| {
+        let p = x.segs[b];
+        !touched(p) || (recut(p) && (long(off, a, len) - long(&x.seg_off, b, x.len)).abs() <= SPAN_EPS_M)
+    };
     let mut i = 0;
-    while i < n0 && i < n1 && segs[i] == x.segs[i] && off[i].to_bits() == x.seg_off[i].to_bits() && same_edge(x.segs[i]) {
+    while i < n0 && i < n1 && segs[i] == x.segs[i] && off[i].to_bits() == x.seg_off[i].to_bits() && same_edge(i, i) {
         i += 1;
     }
     let shift = x.len - len;
@@ -842,7 +851,7 @@ fn span_of(x: &Run, segs: &[DEntry], off: &[f64], len: f64, touched: &dyn Fn(DEn
     while j < n0 - i && j < n1 - i {
         let (a, b) = (n0 - 1 - j, n1 - 1 - j);
         let moved = x.seg_off[b] - off[a];
-        if segs[a] != x.segs[b] || !same_edge(x.segs[b]) || (moved - shift).abs() > SPAN_EPS_M {
+        if segs[a] != x.segs[b] || !same_edge(a, b) || (moved - shift).abs() > SPAN_EPS_M {
             break;
         }
         drift = drift.max(moved.abs());
@@ -1448,6 +1457,7 @@ impl Service {
     /// pass (`edges` None). An edit rebuilds every bus line and every line with a way back on most edits; most run where
     /// they ran.
     fn note_moved(&mut self, net: &Network, rebuilt: &[u32], was: &[(bool, [(Vec<DEntry>, Vec<f64>, f64); 2])], edges: Option<&[u32]>) {
+        let recut = std::mem::take(&mut self.recut_only);
         let Some(moved) = self.moved.as_mut() else { return };
         let mut touched = edges.map(|e| e.to_vec());
         if let Some(t) = touched.as_mut() {
@@ -1469,7 +1479,7 @@ impl Service {
                 // T-4281: a train line that stays ok, on edges an edit touched (not a global pass): where each run moved
                 let local = ls.ok && *ok && ls.bus.is_none() && net.route_points(l).is_none();
                 for (r, (segs, off, len)) in runs.iter().enumerate() {
-                    let s = touched.as_ref().filter(|_| local).and_then(|t| span_of(&ls.runs[r], segs, off, *len, &|p| t.binary_search(&net.d_piece(p.edge())).is_ok()));
+                    let s = touched.as_ref().filter(|_| local).and_then(|t| span_of(&ls.runs[r], segs, off, *len, &|p| t.binary_search(&net.d_piece(p.edge())).is_ok(), &|p| recut.binary_search(&net.d_piece(p.edge())).is_ok()));
                     let key = (l, r as u8);
                     let merged = match self.spans.get(&key) {
                         None => s,
@@ -2423,7 +2433,7 @@ mod span_tests {
         let was_off = [0.0, 10.0, 20.0];
         let moved = 1e-7;
         let x = Run { segs: vec![e(1), e(4), e(5), e(3)], seg_off: vec![0.0, 10.0, 15.0, 20.0 + moved], len: 30.0, ..Default::default() };
-        let s = span_of(&x, &was_segs, &was_off, 30.0, &|p| [2, 4, 5].contains(&p.edge())).expect("a span");
+        let s = span_of(&x, &was_segs, &was_off, 30.0, &|p| [2, 4, 5].contains(&p.edge()), &|_| false).expect("a span");
         assert_eq!((s.lo, s.hi), (10.0, 20.0 + moved));
         assert!(s.drift >= (20.0 + moved) - 20.0, "drift {}", s.drift);
     }

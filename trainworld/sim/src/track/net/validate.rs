@@ -218,14 +218,22 @@ impl Network {
     /// T-3954: the return run line `l` keeps (`line_back`), while it still runs: one an edit broke counts for nothing
     /// (the line's return is then worked out, as before it was kept) until `TrackWorld::back_ops` replaces it.
     pub fn kept_back(&self, l: u32) -> Option<&RoutedBack> {
-        self.line_back.get(l as usize).and_then(|b| b.as_ref()).filter(|b| self.kept_back_runs(b))
+        self.line_back.get(l as usize).and_then(|b| b.as_ref()).filter(|b| self.kept_back_runs(b) && self.kept_back_stops(l, b))
     }
 
-    /// T-3954: a kept return run (`line_back`) still runs: every entry on live track its way, each into the next by a
-    /// move or turn its node holds.
+    /// T-3954: a kept return run (`line_back`) still runs: every entry on live track its way (and the part it names
+    /// there, T-4037), each into the next by a move or turn its node holds, every stop still a station.
+    /// A kept return run's stops still match its path as the track now runs (a stop served once may be passed only while
+    /// it is still a one-way station, T-3565), as `check_route` matches them.
+    fn kept_back_stops(&self, l: u32, b: &RoutedBack) -> bool {
+        let nodes: Vec<u32> = std::iter::once(self.path_nodes(b.path[0]).0).chain(b.path.iter().map(|&p| self.path_nodes(p).1)).collect();
+        self.match_run(&nodes, &b.stops, &self.stop_reversals(&b.path), self.line_ones(l), &b.path).is_some()
+    }
+
     fn kept_back_runs(&self, b: &RoutedBack) -> bool {
         !b.path.is_empty()
-            && b.path.iter().all(|&p| self.edge_ok(path_edge(p)) && self.dir_ok(p))
+            && b.stops.iter().all(|&s| self.node_ok(s) && self.platform_len(s) > 0)
+            && b.path.iter().all(|&p| self.edge_ok(path_edge(p)) && self.entry_d(p).is_some())
             && b.path.windows(2).all(|w| self.path_nodes(w[0]).1 == self.path_nodes(w[1]).0 && (self.move_ok(w[0], w[1]) || self.turn_ok(w[0], w[1])))
     }
 

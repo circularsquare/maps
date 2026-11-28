@@ -72,7 +72,9 @@ fn drag_several_blueprint_nodes() {
     let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(6000.0, 0.0).iter()).copied().collect();
     assert_eq!(a.add_route(&ends, &[], 2, false), 0);
     let e = a.edges_info()[0];
-    assert_eq!(a.add_station(2, e as u32, 4500.0, 0.0, 200, "Middle".into()), 0, "{}", a.issues());
+    // (a station splitting the line, as stations were placed before T-4037: a node of the drag; an anchor slides along its
+    // piece instead, anchor_tests)
+    assert_eq!(a.add_station(4, e as u32, 4500.0, 0.0, 200, "Middle".into()), 0, "{}", a.issues());
     let ends = [2.0, e, 1500.0, 0.0, 0.0, 0.0, 0.0, 3500.0, 1500.0, 0.0];
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
     let node_at = |a: &TrackApi, x: f64, y: f64| a.nodes_info().chunks(10).find(|c| (c[1] - x).abs() < 1.0 && (c[2] - y).abs() < 1.0).unwrap()[0] as u32;
@@ -122,7 +124,9 @@ fn drag_blueprint_nodes() {
     let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(6000.0, 0.0).iter()).copied().collect();
     assert_eq!(a.add_route(&ends, &[], 2, false), 0);
     let e = a.edges_info()[0];
-    assert_eq!(a.add_station(2, e as u32, 4500.0, 0.0, 200, "Middle".into()), 0, "{}", a.issues());
+    // (a station splitting the line, as stations were placed before T-4037: a node of the drag; an anchor slides along its
+    // piece instead, anchor_tests)
+    assert_eq!(a.add_station(4, e as u32, 4500.0, 0.0, 200, "Middle".into()), 0, "{}", a.issues());
     let ends = [2.0, e, 1500.0, 0.0, 0.0, 0.0, 0.0, 3500.0, 1500.0, 0.0];
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
     let node_at = |a: &TrackApi, x: f64, y: f64| a.nodes_info().chunks(10).find(|c| (c[1] - x).abs() < 1.0 && (c[2] - y).abs() < 1.0).unwrap()[0] as u32;

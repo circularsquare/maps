@@ -2403,6 +2403,7 @@ impl TrackWorld {
             }
             (set, l)
         });
+        self.svc.recut_only = der.recut_only.clone();
         let mut svc = self.svc.update_scoped(&self.net, &lines, &schedules, cap_dirty, Some((&der.edges, &cap_nodes)));
         if settles { self.mirror_weekend(&lines, &schedules, cap_dirty, &der.edges, &cap_nodes); }
         if let Some(before) = before {
@@ -3233,6 +3234,17 @@ impl TrackWorld {
 /// Two problems are the same one, ignoring where exactly a moved crossing now is.
 /// What a second batch inside one edit touched and derived, put with the first's.
 fn merge_derived(t: &mut super::net::Touch, der: &mut super::net::Derived, t2: super::net::Touch, der2: super::net::Derived) {
+    // (a piece only cut again in one batch but changed in the other is changed)
+    let changed = |d: &super::net::Derived| -> Vec<u32> {
+        let mut v: Vec<u32> = d.edges.iter().copied().filter(|e| d.recut_only.binary_search(e).is_err()).collect();
+        v.sort_unstable();
+        v
+    };
+    let (c1, c2) = (changed(der), changed(&der2));
+    let mut recut: Vec<u32> = der.recut_only.iter().chain(&der2.recut_only).copied().filter(|e| c1.binary_search(e).is_err() && c2.binary_search(e).is_err()).collect();
+    recut.sort_unstable();
+    recut.dedup();
+    der.recut_only = recut;
     for (v, w) in [(&mut t.nodes, t2.nodes), (&mut t.edges, t2.edges), (&mut t.stations, t2.stations), (&mut t.lines, t2.lines), (&mut t.schedules, t2.schedules), (&mut t.weekend, t2.weekend), (&mut t.backs, t2.backs), (&mut der.edges, der2.edges), (&mut der.nodes, der2.nodes), (&mut der.ways, der2.ways), (&mut der.moved, der2.moved)] {
         v.extend(w);
         v.sort_unstable();

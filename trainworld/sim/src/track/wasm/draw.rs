@@ -2,9 +2,6 @@
 
 use super::*;
 
-/// T-4037 g3b: `add_station` kind 2 places an anchor too while this is on (the tools are moved onto anchors under it).
-const TOOL_ANCHORS: bool = false;
-
 #[wasm_bindgen]
 impl TrackApi {
     // ---- the drawing tool (T-023, T-092)
@@ -1079,10 +1076,10 @@ impl TrackApi {
         r
     }
 
-    /// A blueprint station: on an existing node (kind 1, `id`) or splitting an edge near (x, y)
-    /// (kind 2, `id` = edge). T-4037: kind 3, inside edge `id` near (x, y) as an anchor, the track left whole (a station
-    /// within a split's reach of a joint or a track end still goes on that node); the station tool takes it once its
-    /// other tools work on anchors (notes/T-4037.md, g3).
+    /// A blueprint station: on an existing node (kind 1, `id`), or inside edge `id` near (x, y) (kind 2, the station
+    /// tool's, T-4037; 3 the same) as an anchor, the track left whole (a station within a split's reach of a joint or a
+    /// track end still goes on that node). Kind 4 splits the edge there instead, as stations were placed before T-4037
+    /// (old saves hold such stations; tests compare the two).
     pub fn add_station(&mut self, kind: u32, id: u32, x: f64, y: f64, platform: u16, name: String) -> u32 {
         self.station_at(kind, id, x, y, platform, name, false)
     }
@@ -1149,7 +1146,7 @@ impl TrackApi {
             st.named = self.w.net.station_named(n);
             st.own = self.w.net.station_own(n).to_string();
         }
-        self.station_ops(None, &[(id, s)], &st, dry, kind == 3 || (kind == 2 && TOOL_ANCHORS))
+        self.station_ops(None, &[(id, s)], &st, dry, kind != 4)
     }
 
     /// The station on the pair beside edge `e` (quad track) whose platform is level with chainage `s`.

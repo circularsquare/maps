@@ -916,21 +916,26 @@ impl TrackApi {
     /// (T-3286): the pieces of track that only meet at a clicked corner become one edge under the
     /// platform's reach, as for a new station (`unjoin_near`); a junction, another station or a joint
     /// that cannot be joined still stops it.
-    fn lengthen_op(&self, node: u32, station: Op) -> Op {
+    fn lengthen_op(&mut self, node: u32, station: Op) -> Op {
         let net = &self.w.net;
-        let Op::Station { data: Some(d), .. } = &station else { return station };
+        let Op::Station { node: sn, data: Some(mut d) } = station.clone() else { return station };
         if !net.node_alive[node as usize] || d.platform as f64 <= net.platform_len(node) as f64 {
             return station;
         }
         let p = net.node_ports[node as usize];
-        let (reach, mut seen, mut ops) = (if p.n <= 1 { d.platform as f64 } else { d.platform as f64 / 2.0 } + 2.0, vec![], vec![]);
-        for &c in p.ends() {
-            let (e, which) = (c >> 1, c & 1);
+        // T-4037: an anchor's platform reaches both ways along its piece from its middle
+        let anchor = net.anchor_of(node);
+        let reach = if p.n <= 1 && anchor.is_none() { d.platform as f64 } else { d.platform as f64 / 2.0 } + 2.0;
+        let places: Vec<(u32, f64)> = match anchor {
+            Some(a) => vec![a],
+            None => p.ends().iter().map(|&c| (c >> 1, if c & 1 == 0 { 0.0 } else { net.edge_len[(c >> 1) as usize] })).collect(),
+        };
+        let (mut seen, mut ops) = (vec![], vec![]);
+        for (e, s) in places {
             if seen.contains(&e) {
                 continue;
             }
             seen.push(e);
-            let s = if which == 0 { 0.0 } else { net.edge_len[e as usize] };
             if let Some((more, _)) = self.unjoin_near(e, s, reach) {
                 ops.extend(more);
             }
@@ -938,7 +943,16 @@ impl TrackApi {
         if ops.is_empty() {
             return station;
         }
-        ops.push(station);
+        // an anchor's platforms on the joined piece, where the joins put its middle
+        if anchor.is_some() {
+            if let Ok(inv) = self.w.sketch(Op::Batch(ops.clone()), false) {
+                if let Some((e, mid)) = self.w.net.anchor_of(node) {
+                    d.at = self.w.net.anchor_at(e, mid, d.one);
+                }
+                self.w.unsketch(inv);
+            }
+        }
+        ops.push(Op::Station { node: sn, data: Some(d) });
         Op::Batch(ops)
     }
 

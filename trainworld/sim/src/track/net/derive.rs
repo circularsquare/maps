@@ -125,7 +125,10 @@ impl Network {
         // T-3137: single track's ways, then the compile: the touched pieces' tracks and their nodes' moves
         let mut seeds = nodes.clone();
         seeds.extend_from_slice(&t.stations);
-        d.ways = self.derive_ways(&edges, &seeds);
+        // (a piece whose anchors changed too: its run may have gained or lost a station)
+        let mut runs = edges.clone();
+        runs.extend(recut.iter().filter(|e| edges.binary_search(e).is_err()));
+        d.ways = self.derive_ways(&runs, &seeds);
         let mut pieces = edges.clone();
         pieces.extend_from_slice(&d.ways);
         pieces.sort_unstable();
@@ -137,6 +140,7 @@ impl Network {
         for &e in recut.iter().filter(|e| pieces.binary_search(e).is_err()) {
             self.derive_parts(e);
         }
+        d.recut_only = recut.iter().copied().filter(|e| pieces.binary_search(e).is_err()).collect();
         for &e in &d.ways {
             nodes.push(self.edge_a[e as usize]);
             nodes.push(self.edge_b[e as usize]);

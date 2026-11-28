@@ -739,6 +739,9 @@ pub struct Derived {
     /// a way changed, or with an end where the ports or moves a line through it reads changed. A station on track no
     /// line runs over re-derives every edge at that track's ends, and leaves them all as they were.
     pub moved: Vec<u32>,
+    /// T-4037: of `edges`, the pieces only cut again (an anchor placed or removed on them): their shape and tracks as
+    /// they were, only their parts new. Sorted.
+    pub recut_only: Vec<u32>,
 }
 
 pub struct Network {

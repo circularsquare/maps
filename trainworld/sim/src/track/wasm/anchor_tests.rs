@@ -142,7 +142,7 @@ fn t4037_split_and_join_beside_an_anchor() {
         assert!(trip.iter().zip(now).all(|(x, y)| (x - y).abs() <= 1e-6 * x.abs().max(1.0)), "{what}: {trip:?} {now:?}");
     };
     // a station placed at 600 the old way splits the piece: the anchor goes with the half it is on, the paths follow
-    assert_eq!(a.add_station(2, piece, 600.0, 0.0, 200, "S".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(4, piece, 600.0, 0.0, 200, "S".into()), 0, "{}", a.issues());
     let s = node_near(&a, 600.0, 0.0);
     let (on, mid) = a.w.net.anchor_of(m).unwrap();
     assert!(on != piece && a.w.net.edge_ok(on) && (mid - 1400.0).abs() < 2.5, "on the second half, {on} {mid}");

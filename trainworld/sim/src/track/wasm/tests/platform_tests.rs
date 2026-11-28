@@ -160,7 +160,7 @@ fn joining_pieces_for_a_platform_keeps_the_ramps_where_they_were() {
         let before = heights(&a);
         let e = edge_under(&a, 960.0, 0.0);
         assert_eq!(a.add_station(2, e, 960.0, 0.0, 200, "P".into()), 0, "{levels:?}: {}", a.issues());
-        assert!(live_edges(&a).len() == 2, "the joint went, the station split once: {}", live_edges(&a).len());
+        assert!(live_edges(&a).len() == 1, "the joint went, the station on the joined piece: {}", live_edges(&a).len());
         same_heights(&before, &heights(&a), &format!("{levels:?}"));
     }
 }
@@ -288,7 +288,7 @@ fn a_station_across_a_built_joint_keeps_the_line_its_trains_and_the_money() {
         a.settle_owed();
         assert!(!a.w.net.node_ok(joint), "{levels:?}: the joint went");
         let now = live_edges(&a);
-        assert_eq!(now.len(), 2, "joined, then split at the station");
+        assert_eq!(now.len(), 1, "joined, the station on the joined piece");
         assert!(now.iter().all(|&e| a.w.net.edge_built[e as usize]), "still constructed");
         assert!((now.iter().map(|&e| a.w.net.edge_len[e as usize]).sum::<f64>() - len).abs() < 1e-6);
         let l = a.w.net.line_path(id).to_vec();

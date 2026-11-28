@@ -91,6 +91,11 @@ impl Network {
         p.n >= 2 && (0..p.n as usize).any(|k| p.side[k] != p.side[i] && double(k))
     }
 
+    /// A station at either end of piece `e` or on it (an anchor, T-4037).
+    fn station_on_piece(&self, e: u32) -> bool {
+        (0..2).any(|w| self.platform_len(self.end_node(e, w)) > 0) || self.anchors_on(e).next().is_some()
+    }
+
     fn in_run(&self, e: u32) -> bool {
         self.edge_ok(e) && self.edge_tracks[e as usize] == 1 && !self.edge_crossover[e as usize]
     }
@@ -177,7 +182,7 @@ impl Network {
             // both ways then
             let run: Vec<u32> = self.run_group(e).into_iter().flat_map(|r| r.0.into_iter().map(|x| x.0)).collect();
             seen.extend(run.iter().copied());
-            if run.iter().any(|&p| (0..2).any(|w| self.platform_len(self.end_node(p, w)) > 0)) {
+            if run.iter().any(|&p| self.station_on_piece(p)) {
                 pin.extend(run.into_iter().filter(|&p| self.oneway_of(p) == 0));
             }
         }
@@ -275,6 +280,8 @@ impl Network {
         for &n in nodes {
             if self.node_ok(n) {
                 seeds.extend(self.node_ports[n as usize].ends().iter().map(|&c| c >> 1).filter(|&e| self.in_run(e)));
+                // (an anchor's piece: a station on a run may decide its way, T-3647)
+                seeds.extend(self.anchor_of(n).map(|a| a.0).filter(|&e| self.in_run(e)));
             }
         }
         seeds.sort_unstable();
@@ -324,7 +331,7 @@ impl Network {
         // T-3647: a run with a bare end and a station on it is a terminus branch, as one with its station at
         // that end is: trains go in, stop and come back (a tail past the platform, or a stub that runs on)
         let bare = ends.iter().any(|&(c, _)| self.node_ports[self.end_node(c >> 1, c & 1) as usize].n == 1);
-        if bare && run.iter().any(|&(p, _)| (0..2).any(|w| self.platform_len(self.end_node(p, w)) > 0)) {
+        if bare && run.iter().any(|&(p, _)| self.station_on_piece(p)) {
             return 0;
         }
         for (c, start) in ends {

@@ -136,8 +136,9 @@ impl TrackApi {
             }
         };
         let heading = |way: u8| if way == 1 { right } else { right + PI };
-        let looped = !net.by_track(n) && rows.len() == 1 && along && against;
-        if net.by_track(n) {
+        // (an anchor on single track has both platforms on its one track: a passing loop as at a node)
+        let looped = rows.len() == 1 && along && against;
+        if net.by_track(n) && !looped {
             for r in &mut rows {
                 r.platform = net.platform_on(n, r.t).map_or(-1.0, |p| p as f64);
             }
@@ -198,8 +199,8 @@ impl TrackApi {
                         let t = net.d_track(x.edge());
                         rows.iter_mut().find(|r| r.t == t)
                     } else {
-                        let side = if net.d_inner_to(x) || (i == 0 && net.anchor_of(n).is_some()) { Some(0) } else { side };
-                        let sp = side.and_then(|sd| net.stop_point(n, sd, net.d_track(x.edge())));
+                        let side = if net.d_inner_to(x) { Some(0) } else { side };
+                        let sp = if i == 0 && !circle { net.first_stop_point(n, net.d_path_entry(x)) } else { side.and_then(|sd| net.stop_point(n, sd, net.d_track(x.edge()))) };
                         sp.and_then(|sp| rows.iter_mut().find(|r| r.platform == sp.platform as f64))
                     };
                     if let Some(r) = row {

@@ -262,17 +262,34 @@ impl Network {
     pub fn run_passes(&self, segs: &[PathEntry], stop_idx: &[u32], circle: bool) -> Vec<bool> {
         let node_at = |k: usize| if k == 0 { self.path_nodes(segs[0]).0 } else { self.path_nodes(segs[k - 1]).1 };
         let arrive = |p: PathEntry| self.arrive_side(p);
-        stop_idx.iter().map(|&k| {
+        stop_idx.iter().enumerate().map(|(j, &k)| {
             let k = k as usize;
             let n = node_at(k);
             if self.one_side(n).is_none() && !self.by_track(n) {
                 return false;
             }
             let (side, p) = if k > 0 { (arrive(segs[k - 1]), segs[k - 1]) } else if circle { (segs.last().and_then(|&p| arrive(p)), *segs.last().unwrap()) } else { (self.leave_side(segs[0]), segs[0]) };
+            if j == 0 && k == 0 && !circle {
+                return self.first_stop_point(n, p).is_none();
+            }
             let t = self.track_of(p).unwrap_or(TrackId(u32::MAX));
             side.and_then(|s| self.stop_point(n, s, t)).is_none()
         }).collect()
     }
+    /// Where a run leaving station `n` on entry `p` stands there first, having turned (or a train arriving to turn
+    /// there): by the side it leaves by, and where platforms name their tracks, on a track a train turning into `p`
+    /// arrives on (`turns_into`), which on double track is not the one it leaves by.
+    pub fn first_stop_point(&self, n: u32, p: PathEntry) -> Option<crate::track::stops::StopPoint> {
+        let side = self.leave_side(p)?;
+        if !self.by_track(n) {
+            return self.stop_point(n, side, self.track_of(p).unwrap_or(TrackId(u32::MAX)));
+        }
+        // (no turn there, as on one-way single track: the run starts on its own track)
+        let ins = self.turns_into(p);
+        let ins = if ins.is_empty() { vec![p] } else { ins };
+        ins.into_iter().find_map(|q| self.stop_point(n, side, self.track_of(q)?))
+    }
+
     /// A station's upgrades, US$M (`upgrades::cost` at its level, water, platform and track).
     pub fn station_upgrades_price(&self, n: u32, bits: u8, wet: bool) -> f64 {
         let i = n as usize;

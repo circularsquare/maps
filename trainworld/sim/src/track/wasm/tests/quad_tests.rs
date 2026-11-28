@@ -324,7 +324,9 @@ fn removing_past_a_station_stops_at_its_platform_end() {
                 let n = &a.w.net;
                 n.edge_ok(e) && n.node_x[n.edge_a[e as usize] as usize] < x && n.node_x[n.edge_b[e as usize] as usize] > x
             }).unwrap();
-            assert_eq!(a.add_station(2, e, x, 0.0, 200, format!("S{x}")), 0, "{}", a.issues());
+            // (stations splitting the track, as placed before T-4037: removing the piece past an anchor takes the whole
+            // piece until a removal can name a part, T-4627)
+            assert_eq!(a.add_station(4, e, x, 0.0, 200, format!("S{x}")), 0, "{}", a.issues());
         }
         if built {
             assert_eq!(a.construct_all(), 0, "{}", a.issues());
