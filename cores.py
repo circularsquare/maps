@@ -26,6 +26,10 @@ A claim never waits on itself: the claim being replaced (same name) counts as fr
 that holds a claim and starts a child that claims again must give the child no claim of its own
 (checks/cores.mjs honours TW_CORES), or the child waits for the parent's cores until its timeout.
 
+A claim that has to wait is listed in cores-waiting.json beside the ledger (name, cores, the waiting
+process's pid) until it is granted or gives up, so a filler of spare cores (trainworld/tools/rebuildq.py)
+can see that someone wants cores and start nothing new.  `list` prints each as "waiting for n: name".
+
     python cores.py total [--since EPOCH]   exit 0 if claimed <= cap (and, with --since, the ledger
                    was never seen over the cap since then), else exit 3: a timing run calls it
                    before and after and refuses to record a time when it fails.
@@ -55,6 +59,8 @@ def _root_dir():
 
 HERE = _root_dir()
 LEDGER = pathlib.Path(os.environ["CORES_LEDGER"]).resolve() if os.environ.get("CORES_LEDGER") else HERE / "cores.json"
+# Its own file, not a key in the ledger: an older copy of this script rewrites the ledger with only the keys it knows.
+WAITING = LEDGER.with_name(LEDGER.stem + "-waiting.json")
 MACHINE = 16
 DEFAULT_CAP = 10
 NO_PID_HOURS = 6
@@ -157,6 +163,36 @@ def prune(claims):
     return kept, dropped
 
 
+def load_waiting_raw():
+    try:
+        rows = json.loads(WAITING.read_text(encoding="utf-8"))
+        return [w for w in rows if isinstance(w, dict) and w.get("pid")]
+    except (OSError, ValueError, TypeError):
+        return []
+
+
+def load_waiting():
+    """Claims waiting now, their dead waiters dropped.  Read under Locked() when it is to be written back."""
+    return [w for w in load_waiting_raw() if alive(int(w["pid"]))]
+
+
+def set_waiting(name, cores, on):
+    """Mark (on) or unmark this process's claim as waiting.  Call under Locked()."""
+    old = load_waiting()
+    mine = [w for w in old if w["pid"] == os.getpid() and w["name"] == name]
+    if bool(mine) == on and (not on or mine[0]["cores"] == cores) and len(old) == len(load_waiting_raw()):
+        return      # nothing changes: the ledger is polled every few seconds while a claim waits
+    rows = [w for w in old if w not in mine]
+    if on:
+        rows.append({"name": name, "cores": cores, "pid": os.getpid(), "t": mine[0]["t"] if mine else int(time.time())})
+    if not rows:
+        WAITING.unlink(missing_ok=True)
+        return
+    tmp = WAITING.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(rows, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    os.replace(tmp, WAITING)
+
+
 def claimed(claims):
     return sum(int(c.get("cores", 0)) for c in claims)
 
@@ -192,6 +228,8 @@ def cmd_list():
             print(f"{c['name']:24} {c['cores']:>2} {'core ' if c['cores'] == 1 else 'cores'} {pid:12} {age(c):>7}  {c.get('note', '')}")
         if not claims:
             print("no claims")
+        for w in load_waiting():
+            print(f"waiting for {w['cores']}: {w['name']} (pid {w['pid']}, {age(w)})")
         over = f"  (over by {total - cap})" if total > cap else ""
         print(f"claimed {total} of cap {cap} (machine {MACHINE}), free {max(0, cap - total)}{over}")
     update(change)
@@ -205,7 +243,9 @@ def cmd_claim(n, name, pid, note, low, timeout):
         held = claimed(others)
         free = max(0, cap - held)
         if free < need:
+            set_waiting(name, need, True)
             return None, f"waiting for {need} cores: cap {cap}, claimed {held}"
+        set_waiting(name, need, False)
         granted = min(want, free)
         claims[:] = others + [{"name": name, "cores": granted, "pid": pid, "note": note,
                                "t": int(time.time())}]
@@ -223,6 +263,8 @@ def cmd_claim(n, name, pid, note, low, timeout):
             print(why, file=sys.stderr, flush=True)       # stdout stays the number alone
             said, last_said = why, time.time()
         if time.time() - start >= timeout:
+            with Locked():
+                set_waiting(name, 0, False)
             print(f"cores.py: {name} gave up after {int(time.time() - start)} s, {why}; nothing claimed",
                   file=sys.stderr)
             sys.exit(2)
