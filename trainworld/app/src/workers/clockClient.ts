@@ -1326,8 +1326,9 @@ export class ClockClient {
     let lastIncome: { per: number[][]; rides: number[][]; lines: IncomePost[] } | null = null;
     // T-2848: bumped after a rebuild, which cleared the worker's figures for a network that gets no new solve
     const resend = signal(0);
-    // T-2773: a line whose riders are being worked out again is paid what it last earned settled, not a
-    // half-done answer's (a local solve reads a long line far low): its entries stand in for the new ones
+    // T-2773: a line already running whose riders are being worked out again ("change") is paid what it last earned
+    // settled, not a half-done answer's (a local solve reads a long line far low): its entries stand in for the new ones.
+    // T-4615: a new line ("build") has nothing settled to stand in, so it is paid on the figures its riders and load show
     const settledIncome = new Map<string, { perHour: number[]; rides: number[] }[]>();
     /** T-4284: each line's entry, kept while the money it was made from is the same objects (an edit's lines make new ones) */
     let incomeEntries = new Map<string, { refs: (LineMoney | undefined)[]; was: unknown; entry: IncomePost }>();
@@ -1342,7 +1343,7 @@ export class ClockClient {
       for (const id of [...settledIncome.keys()]) if (!live.has(id)) settledIncome.delete(id);
       const next: typeof incomeEntries = new Map(), lines: IncomePost[] = [];
       for (const id of ids) {
-        const was = settledIncome.get(id), held = pend.has(id) && !!was;
+        const was = settledIncome.get(id), held = pend.get(id) === "change" && !!was;
         const e = incomeEntries.get(id);
         let same = !!e && e.was === (held ? was : null);
         for (let d = 0; same && d < inc.length; d++) if (e!.refs[d] !== inc[d].lines.get(id)) same = false;

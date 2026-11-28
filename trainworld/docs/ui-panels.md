@@ -330,7 +330,7 @@ wide so a longer date moves nothing [T-1868].
   the clock starts, a cached result's network solved again). The chosen speed's button is dimmed,
   its hover says the clock is held at 4x while demand updates and then returns to the chosen speed, and
   the cap lifts by itself; the status tag shows all the while it holds [T-1790].
-  A new line with no riders yet ("calculating...", running trains that cost and earn nothing) holds
+  A new line still "calculating..." holds
   the cap until its riders land, after quiet edits too [T-2409]. The cap is never lower
   than 4x (Anita, 2026-11-04).
   Demand that stopped (its notice) caps nothing. **A quiet edit does not cap** [T-1803,

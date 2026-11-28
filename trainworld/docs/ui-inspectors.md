@@ -137,7 +137,8 @@ purpose filter the purpose drawn is ringed in the bar.
   (once solved but not yet counted by the boarding account, or a new line's first estimate). A line already
   running keeps its last settled riders, fares and profit while it is pending, and the clock pays it its last
   settled fare income, until its new riders land [T-2773, `settled` in game/today.ts, `settledIncome` in
-  workers/clockClient.ts]: a half-done answer never shows or books a dip. With none,
+  workers/clockClient.ts]: a half-done answer never shows or books a dip. A new line has nothing settled: it shows and
+  is paid the fares of the riders it shows at each stage [T-4615]. With none,
   for a line that never had riders, the label stands alone. A group's row takes the label of its
   lines, "calculating..." first, and adds up the figures its rows show. The line inspector's counts
   block shows the same figure with its other figures, the label at the right of its heading and the
