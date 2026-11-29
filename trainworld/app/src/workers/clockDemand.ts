@@ -185,6 +185,8 @@ export function sendTrips(split = false, hours?: number[], withBoard = true) {
 }
 /** when the trips being sent began (DEV timing: `timing.sent` is the ms from then to each slice's post) */
 let sendStart = 0;
+/** T-4810: the lines last reported with trains no timetable places, so a change is reported once */
+let untimedSeen = "";
 /** what comes before any hour's slice; false if there is none to send */
 function tripsPrelude(): boolean {
   // (T-2404: a held follow-up's blueprint changes no line's run, so its trips are the same; any other waits, `sendTrips`)
@@ -192,6 +194,10 @@ function tripsPrelude(): boolean {
   if (!api || !Number.isFinite(epoch)) return false;
   putTodayGen(todayGen + 1);
   api.set_now(gameNow());
+  // (T-4810: a train its timetable cannot place vanishes from the map or jumps; never expected, so an error checks see)
+  const untimed = api.untimed_lines().join(", ");
+  if (untimed && untimed !== untimedSeen) console.error(`T-4810: lines ${untimed} run trains no timetable places on the map`);
+  untimedSeen = untimed;
   syncHolidays();
   timing.trips = 0;
   timing.board = 0;

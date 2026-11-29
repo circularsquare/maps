@@ -162,6 +162,11 @@ impl TrackApi {
     pub fn trip_versions(&self) -> Vec<u32> {
         self.trip_memo.borrow_mut().versions(&self.w.net, &self.w.svc)
     }
+    /// T-4810: the running rail lines whose trains no timetable places (`LineSvc::untimed`): drawn they would vanish or
+    /// jump. Never expected; the clock worker reports any as an error, and the edit fuzz fails on one.
+    pub fn untimed_lines(&self) -> Vec<u32> {
+        (0..self.w.svc.lines.len() as u32).filter(|&l| self.svc_line(l).is_some_and(|s| s.untimed())).collect()
+    }
     /// `trips` worked out whole, with nothing kept, for `?patch=check` and the tests.
     pub fn trips_whole(&self, epoch: f64) -> Vec<f32> {
         self.w

@@ -244,6 +244,20 @@ impl LineSvc {
     pub fn live_runs(&self) -> usize {
         if self.one_way { 1 } else { 2 }
     }
+    /// T-4810: a running rail line with trains no timetable places: a run's profile, or a variant of it, in a slot with
+    /// trains that has no phases or does not start at the run's first stop, where the train ending the other run stands.
+    /// The renderer draws no train for a profile with no phases, so such a train vanishes, and one starting elsewhere
+    /// jumps there. Never expected: `with_ends` keeps every run's first and last stops.
+    pub fn untimed(&self) -> bool {
+        if !self.ok || !self.running || self.is_bus() {
+            return false;
+        }
+        self.runs.iter().take(self.live_runs()).any(|run| {
+            let first = run.stop_s.first().copied().unwrap_or(0.0);
+            let off = |p: &Profile| p.phases.first().map_or(true, |f| (f.s - first).abs() > 1.0);
+            (0..SLOTS).filter(|&lev| self.trains[lev] > 0).any(|lev| off(&run.prof[lev]) || run.vars[lev].iter().any(|v| off(&v.prof)))
+        })
+    }
     /// Whether its trains take edge `e` that its plan has (T-3474): always, unless it runs only part
     /// of its plan.
     pub fn runs_on(&self, net: &Network, e: u32) -> bool {
@@ -1167,12 +1181,14 @@ fn run_profile_planned(run: &Run, dw: &[f64], turn: f64, plan: &profile::HoldPla
 
 /// A run's stops with the bare track ends it reverses at put in and the stops it passes left out:
 /// offsets, jumps, standing times and the stop each is (None for an end). None for a run with
-/// neither.
+/// neither. T-4810: a run's first and last stops stay in, passed or not (a line's end at a one-way station, T-4748):
+/// its train stands there at the end of the other run, so its profile always runs from its first stop to its last.
 #[allow(clippy::type_complexity)]
 fn with_ends(run: &Run, dw: &[f64], turn: f64) -> Option<(Vec<f64>, Vec<f64>, Vec<f64>, Vec<Option<usize>>)> {
     if run.ends.is_empty() && run.pass.is_empty() {
         return None;
     }
+    let last = run.stop_s.len().saturating_sub(1);
     let n = run.stop_s.len() + run.ends.len();
     let (mut s, mut jump, mut stand, mut keep) = (Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n));
     let mut e = 0;
@@ -1184,7 +1200,7 @@ fn with_ends(run: &Run, dw: &[f64], turn: f64) -> Option<(Vec<f64>, Vec<f64>, Ve
             keep.push(None);
             e += 1;
         }
-        if run.passes(j) {
+        if run.passes(j) && j != 0 && j != last {
             continue;
         }
         s.push(run.stop_s[j]);

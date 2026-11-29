@@ -156,3 +156,57 @@ fn a_balloon_still_turns_at_its_end() {
     assert!(!a.line_one_way(l));
     assert_eq!(termini(&a), vec![s]);
 }
+
+
+/// T-4810: double track out to a single-track loop (a teardrop), whose joins to the double track take it round one
+/// way, with a station on the loop: her Tallinn line's shape.
+fn teardrop() -> (TrackApi, u32, u32) {
+    let mut a = api();
+    let free = |x: f64, y: f64| [0.0, 0.0, x, y, 0.0];
+    let ends = |p: [f64; 5], q: [f64; 5]| p.iter().chain(q.iter()).copied().collect::<Vec<f64>>();
+    let near = |a: &TrackApi, x: f64, y: f64| {
+        let n = &a.w.net;
+        let d = |k: u32| (n.node_x[k as usize] - x).hypot(n.node_y[k as usize] - y);
+        (0..n.node_count() as u32).filter(|&k| n.node_ok(k)).min_by(|&p, &q| d(p).total_cmp(&d(q))).unwrap()
+    };
+    let at = |a: &TrackApi, n: u32| [1.0, n as f64, a.w.net.node_x[n as usize], a.w.net.node_y[n as usize], 0.0];
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let j = near(&a, 2000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at(&a, j), free(2600.0, -300.0)), &[], 1, false), 0, "{}", a.issues());
+    let p = near(&a, 2600.0, -300.0);
+    let round = [3600.0, -600.0, 0.0, 0.0, 4200.0, 200.0, 0.0, 0.0, 3400.0, 900.0, 0.0, 0.0, 2500.0, 350.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&ends(at(&a, p), at(&a, j)), &round, 1, false), 0, "{}", a.issues());
+    let mut st = vec![];
+    for (x, y) in [(250.0, 0.0), (3050.0, -470.0)] {
+        let n = &a.w.net;
+        let e = (0..n.edge_count() as u32).filter(|&e| n.edge_ok(e)).min_by(|&p, &q| n.project(p, x, y).1.total_cmp(&n.project(q, x, y).1)).unwrap();
+        let (px, py, _) = crate::track::geom::pos_at(n.edge_pieces(e), n.project(e, x, y).0);
+        assert_eq!(a.add_station(2, e, px, py, 200, "S".into()), 0, "{}", a.issues());
+        st.push(near(&a, px, py));
+    }
+    (a, st[0], st[1])
+}
+
+/// T-4810: a line out to a station on that loop: run 1 cannot turn back on the loop, so it passes the station (a line's
+/// end at a one-way station, T-4748) and carries on round. Its trains leave from where run 0's stand and are timed all
+/// the way round; before, its timetable came out empty and every train vanished at the station.
+#[test]
+fn a_line_ending_on_a_one_way_loop_runs_its_trains_round_it() {
+    let (mut a, t, k) = teardrop();
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[t, k], 4, 2, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issue_kinds());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(a.untimed_lines().is_empty(), "{:?}", a.untimed_lines());
+    let ls = &a.w.svc.lines[l as usize];
+    assert!(ls.running && !ls.one_way && ls.kind == LoopKind::None);
+    let (r0, r1) = (&ls.runs[0], &ls.runs[1]);
+    assert!(r1.passes(0) && r1.len > r0.len + 1000.0, "run 1 goes round the loop from the station: {:?}", r1.nodes);
+    for lev in ROW_SLOT {
+        assert!(r1.prof[lev].phases.first().is_some_and(|f| f.s == r1.stop_s[0]), "run 1 leaves from the station");
+        assert!(r1.prof[lev].duration > r0.prof[lev].duration, "and is timed all the way round");
+    }
+    // where a train stands at the end of run 0 is where run 1 leaves from
+    let (x0, y0) = a.w.svc.position(&a.w.net, l, 0, *r0.stop_s.last().unwrap());
+    let (x1, y1) = a.w.svc.position(&a.w.net, l, 1, r1.stop_s[0]);
+    assert!((x0 - x1).hypot(y0 - y1) < 1.0);
+}

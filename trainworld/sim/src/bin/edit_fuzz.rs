@@ -493,6 +493,8 @@ fn reads(a: &mut TrackApi, now: f64, all: bool) {
         }
         let bad = a.bad_paths();
         assert!(bad.is_empty(), "line paths naming no track (line, 9, entry): {bad:?}");
+        let untimed = a.untimed_lines();
+        assert!(untimed.is_empty(), "T-4810: lines whose trains no timetable places: {untimed:?}");
     }
     let changed = a.take_changed_lines();
     let lines: Vec<u32> = if all { a.lines_info().chunks(22).map(|c| c[0] as u32).collect() } else { changed };
