@@ -204,6 +204,9 @@ fn main() {
     // T-1192: a line through one continuous city (borders.json `seamless`, by pipeline/seams.py)
     // takes its own factor; each listed pack is tier 0, so its one region is its own
     let mut seamless: HashMap<(usize, usize), f32> = HashMap::new();
+    // T-4692: the factors this solve read, by pair of pack ids, written to each solved pack's `joint` block so a
+    // later join can tell which packs were solved at a factor borders.json has since moved (pipeline/seam_record.py)
+    let mut seam_read: Vec<(String, String, f64)> = vec![];
     if !has("--no-seamless") {
         let at = |id: &str| region_key.iter().position(|k| k.1 == format!("pack {id}"));
         for s in borders["seamless"].as_array().into_iter().flatten() {
@@ -212,6 +215,7 @@ fn main() {
                     let f = s["factor"].as_f64().unwrap() as f32;
                     seamless.insert((a, b), f);
                     seamless.insert((b, a), f);
+                    seam_read.push((s["a"].as_str().unwrap().to_string(), s["b"].as_str().unwrap().to_string(), f as f64));
                 }
             }
         }
@@ -850,6 +854,12 @@ fn main() {
             "long_share": long_share,
             "long_km": [r0, r1],
             "long_out": long_out[pi],
+            // T-4692: the seamless factors this solve read for this pack, by the other pack's id (both were loaded)
+            "seamless": seam_read.iter().filter_map(|(a, b, f)| match (a == &p.id, b == &p.id) {
+                (true, _) => Some((b.clone(), json!(f))),
+                (_, true) => Some((a.clone(), json!(f))),
+                _ => None,
+            }).collect::<serde_json::Map<_, _>>(),
         }));
         let (h2, b2) = pack::with_gravity(&p.header, &p.bin, &pg).unwrap_or_else(|e| panic!("{}: {e}", p.id));
         let back = pack::parse(&h2, &b2).unwrap();

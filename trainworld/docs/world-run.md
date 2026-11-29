@@ -245,11 +245,16 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   through one continuous city, `borders.json`) that the registered packs make now. A failed `seams.py` only warns.
   A pair whose factor moved with neither pack in a unit the join solved is named in the report's problems: its
   packs' solves are stale. `join --reseam` runs `seams.py` and solves again every unit holding a registered pack
-  of a moved pair, with the market step and freeze after (`--ids a,b` names the packs instead: a solve that failed,
+  of a moved pair or a pack whose record is stale (T-4692, below), with the market step and freeze after (`--ids a,b` names the packs instead: a solve that failed,
   or the ids a join listed; `--dry` prints the moved pairs and the units, writing nothing). A unit that fails is
   restored and named in the problems; nothing parks. `borders.json` is written before the solves, so a second
   `--reseam` finds nothing moved: retry with `--ids`. Cost: every unit it touches solves whole, as in "A join
   costs its groups", so batch it with a country's rebuild.
+- **Seamless factors a pack was solved at** (T-4692): `joint_gravity` writes the seamless factors it read into each solved
+  pack's header (`gravity.joint.seamless`, by the other pack's id; `gravity.joint.packs` is what it loaded). A join ends
+  by naming every registered pack whose record differs from `borders.json` now (the output and the report's
+  `seamless_stale`; a note, not a problem), and `python pipeline/seam_record.py` prints them with the `--ids` list for
+  `join --reseam`. A pack solved before this has no record and is listed as unrecorded, not stale.
 - **The market step again** (T-2777): a join whose market step failed leaves the solves done and the packs shipped.
   `join --market-only` redoes just that step and the routed drives after it, with the id list of the failed join's own `register ... --market
   --trips` line (the last one in the newest `<batch>/join.market.log`; `--from-log <that file>` picks another,

@@ -573,6 +573,8 @@ Run with `..\venv\Scripts\python.exe` (the maps venv).
 - `seams.py [--dry]`: zone lines through one continuous city and their commute factors, written to
   `borders.json` `seamless` for `joint_gravity` (T-1192, docs/zones.md 4); about 3 minutes. Every join runs it first,
   and `join --reseam` solves again where a factor moved (T-2112, docs/world-run.md "Seamless pairs").
+  `borders.json` `seamless` for `joint_gravity` (T-1192, docs/zones.md 4); about 3 minutes. `seam_record.py`: the packs whose
+  last solve read another seamless factor than `borders.json`'s (from each pack's `gravity.joint.seamless`, T-4692; `world_run.py` join names them).
 - `plan_config.py`: a planned row's `CITIES` config, every field from the row or a rule, then its
   country module's `plan_hooks(row)` keys (T-555; `build_city.py` takes every planned row through
   it); `osm_units.py <id>`: its outline from the

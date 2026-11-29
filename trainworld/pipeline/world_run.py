@@ -1583,6 +1583,17 @@ class Run:
         order = [c["id"] for c in self.registry()["cities"]]
         return sorted({i for p in pairs for i in p} & set(order), key=order.index)
 
+    def reseam_ids(self, want, moved):
+        """T-4692: the packs `join --reseam` solves: --ids, else the packs of a moved pair plus the packs whose
+        last solve read another seamless factor than borders.json's now (seam_record.py)."""
+        if want:
+            return want
+        shared()
+        import seam_record
+        old = seam_record.stale_ids(seam_record.check(self.packs, self.root / "pipeline/borders.json"))
+        order = [c["id"] for c in self.registry()["cities"]]
+        return sorted(set(self.pair_ids(moved or [])) | (set(old) & set(order)), key=order.index)
+
     def join(self, shipped, L):
         changed = set(shipped)
         solved = set()
@@ -1627,6 +1638,7 @@ class Run:
             self.report.setdefault("problems", []).append(
                 f"seamless factors moved for {', '.join('-'.join(p) for p in stale)}, outside this join's solves; "
                 f"their solves are stale (world_run.py join --reseam --ids {','.join(ids_stale)})")
+        self.seam_stale()
         order = [c["id"] for c in self.registry()["cities"]]
         ids = sorted((i for i in changed if i in order), key=order.index)  # a unit that parked later took its packs out
         self.market_step(ids, L)
@@ -1680,6 +1692,23 @@ class Run:
                 changed |= set(u["members"]) | set(u.get("fixed", []))
         order = [c["id"] for c in self.registry()["cities"]]
         self.market_step(sorted((i for i in changed if i in order), key=order.index), L)
+
+    def seam_stale(self):
+        """T-4692: every registered pack whose last solve read a seamless factor other than borders.json's now
+        (seam_record.py), named in the output and the report; it is a note, not a problem, since the packs it names
+        are mostly not this join's (`join --reseam --ids a,b` solves them). A failed check only warns."""
+        try:
+            shared()  # puts the pipeline on the path (the runner runs with -I, T-779)
+            import seam_record
+            res = seam_record.check(self.packs, self.root / "pipeline/borders.json")
+        except Exception as e:
+            print(f"  warning: seamless factors of the packs not checked: {e}", flush=True)
+            return
+        self.report["seamless_stale"] = {"packs": seam_record.stale_ids(res), "unrecorded": len(res["unrecorded"])}
+        for ln in seam_record.lines(res)[:len(res["stale"])]:
+            print("  " + ln, flush=True)
+        if res["stale"]:
+            print(f"  {len(res['stale'])} packs solved at an old seamless factor (world_run.py join --reseam --ids {','.join(seam_record.stale_ids(res))})", flush=True)
 
     def market_step(self, ids, L):
         """The join's market and trips step for `ids` (registry order). Its limit grows with the registry,
@@ -1766,7 +1795,7 @@ class Run:
         if self.o.get("dry"):
             self.logs.mkdir(parents=True, exist_ok=True)
             moved = self.seams(self.logs / "join", dry=True)
-            ids = want or self.pair_ids(moved or [])
+            ids = self.reseam_ids(want, moved)
             ok, _, groups = self.step("@groups", ids, self.logs / "join.groups.log", threads=1) if ids else (True, 0, [])
             print(f"{len(ids)} packs: {' '.join(ids)}")
             for u in groups if isinstance(groups, list) else []:
@@ -1790,7 +1819,7 @@ class Run:
                     moved = self.seams(L)
                     if moved is None:
                         raise RunFault("seams.py failed, so there is no list to solve against; see the log")
-                    ids = want or self.pair_ids(moved)
+                    ids = self.reseam_ids(want, moved)
                     for p in moved:
                         print(f"  moved: {'-'.join(p)}", flush=True)
                     if ids:
@@ -2024,6 +2053,8 @@ class Run:
                          (f"; deleted {len(rr.get('deleted', []))} files" if rr.get("deleted") else ""))
         if "join_seconds" in self.report:
             lines.append(f"joint solve and market, once for the batch: {self.report['join_seconds'] / 60:.1f} min")
+        if self.report.get("seamless_stale", {}).get("packs"):
+            lines.append(f"seamless factor: packs solved at an old one (join --reseam --ids): {','.join(self.report['seamless_stale']['packs'])}")
         for p in self.report.get("problems", []):
             lines.append("problem: " + p)
         text = "\n".join(lines)
