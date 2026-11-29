@@ -37,13 +37,22 @@ const MAX_PANICS = 8;
 
 type Counts = { cash: number; fleet: number; fleetFast: number; fleetBus: number; fleetFerry: number; fleetFerrySmall: number; fleetFerryLarge: number; fleetTram: number };
 /** the network as of the last whole copy (`journal` holds the edits after it), and cash and fleet as of the last edit */
-type Kept = Counts & { net: Uint8Array };
+type Kept = Counts & { net: Uint8Array; lineIds: Map<string, string> | null };
 export let kept: Kept | null = null;
 function countsNow(a: TrackApi): Counts {
   return { cash: a.cash(), fleet: a.fleet(), fleetFast: a.fleet_fast(), fleetBus: a.fleet_bus(), fleetFerry: a.fleet_ferry(), fleetFerrySmall: a.fleet_ferry_small(), fleetFerryLarge: a.fleet_ferry_large(), fleetTram: a.fleet_tram() };
 }
+/** T-4713: the id each live line has after a load: a save numbers lines densely (sim save.rs), so a line deleted
+ * earlier moves every later line down by one. null when the model cannot answer, so ids stay as they are. */
+export function loadedLineIds(a: TrackApi): Map<string, string> | null {
+  try {
+    const info = a.lines_info(), ids = new Map<string, string>();
+    for (let i = 0; i < info.length; i += 22) ids.set(String(info[i]), String(ids.size));
+    return ids;
+  } catch { return null; }
+}
 function modelNow(a: TrackApi): Kept {
-  return { net: a.save(), ...countsNow(a) };
+  return { net: a.save(), lineIds: loadedLineIds(a), ...countsNow(a) };
 }
 
 // ---------------------------------------------------------------- the crash copy (T-4457)

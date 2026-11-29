@@ -14,8 +14,7 @@ import type { EditOp, PaidFor, PiInput, RouteAsk, RouteEnd, StationAt } from "./
 /** `add_station`'s kind for a station placed on an edge, the click and its ghost alike: 2 places it off the track as an
  * anchor, the edge left whole (T-4037); 4 would split the edge, as stations were placed before. */
 export const STATION_KIND = 2;
-import { saves } from "./slots";
-import { addPorts, connectBusStop, newLineRows, newLineWeekends, nextBusName, renameBusStop, renameComplex, renameStation, renameStations } from "./clockDemand";
+import { saves } from "./slots";import { addPorts, connectBusStop, newLineRows, newLineWeekends, nextBusName, renameBusStop, renameComplex, renameStation, renameStations } from "./clockDemand";
 import { cityFares, setLineFare } from "./clockFares";
 import { stateRows } from "./clockMain";
 import { settleOwedNow } from "./clockFollowUp";
@@ -86,22 +85,30 @@ function withAutoFast(a: TrackApi, line: number, edit: () => number): Applied {
   return { r: 0, charge: charge + a.last_charge(), trainCharge: trainCharge + a.last_train_charge() };
 }
 
-/** T-3319: the header's shapes, of the lines there are (a deleted line's stays in hand, for an undo) */
-export function savedShapes(): Pick<SaveHeader, "shapes"> {
-  if (!lineShapes.size) return {};
-  const info = api!.lines_info(), alive = new Set<string>();
-  for (let i = 0; i < info.length; i += 22) alive.add(String(info[i]));
-  const shapes = Object.fromEntries([...lineShapes].filter(([id]) => alive.has(id)));
-  return Object.keys(shapes).length ? { shapes } : {};
+/** T-4713: a header record kept by line id, written under the ids the load will give, of the lines there are
+ * (a deleted line's record stays in hand in the game, for an undo, but not in the file) */
+function byLoadedId<T>(rec: Readonly<Record<string, T>>, ids: Map<string, string> | null): Record<string, T> {
+  if (!ids) return { ...rec };
+  const out: Record<string, T> = {};
+  for (const [id, v] of Object.entries(rec)) { const to = ids.get(id); if (to !== undefined) out[to] = v; }
+  return out;
 }
 
-/** T-3420: the header's hidden lines, of the lines there are */
-export function savedHidden(): Pick<SaveHeader, "hidden"> {
-  if (!hiddenLines.size) return {};
-  const info = api!.lines_info(), alive = new Set<string>();
-  for (let i = 0; i < info.length; i += 22) alive.add(String(info[i]));
-  const hidden = [...hiddenLines].filter((id) => alive.has(id));
-  return hidden.length ? { hidden } : {};
+/** T-4713: the header's per-line records (fares, days, notes, shapes, hidden), numbered as the saved track will be.
+ * `ids`: the load's numbering of the lines in the track bytes being saved (a stopped model's kept copy has its own). */
+export function savedLineRecords(ids: Map<string, string> | null, fares: SaveHeader["fares"], lineDays: SaveHeader["lineDays"] | undefined, notes: ReadonlyMap<string, [number, string]>): Pick<SaveHeader, "fares" | "lineDays" | "notes" | "shapes" | "hidden"> {
+  const { lines, ...rest } = fares;
+  const ownFares = lines ? byLoadedId(lines, ids) : {};
+  const days = lineDays ? byLoadedId(lineDays, ids) : {};
+  const shapes = byLoadedId(Object.fromEntries(lineShapes), ids);
+  const hidden = ids ? [...hiddenLines].flatMap((id) => ids.get(id) ?? []) : [...hiddenLines];
+  return {
+    fares: Object.keys(ownFares).length ? { ...rest, lines: ownFares } : rest,
+    ...(Object.keys(days).length ? { lineDays: days } : {}),
+    notes: byLoadedId(Object.fromEntries(notes), ids),
+    ...(Object.keys(shapes).length ? { shapes } : {}),
+    ...(hidden.length ? { hidden } : {}),
+  };
 }
 
 /** T-3319: a new line takes no shape left by a deleted line whose id it reuses; a copy takes its source's. */
