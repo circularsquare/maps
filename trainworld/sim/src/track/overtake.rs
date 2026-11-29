@@ -28,6 +28,10 @@ const CYCLE_MAX_K: usize = 12;
 /// number the longer headway over the shorter, so a rate near zero would take it minutes (T-3238).
 /// Its shortest row where that is shorter (T-3542: rows from two hours).
 const HEADWAY_MAX_S: f64 = 4.0 * 3600.0;
+/// T-4590: the share of each hour the two lines' trains take at the spacing from which a sweep starts trains over the
+/// slower run's whole stretch and two headways each side, as all did before: near it a queue clears slowly or never, and
+/// the outcome depends on how many trains come first.
+const CROWDED: f64 = 0.9;
 /// Results kept per plan, by the two lines' rates: room for a settle's last rates on weekdays and on weekends,
 /// the weekend service sharing the weekdays' plans (T-4431).
 const MEMO: usize = 16;
@@ -267,11 +271,11 @@ impl Plan {
         }
         let (hf, hs) = ((3600.0 / tf).min(cap), (3600.0 / ts).min(cap));
         let c = cycle(hs, hf);
-        let mut best: Option<(f64, Outcome)> = None;
+        let (mut best, mut wide): (Option<(f64, Outcome)>, f64) = (None, 0.0);
         let (mut costs, mut slow) = (Vec::with_capacity(PHASES), Vec::with_capacity(PHASES));
         let mut tr = Trains::default();
         for k in 0..PHASES {
-            let (o, most) = self.sweep(&mut tr, hs, hf, hf * k as f64 / PHASES as f64, c);
+            let (o, most) = self.sweep_held(&mut tr, hs, hf, hf * k as f64 / PHASES as f64, c, &mut wide);
             let held = o.waits.iter().sum::<f64>() + o.behind;
             let cost = o.loss * tf + held * ts;
             costs.push(cost);
@@ -291,9 +295,33 @@ impl Plan {
         let o = self.best(3600.0 / hf, 3600.0 / hs, HEADWAY_MAX_S);
         let c = cycle(hs, hf);
         let mut tr = Trains::default();
-        let (o, _) = self.sweep(&mut tr, hs, hf, o.offset, (3600.0 / c).ceil().max(1.0) * c);
+        let (o, _) = self.sweep_held(&mut tr, hs, hf, o.offset, (3600.0 / c).ceil().max(1.0) * c, &mut 0.0);
         let n = self.points.len();
         (o, (0..tr.ns).filter(|&i| tr.measured[i]).map(|i| tr.wait[i * n..(i + 1) * n].to_vec()).collect())
+    }
+
+    /// T-4590: `sweep` with trains reaching the stretch far enough before and after the ones it measures (the slower
+    /// ones from 0, the faster ones from `x`, for `c`) to meet every one of them: two trains meet only where they reach
+    /// it closer together than what one run gains on the other by some point of the stretch, plus the slower one's holds
+    /// or the faster one's loss, plus the longer headway (a slower train waits less than one for a faster one, and a
+    /// train ahead holds one a spacing). The holds are known only after: `wide` (s) is the most allowed for, widened and
+    /// the phase swept again when a train it measures was held or lost more. Never more trains than the whole stretch
+    /// and two headways each side, which every sweep took before.
+    fn sweep_held(&self, tr: &mut Trains, hs: f64, hf: f64, x: f64, c: f64, wide: &mut f64) -> (Outcome, f64) {
+        let p0 = (self.start[0] - self.start[1]).abs();
+        let gain = self.points.iter().map(|p| (p.slow[0] - p.fast[0]).abs().max((p.slow[1] - p.fast[1]).abs())).fold(p0, f64::max);
+        let most = self.points[self.points.len() - 1].slow[0] + 2.0 * hs.max(hf);
+        let full = (-most, c + most);
+        let crowded = self.spacing * (1.0 / hs + 1.0 / hf) >= CROWDED;
+        loop {
+            let w = gain + hs.max(hf) + *wide;
+            let span = if crowded || w + x >= most { full } else { (-w, c + x + w) };
+            let (o, longest, held) = self.sweep(tr, hs, hf, x, c, span);
+            if held <= *wide || span == full {
+                return (o, longest);
+            }
+            *wide = held;
+        }
     }
 
     /// One cycle of departures, the faster trains reaching the start `x` after the slower ones:
@@ -304,15 +332,15 @@ impl Plan {
     /// next one) or past one faster headway and the lead (T-3238: the next faster train then catches
     /// it as surely as this one did, so waiting longer only grows the round trip with the slower
     /// headway, and a line with fewer trains than such waits never settled, its rate halving each
-    /// round toward zero). The outcome over the trains reaching the start in `[0, c)`, after a warm-up, and
-    /// the most any of those slower trains waits in all (s); their waits stay in `tr`.
-    fn sweep(&self, tr: &mut Trains, hs: f64, hf: f64, x: f64, c: f64) -> (Outcome, f64) {
+    /// round toward zero). The outcome over the trains reaching the start in `[0, c)`, of trains reaching it in `span`
+    /// (s), the most any of those slower trains waits in all, and the most any of them is held or any faster one loses
+    /// (s); their waits stay in `tr`.
+    fn sweep(&self, tr: &mut Trains, hs: f64, hf: f64, x: f64, c: f64, span: (f64, f64)) -> (Outcome, f64, f64) {
         let n = self.points.len();
-        let warm = self.points[n - 1].slow[0] + 2.0 * hs.max(hf);
         tr.clear();
         for (slow, h, x0, stand) in [(true, hs, 0.0, self.start[0]), (false, hf, x, self.start[1])] {
-            let first = ((-warm - x0) / h).floor() as i64;
-            let last = ((c + warm - x0) / h).ceil() as i64;
+            let first = ((span.0 - x0) / h).floor() as i64;
+            let last = ((span.1 - x0) / h).ceil() as i64;
             for i in first..last {
                 let t0 = x0 + i as f64 * h;
                 tr.t0.push(t0);
@@ -401,22 +429,26 @@ impl Plan {
         }
         let (end, end_s) = (self.points[n - 1].fast[0], self.points[n - 1].slow[0]);
         let (mut loss, mut nf) = (0.0f64, 0.0f64);
-        let (mut waits, mut nsm, mut behind, mut most) = (vec![0.0f64; n], 0.0f64, 0.0f64, 0.0f64);
+        let (mut waits, mut nsm, mut behind, mut most, mut held) = (vec![0.0f64; n], 0.0f64, 0.0f64, 0.0f64, 0.0f64);
         for i in (0..tr.t0.len()).filter(|&i| tr.measured[i]) {
             if i < ns {
                 let w = &tr.wait[i * n..(i + 1) * n];
                 nsm += 1.0;
                 waits.iter_mut().zip(w).for_each(|(a, w)| *a += w);
                 let sum = w.iter().sum::<f64>();
-                behind += tr.arr[i] - tr.t0[i] - end_s - sum;
+                let late = tr.arr[i] - tr.t0[i] - end_s;
+                behind += late - sum;
                 most = most.max(sum);
+                held = held.max(late);
             } else {
                 nf += 1.0;
-                loss += tr.arr[i] - tr.t0[i] - end;
+                let late = tr.arr[i] - tr.t0[i] - end;
+                loss += late;
+                held = held.max(late);
             }
         }
         waits.iter_mut().for_each(|w| *w /= nsm.max(1.0));
-        (Outcome { loss: loss / nf.max(1.0), waits, behind: behind / nsm.max(1.0), offset: x, costs: vec![], slow: vec![], hf }, most)
+        (Outcome { loss: loss / nf.max(1.0), waits, behind: behind / nsm.max(1.0), offset: x, costs: vec![], slow: vec![], hf }, most, held)
     }
 }
 

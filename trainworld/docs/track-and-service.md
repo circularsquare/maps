@@ -1146,7 +1146,9 @@ stops at a station with passing tracks strictly inside the stretch (a passing po
 makes it wait there instead. Per demand level, from the two
 lines' headways and free profiles, train by train over one cycle of departures (the shortest whole
 number of the slower headway that is a whole number of the faster one, at most 12 of them and 2 hours,
-else 2 hours), after a warm-up. The headways are those the timetable runs to (T-2245,
+else 2 hours), among the trains before and after it that could meet them (T-4590: within what one run gains on the
+other by some point, the holds and the longer headway; within the slower run's whole stretch and two headways where the
+two lines' trains need 90% of each hour at `s`). The headways are those the timetable runs to (T-2245,
 `overtake::pattern_tph`): a line keeping a headway the player set is timetabled at it, as its trains
 run it (or up to 0.5% over it, 6.3 "Headway mode"), so two lines set to 10 minutes meet at the same
 stations every trip; other lines at their rates. At every place either run stops, each train keeps `s` behind the one ahead (only
