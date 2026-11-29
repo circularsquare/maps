@@ -21,9 +21,9 @@
     "by": "maps-fc"
   },
   {
-    "id": "a-2026-11-29-36",
-    "title": "T-4758 same-way platforms design",
-    "text": "T-4758, stations with two tracks running the same way (needed before 0.5). Design in notes/T-4758.md, revised after Gemini's review (11 of 13 findings real, all folded in). About 4 hours of agent work in four stages; stage 0 (bug fixes that stand alone) starts now. OK to build it as recommended?\n1. Allow two tracks running the same way at a station. This changes what players can build. Recommend yes.\n2. A station where every track runs one way is served once each round trip, instead of the edit being refused. Yes.\n3. Each line's platform is saved with the line (one more server save-check update before 0.5). Yes.\n4. A platform under a reversed track stays and serves the new way; a single-track station given a second track keeps today's rule. Yes.\n5. New line in the check before the edit: \"{line} stops at another platform at {station}\". Add it.\n6. Keep one refusal: \"Two tracks can't run the same way through a station where tracks meet.\" Keep.\n7. Crowds per platform after 0.5; loop lines pick their platform automatically, with no platform buttons on loops for 0.5. Yes.",
+    "id": "a-2026-11-29-37",
+    "title": "China mirror test account",
+    "text": "China mirror (T-4769): it isn't $2 a month. Tencent EdgeOne is the only one likely to help mainland players: about $4-8 a month at normal traffic, up to about $60 in a month where the game goes viral (Hong Kong bandwidth is charged extra). Bunny was no faster than Cloudflare from mainland test probes. Recommendation: test for free first with a free EdgeOne account and a cn.anita.garden test address (no card), check where mainland players land, and pay only if it's Hong Kong, Japan or Singapore. Three things only you can do, whenever suits:\n1. OK to make the free EdgeOne account and cn.anita.garden test address? Steps: C:\\Users\\anita\\projects\\maps\\trainworld\\notes\\T-4769.md\n2. At localhost:8800/twstats/ (admin key), how many game starts in Chinese cities in the last 30 days? That says whether it's worth doing.\n3. Optional: in the Beijing evening (12:00-16:00 UTC), run itdog.cn/http on https://anita.garden/trainsworld/assets/clock.worker-e7FkkRyC.js and https://data.anita.garden/trainworld/2026-11-25/sha.bin and send the tables.",
     "since": "2026-11-29",
     "by": "maps-a9"
   }

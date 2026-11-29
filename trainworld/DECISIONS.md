@@ -19,6 +19,7 @@ entries before the cut are in git history and in
 artifacts/trainworld/T-4120/.
 
 ## Track
+- 2026-11-29 (Anita, T-4758): A station spans any number of tracks; each platform follows its track's set direction, and a drawn bundle takes its directions from what connects to it (AB into the outer pair, AB into the middle: AABB), never assumed ABAB. Lines spread over about-equally-quick platforms. All in 0.5.
 - 2026-11-29 (Anita's design yes, T-4711): Levels go to -30 and +30 (240 m) with Settings' Any level: the deepest metro stations are about 100 m down and tall viaducts higher; past ±5 a level costs the tables' outermost step more (track 0.5x up, 0.4x down). notes/T-4711.md
 - 2026-11-29 (T-3965, tw/track): the sandbox starts get their stations as anchors from realsave through T-3961's own merge, not a converter of their own; realsave reads no ground, so the game prices joined pieces again on load. notes/T-3965.md
 
@@ -115,7 +116,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-12 (Anita, T-206): A schedule edit takes effect at the game time it is made; trains are added or removed only at line ends (Anita), running trains finishing the old pattern, which is never saved. Chosen over per-train state stepped by the clock. notes/T-206.md
 
 ## Demand
-- 2026-11-29 (T-4720, T-4759): The trip explorer and selection bubbles count a far place pair's zone pairs under 0.01 trips a day as one lump with no rail (`Market::lumped`). Lie: the lump is priced centre to centre and leans by the far place's touristiness; zoomed-in far zone bubbles leave them out. notes/T-4759.md
+- 2026-11-29 (T-4720, T-4759): The trip explorer and selection bubbles count a far place pair's zone pairs under 0.01 trips a day as one railless lump (`Market::lumped`). Lie: the lump is priced centre to centre and leans by the far place's touristiness; zoomed-in far zone bubbles leave them out. notes/T-4759.md
 - 2026-11-29 (Anita, T-4721): Commutes and outings across a zone line take the local car, each end's street speeds from the market's own sites (option A, no rebuild), on the routed road km alone. Lie: an end is its 6 km zone's mean, residents stand in for commuters, and routed slow-road minutes are dropped. notes/T-4721.md
 - 2026-11-29 (Anita, T-4718): riders skipping an infrequent direct line (every 30+ min) for a frequent line with a change is working as ridden (T-4041's first-train rule: riders turn up at random times); kept. Future "roundabout routes" reports: check this first (Tokyo save, Haneda's direct line 41% against the Airport Line). notes/T-4718.md
 
@@ -314,6 +315,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-10 (Anita, T-087): A train's fill is a gauge: half full when seats are taken, full at crush, red rim over, showing the busiest hour by default. Fill in proportion to crush and colouring trains by load were rejected.
 
 ## Saves and performance
+- 2026-11-29 (T-4442): A click after a run's settle has set rates puts them back (the undo's put-rates path) and begins the work again, so a quick run still ends as one exact edit; ruled out: beginning again from the settled rates, a wider lie. notes/T-4442.md
 - 2026-11-29 (T-3160): the build writes non-ASCII as escapes so V8 holds script source at one byte a character (page source 15.5 -> 8.3 MB, all scripts 44 -> 26 MB); costs about 3% more gzip, a little more for Russian and Japanese text. notes/T-3160.md
 - 2026-11-29 (T-3493): demand workers send bubble sums only for zones on screen (all-China page buffers peak 871 -> 657 MB); the lie: a zone never shown since the last final, flown to during an edit's calculation, has no bubbles until its own final. notes/T-3493.md
 - 2026-11-29 (T-3642): A shared copy keeps each region's money days for its last 120 days only (the network's history stays whole): region ledgers were most of a long game's share. Rounding the figures was ruled out (6% smaller). notes/T-3642.md

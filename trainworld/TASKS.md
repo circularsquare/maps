@@ -38,18 +38,15 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4728 [P3] {L:timetables} Interlined lines compare weekend to weekday timetables
   - Context: A player on Discord (11-26): "When trains interline, it looks like the weekend timetables of the line being edited is being compared to the weekday timetables of other lines." Weekend work since (T-4549, T-4557) may have fixed it. Reach: players who interline, a few.
   - Goal: Weekend timetables compare only with weekend ones, shown on a small case.
-- T-4745 [P2] {L:track-rework} Plain double track loads as fast as master (taking, 2026-11-29, agent bench4745)
-  - Context: The compile costs under 1% of the load (notes/T-4745.md profile); what the merged build adds on NYC's old save is converting its stations, about 0.6 s, which a player pays once. The current master has never been benched: one perf_bench run of the tree decides whether anything is left.
-  - Goal: NYC on the current master within noise of mastertip-nyc (first map 6.7 s, cpu.load 189.6), or the station merge trimmed where the run shows a real gap.
 - T-4753 [P3] {L:route-choice} Trip tool road km follows the pressed points
   - Context: Hover fixed (178.3 km when the trip is cell to area; plain straight line when the game falls back to whole places). Left: the Drive row shows the places' mean (127 km) in that fallback; needs a pressed point turned into its 6 km area (worker message or WASM). notes/T-4753.md
   - Goal: Pressing Ise and Hamamatsu shows about 178 km by road on every focus, or the Drive row says it is the places' mean.
   - Other: notes/T-4742.md, notes/T-4752.md
 - T-4754 [P3] {L:track-drawing} Track levels in 0.2 steps
   - Context: You, 11-29: players want fractional heights so a ramp can span more than one segment while turning. Junctions and stations need fractions too: a new save format, about 150 min (notes/T-4711.md). Shift-click in Any level mode only.
-- T-4758 [P1] {L:track-rework} Stations with two tracks running the same way
-  - Context: You, 11-29: we only ship once a station can have two tracks running the same way; until then "run trains one way" is refused where a line would move platform (T-4751), never shown to players. Needed before the 0.5 publish.
-- T-4759 [P3] {L:ridership-checks} Far zone bubbles show about half a far place's trips
+- T-4758 [P1] {L:track-rework} Stations with any number of platforms and directions (taking, 2026-11-29, agent tri4758)
+  - Context: You, 11-29: same-way platforms are one case of a station with any number of platforms in any arrangement of directions; build AA/BB quad with it; place a station on N tracks and it works out each track's way from what feeds in. First design (notes/T-4758.md, Gemini-reviewed) is being widened. Needed before 0.5.
+- T-4759 [P3] {L:ridership-checks} Far zone bubbles show about half a far place's trips (taking, 2026-11-29, agent far4759b)
   - Context: Place bubbles fixed: a far open place's bubble now counts its zone pairs under 0.01 trips a day. Zoomed in, its 6 km zone bubbles still leave them out, so one can show half the explorer's figure for that zone. Listing every far zone adds 384 bytes a zone to each answer (Wausau: 717 KB); a 0.5-trip floor bounds it.
   - Goal: A far 6 km zone's bubble matches the explorer for that zone within 1%, the answer kept small.
   - Other: notes/T-4720.md; notes/T-4759.md
@@ -204,8 +201,8 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: From review30 of T-4272: a purchase is shared by value between every line whose cars rose, across fleets, so part of a bus purchase can be booked to a rail line's regions. The total is right.
   - Goal: Each mode's purchase booked only to lines of that mode.
   - Other: notes/T-4272.md "Left"
-- T-4442 [P1] {L:edit-speed} Later clicks on running track under 100 ms (taking, 2026-11-29, agent clicks4442b)
-  - Context: Stage 1 (11-28, tree clicks4442): a quick run shares its train work (your 11-27 yes), which now runs in three pieces a click can go between; a click during the last (the settle and timing) still waits. Left: that piece split, trains noted only for lines reached, far lines later only if still slow, then your Asia click run.
+- T-4442 [P1] {L:edit-speed} Later clicks on running track under 100 ms (taking, 2026-11-29, agent clicks4442c)
+  - Context: Stages 1-2 (11-28, 11-29): a quick run shares its train work, now five pieces a click can go between, still exact. Your Asia click run: later clicks 199, 45, 126 ms, waiting behind the timing piece (48 ms), the trains noted (20), a station's name task (44) and the page's own work. Next: those, then the run again.
   - Goal: Every station and track delete of the click run confirmed within 100 ms on your Asia save, timed in the page.
   - Other: Folds in T-4272, T-4432 (splitting the settle, the fallback), T-4446, T-4464. Stages A1, C4, C7 in notes/T-4267.md section 4; notes/T-4281.md "Stage 4"; notes/T-4272.md; notes/T-4442.md
 - T-4445 [P2] {L:edit-speed} {after:T-4431} The weekend work costs only the edited lines
@@ -292,9 +289,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Other: notes/T-4071.md group 3
 - T-4053 [P3] {L:borders} Common language border factor
   - Context: Your scratch pad, 11-22: "i think bogota-quito travel might be a bit small? relative to number of planes (liek 6 a day, maybe 2000 people a day vs our 800) i wonder if we should do a like 'common language' border multiplier... and maybe also between like switzerland and france". A new demand factor: the design goes to you first.
-- T-4070 [P2] {L:station-placement} Ctrl click draws a station box without snapping
-  - Context: Your scratch pad, 11-23: "some people also dislike the snapping when drawing station boxes, we can also ctrl click to override here." Same gesture as T-4069; the track rework's station tool (T-4037 g3/g4) is changing placement now, so after that lands.
-  - Goal: Ctrl+click draws the station box where the pointer is, no snapping.
 - T-3247 [P2] {L:attractions} {after:next world rebuild} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -406,10 +400,11 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Other: notes/T-1200.md and notes/T-1211.md.
 
 ## Interface
-- T-4764 [P3] {L:small-fixes} Panic recovery gives a game's lines new ids
-  - Context: icon4713 (11-29): a panic recovery reopens the dense copy, so a game with a deleted line gets new line ids while the worker's per-line maps (fares, notes, shapes) keep the old ones. Older than the T-4713 fix, rare.
-  - Goal: Per-line records stay with their lines through a panic recovery.
-  - Other: notes/T-4747.md
+- T-4769 [P3] {L:loading} {waits:Anita} A China mirror test on EdgeOne Free
+  - Need from Anita: OK to make a free EdgeOne account and a cn.anita.garden test address (no card)? Yes if twstats shows real China starts.
+  - Context: Researched (notes/T-4769.md): EdgeOne Personal about $4-8 a month at 50 GB of China traffic, about $60 in a viral month; Bunny no faster than Cloudflare from mainland probes. Plan: a free EdgeOne test address (cn.anita.garden) first, pay only if mainland players land on Hong Kong, Japan or Singapore.
+  - Goal: A monthly cost from our traffic, mainland probe timings with and without it, and the steps you'd do, for your yes.
+  - Other: notes/T-4725.md
 - T-4373 [P4] {L:small-fixes} Line panel shows another city's line and won't close
   - Context: A player on 0.4.7.1 (tw-feedback 1795758918-74f19db0, 11-27): with the list filtered to Tokyo, the open panel showed a Gifu to Nagoya line's stops under a Tokyo line. Not reproduced 11-27: the panel keys by line id, and Escape or a map click close it.
   - Goal: Reopen if another player reports it with steps or a diagnostics download.
@@ -938,10 +933,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Your TODO.md, 11-20, from player suggestions: "station logo?? paint it?" Design for you first.
 
 ## Track and trains
-- T-4765 [P1] {L:track-rework} Same-way platforms stage 0 fixes (taking, 2026-11-29, agent plat4765b)
-  - Context: Code read and each fix settled in notes/T-4765.md (no code changed yet): track removal at a station pinned by slot, passing tracks where a way has two platforms, back_watch's shortcut, twin ways, lengthening an anchor. One new refusal string waits on issues.ts and en.json, held by T-4711.
-  - Goal: Each fixed with a Rust test; NYC figures unchanged.
-  - Other: notes/T-4758.md "Stage 0"
 - T-4345 [P3] {L:fares} A fee to use a station's park and ride
   - Context: You, 11-25: "i think there probably also are some people having issues with parking lots with non tram lines. but yeah we can just do this for now. can maybe file like charging a fee to use parking lot as a task, could be fun". A rail station's lot costs US$40k a day and earns nothing.
   - Goal: A design for a parking fee that earns money and puts some drivers off, shown to you before it is built.

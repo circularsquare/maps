@@ -1,20 +1,24 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session 56b2647c-a805-4f0d-ab80-3a52ab59ceee, name maps-a9, account 2 (claude2), since 2026-11-29 18:15 UTC
-Updated: 2026-11-29 19:33 UTC.
+Updated: 2026-11-29 20:32 UTC.
 diary notes/handoff-log.md. Her time UTC-5. Core cap 14 (her word 11-28 19:45 her time); ask before raising.
 
 Her messenger: maps-a2 (remote control, no Code Mode). Answer its "From Anita:" messages by SendMessage to it.
 
 ## Next
-0. Track rework merged (fe7ddde1c); shonei-server e58ca25 deployed 11-29 18:23 (save check level 48, 4 MB share cap). 8800 = df210148c (19:31), with the 11-29 landing round: T-4724, T-4722, T-3642, T-4716, T-4725 (diagnostics + option A), T-4686 notes, T-4757, T-4749, T-4759, T-4747, T-4745 notes, T-4762, T-4711, T-4715 notes, T-4760 stage 1. Smoke on master running after it.
-1. encl4721 (T-4721): waits her yes on the figure diff (ask a-34). T-4686 jobs: her yes (ask a-35), then rebuildq with Canada's t1375-ca-replan after t4686-ph-replan.
-2. T-4758: design revised after Gemini (notes/T-4758.md); ask a-36 sent to her via maps-a2. Stage 0 is T-4765 (plat4765b building). T-4715 waits on T-4758 (tap the partner platform: switches that direction's platform, my call).
-3. T-4760 stage 2 (a country run commits its own json at its end): my OK given, start when no world run is live (batch-20261129-140543 is live now).
-4. New strings for her review at the next report: T-4711 ("Track levels", "−3 to +3", "−5 to +5", "Any level", "Down a level", "Up a level", "+5 and up", "−5 and down", "Levels go from −30 to +30."), T-4749 ("Pick platforms", "Click to add a stop at this platform", "Click to remove the stop at this platform"; ask a-33), T-4765's refusal when it lands.
-5. _track tree: agent-tree.mjs refuses the name; remove another way that keeps the shared links (not git worktree remove --force).
+0. Master has the whole 11-29 round (track rework merge, then T-4724, 4722, 3642, 4716, 4725, 4686 notes, 4757, 4749, 4759, 4747, 4745, 4762, 4711, 4715 notes, 4760 stage 1, 4768, 4442 stage 2, 4070, 4765). 8800 = df210148c (before 4768/4442/4070/4765): rebuild after the Istanbul run ends.
+1. Batch 20261129-140543 (rebuildq t4659-ist, Istanbul's airport staff) is live; ist is out of the working registry until it re-registers (end expected 22:30-00:00 UTC). Don't commit registry.json, market-rows.json, world_plan.json meanwhile; smoke's t1053 fails until then. On exit 0: commit its json, land frz4767 (T-4767 freeze guard, done, held so the runner's end freeze doesn't meet it mid-run), snap8800, smoke. On exit 3: notes/T-4766.md.
+2. T-4758 (stations on any number of tracks, all in 0.5, her answers in Her words and DECISIONS Track): tri4758 is folding Gemini's second review (12 findings) and her answers (directions from connections, one click across the 4-track pairs, spread with leeway) into notes/T-4758.md with stage sizes. Then build the stages, parallel where files allow; one server save-check update before the 0.5 deploy. T-4715 builds on stage 2b.
+3. panic4764 (T-4764, done in tree): Gemini re-review running (artifacts/trainworld/gemini/T-4764b-gemini-out.md); land if clean.
+4. encl4721 (T-4721): her yes on the figure diff (ask a-34). T-4686 jobs: her yes (ask a-35). T-4769 China mirror: her yes on a free EdgeOne test (ask a-37).
+5. T-4760 stage 2 (a country run commits its own json at its end): my OK, start when no run is live.
+6. Strings for her review not yet acked: T-4711 (listed in my 19:43 message), T-4749 (ask a-33), T-4765 "Passing tracks aren't needed where two platforms serve the same way.", T-4070 reused "Ctrl+click to place without snapping".
+7. _track tree: agent-tree.mjs refuses the name; remove another way that keeps the shared links (not git worktree remove --force).
 
 ## Her words
+- 11-29 ~20:28 UTC (via maps-a2), T-4758: "id rather have the whole thing in v0.5. 0.5 will be a big update, full track rework, anything possible"; platforms follow each track's set direction, but a drawn quad isn't assumed ABAB: AB into the outer tracks and AB into the middle makes AABB; yes to the rest; spreading lines needs leeway on "equal".
+- 11-29 ~20:00 UTC (via maps-a2), T-4758: same-way platforms are one case of "station has any number of platforms with any arrangement of directions"; build AA/BB quad (and other cases people want) with it; when placing a station, pick how many platforms it targets (6 on a hex bundle places on all 6) and it auto-configures each track's direction from what feeds into it. No yes on the seven points yet: design widened first.
 - 11-29 ~17:25 UTC: heading out within 20 min, reachable through her messenger (maps-a2); work continues: merge, 8800 rebuild, the T-4026 + share-cap server deploy (her yes), then post-merge tasks.
 - 11-29 17:10 UTC: retire the long-lived track branch and keep branches short; heavy checks move before publish; Gemini's tooling points 3-7 yes (T-4760, DECISIONS).
 - 11-29 17:04 UTC: server deploy yes (T-4026 save check, "now or right after the merge lands"): do it right after the merge, with e6151ca's share cap. T-4758 (same-way platforms) must be in before the 0.5 publish.

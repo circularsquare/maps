@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c118",
+      "text": "added Ctrl+click to place a station exactly at the pointer",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4070",
+      "by": "ctrl4070",
+      "at": "2026-11-29T20:16:05Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
       "id": "c117",
       "text": "added a track and platform picture to the station panel, for adding and removing platforms and joining stations",
       "edited": null,
