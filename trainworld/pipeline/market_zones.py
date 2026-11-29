@@ -45,6 +45,7 @@ from build_city import R_EARTH
 from intercity import park_by_cell
 import market_rows
 import shared_lock
+from maps_root import MAPS
 import simbin
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -122,7 +123,7 @@ SITE_M, ZONE_M = 600, 6000
 # FR24 file, read here only: its terms forbid passing the data on, so only these choices leave it
 # (without it: large airports, no direct flights).
 OURAIRPORTS_CSV = ROOT / "data/raw/t142b/ourairports-airports.csv"
-FLIGHTS = ROOT.parent / "flights/routes_fr24.json"
+FLIGHTS = MAPS / "flights/routes_fr24.json"
 AIR_RADIUS_KM, AIR_MIN_PAX, DIRECT_MIN_PAX, AIR_MAX = 150.0, 1e6, 5e4, 8
 AIR_SOURCE = "airports: OurAirports (public domain), chosen and flagged direct by FR24 passengers (maps/flights, offline, T-378)"
 

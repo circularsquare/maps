@@ -40,13 +40,15 @@ from pyproj import Transformer  # noqa: E402
 from shapely import STRtree, contains_xy, make_valid, union_all  # noqa: E402
 from shapely.geometry import mapping, shape  # noqa: E402
 
+from maps_root import MAPS  # noqa: E402  (the main checkout: an agent tree lacks citybrowser/)
+
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data/raw/worldplan"
 WORK = ROOT / "data/work/worldplan"
 PACKS = ROOT / "data/packs"
 OUT = ROOT / "pipeline/world_plan.json"
-ARTIFACTS = ROOT.parent / "artifacts/trainworld"
-UCDB = ROOT.parent / "citybrowser/data/GHS_UCDB_THEME_GENERAL_CHARACTERISTICS_GLOBE_R2024A.gpkg"
+ARTIFACTS = MAPS / "artifacts/trainworld"
+UCDB = MAPS / "citybrowser/data/GHS_UCDB_THEME_GENERAL_CHARACTERISTICS_GLOBE_R2024A.gpkg"
 ITL3 = ROOT / "data/raw/tier0/itl3_jan2025_uk_bgc.geojson"
 NE = ROOT / "data/raw/world_field/ne_10m_admin_0_countries.zip"
 REGISTRY = ROOT / "app/src/game/registry.json"
