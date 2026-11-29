@@ -12,5 +12,19 @@
     "text": "Car across zone lines (your option A) is built: Tzeachten reserve commutes by rail 33% -> 11%. NYC: all rail trips 13,900,336 -> 13,886,146 (-0.10%); market commutes by rail -14.8%, outings -49%; 91 of 106 lines within 1%; biggest: Metro-North Waterbury -30% and -23%, Danbury -5.7%, New Haven -4.1%, Hudson -2.4%. Land it? Recommended: yes.",
     "since": "2026-11-29",
     "by": "maps-fc"
+  },
+  {
+    "id": "a-2026-11-29-35",
+    "title": "T-4686 AU and PH fixed shapes",
+    "text": "Pictures (today / regrouping / regrouping + fix): C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\review\\t4686-au.png and t4686-ph.png. PH: Iligan is one piece (15 units east of Panguil Bay), Kapatagan kept as shipped; 69 rows retire, 72 build, about 12 h. AU: Canberra one piece (Hilltops and Weddin to Dubbo; Bland, Temora, Cootamundra-Gundagai to Shepparton); its south-east is now a long coast strip you may want split; 6 retire, 9 build, about 100 min. Run both? Recommended: yes (PH before Canada's replan).",
+    "since": "2026-11-29",
+    "by": "maps-fc"
+  },
+  {
+    "id": "a-2026-11-29-36",
+    "title": "T-4758 same-way platforms design",
+    "text": "T-4758, stations with two tracks running the same way (needed before 0.5). Design in notes/T-4758.md, revised after Gemini's review (11 of 13 findings real, all folded in). About 4 hours of agent work in four stages; stage 0 (bug fixes that stand alone) starts now. OK to build it as recommended?\n1. Allow two tracks running the same way at a station. This changes what players can build. Recommend yes.\n2. A station where every track runs one way is served once each round trip, instead of the edit being refused. Yes.\n3. Each line's platform is saved with the line (one more server save-check update before 0.5). Yes.\n4. A platform under a reversed track stays and serves the new way; a single-track station given a second track keeps today's rule. Yes.\n5. New line in the check before the edit: \"{line} stops at another platform at {station}\". Add it.\n6. Keep one refusal: \"Two tracks can't run the same way through a station where tracks meet.\" Keep.\n7. Crowds per platform after 0.5; loop lines pick their platform automatically, with no platform buttons on loops for 0.5. Yes.",
+    "since": "2026-11-29",
+    "by": "maps-a9"
   }
 ]

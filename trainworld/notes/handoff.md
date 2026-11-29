@@ -1,18 +1,18 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session e222ad47-ce32-4690-9f88-4260c7f4dd2e, name maps-fc, account 2 (claude2), since 2026-11-29 13:13 UTC
-Updated: 2026-11-29 18:13 UTC.
+Orchestrator: session 56b2647c-a805-4f0d-ab80-3a52ab59ceee, name maps-a9, account 2 (claude2), since 2026-11-29 18:15 UTC
+Updated: 2026-11-29 19:33 UTC.
 diary notes/handoff-log.md. Her time UTC-5. Core cap 14 (her word 11-28 19:45 her time); ask before raising.
 
 Her messenger: maps-a2 (remote control, no Code Mode). Answer its "From Anita:" messages by SendMessage to it.
 
 ## Next
-0. maps-fc cycles at ~500k, 2026-11-29 18:13 UTC. The track rework is MERGED into master (fe7ddde1c, pushed; T-4521 archived); 41 starts re-saved (TWT7) and shipped to data/packs/real. tw/track and _track are retired (her 11-29: no long-lived branches, DECISIONS).
-1. Right now: main-tree WASM rebuild was running (npm run wasm --prefix trainworld/app; if app/src/wasm is older than fe7ddde1c, run it again), then snap8800.py <master> --log, then smoke on master. Tell her via maps-a2 when 8800 has the track rework.
-2. Server deploy (her yes 17:04, in her own tab): agent srv4026 (T-4026) updates shonei-server's save check to level 48 (LMV1, LSJ1, LPX1 after LBN1), brings e6151ca (share cap 4 MB) onto shonei-server master, commits there, no push. When it reports: deploy via the publish skill's server-deploy job, then push shonei-server.
-3. Land onto master after 8800: joint4757 (T-4757, sim, done), stops4749 (T-4749, base tw/oneway4748; rebase on master; strings ask open), bus4716 (T-4716, done), china4725 (T-4725 diagnostics; option A ask open), encl4721 (T-4721 car across zone lines: NYC rail -0.10%, Metro-North Waterbury -30%: show her the figure diff and wait for her yes before landing; DECISIONS line is in), icon4713 (T-4747: saves review first). Then the T-4760 tooling agent (no other landing while it edits agent-tree.mjs).
-4. Running: tram4715, dots4724, far4759, draw3642, zones4722, regroup4686c (AU/PH pictures + held jobs), plus srv4026.
-5. Up next after that: T-4758 same-way platforms (needed before the 0.5 publish), T-4745 NYC load, T-4711 track levels (design yes, notes/T-4711.md), T-4754 0.2 steps later.
+0. Track rework merged (fe7ddde1c); shonei-server e58ca25 deployed 11-29 18:23 (save check level 48, 4 MB share cap). 8800 = df210148c (19:31), with the 11-29 landing round: T-4724, T-4722, T-3642, T-4716, T-4725 (diagnostics + option A), T-4686 notes, T-4757, T-4749, T-4759, T-4747, T-4745 notes, T-4762, T-4711, T-4715 notes, T-4760 stage 1. Smoke on master running after it.
+1. encl4721 (T-4721): waits her yes on the figure diff (ask a-34). T-4686 jobs: her yes (ask a-35), then rebuildq with Canada's t1375-ca-replan after t4686-ph-replan.
+2. T-4758: design revised after Gemini (notes/T-4758.md); ask a-36 sent to her via maps-a2. Stage 0 is T-4765 (plat4765b building). T-4715 waits on T-4758 (tap the partner platform: switches that direction's platform, my call).
+3. T-4760 stage 2 (a country run commits its own json at its end): my OK given, start when no world run is live (batch-20261129-140543 is live now).
+4. New strings for her review at the next report: T-4711 ("Track levels", "−3 to +3", "−5 to +5", "Any level", "Down a level", "Up a level", "+5 and up", "−5 and down", "Levels go from −30 to +30."), T-4749 ("Pick platforms", "Click to add a stop at this platform", "Click to remove the stop at this platform"; ask a-33), T-4765's refusal when it lands.
+5. _track tree: agent-tree.mjs refuses the name; remove another way that keeps the shared links (not git worktree remove --force).
 
 ## Her words
 - 11-29 ~17:25 UTC: heading out within 20 min, reachable through her messenger (maps-a2); work continues: merge, 8800 rebuild, the T-4026 + share-cap server deploy (her yes), then post-merge tasks.

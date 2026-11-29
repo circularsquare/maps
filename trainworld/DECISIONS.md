@@ -19,6 +19,7 @@ entries before the cut are in git history and in
 artifacts/trainworld/T-4120/.
 
 ## Track
+- 2026-11-29 (Anita's design yes, T-4711): Levels go to -30 and +30 (240 m) with Settings' Any level: the deepest metro stations are about 100 m down and tall viaducts higher; past ±5 a level costs the tables' outermost step more (track 0.5x up, 0.4x down). notes/T-4711.md
 - 2026-11-29 (T-3965, tw/track): the sandbox starts get their stations as anchors from realsave through T-3961's own merge, not a converter of their own; realsave reads no ground, so the game prices joined pieces again on load. notes/T-3965.md
 
 - 2026-11-29 (T-4043): Stations have ids of their own, not saved; reading a station names no id, so a copy to another node is a new station and only a join names one. LSJ1 lists extra stop nodes (save level 46).
@@ -114,6 +115,8 @@ artifacts/trainworld/T-4120/.
 - 2026-10-12 (Anita, T-206): A schedule edit takes effect at the game time it is made; trains are added or removed only at line ends (Anita), running trains finishing the old pattern, which is never saved. Chosen over per-train state stepped by the clock. notes/T-206.md
 
 ## Demand
+- 2026-11-29 (T-4720, T-4759): The trip explorer and selection bubbles count a far place pair's zone pairs under 0.01 trips a day as one lump with no rail (`Market::lumped`). Lie: the lump is priced centre to centre and leans by the far place's touristiness; zoomed-in far zone bubbles leave them out. notes/T-4759.md
+- 2026-11-29 (Anita, T-4721): Commutes and outings across a zone line take the local car, each end's street speeds from the market's own sites (option A, no rebuild), on the routed road km alone. Lie: an end is its 6 km zone's mean, residents stand in for commuters, and routed slow-road minutes are dropped. notes/T-4721.md
 - 2026-11-29 (Anita, T-4718): riders skipping an infrequent direct line (every 30+ min) for a frequent line with a change is working as ridden (T-4041's first-train rule: riders turn up at random times); kept. Future "roundabout routes" reports: check this first (Tokyo save, Haneda's direct line 41% against the Airport Line). notes/T-4718.md
 
 - 2026-11-28 (Anita, T-4658): A visitor's airport trip shows the terminal under Homes and the hotel or job cell under Destinations ("lets flip it"); trips don't move. Lie: legs crossing a zone line split a flat half each way. notes/T-4658.md
@@ -434,6 +437,7 @@ artifacts/trainworld/T-4120/.
 
 ## Tooling and process
 - 2026-11-29 (Anita, T-4760): no long-lived branches: new behaviour lands on master switched off, and a model or save-format rework lands in slices that keep master working (Fable's review); tw/track retires after its merge; crash rounds, Asia edit bench and reference saves are publish checks, not merge gates. research/workflow-review-gemini-2026-11-29.md
+- 2026-11-29 (T-4760): A round of landings is one `agent-tree.mjs finish ... --and ...` process, since landing.lock belongs to a live process and a deferred WASM build would let gates copy app/ beside stale WASM. snap8800 uses a run's freeze only when its game json matches the commit. notes/T-4760.md
 
 - 2026-11-28 (T-4655): The rebuild queue starts only its top ready job, with that job's cores free plus 4 more by day (2 at night; Anita: rebuilds may run slowly by day). A running job is never stopped. notes/T-4655.md
 - 2026-11-28 (Anita): Review findings are fixed when found; the old rule parked all but save, crash and money ones until release, meant to spare fixes later work would undo, but "to keep it simple we can just do them when we find them". docs/orchestrator.md
