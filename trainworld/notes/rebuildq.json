@@ -1759,6 +1759,416 @@
       ],
       "est_min": 20,
       "hold": "orchestrator: a Canada rebuild of the rows it sets planned (world_run.py run --countries CA) follows"
+    },
+    {
+      "id": "t2106-id-sumatra-plan",
+      "task": "T-2106",
+      "what": "Sumatra's 33 rows' plan edit for their census hook (module admin_totals, archetype C), right before their rebuild",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-2106/plan_edit_IDN_sumatra.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "when": "any",
+      "after": [
+        "t3033-id-w2"
+      ],
+      "est_min": 2,
+      "note": "sets the rows planned; the rebuild job after it takes them",
+      "hold": "waits for Anita's yes: Java's rows +13% people, Philippines -12%, Sumatra +5% (T-2106)"
+    },
+    {
+      "id": "t2106-id-sumatra",
+      "task": "T-2106",
+      "what": "Sumatra's 33 rows built again on the 2020 census by kabupaten (admin_totals ID), then the join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "pal,bat,pad,bap,bnk,aga,ace,oga,inl,tal,kmp,lmu,sil,lbu,inu,acs,kxx,ron,rox,nis,lht,pen,tuw,pee,srl,msb,bet,bix,pix,skx,bnu,nax,kem",
+        "--rebuild",
+        "T-2106",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t2106-id-sumatra-plan"
+      ],
+      "est_min": 170,
+      "note": "29.19M -> 30.55M people over the 33 rows; pen, bnu have pop_vs_plan relaxes; exit 3 names the restore.py undo",
+      "hold": "waits for Anita's yes: Java's rows +13% people, Philippines -12%, Sumatra +5% (T-2106)"
+    },
+    {
+      "id": "t2106-id-java-plan",
+      "task": "T-2106",
+      "what": "Java's, Bali's and Nusa Tenggara's 28 rows' plan edit for their census hook (module admin_totals, archetype C), right before their rebuild",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-2106/plan_edit_IDN_java.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "when": "any",
+      "after": [
+        "t2106-id-sumatra"
+      ],
+      "est_min": 2,
+      "note": "sets the rows planned; the rebuild job after it takes them",
+      "hold": "waits for Anita's yes: Java's rows +13% people, Philippines -12%, Sumatra +5% (T-2106)"
+    },
+    {
+      "id": "t2106-id-java",
+      "task": "T-2106",
+      "what": "Java's, Bali's and Nusa Tenggara's 28 rows built again on the 2020 census by kabupaten (admin_totals ID), then the join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "teg,pur,pea,cia,grg,pem,lmo,pax,keb,jep,luj,bnn,woi,mdu,pno,srn,wos,gun,tea,puo,kuo,den,bul,lok,ktk,krn,suw,lmb",
+        "--rebuild",
+        "T-2106",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t2106-id-java-plan"
+      ],
+      "est_min": 140,
+      "note": "32.28M -> 36.47M people over the 28 rows; exit 3 names the restore.py undo",
+      "hold": "waits for Anita's yes: Java's rows +13% people, Philippines -12%, Sumatra +5% (T-2106)"
+    },
+    {
+      "id": "t2106-id-east-plan",
+      "task": "T-2106",
+      "what": "Kalimantan's, Sulawesi's and Maluku's 23 rows' plan edit for their census hook (module admin_totals, archetype C), right before their rebuild",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-2106/plan_edit_IDN_east.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "when": "any",
+      "after": [
+        "t2106-id-java"
+      ],
+      "est_min": 2,
+      "note": "sets the rows planned; the rebuild job after it takes them",
+      "hold": "waits for Anita's yes: Java's rows +13% people, Philippines -12%, Sumatra +5% (T-2106)"
+    },
+    {
+      "id": "t2106-id-east",
+      "task": "T-2106",
+      "what": "Kalimantan's, Sulawesi's and Maluku's 23 rows built again on the 2020 census by kabupaten (admin_totals ID), then the join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "sma,kpu,sgg,ktp,smb,bne,kuk,kub,kuu,kep,luw,mih,klk,gon,ktg,kee,kex,wak,hlm,kto,hla,keu,mle",
+        "--rebuild",
+        "T-2106",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t2106-id-east-plan"
+      ],
+      "est_min": 120,
+      "note": "15.75M -> 15.76M people over the 23 rows; sma, ktg, kto have pop_vs_plan relaxes; exit 3 names the restore.py undo",
+      "hold": "waits for Anita's yes: Java's rows +13% people, Philippines -12%, Sumatra +5% (T-2106)"
+    },
+    {
+      "id": "t2106-ph-plan",
+      "task": "T-2106",
+      "what": "the Philippines' 28 rows' plan edit for their census hook (module admin_totals, archetype C), right before their rebuild",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-2106/plan_edit_PHL.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "when": "any",
+      "after": [
+        "t3033-ph-w2"
+      ],
+      "est_min": 2,
+      "note": "sets the rows planned; the rebuild job after it takes them",
+      "hold": "waits for T-2099 (shore clip) to land, and Anita's yes on the population shifts (T-2106)"
+    },
+    {
+      "id": "t2106-ph",
+      "task": "T-2106",
+      "what": "the Philippines' 28 rows built again on the 2020 census by municipality (admin_totals PH), then the join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "nay,pga,cim,clb,aro,civ,spb,iri,cii,cty,cik,ctf,zam,bgu,oza,dip,quz,pli,pki,cmp,gin,kpa,ctp,oln,rxa,ctn,ctu,mli",
+        "--rebuild",
+        "T-2106",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t2106-ph-plan"
+      ],
+      "est_min": 140,
+      "note": "21.38M -> 18.73M people over the 28 rows; kpa, ctn have pop_vs_plan relaxes; exit 3 names the restore.py undo",
+      "hold": "waits for Anita's yes: Java's rows +13% people, Philippines -12%, Sumatra +5% (T-2106)"
+    },
+    {
+      "id": "t2108-nz",
+      "task": "T-2108",
+      "what": "New Zealand's 6 packs (auc hml weg cri dun whn) built again with jobs from Stats NZ's 2025 employee counts by SA2 (admin_totals NZ jobs), then the join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "auc,hml,weg,cri,dun,whn",
+        "--rebuild",
+        "T-2108",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6394"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 40,
+      "note": "jobs change, people stay on the 2023 census; exit 3 names the restore.py undo; afterwards `admin_totals.py jobs NZ` reads the built packs against the dry figures in notes/T-2108.md"
+    },
+    {
+      "id": "t2107-kh-plan",
+      "task": "T-2107",
+      "what": "Cambodia's 5 rows' plan edit for their census hook (module admin_totals, archetype C), right before their rebuild",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-2107/plan_edit_KHM.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "when": "any",
+      "est_min": 2,
+      "note": "sets the rows planned; the rebuild job after it takes them",
+      "after": [
+        "t3501-air"
+      ]
+    },
+    {
+      "id": "t2107-kh",
+      "task": "T-2107",
+      "what": "Cambodia's 5 rows moving over 10% built again on the 2019 census by district (admin_totals KH, whole country), then the join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "bnl,khs,prs,ruk,sip",
+        "--rebuild",
+        "T-2107",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6395"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t2107-kh-plan"
+      ],
+      "est_min": 60,
+      "note": "3.46M -> 3.44M people over the 5 rows (sip 0.86, prs 1.19, ruk 0.83, bnl 0.79, khs 1.12); bnl has a pop_vs_plan relax; world_run backs up KH,LA,TH,VN (192 packs, 1.4 GB) into data/work/pre-T2107/ and downloads asia/cambodia again; exit 3 names the restore.py undo"
+    },
+    {
+      "id": "t2297-ru-plan",
+      "task": "T-2297",
+      "what": "Russia's 61 rows' plan edit for their census hook (module admin_totals, archetype C, pop_vs_plan relaxed for svt and xad), right before their rebuild",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-2297/plan_edit_RUS.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "hold": "waits for Anita's yes: 61 Russian rows on the 2021 census (Perm city 140k to 1.03M inside prm, Norilsk 2.06x, Sovetsky 0.57x), about 5 h, T-2297",
+      "est_min": 2,
+      "note": "sets the rows planned; the rebuild job after it takes them"
+    },
+    {
+      "id": "t2297-ru",
+      "task": "T-2297",
+      "what": "Russia's 61 rows moving over 10% built again on the 2021 census by municipal unit (admin_totals RU), then the mos-ru join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "yek,krs,krc,prm,stv,yar,kvk,grz,lii,alk,blk,res,urb,sov,kmu,sug,zel,bok,khy,cek,ors,boy,naf,bez,nih,nzr,siy,bsk,buv,skh,olh,yak,uzh,krt,glz,isi,ryi,kuv,svt,try,nii,bzi,kme,vot,iss,tsk,vey,nik,sld,skv,poy,ukh,okt,akh,kre,vex,sez,kny,xaa,xad,sel",
+        "--rebuild",
+        "T-2297",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6297"
+      ],
+      "cores": 6,
+      "min": 4,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "after": [
+        "t2297-ru-plan"
+      ],
+      "hold": "waits for Anita's yes: 61 Russian rows on the 2021 census (Perm city 140k to 1.03M inside prm, Norilsk 2.06x, Sovetsky 0.57x), about 5 h, T-2297",
+      "est_min": 300,
+      "note": "29,711,491 -> 29,720,535 people over the 61 rows (all 179 RU rows: 145.13M -> 144.79M); prm moves 60% of its people (Perm city's okrug 139,428 -> 1,034,006, Permsky district 902,702 -> 126,167); pop_vs_plan relaxed for svt (0.57) and xad (2.06); the join re-solves the whole mos-ru group (61 min in T-2295); world_run backs up the touched countries' packs into data/work/pre-T2297/ and downloads Russia's extracts again; exit 3 names the restore.py undo; data/raw/admin_totals/RU/ru_units.gpkg must exist (tools/country/russia_census.py)"
+    },
+    {
+      "id": "t3747-br",
+      "task": "T-3747",
+      "what": "Brazil's 177 plan rows built again on today's code (jobs from RAIS at CNEFE's addresses up to PNAD's people at work), then their join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "rio,beo,rec,for,bra,sal,cur,poo,goi,cam,mau,bee,nit,vit,naa,sax,sau,joa,mao,loa,cav,soo,pic,cru,jue,cra,cbo,ter,buu,ara,div,imp,arj,psf,cdx,soc,cxi,soa,agl,cmd,mnt,ube,tim,joi,mrn,mss,fei,jui,arp,smi,bax,lih,ipa,pet,mab,gni,vii,srm,abt,pia,jud,cpi,flr,cbx,tef,doa,bab,uba,pam,jux,rie,caz,vin,alo,prt,urg,our,vax,ubr,cco,itb,cca,poe,ted,rib,bac,jip,phe,jna,umu,igt,txx,stt,pel,chx,mcp,cpd,pts,mrl,frc,fro,prx,sox,bev,pnb,cbd,see,jeq,itj,saw,rix,rod,nof,sou,iti,tns,voa,itp,rus,itu,snz,ptd,scr,pou,cst,pul,pgu,pig,gri,cbf,pgo,tat,gns,itx,goa,pox,arg,srt,ccr,ctv,bed,aap,sje,lat,mce,arq,ito,brg,pod,ptg,ril,cpo,sbn,gpu,mcb,lzi,lir,bav,cni,cla,brs,dem,mnc,alt,muc,cmb,crz,itm,brn,fom,ini,and,sfl,sro,tbt,sot,bbx",
+        "--rebuild",
+        "T-3747",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 6,
+      "min": 4,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "overnight",
+      "est_min": 480,
+      "note": "sao is not a plan row and keeps the OD 2017 survey. Caches are built (data/raw/tier0/brazil/rais_2025_cep.npz, cnefe_cep_cells.npz), so no download. T-2437 took 12 h for 177 rows from scratch; the relaxed gate figures of T-2437 (drive factor, one-town shares) should hold, brazil.py check on 10 rows stays inside the gate. world_run plan --rebuild T-3747 was not seen to finish (it waited, likely on the packs lock): run plan first",
+      "hold": "waits for Anita's yes: Brazil jobs from RAIS, northeast rows lose 17-21% of jobs, goi/bra +6-9%, about 8 h (T-3747)"
     }
   ]
 }

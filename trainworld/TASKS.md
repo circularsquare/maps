@@ -15,8 +15,8 @@ tasks (except those an open task or the handoff cites) live in `notes/archive/` 
 ## World and countries
 Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pipeline: notes/T-535.md "Stages".
 - T-4562 [P3] {L:region-redraws} Ankara takes in Sincan
-  - Context: You, 11-27, of open-source PR 46: "looks like it makes sense". Sincan's zone (Etimesgut, Sincan) cuts through Ankara's west side. As written Ankara fails its gate (pop_vs_fua 1.70); with Sincan's urban area added it passes at 1.18. Spec and dry run ready; needs a data run. PR 45's Turkey figures can ride along.
-  - Goal: sic retired into ank and shipped after the Turkey join, PR 46 credited; PR 45 in the same run if taken.
+  - Context: Spec, dry runs and a one-script job (notes/T-4562/kit/ankara.ps1) are ready, and PR 45's code is in. Waits for the packs lock: batch3764's country builds hold it. Needs a night run, about 4 h with PR 45.
+  - Goal: Sincan retired into Ankara and shipped after the Turkey join, PR 46 credited; PR 45's rows rebuilt in the same run.
   - Other: notes/T-4562.md
 - T-3706 [P4] {L:new-countries} Venezuela's trips to Caracas look low
   - Context: Discord bug-reports 2026-11-18 (lekker puh): Venezuela intercity travel "should be boosted", most of all the Valles del Tuy cities (Charallave, Cúa, Ocumare) to Caracas, less the Altos Mirandinos. You, 11-18: "no need to worry about the venezuela intercity demand yet, thats fine tuning we can do later".
@@ -40,45 +40,34 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Fitted on the US 2024 land crossing counts: the game makes 0.64 of them at 0.05, about 0.96 at 0.08. Patch and held rebuild job in the notes. Commutes still run the wrong way (T-3489).
   - Goal: Anita says yes, the patch lands and Mexico's join runs at 0.08.
   - Other: notes/T-2578.md
-- T-2106 [P3] {L:census-totals} Other zones on census totals, Indonesia and Philippines (taking, 2026-11-29, agent census2106)
-  - Context: Since T-2038 the zone rules use census totals (admin_totals), but only the rebuilt rows carry them.
+- T-2106 [P3] {L:census-totals} Other zones on census totals, Indonesia and Philippines
+  - Context: 112 rows of Indonesia and the Philippines moving over 10% on census totals have plan edits and rebuild jobs ready in notes, waiting for the queue.
+  - Goal: The 112 rows shipped on census totals (Indonesia 77.2M to 82.8M people in them, the Philippines 21.4M to 18.7M).
   - Other: notes/T-1738.md 15; notes/T-2106.md
-- T-2107 [P3] {L:census-totals} Cambodia's other provinces on the 2019 census
-  - Context: The Cambodia config (KH) covers only the north-west because the old district polygons lack five new districts and renumber Tbong Khmum's seven.
-  - Goal: New districts folded into the old polygons (or newer polygons found), then the rest of Cambodia rebuilt.
+- T-2107 [P3] {L:census-totals} Rebuild Cambodia's five rows on the 2019 census
+  - Context: The census now covers all Cambodia: new districts folded into COD-AB's 2018 ones by commune. Five rows moving over 10% (sip prs ruk bnl khs) have a plan edit and rebuild jobs in notes, waiting for the queue.
+  - Goal: The five rows shipped on census totals (3.46M to 3.44M people in them).
   - Other: notes/T-1738.md 15; notes/T-2107.md
-- T-2099 [P3] {L:census-totals} Shore clip drops people on stilt villages (taking, 2026-11-29, agent stilt2099)
-  - Context: Packs clip at the shore, so GHSL people on stilt villages and coastal pixels go missing: Jolo, Bongao and Siasi keep only 80-90%.
-  - Goal: Stilt and coastal pixels count in the pack, so the census total (T-2084) is not cut short (pti 1.63M of 1.89M today).
-  - Other: notes/T-2084.md 2; notes/T-2099.md
-- T-2108 [P3] {L:jobs-places} New Zealand jobs from Stats NZ employee counts
-  - Context: New Zealand's jobs use the tier 0 proxy; its people are already on the 2023 census (T-2077).
-  - Goal: Jobs by SA2 from Stats NZ's Business Demography employee counts (CC BY 4.0).
+- T-2108 [P3] {L:jobs-places} Rebuild New Zealand's packs on employee-count jobs
+  - Context: Code is done: jobs come from Stats NZ's 2025 employee counts by SA2 plus the World Bank's jobs a resident they lack. Dry run on the six packs looks right. The rebuild waits for the queue (notes/T-2108/rebuildq-jobs.json).
+  - Goal: The six New Zealand packs rebuilt on it; Wellington's centre cell near 5% of jobs.
   - Other: research/next-countries-data.md
 - T-2112 [P3] {L:borders} Rerun Uzbekistan's seamless solve
   - Context: Every join now runs seams.py, and join --reseam solves again where a factor moved. Two Uzbek pairs moved (Namangan-Yangikurgan to 1, Kasan-Karshi to 0.66); the tas-uz job waits for the queue.
   - Goal: Solve unit tas-uz rerun; join --reseam --dry names no pair.
   - Other: notes/T-2112.md
-- T-2296 [P3] {L:census-totals} Plan zones on census totals where configured
-  - Context: Turkey's plan was grouped on GHSL, which holds 0.84M in Adana's four urban districts against 2.01M registered, so sey Adana ships over the cap and yum Ceyhan under the floor.
-  - Goal: Zone grouping uses census totals wherever an admin_totals config exists, and Adana's centre makes the metro list.
+- T-2296 [P3] {L:census-totals} Replan Turkey's zones on census totals
+  - Context: The planner now zones on census totals in every admin_totals country. A Turkey dry run makes Adana a 1.41M zone, Ceyhan's 0.51M, none over the cap; 36 shipped zones retire, 40 new.
+  - Goal: Turkey replanned, built and shipped by T-2302's retire procedure.
   - Other: notes/T-2294.md; notes/T-2296.md
-- T-2297 [P3] {L:census-totals} Russia on the 2021 census
-  - Context: Russia's rows use GHSL alone (T-2295) and nothing checks them. Not opened yet.
-  - Goal: Municipal totals from Rosstat's 2021 census as an admin_totals config, rows moving over 10% rebuilt.
-  - Other: Needs a polygon file whose codes join (OKTMO); geoBoundaries has none. notes/T-2295.md
-- T-3747 [P3] {L:jobs-places} Brazil jobs placed from RAIS
-  - Context: T-2598 found RAIS establishments (formal jobs by postcode, free FTP, CC BY-ND) place jobs; CNEFE gives postcode points; totals are 63-70% of today's proxy in Recife and Goiania, so it mainly moves where jobs sit. Informal work (38% nationally, over half in the Northeast) needs a state top-up spread by population.
-  - Goal: Brazil's tier 0 jobs placed from RAIS plus the informal top-up, checked on rec, goi, sal and a few interior zones, then a Brazil rebuild (about 5-6 h)..
-  - Other: notes/T-2598.md
-- T-2558 [P3] {L:jobs-places} Mexico everyday trips from DENUE
-  - Context: The data register lists this as a task to file (T-2081).
-  - Goal: An everyday-trips hook for Mexico from DENUE codes: errands 46 and 81, leisure 71 and 72.
-  - Other: notes/T-2080.md
-- T-1995 [P3] {L:region-redraws} Name FUA_WHOLE zones after the biggest centre (taking, 2026-11-29, agent name1995)
-  - Context: A zone is named after its most populous unit, sometimes a suburb (Newcastle shows as Lake Macquarie).
-  - Goal: A zone with a GHSL urban centre is named after the biggest such centre.
-  - Other: notes/T-1984.md
+- T-2297 [P3] {L:census-totals} Russia's rows rebuilt on the 2021 census
+  - Context: Config RU is ready (2021 census by settlement summed into OSM municipal units). GHS-POP puts Perm city's people on Permsky district (city 0.10x the census). 61 rows move over 10%; their rebuild jobs are held for Anita's look.
+  - Goal: The 61 rows rebuilt from notes/T-2297/rebuildq-jobs.json once Anita has seen the shifts.
+  - Other: notes/T-2297.md
+- T-3747 [P3] {L:jobs-places} Brazil rebuild for RAIS jobs
+  - Context: The RAIS jobs hook is in brazil.py: formal jobs at CNEFE addresses, public and outsourcing jobs over the municipio, the rest by the proxy up to PNAD's people at work. Checked on 10 rows; packs unchanged until the rebuild.
+  - Goal: The 177 rows rebuilt (job t3747-br in notes/T-3747.md, about 8 h) and shipped.
+  - Other: notes/T-3747.md
 - T-2070 [P2] {L:world-tooling} {after:next multi-region run} Confirm read-ahead on a real multi-region run
   - Context: The read-ahead (T-1980) is untested on a real multi-region run; the chunked gate (T-1978) is confirmed on Mexico. T-592 (read the next extract while this one gates and joins) was the same read-ahead, built as T-1980.
   - Goal: Region k+1's download starts while region k builds, and no two `read` steps overlap.
@@ -119,10 +108,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: The park check now fails a build only when 2.0 or more of the park draw is off the cells (T-1738), so retry lel and scd. Les Iles-de-la-Madeleine (12,000 people) has under 85% of its park draw on a cell. Solola, Guatemala (scd, 0.56M, 6 of 31 parks off every cell) is the same, dead space beside Chimaltenango.
   - Goal: Both zones built with parks on cells (or the check let through for parks at the water's edge), or Madeleine left as dead space; Solola, at 0.56M, not left dark.
   - Other: notes/T-1239.md
-- T-1193 [P3] {L:borders} Rerun seamless solves outside mainland China
-  - Context: T-1178 stage 2: packs in the seamless list (Bristol group, Milan-Como, Puerto Rico, maybe Taiwan) need their solve rerun.
-  - Goal: Those solves rerun; Guangzhou-Foshan commuters land near 1.3-1.5M.
-  - Other: notes/T-1178.md
+- T-1193 [P3] {L:borders} Rerun 40 seamless solves outside China
+  - Context: Bristol, Milan-Como, Puerto Rico and Hsinchu pairs went with their replans. 40 pairs added 11-26 (India 18, Indonesia 8, Bangladesh 6, six more countries) were never solved at their factor; three jobs wait for T-2112's join --reseam.
+  - Goal: notes/T-1193/stale_seams.py prints no STALE line.
+  - Other: notes/T-1193.md
 - T-1080 [P3] {L:world-tooling} World run fails on Windows commit limit
   - Context: Parallel GDAL readers in `osm_features` each commit a 6 GB node index, so reads failed with 31 GB RAM free (Wisconsin, Nebraska).
   - Goal: Reads no longer fail "Failed to open dataset" on this machine with a join and browsers open.
@@ -324,9 +313,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 
 ## Performance
 Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and notes/T-1200.md (slow CPUs).
-- T-3550 [P3] {L:edit-speed} Shared-track edits still over 0.5 s on the windrush save (taking, 2026-11-29, agent windrush3550)
-  - Context: Stage 1 landed 11-20: crawl speeds solved by a secant, London's typical train-count edit 0.95 to 0.23 s natively. Still 22 of 143 lines pass 0.5 s at every level, windrush edits take 1.2-2.3 s in the browser, and a gap of 0.4-1.9 s outside the timed parts is in both builds, cause not measured. Folds in T-1794 and T-1936.
-  - Goal: London and windrush train-count and headway edits under 0.5 s in the browser, the gap explained or gone; figures within the pacing's own noise (T-3388's tolerance).
+- T-3550 [P3] {L:edit-speed} Windrush train-count edits still near 1 s
+  - Context: Stage 2 (11-29): an edit's loads wait only for the hour's kind of day, so windrush count edits' trains show up after 0.59-1.23 s instead of 1.29-2.10 s. Left: the sim's own apply (86-650 ms) and 0.4-0.6 s of boarding for the 99-126 lines a small edit nudges through the shared track's pacing.
+  - Goal: London windrush train-count and headway edits drawn under 0.5 s in the browser; figures within the pacing's own noise (T-3388's tolerance).
   - Other: notes/T-3388.md, notes/T-1779.md "T-1787", notes/T-1936.md, notes/review-edit-speed-2026-11-20.md
 - T-2761 [P3] {L:track-drawing} Highlight crossings between stationed and unstationed track
   - Context: Your note 2026-11-07: "its probably an accident, but might not be an accident". Waits until after the post.
@@ -506,17 +495,13 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-4568 [P3] {L:timetables} Headways from train count disagree between periods
   - Context: A French player, 11-27 (g183): on some lines the headway worked out from the train count differs between periods; "did not do this before". One report, maybe T-4238.
   - Other: notes/requests-sort-2026-11-28.md
-- T-3961 [P2] {L:track-rework} {after:T-4644} Switch on old station nodes merged into anchors (taking, 2026-11-29, agent merge3961fix)
-  - Context: Switched on in tree merge3961 11-29: saves at level 47 or lower merge on load, this build writes 48. Real NYC: 933 of 1,756 stations merge, all trips equal, no line moves more than 12 riders a day.
-  - Goal: The Gemini saves review passes and it lands on tw/track.
-  - Other: notes/T-3961.md (on tw/track)
 - T-4674 [P2] {L:track-rework} {after:T-3968} Double track to the middle two of 4 tracks
   - Context: Still happens on tw/track. 4 tracks drawn are two doubles ending at separate nodes, so a double can only meet one pair. The middle two also run in left-hand order, so joining them straight needs a flat crossing or a by-direction layout (stage 6b).
   - Goal: With 4 tracks drawn as one piece (stage 6a), a double drawn to its end joins the two tracks the pointer picks, and a line runs across.
 - T-4687 [P3] {L:region-redraws} Zone joins ignore mountains
-  - Context: From T-2300: a join counts as compact when the zone fills enough of its convex hull, and empty mountain townships fill it; gravity ignores mountains too (Hualien 0.34 "with" Taichung over the range). This built Taitung's horseshoe.
-  - Goal: A design for a compactness and gravity rule that sees terrain, before any replan uses it.
-  - Other: notes/T-2300.md
+  - Context: Prototype and dry runs on Taiwan and Peru done (notes). A people-detour gate on shape joins restores Taiwan's redraw but over-blocks Peru's highlands; ground gravity lets weak partners join.
+  - Goal: A tested rule for Anita: Taiwan keeps its redraw, Peru refuses coast-sierra joins, a flat country unchanged.
+  - Other: notes/T-2300.md, notes/T-4687.md
 - T-4686 [P3] {L:region-redraws} Replan NZ, AU and PH on ground distances
   - Context: From T-2094: with gaps measured on the ground, Dunedin loses Stewart Island, Adelaide's south regroups (Kangaroo Island becomes dead space) and Tacloban splits into Tacloban and Ormoc. Dry runs only so far.
   - Goal: Those three countries replanned and their changed rows rebuilt, through the rebuild queue.
@@ -527,7 +512,15 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-4683 [P3] {L:borders} Jerusalem pair may be multiplied 100x in a no-border sandbox
   - Context: From T-2578, by the docs only: border_pairs.json builds the Jerusalem pair at 0.2, but a sandbox's "no border" divides by Israel-Palestine's national 0.01, so those commutes may grow 100x instead of 5x.
   - Goal: A pair-factor pack's no-border multiplier divides by the pair's own factor; checked on Jerusalem.
-- T-3965 [P2] {L:track-rework} {after:T-3961} Sandbox starts with station records
+- T-4690 [P2] {L:line-rates} A path-only line edit drops per-slot rates (taking, 2026-11-29, agent rates4690)
+  - Context: From T-3961: an Op::Line that changes only a line's path, during play, flattens the line's saved per-slot rates (LPD1, custom hours) the way set_line does.
+  - Goal: Editing a line's path keeps its rates by slot.
+  - Other: notes/T-3961.md
+- T-4691 [P2] {L:track-rework} {after:T-3961} Station on own-way piece takes wrong track (taking, 2026-11-29, agent ways4691)
+  - Context: From T-3961: anchor_laid_on ignores custom track ways (T-4038) on 2-track pieces, so a player placing a station there gets a platform on the wrong track.
+  - Goal: A station placed on a 2-track piece with its own ways sits on the tracks the ways say.
+  - Other: notes/T-3961.md
+- T-3965 [P2] {L:track-rework} {after:T-3961} Sandbox starts with station records (taking, 2026-11-29, agent starts3965)
   - Context: The starts rebuilt with stations as records, keeping today's stations.
   - Goal: Every start loads settled; rides within 2% of today's.
   - Other: Then T-3958 ships them. Files: realsave.rs, realshared.py. 1-2 h. stage 4f
