@@ -370,6 +370,13 @@ impl Market {
         let d = if r.near { self.zone_km(a, b) } else { r.km };
         (self.directed(a.place, b.place, a.g, a.t, b.a, b.ta, d) + self.directed(b.place, a.place, b.g, b.t, a.a, a.ta, d)) * 0.5
     }
+    /// T-4720, T-4759: whether zones a and b's trips each way `t`, under `min_trips` and so never solved, still count
+    /// beside the solve as a lump with no rail: a far place pair's corridor is counted centre to centre
+    /// (`place_eachway`), every zone pair in, and a near one's is its pairs at or over the cut (`near`).
+    #[inline]
+    pub(super) fn lumped(&self, a: &Zone, b: &Zone, t: f64) -> bool {
+        t > 0. && t < self.rule.min_trips && !self.pr(a.place, b.place).near
+    }
     /// `eachway` with the curves at the pair's distance given (`curves`), so a run of far zones works
     /// them out once (T-780): the same figure to the bit.
     #[inline(always)]
@@ -594,11 +601,12 @@ impl Market {
         };
         [x as f64, y as f64, self.gid_place[g] as f64]
     }
-    /// Zone `z`'s pairs with every other open zone (trips each way), partner ascending.
+    /// Zone `z`'s pairs with every other open zone (trips each way), partner ascending; then (T-4759) per far place its
+    /// zone pairs under `min_trips` (`lumped`) added up, one figure a place as the zones run by place.
     #[inline(never)]
-    pub(super) fn zone_row(&self, z: usize) -> Vec<(usize, f64)> {
+    pub(super) fn zone_row(&self, z: usize) -> (Vec<(usize, f64)>, Vec<(usize, f64)>) {
         let (a, min) = (&self.zones[z], self.rule.min_trips);
-        let mut out = vec![];
+        let (mut out, mut lumps): (Vec<(usize, f64)>, Vec<(usize, f64)>) = (vec![], vec![]);
         for (b, zb) in self.zones.iter().enumerate() {
             if b == z {
                 continue;
@@ -606,8 +614,13 @@ impl Market {
             let t = self.eachway(a, zb);
             if t >= min {
                 out.push((b, t));
+            } else if self.lumped(a, zb, t) {
+                match lumps.last_mut() {
+                    Some(l) if l.0 == zb.place => l.1 += t,
+                    _ => lumps.push((zb.place, t)),
+                }
             }
         }
-        out
+        (out, lumps)
     }
 }

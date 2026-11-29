@@ -377,9 +377,8 @@ impl IntercityApi {
         };
         let lean = lean_sign(day as usize);
         for &z in &near {
-            // T-4720: a far place pair's zone pairs under `min_trips` are never solved, but its corridor counts
-            // them (centre to centre, `place_eachway`); they join as one lump with no rail, on the places' rule
-            // at their distance. A near pair's corridor leaves them out too (`Market::near`).
+            // T-4720: a far place pair's zone pairs under `min_trips` (`Market::lumped`) join as one lump with no
+            // rail, on the places' rule at their distance
             let (mut lump, mut lump_at) = (0f64, None);
             for &b in &fars {
                 if z == b {
@@ -395,7 +394,7 @@ impl IntercityApi {
                 // T-1373, T-1374: a rush day's trips lean by their places and zones
                 let t = || w[z] * trips * sh * (1. + (lean * m.zone_lean(za, zb)) as f64);
                 if trips < m.rule.min_trips {
-                    if !pr.near && trips > 0. {
+                    if m.lumped(za, zb, trips) {
                         lump += t();
                         lump_at.get_or_insert((a, bb));
                         n += 1.;

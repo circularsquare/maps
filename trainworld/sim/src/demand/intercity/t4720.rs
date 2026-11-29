@@ -1,12 +1,14 @@
-//! T-4720: the trip explorer's longer trips between places from `NEAR_KM` apart are their corridor's.
+//! T-4720, T-4759: the trip explorer's and a selection's far-end longer trips between places from `NEAR_KM` apart are
+//! their corridor's.
 
 use super::tests::{have_packs, real_world, solve_all};
 use super::*;
 
 /// Duluth and Wausau, 312 km apart (a player's pair, Discord 11-28): nearly all their 6.6 million zone pairs are under
-/// `min_trips`, which the explorer once left out (half the corridor's trips). Over a weekday, both ways, within 1%.
+/// `min_trips`, which the explorer and a selection's far-end bubble once left out (half the corridor's trips). Over a
+/// weekday, both ways, within 1%.
 #[test]
-fn far_explorer_trips_are_the_corridors() {
+fn far_explorer_and_bubble_trips_are_the_corridors() {
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
     if !have_packs(root, &["suo", "mtn"]) {
         return;
@@ -30,4 +32,16 @@ fn far_explorer_trips_are_the_corridors() {
     eprintln!("corridor {corridor:.1}, explorer {long:.1} (air {air:.1}, car {car:.1}) in {} ms", t0.elapsed().as_millis());
     assert!((long - corridor).abs() < 0.01 * corridor, "explorer {long} against the corridor's {corridor}");
     assert!((air + car - long).abs() < 1e-6 * long, "with no network every trip drives or flies");
+    // T-4759: every site of the near place selected, the far place's bubble (starts and ends)
+    let (mut xy, mut share) = (vec![], vec![]);
+    for s in (0..a.m.n_sites()).filter(|&s| a.m.zones[a.m.cell_zone[s]].place == p) {
+        let (g, i) = a.m.site(s);
+        xy.extend([g.city.x[i], g.city.y[i]]);
+        share.push(1f32);
+    }
+    let t0 = std::time::Instant::now();
+    let v = a.selection_flows_day(p as u32, &xy, &share, WEEKDAY as u32);
+    let bubble = v[1 + 8 * q] + v[1 + 8 * q + 4];
+    eprintln!("bubble {bubble:.1} ({} squares) in {} ms", share.len(), t0.elapsed().as_millis());
+    assert!((bubble - corridor).abs() < 0.01 * corridor, "bubble {bubble} against the corridor's {corridor}");
 }

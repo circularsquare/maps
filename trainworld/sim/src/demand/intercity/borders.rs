@@ -212,7 +212,7 @@ impl Market {
         let (q, back) = (&self.places[j], self.pr(j, z.place));
         (self.directed_by(self.rule_b(z.place, j), r.rel, r.pull, r.pull_near, z.g, z.t, q.a, q.ta, r.km) + self.directed_by(self.rule_b(j, z.place), back.rel, back.pull, back.pull_near, q.g, q.t, z.a, z.ta, r.km)) * 0.5
     }
-    /// Zone z's trips each way with every other open zone (as `zone_row` keeps them) and with the places `others` (as
+    /// Zone z's trips each way with every other open zone (as `zone_row` counts them, far places' lumps in) and with the places `others` (as
     /// a selection's far list has them) under the rule's border factors, less what they are: what its departures move
     /// by, so its trips with places that have no zone stay the rule's (0 where no border of its country moved).
     pub(super) fn known_shift(&self, z: usize, others: &[usize]) -> f64 {
@@ -221,11 +221,11 @@ impl Market {
         if !self.borders.touches(c) {
             return 0.;
         }
-        let kept = |t: f64| if t >= self.rule.min_trips { t } else { 0. };
+        let kept = |zb: &Zone, t: f64| if t >= self.rule.min_trips || self.lumped(za, zb, t) { t } else { 0. };
         let mut s = 0.;
         for (b, zb) in self.zones.iter().enumerate() {
             if b != z && self.borders.moved(c, self.places[zb.place].country) {
-                s += kept(self.eachway_rule(za, zb)) - kept(self.eachway(za, zb));
+                s += kept(zb, self.eachway_rule(za, zb)) - kept(zb, self.eachway(za, zb));
             }
         }
         for &p in others {

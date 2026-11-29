@@ -342,7 +342,8 @@ impl IntercityApi {
         air_w.sort_unstable_by_key(|e| e.0);
         let per_of = |q: usize| if mask >> q & 1 == 0 { None } else { Some(if with_rail { self.per(q) } else { None }) };
         // each selected zone's pairs with every other open zone (and the far zone's slot in
-        // `zones`), and with each place not open
+        // `zones`), and with each place not open; a far place's pairs under `min_trips` join that
+        // list as one figure a place with no rail (T-4759, `Market::lumped`)
         const NONE: u32 = u32::MAX;
         let closed: Vec<usize> = (0..np).filter(|&p| m.places[p].has && !m.places[p].open).collect();
         let mut rows: HashMap<usize, (Vec<(u32, u32, u32, f64, usize)>, Vec<(usize, f64)>)> = HashMap::new();
@@ -351,8 +352,10 @@ impl IntercityApi {
         let mut away_z: HashMap<usize, f64> = HashMap::new();
         for z in (0..nz).filter(|&z| pop_w[z] > 0. || attr_w[z] > 0.) {
             let at = |a: usize, b: usize| self.pair_at(a, b);
-            let row: Vec<_> = m.zone_row(z).into_iter().map(|(b, trips)| (b as u32, at(z, b), at(b, z), trips, zones.at(m.zones[b].gid as usize))).collect();
-            let far: Vec<_> = closed.iter().map(|&p| (p, m.zone_place_eachway(&m.zones[z], p))).filter(|(_, t)| *t > 0.).collect();
+            let (kept, lumps) = m.zone_row(z);
+            let row: Vec<_> = kept.into_iter().map(|(b, trips)| (b as u32, at(z, b), at(b, z), trips, zones.at(m.zones[b].gid as usize))).collect();
+            let mut far: Vec<_> = closed.iter().map(|&p| (p, m.zone_place_eachway(&m.zones[z], p))).filter(|(_, t)| *t > 0.).collect();
+            far.extend(lumps);
             let known = row.iter().map(|r| r.3).sum::<f64>() + far.iter().map(|f| f.1).sum::<f64>();
             // (T-4632: its trips with places that have no zone stay the rule's across a border `Borders` moves)
             let shift = m.known_shift(z, &closed);
