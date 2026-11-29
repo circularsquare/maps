@@ -7,7 +7,7 @@
 import { computed, effect, signal } from "@preact/signals";
 import { t } from "../i18n";
 import { playedSeconds } from "../game/hoursPlayed";
-import { demandStopped, gameReady, loadFailure } from "../game/loading";
+import { demandStopped, gameReady, graphicsLost, loadFailure } from "../game/loading";
 import { figuresStopped } from "../game/figuresStopped";
 import { modelStopped } from "../game/modelStopped";
 import { staleBuild } from "../game/staleBuild";
@@ -69,7 +69,7 @@ export const installBannerApplies = () => !!where && !installed();
 
 export function InstallBanner() {
   if (!due.value || timedOut.value) return null;
-  if (ask.value || demandStopped.value || loadFailure.value || staleBuild.value || figuresStopped.value || modelStopped.value) return null;
+  if (ask.value || demandStopped.value || graphicsLost.value || loadFailure.value || staleBuild.value || figuresStopped.value || modelStopped.value) return null;
   if (deviceNoteShown.value || retryNoteShown.value || basemapNoteShown.value) return null;
   const android = where === "android", p = android && prompt.value;
   const how = android ? (p ? t("installBanner.android") : t("installBanner.androidMenu"))

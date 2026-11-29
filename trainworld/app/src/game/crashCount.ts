@@ -7,7 +7,7 @@
 
 import { effect } from "@preact/signals";
 import { BUILD, quiet } from "./playtime";
-import { demandStopped, graphicsGone, loadFailure } from "./loading";
+import { graphicsGone, graphicsLost, loadFailure } from "./loading";
 import { figuresStopped } from "./figuresStopped";
 import { modelStopped } from "./modelStopped";
 import { mobileDevice } from "../workers/deviceMemory";
@@ -43,7 +43,7 @@ export function startCrashCount(send: (r: CrashReport) => Promise<unknown>) {
     void send({ v: BUILD, line, device: mobileDevice() ? "phone" : "computer" }).catch(() => {});
   };
   effect(() => { const why = loadFailure.value; if (why) report("load", failureLine(why)); });
-  effect(() => { if (demandStopped.value === "graphics") report("graphics", "graphics context lost"); });
+  effect(() => { if (graphicsLost.value) report("graphics", "graphics context lost"); });
   effect(() => { if (graphicsGone.value) report("graphicsGone", "graphics context refused"); });
   effect(() => { if (modelStopped.value) report("model", "track model stopped"); });
   effect(() => { if (figuresStopped.value) report("figures", "figures stopped updating"); });

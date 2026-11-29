@@ -184,7 +184,10 @@ export function networkInWithoutTrips() {
 
 /** T-757: demand stopped after startup (a worker failed mid-game: out of memory, an error), as the
  * player is told it in the notice at the top centre (ui/DemandStopped.tsx); the figures shown stay. */
-export const demandStopped = signal<"memory" | "error" | "graphics" | "updated" | null>(null);
+export const demandStopped = signal<"memory" | "error" | "updated" | null>(null);
+/** T-2794, T-2843: a lost WebGL context has stayed lost past GRAPHICS_BACK_MS and the game is paused for it; the same
+ * notice says so while demand has not stopped. Demand itself is fine: it goes on solving and its lines settle as usual. */
+export const graphicsLost = signal(false);
 
 /** T-2794: how long a lost WebGL context may stay lost before the player is told (phones lose one when
  * memory is short and often get it back within a second or two) */
@@ -202,8 +205,8 @@ export function watchGraphics(canvas: HTMLCanvasElement) {
     if (lostCanvases.size) return;
     if (graphicsTimer) { clearTimeout(graphicsTimer); graphicsTimer = 0; }
     // the notice was for a context that never came back: this one did, so undo what the notice did
-    if (demandStopped.peek() === "graphics" || (graphicsGone.peek() && !gameFailed.peek())) {
-      if (demandStopped.peek() === "graphics") demandStopped.value = null;
+    if (graphicsLost.peek() || (graphicsGone.peek() && !gameFailed.peek())) {
+      graphicsLost.value = false;
       graphicsGone.value = false;
       if (graphicsPaused) clock?.setRunning(true);
     }
@@ -233,15 +236,15 @@ function armGraphicsTimer() {
     const probe = webgl2State();
     if (probe.state !== "ok") {
       console.warn("graphics: the lost context did not come back and a new one was refused", probe.state === "refused" ? probe.reason : ""); // i18n-ignore
-      if (demandStopped.peek() === "graphics") demandStopped.value = null;
+      if (graphicsLost.peek()) graphicsLost.value = false;
       else graphicsPaused = !!clock?.running.peek();
       graphicsGone.value = true;
       clock?.setRunning(false);
       graphicsGoneSave();
       return;
     }
-    if (demandStopped.peek()) return;
-    demandStopped.value = "graphics";
+    if (graphicsLost.peek()) return;
+    graphicsLost.value = true;
     graphicsPaused = !!clock?.running.peek();
     clock?.setRunning(false);
   }, GRAPHICS_BACK_MS);
@@ -416,14 +419,17 @@ export function loadFailed(why: string, retried = false, updated = false) {
   cardDismissed.value = false;
   holdArmed = false;
   gameReady.value = true;
+  // T-2843: no solve follows a failure, so the hover's "after freeing memory" line would stay for good
+  memoryResolve.value = false;
   if (startup.peek() === "loading") startup.value = "failed";
   // after startup; at a failed startup the player's choice releases it (every worker may report)
   else if (startup.peek() === "ready") {
     clock?.setHeld(false);
-    // (T-2849: a real failure replaces the graphics notice, which goes away when the context returns)
-    if (!demandStopped.peek() || demandStopped.peek() === "graphics") {
+    if (!demandStopped.peek()) {
       demandStopped.value = updated ? "updated" : isMemoryFailure(why) ? "memory" : "error";
       clock?.setRunning(false); // T-2657: paused once; the player may run it again
+      // (T-2843: the pause is demand's now, so graphics coming back do not run the clock again)
+      graphicsPaused = false;
     }
   }
 }
