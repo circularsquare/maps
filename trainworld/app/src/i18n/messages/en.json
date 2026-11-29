@@ -1160,7 +1160,7 @@
   "inspector.perDay": "{value}/day",
   "inspector.stations": "{count, plural, one {# station} other {# stations}}",
   "intercityView.within": "{count} trips {when} within {name}",
-  "intercityView.interCity": "{count} intercity trips {when} to and from {name}",
+  "intercityView.interCity": "{count} trips {when} between {name} and other places",
   "intercityView.between": "{count} trips {when} between {a} and {b}",
   "intercityView.explore": "Click to explore these trips",
   "intercityView.kind": "{kind, select, inter {{amount} long trips} commute {{amount} commutes} other {{amount} everyday}}",

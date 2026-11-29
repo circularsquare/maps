@@ -468,7 +468,7 @@ export function MarketTrip({ m }: { m: MarketShown }) {
       {!closed && others && all >= 0.5 && (
         <div class="h">{tr("marketTrip.interCity")}<span class="right muted small" data-tip={longerTip}>{tr("marketTrip.tripsCount", { amount: count(all) })}</span></div>
       )}
-      {shares.length > 0 && (
+      {shares.length > 0 && (!others || all >= 0.5) && (
         <div class="trip-modes">
           <SegBar kind="trip-bar" label={tSeries(segs.map((p) => tr("tripText.modeShare", { mode: p.name, share: pctShare(p.share) })))} parts={segs} />
           <ul class="rows">
@@ -531,7 +531,7 @@ export function MarketTrip({ m }: { m: MarketShown }) {
         <>
           <div class="h">{tr("tripText.byCar")}</div>
           {Number.isFinite(t.carPerceived)
-            ? <CarRows total={t.carPerceived} parts={carParts} where={tr(closed || m.unbuilt ? "marketTrip.whereCenters" : "marketTrip.whereAveraged")} />
+            ? <CarRows total={t.carPerceived} parts={carParts} where={tr(closed || m.fromRows ? "marketTrip.whereCenters" : "marketTrip.whereAveraged")} />
             : <ul class="rows"><li><span class="grow muted">{tr("marketTrip.noRoad")}</span></li></ul>}
         </>
       )}

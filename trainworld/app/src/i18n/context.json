@@ -1164,7 +1164,7 @@
   "inspector.perDay": "A rate per day in the inspector panels. value: a formatted figure, \"12k\" or \"$1.2M\".",
   "inspector.stations": "A count of stations. count: 1, 5.",
   "intercityView.within": "Hover tag over a city bubble in the inter-city view, a row for the city's own trips. count: \"12k\"; when: a day phrase, \"on a weekday\"; name: the city, \"Boston\".",
-  "intercityView.interCity": "Hover tag over a city bubble in the inter-city view. count: \"3.1k\"; when: a day phrase; name: the city.",
+  "intercityView.interCity": "Hover tag over a city bubble in the inter-city view: every trip with another place (long trips, commutes and everyday trips across the city's edge). count: \"3.1k\"; when: a day phrase; name: the city.",
   "intercityView.between": "Hover tag over another city's bubble while a city is selected. a, b: city names, \"Boston\" and \"Providence\".",
   "intercityView.explore": "Hover tag row over a bubble in the inter-city view that opens those trips.",
   "intercityView.label": "Label on the map beside a regional bubble. name: \"Boston\"; count: \"12k\".",
