@@ -956,6 +956,7 @@
   "gradeMarks.badCross": "Hover tag over a red crossing mark where two tracks cross on a ramp.",
   "gradeMarks.junction": "Hover tag title over a junction mark.",
   "gradeMarks.crossing": "Hover tag title over a crossing mark.",
+  "gradeMarks.oneLine": "Hover tag row on an amber crossing mark: built track crosses at one height, and a line runs on one of the two tracks but not the other.",
   "gradeMarks.tramYields": "Hover tag line on a flat crossing where a tram track crosses rail track: the tram is the one that waits.",
   "gradeMarks.converging": "Hover tag over a red mark where pieces of one-way single track point into each other, so no train can run on them.",
   "gradeMarks.diverging": "Hover tag over a red mark where pieces of one-way single track point away from each other, so no train can get onto them.",

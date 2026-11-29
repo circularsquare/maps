@@ -984,7 +984,7 @@ export interface ClockState {
   buildingLL?: number[][];
   render: ClockRender;
   /** where two tracks cross at one height (T-629), 5 numbers each: x, y (local units), kind (0
-   * flat, 1 bad), level, built (1 when both tracks are) */
+   * flat, 1 bad, 2 flat with a line on one of its tracks only: T-2761), level, built (1 when both tracks are) */
   crossings?: Float32Array;
   /** T-1966: the flat crossings and crossing junction moves trains are held at on screen
    * (`TrackApi.guard_conflicts`) */

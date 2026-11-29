@@ -953,6 +953,7 @@
   "gradeMarks.junction": "Flat junction",
   "gradeMarks.crossing": "Flat crossing",
   "gradeMarks.tramYields": "Trams yield here",
+  "gradeMarks.oneLine": "Only one of these tracks has a line",
   "gradeMarks.converging": "Unusable converging one-way track",
   "gradeMarks.diverging": "Unusable diverging one-way track",
   "gradeMarks.repeatTrack": "A line passes here twice in the same direction",

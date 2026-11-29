@@ -147,7 +147,7 @@ impl TrackApi {
         }
         out
     }
-    /// Per crossing of two edges at one height, 6 numbers: x, y, kind (0 flat, 1 bad), level (a
+    /// Per crossing of two edges at one height, 6 numbers: x, y, kind (0 flat, 1 bad, 2 flat with a line on one edge only), level (a
     /// flat crossing's, else 0), built (1 when both its edges are constructed), tram tracks
     /// (`Network::crossing_trams`, T-3062). For the map's marks (T-629).
     pub fn crossings_info(&mut self) -> Vec<f64> {
@@ -167,8 +167,10 @@ impl TrackApi {
                 CrossKind::Overlap => continue,
             };
             let built = n.edge_built[c.e1 as usize] && n.edge_built[c.e2 as usize];
-            // T-3745: a built flat crossing shows only with a line on both its edges
-            if built && kind == 0.0 && !(used.binary_search(&c.e1).is_ok() && used.binary_search(&c.e2).is_ok()) {
+            // T-3745: a built flat crossing shows only with a line on an edge; kind 2 (T-2761) where only one has
+            let (u1, u2) = (used.binary_search(&c.e1).is_ok(), used.binary_search(&c.e2).is_ok());
+            let kind = if built && kind == 0.0 && u1 != u2 { 2.0 } else { kind };
+            if built && kind == 0.0 && !(u1 && u2) {
                 continue;
             }
             out.extend([c.x, c.y, kind, level, built as u8 as f64, n.crossing_trams(c.e1, c.e2) as f64]);

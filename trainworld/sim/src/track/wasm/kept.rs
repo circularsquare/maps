@@ -1261,7 +1261,8 @@ impl Kept {
                 CrossKind::Overlap => continue,
             };
             let built = n.edge_built[c.e1 as usize] && n.edge_built[c.e2 as usize];
-            // T-3745: a built flat crossing shows only with a line on both its edges
+            // T-3745: a built flat crossing shows only with a line on an edge; kind 2 (T-2761) where only one has
+            let kind = if built && kind == 0.0 && used(c.e1) != used(c.e2) { 2.0 } else { kind };
             if built && kind == 0.0 && !(used(c.e1) && used(c.e2)) {
                 continue;
             }

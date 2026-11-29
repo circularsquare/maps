@@ -24,6 +24,8 @@ export const M_REPEAT = 7;
  * along the track, `level` the (fractional) level the track is at there, and tier is 0 built, 1 blueprint, plus 2
  * on double track (so it picks the track's drawn width). */
 export const M_RAMPEND = 8;
+/** T-2761: a built flat crossing where a line runs on one of its two tracks only; drawn as the crossing's X in amber */
+export const M_LOOSE = 9;
 
 /** T-3062: a flat crossing's modes ride in its level slot as a tenth per tram track: level + 0.1 for a
  * tram over rail track (the tram yields), + 0.2 for two tram tracks. Whole levels still round to
