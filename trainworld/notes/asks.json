@@ -61,5 +61,12 @@
     "text": "Replanning Australia and the Philippines on today's rules regroups far more than T-2094 expected: AU 16 zones retire, 17 new (Bendigo mostly into Geelong's zone; Noosa and Gympie into Toowoomba's; Adelaide's south a new Murray Bridge zone); PH 17 retire, 18 new (Tacloban splits into Ormoc and a Tacloban zone spanning Leyte, Biliran and Eastern Samar; five new small island zones: Batanes, Calayan, Sibutu, Lubang, Sarangani). New Zealand is as expected and goes ahead. Go ahead with the full AU and PH regroupings, or only the ground-distance changes? Recommended: only the ground-distance changes; Bendigo into Geelong and Noosa into Toowoomba look wrong.",
     "since": "2026-11-29",
     "by": "maps-af"
+  },
+  {
+    "id": "a-2026-11-29-11",
+    "title": "Strings 11-29 morning",
+    "text": "New player text, landed: (1) schedule headway hover: 'Round trip {trip}, {wait} of it waiting at busy track' (T-4568); (2) snapped track tag: 'Too far apart to find real track' (T-4015); (3) flat crossing hover row: 'Only one of these tracks has a line', with an amber X (#e08a00) where a track with a line crosses one with none (T-2761). Text acknowledged, or name lines.",
+    "since": "2026-11-29",
+    "by": "maps-af"
   }
 ]
