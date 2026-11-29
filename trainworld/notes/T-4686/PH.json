@@ -1,0 +1,445 @@
+{
+ "task": "T-4686",
+ "iso": "PHL",
+ "why": "Philippines replanned on ground distances (T-2094), Kapatagan kept as shipped",
+ "retire": {
+  "apa": "api",
+  "aro": "cfm",
+  "bgo": "bgy",
+  "bgu": "bgc",
+  "btg": "bts",
+  "bui": "btu",
+  "byo": "byb",
+  "cay": "cgy",
+  "cbn": "cby",
+  "cif": "cyb",
+  "cih": "cyh",
+  "cii": "cyp",
+  "cik": "bgc",
+  "cim": "cya",
+  "cio": "cyu",
+  "cip": "cyc",
+  "civ": "cyv",
+  "ciw": "cyw",
+  "ciy": "cyt",
+  "clb": "cyi",
+  "cmp": "cya",
+  "ctb": "cct",
+  "ctc": "cyg",
+  "ctk": "cyk",
+  "ctm": "cyn",
+  "cto": "vga",
+  "ctp": "ctw",
+  "ctr": "tcb",
+  "ctt": "cyx",
+  "ctu": "cys",
+  "ctx": "cyy",
+  "cty": "cys",
+  "cyo": "cfa",
+  "dex": "dtx",
+  "dip": "dil",
+  "gin": "git",
+  "ila": "ilt",
+  "ilg": "iln",
+  "ili": "ilc",
+  "ipi": "ipl",
+  "iri": "irg",
+  "isu": "cft",
+  "lbx": "dtu",
+  "lgp": "lez",
+  "lui": "lty",
+  "maq": "cyu",
+  "mlv": "dil",
+  "mmb": "git",
+  "nay": "ngc",
+  "nva": "orm",
+  "oln": "ola",
+  "paq": "pqu",
+  "pga": "pgd",
+  "pki": "ctw",
+  "pli": "pmb",
+  "pti": "jol",
+  "pup": "pty",
+  "quz": "cyv",
+  "roi": "rxs",
+  "rxa": "pty",
+  "sbl": "oto",
+  "snj": "cyt",
+  "snr": "ssy",
+  "sns": "sse",
+  "sry": "lty",
+  "tcl": "tcb",
+  "tgb": "tgr",
+  "tuo": "tge",
+  "zam": "zmb"
+ },
+ "rows": [
+  "api",
+  "bgc",
+  "bgy",
+  "bsc",
+  "bts",
+  "btu",
+  "byb",
+  "cbw",
+  "cby",
+  "cct",
+  "cfa",
+  "cfm",
+  "cft",
+  "cgy",
+  "ctw",
+  "cve",
+  "cya",
+  "cyb",
+  "cyc",
+  "cyg",
+  "cyh",
+  "cyi",
+  "cyk",
+  "cyn",
+  "cyp",
+  "cyr",
+  "cys",
+  "cyt",
+  "cyu",
+  "cyv",
+  "cyw",
+  "cyx",
+  "cyy",
+  "dgu",
+  "dil",
+  "dtu",
+  "dtx",
+  "fld",
+  "git",
+  "ilc",
+  "iln",
+  "ilt",
+  "ipl",
+  "irg",
+  "jol",
+  "lbn",
+  "lez",
+  "lty",
+  "mpn",
+  "msp",
+  "ngc",
+  "ola",
+  "orm",
+  "oto",
+  "pbm",
+  "pgd",
+  "pmb",
+  "pqu",
+  "pty",
+  "rxs",
+  "sjt",
+  "sjv",
+  "sse",
+  "ssy",
+  "tcb",
+  "tge",
+  "tgn",
+  "tgr",
+  "tlb",
+  "uby",
+  "vga",
+  "zmb"
+ ],
+ "names": {
+  "drop": [
+   "aro",
+   "bgo",
+   "bgu",
+   "bui",
+   "cay",
+   "cbn",
+   "cif",
+   "cih",
+   "cii",
+   "cik",
+   "cim",
+   "cio",
+   "cip",
+   "civ",
+   "ciw",
+   "ciy",
+   "clb",
+   "ctc",
+   "ctk",
+   "ctm",
+   "cto",
+   "ctp",
+   "ctr",
+   "ctt",
+   "ctu",
+   "ctx",
+   "cty",
+   "cyo",
+   "dip",
+   "gin",
+   "ila",
+   "ilg",
+   "iri",
+   "lgp",
+   "lui",
+   "mmb",
+   "nay",
+   "oln",
+   "pga",
+   "pti",
+   "pup",
+   "quz",
+   "roi",
+   "rxa",
+   "snr",
+   "sns",
+   "tcl",
+   "tgb",
+   "tuo"
+  ],
+  "set": {
+   "bgy": {
+    "name": "Bago",
+    "aliases": [
+     "Bago City"
+    ]
+   },
+   "bgc": {
+    "name": "Baguio",
+    "aliases": [
+     "Baguio City"
+    ]
+   },
+   "btu": {
+    "name": "Butuan",
+    "aliases": [
+     "Butuan City"
+    ]
+   },
+   "cgy": {
+    "name": "Cagayan de Oro",
+    "aliases": [
+     "Cagayan de Oro City"
+    ]
+   },
+   "cby": {
+    "name": "Cabanatuan",
+    "aliases": [
+     "Cabanatuan City"
+    ]
+   },
+   "cyb": {
+    "name": "Bayugan",
+    "aliases": [
+     "City of Bayugan"
+    ]
+   },
+   "cyh": {
+    "name": "Guihulngan",
+    "aliases": [
+     "City of Guihulngan"
+    ]
+   },
+   "cyp": {
+    "name": "Passi",
+    "aliases": [
+     "City of Passi"
+    ]
+   },
+   "cya": {
+    "name": "Tagum",
+    "aliases": [
+     "City of Tagum"
+    ]
+   },
+   "cyu": {
+    "name": "Urdaneta",
+    "aliases": [
+     "City of Urdaneta"
+    ]
+   },
+   "cyc": {
+    "name": "Calapan",
+    "aliases": [
+     "City of Calapan"
+    ]
+   },
+   "cyv": {
+    "name": "Valencia City",
+    "aliases": [
+     "City of Valencia"
+    ]
+   },
+   "cyw": {
+    "name": "Bayawan",
+    "aliases": [
+     "City of Bayawan"
+    ]
+   },
+   "cyt": {
+    "name": "Tarlac City",
+    "aliases": [
+     "City of Tarlac"
+    ]
+   },
+   "cyi": {
+    "name": "Calbayog",
+    "aliases": [
+     "Calbayog City"
+    ]
+   },
+   "cyg": {
+    "name": "Catbalogan",
+    "aliases": [
+     "City of Catbalogan"
+    ]
+   },
+   "cyk": {
+    "name": "Koronadal",
+    "aliases": [
+     "City of Koronadal"
+    ]
+   },
+   "cyn": {
+    "name": "Maasin",
+    "aliases": [
+     "City of Maasin"
+    ]
+   },
+   "ctw": {
+    "name": "Kidapawan",
+    "aliases": [
+     "City of Kidapawan"
+    ]
+   },
+   "cyx": {
+    "name": "Tabaco",
+    "aliases": [
+     "City of Tabaco"
+    ]
+   },
+   "cyy": {
+    "name": "Baybay",
+    "aliases": [
+     "City of Baybay"
+    ]
+   },
+   "cys": {
+    "name": "Santiago",
+    "aliases": [
+     "City of Santiago"
+    ]
+   },
+   "cfa": {
+    "name": "Alaminos",
+    "aliases": [
+     "City of Alaminos"
+    ]
+   },
+   "dil": {
+    "name": "Dipolog",
+    "aliases": [
+     "Dipolog City"
+    ]
+   },
+   "git": {
+    "name": "Gingoog",
+    "aliases": [
+     "Gingoog City"
+    ]
+   },
+   "ilt": {
+    "name": "Ilagan",
+    "aliases": [
+     "Ilagan City"
+    ]
+   },
+   "iln": {
+    "name": "Iligan",
+    "aliases": [
+     "Iligan City"
+    ]
+   },
+   "irg": {
+    "name": "Iriga",
+    "aliases": [
+     "Iriga City"
+    ]
+   },
+   "lez": {
+    "name": "Legazpi",
+    "aliases": [
+     "Legazpi City"
+    ]
+   },
+   "lty": {
+    "name": "Lucena",
+    "aliases": [
+     "Lucena City"
+    ]
+   },
+   "ngc": {
+    "name": "Naga",
+    "aliases": [
+     "Naga City"
+    ]
+   },
+   "ola": {
+    "name": "Olongapo",
+    "aliases": [
+     "Olongapo City"
+    ]
+   },
+   "pgd": {
+    "name": "Pagadian",
+    "aliases": [
+     "Pagadian City"
+    ]
+   },
+   "pty": {
+    "name": "Puerto Princesa",
+    "aliases": [
+     "Puerto Princesa City"
+    ]
+   },
+   "rxs": {
+    "name": "Roxas",
+    "aliases": [
+     "Roxas City"
+    ]
+   },
+   "ssy": {
+    "name": "Dagupan",
+    "aliases": [
+     "San Carlos City"
+    ]
+   },
+   "sse": {
+    "name": "Southern Mindoro",
+    "aliases": [
+     "San Jose"
+    ]
+   },
+   "tcb": {
+    "name": "Tacloban",
+    "aliases": [
+     "Tacloban City"
+    ]
+   },
+   "tgr": {
+    "name": "Tagbilaran",
+    "aliases": [
+     "Tagbilaran City"
+    ]
+   },
+   "tge": {
+    "name": "Tuguegarao",
+    "aliases": [
+     "Tuguegarao City"
+    ]
+   }
+  }
+ }
+}

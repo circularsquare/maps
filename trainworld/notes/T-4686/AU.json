@@ -1,77 +1,38 @@
 {
  "task": "T-4686",
  "iso": "AUS",
- "why": "replan on ground distances (T-2094) and the zone rules since AU was planned",
+ "why": "Australia replanned on ground distances (T-2094), Canberra's north-west block moved to Dubbo and Shepparton",
  "retire": {
-  "cer": "nwc",
-  "gol": "gld",
-  "sls": "aex",
-  "ade": "adl",
   "grr": "gte",
-  "wog": "wox",
-  "uni": "unn",
-  "sun": "sse",
-  "grs": "geh",
-  "lab": "ltr",
-  "tow": "two",
-  "tos": "tov",
-  "grb": "gte",
   "rok": "rop",
-  "daw": "drw",
-  "mtb": "aex"
+  "sls": "ppi",
+  "tos": "tov",
+  "uni": "unn",
+  "wog": "wox"
  },
  "rows": [
-  "adl",
-  "gld",
-  "nwc",
+  "dbb",
+  "grs",
   "gte",
-  "unn",
-  "wox",
-  "two",
-  "sse",
-  "ltr",
-  "tov",
-  "geh",
-  "wgg",
+  "ppi",
   "rop",
-  "aex",
-  "drw",
-  "wam",
-  "why"
+  "tov",
+  "unn",
+  "why",
+  "wox"
  ],
  "names": {
   "drop": [
-   "cer",
-   "ade",
    "grr",
-   "uni",
-   "grs",
-   "lab",
-   "tow",
-   "grb"
+   "uni"
   ],
   "set": {
-   "adl": {
-    "name": "Adelaide",
-    "aliases": [
-     "Onkaparinga",
-     "Salisbury"
-    ]
-   },
-   "nwc": {
-    "name": "Newcastle",
-    "aliases": [
-     "Newcastle (NSW)",
-     "Lake Macquarie",
-     "Maitland"
-    ]
-   },
    "gte": {
     "name": "Geelong",
     "aliases": [
      "Greater Geelong",
      "Ballarat",
-     "Bendigo"
+     "Warrnambool"
     ]
    },
    "unn": {
@@ -79,41 +40,6 @@
     "aliases": [
      "Unincorporated ACT",
      "Queanbeyan"
-    ]
-   },
-   "ltr": {
-    "name": "Latrobe Valley",
-    "aliases": [
-     "Latrobe (Vic.)",
-     "Traralgon",
-     "Morwell",
-     "Wodonga"
-    ]
-   },
-   "geh": {
-    "name": "Shepparton",
-    "aliases": [
-     "Greater Shepparton"
-    ]
-   },
-   "wgg": {
-    "name": "Wagga Wagga",
-    "aliases": [
-     "Albury"
-    ]
-   },
-   "wam": {
-    "name": "Warrnambool",
-    "aliases": [
-     "Mount Gambier"
-    ]
-   },
-   "aex": {
-    "name": "Murray Bridge",
-    "aliases": [
-     "Alexandrina",
-     "Victor Harbor",
-     "Port Pirie"
     ]
    }
   }

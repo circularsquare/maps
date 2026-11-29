@@ -1,38 +1,63 @@
 {
- "nz": [
+ "ph": [
   {
-   "id": "t4686-nz-replan",
    "task": "T-4686",
-   "what": "NZ zones replanned on ground distances (world_plan zones --replan; hand-drawn rows kept)",
    "kind": "rebuild",
    "when": "any",
+   "id": "t4686-ph-keep",
+   "what": "Kapatagan (kpa) marked as drawn, units and status unchanged, so the Philippines replan keeps it and Iligan forms from the east side of Panguil Bay",
+   "cmd": [
+    "{py}",
+    "-I",
+    "trainworld/notes/T-4686/kit/keep.py",
+    "trainworld/notes/T-4686/PH-keep.json",
+    "--go"
+   ],
+   "cores": 1,
+   "writes": [
+    "plan"
+   ],
+   "est_min": 1,
+   "note": "run first; refuses if kpa is not a shipped zone row",
+   "hold": "Anita: held for her yes on the Philippines picture (artifacts/trainworld/review/t4686-ph.png). Must run before t1375-ca-replan: the replans pick ids from a shared pool, PH's new sjt, sjv and sse are also in Canada's planned ids, and Canada's replan has no spec that names its ids, so only this order keeps PH's specs valid"
+  },
+  {
+   "task": "T-4686",
+   "kind": "rebuild",
+   "when": "any",
+   "id": "t4686-ph-replan",
+   "what": "PH zones replanned on ground distances (world_plan zones --replan; kpa and other drawn rows kept)",
    "cmd": [
     "{py}",
     "-I",
     "trainworld/pipeline/world_plan.py",
     "zones",
     "--countries",
-    "NZ",
+    "PH",
     "--replan"
    ],
    "cores": 1,
    "writes": [
     "plan"
    ],
-   "est_min": 6,
-   "note": "sets 1 new rows planned; the dry run (notes/T-4686.md) retires 1"
+   "est_min": 12,
+   "after": [
+    "t4686-ph-keep"
+   ],
+   "note": "sets 72 new rows planned; the dry run (notes/T-4686.md) retires 69. Keep it before t1375-ca-replan (ids)",
+   "hold": "Anita: held for her yes on the Philippines picture (artifacts/trainworld/review/t4686-ph.png). Must run before t1375-ca-replan: the replans pick ids from a shared pool, PH's new sjt, sjv and sse are also in Canada's planned ids, and Canada's replan has no spec that names its ids, so only this order keeps PH's specs valid"
   },
   {
-   "id": "t4686-nz-retire",
    "task": "T-4686",
-   "what": "NZ's replan checked against its dry run, then its old rows retired (unregistered, files to data/work/pre-T4686/retired/) and zone-names.json set",
    "kind": "rebuild",
    "when": "any",
+   "id": "t4686-ph-retire",
+   "what": "PH's replan checked against its dry run, then its 69 old rows retired (unregistered, files to data/work/pre-T4686/retired/) and zone-names.json set",
    "cmd": [
     "{py}",
     "-I",
     "trainworld/notes/T-4686/kit/retire.py",
-    "trainworld/notes/T-4686/NZ.json",
+    "trainworld/notes/T-4686/PH.json",
     "--go"
    ],
    "cores": 1,
@@ -44,24 +69,25 @@
    "locks": "packs",
    "backup": true,
    "after": [
-    "t4686-nz-replan"
+    "t4686-ph-replan"
    ],
-   "est_min": 3,
-   "note": "exits 1, retiring nothing, when the replan's planned rows differ from the dry run's; the old zones are holes in the registry until the build job after it gates, so keep the two adjacent"
+   "est_min": 10,
+   "note": "exits 1, retiring nothing, when the replan's planned rows differ from the dry run's; the old zones are holes in the registry until the build job after it gates, so keep the two adjacent; if it refuses because the plan moved on, redo the dry run: kit/dry.py PHL <out.json> kpa, then kit/spec.py PHL <out.json> notes/T-4686/PH.json",
+   "hold": "Anita: held for her yes on the Philippines picture (artifacts/trainworld/review/t4686-ph.png). Must run before t1375-ca-replan: the replans pick ids from a shared pool, PH's new sjt, sjv and sse are also in Canada's planned ids, and Canada's replan has no spec that names its ids, so only this order keeps PH's specs valid"
   },
   {
-   "id": "t4686-nz-build",
    "task": "T-4686",
-   "what": "NZ's 1 new zone rows built (dnd), then the join for NZ and a freeze",
    "kind": "rebuild",
    "when": "any",
+   "id": "t4686-ph-build",
+   "what": "PH's 72 new zone rows built, then the join for PH and a freeze",
    "cmd": [
     "{py}",
     "-I",
     "trainworld/pipeline/world_run.py",
     "run",
     "--rows",
-    "dnd",
+    "api,bgc,bgy,bsc,bts,btu,byb,cbw,cby,cct,cfa,cfm,cft,cgy,ctw,cve,cya,cyb,cyc,cyg,cyh,cyi,cyk,cyn,cyp,cyr,cys,cyt,cyu,cyv,cyw,cyx,cyy,dgu,dil,dtu,dtx,fld,git,ilc,iln,ilt,ipl,irg,jol,lbn,lez,lty,mpn,msp,ngc,ola,orm,oto,pbm,pgd,pmb,pqu,pty,rxs,sjt,sjv,sse,ssy,tcb,tge,tgn,tgr,tlb,uby,vga,zmb",
     "--jobs",
     "{cores}",
     "--port",
@@ -76,17 +102,18 @@
    "locks": "own",
    "backup": false,
    "after": [
-    "t4686-nz-retire"
+    "t4686-ph-retire"
    ],
-   "est_min": 40,
-   "note": "backup is the retire job's (data/work/pre-T4686/packs); exit 3 names the restore.py undo"
+   "est_min": 720,
+   "note": "rough: about 10 min a row at 4 cores, as AU's earlier estimate; backup is the retire job's (data/work/pre-T4686/packs); exit 3 names the restore.py undo",
+   "hold": "Anita: held for her yes on the Philippines picture (artifacts/trainworld/review/t4686-ph.png). Must run before t1375-ca-replan: the replans pick ids from a shared pool, PH's new sjt, sjv and sse are also in Canada's planned ids, and Canada's replan has no spec that names its ids, so only this order keeps PH's specs valid"
   },
   {
-   "id": "t4686-nz-succ",
    "task": "T-4686",
-   "what": "successors for NZ's retired zone ids (zone_successors.py), so saves naming them load",
    "kind": "rebuild",
    "when": "any",
+   "id": "t4686-ph-succ",
+   "what": "successors for PH's retired zone ids (zone_successors.py), so saves naming them load",
    "cmd": [
     "{py}",
     "-I",
@@ -99,127 +126,19 @@
     "successors"
    ],
    "after": [
-    "t4686-nz-build"
+    "t4686-ph-build"
    ],
-   "est_min": 1
+   "est_min": 1,
+   "hold": "Anita: held for her yes on the Philippines picture (artifacts/trainworld/review/t4686-ph.png). Must run before t1375-ca-replan: the replans pick ids from a shared pool, PH's new sjt, sjv and sse are also in Canada's planned ids, and Canada's replan has no spec that names its ids, so only this order keeps PH's specs valid"
   }
  ],
- "ph_ground": [
+ "au": [
   {
-   "id": "t4686-ph-ground-plan",
    "task": "T-4686",
-   "what": "PH ground-distance edit: Camiguin (mmb) joins Gingoog, Almagro, Santo Nino and Tagapul-An join Naval (plan edit, zone-names.json)",
    "kind": "rebuild",
-   "cmd": [
-    "{py}",
-    "-I",
-    "-X",
-    "utf8",
-    "trainworld/notes/T-3688/kit/plan_edit.py",
-    "trainworld/notes/T-4686/PH-ground.json",
-    "--go"
-   ],
-   "cores": 1,
-   "writes": [
-    "plan",
-    "names"
-   ],
    "when": "any",
-   "est_min": 2,
-   "hold": "Anita: she has not seen the Philippines pictures yet (artifacts/trainworld/review/t4686-philippines.png); nothing runs until she has",
-   "note": "sets gin and nva planned; the build job after the retire takes them; dry run clean against the live plan 11-29 (notes/T-4686.md)"
-  },
-  {
-   "id": "t4686-ph-ground-retire",
-   "task": "T-4686",
-   "what": "mmb unregistered and its pack files moved to data/work/pre-T4686/retired/ (plan_edit retire)",
-   "kind": "rebuild",
-   "cmd": [
-    "{py}",
-    "-I",
-    "-X",
-    "utf8",
-    "trainworld/notes/T-3688/kit/plan_edit.py",
-    "trainworld/notes/T-4686/PH-ground.json",
-    "retire",
-    "--go"
-   ],
-   "cores": 1,
-   "writes": [
-    "packs",
-    "registry"
-   ],
-   "locks": "packs",
-   "backup": true,
-   "when": "any",
-   "after": [
-    "t4686-ph-ground-plan"
-   ],
-   "est_min": 3,
-   "note": "the old Camiguin zone is a hole in the registry until the build job after it gates, so keep the two adjacent"
-  },
-  {
-   "id": "t4686-ph-ground-build",
-   "task": "T-4686",
-   "what": "PH rows gin (Gingoog with Camiguin, 18 units) and nva (Naval with three islands, 18) built, then the join for PH and a freeze",
-   "kind": "rebuild",
-   "cmd": [
-    "{py}",
-    "-I",
-    "trainworld/pipeline/world_run.py",
-    "run",
-    "--rows",
-    "gin,nva",
-    "--jobs",
-    "{cores}",
-    "--port",
-    "6393"
-   ],
-   "cores": 4,
-   "min": 2,
-   "writes": [
-    "packs",
-    "registry"
-   ],
-   "locks": "own",
-   "backup": false,
-   "when": "any",
-   "after": [
-    "t4686-ph-ground-retire"
-   ],
-   "est_min": 60,
-   "note": "backup is the retire job's (data/work/pre-T4686/packs); exit 3 names the restore.py undo"
-  },
-  {
-   "id": "t4686-ph-ground-succ",
-   "task": "T-4686",
-   "what": "successor for the retired mmb (zone_successors.py), so saves naming it load",
-   "kind": "rebuild",
-   "cmd": [
-    "{py}",
-    "-I",
-    "-X",
-    "utf8",
-    "trainworld/pipeline/zone_successors.py"
-   ],
-   "cores": 1,
-   "writes": [
-    "successors"
-   ],
-   "when": "any",
-   "after": [
-    "t4686-ph-ground-build"
-   ],
-   "est_min": 1
-  }
- ],
- "au_full_if_she_wants_it": [
-  {
    "id": "t4686-au-replan",
-   "task": "T-4686",
-   "what": "AU zones replanned on ground distances (world_plan zones --replan; hand-drawn rows kept)",
-   "kind": "rebuild",
-   "when": "any",
+   "what": "AU zones replanned on ground distances (world_plan zones --replan; drawn rows kept)",
    "cmd": [
     "{py}",
     "-I",
@@ -234,15 +153,41 @@
     "plan"
    ],
    "est_min": 8,
-   "note": "sets 17 new rows planned; the dry run (notes/T-4686.md) retires 16",
-   "hold": "Anita: only if she wants the full regrouping of Australia (16 zones become 17, notes/T-4686.md); she has the before and after pictures, artifacts/trainworld/review/t4686-australia.png"
+   "note": "sets 7 new rows planned; the dry run (notes/T-4686.md) retires 6. Canberra comes out as two halves until the next job",
+   "hold": "Anita: held for her yes on the Australia picture (artifacts/trainworld/review/t4686-au.png)"
   },
   {
-   "id": "t4686-au-retire",
    "task": "T-4686",
-   "what": "AU's replan checked against its dry run, then its old rows retired (unregistered, files to data/work/pre-T4686/retired/) and zone-names.json set",
    "kind": "rebuild",
    "when": "any",
+   "id": "t4686-au-shape",
+   "what": "Canberra's north-west block (Hilltops, Weddin) moved to Dubbo, (Bland, Temora, Cootamundra-Gundagai) to Shepparton (plan edit)",
+   "cmd": [
+    "{py}",
+    "-I",
+    "-X",
+    "utf8",
+    "trainworld/notes/T-3688/kit/plan_edit.py",
+    "trainworld/notes/T-4686/AU-shape.json",
+    "--go"
+   ],
+   "cores": 1,
+   "writes": [
+    "plan"
+   ],
+   "est_min": 2,
+   "after": [
+    "t4686-au-replan"
+   ],
+   "note": "sets dbb and grs planned (shipped now, rebuilt with the new rows); refuses if the replan's ids differ from the dry run's",
+   "hold": "Anita: held for her yes on the Australia picture (artifacts/trainworld/review/t4686-au.png)"
+  },
+  {
+   "task": "T-4686",
+   "kind": "rebuild",
+   "when": "any",
+   "id": "t4686-au-retire",
+   "what": "AU's replan and shape edit checked against the dry run, then its 6 old rows retired (unregistered, files to data/work/pre-T4686/retired/) and zone-names.json set",
    "cmd": [
     "{py}",
     "-I",
@@ -259,25 +204,25 @@
    "locks": "packs",
    "backup": true,
    "after": [
-    "t4686-au-replan"
+    "t4686-au-shape"
    ],
    "est_min": 3,
    "note": "exits 1, retiring nothing, when the replan's planned rows differ from the dry run's; the old zones are holes in the registry until the build job after it gates, so keep the two adjacent",
-   "hold": "Anita: only if she wants the full regrouping of Australia (16 zones become 17, notes/T-4686.md); she has the before and after pictures, artifacts/trainworld/review/t4686-australia.png"
+   "hold": "Anita: held for her yes on the Australia picture (artifacts/trainworld/review/t4686-au.png)"
   },
   {
-   "id": "t4686-au-build",
    "task": "T-4686",
-   "what": "AU's 17 new zone rows built (adl,gld,nwc,gte,unn,wox,two,sse,ltr,tov,geh,wgg,rop,aex,drw,wam,why), then the join for AU and a freeze",
    "kind": "rebuild",
    "when": "any",
+   "id": "t4686-au-build",
+   "what": "AU's 9 changed zone rows built (gte,ppi,rop,tov,unn,why,wox new; dbb and grs rebuilt), then the join for AU and a freeze",
    "cmd": [
     "{py}",
     "-I",
     "trainworld/pipeline/world_run.py",
     "run",
     "--rows",
-    "adl,gld,nwc,gte,unn,wox,two,sse,ltr,tov,geh,wgg,rop,aex,drw,wam,why",
+    "dbb,grs,gte,ppi,rop,tov,unn,why,wox",
     "--jobs",
     "{cores}",
     "--port",
@@ -294,16 +239,16 @@
    "after": [
     "t4686-au-retire"
    ],
-   "est_min": 180,
-   "note": "backup is the retire job's (data/work/pre-T4686/packs); exit 3 names the restore.py undo",
-   "hold": "Anita: only if she wants the full regrouping of Australia (16 zones become 17, notes/T-4686.md); she has the before and after pictures, artifacts/trainworld/review/t4686-australia.png"
+   "est_min": 100,
+   "note": "backup is the retire job's; exit 3 names the restore.py undo. unn gives units to dbb and grs but has no pack on disk, so one run in any order is safe",
+   "hold": "Anita: held for her yes on the Australia picture (artifacts/trainworld/review/t4686-au.png)"
   },
   {
-   "id": "t4686-au-succ",
    "task": "T-4686",
-   "what": "successors for AU's retired zone ids (zone_successors.py), so saves naming them load",
    "kind": "rebuild",
    "when": "any",
+   "id": "t4686-au-succ",
+   "what": "successors for AU's retired zone ids (zone_successors.py), so saves naming them load",
    "cmd": [
     "{py}",
     "-I",
@@ -319,7 +264,7 @@
     "t4686-au-build"
    ],
    "est_min": 1,
-   "hold": "Anita: only if she wants the full regrouping of Australia (16 zones become 17, notes/T-4686.md); she has the before and after pictures, artifacts/trainworld/review/t4686-australia.png"
+   "hold": "Anita: held for her yes on the Australia picture (artifacts/trainworld/review/t4686-au.png)"
   }
  ]
 }

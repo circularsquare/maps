@@ -1,0 +1,37 @@
+{
+ "task": "T-4686",
+ "iso": "AUS",
+ "why": "Canberra was two halves: its north-west wheatbelt block goes to the Central West and the Riverina",
+ "moves": [
+  [
+   "25037944B92973083305975",
+   "Hilltops",
+   "unn",
+   "dbb"
+  ],
+  [
+   "25037944B42386149342522",
+   "Weddin",
+   "unn",
+   "dbb"
+  ],
+  [
+   "25037944B54195415642362",
+   "Bland",
+   "unn",
+   "grs"
+  ],
+  [
+   "25037944B16131127641558",
+   "Cootamundra-Gundagai",
+   "unn",
+   "grs"
+  ],
+  [
+   "25037944B57482962875901",
+   "Temora",
+   "unn",
+   "grs"
+  ]
+ ]
+}
