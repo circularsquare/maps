@@ -602,9 +602,10 @@ impl Market {
         [x as f64, y as f64, self.gid_place[g] as f64]
     }
     /// Zone `z`'s pairs with every other open zone (trips each way), partner ascending; then (T-4759) per far place its
-    /// zone pairs under `min_trips` (`lumped`) added up, one figure a place as the zones run by place.
+    /// zone pairs under `min_trips` (`lumped`) added up, one figure a place as the zones run by place; `each` is
+    /// also given each such pair (the far zone, its trips) for the far zone bubbles.
     #[inline(never)]
-    pub(super) fn zone_row(&self, z: usize) -> (Vec<(usize, f64)>, Vec<(usize, f64)>) {
+    pub(super) fn zone_row(&self, z: usize, mut each: impl FnMut(usize, f64)) -> (Vec<(usize, f64)>, Vec<(usize, f64)>) {
         let (a, min) = (&self.zones[z], self.rule.min_trips);
         let (mut out, mut lumps): (Vec<(usize, f64)>, Vec<(usize, f64)>) = (vec![], vec![]);
         for (b, zb) in self.zones.iter().enumerate() {
@@ -615,6 +616,7 @@ impl Market {
             if t >= min {
                 out.push((b, t));
             } else if self.lumped(a, zb, t) {
+                each(b, t);
                 match lumps.last_mut() {
                     Some(l) if l.0 == zb.place => l.1 += t,
                     _ => lumps.push((zb.place, t)),

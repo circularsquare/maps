@@ -344,32 +344,6 @@ impl IntercityApi {
         // each selected zone's pairs with every other open zone (and the far zone's slot in
         // `zones`), and with each place not open; a far place's pairs under `min_trips` join that
         // list as one figure a place with no rail (T-4759, `Market::lumped`)
-        const NONE: u32 = u32::MAX;
-        let closed: Vec<usize> = (0..np).filter(|&p| m.places[p].has && !m.places[p].open).collect();
-        let mut rows: HashMap<usize, (Vec<(u32, u32, u32, f64, usize)>, Vec<(usize, f64)>)> = HashMap::new();
-        // T-378: each zone's trips each way with places that have no zone: its departures less
-        // its trips with every place, as `Market::leaving_by` is a place's
-        let mut away_z: HashMap<usize, f64> = HashMap::new();
-        for z in (0..nz).filter(|&z| pop_w[z] > 0. || attr_w[z] > 0.) {
-            let at = |a: usize, b: usize| self.pair_at(a, b);
-            let (kept, lumps) = m.zone_row(z);
-            let row: Vec<_> = kept.into_iter().map(|(b, trips)| (b as u32, at(z, b), at(b, z), trips, zones.at(m.zones[b].gid as usize))).collect();
-            let mut far: Vec<_> = closed.iter().map(|&p| (p, m.zone_place_eachway(&m.zones[z], p))).filter(|(_, t)| *t > 0.).collect();
-            far.extend(lumps);
-            let known = row.iter().map(|r| r.3).sum::<f64>() + far.iter().map(|f| f.1).sum::<f64>();
-            // (T-4632: its trips with places that have no zone stay the rule's across a border `Borders` moves)
-            let shift = m.known_shift(z, &closed);
-            let known = if shift != 0. { known + shift } else { known };
-            away_z.insert(z, (m.zones[z].dep - known).max(0.));
-            rows.insert(z, (row, far));
-        }
-        let rail = |per: Option<&Period>, i: u32| match per {
-            Some(p) if i != NONE => p.pair_rail[i as usize],
-            _ => 0.,
-        };
-        // T-780: with sampled pairs a zone's rail with a place is its sampled pairs', spread over the
-        // place's zones it could ride to by their trips, so no far zone shows more rail than trips
-        let mut spread = vec![(0f64, 0f64); if self.chunk > 0. { np } else { 0 }];
         // T-1373, T-1374: a rush day's trips lean by their places and zones, from here (dir 0) or to
         // here (dir 1); the far end a zone (`Some`) or a place with no pack open
         let sign = lean_sign(day);
@@ -383,6 +357,53 @@ impl IntercityApi {
             };
             1. + (sign * if dir == 0 { l } else { -l }) as f64
         };
+        // T-4759: a far zone's pairs with the selection under `min_trips` too (`Market::lumped`), added up per far zone
+        // as the zone row is scanned, so no row is kept; the periods' shares and the lean are the same for every
+        // pair of a zone, so they are summed once (`by_far`: trips starting, ending)
+        let share_sum: f64 = (0..PERIODS).filter(|&q| mask >> q & 1 != 0).map(|q| share_out(day, LONGER, q) as f64).sum();
+        let mut by_far = vec![[0f64; 2]; nz];
+        const NONE: u32 = u32::MAX;
+        let closed: Vec<usize> = (0..np).filter(|&p| m.places[p].has && !m.places[p].open).collect();
+        let mut rows: HashMap<usize, (Vec<(u32, u32, u32, f64, usize)>, Vec<(usize, f64)>)> = HashMap::new();
+        // T-378: each zone's trips each way with places that have no zone: its departures less
+        // its trips with every place, as `Market::leaving_by` is a place's
+        let mut away_z: HashMap<usize, f64> = HashMap::new();
+        for z in (0..nz).filter(|&z| pop_w[z] > 0. || attr_w[z] > 0.) {
+            let at = |a: usize, b: usize| self.pair_at(a, b);
+            let (kept, lumps) = m.zone_row(z, |b, t| {
+                for (dir, w) in [(0, pop_w[z]), (1, attr_w[z])] {
+                    if w > 0. {
+                        by_far[b][dir] += w * t * share_sum * lean(dir, &m.zones[z], Some(&m.zones[b]), m.zones[b].place);
+                    }
+                }
+            });
+            let row: Vec<_> = kept.into_iter().map(|(b, trips)| (b as u32, at(z, b), at(b, z), trips, zones.at(m.zones[b].gid as usize))).collect();
+            let mut far: Vec<_> = closed.iter().map(|&p| (p, m.zone_place_eachway(&m.zones[z], p))).filter(|(_, t)| *t > 0.).collect();
+            far.extend(lumps);
+            let known = row.iter().map(|r| r.3).sum::<f64>() + far.iter().map(|f| f.1).sum::<f64>();
+            // (T-4632: its trips with places that have no zone stay the rule's across a border `Borders` moves)
+            let shift = m.known_shift(z, &closed);
+            let known = if shift != 0. { known + shift } else { known };
+            away_z.insert(z, (m.zones[z].dep - known).max(0.));
+            rows.insert(z, (row, far));
+        }
+        // a far zone with no pair over the cut joins the answer only where its bubble is drawn (0.5 trips, the app's
+        // `shownCount`), so the answer stays as long as the selection's far zones with trips
+        for (b, t) in by_far.iter().enumerate().filter(|(_, t)| t[0] + t[1] > 0.) {
+            let g = m.zones[b].gid as usize;
+            if t[0] + t[1] >= 0.5 || zones.get(g).is_some() {
+                let s = zones.at(g);
+                zones.v[s][0] += t[0];
+                zones.v[s][2] += t[1];
+            }
+        }
+        let rail = |per: Option<&Period>, i: u32| match per {
+            Some(p) if i != NONE => p.pair_rail[i as usize],
+            _ => 0.,
+        };
+        // T-780: with sampled pairs a zone's rail with a place is its sampled pairs', spread over the
+        // place's zones it could ride to by their trips, so no far zone shows more rail than trips
+        let mut spread = vec![(0f64, 0f64); if self.chunk > 0. { np } else { 0 }];
         for q in 0..PERIODS {
             let Some(per) = per_of(q) else { continue };
             let sh = share_out(day, LONGER, q) as f64;
