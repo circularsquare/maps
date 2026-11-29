@@ -259,7 +259,9 @@ Web first, so it can be shared as a link.
   for stop clicks. Every edit carries the game stamp, so one made before a load or a restart is refused. **A station is
   sent at its click** [T-4214 stage A]: with no name and a ticket, its name (the page's lookup, after the next paint) as
   "stationName" once found; the worker gives it to the station edit if that is still queued, else names the stations
-  that edit placed outside the undo history, in the state its follow-up sends (workers/clockNames.ts). Undo and redo
+  that edit placed outside the undo history, in the state its follow-up sends (workers/clockNames.ts). The tools' map
+  takes that name with the next edit's patch, or from a patch of its own a task later when none comes first, so an edit
+  queued behind the name does not wait for its patch [T-4442]. Undo and redo
   wait for names still being looked up. The station tool's check and the delete question's trial of a removal leave
   the services as they are (`trial_light`), and the removal's trial goes ahead of a follow-up as previews do.
   **What is drawn ahead is the tools' map's** [T-4214 stage E]: at its word (its patch laid first) a track segment's

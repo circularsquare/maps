@@ -28,7 +28,8 @@
 //                    the follow-up's first edit; T-4456: the board lap's parts, `sync ensure keys shares assemble` ms, `sharesN`
 //                    `accountsN` counts and `shape`), trips in, the page's take and setNetwork, its long tasks, and a second
 //                    station's steps (logged, not counted); T-4281: per click of the click run, how long it waited in the
-//                    worker before its apply (`queued`) and the worker's tasks in that wait (`behind`, ms each)
+//                    worker before its apply (`queued`) and the worker's tasks in that wait (`behind`, ms each); T-4442: and
+//                    the page's side from the press to the confirm (`pageLong`, its long tasks; `page`, what it sent, got, took)
 //
 // Actions (times in ms, median of --runs repeats; shows = the first frame that changes, built = the frame that
 // draws the edit as built): ghost trail (px the drawn ghost trails the pointer at a steady speed, and the answer
@@ -374,7 +375,7 @@ function STOP_WHY([x, y, mid]) {
  * edit posted, the worker's word or refusal in (confirm), and its answer. A press can post several edits, one per spot
  * the station tool tries until one is taken (`firstAccepted`), each sent after the one before is answered; they share
  * the press's naming ticket, so a press is its ticket's edits and is timed by the try that decided it */
-function clickRunOf(ev, presses) {
+function clickRunOf(ev, presses, long = []) {
   const posts = ev.filter((e) => e.k === 'post' && e.kind === 'edit' && (e.op === 'addStation' || e.op === 'addBrtStation'));
   const byClick = new Map();
   for (const p of posts) { const k = p.ticket ?? 'seq' + p.seq; if (!byClick.has(k)) byClick.set(k, []); byClick.get(k).push(p); }
@@ -396,7 +397,13 @@ function clickRunOf(ev, presses) {
     // T-4281: from its post to its apply in the worker (`queued`), and what the worker ran meanwhile (each task's ms of it)
     const behind = Object.fromEntries(Object.entries(ans?.ms ?? {}).filter(([k, v]) => k.startsWith('behind:') && v >= 1).map(([k, v]) => [k.slice(7), Math.round(v)]));
     const asked = ev.filter((e) => e.k === 'post' && e.kind === 'query' && e.t >= (i ? presses[i - 1] : t0 - 1000) && e.t <= tries[0].t).map((e) => e.q);
-    return { post: tries[0].t - t0, confirm: confirm ? confirm.t - t0 : null, answer: ans ? ans.t - t0 : null, ok: ans?.ok ?? null, tries: tries.length, refusedTries, issues: ans?.ok ? undefined : ans?.issues, queued: ans?.ms?.queued ?? null, behind, apply: ans?.ms?.apply ?? null, forced, asked };
+    // T-4442: the page's side from the press to the confirm, ms from the press: its long tasks (at+ms), what it sent other
+    // than edits, what arrived, and its takes and renderer calls that took 5 ms or more (at+ms)
+    const t9 = confirm?.t ?? ans?.t ?? tries[0].t, at = (t) => Math.round(t - t0);
+    const pageLong = long.filter((l) => l.t + l.ms >= t0 && l.t <= t9).map((l) => at(l.t) + '+' + Math.round(l.ms));
+    const page = ev.filter((e) => e.t >= t0 && e.t <= t9 && ((e.k === 'post' && e.kind !== 'edit') || e.k === 'arrive' || ((e.k === 'take' || e.k.startsWith('r.')) && e.ms >= 5)))
+      .map((e) => e.k === 'post' ? at(e.t) + ' sent ' + e.kind : e.k === 'arrive' ? at(e.t) + ' ' + e.kind : at(e.t - e.ms) + '+' + Math.round(e.ms) + ' ' + e.k);
+    return { post: tries[0].t - t0, confirm: confirm ? confirm.t - t0 : null, answer: ans ? ans.t - t0 : null, ok: ans?.ok ?? null, tries: tries.length, refusedTries, issues: ans?.ok ? undefined : ans?.issues, queued: ans?.ms?.queued ?? null, behind, apply: ans?.ms?.apply ?? null, forced, asked, pageLong, page };
   });
 }
 
@@ -732,10 +739,10 @@ async function play(g, runs, only, acc, note) {
       await Promise.all(pts.map((p, i) => new Promise((res) => setTimeout(() => res(fire(p)), i * 300))));
       await cdp.detach().catch(() => {});
       await quiet(40000, 2000);
-      const x = await page.evaluate((m) => window.__eb.ev.slice(m), m0);
+      const { x, long } = await page.evaluate((m) => ({ x: window.__eb.ev.slice(m), long: window.__eb.long ?? [] }), m0);
       const presses = x.filter((e) => e.k === 'input' && e.typ === 'pointerdown').map((e) => e.t).slice(0, 4);
       if (presses.length < 4) { note('  click run ' + (k + 1) + ': ' + presses.length + ' of 4 presses reached the page'); continue; }
-      const clicks = clickRunOf(x, presses);
+      const clicks = clickRunOf(x, presses, long);
       // T-4456: each trips message the run sent (ms from the first press) with the worker's laps (DEV: trips, places, board, ms from the send's start)
       if (STEPS) note('  click run ' + (k + 1) + ' trips: ' + JSON.stringify(x.filter((e) => e.k === 'trips').map((e) => ({ at: Math.round(e.t - presses[0]), ...Object.fromEntries(Object.entries(e.timing ?? {}).map(([a, b]) => [a, Math.round(b * 10) / 10])) }))));      if (STEPS) note('  click run ' + (k + 1) + ' (edge ' + sp.id + ', ' + sp.lines + ' lines): ' + JSON.stringify(clicks.map((c) => c && Object.fromEntries(Object.entries(c).map(([a, b]) => [a, typeof b === 'number' ? Math.round(b) : b])))));
       const refused = clicks.filter((c) => c && c.ok === false).length;

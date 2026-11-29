@@ -17,6 +17,14 @@ import { send } from "./clockState";
 /** past this many records an edit's patch is not sent: the page waits for the network as before (a big Rebuild) */
 export const PATCH_MAX = 2000;
 const ALL = 0xffffffff;
+/** T-4442: patches built so far, so a patch put off a task (clock.worker.ts `namePatchSoon`) knows one went since */
+let built = 0;
+export const patchesBuilt = () => built;
+/** whether anything was touched since the last state read (a patch would carry it) */
+export function touchedSinceRead(api: TrackApi): boolean {
+  const t = api.peek_touched();
+  return t[0] === ALL || t.length > 1;
+}
 
 /** The patch for the model as it is now, or undefined (why: `patchMiss`). `extra`: edges to carry besides those the edits
  * since the last state read touched (`patchOutside`'s, which the page may hold patched from before that read). */
@@ -38,6 +46,7 @@ export function mapPatch(api: TrackApi, extra: readonly number[] = []): MapPatch
   const held = laid();
   for (const e of edges) held.set(e.id, e.cost);
   for (const id of goneEdges) held.delete(id);
+  built++;
   return {
     edges, nodes,
     goneEdges,

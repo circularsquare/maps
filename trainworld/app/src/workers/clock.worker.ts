@@ -35,14 +35,14 @@ import { rowsFirst } from "./clockWordLines";
 import { bookCharge, buildSnapshot, busQuoteLL, complexOfNodes, editSteps, nameOnly, putPreviewAt, putXferSet, sameFloats, scheduleSnapshot, sendTrips, snapStations, stationsKey, stepBoarding, turnHour, xferSet } from "./clockDemand";
 import { apply, buildingQuoteAnswer, CLIP_GONE, CLIP_NEWER, CLIP_UNREADABLE, designOf, addTrackAnswer, DROP_REFUSED, holdClip, freeEnds, INSERT_REFUSED, issues, MOVE_REFUSED, newLineShape, ORDER_REFUSED, paidFor, partsAtAnswer, pisArr, rebuildQuoteAnswer, routeArgs, savedLineRecords, STATION_KIND } from "./clockEdits";
 import { goneLineFares, loadFares, newLineFare, pinFareRef, startFares, tidyLineFares, tidyStationFares } from "./clockFares";
-import { EARLY_WAIT_MS, followTimer, followUp, goesAhead, guardedFollowUp, heldEdges, HOLD_MS, holdOn, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, passesHeld, previewStaleSeq, putPreviewStaleSeq, sendStale, settleOwedNow, stale, standAside, startNow, stepThenRun, takeForced, waitsFollowUp, Waiting, whenStateWent } from "./clockFollowUp";
+import { EARLY_WAIT_MS, followUp, goesAhead, guardedFollowUp, heldEdges, HOLD_MS, holdOn, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, passesHeld, previewStaleSeq, putPreviewStaleSeq, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitsFollowUp, Waiting, whenStateWent } from "./clockFollowUp";
 import { masksForClip, putLoadMaskWait } from "./clockGround";
 import { blocksIn, blueprintPolylines, ensureBlocks, ensureMasks, ensureStreets, fetchWater, groundForBlueprint, masksComplete, masksIn, nodePoints, openNetwork, pumpBlocks, putPackBase, putTerrainBase, putViewBlocks, putViewZones, retryGroundNow, roadFeed, roadsUnder, routePoints, terrainIndexIntoModel, tintSent, VIEW_MARGIN_M, VIEW_SPAN_M, viewBlocks, viewZones, wakeStale, WaterRaster, withMasks, worldWaterIntoModel, zonesOfPoints } from "./clockGround";
 import { anchorMoves, drawnEdge, drawnLine, edgeDrawn, forget, forgetDrawn, game, hex, previewMarkRows, putAnchorMoves, putConvertedOnLoad, putShiftFrom, putShiftWas, putView, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState, SHIFT_REACH, shiftFrom, SHIFTS_EXACT } from "./clockMain";
 import { bookTrains, gameNow, lineDays, linesPeriods, loadLineDays, loadRegions, mergeLedger, putTodayGen, putTodayLast, regionEntries, regions, rounded, savedLineDays, savedRegions, sendCash, sendMoney, serviceLeadS, settle, today, todayGen, unsettleAfter } from "./clockMoney";
 import { afterLoadPanic, downTold, loadedLineIds, EDIT_UNDONE, afterRebuild, kept, keepIfDue, noteApplied, noteUnjournalled, putDownTold, putReplay, quiet, isPanic, keep, MODEL_DOWN, MODEL_RESTORED, modelDown, newModel, openFailReason, panicAfterEdit, panicLater, panicNow, panicOnLoad, panicWhy, putModelDown, putPanicAfterEdit, putPanicOnLoad, recover, SAVE_PANIC } from "./clockPanic";
 import { wordAfter, wordBefore } from "./clockWord";
-import { mapPatch, patchMiss } from "./clockPatch";
+import { mapPatch, patchesBuilt, patchMiss, touchedSinceRead } from "./clockPatch";
 import { routeEnded, runEnds } from "./clockRunEnds";
 import { nameArrived, nameOwed, nameOwedStations, placedNameless, withName } from "./clockNames";
 import { diagramOn, patchMode, postDiagram, posted, postWhole, putDiagramOn, putDiagramWhole, putPatchMode, sender } from "./clockPost";
@@ -493,6 +493,17 @@ function rowsSoon() {
   const gen = ++rowsGen;
   setTimeout(() => putMessages(messages.then(() => { if (gen === rowsGen) rowsOwed(); }).catch((err) => send({ kind: "error", message: String(err) }))), 0);
 }
+/** T-4442: a station name's patch for the tools' map, a task later through the queue: an edit sent meanwhile (the next
+ * click, often right behind the name) goes first instead of waiting for the patch, which reads the model's sets whole; its
+ * own patch carries the name (an edit's holds everything touched since the last state read), so this one is then not
+ * sent, nor when a state read since holds it */
+function namePatchSoon() {
+  const g = game, at = patchesBuilt();
+  setTimeout(() => putMessages(messages.then(() => {
+    if (g !== game || !api || modelDown || patchesBuilt() !== at || !touchedSinceRead(api)) return;
+    lapped("name patch", () => { const patch = mapPatch(api!); send({ kind: "outside", ...(patch ? { patch } : {}) }); }); // i18n-ignore: diagnostics, not shown to players
+  }).catch((err) => send({ kind: "error", message: String(err) }))), 0);
+}
 /** the rows for the edits of the follow-up still waiting for a world holding them, then their answers (none can go while
  * the drawn pieces are to move: the full state answers them) */
 function rowsOwed() {
@@ -740,11 +751,13 @@ async function processMessage(msg: ToClock) {
     return;
   }
   await ready;
-  // T-2404: the track tool asks for the held state now: its pieces start (T-3803; a later early edit still joins it)
+  // T-2404: the track tool asks for the held state now: its pieces start (T-3803; a later early edit still joins it).
+  // T-4442: from the next task, not inside this message, so an edit sent right behind the ask (the click that waited for
+  // it) goes first
   if (msg.kind === "release" && followUp && api && !modelDown) {
     // (its hold over, so a ghost asked next does not hold it again)
     if (followUp.held) followUp.held.until = performance.now();
-    if (!followUp.job) { clearTimeout(followTimer); stepThenRun(followUp); }
+    if (!followUp.job) startNow(followUp);
     return;
   }
   // T-4214: a name its stations took when applied (or for a station refused, or another game's) has nothing left to do
@@ -1211,11 +1224,11 @@ async function handleMessage(msg: ToClock) {
     send({ kind: "copied", seq: msg.seq, ok, left });
   } else if (msg.kind === "stationName") {
     // T-4214: stations placed before their name came take it now, in the state their edit's follow-up sends (it goes ahead
-    // of that state, `goesAhead`), or in a rows state of its own once that state went
+    // of that state, `goesAhead`), or in a rows state of its own once that state went; the tools' map a task later
+    // (`namePatchSoon`)
     if (msg.game !== game || !nameOwedStations(api!, msg.ticket, msg.name, game)) return;
     saves.dirty = saves.edited = true; saves.editAt = Date.now();
-    const patch = mapPatch(api!);
-    send({ kind: "outside", ...(patch ? { patch } : {}) });
+    namePatchSoon();
     later({ net: false, name: true, service: false, trips: false, early: false, at: performance.now() }, keep, () => {}, null, 0);
   } else if (msg.kind === "clock") {
     putClk({ t: msg.t, rate: msg.rate, at: msg.at });
