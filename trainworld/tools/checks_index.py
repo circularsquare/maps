@@ -1,10 +1,12 @@
 """Writes trainworld/checks/INDEX.md: one line per file in checks/ (and its lib/, fixtures/, ceiling/), sorted by name.
 Columns: name | kind | smoke | runs since SINCE | last commit | what it proves (header comment's first sentence).
 Runs come from a scan of the Claude transcripts for `node|python ... checks/<file>` commands (about 20 s).
-    python trainworld/tools/checks_index.py [since YYYY-MM-DD]      (default 2026-11-01)
+    python trainworld/tools/checks_index.py [since YYYY-MM-DD]      (default 30 days ago)
+It also prints the files not run since then that nothing names: no smoke, no doc, code or other check mentions them
+(notes, ARCHIVE and DECISIONS are history and don't count). Those are the ones to move to checks/old/ (T-4649).
 Known-broken checks are marked in BROKEN below; edit it when one is fixed or newly found."""
 import os, re, sys, json, glob, subprocess, collections
-from datetime import datetime
+from datetime import datetime, timedelta
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 import claude2  # maps root; the list of Claude config folders
 
@@ -12,18 +14,23 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TW = os.path.dirname(HERE)
 CH = os.path.join(TW, 'checks')
 REPO = os.path.dirname(TW)
-SINCE = sys.argv[1] if len(sys.argv) > 1 else '2026-11-01'
+SINCE = sys.argv[1] if len(sys.argv) > 1 else (datetime.now() - timedelta(days=30)).strftime('%Y-%m-%d')
 
 # file -> why it fails or cannot finish (do not list a check that merely needs a game running)
 BROKEN = {}
 # retired checks (moved to checks/old/): name -> why, written at the end of INDEX.md
 RETIRED = {
     't3137-lanes-parity.mjs (+ t3137-parity-digest.json)': 'T-3904: compared the lanes model with a frozen pre-lanes baseline (master a5d6a81a, 2026-11-11) to prove the refactor changed nothing. 13 sections now differ (capacity rows have 5 lanes where the baseline has 3, guard pairs, junction inspectors, lines figures), from later sim work on purpose, so it can only be rebaselined into a snapshot that fails on every sim change. Its job was the stage gate; t3137-single-join, t3137-way-switch and t3297-mirror keep guarding the behaviour. The lanes_parity bin stays (t3297-mirror uses it)',
+    '20 files moved 2026-11-29 (T-4649)': 'not run in the 30 days before, in no smoke, and named by no doc, code or other check: safari-save.mjs, safari-save-browser.mjs, step_help.py, touch-few-stops.mjs, t486-click-on-top, t714-pan, t737-japan, t1805-placement, t1829-storage, t2588-netkey, t2669-run-prices, t3191-bend-shots, t3385-hidden-row, t3385-replay, t3416-long-names, t3478-new-game, t3479-terrain-retry, t3481-globe-connectors, and the saves fixtures/t3470-big240.save and t4018-busway-only.save (in old/fixtures/)',
     't2626-profit-estimate.mjs': 'Retired 2026-11-24: too slow (did not finish in 280 s on 3 cores, 2026-11-18)',
     't1201-fare-rows.mjs': 'Retired 2026-11-24: stale UI selectors after Money tab fare rows moved (Base fare, two stretches, Transfer fare, country scale)',
     't2289-diagram-intercity.mjs': 'Retired 2026-11-24: tested the old unsheeted diagram layout (T-3697)',
     't2407-blocks.mjs': 'Retired 2026-11-24: tested the old unsheeted diagram layout (T-3697)',
     't2162-diagram-names.mjs': 'Retired 2026-11-24: failed time limits on nyc/tyo and missed an interchange name under the old unsheeted layout (T-3697)',
+}
+# kept although nothing names it by file name and nobody ran it lately: file -> why
+KEEP = {
+    'ceiling/': "Anita's two ceiling tests, the demand targets (notes/T-636.md); rerun after a sim rule change",
 }
 # helpers a check imports, or data a check reads: not checks themselves
 HELPERS = {'t1177-data.mjs', 't1966-layout.mjs', 'lib.mjs', 'static-serve.mjs', 'token_usage.py'}
@@ -77,7 +84,7 @@ for root, dirs, fs in os.walk(CH):
         if f == 'INDEX.md' or f.endswith('.pyc'): continue
         files.append(f if rel_root == '.' else rel_root + '/' + f)
 files.sort(key=str.lower)
-n_old = len(os.listdir(os.path.join(CH, 'old'))) if os.path.isdir(os.path.join(CH, 'old')) else 0
+n_old = sum(len(fs) for _, _, fs in os.walk(os.path.join(CH, 'old')))
 
 smoke_src = open(os.path.join(CH, 'smoke.mjs'), encoding='utf-8').read() if os.path.exists(os.path.join(CH, 'smoke.mjs')) else ''
 in_smoke = {f for f in files if re.search(r'[\'"/\\]' + re.escape(os.path.basename(f)) + r'[\'"]', smoke_src)}
@@ -127,3 +134,26 @@ Edit speed is timed by `tools/edit_bench.mjs` (T-4139: ghost trail, track, stati
 """
 open(os.path.join(CH, 'INDEX.md'), 'w', encoding='utf-8', newline='\n').write(head + '\n'.join(rows) + '\n' + ('\nRetired (in old/):\n' + '\n'.join(f'- {k}: {v}' for k, v in RETIRED.items()) + '\n' if RETIRED else ''))
 print(len(rows), 'files,', sum(runs.values()), 'runs counted ->', os.path.join(CH, 'INDEX.md'))
+
+# stale: not run since SINCE, not in smoke, and no file that stays names it (a stale file naming another doesn't count)
+SKIP_DIRS = {'node_modules', 'target', 'data', 'notes', 'research', 'changelog', 'old', 'archive', '__pycache__', '.git', 'dist'}
+SKIP_FILES = {'ARCHIVE.md', 'ARCHIVE-to-2026-10-19.md', 'DECISIONS.md', 'TASKS.md', 'LINES.md', 'INDEX.md', 'checks_index.py', 'handoff.md'}
+TEXT_EXT = ('.md', '.py', '.mjs', '.ts', '.tsx', '.rs', '.toml', '.json', '.cmd', '.ps1', '.yml', '.txt')
+corpus = {}
+for base in (TW, os.path.join(REPO, '.claude')):
+    for root, dirs, fs in os.walk(base):
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+        for f in fs:
+            fp = os.path.join(root, f)
+            if f in SKIP_FILES or not f.endswith(TEXT_EXT) or os.path.getsize(fp) > 1_000_000: continue
+            corpus[os.path.relpath(fp, REPO).replace('\\', '/')] = open(fp, encoding='utf-8', errors='replace').read()
+cand = {f for f in files if runs.get(os.path.basename(f), 0) == 0 and f not in in_smoke
+        and not any(f.startswith(k) for k in KEEP)}
+named_by = {f: [r for r, t in corpus.items() if os.path.basename(f) in t and r != 'trainworld/checks/' + f] for f in cand}
+stale = set(cand)
+while True:
+    keep = {f for f in stale if any(r[len('trainworld/checks/'):] not in stale for r in named_by[f])}
+    if not keep: break
+    stale -= keep
+print(f'{len(stale)} files not run since {SINCE} that nothing names (git mv to checks/old/):')
+for f in sorted(stale, key=str.lower): print('  ' + f)
