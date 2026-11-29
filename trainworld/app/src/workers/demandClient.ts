@@ -77,6 +77,7 @@ import { liveBytes, outsideWasmBytes } from "./liveMemory";
 import { isMemoryFailure } from "../game/loadText";
 import { makeFrame } from "../game/frame";
 import { noteEditSolve } from "../game/editLeft";
+import { AWAY_MAX_WAIT_MS, AWAY_PAST_BUDGET, AWAY_SMALL_BUDGET, awayIn, watchPlayer } from "../game/playerAway";
 import { demandIdle, endCardFull, noteLoadWorkers, gameLoadArmed, gameLoadSeq, viewFiguresIn, gameWait, loadComplete, loadFailed, loadProgress, lastStep, markAlive, markStep, memoryResolve, onLoadStop, onLoadStuck, setDownloadProbe, setUnitQuietProbe, startup, takeGameLoadHold, zoneFailures, zoneLoads } from "../game/loading";
 import { lastWait, loadPace, sameSize } from "../game/loadBar";
 import { linesSettled } from "../game/lineFigures";
@@ -866,6 +867,9 @@ class DemandClient {
     // the memory floor is recorded by an estimate, which only runs once Settings is open: also when the page goes
     const noteMem = () => { if (this.computeN > 0) this.coresEstimate(this.computeN); };
     document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && noteMem());
+    watchPlayer();
+    // T-2757: a restart put off until the player is away goes once the tab is hidden
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && this.restartWaits) this.memSoon(0); });
     addEventListener("pagehide", noteMem);
     setSolveWaves(Math.ceil(PERIODS.length / n));
     // i18n-ignore: a stored name or a developer diagnostic
@@ -2870,6 +2874,10 @@ class DemandClient {
   /** when the newest network arrived or a solve's final was published, performance.now() */
   private lastStir = 0;
   private memTimer = 0;
+  /** `memCheck` put a restart or growth off until the player is away (T-2757) */
+  private restartWaits = false;
+  /** when it first did, performance.now(); null while nothing waits */
+  private waitSince: number | null = null;
   /** T-2188: when the player's last edit reached the pool (`submitNetwork`), performance.now(); city edits ended at
    * their local result since the last solve that left no local result anywhere; the refresh's timer */
   private editAt = 0;
@@ -2964,9 +2972,11 @@ class DemandClient {
   /** Restart the workers well above their need, together, once the pool is quiet, and add back the solving
    * workers that now fit (T-1366, `growTo`). The replacements and new workers open what the pool holds and the
    * network is solved again once (`workerDied`'s path); the figures shown stay until that solve's final, the
-   * same to the trip. T-4204: a restart alone (no growth) waits until the pool is short of memory (`memShort`). */
+   * same to the trip. T-4204: a restart alone (no growth) waits until the pool is short of memory (`memShort`).
+   * T-2757: then, like a growth, until the player is away (`awayIn`). */
   private memCheck() {
     this.memTimer = 0;
+    this.restartWaits = false;
     if (this.failed) return;
     // T-3757: the budget's cut once quiet after a final too, so a big save opened on a picked count does not hold
     // every worker until the next solve; the workers left hold periods they never solved, so the network is solved
@@ -2980,7 +2990,7 @@ class DemandClient {
     }
     const over = this.overNeed();
     const n0 = this.computeN, n = this.growTo(new Set(over.map((o) => o.i)));
-    if (!over.length && n <= n0) return;
+    if (!over.length && n <= n0) return void (this.waitSince = null);
     const wait = this.quietIn();
     if (wait > 0) return this.memSoon(wait);
     const gap = this.poolChangedAt + this.growGap - performance.now();
@@ -2990,12 +3000,33 @@ class DemandClient {
     if (!(n > n0 && gap <= 0) && !this.memShort() && !perfOff("keepSlack")) {
       if (over.length) console.info(`demand: workers kept over their need, the pool not short of memory: ${over.map((o) => `${o.i} ${mb(o.wasm)} MB of WASM, about ${mb(o.need)} MB needed`).join("; ")}`); // i18n-ignore
       if (n > n0) this.memSoon(gap);
-      return;
+      return void (this.waitSince = null);
     }
+    // T-2757: what is left (a restart, a growth) makes the whole network solve again with every question waiting, so it
+    // waits for the player to be away: the tab hidden, or no click, key or pan for AWAY_MS. A cut of the pool (above) is
+    // the budget's line and does not wait. A player who never stops keeps the workers' slack, which a solve does not grow.
+    const away = this.awayWait();
+    if (away > 0) {
+      if (!this.restartWaits) console.info(`demand: restart waits for the player to be away: ${over.length} workers over their need, ${n - n0} to add`); // i18n-ignore
+      this.restartWaits = true;
+      return this.memSoon(away);
+    }
+    this.waitSince = null;
     if (n > n0 && gap > 0) this.memSoon(gap);
     else if (n > n0) this.grow(n, `about ${mb(this.growPer)} MB a solving worker, room for ${n} in ${mb(GROW_ROOM * this.solvingRoom())} MB`); // i18n-ignore
     // (the aux worker has moved to the end of the grown pool)
     for (const o of over) this.workerDied(o.i === n0 ? this.computeN : o.i, `${mb(o.wasm)} MB of WASM, about ${mb(o.need)} MB needed`, true); // i18n-ignore
+  }
+
+  /** T-2757: ms a restart or growth still waits for the player to be away (0: go now). Not past AWAY_MAX_WAIT_MS of
+   * waiting, nor with the page past its budget (AWAY_PAST_BUDGET), nor on a device of one solving worker with a budget
+   * under AWAY_SMALL_BUDGET: there the memory is the risk, not the wait. */
+  private awayWait(): number {
+    const now = performance.now();
+    this.waitSince ??= now;
+    const left = this.waitSince + AWAY_MAX_WAIT_MS - now;
+    if (left <= 0 || this.memHeld() > AWAY_PAST_BUDGET * memBudget() || (this.computeN === 1 && memBudget() < AWAY_SMALL_BUDGET)) return 0;
+    return Math.min(awayIn(), left);
   }
 
   /** T-1366: when the pool last grew or was cut (performance.now()), and the wait after it before it may grow */

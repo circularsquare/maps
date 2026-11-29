@@ -642,7 +642,11 @@ Web first, so it can be shared as a link.
   final, and a worker is not restarted again until its memory or need has moved by 384 MB. A replacement
   holds nothing solved, so that solve is the whole game's (4-6 minutes on a 140-zone Asia save): such a
   restart waits until the pool is short of memory, the workers' WASM with the rest of the page (guessed
-  from their needs, not their WASM) past 95% of the budget below, or the pool grows (T-4204). Before
+  from their needs, not their WASM) past 95% of the budget below, or the pool grows (T-4204), and then until the
+  player is away: the tab hidden (at once), or no click, key or pan for 3 minutes (T-2757, `game/playerAway.ts`,
+  `?awayMs=N` for checks). It waits 10 minutes at most, and not at all with the page past 100% of its budget or on a
+  device of one solving worker and a budget under 4 GB; a cut of the pool does not wait either. A player who never
+  stops keeps the workers' slack, which a solve does not grow. Before
   each solve the pool drops solving workers while the page outside the workers' WASM (at least 0.6 GB, and as
   the live memory reading counts it, `liveMemory.ts`: about 5 GB on a 7,000-station game, T-3757), each worker's need plus 0.15 GB
   for its JS heap (or, on a cross-origin isolated page, `measureUserAgentSpecificMemory`'s measure of
