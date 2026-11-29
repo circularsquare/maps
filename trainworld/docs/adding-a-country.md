@@ -49,7 +49,8 @@ Take the first that holds; never take a source from memory.
    joins a polygon file's (COD-PS beside COD-AB, USCB's HDX geodatabases, an office's own geography
    service): one `CONFIGS` entry in `pipeline/admin_totals.py`, no code; `admin_totals.py check <ISO2>`
    must pass (codes unique, every unit a total, parents' sums exact) and `dry <ISO2>` shows each zone's
-   people before and after. A count older than about 2015 takes mode "shares" (GHSL's people per state
+   people before and after; after the rebuild, `shipped <ISO2>` reads the packs back unit by unit (the units the
+   outlines hold whole sit near 1.00x their total: Azerbaijan 44 of 44 within 0.80-1.25x). A count older than about 2015 takes mode "shares" (GHSL's people per state
    or province, spread by the census shares). A config may cover part of a country (`only`, a code regex: Pakistan's
    Balochistan) or a file with no parent rows (`parent` None, `national_total` the published figure and how near the
    units must come: New Zealand's SA2s). A config whose units also have workplace counts takes a `jobs` entry (New Zealand's employees by SA2): the pack's jobs are those counts spread by tier 0's proxy inside each unit, plus the World Bank's jobs a resident the table lacks, spread over the pack (`admin_totals.py jobs <ISO2>` shows it on built packs; `check` reads the table's join). Configs: ID, PH, KH, NZ, IN, TR, CO, EG, LA, IR, PK, AZ, UZ, IQ, KW, QA, MA, RU. Where the census comes by settlement with points and no unit polygons carry its codes, sum the settlements into OSM's admin relations by point (Russia, `tools/country/russia_census.py`). Switch a country on with `"module": "admin_totals"`

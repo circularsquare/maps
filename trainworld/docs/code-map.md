@@ -556,7 +556,7 @@ Run with `..\venv\Scripts\python.exe` (the maps venv).
   `fitted_curves.json` (written by `pipeline/curves/t314_loo.py table`, T-314; `scale_to_units` the
   census totals by unit, `ghsl_people` GHSL's people per polygon); `admin_totals.py`: the generic
   `admin_totals` reader, one CONFIGS entry per country (Indonesia, the Philippines; `check`, `ghsl`,
-  `dry`, `jobs`; T-2084, T-2108's workplace counts by unit); `canada.py`: Canada's adapters;
+  `dry`, `jobs`, `shipped`; T-2084, T-2108's workplace counts by unit, T-4647's read-back); `canada.py`: Canada's adapters;
   `england.py`: England's inputs for a tier 0 city (ITL3 outline, Census 2021 district totals;
   T-288; England's census upgrades go here, T-360); `france.py`: France's (départements
   dissolved from communes, legal population by commune, INSEE jobs by commune of work; T-289);

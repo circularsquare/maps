@@ -5,6 +5,8 @@ per country (CONFIGS); no code per country.
     python pipeline/admin_totals.py ghsl <ISO2>           GHSL's people per unit, cached (the shares mode needs it)
     python pipeline/admin_totals.py dry <ISO2> [ids..]    per built pack: GHSL's people, and the census's after scaling
     python pipeline/admin_totals.py jobs <ISO2> [ids..]   per built pack: its jobs from the config's jobs table (nothing written)
+    python pipeline/admin_totals.py shipped <ISO2> [code prefixes..] [--packs <dir>]   the registered packs' people per unit
+                                                         against the totals, after a rebuild; a prefix's units listed
 
 A config names a polygon file (layer, code field, name field) and a totals file (an .xlsx sheet, a
 .csv or a layer of the same geodatabase; code and population fields), so it covers COD-AB beside
@@ -651,6 +653,54 @@ def dry_jobs(iso, cid, epoch=2020):
             "top": float(jobs.max() / jobs.sum()), "top_proxy": float(proxy.max() / proxy.sum())}
 
 
+def shipped(iso, prefixes=(), packs=b.PACKS):
+    """Lines: the country's registered packs' people in each unit against the total the hook hands tier0 (T-4647),
+    to read a rebuild back. A unit the packs' outlines cut holds only its inside part's share of its total, so the
+    summary takes the units of 50,000+ at least 95% inside; units whose code starts with a prefix are listed."""
+    import json
+    import geopandas as gpd
+    import read_pack
+    from register import REG
+    from shapely.geometry import shape
+    from water import to_lonlat
+    u = units(iso)
+    want = u.code.map(totals(iso)).to_numpy(float)
+    tree = shapely.STRtree(u.geometry.to_numpy())
+    got, outlines, total = np.zeros(len(u)), [], 0.0
+    ids = [c["id"] for c in json.loads(REG.read_text(encoding="utf-8"))["cities"] if c.get("country") == iso]
+    for cid in ids:
+        h, a = read_pack.load_pack(cid, packs)
+        lon, lat = to_lonlat(a["x_m"].astype(float), a["y_m"].astype(float), h["origin"]["lon"], h["origin"]["lat"])
+        pop, pts = a["pop"].astype(float), shapely.points(lon, lat)
+        cells = shapely.STRtree(pts)
+        for i in tree.query(shapely.box(lon.min(), lat.min(), lon.max(), lat.max())):
+            got[i] += pop[cells.query(u.geometry[i], predicate="contains")].sum()  # the polygon as the input, which shapely prepares
+        total += pop.sum()
+        with open(os.path.join(packs, f"{cid}.boundary.geojson"), encoding="utf-8") as f:
+            outlines += [shape(ft["geometry"]) for ft in json.load(f)["features"]]
+    ea = lambda g: gpd.GeoSeries(g, crs=4326).to_crs(6933).area.to_numpy() / 1e6
+    km2 = ea(u.geometry.to_numpy())
+    inside = ea(shapely.intersection(u.geometry.to_numpy(), shapely.union_all(make_valid(outlines)))) / km2
+    ratio = got / np.maximum(want, 1.0)
+    out = [f"{iso}: {len(ids)} packs in {packs}, {total / 1e6:.2f}M people; {len(u)} units, totals {want.sum() / 1e6:.2f}M, "
+           f"in the packs {got.sum() / 1e6:.2f}M"]
+    for p in prefixes:
+        out.append(f"units {p}*, people per km2: total -> packs")
+        for i in sorted(np.flatnonzero(u.code.str.startswith(p)), key=lambda i: u.name[i]):
+            out.append(f"  {u.name[i][:28]:<28} {km2[i]:7.1f} km2 {want[i]:>10,.0f} {want[i] / km2[i]:>7,.0f} -> {got[i]:>10,.0f} "
+                       f"{got[i] / km2[i]:>7,.0f}  {ratio[i]:5.2f}x")
+    whole = np.flatnonzero((want >= 50_000) & (inside >= 0.95))
+    if len(whole):
+        r = ratio[whole]
+        near = int(((r >= 0.8) & (r <= 1.25)).sum())
+        out.append(f"units of 50,000+ at least 95% inside the packs: {near} of {len(whole)} within 0.80-1.25x, median "
+                   f"{np.median(r):.2f}x ({int((inside < 0.95).sum())} units partly or wholly outside)")
+        s = whole[np.argsort(r)]
+        for label, part in (("lowest", s[:6]), ("highest", s[::-1][:6])):
+            out.append(f"  {label}: " + ", ".join(f"{u.name[i]} {ratio[i]:.2f}x" for i in part))
+    return out
+
+
 def plan_ids(iso):
     import plan_config
     rows, _ = plan_config.load()
@@ -658,13 +708,18 @@ def plan_ids(iso):
 
 
 def main(argv):
-    if len(argv) < 2 or argv[0] not in ("check", "ghsl", "dry", "jobs"):
+    if len(argv) < 2 or argv[0] not in ("check", "ghsl", "dry", "jobs", "shipped"):
         raise SystemExit(__doc__)
     cmd, iso = argv[0], argv[1]
     if cmd == "check":
         ok, lines = join_check(iso)
         print("\n".join(lines))
         raise SystemExit(0 if ok else 1)
+    if cmd == "shipped":
+        rest = argv[2:]
+        packs = rest[rest.index("--packs") + 1] if "--packs" in rest else b.PACKS
+        print("\n".join(shipped(iso, [p for p in rest if p != "--packs" and p != packs], packs)))
+        return
     if cmd == "ghsl":
         g = ghsl_table(iso)
         u = units(iso)
