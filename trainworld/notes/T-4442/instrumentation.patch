@@ -1,0 +1,203 @@
+diff --git a/trainworld/sim/src/track/mod.rs b/trainworld/sim/src/track/mod.rs
+index 6a574b2f4..42c29983a 100644
+--- a/trainworld/sim/src/track/mod.rs
++++ b/trainworld/sim/src/track/mod.rs
+@@ -69,6 +69,7 @@ pub mod nudge;
+ pub mod overtake;
+ pub mod params;
+ pub mod perdir;
++pub mod ph;
+ pub mod profile;
+ pub mod related;
+ pub mod roads;
+diff --git a/trainworld/sim/src/track/timing.rs b/trainworld/sim/src/track/timing.rs
+index 20a4cdf27..932530e1c 100644
+--- a/trainworld/sim/src/track/timing.rs
++++ b/trainworld/sim/src/track/timing.rs
+@@ -277,16 +277,21 @@ pub fn retime(net: &Network, svc: &mut Service) {
+     }
+     #[cfg(not(target_arch = "wasm32"))]
+     let t0 = std::time::Instant::now();
++    let mut tk = super::ph::now();
+     let n = svc.lines.len();
+     let mut cl = clusters(svc);
++    super::ph::lap("tr.clusters", &mut tk);
+     let lats: Vec<Option<Lattice>> = {
+         let mut on = vec![false; n];
+         cl.iter().flat_map(|c| &c.lines).for_each(|&l| on[l as usize] = true);
+         (0..n).map(|l| if on[l] { svc.lattice(net, l).map(|x| weekday(&x)) } else { None }).collect()
+     };
++    super::ph::lap("tr.lats", &mut tk);
+     let keys: Vec<Vec<u64>> = cl.iter_mut().map(|c| cluster_key(net, svc, c, &lats)).collect();
++    super::ph::lap("tr.keys", &mut tk);
+     let mut redo = vec![false; n];
+     let mut states: Vec<Vec<u64>> = cl.iter().map(|c| state(svc, &c.lines)).collect();
++    super::ph::lap("tr.states", &mut tk);
+     let mut stood: Vec<bool> = cl.iter().enumerate().map(|(i, c)| svc.timing_keys.get(&c.lines[0]).is_some_and(|(k, s)| *k == keys[i] && *s == states[i])).collect();
+     if check::full() && stood.contains(&false) {
+         stood.iter_mut().for_each(|s| *s = false);
+@@ -325,16 +330,24 @@ pub fn retime(net: &Network, svc: &mut Service) {
+     let mut built = Built { old, new: HashMap::new(), moves: svc.moves.clone(), around: HashMap::new(), pairs: vec![], days: HashMap::new(), lost: HashMap::new(), plans: HashMap::new(), plan_memos: HashMap::new() };
+     // the waits and following losses of the clusters worked out again, each cluster's in its key's order
+     let res: Vec<usize> = cl.iter().zip(&stood).filter(|x| !*x.1).flat_map(|x| x.0.res.iter().copied()).collect();
++    super::ph::count("tr.clusters_n", cl.len());
++    super::ph::count("tr.clusters_redone", stood.iter().filter(|s| !**s).count());
++    super::ph::count("tr.lines_redone", redone.len());
++    super::ph::lap("tr.prep", &mut tk);
+     if !res.is_empty() {
+         // (before the waits: a slower train waits for the faster ones as they run)
+         let lead = lead_in(net, svc, &lats, &mut built, &res);
+         install(svc, lead, &lats);
++        super::ph::lap("tr.lead_in", &mut tk);
+         let passing = passing_waits(net, svc, &lats, &mut built, &res);
+         install(svc, passing, &lats);
++        super::ph::lap("tr.passing_waits", &mut tk);
+         // (before the following: a faster line timed behind a slower one reads its trains as they run)
+         floor(net, svc, &redo, &lats, &mut built);
++        super::ph::lap("tr.floor", &mut tk);
+         let follow = following(net, svc, &lats, &mut built, &res);
+         install(svc, follow, &lats);
++        super::ph::lap("tr.following", &mut tk);
+     }
+     for (l, p) in std::mem::take(&mut built.pairs) {
+         svc.pairs.entry(l).or_default().push(p);
+@@ -355,6 +368,7 @@ pub fn retime(net: &Network, svc: &mut Service) {
+     svc.timing_keys = cl.iter().zip(keys).zip(states).map(|((c, k), s)| (c.lines[0], (k, s))).collect();
+     let moved: Vec<u32> = redone.iter().zip(&before).filter(|(&l, b)| svc.lines[l as usize].runs.iter().flat_map(|r| r.vars.iter()).ne(b.iter())).map(|x| *x.0).collect();
+     svc.note_changed(&moved);
++    super::ph::lap("tr.tail", &mut tk);
+     #[cfg(not(target_arch = "wasm32"))]
+     {
+         let has = |l: &u32| svc.lines[*l as usize].runs.iter().any(|r| r.vars.iter().any(|v| !v.is_empty()));
+diff --git a/trainworld/sim/src/track/wasm/edits.rs b/trainworld/sim/src/track/wasm/edits.rs
+index ff7be68db..8df36a5d5 100644
+--- a/trainworld/sim/src/track/wasm/edits.rs
++++ b/trainworld/sim/src/track/wasm/edits.rs
+@@ -117,28 +117,35 @@ impl TrackApi {
+                 return true;
+             }
+             let (before, cars, at, _) = self.owed_from.take().expect("noted as the work began");
++            let t0 = crate::track::ph::now();
+             self.w.svc.note_changes(&self.w.net, &before, at);
++            crate::track::ph::add("pay.note_changes", t0);
+             had = Some(cars);
+         }
++        let mut tk = crate::track::ph::now();
+         // (or what a path that did not come here first worked out: no trains noted then, `settle_owed_here`)
+         let Some(d) = self.w.take_owed_done() else { return false };
+         let fleet = self.fleet;
+         let need = cars_needed(&self.w);
++        crate::track::ph::lap("pay.cars_needed", &mut tk);
+         let trains: f64 = (0..FLEETS).map(|k| need[k].saturating_sub(fleet[k]) as f64 * CAR_PRICES[k]).sum();
+         if trains > 0.0 {
+             self.cash -= trains;
+             self.trains_bought.extend(by_rise(&self.w, had.as_deref(), trains));
++            crate::track::ph::lap("pay.by_rise", &mut tk);
+             for k in (0..FLEETS).filter(|&k| need[k] > fleet[k]) {
+                 self.bought_fleets |= 1 << k;
+             }
+         }
+         self.fleet = std::array::from_fn(|k| fleet[k].max(need[k]));
+         self.note_dirty(&d);
++        crate::track::ph::lap("pay.note_dirty", &mut tk);
+         self.settled_demand.extend_from_slice(&d.service.demand);
+         match &mut self.owed_pending {
+             Some(p) => crate::track::world::merge_dirty(p, d),
+             None => self.owed_pending = Some(d),
+         }
++        crate::track::ph::lap("pay.merge", &mut tk);
+         false
+     }
+ 
+diff --git a/trainworld/sim/src/track/world.rs b/trainworld/sim/src/track/world.rs
+index ce49f5151..6f0acff85 100644
+--- a/trainworld/sim/src/track/world.rs
++++ b/trainworld/sim/src/track/world.rs
+@@ -763,27 +763,55 @@ impl TrackWorld {
+     /// T-3346 stage 2: each train's own timetable worked out again (`timing::retime`), once the
+     /// service has settled and the departures are placed.
+     pub fn retime(&mut self) {
++        let mut tk = super::ph::now();
+         self.clamp_moves();
++        super::ph::lap("rt.clamp_moves", &mut tk);
+         self.gap_left = self.gap_moves();
++        super::ph::lap("rt.gap_moves", &mut tk);
+         super::timing::retime(&self.net, &mut self.svc);
++        super::ph::lap("rt.timing_retime", &mut tk);
+         // T-3931: where the trains' own timetables moved a headway line's round trip
+         // (`timing::own_ends`), its counts follow it as the settle sizes them, and the trains are
+         // timed again (a whole headway more at an end moves no departure, so this is one round
+         // unless a full track keeps the train out). Not the pacing or the weekends: their rates
+         // read no headway line's count while it has the trains its headway needs.
+-        for _ in 0..OWN_END_ROUNDS {
++        let cap: usize = std::env::var("TW_OWN_ROUNDS").ok().and_then(|s| s.parse().ok()).unwrap_or(OWN_END_ROUNDS);
++        let dbg = std::env::var("TW_OWN_DBG").is_ok();
++        for round in 0..cap {
+             if self.svc.timing_held.is_some() {
+                 break;
+             }
++            let olds: Vec<_> = if dbg { self.svc.lines.iter().map(|l| l.end_wait).collect() } else { vec![] };
+             let moved = super::timing::own_ends(&self.net, &mut self.svc);
++            if dbg {
++                for &l in &moved {
++                    let i = l as usize;
++                    let (o, n) = (olds[i], self.svc.lines[i].end_wait);
++                    let d: Vec<String> = (0..5).flat_map(|s| (0..2).map(move |r| (s, r))).filter(|&(s, r)| o[s][r] != n[s][r]).map(|(s, r)| format!("s{s}r{r} {:.4}->{:.4}", o[s][r], n[s][r])).collect();
++                    eprintln!("    round {round} line {l}: {}", d.join(" "));
++                }
++            }
++            super::ph::lap("rt.own_ends", &mut tk);
+             if moved.is_empty() {
+                 break;
+             }
+-            self.settle_unpaced(false);
++            super::ph::count("rt.own_ends_moved", moved.len());
++            let tr_before: Vec<_> = if dbg { moved.iter().map(|&l| self.net.trains_of(l as usize)).collect() } else { vec![] };
++            let before_upd = SETTLE_UPDATES.with(|c| c.get());
++            let aff = self.settle_unpaced(false);
++            if dbg {
++                for (k, &l) in moved.iter().enumerate() {
++                    eprintln!("      line {l} trains {:?} -> {:?}", tr_before[k], self.net.trains_of(l as usize));
++                }
++                eprintln!("    settle_unpaced: {} updates, affected {:?}", SETTLE_UPDATES.with(|c| c.get()) - before_upd, aff);
++            }
++            super::ph::lap("rt2.settle_unpaced", &mut tk);
+             self.svc.note_changed(&moved);
+             self.clamp_moves();
+             self.gap_left = self.gap_moves();
++            super::ph::lap("rt2.clamp_gap", &mut tk);
+             super::timing::retime(&self.net, &mut self.svc);
++            super::ph::lap("rt2.timing_retime", &mut tk);
+         }
+     }
+ 
+@@ -2434,8 +2462,11 @@ impl TrackWorld {
+                 true
+             }
+             Some(p) if !p.stale => {
++                let mut tk = super::ph::now();
+                 let dirty = self.services_time(p.begun, &o.t, o.der, &p.ahead);
++                super::ph::lap("w.services_time", &mut tk);
+                 self.owed_worked(o.first, o.run, o.later, &p.before, p.solved, dirty);
++                super::ph::lap("w.owed_worked", &mut tk);
+                 false
+             }
+             p => {
+@@ -2917,7 +2948,9 @@ impl TrackWorld {
+         direct.sort_unstable();
+         direct.dedup();
+         let svc = b.svc;
++        let mut tk = super::ph::now();
+         self.retime();
++        super::ph::lap("st.retime", &mut tk);
+         let mut resources = vec![];
+         for (r, res) in self.svc.cap.res.iter().enumerate() {
+             let on_track = (res.edge != u32::MAX && der.edges.binary_search(&res.edge).is_ok())
+@@ -2926,6 +2959,7 @@ impl TrackWorld {
+                 resources.push(r as u32);
+             }
+         }
++        super::ph::lap("st.resources", &mut tk);
+         // T-3742: a nudge's lines run other times, with nothing to settle or place
+         let mut lines = direct;
+         if !a.nudged.is_empty() {
