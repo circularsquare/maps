@@ -2619,7 +2619,10 @@ searches water.
 - **A leg** between two berths is searched on a raster of its box (the two ends plus 35% of their distance,
   at least 800 m round, then 3 km or their distance round if the waters do not meet), its cell the finest
   of 2.5 m or more that keeps the raster under 1.5M cells. A cell is sailable if its centre is 5 m or more
-  from land's (a channel of 10 m and a cell passes all along). A* over 16 neighbours; a metre costs
+  from land's (a channel of 10 m and a cell passes all along). Where that leaves no path, or one at least 1.15
+  times the path through cells 3 m or more from land's (canals 6 to 10 m wide: Amsterdam's grachten, which save
+  25-40% over going round by the Amstel; Venice's rii, 3-5 m, stay shut at 1%), the leg is searched with those
+  cells (`SQUEEZE_M`, T-2209); its raster records it, so the shape step below keeps the same 3 m. A* over 16 neighbours; a metre costs
   1 + 2 (1 - room / 15 m)² where the room is under 15 m (narrow water keeps a boat to its middle), plus
   the 400 m preference: 3 (1 - room / 400 m)² times a weight, fading out within 300 m of either end. First
   the plain path (weight 0), then weights 3, 1 and 0.3, the first whose path is at most 1.3 times the plain
