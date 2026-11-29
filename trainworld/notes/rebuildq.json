@@ -1652,6 +1652,113 @@
       ],
       "est_min": 30,
       "note": "only needed once the T-3033 osm_units change has landed before t3033-ca-w1 runs; exit 3 names the restore.py undo"
+    },
+    {
+      "id": "t3754-relax",
+      "task": "T-3754",
+      "what": "La Gonave (ase) set back to built with the top_zone_jobs_share gate relaxed (plan row only)",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/tools/country/setbuilt.py",
+        "ase",
+        "top_zone_jobs_share",
+        "island's only town: the top 2 km square is Anse-a-Galets (0.43), no zone within the 10 km water rule to merge into (T-3754)"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "est_min": 1,
+      "hold": "orchestrator: first backup.py T3754 prejoin HT and confirm a one-row run joins into an already-joined Haiti (else run --no-join plus join --countries HT); notes/T-3754.md"
+    },
+    {
+      "id": "t3754-run",
+      "task": "T-3754",
+      "what": "ase gated again and joined into Haiti's group; packs lock taken by the run itself",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "ase",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6378"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "after": [
+        "t3754-relax"
+      ],
+      "est_min": 60,
+      "note": "before it: tools/country/backup.py T3754 prejoin HT; after: stale.py, zone_origins.py, build_inputs.py, start_difficulty.py --fresh; then docs/data-register.md row for HT (ase shipped, relaxed 0.43) and ARCHIVE",
+      "hold": "orchestrator: first backup.py T3754 prejoin HT and confirm a one-row run joins into an already-joined Haiti (else run --no-join plus join --countries HT); notes/T-3754.md"
+    },
+    {
+      "id": "t1765-cn",
+      "task": "T-1765",
+      "what": "China's 61 county-town zones whose origin sits over 25 km outside their town, rebuilt with origins on their town's densest pixel, then their joint solve and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "nnh,yzo,hzu,hnd,jgx,zug,fag,zox,nne,xau,jla,puh,sba,mlx,lgs,xni,sso,xca,lik,xus,zoa,jua,jnc,llg,lcg,nna,yit,sbb,lti,xud,yab,pah,til,yyn,nee,hbc,xya,sim,fsu,fni,wmi,puj,goh,yzn,tyu,wns,jut,yal,zoh,wec,ygx,roh,lgg,zaj,ery,lgl,jaw,sgd,gca,gyn,kei",
+        "--rebuild",
+        "T-1765",
+        "--origins",
+        "trainworld/notes/T-1765-origins.json",
+        "--jobs",
+        "{cores}"
+      ],
+      "cores": 6,
+      "min": 4,
+      "writes": [
+        "packs",
+        "registry",
+        "plan"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "night",
+      "est_min": 300,
+      "note": "after batch3764's country builds; world_run backs up CN,IN,KP,LA,MM,MN,RU,TH,TW,VN itself (1955 packs, about 7 GB, into data/work/pre-T1765/); exit 3 names restore.py",
+      "hold": "orchestrator: about 5 h and a 7 GB backup over 10 countries; run on a night after batch3764, disk checked first (T-1765)"
+    },
+    {
+      "id": "t1375-ca-replan",
+      "task": "T-1375",
+      "what": "Canada's zones replanned (Fraser Valley one zone, Whistler arm to Vancouver; ~30 rows regrouped by rules since T-1239)",
+      "kind": "country",
+      "when": "night",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_plan.py",
+        "zones",
+        "--countries",
+        "CA",
+        "--replan"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "est_min": 20,
+      "hold": "orchestrator: a Canada rebuild of the rows it sets planned (world_run.py run --countries CA) follows"
     }
   ]
 }
