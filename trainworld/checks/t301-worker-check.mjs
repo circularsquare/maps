@@ -34,7 +34,11 @@ async function solve(k, version, net) {
 const send = async (k, msg, reply) => { const from = k.messages.length; k.w.postMessage(msg); const r = await k.next((m) => m.kind === reply || m.kind === 'failed', from); assert.equal(r.kind, reply, r.error); return r; };
 const same = (x, y, what) => { assert.equal(x.length, y.length, `${what} length`); for (let i = 0; i < x.length; i++) assert(Object.is(x[i], y[i]), `${what}[${i}] ${x[i]} vs ${y[i]}`); };
 const noMs = (v) => Array.from(v).map((x, i) => (i === 4 ? 0 : x));
-/** every figure of two solves' finals, the cities in `ids` */
+// the market's figures that come from a network: the parts' own rail (the worker's `marketFigures` takes these from each part,
+// the rest from the composition of every open pack, T-4192)
+const railPart = (i) => (i < 6 ? i % 2 === 1 : i >= 8 && (i - 8) % 4 === 1);
+/** every figure of two solves' finals, the cities in `ids`; `market` true: all the market's, 'rail': only those a network makes (the
+ * two workers hold different packs, so trips and the like differ), false: none */
 function sameFinals(A, B, ids, what, market = true) {
   assert.equal(A.length, 5); assert.equal(B.length, 5);
   for (let q = 0; q < 5; q++) {
@@ -42,7 +46,11 @@ function sameFinals(A, B, ids, what, market = true) {
     for (const f of ['seg', 'board', 'alight', 'loadOfCrush']) same(a[f], b[f], `${what}: period ${q} ${f}`);
     for (const f of ['seg', 'board', 'alight']) same(a.parts[f], b.parts[f], `${what}: period ${q} parts ${f}`);
     for (const id of ids) { same(noMs(a.citySummary[id]), noMs(b.citySummary[id]), `${what}: period ${q} ${id} summary`); same(a.cityParts[id], b.cityParts[id], `${what}: period ${q} ${id} parts`); }
-    if (market) for (const f of ['intercitySummary', 'intercityParts', 'corridorShares', 'corridorRail']) same(f === 'intercitySummary' ? noMs(a[f]) : a[f], f === 'intercitySummary' ? noMs(b[f]) : b[f], `${what}: period ${q} ${f}`);
+    if (market === 'rail') {
+      same([a.intercitySummary[2]], [b.intercitySummary[2]], `${what}: period ${q} market rail`);
+      same(Array.from(a.intercityParts).filter((_, i) => railPart(i)), Array.from(b.intercityParts).filter((_, i) => railPart(i)), `${what}: period ${q} market parts' rail`);
+      for (const f of ['corridorShares', 'corridorRail']) same(a[f], b[f], `${what}: period ${q} ${f}`);
+    } else if (market) for (const f of ['intercitySummary', 'intercityParts', 'corridorShares', 'corridorRail']) same(f === 'intercitySummary' ? noMs(a[f]) : a[f], f === 'intercitySummary' ? noMs(b[f]) : b[f], `${what}: period ${q} ${f}`);
   }
 }
 const MiB = (b) => Math.round(b / 1048576);
@@ -58,7 +66,8 @@ const both = await solve(k, 1, network(['bos', 'phl']));
 out.mem.opened = MiB(both.mem);
 await send(k, { kind: 'close', ids: ['phl'], markets: ['phl'] }, 'closed');
 const bosOnly = await solve(k, 2, network(['bos']));
-sameFinals(bosOnly.results, refBos.results, ['bos'], 'phl closed, bos line');
+sameFinals(bosOnly.results, refBos.results, ['bos'], 'phl closed, bos line', 'rail');
+assert(bosOnly.results.every((r, q) => r.intercitySummary[1] < refBos.results[q].intercitySummary[1]), "the market's trips follow the open packs (T-4192)");
 assert(bosOnly.results.every((r) => !r.citySummary.phl), 'a closed pack has no summary');
 await send(k, { kind: 'open', packs: [pack('phl')], intercity: market(['phl']) }, 'opened');
 const again = await solve(k, 3, network(['bos', 'phl']));
@@ -75,7 +84,7 @@ out.mem.reopened = MiB(again.mem);
   assert.equal(done.kind, 'done', done.error);
   assert(finals(k.messages.slice(from), 4).every((r) => r.citySummary.phl), 'the solve in hand still covers it');
   const r = await solve(k, 5, network(['bos']));
-  sameFinals(r.results, refBos.results, ['bos'], 'phl closed during a solve');
+  sameFinals(r.results, refBos.results, ['bos'], 'phl closed during a solve', 'rail');
   assert(r.results.every((x) => !x.citySummary.phl), 'closed once the solve ended');
 }
 // a close cancelled by a reopen before the solve in hand ends
