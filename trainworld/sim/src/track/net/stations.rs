@@ -34,6 +34,11 @@ impl Network {
             self.stations.len() as u32 - 1
         })
     }
+    /// T-3964: the id `alloc_station` would give a new station now, to put a stop node in a station of its own (Make a
+    /// separate station).
+    pub fn next_station_id(&self) -> StationId {
+        StationId(self.station_free.last().copied().unwrap_or(self.stations.len() as u32))
+    }
     fn claim_station(&mut self, id: u32) {
         while self.stations.len() <= id as usize {
             self.stations.push(None);

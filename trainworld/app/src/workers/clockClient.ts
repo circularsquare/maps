@@ -569,8 +569,8 @@ function patchRowsWhole<T extends { id: number; bus?: boolean }>(base: readonly 
 
 /** T-4150 stage 2: the passages, separated pairs and buildings as last given, so a world whose lists are the same has the
  * same arrays (readers skip their work on them by identity: the bus layer's, the complexes') */
-const sameLists = { links: { flat: [] as number[], pairs: [] as [string, string][] }, apart: { flat: [] as number[], pairs: [] as [string, string][] }, buildings: undefined as ClockState["buildings"] };
-function pairsKept(flat: number[], k: "links" | "apart", keep: boolean): [string, string][] {
+const sameLists = { links: { flat: [] as number[], pairs: [] as [string, string][] }, apart: { flat: [] as number[], pairs: [] as [string, string][] }, joins: { flat: [] as number[], pairs: [] as [string, string][] }, buildings: undefined as ClockState["buildings"] };
+function pairsKept(flat: number[], k: "links" | "apart" | "joins", keep: boolean): [string, string][] {
   const was = sameLists[k];
   if (flat.length === was.flat.length && flat.every((v, i) => v === was.flat[i])) return was.pairs;
   const pairs = pairsOf(flat);
@@ -780,7 +780,7 @@ function toWorld(s: ClockState, keep = true, step?: RowStep | null): WorldView {
     capacity: s.markers,
     fullTrack: (s.fullTrack ?? []).map((v, p) => fullTrackKept(v, p, keep)),
     turnLimits: turnLimitsOf(s.turnLimits),
-    save: { cash: s.cash * 1e6, stations, lines, links: pairsKept(s.links ?? [], "links", keep), ...(s.apart?.length ? { apart: pairsKept(s.apart, "apart", keep) } : {}), ...(s.buildings?.length ? { buildings: buildingsKept(s.buildings, keep) } : {}), ...(s.keeps?.length ? { keeps: keepsKept(s.keeps, keep) } : {}) },
+    save: { cash: s.cash * 1e6, stations, lines, links: pairsKept(s.links ?? [], "links", keep), ...(s.apart?.length ? { apart: pairsKept(s.apart, "apart", keep) } : {}), ...(s.joins?.length ? { joins: pairsKept(s.joins, "joins", keep) } : {}), ...(s.buildings?.length ? { buildings: buildingsKept(s.buildings, keep) } : {}), ...(s.keeps?.length ? { keeps: keepsKept(s.keeps, keep) } : {}) },
     lineStats,
     twins,
     edges,

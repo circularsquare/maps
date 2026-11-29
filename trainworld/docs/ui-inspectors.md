@@ -955,8 +955,11 @@ order, kept and dropped as the Lines tab's is [T-1813]. Riders follows the rider
   beside shows too, under a small gap: its twin's tracks and platforms (its last platform removes the twin, asking
   as Remove station does), or dashed boxes that place a twin with that one platform, named alike. A complex that is
   just a station and its twin shows the picture under a "Platforms" heading. A station whose platforms name their
-  tracks (T-4035, none placed by a tool yet) is shown with no clicks. Join to station and Make a separate station
-  (03-tools) wait for stations parted from nodes (4b). And
+  tracks (T-4035, none placed by a tool yet) is shown with no clicks. A joined station shows one group per stop
+  node, each with an icon button above it at the right, hover tag "Make a separate station". **Join to station** under the picture: the next station
+  clicked takes this one's station and name (tool notes "Joining {station} to a station"; refusals "Stations join
+  within 300 m.", built and blueprint, other upgrades, a port or BRT station; a pick of the same station keeps
+  picking). And
   **Waiting now** [T-164, T-238]: each line and direction ("To Norwood-205 St") with the riders on the
   platform now in red; under it, in red, how many full trains left riders behind this hour and the
   longest wait, or else the riders arriving this hour and the longest wait. The counts drop the

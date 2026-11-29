@@ -1091,6 +1091,7 @@ mod snapshot;
 mod demand;
 mod stopchip;
 mod platpic;
+mod joins;
 mod service;
 mod upgrades;
 mod related;
@@ -2840,6 +2841,9 @@ mod trackflip_tests;
 /// T-3964: the station panel's platform picture.
 #[cfg(test)]
 mod platpic_tests;
+/// T-3964: Join to station and Make a separate station.
+#[cfg(test)]
+mod joins_tests;
 /// T-4024: Add a track.
 #[cfg(test)]
 mod addtrack_tests;

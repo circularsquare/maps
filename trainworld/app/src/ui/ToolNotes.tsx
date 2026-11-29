@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { ask, lineDraft, loopTap, selection, tool } from "../game/ui";
 import { linesByNum, notice, stationNames, stationsById, world } from "../game/world";
-import { cancelLink, fromBusStop, linking } from "../game/links";
+import { cancelLink, fromBusStop, joining, linking } from "../game/links";
 import { live } from "../map/live";
 import { clickColour, clickMode, type ClickMode } from "./ToolBar";
 import { busDraft } from "../map/busDraw";
@@ -114,6 +114,7 @@ function Notice() {
   const mode = clickMode.value;
   const linkFrom = linking.value;
   const simple = mode === "passage" ? (fromBusStop(linkFrom) ? t("toolNotes.connection", { name: (world.value && stationNames(world.value).get(linkFrom.stop)) || t("world.busStop") })
+    : joining(linkFrom) ? t("toolNotes.joining", { station: (world.value && stationsById(world.value).get(linkFrom.join)?.name) || t("toolNotes.aStation") })
     : t("toolNotes.passage", { name: (linkFrom !== null && world.value && stationsById(world.value).get(linkFrom)?.name) || t("toolNotes.aStation") })) : SIMPLE.has(mode) ? t("toolNotes.simple", { mode }) : mode === "fares" ? t("toolNotes.fareZones") : undefined;
   if (!show && !hint && !bus && !ferry && !building && !simple) return null;
   // stop editing (T-233): which line, how many stops, and the way out

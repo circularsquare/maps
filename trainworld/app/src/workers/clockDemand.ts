@@ -367,6 +367,8 @@ export function apartNow(a: TrackApi): ReadonlySet<string> {
 }
 const NO_LINKS: readonly (readonly [string, string])[] = [];
 let linksFlat: ArrayLike<number> = [], linkPairs = NO_LINKS;
+/** T-3964: the passages and each joined station's stop node pairs (`station_stop_joins`): what the complexes join */
+let joinsFlat: ArrayLike<number> = [], cxPairs = NO_LINKS;
 let bldFlat: ArrayLike<number> = [], bldShapes: readonly BuildingInput[] = [];
 /** T-4300: what the complexes are made of besides the stations (the player's links T-197, the pairs separated T-4048, the
  * station buildings' outlines T-2217), each the same object while the model's numbers for it are the same */
@@ -377,10 +379,19 @@ export function complexInputs(a: TrackApi): ComplexInputs {
     const p: [string, string][] = [];
     for (let k = 0; k + 1 < fl.length; k += 2) p.push([String(fl[k]), String(fl[k + 1])]);
     linkPairs = p.length ? p : NO_LINKS;
+    joinsFlat = [];
+  }
+  const fj = a.station_stop_joins();
+  if (!fj.length) { cxPairs = linkPairs; joinsFlat = []; }
+  else if (!sameNums(fj, joinsFlat)) {
+    joinsFlat = fj;
+    const p: (readonly [string, string])[] = [...linkPairs];
+    for (let k = 0; k + 1 < fj.length; k += 2) p.push([String(fj[k]), String(fj[k + 1])]);
+    cxPairs = p;
   }
   const bi = a.buildings_info();
   if (!sameNums(bi, bldFlat)) { bldFlat = bi; bldShapes = buildingsFrom(bi, () => ""); }
-  return { links: linkPairs, apart: apartNow(a), buildings: bldShapes, kAt: groundK, frame: frame.kind };
+  return { links: cxPairs, apart: apartNow(a), buildings: bldShapes, kAt: groundK, frame: frame.kind };
 }
 function sameNums(p: ArrayLike<number>, q: ArrayLike<number>): boolean {
   if (p.length !== q.length) return false;
@@ -428,7 +439,9 @@ export function buildSnapshot(): NetworkSnapshot {
   }
   // T-1281: the links are passages, walked faster; between constructed stations only
   const built = new Set(stations.map((s) => String(s.id)));
-  const passages = complexInputs(a).links.filter(([p, q]) => built.has(p) && built.has(q)).map(([p, q]) => [Number(p), Number(q)] as [number, number]);
+  // (`complexInputs` brings `linkPairs` up to date; its `links` hold the joined stations' pairs too, which are no passages)
+  complexInputs(a);
+  const passages = linkPairs.filter(([p, q]) => built.has(p) && built.has(q)).map(([p, q]) => [Number(p), Number(q)] as [number, number]);
   // T-4048: the pairs the player separated, between constructed stations only
   const fa = a.station_apart(), apart: [number, number][] = [];
   for (let k = 0; k + 1 < fa.length; k += 2) if (built.has(String(fa[k])) && built.has(String(fa[k + 1]))) apart.push([fa[k], fa[k + 1]]);

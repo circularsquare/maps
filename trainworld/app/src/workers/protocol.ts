@@ -297,6 +297,10 @@ export type EditOp =
   /** T-4048: remove a connection, one undoable edit, free: the passage between `a` and `b` if any, and the
    * complex distance rule kept from joining each pair of `apart` (node ids, flat) */
   | { op: "separate"; a: NodeId; b: NodeId; apart: NodeId[] }
+  /** T-3964: Join to station (`node`'s station takes `to`'s, `TrackApi.join_station`) and Make a separate station
+   * (stop node `node` gets a station of its own); one undoable edit each, free */
+  | { op: "joinStation"; node: NodeId; to: NodeId }
+  | { op: "separateStation"; node: NodeId }
   /** T-2218: station buildings (game/buildings.ts), paid at once and not undoable, as passages are;
    * corners are pack x, y pairs, flat; a name "" takes the first built member's */
   | { op: "addBuilding"; corners: number[]; name: string }
@@ -1020,6 +1024,8 @@ export interface ClockState {
   links: number[];
   /** T-4048: stations the player separated: node id pairs, flat */
   apart?: number[];
+  /** T-3964: each stop node of a joined station after its first, with the first: node id pairs, flat */
+  joins?: number[];
   /** the station buildings (T-2217, game/buildings.ts) */
   buildings?: BuildingInput[];
   /** T-4080: the named bus stops (`namedKeeps`); absent when none */

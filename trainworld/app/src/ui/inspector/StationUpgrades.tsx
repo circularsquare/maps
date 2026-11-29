@@ -12,7 +12,7 @@ import { groundScale } from "../../game/coords";
 import { tool } from "../../game/ui";
 import { t } from "../../i18n";
 import { live } from "../../map/live";
-import { cancelLink, linking, linksAmong, startLink } from "../../game/links";
+import { cancelLink, linking, linksAmong, oneEach, startLink, stationNodes } from "../../game/links";
 import type { StationInput } from "../../game/types";
 import { hasUpgrade, PASSAGE_BASE, PASSAGE_PER_KM, UPGRADE, UPGRADE_BITS, UPGRADE_TEXT, upgradeUpkeep, type UpgradeText } from "../../game/upgrades";
 import { moneyState } from "../../game/money";
@@ -50,10 +50,11 @@ const BuildingIcon =() => <svg viewBox="0 0 16 16"><path d="M1.5 3.5h13v9h-13z" 
 /** `members`: the complex's stations in complex view, where park and ride and the waiting room are
  * built for all of them at once as one shared facility (T-1528), and the passage. */
 export function StationUpgrades({ s, members }: { s: StationInput; members?: string[] }) {
-  const prices = useClockQuery({ what: "upgradeCost", node: s.num }, [s.num, s.level, s.built], (d) => Array.from(d));
+  // T-3964: a price is the whole station's, so it is asked again after any edit (a join or separate changes it with s unchanged)
+  const prices = useClockQuery(members ? null : { what: "upgradeCost", node: s.num }, [s.num, world.value?.version], (d) => Array.from(d));
   if (members) return (
     <div class="upgrades" role="group" aria-label={t("stationUpgrades.complexGroup")}>
-      {UPGRADE_TEXT.filter((u) => u.doesAll).map((u) => <ComplexUpgrade u={u} members={members} price={prices?.[UPGRADE_BITS.indexOf(u.bit)] ?? 0} />)}
+      {UPGRADE_TEXT.filter((u) => u.doesAll).map((u) => <ComplexUpgrade u={u} members={members} />)}
       <PassageButton s={s} />
       <BuildingButton s={s} />
     </div>
@@ -62,19 +63,28 @@ export function StationUpgrades({ s, members }: { s: StationInput; members?: str
   const double = !!world.value?.edges.some((e) => (e.a === s.num || e.b === s.num) && e.tracks === 2);
   // T-2308: a station building is its members' waiting room (T-2276), so one bought there adds nothing
   const housed = inBuilding([s.id]);
+  const one = oneTrackAny(s);
   return (
     <div class="upgrades" role="group" aria-label={t("stationUpgrades.group")}>
       {/* T-3332: a one-track station has no terminal and no passing tracks */}
       {/* T-3574: a tram stop takes the terminal and passing tracks as a rail station does; T-4247: and park and ride */}
       {/* T-4012: a BRT station has its waiting room built in, shown bought; a park and ride from an older save shows so it can be removed */}
       {UPGRADE_TEXT.filter((u) => (s.brt ? u.bit === UPGRADE.waitingRoom || (u.bit === UPGRADE.parkRide && hasUpgrade(s.upgrades, u.bit)) : (!s.tram && !s.port) || u.bit === UPGRADE.waitingRoom || (s.tram && !s.port && (u.bit === UPGRADE.terminal || u.bit === UPGRADE.passing || u.bit === UPGRADE.parkRide))) && (u.bit !== UPGRADE.passing || double || hasUpgrade(s.upgrades, u.bit))
-        && !(s.one && (u.bit === UPGRADE.terminal || u.bit === UPGRADE.passing) && !hasUpgrade(s.upgrades, u.bit))).map((u) => (
+        && !(one && (u.bit === UPGRADE.terminal || u.bit === UPGRADE.passing) && !hasUpgrade(s.upgrades, u.bit))).map((u) => (
         <UpgradeButton s={s} u={u} price={prices?.[UPGRADE_BITS.indexOf(u.bit)] ?? 0} housed={housed} />
       ))}
       {!s.port && <PassageButton s={s} />}
       {!s.tram && !s.port && !s.brt && <BuildingButton s={s} />}
     </div>
   );
+}
+
+/** T-3332, T-3964: a one-track stop node of the station: no terminal and no passing tracks for any (they are shared). */
+function oneTrackAny(s: StationInput): boolean {
+  const nodes = stationNodes(s.id), w = world.value;
+  if (nodes.length < 2 || !w) return !!s.one;
+  const byId = stationsById(w);
+  return nodes.some((id) => byId.get(id)?.one);
 }
 
 /** One station's own upgrade as a toggle: build or add it, or take it away. */
@@ -117,8 +127,8 @@ ${t("stationUpgrades.brtBuiltIn")}`}>
  * or a port has none). */
 export function TerminalButton({ s }: { s: StationInput }) {
   const u = UPGRADE_TEXT.find((x) => x.bit === UPGRADE.terminal)!;
-  const prices = useClockQuery({ what: "upgradeCost", node: s.num }, [s.num, s.level, s.built], (d) => Array.from(d));
-  if (s.port || s.brt || (s.one && !hasUpgrade(s.upgrades, UPGRADE.terminal))) return null;
+  const prices = useClockQuery({ what: "upgradeCost", node: s.num }, [s.num, world.value?.version], (d) => Array.from(d));
+  if (s.port || s.brt || (oneTrackAny(s) && !hasUpgrade(s.upgrades, UPGRADE.terminal))) return null;
   return <UpgradeButton s={s} u={u} price={prices?.[UPGRADE_BITS.indexOf(u.bit)] ?? 0} />;
 }
 
@@ -148,13 +158,17 @@ function BuildingButton({ s }: { s: StationInput }) {
 }
 
 /** Park and ride or the waiting room for a whole complex (T-1528): on at every station or none, one
- * station's price at each station that has none yet (the same everywhere); a complex where only some
+ * station's own price (a joined station's is every stop node's) at each station that has none yet; a complex where only some
  * have it shows as not built, and a click builds it at the rest. */
-function ComplexUpgrade({ u, members, price }: { u: UpgradeText; members: string[]; price: number }) {
+function ComplexUpgrade({ u, members }: { u: UpgradeText; members: string[] }) {
   const w = world.value;
   const byId = w ? stationsById(w) : new Map<string, StationInput>();
   // T-4012: a BRT station's waiting room is built in, so it is no part of the count
-  const st = members.map((id) => byId.get(id)).filter((x): x is StationInput => !!x && !(x.brt && u.bit === UPGRADE.waitingRoom)).map(shownStation);
+  // T-3964: a joined station once (its price is every stop node's)
+  const st = oneEach(members.map((id) => byId.get(id)).filter((x): x is StationInput => !!x && !(x.brt && u.bit === UPGRADE.waitingRoom)).map(shownStation));
+  const nums = st.map((x) => x.num);
+  const costs = useClockQuery({ what: "upgradeCosts", nodes: nums, bit: u.bit }, [nums.join(","), w?.version], (d) => Array.from(d));
+  const priceOf = (list: StationInput[]) => list.reduce((a, x) => a + (costs?.[nums.indexOf(x.num)] ?? 0), 0);
   const have = st.filter((x) => hasUpgrade(x.upgrades, u.bit)), missing = st.filter((x) => !hasUpgrade(x.upgrades, u.bit));
   const all = missing.length === 0, built = st.some((x) => x.built), name = st[0]?.name ?? "", allTram = st.length > 0 && st.every((x) => x.tram);
   const state = !all ? "" : have.some((x) => x.built) ? " on" : " planned";
@@ -164,13 +178,13 @@ function ComplexUpgrade({ u, members, price }: { u: UpgradeText; members: string
       <Ic />
     </button>
   );
-  const cost = (all ? st.length : missing.length) * price;
+  const cost = priceOf(all ? st : missing);
   const act = all
     ? built ? t("stationUpgrades.allBuilt", { count: st.length }) : t("stationUpgrades.actPlanned")
     : t("stationUpgrades.someAct", { some: have.length > 0, have: have.length, count: st.length, missing: missing.length, blueprint: !built });
   const click = async () => {
     const to = all ? st : missing;
-    const a = await ahead({ cost: all ? 0 : to.filter((x) => x.built).length * price }).send(() => edit({ op: "stationUpgrade", nodes: to.map((x) => x.num), bit: u.bit, on: !all }));
+    const a = await ahead({ cost: all ? 0 : priceOf(to.filter((x) => x.built)) }).send(() => edit({ op: "stationUpgrade", nodes: to.map((x) => x.num), bit: u.bit, on: !all }));
     if (!a.ok) return;
     if (!all) say(a.charge > 0 ? t("stationUpgrades.built", { name: u.name, station: name, price: money(a.charge * 1e6) }) : t("stationUpgrades.added", { name: u.name }));
     else if (built) say(t("stationUpgrades.removed", { name: u.name, station: name }));

@@ -13,7 +13,7 @@ use super::net::{match_stops, path_dir, path_edge, Arrived, Network, RoutedBack}
 
 /// Riders change on foot between stations up to this far apart (demand `Params::xfer_walk_m`),
 /// ground m: how far a run's own platform may be from the stop's when the two are no complex.
-const WAY_WALK_M: f64 = 300.0;
+pub(crate) const WAY_WALK_M: f64 = 300.0;
 /// A station runs a run's way when its track there is within 60 degrees of the run's heading.
 const WAY_COS: f64 = 0.5;
 

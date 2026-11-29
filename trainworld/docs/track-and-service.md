@@ -912,9 +912,18 @@ tool's at a track end or a joint) may have no piece there running two tracks one
 slot across the node, both pieces then the same count, or on a piece's tracks for a station off the track, an
 anchor) may, and a track with no platform there runs past it: a line stopping there from that track is refused, as
 at a one-track station. A station is a record with an id of its own (`StationId`, T-4043) and one or more stop nodes;
-lines, links, demand rows and the app still name it by a stop node, a field set through one stop node is
-every one's, and a station left with none is freed. No tool gives one a second stop node yet (Join to station, T-3964);
-the save lists the stop nodes after a station's first in `LSJ1`. A stop node holds any number of platform edges, each on one
+lines, links, demand rows, platform ids and the app still name it by a stop node, a field set through one stop node is
+every one's, and a station left with none is freed. Join to station (T-3964, `join_station`) puts every stop node of
+one station into another within the change walk (300 m between stop nodes, `WAY_WALK_M`), both built or both
+blueprints, with the same upgrades, neither a port nor a BRT station; it takes the other's name, fare and the rest
+they share, lets go any pair of them the player separated (T-4048), and is free. Make a separate station
+(`separate_station`) gives one stop node a station of its own, named as before; nothing is refused, as lines keep
+their stops. Upkeep and prices stay per stop node, each with its own platforms. An edit of a shared field through
+one stop node goes to every stop node and is priced at each (quote and charge alike): Construct, switching a blueprint
+off, an upgrade (refused if any stop node is one-track and it is a terminal or passing tracks); one stop node going to
+one track is refused while the station has a terminal or passing tracks (`OneTrackJoined`), and separating two stop
+nodes of one station keeps nothing apart; the app's complexes take a station's
+stop nodes as linked (`station_stop_joins`). The save lists the stop nodes after a station's first in `LSJ1`. A stop node holds any number of platform edges, each on one
 track with an id of its own (`PlatformId`, T-4517, not saved): the two its axis names (`one` says which exist) and, only
 where both exist, more that always name their tracks, so a station of two islands on 4 tracks has four (`StationData::at`
 `axis` and `extra`, saved in `LPX1`). A one-track station is the one platform. An anchor is a node with no ports at its platforms' middle, where the compile cuts every

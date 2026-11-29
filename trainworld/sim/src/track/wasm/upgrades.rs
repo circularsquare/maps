@@ -19,7 +19,7 @@ impl TrackApi {
             return self.refuse(Issue::NoSuchNode { node: nodes.first().copied().unwrap_or(u32::MAX) });
         }
         let (mut ops, mut built) = (vec![], false);
-        for &node in nodes {
+        for node in self.stop_nodes(nodes) {
             let Some(mut d) = self.w.net.station_data(node) else { return self.refuse(Issue::NoSuchNode { node }) };
             // T-3332: a one-track station has no terminal and no passing tracks
             if on && d.one != 0 && bit & (upgrades::TERMINAL | upgrades::PASSING) != 0 {
@@ -50,14 +50,20 @@ impl TrackApi {
         if built { self.run_charged(op) } else { self.run(op) }
     }
 
-    /// One upgrade's price at a station, US$M (0 for no station).
+    /// One upgrade's price at a station, US$M (0 for no station): at each of its stop nodes, as `set_station_upgrade`
+    /// through `node` charges it.
     pub fn station_upgrade_cost(&self, node: u32, bit: u8) -> f64 {
         let net = &self.w.net;
         if !net.is_station(node) {
             return 0.0;
         }
-        let i = node as usize;
-        upgrades::price(bit, net.node_level[i], net.water_mask.is_water(net.node_x[i], net.node_y[i]), net.platform_len(i as u32), net.node_price_kind(node))
+        self.stop_nodes(&[node])
+            .into_iter()
+            .map(|n| {
+                let i = n as usize;
+                upgrades::price(bit, net.node_level[i], net.water_mask.is_water(net.node_x[i], net.node_y[i]), net.platform_len(n), net.node_price_kind(n))
+            })
+            .sum()
     }
 
     /// T-2231: the stations where `line`'s trains get passed or would pass a slower line's, with no

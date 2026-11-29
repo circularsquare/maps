@@ -249,7 +249,7 @@ export function worldDiff(a: WorldView | null | undefined, b: WorldView): WorldD
     get edges() { return edges(); },
     get nodes() { return nodes(); },
     get reading() { return reading(); },
-    links: a.save.links !== b.save.links || a.save.apart !== b.save.apart,
+    links: a.save.links !== b.save.links || a.save.apart !== b.save.apart || a.save.joins !== b.save.joins,
     buildings: a.save.buildings !== b.save.buildings,
   };
   lineRowsGet.set(d, lineRows);

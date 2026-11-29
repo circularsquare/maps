@@ -22,7 +22,7 @@ function soundOf(i: Intent): BuildSound | null {
   switch (i.op) {
     case "stationUpgrade": case "link":
       return i.on ? null : "pop"; // building one sounds when the worker accepts it (afterEditSound)
-    case "separate":
+    case "separate": case "joinStation": case "separateStation":
       return "pop";
     case "stationProps": {
       // a new platform length changes the stop; a new name does not

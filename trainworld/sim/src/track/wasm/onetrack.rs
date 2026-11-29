@@ -23,6 +23,9 @@ impl TrackApi {
         if !self.one_fits(node) {
             return self.refuse(Issue::OneTrackHere { node });
         }
+        if self.joined_keeps_both(node, &old) {
+            return self.refuse(Issue::OneTrackJoined { node });
+        }
         // (one platform is no station with more, T-4517: the trials below take the one way as `station_one_op` leaves it)
         let mut d = StationData { upgrades: old.upgrades & !(upgrades::TERMINAL | upgrades::PASSING), ..old };
         d.at.extra.clear();
@@ -52,6 +55,9 @@ impl TrackApi {
         let way = crate::track::net::one_for_travel(heading);
         if old.one == way {
             return 0;
+        }
+        if self.joined_keeps_both(node, &old) {
+            return self.refuse(Issue::OneTrackJoined { node });
         }
         self.station_one_op(node, StationData { one: way, upgrades: old.upgrades & !(upgrades::TERMINAL | upgrades::PASSING), ..old })
     }
@@ -130,6 +136,12 @@ impl TrackApi {
         }
         let op = Op::Station { node, data: Some(d.clone()) };
         if d.built { self.run_charged(op) } else { self.run(op) }
+    }
+
+    /// T-3964: a station of several stop nodes with a terminal or passing tracks, which every stop node shares: one
+    /// going to one track would take them from the others too.
+    fn joined_keeps_both(&self, node: u32, d: &StationData) -> bool {
+        d.upgrades & (upgrades::TERMINAL | upgrades::PASSING) != 0 && self.w.net.station_of(node).is_some_and(|s| self.w.net.station_nodes(s).len() > 1)
     }
 
     /// A one-track station can go on node `node`: through track with the same tracks both sides

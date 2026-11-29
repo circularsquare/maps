@@ -34,7 +34,8 @@ fn right_of(h: f64) -> f64 {
 #[wasm_bindgen]
 impl TrackApi {
     /// The platform picture of station `node`: [the heading trains running right take (radians, world frame), group
-    /// count], then per group (the side up first): its station (-1 none: the pair beside with no station yet), its
+    /// count], then per group (the side up first; one per stop node of a joined station, T-3964): its stop node (-1
+    /// none: the pair beside with no station yet), its
     /// kind (0 a station by its node's axis, 3 one whose platforms name their tracks, T-4035; with no station, where
     /// one would go: 1 on node `id`, 2 on piece `id`), `id`, what a constructed one-track station pays for its second
     /// platform (US$M, `station_tracks_cost`; 0 for a blueprint or any other), row count, then per
@@ -53,9 +54,18 @@ impl TrackApi {
         let lat = |x: f64, y: f64| ((x - sx) * up.0 + (y - sy) * up.1) / k;
         let kind = |m: u32| if net.by_track(m) { 3.0 } else { 0.0 };
         let mut groups: Vec<(f64, f64, f64, Vec<Row>)> = vec![(node as f64, kind(node), node as f64, self.station_rows(node, right, &lat))];
+        // T-3964: a joined station's other stop nodes, a group each
+        let members = net.station_of(node).map_or(&[][..], |s| net.station_nodes(s));
+        for &m in members.iter().filter(|&&m| m != node) {
+            groups.push((m as f64, kind(m), m as f64, self.station_rows(m, right, &lat)));
+        }
         if let Some((e, s)) = self.station_place(node) {
-            if let Some(twin) = self.station_beside(e, s).filter(|&m| m != node) {
-                groups.push((twin as f64, kind(twin), twin as f64, self.station_rows(twin, right, &lat)));
+            let beside = self.station_beside(e, s).filter(|&m| m != node);
+            if let Some(twin) = beside {
+                // (a twin joined to this station is one of its groups already)
+                if !members.contains(&twin) {
+                    groups.push((twin as f64, kind(twin), twin as f64, self.station_rows(twin, right, &lat)));
+                }
             } else if let Some((f, fs)) = self.pair_beside(e, s) {
                 let rows = if f == u32::MAX {
                     let m = fs as u32;

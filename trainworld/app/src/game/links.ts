@@ -41,19 +41,27 @@ export function linkGuess(op: EditOp): Show | null {
 /** T-4083: a connection being made from a bus stop (the selection's stop and where it is drawn, lng, lat) */
 export interface BusStopFrom { stop: string; at: [number, number] }
 
-/** What a link starts from while the player picks the other end: a station, for a passage, or a bus stop, for a
- * connection (T-4083); null otherwise. */
-export const linking = signal<StationId | BusStopFrom | null>(null);
+/** T-3964: Join to station (the station panel's button): the station whose station takes the one picked */
+export interface JoinFrom { join: StationId }
 
-export const fromBusStop = (v: StationId | BusStopFrom | null): v is BusStopFrom => typeof v === "object" && v !== null;
+/** What a link starts from while the player picks the other end: a station, for a passage, a bus stop, for a
+ * connection (T-4083), or a station to join to another (T-3964); null otherwise. */
+export const linking = signal<StationId | BusStopFrom | JoinFrom | null>(null);
+
+export const fromBusStop = (v: StationId | BusStopFrom | JoinFrom | null): v is BusStopFrom => typeof v === "object" && v !== null && "stop" in v;
+export const joining = (v: StationId | BusStopFrom | JoinFrom | null): v is JoinFrom => typeof v === "object" && v !== null && "join" in v;
+
+export function startJoin(id: StationId) {
+  linking.value = { join: id };
+}
 
 export function startConnect(stop: string, at: [number, number]) {
   linking.value = { stop, at };
 }
 
 /** Whether picking from `from` goes on with `s` selected: while its station or bus stop is. */
-export function linkHolds(from: StationId | BusStopFrom, s: Selection): boolean {
-  return fromBusStop(from) ? s?.kind === "busStop" && s.stop === from.stop : s?.kind === "station" && s.station === from;
+export function linkHolds(from: StationId | BusStopFrom | JoinFrom, s: Selection): boolean {
+  return fromBusStop(from) ? s?.kind === "busStop" && s.stop === from.stop : s?.kind === "station" && s.station === (joining(from) ? from.join : from);
 }
 
 /** Whether a click on a thing of this kind would be taken as the other end. */
@@ -94,6 +102,7 @@ export async function linkPicked(picked: Selection): Promise<void> {
   const from = linking.peek();
   if (from === null) return;
   if (fromBusStop(from)) return connectPicked(from, picked);
+  if (joining(from)) return joinPicked(from.join, picked);
   // T-4079: a bus stop is no station (its line's stops move with every edit), so it takes no passage
   if (picked?.kind === "busStop") {
     say(t("links.busStop"), true);
@@ -121,6 +130,45 @@ export async function linkPicked(picked: Selection): Promise<void> {
   const a = await ahead({ cost }).send(() => edit({ op: "link", a: sa.num, b: sb.num, on: true }));
   if (a.ok && fares) await fares.apply();
   if (a.ok) say(a.charge > 0 ? t("links.built", { a: nameOf(sa.id), b: nameOf(sb.id), cost: money(a.charge * 1e6) }) : t("links.added", { a: nameOf(sa.id), b: nameOf(sb.id) }));
+}
+
+/** T-3964: the stop nodes of station `id`'s station (`save.joins`), itself included: just [id] unless it was joined. */
+export function stationNodes(id: StationId): StationId[] {
+  const joins = world.value?.save.joins;
+  if (!joins?.length) return [id];
+  const first = joins.find(([, m]) => m === id)?.[0] ?? id;
+  return [first, ...joins.filter(([f]) => f === first).map(([, m]) => m)];
+}
+
+/** T-3964: one stop node of each station in `list` (the first met): a price asked through a stop node is its whole
+ * station's (`TrackApi.station_upgrade_cost`), so a sum over stations counts each once. */
+export function oneEach<T extends { id: StationId }>(list: T[]): T[] {
+  const seen = new Set<StationId>();
+  return list.filter((x) => {
+    const key = stationNodes(x.id)[0];
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/** T-3964: a map click while joining: the station picked takes `from`'s station (`TrackApi.join_station`, which
+ * refuses with the reason: too far, built and blueprint, other upgrades); `from` stays selected. A click on anything
+ * but a station stops; a pick of the same station says so and keeps picking. */
+async function joinPicked(from: StationId, picked: Selection): Promise<void> {
+  if (picked?.kind !== "station") {
+    linking.value = null;
+    return;
+  }
+  const w = world.peek();
+  const sa = w && stationsById(w).get(from), sb = w && stationsById(w).get(picked.station);
+  if (!sa || !sb) return;
+  if (stationNodes(from).includes(picked.station)) {
+    say(t("links.joinAnother"), true);
+    return; // still picking
+  }
+  const a = await edit({ op: "joinStation", node: sa.num, to: sb.num });
+  if (a.ok) linking.value = null;
 }
 
 /** The station panel's Remove on a passage: the map's remove button on it (`removeJoin`), so either one means the two

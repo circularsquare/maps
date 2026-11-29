@@ -17,7 +17,7 @@ import type { BuildingInput, LineInput, StationInput } from "../../game/types";
 import { complexOf, inComplexView, openAlone } from "../../game/complexView";
 import { complexNow, waitToward, type ComplexNow } from "../../game/complexLive";
 import { LINK_MAX_M } from "../../game/complexes";
-import { linking, linksAmong, unlink } from "../../game/links";
+import { cancelLink, joining, linking, linksAmong, startJoin, stationNodes, unlink } from "../../game/links";
 import { selection, TRAM_PLATFORM } from "../../game/ui";
 import { TRAM_STOP_UPKEEP } from "../../game/trackKinds";
 import { vehicleOf } from "../../game/vehicle";
@@ -214,7 +214,9 @@ export function StationInspector({ id }: { id: string }) {
   const asComplex = members.length > 1 && inComplexView(id);
   // T-3964: a complex that is this station and its twin on quad's other pair shows their picture too
   const twins = asComplex && !!pic && members.every((m) => pictureStations(pic).includes(m));
-  const lines = linesAt(id);
+  // T-3964: a joined station's lines stop at any of its stop nodes
+  const nodes = stationNodes(id);
+  const lines = nodes.length > 1 ? [...new Set(nodes.flatMap((m) => linesAt(m)))] : linesAt(id);
   // T-4146: the platform drawn and shown at its new length at the click (map/stationAhead.ts); what it costs comes off with the worker's word
   const props = (platform: number, name = s.name) => edit({ op: "stationProps", node: s.num, platform, name }).then((a) => a.ok);
   // T-3759: the complex view names the complex (its unbound stations keep theirs); a station on its own
@@ -403,7 +405,8 @@ function StationDetails({ s, lines, props, pic }: {
   // T-446: each line's boardings here in the past 24 hours (re-rendered as they move: a small part of the panel)
   const t = today.value;
   // a line may stop here twice (T-797: on both sides of a reversal): both visits count
-  const visits = (l: LineInput) => l.stops.flatMap((x, k) => (x === s.id ? [k] : []));
+  const nodes = stationNodes(s.id);
+  const visits = (l: LineInput) => l.stops.flatMap((x, k) => (nodes.includes(x) ? [k] : []));
   const here = lines.map((l) => [l, visits(l).reduce((n, k) => n + (t.get(l.id)?.stops[k] ?? 0), 0)] as const);
   const m = moneyState.value;
   return (
@@ -420,6 +423,8 @@ function StationDetails({ s, lines, props, pic }: {
         </li>}
       </ul>
       {pic && <PlatformPicture s={s} p={pic} />}
+      {/* T-3964: the next station clicked within the change walk takes this one's station */}
+      {pic && <Actions><button class={"btn text" + (joining(linking.value) && linking.value.join === s.id ? " on" : "")} onClick={() => (joining(linking.peek()) ? cancelLink() : startJoin(s.id))}>{tr("stationInspector.joinStation")}</button></Actions>}
       <ul class="rows">
         <FareZoneRow members={[s]} />
         {s.built && m && (

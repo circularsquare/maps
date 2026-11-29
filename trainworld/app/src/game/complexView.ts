@@ -33,6 +33,16 @@ function apartNow(): ReadonlySet<string> {
 const NO_LINKS: readonly (readonly [StationId, StationId])[] = [];
 const NO_BUILDINGS: readonly BuildingInput[] = [];
 
+let linksIn: unknown = null, joinsIn: unknown = null, withJoins: readonly (readonly [StationId, StationId])[] = NO_LINKS;
+/** T-3964: what the complexes join besides the distance rule: the passages and a joined station's stop nodes (`save.joins`);
+ * the same array while both lists are the same */
+function complexLinks(w: WorldView | null): readonly (readonly [StationId, StationId])[] {
+  const links = w?.save.links ?? NO_LINKS, joins = w?.save.joins;
+  if (!joins?.length) return links;
+  if (links !== linksIn || joins !== joinsIn) { linksIn = links; joinsIn = joins; withJoins = [...links, ...joins]; }
+  return withJoins;
+}
+
 /** T-1380, T-4300: a builder kept up to date from the world it last read: by the stations the world diff names when there
  * is one (the steps' ids, else a walk of both lists), else from every station */
 class WorldComplexes {
@@ -58,7 +68,7 @@ const built = new WorldComplexes(), near = new WorldComplexes();
  * no link (T-197) was made or undone, nor stations separated (T-4048), nor a station building (T-2217) drawn or moved. */
 export const complexes = computed<Complexes>(() => {
   const w = world.value, st = w?.save.stations ?? [];
-  const links = w?.save.links ?? NO_LINKS, buildings = w?.save.buildings ?? NO_BUILDINGS;
+  const links = complexLinks(w), buildings = w?.save.buildings ?? NO_BUILDINGS;
   const apart = apartNow();
   if (PATCH_MODE === "0") {
     // T-2217: a station building joins its members as a link would
@@ -76,7 +86,7 @@ export const complexes = computed<Complexes>(() => {
  * object while no station moved, appeared or changed length. */
 export const dotGroups = computed(() => {
   // with no links or buildings the two are the same grouping: built once (T-496)
-  if (!(world.value?.save.links ?? []).length && !world.value?.save.buildings?.length) return complexes.value;
+  if (!complexLinks(world.value).length && !world.value?.save.buildings?.length) return complexes.value;
   const st = world.value?.save.stations ?? [];
   const apart = apartNow();
   if (PATCH_MODE === "0") {

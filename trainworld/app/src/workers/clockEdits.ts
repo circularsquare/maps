@@ -571,6 +571,10 @@ function applyInner(op: EditOp): Applied {
       return { r: op.on ? a.link_stations(op.a, op.b) : a.unlink_stations(op.a, op.b) };
     case "separate":
       return { r: a.separate(op.a, op.b, new Uint32Array(op.apart)) };
+    case "joinStation":
+      return { r: a.join_station(op.node, op.to) };
+    case "separateStation":
+      return { r: a.separate_station(op.node) };
     case "addBuilding":
       return { r: a.add_building(new Float64Array(op.corners), op.name) };
     case "reshapeBuilding":

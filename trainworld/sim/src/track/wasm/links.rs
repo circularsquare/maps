@@ -67,7 +67,8 @@ impl TrackApi {
             ops.push(Op::Link { pair: [a, b], on: false });
         }
         for p in apart.chunks_exact(2) {
-            if p[0] != p[1] && net.is_station(p[0]) && net.is_station(p[1]) && !net.is_apart(p[0], p[1]) && !ops.contains(&Op::Apart { pair: [p[0], p[1]], on: true }) {
+            // T-3964: two stop nodes of one station are one complex whatever is kept apart
+            if p[0] != p[1] && net.station_of(p[0]) != net.station_of(p[1]) && net.is_station(p[0]) && net.is_station(p[1]) && !net.is_apart(p[0], p[1]) && !ops.contains(&Op::Apart { pair: [p[0], p[1]], on: true }) {
                 ops.push(Op::Apart { pair: [p[0], p[1]], on: true });
             }
         }
@@ -270,7 +271,7 @@ impl TrackApi {
                 }
             }
         }
-        for &n in stations {
+        for n in self.stop_nodes(stations) {
             if let Some(mut d) = net.station_data(n) {
                 if !d.built {
                     d.built = true;
@@ -328,7 +329,7 @@ impl TrackApi {
                 }
             }
         }
-        for &n in stations {
+        for n in self.stop_nodes(stations) {
             if let Some(mut d) = net.station_data(n) {
                 if !d.built && d.off != off {
                     d.off = off;

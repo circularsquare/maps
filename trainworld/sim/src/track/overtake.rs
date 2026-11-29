@@ -480,7 +480,9 @@ impl Trains {
 /// T-2231: where line `l`'s trains get passed or would pass: the slower line's stops strictly inside
 /// each stretch `l` shares with a slower line, or a faster line shares with it, on double track and
 /// without passing tracks yet, in `l`'s order (the line panel's button, T-2232). Lines that are
-/// planned count as well as running ones.
+/// planned count as well as running ones. A station is named once, by the first of its stop nodes met (T-3964: its
+/// upgrades are shared, so its price asked through one stop node is every stop node's), and none with a one-track stop
+/// node is named, as buying passing tracks there is refused.
 pub fn passing_spots(net: &Network, lines: &[LineSvc], l: u32) -> Vec<u32> {
     let Some(ls) = lines.get(l as usize).filter(|x| x.ok && !x.is_bus()) else { return vec![] };
     // the stretches look up the piece under each shared entry, which a line still owed its services may have lost
@@ -489,11 +491,13 @@ pub fn passing_spots(net: &Network, lines: &[LineSvc], l: u32) -> Vec<u32> {
     }
     let live = |x: &LineSvc| x.ok;
     let mut out: Vec<u32> = vec![];
+    let one_track = |n: u32| net.station_of(n).map_or_else(|| net.one_track(n), |s| net.station_nodes(s).iter().any(|&m| net.one_track(m)));
+    let same = |a: u32, b: u32| a == b || net.station_of(a).is_some_and(|s| net.station_of(b) == Some(s));
     let mut add = |fr: &Run, s: &capacity::Stretch| {
         let sr = &lines[s.line as usize].runs[s.run as usize];
         for k in s.i0 + 1..=s.i1 {
             let n = fr.nodes[k];
-            if sr.stop_idx.iter().position(|&x| x == (s.j0 + k - s.i0) as u32).is_some_and(|j| !sr.passes(j)) && !out.contains(&n) && net.is_station(n) && !net.one_track(n) && net.station_upgrades(n) & upgrades::PASSING == 0 && net.node_tracks(n) > 1 {
+            if sr.stop_idx.iter().position(|&x| x == (s.j0 + k - s.i0) as u32).is_some_and(|j| !sr.passes(j)) && !out.iter().any(|&m| same(m, n)) && net.is_station(n) && !one_track(n) && net.station_upgrades(n) & upgrades::PASSING == 0 && net.node_tracks(n) > 1 {
                 out.push(n);
             }
         }

@@ -9,6 +9,7 @@ import { compass } from "../../game/oneTrack";
 import { money } from "../../game/format";
 import { platformRefusal, shownLine } from "../../game/issues";
 import { removeThing } from "../../game/remove";
+import { stationNodes } from "../../game/links";
 import { selection } from "../../game/ui";
 import type { LineInput, StationInput } from "../../game/types";
 import { edit, say, world } from "../../game/world";
@@ -48,6 +49,9 @@ export function usePicture(node: number | null): Picture | null {
 
 /** The stations a picture shows: the station and its twin on the pair beside. */
 export const pictureStations = (p: Picture) => p.groups.filter((g) => g.station >= 0).map((g) => String(g.station));
+
+// two platforms drawn apart, an arrow out from each
+const SeparateIcon = () => <svg viewBox="0 0 16 16"><path d="M6 3v10M10 3v10M3.5 5.5L1 8l2.5 2.5M12.5 5.5L15 8l-2.5 2.5" /></svg>;
 
 /** Bullets a track shows before the "+". */
 const CHIPS = 4;
@@ -94,10 +98,20 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
     return g.station === s.num && platforms(g) === 1 ? t("stationInspector.needsPlatform") : t("stationInspector.removePlatform");
   };
 
+  // T-3964: a joined station's stop nodes, each a group with Make a separate station by it
+  const nodes = stationNodes(s.id);
   const out = [];
   for (const g of p.groups) {
     const fixed = g.kind === 3;
     if (out.length) out.push(<div key={`${g.station}:gap`} class="pp-gap" />, <span key={`${g.station}:gapx`} />);
+    if (nodes.length > 1 && nodes.includes(String(g.station))) {
+      out.push(
+        <div key={`${g.station}:sep`} class="pp-head">
+          <button class="btn icon mini" aria-label={t("stationInspector.separateStation")} data-tip={t("stationInspector.separateStation")} onClick={() => void edit({ op: "separateStation", node: g.station })}><SeparateIcon /></button>
+        </div>,
+        <span key={`${g.station}:sepx`} />,
+      );
+    }
     // a platform's place: above the upper half's tracks, below the lower half's
     const n = g.rows.length;
     const slots: (Slot | null)[][] = g.rows.map(() => [null, null]);

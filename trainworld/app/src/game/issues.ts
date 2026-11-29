@@ -78,6 +78,12 @@ const TEXT: Record<string, () => string> = {
   StationWays: () => t("issues.stationWays"), // T-4038
   OneTrackStop: () => t("issues.oneTrackStop"),
   OneTrackHere: () => t("issues.oneTrackHere"),
+  // T-3964: Join to station (`TrackApi.join_station`; the change walk, perdir.rs WAY_WALK_M)
+  JoinFar: () => t("issues.joinFar", { distance: roughDistance(300) }),
+  JoinBuilt: () => t("issues.joinBuilt"),
+  JoinUpgrades: () => t("issues.joinUpgrades"),
+  JoinKind: () => t("issues.joinKind"),
+  OneTrackJoined: () => t("issues.oneTrackJoined"),
   TramTrack: () => t("issues.tramTrack"), // T-3889
   PortStop: () => t("issues.portStop"), // T-3911
   StationFamily: () => t("issues.stationFamily"),

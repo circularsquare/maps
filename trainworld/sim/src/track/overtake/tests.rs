@@ -254,6 +254,21 @@ fn passing_spots_are_the_slower_lines_stops_inside() {
     assert!(passing_spots(&w.net, &w.svc.lines, alone).is_empty());
 }
 
+/// T-3964: a joined station is named once, by its first stop node on the line, so its price (every stop node's) is
+/// counted once; none with a one-track stop node is named, as passing tracks are refused there.
+#[test]
+fn passing_spots_name_a_joined_station_once() {
+    let (mut w, n, _, express) = shinkansen();
+    let join = |w: &mut TrackWorld, node: u32, to: u32, one: u8| {
+        let d = w.net.station_data(node).unwrap();
+        w.apply(Op::Station { node, data: Some(crate::track::net::StationData { id: w.net.station_of(to), one, ..d }) }).unwrap();
+    };
+    join(&mut w, n[2], n[1], 0);
+    assert_eq!(passing_spots(&w.net, &w.svc.lines, express), vec![n[1], n[3], n[4], n[5]]);
+    join(&mut w, n[4], n[3], 1);
+    assert_eq!(passing_spots(&w.net, &w.svc.lines, express), vec![n[1], n[5]]);
+}
+
 /// T-3238: a local with two trains behind an express too frequent for it ever to get clear before
 /// the next passing station. It once waited out its whole headway at each of five passing stations,
 /// so its round trip grew with its headway, no rate fitted its fleet, and the settle halved its

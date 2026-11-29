@@ -707,6 +707,16 @@ pub enum Issue {
     /// T-3332: a one-track station placed or switched where it cannot go: anywhere but track running
     /// through with the same tracks both sides, or on one-way single track.
     OneTrackHere { node: u32 },
+    /// T-3964: Join to station refused at station `node`: no stop node of the other within the change walk
+    /// (`JOIN_M`); one built and one a blueprint (they would share one); different upgrades (a join would copy one's
+    /// bought upgrades to the other); a port or a BRT station.
+    JoinFar { node: u32 },
+    JoinBuilt { node: u32 },
+    JoinUpgrades { node: u32 },
+    JoinKind { node: u32 },
+    /// T-3964: a stop node of a station of several going to one track while the station has a terminal or passing
+    /// tracks (shared, so the others would lose them).
+    OneTrackJoined { node: u32 },
     LineSchedule { line: u32 },
     /// A split point on a ramp, too near a node, or outside the edge.
     SplitPoint { edge: u32 },

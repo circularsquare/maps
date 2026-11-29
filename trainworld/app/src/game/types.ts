@@ -202,6 +202,9 @@ export interface Save {
   links: [StationId, StationId][];
   /** T-4048: stations the player separated, which the complex distance rule does not join; absent when none */
   apart?: [StationId, StationId][];
+  /** T-3964: each stop node of a joined station after its first, with the first (the complexes take them as
+   * passages); absent when none */
+  joins?: [StationId, StationId][];
   /** the station buildings (T-2217, game/buildings.ts) */
   buildings?: BuildingInput[];
   /** T-4080: the bus stops the player named (kept stops with a name), absent when none */

@@ -13,6 +13,7 @@ import { mobileDevice } from "../../workers/deviceMemory";
 import { peakLoadText, today, useToday } from "../../game/today";
 import { CAR_M, CRUSH_PER_CAR, PLATFORM_MAX_M, RATED_PER_CAR, type CrowdedStretch } from "../../game/boarding";
 import { describeIssues } from "../../game/issues";
+import { oneEach, stationNodes } from "../../game/links";
 import { complexOf } from "../../game/complexView";
 import { DEMAND_INDEX, loopHalves, planStopsOf, type LineInput, type LineStats, type StationInput } from "../../game/types";
 import { display, lineDraft, purposeFilter, relatedLines, selection, setDisplay, shownDayPhrase, tool, TRAM_PLATFORM } from "../../game/ui";
@@ -553,8 +554,11 @@ function withUpkeep(tip: string, priceM: number): string {
  * none is missing. */
 function ParkingButtons({ l, version }: { l: LineInput; version: number }) {
   const all = world.value ? stationsById(world.value) : new Map<string, StationInput>();
-  const uniq = [...new Set(l.stops)].map((id) => all.get(id)).filter((s): s is StationInput => !!s);
-  const ends = [...new Set([l.stops[0], l.stops[l.stops.length - 1]])].map((id) => all.get(id)).filter((s): s is StationInput => !!s);
+  // T-3964: a joined station once, its price every stop node's
+  const uniq = oneEach([...new Set(l.stops)].map((id) => all.get(id)).filter((s): s is StationInput => !!s));
+  // (an end stop is its station's first stop node on the line, so its price is in `nums` below)
+  const endKeys = new Set([l.stops[0], l.stops[l.stops.length - 1]].map((id) => stationNodes(id)[0]));
+  const ends = uniq.filter((s) => endKeys.has(stationNodes(s.id)[0]));
   const missing = (list: StationInput[]) => list.filter((s) => !hasUpgrade(s.upgrades, UPGRADE.parkRide));
   const endsMissing = missing(ends), allMissing = missing(uniq);
   const nums = allMissing.map((s) => s.num);
