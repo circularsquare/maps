@@ -47,6 +47,31 @@ pub(super) struct HourKept {
     lines: Vec<Option<LineHour>>,
 }
 
+/// T-1793: a platform's pulses scaled so the crowd a train finds is what the account boards. Between two departures (cut
+/// at the hour's two ends too, so either hour's array draws the same crowd there) the account has `arr.cum` riders
+/// arrive, and the drawn crowd gains the steady rate plus the pulses, which land as the feeding trains do. A window whose
+/// feeding trains brought more than the account's share drew a crowd the next train could not take; one that brought
+/// fewer, a train that filled from nobody. Each window's pulses are scaled to what the steady rate leaves of the account's
+/// arrivals, keeping their timing and proportions. `ps` is one platform's, in time order; `ev` its events.
+pub(super) fn fit_pulses(arr: &Arrivals, local: f64, ev: &[f32], steady: f64, ps: &mut [(f32, f32, f32, f32)]) {
+    let times = ev.chunks_exact(2).map(|c| c[0] as f64);
+    let (Some(lo), Some(hi)) = (times.clone().next(), times.clone().last()) else { return };
+    let mut cuts: Vec<f64> = times.chain([0.0, 3600.0]).filter(|&t| t >= lo && t <= hi).collect();
+    cuts.sort_by(f64::total_cmp);
+    cuts.dedup();
+    for w in cuts.windows(2) {
+        let (a, b) = (ps.partition_point(|p| p.0 as f64 <= w[0]), ps.partition_point(|p| p.0 as f64 <= w[1]));
+        let sum: f64 = ps[a..b].iter().map(|p| p.1 as f64).sum();
+        if sum <= 0.0 {
+            continue;
+        }
+        let want = (arr.cum(local + w[1]) - arr.cum(local + w[0]) - steady * (w[1] - w[0])).max(0.0);
+        for p in &mut ps[a..b] {
+            p.1 = (p.1 as f64 * want / sum) as f32;
+        }
+    }
+}
+
 impl Boarding {
     /// What a line's platforms and trips read of the account, the line and the network apart from its trips: the account it
     /// reads this hour (by its number: one is made anew whenever it is worked out), the kind of day, the line's stops
@@ -204,6 +229,8 @@ impl Boarding {
                 let mid = epoch + 1800.0;
                 let p0 = pulses.len();
                 let carried = self.pulses(net, svc, game, (l, r, k), arr, node, &mut pulses);
+                let steady = arr.rate(mid) * (1.0 - carried);
+                fit_pulses(arr, epoch, &events[start * 2..], steady, &mut pulses[p0..]);
                 // before the hour, only those still waiting when it starts
                 let since = events[start * 2];
                 let kept = p0 + pulses[p0..].partition_point(|p| p.0 <= since);
@@ -213,7 +240,7 @@ impl Boarding {
                     l as f32,
                     r as f32,
                     d0 as f32,
-                    (arr.rate(mid) * (1.0 - carried)) as f32,
+                    steady as f32,
                     ra.left_h[k * 24 + hour],
                     ra.wait_h[k * 24 + hour],
                     (arr.cum(epoch + 3600.0) - arr.cum(epoch.max(open_k).min(epoch + 3600.0))) as f32,

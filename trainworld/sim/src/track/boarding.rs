@@ -1071,6 +1071,8 @@ impl Boarding {
                     let mid = epoch + 1800.0;
                     let p0 = pulses.len();
                     let carried = self.pulses(net, svc, game, (l, r, k), arr, node, &mut pulses);
+                    let steady = arr.rate(mid) * (1.0 - carried);
+                    hour::fit_pulses(arr, epoch, &events[start * 2..], steady, &mut pulses[p0..]);
                     // before the hour, only those still waiting when it starts
                     let since = events[start * 2];
                     let kept = p0 + pulses[p0..].partition_point(|p| p.0 <= since);
@@ -1080,7 +1082,7 @@ impl Boarding {
                         l as f32,
                         r as f32,
                         d0 as f32,
-                        (arr.rate(mid) * (1.0 - carried)) as f32,
+                        steady as f32,
                         ra.left_h[k * 24 + hour],
                         ra.wait_h[k * 24 + hour],
                         (arr.cum(epoch + 3600.0) - arr.cum(epoch.max(open_k).min(epoch + 3600.0))) as f32,

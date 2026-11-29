@@ -2349,7 +2349,10 @@ per person and does not change who travels: demand still decides that (SPEC 4).
   pulse carries the station it walks from and its walk, which the map draws as a bubble walking
   between the two (ui-map.md "Platform crowds"). The
   rest of the hour's arrivals, and the share of a feeding platform whose trains bring none or
-  under one rider each that hour, arrive steadily. Each platform's arrivals in the hour are the account's; the
+  under one rider each that hour, arrive steadily. Each platform's arrivals in the hour are the account's; so
+  that a train finds the crowd it boards (T-1793), the pulses between two departures (cut at the hour's ends too) are
+  scaled to the arrivals the account has there minus the steady ones, which keeps their timing; a stretch between two
+  departures with no pulse keeps the steady share alone. The
   account's loads, departures and riders left behind do not read the pulses, so they and
   demand's crowding feedback stay one rule. The fares' timing within the hour (T-284) counts
   the pulses with the steady arrivals.

@@ -977,8 +977,22 @@ fn riders_changing_lines_arrive_with_their_train() {
         let p = &pb[y[10] as usize * 2..(y[10] + y[11]) as usize * 2];
         let hour: Vec<&[f32]> = p.chunks(2).filter(|c| c[0] >= 0.0 && c[0] < 3600.0).collect();
         assert_eq!(hour.len(), 4);
-        let sum: f32 = hour.iter().map(|c| c[1]).sum();
-        assert!((sum - x[7] / 2.0).abs() < 0.01, "{sum} {}", x[7]);
+        // T-1793: between two departures with a pulse in them the crowd gains what the account has arriving, the pulses
+        // scaled to fit (a window with none keeps the steady share)
+        let arr = &b.accounts[0][l1 as usize].as_ref().unwrap().runs[x[2] as usize].arrivals[1];
+        let ev = &eb[y[8] as usize * 2..(y[8] + y[9]) as usize * 2];
+        let mut cuts: Vec<f64> = ev.chunks(2).map(|c| c[0] as f64).chain([0.0, 3600.0]).filter(|&t| t >= ev[0] as f64 && t <= ev[ev.len() - 2] as f64).collect();
+        cuts.sort_by(f64::total_cmp);
+        cuts.dedup();
+        for w in cuts.windows(2) {
+            let pulses: f64 = p.chunks(2).filter(|c| c[0] as f64 > w[0] && c[0] as f64 <= w[1]).map(|c| c[1] as f64).sum();
+            if pulses == 0.0 {
+                continue;
+            }
+            let got = y[4] as f64 * (w[1] - w[0]) + pulses;
+            let want = arr.cum(epoch + w[1]) - arr.cum(epoch + w[0]);
+            assert!((got - want).abs() < 0.01 * want.max(1.0), "{got} {want} {w:?}");
+        }
         // before the hour, only after the last train to leave before it
         let since = eb[y[8] as usize * 2];
         assert!(p.chunks(2).all(|c| c[0] > since && c[0] < 3600.0));
