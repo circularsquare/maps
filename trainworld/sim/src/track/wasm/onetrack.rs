@@ -92,6 +92,12 @@ impl TrackApi {
         net.one_side(node).map_or(f64::NAN, |s| net.node_heading[node as usize] + if s == 0 { 0.0 } else { std::f64::consts::PI })
     }
 
+    /// T-4037: the piece an anchor stands on and its platforms' middle there, m; empty for any other node. The map
+    /// draws its platform along that piece.
+    pub fn station_anchor(&self, node: u32) -> Vec<f64> {
+        self.w.net.anchor_of(node).map_or(vec![], |(e, mid)| vec![e as f64, mid])
+    }
+
     /// The constructed-or-not stations with one platform track (`Network::one_platform`), for the
     /// upkeep the app shows.
     pub fn one_platform_stations(&self) -> Vec<u32> {

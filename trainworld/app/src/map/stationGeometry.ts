@@ -96,6 +96,28 @@ export function reversed(p: ArrayLike<number>): Float32Array {
 }
 
 /**
+ * T-4037: a station inside a piece (an anchor, no track end at it) as a node would have it: the piece's polyline `p`
+ * (x, y, z triples) cut at the point nearest (x, y), as the two ways out of that point, towards the piece's b end
+ * and towards its a end, both starting at (x, y).
+ */
+export function waysThrough(p: ArrayLike<number>, x: number, y: number): [number[], number[]] {
+  const n = Math.floor(p.length / 3);
+  if (n < 2) return [[], []];
+  let k = 0, best = Infinity, bt = 0;
+  for (let i = 0; i + 1 < n; i++) {
+    const dx = p[i * 3 + 3] - p[i * 3], dy = p[i * 3 + 4] - p[i * 3 + 1], l2 = dx * dx + dy * dy;
+    const t = l2 > 1e-12 ? Math.max(0, Math.min(1, ((x - p[i * 3]) * dx + (y - p[i * 3 + 1]) * dy) / l2)) : 0;
+    const d = (p[i * 3] + t * dx - x) ** 2 + (p[i * 3 + 1] + t * dy - y) ** 2;
+    if (d < best) [best, k, bt] = [d, i, t];
+  }
+  const z = p[k * 3 + 2] + bt * (p[k * 3 + 5] - p[k * 3 + 2]);
+  const toB: number[] = [x, y, z], toA: number[] = [x, y, z];
+  for (let i = k + 1; i < n; i++) toB.push(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]);
+  for (let i = k; i >= 0; i--) toA.push(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]);
+  return [toB, toA];
+}
+
+/**
  * Where a platform lies on its track. `ways`: the track leaving the station node, one polyline
  * per edge end there (x, y, z triples starting at the node); `first`: the one the platform follows
  * (the edge with the most lines, map/network.ts). The platform carries on through the node along

@@ -4,7 +4,7 @@
 // curve, and a dead end's platform lies along its track from the node as drawn.
 
 import type { TrackApi } from "../wasm/track/sim";
-import { PLATFORM_POINTS, platformPoints, platformShape } from "../map/stationGeometry";
+import { PLATFORM_POINTS, platformPoints, platformShape, waysThrough } from "../map/stationGeometry";
 
 /** what `setLines` reads of a line row */
 type Line = { id: number; ok: boolean; path: number[]; planPath?: number[] };
@@ -146,7 +146,8 @@ export class PlatformLines {
 
   /** Station `node`'s platform line, x, y offsets from (x, y); `k` world units per ground metre there.
    * The same array while nothing it depends on changed; undefined for a node with no track. */
-  of(a: TrackApi, node: number, x: number, y: number, platform: number, k: number): Float32Array | undefined {
+  of(a: TrackApi, node: number, x: number, y: number, platform: number, k: number, anchor?: number): Float32Array | undefined {
+    if (anchor !== undefined) return PlatformLines.anchored(a, anchor, x, y, platform, k);
     const ids = this.at.get(node);
     if (!ids?.length || platform <= 0) return undefined;
     const ways = ids.map((id) => this.way(a, node, id));
@@ -160,8 +161,9 @@ export class PlatformLines {
 
   /** T-4214: `of` for the model as an edit just left it, before the next state's rows are synced: the edges `changed`
    * since (their ends now, null when gone) in place of those kept. Nothing is kept from it (the edit's patch, clockPatch.ts). */
-  peekOf(a: TrackApi, node: number, x: number, y: number, platform: number, k: number, changed: ReadonlyMap<number, readonly [number, number] | null>): Float32Array | undefined {
+  peekOf(a: TrackApi, node: number, x: number, y: number, platform: number, k: number, changed: ReadonlyMap<number, readonly [number, number] | null>, anchor?: number): Float32Array | undefined {
     if (platform <= 0) return undefined;
+    if (anchor !== undefined) return PlatformLines.anchored(a, anchor, x, y, platform, k);
     const ids = (this.at.get(node) ?? []).filter((id) => !changed.has(id));
     for (const [id, ends] of changed) if (ends && (ends[0] === node || ends[1] === node)) ids.push(id);
     if (!ids.length) return undefined;
@@ -174,6 +176,12 @@ export class PlatformLines {
       return ends[0] === node ? f : r;
     });
     return PlatformLines.lineOf(ways, x, y, platform, k);
+  }
+
+  /** T-4037: the platform line of a station inside piece `piece` (no track end at it), along the piece through the station */
+  private static anchored(a: TrackApi, piece: number, x: number, y: number, platform: number, k: number): Float32Array | undefined {
+    const ways = waysThrough(a.edge_render(piece), x, y);
+    return ways[0].length < 6 ? undefined : PlatformLines.lineOf(ways.map((w) => Float64Array.from(w)), x, y, platform, k);
   }
 
   /** the platform line along `ways` (the first is the platform's track), as offsets from (x, y) */

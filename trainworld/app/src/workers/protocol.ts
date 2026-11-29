@@ -704,6 +704,8 @@ export interface ClockNode {
   oneHeading?: number;
   /** one platform track (a one way station, or a stop on single track with no passing loop): pays `upkeepOnePlatform` of the station upkeep */
   onePlatform?: true;
+  /** T-4037: a station inside a piece of track (no track end at it): the piece, which its platform is drawn along */
+  anchor?: number;
   /** T-3922: the upkeep a game day of its upgrades, its share of its passages and building, US$; only where some */
   upgradeUpkeep?: number;
   /** the name it shows (T-3759, `StateRows.foldNames`): its own while unbound, else its complex's */

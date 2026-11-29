@@ -23,7 +23,7 @@ import { BAND_M_RANGE, BAND_RANGE, BAND_STRIDE, bandKnots, bandWork, KNOT, lineB
 export { bandWork };
 import { BOX_TOUCH_M, DEMAND_MERGE_M, offsetsReach, polylineGap } from "../game/complexes";
 import { acrossAt, endClear, patchSplits, singleSplitEnds, splitsWhole, splitValue, TURNBACK_M, type SplitEnd, type SplitState } from "./terminalBays";
-import { bridgeEnds, PASS_LEAD_M, passBow, PLATFORM_HALF_M, PLATFORM_POINTS, platformPoints, platformShape, reversed, ST_BUFFER, ST_BUILDING, ST_PARK, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_PASSING, ST_SINGLE, ST_ROOM, ST_TERMINAL, ST_TRAM, type PlatformShape } from "./stationGeometry";
+import { bridgeEnds, PASS_LEAD_M, passBow, PLATFORM_HALF_M, PLATFORM_POINTS, platformPoints, platformShape, reversed, waysThrough, ST_BUFFER, ST_BUILDING, ST_PARK, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_PASSING, ST_SINGLE, ST_ROOM, ST_TERMINAL, ST_TRAM, type PlatformShape } from "./stationGeometry";
 import { planStrokes, strokesOfPieces, type StrokeKind, type StrokeMode, type StrokePiece } from "./strokePost";
 import { oneWayTrackChevrons, oneWayTrackRuns, trainChevrons, type OneWayEdge } from "./oneWayMarks";
 import { stationOutside } from "./stationSide";
@@ -2272,7 +2272,7 @@ function passValues(mine: readonly number[], count: number, step: number): Float
 export interface NetCache {
   edges: Map<number, EdgeEntry>;
   lines: Map<number, LineEntry>;
-  stations: Map<number, { platform: number; lat: number; first: number; ways: number[]; ax: number; ay: number; shape: [number, number, number, number]; line: ArrayLike<number> }>;
+  stations: Map<number, { platform: number; lat: number; first: number; ways: number[]; at?: [number, number]; ax: number; ay: number; shape: [number, number, number, number]; line: ArrayLike<number> }>;
   speeds: Map<number, LineSpeeds>;
   /** T-4153: per piece of track, the fastest train over each of its segments (`EdgeEntry.train`) where any runs */
   trains: Map<number, Float32Array>;
@@ -3643,6 +3643,8 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
       for (const n of kept0.splits.stations) if (!splits.stations.has(n)) d.add(n);
     }
     const rowMoved = (e: number) => rowsNew.has(e) || gone.has(e);
+    // (a station inside a piece is drawn along it)
+    for (const n of st) if (n.anchor !== undefined && (fresh.has(n.anchor) || rowMoved(n.anchor))) d.add(n.id);
     const atMoved = (n: number) => waysNew!.has(n) || (side !== prevSide && side.touched!.has(n));
     for (const [id, k] of cache.outside) if (!d.has(id) && (k.edges.some(rowMoved) || k.nodes.some(atMoved))) d.add(id);
   }
@@ -3651,26 +3653,30 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   const outsideSeen: NetCache["outside"] = stDirty ? new Map(cache.outside) : new Map();
   const oneStation = (n: NodeRow, i: number): boolean => {
     const p = nodeLocal.get(n.id) ?? toLocal(n.lng, n.lat);
-    const ids = waysAt.get(n.id) ?? [];
+    // T-4037: a station inside a piece has no track end at it; its one way is the piece it stands in
+    const piece = n.anchor !== undefined && edgeEnds.has(n.anchor) ? n.anchor : undefined;
+    const ids = piece !== undefined ? [piece] : waysAt.get(n.id) ?? [];
     // (the platform's edge is the first of its ways)
     const first = 0;
     const prevC = cache.stations.get(n.id);
     let c = prevC;
-    if (!c || n.brtStation || c.platform !== n.platform || c.lat !== n.lat || c.first !== first || (c.ways !== ids && !sameArray(c.ways, ids)) || !ids.every(keptEdge)) {
+    if (!c || n.brtStation || c.platform !== n.platform || c.lat !== n.lat || c.first !== first || (c.ways !== ids && !sameArray(c.ways, ids)) || !ids.every(keptEdge) || (piece !== undefined && (c.at?.[0] !== p[0] || c.at[1] !== p[1]))) {
       netWork.stations++;
       // the platform along its track, curved as it is (T-189); local units are metres / cos(lat)
       const perM = 1 / Math.cos(n.lat * Math.PI / 180);
-      const sh: PlatformShape = ids.length
+      const sh: PlatformShape = piece !== undefined
+        ? platformShape(waysThrough(edgePts.get(piece) ?? [], p[0], p[1]), first, n.platform / 2 * perM)
+        : ids.length
         ? platformShape(ids.map((id) => way(n.id, id)), first, n.platform / 2 * perM)
         // T-3378: a BRT station along its road (`heading` counter-clockwise from east; local y runs south)
         : { mx: 0, my: 0, ax: Math.cos(n.brtStation ? n.heading : 0) * n.platform / 2 * perM, ay: -Math.sin(n.brtStation ? n.heading : 0) * n.platform / 2 * perM, phi: 0 };
-      c = { platform: n.platform, lat: n.lat, first, ways: ids, ax: sh.ax, ay: sh.ay, shape: [sh.mx, sh.my, sh.phi, PLATFORM_HALF_M * perM], line: platformPoints(sh) };
+      c = { platform: n.platform, lat: n.lat, first, ways: ids, ...(piece !== undefined ? { at: [p[0], p[1]] as [number, number] } : {}), ax: sh.ax, ay: sh.ay, shape: [sh.mx, sh.my, sh.phi, PLATFORM_HALF_M * perM], line: platformPoints(sh) };
     }
     // T-3332: a one-track station on double track: the half of the box on its track's side
     const oneSide = n.one === 1 && n.oneHeading !== undefined ? oneSideAlong(n.oneHeading, s.rightHand === false, c.ax, c.ay) : 0;
     // T-3540: a station on single track with no passing loop has one platform, on its outside; one whose track
     // splits round a loop keeps a platform each side, each way's trains stopping on their own track (T-3564)
-    const pe = edgeEnds.get(platformEdge.get(n.id) ?? -1);
+    const pe = edgeEnds.get(piece ?? platformEdge.get(n.id) ?? -1);
     const split = splits.stations.has(n.id);
     const single = !oneSide && !split && !!pe && ids.every((id) => edgeEnds.get(id)?.tracks === 1 && !edgeEnds.get(id)?.crossover);
     // (T-4153: kept while the edges, the stations' ways and its own piece are)
@@ -3683,13 +3689,16 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
       } else {
         // (T-4153: with the edges and nodes its way out read, so an edit that changes one marks it)
         const edgesRead: number[] = [], nodesRead: number[] = [];
-        const at = (m: number) => {
+        const at = (m: number, own?: ClockEdge[]) => {
           nodesRead.push(m);
-          const v = edgesOf(m);
+          const v = own ?? edgesOf(m);
           for (const e of v) edgesRead.push(e.id);
           return v;
         };
-        out = stationOutside(n.id, pe, at, way, c.ax, c.ay, s.rightHand === false);
+        // (an anchor's one way out goes towards the piece's a end, as if the piece ended at it)
+        const atHere = piece === undefined ? at : (m: number) => (m === n.id ? at(m, [pe!]) : at(m));
+        const wayHere = piece === undefined ? way : (m: number, id: number) => (m === n.id ? waysThrough(edgePts.get(piece) ?? [], p[0], p[1])[1] : way(m, id));
+        out = stationOutside(n.id, pe, atHere, wayHere, c.ax, c.ay, s.rightHand === false);
         outsideSeen.set(n.id, { side, ways: waysAt, c, rh: s.rightHand, v: out, edges: edgesRead, nodes: nodesRead });
       }
     } else if (stDirty) outsideSeen.delete(n.id);
@@ -3699,7 +3708,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     stationAxis[i * 2 + 1] = c.ay;
     stationShape.set(c.shape, i * 4);
     stationLine.set(c.line, i * 2 * PLATFORM_POINTS);
-    stations.set([p[0], p[1], ((served.get(n.id) ?? 0) > 1 ? 1 : 0) | (n.stationBuilt ? 0 : 2) | (lined.has(n.id) ? 4 : 0) | (n.stationOff ? 8 : 0) | ((pe?.tracks === 2 && !oneSide) || split ? 16 : 0) | (sideOf ? ST_ONE | (sideOf < 0 ? ST_ONE_NEG : 0) : 0) | (single ? ST_SINGLE | ST_ONE_MID : 0) | (n.kind || n.brtStation ? ST_TRAM : 0) | (hasUpgrade(n.upgrades, UPGRADE.waitingRoom) ? ST_ROOM : 0) | (hasUpgrade(n.upgrades, UPGRADE.parkRide) ? ST_PARK : 0) | (hasUpgrade(n.upgrades, UPGRADE.terminal) ? ST_TERMINAL | (ids.length === 1 ? ST_BUFFER : 0) : 0) | (passingAt.has(n.id) ? ST_PASSING : 0)], i * 3);
+    stations.set([p[0], p[1], ((served.get(n.id) ?? 0) > 1 ? 1 : 0) | (n.stationBuilt ? 0 : 2) | (lined.has(n.id) ? 4 : 0) | (n.stationOff ? 8 : 0) | ((pe?.tracks === 2 && !oneSide) || split ? 16 : 0) | (sideOf ? ST_ONE | (sideOf < 0 ? ST_ONE_NEG : 0) : 0) | (single ? ST_SINGLE | ST_ONE_MID : 0) | (n.kind || n.brtStation ? ST_TRAM : 0) | (hasUpgrade(n.upgrades, UPGRADE.waitingRoom) ? ST_ROOM : 0) | (hasUpgrade(n.upgrades, UPGRADE.parkRide) ? ST_PARK : 0) | (hasUpgrade(n.upgrades, UPGRADE.terminal) ? ST_TERMINAL | (ids.length === 1 && piece === undefined ? ST_BUFFER : 0) : 0) | (passingAt.has(n.id) ? ST_PASSING : 0)], i * 3);
     return c !== prevC;
   };
   let stPatch: NetPatch["stations"];
