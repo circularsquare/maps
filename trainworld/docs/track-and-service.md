@@ -1401,7 +1401,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   back fewer times over both runs; on a tie the way it had, or for one just set, the way the line goes there in its
   stop list. Every stop edit weighs it again (a side kept leaves the edit's own route), so a stop set before the
   station on the other leg is added turns to the other way once that station is a stop. Unlike a one-way station its place in the stop list comes from the
-  clicks, as any other stop's. A stop at an end, or of a loop, is served as any stop while it is one. Shift-clicked
+  clicks, as any other stop's, except that a new one is put in with each side tried (`one_way_insert`, T-4678): the slot and side whose
+  route, both runs, turns back fewest times, then costs least. So a stop on each leg of a split single goes in side by
+  side, one run serving each, not at the line's start with the line running out and back over the same track. A stop at an end, or of a loop, is served as any stop while it is one. Shift-clicked
   again, it is served both ways. Taken out, it loses the setting. Saved in `LOS1`. The case: legs that split and
   join again with one leg two-way (a bypass joined to the far track, notes/T-3672.md), where a line listing both
   side platforms otherwise stops at the two-way one both ways and zigzags.

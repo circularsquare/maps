@@ -2,6 +2,14 @@
   "release": "next-track",
   "items": [
     {
+      "text": "fixed shift-clicking a second station on a split single track putting the stop at the line's start",
+      "area": "track",
+      "fix": true,
+      "task": "T-4678",
+      "by": "oneway4678",
+      "at": "2026-11-29"
+    },
+    {
       "text": "fixed lines drawn on both tracks of a double they run only one way",
       "area": "track",
       "fix": true,

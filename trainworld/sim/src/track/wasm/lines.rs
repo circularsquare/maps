@@ -453,7 +453,7 @@ impl TrackApi {
                 d.ones.push((station, 2));
             }
         } else {
-            let Some((stops, _)) = best_insert(net, id, station, &mut HopMemo::new()) else {
+            let Some((stops, side)) = one_way_insert(net, id, station) else {
                 if self.train_kept_off(&d.stops, station) {
                     return self.refuse(Issue::TramTrack { line: id });
                 }
@@ -461,10 +461,10 @@ impl TrackApi {
                 self.money_short = None;
                 return 2;
             };
+            d.ones.retain(|x| x.0 != station);
+            d.ones.push((station, side));
             let Some((stops, path)) = edited_stops(net, &stops, d.hand, &d.ones) else { return self.refuse(Issue::LinePath { line: id }) };
             (d.stops, d.path) = (stops, path);
-            d.ones.retain(|x| x.0 != station);
-            d.ones.push((station, 2));
         }
         // the way it is served comes from the route with it a plain stop; then the route with it one way
         let Some((stops, path)) = edited_stops(net, &d.stops, d.hand, &d.ones) else { return self.refuse(Issue::LinePath { line: id }) };
@@ -1355,6 +1355,26 @@ pub(super) fn edited_stops(net: &Network, stops: &[u32], hand: bool, ones: &[(u3
     let kept = distinct_stops(&kept);
     let path = net.route(&kept, &[])?;
     Some((kept, path))
+}
+
+/// T-4678: where a station shift-clicked onto line `id` goes in as a one-way stop, and the side it is served by: of its
+/// two sides, the one whose route (both runs) turns back fewer times, then costs less. So a second stop on the other leg
+/// of a split goes in beside the first, served by the other run, never at the line's start with the line running out
+/// and back over the same track. None where neither side has a route.
+fn one_way_insert(net: &Network, id: u32, station: u32) -> Option<(Vec<u32>, u8)> {
+    let mut best: Option<(usize, f64, Vec<u32>, u8)> = None;
+    for side in [0u8, 1] {
+        let mut ones = net.line_ones(id).to_vec();
+        ones.push((station, side));
+        let Some((stops, path)) = best_insert_with(net, id, station, &mut HopMemo::new(), &ones) else { continue };
+        let Some((_, back)) = net.back_run_of(&stops, &path, &ones) else { continue };
+        let turns = net.path_reversals(&path).len() + net.path_reversals(&back).len();
+        let cost = order_cost(net, &path);
+        if best.as_ref().map_or(true, |b| turns < b.0 || (turns == b.0 && cost < b.1 - 0.001)) {
+            best = Some((turns, cost, stops, side));
+        }
+    }
+    best.map(|b| (b.2, b.3))
 }
 
 /// T-3711: each one-way stop of `d` the player set (a shift-click) is served the way that makes

@@ -1568,16 +1568,22 @@ fn order_cost(net: &Network, path: &[PathEntry]) -> f64 {
 /// The line's stops with `station` inserted where its path costs least (`order_cost`), and that
 /// path (`TrackApi::insert_stop`). None if the line is not there.
 fn best_insert(net: &Network, line: u32, station: u32, memo: &mut HopMemo) -> Option<(Vec<u32>, Vec<PathEntry>)> {
+    best_insert_with(net, line, station, memo, net.line_ones(line))
+}
+
+/// `best_insert` with `ones` as the line's one-way stops the player set: a new stop's own, T-4678, is in them when it
+/// goes in as a one-way stop, so the slots are priced with it.
+fn best_insert_with(net: &Network, line: u32, station: u32, memo: &mut HopMemo, ones: &[(u32, u8)]) -> Option<(Vec<u32>, Vec<PathEntry>)> {
     if !net.line_ok(line) {
         return None;
     }
     // T-3565: a line with one-way stations served once orders them by the track
     if !net.line_hand[line as usize] {
-        if let Some(r) = legs::insert(net, net.line_stops(line), station, memo, net.line_ones(line)) {
+        if let Some(r) = legs::insert(net, net.line_stops(line), station, memo, ones) {
             return Some(r);
         }
     }
-    let (stops, path) = best_slot(net, net.line_stops(line), station, memo, net.line_ones(line))?;
+    let (stops, path) = best_slot(net, net.line_stops(line), station, memo, ones)?;
     Some((every_pass(net, &stops, &path), path))
 }
 
