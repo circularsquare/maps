@@ -307,7 +307,8 @@ Done when: `world_run.py status` shows the country's gated rows shipped.
 - `world_run.py status`: the country's rows shipped, dead space, or parked with a task each.
 - `<tc>\stale.py`: 0 market packs name a freed place.
 - `checks\zone_origins.py`: none of the country's rows over 25 km (a grouped zone's origin is measured from its
-  first unit, not its group: over 25 km there is fine when the origin is a town of the district it is named after).
+  first unit, not its group: over 25 km there is fine when the origin is a town of the district it is named after),
+  and no "centre outside its outline" line for the country's zones (a jump there lands in another zone, or none).
 - Load check on the biggest metro and one rural zone: `ROWS=<kit>\rows.json node <tw>\checks\city-browser.mjs`
   (rows from `world_run/<batch>/gate/<id>.row.json`) on your Vite: PASS, and the `-line.png` opened: the
   line runs through the town.
