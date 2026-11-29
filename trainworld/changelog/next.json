@@ -3,6 +3,66 @@
   "line": "",
   "items": [
     {
+      "id": "c099",
+      "text": "fixed the trip explorer counting half the long trips between places over 250 km apart",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4720",
+      "by": "long4720",
+      "at": "2026-11-29T17:14:41Z",
+      "rev": 1,
+      "area": "demand",
+      "fix": true
+    },
+    {
+      "id": "c098",
+      "text": "fixed Arabic and Hebrew stop names scrambling the times beside them",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4726",
+      "by": "arab4726",
+      "at": "2026-11-29T16:57:11Z",
+      "rev": 1,
+      "area": "bug",
+      "fix": true
+    },
+    {
+      "id": "c097",
+      "text": "fixed North Korean place names showing as Chinese pinyin or Korean script",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4723",
+      "by": "name4723",
+      "at": "2026-11-29T16:45:44Z",
+      "rev": 1,
+      "area": "other",
+      "fix": true
+    },
+    {
+      "id": "c096",
+      "text": "added a setting to show the left panels side by side",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4712",
+      "by": "side4712",
+      "at": "2026-11-29T15:54:55Z",
+      "rev": 1,
+      "area": "other",
+      "fix": false
+    },
+    {
+      "id": "c095",
+      "text": "fixed big saves being refused for memory over zones their track only passes through",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4744",
+      "by": "mem4744",
+      "at": "2026-11-29T15:54:10Z",
+      "rev": 1,
+      "area": "performance",
+      "fix": true
+    },
+    {
       "id": "c094",
       "text": "the trip explorer shows the drive's road km, including the way around bays and lakes",
       "edited": null,

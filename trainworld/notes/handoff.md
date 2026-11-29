@@ -16,6 +16,7 @@ Her messenger: maps-a2 (remote control, no Code Mode). Answer its "From Anita:" 
 6. Edit speed paused under 50 ms (DECISIONS); T-3550 rest and T-4151 calc pass are open.
 
 ## Her words
+- 11-29 ~17:25 UTC: heading out within 20 min, reachable through her messenger (maps-a2); work continues: merge, 8800 rebuild, the T-4026 + share-cap server deploy (her yes), then post-merge tasks.
 - 11-29 17:10 UTC: retire the long-lived track branch and keep branches short; heavy checks move before publish; Gemini's tooling points 3-7 yes (T-4760, DECISIONS).
 - 11-29 17:04 UTC: server deploy yes (T-4026 save check, "now or right after the merge lands"): do it right after the merge, with e6151ca's share cap. T-4758 (same-way platforms) must be in before the 0.5 publish.
 - 11-29 ~17:00 UTC: merge tw/track into master NOW, gates waived ("why can we not just merge? ... these new features could just go in after"); T-4749, T-4757, T-4711 etc. go in after on master. Merge first, features after, from now on.

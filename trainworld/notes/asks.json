@@ -1,1 +1,9 @@
-[]
+[
+  {
+    "id": "a-2026-11-29-33",
+    "title": "T-4749 platform buttons",
+    "text": "Built look B (side buttons) of three; sheet: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\review\\t4749-platform-buttons-sheet.png. New strings: toggle 'Pick platforms'; button hovers 'Click to add a stop at this platform' / 'Click to remove the stop at this platform'. I'd drop 'Click to' (your hover rules): 'Add a stop at this platform' / 'Remove the stop at this platform'. Lands on master right after the merge.",
+    "since": "2026-11-29",
+    "by": "maps-fc"
+  }
+]
