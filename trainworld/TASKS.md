@@ -517,7 +517,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: A short design (wording, sign, how a ride's stops are counted, other games) for you, then built in the advanced fares panel.
   - Other: notes/T-3739.md (section 2); research/fares-zones-2026-11-18.md
 - T-3738 [P2] {L:community} Deploy the share link path
-  - Context: Share links are now anita.garden/trainsworld/s/<id>, the Worker's route narrowed to it, the game still opens ?share= links; tried locally. Waits on the Worker deploy, route clean-up and game publish (notes/T-3738.md), then a Discord paste.
+  - Context: Worker deployed 11-29 on /trainsworld/s/* only and the old routes deleted; the game page no longer runs the Worker. Left: the next game publish, after which Copy link gives /s/ links.
   - Goal: A pasted share link shows its picture in Discord, and the game page no longer runs the Worker.
   - Other: notes/T-3738.md
 - T-3729 [P2] {L:steam} {after:her screenshots in artifacts/trainworld/steam/screenshots} Steam store page
@@ -549,7 +549,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: From T-4038: a single joined to a double whose tracks run ways of their own still takes its way from the running side (`join_away`, `join_for`), not from the joined track. Only meets a flip whose segment ends at a junction with a joined single. Reach: few players until they flip tracks.
   - Goal: The single reads the joined track's real way, with `way_lines` checking lines in the same edit.
   - Other: notes/T-4038.md
-- T-4517 [P2] {L:track-rework} {after:T-4043} Platform ids apart from node ids
+- T-4517 [P2] {L:track-rework} {after:T-4043} Platform ids apart from node ids (taking, 2026-11-28, agent plat4517)
   - Context: From T-4035: a station holds at most two platforms, each on one track (ids 2s and 2s+1 from its node), so an island serving two tracks or a station on 4 tracks can't be placed. T-4043 keeps platform ids tied to the node, so it doesn't cover this.
   - Goal: A station of two islands on 4 tracks saved, loaded and undone with every platform kept.
   - Other: About 1.5-3 h, before T-3963. notes/T-3444-design/10-build-plan.md
@@ -564,7 +564,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Your decision 2: Side platforms, Island (zero width for now) and Single platform, placed as anchors; the pointer picks the tracks (on more tracks, side platforms take the track under it and its neighbour nearer the pointer); a platform placed overlapping a station joins it; the ghost shows the covered tracks and their ways. 4 tracks needs T-4517.
   - Goal: All three templates on single, double and 4 tracks; strings listed.
   - Other: Side by side with T-3967. Files: stationTool.ts, stationSnap.ts, ToolBar.tsx. 3-4 h. stage 4d
-- T-3964 [P2] {L:track-rework} {after:T-4043} Join to station and Make a separate station
+- T-3964 [P2] {L:track-rework} {after:T-4043} Join to station and Make a separate station (taking, 2026-11-28, agent join3964)
   - Context: Stage 4e's platform picture landed on tw/track 11-22. Both buttons need a station's membership apart from its node (T-4043). Joining a pair you separated (T-4048) clears the separation. Also found: the sim accepted an eastbound-only station beside a westbound-only twin, which the docs forbid.
   - Goal: Both buttons on the platform picture, joining by the name within 300 m as the design says.
   - Other: About 1.5-2 h. StationInspector.tsx, PlatformPicture.tsx. notes/T-3964.md
