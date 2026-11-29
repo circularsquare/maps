@@ -1549,8 +1549,8 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   disembarking only (T-4013) has that named after the picker, muted with its icon ("Boarding only"); its departures
   stay, since trains still leave it. Where other lines run the same stretch from the station (the track side's shared
   stretches, `span::gaps`, in the period the line is in now), a muted line under the picker gives the average wait for
-  any of them ("Average wait with the 5: 3.1 min", its hover the wait if their trains were evenly spaced, left out
-  when the two read the same); a direction that differs gets its own line ("Average wait to Gum with the 5"). Nothing
+  any of them (their bullets, each with a hover naming the line: "Average wait with 5: 3.1 min", the line's hover the wait if their trains were evenly spaced, left out
+  when the two read the same); a direction that differs gets its own line ("Average wait to Gum with 5"). Nothing
   shows while the real-gap waits are off (`station_wait`; T-4515).
 - **Timetable** (T-3469), as a printed one: one direction at a time ("to Gum" / "to Ash", the way the chart reads
   top to bottom first), with the other lines toggle right after that switch, as tall as it (T-3819); stations down

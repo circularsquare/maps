@@ -2033,7 +2033,7 @@
   "schedulePanel.keepPeriods": "Button answering no to the question before a schedule goes to fewer periods. n: 4 or 5.",
   "schedulePanel.simple": "The schedule panel's mode option: three rows of trains (high, medium and low demand), the same every day. More modes come later.",
   "schedulePanel.station": "Screen-reader label of the station picker on the schedule panel's departures board.",
-  "schedulePanel.wait": "Line under the station picker on the schedule panel's departures board, where other lines run the same stretch from this station: how long a rider waits on average for the first train of any of them. lines: the other lines' names as a list, \"5 and 7\" or \"Red Line\"; wait: \"3.1 min\".",
+  "schedulePanel.wait": "Line under the station picker on the schedule panel's departures board, where other lines run the same stretch from this station: how long a rider waits on average for the first train of any of them. lines: the other lines' bullets, side by side, each with a hover naming the line; wait: \"3.1 min\".",
   "schedulePanel.waitDir": "As schedulePanel.wait, when the two directions differ, so it says which way. direction: where those trains go, \"to Gum\" or \"via Birch\", lowercase (schedulePanel.to, schedulePanel.via); lines and wait as there.",
   "schedulePanel.waitEven": "Hover on the average wait line of the departures board: what that wait would be if the same trains ran evenly spaced. wait: \"2.5 min\".",
   "schedulePanel.to": "Heading of one direction's column on the departures board: where its trains go. station: the line's end station, \"Gum\". Lowercase.",
