@@ -35,7 +35,7 @@ market packs downloaded together in one `open` once none is still downloading, a
 the market packs waiting for it together, one composition for them all (T-889), and city packs one
 at a time (T-1533, "The zone in view first" below). **Packs close when
 nobody needs them** (T-301): a zone that is
-neither viewed, beside the view, reached by a station nor part of the load in hand closes in every
+neither viewed, beside the view nor reached by a station (nor a market's) closes in every
 worker (bare or not) once it has been so for 60 s, or at once when more than two such zones are
 open (the least recently needed first); a zone's market pack closes 60 s after the zone is in none
 of those sets and no station is in its reach. A closed zone carries no rider on any line, so the shown

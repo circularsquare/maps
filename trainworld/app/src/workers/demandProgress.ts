@@ -268,6 +268,13 @@ export class DemandProgress {
       this.h.job = { ...this.h.newJob(atStartup), version: heldSolve && !missing.length ? s!.version : undefined };
     }
     const job = this.h.job;
+    // T-4362: a load holds what is wanted now. A zone the view has left (or a station no longer reaches) drops out of it, and
+    // closes on its own timer as any other, instead of staying open until the load ends; with the reach unknown, nothing drops
+    if (known) {
+      const markets = new Set(this.h.marketWanted.map(marketItem));
+      const wanted = (item: string) => (isMarket(item) ? markets.has(item) : known.has(item as CityId));
+      if (!job.items.every(wanted)) { job.items = job.items.filter(wanted); job.cities = job.cities.filter(wanted); }
+    }
     for (const id of missing) if (!job.items.includes(id)) { job.items.push(id); job.cities.push(id); }
     for (const item of marketsMissing) if (!job.items.includes(item)) job.items.push(item);
     if (atStartup && need.has(viewed) && !job.cities.includes(viewed)) job.cities.unshift(viewed);

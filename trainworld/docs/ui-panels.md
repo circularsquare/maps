@@ -1794,7 +1794,7 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   ("Loading Boston, 37%. Loading city data"); in a narrow bar the thin bar goes first, then the
   text ends in an ellipsis. It ends once the cities' packs are open, except a city with no figures on the map yet,
   which waits for the solve that gives it some; a city with figures (from a look at it: zones open bare first) is
-  then in the calculation the status shows as calculating trips [T-4359]. A zone's own bar says "Loading city data"
+  then in the calculation the status shows as calculating trips [T-4359]. The load holds only the cities wanted now: one the view has left drops out of it and closes on its own timer [T-4362]. A zone's own bar says "Loading city data"
   only until its packs are open, then "Calculating trips".
 - **Terrain on its way** [T-2613, notes/T-2613.md]: after a city's "Loading data" and before every
   case below, the status says "Downloading terrain…" with the spinner once a terrain download has

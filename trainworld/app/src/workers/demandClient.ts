@@ -1357,13 +1357,12 @@ class DemandClient {
 
   // --- Closing what is no longer needed (T-301) ---------------------------------------------------
 
-  /** What must stay open: the zones viewed, beside the view, reached or in the load in hand, and the
+  /** What must stay open: the zones viewed, beside the view or reached (the load in hand holds only these), and the
    * markets `marketZones` wants. Null while the reach is not known. */
   private keepSet(): Set<string> | null {
     const reached = this.knownReach();
     if (!reached) return null;
     const keep = new Set<string>([...this.viewedSet(), ...nearbyZones.peek(), ...reached]);
-    if (this.job) for (const id of this.job.items) keep.add(id);
     for (const id of this.marketZones(this.latest())) keep.add(marketItem(id));
     // T-4202: while a save loaded in a running game has its network on the way, the reach above is the last game's: the
     // packs opening ahead for the save (`stationsAhead`) stay, or each worker opens them twice
