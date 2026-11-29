@@ -1,7 +1,7 @@
 //! T-4544 (T-4511 stage 2): single trains moved off their pattern. A line's moves are a list beside its
 //! pattern (`Lattice` stays a pure, `Copy` pattern); whatever reads the timetable applies them to the
 //! departures the pattern lays out, so the board, the table, the drawn trains, `retime` and the boarding account
-//! agree. The 90 s gap and auto-space (later stages) write to the same list under their own kinds.
+//! agree. The 90 s gap and auto-space write to the same list under their own kinds.
 
 use std::sync::Arc;
 
@@ -47,6 +47,18 @@ pub struct Train {
 pub struct Pair {
     pub timed: Train,
     pub other: Train,
+}
+
+impl MoveKind {
+    /// Made by the game (`Gap`, `Auto`): worked out again on every edit from the player's moves alone, never saved.
+    pub fn derived(self) -> bool {
+        matches!(self, MoveKind::Gap | MoveKind::Auto)
+    }
+}
+
+/// The player's moves among `moves` (`Own` and `With`): what the game's own passes start from.
+pub fn player(moves: &[Move]) -> Vec<Move> {
+    moves.iter().copied().filter(|m| !m.kind.derived()).collect()
 }
 
 /// A line's moves, sorted by `at`, shared by the service and the eras that ran them.

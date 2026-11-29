@@ -96,10 +96,10 @@ impl TrackWorld {
         let trips = self.svc.line_trips(net, l, dep - dur - hcap - 120.0, dep + 2.0 * hcap + MAX_MOVE_S + 120.0);
         let Some(me) = trips.iter().find(|t| t.run == run && (t.dep - dep).abs() < 0.5) else { return Err(none(Why::NoTrain)) };
         let base = me.draw - me.moved as f64;
-        // the game's own gap moves are not the player's: a step starts from the player's
-        let cur = match self.svc.moves_of(l).iter().any(|m| m.kind == MoveKind::Gap).then(|| self.svc.lattice(net, l)).flatten() {
+        // the game's own moves (the gap's, auto-space's) are not the player's: a step starts from the player's
+        let cur = match self.svc.moves_of(l).iter().any(|m| m.kind.derived()).then(|| self.svc.lattice(net, l)).flatten() {
             Some(lat) => {
-                let ng: Vec<Move> = self.svc.moves_of(l).iter().copied().filter(|m| m.kind != MoveKind::Gap).collect();
+                let ng = moves::player(&self.svc.moves_of(l));
                 moves::secs(&ng, run as usize, me.dep, me.hw, lat.shift + lat.lead, lat.row_at(me.dep))
             }
             None => me.moved as f64,
@@ -315,7 +315,7 @@ impl TrackWorld {
             }
             for _ in 0..3 {
                 let eff: Vec<Move> = st.iter().map(|m| Move { secs: self.clamped(l as u32, m), ..*m }).collect();
-                if *moves::sorted(eff.clone()) == *self.svc.moves_of(l).iter().copied().filter(|m| m.kind != MoveKind::Gap).collect::<Vec<Move>>() {
+                if *moves::sorted(eff.clone()) == *moves::player(&self.svc.moves_of(l)) {
                     break;
                 }
                 self.svc.set_eff(l, eff);

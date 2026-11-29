@@ -2624,7 +2624,7 @@
   "trainInspector.unfollow": "Stop following",
   "trainMove.arrives": "Its train gets to {station} at {time}",
   "trainMove.autoSpace": "Space trains evenly with other lines",
-  "trainMove.autoSpaceTip": "Moves this line's trains so waits are even at stops shared with other lines. Trains you moved stay put.",
+  "trainMove.autoSpaceTip": "Moves this line's trains to minimize longest passenger wait time. Manually adjusted trains don't move",
   "trainMove.circle": "Trains on a circle never stand at an end, so one can't move alone",
   "trainMove.close": "Too close to the {time}",
   "trainMove.far": "30 min at most",

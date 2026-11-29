@@ -22,6 +22,14 @@ fn gap_pass_timing_on_a_real_save() {
     a.set_unlimited(true);
     a.set_real_gaps(true);
     let w = &mut a.w;
+    // TW_GAP_AUTO=1: auto-space on for every line (T-4554)
+    if std::env::var("TW_GAP_AUTO").is_ok() {
+        for l in 0..w.net.line_count() {
+            if w.net.line_ok(l as u32) {
+                w.net.set_autospace(l, true);
+            }
+        }
+    }
     let ms = |w: &mut TrackWorld| {
         let (h, m) = (w.gap_cache.hit, w.gap_cache.miss);
         let t = Instant::now();
@@ -43,7 +51,7 @@ fn gap_pass_timing_on_a_real_save() {
             let lat = w.svc.lattice(&w.net, l as usize).unwrap();
             let trips = w.svc.line_trips(&w.net, l as usize, day, day + 86400.0);
             let t = &trips[trips.len() / 2];
-            let mut v: Vec<crate::track::moves::Move> = w.svc.moves_of(l as usize).iter().copied().filter(|m| m.kind != MoveKind::Gap).collect();
+            let mut v: Vec<crate::track::moves::Move> = w.svc.moves_of(l as usize).iter().copied().filter(|m| !m.kind.derived()).collect();
             v.push(crate::track::moves::Move { run: t.run, at: crate::track::moves::key_of(t.dep, lat.shift + lat.lead), secs: 20.0, kind: MoveKind::Own, row: 0 });
             w.svc.set_eff(l as usize, v);
             for _ in 0..2 {
@@ -61,7 +69,7 @@ fn gap_pass_timing_on_a_real_save() {
     crate::track::gap_pass::CHECK.store(false, std::sync::atomic::Ordering::Relaxed);
     let cold = ms(w);
     let parts = crate::track::gap_pass::overhead_ms(w);
-    let moved: usize = (0..w.svc.lines.len()).map(|l| w.svc.moves_of(l).iter().filter(|m| m.kind == MoveKind::Gap).count()).sum();
+    let moved: usize = (0..w.svc.lines.len()).map(|l| w.svc.moves_of(l).iter().filter(|m| m.kind.derived()).count()).sum();
     // the pass sees its own moves in what it reads, so the components it moved are worked out once more
     let again: Vec<_> = (0..3).map(|_| ms(w)).collect();
     // each component's lines and the trains they run on a weekday
@@ -81,7 +89,7 @@ fn gap_pass_timing_on_a_real_save() {
         let lat = w.svc.lattice(&w.net, l as usize).unwrap();
         let trips = w.svc.line_trips(&w.net, l as usize, day, day + 86400.0);
         let t = &trips[trips.len() / 2];
-        let mut v: Vec<crate::track::moves::Move> = w.svc.moves_of(l as usize).iter().copied().filter(|m| m.kind != MoveKind::Gap).collect();
+        let mut v: Vec<crate::track::moves::Move> = w.svc.moves_of(l as usize).iter().copied().filter(|m| !m.kind.derived()).collect();
         v.push(crate::track::moves::Move { run: t.run, at: crate::track::moves::key_of(t.dep, lat.shift + lat.lead), secs: 20.0, kind: MoveKind::Own, row: 0 });
         w.svc.set_eff(l as usize, v);
         let after: Vec<_> = (0..3).map(|_| ms(w)).collect();
