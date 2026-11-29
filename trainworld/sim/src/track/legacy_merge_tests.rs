@@ -192,22 +192,26 @@ fn t3961_merge_keeps_rates_by_slot() {
 }
 
 /// A piece running ways of its own (T-4038) keeps its station a node: the anchor's platforms would go by the running
-/// side, not on the tracks its trains take.
+/// side, not on the tracks its trains take. Every double swaps its two ways, so the plain joints between them still
+/// carry each track on onto its own (T-4757) and the lines still run.
 #[test]
 fn t3961_own_ways_stay_a_node() {
     use super::super::super::compile::{WAY_AB, WAY_BA};
     let (mut split, _, _, m) = stopping_twins(false, false);
     let ends = split.net.node_ports[m as usize].end;
-    for q in [ends[0] >> 1, ends[1] >> 1] {
+    let doubles: Vec<u32> = (0..split.net.edge_count() as u32).filter(|&q| split.net.edge_ok(q) && split.net.edge_recs[q as usize].n() == 2).collect();
+    assert!(doubles.contains(&(ends[0] >> 1)) && doubles.contains(&(ends[1] >> 1)));
+    let rh = split.net.right_hand;
+    let ops = doubles.into_iter().map(|q| {
         let mut d = split.net.edge_data(q).unwrap();
-        let ways = d.tracks.ways(split.net.right_hand);
-        assert!(ways.len() == 2 && ways.iter().all(|&w| w == WAY_AB || w == WAY_BA));
-        let rh = split.net.right_hand;
+        let ways = d.tracks.ways(rh);
+        assert!(ways.iter().all(|&w| w == WAY_AB || w == WAY_BA));
         d.tracks.set_slot_way(0, ways[1], rh);
         d.tracks.set_slot_way(1, ways[0], rh);
         assert!(d.tracks.own_ways());
-        split.apply(Op::Edge { id: q, data: Some(d) }).unwrap();
-    }
+        Op::Edge { id: q, data: Some(d) }
+    }).collect();
+    split.apply(Op::Batch(ops)).unwrap();
     split.reload();
     assert_eq!(station_merge_within(&split.net, m, MERGE_TOL_M, &line_pins(&split.net)).map(|_| ()), Err(Unmerged::Ways));
 }

@@ -921,9 +921,11 @@ there holds connects to nothing). **Partners** follow one rule whenever tracks a
 (T-4033): a two-way track is its own, pairs still running opposite ways are kept, a pair left running one way loses
 them, and the unpaired one-way tracks pair in slot order, each with the nearest unpaired track before it running the
 other way (A B A B pairs 0-1 and 2-3, A A B B 1-2 and 0-3, A B B A 0-1 and 2-3; A B A leaves one unpaired, its
-lines' returns routed). A line's path names a track by its key (T-4033), and routing runs over track ends. Where two
-pieces of one count meet end to end and a way has more than one track, each slot carries on as the same slot (no
-crossover appears at a plain joint). A station whose platforms go by its node's axis (one on a node: the station
+lines' returns routed). A line's path names a track by its key (T-4033), and routing runs over track ends. At a
+plain joint (two pieces end to end) each track carries on only onto its own, in order across the node, whatever ways
+they run (T-4757): every slot as the same slot where the pieces have one count, and the tracks that connect across
+(not loose or linked) where the counts differ but those match, as a double meeting 4 tracks with two loose; else
+onto every track across whose way fits (single track meeting double). No track change appears there without a crossover. A station whose platforms go by its node's axis (one on a node: the station
 tool's at a track end or a joint) may have no piece there running two tracks one way; one whose platforms name their tracks (T-4035: by
 slot across the node, both pieces then the same count, or on a piece's tracks for a station off the track, an
 anchor) may, and a track with no platform there runs past it: a line stopping there from that track is refused, as

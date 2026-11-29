@@ -161,3 +161,28 @@ fn t4033_stations_on_shared_ways_wait_and_relaid_tracks_keep_their_lines() {
     a.undo();
     assert!(a.w.net.line_path(l).iter().all(|&p| a.w.net.track_of(p).is_some()) && a.w.net.check_line(l).is_ok(), "and back");
 }
+
+/// T-4757: at a plain joint each track carries on only onto its own, whatever ways they run. A double meeting the
+/// same double with both ways swapped has no move at M (each track meets one running the other way), and a double
+/// meeting 4 tracks whose outer two are loose carries each track on onto the one in line with it only.
+#[test]
+fn t4757_a_plain_joint_carries_each_track_on_onto_its_own() {
+    let (mut a, [_, x, m, y, _]) = chain();
+    let (xm, my) = (piece(&a, x, m), piece(&a, m, y));
+    let (ab, ba) = (crate::track::compile::WAY_AB, crate::track::compile::WAY_BA);
+    let slot_of = |a: &TrackApi, t: crate::track::compile::TrackId| {
+        let tr = a.w.net.track(t);
+        (tr.piece, a.w.net.edge_recs[tr.piece as usize].slot_of(tr.key).unwrap())
+    };
+    let moves = |a: &TrackApi| {
+        let nt = a.w.net.node_compiled(m);
+        let mut v: Vec<_> = nt.moves.iter().map(|&(i, j)| (slot_of(a, nt.ends[i as usize].track), slot_of(a, nt.ends[j as usize].track))).collect();
+        v.sort();
+        v
+    };
+    lay(&mut a, xm, &[ba, ab], &[]);
+    lay(&mut a, my, &[ab, ba], &[]);
+    assert_eq!(moves(&a), vec![], "swapped ways: no track change across M");
+    lay(&mut a, my, &[ba, ab, ab, ba], &[0, 3]);
+    assert_eq!(moves(&a), vec![((xm, 1), (my, 2))], "eastbound slot 1 onto slot 2 beside it, not across to slot 1");
+}

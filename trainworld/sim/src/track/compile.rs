@@ -442,32 +442,33 @@ impl Network {
         let loose = |x: &TrackEnd| self.track(x.track).loose[(p.end[x.port as usize] & 1) as usize];
         // T-4067: a linked end moves only to an end across holding its link, and an end with none never to a linked one
         let link = |x: &TrackEnd| self.track(x.track).link[(p.end[x.port as usize] & 1) as usize];
-        // 01-model "Node" 1: where two pieces of one count meet end to end, slot i carries on as slot i. `Auto`'s
-        // "every track across whose way fits" says the same while each way has one track a piece; where a way has
-        // more, it would make every such joint a crossover, so there the slots decide
-        let continues = k == 2 && p.side[0] != p.side[1] && {
-            let (e0, e1) = (p.end[0] >> 1, p.end[1] >> 1);
-            let (r0, r1) = (&self.edge_recs[e0 as usize], &self.edge_recs[e1 as usize]);
-            e0 != e1 && r0.n() == r1.n() && (r0.shares_a_way(self.right_hand) || r1.shares_a_way(self.right_hand))
-        };
-        let slot = |x: &TrackEnd| {
-            let tr = self.track(x.track);
-            self.edge_recs[tr.piece as usize].slot_of(tr.key).unwrap_or(0)
-        };
-        // slot i of one meets slot i of the other where both run on the same way through the node (one leaves by
-        // its end b, the other by its end a), else slot n - 1 - i
-        let carries_on = |x: &TrackEnd, y: &TrackEnd| {
-            let (cx, cy) = (p.end[x.port as usize], p.end[y.port as usize]);
-            let n = self.edge_recs[(cx >> 1) as usize].n();
-            slot(y) == if cx & 1 != cy & 1 { slot(x) } else { n - 1 - slot(x) }
-        };
+        // 01-model "Node" 1 (T-4757): at a plain joint (two pieces end to end) each track carries on only onto its own,
+        // the i-th across the node onto the i-th, so no track change appears there without a crossover, whatever
+        // ways the tracks run. Of one count, every track (slot i carries on as slot i); of two counts (double meeting
+        // 4 tracks), the tracks that connect across (not loose, not linked) where both pieces have as many. Else
+        // `Auto`'s "every track across whose way fits" (single track meeting double: joins and leads decide).
+        let rank: Option<Vec<usize>> = (k == 2 && p.side[0] != p.side[1] && p.end[0] >> 1 != p.end[1] >> 1).then(|| {
+            let all = self.edge_recs[(p.end[0] >> 1) as usize].n() == self.edge_recs[(p.end[1] >> 1) as usize].n();
+            let mut rank = vec![usize::MAX; nt.ends.len()];
+            let mut counts = [0usize; 2];
+            for port in 0..2u8 {
+                let mut on: Vec<usize> = (0..nt.ends.len()).filter(|&a| nt.ends[a].port == port && (all || !loose(&nt.ends[a]) && link(&nt.ends[a]).is_none())).collect();
+                on.sort_by(|&a, &b| nt.ends[a].pos.total_cmp(&nt.ends[b].pos));
+                for (r, &a) in on.iter().enumerate() {
+                    rank[a] = r;
+                }
+                counts[port as usize] = on.len();
+            }
+            (counts[0] == counts[1]).then_some(rank)
+        }).flatten();
+        let carries_on = |a: usize, b: usize| rank.as_ref().is_none_or(|r| r[a] != usize::MAX && r[a] == r[b]);
         for (a, x) in nt.ends.iter().enumerate() {
             for (b, y) in nt.ends.iter().enumerate() {
                 if !(x.arrive && y.leave) {
                     continue;
                 }
                 if p.side[x.port as usize] != p.side[y.port as usize] {
-                    if loose(x) || loose(y) || link(x) != link(y) || (link(x).is_none() && continues && !carries_on(x, y)) {
+                    if loose(x) || loose(y) || link(x) != link(y) || (link(x).is_none() && !carries_on(a, b)) {
                         continue;
                     }
                     nt.moves.push((a as u8, b as u8));
