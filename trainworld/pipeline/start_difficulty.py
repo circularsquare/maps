@@ -27,6 +27,9 @@ import time
 import unicodedata
 from pathlib import Path
 
+# a script run as `python -I` has no script folder on sys.path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 import simbin
 
 ROOT = Path(__file__).resolve().parents[1]

@@ -409,6 +409,29 @@ def refused_flag(script, flag):
     return bool(re.search(r"if\s+[\"']" + re.escape(flag) + r"[\"']\s+in\s+sys\.argv[^\n]*\n(?:\s*#[^\n]*\n)*\s*raise\s+SystemExit", text))
 
 
+def sibling_imports(script):
+    """The modules a script imports that sit beside it, when the script never touches sys.path: run as `python -I`
+    (as the queue's commands are) it cannot find them."""
+    import ast
+    try:
+        src = script.read_text(encoding="utf-8-sig")
+        tree = ast.parse(src)
+    except (OSError, SyntaxError):
+        return []
+    if "sys.path" in src:
+        return []
+    found = set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            names = [a.name.split(".")[0] for a in n.names]
+        elif isinstance(n, ast.ImportFrom) and n.level == 0 and n.module:
+            names = [n.module.split(".")[0]]
+        else:
+            continue
+        found.update(m for m in names if (script.parent / (m + ".py")).exists())
+    return sorted(found)
+
+
 def check_command(jid, cmd):
     """Problems with a job's command that would make it fail when it runs: a script that is not there, or one that
     refuses a flag the job passes (apply flags such as --go)."""
@@ -421,6 +444,8 @@ def check_command(jid, cmd):
         if not path.exists():
             bad.append(f"{jid}: {a} is not there")
         elif path.suffix == ".py":
+            if "-I" in args and (sib := sibling_imports(path)):
+                bad.append(f"{jid}: {a} imports {', '.join(sib)} from its own folder and sets no sys.path, so python -I cannot find them")
             for flag in (x for x in args if x.startswith("--")):
                 if refused_flag(path, flag):
                     bad.append(f"{jid}: {a} refuses {flag}, so the job always fails")

@@ -31,7 +31,8 @@ def main(argv):
         return 2
     for n, cmd in enumerate(plan, 1):
         print(f"{datetime.datetime.now():%Y-%m-%d %H:%M:%S} step {n}/{len(plan)}: {subprocess.list2cmdline(cmd)}", flush=True)
-        rc = subprocess.run(cmd, creationflags=NO_WINDOW).returncode
+        # explicit handles: with CREATE_NO_WINDOW and none given, a step's output goes to its own hidden console and the job's log never sees it
+        rc = subprocess.run(cmd, creationflags=NO_WINDOW, stdout=sys.stdout, stderr=subprocess.STDOUT).returncode
         print(f"{datetime.datetime.now():%Y-%m-%d %H:%M:%S} step {n} exit {rc}", flush=True)
         if rc:
             return rc

@@ -24,6 +24,9 @@ import sys
 import time
 from pathlib import Path
 
+# a script run as `python -I` has no script folder on sys.path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 ROOT = Path(__file__).resolve().parents[1]
 LIST = ROOT / "app/src/game/realms.json"
 REG = ROOT / "app/src/game/registry.json"

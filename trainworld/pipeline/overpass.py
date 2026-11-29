@@ -60,9 +60,9 @@ def write_cache(name, data):
         os.remove(plain)
 
 
-def fetch(name, q):
-    if cache_path(name):
-        return read_cache(name)
+def query(name, q):
+    """The answer to one Overpass query, from the first server in OVERPASS that gives one (up to 6 tries, each
+    server in turn); `name` labels the messages."""
     for attempt in range(6):
         url = OVERPASS[attempt % len(OVERPASS)]
         try:
@@ -77,7 +77,6 @@ def fetch(name, q):
                 print(f"  {name}: {data['remark']}", flush=True)
                 time.sleep(30)
                 continue
-            write_cache(name, data)
             return data
         print(f"  {name}: {url} said {r.status_code}", flush=True)
         if r.status_code == 429:
@@ -88,6 +87,14 @@ def fetch(name, q):
         # a 504 is the server's gateway giving up, not a rate limit: try the next server soon
         time.sleep(30 if r.status_code == 429 else 10)
     raise SystemExit(f"{name}: Overpass failed")
+
+
+def fetch(name, q):
+    if cache_path(name):
+        return read_cache(name)
+    data = query(name, q)
+    write_cache(name, data)
+    return data
 
 
 def polygon(el):

@@ -115,7 +115,6 @@ FERRIES_HEAD = "?osm\t?mv\t?mc\t?vh\t?geometry"  # a cached file with another he
 # T-4710; the second is its Orange Ferry copy). Drop an id once QLever's list holds it.
 EXTRA_WAYS = (412851835, 1580480203)
 FERRIES_EXTRA = TW / "data" / "raw" / "market_drives" / "car_ferries_extra.json"
-OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 
 
 def log(*a):
@@ -227,9 +226,15 @@ def fetch_ferries():
     """FERRIES_SRC from QLever (TSV: id, motor_vehicle, motorcar, vehicle, WKT) and FERRIES_EXTRA from
     Overpass, each when missing or from another query."""
     import requests
+    import overpass
     ua = {"User-Agent": "trainworld-pipeline/0.1 (rail game data build; python-requests)"}
     if not FERRIES_SRC.exists() or FERRIES_SRC.open(encoding="utf-8").readline().rstrip("\n") != FERRIES_HEAD:
-        r = requests.post(FERRIES_URL, data={"query": FERRIES_Q}, headers={**ua, "Accept": "text/tab-separated-values"}, timeout=900)
+        for attempt in range(3):  # a gateway error (502, 504) is the server's, and passes
+            r = requests.post(FERRIES_URL, data={"query": FERRIES_Q}, headers={**ua, "Accept": "text/tab-separated-values"}, timeout=900)
+            if r.status_code < 500 or attempt == 2:
+                break
+            log(f"car ferries: QLever said {r.status_code}; again in 30 s")
+            time.sleep(30)
         r.raise_for_status()
         FERRIES_SRC.parent.mkdir(parents=True, exist_ok=True)
         tmp = FERRIES_SRC.with_suffix(".tmp")
@@ -238,9 +243,7 @@ def fetch_ferries():
     ids = list(EXTRA_WAYS)
     if not FERRIES_EXTRA.exists() or json.loads(FERRIES_EXTRA.read_text(encoding="utf-8"))["ids"] != ids:
         q = "[out:json][timeout:120];way(id:" + ",".join(map(str, ids)) + ");out geom;"
-        r = requests.post(OVERPASS_URL, data={"data": q}, headers=ua, timeout=300)
-        r.raise_for_status()
-        lines = [[[p["lon"], p["lat"]] for p in e["geometry"]] for e in r.json()["elements"]]
+        lines = [[[p["lon"], p["lat"]] for p in e["geometry"]] for e in overpass.query("car ferry ways", q)["elements"]]
         if len(lines) != len(ids):
             raise RuntimeError(f"Overpass returned {len(lines)} of the {len(ids)} extra car ferry ways")
         tmp = FERRIES_EXTRA.with_suffix(".tmp")

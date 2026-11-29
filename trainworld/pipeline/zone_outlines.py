@@ -31,6 +31,9 @@ import sys
 import time
 from pathlib import Path
 
+# a script run as `python -I` has no script folder on sys.path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
