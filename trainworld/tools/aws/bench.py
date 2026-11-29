@@ -2,6 +2,7 @@
 
     bench.py setup                 once: the bucket (private, tagged, objects expire) and a security group with no inbound rules
     bench.py run [--commit REV] [--base REV] [--perf SAVES] [--edit SAVES] [--smoke] [--runs N] [--hours H] [--dry]
+    bench.py run --fuzz SAVE [--hours H] [--type T] [--ondemand]   single-core work: edit_fuzz on a save until the timer is nearly up
     bench.py status                anything up or stored in the account
     bench.py teardown <run>        terminate the run's machine if it is still up and delete the run's objects
 
@@ -58,6 +59,10 @@ LIVE = ["pending", "running", "stopping", "stopped", "shutting-down"]
 GAME_PATHS = ["trainworld/app", "trainworld/sim"]   # from the commit
 TOOL_PATHS = ["cores.py", "trainworld/tools", "trainworld/checks", "trainworld/T-007-real-nyc.save"]  # from the main tree
 SAVES = ("nyc",)                           # saves with a data list (benchdata/<save>.txt)
+FUZZ_SAVES = {"nyc": "trainworld/T-007-real-nyc.save"}   # saves edit_fuzz can run on (inside TOOL_PATHS, so they are on the machine)
+ONE_VCPU = "r7a.medium"                    # what a fuzz-only run uses while the account allows 1 vCPU
+FUZZ_TAIL_MIN = 8                          # minutes before the timer that the fuzz stops, to send its results
+VCPUS = {"medium": 1, "large": 2, "xlarge": 4}
 
 
 class Refused(SystemExit):
@@ -331,8 +336,9 @@ def render(run, urls, minutes, deadline):
     return text, red
 
 
-def launch(run, itype, userdata):
-    """Spot in the cheapest zone, then the other zones, then on-demand; never above PRICE_CAP. (instance, market, price)."""
+def launch(run, itype, userdata, ondemand=False):
+    """Spot in the cheapest zone, then the other zones, then on-demand (on-demand only when asked); never above PRICE_CAP.
+    (instance, market, price)."""
     from botocore.exceptions import ClientError
     ec2 = client("ec2")
     ami, root, ami_name = ubuntu_ami()
@@ -346,7 +352,7 @@ def launch(run, itype, userdata):
     tries = sorted(((p, az) for az, p in spot_prices(itype).items() if az in subnets), key=lambda x: x[0])
     say(f"{itype}: spot " + ", ".join(f"{az} ${p:.4f}" for p, az in tries) + f"; on-demand ${od}/h; cap ${PRICE_CAP}/h; image {ami_name}")
     errors = []
-    for price, az in tries:
+    for price, az in ([] if ondemand else tries):
         if price > PRICE_CAP:
             continue
         try:
@@ -375,36 +381,48 @@ def blocked(e):
         raise SystemExit("AWS refused to start a machine: the $20 monthly cutoff (notes/aws-budget-action.md) is probably "
                          "on. Nothing was started. It lifts when she takes the policy off the bench user.")
     if code in ("VcpuLimitExceeded", "MaxSpotInstanceCountExceeded") and instances():
-        raise SystemExit("the account's 5 vCPUs are taken by another machine: one at a time")
+        raise SystemExit("the account's vCPU limit is taken by another machine: one at a time")
 
 
 # ---------------------------------------------------------------------------------------------- run
 
 def opts(argv):
-    o = {"commit": "HEAD", "base": None, "perf": None, "edit": None, "smoke": False, "runs": 1, "hours": 2.0, "dry": False, "type": TYPE}
+    o = {"commit": "HEAD", "base": None, "perf": None, "edit": None, "fuzz": None, "smoke": False, "runs": 1, "hours": None, "dry": False, "type": None, "ondemand": False}
     i = 0
     while i < len(argv):
         a = argv[i]
-        if a in ("--smoke", "--dry"):
+        if a in ("--smoke", "--dry", "--ondemand"):
             o[a[2:]] = True
-        elif a in ("--commit", "--base", "--perf", "--edit", "--runs", "--hours", "--type"):
+        elif a in ("--commit", "--base", "--perf", "--edit", "--fuzz", "--runs", "--hours", "--type"):
             o[a[2:]] = argv[i + 1]
             i += 1
         else:
             raise SystemExit(f"unknown argument {a}\n{__doc__}")
         i += 1
-    if not (o["perf"] or o["edit"] or o["smoke"]):
+    if not (o["perf"] or o["edit"] or o["smoke"] or o["fuzz"]):
         o["perf"] = "nyc"
+    o["fuzz"] = [s for s in (o["fuzz"] or "").split(",") if s]
+    bad = [s for s in o["fuzz"] if s not in FUZZ_SAVES]
+    if bad:
+        raise SystemExit(f"--fuzz {','.join(bad)}: saves edit_fuzz can run on are {', '.join(FUZZ_SAVES)}")
+    fuzz_only = bool(o["fuzz"]) and not (o["perf"] or o["edit"] or o["smoke"])
+    if fuzz_only:  # single-core work: the 1-vCPU machine, on-demand (the usage history wants on-demand hours)
+        o["type"] = o["type"] or ONE_VCPU
+        o["ondemand"] = True
+    o["type"] = o["type"] or TYPE
+    o["hours"] = o["hours"] if o["hours"] is not None else (MAX_HOURS if fuzz_only else 2.0)
     for k in ("perf", "edit"):
         o[k] = [s for s in (o[k] or "").split(",") if s]
         bad = [s for s in o[k] if s not in SAVES]
         if bad:
             raise SystemExit(f"--{k} {','.join(bad)}: saves with a data list are {', '.join(SAVES)}")
     o["runs"], o["hours"] = int(o["runs"]), float(o["hours"])
+    if fuzz_only and not 0.3 <= o["hours"]:
+        raise Refused(f"--hours {o['hours']}: a fuzz run needs at least 0.3 (setup and build come first)")
     if not 0 < o["hours"] <= MAX_HOURS:
         raise Refused(f"--hours {o['hours']}: above 0, at most {MAX_HOURS}")
     if o["type"] not in TYPES:
-        raise Refused(f"--type {o['type']}: one of {', '.join(TYPES)} (4 vCPUs, the account's limit is 5)")
+        raise Refused(f"--type {o['type']}: one of {', '.join(TYPES)} (the account's vCPU limit decides which fit)")
     return o
 
 
@@ -416,18 +434,18 @@ def run(argv):
     live = instances()
     if live:
         raise Refused("a machine is up in the account: " + ", ".join(f"{i['InstanceId']} ({tagdict(i.get('Tags')).get('run', 'untagged')}, {i['State']['Name']})" for i in live)
-                      + ". One at a time (the account has 5 vCPUs); bench.py teardown <run> if its run is over")
+                      + ". One at a time (the account's vCPU limit); bench.py teardown <run> if its run is over")
     name = "b" + now().strftime("%Y%m%d-%H%M%S")
     STATE.mkdir(parents=True, exist_ok=True)
     tmp = STATE / (name + ".tmp")
     tmp.mkdir(parents=True, exist_ok=True)
-    saves = sorted(set(o["perf"]) | set(o["edit"]) | ({"nyc"} if o["smoke"] else set()))
+    saves = sorted(set(o["perf"]) | set(o["edit"]) | ({"nyc"} if o["smoke"] else set()))  # saves whose data the machine needs
     head_sha, head_json, edited = code_bundle(o["commit"], tmp / "head.tgz")
     base_sha = code_bundle(o["base"], tmp / "base.tgz")[0] if o["base"] else None
     say(f"run {name}: head {head_sha[:10]}" + (f" (with the main tree's {', '.join(head_json)})" if head_json else "")
         + (f"; tools with the main tree's edits to {', '.join(edited)}" if edited else "")
         + (f", base {base_sha[:10]}" if base_sha else "") + f"; perf {o['perf'] or '-'}, edit {o['edit'] or '-'}, smoke {'yes' if o['smoke'] else 'no'}")
-    jobs = " ".join([*(f"perf:{s}" for s in o["perf"]), *(f"edit:{s}" for s in o["edit"]), *(["smoke"] if o["smoke"] else [])])
+    jobs = " ".join([*(f"perf:{s}" for s in o["perf"]), *(f"edit:{s}" for s in o["edit"]), *(["smoke"] if o["smoke"] else []), *(f"fuzz:{s}" for s in o["fuzz"])])
     minutes = int(o["hours"] * 60)
     if o["dry"]:
         files = data_files(saves)
@@ -435,12 +453,14 @@ def run(argv):
             f"before compression; code {sum(f.stat().st_size for f in tmp.iterdir()) / 1e6:.1f} MB; image {ubuntu_ami()[2]}; spot {spot_prices(o['type'])}")
         clear(tmp)
         return
-    data_key, data_size = data_bundle(saves, tmp)
+    data_key, data_size = data_bundle(saves, tmp) if saves else (None, 0)
     for n in ("head", "base"):
         if (tmp / f"{n}.tgz").exists():
             s3_put(tmp / f"{n}.tgz", f"runs/{name}/{n}.tgz")
     url_h = o["hours"] + 1
-    urls = {"GET_head": presign("GET", f"runs/{name}/head.tgz", url_h), "GET_data": presign("GET", data_key, url_h)}
+    urls = {"GET_head": presign("GET", f"runs/{name}/head.tgz", url_h)}
+    if data_key:
+        urls["GET_data"] = presign("GET", data_key, url_h)
     if base_sha:
         urls["GET_base"] = presign("GET", f"runs/{name}/base.tgz", url_h)
     for n in ("log", "results", "done"):
@@ -448,9 +468,13 @@ def run(argv):
     urls["JOBS"] = jobs
     urls["RUNS"] = str(o["runs"])
     deadline = time.time() + minutes * 60
+    if o["fuzz"]:
+        urls["FUZZ_UNTIL"] = str(int(deadline - FUZZ_TAIL_MIN * 60))
+        urls["FUZZ_SEED"] = now().strftime("%Y%m%d")   # a different walk each day
+        urls["FUZZ_SAVES"] = " ".join(f"{s}={FUZZ_SAVES[s]}" for s in o["fuzz"])
     text, red = render(name, urls, minutes, deadline)
     try:
-        inst, market, price = launch(name, o["type"], text)
+        inst, market, price = launch(name, o["type"], text, o["ondemand"])
     except BaseException:
         s3_rm_run(name)  # nothing started: the run's code goes too
         clear(tmp)
@@ -459,7 +483,7 @@ def run(argv):
     iid = inst["InstanceId"]
     rec = {"run": name, "instance": iid, "type": o["type"], "market": market, "price_per_hour": price, "az": inst["Placement"]["AvailabilityZone"],
            "launched": now().isoformat(timespec="seconds"), "timer_min": minutes, "head": head_sha, "base": base_sha, "main_json": head_json, "tools_edited": edited,
-           "jobs": jobs, "runs": o["runs"], "data": data_key, "data_mb": round(data_size / 1e6)}
+           "jobs": jobs, "runs": o["runs"], "data": data_key, "data_mb": round(data_size / 1e6), "commit": o["commit"]}
     save_rec(name, rec)
     say(f"launched {iid} ({market}, ${price:.4f}/h, {rec['az']}); it shuts itself down within {minutes} min whatever happens")
     try:
@@ -497,13 +521,22 @@ def wait(name, iid, deadline):
     return "timer passed without a done"
 
 
+_seen_panics = set()
+
+
 def log_tail(name, shown):
-    """Prints the log's step lines (== ...), PASS/FAIL lines and the bench's result lines after line number shown."""
+    """Prints the log's step lines (== ...), PASS/FAIL lines and the bench's result lines after line number shown; a fuzz's
+    PANIC or HANG line only the first time its message (numbers blanked) comes up, the count is in fuzz-summary.txt."""
     if not s3_has(f"runs/{name}/log"):
         return shown
     lines = s3_get(f"runs/{name}/log").decode(errors="replace").splitlines()
     for l in lines[shown:]:
-        if l.startswith(("== ", "!! ", "PASS", "FAIL", "nyc ", "base ", "head ", "bench ")):
+        if l.startswith(("PANIC", "HANG")):
+            key = re.sub(r"\d+", "#", l.split(" | ", 1)[-1])[:100]
+            if key not in _seen_panics:
+                _seen_panics.add(key)
+                say("  machine: " + l[:260] + "  (more like it are not printed)")
+        elif l.startswith(("== ", "!! ", "PASS", "FAIL", "nyc ", "base ", "head ", "bench ", "ok ep", "done:", "fuzz ")):
             say("  machine: " + l[:260])
     return len(lines)
 
@@ -522,11 +555,14 @@ def fetch(name, out_dir):
         say(f"results in {out_dir}")
     else:
         say(f"no results came back; the machine's log is in {out_dir / 'log.txt'}")
+    if (out_dir / "fuzz-summary.txt").exists():
+        say((out_dir / "fuzz-summary.txt").read_text(encoding="utf-8").strip())
 
 
 def end(name, rec, iid):
     """Terminate (if still up), wait for it to be gone, delete the run's objects, cost, and what is left."""
     ec2 = client("ec2")
+    first = "ended" not in rec
     if our_instance(iid)["State"]["Name"] not in ("shutting-down", "terminated"):
         ec2.terminate_instances(InstanceIds=[iid])
         say(f"terminated {iid}")
@@ -539,12 +575,28 @@ def end(name, rec, iid):
     rec.update({"ended": gone.isoformat(timespec="seconds"), "minutes": round(hours * 60, 1), "cost_usd": round(cost, 4)})
     n = s3_rm_run(name)
     save_rec(name, rec)
+    if first:
+        usage_line(rec)
     say(f"run {name}: {rec['minutes']} min on {rec['type']} ({rec['market']} ${rec['price_per_hour']:.4f}/h) = about ${cost:.3f} "
         f"(machine, disk and IPv4); {n} run objects deleted")
     left = leftovers()
     busy = {k: v for k, v in left.items() if v}
     say("left: " + (json.dumps(busy) if busy else "NOTHING IS RUNNING OR BILLING but the data cache (bench.py status)"))
     return left
+
+
+def usage_line(rec):
+    """One row in notes/aws-usage.md per machine (the usage history AWS wants before it raises the quota)."""
+    kinds = []
+    for j in rec["jobs"].split():
+        kinds.append({"fuzz": "edit_fuzz", "smoke": "smoke", "perf": "perf_bench", "edit": "edit_bench"}[j.split(":")[0]] + (" " + j.split(":")[1] if ":" in j else ""))
+    status = rec.get("machine_status", "?")
+    row = (f"| {rec['launched'][:10]} | {', '.join(kinds)} at {rec['head'][:10]} (run {rec['run']}, machine said: {status}) "
+           f"| {rec['type']} ({rec['market']}, ${rec['price_per_hour']:.4f}/h) | {VCPUS[rec['type'].split('.')[1]]} | {round(rec['minutes'])} | ${rec['cost_usd']:.3f} |")
+    path = TW / "notes" / "aws-usage.md"
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text.rstrip("\n") + "\n" + row + "\n", encoding="utf-8")
+    say(f"added a line to {path}")
 
 
 def leftovers():

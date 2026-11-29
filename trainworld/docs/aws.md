@@ -43,7 +43,9 @@ user `bench` (EC2 and S3 full access). Setup she followed: notes/aws-own-account
    `artifacts/trainworld/awsbench/<run>/`, never in notes/perf-ledger.jsonl or edit-ledger.jsonl. Compare two
    builds within one run (`--base`), never against a home line.
 
-**Timing runs go here by default** (her 11-28): perf_bench and edit_bench run on AWS, not after a quiet moment at home, and the account is used on purpose to build the usage history AWS asked for. Every machine gets one line in `notes/aws-usage.md` (date, purpose, type, vCPU, minutes, cost); tell her when the history looks long enough to ask for the raise again. As of 11-28 the account still allows 1 vCPU on-demand and no spot, so a 4-vCPU launch fails with VcpuLimitExceeded or MaxSpotInstanceCountExceeded.
+**Timing runs go here by default** (her 11-28): perf_bench and edit_bench run on AWS, not after a quiet moment at home, and the account is used on purpose to build the usage history AWS asked for. Every machine gets one line in `notes/aws-usage.md` (date, purpose, type, vCPU, minutes, cost); `bench.py` adds it itself when it ends a run, so a hand run needs no entry. Tell her when the history looks long enough to ask for the raise again. As of 11-28 the account still allows 1 vCPU on-demand and no spot, so a 4-vCPU launch fails with VcpuLimitExceeded or MaxSpotInstanceCountExceeded.
+
+**Usage runs on the 1-vCPU machine** (her 11-28): `bench.py run --fuzz nyc [--hours H]` runs `edit_fuzz` on the NYC save on one on-demand `r7a.medium` (1 vCPU, about $0.08/h with disk and IPv4) until 8 minutes before its timer (3 h by default), with no Node, Chrome or data. A daily Windows task (`AwsDailyFuzz`, made by `tools/aws/daily_task.ps1`, which runs `tools/aws/daily_fuzz.py`) starts it; it skips a day that already ran, a month past $12, and tears down a run whose session died. Panics come home in `artifacts/trainworld/awsbench/<run>/fuzz/`. Details: notes/T-4166.md.
 
 The flow, from the maps root with `venv\Scripts\python.exe`:
 

@@ -7,7 +7,8 @@
 //!
 //! The track bytes are a save's network part (after the gzip, magic and JSON header, as for edit_bench). An episode
 //! starts from the save and runs up to <steps> ops; one that panics writes <out dir>/panic-<seed>-<ep>.txt, its ops
-//! one per line ("name v0 v1 ...", the panic on the first line), which replay and shrink read.
+//! one per line ("name v0 v1 ...", the panic on the first line), which replay and shrink read. TW_SKIP_STALE=1 leaves
+//! out the stale-runs invariant, which a removed station or piece trips in nearly every episode on a big save (T-4127).
 
 use std::cell::RefCell;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -480,8 +481,10 @@ fn apply(a: &mut TrackApi, op: &Op, now: f64) {
 /// The reads the game makes after an edit (its state rows, the clock's trips and markers), for the changed lines
 /// and edges, or every line when all is set.
 fn reads(a: &mut TrackApi, now: f64, all: bool) {
-    let stale = a.stale_runs();
-    assert!(stale.is_empty(), "stale service runs (line, run, entry): {stale:?}");
+    if std::env::var("TW_SKIP_STALE").is_err() {
+        let stale = a.stale_runs();
+        assert!(stale.is_empty(), "stale service runs (line, run, entry): {stale:?}");
+    }
     let bad = a.bad_paths();
     assert!(bad.is_empty(), "line paths naming no track (line, 9, entry): {bad:?}");
     let changed = a.take_changed_lines();

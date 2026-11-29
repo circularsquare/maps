@@ -22,30 +22,37 @@ main() {
   export HOME=/root DEBIAN_FRONTEND=noninteractive
   step "setup on $(nproc) vCPUs, $(free -g | awk '/Mem/ {print $2}') GB"
   mkdir -p /w/head /w/data
-  curl -sSf -m 600 "$GET_data" | tar xz -C /w/data
+  WEB=0; [[ "$JOBS" =~ (perf|edit|smoke) ]] && WEB=1   # the browser benches need Node, Chrome and the data; a fuzz run only Rust
+  [ -z "${GET_data:-}" ] || curl -sSf -m 600 "$GET_data" | tar xz -C /w/data
   for t in head base; do
     v=GET_$t; [ -n "${!v:-}" ] || continue
     mkdir -p /w/$t; curl -sSf -m 300 "${!v}" | tar xz -C /w/$t
     ln -sfn /w/data /w/$t/trainworld/data
     mkdir -p /w/$t/artifacts/trainworld/perfbench
   done
+  ln -sf /usr/bin/python3 /usr/local/bin/python
+  apt-get update -q >/dev/null
+  if [ $WEB = 1 ]; then
   curl -sSf -m 300 https://nodejs.org/dist/$NODE/node-$NODE-linux-x64.tar.xz | tar xJ -C /opt
   export PATH=/opt/node-$NODE-linux-x64/bin:$PATH
-  ln -sf /usr/bin/python3 /usr/local/bin/python
   step chrome
   curl -sSf -m 300 -o /tmp/chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
-  apt-get update -q >/dev/null
   apt-get install -y -q /tmp/chrome.deb build-essential >/dev/null
   google-chrome --version
+  else apt-get install -y -q build-essential >/dev/null; fi
   step rust
-  curl -sSf -m 300 https://sh.rustup.rs | sh -s -- -y -q --profile minimal --default-toolchain $RUST --target wasm32-unknown-unknown
+  curl -sSf -m 300 https://sh.rustup.rs | sh -s -- -y -q --profile minimal --default-toolchain $RUST $([ $WEB = 1 ] && echo --target wasm32-unknown-unknown)
   ln -sf /root/.cargo/bin/* /usr/local/bin/
+  if [ $WEB = 1 ]; then
   for u in https://github.com/drager/wasm-pack/releases/download/$WASM_PACK/wasm-pack-$WASM_PACK-x86_64-unknown-linux-musl.tar.gz \
            https://github.com/rustwasm/wasm-pack/releases/download/$WASM_PACK/wasm-pack-$WASM_PACK-x86_64-unknown-linux-musl.tar.gz; do
     curl -sSfL -m 120 "$u" | tar xz -C /tmp && break
   done
   cp /tmp/wasm-pack-$WASM_PACK-x86_64-unknown-linux-musl/wasm-pack /usr/local/bin/ || cargo install -q wasm-pack --version ${WASM_PACK#v} --locked
-  rustc --version; wasm-pack --version
+  wasm-pack --version
+  fi
+  rustc --version
+  if [ $WEB = 1 ]; then
   step npm
   (cd /w/head/trainworld/app && npm ci --no-audit --no-fund --loglevel=error)
   if [ -d /w/base ]; then
@@ -62,6 +69,7 @@ main() {
     # each tree builds with its own perf_bench, so each has its own Cargo target dirs (T-4167)
     (cd /w/$t && node trainworld/tools/perf_bench.mjs build /w/$t --label $t 2>&1 | grep -v -e "pack missing" -e "place list missing" | tail -40)
   done
+  fi
   HD=/w/head/artifacts/trainworld/perfbench/dist/head
   BD=/w/base/artifacts/trainworld/perfbench/dist/base
   cd /w/head
@@ -83,6 +91,21 @@ main() {
           TW_CORE_MASK=$(( (1 << N) - 1 )) node trainworld/tools/edit_bench.mjs --url http://127.0.0.1:6158/ --save $s --build $t --label $t --cores $N $cmp 2>&1 | tee $OUT/edit-$s-$t.txt || echo "!! edit $s $t failed"
           kill $srv || true
         done ;;
+      fuzz:*)
+        # single-core work (T-4166): random edits on a save until the deadline, one process, seeds after a hang or crash
+        step "fuzz build"
+        (cd /w/head/trainworld/sim && cargo build -q --profile agent --bin edit_fuzz)
+        mkdir -p $OUT/fuzz
+        for e in $FUZZ_SAVES; do
+          [ "${e%%=*}" = "$s" ] && python /w/head/trainworld/checks/save_net.py /w/head/${e#*=} /w/fuzz-$s.bytes
+        done
+        n=0
+        while [ $n -lt 20 ] && [ $(( FUZZ_UNTIL - $(date +%s) )) -gt 120 ]; do
+          step "fuzz $s seed $((FUZZ_SEED + n))"
+          TW_SKIP_STALE=1 timeout $(( FUZZ_UNTIL - $(date +%s) )) /w/head/trainworld/sim/target/agent/edit_fuzz /w/fuzz-$s.bytes run $((FUZZ_SEED + n)) 100000 60 $OUT/fuzz | tee -a $OUT/fuzz-$s.txt || echo "fuzz run ended (rc $?)"
+          n=$((n + 1))
+        done
+        { echo "fuzz $s: $(grep -c '^ok ep' $OUT/fuzz-$s.txt) episodes ran through, $(grep -c '^PANIC' $OUT/fuzz-$s.txt) panicked, $(grep -c '^HANG' $OUT/fuzz-$s.txt) hung"; echo "$(ls $OUT/fuzz | wc -l) files in fuzz/ (panic-<seed>-<episode>.txt, hang-...)"; } > $OUT/fuzz-summary.txt ;;
       smoke)
         step smoke
         TW_CORES=$N node trainworld/checks/smoke.mjs 2>&1 | tee $OUT/smoke.txt || echo "!! smoke failed" ;;
@@ -94,7 +117,7 @@ main() {
   cp /w/head/artifacts/trainworld/perfbench/compare-*.json $OUT/perfbench/ 2>/dev/null || true
   cp /w/head/trainworld/notes/edit-ledger.jsonl $OUT/editbench/ 2>/dev/null || true
   cp /w/*/artifacts/trainworld/perfbench/dist/*/perf-build.json $OUT/ 2>/dev/null || true
-  google-chrome --version > $OUT/machine.txt; uname -a >> $OUT/machine.txt; lscpu | grep -e "Model name" -e "^CPU(s)" >> $OUT/machine.txt
+  { google-chrome --version || :; } > $OUT/machine.txt 2>&1; uname -a >> $OUT/machine.txt; lscpu | grep -e "Model name" -e "^CPU(s)" >> $OUT/machine.txt
 }
 
 ( main ); rc=$?
