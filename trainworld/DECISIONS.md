@@ -19,6 +19,8 @@ entries before the cut are in git history and in
 artifacts/trainworld/T-4120/.
 
 ## Track
+- 2026-11-29 (Anita): A single track is the only real unit: pieces and bundles are only how tracks are saved and drawn, and every rule, tool and disambiguation works per single track (a quad is 4 singles, a double mostly 2). Flag any drift, hers included. notes/track-single-unit.md
+- 2026-11-29 (T-4771): A line's platform pick names its track as the platform's record does (key at an anchor, slot at a node), renamed by the edit that renames the platform; a later pass can't tell a shift from a replaced platform. Folding ones, picks and plats into one record per stop waits past 0.5. notes/T-4771.md
 - 2026-11-29 (Anita, T-4758): A station spans any number of tracks; each platform follows its track's set direction, and a drawn bundle takes its directions from what connects to it (AB into the outer pair, AB into the middle: AABB), never assumed ABAB. Lines spread over about-equally-quick platforms. All in 0.5.
 - 2026-11-29 (Anita's design yes, T-4711): Levels go to -30 and +30 (240 m) with Settings' Any level: the deepest metro stations are about 100 m down and tall viaducts higher; past ±5 a level costs the tables' outermost step more (track 0.5x up, 0.4x down). notes/T-4711.md
 - 2026-11-29 (T-3965, tw/track): the sandbox starts get their stations as anchors from realsave through T-3961's own merge, not a converter of their own; realsave reads no ground, so the game prices joined pieces again on load. notes/T-3965.md
@@ -315,6 +317,8 @@ artifacts/trainworld/T-4120/.
 - 2026-10-10 (Anita, T-087): A train's fill is a gauge: half full when seats are taken, full at crush, red rim over, showing the busiest hour by default. Fill in proportion to crush and colouring trains by load were rejected.
 
 ## Saves and performance
+- 2026-11-29 (Anita): No new performance work (edit speed, memory, loading) starts until 0.5's features are in; then one round wins it back against the recorded start (v0.4.7.1's release run, master before and after the track merge). Running tasks finish.
+- 2026-11-29 (T-4590): A passing plan's sweep starts trains only as far around the cycle as could meet them (gain, holds, a headway), not the slower run's whole stretch, kept where the trains fill 90% of the hour at the spacing. Ruled out: copying repeated phases (moves knife-edge outcomes). notes/T-4590.md
 - 2026-11-29 (T-4442): A click after a run's settle has set rates puts them back (the undo's put-rates path) and begins the work again, so a quick run still ends as one exact edit; ruled out: beginning again from the settled rates, a wider lie. notes/T-4442.md
 - 2026-11-29 (T-3160): the build writes non-ASCII as escapes so V8 holds script source at one byte a character (page source 15.5 -> 8.3 MB, all scripts 44 -> 26 MB); costs about 3% more gzip, a little more for Russian and Japanese text. notes/T-3160.md
 - 2026-11-29 (T-3493): demand workers send bubble sums only for zones on screen (all-China page buffers peak 871 -> 657 MB); the lie: a zone never shown since the last final, flown to during an edit's calculation, has no bubbles until its own final. notes/T-3493.md

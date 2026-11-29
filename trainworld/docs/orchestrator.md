@@ -39,6 +39,7 @@ The rules broken most (maps-e0 broke them on 11-27 and filled 500k in under two 
   apologetic, normal capitalization; closing waits for her OK on it.
 - **Her lasting calls** go in DECISIONS.md when she makes them (what qualifies: its top); temporary holds go on the tasks.
 - **Biggest cost first**, fixed now, not left to later work (11-23).
+- **Track: a single track is the only real unit** (her 11-29, notes/track-single-unit.md). Check every track design and brief against it, and tell her when her own feedback would pull away from it.
 
 ## Running agents
 
@@ -213,7 +214,7 @@ checks (smoke, perf_bench, strings) current meanwhile; after a big batch of land
   otherwise.
 - Lost games: `tools/ops/restore_game.py`; every `--yes` needs her yes for that player.
 - Daily: `tools/ops/check_resources.py` (read-only, about 2 minutes); every flagged line (OVER, HIGH, SOON, MISSING)
-  goes in that day's report to her with what docs/ops-checks.md says to do. Last run: 2026-11-28 03:57 UTC; update it
+  goes in that day's report to her with what docs/ops-checks.md says to do. Last run: 2026-11-29 21:02 UTC; update it
   when you run it.
 - **Code health review**, every two weeks (her 11-28): docs/code-health.md. Last run: 2026-11-28 (first).
 - **Non-default settings check** (T-4426): after cpu, memory, loading or worker changes, about weekly, at most daily. Run `node trainworld/checks/settings-matrix.mjs`

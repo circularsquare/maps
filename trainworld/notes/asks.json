@@ -1,37 +1,16 @@
 [
   {
-    "id": "a-2026-11-29-33",
-    "title": "T-4749 platform buttons",
-    "text": "Built look B (side buttons) of three; sheet: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\review\\t4749-platform-buttons-sheet.png. New strings: toggle 'Pick platforms'; button hovers 'Click to add a stop at this platform' / 'Click to remove the stop at this platform'. I'd drop 'Click to' (your hover rules): 'Add a stop at this platform' / 'Remove the stop at this platform'. Lands on master right after the merge.",
+    "id": "a-2026-11-29-42",
+    "title": "player track requests in 0.5",
+    "text": "From research/track-requests-2026-11-29.md: put the track and station requests in 0.5 (snap to abandoned track, running side per mode or line, a turnback track with its own turn time, spread island platforms, single and double joins, board-only and disembark-only stops), and branches, split and join trains, depots after 0.5? Recommended: yes.",
     "since": "2026-11-29",
-    "by": "maps-fc"
+    "by": "maps-a8"
   },
   {
-    "id": "a-2026-11-29-34",
-    "title": "T-4721 figure diff",
-    "text": "Car across zone lines (your option A) is built: Tzeachten reserve commutes by rail 33% -> 11%. NYC: all rail trips 13,900,336 -> 13,886,146 (-0.10%); market commutes by rail -14.8%, outings -49%; 91 of 106 lines within 1%; biggest: Metro-North Waterbury -30% and -23%, Danbury -5.7%, New Haven -4.1%, Hudson -2.4%. Land it? Recommended: yes.",
+    "id": "a-2026-11-29-43",
+    "title": "curve and slope limits",
+    "text": "Curve radius, speed and slope limits (11 player reports): change them in 0.5? Recommended: leave as they are for 0.5.",
     "since": "2026-11-29",
-    "by": "maps-fc"
-  },
-  {
-    "id": "a-2026-11-29-35",
-    "title": "T-4686 AU and PH fixed shapes",
-    "text": "Pictures (today / regrouping / regrouping + fix): C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\review\\t4686-au.png and t4686-ph.png. PH: Iligan is one piece (15 units east of Panguil Bay), Kapatagan kept as shipped; 69 rows retire, 72 build, about 12 h. AU: Canberra one piece (Hilltops and Weddin to Dubbo; Bland, Temora, Cootamundra-Gundagai to Shepparton); its south-east is now a long coast strip you may want split; 6 retire, 9 build, about 100 min. Run both? Recommended: yes (PH before Canada's replan).",
-    "since": "2026-11-29",
-    "by": "maps-fc"
-  },
-  {
-    "id": "a-2026-11-29-37",
-    "title": "China mirror test account",
-    "text": "China mirror (T-4769): it isn't $2 a month. Tencent EdgeOne is the only one likely to help mainland players: about $4-8 a month at normal traffic, up to about $60 in a month where the game goes viral (Hong Kong bandwidth is charged extra). Bunny was no faster than Cloudflare from mainland test probes. Recommendation: test for free first with a free EdgeOne account and a cn.anita.garden test address (no card), check where mainland players land, and pay only if it's Hong Kong, Japan or Singapore. Three things only you can do, whenever suits:\n1. OK to make the free EdgeOne account and cn.anita.garden test address? Steps: C:\\Users\\anita\\projects\\maps\\trainworld\\notes\\T-4769.md\n2. At localhost:8800/twstats/ (admin key), how many game starts in Chinese cities in the last 30 days? That says whether it's worth doing.\n3. Optional: in the Beijing evening (12:00-16:00 UTC), run itdog.cn/http on https://anita.garden/trainsworld/assets/clock.worker-e7FkkRyC.js and https://data.anita.garden/trainworld/2026-11-25/sha.bin and send the tables.",
-    "since": "2026-11-29",
-    "by": "maps-a9"
-  },
-  {
-    "id": "a-2026-11-29-39",
-    "title": "T-4758 choices 12 and 13",
-    "text": "T-4758, two more questions and one number, each with my answer (the design now covers everything you asked for in 0.5: about 10-14 hours of agent work, several stages at once; stages 1 and 2a started):\n12. A quad drawn as one piece loses \"run on both pairs\" for new quads unless T-3970 (one line over several tracks) is in 0.5 too, about 1.5-2.5 hours more. Put it in? Yes.\n13. In your AABB example, the outer two are fed by two single tracks joined with Connect in 0.5, and a double joining any two tracks of a bundle comes after? Yes, since a double into the outer two has to cross the middle double anyway.\nCheck: platforms reached within 10 s of the quickest count as equally quick, for spreading lines. I picked 10 s; nothing measured backs it.",
-    "since": "2026-11-29",
-    "by": "maps-a9"
+    "by": "maps-a8"
   }
 ]

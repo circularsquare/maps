@@ -3,6 +3,56 @@
   "line": "",
   "items": [
     {
+      "id": "c122",
+      "text": "fixed short trips into a neighbouring zone taking the train far more than local trips",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4721",
+      "by": "encl4721",
+      "at": "2026-11-29T21:52:59Z",
+      "rev": 2,
+      "area": "demand",
+      "fix": true,
+      "reworded": "fixed short trips into a neighboring zone taking the train far more than local trips",
+      "changed": "2026-11-29T21:59:07Z"
+    },
+    {
+      "id": "c121",
+      "text": "clicks on running track right after an edit show up faster on big networks",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4442",
+      "by": "maps-a8",
+      "at": "2026-11-29T20:59:14Z",
+      "rev": 1,
+      "area": "performance",
+      "fix": false
+    },
+    {
+      "id": "c120",
+      "text": "the time left while a game loads is closer to the real wait",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4211",
+      "by": "maps-a8",
+      "at": "2026-11-29T20:58:09Z",
+      "rev": 1,
+      "area": "performance",
+      "fix": true
+    },
+    {
+      "id": "c119",
+      "text": "renamed 47 zones to the city they hold, such as Quzhou, Ningde and Yueyang",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4763",
+      "by": "names4763",
+      "at": "2026-11-29T20:51:55Z",
+      "rev": 1,
+      "area": "other",
+      "fix": true
+    },
+    {
       "id": "c118",
       "text": "added Ctrl+click to place a station exactly at the pointer",
       "edited": null,

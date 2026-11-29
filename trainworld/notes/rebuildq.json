@@ -685,6 +685,264 @@
       "note": "a dry joint solve of bse,jer,nbl,heb,ram,tel,hif is in notes/T-2984.md; the join solves the group, so a rebuild of two rows is enough"
     },
     {
+      "task": "T-4686",
+      "kind": "rebuild",
+      "when": "any",
+      "id": "t4686-ph-keep",
+      "what": "Kapatagan (kpa) marked as drawn, units and status unchanged, so the Philippines replan keeps it and Iligan forms from the east side of Panguil Bay",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/notes/T-4686/kit/keep.py",
+        "trainworld/notes/T-4686/PH-keep.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "est_min": 1,
+      "note": "run first; refuses if kpa is not a shipped zone row",
+      "hold": "orchestrator: after the Istanbul run exit steps (commit its json, land frz4767, snap8800); then remove this hold"
+    },
+    {
+      "task": "T-4686",
+      "kind": "rebuild",
+      "when": "any",
+      "id": "t4686-ph-replan",
+      "what": "PH zones replanned on ground distances (world_plan zones --replan; kpa and other drawn rows kept)",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_plan.py",
+        "zones",
+        "--countries",
+        "PH",
+        "--replan"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "est_min": 12,
+      "after": [
+        "t4686-ph-keep"
+      ],
+      "note": "sets 72 new rows planned; the dry run (notes/T-4686.md) retires 69. Keep it before t1375-ca-replan (ids)"
+    },
+    {
+      "task": "T-4686",
+      "kind": "rebuild",
+      "when": "any",
+      "id": "t4686-ph-retire",
+      "what": "PH's replan checked against its dry run, then its 69 old rows retired (unregistered, files to data/work/pre-T4686/retired/) and zone-names.json set",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/notes/T-4686/kit/retire.py",
+        "trainworld/notes/T-4686/PH.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "packs",
+        "registry",
+        "names"
+      ],
+      "locks": "packs",
+      "backup": true,
+      "after": [
+        "t4686-ph-replan"
+      ],
+      "est_min": 10,
+      "note": "exits 1, retiring nothing, when the replan's planned rows differ from the dry run's; the old zones are holes in the registry until the build job after it gates, so keep the two adjacent; if it refuses because the plan moved on, redo the dry run: kit/dry.py PHL <out.json> kpa, then kit/spec.py PHL <out.json> notes/T-4686/PH.json"
+    },
+    {
+      "task": "T-4686",
+      "kind": "rebuild",
+      "when": "any",
+      "id": "t4686-ph-build",
+      "what": "PH's 72 new zone rows built, then the join for PH and a freeze",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "api,bgc,bgy,bsc,bts,btu,byb,cbw,cby,cct,cfa,cfm,cft,cgy,ctw,cve,cya,cyb,cyc,cyg,cyh,cyi,cyk,cyn,cyp,cyr,cys,cyt,cyu,cyv,cyw,cyx,cyy,dgu,dil,dtu,dtx,fld,git,ilc,iln,ilt,ipl,irg,jol,lbn,lez,lty,mpn,msp,ngc,ola,orm,oto,pbm,pgd,pmb,pqu,pty,rxs,sjt,sjv,sse,ssy,tcb,tge,tgn,tgr,tlb,uby,vga,zmb",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "after": [
+        "t4686-ph-retire"
+      ],
+      "est_min": 720,
+      "note": "rough: about 10 min a row at 4 cores, as AU's earlier estimate; backup is the retire job's (data/work/pre-T4686/packs); exit 3 names the restore.py undo"
+    },
+    {
+      "task": "T-4686",
+      "kind": "rebuild",
+      "when": "any",
+      "id": "t4686-ph-succ",
+      "what": "successors for PH's retired zone ids (zone_successors.py), so saves naming them load",
+      "cmd": [
+        "{py}",
+        "-I",
+        "-X",
+        "utf8",
+        "trainworld/pipeline/zone_successors.py"
+      ],
+      "cores": 1,
+      "writes": [
+        "successors"
+      ],
+      "after": [
+        "t4686-ph-build"
+      ],
+      "est_min": 1
+    },
+    {
+      "task": "T-4686",
+      "kind": "rebuild",
+      "when": "any",
+      "id": "t4686-au-replan",
+      "what": "AU zones replanned on ground distances (world_plan zones --replan; drawn rows kept)",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_plan.py",
+        "zones",
+        "--countries",
+        "AU",
+        "--replan"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "est_min": 8,
+      "note": "sets 7 new rows planned; the dry run (notes/T-4686.md) retires 6. Canberra comes out as two halves until the next job",
+      "after": [
+        "t4686-ph-replan"
+      ]
+    },
+    {
+      "task": "T-4686",
+      "kind": "rebuild",
+      "when": "any",
+      "id": "t4686-au-shape",
+      "what": "Canberra's north-west block (Hilltops, Weddin) moved to Dubbo, (Bland, Temora, Cootamundra-Gundagai) to Shepparton (plan edit)",
+      "cmd": [
+        "{py}",
+        "-I",
+        "-X",
+        "utf8",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-4686/AU-shape.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "est_min": 2,
+      "after": [
+        "t4686-au-replan"
+      ],
+      "note": "sets dbb and grs planned (shipped now, rebuilt with the new rows); refuses if the replan's ids differ from the dry run's"
+    },
+    {
+      "task": "T-4686",
+      "kind": "rebuild",
+      "when": "any",
+      "id": "t4686-au-retire",
+      "what": "AU's replan and shape edit checked against the dry run, then its 6 old rows retired (unregistered, files to data/work/pre-T4686/retired/) and zone-names.json set",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/notes/T-4686/kit/retire.py",
+        "trainworld/notes/T-4686/AU.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "packs",
+        "registry",
+        "names"
+      ],
+      "locks": "packs",
+      "backup": true,
+      "after": [
+        "t4686-au-shape"
+      ],
+      "est_min": 3,
+      "note": "exits 1, retiring nothing, when the replan's planned rows differ from the dry run's; the old zones are holes in the registry until the build job after it gates, so keep the two adjacent"
+    },
+    {
+      "task": "T-4686",
+      "kind": "rebuild",
+      "when": "any",
+      "id": "t4686-au-build",
+      "what": "AU's 9 changed zone rows built (gte,ppi,rop,tov,unn,why,wox new; dbb and grs rebuilt), then the join for AU and a freeze",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "dbb,grs,gte,ppi,rop,tov,unn,why,wox",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "after": [
+        "t4686-au-retire"
+      ],
+      "est_min": 100,
+      "note": "backup is the retire job's; exit 3 names the restore.py undo. unn gives units to dbb and grs but has no pack on disk, so one run in any order is safe"
+    },
+    {
+      "task": "T-4686",
+      "kind": "rebuild",
+      "when": "any",
+      "id": "t4686-au-succ",
+      "what": "successors for AU's retired zone ids (zone_successors.py), so saves naming them load",
+      "cmd": [
+        "{py}",
+        "-I",
+        "-X",
+        "utf8",
+        "trainworld/pipeline/zone_successors.py"
+      ],
+      "cores": 1,
+      "writes": [
+        "successors"
+      ],
+      "after": [
+        "t4686-au-build"
+      ],
+      "est_min": 1
+    },
+    {
       "id": "t3033-sa-plan",
       "task": "T-3033",
       "what": "the SAU plan edit for the split rows: Taif zone gets Medina its Rabigh, Khulays and Al Kamil units (172k)",
@@ -1397,7 +1655,8 @@
       ],
       "when": "any",
       "after": [
-        "t3501-air"
+        "t3501-air",
+        "t4686-ph-retire"
       ],
       "est_min": 2,
       "note": "moves whole units between rows and sets every touched row planned; the wave jobs after it rebuild them"
@@ -1904,7 +2163,10 @@
         "plan"
       ],
       "est_min": 20,
-      "hold": "orchestrator: a Canada rebuild of the rows it sets planned (world_run.py run --countries CA) follows"
+      "hold": "orchestrator: a Canada rebuild of the rows it sets planned (world_run.py run --countries CA) follows",
+      "after": [
+        "t4686-ph-replan"
+      ]
     },
     {
       "id": "t2106-id-sumatra-plan",
@@ -2098,7 +2360,8 @@
         "t3033-ph-w2"
       ],
       "est_min": 2,
-      "note": "sets the rows planned; the rebuild job after it takes them"
+      "note": "sets the rows planned; the rebuild job after it takes them",
+      "hold": "orchestrator: redo on the Philippines' new row ids after t4686-ph-succ (22 of its 28 rows retire in T-4686); notes/T-4686.md"
     },
     {
       "id": "t2106-ph",
@@ -2132,7 +2395,8 @@
         "t2106-ph-plan"
       ],
       "est_min": 140,
-      "note": "21.38M -> 18.73M people over the 28 rows; kpa, ctn have pop_vs_plan relaxes; exit 3 names the restore.py undo"
+      "note": "21.38M -> 18.73M people over the 28 rows; kpa, ctn have pop_vs_plan relaxes; exit 3 names the restore.py undo",
+      "hold": "orchestrator: redo on the Philippines' new row ids after t4686-ph-succ (22 of its 28 rows retire in T-4686); notes/T-4686.md"
     },
     {
       "id": "t2108-nz",
