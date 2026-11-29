@@ -74,7 +74,7 @@ of its proxies where it has them. Measured by building Toronto from tier 0 again
   (`PLACE_JOBS_CAP`, `CELL_JOBS_K`) through the two building parts; the jobs the caps leave over go
   to the population part, and the pack's jobs source says how many. Only packs where OSM and GHSL
   are thin reach them. A country with workplace counts by small area (England's
-  BRES by LSOA) replaces the total and the proxy only spreads each area's count (tier0's `jobs`
+  BRES by LSOA; New Zealand's employees by SA2, with the World Bank's jobs a resident they leave out added by the proxy) replaces the total and the proxy only spreads each area's count (tier0's `jobs`
   hook). Why it may not carry over: an old mid-rise centre with a large commuter shed defeats it
   (London's proxy gives Westminster and the City a third of their BRES jobs, and no blend fixes it
   without wrecking Toronto, whose centre is towers). The total is the residents' rate, so a pack

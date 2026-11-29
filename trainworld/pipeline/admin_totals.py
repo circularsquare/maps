@@ -4,6 +4,7 @@ per country (CONFIGS); no code per country.
     python pipeline/admin_totals.py check <ISO2>          the join: codes unique, every unit a total, parents' sums
     python pipeline/admin_totals.py ghsl <ISO2>           GHSL's people per unit, cached (the shares mode needs it)
     python pipeline/admin_totals.py dry <ISO2> [ids..]    per built pack: GHSL's people, and the census's after scaling
+    python pipeline/admin_totals.py jobs <ISO2> [ids..]   per built pack: its jobs from the config's jobs table (nothing written)
 
 A config names a polygon file (layer, code field, name field) and a totals file (an .xlsx sheet, a
 .csv or a layer of the same geodatabase; code and population fields), so it covers COD-AB beside
@@ -16,6 +17,11 @@ a config to part of the country; the cells of other units keep GHSL's people. Mo
   inside the outline, by GHSL's share).
 - "shares", for an old count: each unit gets GHSL's people over its `hold` parent (default `parent`)
   times the unit's census share of that parent, so the years of growth since the count are GHSL's.
+
+A config may carry `jobs`, a table of workplace counts by the same units (T-2108: the units' employees): the
+pack's jobs are each unit's count spread over its cells by tier 0's proxy (the part of a unit the outline cuts by
+GHSL's people), plus the jobs a resident the table leaves out (the World Bank's figure less the table's national
+count over the census's people) spread over the pack by the proxy.
 
 A country module's plan_hooks puts `admin_totals: admin_totals.hook("XX")` in its rows' config; for a
 country with no module, this file's own plan_hooks does (a zone rule's "module": "admin_totals").
@@ -95,6 +101,12 @@ CONFIGS = {
         "parent": None,
         "national_total": (4_993_920, 0.0001),
         "mode": "factor",
+        # T-2108: employees on a payroll at their workplace's SA2 (rounded to 10 or 50; no working owners, so the World
+        # Bank's rate adds the rest)
+        "jobs": {"source": "Stats NZ Business Demography February 2025, employee count by SA2 (ArcGIS Online, CC BY 4.0)",
+                 "url": "https://services2.arcgis.com/vKb0s8tBIA3bdocZ/arcgis/rest/services/"
+                        "2025_employees_by_statistical_area_2_2/FeatureServer",
+                 "file": "NZ/nz_employees_2025.csv", "made_by": "tools/country/nz_employees.py", "code": "code", "count": "ec"},
     },
     # T-2079: the 2022 register plus the Syrians under temporary protection it leaves out; the four earthquake provinces
     # scaled to their 2023 register totals (tools/country/turkey_census.py)
@@ -426,6 +438,11 @@ def join_check(iso):
         off = [(p, s, have.get(p)) for p, s in by.items() if have.get(p) is None or abs(s - have[p]) > 0.5]
         say(not off, f"units summed into {len(by)} parents equal the parent rows; off: {len(off)} "
                      + ", ".join(f"{p} {s:,.0f} vs {t if t is None else f'{t:,.0f}'}" for p, s, t in off[:5]))
+    if cfg.get("jobs"):
+        have_j, polygons = read_jobs(cfg), set(pol.code)
+        lost = {c: v for c, v in have_j.items() if c not in polygons}
+        say(True, f"jobs table: {len(have_j):,} rows, {sum(have_j.values()):,.0f} workers; {len(lost)} rows without a polygon "
+                  f"({sum(lost.values()):,.0f} workers); {len(polygons - set(have_j))} polygons without a row")
     if cfg.get("national_total"):  # a file with no parent or national rows: its units against the published total
         nat, within = cfg["national_total"]
         say(abs(u.census.sum() - nat) <= within * nat, f"units sum to {u.census.sum():,.0f}; the published total "
@@ -436,6 +453,13 @@ def join_check(iso):
         nat = have.get(cfg.get("national"))
         say(nat is not None and abs(u.census.sum() - nat) < 0.5, f"units sum to {u.census.sum():,.0f}; national row {nat if nat is None else f'{nat:,.0f}'}")
     return ok, lines
+
+
+def read_jobs(cfg):
+    """{code: workplace count} of the config's jobs table, every row (a blank count is 0)."""
+    j = cfg["jobs"]
+    df = pd.read_csv(source_path(j), dtype={j["code"]: str})
+    return dict(zip(_codes(df[j["code"]]), pd.to_numeric(df[j["count"]], errors="coerce").fillna(0.0)))
 
 
 def ghsl_table(iso, epoch=2020):
@@ -493,10 +517,57 @@ def hook(iso, epoch=2020):
     return admin_totals
 
 
+def jobs_hook(iso, epoch=2020):
+    """tier0's `jobs` for a country whose config has a jobs table: (city, boundary, sig, proxy weight) -> (jobs per
+    signal cell, source text). Each unit's count, times the share of its GHSL people the pack's cells hold where the
+    outline cuts it, is spread over the unit's cells by the weight; the jobs a resident the table leaves out (see the
+    module text) go over the whole pack by the weight."""
+    cfg = CONFIGS[iso]
+
+    def jobs(city, boundary, sig, weight):
+        import england
+        import tier0
+        u, count = units(iso), read_jobs(cfg)
+        geoms = u.geometry.to_numpy()
+        hit = np.array(sorted(shapely.STRtree(geoms).query(boundary, predicate="intersects")), int)
+        shapely.prepare(boundary)
+        inside = shapely.contains(boundary, geoms[hit])
+        lat, lon = np.asarray(sig["lat"], float), np.asarray(sig["lon"], float)
+        pairs = [(u.code.iat[i], geoms[i]) for i in hit]
+        idx, _ = england.cell_units(lat, lon, pairs)
+        ghs = np.asarray(sig.get("pop_ghs", sig["pop"]), float)
+        held = np.bincount(idx[idx >= 0], weights=ghs[idx >= 0], minlength=len(hit))
+        whole = ghsl_table(iso, epoch)
+        share = np.ones(len(hit))
+        for k, i in enumerate(hit):
+            if not inside[k]:  # as tier0.scale_to_units: a unit GHSL puts no one in is wholly in or out by its point
+                w = whole.get(pairs[k][0], 0.0)
+                share[k] = min(held[k] / w, 1.0) if w > 0 else float(shapely.contains(boundary, geoms[i].representative_point()))
+        mine = {c: count.get(c, 0.0) * s for (c, _), s in zip(pairs, share)}
+        out = england.spread_totals(lat, lon, pairs, mine, weight)
+        table = float(out.sum())
+        jpr = tier0.worldbank(iso)
+        nat_people = float(u.census.sum())
+        gap = max(jpr[0] - sum(count.values()) / nat_people, 0.0)
+        P, wt = float(np.sum(sig["pop"])), np.asarray(weight, float)
+        out += gap * P * wt / max(wt.sum(), 1e-30)
+        j = cfg["jobs"]
+        print(f"  {j['source']}: {len(hit):,} units touch the outline ({int((share < 0.999).sum())} cut), {table:,.0f} workers, "
+              f"plus {gap:.3f} a resident x {P:,.0f} people (World Bank {jpr[2]} {jpr[0]:.3f} a resident less the table's "
+              f"{sum(count.values()) / nat_people:.3f}): {out.sum():,.0f} jobs, {out.sum() / max(P, 1):.3f} a resident", flush=True)
+        return out, (f"{j['source']}, spread over each SA2's cells, plus {gap:.3f} jobs a resident it leaves out (working "
+                     f"owners and others off the payroll: World Bank {jpr[2]} jobs a resident less the table's national count)")
+    return jobs
+
+
 def plan_hooks(row):
     """The keys for a planned row of a country with a config, so a zone rule's `module` can be this
     file with no country module."""
-    return {"admin_totals": hook(row["iso2"])}
+    iso, cfg = row["iso2"], CONFIGS[row["iso2"]]
+    hooks = {"admin_totals": hook(iso)}
+    if cfg.get("jobs"):
+        hooks.update(jobs=jobs_hook(iso), jobs_url=cfg["jobs"]["url"])
+    return hooks
 
 
 # ---------------------------------------------------------------- the dry report
@@ -536,6 +607,28 @@ def dry_pack(iso, cid, epoch=2020, quiet=True):
             "province": max(prov, key=prov.get) if prov else None}
 
 
+def dry_jobs(iso, cid, epoch=2020):
+    """What the jobs hook would give a built pack, from its signal cache and outline (nothing written): {id, people, jobs
+    (table plus the jobs it leaves out), proxy (tier 0's proxy alone, the rate x the people), moved (the share of jobs in
+    other cells than the proxy puts them), top (the densest cell's share of jobs), top_proxy}."""
+    import contextlib
+    import io
+    import plan_config
+    import tier0
+    z = np.load(os.path.join(b.WORK, f"{cid}.tier0_signals.npz"))
+    sig = {k: z[k] for k in z.files}
+    boundary = outline(cid)
+    blend = plan_config.job_blend(iso)
+    w = tier0.jobs_from(sig, 1.0, blend)
+    with contextlib.redirect_stdout(io.StringIO()):
+        jobs, _ = jobs_hook(iso, epoch)(cid, boundary, sig, w)
+    P = float(sig["pop"].sum())
+    proxy = tier0.jobs_from(sig, P * tier0.worldbank(iso)[0], blend, capped=True)
+    return {"id": cid, "people": P, "jobs": float(jobs.sum()), "proxy": float(proxy.sum()),
+            "moved": float(0.5 * np.abs(jobs / jobs.sum() - proxy / proxy.sum()).sum()),
+            "top": float(jobs.max() / jobs.sum()), "top_proxy": float(proxy.max() / proxy.sum())}
+
+
 def plan_ids(iso):
     import plan_config
     rows, _ = plan_config.load()
@@ -543,7 +636,7 @@ def plan_ids(iso):
 
 
 def main(argv):
-    if len(argv) < 2 or argv[0] not in ("check", "ghsl", "dry"):
+    if len(argv) < 2 or argv[0] not in ("check", "ghsl", "dry", "jobs"):
         raise SystemExit(__doc__)
     cmd, iso = argv[0], argv[1]
     if cmd == "check":
@@ -556,6 +649,13 @@ def main(argv):
         print(f"{len(g):,} units: GHSL {sum(g.values()):,.0f}, census {u.census.sum():,.0f}")
         return
     ids = argv[2:] or plan_ids(iso)
+    if cmd == "jobs":
+        print("id\tpeople\tjobs\tjobs a resident\tproxy alone\tmoved\ttop cell\tproxy's top cell", flush=True)
+        for cid in ids:
+            r = dry_jobs(iso, cid)
+            print(f"{r['id']}\t{r['people']:,.0f}\t{r['jobs']:,.0f}\t{r['jobs'] / r['people']:.3f}\t{r['proxy']:,.0f}\t{r['moved']:.1%}"
+                  f"\t{r['top']:.2%}\t{r['top_proxy']:.2%}", flush=True)
+        return
     print("id\tGHSL\tcensus\told rule\tunits\tcut\tFLAG\tparent\tmain units census\tmain units GHSL", flush=True)
     for cid in ids:
         r = dry_pack(iso, cid)

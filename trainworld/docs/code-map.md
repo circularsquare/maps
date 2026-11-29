@@ -553,7 +553,7 @@ Run with `..\venv\Scripts\python.exe` (the maps venv).
   `fitted_curves.json` (written by `pipeline/curves/t314_loo.py table`, T-314; `scale_to_units` the
   census totals by unit, `ghsl_people` GHSL's people per polygon); `admin_totals.py`: the generic
   `admin_totals` reader, one CONFIGS entry per country (Indonesia, the Philippines; `check`, `ghsl`,
-  `dry`; T-2084); `canada.py`: Canada's adapters;
+  `dry`, `jobs`; T-2084, T-2108's workplace counts by unit); `canada.py`: Canada's adapters;
   `england.py`: England's inputs for a tier 0 city (ITL3 outline, Census 2021 district totals;
   T-288; England's census upgrades go here, T-360); `france.py`: France's (départements
   dissolved from communes, legal population by commune, INSEE jobs by commune of work; T-289);
@@ -689,7 +689,7 @@ Run with `..\venv\Scripts\python.exe` (the maps venv).
 - `enrich_all.py`'s steps, each also run alone on a finished pack: `enrich_airports.py`, `enrich_everyday.py`, `enrich_parks.py`, `enrich_schools.py` (with `education_sources.py`), `enrich_universities.py`; they share `overpass.py` (one cached Overpass request, kept as `.json.gz`) and `arcgis.py` (one cached, paged ArcGIS REST query).
 - Calibration cities beside `calib_tyo.py`: `calib_lon.py`, `calib_par.py`, `calib_seo.py`, `calib_sdj.py` and `calib_tor.py` hold each city's trips file and targets for `realnet.py` and `calib.py`.
 - US helpers: `spread.py` (each census block's people and jobs over H3 cells), `wfh.py` (work from home from the ACS), `group_quarters.py` (people in institutional group quarters), `fit_decay.py` (the gravity decay fitted against LODES OD), `lumps.py` (job cells far above their neighbourhood), `look_water.py` (a look-image of a pack's water mask).
-- `tools/country/` (adding-a-country.md's scripts): `backup.py` and `restore.py` (the shared files a run or join rewrites, saved and put back), `setbuilt.py` (parked plan rows set back to built), `stale.py` (market packs naming a market place with no pack), `setup_sim.py` (a sim copy for a long run), `start_hidden.ps1` and `waitany.ps1` (a detached start and the one background wait), and the census inputs of `admin_totals.py`: `turkey_census.py` (Turkey's people by ilce), `india_census.py` (India's two files), `cambodia_census.py` (Cambodia by district), `colombia_census.py` (Colombia by municipio, T-2712), `egypt_census.py` (Egypt by governorate, T-2956).
+- `tools/country/` (adding-a-country.md's scripts): `backup.py` and `restore.py` (the shared files a run or join rewrites, saved and put back), `setbuilt.py` (parked plan rows set back to built), `stale.py` (market packs naming a market place with no pack), `setup_sim.py` (a sim copy for a long run), `start_hidden.ps1` and `waitany.ps1` (a detached start and the one background wait), and the census inputs of `admin_totals.py`: `turkey_census.py` (Turkey's people by ilce), `india_census.py` (India's two files), `cambodia_census.py` (Cambodia by district), `colombia_census.py` (Colombia by municipio, T-2712), `egypt_census.py` (Egypt by governorate, T-2956), `nz_employees.py` (New Zealand's employees by SA2, T-2108).
 
 ### The Northeast's build order
 
