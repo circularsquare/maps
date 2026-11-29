@@ -4,7 +4,8 @@
 // train may come no closer than a small gap behind the back of the train ahead on its track, nor
 // onto a merge another train is on. Held trains are drawn late in their own run (`lag`, game
 // seconds, per trip of the renderer's buffer), so they keep their stops and speeds, and once clear
-// they make the lag up at LAG_DECAY. Lengths are the trains' own: zoomed out, where a train is drawn
+// they make the lag up at LAG_DECAY, and at once in a stand of their own timetable once free: one held
+// behind a train standing out a timetabled wait would else stand its own copy of it too. Lengths are the trains' own: zoomed out, where a train is drawn
 // longer, lines sharing track are drawn side by side (T-1799). Display only: run times, boarding and
 // demand go by the timetable (notes/T-1965.md says what is a lie).
 //
@@ -46,6 +47,10 @@ export const LAG_DECAY = 0.3;
 /** No train is held further behind its timetable than this, s: past it the timetable is too far
  * from what can be drawn (a pattern the following loss does not foresee) and it is let through. */
 const LAG_MAX = 1200;
+/** T-3264: the lag of a dropped trip, past any trip's length: drawn, picked and tagged nowhere. A train
+ * the guard would hold later than LAG_MAX is dropped rather than drawn through the train it waits for,
+ * with its later trips already due; it comes back on time at its first departure not yet due. */
+export const LAG_DROPPED = 1e9;
 /** A clock step longer than this (a load, a jump of the clock) starts every train on its timetable. */
 const JUMP_S = 900;
 /** Trains this far outside the view, CSS px, are guarded too, so one coming in is already in place. */
@@ -99,6 +104,8 @@ export interface GuardFrame {
 export class TrainGuard {
   /** per trip of the buffer: game seconds it is drawn behind its timetable */
   lag = new Float32Array(0);
+  /** per trip: its lag was taken from the train ahead (held behind it), so a stand of its own timetable's can take it back */
+  private gapped = new Uint8Array(0);
   /** per trip: its offset along its run as last drawn, NaN when not guarded last frame */
   private prevS = new Float64Array(0);
   /** per trip: the conflict it is waiting at (-1 none) and since when (game s - epoch) */
@@ -138,11 +145,17 @@ export class TrainGuard {
    * its stop past it (`singleSpan`) */
   private singleCache = new Map<number, number>();
   private singlePhases: Float32Array | null = null;
+  /** per profile and hold point: where it stands by its timetable just past it (`standNear`) */
+  private standCache = new Map<number, number>();
+  private standPhases: Float32Array | null = null;
   /** the last frame: trains standing for single track; since the last `resetCounts`, trains let on
    * at LAG_MAX (checks) */
   singleHeld = 0;
   singleLetOn = 0;
-  /** the game time of the last update: the lags hold for the frame drawn at it */
+  /** since the last `resetCounts`: trips dropped at LAG_MAX (checks) */
+  droppedCount = 0;
+  /** this frame: trips held past LAG_MAX, dropped at the end of `update` */
+  private drop = new Set<number>();  /** the game time of the last update: the lags hold for the frame drawn at it */
   lastTime = NaN;
   /** the next trip of each line, found by its run and departure: (line * 2 + run) * 1e7 + round(dep * 100)
    * (a line with an even number of trains sends one from each end at once, T-3202) */
@@ -197,6 +210,7 @@ export class TrainGuard {
     this.conflictLetThrough = 0;
     this.passedBy = 0;
     this.singleLetOn = 0;
+    this.droppedCount = 0;
   }
 
   setNetwork(n: NetworkBuffers) {
@@ -375,7 +389,7 @@ export class TrainGuard {
   private remap(f: GuardFrame) {
     const n = f.trips.length / 2;
     const lag = new Float32Array(n), prevS = new Float64Array(n).fill(NaN);
-    const waitRes = new Int32Array(n).fill(-1), waitFrom = new Float64Array(n);
+    const waitRes = new Int32Array(n).fill(-1), waitFrom = new Float64Array(n), gapped = new Uint8Array(n);
     const old = this.trips;
     if (old && this.lag.length) {
       const was = new Map<string, number>();
@@ -386,6 +400,7 @@ export class TrainGuard {
           lag[i] = this.lag[j];
           prevS[i] = this.prevS[j];
           waitRes[i] = this.waitRes[j];
+          gapped[i] = this.gapped[j];
           waitFrom[i] = this.waitFrom[j] + this.epoch - f.epoch;
         }
       }
@@ -394,6 +409,7 @@ export class TrainGuard {
     this.prevS = prevS;
     this.waitRes = waitRes;
     this.waitFrom = waitFrom;
+    this.gapped = gapped;
     this.trips = f.trips;
     this.epoch = f.epoch;
     this.nextIndex.clear();
@@ -442,7 +458,9 @@ export class TrainGuard {
     for (let i = 0; i < nTrips; i++) {
       const p = f.trips[i * 2], line = profileLine(p);
       const l0 = lag[i];
+      if (l0 >= LAG_DROPPED) { prevS[i] = NaN; continue; }
       const li = l0 > decay ? l0 - decay : 0;
+      if (!li) this.gapped[i] = 0;
       if (this.guarded[line] && seen[line] === 2) {
         seen[line] = 1;
         if (f.project && box) {
@@ -499,6 +517,7 @@ export class TrainGuard {
       return changed;
     }
     this.singleWait.clear();
+    this.drop.clear();
     if (this.singles && this.singleOn.size && this.holdOnSingles(f, cand, cs, half, tauOf)) changed = true;
     if (conflicts && (this.crossOn.size || this.moveRes.length)) {
       if (this.holdAtConflicts(f, cand, cs, half, tauOf)) changed = true;
@@ -613,23 +632,67 @@ export class TrainGuard {
       const i = cand[c], p = f.trips[i * 2];
       if (sNew[c] < cs[c] - 1e-3) {
         const tau = timeAt(n, p, Math.max(0, sNew[c]), tauOf[c]);
-        const l = Math.min(LAG_MAX, uTime - f.trips[i * 2 + 1] - tau);
+        const l = this.capLag(i, uTime - f.trips[i * 2 + 1] - tau);
         if (l > lag[i]) { lag[i] = l; changed = true; }
+        this.gapped[i] = 1;
         this.heldCount++;
+      } else if (this.gapped[i] && lag[i] > 0 && this.waitRes[i] < 0 && !this.singleWait.has(i) && !(outer && outer[c] >= 0)) {
+        // free again, and standing in a stop its own timetable has (a hold at a merge, charged to it
+        // already): the wait it stood behind the train ahead was this one, so it leaves when its
+        // timetable says, the stand shortened by the lag. Where it stands is the same.
+        const l = uTime - f.trips[i * 2 + 1] - timeAt(n, p, cs[c], uTime - f.trips[i * 2 + 1]);
+        if (l < lag[i] - 0.5) { lag[i] = Math.max(0, l); changed = true; }
       }
       prevS[i] = sNew[c] < cs[c] - 1e-3 ? profileS(n, p, uTime - f.trips[i * 2 + 1] - lag[i]) : cs[c];
       // still running when its train is due out again: its next trip leaves that much later
-      if (lag[i] > 0 && f.ends && f.nexts) {
-        const dep = f.trips[i * 2 + 1], arrive = dep + meta[p * 4 + 2] + lag[i], next = f.nexts[i];
-        if (arrive > f.ends[i] && Number.isFinite(next)) {
-          // (the other run, but for a loop)
-          const at = (run: number) => this.nextIndex.get((profileLine(p) * 2 + run) * 1e7 + Math.round(next * 100));
-          const j = at(1 - profileRun(p)) ?? at(profileRun(p));
-          if (j !== undefined && lag[j] < Math.min(LAG_MAX, arrive - next)) { lag[j] = Math.min(LAG_MAX, arrive - next); changed = true; }
+      if (lag[i] > 0 && f.ends && f.nexts && !this.drop.has(i)) {
+        const dep = f.trips[i * 2 + 1], arrive = dep + meta[p * 4 + 2] + lag[i];
+        // and on down its train's trips not started yet, which carry nothing themselves: else a trip
+        // after the next would leave on time and draw the train twice (T-3264)
+        let at = i, end = arrive;
+        for (let k = 0; k < 8 && end > f.ends[at]; k++) {
+          const j = this.nextOf(f, at), want = end - f.nexts[at];
+          if (j === undefined || !(lag[j] < Math.min(LAG_MAX, want))) break;
+          lag[j] = this.capLag(j, want);
+          changed = true;
+          if (lag[j] >= LAG_MAX) break;
+          at = j;
+          end = f.trips[j * 2 + 1] + meta[f.trips[j * 2] * 4 + 2] + lag[j];
         }
       }
     }
+    for (const i of this.drop) { this.dropTrain(f, i, uTime); changed = true; }
     return changed;
+  }
+
+  /** A lag `l` for trip `i`, at most LAG_MAX; one past it marks the trip to be dropped (T-3264). */
+  private capLag(i: number, l: number): number {
+    if (l <= LAG_MAX) return l;
+    this.drop.add(i);
+    return LAG_MAX;
+  }
+
+  /** The trip trip `i`'s train takes next (`nexts`; the other run, but for a loop), undefined none. */
+  private nextOf(f: GuardFrame, i: number): number | undefined {
+    const next = f.nexts?.[i];
+    if (next === undefined || !Number.isFinite(next)) return undefined;
+    const p = f.trips[i * 2];
+    const at = (run: number) => this.nextIndex.get((profileLine(p) * 2 + run) * 1e7 + Math.round(next * 100));
+    return at(1 - profileRun(p)) ?? at(profileRun(p));
+  }
+
+  /** T-3264: trip `i` is dropped, and so are its train's next trips already due (`uTime`, game s -
+   * epoch); the first not yet due leaves on time. */
+  private dropTrain(f: GuardFrame, i: number, uTime: number) {
+    const lag = this.lag;
+    this.droppedCount++;
+    for (let j: number | undefined = i, k = 0; j !== undefined && k < 64; j = this.nextOf(f, j), k++) {
+      if (k > 0 && lag[j] >= LAG_DROPPED) break;
+      this.prevS[j] = NaN;
+      this.waitRes[j] = -1;
+      if (k > 0 && f.trips[j * 2 + 1] > uTime) { lag[j] = 0; break; }
+      lag[j] = LAG_DROPPED;
+    }
   }
 
   /**
@@ -639,36 +702,94 @@ export class TrainGuard {
    */
   private holdForPlaces(f: GuardFrame, cand: number[], cs: number[], half: number[], tauOf: number[], sNew: number[]) {
     const B = f.bays!, n = this.net!, meta = n.meta, prevS = this.prevS;
-    // each candidate standing at its last stop (its turnaround inside its trip, T-2980)
-    const stand = cand.map((c, k) => tauOf[k] >= arriveS(n, f.trips[c * 2]));
+    // each candidate standing at its last stop (its turnaround inside its trip, T-2980): by its
+    // timetable and lag, and drawn there last frame too. T-3231: a train held short of the crossover
+    // a few seconds out is due there by its decayed lag one long frame later, and would go in unheld.
+    const stand = cand.map((i, k) => {
+      const p = f.trips[i * 2], a = arriveS(n, p);
+      if (tauOf[k] < a) return false;
+      return Number.isNaN(prevS[i]) || prevS[i] >= profileS(n, p, a) - 2;
+    });
+    const leaving = (x: number) => {
+      const ox = cand[x] * BAY_STRIDE;
+      return B[ox] >= 4 && cs[x] - half[x] < Math.max(bayP(B[ox + 1]), 2 * half[x] + 5);
+    };
     const taken = new Set<number>();
     for (let c = 0; c < cand.length; c++) {
-      const i = cand[c], o = i * BAY_STRIDE;
-      if (stand[c] && B[o + 2] >= 4) taken.add(B[o + 2]);
-      else if (B[o] >= 4 && cs[c] - half[c] < Math.max(bayP(B[o + 1]), 2 * half[c] + 5)) taken.add(leftFrom(B[o]));
-    }
-    if (!taken.size) return;
-    for (let c = 0; c < cand.length; c++) {
+      const o = cand[c] * BAY_STRIDE;
+      // (by one on its way in too: the nearest takes it first, below)
+      if (B[o + 2] >= 4) taken.add(B[o + 2]);
+      if (leaving(c)) taken.add(leftFrom(B[o]));
+    }    if (!taken.size) return;
+    const toEnd = (c: number) => meta[f.trips[cand[c] * 2] * 4 + 3] - (Number.isNaN(prevS[cand[c]]) ? cs[c] : prevS[cand[c]]);
+    // T-3231: per place, the trains past their hold point on the way in (`going`) and those waiting at
+    // it (`queued`), as drawn this frame. Nearest first, so the one ahead is placed when the next is
+    // looked at: the following rule ran before this, behind where the one ahead would be unheld.
+    const going = new Map<number, number[]>(), queued = new Map<number, number[]>();
+    const add = (m: Map<number, number[]>, k: number, c: number) => {
+      const v = m.get(k);
+      if (v) v.push(c);
+      else m.set(k, [c]);
+    };
+    const order = cand.map((_, c) => c).sort((a, b) => toEnd(a) - toEnd(b) || a - b);
+    for (const c of order) {
       const i = cand[c], p = f.trips[i * 2], o = i * BAY_STRIDE, place = B[o + 2];
       if (place < 4 || !taken.has(place) || stand[c]) continue;
+      const L = meta[p * 4 + 3], plat = Math.max(bayP(B[o + 3]), 2 * half[c] + 5), short = L - plat - TURNBACK_M - GUARD_GAP_M - half[c];
+      // (where its timetable has it stand for the place further on, its front short of the platform, it
+      // waits there: held short of that, it would carry the timetable's whole wait as lag)
+      const st = this.standNear(n, p, short, L - plat - half[c]), hold = Number.isNaN(st) ? short : st;
       // standing there itself, or leaving from it, is not taking it from itself; nor is one standing
-      // to leave over single track until this one is in (T-3202), which would wait for it for ever
-      let other = false;
-      for (let x = 0; x < cand.length && !other; x++) {
+      // to leave over single track until this one is in (T-3202), which would wait for it for ever.
+      // One standing there or on its way in ahead of this one holds it short of the crossover, or,
+      // where this one is past that already, its train length and the gap behind its back: the
+      // following rule leaves out a train standing at an end, and the two would stand on one platform.
+      // One waiting at the hold point ahead of it only keeps it that far behind
+      let other = false, behind = Infinity;
+      const ahead = (x: number, holds: boolean) => {
+        if (holds) other = true;
+        const q = f.trips[cand[x] * 2];
+        behind = Math.min(behind, L - (meta[q * 4 + 3] - sNew[x] + half[x]) - GUARD_GAP_M - half[c]);
+      };
+      for (let x = 0; x < cand.length; x++) {
         if (x === c || this.singleWait.has(cand[x])) continue;
-        const j = cand[x], ox = j * BAY_STRIDE;
-        other = (B[ox + 2] === place && stand[x]) || (leftFrom(B[ox]) === place && cs[x] - half[x] < Math.max(bayP(B[ox + 1]), 2 * half[x] + 5));
+        if (B[cand[x] * BAY_STRIDE + 2] === place && stand[x]) ahead(x, true);
+        else if (leftFrom(B[cand[x] * BAY_STRIDE]) === place && leaving(x)) other = true;
       }
-      if (!other) continue;
-      const L = meta[p * 4 + 3], hold = L - Math.max(bayP(B[o + 3]), 2 * half[c] + 5) - TURNBACK_M - GUARD_GAP_M - half[c];
+      for (const x of going.get(place) ?? []) ahead(x, true);      for (const x of queued.get(place) ?? []) ahead(x, false);
       const was = Number.isNaN(prevS[i]) ? cs[c] : prevS[i];
-      // already over the crossover: it goes on
-      if (was > hold + 1) continue;
-      if (sNew[c] > hold) {
-        if (this.placeLog && this.placeLog.length < 40) this.placeLog.push({ t: f.time, i, place, s: +cs[c].toFixed(0), L: meta[p * 4 + 3], lag: this.lag[i], who: cand.map((j, x) => [j, B[j * BAY_STRIDE], B[j * BAY_STRIDE + 2], stand[x] ? 1 : 0, +(cs[x] - half[x]).toFixed(0), +tauOf[x].toFixed(0), +this.lag[j].toFixed(0), f.trips[j * 2]]).filter((w) => leftFrom(w[1] as number) === place || w[2] === place) });
-        sNew[c] = Math.max(0, hold);
+      // already over the crossover: it goes on, behind the one ahead
+      const cap = other && was <= hold + 1 ? Math.min(hold, behind) : behind;
+      if (sNew[c] > cap) {
+        if (this.placeLog && this.placeLog.length < 40) this.placeLog.push({ t: f.time, i, place, s: +cs[c].toFixed(0), L: meta[p * 4 + 3], lag: this.lag[i], cap: +cap.toFixed(0), who: cand.map((j, x) => [j, B[j * BAY_STRIDE], B[j * BAY_STRIDE + 2], stand[x] ? 1 : 0, +(cs[x] - half[x]).toFixed(0), +tauOf[x].toFixed(0), +this.lag[j].toFixed(0), f.trips[j * 2]]).filter((w) => leftFrom(w[1] as number) === place || w[2] === place) });
+        sNew[c] = Math.max(0, cap);
       }
+      if (sNew[c] > hold + HOLD_TOL_M) add(going, place, c);
+      else if (sNew[c] >= hold - HOLD_TOL_M) add(queued, place, c);
     }
+  }
+
+  /** T-3231: the furthest offset in (`from`, `to`] along its run where profile `p` stands still by its
+   * timetable before its last stop (the capacity's hold for a place at its end), NaN none. */
+  private standNear(n: NetworkBuffers, p: number, from: number, to: number): number {
+    if (this.standPhases !== n.phases) { this.standCache.clear(); this.standPhases = n.phases; }
+    const key = p * 2 ** 27 + Math.round(from * 2);
+    const had = this.standCache.get(key);
+    if (had !== undefined) return had;
+    const ph = n.phases, first = n.meta[p * 4], count = n.meta[p * 4 + 1];
+    let out = NaN;
+    // (the last phase brakes to the last stop and stays)
+    for (let k = first; k + 1 < first + count; k++) {
+      const t0 = ph[k * 4], v = ph[k * 4 + 2], acc = ph[k * 4 + 3], t1 = ph[(k + 1) * 4];
+      let s = ph[k * 4 + 1];
+      if (v !== 0 || acc !== 0) {
+        if (!(acc < 0) || t0 + v / -acc >= t1 - 1e-3) continue;
+        s += (v * v) / (2 * -acc);
+      }
+      if (s > from && s <= to) out = s;
+    }
+    this.standCache.set(key, out);
+    return out;
   }
 
   /**
@@ -790,7 +911,7 @@ export class TrainGuard {
             // this one too (so it does not block it while it waits) and takes no turn here; one
             // found long over it (come into view there) is left where it is
             if (A < uTime && uTime - A <= CONFLICT_WAIT_MAX && lag[i] <= 2 * CONFLICT_WAIT_MAX) {
-              lag[i] = Math.min(LAG_MAX, lag[i] + uTime - A);
+              lag[i] = this.capLag(i, lag[i] + uTime - A);
               tauOf[c] = uTime - f.trips[i * 2 + 1] - lag[i];
               cs[c] = profileS(n, p, tauOf[c]);
               changed = moved = true;
@@ -850,7 +971,7 @@ export class TrainGuard {
           // it goes at `go`: late by go - A, or standing at the hold point until then
           const extra = Math.min(go, uTime) - A;
           if (extra > 0) {
-            const l = Math.min(LAG_MAX, lag[i] + extra);
+            const l = this.capLag(i, lag[i] + extra);
             if (l - lag[i] > 1e-3) moved = true;
             if (l !== lag[i]) { lag[i] = l; changed = true; }
             tauOf[c] = uTime - f.trips[i * 2 + 1] - lag[i];
@@ -937,8 +1058,9 @@ export class TrainGuard {
           }
         }
         if (go > A + 1e-6 && lag[i] + Math.min(go, uTime) - A > LAG_MAX) {
-          // waited too long behind a timetable that cannot be drawn: let on, drawn through
+          // waited too long behind a timetable that cannot be drawn: let on this frame, then dropped
           this.singleLetOn++;
+          this.drop.add(i);
           go = A;
         }
         grants.push(c, way, go, go + occ);

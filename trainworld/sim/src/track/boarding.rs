@@ -1071,6 +1071,8 @@ impl Boarding {
                     let mid = epoch + 1800.0;
                     let p0 = pulses.len();
                     let carried = self.pulses(net, svc, game, (l, r, k), arr, node, &mut pulses);
+                    let steady = arr.rate(mid) * (1.0 - carried);
+                    hour::fit_pulses(arr, epoch, &events[start * 2..], steady, &mut pulses[p0..]);
                     // before the hour, only those still waiting when it starts
                     let since = events[start * 2];
                     let kept = p0 + pulses[p0..].partition_point(|p| p.0 <= since);
@@ -1080,7 +1082,7 @@ impl Boarding {
                         l as f32,
                         r as f32,
                         d0 as f32,
-                        (arr.rate(mid) * (1.0 - carried)) as f32,
+                        steady as f32,
                         ra.left_h[k * 24 + hour],
                         ra.wait_h[k * 24 + hour],
                         (arr.cum(epoch + 3600.0) - arr.cum(epoch.max(open_k).min(epoch + 3600.0))) as f32,
@@ -1169,6 +1171,18 @@ impl Boarding {
         out
     }
 
+    /// T-2337: per hour of the day, the load on the line's fullest stretch as a share of the rated load
+    /// (`stretch_hours`): the line's load by hour, 24 numbers (zeros for a line with no stretch).
+    fn hour_peaks(acc: &LineAccount, ls: &LineSvc) -> Vec<f64> {
+        let mut out = vec![0.0f64; 24];
+        for by_hour in Self::stretch_hours(acc, ls).chunks(24) {
+            for (o, &v) in out.iter_mut().zip(by_hour) {
+                *o = o.max(v);
+            }
+        }
+        out
+    }
+
     /// The riders changing onto platform `q` (line, run, stop) from other lines' trains (T-554),
     /// in the hour before game time `epoch` and the hour from it: each hour, a feeding
     /// platform's share of `q`'s boardings (demand's transfers a day over its boardings a day) of
@@ -1203,7 +1217,7 @@ impl Boarding {
             let run = &fls.runs[(f.run as usize).min(1)];
             let Some(fnode) = fls.stop_node((f.run as usize).min(1), kf) else { continue };
             let fnode = fnode as usize;
-            let d = (net.node_x[fnode] - x0).hypot(net.node_y[fnode] - y0) / net.k_at(y0);
+            let d = crate::track::frame::wrap_dx(net.node_x[fnode] - x0).hypot(net.node_y[fnode] - y0) / net.k_at(y0);
             let walk = d * XFER_DETOUR / XFER_MPS;
             let ts = ra.stop_times(kf);
             let ord = ts.ord;
@@ -1337,7 +1351,8 @@ impl Boarding {
     /// likewise (T-1255), then per period the rider-seconds waited after full trains at the first
     /// stop of each of the `n - 1` stretches, and the riders arriving there, each the fuller way's
     /// (T-1926), then per period the busiest hour's load on each stretch as a share of the rated
-    /// load (`period_peaks`, T-2236: the line panel's crowding). Empty without an account.
+    /// load (`period_peaks`, T-2236: the line panel's crowding), then the line's load by hour of the day, 24 numbers
+    /// (`hour_peaks`, T-2337). Empty without an account.
     pub fn line_periods(&self, svc: &Service, l: usize, day: usize) -> Vec<f64> {
         let kind = self.kind(day);
         let Some(Some(acc)) = self.accounts[kind].get(l) else { return vec![] };
@@ -1418,6 +1433,7 @@ impl Boarding {
         out.extend(stretch_here);
         out.extend(stretch_came);
         out.extend(Self::period_peaks(acc, ls));
+        out.extend(Self::hour_peaks(acc, ls));
         out
     }
 

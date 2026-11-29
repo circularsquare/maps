@@ -67,7 +67,7 @@ Generate **total** all-mode trips, then let the player's network earn rail's sha
   7.2k by rail alone in H1 2019. `px`, its
   *excess*, is how much more important the place is than its people say: the best Natural Earth 10m
   populated-places `scalerank` inside its zone's outline against the rank a place of its people has
-  (`20.80 - 1.08 ln(people)`), clipped to 0-3. Trimmed for map balance: the cap of 3 shrinks on a log
+  (`19.76 - 1.00 ln(people)` since T-4065's rewrite of the table on 2026-11-29, over 4,915 zones; it was `20.80 - 1.08`), clipped to 0-3. Trimmed for map balance: the cap of 3 shrinks on a log
   scale from 5M people within 300 km of the centre (own included) to none at 0.5M (Darwin, Anchorage,
   Reykjavík go to 0, Auckland to 2.3); Leh and Magong (Penghu) are set to 0 by hand. Beach and resort towns
   (`pipeline/market_resorts.json`: Wikidata's seaside resorts and resort towns and Wikipedia's
@@ -215,7 +215,7 @@ air by hours on the train: notes/T-712.md.
   speed from GRIP4 road density (110 km/h with at least 25 m of highway a km², else 85 with 25 m of
   highway and primary road, 55 with 100 m of any road, 20 with less) slowed by GEDTM30 slope (divided
   by 1 + (slope - 3°) / 6, highways excepted), open water at 6 km/h within 12 km of a shore, Wikidata's
-  fixed links as land; the drive is 24 + 1.252 x the path's minutes and its road 1.107 x the path's km.
+  fixed links as land (and Natural Earth's open ocean as water where the OSM coast has land, as in the Plata's upper estuary, T-3532); the drive is 24 + 1.252 x the path's minutes and its road 1.107 x the path's km.
   The table keeps each as a ratio to the rule's at the places' centres. T-2424: each place's search
   is read also at the other place's market zones, so each zone has its own ratios towards that place
   over the centres' (kept where 10% or more off; zones within 5 km of the other centre, or on a

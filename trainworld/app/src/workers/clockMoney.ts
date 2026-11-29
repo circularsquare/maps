@@ -511,8 +511,10 @@ export function settle(): boolean {
   return ended;
 }
 
+/** the line's load by hour that ends `line_periods` (T-2337; `HOURS` in game/today.ts, which a worker doesn't import) */
+const HOURS = 24;
 /** T-1677, T-2236: the per-period crowding numbers (the first `PERIODS * PERIOD_STRIDE` of
- * `line_periods`) and the busiest hour's load per period and stretch that ends it of each line in
+ * `line_periods`), the busiest hour's load per period and stretch, and the load by hour (T-2337) of each line in
  * `lines`, each line's as its count of numbers and then them (none for a line with no account). */
 export function linesPeriods(a: TrackApi, lines: number[], day: number): Float64Array {
   const P = PERIODS.length, block = P * 11;
@@ -520,12 +522,13 @@ export function linesPeriods(a: TrackApi, lines: number[], day: number): Float64
     const v = a.line_periods(n, day);
     // T-4149: kept in the track model per line while its account stands
     if (patchMode === "check" && !sameFloats64(v, a.line_periods_whole(n, day))) console.error(`T-4149 check: line ${n}'s periods read from the kept ones differ from a whole read`);
-    // per period: 11 numbers, 2 per stop, 3 per stretch (stops - 1): 5 * stops + 8
-    const stops = (v.length / P - 8) / 5, tail = Number.isInteger(stops) && stops > 1 ? P * (stops - 1) : 0;
-    if (v.length < block) return v;
-    const out = new Float64Array(block + tail);
+    // per period: 11 numbers, 2 per stop, 3 per stretch (stops - 1): 5 * stops + 8; then the 24 hours' loads (T-2337)
+    const stops = ((v.length - HOURS) / P - 8) / 5, tail = Number.isInteger(stops) && stops > 1 ? P * (stops - 1) : 0;
+    if (v.length < block + HOURS) return v;
+    const out = new Float64Array(block + tail + HOURS);
     out.set(v.subarray(0, block));
-    if (tail) out.set(v.subarray(v.length - tail), block);
+    if (tail) out.set(v.subarray(v.length - HOURS - tail, v.length - HOURS), block);
+    out.set(v.subarray(v.length - HOURS), block + tail);
     return out;
   });
   const out = new Float64Array(per.reduce((s, v) => s + 1 + v.length, 0));

@@ -30,6 +30,11 @@ export const tipStrip = (colours: string[], stops = false, weights?: number[]) =
 /** T-2772: a line of its own under a strip with a name at each end, the first left, the second right, each cut short with an ellipsis */
 const ENDS = /^\u000e([^\u001f]*)\u001f([^\u001f]*)$/;
 export const tipEnds = (a: string, b: string) => `\u000e${a.replace(/[\u0000-\u001f]/g, " ")}\u001f${b.replace(/[\u0000-\u001f]/g, " ")}`;
+/** T-2337: a line of its own in a hover's text drawn as a small bar plot (`tipBars`), one bar per cell as tall as
+ * its share of a full plot, in its colour, faded where `dim`; a dashed line marks `mark` of the plot's height. */
+const BARS = /^\x10([\d.]+)\|([^\x11]*)\x11$/;
+export const tipBars = (cells: { h: number; colour: string; dim?: boolean }[], mark: number) =>
+  `\x10${mark.toFixed(3)}|${cells.map((c) => `${Math.max(0, Math.min(1, c.h)).toFixed(3)}~${c.colour}~${c.dim ? 1 : 0}`).join(";")}\x11`;
 const STOP_CELL_PX = 6;
 /** a station dot and the gaps either side of it, and the widest a hover's text runs (`.tool-tag`) */
 const STOP_DOT_PX = 9, TAG_TEXT_PX = 328;
@@ -101,6 +106,20 @@ function lineEl(line: string): HTMLElement {
   if (strip) {
     d.className = strip[1] ? "tip-strip stops" : "tip-strip"; // i18n-ignore (CSS)
     stripCells(d, strip[2].split(";"), !!strip[1]);
+    return d;
+  }
+  const bars = BARS.exec(line);
+  if (bars) {
+    d.className = "tip-bars";
+    d.style.setProperty("--mark", `${Number(bars[1]) * 100}%`); // i18n-ignore (CSS)
+    for (const c of bars[2].split(";")) {
+      const [h, colour, dim] = c.split("~");
+      const bar = document.createElement("i");
+      bar.style.height = `${Number(h) * 100}%`;
+      bar.style.background = colour;
+      if (dim === "1") bar.classList.add("dim");
+      d.append(bar);
+    }
     return d;
   }
   const ends = ENDS.exec(line);

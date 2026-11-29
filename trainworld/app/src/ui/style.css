@@ -286,6 +286,7 @@ table.sched td.sched-offset .stepper .v { min-width: 50px; }
 /* the departures board, under the schedule: hour rows, each direction's minutes in its own column */
 .sp-tools .sp-board-h { margin: 0; flex: none; }
 .sp-left .sp-tools { margin-top: 16px; }
+.sp-wait { margin: -2px 0 8px; font-size: 12px; }
 .sp-board { max-height: 340px; overflow-y: auto; font-size: 11px; font-variant-numeric: tabular-nums; border-top: 1px solid var(--rule); }
 .sp-row { display: grid; grid-template-columns: 26px repeat(var(--runs), minmax(0, 1fr)); column-gap: 8px; min-height: 17px; align-items: center; border-bottom: 1px solid var(--shade); }
 .sp-row.sp-heads { position: sticky; top: 0; z-index: 1; background: var(--bg); border-bottom: 1px solid var(--rule); }
@@ -1728,6 +1729,12 @@ button.save-add:hover { color: var(--text); }
   color: color-mix(in srgb, var(--map-ink) 60%, transparent); }
 .tool-tag .tip-ends span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tool-tag .tip-ends span:last-child { text-align: right; }
+/* T-2337: a bar plot in a hover (`tipBars`); the dashed line is the rated load */
+.tool-tag .tip-bars { position: relative; display: flex; align-items: flex-end; gap: 1px; width: 0; min-width: 100%; height: 26px; margin: 3px 0 1px;
+  border-bottom: 1px solid color-mix(in srgb, var(--map-ink) 40%, transparent); }
+.tool-tag .tip-bars i { flex: 1 1 0; min-width: 0; min-height: 1px; }
+.tool-tag .tip-bars i.dim { opacity: 0.3; }
+.tool-tag .tip-bars::after { content: ""; position: absolute; left: 0; right: 0; bottom: var(--mark); border-top: 1px dashed color-mix(in srgb, var(--map-ink) 45%, transparent); pointer-events: none; }
 /* T-2334: a line's stretches between station dots; `dense`, too many for a dot at each, keeps the end ones */
 .tool-tag .tip-strip.stops { max-width: 100%; height: 7px; align-items: center; margin: 4px 0; }
 .tool-tag .tip-strip.stops i { height: 5px; }

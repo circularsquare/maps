@@ -1338,6 +1338,8 @@ async function handleMessage(msg: ToClock) {
       : q.what === "lineTrips" ? api.line_trips(q.line, q.t0, q.t1)
       // T-3346: a station's departures board, three numbers a departure (`TrackApi.station_departures`)
       : q.what === "stationDeps" ? api.station_departures(q.line, q.node, q.t0, q.t1)
+      // T-4515: the wait at a stop on a shared stretch, for the board (`TrackApi.station_wait`)
+      : q.what === "stationWait" ? api.station_wait(q.line, q.node, q.q)
       : q.what === "removal" ? new Float64Array(api.removal_parts_lines(new Uint32Array(q.edges), new Uint32Array(q.parts ?? []), new Uint32Array(q.stations)))
       : q.what === "partsAt" ? partsAtAnswer(q.edges, q.x, q.y)
       : q.what === "busQuote" ? busQuoteLL(api, q.line, q.route)

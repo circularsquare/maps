@@ -141,7 +141,13 @@ Rail against the plane does not move (the plane's access drives keep the rule).
 2. **Water**: the T-1285 world mask (`data/terrain/world.water`, sea and large lakes). Every
    Wikidata fixed link (`data/raw/world_field/wikidata_links.json`, the bridges, tunnels and
    causeways T-375 joins landmasses with) of length 0.3-80 km turns the water cells within half its
-   length plus 1 km of its coordinate into land. The two places' own cells are land.
+   length plus 1 km of its coordinate into land. The two places' own cells are land. T-3532: first,
+   Natural Earth's 1:10m ocean (`ne_10m_ocean`, south of 60 S left out) is drawn on the lattice as
+   `world_water.py` does and its cells the mask has as land are burnt in as water where the difference
+   is 3 cells across (a binary opening): the OSM coast ends the sea short of the Plata's upper
+   estuary, the Amazon's mouth and Lagoa dos Patos, and a path crossed them as land. 91,240 cells
+   (275,552 differ north of 60 S; the rest is coast drawn apart). Buenos Aires to Montevideo went from
+   341 min and 323 km to 424 min and 591 km (a real road trip: about 7 h, 580 km, through Fray Bentos).
 3. **Roads**: GRIP4 density rasters (Meijer et al. 2018, 5 arc-minutes, metres of road per km² of
    land; `GRIP4_density_tp1` highways, `tp2` primary, `total`; 2 MB each from
    `dataportaal.pbl.nl/data/GRIP4/`, CC BY 4.0 there, CC0 on Zenodo). A cell takes its 5' cell's

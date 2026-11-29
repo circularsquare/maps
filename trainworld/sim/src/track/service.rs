@@ -108,6 +108,11 @@ pub struct LineSvc {
     /// Per slot: both runs with dwell, holds and their closing stands (`LineSvc::lap`);
     /// for a loop, twice the longer lap.
     pub round_trip: [f64; SLOTS],
+    /// T-3931: per slot and run, whole headways more its trains stand at the end of that run, so
+    /// the one whose own timetable runs longest still makes its next departure there (headway lines,
+    /// `timing::own_ends`). In the round trip and each trip's length, never in the departure
+    /// pattern (a whole headway moves no departure). Derived, never saved.
+    pub end_wait: [[f64; 2]; SLOTS],
     pub trains: [u32; SLOTS],
     /// Per slot: capacity delay over the round trip.
     pub delay: [f64; SLOTS],
@@ -210,14 +215,18 @@ impl LineSvc {
     }
     /// `trip_len` for a trip with variant `var`: a train that ran its own timetable still takes
     /// its next departure as the slot's would, standing less at the end where it waited longer on
-    /// the way, down to `timing::TURN_MIN_S` (T-3346 stage 2).
+    /// the way, down to `timing::TURN_MIN_S` (T-3346 stage 2); with the end's `end_wait` on.
     pub fn trip_len_var(&self, net: &Network, line: u32, run: usize, level: usize, var: u8) -> f64 {
-        let mean = self.trip_len(net, line, run, level);
+        let mean = self.trip_len(net, line, run, level) + self.end_wait[level][run];
         if var == 0 {
             return mean;
         }
         let stand = self.close_stand(net, line).min(super::timing::TURN_MIN_S);
         mean.max(self.prof_of(run, level, var).duration + stand)
+    }
+    /// `round_trip_of` at slot `lev`, with its ends' `end_wait`.
+    pub fn round_trip_at(&self, lev: usize, a: f64, b: f64, stand: f64) -> f64 {
+        self.round_trip_of(a, b, stand) + self.end_wait[lev][0] + self.end_wait[lev][1]
     }
     /// What a train stands at the end of a run: the turnaround, or the dwell where a circle carries
     /// on round (T-798).
@@ -648,7 +657,7 @@ pub const NO_PLACE: u32 = u32::MAX;
 pub const HANDOVER_MAX_S: f64 = 3600.0;
 /// A train ready this little after a departure still takes it (a whole-line fleet's round trip is
 /// solved to about 0.04 s of its trains times the headway).
-const HANDOVER_TOL_S: f64 = 1.0;
+pub(crate) const HANDOVER_TOL_S: f64 = 1.0;
 /// At a change of pattern (a new period, an edit), a departure closer than this share of its
 /// headway after the last one of the old pattern is left out, so trains never leave in pairs.
 const MIN_GAP_SHARE: f64 = 0.5;
@@ -1596,7 +1605,7 @@ impl Service {
                 let stand = ls.close_stand(net, l as u32);
                 for lev in net.slots() {
                     let (a, b) = (&ls.runs[0].prof[lev], &ls.runs[1].prof[lev]);
-                    ls.round_trip[lev] = ls.round_trip_of(a.duration, b.duration, stand);
+                    ls.round_trip[lev] = ls.round_trip_at(lev, a.duration, b.duration, stand);
                     ls.delay[lev] = a.hold + if ls.one_way { 0.0 } else { b.hold };
                     ls.trains[lev] = ls.fleet(ls.round_trip[lev], net.line_tph[l][lev] as f64);
                 }
@@ -1782,7 +1791,7 @@ impl Service {
                     let (h, sh) = &holds[l as usize][r][lev];
                     run.prof[lev].duration + total(h, sh) - total(&run.holds[lev], &run.stop_holds[lev])
                 });
-                ls.round_trip_of(a, b, stand)
+                ls.round_trip_at(lev, a, b, stand)
             })
         }).collect()
     }
@@ -2047,10 +2056,10 @@ impl Service {
         on
     }
 
-    /// A line's trip lengths (run and turnaround) per run and slot.
+    /// A line's trip lengths (run, turnaround and `end_wait`) per run and slot.
     fn trip_lens(&self, net: &Network, l: usize) -> [f64; 2 * SLOTS] {
         let ls = &self.lines[l];
-        std::array::from_fn(|k| if ls.ok && l < net.line_count() && net.slot_worked(k % SLOTS) { ls.trip_len(net, l as u32, k / SLOTS, k % SLOTS) } else { 0.0 })
+        std::array::from_fn(|k| if ls.ok && l < net.line_count() && net.slot_worked(k % SLOTS) { ls.trip_len_var(net, l as u32, k / SLOTS, k % SLOTS, 0) } else { 0.0 })
     }
 
     /// After an edit at game time `now` (T-206): a running line whose pattern changed keeps its
@@ -2467,8 +2476,7 @@ impl Service {
         let mut dur = 0.0f64;
         for r in 0..2 {
             for lev in net.slots() {
-                dur = dur.max(ls.trip_len(net, l as u32, r, lev));
-                for v in 1..=ls.runs[r].vars[lev].len() {
+                for v in 0..=ls.runs[r].vars[lev].len() {
                     dur = dur.max(ls.trip_len_var(net, l as u32, r, lev, v as u8));
                 }
             }

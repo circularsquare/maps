@@ -49,8 +49,11 @@ BUILT_KEEP_M2 = 200_000
 # T-3428: land the units never covered because it was sea when their polygons were drawn (Shenzhen's Houhai and
 # Shenzhen Bay Port reclamation: 6 km2 in no zone, so no demand there). A piece of land that lies within
 # RECLAIM_KM of the units, is closed in by units and sea (at most RECLAIM_OPEN of its edge on other land),
-# and is RECLAIM_MIN_KM2 to RECLAIM_MAX_KM2 joins the unit it shares the longest edge with.
+# and is RECLAIM_MIN_KM2 to RECLAIM_MAX_KM2 joins the unit it shares the longest edge with. An island across a strait
+# of up to RECLAIM_STRAIT_KM counts as beside them (T-2869: Jakarta's port islands lie 130-230 m off Tanjung Priok and
+# Kamal Muara, and a unit's own polygon stops at the shore), and joins the unit it lies nearest.
 RECLAIM_KM = 3.0
+RECLAIM_STRAIT_KM = 0.5
 RECLAIM_REACH_KM = 2.5   # a piece reaching past this may be cut by the search edge, so it may run on inland
 RECLAIM_OPEN = 0.1
 RECLAIM_MIN_KM2 = 0.1
@@ -463,8 +466,8 @@ def _polys_in(water, bounds):
 
 def reclaimed(geoms, sea, lat0, foreign=None):
     """T-3428: [(index into geoms, piece)] for coastal land no geometry covers, to be added to that geometry.
-    Pieces are land beside the geometries, closed in by them and the sea (a strip of inland land next to another
-    country, or a pack, is open along its far edge and stays out). `foreign` (lon/lat, see foreign_land) is other
+    Pieces are land beside the geometries, or an island across a strait of RECLAIM_STRAIT_KM, closed in by them and the
+    sea (a strip of inland land next to another country, or a pack, is open along its far edge and stays out). `foreign` (lon/lat, see foreign_land) is other
     countries' land, which no piece may take (T-3529)."""
     if not geoms:
         return []
@@ -481,15 +484,21 @@ def reclaimed(geoms, sea, lat0, foreign=None):
     # once, not per part: Mokpo's island coast has so many gap parts that buffering cov for each ran past the
     # 90-minute step limit
     cov_t = cov.buffer(tol)
+    cov_s = cov.buffer(RECLAIM_STRAIT_KM / 111.0)
     shapely.prepare(cov_t)
+    shapely.prepare(cov_s)
     shapely.prepare(near)
+    zone_edge = zone.boundary
+    shapely.prepare(zone_edge)
     loc_t = [None] * len(loc)
     out = []
     for p in shapely.get_parts(gap):
-        if p.geom_type != "Polygon" or not p.intersects(cov_t):
+        if p.geom_type != "Polygon" or not p.intersects(cov_s):
             continue
         a = p.area * 111.32 * 110.57
-        if a < RECLAIM_MIN_KM2 or a > RECLAIM_MAX_KM2 or not near.contains(p):
+        # an island is whole when the search edge misses it, so it may reach out as far as the search does
+        whole_isle = not p.intersects(cov_t) and not p.intersects(zone_edge)
+        if a < RECLAIM_MIN_KM2 or a > RECLAIM_MAX_KM2 or not (whole_isle or near.contains(p)):
             continue
         edge = p.exterior
         if edge.difference(closed).length / edge.length > RECLAIM_OPEN:
@@ -499,7 +508,7 @@ def reclaimed(geoms, sea, lat0, foreign=None):
             if loc_t[i] is None:
                 loc_t[i] = g.buffer(tol)
             share.append(edge.intersection(loc_t[i]).length)
-        j = int(np.argmax(share))
+        j = int(np.argmax(share)) if max(share) > 0 else int(np.argmin([p.distance(g) for g in loc]))  # an island touches none
         piece = shapely.transform(p, lambda c: c / [k, 1.0])
         if not piece.is_valid:
             # the scale back to lon/lat can leave a vertex a hair across an edge (Kuantan, Chennai): the union

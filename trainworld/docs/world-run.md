@@ -398,7 +398,7 @@ sources. Each field comes from the row or a rule:
   the unit's own polygon when that is at least a tenth of it, and the build prints each such unit
   (T-610); a NUTS-3 unit's polygon may not ship (non-commercial terms), so its gap takes the
   geoBoundaries units lying mostly inside it instead, at the finest level with an open licence
-  (T-925, data-register.md). Units are clipped to the OSM coastline, holes filled, coastal land within 3 km of the units that none of them covers (reclaimed after the polygons were drawn: Shenzhen's Houhai, 6 km2) joins the unit it borders longest when units and sea close it in (`osm_units.reclaimed`, T-3428), a tenth or
+  (T-925, data-register.md). Units are clipped to the OSM coastline, holes filled, coastal land within 3 km of the units that none of them covers (reclaimed after the polygons were drawn: Shenzhen's Houhai, 6 km2) joins the unit it borders longest when units and sea close it in, an island across a strait of 500 m or less the unit it lies nearest (`osm_units.reclaimed`, T-3428; the islands, T-2869: Jakarta's port islands), a tenth or
   more of another plan row's geoBoundaries unit (outside the row's own units) left out, since that row's build fills
   so much from the unit's polygon (`osm_units.held_land`, T-3033: a thinner overlap along a shared border stays,
   OSM's line; the build prints the rows that take the land back at their next build, and it is in no zone until

@@ -575,11 +575,13 @@ impl IntercityApi {
     /// T-3503: the regional layer's legs at 600 m squares `xy` (market metres) of place `market` on a
     /// kind of day over the periods of `mask`, as the zone figures count them: with other places, and
     /// (T-3509) the longer trips and long commutes between the place's own zones; places with no zone
-    /// left out. Six numbers a square: at
+    /// left out. Eight numbers a square: at
     /// the home end (legs leaving: longer trips starting there, commutes and everyday outings of the
     /// people living there) legs, rail legs and walking legs, then the same at the destination end
     /// (longer trips arriving, commutes of the people working there, outings coming there; airports'
-    /// left out, spread by their terminals instead, `airport_legs`). A square takes its zone's legs by
+    /// left out, spread by their terminals instead, `airport_legs`). T-3987: eight numbers a square, a fourth at each
+    /// end: the legs with no way at all, between zones with no car (on two landmasses, T-2216) and no plane, which
+    /// the rest of the figures count as driving (rail's, negative, takes back what rail carries of them). A square takes its zone's legs by
     /// its site's share of the zone's people, attraction or jobs, as `selection` weighs them. `kinds`:
     /// bit 0 longer trips, bit 1 commutes, bit 2 + k everyday kind k. Without `rail` all modes and
     /// the walking with no rail; with it this network's rail legs and the walkers rail takes
@@ -588,7 +590,7 @@ impl IntercityApi {
     pub(super) fn zone_legs(&self, market: u32, xy: &[f32], day: u32, mask: u32, kinds: u32, rail: bool) -> Vec<f64> {
         let m = &self.m;
         let (n, day) = (xy.len() / 2, day as usize);
-        let mut out = vec![0f64; 6 * n];
+        let mut out = vec![0f64; 8 * n];
         if market as usize >= m.places.len() {
             return out;
         }
@@ -610,13 +612,12 @@ impl IntercityApi {
             need[z] = true;
         }
         // per zone: longer leaving, longer arriving, commutes of residents, of workers, outings of
-        // residents, to here; three numbers each
-        let mut zl = vec![[0f64; 18]; nz];
-        let add = |zl: &mut Vec<[f64; 18]>, z: usize, cat: usize, v: [f64; 3]| {
-            let e = &mut zl[z][3 * cat..3 * cat + 3];
-            e[0] += v[0];
-            e[1] += v[1];
-            e[2] += v[2];
+        // residents, to here; four numbers each (legs, rail, walking, no way)
+        let mut zl = vec![[0f64; 24]; nz];
+        let add = |zl: &mut Vec<[f64; 24]>, z: usize, cat: usize, v: [f64; 4]| {
+            for (e, x) in zl[z][4 * cat..4 * cat + 4].iter_mut().zip(v) {
+                *e += x;
+            }
         };
         let sign = lean_sign(day);
         let lean = |dir: usize, l: f32| if sign == 0. { 1. } else { 1. + (sign * if dir == 0 { l } else { -l }) as f64 };
@@ -624,7 +625,7 @@ impl IntercityApi {
         if kinds & 1 != 0 {
             if !rail {
                 let sh: f64 = periods.iter().map(|&q| share_out(day, LONGER, q) as f64).sum();
-                self.zone_longer_all(&need, sh, |z, dir, v| add(&mut zl, z, dir, [v, 0., 0.]), &lean);
+                self.zone_longer_all(&need, sh, |z, dir, v, nw| add(&mut zl, z, dir, [v, 0., 0., nw]), &lean);
             } else {
                 for &q in &periods {
                     let per = self.per(q).unwrap();
@@ -637,11 +638,14 @@ impl IntercityApi {
                         let base = &self.pairs[p & !1];
                         let (a, b) = if p & 1 == 0 { (base.a as usize, base.b as usize) } else { (base.b as usize, base.a as usize) };
                         let (za, zb) = (&m.zones[a], &m.zones[b]);
+                        let none = m.zone_pair_noway(za, zb);
                         if need[a] {
-                            add(&mut zl, a, 0, [0., r * f * lean(0, m.zone_lean(za, zb)), 0.]);
+                            let v = r * f * lean(0, m.zone_lean(za, zb));
+                            add(&mut zl, a, 0, [0., v, 0., if none { -v } else { 0. }]);
                         }
                         if need[b] {
-                            add(&mut zl, b, 1, [0., r * f * lean(1, m.zone_lean(zb, za)), 0.]);
+                            let v = r * f * lean(1, m.zone_lean(zb, za));
+                            add(&mut zl, b, 1, [0., v, 0., if none { -v } else { 0. }]);
                         }
                     }
                 }
@@ -660,19 +664,21 @@ impl IntercityApi {
                             continue;
                         }
                         let r = nc as f64 * rail_legs * per.c_frac.get(i).copied().unwrap_or(0.) as f64;
+                        let none = if cp.apart { -r } else { 0. };
                         if need[h] {
-                            add(&mut zl, h, 2, [0., r, 0.]);
+                            add(&mut zl, h, 2, [0., r, 0., none]);
                         }
                         if need[w as usize] {
-                            add(&mut zl, w as usize, 3, [0., r, 0.]);
+                            add(&mut zl, w as usize, 3, [0., r, 0., none]);
                         }
                     }
                 } else {
                     for (end, (off, items)) in [(0usize, &m.c_home), (1, &m.c_work)] {
                         for z in (0..nz).filter(|&z| need[z]) {
                             for &c in &items[off[z] as usize..off[z + 1] as usize] {
-                                let nc = m.commutes[c as usize].2;
-                                add(&mut zl, z, 2 + end, [nc as f64 * legs, 0., 0.]);
+                                let (h, wg, nc) = m.commutes[c as usize];
+                                let v = nc as f64 * legs;
+                                add(&mut zl, z, 2 + end, [v, 0., 0., if m.everyday_apart(h as u32, wg as u32) { v } else { 0. }]);
                             }
                         }
                     }
@@ -693,11 +699,12 @@ impl IntercityApi {
                         }
                         let v = self.e_legs(ep.e as usize, 1., day, q, Some(per));
                         let (h, a) = (pair.h as usize, m.comp_of_gid[pair.a as usize]);
+                        let none = if ep.apart { -v[1] } else { 0. };
                         if need[h] {
-                            add(&mut zl, h, 4, [0., v[1], v[2]]);
+                            add(&mut zl, h, 4, [0., v[1], v[2], none]);
                         }
                         if a != u32::MAX && need[a as usize] && k != E_AIRPORT {
-                            add(&mut zl, a as usize, 5, [0., v[1], v[2]]);
+                            add(&mut zl, a as usize, 5, [0., v[1], v[2], none]);
                         }
                     }
                 } else {
@@ -709,7 +716,8 @@ impl IntercityApi {
                                 if !want(k) || same(pair) || (end == 1 && k == E_AIRPORT) {
                                     continue;
                                 }
-                                add(&mut zl, z, 4 + end, self.e_legs(i as usize, 1., day, q, None));
+                                let v = self.e_legs(i as usize, 1., day, q, None);
+                                add(&mut zl, z, 4 + end, [v[0], v[1], v[2], if m.everyday_apart(pair.h, pair.a) { v[0] } else { 0. }]);
                             }
                         }
                     }
@@ -719,24 +727,25 @@ impl IntercityApi {
         for (i, s) in sq.iter().enumerate() {
             let Some((z, [pop, attr, jobs])) = *s else { continue };
             let v = &zl[z];
-            for j in 0..3 {
-                out[6 * i + j] = pop * (v[j] + v[6 + j] + v[12 + j]);
-                out[6 * i + 3 + j] = attr * (v[3 + j] + v[15 + j]) + jobs * v[9 + j];
+            for j in 0..4 {
+                out[8 * i + j] = pop * (v[j] + v[8 + j] + v[16 + j]);
+                out[8 * i + 4 + j] = attr * (v[4 + j] + v[20 + j]) + jobs * v[12 + j];
             }
             if rail {
-                out[6 * i] = 0.;
-                out[6 * i + 3] = 0.;
+                out[8 * i] = 0.;
+                out[8 * i + 4] = 0.;
             }
         }
         out
     }
     /// T-3503: every zone in `need`'s longer trips a day with its own place's other zones (T-3509)
     /// and other places' zones, all modes, at
-    /// `sh` (the periods' outward shares summed): `f(zone, 0, leaving)` and `f(zone, 1, arriving)`.
+    /// `sh` (the periods' outward shares summed): `f(zone, 0, leaving, no way)` and `f(zone, 1, arriving, no way)`,
+    /// the no way part (T-3987) those with zones it pairs one to one (`zone_pair_noway`).
     /// Its own and near places' open zones pair zone to zone as `zone_row`; every other place by the zone's share
     /// (`zone_place_eachway`), which for far places is linear in the zone's normalisers, so off a
     /// rush day their sum is worked out once for the zone's place.
-    fn zone_longer_all(&self, need: &[bool], sh: f64, mut f: impl FnMut(usize, usize, f64), lean: &dyn Fn(usize, f32) -> f64) {
+    fn zone_longer_all(&self, need: &[bool], sh: f64, mut f: impl FnMut(usize, usize, f64, f64), lean: &dyn Fn(usize, f32) -> f64) {
         let m = &self.m;
         let np = m.places.len();
         let spans = m.place_spans();
@@ -777,7 +786,7 @@ impl IntercityApi {
                 }
                 o
             });
-            let (mut out, mut back) = (0f64, 0f64);
+            let (mut out, mut back, mut nw_out, mut nw_back) = (0f64, 0f64, 0f64, 0f64);
             // T-3509: the longer trips between the place's own zones count in its figures too
             if let Some((a, b)) = span_of[i] {
                 for zb in (a..b).filter(|&w| w != z).map(|w| &m.zones[w]) {
@@ -786,6 +795,10 @@ impl IntercityApi {
                         let l = m.zone_lean(zz, zb);
                         out += t * lean(0, l);
                         back += t * lean(1, l);
+                        if m.zone_pair_noway(zz, zb) {
+                            nw_out += t * lean(0, l);
+                            nw_back += t * lean(1, l);
+                        }
                     }
                 }
             }
@@ -797,6 +810,10 @@ impl IntercityApi {
                             let l = m.zone_lean(zz, zb);
                             out += t * lean(0, l);
                             back += t * lean(1, l);
+                            if m.zone_pair_noway(zz, zb) {
+                                nw_out += t * lean(0, l);
+                                nw_back += t * lean(1, l);
+                            }
                         }
                     }
                 } else {
@@ -821,8 +838,8 @@ impl IntercityApi {
                 out += t;
                 back += t;
             }
-            f(z, 0, out * sh);
-            f(z, 1, back * sh);
+            f(z, 0, out * sh, nw_out * sh);
+            f(z, 1, back * sh, nw_back * sh);
         }
     }
     /// T-2747: `station_flows`'s numbers, by far zone only where the station reaches; None with no

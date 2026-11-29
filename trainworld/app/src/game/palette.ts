@@ -297,6 +297,8 @@ export function rgb(hex: string): [number, number, number] {
 
 /** The over-full red: a platform at capacity, a mark on bad track (map/renderer.ts, gradeMarks.ts). */
 export const BAD_RED = "#d23c3c";
+/** T-2761: the flat crossing mark where a line runs on one of the two tracks only (map/gradeMarks.ts). */
+export const LOOSE_AMBER = "#e08a00";
 
 const RGBF = new Map<string, Float32Array>();
 /** A hex colour as three floats 0-1 for a uniform, parsed once. The array is shared: do not change it. */

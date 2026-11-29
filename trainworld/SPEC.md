@@ -298,7 +298,7 @@ A route that ends where it starts is a loop (T-2899), and so is a ferry line who
 
 Ferry lines (T-2193, design notes/T-2177.md) run on water between ports, stations of their own kind
 with a landing on the shore and a berth in the water. The route is free, found in the app over the
-basemap's water between two ports (T-2192): at least 5 m off land, keeping 400 m off where that costs
+basemap's water between two ports (T-2192): at least 5 m off land (3 m in canals where that saves 15% of the path or more), keeping 400 m off where that costs
 under 1.3 times the shortest, with bends up to 300 m and a speed each point by its room and bend. A line's boats
 are one of three sizes, picked on its panel (T-3892, docs/track-and-service.md 6.8): Small (160 riders, 65 km/h,
 US$15M, US$30 a boat-km), Medium (320, 45 km/h, US$8M, US$30) or Large (1,280, 45 km/h, US$50M, US$75, 5 minutes

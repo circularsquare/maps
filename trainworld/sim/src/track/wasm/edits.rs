@@ -566,6 +566,80 @@ impl TrackApi {
         Some((o, which, net.edge_data(o)?))
     }
 
+    /// The PIs of edge `own` joined with the pieces in `sides` (`unjoin_near`): the shape unchanged,
+    /// each corner keeping its radius, a joint dropped as a vertex where it can be.
+    fn joined_pis(&self, own: &[Pi], sides: &[Vec<(u32, u32, EdgeData)>; 2]) -> Vec<Pi> {
+        let net = &self.w.net;
+        // the vertices of each part in the joined edge's direction, with each corner's radius
+        let radii = |v: &[Pi]| net.fit(v).radius;
+        let oriented = |od: &EdgeData, flip: bool| {
+            let mut v = vertices_of(net, od, &[]);
+            let mut r = radii(&v);
+            if flip {
+                v.reverse();
+                r.reverse();
+            }
+            (v, r)
+        };
+        let mut parts: Vec<(Vec<Pi>, Vec<f64>)> = sides[0].iter().rev().map(|(_, which, od)| oriented(od, *which == 0)).collect();
+        parts.push((own.to_vec(), radii(own)));
+        parts.extend(sides[1].iter().map(|(_, which, od)| oriented(od, *which == 1)));
+        // A joint is dropped as a vertex unless its level differs from a neighbour's (a ramp is
+        // centred between two vertices of different levels, so dropping it would move the ramp) or
+        // it is more than `JOINT_KINK_M` off the straight between its neighbours. Two pieces may meet
+        // at up to twice the heading tolerance (T-1964); dropping such a joint moves the track by at
+        // most `JOINT_KINK_M`, where a corner kept there would slow trains and squeeze the curves
+        // beside it.
+        let mut verts: Vec<(Pi, f64)> = vec![];
+        let last = parts.len() - 1;
+        let mut before: Option<Pi> = None;
+        for (p, (v, r)) in parts.into_iter().enumerate() {
+            if let Some(prev) = before {
+                if !(prev.level == v[0].level && v[0].level == v[1].level) || !geom::near_straight(prev, v[0], v[1]) {
+                    verts.push((v[0], 0.0));
+                }
+            }
+            let keep = if p == last { v.len() } else { v.len() - 1 };
+            before = v.len().checked_sub(2).map(|k| v[k]);
+            verts.extend(v.into_iter().zip(r).take(keep).skip(1.min(p)));
+        }
+        let mut pis: Vec<Pi> = verts.iter().map(|v| v.0).collect();
+        let f = net.fit(&pis);
+        for j in 1..pis.len() - 1 {
+            let want = verts[j].1;
+            if want > 0.0 && (f.radius[j] - want).abs() > 0.01 {
+                pis[j].radius = quant(want);
+            }
+        }
+        pis
+    }
+
+    /// Whether the joined shape `pis` of edge `e` and the pieces in `sides` has the heights those
+    /// pieces have, each ramp where it was (`RAMP_KEPT_M`).
+    fn heights_kept(&self, e: u32, sides: &[Vec<(u32, u32, EdgeData)>; 2], pis: &[Pi]) -> bool {
+        let net = &self.w.net;
+        let mut was: Vec<[f64; 2]> = vec![];
+        let mut at = 0.0;
+        let mut add = |o: u32, flip: bool| {
+            let len = net.edge_len[o as usize];
+            let v = net.edge_vert(o);
+            if flip {
+                was.extend(v.iter().rev().map(|p| [at + len - p[0], p[1]]));
+            } else {
+                was.extend(v.iter().map(|p| [at + p[0], p[1]]));
+            }
+            at += len;
+        };
+        for &(o, which, _) in sides[0].iter().rev() {
+            add(o, which == 0);
+        }
+        add(e, false);
+        for &(o, which, _) in &sides[1] {
+            add(o, which == 1);
+        }
+        geom::same_profile(&was, &net.fit_edge(e, pis).vert, RAMP_KEPT_M)
+    }
+
     /// Ops joining edge `e` with the pieces at its joints (T-244, `plain_joint`) within `reach` of
     /// chainage `s`, so something placed at `s` has room; and where `s` is on the joined edge,
     /// which keeps `e`'s id and direction. The shape is unchanged (a radius the joined fit would
@@ -573,7 +647,7 @@ impl TrackApi {
     /// straightened), lines through it follow. Pieces join when both are
     /// constructed or both blueprint (switched alike), with the same track count (T-624) and type
     /// (high speed or not, T-817) and speed limit (T-3405, so a limit is never lost or spread); a built piece's cost is derived from its shape, so the joined
-    /// edge costs what the two did. None if no joint is that near.
+    /// edge costs what the two did. A piece whose joining would move a ramp is left as it is (T-1917). None if no joint is that near.
     pub(super) fn unjoin_near(&self, e: u32, s: f64, reach: f64) -> Option<(Vec<Op>, f64)> {
         let net = &self.w.net;
         let d = net.edge_data(e)?;
@@ -618,39 +692,21 @@ impl TrackApi {
         if sides.iter().all(|m| m.is_empty()) {
             return None;
         }
-        // the vertices of each part in the joined edge's direction, with each corner's radius
-        let radii = |v: &[Pi]| net.fit(v).radius;
-        let oriented = |od: &EdgeData, flip: bool| {
-            let mut v = vertices_of(net, od, &[]);
-            let mut r = radii(&v);
-            if flip {
-                v.reverse();
-                r.reverse();
+        // T-1917: a ramp is laid within the room of the legs at its two levels, so joined pieces can
+        // give it more room and it moves. Pieces join only where heights stay as they are: the
+        // outermost piece goes (the side reaching farther first) until they do.
+        let pis = loop {
+            let pis = self.joined_pis(&own, &sides);
+            if self.heights_kept(e, &sides, &pis) {
+                break pis;
             }
-            (v, r)
+            let far = |k: usize| sides[k].iter().map(|m| net.edge_len[m.0 as usize]).sum::<f64>() + if k == 0 { s } else { len - s };
+            let k = if sides[1].is_empty() || (!sides[0].is_empty() && far(0) >= far(1)) { 0 } else { 1 };
+            sides[k].pop();
+            if sides.iter().all(|m| m.is_empty()) {
+                return None;
+            }
         };
-        let mut parts: Vec<(Vec<Pi>, Vec<f64>)> = sides[0].iter().rev().map(|(_, which, od)| oriented(od, *which == 0)).collect();
-        parts.push((own.clone(), radii(&own)));
-        parts.extend(sides[1].iter().map(|(_, which, od)| oriented(od, *which == 1)));
-        // A joint is dropped as a vertex unless its level differs from a neighbour's (a ramp is
-        // centred between two vertices of different levels, so dropping it would move the ramp) or
-        // it is more than `JOINT_KINK_M` off the straight between its neighbours. Two pieces may meet
-        // at up to twice the heading tolerance (T-1964); dropping such a joint moves the track by at
-        // most `JOINT_KINK_M`, where a corner kept there would slow trains and squeeze the curves
-        // beside it.
-        let mut verts: Vec<(Pi, f64)> = vec![];
-        let last = parts.len() - 1;
-        let mut before: Option<Pi> = None;
-        for (p, (v, r)) in parts.into_iter().enumerate() {
-            if let Some(prev) = before {
-                if !(prev.level == v[0].level && v[0].level == v[1].level) || !geom::near_straight(prev, v[0], v[1]) {
-                    verts.push((v[0], 0.0));
-                }
-            }
-            let keep = if p == last { v.len() } else { v.len() - 1 };
-            before = v.len().checked_sub(2).map(|k| v[k]);
-            verts.extend(v.into_iter().zip(r).take(keep).skip(1.min(p)));
-        }
         let s = s + sides[0].iter().map(|m| net.edge_len[m.0 as usize]).sum::<f64>();
         let a = sides[0].last().map_or(d.a, |m| net.end_node(m.0, 1 - m.1));
         let b = sides[1].last().map_or(d.b, |m| net.end_node(m.0, 1 - m.1));
@@ -662,14 +718,6 @@ impl TrackApi {
                 for (t, o) in tracks.recs_mut().iter_mut().zip(outer.recs()) {
                     t.join[k] = o.join[k];
                 }
-            }
-        }
-        let mut pis: Vec<Pi> = verts.iter().map(|v| v.0).collect();
-        let f = net.fit(&pis);
-        for j in 1..pis.len() - 1 {
-            let want = verts[j].1;
-            if want > 0.0 && (f.radius[j] - want).abs() > 0.01 {
-                pis[j].radius = quant(want);
             }
         }
         let joined = EdgeData { a, b, tracks, pis: pis[1..pis.len() - 1].to_vec(), built: d.built, off: d.off, thru: vec![], crossover: false, kind: d.kind, sep: d.sep, limit: d.limit, ramp: d.ramp, day: sides.iter().flatten().fold(d.day, |day, m| crate::track::net::earliest_day(day, m.2.day)), bundle: d.bundle };
@@ -1106,6 +1154,9 @@ impl TrackApi {
 pub(super) fn lane_of(tracks: u8) -> u8 {
     if tracks == 1 { 0 } else { 255 }
 }
+
+/// How far a ramp may sit from where it was after pieces join, m (`heights_kept`).
+const RAMP_KEPT_M: f64 = 0.5;
 
 impl TrackApi {
     /// T-4272: `f` with no limit on what it may spend: a station or a track delete is never refused for money.

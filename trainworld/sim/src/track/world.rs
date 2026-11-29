@@ -221,6 +221,9 @@ const PACE_SLACK: f64 = 0.002;
 /// T-2973: a merge this full is shared out evenly.
 const PACE_FULL_RHO: f64 = 0.98;
 const PACE_ROUNDS: usize = 3;
+/// T-3931: most rounds of "round trip from the trains' own timetables, settle, time again" per
+/// retime (`TrackWorld::retime`).
+const OWN_END_ROUNDS: usize = 2;
 /// T-3388: a count line's headway moving by no more than this share keeps its merge's pacing, while
 /// the line can still run its pace. A line on the edge of a set moves its own round trip by about
 /// 0.2% as it joins or leaves it.
@@ -744,6 +747,25 @@ impl TrackWorld {
         self.clamp_moves();
         self.gap_left = self.gap_moves();
         super::timing::retime(&self.net, &mut self.svc);
+        // T-3931: where the trains' own timetables moved a headway line's round trip
+        // (`timing::own_ends`), its counts follow it as the settle sizes them, and the trains are
+        // timed again (a whole headway more at an end moves no departure, so this is one round
+        // unless a full track keeps the train out). Not the pacing or the weekends: their rates
+        // read no headway line's count while it has the trains its headway needs.
+        for _ in 0..OWN_END_ROUNDS {
+            if self.svc.timing_held.is_some() {
+                break;
+            }
+            let moved = super::timing::own_ends(&self.net, &mut self.svc);
+            if moved.is_empty() {
+                break;
+            }
+            self.settle_unpaced(false);
+            self.svc.note_changed(&moved);
+            self.clamp_moves();
+            self.gap_left = self.gap_moves();
+            super::timing::retime(&self.net, &mut self.svc);
+        }
     }
 
     /// T-3542: after an edit split or joined the slots (`Network::refresh_slots`, from `old`): the

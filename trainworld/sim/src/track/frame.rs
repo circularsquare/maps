@@ -54,10 +54,58 @@ pub fn merc_k(y: f64) -> f64 {
 }
 
 /// True if a Mercator plane point is inside the buildable world: within 85 degrees of the
-/// equator and inside the antimeridian (the plane's east and west edges).
+/// equator and, while the seam is shut (`SEAM_OPEN`), inside the antimeridian.
 pub fn merc_inside(x: f64, y: f64) -> bool {
     let ymax = EARTH_R * MERC_MAX_LAT.to_radians().sin().atanh();
-    x.abs() < PI * EARTH_R && y.abs() <= ymax
+    (SEAM_OPEN || (-WORLD_W / 2.0..WORLD_W / 2.0).contains(&x)) && y.abs() <= ymax
+}
+
+/// The Mercator plane's width, one turn of the Earth (`2 pi R`), rounded to the save's millimetre
+/// so a node moved by it stays on the grid saves store.
+pub const WORLD_W: f64 = 40_030_228.884;
+
+/// T-4248: track across 180 degrees. Stored node x is canonical (`canon_x`) and an edge's
+/// vertices are unwrapped from its a end (`Network::edge_vertices`), so its pieces, and every
+/// polyline the sim emits, run continuously and may lie up to one edge past +-WORLD_W / 2; single
+/// points the sim emits (nodes, crossings) are canonical. Until the map draws and picks across the
+/// seam an edge reaching past it is refused as `OutsideWorld` (`merc_inside`); tests open it.
+pub const SEAM_OPEN: bool = cfg!(test);
+
+/// An east-west plane difference the short way round. Unchanged (bit for bit) under half a world.
+#[inline]
+pub fn wrap_dx(d: f64) -> f64 {
+    if d > WORLD_W / 2.0 {
+        d - WORLD_W
+    } else if d < -WORLD_W / 2.0 {
+        d + WORLD_W
+    } else {
+        d
+    }
+}
+
+/// The copy of `x` nearest `near`; `x` itself (bit for bit) when that is it.
+#[inline]
+pub fn near_x(x: f64, near: f64) -> f64 {
+    let d = x - near;
+    if d > WORLD_W / 2.0 {
+        x - WORLD_W
+    } else if d < -WORLD_W / 2.0 {
+        x + WORLD_W
+    } else {
+        x
+    }
+}
+
+/// `x` in `[-WORLD_W / 2, WORLD_W / 2)`, the copy nodes are stored in.
+#[inline]
+pub fn canon_x(x: f64) -> f64 {
+    if x >= WORLD_W / 2.0 {
+        x - WORLD_W
+    } else if x < -WORLD_W / 2.0 {
+        x + WORLD_W
+    } else {
+        x
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

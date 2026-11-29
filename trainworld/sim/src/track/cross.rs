@@ -1,6 +1,7 @@
 //! Where track crosses track: exact straight/arc intersections and a 1 km grid of edges for
 //! finding candidates (notes/T-008.md 4.2-4.3).
 
+use super::frame::{wrap_dx, WORLD_W};
 use super::geom::Piece;
 use std::collections::HashMap;
 
@@ -192,14 +193,38 @@ pub fn piece_cells(p: &Piece, out: &mut Vec<(i32, i32)>) {
     for j in 0..n {
         let (d0, d1) = (p.plen * j as f64 / n as f64, p.plen * (j + 1) as f64 / n as f64);
         let b = p.bbox_part(d0, d1);
-        let (x0, y0) = ((b[0] / CELL).floor() as i32, (b[1] / CELL).floor() as i32);
-        let (x1, y1) = ((b[2] / CELL).floor() as i32, (b[3] / CELL).floor() as i32);
-        for cx in x0..=x1 {
-            for cy in y0..=y1 {
-                out.push((cx, cy));
+        for b in seam_copies(b) {
+            let (x0, y0) = ((b[0] / CELL).floor() as i32, (b[1] / CELL).floor() as i32);
+            let (x1, y1) = ((b[2] / CELL).floor() as i32, (b[3] / CELL).floor() as i32);
+            for cx in x0..=x1 {
+                for cy in y0..=y1 {
+                    out.push((cx, cy));
+                }
             }
         }
     }
+}
+
+/// T-4248: box `b`, and its copy a world over when it reaches past the Mercator plane's seam,
+/// so track on either side of 180 degrees shares cells (frame::SEAM_OPEN).
+fn seam_copies(b: [f64; 4]) -> impl Iterator<Item = [f64; 4]> {
+    let shift = if b[2] >= WORLD_W / 2.0 {
+        -WORLD_W
+    } else if b[0] < -WORLD_W / 2.0 {
+        WORLD_W
+    } else {
+        0.0
+    };
+    std::iter::once(b).chain((shift != 0.0).then_some([b[0] + shift, b[1], b[2] + shift, b[3]]))
+}
+
+/// T-4248: `q` moved into the copy of the plane `p` lies in, when the two lie a world apart
+/// (one reaches past 180 degrees, the other is on the far side); `None` when they already share one.
+pub fn same_copy(p: &[Piece], q: &[Piece]) -> Option<Vec<Piece>> {
+    let mid = |v: &[Piece]| v.first().map_or(0.0, |a| a.x0) / 2.0 + v.last().map_or(0.0, |a| a.x0) / 2.0;
+    let d = mid(q) - mid(p);
+    let shift = wrap_dx(d) - d;
+    (shift.abs() > WORLD_W / 4.0).then(|| q.iter().map(|&a| Piece { x0: a.x0 + shift, ..a }).collect())
 }
 
 /// Edges per 1 km cell. Lookups only; nothing iterates the map, so its order never leaks out.
@@ -255,10 +280,13 @@ impl Grid {
             return None;
         }
         let mut out = Vec::new();
-        for cx in x0 as i32..=x1 as i32 {
-            for cy in y0 as i32..=y1 as i32 {
-                if let Some(v) = self.cells.get(&(cx, cy)) {
-                    out.extend_from_slice(v);
+        for b in seam_copies(b) {
+            let (x0, y0, x1, y1) = ((b[0] / CELL).floor(), (b[1] / CELL).floor(), (b[2] / CELL).floor(), (b[3] / CELL).floor());
+            for cx in x0 as i32..=x1 as i32 {
+                for cy in y0 as i32..=y1 as i32 {
+                    if let Some(v) = self.cells.get(&(cx, cy)) {
+                        out.extend_from_slice(v);
+                    }
                 }
             }
         }

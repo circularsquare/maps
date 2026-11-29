@@ -675,7 +675,7 @@ fn the_line_summary_names_the_full_trains_and_when() {
     assert!(p(0, 6) > 0.0 && p(0, 6) <= p(0, 4) * len_km + 1e-6 && p(0, 7) > 0.0 && p(0, 7) <= p(0, 2) * len_km + 1e-6, "{v:?}");
     let n = w.svc.lines[l as usize].stops.len();
     let at: f64 = v[PERIODS * PERIOD_STRIDE..PERIODS * PERIOD_STRIDE + n].iter().sum();
-    assert!(v.len() == PERIODS * (PERIOD_STRIDE + 2 * n + 3 * (n - 1)) && (at - p(0, 4)).abs() < 1e-6 * p(0, 4).max(1.0), "{at} {}", p(0, 4));
+    assert!(v.len() == PERIODS * (PERIOD_STRIDE + 2 * n + 3 * (n - 1)) + 24 && (at - p(0, 4)).abs() < 1e-6 * p(0, 4).max(1.0), "{at} {}", p(0, 4));
     // T-1926: the stretches' waits and arrivals follow, and the morning's average wait there is minutes
     let sh = PERIODS * (PERIOD_STRIDE + 2 * n);
     let (here, came): (f64, f64) = (v[sh..sh + n - 1].iter().sum(), v[sh + PERIODS * (n - 1)..sh + PERIODS * (n - 1) + n - 1].iter().sum());
@@ -685,6 +685,9 @@ fn the_line_summary_names_the_full_trains_and_when() {
     let pk = &v[sh + 2 * PERIODS * (n - 1)..];
     let morning = pk[..n - 1].iter().fold(0.0f64, |a, &b| a.max(b));
     assert!((morning - CRUSH_PER_CAR / RATED_PER_CAR).abs() < 0.01 && pk.iter().all(|&x| (0.0..=1.501).contains(&x)), "{pk:?}");
+    // T-2337: the load by hour ends it: the busiest hour is in the morning's, none past it
+    let by_hour = &v[v.len() - 24..];
+    assert!(by_hour[6..10].iter().any(|&x| (x - morning).abs() < 1e-9) && by_hour.iter().all(|&x| x <= morning + 1e-9), "{by_hour:?}");
     // T-472: at 08:00 the trains in service are about the line's peak trains, every one full
     let v = b.past_day(&w.svc, 2.0 * DAY + 8.0 * 3600.0);
     // T-491: the period now's wait, arrivals and ride end the block, then T-818's two (T-1255: the
@@ -977,8 +980,22 @@ fn riders_changing_lines_arrive_with_their_train() {
         let p = &pb[y[10] as usize * 2..(y[10] + y[11]) as usize * 2];
         let hour: Vec<&[f32]> = p.chunks(2).filter(|c| c[0] >= 0.0 && c[0] < 3600.0).collect();
         assert_eq!(hour.len(), 4);
-        let sum: f32 = hour.iter().map(|c| c[1]).sum();
-        assert!((sum - x[7] / 2.0).abs() < 0.01, "{sum} {}", x[7]);
+        // T-1793: between two departures with a pulse in them the crowd gains what the account has arriving, the pulses
+        // scaled to fit (a window with none keeps the steady share)
+        let arr = &b.accounts[0][l1 as usize].as_ref().unwrap().runs[x[2] as usize].arrivals[1];
+        let ev = &eb[y[8] as usize * 2..(y[8] + y[9]) as usize * 2];
+        let mut cuts: Vec<f64> = ev.chunks(2).map(|c| c[0] as f64).chain([0.0, 3600.0]).filter(|&t| t >= ev[0] as f64 && t <= ev[ev.len() - 2] as f64).collect();
+        cuts.sort_by(f64::total_cmp);
+        cuts.dedup();
+        for w in cuts.windows(2) {
+            let pulses: f64 = p.chunks(2).filter(|c| c[0] as f64 > w[0] && c[0] as f64 <= w[1]).map(|c| c[1] as f64).sum();
+            if pulses == 0.0 {
+                continue;
+            }
+            let got = y[4] as f64 * (w[1] - w[0]) + pulses;
+            let want = arr.cum(epoch + w[1]) - arr.cum(epoch + w[0]);
+            assert!((got - want).abs() < 0.01 * want.max(1.0), "{got} {want} {w:?}");
+        }
         // before the hour, only after the last train to leave before it
         let since = eb[y[8] as usize * 2];
         assert!(p.chunks(2).all(|c| c[0] > since && c[0] < 3600.0));

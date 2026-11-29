@@ -274,7 +274,7 @@ impl Network {
             }
             let d = len.min(200.0);
             let (px, py, _) = if which == 0 { geom::pos_at(pcs, d) } else { geom::pos_at(pcs, len - d) };
-            lat[k] = hc * (py - ny) - hs * (px - nx);
+            lat[k] = hc * (py - ny) - hs * frame::wrap_dx(px - nx);
         }
         for side in 0..2u8 {
             let mut idx: Vec<usize> = (0..ports.n as usize).filter(|&k| p.side[k] == side).collect();
@@ -292,7 +292,8 @@ impl Network {
             return;
         }
         let mut hits = vec![];
-        cross::intersect_alignments(self.edge_pieces(e), self.edge_pieces(f), e == f, &mut hits);
+        let moved = cross::same_copy(self.edge_pieces(e), self.edge_pieces(f));
+        cross::intersect_alignments(self.edge_pieces(e), moved.as_deref().unwrap_or(self.edge_pieces(f)), e == f, &mut hits);
         if hits.is_empty() {
             return;
         }
@@ -302,7 +303,7 @@ impl Network {
             .collect();
         for (s1, s2, overlap) in hits {
             let (x, y, _) = geom::pos_at(self.edge_pieces(e), s1);
-            if shared.iter().any(|&n| (self.node_x[n as usize] - x).hypot(self.node_y[n as usize] - y) < SHARED_NODE_CLEAR * self.k_at(y)) {
+            if shared.iter().any(|&n| frame::wrap_dx(self.node_x[n as usize] - x).hypot(self.node_y[n as usize] - y) < SHARED_NODE_CLEAR * self.k_at(y)) {
                 continue;
             }
             let (v1, v2) = (self.edge_vert(e), self.edge_vert(f));
@@ -319,6 +320,7 @@ impl Network {
                 CrossKind::Bad
             };
             let (e1, s1, e2, s2) = if e <= f { (e, s1, f, s2) } else { (f, s2, e, s1) };
+            let x = if self.frame.scaled() { frame::canon_x(x) } else { x };
             self.crossings.push(Crossing { e1, s1, e2, s2, x, y, kind });
             changed.push([x, y, self.crossing_trams(e1, e2) as f64]);
         }

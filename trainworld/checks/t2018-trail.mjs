@@ -1,5 +1,5 @@
 // T-2018: an express behind a local never halts between stations unless the train in front of it
-// is standing too. A new game with Anita's test track (8 km of straight double track, a station
+// is standing too, or, short of a line end's one platform, going into or leaving it (T-3231). A new game with Anita's test track (8 km of straight double track, a station
 // every km, a local at all of them and its copy at the ends only), the clock at its fastest for a
 // few game hours. Every frame, each express is placed as drawn (the guard's lag included) and so is
 // the nearest local ahead of it on its run; a frame where an express has not moved since the last
@@ -126,7 +126,13 @@ try {
       // (a local that has finished its run stands at the platform ahead as its next trip, the
       // other run, not yet moved from that run's start)
       const turning = f[k][1].some((y) => y[1] === built.local && y[2] !== x[2] && Math.abs(y[3] - (stopsOf(y[4])[0] ?? 0)) < 1 && f[k - 1][1].some((z) => z[0] === y[0] && z[3] === y[3]));
-      if ((ahead && ap && ahead[3] - ap[3] <= 0.5) || (!ahead && turning)) behindStanding++;
+      // (at the end's one platform the express waits short of the crossover while the local goes in,
+      // stands, and leaves until it is off the platform: its back past the platform, 200 m, the
+      // train 160 m long; T-2986, T-3231)
+      const nearEnd = (stopsOf(x[4])[1] ?? Infinity) - x[3] < 500;
+      const goingIn = nearEnd && ahead && (stopsOf(ahead[4])[1] ?? Infinity) - ahead[3] < 400;
+      const leaving = nearEnd && f[k][1].some((y) => y[1] === built.local && y[2] !== x[2] && y[3] - (stopsOf(y[4])[0] ?? 0) < 300);
+      if ((ahead && ap && ahead[3] - ap[3] <= 0.5) || goingIn || (!ahead && (turning || leaving))) behindStanding++;
       else { halts++; if (halted.length < 10) halted.push({ t: f[k][0], s: x[3], ahead: ahead ? [ahead[3], ap ? ap[3] : null] : null }); }
     }
   }

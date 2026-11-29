@@ -303,10 +303,63 @@ fn a_tram_yields_to_a_train_at_a_flat_crossing() {
             assert!(us.iter().filter(|u| u.owner).all(|u| u.occ == 45.0));
             assert!(us.iter().filter(|u| !u.owner).all(|u| u.occ == 120.0 && u.line == train));
             let tph = |l: u32| a.w.net.line_tph[l as usize][0] as f64;
-            // one direction of the tram line: its trams at 45 s, the train line's passes at 120 s
-            assert!((cap.rho[r][0] - (tph(tram) * 45.0 + 2.0 * tph(train) * 120.0) / 3600.0).abs() < 1e-9, "{}", cap.rho[r][0]);
+            // one direction of the tram line: its trams at 45 s, the train line's passes at 120 s (T-3894: none, where
+            // the trains have cut the trams to none)
+            let want = if tph(tram) > 0.0 { (tph(tram) * 45.0 + 2.0 * tph(train) * 120.0) / 3600.0 } else { 0.0 };
+            assert!((cap.rho[r][0] - want).abs() < 1e-9, "{trams:?}: {}", cap.rho[r][0]);
         }
     }
+}
+
+/// Two train lines over a flat crossing, built (the horizontal line's id, the vertical one's). `vertical` false builds the
+/// horizontal line alone.
+fn train_over_train(vertical: bool) -> (TrackApi, u32, u32) {
+    let mut a = api();
+    assert_eq!(route(&mut a, (0.0, 0.0), (2000.0, 0.0), 2), 0);
+    assert_eq!(route(&mut a, (1000.0, -1000.0), (1000.0, 1000.0), 2), 0, "{}", a.issues());
+    let mut stops = vec![];
+    for (x, y) in [(300.0, 0.0), (1700.0, 0.0), (1000.0, -600.0), (1000.0, 600.0)] {
+        let e = edge_at(&a, x, y);
+        assert_eq!(a.add_station(2, e, x, y, 100, format!("S{x}{y}")), 0, "{}", a.issues());
+        let net = &a.w.net;
+        stops.push((0..net.node_count() as u32).find(|&n| net.node_ok(n) && net.platform_len(n) > 0 && (net.node_x[n as usize] - x).abs() < 30.0 && (net.node_y[n as usize] - y).abs() < 30.0).unwrap());
+    }
+    let mut ids = [u32::MAX; 2];
+    for (k, (stops, name)) in [(&stops[..2], "East"), (&stops[2..], "North")].into_iter().enumerate() {
+        if k == 1 && !vertical {
+            continue;
+        }
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, stops, 6, 3, 1, 20.0, 120.0, 4, 0x00ff00, name.into()), 0, "{}", a.issues());
+        ids[k] = l;
+    }
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    (a, ids[0], ids[1])
+}
+
+/// T-3894: a line with no trains in a period holds no share of a flat crossing in it: it neither fills the crossing
+/// nor caps the line across it, as a line that is not there. The line itself is still held back by the other's trains.
+#[test]
+fn a_line_with_no_trains_caps_no_line_crossing_it() {
+    use crate::track::capacity::ResKind;
+    let limit = |a: &TrackApi, l: u32| a.w.svc.cap.line_limits(&a.w.net)[l as usize][0];
+    let (alone, east_alone, _) = train_over_train(false);
+    let (mut a, east, north) = train_over_train(true);
+    let busy = limit(&a, east);
+    assert!(busy.0 < limit(&alone, east_alone).0, "a running line crossing it caps it: {busy:?}");
+    assert_eq!(a.set_train_counts(north, 0, 0, 0), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_tph[north as usize][0], 0.0);
+    let cap = &a.w.svc.cap;
+    assert!(cap.res[busy.1 as usize].kind == ResKind::Crossing, "a running line crossing it caps it at the crossing");
+    let idle_east = limit(&a, east);
+    assert!(idle_east.1 == u32::MAX || cap.res[idle_east.1 as usize].kind != ResKind::Crossing, "the idle line caps it: {idle_east:?}");
+    assert_eq!(idle_east.0, limit(&alone, east_alone).0);
+    for r in (0..cap.res.len()).filter(|&r| cap.res[r].kind == ResKind::Crossing) {
+        assert_eq!(cap.rho[r][0], 0.0, "a crossing with one side idle is full");
+    }
+    // still held back by the traffic it would cross
+    let idle = limit(&a, north);
+    assert!(idle.1 != u32::MAX && cap.res[idle.1 as usize].kind == ResKind::Crossing, "{idle:?}");
 }
 
 fn route_pis(a: &mut TrackApi, from: (f64, f64), pis: &[f64], to: (f64, f64)) -> u32 {

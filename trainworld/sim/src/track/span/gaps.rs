@@ -249,6 +249,36 @@ pub fn groups(net: &Network, svc: &Service) -> Vec<Group> {
     out
 }
 
+/// What the departures board reads at one stop (T-4515): a shared stretch line `line` leaves station `node` on in period
+/// `q`, by the run that leaves there.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StationWait {
+    pub run: u8,
+    /// the mean wait of riders for any of the stretch's lines, and what it would be if those departures were evenly
+    /// spaced (`wait` over the factor), seconds
+    pub wait: f64,
+    pub even: f64,
+    /// the other lines on the stretch, sorted
+    pub lines: Vec<u32>,
+}
+
+/// The shared stretches line `line` leaves station `node` on in period `q` (`groups`, worked out now).
+pub fn station_waits(net: &Network, svc: &Service, line: u32, node: u32, q: usize) -> Vec<StationWait> {
+    let Some(ls) = svc.lines.get(line as usize) else { return vec![] };
+    let mut out: Vec<StationWait> = vec![];
+    for g in groups(net, svc) {
+        if g.q as usize != q {
+            continue;
+        }
+        let Some(m) = g.members.iter().find(|m| m.line == line && ls.stop_node(m.run as usize, m.k as usize) == Some(node)) else { continue };
+        let mut lines: Vec<u32> = g.members.iter().map(|x| x.line).filter(|&x| x != line).collect();
+        lines.sort_unstable();
+        lines.dedup();
+        out.push(StationWait { run: m.run, wait: g.wait, even: g.wait / g.factor, lines });
+    }
+    out
+}
+
 /// A factor as demand takes it: to hundredths, so a wait that does not move compares equal to the bit (as
 /// `span::stop_phi`).
 pub fn factor_sent(f: f64) -> f32 {

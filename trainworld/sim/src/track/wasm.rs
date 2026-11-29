@@ -2103,7 +2103,7 @@ fn bundle_end_beside(net: &Network, node: u32) -> Option<(u32, f64)> {
             if m == node || net.node_ports[j].n != 1 || net.node_level[j] != net.node_level[i] {
                 continue;
             }
-            let (dx, dy) = (net.node_x[j] - net.node_x[i], net.node_y[j] - net.node_y[i]);
+            let (dx, dy) = (crate::track::frame::wrap_dx(net.node_x[j] - net.node_x[i]), net.node_y[j] - net.node_y[i]);
             let d = dx.hypot(dy);
             if d <= reach && !best.is_some_and(|b| b.2 <= d) {
                 best = Some((m, if ux * dy - uy * dx >= 0.0 { 1.0 } else { -1.0 }, d));
@@ -2155,7 +2155,7 @@ fn loose_near(net: &Network, node: u32, x: f64, y: f64) -> Option<u32> {
     let reach = 2.0 * net.k_at(y);
     (0..net.node_count() as u32).find(|&m| {
         let i = m as usize;
-        m != node && net.node_ok(m) && net.node_ports[i].n == 1 && net.node_level[i] == net.node_level[node as usize] && (net.node_x[i] - x).hypot(net.node_y[i] - y) < reach && (net.node_heading[i] - h).sin().abs() < 0.03
+        m != node && net.node_ok(m) && net.node_ports[i].n == 1 && net.node_level[i] == net.node_level[node as usize] && crate::track::frame::wrap_dx(net.node_x[i] - x).hypot(net.node_y[i] - y) < reach && (net.node_heading[i] - h).sin().abs() < 0.03
     })
 }
 

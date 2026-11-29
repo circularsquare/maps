@@ -10,7 +10,7 @@
 // the other families than the first click's nearest track's (rail, metro, and the rest by track type,
 // game/realFollow.ts) at three times their length, kinds the track type does not follow left out (T-3069),
 // high-speed chains at HSR of theirs (T-838), and every chain within the snap radius of each click
-// a candidate, its distance from the click counted twice. It gives up after 2 s or 3 million states.
+// a candidate, its distance from the click counted twice. It gives up after 2 s of its own work (not the time spent fetching a neighbour's graph) or 3 million states.
 //
 // Only regions listed in the graphs' `index.json` are loaded, and their outlines go to the page,
 // which snaps only inside them (T-913).
@@ -49,8 +49,9 @@ export type ToRouter =
 
 export type FromRouter =
   /** the real line, lon, lat pairs; `why` when there is none: "off" no real track within reach of
-   * a click (or no graph there), "none" nothing joins them */
-  | { kind: "line"; seq: number; line: Float64Array | null; lengthM: number; why?: "off" | "none"; ms: number; states: number }
+   * a click (or no graph there), "none" nothing joins them, "limit" the search ran out of its budget first;
+   * `waitMs` of `ms` was spent waiting for a neighbour's graph */
+  | { kind: "line"; seq: number; line: Float64Array | null; lengthM: number; why?: "off" | "none" | "limit"; ms: number; states: number; waitMs: number }
   /** the fitted corners in `add_route`'s `pis` layout (x, y, radius, level each), null if the fit failed */
   | { kind: "fit"; seq: number; pis: Float64Array | null; worst: number; ms: number }
   /** the reachable chains in view: chain i's lon, lat pairs are `xy[off[i] * 2]` up to
@@ -64,8 +65,11 @@ export type FromRouter =
 const M_PER_DEG = EARTH_R * Math.PI / 180;
 const TURN_MAX = 60 * Math.PI / 180;
 const OTHER_FAMILY = 3;
+/** The search's own work, ms: the time spent fetching a neighbour's graph and yielding is not counted (T-4015). */
 const SEARCH_MS = 2000;
 const SEARCH_STATES = 3e6;
+/** Wall time at which a search gives up whatever it is waiting for, ms */
+const SEARCH_WALL_MS = 30000;
 /** the headings at a chain's ends are taken this far into it, m */
 const HEADING_M = 30;
 /** T-3069: the same for tram track: a junction curve of 12-15 m radius that runs on into the cross street
@@ -107,11 +111,16 @@ function regionOutlines(): Promise<Outline[]> {
 /** The regions whose outline holds the point, else those whose box comes within `pad` degrees. */
 async function regionsAt(lon: number, lat: number, pad: number): Promise<string[]> {
   const all = await regionOutlines();
-  const inside = all.filter((o) => o.rings.some((r, i) => { const b = o.boxes[i]; return lon >= b[0] && lon <= b[2] && lat >= b[1] && lat <= b[3] && inRing(r, lon, lat); }));
-  if (inside.length && pad === 0) return inside.map((o) => o.cc);
-  const p = Math.max(pad, 0.02);
-  return all.filter((o) => o.boxes.some((b) => lon >= b[0] - p && lon <= b[2] + p && lat >= b[1] - p && lat <= b[3] + p)).map((o) => o.cc);
+  if (pad === 0) {
+    const inside = all.filter((o) => o.rings.some((r, i) => { const b = o.boxes[i]; return lon >= b[0] && lon <= b[2] && lat >= b[1] && lat <= b[3] && inRing(r, lon, lat); }));
+    if (inside.length) return inside.map((o) => o.cc);
+  }
+  return boxesNear(all, lon, lat, Math.max(pad, 0.02)).map((o) => o.cc);
 }
+
+/** The outlines whose box comes within `p` degrees of the point: no ring test, so it is cheap enough to ask at every border junction a search reaches. */
+const boxesNear = (all: Outline[], lon: number, lat: number, p: number) =>
+  all.filter((o) => o.boxes.some((b) => lon >= b[0] - p && lon <= b[2] + p && lat >= b[1] - p && lat <= b[3] + p));
 
 // ---------------------------------------------------------------- the joined graph
 
@@ -358,8 +367,9 @@ const turn = (a: number, b: number) => {
 
 let latest = 0;
 
-async function search(seq: number, a: [number, number], b: [number, number], ra: number, rb: number, follow: readonly number[]): Promise<{ legs: Leg[] | null; why?: "off" | "none"; states: number; start?: Cand; end?: Cand }> {
+async function search(seq: number, a: [number, number], b: [number, number], ra: number, rb: number, follow: readonly number[]): Promise<{ legs: Leg[] | null; why?: "off" | "none" | "limit"; states: number; waitMs?: number; start?: Cand; end?: Cand }> {
   await Promise.all([...(await regionsAt(a[0], a[1], 0)), ...(await regionsAt(b[0], b[1], 0))].map(loadRegion));
+  const outlinesNow = await regionOutlines();
   const fam = (c: number) => follow[net.kind[c]];
   const [ha, hb] = isTramFollow(follow) ? [net.ta, net.tb] : [net.ha, net.hb];
   const starts = candidates(a[0], a[1], ra, follow), ends = candidates(b[0], b[1], rb, follow);
@@ -403,7 +413,9 @@ async function search(seq: number, a: [number, number], b: [number, number], ra:
     hf[i] = lf, hs[i] = ls;
     return [f, s] as const;
   };
-  const h = (j: number) => HSR * Math.max(0, ground(net.jLon[j], net.jLat[j], b[0], b[1]) - rb);
+  // a junction's heuristic is asked on every push and pop that reaches it; -1 is not worked out yet
+  let hc = new Float64Array(net.J).fill(-1);
+  const h = (j: number) => hc[j] >= 0 ? hc[j] : (hc[j] = HSR * Math.max(0, ground(net.jLon[j], net.jLat[j], b[0], b[1]) - rb));
   const arrive = (s: number) => (s & 1 ? net.ca[s >> 1] : net.cb[s >> 1]);
   starts.forEach((st, i) => {
     const c = st.c, f = fac(c), L = net.len[c];
@@ -422,7 +434,12 @@ async function search(seq: number, a: [number, number], b: [number, number], ra:
     }
   });
   const t0 = performance.now();
-  let states = 0;
+  let states = 0, waited = 0, limit = false;
+  /** the time spent waiting on something else (a fetch, a yield) is not the search's work */
+  const idle = async <T>(p: Promise<T>) => {
+    const w = performance.now();
+    try { return await p; } finally { waited += performance.now() - w; }
+  };
   const checked = new Set<number>();
   while (hn) {
     const [f, s] = pop();
@@ -430,15 +447,21 @@ async function search(seq: number, a: [number, number], b: [number, number], ra:
     const J = arrive(s);
     if (f > g[s] + h(J) + 1e-6) continue;
     if (++states % 20000 === 0) {
-      if (performance.now() - t0 > SEARCH_MS || states > SEARCH_STATES) break;
-      await new Promise((r) => setTimeout(r));
+      const spent = performance.now() - t0;
+      if (spent - waited > SEARCH_MS || spent > SEARCH_WALL_MS || states > SEARCH_STATES) {
+        limit = true;
+        break;
+      }
+      await idle(new Promise((r) => setTimeout(r)));
       if (seq !== latest) return { legs: null, states };
     }
     if (net.border[J] && !checked.has(J)) {
       // the search reached another region's file: join it before going on
       checked.add(J);
+      // only a region not fetched yet needs the wait; most border junctions have none near
+      const fresh = boxesNear(outlinesNow, net.jLon[J], net.jLat[J], BORDER_DEG).filter((o) => !tried.has(o.cc));
       const C0 = net.C;
-      await Promise.all((await regionsAt(net.jLon[J], net.jLat[J], BORDER_DEG)).map(loadRegion));
+      if (fresh.length) await idle(Promise.all(fresh.map((o) => loadRegion(o.cc))));
       if (seq !== latest) return { legs: null, states };
       if (net.C !== C0) {
         n2 = net.C * 2;
@@ -446,6 +469,9 @@ async function search(seq: number, a: [number, number], b: [number, number], ra:
         g2.set(g);
         g = g2;
         prev = grow(prev, n2);
+        const hc2 = new Float64Array(net.J).fill(-1);
+        hc2.set(hc);
+        hc = hc2;
       }
     }
     const c = s >> 1, back = s & 1;
@@ -467,7 +493,7 @@ async function search(seq: number, a: [number, number], b: [number, number], ra:
       }
     }
   }
-  if (!best.last) return { legs: null, why: "none", states };
+  if (!best.last) return { legs: null, why: limit ? "limit" : "none", states, waitMs: waited };
   const legs: Leg[] = [best.last];
   let start = best.start;
   for (let s = best.s; s >= 0; ) {
@@ -481,7 +507,7 @@ async function search(seq: number, a: [number, number], b: [number, number], ra:
     s = p;
   }
   legs.reverse();
-  return { legs, states, start: start!, end: best.end! };
+  return { legs, states, waitMs: waited, start: start!, end: best.end! };
 }
 
 // ---------------------------------------------------------------- the reach
@@ -632,7 +658,7 @@ self.onmessage = (ev: MessageEvent<ToRouter>) => {
   queue = queue.then(() => handle(m)).catch((err) => {
     console.error("real route", err);
     // T-1001: a route that failed is an ordinary segment, not a click waiting for ever
-    if (m.kind === "route" && m.seq === latest) post({ kind: "line", seq: m.seq, line: null, lengthM: 0, why: "off", ms: 0, states: 0 });
+    if (m.kind === "route" && m.seq === latest) post({ kind: "line", seq: m.seq, line: null, lengthM: 0, why: "off", ms: 0, states: 0, waitMs: 0 });
     if (m.kind === "trace" && m.seq === latest) post({ kind: "fit", seq: m.seq, pis: null, worst: 0, ms: 0 });
   });
 };
@@ -674,9 +700,9 @@ async function handle(m: ToRouter) {
     const t0 = performance.now();
     const r = await search(m.seq, m.a, m.b, m.ra, m.rb, followFor(m.mode, extraOn));
     if (m.seq !== latest) return;
-    if (!r.legs) return post({ kind: "line", seq: m.seq, line: null, lengthM: 0, why: r.why ?? "none", ms: performance.now() - t0, states: r.states });
+    if (!r.legs) return post({ kind: "line", seq: m.seq, line: null, lengthM: 0, why: r.why ?? "none", ms: performance.now() - t0, states: r.states, waitMs: r.waitMs ?? 0 });
     const { line, lengthM } = lineOf(r.legs, r.start!, r.end!);
-    post({ kind: "line", seq: m.seq, line: line.slice(), lengthM, ms: performance.now() - t0, states: r.states });
+    post({ kind: "line", seq: m.seq, line: line.slice(), lengthM, ms: performance.now() - t0, states: r.states, waitMs: r.waitMs ?? 0 });
     await apiReady;
     if (m.seq !== latest) return;
     const t1 = performance.now();

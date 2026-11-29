@@ -3,7 +3,7 @@
 // button; the technical error is the small line under it. The figures shown stay.
 
 import { t } from "../i18n";
-import { demandStopped, loadFailure } from "../game/loading";
+import { demandStopped, graphicsLost, loadFailure } from "../game/loading";
 import { reloadIntoGame } from "../workers/clockClient";
 import { dropMarket, marketOff } from "../game/ui";
 
@@ -15,7 +15,8 @@ export function playWithoutIntercity() {
 
 /** `save` writes the autosave and resolves when it is safe to leave the page. */
 export function DemandStopped({ save }: { save: () => Promise<void> }) {
-  const why = demandStopped.value;
+  // (demand that stopped says so over lost graphics: its reload cures both)
+  const why = demandStopped.value ?? (graphicsLost.value ? "graphics" : null);
   if (!why) return null;
   const error = loadFailure.value;
   const reload = () => { void save().finally(() => location.reload()); };

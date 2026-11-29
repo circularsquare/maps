@@ -4,6 +4,8 @@
 //   node trainworld/checks/t2192-ferry-routes.mjs <dev url>  the same legs through the worker in headless Chrome: times
 // Each route is checked on rasters of its own at 2.5 m (the router's finest cell, in windows along the
 // route): no point under 1 m off land, at most 5% of it under 5 m (canals 10-15 m wide); Venice and Amsterdam under a bridge. Tiles are kept in artifacts/trainworld/t2192/tiles.
+// A leg searched squeezing through channels 6-10 m wide (Amsterdam's grachten, T-2209) may have 15% under 5 m, and its
+// 2.5 m raster no longer sees every pier, so the 1 m rule is left off there; Amsterdam must take the grachten (under 3.6 km).
 // Pictures: artifacts/trainworld/t2192/route-<case>.png; results: artifacts/trainworld/t2192/legs.json.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -121,8 +123,10 @@ async function node() {
     // the search keeps HALF_M from a cell's centre to land's; a 2 m raster of its own sees piers and
     // channel edges the search's coarser cells do not, so a little under HALF_M here is the rasters
     // disagreeing; under 1 m, or much of the route under HALF_M, is the route's fault
-    if (check.min < 1) problems.push(`a point ${check.min.toFixed(1)} m off land at ${check.at}`);
-    if (check.under5 > 0.05 * route.m) problems.push(`${check.under5} m under ${R.HALF_M} m off land`);
+    const squeezed = parts.some((p) => p.ok && p.pieces.some((pc) => pc.box.narrow));
+    if (check.min < 1 && !squeezed) problems.push(`a point ${check.min.toFixed(1)} m off land at ${check.at}`);
+    if (name === 'amsterdam' && route.m > 3600) problems.push(`${Math.round(route.m)} m: round by the Amstel, not through the grachten`);
+    if (check.under5 > (squeezed ? 0.15 : 0.05) * route.m) problems.push(`${check.under5} m under ${R.HALF_M} m off land`);
     if ((name === 'venice' || name === 'amsterdam') && check.bridges <= 0) problems.push('passes under no bridge');
     if (ms > 2500) problems.push(`${Math.round(ms)} ms`);
     if (problems.length) fail(`${name}: ${problems.join(', ')}`);

@@ -13,7 +13,7 @@ import { periodAt, rowsOf } from "../../game/periods";
 import { groupName, lineGroups } from "../../game/lineGroups";
 import type { LineInput, LineStats } from "../../game/types";
 import { ask, display, setDisplay } from "../../game/ui";
-import { linesById, listedLines, noteHeadwayLimits, rowCount, rowHeadwayShown, rowTrainsShown, setPeriods, stationNames, stationsById, world } from "../../game/world";
+import { linesById, linesByNum, listedLines, noteHeadwayLimits, rowCount, rowHeadwayShown, rowTrainsShown, setPeriods, stationNames, stationsById, world } from "../../game/world";
 import { t, tList, tNumber } from "../../i18n";
 import { queryClock } from "../../workers/clockClient";
 import { GroupPill } from "../GroupPill";
@@ -72,6 +72,22 @@ export async function stationDepartures(l: LineInput, st: LineStats, station: st
   return out.sort((a, b) => a.t - b.t || a.run - b.run);
 }
 
+/** T-4515: one shared stretch's wait at the board's station: the run that leaves there, the mean wait and the wait if
+ * the stretch's trains were evenly spaced, seconds, and the other lines on it by name. */
+interface StretchWait { run: number; wait: number; even: number; lines: string[] }
+
+/** `TrackApi.station_wait`'s answer `[run, wait, even, count, lines...]` a stretch, with the lines named (a hidden twin's
+ * and a line with no name left out). */
+function stretchWaits(d: Float64Array, w: NonNullable<typeof world.value>): StretchWait[] {
+  const out: StretchWait[] = [];
+  const byNum = linesByNum(w);
+  for (let i = 0; i + 3 < d.length; i += 4 + d[i + 3]) {
+    const lines = [...new Set(Array.from(d.subarray(i + 4, i + 4 + d[i + 3]), (n) => byNum.get(n)).filter((x) => x && !x.twinOf).map((x) => x!.name))];
+    if (lines.length) out.push({ run: d[i], wait: d[i + 1], even: d[i + 2], lines });
+  }
+  return out;
+}
+
 /** The board's hours from the day's start, local: [hour, minutes per run]. */
 function boardRows(deps: Departure[], shift: number): { hour: number; mins: string[][] }[] {
   const rows = Array.from({ length: 24 }, (_, i) => ({ hour: (DAY_START_H + i) % 24, mins: [[], []] as string[][] }));
@@ -102,6 +118,12 @@ function Board({ l, st }: { l: LineInput; st: LineStats }) {
   const t0 = other ?? Math.floor((now + shift) / HOUR) * HOUR - shift;
   const deps = useLatestAnswer(() => stationDepartures(l, st, at, t0, t0 + DAY).then((d) => (d ? { at, d } : null)), [l.num, at, w.version, t0]);
   const shown = deps && deps.at === at ? deps.d : null;
+  // T-4515: the wait there where lines share the stretch it leaves on, in the period the line is in now
+  const q = periodAt(lineSeconds(st)), node = stationsById(w).get(at)?.num;
+  const gap = useLatestAnswer(
+    () => node === undefined ? Promise.resolve({ at, w: [] as StretchWait[] }) : queryClock({ what: "stationWait", line: l.num, node, q }).then((d) => (d ? { at, w: stretchWaits(d, w) } : null)),
+    [l.num, at, w.version, q],
+  );
   const n = l.stops.length;
   // a run's heading: where its trains go, or on a loop the next stop
   const label = (run: number, k: number) => {
@@ -114,6 +136,14 @@ function Board({ l, st }: { l: LineInput; st: LineStats }) {
   const runs = [0, 1].filter((r) => shown?.some((d) => d.run === r));
   const heads = runs.map((r) => label(r, shown!.find((d) => d.run === r)!.k));
   const rows = shown ? boardRows(shown, shift) : [];
+  const waitMin = (s: number) => t("inspector.min", { n: tNumber(s / 60, { maximumFractionDigits: 1 }) });
+  // the runs' waits shown once where they read alike, else each with the way it heads
+  const waits = (gap && gap.at === at ? gap.w : []).map((x) => ({ ...x, text: waitMin(x.wait), even: waitMin(x.even) }));
+  const alike = waits.every((x) => x.text === waits[0].text && x.lines.join() === waits[0].lines.join());
+  const waitRows = (alike ? waits.slice(0, 1) : waits).map((x) => {
+    const lines = tList(x.lines), wait = x.text, k = shown?.find((d) => d.run === x.run)?.k;
+    return { key: x.run, text: !alike && k !== undefined ? t("schedulePanel.waitDir", { direction: label(x.run, k), lines, wait }) : t("schedulePanel.wait", { lines, wait }), even: x.even !== x.text ? t("schedulePanel.waitEven", { wait: x.even }) : undefined };
+  });
   const hourNow = other !== null ? -1 : Math.floor((((now + shift) % DAY) + DAY) % DAY / HOUR);
   const body = useRef<HTMLDivElement>(null);
   // opened, or another station: the hour now at the top
@@ -130,6 +160,7 @@ function Board({ l, st }: { l: LineInput; st: LineStats }) {
         </select>
         {only && <span class="muted sp-only"><OnlyIcon kind={only} />{t(ONLY_TIP[only])}</span>}
       </div>
+      {waitRows.map((r) => <div class="sp-wait muted" key={r.key} data-tip={r.even}>{r.text}</div>)}
       <div class="sp-board" ref={body} style={{ "--runs": Math.max(1, runs.length) }}>
         {shown && !rows.length && <p class="muted">{t("schedulePanel.noDepartures")}</p>}
         {rows.length > 0 && (

@@ -63,6 +63,20 @@ impl TrackApi {
         self.gaps = sent;
         out
     }
+    /// T-4515: the departures board's readout for line `line` leaving station node `node` in demand period `q`: per shared
+    /// stretch it leaves on, `[run, mean wait s, wait s if evenly spaced, other line count, their lines...]`. Empty
+    /// while the real-gap waits are off (what it shows is what demand takes), and where the stop is on no shared stretch.
+    pub fn station_wait(&self, line: u32, node: u32, q: u32) -> Vec<f64> {
+        if !self.real_gaps {
+            return vec![];
+        }
+        let mut out = vec![];
+        for w in crate::track::span::gaps::station_waits(&self.w.net, &self.w.svc, line, node, q as usize) {
+            out.extend([w.run as f64, w.wait, w.even, w.lines.len() as f64]);
+            out.extend(w.lines.iter().map(|&l| l as f64));
+        }
+        out
+    }
     /// T-4543: switch the waits from real gaps (`shared_gaps`) on or off; off at first.
     pub fn set_real_gaps(&mut self, on: bool) {
         self.real_gaps = on;
@@ -373,12 +387,13 @@ impl TrackApi {
 
 
     /// Capacity markers for a level (SPEC 6.2 shows 75% and up): x, y, utilisation, delay s, kind,
-    /// trains an hour through it, and 1 when it is full and holds back some line's trains (T-517).
-    pub fn markers(&self, level: usize) -> Vec<f32> {
+    /// trains an hour through it, and 1 when it is full and holds back some line's trains (T-517). f64: x and y are world
+    /// metres, which f32 holds only to a metre or two far from the frame's origin (T-2262).
+    pub fn markers(&self, level: usize) -> Vec<f64> {
         // `level` is a row (high, medium, low); every line of three rows keeps it in one slot
         self.markers_at(ROW_SLOT[level.min(ROWS - 1)])
     }
-    fn markers_at(&self, level: usize) -> Vec<f32> {
+    fn markers_at(&self, level: usize) -> Vec<f64> {
         let (cap, net) = (&self.w.svc.cap, &self.w.net);
         self.w
             .busy(level)
@@ -387,7 +402,7 @@ impl TrackApi {
                 let res = &cap.res[r];
                 // T-2935: a whole train, as the line panel counts them; a part train still runs some of the time
                 let held = rho >= FULL_RHO && cap.limits(r) && cap.users_of(r).iter().any(|u| cap.caps(r, u) && self.waiting(u.line, level) >= 0.99);
-                [res.x as f32, res.y as f32, rho as f32, d as f32, cap.wire_kind(r) as f32, cap.trains(net, r, level) as f32, held as u8 as f32]
+                [res.x, res.y, rho, d, cap.wire_kind(r) as f64, cap.trains(net, r, level), held as u8 as f64]
             })
             .collect()
     }
@@ -522,7 +537,7 @@ impl TrackApi {
     }
 
     /// T-3542: `markers` in demand period `period` (0-4): at the slot serving it.
-    pub fn markers_in(&self, period: usize) -> Vec<f32> {
+    pub fn markers_in(&self, period: usize) -> Vec<f64> {
         self.markers_at(self.w.net.period_slot()[period.min(4)])
     }
     /// T-4178: the turns partway that limit their line (`Capacity::turn_limits`): `[line, node, the most trains an

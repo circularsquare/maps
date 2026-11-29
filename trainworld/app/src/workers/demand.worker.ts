@@ -23,7 +23,7 @@
 import init, { DemandApi, EverydayApi, IntercityApi, MarketPacks, airport_visitors, day_factors, demand_periods, everyday_warm_up, last_panic, release_skims, set_heap_step, trip_length_edges, wasm_heap_bytes, wasm_heap_peak, wasm_memory_bytes } from "../wasm/demand/sim"; // demand only (T-051)
 import { shareCode } from "../game/corridorShares";
 import { CITIES, REGISTRY, cityById, cityToMarket, cityToWorld, lonLatToCity, marketWorld, setWorldFrame, widenBox, worldToCity, worldToLonLat, zoneBox, type CityId } from "../game/cities";
-import { loadAttractions, type Attraction } from "../game/attractions";
+import { loadAttractions, setAttractions, type Attraction } from "../game/attractions";
 import { initWasm } from "./wasmInit";
 import { EVERYDAY_KEYS, EVERYDAY_NAMES } from "../game/purposes";
 import { PERIODS, TIMES_PER_STOP } from "../game/periods";
@@ -158,7 +158,7 @@ let stageRound = -1;
 /** T-327: questions marked `wait` about a round (or version) this worker has not reached yet,
  * answered the moment it has, before it starts the next round */
 let waiting: Query[] = [];
-type Query = Exclude<ToDemand, { kind: "init" | "open" | "solve" | "go" | "whole" | "endLocal" | "close" | "corridorsAgain" | "rows" | "debugPanic" | "periods" | "first" | "view" | "loads" | "zones" | "aside" }>;
+type Query = Exclude<ToDemand, { kind: "init" | "open" | "solve" | "go" | "whole" | "endLocal" | "close" | "corridorsAgain" | "rows" | "debugPanic" | "attractions" | "periods" | "first" | "view" | "loads" | "zones" | "aside" }>;
 /** T-327: the round every worker may start, by version and group (a solve marked `barrier` waits
  * for it) */
 let go = { version: -1, group: 0, round: 0 };
@@ -1135,6 +1135,9 @@ function opened(packs: { id: CityId }[], isBare: boolean, rejected: OpenRejected
 
 /** T-263: the world's attractions, loaded with the WASM */
 let attractions: Attraction[] = [];
+/** T-4696: the page's list, when it comes (`init`'s `attractionsFollow`) */
+let attractionsArrive: (rows: Attraction[]) => void = () => {};
+const attractionsSent = new Promise<Attraction[]>((r) => { attractionsArrive = r; });
 /** The attractions in or near a zone's box, as `EverydayApi.beside_with` takes them: x, y in the
  * pack's frame and visitors a year (the layer keeps those within reach of one of its cells). */
 function attractionsIn(id: CityId): Float32Array {
@@ -1372,7 +1375,7 @@ onmessage = (e: MessageEvent<ToDemand>) => {
     opening = opening.then(async () => {
       try {
         const t0 = performance.now();
-        [, attractions] = await Promise.all([initWasm(() => init(), "demand worker"), loadAttractions()]); // i18n-ignore
+        [, attractions] = await Promise.all([initWasm(() => init(), "demand worker"), msg.attractionsFollow ? attractionsSent : loadAttractions()]); // i18n-ignore
         if (msg.heapStep) set_heap_step(msg.heapStep);
         const t1 = performance.now();
         aux = !!msg.aux;
@@ -1476,6 +1479,9 @@ onmessage = (e: MessageEvent<ToDemand>) => {
     zonesIn.set(msg.version, msg.zones);
     for (const v of zonesIn.keys()) if (v < msg.version) zonesIn.delete(v);
     wake?.();
+  } else if (msg.kind === "attractions") {
+    setAttractions(msg.rows);
+    attractionsArrive(msg.rows);
   } else if (msg.kind === "debugPanic") {
     if (!import.meta.env.DEV) return;
     oomPanic = !!msg.oom;
@@ -1872,7 +1878,7 @@ function query(msg: Query) {
         legs = baseLegs(intercity!, msg.city, place, msg.xy, day, all, msg.kinds).slice();
         for (const c of mcs) {
           const r = c.part!.zone_legs_day(place, msg.xy, day, c.part!.solved_mask(), msg.kinds, true);
-          for (let k = 0; k < legs.length; k++) if (k % 3) legs[k] += r[k];
+          for (let k = 0; k < legs.length; k++) if (k % 4) legs[k] += r[k];
         }
       } else if (!intercity || place === undefined || place < 0) legs = new Float64Array(0); // none: no market, or a zone outside it
       const mask = !ok ? 0 : mcs.length ? mcs.reduce((m, c) => m & c.part!.solved_mask(), ALL_PERIODS) : all;

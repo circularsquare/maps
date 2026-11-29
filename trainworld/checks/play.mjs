@@ -3,7 +3,7 @@
 // answers with one line of JSON in a few seconds, waiting on conditions, never fixed times.
 //
 //   node trainworld/checks/play.mjs start <city|file.save> --port 6195 [--cores 3] [--mode sandbox] [--run]
-//        [--query 'opened=all&x=1'] [--size 1400x900] [--touch] [--via panel] [--idle 30] [--timeout 100] [--base trainworld] (default on :8800, the production build)
+//        [--query 'opened=all&x=1'] [--size 1400x900] [--touch] [--phone] [--via panel] [--idle 30] [--timeout 100] [--base trainworld] (default on :8800, the production build)
 //   node trainworld/checks/play.mjs do '<calls>' [--timeout 60] [--full]      or  do --file probe.js
 //   node trainworld/checks/play.mjs sim <read> ['<json arg>']                  or  sim '<page expression>'
 //   node trainworld/checks/play.mjs edits <file.json>
@@ -57,6 +57,9 @@ const DIR = join(tmpdir(), 'tw-play');
 const statePath = (port) => join(DIR, `${port}.json`);
 const logPath = (port) => join(DIR, `${port}.log`);
 const OUT_CAP = 3000;
+/** T-4375: `--phone`, an Android phone as the game sees one: its user agent (so `mobileDevice()` and the phone defaults
+ * apply), a pixel ratio of 3 and touch; the GPU stays this machine's */
+const PHONE = { deviceScaleFactor: 3, isMobile: true, userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' };
 const MAX_S = 170; // a tool call still running at 180 s is moved to the background
 
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
@@ -91,7 +94,7 @@ function parseArgs(argv) {
     const a = argv[i];
     if (a.startsWith('--')) {
       const k = a.slice(2), next = argv[i + 1];
-      if (['run', 'touch', 'full', 'all'].includes(k)) opt[k] = true;
+      if (['run', 'touch', 'phone', 'full', 'all'].includes(k)) opt[k] = true;
       else { opt[k] = next; i++; }
     } else pos.push(a);
   }
@@ -162,7 +165,7 @@ async function start({ pos, opt }) {
   mkdirSync(DIR, { recursive: true });
   rmSync(statePath(port), { force: true });
   const fd = openSync(logPath(port), 'w');
-  const conf = { port, url, what, save, mode: opt.mode ?? null, run: !!opt.run, query: opt.query ?? '', size: opt.size ?? null, touch: !!opt.touch, via: opt.via ?? 'post', idle: Number(opt.idle ?? 30) };
+  const conf = { port, url, what, save, mode: opt.mode ?? null, run: !!opt.run, query: opt.query ?? '', size: opt.size ?? (opt.phone ? '412x915' : null), touch: !!opt.touch || !!opt.phone, phone: !!opt.phone, via: opt.via ?? 'post', idle: Number(opt.idle ?? 30) };
   const env = { ...process.env };
   if (opt.cores) env.TW_CORES_WANT = String(opt.cores);
   // cwd outside the tree, so the open game never holds a tree a landing wants to remove
@@ -382,7 +385,7 @@ async function serve(conf) {
 
   try {
     const t0 = Date.now();
-    gamesOf = await launchGames({ prefix: `tw-play-${conf.port}-`, size: [w || 1400, h || 900], touch: conf.touch });
+    gamesOf = await launchGames({ prefix: `tw-play-${conf.port}-`, size: [w || 1400, h || 900], touch: conf.touch, ...(conf.phone ? PHONE : {}) });
     const plan = corePlan();
     save({ profile: gamesOf.chrome.profile, cores: plan?.n ?? null });
     await open(conf.what, conf.save);

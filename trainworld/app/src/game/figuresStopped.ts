@@ -4,7 +4,7 @@
 // Thresholds are in notes/T-3314.md with the measurements behind them.
 
 import { signal } from "@preact/signals";
-import { demandStopped, startup } from "./loading";
+import { demandStopped, graphicsLost, startup } from "./loading";
 import { staleBuild } from "./staleBuild";
 
 /** An edit or read unanswered this long, ms. The longest seen in normal play was 17 s (importing the real save on
@@ -34,7 +34,7 @@ export function watchFigures(clockSince: () => number | null, demandSince: () =>
     figuresPeaks.clock = Math.max(figuresPeaks.clock, c);
     figuresPeaks.demand = Math.max(figuresPeaks.demand, d);
     // before the game is up the loading card has its own watchdog; the other notices say their own thing
-    const on = startup.peek() === "ready" && !demandStopped.peek() && !staleBuild.peek()
+    const on = startup.peek() === "ready" && !demandStopped.peek() && !graphicsLost.peek() && !staleBuild.peek()
       && (c >= (OVERRIDE || CLOCK_QUIET_MS) || d >= (OVERRIDE || DEMAND_QUIET_MS));
     if (on !== figuresStopped.peek()) figuresStopped.value = on;
   }, TICK_MS);

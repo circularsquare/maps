@@ -106,7 +106,8 @@ Full design, numbers and sources: `notes/T-008.md`.
   no corners can hold it (a cut within about a ramp's length of it on the same curve) it moves as before. Two
   constructed pieces join as two blueprint ones do (T-624): the joined edge stays constructed, with
   no charge and no refund, and lines, trains, levels and curve radii carry over unchanged. Joints that cannot be joined
-  (a different track count, high speed beside ordinary, constructed beside blueprint, blueprint switched on beside off) stay, and a platform that
+  (a different track count, high speed beside ordinary, constructed beside blueprint, blueprint switched on beside off, or where
+  the joined edge would lay a ramp elsewhere, since a ramp spreads into the legs beside it: T-1917) stay, and a platform that
   reaches one is refused as "the end of a piece of track"; a station clicked within 5 m of one
   goes on the joint itself (T-1964), and within 5 m of a bare end of track on that end, its platform
   running back from it (T-3412); a junction stays refused. A platform may not reach a crossing
@@ -551,7 +552,9 @@ Full design, numbers and sources: `notes/T-008.md`.
   most half the way to the end) out to 90% of the way, the one whose fitted corner is widest (to
   the design radius, then the nearest), the line's own corners still fitting and no part of it
   crossing the run. A route that would still cross the run (none of the places qualifies, or a
-  lead-in does) is the plain route instead. Every PI is at the end's level
+  lead-in does; the line itself does on the inside of a curve tighter than the 12 m spacing) is the plain
+  route instead, and where that crosses the run too the route is refused, `BesideNoRoom` "There is no
+  room to draw beside the track here." (T-1916; holding Ctrl draws it free of the track). Every PI is at the end's level
   (the run's ramps are not copied, T-1722); the route ramps over what it crosses as any route does.
   Otherwise it is an ordinary route: the same checks, its own loose ends, no crossovers. The
   drawing tool's side is [ui-building.md](ui-building.md) "Drawing track".
@@ -1001,7 +1004,9 @@ flat-junction badge marks a junction only where two moves in its table could cro
 through without taking the branch, or two lines merging or diverging, do not), since a junction
 with no crossing pair run holds nothing. A **flat crossing** makes every move on one
 route conflict with every move on the other; one with no train on its other route (blueprint, or
-constructed track no line runs on) holds nothing. A **tram** crossing a train route at a flat
+constructed track no line runs on) holds nothing, and so does one in a period where a line on either side has no trains (T-3894:
+no load, delay or limit on the lines across it; the idle line itself is still held to what the other's trains leave). A junction's
+crossing moves are the same. A **tram** crossing a train route at a flat
 crossing yields (T-3032): the train route's crossing resource is loaded by trains only, so tram passes
 never count against a train's capacity, delay or warnings. The tram route's resource holds each tram
 pass for 45 s and each train pass for 120 s: a tram's capacity through the crossing is what the trains
@@ -1174,8 +1179,18 @@ the wait it needs is past its cap), and a merge every train of may run is taken 
 and its number in it (`Run::pattern`, into `Trip::var`; the renderer, boarding, the chart, the board and
 the train's stops read the trip's). Weekends of a line's own run the slot's timetable (the versions
 were worked out against weekday trains). A train whose own version runs longer than the slot's stands
-less at its last stop, down to 60 s (`timing::TURN_MIN_S`), so it still takes its next departure. **The
-floor**: a run whose trains on their own versions would on average stand less than that at their last
+less at its last stop, down to 60 s (`timing::TURN_MIN_S`), so it still takes its next departure.
+**Round trips on the trains' own waits** (T-3931, Anita 2026-11-21): on a headway line with no moved trains, where some
+train's own version still reaches an end too late for the departure the slot's train takes there (at
+10/30 one local in three waits about 6 min for its express, more than any split of the spare time
+covers), every train of that run and slot stands whole headways more at that end, as many as the latest
+train misses by (`LineSvc::end_wait`, `timing::own_ends`, over the reference weekday; a departure whose
+next is in another stretch of the day is left out, as the fleet changes there anyway). A whole headway
+moves no departure, so the waits stand; the round trip grows by it, and the settle buys the trains
+(at 10/30, 11 trains to 12; at an express phase where both directions miss, a headway at each end). Count
+lines keep their round trips: a longer one would lower their rate and move every departure. Derived after
+each retime (`TrackWorld::retime`, at most two rounds), never saved. **The floor**: on a line set by train
+count, or a headway line with moved trains (T-4546's per-train floor), a run whose trains on their own versions would on average stand less than that at their last
 stop (the round trip is sized on the averages, and the trains run at another phase than the plan's
 best, as the two directions of a pair can) keeps the slot's timetable for that slot, as before; so
 does a pair of lines only one of which runs its own weekends. The lie (DECISIONS 2026-11-19): riders
@@ -2524,7 +2539,10 @@ per person and does not change who travels: demand still decides that (SPEC 4).
   pulse carries the station it walks from and its walk, which the map draws as a bubble walking
   between the two (ui-map.md "Platform crowds"). The
   rest of the hour's arrivals, and the share of a feeding platform whose trains bring none or
-  under one rider each that hour, arrive steadily. Each platform's arrivals in the hour are the account's; the
+  under one rider each that hour, arrive steadily. Each platform's arrivals in the hour are the account's; so
+  that a train finds the crowd it boards (T-1793), the pulses between two departures (cut at the hour's ends too) are
+  scaled to the arrivals the account has there minus the steady ones, which keeps their timing; a stretch between two
+  departures with no pulse keeps the steady share alone. The
   account's loads, departures and riders left behind do not read the pulses, so they and
   demand's crowding feedback stay one rule. The fares' timing within the hour (T-284) counts
   the pulses with the steady arrivals.
@@ -2534,7 +2552,7 @@ per person and does not change who travels: demand still decides that (SPEC 4).
   boat's is its crush), the fuller direction's. Worked out once with each account; the account's hour lists
   the stretches whose busiest hour is at `CROWDED_FROM` (1.005, past 100% as the hover rounds it) or more,
   with that load and hour, and the traffic view marks them by the load ([ui-map.md](ui-map.md) "Track
-  display"); `line_periods` ends with each period's busiest hour per stretch, and `Boarding::window` with the
+  display"); `line_periods` ends with each period's busiest hour per stretch and then the line's load by hour (the fullest stretch's in each of the 24 hours, `hour_peaks`, T-2337; the hover's plot), and `Boarding::window` with the
   period now's on the fullest stretch (the line panel's crowding dots and the Lines tab's train count).
 - **Room on a platform** (T-219, `platformRoom` in `game/boarding.ts`): what counts as a full
   platform for drawing. Each direction's riders wait on one side, 2.5 m of usable width (half a
@@ -2795,7 +2813,10 @@ searches water.
 - **A leg** between two berths is searched on a raster of its box (the two ends plus 35% of their distance,
   at least 800 m round, then 3 km or their distance round if the waters do not meet), its cell the finest
   of 2.5 m or more that keeps the raster under 1.5M cells. A cell is sailable if its centre is 5 m or more
-  from land's (a channel of 10 m and a cell passes all along). A* over 16 neighbours; a metre costs
+  from land's (a channel of 10 m and a cell passes all along). Where that leaves no path, or one at least 1.15
+  times the path through cells 3 m or more from land's (canals 6 to 10 m wide: Amsterdam's grachten, which save
+  25-40% over going round by the Amstel; Venice's rii, 3-5 m, stay shut at 1%), the leg is searched with those
+  cells (`SQUEEZE_M`, T-2209); its raster records it, so the shape step below keeps the same 3 m. A* over 16 neighbours; a metre costs
   1 + 2 (1 - room / 15 m)² where the room is under 15 m (narrow water keeps a boat to its middle), plus
   the 400 m preference: 3 (1 - room / 400 m)² times a weight, fading out within 300 m of either end. First
   the plain path (weight 0), then weights 3, 1 and 0.3, the first whose path is at most 1.3 times the plain

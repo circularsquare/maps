@@ -3,7 +3,7 @@
 //! TWT6, converting a conic save, and the refusals at the plane's edges.
 
 use crate::track::tracks::Tracks;
-use super::frame::{great_circle, merc_k, FrameKind, MERC_MAX_LAT};
+use super::frame::{great_circle, merc_k, FrameKind, MERC_MAX_LAT, WORLD_W};
 use super::geom::{self, rhumb_ground, rhumb_plane, Pi};
 use super::net::{EdgeData, Issue, Network, NodeData};
 use super::params::*;
@@ -244,11 +244,58 @@ fn track_stops_short_of_the_poles_and_the_antimeridian() {
     let (x, y) = f.from_lonlat(15.6, MERC_MAX_LAT + 0.5);
     let err = try_node(&mut w, x, y).unwrap_err();
     assert!(err.iter().any(|i| matches!(i, Issue::OutsideWorld { .. })), "{err:?}");
-    let err = try_node(&mut w, std::f64::consts::PI * EARTH_R + 10.0, 0.0).unwrap_err();
-    assert!(err.iter().any(|i| matches!(i, Issue::OutsideWorld { .. })));
+    // T-4248: a node past the antimeridian is stored in the canonical copy of the plane.
+    let id = w.net.alloc_node();
+    w.apply(Op::Node { id, data: Some(NodeData { x: WORLD_W / 2.0 + 10.0, y: 0.0, level: 0, flying: false }) }).unwrap();
+    assert!((w.net.node_x[id as usize] - (10.0 - WORLD_W / 2.0)).abs() < 1e-6);
     // The other frames have no such edge.
     let mut c = world_in(FrameKind::Lcc);
     assert!(try_node(&mut c, 0.0, 6.0e6).is_ok());
+}
+
+/// T-4248: track across 180 degrees (frame::SEAM_OPEN; the game still refuses it) has the length,
+/// run time and crossings of the same track anywhere else, and saves and loads the same.
+#[test]
+fn track_across_the_antimeridian_works_like_any_other() {
+    assert!((WORLD_W - 2.0 * std::f64::consts::PI * EARTH_R).abs() < 1e-3);
+    let mut w = world_in(FrameKind::Merc);
+    // A straight 0.4 degrees east along 65.8 N, at 170 E and across 180 (Bering Strait).
+    let build = |w: &mut TrackWorld, lon: f64| {
+        let (a, b) = (place(w, lon, 65.8), place(w, lon + 0.4, 65.8));
+        let e = edge_ll(w, a, b, &[], 0).unwrap();
+        station(w, a, 200);
+        station(w, b, 200);
+        let l = line(w, &[a, b], [12.0, 6.0, 3.0]);
+        (a, b, e, l)
+    };
+    let (_, _, e0, l0) = build(&mut w, 170.0);
+    let (a, b, e, l) = build(&mut w, 179.8);
+    assert!(w.net.node_x[b as usize] < 0.0, "b is stored at -179.8");
+    let (len0, len) = (w.net.edge_len[e0 as usize], w.net.edge_len[e as usize]);
+    let rhumb = EARTH_R * 65.8f64.to_radians().cos() * 0.4f64.to_radians();
+    assert!((len / rhumb - 1.0).abs() < 1e-6 && (len / len0 - 1.0).abs() < 1e-9, "{len} {len0} {rhumb}");
+    let (rt0, rt) = (w.svc.lines[l0 as usize].round_trip[HIGH], w.svc.lines[l as usize].round_trip[HIGH]);
+    assert!((rt / rt0 - 1.0).abs() < 1e-9, "{rt} vs {rt0}");
+    // Its ends face each other the short way: east out of a, west out of b.
+    assert!(w.net.node_heading[a as usize].cos() > 0.99 && w.net.node_heading[b as usize].cos() < -0.99);
+    // A point at 179.9 W projects onto it three quarters along.
+    let (px, py) = w.net.frame().from_lonlat(-179.9, 65.8);
+    let s = w.net.project(e, px, py).0;
+    assert!((s / len - 0.75).abs() < 1e-3, "{}", s / len);
+    // A north-south edge at 179.95 W crosses it once, the crossing at the canonical x.
+    let (c, d) = (place(&mut w, -179.95, 65.7), place(&mut w, -179.95, 65.9));
+    let f = edge_ll(&mut w, c, d, &[], 0).unwrap();
+    let hits: Vec<_> = w.net.crossings.iter().filter(|k| (k.e1, k.e2) == (e.min(f), e.max(f))).collect();
+    assert_eq!(hits.len(), 1, "{:?}", w.net.crossings);
+    let cx = w.net.frame().from_lonlat(-179.95, 65.8).0;
+    assert!((hits[0].x - cx).abs() < 1.0, "{} vs {cx}", hits[0].x);
+    // Saved and loaded, everything derived the same.
+    let bytes = super::save::encode(&w.net);
+    let back = TrackWorld::new(super::save::decode(&bytes).unwrap());
+    assert_eq!(super::save::encode(&back.net), bytes);
+    assert_eq!(back.net.edge_len[e as usize], len);
+    assert_eq!(back.svc.lines[l as usize].round_trip[HIGH], rt);
+    assert_eq!(back.net.crossings.len(), w.net.crossings.len());
 }
 
 #[test]

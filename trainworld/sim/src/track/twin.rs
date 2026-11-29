@@ -92,7 +92,7 @@ impl Network {
             if m == n || self.trackless(m) || self.node_kind(m).spec().family != family {
                 continue;
             }
-            let d = (self.node_x[j] - self.node_x[i]).hypot(self.node_y[j] - self.node_y[i]);
+            let d = crate::track::frame::wrap_dx(self.node_x[j] - self.node_x[i]).hypot(self.node_y[j] - self.node_y[i]);
             if best.is_some_and(|b| b.1 <= d) || !(self.on_track_beside(n, m) || self.on_track_beside(m, n)) {
                 continue;
             }
@@ -132,6 +132,7 @@ impl Network {
         }
         false
     }
+
 
 
     /// The twin's stops and path for line `l`: the stations beside its stops, joined in order the way

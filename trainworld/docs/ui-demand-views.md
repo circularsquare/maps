@@ -173,7 +173,9 @@ hover and clicks. They do not enlarge the station's click target.
   commuters at that end, so a selected bubble's count is its far end's, local and regional.
   Under the purpose filter each purpose counts its own: Work the market's commutes, the
   everyday purposes their outings across a zone line, longer trips only under All purposes.
-  Rail is rail, walking walking, the car and the plane driving. The all-mode legs need no
+  Rail is rail, walking walking, the car and the plane driving; the legs between zones on two
+  landmasses with no plane (T-2216; the place's own and near places' zones, commutes and outings)
+  that rail does not carry are No route, as the city's figures count them. The all-mode legs need no
   network and are kept in each worker per market and day; the rail comes with each round, and until
   a round's is in the bubbles keep the last. With no regional market (a game with no line yet) the
   bubbles are the local legs alone. The **Detail** setting (Settings, 4 steps, default the third) starts resolution 9 at zoom

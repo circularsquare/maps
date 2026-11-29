@@ -278,6 +278,8 @@ impl Network {
 
     /// The point of an edge nearest to (x, y): chainage and distance, m.
     pub fn project(&self, e: u32, x: f64, y: f64) -> (f64, f64) {
+        // T-4248: the copy of the point nearest the edge, whose pieces run on from its a end
+        let x = frame::near_x(x, self.node_x[self.edge_a[e as usize] as usize]);
         geom::project(self.edge_pieces(e), x, y)
     }
 

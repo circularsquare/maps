@@ -686,8 +686,9 @@ switch on, the track tool follows the real network the layer draws.
   costs a metre. The length shown and built is the real one. A long way around is allowed: the
   player sees it in the ghost before clicking [T-839]. A
   region's graph is fetched when the view, a click or the search first reaches it (a border
-  junction loads the neighbour's file, joined by OSM node id). The search stops after 2 s or 3
-  million states. The real line is drawn as the ghost, then the corners fitted to it at 25 m
+  junction loads the neighbour's file, joined by OSM node id). The search stops after 2 s of its own
+  work (time spent fetching a neighbour's graph is not counted) or 3 million states; a border
+  junction waits only for a neighbour's file not fetched yet [T-4015]. The real line is drawn as the ghost, then the corners fitted to it at 25 m
   (`TrackApi.trace_start`, run in the router worker's own track model in steps of a few ms, with a
   look at its messages every 25 ms so a newer rest, or the pointer leaving real track, drops a search
   or fit still running) are previewed by the clock worker and replace it with the usual tag. A search
@@ -707,8 +708,9 @@ switch on, the track tool follows the real network the layer draws.
   1.5 px apart and chains under that left out, again on each move or zoom; a region with no graph,
   or one not yet loaded (the regions at the start and up to four in view are loaded first),
   counts as unreachable. Timings: notes/T-839.md.
-- **Nothing joins them** (two networks that never meet, or the search ran out): a red straight
-  ghost and "No real track joins these points" in the tag; the click places nothing and says so.
+- **Nothing joins them** (two networks that never meet): a red straight ghost and "No real track
+  joins these points" in the tag; the click places nothing and says so. When the search ran out of
+  its budget first (points too far apart for it), the tag says "Too far apart to find real track".
 - **Away from real track** the tool draws an ordinary segment.
 - **Where no graph exists** [T-913] the tool places track as with the switch off: no ring, no
   search, no reach. The router worker sends the page the outlines (noritetsu's `regions.json`) of

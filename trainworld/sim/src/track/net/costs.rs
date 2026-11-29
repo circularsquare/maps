@@ -385,7 +385,7 @@ impl Network {
     /// Ground metres between two nodes in a straight line: a passage's length (T-1281).
     pub fn passage_m(&self, a: u32, b: u32) -> f64 {
         let (a, b) = (a as usize, b as usize);
-        let d = (self.node_x[a] - self.node_x[b]).hypot(self.node_y[a] - self.node_y[b]);
+        let d = crate::track::frame::wrap_dx(self.node_x[a] - self.node_x[b]).hypot(self.node_y[a] - self.node_y[b]);
         if self.frame().scaled() { d / super::frame::merc_k(0.5 * (self.node_y[a] + self.node_y[b])) } else { d }
     }
 

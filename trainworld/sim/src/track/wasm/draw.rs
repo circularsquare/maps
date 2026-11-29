@@ -120,29 +120,43 @@ impl TrackApi {
     }
 
     fn route_op_plain(&mut self, ends: &[f64], pis: &[f64], tracks: u8) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
-        if let Some(eb) = self.route_beside.take() {
-            if let Some((b_ends, b_pis, on_line, run, along)) = pis.is_empty().then(|| self.beside_ends(ends, eb)).flatten() {
+        if let Some(eb) = self.route_beside.take().filter(|_| pis.is_empty()) {
+            let scaled = self.w.net.frame().scaled();
+            // T-1895: never across the track followed, lead-ins included (a start on that track
+            // meets it there)
+            let crossed = |s: &Self, run: &[u32], verts: &[Pi]| {
+                let skip = 0.5 * beside::BESIDE_SPACING * kk(scaled, verts[0].y);
+                let on_run = run.iter().any(|&e| s.w.net.edge_ok(e) && s.w.net.project(e, verts[0].x, verts[0].y).1 < skip);
+                run.iter().any(|&e| s.w.net.edge_ok(e) && beside::route_crosses(verts, s.w.net.edge_pieces(e), scaled, if on_run { 2.0 * skip } else { 0.0 }))
+            };
+            let mut followed = None;
+            if let Some((b_ends, b_pis, on_line, run, along)) = self.beside_ends(ends, eb) {
                 // a start on the line leaves along it; one coming in keeps its lead-in
                 self.beside_on = on_line;
                 let r = self.route_op_ramped(&b_ends, &b_pis, tracks);
                 self.beside_on = false;
-                // T-1895: never across the track followed, lead-ins included; the plain route
-                // instead (a start on that track meets it there)
-                let scaled = self.w.net.frame().scaled();
-                let crossed = |verts: &[Pi]| {
-                    let skip = 0.5 * beside::BESIDE_SPACING * kk(scaled, verts[0].y);
-                    let on_run = run.iter().any(|&e| self.w.net.edge_ok(e) && self.w.net.project(e, verts[0].x, verts[0].y).1 < skip);
-                    run.iter().any(|&e| self.w.net.edge_ok(e) && beside::route_crosses(verts, self.w.net.edge_pieces(e), scaled, if on_run { 2.0 * skip } else { 0.0 }))
-                };
                 match &r {
-                    Ok((_, verts, nn, ne)) if crossed(verts) => {
+                    Ok((_, verts, nn, ne)) if crossed(self, &run, verts) => {
                         let (nn, ne) = (nn.clone(), ne.clone());
                         self.release(&nn, &ne);
                     }
                     _ if tracks == 4 => return r,
                     _ => return r.map(|(op, verts, nn, ne)| (self.beside_bundle(op, &along), verts, nn, ne)),
                 }
+                followed = Some(run);
             }
+            // no clean line beside the track (the concentric line crosses it, as on the inside of
+            // a curve tighter than the spacing): the plain route, unless that crosses the track too
+            let run = followed.or_else(|| self.beside_run(eb, eb, scaled).map(|r| r.1));
+            let r = self.route_op_ramped(ends, pis, tracks);
+            return match (&r, run) {
+                (Ok((_, verts, nn, ne)), Some(run)) if crossed(self, &run, verts) => {
+                    let (nn, ne) = (nn.clone(), ne.clone());
+                    self.release(&nn, &ne);
+                    Err(Issue::BesideNoRoom)
+                }
+                _ => r,
+            };
         }
         self.route_op_ramped(ends, pis, tracks)
     }
@@ -1222,7 +1236,7 @@ impl TrackApi {
             .into_iter()
             .filter(|&n| net.is_station(n))
             .chain(net.anchors_on(f))
-            .map(|n| (n, (net.node_x[n as usize] - x).hypot(net.node_y[n as usize] - y)))
+            .map(|n| (n, crate::track::frame::wrap_dx(net.node_x[n as usize] - x).hypot(net.node_y[n as usize] - y)))
             .filter(|&(n, d)| d <= net.platform_len(n) as f64 / 2.0)
             .min_by(|a, b| a.1.total_cmp(&b.1))
             .map(|(n, _)| n)
@@ -1786,10 +1800,10 @@ fn station_room(net: &Network, x: f64, y: f64) -> f64 {
     let mut h: f64 = 0.0;
     for m in 0..net.node_count() {
         let p = net.platform_len(m as u32);
-        if p == 0 || !net.node_ok(m as u32) || (net.node_x[m] - x).abs() > reach || (net.node_y[m] - y).abs() > reach {
+        if p == 0 || !net.node_ok(m as u32) || crate::track::frame::wrap_dx(net.node_x[m] - x).abs() > reach || (net.node_y[m] - y).abs() > reach {
             continue;
         }
-        if (net.node_x[m] - x).hypot(net.node_y[m] - y) <= reach {
+        if crate::track::frame::wrap_dx(net.node_x[m] - x).hypot(net.node_y[m] - y) <= reach {
             h = h.max((p as f64 / 2.0 + 10.0) * k);
         }
     }

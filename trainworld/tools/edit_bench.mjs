@@ -565,7 +565,9 @@ async function play(g, runs, only, acc, note) {
   }
 
   // T-4542: Double up's price on the selection bar, for a pick of the save's 20 longest runs of double track
-  if (want('doubleprice')) {
+  // a build without Double up on the selection bar (tw/track's Add a track, T-4024), or a pick it can't make, is noted
+  // and skipped so the actions before it still reach the ledger (T-4521)
+  if (want('doubleprice')) try {
     await g.act.key('Escape');
     await g.act.tool('select');
     const { STATE } = await import('../checks/lib/reads.mjs');
@@ -576,6 +578,9 @@ async function play(g, runs, only, acc, note) {
     add('double up price, 20 runs: pick to price', r.wallMs);
     await page.evaluate(async () => (await import('/src/game/blueprintPick.ts')).clearBpPicked());
     await g.act.key('Escape');
+  } catch (e) {
+    note('  double up price: skipped, ' + String(e.message).split('\n')[0]);
+    await g.act.key('Escape').catch(() => {});
   }
 
   // stops, reorder, undo on the save's biggest line
