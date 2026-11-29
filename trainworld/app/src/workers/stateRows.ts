@@ -1060,7 +1060,7 @@ export class StateRows {
     const geo = this.rawNodes.filter(isStation).map(rowGeo);
     const members = buildingMembers(inp.buildings, geo, inp.kAt);
     const b = inp.buildings.findIndex((x, i) => this.buildingFirst(x.id) !== (members[i].length ? Number(members[i][0]) : undefined));
-    if (b >= 0) return `building ${inp.buildings[b].id}'s first member ${this.buildingFirst(inp.buildings[b].id)} against ${members[b][0]}`;
+    if (b >= 0) return `building ${inp.buildings[b].id}'s first member ${this.buildingFirst(inp.buildings[b].id)} against ${members[b][0]}`; // i18n-ignore: diagnostics, not shown to players
     return complexesDiffer(this.readCx, geo, inp.links, inp.kAt, inp.apart, inp.buildings);
   }
 
@@ -1166,11 +1166,11 @@ export class StateRows {
   /** `?patch=check` (T-4300): what renames and buildings read of the complexes (`headOf`, `complexSize`, `complexName`,
    * `oldApart`) where it differs from `o`'s, a whole read's; null when the same */
   namesDiffer(o: StateRows): string | null {
-    for (const [k, x, y] of [["complex names", this.complexNames, o.complexNames], ["name sources", this.heads, o.heads], ["sizes", this.sizes, o.sizes]] as const) {
-      if (x.size !== y.size) return `${k}: ${x.size} against ${y.size}`;
+    for (const [k, x, y] of [["complex names", this.complexNames, o.complexNames], ["name sources", this.heads, o.heads], ["sizes", this.sizes, o.sizes]] as const) { // i18n-ignore: diagnostics, not shown to players
+      if (x.size !== y.size) return `${k}: ${x.size} against ${y.size}`; // i18n-ignore: diagnostics, not shown to players
       for (const [id, v] of y as Map<number, unknown>) if ((x as Map<number, unknown>).get(id) !== v) return `${k}: station ${id}`;
     }
-    if (this.apart.size !== o.apart.size || [...o.apart].some((id) => !this.apart.has(id))) return "older names kept apart";
+    if (this.apart.size !== o.apart.size || [...o.apart].some((id) => !this.apart.has(id))) return "older names kept apart"; // i18n-ignore: diagnostics, not shown to players
     return null;
   }
 

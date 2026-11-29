@@ -505,7 +505,7 @@ export function ModeToggles({ hidden, onToggle }: { hidden: ReadonlySet<TransitM
 export function TrackCountButtons({ value, onPick, single = true, children }: { value: 1 | 2 | null; onPick: (n: 1 | 2) => void; single?: boolean; children?: ComponentChildren }) {
   return (
     <div class="group tb-count" role="group" aria-label={t("toolBar.trackCount")}>
-      {single && <button class={"btn icon" + (value === 1 ? " on" : "")} aria-label={t("toolBar.singleTrack")} aria-pressed={value === 1} data-tip={t("toolBar.singleTrack")}
+      {single && <button class={"btn icon" + (value === 1 ? " on" : "")} aria-label={t("toolBar.singleTrack")} aria-pressed={value === 1} data-tip={t("toolBar.singleTrack")} // i18n-ignore: class names
         onClick={() => onPick(1)}><Icon.tracks1 /></button>}
       <button class={"btn icon" + (value === 2 ? " on" : "")} aria-label={t("toolBar.doubleTrack")} aria-pressed={value === 2} data-tip={t("toolBar.doubleTrack")}
         onClick={() => onPick(2)}><Icon.tracks2 /></button>

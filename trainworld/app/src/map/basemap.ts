@@ -99,7 +99,7 @@ function addUsgsProtocol() {
     const res = await fetch(url, { signal: abort.signal });
     if (!res.ok) throw new maplibregl.AJAXError(res.status, res.statusText, url, new Blob());
     const data = await res.arrayBuffer();
-    if (data.byteLength < USGS_BLANK_BYTES) throw new maplibregl.AJAXError(404, "no imagery", url, new Blob());
+    if (data.byteLength < USGS_BLANK_BYTES) throw new maplibregl.AJAXError(404, "no imagery", url, new Blob()); // i18n-ignore: diagnostics, not shown to players
     return { data };
   });
 }
@@ -747,7 +747,7 @@ function setTownFill(map: maplibregl.Map, on: boolean) {
   // the town's tint under the water and the roads: the ground of the town only
   if (look.town) put(TOWN_FILL, TOWN_SOURCE, look.town.colour[dark], look.town.opacity[dark], map.getLayer("water") ? "water" : layers.find((l) => l.type === "line")?.id);
   if (look.country) {
-    if (!map.getSource(WORLD_SOURCE)) map.addSource(WORLD_SOURCE, { type: "geojson", data: { type: "Polygon", coordinates: [[[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]]] } });
+    if (!map.getSource(WORLD_SOURCE)) map.addSource(WORLD_SOURCE, { type: "geojson", data: { type: "Polygon", coordinates: [[[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]]] } }); // i18n-ignore: diagnostics, not shown to players
     // right over the land, under imagery, parks and everything else
     const above = layers.slice(layers.findIndex((l) => l.type === "background") + 1).find((l) => !ids.includes(l.id))?.id;
     const land = map.getLayer("background") ? (map.getPaintProperty("background", "background-color") as string) : SHADES[shadeAs[0]].land;

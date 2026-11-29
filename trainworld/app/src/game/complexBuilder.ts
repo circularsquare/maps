@@ -508,8 +508,8 @@ function linked(a: Rec, b: Rec): boolean {
 /** `?patch=check`: `got` against a whole build of the same stations and inputs; what differs, or null. */
 export function complexesDiffer(got: Complexes, stations: readonly Geo[], links: readonly Pair[], kAt: (y: number) => number, apart: ReadonlySet<string> = NO_PAIRS, buildings: readonly BuildingInput[] = NO_BUILDINGS): string | null {
   const want = buildComplexes(stations, withBuildingLinks(links, buildings, stations, kAt), kAt, apart);
-  if (got.of.size !== want.of.size || got.members.size !== want.members.size) return `sizes ${got.of.size}/${got.members.size} against ${want.of.size}/${want.members.size}`;
-  for (const [id, c] of want.of) if (got.of.get(id) !== c) return `station ${id} in ${got.of.get(id)} against ${c}`;
-  for (const [c, m] of want.members) if (got.members.get(c)?.join() !== m.join()) return `complex ${c}: ${got.members.get(c)?.join()} against ${m.join()}`;
+  if (got.of.size !== want.of.size || got.members.size !== want.members.size) return `sizes ${got.of.size}/${got.members.size} against ${want.of.size}/${want.members.size}`; // i18n-ignore: diagnostics, not shown to players
+  for (const [id, c] of want.of) if (got.of.get(id) !== c) return `station ${id} in ${got.of.get(id)} against ${c}`; // i18n-ignore: diagnostics, not shown to players
+  for (const [c, m] of want.members) if (got.members.get(c)?.join() !== m.join()) return `complex ${c}: ${got.members.get(c)?.join()} against ${m.join()}`; // i18n-ignore: diagnostics, not shown to players
   return null;
 }

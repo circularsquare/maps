@@ -15,7 +15,7 @@ export function blockKey(lon: number, lat: number): number {
 }
 
 /** The file of a block, `<la>_<lo>.terrain` by its south-west corner. */
-export const blockFile = (key: number) => `${Math.floor(key / 360) - 90}_${(key % 360) - 180}.terrain`;
+export const blockFile = (key: number) => `${Math.floor(key / 360) - 90}_${(key % 360) - 180}.terrain`; // i18n-ignore: URL or file path
 
 /** The blocks a lon/lat box reaches, `marginM` metres round it. */
 export function blocksTouching(w: number, s: number, e: number, n: number, marginM = 0): number[] {

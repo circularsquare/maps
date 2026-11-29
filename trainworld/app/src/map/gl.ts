@@ -5,7 +5,7 @@ import { EARTH_C, localToMercMatrix, mul4, type Anchor } from "./geo";
 
 /** T-4073: the error a program compiled on a lost context throws (every WebGL answer is then null, so a shader would
  * read as failing to compile); the page's setup takes it as its graphics' failure (ui/LoadingScreen.tsx) */
-export const GL_LOST = "the graphics context was lost";
+export const GL_LOST = "the graphics context was lost"; // i18n-ignore: error code, shown through loadText
 
 export function compile(gl: WebGL2RenderingContext, vs: string, fs: string, feedback?: string[]): WebGLProgram {
   if (gl.isContextLost()) throw new Error(GL_LOST);

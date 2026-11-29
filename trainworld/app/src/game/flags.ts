@@ -46,7 +46,7 @@ export function flagName(code: string): string {
 export const flagCountry = (code: string) => { const cc = PLACES.get(code)?.country; return cc ? tCountry(cc.toUpperCase()) : ""; };
 
 /** Relative, like the rest of public/: the game is served under a folder. */
-export const flagUrl = (code: string) => `flags/${code}.svg`;
+export const flagUrl = (code: string) => `flags/${code}.svg`; // i18n-ignore: URL or file path
 
 /** Whether the server keeps flags (`/noritetsu/config`'s `trainworldFlags`); off, the picker is hidden. */
 export const flagsOn = () => accountState.value === "on" && accountConfig.value?.trainworldFlags === true;

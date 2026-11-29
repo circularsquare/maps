@@ -653,7 +653,7 @@ function stretchTip(s: { reached: number; limit: number; why: number } | undefin
   const track = !tram ? "track" : s.limit <= TRACK_SPECS.streetTram.vCapKmh + 0.5 ? "street" : "tram";
   // i18n-ignore: select option names; T-3405: 4 is a piece's own speed limit
   // T-3027: 5 is a ramp
-  const why = s.why === 4 ? tr("lineInspector.whyLimit", { speed: lim, vehicle }) : s.why === 5 ? tr("lineInspector.whyRamp", { speed: lim, vehicle }) : tr("lineInspector.why", { why: s.why === 0 ? "top" : s.why === 1 ? track : s.why === 2 ? "curve" : "crossover", speed: lim, vehicle });
+  const why = s.why === 4 ? tr("lineInspector.whyLimit", { speed: lim, vehicle }) : s.why === 5 ? tr("lineInspector.whyRamp", { speed: lim, vehicle }) : tr("lineInspector.why", { why: s.why === 0 ? "top" : s.why === 1 ? track : s.why === 2 ? "curve" : "crossover", speed: lim, vehicle }); // i18n-ignore: select option ids
   return tr("lineInspector.reach", { speed: speed(s.reached), vehicle }) + "\n" + why + (s.reached < s.limit - 1 ? "\n" + tr("lineInspector.tooClose") : "");
 }
 
@@ -883,7 +883,7 @@ function RailLineInspector({ id }: { id: string }) {
     if (moving.gap === (flip ? i + 1 : i)) return " drop-before";
     return (flip ? i === 0 && moving.gap === 0 : i === nStops - 1 && moving.gap === nStops) ? " drop-after" : "";
   };
-  const orderClass = canDrag ? (drag ? " order dragging" : " order") : "";
+  const orderClass = canDrag ? (drag ? " order dragging" : " order") : ""; // i18n-ignore: class names
   const sortStops = () => void stopEdit({ op: "sortStops", line: l.num });
   // T-1894: while stops are edited a click on a stop's dot takes it out keeping the path, Shift-click
   // ends the line there, as in the group view; a stop the line needs has no click

@@ -39,7 +39,7 @@ export function noteCreationError(message: string | undefined) {
 function rendererText(): string {
   try {
     const gl = document.createElement("canvas").getContext("webgl2") ?? document.createElement("canvas").getContext("webgl");
-    if (!gl) return "no context";
+    if (!gl) return "no context"; // i18n-ignore: diagnostics, not shown to players
     const info = gl.getExtension("WEBGL_debug_renderer_info");
     const text = info
       ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) + " / " + gl.getParameter(info.UNMASKED_VENDOR_WEBGL)
@@ -54,6 +54,6 @@ function rendererText(): string {
 /** One line: renderer / vendor, lost and restored counts, last creation error, the map canvas's buffer size. */
 export function graphicsReport(): string {
   const canvas = document.querySelector<HTMLCanvasElement>("canvas.maplibregl-canvas");
-  const size = canvas ? canvas.width + "x" + canvas.height : "no map canvas";
+  const size = canvas ? canvas.width + "x" + canvas.height : "no map canvas"; // i18n-ignore: diagnostics, not shown to players
   return `${rendererText()}; lost ${lost}, restored ${restored}; creation error: ${creationError || "none"}; buffer ${size}`.slice(0, 500);
 }

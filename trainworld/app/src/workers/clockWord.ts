@@ -13,7 +13,7 @@ import * as pieces from "./clockWordPieces";
 export type Posted = typeof posted;
 type Kind = { word: (api: TrackApi, op: EditOp, answer: Applied, posted: Posted, before?: unknown) => Partial<EditWord> | undefined; before?: (api: TrackApi, op: EditOp, posted: Posted) => unknown };
 /** (a kind file's optional `<name>Before` is read by name, so a stream adds one without touching this file) */
-const kind = (m: Record<string, unknown>, name: string): Kind => ({ word: m[name] as Kind["word"], before: m[name + "Before"] as Kind["before"] });
+const kind = (m: Record<string, unknown>, name: string): Kind => ({ word: m[name] as Kind["word"], before: m[name + "Before"] as Kind["before"] }); // i18n-ignore: code id
 /** built on first use: clockWordLines imports this file, so in a built bundle `lines` is not ready while this file loads */
 let kinds: Kind[] | undefined;
 const KINDS = (): Kind[] => (kinds ??= [

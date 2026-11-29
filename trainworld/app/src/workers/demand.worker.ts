@@ -845,7 +845,7 @@ function oomNow() {
   dead = true;
   let memBytes = 0;
   try { memBytes = wasm_memory_bytes(); } catch { /* the module has not started */ }
-  sendMessage({ kind: "dead", error: "RuntimeError: unreachable executed", panic: "out of memory: 57318568 bytes could not be allocated", memBytes });
+  sendMessage({ kind: "dead", error: "RuntimeError: unreachable executed", panic: "out of memory: 57318568 bytes could not be allocated", memBytes }); // i18n-ignore: diagnostics, not shown to players
 }
 /** `debugPanic` now: a panic swallowed (as a pack's rejection once swallowed one), then the next
  * call on the object finds its borrow held: the pair of errors T-1174 saw, in that order */

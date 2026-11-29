@@ -996,7 +996,7 @@ async function handleMessage(msg: ToClock) {
         saves.dirty = saves.edited = true; saves.editAt = Date.now();
         if (charge > 0) bookCharge(msg.seq, charge, 0);
         sendState();
-        scheduleSnapshot("edit link");
+        scheduleSnapshot("edit link"); // i18n-ignore: diagnostics, not shown to players
         keep();
       }
       send({ kind: "edited", seq: msg.seq, ok: r === 0, issues: r === 0 ? [] : msg.op.on ? issues() : [], charge });

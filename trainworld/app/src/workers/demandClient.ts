@@ -2389,7 +2389,7 @@ class DemandClient {
     try {
       const kept = await readDemandNet<NetDigest>(saveSlotsState.peek().active);
       if (!kept) return void (log.missWhy = { kept: null });
-      log.missWhy = { kept: new Date(kept.at).toISOString(), diff: netDiff(kept.net, netDigest(svc)) ?? "none in the digests" };
+      log.missWhy = { kept: new Date(kept.at).toISOString(), diff: netDiff(kept.net, netDigest(svc)) ?? "none in the digests" }; // i18n-ignore: diagnostics, not shown to players
     } catch { /* diagnostics only */ }
   }
 

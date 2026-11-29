@@ -742,7 +742,7 @@ export class FerryDraw {
   /** What a right click on port `i` does (T-3118), null for nothing; as the bus tool's. */
   private rightAction(i: number): "open" | "stop" | "delete" | "close" | "loopBack" | null {
     const n = this.ports.length;
-    if (n < 2) return n === 1 ? "delete" : null;
+    if (n < 2) return n === 1 ? "delete" : null; // i18n-ignore: code id
     if (this.closed()) return "open";
     if (this.looped()) return "stop";
     const end = this.endIndex();

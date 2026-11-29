@@ -406,7 +406,7 @@ export function checkStrokes(rnd: NetworkRenderer, name: string, v: StrokeVao | 
     forPieces(L, 0, L.count, (g, _, c) => held.fill(1, g, g + c));
     let open = 0;
     for (let g = 0; g < L.end; g++) if (!held[g] && flags[g] !== F_HOLE) open++;
-    if (open) bad.push(`${open} slots holding no segment not marked as holes`);
+    if (open) bad.push(`${open} slots holding no segment not marked as holes`); // i18n-ignore: diagnostics, not shown to players
   }
   if (bad.length) console.error(`T-1028 check: the ${name} strokes patched on the GPU differ from the network's in ${bad.join(", ")}`);
 }
@@ -420,7 +420,7 @@ export function checkFull(rnd: NetworkRenderer, v: StrokeVao | null, s: Strokes,
     const x = new Uint32Array(w.buffer, w.byteOffset, s.count * per), y = new Uint32Array(got.buffer);
     return x.some((b, k) => b !== y[k]);
   };
-  if (differs(v.fullBuf, want.subarray(0, s.count * 2))) console.error(`T-2403 check: the ${wmul ? "lines'" : "track's"} a_full patched by runs differs from a whole one`);
+  if (differs(v.fullBuf, want.subarray(0, s.count * 2))) console.error(`T-2403 check: the ${wmul ? "lines'" : "track's"} a_full patched by runs differs from a whole one`); // i18n-ignore: diagnostics, not shown to players
   if (wmul && differs(v.wmulBuf, wmul.subarray(0, s.count * 3))) console.error("T-4262 check: the lines' a_wmul after a network differs from the plain widths");
 }
 
@@ -434,10 +434,10 @@ export function checkTextures(rnd: NetworkRenderer): number {
   let read = 0;
   for (const [name, k] of Object.entries(rnd.keptTex)) {
     if (!k) continue;
-    if (k.kind !== "rgba8" && !floats) { bad.push(`${name} (no float colour buffers to read it)`); continue; }
+    if (k.kind !== "rgba8" && !floats) { bad.push(`${name} (no float colour buffers to read it)`); continue; } // i18n-ignore: diagnostics, not shown to players
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fb);
     gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, k.tex, 0);
-    if (gl.checkFramebufferStatus(gl.READ_FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) { bad.push(`${name} (not readable)`); continue; }
+    if (gl.checkFramebufferStatus(gl.READ_FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) { bad.push(`${name} (not readable)`); continue; } // i18n-ignore: diagnostics, not shown to players
     read++;
     const comps = compsOf(k.kind), data = k.data as Float32Array, len = data.length;
     const rows = Math.min(k.rows, Math.ceil(Math.max(1, Math.ceil(len / comps)) / k.width) + 1);
@@ -452,7 +452,7 @@ export function checkTextures(rnd: NetworkRenderer): number {
       want[0] = v;
       if ((byte ? v : w[0]) !== g[t * 4 + c]) { off = i; break; }
     }
-    if (off >= 0) bad.push(`${name} (from value ${off})`);
+    if (off >= 0) bad.push(`${name} (from value ${off})`); // i18n-ignore: diagnostics, not shown to players
   }
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, prev);
   gl.deleteFramebuffer(fb);
@@ -719,7 +719,7 @@ export function carryLod(rnd: NetworkRenderer, old: StrokeVao, now: StrokeVao, s
       const off = keys.filter((k) => !sameBits(w.strokes[k] as ArrayBufferView | undefined, nb.strokes[k] as ArrayBufferView | undefined));
       if (!sameBits(w.first, nb.first)) off.push("first" as never);
       if (off.length) console.error(`T-4274 check: the simplified copy for zoom ${bz} carried through the edit differs from a whole one in ${off.join(", ")}`);
-      checkStrokes(rnd, `zoom ${bz} copy`, nb.vao, nb.strokes);
+      checkStrokes(rnd, `zoom ${bz} copy`, nb.vao, nb.strokes); // i18n-ignore: diagnostics, not shown to players
       // (a lines copy's widths and marks are checked once the network's are set, `setNetwork`: kept from before, they are
       // its network's only once current, else written whole before it is drawn)
       if (!lines) checkFull(rnd, nb.vao, nb.strokes, nb.fu ?? bandFull(rnd, nb.strokes, nb.first, 0, nb.first.length, null));

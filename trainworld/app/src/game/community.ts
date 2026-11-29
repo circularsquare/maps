@@ -133,7 +133,7 @@ export async function calculateViewTrips(): Promise<string> {
 export async function openSharedView(row: ShareRow, name: string): Promise<string | null> {
   let bytes: Uint8Array;
   try {
-    const gz = await fetchBytes(`trainworld/community/${encodeURIComponent(row.id)}/${row.rev}/save`, MAX_SHARED_SAVE);
+    const gz = await fetchBytes(`trainworld/community/${encodeURIComponent(row.id)}/${row.rev}/save`, MAX_SHARED_SAVE); // i18n-ignore: URL or file path
     bytes = await copyFromShare(gz, row.id);
   } catch (e) {
     if (e instanceof CopyRefused) return e.why === "version" ? t("community.errCopyVersion") : t("community.errCopyBad");
@@ -294,7 +294,7 @@ export async function fetchShares(view: ShareView, city: string, seed: string, s
   const q = new URLSearchParams({ view, city, seed });
   if (offset) q.set("offset", String(offset));
   if (search) q.set("q", search.slice(0, SEARCH_MAX));
-  const j = await api<ShareList>("GET", `trainworld/community/list?${q}`);
+  const j = await api<ShareList>("GET", `trainworld/community/list?${q}`); // i18n-ignore: URL or file path
   return { ...j, rows: j.rows ?? [] };
 }
 
@@ -319,7 +319,7 @@ export async function setBookmarked(id: string, on: boolean): Promise<void> {
   setBookmarks(on ? [id, ...rest] : rest);
   if (!session.peek()) { writeKey(MERGED_KEY, ""); return; }
   if (!serverBookmarks || !communityLive()) return;
-  try { await api(on ? "PUT" : "DELETE", `trainworld/community/${encodeURIComponent(id)}/bookmark`); }
+  try { await api(on ? "PUT" : "DELETE", `trainworld/community/${encodeURIComponent(id)}/bookmark`); } // i18n-ignore: URL or file path
   catch (e) { if (noBookmarkRoute(e)) serverBookmarks = false; }
 }
 
@@ -334,7 +334,7 @@ async function syncBookmarks(acct: string) {
     if (merged) { setBookmarks(there); return; }
     const here = bookmarks.peek(), gone = new Set<string>();
     for (const id of here.filter((x) => !there.includes(x)).reverse()) {
-      try { await api("PUT", `trainworld/community/${encodeURIComponent(id)}/bookmark`); }
+      try { await api("PUT", `trainworld/community/${encodeURIComponent(id)}/bookmark`); } // i18n-ignore: URL or file path
       catch (e) {
         if (e instanceof ApiError && e.code === "no-share") gone.add(id);
         else throw e;
@@ -379,7 +379,7 @@ function pumpDrawings() {
     const job = waiting.shift()!;
     if (job.refs <= 0) { pending.delete(job.key); job.reject(new Error("not wanted")); continue; } // i18n-ignore: never shown
     drawingsActive++;
-    api<SharedDrawing>("GET", `trainworld/community/${encodeURIComponent(job.row.id)}/${job.row.rev}`, undefined, { auth: false }).then(decodeShared).then(
+    api<SharedDrawing>("GET", `trainworld/community/${encodeURIComponent(job.row.id)}/${job.row.rev}`, undefined, { auth: false }).then(decodeShared).then( // i18n-ignore: URL or file path
       (s) => { pending.delete(job.key); job.resolve(s); },
       (e) => {
         const status = e instanceof ApiError ? e.status : -1;
@@ -413,11 +413,11 @@ export function releaseDrawing(row: { id: string; rev: number }) {
 }
 
 export async function setLiked(id: string, liked: boolean): Promise<{ liked: boolean; likes: number }> {
-  try { return await api(liked ? "PUT" : "DELETE", `trainworld/community/${encodeURIComponent(id)}/like`); }
+  try { return await api(liked ? "PUT" : "DELETE", `trainworld/community/${encodeURIComponent(id)}/like`); } // i18n-ignore: URL or file path
   catch (e) { throw plain(e, "like"); }
 }
 
 export async function reportShare(id: string, reason: ReportReason): Promise<void> {
-  try { await api("POST", `trainworld/community/${encodeURIComponent(id)}/report`, { reason }); }
+  try { await api("POST", `trainworld/community/${encodeURIComponent(id)}/report`, { reason }); } // i18n-ignore: URL or file path
   catch (e) { throw plain(e, "report"); }
 }

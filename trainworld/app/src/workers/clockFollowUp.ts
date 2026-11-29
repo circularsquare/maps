@@ -100,7 +100,7 @@ function joined(a: FollowUp, b: FollowUp): FollowUp {
   };
 }
 /** T-4442: the owed train work's pieces, by name for the worker's laps (`settle_owed_step`) */
-const SETTLE_PIECES = ["settle: services", "settle: weekend copy", "settle: trains"];
+const SETTLE_PIECES = ["settle: services", "settle: weekend copy", "settle: trains"]; // i18n-ignore: diagnostics, not shown to players
 /** the follow-up's state, its trips, and its edits' work after it, a piece per `next` */
 function* followSteps(f: FollowUp): Generator<void, void, void> {
   putTiming({});
@@ -146,7 +146,7 @@ function settleOwed(f?: FollowUp): boolean {
   a.take_service_moved();
   // T-4514: or a shared stretch's wait they moved past 5 s (a re-spacing that moves no run time)
   const running = a.take_settled_running(), demand = a.take_settled_demand().length > 0 || a.gaps_moved(a.dirty_lines()).length > 0;
-  if (demand) scheduleSnapshot("the services edits owed");
+  if (demand) scheduleSnapshot("the services edits owed"); // i18n-ignore: diagnostics, not shown to players
   if (f && (running || demand)) f.ask.trips = f.ask.board = true;
   return true;
 }
@@ -264,7 +264,7 @@ let afterState: (() => void)[] = [];
 export function whenNoneWaits(fn: () => void) { afterState.push(fn); }
 async function guardedAfter(fn: () => void, g: number) {
   if (g !== game || modelDown) return;
-  try { lapped("after state", fn); } catch (err) {
+  try { lapped("after state", fn); } catch (err) { // i18n-ignore: diagnostics, not shown to players
     if (isPanic(err)) await recover(err, "trips after an edit's state", MODEL_RESTORED, performance.now()); // i18n-ignore
     else send({ kind: "error", message: String(err) });
   }

@@ -2689,7 +2689,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     splitState = patchSplits(kept0.split, redo, (id) => { const i = nodeAt(id); return i >= 0 ? s.nodes[i] : undefined; }, endsAtRows, nodeAt);
   } else splitState = splitsWhole(s.edges, s.nodes, { get: endsAtRows });
   const splits = splitState.res;
-  lap("pre.counts+splits");
+  lap("pre.counts+splits"); // i18n-ignore: diagnostics, not shown to players
   // double track narrows to single track where the two meet at a plain node (T-658); T-3171: also where double track
   // is the only double at a junction of single track (a double branching off single); T-3190: not where single track
   // carries on one track of the double (a join that counts)

@@ -73,7 +73,7 @@ export class TransferBubbles {
 
   init(gl: WebGL2RenderingContext) {
     this.gl = gl;
-    this.prog = compileOptional(gl, VS, FS, "transfer bubbles");
+    this.prog = compileOptional(gl, VS, FS, "transfer bubbles"); // i18n-ignore: diagnostics, not shown to players
     if (!this.prog) return;
     this.u = uniforms(gl, this.prog, [...PROJECT_UNIFORMS, "u_viewport", "u_time", "u_r", "u_fill", "u_rim", "u_rim_px"]);
     this.vao = gl.createVertexArray();

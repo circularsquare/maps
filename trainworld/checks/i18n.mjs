@@ -213,7 +213,8 @@ if (!flag("--no-scan")) scan(await import(pathToFileURL(req.resolve("rolldown/pa
 
 function scan({ parseAst }) {
   // whole files of debug or developer text, never shown to a player
-  const SKIP = /^(i18n\/|wasm\/|perfFlags\.ts$|workers\/demandTest\.ts$|ui\/Debug\.tsx$|game\/fonts\.ts$)/;
+  // (game/currency.ts is the symbol table, data; the rest write the diagnostics a report or the console carries)
+  const SKIP = /^(i18n\/|wasm\/|perfFlags\.ts$|workers\/demandTest\.ts$|ui\/Debug\.tsx$|game\/fonts\.ts$|game\/currency\.ts$|game\/(saveState|crashCount|freezeTrace|oomRetry)\.ts$|workers\/(clockPatch|demandTrace)\.ts$)/;
   const CODE_CALLS = new Set(["t", "tRich", "addEventListener", "removeEventListener", "querySelector", "querySelectorAll", "getElementById", "closest",
     "createElement", "createElementNS", "setAttribute", "getAttribute", "removeAttribute", "toggleAttribute", "hasAttribute", "getLayer", "getSource", "setLayoutProperty", "setPaintProperty", "setFilter",
     "getContext", "postMessage", "fetch", "dataUrl", "import", "add", "remove", "toggle", "contains", "getItem", "setItem", "removeItem",
@@ -229,6 +230,8 @@ function scan({ parseAst }) {
     if (!/[A-Za-z]{2,}/.test(t)) return false;
     if (/^(https?:|\.?\.?\/|#[0-9a-f]{3,8}$|rgba?\(|var\(--|[a-z]+:\/\/)/i.test(t)) return false;
     if (/^[a-z0-9_.:\/-]+$/.test(t) && !/ /.test(t)) return false;   // ids, keys, paths, css tokens
+    if (/^[\w.\-\/?=&%]+$/.test(s.replace(/\$\{[^}]*\}/g, "0")) && /[\/.]/.test(s)) return false;   // URLs and file paths with a part filled in
+    if (/^(url|rotate|translate\w*|scale|conic-gradient|linear-gradient|radial-gradient)\(/.test(t)) return false;   // CSS values built in code
     if (/^[a-z][a-zA-Z0-9]+$/.test(t) || /^[A-Z0-9_]+$/.test(t)) return false;   // camelCase, CONSTANTS
     if (/^[a-z][A-Za-z0-9]*(\.[a-z][A-Za-z0-9]*)+$/.test(t)) return false;   // message keys
     if (/[{};=]|=>|\bfunction\b|\bvoid\b|^\s*(precision|uniform|in |out |vec|float|#version)/.test(t)) return false;   // code, GLSL

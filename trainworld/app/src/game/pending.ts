@@ -337,7 +337,7 @@ const drawnOffHistory = (op: EditOp) => op.op === "link" || op.op === "addBuildi
 function undoGuess(op: EditOp, quiet: boolean): Show | null {
   const l = last, now = netNow();
   last = null;
-  undoMiss = op.op !== "undo" ? "redo" : !l ? "no edit kept" : !l.ok ? "not answered" : !l.netIn ? "its network not in" : !quiet ? "another edit out" : !now || now === l.was || !undoShow ? "no network" : now.anchor?.version !== l.was.anchor?.version ? "the draw anchor moved" : entries.some((e) => e.armed >= 0 && e.map) ? "another edit drawn ahead" : "";
+  undoMiss = op.op !== "undo" ? "redo" : !l ? "no edit kept" : !l.ok ? "not answered" : !l.netIn ? "its network not in" : !quiet ? "another edit out" : !now || now === l.was || !undoShow ? "no network" : now.anchor?.version !== l.was.anchor?.version ? "the draw anchor moved" : entries.some((e) => e.armed >= 0 && e.map) ? "another edit drawn ahead" : ""; // i18n-ignore: diagnostics, not shown to players
   return undoMiss ? null : undoShow!(l!.was, now!);
 }
 /** why the last undo was not drawn at its click, "" when it was (for checks) */

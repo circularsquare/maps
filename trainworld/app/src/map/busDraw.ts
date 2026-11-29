@@ -974,7 +974,7 @@ export class BusDraw {
    * end, close the loop at the other end, or loop back to a point partway along. */
   private rightAction(i: number): "open" | "stop" | "delete" | "close" | "loopBack" | null {
     const n = this.pts.length;
-    if (n < 2) return n === 1 ? "delete" : null;
+    if (n < 2) return n === 1 ? "delete" : null; // i18n-ignore: code id
     if (this.closed()) return "open";
     if (this.looped()) return "stop";
     const end = this.endIndex();

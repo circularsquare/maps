@@ -47,7 +47,7 @@ const BOARD_HOLD_MS = 3000;
 /** since when the steps have waited, 0 while they do not, -1 once they have waited their most */
 let boardHeldAt = 0;
 export function stepBoarding() {
-  lapped("boarding steps", stepBoardingNow);
+  lapped("boarding steps", stepBoardingNow); // i18n-ignore: diagnostics, not shown to players
 }
 function stepBoardingNow() {
   clearTimeout(boardingTimer);
@@ -133,11 +133,11 @@ function nextHourLater() {
   if (waits()) return whenNoneWaits(nextHourLater);
   const e = epoch, h = e + 3600;
   const due = () => !!api && e === epoch && !sentHours.has(h) && !accountStale();
-  nextHourTimer = setTimeout(() => lapped("next hour's trips", () => {
+  nextHourTimer = setTimeout(() => lapped("next hour's trips", () => { // i18n-ignore: diagnostics, not shown to players
     if (waits()) return whenNoneWaits(nextHourLater);
     if (!due() || !tripsPrelude()) return;
     const at = [version, trackVersion], s = sliceTrips(h, rawTrips(), lazyTimes(), api!.trip_versions());
-    nextHourTimer = setTimeout(() => lapped("next hour's trips", () => {
+    nextHourTimer = setTimeout(() => lapped("next hour's trips", () => { // i18n-ignore: diagnostics, not shown to players
       if (version !== at[0] || trackVersion !== at[1]) return nextHourLater();
       if (due()) sendSlice(s);
     }), 0) as unknown as number;
@@ -880,7 +880,7 @@ export function scheduleSnapshot(why = "edit") {
   clearTimeout(snapTimer);
   if (midLoad) return;
   snapWhy.add(why);
-  snapTimer = setTimeout(() => { if (!midLoad) lapped("demand's snapshot", () => send({ kind: "snapshot", snapshot: buildSnapshot(), why: takeSnapWhy() })); }, SNAPSHOT_DEBOUNCE_MS) as unknown as number;
+  snapTimer = setTimeout(() => { if (!midLoad) lapped("demand's snapshot", () => send({ kind: "snapshot", snapshot: buildSnapshot(), why: takeSnapWhy() })); }, SNAPSHOT_DEBOUNCE_MS) as unknown as number; // i18n-ignore: diagnostics, not shown to players
 }
 /** what asked for the snapshot since the last one went, and none from then on */
 export function takeSnapWhy(): string {

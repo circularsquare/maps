@@ -136,7 +136,7 @@ async function loadManifest() {
 }
 
 async function loadShard(t: string, b: number) {
-  const f = await json<{ rows: Row[] }>(`place-index/${t}/${b}.json`, "s" + t + b);
+  const f = await json<{ rows: Row[] }>(`place-index/${t}/${b}.json`, "s" + t + b); // i18n-ignore: URL or file path
   const kinds = manifest!.kinds;
   shards.set(t + b, f.rows.map(([name, k, lng, lat, pop, zone, others]) => toPlace(name, kinds[k] ?? "neighbourhood", lng, lat, pop, zone, others)));
   while (shards.size > MAX_SHARDS) shards.delete(shards.keys().next().value!);

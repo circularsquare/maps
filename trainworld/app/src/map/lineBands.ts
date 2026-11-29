@@ -253,19 +253,19 @@ function keptDiffer(kept: BandMemo, whole: BandMemo): string {
   const sameAt = (a: AlignAt, b: AlignAt) => a.key === b.key && a.prio === b.prio && a.enter === b.enter && [a.x, a.y, a.r, a.g, a.c, a.L, a.px, a.py].every((v, i) => Object.is(v, [b.x, b.y, b.r, b.g, b.c, b.L, b.px, b.py][i]));
   for (const [id, w] of whole.lines) {
     const k = kept.lines.get(id);
-    if (!k) { out.push(`line ${id} not kept`); continue; }
+    if (!k) { out.push(`line ${id} not kept`); continue; } // i18n-ignore: diagnostics, not shown to players
     const bad: string[] = [];
     const s = k.sweep, t = w.sweep;
     if (!s !== !t) bad.push("sweep");
     else if (s && t) {
-      if (!eq(s.start, t.start)) bad.push("entries' starts");
+      if (!eq(s.start, t.start)) bad.push("entries' starts"); // i18n-ignore: diagnostics, not shown to players
       if (!eq(s.pv, t.pv) || !eq(s.pw, t.pw) || !eq(s.pq, t.pq) || s.prc.length !== t.prc.length || s.prc.some((r, i) => k.recipes[r]?.key !== w.recipes[t.prc[i]]?.key)) bad.push("pieces");
       if (!eq(s.sc, t.sc) || !eq(s.sL, t.sL)) bad.push("steps");
     }
-    if (!eq(k.pk, w.pk)) bad.push("pieces' entries");
-    if (!eq(k.cs, w.cs) || k.changes.length !== w.changes.length || k.changes.some((a, i) => !sameAt(a, w.changes[i]))) bad.push("ribbon changes");
-    if (!eq(k.holds, w.holds)) bad.push("hold boxes");
-    if (bad.length) out.push(`line ${id}: ${bad.join(", ")}`);
+    if (!eq(k.pk, w.pk)) bad.push("pieces' entries"); // i18n-ignore: diagnostics, not shown to players
+    if (!eq(k.cs, w.cs) || k.changes.length !== w.changes.length || k.changes.some((a, i) => !sameAt(a, w.changes[i]))) bad.push("ribbon changes"); // i18n-ignore: diagnostics, not shown to players
+    if (!eq(k.holds, w.holds)) bad.push("hold boxes"); // i18n-ignore: diagnostics, not shown to players
+    if (bad.length) out.push(`line ${id}: ${bad.join(", ")}`); // i18n-ignore: diagnostics, not shown to players
   }
   return out.slice(0, 6).join("; ") + (out.length > 6 ? `; ${out.length - 6} more` : "");
 }
