@@ -383,8 +383,8 @@ impl IntercityApi {
             }
             let acc = build_access(&g.city, &net, &self.base);
             // T-373: rides from each site's 2 km zone
-            // T-1511: and a ride to each track component the cheapest lines miss
-            let track = Some((&comp[..], &on_train[..]));
+            // T-1511, T-3483: and rides to the farthest-reaching line and each track component the cheapest lines miss
+            let track = Some((&comp[..], &on_train[..], &reach[..]));
             let (h_off, h_rides) = access_options(&g.kz, &net, &self.base, &g.kplace, End::Home, track);
             let (f_off, f_rides) = access_options(&g.kz, &net, &self.base, &g.kplace, End::Far, track);
             for c in 0..g.city.len() {

@@ -119,19 +119,35 @@ pub fn wait_factor(net: &Network, s: usize) -> f32 {
     if net.ups(s) & (upgrades::WAITING_ROOM | upgrades::IN_BUILDING | upgrades::BRT_STATION) != 0 { upgrades::WAITING_ROOM_WAIT } else { 1.0 }
 }
 
-/// Past the `ride_lines` cheapest, a place's rides take up to this many more (T-1511): the
-/// cheapest line of each track component none of those is on.
+/// Past the `ride_lines` cheapest, a place's rides take up to this many more: the cheapest station
+/// of the line reaching farthest, if farther than any of theirs (T-3483), then the cheapest line of
+/// each track component none of those is on (T-1511).
 pub const RIDE_TRACK_MAX: usize = 2;
+
+/// Of candidate stations (station, eligible), best first, the place of the eligible one whose line
+/// reaches farthest (`reach`), the best on a tie: the one long-line slot of the market's access lists
+/// and rides (T-4567, T-3483).
+pub fn farthest(cands: impl Iterator<Item = (usize, bool)>, reach: &[f32]) -> Option<usize> {
+    let mut best: Option<(usize, f32)> = None;
+    for (i, (s, ok)) in cands.enumerate() {
+        if ok && best.is_none_or(|b| reach[s] > b.1) {
+            best = Some((i, reach[s]));
+        }
+    }
+    best.map(|b| b.0)
+}
 
 /// The ride options from each place (its zone, x, y), CSR, for every layer (local commutes and
 /// everyday trips, the regional market, T-362's long trips): walks come from `build_access` per
 /// cell, rides from here. For each line, its station with the cheapest ride within `ride_max_m`;
 /// then the stations of the `ride_lines` cheapest lines, and with `track` (each station's track
-/// component and whether a train line stops there) up to `RIDE_TRACK_MAX` stations on track the
-/// cheapest lines miss. The drive is the whole-trip drive's (`drive_min_f` with the zones' routed
+/// component, whether a train line stops there and its longest such line, `train_reach`) up to
+/// `RIDE_TRACK_MAX` more (that constant says which): without the long line's, a zone beyond walking
+/// reach lost its ride to an inter-city station once the station was linked to a metro, and so the
+/// station's place in its access list (T-3483). The drive is the whole-trip drive's (`drive_min_f` with the zones' routed
 /// factor) from the place, in its zone, to the station's zone; at the station, the cheaper of
 /// parking there and `d_drop` at the home end, `d_drop` at the far end.
-pub fn access_options(zones: &Zones, net: &Network, p: &Params, places: &[(usize, f32, f32)], end: End, track: Option<(&[u32], &[bool])>) -> (Vec<u32>, Vec<Ride>) {
+pub fn access_options(zones: &Zones, net: &Network, p: &Params, places: &[(usize, f32, f32)], end: End, track: Option<(&[u32], &[bool], &[f32])>) -> (Vec<u32>, Vec<Ride>) {
     let mut off = vec![0u32; places.len() + 1];
     let mut out = vec![];
     if p.ride_lines == 0 || net.n_stations() == 0 {
@@ -200,17 +216,25 @@ pub fn access_options(zones: &Zones, net: &Network, p: &Params, places: &[(usize
                     out.push((s, cost, d, t));
                 }
             }
-            if let Some((comp, on_train)) = track {
+            if let Some((comp, on_train, reach)) = track {
                 let mut comps: Vec<u32> = out[start..].iter().map(|e| comp[e.0 as usize]).collect();
-                let top = comps.len();
-                for &l in seen.iter().skip(p.ride_lines) {
-                    if comps.len() >= top + RIDE_TRACK_MAX {
+                let far = out[start..].iter().map(|e| reach[e.0 as usize]).fold(0f32, f32::max);
+                let past = || seen.iter().skip(p.ride_lines).map(|&l| best[l as usize]);
+                let longest = farthest(past().map(|b| (b.1 as usize, on_train[b.1 as usize] && reach[b.1 as usize] > far)), reach);
+                let mut extra = 0;
+                if let Some((cost, s, d, t)) = longest.and_then(|i| past().nth(i)) {
+                    comps.push(comp[s as usize]);
+                    out.push((s, cost, d, t));
+                    extra += 1;
+                }
+                for (i, (cost, s, d, t)) in past().enumerate() {
+                    if extra >= RIDE_TRACK_MAX {
                         break;
                     }
-                    let (cost, s, d, t) = best[l as usize];
-                    if on_train[s as usize] && !comps.contains(&comp[s as usize]) {
+                    if Some(i) != longest && on_train[s as usize] && !comps.contains(&comp[s as usize]) {
                         comps.push(comp[s as usize]);
                         out.push((s, cost, d, t));
+                        extra += 1;
                     }
                 }
             }
