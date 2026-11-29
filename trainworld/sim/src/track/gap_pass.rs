@@ -36,6 +36,32 @@ const MIN_SHIFT_S: f64 = 0.5;
 /// Slack on the 90 s so a shift worked out to the boundary reads as clear.
 const EPS: f64 = 1e-6;
 
+/// `list.partition_point(pred)`, found by galloping out from `hint`: the same index, read mostly near the hint, so a search
+/// near where a train already is in a long hop list touches a few nearby entries instead of the whole list's cache lines.
+fn near<T>(list: &[T], hint: usize, pred: impl Fn(&T) -> bool) -> usize {
+    let n = list.len();
+    let h = hint.min(n);
+    if h < n && pred(&list[h]) {
+        // the answer is past h
+        let (mut lo, mut step) = (h + 1, 1);
+        while lo + step <= n && pred(&list[lo + step - 1]) {
+            lo += step;
+            step *= 2;
+        }
+        let hi = (lo + step).min(n);
+        lo + list[lo..hi].partition_point(&pred)
+    } else {
+        // the answer is at h or before
+        let (mut hi, mut step) = (h, 1);
+        while hi >= step && !pred(&list[hi - step]) {
+            hi -= step;
+            step *= 2;
+        }
+        let lo = if hi >= step { hi - step + 1 } else { 0 };
+        lo + list[lo..hi].partition_point(&pred)
+    }
+}
+
 /// One departure of a running line on the reference day.
 struct Tr {
     line: u32,
@@ -58,6 +84,8 @@ struct Tr {
     key: f64,
     /// (hop, seconds after `draw`) of each shared stop it leaves
     stops: Vec<(u32, f64)>,
+    /// per stop, about where it is in its hop's list: a hint for `near`, which other trains' shifts make a few places out
+    pos: Vec<u32>,
     /// the train of its line and run before and after it
     before: Option<u32>,
     after: Option<u32>,
@@ -156,7 +184,8 @@ impl Model {
                     return Some(s);
                 }
             }
-            if reach >= MAX_MOVE_S {
+            // a wider window would search the same range again
+            if reach >= MAX_MOVE_S || (lo <= full_lo && hi >= full_hi) {
                 return None;
             }
             reach *= 4.0;
@@ -170,9 +199,9 @@ impl Model {
         let mut shut: Vec<(f64, f64)> = vec![];
         for &u in g {
             let tr = &self.trs[u as usize];
-            for &(h, off) in &tr.stops {
+            for (&(h, off), &hint) in tr.stops.iter().zip(&tr.pos) {
                 let (list, at) = (&self.hops[h as usize], tr.draw + off);
-                let from = list.partition_point(|x| x.0 <= at + lo - MIN_GAP_S + EPS);
+                let from = near(list, hint as usize, |x| x.0 <= at + lo - MIN_GAP_S + EPS);
                 for x in list[from..].iter().take_while(|x| x.0 < at + hi + MIN_GAP_S - EPS) {
                     if self.trs[x.1 as usize].line != tr.line && !g.contains(&x.1) {
                         shut.push((x.0 - at - MIN_GAP_S + EPS, x.0 - at + MIN_GAP_S - EPS));
@@ -208,19 +237,23 @@ impl Model {
                 let (h, off) = self.trs[u as usize].stops[i];
                 let (old, at) = (self.trs[u as usize].draw + off + was, self.trs[u as usize].draw + off + s);
                 let before = |e: &(f64, u32), k: (f64, u32)| e.0 < k.0 || (e.0 == k.0 && e.1 < k.1);
+                let hint = self.trs[u as usize].pos[i] as usize;
                 let list = &mut self.hops[h as usize];
-                let p = list.partition_point(|e| before(e, (old, u)));
+                let p = near(list, hint, |e| before(e, (old, u)));
                 if list.get(p).map(|e| e.1) != Some(u) {
                     continue;
                 }
                 list[p].0 = at;
-                if at > old {
-                    let q = list[p + 1..].partition_point(|e| before(e, (at, u)));
+                let now = if at > old {
+                    let q = near(&list[p + 1..], 0, |e| before(e, (at, u)));
                     list[p..=p + q].rotate_left(1);
+                    p + q
                 } else {
-                    let q = list[..p].partition_point(|e| before(e, (at, u)));
+                    let q = near(&list[..p], p, |e| before(e, (at, u)));
                     list[q..=p].rotate_right(1);
-                }
+                    q
+                };
+                self.trs[u as usize].pos[i] = now as u32;
             }
         }
     }
@@ -582,6 +615,7 @@ impl TrackWorld {
                     alone: alone[r],
                     key,
                     stops,
+                    pos: vec![],
                     before: None,
                     after: None,
                     next: None,
@@ -638,16 +672,24 @@ impl TrackWorld {
         for tr in trs.iter_mut().filter(|t| t.stops.is_empty() && t.partners.is_empty()) {
             tr.fixed = true;
         }
-        let mut model = Model { sig: vec![], hops: vec![vec![]; hop_id.len()], trs };
-        for (i, tr) in model.trs.iter().enumerate() {
-            for &(h, off) in &tr.stops {
-                model.hops[h as usize].push((tr.draw + off, i as u32));
+        // (time, train, its stop) per hop
+        let mut lists: Vec<Vec<(f64, u32, u32)>> = vec![vec![]; hop_id.len()];
+        for (i, tr) in trs.iter().enumerate() {
+            for (k, &(h, off)) in tr.stops.iter().enumerate() {
+                lists[h as usize].push((tr.draw + off, i as u32, k as u32));
             }
         }
-        for h in &mut model.hops {
-            h.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        for tr in &mut trs {
+            tr.pos = vec![0; tr.stops.len()];
         }
-        model
+        for l in &mut lists {
+            l.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+            for (j, &(_, i, k)) in l.iter().enumerate() {
+                trs[i as usize].pos[k as usize] = j as u32;
+            }
+        }
+        let hops = lists.into_iter().map(|l| l.into_iter().map(|x| (x.0, x.1)).collect()).collect();
+        Model { sig: vec![], hops, trs }
     }
 }
 

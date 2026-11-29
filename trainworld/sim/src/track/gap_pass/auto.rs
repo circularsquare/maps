@@ -6,7 +6,7 @@
 //! is what keeps a line sharing two stops of twenty near its pattern: moving one of its trains uneven its own gaps at the
 //! eighteen others.
 
-use super::{Model, MIN_SHIFT_S};
+use super::{near, Model, MIN_SHIFT_S};
 use crate::track::moves::{Move, MoveKind};
 
 /// Shifts are tried in steps of this many seconds.
@@ -90,28 +90,31 @@ impl Model {
         let Some((lo, hi)) = self.range(&g) else { return };
         let cur = self.trs[t as usize].s;
         let (lo, hi) = (lo.max(-REACH_S), hi.min(REACH_S));
-        // the distinct hops the group leaves by pattern: one is scored, with the count of its kind
-        let mut hops: Vec<u32> = g.iter().flat_map(|&u| self.trs[u as usize].stops.iter().map(|x| x.0)).collect();
-        hops.sort_unstable();
-        hops.dedup();
-        let mut kinds: Vec<(u64, u32, f64)> = vec![];
-        for h in hops {
-            match kinds.iter_mut().find(|k| k.0 == self.sig[h as usize]) {
-                Some(k) => k.2 += 1.0,
-                None => kinds.push((self.sig[h as usize], h, 1.0)),
-            }
+        // each hop the group leaves (with when the first of them leaves it, the earliest and the latest), in hop order; of the hops
+        // of one pattern, the first is scored with the count of its kind
+        let mut at: Vec<(u32, usize, f64, u32)> = vec![];
+        for (n, &u) in g.iter().enumerate() {
+            let tr = &self.trs[u as usize];
+            at.extend(tr.stops.iter().zip(&tr.pos).enumerate().map(|(i, (x, &p))| (x.0, n * 1024 + i, tr.draw + x.1, p)));
         }
-        // the stretch of each scored hop's list a shift within the range can change, with one departure beyond each side
-        let mut windows: Vec<(u32, f64, f64, f64)> = vec![];
-        for &(_, h, w) in &kinds {
-            let (mut a, mut b) = (f64::INFINITY, f64::NEG_INFINITY);
-            for &u in &g {
-                let tr = &self.trs[u as usize];
-                for x in tr.stops.iter().filter(|x| x.0 == h) {
-                    (a, b) = (a.min(tr.draw + x.1), b.max(tr.draw + x.1));
-                }
+        at.sort_unstable_by(|x, y| x.0.cmp(&y.0).then(x.1.cmp(&y.1)));
+        // (sig, hop, the first's time, earliest, latest, count, the first's place in the hop's list): the stretch of each scored hop's list a shift within the range
+        // can change, with one departure beyond each side
+        let mut kinds: Vec<(u64, u32, f64, f64, f64, f64, u32)> = vec![];
+        let mut i = 0;
+        while i < at.len() {
+            let h = at[i].0;
+            let (mut a, mut b, first, hint) = (at[i].2, at[i].2, at[i].2, at[i].3);
+            i += 1;
+            while i < at.len() && at[i].0 == h {
+                (a, b) = (a.min(at[i].2), b.max(at[i].2));
+                i += 1;
             }
-            windows.push((h, a + lo - 1e-6, b + hi + 1e-6, w));
+            let sig = self.sig[h as usize];
+            match kinds.iter_mut().find(|k| k.0 == sig) {
+                Some(k) => k.5 += 1.0,
+                None => kinds.push((sig, h, first, a + lo - 1e-6, b + hi + 1e-6, 1.0, hint)),
+            }
         }
         let own_cost = |m: &Model, u: u32, s: f64| -> f64 {
             let tr = &m.trs[u as usize];
@@ -129,48 +132,52 @@ impl Model {
             s += STEP_S;
         }
         let costs: Vec<f64> = if g.len() == 1 {
-            // one train: each scored hop's list without it, so a place costs the gaps it would split, found without moving it
-            let tr = &self.trs[t as usize];
-            let scored: Vec<(f64, f64, f64, Vec<f64>)> = windows
-                .iter()
-                .filter_map(|&(h, a, b, w)| {
-                    let at = tr.draw + tr.stops.iter().find(|x| x.0 == h)?.1;
-                    let list = &self.hops[h as usize];
-                    let from = list.partition_point(|x| x.0 < a).saturating_sub(1);
-                    let to = (list.partition_point(|x| x.0 <= b) + 1).min(list.len());
-                    let others: Vec<f64> = list[from..to].iter().filter(|x| x.1 != t).map(|x| x.0).collect();
-                    let base = others.windows(2).map(|p| sq(p[1] - p[0])).sum::<f64>();
-                    Some((w, at, base, others))
-                })
-                .collect();
-            cands
-                .iter()
-                .map(|&s| {
-                    let mut c = own_cost(self, t, s);
-                    for (w, at, base, others) in &scored {
-                        let p = at + s;
-                        let i = others.partition_point(|&x| x < p);
-                        let (before, after) = (i.checked_sub(1).map(|j| others[j]), others.get(i).copied());
-                        let mut v = *base;
-                        if let (Some(x), Some(y)) = (before, after) {
-                            v -= sq(y - x);
-                        }
-                        v += before.map_or(0.0, |x| sq(p - x)) + after.map_or(0.0, |y| sq(y - p));
-                        c += w * v;
+            // one train: each scored hop's list without it, so a place costs the gaps it would split, found without moving it;
+            // the places after `cur` rise in time, so each list is walked once
+            let mut costs: Vec<f64> = cands.iter().map(|&s| own_cost(self, t, s)).collect();
+            let mut others: Vec<f64> = vec![];
+            for &(_, h, at, a, b, w, hint) in &kinds {
+                let list = &self.hops[h as usize];
+                let from = near(list, hint as usize, |x| x.0 < a).saturating_sub(1);
+                let mut to = from;
+                while to < list.len() && list[to].0 <= b {
+                    to += 1;
+                }
+                let to = (to + 1).min(list.len());
+                others.clear();
+                others.extend(list[from..to].iter().filter(|x| x.1 != t).map(|x| x.0));
+                let base = others.windows(2).map(|p| sq(p[1] - p[0])).sum::<f64>();
+                // the cost of leaving at `p`, the first of `others` not before it being the `i`th
+                let cost = |p: f64, i: usize| {
+                    let (before, after) = (i.checked_sub(1).map(|j| others[j]), others.get(i).copied());
+                    let mut v = base;
+                    if let (Some(x), Some(y)) = (before, after) {
+                        v -= sq(y - x);
                     }
-                    c
-                })
-                .collect()
+                    v + before.map_or(0.0, |x| sq(p - x)) + after.map_or(0.0, |y| sq(y - p))
+                };
+                let p = at + cands[0];
+                costs[0] += w * cost(p, others.partition_point(|&x| x < p));
+                let mut i = 0;
+                for (c, &s) in costs.iter_mut().zip(&cands).skip(1) {
+                    let p = at + s;
+                    while i < others.len() && others[i] < p {
+                        i += 1;
+                    }
+                    *c += w * cost(p, i);
+                }
+            }
+            costs
         } else {
             // trains moved together: each place tried by moving them
             let mut v = vec![];
             for &s in &cands {
                 self.shift(t, s);
                 let mut c: f64 = g.iter().map(|&u| own_cost(self, u, self.trs[u as usize].s)).sum();
-                for &(h, a, b, w) in &windows {
+                for &(_, h, _, a, b, w, hint) in &kinds {
                     let list = &self.hops[h as usize];
-                    let from = list.partition_point(|x| x.0 < a).saturating_sub(1);
-                    let to = (list.partition_point(|x| x.0 <= b) + 1).min(list.len());
+                    let from = near(list, hint as usize, |x| x.0 < a).saturating_sub(1);
+                    let to = (near(list, from, |x| x.0 <= b) + 1).min(list.len());
                     c += w * list[from..to].windows(2).map(|p| sq(p[1].0 - p[0].0)).sum::<f64>();
                 }
                 v.push(c);
@@ -183,6 +190,8 @@ impl Model {
                 (best, best_cost) = (s, c);
             }
         }
-        self.shift(t, best);
+        if best != cur || g.len() > 1 {
+            self.shift(t, best);
+        }
     }
 }
