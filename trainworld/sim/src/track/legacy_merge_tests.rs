@@ -130,6 +130,88 @@ fn t3961_chain_of_stations_with_flipped_pieces() {
     }
 }
 
+/// The switch is the save's level: `TrackApi::load` joins the station nodes of a save at `OLD_NODE_STATIONS` or lower,
+/// and leaves this build's saves as they are.
+#[test]
+fn t3961_load_merges_by_level() {
+    use super::super::super::{save, wasm::TrackApi};
+    let (old, _, e, m) = stopping_twins(false, false);
+    let bytes = save::encode(&old.net);
+    for (level, merged) in [(None, false), (Some(save::OLD_NODE_STATIONS), true), (Some(save::LEVEL), false)] {
+        let mut a = TrackApi::new(-73.985, 40.758, true);
+        if let Some(l) = level {
+            a.set_load_level(l);
+        }
+        assert!(a.load(&bytes), "{level:?}");
+        assert_eq!(a.world().net.anchor_of(m).map(|x| x.0), merged.then_some(e), "level {level:?}");
+    }
+    assert!(save::LEVEL > save::OLD_NODE_STATIONS);
+}
+
+/// The review of the switch-on (notes/T-3961.md): a ramped piece meeting a flat one at a station stays a node, since
+/// the joined piece would pay the ramp's dearer upkeep over the flat one's length too; two flat ones join.
+#[test]
+fn t3961_ramped_and_flat_pieces_stay_apart() {
+    use super::super::super::geom::Pi;
+    use super::super::super::net::EdgeData;
+    use super::super::super::params::TrackKind;
+    use super::super::super::tracks::Tracks;
+    for ramped in [false, true] {
+        let mut w = world();
+        let p0 = node(&mut w, 0.0, 0.0, 0);
+        let m = node(&mut w, 3000.0, 0.0, 0);
+        let p1 = node(&mut w, 6000.0, 0.0, 0);
+        // down to a bored tunnel and back up before the station
+        let pis = vec![Pi::new(1000.0, 0.0, 0.0, if ramped { -2 } else { 0 }), Pi::new(2000.0, 0.0, 0.0, 0)];
+        let id = w.net.alloc_edge();
+        w.apply(Op::Edge { id, data: Some(EdgeData { a: p0, b: m, tracks: Tracks::new(2), pis, built: true, off: false, thru: vec![], crossover: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
+        edge(&mut w, m, p1, &[], 0).unwrap();
+        for n in [p0, m, p1] {
+            station(&mut w, n, 200);
+        }
+        line(&mut w, &[p0, m, p1], [8.0, 6.0, 4.0]);
+        w.reload();
+        let got = station_merge_within(&w.net, m, MERGE_TOL_M, &line_pins(&w.net)).map(|_| ());
+        assert_eq!(got, if ramped { Err(Unmerged::Upkeep) } else { Ok(()) }, "ramped {ramped}");
+    }
+}
+
+/// A save's rates by slot (`LPD1`, custom hours) are not what a line's rows give back (`set_line`): every line keeps
+/// its own through the merge, the lines written again in parts too.
+#[test]
+fn t3961_merge_keeps_rates_by_slot() {
+    use super::super::super::params::SLOTS;
+    let (mut split, _, _, _) = stopping_twins(false, false);
+    for l in 0..split.net.line_count() {
+        split.net.line_tph[l] = std::array::from_fn(|s| (10 * l + s + 1) as f32 / 4.0);
+    }
+    let was: Vec<[u32; SLOTS]> = split.net.line_tph.iter().map(|r| r.map(f32::to_bits)).collect();
+    assert_eq!(split.merge_old_stations().0, 1);
+    let now: Vec<[u32; SLOTS]> = split.net.line_tph.iter().map(|r| r.map(f32::to_bits)).collect();
+    assert_eq!(now, was);
+}
+
+/// A piece running ways of its own (T-4038) keeps its station a node: the anchor's platforms would go by the running
+/// side, not on the tracks its trains take.
+#[test]
+fn t3961_own_ways_stay_a_node() {
+    use super::super::super::compile::{WAY_AB, WAY_BA};
+    let (mut split, _, _, m) = stopping_twins(false, false);
+    let ends = split.net.node_ports[m as usize].end;
+    for q in [ends[0] >> 1, ends[1] >> 1] {
+        let mut d = split.net.edge_data(q).unwrap();
+        let ways = d.tracks.ways(split.net.right_hand);
+        assert!(ways.len() == 2 && ways.iter().all(|&w| w == WAY_AB || w == WAY_BA));
+        let rh = split.net.right_hand;
+        d.tracks.set_slot_way(0, ways[1], rh);
+        d.tracks.set_slot_way(1, ways[0], rh);
+        assert!(d.tracks.own_ways());
+        split.apply(Op::Edge { id: q, data: Some(d) }).unwrap();
+    }
+    split.reload();
+    assert_eq!(station_merge_within(&split.net, m, MERGE_TOL_M, &line_pins(&split.net)).map(|_| ()), Err(Unmerged::Ways));
+}
+
 /// Why each station of a reference save stays a node, and how many join, then the join itself: every line that ran
 /// still runs. The saves' network bytes (the game saves in notes/T-3444-design/saves and trainworld/T-007-real-nyc.save,
 /// gunzipped and cut after the TWG1 header, as `pipeline/readsave.py` reads them) are `<name>.net` in the directory
@@ -139,7 +221,7 @@ fn t3961_chain_of_stations_with_flipped_pieces() {
 fn t3961_count() {
     use super::super::super::wasm::TrackApi;
     let dir = std::env::var("T3961_NETS").expect("T3961_NETS");
-    for (name, level) in [("amsterdam-test-day-61", 34), ("vienna-3znpvqx7-rev2-day-337", 29), ("north-america-day-383", 5), ("T-007-real-nyc", 0)] {
+    for name in ["amsterdam-test-day-61", "vienna-3znpvqx7-rev2-day-337", "north-america-day-383", "T-007-real-nyc"] {
         let Ok(bytes) = std::fs::read(format!("{dir}/{name}.net")) else {
             eprintln!("COUNT {name}: not found");
             continue;
@@ -147,7 +229,8 @@ fn t3961_count() {
         let c = TrackApi::convert_save_frame(&bytes, 2);
         let bytes = if c.is_empty() { bytes } else { c };
         let mut a = TrackApi::new(-73.985, 40.758, true);
-        a.set_load_level(level);
+        // loaded as this build's saves are, so the reasons are the save's and the merge is the one below
+        a.set_load_level(super::super::super::save::LEVEL);
         assert!(a.load(&bytes), "{name}");
         let net = &a.world().net;
         let pins = line_pins(net);
@@ -167,9 +250,14 @@ fn t3961_count() {
         let failing = |a: &TrackApi| (0..a.world().net.line_count() as u32).filter(|&l| a.world().net.line_ok(l) && a.world().net.check_line(l).is_err()).count();
         let kept: Vec<u32> = (0..a.world().net.line_count() as u32).filter(|&l| a.world().net.kept_back(l).is_some()).collect();
         let (broken, from_save) = (failing(&a), a.world().net.rates_from_save);
+        let cost = a.world().net.total_and_built_cost();
+        let upkeep = a.upkeep();
         let (merged, rounds) = a.world_mut().merge_old_stations();
         a.world_mut().reload();
         let still = kept.iter().filter(|&&l| a.world().net.kept_back(l).is_some()).count();
         eprintln!("COUNT {name}: merged {merged} in {rounds} rounds in {:?}, lines failing the check {broken} -> {}, kept returns {} -> {still}, rates from the save {from_save}", t.elapsed(), failing(&a), kept.len());
+        let cost_now = a.world().net.total_and_built_cost();
+        let upkeep_now = a.upkeep();
+        eprintln!("COUNT {name}: total and built cost {cost:?} -> {cost_now:?}, upkeep {upkeep:?} -> {upkeep_now:?}");
     }
 }

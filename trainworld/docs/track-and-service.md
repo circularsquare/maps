@@ -963,9 +963,9 @@ becomes an anchor on the joined piece as the save loads (`TrackWorld::merge_old_
 the pieces join as `unjoin_near` joins them, only where the joined length is within 1 mm of the two pieces', the node
 keeps its id (so the fare zone, links, kept stops and every other record keyed by it stay) and every line over the
 pieces, and the return it keeps, is written in parts. A node stays a node at a track end or a junction, beside unlike
-pieces (another bundle, tracks, way, limit or built state, a track in the blueprint), where the joint must stay a corner, within a platform of
-another station, on single track with a passing loop, and where a line turns back, closes its loop or has a one-way stop
-the player set; neighbours join in rounds. Off at load for now (`MERGE_OLD_STATIONS` in `wasm.rs`). Each hop after a line's
+pieces (another bundle, tracks, way, limit or built state, a piece or track in the blueprint, ways of their own), where the joint must stay a corner, where the joined piece's upkeep rate (its dearest structure) or price (its water, terrain and roads read again) would not be the two pieces', within a platform of
+another station, on single track with a passing loop, at a station with a platform past its two, and where a line turns back, closes its loop or has a one-way stop
+the player set; neighbours join in rounds. Every line keeps the rates by slot it was loaded with. Saves at level 47 or lower (`save::OLD_NODE_STATIONS`) are merged; this build writes 48. Each hop after a line's
 first leaves by the moves and turns of the track it arrived on. The compile gives each track an id of its own, kept while the piece lives and across an undo:
 single track one track on the centre line (both ways, or one way as its way says, 6.1 "Track
 settings"), double track two tracks 2 m either side, each carrying one direction by the running

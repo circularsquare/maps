@@ -233,15 +233,27 @@ pub enum Unmerged {
     Unlike,
     /// The two pieces lie in different bundles (or slots of one): a quad's pairs, track drawn beside track.
     Bundle,
-    /// A track of either piece is still in the blueprint (an anchor lays platforms on built track only).
+    /// Either piece, or a track of it, is still in the blueprint: an anchor lays platforms on built track only, and a
+    /// blueprint piece's price is the player's quote, which the joined piece's ground read again (the terrain and roads
+    /// land after the load) could move.
     Blueprint,
+    /// A piece of two or more tracks runs ways of its own (T-4038): an anchor's platforms go on the tracks by the
+    /// running side (`anchor_laid_on`), which need not be the tracks its trains take.
+    Ways,
     /// The joint has to stay a corner (more than `JOINT_KINK_M` off the straight, or a level change).
     Kink,
     /// The joined piece's length is more than the tolerance off the two pieces'.
     Length,
+    /// The joined piece's upkeep rate (its dearest structure, `cost::upkeep_km_along`) is not both pieces': a ramped
+    /// piece meeting a flat one would bill the flat one's length at the ramp's dearer rate.
+    Upkeep,
+    /// The joined piece's price, its water, terrain and roads read again along it, is more than what the tolerance's
+    /// length of it costs off the two pieces'.
+    Price,
     /// The platform would reach a station or joint at the joined piece's ends, or an anchor on it.
     Reach,
-    /// A passing loop on single track (two platforms beside one track).
+    /// A passing loop on single track (two platforms beside one track), or a platform past the two of its axis
+    /// (T-4517, saved at level 47 only), which a node holds by slot.
     Platforms,
     /// A line turns back there between its ends, or closes its loop there, or the player set it one way.
     Lines,
@@ -326,8 +338,11 @@ pub fn station_merge_within(net: &Network, n: u32, tol: f64, pins: &HashSet<u32>
     if od.bundle != d.bundle {
         return Err(Unmerged::Bundle);
     }
-    if planned(&d.tracks) || planned(&od.tracks) {
+    if !d.built || !od.built || planned(&d.tracks) || planned(&od.tracks) {
         return Err(Unmerged::Blueprint);
+    }
+    if d.tracks.own_ways() || od.tracks.own_ways() {
+        return Err(Unmerged::Ways);
     }
     if od.built != d.built || od.off != d.off || od.tracks.n() != d.tracks.n() || od.kind != d.kind || od.crossover || d.crossover || sense != own || od.limit != d.limit || od.ramp != d.ramp || loose || unlike || od.sep != d.sep {
         return Err(Unmerged::Unlike);
@@ -365,6 +380,15 @@ pub fn station_merge_within(net: &Network, n: u32, tol: f64, pins: &HashSet<u32>
     if (fit.len - (lk + lg)).abs() > tol {
         return Err(Unmerged::Length);
     }
+    // a merge changes no money: the day's upkeep (a piece's whole length at its dearest structure) and the price
+    let rate = super::cost::upkeep_km_along(&fit.vert);
+    if rate != super::cost::upkeep_km_along(net.edge_vert(keep)) || rate != super::cost::upkeep_km_along(net.edge_vert(gone)) {
+        return Err(Unmerged::Upkeep);
+    }
+    let was = net.edge_cost[keep as usize] + net.edge_cost[gone as usize];
+    if (net.price_of_fit(keep, &fit) - was).abs() > was / (lk + lg).max(1.0) * tol + 1e-9 {
+        return Err(Unmerged::Price);
+    }
     let mid = ((if before { lg } else { lk }) * 1000.0).round() / 1000.0;
     // the platform needs its half length clear of the stations at the joined piece's ends and of anchors on it
     let half = net.platform_len(n) as f64 / 2.0;
@@ -385,7 +409,8 @@ pub fn station_merge_within(net: &Network, n: u32, tol: f64, pins: &HashSet<u32>
             }
         }
     }
-    if d.tracks.n() == 1 && (net.station_upgrades(n) & PASSING != 0 || net.node_platforms(n).count() > 1) {
+    let extra = net.node_platforms(n).any(|x| x.1.way == super::net::PlatformWay::Extra);
+    if extra || d.tracks.n() == 1 && (net.station_upgrades(n) & PASSING != 0 || net.node_platforms(n).count() > 1) {
         return Err(Unmerged::Platforms);
     }
     if pins.contains(&n) {

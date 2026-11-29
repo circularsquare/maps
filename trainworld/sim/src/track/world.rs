@@ -697,6 +697,9 @@ impl TrackWorld {
     /// and the network stays as it was. How many stations became anchors, in how many rounds.
     pub fn merge_old_stations(&mut self) -> (usize, usize) {
         let ran: Vec<bool> = (0..self.net.line_count() as u32).map(|l| self.net.line_ok(l) && self.net.check_line(l).is_ok()).collect();
+        // a line written again in parts takes its rates from its rows (`set_line`), which loses a save's rates by slot
+        // (`LPD1`, custom hours): they go back as they were, merged or undone
+        let rates = self.net.line_tph.clone();
         let (mut undo, mut merged, mut rounds) = (vec![], 0, 0);
         for _ in 0..MERGE_ROUNDS {
             let pins = super::legacy::line_pins(&self.net);
@@ -727,8 +730,10 @@ impl TrackWorld {
             }
             let t = self.net.take_touch();
             self.net.derive(&t);
+            self.net.line_tph = rates;
             return (0, rounds);
         }
+        self.net.line_tph = rates;
         (merged, rounds)
     }
 

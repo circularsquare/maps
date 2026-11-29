@@ -335,11 +335,6 @@ fn cars_needed_with(w: &TrackWorld, most: &mut lines::Limits) -> [u32; FLEETS] {
 
 /// The fleets: ordinary cars, high-speed cars, buses, Medium boats, trams, Small boats, Large boats
 /// (T-3892, `ferry::Boat::fleet`).
-/// T-3961: a save from before stations were anchors (level `save::OLD_NODE_STATIONS` or lower) has its station nodes
-/// joined into anchors as it loads (`TrackWorld::merge_old_stations`). Off until the app draws and picks a piece that
-/// stations cut (T-4608, T-4644) and the saves review has passed; the switch also raises `save::LEVEL`.
-const MERGE_OLD_STATIONS: bool = false;
-
 const FLEETS: usize = 7;
 /// The boat fleets, Small, Medium and Large.
 const BOAT_FLEETS: [usize; 3] = [5, 3, 6];
@@ -363,10 +358,7 @@ fn edge_upkeep(n: &Network, e: usize) -> Option<f64> {
 /// highest level. The app reads the same two levels from `edges_info`, so its figures match
 /// (`edgeUpkeep`, game/regionMoney.ts).
 fn edge_upkeep_km(n: &Network, e: usize) -> f64 {
-    let level = |z: f64| (z / LEVEL_H).round() as i32;
-    let zs = n.edge_vert(e as u32).iter().map(|v| level(v[1]));
-    let (lo, hi) = zs.fold((i32::MAX, i32::MIN), |(a, b), l| (a.min(l), b.max(l)));
-    super::cost::track_upkeep_km(lo, hi)
+    super::cost::upkeep_km_along(n.edge_vert(e as u32))
 }
 fn upkept_station(n: &Network, i: usize) -> bool {
     n.node_alive[i] && n.platform_len(i as u32) > 0 && n.station_built(i as u32) && n.station_berth(i as u32).is_none()
@@ -897,18 +889,6 @@ impl TrackApi {
         self.level_reach = if all { MAX_LEVEL } else { BASE_REACH };
     }
 
-    /// T-3961: join the station nodes of the loaded network into anchors as a load of an old save does (`MERGE_OLD_STATIONS`),
-    /// and derive the service again. How many stations became anchors.
-    pub fn merge_old_stations(&mut self) -> u32 {
-        let (n, _) = self.w.merge_old_stations();
-        if n > 0 {
-            self.w.reload();
-            self.touched.everything();
-            self.kept.everything();
-        }
-        n as u32
-    }
-
     /// Replace the network with a saved one. False if the bytes are not a save.
     pub fn load(&mut self, bytes: &[u8]) -> bool {
         let level = std::mem::replace(&mut self.load_level, save::LEVEL);
@@ -940,7 +920,8 @@ impl TrackApi {
                         b.name.clear();
                     }
                 }
-                self.w = TrackWorld::loaded(net, MERGE_OLD_STATIONS && level <= save::OLD_NODE_STATIONS);
+                // T-3961: a save from before stations were anchors has its station nodes joined into anchors
+                self.w = TrackWorld::loaded(net, level <= save::OLD_NODE_STATIONS);
                 self.touched.everything();
                 self.kept.everything();
                 self.old_names = level <= save::OLD_BOUND_NAMES;

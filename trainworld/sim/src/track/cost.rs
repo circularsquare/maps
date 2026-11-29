@@ -612,6 +612,13 @@ pub fn track_upkeep_km(lo: i32, hi: i32) -> f64 {
     if lo <= -2 { UPKEEP_BORED_KM } else if lo == -1 { UPKEEP_CUT_KM } else if hi > 0 { UPKEEP_VIADUCT_KM } else { UPKEEP_GROUND_KM }
 }
 
+/// `track_upkeep_km` for a piece whose vertical profile is `vert` (chainage, height): from its lowest and highest level.
+pub fn upkeep_km_along(vert: &[[f64; 2]]) -> f64 {
+    let level = |z: f64| (z / super::params::LEVEL_H).round() as i32;
+    let (lo, hi) = vert.iter().map(|v| level(v[1])).fold((i32::MAX, i32::MIN), |(a, b), l| (a.min(l), b.max(l)));
+    track_upkeep_km(lo, hi)
+}
+
 /// A station's price on track of `kind`: the rail formula, or a tram stop's flat price at ground with the
 /// rail formula's step for its level (T-2921 section 8).
 pub fn station_cost_k(kind: TrackKind, level: i8, platform: u16, tracks: u8, wet: bool) -> f64 {

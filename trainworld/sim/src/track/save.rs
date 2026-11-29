@@ -189,7 +189,9 @@ pub const BLOCKS: [&[u8; 4]; 50] = [b"LUI1", b"LNK1", b"LAU1", b"LHS1", b"LBS1",
 /// as unknown on its own) and every new meaning of existing bytes, so an older build knows a newer
 /// save even when it has nothing left over, and refuses to open it (T-4014). Saves from before it have none, read
 /// as 0. The app keeps a copy (`SAVE_LEVEL`, app/src/workers/saveFile.ts; `the_app_knows_this_level`).
-pub const LEVEL: u32 = 47;
+/// Level 48 (T-3961) adds no bytes: a save at 47 or lower has its station nodes joined into anchors on load
+/// (`OLD_NODE_STATIONS`).
+pub const LEVEL: u32 = 48;
 /// T-3759: the last level from before stations could be unbound from their complex's name; a typed
 /// station there showed its own name, so loading one makes such a station unbound (the app's pass).
 pub const OLD_BOUND_NAMES: u32 = 26;
@@ -200,7 +202,7 @@ pub const OLD_BUILDING_NAMES: u32 = 23;
 /// game's; such a save's bus and ferry lines take those as their own (`pin_old_buses`), so it runs as it did.
 pub const OLD_BUS_ROWS: u32 = 28;
 /// T-3961: the last level written while stations were nodes joining two pieces (4b's `legacy::station_merge` makes them
-/// anchors on load). Taking the switch, `wasm::MERGE_OLD_STATIONS`, up means a `LEVEL` above this.
+/// anchors on load, `TrackApi::load`).
 pub const OLD_NODE_STATIONS: u32 = 47;
 /// T-3647: the last level written by builds where a station on single track made its run two-way (v0.3.5 and
 /// older; T-3386 changed the rule after it, and v0.4.0 wrote 21).
@@ -3017,7 +3019,7 @@ mod tests {
         for tag in &written {
             assert!(BLOCKS.iter().any(|b| &b[..] == tag.as_bytes()), "block {tag} is written but not in BLOCKS");
         }
-        assert_eq!((LEVEL, BLOCKS.len()), (47, 50), "a new block raises LEVEL: raise it, then update this pin");
+        assert_eq!((LEVEL, BLOCKS.len()), (48, 50), "a new block raises LEVEL: raise it, then update this pin");
     }
 
     /// T-4550 (level 44): the moved trains' block follows the held rows' (T-3742, level 43). A level 43 save loads whole at
