@@ -1,0 +1,537 @@
+{
+ "jobs": [
+  {
+   "id": "market-check",
+   "task": "T-2775",
+   "what": "every registered market pack checked against the registry (read only)",
+   "kind": "check",
+   "cmd": [
+    "{py}",
+    "-I",
+    "trainworld/checks/market_check.py"
+   ],
+   "cores": 1,
+   "writes": [],
+   "est_min": 2,
+   "note": "a cheap health check; exit 1 names a pack market_pack would refuse"
+  },
+  {
+   "id": "t1988-before",
+   "task": "T-1988",
+   "what": "market packs' zone and row counts saved before the airports refresh",
+   "kind": "check",
+   "cmd": [
+    "{py}",
+    "-I",
+    "trainworld/checks/market_check.py",
+    "--save",
+    "artifacts/trainworld/rebuildq/t1988-before.json"
+   ],
+   "cores": 1,
+   "writes": [],
+   "est_min": 2,
+   "note": "after tonight's country batch, since each registration makes air_direct stale again"
+  },
+  {
+   "id": "t1988-air",
+   "task": "T-1988",
+   "what": "every market pack's airports and direct routes refreshed, then the market rows they reach",
+   "cmd": [
+    "{py}",
+    "-I",
+    "trainworld/pipeline/market_zones.py",
+    "--air"
+   ],
+   "cores": 2,
+   "writes": [
+    "packs",
+    "registry"
+   ],
+   "after": [
+    "t1988-before"
+   ],
+   "est_min": 10
+  },
+  {
+   "id": "t1988-after",
+   "task": "T-1988",
+   "what": "market packs checked and compared with the counts before",
+   "kind": "check",
+   "cmd": [
+    "{py}",
+    "-I",
+    "trainworld/checks/market_check.py",
+    "--against",
+    "artifacts/trainworld/rebuildq/t1988-before.json"
+   ],
+   "cores": 1,
+   "writes": [],
+   "after": [
+    "t1988-air"
+   ],
+   "est_min": 2
+  },
+  {
+   "id": "t3501-air",
+   "task": "T-3501",
+   "what": "every tier 0 pack's airports again (border factor in the pack share, newer passenger counts, Wikidata asked again) with lon, seo and sha, then the cross draw, market, trips, gate and a freeze",
+   "kind": "rebuild",
+   "cmd": [
+    "{py}",
+    "-I",
+    "trainworld/pipeline/world_run.py",
+    "step",
+    "light_pass",
+    "run",
+    "--jobs",
+    "{cores}",
+    "--airports-only",
+    "--with",
+    "lon,seo,sha",
+    "--backup",
+    "pre-T4657",
+    "--steps",
+    "backup,wikidata,through,cross,market,trips,gate,freeze"
+   ],
+   "cores": 4,
+   "min": 4,
+   "writes": [
+    "packs",
+    "registry"
+   ],
+   "locks": "own",
+   "backup": false,
+   "when": "any",
+   "after": [
+    "t1988-after"
+   ],
+   "est_min": 120,
+   "note": "also T-4020 (lon, seo, sha get airport.sites; lon's header gets its country, which ends Luton's 77% loss) and T-4657 item 3; light_pass backs up data/packs and res9 itself into data/work/pre-T4657/"
+  },
+  {
+   "id": "t1933-us",
+   "task": "T-1933",
+   "what": "the nine US metro packs built again so each airport's jobs sit on its terminals",
+   "kind": "rebuild",
+   "cmd": [
+    "{py}",
+    "-I",
+    "trainworld/pipeline/build_city.py",
+    "bal",
+    "pvd",
+    "nhv",
+    "spf",
+    "bos",
+    "wdc",
+    "phl",
+    "nyc",
+    "wor"
+   ],
+   "cores": 3,
+   "min": 2,
+   "writes": [
+    "packs"
+   ],
+   "hold": "waits for the next US rebuild (T-1189's US part, with T-203, T-548 and T-235; her 11-28: airport job fixes ride along, no rebuild of their own)",
+   "est_min": 120,
+   "note": "build_city.py only: the chain after it (places, routes, merge_cells, everyday_rates, market_zones, the joint solve, gate, freeze) is that rebuild's; the job is the command to fold into it, or to run with the hold lifted"
+  },
+  {
+   "id": "t4659-ist",
+   "task": "T-4659",
+   "what": "Istanbul built again on today's code (airport staff in the jobs step), then its join and a freeze",
+   "kind": "rebuild",
+   "cmd": [
+    "{py}",
+    "-I",
+    "trainworld/pipeline/world_run.py",
+    "run",
+    "--rows",
+    "ist",
+    "--rebuild",
+    "T-4659",
+    "--jobs",
+    "{cores}",
+    "--port",
+    "6393"
+   ],
+   "cores": 4,
+   "min": 2,
+   "writes": [
+    "packs",
+    "registry"
+   ],
+   "locks": "own",
+   "backup": false,
+   "when": "any",
+   "after": [
+    "t3501-air"
+   ],
+   "est_min": 100,
+   "note": "airport jobs within 3 km: IST 7.7k -> 67.6k (84.5M passengers), SAW 86.3k already over its 38.7k; backs up TR and its neighbours' packs (about 2.1 GB) to data/work/pre-T4659/<batch>; exit 3 names the restore.py undo"
+  },
+  {
+   "id": "t4659-cn",
+   "task": "T-4659",
+   "what": "Beijing and Guangzhou built again on today's code, then one join for China and a freeze",
+   "kind": "rebuild",
+   "cmd": [
+    "{py}",
+    "-I",
+    "trainworld/pipeline/world_run.py",
+    "run",
+    "--rows",
+    "bei,gua",
+    "--rebuild",
+    "T-4659",
+    "--jobs",
+    "{cores}",
+    "--port",
+    "6393"
+   ],
+   "cores": 4,
+   "min": 2,
+   "writes": [
+    "packs",
+    "registry"
+   ],
+   "locks": "own",
+   "backup": false,
+   "when": "any",
+   "after": [
+    "t3501-air"
+   ],
+   "est_min": 180,
+   "note": "airport jobs within 3 km: PKX 4.7k -> 42.9k, PEK 27.1k -> 56.6k, CAN 35.5k -> 66.9k; both 15M+ rows, one China join; backup CN, HK, MO, TW about 3.6 GB"
+  },
+  {
+   "id": "t4659-es",
+   "task": "T-4659",
+   "what": "Madrid and Barcelona built again on today's code, then one join for Spain and a freeze",
+   "kind": "rebuild",
+   "cmd": [
+    "{py}",
+    "-I",
+    "trainworld/pipeline/world_run.py",
+    "run",
+    "--rows",
+    "mad,bar",
+    "--rebuild",
+    "T-4659",
+    "--jobs",
+    "{cores}",
+    "--port",
+    "6393"
+   ],
+   "cores": 4,
+   "min": 2,
+   "writes": [
+    "packs",
+    "registry"
+   ],
+   "locks": "own",
+   "backup": false,
+   "when": "any",
+   "after": [
+    "t3501-air"
+   ],
+   "est_min": 100,
+   "note": "airport jobs within 3 km: MAD 27.0k -> 53.0k, BCN 23.7k -> 46.0k; backup ES and neighbours about 1.7 GB"
+  },
+  {
+   "id": "t4647-uz-plan",
+   "task": "T-4647",
+   "what": "the UZB rows' plan edit for their census hook (module admin_totals, archetype C), right before their rebuild",
+   "kind": "rebuild",
+   "cmd": [
+    "{py}",
+    "-I",
+    "trainworld/notes/T-4364/kit/plan_edit.py",
+    "trainworld/notes/T-4647/plan_edit.json",
+    "--go"
+   ],
+   "cores": 1,
+   "writes": [
+    "plan"
+   ],
+   "when": "any",
+   "after": [
+    "t4659-ist",
+    "t4659-cn",
+    "t4659-es"
+   ],
+   "est_min": 2,
+   "note": "sets the rows planned; the rebuild job after it takes them"
+  },
+  {
+   "id": "t4647-uz",
+   "task": "T-4647",
+   "what": "Uzbekistan's 36 rows built again on the agency's 2025 figures by district and city (admin_totals UZ), then the join and a freeze",
+   "kind": "rebuild",
+   "cmd": [
+    "{py}",
+    "-I",
+    "trainworld/pipeline/world_run.py",
+    "run",
+    "--rows",
+    "tas,srv,adj,dba,ure,ynk,nmn,sjk,sjl,kby,sxa,kge,kci,ckc,gij,ksp,kbz,trm,bva,ttk,frg,bdt,pyk,nuk,atx,bdv,kca,psd,kku,urt,kcb,sjm,akn,cbv,pse,kcc",
+    "--rebuild",
+    "T-4647",
+    "--jobs",
+    "{cores}",
+    "--port",
+    "6393"
+   ],
+   "cores": 4,
+   "min": 2,
+   "writes": [
+    "packs",
+    "registry"
+   ],
+   "locks": "own",
+   "backup": false,
+   "when": "any",
+   "after": [
+    "t4647-uz-plan"
+   ],
+   "est_min": 180,
+   "note": "Tashkent 4.58M -> 4.76M people, Sergeli back to its figure; pse has a pop_vs_plan relax (1.50x); exit 3 names the restore.py undo"
+  },
+  {
+   "id": "t4656-iq-plan",
+   "task": "T-4656",
+   "what": "the IRQ rows' plan edit for their census hook (module admin_totals, archetype C), right before their rebuild",
+   "kind": "rebuild",
+   "cmd": [
+    "{py}",
+    "-I",
+    "trainworld/notes/T-4364/kit/plan_edit.py",
+    "trainworld/notes/T-4656/plan_edit_IRQ.json",
+    "--go"
+   ],
+   "cores": 1,
+   "writes": [
+    "plan"
+   ],
+   "when": "any",
+   "after": [
+    "t4659-ist",
+    "t4659-cn",
+    "t4659-es"
+   ],
+   "est_min": 2,
+   "note": "sets the rows planned; the rebuild job after it takes them"
+  },
+  {
+   "id": "t4656-iq",
+   "task": "T-4656",
+   "what": "Iraq's 38 rows built again on the 2024 census by qadha (admin_totals IQ), then the join and a freeze",
+   "kind": "rebuild",
+   "cmd": [
+    "{py}",
+    "-I",
+    "trainworld/pipeline/world_run.py",
+    "run",
+    "--rows",
+    "bag,mou,bas,erb,alh,aln,kir,kal,duo,alw,akx,akl,aly,bcj,aqr,ard,zak,asm,tlf,aas,aki,ahs,afl,azu,aht,aqn,sqa,arf,ahi,tke,cmm,asi,toz,amh,akm,hlb,aam,ahd",
+    "--rebuild",
+    "T-4656",
+    "--jobs",
+    "{cores}",
+    "--port",
+    "6393"
+   ],
+   "cores": 4,
+   "min": 2,
+   "writes": [
+    "packs",
+    "registry"
+   ],
+   "locks": "own",
+   "backup": false,
+   "when": "any",
+   "after": [
+    "t4656-iq-plan"
+   ],
+   "est_min": 200,
+   "note": "bag 9.21M -> 10.90M people; ahs, cmm, zak, duo have pop_vs_plan relaxes; exit 3 names the restore.py undo"
+  },
+  {
+   "id": "t4656-kw-plan",
+   "task": "T-4656",
+   "what": "the KWT rows' plan edit for their census hook (module admin_totals, archetype C), right before their rebuild",
+   "kind": "rebuild",
+   "cmd": [
+    "{py}",
+    "-I",
+    "trainworld/notes/T-4364/kit/plan_edit.py",
+    "trainworld/notes/T-4656/plan_edit_KWT.json",
+    "--go"
+   ],
+   "cores": 1,
+   "writes": [
+    "plan"
+   ],
+   "when": "any",
+   "after": [
+    "t4659-ist",
+    "t4659-cn",
+    "t4659-es"
+   ],
+   "est_min": 2,
+   "note": "sets the rows planned; the rebuild job after it takes them"
+  },
+  {
+   "id": "t4656-kw",
+   "task": "T-4656",
+   "what": "Kuwait City and Bar Elahmadi built again on the 2021 census by area (admin_totals KW), then the join and a freeze",
+   "kind": "rebuild",
+   "cmd": [
+    "{py}",
+    "-I",
+    "trainworld/pipeline/world_run.py",
+    "run",
+    "--rows",
+    "kuw,brm",
+    "--rebuild",
+    "T-4656",
+    "--jobs",
+    "{cores}",
+    "--port",
+    "6393"
+   ],
+   "cores": 4,
+   "min": 2,
+   "writes": [
+    "packs",
+    "registry"
+   ],
+   "locks": "own",
+   "backup": false,
+   "when": "any",
+   "after": [
+    "t4656-kw-plan"
+   ],
+   "est_min": 60,
+   "note": "kuw 4.17M -> 4.46M people (Jleeb al-Shuyukh 96k -> 271k); brm 0.75x its plan people, inside the gate"
+  },
+  {
+   "id": "t4656-qa-plan",
+   "task": "T-4656",
+   "what": "the QAT rows' plan edit for their census hook (module admin_totals, archetype C), right before their rebuild",
+   "kind": "rebuild",
+   "cmd": [
+    "{py}",
+    "-I",
+    "trainworld/notes/T-4364/kit/plan_edit.py",
+    "trainworld/notes/T-4656/plan_edit_QAT.json",
+    "--go"
+   ],
+   "cores": 1,
+   "writes": [
+    "plan"
+   ],
+   "when": "any",
+   "after": [
+    "t4659-ist",
+    "t4659-cn",
+    "t4659-es"
+   ],
+   "est_min": 2,
+   "note": "sets the rows planned; the rebuild job after it takes them"
+  },
+  {
+   "id": "t4656-qa",
+   "task": "T-4656",
+   "what": "Doha and the rest of Qatar built again on the 2020 census by zone (admin_totals QA), then the join and a freeze",
+   "kind": "rebuild",
+   "cmd": [
+    "{py}",
+    "-I",
+    "trainworld/pipeline/world_run.py",
+    "run",
+    "--rows",
+    "doh,xah",
+    "--rebuild",
+    "T-4656",
+    "--jobs",
+    "{cores}",
+    "--port",
+    "6393"
+   ],
+   "cores": 4,
+   "min": 2,
+   "writes": [
+    "packs",
+    "registry"
+   ],
+   "locks": "own",
+   "backup": false,
+   "when": "any",
+   "after": [
+    "t4656-qa-plan"
+   ],
+   "est_min": 50,
+   "note": "doh 2.34M -> 2.64M people (zone 91 45k -> 134k); xah 0.50x, with a pop_vs_plan relax"
+  },
+  {
+   "id": "t4656-ma-plan",
+   "task": "T-4656",
+   "what": "the MAR rows' plan edit for their census hook (module admin_totals, archetype C), right before their rebuild",
+   "kind": "rebuild",
+   "cmd": [
+    "{py}",
+    "-I",
+    "trainworld/notes/T-4364/kit/plan_edit.py",
+    "trainworld/notes/T-4656/plan_edit_MAR.json",
+    "--go"
+   ],
+   "cores": 1,
+   "writes": [
+    "plan"
+   ],
+   "when": "any",
+   "after": [
+    "t4659-ist",
+    "t4659-cn",
+    "t4659-es"
+   ],
+   "est_min": 2,
+   "note": "sets the rows planned; the rebuild job after it takes them"
+  },
+  {
+   "id": "t4656-ma",
+   "task": "T-4656",
+   "what": "Casablanca built again on the 2024 census by arrondissement (admin_totals MA), then the join and a freeze",
+   "kind": "rebuild",
+   "cmd": [
+    "{py}",
+    "-I",
+    "trainworld/pipeline/world_run.py",
+    "run",
+    "--rows",
+    "cas",
+    "--rebuild",
+    "T-4656",
+    "--jobs",
+    "{cores}",
+    "--port",
+    "6393"
+   ],
+   "cores": 4,
+   "min": 2,
+   "writes": [
+    "packs",
+    "registry"
+   ],
+   "locks": "own",
+   "backup": false,
+   "when": "any",
+   "after": [
+    "t4656-ma-plan"
+   ],
+   "est_min": 60,
+   "note": "cas 4.70M -> 4.69M people, Al Fida 44k -> 126k, Hay Hassani 291k -> 538k; the only MAR row the units touch"
+  }
+ ]
+}

@@ -1411,6 +1411,20 @@ fn full_price(w: &TrackWorld, edges: &[u32], stations: &[u32], beyond: &[(u32, u
         + beyond.iter().map(|&(e, from, m)| stretch_price(&w.net, e, from, m)).sum::<f64>()
 }
 
+/// T-3060: how the changed edges look once the plan is in, for the preview: per edge its id, track type
+/// (`TrackKind` number), track count and lowest and highest level.
+fn looks_after(net: &Network, changed: &[u32]) -> Vec<f64> {
+    let mut out = vec![];
+    for &e in changed.iter().filter(|&&e| net.edge_ok(e)) {
+        let i = e as usize;
+        let (lo, hi) = net.edge_vert(e).iter().map(|v| v[1]).fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), z| (a.min(z), b.max(z)));
+        if lo <= hi {
+            out.extend([e as f64, net.edge_kind[i] as u8 as f64, net.edge_tracks[i] as f64, (lo / LEVEL_H).round(), (hi / LEVEL_H).round()]);
+        }
+    }
+    out
+}
+
 /// T-3241: what the first `m` metres of constructed edge `e` from node `from` cost built new as they stand,
 /// US$M: its track over that stretch (as `track_cost_t` prices the whole edge) and the road crossings on it.
 fn stretch_price(net: &Network, e: u32, from: u32, m: f64) -> f64 {
@@ -1487,11 +1501,12 @@ impl TrackApi {
     /// those after the cuts: a part's own piece, and what is left either side, have new ids.
     pub fn rebuild_parts_quote(&mut self, edges: &[u32], parts: &[u32], stations: &[u32], level: i32, kind: i32, tracks: i32) -> Vec<f64> {
         let (plan, changed, priced, charged) = self.rebuild_plan(edges, parts, stations, level, kind, tracks);
-        let price = if plan.take.is_empty() {
-            0.0
+        let (price, looks) = if plan.take.is_empty() {
+            (0.0, vec![])
         } else {
-            self.w.trial_light(Op::Batch(plan.take.clone()), |w| full_price(w, &priced, &charged, &plan.beyond)).map_or(0.0, |r| r.1)
+            self.w.trial_light(Op::Batch(plan.take.clone()), |w| (full_price(w, &priced, &charged, &plan.beyond), looks_after(&w.net, &changed))).map_or((0.0, vec![]), |r| r.1)
         };
+        self.rebuild_looks = looks;
         self.release(&plan.fresh.0, &plan.fresh.1);
         self.money_short = None;
         self.issues = plan.issues;
@@ -1502,6 +1517,12 @@ impl TrackApi {
             out.extend([e as f64, from as f64, m]);
         }
         out
+    }
+
+    /// T-3060: how the edges the last `rebuild_quote` changes would look after it, five numbers each: id, track
+    /// type, track count, lowest and highest level.
+    pub fn rebuild_quote_looks(&self) -> Vec<f64> {
+        self.rebuild_looks.clone()
     }
 
     /// Rebuild constructed track in place (T-3059): `rebuild_quote`'s pieces changed in one final edit

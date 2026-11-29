@@ -4,8 +4,8 @@
 // with `onNetworkSnapshot` (the demand pool, T-026).
 
 import { t, tDate, type MessageKey } from "../i18n";
-import { attachClockTrace, editTrace, trace, tracing } from "../game/freezeTrace";
-import { effect, signal } from "@preact/signals";
+import { attachClockTrace, editTrace, noteSnapshotWhy, trace, tracing } from "../game/freezeTrace";
+import { batch, effect, signal } from "@preact/signals";
 import type { DiagramGraph } from "../diagram/graph";
 import { clock } from "../game/clock";
 import { activeCity, HOME_CITY, setWorldFrame, viewedZone } from "../game/cities";
@@ -156,6 +156,8 @@ export interface EditAnswer {
   skipped?: number;
   /** T-4608: after an edit of picked parts, the pieces they came to */
   picked?: number[];
+  /** T-1447: a pasteClip's `TrackApi.last_paste` */
+  pasted?: number[];
   /** T-1407: answered before the edit's state, which `world` does not hold yet */
   early?: boolean;
   /** T-2404: an early answer whose state waits for the pointer's rest: the blueprint edges it made
@@ -183,6 +185,14 @@ let stationsAheadSink: StationsAheadSink | null = null;
 export function onStationsAhead(f: StationsAheadSink) {
   stationsAheadSink = f;
 }
+let stateOut = false;
+const stateOutListeners: (() => void)[] = [];
+/** T-4583: call `f` once the clock worker has posted its first whole state (the map is on its way), at once if it has */
+export function onFirstState(f: () => void) {
+  if (stateOut) f(); else stateOutListeners.push(f);
+}
+/** T-4583: a game loaded into a page already running (a new game came first) has its own first state to wait for */
+export function awaitFirstState() { stateOut = false; }
 const roadsListeners: (() => void)[] = [];
 /** T-1929: call `f` whenever road tiles land in the track model (a ghost priced before them is out of date). */
 export function onRoadsLanded(f: () => void) {
@@ -571,7 +581,7 @@ function pairsKept(flat: number[], k: "links" | "apart", keep: boolean): [string
 let keepsLast: ClockState["keeps"];
 function keepsKept(k: ClockState["keeps"], keep: boolean): ClockState["keeps"] {
   if (!k?.length) return undefined;
-  if (keepsLast && keepsLast.length === k.length && k.every((x, i) => x.id === keepsLast![i].id && x.x === keepsLast![i].x && x.y === keepsLast![i].y && x.name === keepsLast![i].name)) return keepsLast;
+  if (keepsLast && keepsLast.length === k.length && k.every((x, i) => x.id === keepsLast![i].id && x.x === keepsLast![i].x && x.y === keepsLast![i].y && x.name === keepsLast![i].name && x.links.length === keepsLast![i].links.length && x.links.every((v, j) => v === keepsLast![i].links[j]))) return keepsLast;
   if (keep) keepsLast = k;
   return k;
 }
@@ -789,6 +799,19 @@ let current: ClockClient | null = null;
 export function exportGame() {
   current?.post({ kind: "export" });
 }
+/** T-1447: the picked track and stations copied into game `origin` as blueprint waiting for its next load, named after
+ * `from`; `left`: picked pieces and stations the copy left out. Not ok with no game, nothing copyable or no storage. */
+const copies = new Map<number, (a: { ok: boolean; left: number }) => void>();
+let copySeq = 0;
+export function copyTo(origin: string, from: string, edges: number[], stations: number[]): Promise<{ ok: boolean; left: number }> {
+  if (!current) return Promise.resolve({ ok: false, left: 0 });
+  const seq = ++copySeq;
+  return new Promise((done) => {
+    const late = setTimeout(() => copies.get(seq)?.({ ok: false, left: 0 }), 60_000);
+    copies.set(seq, (a) => { clearTimeout(late); copies.delete(seq); done(a); });
+    current!.post({ kind: "copyTo", seq, origin, from, edges, stations });
+  });
+}
 /** T-3115: the game in hand's save bytes, for a Community share; null with no game. */
 let shareExport: ((bytes: Uint8Array | null) => void) | null = null;
 export function exportForShare(): Promise<Uint8Array | null> {
@@ -964,6 +987,12 @@ function saveOrGo(go: () => void) {
   const once = () => { if (!gone) { gone = true; go(); } };
   current.leave(undefined, once, undefined, once);
   setTimeout(once, SAVE_WAIT_MS);
+}
+/** T-4408: the page gave up waiting for a `saveThen` and plays on: the clock worker holds its slot again, after that
+ * leave has let it go. */
+export function stayInSlot() {
+  current?.abandonLeave();
+  current?.post({ kind: "stay" });
 }
 /** T-4408: `go` runs once the game in hand is saved through `leave()`; `failed` runs instead if it could not be (the
  * notice is up). With no game running yet, `go` runs at once. */
@@ -1323,8 +1352,9 @@ export class ClockClient {
     let lastIncome: { per: number[][]; rides: number[][]; lines: IncomePost[] } | null = null;
     // T-2848: bumped after a rebuild, which cleared the worker's figures for a network that gets no new solve
     const resend = signal(0);
-    // T-2773: a line whose riders are being worked out again is paid what it last earned settled, not a
-    // half-done answer's (a local solve reads a long line far low): its entries stand in for the new ones
+    // T-2773: a line already running whose riders are being worked out again ("change") is paid what it last earned
+    // settled, not a half-done answer's (a local solve reads a long line far low): its entries stand in for the new ones.
+    // T-4615: a new line ("build") has nothing settled to stand in, so it is paid on the figures its riders and load show
     const settledIncome = new Map<string, { perHour: number[]; rides: number[] }[]>();
     /** T-4284: each line's entry, kept while the money it was made from is the same objects (an edit's lines make new ones) */
     let incomeEntries = new Map<string, { refs: (LineMoney | undefined)[]; was: unknown; entry: IncomePost }>();
@@ -1339,7 +1369,7 @@ export class ClockClient {
       for (const id of [...settledIncome.keys()]) if (!live.has(id)) settledIncome.delete(id);
       const next: typeof incomeEntries = new Map(), lines: IncomePost[] = [];
       for (const id of ids) {
-        const was = settledIncome.get(id), held = pend.has(id) && !!was;
+        const was = settledIncome.get(id), held = pend.get(id) === "change" && !!was;
         const e = incomeEntries.get(id);
         let same = !!e && e.was === (held ? was : null);
         for (let d = 0; same && d < inc.length; d++) if (e!.refs[d] !== inc[d].lines.get(id)) same = false;
@@ -1520,6 +1550,15 @@ export class ClockClient {
   /** T-1196: what to do once the worker has saved and let go of the game in hand */
   private onLeft: (() => void) | null = null;
   private onLeftFailed: (() => void) | null = null;
+  /** T-4408: "left" answers of leaves the page gave up on (`abandonLeave`), still to come and ignored */
+  private leftIgnored = 0;
+  /** T-4408: the leave on its way is given up on: its "left" is ignored when it comes, and a leave asked after this one
+   * is posted (behind it in the worker's queue) instead of waiting on its answer */
+  abandonLeave() {
+    if (!this.onLeft) return;
+    this.onLeft = this.onLeftFailed = null;
+    this.leftIgnored++;
+  }
   leave(pending: PendingLoad | undefined, then: () => void, instead?: ToClock, failed?: () => void) {
     if (this.onLeft) {
       // a leave is on its way: this one's end follows it (a slot switch's own then may already navigate)
@@ -1763,6 +1802,10 @@ export class ClockClient {
     const order = ++this.arrived;
     this.orders.set(msg, order);
     if (msg.kind === "state") this.orders.set(msg.state, order);
+    if (msg.kind === "state" && !msg.state.rows && !stateOut) {
+      stateOut = true;
+      for (const f of stateOutListeners.splice(0)) f();
+    }
     if (msg.kind === "edited") trace("clock-answer", { seq: msg.seq, ok: msg.ok, ms: msg.ms });
     if (msg.kind === "error") trace("clock-error", msg.message);
     if (this.deferred) { this.deferred.push(msg); return; }
@@ -1823,26 +1866,30 @@ export class ClockClient {
     const moved = a !== anchor();
     if (moved) setAnchor(a);
     if (msg.state.net) msg.state.net.anchor = a;
-    setMoneyState(msg.state.money!);
-    this.worldBefore = world.value;
-    worldIsRows.value = !!msg.state.rows;
-    if (msg.state.rightHand !== undefined) rightHand.value = msg.state.rightHand;
-    const order = this.orderOf(msg);
-    if (import.meta.env.DEV) timed("dev.checkPatched", () => this.checkPatched(msg.state, order));
-    // T-4150 stage 2: the world says which of its records may differ from the last, for the readers' diffs
-    const ids = this.since, next = timed("take.toWorld", () => toWorld(msg.state, true, ids));
-    this.since = { edges: new Set(), nodes: new Set() };
-    if (ids && edgeLinesMoved) for (const p of edgeLinesMoved) ids.edges.add(p);
-    noteStep(this.worldBefore, next, ids && { edges: edgeLinesMoved ? ids.edges : null, nodes: ids.nodes });
-    world.value = next;
-    this.taken = msg.state;
-    this.patched = null;
-    setClickWorld(null);
-    // (a patch that arrived after this state, when it is taken late: laid on it again)
-    this.patchLog = this.patchLog.filter((x) => x.order > order);
-    for (const x of this.patchLog) if (x.p) this.layPatch(x.p);
-    // T-4145: the panels and money of every edit whose word came before this state are in it
-    pendingTaken(this.orderOf(msg), { rows: true, money: true });
+    // T-4284 stage 5: the state's money, world and pending panels set together, so an effect reading more than one of them
+    // runs once, on the state as a whole, never on the new money with the last world
+    batch(() => {
+      setMoneyState(msg.state.money!);
+      this.worldBefore = world.value;
+      worldIsRows.value = !!msg.state.rows;
+      if (msg.state.rightHand !== undefined) rightHand.value = msg.state.rightHand;
+      const order = this.orderOf(msg);
+      if (import.meta.env.DEV) timed("dev.checkPatched", () => this.checkPatched(msg.state, order));
+      // T-4150 stage 2: the world says which of its records may differ from the last, for the readers' diffs
+      const ids = this.since, next = timed("take.toWorld", () => toWorld(msg.state, true, ids));
+      this.since = { edges: new Set(), nodes: new Set() };
+      if (ids && edgeLinesMoved) for (const p of edgeLinesMoved) ids.edges.add(p);
+      noteStep(this.worldBefore, next, ids && { edges: edgeLinesMoved ? ids.edges : null, nodes: ids.nodes });
+      world.value = next;
+      this.taken = msg.state;
+      this.patched = null;
+      setClickWorld(null);
+      // (a patch that arrived after this state, when it is taken late: laid on it again)
+      this.patchLog = this.patchLog.filter((x) => x.order > order);
+      for (const x of this.patchLog) if (x.p) this.layPatch(x.p);
+      // T-4145: the panels and money of every edit whose word came before this state are in it
+      pendingTaken(order, { rows: true, money: true });
+    });
     if (world.value && !msg.state.rows) noteLoad("network in the page", { stations: world.value.save.stations.length, lines: world.value.save.lines.length });
     const es = this.earlyShares;
     this.earlyShares = null;
@@ -2044,6 +2091,7 @@ export class ClockClient {
         toStartMenu();
         break;
       case "left": {
+        if (this.leftIgnored > 0) { this.leftIgnored--; break; }
         const then = this.onLeft, failed = this.onLeftFailed;
         this.onLeft = null;
         if (msg.error) { say(workerText(msg.error), true); failed?.(); }
@@ -2052,6 +2100,9 @@ export class ClockClient {
       }
       case "unsaved":
         askBeforeLeaving(msg.on);
+        break;
+      case "copied":
+        copies.get(msg.seq)?.({ ok: msg.ok, left: msg.left });
         break;
       case "exported": {
         if (msg.share) { shareExport?.(msg.bytes ?? null); break; }
@@ -2136,7 +2187,7 @@ export class ClockClient {
         // (an early answer's world comes with its state, T-1407)
         if (msg.ok && msg.charge > 0 && msg.early) this.earlyShares = { seq: msg.seq, line: msg.line, paid: msg.paid };
         else if (msg.ok && msg.charge > 0 && world.value) this.post({ kind: "chargeShares", seq: msg.seq, ...chargeShares(this.worldBefore, world.value, msg.line, msg.paid) });
-        f?.({ ok: msg.ok, issues: msg.issues, charge: msg.charge, line: msg.line, node: msg.node, skipped: msg.skipped, picked: msg.picked, early: msg.early, held: msg.held });
+        f?.({ ok: msg.ok, issues: msg.issues, charge: msg.charge, line: msg.line, node: msg.node, skipped: msg.skipped, picked: msg.picked, early: msg.early, held: msg.held, pasted: msg.pasted });
         break;
       }
       case "preview": {
@@ -2165,6 +2216,7 @@ export class ClockClient {
       }
       case "snapshot":
         networkSnapshot.value = msg.snapshot;
+        noteSnapshotWhy(msg.why);
         for (const f of snapshotListeners) f(msg.snapshot);
         break;
     }
@@ -2298,7 +2350,7 @@ export class ClockClient {
    * the map, answered once the tools' map holds it (its patch), before `world` does. `game`: the `gameStamp` it was made under,
    * for an edit sent later than made (T-3734); else the one now (T-4214: every edit is refused in a game it was not made in). */
   edit(op: EditOp, early: boolean | "rows" | "click" = false, game?: number): Promise<EditAnswer> {
-    const seq = ++this.seq, stamp = { game: game ?? gameStamp.peek() };
+    const seq = ++this.seq, stamp = { game: game ?? gameStamp.peek(), sent: performance.timeOrigin + performance.now() };
     // T-4145: an undo names the newest edit still out, so it takes back nothing when that one is refused
     if ((op.op === "undo" || op.op === "redo") && op.after === undefined && this.pending.size) op = { ...op, after: Math.max(...this.pending.keys()) };
     pendingSent(seq, op, this.pending.size === 0, early === "rows");

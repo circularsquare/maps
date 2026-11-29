@@ -785,6 +785,17 @@ pub fn town_m(net: &Network, pts: &[[f64; 2]], kinds: &[u8]) -> f64 {
     Pace::along(net, pts, &poly.road, kinds, len).town_m(len)
 }
 
+/// T-4585: the pace a route's service reads the streets through: its timing, `town_m` and the BRT lanes all sample the
+/// streets along its road metres this way, so the same pace with other street speeds installed gives the same service.
+pub fn route_pace(net: &Network, pts: &[[f64; 2]], kinds: &[u8]) -> Pace {
+    if pts.len() < 2 {
+        return Pace::default();
+    }
+    let poly = Poly::new(net, pts, kinds);
+    let len = poly.road_len();
+    Pace::along(net, pts, &poly.road, kinds, len)
+}
+
 /// What a route's road is like along it: per `step` road metres the car's local street speed there,
 /// km/h, and whether it is a trunk road. Empty: open country and no trunk all the way.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -956,12 +967,6 @@ impl Pace {
         let (a1, a2, b2, b1) = (a + local, a + local + main, b - local - main, b - local);
         self.seconds(a, a1, street_bus_kmh_at) + self.seconds(a1, a2, main_bus_kmh_at) + self.seconds(a2, b2, |_, _, lane| bus_kmh_at(CAR_OPEN_KMH, lane)) + self.seconds(b2, b1, main_bus_kmh_at) + self.seconds(b1, b, street_bus_kmh_at) + BUS_STOP_S + if self.busway_at(b - 1e-6) { BUSWAY_STOP_EXTRA_S } else { 0.0 }
     }
-}
-
-/// A plain bus's moving speed on local streets where the car's run at `car` (`street_bus_kmh_at` at the plain floor).
-#[cfg_attr(not(test), allow(dead_code))]
-fn street_bus_kmh(car: f64, trunk: bool) -> f64 {
-    street_bus_kmh_at(car, trunk, BUS_LANE_KMH)
 }
 
 /// T-4257: what the drawing tool weighs roads by before any street grid is known: a plain bus's moving speed, km/h,

@@ -431,6 +431,11 @@ impl TrackApi {
     /// T-1678: the run stops short of a piece with a curve too tight for the pair beside it on
     /// that side, a side that needs no such stop first; the selected piece having one refuses.
     pub(super) fn double_up_op(&mut self, edge: u32) -> Result<(Op, Vec<u32>, Vec<u32>), Issue> {
+        self.double_up_try(edge, |a, op| a.w.trial(op.clone()).map(|_| ())).map(|(op, nn, ne, _)| (op, nn, ne))
+    }
+
+    /// `double_up_op`'s edits in the order it tries them, the first that `fits` takes, and the run's pieces it covers.
+    fn double_up_try(&mut self, edge: u32, mut fits: impl FnMut(&mut Self, &Op) -> Result<(), Vec<Issue>>) -> Result<(Op, Vec<u32>, Vec<u32>, Vec<u32>), Issue> {
         let (full_run, full_nodes) = self.double_run(edge)?;
         let at = full_run.iter().position(|r| r.0 == edge).unwrap_or(0);
         let mut first_err = None;
@@ -454,8 +459,8 @@ impl TrackApi {
                     (run, nodes) = (&full_run[lo..hi], &full_nodes[lo..=hi]);
                     (op, nn, ne) = self.double_side(run, nodes, side, &mut vec![])?;
                 }
-                match self.w.trial(op.clone()) {
-                    Ok(_) => return Ok((op, nn, ne)),
+                match fits(self, &op) {
+                    Ok(()) => return Ok((op, nn, ne, run.iter().map(|r| r.0).collect())),
                     Err(e) => {
                         self.release(&nn, &ne);
                         first_err.get_or_insert(e);

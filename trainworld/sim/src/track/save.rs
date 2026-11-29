@@ -8,6 +8,7 @@ use super::geom::Pi;
 use super::net::{app_entry, path_dir, path_edge, EdgeData, GroupLook, Join, TrackRec, Tracks, LineData, OuterGroup, Network, PathEntry, MAX_PARTS, NodeData, PlatformAt, StationData, Weekend, ALIGHT_ONLY, BOARD_ONLY, DAY_UNKNOWN};
 use super::params::*;
 use super::twin::Twin;
+use super::moves::{self, Move, MoveKind};
 use super::bus::keep::{KeepLink, KeptStop};
 
 /// TWT4 (T-104) is the oldest format read (TWT2 and TWT3 stopped loading, T-1146). A line carries
@@ -116,6 +117,11 @@ use super::bus::keep::{KeepLink, KeptStop};
 /// offset's f32 bits; without it none are held. The saved phases already include the offsets. A slot of at least
 /// `SLOTS` is a weekend one (`Network::line_offset_rest`, slot minus `SLOTS`) and has one more value, its held
 /// phase's f32 bits (`line_hold_rest`), which `LWP1` does not carry.
+/// A trailing `LMV1` block (T-4550, level 44, after `LOF1`) gives the trains the player moved off their pattern
+/// (`Network::line_moves`, waiting ones included) and the lines with auto-space on (`line_autospace`): count, then per
+/// move its line index, run, 0 (the player's) or 1 (moved with another train), kind of day (`WEEKDAYS`, `WEEKEND`), its
+/// key's f64 bits and its seconds' f32 bits (`moves::Move`); then count and the line indexes with auto-space on. Without
+/// it no train is moved. A move no build writes (`moves::saveable`) or a line past the save's refuses the save as damaged.
 /// A trailing `LBO1` block (T-4013, level 38) gives the lines with boarding-only or getting-off-only stops
 /// (`LineData::only`): count, then per line its index, its count and per stop its place in the line's stops and
 /// its kind (1 boarding only, 2 getting off only); without it every stop lets riders on and off.
@@ -170,13 +176,13 @@ pub fn is_old_model(bytes: &[u8]) -> bool {
 
 /// T-1826: the trailing blocks this build reads, in the order they are written. A block it does not
 /// know stops the decoder, which then reports the bytes left over (`decode_read`).
-pub const BLOCKS: [&[u8; 4]; 47] = [b"LUI1", b"LNK1", b"LAU1", b"LHS1", b"LBS1", b"LBS2", b"LRT1", b"LGR1", b"LGL1", b"LOR1", b"LPH1", b"LSP1", b"LFR1", b"LFR2", b"LFR3", b"BLD1", b"LBD1", b"LBP1", b"LHO1", b"LMN1", b"LBH1", b"LOW1", b"LSL1", b"LPC1", b"LTW1", b"LPS1", b"LWE1", b"LOS1", b"LPD1", b"LHR1", b"LFZ1", b"LSN1", b"LFD1", b"LGN1", b"LRA1", b"LWP1", b"LFB1", b"LBR1", b"LBT1", b"LBQ1", b"LBO1", b"LBE1", b"LBK1", b"LAP1", b"LAF1", b"LOF1", b"LBN1"];
+pub const BLOCKS: [&[u8; 4]; 48] = [b"LUI1", b"LNK1", b"LAU1", b"LHS1", b"LBS1", b"LBS2", b"LRT1", b"LGR1", b"LGL1", b"LOR1", b"LPH1", b"LSP1", b"LFR1", b"LFR2", b"LFR3", b"BLD1", b"LBD1", b"LBP1", b"LHO1", b"LMN1", b"LBH1", b"LOW1", b"LSL1", b"LPC1", b"LTW1", b"LPS1", b"LWE1", b"LOS1", b"LPD1", b"LHR1", b"LFZ1", b"LSN1", b"LFD1", b"LGN1", b"LRA1", b"LWP1", b"LFB1", b"LBR1", b"LBT1", b"LBQ1", b"LBO1", b"LBE1", b"LBK1", b"LAP1", b"LAF1", b"LOF1", b"LBN1", b"LMV1"];
 /// T-1826: the save level this build writes into the game header (`level`) and reads up to. Raised
 /// with every new block, every new field inside a header field (a new top-level header field is seen
 /// as unknown on its own) and every new meaning of existing bytes, so an older build knows a newer
 /// save even when it has nothing left over, and refuses to open it (T-4014). Saves from before it have none, read
 /// as 0. The app keeps a copy (`SAVE_LEVEL`, app/src/workers/saveFile.ts; `the_app_knows_this_level`).
-pub const LEVEL: u32 = 44;
+pub const LEVEL: u32 = 45;
 /// T-3759: the last level from before stations could be unbound from their complex's name; a typed
 /// station there showed its own name, so loading one makes such a station unbound (the app's pass).
 pub const OLD_BOUND_NAMES: u32 = 26;
@@ -245,6 +251,13 @@ impl R<'_> {
             }
         }
     }
+    /// T-4550: a count or index, refused when it does not fit (a cast would wrap on wasm32, landing on another item)
+    fn ux(&mut self) -> Result<usize, String> {
+        usize::try_from(self.u()?).map_err(|_| "a number too big".to_string())
+    }
+    fn u32(&mut self) -> Result<u32, String> {
+        u32::try_from(self.u()?).map_err(|_| "a number too big".to_string())
+    }
     fn i(&mut self) -> Result<i64, String> {
         let u = self.u()?;
         Ok((u >> 1) as i64 ^ -((u & 1) as i64))
@@ -253,8 +266,8 @@ impl R<'_> {
         Ok(self.i()? as f64 * QUANT)
     }
     fn s(&mut self) -> Result<String, String> {
-        let n = self.u()? as usize;
-        let b = self.0.get(self.1..self.1 + n).ok_or("truncated")?;
+        let n = self.ux()?;
+        let b = self.0.get(self.1..self.1.checked_add(n).ok_or("truncated")?).ok_or("truncated")?;
         self.1 += n;
         String::from_utf8(b.to_vec()).map_err(|e| e.to_string())
     }
@@ -1039,7 +1052,7 @@ fn encode_as(net: &Network, old: bool) -> Vec<u8> {
             if let Some(p) = p { w.u(p.to_bits() as u64); }
         }
     }
-    // T-3949: last, after LOF1, whenever the bundles are known, even with none: count, then per bundle its pieces' count
+    // T-3949: after LOF1, whenever the bundles are known, even with none: count, then per bundle its pieces' count
     // and per piece its edge index and slot
     if net.bundles_known {
         let mut order: Vec<u32> = vec![];
@@ -1059,6 +1072,28 @@ fn encode_as(net: &Network, old: bool) -> Vec<u8> {
                 w.u(i as u64);
                 w.u(slot as u64);
             }
+        }
+    }
+    // T-4550: last, after LOF1 and LBN1, only where the player moved a train or turned auto-space on
+    let mut moved: Vec<(usize, Move)> = vec![];
+    for (i, &l) in lines.iter().enumerate() {
+        moved.extend(net.stored_moves(l as usize).iter().filter(|m| moves::saveable(m)).map(|&m| (i, m)));
+    }
+    let spaced: Vec<usize> = lines.iter().enumerate().filter(|&(_, &l)| net.autospace(l as usize)).map(|(i, _)| i).collect();
+    if !moved.is_empty() || !spaced.is_empty() {
+        w.0.extend_from_slice(b"LMV1");
+        w.u(moved.len() as u64);
+        for (i, m) in moved {
+            w.u(i as u64);
+            w.u(m.run as u64);
+            w.u((m.kind == MoveKind::With) as u64);
+            w.u(m.row as u64);
+            w.u(m.at.to_bits());
+            w.u(m.secs.to_bits() as u64);
+        }
+        w.u(spaced.len() as u64);
+        for i in spaced {
+            w.u(i as u64);
         }
     }
     w.0
@@ -1391,14 +1426,14 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
     let picks = body >= 3;
     // T-3949: until `LBN1` says otherwise, a save from before bundles
     net.bundles_known = false;
-    let n_lines = r.u()? as usize;
+    let n_lines = r.ux()?;
     let (mut dead_node, mut dead_edge) = (None, None);
     for _ in 0..n_lines {
         let id = net.alloc_line();
         let name = r.s()?;
-        let colour = r.u()? as u32;
+        let colour = r.u32()?;
         let tph = [r.tenth()?, r.tenth()?, r.tenth()?];
-        let trains = if r.u()? != 0 { Some([r.u()? as u32, r.u()? as u32, r.u()? as u32]) } else { None };
+        let trains = if r.u()? != 0 { Some([r.u32()?, r.u32()?, r.u32()?]) } else { None };
         let (dwell_s, turnaround_s) = (r.tenth()?, r.tenth()?);
         let cars = r.u()? as u8;
         // T-2820: a broken line keeps what was deleted under it, written as an id past the dense
@@ -1454,14 +1489,14 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
     net.next_line_number = n_lines as u32 + 1;
     if r.0.get(r.1..r.1 + 4) == Some(b"LUI1") {
         r.1 += 4;
-        net.next_line_number = (r.u()? as u32).max(1);
-        if r.u()? as usize != n_lines { return Err("bad line UI extension".into()); }
+        net.next_line_number = (r.u32()?).max(1);
+        if r.ux()? != n_lines { return Err("bad line UI extension".into()); }
         for i in 0..n_lines { net.line_symbol[i] = r.s()?; }
     }
     if r.0.get(r.1..r.1 + 4) == Some(b"LNK1") {
         r.1 += 4;
         for _ in 0..r.u()? {
-            let (a, b) = (r.u()? as u32, r.u()? as u32);
+            let (a, b) = (r.u32()?, r.u32()?);
             // a pair naming no station is dropped rather than refusing the whole save
             net.link(a, b);
         }
@@ -1469,15 +1504,15 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
     if r.0.get(r.1..r.1 + 4) == Some(b"LAU1") {
         r.1 += 4;
         for _ in 0..r.u()? {
-            let i = r.u()? as usize;
-            let auto = [r.u()? as u32, r.u()? as u32, r.u()? as u32];
+            let i = r.ux()?;
+            let auto = [r.u32()?, r.u32()?, r.u32()?];
             if i < n_lines && net.line_trains[i].is_some() { net.line_auto[i] = Some(auto); }
         }
     }
     if r.0.get(r.1..r.1 + 4) == Some(b"LHS1") {
         r.1 += 4;
         for _ in 0..r.u()? {
-            let i = r.u()? as usize;
+            let i = r.ux()?;
             if i < n_lines { net.line_fast[i] = true; }
         }
     }
@@ -1490,7 +1525,7 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
     if let Some(with_kinds) = bus_block {
         r.1 += 4;
         for _ in 0..r.u()? {
-            let i = r.u()? as usize;
+            let i = r.ux()?;
             let built = r.u()? != 0;
             let (mut px, mut py) = (0.0, 0.0);
             let (mut points, mut kinds) = (vec![], vec![]);
@@ -1506,12 +1541,12 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
     if r.0.get(r.1..r.1 + 4) == Some(b"LRT1") {
         r.1 += 4;
         for _ in 0..r.u()? {
-            let i = r.u()? as usize;
-            let rates = [r.u()? as u32, r.u()? as u32, r.u()? as u32].map(f32::from_bits);
+            let i = r.ux()?;
+            let rates = [r.u32()?, r.u32()?, r.u32()?].map(f32::from_bits);
             if i < n_lines && net.line_trains[i].is_some() { net.line_tph[i] = net.rows_in(rates, 0.0); }
         }
         for _ in 0..r.u()? {
-            let (l, row, rate, trip, trains) = (r.u()? as u32, r.u()? as usize, r.u()? as u32, r.u()?, r.u()? as u32);
+            let (l, row, rate, trip, trains) = (r.u32()?, r.ux()?, r.u32()?, r.u()?, r.u32()?);
             if (l as usize) < n_lines && row < ROWS { net.settle_kept.push((l, net.row_slot(l as usize, row), rate, trip, trains)); }
         }
         net.rates_settled = true;
@@ -1520,11 +1555,11 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
     if r.0.get(r.1..r.1 + 4) == Some(b"LGR1") {
         r.1 += 4;
         for _ in 0..r.u()? {
-            let (i, g) = (r.u()? as usize, r.u()? as u32);
+            let (i, g) = (r.ux()?, r.u32()?);
             if i < n_lines { net.line_group[i] = g; }
         }
         for _ in 0..r.u()? {
-            let (g, s) = (r.u()? as u32, r.s()?);
+            let (g, s) = (r.u32()?, r.s()?);
             for i in 0..n_lines {
                 if g != 0 && net.line_group[i] == g { net.line_group_name[i] = s.clone(); }
             }
@@ -1533,7 +1568,7 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
     if r.0.get(r.1..r.1 + 4) == Some(b"LGL1") {
         r.1 += 4;
         for _ in 0..r.u()? {
-            let (g, symbol, c) = (r.u()? as u32, r.s()?, r.u()?);
+            let (g, symbol, c) = (r.u32()?, r.s()?, r.u()?);
             let look = GroupLook { symbol, colour: c.checked_sub(1).map(|c| (c as u32) & 0xff_ffff) };
             for i in 0..n_lines {
                 if g != 0 && net.line_group[i] == g { net.line_group_look[i] = look.clone(); }
@@ -1546,7 +1581,7 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
             let len = if kind == 0 { n_lines } else { net.node_count() };
             let mut rank = vec![0u32; len];
             for k in 0..r.u()? {
-                let i = r.u()? as usize;
+                let i = r.ux()?;
                 if i < len && rank[i] == 0 { rank[i] = k as u32 + 1; }
             }
             if kind == 0 { net.line_rank = rank } else { net.node_rank = rank }
@@ -1556,8 +1591,8 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
         r.1 += 4;
         let mut phase = vec![[0.0f32; SLOTS]; n_lines];
         for _ in 0..r.u()? {
-            let i = r.u()? as usize;
-            let p = [r.u()? as u32, r.u()? as u32, r.u()? as u32].map(f32::from_bits);
+            let i = r.ux()?;
+            let p = [r.u32()?, r.u32()?, r.u32()?].map(f32::from_bits);
             if i < n_lines { phase[i] = net.rows_in(p, 0.0); }
         }
         net.line_phase = phase;
@@ -1567,8 +1602,8 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
         r.1 += 4;
         let mut split = vec![[0.5f32; SLOTS]; n_lines];
         for _ in 0..r.u()? {
-            let i = r.u()? as usize;
-            let p = [r.u()? as u32, r.u()? as u32, r.u()? as u32].map(f32::from_bits);
+            let i = r.ux()?;
+            let p = [r.u32()?, r.u32()?, r.u32()?].map(f32::from_bits);
             if i < n_lines { split[i] = net.rows_in(p, 0.5); }
         }
         net.line_split = split;
@@ -1578,7 +1613,7 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
         let from = fr.map(|f| f[3]);
         r.1 += 4;
         for _ in 0..r.u()? {
-            let i = r.u()? as usize;
+            let i = r.ux()?;
             let (dx, dy) = (r.mm()?, r.mm()?);
             if i < net.node_count() && net.is_station(i as u32) {
                 let b = [quant(net.node_x[i] + dx), quant(net.node_y[i] + dy)];
@@ -1587,7 +1622,7 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
             }
         }
         for _ in 0..r.u()? {
-            let i = r.u()? as usize;
+            let i = r.ux()?;
             let built = r.u()? != 0;
             let (mut px, mut py) = (0.0, 0.0);
             let (mut points, mut kinds, mut v) = (vec![], vec![], vec![]);
@@ -1639,14 +1674,14 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
     if r.0.get(r.1..r.1 + 4) == Some(b"LBP1") {
         r.1 += 4;
         for _ in 0..r.u()? {
-            let (i, m) = (r.u()? as usize, r.u()?);
+            let (i, m) = (r.ux()?, r.u()?);
             if let Some(Some(b)) = net.line_bus.get_mut(i) { b.spacing = super::bus::spacing_from(m as f64); }
         }
     }
     if r.0.get(r.1..r.1 + 4) == Some(b"LHO1") {
         r.1 += 4;
         for _ in 0..r.u()? {
-            let i = r.u()? as usize;
+            let i = r.ux()?;
             if i < n_lines && net.line_bus[i].is_none() && net.line_ferry[i].is_none() { net.line_hand[i] = true; }
         }
     }
@@ -1654,14 +1689,14 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
     if r.0.get(r.1..r.1 + 4) == Some(b"LMN1") {
         r.1 += 4;
         for _ in 0..r.u()? {
-            let i = r.u()? as usize;
+            let i = r.ux()?;
             if i < n_lines && net.line_bus[i].is_none() && net.line_ferry[i].is_none() { manual.push(i as u32); }
         }
     }
     if r.0.get(r.1..r.1 + 4) == Some(b"LBH1") {
         r.1 += 4;
         for _ in 0..r.u()? {
-            let i = r.u()? as usize;
+            let i = r.ux()?;
             let mut stops = vec![];
             let (mut px, mut py) = (0.0, 0.0);
             for _ in 0..r.u()? {
@@ -1679,14 +1714,14 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
     if r.0.get(r.1..r.1 + 4) == Some(b"LOW1") {
         r.1 += 4;
         for _ in 0..r.u()? {
-            let i = r.u()? as usize;
+            let i = r.ux()?;
             if i < n_lines { net.line_one_way[i] = !net.line_one_way[i]; }
         }
     }
     if r.0.get(r.1..r.1 + 4) == Some(b"LSL1") {
         r.1 += 4;
         for _ in 0..r.u()? {
-            let i = r.u()? as usize;
+            let i = r.ux()?;
             let v = r.u()?;
             if i < n_lines { net.line_limit[i] = v.min(u16::MAX as u64) as u16; }
         }
@@ -1695,8 +1730,8 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
         r.1 += 4;
         let mut pace = vec![[0.0f32; SLOTS]; n_lines];
         for _ in 0..r.u()? {
-            let i = r.u()? as usize;
-            let p = [r.u()? as u32, r.u()? as u32, r.u()? as u32].map(f32::from_bits);
+            let i = r.ux()?;
+            let p = [r.u32()?, r.u32()?, r.u32()?].map(f32::from_bits);
             if i < n_lines { pace[i] = net.rows_in(p, 0.0); }
         }
         net.line_pace = pace;
@@ -1705,11 +1740,11 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
     if r.0.get(r.1..r.1 + 4) == Some(b"LTW1") {
         r.1 += 4;
         for _ in 0..r.u()? {
-            let i = r.u()? as usize;
+            let i = r.ux()?;
             let kind = r.u()?;
             let t = match kind {
                 1 | 2 => Twin::Parent { split: kind == 2 },
-                3 => Twin::Of(r.u()? as u32),
+                3 => Twin::Of(r.u32()?),
                 _ => return Err(format!("LTW1: kind {kind}")),
             };
             if i < n_lines { net.line_twin[i] = t; }
@@ -1718,7 +1753,7 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
     if r.0.get(r.1..r.1 + 4) == Some(b"LPS1") {
         r.1 += 4;
         for _ in 0..r.u()? {
-            let i = r.u()? as usize;
+            let i = r.ux()?;
             let v = r.u()?;
             if i < n_edges {
                 if let Some(d) = net.edge_data(i as u32) {
@@ -1730,7 +1765,7 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
     if r.0.get(r.1..r.1 + 4) == Some(b"LWE1") {
         r.1 += 4;
         for _ in 0..r.u()? {
-            let i = r.u()? as usize;
+            let i = r.ux()?;
             let share = r.u()?.min(u16::MAX as u64) as u16;
             let flag = r.u()?;
             let counts = if flag == 1 || flag == 2 {
@@ -1748,12 +1783,12 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
             // only lines with trains have rates written; one without runs its weekday rates
             for i in 0..n_lines { net.line_tph_rest[i] = net.line_tph[i]; }
             for _ in 0..r.u()? {
-                let i = r.u()? as usize;
-                let rates = [r.u()? as u32, r.u()? as u32, r.u()? as u32].map(f32::from_bits);
+                let i = r.ux()?;
+                let rates = [r.u32()?, r.u32()?, r.u32()?].map(f32::from_bits);
                 if i < n_lines { net.line_tph_rest[i] = net.rows_in(rates, 0.0); }
             }
             for _ in 0..r.u()? {
-                let (l, row, rate, trip, trains) = (r.u()? as u32, r.u()? as usize, r.u()? as u32, r.u()?, r.u()? as u32);
+                let (l, row, rate, trip, trains) = (r.u32()?, r.ux()?, r.u32()?, r.u()?, r.u32()?);
                 if (l as usize) < n_lines && row < ROWS { net.settle_kept_rest.push((l, net.row_slot(l as usize, row), rate, trip, trains)); }
             }
             net.rest_solved = true;
@@ -1762,9 +1797,9 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
     if r.0.get(r.1..r.1 + 4) == Some(b"LOS1") {
         r.1 += 4;
         for _ in 0..r.u()? {
-            let i = r.u()? as usize;
+            let i = r.ux()?;
             for _ in 0..r.u()? {
-                let (j, side) = (r.u()? as usize, r.u()?.min(2) as u8);
+                let (j, side) = (r.ux()?, r.u()?.min(2) as u8);
                 if i < n_lines && net.line_bus[i].is_none() && net.line_ferry[i].is_none() {
                     if let Some(&s) = net.line_stops(i as u32).get(j) {
                         if !net.line_ones[i].iter().any(|x| x.0 == s) {
@@ -1786,7 +1821,7 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
         if cuts_ok(game) { net.hours_default = game; }
         let n = r.u()?;
         for _ in 0..n {
-            let i = r.u()? as usize;
+            let i = r.ux()?;
             let mut c = [0u8; 5];
             for x in c.iter_mut() { *x = r.u()?.min(255) as u8; }
             if i < n_lines && cuts_ok(c) { net.line_x[i].hours = c; }
@@ -1797,7 +1832,7 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
     if r.0.get(r.1..r.1 + 4) == Some(b"LFZ1") {
         r.1 += 4;
         for _ in 0..r.u()? {
-            let (i, c) = (r.u()? as usize, r.u()?);
+            let (i, c) = (r.ux()?, r.u()?);
             if i < net.node_count() && net.is_station(i as u32) && c <= u32::MAX as u64 {
                 net.station_mut(i as u32).unwrap().fare = c as u32;
             }
@@ -1806,7 +1841,7 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
     if r.0.get(r.1..r.1 + 4) == Some(b"LSN1") {
         r.1 += 4;
         for _ in 0..r.u()? {
-            let (i, s) = (r.u()? as usize, r.s()?);
+            let (i, s) = (r.ux()?, r.s()?);
             if i < net.node_count() && net.is_station(i as u32) && !s.is_empty() {
                 net.station_mut(i as u32).unwrap().own = s;
             }
@@ -1815,7 +1850,7 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
     if r.0.get(r.1..r.1 + 4) == Some(b"LFD1") {
         r.1 += 4;
         for _ in 0..r.u()? {
-            let i = r.u()? as usize;
+            let i = r.ux()?;
             if i < n_lines { net.line_fare_dist[i] = true; }
         }
     }
@@ -1823,7 +1858,7 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
         r.1 += 4;
         let mut up: Vec<(u32, OuterGroup)> = vec![];
         for _ in 0..r.u()? {
-            let (g, group, name, symbol, c) = (r.u()? as u32, r.u()? as u32, r.s()?, r.s()?, r.u()?);
+            let (g, group, name, symbol, c) = (r.u32()?, r.u32()?, r.s()?, r.s()?, r.u()?);
             let look = GroupLook { symbol, colour: c.checked_sub(1).map(|c| (c as u32) & 0xff_ffff) };
             if g != 0 && group != 0 && !up.iter().any(|x| x.0 == g) { up.push((g, OuterGroup { group, name, look })); }
         }
@@ -1842,7 +1877,7 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
     if r.0.get(r.1..r.1 + 4) == Some(b"LRA1") {
         r.1 += 4;
         for _ in 0..r.u()? {
-            let i = r.u()? as usize;
+            let i = r.ux()?;
             let v = r.u()?.min(u16::MAX as u64) as u16;
             if i < n_edges {
                 if let Some(d) = net.edge_data(i as u32) {
@@ -1860,9 +1895,9 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
         net.line_split_rest = (0..n_lines as u32).map(|l| net.line_split_of(l)).collect();
         net.line_pace_rest = (0..n_lines as u32).map(|l| net.line_pace_of(l)).collect();
         for _ in 0..r.u()? {
-            let i = r.u()? as usize;
+            let i = r.ux()?;
             for &k in &slots {
-                let (p, s, c) = (f32::from_bits(r.u()? as u32), f32::from_bits(r.u()? as u32), f32::from_bits(r.u()? as u32));
+                let (p, s, c) = (f32::from_bits(r.u32()?), f32::from_bits(r.u32()?), f32::from_bits(r.u32()?));
                 if i < n_lines && k < SLOTS && net.slot_worked(k) {
                     (net.line_phase_rest[i][k], net.line_split_rest[i][k], net.line_pace_rest[i][k]) = (p, s, c);
                 }
@@ -1872,7 +1907,7 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
     if r.0.get(r.1..r.1 + 4) == Some(b"LFB1") {
         r.1 += 4;
         for _ in 0..r.u()? {
-            let (i, b) = (r.u()? as usize, super::ferry::Boat::from_code(r.u()?));
+            let (i, b) = (r.ux()?, super::ferry::Boat::from_code(r.u()?));
             if let (Some(Some(route)), Some(b)) = (net.line_ferry.get_mut(i).filter(|_| i < n_lines), b) {
                 route.boat = b;
             }
@@ -1881,15 +1916,15 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
     if r.0.get(r.1..r.1 + 4) == Some(b"LBR1") {
         r.1 += 4;
         for _ in 0..r.u()? {
-            let i = r.u()? as usize;
+            let i = r.ux()?;
             if let Some(Some(route)) = net.line_bus.get_mut(i).filter(|_| i < n_lines) { route.brt = true; }
         }
     }
     if r.0.get(r.1..r.1 + 4) == Some(b"LBT1") {
         r.1 += 4;
         for _ in 0..r.u()? {
-            let i = r.u()? as usize;
-            let h = f32::from_bits(r.u()? as u32) as f64;
+            let i = r.ux()?;
+            let h = f32::from_bits(r.u32()?) as f64;
             if i < net.node_count() && net.is_station(i as u32) && h.is_finite() {
                 let d = super::net::StationData { road: Some(h), ..net.station_data(i as u32).unwrap() };
                 net.set_station(i as u32, Some(d)).map_err(|e| format!("{e:?}"))?;
@@ -1899,7 +1934,7 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
     if r.0.get(r.1..r.1 + 4) == Some(b"LBQ1") {
         r.1 += 4;
         for _ in 0..r.u()? {
-            let i = r.u()? as usize;
+            let i = r.ux()?;
             if let Some(Some(route)) = net.line_bus.get_mut(i).filter(|_| i < n_lines) {
                 // on a constructed route only; a planned one's BRT is its own
                 if route.built { route.brt_bp = !route.brt } else { route.brt = true }
@@ -1909,9 +1944,9 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
     if r.0.get(r.1..r.1 + 4) == Some(b"LBO1") {
         r.1 += 4;
         for _ in 0..r.u()? {
-            let i = r.u()? as usize;
+            let i = r.ux()?;
             for _ in 0..r.u()? {
-                let (j, k) = (r.u()? as usize, r.u()?);
+                let (j, k) = (r.ux()?, r.u()?);
                 if i >= n_lines || net.line_bus[i].is_some() || net.line_ferry[i].is_some() || (k != BOARD_ONLY as u64 && k != ALIGHT_ONLY as u64) {
                     continue;
                 }
@@ -1926,7 +1961,7 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
     if r.0.get(r.1..r.1 + 4) == Some(b"LBE1") {
         r.1 += 4;
         for _ in 0..r.u()? {
-            let i = r.u()? as usize;
+            let i = r.ux()?;
             let mut stops = vec![];
             let (mut px, mut py) = (0.0, 0.0);
             for _ in 0..r.u()? {
@@ -1939,7 +1974,7 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
     }
     if r.0.get(r.1..r.1 + 4) == Some(b"LBK1") {
         r.1 += 4;
-        let n = r.u()? as usize;
+        let n = r.ux()?;
         let (mut px, mut py) = (0.0, 0.0);
         let mut keeps = Vec::with_capacity(n.min(1 << 16));
         for j in 0..n as u64 {
@@ -1971,7 +2006,7 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
     if r.0.get(r.1..r.1 + 4) == Some(b"LAP1") {
         r.1 += 4;
         for _ in 0..r.u()? {
-            let (a, b) = (r.u()? as u32, r.u()? as u32);
+            let (a, b) = (r.u32()?, r.u32()?);
             // a pair naming no station is dropped rather than refusing the whole save
             if net.is_station(a) && net.is_station(b) {
                 net.set_pair(true, [a, b], true);
@@ -1981,7 +2016,7 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
     if r.0.get(r.1..r.1 + 4) == Some(b"LAF1") {
         r.1 += 4;
         for _ in 0..r.u()? {
-            let i = r.u()? as usize;
+            let i = r.ux()?;
             if let Some(Some(route)) = net.line_bus.get_mut(i).filter(|_| i < n_lines) {
                 route.first_off = true;
             }
@@ -1993,10 +2028,10 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
     if r.0.get(r.1..r.1 + 4) == Some(b"LOF1") {
         r.1 += 4;
         for _ in 0..r.u()? {
-            let (i, s, o) = (r.u()? as usize, r.u()? as usize, f32::from_bits(r.u()? as u32));
+            let (i, s, o) = (r.ux()?, r.ux()?, f32::from_bits(r.u32()?));
             // T-4510: a weekend slot has its held phase after the offset
             let rest = s >= SLOTS;
-            let (s, p) = if rest { (s - SLOTS, f32::from_bits(r.u()? as u32)) } else { (s, 0.0) };
+            let (s, p) = if rest { (s - SLOTS, f32::from_bits(r.u32()?)) } else { (s, 0.0) };
             // a slot this build does not work out is left to the spacing, as is a line not there
             if i < n_lines && s < SLOTS && net.slot_worked(s) && o.is_finite() && p.is_finite() {
                 if rest {
@@ -2018,7 +2053,7 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
             let mut out = vec![];
             for id in 1..=r.u()?.min(u32::MAX as u64 - 1) as u32 {
                 for _ in 0..r.u()? {
-                    let (i, slot) = (r.u()? as usize, r.u()?.min(u8::MAX as u64) as u8);
+                    let (i, slot) = (r.ux()?, r.u()?.min(u8::MAX as u64) as u8);
                     if i < n_edges && net.edge_ok(i as u32) {
                         out.push((i as u32, super::net::Bundle { id, slot }));
                     }
@@ -2036,6 +2071,10 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
             Err(_) => r.1 = bytes.len(),
         }
     }
+    if r.0.get(r.1..r.1 + 4) == Some(b"LMV1") {
+        r.1 += 4;
+        read_lmv1(&mut r, &mut net, n_lines)?;
+    }
     for l in manual {
         fold_manual(&mut net, l);
     }
@@ -2046,7 +2085,7 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
 
 /// A piece's PIs and drawn-through points (`pis_out`); `thru` from its flags.
 fn pis_in(r: &mut R, net: &Network, a: usize, thru: bool, cap: usize) -> Result<(Vec<Pi>, Vec<Pi>), String> {
-    let n = r.u()? as usize;
+    let n = r.ux()?;
     let (mut px, mut py) = (net.node_x[a], net.node_y[a]);
     let mut pis = Vec::with_capacity(n.min(cap));
     for _ in 0..n {
@@ -2079,7 +2118,7 @@ fn read_old_body(bytes: &[u8], r: &mut R, unknown: &mut usize) -> Result<(Networ
     };
     let mut net = Network::new_in(kind, f(4), f(12), false);
     net.right_hand = r.u()? == 1;
-    let n_nodes = r.u()? as usize;
+    let n_nodes = r.ux()?;
     let (mut px, mut py) = (0.0, 0.0);
     for _ in 0..n_nodes {
         let id = net.alloc_node();
@@ -2095,7 +2134,7 @@ fn read_old_body(bytes: &[u8], r: &mut R, unknown: &mut usize) -> Result<(Networ
             net.set_station(id, Some(StationData { platform, name, named: flags >> 8 & 1 != 0, built: flags & 4 != 0, off: flags & 8 != 0, upgrades: (flags >> 4) as u8, berth: None, day: 0, one: (flags >> 9 & 3) as u8, fare: 0, own: String::new(), road: None, at: [None; 2] })).map_err(|e| format!("{e:?}"))?;
         }
     }
-    let n_edges = r.u()? as usize;
+    let n_edges = r.ux()?;
     let mut prev_a = 0i64;
     for _ in 0..n_edges {
         let id = net.alloc_edge();
@@ -2168,7 +2207,7 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
     let kind = FrameKind::from_u8(r.u()? as u8).ok_or("bad frame")?;
     let mut net = Network::new_in(kind, f(4), f(12), false);
     net.right_hand = r.u()? == 1;
-    let n_nodes = r.u()? as usize;
+    let n_nodes = r.ux()?;
     let (mut px, mut py) = (0.0, 0.0);
     for _ in 0..n_nodes {
         let id = net.alloc_node();
@@ -2186,7 +2225,7 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
     let mut stations: Vec<(usize, StationData)> = vec![];
     let mut node = 0usize;
     for _ in 0..r.u()? {
-        node += r.u()? as usize;
+        node += r.ux()?;
         if node >= n_nodes {
             return Err("bad station".into());
         }
@@ -2203,7 +2242,7 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
         let mut sides: Vec<[Option<u16>; 2]> = vec![[None; 2]; stations.len()];
         let mut k = 0usize;
         for _ in 0..r.u()? {
-            k += r.u()? as usize;
+            k += r.ux()?;
             let flags = r.u()?;
             if flags >> 2 != 0 {
                 *unknown += 1;
@@ -2250,7 +2289,7 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
             r.u()?;
         }
     }
-    let n_edges = r.u()? as usize;
+    let n_edges = r.ux()?;
     let mut edge_ids: Vec<u32> = Vec::with_capacity(n_edges);
     let mut prev_a = 0i64;
     for _ in 0..n_edges {
@@ -2362,6 +2401,35 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
     }
     Ok((net, n_nodes, n_edges))
 }
+/// T-4550: an `LMV1` block (`encode`): the moved trains and the lines with auto-space on, refused as damaged where a move is
+/// none a build writes or a line is past the save's.
+fn read_lmv1(r: &mut R, net: &mut Network, n_lines: usize) -> Result<(), String> {
+    let mut by_line: Vec<Vec<Move>> = vec![vec![]; n_lines];
+    for _ in 0..r.u()? {
+        let (i, run, with, row) = (r.ux()?, r.u()?, r.u()?, r.u()?);
+        let at = f64::from_bits(r.u()?);
+        let secs = u32::try_from(r.u()?).map_err(|_| "LMV1: seconds past f32 bits")?;
+        let m = Move { run: run.min(2) as u8, at, secs: f32::from_bits(secs), kind: if with == 1 { MoveKind::With } else { MoveKind::Own }, row: row.min(DAY_ROWS as u64) as u8 };
+        if i >= n_lines || with > 1 || !moves::saveable(&m) {
+            return Err(format!("LMV1: a moved train no build writes ({i} {run} {with} {row} {at} {})", m.secs));
+        }
+        by_line[i].push(m);
+    }
+    for _ in 0..r.u()? {
+        let i = r.ux()?;
+        if i >= n_lines {
+            return Err(format!("LMV1: auto-space on line {i} of {n_lines}"));
+        }
+        if net.line_autospace.len() <= i {
+            net.line_autospace.resize(i + 1, false);
+        }
+        net.line_autospace[i] = true;
+    }
+    for (i, v) in by_line.into_iter().enumerate().filter(|(_, v)| !v.is_empty()) {
+        net.set_stored_moves(i, v);
+    }
+    Ok(())
+}
 
 /// T-3921: a tram line standing the old tram default (15 s dwell, 120 s turnaround) stands the
 /// new one; players cannot set dwell, so only lines made before stand 15 s. Any other value stays.
@@ -2381,12 +2449,12 @@ fn read_lpd1(r: &mut R, net: &mut Network, n_lines: usize, level: u32) -> Result
     let rows = |v: u64| (v as usize).clamp(ROWS_MIN, ROWS_MAX) as u8;
     net.rows_default = rows(r.u()?);
     for _ in 0..r.u()? {
-        let (i, v) = (r.u()? as usize, r.u()?);
+        let (i, v) = (r.ux()?, r.u()?);
         if i < n_lines { net.line_rows[i] = if v == 0 { 0 } else { rows(v) }; }
     }
     if level <= OLD_BUS_ROWS && net.rows_default as usize != ROWS_MIN { pin_old_buses(net, n_lines); }
     for _ in 0..r.u()? {
-        let i = r.u()? as usize;
+        let i = r.ux()?;
         let mut v = [0u32; 8];
         for x in v.iter_mut() { *x = r.u()?.min(u32::MAX as u64) as u32; }
         if i < n_lines {
@@ -2399,8 +2467,8 @@ fn read_lpd1(r: &mut R, net: &mut Network, n_lines: usize, level: u32) -> Result
     let mask = r.u()?;
     let extra: Vec<usize> = [1, 2].into_iter().filter(|&s| mask >> (s - 1) & 1 == 1).collect();
     if extra.is_empty() { return Ok(()); }
-    let bits = |r: &mut R| -> Result<f32, String> { Ok(f32::from_bits(r.u()? as u32)) };
-    let n = r.u()? as usize;
+    let bits = |r: &mut R| -> Result<f32, String> { Ok(f32::from_bits(r.u32()?)) };
+    let n = r.ux()?;
     for i in 0..n {
         for &k in &extra {
             let (p, s, c) = (bits(r)?, bits(r)?, bits(r)?);
@@ -2415,7 +2483,7 @@ fn read_lpd1(r: &mut R, net: &mut Network, n_lines: usize, level: u32) -> Result
     }
     for day in 0..r.u()? {
         for _ in 0..r.u()? {
-            let i = r.u()? as usize;
+            let i = r.ux()?;
             for &k in &extra {
                 let v = bits(r)?;
                 if i < n_lines && net.slot_worked(k) {
@@ -2426,7 +2494,7 @@ fn read_lpd1(r: &mut R, net: &mut Network, n_lines: usize, level: u32) -> Result
         // the kept lines seeded into these slots give way to the saved ones
         (if day == 0 { &mut net.settle_kept } else { &mut net.settle_kept_rest }).retain(|x| !extra.contains(&x.1));
         for _ in 0..r.u()? {
-            let (l, lev, rate, trip, trains) = (r.u()? as u32, r.u()? as usize, r.u()? as u32, r.u()?, r.u()? as u32);
+            let (l, lev, rate, trip, trains) = (r.u32()?, r.ux()?, r.u32()?, r.u()?, r.u32()?);
             if (l as usize) < n_lines && extra.contains(&lev) && net.slot_worked(lev) {
                 (if day == 0 { &mut net.settle_kept } else { &mut net.settle_kept_rest }).push((l, lev, rate, trip, trains));
             }
@@ -2851,7 +2919,67 @@ mod tests {
         for tag in &written {
             assert!(BLOCKS.iter().any(|b| &b[..] == tag.as_bytes()), "block {tag} is written but not in BLOCKS");
         }
-        assert_eq!((LEVEL, BLOCKS.len()), (44, 47), "a new block raises LEVEL: raise it, then update this pin");
+        assert_eq!((LEVEL, BLOCKS.len()), (45, 48), "a new block raises LEVEL: raise it, then update this pin");
+    }
+
+    /// T-4550 (level 44): the moved trains' block follows the held rows' (T-3742, level 43). A level 43 save loads whole at
+    /// its level and at this one, with no train moved; moves of both kinds and kinds of day and an auto-space flag come back
+    /// and write the same bytes; a block no build writes refuses the save as damaged.
+    #[test]
+    fn moved_trains_follow_held_rows_and_a_damaged_block_is_refused() {
+        let mut net = decode(&sample()).unwrap();
+        net.line_offset = vec![[None; SLOTS]];
+        net.line_offset[0][HIGH] = Some(30.0);
+        let held = encode(&net);
+        assert!(held.windows(4).any(|w| w == b"LOF1") && !held.windows(4).any(|w| w == b"LMV1"), "nothing moved: no block");
+        for level in [43, LEVEL] {
+            let (back, unread) = decode_read_at(&held, level).unwrap();
+            assert_eq!(unread, 0, "level {level}");
+            assert!(back.stored_moves(0).is_empty() && !back.autospace(0));
+            assert_eq!(encode(&back), held, "level {level}");
+        }
+        let moved = vec![
+            Move { run: 0, at: 7.5 * 3600.0, secs: 90.0, kind: MoveKind::Own, row: WEEKDAYS as u8 },
+            Move { run: 1, at: 3.25 * 3600.0, secs: -45.5, kind: MoveKind::With, row: WEEKEND as u8 },
+        ];
+        net.set_stored_moves(0, moved.clone());
+        net.line_autospace = vec![true];
+        let both = encode(&net);
+        assert_eq!(&both[..held.len()], &held[..], "LMV1 after LOF1");
+        let (back, unread) = decode_read(&both).unwrap();
+        assert_eq!(unread, 0);
+        assert_eq!(&*back.stored_moves(0), &*moves::sorted(moved));
+        assert!(back.autospace(0));
+        assert_eq!(encode(&back), both, "to the bit");
+
+        // one move and the flagged lines, after the held rows
+        let block = |i: u64, run: u64, with: u64, row: u64, at: f64, secs: u64, spaced: &[u64]| {
+            let mut w = W(held.clone());
+            w.0.extend_from_slice(b"LMV1");
+            for v in [1, i, run, with, row, at.to_bits(), secs, spaced.len() as u64] {
+                w.u(v);
+            }
+            spaced.iter().for_each(|&s| w.u(s));
+            w.0
+        };
+        let s = 90f32.to_bits() as u64;
+        assert!(decode(&block(0, 1, 1, 1, 3600.0, s, &[0])).is_ok());
+        assert!(decode(&block(0, 0, 0, 0, 86400.0, s, &[])).is_ok(), "a key a whole day round, as rem_euclid can give it");
+        for (what, bytes) in [
+            ("a line past the save's", block(1, 0, 0, 0, 3600.0, s, &[])),
+            ("a third run", block(0, 2, 0, 0, 3600.0, s, &[])),
+            ("a kind neither the player's nor moved with a train", block(0, 0, 2, 0, 3600.0, s, &[])),
+            ("a kind of day this build lacks", block(0, 0, 0, DAY_ROWS as u64, 3600.0, s, &[])),
+            ("a key past a day", block(0, 0, 0, 0, 86400.5, s, &[])),
+            ("a key before the day", block(0, 0, 0, 0, -1.0, s, &[])),
+            ("a key that is no number", block(0, 0, 0, 0, f64::NAN, s, &[])),
+            ("seconds that are no number", block(0, 0, 0, 0, 3600.0, f32::NAN.to_bits() as u64, &[])),
+            ("seconds past f32 bits", block(0, 0, 0, 0, 3600.0, 1 << 33, &[])),
+            ("auto-space on a line past the save's", block(0, 0, 0, 0, 3600.0, s, &[1])),
+            ("cut inside a move", block(0, 0, 0, 0, 3600.0, s, &[])[..held.len() + 8].to_vec()),
+        ] {
+            assert!(decode(&bytes).is_err(), "{what}");
+        }
     }
 
     /// T-4048 (level 41): the separated pairs' block follows the kept stops' (T-4080, level 40). A level 40 save
@@ -3013,7 +3141,7 @@ mod tests {
         assert_eq!(w.net.line_only(l), &[(a, BOARD_ONLY), (b, ALIGHT_ONLY)], "a station no stop of the line is dropped");
         let ls = &w.svc.lines[l as usize];
         assert_eq!(ls.only, vec![BOARD_ONLY, ALIGHT_ONLY]);
-        let span = line_span(ls, &w.svc.lattice(&w.net, l as usize).unwrap());
+        let span = line_span(ls, &w.svc.lattice(&w.net, l as usize).unwrap(), &w.svc.moves_of(l as usize));
         // run 0 lists stop a then b, run 1 b then a
         for q in 0..PERIOD_HOURS.len() {
             let at = |run: usize, k: usize| stop_span(span[(q * 2 + run) * 2 + k]);

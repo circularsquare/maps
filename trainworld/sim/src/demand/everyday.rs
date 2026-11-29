@@ -93,6 +93,15 @@ fn sample_count(kind: usize, trips: f32) -> usize {
 }
 /// No airport trip ends this close to a terminal (its own jobs are not its passengers' ends).
 pub(crate) const AIRPORT_CLEAR_M: f32 = 1500.0;
+/// T-4658: the residents' share of the ends of an airport's ground trips; the rest are visitors', half business jobs and half
+/// leisure jobs (hotels, restaurants, attractions). The page counts a far zone's airport trips at the visitors' share
+/// (`airport_visitors`).
+pub(crate) const AIRPORT_RESIDENTS: f64 = 0.5;
+/// The visitors' share of an airport's trip ends, for the page (`AIRPORT_RESIDENTS`).
+#[wasm_bindgen]
+pub fn airport_visitors() -> f64 {
+    1.0 - AIRPORT_RESIDENTS
+}
 /// T-3502: big airports draw ground trips from farther away. An airport's O&D passengers a year
 /// over `AIR_FAR_FROM`, kept between 1 and `AIR_FAR_MAX`, multiply its decay length and its reach
 /// (`AIR_REACH_M`, where `local_share` ends), the reach at most `AIR_REACH_MAX_M` and faded over its
@@ -1035,6 +1044,10 @@ pub struct EverydayApi {
     /// 1), and per origin zone the airports' normalised draw from there (`airport_draw`), so a
     /// cell's airport trips are `airport_origin[c] x airport_scale[zone]`. Empty without airports.
     airport_origin: Vec<f32>,
+    /// T-4658: the share of each origin cell's airport trips whose home end is a visitor's (jobs and leisure
+    /// jobs of the mix, not residents): shown with the terminal as home and the cell as destination
+    /// (`modes_flow`, `selection_parts`); 0 where `airport_origin` is. Empty without airports.
+    airport_visitor: Vec<f32>,
     airport_scale: Vec<f64>,
     /// T-3502: per zone, an airport's reach there (`fade_to`); empty while every airport's is
     /// `AIR_REACH_M` (`local_share`)
@@ -1775,7 +1788,7 @@ impl EverydayApi {
         r.add(format!("{at}samples: pairs (Pair)"), vb(&self.pairs));
         r.add(format!("{at}samples: edge_pair"), vb(&self.edge_pair));
         r.add(format!("{at}samples: live, first, norm, kept"), [&self.live, &self.first].iter().map(|v| vb(*v) + v.iter().map(vb).sum::<usize>()).sum::<usize>() + vb(&self.norm) + self.norm.iter().map(vb).sum::<usize>() + vb(&self.kept) + self.kept.iter().map(vb).sum::<usize>());
-        r.add(format!("{at}per cell and zone (sz_part, airports, attractions, enrollment)"), vb(&self.sz_part) + vb(&self.wplace) + vb(&self.wpark) + vb(&self.school_enrollment) + vb(&self.university_enrollment) + vb(&self.airport_origin) + vb(&self.airport_scale) + vb(&self.airport_reach) + vb(&self.attraction_origin) + vb(&self.attraction_scale) + vb(&self.attractions));
+        r.add(format!("{at}per cell and zone (sz_part, airports, attractions, enrollment)"), vb(&self.sz_part) + vb(&self.wplace) + vb(&self.wpark) + vb(&self.school_enrollment) + vb(&self.university_enrollment) + vb(&self.airport_origin) + vb(&self.airport_visitor) + vb(&self.airport_scale) + vb(&self.airport_reach) + vb(&self.attraction_origin) + vb(&self.attraction_scale) + vb(&self.attractions));
         let (mut net, mut g, mut l, mut parts, mut rest) = (0, 0, 0, 0, 0);
         for p in self.per.iter().flatten() {
             net += mem::network(&p.net);
@@ -1894,16 +1907,17 @@ impl EverydayApi {
         };
         let air_decay = |k: usize| decay[AIRPORT] * air_m.get(k).copied().unwrap_or(1.0);
         let airport_reach: Vec<f32> = if air_m.iter().any(|&m| m > 1.0) { air_m.iter().map(|&m| air_reach_m(m)).collect() } else { vec![] };
-        // Airports: the home and visitor ends are half residents, a quarter jobs (business
-        // visitors) and a quarter leisure jobs (hotels, restaurants, attractions), each normalised.
+        // Airports: the home and visitor ends are `AIRPORT_RESIDENTS` residents (half), then equal shares of jobs (business
+        // visitors) and leisure jobs (hotels, restaurants, attractions), each normalised.
         // Each airport keeps its own total: its trips are divided by its draw over every origin
         // (`airport_draw`), so an origin cell's sampled destinations pick airports by that
         // normalised mass times the decay, and the cell sends its weight times their sum.
-        let (airport_origin, airport_mass) = match &airport_trips {
+        let (airport_origin, airport_visitor, airport_mass) = match &airport_trips {
             Some(trips) => {
                 let tj = sum(engine.jobs()).max(1e-9);
+                let each = (1.0 - AIRPORT_RESIDENTS) / 2.0;
                 let mut origin: Vec<f32> = (0..n)
-                    .map(|c| (0.5 * engine.pop()[c] as f64 / tp + 0.25 * engine.jobs()[c] as f64 / tj + 0.25 * leisure[c] as f64 / tl.max(1e-9)) as f32)
+                    .map(|c| (AIRPORT_RESIDENTS * engine.pop()[c] as f64 / tp + each * engine.jobs()[c] as f64 / tj + each * leisure[c] as f64 / tl.max(1e-9)) as f32)
                     .collect();
                 // the airport's own jobs are not where its passengers come from (a terminal's
                 // block holds tens of thousands of airport jobs): no ends within 1.5 km of one
@@ -1915,9 +1929,10 @@ impl EverydayApi {
                     }
                 }
                 let mass = airport_draw(&engine.z, &members, &origin, trips, air_decay);
-                (origin, Some(mass))
+                let visitor = (0..n).map(|c| if origin[c] > 0.0 { (1.0 - (AIRPORT_RESIDENTS * engine.pop()[c] as f64 / tp) / origin[c] as f64).clamp(0.0, 1.0) as f32 } else { 0.0 }).collect();
+                (origin, visitor, Some(mass))
             }
-            None => (vec![], None),
+            None => (vec![], vec![], None),
         };
         // T-263, attractions: visitors' other ends half residents and half leisure jobs (where
         // they eat and stay), each normalised, every attraction keeping its own visits as an
@@ -2097,6 +2112,7 @@ impl EverydayApi {
             school_enrollment: school_enrollment.unwrap_or_default(),
             university_enrollment: university_enrollment.unwrap_or_default(),
             airport_origin,
+            airport_visitor,
             airport_scale,
             airport_reach,
             attraction_origin,
@@ -2161,6 +2177,10 @@ impl EverydayApi {
     /// `DemandApi::set_span` (T-842).
     pub fn set_span(&mut self, span: &[f32]) {
         self.engine.set_span(span);
+    }
+    /// `DemandApi::set_gaps` (T-4514).
+    pub fn set_gaps(&mut self, gaps: &[f32]) {
+        self.engine.set_gaps(gaps);
     }
     /// `DemandApi::set_bus` (T-1464).
     pub fn set_bus(&mut self, catch_n: &[u32], catch_xy: &[f32]) {
@@ -2432,7 +2452,7 @@ impl EverydayApi {
             st.uniform = false;
             st.fac = fac;
             set_crowding(&mut st.g, &st.fac);
-            st.g.rn_left = left;
+            st.g.rn_left = left.into();
             let (probability, loads, parts, xfer, walk_lost, rail_d, unr_lost) = self.pass(&st.g, &st.p, q, &st.xi);
             for (old, new) in st.walk_lost.iter_mut().zip(&walk_lost) {
                 *old += (new - *old) / (st.round as f64 + 1.0);
@@ -2810,6 +2830,15 @@ impl EverydayApi {
     pub fn cell_modes_of_mask_day(&self, kind: u32, mask: u32, day: u32) -> Vec<f32> {
         self.modes_in(Some(kind as usize), day as usize, Some(mask))
     }
+    /// `cell_modes_of_day` with the none blocks after (as `cell_unreach_day`'s), the airport's terminals alone at
+    /// the activity end (T-4658): what finds them, with no visitor ends counted the other way round.
+    pub fn cell_modes_of_day_terminals(&self, kind: u32, day: u32) -> Vec<f32> {
+        self.modes_flow(Some(kind as usize), day as usize, None, false)
+    }
+    /// `cell_modes_of_day_terminals` over the periods in `mask`, as `cell_modes_of_mask_day`.
+    pub fn cell_modes_of_mask_day_terminals(&self, kind: u32, mask: u32, day: u32) -> Vec<f32> {
+        self.modes_flow(Some(kind as usize), day as usize, Some(mask), false)
+    }
 }
 
 impl EverydayApi {
@@ -2866,9 +2895,19 @@ impl EverydayApi {
         out.truncate(6 * self.engine.city.len());
         out
     }
+    /// Whether a purpose's edges are counted with their visitor ends flipped (T-4658): airport trips only.
+    fn flips(&self, kind: usize) -> bool {
+        kind == AIRPORT && !self.airport_visitor.is_empty()
+    }
     /// `modes_in`'s six blocks, then (T-2214) the trips no way serves at the home end and at the
     /// activity end.
     pub(crate) fn modes_all(&self, only: Option<usize>, day: usize, mask: Option<u32>) -> Vec<f32> {
+        self.modes_flow(only, day, mask, true)
+    }
+    /// `modes_all`; with `visitors` (T-4658) an airport trip's visitor share counts the other way round: the
+    /// terminal at the home end and the visitor's cell (a hotel) at the destination end. The totals do not move.
+    /// Without, the terminals alone are at the activity end (what finds them).
+    pub(crate) fn modes_flow(&self, only: Option<usize>, day: usize, mask: Option<u32>, visitors: bool) -> Vec<f32> {
         let n = self.engine.city.len();
         let mut out = vec![0.0; 8 * n];
         // edges are stored purpose by purpose (`edge`)
@@ -2909,13 +2948,23 @@ impl EverydayApi {
             let drive = (total - walk - rail).max(0.0);
             // T-2214: between two land parts what rail does not take no way serves
             let (drive, unr) = if self.apart(c, d) { (0.0, drive) } else { (drive, 0.0) };
+            // the share counted the other way round, as an airport's visitors are
+            let f = if visitors && self.flips(kind) { self.airport_visitor[c] } else { 0.0 };
             for (mode, v) in [rail, walk, drive].into_iter().enumerate() {
-                out[mode * n + c] += v;
-                out[(mode + 3) * n + d] += v;
+                out[mode * n + c] += v * (1.0 - f);
+                out[(mode + 3) * n + d] += v * (1.0 - f);
+                if f > 0.0 {
+                    out[mode * n + d] += v * f;
+                    out[(mode + 3) * n + c] += v * f;
+                }
             }
             if unr > 0.0 {
-                out[6 * n + c] += unr;
-                out[7 * n + d] += unr;
+                out[6 * n + c] += unr * (1.0 - f);
+                out[7 * n + d] += unr * (1.0 - f);
+                if f > 0.0 {
+                    out[6 * n + d] += unr * f;
+                    out[7 * n + c] += unr * f;
+                }
             }
         }
         out
@@ -2996,10 +3045,13 @@ impl EverydayApi {
             let mut timing = [0f32; 30];
             let mut far_cells: Vec<u32> = vec![];
             let mut legs: Vec<f32> = vec![];
-            let mut visit = |k: usize| {
+            // an airport's visitor share (T-4658) is counted with its ends the other way round (`flipped`)
+            let mut visit = |k: usize, flipped: bool| {
                 let Some((kind, c, d, w, pw)) = self.edge(k) else { return };
-                let (near, far) = if end == 0 { (c, d) } else { (d, c) };
-                if !selected[near] {
+                let f = if self.flips(kind) { self.airport_visitor[c] } else { 0.0 };
+                let w = w * if flipped { f } else { 1.0 - f };
+                let (near, far) = if (end == 0) != flipped { (c, d) } else { (d, c) };
+                if !selected[near] || (flipped && !(f > 0.0)) {
                     return;
                 }
                 let s = if slot[far] == NONE {
@@ -3032,11 +3084,19 @@ impl EverydayApi {
             };
             // the samples' fixed end: the home for outings, the site for site-anchored purposes
             let fixed_is_near = (end == 0) != site_anchored(kind);
-            if fixed_is_near {
+            if self.flips(kind) {
+                // either end of a sample can be the selected one: every sample is looked at, both ways
+                for k in a..b {
+                    if self.destinations[k] != NONE {
+                        visit(k, false);
+                        visit(k, true);
+                    }
+                }
+            } else if fixed_is_near {
                 for &c in &sorted {
                     if let Ok(i) = self.live[kind].binary_search(&(c as u32)) {
                         for k in self.first[kind][i] as usize..self.first[kind][i + 1] as usize {
-                            visit(k);
+                            visit(k, false);
                         }
                     }
                 }
@@ -3044,7 +3104,7 @@ impl EverydayApi {
                 for k in a..b {
                     let d = self.destinations[k];
                     if d != NONE && selected[d as usize] {
-                        visit(k);
+                        visit(k, false);
                     }
                 }
             }

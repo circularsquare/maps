@@ -22,14 +22,17 @@
 //   --steps          each edit's steps, ms from the input: posted, word, drawn ahead, rows, network in, taken, drawn (T-4097);
 //                    T-4240: also the worker's laps for the state and its trips (a DEV build's `timing`; `fromApply` counts from
 //                    the follow-up's first edit), trips in, the page's take and setNetwork, its long tasks, and a second
-//                    station's steps (logged, not counted)
+//                    station's steps (logged, not counted); T-4281: per click of the click run, how long it waited in the
+//                    worker before its apply (`queued`) and the worker's tasks in that wait (`behind`, ms each)
 //
 // Actions (times in ms, median of --runs repeats; shows = the first frame that changes, built = the frame that
 // draws the edit as built): ghost trail (px the drawn ghost trails the pointer at a steady speed, and the answer
 // time of each move), a track piece, a station, Construct a line, a stop click (removed, added back), a stop
 // reorder, undo, deleting a line, and a click run (T-4267: four stations pressed 0.3 s apart on a line's track; each
 // click's confirm is its press to the worker's word or refusal in the page, the first click apart from the later ones,
-// which wait on the ones before). The ledger is the main tree's notes/edit-ledger.jsonl, from any tree.
+// which wait on the ones before), and Double up's price on the selection bar for a pick of the save's 20 longest runs of
+// double track (doubleprice, T-4542: its questions to the worker timed post to answer, summed and the slowest, and the
+// pick to the last answer). The ledger is the main tree's notes/edit-ledger.jsonl, from any tree.
 //
 // Steady numbers: it claims cores in the root ledger (cores.py) and pins the Chrome and its workers to them, holds
 // a lock so two benches never run together, and records how busy those cores were before it started (`loaded`).
@@ -65,6 +68,7 @@ const log = (...a) => console.log(...a);
 // ------------------------------------------------------------------------------------------ cores, lock, load
 
 function claim(want, name, what, min) {
+  if (process.env.TW_CORE_HOLD) return Number(process.env.TW_CORE_HOLD);  // tools/ops/bench_hold.ps1 holds the cores and claimed them
   const r = spawnSync('python', [join(MAPS, 'cores.py'), 'claim', String(want), name, '--pid', String(process.pid), '--min', String(min), '--timeout', '1800', what], { encoding: 'utf8', windowsHide: true, cwd: MAPS, stdio: ['ignore', 'pipe', 'inherit'] });
   const n = Number((r.stdout ?? '').trim().split('\n').at(-1));
   return r.status === 0 && n >= 1 ? n : null;
@@ -347,8 +351,10 @@ function clickRunOf(ev, presses) {
     // T-4281: the follow-ups the worker ran whole in one block since the edit before (what ran each, ms), and the questions
     // the page asked since the press before
     const forced = Object.fromEntries(Object.entries(ans?.ms ?? {}).filter(([k]) => k.startsWith('forced:')).map(([k, v]) => [k.slice(7), Math.round(v)]));
+    // T-4281: from its post to its apply in the worker (`queued`), and what the worker ran meanwhile (each task's ms of it)
+    const behind = Object.fromEntries(Object.entries(ans?.ms ?? {}).filter(([k, v]) => k.startsWith('behind:') && v >= 1).map(([k, v]) => [k.slice(7), Math.round(v)]));
     const asked = ev.filter((e) => e.k === 'post' && e.kind === 'query' && e.t >= (i ? presses[i - 1] : t0 - 1000) && e.t <= p.t).map((e) => e.q);
-    return { post: p.t - t0, confirm: confirm ? confirm.t - t0 : null, answer: ans ? ans.t - t0 : null, ok: ans?.ok ?? null, forced, asked };
+    return { post: p.t - t0, confirm: confirm ? confirm.t - t0 : null, answer: ans ? ans.t - t0 : null, ok: ans?.ok ?? null, queued: ans?.ms?.queued ?? null, behind, apply: ans?.ms?.apply ?? null, forced, asked };
   });
 }
 
@@ -514,6 +520,20 @@ async function play(g, runs, only, acc, note) {
     }
     await plain({ op: 'construct', edges: F.edges, stations: F.stations });
     await sample(() => (SHOTS && k === 0 ? shotEdit({ op: 'rebuild', edges: F.edges, stations: [], level: null, kind: 2, tracks: 0 }, 'rebuild') : doEdit({ op: 'rebuild', edges: F.edges, stations: [], level: null, kind: 2, tracks: 0 })), ['rebuild'], { shows: 'rebuild: shows', built: 'rebuild: built' }, 'rebuild ' + (k + 1));
+  }
+
+  // T-4542: Double up's price on the selection bar, for a pick of the save's 20 longest runs of double track
+  if (want('doubleprice')) {
+    await g.act.key('Escape');
+    await g.act.tool('select');
+    const { STATE } = await import('../checks/lib/reads.mjs');
+    const r = await page.evaluate(STATE.doubleUpPricing, { n: 20 });
+    note('  double up price: ' + JSON.stringify(r));
+    add('double up price, 20 runs: every question', r.sumMs);
+    add('double up price, 20 runs: slowest question', r.maxMs);
+    add('double up price, 20 runs: pick to price', r.wallMs);
+    await page.evaluate(async () => (await import('/src/game/blueprintPick.ts')).clearBpPicked());
+    await g.act.key('Escape');
   }
 
   // stops, reorder, undo on the save's biggest line
@@ -783,6 +803,7 @@ async function main() {
         const boosting = boost(g.chrome.profile ?? g.chrome.dir ?? 'tw-editbench-');
         try {
           if (pass === 'quiet') {
+            // (held: the load's card stays up while its clock is held, which can outlast the main view's final, T-4284)
             await g.waitDemand({ timeout: Number(opt('final-wait', 900)) * 1000, held: true }).then(() => { final = true; }, () => { final = false; });
             if (!final) log('  trips were still calculating after ' + opt('final-wait', 900) + ' s: the quiet pass ran with them calculating');
           } else {

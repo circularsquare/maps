@@ -33,7 +33,8 @@ interface Registry {
   clockUtcOffset: number;
   frame: FrameSpec;
   legacyFrame: FrameSpec;
-  market: { frame: FrameSpec; rule: unknown; places: { name: string; regionName: string }[] };
+  /** `national` (T-4634): pipeline/borders.json's commute factors across national borders, by pair ("AM|AZ") and the default */
+  market: { frame: FrameSpec; rule: unknown; places: { name: string; regionName: string }[]; national?: { pairs: Record<string, number>; default: number } };
   cities: Omit<City, "aliases">[];
 }
 export const REGISTRY = registryJson as unknown as Registry;
@@ -48,6 +49,9 @@ export const NEW_GAME_FRAME: FrameSpec = REGISTRY.frame;
 export const LEGACY_FRAME: FrameSpec = REGISTRY.legacyFrame;
 /** The frame the market reports positions in. */
 export const MARKET_FRAME = makeFrame({ ...REGISTRY.market.frame, kind: "equirect" });
+/** T-4634: the country pairs closed to every crossing ("AM|AZ", in order): `market.national`'s zeros, which close a
+ * border to the market's long trips as well as to commutes and everyday outings. */
+export const CLOSED_BORDERS: readonly string[] = Object.entries(REGISTRY.market.national?.pairs ?? {}).filter(([, f]) => f === 0).map(([k]) => k).sort();
 /** T-377: the world market's frame, rule, places and every registered zone's row in registry order,
  * as `MarketPacks` reads it; `rowsText` is market-rows.json ({zone id: row}, T-776). */
 export function marketWorld(rowsText: string): string {
@@ -58,7 +62,7 @@ export function marketWorld(rowsText: string): string {
   const withFw = (r: { country?: string }) => ({ ...r, fw: fareWeight(r.country), cu: carUsdPerKm(r.country), fg: incomeGroups(r.country, eps).flatMap((g) => [g.share, g.factor]) });
   // T-1374: the attractions, for how touristy each zone is (a superholiday's lean)
   const attractions = attractionsLoaded().map((a) => [a.lng, a.lat, a.visitors]);
-  return JSON.stringify({ frame: REGISTRY.market.frame, rule: REGISTRY.market.rule, places: REGISTRY.market.places.length, rows: CITIES.flatMap((c) => { const r = rows[c.id]; return r ? [withFw(r)] : []; }), attractions });
+  return JSON.stringify({ frame: REGISTRY.market.frame, rule: REGISTRY.market.rule, places: REGISTRY.market.places.length, rows: CITIES.flatMap((c) => { const r = rows[c.id]; return r ? [withFw(r)] : []; }), closed: CLOSED_BORDERS, attractions });
 }
 
 export const activeCity = signal<CityId>(HOME_CITY);

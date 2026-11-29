@@ -56,6 +56,9 @@ export interface DemandNetwork {
   /** cars per train, per line */
   cars: Float32Array;
   fare: { base: number; perKm: number; nodes?: [number, number][]; scales?: Record<string, number>; byCity?: boolean; cityScales?: Record<string, number>; hsr?: number; ferry?: number; ferrySmall?: number; ferryLarge?: number; bus?: number; brt?: number; transfer?: number; lines?: Record<string, number>; zones?: FareArea[] };
+  /** T-4632: a sandbox's border table (game/borderTable.ts `bordersJson`), which every market part is composed with;
+   * absent where it is empty */
+  borders?: string;
   /** T-3740 (`DemandApi.set_fare_zones`): each station's fare zone code (game/fareZones.ts, the fare area's id), 0
    * for none; absent where none has one */
   fz?: Uint32Array;
@@ -83,6 +86,9 @@ export interface DemandNetwork {
    * as `hopKm`), the share of riders with a train due within their tolerance; empty or absent:
    * 1 everywhere */
   span?: Float32Array;
+  /** T-4514 (`DemandApi.set_gaps`): per period and route node as `span`, the factor on the evenly spaced wait of the
+   * shared stretch the route node leaves on; absent: 1 everywhere */
+  gaps?: Float32Array;
   /** T-1464 (`DemandApi.set_bus`): per stop (parallel to `stops`) the points of its stretch of
    * bus route, 0 for none, and their x, y after one another in `frame`; absent with no buses */
   catchN?: Uint32Array;
@@ -149,7 +155,7 @@ export interface SelSquares { xy: Float32Array; share: Float32Array; air?: Float
 export const ALL_PERIODS = (1 << PERIODS.length) - 1;
 
 /** The questions for the demand views, `ToDemand`'s and `FromDemand`'s kinds alike */
-const QUERY_KIND_LIST = ["cells", "subSums", "cellModes", "station", "flowRail", "flows", "purposes", "icSel", "icStation", "purposeModes", "transfers", "trip", "icTrip", "bare", "bareFlows", "bareSquares", "tripLengths", "airLegs", "zoneSquares", "regLegs"] as const;
+const QUERY_KIND_LIST = ["cells", "subSums", "cellModes", "station", "flowRail", "flows", "purposes", "icSel", "icStation", "purposeModes", "transfers", "trip", "icTrip", "bare", "bareFlows", "bareSquares", "tripLengths", "airLegs", "zoneSquares", "regLegs", "icEveryday"] as const;
 export type QueryKind = (typeof QUERY_KIND_LIST)[number];
 const QUERY_KINDS: ReadonlySet<string> = new Set(QUERY_KIND_LIST);
 export const isQuery = <T extends { kind: string }>(m: T): m is Extract<T, { kind: QueryKind }> => QUERY_KINDS.has(m.kind);
@@ -160,7 +166,7 @@ export const isQuery = <T extends { kind: string }>(m: T): m is Extract<T, { kin
  * question the page names a worker for (the aux worker's), go as without the split.
  */
 export const ZONE_QUERIES: ReadonlySet<QueryKind> = new Set<QueryKind>(["subSums", "station", "flowRail", "purposes", "flows", "purposeModes", "trip", "tripLengths", "bareSquares"]);
-export const MARKET_QUERIES: ReadonlySet<QueryKind> = new Set<QueryKind>(["icSel", "icStation", "icTrip", "airLegs", "regLegs"]);
+export const MARKET_QUERIES: ReadonlySet<QueryKind> = new Set<QueryKind>(["icSel", "icStation", "icTrip", "airLegs", "regLegs", "icEveryday"]);
 /** T-3373 B: an answer about a split solve lists the populations it covers (`pops`): zone ids, and this for the
  * market (every cluster's part), each over the periods of the answer's `mask` */
 export const MARKET_POP = "market";
@@ -194,7 +200,10 @@ export type ToDemand =
    * view's pack, opened ahead of the opens waiting and on its own. A pack's `level` (T-1223, `lod::COARSE` 1;
    * fine when absent): a solving worker holding the zone at another level opens it again at this one
    * (once the solve in hand ends, if it covers the zone); the aux worker opens every zone fine */
-  | { kind: "open"; packs: { id: CityId; header: string; bin: ArrayBuffer; level?: number }[]; intercity?: MarketPack[]; rows?: MarketRows; drives?: Uint8Array; corridors?: Uint8Array; bare?: boolean; first?: boolean }
+  | { kind: "open"; packs: { id: CityId; header: string; bin: ArrayBuffer; level?: number }[]; intercity?: MarketPack[]; rows?: MarketRows; drives?: Uint8Array; corridors?: Uint8Array; bare?: boolean; first?: boolean;
+      /** T-4632: with `rows`, the border table the solves will have (`DemandNetwork.borders`), so the worker's first
+       * composition is made with it */
+      borders?: string }
   /** T-301: close city packs and zones' market packs (`markets`) no longer needed, freeing their
    * WASM memory for the next pack; `bare`: the aux worker's bare copies. A pack the solve in hand
    * covers closes when that solve ends, unless an `open` of it comes first. Answered by `closed`. */
@@ -339,7 +348,9 @@ export type ToDemand =
   | { kind: "icStation"; id: number; city: CityId; version: number; round: number; station: number }
   /** one everyday purpose's local trip legs per cell by mode over this worker's periods
    * (`EverydayApi.cell_modes_of`, T-158); `purpose` indexes `EVERYDAY_KEYS` (game/purposes.ts) */
-  | { kind: "purposeModes"; id: number; city: CityId; version: number; round: number; purpose: number }
+  | { kind: "purposeModes"; id: number; city: CityId; version: number; round: number; purpose: number;
+      /** T-4658: the airport's terminals alone at the activity end (`EverydayApi.cell_modes_of_day_terminals`), not its visitors' ends counted as destinations */
+      terminals?: boolean }
   /** transfers over this worker's periods (T-176), every population and purpose together, with
    * either end at one of `nodes` (route nodes, the result arrays' order) */
   | { kind: "transfers"; id: number; city: CityId; version: number; round: number; nodes: Uint32Array }
@@ -357,7 +368,7 @@ export type ToDemand =
       near?: { place: number; gid: number } }
   /** T-325, the aux worker: a bare zone's legs per cell with no rail, any version. `purpose` -1:
    * commutes and every everyday purpose, -2: commutes alone, k >= 0: everyday kind k alone */
-  | { kind: "bare"; id: number; city: CityId; version: number; round: number; purpose: number }
+  | { kind: "bare"; id: number; city: CityId; version: number; round: number; purpose: number; terminals?: boolean }
   /** T-336, the aux worker: a bubble selection of a bare zone, as `flows` and `purposes` answer
    * for a solved one; any version */
   | { kind: "bareFlows"; id: number; city: CityId; version: number; round: number; end: number; cells: Uint32Array }
@@ -375,6 +386,9 @@ export type ToDemand =
    * this worker's periods (`IntercityApi.zone_legs_day`); `kinds`: bit 0 longer trips, bit 1
    * commutes, bit 2 + k everyday kind k */
   | { kind: "regLegs"; id: number; city: CityId; version: number; round: number; xy: Float32Array; kinds: number }
+  /** T-4610: a zone place's everyday outings across its lines by partner place over this worker's periods
+   * (`IntercityApi.everyday_partner_legs`) */
+  | { kind: "icEveryday"; id: number; city: CityId; version: number; round: number; place: number }
   /** T-2365: the zone's trips by length over this worker's periods (`DemandApi.trip_lengths_day`,
    * `EverydayApi.trip_lengths_day`); `bare`: the aux worker's for a zone open bare, every period */
   | { kind: "tripLengths"; id: number; city: CityId; version: number; round: number; bare?: boolean };
@@ -401,6 +415,8 @@ export type FromDemand =
       /** T-260 `day_factors()`: load factor per kind of day, purpose and period, then each day's
        * trip rate per purpose (sim/src/demand/days.rs) */
       days: number[];
+      /** `airport_visitors()`: the visitors' share of an airport's trip ends (sim/src/demand/everyday.rs) */
+      airportVisitors: number;
       /** WASM linear memory, bytes */
       memBytes: number;
       heap?: Heap;
@@ -608,6 +624,9 @@ export type FromDemand =
   /** T-3503: per square, legs, rail legs and walking legs at the home end, then at the destination
    * end; null: no market, or not `version` and `round` */
   | { kind: "regLegs"; id: number; city: CityId; version: number; mask: number; legs: Float64Array | null }
+  /** T-4610: four numbers a partner place with any outings (place, legs, rail legs, walking legs) over the periods
+   * in `mask`; null: no network, or not `version` and `round` */
+  | { kind: "icEveryday"; id: number; city: CityId; version: number; mask: number; legs: Float64Array | null }
   /** T-2365: eight blocks of `trip_length_edges` bins each (trips, rail, walking, no way, then their
    * km); null: not `version` and `round` (or not held here); `everyday` null for a zone without the layer */
   | { kind: "tripLengths"; id: number; city: CityId; version: number; mask: number; edges: Float32Array; commute: Float64Array | null; everyday: Float64Array | null; kinds: Float64Array | null };

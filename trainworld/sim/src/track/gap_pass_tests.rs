@@ -1,0 +1,213 @@
+//! T-4552: the 90 s minimum gap between lines at shared stops.
+use super::gap_pass::MIN_GAP_S;
+use super::move_train::Why;
+use super::moves::{self, MoveKind, Train};
+use super::overtake::tests::shinkansen;
+use super::tests::{edge, headway_line, node, set_headway, station, terminals_at_dead_ends, world};
+use super::net::ALIGHT_ONLY;
+use super::world::{Op, TrackWorld};
+
+const DAY: f64 = 86400.0;
+
+/// A track of five stops along y.
+fn five_stops(w: &mut TrackWorld, y: f64) -> Vec<u32> {
+    let n: Vec<u32> = (0..=4).map(|k| node(w, k as f64 * 1500.0, y, 0)).collect();
+    for k in 0..4 {
+        edge(w, n[k], n[k + 1], &[], 0).unwrap();
+    }
+    for &x in &n {
+        station(w, x, 200);
+    }
+    n
+}
+
+/// Two Headway lines on one track and its five stops, every 11 and every 14 minutes all day.
+fn eleven_and_fourteen() -> (TrackWorld, u32, u32) {
+    let mut w = world();
+    let n = five_stops(&mut w, 0.0);
+    terminals_at_dead_ends(&mut w);
+    let a = headway_line(&mut w, &n, [3600.0 / 660.0; 3]);
+    let b = headway_line(&mut w, &n, [3600.0 / 840.0; 3]);
+    (w, a, b)
+}
+
+/// Every stop's departures of the two lines on a weekday (day 2), as (stop, run, time, line).
+fn stop_deps(w: &TrackWorld, lines: &[u32]) -> Vec<(usize, u8, f64, u32)> {
+    let mut out = vec![];
+    for &l in lines {
+        let ls = &w.svc.lines[l as usize];
+        for t in w.svc.line_trips(&w.net, l as usize, 2.0 * DAY, 3.0 * DAY) {
+            let prof = ls.prof_of(t.run as usize, t.level as usize, 0);
+            for k in 0..4 {
+                out.push((k, t.run, t.draw + prof.dep[k], l));
+            }
+        }
+    }
+    out.sort_by(|a, b| (a.0, a.1).cmp(&(b.0, b.1)).then(a.2.total_cmp(&b.2)));
+    out
+}
+
+/// The least gap between two lines' departures, per stop and run.
+fn least_gap(v: &[(usize, u8, f64, u32)]) -> f64 {
+    v.windows(2).filter(|p| (p[0].0, p[0].1) == (p[1].0, p[1].1) && p[0].3 != p[1].3).map(|p| p[1].2 - p[0].2).fold(f64::INFINITY, f64::min)
+}
+
+fn shape(w: &TrackWorld, l: u32) -> Vec<(u8, u64, bool)> {
+    let mut v: Vec<(u8, u64, bool)> = w.svc.line_trips(&w.net, l as usize, 2.0 * DAY, 3.0 * DAY).iter().map(|t| (t.run, t.dep.to_bits(), t.next.is_some())).collect();
+    v.sort();
+    v
+}
+
+/// Lines every 11 and 14 minutes drift past each other: some pair leaves under 90 s apart. With the gap on, none does at any
+/// stop, the trains moved are the 14's (the line that runs less often), no train enters or leaves service, and each is
+/// moved within its range; with it off nothing moves.
+#[test]
+fn lines_at_eleven_and_fourteen_minutes_keep_ninety_seconds() {
+    let (mut w, a, b) = eleven_and_fourteen();
+    let before = stop_deps(&w, &[a, b]);
+    assert!(least_gap(&before) < MIN_GAP_S, "the drift brings a pair close: {}", least_gap(&before));
+    assert!(w.svc.moves_of(a as usize).is_empty() && w.svc.moves_of(b as usize).is_empty());
+    let (sa, sb) = (shape(&w, a), shape(&w, b));
+    w.gap_on = true;
+    w.retime();
+    let after = stop_deps(&w, &[a, b]);
+    assert!(least_gap(&after) >= MIN_GAP_S - 1e-3, "{}", least_gap(&after));
+    assert_eq!((shape(&w, a), shape(&w, b)), (sa, sb), "no train enters or leaves service");
+    let (ma, mb) = (w.svc.moves_of(a as usize), w.svc.moves_of(b as usize));
+    assert!(!mb.is_empty(), "some of the 14's trains move");
+    assert!(ma.iter().all(|m| m.secs.abs() < 120.0) && mb.iter().all(|m| m.secs.abs() <= 360.0 && m.secs.abs() >= 0.5));
+    assert!(mb.len() > ma.len(), "the less frequent line moves: {} against {}", mb.len(), ma.len());
+    // worked out again from the player's moves alone: the same again, and off puts them back
+    let again = (w.svc.moves_of(a as usize), w.svc.moves_of(b as usize));
+    w.retime();
+    assert_eq!((w.svc.moves_of(a as usize), w.svc.moves_of(b as usize)), again);
+    w.gap_on = false;
+    w.retime();
+    assert!(w.svc.moves_of(a as usize).is_empty() && w.svc.moves_of(b as usize).is_empty());
+    assert_eq!(stop_deps(&w, &[a, b]), before, "to the bit");
+}
+
+/// A player's step that would leave their train under 90 s from another line's train that cannot move aside is refused,
+/// naming that train; one the others can move aside from goes ahead, and the gap moves they make are worked out from it.
+#[test]
+fn a_step_under_ninety_seconds_from_a_train_that_cannot_move_aside_is_refused() {
+    let (mut w, a, b) = eleven_and_fourteen();
+    w.gap_on = true;
+    w.retime();
+    // the 14's train and the 11's train that leave the first stop closest after the morning starts
+    let day = 2.0 * DAY;
+    let pick = |w: &TrackWorld, l: u32, from: f64| w.svc.line_trips(&w.net, l as usize, from, from + 3600.0).into_iter().find(|t| t.run == 0 && t.draw >= from).unwrap();
+    let tb = pick(&w, b, day + 9.0 * 3600.0);
+    let ta = pick(&w, a, tb.draw - 300.0);
+    let (da, db) = (ta.draw - ta.moved as f64, tb.draw - tb.moved as f64);
+    // the 14's train goes to 2 minutes from the 11's: the 11's train and the others move aside as they have room to
+    let to = da + 120.0 - db;
+    let op = w.move_op(b, tb.run, tb.dep, to - w.move_range(b, tb.run, tb.dep).unwrap().now).expect("goes ahead").expect("a step");
+    w.apply(op).unwrap();
+    let now = w.svc.line_trips(&w.net, b as usize, tb.dep - 600.0, tb.dep + 600.0).into_iter().find(|t| t.run == tb.run && (t.dep - tb.dep).abs() < 0.5).unwrap();
+    assert!((now.moved as f64 - to).abs() < 1e-3 && now.draw - now.moved as f64 == db, "the step was made: {} against {to}", now.moved);
+    // the 11's train to 30 s from it: it can't, the 14's train being the player's
+    let r = w.move_range(a, ta.run, ta.dep).unwrap();
+    let want = (now.draw + 30.0 - da).clamp(r.lo, r.hi);
+    assert!((now.draw + 30.0 - da - want).abs() < 1.0, "inside the 11's range: {want} {r:?}");
+    let e = w.move_op(a, ta.run, ta.dep, want - r.now).unwrap_err();
+    assert!(matches!(e.why, Why::Gap { line, .. } if line == b), "{e:?}");
+    // a move in the other line's direction is allowed again
+    assert!(w.move_op(a, ta.run, ta.dep, (now.draw - 150.0 - da).clamp(r.lo, r.hi) - r.now).is_ok());
+    // with the gap off nothing is refused
+    w.gap_on = false;
+    assert!(w.move_op(a, ta.run, ta.dep, want - r.now).is_ok());
+}
+
+/// Trains timed with each other (an express and the local it passes) move together under the gap: the same seconds.
+#[test]
+fn trains_timed_together_keep_moving_together_under_the_gap() {
+    let (mut w, n, local, express) = shinkansen();
+    for (id, h) in [(local, 30.0f32), (express, 20.0f32)] {
+        set_headway(&mut w, id, [60.0 / h, 60.0 / h, 0.0]);
+    }
+    // a third line over the express's stops, running less often than it (so its trains and the locals timed with them move)
+    let third = headway_line(&mut w, &[n[0], n[3], n[6]], [3600.0 / 1620.0; 3]);
+    // the trains timed together as the game has them before the gap moves any
+    let timed_with = |w: &TrackWorld, l: u32| -> Vec<(Train, Vec<Train>)> {
+        let lat = w.svc.lattice(&w.net, l as usize).unwrap();
+        w.svc.line_trips(&w.net, l as usize, 2.0 * DAY, 3.0 * DAY).iter().filter_map(|t| {
+            let me = w.svc.train_at(&w.net, l as usize, t.run, moves::key_of(t.dep, lat.shift + lat.lead))?;
+            let ps = w.svc.partners(me);
+            (!ps.is_empty()).then_some((me, ps))
+        }).collect()
+    };
+    let before: Vec<(Train, Vec<Train>)> = [local, express, third].into_iter().flat_map(|l| timed_with(&w, l)).collect();
+    assert!(before.len() >= 20, "{} trains timed with another", before.len());
+    w.gap_on = true;
+    w.retime();
+    let mut together = 0;
+    for (l, m) in [express, third].into_iter().flat_map(|l| w.svc.moves_of(l as usize).iter().filter(|m| m.kind == MoveKind::Gap).map(move |m| (l, *m)).collect::<Vec<_>>()) {
+        let Some(me) = w.svc.train_at(&w.net, l as usize, m.run, m.at) else { continue };
+        for p in before.iter().filter(|b| b.0 == me).flat_map(|b| b.1.iter()) {
+            let k = w.svc.place_key(&w.net, *p).unwrap();
+            let theirs = w.svc.moves_of(p.line as usize);
+            let found = theirs.iter().find(|x| x.run == p.run && moves::apart(x.at, k) < 1.0);
+            assert!(matches!(found, Some(x) if x.kind == MoveKind::Gap && (x.secs - m.secs).abs() < 1e-3), "partner {p:?} of a train of line {l} moved {} s: {found:?}", m.secs);
+            together += 1;
+        }
+    }
+    eprintln!("{} gap moves on the express, {} on the third line, {together} partners moved with them, {} pairs left", w.svc.moves_of(express as usize).len(), w.svc.moves_of(third as usize).len(), w.gap_left);
+    assert!(together >= 1, "some train with a train timed to it was moved");
+}
+
+/// T-4553: the pass keeps each component's moves while nothing it reads changes, and works out only the components an edit
+/// touches. Every pass here is compared with the whole pass over every line (`check_whole`, on in tests), so an edit of
+/// any input that the kept moves would miss fails there: a headway, a player's move, a dwell, a speed limit, the stops, a
+/// stop that takes no one on, and a line removed.
+#[test]
+fn an_edit_works_out_only_the_components_it_touches() {
+    let mut w = world();
+    let (na, nb) = (five_stops(&mut w, 0.0), five_stops(&mut w, 30_000.0));
+    terminals_at_dead_ends(&mut w);
+    let (a1, a2) = (headway_line(&mut w, &na, [3600.0 / 660.0; 3]), headway_line(&mut w, &na, [3600.0 / 840.0; 3]));
+    let (b1, b2) = (headway_line(&mut w, &nb, [3600.0 / 600.0; 3]), headway_line(&mut w, &nb, [3600.0 / 780.0; 3]));
+    w.gap_on = true;
+    // the pass reads its own moves (the variants are timed with them), so it works its components out again once
+    for _ in 0..3 {
+        w.retime();
+    }
+    let stats = |w: &TrackWorld| (w.gap_cache.hit, w.gap_cache.miss);
+    let s = stats(&w);
+    w.retime();
+    assert_eq!((stats(&w).0 - s.0, stats(&w).1 - s.1), (2, 0), "nothing changed, nothing worked out");
+    assert!(!w.svc.moves_of(a2 as usize).is_empty() && !w.svc.moves_of(b2 as usize).is_empty(), "both corridors have gap moves");
+    let data = |w: &TrackWorld, l: u32, f: &dyn Fn(&mut super::net::LineData)| {
+        let mut d = w.net.line_data(l).unwrap();
+        f(&mut d);
+        Op::Line { id: l, data: Some(d) }
+    };
+    let moved = |w: &TrackWorld, l: u32| {
+        let t = w.svc.line_trips(&w.net, l as usize, 2.0 * DAY + 9.0 * 3600.0, 2.0 * DAY + 11.0 * 3600.0).into_iter().find(|t| t.run == 0).unwrap();
+        w.move_op(l, t.run, t.dep, 20.0).unwrap().unwrap()
+    };
+    let ops: Vec<(&str, Op, bool)> = vec![
+        ("a headway", Op::AutoTrains { id: a2, auto: Some([780; 3]), trains: w.net.line_trains[a2 as usize] }, true),
+        ("a player's move", moved(&w, b2), true),
+        ("a dwell", data(&w, a1, &|d| d.dwell_s = 55.0), true),
+        ("a speed limit", data(&w, b1, &|d| d.limit = 50), true),
+        ("a stop that takes no one on", data(&w, a2, &|d| d.only = vec![(na[2], ALIGHT_ONLY)]), true),
+        ("a shorter route", data(&w, b2, &|d| (d.stops, d.path) = (nb[..4].to_vec(), w.net.route(&nb[..4], &[]).unwrap())), true),
+    ];
+    for (what, op, _) in ops {
+        let s = stats(&w);
+        w.apply(op).unwrap();
+        for _ in 0..2 {
+            w.retime();
+        }
+        let (hit, miss) = (stats(&w).0 - s.0, stats(&w).1 - s.1);
+        eprintln!("{what}: {hit} components kept, {miss} worked out");
+        assert!(miss >= 1 && hit >= 1, "{what}: the edited corridor is worked out, the other kept ({hit} kept, {miss} worked out)");
+    }
+    // a line removed: its corridor's pass is worked out again with the line gone
+    w.apply(Op::Line { id: a1, data: None }).unwrap();
+    for _ in 0..2 {
+        w.retime();
+    }
+    assert!(w.svc.moves_of(a1 as usize).iter().all(|m| m.kind != MoveKind::Gap));
+}

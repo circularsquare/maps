@@ -165,7 +165,7 @@ export const incomeByDay = computed<Income[]>(() => {
   const was = incomeMemo, same = !!was && was.w === w && was.t === t && was.zl === zl;
   if (same && sameList(views, was.views)) return was.out;
   const own = views.map((v, k) => (!kindMade(k, near, rush) ? null : same && v === was.views[k] ? was.out[k] : timed("money.income", () => incomeFor(w, t, v, was?.out[k], k))));
-  if (checkPatches()) own.forEach((x, k) => { if (x && x !== was?.out[k] && !sameBuilt(x, freshly(() => incomeFor(w, t, views[k], was?.out[k], k)))) console.error("T-4150 check: the fare income kept per line differs from a whole build"); });
+  if (checkPatches()) own.forEach((x, k) => { if (x && x !== was?.out[k] && !sameBuilt(x, freshly(() => incomeFor(w, t, views[k], was?.out[k], k)), SNAP_CHECK)) console.error("T-4150 check: the fare income kept per line differs from a whole build"); });
   const out = own.map((x, k) => x ?? own[PLAIN_KIND[k]]!);
   incomeMemo = { w, t, zl, views, out };
   return out;
@@ -258,12 +258,17 @@ function incomeLine(w: WorldView, l: LineInput, dv: DemandView | null, m: MoneyT
 /** A running line's income terms from its own figures, its part of the network's base fares (`baseTrips`, which any line's
  * edit moves), the network's rail trips a boarding and the economy; NaN for any: not made yet. */
 function ownMoney(own: IncomeOwn, based: number, tpb: number, x: number): IncomeLine {
-  const per = PERIODS.map(() => 0), rode = PERIODS.map(() => 0), rides = own.riders * tpb;
-  own.share.forEach((share, p) => {
-    per[p] = (faresFor(own.fares, based * share, own.pkmPaid[p], own.mul) + (own.fareX?.[p] ?? 0)) * x;
-    rode[p] = rides * share;
-  });
-  return { own, old: false, based, tpb, x, per, rode, money: { perHour: per.map((v, p) => v / PERIOD_HOURS[p] / 1e6), rides: rode.map((v, p) => v / PERIOD_HOURS[p]) } };
+  // T-4284 stage 5: every line's money is made again whenever any line's part of the base moves, so no closures here
+  const n = PERIODS.length, share = own.share, fareX = own.fareX, rides = own.riders * tpb;
+  const per = new Array<number>(n).fill(0), rode = new Array<number>(n).fill(0);
+  for (let p = 0; p < share.length; p++) {
+    per[p] = (faresFor(own.fares, based * share[p], own.pkmPaid[p], own.mul) + (fareX?.[p] ?? 0)) * x;
+    rode[p] = rides * share[p];
+  }
+  const perHour = new Array<number>(per.length), ridesHour = new Array<number>(rode.length);
+  for (let p = 0; p < per.length; p++) perHour[p] = per[p] / PERIOD_HOURS[p] / 1e6;
+  for (let p = 0; p < rode.length; p++) ridesHour[p] = rode[p] / PERIOD_HOURS[p];
+  return { own, old: false, based, tpb, x, per, rode, money: { perHour, rides: ridesHour } };
 }
 
 /** A line's boardings' mean base fare multiplier, by the stop each boards at (T-1277). */
@@ -290,14 +295,20 @@ const baseLast = new WeakMap<DemandView, { w: WorldView; fares: MoneyTerms["fare
  * the world last read, null for a line that takes none */
 type BasePart = { extra: number[]; pk: number; sc: number; b: number; own: number };
 const baseLinesBy = new Map<unknown, PerLine<BasePart | null>>();
+/** T-4284: the part of the base fares last given to each line, by kind (see `baseTrips`) */
+const snappedLast = new Map<unknown, Map<string, number>>();
+/** a line's part of the base fares counts as unmoved within this fraction of itself: far under what any figure shows */
+const BASE_SNAP = 1e-6;
+/** what the DEV checks of the figures made from those parts allow between a kept build and a whole one */
+export const SNAP_CHECK = 1e-5;
 
 /** `kind`: which of the caller's demand views `dv` is (each line's parts are kept per kind, T-4284) */
-export function baseTrips(w: WorldView, dv: DemandView | null, fares: MoneyTerms["fares"], kind: unknown, byBoardings = BASE_BY_BOARDINGS): Map<string, number> {
+export function baseTrips(w: WorldView, dv: DemandView | null, fares: MoneyTerms["fares"], kind: unknown, byBoardings = BASE_BY_BOARDINGS): ReadonlyMap<string, number> {
   const out = new Map<string, number>();
   if (!dv) return out;
   // (zone boundaries arriving re-place the stops, and with them their fare scales: `lineGeo`)
   const was = baseLast.get(dv), zl = zonesLoaded.peek();
-  if (was && !freshNow() && was.w === w && was.fares === fares && was.by === byBoardings && was.zl === zl) return new Map(was.out);
+  if (was && !freshNow() && was.w === w && was.fares === fares && was.by === byBoardings && was.zl === zl) return was.out;
   let boardingsAll = 0;
   for (const l of w.save.lines) boardingsAll += dv.lines.get(l.id)?.ridersPerDay ?? 0;
   const perBoarding = boardingsAll > 0 ? Math.min(1, dv.railTripsPerDay / boardingsAll) : 1;
@@ -342,9 +353,20 @@ export function baseTrips(w: WorldView, dv: DemandView | null, fares: MoneyTerms
     for (let i = 0; i < ids.length; i++) if (!held[i] && c * wt[i] > cap[i]) { held[i] = true; got[i] = cap[i]; left -= cap[i]; more = true; }
     if (!more) { for (let i = 0; i < ids.length; i++) if (!held[i]) got[i] = c * wt[i]; break; }
   }
-  ids.forEach((id, i) => out.set(id, got[i]));
-  if (!freshNow()) baseLast.set(dv, { w, fares, by: byBoardings, zl, out });
-  return new Map(out);
+  if (freshNow()) ids.forEach((id, i) => out.set(id, got[i]));
+  else {
+    // T-4284: a part within BASE_SNAP of the one last given for this kind is that one, so a line the edit did not touch
+    // keeps its money (every line's part moves in the last digits when any line's does)
+    let was = snappedLast.get(kind);
+    if (!was) snappedLast.set(kind, was = new Map());
+    ids.forEach((id, i) => {
+      const o = was!.get(id), v = got[i], s = o !== undefined && Math.abs(v - o) <= BASE_SNAP * Math.abs(o) ? o : v;
+      was!.set(id, s);
+      out.set(id, s);
+    });
+    baseLast.set(dv, { w, fares, by: byBoardings, zl, out });
+  }
+  return out;
 }
 /** A running line's own part of the base share, null when it takes none (not running, no figures for its stops). */
 function basePart(w: WorldView, l: LineInput, dv: DemandView, fares: MoneyTerms["fares"]): BasePart | null {

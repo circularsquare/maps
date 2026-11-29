@@ -5,8 +5,15 @@
 //   node trainworld/checks/agent-tree.mjs land <name> "<one sentence>" [--into tw/track] [--dry-run]   orchestrator: one commit on master
 //   node trainworld/checks/agent-tree.mjs remove <name> [--force]
 //   node trainworld/checks/agent-tree.mjs finish <name> "<one sentence>" [--task T-1,T-2 --outcome "..." [--notes notes/T-1.md]]
+//        [--left T-3 "<context>" [--left-title "<title>"] [--left-goal "<goal>"]]   a task the landing leaves open: its Context (and
+//        title and Goal) rewritten to what is left (tasks.py left, T-4666); repeatable. Without --task, one of --left or --no-task
+//        (tooling with no task) is required.
 //        [--keep-tree] [--dry-run] [--log <file>] [--into tw/track]   orchestrator: land + archive in one go, one line per step (T-3554)
 //        [--coauthor "Name <email>"]   repeatable: a contributor credited in the commit's trailer
+//        [--skip-checks]   land although a quick check fails
+// T-4648: `land` and `finish` first run the quick checks for the folders the tree changed (typecheck for app/, ruff for
+// pipeline/ and tools/ .py files, the pipeline's unit tests for pipeline/), a few seconds, before anything is changed; a failure
+// stops the landing and prints the tail of its output. `--skip-checks` is for a check already failing on master.
 //   node trainworld/checks/agent-tree.mjs sync-track [tw/track] [--dry-run]   merge master into tw/track (T-4016)
 // `--into tw/<x>` (default master; `finish` and `land`) lands on that branch instead: rebased onto it, squashed into one
 // commit, fast-forwarded in the branch's own worktree maps/.tw-trees/_<x> (made on first use, with the same junctions),
@@ -14,9 +21,9 @@
 // trainworld/changelog/next-track.json on the branch, for the release merge. `tasks.py done` still runs in the main tree.
 // `sync-track` merges master into the branch there, with the same conflict rule as land; a conflict elsewhere leaves the
 // merge open in the worktree and says so.
-// A rebase conflict in DECISIONS.md, ARCHIVE.md, notes/*.md or research/*.md keeps both sides (master's first); any other
-// conflict stops. If master will not fast-forward over the main tree's uncommitted edits, the message names the files
-// and the command. `remove` and `finish` name the processes that may hold a tree (never kill them), refuse when this
+// A rebase conflict in ARCHIVE.md (the one doc that only grows) keeps both sides (master's first); any other conflict stops,
+// DECISIONS.md and notes included, since those are edited in place and keeping both would land the replaced text too (T-4648).
+// If master will not fast-forward over the main tree's uncommitted edits, the message names the files and the command. `remove` and `finish` name the processes that may hold a tree (never kill them), refuse when this
 // shell's cwd is inside it, and clean up an empty folder a failed removal left (T-3665).
 // T-4180: `land` and `finish` stop (before changing anything) when the tree has a merge, rebase, cherry-pick or revert in
 // progress. Merge commits already on the branch (master merged into the tree) are handled: the branch is squashed to its net
@@ -197,9 +204,10 @@ function restoreGameJson(dir) {
   fs.rmSync(copiedFile(dir), { force: true });
 }
 
-// T-3665: a rebase conflict in a doc that only ever grows (both sides added lines, or both added the same note) keeps
-// both texts, master's first; any other conflict stops as before. If one side already holds the other, that side is kept.
-const APPEND_ONLY = /^trainworld\/(DECISIONS\.md|ARCHIVE\.md|notes\/.+\.md|research\/.+\.md)$/;
+// T-3665: a rebase conflict in a doc that only ever grows (both sides added lines) keeps both texts, master's first; any other
+// conflict stops. If one side already holds the other, that side is kept. T-4648: only ARCHIVE.md grows that way now;
+// DECISIONS.md, notes/ and research/ are rewritten in place, so keeping both would land the replaced text beside the new.
+const APPEND_ONLY = /^trainworld\/ARCHIVE\.md$/;
 const CONFLICT = /^<<<<<<< [^\n]*\n([\s\S]*?)(?:^\|\|\|\|\|\|\| [^\n]*\n[\s\S]*?)?^=======\r?\n([\s\S]*?)^>>>>>>> [^\n]*(?:\n|$)/gm;
 function keepBoth(text) {
   return text.replace(CONFLICT, (_, a, b) => {
@@ -218,7 +226,7 @@ function rebaseOnto(dir, onto = 'master') {
     const bad = unmerged.filter((l) => !/^(AA|UU) /.test(l) || !APPEND_ONLY.test(l.slice(3).trim()));
     if (bad.length) {
       fail(`the rebase onto ${onto} stopped on a conflict in ${dir}: ${bad.map((l) => l.slice(3).trim()).join(', ')}. Resolve there and \`git rebase --continue\`, or \`git rebase --abort\`; then land again ` +
-        `(only a conflict in DECISIONS.md, ARCHIVE.md, notes/*.md or research/*.md is merged by keeping both sides)`);
+        `(only a conflict in ARCHIVE.md, which only grows, is merged by keeping both sides; DECISIONS.md and notes are edited in place, so decide those by hand)`);
     }
     for (const l of unmerged) {
       const rel = l.slice(3).trim();
@@ -356,6 +364,70 @@ function writeTrackLog(dir, items) {
   return n;
 }
 
+// T-4648: the quick checks for the folders a landing touches, run in the tree before anything changes. Typecheck when app/
+// changed, ruff when a .py under pipeline/ or tools/ did (the rule set is trainworld/ruff.toml), the pipeline's unit tests when
+// a .py under pipeline/ did. Returns a summary line; a failure throws with the tail of the output.
+// Ruff judges only what the tree changed: the .py files it touched, and only the diagnostics those files did not already
+// have at the merge base (so an old tree, or a landing into tw/track, is not stopped by errors master fixed since).
+function ruffOwn(dir, tw, ruff, into) {
+  const root = path.join(dir, 'trainworld');
+  const base = git(dir, 'merge-base', 'HEAD', into);
+  const rels = tw.filter((f) => /^trainworld\/(pipeline|tools)\/.*\.py$/.test(f) && fs.existsSync(path.join(dir, f))).map((f) => f.slice('trainworld/'.length));
+  if (!rels.length) return { ok: true, out: '' };
+  const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1' };
+  const json = (r) => { try { return JSON.parse(r.stdout || '[]'); } catch { return null; } };
+  const r = spawnSync(ruff, ['check', '--output-format', 'json', '--no-cache', ...rels], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true, env });
+  if (r.error) return { ok: false, out: String(r.error.message) };
+  if (r.status === 0) return { ok: true, out: '' };
+  const now = json(r);
+  if (!now) return { ok: false, out: `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n').slice(-40).join('\n') };
+  const key = (d) => `${path.relative(root, d.filename).replace(/\\/g, '/')}|${d.code}`;
+  const had = new Map();
+  for (const rel of new Set(now.map((d) => key(d).split('|')[0]))) {
+    let text = null;
+    try { text = execFileSync('git', ['-C', dir, 'show', `${base}:trainworld/${rel}`], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { /* new file: nothing was there */ }
+    if (text === null) continue;
+    const b = spawnSync(ruff, ['check', '--output-format', 'json', '--no-cache', '--stdin-filename', rel, '-'], { cwd: root, input: text, encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true, env });
+    for (const d of json(b) ?? []) { const k = `${rel}|${d.code}`; had.set(k, (had.get(k) ?? 0) + 1); }
+  }
+  // per file and rule, the first N diagnostics are the old ones; any beyond that the tree added
+  const seen = new Map();
+  const added = now.filter((d) => { const k = key(d); const n = (seen.get(k) ?? 0) + 1; seen.set(k, n); return n > (had.get(k) ?? 0); });
+  if (!added.length) return { ok: true, out: '' };
+  return { ok: false, out: added.slice(0, 40).map((d) => `${key(d).split('|')[0]}:${d.location?.row}:${d.location?.column}: ${d.code} ${d.message}`).join('\n') };
+}
+function quickChecks(dir, into = 'master') {
+  const { tw } = changes(dir, into);
+  const touched = (folder, ext) => tw.some((f) => f.startsWith(`trainworld/${folder}/`) && (!ext || f.endsWith(ext)));
+  const root = path.join(dir, 'trainworld');
+  const steps = [];
+  if (touched('app')) steps.push(['typecheck', process.execPath, [path.join(root, 'app', 'node_modules', 'typescript', 'bin', 'tsc'), '--noEmit'], path.join(root, 'app')]);
+  if (touched('pipeline', '.py') || touched('tools', '.py')) steps.push(['ruff', null, null, root]);
+  if (touched('pipeline', '.py')) steps.push(['pipeline tests', pythonExe(), ['-m', 'unittest', 'discover', '-s', 'pipeline', '-p', 'test_*.py'], root]);
+  if (!steps.length) return 'quick checks: nothing to run for the folders changed';
+  const done = [];
+  for (const [label, cmd, args, cwd] of steps) {
+    const t0 = Date.now();
+    if (label === 'ruff') {
+      const o = ruffOwn(dir, tw, path.join(maps, 'venv', 'Scripts', 'ruff.exe'), into);
+      const secs = ((Date.now() - t0) / 1000).toFixed(1);
+      if (LOG) fs.appendFileSync(LOG, `quick check ruff (${secs} s, ${o.ok ? 'ok' : 'failed'})\n${o.out}\n`);
+      if (!o.ok) throw new Error(`the ruff check failed on what this tree changed, so nothing was landed or changed:\n${o.out}\nFix it in the tree and land again (--skip-checks lands anyway, for a check already failing on master).`);
+      done.push(`ruff ok ${secs} s`);
+      continue;
+    }
+    const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true, env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+    const secs = ((Date.now() - t0) / 1000).toFixed(1);
+    if (LOG) fs.appendFileSync(LOG, `quick check ${label} (${secs} s, exit ${r.status})\n${r.stdout ?? ''}${r.stderr ?? ''}`);
+    if (r.error || r.status !== 0) {
+      const out = r.error ? String(r.error.message) : `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n').slice(-40).join('\n');
+      throw new Error(`the ${label} check failed, so nothing was landed or changed:\n${out}\nFix it in the tree and land again (--skip-checks lands anyway, for a check already failing on master).`);
+    }
+    done.push(`${label} ok ${secs} s`);
+  }
+  return `quick checks: ${done.join(', ')}`;
+}
+
 // T-4180: a tree mid-merge, mid-rebase or mid-cherry-pick must not be landed: committing it would make a merge commit
 // that the rebase below drops (lost work, 2026-11-24). Returns the problem as a sentence, or '' when the tree is clean.
 function inProgress(dir) {
@@ -430,6 +502,23 @@ function landTree(dir, branch, message, coauthors = [], t = intoOf('master')) {
   return tw;
 }
 
+// T-4571: a landing changes app/ at the merge and the WASM only minutes later, so a gate (world_run.py freeze_app) copying app/
+// in between would serve a page its WASM can't run. Landing holds this file from before the merge until the WASM is built;
+// freeze_app waits while it exists (a dead owner's or a 45-minute-old one is ignored).
+const landingLock = path.join(maps, 'trainworld', 'data', 'work', 'landing.lock');
+let holdingLanding = false;
+function releaseLanding() {
+  if (!holdingLanding) return;
+  holdingLanding = false;
+  try { if (JSON.parse(fs.readFileSync(landingLock, 'utf8')).pid === process.pid) fs.rmSync(landingLock, { force: true }); } catch { /* gone */ }
+}
+function holdLanding() {
+  fs.mkdirSync(path.dirname(landingLock), { recursive: true });
+  fs.writeFileSync(landingLock, JSON.stringify({ pid: process.pid, since: new Date().toISOString() }));
+  if (!holdingLanding) process.on('exit', releaseLanding);
+  holdingLanding = true;
+}
+
 // Agents' pages in the main tree load its WASM bindings, which a landed Rust change leaves stale
 // (three agents hit "set_part is not a function" after T-1543, 2026-10-27).
 function rebuildWasm(root = maps) {
@@ -449,6 +538,14 @@ const pythonExe = () => {
   const v = path.join(maps, 'venv', 'Scripts', 'python.exe');
   return fs.existsSync(v) ? v : 'python';
 };
+// T-4661: the agent leaves the board and its taking marks clear once its tree lands (tasks.py release); a failure only warns.
+function releaseBoard(name) {
+  if (process.env.TW_NO_BOARD) return;
+  const r = spawnSync(pythonExe(), [path.join(maps, 'trainworld', 'tools', 'tasks.py'), 'release', name], { cwd: maps, encoding: 'utf8', windowsHide: true });
+  const out = `${r.stdout ?? ''}${r.stderr ?? ''}`.trim();
+  if (r.status !== 0) warn(`tasks.py release ${name} failed (exit ${r.status}): ${out}`);
+  else if (out) { if (LOG) fs.appendFileSync(LOG, `${out}\n`); else console.log(out); }
+}
 const readJsonText = (text) => { try { return JSON.parse(text); } catch (e) { throw new Error(`${CHANGELOG} is not valid JSON: ${e.message}`); } };
 
 // New items in the tree's next.json (ids the tree's base does not have) and whether anything else in it differs.
@@ -469,12 +566,23 @@ function treeChangelog(dir, into = 'master') {
   };
 }
 
+// tasks.py left for one --left of finish; dry only checks (the main tree's TASKS.md is the one it reads and edits).
+function leftArgs(l, dry) {
+  const a = [path.join(maps, 'trainworld', 'tools', 'tasks.py'), 'left', l.id, '--context', l.context];
+  if (l.title) a.push('--title', l.title);
+  if (l.goal) a.push('--goal', l.goal);
+  if (dry) a.push('--dry-run');
+  return a;
+}
+
 function finishTree(args) {
   const o = { keep: false, dry: false, coauthor: [] };
   const words = [];
+  const left = [];
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a === '--keep-tree') o.keep = true;
+    else if (a === '--skip-checks') o.skipChecks = true;
     else if (a === '--dry-run') o.dry = true;
     else if (a === '--into') {
       if (i + 1 >= args.length) { console.error('--into needs a branch'); process.exit(2); }
@@ -483,6 +591,17 @@ function finishTree(args) {
     else if (a === '--coauthor') {
       if (i + 1 >= args.length) { console.error('--coauthor needs "Name <email>"'); process.exit(2); }
       o.coauthor.push(args[++i]);
+    }
+    else if (a === '--no-task') o.noTask = true;
+    else if (a === '--left') {
+      if (i + 2 >= args.length) { console.error('--left needs a task id and a context: --left T-3 "<what is done, what is left>"'); process.exit(2); }
+      if (args[i + 2].startsWith('--')) { console.error(`--left ${args[i + 1]} needs its context in quotes, got ${args[i + 2]}`); process.exit(2); }
+      left.push({ id: args[i + 1].trim(), context: args[i + 2] });
+      i += 2;
+    }
+    else if (a === '--left-title' || a === '--left-goal') {
+      if (i + 1 >= args.length || !left.length) { console.error(`${a} needs a value and follows the --left it belongs to`); process.exit(2); }
+      left[left.length - 1][a.slice(7)] = args[++i];
     }
     else if (['--task', '--outcome', '--notes', '--log'].includes(a)) {
       if (i + 1 >= args.length) { console.error(`${a} needs a value`); process.exit(2); }
@@ -493,6 +612,17 @@ function finishTree(args) {
   const tasks = o.task ? String(o.task).split(',').map((t) => t.trim()).filter(Boolean) : [];
   if (!message) { console.error('finish needs a commit sentence'); process.exit(2); }
   if (tasks.length && !o.outcome) { console.error('--task needs --outcome "..."'); process.exit(2); }
+  if (o.noTask && (tasks.length || left.length)) { console.error('--no-task is for a landing with no task: drop it, or drop --task and --left'); process.exit(2); }
+  if (!tasks.length && !left.length && !o.noTask) {
+    console.error('finish needs the task\'s fate: --task T-1 --outcome "..." when it is done, --left T-1 "<what is done, what is left>" when the task stays open (its Context is rewritten), or --no-task for tooling with no task');
+    process.exit(2);
+  }
+  for (const l of left) {
+    if (tasks.includes(l.id)) { console.error(`${l.id} is in both --task and --left`); process.exit(2); }
+    const chk = leftArgs(l, true);   // before anything is changed: open task, word limits
+    const r = spawnSync(pythonExe(), chk, { cwd: maps, encoding: 'utf8', windowsHide: true });
+    if (r.status !== 0) { console.error(`--left ${l.id} refused: ${`${r.stdout ?? ''}${r.stderr ?? ''}`.trim()}`); process.exit(2); }
+  }
   const { dir, branch } = treeOf(name);
   const t = intoOf(o.into);
   const into = t.branch;
@@ -507,18 +637,23 @@ function finishTree(args) {
   const tag = o.dry ? '(dry run) ' : '';
   const targetName = t.track ? `${into} (${path.basename(t.dir)})` : 'master';
   const line = (n, text) => console.log(`[${n}/5] ${tag}${text}`);
-  const state = { moved: [], landed: false, wasm: false, removed: false, doneTasks: [], simChanged: false };
+  const state = { moved: [], landed: false, wasm: false, removed: false, doneTasks: [], leftDone: [], simChanged: false };
   let step = 0;
   const later = () => {
     const todo = [];
     if (!state.landed) return todo;
     if (!state.wasm && state.simChanged) todo.push(`npm run wasm --prefix ${path.join(t.dir, 'trainworld', 'app')}`);
     if (!state.removed && !o.keep) todo.push(`node trainworld/checks/agent-tree.mjs remove ${name}`);
+    for (const l of left.filter((l) => !state.leftDone.includes(l.id))) todo.push(`venv\\Scripts\\python.exe trainworld/tools/tasks.py left ${l.id} --context "..."`);
     for (const t of tasks.filter((t) => !state.doneTasks.includes(t))) todo.push(`venv\\Scripts\\python.exe trainworld/tools/tasks.py done ${t} --outcome "..."`);
     return todo;
   };
   { const p = inProgress(dir); if (p) { console.error(`finish stopped before changing anything: ${p}`); process.exit(1); } }
   try {
+    // 0: quick checks, before anything is changed
+    step = 0;
+    if (o.skipChecks) console.log('[0] quick checks skipped (--skip-checks)');
+    else console.log(`[0] ${tag}${quickChecks(dir, into)}`);
     // 1: changelog items an agent put in its own tree
     step = 1;
     const cl = treeChangelog(dir, into);
@@ -564,8 +699,10 @@ function finishTree(args) {
       line(2, `land ${branch}: ${tw.length} trainworld file(s), ${git(dir, 'rev-list', '--count', `${into}..HEAD`)} branch commit(s) plus any uncommitted work, rebased onto ${targetName} and squashed into one commit "${message}"`);
       if (t.track && fs.existsSync(path.join(t.dir, '.git')) && git(t.dir, 'status', '--porcelain', '--untracked-files=no')) throw new Error(`${t.dir} (the ${into} checkout) has uncommitted edits; commit or discard them there first`);
     } else {
+      holdLanding();
       const tw = landTree(dir, branch, message, o.coauthor, t);
       state.landed = true;
+      if (!o.keep) releaseBoard(name);
       state.simChanged = tw.some((f) => f.startsWith('trainworld/sim/'));
       line(2, `landed ${branch} on ${targetName}: ${git(t.dir, 'log', '-1', '--format=%h %s')} (${tw.length} trainworld file(s))`);
     }
@@ -575,6 +712,7 @@ function finishTree(args) {
       if (!o.dry) { rebuildWasm(t.dir); state.wasm = true; }
       line(3, `wasm: sim/ changed, ${t.track ? `${path.basename(t.dir)}'s` : "main tree's"} WASM ${o.dry ? 'would be rebuilt' : 'rebuilt'}`);
     } else line(3, 'wasm: sim/ unchanged, no rebuild');
+    releaseLanding();
     // 4: remove the tree
     step = 4;
     if (o.keep) line(4, `tree kept: ${dir}`);
@@ -587,7 +725,15 @@ function finishTree(args) {
     }
     // 5: tasks
     step = 5;
-    if (!tasks.length) line(5, 'tasks: none given');
+    if (left.length) {
+      for (const l of left) {
+        if (o.dry) continue;
+        run(pythonExe(), leftArgs(l, false), { cwd: maps });
+        state.leftDone.push(l.id);
+      }
+      line(5, `tasks left open: ${left.map((l) => l.id).join(', ')} ${o.dry ? 'would get' : 'got'} the new Context`);
+    }
+    if (!tasks.length) line(5, o.noTask ? 'tasks: none (--no-task)' : 'tasks: none to archive');
     else {
       const archived = fs.existsSync(path.join(maps, 'trainworld', 'ARCHIVE.md')) ? fs.readFileSync(path.join(maps, 'trainworld', 'ARCHIVE.md'), 'utf8') : '';
       const already = [];
@@ -605,7 +751,8 @@ function finishTree(args) {
     if (!o.dry) console.log(`log: ${LOG}${warned ? ` (${warned} warning(s) in it)` : ''}`);
     else console.log('dry run: nothing changed');
   } catch (e) {
-    const names = ['', 'changelog', 'land', 'wasm', 'remove tree', 'tasks'];
+    releaseLanding();
+    const names = ['quick checks', 'changelog', 'land', 'wasm', 'remove tree', 'tasks'];
     console.error(`FAILED at step ${step}/5 (${names[step]}):\n${e.message}`);
     console.error(`state: ${state.moved.length ? `${state.moved.length} changelog item(s) already moved to the main tree and reverted in the tree (do not move again). ` : ''}${state.landed ? `${into} has the landing commit (${git(maps, 'log', '-1', '--format=%h', into)}). ` : `${into} is unchanged by this run. `}${state.removed ? 'tree removed. ' : 'tree still there. '}${state.doneTasks.length ? `tasks archived: ${state.doneTasks.join(', ')}. ` : ''}`);
     const left = later();
@@ -615,7 +762,7 @@ function finishTree(args) {
   }
 }
 
-// T-4016: merge master into the track branch, in its own worktree. A conflict in an append-only doc keeps both sides; any
+// T-4016: merge master into the track branch, in its own worktree. A conflict in ARCHIVE.md keeps both sides; any
 // other conflict stops with the merge left open there. master is only read.
 function syncTrack(args) {
   const dry = args.includes('--dry-run');
@@ -644,7 +791,7 @@ function syncTrack(args) {
     const bad = unmerged.filter((l) => !/^(AA|UU) /.test(l) || !APPEND_ONLY.test(l.slice(3).trim()));
     if (bad.length) {
       fail(`the merge of master into ${t.branch} stopped on a conflict in ${t.dir}: ${bad.map((l) => l.slice(3).trim()).join(', ')}. Resolve there and \`git commit\`, or \`git merge --abort\`; then sync-track again ` +
-        `(only a conflict in DECISIONS.md, ARCHIVE.md, notes/*.md or research/*.md is merged by keeping both sides)`);
+        `(only a conflict in ARCHIVE.md, which only grows, is merged by keeping both sides; DECISIONS.md and notes are edited in place, so decide those by hand)`);
     }
     for (const l of unmerged) {
       const rel = l.slice(3).trim();
@@ -698,15 +845,17 @@ if (cmd === 'new') {
 } else if (cmd === 'land') {
   const { dir, branch } = treeOf(name);
   const words = [];
-  let intoArg, dry = false;
+  let intoArg, dry = false, skipChecks = false;
   for (let i = 0; i < rest.length; i++) {
     if (rest[i] === '--into') { intoArg = rest[++i]; if (!intoArg) fail('--into needs a branch'); }
     else if (rest[i] === '--dry-run') dry = true;
+    else if (rest[i] === '--skip-checks') skipChecks = true;
     else words.push(rest[i]);
   }
   const t = intoOf(intoArg);
+  if (!fs.existsSync(dir)) fail(`no tree ${dir}`);
+  if (!skipChecks) { try { console.log(quickChecks(dir, t.branch)); } catch (e) { fail(e.message); } }
   if (dry) {
-    if (!fs.existsSync(dir)) fail(`no tree ${dir}`);
     if (t.track && !hasBranch(t.branch)) fail(`no branch ${t.branch}`);
     { const p = inProgress(dir); if (p) fail(p); }
     const ch = changes(dir, t.branch);
@@ -716,8 +865,11 @@ if (cmd === 'new') {
     if (t.track && fs.existsSync(path.join(t.dir, '.git')) && git(t.dir, 'status', '--porcelain', '--untracked-files=no')) console.log(`${t.dir} has uncommitted edits: the real land would stop`);
     process.exit(0);
   }
+  holdLanding();
   const tw = landTree(dir, branch, words.join(' ').trim(), [], t);
+  releaseBoard(name);
   if (tw.some((f) => f.startsWith('trainworld/sim/'))) rebuildWasm(t.dir);
+  releaseLanding();
 } else if (cmd === 'sync-track') {
   syncTrack([name, ...rest].filter(Boolean));
 } else if (cmd === 'finish') {

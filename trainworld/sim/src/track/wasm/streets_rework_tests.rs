@@ -64,6 +64,26 @@ fn streets_landing_time_again_only_the_bus_lines_they_meet() {
     assert_eq!(times(&a, &lines), times(&whole, &[n2, f2]));
 }
 
+/// T-4585: speeds whose box meets a bus line's route but that speak nowhere along it time nothing again (they would only
+/// settle the network again, which is path dependent, T-4239)
+#[test]
+fn speeds_that_speak_nowhere_along_a_route_time_nothing_again() {
+    let mut a = api();
+    let line = bus(&mut a, 0.0);
+    let (lon_nowhere, _) = a.w.net.frame().to_lonlat(-600_000.0, 0.0);
+    assert_eq!(grid(&mut a, lon_nowhere, 40.758), 1, "the first speeds time every bus line again");
+    let before = times(&a, &[line]);
+    // a pack whose box spans the route (squares from y -1 to 5 km), with dense zones only in its top row, 3 to 5 km off it
+    let (pop, jobs) = ([40_000.0f32, 40_000.0], [40_000.0f32, 40_000.0]);
+    let off = a.add_pack_streets(2000.0, -1000.0, -1000.0, 4, 3, &pop, &jobs, &[0, 1], &[0, 3], &[2, 2], &[], &[1, 1], -73.985, 40.758);
+    assert_eq!(off, 0, "no line's pace moved");
+    assert_eq!(times(&a, &[line]), before);
+    // the same zones on the route's row: timed again
+    let on = a.add_pack_streets(2000.0, -1000.0, -1000.0, 4, 3, &pop, &jobs, &[0, 1], &[0, 3], &[0, 0], &[], &[1, 1], -73.985, 40.758);
+    assert_eq!(on, 1);
+    assert_ne!(times(&a, &[line]), before);
+}
+
 /// T-4193: a save's bus routes' points, read without deriving it, are the loaded network's bus routes' points
 #[test]
 fn save_bus_points_are_the_loaded_bus_routes() {

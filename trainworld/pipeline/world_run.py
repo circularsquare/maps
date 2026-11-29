@@ -9,6 +9,15 @@ agent judgement (docs/world-run.md "Running the pipeline"; design notes/T-535.md
 
     select   --rows a,b,c  (in plan order, any status but shipped or gated) | --countries GB,PT |
              --limit N (the next N planned or half-done rows in plan order; default 10)
+             --rows a,b,c --rebuild T-123  shipped (or parked) rows built again on today's code
+                              (T-4659): the whole call is refused if any row is built, gated, held,
+                              claimed by a live run, or shipped but not registered; then the shared
+                              files and the packs of every country their joint solve touches are
+                              backed up (tools/country/backup.py T123 <batch>), and the rows set
+                              planned and claimed in one plan write, so no other run or replan
+                              takes them between. The old pack serves until the new one gates. The
+                              run exits 3 if any of them ends unshipped (restore.py names the undo).
+                              With `plan`, what it would do; nothing written.
     options  --jobs N         cores in all (default 2; 12 only on an overnight run Anita approves)
              --workers W      rows built at once (default N, each step on one thread: a build
                               step uses about 0.9 cores whatever threads it is given, T-966)
@@ -98,6 +107,27 @@ BIG_PEOPLE = 15e6
 # end. 0: one gate after the builds. A chunk takes GATE_SLOTS of the run's build slots.
 GATE_CHUNK = int(os.environ.get("TW_GATE_CHUNK", 10))
 GATE_SLOTS = 2
+
+
+def wait_for_landing(limit=45 * 60):
+    """T-4571: agent-tree.mjs holds data/work/landing.lock from before it merges a tree until its WASM is
+    built, and app/ is out of step with the WASM in between; wait for it. A dead owner's lock, or one older
+    than `limit` seconds, is ignored."""
+    lock = REAL / "data/work/landing.lock"
+    announced = False
+    while lock.exists():
+        try:
+            pid = json.loads(lock.read_text(encoding="utf-8")).get("pid")
+            age = time.time() - lock.stat().st_mtime
+        except (OSError, ValueError):
+            return
+        alive = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True).stdout.count(str(pid)) if os.name == "nt" and pid else (pid is not None and Path(f"/proc/{pid}").exists())
+        if not alive or age > limit:
+            return
+        if not announced:
+            print(f"    a landing (pid {pid}) is under way: waiting before the gate copies app/", flush=True)
+            announced = True
+        time.sleep(5)
 
 
 class RunFault(Exception):
@@ -544,6 +574,8 @@ class Run:
     def select(self):
         rows = sorted(self.rows(), key=lambda r: r["order"])
         busy = {r["id"]: self.claimed(r) for r in rows if self.claimed(r)}
+        if self.o.get("rebuild"):
+            return self.rebuild_rows(rows, busy)
         if self.o.get("rows"):
             want = self.o["rows"].split(",")
             missing = [w for w in want if w not in {r["id"] for r in rows}]
@@ -565,9 +597,57 @@ class Run:
             pick = [r for r in pick if r["id"] not in busy]
         return pick if self.o.get("rows") else pick[:int(self.o.get("limit") or 10)]
 
+    REBUILD_FROM = ("shipped", "parked", "planned")
+
+    def rebuild_rows(self, rows, busy):
+        """T-4659: the --rows of a --rebuild, in plan order, or SystemExit naming every row refused. A row
+        mid-run (built, gated, claimed) belongs to that run; a shipped row the registry lacks means plan and
+        registry disagree, which a rebuild would hide."""
+        if not self.o.get("rows") or self.o.get("countries") or self.o.get("limit"):
+            raise SystemExit("--rebuild takes --rows only (an explicit list), never --countries or --limit")
+        want = self.o["rows"].split(",")
+        by = {r["id"]: r for r in rows}
+        reg = {c["id"] for c in self.registry()["cities"]}
+        bad = [f"{w}: not a plan row" for w in want if w not in by]
+        for w in want:
+            r = by.get(w)
+            if r is None:
+                continue
+            if w in busy:
+                bad.append(f"{w}: claimed by live run {busy[w]}")
+            elif r["status"] not in self.REBUILD_FROM:
+                bad.append(f"{w}: {r['status']}" + (" (join it first)" if r["status"] == "gated" else ""))
+            elif r["status"] == "shipped" and w not in reg:
+                bad.append(f"{w}: shipped but not in the registry")
+        if bad:
+            raise SystemExit("--rebuild refused, nothing changed: " + "; ".join(bad))
+        return [r for r in rows if r["id"] in want]
+
+    def rebuild_backup(self, ids, dry=False):
+        """T-4659: backup.py of the shared files and of every country the rows' joint solve touches (its
+        units' members and fixed neighbours, intercity.solve_units), under data/work/pre-<task>/<batch>/.
+        Returns the restore command."""
+        ok, _, groups = self.step("@groups", ids, self.work / "world_run" / f"rebuild-{self.batch}.groups.log", threads=1, quiet=True)
+        if not ok or not isinstance(groups, list):
+            raise SystemExit(f"--rebuild: the rows' solve units could not be read, nothing changed: {str(groups)[-300:]}")
+        country = {c["id"]: c.get("country") for c in self.registry()["cities"]}
+        iso = {r["id"]: r.get("iso2") for r in self.rows()}
+        touch = set(ids) | {i for u in groups for i in u.get("members", []) + u.get("fixed", [])}
+        cs = sorted({country.get(i) or iso.get(i) for i in touch} - {None})
+        tag = self.o["rebuild"].replace("-", "")
+        tool = REAL / "tools/country/backup.py"
+        cmd = [sys.executable, "-I", str(tool), tag, self.batch, ",".join(cs), "--tw", str(self.root)] + (["--dry"] if dry else [])
+        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
+        print(f"  backup of {','.join(cs)}: {(r.stdout + r.stderr).strip()[-300:]}", flush=True)
+        if r.returncode:
+            raise SystemExit("--rebuild: the backup failed, nothing changed")
+        return f"venv\\Scripts\\python.exe -I trainworld\\tools\\country\\restore.py {tag} {self.batch} --go"
+
     def claim(self, rows):
         """Mark the rows as this run's, under the plan lock; rows another live run claimed in the
-        meantime are dropped. Returns the rows kept."""
+        meantime are dropped. Returns the rows kept. With --rebuild, shipped and parked rows are set
+        planned in the same write (T-4659), the status they had kept in run.rebuilt_from."""
         with self.held("plan", "claim rows"):
             doc = shared().read_json(self.plan_path)
             by = {r["id"]: r for r in doc["metros"] if r.get("units")}
@@ -578,6 +658,11 @@ class Run:
                     print(f"  {r['id']}: claimed by {self.claimed(cur)} meanwhile, left out", flush=True)
                     continue
                 cur.setdefault("run", {})["claim"] = self.batch
+                if self.o.get("rebuild") and cur["status"] in ("shipped", "parked"):
+                    print(f"  {cur['id']} {cur['name']}: {cur['status']} -> planned, rebuilt for {self.o['rebuild']}", flush=True)
+                    cur["run"]["rebuilt_from"] = cur["status"]
+                    cur["status"] = "planned"
+                    cur.setdefault("source", {})["rebuilt_for"] = self.o["rebuild"]
                 keep.append(r)
             shared().write_atomic(self.plan_path, json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
         return keep
@@ -615,6 +700,11 @@ class Run:
 
     def dry(self):
         rows = self.select()
+        if self.o.get("rebuild"):
+            for r in rows:
+                print(f"--rebuild {self.o['rebuild']}: {r['id']} {r['name']} {r['status']}"
+                      f"{' -> planned' if r['status'] != 'planned' else ''}")
+            self.rebuild_backup([r["id"] for r in rows], dry=True)
         regs = self.regions(rows)
         print(f"{len(rows)} rows in {len(regs)} regions; jobs {self.jobs}: {self.workers} at a time, {self.threads} threads each; "
               f"browser check {'on, Vite on ' + str(self.port) if self.browser else 'off'}; root {self.root}")
@@ -662,8 +752,12 @@ class Run:
             self.check_sim()
         except RunFault as x:
             raise SystemExit(f"RUN FAULT, nothing run: {x}")
+        undo = None
         with self.start():
-            rows = self.claim(self.select())
+            rows = self.select()
+            if self.o.get("rebuild"):
+                undo = self.rebuild_backup([r["id"] for r in rows])
+            rows = self.claim(rows)
             if not rows:
                 print("nothing to build: every row is claimed by another live run")
                 return
@@ -675,6 +769,14 @@ class Run:
         status(self.root)
         if "fault" in self.report:
             sys.exit(2)
+        if undo:
+            now = {r["id"]: r["status"] for r in self.rows()}
+            left = [f"{r['id']} {now.get(r['id'])}" for r in rows if now.get(r["id"]) != "shipped"]
+            if left:
+                print(f"--rebuild: not shipped: {', '.join(left)}; to undo the whole batch (nothing else may have written "
+                      f"since): {undo}", flush=True)
+                sys.exit(3)
+            print(f"--rebuild: every row shipped; the backup goes once checked clean ({undo.split(' --go')[0]} lists it)", flush=True)
 
     def run_rows(self, rows):
         signal.signal(signal.SIGINT, self.on_ctrl_c)
@@ -1389,6 +1491,7 @@ class Run:
         browser check (72 of Russia's rows parked on a half-rebuilt sim). The copy's node_modules and its
         sibling data are junctions: vite.config.ts reads ../data/packs, terrain and the rest from there."""
         import tempfile
+        wait_for_landing()
         self.drop_frozen()
         src = self.root / "app"
         top = Path(tempfile.mkdtemp(prefix="tw-frozen-"))
@@ -1813,7 +1916,7 @@ def parse(argv):
     flags = {"--no-browser": "no_browser", "--keep-downloads": "keep_downloads", "--no-join": "no_join",
              "--build-only": "build_only", "--market-only": "market_only"}
     valued = {"--ids": "ids", "--from-log": "from_log", "--rows": "rows", "--countries": "countries", "--limit": "limit", "--jobs": "jobs",
-              "--port": "port", "--root": "root", "--workers": "workers", "--coarse": "coarse"}
+              "--port": "port", "--root": "root", "--workers": "workers", "--coarse": "coarse", "--rebuild": "rebuild"}
     i = 0
     while i < len(argv):
         a = argv[i]

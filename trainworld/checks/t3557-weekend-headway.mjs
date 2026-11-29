@@ -55,7 +55,7 @@ try {
   const gap = (lev) => S(async ({ cc, tw }, a) => {
     const trips = await cc.queryClock({ what: 'lineTrips', line: a.num, t0: a.t0, t1: a.t1 });
     const by = new Map();
-    for (let i = 0; i + 3 < trips.length; i += 4) {
+    for (let i = 0; i + 6 < trips.length; i += 7) {
       const k = trips[i];
       if (tw.profiles.profileRow(k) !== a.lev) continue; // a trip's profile names its slot; the row is the slot's (T-3542)
       if (!by.has(k)) by.set(k, []);

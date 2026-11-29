@@ -374,24 +374,26 @@ export async function ensureStreets(ids: Iterable<string>): Promise<void> {
   const got = await Promise.all(todo.map((id) => fetchStreets(id).then((d) => ({ d }), () => null)));
   const a = api;
   if (!a) return;
-  let retimed = false;
+  const retimed: string[] = [];
+  let lines = 0;
   todo.forEach((id, k) => {
     const g = got[k];
     if (!g || streetsIn.has(id)) return;
     streetsIn.add(id);
     const d = g.d;
-    const lines = d ? a.add_pack_streets(d.zoneM, d.x0, d.y0, d.w, d.h, d.pop, d.jobs, d.zone, d.gx, d.gy, d.size, d.cells9, d.lon, d.lat) : -1;
-    if (lines >= 0) {
-      // T-4155: a state only when a bus line was timed again; speeds where no bus runs change nothing drawn or counted
-      if (lines > 0) retimed = true;
+    const n = d ? a.add_pack_streets(d.zoneM, d.x0, d.y0, d.w, d.h, d.pop, d.jobs, d.zone, d.gx, d.gy, d.size, d.cells9, d.lon, d.lat) : -1;
+    if (n >= 0) {
+      // T-4155: a state only when a bus line was timed again; speeds where no bus's pace moves change nothing drawn or
+      // counted (T-4585)
+      if (n > 0) { retimed.push(id); lines += n; }
       // T-3913: where BRT runs faster, for the bus tool's road hint
       const outline = a.last_town_outline();
       if (outline.length > 1) send({ kind: "town", id, outline }, [outline.buffer]);
     }
   });
-  if (retimed) {
+  if (retimed.length) {
     sendStateOutside();
-    scheduleSnapshot();
+    scheduleSnapshot(`streets ${retimed.join(" ")} (${lines} bus lines)`);
   }
 }
 
@@ -634,6 +636,14 @@ async function masksBeforeLoad(net: Uint8Array) {
     loadStep(`street speeds for ${streets.length} zones`); // i18n-ignore
     await speeds;
   }
+}
+
+/** T-1447: before a clip is pasted, the masks of the zones its track meets, as any edit's (a clip in another frame is
+ * refused by the paste). */
+export async function masksForClip(net: Uint8Array) {
+  if (trackFrameKind(net) !== frame.kind) return;
+  const missing = zonesOfPoints(TrackApi.save_points(net)).filter((id) => !masksIn.has(id));
+  if (missing.length) await loadMasks(missing);
 }
 
 /** Put a network (in the world frame) in the track model, with the masks of the zones it meets. `level`: the

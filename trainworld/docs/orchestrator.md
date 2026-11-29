@@ -10,11 +10,13 @@ The rules broken most (maps-e0 broke them on 11-27 and filled 500k in under two 
 1. **When she writes, answer her first** (11-23): her message mid-turn ends the chain; reply, then go on.
 2. **Delegate; don't investigate** (disk use, a bug, a slow load: an agent's job, emergencies included). You run
    bookkeeping and landing commands; anything over a minute (a WASM landing, smoke, an 8800 rebuild) in the
-   background. A hook enforces it (T-4428): your own edits to code under `app/`, `sim/`, `pipeline/`, `checks/` are
-   refused, and after about 40k characters of tool output with no agent briefed and no word from her, a reminder appears.
+   background. A hook backs it (T-4428, T-4596): your own edits to code under `app/`, `sim/`, `pipeline/`, `checks/` are
+   refused; reading code there (or in `tools/`, the hooks) gets a reminder to brief an agent, never a block (git diff
+   and git show stay quiet); and after about 40k characters of tool output since she last wrote, another reminder appears.
    The refusal says how to allow a real exception (a merge conflict while landing).
-3. **Count before each agent start**: what runs, the files those agents hold, what the cores are doing. 3-10 agents,
-   run by load; under 3 with startable work is a slip to fix at once; above 10 is asked first (11-27).
+3. **Count before each agent start**: what runs, the files those agents hold, what the cores are doing. 6-8 agents,
+   by the rule under Running agents; above 10 is asked first. The Stop hook refuses to end your turn when that rule says
+   start (T-4667).
 4. **The core cap changes only on her explicit word** (11-24): not back to a daytime number, not to the machine's max
    overnight. Agents stay within it; queue instead.
 5. **Short briefs**: point to trainworld/CLAUDE.md, never restate it or paste task blocks.
@@ -35,17 +37,31 @@ The rules broken most (maps-e0 broke them on 11-27 and filled 500k in under two 
 - **When a call is hers, ask and wait**: trainworld/CLAUDE.md "What waits for her word", plus a restore's `--yes` and
   any reply to a player. A pull request is never closed without a comment (11-25): the reason, thankful rather than
   apologetic, normal capitalization; closing waits for her OK on it.
-- **Her direction calls** go in DECISIONS.md when she makes them, not only in the handoff.
+- **Her lasting calls** go in DECISIONS.md when she makes them (what qualifies: its top); temporary holds go on the tasks.
 - **Biggest cost first**, fixed now, not left to later work (11-23).
 
 ## Running agents
 
-- **Start more** when agents + claimed cores / 2 is under 10 (11-27). **By load** (11-23): nothing at a limit (cores,
-  disk, shared files, her review), run more; something struggling (claims waiting at the cap, smoke timing out, agents
-  colliding, timings that need a quiet machine), fewer. Start one when its work is ready, not to fill a slot. A file
-  collision rules out only the tasks sharing files with a running agent: name them, start something else.
-- **Size tasks to about an hour or one stage**; split bigger work before it starts (each stage its own id and report).
-  An agent that compacts was given too much.
+- **Big files split first** (her 11-28): a file over about 1,500 lines that made 2 or more agents compact gets no new
+  feature brief until a moves-only split lands (figures to the bit).
+- **How many** (her 11-28): aim for 6-8 agents running. Start one when fewer than 5 run, **whatever the cores are doing**
+  (agents queue on core claims, so free cores and a busy machine never stop a start), or when more than 4 cores are free in
+  `cores.py list` and fewer than 10 run. 10 is the most without asking her. The count is the board's (`tasks.py`
+  `start_candidates`, the same one the watch uses). When that rule says start and Up next has a startable task, the Stop
+  hook (`.claude/hooks/orchestrator.py`, only for the session on handoff.md's Orchestrator line) refuses to end your turn,
+  naming the top one. Heavy agents (Rust builds, big saves) can fill the machine with fewer; start one when its work is ready,
+  not to fill a slot. A file collision rules out only the tasks sharing files with a running agent: name them, start something
+  else.
+- **Up next** on the board holds 5-10 startable tasks in order (her 11-28): a free slot starts the top one; refill it on every
+  sweep (`tasks.py upnext`). `upnext add` refuses a task with `{waits:Anita}` or `{after:...}` unless every task id in the
+  `after` is archived. With fewer than 5 startable tasks in it, the Stop hook refuses to end your turn too: unblock a waiting
+  task or add a ready one. The hook lets the turn through after 3 reminders in a row that changed nothing. The board watch's
+  `idle:` line is the other nudge: it looks every 5 minutes (and hourly, and after an agent's report) and says when Up next
+  is short.
+- **Size tasks to one agent context, 200-500k tokens** (her 11-28), from the record: `brief.py` prints what finished
+  agents of the same budget row used, and `tools/agent_tokens.py stats` lists every row. Split bigger work before it
+  starts (each stage its own id and report); "split it" in the brief's size line means similar ones ran past 500k.
+  Agents get a note at 400k and wrap up. An agent that compacts was given too much.
 - **Model** (11-27): Sonnet by default; Opus for UI layout, design calls nobody has made, debugging nobody
   understands. No Gemini code agents and no Fable for agents unless she asks (the successor's advisor is the one Fable
   use). Briefs don't invite the advisor; log each of your calls in notes/handoff-log.md (what was asked, whether it
@@ -66,6 +82,7 @@ The rules broken most (maps-e0 broke them on 11-27 and filled 500k in under two 
 - **Supervising**: check long runs (process and `world_run.py status`) and ask long-running agents their size at least
   every couple of hours; ask after any agent quiet for about 45 minutes. An agent past about 500k tokens with real
   work left writes its state to its notes and a fresh one continues, day and night (11-23).
+- **Her messenger** (her 11-28): a claude2 tab without Code Mode, with remote control on, passes her words to the session on the Orchestrator line and passes replies back. Answer it there too (SendMessage to its `from`), in full. A publish, deploy or restore still waits for her yes in this tab.
 - **Reports** land in `notes/agent-reports/`; `reports.py read` each once acted on. An adopted agent can't be resumed:
   a follow-up goes to a fresh agent on its tree and notes. Thank an agent in your reply when its work is done.
 - **What's next**: now and then, end a message with a few bullets of what you would start next; after a publish,
@@ -76,6 +93,8 @@ The rules broken most (maps-e0 broke them on 11-27 and filled 500k in under two 
 
 - On a low-disk warning (under 30 GB), clear to at least 60 GB free (her 11-24: otherwise "we will be in a perpetual
   state of clearing"). What can go: notes/T-4088.md.
+- **Timing runs** (her 11-28) go through `trainworld/tools/ops/bench_hold.ps1 -Cores 4 <bench command>`: it holds 2 physical cores for the run (T-4603), so no waiting for a quiet machine; the summary lands in artifacts/trainworld/benchhold/.
+- **Spare cores go to the rebuild queue** (T-4655): rebuild jobs that need no agent are entries in `notes/rebuildq.json`; after landing work that readies one, add it (`rebuildq.py check`), and when cores sit idle start the runner (`tools/rebuildq.py run` in a .cmd through `tools/country/start_hidden.ps1`; it yields to waiting claims, world runs, landings and 8800 builds, and ends when nothing is left; while one of its packs jobs runs, rebuild 8800 with a freeze). Big figure changes go in with `hold` until she says yes.
 - **Cores 0-1 are hers** (11-21): at takeover start, in the background, `powershell -NoProfile -ExecutionPolicy Bypass
   -File trainworld/tools/ops/reserve_cores.ps1 -All -Loop 30` (one loop serves every session; a second copy exits).
 
@@ -83,11 +102,13 @@ The rules broken most (maps-e0 broke them on 11-27 and filled 500k in under two 
 
 At about 500k tokens, day or night, hand over without waiting for her; keep starting agents until then. What to finish
 and tell people: the `handoff` skill. Successor: if `notes/standby.txt` lists a standby session (pre-started by her
-with remote control), check it in `ListAgents`, SendMessage it "Please run /takeover trainworld now (Skill takeover,
+in Code Mode on claude2; her messenger tab is never one), check it in `ListAgents`, SendMessage it "Please run /takeover trainworld now (Skill takeover,
 args trainworld).", and delete its line once it answers. Otherwise `venv\Scripts\python.exe
 trainworld/tools/ops/next_orchestrator.py trainworld --advisor fable` (a Windows Terminal tab in Code Mode). The same
-when she asks for a handover: she wants it in Windows Terminal, not the VS Code panel. `--account 1|2` starts it on
-the other Claude login when this one runs low (notes/T-4424.md).
+when she asks for a handover: she wants it in Windows Terminal, not the VS Code panel. The successor starts on this session's
+account by default; `--account 1|2` picks the other login when this one runs low (notes/T-4424.md, T-4581.md).
+An hourly Windows task (`tools/ops/orch_watchdog.py`, notes/T-4582.md) starts a successor when the orchestrator hit a usage limit (other account) or its transcripts and its agents' were quiet 60 minutes with agents on the board (same account), and writes a `Stalled:` line in handoff.md.
+Switch it off with `schtasks /Change /TN "trainworld orchestrator watchdog" /DISABLE` (`/ENABLE` turns it on); its last run is in `%TEMP%\claude-orchestrator\watchdog.json`.
 
 ## Bookkeeping, asks and the board
 
@@ -95,12 +116,20 @@ the other Claude login when this one runs low (notes/T-4424.md).
 - **Tasks**: `venv\Scripts\python.exe trainworld/tools/tasks.py` from the maps root, `check` at the end of a round. By
   hand: trainworld/CLAUDE.md "Done", plus grepping notes/asks.json for the id. Builds and runs in `board-live.json`
   are yours. File only TODO.md's short-term section unless she points at an item; her words go in Context. A task
-  duplicating another may be folded in without asking.
+  duplicating another may be folded in without asking. Launch every agent with one call (`brief.py` prints
+  it): `tasks.py launch <name> --task T-1,T-2 --tree <tree> --model <m>`. It puts the agent on the board and marks its tasks, so
+  In progress is right with no work from the agent, who runs `start` only for another task it picks up. An agent with no
+  task (research) is `launch <name>` alone. The agent leaves the board and its marks clear when its tree lands
+  (`agent-tree.mjs finish` or `land`) or its final report arrives, whichever is first (`tasks.py release <name>` by hand);
+  an agent that keeps working after a landing needs `launch` again. `tasks.py check` flags a board agent that has been quiet
+  45 minutes (no file changed in its tree and no transcript write; an agent reading code touches no files), and the
+  board watch prints a `quiet:` line once when an agent goes quiet.
 - **Player reports** (tw-feedback): a literal bug touching a decent number of players may be looked into; a design
   question (a feature, numbers, what can be built) goes to her, however many asked; something few players would meet
   is filed, usually P3, not started while the list is long. Put the reach guess in the task line. For a confusing
   complaint, rebuilding the player's own case can help.
-- **Asks**: each open ask through `tools/asks.py add`, a few-word title, the whole question as text. When she answers
+- **Asks**: each open ask through `tools/asks.py add`, a few-word title, the whole question as text; wording she is to
+  review (a PR reply, a string) is quoted in the ask and the message, never left in a notes file to find (her 11-28). When she answers
   (chat, or `ask-answer` in the inbox, maybe a dismissal): act on it, `asks.py answer <id> --note "<her words>"`, mark
   the inbox item handled. Asked to be caught up: read `asks.py list --full` back in full, plus anything in flight that
   needs her. Agents' in-game strings go to her as trainworld/CLAUDE.md "Player text" (Review) says.
@@ -111,7 +140,7 @@ the other Claude login when this one runs low (notes/T-4424.md).
 - **Player requests**: once a day and when she pastes reports, `board/requests.py fetch`, then `requests.py
   sort-brief` to a scratch file for a Sonnet sorting agent (procedure, her Accept, Merge, Dismiss and Comment:
   notes/T-3391.md "Stage 3"). Groups clearly done or duplicates are settled without her (a new design decision still
-  goes to her); say which.
+  goes to her); say which. Last run: 2026-11-28 04:05 UTC; update it when you run it.
 - Images she should look at now (one or two): copy to `artifacts/trainworld/review/`, short names, older copies
   deleted, and give her that full path.
 
@@ -122,11 +151,11 @@ its own commit once its builder's tests (typecheck, budget row, one game run) pa
 waiting (11-21). If the batch raises the save level, tell her a save made there may not load if a change is reverted.
 
 - **Review during development** only for a diff that changes what a save writes or reads, writes, clears or reloads a
-  slot, or settles cash: a fresh Sonnet saves reviewer before landing. Everything else lands on its own tests.
-- **Fix a finding during development only if** it is a save that won't load, lost edits, a crash, or wrong money or
-  figures written into a save. Every other finding is one line in `notes/release-findings.md` (task id, line, what
-  breaks): no fix agent, no task. The fixing agent checks a finding against the code first; no re-review unless the
-  fix touches saves or money. A master bench that moves when the batch didn't touch speed is noted, not chased.
+  slot, or settles cash: a saves review before landing, by Gemini (`tools/gemini_audit.py`) whenever its quota allows, else a fresh Sonnet reviewer (her 11-28: "we should be [using gemini], whenever its available. for reviews"). Everything else lands on its own tests.
+- **Fix review findings when found** (her 11-28: "to keep it simple we can just do them when we find them"): a real
+  finding gets a fix agent, batched by area; `notes/release-findings.md` holds only those not yet handed out. The
+  fixing agent checks a finding against the code first; no re-review unless the fix touches saves or money. A master
+  bench that moves when the batch didn't touch speed is noted, not chased.
 - **Never wait for Gemini during development**; quota out, skip it, and a saves review falls back to Sonnet.
 - **Release prep** (the `publish` skill): one Gemini adversarial pass over everything since the last publish, split by
   area, given each change's Goal (not the builders' reports) and `notes/release-findings.md`; one fix round; then the
@@ -145,15 +174,21 @@ waiting (11-21). If the batch raises the save level, tell her a save made there 
    round of landings, never two at once, no smoke needed, no prompt. The track branch's build only on purpose (11-23):
    `tools/ops/snaptrack.py --log <scratch>\snaptrack.log`, after landings into tw/track or a sync-track.
 4. **Land and archive a tree**: `node trainworld/checks/agent-tree.mjs finish <name> "<sentence>" --task T-1,T-2
-   --outcome "..." [--notes notes/T-1.md]`, `--dry-run` first when unsure, `--coauthor` for a contributor's PR (as
+   --outcome "..." [--notes notes/T-1.md]`; a task the landing leaves open takes `--left T-3 "<context>"` (rewrites its
+   Context, optional `--left-title`, `--left-goal`) and a tree with no task `--no-task`; finish refuses without one. `--dry-run` first when unsure, `--coauthor` for a contributor's PR (as
    earlier commits write it). Quote the final changelog ids it prints; check each change has its item, with an area. A
    moved item that repeats or contradicts an unpublished one: merge or hide it yourself (`changelog.py reword`,
-   `hide`), tell her in one line, no question.
+   `hide`), tell her in one line, no question. It first runs the quick checks for the folders the tree changed (typecheck
+   for app/, ruff and the pipeline's unit tests for pipeline/ and tools/ .py files; seconds) and stops on a failure;
+   `--skip-checks` only for one already failing on master. A rebase conflict in DECISIONS.md or notes stops it: decide
+   the text in the tree, `git rebase --continue`, land again (only ARCHIVE.md is merged by keeping both sides).
    - The track rework (T-3444) lands with `--into tw/track`; `.tw-trees/_track` must have no uncommitted edits. After
      a batch touching track, station, line or save files: `agent-tree.mjs sync-track [--dry-run]`.
 
 ## Publishing and servers (each only on her word, never overnight)
 
+Ask for a server deploy only when something can't be tested without it, or right before a publish (her 11-28); otherwise
+server changes wait for the next publish.
 Steps: the `publish` skill. Don't ask her when to publish or for the yes (11-24): she says when it's ready. Keep its
 checks (smoke, perf_bench, strings) current meanwhile; after a big batch of landings, run its changelog review step.
 
@@ -168,8 +203,11 @@ checks (smoke, perf_bench, strings) current meanwhile; after a big batch of land
   otherwise.
 - Lost games: `tools/ops/restore_game.py`; every `--yes` needs her yes for that player.
 - Daily: `tools/ops/check_resources.py` (read-only, about 2 minutes); every flagged line (OVER, HIGH, SOON, MISSING)
-  goes in that day's report to her with what docs/ops-checks.md says to do.
-- **Non-default settings check** (T-4426): after cpu, memory, loading or worker changes, about weekly, at most daily.
+  goes in that day's report to her with what docs/ops-checks.md says to do. Last run: 2026-11-28 03:57 UTC; update it
+  when you run it.
+- **Code health review**, every two weeks (her 11-28): docs/code-health.md. Last run: 2026-11-28 (first).
+- **Non-default settings check** (T-4426): after cpu, memory, loading or worker changes, about weekly, at most daily. Run `node trainworld/checks/settings-matrix.mjs`
+  (about 5 minutes, 3 cores, its own Vite); it logs each full run to `notes/settings-check-ledger.jsonl`, refuses within a day of the last and warns within 7. `--last` says when it ran.
 - **Gemini for adversarial review only** (her 11-27), at release prep and on every big design before it's built
   (11-24): `tools/gemini_audit.py --brief <file> --out <file>` (Gemini 4 Neon medium, her pick). The brief names a
   diff file under artifacts/trainworld/gemini/ and the task's Goal: "try to break it". The agent acting on a finding
@@ -194,7 +232,8 @@ checks (smoke, perf_bench, strings) current meanwhile; after a big batch of land
 - Staging only some hunks of a file: `checks/keep_hunks.py`. Of a JSON file: parse the staged blob (`git show
   :<path>`) first; a line-level stage can put keys after the closing brace.
 - Files copied back after a source swap keep old mtimes, so cargo and wasm-pack skip the rebuild: touch them.
-- A world run's gates serve the main tree's app/ live: hold app/ writes during gates.
+- A world run's gates serve a frozen copy of app/ made at each chunk's start (T-2298); a landing holds
+  data/work/landing.lock until its WASM is rebuilt and the freeze waits for it (T-4571), so landings need no hold.
 - Run `date` before writing a time in the handoff (guesses run 1-2 h ahead). Two sessions can share a name: message by
   id.
 - Recount what a change touches before landing; an agent's estimate can miss it.

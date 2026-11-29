@@ -187,7 +187,7 @@ ZONE_RULES = {"CHN": {"floor": 1_000_000, "cap": 2_500_000, "min_density": 0.0, 
                       "module": "admin_totals", "plan_people": "IR", "task": "T-3763"},
               "IRQ": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True, "reach": (150.0, 100_000),
                       "reach_from_people": True, "join_km": 150.0, "fua_whole": 500_000, "plan_units": True,
-                      "task": "T-3763"},
+                      "module": "admin_totals", "task": "T-3763"},  # people by the 2024 census's qadhas (T-4656)
               # Pakistan on Iran's desert rule: at the default 20 a km2 Balochistan's and Gilgit-Baltistan's towns were
               # dead space (Kharan, Pasni, Ormara, Dalbandin, Aliabad); Balochistan's people scaled to the 2023 census by
               # district (GHS-POP holds about half of each, `admin_totals` PK) (T-3764)
@@ -245,6 +245,28 @@ ZONE_RULES = {"CHN": {"floor": 1_000_000, "cap": 2_500_000, "min_density": 0.0, 
                       "task": "T-2111"},
               "CAN": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True,
                       "reach": (150.0, 100_000), "join_km": 150.0, "plan_units": True, "task": "T-1191"},
+              # the default rule; people scaled to the statistics agency's 2025 estimates by district and city: GHS-POP put
+              # Tashkent's people on Sergeli and Yangihayot (4.7-4.9x) and Nukus city's on Nukus district (T-4647)
+              "UZB": {"module": "admin_totals", "task": "T-4647"},
+              # Kazakhstan's towns and the corridors between on Canada's rule: steppe and desert districts with next to
+              # no one between the towns (country plan 2026-11-28)
+              "KAZ": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True,
+                      "reach": (150.0, 100_000), "join_km": 150.0, "plan_units": True, "task": "T-3764"},
+              # Mongolia's soums on the same rule at half its people: at 100,000 within 150 km, 185 of 339 soums were dead
+              # space, Choibalsan, Sainshand, Bayankhongor and Dalanzadgad among them; at 50,000, 70 (Uliastai, Altai)
+              "MNG": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True,
+                      "reach": (150.0, 50_000), "reach_from_people": True, "join_km": 150.0, "plan_units": True,
+                      "task": "T-3764"},
+              # Tajikistan's and Kyrgyzstan's districts with no density floor, as the Caucasus: at the default 20 a km2 the
+              # mountain districts were dead space (Tajikistan 11 of them, the Pamirs with Khorog; Kyrgyzstan 16 of 33:
+              # Naryn, Batken, Toktogul, Karakol's Ak-Suu) (T-3764)
+              "TJK": {"min_density": 0.0, "contiguous": True, "plan_units": True, "task": "T-3764"},
+              "KGZ": {"min_density": 0.0, "contiguous": True, "plan_units": True, "task": "T-3764"},
+              # Turkmenistan on Iraq's desert rule: at the default 20 a km2, 40 of 59 etraps were dead space (Bayramaly,
+              # Tejen, Turkmenbasy, Kerki, Serakhs) (T-3764)
+              "TKM": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True, "reach": (150.0, 100_000),
+                      "reach_from_people": True, "join_km": 150.0, "fua_whole": 500_000, "plan_units": True,
+                      "task": "T-3764"},
               # Canada's rule for the empty interior; the zones take the module's census people (T-1857)
               "AUS": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True,
                       "reach": (150.0, 100_000), "join_km": 150.0, "module": "australia", "task": "T-1857"},
@@ -270,10 +292,11 @@ ZONE_RULES = {"CHN": {"floor": 1_000_000, "cap": 2_500_000, "min_density": 0.0, 
               # 0.36M (Ben Gardane), Egypt 1.77M (Marsa Matruh, Kharga); reach from each unit's people, since a desert
               # unit's centroid lies far from its one town (`reach_centre`); `join_km` 150, as Canada: without it Laayoune
               # joined Guelmim 430 km off, Sefrou Figuig, and Egypt's Kharga oasis a Sohag valley district; Egypt's people
-              # scaled to CAPMAS's 2023 estimates by governorate (GHS-POP had Luxor at 4.2 times, T-2956)
+              # scaled to CAPMAS's 2023 estimates by governorate (GHS-POP had Luxor at 4.2 times, T-2956), Casablanca's to the
+              # 2024 census by arrondissement (T-4656)
               **{iso: {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True, "reach": (150.0, 100_000),
                        "reach_from_people": True, "join_km": 150.0, "fua_whole": 500_000, "plan_units": True, "task": t,
-                       **({"module": "admin_totals"} if iso == "EGY" else {})}
+                       **({"module": "admin_totals"} if iso in ("EGY", "MAR") else {})}
                  for iso, t in (("MAR", "T-2897"), ("DZA", "T-2954"), ("TUN", "T-2955"), ("EGY", "T-2956"))},
               # the same, on DANE's municipio totals: GHS-POP put 192,229 in one pixel of Tiquisio (T-2712)
               "COL": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True, "reach": (150.0, 100_000),
@@ -285,7 +308,9 @@ ZONE_RULES = {"CHN": {"floor": 1_000_000, "cap": 2_500_000, "min_density": 0.0, 
               # settled everywhere at 5-20 a km2 (Uruguay's interior departments, Kuwait's and Qatar's outer units): no
               # floor, as Mexico (at 20 a km2 Uruguay left 1.14M dead: Salto, Paysandu, Rivera; Kuwait and Qatar kept
               # lone zones of 16,000-37,000 between dead units)
-              **{iso: {"min_density": 0.0, "contiguous": True, "plan_units": True, "task": t}
+              # Kuwait's people by the 2021 census's areas, Qatar's by the 2020 census's zones (T-4656)
+              **{iso: {"min_density": 0.0, "contiguous": True, "plan_units": True, "task": t,
+                       **({"module": "admin_totals"} if iso in ("KWT", "QAT") else {})}
                  for iso, t in (("URY", "T-2695"), ("KWT", "T-2697"), ("QAT", "T-2697"))},
               # Lesotho's community councils by district (two zones, the south and the north; council by council the same
               # two, named Maseru twice; with Maseru's FUA kept whole the other 74 councils were one zone of 2.0M). Maseru's
@@ -450,7 +475,9 @@ ARCHETYPE = {"GBR": ("A", "england"), "FRA": ("A", "france"), "DEU": ("A", "germ
              "LAO": ("C", "admin_totals"), "NZL": ("C", "admin_totals"), "IRN": ("C", "admin_totals"),
              "TUR": ("C", "admin_totals"), "MEX": ("C", "mexico"), "COL": ("C", "admin_totals"),
              "EGY": ("C", "admin_totals"), "ISR": ("C", "admin_totals"), "PSE": ("C", "admin_totals"),
-             "PAK": ("C", "admin_totals"), "AZE": ("C", "admin_totals")}
+             "PAK": ("C", "admin_totals"), "AZE": ("C", "admin_totals"), "UZB": ("C", "admin_totals"),
+             "IRQ": ("C", "admin_totals"), "KWT": ("C", "admin_totals"), "QAT": ("C", "admin_totals"),
+             "MAR": ("C", "admin_totals")}
 NE_FIX = {"KOS": "XKX", "SOL": "SOM", "CYN": "CYP", "SAH": "ESH"}
 # T-3762: territories geoBoundaries lists apart that Natural Earth's countries file folds into another (France's
 # Guadeloupe, Martinique and French Guiana, the Netherlands' Bonaire, Saba and Sint Eustatius): (that country, own alpha-2).

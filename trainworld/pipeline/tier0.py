@@ -40,8 +40,9 @@ census or registers then upgrade single inputs by replacing one function. What e
   A site with an outline spreads its students over the cells under it (campus_spread, T-3214).
 - Airports: OurAirports scheduled-service airports in the boundary, boardings = a national count
   (enrich_airports.PUBLISHED) or Wikidata patronage (P3872) / 2 (best_boardings), O&D share 1 except the config's judgement values for hubs, pack share
-  from the GHSL population around the airport (exp(-d/20 km), as enrich_airports); the rest goes in
-  the header's airport.sites for cross_everyday (T-2896).
+  from the GHSL population around the airport (exp(-d/20 km), as enrich_airports; people in another
+  country at the border factor, T-3501); the rest goes in the header's airport.sites for cross_everyday
+  (T-2896). The jobs proxy puts each airport's staff on its land (airport_staff, T-4657).
 - Medical and parks: the shared scripts, OSM from the Geofabrik extract's cached features
   (osm_features, through canada.osm_caches); job places and schools read the same cache.
 - Water: the config's `water_source` (lon/lat polygons, as water.build_mask takes); for any country
@@ -1204,6 +1205,8 @@ def main(city):
         moved = job_blend["nres"] + job_blend["osm"] - s_nres.sum() - s_osm.sum()
         if moved >= 0.0005:
             jobs_name += f"; {moved:.1%} of the jobs moved to population from places and cells over the caps"
+        jobs, staff_line = airport_staff(cfg, boundary, sig, jobs)
+        jobs_name += staff_line
     print(osm_signal_line(city, sig, jobs, job_blend), flush=True)
     pop = sig["pop"]
     if cfg.get("at_home"):  # per cell (T-465): at home by municipality of work, then telework on the rest
@@ -1792,13 +1795,7 @@ def airports(city, boundary):
     aps = air.airports_in(boundary)
     found = air.terminals(city, boundary, aps) if aps else {}
     air.fill_wikidata_boardings([ap["iata"] for ap in aps])  # one query for the zone's airports
-    counts = {}
-    for ap in aps:
-        given = cfg.get("boardings", {}).get(ap["ident"])  # a city's own figure first (T-291)
-        if given:
-            counts[ap["ident"]] = (given[0], given[1], "config")
-        else:  # a national authority's count or Wikidata's, the newer (T-2896)
-            counts[ap["ident"]] = air.best_boardings(ap)
+    counts = airport_counts(cfg, aps)
     # T-3502: each airport's decay and reach by its O&D passengers (2 x boardings x O&D share)
     reach = {ap["ident"]: air.reach_of(2.0 * (counts[ap["ident"]][0] or 0.0) * air.od_share_of(ap, cfg)[0]) for ap in aps}
     # pack share: GHSL population around the airport at exp(-d/decay); in the boundary or not. A
@@ -1814,7 +1811,10 @@ def airports(city, boundary):
     lon, lat, pp = np.asarray(lon), np.asarray(lat), blk[rr, cc]
     shapely.prepare(boundary)
     ins = shapely.contains_xy(boundary, lon, lat)
+    home = b.PACK_COUNTRY.get(cfg["iso2"], cfg["iso2"]).upper()
+    bf = border_factors(lon, lat, ins, home)
     stem, header, buf, cells = canada.pack_cells(city)
+    header.setdefault("country", home)  # packs built before headers carried one (lon, par, sao): cross_everyday's border
     index = {int(c): i for i, c in enumerate(cells)}
     trips = np.zeros(len(cells), "<f4")
     audit, sites_out = [], []
@@ -1827,7 +1827,9 @@ def airports(city, boundary):
         decay, reach_m = reach[ap["ident"]]
         # an airport at the 20 km decay keeps its weight as before T-3502; a bigger one's people past
         # its reach drop out (cross_everyday's draw sums the same kernel, fading the trips after)
-        wgt = pp * np.exp(-d / decay) * ((d <= reach_m) if decay > air.DECAY_M else 1.0)
+        # T-3501: people across a national border at the border factor the draw over the neighbours takes, so the
+        # pack keeps the share its neighbours cannot (Hong Kong's people in Shenzhen at 0.05)
+        wgt = pp * bf * np.exp(-d / decay) * ((d <= reach_m) if decay > air.DECAY_M else 1.0)
         share = float(wgt[ins].sum() / wgt.sum())
         od, od_from = air.od_share_of(ap, cfg)
         daily = boardings * od * share / air.DAYS
@@ -1861,6 +1863,94 @@ def airports(city, boundary):
     canada.rewrite(stem, header, buf)
     with open(os.path.join(b.WORK, city + ".airports.audit.json"), "w") as f:
         json.dump(audit, f, indent=1, default=str)
+
+
+def airport_counts(cfg, aps):
+    """{ident: (boardings a year, year, source)}: a city's own figure first (T-291), else a national authority's
+    count or Wikidata's, the newer (T-2896)."""
+    import enrich_airports as air
+    counts = {}
+    for ap in aps:
+        given = cfg.get("boardings", {}).get(ap["ident"])
+        counts[ap["ident"]] = (given[0], given[1], "config") if given else air.best_boardings(ap)
+    return counts
+
+
+_borders = None
+
+
+def border(a, c):
+    """The border factor between two countries, as cross.rs `border` reads pipeline/borders.json: 1 inside one."""
+    global _borders
+    if a == c:
+        return 1.0
+    if _borders is None:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "borders.json"), encoding="utf-8") as f:
+            _borders = json.load(f)
+    key = "|".join(sorted((a, c)))
+    return float(_borders["national"].get(key, _borders.get("national_default", 1.0)))
+
+
+def border_factors(lon, lat, ins, home):
+    """Per point: 1 in the boundary or in `home`'s country, else the border factor to the Natural Earth country
+    it lies in (1 where none covers it, the sea's edge)."""
+    out = np.ones(len(lon))
+    rest = np.nonzero(~ins)[0]
+    if not len(rest):
+        return out
+    import pyogrio
+    import realms
+    box = (float(lon[rest].min()), float(lat[rest].min()), float(lon[rest].max()), float(lat[rest].max()))
+    df = pyogrio.read_dataframe(f"zip://{realms.NE}!ne_10m_admin_0_countries.shp", columns=["ISO_A2_EH", "ADM0_A3"], bbox=box)
+    for a2, a3, g in zip(df["ISO_A2_EH"], df["ADM0_A3"], df.geometry):
+        cc = b.PACK_COUNTRY.get(realms.NE_FIX.get(a3, a2), realms.NE_FIX.get(a3, a2))
+        if not cc or cc == "-99" or cc.upper() == home:
+            continue
+        shapely.prepare(g)
+        hit = rest[shapely.contains_xy(g, lon[rest], lat[rest])]
+        out[hit] = border(home, cc.upper())
+    return out
+
+
+def airport_staff(cfg, boundary, sig, jobs):
+    """T-4657: tier 0 jobs (the proxy) with each airport's staff (enrich_airports.staff_of) on its land: the signal
+    points within STAFF_RADIUS_M of its point topped up to the figure by their own jobs (evenly where they have
+    none), the rest of the pack's jobs scaled down by as many, so the total stays. Never takes jobs away from an
+    airport the proxy already gives more. Returns (jobs, a line for the jobs source or "")."""
+    import enrich_airports as air
+    aps = air.airports_in(boundary)
+    if not aps:
+        return jobs, ""
+    counts = airport_counts(cfg, aps)
+    jobs = np.asarray(jobs, np.float64).copy()
+    lat, lon = np.asarray(sig["lat"], float), np.asarray(sig["lon"], float)
+    land = np.zeros(len(jobs), bool)
+    add = np.zeros(len(jobs))
+    done = []
+    for ap in aps:
+        boardings = counts[ap["ident"]][0]
+        if not boardings:
+            continue
+        want, src = air.staff_of(ap, boardings)
+        near = air.metres(ap["lat"], ap["lon"], lat, lon) <= air.STAFF_RADIUS_M
+        near &= ~land  # two airports' land shared: the first takes it
+        if not near.any():
+            continue
+        land |= near
+        have = float(jobs[near].sum())
+        if want <= have:
+            continue
+        w = jobs[near] if have > 0 else np.ones(int(near.sum()))
+        add[near] += (want - have) * w / w.sum()
+        done.append(f"{ap['iata'] or ap['ident']} {have:,.0f} -> {want:,.0f} ({src})")
+    more = float(add.sum())
+    rest = float(jobs[~land].sum())
+    if more <= 0 or rest <= more:
+        return jobs, ""
+    jobs[~land] *= (rest - more) / rest
+    jobs += add
+    print(f"  airport staff: {more:,.0f} jobs moved onto {len(done)} airports: {'; '.join(done[:8])}", flush=True)
+    return jobs, f"; {more:,.0f} jobs moved onto airports for their staff (T-4657)"
 
 
 def medical_parks(city, els, names):

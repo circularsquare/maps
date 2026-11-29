@@ -126,13 +126,15 @@ pub struct CrossPack {
 
 impl CrossPack {
     /// A pack from its header and .bin (`solved`: its zones are draw origins; else it is only
-    /// drawn on).
-    pub fn new(id: &str, header: &str, bin: &[u8], solved: bool) -> Result<CrossPack, String> {
+    /// drawn on). `registry_country`: the registry's, for a pack built before headers carried one
+    /// (lon, par, sao, tor), as `joint_gravity` takes it (T-590); else a pack with neither is US.
+    pub fn new(id: &str, header: &str, bin: &[u8], solved: bool, registry_country: Option<&str>) -> Result<CrossPack, String> {
         let city = pack::parse(header, bin)?;
         let pg = city.gravity.clone().ok_or(format!("{id} has no gravity"))?;
         let mut z = zones_from_pack(&city, &pg);
         let n = city.len();
         let h: Value = serde_json::from_str(header).map_err(|e| e.to_string())?;
+        let country = h["country"].as_str().or(registry_country).unwrap_or("US").to_uppercase();
         let w = |name: &str| pack::cell_weights(header, bin, name, n);
         let pop = w("pop")?.ok_or(format!("{id}: no resident population"))?;
         let jobs = w("jobs")?.ok_or(format!("{id}: no jobs"))?;
@@ -196,7 +198,7 @@ impl CrossPack {
         let px: Vec<f64> = (0..nz).map(|i| z.x0 as f64 + z.hx(i) as f64 * 0.5 * z.zone_m as f64).collect();
         let py: Vec<f64> = (0..nz).map(|i| z.y0 as f64 + z.hy(i) as f64 * 0.5 * z.zone_m as f64).collect();
         // T-2278: paid parking by the country's income, as the local layers have it
-        p.park_income = super::kernel::park_income_of(super::api::country_gdp_usd(&h["country"].as_str().unwrap_or("US").to_uppercase()));
+        p.park_income = super::kernel::park_income_of(super::api::country_gdp_usd(&country));
         let ep = p.everyday();
         let place = z.density().iter().map(|&d| ep.place_min_per_km(d)).collect();
         let park = (0..nz).map(|j| ep.park_parts(&z, j)).collect();
@@ -206,7 +208,6 @@ impl CrossPack {
             members[z.cell_zone[c] as usize].push(c as u32);
         }
         let origin = (h["origin"]["lon"].as_f64().ok_or("no origin")?, h["origin"]["lat"].as_f64().ok_or("no origin")?);
-        let country = h["country"].as_str().unwrap_or("US").to_uppercase();
         let tj = sum(&jobs);
         let air_origin: Vec<f32> = (0..n)
             .map(|c| {

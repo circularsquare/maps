@@ -94,7 +94,7 @@ fn double_up_makes_quad() {
     let mut old = TrackApi::new(-73.985, 40.758, true);
     assert!(old.load(&a.save()));
     assert_eq!(a.double_up(local[1]), 0, "{}", a.issues());
-    assert!((a.total_cost() - before - price).abs() < 1e-6);
+    assert!((a.total_cost() - before - price).abs() < 1e-6, "priced {price}, the edit added {}", a.total_cost() - before);
     assert!(a.crossover_edges().is_empty(), "no crossover goes in (T-1688)");
     let on_old = |e: u32| {
         let r = a.edge_render(e);

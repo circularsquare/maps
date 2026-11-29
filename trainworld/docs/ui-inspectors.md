@@ -51,9 +51,11 @@ where some are), the bands breaking at 0.5, 1, 2, 3, 5, 7, 10, 15, 20, 30, 50, 7
 the bottom, Inter-city trips, being the trips to other places, on top; University with School); its hover lists each
 purpose that shows as 0.1% or more, then "All". The choice stays from one zone to the next until the game closes.
 Then the top three destinations. While the
-zone still loads (its bar on the map, T-421), To other places and the destinations wait, "Calculating demand" in
-their place; its Trips within and its graph show as soon as it has figures of its own (a round of its cluster
-during a load, T-2453), "Calculating demand" alone before that [T-2500]. Then, for
+zone still loads (its bar on the map, T-421), or the figures shown have no market yet while a market pack is on its
+way (a city selection opens its zone's; any market's rows hold every place's trips, so its own pack is not waited
+for, T-4502), To other places and the destinations wait, "Calculating trips" in their place; its Trips within and
+its graph show as soon as it has figures of its own (a round of its cluster during a load, T-2453), "Calculating
+trips" alone before that [T-2500]. Then, for
 a zone with a built station: **By purpose**, the purpose bar of the
 inspectors (`PurposeSplit`, no key) over the boardings at the zone's stations on every line;
 **Top lines**, the five lines with most boardings at the zone's stations today
@@ -72,6 +74,29 @@ cities; its hover "Set as home" with "Start zoomed out on all cities whenever yo
 cities' trips, the row's bar; hover its split "in all cities"), **Cities**, **Stations**, **Lines** (lines with
 a stop at a built station in one of the cities), **Train trips** ("12.3M/day"), **Points** and **Profit** (the
 row's figures and hovers, losses red).
+
+## The country view
+
+[T-4631, T-4617; `ui/inspector/CountryView.tsx`] Opened by a click on a country in the Cities tab's countries list, or
+on a country's name in another country's border multipliers. The title, the country's name, then the go-to icon (its
+built stations). Rows as the all cities view's over the country's built cities: **Transit share**, **Cities**,
+**Stations**, **Lines**, **Transit trips**, **Points**, **Profit**; then the purpose bar (the city view's, over the boardings at the country's stations and with no heading; "Calculating trips" in its place while trips are calculated), Top lines and Top stations as the
+city view's. Trips within, trips to other places, trip lengths, destinations and goals are left out. A country with no
+built stop shows its title and border multipliers only.
+
+**Border multipliers** (`game/borderMults.ts`): the countries touching it, by trips between the two, then the rest by
+the gap between their coarse outlines (`game/countryNear.ts`, in a worker, once per country; a strait under about
+10 km touches), ten rows and then a grey "Show more +", which lists every other country with zones, those with no
+gap found by trips. A row: the country's name (a click opens its view); the trips a day between the two, in a column of their own, both ways
+on the day shown, long trips and commutes as the market rows hold them (hover "396,431 trips per day between
+France and Germany"); and the long-trip factor, the share of the long trips there would be with no border that
+still happen, weighed by trips (0.50x inside the open-border area, 0 across a closed border), shown as fare
+multiples are, two significant figures under 0.1. Hover "Multiplier applied to international travel with Germany",
+and in a normal game "Adjustable in sandbox mode" under it. In a sandbox the factor is a stepper (0, 0.01, 0.02,
+0.05, 0.1, 0.2, 0.3, 0.5, 0.7 and 1, plus the pair's own; a click on the value types any value, held to 0 to 1), with
+the back icon on a changed pair (hover "Back to 0.50x"). A change is a setting, as a fare change is: one Ctrl+Z
+(`game/fareUndo.ts`), saved with the game (`SaveHeader.borders`), and trips are calculated again in every network
+(docs/regional.md 5.1 "A border table"); a change while they are calculated starts them again at once.
 
 ## The past 24 hours, shown as today
 
@@ -135,7 +160,8 @@ purpose filter the purpose drawn is ringed in the bar.
   (once solved but not yet counted by the boarding account, or a new line's first estimate). A line already
   running keeps its last settled riders, fares and profit while it is pending, and the clock pays it its last
   settled fare income, until its new riders land [T-2773, `settled` in game/today.ts, `settledIncome` in
-  workers/clockClient.ts]: a half-done answer never shows or books a dip. With none,
+  workers/clockClient.ts]: a half-done answer never shows or books a dip. A new line has nothing settled: it shows and
+  is paid the fares of the riders it shows at each stage [T-4615]. With none,
   for a line that never had riders, the label stands alone. A group's row takes the label of its
   lines, "calculating..." first, and adds up the figures its rows show. The line inspector's counts
   block shows the same figure with its other figures, the label at the right of its heading and the
@@ -194,6 +220,13 @@ purpose filter the purpose drawn is ringed in the bar.
   every line's. While the filters keep any line in the game off the list, the gear has a dot and its hover says
   how many ("3 lines not listed"). A sort on a column turned off goes to Name. Kept per browser (localStorage
   `trainworld-lines-view`, what is turned off), never in the save.
+- **Name filter** [`ListFind`, `ui/listParts.tsx`]: a box with a magnifying glass under the row with New line,
+  the eye, the scope toggle and the gear keeps the lines whose name holds what is typed, read as the search box
+  reads names (`normalise`: case, accents and punctuation aside, spaces optional, so "alcala" finds Alcalá), and
+  every line of a group whose name holds it. It applies on top of the scope and the gear as they do on each other:
+  a group is listed when any line in it passes, and open shows only those; the selected line always passes. With
+  lines in the scope but none matching, the list says "No lines match." The clear button or Esc empties it; it is
+  kept while the game runs, never in the save. The Stations tab has the same box.
 - **Line groups and dragging** [T-1791, T-1813, `game/lineGroups.ts`, `game/handOrder.ts`; the model in [track-and-service.md](track-and-service.md) 6.3]:
   a row is dragged with the mouse or a pen once the pointer has moved 6 px (touch scrolls the list
   as before). **Groups nest** to any depth [T-3423]: a group's members are lines and groups, and a
@@ -459,7 +492,9 @@ The stops (above Schedule while being edited [T-670]),
   junction with no flyover and no station, a cross for a flat crossing, each with a hover naming it and
   the lines that use or cross it ("Flat crossing near Harbour", "Crosses Cross"), only where something
   could hold the line's trains: a junction move of its own that crosses another move a line runs, a
-  crossing with a line on its other edge [T-3745]; **in the Traffic
+  crossing with a line on its other edge [T-3745]; while the line has any, an icon after "Stops" (a diamond on a
+  line; hover "Hide flat junctions and crossings" / "Show flat junctions and crossings", one setting for every line,
+  on at first, kept in this browser) hides them; **in the Traffic
   track display** [T-1272] (not while stops are edited) each stretch of the diagram's bar is as wide as
   its riders over the day shown (both directions, the map's purpose filter, `dailyRiders`; after an
   edit, until demand has riders for the new stops, the last figures carried onto them by station or
@@ -632,7 +667,9 @@ line panel's own remove button works as before.
   the page is open) and Copy line, which opens a row of the group's bullets; a click on one copies
   that line (hover "Copy 4") into the group. With two or more of its lines running on rail, the line panel's
   timetable icon (hover "Detailed schedule", T-4276) opens the group's timetable and chart in the schedule panel ([ui-panels.md](ui-panels.md#schedule-panel), T-3346).
-- **Rows**: one place (station complex, `stopKey`) each. They start from the line with most stops in
+- **Rows**: one place each: a station complex (`stopKey`), or a bus place, the stops of several bus lines that
+  demand counts as one (`busPlaces`), which takes the row of a train station in it; places a walk apart stay apart.
+  A row's name opens its station's or bus stop's panel. They start from the line with most stops in
   its path order, north up as the line panel's stops (T-1894); each other line is matched to them by place, turned around if it runs the other
   way, and its own places go in as one block: between the rows it leaves and rejoins, or above its
   first shared row or below its last, whichever leaves the shorter bar running beside them. So a
@@ -748,7 +785,14 @@ its boardings there today, a click selecting the line; then the station panel's 
 purpose split and its riders waiting now. Change on foot: the places and train stations within demand's change
 walk (150 m from a place with no train station, else 300 m, T-4079; `walk_reach_m`) with a line this place has not, nearest first, at most 8, each its name, its
 lines' badges and the straight distance ("150 m"); a click opens it. Last, "Build a station here" picks the
-Station tool, opens the Build tab and moves the map to the stop; a station still goes only on track. The
+Station tool, opens the Build tab and moves the map to the stop; a station still goes only on track.
+Connections (T-4083; `ui/inspector/BusConnections.tsx`, the kept stops in `game/busConnections.ts`): those of the
+place's kept stops, each the other end's name and lines, the distance and Remove (free, undoable), a click opening it;
+then Add connection, which starts the passage pick from the stop (`game/links.ts` `connectPicked`; the tool note "New
+connection from X", the panel "Click a station or bus stop up to 1 km away. Esc stops."). A click on a station or
+another place's bus stop up to 1 km from the kept stop connects them, made from this place's kept stop or a new one at
+the stop; a pick in this place, already connected or too far says why and keeps picking; anything else stops it. The
+map draws each connection as a walk's dashed connector, from the nearest stop its kept stop holds. The
 stop's place is lit on the map while selected (below), and the selection follows the stop when an edit
 places the stops again (the stop nearest where it was, within 60 m, the same id winning a tie, or the
 station's panel once it is a station's stop).
@@ -820,7 +864,8 @@ order, kept and dropped as the Lines tab's is [T-1813]. Riders follows the rider
   [T-905]: under Origins or Transfers it is the map circle's own figure (riders starting a rail trip,
   or changing lines, a day from the demand solve shown, `game/stationUse.ts`); under None or Total it
   is boardings in the past 24 hours. Its hovers, header and footer say which. The scope
-  toggle and distance column are the Lines tab's (above); the footer reads "N of M stations" when
+  toggle, distance column and name filter are the Lines tab's (above), a row kept when its complex's name or a
+  member's holds what is typed ("No stations match." when none does); the footer reads "N of M stations" when
   only the viewed place is listed. The first 80 rows are drawn when the tab opens, and 160 more each
   time the list's end comes within 400 px of view as it scrolls [T-1200]. A row is a station complex [T-530] (the button "Show stations separately" beside the place toggle, off at each load, gives each station its own row, T-2788): the name of its member with
   the most lines, every line stopping at any member, riders summed over the members, and a
@@ -892,6 +937,7 @@ order, kept and dropped as the Lines tab's is [T-1813]. Riders follows the rider
     demand model's routed walk ([demand-mode.md](demand-mode.md) 4.3) x the 1.3 detour at the model's 6 km/h; a station
     water cuts off shows "no walk", only when fewer than three can be walked to within 10 km.
   - **Passages**: each passage touching the complex, its length (price on hover) and Remove.
+  - **Connections** (T-4083): each bus stop connected to a station of the complex, its name and lines, the distance and Remove; a click opens the bus stop.
   - **Station building** [T-2218]: the complex's building (below), if any.
     The panel has no Trip from here button (the T key starts a trip from any tab) and no
     commuters, "where they live or work" or inter-city trips sections [T-1812].
@@ -1017,7 +1063,7 @@ order, kept and dropped as the Lines tab's is [T-1813]. Riders follows the rider
 passage. After a click on it the next station clicked is joined to the selected one (the pointer a
 crosshair, a hand over a station); a click on anything else, Esc, the icon again, another
 selection or a tool stops it. Refused with a notice, still picking: the same station, one already
-in this complex, one more than 1 km away centre to centre, or a bus stop ("Bus stops can't have passages.", T-4079). At a BRT station the icon's hover has "Saves 1 minute on transfers" under what it does. Between two constructed stations it
+in this complex, one more than 1 km away centre to centre, or a bus stop ("Bus stops can't have passages. Use Add connection in the bus stop's panel.", T-4079, T-4083). At a BRT station the icon's hover has "Saves 1 minute on transfers" under what it does. Between two constructed stations it
 is paid at once (US$10M plus US$90M a km, a notice), else it is built with the second of them.
 "Passages", after the closest stations, lists each passage touching the complex with its two stations,
 their chips, its length and Remove (nothing refunded once built). While a passage is being placed, from
@@ -1209,8 +1255,8 @@ title is "Trip" with no line under it naming the ends: the map marks them [T-125
   then shows only the straight-line distance between the two places' centres and By car from it
   (the model's car rules for that pair, or "No road joins the two ends"), and no trip counts, bar
   or Train by period. With no distance known, neither the distance nor By car is shown.
-- **Between places with no station** [T-1148]: two whole places (the city view's path) where
-  either end, or every far place, has no station within 40 km of its zone's box (`stationNear`;
+- **Between places with no station** [T-1148, T-4604]: two whole places (the city view's path) where
+  either end, or every far place, has no stop (a station or a bus stop) within 40 km of its zone's box (`stationNear`;
   past the market's 15 km drive to a station) have no train in play, so the answer comes from
   the market rows at once with no worker (`rowsAnswer` in `game/marketRule.ts`, a mirror of the
   sim's place-pair rule held to it by `checks/t1148-market-rule.mjs`): the places' trips by the

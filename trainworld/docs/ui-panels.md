@@ -179,7 +179,7 @@ wide so a longer date moves nothing [T-1868].
   22.7% train share in Paris" (with " on a weekday" and the like off the average day). A fixed
   table, measured on each save in a new game with every zone open (notes/T-2145.md).
   **Zoomed out below zoom 7** (a country or a few regions on screen) [T-1865] the bar names "World" instead [T-1110]:
-  the train rides summed over every city with a built station and a demand view, as the Cities
+  the train rides summed over every city with a built stop (a station or a bus, tram or ferry stop) and a demand view, as the Cities
   tab's All cities row sums them (`game/worldTotals.ts`; the name's hover: the city and station counts),
   whatever lies under the view's centre. The figure is those train trips a day, "11.8M trips/day"
   (three significant figures) [T-1440]; the bar is their share of a fixed 25 billion trips a day in
@@ -330,7 +330,7 @@ wide so a longer date moves nothing [T-1868].
   the clock starts, a cached result's network solved again). The chosen speed's button is dimmed,
   its hover says the clock is held at 4x while demand updates and then returns to the chosen speed, and
   the cap lifts by itself; the status tag shows all the while it holds [T-1790].
-  A new line with no riders yet ("calculating...", running trains that cost and earn nothing) holds
+  A new line still "calculating..." holds
   the cap until its riders land, after quiet edits too [T-2409]. The cap is never lower
   than 4x (Anita, 2026-11-04).
   Demand that stopped (its notice) caps nothing. **A quiet edit does not cap** [T-1803,
@@ -991,7 +991,7 @@ it has none), the area's name in the label's hover when there are two or more.
 
 ## Cities tab
 
-[T-550, T-749, `ui/Cities.tsx`] Whatever the Lines toggle says: a list of every region (the toggle's regions) with a built station, one row each, under a first
+[T-550, T-749, `ui/Cities.tsx`] Whatever the Lines toggle says: a list of every region (the toggle's regions) with a built stop of any kind, one row each, under a first
 row "All cities" that sums them [T-2389], a faint divider after it [T-857, T-1110, T-1865] (its split bar weighs every region's trips, its rides, profit and points are the sums; hovers as a
 row's, "in all cities"; the top bar names the same sum "World" when the map is zoomed far out, `game/worldTotals.ts`; it is not sorted; a click opens the
 all cities view ([ui-inspectors.md](ui-inspectors.md#the-all-cities-view)) and tints the row, a double click also zooms out to every built station as that view's go-to does [T-2395]). Each row: its name
@@ -1015,6 +1015,14 @@ list (and above "No stations yet."), at the right, the medal and the count of ac
 ([Achievements](#achievements)); a sandbox has no medal. Before it, when accounts are on (a sandbox
 too), a trophy (hover "Leaderboards") opens the leaderboards ([Account and leaderboards](#account-and-leaderboards)) [T-2179].
 
+**Countries** [T-4631]: a flag beside the network diagram button at the top left (hover "Show countries"), lit while
+on and off at each load as Show stations separately is, lists countries in place of cities: the same columns, headers
+and narrow-dock rules, a first row "All countries" with the All cities sums (a click opens the all cities view), then
+one row per country with a built stop, its figures summed over its built cities the All cities way, so the rows add up
+to the first row (`placesTotals`, `builtCountries` in `game/worldTotals.ts`; a city with no country is left out).
+Hovers as a city row's with the country's name. A click opens the country view
+([ui-inspectors.md](ui-inspectors.md#the-country-view)), a double click also moves the camera to its built stations.
+
 ## Achievements
 
 [T-2124, `game/achievements.ts`, `ui/Achievements.tsx`, `ui/inspector/AchievementsView.tsx`; design and
@@ -1029,7 +1037,7 @@ keeps what it had and earns no more.
   day counts coarse zones too, as the All cities row does. Network figures are checked as the
   world changes, demand ones on each final, the best line's profit as each game hour turns.
 - **Tiered** (each tier a step): **Cities served** 2, 10, 25, 100 (regions, the Cities tab's rows, with a
-  built station where a running line stops); **Trips per day** 1M, 10M, 100M, 300M, 1B (the All cities row's
+  built station where a running line stops and at least 1,000 transit trips a day of any kind of line, T-4049, T-4536; so known once demand is final); **Trips per day** 1M, 10M, 100M, 300M, 1B (the All cities row's
   train trips a day); **Busiest station** 500k, 1M, 2M, 5M boardings a day at one station complex;
   **Busiest line** 500k, 1M, 3M, 10M riders a day on one line. A jump over several tiers records each
   and toasts the highest.
@@ -1245,6 +1253,12 @@ This is separate from the refusal [T-1197], which judges a save by its zones and
   open; the card's red line (and the start menu's line) is "This game was saved on a newer game version. Reload the
   page to update." The same line is the card's red line and the account mark's hover when the account holds the game
   from a newer version, so this build does not upload over it.
+- **Copy to another game** [T-1447; `CopyTo` in `ui/SavesPanel.tsx`]: the selection bar's Copy opens the panel under
+  that title, with no head icons, New game or Open a file: a muted line, "The selection is added as blueprint the next
+  time you open that game in this browser.", then the card of every other game (the one being played left out, account
+  games included) with its picture and facts and one button, **Copy here**. Once copied the card reads "Copied" (or
+  "Copied. 2 pieces could not be copied.") and has Open, which opens the game as Open does. With no other game: "There
+  are no other saved games." Deleting a whole game (a card's bin) deletes what waits for it.
 - **Leave page?** [T-1826]: closing or reloading the page asks first (the browser's own question)
   only while a change the player made could not be saved: autosave off in this tab for any reason
   above, or a failed write.
@@ -1268,7 +1282,8 @@ then removed from the address bar; other URL parameters are untouched [T-310, T-
 **The new game sheet** [T-728, T-731; `ui/NewGame.tsx`], the start menu's and the saves panel's:
 - **Mode**: Normal (lit to begin with) or Sandbox, two buttons, each with a hover saying what it
   means. A sandbox is the normal game with nothing refused for money and the cash hidden; demand,
-  fares, running costs, line money, the Money tab, points and stars are worked out as in normal.
+  fares, running costs, line money, the Money tab, points and stars are worked out as in normal, but for the
+  border multipliers a sandbox can change in the country view [T-4617].
 - **Start in**, three ways separated by a small muted "or" [T-1132]. First New York, London, Paris,
   Guangzhou and Tokyo (`START_CITIES`, a fixed list of easy starts, T-2690) and Current location, one lit at most; New York
   is lit to begin with, so Start reads "Start in New York" [T-2123]. A click on a lit city keeps it
@@ -1663,9 +1678,9 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   zone's own cluster, solved ahead of the rest (T-402: a Toronto view of a game with New York's
   network, about 6 s instead of 31 s); a new game until its viewed zone's figures, opened bare,
   arrive (T-351). **A game whose last final result is kept for its very network** (T-328: the
-  same network and packs; after an update, the last version's result stands in [T-4202]) holds the clock only
+  same network and packs; after an update or a country run, the kept result stands in [T-4202, T-4586]) holds the clock only
   until that network is in, the result shown and the zone in view with figures [T-2560]: its figures are that
-  network's final (a stand-in's the last version's, replaced at the fresh final), so the game plays on them while
+  network's final (a stand-in's the kept ones, replaced at the fresh final), so the game plays on them while
   the workers solve the same network again. The status tag then says "Trips in 81 cities being recomputed…"
   until the zone in view's cluster has its fresh final (the tag's own rule in "Status and busy
   tags"); the clock is not capped for it [T-2622]. Zones still solving then show their own loading bar and grey ("A zone still loading

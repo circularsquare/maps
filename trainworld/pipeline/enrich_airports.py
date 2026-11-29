@@ -118,8 +118,9 @@ def od_shares():
 PANDEMIC = (2020, 2021, 2022)
 OLDEST_GOOD = 2016
 WIKIDATA_BATCH = 200
-# the rule's answers; a new name when the rule changes, so every code is asked again
-BOARDINGS_CACHE = "wikidata_boardings.v2.json"
+# the rule's answers; a new name when the rule changes or the answers are old, so every code is asked again
+# (v3, T-4657: v2's were asked 2026-11-12, and 1,366 of its 2,283 answers were 2019's)
+BOARDINGS_CACHE = "wikidata_boardings.v3.json"
 
 
 def wikidata_rows(codes):
@@ -299,6 +300,26 @@ HUB_OD_SHARE = {
 }
 
 
+# T-4657: people working on an airport (every employer there, not only the operator), where the airport or its
+# operator publishes a count; else STAFF_PER_MPAX for every million passengers both ways (the published counts at
+# JFK, Newark, Heathrow, Incheon and Hong Kong run 500-1,300; notes/T-4657.md). Two figures: the lower (Anita,
+# 2026-11-12). Tier 0 jobs only (tier0.airport_staff): real job counts (LODES, BRES, a census) have them already.
+AIRPORT_STAFF = {
+    "RKSI": (94000, "Incheon Airport, about 900 organisations (Korea Times, 2026-07-07)"),
+    "VHHH": (60000, "Hong Kong International Airport, start of 2024 (Wikipedia; 78,000 in HKIA's 2018/19 report)"),
+}
+STAFF_PER_MPAX = 800.0
+# the airport's land for its staff: the signal points this near its OurAirports point
+STAFF_RADIUS_M = 3000.0
+
+
+def staff_of(ap, boardings):
+    """(people working at the airport, where the figure came from) for an airport with these boardings a year."""
+    if ap["ident"] in AIRPORT_STAFF:
+        return AIRPORT_STAFF[ap["ident"]]
+    return STAFF_PER_MPAX * 2.0 * boardings / 1e6, f"{STAFF_PER_MPAX:.0f} a million passengers"
+
+
 def od_share_of(ap, cfg):
     """(O&D share, where it came from) for a tier 0 airport: the city's config, HUB_OD_SHARE, DB1B
     for a US airport (its 10% sample's cache only; the hand-built packs' rule), else 1."""
@@ -369,6 +390,27 @@ def terminals(city, boundary, airports):
     return out
 
 
+def sites_of(found, ap):
+    """Where an airport's ground trips (and, in a US pack, its jobs, T-1933) sit: its terminals
+    (lat, lon, m2, name, osm id), else its point."""
+    return found.get(ap["ident"]) or [(ap["lat"], ap["lon"], 1.0, "airport point", None)]
+
+
+def boardings_of(ap, faa, statcan=None):
+    """(boardings a year, source) of a US airport (FAA, else Wikidata) or, with StatCan's table
+    in `statcan`, a Canadian one; (None, None) where no count is found."""
+    if statcan is not None:
+        import canada
+        geo, score = canada.match_airport(ap, statcan)
+        boardings, source = (statcan[geo][0], f"StatCan 23-10-0253-01 enplaned {statcan[geo][1]} ({geo})") if geo else (None, None)
+    else:
+        boardings, source = faa.get(ap["local"] or ap["iata"]), f"FAA CY{YEAR} enplanements"
+    if boardings is None and ap["iata"]:
+        boardings, when = wikidata_boardings(ap["iata"])
+        source = f"Wikidata P3872 patronage / 2 ({when})"
+    return boardings, source
+
+
 def cell_of(index, lat, lon, limit):
     hid = h3.latlng_to_cell(lat, lon, 9)
     cell = index.get(h3.str_to_int(hid))
@@ -426,13 +468,7 @@ def main(city="nyc"):
     audit = []
     for ap in airports:
         code = ap["local"] or ap["iata"]
-        boardings, source = faa.get(code), f"FAA CY{YEAR} enplanements"
-        if canadian:
-            geo, score = canada.match_airport(ap, statcan)
-            boardings, source = (statcan[geo][0], f"StatCan 23-10-0253-01 enplaned {statcan[geo][1]} ({geo})") if geo else (None, None)
-        if boardings is None and ap["iata"]:
-            boardings, when = wikidata_boardings(ap["iata"])
-            source = f"Wikidata P3872 patronage / 2 ({when})"
+        boardings, source = boardings_of(ap, faa, statcan if canadian else None)
         if not boardings:
             audit.append(ap | dict(skipped="no passenger count"))
             continue
@@ -442,7 +478,7 @@ def main(city="nyc"):
             od_share = canada.OD_SHARE_JUDGEMENT.get(ap["ident"], 1.0)
         share = pack_share(cfg, ap["lat"], ap["lon"])
         daily = boardings * od_share * share / DAYS
-        sites = found.get(ap["ident"]) or [(ap["lat"], ap["lon"], 1.0, "airport point", None)]
+        sites = sites_of(found, ap)
         total_m2 = sum(s[2] for s in sites)
         placed = []
         for lat, lon, m2, name, osm in sites:

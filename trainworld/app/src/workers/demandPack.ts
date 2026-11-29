@@ -1,0 +1,168 @@
+// What the pool deals the workers (T-4650, split from demandClient.ts): the periods each solving worker owns and a
+// service packed into the network the workers solve.
+
+import { PERIODS, TIMES_PER_STOP } from "../game/periods";
+import { perfOff } from "../perfFlags";
+import { lineFareMul, ownLineFare } from "../game/fareCurve";
+import { stopFareScales } from "../game/money";
+import { LEVEL } from "./demandClusters";
+import { stopsById, world } from "../game/world";
+import type { DemandNetwork } from "./demandProtocol";
+import type { Service, Solve } from "./demandClient";
+
+export const PERIOD_STRIDE = 6;
+
+/**
+ * The periods solving worker `i` of `n` owns: by index (`q % n`), unless that gives one worker both
+ * periods of a demand level (2 workers: high demand's three), when they are dealt out level by level. An edit
+ * to one level's trains re-solves only that level's periods (T-124), so they go to different workers.
+ */
+export function periodsOfWorker(i: number, n: number): number[] {
+  // T-3542: two workers deal the morning with the evening and night and the midday with the
+  // afternoon: a rush edit (four rows: morning and afternoon) then waits on one period, high
+  // demand's three still go two to one worker, and each worker has the same work as before
+  // (`PERIOD_COST`); any more workers already part morning and afternoon by index
+  if (n === 2 && PERIODS.length === 5) return i === 0 ? [0, 3, 4] : [1, 2];
+  const qs = PERIODS.map((_, q) => q);
+  const clash = qs.some((q) => qs.some((s) => s > q && PERIODS[s].demand === PERIODS[q].demand && s % n === q % n));
+  const order = clash ? qs.slice().sort((a, b) => LEVEL[PERIODS[a].demand] - LEVEL[PERIODS[b].demand] || a - b) : qs;
+  return order.filter((_, k) => k % n === i).sort((a, b) => a - b);
+}
+
+/** Pack a service for the workers; lines naming a station that is not in the list are left out. */
+export function packService(svc: Service): { net: DemandNetwork; layout: Solve["layout"]; ids: { lines: string[]; stations: string[] } } {
+  const index = new Map(svc.stations.map((s, i) => [s.id, i]));
+  const street = new Set(svc.stations.filter((s) => s.street).map((s) => s.id));
+  const lines = svc.lines.filter((l) => l.stops.length >= 2 && l.stops.every((s) => index.has(s)));
+  const nStops = lines.reduce((a, l) => a + l.stops.length, 0);
+  const net: DemandNetwork = {
+    frame: svc.frame,
+    stXY: new Float32Array(svc.stations.flatMap((s) => [s.x, s.y])),
+    // a station without a complex number is one of its own: numbered past every complex
+    complex: new Uint32Array(svc.stations.map((s, i) => s.complex ?? svc.stations.length + i)),
+    ...(svc.stations.some((s) => s.upgrades) ? { ups: Uint8Array.from(svc.stations, (s) => s.upgrades ?? 0) } : {}),
+    // T-3740: the stations' fare zones, only where the fares have areas and a station has one
+    ...(svc.fare.zones?.length && svc.stations.some((s) => s.fare) ? { fz: Uint32Array.from(svc.stations, (s) => s.fare ?? 0) } : {}),
+    ...(svc.passages?.length ? { passages: Uint32Array.from(svc.passages.filter(([p, q]) => index.has(p) && index.has(q)).flatMap(([p, q]) => [index.get(p)!, index.get(q)!])) } : {}),
+    ...(svc.apart?.length ? { apart: Uint32Array.from(svc.apart.filter(([p, q]) => index.has(p) && index.has(q)).flatMap(([p, q]) => [index.get(p)!, index.get(q)!])) } : {}),
+    lineN: new Uint32Array(lines.map((l) => l.stops.length)),
+    stops: new Uint32Array(nStops),
+    times: new Float32Array(TIMES_PER_STOP * nStops),
+    tph: new Float32Array(lines.flatMap((l) => l.tph)),
+    cars: new Float32Array(lines.map((l) => l.cars)),
+    fare: svc.fare,
+    ...(svc.borders ? { borders: svc.borders } : {}),
+    hopKm: new Float32Array(2 * nStops),
+    span: lines.some((l) => l.span) ? new Float32Array(PERIODS.length * 2 * nStops).fill(1) : new Float32Array(0),
+    // T-4514: the shared stretches' gaps, only where one is past 1
+    ...(lines.some((l) => l.gaps) ? { gaps: new Float32Array(PERIODS.length * 2 * nStops).fill(1) } : {}),
+    // T-2196: the ferry fans' lines, only where there are any (`?perfOff=fans`: no fans, for timing)
+    ...(lines.some((l) => l.ferry) && !perfOff("fans") ? { ferry: Uint8Array.from(lines, (l) => (l.ferry ? 1 : 0)) } : {}),
+    // T-2926: tram lines, only where there are any (`DemandApi.set_tram_lines`)
+    ...(lines.some((l) => l.tram) ? { tram: Uint8Array.from(lines, (l) => (l.tram ? 1 : 0)) } : {}),
+    // T-3888: the boarding cost (`set_stairs`): ferry lines never pay, nor trams at a stop on the street (T-4041)
+    ...(lines.some((l) => l.ferry) ? { pierLines: Uint8Array.from(lines, (l) => (l.ferry ? 1 : 0)) } : {}),
+    ...(street.size ? { streetStops: Uint8Array.from(lines.flatMap((l) => l.stops.map((s) => (street.has(s) ? 1 : 0)))) } : {}),
+  };
+  // T-3348: run 1's stations, only where a line has a platform beside for its way back
+  const backOf = (l: (typeof lines)[number]) => (l.back?.length === l.stops.length && l.back.every((s) => index.has(s)) ? l.back : null);
+  if (lines.some((l) => backOf(l))) net.back = new Uint32Array(nStops);
+  // T-1626, T-2195: a high-speed, ferry or bus line's route nodes charge its multiplier, only where one is not 1;
+  // T-3567: times the line's own
+  const perNode = (muls: number[]) => {
+    const w = new Float32Array(2 * nStops).fill(1);
+    let o = 0;
+    lines.forEach((l, i) => {
+      if (muls[i] !== 1) w.fill(muls[i], 2 * o, 2 * (o + l.stops.length));
+      o += l.stops.length;
+    });
+    return w;
+  };
+  const muls = lines.map((l) => lineFareMul({ id: l.id, fast: l.fast, ferry: l.ferry, boat: l.boat, bus: !!l.catches && !l.ferry, brt: l.brt }, svc.fare));
+  if (muls.some((m) => m !== 1)) net.fareW = perNode(muls);
+  // T-3578: the line's own multiple scales the base too, a trip paying it times the largest of its lines'
+  const own = lines.map((l) => ownLineFare(svc.fare, l.id));
+  if (own.some((m) => m !== 1)) net.baseW = perNode(own);
+  // T-3748, T-3753: every trip's extras are charged at the scale of the stop each route node leaves
+  const w = world.peek();
+  if (w) {
+    const byId = stopsById(w), fareS = new Float32Array(2 * nStops).fill(1), baseS = new Float32Array(2 * nStops).fill(1);
+    let o = 0;
+    for (const l of lines) {
+      const n = l.stops.length, at = l.stops.map((id) => stopFareScales(byId.get(id), svc.fare));
+      // run 1's k-th route node leaves stop n - 1 - k
+      for (let k = 0; k < n; k++) {
+        fareS[2 * o + k] = at[k].rate; fareS[2 * o + n + k] = at[n - 1 - k].rate;
+        baseS[2 * o + k] = at[k].base; baseS[2 * o + n + k] = at[n - 1 - k].base;
+      }
+      o += n;
+    }
+    if (fareS.some((v) => v !== 1)) net.fareS = fareS;
+    if (baseS.some((v) => v !== 1)) net.baseS = baseS;
+  }
+  const span = net.span!;
+  const passAt = new Map<number, number[]>();
+  const layout: Solve["layout"] = [];
+  let a = 0;
+  for (const l of lines) {
+    const n = l.stops.length;
+    const back = net.back ? backOf(l) : null;
+    layout.push({ id: l.id, o: 2 * a, n, stops: l.stops, ...(back ? { back } : {}) });
+    l.stops.forEach((s, k) => (net.stops[a + k] = index.get(s)!));
+    if (net.back) (back ?? l.stops).forEach((s, k) => (net.back![a + k] = index.get(s)!));
+    // T-3542: per demand period
+    for (let q = 0; q < PERIODS.length; q++) {
+      const at = (run: number) => TIMES_PER_STOP * a + (run * PERIODS.length + q) * n;
+      const h0 = l.hopS[0]?.[q] ?? [], d0 = l.dwellS[0]?.[q] ?? [];
+      const h1 = l.hopS[1]?.[q] ?? [], d1 = l.dwellS[1]?.[q] ?? [];
+      for (let k = 0; k < n - 1; k++) net.times[at(0) + k] = (h0[k] ?? 0) + (d0[k] ?? 0);
+      // run 1 travels the stops reversed: its j-th hop leaves stop n - 1 - j
+      for (let j = 0; j < n - 1; j++) net.times[at(1) + n - 1 - j] = (h1[j] ?? 0) + (d1[j] ?? 0);
+      // T-798: a circle rides on round from its last stop to its first (`demand::Network::line_wrap`)
+      if (l.wrapS) net.times[at(0) + n - 1] = net.times[at(1)] = l.wrapS;
+    }
+    // Fare distances use actual track length. Old/test snapshots fall back to station distance.
+    for (let run = 0; run < 2; run++) for (let k = 0; k < n - 1; k++) {
+      const i = run === 0 ? k : n - 1 - k, j = run === 0 ? k + 1 : n - 2 - k;
+      const from = svc.stations[index.get(l.stops[i])!], to = svc.stations[index.get(l.stops[j])!];
+      net.hopKm[2 * a + run * n + k] = l.hopKm?.[run]?.[k] ?? Math.hypot(to.x - from.x, to.y - from.y) / 1000;
+    }
+    // T-3758: the stations each route node's trains pass to the next stop, as `hopKm`
+    if (net.fz && l.passFares) for (let run = 0; run < 2; run++) for (let k = 0; k < n - 1; k++) {
+      const c = l.passFares[run]?.[k];
+      if (c?.length) passAt.set(2 * a + run * n + k, c);
+    }
+    if (l.span?.length === PERIODS.length * 2 * n) {
+      for (let q = 0; q < PERIODS.length; q++) for (let r = 0; r < 2 * n; r++) span[q * 2 * nStops + 2 * a + r] = l.span[q * 2 * n + r];
+    }
+    if (net.gaps && l.gaps?.length === PERIODS.length * 2 * n) {
+      for (let q = 0; q < PERIODS.length; q++) for (let r = 0; r < 2 * n; r++) net.gaps[q * 2 * nStops + 2 * a + r] = l.gaps[q * 2 * n + r];
+    }
+    a += n;
+  }
+  // T-1464: each stop's stretch of bus route, parallel to the stops
+  if (lines.some((l) => l.catches)) {
+    const pts: number[] = [];
+    net.catchN = new Uint32Array(nStops);
+    let k = 0;
+    for (const l of lines) {
+      for (let j = 0; j < l.stops.length; j++, k++) {
+        const c = l.catches?.[j] ?? [];
+        net.catchN[k] = c.length / 2;
+        for (const v of c) pts.push(v);
+      }
+    }
+    net.catchXY = new Float32Array(pts);
+  }
+  // T-3758: lines paying the distance fare and the stations passed, only with fare zones
+  if (net.fz) {
+    if (lines.some((l) => l.fareDist)) net.fzDist = Uint8Array.from(perNode(lines.map((l) => (l.fareDist ? 0 : 1))), (v) => (v === 0 ? 1 : 0));
+    if (passAt.size) {
+      const off = new Uint32Array(2 * nStops + 1), codes: number[] = [];
+      for (let r = 0; r < 2 * nStops; r++) { for (const c of passAt.get(r) ?? []) codes.push(c); off[r + 1] = codes.length; }
+      net.fzPassOff = off;
+      net.fzPass = Uint32Array.from(codes);
+    }
+  }
+  return { net, layout, ids: { lines: layout.map((l) => l.id), stations: svc.stations.map((s) => s.id) } };
+}

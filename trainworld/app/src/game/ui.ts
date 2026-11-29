@@ -132,6 +132,8 @@ export interface DisplaySettings {
   chartOtherLines: boolean;
   /** T-4510: the schedule window's Offset column, for nudging a row's departures; off by default */
   scheduleOffsets: boolean;
+  /** the line panel's stops diagram marks its flat junctions and crossings (T-629) */
+  stopMarks: boolean;
   /** T-2838, T-3630: trips between cities are calculated (the market opens); per browser, since it is about the
    * device: on by default on a computer, off on a phone or tablet. Read at each solve, so it applies from the next
    * one; the start menu's ticked box is what a game opened there gets. */
@@ -197,6 +199,7 @@ const DEFAULT_DISPLAY: DisplaySettings = {
   allLevels: false,
   chartOtherLines: true,
   scheduleOffsets: false,
+  stopMarks: true,
   intercityTrips: !mobileDevice(),
   coarseDemand: mobileDevice(),
   modeShapes: { ...MODE_SHAPES },
@@ -363,6 +366,8 @@ export interface ListSort<K extends string> { key: K; dir: 1 | -1 }
 export const lineSort = signal<ListSort<"name" | "kind" | "city" | "riders" | "money" | "trains" | "near">>({ key: "riders", dir: -1 });
 export const stationSort = signal<ListSort<"name" | "riders" | "near">>({ key: "riders", dir: -1 });
 /** The Money tab's Cities section (T-550): by name, train share, train rides a day or money a day. */
+/** T-4631: the Cities tab lists countries, not cities; off at each load */
+export const showCountries = signal(false);
 export const citySort = signal<ListSort<"name" | "train" | "rides" | "money" | "points">>({ key: "rides", dir: -1 });
 /** The map's demand drawn for one trip purpose only, or all (T-158). Not remembered: a page
  * load starts on all purposes, so nobody returns to a map that silently leaves riders out. */

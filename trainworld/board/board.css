@@ -188,6 +188,7 @@ a.task:hover, button.link:hover { text-decoration: underline; }
 .card .row { display: flex; align-items: baseline; gap: 8px; }
 .card .name { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
 .card .bestpri { font-size: 11px; color: var(--muted); }
+.card .agent { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .card .count { font-size: 12px; color: var(--muted); white-space: nowrap; }
 /* a line card's bars: one segment per open task, status above (1 px), then a 1 px gap, priority under it (2 px) */
 .bar {
@@ -200,7 +201,7 @@ a.task:hover, button.link:hover { text-decoration: underline; }
 }
 .bar span { display: block; height: 100%; flex: 1; }
 .bar.pri-bar { height: 2px; margin-top: 1px; border-radius: 1px; }
-.card.task .ttl { margin-top: 1px; font-size: 13px; overflow-wrap: anywhere; }
+.card.task .ttl { margin-top: 1px; font-size: 13px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .card.task .sub { margin-top: 2px; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card .queued { font-size: 12px; color: var(--accent); margin-top: 2px; }
 

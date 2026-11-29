@@ -996,8 +996,8 @@ lines is plain track for capacity: a branch no train uses yet does not cut the s
   160, 16 at 320 (T-517). Tram track (both kinds) holds 60 s + v / 0.6 (41 an hour at the street
   tram's 60 km/h), its platform dwell + 60 s (40 an hour at the 30 s dwell), its own crossings
   and junction moves 45 s (T-3125, Anita 2026-11-10)
-- single-track section between passing points (every station but a one-track one, T-3332): run time + 240 s (`SINGLE_TRACK_MARGIN_S`, T-3112), counting both directions (a line with one train, on track no other line uses, has no train to keep the margin from and takes the run time alone; T-3201): a headway each way of
-  about 10 minutes over 1 km, 12 over 2 km, 14 over 5 km, 20 over 10 km; single track that
+- single-track section between passing points (every station but a one-track one, T-3332): run time + 120 s (`SINGLE_TRACK_MARGIN_S`, T-3112, halved by T-4662), counting both directions (a line with one train, on track no other line uses, has no train to keep the margin from and takes the run time alone; T-3201): a headway each way of
+  about 6 minutes over 1 km, 8 over 2 km, 10 over 5 km, 16 over 10 km; single track that
   runs one way (set, or by its run's joins, 6.1) takes the track-section rule above, per direction
   (T-3094, T-3137)
 - platform track: dwell + 60 s per stopping train, 40 s per passing one, turnaround + 60 s
@@ -2611,7 +2611,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   Making, moving or removing a kept stop places again the stops of the lines passing within 50 m of it; a name or a
   connection alone moves no stop. One no stop takes waits for the session (an undo finds it again, and a line drawn past
   it stops there) and is forgotten at the next load. Saved in a trailing `LBK1` block after `LBE1` (level 40). The
-  bus stop panel's naming and connections, riders changing over a connection and map labels come in later stages.
+  panels name and connect them (docs/ui-inspectors.md "A bus stop's panel"); map labels for named stops are a later stage.
 - **Run** (T-2904, `streets.rs`, `bus::Pace`): a hop between two stops takes the car's time over its road
   at the bus's moving speed, plus 28 s for the stop (`BUS_STOP_S`: 20 standing, 8 speeding up and slowing
   down). The moving speed is 85% of the car's (`BUS_SHARE`, 90% until T-3856), never under 25 km/h (`BUS_LANE_KMH`, its own
@@ -2644,8 +2644,8 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   of edits (and for the zones a bus route is drawn or loaded in) and `TrackApi::add_pack_streets` turns into
   a grid of the car's local street speed per zone. A game's load fetches only the zones under its bus routes
   (not every zone its track meets, T-3686), read from the save, and puts them in before the network, so the load's one
-  settle times its buses on them (T-4193) and its network comes from the save alone: a reload finds its demand cache (T-2499); otherwise nothing waits for them, bus lines are timed again when
-  one lands. Not saved, carried over a load like the terrain.
+  settle times its buses on them (T-4193) and its network comes from the save alone: a reload finds its demand cache (T-2499); otherwise nothing waits for them, and the bus lines whose
+  pace along the road a zone's speeds move are timed again when they land (T-4585). Not saved, carried over a load like the terrain.
   Every Range fetch takes the bytes it asked for whether the answer is a 206, the whole file or a 200
   holding the range alone (`workers/rangeFetch.ts`; Chrome's cache gives the last while the pack
   downloads whole for demand).

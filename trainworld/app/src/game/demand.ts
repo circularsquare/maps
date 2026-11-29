@@ -222,6 +222,12 @@ export function eachCorridor(c: Corridors, r: CorridorRows, keep: (from: number,
  * the market); null with none of the book's market open there. */
 let rowsSource: ((key: string, place: number) => Promise<CorridorRows | null>) | null = null;
 export const setRowsSource = (f: typeof rowsSource) => { rowsSource = f; };
+/** T-4610: where a zone place's everyday outings by partner place come from (the demand client's `everydayPartners`) */
+let everydaySource: ((place: number) => Promise<Float64Array | null>) | null = null;
+export const setEverydaySource = (f: typeof everydaySource) => { everydaySource = f; };
+/** `place`'s everyday outings across its lines by partner place, on the weekday and the network of the result in hand:
+ * four numbers a partner (place, legs, rail legs, walking legs); null when no worker answered. */
+export const askEverydayPartners = (place: number): Promise<Float64Array | null> => everydaySource?.(place) ?? Promise.resolve(null);
 /** bumped as asked rows land, so the views that read `rowsOf` work out again */
 export const rowsLanded = signal(0);
 /** the places' rows asked for lately, by book key and place; a place's are about 80 kB on the New York
@@ -362,6 +368,12 @@ export function zoneViews(d: DayDemand | undefined): Map<CityId, DemandView> {
 }
 /** Distinct, synthetic intercity trips: never included in local commute denominators. */
 export const intercityDemand = computed<IntercityDemand | null>(() => demandByDay.value[shownDay.value]?.intercity ?? null);
+/** T-4502: a wanted market pack is downloading, opening or open, and a solve will take it (workers/demandClient.ts) */
+export const marketComing = signal(false);
+/** T-4502: the figures shown have no market (solved before any market pack was open, or the book not in yet) and one
+ * is coming: every place's trips to other places are unknown until it lands, not none. Any market's rows hold every
+ * place's longer trips, so a zone whose own pack is still opening is not waited for (docs/demand-market.md). */
+export const marketDue = computed(() => marketComing.value && !marketIn(demandByDay.value[shownDay.value]));
 /** A solve is running for a newer network than the one `demandView` shows (or, T-328, the shown
  * figures are the cache's and the same network is being solved again). */
 export const demandUpdating = signal(false);
@@ -696,7 +708,7 @@ export interface DemandQueries {
   transfers(members: string[]): Promise<ComplexTransfers | null>;
   platformTransfers(): Promise<Float32Array | null>;
   cityCells(city?: CityId): Promise<CityCells | null>;
-  cellModes(purpose?: PurposeFilter, city?: CityId): Promise<CellModes | null>;
+  cellModes(purpose?: PurposeFilter, city?: CityId, terminals?: boolean): Promise<CellModes | null>;
   stationRiders(stationId: string, top?: number, members?: string[]): Promise<StationRiders | null>;
   flows(end: "home" | "work", cells: Uint32Array): Promise<Flows | null>;
   intercitySelection(end: "home" | "work", cells: Uint32Array, still?: () => boolean): Promise<IntercitySelection | null>;
@@ -717,8 +729,9 @@ export const cityCells = (city?: CityId): Promise<CityCells | null> => queries?.
 export const zoneTripLengths = (zone?: CityId): Promise<TripLengths | null> => queries?.tripLengths(zone) ?? Promise.resolve(null);
 /** Local trip legs a day per cell by mode, for the solve `demandView` shows. One 4.9 MB answer in
  * New York. `purpose`: one purpose's legs only (T-158); longer trips have no local legs (zeros).
- * `city`: a nearby zone's (T-276), not cached; null while that zone is not in the solve shown. */
-export const cellModes = (purpose: PurposeFilter = "all", city?: CityId): Promise<CellModes | null> => queries?.cellModes(purpose, city) ?? Promise.resolve(null);
+ * `city`: a nearby zone's (T-276), not cached; null while that zone is not in the solve shown. `terminals` (T-4658): the
+ * airport purpose with its terminals alone at the destination end, not its visitors' cells too. */
+export const cellModes = (purpose: PurposeFilter = "all", city?: CityId, terminals = false): Promise<CellModes | null> => queries?.cellModes(purpose, city, terminals) ?? Promise.resolve(null);
 /** T-2508: which solve `cellModes` would read the zone's legs from now (bubbles built from another are stale) */
 export const legsKey = (city?: CityId): string => queries?.legsKey(city) ?? "";
 /** A station's catchment and where its riders go, for the solve `demandView` shows; `top` zones

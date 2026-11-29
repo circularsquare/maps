@@ -7,6 +7,7 @@ use super::derived::DEntry;
 use super::geom;
 use super::net::{DayFleet, LoopKind, Network, PathEntry};
 use super::params::*;
+use super::moves::{self, Move, MoveKind, Moves, Pair, Train};
 use super::profile::{self, Hold, Profile};
 
 pub mod bends;
@@ -121,7 +122,7 @@ pub struct LineSvc {
     pub boat: super::ferry::Boat,
     /// T-3346 stage 2: the pattern the runs' variants were worked out for (`timing::retime`, as
     /// `Lattice::timing_key`); a trip takes one only while the line still runs it.
-    pub timed: Option<Lattice>,
+    pub timed: Option<TimingKey>,
     /// T-4013: per stop (parallel to `stops`), `LineData::only`'s kind there (0 both ways on and
     /// off); empty for a line with none. Demand reads it through `span::line_span`.
     pub only: Vec<u8>,
@@ -277,6 +278,11 @@ pub struct Trip {
     /// T-3346 stage 2: the timetable variant it runs (`LineSvc::prof_of`), 0 for the slot's.
     /// Every reader takes it from here.
     pub var: u8,
+    /// T-4545: the seconds its departure is moved off its pattern (`moves`), already in `draw` and `end`; 0 for most.
+    pub moved: f32,
+    /// T-4545: when its train is ready at the far end with that move undone (`end` before any move). `hand_over` pairs
+    /// trains by it and by the unmoved departures, so a move never brings a train into service or sends one away.
+    pub ready: f64,
 }
 
 /// A train running when an edit is applied: where it is on its profile (T-206).
@@ -392,6 +398,7 @@ pub(crate) fn offset_at(net: &Network, r: &Run, at: Place) -> Option<f64> {
 #[derive(Clone, Debug, Default)]
 pub struct Before {
     lat: Vec<Option<Lattice>>,
+    moves: Vec<Moves>,
     flight: Vec<InFlight>,
     lens: Vec<[f64; 2 * SLOTS]>,
     /// T-4133: how many lines `changed` held: what the edit notes after this is what it touched
@@ -447,9 +454,17 @@ pub struct Lattice {
 impl Lattice {
     /// T-3346 stage 2: what a run's variants are worked out for: the pattern without its calendar,
     /// which moves on day by day without changing a weekday's departures.
-    pub fn timing_key(&self) -> Lattice {
-        Lattice { cal: Cal::NONE, ..*self }
+    pub fn timing_key(&self, moves: &Moves) -> TimingKey {
+        TimingKey { lat: Lattice { cal: Cal::NONE, ..*self }, moves: moves.clone() }
     }
+}
+
+/// T-4544: what a line's variants were worked out for: its pattern and its moves (a moved train changes the
+/// times its neighbours' waits are timed from).
+#[derive(Clone, Debug, PartialEq)]
+pub struct TimingKey {
+    pub lat: Lattice,
+    pub moves: Moves,
 }
 
 /// T-3542: a line's day cut at its own hours as well as the periods' (`params::day_pieces`), each
@@ -531,6 +546,11 @@ impl Lattice {
         let row = if self.rest_on { self.cal.row(day) } else { WEEKDAYS };
         std::array::from_fn(|q| self.period_slot[q] + SLOTS * row)
     }
+    /// T-4549: the kind of day (`WEEKDAYS`, `WEEKEND`) of the local day game time `g` falls in, by the line's own calendar
+    /// (`cal`, the week where it has none); what a move's kind is checked against. Not gated by `rest_on`.
+    pub fn row_at(&self, g: f64) -> usize {
+        self.cal.row(((g + self.shift) / DAY_S).floor() as i64)
+    }
     /// A slot's trains an hour, offset and phase (`levels_on`).
     pub fn slot(&self, s: usize) -> (f32, f64, f64) {
         let lev = s % SLOTS;
@@ -592,6 +612,8 @@ const LEAD_MAX_S: f64 = 2.0 * 3600.0;
 pub struct Era {
     pub until: f64,
     pub lat: Lattice,
+    /// T-4544: the moves its trains ran (a loaded era's run none).
+    pub moves: Moves,
     /// The trains drawn at `until` (run, departure): only these may stand at a terminal across
     /// the change for a departure of the new pattern, so a train that had left service never
     /// comes back.
@@ -732,6 +754,59 @@ pub(crate) fn lattice_deps(lat: &Lattice, r: usize, a: f64, b: f64, out: &mut Ve
     out.truncate(k);
 }
 
+/// T-4547: the departure (as `lattice_deps` gives it, unmoved) that move `m` takes on weekday `day`: the one of its run whose
+/// key is nearest, within half its headway. None: the move waits.
+pub(crate) fn move_dep(lat: &Lattice, m: &Move, day: i64, buf: &mut Vec<Dep>) -> Option<Dep> {
+    let lat = Lattice { cal: Cal::all(day, m.row as usize), ..*lat };
+    let ofs = lat.shift + lat.lead;
+    let g = day as f64 * DAY_S + m.at - ofs;
+    buf.clear();
+    // (a headway is at most two hours)
+    lattice_deps(&lat, m.run as usize, g - 7200.0, g + 7200.0, buf);
+    buf.iter()
+        .filter_map(|d| {
+            let dist = moves::apart(m.at, moves::key_of(d.0, ofs));
+            (dist < 0.5 * d.2).then_some((dist, *d))
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|x| x.1)
+}
+
+/// `lattice_deps` with the line's moves applied (T-4544): each departure's time moved, those moved out of `[a, b)`
+/// left out and those moved into it put in. No moves: `lattice_deps` to the bit.
+pub(crate) fn lattice_deps_moved(lat: &Lattice, mv: &[Move], r: usize, a: f64, b: f64, out: &mut Vec<Dep>) {
+    if mv.is_empty() {
+        return lattice_deps(lat, r, a, b, out);
+    }
+    let start = out.len();
+    lattice_deps(lat, r, a - moves::MAX_MOVE_S, b + moves::MAX_MOVE_S, out);
+    keep_moved(mv, r, 0.0, lat.shift + lat.lead, a, b, start, out, |g| lat.row_at(g));
+}
+
+/// `lattice_deps_local` with the moves applied: the departures in the line's local time (a move's `at` is game time).
+pub(crate) fn lattice_deps_local_moved(lat: &Lattice, mv: &[Move], r: usize, a: f64, b: f64, out: &mut Vec<Dep>) {
+    if mv.is_empty() {
+        return lattice_deps_local(lat, r, a, b, out);
+    }
+    let start = out.len();
+    lattice_deps_local(lat, r, a - moves::MAX_MOVE_S, b + moves::MAX_MOVE_S, out);
+    keep_moved(mv, r, lat.shift, lat.shift + lat.lead, a, b, start, out, |g| lat.row_at(g));
+}
+
+#[allow(clippy::too_many_arguments)]
+fn keep_moved(mv: &[Move], r: usize, shift: f64, ofs: f64, a: f64, b: f64, start: usize, out: &mut Vec<Dep>, row_at: impl Fn(f64) -> usize) {
+    let mut k = start;
+    for i in start..out.len() {
+        let (d, lev, hw, place) = out[i];
+        let d2 = d + moves::secs(mv, r, d - shift, hw, ofs, row_at(d - shift));
+        if d2 >= a && d2 < b {
+            out[k] = (d2, lev, hw, place);
+            k += 1;
+        }
+    }
+    out.truncate(k);
+}
+
 /// One run's departures from a pattern in `[a, b)` of the line's local time, with level and
 /// headway: per stretch of one level (`level_stretches`), `start - lead + off + k * headway`,
 /// leaving out any closer than half a headway after the stretch before's last (MIN_GAP_SHARE). A
@@ -811,6 +886,13 @@ pub struct Service {
     /// Per line, trains running when an edit changed their profile: (run, departure, seconds
     /// their drawing is moved by), so each carries on from where it was (T-206). Pruned with eras.
     pub shifts: Vec<Vec<(u8, f64, f64)>>,
+    /// T-4544: per line, its moved departures as they run now: the player's (`Network::line_moves`), each clamped to the room
+    /// its train has now (T-4547, `TrackWorld::clamp_moves`), so a train that has lost its room runs less, and runs the
+    /// stored seconds again when the room comes back. Empty for most.
+    pub moves: Vec<Moves>,
+    /// T-4548: the pairs of trains `timing::retime` timed directly with each other, by the line whose train is timed against
+    /// the other's; worked out with the variants and dropped with them (`Service::partners`).
+    pub pairs: std::collections::HashMap<u32, Vec<Pair>>,
     /// T-1382: the lines whose service was rebuilt, rescheduled or had its profiles recomputed, or
     /// that the net was changed under (`note_changed`), since `take_changed`, and whether to take
     /// them all (a world just made or reloaded).
@@ -1293,6 +1375,36 @@ fn build_ferry(net: &Network, l: u32, r: &super::ferry::FerryRoute) -> LineSvc {
     ls
 }
 
+#[cfg(test)]
+thread_local! {
+    /// T-4431: the slot profiles `Service::update_mirrored` kept from `week`'s build instead of laying them
+    pub(crate) static PROFILES_TAKEN: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// T-4431: two builds of a line alike in what a build lays (not the holds or profiles an update gives them).
+#[cfg(test)]
+fn same_build(a: &LineSvc, b: &LineSvc) -> bool {
+    let run = |x: &Run, y: &Run| {
+        x.segs == y.segs && x.seg_off == y.seg_off && x.nodes == y.nodes && x.node_s == y.node_s && x.len == y.len && x.stop_idx == y.stop_idx
+            && x.stop_s == y.stop_s && x.turn == y.turn && x.jump == y.jump && x.pass == y.pass && x.away == y.away && x.ends == y.ends
+            && x.limits == y.limits && x.tram == y.tram && x.free == y.free
+    };
+    a.ok == b.ok && a.running == b.running && a.stops == b.stops && a.only == b.only && a.kind == b.kind && a.one_way == b.one_way
+        && a.cars == b.cars && a.train_len == b.train_len && a.shift == b.shift && a.ferry == b.ferry && (0..2).all(|r| run(&a.runs[r], &b.runs[r]))
+}
+
+/// T-4431: line `l`'s service `ls` is as a build of it now lays it, each worked slot's profile the one its holds give.
+#[cfg(test)]
+pub(crate) fn laid_afresh(net: &Network, l: u32, ls: &LineSvc) -> bool {
+    same_build(ls, &build_line(net, l)) && (0..2).all(|r| net.slots().all(|lev| ls.runs[r].prof[lev] == profile_for(net, l, &ls.runs[r], lev)))
+}
+
+/// T-4431: two rail runs alike in all their profiles read (`profile_for`, beside their holds and the line's dwell and turnaround).
+fn same_track(a: &Run, b: &Run) -> bool {
+    a.stop_s == b.stop_s && a.stop_idx == b.stop_idx && a.jump == b.jump && a.turn == b.turn && a.pass == b.pass && a.ends == b.ends && a.limits == b.limits
+        && a.tram == b.tram
+}
+
 fn profile_for(net: &Network, l: u32, run: &Run, level: usize) -> Profile {
     if net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() {
         return run.free.clone();
@@ -1331,6 +1443,17 @@ impl Service {
     /// `update`, with the capacity pass rebuilt only around `touched` (the edges and nodes the
     /// edit touched, T-050) instead of from scratch. `None` runs the global pass.
     pub fn update_scoped(&mut self, net: &Network, rebuilt: &[u32], rescheduled: &[u32], capacity: bool, touched: Option<(&[u32], &[u32])>) -> ServiceDirty {
+        self.update_from(net, rebuilt, rescheduled, capacity, touched, None)
+    }
+
+    /// T-4431: `update_scoped` of the weekend service (`TrackWorld::mirror_weekend`) right after `week`'s own over the same
+    /// lines on the same track: each rebuilt line is `week`'s build of it (a build reads nothing the two services differ in,
+    /// rates and trains), and a slot whose holds come out as `week`'s takes `week`'s profile, on any line laid alike.
+    pub(crate) fn update_mirrored(&mut self, net: &Network, rebuilt: &[u32], rescheduled: &[u32], capacity: bool, touched: Option<(&[u32], &[u32])>, week: &Service) -> ServiceDirty {
+        self.update_from(net, rebuilt, rescheduled, capacity, touched, Some(week))
+    }
+
+    fn update_from(&mut self, net: &Network, rebuilt: &[u32], rescheduled: &[u32], capacity: bool, touched: Option<(&[u32], &[u32])>, week: Option<&Service>) -> ServiceDirty {
         if !capacity && rebuilt.is_empty() && rescheduled.is_empty() {
             return ServiceDirty::default();
         }
@@ -1370,6 +1493,8 @@ impl Service {
         for &l in rebuilt {
             add_path(&self.lines[l as usize]);
         }
+        // the rebuilt lines that are `week`'s builds, ascending
+        let mut taken: Vec<u32> = vec![];
         for &l in rebuilt {
             let (old_ok, old_run) = (self.lines[l as usize].ok, self.lines[l as usize].running);
             let old_stops = std::mem::take(&mut self.lines[l as usize].stops);
@@ -1379,7 +1504,15 @@ impl Service {
                     held.extend(super::timing::take(&mut self.lines[l as usize]).map(|h| (l, h)));
                 }
             }
-            self.lines[l as usize] = build_line(net, l);
+            let built = week.and_then(|w| w.lines.get(l as usize)).cloned();
+            #[cfg(test)]
+            if let Some(b) = &built {
+                assert!(same_build(b, &build_line(net, l)), "line {l}: the weekdays' build is not this one's");
+            }
+            if built.is_some() {
+                taken.push(l);
+            }
+            self.lines[l as usize] = built.unwrap_or_else(|| build_line(net, l));
             let now = &self.lines[l as usize];
             if now.ok != old_ok || now.running != old_run || now.stops != old_stops || now.only != old_only {
                 demand.push(l);
@@ -1420,22 +1553,39 @@ impl Service {
                 continue;
             }
             let forced = rebuilt.binary_search(&(l as u32)).is_ok();
+            // (a rebuilt line taken from `week` holds `week`'s holds and the profiles they gave)
+            let unlaid = forced && taken.binary_search(&(l as u32)).is_err();
             let before: [Vec<Vec<f64>>; 2] = if forced {
                 old_times.iter().find(|o| o.0 == l as u32).map(|o| o.1.clone()).unwrap_or_default()
             } else {
                 std::array::from_fn(|r| (0..SLOTS).map(|lev| ls.stop_to_stop_safe(r, lev)).collect())
             };
             let mut changed = false;
+            let rail = net.line_bus[l].is_none() && net.line_ferry[l].is_none();
             for r in 0..2 {
+                // `week`'s run of a line not rebuilt here, where laid alike
+                let mut like: Option<Option<&Run>> = None;
                 for lev in net.slots() {
                     let (h, sh) = &holds[l][r][lev];
                     let run = &mut ls.runs[r];
-                    if forced || *h != run.holds[lev] || *sh != run.stop_holds[lev] {
+                    if unlaid || *h != run.holds[lev] || *sh != run.stop_holds[lev] {
                         run.holds[lev] = h.clone();
                         run.stop_holds[lev] = sh.clone();
-                        run.prof[lev] = profile_for(net, l as u32, run, lev);
+                        let w = *like.get_or_insert_with(|| week.and_then(|w| w.lines.get(l)).map(|w| &w.runs[r]).filter(|w| !forced && rail && same_track(w, run)));
+                        run.prof[lev] = match w.filter(|w| w.holds[lev] == *h && w.stop_holds[lev] == *sh) {
+                            Some(w) => {
+                                #[cfg(test)]
+                                PROFILES_TAKEN.with(|c| c.set(c.get() + 1));
+                                w.prof[lev].clone()
+                            }
+                            None => profile_for(net, l as u32, run, lev),
+                        };
                         changed = true;
+                    } else if forced {
+                        #[cfg(test)]
+                        PROFILES_TAKEN.with(|c| c.set(c.get() + 1));
                     }
+                    changed |= forced;
                 }
             }
             let resched = rescheduled.binary_search(&(l as u32)).is_ok();
@@ -1809,7 +1959,9 @@ impl Service {
         // rates equal to the weekdays' run the weekdays' pattern, so they keep `rest_on` off and the
         // lattice equal to one read back from a save, whose eras keep no weekend rates
         if rest_tph == tph && rest_off == off && rest_phase == phase {
-            return Some(self.joined(net, l, week));
+            // T-4549: a line with moves carries its calendar (without `rest_on`) so a move runs on its own kind of day only
+            let cal = if self.moves.get(l).is_some_and(|m| !m.is_empty()) { self.cal.get(l).copied().unwrap_or(Cal::NONE) } else { Cal::NONE };
+            return Some(self.joined(net, l, Lattice { cal, ..week }));
         }
         let cal = self.cal.get(l).copied().unwrap_or(Cal::NONE);
         Some(self.joined(net, l, Lattice { rest_tph, rest_off, rest_phase, rest_on: true, cal, hours: hours_of(&rest_tph), ..week }))
@@ -1872,7 +2024,8 @@ impl Service {
         let lens = (0..self.lines.len()).map(|l| self.trip_lens(net, l)).collect();
         #[cfg(not(target_arch = "wasm32"))]
         check::before(t0, flight.len());
-        Before { lat, flight, lens, noted: self.changed.len() }
+        let moves = (0..self.lines.len()).map(|l| self.moves_of(l)).collect();
+        Before { lat, moves, flight, lens, noted: self.changed.len() }
     }
 
     /// T-4133: per line, whether the edit since `before` noted it (`note_changed`: rebuilt,
@@ -1925,16 +2078,19 @@ impl Service {
             let was = before.lat.get(l).copied().flatten().unwrap_or(Lattice::NONE);
             let lens = self.trip_lens(net, l);
             let reshaped = before.lens.get(l).is_some_and(|b| b.iter().zip(&lens).any(|(x, y)| (x - y).abs() > 1e-6));
-            moved[l] |= was != after || reshaped;
+            // T-4545: a move edit is a service edit with the edit lead as a new pattern is: the trains running carry on, so
+            // the line's moves from before the edit stay with an era
+            let removed = before.moves.get(l).is_some_and(|b| *b != self.moves_of(l));
+            moved[l] |= was != after || reshaped || removed;
             let v = &mut self.eras[l];
             match v.last() {
                 // a change at the same instant: the pattern before the instant stands for
                 // everything before it
                 Some(e) if e.until >= now => {}
-                _ if was != after || reshaped => {
+                _ if was != after || reshaped || removed => {
                     let drawn = before.flight.iter().filter(|f| f.line as usize == l).map(|f| (f.run, f.dep)).collect();
                     let vars = before.flight.iter().filter(|f| f.line as usize == l && f.var > 0).map(|f| (f.run, f.dep, f.var)).collect();
-                    v.push(Era { until: now, lat: was, drawn, vars })
+                    v.push(Era { until: now, lat: was, moves: before.moves.get(l).cloned().unwrap_or_default(), drawn, vars })
                 }
                 _ => {}
             }
@@ -2146,7 +2302,7 @@ impl Service {
                 }
                 // T-3521: weekend trains are not in the era bytes: an old pattern loads running its
                 // weekday trains every day
-                v.push(Era { until, lat: Lattice { tph, off, lead, shift, phase, rest_tph: tph, rest_off: off, rest_phase: phase, rest_on: false, cal: Cal::NONE, period_slot, hours: h }, drawn, vars: vec![] });
+                v.push(Era { until, lat: Lattice { tph, off, lead, shift, phase, rest_tph: tph, rest_off: off, rest_phase: phase, rest_on: false, cal: Cal::NONE, period_slot, hours: h }, moves: Moves::default(), drawn, vars: vec![] });
             }
             let mut s = vec![];
             for _ in 0..num!(u32) {
@@ -2183,6 +2339,100 @@ impl Service {
         }
     }
 
+    /// T-4544: a line's moved departures (none for most).
+    pub fn moves_of(&self, l: usize) -> Moves {
+        self.moves.get(l).cloned().unwrap_or_default()
+    }
+
+    /// T-4547: the moves line `l` runs, whatever the network stores (`TrackWorld::clamp_moves`), noting the line as changed so
+    /// what reads its departures does so again.
+    pub fn set_eff(&mut self, l: usize, v: Vec<Move>) {
+        if self.moves.len() <= l {
+            self.moves.resize(l + 1, Moves::default());
+        }
+        self.moves[l] = moves::sorted(v);
+        self.note_changed(&[l as u32]);
+    }
+
+    /// T-4547: a weekday on which line `l` runs its current pattern (after its last era), where a move's departure is
+    /// looked for.
+    pub fn ref_day(&self, l: usize) -> i64 {
+        self.ref_day_row(l, WEEKDAYS)
+    }
+
+    /// T-4549: `ref_day` for a kind of day.
+    pub fn ref_day_row(&self, l: usize, row: usize) -> i64 {
+        let after = self.eras_of(l).last().map_or(0, |e| (e.until / DAY_S).ceil() as i64 + 1);
+        let mut day = super::timing::DAY_REF.max(after);
+        while row_of_day(day) != row {
+            day += 1;
+        }
+        day
+    }
+
+    /// T-4545: the slots of line `l` whose weekday departures carry a move the player made (own or with another train): the
+    /// spacing holds those rows as an offset holds them (`spacing::place`). A move no departure matches holds nothing.
+    pub fn move_holds(&self, net: &Network, l: usize) -> [bool; SLOTS] {
+        let mut held = [false; SLOTS];
+        let mv = self.moves_of(l);
+        if mv.iter().all(|m| !matches!(m.kind, MoveKind::Own | MoveKind::With)) {
+            return held;
+        }
+        let Some(lat) = self.lattice(net, l) else { return held };
+        let mut buf: Vec<Dep> = vec![];
+        for m in net.stored_moves(l).iter().filter(|m| matches!(m.kind, MoveKind::Own | MoveKind::With)) {
+            if let Some((_, lev, _, _)) = move_dep(&lat, m, self.ref_day_row(l, m.row as usize), &mut buf) {
+                if (lev as usize) < SLOTS {
+                    held[lev as usize] = true;
+                }
+            }
+        }
+        held
+    }
+
+    /// T-4548: the train of line `l` running `run` that a move keyed `key` is on (the departure it takes on a weekday), by its place
+    /// in the day.
+    pub fn train_at(&self, net: &Network, l: usize, run: u8, key: f64) -> Option<Train> {
+        let lat = self.lattice(net, l)?;
+        let (_, lev, _, place) = move_dep(&lat, &Move { run, at: key, secs: 0.0, kind: MoveKind::Own, row: 0 }, self.ref_day(l), &mut vec![])?;
+        (place != NO_PLACE).then_some(Train { line: l as u32, run, lev, place })
+    }
+
+    /// T-4548: the key (`moves::key_of`) of a train's departure on a weekday; None where its line no longer has it.
+    pub fn place_key(&self, net: &Network, t: Train) -> Option<f64> {
+        let lat = self.lattice(net, t.line as usize)?;
+        let wl = Lattice { cal: Cal::all(super::timing::DAY_REF, WEEKDAYS), ..lat };
+        let (a, mut buf) = (super::timing::DAY_REF as f64 * DAY_S, vec![]);
+        lattice_deps(&wl, t.run as usize, a - DAY_S, a + 2.0 * DAY_S, &mut buf);
+        buf.iter().find(|d| d.1 == t.lev && d.3 == t.place).map(|d| moves::key_of(d.0, lat.shift + lat.lead))
+    }
+
+    /// T-4548: the trains `retime` timed directly with `t`, each a train whose own timetable is worked out against the other's
+    /// as it runs (`moves::Pair`); in order. Direct only, never through a partner's partners.
+    pub fn partners(&self, t: Train) -> Vec<Train> {
+        let timed = |x: &Train| self.lines.get(x.line as usize).and_then(|ls| ls.runs.get(x.run as usize)).is_some_and(|r| r.var_at(x.lev as usize, x.place) != 0);
+        let mut out: Vec<Train> = self
+            .pairs
+            .values()
+            .flatten()
+            .filter(|p| (p.timed == t || p.other == t) && timed(&p.timed))
+            .map(|p| if p.timed == t { p.other } else { p.timed })
+            .collect();
+        out.sort();
+        out.dedup();
+        out.retain(|x| *x != t);
+        out
+    }
+
+    /// T-4547: how many of line `l`'s own and partner moves match no departure now (they wait, kept and saved, and
+    /// come back with their train).
+    pub fn moves_waiting(&self, net: &Network, l: usize) -> usize {
+        let st = net.stored_moves(l);
+        let Some(lat) = self.lattice(net, l) else { return st.iter().filter(|m| matches!(m.kind, MoveKind::Own | MoveKind::With)).count() };
+        let mut buf = vec![];
+        st.iter().filter(|m| matches!(m.kind, MoveKind::Own | MoveKind::With) && move_dep(&lat, m, self.ref_day_row(l, m.row as usize), &mut buf).is_none()).count()
+    }
+
     /// A line's eras (empty for most).
     pub fn eras_of(&self, l: usize) -> &[Era] {
         self.eras.get(l).map_or(&[], |v| &v[..])
@@ -2199,7 +2449,7 @@ impl Service {
             lattice_deps(&e.lat, r, dep - 1.0, dep + 1.0, &mut buf);
             return buf.iter().find(|x| x.0 == dep).map_or(0, |x| era_var(e, &ls.runs[r], r, dep, x.1));
         }
-        if ls.timed != Some(cur.timing_key()) {
+        if ls.timed != Some(cur.timing_key(&self.moves_of(l))) {
             return 0;
         }
         lattice_deps(&cur, r, dep - 1.0, dep + 1.0, &mut buf);
@@ -2208,7 +2458,7 @@ impl Service {
 
     /// The longest trip a line draws (run and turnaround) and the longest it may stand at a
     /// terminal for its next departure.
-    fn reach(&self, net: &Network, l: usize) -> (f64, f64) {
+    pub(crate) fn reach(&self, net: &Network, l: usize) -> (f64, f64) {
         let ls = &self.lines[l];
         if !ls.ok {
             return (0.0, 0.0);
@@ -2264,10 +2514,12 @@ impl Service {
         let mut buf: Vec<Dep> = vec![];
         // T-3346 stage 2: the variants were worked out for the pattern the line runs now; an era's
         // trains run the one they ran at the change
-        let timed = ls.timed.is_some() && ls.timed == Some(cur.timing_key());
+        let cur_moves = self.moves_of(l);
+        let timed = ls.timed.is_some() && ls.timed == Some(cur.timing_key(&cur_moves));
         for i in 0..=eras.len() {
             let era = if i < eras.len() { as_row(&eras[i].lat) } else { cur };
             let (lat, seg_end) = (&era, if i < eras.len() { eras[i].until } else { f64::INFINITY });
+            let mv: &[Move] = if i < eras.len() { &eras[i].moves } else { &cur_moves };
             // an era is followed by another pattern, whose first departures need its last one
             let lo = if i < eras.len() { seg_start.max(a.min(seg_end - ERA_LOOKBACK_S)) } else { seg_start.max(a) };
             let hi = if i < eras.len() { seg_end } else { b };
@@ -2280,7 +2532,8 @@ impl Service {
                 }
                 last = Some(d);
                 if d >= a && d < b {
-                    let draw = d + shifts.iter().find(|x| x.0 as usize == r && x.1 == d).map_or(0.0, |x| x.2);
+                    let moved = moves::secs(mv, r, d, hw, lat.shift + lat.lead, lat.row_at(d));
+                    let draw = d + shifts.iter().find(|x| x.0 as usize == r && x.1 == d).map_or(0.0, |x| x.2) + moved;
                     let var = if i < eras.len() {
                         era_var(&eras[i], &ls.runs[r], r, d, lev)
                     } else if timed {
@@ -2288,8 +2541,18 @@ impl Service {
                     } else {
                         0
                     };
-                    let end = draw + ls.trip_len_var(net, l as u32, r, lev as usize, var);
-                    out.push(Trip { line: l as u32, run: r as u8, level: lev, dep: d, draw, end, hw, next: None, var });
+                    let len = ls.trip_len_var(net, l as u32, r, lev as usize, var);
+                    let (end, ready) = if moved == 0.0 {
+                        let end = draw + len;
+                        (end, end)
+                    } else {
+                        // a train moved later stands less at the far end, down to `TURN_MIN_S`; moved earlier it stands longer and is
+                        // ready when it was
+                        let ready = draw - moved + len;
+                        let stand = ls.close_stand(net, l as u32).min(super::timing::TURN_MIN_S);
+                        (ready.max(draw + ls.prof_of(r, lev as usize, var).duration + stand), ready)
+                    };
+                    out.push(Trip { line: l as u32, run: r as u8, level: lev, dep: d, draw, end, hw, next: None, var, moved: moved as f32, ready });
                 }
             }
             seg_start = seg_end;
@@ -2306,7 +2569,11 @@ impl Service {
     /// On a loop (T-798) a train finishing a run takes that run's next departure, which is where
     /// it stands; its stand there is the timing hold.
     fn hand_over(trips: &mut [Trip], eras: &[Era], is_loop: bool) {
-        let ready: Vec<f64> = trips.iter().map(|t| t.end).collect();
+        // T-4545: trains are paired by the departures' unmoved times and the trains' unmoved readiness, so moving a departure
+        // brings no train into service and sends none away; the move shows in each trip's own `end` and `next`
+        let ready: Vec<f64> = trips.iter().map(|t| t.ready).collect();
+        let at = |t: &Trip| if t.moved == 0.0 { t.draw } else { t.draw - t.moved as f64 };
+        let own_end: Vec<f64> = trips.iter().map(|t| t.end).collect();
         // T-2429: a train standing at the terminal across a change, which its new, quicker run would
         // have had ready before it, waits from the change, and up to the half headway the new
         // pattern's first departure may be put back (MIN_GAP_SHARE)
@@ -2324,7 +2591,7 @@ impl Service {
                 && eras.iter().all(|e| !(ready[w] < e.until && d > e.until) || e.drawn.contains(&(trips[w].run, trips[w].dep)))
         };
         for (t, &f) in trips.iter_mut().zip(&from) {
-            t.end = f;
+            t.end = f.max(t.end);
         }
         for r in 0..2u8 {
             // trains finishing run r stand at the first stop of the other run, or of run r on a loop
@@ -2336,10 +2603,11 @@ impl Service {
                 }
                 // a train running at a change and drawn on from where it was (`shifts`) is that
                 // train still, even drawn from its first stop: no train standing there takes it
-                let moved_on = t.draw != t.dep && eras.iter().any(|e| t.dep < e.until && e.drawn.contains(&(t.run, t.dep)));
+                let shifted = if t.moved == 0.0 { t.draw != t.dep } else { (at(t) - t.dep).abs() > 1e-6 };
+                let moved_on = shifted && eras.iter().any(|e| t.dep < e.until && e.drawn.contains(&(t.run, t.dep)));
                 if (t.run == r) == is_loop && !moved_on {
-                    ev.push((t.draw, 1, i));
-                    deps.push((t.draw, t.hw));
+                    ev.push((at(t), 1, i));
+                    deps.push((at(t), t.hw));
                 }
             }
             ev.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
@@ -2358,10 +2626,11 @@ impl Service {
                         wait = Some(i);
                     }
                 } else if let Some(w) = wait.take() {
-                    let (d, hw) = (trips[i].draw, trips[i].hw);
+                    let (d, hw) = (at(&trips[i]), trips[i].hw);
                     if can(trips, w, d, hw) {
-                        trips[w].end = d.max(ready[w]);
-                        trips[w].next = Some(d);
+                        let draw = trips[i].draw;
+                        trips[w].end = draw.max(own_end[w]);
+                        trips[w].next = Some(draw);
                     }
                 }
             }

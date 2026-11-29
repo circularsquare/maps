@@ -231,6 +231,79 @@ CONFIGS = {
         "mode": "shares",
         "hold": r"^(AZ)\d+$",
     },
+    # T-4647: GHS-POP puts whole cities' people on the districts round them (Tashkent's Sergeli 4.8x the agency's
+    # figure and the old centre 0.2-0.35x; Nukus district 7.8x and Nukus city 0.04x; Samarkand city 0.31x), so the
+    # statistics agency's 2025-01-01 estimates by district and city, as citypopulation.de lists them, on OSM's district
+    # and city relations (tools/country/uzbekistan_census.py; Fergana district and Shirin city have no polygon, 0.65%)
+    "UZ": {
+        "source": "Statistics Agency of Uzbekistan, population estimates 2025-01-01 by district and city, from "
+                  "citypopulation.de, on OpenStreetMap's district and city boundaries (ODbL)",
+        "polygons": {"file": "UZ/uz_units.gpkg", "made_by": "tools/country/uzbekistan_census.py",
+                     "layer": "units", "code": "code", "name": "name"},
+        "totals": {"file": "UZ/uz_units.gpkg", "made_by": "tools/country/uzbekistan_census.py",
+                   "layer": "units", "code": "code", "pop": "pop"},
+        "parent": None,
+        "national_total": (37_543_167, 0.01),  # the page's 14 regions; the units without a polygon short of it
+        "mode": "factor",
+    },
+    # T-4656: GHS-POP holds Baghdad's Sadr City I and II at 0.42-0.49 of the 2024 census (909,000 people, 407,000 in the
+    # packs) and the governorates at 0.75-1.19 of it, so the census by qadha as citypopulation.de lists it, on OSM's
+    # qadha relations where their area is the census's; each governorate's other qadhas (split or redrawn since OSM's
+    # lines) share its remainder (tools/country/citypop_units.py). Dohuk's Akra, Shaikhan and Bardarash (415,140) lie in
+    # OSM's Ninawa and stay out
+    "IQ": {
+        "source": "Central Statistical Organization of Iraq, 2024 census (2024-11-25) by qadha, from citypopulation.de, on "
+                  "OpenStreetMap's qadha boundaries (ODbL)",
+        "polygons": {"file": "IQ/iq_units.gpkg", "made_by": "tools/country/citypop_units.py IQ",
+                     "layer": "units", "code": "code", "name": "name"},
+        "totals": {"file": "IQ/iq_units.gpkg", "made_by": "tools/country/citypop_units.py IQ",
+                   "layer": "units", "code": "code", "pop": "pop"},
+        "parent": None,
+        "national_total": (46_118_793, 0.01),  # the page's 19 governorates (the census's 46,118,793); Dohuk's three short
+        "mode": "factor",
+    },
+    # T-4656: GHS-POP holds Kuwait's dense migrant areas at 0.16-0.35 of the 2021 census (Jleeb al-Shuyukh 271,168,
+    # Mahboula 142,145, Taima, Sulaibiya). The census's areas as religiondots joined them to OSM's area relations
+    # (religiondots/sources/kw_geo.py: 157 areas in 143 drawn units, Table 52's totals in the same layer)
+    "KW": {
+        "source": "Central Statistical Bureau of Kuwait, 2021 census Table 52 by area, on OpenStreetMap's area boundaries (ODbL)",
+        "polygons": {"file": "KW/kw_units.gpkg", "mirror": "religiondots/data/geo/kw/kw_units.gpkg",
+                     "layer": "units", "code": "unit", "name": "osm"},
+        "totals": {"file": "KW/kw_units.gpkg", "mirror": "religiondots/data/geo/kw/kw_units.gpkg",
+                   "layer": "units", "code": "unit", "pop": "pop"},
+        "parent": None,
+        "national_total": (4_385_717, 0.005),  # Table 1's national row; the areas OSM draws no polygon for short of it
+        "mode": "factor",
+    },
+    # T-4656: GHS-POP holds Doha's labour-camp zones at 0.33-0.53 of the 2020 census (Al Thumama zone 91 134,481, Leabaib
+    # zone 70 91,247, zone 56 255,135), so the census by zone on COD-AB's zones (tools/country/citypop_units.py QA).
+    # Doha's zones 19, 60 and 62 have no figure of their own and keep GHSL's people
+    "QA": {
+        "source": "Planning and Statistics Authority of Qatar, 2020 census (2020-12-31) by zone, from citypopulation.de, on "
+                  "COD-AB QAT zones (HDX, CC BY-IGO)",
+        "polygons": {"file": "QA/qa_units.gpkg", "made_by": "tools/country/citypop_units.py QA",
+                     "layer": "units", "code": "code", "name": "name"},
+        "totals": {"file": "QA/qa_units.gpkg", "made_by": "tools/country/citypop_units.py QA",
+                   "layer": "units", "code": "code", "pop": "pop"},
+        "parent": None,
+        "national_total": (2_846_118, 0.0001),  # the page's eight municipalities
+        "mode": "factor",
+    },
+    # T-4656: GHS-POP holds Casablanca's Al Fida at 0.35 of the 2024 census, Mers-Sultan 0.47 and Hay Hassani 0.54 (537,509),
+    # the commune as a whole at 1.00, so Casablanca's arrondissements on OSM's where their area is the census's (four
+    # share the rest of the commune: tools/country/citypop_units.py MA). The rest of Morocco keeps GHSL's people
+    "MA": {
+        "source": "High Commission for Planning (HCP), 2024 census (2024-09-01) by arrondissement of Casablanca, from "
+                  "citypopulation.de, on OpenStreetMap's arrondissement boundaries (ODbL)",
+        "polygons": {"file": "MA/ma_units.gpkg", "made_by": "tools/country/citypop_units.py MA",
+                     "layer": "units", "code": "code", "name": "name"},
+        "totals": {"file": "MA/ma_units.gpkg", "made_by": "tools/country/citypop_units.py MA",
+                   "layer": "units", "code": "code", "pop": "pop"},
+        "parent": None,
+        "only": r"141.*",
+        "national_total": (3_218_036, 0.0001),  # the commune of Casablanca's, the page's arrondissements and Mechouar
+        "mode": "factor",
+    },
     # T-3764: GHS-POP holds 0.41-0.59 of every Balochistan district's 2023 count (Quetta 1.11M against 2.27M; the
     # province 8.24M against 14.56M), the rest of Pakistan 0.82-1.06 of it by province, so Balochistan only. The census
     # districts as religiondots drew them (COD-AB PAK districts, Lehri's tehsils returned to Sibi and Kachhi;

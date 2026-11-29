@@ -36,18 +36,37 @@ impl TrackApi {
         let (net, svc) = (&self.w.net, &self.w.svc);
         let Some(lat) = svc.lattice(net, l) else { return vec![] };
         let ls = &svc.lines[l];
-        let key = crate::track::span::span_key(ls, &lat);
+        let mv = svc.moves_of(l);
+        let key = crate::track::span::span_key(ls, &lat, &mv);
         if self.spans.len() <= l {
             self.spans.resize(l + 1, None);
         }
         match &self.spans[l] {
             Some((k, v)) if *k == key => v.clone(),
             _ => {
-                let v = crate::track::span::line_span(ls, &lat);
+                let v = crate::track::span::line_span(ls, &lat, &mv);
                 self.spans[l] = Some((key, v.clone()));
                 v
             }
         }
+    }
+    /// T-4514: the running train and tram lines' shared stretches as demand takes them (`span::gaps`): per stop whose
+    /// factor on the evenly spaced wait is past 1, the line, `[(period * 2 + run) * n + stop]` (`line_span`'s layout)
+    /// and the factor. Kept as what demand was sent, which `dirty_demand_lines` measures a moved wait from.
+    pub fn shared_gaps(&mut self) -> Vec<f32> {
+        if !self.real_gaps {
+            self.gaps = Default::default();
+            return vec![];
+        }
+        let sent = crate::track::span::gaps::Sent::of(crate::track::span::gaps::groups(&self.w.net, &self.w.svc));
+        let out = sent.triples(&self.w.svc);
+        self.gaps = sent;
+        out
+    }
+    /// T-4543: switch the waits from real gaps (`shared_gaps`) on or off; off at first.
+    pub fn set_real_gaps(&mut self, on: bool) {
+        self.real_gaps = on;
+        self.w.gap_on = on;
     }
     /// All phase tables: 4 floats per phase (t, s, v, a). notes/T-040.md "Keyframes".
     pub fn phases(&self) -> Vec<f32> {
@@ -119,15 +138,19 @@ impl TrackApi {
             })
             .collect()
     }
-    /// T-2603: line `line`'s trips drawn in `[t0, t1)`, game seconds, in absolute time: per trip the
-    /// profile index, departure, end and next departure as `trips` gives them (NaN for none).
+    /// T-2603: line `line`'s trips drawn in `[t0, t1)`, game seconds, in absolute time, `line_trip_stride` numbers a trip: the
+    /// profile index, departure, end and next departure as `trips` gives them (NaN for none); T-4597: its departure in the line's
+    /// pattern (`Trip::dep`, which `move_train` names a train by), the seconds it is moved off it, and who moved it (`moved_by`).
     pub fn line_trips(&self, line: u32, t0: f64, t1: f64) -> Vec<f64> {
-        self.w
-            .svc
-            .line_trips(&self.w.net, line as usize, t0, t1)
+        let (net, svc) = (&self.w.net, &self.w.svc);
+        svc.line_trips(net, line as usize, t0, t1)
             .iter()
-            .flat_map(|t| [profile_index(t) as f64, t.draw, t.end, t.next.unwrap_or(f64::NAN)])
+            .flat_map(|t| [profile_index(t) as f64, t.draw, t.end, t.next.unwrap_or(f64::NAN), t.dep, t.moved as f64, moved_by(svc, net, t) as f64])
             .collect()
+    }
+    /// T-4597: the numbers a trip of `line_trips` takes; the app's copy is ui/inspector/lineTrips.ts `TRIP_STRIDE`.
+    pub fn line_trip_stride(&self) -> u32 {
+        LINE_TRIP_STRIDE
     }
     /// A run's path resampled every `step` m (x, y pairs), for the renderer's line texture.
     pub fn run_polyline(&self, line: u32, run: usize, step: f64) -> Vec<f64> {
@@ -642,6 +665,36 @@ impl TrackApi {
 /// A trip's place in `profile_meta` (T-3346 stage 2: its variant's).
 fn profile_index(t: &crate::track::service::Trip) -> u32 {
     ((t.line * 2 + t.run as u32) * SLOTS as u32 + t.level as u32) * PROFILE_VARS as u32 + t.var as u32
+}
+
+const LINE_TRIP_STRIDE: u32 = 7;
+
+/// T-4597: who moved trip `t`, as `line_trips` gives it: 0 nobody, 1 the player (`MoveKind::Own`), 2 with a train timed to it
+/// (`With`), 3 the 90 s gap (`Gap`), 4 auto-space (`Auto`). The move is the one `moves::secs` took for it, from the moves of
+/// the pattern it ran (the era's it left in, else the line's now): of its run, the nearest its key within half its headway.
+fn moved_by(svc: &crate::track::service::Service, net: &Network, t: &crate::track::service::Trip) -> u8 {
+    use crate::track::moves::{self, MoveKind};
+    if t.moved == 0.0 {
+        return 0;
+    }
+    let l = t.line as usize;
+    let (mv, lat) = match svc.eras_of(l).iter().find(|e| t.dep < e.until) {
+        Some(e) => (e.moves.clone(), e.lat),
+        None => match svc.lattice(net, l) {
+            Some(lat) => (svc.moves_of(l), lat),
+            None => return 0,
+        },
+    };
+    let k = moves::key_of(t.dep, lat.shift + lat.lead);
+    mv.iter()
+        .filter(|m| m.run == t.run && m.row as usize == lat.row_at(t.dep) && moves::apart(m.at, k) < 0.5 * t.hw)
+        .min_by(|a, b| moves::apart(a.at, k).total_cmp(&moves::apart(b.at, k)))
+        .map_or(0, |m| match m.kind {
+            MoveKind::Own => 1,
+            MoveKind::With => 2,
+            MoveKind::Gap => 3,
+            MoveKind::Auto => 4,
+        })
 }
 
 /// T-4116: what bin/edit_fuzz checks after every edit (native builds only, not in the WASM interface).

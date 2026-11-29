@@ -24,7 +24,7 @@ import { ask, buildLevel, display, isBuildTool, mapShade, selection, selectMode,
 import { groupHover, lineGroups } from "./game/lineGroups";
 import { complexOf, dotGroups, inComplexView, openAlone, singleStation } from "./game/complexView";
 import { hot, onHot } from "./map/hovered";
-import { cancelLink, linkPicked, linking } from "./game/links";
+import { cancelLink, linkHolds, linkPicked, linkTarget, linking } from "./game/links";
 import { ACTION_KEYS, DEMAND_KEY, levelOfKeyCode, pickTool, TAB_KEYS, TOOL_KEYS, TRIP_KEY } from "./ui/toolKeys";
 import { addAllPassedSelected, constructBlueprints, newLineKey, toggleEditStopsSelected } from "./game/lineActions";
 import { hideUiKey } from "./ui/hideUi";
@@ -98,6 +98,7 @@ import { soundLog, startBuildSounds } from "./map/buildSound";
 import { openings, startOpeningDay } from "./game/openingDay";
 import { startLineFigures } from "./game/lineFigures";
 import { startEditNote } from "./game/editNote";
+import { startBorderMults } from "./game/borderMults";
 import { perfOff } from "./perfFlags";
 import type { Selection } from "./game/types";
 import { anchor, kAtY, toLngLat, toLocal } from "./map/geo";
@@ -136,7 +137,7 @@ import { choiceFromUrl, showStartMenu, START_LOGO, worldCover } from "./ui/Start
 import { viewStart } from "./ui/locate";
 import { enterGame, fitAhead, startOpenFit } from "./ui/locate";
 import { realmsAhead } from "./game/realms";
-import { ClockClient, clockWorkerStatus, manageSaveSlot, onNetAhead, onNetworkSnapshot, onSaveRoom, onStationsAhead, retryGround, saveSlotsState, saveThen } from "./workers/clockClient";
+import { ClockClient, clockWorkerStatus, manageSaveSlot, onNetAhead, onNetworkSnapshot, onSaveRoom, onStationsAhead, retryGround, saveSlotsState, saveThen, stayInSlot } from "./workers/clockClient";
 import { demandStuckSince, netAhead, retryPackDownloads, saveRoom, startDemand, stationsAhead, submitNetwork } from "./workers/demandClient";
 import { startDemandViews, viewStats } from "./map/demandViews";
 import { startTripView } from "./map/tripView";
@@ -232,7 +233,7 @@ map.getContainer().appendChild(demandStoppedRoot);
 let earlyClient: ClockClient | null = null;
 const saveGame = () => earlyClient ? earlyClient.saveBeforeReload() : Promise.resolve();
 // T-4408: through the slot switch's own save, which waits for the write and says if it failed
-retryLoadsInPage(() => new Promise<void>((done, fail) => (earlyClient ? saveThen(done, fail) : done()))); // T-3933: a load the page sees run out of memory opens again with fewer workers
+retryLoadsInPage(() => new Promise<void>((done, fail) => (earlyClient ? saveThen(done, fail) : done())), stayInSlot); // T-3933: a load the page sees run out of memory opens again with fewer workers
 render(h(DemandStopped, { save: saveGame }), demandStoppedRoot);
 // T-3582: the browser refused the page graphics mid-game: the game is saved before the player restarts the browser
 onGraphicsGone(() => { void saveGame(); });
@@ -580,6 +581,7 @@ effect(() => labels.setVisible(display.value.stationNames && display.value.stati
 startOpeningDay(); // T-1434
 startLineFigures(); // T-1665
 startEditNote(); // T-2125
+startBorderMults(); // T-4617
 effect(() => {
   openings.value;
   const w = world.peek();
@@ -716,10 +718,10 @@ map.on("mousedown", (e) => {
   const o = e.originalEvent;
   if (o.shiftKey && o.button === 0 && tool.peek() === "select" && linking.peek() === null && hasPick() && blueprintBox.hitAt(e.point.x, e.point.y)) e.preventDefault();
 });
-// Linking stops when its station is no longer the selection or a tool is picked.
+// Linking stops when its station or bus stop is no longer the selection or a tool is picked.
 effect(() => {
   const s = selection.value, from = linking.value;
-  if (from !== null && (tool.value !== "select" || s?.kind !== "station" || s.station !== from)) linking.value = null;
+  if (from !== null && (tool.value !== "select" || !linkHolds(from, s))) linking.value = null;
 });
 if (!SYNTH && !perfOff("hover")) // ?perfOff=hover: T-045 measurement only
   map.on("mousemove", (e) => {
@@ -746,7 +748,7 @@ if (!SYNTH && !perfOff("hover")) // ?perfOff=hover: T-045 measurement only
     }
     if (tool.peek() !== "select") return tools.move(e);
     // a blueprint point drags even over a demand bubble (T-474), so its grab cursor comes first
-    const cur = linking.peek() !== null ? (pick(overlay, e.point.x, e.point.y, false)?.kind === "station" ? "pointer" : "crosshair") : nodeDrag.hit(e.point.x, e.point.y)?.movable ? "grab" : demandHover?.(e.point.x, e.point.y) ? "pointer" : pick(overlay, e.point.x, e.point.y, display.peek().trains) ? "pointer" : "";
+    const cur = linking.peek() !== null ? (linkTarget(pick(overlay, e.point.x, e.point.y, false)?.kind) ? "pointer" : "crosshair") : nodeDrag.hit(e.point.x, e.point.y)?.movable ? "grab" : demandHover?.(e.point.x, e.point.y) ? "pointer" : pick(overlay, e.point.x, e.point.y, display.peek().trains) ? "pointer" : "";
     // (written only when it changes: a style write each mouse move costs a restyle)
     if (map.getCanvas().style.cursor !== cur) map.getCanvas().style.cursor = cur;
   });

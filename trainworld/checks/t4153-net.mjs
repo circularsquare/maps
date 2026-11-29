@@ -24,8 +24,10 @@
 //   --self-test=<pass> (a patched pass with one input left out, each with its own edits: splits, legs, lined, facilities,
 //     corridors, buildings, and st-lined, one input of the stations' dirty set; stage 10's inner (the stations a line
 //     stopped at before its stops changed), pass-moved (the lines through a station that became a passing station),
-//     pass-reads (what a passing station's way out read off the line's path) and tables (a samples' table slot kept when
-//     only its line's first stroke moved); the check must fail. Not planted: the
+//     pass-reads (what a passing station's way out read off the line's path) and tables (a slot's stroke base kept with
+//     its samples when a line before it in drawing order changed its stroke count); stage 12's tables-drop (a slot written
+//     in place by a build dropped part way, then undone, not marked to be compared again) and posted (the post takes a
+//     samples' table written in place for the one it posted, as the same array); the check must fail. Not planted: the
 //     dirty set's other inputs (the edges' ends, the removed edges, the nodes whose ways were sorted again, the splits,
 //     the outside records), which cover one another or a station's own row, which carries its heading)
 import { readFileSync } from 'node:fs';
@@ -39,7 +41,7 @@ globalThis.location ??= { search: '', hash: '', href: 'http://localhost/' };
 const app = await loadApp("export * from '@app/src/workers/clockMain.ts'; export { putApi, syncFrame, frame } from '@app/src/workers/clockState.ts'; export { putPatchMode, posted, sender } from '@app/src/workers/clockPost.ts'; export { setAnchor, makeAnchor, anchor } from '@app/src/map/geo.ts'; export { setBandCheck, bandSelfTest, spliceSelfTest, windowSelfTest, bandWork } from '@app/src/map/lineBands.ts'; export { netWork, netSelfTest, stationSelfTest, setNetCheck } from '@app/src/map/network.ts'; export { setFault } from '@app/src/map/selfTest.ts'; export { default as initSim, TrackApi } from '@app/src/wasm/track/sim.js';");
 await app.initSim({ module_or_path: readFileSync(new URL('../app/src/wasm/track/sim_bg.wasm', import.meta.url)) });
 
-const FAULTS = ['splits', 'legs', 'lined', 'facilities', 'corridors', 'buildings', 'st-lined', 'inner', 'pass-moved', 'pass-reads', 'tables'];
+const FAULTS = ['splits', 'legs', 'lined', 'facilities', 'corridors', 'buildings', 'st-lined', 'inner', 'pass-moved', 'pass-reads', 'tables', 'tables-drop', 'posted'];
 const faultArg = process.argv.find((a) => a.startsWith('--self-test=') && FAULTS.includes(a.slice(12)))?.slice(12) ?? '';
 const SELF = faultArg ? 'fault' : process.argv.includes('--self-test') ? 'orders' : process.argv.includes('--self-test=strokes') ? 'strokes' : process.argv.includes('--self-test=splice') ? 'splice' : process.argv.includes('--self-test=window') ? 'window' : process.argv.includes('--self-test=speeds') ? 'speeds' : process.argv.includes('--self-test=stations') ? 'stations' : '';
 const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
@@ -368,6 +370,16 @@ function plannedStation(api, o, rnd) {
 SCENES.lined = SCENES['st-lined'];
 // T-4153 stage 10: two lines on double track through three passing stations, one stopping at each and one at the middle one
 // only (it stops on the running track there, the other on the outer track), then the first's stop there dropped, and undone
+// (T-4153 stage 12: a station on a long line's track whose build is dropped after the lines piece, which writes the samples'
+// tables in place, then undone; four times)
+SCENES['tables-drop'] = (api, o) => Array.from({ length: 4 }, () => () => {
+  const r = o.trunkStation(o.model());
+  if (r !== 0) return r;
+  app.forget();
+  state(4);
+  dropped++;
+  return api.undo();
+});
 SCENES.inner = (api, o, rnd) => {
   const c = lay(api, o, rnd, 4, 500, 2);
   if (!c) return null;
@@ -421,7 +433,7 @@ const applied = {};
 for (let seed = 1; seed <= SEEDS && !failures; seed++) {
   const api = load(), rnd = rng(seed * 7919), o = ops(api, rnd);
   // (a planted fault is looked for with the edits that reach it)
-  const POOLS = { buildings: ['byBuilding', 'byBuilding', 'building'], tables: ['trunkStation', 'stationOnLine', 'trackStation'] };
+  const POOLS = { buildings: ['byBuilding', 'byBuilding', 'building'], tables: ['trunkStation', 'stationOnLine', 'trackStation'], posted: ['trunkStation', 'stationOnLine', 'trackStation'] };
   const pool = SELF === 'fault' ? POOLS[faultArg] : Object.keys(o).filter((k) => k !== 'model' && k !== '__around' && k !== 'near' && k !== 'nodeAt').flatMap((k) => Array(weights[k] ?? 1).fill(k));
   state();
   // (two station buildings to begin with, so the patched buildings pass runs on every save)
@@ -481,7 +493,7 @@ for (let seed = 1; seed <= SEEDS && !failures; seed++) {
     else if (process.env.VERBOSE) console.log('seed', seed, 'step', step, kind, r === 0 ? 'applied' : 'refused ' + r);
   }
 }
-console.log(`${builds} checked builds, ${dropped} dropped part way, ${rowsStates} rows states, ${moves} anchor moves; edits applied: ${Object.entries(applied).map(([k, v]) => k + ' ' + v).join(', ')}; pairs of lines kept on edges where their paths changed: ${app.bandWork.passedAll}; line entries' strokes copied: ${app.netWork.entriesAll}, line samples copied: ${app.netWork.keptAll}; band builds that followed the network's changed edges: ${app.bandWork.followed}; lines worked out again in part: ${app.bandWork.splicedAll} (their entries worked out ${app.bandWork.sweptAll}, copied ${app.bandWork.copiedAll}); lines' bands worked out in a window: ${app.bandWork.windowedAll} (${app.bandWork.winSamplesAll} samples), whole after all: ${app.bandWork.winMiss} (pieces beside the window not as kept), ${app.bandWork.winLinked} (a change kept linked to one that moved); runs' passing places kept ${app.netWork.passKeptAll}, worked out ${app.netWork.passMadeAll}; builds with the samples' tables kept ${app.netWork.laidAll} (tables copied to be written ${app.netWork.tablesAll}); train speeds' entries taken from the last build ${app.netWork.speedsKept}, worked out ${app.netWork.speedsMade}`);
+console.log(`${builds} checked builds, ${dropped} dropped part way, ${rowsStates} rows states, ${moves} anchor moves; edits applied: ${Object.entries(applied).map(([k, v]) => k + ' ' + v).join(', ')}; pairs of lines kept on edges where their paths changed: ${app.bandWork.passedAll}; line entries' strokes copied: ${app.netWork.entriesAll}, line samples copied: ${app.netWork.keptAll}; band builds that followed the network's changed edges: ${app.bandWork.followed}; lines worked out again in part: ${app.bandWork.splicedAll} (their entries worked out ${app.bandWork.sweptAll}, copied ${app.bandWork.copiedAll}); lines' bands worked out in a window: ${app.bandWork.windowedAll} (${app.bandWork.winSamplesAll} samples), whole after all: ${app.bandWork.winMiss} (pieces beside the window not as kept), ${app.bandWork.winLinked} (a change kept linked to one that moved); runs' passing places kept ${app.netWork.passKeptAll}, worked out ${app.netWork.passMadeAll}; builds with the samples' tables kept ${app.netWork.laidAll} (tables written in place ${app.netWork.tablesAll}); train speeds' entries taken from the last build ${app.netWork.speedsKept}, worked out ${app.netWork.speedsMade}`);
 if (SELF) {
   const what = SELF === 'fault' ? `the ${faultArg} pass leaves out one input` : SELF === 'strokes' ? "lines' entries are copied whatever their knots" : SELF === 'splice' ? 'only the entries that changed are worked out again' : SELF === 'window' ? 'a window keeps no hold boxes after it' : SELF === 'speeds' ? "train speeds are taken from the last build whatever lies in the way" : SELF === 'stations' ? "stations' numbers are kept unless their own node changed" : 'the kept orders are trusted';
   console.log(`${failures ? 'PASS' : 'FAIL'}  t4153 net self-test (${SELF === 'fault' ? faultArg : SELF}): ${failures ? `the check fails when ${what}` : `the check did not notice when ${what}`}`);

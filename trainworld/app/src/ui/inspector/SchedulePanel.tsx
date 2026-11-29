@@ -22,7 +22,10 @@ import { useClockQuery, useLatestAnswer } from "../useClockQuery";
 import { Chip, Icon, Segmented } from "../widgets";
 import { limitsFrom } from "./LineInspector";
 import { useChartLinks } from "./MareyChart";
-import { TrainTable, useRelated } from "./TrainTable";
+import { dayViewStart, TrainTable, useRelated } from "./TrainTable";
+import { ResetMoves } from "./TrainMove";
+import { dayKind, pickedTrain } from "./trainPick";
+import { undoKeys } from "../../game/fareUndo";
 import { NO_LIMITS, Schedule, useLinePeriods, vehicleOf, vehiclesText } from "./schedule";
 import { ONLY_TIP, OnlyIcon } from "./stopOnly";
 
@@ -95,7 +98,8 @@ function Board({ l, st }: { l: LineInput; st: LineStats }) {
   const only = st.stopOnly?.[at];
   const shift = st.shift ?? 0;
   const now = clock.minute.value * 60;
-  const t0 = Math.floor((now + shift) / HOUR) * HOUR - shift;
+  const other = dayViewStart(l, st);
+  const t0 = other ?? Math.floor((now + shift) / HOUR) * HOUR - shift;
   const deps = useLatestAnswer(() => stationDepartures(l, st, at, t0, t0 + DAY).then((d) => (d ? { at, d } : null)), [l.num, at, w.version, t0]);
   const shown = deps && deps.at === at ? deps.d : null;
   const n = l.stops.length;
@@ -110,7 +114,7 @@ function Board({ l, st }: { l: LineInput; st: LineStats }) {
   const runs = [0, 1].filter((r) => shown?.some((d) => d.run === r));
   const heads = runs.map((r) => label(r, shown!.find((d) => d.run === r)!.k));
   const rows = shown ? boardRows(shown, shift) : [];
-  const hourNow = Math.floor((((now + shift) % DAY) + DAY) % DAY / HOUR);
+  const hourNow = other !== null ? -1 : Math.floor((((now + shift) % DAY) + DAY) % DAY / HOUR);
   const body = useRef<HTMLDivElement>(null);
   // opened, or another station: the hour now at the top
   useLayoutEffect(() => {
@@ -236,7 +240,7 @@ function LineBody({ l, st }: { l: LineInput; st: LineStats }) {
         <Board key={l.num} l={l} st={st} />
       </div>
       <div class="sp-right">
-        <TrainTable axis={l} st={st} related={related} links={links} plotH={PLOT_H} tools={<OthersToggle any={any} />} />
+        <TrainTable axis={l} st={st} related={related} links={links} plotH={PLOT_H} tools={<><ResetMoves l={l} /><OthersToggle any={any} /></>} />
       </div>
     </div>
   );
@@ -276,15 +280,17 @@ const scheduleModes = (): [string, string][] => [["simple", t("schedulePanel.sim
 function Frame({ label, title, mode, narrow = false, children }: { label: string; title: ComponentChildren; mode?: ComponentChildren; narrow?: boolean; children: ComponentChildren }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useModalDialog(dialog, true);
-  const close = () => (scheduleShown.value = null);
+  const close = () => { pickedTrain.value = null; dayKind.value = null; scheduleShown.value = null; };
+  // Esc lets a picked train go first (T-4555), then closes
+  const escape = () => { if (pickedTrain.value) pickedTrain.value = null; else close(); };
   // a click outside closes it, but not a drag of the timetable let go outside (its click lands on the dialog too)
   const pressedOutside = useRef(false);
   return (
     <dialog class={"saves-panel sched-panel" + (narrow ? " narrow" : "")} ref={dialog} aria-label={label}
-      onCancel={(e) => { e.preventDefault(); close(); }}
+      onCancel={(e) => { e.preventDefault(); escape(); }}
       onPointerDown={(e) => { pressedOutside.current = e.target === e.currentTarget; }}
       onClick={(e) => { if (e.target === e.currentTarget && pressedOutside.current) close(); }}
-      onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Escape") { e.preventDefault(); close(); } }}>
+      onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Escape") { e.preventDefault(); escape(); } else undoKeys(e); }}>
       <div class="saves-inner">
         <div class="saves-head sp-title">
           <h2>{title}<span class="sp-word">{t("schedulePanel.schedule")}</span></h2>
@@ -327,7 +333,7 @@ export function SchedulePanel() {
     }
   }
   // its line gone or stopped: closed, so it does not come back by itself
-  useEffect(() => { if (s && w && !body) scheduleShown.value = null; }, [s, w, !body]);
+  useEffect(() => { if (s && w && !body) { pickedTrain.value = null; scheduleShown.value = null; } }, [s, w, !body]);
   return <>{body}</>;
 }
 

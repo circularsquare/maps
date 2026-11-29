@@ -157,7 +157,7 @@ export async function edit(op: EditOp, quiet = false, silent = false, early: boo
   if ((op.op === "undo" || op.op === "redo") && stopsQueued.peek() > 0) await afterStopEdits();
   if ((op.op === "undo" || op.op === "redo") && clicksBusy()) await afterClicks();
   noteEdit(op, world.peek());
-  if (op.op !== "fares" && op.op !== "undo" && op.op !== "redo") editsSent.value++;
+  if (op.op !== "fares" && op.op !== "border" && op.op !== "undo" && op.op !== "redo") editsSent.value++;
   // `early` (T-1407): the answer may come before `world` holds the edit (`a.early`); "rows" (T-2766, a stop click):
   // the answer comes with `world` holding the edit, its network a moment later; "click" (T-4214, a station or a delete
   // clicked on the map): the answer may come once the map the tools pick on holds it (map/clickMap.ts), before `world`
@@ -918,6 +918,11 @@ export function setHours(cuts: number[], line?: LineId) {
 export function setFares(nodes: FareNode[]) {
   return edit({ op: "fares", nodes: tidyNodes(nodes) });
 }
+
+/** T-4617: a sandbox's border multiplier for pair `pair` ("DE|FR"), null for the pair's own; through game/fareUndo.ts */
+export function setBorder(pair: string, value: number | null) {
+  return edit({ op: "border", pair, value });
+}
 /** T-1277: a country's fare scale, null for its income's. */
 export function setFareScale(country: string, scale: number | null) {
   return edit({ op: "fareScale", country, scale });
@@ -972,16 +977,17 @@ export function renameLine(id: LineId, name: string) {
 export const undo = () => edit({ op: "undo" }, true);
 export const redo = () => edit({ op: "redo" }, true);
 
-// The lookups below are built once per save: a new snapshot makes a new `save` object and nothing
-// edits one in place, so a WeakMap keyed on it never goes stale.
-const looked = new WeakMap<Save, Map<string, unknown>>();
-function lookup<T>(w: WorldView, key: string, build: (s: Save) => T): T {
-  let m = looked.get(w.save);
-  if (!m) looked.set(w.save, (m = new Map()));
-  if (!m.has(key)) m.set(key, build(w.save));
+// The lookups below are built once per list they read (T-4284: not per save, which every state makes anew): a state keeps
+// a list's object while none of its records changed (workers/clockClient.ts `toWorld`) and nothing edits one in place, so a
+// WeakMap keyed on it never goes stale.
+const looked = new WeakMap<readonly unknown[], Map<string, unknown>>();
+function lookup<L extends readonly unknown[], T>(list: L, key: string, build: (list: L) => T): T {
+  let m = looked.get(list);
+  if (!m) looked.set(list, (m = new Map()));
+  if (!m.has(key)) m.set(key, build(list));
   return m.get(key) as T;
 }
-export const stationsById = (w: WorldView) => lookup(w, "stations", (s) => { const m = new Map<string, StationInput>(); for (const x of s.stations) m.set(x.id, x); return m; });
+export const stationsById = (w: WorldView) => lookup(w.save.stations, "stations", (s) => { const m = new Map<string, StationInput>(); for (const x of s) m.set(x.id, x); return m; });
 const stopMemo = new WeakMap<WorldView, { byId: Map<string, StationInput>; names: Map<string, string>; bus: Map<string, StationInput>; custom: Map<string, string> }>();
 /** T-1464: the stations and a bus line's other stops (no station, no name of their own) by id: a stop's
  * place for the figures, its words for the panels. A bus stop is named for the station within 1 km
@@ -1011,7 +1017,7 @@ function namedNear(stations: readonly StationInput[], x: number, y: number, r: n
 /** A bus line's stops that are no station, each with its name, and the box (world m) a station must be in to change one */
 type BusNamed = { bus: NonNullable<LineStats["bus"]>; plain: string; keeps: Save["keeps"]; box: [number, number, number, number]; stops: { id: string; stop: StationInput; name: string; custom: boolean }[] };
 /** T-4080: a bus stop takes the name of the nearest named kept stop this near (`bus::KEEP_M` in the sim), ground m */
-const KEEP_M = 50;
+export const KEEP_M = 50;
 function namedBus(w: WorldView, b: NonNullable<LineStats["bus"]>, plain: string): BusNamed {
   const stops: BusNamed["stops"] = [];
   const box: BusNamed["box"] = [Infinity, Infinity, -Infinity, -Infinity];
@@ -1024,7 +1030,7 @@ function namedBus(w: WorldView, b: NonNullable<LineStats["bus"]>, plain: string)
     if (w.save.keeps) {
       const rk = KEEP_M * groundScale(p.y) * 1.1;
       for (const k of w.save.keeps) {
-        if (Math.abs(k.x - p.x) > rk || Math.abs(k.y - p.y) > rk) continue;
+        if (!k.name || Math.abs(k.x - p.x) > rk || Math.abs(k.y - p.y) > rk) continue;
         const d = groundDist(k.x, k.y, p.x, p.y);
         if (d <= away) { away = d; kept = k.name; }
       }
@@ -1104,17 +1110,19 @@ export const busStopsById = (w: WorldView) => stopsOf(w).bus;
 export const namedBusStops = (w: WorldView) => stopsOf(w).custom;
 /** Every stop's name by id, a bus stop's included. */
 export const stationNames = (w: WorldView) => stopsOf(w).names;
-export const stationsByNum = (w: WorldView) => lookup(w, "stationNums", (s) => { const m = new Map<number, StationInput>(); for (const x of s.stations) m.set(x.num, x); return m; });
-export const linesById = (w: WorldView) => lookup(w, "lines", (s) => new Map(s.lines.map((l) => [l.id, l])));
-export const linesByNum = (w: WorldView) => lookup(w, "lineNums", (s) => new Map(s.lines.map((l) => [l.num, l])));
+/** A station's or bus stop's name as text names it, by id: "Station" or "Bus stop" while it has none (T-4083). */
+export const stopLabel = (w: WorldView, id: string): string => stationNames(w).get(id) || t(busStopsById(w).has(id) ? "world.busStop" : "world.station");
+export const stationsByNum = (w: WorldView) => lookup(w.save.stations, "stationNums", (s) => { const m = new Map<number, StationInput>(); for (const x of s) m.set(x.num, x); return m; });
+export const linesById = (w: WorldView) => lookup(w.save.lines, "lines", (s) => new Map(s.map((l) => [l.id, l])));
+export const linesByNum = (w: WorldView) => lookup(w.save.lines, "lineNums", (s) => new Map(s.map((l) => [l.num, l])));
 /** T-3333: the lines a player sees listed: every line but the hidden twins of lines run on both pairs of
  * quad track (which every sum still counts). */
-export const listedLines = (w: WorldView) => lookup(w, "listed", (s) => (s.lines.some((l) => l.twinOf) ? s.lines.filter((l) => !l.twinOf) : s.lines));
+export const listedLines = (w: WorldView) => lookup(w.save.lines, "listed", (s) => (s.some((l) => l.twinOf) ? s.filter((l) => !l.twinOf) : s));
 /** The lines that stop at each station, in line order; at a twin's stations, the line it runs for (T-3333). */
-export const linesAtMap = (w: WorldView) => lookup(w, "linesAt", (s) => {
+export const linesAtMap = (w: WorldView) => lookup(w.save.lines, "linesAt", (s) => {
   const at = new Map<string, LineInput[]>();
-  const byId = new Map(s.lines.map((l) => [l.id, l]));
-  for (const t of s.lines) {
+  const byId = new Map(s.map((l) => [l.id, l]));
+  for (const t of s) {
     const l = t.twinOf ? byId.get(t.twinOf) : t;
     if (!l) continue;
     for (const st of new Set(t.stops)) {
@@ -1127,9 +1135,9 @@ export const linesAtMap = (w: WorldView) => lookup(w, "linesAt", (s) => {
 
 /** T-4125: the lines stopping at each station, as indices into the save's lines, ascending and once each (twins as
  * themselves) */
-export const lineIndicesAt = (w: WorldView) => lookup(w, "lineIndicesAt", (s) => {
+export const lineIndicesAt = (w: WorldView) => lookup(w.save.lines, "lineIndicesAt", (s) => {
   const at = new Map<string, number[]>();
-  s.lines.forEach((l, i) => {
+  s.forEach((l, i) => {
     for (const st of l.stops) {
       const v = at.get(st) ?? at.set(st, []).get(st)!;
       if (v[v.length - 1] !== i) v.push(i);

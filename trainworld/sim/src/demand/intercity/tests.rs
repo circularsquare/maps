@@ -1167,6 +1167,20 @@ fn zone_legs_add_up_to_a_whole_place_selection() {
     let total: f64 = by.values().map(|c| c[0]).sum();
     assert!((total - 2. * s[4]).abs() <= 1e-6 * s[4], "{total} {}", s[4]);
     assert!(by.values().all(|c| c[1] <= c[0] && c[2] <= c[3] + 1e-9 && c[4] <= c[0] + 1e-9 && c[5] <= c[4] + 1e-9));
+    // T-4610: a place's partners add up to its own figures, and each partner sees the pair the same way
+    for (&p, own) in &by {
+        let part = a.everyday_partner_legs(q, p as u32);
+        let sum = |j: usize| part.chunks_exact(7).map(|c| c[1 + j]).sum::<f64>();
+        for j in [0, 1, 3, 4, 5] {
+            assert!((sum(j) - own[j]).abs() <= 1e-9 * own[0], "place {p} number {j}: {} {}", sum(j), own[j]);
+        }
+        assert!(part.chunks_exact(7).all(|c| c[0] as usize != p));
+        for c in part.chunks_exact(7) {
+            let back = a.everyday_partner_legs(q, c[0] as u32);
+            let r = back.chunks_exact(7).find(|b| b[0] as usize == p).expect("the pair is seen from both ends");
+            assert!((r[1] - c[1]).abs() <= 1e-9 * c[1] && (r[2] - c[2]).abs() <= 1e-9 * c[1].max(1.));
+        }
+    }
 }
 #[test]
 fn places_not_open_answer_by_place() {
@@ -1951,7 +1965,7 @@ pub(crate) fn real_world(root: &str, ids: Option<&[&str]>) -> String {
         .filter(|id| ids.map_or(true, |l| l.contains(id)))
         .filter_map(|id| std::fs::read_to_string(format!("{root}/data/packs/{id}.market.json")).ok())
         .collect();
-    let world = serde_json::json!({"frame": m["frame"], "rule": m["rule"], "places": m["places"].as_array().unwrap().len(), "rows": rows});
+    let world = serde_json::json!({"frame": m["frame"], "rule": m["rule"], "places": m["places"].as_array().unwrap().len(), "rows": rows, "closed": closed_borders(m)});
     format!("{{\"world\":{},\"zones\":[{}]}}", world, packs.join(","))
 }
 /// T-718: the regional layer shares a trip's riders over station pairs at the local layers' scale
@@ -2226,7 +2240,7 @@ fn t1204_signature() {
     let by_id: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(format!("{root}/app/src/game/market-rows.json")).unwrap()).unwrap();
     let m = &reg["market"];
     let rows: Vec<serde_json::Value> = reg["cities"].as_array().unwrap().iter().filter_map(|c| by_id.get(c["id"].as_str()?).cloned()).collect();
-    let world = serde_json::json!({"frame": m["frame"], "rule": m["rule"], "places": m["places"].as_array().unwrap().len(), "rows": rows}).to_string();
+    let world = serde_json::json!({"frame": m["frame"], "rule": m["rule"], "places": m["places"].as_array().unwrap().len(), "rows": rows, "closed": closed_borders(m)}).to_string();
     let packs: Vec<String> = ids.iter().map(|id| std::fs::read_to_string(format!("{root}/data/packs/{id}.market.json")).unwrap()).collect();
     let mut h = MarketPacks::new(&world).unwrap();
     let heap0 = alloc::current();
@@ -2354,15 +2368,27 @@ fn access_lists_reserve_slots_for_unlinked_track() {
         _ => 10. - 0.5 * s as f32,
     };
     let all: BTreeMap<usize, f32> = (0..16).map(|s| (s, w(s))).collect();
-    let got: Vec<usize> = access_list(all, false, &comp, &on_train).into_iter().map(|e| e.0).collect();
+    let flat = vec![1f32; 16];
+    let got: Vec<usize> = access_list(all.clone(), false, &comp, &on_train, &flat).into_iter().map(|e| e.0).collect();
     assert_eq!(got, vec![0, 1, 2, 3, 4, 5, 6, 7, 12, 15]);
     // track already listed takes no slot
     let some: BTreeMap<usize, f32> = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 13].into_iter().map(|s| (s, w(s))).collect();
-    let got: Vec<usize> = access_list(some, false, &comp, &on_train).into_iter().map(|e| e.0).collect();
+    let got: Vec<usize> = access_list(some.clone(), false, &comp, &on_train, &flat).into_iter().map(|e| e.0).collect();
     assert_eq!(got, vec![0, 1, 2, 3, 4, 5, 6, 7, 13]);
+    // T-4567: past those, the best station of a line reaching farther than any listed one's, on
+    // track already listed: 10 (its line longer than the metro's), not 9 (as long as 8's), and the
+    // bus stop 11 never (no train)
+    let mut reach = flat.clone();
+    reach[10] = 50.;
+    reach[11] = 90.;
+    let got: Vec<usize> = access_list(some, false, &comp, &on_train, &reach).into_iter().map(|e| e.0).collect();
+    assert_eq!(got, vec![0, 1, 2, 3, 4, 5, 6, 7, 13]);
+    let more: BTreeMap<usize, f32> = (0..12).map(|s| (s, w(s))).collect();
+    let got: Vec<usize> = access_list(more, false, &comp, &on_train, &reach).into_iter().map(|e| e.0).collect();
+    assert_eq!(got, vec![0, 1, 2, 3, 4, 5, 6, 7, 10]);
     // up to `ACCESS_TOP` the list is the best stations, as before
     let few: BTreeMap<usize, f32> = [(12, 0.1), (3, 2.), (11, 1.), (5, 0.)].into_iter().collect();
-    let got: Vec<usize> = access_list(few, true, &comp, &on_train).into_iter().map(|e| e.0).collect();
+    let got: Vec<usize> = access_list(few, true, &comp, &on_train, &flat).into_iter().map(|e| e.0).collect();
     assert_eq!(got, vec![3, 11, 12]);
 }
 /// T-1506: a zone among nine metro lines reaches an inter-city station that no metro line links to,
@@ -2405,6 +2431,51 @@ fn an_unlinked_inter_city_station_gets_a_slot() {
     assert!(list.iter().any(|e| e.0 == h), "the inter-city station has a slot: {list:?}");
     a.solve(0);
     assert!(a.summary(0)[2] > 0., "rail between the zones");
+}
+/// T-4567: as above, but the metro runs on to the inter-city station, so the two are one track and
+/// the component's slot does not keep it: it keeps its slot as the station of a line reaching farther
+/// than any of the best 8's, and the homes beside it board there (with the best 8 alone every trip
+/// from the zone rode the metro to it and changed).
+#[test]
+fn a_linked_inter_city_station_keeps_its_slot() {
+    let mut sites: Vec<String> = (0..10).map(|k| format!("[{},200,20000,10000,0]", 500 * k)).collect();
+    sites.push("[5200,200,2000,1000,0]".into());
+    sites.push("[100000,0,200000,100000,1]".into());
+    let mut a = IntercityApi::new(&format!(r#"{{"zone_m":6000,"trip_rate":0.015,"sites":[{}]}}"#, sites.join(","))).unwrap();
+    // metro stations 0-9 500 m apart and on to the inter-city station 10, lines between neighbours;
+    // the inter-city line 10 -> 11
+    let mut xy: Vec<f32> = (0..11).flat_map(|k| [500. * k as f32, 0.]).collect();
+    xy.extend([100000., 0.]);
+    let (mut n, mut stops, mut times) = (vec![], vec![], vec![]);
+    for (s0, s1, sec) in (0..10).map(|k| (k, k + 1, 90f32)).chain([(10, 11, 1800.)]) {
+        n.push(2u32);
+        stops.extend([s0 as u32, s1 as u32]);
+        let mut t = [0f32; 12];
+        for lev in 0..3 {
+            t[lev * 2] = sec;
+            t[(3 + lev) * 2 + 1] = sec;
+        }
+        times.extend(t);
+    }
+    let tph = vec![12f32; 3 * n.len()];
+    let cars = vec![6f32; n.len()];
+    a.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    let zone_at = |x: f32, y: f32| {
+        let g = &a.m.groups[0];
+        let c = (0..g.city.len()).min_by(|&i, &j| ((g.city.x[i] - x).powi(2) + (g.city.y[i] - y).powi(2)).total_cmp(&((g.city.x[j] - x).powi(2) + (g.city.y[j] - y).powi(2)))).unwrap();
+        a.m.cell_zone[g.lo + c]
+    };
+    let z = zone_at(0., 200.);
+    assert_eq!(z, zone_at(5200., 200.), "the metro's homes and the inter-city station's share a zone");
+    let svc = a.svc.as_ref().unwrap();
+    let h = svc.st_map[10] as usize;
+    let list = &a.access[z];
+    assert!(list[..ACCESS_TOP].iter().all(|e| e.0 != h), "the metro fills the best 8: {list:?}");
+    assert!(list.len() <= ACCESS_MAX && list.iter().any(|e| e.0 == h), "the inter-city station has a slot: {list:?}");
+    a.solve(0);
+    let e = a.entries(0);
+    let all: f32 = e.iter().sum();
+    assert!(all > 0. && e[h] > 0.05 * all, "trips start at the inter-city station, not only on the metro: {} of {all}", e[h]);
 }
 /// T-1511: a zone among nine metro lines whose only way to an unlinked inter-city station is a
 /// ride gets that ride, though the nine lines' rides are all cheaper, and so the station's slot.

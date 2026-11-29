@@ -20,7 +20,7 @@
 // T-301: `close` frees packs (and the market) the page no longer needs; one the solve in hand
 // covers goes when that solve ends.
 
-import init, { DemandApi, EverydayApi, IntercityApi, MarketPacks, day_factors, demand_periods, everyday_warm_up, last_panic, release_skims, set_heap_step, trip_length_edges, wasm_heap_bytes, wasm_heap_peak, wasm_memory_bytes } from "../wasm/demand/sim"; // demand only (T-051)
+import init, { DemandApi, EverydayApi, IntercityApi, MarketPacks, airport_visitors, day_factors, demand_periods, everyday_warm_up, last_panic, release_skims, set_heap_step, trip_length_edges, wasm_heap_bytes, wasm_heap_peak, wasm_memory_bytes } from "../wasm/demand/sim"; // demand only (T-051)
 import { shareCode } from "../game/corridorShares";
 import { CITIES, REGISTRY, cityById, cityToMarket, cityToWorld, lonLatToCity, marketWorld, setWorldFrame, widenBox, worldToCity, worldToLonLat, zoneBox, type CityId } from "../game/cities";
 import { loadAttractions, type Attraction } from "../game/attractions";
@@ -60,6 +60,9 @@ let marketRows: MarketRows | null = null;
 /** T-279: the routed drives that came with them, and (T-4199) the corridor file */
 let marketDrives: Uint8Array | null = null;
 let corridorFile: Uint8Array | null = null;
+/** T-4632: the border table `marketPacks` composes with (`DemandNetwork.borders`, "" for none), and the newest the page
+ * sent, which a `marketPacks` made later takes before its first composition */
+let bordersHeld = "", bordersWanted = "";
 let intercity: IntercityApi | null = null;
 /** T-409: the market's parts by `Cluster.marketKey`, one per cluster the market reaches, each on its
  * cluster's network alone (`IntercityApi.beside`). A part keeps the composition it was made from
@@ -174,7 +177,7 @@ let dayTable: ReturnType<typeof day_factors> | null = null;
 /** a paused round boundary's resume (a `go` or a newer network) */
 let wake: (() => void) | null = null;
 /** the questions whose answer reads the periods' state at a round (the others read none) */
-const BY_ROUND = new Set<Query["kind"]>(["station", "flowRail", "purposes", "icSel", "icStation", "transfers", "trip", "icTrip", "tripLengths", "airLegs", "regLegs"]);
+const BY_ROUND = new Set<Query["kind"]>(["station", "flowRail", "purposes", "icSel", "icStation", "transfers", "trip", "icTrip", "tripLengths", "airLegs", "regLegs", "icEveryday"]);
 type Population = DemandApi | EverydayApi | IntercityApi;
 /** T-4220: a population, or a stand-in for one frozen as on screen (`ShownPop`): what the calls reading figures take */
 type Reader = Population | ShownPop;
@@ -318,11 +321,14 @@ const popScales = new WeakMap<Reader, { base: number; rate: number }>();
  * one train on a line of under 500 an hour is past 0.2%. Span is compared exactly */
 const NOISE_RUN_S = 0.5;
 const NOISE_TRAINS = 0.002;
-/** T-1862: run times and trains an hour of `now` within noise of `was` (same shape), span the same */
+/** T-1862: run times and trains an hour of `now` within noise of `was` (same shape), span and gaps (T-4514) the same */
 function withinNoise(was: DemandNetwork, now: DemandNetwork): boolean {
   const s0 = was.span ?? new Float32Array(0), s1 = now.span ?? new Float32Array(0);
   if (was.times.length !== now.times.length || was.tph.length !== now.tph.length || s0.length !== s1.length) return false;
   for (let k = 0; k < s0.length; k++) if (s0[k] !== s1[k]) return false;
+  const g0 = was.gaps ?? new Float32Array(0), g1 = now.gaps ?? new Float32Array(0);
+  if (g0.length !== g1.length) return false;
+  for (let k = 0; k < g0.length; k++) if (g0[k] !== g1[k]) return false;
   for (let k = 0; k < was.times.length; k++) if (!(Math.abs(was.times[k] - now.times[k]) <= NOISE_RUN_S)) return false;
   for (let k = 0; k < was.tph.length; k++) if (!(Math.abs(was.tph[k] - now.tph[k]) <= NOISE_TRAINS * Math.abs(was.tph[k]))) return false;
   return true;
@@ -1033,6 +1039,8 @@ function openPacks(packs: { id: CityId; header: string; bin: ArrayBuffer; level?
         console.warn("market drives:", err); // the rule's drives everywhere
       }
       if (corridorFile) marketPacks.set_corridors(corridorFile);
+      if (bordersWanted) marketPacks.set_borders(bordersWanted);
+      bordersHeld = bordersWanted;
       marketRows = marketDrives = corridorFile = null;
     }
     const have = new Set(marketPacks.places());
@@ -1181,19 +1189,24 @@ const closeLater = { ids: new Set<CityId>(), markets: new Set<CityId>() };
 function recompose() {
   const old = intercity;
   marketZones = null;
-  const key = marketPacks?.places().join(",") ?? "";
+  // (T-4632: a part composed under another border table is another market)
+  const places = marketPacks?.places().join(",") ?? "";
+  const key = places && (bordersHeld ? `${places}|${bordersHeld}` : places);
   if (old && ![...marketParts.values()].includes(old)) { intercity = null; forget([old]); }
   const same = key ? [...marketParts.values()].find((p) => composedOf.get(p) === key) : undefined;
   intercity = same ?? (key ? marketPacks!.market() : null);
   if (intercity && !same) composedOf.set(intercity, key);
   // T-4199: a corridor file that was given and not used: the corridors were worked out here, slower
   const cs = marketPacks?.corridors_state() ?? 0;
-  if (cs > 1 && !corridorsWarned) {
+  // (T-4632: not while a border table is set, `FILE_BORDERS`: the file is the world's without one)
+  if (cs > 1 && cs !== FILE_BORDERS && !corridorsWarned) {
     corridorsWarned = true;
     console.warn(`market corridor file not used (${["", "", "other rows or drives", "another sim build", "unreadable", "samples differ"][cs]}): tools/corridor_file.mjs makes it again`); // i18n-ignore
   }
 }
 let corridorsWarned = false;
+/** sim corridor_file.rs `FILE_BORDERS` */
+const FILE_BORDERS = 6;
 /** T-1198: the market packs (places, in order) each composition and its parts were made of */
 const composedOf = new WeakMap<IntercityApi, string>();
 
@@ -1296,7 +1309,7 @@ function openQueued(epoch: number): Promise<void> {
     if (!started || dead) return;
     try {
       const t0 = performance.now();
-      for (const m of batch) if (m.rows && !marketPacks) [marketRows, marketDrives, corridorFile] = [m.rows, m.drives ?? null, m.corridors ?? null];
+      for (const m of batch) if (m.rows && !marketPacks) [marketRows, marketDrives, corridorFile, bordersWanted] = [m.rows, m.drives ?? null, m.corridors ?? null, m.borders ?? bordersWanted];
       const packs = batch.flatMap((m) => m.packs), market = batch.flatMap((m) => m.intercity ?? []);
       const rejected: OpenRejected[] = [];
       const cityInfo = openPacks(packs, market, isBare, rejected);
@@ -1359,7 +1372,7 @@ onmessage = (e: MessageEvent<ToDemand>) => {
         const t2 = performance.now();
         const warmMs = warmUp() + everydayWarmMs;
         started = true;
-        sendMessage({ kind: "ready", cityInfo, wasmMs: t1 - t0, openMs: t2 - t1, warmMs, periods: Array.from(demand_periods()), days: Array.from(day_factors()), memBytes: wasm_memory_bytes(), heap: heap() });
+        sendMessage({ kind: "ready", cityInfo, wasmMs: t1 - t0, openMs: t2 - t1, warmMs, periods: Array.from(demand_periods()), days: Array.from(day_factors()), airportVisitors: airport_visitors(), memBytes: wasm_memory_bytes(), heap: heap() });
       } catch (err) {
         failed(err);
       }
@@ -1389,6 +1402,7 @@ onmessage = (e: MessageEvent<ToDemand>) => {
     if (pending?.aside) sendMessage({ kind: "asideDone", version: pending.version, gen: pending.aside.gen, plan: { fresh: [], clusters: [], periods: [], ms: null, planMs: 0 }, ms: 0, stale: true });
     // (a `freshParts` not yet taken up carries over to the solve that supersedes it)
     pending = pending?.freshParts && !job.freshParts ? { ...job, freshParts: true } : job;
+    if (!msg.aside) bordersWanted = msg.net.borders ?? "";
     wake?.();
     if (msg.only) startRough();
     else void opening.then(() => { if (started && !busy) run(); });
@@ -1553,8 +1567,8 @@ function selectionSquares(id: CityId, a: DemandApi, end: number, cells: Uint32Ar
     i++;
   }
   if (end !== 1 || !e || AIRPORT_KIND < 0 || AIRPORT_KIND >= e.purpose_count()) return { xy, share };
-  const m = e.cell_modes_of_day(AIRPORT_KIND, day);
-  if (m.length !== 6 * n) return { xy, share };
+  const m = e.cell_modes_of_day_terminals(AIRPORT_KIND, day);
+  if (m.length !== 8 * n) return { xy, share };
   const chosen = new Set(cells);
   const by = new Map<number, [number, number]>();
   for (let c = 0; c < n; c++) {
@@ -1714,7 +1728,7 @@ function query(msg: Query) {
     } else if (msg.kind === "purposeModes") {
       // one everyday purpose's legs (T-158); a city without that purpose answers empty, not null
       const layer = live ? everyday.get(msg.city) : undefined;
-      const modes = !live ? null : layer && msg.purpose < layer.purpose_count() ? withNone(layer.cell_modes_of_day(msg.purpose, day), layer.cell_unreach_day(msg.purpose, day)) : new Float32Array(0);
+      const modes = !live ? null : layer && msg.purpose < layer.purpose_count() ? (msg.terminals ? layer.cell_modes_of_day_terminals(msg.purpose, day) : withNone(layer.cell_modes_of_day(msg.purpose, day), layer.cell_unreach_day(msg.purpose, day))) : new Float32Array(0);
       sendMessage({ kind: "purposeModes", id: msg.id, version: msg.version, mask: live ? a!.solved_mask() : 0, modes }, modes ? [modes.buffer] : []);
     } else if (msg.kind === "transfers") {
       if (split) {
@@ -1784,7 +1798,7 @@ function query(msg: Query) {
       const e = msg.purpose === -2 ? null : b?.e;
       const has = !!e && msg.purpose < e.purpose_count();
       // each part its own buffer, even empty: every one is transferred
-      const parts = !e ? [] : groupMasks.map((m) => has ? withNone(msg.purpose === -1 ? e.cell_modes_mask_day(m, day) : e.cell_modes_of_mask_day(msg.purpose, m, day), e.cell_unreach_mask_day(msg.purpose, m, day)) : new Float32Array(0));
+      const parts = !e ? [] : groupMasks.map((m) => has ? (msg.terminals ? e.cell_modes_of_mask_day_terminals(msg.purpose, m, day) : withNone(msg.purpose === -1 ? e.cell_modes_mask_day(m, day) : e.cell_modes_of_mask_day(msg.purpose, m, day), e.cell_unreach_mask_day(msg.purpose, m, day))) : new Float32Array(0));
       sendMessage({ kind: "bare", id: msg.id, commute, masks: parts.length ? groupMasks : [], parts }, [...(commute ? [commute.buffer] : []), ...parts.map((p) => p.buffer)]);
     } else if (msg.kind === "bareFlows") {
       // T-336: a bare zone's selection with no rail: the commuters' far end as `flows` gives it
@@ -1843,6 +1857,13 @@ function query(msg: Query) {
       } else if (!intercity || place === undefined || place < 0) legs = new Float64Array(0); // none: no market, or a zone outside it
       const mask = !ok ? 0 : mcs.length ? mcs.reduce((m, c) => m & c.part!.solved_mask(), ALL_PERIODS) : all;
       sendMessage({ kind: "regLegs", id: msg.id, version: msg.version, mask, legs }, legs ? [legs.buffer] : []);
+    } else if (msg.kind === "icEveryday") {
+      // T-4610: the market parts' answers over this worker's periods, each part's rail added
+      const ok = marketLive;
+      const periods = at?.markets ?? mine;
+      const legs = ok ? everydayPartners(mcs.map((c) => c.part!), periods, msg.place) : null;
+      const mask = !ok ? 0 : mcs.reduce((m, c) => m & c.part!.solved_mask(), maskOf(periods));
+      sendMessage({ kind: "icEveryday", id: msg.id, version: msg.version, mask, legs }, legs ? [legs.buffer] : []);
     } else if (msg.kind === "tripLengths") {
       // T-2365: a zone open bare from the aux worker's copy, its periods solved on no network
       const b = msg.bare ? bare.get(msg.city) : undefined;
@@ -1875,6 +1896,7 @@ function query(msg: Query) {
     else if (msg.kind === "airLegs") sendMessage({ kind: "airLegs", id: msg.id, version: msg.version, mask: 0, legs0: null, legs1: null });
     else if (msg.kind === "zoneSquares") sendMessage({ kind: "zoneSquares", id: msg.id, xy: null, sq: null, share: null });
     else if (msg.kind === "regLegs") sendMessage({ kind: "regLegs", id: msg.id, version: msg.version, mask: 0, legs: null });
+    else if (msg.kind === "icEveryday") sendMessage({ kind: "icEveryday", id: msg.id, version: msg.version, mask: 0, legs: null });
     else if (msg.kind === "tripLengths") sendMessage({ kind: "tripLengths", id: msg.id, version: msg.version, mask: 0, edges: new Float32Array(0), commute: null, everyday: null, kinds: null });
   }
 }
@@ -2088,19 +2110,34 @@ function marketFigures(parts: IntercityApi[], q: number) {
  * five numbers a place with any (place, legs, rail legs, walking legs, no-way legs): the legs and the walking
  * with no rail the same in every part, the rail each part's own and the walkers each part's rail takes. */
 function everydayPlaces(parts: IntercityApi[], q: number): number[] {
-  // legs, rail, walking, walking with no rail, then (T-2216) the legs between two lands and each part's rail on them
+  const out: number[] = [];
+  for (const [p, [legs, rail, walk, , apart, apartRail]] of mergedEveryday(parts.map((p) => p.everyday_place_legs(q)))) out.push(p, legs, rail, Math.max(0, walk), Math.max(0, apart - apartRail));
+  return out;
+}
+/** Each part's `everyday_place_legs` (or `everyday_partner_legs`) answer for one period as one by place: legs, rail, walking, walking with no
+ * rail, then (T-2216) the legs between two lands and each part's rail on them. */
+function mergedEveryday(answers: ArrayLike<number>[]): Map<number, [number, number, number, number, number, number]> {
   const by = new Map<number, [number, number, number, number, number, number]>();
-  for (const p of parts) {
-    const v = p.everyday_place_legs(q);
+  for (const v of answers) {
     for (let i = 0; i + 6 < v.length; i += 7) {
       const e = by.get(v[i]);
       if (!e) by.set(v[i], [v[i + 1], v[i + 2], v[i + 3], v[i + 4], v[i + 5], v[i + 6]]);
       else { e[1] += v[i + 2]; e[2] -= v[i + 4] - v[i + 3]; e[5] += v[i + 6]; }
     }
   }
-  const out: number[] = [];
-  for (const [p, [legs, rail, walk, , apart, apartRail]] of by) out.push(p, legs, rail, Math.max(0, walk), Math.max(0, apart - apartRail));
-  return out;
+  return by;
+}
+/** T-4610: one place's everyday outings across its lines over `periods`, by partner place: four numbers each
+ * (place, legs, rail legs, walking legs), each part's rail added as `everydayPlaces` does. */
+function everydayPartners(parts: IntercityApi[], periods: number[], place: number): Float64Array {
+  const by = new Map<number, [number, number, number]>();
+  for (const q of periods) {
+    for (const [p, [legs, rail, walk]] of mergedEveryday(parts.map((x) => x.everyday_partner_legs(q, place)))) {
+      const e = by.get(p) ?? by.set(p, [0, 0, 0]).get(p)!;
+      e[0] += legs; e[1] += rail; e[2] += Math.max(0, walk);
+    }
+  }
+  return Float64Array.from([...by].flatMap(([p, v]) => [p, ...v]));
 }
 /** Where a trip answer's pair and route counts sit (`count`, the routes' next), and its pairs' two
  * route nodes (`node`): `DemandApi.trip`'s (trip.rs) and `IntercityApi.market_trip`'s (market_trip.rs). */
@@ -2294,6 +2331,7 @@ function jobTools(ctx: JobCtx) {
       p.set_passages(m.passages ?? new Uint32Array(0));
       p.set_apart(m.apart ?? new Uint32Array(0)); // T-4048
       p.set_span(m.span ?? new Float32Array(0));
+      p.set_gaps(m.gaps ?? new Float32Array(0)); // T-4514, before set_network
       p.set_back_stops(m.back ?? new Uint32Array(0)); // T-3348, before set_network          // T-1277: riders weigh fares by their country's income and pay the curve times its scale;
       // the market takes the curve as set, at `marketFareWeight` (T-2670, T-3239: its route
       // search charges that), and (T-1286) each trip's at its origin's scale over its default's
@@ -2758,7 +2796,16 @@ async function run() {
       // open now, as the replacement did, so all hold the same market and corridor table
       // (T-1205: not in a worker started since, whose one composition is already from every pack open:
       // a second, fresh corridors and all, left a replacement's memory about 30% above its need)
-      if (job.freshParts && marketPacks && solvedOnce && !only) {
+      // T-4632: another border table: every market part made afresh under it, whatever the worker solved before. Read
+      // from the job's network, so a job superseded or a rough one in between cannot lose it.
+      const borders = job.net.borders ?? "";
+      const newBorders = !!marketPacks && !only && borders !== bordersHeld;
+      if (newBorders) {
+        marketPacks!.set_borders(borders || "{}");
+        bordersHeld = borders;
+        job = { ...job, freshParts: true };
+      }
+      if (job.freshParts && marketPacks && (solvedOnce || newBorders) && !only) {
         const old = [...new Set([...marketParts.values(), ...(intercity ? [intercity] : [])])];
         marketParts.clear();
         intercity = null;

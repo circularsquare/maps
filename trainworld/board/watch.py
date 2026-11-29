@@ -15,6 +15,8 @@ It also prints a "disk:" line when free space on the drive falls under 30 GB, ag
 back (checked every 5 minutes; tools/ops/disk.py), chiming for Anita with a Windows notification as it falls.
 It also prints a "busy:" line when the core claims stay at 12 or more for over 20 minutes in a row (checked every
 minute, at most once an hour; T-4213), so the orchestrator holds back new agents and benchmark runs.
+It also prints a "quiet:" line once for each board agent whose tree files and transcript have both stayed unchanged
+for 45 minutes (tasks.py quiet_minutes, T-4665; checked every 5 minutes), and again only after it was active in between.
 It also prints a line for each unread agent report (tools/reports.py, T-3668) that another session's agent
 sent: the current orchestrator's own agents already reach it directly. --session registers this session for
 the reports hook (ids already printed are kept per session in notes/watch-told-<session>.json, so the 30-minute
@@ -35,6 +37,7 @@ sys.path.insert(0, str(TW / "tools"))
 sys.path.insert(0, str(TW / "tools" / "ops"))
 import reports  # noqa: E402
 import disk  # noqa: E402
+import tasks  # noqa: E402
 
 sys.stdout.reconfigure(encoding="utf-8")   # her text has CJK; Windows consoles default to cp1252
 
@@ -84,11 +87,19 @@ def told_file(session):
     return TW / "notes" / f"watch-told-{(session or 'none')[:8]}.json"
 
 
-def load_told(session):
+def quiet_file(session):
+    return TW / "notes" / f"watch-told-quiet-{(session or 'none')[:8]}.json"
+
+
+def load_told_file(path):
     try:
-        return set(json.loads(told_file(session).read_text(encoding="utf-8")))
+        return set(json.loads(path.read_text(encoding="utf-8")))
     except (OSError, ValueError):
         return set()
+
+
+def load_told(session):
+    return load_told_file(told_file(session))
 
 
 def agent_reports(box, session, told):
@@ -112,53 +123,47 @@ def agent_reports(box, session, told):
 ROOT = TW.parent
 HEAD = re.compile(r"^- (T-\d+) \[(P\d)\] (.*)$")
 IDLE_EVERY = 3600
+QUIET_EVERY = 300
 DISK_EVERY = 300
 BUSY_AT, BUSY_FOR, BUSY_EVERY, BUSY_POLL = 12, 1200, 3600, 60
-MIN_AGENTS, MAX_AGENTS, MIN_FREE = 2, 8, 4  # her 2-8, run by load (docs/orchestrator.md)
+FLOOR_EVERY = 300   # the idle line is looked at this often as well as hourly and on an agent's report
 
 
 def idle_line():
-    """The idle nudge, or None when 8+ agents run, or 2+ run and under 4 cores are free. Reads files only when called."""
-    try:
-        live = json.loads((TW / "notes" / "board-live.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        live = {}
-    agents = live.get("agents") or []
-    free = cap = None
-    try:
-        r = subprocess.run([sys.executable, str(ROOT / "cores.py"), "list"], cwd=str(ROOT), capture_output=True,
-                           text=True, timeout=20, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        m = re.search(r"of cap (\d+).*?free (\d+)", r.stdout)
-        if m:
-            cap, free = int(m.group(1)), int(m.group(2))
-    except (OSError, subprocess.SubprocessError):
-        pass
-    if len(agents) >= MAX_AGENTS or (len(agents) >= MIN_AGENTS and (free is None or free < MIN_FREE)):
+    """The idle nudge, or None: fewer than tasks.MIN_AGENTS agents, or fewer than MAX_AGENTS with more than
+    SPARE_CORES cores free (tasks.wants_start). Reads files only when called."""
+    r = tasks.Root(str(TW))
+    agents, upnext, others, _ = tasks.start_candidates(r)
+    n = len(agents)
+    cap, free = (None, None) if n < tasks.MIN_AGENTS else tasks.free_cores(str(ROOT))
+    if not tasks.wants_start(n, free):
         return None
-    onboard = {a.get("task") for a in agents}
+    start = (upnext + others)[:5]
+    head = f"idle: only {n} agents run (minimum {tasks.MIN_AGENTS}, aim 6-8)" if n < tasks.MIN_AGENTS else f"idle: running {n} agents"
+    cores = f", {free} of {cap} cores free" if free is not None else ""
+    refill = f"; Up next has {len(upnext)} startable (keep {tasks.UPNEXT_MIN}): unblock or refill it (tasks.py upnext add <ids>)" \
+        if len(upnext) < tasks.UPNEXT_MIN else ""
+    return f"{head}{cores}, startable: {', '.join(start) or 'none found'}{refill}"
+
+
+def quiet_lines(told):
+    """A "quiet:" line for each board agent that has just gone quiet; told (names already reported, kept on disk
+    so a restart doesn't repeat them) is updated, and an agent that is active again or off the board leaves it."""
+    r = tasks.Root(str(TW))
     try:
-        text = (TW / "TASKS.md").read_text(encoding="utf-8")
-    except OSError:
-        text = ""
-    open_t, ranked = set(), []
-    for l in text.splitlines():
-        m = HEAD.match(l)
-        if not m:
-            continue
-        tid, pr, rest = m.groups()
-        if pr in ("P1", "P2", "P3") and "(taking" not in rest and "{waits:" not in rest and "{after:" not in rest:
-            ranked.append((pr, len(ranked), tid))
-        open_t.add(tid)
-    ready = {t for _, _, t in ranked}
-    order = [t for t in live.get("upnext") or [] if t in ready]
-    order += [t for _, _, t in sorted(ranked)]
-    start = []
-    for t in order:
-        if t not in onboard and t not in start:
-            start.append(t)
-    start = start[:5]
-    cores = f"{free} of {cap} cores free" if free is not None else "cores unknown"
-    return f"idle: running {len(agents)} agents, {cores}, startable: {', '.join(start) or 'none found'}"
+        board = r.board()
+    except (OSError, ValueError):
+        return []
+    quiet = {}
+    for ag in board.get("agents") or []:
+        m = tasks.quiet_minutes(r, ag, board)
+        if m is not None and m > tasks.STALE_MIN:
+            quiet[ag["name"]] = (ag.get("task"), int(m))
+    out = [f"quiet: {n} ({t or 'no task'}) changed no file in its tree and wrote no transcript for {m} min; "
+           f"stuck or finished? (tasks.py release {n} if finished)" for n, (t, m) in quiet.items() if n not in told]
+    told.intersection_update(quiet)
+    told.update(quiet)
+    return out
 
 
 def claims():
@@ -208,9 +213,10 @@ def watch(path, idle, poll, box=None, session=None, dw=None):
     # The orchestrator handling part of a batch is not news; only actions not yet reported are.
     reported, seen_sent = set(), None
     told, next_reports = load_told(session), 0.0   # kept on disk so a restart doesn't reprint reports
-    next_idle, last_idle = time.time() + IDLE_EVERY, None
-    next_disk = next_busy = 0.0
+    next_idle, last_idle, next_floor = time.time() + IDLE_EVERY, None, 0.0
+    next_disk = next_busy = next_quiet = 0.0
     busy = {}
+    quiet_told = load_told_file(quiet_file(session))
     while True:
         nudge = False
         if time.time() >= next_busy:
@@ -223,6 +229,16 @@ def watch(path, idle, poll, box=None, session=None, dw=None):
             l = disk_check(dw)
             if l:
                 print(l, flush=True)
+        if box is not None and time.time() >= next_quiet:
+            next_quiet = time.time() + QUIET_EVERY
+            before = set(quiet_told)
+            for l in quiet_lines(quiet_told):
+                print(l, flush=True)
+            if quiet_told != before:
+                try:
+                    quiet_file(session).write_text(json.dumps(sorted(quiet_told)), encoding="utf-8")
+                except OSError:
+                    pass
         if box is not None and time.time() >= next_reports:
             next_reports = time.time() + 10
             lines = agent_reports(box, session, told)
@@ -232,10 +248,11 @@ def watch(path, idle, poll, box=None, session=None, dw=None):
             for l in lines:
                 print(l, flush=True)
             nudge = bool(lines)
-        if box is not None and (nudge or time.time() >= next_idle):
+        if box is not None and (nudge or time.time() >= next_idle or time.time() >= next_floor):
             if time.time() >= next_idle:
                 last_idle = None
-            next_idle = time.time() + IDLE_EVERY
+                next_idle = time.time() + IDLE_EVERY
+            next_floor = time.time() + FLOOR_EVERY
             l = idle_line()
             if l and l != last_idle:
                 print(l, flush=True)

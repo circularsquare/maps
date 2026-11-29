@@ -5,7 +5,7 @@ import type { ClockState, EditOp, ToClock } from "./protocol";
 import { forget, game, localOf, sendRows, sendState, shiftFrom, stateSteps } from "./clockMain";
 import { isPanic, MODEL_RESTORED, modelDown, recover } from "./clockPanic";
 import { diagramOn, postDiagram, posted } from "./clockPost";
-import { api, messages, packLngLat, putMessages, putTiming, send, timing } from "./clockState";
+import { api, lapped, messages, packLngLat, piece, putMessages, putPiece, putTiming, send, timing } from "./clockState";
 import { editSteps, loadsOwed, scheduleSnapshot } from "./clockDemand";
 import { bookTrains, gameNow } from "./clockMoney";
 
@@ -99,6 +99,8 @@ function joined(a: FollowUp, b: FollowUp): FollowUp {
     step: b.step ?? a.step,
   };
 }
+/** T-4442: the owed train work's pieces, by name for the worker's laps (`settle_owed_step`) */
+const SETTLE_PIECES = ["settle: services", "settle: weekend copy", "settle: trains"];
 /** the follow-up's state, its trips, and its edits' work after it, a piece per `next` */
 function* followSteps(f: FollowUp): Generator<void, void, void> {
   putTiming({});
@@ -108,7 +110,16 @@ function* followSteps(f: FollowUp): Generator<void, void, void> {
   // reads them (an edit coming after it goes ahead of the rest), then the boarding account's lines they moved, a few a
   // piece, as an edit's are before its state (`editSteps`), whichever path worked them out (`board`; kept until the
   // steps end, as an edit between them begins this again)
+  // T-4442: the owed train work itself in pieces (the weekdays' services, their weekend copy, then the settle and timing),
+  // so a click can come between them: it is owed with the work, which begins again over both
+  const model = api!;
+  putPiece("settle");
+  if (model.owes()) {
+    model.set_now(gameNow());
+    for (let k = 0; (putPiece(SETTLE_PIECES[Math.min(k, 2)]), model.settle_owed_step()); k++) yield;
+  }
   if (settleOwed(f)) yield;
+  putPiece("board");
   if (f.ask.board) {
     if (api!.has_riders()) for (const step = editSteps(false); step();) yield;
     f.ask.board = false;
@@ -133,8 +144,9 @@ function settleOwed(f?: FollowUp): boolean {
   if (!any) return false;
   forget();
   a.take_service_moved();
-  const running = a.take_settled_running(), demand = a.take_settled_demand().length > 0;
-  if (demand) scheduleSnapshot();
+  // T-4514: or a shared stretch's wait they moved past 5 s (a re-spacing that moves no run time)
+  const running = a.take_settled_running(), demand = a.take_settled_demand().length > 0 || a.gaps_moved(a.dirty_lines()).length > 0;
+  if (demand) scheduleSnapshot("the services edits owed");
   if (f && (running || demand)) f.ask.trips = f.ask.board = true;
   return true;
 }
@@ -149,7 +161,7 @@ export function settleOwedNow() {
 export function stepThenRun(f: FollowUp) {
   if (followUp !== f) return;
   try {
-    if (f.step?.()) { followTimer = setTimeout(() => stepThenRun(f), 0) as unknown as number; return; }
+    if (lapped("board", () => f.step?.())) { followTimer = setTimeout(() => stepThenRun(f), 0) as unknown as number; return; }
   } catch (err) {
     // a step that throws ends the stepping, never the follow-up: its run (which meets a panic
     // again) still answers the edit
@@ -165,7 +177,8 @@ function pump(f: FollowUp) {
   // (so nothing in the piece runs it again: the trips at its end run a waiting follow-up first)
   followUp = null;
   let done: boolean | undefined;
-  try { done = f.job.next().done; } catch (err) {
+  const job = f.job;
+  try { done = lapped(() => piece, () => job.next().done); } catch (err) {
     // the whole follow-up again in the message queue, which meets a panic again and recovers there
     f.job = undefined;
     if (!followUp) followUp = f;
@@ -191,7 +204,7 @@ export function goesAhead(m: ToClock, f: FollowUp): boolean {
 const OWN_STATE_OPS = new Set<EditOp["op"]>(["fares", "fareScale", "fareCityScale", "fareByCity", "fareHsr", "fareFerry", "fareBus", "fareTransfer", "fareLine", "fareZones", "fareRef", "borrow", "repay", "link", "addBuilding", "reshapeBuilding", "renameBuilding", "removeBuilding"]);
 /** T-1071, T-1073: an edit that changes only the service (a train count takes effect a moment ahead) */
 export function isServiceOp(op: EditOp): boolean {
-  return op.op === "setTrainCount" || op.op === "setHeadway" || op.op === "weekendShare" || op.op === "weekendCounts" || op.op === "weekendShareAll" || op.op === "setPeriods" || op.op === "setHours" || op.op === "setRowTrains" || op.op === "setRowHeadways" || op.op === "rowWeekend" || op.op === "nudgeRow"
+  return op.op === "setTrainCount" || op.op === "setHeadway" || op.op === "weekendShare" || op.op === "weekendCounts" || op.op === "weekendShareAll" || op.op === "setPeriods" || op.op === "setHours" || op.op === "setRowTrains" || op.op === "setRowHeadways" || op.op === "rowWeekend" || op.op === "nudgeRow" || op.op === "moveTrain" || op.op === "resetMoves"
     || ((op.op === "undo" || op.op === "redo") && api!.step_is_service(op.op === "redo"));
 }
 /** T-3803: an edit came before follow-up `f`'s state went: the rows it built (or new ones) go as a rows state when an
@@ -251,7 +264,7 @@ let afterState: (() => void)[] = [];
 export function whenNoneWaits(fn: () => void) { afterState.push(fn); }
 async function guardedAfter(fn: () => void, g: number) {
   if (g !== game || modelDown) return;
-  try { fn(); } catch (err) {
+  try { lapped("after state", fn); } catch (err) {
     if (isPanic(err)) await recover(err, "trips after an edit's state", MODEL_RESTORED, performance.now()); // i18n-ignore
     else send({ kind: "error", message: String(err) });
   }

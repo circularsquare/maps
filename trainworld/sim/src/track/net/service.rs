@@ -371,6 +371,22 @@ impl Network {
         let v = if self.placing_rest { &self.line_offset_rest } else { &self.line_offset };
         v.get(l as usize).and_then(|o| o[s])
     }
+    /// T-4550: line `l`'s moved trains as the player made them (`line_moves`; none for most).
+    pub fn stored_moves(&self, l: usize) -> super::super::moves::Moves {
+        self.line_moves.get(l).cloned().unwrap_or_default()
+    }
+    /// T-4550: put line `l`'s moved trains as the player made them (replacing them), sorted; what it put.
+    pub fn set_stored_moves(&mut self, l: usize, v: Vec<super::super::moves::Move>) -> super::super::moves::Moves {
+        if self.line_moves.len() <= l {
+            self.line_moves.resize(l + 1, Default::default());
+        }
+        self.line_moves[l] = super::super::moves::sorted(v);
+        self.line_moves[l].clone()
+    }
+    /// T-4550: whether line `l` has auto-space on (`line_autospace`).
+    pub fn autospace(&self, l: usize) -> bool {
+        self.line_autospace.get(l).copied().unwrap_or(false)
+    }
     /// T-4510: `offset_at` for line `l`'s weekend departures (`line_offset_rest`).
     pub fn offset_rest_at(&self, l: u32, s: usize) -> Option<f32> {
         if self.placing_rest { return None }

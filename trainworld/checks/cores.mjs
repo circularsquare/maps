@@ -6,10 +6,12 @@
 //   TW_CORES_MIN=n      take fewer than asked, down to n (default 2); the claim waits until n are free, up to
 //                       TW_CORES_TIMEOUT seconds (default 1800), then the check stops: it never runs over the cap
 // A process that holds its own claim and starts checks (perf_bench) sets TW_CORES for them, or they would wait for it.
-//   TW_NOPIN=1          no pinning and no ?demandWorkers (timing runs against a quiet machine)
+//   TW_NOPIN=1          no pinning, no claim and no ?demandWorkers (the page's natural worker pool; a timing run uses bench_hold.ps1)
+// Life of a browser (T-4154): launchChrome claims first, pins right after the launch, and watchChrome re-pins every 2 s
+// until the browser closes; if the checking process dies before that, the watcher stops the browser (its claim died too).
 // With TW_CORES unset it claims from the ledger (`python cores.py claim`, at the maps root) and
 // releases at exit. The page gets ?demandWorkers = cores - 1 (at least 1), added by an init script.
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { basename } from 'node:path';
@@ -74,15 +76,17 @@ export function corePlan() {
   return PLAN;
 }
 
-// Sets the affinity of every chrome.exe that is the root process, a descendant of it, or has `profile`
-// in its command line; with no MASK only reports. Prints "pid mask" per process.
-const PS = `
-$mask = $env:TW_PIN_MASK; $root = $env:TW_PIN_ROOT; $prof = $env:TW_PIN_PROFILE
+// The chrome.exe processes that are the root process, a descendant of it, or have `profile` in their command line.
+const FIND = `
 $all = @(Get-CimInstance Win32_Process -Filter "Name='chrome.exe'")
 $ids = New-Object 'System.Collections.Generic.HashSet[int]'
 if ($root) { [void]$ids.Add([int]$root) }
 if ($prof) { foreach ($p in $all) { if ($p.CommandLine -and $p.CommandLine.Contains($prof)) { [void]$ids.Add([int]$p.ProcessId) } } }
-do { $n = $ids.Count; foreach ($p in $all) { if ($ids.Contains([int]$p.ParentProcessId)) { [void]$ids.Add([int]$p.ProcessId) } } } while ($ids.Count -ne $n)
+do { $n = $ids.Count; foreach ($p in $all) { if ($ids.Contains([int]$p.ParentProcessId)) { [void]$ids.Add([int]$p.ProcessId) } } } while ($ids.Count -ne $n)`;
+
+// Sets their affinity; with no MASK only reports. Prints "pid mask" per process.
+const PS = `
+$mask = $env:TW_PIN_MASK; $root = $env:TW_PIN_ROOT; $prof = $env:TW_PIN_PROFILE${FIND}
 foreach ($id in $ids) {
   try { $pr = Get-Process -Id $id -ErrorAction Stop; if ($mask) { $pr.ProcessorAffinity = [IntPtr][int64]$mask }; "$id " + [int64]$pr.ProcessorAffinity } catch {}
 }`;
@@ -100,3 +104,33 @@ export function chromeAffinity({ profile = '', rootPid = '', mask = null } = {})
 
 /** the init script that adds ?demandWorkers=n to a page's address before the app reads it, where the check gave none */
 export const workersInit = (n) => `(() => { try { if (location.protocol.startsWith('http') && !/[?&]demandWorkers=/.test(location.search)) { const u = new URL(location.href); u.searchParams.set('demandWorkers', ${n}); history.replaceState(history.state, '', u); } } catch {} })();`;
+
+// T-4154: a pin made once leaves a gap (a child that started between the process list and the pin keeps every core), and a
+// check killed hard leaves its Chrome running after the ledger dropped the claim. This watcher lives as long as the
+// owner (the checking node process): every 2 s it pins every Chrome of the profile again, and when the owner is gone
+// it stops them (the claim went with the owner) and ends. It ends on its own once the profile's Chrome has closed.
+const WATCH_PS = `
+$mask = [int64]$env:TW_PIN_MASK; $prof = $env:TW_PIN_PROFILE; $owner = [int]$env:TW_PIN_OWNER; $root = ''
+$seen = $false; $empty = 0
+while ($true) {
+  $up = [bool](Get-Process -Id $owner -ErrorAction SilentlyContinue)${FIND}
+  if (-not $up) { foreach ($id in $ids) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }; break }
+  if ($ids.Count) { $seen = $true; $empty = 0 } else { $empty++ }
+  if ($empty -ge ($(if ($seen) { 2 } else { 60 }))) { break }
+  foreach ($id in $ids) { try { $pr = Get-Process -Id $id -ErrorAction Stop; if ([int64]$pr.ProcessorAffinity -ne $mask) { $pr.ProcessorAffinity = [IntPtr]$mask } } catch {} }
+  Start-Sleep -Seconds 2
+}`;
+
+/** keep the Chrome started with `profile` on `mask` until it closes; stops it if this process dies first. Returns a stop function. */
+export function watchChrome({ profile, mask, ownerPid = process.pid }) {
+  if (process.platform !== 'win32') return () => {};
+  try {
+    const child = spawn('powershell', ['-NoProfile', '-NonInteractive', '-Command', WATCH_PS], {
+      windowsHide: true, stdio: 'ignore',
+      env: { ...process.env, TW_PIN_MASK: String(mask), TW_PIN_PROFILE: profile.replace(/\//g, '\\'), TW_PIN_OWNER: String(ownerPid) },
+    });
+    child.on('error', () => {});
+    child.unref();
+    return () => { try { child.kill(); } catch { /* gone */ } };
+  } catch { return () => {}; }
+}

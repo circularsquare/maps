@@ -8,7 +8,9 @@ Longer trips, from one city to another, start the same way as every trip: someon
 
 **Resort towns in Japan.** Hot spring and mountain towns like Hakone, Atami and Kusatsu draw far more trips than their few people would. For a list of Japanese resort towns the game takes the visitors a year from their prefecture's tourism count, and each visitor a day counts as 4 more people there when long trips pick where to go. The visitors are spread over the town's hotels and shops. Again nobody travels more: Tokyo sends as many long trips as before, and more of them end in Hakone and Izu.
 
-Crossing a border cuts the trips. Between two countries outside the open-border area (the EU, the UK and a few more) a trip keeps 0.26 of its chance at the US income level, and less for a poorer origin. Inside the open-border area it keeps half.
+Crossing a border cuts the trips. Between two countries outside the open-border area (the EU, the UK and a few more) a trip keeps 0.26 of its chance at the US income level, and less for a poorer origin. Inside the open-border area it keeps half. A border closed to crossings, like the one between the two Koreas or between India and Pakistan, has no long trips across it at all.
+
+Each country's view in the Cities tab lists its neighbours with the share of long trips each border keeps. In a sandbox you can change it: the trips across that border, commutes and everyday trips too, are scaled by the same ratio, and the top of the range means no border at all.
 
 Places closer than 250 km pair up zone by zone. Farther ones pair as whole places, spread over their zones.
 
@@ -29,4 +31,4 @@ Walking is not on the menu. The three are compared in the usual way ([how people
 **When.** Most long trips happen in the day and few at night. The weekend has more of them than a weekday.
 
 Exact rule: `docs/regional.md` "The total travel market, then rail's share", "Mode choice" and "Where a long-distance trip starts and ends". , the figure lives in `pipeline/longhaul.json`. Commutes and everyday outings between zones are in `docs/zones.md` "Commutes between zones" and "Everyday outings across a zone line".
-In the code: **main** `pipeline/longhaul.json` for how many trips, copied into the registry's market rule. `pipeline/market_pull.json` for the big cities' pull, `pipeline/market_pull.py` `table`. `pipeline/market_tourism.json` for the resort towns, `pipeline/market_zones.py` `site_tourism`. `sim/src/demand/intercity/costs.rs` `air_cost`, `routed_car`, `ROAD_DETOUR` `sim/src/demand/intercity.rs` `SHARES`, `NEAR_KM`, `ONSET_KM`, `DECAY_A`, `pull_gamma_of` `sim/src/demand/intercity/market.rs` `pull_w`
+In the code: **main** `pipeline/longhaul.json` for how many trips, copied into the registry's market rule. `pipeline/market_pull.json` for the big cities' pull, `pipeline/market_pull.py` `table`. `pipeline/market_tourism.json` for the resort towns, `pipeline/market_zones.py` `site_tourism`. `sim/src/demand/intercity/costs.rs` `air_cost`, `routed_car`, `ROAD_DETOUR` `sim/src/demand/intercity.rs` `SHARES`, `NEAR_KM`, `ONSET_KM`, `DECAY_A`, `pull_gamma_of` `sim/src/demand/intercity/market.rs` `pull_w`. `app/src/game/borderMults.ts` `startBorderMults`, `borderTrips` for the sandbox's border multipliers.

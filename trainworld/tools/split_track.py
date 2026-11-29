@@ -188,7 +188,7 @@ def split_tests():
     for c in cut:
         if c not in names:
             sys.exit(f"{c} not found")
-    area, cur = {}, None
+    cur = None
     for c in chunks:
         cur = cut.get(c[0], cur)
         c[2] = cur  # None before the first cut: parent
@@ -206,7 +206,6 @@ def split_tests():
                     c[2] = None
                     changed = True
                     break
-    tail_trim = lambda ls: ls
     areas = [a for a, _ in TEST_CUTS]
     for a in areas:
         out = ["use super::*;", ""]

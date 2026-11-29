@@ -18,7 +18,7 @@
 import { KIND_FARE_KEYS } from "./fareCurve";
 import { isLineShape } from "./lineShape";
 import { decompressGzip } from "../workers/gzip";
-import { encodeSave, isNewerTrackFormat, isRetiredTrackFormat, isThisWorld, NEW_HEADWAY_KINDS, SAVE_FORMAT, SAVE_HEADER_FIELDS, SAVE_LEVEL, SAVE_MAGIC, type SaveHeader } from "../workers/saveFile";
+import { encodeSave, isNewerTrackFormat, isRetiredTrackFormat, isThisWorld, NEW_HEADWAY_KINDS, SAVE_FORMAT, SAVE_HEADER_FIELDS, SAVE_LEVEL, SAVE_MAGIC, savedBorders, type SaveHeader } from "../workers/saveFile";
 
 /** shonei-server's MaxTwCommunitySave and MaxTwCommunitySaveUnpacked */
 export const MAX_SHARED_SAVE = 2 << 20;
@@ -62,6 +62,7 @@ const FIELDS: Record<keyof SaveHeader, (v: unknown) => boolean> = {
   demandFine: opt(arr(str)), demandBuilt: opt(arr(arr(str))), newCars: opt(num), newWeekendShare: opt(num), newHeadway: opt((v) => plain(v) && Object.keys(v).every((k) => (NEW_HEADWAY_KINDS as readonly string[]).includes(k)) && Object.values(v).every((h) => Array.isArray(h) && (h.length === 3 || h.length === 5) && h.every(num))), level: opt(num),
   guide: opt(plain), achievements: opt(rec((a) => plain(a) && num(a.at) && opt(str)(a.of) && opt(num)(a.v) && opt(arr(str))(a.in))),
   home: opt(str), copy: opt(str), modded: opt(arr(str)),
+  borders: opt((v) => plain(v) && Object.keys(savedBorders(v)).length === Object.keys(v).length),
 };
 
 /** Whether a parsed value stays inside the limits: depth, node and key counts, string lengths, finite numbers,

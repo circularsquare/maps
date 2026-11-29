@@ -51,6 +51,9 @@ ROOT = Path(__file__).resolve().parents[1]
 REG = ROOT / "app/src/game/registry.json"
 PACKS = ROOT / "data/packs"
 RULE = json.loads((Path(__file__).parent / "longhaul.json").read_text(encoding="utf-8"))
+# T-4634: the commute factors across national borders, for the page (registry `market.national`: its zeros close a
+# border to the market's long trips too); outside `market.rule`, whose hash redoes every row
+BORDERS = json.loads((Path(__file__).parent / "borders.json").read_text(encoding="utf-8"))
 # T-3240: the long-trip pull, its constants and each place's excess (pipeline/market_pull.py)
 PULL = json.loads((Path(__file__).parent / "market_pull.json").read_text(encoding="utf-8"))
 if not PULL.get("on"):
@@ -663,6 +666,7 @@ def assign_places(reg):
     reg["market"]["rule"].update(pull_rule())
     reg["market"]["rule"]["near_km"] = 250.0
     reg["market"]["rule"]["min_trips"] = 0.01
+    reg["market"]["national"] = {"pairs": BORDERS["national"], "default": BORDERS["national_default"]}
 
 
 _NAMED = re.compile(rb'"(?:commute|everyday)_place"\s*:\s*\[([0-9,\s]*)\]')

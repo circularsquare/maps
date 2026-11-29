@@ -751,7 +751,9 @@ notes/T-420.md has the tables.
   and a quarter the first train that comes (unless it is sure to arrive after the others would),
   each line's wait uniform over its headway and independent of the others'; lines on one track and
   stops with nowhere to pass are one evenly spaced service where their riders get off alike (T-4050:
-  two lines every 10 minutes wait 2.5 minutes, not 3.3; docs/demand-kernel.md 4). One rule for every
+  two lines every 10 minutes wait 2.5 minutes, not 3.3), and a dearer one there, by a fare or
+  crowding, loses its riders by degrees (T-4250: of two every 10 minutes, one 5 minutes dearer keeps
+  a quarter, 7.5 none; docs/demand-kernel.md 4). One rule for every
   place. Why it may not carry over: elsewhere real timetables also space lines that share only a
   platform or meet at a junction, and where riders check a live departure board or an app they
   know the next train, which this rule assumes they act on. Check: the split between an express and a local on
@@ -914,12 +916,27 @@ notes/T-420.md has the tables.
   one that places nothing is warned of in the build log. The O&D share (passengers not connecting)
   is the city's config, else `enrich_airports.HUB_OD_SHARE` (1 minus the published transfer share,
   rounded down: Istanbul and Frankfurt 0.5, Munich 0.55, Amsterdam 0.6, Doha 0.25, Dubai 0.5,
-  Singapore 0.7 by judgement), else DB1B for a US airport (Atlanta 0.45), else 1.
+  Singapore 0.7 by judgement), else DB1B for a US airport (Atlanta 0.45), else 1. The national table
+  also holds an operator's or statistics office's newer year where Wikidata's is old (T-4657: Doha,
+  Jeddah, Riyadh, Dammam, Kuala Lumpur, Sydney, 2024).
+- **Airport staff** (T-4657, Anita 2026-11-28). Where jobs are tier 0's proxy (no workplace counts),
+  each airport's land (the points within 3 km of its OurAirports point) is topped up to its staff:
+  a published count in `enrich_airports.AIRPORT_STAFF` (Incheon 94,000, Hong Kong 60,000), else 800
+  a million passengers both ways (published counts run 500-1,300). The jobs come from the rest of the
+  pack, so its total stays; an airport the proxy already gives more keeps them. Staff are ordinary
+  commuters. Packs with workplace counts (LODES, BRES, INSEE, the Pendleratlas, DENUE, Japan's census
+  mesh, Shanghai's census) have them already and are left alone. It is in tier 0's jobs step, so a pack gets
+  it when it is built again (a world run's row, a hand pack's `build_city.py`); the light pass does
+  not reach it.
 - **Airport trips across zone lines** (T-2896 item 5, Anita 2026-11-11). The pack keeps its share
   of each airport's outings (GHSL people x exp(-d / 20 km) inside its boundary); the rest, the
   people outside it, go to the neighbouring packs through `cross_everyday` (docs/zones.md 4a), so
   Wuhan's airport in the Huangpi zone takes its passengers from Wuhan. Unbuilt land and sea keep
-  their share out (never handed to the built packs).
+  their share out (never handed to the built packs). People in another country (Natural Earth's
+  outlines) count at the border factor the draw gives them (`borders.json`; T-3501), so the pack
+  keeps what its neighbours cannot take: Hong Kong's people in Shenzhen weigh 0.05, and Hong Kong
+  keeps 73% of its airport's outings instead of 42%. A pack whose header has no country takes the
+  registry's in the draw (lon, par, sao, tor were read as US).
 - **Big airports reach farther** (T-3502, issue 6; everyday.rs `air_far`). An airport's O&D
   passengers a year over 10M, kept between 1 and 3, multiply its 20 km decay and its 80 km reach,
   the reach at most 150 km and faded over its last 40 km (today's 40-80 km at 10M and under): 20M
@@ -1088,6 +1105,12 @@ notes/T-420.md has the tables.
   the size of a station building's saving. Why it may not carry over: a kerbside change between two
   bus stops can be quicker than a station's, with no stairs or gates. Check: none needed; it is the
   player's to buy away.
+- **Bus stop connections** (T-4083, Anita 2026-11-24: free, no upkeep). A bus stop the player connected to a
+  station or another bus stop (a kept stop's connections, up to 1 km) is in that station's complex in the
+  snapshot (`clockDemand.joinConnected`): riders change on foot between them at any distance, the walk plus
+  `CONNECTION_MIN`. Such a place is never folded into a run of merged bus stops (`busmerge::unmerge_connected`),
+  whose walks reach only 150 m. A kept stop joining two stations makes them one complex for demand, not for the
+  app's complexes, as station links through a third station do.
 - **Changes inside a station building** (T-2220, Anita's yes, 2026-11-03: "changes inside it a
   little faster"; T-2276, 2026-11-03: "reduce to 1 minute instead of 2. also it should count as a
   waiting room"). At a station the player has drawn a building round, a change's fixed 2 perceived
@@ -1189,7 +1212,8 @@ notes/T-420.md has the tables.
   onset 25-50 km, max(d, 25)^-2.37, fading out over 300-700 km) and a long-haul tail (0.00473, from
   300-700 km, d^-0.70, toward dense places), both scaled by GDP per head^0.7, a poorer destination damped by its income over
   the origin's, a border factor 0.26 x origin income^1.5, except 0.5 between two countries of the
-  open-border area (the EU 27, Norway, Iceland, Switzerland, Liechtenstein and the UK; T-809).
+  open-border area (the EU 27, Norway, Iceland, Switzerland, Liechtenstein and the UK; T-809) and 0 across
+  a border closed to crossings (those whose commute factor below is 0; T-4634).
   From the world rebuild after 2026-11-11 (T-3240, regional.md 5.1 "The long-trip pull"), a
   destination's attraction is also times its pull, exp(0.6 x its Natural Earth rank above what its
   people predict, at most 3), faded in over 300-700 km (the tail's window), 0.25 for trips from abroad,
@@ -1227,10 +1251,10 @@ notes/T-420.md has the tables.
   end. Where Kontur and a pack's census differ (the Northeast's near pairs rose 2-7% on the switch
   from the zones' own normaliser) the pack's near pairs move by the gap.
 - **A zone's stations** (T-1506, T-1511, docs/regional.md 5.2 and 5.3). Each zone end keeps its 8
-  best-weighted stations, then up to 10 with a slot each for track none of those is on, and its
-  rides take the 6 cheapest lines and then up to 2 more for track those miss, so an inter-city
-  station not linked to a big city's metro is still in the lists of the zones near it and of those
-  that ride to it. Why it may not carry over: a city with
+  best-weighted stations, then up to 10 with a slot each for track none of those is on and for a
+  line longer than any of theirs (T-4567), and its rides take the 6 cheapest lines and then up to 2
+  more for track those miss, so an inter-city station, linked to a big city's metro or not, is still
+  in the lists of the zones near it and of those that ride to it. Why it may not carry over: a city with
   more than two unlinked rail networks near one zone (separate suburban, metro and high-speed
   operators with no shared stations) still loses some. Check: the trip explorer's served share on
   a country's main inter-city pairs, against the share of trips with a station in reach.

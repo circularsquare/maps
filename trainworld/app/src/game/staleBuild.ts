@@ -11,6 +11,22 @@ export function noteStaleBuild(e?: unknown) {
   staleBuild.value = true;
 }
 
+/** Whether the server's page now loads a different build from the one running in this tab (a failed fetch, or
+ * a dev server, says no). Asked once a file of this page is known to be missing, to tell an update from a bad connection. */
+export async function buildChanged(): Promise<boolean> {
+  try {
+    const mine = document.querySelector<HTMLScriptElement>("script[type=module][src]")?.src;
+    if (!mine) return false;
+    const res = await fetch(location.href.split(/[?#]/)[0], { cache: "no-store" });
+    if (!res.ok) return false;
+    const page = new DOMParser().parseFromString(await res.text(), "text/html");
+    const latest = page.querySelector("script[type=module][src]")?.getAttribute("src");
+    return !!latest && new URL(latest, location.href).href !== mine;
+  } catch {
+    return false;
+  }
+}
+
 /** Vite fires this on window when a dynamic import (or the files it depends on) fails to load; the error
  * is then thrown to the caller as usual. */
 if (typeof window !== "undefined") {

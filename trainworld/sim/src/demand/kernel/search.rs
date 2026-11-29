@@ -7,71 +7,71 @@ pub struct Graph {
     pub n_st: usize,
     pub n: usize,
     /// Route nodes (index node - n_st): one per stop per direction per line.
-    pub rn_station: Vec<u32>,
-    pub rn_line: Vec<u32>,
+    pub rn_station: Shared<u32>,
+    pub rn_line: Shared<u32>,
     /// Real ride minutes to the next stop in this direction (0 at the end).
-    pub rn_ride: Vec<f32>,
+    pub rn_ride: Shared<f32>,
     /// Distance fare in perceived minutes, kept separate from the crowding multiplier.
-    pub rn_fare: Vec<f32>,
+    pub rn_fare: Shared<f32>,
     /// Departures an hour for each route node in this period.
-    pub rn_tph: Vec<f32>,
+    pub rn_tph: Shared<f32>,
     /// Average extra real minutes a rider boarding at this route node waits because full trains
     /// leave riders on the platform (T-188, `left_behind`), plus `rn_span`. Added to the
     /// boarding's cost.
-    pub rn_left: Vec<f32>,
+    pub rn_left: Shared<f32>,
     /// Perceived minutes per real minute of each route node's ride (a bus line's `BUS_RIDE_WEIGHT`); empty when none is a bus.
-    pub rn_busw: Vec<f32>,
+    pub rn_busw: Shared<f32>,
     /// Perceived minutes added to boarding where only a share `phi` of the period's riders have a
     /// train due within their tolerance (T-842, `Network::span`): -ln(phi) / `Params::beta`, the
     /// logit's own form for an option open to that share. 0 with service all period.
-    pub rn_span: Vec<f32>,
+    pub rn_span: Shared<f32>,
     /// T-3888: perceived minutes a trip pays where its first boarding is at route node r
     /// (`Params::train_in_min` on a train or tram but at a tram stop on the street, T-4041, else 0), and where its last ride leaves at r (`train_out_min`); both empty where nothing pays. In the station pair's cost after the
     /// search (`trip_ends`), so route choice between lines does not see them.
-    pub rn_in: Vec<f32>,
-    pub rn_out: Vec<f32>,
+    pub rn_in: Shared<f32>,
+    pub rn_out: Shared<f32>,
     /// Each route node's platform less its station's position, metres (`Network::stop_x`): a change
     /// of trains walks from the platform it arrives at to the one it leaves from (T-717).
-    pub rn_dx: Vec<f32>,
-    pub rn_dy: Vec<f32>,
+    pub rn_dx: Shared<f32>,
+    pub rn_dy: Shared<f32>,
     /// Stations with a platform away from their position, where a change can walk.
     pub st_spread: Vec<bool>,
     /// Per station, how much of its minutes a wait there counts (`wait_factor`, T-1281).
-    pub st_wait: Vec<f32>,
+    pub st_wait: Shared<f32>,
     /// T-2220: per station, whether it is in a station building (`upgrades::IN_BUILDING`). Empty
     /// when none is.
     pub st_bld: Vec<bool>,
     /// T-3718: per station, the stations a trip starting there may walk to before boarding, as a
     /// trip may walk to one after its last ride (`xfer_walk_m`, its complex), CSR by `st_walk_off`,
     /// with the walk's real minutes from position to position (`StartWalk`).
-    pub st_walk_off: Vec<u32>,
-    pub st_walk_to: Vec<u32>,
-    pub st_walk_min: Vec<f32>,
+    pub st_walk_off: Shared<u32>,
+    pub st_walk_to: Shared<u32>,
+    pub st_walk_min: Shared<f32>,
     /// Incoming edges, CSR, for destination-based strategy search.
-    pub rev_off: Vec<u32>,
-    pub rev_from: Vec<u32>,
-    pub rev_edge: Vec<u32>,
-    pub adj_off: Vec<u32>,
-    pub adj_to: Vec<u32>,
-    pub adj_cost: Vec<f32>,
+    pub rev_off: Shared<u32>,
+    pub rev_from: Shared<u32>,
+    pub rev_edge: Shared<u32>,
+    pub adj_off: Shared<u32>,
+    pub adj_to: Shared<u32>,
+    pub adj_cost: Shared<f32>,
     /// For ride edges, the route node the segment starts at; NONE otherwise.
-    pub adj_seg: Vec<u32>,
+    pub adj_seg: Shared<u32>,
     /// Each route node's ride edge's end (a node id), NONE at a line's end: a rider who boards
     /// there rides at least to it (T-1055).
-    pub rn_next: Vec<u32>,
+    pub rn_next: Shared<u32>,
     /// The fare curve's departure from `rn_fare`'s straight line (T-883, T-1143), and each route
     /// node's fare km to the next stop, which it needs; both empty while the curve is that line.
     pub fare_curve: FareCurve,
-    pub rn_km: Vec<f32>,
+    pub rn_km: Shared<f32>,
     /// T-1626: each route node's fare multiplier (its line's high-speed one, else 1), and its fare
     /// km to the next stop times that; both empty while every line's is 1. A trip pays the base
     /// once and the rest of its fare times its km-weighted multiplier.
-    pub rn_fare_mul: Vec<f32>,
-    pub rn_kmw: Vec<f32>,
+    pub rn_fare_mul: Shared<f32>,
+    pub rn_kmw: Shared<f32>,
     /// T-3578: each route node's line's own fare multiplier, which the base takes too: a trip pays
     /// the base times the largest of the lines it rides (`trip_base_mul`). Empty while every
     /// line's is 1; with it, `rn_km` is filled whatever the curve.
-    pub rn_base_mul: Vec<f32>,
+    pub rn_base_mul: Shared<f32>,
     /// The base fare `rn_base_mul` scales, perceived minutes (`Params::fare_min`).
     pub base_min: f32,
     /// T-3784: the transfer fare in the boarding edges' costs (`Params::xfer_fare`), which a change
@@ -79,7 +79,10 @@ pub struct Graph {
     pub xfer_fare: f32,
     /// T-4050: per route node, its class of departures run as one evenly spaced service
     /// (`even_classes`): the least route node of the class, `NONE` in none. Empty when none is.
-    pub rn_even: Vec<u32>,
+    pub rn_even: Shared<u32>,
+    /// T-4514: per route node, its class's factor on the evenly spaced wait this period (`Network::gap_f`, the real
+    /// gaps between its lines' departures), 1 or more; empty where every class's is 1.
+    pub rn_gap: Shared<f32>,
 }
 
 impl Graph {
@@ -225,8 +228,8 @@ pub fn planned_board_cost(headway_min: f32, wait_f: f32, change_f: f32, p: &Para
 }
 
 /// T-4050: how much two lines' rides to the next stop may differ and still be one service there:
-/// the track side's "one pattern" (`capacity::FOLLOW_TIMED_MIN_S`, 30 s).
-pub const EVEN_RIDE_MIN: f32 = 0.5;
+/// the track side's "one pattern" (`track::span::gaps::SAME_RIDE_S`, 30 s, its shared stretches' too).
+pub const EVEN_RIDE_MIN: f32 = (crate::track::span::gaps::SAME_RIDE_S / 60.0) as f32;
 
 /// T-4050 (Anita 11-22: "lines like the 4 and 5 trains that are on the same track and same stops,
 /// no passing rails ... assumed as evenly spaced. but the 4 and 6 should be independent"): departures
@@ -448,6 +451,16 @@ pub fn build_graph(net: &Network, p: &Params) -> Graph {
         if h > 0.0 && h.is_finite() && phi(r) > 0.0 && boards(r) { 60.0 / h } else { 0.0 }
     }).collect();
     let rn_even = even_classes(net, s, &rn_station, &rn_line, &rn_next, &rn_ride, &rn_dx, &rn_dy, &rn_wrap, &rn_tph);
+    // T-4514: each class's factor on its evenly spaced wait this period, where any is past 1
+    let rn_gap: Vec<f32> = if rn_even.is_empty() || net.gap_f.len() != super::super::network::PERIODS * nr {
+        vec![]
+    } else {
+        let at = |r: usize| {
+            let f = net.gap_f[p.period * nr + r];
+            if f.is_finite() && f > 1.0 { f } else { 1.0 }
+        };
+        if (0..nr).any(|r| rn_even[r] != NONE && at(r) > 1.0) { (0..nr).map(at).collect() } else { vec![] }
+    };
     let rn_span: Vec<f32> = (0..nr).map(|r| { let f = phi(r); if f > 0.0 && f < 1.0 { -f.ln() / p.beta } else { 0.0 } }).collect();
     // T-3888, T-3910: the boarding cost at a train's or tram's stop (`pays_ends`); only where any stop pays
     let stairs: Vec<bool> = (0..net.n_lines()).map(|l| net.stairs_line(l)).collect();
@@ -458,41 +471,43 @@ pub fn build_graph(net: &Network, p: &Params) -> Graph {
     } else {
         (vec![], vec![])
     };
+    let rn_span: Shared<f32> = rn_span.into();
     Graph {
-        rn_even,
-        rn_in,
-        rn_out,
+        rn_even: rn_even.into(),
+        rn_gap: rn_gap.into(),
+        rn_in: rn_in.into(),
+        rn_out: rn_out.into(),
         rn_left: rn_span.clone(),
-        rn_busw,
+        rn_busw: rn_busw.into(),
         rn_span,
-        rn_dx,
-        rn_dy,
+        rn_dx: rn_dx.into(),
+        rn_dy: rn_dy.into(),
         st_spread,
-        st_wait,
+        st_wait: st_wait.into(),
         st_bld,
-        st_walk_off,
-        st_walk_to,
-        st_walk_min,
-        rn_tph,
-        rev_off,
+        st_walk_off: st_walk_off.into(),
+        st_walk_to: st_walk_to.into(),
+        st_walk_min: st_walk_min.into(),
+        rn_tph: rn_tph.into(),
+        rev_off: rev_off.into(),
         rev_from: incoming.iter().map(|x| x.1).collect(),
         rev_edge: incoming.iter().map(|x| x.2).collect(),
         n_st: s,
         n,
-        rn_station,
-        rn_line,
-        rn_fare: vec![0.0; rn_ride.len()],
-        rn_ride,
-        adj_off,
+        rn_fare: vec![0.0; rn_ride.len()].into(),
+        rn_station: rn_station.into(),
+        rn_line: rn_line.into(),
+        rn_ride: rn_ride.into(),
+        adj_off: adj_off.into(),
         adj_to: edges.iter().map(|e| e.1).collect(),
         adj_cost: edges.iter().map(|e| e.2).collect(),
         adj_seg: edges.iter().map(|e| e.3).collect(),
-        rn_next,
+        rn_next: rn_next.into(),
         fare_curve: FareCurve::default(),
-        rn_km: vec![],
-        rn_fare_mul: vec![],
-        rn_kmw: vec![],
-        rn_base_mul: vec![],
+        rn_km: Shared::default(),
+        rn_fare_mul: Shared::default(),
+        rn_kmw: Shared::default(),
+        rn_base_mul: Shared::default(),
         base_min: 0.0,
         xfer_fare: p.xfer_fare,
     }
@@ -511,13 +526,17 @@ pub fn complex_members(group: &[u32]) -> Vec<Vec<u32>> {
 
 /// Ride edges cost real minutes times a crowding factor per segment (indexed by route node).
 pub fn set_crowding(g: &mut Graph, factor: &[f32]) {
-    for e in 0..g.adj_to.len() {
-        let seg = g.adj_seg[e];
-        if seg != NONE {
+    let cost: Vec<f32> = (0..g.adj_to.len())
+        .map(|e| {
+            let seg = g.adj_seg[e];
+            if seg == NONE {
+                return g.adj_cost[e];
+            }
             let r = seg as usize - g.n_st;
-            g.adj_cost[e] = g.rn_ride[r] * factor[r] * g.rn_busw.get(r).copied().unwrap_or(1.0) + g.rn_fare[r];
-        }
-    }
+            g.rn_ride[r] * factor[r] * g.rn_busw.get(r).copied().unwrap_or(1.0) + g.rn_fare[r]
+        })
+        .collect();
+    g.adj_cost = cost.into();
 }
 
 /// Station-to-station strategies towards some of the stations. Each destination's search is
@@ -1640,10 +1659,15 @@ pub(super) struct Search<'a> {
     pub(super) pw: PoolWork,
     pub(super) shares: SharesBuild,
     /// T-4050: each line in `pl`'s route node; `pl` with the evenly spaced services taken as one
-    /// (`merge_even`), each line's place there, and their shares
+    /// (`merge_even`), each line's place there and its riders' weight in that entry (trains an hour,
+    /// summing to the entry's), and their shares
     pub(super) pk: Vec<u32>,
     pub(super) pm: Vec<(f32, f32)>,
+    /// T-4514: each `pm` entry's trains an hour as they run, which its lines' riders split by; `pm`'s own are fewer
+    /// where the service's real gaps make its wait longer than evenly spaced (`Graph::rn_gap`)
+    pub(super) pmf: Vec<f32>,
     pub(super) pmap: Vec<u32>,
+    pub(super) pin: Vec<f32>,
     pub(super) shm: Vec<f32>,
     pub(super) pord: Vec<u32>,
     /// T-4050: per route node settled, where a rider on its train gets off, (station, stops ridden
@@ -1950,9 +1974,11 @@ impl Search<'_> {
             pl: vec![],
             pk: vec![],
             pm: vec![],
+            pmf: vec![],
             pmap: vec![],
             shm: vec![],
             pord: vec![],
+            pin: vec![],
             alight: if g.rn_even.is_empty() { vec![] } else { vec![(NONE, 0); nr] },
             sh: vec![],
             pw: PoolWork::default(),
@@ -2281,7 +2307,7 @@ impl Search<'_> {
         if want {
             for i in 0..self.pl.len() {
                 let m = self.pmap[i];
-                self.sh[i] = if m == NONE { 0.0 } else { self.shm[m as usize] * self.pl[i].1 / self.pm[m as usize].1 };
+                self.sh[i] = if m == NONE { 0.0 } else { self.shm[m as usize] * self.pin[i] / self.pmf[m as usize] };
             }
         }
         out
@@ -2289,13 +2315,16 @@ impl Search<'_> {
 
     /// T-4050: the lines in `pl` whose departures are one evenly spaced service (`Graph::rn_even`)
     /// for riders who get off where they would (`alight`: the trip the lines serve alike) into one
-    /// entry of `pm`, as riders take evenly spaced trains (the common-lines rule): from the cheapest,
-    /// each next joins while its cost from boarding is below the service's so far (the mean of its
-    /// lines' by trains an hour, plus half their combined headway times `wait_f`); trains an hour
-    /// summed, so riders split by trains an hour. A line that does not join is never taken there
-    /// (`pmap` `NONE`): its trains come between the service's. Coupled lines whose riders get off
-    /// elsewhere (a stop on one branch) stay apart, as any. False, `pm` untouched, when no two lines
-    /// are one service.
+    /// entry of `pm`, as riders take evenly spaced trains. From the cheapest, each next line's trains
+    /// come between the service's so far (T-4250): a rider takes one unless the service's next train
+    /// comes soon enough to make up what it costs more, that gap spread evenly from half the combined
+    /// headway to the service's headway minus that (evenly spaced trains' steps, smoothed). So the
+    /// line keeps its trains-an-hour share while dearer by up to the low end, gets none from the high
+    /// end, and fades in a straight line between; its riders' weight goes to `pin`. A line given none
+    /// is never taken there (`pmap` `NONE`). Coupled lines whose riders get off elsewhere (a stop on
+    /// one branch) stay apart, as any. T-4514: two or more taken wait by their real gaps
+    /// (`Graph::rn_gap`, the largest of theirs): the service's trains an hour in `pm` over that factor,
+    /// the ones they run in `pmf`. False, `pm` untouched, when no two lines are one service.
     fn merge_even(&mut self, wait_f: f32, planned: bool) -> bool {
         let (g, s) = (self.g, self.s);
         let k = self.pl.len();
@@ -2322,6 +2351,9 @@ impl Search<'_> {
             return false;
         }
         self.pm.clear();
+        self.pmf.clear();
+        self.pin.clear();
+        self.pin.extend(self.pl.iter().map(|x| x.1));
         // each line's first line with its key, then its entry in `pm`
         self.pmap.clear();
         for i in 0..k {
@@ -2339,21 +2371,63 @@ impl Search<'_> {
             ord.extend((i..k).filter(|&j| self.pmap[j] as usize == i).map(|j| j as u32));
             if ord.len() == 1 {
                 self.pm.push(self.pl[i]);
+                self.pmf.push(self.pl[i].1);
                 self.pmap[i] = at;
                 continue;
             }
             ord.sort_unstable_by(|&a, &b| self.pl[a as usize].0.total_cmp(&self.pl[b as usize].0).then(a.cmp(&b)));
-            // (sums of cost x trains an hour, then the mean)
-            let (mut df, mut sf) = (0f64, 0f64);
+            let spread = |f: f64| wait_spread(f as f32, wait_f, planned) as f64;
+            // the service so far as one line: cost x trains an hour, trains an hour; and its riders'
+            // weights summed; the joined lines' count and largest gap factor (T-4514)
+            let (mut df, mut sf, mut tot, mut joined, mut gf) = (0f64, 0f64, 0f64, 0u32, 1f32);
             for &j in ord.iter() {
-                let (d, f) = (self.pl[j as usize].0 as f64, self.pl[j as usize].1 as f64);
-                let joins = sf == 0.0 || d < df / sf + wait_spread(sf as f32, wait_f, planned) as f64 / 2.0;
-                if joins {
-                    (df, sf) = (df + d * f, sf + f);
+                let j = j as usize;
+                let (d, f) = (self.pl[j].0 as f64, self.pl[j].1 as f64);
+                // trains an hour taken, and the service's before
+                let (mut take, s0) = (f, sf);
+                if sf > 0.0 {
+                    let (hs, ff) = (spread(sf), sf + f);
+                    let hh = spread(ff);
+                    let (ds, u) = (df / sf, (hs - hh) / 2.0);
+                    // the gaps' middle: where taking its trains as they come costs what the service
+                    // so far does (half the service's headway, unless a planned wait is capped)
+                    let mid = u * ff / f;
+                    let (lo, hi, x) = (mid - u, mid + u, d - ds);
+                    if x <= lo {
+                        (df, sf) = (df + d * f, ff);
+                    } else if x >= hi {
+                        take = 0.0;
+                    } else {
+                        take = f * (hi - x) / (hi - lo);
+                        // riders pay x, or the gap when it is shorter: E[min(x, gap)]
+                        let cost = ds + hh / 2.0 + f / ff * (x - (x - lo) * (x - lo) / (2.0 * (hi - lo)));
+                        sf += take;
+                        df = (cost - spread(sf) / 2.0) * sf;
+                    }
+                } else {
+                    (df, sf) = (d * f, f);
                 }
-                self.pmap[j as usize] = if joins { at } else { NONE };
+                if take > 0.0 {
+                    joined += 1;
+                    if let Some(&x) = g.rn_gap.get(self.pk[j] as usize) {
+                        gf = gf.max(x);
+                    }
+                }
+                // its share of the riders, take / (service's trains an hour + its own), as a weight
+                // beside the others' (trains an hour while no line has faded)
+                let w = if take == f && tot == s0 { f } else { take * tot / (s0 + f - take) };
+                self.pmap[j] = if take > 0.0 { at } else { NONE };
+                self.pin[j] = w as f32;
+                tot += w;
             }
-            self.pm.push(((df / sf) as f32, sf as f32));
+            if tot != sf {
+                for &j in ord.iter() {
+                    self.pin[j as usize] = (self.pin[j as usize] as f64 * sf / tot) as f32;
+                }
+            }
+            let gf = if joined > 1 { gf as f64 } else { 1.0 };
+            self.pm.push(((df / sf) as f32, (sf / gf) as f32));
+            self.pmf.push(sf as f32);
         }
         self.pord = ord;
         self.shm.clear();
@@ -3520,37 +3594,39 @@ pub fn egress_stations(sz: &Subzones, n_st: usize) -> Vec<bool> {
     want
 }
 
-/// What a skims table depends on: the graph's edges and the boarding cost's parameters.
+/// What a skims table depends on: the graph's edges and the boarding cost's parameters (the graph's
+/// own arrays, `Shared`, so a kept table holds no copy of them).
 pub(super) struct SkimKey {
     pub(super) n_st: usize,
     pub(super) n: usize,
-    pub(super) adj_off: Vec<u32>,
-    pub(super) adj_to: Vec<u32>,
-    pub(super) adj_cost: Vec<f32>,
-    pub(super) rn_tph: Vec<f32>,
-    pub(super) rn_left: Vec<f32>,
-    pub(super) rn_dx: Vec<f32>,
-    pub(super) rn_dy: Vec<f32>,
+    pub(super) adj_off: Shared<u32>,
+    pub(super) adj_to: Shared<u32>,
+    pub(super) adj_cost: Shared<f32>,
+    pub(super) rn_tph: Shared<f32>,
+    pub(super) rn_left: Shared<f32>,
+    pub(super) rn_dx: Shared<f32>,
+    pub(super) rn_dy: Shared<f32>,
     pub(super) transfer_min: f32,
     /// T-3784: the transfer fare alone, which zone runs take off the route costs
     pub(super) xfer_fare: f32,
-    pub(super) st_wait: Vec<f32>,
+    pub(super) st_wait: Shared<f32>,
     pub(super) st_bld: Vec<bool>,
     pub(super) fare_curve: FareCurve,
-    pub(super) rn_km: Vec<f32>,
-    pub(super) rn_kmw: Vec<f32>,
-    pub(super) rn_base_mul: Vec<f32>,
+    pub(super) rn_km: Shared<f32>,
+    pub(super) rn_kmw: Shared<f32>,
+    pub(super) rn_base_mul: Shared<f32>,
     pub(super) base_min: f32,
-    pub(super) st_walk_to: Vec<u32>,
-    pub(super) st_walk_min: Vec<f32>,
-    pub(super) rn_in: Vec<f32>,
-    pub(super) rn_out: Vec<f32>,
-    pub(super) rn_even: Vec<u32>,
+    pub(super) st_walk_to: Shared<u32>,
+    pub(super) st_walk_min: Shared<f32>,
+    pub(super) rn_in: Shared<f32>,
+    pub(super) rn_out: Shared<f32>,
+    pub(super) rn_even: Shared<u32>,
+    pub(super) rn_gap: Shared<f32>,
 }
 
 impl SkimKey {
     pub(super) fn of(g: &Graph, p: &Params) -> SkimKey {
-        SkimKey { n_st: g.n_st, n: g.n, adj_off: g.adj_off.clone(), adj_to: g.adj_to.clone(), adj_cost: g.adj_cost.clone(), rn_tph: g.rn_tph.clone(), rn_left: g.rn_left.clone(), rn_dx: g.rn_dx.clone(), rn_dy: g.rn_dy.clone(), transfer_min: p.change_min(), xfer_fare: g.xfer_fare, st_wait: g.st_wait.clone(), st_bld: g.st_bld.clone(), fare_curve: g.fare_curve.clone(), rn_km: g.rn_km.clone(), rn_kmw: g.rn_kmw.clone(), rn_base_mul: g.rn_base_mul.clone(), base_min: g.base_min, st_walk_to: g.st_walk_to.clone(), st_walk_min: g.st_walk_min.clone(), rn_in: g.rn_in.clone(), rn_out: g.rn_out.clone(), rn_even: g.rn_even.clone() }
+        SkimKey { n_st: g.n_st, n: g.n, adj_off: g.adj_off.clone(), adj_to: g.adj_to.clone(), adj_cost: g.adj_cost.clone(), rn_tph: g.rn_tph.clone(), rn_left: g.rn_left.clone(), rn_dx: g.rn_dx.clone(), rn_dy: g.rn_dy.clone(), transfer_min: p.change_min(), xfer_fare: g.xfer_fare, st_wait: g.st_wait.clone(), st_bld: g.st_bld.clone(), fare_curve: g.fare_curve.clone(), rn_km: g.rn_km.clone(), rn_kmw: g.rn_kmw.clone(), rn_base_mul: g.rn_base_mul.clone(), base_min: g.base_min, st_walk_to: g.st_walk_to.clone(), st_walk_min: g.st_walk_min.clone(), rn_in: g.rn_in.clone(), rn_out: g.rn_out.clone(), rn_even: g.rn_even.clone(), rn_gap: g.rn_gap.clone() }
     }
     pub(super) fn same(&self, g: &Graph, p: &Params) -> bool {
         self.n_st == g.n_st
@@ -3576,6 +3652,7 @@ impl SkimKey {
             && self.rn_in == g.rn_in
             && self.rn_out == g.rn_out
             && self.rn_even == g.rn_even
+            && self.rn_gap == g.rn_gap
     }
 }
 

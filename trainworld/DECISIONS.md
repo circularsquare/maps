@@ -1,8 +1,18 @@
 # Decisions
 
-Choices someone might revisit, by area, newest first in each: a rule, a number Anita picked, a trade-off, the lie an
-approximation tells, something tried and ruled out. Not records that a rule was followed, how a feature works (the docs
-hold that) or bookkeeping. An entry is the date, one or two sentences under 50 words (the choice and what it replaced),
+Why the game and the project are the way they are, by area, newest first in each.
+
+**What gets an entry**: a choice that both lasts (it holds until someone chooses otherwise, not until a task finishes or
+a merge lands) and could be undone in good faith (a later agent reading the code and the spec could reasonably do the
+opposite, or ask Anita again). A rule, a number she picked, a trade-off, the lie an approximation tells, something tried
+and ruled out. Not: temporary holds and priorities (a task's {after:} tag, the handoff), how a feature works, a rule
+followed, bookkeeping.
+
+**Where each part goes**: the rule itself in the spec or docs (CLAUDE.md for how agents work); its reason, and what was
+ruled out, only here; the working-out (measurements, options compared) in notes/, linked from the entry. A reason found
+elsewhere (a task's Context, notes, a code comment, the handoff) moves here when you come across it, leaving a pointer.
+
+An entry is the date, one or two sentences under 50 words (the choice and what it replaced),
 the task id, and a notes link when the notes hold the reasoning. A new choice goes at the top of its area; a later
 choice on the same thing replaces the old entry. Cut from 2,426 entries on 2026-11-23 (T-4120, notes/T-4120.md); the
 entries before the cut are in git history and in
@@ -10,6 +20,13 @@ artifacts/trainworld/T-4120/.
 
 ## Track
 
+- 2026-11-28 (Anita, T-4663): A raised or lowered stretch that runs to a dead end does not ramp back down at that end ("no track should not ramp back down").
+- 2026-11-28 (Anita, T-3967): Lines side by side keep drawing as ribbons as today: bundle mates take theirs from the bundle and the side-by-side search (besideSamples) stays for the rest, since on real NYC 70% of side-by-side length is outside any bundle. Replaces T-3444's plan to delete it. notes/T-3967.md
+- 2026-11-28 (T-4037 g4): On tw/track, lines sharing a piece with a line that ends at a mid-piece station still leave its room in their ribbon past the station, until T-3967. notes/T-4037.md
+- 2026-11-28 (T-4518): A pick between stations is cut out of its piece. An end station goes with it when picked, for a level change or doubling (cut past its platform); made single or retyped it keeps its track (cut 20 m short). notes/T-4518.md (on tw/track)
+- 2026-11-28 (T-4520): A way set on built track is free (trains still bought). Lie: the per-track price values a same-way pair above a double, so a flip raises the built value with no charge; charging it made flip and undo a cash drain, since nothing refunds. notes/T-4520.md (on tw/track)
+- 2026-11-28 (T-4542): Double up's price on the selection bar comes from no trial edit: each run's pair on the side the edit tries first, priced as the edit prices it. Lie: a run the edit's checks refuse is still priced, and the pair's flat crossings are its run's. notes/T-4542.md
+- 2026-11-28 (T-1447): Track copied into another game loses an imported real network's grade separation (`sep`) and crosses by the usual rule. Lie: a real network copied out of a sandbox gets flat crossings where its levels did not keep its lines apart. notes/T-1447.md
 - 2026-11-27 (Anita, T-3444): The track rework comes before new modes (monorail, cable cars), "since track rework is kinda more promised".
 
 - 2026-11-27 (Anita, T-4335): Monorail track bends to 30 m ("monorails can get like 30m"); train track bends to 25 m. Lie: real monorails need 40-100 m on main lines, 35-40 m on small ones. notes/T-4334.md
@@ -26,7 +43,7 @@ artifacts/trainworld/T-4120/.
 - 2026-11-12 (Anita, T-3352): Single track is allowed for every type: single high-speed and single tram cost 0.6x their double (single high-speed 0.9x double rail), so high-speed flyover legs keep 320 km/h rather than 160.
 - 2026-11-12 (Anita, T-3337): Above 160 km/h needs high-speed track (1.5x double) and high-speed trains, chosen per line. Top speed stays 320 km/h, picked over 300 (Anita: "keep to 320. dont wanna change this"); a 350 build from a player's ask was removed. notes/T-817.md
 - 2026-11-12 (Anita, T-3367): One running side per game for all vehicles, from the start country's railways, else the player's home country, replacing right-hand running everywhere (T-319). No new-game question; switching later warns and lists what to fix; old saves stay right-hand.
-- 2026-11-11 (Anita, T-3201, T-3112): Two-way single track holds each train for its run time plus 240 s (was 60), for at least 10-minute headways ("in the real world there aren't really single track metros"). A lone train on its own stretch skips the margin.
+- 2026-11-28 (Anita, T-4662; was 240 s from 11-11, T-3112, T-3201): Two-way single track holds each train for its run time plus 120 s. Players on Discord found 240 s too long; she asked for about half. A lone train on its own stretch skips the margin.
 - 2026-11-10 (Anita, T-3082): Rail curves go down to 25 m radius (Anita, was 50) so the Chicago Loop's 27 m corners build; agents kept high speed at 50 m and set tram 18 m; snapped real lines keep 100 m.
 - 2026-11-27 (Anita, T-4438): Street-snapped tram track built elevated or underground pays full cost, so it takes the 75 km/h tram cap; only at-grade street track keeps 60 km/h.
 - 2026-11-10 (, T-3004): Street tram track costs 0.1x rail (60 km/h cap at grade), off-street tram 0.5x. Both pay a quarter of the hills surcharge, an agent's call replacing Anita's half for street tram (T-2928); water is half on streets, whole off them.
@@ -42,13 +59,14 @@ artifacts/trainworld/T-4120/.
 
 ## Stations
 
+- 2026-11-28 (T-4628): On tw/track free stations are anchors too, and a one-track anchor is re-laid only when its track no longer runs its trains' way; platforms set on chosen tracks are kept. notes/T-4628.md
 - 2026-11-24 (T-4048): Remove on a passage, in the station panel or on its map button, also splits the complex there where the distance rule joins the two stations, so one Remove means they no longer connect at that join. notes/T-4048.md
 - 2026-11-24 (Anita, T-4247): Tram stops can have parking, listed with their improvements like a station's ("lets just allow parking at tram stops and include it in the list"). The line view's "Add parking at all stations" already added it with no way to remove it.
 - 2026-11-24 (Anita's ask, T-4048): Removing a connection the distance rule draws splits the complex at that join: every pair the rule links across it is kept apart (saved, free, one Ctrl+Z step), and demand neither merges nor walks those pairs. Passages and buildings still join. notes/T-4048.md
 - 2026-11-23 (Anita, T-4105): Train station stays the Station tool's default; Auto is one click away. Auto takes track, then a road or bus route within 12 px, a ferry route, water or shore, else a train station, so open ground near a street gives BRT.
 - 2026-11-21 (Anita, T-3999): A train or tram station can go on open ground again (reversing T-1820, at players' asking): first click one platform end, second its direction. The Station tool picks its kind, so open ground by a road never places BRT. notes/T-3999.md
 - 2026-11-19 (Anita, T-3814): Each station is bound to its complex's name or keeps its own; renaming a bound one renames the complex, reversing T-3288's rename of that station alone. New players default to independent naming. notes/T-3759.md
-- 2026-11-18 (Anita, T-3711): A station on one-way track is a one-way stop served once a round trip, placed in the stop list by the track, never paired across legs (T-3605 dropped T-3565's 50 m pairing). Shift-clicked ones take the way with fewer turn-backs. notes/T-3565.md
+- 2026-11-18 (Anita, T-3711): A one-way track's station is a one-way stop served once a round trip, placed in the stop list by the track; shift-clicked ones take the way with fewer turn-backs. Pairing two as one stop is not ruled out, just not a priority (11-27, PR 41 held). notes/T-3565.md
 - 2026-11-17 (Anita, T-3540, T-3332): A station with a platform on one track pays 0.6x station upkeep ("60% of a double platform station"): one-way stations and single-track stops without a passing loop. One track to both pays the difference; both to one is free.
 - 2026-11-10 (Anita, T-3107): Dead ends and through stations turn alike ("terminal = 30tph"): a turn holds one platform for max(turnaround + 60 s, 200 s), pooled over platforms with a terminal, one per pair without. Replaces the dead-end advantage and reversal limiter.
 - 2026-11-04 (Anita, T-2276): A change inside a station building discounts only its fixed change minutes, not its walk: discounting the walk too put the S shuttle up 83% via Times Sq (Anita: "yes only change minutes counting less sounds fine").
@@ -58,8 +76,10 @@ artifacts/trainworld/T-4120/.
 - 2026-10-16 (Anita, T-534): A neighbourhood can name a station if within 3.5 km of its nearest fellow (Anita, was 3 km), so Harlem, Williamsburg and Midtown qualify; Manhattan (12 km) does not.
 
 ## Lines and scheduling
+- 2026-11-28 (T-4557): A moved train is stored in the row of the kind of day it runs on, so a weekend move shows on the weekend table only; a weekend train moves alone, since timed partners are worked out for weekdays only. notes/T-4612.md
+- 2026-11-28 (T-4556): A picked train's arrows sit in a 30 px band that opens over the timetable's hour marks while a train is picked (the table steps down). A step past a limit goes to the limit; the knock and its reason come on the next click. notes/T-4556.md
 - 2026-11-27 (Anita, T-4336): Cable car cabins hold 10 riders, as Mi Teleferico's, every 12 s at the most: 3,000 an hour each way. Counted at crush, so the rated load is 6.7 (every vehicle's crush is 1.5 times its rated load). notes/T-4334.md
-- 2026-11-27 (T-3742): A nudge asks for no trip calculation. Waits are by headway; a stop's first and last trains move by up to the offset (half a headway at most) and reach demand at the line's next edit (the lie). notes/T-3742.md
+- 2026-11-27 (Anita, T-4514): A nudge calculates trips only where it moves a shared stretch's wait past 5 s since demand's network. Other waits are by headway; a stop's first and last trains move by up to the offset, reaching demand at the line's next edit (the lie). notes/T-4514.md
 - 2026-11-27 (T-4374): Deleting a station a line stops at takes the stop out as a stop edit does (a loop closes again on its new first stop). Where the line cannot run without it, the delete is refused as the station in use. notes/T-4374.md
 - 2026-11-27 (Anita, T-4220): An edit made during a whole re-solve shows its touched cities' quick result from a second worker, solved against the figures on screen, until the whole result replaces it. Asia's lines within 0.1% (worst -0.06%); off on phones and short memory. notes/T-4220.md
 - 2026-11-24 (Anita, T-4239): The train-count settle need not be exact. A line circling across a jump in its round trip (passing-track waits, following loss) is held: counts where its fleet falls short (lie: up to 3% more trains an hour than it runs), headways under one train spare. notes/T-4239.md
@@ -91,12 +111,22 @@ artifacts/trainworld/T-4120/.
 
 ## Demand
 
+- 2026-11-28 (Anita, T-4658): A visitor's airport trip shows the terminal under Homes and the hotel or job cell under Destinations ("lets flip it"); trips don't move. Lie: legs crossing a zone line split a flat half each way. notes/T-4658.md
+- 2026-11-28 (T-4657): Tier 0 airport staff are a published count, else 800 jobs per million passengers (published 500-1,300), put within 3 km of the airport and taken from the rest of the pack; real job counts are left alone. Lie: jobs land on the airfield too. notes/T-4657.md
+- 2026-11-28 (T-4617): A sandbox border multiplier scales only the trips across that border: normalisers and commutes are not balanced again, so more trips abroad take none from home, and pairs never solved (under 1 a day, a closed border's commutes) stay missing. notes/T-4617.md
+- 2026-11-28 (Anita, T-4634): Borders closed to commutes (borders.json zeros) carry no long trips either, closed in the game, not the rows. Lie: those trips vanish while the normalisers still count them; trips with places that have no zone stay the rule's under a closed border or sandbox table. notes/T-4632.md
+- 2026-11-28 (Anita, T-4617): The countries panel shows each border's long-trip factor; a sandbox border multiplier moves long trips, commutes and everyday trips by one ratio. Today's commute and everyday factors stay (two matched to counts); one factor for all kinds was ruled out. notes/T-4617-design.md
+- 2026-11-28 (T-4610): A zone's everyday trips with each partner zone are split from the place's everyday total by the partners' weekday shares, so a pair's bubble can be 0.1% off its hover (943,376 against 944,131). Lie: each place's mix of periods and purposes is taken as the market's. notes/T-4610.md
+- 2026-11-28 (T-4567): A market access list also keeps the best station of a line longer than any already listed (still at most 10), so an inter-city station stays listed once the metro reaches it. Lie: line length stands for how far a line goes. notes/T-4567.md
+- 2026-11-27 (Anita, T-4569): after a train change, long trips and cross-zone commutes may keep old figures until the 2-minute refresh; correct after it is fine. notes/T-4564.md
+- 2026-11-27 (Anita, T-4250): On one track and stops a dearer line keeps its trains-an-hour share while dearer by under half the combined headway and none from the cheaper line's headway minus that, fading straight between (was a cliff); the uncrowded round's weight stays. Lie: real gaps step. notes/T-4250.md
 - 2026-11-27 (Anita, T-4514): A trip served by several lines on a shared stretch waits by the real gaps in their combined departures, not as if perfectly even, so evening interlined lines earns riders. Single-train moves wait at P3 until players ask again. notes/T-4511.md
+- 2026-11-27 (T-4514): Real-gap waits come per period from each line's weekday departure nearest mid-period and its headway; a service takes its lines' largest factor. Lie: riders arrive at random (long headways are timed), and a bunched half hour inside an even rest counts as its period's share. notes/T-4514.md
 - 2026-11-24 (Anita, T-921): Commute zone pairs under 1 person a day are dealt in chunks of about 1 (`COMMUTE_CHUNK_DAY`, the one number to tune), was 0.1 trips a period. The lie: a station under 1,000 a day can move up to about 3.5%, as much as redrawing. notes/T-921.md
 - 2026-11-24 (Anita, T-4158): A bus line's consecutive stops within 500 m on the same lines are one demand station ("ok, lets do 500m"), was 300 m. About 18-29% faster solves on bus-heavy saves; rides inside a group are lost, about 1% of Auto lines' riders. notes/T-4158.md
 - 2026-11-23 (Anita, T-4093): Crowding stays at 3 rounds; 2 rounds (24% faster) is refused for its line swings (NJT NEC +19%), "final unless the swing numbers get a lot lower". Don't ask again. Rounds stop early once loads move under 3%, was 1%. notes/T-4057.md
 - 2026-11-23 (Anita, T-4054): Riders turn up at random: 75% take the line that gets them there first, a quarter the first train still arriving by the best line's latest, replacing the split by trains an hour. Change nodes take no late lines. notes/T-4041.md
-- 2026-11-23 (Anita, T-4064): Lines leaving one platform for one platform at the next stop are one evenly spaced service for riders to that stop (her 4 and 5 trains). At a change riders take no line heading back or right behind theirs. notes/T-4050.md
+- 2026-11-23 (Anita, T-4064): Lines leaving one platform for one platform at the next stop are one service for riders to that stop (her 4 and 5 trains). At a change riders take no line heading back or right behind theirs. notes/T-4050.md
 - 2026-11-21 (Anita, T-4008): Express against local gets no soft rule of its own, and income groups were dropped for it (T-4008). Industrial land jobs count a quarter (T-3376).
 - 2026-11-21 (Anita, T-2624): A recalculating line reads "calculating..." until the edit's whole final ("dont wanna hide if theres stuff we could show"). Its local result shows period by period as solved; the lie, for up to half a minute: unsolved periods take a solved period's change. notes/T-2624.md
 - 2026-11-24 (Anita, T-2188, T-4204): A city edit ends at its local re-solve; intercity edits (fares, a switched line, a stop on a 20+ minute run, a run moved 3+ minutes) re-solve whole, as does a quiet refresh 2 minutes after the last edit. Lie: drift meanwhile, 0.003% of trips. notes/T-2188.md
@@ -146,6 +176,8 @@ artifacts/trainworld/T-4120/.
 - 2026-10-09 (Anita, T-054): Commute demand leaves out people who work at home: the home end is LODES jobs by home block times (1 - tract work-from-home share), the work end each sector's jobs times its industry's share, so Midtown loses more than the Bronx. notes/T-054.md
 
 ## Fares and money
+- 2026-11-28 (T-4284): A line's part of the base fares is held while it moves by under a millionth of itself, so an edit redoes only the lines it touched. The lie: a line's fares, points or region split can be off by under 0.0001%. notes/T-4284.md
+- 2026-11-28 (T-4615): A new line earns the fares its shown riders pay at each stage of calculating trips, not nothing until its riders land; only a line already running keeps its last settled fares meanwhile (T-2773). Lie: early figures can read low or high until the final. notes/T-4615.md
 - 2026-11-25 (Anita, T-4272): Placing a station, removing one or deleting track is never refused for money: it builds nothing (re-pricing the pieces a split or join leaves is no purchase), and the trains its services need are bought right after its confirm, the cash going below zero if short. notes/T-4272.md
 - 2026-11-25 (Anita, T-4253): A line's fare multiple may go up to 10x, refused when the base fare times it is over US$1,000.
 - 2026-11-23 (Anita): A new game starts with $10B (older entries said $6B; the code's $10B is right).
@@ -193,6 +225,10 @@ artifacts/trainworld/T-4120/.
 - 2026-11-04 (Anita, T-2450): Ferries run 32 km/h in open water (was 25), on Anita's "a little faster lol": harbour ferries a little faster than real slow ones, well under real fast ferries. Old saves' routes move to the new curve.
 
 ## Map and UI
+- 2026-11-28 (T-3967, on tw/track): Tracks side by side stay found by geometry (`besideSamples`); bundles add nothing yet. On real NYC 70% of side-by-side track is outside any bundle, and only 8 of 710 pair rules are all bundle mates. Revisit when real saves are built as bundles. notes/T-3967.md
+- 2026-11-28 (Anita, T-4607): A city or realm counts as built once it has any built stop of any mode (station, bus stop, tram, ferry), not only a station. One rule, `builtCitiesOf` in game/worldTotals.ts; its station count stays stations only. notes/T-4607.md
+- 2026-11-27 (T-4502): The city view's trips to other places wait ("Calculating trips") only while the figures shown have no market at all. A zone whose own market pack is still opening shows them at once: any composed market holds every place's trips. notes/T-4502.md
+- 2026-11-28 (Anita, T-4049): A city counts as served once its zone has 1,000 transit trips a day on any kind of line, buses included, so Cities served is known only once demand is final. notes/T-4049.md
 - 2026-11-27 (Anita, T-4334): The Build tab's mode gear lists Tram beside Bus, Ferry, Monorail and Cable car; trains and high speed always show. An unticked mode leaves the build menus unless the game has some of it, blueprints included. notes/T-4334.md
 - 2026-11-27 (Anita, T-4440): The first load's card gets its x and drag only once only trips are left to calculate; before that the map isn't usable. notes/T-4346.md
 - 2026-11-27 (Anita, T-4400): Hidden modes and hidden levels are removed from the map entirely. An even fade was ruled out: an opaque colour mixed toward the land paints over shown track crossing it and reads as a causeway over water. A ramp still fades out toward a hidden level.
@@ -269,6 +305,12 @@ artifacts/trainworld/T-4120/.
 - 2026-10-10 (Anita, T-087): A train's fill is a gauge: half full when seats are taken, full at crush, red rim over, showing the busiest hour by default. Fill in proportion to crush and colouring trains by load were rejected.
 
 ## Saves and performance
+- 2026-11-28 (T-4614): During an edit's whole solve, a zone no shown solve covers takes the zone in view's cluster's free-flow preview, then each period as solved; a line shown with an estimate takes the preview's. Lie: uncrowded figures meanwhile (Yichang 4,302 against 4,038); never final, so stars wait. notes/T-4614.md
+- 2026-11-28 (T-4501): A zone in view or beside it that a station reaches before a solve covering it shows takes its bubbles from a bare copy again. Lie: until that solve lands, no rail, and trips with other places as last answered (none if never). notes/T-4501.md
+- 2026-11-28 (Anita, T-4586): A kept result stands in when only the market differs (a country run's market packs and drives, or which markets are open); changed city packs still mean a full load (cells may be renumbered). Lie: minutes of old trips to other places; new places show none.
+- 2026-11-28 (T-3659): Of caelum418's PR 23 we took stations-only fare columns and each far station's weight log taken once a zone in the pass. Stored f64 logs would double the access lists in WASM (98 MB on all China); its deferred walking times clash with T-4179's dropped waits. notes/T-3659.md
+- 2026-11-28 (T-3160): The commutes' station pairs, read only by the station and place views, are kept as 16-bit half floats under one power-of-two scale: Tokyo's real-network start solves in 20 MB less (40 to 20). Lie: each pair within 1 part in 2,048; rail figures untouched. notes/T-3160.md
+- 2026-11-28 (T-1447): A copied selection waits in this browser and is pasted at the target game's next load, in the tab that saves it; the copying page never writes the target's slot, since only a loaded game has its network, water masks and undo. notes/T-1447.md
 - 2026-11-27 (T-4449): Retime plans a run's holds once and lays held hops from their start, offset by when the train takes them. Lie: last-bit differences in timetables (Asia: 12 of 5,253 rows move up to 0.024 s); NYC to the bit. notes/T-4449.md
 - 2026-11-27 (Anita, T-4267): Edit-speed work stops at 50 ms an action ("pause any edit speed work for actions that already take under 50ms"): a stage whose only target is an action already under 50 ms on her Asia save, as felt in the page, waits at P4. notes/T-4267.md
 - 2026-11-27 (T-4501): During a game load the focus pool moves from the zone in view, once it has shown it a round, to a city selected in the city view that has no figures yet. Lie: the zone in view's later rounds come from the main pool, later. notes/T-4501.md
@@ -299,7 +341,6 @@ artifacts/trainworld/T-4120/.
 - 2026-11-24 (, T-4199): Fare weights and income groups are fareBits.json's (Chrome's last bits) in every browser, so one corridor file serves all; New York's book is the file's plus its two-lands rows. Lie: other engines' last bits; no trip moved on New York or Montana. notes/T-4199.md
 - 2026-11-24 (T-4204): An idle demand worker over its need restarts only when the pool's memory passes 95% of the budget, since its restart recalculates the whole game (6 minutes on Asia); up to a few hundred MB a worker stay held meanwhile.
 - 2026-11-24 (Anita, T-4202): After an update, a save opens with the last version's kept trip figures while the new ones calculate; the lie is a few minutes of old figures, for opening at about map time.
-- 2026-11-24 (T-4202): A stand-in needs the same packs as the new build; a pack rebuilt in the update means a full load, since its cells or the market's places could be renumbered under the kept figures.
 - 2026-11-24 (Anita, T-4157): Coarse demand stays off by default on desktop for now, though it takes about 23% off a Tokyo load with trips moving about 0.006%; on by default on phones.
 - 2026-11-23 (Anita, T-4126): 8800 serves master only; the track branch is behind ?track with its own saves storage and no account, so a newer-format save never reaches master or her account.
 
@@ -367,6 +408,14 @@ artifacts/trainworld/T-4120/.
 
 ## Tooling and process
 
+- 2026-11-28 (T-4655): The rebuild queue starts only its top ready job, with that job's cores free plus 4 more by day (2 at night; Anita: rebuilds may run slowly by day). A running job is never stopped. notes/T-4655.md
+- 2026-11-28 (Anita): Review findings are fixed when found; the old rule parked all but save, crash and money ones until release, meant to spare fixes later work would undo, but "to keep it simple we can just do them when we find them". docs/orchestrator.md
+- 2026-11-28 (Anita): Code health review every two weeks, not weekly (the first run cost about 936k tokens; Gemini said monthly). notes/code-health-2026-11-28.md
+- 2026-11-28 (Anita): A big file is split first when agents compact on it, not by commit count ("we do get a lot done in a month"). Unit tests only where they save more time than they take.
+- 2026-11-28 (Anita): Reviews use Gemini whenever its quota allows ("we should be, whenever its available. for reviews"): saves reviews, big designs before they are built, release prep; a fresh Sonnet reviewer only when Gemini is out.
+- 2026-11-28 (Anita, T-4600): Agent tasks are sized by tokens, 200-500k per agent context, from measured data (notes/agent-tokens.jsonl); an agent gets a note at 400k. Estimates to her stay real minutes of one agent. Why: hours mixed agent and real time, and agents ran to 500-600k.
+- 2026-11-28 (Anita): Timing runs (perf_bench, edit_bench) go to AWS by default, "since our AWS request got rejected because we didnt use it enough"; usage kept in notes/aws-usage.md and told to her. While AWS allows only 1 vCPU, see notes/aws-usage.md.
+- 2026-11-28 (Anita, T-4596): Orchestrators get reminders, not blocks, when they read code ("i dont want to make future orchestrators feel jailed"); the code edit refusal (T-4428) stays.
 - 2026-11-27 (Anita): Development is the default: changes land on their own tests, only save, slot and cash diffs get a review, and only save, lost-edit, crash or wrong-money findings are fixed. One Gemini review at release prep covers the rest.
 - 2026-11-25 (Anita, T-4269): The game stays at anita.garden. Google shows one icon per host, so its search result keeps the website's leaf icon; a separate address for the game would leave players' browser saves behind ("it is what it is").
 - 2026-11-25 (Anita, T-4252): Gemini code agents run commands unattended inside their own worktree (tools/gemini_agent.py), limited by agy's allow and deny rules; with no OS sandbox here, an allowed check runs whatever the tree holds. Their first three runs are asked about permissions.

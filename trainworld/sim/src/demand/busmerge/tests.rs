@@ -104,3 +104,23 @@ fn back_to_the_start_is_no_circle() {
     assert_eq!(l.times[m - 1], 0.0, "{:?}", &l.times[..m]);
     assert_eq!(l.times[PERIODS * m], 0.0, "{:?}", &l.times[PERIODS * m..PERIODS * m + m]);
 }
+
+/// T-4083: a stop in a complex with another (the player connected it) is never folded into a group, so its walks are
+/// between its own place and the other's, whatever the distance; the others fold as before.
+#[test]
+fn a_connected_stop_is_never_merged() {
+    let (xy, off, stops, times) = line(6, 200.0);
+    let map: Vec<u32> = (0..6).collect();
+    let (px, py): (Vec<f32>, Vec<f32>) = (xy.iter().step_by(2).copied().collect(), xy.iter().skip(1).step_by(2).copied().collect());
+    let mut ok = vec![true; 6];
+    unmerge_connected(&mut ok, &map, &[0, 1, 2, 3, 4, 5]);
+    assert_eq!(ok, vec![true; 6], "complexes of one stop each change nothing");
+    unmerge_connected(&mut ok, &map, &[0, 1, 2, 3, 4, 2]);
+    assert_eq!(ok, vec![true, true, false, true, true, false]);
+    let l = layout(&Real { st_xy: &xy, off: &off, stops: &stops, times: &times, st_map: &map, px: &px, py: &py, place_ok: &ok }, 300.0);
+    let f = l.fold.as_ref().expect("the others merge");
+    assert_eq!(l.stops.len(), 4, "{:?}", l.stops);
+    assert!(f.walks.as_ref().map_or(true, |w| !w.merged(l.st_map[2] as usize) && !w.merged(l.st_map[5] as usize)), "the connected stops are no group");
+    assert_ne!(l.st_map[2], l.st_map[3]);
+    assert_ne!(l.st_map[4], l.st_map[5]);
+}

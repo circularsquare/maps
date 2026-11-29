@@ -2,22 +2,33 @@
   venv\Scripts\python.exe trainworld/tools/tasks.py start <ids...> --agent <name> [--model m] [--tree t] [--what "..."]
   venv\Scripts\python.exe trainworld/tools/tasks.py done <id> --outcome "..." [--notes notes/T-x.md]
   venv\Scripts\python.exe trainworld/tools/tasks.py close <id> --reason "..." [--notes notes/T-x.md]
+  venv\Scripts\python.exe trainworld/tools/tasks.py left <id> --context "..." [--title "..."] [--goal "..."] [--dry-run]
   venv\Scripts\python.exe trainworld/tools/tasks.py check
+left: a landing left the task open. Rewrites the main tree's TASKS.md from anywhere (an agent's tree too): the Context, and the
+title and Goal when given, to what is left; priority, tags, taking mark and the other fields stay. Refuses over the word limits
+(title 10, Need 30, Context 60, Goal 30) or a task not open, changing nothing. agent-tree.mjs finish --left calls it.
 upnext add <ids> [--at N] / remove <ids> / list: the board's "Up next" queue (board-live.json "upnext"); start, done and close drop
-their ids from it.
+their ids from it. add refuses a task with {waits:Anita}, or with {after:...} unless every task id it names is archived.
 set --orchestrator "<id> (<name>)" / --build 8800=<hash>: the board header (the takeover and snap8800.py call it).
-start: adds "(taking, <date>, agent <name>)" to each head line and the agent to notes/board-live.json.
+launch <name> [--task T-1,T-2] [--tree t] [--model m] [--what "..."]: the orchestrator's one call when it starts an agent:
+puts it on the board and, with --task, marks those tasks as start does. Several names with no --task put task-less agents
+on the board. The agent runs start only for another task it picks up.
+release <name or tree> ...: takes the agent off the board and clears its taking marks. agent-tree.mjs finish/land and the
+reports hook call it when a tree lands or the final report arrives, whichever is first.
+start: refuses a task whose title is over 10 words; else adds "(taking, <date>, agent <name>)" to each head line and the agent to notes/board-live.json.
 done / close: moves the task block to the top of ARCHIVE.md, sets the line's done: in LINES.md when it was the
 line's last open task, drops the agent from board-live.json when it has no other taken task, and marks the task's
 agent reports read (tools/reports.py).
 check: badly formed task lines, tags naming a line not in LINES.md, taking marks with no agent on the board, duplicate
-ids, board agents whose task is not marked, a long handoff.md, a DECISIONS.md entry over 50 words. Exit 1 when it finds
+ids, an open task a commit did a part of ("T-1 part ...", "T-1 stage 2 ...") over a day ago whose lines in TASKS.md have not changed since, board agents whose task is not marked, board agents with no tree edit and no transcript write for 45 minutes, a long handoff.md, a DECISIONS.md entry over 50 words. Exit 1 when it finds
 anything.
 --root <dir> runs on another copy of trainworld/ (for testing)."""
 import argparse
+import glob
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 from datetime import date, datetime, timezone
@@ -32,7 +43,20 @@ TAKING = re.compile(r" \(taking, [^,)]*, agent ([^)]+)\)")
 LTAG = re.compile(r"\{L:([^}]*)\}")
 ARCHIVE_ANCHOR = "New entries go at the top, under this line."
 DECISION_WORDS = 50  # a DECISIONS.md entry, counted after its "- " (T-4120)
+TITLE_WORDS = 10  # a task title, without its tags and taking mark; the board lays cards out for it
+STALE_MIN = 45  # a board agent whose tree files and transcript both stay unchanged this many minutes is quiet (check, the board watch); one reading code touches no files, hence the transcript
+PARTIAL_SUBJECT = re.compile(r"^(T-\d+) (?:parts?|stages?)\b", re.I)   # a commit that did part of a task (T-4666)
+PARTIAL_DAYS = 1  # check flags an open task whose partial landing is older than this and whose text was not edited since
+# The agent floor (T-4667; her 11-28, the Stop hook and the board watch both read these): start one while fewer than
+# MIN_AGENTS run whatever the cores say (agents queue on core claims), or while fewer than MAX_AGENTS run and more than
+# SPARE_CORES cores are free; Up next keeps UPNEXT_MIN startable tasks. Target 6-8 agents.
+MIN_AGENTS, MAX_AGENTS, SPARE_CORES, UPNEXT_MIN = 5, 10, 4, 5
 FIELD_WORDS = {"Need from Anita": 30, "Context": 60, "Goal": 30}   # CLAUDE.md Tasks rules
+
+
+def plain_title(rest):
+    """A head line's title: the text after the priority without its {tags} and taking mark."""
+    return re.sub(r"\{(?:L|waits|after):[^}]*\}", "", TAKING.sub("", rest)).strip()
 
 
 def read(path):
@@ -116,16 +140,77 @@ def drop_upnext(b, ids):
     return gone
 
 
-def open_ids(r):
+def open_heads(r):
+    """Open task id -> the rest of its head line (priority first), in file order."""
     text, _ = read(r.tasks)
-    return {m.group(1) for m in (HEAD.match(l) for l in text.split("\n")) if m}
+    return {m.group(1): f"{m.group(2)} {m.group(3)}" for m in (HEAD.match(l) for l in text.split("\n")) if m}
+
+
+def blocker(rest, open_set):
+    """Why a task can't be started yet, or None. {waits:Anita} always blocks (her answer isn't a task that gets
+    archived); {after:...} blocks until every task id it names is archived, and for good when it names a phrase
+    ("next week") instead of ids, since nothing marks a phrase done."""
+    if "{waits:" in rest:
+        return "waits for Anita"
+    m = re.search(r"\{after:([^}]*)\}", rest)
+    if not m:
+        return None
+    ids = re.findall(r"T-\d+", m.group(1))
+    if re.sub(r"T-\d+|\band\b|[\s,]", "", m.group(1)):
+        return f"waits until {m.group(1).strip()}, which is not a task id"
+    pending = [t for t in ids if t in open_set]
+    return f"waits for {', '.join(pending)}, still open" if pending else None
+
+
+def free_cores(maps_root):
+    """(cap, free) from cores.py list at the maps root, (None, None) when it can't be read."""
+    try:
+        p = subprocess.run([sys.executable, os.path.join(maps_root, "cores.py"), "list"], cwd=maps_root,
+                           capture_output=True, text=True, timeout=5, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        m = re.search(r"of cap (\d+).*?free (\d+)", p.stdout)
+        if m:
+            return int(m.group(1)), int(m.group(2))
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return None, None
+
+
+def wants_start(n, free):
+    """Should another agent start: n board agents, free cores (None when unknown)."""
+    return n < MIN_AGENTS or (n < MAX_AGENTS and free is not None and free > SPARE_CORES)
+
+
+def start_candidates(r):
+    """(agents, upnext, others, titles) for the board watch and the Stop hook, the one place that says what can be
+    started: agents are the board's (notes/board-live.json); upnext the ready tasks of the queue in queue order;
+    others the rest of the ready tasks by priority then file order; titles id -> plain title. Ready: P1-P3, not
+    taken, no blocker, no agent already on it."""
+    try:
+        live = r.board()
+    except (OSError, ValueError):
+        live = {}
+    agents = live.get("agents") or []
+    onboard = {a.get("task") for a in agents}
+    heads = open_heads(r)
+    ranked = []
+    for tid, rest in heads.items():
+        pr, _, tail = rest.partition(" ")
+        if pr in ("P1", "P2", "P3") and "(taking" not in tail and tid not in onboard and not blocker(tail, set(heads)):
+            ranked.append((pr, len(ranked), tid))
+    ready = {t for _, _, t in ranked}
+    upnext = [t for t in dict.fromkeys(live.get("upnext") or []) if t in ready]
+    others = [t for _, _, t in sorted(ranked) if t not in upnext]
+    titles = {t: plain_title(h.partition(" ")[2]) for t, h in heads.items()}
+    return agents, upnext, others, titles
 
 
 def cmd_upnext(r, a):
     b = r.board()
     q = list(b.get("upnext") or [])
     if a.action == "list":
-        print("\n".join(f"{i}. {t}" for i, t in enumerate(q, 1)) or "queue is empty")
+        have = open_heads(r)
+        print("\n".join(f"{i}. {t}" + (f"  (blocked: {blocker(have[t], set(have))})" if t in have and blocker(have[t], set(have)) else "")
+                        for i, t in enumerate(q, 1)) or "queue is empty")
         return 0
     ids = []
     for t in a.ids:
@@ -133,13 +218,15 @@ def cmd_upnext(r, a):
         if t and t not in ids:
             ids.append(t)
     if a.action == "add":
-        have = open_ids(r)
+        have = open_heads(r)
         new = []
         for t in ids:
             if t not in have:
                 print(f"{t}: not an open task, skipped")
             elif t in q:
                 print(f"{t}: already queued, skipped")
+            elif blocker(have[t], set(have)):
+                print(f"{t}: {blocker(have[t], set(have))}, so not queued (Up next holds tasks that can start)")
             else:
                 new.append(t)
         if not new:
@@ -161,47 +248,126 @@ def cmd_upnext(r, a):
     return 0
 
 
-def cmd_start(r, a):
-    text, eol = read(r.tasks)
-    lines = text.split("\n")
+def mark_heads(lines, ids, agent):
+    """Add the taking mark for agent to each id's head line in lines (edited in place). Returns (held, changed): the ids
+    agent holds now (an id it already holds counts) and whether any line changed."""
     today = date.today().isoformat()
-    marked = []
-    for tid in a.ids:
+    held, changed = [], False
+    for tid in ids:
         hits = find_head(lines, tid)
         if len(hits) != 1:
             print(f"{tid}: {'not found' if not hits else 'several head lines'}, skipped")
             continue
         l = lines[hits[0]]
-        if TAKING.search(l):
-            print(f"{tid}: already marked taking, skipped")
+        hm = HEAD.match(l)
+        n_words = len(plain_title(hm.group(3)).split()) if hm else 0
+        if n_words > TITLE_WORDS:
+            print(f"{tid}: title is {n_words} words (at most {TITLE_WORDS}); shorten it first, skipped")
+            continue
+        mark = TAKING.search(l)
+        if mark:
+            if mark.group(1).strip() == agent:
+                held.append(tid)
+                print(f"{tid}: already marked for {agent}")
+            else:
+                print(f"{tid}: already marked taking by {mark.group(1).strip()}, skipped")
             continue
         if l.endswith(" Open."):
             l = l[: -len(" Open.")]
-        lines[hits[0]] = f"{l} (taking, {today}, agent {a.agent})"
-        marked.append(tid)
+        lines[hits[0]] = f"{l} (taking, {today}, agent {agent})"
+        held.append(tid)
+        changed = True
         print(f"{tid}: marked")
-    if not marked:
-        return 1
-    write(r.tasks, "\n".join(lines), eol)
-    b = r.board()
-    mine = next((x for x in b["agents"] if x["name"] == a.agent), None)
+    return held, changed
+
+
+def put_on_board(b, agent, held, model=None, what=None, tree=None):
+    """The board entry for agent, made if it is not there, with held added to its tasks."""
+    mine = next((x for x in b["agents"] if x["name"] == agent), None)
     if mine is None:
-        mine = {"name": a.agent, "task": "", "model": a.model or "", "what": a.what or "",
+        mine = {"name": agent, "task": "", "model": model or "", "what": what or "",
                 "started": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}   # board.js shows it as "N min"
         b["agents"].append(mine)
     have = [t.strip() for t in mine["task"].split(",") if t.strip()]
-    mine["task"] = ", ".join(have + [t for t in marked if t not in have])
-    if a.model:
-        mine["model"] = a.model
-    if a.what:
-        mine["what"] = a.what
-    if a.tree:
-        mine["tree"] = a.tree
-    gone = drop_upnext(b, marked)
+    mine["task"] = ", ".join(have + [t for t in held if t not in have])
+    if model:
+        mine["model"] = model
+    if what:
+        mine["what"] = what
+    if tree:
+        mine["tree"] = tree
+    return mine
+
+
+def take(r, ids, agent, model=None, what=None, tree=None, launch=False):
+    """Mark ids for agent in TASKS.md and put agent on the board; the one path start and launch share. A start with
+    nothing marked changes nothing (exit 1); a launch still puts the agent on the board, and exits 1 when a task was refused."""
+    text, eol = read(r.tasks)
+    lines = text.split("\n")
+    held, changed = mark_heads(lines, ids, agent)
+    if changed:
+        write(r.tasks, "\n".join(lines), eol)
+    if not held and not launch:
+        return 1
+    b = r.board()
+    mine = put_on_board(b, agent, held, model, what, tree)
+    gone = drop_upnext(b, held)
     r.save_board(b)
     if gone:
         print(f"up next: dropped {', '.join(gone)}")
-    print(f"board: {a.agent} on {mine['task']}")
+    print(f"board: {agent} on {mine['task'] or 'no task'}")
+    return 0 if len(held) == len(ids) or (held and not launch) else 1
+
+
+def cmd_start(r, a):
+    return take(r, a.ids, a.agent, a.model, a.what, a.tree)
+
+
+def cmd_launch(r, a):
+    """The orchestrator's one call when it starts an agent: the board entry and, with --task, the taking marks."""
+    ids = [t.strip() for t in (a.task or "").split(",") if t.strip()]
+    if len(a.names) > 1 and (ids or a.tree):
+        print("--task and --tree go with one agent name")
+        return 2
+    code = 0
+    for name in a.names:
+        if not ids and any(x["name"] == name for x in r.board()["agents"]):
+            print(f"board: {name} already there")
+            continue
+        code = take(r, ids, name, a.model, a.what, a.tree, launch=True) or code
+    return code
+
+
+def release_marks(text, names):
+    """TASKS text with the taking marks of these agents taken off."""
+    out = []
+    for l in text.split("\n"):
+        if HEAD.match(l):
+            l = TAKING.sub(lambda m: "" if m.group(1).strip() in names else m.group(0), l)
+        out.append(l)
+    return "\n".join(out)
+
+
+def release(r, keys):
+    """Take agents off the board and clear their taking marks (keys: board names or trees). Call it inside the lock.
+    Returns the names released."""
+    b = r.board()
+    names = {x["name"] for x in b["agents"] if x["name"] in keys or x.get("tree") in keys}
+    names |= {k for k in keys if k in r.taken_by(read(r.tasks)[0])}
+    if not names:
+        return []
+    text, eol = read(r.tasks)
+    new = release_marks(text, names)
+    if new != text:
+        write(r.tasks, new, eol)
+    b["agents"] = [x for x in b["agents"] if x["name"] not in names]
+    r.save_board(b)
+    return sorted(names)
+
+
+def cmd_release(r, a):
+    gone = release(r, set(a.keys))
+    print(f"released {', '.join(gone)}" if gone else f"nothing to release for {', '.join(a.keys)}")
     return 0
 
 
@@ -215,6 +381,84 @@ def cmd_set(r, a):
         b.setdefault("builds", {})[k] = v
     r.save_board(b)
     print(f"board: orchestrator {b.get('orchestrator')}; builds {b.get('builds')}")
+    return 0
+
+
+FIELD_RE = re.compile(r"^  - (Need from Anita|Context|Goal):(.*)$")
+TAG_RUN = re.compile(r"^(?:\{(?:L|waits|after):[^}]*\}\s*)+")
+
+
+def main_root():
+    """The main tree's trainworld/ from any copy of this script, an agent's worktree included (agent-tree.mjs finds
+    the main tree the same way)."""
+    out = subprocess.run(["git", "-C", HERE, "rev-parse", "--git-common-dir"], capture_output=True, text=True,
+                         encoding="utf-8", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.strip()
+    return os.path.join(os.path.dirname(os.path.abspath(os.path.join(HERE, out))), "trainworld") if out else os.path.dirname(HERE)
+
+
+def rewrite_open(lines, tid, title, context, goal):
+    """The block of open task tid with its title, Context and Goal replaced (None keeps one), or (None, message).
+    Priority, tags, taking mark, Need from Anita, Other and any other line stay as they are. Word limits as in check."""
+    hits = find_head(lines, tid)
+    if len(hits) != 1:
+        return None, f"{tid}: {'not open in TASKS.md (archived or never filed)' if not hits else 'several head lines'}"
+    i = hits[0]
+    j = block_end(lines, i)
+    pri, rest = HEAD.match(lines[i]).group(2), HEAD.match(lines[i]).group(3)
+    mark = TAKING.search(rest)
+    tags = TAG_RUN.match(TAKING.sub("", rest))
+    tagtext = tags.group(0).strip() + " " if tags else ""
+    old_title = plain_title(rest)
+    title = old_title if title is None else " ".join(title.split())
+    problems = []
+    words = len(title.split())
+    if words > TITLE_WORDS:
+        problems.append(f"title is {words} words (at most {TITLE_WORDS})")
+    elif words < 2:
+        problems.append("title under 2 words")
+    elif title.endswith((".", ":")) or ": " in title:
+        problems.append("title has a full stop or colon")
+    kept, fields = [], {}
+    for l in lines[i + 1:j]:
+        m = FIELD_RE.match(l)
+        if m and m.group(1) in ("Context", "Goal"):
+            fields[m.group(1)] = m.group(2).strip()
+        else:
+            kept.append(l)
+    if context is not None:
+        fields["Context"] = " ".join(context.split())
+    if goal is not None:
+        fields["Goal"] = " ".join(goal.split())
+    if not fields.get("Context"):
+        problems.append("a Context is needed")
+    for k, v in fields.items():
+        if len(v.split()) > FIELD_WORDS[k]:
+            problems.append(f"{k} is {len(v.split())} words (at most {FIELD_WORDS[k]}); detail goes in notes/{tid}.md")
+    if problems:
+        return None, f"{tid}: " + "; ".join(problems)
+    need = [l for l in kept if l.startswith("  - Need from Anita:")]
+    other = [l for l in kept if l not in need]
+    block = [f"- {tid} [{pri}] {tagtext}{title}{mark.group(0) if mark else ''}"] + need + [f"  - Context: {fields['Context']}"]
+    if fields.get("Goal"):
+        block.append(f"  - Goal: {fields['Goal']}")
+    return (i, j, block + other), None
+
+
+def cmd_left(r, a):
+    """A landing left the task open: rewrite its title, Context and Goal to the part that is left (CLAUDE.md Tasks)."""
+    text, eol = read(r.tasks)
+    lines = text.split("\n")
+    res, err = rewrite_open(lines, a.id, a.title, a.context, a.goal)
+    if err:
+        print(err)
+        return 1
+    i, j, block = res
+    if a.dry_run:
+        print(f"{a.id}: would become\n" + "\n".join(block))
+        return 0
+    lines[i:j] = block
+    write(r.tasks, "\n".join(lines), eol)
+    print(f"{a.id}: still open, now\n" + "\n".join(block))
     return 0
 
 
@@ -301,6 +545,104 @@ def finish(r, a, how):
     return 0
 
 
+def transcripts_mtime(r, board, name):
+    """Newest write time (epoch s) of the orchestrator session's subagent transcripts whose description starts with
+    name (the "<name>: T-1 what" convention), or None."""
+    sid = (board.get("orchestrator") or "").split(" ")[0]
+    if not sid:
+        return None
+    sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))   # the maps root, where claude2.py is
+    try:
+        import claude2
+        dirs = claude2.project_dirs()
+    except ImportError:
+        return None
+    newest = None
+    for d in dirs:
+        for meta in glob.glob(os.path.join(d, "*", sid + "*", "subagents", "agent-*.meta.json")):
+            try:
+                with open(meta, encoding="utf-8") as f:
+                    desc = json.load(f).get("description", "")
+                path = meta[: -len(".meta.json")] + ".jsonl"
+                m = os.path.getmtime(path)
+            except (OSError, ValueError):
+                continue
+            if desc.split(":")[0].strip() == name and (newest is None or m > newest):
+                newest = m
+    return newest
+
+
+def tree_mtime(r, ag):
+    """Newest write time (epoch s) of the files the agent has changed or added in its worktree, or None (no worktree,
+    nothing changed yet). Asks git, since the tree links node_modules and data from the shared copy."""
+    tree = os.path.join(os.path.dirname(r.root), ".tw-trees", ag.get("tree") or ag["name"])
+    if not os.path.isdir(tree):
+        return None
+    try:
+        out = subprocess.run(["git", "-C", tree, "ls-files", "-m", "-o", "--exclude-standard"], capture_output=True,
+                             text=True, encoding="utf-8", timeout=60,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    newest = None
+    for rel in out.splitlines():
+        try:
+            m = os.path.getmtime(os.path.join(tree, rel))
+        except OSError:
+            continue   # a deleted file
+        if newest is None or m > newest:
+            newest = m
+    return newest
+
+
+def quiet_minutes(r, ag, board=None):
+    """Minutes since a board agent last showed life: its start, its transcript, or a file changed in its tree.
+    None when none of them can be read."""
+    try:
+        started = datetime.strptime(ag.get("started", ""), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp()
+    except ValueError:
+        started = None
+    seen = [x for x in (started, transcripts_mtime(r, board or r.board(), ag["name"]), tree_mtime(r, ag)) if x is not None]
+    return (time.time() - max(seen)) / 60 if seen else None
+
+
+def git_out(cwd, *args):
+    """stdout of a git call in cwd, or "" when git or the repository is not there (a --root copy)."""
+    try:
+        return subprocess.run(["git", "-C", cwd, *args], capture_output=True, text=True, encoding="utf-8", timeout=60,
+                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def partial_landings(r, lines, seen):
+    """Problems for open tasks a commit did a part of ("T-1 part ...", "T-1 stage 2 ...") more than PARTIAL_DAYS ago
+    while the task's lines in TASKS.md have not changed since: the landing left the task as it was. Two git calls:
+    one log, one blame of TASKS.md (its newest line time per task block; uncommitted lines count as now)."""
+    cwd = os.path.dirname(r.tasks)
+    newest = {}   # task id -> (commit time, subject) of its newest partial commit
+    for l in git_out(cwd, "log", "-i", "-E", "--grep", "^T-[0-9]+ (parts?|stages?)\\b", "-n", "400", "--format=%ct%x09%s").split("\n"):
+        ts, _, subject = l.partition("\t")
+        m = PARTIAL_SUBJECT.match(subject)
+        if m and ts.isdigit() and m.group(1) in seen and int(ts) > newest.get(m.group(1), (0,))[0]:
+            newest[m.group(1)] = (int(ts), subject)
+    if not newest:
+        return []
+    times = [int(l.split()[1]) for l in git_out(cwd, "blame", "--line-porcelain", "--", os.path.basename(r.tasks)).split("\n")
+             if l.startswith("committer-time ")]
+    if len(times) != len(lines) - (lines[-1] == ""):   # blame disagrees with the file read (edited in between, or no repository)
+        return []
+    now = time.time()
+    problems = []
+    for tid, (ts, subject) in newest.items():
+        i = seen[tid] - 1
+        edited = max(times[i:block_end(lines, i)])
+        if now - ts > PARTIAL_DAYS * 86400 and edited <= ts:
+            problems.append(f"TASKS.md:{seen[tid]} {tid}: landed '{subject[:60]}' {int((now - ts) // 86400)} day(s) ago and its text has not changed since; "
+                            f"tasks.py left {tid} --context \"...\" (or done)")
+    return problems
+
+
 def cmd_check(r, a):
     problems = []
     text, _ = read(r.tasks)
@@ -313,10 +655,7 @@ def cmd_check(r, a):
         agents, _e = {}, problems.append(f"board-live.json: {e}")
     seen = {}
     taken = {}
-    section = ""
     for n, l in enumerate(lines, 1):
-        if l.startswith("#"):
-            section = l.strip("# ")
         m = HEAD.match(l)
         if not m:
             if l.startswith("- T-"):
@@ -345,8 +684,8 @@ def cmd_check(r, a):
             plain = plain.replace(tg, "")
         plain = plain.strip()
         words = len(plain.split())
-        if words > 14 or len(plain) > 110:
-            problems.append(f"{where}: old shape or long head line ({words} words); needs head plus Context field")
+        if words > TITLE_WORDS:
+            problems.append(f"{where}: title is {words} words (at most {TITLE_WORDS})")
         elif words < 2:
             problems.append(f"{where}: title under 2 words")
         elif plain.endswith((".", ":")) or ": " in plain:
@@ -372,13 +711,19 @@ def cmd_check(r, a):
                 problems.append(f"{where}: {{waits:Anita}} without a Need from Anita field")
             if "Need from Anita" in names and "{waits:Anita}" not in title:
                 problems.append(f"{where}: Need from Anita field without {{waits:Anita}}")
+    problems += partial_landings(r, lines, seen)
     atext, _ = read(r.archive)
     for tid in seen:
         if re.search(rf"^- {tid} \[", atext, re.M):
             problems.append(f"{tid}: open in TASKS.md and archived in ARCHIVE.md")
     for name, ag in agents.items():
-        if not taken.get(name):
+        if ag.get("task") and not taken.get(name):   # a launched agent may have no task
             problems.append(f"board-live.json: agent '{name}' ({ag.get('task')}) has no task marked taking")
+    board = r.board()
+    for name, ag in agents.items():
+        quiet = quiet_minutes(r, ag, board)
+        if quiet is not None and quiet > STALE_MIN:
+            problems.append(f"board-live.json: agent '{name}' changed no file in its tree and wrote no transcript for {int(quiet)} min; if it has finished, tasks.py release {name}")
     if os.path.exists(r.handoff):
         n = len(read(r.handoff)[0].split("\n"))
         if n > 60:
@@ -397,7 +742,7 @@ def cmd_check(r, a):
 def main():
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--root", default=os.path.dirname(HERE))
+    ap.add_argument("--root", help="another copy of trainworld/ (default: this one; the main tree's for left)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("start")
     s.add_argument("ids", nargs="+")
@@ -417,16 +762,31 @@ def main():
     u.add_argument("action", choices=["add", "remove", "list"])
     u.add_argument("ids", nargs="*")
     u.add_argument("--at", type=int, help="1-based place in the queue (default: the end)")
+    l = sub.add_parser("launch")
+    l.add_argument("names", nargs="+")
+    l.add_argument("--task", help="task ids to mark for the agent, comma-separated")
+    l.add_argument("--tree", help="the agent's worktree folder name under .tw-trees")
+    l.add_argument("--model")
+    l.add_argument("--what")
+    x = sub.add_parser("release")
+    x.add_argument("keys", nargs="+", help="agent names or trees")
     t = sub.add_parser("set")
     t.add_argument("--orchestrator", help='"<session id short> (<name>)", shown on the board')
     t.add_argument("--build", help='"8800=<hash>" or "master=<hash>"')
+    lf = sub.add_parser("left")
+    lf.add_argument("id")
+    lf.add_argument("--context", required=True, help="where things stand: what is done, what is left")
+    lf.add_argument("--title", help="new title for the part that is left (default: unchanged)")
+    lf.add_argument("--goal", help="new Goal (default: unchanged)")
+    lf.add_argument("--dry-run", action="store_true", help="check the words and print the result; change nothing")
     sub.add_parser("check")
     a = ap.parse_args()
-    r = Root(a.root)
+    r = Root(a.root or (main_root() if a.cmd == "left" else os.path.dirname(HERE)))
     cmds = {"start": lambda: cmd_start(r, a), "done": lambda: finish(r, a, "done"),
             "close": lambda: finish(r, a, "close"), "check": lambda: cmd_check(r, a), "upnext": lambda: cmd_upnext(r, a),
-            "set": lambda: cmd_set(r, a)}
-    writes = a.cmd in ("start", "done", "close", "set") or (a.cmd == "upnext" and a.action != "list")
+            "set": lambda: cmd_set(r, a), "launch": lambda: cmd_launch(r, a),
+            "release": lambda: cmd_release(r, a), "left": lambda: cmd_left(r, a)}
+    writes = a.cmd in ("start", "done", "close", "set", "launch", "release") or (a.cmd == "left" and not a.dry_run) or (a.cmd == "upnext" and a.action != "list")
     if writes:
         with r.locked():
             code = cmds[a.cmd]()
@@ -435,4 +795,5 @@ def main():
     sys.exit(code)
 
 
-main()
+if __name__ == "__main__":
+    main()

@@ -16,7 +16,8 @@ orchestrator also reads `docs/orchestrator.md`. Where rules came from: `notes/ru
 - **Reports go to the orchestrator**, about 15 lines (each stays in its context for the session): what changed and
   where, check results, strings, anything for Anita marked as hers. Detail goes in notes/. She doesn't read code:
   quote the value or list, or name the place on 8800.
-- **Estimates in hours of real agent time**, checked against similar past tasks; never "agent-days". Our guesses run
+- **Estimates to her in real minutes of one agent**, read from the minutes of similar finished agents
+  (`tools/agent_tokens.py stats`, notes/agent-tokens.jsonl); never "agent-days". Our guesses run
   pessimistic: don't call something impossible by a time. No deadlines unless she gives one; aim for the next release.
 - **A time saving as a percent** of the whole wait it belongs to, seconds after ("about 10% off an edit's wait, 11 of
   105 s"); seconds alone don't say much (her 11-23).
@@ -40,6 +41,7 @@ new standing process.
   up to an edit "shows up" ("deleting a station shows up faster"); the numbers updating after a change are
   "calculating trips" ("trips are calculated 10x faster"), never "settle", "demand" or "rides"; memory "uses N MB
   less memory".
+- **Reload and quit prompts save first** where saving makes sense, and say so: "Save and reload", "Save and quit" (her 11-28), so players don't have to save themselves.
 - Watch for an object or colour as the subject ("grey fills") and dropped words ("from street zooms"). A gesture with
   no visible control gets its instruction in a tag ("Click to close the loop").
 - **Review**: list every in-game string you add or change, old -> new, exactly as shown. Landing doesn't wait; she
@@ -88,10 +90,8 @@ new standing process.
 - **Comments** only for a why the code doesn't show (a non-obvious choice, a unit, an invariant); never what the code
   does, never history.
 - **ARCHIVE.md is grepped, never read whole** (`ARCHIVE-to-2026-10-19.md` too). An entry: id, title, date, outcome, notes link.
-- **DECISIONS.md** holds choices someone might revisit: a rule, a number she picked, a trade-off, the lie an
-  approximation tells, something tried and ruled out; not a rule followed, how a feature works, or bookkeeping.
-  An entry is date, one or two sentences under 50 words, task id, at the top of its area's section; a later choice on
-  the same thing replaces the old entry.
+- **DECISIONS.md** holds the reasons for lasting choices; what qualifies, and where the rule and its working-out go
+  instead, is at its top.
 - **Tasks**: written to her and very short; leave out what you're unsure of. Examples: notes/T-3394.md.
   - Head line `- T-012 [P2] {L:slug} Title`: a 2-10 word title, no full stop or colon; `{L:<slug>}` from `LINES.md`
     right after the priority, plus `{waits:Anita}` or `{after:<task id or phrase>}` when it waits.
@@ -102,14 +102,17 @@ new standing process.
   - Priorities: P1 now, P2 this milestone, P3 later, P4 lowest (set by her on the board). Someday tasks are P4 and
     don't count as open.
   - Use only the ids your brief gives you. A new task joins an existing line or adds one.
-  - `venv\Scripts\python.exe trainworld/tools/tasks.py start <ids> --agent <name>` before starting, `done <id>
+  - `venv\Scripts\python.exe trainworld/tools/tasks.py start <ids> --agent <name>` only for a task you pick up beyond your brief's (the orchestrator's launch marks that one), `done <id>
     --outcome "..."` when done (it also sets the line's `done:`), `check` for malformed lines.
   - Word limits per field, which `tasks.py check` flags: Need from Anita 30, Context 60, Goal 30. Anita reads these on
     the board; the middle task's Context is 23 words and 90% of tasks fit 60, so the limit cuts only the sprawl.
     Longer detail goes in `notes/T-###.md` (linked in Other). Keep her words where short; cut quotes to the part that asks.
   - Rewrite a task's fields, never append to the head line. When the main work is done but the task stays open, rewrite
-    its title, Context and Goal to the part that's left.
-- **Done** means it runs, the spec matches, any decision is recorded, and the task is archived. Then grep TASKS.md for
+    its title, Context and Goal to the part that's left, with `tasks.py left <id> --context "..." [--title "..."] [--goal "..."]`
+    (edits the main tree's TASKS.md from a tree too, checks the limits); `finish` takes `--left <id> "<context>"` or `--no-task`.
+- **Done** means it runs, the spec matches, any decision is recorded, the switches, probes and one-off scripts the
+  task added are gone (or named in the report with why they stay; a replaced tool goes with its allowlist and doc
+  lines), and the task is archived. Then grep TASKS.md for
   the id, close a parent whose last stage this was, and name any other open task your work also did. New work found
   on the way is a new task.
 - **Shared files**: re-read right before editing, small edits, never rewrite TASKS, DECISIONS or ARCHIVE wholesale.
@@ -147,11 +150,16 @@ new standing process.
   /b` through Git Bash. Nothing may open a window on her screen: a process you start from code gets `windowsHide:
   true` (Node) or `creationflags=subprocess.CREATE_NO_WINDOW` (Python), never `DETACHED_PROCESS` (with no console,
   the venv's python.exe and every console program under it each open a window; her 11-25).
+- **One copy per rule**: a list, format or table used in more than one place lives once (a table the typecheck checks,
+  a shared helper, `--json` output); a second hand-kept copy is a slip. Where copies already exist and your task adds
+  to them, name them in your report; the code health review files the fold.
 - **Advisor** (when your session has one): only for a big design decision nobody has made (her 11-23). Not when
   stuck, not to confirm a cause, not for routine steps, wording, small UI, or a choice already going to Anita. Say in
   your report whether you called it and what changed.
 - **A refused permission check**: make the step safer and retry; don't wait for Anita.
-- **Stop at a clean point** if the work outgrows one context: finish the stage, file the rest, hand back.
+- **Stop at a clean point** if the work outgrows one context: finish the stage, file the rest, hand back. A hook
+  note at 400k tokens of context (her 11-28; a task is 200-500k) means finish the step you're in, write your state
+  to the task's notes and report.
 - **Read before you run** (her 11-24: agents "get a lot more mileage by thinking about actual code than by trying to
   test"): start from the code. Follow the player's action to what they see, list what can go wrong and which of it a
   player could hit, and fix the cause so its cousins are covered too. The report leads with that reasoning. A test
@@ -172,12 +180,16 @@ new standing process.
   | Loading, memory | the above + 1 `perf_bench` NYC run, judged on bytes and memory first |
 
   At most 2 benchmark runs per tree, ever; never re-run to average out noise. Don't build the old version to compare:
-  compare against master's stored numbers. A run taken while more than 4 other cores are busy is noisy: report it as
-  noisy with the exact numbers (bytes, memory, riders) and stop. Big saves (her Asia save, Tokyo, Belgrade) only when
+  compare against master's stored numbers. Timing runs use the core hold (her 11-28), not a wait for a quiet machine:
+  `powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/bench_hold.ps1 -Cores 4 node trainworld/tools/perf_bench.mjs run ...`
+  (same for `edit_bench.mjs`; it pins the run to 2 physical cores, moves everything else off, T-4603). Big saves (her Asia save, Tokyo, Belgrade) only when
   your brief names the save and why, 1 run. Breadth is the batch review's and the release's (docs/orchestrator.md).
   No smoke or standing checks in your tree, except the save checks near a change to how saves are written or loaded. A standing check
   only for a bug that really happened and could quietly come back; first grep `checks/INDEX.md`. End your report with
   one line: benchmark runs and minutes of game checks used.
+- **Unit tests** (Node or cargo) only when they save more time than they cost (her 11-28): a rule likely to break again
+  and slow to check any other way. Not for code unlikely to be broken. One-off check scripts go in your scratchpad, never
+  checks/.
 - **Reproducing a bug she reported** (her 11-24): don't rebuild her steps to find the cause when her description, her
   diagnostics download (`node trainworld/tools/diag_report.mjs <file>`) or the code already shows it; read those first.
   Reproduce only when the cause is still unclear after that, and then on the smallest case (a new game in one city,

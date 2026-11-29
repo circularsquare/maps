@@ -33,7 +33,7 @@ import { ParkingLots } from "./parkingLots";
 import { BuildingFloors } from "./buildingFloors";
 import { TrainGuard } from "./trainGuard";
 import { LOT_BLUEPRINT, LOT_STRIDE } from "./facilityPlace";
-import { backBaseOf, F_BLUEPRINT, platformShapeAt, sampleValue, stationIndexOf, type NetPatch, type NetworkBuffers, type Strokes } from "./network";
+import { backBaseOf, F_BLUEPRINT, netIn, platformShapeAt, sampleValue, stationIndexOf, strokeSpans, type NetPatch, type NetworkBuffers, type Strokes } from "./network";
 import { BEND_LIMIT, PHASE_ROOM, bendRows, blankSlots, checkSlots, phaseRows, phasesFromFirst, planSlots, putSlots, sampleRows, slottedLineTable, slottedMeta, trainNamesTest, type SlotLayout, type SlotNames, type SlotSrc, type SlotTex } from "./trainSlots";
 import type { EditTouched } from "../workers/protocol";
 import { aheadChevrons, aheadEmpty, aheadParts, joinStations, noAhead, standInStations, type AheadModel } from "./lineAhead";
@@ -701,6 +701,9 @@ export class NetworkRenderer {
    * changed, as the worker names them) */
   setNetwork(n: NetworkBuffers, touched?: EditTouched | null) {
     const gl = this.gl, t0 = performance.now();
+    // T-4401: this network's merged segments are written into the arrays it shares with the last one only now, as
+    // the last one is no longer drawn
+    netIn(n);
     this.dropPlaced(); // T-1407: the network drawn now has the segment its stand-in showed
     // (T-4145: what is drawn ahead was cleared by game/pending.ts just before, `setAhead`)
     // T-1028: an edit's network posted as changes to the one drawn keeps the strokes' unchanged runs
@@ -1073,10 +1076,12 @@ export class NetworkRenderer {
     if (this.stretchFor?.n === n) return this.stretchFor.v;
     const nSamples = Math.max(1, n.samples.length / 2);
     const stretch = new Float32Array(nSamples).fill(-1);
-    if (n.sampleStroke && n.lines.stretch)
-      for (let k = 0; k < nSamples; k++) {
-        const i = n.sampleStroke[k];
-        if (i >= 0) stretch[k] = n.lines.stretch[i];
+    // (a sample's stroke is its line's own, its slot's base added: T-4153)
+    const spans = n.sampleStroke && n.lines.stretch ? strokeSpans(n) : null;
+    for (let x = 0; spans && x < spans.length; x += 3)
+      for (let k = spans[x], ke = Math.min(nSamples, k + spans[x + 1]); k < ke; k++) {
+        const i = n.sampleStroke![k];
+        if (i >= 0) stretch[k] = n.lines.stretch![i + spans[x + 2]];
       }
     this.stretchFor = { n, v: stretch };
     return stretch;
@@ -1243,12 +1248,18 @@ export class NetworkRenderer {
   /** T-3420: per train sample, its height in levels (its line stroke's start), for the cars on a hidden level */
   sampleLevels(n: NetworkBuffers): Float32Array {
     const m = Math.max(1, n.samples.length / 2), out = new Float32Array(m), s = n.sampleStroke;
-    let last = 0;
-    for (let k = 0; k < m; k++) {
-      const i = s ? s[k] : -1;
-      if (i >= 0 && i < n.lines.count) last = levelOfCode(n.lines.level[i], 0);
-      out[k] = last;
+    // (a sample's stroke is its line's own, its slot's base added: T-4153; samples between slots keep the last level)
+    const spans = s ? strokeSpans(n) : new Int32Array(0);
+    let last = 0, k = 0;
+    for (let x = 0; x < spans.length; x += 3) {
+      for (; k < spans[x] && k < m; k++) out[k] = last;
+      for (const ke = Math.min(m, spans[x] + spans[x + 1]); k < ke; k++) {
+        const rel = s![k], i = rel + spans[x + 2];
+        if (rel >= 0 && i < n.lines.count) last = levelOfCode(n.lines.level[i], 0);
+        out[k] = last;
+      }
     }
+    for (; k < m; k++) out[k] = last;
     return out;
   }
   /** T-3420: what the player hid, put into the line colours, the station flags, the picks and the trains' heights */

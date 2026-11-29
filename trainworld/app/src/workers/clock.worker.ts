@@ -25,18 +25,18 @@ import { placeOutlines, readOutlinesForPlaces } from "../map/coarseOutlines";
 import { canvasReadsTrue } from "../map/canvasRead";
 import { UPGRADE, UPGRADE_BITS } from "../game/upgrades";
 import { saveNetKey } from "./demandCache";
-import { currentZones, decodeSave, encodeSave, encodeSaveParts, refuseSaveBuffers, isThisWorld, isRetiredTrackFormat, isOldTrackModel, isNewerError, SAVE_LEVEL, SAVE_NEWER, trackFrameKind, readStored, failReads, StorageReadError, SAVE_FORMAT, START_CASH, NEW_LINE_CARS, START_CLOCK, writeStored, listSlots, leaseSlot, ORIGINAL_SLOT, SAVE_DAMAGED, NO_CITIES, isDamagedError, unreadableKey, setNetworkCheck, markDamaged, rescueGood, BACKUP_STEPS, newGameName, slotName, backupSlot, takePending, sweepDeleted, WHOLE_PANEL, type NewGameSpec, type SlotSummary, type SaveHeader, type LoadConverted, cleanNewHeadways } from "./saveFile";
+import { currentZones, decodeSave, encodeSave, isBorderPair, savedBorders, encodeSaveParts, refuseSaveBuffers, isThisWorld, isRetiredTrackFormat, isOldTrackModel, isNewerError, SAVE_LEVEL, SAVE_NEWER, trackFrameKind, readStored, failReads, StorageReadError, SAVE_FORMAT, START_CASH, NEW_LINE_CARS, START_CLOCK, writeStored, listSlots, leaseSlot, ORIGINAL_SLOT, SAVE_DAMAGED, NO_CITIES, isDamagedError, unreadableKey, setNetworkCheck, markDamaged, rescueGood, BACKUP_STEPS, newGameName, slotName, backupSlot, takePending, sweepDeleted, WHOLE_PANEL, readClip, writeClip, deleteClips, type NewGameSpec, type SlotSummary, type SaveHeader, type LoadConverted, cleanNewHeadways } from "./saveFile";
 import { lineProfile } from "./lineProfile";
 import type { EditOp, RouteAsk, ToClock } from "./protocol";
 import { stampAll } from "./cloud";
 import { isMemoryFailure, loadFailKey } from "../game/loadText";
-import { autosave, bindSlots, CLOUD_RETRY_MS, cloudFlush, cloudKick, cloudUp, heldFrom, heldNew, hold, intoNewSlot, intoView, leave, letGoSlot, manageSlot, NO_MEMORY_TO_SAVE, noteUnsaved, pendingGame, publishSlots, saveConverted, saves } from "./slots";
+import { autosave, bindSlots, CLOUD_RETRY_MS, newClipBox, notePasted, stay, cloudFlush, cloudKick, cloudUp, heldFrom, heldNew, hold, intoNewSlot, intoView, leave, letGoSlot, manageSlot, NO_MEMORY_TO_SAVE, noteUnsaved, pendingGame, publishSlots, saveConverted, saves } from "./slots";
 import { rowsFirst } from "./clockWordLines";
 import { bookCharge, buildSnapshot, busQuoteLL, complexOfNodes, editSteps, nameOnly, putPreviewAt, putXferSet, sameFloats, scheduleSnapshot, sendTrips, snapStations, stationsKey, stepBoarding, turnHour, xferSet } from "./clockDemand";
-import { apply, buildingQuoteAnswer, designOf, addTrackAnswer, DROP_REFUSED, freeEnds, INSERT_REFUSED, issues, newLineShape, ORDER_REFUSED, paidFor, partsAtAnswer, pisArr, rebuildQuoteAnswer, routeArgs, savedHidden, savedShapes, STATION_KIND } from "./clockEdits";
+import { apply, buildingQuoteAnswer, CLIP_GONE, CLIP_NEWER, CLIP_UNREADABLE, designOf, addTrackAnswer, DROP_REFUSED, holdClip, freeEnds, INSERT_REFUSED, issues, MOVE_REFUSED, newLineShape, ORDER_REFUSED, paidFor, partsAtAnswer, pisArr, rebuildQuoteAnswer, routeArgs, savedHidden, savedShapes, STATION_KIND } from "./clockEdits";
 import { goneLineFares, loadFares, newLineFare, pinFareRef, startFares, tidyLineFares, tidyStationFares } from "./clockFares";
 import { EARLY_WAIT_MS, followTimer, followUp, goesAhead, guardedFollowUp, heldEdges, HOLD_MS, holdOn, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, passesHeld, previewStaleSeq, putPreviewStaleSeq, sendStale, settleOwedNow, stale, standAside, startNow, stepThenRun, takeForced, waitsFollowUp, Waiting, whenStateWent } from "./clockFollowUp";
-import { putLoadMaskWait } from "./clockGround";
+import { masksForClip, putLoadMaskWait } from "./clockGround";
 import { blocksIn, blueprintPolylines, ensureBlocks, ensureMasks, ensureStreets, fetchWater, groundForBlueprint, masksComplete, masksIn, nodePoints, openNetwork, pumpBlocks, putPackBase, putTerrainBase, putViewBlocks, putViewZones, retryGroundNow, roadFeed, roadsUnder, routePoints, terrainIndexIntoModel, tintSent, VIEW_MARGIN_M, VIEW_SPAN_M, viewBlocks, viewZones, wakeStale, WaterRaster, withMasks, worldWaterIntoModel, zonesOfPoints } from "./clockGround";
 import { anchorMoves, drawnEdge, drawnLine, edgeDrawn, forget, forgetDrawn, game, hex, previewMarkRows, putAnchorMoves, putConvertedOnLoad, putShiftFrom, putShiftWas, putView, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState, SHIFT_REACH, shiftFrom, SHIFTS_EXACT } from "./clockMain";
 import { bookTrains, gameNow, lineDays, linesPeriods, loadLineDays, loadRegions, mergeLedger, putTodayGen, putTodayLast, regionEntries, regions, rounded, savedLineDays, savedRegions, sendCash, sendMoney, serviceLeadS, settle, today, todayGen, unsettleAfter } from "./clockMoney";
@@ -46,7 +46,7 @@ import { mapPatch, patchMiss } from "./clockPatch";
 import { routeEnded, runEnds } from "./clockRunEnds";
 import { nameArrived, nameOwed, nameOwedStations, placedNameless, withName } from "./clockNames";
 import { diagramOn, patchMode, postDiagram, posted, postWhole, putDiagramOn, putDiagramWhole, putPatchMode, sender } from "./clockPost";
-import { achievements, api, applyRunFactors, AUTOSAVE_MS, city, clk, copyOf, dayPinned, dayShift, demandBuilt, demandFine, diagramCities, emptyTrack, epoch, failInPlace, fares, frameSpec, freezeCheckpoint, freezePort, freezeTimer, goals, guide, guideWanted, heldCharges, home, hourLedger, initIncoming, ledger, ledgerDay, lineIncome, lineNotes, linePoints, lineRides, lineShapes, loadHolidays, loan, loanOp, messages, modded, mode, newLineCars, newLineHeadway, newLineWeekendShare, opened, outlinesGot, outlinesIn, outlinesRead, packLngLat, packLocal, pageModded, peakC, placeLineCountries, pricesOf, putAchievements, putClk, putCopyOf, putDemandBuilt, putDemandFine, putDiagramCities, putDiagramInside, putEmptyTrack, putEpoch, putFares, putFreezeMemory, putFreezePort, putFreezeTimer, putGoals, putGuide, putGuideWanted, putHiddenLines, putHome, putHourLedger, putIncomePerHour, putInitIncoming, putLedger, putLineIncome, putLineNotes, putLinePoints, putLineRides, putLineShapes, putLineShares, putLoan, putMessages, putMidLoad, putModded, putMoneyFrozen, putNewLineCars, putNewLineHeadway, putNewLineWeekendShare, putOpened, putOutlinesRead, putPageModded, putPrices, putRidesPerHour, putRowsSent, putStars, putTiming, putTrackVersion, putUpkeepRegions, send, setMode, setStartZone, stars, startZone, syncHolidays, timing, trackVersion, withModded } from "./clockState";
+import { achievements, api, applyRunFactors, AUTOSAVE_MS, borders, city, clk, copyOf, lapped, lappedAsync, waitedFor, wallNow, dayPinned, dayShift, demandBuilt, demandFine, diagramCities, emptyTrack, epoch, failInPlace, fares, frameSpec, freezeCheckpoint, freezePort, freezeTimer, goals, guide, guideWanted, heldCharges, home, hourLedger, initIncoming, ledger, ledgerDay, lineIncome, lineNotes, linePoints, lineRides, lineShapes, loadHolidays, loan, loanOp, messages, modded, mode, newLineCars, newLineHeadway, newLineWeekendShare, opened, outlinesGot, outlinesIn, outlinesRead, packLngLat, packLocal, pageModded, peakC, placeLineCountries, pricesOf, putAchievements, putClk, putCopyOf, putDemandBuilt, putDemandFine, putDiagramCities, putDiagramInside, putEmptyTrack, putEpoch, putFares, putFreezeMemory, putFreezePort, putFreezeTimer, putGoals, putGuide, putGuideWanted, putHiddenLines, putHome, putHourLedger, putIncomePerHour, putInitIncoming, putLedger, putLineIncome, putLineNotes, putLinePoints, putLineRides, putLineShapes, putLineShares, putLoan, putMessages, putMidLoad, putModded, putBorders, putMoneyFrozen, putNewLineCars, putNewLineHeadway, putNewLineWeekendShare, putOpened, putOutlinesRead, putPageModded, putPrices, putRidesPerHour, putRowsSent, putStars, putTiming, putTrackVersion, putUpkeepRegions, send, setMode, setStartZone, stars, startZone, syncHolidays, timing, trackVersion, withModded } from "./clockState";
 
 // T-3734: the save slot (slots.ts) and what it needs of the game in hand
 bindSlots({ api: () => api, game: () => game, send, gameNow, saveBytes, slotSummary, roomFor, outOfRoom, loadGame, inQueue: (f) => (putMessages(messages.then(f).catch((err) => send({ kind: "error", message: String(err) }))), messages), isPanic, panicLater, openFailed: failInPlace });
@@ -67,7 +67,7 @@ addEventListener("unhandledrejection", (e) => {
 /** `m`: the network and counts kept after the last edit, for a model that has stopped (a download still works) */
 function header(m: typeof kept = null): SaveHeader {
   const fleetBus = m ? m.fleetBus : api!.fleet_bus(), fleetFerry = m ? m.fleetFerry : api!.fleet_ferry(), fleetFerrySmall = m ? m.fleetFerrySmall : api!.fleet_ferry_small(), fleetFerryLarge = m ? m.fleetFerryLarge : api!.fleet_ferry_large(), fleetTram = m ? m.fleetTram : api!.fleet_tram();
-  return { game: "anitabuilder", format: SAVE_FORMAT, level: TrackApi.save_level(), city, region: WORLD_ID, cities: CITIES.map(c => c.id), clock: gameNow(), cash: m?.cash ?? api!.cash(), ...loanToSave(loan), fleet: m?.fleet ?? api!.fleet(), fleetFast: m?.fleetFast ?? api!.fleet_fast(), ...(fleetBus ? { fleetBus } : {}), ...(fleetFerry ? { fleetFerry } : {}), ...(fleetFerrySmall ? { fleetFerrySmall } : {}), ...(fleetFerryLarge ? { fleetFerryLarge } : {}), ...(fleetTram ? { fleetTram } : {}), fares: { ...fares }, ledger: ledger.map(rounded), hours: hourLedger.map(rounded), regions: savedRegions(rounded), ...(lineDays.size ? { lineDays: savedLineDays(true) } : {}), stars: Object.fromEntries(stars), goals: Object.fromEntries(goals), notes: Object.fromEntries(lineNotes), ...savedShapes(), ...savedHidden(), ...(diagramCities.length ? { schematic: [...diagramCities] } : {}), mode, start: startZone, ...(dayPinned ? { dayShift } : {}), opened: opened && [...opened], ...(demandFine ? { demandFine } : {}), ...(demandBuilt?.length ? { demandBuilt } : {}), newCars: newLineCars, ...(Object.keys(newLineHeadway).length ? { newHeadway: newLineHeadway } : {}), ...(newLineWeekendShare !== null ? { newWeekendShare: newLineWeekendShare } : {}), ...(guide ? { guide } : {}), ...(achievements ? { achievements: Object.fromEntries(achievements) } : {}), ...(home ? { home } : {}), ...(copyOf ? { copy: copyOf } : {}), ...(modded ? { modded } : {}) };
+  return { game: "anitabuilder", format: SAVE_FORMAT, level: TrackApi.save_level(), city, region: WORLD_ID, cities: CITIES.map(c => c.id), clock: gameNow(), cash: m?.cash ?? api!.cash(), ...loanToSave(loan), fleet: m?.fleet ?? api!.fleet(), fleetFast: m?.fleetFast ?? api!.fleet_fast(), ...(fleetBus ? { fleetBus } : {}), ...(fleetFerry ? { fleetFerry } : {}), ...(fleetFerrySmall ? { fleetFerrySmall } : {}), ...(fleetFerryLarge ? { fleetFerryLarge } : {}), ...(fleetTram ? { fleetTram } : {}), fares: { ...fares }, ledger: ledger.map(rounded), hours: hourLedger.map(rounded), regions: savedRegions(rounded), ...(lineDays.size ? { lineDays: savedLineDays(true) } : {}), stars: Object.fromEntries(stars), goals: Object.fromEntries(goals), notes: Object.fromEntries(lineNotes), ...savedShapes(), ...savedHidden(), ...(diagramCities.length ? { schematic: [...diagramCities] } : {}), mode, start: startZone, ...(dayPinned ? { dayShift } : {}), opened: opened && [...opened], ...(demandFine ? { demandFine } : {}), ...(demandBuilt?.length ? { demandBuilt } : {}), newCars: newLineCars, ...(Object.keys(newLineHeadway).length ? { newHeadway: newLineHeadway } : {}), ...(newLineWeekendShare !== null ? { newWeekendShare: newLineWeekendShare } : {}), ...(guide ? { guide } : {}), ...(achievements ? { achievements: Object.fromEntries(achievements) } : {}), ...(home ? { home } : {}), ...(copyOf ? { copy: copyOf } : {}), ...(modded ? { modded } : {}), ...(mode === "sandbox" && Object.keys(borders).length ? { borders: { ...borders } } : {}) };
 }
 
 /** The game as file bytes. The network and header are taken at once, before anything awaits. */
@@ -299,6 +299,7 @@ async function drawSummary(): Promise<SlotSummary> {
  * (`unsettleAfter`). With `fresh`, the save is a real network a new game starts from (T-731): only
  * its network and fleet are kept, the rest is a new game's (fares too, T-1906). */
 async function loadGame(bytes: Uint8Array, from: "autosave" | "file" | "new", fresh?: NewGameSpec): Promise<LoadConverted> {
+  newClipBox(); // T-1447: pastes into the game before, never saved, stay waiting for it
   putMidLoad(true);
   try {
     return await openSave(bytes, from, fresh);
@@ -314,7 +315,7 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
   const decoded = await decodeSave(bytes);
   const { track } = decoded;
   const h: SaveHeader = currentZones(fresh
-    ? { ...decoded.header, clock: startClock(fresh), cash: START_CASH, loan: undefined, loanPay: undefined, loanDays: undefined, ledger: [], hours: [], regions: undefined, lineDays: undefined, stars: undefined, goals: undefined, notes: undefined, newCars: undefined, newHeadway: undefined, newWeekendShare: undefined, guide: undefined, achievements: undefined, home: undefined, ...newGameHeader(fresh) }
+    ? { ...decoded.header, clock: startClock(fresh), cash: START_CASH, loan: undefined, loanPay: undefined, loanDays: undefined, ledger: [], hours: [], regions: undefined, lineDays: undefined, stars: undefined, goals: undefined, notes: undefined, newCars: undefined, newHeadway: undefined, newWeekendShare: undefined, guide: undefined, achievements: undefined, home: undefined, borders: undefined, ...newGameHeader(fresh) }
     : decoded.header);
   if (!isThisWorld(h)) throw new Error("This save is for another world.");
   if (isRetiredTrackFormat(track)) throw new Error("This save is from an older version of the game and no longer opens.");
@@ -337,7 +338,7 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
   // (China's 17-42 s); awaited here, since the load below holds the worker
   if (st.length > 3) {
     send({ kind: "loadStep", step: "kept trips' key" }); // i18n-ignore
-    await saveNetKey(net, h).then((key) => send({ kind: "netAhead", key }), () => {});
+    await saveNetKey(net, { ...h, borders: savedBorders(h.borders) }).then((key) => send({ kind: "netAhead", key }), () => {});
   }
   // T-3647: a player's game saved before 0.4 keeps the way its single track ran then
   if (import.meta.env.DEV && panicOnLoad) { putPanicOnLoad(false); panicNow(); }
@@ -377,6 +378,7 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
   putHome(h.home);
   putCopyOf(!fresh && typeof h.copy === "string" && h.copy ? h.copy : undefined);
   putModded(withModded(h.modded));
+  putBorders(h.mode === "sandbox" ? savedBorders(h.borders) : {});
   api!.set_cash(h.cash + unsettleAfter(h.clock));
   setMode(h.mode === "sandbox" ? "sandbox" : "normal");
   putLoan(mode === "sandbox" ? null : loanFromSave(h));
@@ -410,6 +412,7 @@ function setNewGame(spec?: NewGameSpec) {
   putHome(undefined);
   putCopyOf(undefined);
   putModded(withModded(undefined));
+  putBorders({});
   putFares(startFares(spec));
   goneLineFares.clear();
 }
@@ -501,7 +504,7 @@ function rowsOwed() {
 // T-4272: demand's results kept while a follow-up waited go into the queue, in order, once none waits; one from a game no
 // longer in hand is dropped (the message that ran the follow-up may open another, whose restart clears riders)
 // (T-4281: a question kept so is answered empty, as one the model cannot answer is)
-whenStateWent((msgs) => { for (const k of msgs) putMessages(messages.then(() => k.game === game ? processMessage(k.m) : failAnswer(k.m, [])).then(pumpBlocks).catch((err) => send({ kind: "error", message: String(err) }))); });
+whenStateWent((msgs) => { for (const k of msgs) putMessages(messages.then(() => k.game === game ? lappedAsync(msgLap(k.m), () => processMessage(k.m)) : failAnswer(k.m, [])).then(pumpBlocks).catch((err) => send({ kind: "error", message: String(err) }))); });
 onmessage = (e: MessageEvent<ToClock>) => {
   const msg = e.data;
   if (msg.kind === "freezeTrace") {
@@ -561,9 +564,14 @@ onmessage = (e: MessageEvent<ToClock>) => {
   if (isPreview(msg)) putPreviewAt(performance.now());
   // T-4214: a station's name, taken by its edit if that still waits in the queue
   if (msg.kind === "stationName") nameArrived(msg.ticket, msg.name, msg.game);
-  putMessages(messages.then(() => processMessage(msg)).then(pumpBlocks).catch(err => send({ kind: "error", message: String(err) })));
+  putMessages(messages.then(() => lappedAsync(msgLap(msg), () => processMessage(msg))).then(pumpBlocks).catch(err => send({ kind: "error", message: String(err) })));
 };
+/** T-4281: a message's name as a task an edit waited behind */
+const msgLap = (m: ToClock) => m.kind === "query" ? "question " + m.q.what : m.kind === "edit" ? "edit " + m.op.op : m.kind;
+/** T-4281: when the message being processed began (wall ms) */
+let msgBegan = 0;
 async function processMessage(msg: ToClock) {
+  msgBegan = wallNow();
   if (msg.kind === "init") {
     if (msg.patch) putPatchMode(msg.patch);
     setBandCheck(patchMode === "check");
@@ -713,7 +721,7 @@ async function processMessage(msg: ToClock) {
       sendOpened();
       sendHome();
       sendState();
-      send({ kind: "snapshot", snapshot: buildSnapshot() });
+      send({ kind: "snapshot", snapshot: buildSnapshot(), why: "start" });
     })().catch((err) => {
       // T-2703: a start that failed (a slot that could not be read among the causes) writes no slot
       letGoSlot();
@@ -725,8 +733,8 @@ async function processMessage(msg: ToClock) {
     // T-988: the game in hand claimed on the account, the other slots settled
     void ready.then(() => { saves.initDone = true; if (import.meta.env.DEV && msg.loadPanic === "late") putPanicOnLoad(true); void cloudKick(); });
     addEventListener("online", () => { void cloudKick(); if (saves.cloudRetryAt) void cloudUp(saves.activeSlot); });
-    setInterval(tick, 1000);
-    setInterval(liveMoney, LIVE_MONEY_MS);
+    setInterval(() => lapped("tick", tick), 1000);
+    setInterval(() => lapped("money", liveMoney), LIVE_MONEY_MS);
     return;
   }
   await ready;
@@ -751,6 +759,7 @@ async function processMessage(msg: ToClock) {
   }
   if (msg.kind === "release") return;
   if (msg.kind === "leave") return await leave(msg);
+  if (msg.kind === "stay") return await stay();
   if (!api) return;
   if (modelDown) {
     const asked = msg.kind === "edit" || msg.kind === "saveSlot" || msg.kind === "import" || msg.kind === "export" || msg.kind === "newGame";
@@ -941,7 +950,23 @@ async function handleMessage(msg: ToClock) {
         saves.dirty = saves.edited = true; saves.editAt = Date.now();
         if (tidied) { forget(); sendState(); }
         sendMoney();
-        scheduleSnapshot();
+        scheduleSnapshot("edit " + msg.op.op);
+      }
+      send({ kind: "edited", seq: msg.seq, ok, issues: [], charge: 0 });
+      return;
+    }
+    if (msg.op.op === "border") {
+      // T-4617: a sandbox's border multiplier, a setting outside the undo history (game/fareUndo.ts keeps its steps);
+      // demand is asked again by the page, which turns the values into the workers' table
+      const { pair, value } = msg.op;
+      const ok = mode === "sandbox" && isBorderPair(pair) && (value === null || (Number.isFinite(value) && value >= 0 && value <= 1));
+      if (ok) {
+        const next = { ...borders };
+        if (value === null) delete next[pair]; else next[pair] = value;
+        putBorders(next);
+        plainWord(msg.seq, true);
+        saves.dirty = saves.edited = true; saves.editAt = Date.now();
+        sendMoney();
       }
       send({ kind: "edited", seq: msg.seq, ok, issues: [], charge: 0 });
       return;
@@ -975,7 +1000,7 @@ async function handleMessage(msg: ToClock) {
         saves.dirty = saves.edited = true; saves.editAt = Date.now();
         if (charge > 0) bookCharge(msg.seq, charge, 0);
         sendState();
-        scheduleSnapshot();
+        scheduleSnapshot("edit link");
         keep();
       }
       send({ kind: "edited", seq: msg.seq, ok: r === 0, issues: r === 0 ? [] : msg.op.on ? issues() : [], charge });
@@ -992,7 +1017,7 @@ async function handleMessage(msg: ToClock) {
         saves.dirty = saves.edited = true; saves.editAt = Date.now();
         if (charge > 0) bookCharge(msg.seq, charge, 0);
         sendState();
-        if (msg.op.op !== "renameBuilding") scheduleSnapshot();
+        if (msg.op.op !== "renameBuilding") scheduleSnapshot("edit " + msg.op.op);
         keep();
         if (charge > 0) void autosave();
       }
@@ -1009,13 +1034,20 @@ async function handleMessage(msg: ToClock) {
       }
       msg.op = r;
     }
+    // T-1447: a clip is read before its edit, only in the tab that saves the game, and the masks under it are in first
+    if (msg.op.op === "pasteClip") {
+      const c = await readClip(msg.op.key);
+      if (!c || !saves.activeLease) return void send({ kind: "edited", seq: msg.seq, ok: false, issues: [c ? "ClipNotHere" : "ClipGone"], charge: 0 }); // i18n-ignore
+      holdClip(c);
+      await parkedOn(masksForClip(c.bytes));
+    }
     await parkedOn(worldWaterIntoModel());
     await parkedOn(masksFor(msg.op));
     if (msg.op.op === "construct" || msg.op.op === "constructAll" || msg.op.op === "constructLine" || msg.op.op === "rebuild") {
       const missing = await parkedOn(groundForBlueprint());
       if (missing) return void send({ kind: "edited", seq: msg.seq, ok: false, issues: [missing], charge: 0 });
     }
-    const tA = performance.now(), forced = takeForced();
+    const waited = waitedFor(msg.sent, msgBegan), tA = performance.now(), forced = takeForced();
     // T-2763: blueprint track taken out carries no train, as a segment put in (T-1780)
     const bpRemove = msg.op.op === "removeEdge" && posted.edges.get(msg.op.edge)?.built === false;
     // T-1071: a train count takes effect a moment ahead, once its trips are on screen
@@ -1039,7 +1071,13 @@ async function handleMessage(msg: ToClock) {
     // T-4272: trains owed services needed, bought as the edit began (their services worked out first)
     bookTrains(api.take_trains_bought());
     const moved = api.take_service_moved();
-    const { r, fault, line, node, skipped, charge: charged, trainCharge, why, picked } = applied;
+    const { r, fault, line, node, skipped, charge: charged, trainCharge, why, picked, pasted } = applied;
+    // T-1447: a pasted clip goes once a slot write holding the paste has gone through (slots.ts `autosave`); one that put
+    // nothing in or does not read goes now; one a newer build wrote waits
+    if (msg.op.op === "pasteClip") {
+      if (r === 0) notePasted(msg.op.key);
+      else if (r !== CLIP_NEWER && r !== CLIP_GONE) void deleteClips([msg.op.key]);
+    }
     refusedLast = r === 0 ? -1 : msg.seq;
     if (msg.op.op === "route") routeEnded(msg.seq, r === 0 ? node : undefined);
     api.set_edit_lead(0); // a refused edit leaves it set
@@ -1049,7 +1087,7 @@ async function handleMessage(msg: ToClock) {
     // an op of two edits (T-1899) says what both charged
     const charge = r === 0 ? charged ?? api.last_charge() : 0;
     const op = msg.op, seq = msg.seq;
-    const answer = (early?: boolean, held?: Float32Array[]) => send({ kind: "edited", seq, ok: r === 0, issues: r === 0 ? why ?? [] : r === INSERT_REFUSED ? ["InsertStop"] : r === DROP_REFUSED ? ["DropStop"] : r === ORDER_REFUSED && fault ? [`StopOrder:${fault.join(":")}`] : issues(), charge, line, node, paid: paidFor(op), skipped, picked, ms: { apply: tB - tA, ...timing, ...forced, total: performance.now() - tA }, early, held }); // i18n-ignore
+    const answer = (early?: boolean, held?: Float32Array[]) => send({ kind: "edited", seq, ok: r === 0, issues: r === 0 ? why ?? [] : r === INSERT_REFUSED ? ["InsertStop"] : r === DROP_REFUSED ? ["DropStop"] : r === ORDER_REFUSED && fault ? [`StopOrder:${fault.join(":")}`] : r === MOVE_REFUSED && why ? why : r === CLIP_NEWER ? ["ClipNewer"] : r === CLIP_UNREADABLE ? ["ClipUnreadable"] : r === CLIP_GONE ? ["ClipGone"] : issues(), charge, line, node, paid: paidFor(op), skipped, picked, pasted, ms: { apply: tB - tA, ...timing, ...forced, ...waited, total: performance.now() - tA }, early, held }); // i18n-ignore
     if (r !== 0) return answer();
     placedNameless(api, msg.op, game);
     // T-4145: what the page can show of the edit, before its rows and network (a stop click's line path, T-4114)
@@ -1118,7 +1156,7 @@ async function handleMessage(msg: ToClock) {
       // T-3758: a line's fare mode changes no train's run, yet demand reads it; T-3892: nor need a boat size (its riders, fares);
       // T-3915: nor BRT on a route with no road in town (its fares); T-3944: which a Construct turns on
       const brtOn = (op.op === "constructLine" || op.op === "constructAll" || op.op === "construct") && charge > 0;
-      if (demand.length || op.op === "undo" || op.op === "redo" || op.op === "separate" || op.op === "lineFareDist" || op.op === "ferryBoat" || op.op === "busBrt" || brtOn || stationsKey() !== snapStations) scheduleSnapshot();
+      if (demand.length || op.op === "undo" || op.op === "redo" || op.op === "separate" || op.op === "lineFareDist" || op.op === "ferryBoat" || op.op === "busBrt" || brtOn || stationsKey() !== snapStations) scheduleSnapshot("edit " + op.op);
       if (!answered) { answered = true; answer(); }
       keep();
       // Paid for something: keep it (T-029, autosave on construct).
@@ -1131,6 +1169,12 @@ async function handleMessage(msg: ToClock) {
     // a service edit's first step only before its state (T-3655)
     trips && api.has_riders() ? editSteps(service) : undefined,
     hold || stops, stops);
+  } else if (msg.kind === "copyTo") {
+    // T-1447: the pick as a clip waiting for game `origin`'s next load
+    const bytes = api.clip(new Uint32Array(msg.edges), new Uint32Array(msg.stations));
+    const left = api.clip_left_out();
+    const ok = bytes.length > 0 && await writeClip({ origin: msg.origin, from: msg.from, at: Date.now(), level: SAVE_LEVEL, bytes });
+    send({ kind: "copied", seq: msg.seq, ok, left });
   } else if (msg.kind === "stationName") {
     // T-4214: stations placed before their name came take it now, in the state their edit's follow-up sends (it goes ahead
     // of that state, `goesAhead`), or in a rows state of its own once that state went
@@ -1285,9 +1329,11 @@ async function handleMessage(msg: ToClock) {
       : q.what === "today" ? today()
       : q.what === "lineHeld" ? (q.rows && api.line_period_count(q.line) > 3 ? api.line_row_held(q.line) : api.line_held(q.line))
       : q.what === "lineNudges" ? api.line_nudges(q.line, !!q.weekend)
+      : q.what === "lineMoveCount" ? Float64Array.of(api.line_move_count(q.line))
+      : q.what === "trainPartners" ? Float64Array.from(api.train_partners(q.line, q.run, q.dep))
       : q.what === "lineMarks" ? api.line_marks(q.line)
       : q.what === "lineRelated" ? api.line_related(q.line, complexOfNodes())
-      // T-2603: the line's timetable chart, four numbers a trip (`TrackApi.line_trips`)
+      // T-2603: the line's timetable and chart, `TRIP_STRIDE` numbers a trip (`TrackApi.line_trips`, ui/inspector/lineTrips.ts)
       : q.what === "lineTrips" ? api.line_trips(q.line, q.t0, q.t1)
       // T-3346: a station's departures board, three numbers a departure (`TrackApi.station_departures`)
       : q.what === "stationDeps" ? api.station_departures(q.line, q.node, q.t0, q.t1)

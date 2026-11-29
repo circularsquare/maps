@@ -164,9 +164,9 @@ fn headway_and_detour(cash: f64) -> (TrackApi, u32) {
 /// T-4272 (her 11-25: "yes can buy trains after confirm, thats fine to make money go negative"): deleting track a
 /// running headway line uses sends it the long way round; the delete is answered at once and the trains the longer round
 /// trip needs are bought once its services are worked out, as the whole path buys them at the click, through its undo
-/// (which gives no money back, as today) and redo. An edit that can move running trains is owed alone: a station owed
-/// before it (on the detour, no line there yet) is worked out first, and a station clicked while the delete's services
-/// are owed (on the detour, the line there now) works those out first.
+/// (which gives no money back, as today) and redo. A station owed before it (on the detour, no line there yet) is owed
+/// with it (T-4442), and a station clicked once its train work ran (on the detour, the line there now) is owed alone, so
+/// each ends as the whole path edit for edit (a run clicked faster is one edit: `a_quick_run_on_running_track_...`).
 #[test]
 #[ignore = "the branch's DeleteEdge leaves a line on the deleted piece broken (derived_route_tests t4036), not sent the long way round: the delete needs no trains"]
 fn trains_a_delete_needs_are_bought_after_its_answer() {
@@ -186,6 +186,8 @@ fn trains_a_delete_needs_are_bought_after_its_answer() {
     assert_eq!(a.cash, cash, "nothing bought at the click");
     let now = b.w.svc.lines[line as usize].trains;
     assert!(b.cash < cash && now.iter().max() > trains.iter().max(), "the long way round needs trains: {trains:?} to {now:?}, cash {cash} to {}", b.cash);
+    assert!(a.settle_owed());
+    assert_eq!(seen(&a), seen(&b), "after the station and the delete");
     let (x, y) = detour_mid(&a);
     assert_eq!(station_at(&mut a, x, y), 0, "{}", a.issues());
     assert_eq!(station_at(&mut b, x, y), 0, "{}", b.issues());
@@ -494,4 +496,64 @@ fn reads_after_a_station_at_a_joint_of_running_track_answer_before_the_settle() 
     assert!(a.settle_owed());
     assert!(!a.w.svc.lines[l as usize].stale(&a.w.net));
     assert!(!a.line_stretch_speeds(l).is_empty(), "its speeds again once its services are worked out");
+}
+
+/// T-4442 (her 11-27 yes): stations clicked on a running line's track one after another are owed together, the later
+/// ones without waiting for the train work of those before, which runs in pieces (`settle_owed_step`): a click between
+/// its pieces begins it again over both, ending exactly as when both came before it began. On track one line uses, that
+/// is also where the same clicks made slowly end. Undoing the whole run puts back exactly what was there before it,
+/// also when one of its later clicks was undone and made again first.
+#[test]
+fn a_quick_run_on_running_track_is_worked_out_as_one_edit() {
+    let make = || {
+        let (mut a, _) = line_and_blueprint();
+        a.set_now(8.0 * 3600.0);
+        a
+    };
+    let (mut a, mut c, mut b) = (make(), make(), make());
+    b.set_answer_first(false);
+    let start = seen(&b);
+    let rates = |a: &TrackApi| (a.w.net.line_tph.clone(), a.w.net.line_phase.clone(), a.w.net.line_tph_rest.clone());
+    let start_rates = rates(&b);
+    // a: both clicks before the train work; c: the second between its pieces
+    assert_eq!(station_at(&mut a, 2000.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(station_at(&mut c, 2000.0, 0.0), 0, "{}", c.issues());
+    assert!(c.settle_owed_step(), "the weekdays' services rebuilt, more to come");
+    assert!(c.settle_owed_step(), "their weekend copy, more to come");
+    assert!(a.w.owes_trains() && c.w.owes_trains());
+    assert_eq!(station_at(&mut a, 4000.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(station_at(&mut c, 4000.0, 0.0), 0, "{}", c.issues());
+    assert!(a.owes() && c.owes(), "the second click owed with the first, not worked out first");
+    assert_eq!(a.cash.to_bits(), start.3, "nothing bought at a click");
+    for x in [2000.0, 4000.0] {
+        assert_eq!(station_at(&mut b, x, 0.0), 0, "{}", b.issues());
+    }
+    assert!(a.settle_owed());
+    let mut steps = 0;
+    while c.settle_owed_step() {
+        steps += 1;
+    }
+    assert_eq!(steps, 2, "begun again: services, weekend copy, then the rest");
+    assert!(c.settle_owed());
+    assert_eq!(seen(&a), seen(&c), "a click between the pieces ends as one before them");
+    assert_eq!(rates(&a), rates(&c));
+    assert_eq!(a.w.svc.cap.canonical(), c.w.svc.cap.canonical());
+    assert_eq!(seen(&a), seen(&b), "on one line's track, as the clicks made slowly");
+    let moved = seen(&a);
+    assert!((&moved.5, &moved.6, &moved.7) != (&start.5, &start.6, &start.7), "the stations moved the line's trains or where they run from");
+    // the whole run undone, and with a later click undone and made again first
+    let put_back = || crate::track::world::RUNS_PUT_BACK.with(|x| x.get());
+    let p0 = put_back();
+    for x in [&mut a, &mut c] {
+        assert_eq!(x.undo(), 0, "{}", x.issues());
+        assert_eq!(x.redo(), 0, "{}", x.issues());
+        assert_eq!(x.undo(), 0, "{}", x.issues());
+    }
+    for x in [&mut a, &mut c] {
+        assert_eq!(x.undo(), 0, "{}", x.issues());
+        assert_eq!(rates(x), start_rates, "the rates before the run, to the bit");
+        let now = seen(x);
+        assert_eq!((&now.0, &now.1, &now.2, &now.5), (&start.0, &start.1, &start.2, &start.5), "the network and trains before the run");
+    }
+    assert_eq!(put_back() - p0, 2, "each run's first undo put back the rates from before it");
 }

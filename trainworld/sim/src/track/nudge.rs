@@ -69,6 +69,13 @@ fn held_at(net: &Network, l: u32, s: usize, weekend: bool) -> Option<f32> {
     if weekend { net.offset_rest_at(l, s) } else { net.offset_at(l, s) }
 }
 
+/// The offset line `l`'s slot `s` runs at unheld: on weekends, for a line running its weekday departures there, the
+/// weekday's held offset (its weekend phase is the weekday's), else 0. A weekend hold counts from the spacing too, so
+/// a weekend row shows what runs, and goes back to unheld at this value.
+fn unheld_at(net: &Network, l: u32, s: usize, weekend: bool) -> f32 {
+    if weekend && !net.runs_own_weekend(l as usize) { net.offset_at(l, s).unwrap_or(0.0) } else { 0.0 }
+}
+
 impl TrackWorld {
     /// The slots row `row` of line `l` (its rows in the day's order) sets the departures of: those whose
     /// timetable is that row's (`Network::place`).
@@ -103,7 +110,7 @@ impl TrackWorld {
             let tph = self.tph_on_day(a, s, weekend);
             if tph <= 0.0 { continue }
             let h = 3600.0 / tph;
-            let now = shown(held_at(net, a, s, weekend).unwrap_or(0.0), h);
+            let now = shown(held_at(net, a, s, weekend).unwrap_or_else(|| unheld_at(net, a, s, weekend)), h);
             let d = ((now + by).clamp(-0.5 * h, 0.5 * h) - now) as f32;
             if d.abs() < 1e-3 { continue }
             // on weekends every line timed with it in any slot is held, so a timed pair keeps one `rest_on` and is not
@@ -112,8 +119,9 @@ impl TrackWorld {
             for m in group(&timed, a) {
                 let held = held_at(net, m, s, weekend);
                 let offset = if m == a || held.is_some() || weekend {
-                    let o = held.unwrap_or(0.0) + d;
-                    Some((shown(o, h).abs() >= ZERO_S).then_some(o))
+                    let base = unheld_at(net, m, s, weekend);
+                    let o = held.unwrap_or(base) + d;
+                    Some((shown(o - base, h).abs() >= ZERO_S).then_some(o))
                 } else {
                     None
                 };
@@ -138,7 +146,7 @@ impl TrackWorld {
             let h = 3600.0 / tph;
             let held = held_at(net, a, s, weekend);
             let others = group(&pairs, a).into_iter().filter(|&m| m != line).collect();
-            return Some((held.map_or(0.0, |o| shown(o, h)), 0.5 * h, held.is_some(), others));
+            return Some((shown(held.unwrap_or_else(|| unheld_at(net, a, s, weekend)), h), 0.5 * h, held.is_some(), others));
         }
         Some((0.0, 0.0, false, vec![]))
     }
@@ -186,6 +194,7 @@ pub(super) fn release(n: &mut Network, l: u32) -> Vec<NudgeSet> {
 pub(super) fn lines_of(op: &Op, out: &mut Vec<u32>) {
     match op {
         Op::Nudge(v) => out.extend(v.iter().map(|x| x.line)),
+        Op::MoveTrain { line, .. } => out.push(*line),
         Op::Batch(v) => v.iter().for_each(|o| lines_of(o, out)),
         _ => {}
     }

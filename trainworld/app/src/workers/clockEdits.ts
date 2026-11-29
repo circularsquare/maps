@@ -8,14 +8,14 @@ import { letterOf } from "../game/lineLetter";
 import { cloneName, cloneSymbol } from "../game/cloneNames";
 import { capTransfer, faresOf, FERRY_FARE_KEYS, kindFares, MEDIUM, tidyHsr, tidyTransfer } from "../game/fareCurve";
 import { FARE_BASELINE, FARE_E, keepOwn } from "../game/income";
-import { type SaveHeader } from "./saveFile";
+import { type Clip, type SaveHeader } from "./saveFile";
 import type { EditOp, PaidFor, PiInput, RouteAsk, RouteEnd, StationAt } from "./protocol";
 
 /** `add_station`'s kind for a station placed on an edge, the click and its ghost alike: 2 places it off the track as an
  * anchor, the edge left whole (T-4037); 4 would split the edge, as stations were placed before. */
 export const STATION_KIND = 2;
 import { saves } from "./slots";
-import { addPorts, newLineRows, newLineWeekends, nextBusName, renameBusStop, renameComplex, renameStation, renameStations } from "./clockDemand";
+import { addPorts, connectBusStop, newLineRows, newLineWeekends, nextBusName, renameBusStop, renameComplex, renameStation, renameStations } from "./clockDemand";
 import { cityFares, setLineFare } from "./clockFares";
 import { stateRows } from "./clockMain";
 import { settleOwedNow } from "./clockFollowUp";
@@ -56,7 +56,7 @@ function hsrShare(a: TrackApi, line: number): number {
   return all > 0 ? fast / all : 0;
 }
 
-export type Applied = { r: number; fault?: number[]; line?: number; node?: number; skipped?: number; charge?: number; trainCharge?: number; why?: string[]; picked?: number[] };
+export type Applied = { r: number; fault?: number[]; line?: number; node?: number; skipped?: number; charge?: number; trainCharge?: number; why?: string[]; picked?: number[]; /** T-1447 */ pasted?: number[] };
 
 /** T-4608: after an edit of picked parts, the pieces they came to (`TrackApi::last_cut_pick`), the pick after it */
 const cutPick = (a: TrackApi, r: number, parts: number[] | undefined) => (r === 0 && parts?.length ? Array.from(a.last_cut_pick()) : undefined);
@@ -254,6 +254,10 @@ function applyInner(op: EditOp): Applied {
       return { r: renameStations(a, op.nodes, op.names) };
     case "renameBusStop":
       return { r: renameBusStop(a, op.stops, op.x, op.y, op.name) };
+    case "connectBusStop":
+      return { r: connectBusStop(a, op.stops, op.x, op.y, op.kind, op.target, op.tx, op.ty) };
+    case "disconnectBusStop":
+      return { r: a.disconnect_keep(op.keep, op.kind, op.target) };
     case "bindStation":
       return { r: a.set_station_bound(op.node, op.bound) };
     case "bindAll":
@@ -331,6 +335,17 @@ function applyInner(op: EditOp): Applied {
         trainCharge += a.last_train_charge();
       }
       return { r, line: id, charge, trainCharge };
+    }
+    case "pasteClip": {
+      const c = clipInHand;
+      clipInHand = null;
+      if (!c) return { r: CLIP_GONE };
+      const check = TrackApi.clip_check(c.bytes, c.level);
+      if (check !== 0) return { r: check === 1 ? CLIP_NEWER : CLIP_UNREADABLE };
+      const r = a.paste(c.bytes, c.level);
+      const pasted = Array.from(a.last_paste());
+      if (r === 0) stepPastedNames(a, pasted);
+      return { r, pasted };
     }
     case "copyLine": {
       const id = a.new_line_id();
@@ -444,6 +459,13 @@ function applyInner(op: EditOp): Applied {
       return { r: a.set_line_row_weekend(op.line, Uint32Array.from(op.counts), Uint32Array.from(op.headways)) };
     case "nudgeRow":
       return { r: a.nudge_row(op.line, op.row, op.by, !!op.weekend) };
+    case "resetMoves":
+      return { r: a.reset_moves(op.line) };
+    case "moveTrain": {
+      const r = a.move_train(op.line, op.run, op.dep, op.by);
+      const why = r === 0 ? "" : a.move_refusal(op.line, op.run, op.dep, op.by);
+      return why ? { r: MOVE_REFUSED, why: [why] } : { r };
+    }
     case "lineLook": {
       let colour = 0;
       if (op.colour === undefined) {
@@ -542,6 +564,9 @@ function applyInner(op: EditOp): Applied {
     case "borrow":
     case "repay":
       return { r: loanOp(op) };
+    case "border":
+      // T-4617: the clock worker's message handler sets it, outside any apply
+      return { r: 1 };
     case "link":
       return { r: op.on ? a.link_stations(op.a, op.b) : a.unlink_stations(op.a, op.b) };
     case "separate":
@@ -581,12 +606,47 @@ export function paidFor(op: EditOp): PaidFor | undefined {
   return paid.line !== undefined || nodes.length || edges.length ? paid : undefined;
 }
 
+/** T-1447: a pasteClip's clip, read by the worker before the edit (`holdClip`) */
+let clipInHand: Clip | null = null;
+export function holdClip(c: Clip) { clipInHand = c; }
+/** `apply`'s answers for a pasteClip whose clip a newer build wrote, that does not read, or that is gone */
+export const CLIP_NEWER = -4, CLIP_UNREADABLE = -5, CLIP_GONE = -6;
+
+/** T-1447: a pasted line whose name or symbol the game already uses is stepped as Copy line steps it, in the paste's
+ * undo step. */
+function stepPastedNames(a: TrackApi, pasted: number[]) {
+  const ne = pasted[0], ns = pasted[1 + ne], nl = pasted[2 + ne + ns];
+  const mine = new Set(pasted.slice(3 + ne + ns, 3 + ne + ns + nl));
+  const names = new Set<string>(), symbols = new Set<string>();
+  const info = a.lines_info();
+  for (let i = 0; i < info.length; i += 22) {
+    if (mine.has(info[i])) continue;
+    const nm = a.line_name(info[i]);
+    names.add(nm);
+    symbols.add((a.line_symbol(info[i]) || letterOf(nm)).toLowerCase());
+  }
+  for (let i = 0; i < info.length; i += 22) {
+    const id = info[i];
+    if (!mine.has(id)) continue;
+    const nm = a.line_name(id), sym = a.line_symbol(id) || letterOf(nm);
+    const name = names.has(nm) ? cloneName(nm, names) : nm;
+    const symbol = symbols.has(sym.toLowerCase()) ? cloneSymbol(sym, symbols) : a.line_symbol(id);
+    names.add(name);
+    symbols.add((symbol || letterOf(name)).toLowerCase());
+    if (name === nm && symbol === a.line_symbol(id)) continue;
+    a.join_edit(true);
+    a.set_line_badge(id, name, info[i + 1], symbol);
+  }
+}
+
 /** `apply`'s answer for an insertStop with nowhere to go (the track model's own codes are >= 0) */
 export const INSERT_REFUSED = -1;
 /** the same for a dropStop or endLineAt the line cannot take (T-1791) */
 export const DROP_REFUSED = -2;
 /** the same for an orderStops with no route between two stops in a row (T-2895) */
 export const ORDER_REFUSED = -3;
+/** the same for a moveTrain at a limit (T-4597), its `why` the refusal */
+export const MOVE_REFUSED = -4;
 
 export function issues(): string[] {
   return api!.issue_kinds().split("\n").filter(Boolean);
@@ -602,17 +662,21 @@ export function buildingQuoteAnswer(id: number | null, corners: number[]): Float
 
 /** T-3321: the "rebuildQuote" query's answer: the quote's length, `TrackApi::rebuild_parts_quote`'s quote (T-4518: with
  * `parts`, its ids those after the parts are cut out), the length of the stretches those ids are (`last_cuts`, T-4608)
- * and the stretches, then the kinds of why pieces are refused as character codes, joined by newlines. */
+ * and the stretches, then the kinds of why pieces are refused as character codes, joined by newlines, then (T-3060)
+ * how the changed edges would look (`rebuild_quote_looks`) and its length as the last number. */
 export function rebuildQuoteAnswer(edges: number[], stations: number[], level: number | null, kind: number, tracks: number, parts: number[] = []): Float64Array {
   const q = api!.rebuild_parts_quote(new Uint32Array(edges), new Uint32Array(parts), new Uint32Array(stations), level ?? 99, kind, tracks);
   const cuts = parts.length ? api!.last_cuts() : new Float64Array(0);
   const kinds = api!.issue_kinds();
-  const out = new Float64Array(2 + q.length + cuts.length + kinds.length);
+  const looks = api!.rebuild_quote_looks();
+  const out = new Float64Array(2 + q.length + cuts.length + kinds.length + looks.length + 1);
   out[0] = q.length;
   out.set(q, 1);
   out[1 + q.length] = cuts.length;
   out.set(cuts, 2 + q.length);
   for (let i = 0; i < kinds.length; i++) out[2 + q.length + cuts.length + i] = kinds.charCodeAt(i);
+  out.set(looks, 2 + q.length + cuts.length + kinds.length);
+  out[out.length - 1] = looks.length;
   return out;
 }
 

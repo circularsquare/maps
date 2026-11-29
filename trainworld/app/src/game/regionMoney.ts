@@ -12,7 +12,7 @@
 import { computed } from "@preact/signals";
 import { mainDemandByDay, type DemandView, type LineDemand } from "./demand";
 import { stationZone } from "./listScope";
-import { baseTrips, busUpkeepDay, lineGeo, liveMoney, moneyState, moneyTerms, moneyWorld, scalesOf, type LineGeo, type MoneyTerms } from "./money";
+import { baseTrips, busUpkeepDay, lineGeo, liveMoney, moneyState, moneyTerms, moneyWorld, scalesOf, SNAP_CHECK, type LineGeo, type MoneyTerms } from "./money";
 import { placeAt, zonesLoaded } from "./zones";
 import { zoneCountry } from "./cities";
 import { runFactorOf } from "./income";
@@ -70,7 +70,7 @@ export const lineShares = computed(() => {
   if (checkPatches()) freshly(() => {
     const whole: LineShares = new Map(), base = baseTrips(w, dv, m.fares, 0), byId = stopsById(w);
     for (const l of w.save.lines) { const st = w.lineStats[l.id]; if (st && st.status === "running" && l.stops.length >= 2) whole.set(l.num, shareWith(shareParts(l, st, lineGeo(w, l, byId), dv?.lines.get(l.id), m, byId), base.get(l.id) ?? 0)); }
-    if (!sameBuilt(out, whole)) console.error("T-4150 check: the region shares kept per line differ from a whole build");
+    if (!sameBuilt(out, whole, SNAP_CHECK)) console.error("T-4150 check: the region shares kept per line differ from a whole build");
   });
   return out;
 });

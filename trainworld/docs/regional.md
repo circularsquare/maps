@@ -38,6 +38,22 @@ Generate **total** all-mode trips, then let the player's network earn rail's sha
   area (the EU 27, Norway, Iceland, Switzerland, Liechtenstein and the UK, by the rows' `country`;
   `OPEN_AREA_BORDER`, T-809), else `0.26 x min(y_i / y_US, 1)^1.5` (the origin's income). Each
   6 km zone's two normalisers are computed offline at its centre.
+- **Closed borders** (T-4634): `b` is 0 between two countries `pipeline/borders.json` gives a commute factor of
+  0 (the two Koreas, India and Pakistan, Ukraine with Russia and Belarus, Armenia with Azerbaijan and Turkey,
+  Azerbaijan with Georgia and Russia, Algeria and Morocco), which reach the market as the world's `closed`
+  (registry `market.national`, game/cities.ts `CLOSED_BORDERS`). The rows, near totals and normalisers are made
+  without it: the composition takes the near totals across a closed border to 0, and those trips are gone, not
+  sent elsewhere.
+- **A border table** (T-4632, `MarketPacks::set_borders`, game/borderTable.ts): per country pair two ratios. A
+  pair's `b` is times the first, held at 1 (on a closed pair the rule's `b`), and the near totals the rows carry
+  times what that does to the pair's trips both ways at the places' centres; its commutes and everyday outings
+  across a zone line are times the second. Every market part is composed again under a new table, without the
+  corridor file. With a table or a closed border, a place's trips with places that have no zone (`leaving_by`,
+  a selection's away) stay the rule's. The table is a sandbox's border multipliers (T-4617, game/borderMults.ts):
+  the player's long-trip factor v for a pair over the pair's own s (the share of its long trips with no border that
+  the rule keeps, both ways, weighed by trips, as if open on a closed pair) is the first ratio, 10^6 for v = 1 (no
+  border at all), and the same held at 1 / today's commute factor the second. A change composes every part again,
+  so every network's trips are calculated again, as after a fare change; one during that starts them again at once.
 - **The long-trip pull** (T-3240, `pipeline/market_pull.json`, `"on": true` from the 2026-11-12 world
   rebuild, which rebuilt every pack's market file with it, so packs, rows and registry rule never mix
   with and without it): a destination place's
@@ -258,9 +274,11 @@ on routed drives.
 
 Origin access is population-weighted; destination access uses population and jobs. Each site offers
 nearby stations through the local layer's walk and, where it applies, rides (5.3). Each zone end
-keeps its 8 best-weighted stations, then up to 10 in all, the best station of each track component
-none of those is on (an inter-city line not linked to a city's metro), best first; a station only
-bus routes or lines with no trains stop at takes no such slot [T-1506]. The longer trips, commutes and outings between zones and the trip explorer use the same
+keeps its 8 best-weighted stations, then up to 10 in all, best first: the best station of each track
+component none of those is on (an inter-city line not linked to a city's metro) [T-1506], then the
+best station of a line longer along its stops than any line the list has (an inter-city line the metro
+does reach, whose own station a zone of many metro stops would otherwise drop, sending every long trip
+by metro to it) [T-4567]; a station only bus routes or lines with no trains stop at takes neither slot. The longer trips, commutes and outings between zones and the trip explorer use the same
 lists. They feed the common strategy graph. Local feeder lines, transfers and the
 intercity service receive actual loads and boardings. No express-only route or station-city
 affiliation bypasses the player's local network.

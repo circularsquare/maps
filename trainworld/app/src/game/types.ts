@@ -206,13 +206,20 @@ export interface Save {
   keeps?: KeepInput[];
 }
 
-/** A kept bus stop with a name (T-4080, `TrackApi.keeps`): the spot the name belongs to, world metres. The bus stops within
- * `KEEP_M` of it take the name. */
+/** A kept bus stop (T-4080, `TrackApi.keeps`): a spot with a name, connections (T-4083) or both, world metres. The bus
+ * stops within `KEEP_M` of it are that stop. */
+/** the sim's `u32::MAX` for no kept stop: an edit given it makes a new one where it asks */
+export const NO_KEEP = 0xffffffff;
+
 export interface KeepInput {
   id: number;
   x: number;
   y: number;
+  /** "" for none */
   name: string;
+  /** its connections that hold, made from either side (`TrackApi.keep_links`): kind (0 a station, 1 a kept stop), then
+   * the station's node or the kept stop's id, flat */
+  links: number[];
 }
 
 /** A station building as the track model lists it (T-2217, `TrackApi.buildings_info`). */
@@ -456,6 +463,8 @@ export type Selection =
   | { kind: "city"; city: string }
   /** T-2395: the all cities view, the Cities tab's first row */
   | { kind: "world" }
+  /** T-4631: a country's view, opened from the Cities tab's countries list; ISO 3166 alpha-2 */
+  | { kind: "country"; country: string }
   /** T-2124: the achievements, opened from the Cities tab */
   | { kind: "achievements" }
   /** the trip explorer (T-195): where a trip starts and ends, world metres; `to` null until the

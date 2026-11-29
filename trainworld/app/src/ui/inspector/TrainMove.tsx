@@ -1,0 +1,73 @@
+// T-4556 (T-4511 stage 14): the arrows above the picked train's column in the schedule window's timetable, moving it earlier
+// or later than its row puts it (game/trainMove.ts). At a limit the step knocks and the arrow's hover names the reason.
+
+import { useEffect } from "preact/hooks";
+import { t, tList } from "../../i18n";
+import { edit, world } from "../../game/world";
+import type { LineInput } from "../../game/types";
+import { MOVES_SHOWN } from "./trainPick";
+import { useClockQuery } from "../useClockQuery";
+import { moveKey, moveLimit, movesSeen, pendingMove, stepMove, type MoveLimit, type MoveTarget } from "../../game/trainMove";
+import { Stepper } from "../widgets";
+import { NUDGE_STEPS, offsetSize, offsetText } from "./schedule";
+
+/** A time of day as a limit's hover names it, local: "7:38". */
+function hm(at: number, shift: number): string {
+  const m = ((Math.floor((at + shift) / 60) % 1440) + 1440) % 1440;
+  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
+}
+
+/** Why the train goes no further that way, or null to keep the arrow's own hover. */
+function limitText(l: MoveLimit, nameOf: (node: number) => string, shift: number): string | null {
+  const station = l.node === null ? "" : nameOf(l.node), time = l.at === null ? "" : hm(l.at, shift);
+  switch (l.why) {
+    case "Leaves": return t("trainMove.leaves", { station, time });
+    case "Arrives": return t("trainMove.arrives", { station, time });
+    case "Close": return t("trainMove.close", { time });
+    case "Far": return t("trainMove.far");
+    case "NoTimetable": return t("trainMove.circle");
+    case "NoTrain": return null;
+  }
+}
+
+/** A train's bullet's hover for its move: "Moved 2 min later"; empty for a train not moved. */
+export function movedText(moved: number): string {
+  if (Math.abs(moved) < 0.5) return "";
+  return t(moved > 0 ? "trainMove.movedLater" : "trainMove.movedEarlier", { by: offsetSize(moved) });
+}
+
+/** T-4612: the timetable tool that puts every train the player moved on line `l` back where its row puts it: one edit, one undo.
+ * Absent while none is moved. */
+export function ResetMoves({ l }: { l: LineInput }) {
+  const w = world.value;
+  const n = useClockQuery({ what: "lineMoveCount", line: l.num }, [l.num, w?.version], (d) => d[0] ?? 0) ?? 0;
+  if (!MOVES_SHOWN || n <= 0) return null;
+  return (
+    <button type="button" class="btn text mini" onClick={() => { pendingMove.value = null; void edit({ op: "resetMoves", line: l.num }, false, true); }}>
+      {t("trainMove.reset", { count: n })}
+    </button>
+  );
+}
+
+/** The stepper for train `m`, moved `moved` s now as the timetable's trips read at world version `version` say; `nameOf` names a
+ * station by its node. */
+export function TrainMove({ m, moved, version, nameOf, shift }: { m: MoveTarget; moved: number; version: number; nameOf: (node: number) => string; shift: number }) {
+  useEffect(() => movesSeen(version), [version]);
+  const key = moveKey(m), p = pendingMove.value;
+  const now = p?.key === key ? p.target : moved;
+  const l = moveLimit.value;
+  // the reason holds while the train is still at that end
+  const at = l && l.key === key && Math.abs(now - l.limit) < 0.5 ? l : null;
+  const why = at && limitText(at, nameOf, shift);
+  // the other lines' trains timed with this one (on a weekday), named on the value's hover
+  const w = world.value;
+  const timed = useClockQuery({ what: "trainPartners", line: m.line, run: m.run, dep: m.at }, [m.line, m.run, m.at, w?.version], (d) => Array.from(d));
+  const names = (timed ?? []).map((n) => w?.save.lines.find((x) => x.num === n)?.name).filter((x): x is string => !!x);
+  const step = (d: number) => (at && Math.sign(d) === at.dir ? false : stepMove(m, now, now + d));
+  return (
+    <Stepper value={offsetText(now)} label={t("schedule.offsetLabel")} steps={{ by: NUDGE_STEPS, tip: t("schedule.offsetSteps") }}
+      tipDown={(at?.dir === -1 && why) || t("schedule.offsetEarlier")} tipUp={(at?.dir === 1 && why) || t("schedule.offsetLater")}
+      tipValue={names.length ? t("trainMove.timed", { lines: tList(names), count: names.length }) : undefined}
+      onStep={step} />
+  );
+}

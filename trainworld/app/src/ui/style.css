@@ -268,6 +268,7 @@ table.sched td.sched-offset .stepper .v { min-width: 50px; }
 .sp-left .h:first-child { margin-top: 6px; }
 .sp-left .h.set-by { font-weight: 400; color: var(--muted); align-items: center; }
 .sp-left .h.set-by .right { margin-left: 12px; color: var(--text); }
+.sp-left .h.set-by .related-toggle { margin-left: auto; }
 /* T-3542: the periods rows under Set by: the game's, then this line's own, their switches in one column */
 .sp-periods { display: grid; grid-template-columns: max-content 1fr auto; align-items: center; column-gap: 12px; row-gap: 6px; margin: 8px 0 10px; }
 .sp-periods-label { color: var(--muted); }
@@ -329,6 +330,13 @@ table.sched td.sched-offset .stepper .v { min-width: 50px; }
 .tt-veil { position: absolute; inset: 0; z-index: 1; background: var(--bg); opacity: 0.65; pointer-events: none; }
 .tt-col.on, .tt-bullet.on { z-index: 1; pointer-events: none; }
 .tt-col.on { background: var(--shade); opacity: 1; }
+/* T-4555: the picked train, its column tinted in its line's ink, over the drawn columns it lands on */
+.tt-col.picked, .tt-bullet.picked { z-index: 1; }
+/* T-4556: the picked train's arrows, over its column in the head's top band; a dot over a moved train's bullet */
+.tt-move { position: absolute; top: 3px; z-index: 1; transform: translateX(-50%); white-space: nowrap; }
+.tt-move .stepper .v { min-width: 52px; background: var(--bg); }
+.tt-bullet.moved::before { content: ""; position: absolute; top: -4px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--text); }
+.tt-col.picked { opacity: 1; color: var(--ink); background-color: color-mix(in srgb, var(--ink) 15%, var(--bg)); background-image: inherit; }
 .tt-chart { margin-top: 6px; cursor: grab; user-select: none; touch-action: pan-x pan-y; }
 .tt-scroll.dragging, .tt-scroll.dragging *, .tt-chart:active { cursor: grabbing; }
 /* T-3817: over a drawn column the hovered one lands on, the table's own background */
@@ -686,6 +694,12 @@ body.resizing, body.resizing * { user-select: none; }
 /* T-2016: a row of bullets, 2 px apart whatever their widths and whatever gap the row around them keeps */
 .bullets { display: inline-flex; align-items: center; gap: 2px; flex: none; }
 .place-link { cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+/* T-4617: the country view's border rows keep the multipliers in one column whether or not a row has its back button */
+.border-rows > li > .border-back { width: 28px; flex: none; }
+/* T-4646: the trips a day in one column, right-aligned, whatever the figure's length */
+.border-rows > li > .border-trips { width: 64px; flex: none; }
+.border-rows > li > .border-mult { width: 52px; flex: none; }
+.border-rows .show-more { color: var(--muted); }
 /* T-521: a station row keeps at least 3 bullets, its name gives way */
 .rows.stations > li { gap: 4px; }
 .rows.stations .grow { flex: 1 1 0; min-width: 0; }
@@ -707,6 +721,8 @@ body.resizing, body.resizing * { user-select: none; }
 .badge-edit { display: inline-flex; padding: 0; border: 0; background: transparent; cursor: pointer; flex: none; font: inherit; }
 .badge-edit:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .line-list-actions, .line-stop-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+/* the name filter under the Lines and Stations lists' buttons (ui/listParts.tsx `ListFind`) */
+.list-find { display: block; margin-bottom: 8px; }
 .line-identity input { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--rule); }
 .line-stop-actions { justify-content: flex-start; margin-top: 12px; }
 .top-speed .val .btn { margin-left: 8px; }
@@ -1128,7 +1144,7 @@ rect.now { fill-opacity: .45; }
 .h .related-toggle, .h .rename-toggle { align-self: center; margin-left: 6px; color: var(--muted); width: 22px; min-width: 22px; height: 22px; }
 .h .related-toggle svg, .h .rename-toggle svg { width: 19px; height: 19px; }
 .h .related-toggle:hover, .h .rename-toggle:hover { color: var(--text); }
-.h .related-toggle + .rename-toggle { margin-left: 2px; }
+.h .related-toggle + .related-toggle, .h .related-toggle + .rename-toggle { margin-left: 2px; }
 .h .btn.related-toggle.on { background: var(--tint); color: var(--text); }
 .related { position: relative; }
 .related-draw { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: 1; }

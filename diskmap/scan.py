@@ -10,6 +10,7 @@ let us read show up as the "not readable" gap between the drive's used space and
 """
 import heapq
 import json
+import msvcrt
 import os
 import shutil
 import stat
@@ -115,7 +116,23 @@ class Scan:
         return node
 
 
+def lock_or_exit():
+    """Hold an OS lock on scan.lock for the life of the process (dropped when it dies).
+
+    Two scans writing data.js at once once left a file with a character missing, which
+    broke the page, so a second scan refuses to start.
+    """
+    f = open(os.path.join(HERE, "scan.lock"), "a+")
+    try:
+        f.seek(0)
+        msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+    except OSError:
+        sys.exit("Another scan is already running (diskmap/scan.lock is held); not starting a second one.")
+    return f
+
+
 def main():
+    lockfile = lock_or_exit()  # noqa: F841  (kept open on purpose)
     root = sys.argv[1] if len(sys.argv) > 1 else "C:\\"
     root = os.path.abspath(root)
     sys.setrecursionlimit(20000)
@@ -143,11 +160,22 @@ def main():
         "big": [{"p": p, "s": s, "m": int(m)} for s, p, m in sorted(sc.big, reverse=True)],
     }
     dest = os.path.join(HERE, "data.js")
-    tmp = dest + ".tmp"
+    tmp = f"{dest}.{os.getpid()}.tmp"  # own name, so no other writer can share it
+    prefix = "window.DISK = "
     with open(tmp, "w", encoding="utf-8") as f:
-        f.write("window.DISK = ")
-        json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
+        f.write(prefix)
+        json.dump(out, f, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
         f.write(";\n")
+    # read it back before it replaces the good file: a bad write must never reach the page
+    try:
+        with open(tmp, encoding="utf-8") as f:
+            text = f.read()
+        assert text.startswith(prefix) and text.endswith(";\n")
+        if json.loads(text[len(prefix):-2]) != out:
+            raise ValueError("read-back differs from what was scanned")
+    except Exception:
+        os.remove(tmp)
+        raise
     os.replace(tmp, dest)
     gb = 2**30
     print(f"Done in {out['seconds']}s: {sc.files:,} files, {sc.dirs:,} folders, "

@@ -60,6 +60,12 @@ impl TrackApi {
     pub fn keep_links(&self, id: u32) -> Vec<u32> {
         self.w.net.keep_links(id).into_iter().flat_map(|l| match l { KeepLink::Station(n) => [0, n], KeepLink::Keep(k) => [1, k] }).collect()
     }
+    /// Every kept stop's connections that hold, 3 numbers each: the kept stop's id, the kind (0 a station, 1 a kept
+    /// stop) and the station's node or the kept stop's id. A connection between two kept stops comes once for each.
+    pub fn keep_connections(&self) -> Vec<u32> {
+        let net = &self.w.net;
+        net.keep_ids().flat_map(|k| net.keep_links(k).into_iter().flat_map(move |l| match l { KeepLink::Station(n) => [k, 0, n], KeepLink::Keep(o) => [k, 1, o] })).collect()
+    }
     /// The kept stops connected to station `node`.
     pub fn station_keeps(&self, node: u32) -> Vec<u32> {
         self.w.net.station_keeps(node)

@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { corePlan, chromeAffinity, workersInit } from './cores.mjs';
+import { corePlan, chromeAffinity, watchChrome, workersInit } from './cores.mjs';
 
 export const HERE = fileURLToPath(new URL('.', import.meta.url));
 export const MAPS = fileURLToPath(new URL('../../', import.meta.url));
@@ -86,6 +86,8 @@ export async function staleTempProfiles(days = 1) {
  * @returns {Promise<{ ctx: import('playwright').BrowserContext, close: () => Promise<void>, profile: string }>}
  */
 export async function launchChrome({ prefix = 'tw-check-', profile, fresh = true, size = [1400, 900], args = GL, ...options } = {}) {
+  // T-4154: the claim comes first, so no Chrome exists before the cores it may use (a claim can wait at the cap for minutes)
+  const plan = corePlan();
   const { chromium } = await playwright();
   const temp = profile ? null : await tempProfile(prefix);
   if (temp) profile = temp.dir;
@@ -93,17 +95,18 @@ export async function launchChrome({ prefix = 'tw-check-', profile, fresh = true
   try {
     const ctx = await chromium.launchPersistentContext(profile, { executablePath: CHROME, headless: true, viewport: { width: size[0], height: size[1] }, args, ...options });
     // T-2630: Chrome keeps to this check's cores, and the page to a matching worker count
-    const plan = corePlan();
+    let unwatch = () => {};
     if (plan) {
       await ctx.addInitScript(workersInit(plan.workers));
       const a = chromeAffinity({ profile, mask: plan.mask });
       console.log(`      chrome pinned: ${a.count} processes, affinity ${a.masks.join(' ')}`);
+      unwatch = watchChrome({ profile, mask: plan.mask });
     }
     return { ctx, profile, close: async () => {
       try {
         if (plan) { const a = chromeAffinity({ profile }); console.log(`      chrome at close: ${a.count} processes, affinity ${a.masks.join(' ')}`); }
         await ctx.close();
-      } finally { await temp?.remove().catch(() => {}); }
+      } finally { unwatch(); await temp?.remove().catch(() => {}); }
     } };
   } catch (e) {
     await temp?.remove().catch(() => {});

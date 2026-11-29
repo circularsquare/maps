@@ -29,6 +29,7 @@ import { demandView, lineFiguresIn } from "../../game/demand";
 import { AUTO_SLACK, autoTrainsFor, headwayFromMinutes, nextHeadway, pairRows, refusedForCash, restHeadwayStep, restRowTphShown, rowCount, rowHeadwayShown, rowTrainsShown, rowWeekendShown, knock, setHours, setRowAuto, setRowCount, setRowHeadway, setRowWeekendCount, setRowWeekendShare, setWeekendShareAll, stepRowCount, stepRowHeadway, stepRowWeekendCount, stepRowWeekendHeadway, trainCap, typeRowWeekendHeadway, world, MAX_TYPED_VEHICLES, WEEKEND_SHARE_STEP } from "../../game/world";
 import { Icon, Row, Segmented, shakeEl, Stepper } from "../widgets";
 import { demandPending, Spinner } from "../Spinner";
+import { composing } from "../keys";
 import { nudgeKey, nudgesSeen, pendingNudge, stepNudge } from "../../game/nudge";
 
 /** A demand level's name, capitalised: "High". */
@@ -343,7 +344,6 @@ export function Schedule({ l, st, limits = NO_LIMITS, crowd = null, canAuto = tr
       <div class={label ? "h set-by" : "h"}>
         {label ?? t("schedule.title")}
         {canAuto && copy}
-        {weekends && nudge && <OffsetsToggle />}
         {canAuto && (
           <span class="right">
             <Segmented<boolean>
@@ -356,6 +356,7 @@ export function Schedule({ l, st, limits = NO_LIMITS, crowd = null, canAuto = tr
             />
           </span>
         )}
+        {weekends && nudge && <OffsetsToggle />}
       </div>
       {above}
       <table class="sched">
@@ -477,12 +478,16 @@ function rowNudges(d: Float64Array): RowNudge[] {
   for (let i = 0; i + 4 <= d.length; i += 4 + d[i + 3]) out.push({ offset: d[i], half: d[i + 1], held: d[i + 2] > 0, others: Array.from(d.subarray(i + 4, i + 4 + d[i + 3])) });
   return out;
 }
-/** A click's step, s: 1 min, with Shift 15 s, with Ctrl 10 min. */
-const NUDGE_STEPS: [number, number, number] = [60, 15, 600];
+/** A click's step, s: 1 min, with Shift 15 s, with Ctrl 10 min (also a moved train's, TrainMove.tsx). */
+export const NUDGE_STEPS: [number, number, number] = [60, 15, 600];
+/** "4 min", "1m15s": seconds as an offset's size. */
+export function offsetSize(s: number): string {
+  const a = Math.abs(Math.round(s));
+  return a % 60 === 0 ? t("inspector.min", { n: tNumber(a / 60) }) : duration(a);
+}
 /** "+4 min", "−1m15s", "0 min". */
-function offsetText(s: number): string {
-  const r = Math.round(s), a = Math.abs(r);
-  const v = a % 60 === 0 ? t("inspector.min", { n: tNumber(a / 60) }) : duration(a);
+export function offsetText(s: number): string {
+  const r = Math.round(s), v = offsetSize(r);
   return r > 0 ? "+" + v : r < 0 ? "−" + v : v;
 }
 
@@ -552,6 +557,7 @@ function HoursBox({ l, st, n, r, onShort }: { l: LineInput; st: LineStats; n: nu
         : <input class="v typing" ref={open} value={draft} aria-label={label}
           onInput={(e) => setDraft(e.currentTarget.value)} onBlur={commit}
           onKeyDown={(e) => {
+            if (composing(e)) return;
             if (e.key === "Enter") commit();
             if (e.key === "Escape") { done.current = true; setDraft(null); }
           }} />}
@@ -634,7 +640,7 @@ export function PastDay({ l, st, periods, kind, extra }: { l: LineInput; st: Lin
         <Row label={t("schedule.riders")}>{count(shown ?? d.riders)}</Row>
         {!pending && extra}
         {profitKnown(l) ? (
-          <li data-tip={lineMoneyTip(d.dayFares, run, upkeepToday(l, st), v === "boat" ? "boats" : v === "tram" ? "trams" : v === "bus", dayNote(l, st))}>
+          <li data-tip={lineMoneyTip(d.dayFares, run, upkeepToday(l, st), v, dayNote(l, st))}>
             <span class="grow">{t("schedule.profit")}</span>
             <span class="val"><Money dollars={d.dayFares - run - upkeepToday(l, st)} /></span>
           </li>

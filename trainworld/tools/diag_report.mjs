@@ -101,6 +101,30 @@ for (const e of restarts) console.log(`  ${rel(e.at)}  worker ${e.detail.worker}
 
 const zones = events.filter((e) => e.event === 'dm-zone' && e.detail.ev === 'open');
 console.log(`\nZONES  ${zones.length} opened (${zones.filter((e) => e.detail.bare).length} bare), ${events.filter((e) => e.event === 'dm-level').length} level changes, ${events.filter((e) => e.event === 'dm-zone' && e.detail.ev === 'closed').length} closed`);
+// T-4585: each demand cache read (why it missed and, for a miss for want of any result for the network, what the slot's
+// kept result was for and what differs; or when it showed) and each write (or why none was made); a read's later lines
+// carry its fields again
+const cache = events.filter((e) => e.event === 'dm-cache');
+if (cache.length) {
+  console.log('\nKEPT TRIPS (demand cache reads and writes)');
+  for (const e of cache.slice(-20)) {
+    const { t: _t, wrote, skip, missWhy, shown, ...d } = e.detail ?? {};
+    const parts = [JSON.stringify(d)];
+    if (shown) parts.push(`shown at ${rel(shown)}`);
+    if (missWhy) parts.push('kept result: ' + JSON.stringify(missWhy).slice(0, 600));
+    if (skip) parts.push('a write skipped: ' + skip);
+    if (wrote) parts.push(`wrote at ${rel(wrote.t)}: ${wrote.ok ? 'ok' : 'FAILED'}, ${wrote.MB} MB${wrote.ahead ? ', with the load key (ahead)' : ''}`);
+    console.log(`  ${rel(e.at)}  ${parts.join('; ')}`);
+  }
+}
+// T-4585: networks that changed with no edit (what sent each, what in it changed); edits' are counted
+const nets = events.filter((e) => e.event === 'dm-network' && e.detail?.changed);
+const byEdit = nets.filter((e) => /^edit/.test(e.detail.why ?? 'edit'));
+const other = nets.filter((e) => !byEdit.includes(e));
+if (nets.some((e) => e.detail.why !== undefined)) {
+  console.log(`\nNETWORK CHANGES WITH NO EDIT  (${other.length}; ${byEdit.length} more came with edits)`);
+  for (const e of other.slice(-30)) console.log(`  ${rel(e.at)}  ${e.detail.why ?? '?'}${e.detail.diff ? '  ' + JSON.stringify(e.detail.diff).slice(0, 500) : ''}`);
+}
 const gaps = events.filter((e) => /heartbeat-gap|slow-phase|slow-receive|slow-query|page-error|clock-error|error/.test(e.event));
 if (gaps.length) { console.log('\nSTALLS AND ERRORS'); for (const e of gaps.slice(-20)) console.log(`  ${rel(e.at)}  ${e.source} ${e.event} ${JSON.stringify(e.detail).slice(0, 160)}`); }
 // T-4359: the load in hand (waitsFor: the solve it waits on, against the newest; packsIn: its packs all open) and what the

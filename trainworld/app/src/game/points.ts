@@ -21,7 +21,7 @@ import { loadProgress } from "./loading";
 import { t } from "../i18n";
 import { compactOf, sig3 } from "./format";
 import { boatOf, boatRunKm } from "./boats";
-import { incomeByDay, lineGeo, moneyState, moneyWorld, type Income, type LineMoney } from "./money";
+import { incomeByDay, lineGeo, moneyState, moneyWorld, SNAP_CHECK, type Income, type LineMoney } from "./money";
 import { PERIODS } from "./periods";
 import { lineShares, type Shares } from "./regionMoney";
 import { runFactorOf } from "./income";
@@ -204,7 +204,7 @@ export const lineCover = computed<Map<number, number>>(() => {
   const shares = lineShares.value;
   const out = coverFor(w, r, inc, dv, shares, coverLast);
   coverLast = out.next;
-  if (checkPatches() && !sameBuilt(out.cover, coverFor(w, r, inc, dv, shares, null).cover)) console.error("T-4284 check: the lines' cover kept per line differs from a whole build");
+  if (checkPatches() && !sameBuilt(out.cover, coverFor(w, r, inc, dv, shares, null).cover, SNAP_CHECK)) console.error("T-4284 check: the lines' cover kept per line differs from a whole build");
   return out.cover;
 });
 /** Each running line's cover from its fares and running cost, those of a line kept (`last`) while what they read is the
@@ -348,7 +348,7 @@ export const pointsPerDay = computed<Map<string, number[]>>(() => {
       for (const k of DAY_KINDS) r[k] += per[k].reduce((a, v, p) => a + v * PERIOD_HOURS[p], 0);
     }
     for (const r of whole.values()) r[AVERAGE_DAY] = (5 * r[0] + r[1] + r[2]) / 7;
-    if (!sameBuilt(out, whole)) console.error("T-4284 check: the regions' points a day kept per line differ from a whole build");
+    if (!sameBuilt(out, whole, SNAP_CHECK)) console.error("T-4284 check: the regions' points a day kept per line differ from a whole build");
   }
   return out;
 });

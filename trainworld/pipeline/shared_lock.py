@@ -18,6 +18,7 @@ use, always taken in this order when nested:
     batch-<batch>   held by a run for its life: its claimed rows are live while it is held
     sea             osm_water's coastline FlatGeobuf, while one process makes it from the zip
     wikidata-cache  data/raw/tier0/wikidata_students.json and wikidata_parents.json, read, merged and written (T-3217)
+    rebuildq        data/work/rebuildq/state.json (tools/rebuildq.py); rebuildq-runner: held by its one runner
 """
 import contextlib
 import datetime

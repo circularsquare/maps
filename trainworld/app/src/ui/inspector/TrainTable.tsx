@@ -10,7 +10,8 @@
 import { signal, type Signal } from "@preact/signals";
 import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { clock } from "../../game/clock";
+import { clock, lineSeconds } from "../../game/clock";
+import { lineCountry, rowIn } from "../../game/holidays";
 import { drawnReversed } from "../../game/northUp";
 import { inkOn, legibleOn } from "../../game/palette";
 import { decodeRelated, type RelatedGroup } from "../../game/relatedLines";
@@ -25,13 +26,18 @@ import { queryClock } from "../../workers/clockClient";
 import { useClockQuery } from "../useClockQuery";
 import { Chip, Segmented } from "../widgets";
 import { GUTTER, MareyBody, PAD_R, type Links } from "./MareyChart";
+import { lineTrips, type MovedBy } from "./lineTrips";
+import { movedText, TrainMove } from "./TrainMove";
 import type { Shared } from "./mareyShare";
 import { ONLY_TIP, OnlyIcon } from "./stopOnly";
+import { dayKind, MOVES_SHOWN, pickedOf, pickedTrain } from "./trainPick";
 import { groupLook, groupTable, lineRows, type TtLayout } from "./ttRows";
 
 const DAY = 86400, HOUR = 3600;
 /** a column's width, a row's height and the head's height, px */
 const COL = 27, ROW = 13, MARK_H = 14;
+/** T-4556: the band over the head's hour marks for the picked train's arrows, and about their width, px */
+const MOVE_H = 30, MOVE_W = 96;
 /** a strip head's letters at most, and the height of each, px */
 const STRIP_MAX = 4, STRIP_CH = 11;
 /** the share of the day's columns the opening zoom draws, at least */
@@ -49,6 +55,8 @@ const BULLET_HIT = 9;
 const REL_DROP = 2;
 /** related bullets behind closer than this to one another are drawn as one, px (a whole day's pile) */
 const REL_THIN = 3;
+/** T-4556: a bullet's class for a train the player moved, or moved with one timed to it: a dot over it (style.css `.tt-bullet.moved`) */
+const movedClass = (c: Col) => (c.by === "own" || c.by === "with" ? " moved" : "");
 /** a column's class for its rank and time: a related line's times are fainter (style.css `.tt-col.rel`) */
 const colClass = (c: Col, now: number) => (c.rank ? " rel" : "") + (c.t < now ? " past" : "");
 /** a cell's value for a train that runs through the station without stopping */
@@ -199,16 +207,18 @@ function sourcesOf(lay: TtLayout, lines: readonly LineInput[], related: readonly
 const trainKey = (line: number, p: number, dep: number) => `${line}@${p}@${dep}`;
 
 /** One train's column: its bullet, its time at the first row it has, its cells by row shown (NaN
- * blank, PASS run through) from its first row `lo` to its last `hi`, and its source's rank and lane. */
-interface Col { bullet: LineInput; t: number; cells: Float64Array; lo: number; hi: number; key: string; rank: number; lane: number }
+ * blank, PASS run through) from its first row `lo` to its last `hi`, and its source's rank and lane; its line's
+ * number, run and departure name the train for a pick (trainPick.ts). `at`, `moved` and `by`: its departure in its
+ * line's pattern, the seconds it is moved off it and who moved it (lineTrips.ts, T-4597). */
+interface Col { bullet: LineInput; t: number; cells: Float64Array; lo: number; hi: number; key: string; rank: number; lane: number; line: number; run: number; dep: number; at: number; moved: number; by: MovedBy | null }
 
 /** The trips the table and the chart ask for: from two hours before the day, for trains that set off
  * then and reach the axis after it starts. One question for both, so the clock worker answers it once. */
 const windowOf = (day0: number) => ({ t0: day0 - 2 * HOUR, t1: day0 + DAY });
 
 /** The day's trains of `srcs` from `day0`, as columns per direction (0 the axis's run 0 way, rows
- * in that order), each sorted by time. */
-function useColumns(srcs: Src[], rows: number, day0: number): [Col[], Col[]] | null {
+ * in that order), each sorted by time, and the world version their trips were read at. */
+function useColumns(srcs: Src[], rows: number, day0: number): { dirs: [Col[], Col[]]; version: number } | null {
   const w = world.value!;
   const net = live.overlay?.renderer.net ?? null;
   const key = srcs.map((s) => s.line.num).join(",");
@@ -240,8 +250,8 @@ function useColumns(srcs: Src[], rows: number, day0: number): [Col[], Col[]] | n
       if (!d) return;
       const n = src.line.stops.length;
       const times = new Map<number, Float64Array>();
-      for (let i = 0; i + 3 < d.length; i += 4) {
-        const p = d[i], dep = d[i + 1];
+      for (const trip of lineTrips(d)) {
+        const { p, dep } = trip;
         if (!net.meta[p * 4 + 1]) continue;
         const run = runOf(p);
         let tt = times.get(p);
@@ -262,11 +272,11 @@ function useColumns(srcs: Src[], rows: number, day0: number): [Col[], Col[]] | n
         for (let r = lo + 1; r < hi; r++) if (!Number.isFinite(cells[r]) && (!fill || fill[r])) cells[r] = PASS;
         const t0 = cells[lo];
         if (t0 < day0 || t0 >= day0 + DAY) continue;
-        out[dir].push({ bullet: src.bullet, t: t0, cells, lo, hi, key: trainKey(src.line.num, p, dep), rank: src.rank, lane: src.lane });
+        out[dir].push({ bullet: src.bullet, t: t0, cells, lo, hi, key: trainKey(src.line.num, p, dep), rank: src.rank, lane: src.lane, line: src.line.num, run, dep, at: trip.at, moved: trip.moved, by: trip.by });
       }
     });
     for (const cs of out) cs.sort((a, b) => a.t - b.t);
-    return out;
+    return { dirs: out, version: answer.version };
   }, [answer, net, rows, srcs]);
 }
 
@@ -382,20 +392,20 @@ function Column({ c, x, cls, cells, dark, lanes }: { c: Col; x: number; cls: str
   return <div class={"tt-col" + cls} data-k={c.key} style={{ left: x - COL / 2 + "px", ...at, width: COL + "px", "--ink": legibleOn(c.bullet.colour, dark) }}>{cells}</div>;
 }
 
-/** The hovered train, over a veil that fades the rest: its bullet (`part` "head"), or its times with
- * covers over the drawn columns it lands on (a train not drawn at this zoom shows the same way). One
- * element's change per hover, whatever the number of columns. */
-function Lit({ part, hot, at, cols, drawn, scale, x0, shift, dark, now, lanes }: {
-  part: "head" | "body"; hot: Signal<string | null>; at: Map<string, number>; cols: Col[]; drawn: Uint8Array; scale: number; x0: number; shift: number; dark: boolean; now: number; lanes: boolean;
-}) {
-  const i = hot.value === null ? undefined : at.get(hot.value);
-  if (i === undefined) return null;
+/** The columns a train is drawn over and where they stand. */
+interface Over { cols: Col[]; drawn: Uint8Array; scale: number; x0: number; shift: number; dark: boolean; now: number; lanes: boolean; band: number }
+
+/** Train `i` drawn over the rest: its bullet (`part` "head"), or its times with covers over the drawn columns it
+ * lands on (a train not drawn at this zoom shows the same way). `cls` "on" for the hovered train, over a veil that
+ * fades the rest; "picked" for the picked one (T-4555). */
+function Raised({ part, i, cls, veil, o }: { part: "head" | "body"; i: number; cls: string; veil: boolean; o: Over }) {
+  const { cols, drawn, scale, x0, shift, dark, now, lanes, band } = o;
   const c = cols[i], x = x0 + c.t * scale;
   if (part === "head") {
     return (
       <>
-        <div class="tt-veil" />
-        <span class={"tt-bullet on" + (c.rank ? " rel" : "")} style={{ left: x - COL / 2 + "px", width: COL + "px", top: MARK_H + (c.rank ? REL_DROP : 0) + "px" }}><Bullet l={c.bullet} /></span>
+        {veil && <div class="tt-veil" />}
+        <span class={"tt-bullet " + cls + (c.rank ? " rel" : "") + movedClass(c)} style={{ left: x - COL / 2 + "px", width: COL + "px", top: band + MARK_H + (c.rank ? REL_DROP : 0) + "px" }}><Bullet l={c.bullet} /></span>
       </>
     );
   }
@@ -404,10 +414,16 @@ function Lit({ part, hot, at, cols, drawn, scale, x0, shift, dark, now, lanes }:
   return (
     <>
       {covers.map((j) => <span class="tt-cover" style={{ left: x0 + cols[j].t * scale - COL / 2 - 1 + "px", width: COL + 2 + "px", ...(lanes ? { top: cols[j].lo * ROW + "px", bottom: "auto", height: (cols[j].hi - cols[j].lo + 1) * ROW + "px" } : {}) }} />)}
-      <div class="tt-veil" />
-      <Column c={c} x={x} cls={" on" + colClass(c, now)} cells={<Cells c={c} shift={shift} />} dark={dark} lanes={lanes} />
+      {veil && <div class="tt-veil" />}
+      <Column c={c} x={x} cls={" " + cls + colClass(c, now)} cells={<Cells c={c} shift={shift} />} dark={dark} lanes={lanes} />
     </>
   );
+}
+
+/** The hovered train, read only here, so a hover is one element's change whatever the number of columns. */
+function Lit({ part, hot, at, picked, o }: { part: "head" | "body"; hot: Signal<string | null>; at: Map<string, number>; picked: string | null; o: Over }) {
+  const i = hot.value === null ? undefined : at.get(hot.value);
+  return i === undefined ? null : <Raised part={part} i={i} cls={hot.value === picked ? "on picked" : "on"} veil o={o} />;
 }
 
 /** A time as printed in the table, local: "742", "1008". */
@@ -424,6 +440,23 @@ function Chart({ hot, ...rest }: { hot: Signal<string | null> } & Omit<Parameter
 /** The element's CSS zoom (the panels are zoomed by the UI scale): pointer offsets are divided by it. */
 const zoomOf = (el: HTMLElement) => (el as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1;
 
+/** Today's kind of day (0 Weekdays, 1 Weekends) at line `l`, and the next day of the other kind within a week (null for none). */
+function dayChoice(l: LineInput, st: LineStats): { todayRow: number; otherDay: number | null } {
+  const country = lineCountry(l.stops), today = Math.floor(lineSeconds(st) / DAY), todayRow = rowIn(country, today);
+  let otherDay: number | null = null;
+  for (let d = 1; d <= 7 && otherDay === null; d++) if (rowIn(country, today + d) !== todayRow) otherDay = today + d;
+  return { todayRow, otherDay };
+}
+
+/** T-4557: the game time the schedule window's day starts at when it shows the other kind of day than today's (the next one,
+ * from its local midnight), null for today. Read by the table, the chart and the board. */
+export function dayViewStart(l: LineInput, st: LineStats): number | null {
+  const kind = dayKind.value;
+  if (!MOVES_SHOWN || kind === null) return null;
+  const { todayRow, otherDay } = dayChoice(l, st);
+  return otherDay !== null && kind !== todayRow ? otherDay * DAY - (st.shift ?? 0) : null;
+}
+
 /** The timetable of `axis` (its stops as rows), or with `others` (a group's, T-4276) every station of theirs too
  * laid out by `groupLook`; `related`'s trains behind on the axis line's rows while other lines are shown
  * (T-3818), and the chart of `axis` under it. `tools` sit at the end of its direction choice. */
@@ -437,7 +470,11 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   const dark = uiShade.value === "dark";
   const now = clock.minute.value * 60;
   // from the hour before this one, a day on: what is coming, with the last hour for context
-  const day0 = Math.floor((now + shift) / HOUR) * HOUR - shift - HOUR;
+  const day0Now = Math.floor((now + shift) / HOUR) * HOUR - shift - HOUR;
+  // T-4557: the other kind of day (Weekdays, Weekends) shows the next one of its kind, from its local midnight
+  const { todayRow, otherDay } = dayChoice(axis, st);
+  const viewing = dayViewStart(axis, st);
+  const day0 = viewing ?? day0Now;
   const otherKey = others.map((o) => o.num).join(",");
   const rel = display.value.chartOtherLines ? related : [];
   const relKey = rel.map((r) => r.line.num).join(",");
@@ -445,7 +482,8 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   const lay = useMemo(() => (others.length ? groupTable(w, [axis, ...others], look) : lineRows(axis)), [axis.num, otherKey, look, w.version]);
   const lanes = lay.lanes;
   const srcs = useMemo(() => sourcesOf(lay, [axis, ...others], rel), [lay, relKey]);
-  const both = useColumns(srcs, lay.rows[0].length, day0);
+  const read = useColumns(srcs, lay.rows[0].length, day0);
+  const both = read?.dirs ?? null;
   // the chart's top-to-bottom way first, so the rows read in its order
   const down = drawnReversed(byId.get(axis.stops[0]), byId.get(axis.stops[n - 1]), !!st.loop) ? 1 : 0;
   const [pick, setPick] = useState<number | null>(null);
@@ -470,6 +508,27 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   // hover redraws neither the table nor the chart's trains
   const hot = useMemo(() => signal<string | null>(null), []);
   const colAt = useMemo(() => new Map(cols.map((c, i) => [c.key, i])), [cols]);
+  // T-4555: the picked train found again in each answer (trainPick.ts); one of the other way turns the table round to it
+  const sel = MOVES_SHOWN ? pickedTrain.value : null;
+  const found = useMemo(() => (sel && both ? pickedOf(sel, both[0].concat(both[1])) : null), [sel, both]);
+  useEffect(() => {
+    if (!sel || !both) return;
+    if (!found) { pickedTrain.value = null; return; }
+    if (found.dep !== sel.dep || found.at !== sel.at) pickedTrain.value = { line: found.line, run: found.run, dep: found.dep, at: found.at };
+    const d = both[1].includes(found) ? 1 : 0;
+    if (d !== dir) setPick(d);
+  }, [found, both]);
+  const picked = found?.key ?? null;
+  const pickedAt = picked === null ? undefined : colAt.get(picked);
+  // T-4556: the picked train's arrows sit in a band over the hour marks
+  const band = found && pickedAt !== undefined ? MOVE_H : 0;
+  const nodeName = (node: number) => { for (const s of byId.values()) if (s.num === node) return names.get(s.id) ?? ""; return ""; };
+  const pickKey = (k: string | null) => {
+    const c = k === null || !both ? undefined : (both[0].find((x) => x.key === k) ?? both[1].find((x) => x.key === k));
+    pickedTrain.value = c ? { line: c.line, run: c.run, dep: c.dep, at: c.at } : null;
+  };
+  // the last press moved the table: its click picks nothing
+  const dragged = useRef(false);
   const drag = useRef<{ id: number; x: number; y: number; sl: number; st: number; moved: boolean } | null>(null);
   const onOver = (e: PointerEvent) => {
     if (drag.current?.moved) return;
@@ -501,11 +560,13 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   // a new line or direction: the time now a quarter of the way in
   const placedFor = useRef("");
   useLayoutEffect(() => {
-    const el = scroller.current, k = `${axis.num}:${dir}:${otherKey}`;
+    const el = scroller.current, k = `${axis.num}:${dir}:${otherKey}:${viewing ?? ""}`;
     if (!el || !both || !vw) return;
     if (placedFor.current !== k) {
       placedFor.current = k;
-      leftT.current = now - (0.25 * plotW) / scale;
+      // T-4555: a picked train out of view (the table turned round to it) a quarter of the way in instead
+      const pt = pickedAt === undefined ? null : cols[pickedAt].t, px = pt === null ? 0 : (pt - leftT.current) * scale;
+      if (pt === null || px < COL || px > plotW - COL) leftT.current = (pt ?? (viewing === null ? now : day0 + 6 * HOUR)) - (0.25 * plotW) / scale;
     }
     const x = xFor(leftT.current, scale);
     if (Math.abs(setX.current - x) > 0.5) { el.scrollLeft = x; setX.current = x; }
@@ -552,10 +613,13 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   useEffect(() => () => { if (wheel.current) cancelAnimationFrame(wheel.current.raf); }, []);
   // a press and drag moves the table and chart, sideways and down its rows (touch scrolls natively)
   const onDown = (e: PointerEvent) => {
+    dragged.current = false;
     const el = scroller.current;
     if (!el || e.button !== 0 || e.pointerType === "touch") return;
     // a press on the table's own scrollbars scrolls natively
     if (e.target === el && (e.offsetX >= el.clientWidth || e.offsetY >= el.clientHeight)) return;
+    // nor a press on the picked train's arrows
+    if ((e.target as Element).closest?.(".tt-move")) return;
     drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, sl: el.scrollLeft, st: el.scrollTop, moved: false };
   };
   const onMove = (e: PointerEvent) => {
@@ -578,6 +642,7 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
     const d = drag.current;
     if (!d || d.id !== e.pointerId) return;
     drag.current = null;
+    dragged.current = d.moved;
     scroller.current?.classList.remove("dragging");
   };
   // two fingers zoom about their midpoint by the change in their distance, through the wheel's step; one
@@ -597,15 +662,14 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
     zoomStep(d / prev, cx);
   };
   const onTouchEnd = (e: TouchEvent) => { pinch.current = e.touches.length === 2 ? span(e) : 0; };
-  const grab = { onPointerDown: onDown, onPointerMove: onMove, onPointerUp: onUp, onPointerCancel: onUp, onWheel, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel: onTouchEnd };
   // the bullet nearest the pointer in the head row, so one under others is reached too
-  const onHeadMove = (e: PointerEvent) => {
+  const bulletAt = (e: MouseEvent): { k: string | null; tip: string } => {
     const el = scroller.current;
-    if (!el || drag.current?.moved) return;
+    if (!el) return { k: null, tip: "" };
     const z = zoomOf(el), r = el.getBoundingClientRect();
     const cx = (e.clientX - r.left) / z, cy = (e.clientY - r.top) / z;
     let k: string | null = null, tip = "";
-    if (cx >= GUTTER && cy >= MARK_H && cols.length) {
+    if (cx >= GUTTER && cy >= band + MARK_H && cols.length) {
       const tt = day0 + (el.scrollLeft + cx - GUTTER) / scale;
       // the nearest centre, a related line's counted REL_DROP px further, so the line's own win a tie
       let best = Infinity, j = -1;
@@ -618,10 +682,29 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
         // another line's bullet names its line where the bullet's letters don't already
         const b = cols[j].bullet;
         if (b.num !== axis.num && b.name !== b.letter) tip = b.name;
+        if (cols[j].by) tip = [tip, movedText(cols[j].moved)].filter(Boolean).join("\n");
       }
     }
+    return { k, tip };
+  };
+  // a click on a train's column or bullet picks it, anywhere else in the table or chart lets the pick go (the chart's
+  // trains come through `onPick`)
+  const onClick = (e: MouseEvent) => {
+    const el = e.target as Element, sc = scroller.current;
+    if (!MOVES_SHOWN || dragged.current || el.closest?.(".marey-layer") || el.closest?.(".tt-move")) return;
+    // nor a click on the table's own scrollbars
+    if (el === sc && (e.offsetX >= sc.clientWidth || e.offsetY >= sc.clientHeight)) return;
+    const k = el.closest?.(".tt-body [data-k]")?.getAttribute("data-k") ?? (!lanes && el.closest?.(".tt-head") ? bulletAt(e).k : null);
+    pickKey(k);
+  };
+  const onChartPick = (k: string | null) => { if (!dragged.current) pickKey(k); };
+  const grab = { onPointerDown: onDown, onPointerMove: onMove, onPointerUp: onUp, onPointerCancel: onUp, onWheel, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel: onTouchEnd, onClick };
+  const onHeadMove = (e: PointerEvent) => {
+    if (!scroller.current || drag.current?.moved) return;
+    const { k, tip } = bulletAt(e);
     const head = e.currentTarget as HTMLElement;
     if ((head.getAttribute("data-tip") ?? "") !== tip) head.setAttribute("data-tip", tip);
+    if (MOVES_SHOWN) head.style.cursor = k === null ? "" : "pointer";
     if (hot.value !== k) hot.value = k;
   };
 
@@ -645,7 +728,10 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   };
   // px from the table's left of game second 0
   const x0 = GUTTER - day0 * scale;
-  const bullet = (c: Col, cls: string) => <span key={c.key} class={"tt-bullet" + cls + (c.rank ? " rel" : "")} style={{ left: x0 + c.t * scale - COL / 2 + "px", width: COL + "px", top: MARK_H + (c.rank ? REL_DROP : 0) + "px" }}>{bulletOf(c.bullet)}</span>;
+  const over: Over = { cols, drawn, scale, x0, shift, dark, now, lanes, band };
+  // the arrows over their column, kept inside the view while it is in view, and gone with it when it is scrolled out
+  const moveX = (x: number) => (x < left + GUTTER || x > left + vw ? x : Math.max(left + GUTTER + MOVE_W / 2, Math.min(left + vw - MOVE_W / 2, x)));
+  const bullet = (c: Col, cls: string) => <span key={c.key} class={"tt-bullet" + cls + (c.rank ? " rel" : "") + movedClass(c)} style={{ left: x0 + c.t * scale - COL / 2 + "px", width: COL + "px", top: band + MARK_H + (c.rank ? REL_DROP : 0) + "px" }}>{bulletOf(c.bullet)}</span>;
   // back to front: related lines' bullets behind the line's own, the drawn columns' in front of both
   const backs: VNode[] = [], fronts: VNode[] = [];
   // looks b and c head no column: each line's rows name it
@@ -686,12 +772,16 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   for (let s = Math.ceil(Math.max(0, left / scale - step) / step) * step; s <= DAY && s * scale < left + plotW + 60; s += step) marks.push(s);
   const rowsH = rowsNow.length * ROW;
   const tallest = Math.max(1, ...srcs.map((s) => (fits(s.bullet) ? 1 : Math.min(STRIP_MAX, [...s.bullet.letter].length))));
-  const HEAD = lanes ? MARK_H + 4 : MARK_H + (tallest > 1 ? tallest * STRIP_CH + 6 : 20) + (srcs.some((s) => s.rank) ? REL_DROP : 0);
+  const HEAD = band + (lanes ? MARK_H + 4 : MARK_H + (tallest > 1 ? tallest * STRIP_CH + 6 : 20) + (srcs.some((s) => s.rank) ? REL_DROP : 0));
   const win = useMemo(() => windowOf(day0), [day0]);
   return (
     <div class="tt">
       <div class="sp-tabs">
-        <Segmented<number> options={[[down, label(down)], [1 - down, label(1 - down)]]} value={dir} onChange={setPick} />
+        <Segmented<number> options={[[down, label(down)], [1 - down, label(1 - down)]]} value={dir} onChange={(d) => { setPick(d); pickedTrain.value = null; }} />
+        {MOVES_SHOWN && otherDay !== null && (
+          <Segmented<number> options={[[0, t("schedule.weekdays")], [1, t("schedule.weekends")]]} value={viewing === null ? todayRow : 1 - todayRow}
+            onChange={(k) => { dayKind.value = k === todayRow ? null : k; pickedTrain.value = null; }} />
+        )}
         {tools}
       </div>
       <div class="tt-scroll" ref={scroller} onScroll={onScroll} {...grab} style={{ marginRight: PAD_R + "px", maxHeight: `min(${rowsH + HEAD + 14}px, 44vh)` }}>
@@ -699,26 +789,33 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
           <div class="tt-head" style={{ height: HEAD + "px" }} data-tip="" onPointerMove={lanes ? undefined : onHeadMove}>
             <div class="tt-corner" style={{ width: GUTTER + "px" }} />
             {marks.map((s) => (
-              <span class={"tt-hour" + (s % HOUR ? "" : " full")} style={{ left: GUTTER + s * scale + "px" }}>{markText(h0, s)}</span>
+              <span class={"tt-hour" + (s % HOUR ? "" : " full")} style={{ left: GUTTER + s * scale + "px", top: band + 2 + "px" }}>{markText(h0, s)}</span>
             ))}
             {backs}
             {fronts}
-            {!lanes && <Lit part="head" hot={hot} at={colAt} cols={cols} drawn={drawn} scale={scale} x0={x0} shift={shift} dark={dark} now={now} lanes={lanes} />}
+            {!lanes && pickedAt !== undefined && <Raised part="head" i={pickedAt} cls="picked" veil={false} o={over} />}
+            {!lanes && <Lit part="head" hot={hot} at={colAt} picked={picked} o={over} />}
+            {found && band > 0 && (
+              <div class="tt-move" style={{ left: moveX(x0 + found.t * scale) + "px" }}>
+                <TrainMove m={{ line: found.line, run: found.run, at: found.at }} moved={found.moved} version={read?.version ?? 0} nameOf={nodeName} shift={shift} />
+              </div>
+            )}
           </div>
           <div class={"tt-body" + (lanes ? " lanes" : "")} style={{ height: rowsH + "px", "--row": ROW + "px" }}>
             <div class="tt-names" style={{ width: GUTTER + "px" }}>{rowNames}</div>
             {rules.map((r) => <span class={"tt-rule" + (r.faint ? " faint" : "")} style={{ top: r.y + "px" }} />)}
-            <span class="tt-now" style={{ left: GUTTER + (now - day0) * scale + "px" }} />
+            {viewing === null && <span class="tt-now" style={{ left: GUTTER + (now - day0) * scale + "px" }} />}
             {marks.map((s) => <span class={"tt-hour-rule" + (s % HOUR ? "" : " full")} style={{ left: GUTTER + s * scale + "px" }} />)}
             {shown.map((i) => <Column key={cols[i].key} c={cols[i]} x={x0 + cols[i].t * scale} cls={colClass(cols[i], now)} cells={cellsOf(cols[i])} dark={dark} lanes={lanes} />)}
-            <Lit part="body" hot={hot} at={colAt} cols={cols} drawn={drawn} scale={scale} x0={x0} shift={shift} dark={dark} now={now} lanes={lanes} />
+            {pickedAt !== undefined && <Raised part="body" i={pickedAt} cls="picked" veil={false} o={over} />}
+            <Lit part="body" hot={hot} at={colAt} picked={picked} o={over} />
           </div>
         </div>
       </div>
       <div class="tt-chart" {...grab}>
         {vw > 0 && scale > 0 && (
           <Chart hot={hot} key={axis.num} l={axis} st={st} links={links} width={vw + PAD_R} plotH={plotH} group={group} dir={dir}
-            win={win} view={{ t0: day0 + left / scale, k: scale }} />
+            win={win} view={{ t0: day0 + left / scale, k: scale }} picked={picked} onPick={MOVES_SHOWN ? onChartPick : undefined} />
         )}
       </div>
     </div>

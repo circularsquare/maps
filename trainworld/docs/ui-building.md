@@ -956,7 +956,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   built tracks, paid on Construct) [T-4085]. Its hover:
   "Add a track for {price} (blueprint)" or "on # segments", "Each segment goes to the next junction or track end",
   and "Some cannot: {why}"; greyed with the reason when none can. With the whole place picked the track picture has
-  a + above and below, adding the track on that side (hover: the price line). Then Remove (key Delete or Backspace) and Clear. E acts on the pick with the Select tool only, so
+  a + above and below, adding the track on that side (hover: the price line). Then Copy ([below](#the-select-tool) "Copy"), Remove (key Delete or Backspace) and Clear. E acts on the pick with the Select tool only, so
   while plain selecting Disable's and Enable's hovers name no key [T-2397]; Delete and Esc act in both [T-3746]. The Build tab shows only "N disabled" while any blueprint is disabled, whatever the tool,
   and beside the blueprint total, in small muted type, what the disabled pieces would cost ("$1.54B
   disabled"; hover: the pieces and the exact sum, left out of the total, then "Double click to enable
@@ -1012,7 +1012,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   change."), or that none could. The phone bar's one button's hover is the level's name ("Viaduct"),
   or "Level of the selected track: mixed".
 - **Rebuild** [T-3059; `game/rebuild.ts`, `TrackApi::rebuild_quote` and `rebuild_pieces` in
-  `sim/src/track/wasm/rebuild.rs`; the preview of the new shape is T-3060; one piece clicked too, T-3408, T-3746]: a pick of built track and
+  `sim/src/track/wasm/rebuild.rs`; one piece clicked too, T-3408, T-3746]: a pick of built track and
   stations has the same level buttons and Regular / High speed as a blueprint pick, plus **Tram** (T-3088, the
   track tool's word), but they only choose (the chosen ones are solid; nothing is chosen at first), and a
   **Rebuild** button (wrench icon and word) spends: it is greyed until a choice is made. The track and the
@@ -1027,7 +1027,9 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   track model refuses (no room to ramp to unpicked track or beyond a station, a crossing, a curve too tight for
   trains, track under a train line that would then run on tram track, one side of a station only) is **refused**: the quote names it, the map outlines it in red over the pick's band,
   and the hover and the question count it ("3 of 12 pieces can't change"); it stays as it was, and the rest
-  ramps to it (T-3087). When nothing can change, Rebuild asks nothing and says why (the track model's refusal, such
+  ramps to it (T-3087). While choices stand, the changed pieces are drawn on the map at their new track type, count
+  and level (T-3060; `TrackApi::rebuild_quote_looks`, `game/pending.ts` `setPreview`): a piece that would end on a ramp keeps its
+  look until rebuilt, and stations are not redrawn. When nothing can change, Rebuild asks nothing and says why (the track model's refusal, such
   as "Trains can't run on tram track."). The price is the full price of the changed track, and of the
   stations whose level or type changed (picked or not), built new at the new settings, with nothing back for what was there
   (Anita, 2026-11-10: "full new price, that feels more fair"); trains the longer round trips need are bought as
@@ -1040,6 +1042,14 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   left bare and a crossover whole. Blueprint goes at once (one undo) unless it is big (above);
   constructed asks first, as for one piece ("Remove 3.1 km of built track and 2 built stations?
   Nothing is refunded."), and one undo brings it back.
+- **Copy** [T-1447, Anita's design; `game/clips.ts`, `TrackApi::clip` and `paste` in `sim/src/track/wasm/copy.rs`;
+  notes/T-1447.md]: an icon and word before Remove, for either kind (hover "Copy selection into another save as a
+  blueprint"), opens the saved games panel as Copy to another game ([ui-panels.md](ui-panels.md) "Card actions"). The
+  picked track and stations, with the lines wholly on them, are added as blueprint the next time the game picked there
+  opens in this browser: one undoable edit, where they were on the map, then made the pick with the map moved to them
+  ("Blueprint added from "Tokyo"."; "3 pieces could not be added." for what the game refuses there). Built track
+  arrives as blueprint, so it is paid for when constructed there. What copies: [architecture.md](architecture.md)
+  "Copied selections".
 - Disabled is a state on the piece, saved with the game ([track-and-service.md](track-and-service.md)
   6.4). A selected disabled blueprint track says "Disabled" under "Blueprint" in its inspector
   (hover: "Will not be constructed unless enabled") [T-821, T-1242]. The Build tab's "N disabled" hovers which pieces will not be constructed. The piece's own Construct button (track and station inspectors) and a line's Construct build

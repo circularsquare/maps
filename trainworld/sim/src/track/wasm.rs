@@ -76,6 +76,8 @@ pub struct TrackApi {
     preview_leg_rows: Vec<f64>,
     /// T-3027: the last route or edge preview's ramps slower than the track's cap (`preview_ramp_labels`).
     preview_ramps: Vec<f64>,
+    /// T-3060: the last `rebuild_quote`'s changed edges as they would look (`rebuild_quote_looks`).
+    rebuild_looks: Vec<f64>,
     /// T-3092: how many junctions of the last route asked about fell back to flat for want of room.
     flyover_fell_back: u32,
     /// T-656: the last route's alignment once bridged over water (what is built and drawn), else
@@ -125,6 +127,9 @@ pub struct TrackApi {
     bought_fleets: u8,
     /// T-4272: owed services that could move running lines' trains were worked out since `take_settled_running`
     settled_running: bool,
+    /// T-4442: owed train work begun (`pay_owed_step`): the trains running then, each line's cars' value, the game time and
+    /// the run (`TrackWorld::owed_run`)
+    owed_from: Option<(crate::track::service::Before, Vec<f64>, f64, u64)>,
     /// T-3137: the points the next route's ends join double track nearest (`set_route_join`), and
     /// while one is laid out (`route_op`) the ones it uses; NaN for the nearer track.
     route_join: Option<[f64; 4]>,
@@ -185,6 +190,11 @@ pub struct TrackApi {
     boarding: Boarding,
     /// Per line id, its service span for demand and the key it was worked out for (`line_span`).
     spans: Vec<Option<(u64, Vec<f32>)>>,
+    /// T-4514: the shared stretches demand's network was last sent (`shared_gaps`), which a moved wait is measured from.
+    gaps: crate::track::span::gaps::Sent,
+    /// T-4543: waits on shared stretches from the real gaps (T-4514) are off until `set_real_gaps(true)` (T-4559): with it
+    /// off `shared_gaps` sends nothing and no edit calls for a wait that moved, so demand runs as before.
+    real_gaps: bool,
     /// Game seconds now (`set_now`; NaN until the worker sets it: edits then re-space at once).
     now: f64,
     /// Game seconds after `now` the next edit takes effect (`set_edit_lead`, T-1071), and when the
@@ -215,6 +225,10 @@ pub struct TrackApi {
     pub(super) level_reach: i8,
     /// T-3759: the last load was a save from before stations could be unbound (`take_old_names`).
     old_names: bool,
+    /// T-1447: picked pieces and stations the last `clip` left out.
+    clip_left: u32,
+    /// T-1447: what the last `paste` added and left out (`last_paste`).
+    pasted: Vec<u32>,
 }
 
 // T-2820: the last panic's message, as the demand module's (`demand::wasm`), for the clock worker's
@@ -461,6 +475,7 @@ impl TrackApi {
             route_legs: vec![],
             preview_leg_rows: vec![],
             preview_ramps: vec![],
+            rebuild_looks: vec![],
             flyover_fell_back: 0,
             route_bridged: vec![],
             bridge_refused: false,
@@ -504,6 +519,8 @@ impl TrackApi {
             preview_ground: [0.0; 7],
             boarding: Boarding::default(),
             spans: vec![],
+            gaps: Default::default(),
+            real_gaps: false,
             now: f64::NAN,
             lead: 0.0,
             edit_at: f64::NAN,
@@ -524,6 +541,9 @@ impl TrackApi {
             trains_bought: vec![],
             bought_fleets: 0,
             settled_running: false,
+            owed_from: None,
+            clip_left: 0,
+            pasted: vec![],
         }
     }
 
@@ -1083,6 +1103,7 @@ mod onetrack;
 mod legs;
 mod touched;
 mod kept;
+mod copy;
 
 /// What buying the cars the running lines need beyond `fleet` costs, US$M.
 fn trains_to_buy(w: &TrackWorld, fleet: [u32; FLEETS]) -> f64 {
@@ -2757,6 +2778,8 @@ mod changed_tests;
 /// T-4299: the kept money against a whole rebuild after each kind of edit.
 #[cfg(test)]
 mod kept_tests;
+#[cfg(test)]
+mod copy_tests;
 
 /// T-1964: station placements across joints between pieces of track.
 #[cfg(test)]
@@ -2832,3 +2855,8 @@ mod t4112_tests;
 /// T-4152: joining onto the end of other track.
 #[cfg(test)]
 mod t4152_tests;
+/// T-4597: moved trains in the timetable's readout and the edit that moves one.
+#[cfg(test)]
+mod move_tests;
+#[cfg(test)]
+mod gap_timing_tests;

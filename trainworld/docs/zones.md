@@ -371,7 +371,8 @@ over every job in reach, in its own zone or another, so moving a zone line moves
   pack's own fit for the pairs it was fitted on. National borders take a factor per country pair
   (US-Canada 0.05 for now, judgement from Windsor-Detroit's few thousand cross-border commuters
   against a gravity that would send several times more; fitted when a zone pair across the border
-  is built).
+  is built). A sandbox's border multiplier scales a pair's commutes by the ratio it scales the long trips by, held
+  where the factor reaches 1 (T-4617; docs/regional.md 5.1 "A border table").
 - The solve gives each pack new balancing factors (`row`, `col` in its gravity block) and the
   within-pack trip totals of each gravity zone (`home_trips`, `work_trips`), so the pack's runtime
   rebuilds exactly the within-zone part. A pack's cells count commuters from those totals rather
@@ -467,7 +468,8 @@ from both sides, so the everyday draw does not stop at the line.
   and every other loaded pack's (the unit's fixed neighbours included) whose centres are within 80 km
   (where `local_share` reaches nothing). Social's three parts are each scaled to their pack's people,
   so packs compare. Inside a country a line takes no factor; a national border takes the commutes'
-  national factor (`borders.json`). Attractions keep each site's own total and do not cross.
+  national factor (`borders.json`), which a sandbox's border multiplier scales as it scales the commutes (T-4617).
+  Attractions keep each site's own total and do not cross.
 - **Airports** (T-2896) keep their pack share in the pack (`airport_trips`, unchanged by this step).
   The rest, each airport's outings of the people outside its pack (the header's `airport.sites`:
   `outside_outings`, and `outside_weight`, those people x exp(-d / 20 km) by GHSL), is drawn over
@@ -558,7 +560,7 @@ name; the code word is "realm" because "region" already means a zone in the code
 `pipeline/realms.py` (run by the join) writes each registry row's `realm` (its country's; in a split
 country the realm whose land holds its centre) and `packs/realms.geojson`, each realm's land
 (Natural Earth admin 0 cut along geoBoundaries ADM1 or the Census states), which only that
-assignment uses: the app reads no realm shapes. A realm is **shown** while the game has a station or
+assignment uses: the app reads no realm shapes. A realm is **shown** while the game has a station, a bus stop or
 track in it (blueprint or built; a station in its zone by the coarse outlines, "A place's zone" below,
 else the zone with the nearest centre; track in the zones it crosses, "Track" below), it holds the start zone, or the player showed it this session (its circle, a click on its land, a
 search pick of a city or place in it, or the view resting 0.4 s at zoom 10 or closer with its centre
@@ -662,8 +664,9 @@ is known without its files (T-302, T-400):
 - **Street speeds** (clock worker, T-1577): for a bus's speed, a zone's own pack is asked for ranges of its `.bin`
   (people and jobs per cell, the cell's zone, the zones' squares and land) whenever its mask is for the view or an
   edit, and where a bus route is drawn or loaded (a game's load: its bus routes' zones only, T-3686, read from the save and
-  put in before the network, so the load's one settle times its buses on them, T-4193); nothing but a load waits for it. When it lands only the bus lines whose route meets its squares are timed again (all of them for the
-  first speeds of a game), and the clock worker sends a state only if one was [T-4155]. A pack without those arrays
+  put in before the network, so the load's one settle times its buses on them, T-4193); nothing but a load waits for it. When it lands only the bus lines whose pace along the road it moves are timed again (all of them for
+  the first speeds of a game), and the clock worker sends a state only if one was [T-4155, T-4585: timing a line again
+  settles the network, which can move other lines, so a zone viewed after a load moved the network with no edit]. A pack without those arrays
   leaves its buses at the top speed (track-and-service.md 6.7).
 - **Outlines**: one source and line layer hold the outlines of the zones whose boxes meet the view,
   fetched as the view comes near them at zoom 5 to 10.5 (they fade out at 10.5); a zone's footprint
@@ -707,7 +710,7 @@ packs change; `--tiers` re-cuts in seconds.
 Every rule above is per country: the unit (US county, Canadian census division, NUTS-3), the data
 adapters, the border factors. The joint commute gravity spans countries: a pair across the US-Canada border takes the national border factor, and
 the market's longer trips across any border T-376's factor (0.26 times the origin's income factor
-to the power 1.5). A world with separate clusters of zones (the Northeast, Toronto, London, Tokyo)
+to the power 1.5; 0 across a border closed to crossings, T-4634, regional.md 5.1). A world with separate clusters of zones (the Northeast, Toronto, London, Tokyo)
 needs nothing special: the commute gravity has no pairs between them, the market's longer trips
 between them are place to place, and clusters merge only through track (T-362 decision 6).
 

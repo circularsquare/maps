@@ -1,6 +1,6 @@
 """Writes trainworld/board/data.json for the board page (twboard on 8800).
 
-Reads TASKS.md, LINES.md, notes/board-live.json, the core ledger and git HEAD. The format and the
+Reads TASKS.md, LINES.md, notes/board-live.json, the core ledger, the rebuild queue (tools/rebuildq.py) and git HEAD. The format and the
 status rules are in notes/T-3389.md "Format (decided)"; notes/T-3391.md says what is where.
 
     venv\\Scripts\\python.exe trainworld/board/build.py [--tasks F] [--lines F] [--live F] [--out F]
@@ -33,14 +33,14 @@ AREAS = [
 # Board order of columns; a line takes the first of these that any of its open tasks has, except
 # that "done" is only for lines with no open tasks.
 COLUMNS = [
-    ("progress", "In progress"),
+    ("progress", "In progress"),   # the tasks agents are on, as cards like Up next
     ("upnext", "Up next"),         # the queue in board-live.json; no line takes it as its column
     ("you", "Waiting on you"),
     ("ready", "Ready"),            # one pool; lines sort inside a cell by their best task's priority (board.js)
     ("after", "Waiting on another task"),
     ("done", "Done this week"),
 ]
-LINE_ORDER = ["progress", "you", "ready", "after"]
+LINE_ORDER = ["you", "ready", "after"]   # "progress" and "upnext" list tasks, not lines
 UPDATES = {"track-stations": "Track and stations update", "scheduling-fares": "Scheduling and fares update"}
 UNSORTED = "not-sorted"
 DONE_DAYS = 7
@@ -52,7 +52,7 @@ HEAD_RE = re.compile(r"^(#{2,6})\s+(.*?)\s*$")
 AREA_HEAD_RE = re.compile(r"\{area:([a-z-]+)\}")
 FIELD_RE = re.compile(r"^\s+- (Need from Anita|Context|Goal|Other):\s*(.*?)\s*$")
 FIELD_KEYS = {"Need from Anita": "need", "Context": "context", "Goal": "goal", "Other": "other"}
-TAKING_RE = re.compile(r"\btaking,")      # the mark is "taking, <date>"; the bare word turns up in quotes
+TAKING_RE = re.compile(r"\s*\(taking, ([^,)]*), agent ([^)]+)\)")   # tasks.py start adds it to the head line; the board shows it apart from the title
 
 
 def read(path):
@@ -95,6 +95,8 @@ def parse_tasks(text):
             else:
                 after.append(val)
         body = TAG_RE.sub("", rest).strip()
+        mark = TAKING_RE.search(body)
+        body = TAKING_RE.sub("", body).strip()
         if pri is None:                      # a priority written after the tags
             p = PRI_RE.match(body)
             if p:
@@ -104,7 +106,8 @@ def parse_tasks(text):
             "id": tid, "pri": pri, "text": body, "section": section,
             "someday": heads.get(2, "").strip().lower() == "someday",
             "lines": lines, "waits": waits, "after": after,
-            "taking": bool(TAKING_RE.search(body)),
+            "taking": bool(mark), "taken": mark.group(1).strip() if mark else None,
+            "taker": mark.group(2).strip() if mark else None,
         })
     return tasks
 
@@ -197,6 +200,16 @@ def cores():
     return res
 
 
+def rebuild_queue():
+    """The rebuild queue as `rebuildq.py status --json` gives it (running, queued, waits, last), or None."""
+    try:
+        out = subprocess.run([sys.executable, str(TW / "tools" / "rebuildq.py"), "status", "--json"], cwd=MAPS,
+                             capture_output=True, text=True, timeout=20).stdout
+        return json.loads(out)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
 def git_head():
     try:
         out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=MAPS,
@@ -284,7 +297,7 @@ def main():
         t["status"] = task_status(t, busy)
         # a P4 task nobody is on and nobody waits on is parked: it is left out of the open counts
         t["p4"] = t["pri"] == "P4" and t["status"] in ("ready", "after")
-        t["agent"] = busy.get(t["id"])
+        t["agent"] = busy.get(t["id"]) or t["taker"]
         slug = t["lines"][0] if t["lines"] else None
         if len(t["lines"]) > 1:
             warnings.append(f"{t['id']} has {len(t['lines'])} line tags")
@@ -293,7 +306,7 @@ def main():
             slug = None
         (by_slug[slug] if slug else unsorted)["tasks"].append(t["id"])
         t["line"] = slug or UNSORTED
-        del t["lines"], t["taking"]
+        del t["lines"], t["taking"], t["taker"]
         t["notes"] = task_notes(t["id"], t["text"] + " " + (t.get("fields") or {}).get("other", ""), notes_index)
         task_out[t["id"]] = t
 
@@ -324,6 +337,7 @@ def main():
         "live": {"updated": live.get("updated"), "orchestrator": live.get("orchestrator"),
                  "builds": live.get("builds") or {}, "agents": agents, "runs": live.get("runs") or []},
         "cores": cores(),
+        "rebuildq": rebuild_queue(),
         "worktrees": worktrees(),
         "asks": read_asks(args.asks, warnings),
         "warnings": warnings,

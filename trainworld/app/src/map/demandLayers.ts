@@ -17,7 +17,7 @@ import type { NetworkBuffers } from "./network";
 import type { NetworkLayers } from "./renderer";
 import { LINE_VIEW_WIDTH, trafficBands } from "./lineBands";
 import { checkPatches, freshly, freshNow, PerRecord, sameBuilt } from "../game/worldDiff";
-import { backBaseOf } from "./network";
+import { backBaseOf, strokeSpans } from "./network";
 import { rowKey } from "./trainSlots";
 import { stepSince, timed } from "../game/stepTimes";
 /** two float arrays bit for bit (NaN as NaN) */
@@ -207,7 +207,7 @@ export function buildLayers(net: NetworkBuffers, w: WorldView, dv: DemandView | 
   }
   t = stepSince("layers.widths", t);
   // lines sharing track side by side, each band its riders' width (T-1799 stage 2)
-  const bands = on.lineLoad ? trafficBands(L, lineWidth, net.samples, net.sampleStroke, net.corridor, net.sampleBand, net.sampleTrack) : null;
+  const bands = on.lineLoad ? trafficBands(L, lineWidth, net.samples, net.sampleStroke, strokeSpans(net), net.corridor, net.sampleBand, net.sampleTrack) : null;
   t = stepSince("layers.bands", t);
 
   // the trains: gauges per sample, kept per line table row (`rowKey`, T-4314); PENDING for a running line demand has no
@@ -215,14 +215,18 @@ export function buildLayers(net: NetworkBuffers, w: WorldView, dv: DemandView | 
   const strokeOf = net.sampleStroke;
   const pending = new Set<number>();
   if (!loadFailure.peek() && !tripsOff.peek()) for (const l of w.save.lines) if (w.lineStats[l.id]?.status === "running" && l.stops.length >= 2 && !nums.get(l.num)?.g0) pending.add(l.num);
-  const fillRow = (first: number, c: number): Float32Array => {
+  // (a sample's stroke is its line's own, its slot's base added: T-4153)
+  const strokeBase = net.sampleStrokeBase;
+  const fillRow = (r: number, first: number, c: number): Float32Array => {
     const out = new Float32Array(c * 2).fill(-1);
     if (!strokeOf || !stretchOf) return out;
+    const base = strokeBase?.[r] ?? 0;
     let lastLine = -1;
     let v: ReturnType<typeof nums.get>;
     for (let j = 0; j < c; j++) {
-      const i = strokeOf[first + j];
-      if (i < 0) continue;
+      const rel: number = strokeOf[first + j];
+      if (rel < 0) continue;
+      const i: number = rel + base;
       if (L.colour[i] !== lastLine) {
         lastLine = L.colour[i];
         v = nums.get(lastLine);
@@ -256,7 +260,7 @@ export function buildLayers(net: NetworkBuffers, w: WorldView, dv: DemandView | 
       const prev = was.fill.get(key);
       const same = !!prev && pr >= 0 && pr * 4 + 1 < P.length && P[pr * 4 + 1] === c && !moved?.has(line) && sameGauges(was.nums.get(line), nums.get(line)) && was.pending.has(line) === pending.has(line);
       if (same) fill.set(key, prev);
-      else { fill.set(key, fillRow(first, c)); keys.add(key); rowsTouched++; samplesTouched += c; }
+      else { fill.set(key, fillRow(r, first, c)); keys.add(key); rowsTouched++; samplesTouched += c; }
     }
     if (keys.size === 0 && fill.size === was.fill.size) fill = was.fill;
     fillChanged = { from: was.fill, keys };
@@ -265,7 +269,7 @@ export function buildLayers(net: NetworkBuffers, w: WorldView, dv: DemandView | 
     for (let r = 0; r * 4 + 1 < T.length; r++) {
       const first = T[r * 4], c = T[r * 4 + 1];
       if (!(c > 0)) continue;
-      fill.set(rowKey(r, base), fillRow(first, c));
+      fill.set(rowKey(r, base), fillRow(r, first, c));
       rowsTouched++;
       samplesTouched += c;
     }
@@ -280,11 +284,23 @@ export function buildLayers(net: NetworkBuffers, w: WorldView, dv: DemandView | 
     const whole = new Map<number, Float32Array>();
     for (let r = 0; r * 4 + 1 < T.length; r++) {
       const first = T[r * 4], c = T[r * 4 + 1];
-      if (c > 0) whole.set(rowKey(r, base), fillRow(first, c));
+      if (c > 0) whole.set(rowKey(r, base), fillRow(r, first, c));
     }
     let bad = whole.size !== fill.size;
     if (!bad) for (const [k, a] of whole) { const b = fill.get(k); if (!b || !sameWords(a, b)) { bad = true; break; } }
     if (bad) console.error("T-4314 check: the trains' fill kept per line row differs from a whole build");
+  });
+  // (T-4153: each train sample's stroke, its slot's base added, is a segment of its own line)
+  if (strokeOf && checkPatches()) timed("dev.check.strokes", () => {
+    let bad = 0;
+    for (let r = 0; r * 4 + 1 < T.length; r++) {
+      const first = T[r * 4], c = T[r * 4 + 1], line = rowKey(r, base) >> 1, b = strokeBase?.[r] ?? 0;
+      for (let j = 0; j < c; j++) {
+        const rel = strokeOf[first + j];
+        if (rel >= 0 && L.colour[rel + b] !== line) bad++;
+      }
+    }
+    if (bad) console.error(`T-4153 check: ${bad} train samples' strokes are another line's segments`);
   });
   if (!fresh) lastLayers = { net, nums, fill, period, pending };
   stepSince("layers.fill", t);

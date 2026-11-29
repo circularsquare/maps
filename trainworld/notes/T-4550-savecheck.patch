@@ -1,0 +1,112 @@
+diff --git a/trainworld_savecheck.go b/trainworld_savecheck.go
+index e9d6382..c3bbff0 100644
+--- a/trainworld_savecheck.go
++++ b/trainworld_savecheck.go
+@@ -50,9 +50,10 @@ import (
+ const (
+ 	twSaveCheckV  = 2  // this check's version, kept with every verdict
+ 	twSaveFormat  = 1  // saveFile.ts SAVE_FORMAT
+-	twSaveLevel   = 43 // save.rs LEVEL
++	twSaveLevel   = 44 // save.rs LEVEL
+ 	twTrackKinds  = 5  // params.rs TRACK_KINDS
+ 	twSlots       = 5  // params.rs SLOTS
++	twDayRows     = 2  // params.rs DAY_ROWS
+ 	twMinLevel    = -3 // params.rs MIN_LEVEL, MAX_LEVEL
+ 	twMaxLevel    = 3
+ 	twDayUnknown  = 1 // net.rs DAY_UNKNOWN
+@@ -63,7 +64,7 @@ const (
+ )
+ 
+ // twTrackBlocks is save.rs BLOCKS, in the order they are written.
+-var twTrackBlocks = []string{"LUI1", "LNK1", "LAU1", "LHS1", "LBS1", "LBS2", "LRT1", "LGR1", "LGL1", "LOR1", "LPH1", "LSP1", "LFR1", "LFR2", "LFR3", "BLD1", "LBD1", "LBP1", "LHO1", "LMN1", "LBH1", "LOW1", "LSL1", "LPC1", "LTW1", "LPS1", "LWE1", "LOS1", "LPD1", "LHR1", "LFZ1", "LSN1", "LFD1", "LGN1", "LRA1", "LWP1", "LFB1", "LBR1", "LBT1", "LBQ1", "LBO1", "LBE1", "LBK1", "LAP1", "LAF1", "LOF1"}
++var twTrackBlocks = []string{"LUI1", "LNK1", "LAU1", "LHS1", "LBS1", "LBS2", "LRT1", "LGR1", "LGL1", "LOR1", "LPH1", "LSP1", "LFR1", "LFR2", "LFR3", "BLD1", "LBD1", "LBP1", "LHO1", "LMN1", "LBH1", "LOW1", "LSL1", "LPC1", "LTW1", "LPS1", "LWE1", "LOS1", "LPD1", "LHR1", "LFZ1", "LSN1", "LFD1", "LGN1", "LRA1", "LWP1", "LFB1", "LBR1", "LBT1", "LBQ1", "LBO1", "LBE1", "LBK1", "LAP1", "LAF1", "LOF1", "LMV1"}
+ 
+ // MaxTwSaveRawBytes is the most a save may unpack to. The largest stored saves
+ // found on 2026-11-15 unpack to 76 MB, almost all of it header.
+@@ -940,6 +941,44 @@ func twWalkTrack(b []byte) (int, error) {
+ 				return nil
+ 			})
+ 		}},
++		{"LMV1", func() error {
++			// T-4550: count, then per moved train its line index, run (0 or 1), 0 (the player's) or 1 (moved with another
++			// train), kind of day (0 weekdays, 1 weekends), its key's f64 bits (within a day) and its seconds' f32 bits (a
++			// number), as moves.rs saveable; then count and the indexes of the lines with auto-space on
++			if err := r.each(func(int) error {
++				var v [6]uint64
++				for k := range v {
++					var err error
++					if v[k], err = r.u(); err != nil {
++						return err
++					}
++				}
++				at, secs := math.Float64frombits(v[4]), float64(math.Float32frombits(uint32(v[5])))
++				switch {
++				case v[0] >= uint64(nLines):
++					return errors.New("a moved train names no line")
++				case v[1] > 1 || v[2] > 1 || v[3] >= twDayRows:
++					return fmt.Errorf("a moved train of run %d, kind %d, kind of day %d", v[1], v[2], v[3])
++				case !(at >= 0 && at <= 86400):
++					return errors.New("a moved train's key is not within a day")
++				case v[5] > math.MaxUint32 || math.IsNaN(secs) || math.IsInf(secs, 0):
++					return errors.New("a moved train's seconds are not a number")
++				}
++				return nil
++			}); err != nil {
++				return err
++			}
++			return r.each(func(int) error {
++				i, err := r.u()
++				if err != nil {
++					return err
++				}
++				if i >= uint64(nLines) {
++					return errors.New("auto-space names no line")
++				}
++				return nil
++			})
++		}},
+ 	}
+ 	for k, st := range steps {
+ 		if st.name != twTrackBlocks[k] {
+diff --git a/trainworld_savecheck_test.go b/trainworld_savecheck_test.go
+index 04e3de2..68858e3 100644
+--- a/trainworld_savecheck_test.go
++++ b/trainworld_savecheck_test.go
+@@ -361,6 +361,37 @@ func TestTwSaveCheckCases(t *testing.T) {
+ 			w.tag("LAF1").u(1).u(0)
+ 			w.tag("LOF1").u(2).u(0).u(1).u(1065353216).u(1).u(6).u(3212836864).u(1065353216)
+ 		}), twVerdictOK, ""},
++		{"LMV1 after LOF1", withTail(func(w *twTrackW) {
++			w.tag("LOF1").u(1).u(0).u(1).u(1065353216)
++			w.tag("LMV1").u(2)
++			w.u(0).u(0).u(0).u(0).u(math.Float64bits(27000)).u(uint64(math.Float32bits(90)))
++			w.u(0).u(1).u(1).u(1).u(math.Float64bits(86400)).u(uint64(math.Float32bits(-45.5)))
++			w.u(1).u(0)
++		}), twVerdictOK, ""},
++		{"LMV1 with auto-space only", withTail(func(w *twTrackW) { w.tag("LMV1").u(0).u(1).u(0) }), twVerdictOK, ""},
++		{"LMV1 naming a line that is not there", withTail(func(w *twTrackW) {
++			w.tag("LMV1").u(1).u(1).u(0).u(0).u(0).u(math.Float64bits(27000)).u(uint64(math.Float32bits(90))).u(0)
++		}), twVerdictBad, "LMV1"},
++		{"LMV1 with a third run", withTail(func(w *twTrackW) {
++			w.tag("LMV1").u(1).u(0).u(2).u(0).u(0).u(math.Float64bits(27000)).u(uint64(math.Float32bits(90))).u(0)
++		}), twVerdictBad, "LMV1"},
++		{"LMV1 with a kind that is neither", withTail(func(w *twTrackW) {
++			w.tag("LMV1").u(1).u(0).u(0).u(2).u(0).u(math.Float64bits(27000)).u(uint64(math.Float32bits(90))).u(0)
++		}), twVerdictBad, "LMV1"},
++		{"LMV1 with a kind of day the game lacks", withTail(func(w *twTrackW) {
++			w.tag("LMV1").u(1).u(0).u(0).u(0).u(2).u(math.Float64bits(27000)).u(uint64(math.Float32bits(90))).u(0)
++		}), twVerdictBad, "LMV1"},
++		{"LMV1 with a key past a day", withTail(func(w *twTrackW) {
++			w.tag("LMV1").u(1).u(0).u(0).u(0).u(0).u(math.Float64bits(86400.5)).u(uint64(math.Float32bits(90))).u(0)
++		}), twVerdictBad, "LMV1"},
++		{"LMV1 with a key that is no number", withTail(func(w *twTrackW) {
++			w.tag("LMV1").u(1).u(0).u(0).u(0).u(0).u(math.Float64bits(math.NaN())).u(uint64(math.Float32bits(90))).u(0)
++		}), twVerdictBad, "LMV1"},
++		{"LMV1 with seconds that are no number", withTail(func(w *twTrackW) {
++			w.tag("LMV1").u(1).u(0).u(0).u(0).u(0).u(math.Float64bits(27000)).u(uint64(math.Float32bits(float32(math.Inf(1))))).u(0)
++		}), twVerdictBad, "LMV1"},
++		{"LMV1 with auto-space on a line that is not there", withTail(func(w *twTrackW) { w.tag("LMV1").u(0).u(1).u(1) }), twVerdictBad, "LMV1"},
++		{"LMV1 cut inside a move", withTail(func(w *twTrackW) { w.tag("LMV1").u(1).u(0).u(0).u(0) }), twVerdictBad, "LMV1"},
+ 		{"LOF1 cut inside a weekend row's phase", withTail(func(w *twTrackW) { w.tag("LOF1").u(1).u(0).u(6).u(1065353216) }), twVerdictBad, "LOF1"},
+ 		{"LOF1 cut inside a row", withTail(func(w *twTrackW) { w.tag("LOF1").u(2).u(0).u(1).u(1065353216).u(1) }), twVerdictBad, "LOF1"},
+ 		{"LAP1 cut inside a pair", withTail(func(w *twTrackW) { w.tag("LAP1").u(1).u(0) }), twVerdictBad, "LAP1"},

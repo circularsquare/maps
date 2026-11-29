@@ -1,51 +1,48 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session bae761ca-c85c-416e-b4e2-0a931ae6b8a6, name maps-dd, since 2026-11-27 23:10 UTC (Windows 11 now; maps-6c gone, nothing in flight)
-Updated: 2026-11-28 01:03 UTC. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status`;
-diary notes/handoff-log.md. Her time UTC-5 (write dates to her in her time). Core cap 14 (her word 11-27 18:33 her time: "we can rise core cap to 14").
+Orchestrator: session 7bdb4452-e019-483e-8fc0-0750a4fe8ce6, name maps-9a, account 2 (claude2), since 2026-11-28 22:24 UTC
+Updated: 2026-11-28 22:53 UTC. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status`;
+diary notes/handoff-log.md. Her time UTC-5 (write dates to her in her time). Core cap 12 since 11-28 18:40 her time ("lets set to 12 for now"; was 10, before that 14); ask her before raising it.
+
+Her messenger: maps-a2 (remote control, no Code Mode, 11-28 16:05 UTC). Answer its "From Anita:" messages by SendMessage to it (docs/orchestrator.md "Her messenger").
 
 ## Next
-1. Work order (her 11-27): real bug fixes and regular chores first, then solve speed, memory, schedule nudging (landed), monorail and cable cars (designed, T-4479-T-4498, P3, after the first three), track rework (not started while there is enough work).
-2. Smoke on master 888dc9c73 FAILED one check (T-4214 patched edge rows' cost differ): edgecost (T-4506) on it; rebuild 8800 and re-smoke after its fix. Owed after: 1 edit_bench NYC and 1 perf_bench NYC on master (stage11 couldn't run edit_bench in its tree), batch 1127e Gemini review. Daily: requests.py fetch and sort.
-3. Edit speed: T-4267 stages re-aimed on C0 (T-4441); running retime (T-4449) and capupdate (T-4444); T-4442 (A1) next, but clickwait's tree (T-4281) was stopped from outside: asked her whether on purpose; the tree is kept.
-4. Asks to her: nudge strings (listed in chat 00:18 UTC), clickwait, diagnostics download for the slow city load (T-4501 stage 1 landed; stage 2 plan in notes; a repeat: don't call it fixed). T-4435 (server save check level 43) needs an agent, then her deploy yes before the next publish.
-5. _track sits at save level 42 (LBN1): renumber at sync; master is now 43. Redrawn zones on 8800: undo per notes/T-4364.md "The job"; data/work/pre-T4364* (19 GB) go 11-28 if she finds nothing.
-6. brief.py requires --tree and --port; fix in a tooling round.
+0. Before the next publish: redo shift8's shonei-server save check for save level 44 (notes/T-4550-savecheck.patch), deploy with the publish. perf_bench NYC cpu.load +16% vs v0.4.7 (notes/T-4603.md): a trade-off for her at release if it holds.
+1. Track rework first (her 11-28), two chains side by side, 2-3 track agents. Running on tw/track: pick4608b (T-4608, fresh Opus agent from maps-9a on the stopped agent's dirty tree), merge3961 (T-3961, fresh Sonnet agent, saves review before landing), probe3966 (times master vs track for T-3966's goal; closes it if track is no slower). Then T-4043, T-3965, T-4644, T-4030 closes with T-4037 after T-4608; T-4026 left at the merge (server deploy on her yes). tw/track needs a sync-track (120+ master commits, conflicts): an agent, once pick4608b and merge3961 land. Edit-speed tasks on track or drawing wait for T-4521. pick4608b done 22:40, ready to land into tw/track once Previous clears (then T-4663 ramp bug, T-4037 close check).
+2. Rebuild queue (T-4655): runner in this session's background (`rebuildq.py run`; restart it in a new session). One job at a time, 4 cores, day ok (her 11-28). Holds: the airport refresh, T-3501/T-4020 airports, Istanbul/China/Spain staff (T-4659), census rebuilds UZ, IQ, KW, QA, MA (T-4647, T-4656); t1933-us waits for the next US rebuild. Check each finished city and close T-3501, T-4020, T-4647 after.
+3. Country batch 3 (TJ, KG, TM, MN, notes/country-plan-2026-11-28.md) may start now that T-4656 is done; Kyrgyzstan gets a census check first. Night only.
+4. Code health (docs/code-health.md, next run about 12-12): follow-ups T-4651 (after batch 3), T-4652 (after T-4521), T-4649, T-4653. T-4650 done.
+5. Airports: T-4658 flip landed. Train shifting: T-4553 timing goal left, then T-4554. Bus stops: T-4083 panels next.
+6. AWS: recheck `bench.py status` (spot request sir-rcii2ftk); remind her to re-ask the raise about 12-05.
 
 ## Her words
-- 11-27 21:16 her time: "lets do track rework before adding other modes, since track rework is kinda more promised" (DECISIONS). Asked for easy tasks to cut the count (sweep running, notes/task-sweep-2026-11-28.md). Offsets button: right end of the Set by row; text acknowledged.
+- 11-28 15:00-15:30 her time: airport proposal (T-4657) pre-approved, rebuilds into the queue; airport workforces mostly P3, ride along with any country's next rebuild, no rebuilds just for them. GHSL check (T-4656) before new countries. Code health review every two weeks. Lines side by side keep their ribbons (DECISIONS).
+- 11-28 10:30-12:30 her time: reply within a minute (nudge at 1 min, no blocks); Up next always 5-10, waiting track steps included; start by free cores and memory, 4-10 agents; the board counts every agent (T-4633); server deploys only for a test or a publish; her messenger tab maps-a2 (no Code Mode); orchestrators keep Code Mode on claude2; no duplicated messages, only what's new; borders calls taken as recommended, full recalculation per change fine, restart on the newest setting; 1-vCPU AWS run yes.
+- 11-28 10:20 her time: reload/quit prompts save first ("Save and reload"; CLAUDE.md Player text, T-4622); T-4617 shows long trips' factor only, and she asks how hard one ratio for every trip kind would be (borders agent answering); Gemini review of the T-4501 bubbles fix, she is skeptical it covers every case (geminibubbles); text acknowledged.
+- 11-28 10:15 her time: country adds overnight only ("lets focus on more short term work for daytime"); batch 3 (TJ, KG, TM, MN) starts tonight from the plan notes.
+- 11-28 08:45 her time: edit-speed priorities as the sweep proposed, yes; AWS plan yes: 1-vCPU jobs now and then to build a usage history, re-ask the raise about 12-05 (hers), timing runs here meanwhile with cores held for the run (benchhold agent queued until an agent slot frees; >10 asks first). Sizing: 200-500k tokens, note at 400k (T-4600). T-4586 yes. Timetables are a feature priority too.
+- 11-28 08:00-08:35 her time: delegate, don't work ("please spawn subagents rather than just working"; "please respond rather than starting work!"); keep 3-10 agents busy; track rework is "the main new feature priority, lets please keep working on that"; timing runs on AWS (DECISIONS; AWS refused 4 vCPU today, her call on 1-vCPU runs pending); reminders not blocks (DECISIONS); "why are there 42 open edit speed tasks?" (sweep running); T-3938 warm start dropped; redrawn zones fine; board auto-refresh (T-4595, board.js).
+- 11-28 07:50 her time: an hourly watchdog that restarts a stalled orchestrator, yes ("maybe hourly", T-4582); T-4230 packs after the first state, yes (T-4583); PR 23 reply "ok to send yes" after the next open-source sync; show her the text itself, never a notes file to search. Asked what T-3938 is (warm start was never on 8800; her fast loads were the T-328 cache).
+- 11-27 23:00-23:37 her time: chores' last run is stamped on their lines in docs/orchestrator.md (her idea); smooth fade for T-4250 yes (DECISIONS); hold PR 42 and 41 (one-way pairing was "not a priority", never a rule: DECISIONS reworded); PR 45 "can do it eventually".
+- 11-27 21:16-21:33 her time: track rework before new modes (DECISIONS); catch up tw/track, Gemini on it and the plan; crash testing all at once near release, not before; easy tasks to cut the count (notes/task-sweep-2026-11-28.md).
 - 11-27 20:55 her time, nudges: players shift trains to space interlined lines evenly ("not one train A then a train B 2 minutes later, then like 20 minutes until the next train A"); "it would be cool if [ridership responded] ... but if it introduces lots of cost we dont have to do it in full weight way". T-4511: weekday/weekend switch yes, build now yes.
-- 11-27 20:14 her time: "pause any edit speed work for actions that already take under 50ms" (DECISIONS); shonei-server 07f5a75 (save level 43) not deployed yet: "we can deploy once more things are in"; ask again when the next publish nears.
+- 11-27 20:14: pause edit-speed work under 50 ms an action (DECISIONS); server deploy (07f5a75, 3a8e65c) once more is in.
 - 11-27 18:30 her time: a hidden mode that was never built "dont show up anywhere, like in build menus" (T-4334 Goal); nothing to do for Resend or R2; track rework not started while there is enough other work ("shouldnt spread ourselves too thin").
 - 11-27 18:25 her time, priorities: demand solve speed (if improvements are possible), memory (if actually possible), schedule nudging, monorail and cable cars, track rework. Real bug fixes and regular chores come before these.
 - 11-27 18:10 her time: Windows 11 done, "can resume work as normal"; 3-10 agents at once; "stay lean as an orchestrator... try to not do that [work yourself]"; a code guard for it, yes (T-4428).
 - 11-27 17:08 her time: "lets just ideally remove all references to other games. i think that'd be best"; "its harmless to make this change and probably better to state the game in its own terms". Current docs done (743e8a373); the rest is T-4427.
 - 11-27 ~13:50 her time (to maps-2c, account 2): pushed master on her yes; Windows 11 upgrade coming (machine restarts; agents diskclean and win11guide running for it). Gemini for adversarial review only now that there are two Claude subs (DECISIONS). AWS raise to ~5 vCPU refused, wants usage history: use it now and then, e.g. country adds (docs/aws.md).
 - 11-27 11:26 her time: Gemini quota out; "oki we can move bus fix to sonnet. but mostly just pause starting new work". Core cap 10 "for a while".
-- 11-27 ~10:00: Claude runs out before Gemini, "so lets just use gemini for pretty much all new tasks. lets see how it goes."
-- 11-27 ~09:45: agents 2-8, Gemini agents counted; Gemini 5x plan, Neon as Opus, Hydrogen as Sonnet (DECISIONS). Load
-  proposals "3 then 1", "just proposals so no need to treat them as gospel"; Discord 30-minute loads: assume low memory or big saves.
-- 11-27 ~10:00: core slider is high leverage now (T-3932, P1); light mode wouldn't help ("drawing is already very
-  minimal"); T-4370/T-3160 stay high P2 unless an easy clear path; "buses are settled" dropped (DECISIONS); loads felt
-  instant sometimes, 10 min others, 30 min for players: is that expected? Her guess: low memory / resources. She asked
-  about reading Discord directly (T-4383). With Gemini back she's started work again (agents running 11-27).
-- 11-25 ~12:50: "ok, ship." 0.4.7 (via standby maps-d6, after Belgrade setup +23% over her one-time 20% threshold).
-- 11-25 ~12:15: (1-4 agents that week, lifted 11-27); usage at 83%, "dont worry about running out... dont want you
-  to perform worse cuz u feel limited"; after the release, mostly quiet-machine work. T-4346 is P3.
-- 11-25 ~12:10: at her parents' 1.5 days on her laptop, connecting by remote control; mostly urgent bug fixes, other
-  work if there's room; keep the up-next items.
-- 11-25 ~12:00: waiting rooms back to US$10k, tram stop parking smaller (T-4344); parking fee filed (T-4345); time left
-  from a load's start (T-4347): "10 minutes left" then instant is "kinda funny but not a problem".
-- 11-25 10:0x her time: buy trains after the confirm, cash may go negative; proxy "only in cases we actually need to";
   weekend solve after loads are faster; plays with Use more cores off; account cap 128 MB; PRs 21, 24 closed.
 - 11-24 evening: edit speed's root cause is the main focus ("we should *only be targeting the root cause*"). Use more
   cores: she plays off; test off, both after big loading changes. Bars: past half only on a bounded time left. Don't
   ask her to test edit speed until it feels right on 8800. Edit-speed memory budget 30 MB. Game stays at anita.garden.
 - 11-25 00:51: "the game reworking the whole network after each edit is really the target here and everything else is
   kinda just flavor." (DECISIONS T-4097.) Asia: station adds 1-3 s, removal about 4 s.
-- 11-19: player complaints before new features. 11-25: player region requests are leads, not orders ("we gotta judge").
 
 ## Only a person knows
+- trainworld/app/src/game/market-rows.json is the rebuild queue's t1988-air output, uncommitted: commit it once t1988-after passes (rebuildq.py status).
+- The rebuild queue runner runs in maps-56's background; if `rebuildq.py status` says the runner isn't running, start `rebuildq.py run` (detached, short timeout).
 - Undoing a redrawn country, if she finds one wrong: notes/T-4364.md "The job" (restore.py T4364<cc> pre).
 - Uncommitted, not ours (an 11-23 checks reorganisation): SPEC.md "What is covered", docs/code-tour.md,
   docs/interface.md, checks/old moves, checks/INDEX.md, tools/checks_index.py. Landings touching them: patch dance

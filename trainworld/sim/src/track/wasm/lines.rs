@@ -871,6 +871,63 @@ impl TrackApi {
             Err(e) => self.refuse(e),
         }
     }
+    /// T-4597: move line `id`'s train of run `run` leaving at `dep` in its pattern (`line_trips`' fifth number) `by` seconds
+    /// later, earlier when negative, as far as it and the trains timed with it may go (`TrackWorld::move_op`): one undoable
+    /// service edit that buys nothing. 0 when it went ahead or there was nothing to move; 1 refused, by the edit (`issue_kinds`)
+    /// or at a limit (`move_refusal` says why).
+    pub fn move_train(&mut self, id: u32, run: u32, dep: f64, by: f64) -> u32 {
+        match self.w.move_op(id, u8::try_from(run).unwrap_or(u8::MAX), dep, by) {
+            Ok(Some(op)) => self.run(op),
+            Ok(None) => 0,
+            Err(_) => {
+                self.issues.clear();
+                self.money_short = None;
+                1
+            }
+        }
+    }
+    /// T-4612: take every train the player moved on line `id` back to its pattern, as one undoable service edit (`TrackWorld::reset_moves_op`).
+    /// 0 when it went ahead or there was nothing to reset.
+    pub fn reset_moves(&mut self, id: u32) -> u32 {
+        match self.w.reset_moves_op(id) {
+            Some(op) => self.run(op),
+            None => 0,
+        }
+    }
+    /// T-4612: how many trains of line `id` the player moved, waiting ones included (what `reset_moves` takes back).
+    pub fn line_move_count(&self, id: u32) -> u32 {
+        if self.w.net.line_ok(id) { self.w.moved_count(id) as u32 } else { 0 }
+    }
+    /// T-4612: the lines whose trains move with the train of line `id` run `run` leaving at `dep` (`line_trips`' fifth number),
+    /// by line number: those `retime` timed directly with it on a weekday.
+    pub fn train_partners(&self, id: u32, run: u32, dep: f64) -> Vec<u32> {
+        let Ok(r) = self.w.move_range(id, u8::try_from(run).unwrap_or(u8::MAX), dep) else { return vec![] };
+        self.w.partner_lines(id, u8::try_from(run).unwrap_or(u8::MAX), dep, r)
+    }
+    /// T-4597: why `move_train` with these arguments is refused at a limit, as `issue_kinds` words a refusal, empty when it is
+    /// not: `TrainMove:<why>:<limit>:<node>:<at>`, `limit` the seconds the train may be moved that way in all (from where its
+    /// pattern puts it), and why no further: `Leaves` (its train has to leave stop `node` again at game time `at`), `Arrives` (the
+    /// train that runs it gets to `node` only at `at`), `Close` (too close to its line's train leaving at `at`), `Gap` (under 90 s from the train of line `node` leaving a stop they share at `at`, which cannot move aside), `Far` (the furthest
+    /// any train moves), `NoTimetable` (its line runs no timetable of its own) or `NoTrain` (no such train); `node` and `at`
+    /// empty where the reason has none.
+    pub fn move_refusal(&self, id: u32, run: u32, dep: f64, by: f64) -> String {
+        use crate::track::move_train::Why;
+        let Err(e) = self.w.move_op(id, u8::try_from(run).unwrap_or(u8::MAX), dep, by) else { return String::new() };
+        let (why, node, at) = match e.why {
+            Why::Leaves { node, at } => ("Leaves", node.to_string(), at.to_string()),
+            Why::Arrives { node, at } => ("Arrives", node.to_string(), at.to_string()),
+            Why::Close { at } => ("Close", String::new(), at.to_string()),
+            Why::Gap { line, at } => ("Gap", line.to_string(), at.to_string()),
+            Why::Far => ("Far", String::new(), String::new()),
+            Why::NoTimetable => ("NoTimetable", String::new(), String::new()),
+            Why::NoTrain => ("NoTrain", String::new(), String::new()),
+        };
+        format!("TrainMove:{why}:{}:{node}:{at}", e.limit)
+    }
+    /// T-4553: the pairs of trains of different lines the 90 s gap could not clear at the last `retime` (for diagnostics); 0 with the gap off.
+    pub fn gap_pairs_left(&self) -> u32 {
+        self.w.gap_left as u32
+    }
     /// T-3742: each row of line `id`'s offset as its schedule shows it (`TrackWorld::row_nudge`), in the day's order:
     /// per row the offset (s), half its headway (the range either way, s; 0 where it runs nothing), 1 if held, the
     /// count of other lines timed with it, then their ids; on weekends when `weekend` (T-4510). Empty for a line a nudge cannot move.

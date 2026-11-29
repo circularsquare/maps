@@ -375,19 +375,20 @@ export function perLineOf<V>(by: Map<unknown, PerLine<V>>, k: unknown): PerLine<
   return p;
 }
 
-/** DEV: two built values the same, Maps and Sets by their entries (numbers exactly) */
-export function sameBuilt(a: unknown, b: unknown): boolean {
+/** DEV: two built values the same, Maps and Sets by their entries (numbers exactly, or within `tol` of each other as a
+ * fraction of the larger: the fare shares are kept while within `BASE_SNAP` of what they were made at, T-4284) */
+export function sameBuilt(a: unknown, b: unknown, tol = 0): boolean {
   if (a === b) return true;
-  if (typeof a === "number" && typeof b === "number") return a !== a && b !== b;
+  if (typeof a === "number" && typeof b === "number") return (a !== a && b !== b) || (tol > 0 && Math.abs(a - b) <= tol * Math.max(Math.abs(a), Math.abs(b)));
   if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
   if (a instanceof Map || b instanceof Map) {
     if (!(a instanceof Map) || !(b instanceof Map) || a.size !== b.size) return false;
-    for (const [k, v] of a) if (!b.has(k) || !sameBuilt(v, b.get(k))) return false;
+    for (const [k, v] of a) if (!b.has(k) || !sameBuilt(v, b.get(k), tol)) return false;
     return true;
   }
   if (a instanceof Set || b instanceof Set) return a instanceof Set && b instanceof Set && a.size === b.size && [...a].every((x) => b.has(x));
   if (Array.isArray(a) !== Array.isArray(b)) return false;
   const ka = Object.keys(a), kb = Object.keys(b);
   if (ka.length !== kb.length) return false;
-  return ka.every((k) => Object.prototype.hasOwnProperty.call(b, k) && sameBuilt((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
+  return ka.every((k) => Object.prototype.hasOwnProperty.call(b, k) && sameBuilt((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], tol));
 }

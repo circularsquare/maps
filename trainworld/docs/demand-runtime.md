@@ -109,8 +109,17 @@ solved with no station in it.
   opens bare in the auxiliary worker first, from the same download and ahead of its open in every
   worker there (T-4051, `bareFirst`), so the solve covering it finds its figures and runs as any
   edit's solve, not round by round with a barrier (`newZones`: 3.5x the wait on a big game); never a
-  loading save's zones, which open ahead of its network and are solved with the barrier anyway (T-4433). The
-  auxiliary worker keeps its bare copy (WASM memory never shrinks).
+  loading save's zones, which open ahead of its network and are solved with the barrier anyway (T-4433). A zone whose
+  bubbles are drawn (in view, or beside it) that a station reaches and whose figures shown are no solve's covering it
+  (the solve shown's, its cluster's final, the focus pool's: `solvedShown`) keeps a bare copy there for them until
+  they are: one closed since (`bareKept`, its figures still shown) opens bare again, from that same download, from a
+  download of its own when it comes into view later, or at a final that leaves it out (T-4501, `bubblesBare`,
+  `?perfOff=bubblesBare` off). Without it those bubbles waited for that solve, which after an edit cut short by the
+  next (T-3925) is its final. Its trips with other places come from the last answer meanwhile (`lastLegs`, none for
+  a zone not asked about before): the solving workers' would wait behind their pass, for the network before the line.
+  A bare copy beside an open in every worker (T-4051's, T-4501's) closes once a solve's figures show (at the next
+  sweep or final), or as a spare zone's (60 s after its bubbles leave the map, at most 2 kept); one that fails to
+  download or open is dropped alone, the zone staying open in every worker, and asked for again 10, 30, 60 s later.
   Memory and timings of a pan with bare zones: notes/demand-measurements.md.
 - **Zones track crosses** (T-1047, `openCrossed`): a zone built track crosses (game/trackZones.ts)
   that no station reaches opens bare too, outside a load's card and only while no other bare
@@ -388,7 +397,10 @@ zone in view's first (T-393), then the city view's zone's (T-2453), each to its 
 period after period, each through all its rounds (T-2624, `?perfOff=wholeSteps` off: round after round; periods
 share no rider, so the figures are the same), each period's final sent as it lands (`cluster.step`); where no local
 result of the solve was shown (none solved, or a solve restarted by T-3925) the page shows them as the local
-result's steps (below), a line priced at other fares than shown (a fare edit) keeping its shown figures until the final (T-3303). Each cluster but the last is sent as soon as it is
+result's steps (below), a line priced at other fares than shown (a fare edit) keeping its shown figures until the final (T-3303). A
+zone of that cluster no shown solve covers (reached since, its bare copy's figures with no rail: `solvedShown`) takes
+the preview in its own view, then each step's periods over the preview's others (`fillNewZones`, T-4614; never final,
+so a star waits); its bubbles stay its bare copy's until a final covers it. Each cluster but the last is sent as soon as it is
 done, as one result per period with that cluster's figures alone (`result.cluster`), and the page
 puts its lines, their stations, its zones' views and, if the market is in it, the regional market's
 into the shown result at once. The network-wide totals wait for the solve's final: once every
@@ -583,7 +595,7 @@ is shown, and over a final result in that zone's own view alone, no line's figur
 per line are that one zone's, so a long line would read near zero). A cached result shown beats it. During
 a game load the focus pool (below) does this instead, to the zone's last round. After
 an edit the zone in view's cluster sends its free-flow round as soon as it has it, which gives new
-lines their first figures (T-324) without waiting for its last round; only when a line is new or has other stops
+lines their first figures (T-324) without waiting for its last round, over a rough solve's or an older preview's (T-4614); only when a line is new or has other stops
 than the shown figures' solve gave it (T-2624, `noPreview`, `?perfOff=preview` off: else its parts are work for
 nothing, 8-9 s a worker on the New York save).
 **The city view's zone next** (T-2453, notes/T-2453.md, `?perfOff=selected` off). A zone selected in

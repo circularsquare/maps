@@ -85,17 +85,12 @@ loaded for viewing, while demand, the market and money are the same whatever is 
 lines; an edit re-solves only the clusters it touched, the others keep their figures [T-326,
 [docs/demand-runtime.md](docs/demand-runtime.md) "Clusters"].
 
-- **What is covered** (2026-10-22, about 800 zones): the US Northeast's nine city packs in one
-  regional market with the four counties between them (Anita, T-300: no ring round each city;
-  new US cities are paused); Toronto; Japan whole (seven metros and 38 prefecture zones); Europe
-  whole but for Russia, Belarus and Ukraine (held, Anita 2026-10-19; Moscow, Saint Petersburg and
-  Voronezh built); China's Jiangsu with Shanghai (T-897); and the sampler metros Mumbai, São Paulo,
-  Lagos (with three more Nigerian rows) and Seoul. Every place outside the US is tier 0, a
-  low-fidelity first pass on global sources with a country's own inputs where it has a module;
-  each country's sources and procedure are in [docs/data-register.md](docs/data-register.md), the
-  rules in [docs/demand-worldwide.md](docs/demand-worldwide.md). New rows come from the world plan
-  (`pipeline/world_plan.json`) through the unattended runner (`pipeline/world_run.py`,
-  [docs/world-run.md](docs/world-run.md)).
+- **What is covered**: over 4,000 zones worldwide (`app/src/game/registry.json`; per-country
+  sources and status in [docs/data-register.md](docs/data-register.md)). Every place outside the
+  US is tier 0, a low-fidelity first pass on global sources with a country's own inputs where it
+  has a module; the rules are in [docs/demand-worldwide.md](docs/demand-worldwide.md). New rows
+  come from the world plan (`pipeline/world_plan.json`) through the unattended runner
+  (`pipeline/world_run.py`, [docs/world-run.md](docs/world-run.md)).
 - **Cells** are H3 resolution 9 (about 0.1 km²); sparse ones merge [T-044, T-466, T-510]: a res-8
   parent under 2,500 trip ends a weekday becomes one cell, in busier parents touching children under
   1,250 each merge, a cell under 1,250 left alone joins a touching merged cell of its zone
@@ -333,8 +328,8 @@ versioned snapshots. The page opens on a start menu (New game, then the saved ga
 start with the pick (T-677). A loaded game holds only its clock, behind a loading card, until its
 fresh demand solve's final result lands (T-347), or until its network is in when the last final
 result kept beside the save is for that very network (T-328, T-2560: the game plays on it while the
-same network is solved again; T-4202: after an update, the last version's result stands in until the
-new figures are calculated); input is never blocked. Another game opened from the saves
+same network is solved again; T-4202, T-4586: after an update or a country run, the kept result stands in
+until the new figures are calculated); input is never blocked. Another game opened from the saves
 panel reloads the page into it, which frees the last game's memory (T-1196). City packs come from an offline Python pipeline. The simulation is a pure
 function of (save, pack versions, game time); a save made just after a service edit carries the
 change over [T-206, T-1071].
@@ -395,10 +390,11 @@ connects are kept as points with their names and connections, so they last throu
 near any more is forgotten at the next load [T-4080; docs/track-and-service.md 6.7]. The clock
 worker writes it to IndexedDB in named browser slots (one writing tab per slot) and to files. New
 game, Open a file and opening a backup as a copy each start a new slot; no slot is ever written over with
-another game [T-743]. A game is normal or a sandbox (nothing refused for money, the cash hidden;
+another game [T-743]. The Select tool's pick can be copied into another saved game as blueprint, kept in this browser
+and added when that game next opens here [T-1447]. A game is normal or a sandbox (nothing refused for money, the cash hidden;
 a normal game can become one once, never back), starts in a city or on the world map, and a sandbox
 in one of 37 cities can start from its real network [T-728, T-731, T-3225; docs/ui-panels.md "Saved
-games"]. Each slot keeps backups reaching back about 10 minutes, an hour, a day and a week, and
+games"]. A sandbox's border multipliers are saved in the header [T-4617]. Each slot keeps backups reaching back about 10 minutes, an hour, a day and a week, and
 one from before the account's copy last replaced it, each restorable as a new slot [T-744,
 T-1826]. A damaged save (cut short, or unreadable) is never uploaded, written over a slot or kept as a
 backup; its card offers its last undamaged copy, from this browser or the account, opened as a new slot
@@ -409,7 +405,7 @@ database cleared under a running game is made again with the game in it [T-1829]
 or anything else this one cannot read) does not open, says it was saved on a newer version, and stays in its slot as
 it is, never marked damaged; nor does this build upload over an account copy a newer build saved, which the server
 refuses too [T-3948, T-4014]. Closing the page asks first only while a change cannot be saved. Beside each slot the page keeps its last final demand result, shown at once
-on reload when the network and packs match [T-328]; one from an older demand code stands in until the new solve's final replaces it [T-4202].
+on reload when the network and packs match [T-328]; one from an older demand code or older data for trips to other places stands in until the new solve's final replaces it [T-4202, T-4586].
 Keeping old saves loading is a nicety: only Anita has saves. An optional account, noritetsu's on
 `shonei-server` (one sign-in for both pages), lists a signed-in player's normal games by points on
 a world leaderboard and one per city and country, and by weekday profit (fares minus running costs and upkeep) on the

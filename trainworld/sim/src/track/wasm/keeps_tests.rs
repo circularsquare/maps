@@ -249,6 +249,7 @@ fn connections_are_made_from_a_bus_stop_removed_from_either_side_and_undone() {
     assert_eq!(a.connect_keep(u32::MAX, p[1], p[2], 0, st[1], 0.0, 0.0), 0, "{}", a.issues());
     let k = a.last_keep();
     assert_eq!((a.keep_links(k), a.station_keeps(st[1]), a.keep_name(k)), (vec![0, st[1]], vec![k], String::new()));
+    assert_eq!(a.keep_connections(), vec![k, 0, st[1]], "every connection that holds, with its kept stop");
     assert_eq!(a.cash(), cash);
     assert_eq!(bits(&a, b).len(), bus_bits.len());
     // refused: again, too far, no such station, itself
@@ -326,6 +327,31 @@ fn a_connection_to_a_removed_station_ends_and_its_unnamed_stop_goes_with_it() {
     let mut c = api();
     assert!(c.load(&a.save()));
     assert!(c.keeps().is_empty());
+}
+
+#[test]
+fn a_station_built_again_on_a_removed_ones_node_is_not_connected() {
+    let mut a = api();
+    let b = line(&mut a, &[0.0, 150.0, 1.0, 6000.0, 150.0, 1.0]);
+    let ends = [0.0, 0.0, 2800.0, 550.0, -1.0, 0.0, 0.0, 3200.0, 550.0, -1.0];
+    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+    let n = a.route_end();
+    assert_eq!(a.add_station(1, n, 0.0, 0.0, 120, "North".into()), 0, "{}", a.issues());
+    let s = stops(&a, b);
+    let m = s.iter().min_by(|p, q| (p[1] - 3000.0).abs().total_cmp(&(q[1] - 3000.0).abs())).unwrap().clone();
+    assert_eq!(a.connect_keep(u32::MAX, m[1], m[2], 0, n, 0.0, 0.0), 0, "{}", a.issues());
+    let k = a.last_keep();
+    assert_eq!(a.name_keep(k, 0.0, 0.0, "Oak St".into()), 0, "{}", a.issues());
+    assert_eq!(a.remove_station(n), 0, "{}", a.issues());
+    a.settle_owed();
+    // the named stop stays, without the connection, which a new station on that node does not bring back
+    assert_eq!((a.keep_name(k), a.keep_links(k)), ("Oak St".to_string(), vec![]));
+    assert_eq!(a.add_station(1, n, 0.0, 0.0, 120, "South".into()), 0, "{}", a.issues());
+    a.settle_owed();
+    assert!(a.keep_links(k).is_empty() && a.station_keeps(n).is_empty());
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.keep_links(k), vec![0, n], "undoing the removal gives the connection back");
 }
 
 #[test]

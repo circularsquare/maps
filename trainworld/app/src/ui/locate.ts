@@ -11,6 +11,7 @@ import { WORLD_ZOOM } from "../game/worldTotals";
 import { WORLD_HOME } from "../workers/saveFile";
 import { openedZones } from "../game/openedZones";
 import { display, guideFinished } from "../game/ui";
+import { stationZone } from "../game/listScope";
 import { stopsById, world } from "../game/world";
 import { placeAt, zoneAt } from "../game/zones";
 import { live } from "../map/live";
@@ -136,6 +137,16 @@ export function locateAllCities() {
   const built = all.filter((s) => s.built);
   const at = built.length ? built : all;
   atHome(WORLD_HOME, at.map((s) => s.lng), at.map((s) => s.lat));
+}
+
+/** T-4631: the built stations of some regions (a country's) in view, zoomed out no further than the world view. */
+export function locateCountry(ids: readonly string[]) {
+  const w = world.peek();
+  const at = (w?.save.stations ?? []).filter((s) => s.built && ids.includes(stationZone(s) ?? ""));
+  if (!at.length) return;
+  const lng = at.map((s) => s.lng), lat = at.map((s) => s.lat);
+  playerMovedCamera();
+  live.map?.fitBounds([[Math.min(...lng), Math.min(...lat)], [Math.max(...lng), Math.max(...lat)]], { padding: 70, maxZoom: HOME_WORLD_ZOOM, duration: 0 });
 }
 
 /** The city view (as the Cities tab's pick) of the zone most of the points are in; all of them in view when none is in a zone. */

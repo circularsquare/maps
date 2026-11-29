@@ -103,7 +103,8 @@ Web first, so it can be shared as a link.
   arrays stay packed for every reader on the CPU.
   Other network textures are kept, written only in the rows whose data changed (T-4262); the pick grids are
   carried over through the same runs instead of built again (T-1030), their old items renumbered by the runs
-  themselves, so a carry costs the runs, never a pass over every segment. The snap grids (`map/snapIndex.ts`) are the
+  themselves and each edit's new segments put in a small grid of their own (the small grids merged into one past
+  eight, T-4284), so a carry costs the runs and that edit's segments, never a pass over every segment. The snap grids (`map/snapIndex.ts`) are the
   last ones with the edges and nodes an edit changed laid over them, found from the network's changed edges
   (`mergeNet`'s `edgeStep`, a patch's edges) and the worlds' diffs; past 4096 laid over, built whole [T-4284].
   Anything that cannot be taken as changes (a load, a new draw anchor, a mismatch) goes whole;
@@ -203,28 +204,33 @@ Web first, so it can be shared as a link.
   track it runs over gone) comes with its paths, laid on its row so the edges say what runs on them [T-4214 stage A].
   None is sent when a line is new, gone, starts or stops running or stops elsewhere, for a service edit or a rename, when
   everything was touched (a load), past the cap, or with the draw anchor moving. Ground that lands outside an edit (a
-  road tile, a terrain block, a water mask) and re-prices an edge the page holds patched since the last state read sends
-  the patch again, with the station names' message ("outside"), so the patches and the state after them agree
-  [T-4506] (clockPatch.ts `patchOutside`).
+  road tile, a terrain block, a water mask) and re-prices an edge a patch laid since the last state posted sends the
+  patch again with those edges, with the station names' message ("outside"), so the patches and the state after them
+  agree [T-4506] (clockPatch.ts `patchOutside`). Each state read makes the same test first, since a road tile prices
+  track as it lands while its burst's patch waits for the burst's end [T-4534]; since the last state posted, not the
+  last read, as a read whose state was dropped for an edit between its pieces leaves the page its patches [T-4363].
   A station or delete clicked on the map (`edit`'s "click") whose edit was patched and cost nothing is answered right
   after its word; any other edit once `world` holds it, as before; a paid one after its state, whose world its money's
   split is read off. **A station or a track delete is applied from what it touches** [T-4272]: a station placed or removed,
   or track deleted, is applied and checked where it lands (the edit, its geometry, crossings and platforms), charged no
   construction (it builds nothing: a split's or a join's re-pricing is no purchase) and never refused for money; it goes
-  on the undo history and is answered at once, its services owed (`commit_local`). The follow-up's first piece works
+  on the undo history and is answered at once, its services owed (`commit_local`). The follow-up's first pieces work
   them out before the state reads them as the whole path would have (`settle_owed`; `?patch=check` names a state built
-  while any are owed): the trains running then noted
+  while any are owed), in three (`settle_owed_step`: the weekdays' services rebuilt, their weekend copy, then the settle,
+  placing and timing), so a click can come between them [T-4442]: the trains running when the first begins noted
   where they are, the trains the services need bought whatever the cash, which may go below zero as a loan payment
   can (Anita 11-25), with any the running lines lacked before the click (the click raises no fleet), booked by the
   lines whose trains rose and told to the page for its notice (`trainsBought`); then the drawn lines they moved are
   dropped and the boarding account's lines they moved stepped, whichever path worked them out (`StateAsk.board`). Any
   other edit, an undo or redo, a trial with services and a reload for the water work them out first in the track model
   (`TrackApi::pay_owed`), a save does, and autosave waits for them and for the cars so bought to be booked
-  (`owed_left`). One that can move a running line's trains (a running line uses the track, nodes or stations it touched, or a
-  bus line or way back it reached, or it made or removed a crossing: `moves_no_train`) is owed alone, what was owed
-  before it worked out first, so its services, trains and undo are the whole path's edit for edit; those that move
-  none are owed together, the first one's undo putting back exactly what their services moved and a later one's
-  settling as an edit does. One that sets a line's trains, rates, rows or twin goes the whole way at the click
+  (`owed_left`). Clicks are owed together, those that can move a running line's trains too (Anita 11-27): one that comes
+  before the work of those before it ends joins it, and the work begins again over all of them (only the first two
+  pieces, which set no rate, can be begun again), so a quick run is worked out as the whole path's one edit making all
+  of it, with its trains noted and bought once. Lie: on shared track a settle depends on where it starts, so a line
+  there can end a train up or down from the same clicks made slowly. The run's first click's undo puts back exactly
+  what was there before the run once its later clicks are undone, unless a line they did not move moved since; a later
+  click's undo settles as an edit does. One that sets a line's trains, rates, rows or twin goes the whole way at the click
   (`sets_rates`), unrefused too. Rows sent to answer an edit before its state hold them, and the patch leaves out a
   line whose owed services could say otherwise of it (broken or mended, a partly built line's run, its return run's
   stops). The client's rows the worker's changes are posted against are never patched. **Clicks wait for the
@@ -517,10 +523,12 @@ Web first, so it can be shared as a link.
   notes/demand-measurements.md, notes/demand-kernel-history.md.
 - **Only final results replace final results** [T-232, T-324]: after an edit every figure keeps the
   last finished forecast until the new solve's last round lands; earlier rounds are shown only where
-  nothing final is (startup, a whole-game load), for a zone just opened (its own view alone, never a
-  line's figures: `fillNewZones`, T-2793), and for lines new or changed by the edit, which take the
-  free-flow estimate's riders as soon as it lands (from a rough solve, which is one zone's riders, only
-  lines with no figures at all). A cluster solved ahead
+  nothing final is (startup, a whole-game load), for a zone no shown solve covers (just opened, or reached
+  since and showing its bare copy's figures: its own view alone, never final and never a line's figures; after
+  an edit the free-flow preview, then its periods as solved: `fillNewZones`, T-2793, T-4614), and for lines
+  new or changed by the edit, which take the free-flow estimate's riders as soon as it lands (from a rough
+  solve, which is one zone's riders, only lines with no figures at all; a whole solve's preview replaces an
+  estimate shown, T-4614). A cluster solved ahead
   of the rest of its solve replaces its own figures with its final as soon as it is done [T-392].
   What the player sees:
   [ui-panels.md](ui-panels.md) "Loading".
@@ -756,7 +764,8 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   quietly once the loaded game's first final result is in. A header `points` block (per region totals, written by builds
   between T-684 and T-694) is ignored. Ledger entries after the header's clock are dropped on load
   and their net returned to the cash ([track-and-service.md](track-and-service.md) 6.4, T-715).
-  `mode` (`normal` or `sandbox`), `start` (the start zone's id, absent for a start on the world map)
+  `borders` (T-4617: a sandbox's border multipliers, `{"DE|FR": 0.7}`, written and read only in a sandbox; an older build
+  refuses a save that has them as newer). `mode` (`normal` or `sandbox`), `start` (the start zone's id, absent for a start on the world map)
   and `opened` (the zones opened in this game, in order: the start zone at first, then each zone
   reached by a station or crossed by built track; T-729, T-1047, read only for the zoomed-out dots,
   T-976, docs/zones.md 6) come from T-728; a
@@ -950,6 +959,18 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   (T-2037); one version is deleted from the card's list of other versions. T-1827 had kept deleted slots 30 days under `deleted:<ms>-<id>`;
   Anita removed it the same day, and `sweepDeleted` clears any such keys at every start. On the account,
   the server keeps a deleted game 7 days for an admin restore under a new id (T-3789); the browser never sees it.
+- **Copied selections** [T-1447; `Clip` in `workers/saveFile.ts`, `game/clips.ts`, `sim/src/track/wasm/copy.rs`;
+  notes/T-1447.md]: Copy here keeps the pick as `clip:<time>:<origin>` in the same store: the game it came from, the
+  save level and the network bytes the save writer wrote of it (`TrackApi::clip`: the picked pieces and stations, the
+  lines wholly on them and the links between them, put through the checked edit into an empty track model, every piece
+  blueprint, with no build days, fare zones, line groups or imported grade separation (`sep`); a station none of whose
+  track is picked is left out). A game of that origin opening in a tab that holds its slot pastes each clip, oldest
+  first, as one undoable edit (`pasteClip`, `TrackApi::paste`) once the masks under it are in: what the checks refuse
+  is left out by name and the rest tried again, and a line name or symbol the game uses already is stepped as Copy
+  line's. The clip is deleted once an autosave holding the paste is written (`pastedClips` in slots.ts), at once when
+  nothing went in or it does not read; one above this build's level, with a newer network magic or bytes this build
+  does not read (`clip_check`) waits. No other slot is written by a copy, clips are never uploaded, and a card's delete
+  of a whole game deletes its clips.
 - **Storage full or cleared while open** [T-1829]: a connection the browser closes (site data
   cleared, the database deleted from another page: `close` and `versionchange`) is forgotten, and
   every call that fails to open a transaction drops the connection and tries once more, so the
@@ -1000,12 +1021,16 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   renumbers ids. Its key is a SHA-256 of the network demand reads, of every pack the solve covered
   (the packs open as it was sent, one closed while it ran included, T-2579) and of the market, the demand code's
   version, the worker count and the perfOff flags; the zones must be the
-  ones the new solve covers. **A stand-in** (T-4202, Anita 2026-11-24): a result whose key differs only in the
-  demand code's version or the worker count (an update; the same network, zones, packs and levels of detail) is
-  shown and ends the load exactly as a matching one does, its figures the last version's until the fresh
-  final replaces them; that final is written over it (the same key, so one result per slot still), and a stand-in
-  is never written itself (a write takes only a solve's own final). Packs that differ, a changed network form
-  (`canonical`) or `CACHE_FORMAT` mean no stand-in: a full load. `?perfOff=standIn` turns it off. The demand code's version (T-3926, `vite.config.ts` `demandKey`) is a SHA-256, made
+  ones the new solve covers. **A stand-in** (T-4202, Anita 2026-11-24; T-4586, Anita 2026-11-28): a result whose key
+  differs only in the demand code's version, the worker count or the market (an update or a country run: which
+  zones' market packs are open, their bytes and the routed drives their hashes carry; the same network, zones, city
+  packs and levels of detail) is shown and ends the load exactly as a matching one does, its figures the kept ones
+  until the fresh final replaces them; that final is written over it (the same key, so one result per slot still),
+  and a stand-in is never written itself (a write takes only a solve's own final). Market places are never
+  renumbered (the pipeline appends them), so a kept corridor book names this build's places; places added since
+  read none, and a changed market's workers have no rows for the kept book, so only the rows kept with it show
+  until the fresh final. City packs that differ, a changed network form (`canonical`) or `CACHE_FORMAT` mean no
+  stand-in: a full load. `?perfOff=standIn` turns it off. The demand code's version (T-3926, `vite.config.ts` `demandKey`) is a SHA-256, made
   at build time, of the source of every module in the bundler's graph from `demandClient.ts` (static and dynamic
   imports, and every file loaded by `new URL`: the demand, sums and cache-write workers' whole graphs, the demand
   WASM, market-rows.json), so every build of the same demand code has the same one and a release that changes none
@@ -1036,7 +1061,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   save also holds that network snapshot and the key of the save's network inputs (a SHA-256 of the
   save's track bytes, which a save numbers densely, without their eras tail (the trains changing over
   after an edit, drawn only and pruned as the clock runs, T-2588), the header fields the snapshot
-  reads, and the app build, since the clock worker that works the snapshot out is not in the demand code's
+  reads, a sandbox's border multipliers (T-4617), and the app build, since the clock worker that works the snapshot out is not in the demand code's
   version (T-3926; after a release the result shows once the network is in): `saveNetKey`), with a small pointer `ahead:<slot>` to it. The clock worker sends that key as a
   load starts (`netAhead`), before it works the network out (17-42 s on the China save), and the
   page shows the result through the same key checks, on the stored network; the network that

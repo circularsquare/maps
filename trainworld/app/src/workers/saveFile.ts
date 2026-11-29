@@ -20,7 +20,7 @@ import successors from "../game/zone-successors.json";
 import { zoneName } from "../game/zoneNames";
 import { compressGzip, decompressGzip } from "./gzip";
 import { compressGzipParts, GZIP_DAMAGED } from "./gzipCore";
-import { editOf } from "./versions";
+import { editOf, slotOrigins } from "./versions";
 import type { LineShape } from "../game/lineShape";
 import { MAIN_SAVE_DB, SAVE_DB, TRACK_BUILD } from "../game/trackBuild";
 
@@ -28,7 +28,7 @@ export const SAVE_MAGIC = "TWG1";
 export const SAVE_FORMAT = 1;
 /** T-4014: this build's save level, sim/src/track/save.rs `LEVEL` (a Rust test there pins this line to it), here so
  * both threads can refuse a newer save without the track model. */
-export const SAVE_LEVEL = 44;
+export const SAVE_LEVEL = 45;
 /** SPEC 8: a new game starts on day 1 at 07:00 (game seconds). */
 export const START_CLOCK = 86400 + 7 * 3600;
 /** SPEC 6.4: US$10B to start (T-2271), in US$M; a sandbox's money since the start is the cash minus this (T-728). */
@@ -180,6 +180,19 @@ export interface SaveHeader {
   /** T-3707: why the game is modded (game/modded.ts: a mod's name, "unofficial build", "site:<host>"), every reason
    * seen, never removed; a modded game's figures never reach the leaderboards. Absent for the published game's */
   modded?: string[];
+  /** T-4617: a sandbox's border multipliers the player set, by country pair ("DE|FR", alphabetical ISO 3166 codes), each
+   * the long-trip factor chosen, 0 to 1 (`savedBorders`); absent for none, and never read outside a sandbox */
+  borders?: Record<string, number>;
+}
+
+/** T-4617: a border pair as `SaveHeader.borders` keys it: two different codes, in order */
+export const isBorderPair = (k: string): boolean => /^[A-Z]{2}\|[A-Z]{2}$/.test(k) && k.slice(0, 2) < k.slice(3);
+/** T-4617: the well-formed pairs of a header's `borders` (a pair and a finite value 0 to 1) */
+export function savedBorders(v: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return out;
+  for (const [k, x] of Object.entries(v)) if (isBorderPair(k) && typeof x === "number" && x >= 0 && x <= 1) out[k] = x;
+  return out;
 }
 
 /** T-2395: `SaveHeader.home` for all the player's cities (the built area, zoomed out) */
@@ -199,7 +212,7 @@ export interface GuideSave { done: number; hidden?: true; closed?: true; card?: 
 const HEADER_FIELDS: Record<keyof SaveHeader, true> = {
   game: true, format: true, city: true, region: true, cities: true, clock: true, cash: true, loan: true, loanPay: true, loanDays: true, fleet: true, fleetFast: true,
   fleetBus: true, fleetFerry: true, fleetFerrySmall: true, fleetFerryLarge: true, fleetTram: true, fares: true, ledger: true, hours: true, regions: true, lineDays: true, stars: true, goals: true, notes: true, shapes: true, hidden: true, schematic: true, mode: true, start: true,
-  dayShift: true, opened: true, demandFine: true, demandBuilt: true, newCars: true, newHeadway: true, newWeekendShare: true, level: true, guide: true, achievements: true, home: true, copy: true, modded: true,
+  dayShift: true, opened: true, demandFine: true, demandBuilt: true, newCars: true, newHeadway: true, newWeekendShare: true, level: true, guide: true, achievements: true, home: true, copy: true, modded: true, borders: true,
 };
 /** T-3115: the header fields, for checking a stranger's save (game/sharedSave.ts) */
 export const SAVE_HEADER_FIELDS: ReadonlySet<string> = new Set(Object.keys(HEADER_FIELDS));
@@ -789,13 +802,15 @@ export class SlotTakenError extends Error { constructor() { super("The slot was 
  * name last seen, where the slot has gone, T-1829) and its origin and latest change when `v` has none
  * (T-2037); true if the slot was not there before. With `seenEdit`, a slot whose latest change is newer
  * is left as it is and a SlotTakenError thrown (T-3611). */
-export async function writeSlot(key: string, v: StoredSave, lastName?: string, seenEdit?: number): Promise<boolean> {
+/** `drop`: keys deleted in the same transaction (T-1447: clips the save now holds, so a page closed after the write never pastes them again) */
+export async function writeSlot(key: string, v: StoredSave, lastName?: string, seenEdit?: number, drop: string[] = []): Promise<boolean> {
   const s = await store("readwrite");
   const done = committed(s.transaction);
   const old = await req<StoredSave | undefined>(s.get(key));
   // T-3611: the slot holds a change this tab never read (another tab saved it): nothing is written
   if (seenEdit !== undefined && old && editOf(old) > seenEdit) throw new SlotTakenError();
   await req(s.put({ ...v, name: v.name ?? old?.name ?? lastName ?? slotName(key), origin: v.origin ?? old?.origin, edit: v.edit ?? old?.edit }, key));
+  for (const k of drop) s.delete(k);
   await done;
   return !old;
 }
@@ -902,6 +917,58 @@ export async function deleteSlot(key: string): Promise<void> {
   for (const k of await req(s.getAllKeys())) if (typeof k === "string" && (k.startsWith(`${DEMAND_PREFIX}${key}:`) || k.startsWith(`${BACKUP_PREFIX}${key}:`) || (k.startsWith(UNREADABLE_PREFIX) && k.endsWith(":" + key)))) s.delete(k);
   await done;
   syncSeen.delete(key);
+}
+
+/** T-1447: a selection copied out of another game, waiting as blueprint for the next load of game `origin` in this
+ * browser (notes/T-1447.md): the source game's name, the save level it was written at and the network bytes
+ * `TrackApi.clip` wrote. Kept under `clip:<at>:<origin>`; never uploaded. */
+export interface Clip { origin: string; from: string; at: number; level: number; bytes: Uint8Array }
+const CLIP_PREFIX = "clip:";
+export async function writeClip(c: Clip): Promise<boolean> {
+  try {
+    const s = await store("readwrite");
+    const done = committed(s.transaction);
+    await req(s.put(c, `${CLIP_PREFIX}${c.at}:${c.origin}`));
+    await done;
+    return true;
+  } catch {
+    return false;
+  }
+}
+/** The clips waiting for game `origin`, oldest first, each with its key; none when storage cannot be read. */
+export async function listClips(origin: string): Promise<(Clip & { key: string })[]> {
+  try {
+    const keys = (await req((await store("readonly")).getAllKeys())).filter((k): k is string => typeof k === "string" && k.startsWith(CLIP_PREFIX));
+    const out: (Clip & { key: string })[] = [];
+    for (const key of keys) {
+      const v = await readApart<Clip>(key);
+      if (v && v !== UNREADABLE && v.origin === origin) out.push({ ...v, key });
+    }
+    return out.sort((a, b) => a.at - b.at);
+  } catch {
+    return [];
+  }
+}
+export async function readClip(key: string): Promise<Clip | null> {
+  const v = await readApart<Clip>(key).catch(() => undefined);
+  return v && v !== UNREADABLE ? v : null;
+}
+export async function deleteClips(keys: string[]): Promise<void> {
+  if (!keys.length) return;
+  try {
+    const s = await store("readwrite");
+    const done = committed(s.transaction);
+    for (const k of keys) s.delete(k);
+    await done;
+  } catch { /* storage unavailable: they wait for the next load, as unpasted */ }
+}
+/** T-1447: a game deleted whole takes the clips waiting for it along, once no slot of it (`slotOrigins`) is left
+ * here: called after each delete has run (the clock worker's of the slot being played too), so one refused or failed,
+ * or a list that cannot be read, keeps them. */
+export async function deleteClipsOf(origin: string): Promise<void> {
+  const left = await listSlots().catch(() => null);
+  if (!left || [...slotOrigins(left).values()].includes(origin)) return;
+  await deleteClips((await listClips(origin)).map((c) => c.key));
 }
 
 // T-1827 kept deleted slots 30 days under `deleted:<ms>-<id>` (backups `backup:deleted:...`); Anita
@@ -1120,9 +1187,11 @@ export async function readDemandCache<T>(hash: string, slot: string): Promise<T 
 }
 
 /** Store a slot's demand result for a network hash, removing the slot's older one; and, T-1539, the
- * slot's pointer to it from the save inputs whose load works out that network (`ahead.save`), if any. */
+ * slot's pointer to it from the save inputs whose load works out that network (`ahead.save`), if any; and, T-4585, the
+ * digest of that network (`net`) on its own, small, for a load that misses to say what differed. */
 export async function writeDemandCache(slot: string, hash: string, v: unknown): Promise<boolean> {
   const save = (v as { ahead?: { save?: string } } | null)?.ahead?.save;
+  const { net, at } = (v ?? {}) as { net?: unknown; at?: number };
   try {
     const s = await store("readwrite");
     const done = committed(s.transaction);
@@ -1131,10 +1200,32 @@ export async function writeDemandCache(slot: string, hash: string, v: unknown): 
     await req(s.put(v, key));
     if (save) await req(s.put({ save, hash }, AHEAD_PREFIX + slot));
     else s.delete(AHEAD_PREFIX + slot);
+    if (net) await req(s.put({ hash, at, net }, `${DEMAND_PREFIX}${slot}:${NET_KEY}`));
     await done;
     return true;
   } catch {
     return false;
+  }
+}
+
+/** T-4585: the slot's kept result's network digest, beside it (`demand:<slot>:net`, so it goes with the slot's result) */
+const NET_KEY = "net";
+
+/** T-4585: what the network of slot `slot`'s kept demand result was (its hash, when it was written, its digest), or the
+ * newest of any slot's with no slot named; null if none was kept with one */
+export async function readDemandNet<T>(slot: string | null | undefined): Promise<{ hash: string; at: number; net: T } | null> {
+  try {
+    const s = await store("readonly");
+    if (slot) return ((await req(s.get(`${DEMAND_PREFIX}${slot}:${NET_KEY}`))) as { hash: string; at: number; net: T } | undefined) ?? null;
+    let best: { hash: string; at: number; net: T } | null = null;
+    for (const k of await req(s.getAllKeys())) {
+      if (typeof k !== "string" || !k.startsWith(DEMAND_PREFIX) || !k.endsWith(":" + NET_KEY)) continue;
+      const v = (await req(s.get(k))) as { hash: string; at: number; net: T } | undefined;
+      if (v && (!best || v.at > best.at)) best = v;
+    }
+    return best;
+  } catch {
+    return null;
   }
 }
 

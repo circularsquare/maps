@@ -134,7 +134,17 @@ function day(s) {
 
 // ---------- loading ----------
 
+// The page used to reload data.json only on a click or when the orchestrator handled one of her actions, so
+// tasks started or closed since then never showed. Every few minutes it rebuilds itself, unless she is mid-edit.
+const AUTO_REBUILD_MS = 120000;
+let lastRebuild = Date.now();
+function boardBusy() {
+  const a = document.activeElement;
+  const typing = a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+  return !!typing || !!clDrag.id || !!RM.drag || !!RM.timer || Object.values(CL.timers).some(Boolean) || $('#refresh').disabled;
+}
 async function rebuild() {
+  lastRebuild = Date.now();
   const btn = $('#refresh');
   btn.disabled = true;
   setBuilt('Rebuilding');
@@ -311,7 +321,7 @@ function buildView() {
       for (const id of l.tasks) counts[DATA.tasks[id].status] += 1;
       l.counts = counts;
       l.open = l.tasks.length;
-      l.status = ['progress', 'you', 'ready', 'after'].find((k) => counts[k]) || (l.done_recent ? 'done' : null);
+      l.status = ['you', 'ready', 'after'].find((k) => counts[k]) || (l.done_recent ? 'done' : null);
     }
   }
   VIEW = order.map((s) => bySlug.get(s));
@@ -430,11 +440,11 @@ function renderStrip() {
   const groups = [];
   for (const a of live.agents) {
     const doing = a.doing || a.what || '';
-    const g = groups.find((x) => x.task === a.task && x.doing === doing && x.tree === a.tree);
+    const g = !a.task ? null : groups.find((x) => x.task === a.task && x.doing === doing && x.tree === a.tree);
     if (g) g.names.push(a.name);
     else groups.push({ task: a.task, doing, tree: a.tree, started: a.started, names: [a.name] });
   }
-  strip.append(row(live.orchestrator ? `Agents, ${live.orchestrator}` : 'Agents',
+  strip.append(row(`Agents ${live.agents.length}${live.orchestrator ? `, ${live.orchestrator}` : ''}`,
     groups.length ? groups.map((g) => el('span', { class: 'sitem agent' },
       el('b', {}, g.names.join(', ')), ' ', taskLink(g.task),
       g.doing ? el('span', { class: 'doing' }, ' ', rich(g.doing)) : null,
@@ -461,7 +471,20 @@ function renderStrip() {
       el('span', { class: 'slab inline' }, 'Long runs'), runs.length ? runs : el('span', { class: 'sitem quiet' }, 'none'),
       el('span', { class: 'slab inline' }, 'Cores'),
       c && c.cap != null ? el('span', { class: 'sitem' }, `${c.claimed} of ${c.cap} claimed`) : el('span', { class: 'sitem quiet' }, 'ledger not readable'),
-      claims.map((x) => el('span', { class: 'sitem' }, el('b', {}, x.name), ` ${x.cores}`, el('span', { class: 'time' }, ` ${x.age}`))))));
+      claims.map((x) => el('span', { class: 'sitem' }, el('b', {}, x.name), ` ${x.cores}`, el('span', { class: 'time' }, ` ${x.age}`))),
+      rebuildQueue(DATA.rebuildq))));
+}
+
+// tools/rebuildq.py: what runs, how many wait, the last to end
+function rebuildQueue(q) {
+  if (!q || !q.jobs || !q.jobs.length) return null;
+  const items = q.running.map((r) => el('span', { class: 'sitem' }, el('b', {}, r.id), ' ', taskLink(r.task),
+    el('span', { class: 'time' }, ` ${ago(r.started)}`)));
+  if (q.queued) items.push(el('span', { class: 'sitem' }, `${q.queued} queued`));
+  if (q.waits) items.push(el('span', { class: 'sitem' }, `${q.waits} waiting on you`));
+  if (q.last) items.push(el('span', { class: 'sitem' }, 'last ', el('b', {}, q.last.id), ` ${q.last.status}`,
+    el('span', { class: 'time' }, ` ${ago(q.last.ended)}`)));
+  return [el('span', { class: 'slab inline' }, 'Rebuild queue'), ...(items.length ? items : [el('span', { class: 'sitem quiet' }, 'empty')])];
 }
 
 // ---------- open tasks over time ----------
@@ -567,6 +590,7 @@ function renderGrid() {
   }
   const perCol = {};
   perCol.upnext = upnextTasks(q, update).length;
+  perCol.progress = progressTasks(q, update).length;
   for (const line of VIEW) if (shown.has(line.slug)) { const k = colId(line); perCol[k] = (perCol[k] || 0) + 1; }
   const asks = (DATA.asks || []).filter((a) => !q || `${a.title || ''} ${a.text}`.toLowerCase().includes(q));
   if (asks.length && !update) perCol.you = (perCol.you || 0) + asks.length;
@@ -590,8 +614,8 @@ function renderGrid() {
     grid.append(el('div', { class: 'rowhead' }, area.name, colGrip(0)));
     for (const [i, col] of cols.entries()) {
       const cell = el('div', { class: 'cell', 'data-area': area.slug, 'data-status': col.key }, i + 1 < last ? colGrip(i + 1) : null);
-      if (col.key === 'upnext') {
-        for (const t of upnextTasks(q, update)) if (upnextArea(t) === area.slug) cell.append(taskCard(t));
+      if (col.key === 'upnext' || col.key === 'progress') {
+        for (const t of col.key === 'upnext' ? upnextTasks(q, update) : progressTasks(q, update)) if (upnextArea(t) === area.slug) cell.append(taskCard(t, col.key));
         grid.append(cell);
         continue;
       }
@@ -681,11 +705,17 @@ function upnextTasks(q, update) {
   return (DATA.upnext || []).map((id) => DATA.tasks[id]).filter((t) => t && (!q || taskHits(t, q)) &&
     (!update || (DATA.lines.find((l) => l.slug === t.line) || {}).update === update));
 }
+// "In progress" lists the tasks agents are on, like Up next, in priority then id order.
+function progressTasks(q, update) {
+  return Object.values(DATA.tasks).filter((t) => t.status === 'progress' && (!q || taskHits(t, q)) &&
+    (!update || (DATA.lines.find((l) => l.slug === t.line) || {}).update === update))
+    .sort((a, b) => (PRI_RANK[a.pri] || 9) - (PRI_RANK[b.pri] || 9) || num(a.id) - num(b.id));
+}
 function upnextArea(t) { return (DATA.lines.find((l) => l.slug === t.line) || {}).area || 'ops'; }
-function taskCard(t) {
+function taskCard(t, col) {
   const line = DATA.lines.find((l) => l.slug === t.line);
-  return el('button', { class: 'card task', type: 'button', style: colour('upnext'), 'data-task': t.id, onclick: () => goTask(t.id) },
-    el('div', { class: 'row' }, el('div', { class: 'name' }, t.id), priBadge(t.pri)),
+  return el('button', { class: 'card task', type: 'button', style: colour(col), 'data-task': t.id, onclick: () => goTask(t.id) },
+    el('div', { class: 'row' }, el('div', { class: 'name' }, t.id), col === 'progress' && t.agent ? el('div', { class: 'agent' }, t.agent) : null, priBadge(t.pri)),
     el('div', { class: 'ttl' }, t.text),
     line ? el('div', { class: 'sub' }, line.name) : null);
 }
@@ -1952,7 +1982,7 @@ async function loadChangelog() {
   if (view === 'changelog') renderChangelog();
 }
 
-function clShown(it) { return it.edited || it.text; }
+function clShown(it) { return it.edited || it.reworded || it.text; }
 
 // T-3466: what an item is about, in the game's order (app/src/ui/updates.ts AREAS); the names are the board's only
 const CL_AREAS = [['track', 'Track'], ['demand', 'Demand'], ['scheduling', 'Scheduling'], ['fares', 'Fares and money'],
@@ -2247,9 +2277,9 @@ function clItem(it) {
         CL.menu === id ? clMenu(it) : null),
       it.group ? el('span', { class: 'cl-task meta' }, 'group') : it.task ? el('span', { class: 'cl-task' }, rich(it.task)) : el('span', { class: 'cl-task meta' }, 'no task'),
       el('span', { class: 'cl-wrap' }, area, bv),
-      el('span', { class: 'cl-by' }, `added by ${it.by || 'an agent'}, ${when}`, it.edited ? ', reworded' : ''),
+      el('span', { class: 'cl-by' }, `added by ${it.by || 'an agent'}, ${when}`, it.edited ? ', edited' : it.reworded ? ', reworded by an agent' : ''),
       el('span', { class: 'cl-state' }, CL.status[id] || ''),
-      it.edited ? el('button', { class: 'icon-btn', type: 'button', title: `Use the agent's wording: ${it.text}`, 'aria-label': 'Use the agent\'s wording',
+      it.edited ? el('button', { class: 'icon-btn', type: 'button', title: `Use the ${it.reworded ? 'reworded' : 'agent\'s'} wording: ${it.reworded || it.text}`, 'aria-label': 'Use the agent\'s wording',
         onclick: () => { delete drafts[`cl:${id}`]; clSave(id, { edited: null }); } }, icon('undo')) : el('span', { class: 'icon-btn ghost' }),
       it.child ? el('span', { class: 'icon-btn ghost' })
         : el('button', { class: 'icon-btn star', type: 'button', 'aria-pressed': String(!!it.highlight),
@@ -2321,7 +2351,7 @@ function drawChangelog() {
   }
   const q = query();
   const all = CL.data.items;
-  const items = clOrdered(all).filter((i) => !q || (i.text + ' ' + (i.edited || '') + ' ' + (i.task || '')).toLowerCase().includes(q));
+  const items = clOrdered(all).filter((i) => !q || (i.text + ' ' + (i.reworded || '') + ' ' + (i.edited || '') + ' ' + (i.task || '')).toLowerCase().includes(q));
   const hid = all.filter((i) => i.hidden).length;
   const kids = [
     drawRoadmap(),
@@ -2603,6 +2633,7 @@ setInterval(async () => {
   const applied = [...was].some((id) => !withdrawn.has(id) && !INBOX.pending.some((a) => a.id === id))
     || INBOX.pads.some((p) => p.handled && !padsWere.has(p.id));
   if (applied) rebuild();
+  else if (Date.now() - lastRebuild >= AUTO_REBUILD_MS && !boardBusy()) rebuild();
   else render();
 }, POLL_MS);
 rebuild();

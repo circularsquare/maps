@@ -40,7 +40,8 @@ SG_NAME = "twbench-runner"                 # no inbound rules: the machine talks
 TYPE = "m8a.xlarge"                        # 4 vCPUs (one physical core each), 16 GB
 # on-demand $/h, Ohio, 2026-11-23 (the public price list); the .large ones (2 vCPUs) only while the account's quota is
 # under 4 vCPUs: their numbers are a check that the flow works, not a bench (perf_bench wants 3 cores)
-TYPES = {"m8a.xlarge": 0.24344, "m7a.xlarge": 0.23184, "c8a.xlarge": 0.21554, "m8a.large": 0.12172, "c8a.large": 0.10777, "m7a.large": 0.11592}
+TYPES = {"m8a.xlarge": 0.24344, "m7a.xlarge": 0.23184, "c8a.xlarge": 0.21554, "m8a.large": 0.12172, "c8a.large": 0.10777, "m7a.large": 0.11592,
+         "r7a.medium": 0.07607}  # 1 vCPU, 8 GB: usage-history runs while the account allows only 1 vCPU (timings not comparable)
 PRICE_CAP = 0.25                           # $/h: no machine above it, spot or on-demand
 MAX_HOURS = 3                              # the hard timer at most
 DISK_GB = 30                               # gp3, deleted with the machine

@@ -49,6 +49,15 @@ export interface Show {
   pieces?: Map<number, Float32Array>;
 }
 
+/** T-3060: the look of edges while a choice is made for them (the Select bar's rebuild), drawn under every edit's. It is not
+ * an edit: nothing sends it and nothing clears it but its owner (`setPreview`). */
+let preview: Map<number, EdgeLook> | null = null;
+export function setPreview(edges: Map<number, EdgeLook> | null) {
+  const was = preview;
+  preview = edges?.size ? edges : null;
+  if (was || preview) changed(true);
+}
+
 /** The edits drawn ahead, composed: every entry's map part, later edits over earlier ones. */
 export interface Composed {
   lines: Map<number, Set<number> | null>;
@@ -138,6 +147,7 @@ const hasMap = (s: Show) => hasDrawn(s) || !!s.buses?.size;
 
 function compose(): Composed {
   const c: Composed = { lines: new Map(), hideEdges: new Set(), edges: new Map(), hideStations: new Set(), stations: [], colours: new Map(), track: [], lineStrokes: [], hideLines: new Set(), rawStations: [], buses: new Map(), pieces: new Map(), opened: new Map() };
+  if (preview) for (const [x, look] of preview) c.edges.set(x, look);
   for (const e of [...entries].sort((a, b) => a.t - b.t)) {
     // (the bus layer's routes come from the world, so they go with the rows, not the network)
     if (e.panel) for (const [l, b] of e.show.buses ?? []) c.buses.set(l, b);

@@ -5,6 +5,7 @@
 name), quoted exactly; "tooling" for work with no game runs. --ids: task ids the agent may file ("none"). --decisions may
 repeat. --todo copies the matching short-term item of TODO.md word for word, its indented lines too.
 Reads TASKS.md, notes, TODO.md and the board from the main tree (a worktree has no board); pastes no task block.
+Prints the orchestrator's launch line (tasks.py launch <tree> --task <id> ...) to stderr; the brief tells the agent its task is already marked.
 --root <dir> reads another copy of trainworld/ (for testing)."""
 import argparse
 import glob
@@ -134,6 +135,31 @@ def scratch(live, tree):
     return os.path.join(base, tree).replace("\\", "/")
 
 
+def similar(live, kind, tid):
+    """One line on what finished agents of the same budget row (and the task's LINES line, if 3+ share it) used, from
+    notes/agent-tokens.jsonl (T-4600; her 11-28: 200-500k tokens an agent, a note at 400k)."""
+    recs = []
+    for l in text(os.path.join(live, "notes", "agent-tokens.jsonl")).split("\n"):
+        try:
+            recs.append(json.loads(l))
+        except ValueError:
+            pass
+    pool = [r for r in recs if r.get("kind") == kind and r.get("task") != tid]
+    line = ""
+    m = re.search(r"\{L:([\w-]+)\}", next((l for l in text(os.path.join(live, "TASKS.md")).split("\n") if l.startswith(f"- {tid} [")), ""))
+    if m and len([r for r in pool if r.get("line") == m.group(1)]) >= 3:
+        pool = [r for r in pool if r.get("line") == m.group(1)]
+        line = f" on line {m.group(1)}"
+    if len(pool) < 3:
+        return f"Size: {len(pool)} finished {kind} agent(s) on record, too few for a figure; aim for one context of 200-500k tokens."
+    v = sorted(r["tokens"] for r in pool)
+    over = sum(x > 500_000 for x in v)
+    med = v[len(v) // 2] if len(v) % 2 else (v[len(v) // 2 - 1] + v[len(v) // 2]) // 2
+    s = (f"Size: {len(v)} finished {kind} agents{line} used a median {med // 1000}k tokens, highest {v[-1] // 1000}k"
+         f" (target 200-500k; you get a note at 400k).")
+    return s + (f" {over} of {len(v)} ran past 500k: split it." if over * 3 >= len(v) else "")
+
+
 def build(a, root):
     live = main_root(root)
     title, notes = task_info(live, a.task, root)
@@ -142,6 +168,7 @@ def build(a, root):
     L = [f"Task {a.task}: {title}. Grep trainworld/TASKS.md for {a.task}; notes: {notes}.",
          f"Kind: {kind}. Budget, from the table in trainworld/CLAUDE.md: {kind} | {row}. Add no measuring beyond it.",
          "Start from the code (CLAUDE.md \"Read before you run\"). Read trainworld/CLAUDE.md first; it has the rules, which this brief doesn't repeat."]
+    L.append(similar(live, kind, a.task))
     for d in a.decisions or []:
         L.append(f"Decision: {d}")
     if a.todo:
@@ -150,7 +177,9 @@ def build(a, root):
     o = others(live, a.tree)
     L.append("Other agents are working at the same time; leave their trees and files alone: " + ("; ".join(o) if o else "none") + ".")
     L.append(f"Your scratchpad folder: {scratch(live, a.tree)}. Vite port {a.port}: node trainworld/checks/dev-nowatch.mjs {a.port}.")
-    L.append(f"Task ids you may file: {a.ids}. Run tasks.py start/done from the maps root yourself, with --agent {a.tree}. Don't commit.")
+    L.append(f"Task ids you may file: {a.ids}. The orchestrator's launch already marked {a.task} on the board for you; run tasks.py start <id> --agent {a.tree} "
+             f"(maps root) only for another task you pick up, and tasks.py done {a.task} when it is done. If {a.task} stays open, run tasks.py left {a.task} --context \"...\" "
+             f"[--title \"...\"] [--goal \"...\"] from your tree to say what is left (a hook stops edits to TASKS.md; word limits are checked). Don't commit.")
     L.append(f"Report in at most 15 lines; detail goes in notes/{a.task}.md. Stop your Vite and any background command before your final report.")
     return "\n".join(L) + "\n"
 
@@ -170,6 +199,9 @@ def main():
     ap.add_argument("--root", default=os.path.dirname(HERE))
     a = ap.parse_args()
     brief = build(a, a.root)
+    # the orchestrator's launch line, not the agent's: one call puts the agent on the board and marks its task
+    launch = f"venv\\Scripts\\python.exe trainworld/tools/tasks.py launch {a.tree} --task {a.task} --tree {a.tree} --model {a.model}"
+    print("launch line (yours, run it when you start the agent): " + launch, file=sys.stderr)
     if a.out:
         os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
         with open(a.out, "w", encoding="utf-8", newline="\n") as f:
