@@ -772,7 +772,10 @@ switch on, the track tool follows the real network the layer draws.
   1 m), or for a joint that is not joined, onto the joint itself when that is nearer (each tried in
   turn, nearest first). It moves at most half the platform and 2 m, so a pointer on another station's platform
   stays refused ("There is already a station here."), while one anywhere off it, or at a junction,
-  gets the nearest place that fits. A spot whose platform would lie on a ramp (`PlatformNotLevel`, T-2268, T-1970)
+  gets the nearest place that fits. Holding Ctrl (Cmd on a Mac) [T-4070, the same `noSnap` as the track tool and T-4069's
+  bus stops] turns this off: the station goes at the pointer's nearest point on the track or is refused with the
+  reason, and holding or letting go of Ctrl moves the ghost at once. Where the ghost was moved, the tag's last row is
+  "Ctrl+click to place without snapping" (not on touch); the pick between overlapping tracks stays. A spot whose platform would lie on a ramp (`PlatformNotLevel`, T-2268, T-1970)
   slides along the track to the nearest level stretch that holds the platform with 2 m to spare each side, the
   foot of the ramp or of the next one, at most 400 m (`levelNear`; `rampSpans` reads the ramps from the edge's
   points); the ramp is not reshaped. Short of room at both ends, or any other refusal (water, a

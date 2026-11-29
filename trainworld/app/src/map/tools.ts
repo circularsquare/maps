@@ -350,7 +350,8 @@ export class Tools {
 
   // ---------------------------------------------------------------- snapping
 
-  /** T-1887: Ctrl (Cmd on a Mac) held: the track tool snaps to no track, node or beside spot. */
+  /** T-1887: Ctrl (Cmd on a Mac) held: the track tool snaps to no track, node or beside spot. T-4070: the station tool
+   * moves no station along its track to where the platform has room (`roomSnap`). */
   noSnap = false;
 
   /** Follow Ctrl or Cmd from a pointer or key event; a change redraws the ghost where the pointer is. */
@@ -361,7 +362,7 @@ export class Tools {
     this.streetSwitch();
     const p = this.pointer;
     if (tool.peek() === "line" && this.busStops?.active && p) this.busStops.hover(p.px, p.py, on); // T-4069
-    if (tool.peek() === "track" && p) this.move({ point: { x: p.px, y: p.py }, lngLat: { lng: p.lng, lat: p.lat }, originalEvent: e } as unknown as MapMouseEvent);
+    if ((tool.peek() === "track" || tool.peek() === "station") && p) this.move({ point: { x: p.px, y: p.py }, lngLat: { lng: p.lng, lat: p.lat }, originalEvent: e } as unknown as MapMouseEvent);
   }
 
   /** T-2927: Ctrl is the free click only for rail; with Tram it flips the street snap */
@@ -871,6 +872,7 @@ export class Tools {
       this.streetSwitch();
       this.trackClick(e);
     } else if (t === "station") {
+      this.noSnap = e.originalEvent.ctrlKey || e.originalEvent.metaKey;
       this.autoPick({ px: e.point.x, py: e.point.y, lng: e.lngLat.lng, lat: e.lngLat.lat });
       this.carrying(stationClick(this, e));
     }
@@ -1905,7 +1907,7 @@ export class Tools {
   /** the spots the pointer's candidates (`alts`) are tried at, and the world and platform they were tried in */
   altsKey(h: Spot | null = this.hover as Spot | null) {
     const spots=this.alts.length?this.alts:h?[h]:[];
-    return spots.map((h)=>`${h.kind==="node"?`n${h.node}`:`e${h.edge}`}:${h.lx.toFixed(1)}:${h.ly.toFixed(1)}`).join("|")+`:${buildPlatform.peek()}:${buildTramPlatform.peek()}:${stationTemplate.peek()}:${this.pickKey()}:${clickWorld()?.version}`;
+    return spots.map((h)=>`${h.kind==="node"?`n${h.node}`:`e${h.edge}`}:${h.lx.toFixed(1)}:${h.ly.toFixed(1)}`).join("|")+`:${buildPlatform.peek()}:${buildTramPlatform.peek()}:${stationTemplate.peek()}:${this.pickKey()}:${clickWorld()?.version}:${this.noSnap}`;
   }
 
   /** the worker's answer for the pointer's candidates, else the layout's guess */

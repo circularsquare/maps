@@ -623,7 +623,7 @@ export function checkGhost(tk: Tools) {
   const spots=tk.alts.length?tk.alts:[h];
   const platform=tk.platFor(h), lay=layout(tk, w);
   const id=(s:Spot)=>s.kind==="node"?`n${s.node}`:`e${s.edge}`;
-  const scope=`${platform}:${w.version}`;
+  const scope=`${platform}:${w.version}:${tk.noSnap}`;
   if (tk.tried.scope!==scope) tk.tried={scope,at:new Map()};
   const tried=tk.tried.at;
   // the worker's answer for tk track from a spot within KNOWN_PX of tk one: a refusal the
@@ -712,10 +712,17 @@ export function layout(tk: Tools, w: NonNullable<ReturnType<typeof world.peek>>)
   return tk.lay={...lay,version:w.version};
 }
 
-/** The spots near an edge spot where the platform may have room (`roomNear`, T-671, T-1870). */
+/** T-4070: the ghost is where the platform has room, not where the pointer is (so Ctrl would put it at the pointer) */
+export function slid(tk: Tools): boolean {
+  const v=tk.verdict();
+  return !tk.noSnap && !!v?.ok && !!v.spot && tk.alts.length>0 && !tk.alts.includes(v.spot);
+}
+
+/** The spots near an edge spot where the platform may have room (`roomNear`, T-671, T-1870); none with Ctrl held (T-4070):
+ * the station goes where the pointer is or is refused. */
 export function roomSnap(tk: Tools, h: Spot): Spot[] {
   const w=clickWorld(), net=tk.pickNet, pts=h.kind==="edge"?net?.edgePts.get(h.edge):null;
-  if (!w || !net || !pts || pts.length<6 || h.kind!=="edge") return [];
+  if (tk.noSnap || !w || !net || !pts || pts.length<6 || h.kind!=="edge") return [];
   return roomNear({edge:h.edge,frac:fractionAlong(pts,h.lx,h.ly)},tk.platFor(h),layout(tk, w)).flatMap((c):Spot[]=>{
     if (c.kind==="node") {
       const node=w.nodes.get(c.node);
