@@ -482,6 +482,11 @@ void main() {
     if (v_stripe_only > 0.5) { c = v_stripe.rgb; a *= s; }
   }
   float wire = v_wire_hw > 0.0 && (v_wire_dash <= 0.0 || mod(v_along, v_wire_dash) < 0.5 * v_wire_dash) ? clamp(v_wire_hw + 0.5 - abs(abs(v_cap.z) - v_wire.w), 0.0, 1.0) : 0.0;
+  // T-4246: a round cap's wire runs straight on past the segment's end, so at a corner it stuck out as a spur
+  // (the wider the stroke, the longer). A cap is only for the run's ends (a joint's cap lies over the next segment, drawn in
+  // the same colour), so past a short stretch (about a mitre's length) it draws no wire and leaves what is under it:
+  // the neighbour's own wire, which a straight joint needs kept
+  if (wire > 0.0 && past > 0.5 * v_wire.w + v_wire_hw) discard;
   c = mix(c, v_wire.rgb, wire);
   // T-3378: a built busway's road: its kerbs solid, between them see-through, so a bus line under it shows; its dashes solid
   if (v_road > 0.5) {
