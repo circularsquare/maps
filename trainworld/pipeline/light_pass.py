@@ -13,7 +13,8 @@ Steps, in order (each its own process and log in ../artifacts/trainworld/light_p
              then campus_pools.py build (each institution's count shared over its campuses in the world)
   through    merge_cells --through, --keep-going, N workers: "tier0 {id} --education --airports" for the
              packs whose airport audit names an airport, "tier0 {id} --education" for the rest
-             (`--airports-only`: the first alone, "tier0 {id} --airports"; `--with a,b` adds hand-made tier 0 packs)
+             (`--airports-only`: the first alone, "tier0 {id} --airports"; `--with a,b` adds hand-made tier 0 packs;
+             `--through TEMPLATE`: that step for every pack instead, e.g. "tier0 {id} --everyday")
   cross      cross_everyday.py --group auto with N threads (universities cross zone lines)
   market     market_zones.py --workers N --full: every zone file and every market row
   trips      zones.local_trips: every registered zone's localTrips in the registry
@@ -82,6 +83,7 @@ class Run:
         # they have a res-9 copy; `--airports-only` the airports step alone, on the packs with airports
         self.air += [i for i in (opt(args, "--with") or "").split(",") if i and i not in self.air and (WORK / "res9" / f"{i}.bin").exists()]
         self.airports_only = "--airports-only" in args
+        self.template = opt(args, "--through")
         if self.airports_only:
             self.rest = []
         self.backup_dir = WORK / opt(args, "--backup", "pre-T3244")
@@ -139,8 +141,9 @@ class Run:
     def through(self):
         failed = []
         air = "tier0 {id} --airports" if self.airports_only else "tier0 {id} --education --airports"
-        for ids, tmpl, name in ((self.air, air, "through-airports"),
-                                (self.rest, "tier0 {id} --education", "through-education")):
+        groups = (((self.air + self.rest, self.template, "through-template"),) if self.template else
+                  ((self.air, air, "through-airports"), (self.rest, "tier0 {id} --education", "through-education")))
+        for ids, tmpl, name in groups:
             if not ids:
                 continue
             lst = self.logs / f"{name}.ids"

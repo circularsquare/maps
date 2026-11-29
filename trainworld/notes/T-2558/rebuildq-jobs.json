@@ -1,0 +1,40 @@
+{
+  "jobs": [
+    {
+      "id": "t2558-mx-everyday",
+      "task": "T-2558",
+      "what": "every shipped Mexican pack's everyday destinations from DENUE sectors, then cross-zone everyday outings, market rows, gate, freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "step",
+        "light_pass",
+        "run",
+        "--jobs",
+        "4",
+        "--ids",
+        "trainworld/notes/T-2558/mexico-ids.txt",
+        "--through",
+        "tier0 {id} --everyday",
+        "--steps",
+        "backup,through,cross,market,trips,gate,freeze",
+        "--backup",
+        "pre-T2558",
+        "--batch",
+        "t2558"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "est_min": 75,
+      "note": "light_pass holds the packs lock and backs up into data/work/pre-T2558; a failed pack: --from through --ids artifacts/trainworld/light_pass/t2558/failed.txt, then --from cross"
+    }
+  ]
+}

@@ -79,7 +79,9 @@ cap on one OSM industrial or commercial area's job-place weight and the grid it 
 (city, lat, lon, jobs per pack cell) -> {"errand" and/or "leisure": (sector jobs per cell, source
 name[, the pack the concentration test was passed on])}, optional: a country's jobs by sector by
 small area; the third item makes the pack run only the level test, for a source judged on the
-country's best-mapped metro, since sparse packs' OSM misses roadside malls and resorts).
+country's best-mapped metro, since sparse packs' OSM misses roadside malls and resorts), everyday_level
+({"errand" and/or "leisure": (low, high)}, optional: the sector source's plausible share of jobs in place of
+SECTOR_LEVEL's, for a country whose economy sits outside it).
 """
 import os
 os.environ.setdefault("OMP_NUM_THREADS", "2")
@@ -1123,13 +1125,13 @@ def everyday_fallback(kind, pop, jobs, zone, osm):
     return w[zone] * by / s[zone], c
 
 
-def sector_check(kind, S, unit, pop, osm, jobs, c):
+def sector_check(kind, S, unit, pop, osm, jobs, c, bounds=None):
     """T-456 7's two tests on a published sector source (per cell S), the concentration test over
     the pack's 2 km zones (`unit`; T-453: at LSOAs it failed BRES on noise, at zones it fails only
     Japan's mesh with wholesale left in): (reason it fails or None, share of jobs, concentrated share
-    or None)."""
+    or None). bounds: the level test's (low, high) in place of SECTOR_LEVEL's."""
     level = float(S.sum() / max(jobs.sum(), 1e-30))
-    lo, hi = SECTOR_LEVEL[kind]
+    lo, hi = bounds or SECTOR_LEVEL[kind]
     if not lo <= level <= hi:
         return f"{level:.1%} of jobs, outside {lo:.0%}-{hi:.0%}", level, None
     if c < SECTOR_CONC_MIN_C:
@@ -1168,11 +1170,11 @@ def osm_on_cells(city, cells):
     return out
 
 
-def everyday_pack(city, stem=None):
+def everyday_pack(city, stem=None, dry=False):
     """T-453: the pack's errand_jobs and leisure_jobs from jobs, rewritten in place (the pack at
     `stem`, default data/packs/<city>, a res-9 pack with its 2 km zones). Per purpose: the config's
     `everyday` sector source where it passes sector_check, else everyday_fallback; scaled to
-    EVERYDAY_SHARE of the pack's jobs (scale only, the kernel normalises)."""
+    EVERYDAY_SHARE of the pack's jobs (scale only, the kernel normalises). dry: print and return, write nothing."""
     import canada
     cfg = b.CITIES[city]
     stem = stem or os.path.join(b.PACKS, city)
@@ -1201,7 +1203,7 @@ def everyday_pack(city, stem=None):
         w, why = None, None
         if kind in sectors:
             S, src, *judged = sectors[kind]
-            why, level, conc = sector_check(kind, S, zone, pop, osm[kind], jobs, c)
+            why, level, conc = sector_check(kind, S, zone, pop, osm[kind], jobs, c, cfg.get("everyday_level", {}).get(kind))
             if judged and conc is not None:
                 why, src = None, f"{src} (concentration judged on {judged[0]})"
             print(f"  everyday {label}: {src}: {level:.1%} of jobs, concentrated {'-' if conc is None else f'{conc:.1%}'}"
@@ -1226,7 +1228,8 @@ def everyday_pack(city, stem=None):
     for s in header.get("sources", []):
         if s.get("what") == "everyday destinations":
             s["name"] = src
-    canada.rewrite(stem, header, bytes(buf))
+    if not dry:
+        canada.rewrite(stem, header, bytes(buf))
     return src
 
 
@@ -2038,7 +2041,9 @@ def medical_parks(city, els, names):
 if __name__ == "__main__":
     import sys
     args = [x for x in sys.argv[1:] if not x.startswith("--")]
-    _edu, _air = "--education" in sys.argv, "--airports" in sys.argv
+    _edu, _air, _ev = "--education" in sys.argv, "--airports" in sys.argv, "--everyday" in sys.argv
+    if _ev:  # T-2558: the everyday destinations alone, on a res-9 pack
+        print("everyday:", everyday_pack(args[0]), flush=True)
     if _edu or _air:  # steps alone on a res-9 pack (merge_cells --through, T-3214, T-3244), both in one process
         _cfg = b.CITIES[args[0]]
         _bd = build_boundary(args[0], _cfg)
@@ -2046,5 +2051,5 @@ if __name__ == "__main__":
             education_osm(args[0], _bd, worldbank(_cfg["iso2"])[1])
         if _air:
             airports(args[0], _bd)
-    else:
+    elif not _ev:
         (finish if "--finish" in sys.argv else main)(args[0])
