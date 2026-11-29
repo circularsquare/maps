@@ -2824,6 +2824,7 @@
   "tripView.noRoutePeriod": "Tag over the straight line drawn between two points of a trip when transit runs between them at other times of day.",
   "tripView.noRoute": "Tag over the straight line drawn between two points of a trip when no transit route joins them.",
   "tripView.straight": "Second row of the tag over a trip's straight line. distance: \"4.2 km\".",
+  "tripView.straightRoad": "Second row of the same tag when the trip has a car route (T-4752). distance: the straight line, \"98 km\". road: the drive's road length, \"178.3 km\", longer where the road goes around a bay.",
   "tripView.endsWhere": "Hover tag over the end marker of a trip, when its station is not known.",
   "tripView.endsAt": "Hover tag over the end marker of a trip. name: a station, \"Canal St\".",
   "tripView.startsWhere": "Hover tag over the start marker of a trip, when its station is not known.",

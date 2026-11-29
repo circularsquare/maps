@@ -1161,7 +1161,8 @@ title is "Trip" with no line under it naming the ends: the map marks them [T-125
 - **No train route** [T-1252]: once answered, when the period shown has no train route (or there is
   no answer), a dotted straight line in map ink on a casing joins the two ends, so the pair still
   shows. Hover: "No train route between these two points" (or "No train route at this time of
-  day" when another period has one) and "4.2 km in a straight line".
+  day" when another period has one) and "98 km in a straight line, 178 km by road" (T-4752: the road km is the
+  trip's car road, the Drive row's; the plain "98 km in a straight line" where no car goes).
 
 ### Between zones
 
