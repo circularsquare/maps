@@ -2372,7 +2372,9 @@ per person and does not change who travels: demand still decides that (SPEC 4).
   behind (notes/T-230.md). Riders left behind, wherever shown (a day, the past 24 hours, a platform's hour),
   are those who joined a queue and could not get on the first train to leave after they came, each counted once
   at that train however many more they miss (`Queues::left`, T-4052); riders turned away by a full platform
-  never joined, and are not among them.
+  never joined, and are not among them. The hover's "riders who wanted a vehicle" (the Issues row's 3% share and the line
+  panel's "x/y") is the riders who came to the stops in the window, turned away included, each once (`Stop::came`, T-4232),
+  not riders boarded plus left behind, which counts a rider who boards a later vehicle twice.
 
 Riders left behind feed back into demand (T-188): each crowding round runs this rule on the
 period's own trains and adds the average extra wait at each line, direction and stop to that

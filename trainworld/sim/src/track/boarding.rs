@@ -1301,7 +1301,8 @@ impl Boarding {
     /// of them are packed full on their trip (`DayKept::under_way`, T-472), then the trips counted, the
     /// number the full ones are out of (T-481), then for the period now on `t`'s kind of day the
     /// rider-seconds waited after full trains, riders arriving and rider-seconds aboard
-    /// (`crowding`, T-491), 0, and the busiest hour's load in the period on the fullest stretch as
+    /// (`crowding`, T-491), the riders who came to the stops in the window, turned away and left behind included, each
+    /// once (`day::Stop::came`, T-4232), and the busiest hour's load in the period on the fullest stretch as
     /// a share of the rated load (`period_peaks`, T-2236).
     ///
     /// A stop's boardings since midnight telescope: the riders who have arrived by its last

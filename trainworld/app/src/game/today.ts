@@ -40,6 +40,9 @@ export interface LineToday {
   fullTrains: number;
   trains: number;
   leftBehind: number;
+  /** T-4232: the riders who came to the line's stops, those turned away and left behind included, each once (what "left of
+   * wanted" is out of: boarded plus left behind counts a rider who boards a later vehicle twice) */
+  came: number;
   /** T-472: trains in service now, and how many of them are packed full somewhere on their trip */
   trainsNow: number;
   fullNow: number;
@@ -283,7 +286,7 @@ export function readToday(d: Float64Array): Map<string, LineToday> {
     const id = d[i], n = d[i + 1], nSpans = d[i + 6];
     const stops = Array.from(d.subarray(i + 7 + 2 * nSpans, i + 7 + 2 * nSpans + n));
     const e = i + 7 + 2 * nSpans + n;
-    const t: LineToday = { riders: d[i + 2], fullTrains: d[i + 3], leftBehind: d[i + 4], stops, fares: 0, dayFares: 0, trainsNow: d[e], fullNow: d[e + 1], trains: d[e + 2], crowdLoad: d[e + 7] };
+    const t: LineToday = { riders: d[i + 2], fullTrains: d[i + 3], leftBehind: d[i + 4], came: d[e + 6], stops, fares: 0, dayFares: 0, trainsNow: d[e], fullNow: d[e + 1], trains: d[e + 2], crowdLoad: d[e + 7] };
     at.push({ id: String(id), t });
     i = e + 8;
   }
@@ -300,7 +303,7 @@ export function foldTwins(days: Map<string, LineToday>, twins: ReadonlyMap<strin
       days.delete(t);
       days.set(p, a ? {
         riders: a.riders + b.riders, stops: a.stops.map((x, k) => x + (b.stops[k] ?? 0)), fares: a.fares + b.fares, dayFares: a.dayFares + b.dayFares,
-        fullTrains: a.fullTrains + b.fullTrains, trains: a.trains + b.trains, leftBehind: a.leftBehind + b.leftBehind, trainsNow: a.trainsNow + b.trainsNow, fullNow: a.fullNow + b.fullNow,
+        fullTrains: a.fullTrains + b.fullTrains, trains: a.trains + b.trains, leftBehind: a.leftBehind + b.leftBehind, came: a.came + b.came, trainsNow: a.trainsNow + b.trainsNow, fullNow: a.fullNow + b.fullNow,
         crowdLoad: Math.max(a.crowdLoad, b.crowdLoad),
       } : b);
     }

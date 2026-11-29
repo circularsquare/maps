@@ -1180,6 +1180,7 @@ fn old_window(b: &Boarding, svc: &Service, t: f64, past: bool) -> Vec<f64> {
         stops: Vec<f64>,
         boarded: f64,
         left: f64,
+        came: f64,
         fullest: f64,
         full: Vec<f64>,
         trains: f64,
@@ -1210,18 +1211,21 @@ fn old_window(b: &Boarding, svc: &Service, t: f64, past: bool) -> Vec<f64> {
                 let last = done - 1;
                 let c_before = arr.cum(t_before);
                 let mut b = (arr.cum(ts.at(last)) - q(last)) - (c_before - q_before);
+                let mut c_start = c_before;
                 let (mut prev, mut q_prev, mut c_prev) = (t_before, q_before, c_before);
                 for j in lo..done {
                     let tj = ts.at(j);
                     let c_j = arr.cum(tj);
                     if prev < open && open <= tj {
                         b -= q_prev + arr.cum(open) - c_prev;
+                        c_start = arr.cum(open);
                     }
                     let i = ord.get(j) * n + k;
                     w.left += ra.queues.left(i) as f64;
                     b -= ra.queues.gone(i) as f64;
                     (prev, q_prev, c_prev) = (tj, q(j), c_j);
                 }
+                w.came += (arr.cum(ts.at(last)) - c_start).max(0.0);
                 let b = b.max(0.0);
                 w.stops[if r == 0 { k } else { n - 1 - k }] += b;
                 w.boarded += b;
@@ -1293,7 +1297,7 @@ fn old_window(b: &Boarding, svc: &Service, t: f64, past: bool) -> Vec<f64> {
             }
         }
         tally(acc, ls, f64::NEG_INFINITY, tod, 0.0, t - tod, &mut w);
-        let Tally { stops, boarded, left, fullest, mut full, trains } = w;
+        let Tally { stops, boarded, left, came, fullest, mut full, trains } = w;
         full.sort_by(f64::total_cmp);
         let mut spans: Vec<(f64, f64)> = vec![];
         for &s in &full {
@@ -1314,7 +1318,7 @@ fn old_window(b: &Boarding, svc: &Service, t: f64, past: bool) -> Vec<f64> {
         let pk = Boarding::period_peaks(acc, ls);
         let s = pk.len() / PERIODS;
         let peak = pk[p * s..(p + 1) * s].iter().fold(0.0f64, |a, &b| a.max(b));
-        out.extend([c[9], c[10], c[5], 0.0, peak]);
+        out.extend([c[9], c[10], c[5], came, peak]);
         count += 1;
     }
     out[0] = count as f64;

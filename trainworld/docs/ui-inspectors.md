@@ -449,7 +449,8 @@ Today for a running line:
   how many trains left full as "x/y" of the trips that
   reached a stop in the 24 hours (the fourth number from the end of each `past_day` block) [T-481]
   and the riders left at platform as "x/y", x those a full train left behind and y those who
-  wanted a train (boarded plus left behind) [T-230, T-239, T-293, T-669]; the block has no heading
+  came to the stops for a train, each once (turned away and left behind included; the second-to-last number of a block
+  [T-4232]) [T-230, T-239, T-293, T-669]; the block has no heading
   (T-1893), only a rule above it and none between its rows
   (the only other rule is above Stops) [T-692].
 

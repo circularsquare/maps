@@ -33,6 +33,11 @@ struct Stop {
     /// before the window
     x: f64,
     y: f64,
+    /// T-4232: the riders who came to the stop in the window, turned away and left behind included, each once: those
+    /// arrived by the window's last departure (`cx`) less those arrived by the departure before it, or by the opening
+    /// when the stop opened in the window (`cy`)
+    cx: f64,
+    cy: f64,
     /// of the window's departures, the riders who went another way and those left behind: today's summed from its
     /// first departure, yesterday's from the day's last
     gone: f64,
@@ -48,6 +53,12 @@ struct Stop {
 impl Stop {
     fn boarded(&self) -> f64 {
         (((self.x - self.y) - self.gone) - self.open).max(0.0)
+    }
+
+    /// Riders who came to the stop in the window (T-4232): the ones that boarded, were left behind (and boarded later
+    /// or went), were turned away or are still waiting, each counted once.
+    fn came(&self) -> f64 {
+        (self.cx - self.cy).max(0.0)
     }
 }
 
@@ -183,7 +194,7 @@ impl DayKept {
     /// The block (`Boarding::today` has the layout).
     fn block(&self, l: usize, n: usize, acc: &LineAccount, ya: Option<&LineAccount>, cap: f64) -> Vec<f64> {
         let mut stops = vec![0.0f64; n];
-        let (mut boarded, mut left, mut fullest, mut trains) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
+        let (mut boarded, mut left, mut came, mut fullest, mut trains) = (0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64);
         let mut full: Vec<f64> = vec![];
         for part in &self.parts {
             let (a, off) = if part.past { (ya.expect("yesterday's part reads yesterday's account"), -DAY) } else { (acc, 0.0) };
@@ -196,6 +207,7 @@ impl DayKept {
                     stops[if run.r == 0 { k } else { n - 1 - k }] += b;
                     boarded += b;
                     left += st.left;
+                    came += st.came();
                 }
                 // trains: the fullest stretch each has reached in the window (a trip from before midnight counts at the
                 // stops it reaches after it)
@@ -230,7 +242,9 @@ impl DayKept {
         // T-1255: the crowding at the platforms where trains come full, every rider alike; T-2236: the load past rated
         // in the slot the km-weighted wait had
         let c = self.crowd[period_at(self.tod)];
-        out.extend([c[0], c[1], c[2], 0.0, c[3]]);
+        // T-4232: the riders who came to the stops (the line's boardings and those left behind count a rider who boards
+        // a later train twice)
+        out.extend([c[0], c[1], c[2], came, c[3]]);
         out
     }
 
@@ -316,9 +330,10 @@ impl Stop {
         let (lo, done) = (ts.partition_point(|s| s <= from), ts.partition_point(|s| s <= to));
         let (t_before, q_before) = if lo > 0 { (ts.at(lo - 1), q(lo - 1)) } else { (ts.at(m - 1) - DAY, q(m - 1)) };
         let c_before = arr.cum(t_before);
-        let mut st = Stop { lo: lo as u32, done: done as u32, y: c_before - q_before, ..Default::default() };
+        let mut st = Stop { lo: lo as u32, done: done as u32, y: c_before - q_before, cy: c_before, ..Default::default() };
         if done > lo {
-            st.x = arr.cum(ts.at(done - 1)) - q(done - 1);
+            st.cx = arr.cum(ts.at(done - 1));
+            st.x = st.cx - q(done - 1);
         }
         let at = |j: usize| ord.get(j) * n + k;
         if past {
@@ -345,6 +360,7 @@ impl Stop {
                 let (prev, q_prev, c_prev) = if j == lo { (t_before, q_before, c_before) } else { (ts.at(j - 1), q(j - 1), arr.cum(ts.at(j - 1))) };
                 if prev < open {
                     st.open = q_prev + arr.cum(open) - c_prev;
+                    st.cy = arr.cum(open);
                 }
             }
         }
@@ -391,7 +407,8 @@ impl Run {
                         st.next += 1;
                     }
                     (st.gone, st.left) = st.tail.get(st.next as usize).map_or((0.0, 0.0), |e| (e.1, e.2));
-                    st.y = arr.cum(ts.at(lo - 1)) - q(lo - 1);
+                    st.cy = arr.cum(ts.at(lo - 1));
+                    st.y = st.cy - q(lo - 1);
                 }
             } else {
                 let d0 = st.done as usize;
@@ -413,7 +430,8 @@ impl Run {
                 }
                 if d != d0 {
                     st.done = d as u32;
-                    st.x = arr.cum(ts.at(d - 1)) - q(d - 1);
+                    st.cx = arr.cum(ts.at(d - 1));
+                    st.x = st.cx - q(d - 1);
                 }
             }
         }
