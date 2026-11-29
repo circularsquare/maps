@@ -2703,6 +2703,7 @@ class DemandClient {
   private endQueries() {
     for (const q of this.pendingQueries.values()) q.done([]);
     this.pendingQueries.clear();
+    this.queries.endRows();
     this.queries.modesP = null;
     this.queries.purposeP.clear();
     this.queries.aheadP.clear();
@@ -3416,6 +3417,10 @@ class DemandClient {
       if (this.corridorBooks.size > 3) this.corridorBooks.delete(this.corridorBooks.keys().next().value!);
       this.queries.modesBook = t;
       rowsCanCome(t.key);
+    } else if (msg.kind === "result" && msg.corridorKey && this.respawn.get(i)?.solving) {
+      // T-3708: a replacement holds the market from its first result (it sends no book unless it is worker 0); rows asked
+      // of the workers before then, and lost with the old one (`endRows`), are asked again
+      rowsCanCome(msg.corridorKey);
     }
     const s = this.cur;
     if (!s || msg.version !== s.version) return; // superseded

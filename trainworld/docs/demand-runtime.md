@@ -309,7 +309,7 @@ and the rows with rail, each with its two places and share by plane. A kind of d
 the book times the day's scales plus its rows with rail, so no publish or view walks every zone pair
 (T-789, T-1008). A cached result brings the rows the page held when it was written (the zone in
 view's first, up to 16 places); any other place's wait, as a loading zone's figures do, until a worker
-sends the market's book (`rowsCanCome`). A market zone no station reaches is in no cluster;
+sends the market's book (`rowsCanCome`). Rows asked when a worker is replaced, grown or shrunk end empty at once (the ask may be lost), and are asked again when a replaced worker's first result comes. A market zone no station reaches is in no cluster;
 with none reached the market is a cluster of its own with no lines, solved once and kept. Lines and
 stations no population reaches are in no cluster and carry nobody. `?perfOff=split` joins the
 market's zones into one node, as before T-409.
