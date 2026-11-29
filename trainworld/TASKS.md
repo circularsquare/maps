@@ -245,9 +245,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: You, 11-24: "if merging directionally biases things, would it make sense to undo that bias?", then "if its mostly not one directional its fine ... p4". T-4158 saw lines move both ways (Belgrade 704 +34%, 66 -29%) but Auto bus lines lose 1.2% overall.
   - Goal: Net shift by kind of line and trip length on Detroit and Belgrade; a simple correction proposed to you only where it is clearly one way.
   - Other: notes/T-4158.md
-- T-4141 [P3] {L:station-placement} Edit-call track crossed the Hudson at ground level (taking, 2026-11-29, agent hudson4141)
-  - Context: Seen by T-4112: a route entered through the game's edit call crossed the Hudson at ground level without a refusal, while pointer-drawn track nearby was bridged. Water may not have been loaded under part of it.
-  - Other: notes/T-4112.md
 - T-4156 [P3] {L:memory} Demand workers keep WASM memory after zones close
   - Context: Tree memwasm (11-24): restart at a 192 MB gap gives back 290-340 MB per worker on all-China; then edits wait 3-8 min while workers reopen, final trips drift 0.11%. NYC never restarts.
   - Goal: Memory given back with no edit waiting on the restart: restart only when the tab is hidden or memory is tight (Gemini, 11-24). You, 11-24: not high priority, later.
@@ -260,9 +257,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4070 [P2] {L:station-placement} {after:T-4037} Ctrl click draws a station box without snapping
   - Context: Your scratch pad, 11-23: "some people also dislike the snapping when drawing station boxes, we can also ctrl click to override here." Same gesture as T-4069; the track rework's station tool (T-4037 g3/g4) is changing placement now, so after that lands.
   - Goal: Ctrl+click draws the station box where the pointer is, no snapping.
-- T-3936 [P3] {L:route-choice} Intercity effective time for the route shown (taking, 2026-11-29, agent route3936)
-  - Context: From T-3632, 11-21: the intercity panel's "Effective time" is the average over the whole place, not the route shown (Nagoya - Osaka: the route's own 136 min, the panel 237, the car 174), so a click beside a station reads as the train losing.
-  - Goal: The panel shows the shown route's own effective time beside the car's.
 - T-3247 [P2] {L:attractions} {after:next world rebuild} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -296,7 +290,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: In 32-bit Firefox the demand module's memory moves when it grows; a declared maximum reached 1,008 MB against 688 MB without.
   - Goal: The demand module declares a maximum on 32-bit browsers, so bigger games fit.
   - Other: notes/T-2867.md
-- T-2869 [P3] {L:region-redraws} Zone edges leave gaps at sea
+- T-2869 [P3] {L:region-redraws} Zone edges leave gaps at sea (taking, 2026-11-29, agent gaps2869)
   - Context: Port islands off Jakarta sit in no zone, so the border shows a gap. You said it is not a real issue but would be nice to fill.
 - T-2872 [P3] {L:small-fixes} {after:Anita asks} Timeline of what was built
   - Context: A player asked for playback of what was built. The build days are recorded already (T-2871), with no UI.
@@ -332,10 +326,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: From T-3553: NYC and 8 other US packs (nyc, phl, bos, wdc, bal, pvd, nhv, spf, wor) use TIGER water, up to 116-178 m off the drawn water around Brooklyn's piers, the biggest shore error in the game. You, 2026-11-17: "sure queue it for a night run". osm_water.py must cut piers first; built track there gets re-priced.
   - Goal: Those 9 packs' water comes from OSM with piers cut out, rebuilt on a night run; NYC's shore error within the OSM packs' range (p99 about 13-20 m).
   - Other: notes/T-3553.md
-- T-3532 [P3] {L:borders} Buenos Aires to Montevideo drive too short
-  - Context: You said yes 2026-11-17, later ("not super high prio"). A player: Buenos Aires to Montevideo driving is too short. The drive grid has the Parana delta and the head of the Plata as land (5 h 41; real road about 7 h plus the border). Fix: burn Natural Earth's water in (7 h 22 in a test).
-  - Goal: Drives across estuaries and deltas go around them or take a mapped ferry; how many other pairs change is measured first.
-  - Other: notes/T-3532.md
 - T-3530 [P3] {L:region-redraws} Coastal land for Japan's hand packs
   - Context: From T-3455's scan: Tokyo's pack leaves out 7,404 people of reclaimed coast in 18 pieces, the biggest at Haneda (6.45 km2); Japan's zones are built by hand builders that have no reclaimed-land step.
   - Goal: Japan's hand builders take in reclaimed coast the way plan rows do, and Tokyo is rebuilt with Haneda inside.
@@ -461,8 +451,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-4685 [P4] {L:region-redraws} Mirwah and Mehrabpur names in capitals
   - Context: From T-2251: zone names "MIRWAH" and "MEHRABPUR" show in raw capitals; six border towns' centres also sit just outside their outlines (points in notes/T-2251.md).
   - Goal: Normal-case names, and the six centres inside their outlines, at those zones' next rebuild.
-- T-4521 [P2] {L:track-rework} {after:T-4519} Release 1 merged into master (taking, 2026-11-29, agent merge4521)
-  - Context: The last gate: edit_bench on your Asia save (click run, station built, Delete line, stop click) against master's numbers that week, perf_bench on real NYC; the reference saves and real NYC with figures equal to master's where nothing new is used; smoke; T-4026 deployed on your yes; T-3958's starts shipped; your play on 8800.
+- T-4521 [P2] {L:track-rework} {after:T-4519} Release 1 merged into master
+  - Context: Stage 1 in .tw-trees/merge4521: master merged into tw/track (staged), Rust and typecheck pass. Asia edit_bench: some edits 10-60% slower, 2 of 4 click-run stations refused; NYC boot bytes +10.7%. Left: the commit, reference saves, smoke, T-4026 deploy, T-3958 starts, your play.
   - Goal: tw/track merged into master; no number more than 10% worse than master's, or the trade-off brought to you.
   - Other: About 3-5 h. notes/T-3444-design/10-build-plan.md "Gates"
 - T-3968 [P3] {L:track-rework} {after:T-3967} Draw up to sixteen tracks in one stroke
@@ -537,8 +527,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Other: 2-3 h. stage 12c
 - T-3859 [P4] {L:track-rework} Custom drawn platforms
   - Context: Your TODO.md, 11-20, from player suggestions: "custom drawable platforms like station boxes? for tapered platforms might be cool". Design for you first; may fold into T-3444.
-- T-3434 [P3] {L:region-redraws} Sabang Island missing from the Banda Aceh zone
-  - Context: Player report 2026-11-16. Reach: few.
+- T-3434 [P3] {L:region-redraws} Sabang Island rebuild of the Banda Aceh zone
+  - Context: Kota Sabang (Weh Island, 31,710) joins Banda Aceh's row by plan edit; the plan edit and the rebuild of acb wait in the rebuild queue (t3434-id-plan, t3434-id).
+  - Goal: Weh Island has homes and jobs in the Banda Aceh zone on 8800 after the rebuild.
 - T-3804 [P3] {L:edit-speed} Other worker work that holds edits up
   - Context: The hour turn is done (an edit's wait at it went from 0.24-0.54 s to 0.19-0.25 s on the 2,647-station save). Left from T-3801's audit: one today answer, most of what an edit waits behind at a turn (70-250 ms: `Boarding::past_day` tallies every line's whole day per ask; folds in T-1842), the snapshot timer, a boarding step, `sendMoney`.
   - Goal: Each is under 0.2 s or yields to edits, per docs/architecture.md "Edits never queue behind polling". In stages, the today answer next.
@@ -561,9 +552,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-3654 [P3] {L:map-look} Draw on the map for planning
   - Context: Your pad, 2026-11-18, from Discord, "not high prio": "some people want draw on map tool for planning stuff. could add it in a discreet way, hideable".
   - Goal: A design to you first (what can be drawn, whether it saves and shares, where the hide control sits), then a first version.
-- T-3894 [P3] {L:line-rates} A line with no trains still caps crossing lines (taking, 2026-11-29, agent cap3894)
-  - Context: Found by fullrate (T-3646), 11-20: on Tokyo a crossing of lines [150, 42, 42] at 100% stays capped by a line with no trains. Not looked at further.
-  - Goal: A line with no trains in a period holds no share of a crossing or shared track in it, or the reason it should.
 - T-3231 [P3] {L:trains-drawn} {after:T-3264} Two lines drawn over each other at a terminal
   - Context: A fix exists as notes/T-3231-fix.patch (trainGuard holdForPlaces): t1965-follow drops from 40-47 frames to 0-4, but t2018-trail then halts the express 16-28 times and t3264 gains 4 overlap events, all from the express running later than the guard can draw (T-3271). Parked until T-3271. The late expresses at 12/9 and the hold at G at 30/10 are this too.
   - Goal: t1965-follow passes without breaking t2980. Part of T-3264.
@@ -696,10 +684,6 @@ Anita's notes 2026-11-04 evening (verbatim in notes/todo-2026-11-04f.md; briefs 
   - Context: Tunnels should join land only at their two ends, not draw onto the water (T-2418 fix 2).
   - Goal: Tunnels fixed worldwide, with checks for Hong Kong Island, Haneda and Umihotaru.
   - Other: About 1h45 and 67 GB of re-read extracts. notes/T-2418.md
-- T-4065 [P3] {L:world-rebuild} Long-trip pull table out of date
-  - Context: Working `market_pull.json` out again on 11-22 gave different pulls in 923 zones (zones and countries added since it was written), so T-3688 wrote only Hokkaido's rows.
-  - Goal: The whole table rewritten with `market_pull.py`, and the market packs it changes rebuilt with the next world rebuild.
-  - Other: notes/T-3688.md
 - T-3519 [P3] {L:world-rebuild} {after:next data batch} Rural 4 km zones for the packs still without them
   - Context: You decided 2026-10-21 (T-852) that existing countries take the 4 km rural blocks at their next routes rebuild, but thin packs such as Barrie, North Bay and Sol Plaatjie still have none (`world_run.py --coarse` is off by default). There, farm cells of under one person, alone in a 2 km zone, are 13-53% of cells; blocks would about halve them.
   - Goal: Thin regions rebuilt with `--coarse 1000`, tiny cells about halved (Barrie 12.6% to about 7%), 1-2 MB less per demand worker in the thinnest packs.
@@ -713,7 +697,7 @@ Anita's playtest with a friend, filed 2026-11-03 evening (verbatim, grouped, in 
 - T-2337 [P3] {L:map-look} Load by hour in the crowding hover
   - Context: Idea from 2026-11-04: a small plot of load by hour of day in the crowding hover, if peak load per hour is cheap to keep.
   - Other: notes/todo-2026-11-04a.md
-- T-2293 [P3] {L:schematic-layout} Near stations on the wrong side in diagram
+- T-2293 [P3] {L:schematic-layout} Near stations on the wrong side in diagram (taking, 2026-11-29, agent diag2293)
   - Context: Follow-up to T-2290: 10 to 18 near pairs per city are still drawn on the wrong side of each other, mostly parallel lines a kilometre apart.
   - Goal: Far fewer wrong-side pairs; a side term in the separation is the likely way.
   - Other: notes/T-2293.md, notes/T-2290.md
@@ -833,10 +817,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Stage 18 of 18 (T-4511). Spec, wiki, decisions (who moves at a conflict, the lies), the strings for your review, changelog items and screenshots.
   - Goal: The docs match the game and T-4511 closes. 1-1.5 h.
   - Other: notes/T-4511.md "Stages"
-- T-4515 [P3] {L:timetables} Show a shared stretch's wait on the departures board (taking, 2026-11-29, agent board4515)
-  - Context: Since T-4514 a stretch lines share waits by the real gaps between their trains, but nothing shows a player that wait or what evening them would save. Drafted in notes/T-4511.md "Readout", about 1-1.5 h.
-  - Goal: A line under the board's station picker with the average wait there, its hover the evenly spaced wait.
-  - Other: notes/T-4511.md
 - T-4334 [P3] {L:other-modes} Choose which modes the construct panel shows
   - Context: Your pad, 11-25: most players won't care about every mode as niche ones come (cable cars, monorail, maglev, maybe planes). Your design: a gear on the construct panel to hide or show modes; by default it shows today's (bus and ferry), with checkboxes for cable cars and monorail.
   - Goal: That gear and its setting, kept per player; a mode switched off and never built shows up nowhere, build menus included (you, 11-27). Needed before the next mode ships.

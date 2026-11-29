@@ -68,5 +68,26 @@
     "text": "New player text, landed: (1) schedule headway hover: 'Round trip {trip}, {wait} of it waiting at busy track' (T-4568); (2) snapped track tag: 'Too far apart to find real track' (T-4015); (3) flat crossing hover row: 'Only one of these tracks has a line', with an amber X (#e08a00) where a track with a line crosses one with none (T-2761). Text acknowledged, or name lines.",
     "since": "2026-11-29",
     "by": "maps-af"
+  },
+  {
+    "id": "a-2026-11-29-12",
+    "title": "T-3936 panel strings",
+    "text": "Inter-city train panel, landed: Effective time hover 'Effective time is the average over everyone making this trip.' -> 'This route alone. Trips start in different places and take other routes, so the average below differs.'; new row 'Average effective time'; its hover 'Average over all the trips the train can serve between the two ends. The choice between train and car is made on this figure.' My suggestion: hovers 'This route only' and 'All trips between these two places; train or car is picked on this one'. Text acknowledged, mine, or name lines.",
+    "since": "2026-11-29",
+    "by": "maps-af"
+  },
+  {
+    "id": "a-2026-11-29-13",
+    "title": "T-4515 board strings",
+    "text": "Departures board, hidden until T-4559 switches real-gap waits on: 'Average wait with the {lines}: {wait}', 'Average wait {direction} with the {lines}: {wait}', hover '{wait} if the trains were evenly spaced'. Text acknowledged, or name lines. Screenshot: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\review\\T-4515-board.png",
+    "since": "2026-11-29",
+    "by": "maps-af"
+  },
+  {
+    "id": "a-2026-11-29-14",
+    "title": "Two held figure rebuilds",
+    "text": "Two rebuild jobs wait for your yes because they move trip figures: (1) t3532-drives: drive routes no longer cross wide water the old mask missed (the Plata, the Amazon mouth, Lagoa dos Patos, Kara-Bogaz-Gol); Buenos Aires-Montevideo 341 -> 424 min (real about 7 h), 75 of 649 Plata pairs move over 1%, New York pairs at most 2.3%; about 2 h. (2) t4065-pull: long-trip pull table redone on today's places; the biggest cities pull about 1.18x harder, 737 of 1,090 zones move 0.05 or less; about 1 h. Recommended: yes to both.",
+    "since": "2026-11-29",
+    "by": "maps-af"
   }
 ]
