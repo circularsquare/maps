@@ -955,24 +955,12 @@ impl TrackApi {
         if ops.is_empty() {
             return station;
         }
-        // an anchor's platforms on the joined piece, where the joins put its middle
-        if anchor.is_some() {
-            if let Ok(inv) = self.w.sketch(Op::Batch(ops.clone()), false) {
-                if let Some((e, mid)) = self.w.net.anchor_of(node) {
-                    // (T-3963: on 3 or more tracks the platforms stay on the tracks the station tool picked)
-                    if d.at.extra.is_empty() && self.w.net.edge_recs[e as usize].recs().len() <= 2 {
-                        d.at.axis = self.w.net.anchor_at(e, mid, d.one);
-                    } else {
-                        // (a platform past the two keeps its track, the joins' middle)
-                        for a in d.at.all_mut() {
-                            if let PlatformAt::On { piece, mid: m, .. } = a {
-                                (*piece, *m) = (e, mid);
-                            }
-                        }
-                    }
-                }
-                self.w.unsketch(inv);
-            }
+        // an anchor's platforms where the joins put them, each on its track (`unjoin_near` moves them with its piece)
+        if let Some(at) = ops.iter().rev().find_map(|o| match o {
+            Op::Station { node: m, data: Some(x) } if *m == node => Some(x.at.clone()),
+            _ => None,
+        }) {
+            d.at = at;
         }
         ops.push(Op::Station { node: sn, data: Some(d) });
         Op::Batch(ops)

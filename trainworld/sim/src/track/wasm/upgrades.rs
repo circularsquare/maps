@@ -25,6 +25,10 @@ impl TrackApi {
             if on && d.one != 0 && bit & (upgrades::TERMINAL | upgrades::PASSING) != 0 {
                 return self.refuse(Issue::OneTrackHere { node });
             }
+            // T-4765: nor passing tracks where a way already stops at two platforms
+            if on && bit == upgrades::PASSING && self.w.net.two_platforms_a_way(node) {
+                return self.refuse(Issue::PassingHere { node });
+            }
             // T-3419: a port takes the waiting room and nothing else
             if on && d.berth.is_some() && bit != upgrades::WAITING_ROOM {
                 return self.refuse(Issue::NotAtPort { node });

@@ -338,7 +338,7 @@ Full design, numbers and sources: `notes/T-008.md`.
   is refused ("Stations can't have two tracks running the same way yet", `StationWays`) where the change would leave a
   station at an end of a piece with two tracks running one way, which the station check refuses until platforms lie
   on tracks (T-4035). A single track joined to such a double still takes its way from the running side
-  (`join_away`), not from the joined track's own way. Removing one track names it by slot and keeps the other's way.
+  (`join_away`), not from the joined track's own way. Removing one track names it by slot and keeps the other's way; a station at an end whose platforms named their tracks by slot goes by its node's axis, both platforms on the one track (T-4765).
   Route searches
   (`find_path_turn`, `loop_back`) and `check_line` skip an entry against the way (`Network::dir_ok`).
   An edit that changes a run's way moves each line it left running against it through its same stops
@@ -850,7 +850,7 @@ Full design, numbers and sources: `notes/T-008.md`.
     as the platform plus 0.4 km of double track at the station's level, 1.5 times on high-speed
     track, twice over water (`upgrades::price`): US$22.5M for a 200 m ground station, US$45M for a
     400 m high-speed one. A tram stop has the terminal and passing tracks too (T-3574, Anita 2026-11-17), at the tram
-    kind's level table instead of rail's (the terminal US$37.5M off street at grade, US$7.5M on a street; a tram stop with a terminal turns 30 an hour, without one 15); park and ride is a smaller lot at a tram stop (`TRAM_PARK_RIDE_COST`, US$5M, T-4344). Works on double track only. `TrackApi::passing_spots(line)`: the
+    kind's level table instead of rail's (the terminal US$37.5M off street at grade, US$7.5M on a street; a tram stop with a terminal turns 30 an hour, without one 15); park and ride is a smaller lot at a tram stop (`TRAM_PARK_RIDE_COST`, US$5M, T-4344). Works on double track only, and not where trains one way already stop at two platforms (two tracks running the same way: refused, `PassingHere`, and ignored where bought; T-4765). `TrackApi::passing_spots(line)`: the
     stations where a line's trains get passed or would pass a slower line's, without them yet.
   - **Park and ride**: a ride to or from the station costs 10 perceived minutes less ([demand-mode.md](demand-mode.md),
     `kernel::ride_fixed`); a P after the station's name. Drawn as a car park beside the complex (below).
@@ -1348,7 +1348,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   `complexes.rs`:
   centres within 100 m, platforms within 50 m, the player's links, one station building; any level) of its family,
   whose node lies on a track beside the stop's (4 to 16 m off it and parallel there, looked for up to 8 pieces either
-  way), not a stop of the line; and those stations, joined in order the way any line's stops are
+  way), serving the same ways (`Network::served_ways`: a one-track station its one way, an anchor on two tracks running
+  one way that way only), not a stop of the line; and those stations, joined in order the way any line's stops are
   (`route_hops`), make a route that `check_route` accepts, turns back as often as the line's, and is built wherever the
   line is (`twin_plan`). The route may share track with the line's own where the pairs meet (orchestrator's call), and
   capacity counts both there. The sim then keeps a **hidden twin**: an ordinary line (`LineData::twin`, `Twin::Of`) on

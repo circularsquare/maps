@@ -80,7 +80,7 @@ fn named(i: &Issue) -> (Vec<u32>, Vec<u32>, Vec<u32>) {
         NoSuchNode { node } | TooManyPorts { node } | NodeOneSided { node } | NodeLevel { node } | NodeInUse { node } | StationPorts { node }
         | StationFamily { node } | BuswayJoin { node } | BuswayStation { node } | StationJunction { node } | PlatformLength { node }
         | PlatformTooLong { node } | PlatformStation { node } | PlatformJunction { node } | PlatformJoint { node } | PlatformNotLevel { node }
-        | PlatformCrossing { node } | StationGroundOverWater { node } | OneTrackHere { node } | BranchNoRoom { node } | NotAtPort { node }
+        | PlatformCrossing { node } | StationGroundOverWater { node } | OneTrackHere { node } | PassingHere { node } | BranchNoRoom { node } | NotAtPort { node }
         | PortBerth { node } | NotAtBrtStation { node } => (vec![], vec![node], vec![]),
         NoSuchLine { line } | LineStops { line } | StopTwice { line, .. } | StopNotStation { line, .. } | StopsOffPath { line } | LinePath { line }
         | TramTrack { line } | PortStop { line } | NoWayBack { line } | OneWayNoWay { line } | PlatformMove { line } | OneTrackStop { line, .. } | LineSchedule { line }

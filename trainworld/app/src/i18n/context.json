@@ -1234,6 +1234,7 @@
   "issues.joinKind": "Refusal of Join to station when either station is a ferry port or a BRT station.",
   "issues.oneTrackJoined": "Refusal when removing one platform of a station made of several joined ones: the station has a terminal or passing tracks, which every part of it shares, so each part keeps both its platforms.",
   "issues.oneTrackHere": "Why a station with its platform on one track can't go here: it needs plain track running through the station (not a track end, not a junction).",
+  "issues.passingHere": "Refusal when the player adds passing tracks at a station where trains going one way already stop at two platforms (two tracks running the same way), so passing tracks would add nothing.",
   "issues.singleFlyover": "Why double track at a flying junction can't be rebuilt as single track.",
   "issues.nothingToConstruct": "Refusal of Construct.",
   "issues.terrainMissing": "Refusal of Construct when the ground data could not be fetched.",

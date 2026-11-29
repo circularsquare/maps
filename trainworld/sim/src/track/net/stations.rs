@@ -384,6 +384,56 @@ impl Network {
             None => false,
         }).map(|x| x.0)
     }
+    /// T-4765: the platforms of stop node `n` that trains arriving there stop at (`stop_point`), each with the ways it
+    /// serves as bits of `one_for_travel` (1 eastward, 2 westward), so ways compare between stations. At a track end a
+    /// train leaves the platform it stopped at the other way, so a platform there serves both.
+    pub fn platform_ways(&self, n: u32) -> Vec<(PlatformId, u8)> {
+        let mut out: Vec<(PlatformId, u8)> = vec![];
+        if !self.node_ok(n) || self.platform_len(n) == 0 {
+            return out;
+        }
+        let mut add = |p: PlatformId, w: u8| match out.iter_mut().find(|x| x.0 == p) {
+            Some(x) => x.1 |= w,
+            None => out.push((p, w)),
+        };
+        if let Some((e, mid)) = self.anchor_of(n).filter(|a| self.edge_ok(a.0)) {
+            let th = geom::pos_at(self.edge_pieces(e), mid.clamp(0.0, self.edge_len[e as usize])).2;
+            for t in self.piece_tracks(e) {
+                for (dir, _) in [(0u8, WAY_AB), (1, WAY_BA)].into_iter().filter(|x| self.track(t).way & x.1 != 0) {
+                    if let Some(sp) = self.stop_point(n, dir, t) {
+                        add(sp.platform, one_for_travel(th + dir as f64 * std::f64::consts::PI));
+                    }
+                }
+            }
+            return out;
+        }
+        let p = &self.node_ports[n as usize];
+        let h = self.node_heading[n as usize];
+        for k in 0..p.n as usize {
+            let c = p.end[k];
+            // trains arrive on the tracks running toward the piece's end at the node; from side 0 along its heading
+            let inn = if c & 1 == 0 { WAY_BA } else { WAY_AB };
+            let w = if p.n == 1 { 3 } else { one_for_travel(if p.side[k] == 0 { h } else { h + std::f64::consts::PI }) };
+            for t in self.piece_tracks(c >> 1).filter(|&t| self.track(t).way & inn != 0) {
+                if let Some(sp) = self.stop_point(n, p.side[k], t) {
+                    add(sp.platform, w);
+                }
+            }
+        }
+        out
+    }
+    /// T-4765: the ways stop node `n` serves (`platform_ways`), 0 for none.
+    pub fn served_ways(&self, n: u32) -> u8 {
+        self.platform_ways(n).iter().fold(0, |a, x| a | x.1)
+    }
+    /// T-4765: some way at stop node `n` stops at two platforms, so a stop there already has two platform tracks (passing
+    /// tracks would pool them twice). Only where platforms name their tracks: by the axis a way has one.
+    pub fn two_platforms_a_way(&self, n: u32) -> bool {
+        self.by_track(n) && {
+            let v = self.platform_ways(n);
+            [1u8, 2].iter().any(|&w| v.iter().filter(|x| x.1 & w != 0).count() > 1)
+        }
+    }
     /// T-3332: a station with its platform on one track only (`StationData::one`).
     pub fn one_track(&self, n: u32) -> bool {
         self.node_ok(n) && self.platform_len(n) > 0 && self.station_one(n) != 0

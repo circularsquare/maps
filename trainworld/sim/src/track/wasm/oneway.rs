@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
-use crate::track::net::{path_edge, PathEntry};
+use crate::track::net::{path_edge, PathEntry, PlatformsAt};
 
 #[wasm_bindgen]
 impl TrackApi {
@@ -187,10 +187,12 @@ impl TrackApi {
     /// T-3956: piece `edge`'s track in slot `slot` taken out of its double: the piece becomes single track running
     /// the other track's way, set as the player's (`TrackRec::way`), its ends joined to that track's side where they
     /// meet double track. Lines on the removed track take another way through their stops, as a way change sends them
-    /// (`way_lines`). The kept track is drawn on the piece's centre line between its ends.
+    /// (`way_lines`). The kept track is drawn on the piece's centre line between its ends. T-4765: a station at an end
+    /// whose platforms name their tracks by slot goes by its node's axis, as a station on single track does (both its
+    /// platforms on the one track, a passing place): the slots it named are not all there now.
     pub(super) fn track_delete_plan(&mut self, set: &[(u32, u8)]) -> Result<(Op, Vec<(u32, Option<Vec<PathEntry>>)>), Issue> {
         let net = &self.w.net;
-        let (mut ops, mut edges) = (vec![], vec![]);
+        let (mut ops, mut edges, mut ends) = (vec![], vec![], vec![]);
         for &(edge, slot) in set {
             let mut d = net.edge_data(edge).filter(|_| net.edge_ok(edge)).ok_or(Issue::NoSuchEdge { edge })?;
             if d.tracks.n() != 2 || d.crossover || slot > 1 || edges.contains(&edge) {
@@ -206,8 +208,16 @@ impl TrackApi {
             };
             d.tracks = d.tracks.keep_one(kept, way).ok_or(Issue::Tracks { edge })?;
             set_way(net, edge, &mut d, way);
+            ends.extend([d.a, d.b]);
             ops.push(Op::Edge { id: edge, data: Some(d) });
             edges.push(edge);
+        }
+        ends.sort_unstable();
+        ends.dedup();
+        for m in ends.into_iter().filter(|&m| net.by_track(m) && net.anchor_of(m).is_none()) {
+            if let Some(sd) = net.station_data(m) {
+                ops.push(Op::Station { node: m, data: Some(StationData { at: PlatformsAt::default(), ..sd }) });
+            }
         }
         self.way_lines(ops, edges, false, false)
     }

@@ -333,3 +333,19 @@ fn t3333_weekend_trains_take_even_turns() {
     let d = (tp.rest_phase[HIGH] - lp.rest_phase[HIGH]).rem_euclid(h);
     assert!((d - h / 2.0).abs() < 1.0, "the twin {d} s after its parent, of a {h} s headway");
 }
+
+/// T-4765: the other pair made A A under West's and Mid's twins: a twin there serves east only, so West has none
+/// beside it serving its ways (it was taken as a twin and its return refused, `Route`).
+#[test]
+fn t4765_a_twin_serves_the_same_ways() {
+    use crate::track::compile::{WAY_AB, WAY_BA};
+    let (mut a, l, _) = quad_line();
+    assert_eq!(a.set_line_pairs(l, true), 0, "{}", a.issues());
+    station(&mut a, 500.0, QUAD_SPACING, "x");
+    station(&mut a, 2000.0, QUAD_SPACING, "x");
+    assert_eq!(a.line_pairs_why(l), vec![1.0, 2.0], "East next");
+    let other = track_at(&a, 2000.0, QUAD_SPACING);
+    let west = a.w.net.slot_ways(other).iter().position(|&w| w == WAY_BA).unwrap() as u8;
+    assert_eq!(a.set_tracks_way(&[other], &[west], &[WAY_AB]), 0, "{}", a.issues());
+    assert_eq!(a.line_pairs_why(l), vec![1.0, 0.0], "West's twin serves east only");
+}

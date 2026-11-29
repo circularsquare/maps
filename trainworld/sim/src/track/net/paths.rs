@@ -349,7 +349,7 @@ impl Network {
     /// a one-way platform (`way_beside`).
     pub fn back_watch(&self, edges: &[u32]) -> Vec<u32> {
         let over = |l: u32| self.line_back[l as usize].as_ref().is_some_and(|b| b.path.iter().any(|&p| edges.binary_search(&path_edge(p)).is_ok()));
-        let any_one_way = (0..self.edge_count() as u32).any(|e| self.one_way_single(e)) || (0..self.node_count() as u32).any(|n| self.station_one(n) != 0);
+        let any_one_way = self.any_one_way();
         (0..self.line_count() as u32)
             .filter(|&l| {
                 self.line_ok(l)
@@ -362,6 +362,14 @@ impl Network {
                             && !(self.set_once(l, self.line_stops(l), self.line_path(l)) && self.stretch_set_once(l))))
             })
             .collect()
+    }
+
+    /// `back_watch`'s two reasons to look beyond the edited pieces, anywhere: a track with no partner (one-way single
+    /// track, a double running one way, the odd track of three: `partner_entry` gives none) or a station whose platform
+    /// serves one way (`way_limited`, so `way_beside`).
+    pub(crate) fn any_one_way(&self) -> bool {
+        (0..self.edge_count() as u32).any(|e| self.edge_ok(e) && self.piece_tracks(e).any(|t| self.track(t).partner.is_none()))
+            || (0..self.node_count() as u32).any(|n| self.node_ok(n) && self.platform_len(n) > 0 && self.way_limited(n))
     }
 
     /// T-3348: line `l` stops at a station whose platform serves one way, so a run may stop at a station beside it

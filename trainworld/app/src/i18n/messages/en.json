@@ -1233,6 +1233,7 @@
   "issues.joinKind": "Ports and BRT stations don't join.",
   "issues.oneTrackJoined": "A joined station with a terminal or passing tracks keeps both platforms.",
   "issues.oneTrackHere": "A platform on one track needs track running through the station.",
+  "issues.passingHere": "Passing tracks aren't needed where two platforms serve the same way.",
   "issues.singleFlyover": "A flyover needs double track.",
   "issues.nothingToConstruct": "Everything here is built already.",
   "issues.terrainMissing": "The terrain here did not load. Try again.",

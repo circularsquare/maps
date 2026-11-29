@@ -32,10 +32,10 @@ const HEADWAY_MAX_S: f64 = 4.0 * 3600.0;
 /// the weekend service sharing the weekdays' plans (T-4431).
 const MEMO: usize = 16;
 
-/// Station `n` has passing tracks that work: on double track (constructed), with a platform.
+/// Station `n` has passing tracks that work: on double track (constructed), with a platform, and no way there stopping
+/// at two platforms already (T-4765, `Network::two_platforms_a_way`).
 pub fn passing_at(net: &Network, n: u32) -> bool {
-    let i = n as usize;
-    net.platform_len(i as u32) > 0 && net.station_upgrades(i as u32) & upgrades::PASSING != 0 && active_node_tracks(net, n) > 1
+    net.station_upgrades(n) & upgrades::PASSING != 0 && net.platform_len(n) > 0 && active_node_tracks(net, n) > 1 && !net.two_platforms_a_way(n)
 }
 
 /// A place along a stretch where either run stops, or its end.
@@ -482,7 +482,7 @@ impl Trains {
 /// without passing tracks yet, in `l`'s order (the line panel's button, T-2232). Lines that are
 /// planned count as well as running ones. A station is named once, by the first of its stop nodes met (T-3964: its
 /// upgrades are shared, so its price asked through one stop node is every stop node's), and none with a one-track stop
-/// node is named, as buying passing tracks there is refused.
+/// node, or one where a way stops at two platforms (T-4765), is named, as buying passing tracks there is refused.
 pub fn passing_spots(net: &Network, lines: &[LineSvc], l: u32) -> Vec<u32> {
     let Some(ls) = lines.get(l as usize).filter(|x| x.ok && !x.is_bus()) else { return vec![] };
     // the stretches look up the piece under each shared entry, which a line still owed its services may have lost
@@ -491,13 +491,14 @@ pub fn passing_spots(net: &Network, lines: &[LineSvc], l: u32) -> Vec<u32> {
     }
     let live = |x: &LineSvc| x.ok;
     let mut out: Vec<u32> = vec![];
-    let one_track = |n: u32| net.station_of(n).map_or_else(|| net.one_track(n), |s| net.station_nodes(s).iter().any(|&m| net.one_track(m)));
+    let barred = |m: u32| net.one_track(m) || net.two_platforms_a_way(m);
+    let barred = |n: u32| net.station_of(n).map_or_else(|| barred(n), |s| net.station_nodes(s).iter().any(|&m| barred(m)));
     let same = |a: u32, b: u32| a == b || net.station_of(a).is_some_and(|s| net.station_of(b) == Some(s));
     let mut add = |fr: &Run, s: &capacity::Stretch| {
         let sr = &lines[s.line as usize].runs[s.run as usize];
         for k in s.i0 + 1..=s.i1 {
             let n = fr.nodes[k];
-            if sr.stop_idx.iter().position(|&x| x == (s.j0 + k - s.i0) as u32).is_some_and(|j| !sr.passes(j)) && !out.iter().any(|&m| same(m, n)) && net.is_station(n) && !one_track(n) && net.station_upgrades(n) & upgrades::PASSING == 0 && net.node_tracks(n) > 1 {
+            if sr.stop_idx.iter().position(|&x| x == (s.j0 + k - s.i0) as u32).is_some_and(|j| !sr.passes(j)) && !out.iter().any(|&m| same(m, n)) && net.is_station(n) && net.station_upgrades(n) & upgrades::PASSING == 0 && net.node_tracks(n) > 1 && !barred(n) {
                 out.push(n);
             }
         }

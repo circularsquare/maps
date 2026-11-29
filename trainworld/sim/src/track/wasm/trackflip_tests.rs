@@ -252,3 +252,75 @@ fn t4520_a_way_set_on_built_track_is_free() {
     assert_eq!(a.set_edge_oneway(bypass, 1), 0, "{}", a.issues());
     assert_eq!(a.cash(), cash, "single track's way too");
 }
+
+/// T-4765: a station at M whose platforms name their tracks by slot, both pieces there losing a track: it goes by the
+/// axis, both platforms on the one track, where it was refused (`Tracks`: the slot it named gone); undo gives back
+/// every byte.
+#[test]
+fn t4765_a_station_by_slot_keeps_its_platforms_when_a_track_goes() {
+    use crate::track::net::{PlatformAt, StationData};
+    let Scene { mut a, xm, my, .. } = scene(true);
+    let m = node_near(&a, 4000.0, 0.0);
+    let at = [WAY_AB, WAY_BA].map(|w| Some(PlatformAt::Slot(slot(&a, xm, w))));
+    let st = StationData { platform: 200, name: "M".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: at.into(), id: None };
+    assert_eq!(a.run(Op::Station { node: m, data: Some(st) }), 0, "{}", a.issues());
+    assert!(a.w.net.by_track(m));
+    let before = a.save();
+    assert_eq!(a.delete_tracks(&[xm, my], &[0, 0]), 0, "{}", a.issues());
+    assert_eq!((a.w.net.by_track(m), a.w.net.node_platforms(m).count()), (false, 2), "by the axis, both platforms kept");
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(a.save(), before);
+}
+
+/// The anchor at `mid` on piece `e`, its platforms at `at` (`one` as `StationData::one`).
+fn anchor(a: &mut TrackApi, e: u32, mid: f64, one: u8, at: [Option<crate::track::net::PlatformAt>; 2]) -> u32 {
+    let (px, py, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(e), mid);
+    let s = a.w.net.alloc_node();
+    assert_eq!(a.run(Op::Node { id: s, data: Some(crate::track::net::NodeData { x: px, y: py, level: 0, flying: false }) }), 0);
+    let st = crate::track::net::StationData { platform: 200, name: "S".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one, fare: 0, own: String::new(), road: None, at: at.into(), id: None };
+    assert_eq!(a.run(Op::Station { node: s, data: Some(st) }), 0, "{}", a.issues());
+    s
+}
+
+/// T-4765: X - M made A A, an anchor on it with a platform on each track: trains running east stop at two platforms,
+/// so passing tracks are refused there and ignored where bought anyway; and the double running one way has return
+/// runs watched (`any_one_way`), which plain doubles do not.
+#[test]
+fn t4765_an_aa_anchor_takes_no_passing_tracks() {
+    use crate::track::net::PlatformAt;
+    use crate::track::upgrades::PASSING;
+    let Scene { mut a, xm, .. } = scene(true);
+    assert!(!a.w.net.any_one_way(), "two-way doubles and two-way single track");
+    assert_eq!(a.set_tracks_way(&[xm], &[slot(&a, xm, WAY_BA)], &[WAY_AB]), 0, "{}", a.issues());
+    assert!(a.w.net.any_one_way(), "a double running east on both tracks");
+    let keys: Vec<u8> = a.w.net.edge_recs[xm as usize].recs().iter().map(|r| r.key).collect();
+    let s = anchor(&mut a, xm, 1000.0, 0, [0, 1].map(|k| Some(PlatformAt::On { piece: xm, key: keys[k], mid: 1000.0 })));
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!((a.w.net.served_ways(s), a.w.net.two_platforms_a_way(s)), (1, true), "east only, at both platforms");
+    assert_ne!(a.set_station_upgrade(&[s], PASSING, true), 0);
+    assert!(a.issues().contains(&format!("PassingHere {{ node: {s} }}")), "{}", a.issues());
+    let mut d = a.w.net.station_data(s).unwrap();
+    d.upgrades |= PASSING;
+    assert_eq!(a.run(Op::Station { node: s, data: Some(d) }), 0, "{}", a.issues());
+    assert!(crate::track::capacity::active_node_tracks(&a.w.net, s) > 1);
+    assert!(!crate::track::overtake::passing_at(&a.w.net, s), "bought anyway: no passing tracks to pool");
+}
+
+/// T-4765: a one-track anchor on the A A double near M, its platform on the track `anchor_at` would not pick, its
+/// platform lengthened over the joint (X - M and M - Y joined): the platform stays on its track.
+#[test]
+fn t4765_a_lengthened_anchor_keeps_its_track() {
+    use crate::track::net::PlatformAt;
+    let Scene { mut a, xm, .. } = scene(true);
+    assert_eq!(a.set_tracks_way(&[xm], &[slot(&a, xm, WAY_BA)], &[WAY_AB]), 0, "{}", a.issues());
+    let mid = 1850.0;
+    let laid = match a.w.net.anchor_at(xm, mid, 1)[0] {
+        Some(PlatformAt::On { key, .. }) => key,
+        x => panic!("{x:?}"),
+    };
+    let key = a.w.net.edge_recs[xm as usize].recs().iter().map(|r| r.key).find(|&k| k != laid).unwrap();
+    let s = anchor(&mut a, xm, mid, 1, [Some(PlatformAt::On { piece: xm, key, mid }), None]);
+    assert_eq!(a.set_station_props(s, 400, "S".into()), 0, "{}", a.issues());
+    assert!(a.w.net.edge_len[xm as usize] > 3900.0, "joined over M");
+    assert_eq!(a.w.net.station_data(s).unwrap().at.axis, [Some(PlatformAt::On { piece: xm, key, mid }), None]);
+}
