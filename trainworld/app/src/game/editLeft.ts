@@ -24,6 +24,9 @@ export interface EditLeftIn {
   tailMs: number;
   /** ms from the local stage's last unit to the whole solve's first, as last measured */
   gapMs: number;
+  /** T-4211: the ms a population of a crowding round after the first takes over the first's, for the units of those rounds
+   * still to run (1 when not given: no load has told) */
+  lateRate?: number;
 }
 
 /** the time left, ms, at `now`, or null when it can't be told yet: to the solve's final, or (`view`) to the
@@ -37,7 +40,7 @@ export function editLeft(parts: readonly WorkPart[], now: number, prior: EditLef
  * stage has ended here) and none in hand has run past its time at that pace; not before (the passes' prior, a time of
  * minutes that turned into 8: T-4209), nor past an overrun (its time is then a floor, a fifth of its time so far; T-4359:
  * the wait for the next unit too, once longer than what is left, the gaps between units counted), nor once only the stretch after the last unit is left. */
-export function editLeftOf(parts: readonly WorkPart[], now: number, { pace, tailMs, gapMs }: EditLeftIn, part: "all" | "view" = "all"): { ms: number; bounded: boolean } | null {
+export function editLeftOf(parts: readonly WorkPart[], now: number, { pace, tailMs, gapMs, lateRate }: EditLeftIn, part: "all" | "view" = "all"): { ms: number; bounded: boolean } | null {
   const sum = (v: [number, number]) => v[0] + v[1];
   if (part === "view" && !parts.some((p) => sum(p.viewLeft) > 0 || sum(p.viewBlind) > 0 || p.curView)) {
     // (the view's units all ended: its figures are on their way)
@@ -63,7 +66,7 @@ export function editLeftOf(parts: readonly WorkPart[], now: number, { pace, tail
     if (inHand) {
       const el = Math.max(0, now - p.at);
       // (a unit with no expected time: its size at this solve's ms a population, none before a unit has ended)
-      const rate = (p.curLate ? p.sizeMsLate?.[p.stage] || 0 : 0) || (p.sizeMs?.[p.stage] ?? 0);
+      const rate = (p.curLate ? p.sizeMsLate?.[p.stage] || 0 : 0) || (p.sizeMs?.[p.stage] ?? 0) * (p.curLate ? lateRate ?? 1 : 1);
       if (p.cur === null && !rate) return null;
       const exp = p.cur === null ? p.curSize * rate : (p.stage === 1 && p.curQ >= 0 ? kq(p.curQ) : k[p.stage]) * p.cur;
       hand = exp > 0 ? Math.max(exp - el, 0.2 * el) : 0;
@@ -98,7 +101,12 @@ export function editLeftOf(parts: readonly WorkPart[], now: number, { pace, tail
       if (b > 0) {
         const rate = p.sizeMs?.[s] ?? 0;
         if (!rate) return null;
-        blindMs += (b - bLate) * rate + bLate * (p.sizeMsLate?.[s] || rate);
+        // (T-4211: the first late units to end are the first late round's, the dearest a population, so their mean is no
+        // guide to the rest. With the last loads' ms a population over all their later units (`lateRate`), the units still to
+        // run take what is left of that total after those that have ended, at least half the first round's rate)
+        const done = p.sizedLate?.[s] ?? 0, seen = p.sizeMsLate?.[s] || 0;
+        const late = !seen ? rate * (lateRate ?? 1) : lateRate && lateAll > 0 ? Math.max(0.5 * rate, (lateRate * rate * (done + lateAll) - seen * done) / lateAll) : seen;
+        blindMs += (b - bLate) * rate + bLate * late;
         any = true;
       }
     }

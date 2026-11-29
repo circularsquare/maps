@@ -7,7 +7,7 @@ import { choosing, noteLoad, gameLoadArmed, gameWait, loadProgress, solveLeft, s
 import { barPlace, type BarPlace, CACHE_SHOW_MS, GAME_MS, GUESS_SHARES, lastWait, loadPace, nextLeft, rememberPace, rememberWait, sameSize, type Pace, sharesOf, solveStage, STAGE_TEXT, stagedFraction, stageInHand, STEP_CAP, timeShare, type StageMs, zoneShare } from "../game/loadBar";
 import { clock } from "../game/clock";
 import { PERIODS } from "../game/periods";
-import { ROUNDS, READY_ROUND, HOLD_ROUND, OPEN_MS_PER_MB, PACE_SOLVE_MS, setupOf, unitsBound, OPEN_CITY_MS, OPEN_MARKET_MS, SOLVE_MS, SOLVE_FIT_WORKERS, solveModelMs, GUESS_BYTES, marketItem, isMarket, marketZone, solveWaves, FINAL_FACTOR, rememberSolve, solveEstimate, stopCount, lastLoad } from "./demandLoadModel";
+import { ROUNDS, READY_ROUND, HOLD_ROUND, OPEN_MS_PER_MB, PACE_SOLVE_MS, setupOf, unitsBound, lateRateOf, OPEN_CITY_MS, OPEN_MARKET_MS, SOLVE_MS, SOLVE_FIT_WORKERS, solveModelMs, GUESS_BYTES, marketItem, isMarket, marketZone, solveWaves, FINAL_FACTOR, rememberSolve, solveEstimate, stopCount, lastLoad } from "./demandLoadModel";
 import type { Download, LoadLog, Service, Solve } from "./demandClient";
 
 /** the load the percentage describes: its items, the solve that completes it, its best percentage;
@@ -308,6 +308,7 @@ export class DemandProgress {
           game: net - job.since > 200 ? (net - job.since) / GAME_MS : pace.game,
           solve: job.modelSolve && end - data > PACE_SOLVE_MS ? (end - data) / job.modelSolve : pace.solve,
           later: r?.measured && r.first > 0 && end - data > PACE_SOLVE_MS ? r.rest / r.first : pace.later,
+          lateRate: (end - data > PACE_SOLVE_MS ? lateRateOf(s, this.h.computeN) : null) ?? pace.lateRate,
         });
       }
       // remembered for the next load's estimate (T-243): a startup's solve, so it describes the

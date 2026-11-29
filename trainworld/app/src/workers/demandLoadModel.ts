@@ -4,7 +4,7 @@
 
 import { activeCity, type CityId } from "../game/cities";
 import { editLeftOf, editPrior } from "../game/editLeft";
-import { LATER_GUESS } from "../game/loadBar";
+import { LATER_GUESS, loadPace } from "../game/loadBar";
 import { MARKET } from "./demandCache";
 import type { LoadLog, Service, Solve } from "./demandClient";
 
@@ -55,7 +55,14 @@ export function unitsBound(s: Solve, n: number, now: number, part: "all" | "view
   const w = s.work;
   if (!w || n < 1) return null;
   for (let k = 0; k < n; k++) if (!w[k]) return null;
-  return editLeftOf(w.slice(0, n), now, editPrior, part);
+  return editLeftOf(w.slice(0, n), now, { ...editPrior, lateRate: loadPace().lateRate || undefined }, part);
+}
+/** T-4211: this solve's later rounds' units' ms a population over the first round's, as the workers timed them (the mean of
+ * the workers that ran both), or null before a unit of a later round has ended */
+export function lateRateOf(s: Solve, n: number): number | null {
+  const r: number[] = [];
+  for (let k = 0; k < n; k++) { const w = s.work?.[k]; const late = w?.sizeMsLate?.[1] ?? 0; if (w && w.sizeMs[1] > 0 && late > 0) r.push(late / w.sizeMs[1]); }
+  return r.length ? r.reduce((a, b) => a + b, 0) / r.length : null;
 }
 /** T-1195: and each city pack 450 ms besides its size (China's 169 packs took three times what their
  * MB alone gave, New York's 5 and the world save's 21 matched it) */
