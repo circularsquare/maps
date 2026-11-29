@@ -91,7 +91,8 @@ bars); the network takes the line colours ([ui-map.md](ui-map.md)).
   Build tab's tools and blueprint whole; only a blueprint's cost breakdown, the lists and Money and
   Settings scroll [T-1128].
 - The player can drag the dock wider or narrower and move the divider between tab area and
-  inspector; both are remembered per browser. Each tab keeps its own scroll position for the
+  inspector; both are remembered per browser. Settings' "Show left panels side by side" [T-4712] puts the
+  inspector beside the tab area instead of under it, as on a phone, in a wider dock. Each tab keeps its own scroll position for the
   session, opening at its top the first time [T-215].
 - The **tool notes** at the map's bottom left, 10 px in (`ui/ToolNotes.tsx`): first the click mode's
   descriptor ([ui-building.md](ui-building.md#click-modes-the-aura-and-the-descriptor)), then the stop
@@ -698,6 +699,11 @@ Ferry on the pill, as the bullets were before (the pill is not pickable, so no b
 **Panel and text size** [T-247]: 80% to 120% in 5% steps, 90% by default (T-703), no reset button. It
 zooms the dock, top bar, map buttons, search, loading card, tool notes and dialogs, and sizes the
 text of the map's DOM tags and the hover tag; the map itself is never scaled.
+
+**Show left panels side by side** [T-4712]: a check under the size slider, off by default, per browser
+(`display.sideBySide`). On, the dock puts the inspector beside the tab area as a phone's does (50% each until
+the divider is dragged, 30% to 70%) and is wider (540 to 720 px by the window, 480 to 960 px dragged, its own
+remembered width), so a list or Settings and the selected line or station are in view together.
 
 **Font** [T-698, T-703, T-1524]: Nunito, the only font and not a setting; a font choice stored
 by an older version is dropped on load. Nunito is self-hosted (`public/fonts/`,

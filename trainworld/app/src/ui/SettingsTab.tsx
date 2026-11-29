@@ -215,6 +215,11 @@ export function SettingsTab() {
         <Segmented options={THEMES.map((th) => [th, t(THEME_NAME[th])] as [Theme, string])} value={theme.value} onChange={(v) => (theme.value = v)} />
       </div>
       <UiScale />
+      <div class="checks">
+        <Check checked={d.sideBySide} onChange={(v) => setDisplay("sideBySide", v)}>
+          {t("settingsTab.sideBySide")}
+        </Check>
+      </div>
       <div class="h">{t("settingsTab.units")}</div>
       <div class="checks">
         <Check checked={d.usUnits} onChange={(v) => setDisplay("usUnits", v)}>

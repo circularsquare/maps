@@ -7,7 +7,7 @@
 
 import type { JSX } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { dockLayout, tab, uiScale, type Tab } from "../game/ui";
+import { display, dockLayout, tab, uiScale, type Tab } from "../game/ui";
 import { t, type MessageKey } from "../i18n";
 import { live } from "../map/live";
 import { Inspector } from "./inspector/Inspector";
@@ -47,11 +47,13 @@ const PANES: Record<Tab, () => JSX.Element | null> = {
 
 /** Dock width limits, px: the tab row must fit; the map keeps most of the window. */
 const DOCK_MIN = 280, DOCK_MAX = 560;
+/** with the panels side by side (T-4712) the dock holds two columns */
+const SPLIT_MIN = 480, SPLIT_MAX = 960;
 /** The tab area and the inspector each keep at least this much, px. */
 const PANE_MIN = 110, INSPECTOR_MIN = 160, TABS_H = 36;
 
 // The dock is zoomed by the UI scale (T-247): its sizes are in its own px, the window's in screen px.
-const dockWidth = (w: number) => Math.round(Math.max(DOCK_MIN, Math.min(DOCK_MAX, w, innerWidth * 0.45 / uiScale.peek())));
+const dockWidth = (w: number, wide: boolean) => Math.round(Math.max(wide ? SPLIT_MIN : DOCK_MIN, Math.min(wide ? SPLIT_MAX : DOCK_MAX, w, innerWidth * (wide ? 0.6 : 0.45) / uiScale.peek())));
 const paneHeight = (h: number) => Math.round(Math.max(PANE_MIN, Math.min(h, innerHeight / uiScale.peek() - TABS_H - INSPECTOR_MIN)));
 /** the tab area's share of a phone's width beside the inspector (T-1259) */
 const paneShare = (f: number) => Math.max(0.3, Math.min(0.7, f));
@@ -85,6 +87,8 @@ export function Dock() {
   const cur = tab.value;
   const Pane = PANES[cur];
   const lay = dockLayout.value;
+  // T-4712: a phone always has the inspector beside the tab area; on a wide screen the Settings choice does
+  const wide = display.value.sideBySide;
   const ref = useRef<HTMLElement>(null);
   const [phone, setPhone] = useState(PHONE.matches);
   useEffect(() => {
@@ -97,7 +101,7 @@ export function Dock() {
   const scale = uiScale.value;
   useEffect(() => {
     live.map?.resize();
-  }, [lay.dockW, lay.phoneH, scale]);
+  }, [lay.dockW, lay.splitW, wide, lay.phoneH, scale]);
   // T-215: each tab keeps its own scroll position (this session), so a tab opens where it was
   // left, at its top the first time, never at another tab's scroll. The Build tab scrolls its
   // options list, the others the whole tab area.
@@ -114,16 +118,17 @@ export function Dock() {
     restoring.current = false;
   }, [cur]);
   const style: Record<string, string> = {};
-  if (lay.dockW !== null) style["--dock-w"] = dockWidth(lay.dockW) + "px";
+  const width = wide ? lay.splitW : lay.dockW;
+  if (width != null) style["--dock-w"] = dockWidth(width, wide) + "px";
   if (lay.paneH !== null) style["--pane-h"] = paneHeight(lay.paneH) + "px";
   const dragWidth = (e: PointerEvent) => {
     const left = ref.current!.getBoundingClientRect().left;
-    startDrag(e, (x) => (dockLayout.value = { ...dockLayout.value, dockW: dockWidth((x - left) / uiScale.peek()) }));
+    startDrag(e, (x) => (dockLayout.value = { ...dockLayout.value, [wide ? "splitW" : "dockW"]: dockWidth((x - left) / uiScale.peek(), wide) }));
   };
   if (lay.paneW) style["--pane-w"] = Math.round(paneShare(lay.paneW) * 1000) / 10 + "%";
   const dragDivider = (e: PointerEvent) => {
     const r = ref.current!.getBoundingClientRect();
-    if (phone) startDrag(e, (x) => (dockLayout.value = { ...dockLayout.value, paneW: paneShare((x - r.left) / r.width) }));
+    if (phone || wide) startDrag(e, (x) => (dockLayout.value = { ...dockLayout.value, paneW: paneShare((x - r.left) / r.width) }));
     else {
       const top = ref.current!.querySelector(".pane")!.getBoundingClientRect().top;
       startDrag(e, (_, y) => (dockLayout.value = { ...dockLayout.value, paneH: paneHeight((y - top) / uiScale.peek()) }));
@@ -135,7 +140,7 @@ export function Dock() {
     startDrag(e, (_, y) => (dockLayout.value = { ...dockLayout.value, phoneH: phoneShare((innerHeight - y - off) / innerHeight) }));
   };
   return (
-    <aside id="dock" ref={ref} style={style}>
+    <aside id="dock" class={phone || wide ? "dock-cols" : undefined} ref={ref} style={style}>
       <div class="dock-grab" onPointerDown={dragHeight} />
       <nav class="tabs">
         {TABS.map(([id, key, Glyph]) => (

@@ -2149,6 +2149,7 @@
   "settingsTab.bindAll": "Button in that dialog and in the one after unticking it (settingsTab.unbindAllQuestion): the setting changes and every existing station is renamed by it (after its complex, or with a name of its own, the one it shows now).",
   "settingsTab.unbindAllQuestion": "Question in a confirmation dialog (buttons Cancel, 'Apply to new stations only', 'Rename all stations') after the player unticks 'Name new stations after their complex': should only stations placed from now on get a name of their own, apart from their complex's, or every station already placed too?",
   "settingsTab.bindNewOnly": "Button in either of those dialogs: the setting changes for stations placed from now on; existing stations stay as they are.",
+  "settingsTab.sideBySide": "Settings, under the interface size slider: checkbox; the left panel under the tabs (Build, Lines, Settings...) and the panel under it that shows the selection are placed side by side, and the dock gets wider.",
   "settingsTab.zoomButtons": "Settings, Map: checkbox; shows the plus and minus buttons at the map's right edge.",
   "settingsTab.legacyTime": "Settings, Map: checkbox; swaps the top bar's slower, speed and faster buttons for the older pause, normal speed, fast and custom speed buttons.",
   "settingsTab.transitModes": "Settings, Demand bubbles, under Colors: checkbox; the mode split bars (top bar, Cities tab, city view, hovers) show the transit part as ferry, tram, train, high speed and bus. The bubbles keep three colours.",

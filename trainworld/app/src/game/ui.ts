@@ -131,6 +131,8 @@ export interface DisplaySettings {
   scheduleOffsets: boolean;
   /** the line panel's stops diagram marks its flat junctions and crossings (T-629) */
   stopMarks: boolean;
+  /** T-4712: the dock's tab area and inspector side by side (the phone layout) instead of one over the other; off by default (ui/Dock.tsx) */
+  sideBySide: boolean;
   /** T-2838, T-3630: trips between cities are calculated (the market opens); per browser, since it is about the
    * device: on by default on a computer, off on a phone or tablet. Read at each solve, so it applies from the next
    * one; the start menu's ticked box is what a game opened there gets. */
@@ -196,6 +198,7 @@ const DEFAULT_DISPLAY: DisplaySettings = {
   chartOtherLines: true,
   scheduleOffsets: false,
   stopMarks: true,
+  sideBySide: false,
   intercityTrips: !mobileDevice(),
   coarseDemand: mobileDevice(),
   modeShapes: { ...MODE_SHAPES },
@@ -211,6 +214,8 @@ export interface DockLayout {
   paneW?: number | null;
   /** on a phone held upright, the dock's share of the window's height (T-1884) */
   phoneH?: number | null;
+  /** with the panels side by side, the dock's own width, px (T-4712) */
+  splitW?: number | null;
 }
 
 /** The stored settings' version: 2 since complex view became the default (T-192), 3 since Nunito and
@@ -306,7 +311,7 @@ export const coarseDemand = () => display.peek().coarseDemand;
 // bubble colours are module state in palette.ts (the bubble worker has its own); views that colour
 // bubbles read the setting and call this again before building, so the order of effects is moot
 effect(() => setBubbleColours(display.value.bubbleColours, display.value.rampFrom, display.value.rampTo));
-export const dockLayout = signal<DockLayout>({ dockW: saved.dock?.dockW ?? null, paneH: saved.dock?.paneH ?? null, paneW: saved.dock?.paneW ?? null, phoneH: saved.dock?.phoneH ?? null });
+export const dockLayout = signal<DockLayout>({ dockW: saved.dock?.dockW ?? null, paneH: saved.dock?.paneH ?? null, paneW: saved.dock?.paneW ?? null, phoneH: saved.dock?.phoneH ?? null, splitW: saved.dock?.splitW ?? null });
 const savedTheme = OLD_THEME[saved.theme as string] ?? saved.theme;
 export const theme = signal<Theme>(THEMES.includes(savedTheme as Theme) ? (savedTheme as Theme) : "pink");
 export const shade = signal<Shade>(saved.shade === "dark" ? "dark" : "light");

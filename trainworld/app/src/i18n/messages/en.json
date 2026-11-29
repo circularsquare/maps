@@ -2145,6 +2145,7 @@
   "settingsTab.rotate": "Rotate map with right drag",
   "settingsTab.units": "Units",
   "settingsTab.zoomButtons": "Show zoom buttons",
+  "settingsTab.sideBySide": "Show left panels side by side",
   "settingsTab.legacyTime": "Use legacy time speed controls",
   "settingsTab.transitModes": "Show transit by mode",
   "settingsTab.busOneWay": "Buses obey one-way streets",
