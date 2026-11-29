@@ -33,3 +33,36 @@ fn a_one_way_loops_return_run_reads_nothing() {
     assert!(!a.run_polyline(l, 0, 50.0).is_empty());
     assert!(a.run_polyline(l, 1, 50.0).is_empty(), "one way: no return run");
 }
+
+/// An edit tried and rolled back with no services worked out between (a preview, a refused edit) leaves every track and
+/// part id meaning what it did, so the running lines' runs name the same track: Add a track's preview on a double cut
+/// by a station inside it moved the piece to a bigger block of track ids and left it there, the runs naming the old
+/// ids (dead), and the cut parts' ids came back swapped between the tracks.
+#[test]
+fn a_previewed_add_track_leaves_the_runs_track_ids_alone() {
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e9);
+    let ends = |p: f64, q: f64| vec![0.0, 0.0, p, 0.0, 0.0, 0.0, 0.0, q, 0.0, 0.0];
+    assert_eq!(a.add_route(&ends(0.0, 4000.0), &[], 2, false), 0, "{}", a.issues());
+    let net = &a.w.net;
+    let piece = (0..net.edge_count() as u32).find(|&e| net.edge_ok(e)).unwrap();
+    let st = [net.edge_a[piece as usize], net.edge_b[piece as usize]];
+    for &n in &st {
+        let (x, y) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
+        assert_eq!(a.add_station(1, n, x, y, 200, "S".into()), 0, "{}", a.issues());
+    }
+    assert_eq!(a.add_station(3, piece, 2000.0, 30.0, 200, "M".into()), 0, "{}", a.issues());
+    let m = (0..a.w.net.node_count() as u32).find(|&k| a.w.net.node_ok(k) && a.w.net.anchor_of(k).is_some()).unwrap();
+    let l = a.w.net.alloc_line();
+    assert_eq!(a.set_line_with_trains(l, &[st[0], m, st[1]], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    let runs = |a: &TrackApi| {
+        let ls = &a.w.svc.lines[l as usize];
+        ls.runs.iter().take(ls.live_runs()).map(|r| (r.segs.clone(), r.piece_path(&a.w.net))).collect::<Vec<_>>()
+    };
+    let before = runs(&a);
+    assert!(a.w.svc.lines[l as usize].ok && before[0].0.len() >= 2, "the line runs over the piece in parts");
+    let price = a.preview_add_track(&[piece], 0);
+    assert!(price[0] > 0.0, "{price:?} {}", a.issues());
+    assert_eq!(a.stale_runs(), vec![], "the preview took away track the line's runs name");
+    assert_eq!(runs(&a), before, "the line's runs name other track after the preview");
+}

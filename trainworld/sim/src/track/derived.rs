@@ -76,7 +76,10 @@ pub struct DerivedEdges {
     chains: Vec<Vec<u32>>,
     /// Extra parts by id - `EXTRA_BASE`; a dead one has `piece` `u32::MAX`.
     extra: Vec<Part>,
-    free: Vec<u32>,
+    /// T-4116: per track of a piece ever cut, (piece, key, its extra ids in chainage order), sorted: a track's parts take
+    /// the same ids each time it is cut alike (an edit and its inverse with no services worked out between, which can
+    /// give its tracks other ids and back), so the running lines' runs still name the same parts.
+    owned: Vec<(u32, u8, Vec<u32>)>,
     /// Where pieces are cut: (piece, chainage, the cut's node), sorted.
     cuts: Vec<(u32, f64, u32)>,
 }
@@ -96,50 +99,39 @@ impl Network {
         if self.dedges.cuts.is_empty() && self.dedges.extra.is_empty() {
             return;
         }
-        // each track's extra ids as they were, so a piece derived again (an edit, its undo) keeps them in order
-        let mut old: Vec<(TrackId, Vec<u32>)> = vec![];
-        for (t, p) in self.dedges.first.iter().enumerate().filter_map(|(t, p)| p.filter(|x| x.piece == e).map(|x| (t, x))) {
-            let ids = std::iter::successors(Some(p.next), |&d| self.part(d).map(|x| x.next)).take_while(|&d| d != u32::MAX).collect();
-            old.push((TrackId(t as u32), ids));
-        }
         let dd = &mut self.dedges;
         for (p, c) in dd.first.iter_mut().zip(dd.chains.iter_mut()).filter(|(p, _)| p.is_some_and(|x| x.piece == e)) {
             *p = None;
             c.clear();
         }
-        let mut freed = vec![];
-        for (k, p) in dd.extra.iter_mut().enumerate().filter(|(_, p)| p.piece == e) {
+        for p in dd.extra.iter_mut().filter(|p| p.piece == e) {
             p.piece = u32::MAX;
-            freed.push(EXTRA_BASE + k as u32);
         }
         let cuts: Vec<(f64, u32)> = dd.cuts.iter().filter(|c| c.0 == e).map(|c| (c.1, c.2)).collect();
-        let tracks: Vec<TrackId> = if cuts.is_empty() || !self.edge_ok(e) { vec![] } else { self.piece_tracks(e).collect() };
+        let tracks: Vec<(TrackId, u8)> = if cuts.is_empty() || !self.edge_ok(e) { vec![] } else { self.piece_tracks(e).map(|t| (t, self.track(t).key)).collect() };
         // every track of the piece is cut alike, so each part's time is the same on each
         let len = self.edge_len[e as usize];
         let times: Vec<f64> = (0..=cuts.len()).map(|k| self.piece_time(e, if k == 0 { 0.0 } else { cuts[k - 1].0 }, cuts.get(k).map_or(len, |c| c.0))).collect();
         let dd = &mut self.dedges;
-        for &t in &tracks {
+        for &(t, key) in &tracks {
             if dd.first.len() <= t.0 as usize {
                 dd.first.resize(t.0 as usize + 1, None);
                 dd.chains.resize(t.0 as usize + 1, vec![]);
             }
-            // parts in chainage order: the track's own id first, then its old extra ids, then free ones
-            let mut reuse = old.iter().find(|o| o.0 == t).map_or(vec![], |o| o.1.clone());
-            reuse.reverse();
-            let mut ids = vec![t.0];
-            for _ in &cuts {
-                let id = match reuse.pop() {
-                    Some(id) => {
-                        freed.retain(|&f| f != id);
-                        id
-                    }
-                    None => dd.free.pop().unwrap_or_else(|| {
-                        dd.extra.push(Part { track: t, piece: u32::MAX, s0: 0.0, s1: 0.0, a: 0, b: 0, next: u32::MAX, index: 0, time: 0.0 });
-                        EXTRA_BASE + dd.extra.len() as u32 - 1
-                    }),
-                };
-                ids.push(id);
+            // parts in chainage order: the track's own id first, then the extra ids its piece and key own, then new ones
+            let o = match dd.owned.binary_search_by(|x| (x.0, x.1).cmp(&(e, key))) {
+                Ok(o) => o,
+                Err(o) => {
+                    dd.owned.insert(o, (e, key, vec![]));
+                    o
+                }
+            };
+            while dd.owned[o].2.len() < cuts.len() {
+                dd.extra.push(Part { track: t, piece: u32::MAX, s0: 0.0, s1: 0.0, a: 0, b: 0, next: u32::MAX, index: 0, time: 0.0 });
+                let id = EXTRA_BASE + dd.extra.len() as u32 - 1;
+                dd.owned[o].2.push(id);
             }
+            let ids: Vec<u32> = std::iter::once(t.0).chain(dd.owned[o].2[..cuts.len()].iter().copied()).collect();
             for (k, &id) in ids.iter().enumerate() {
                 let part = Part {
                     track: t,
@@ -160,7 +152,6 @@ impl Network {
             }
             dd.chains[t.0 as usize] = ids;
         }
-        dd.free.extend(freed);
     }
 
     /// T-4035: stations `ss`' cuts made again from their records (an anchor cuts every track of its piece at its

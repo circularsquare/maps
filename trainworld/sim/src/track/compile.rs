@@ -94,6 +94,10 @@ pub struct NodeTracks {
 pub struct Compiled {
     /// Per piece id: its block's first id and size, and how many tracks it has now (0 while dead).
     block: Vec<(u32, u8, u8)>,
+    /// T-4116: every block a piece has had, for the pieces that outgrew their first (piece, first id, size), sorted. A
+    /// piece takes the first of its blocks that holds its tracks, so an edit and its inverse with no services worked out
+    /// between (a preview, a refused edit) give its tracks their ids back and the running lines' runs still name them.
+    homes: Vec<(u32, u32, u8)>,
     tracks: Vec<Track>,
     nodes: Vec<NodeTracks>,
 }
@@ -336,14 +340,29 @@ impl Network {
         }
         let n = if self.edge_ok(e) { self.edge_tracks[i] as usize } else { 0 };
         let (mut first, mut size, _) = self.dg.block[i];
-        if n > size as usize {
+        let homes = &mut self.dg.homes;
+        let at = homes.partition_point(|h| h.0 < e);
+        let home = homes[at..].iter().take_while(|h| h.0 == e).find(|h| h.2 as usize >= n).map(|h| (h.1, h.2));
+        let to = match home {
+            _ if n == 0 || n <= size as usize && home.map_or(true, |h| h.0 == first) => None,
+            Some(h) => Some(h),
+            None => {
+                if size > 0 && !homes[at..].iter().any(|h| h.0 == e) {
+                    homes.insert(at, (e, first, size));
+                }
+                // at least two, so single track doubled keeps its block
+                let b = (self.dg.tracks.len() as u32, n.max(2) as u8);
+                let end = homes[at..].partition_point(|h| h.0 == e) + at;
+                homes.insert(end, (e, b.0, b.1));
+                self.dg.tracks.resize(self.dg.tracks.len() + b.1 as usize, NO_TRACK);
+                Some(b)
+            }
+        };
+        if let Some((f, s)) = to {
             for t in first..first + size as u32 {
                 self.dg.tracks[t as usize] = NO_TRACK;
             }
-            // at least two, so single track doubled keeps its block
-            first = self.dg.tracks.len() as u32;
-            size = n.max(2) as u8;
-            self.dg.tracks.resize(self.dg.tracks.len() + size as usize, NO_TRACK);
+            (first, size) = (f, s);
         }
         let ways = if n == 0 { vec![] } else { self.slot_ways(e) };
         let tracks = layout(&ways);
