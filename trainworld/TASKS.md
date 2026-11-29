@@ -24,12 +24,12 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4715 [P3] {L:trams} Tram stop past a junction offers only the reverse direction
   - Context: A player (tw-feedback 1795803828-b4fc4eab, 11-27, with a picture): staggered one-platform-per-track tram stops work before a junction, but a stop after it says only the opposite direction can be chosen for a line. Reach: tram players copying real far-side stops, a few.
   - Goal: A stop placed after a junction can be picked for the direction it serves.
-- T-4716 [P3] {L:buses} Bus route on a highway snaps to the ordinary road
+- T-4716 [P3] {L:buses} Bus route on a highway snaps to the ordinary road (taking, 2026-11-29, agent bus4716)
   - Context: A Japanese player (tw-feedback 1795872534-b39483a1, 11-28): drawing a bus route on a highway snaps it to the ordinary road instead, "very difficult to draw". You: will look into the bus issue. Reach: highway bus routes in Japan, a few players.
   - Goal: A bus route drawn along a highway follows the highway.
-- T-4721 [P3] {L:region-redraws} Small zones beside a city count as intercity trips (taking, 2026-11-29, agent encl4721)
-  - Context: A player (tw-feedback 1795738267-179cdff3, 11-26, with a picture): near Chilliwack, First Nations reserves are a different city than their surroundings, so short trips count as intercity and boost transit. You: "that is weird". Related to T-1375 (Fraser Valley one zone). Reach: places with enclaves or split urban areas.
-  - Goal: Trips between neighbouring zones of one built-up area get no intercity boost.
+- T-4721 [P3] {L:region-redraws} Trips across a zone line overprice the car
+  - Context: You, 11-29: yes, option A: trips across a zone line take the local car rule, each end's density worked out at runtime from the market's people and jobs. Seen by a player at the Abbotsford BC exclave (Tzeachten): people inside all took the train, those outside mostly not.
+  - Goal: Cross-line car time matches the local car rule; trip explorer uses the same function; NYC figure diff shown to you.
 - T-4722 [P3] {L:region-redraws} Karbala, Zhenjiang and Wuxi zones look wrong
   - Context: Players on Discord (Karbala, 11-28, with pictures) and in tw-feedback 1795901157-50e507eb (11-28): Karbala's borders look bugged (it lies southwest of Baghdad, west of Hillah); Zhenjiang is counted in Danyang's region and Wuxi in Suzhou's. Reach: a few cities each; one-city fixes stay low.
   - Goal: Each zone checked on the map, then fixed or answered.
@@ -45,9 +45,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4728 [P3] {L:timetables} Interlined lines compare weekend to weekday timetables
   - Context: A player on Discord (11-26): "When trains interline, it looks like the weekend timetables of the line being edited is being compared to the weekday timetables of other lines." Weekend work since (T-4549, T-4557) may have fixed it. Reach: players who interline, a few.
   - Goal: Weekend timetables compare only with weekend ones, shown on a small case.
-- T-4743 [P2] {L:region-redraws} Replans never leave zoned land unzoned (taking, 2026-11-29, agent keep4743)
-  - Context: You, 11-29, on the Australia pictures: a replan may never take land that is part of a zone and leave it in no zone, since players will have built there and lose its demand.
-  - Goal: world_plan.py refuses or reassigns any change that turns zoned land into dead space; existing replans rechecked.
 - T-4745 [P2] {L:track-rework} {after:T-4521} Plain double track loads as fast as master
   - Context: You, 11-29: the merged build loads NYC 12-23% slower; NYC is all double track, so the rework should recognise plain double track and skip the complex treatment, to load close to master (noise expected).
 - T-4747 [P2] {L:track-rework} {after:T-4521} Land the line records fix after the merge
@@ -65,14 +62,14 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Found by T-4750: at a joint between pieces with the same number of tracks, the sim lets a train leave by any track running its way, so where one track of a double is reversed or made two-way, trains change track with no crossover.
   - Goal: Each track carries on only onto its own at such a joint (double meeting 4 tracks checked too); fixed on tw/track before the merge.
   - Other: notes/T-4750.md
-- T-4758 [P1] {L:track-rework} Stations with two tracks running the same way
+- T-4758 [P1] {L:track-rework} {after:T-4521} Stations with two tracks running the same way
   - Context: You, 11-29: we only ship once a station can have two tracks running the same way; until then "run trains one way" is refused where a line would move platform (T-4751), never shown to players. Needed before the 0.5 publish.
 - T-4759 [P3] {L:ridership-checks} A far open place's bubble shows about half its trips
   - Context: Found by T-4720: Market::zone_row, which a selection's far-end bubbles read, skips zone pairs under 0.01 trips a day, so a far open place shows about half its trips; the rest goes to "trips with places that have no zone". Fixing it needs a look at memory.
   - Other: notes/T-4720.md
-- T-4760 [P2] {L:workflow} Worktree and landing fixes from the workflow review
+- T-4760 [P2] {L:workflow} {after:T-4521} Worktree and landing fixes from the workflow review
   - Context: You, 11-29: yes to Gemini's points 3-7: one WASM rebuild per landing round, stale tree WASM refreshed on rebase, snap8800 finds a run's freeze, country runs stop writing tracked json in the main tree, a tool path to commit a resolved merge. Folded in from Fable: overlap warning at new/finish, a merge window holding landing.lock, docs for no long-lived branches.
-  - Other: Fable's review (research/workflow-review-fable-2026-11-29.md) folds in when it lands.
+  - Other: research/workflow-review-fable-2026-11-29.md and Gemini's take on it, research/workflow-review-gemini-on-fable-2026-11-29.md (drops the branch-only items, adds lock races, checks before the rebase, the early changelog move).
 - T-4562 [P3] {L:region-redraws} Ankara takes in Sincan
   - Context: Spec, dry runs and a one-script job (notes/T-4562/kit/ankara.ps1) are ready, and PR 45's code is in. Waits for the packs lock: batch3764's country builds hold it. Needs a night run, about 4 h with PR 45.
   - Goal: Sincan retired into Ankara and shipped after the Turkey join, PR 46 credited; PR 45's rows rebuilt in the same run.
@@ -467,7 +464,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-4674 [P2] {L:track-rework} {after:T-3968} Double track to the middle two of 4 tracks
   - Context: Still happens on tw/track. 4 tracks drawn are two doubles ending at separate nodes, so a double can only meet one pair. The middle two also run in left-hand order, so joining them straight needs a flat crossing or a by-direction layout (stage 6b).
   - Goal: With 4 tracks drawn as one piece (stage 6a), a double drawn to its end joins the two tracks the pointer picks, and a line runs across.
-- T-4686 [P3] {L:region-redraws} {after:T-4743} Australia and Philippines regroupings, shapes fixed
+- T-4686 [P3] {L:region-redraws} Australia and Philippines regroupings, shapes fixed
   - Context: Pictures with Anita. NZ jobs ready; PH ground-only edit (Camiguin into Gingoog, Samar Sea islands into Naval) held for her yes; AU needs no ground-only change.
   - Goal: AU and PH full regroupings with those shapes fixed and no zoned land dropped, shown to you again; NZ rebuilt through the queue.
   - Other: notes/T-2094.md
