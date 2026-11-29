@@ -2143,7 +2143,8 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
     a half whose every join wraps staying as it is, RING_ROUNDS times at most. Last, the zones each
     holding FUA_CUT_SHARE of a big GHS-FUA's main urban centre (`core`, big_fuas) are made one whatever
     the cap, though while over it its biggest piece outside the FUA's units (`whole`) holding
-    ZONE_ALONE_MIN and under FUA_CUT_SHARE of the centre stands as a zone of its own; `fua_zones` gets
+    ZONE_ALONE_MIN and under FUA_CUT_SHARE of the centre is shed, and the shed pieces under the floor
+    regroup by the merge rule, never into a reunited city (`barred`, T-1994); `fua_zones` gets
     {lead: FUA} of each (T-1984). `fixed`: the metro rows and built packs, [{id, name, geom (Mollweide),
     xy (people centre)}]. `flows`: {key: {key: n}}, travel both ways between units (or a fixed area's
     own key); `fixed_units`: {fixed id: [units or keys]}, the fixed areas' shares of `flows`. Returns
@@ -2218,7 +2219,7 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
         if join_km and ground_km(centre(z), centre(o)) > join_km:
             return False, f"centres {ground_km(centre(z), centre(o)):.0f} km apart"
         to = travel(z)
-        top = max(to.values(), default=0.0)
+        top = max((v for a, v in to.items() if a[0] != "z" or a[1] not in barred), default=0.0)  # T-1994
         r = to.get(("z", o), 0.0) / top if top else 0.0
         if r >= PARTNER_SHARE:
             return True, f"partner {r:.2f}"
@@ -2276,6 +2277,8 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
                     return True
         return any(wrapped(f["geom"], f["land"], hull, near, b) for f in fx)
 
+    barred = set()  # zones nothing joins: a reunited city, while its shed pieces regroup (T-1994)
+
     def merge(only=None):
         done = set()
         while True:
@@ -2284,8 +2287,8 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
                 break
             n, z = small[0]
             g = geo(z)
-            nb = nbrs(z)
-            same = [o for o in zones if o != z and region[o] == region[z]]
+            nb = {o: ln for o, ln in nbrs(z).items() if o not in barred}
+            same = [o for o in zones if o != z and region[o] == region[z] and o not in barred]
             border = {o: ln for o, ln in nb.items() if region[o] == region[z]}
             # T-788: Rijeka and Istria (0.46M) took all of Slavonia across the region line, a zone 460 km
             # long; one near the floor stays as it is rather than join another region's
@@ -2336,7 +2339,8 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
                 # T-897 (Anita, 2026-10-22): no exclaves; across water only as far as a bridge or a narrow
                 # strait reaches, to the nearest zone, its own region's first; another region's only under
                 # 80% of the floor, as by land (T-1015: South Jersey took Delaware's zone across the bay)
-                pools = [same] + ([[o for o in zones if o != z and region[o] != region[z]]] if n < 0.8 * floor else [])
+                pools = [same] + ([[o for o in zones if o != z and region[o] != region[z] and o not in barred]]
+                                  if n < 0.8 * floor else [])
                 for pool in pools:
                     near = [(d, pool[k]) for k, d in ground_near(g, [geo(o) for o in pool], WATER_GAP_KM * 1000).items()]
                     if near:
@@ -2469,6 +2473,7 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
         merge(only=touched)
     for _, a, (t, b) in rings():
         lines.append(f"  ring left: {by[a].name} wraps {name(t, b)}")
+    shed_all = set()
     for f, cu in sorted((core or {}).items()):
         held = {z: sum(cu.get(i, 0.0) for i in ids) for z, ids in zones.items()}
         tot = sum(held.values())
@@ -2503,9 +2508,13 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
             for i in grp:
                 owner[i] = grp[0]
         fua_zones[keep[0]] = f
+        barred.add(keep[0])
+        shed_all |= {p[0] for p in shed}
         lines.append(f"  {f[1]}'s functional urban area: the {len(mostly)} zones its centre was split between made one, {sum(by[i].free for i in keep):,.0f} "
-                     f"people" + "".join(f"; {by[p[0]].name} ({sum(by[i].free for i in p):,.0f}) outside it stays a zone"
+                     f"people" + "".join(f"; {by[p[0]].name} ({sum(by[i].free for i in p):,.0f}) outside it shed"
                                          for p in shed))
+    # a shed piece under the floor regroups by the merge rule, never back into a reunited city
+    merge(only=shed_all)
     return zones, lines
 
 

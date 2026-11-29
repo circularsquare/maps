@@ -142,8 +142,10 @@ Three rules after the merge, in every country (T-1984):
   centre split it (the FUA over **1M**, its units, half their people in it, holding 1M of the free
   people), those zones are one, over the cap if need be, named after the centre with its origin at the
   densest square km of the FUA's units; while the zone is over the cap, its biggest piece outside the
-  FUA's units holding 50,000 stays a zone of its own (`FUA_WHOLE`: Adelaide 1.47M, with Port Pirie's
-  countryside its own zone, 0.10M). The
+  FUA's units holding 50,000 is shed (`FUA_WHOLE`: Adelaide 1.47M, without Port Pirie's countryside,
+  0.10M). A shed piece under the floor then regroups by the merge rule, never into a reunited city, and its
+  travel with that city does not count against a partner (T-1994: Nanyang's Zhenping County joins Neixiang;
+  Longgang's Fuding stays alone, 0.47M, since every join wraps Longgang). The
   Red River and Mekong deltas' big FUAs are countryside round smaller centres and stay in several zones.
 - **No far towns**: a unit, not its zone's most populous, with 1,000 people in pieces over **100 km**
   from the rest of the zone is dead space (`SCATTER_KM`: geoBoundaries' "Unincorporated NT" put Yulara,
