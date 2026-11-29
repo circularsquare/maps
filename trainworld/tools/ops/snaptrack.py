@@ -24,12 +24,20 @@ TREE = MAPS / ".tw-trees" / "tracksnap"
 APP = TREE / "trainworld" / "app"
 NAME = "trainworld-track"
 NO_WINDOW = 0x08000000
+LOG = None  # --log's file: every child writes to it too (os.dup2 moves only the C runtime's fd 1, not the handle a child inherits)
+
+
+def child_io():
+    if LOG is None:
+        return {}
+    LOG.flush()
+    return {"stdin": subprocess.DEVNULL, "stdout": LOG, "stderr": subprocess.STDOUT}
 
 
 def run(cmd, cwd, env=None, check=True):
     cmd = [str(c) for c in cmd]
     print("$", " ".join(cmd), flush=True)
-    r = subprocess.run(cmd, cwd=str(cwd), env=env, creationflags=NO_WINDOW, shell=(os.name == "nt" and cmd[0] in ("npx", "node")))
+    r = subprocess.run(cmd, cwd=str(cwd), env=env, creationflags=NO_WINDOW, shell=(os.name == "nt" and cmd[0] in ("npx", "node")), **child_io())
     if check and r.returncode:
         sys.exit(f"failed (exit {r.returncode}): {' '.join(cmd)}")
     return r.returncode
@@ -40,16 +48,14 @@ def git(*args, cwd=MAPS):
 
 
 def main(argv):
+    global LOG
     log = None
     if "--log" in argv:
         i = argv.index("--log")
         log = argv[i + 1]
         argv = argv[:i] + argv[i + 2:]
     if log:
-        f = open(log, "w", encoding="utf-8", errors="replace")
-        sys.stdout = sys.stderr = f
-        os.dup2(f.fileno(), 1)
-        os.dup2(f.fileno(), 2)
+        LOG = sys.stdout = sys.stderr = open(log, "w", encoding="utf-8", errors="replace")
     as_is, keep_wasm = "--as-is" in argv, "--keep-wasm" in argv
     rest = [a for a in argv if not a.startswith("--")]
     commit = git("rev-parse", rest[0] if rest else "tw/track")
@@ -67,13 +73,13 @@ def main(argv):
     env["PATH"] = str(Path.home() / ".cargo" / "bin") + os.pathsep + env["PATH"]
     if not keep_wasm:
         claim = subprocess.run([sys.executable, str(MAPS / "cores.py"), "claim", "4", "snaptrack", "--pid", str(os.getpid()), "--min", "2", "track build WASM"],
-                               cwd=str(MAPS), creationflags=NO_WINDOW)
+                               cwd=str(MAPS), creationflags=NO_WINDOW, **child_io())
         if claim.returncode:
             sys.exit("no cores from the ledger; not building")
         try:
-            run([sys.executable, MAPS / "trainworld" / "tools" / "snap_wasm.py", MAPS / ".tw-snap-track-target", MAPS / ".tw-snap-track-target-demand"], APP, env)
+            run([sys.executable, MAPS / "trainworld" / "tools" / "snap_wasm.py", MAPS / ".tw-snap-track-target", MAPS / ".tw-snap-track-target-demand", APP], MAPS, env)
         finally:
-            subprocess.run([sys.executable, str(MAPS / "cores.py"), "release", "snaptrack"], cwd=str(MAPS), creationflags=NO_WINDOW)
+            subprocess.run([sys.executable, str(MAPS / "cores.py"), "release", "snaptrack"], cwd=str(MAPS), creationflags=NO_WINDOW, **child_io())
     for d in ("dist-new", "dist-old"):
         shutil.rmtree(APP / d, ignore_errors=True)
     run(["npx", "tsc", "--noEmit"], APP, env)
