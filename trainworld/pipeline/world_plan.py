@@ -232,7 +232,7 @@ ZONE_RULES = {"CHN": {"floor": 1_000_000, "cap": 2_500_000, "min_density": 0.0, 
               # EUROPE_BOX too (the Urals, Siberia, the Far East), which the box leaves out of a European country
               "RUS": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True,
                       "reach": (150.0, 100_000), "join_km": 150.0, "plan_units": True, "beyond_europe": True,
-                      "task": "T-2295"},
+                      "module": "admin_totals", "task": "T-2295, T-2297"},
               # Belarus's raions are settled countryside at 10-20 a km2: at the default 20, 76 of 118 were dead space
               "BLR": {"min_density": 0.0, "contiguous": True, "plan_units": True, "task": "T-2295"},
               # Ukraine's village and town councils (geoBoundaries ADM3, 10,375) by their old raion, as Korea's; the
@@ -486,7 +486,8 @@ ARCHETYPE = {"GBR": ("A", "england"), "FRA": ("A", "france"), "DEU": ("A", "germ
              "EGY": ("C", "admin_totals"), "ISR": ("C", "admin_totals"), "PSE": ("C", "admin_totals"),
              "PAK": ("C", "admin_totals"), "AZE": ("C", "admin_totals"), "UZB": ("C", "admin_totals"),
              "IRQ": ("C", "admin_totals"), "KWT": ("C", "admin_totals"), "QAT": ("C", "admin_totals"),
-             "MAR": ("C", "admin_totals")}
+             "MAR": ("C", "admin_totals"),
+             "RUS": ("C", "admin_totals")}
 NE_FIX = {"KOS": "XKX", "SOL": "SOM", "CYN": "CYP", "SAH": "ESH"}
 # T-3762: territories geoBoundaries lists apart that Natural Earth's countries file folds into another (France's
 # Guadeloupe, Martinique and French Guiana, the Netherlands' Bonaire, Saba and Sint Eustatius): (that country, own alpha-2).

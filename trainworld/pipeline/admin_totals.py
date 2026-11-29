@@ -332,6 +332,20 @@ CONFIGS = {
         "national_total": (14_562_011, 0.0001),  # Table 9's Balochistan row (the headline 14,894,402 is another tabulation)
         "mode": "factor",
     },
+    # T-2297: GHS-POP holds Moscow oblast's urban okrugs down to 0.58 of the 2021 census (Kotelniki) and St Petersburg's
+    # Pushkinsky district 0.61 (notes/T-4656.md). The census by settlement summed into OSM's municipal units by the
+    # settlements' points (tools/country/russia_census.py), Crimea and Sevastopol as Rosstat counted them
+    "RU": {
+        "source": "Rosstat, 2021 census (VPN-2020) by settlement as Tochno.st compiled it (CC BY 4.0), summed into "
+                  "OpenStreetMap's municipal districts and okrugs (ODbL)",
+        "polygons": {"file": "RU/ru_units.gpkg", "made_by": "tools/country/russia_census.py",
+                     "layer": "units", "code": "code", "name": "name"},
+        "totals": {"file": "RU/ru_units.gpkg", "made_by": "tools/country/russia_census.py",
+                   "layer": "units", "code": "code", "pop": "pop"},
+        "parent": None,
+        "national_total": (147_182_123, 0.001),  # the census's; 53,438 people of settlements in no OSM unit short of it
+        "mode": "factor",
+    },
 }
 
 
@@ -588,7 +602,9 @@ def dry_pack(iso, cid, epoch=2020, quiet=True):
     import io
     import tier0
     z = np.load(os.path.join(b.WORK, f"{cid}.tier0_signals.npz"))
-    out = {"lat": z["lat"], "lon": z["lon"], "pop": z["pop"].astype(float).copy(), "pop_ghs": z["pop_ghs"]}
+    # a cache made before pop_ghs was kept (T-1150) holds GHSL's people as pop
+    out = {"lat": z["lat"], "lon": z["lon"], "pop": z["pop"].astype(float).copy(),
+           "pop_ghs": z["pop_ghs"] if "pop_ghs" in z.files else z["pop"]}
     before = float(out["pop"].sum())
     boundary = outline(cid)
     with contextlib.redirect_stdout(io.StringIO()) if quiet else contextlib.nullcontext():
