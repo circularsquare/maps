@@ -913,11 +913,22 @@ class Work {
   private expQ = PERIODS.map(() => 0);
   private nQ = PERIODS.map(() => 0);
   private curQ = -1;
+  /** T-4361: units not ended by stage (the unit in hand counts), and those before the view's figures; the time between a
+   * unit's end and the next one's begin in the same stage (a cluster's set-up, the market between rounds), which no unit
+   * counts: their sum and number, and when and in which stage the last unit ended */
+  private nLeft: [number, number] = [0, 0];
+  private viewNLeft: [number, number] = [0, 0];
+  private gapSum: [number, number] = [0, 0];
+  private gapN: [number, number] = [0, 0];
+  private endedAt = -1;
+  private endedStage = -1;
   constructor(readonly version: number) {}
   /** `exp`: the units' expected ms in all, null when they have none (negative units, `exp` too, take
    * back units planned that will not run); `q` the units' period; `size` each one's populations */
   plan(stage: 0 | 1, units: number, exp: number | null, view: boolean, q: number, size: number, late = false) {
     this.of[stage] += units;
+    this.nLeft[stage] = Math.max(0, this.nLeft[stage] + units);
+    if (view || (this.viewAll && stage === 1)) this.viewNLeft[stage] = Math.max(0, this.viewNLeft[stage] + units);
     if (exp === null) { this.blind[stage] += units * size; if (late) this.blindLate[stage] += units * size; } else this.left[stage] += exp;
     if (view || (this.viewAll && stage === 1)) { if (exp === null) { this.viewBlind[stage] += units * size; if (late) this.viewBlindLate[stage] += units * size; } else this.viewLeft[stage] += exp; }
     if (stage === 1 && q >= 0 && exp !== null) this.leftQ[q] += exp;
@@ -930,6 +941,7 @@ class Work {
     this.curView = view || (this.viewAll && stage === 1);
     this.curQ = stage === 1 ? q : -1;
     this.t0 = performance.now();
+    if (this.endedStage === stage) { this.gapSum[stage] += this.t0 - this.endedAt; this.gapN[stage]++; }
     this.send(true);
   }
   /** `ran`: false for a unit that turned out to have nothing to do, whose time says nothing of the pace */
@@ -964,6 +976,10 @@ class Work {
         if (ran) { this.ranQ[q] += took; this.expQ[q] += this.cur; this.nQ[q]++; }
       }
     }
+    this.nLeft[s] = Math.max(0, this.nLeft[s] - 1);
+    if (this.curView) this.viewNLeft[s] = Math.max(0, this.viewNLeft[s] - 1);
+    this.endedAt = performance.now();
+    this.endedStage = s;
     this.cur = null;
     this.curSize = 0;
     this.curLate = false;
@@ -976,13 +992,17 @@ class Work {
   dropLocal() {
     this.of[0] = this.done[0];
     this.left[0] = this.blind[0] = 0;
+    this.nLeft[0] = 0;
+    this.viewNLeft = [0, this.nLeft[1]];
     this.viewLeft = [0, this.left[1]];
     this.viewBlind = [0, this.blind[1]];
     this.viewAll = true;
     this.send(false);
   }
   send(busy: boolean) {
-    sendMessage({ kind: "work", version: this.version, stage: this.stage, busy, done: [...this.done], of: [...this.of], unitMs: [...unitMsLast], left: [...this.left], blind: [...this.blind], cur: busy ? this.cur : null, curSize: busy ? this.curSize : 0, sizeMs: [0, 1].map((s) => (this.sized[s] > 0 ? this.sizedMs[s] / this.sized[s] : 0)) as [number, number], blindLate: [...this.blindLate], viewBlindLate: [...this.viewBlindLate], curLate: busy && this.curLate, sizeMsLate: [0, 1].map((s) => (this.sizedLate[s] > 0 ? this.sizedLateMs[s] / this.sizedLate[s] : 0)) as [number, number], ran: [...this.ran], ranExp: [...this.ranExp], ranN: [...this.ranN], viewLeft: [...this.viewLeft], viewBlind: [...this.viewBlind], curView: busy && this.curView, leftQ: [...this.leftQ], ranQ: [...this.ranQ], expQ: [...this.expQ], nQ: [...this.nQ], curQ: busy ? this.curQ : -1 });
+    // the gaps still to come: each unit after the one in hand at this stage's mean gap so far
+    const gapLeft = (n: [number, number], inHand: boolean) => [0, 1].map((s) => (this.gapN[s] > 0 ? (this.gapSum[s] / this.gapN[s]) * Math.max(0, n[s] - (inHand && this.stage === s ? 1 : 0)) : 0)) as [number, number];
+    sendMessage({ kind: "work", version: this.version, stage: this.stage, busy, done: [...this.done], of: [...this.of], unitMs: [...unitMsLast], left: [...this.left], blind: [...this.blind], cur: busy ? this.cur : null, curSize: busy ? this.curSize : 0, sizeMs: [0, 1].map((s) => (this.sized[s] > 0 ? this.sizedMs[s] / this.sized[s] : 0)) as [number, number], blindLate: [...this.blindLate], viewBlindLate: [...this.viewBlindLate], curLate: busy && this.curLate, sizeMsLate: [0, 1].map((s) => (this.sizedLate[s] > 0 ? this.sizedLateMs[s] / this.sizedLate[s] : 0)) as [number, number], ran: [...this.ran], ranExp: [...this.ranExp], ranN: [...this.ranN], viewLeft: [...this.viewLeft], viewBlind: [...this.viewBlind], curView: busy && this.curView, leftQ: [...this.leftQ], ranQ: [...this.ranQ], expQ: [...this.expQ], nQ: [...this.nQ], curQ: busy ? this.curQ : -1, gapLeft: gapLeft(this.nLeft, busy), viewGapLeft: gapLeft(this.viewNLeft, busy && this.curView) });
   }
 }
 let work: Work | null = null;

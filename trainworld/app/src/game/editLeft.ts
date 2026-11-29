@@ -36,7 +36,7 @@ export function editLeft(parts: readonly WorkPart[], now: number, prior: EditLef
  * this solve's own units bound it. They do when every unit still to run is timed at this solve's pace (a unit of its
  * stage has ended here) and none in hand has run past its time at that pace; not before (the passes' prior, a time of
  * minutes that turned into 8: T-4209), nor past an overrun (its time is then a floor, a fifth of its time so far; T-4359:
- * the wait for the next unit too, once longer than what is left), nor once only the stretch after the last unit is left. */
+ * the wait for the next unit too, once longer than what is left, the gaps between units counted), nor once only the stretch after the last unit is left. */
 export function editLeftOf(parts: readonly WorkPart[], now: number, { pace, tailMs, gapMs }: EditLeftIn, part: "all" | "view" = "all"): { ms: number; bounded: boolean } | null {
   const sum = (v: [number, number]) => v[0] + v[1];
   if (part === "view" && !parts.some((p) => sum(p.viewLeft) > 0 || sum(p.viewBlind) > 0 || p.curView)) {
@@ -102,6 +102,9 @@ export function editLeftOf(parts: readonly WorkPart[], now: number, { pace, tail
         any = true;
       }
     }
+    // T-4361: the time between the units still to run (a cluster's set-up, the market between rounds), no unit's, at the
+    // mean gap this solve's units have had in their stage
+    const gaps = ((view ? p.viewGapLeft : p.gapLeft) ?? [0, 0]).reduce((a, b) => a + b, 0);
     // the whole solve waits a moment after the local results show, for the next edit
     const gap = !view && p.left[1] + p.blind[1] > 0 && (p.left[0] + p.blind[0] > 0 || (p.busy && p.stage === 0)) ? gapMs : 0;
     // T-4359: no unit in hand while units are still to run: the worker is between them (a cluster's set-up, the market's),
@@ -111,9 +114,9 @@ export function editLeftOf(parts: readonly WorkPart[], now: number, { pace, tail
     let late = 0;
     if (!p.busy && rest + blindMs > 0) {
       const idle = Math.max(0, now - p.at);
-      if (idle > rest + blindMs + (!view && p.stage === 0 ? gapMs : 0)) { bounded = false; late = 0.2 * idle; }
+      if (idle > rest + blindMs + gaps + (!view && p.stage === 0 ? gapMs : 0)) { bounded = false; late = 0.2 * idle; }
     }
-    worst = Math.max(worst, hand + rest + blindMs + gap + late);
+    worst = Math.max(worst, hand + rest + blindMs + gaps + gap + late);
   }
   return { ms: worst + tailMs, bounded: bounded && any };
 }

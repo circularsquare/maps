@@ -1750,7 +1750,8 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   remembered load, the last such wait) shows its fraction to the power 1.7 (the model ran ahead of the clock early:
   T-2638, notes/T-2638.md), its 90% at half the bar (her 11-22 call), and goes no further until the work is done or
   bounded. Bounded is a solve's share of its wait by its workers' time left (`editLeftOf`): every unit still to run
-  timed at this solve's own pace (a unit of its stage has ended on that worker) and none in hand past its time at
+  timed at this solve's own pace (a unit of its stage has ended on that worker; the time between units, which no
+  unit counts, at the mean each worker has measured in the stage so far [T-4361]) and none in hand past its time at
   that pace, the card's other stages done; and counted downloads (terrain). A bounded share runs the bar from where
   it stands to the top in step with it; where the bound lapses (a unit over its time, a wait for the next unit
   longer than what the units have left, the stretch after the last unit until the figures show) the bar holds, and
