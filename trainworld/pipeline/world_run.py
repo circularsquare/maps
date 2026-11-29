@@ -686,6 +686,9 @@ class Run:
                     print(f"  {cur['id']} {cur['name']}: {cur['status']} -> planned, rebuilt for {self.o['rebuild']}", flush=True)
                     cur["run"]["rebuilt_from"] = cur["status"]
                     cur["status"] = "planned"
+                    # the dict handed back is the pre-claim copy: build_row reads its status to clear the row's old
+                    # caches, so it must say planned too (T-2578: Tijuana, shipped, kept its Nov 5 caches and parked)
+                    r["status"] = "planned"
                     cur.setdefault("source", {})["rebuilt_for"] = self.o["rebuild"]
                 if r["id"] in origins and cur["origin"] != origins[r["id"]]:
                     cur.setdefault("source", {})["origin_was"] = cur["origin"]
