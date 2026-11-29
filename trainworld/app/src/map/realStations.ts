@@ -91,15 +91,22 @@ export function shownName(n: string, e: string): string | null {
 const cellKey = (lng: number, lat: number) => Math.floor((lat + 90) / CELL) * 40000 + Math.floor((lng + 180) / CELL);
 
 interface Region { cc: string; rings: number[][]; boxes: [number, number, number, number][] }
-let regionList: Promise<{ base: string; regions: Region[] } | null> | null = null;
-const regions = () =>
-  (regionList ??= regionsJson().then((j) => j && {
+type RegionList = { base: string; regions: Region[] };
+let regionList: Promise<RegionList | null> | null = null;
+const regions = () => {
+  if (regionList) return regionList;
+  const p: Promise<RegionList | null> = regionsJson().then((j) => j && {
     base: j.base,
     regions: Object.entries(j.regions).map(([cc, r]) => {
       const rings = r.parts.map((ring) => ring.flat());
       return { cc, rings, boxes: rings.map((ring) => ringBox(ring)) };
     }),
-  }));
+  });
+  regionList = p;
+  // T-4724: a failed load is forgotten, so the next pan or click asks again
+  void p.then((r) => { if (!r && regionList === p) regionList = null; });
+  return p;
+};
 
 const files = new Map<string, Promise<Stations | null>>();
 const ready = new Map<string, Stations>();
@@ -196,6 +203,8 @@ export function startRealStations(map: maplibregl.Map, overlay: Overlay) {
         .then((j: { lines: { id: string; kind?: string }[] }) => new Map(j.lines.map((l) => [l.id, l.kind ?? ""])))
         .catch(() => null);
       kinds.set(cc, p);
+      // T-4724: a failed read is forgotten too (the marks then show every station until it is read)
+      void p.then((m) => { if (!m && kinds.get(cc) === p) kinds.delete(cc); });
     }
     return p;
   };

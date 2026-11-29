@@ -13,7 +13,8 @@ export interface RegionsJson {
 let loading: Promise<RegionsJson | null> | null = null;
 
 export function regionsJson(): Promise<RegionsJson | null> {
-  return (loading ??= (async () => {
+  if (loading) return loading;
+  const p: Promise<RegionsJson | null> = (async () => {
     for (const base of noritetsuBases(document.baseURI, PUBLISHED)) {
       try {
         const r = await patientFetch(base + "regions.json"); // T-3314: a held request gives up, and the next base is tried
@@ -24,5 +25,9 @@ export function regionsJson(): Promise<RegionsJson | null> {
       }
     }
     return null;
-  })());
+  })();
+  loading = p;
+  // T-4724: a failed load is forgotten, so the next caller asks again (the real stations ask on every pan)
+  void p.then((j) => { if (!j && loading === p) loading = null; });
+  return p;
 }
