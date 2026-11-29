@@ -12,5 +12,19 @@
     "text": "Pictures: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\review\\t4686-australia.png and t4686-philippines.png. Ground distances alone change no Australian zone. PH ground-only: Camiguin joins Gingoog, 3 Samar Sea islands join Naval. A full PH replan now changes 71 of 104 zones. Recommended: only the Camiguin edit, leave AU alone, no full PH replan. NZ goes ahead.",
     "since": "2026-11-29",
     "by": "maps-fc"
+  },
+  {
+    "id": "a-2026-11-29-26",
+    "title": "T-4720 explorer string",
+    "text": "'{count} intercity trips {when} to and from {name}' -> '{count} trips {when} between {name} and other places'. Text acknowledged, or name lines.",
+    "since": "2026-11-29",
+    "by": "maps-fc"
+  },
+  {
+    "id": "a-2026-11-29-27",
+    "title": "T-4718 players' saves",
+    "text": "Riders' needless transfers: one cause fixed (changes at merged bus stops read out at the nearest stops). The French (g205) and Japanese reports are unexplained without their saves. Read their saved games from the server backup (accounts ue728a7f98b2914f4, u47ebbdf39bbbf342; needs your yes and key)? Recommended: yes for both.",
+    "since": "2026-11-29",
+    "by": "maps-fc"
   }
 ]

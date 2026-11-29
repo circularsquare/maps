@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-4707 [P3] {L:solve-consistency} A Boston line moves Philadelphia's figures (2026-11-29): Not a solve leak: the t409 check's network used the old three-row layout, which the worker's cluster slicing misread; fixtures moved to per-period, and the worker now refuses that layout. notes/T-4707.md.
+- T-4713 [P2] {L:small-fixes} Line icons change after every save and load (2026-11-29): a save writes each line's shape, fare multiple, notes, hidden state and money days under the ids the load gives, so deleting a line no longer moves them onto the next one.
+- T-4717 [P2] {L:loading} Trips worker crashes in a new game with 8 lines (2026-11-29): the T-4390 crash: 0.4.7.1 was built before its fix (3d32ddb43); master already fixed, ships in the next release (notes/T-4717.md)
 - T-2458 [P3] {L:solve-speed} Zone selected during a load solves coarse (2026-11-29): A zone selected during a load opens fine in the load's solve, reopened fine if it was open coarse; no second solve to refine it.
 - T-4719 [P3] {L:edit-speed} The early tutorial pauses every edit on a big save (2026-11-29): closed without code: same report as T-4741, fixed there (spaced() stops at 3 stations)
 - T-4741 [P2] {L:edit-speed} Tutorial card's station check slows edits on big saves (2026-11-29): spaced() stops at 3 stations; same ticks; 188 ms to under 0.2 ms per scan on 2,647 stations (node)

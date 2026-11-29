@@ -19,9 +19,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: Both zones shipped by the queue job; close the task then
 - T-4704 [P2] {L:track-rework} {after:T-3968} Quad track drawn as four tracks when zoomed in
   - Context: Not done on tw/track: a 4-track bundle is two doubles 8 m apart, so about z15-16.9 it shows as two doubles. Fix: one stroke on the bundle's middle that splits into all four; folded into stage 6a (T-3968), which covers 6-16 tracks too.
-- T-4707 [P3] {L:solve-consistency} A Boston line moves Philadelphia's figures (taking, 2026-11-29, agent phl4707)
-  - Context: Found by T-2573: the t409 worker check fails on master; with both lines, Philadelphia's line loads and city figures differ from the Philadelphia line alone (period 0 seg 1.579 vs 1.511, city 31.77 vs 30.97).
-  - Other: notes/T-2573.md
 - T-4710 [P3] {L:borders} Japan's missing car ferries between islands
   - Context: Found by T-4702: no Japanese place pair takes a ferry. The Hoyo Strait car ferries (Misaki-Saganoseki, Yawatahama-Usuki) are missing from the OSM ferry list, and Kii Channel and Ise Bay ferries cost more than driving round (Ehime to Oita 324 min, 463 km).
   - Other: notes/T-4702.md
@@ -31,9 +28,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: A player in tw-feedback, 11-29: a setting to show two left sidebars side by side to see more at once. You: seems easy enough, file it.
 - T-4742 [P2] {L:route-choice} Show the rough car route a trip is up against (taking, 2026-11-29, agent car4742)
   - Context: You, 11-29: a player building Ise to Nagoya or Hamamatsu found it hard to compete with what looked like a straight car trip across the bay; communicate the rough car trip better, if easy.
-- T-4713 [P2] {L:small-fixes} Line icons change after every save and load (taking, 2026-11-29, agent icon4713)
-  - Context: A player on 0.4.7.1 (tw-feedback 1795958637-ef65b2ba, 11-29): "My line icons keeps changing every save-load." Another player asked the same on Discord, 11-27 ("why my line icon shape changes?"). You: will investigate. Reach: any save with line shapes; two reports in 3 days.
-  - Goal: A line keeps its icon shape through save and load, shown on a small save.
 - T-4714 [P2] {L:trams} One-way tram stops spawn stops that can't be deleted (taking, 2026-11-29, agent tram4714)
   - Context: Two players, 11-27 and 11-29 (tw-feedback 1795949090-55a499d4, Discord bug-reports, with pictures): one-way tram stops add strange empty stations elsewhere on the line; deleting says a line stops there, and undoing the blueprint doesn't remove them. May be related to T-4675. Reach: tram players using one-way stops.
   - Goal: One-way tram stops add no extra stations, and a station with no line stopping at it can be deleted.
@@ -43,15 +37,12 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4716 [P3] {L:buses} Bus route on a highway snaps to the ordinary road
   - Context: A Japanese player (tw-feedback 1795872534-b39483a1, 11-28): drawing a bus route on a highway snaps it to the ordinary road instead, "very difficult to draw". You: will look into the bus issue. Reach: highway bus routes in Japan, a few players.
   - Goal: A bus route drawn along a highway follows the highway.
-- T-4717 [P2] {L:loading} Trips worker crashes in a new game with 8 lines (taking, 2026-11-29, agent panic4717)
-  - Context: A player on 0.4.7.1 (tw-feedback 1795859429-6b72bbb2, 11-28), Chrome on Android, 8 lines, zh-Hans: worker 0 panicked at everyday.rs:655, "index out of bounds: the len is 410 but the index is 410", and the model error kept returning. One report; a crash stops the numbers, so P2 until its reach is known.
-  - Goal: The index at everyday.rs:655 is in range in every case, shown by a test with 410 entries.
-- T-4718 [P2] {L:route-choice} Riders take needless transfers and long detours (taking, 2026-11-29, agent route4718)
-  - Context: Three reports in 3 days: pops "keep making unnecessary transfers from farther-away stations" instead of the nearer high speed stop (Discord, 11-27); transfers between distant stations even with a closer station on the same line (tw-feedback 1795718971-85dc2c97, 11-26); "clearly roundabout routes" (1795954868-c31de5ac, 11-29). Reach: any network with several lines.
-  - Goal: One case reproduced and explained; no transfer between distant stations when a nearer one on the same line works.
-- T-4720 [P2] {L:small-fixes} Panels disagree on trips across a region line (taking, 2026-11-29, agent duluth4720)
-  - Context: Duluth and Superior (Discord, 11-28): a bus line shows 6,400 riders over the bridge, the bubbles imply about 3,000, region view about 1,700, and the demand circle 5,525 trips with no transit; the region bar seems to count trips over 25 km only. You: "yes i agree these are inconsistent, will fix". Reach: any city split by a region line.
-  - Goal: The four places give one answer for the same trips, or each says what it counts.
+- T-4718 [P2] {L:route-choice} Riders change between distant stations and take roundabout routes
+  - Context: Bus-stop read-out fixed. The French (g205) and Japanese reports are unexplained; their saves need Anita's yes. Candidates: no walk to a nearer same-line station over 300 m outside the complex; T-4041's first-train rule next to an infrequent direct line.
+  - Goal: One player's rail or roundabout case explained from a save or picture
+- T-4720 [P2] {L:small-fixes} Long trips between far zones counted twice as many
+  - Context: Panels now agree except long trips over 250 km apart: the explorer counts about half the corridors' (Duluth-Wausau 2,745 vs 5,525); cause in the Rust side not found yet.
+  - Goal: The explorer's long trips between two places match the corridor's within 1%.
 - T-4721 [P3] {L:region-redraws} Small zones beside a city count as intercity trips
   - Context: A player (tw-feedback 1795738267-179cdff3, 11-26, with a picture): near Chilliwack, First Nations reserves are a different city than their surroundings, so short trips count as intercity and boost transit. You: "that is weird". Related to T-1375 (Fraser Valley one zone). Reach: places with enclaves or split urban areas.
   - Goal: Trips between neighbouring zones of one built-up area get no intercity boost.
@@ -81,6 +72,25 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: world_plan.py refuses or reassigns any change that turns zoned land into dead space; existing replans rechecked.
 - T-4744 [P2] {L:memory} A player's save too big to open
   - Context: You, 11-29: player p13567 can't open their save because of memory limits. Read their report; their saved game on the server only if the report can't settle it.
+- T-4745 [P2] {L:track-rework} {after:T-4521} Plain double track loads as fast as master
+  - Context: You, 11-29: the merged build loads NYC 12-23% slower; NYC is all double track, so the rework should recognise plain double track and skip the complex treatment, to load close to master (noise expected).
+- T-4746 [P3] {L:checks} Four worker checks fail on master
+  - Context: Found by T-4707: t149, t301, t1177-cross-everyday and t1862 fail on HEAD; the first two on market trip totals, maybe the main tree's uncommitted market json.
+  - Other: notes/T-4707.md
+- T-4747 [P2] {L:track-rework} {after:T-4521} Land the line records fix after the merge
+  - Context: T-4713's fix (save header per-line records keyed to the ids the load gives) sits in tree icon4713, held so the merge goes first; it changes what a save writes, so a saves review before landing.
+  - Other: notes/T-4713.md in tree icon4713
+- T-4748 [P1] {L:track-rework} One-way stops at a split station route wrongly (taking, 2026-11-29, agent oneway4748)
+  - Context: You, 11-29 on trainworld-track: test line 2 with a split station of 2 single platform stations; shift-clicked one-way, but only one side is one-way, the other two-way, with a weird reversal and a run the wrong way on one-way single track. Adding a stop after the split station makes it work.
+  - Goal: Both sides one-way as clicked, no reversal, a train can never run against one-way track; fixed on tw/track before the merge.
+- T-4749 [P1] {L:track-rework} {after:T-4748} A stop button for each platform of a station
+  - Context: You, 11-29: "click on one of two buttons on a station with 2 platforms, one for each stoppable platform. each one should add a one-way stop" (maybe a persistent toggle). Today a station is one dot to click.
+- T-4750 [P1] {L:track-rework} Lines drawn jump tracks without a crossover (taking, 2026-11-29, agent draw4750)
+  - Context: You, 11-29 on trainworld-track: lots of cases where a line's drawing moves from one track to the other with no crossover track there.
+  - Goal: A line is drawn on the tracks its trains run on, changing track only where a crossover or junction is; fixed on tw/track before the merge.
+- T-4751 [P1] {L:track-rework} {after:T-4748} Run trains one way silently changes the layout
+  - Context: You, 11-29: a result of stations not yet having two tracks running the same way (later in the plan). Until that's built, refuse 'run trains one way' where it would change which platform a line uses, with a refusal saying why.
+  - Goal: The toggle never silently moves a line to another platform: it is refused there, with a short reason.
 - T-4562 [P3] {L:region-redraws} Ankara takes in Sincan
   - Context: Spec, dry runs and a one-script job (notes/T-4562/kit/ankara.ps1) are ready, and PR 45's code is in. Waits for the packs lock: batch3764's country builds hold it. Needs a night run, about 4 h with PR 45.
   - Goal: Sincan retired into Ankara and shipped after the Turkey join, PR 46 credited; PR 45's rows rebuilt in the same run.
@@ -486,7 +496,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-4685 [P4] {L:region-redraws} Mirwah and Mehrabpur names in capitals
   - Context: From T-2251: zone names "MIRWAH" and "MEHRABPUR" show in raw capitals; six border towns' centres also sit just outside their outlines (points in notes/T-2251.md).
   - Goal: Normal-case names, and the six centres inside their outlines, at those zones' next rebuild.
-- T-4521 [P2] {L:track-rework} {after:T-4519} Release 1 merged into master
+- T-4521 [P2] {L:track-rework} {after:T-4519} Release 1 merged into master (taking, 2026-11-29, agent gates4521b)
   - Context: Stage 4 in .tw-trees/gates4521: master merged again (9 conflicts), Rust and typecheck pass; the commit was refused, so it is staged. NYC: bytes +4.8%, memory equal, rail trips equal, but load times 12-23% slower. Asia edit_bench died at the Select press (bench fixed, not rerun). Left: commit, Asia bench, reference saves, smoke, T-4026 deploy, your play.
   - Goal: tw/track merged into master; no number more than 10% worse than master's, or the trade-off brought to you.
   - Other: About 3-5 h. notes/T-3444-design/10-build-plan.md "Gates"
@@ -661,9 +671,9 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: A `?roadgaps=1` overlay would ring unjoined street ends, so a gap you see can be checked against the street graph.
   - Goal: The overlay exists, and short alley links join streets.
   - Other: About half a day. notes/T-3034.md.
-- T-3642 [P2] {L:community} Long-played networks near the share limits
-  - Context: A shared save's header keeps every region's ledger, one entry per game day (about 20 KB a day for 173 regions), so he passes the 2 MB shared-save cap in about 400 more game days and gets "too big". His drawing took 166 s against the 5-minute share wait; a slower machine sees "The diagram could not be drawn".
-  - Goal: A years-old network shares: the shared copy packs the per-day ledgers (no server change), the save's own fold past some age (T-2148), and the drawing finishes inside the wait.
+- T-3642 [P2] {L:community} Share drawing of big networks inside the wait
+  - Context: Long networks share again (server cap 4 MB / 128 MB in shonei-server e6151ca on branch tw-track-save-check: move to master, deploy with the publish). Left: the diagram for 9,000 stations takes 184 s against the 5-minute wait; review minor findings in notes/T-3642-review.md.
+  - Goal: A 9,000-station network's diagram draws well inside the 5-minute share wait on a slow machine.
   - Other: notes/T-3640.md
 - T-2586 [P3] {L:translations} Place names in the player's language
   - Context: Localization stage 3, low priority and only if cheap: basemap name:ja and name:zh labels, the aliases Japan, China, Taiwan and Hong Kong already keep, zone names via Wikidata. Station names too: English for English speakers or non-local players (your idea 2026-11-09, T-2877); since T-3631 an English player still gets a CJK name where the data has no Latin one.
