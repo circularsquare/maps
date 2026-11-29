@@ -545,7 +545,10 @@ class Run:
         res = None
         for ln in text.splitlines():
             if ln.startswith("RESULT "):
-                res = json.loads(ln[7:])
+                try:  # two steps sharing one log (preview.log) can interleave a line; the last whole one counts
+                    res = json.loads(ln[7:])
+                except ValueError:
+                    pass
         if code is None:
             res = f"stopped after {limit / 60:.0f} minutes (STEP_LIMIT_S); last lines: " + " | ".join(text.rstrip().splitlines()[-3:])
         elif res is None:

@@ -1,0 +1,25 @@
+{
+ "task": "T-3033",
+ "iso": "SAU",
+ "moves": [
+  [
+   "3984122B58101820729277",
+   "Rabigh",
+   "atf",
+   "mei"
+  ],
+  [
+   "3984122B86686016734091",
+   "Khulays",
+   "atf",
+   "mei"
+  ],
+  [
+   "3984122B69121504461453",
+   "Al Kamil",
+   "atf",
+   "mei"
+  ]
+ ],
+ "why": "Taif zone: Rabigh, Khulays and Al Kamil lie apart from the rest; they go to Medina, which they border most (T-3033, stage 3 of T-3012)"
+}

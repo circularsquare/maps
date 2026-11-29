@@ -1,0 +1,61 @@
+{
+ "task": "T-3033",
+ "iso": "CAN",
+ "moves": [
+  [
+   "43193130B69984546002098",
+   "Marathon",
+   "ago",
+   "dry"
+  ],
+  [
+   "43193130B42924532024338",
+   "Nipigon",
+   "ago",
+   "dry"
+  ],
+  [
+   "43193130B98632825643607",
+   "Red Rock",
+   "ago",
+   "dry"
+  ],
+  [
+   "43193130B6644948883029",
+   "Lake Helen 53A",
+   "ago",
+   "dry"
+  ],
+  [
+   "43193130B45497703865209",
+   "Terrace Bay",
+   "ago",
+   "dry"
+  ],
+  [
+   "43193130B36713175673026",
+   "Schreiber",
+   "ago",
+   "dry"
+  ],
+  [
+   "43193130B20852006360992",
+   "Pays Plat 51",
+   "ago",
+   "dry"
+  ],
+  [
+   "43193130B51579035496041",
+   "Columbia-Shuswap B",
+   null,
+   "kel"
+  ],
+  [
+   "43193130B37300852213587",
+   "Okotoks",
+   "cag",
+   "leb"
+  ]
+ ],
+ "why": "Algoma strays (Marathon, Nipigon, Red Rock, Terrace Bay, Schreiber, Lake Helen, Pays Plat) go to Dryden; Okotoks to Lethbridge; Revelstoke joined to Kelowna by the free Columbia-Shuswap B (T-3033)"
+}
