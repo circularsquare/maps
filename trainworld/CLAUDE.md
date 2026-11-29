@@ -108,7 +108,8 @@ new standing process.
     the board; the middle task's Context is 23 words and 90% of tasks fit 60, so the limit cuts only the sprawl.
     Longer detail goes in `notes/T-###.md` (linked in Other). Keep her words where short; cut quotes to the part that asks.
   - Rewrite a task's fields, never append to the head line. When the main work is done but the task stays open, rewrite
-    its title, Context and Goal to the part that's left.
+    its title, Context and Goal to the part that's left, with `tasks.py left <id> --context "..." [--title "..."] [--goal "..."]`
+    (edits the main tree's TASKS.md from a tree too, checks the limits); `finish` takes `--left <id> "<context>"` or `--no-task`.
 - **Done** means it runs, the spec matches, any decision is recorded, the switches, probes and one-off scripts the
   task added are gone (or named in the report with why they stay; a replaced tool goes with its allowlist and doc
   lines), and the task is archived. Then grep TASKS.md for

@@ -178,7 +178,8 @@ def build(a, root):
     L.append("Other agents are working at the same time; leave their trees and files alone: " + ("; ".join(o) if o else "none") + ".")
     L.append(f"Your scratchpad folder: {scratch(live, a.tree)}. Vite port {a.port}: node trainworld/checks/dev-nowatch.mjs {a.port}.")
     L.append(f"Task ids you may file: {a.ids}. The orchestrator's launch already marked {a.task} on the board for you; run tasks.py start <id> --agent {a.tree} "
-             f"(maps root) only for another task you pick up, and tasks.py done {a.task} when it is done. Don't commit.")
+             f"(maps root) only for another task you pick up, and tasks.py done {a.task} when it is done. If {a.task} stays open, run tasks.py left {a.task} --context \"...\" "
+             f"[--title \"...\"] [--goal \"...\"] from your tree to say what is left (a hook stops edits to TASKS.md; word limits are checked). Don't commit.")
     L.append(f"Report in at most 15 lines; detail goes in notes/{a.task}.md. Stop your Vite and any background command before your final report.")
     return "\n".join(L) + "\n"
 

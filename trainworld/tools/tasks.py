@@ -2,7 +2,11 @@
   venv\Scripts\python.exe trainworld/tools/tasks.py start <ids...> --agent <name> [--model m] [--tree t] [--what "..."]
   venv\Scripts\python.exe trainworld/tools/tasks.py done <id> --outcome "..." [--notes notes/T-x.md]
   venv\Scripts\python.exe trainworld/tools/tasks.py close <id> --reason "..." [--notes notes/T-x.md]
+  venv\Scripts\python.exe trainworld/tools/tasks.py left <id> --context "..." [--title "..."] [--goal "..."] [--dry-run]
   venv\Scripts\python.exe trainworld/tools/tasks.py check
+left: a landing left the task open. Rewrites the main tree's TASKS.md from anywhere (an agent's tree too): the Context, and the
+title and Goal when given, to what is left; priority, tags, taking mark and the other fields stay. Refuses over the word limits
+(title 10, Need 30, Context 60, Goal 30) or a task not open, changing nothing. agent-tree.mjs finish --left calls it.
 upnext add <ids> [--at N] / remove <ids> / list: the board's "Up next" queue (board-live.json "upnext"); start, done and close drop
 their ids from it.
 set --orchestrator "<id> (<name>)" / --build 8800=<hash>: the board header (the takeover and snap8800.py call it).
@@ -311,6 +315,84 @@ def cmd_set(r, a):
     return 0
 
 
+FIELD_RE = re.compile(r"^  - (Need from Anita|Context|Goal):(.*)$")
+TAG_RUN = re.compile(r"^(?:\{(?:L|waits|after):[^}]*\}\s*)+")
+
+
+def main_root():
+    """The main tree's trainworld/ from any copy of this script, an agent's worktree included (agent-tree.mjs finds
+    the main tree the same way)."""
+    out = subprocess.run(["git", "-C", HERE, "rev-parse", "--git-common-dir"], capture_output=True, text=True,
+                         encoding="utf-8", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.strip()
+    return os.path.join(os.path.dirname(os.path.abspath(os.path.join(HERE, out))), "trainworld") if out else os.path.dirname(HERE)
+
+
+def rewrite_open(lines, tid, title, context, goal):
+    """The block of open task tid with its title, Context and Goal replaced (None keeps one), or (None, message).
+    Priority, tags, taking mark, Need from Anita, Other and any other line stay as they are. Word limits as in check."""
+    hits = find_head(lines, tid)
+    if len(hits) != 1:
+        return None, f"{tid}: {'not open in TASKS.md (archived or never filed)' if not hits else 'several head lines'}"
+    i = hits[0]
+    j = block_end(lines, i)
+    pri, rest = HEAD.match(lines[i]).group(2), HEAD.match(lines[i]).group(3)
+    mark = TAKING.search(rest)
+    tags = TAG_RUN.match(TAKING.sub("", rest))
+    tagtext = tags.group(0).strip() + " " if tags else ""
+    old_title = plain_title(rest)
+    title = old_title if title is None else " ".join(title.split())
+    problems = []
+    words = len(title.split())
+    if words > TITLE_WORDS:
+        problems.append(f"title is {words} words (at most {TITLE_WORDS})")
+    elif words < 2:
+        problems.append("title under 2 words")
+    elif title.endswith((".", ":")) or ": " in title:
+        problems.append("title has a full stop or colon")
+    kept, fields = [], {}
+    for l in lines[i + 1:j]:
+        m = FIELD_RE.match(l)
+        if m and m.group(1) in ("Context", "Goal"):
+            fields[m.group(1)] = m.group(2).strip()
+        else:
+            kept.append(l)
+    if context is not None:
+        fields["Context"] = " ".join(context.split())
+    if goal is not None:
+        fields["Goal"] = " ".join(goal.split())
+    if not fields.get("Context"):
+        problems.append("a Context is needed")
+    for k, v in fields.items():
+        if len(v.split()) > FIELD_WORDS[k]:
+            problems.append(f"{k} is {len(v.split())} words (at most {FIELD_WORDS[k]}); detail goes in notes/{tid}.md")
+    if problems:
+        return None, f"{tid}: " + "; ".join(problems)
+    need = [l for l in kept if l.startswith("  - Need from Anita:")]
+    other = [l for l in kept if l not in need]
+    block = [f"- {tid} [{pri}] {tagtext}{title}{mark.group(0) if mark else ''}"] + need + [f"  - Context: {fields['Context']}"]
+    if fields.get("Goal"):
+        block.append(f"  - Goal: {fields['Goal']}")
+    return (i, j, block + other), None
+
+
+def cmd_left(r, a):
+    """A landing left the task open: rewrite its title, Context and Goal to the part that is left (CLAUDE.md Tasks)."""
+    text, eol = read(r.tasks)
+    lines = text.split("\n")
+    res, err = rewrite_open(lines, a.id, a.title, a.context, a.goal)
+    if err:
+        print(err)
+        return 1
+    i, j, block = res
+    if a.dry_run:
+        print(f"{a.id}: would become\n" + "\n".join(block))
+        return 0
+    lines[i:j] = block
+    write(r.tasks, "\n".join(lines), eol)
+    print(f"{a.id}: still open, now\n" + "\n".join(block))
+    return 0
+
+
 def finish(r, a, how):
     text, eol = read(r.tasks)
     lines = text.split("\n")
@@ -553,7 +635,7 @@ def cmd_check(r, a):
 def main():
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--root", default=os.path.dirname(HERE))
+    ap.add_argument("--root", help="another copy of trainworld/ (default: this one; the main tree's for left)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("start")
     s.add_argument("ids", nargs="+")
@@ -584,14 +666,20 @@ def main():
     t = sub.add_parser("set")
     t.add_argument("--orchestrator", help='"<session id short> (<name>)", shown on the board')
     t.add_argument("--build", help='"8800=<hash>" or "master=<hash>"')
+    lf = sub.add_parser("left")
+    lf.add_argument("id")
+    lf.add_argument("--context", required=True, help="where things stand: what is done, what is left")
+    lf.add_argument("--title", help="new title for the part that is left (default: unchanged)")
+    lf.add_argument("--goal", help="new Goal (default: unchanged)")
+    lf.add_argument("--dry-run", action="store_true", help="check the words and print the result; change nothing")
     sub.add_parser("check")
     a = ap.parse_args()
-    r = Root(a.root)
+    r = Root(a.root or (main_root() if a.cmd == "left" else os.path.dirname(HERE)))
     cmds = {"start": lambda: cmd_start(r, a), "done": lambda: finish(r, a, "done"),
             "close": lambda: finish(r, a, "close"), "check": lambda: cmd_check(r, a), "upnext": lambda: cmd_upnext(r, a),
             "set": lambda: cmd_set(r, a), "launch": lambda: cmd_launch(r, a),
-            "release": lambda: cmd_release(r, a)}
-    writes = a.cmd in ("start", "done", "close", "set", "launch", "release") or (a.cmd == "upnext" and a.action != "list")
+            "release": lambda: cmd_release(r, a), "left": lambda: cmd_left(r, a)}
+    writes = a.cmd in ("start", "done", "close", "set", "launch", "release") or (a.cmd == "left" and not a.dry_run) or (a.cmd == "upnext" and a.action != "list")
     if writes:
         with r.locked():
             code = cmds[a.cmd]()

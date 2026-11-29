@@ -5,6 +5,9 @@
 //   node trainworld/checks/agent-tree.mjs land <name> "<one sentence>" [--into tw/track] [--dry-run]   orchestrator: one commit on master
 //   node trainworld/checks/agent-tree.mjs remove <name> [--force]
 //   node trainworld/checks/agent-tree.mjs finish <name> "<one sentence>" [--task T-1,T-2 --outcome "..." [--notes notes/T-1.md]]
+//        [--left T-3 "<context>" [--left-title "<title>"] [--left-goal "<goal>"]]   a task the landing leaves open: its Context (and
+//        title and Goal) rewritten to what is left (tasks.py left, T-4666); repeatable. Without --task, one of --left or --no-task
+//        (tooling with no task) is required.
 //        [--keep-tree] [--dry-run] [--log <file>] [--into tw/track]   orchestrator: land + archive in one go, one line per step (T-3554)
 //        [--coauthor "Name <email>"]   repeatable: a contributor credited in the commit's trailer
 //        [--skip-checks]   land although a quick check fails
@@ -563,9 +566,19 @@ function treeChangelog(dir, into = 'master') {
   };
 }
 
+// tasks.py left for one --left of finish; dry only checks (the main tree's TASKS.md is the one it reads and edits).
+function leftArgs(l, dry) {
+  const a = [path.join(maps, 'trainworld', 'tools', 'tasks.py'), 'left', l.id, '--context', l.context];
+  if (l.title) a.push('--title', l.title);
+  if (l.goal) a.push('--goal', l.goal);
+  if (dry) a.push('--dry-run');
+  return a;
+}
+
 function finishTree(args) {
   const o = { keep: false, dry: false, coauthor: [] };
   const words = [];
+  const left = [];
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a === '--keep-tree') o.keep = true;
@@ -579,6 +592,17 @@ function finishTree(args) {
       if (i + 1 >= args.length) { console.error('--coauthor needs "Name <email>"'); process.exit(2); }
       o.coauthor.push(args[++i]);
     }
+    else if (a === '--no-task') o.noTask = true;
+    else if (a === '--left') {
+      if (i + 2 >= args.length) { console.error('--left needs a task id and a context: --left T-3 "<what is done, what is left>"'); process.exit(2); }
+      if (args[i + 2].startsWith('--')) { console.error(`--left ${args[i + 1]} needs its context in quotes, got ${args[i + 2]}`); process.exit(2); }
+      left.push({ id: args[i + 1].trim(), context: args[i + 2] });
+      i += 2;
+    }
+    else if (a === '--left-title' || a === '--left-goal') {
+      if (i + 1 >= args.length || !left.length) { console.error(`${a} needs a value and follows the --left it belongs to`); process.exit(2); }
+      left[left.length - 1][a.slice(7)] = args[++i];
+    }
     else if (['--task', '--outcome', '--notes', '--log'].includes(a)) {
       if (i + 1 >= args.length) { console.error(`${a} needs a value`); process.exit(2); }
       o[a.slice(2)] = args[++i];
@@ -588,6 +612,17 @@ function finishTree(args) {
   const tasks = o.task ? String(o.task).split(',').map((t) => t.trim()).filter(Boolean) : [];
   if (!message) { console.error('finish needs a commit sentence'); process.exit(2); }
   if (tasks.length && !o.outcome) { console.error('--task needs --outcome "..."'); process.exit(2); }
+  if (o.noTask && (tasks.length || left.length)) { console.error('--no-task is for a landing with no task: drop it, or drop --task and --left'); process.exit(2); }
+  if (!tasks.length && !left.length && !o.noTask) {
+    console.error('finish needs the task\'s fate: --task T-1 --outcome "..." when it is done, --left T-1 "<what is done, what is left>" when the task stays open (its Context is rewritten), or --no-task for tooling with no task');
+    process.exit(2);
+  }
+  for (const l of left) {
+    if (tasks.includes(l.id)) { console.error(`${l.id} is in both --task and --left`); process.exit(2); }
+    const chk = leftArgs(l, true);   // before anything is changed: open task, word limits
+    const r = spawnSync(pythonExe(), chk, { cwd: maps, encoding: 'utf8', windowsHide: true });
+    if (r.status !== 0) { console.error(`--left ${l.id} refused: ${`${r.stdout ?? ''}${r.stderr ?? ''}`.trim()}`); process.exit(2); }
+  }
   const { dir, branch } = treeOf(name);
   const t = intoOf(o.into);
   const into = t.branch;
@@ -602,13 +637,14 @@ function finishTree(args) {
   const tag = o.dry ? '(dry run) ' : '';
   const targetName = t.track ? `${into} (${path.basename(t.dir)})` : 'master';
   const line = (n, text) => console.log(`[${n}/5] ${tag}${text}`);
-  const state = { moved: [], landed: false, wasm: false, removed: false, doneTasks: [], simChanged: false };
+  const state = { moved: [], landed: false, wasm: false, removed: false, doneTasks: [], leftDone: [], simChanged: false };
   let step = 0;
   const later = () => {
     const todo = [];
     if (!state.landed) return todo;
     if (!state.wasm && state.simChanged) todo.push(`npm run wasm --prefix ${path.join(t.dir, 'trainworld', 'app')}`);
     if (!state.removed && !o.keep) todo.push(`node trainworld/checks/agent-tree.mjs remove ${name}`);
+    for (const l of left.filter((l) => !state.leftDone.includes(l.id))) todo.push(`venv\\Scripts\\python.exe trainworld/tools/tasks.py left ${l.id} --context "..."`);
     for (const t of tasks.filter((t) => !state.doneTasks.includes(t))) todo.push(`venv\\Scripts\\python.exe trainworld/tools/tasks.py done ${t} --outcome "..."`);
     return todo;
   };
@@ -689,7 +725,15 @@ function finishTree(args) {
     }
     // 5: tasks
     step = 5;
-    if (!tasks.length) line(5, 'tasks: none given');
+    if (left.length) {
+      for (const l of left) {
+        if (o.dry) continue;
+        run(pythonExe(), leftArgs(l, false), { cwd: maps });
+        state.leftDone.push(l.id);
+      }
+      line(5, `tasks left open: ${left.map((l) => l.id).join(', ')} ${o.dry ? 'would get' : 'got'} the new Context`);
+    }
+    if (!tasks.length) line(5, o.noTask ? 'tasks: none (--no-task)' : 'tasks: none to archive');
     else {
       const archived = fs.existsSync(path.join(maps, 'trainworld', 'ARCHIVE.md')) ? fs.readFileSync(path.join(maps, 'trainworld', 'ARCHIVE.md'), 'utf8') : '';
       const already = [];

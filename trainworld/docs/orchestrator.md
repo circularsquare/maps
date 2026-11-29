@@ -165,7 +165,8 @@ waiting (11-21). If the batch raises the save level, tell her a save made there 
    round of landings, never two at once, no smoke needed, no prompt. The track branch's build only on purpose (11-23):
    `tools/ops/snaptrack.py --log <scratch>\snaptrack.log`, after landings into tw/track or a sync-track.
 4. **Land and archive a tree**: `node trainworld/checks/agent-tree.mjs finish <name> "<sentence>" --task T-1,T-2
-   --outcome "..." [--notes notes/T-1.md]`, `--dry-run` first when unsure, `--coauthor` for a contributor's PR (as
+   --outcome "..." [--notes notes/T-1.md]`; a task the landing leaves open takes `--left T-3 "<context>"` (rewrites its
+   Context, optional `--left-title`, `--left-goal`) and a tree with no task `--no-task`; finish refuses without one. `--dry-run` first when unsure, `--coauthor` for a contributor's PR (as
    earlier commits write it). Quote the final changelog ids it prints; check each change has its item, with an area. A
    moved item that repeats or contradicts an unpublished one: merge or hide it yourself (`changelog.py reword`,
    `hide`), tell her in one line, no question. It first runs the quick checks for the folders the tree changed (typecheck
