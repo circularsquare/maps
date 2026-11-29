@@ -1090,10 +1090,23 @@ class DemandClient {
   // --- Loading only what is needed (T-149) -------------------------------------------------------
 
   /** T-318: the viewed zone alone; empty over dead space, where nothing loads for the view, and
-   * (T-871) zoomed out past `ZONE_LOAD_ZOOM`. */
+   * (T-871) zoomed out past `ZONE_LOAD_ZOOM`. T-4533: there, a zone the player picked (`pickedZone`) is
+   * the one to open, else nothing is needed, the client sits idle and its market (the trips to other places) is
+   * never opened nor calculated. */
   private viewedSet(): Set<CityId> {
     if (this.viewHeld) return new Set();
-    return this.withoutBroken(new Set(viewedZone.peek() && zonesLoadForView.peek() ? [activeCity.peek()] : []));
+    const inView = viewedZone.peek() && zonesLoadForView.peek();
+    const picked = inView ? null : this.pickedZone();
+    return this.withoutBroken(new Set(inView ? [activeCity.peek()] : picked ? [picked] : []));
+  }
+
+  /** The zone the selection is about: a city, the commuters of the zone in view, or a trip with an end in another
+   * zone (the market holds its trips, T-979). */
+  private pickedZone(): CityId | null {
+    const sel = selection.peek();
+    if (sel?.kind === "city") return sel.city as CityId;
+    const leaves = sel?.kind === "trip" && !!sel.to && (!!sel.far || [sel.from, sel.to].some(([x, y]) => zoneAt(...packToLngLat(x, y)) !== activeCity.peek()));
+    return sel?.kind === "commuters" || leaves ? activeCity.peek() : null;
   }
 
   /** T-899: a saved game's pick has not yet moved the camera to the save's own view, so the zone in view is
@@ -1264,10 +1277,8 @@ class DemandClient {
   private marketZones(svc: Service | null): Set<CityId> {
     // T-2802: a small device opens no market: the world's rows and a zone's pack took its one solving worker from 33 to 184 MB on a first line
     if (marketOff()) return new Set();
-    const sel = selection.peek();
     // T-979: a trip with an end in another zone is read from the market too
-    const leaves = sel?.kind === "trip" && !!sel.to && (!!sel.far || [sel.from, sel.to].some(([x, y]) => zoneAt(...packToLngLat(x, y)) !== activeCity.peek()));
-    const picked = sel?.kind === "city" ? sel.city : sel?.kind === "commuters" || leaves ? activeCity.peek() : null;
+    const picked = this.pickedZone();
     return new Set<CityId>([...(this.knownReach() ?? []), ...(svc ? this.nearOf(svc).markets : []), ...(picked ? [picked] : [])]);
   }
   private wantsMarket(svc: Service | null): CityId[] {

@@ -605,7 +605,8 @@ outlines load only above zoom 7.5 (`ZONE_LOAD_ZOOM`, `game/zones.ts`), one level
 zone's own bubbles show (8.5). Further out the overview's one bubble per zone needs no pack (a zone
 not open shows the registry's local trips), outlines are the coarse ones, and only zones a station
 reaches are open, with their markets, so demand figures are the same at every zoom. A viewed zone
-left behind closes as any pack does (T-301: after a minute, or at once past two spare).
+left behind closes as any pack does (T-301: after a minute, or at once past two spare). A zone the selection is
+about (a city picked, T-4533) is the one exception: it opens with its market, so the city view has its trips.
 
 **Nearby zones** are drawn too: every zone whose boundary is on screen (at most
 three, nearest first) shows its own bubbles beside the focused zone's, so a zone line is not a cliff
