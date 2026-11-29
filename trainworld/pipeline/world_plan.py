@@ -3506,6 +3506,108 @@ def carried_relax(units, iso, old):
     return out
 
 
+# T-4743 (her rule 11-29): a replan never leaves land a shipped zone holds in no zone, since players will have built
+# there. A shipped zone row's units skip the density and reach tests, keep_zoned hands any still left over to a zone,
+# and lost_cover measures what of each regrouped shipped row's old extent no row or pack covers after the splice. A unit left
+# out on purpose (LEFT_OUT, de facto lines, zoned_only, outside Europe) is refused, not rezoned: it needs a look.
+_REFUSED = []
+LOST_KM2, LOST_PEOPLE = 1.0, 50  # slivers under both are boundary noise between unit sources
+
+
+def refuse(iso, items):
+    """Records shipped units the replan may not leave unzoned and may not rezone either: [(unit id, why)]."""
+    for uid, why in items:
+        log(f"  {iso} {uid}: in a shipped zone, but {why}; refused (T-4743)")
+        _REFUSED.append((iso, uid, why))
+
+
+def keep_zoned(iso, was_zoned, by, groups, lead_of, members, grown, joined, rows, held, in_pack, take, lines):
+    """{unit: where it went} for the units of shipped zone rows (was_zoned: {unit: old row}) that the regrouping left in
+    no zone, metro or pack: each joins the zone or grown metro holding the most of its old row's other units nearest
+    it, else the old row's leftovers make a zone of their own. Edits groups (and grown or joined) in place."""
+    placed = {i for ids in groups.values() for i in ids} | held | set(in_pack)
+    owners = {("zone", lead): ids for lead, ids in groups.items()}
+    for k, v in grown.items():
+        owners[("metro", k)] = v[0]["units"][iso]
+    for k, add in joined.items():
+        r = next(x for x in rows if x["id"] == k)
+        owners[("row", k)] = list(r["units"][iso]) + add
+    for ids in owners.values():
+        placed |= set(ids)
+    lost = collections.defaultdict(list)
+    for uid, k in was_zoned.items():
+        if uid in by and uid not in placed and not any(uid == u for _, u, _ in _REFUSED):
+            lost[k].append(uid)
+    out = {}
+    for k, ids in lost.items():
+        mine = {uid for uid, kk in was_zoned.items() if kk == k}
+        held_by = {o: [i for i in us if i in mine and i in by] for o, us in owners.items()}
+        held_by = {o: us for o, us in held_by.items() if us}
+        if not held_by:
+            lead = max(ids, key=lambda i: by[i].free)
+            groups[lead] = list(ids)
+            lead_of[lead] = sorted((by[i] for i in ids), key=lambda u: -u.free)
+            for i in ids:
+                members.setdefault(i, [i])
+                out[i] = f"its own zone, the rest of {k}"
+            lines.append(f"  {', '.join(by[i].name for i in ids)}: shipped in {k}, which no new zone holds, kept as a zone (T-4743)")
+            continue
+        for i in ids:
+            g = by[i].geom
+            kind, key = min(held_by, key=lambda o: (min(g.distance(by[j].geom) for j in held_by[o]), -len(held_by[o])))
+            if kind == "zone":
+                groups[key].append(i)
+            elif kind == "metro":
+                take(key, [i], "kept_zoned", {"task": "T-4743"})
+            else:
+                joined[key].append(i)
+            out[i] = key if kind != "zone" else f"zone of {lead_of[key][0].name}"
+            lines.append(f"  {by[i].name}: shipped in {k}, kept zoned with {out[i]} (T-4743)")
+    return out
+
+
+def shipped_extents(ext, changes):
+    """{row id: lon/lat outline} of the shipped zone rows the changes regroup, from the extents before the splice: a
+    pack's own outline differs from its extent by thousands of people at the coast, so the two are not compared."""
+    want = {k for c in changes for k in c.get("shipped", ())}
+    return {f["properties"]["id"]: polygonal(shape(f["geometry"])) for f in ext["features"] if f["properties"]["id"] in want}
+
+
+def lost_cover(ext, before, pk_all, changes, pop):
+    """[(iso, row id, km2, people)] for each shipped zone row the changes regrouped: the part of its outline before
+    (shipped_extents, else its pack's) that no row's extent or remaining pack covers once they are spliced in (T-4743)."""
+    gone = {k for c in changes for k in c["old"]}
+    feats = [polygonal(shape(f["geometry"])) for f in ext["features"]]
+    feats += [q["ll"] for k, q in pk_all.items() if k not in gone]
+    tree = STRtree(feats)
+    out = []
+    for c in changes:
+        for k in c.get("shipped", ()):
+            g = before.get(k) or (pk_all[k]["ll"] if k in pk_all else None)
+            if g is None:
+                continue
+            near = [feats[i] for i in tree.query(g, predicate="intersects")]
+            left = polygonal(g.difference(union_all(near))) if near else g
+            if left is None or left.is_empty:
+                out.append((c["iso"], k, 0.0, 0))
+                continue
+            m = polygonal(to_moll(left))
+            out.append((c["iso"], k, m.area / 1e6, round(float(pop.inside(m)[2].sum()))))
+    return out
+
+
+def check_cover(ext, before, pk_all, changes, pop):
+    """Logs lost_cover's rows and every refused unit; the reasons a replan may not be written (T-4743)."""
+    bad = [f"{iso} {uid}: {why}" for iso, uid, why in _REFUSED]
+    for iso, k, km2, ppl in lost_cover(ext, before, pk_all, changes, pop):
+        over = km2 >= LOST_KM2 or ppl >= LOST_PEOPLE
+        if km2 > 0.01 or ppl:
+            log(f"  {iso} {k}: {km2:.2f} km2 and {ppl:,} people of its shipped land in no zone{' (over the limit)' if over else ''} (T-4743)")
+        if over:
+            bad.append(f"{iso} {k}: {km2:.1f} km2, {ppl:,} people of shipped land left in no zone")
+    return bad
+
+
 def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
     """Whole-country cover (T-723): for each country, its units held by no plan row and by no pack
     (half their people), those under ZONE_MIN_DENSITY (or out of the rule's `reach`) left as dead
@@ -3528,7 +3630,8 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
     pop = Pop()
     doc = json.loads(OUT.read_text(encoding="utf-8"))
     rows = doc["metros"]
-    pk = packs()
+    pk = pk_all = packs()
+    _REFUSED.clear()
     tf = TimezoneFinder()
     ex, kids = geofabrik()
     a2 = iso2s()
@@ -3606,6 +3709,11 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
                and (redo_hand or not r.get("source", {}).get("hand_edit"))
                and ((replan and r.get("status") != "held") or r.get("status", "planned") == "planned")}
         kept = [r for r in rows if r.get("kind") == "zone" and iso in r.get("units", {}) and r["id"] not in old]
+        # T-4743: the units of the shipped zone rows being regrouped; players may have built there, so each stays zoned
+        was_zoned = {uid: k for k, r in old.items() if r.get("status") == "shipped" for uid in r["units"][iso]}
+        have = {u.id for u in units}
+        refuse(iso, [(uid, "no longer a unit of the country (another unit source, held by another country on the ground "
+                      "or on land LEFT_OUT leaves out)") for uid in was_zoned if uid not in have])
         held = {uid for r in rows if r.get("units") and r["id"] not in old for uid in r["units"].get(iso, [])}
         pk = {k: v for k, v in pk.items() if k not in old}
         ptree = STRtree([q["geom"] for q in pk.values()])
@@ -3618,6 +3726,8 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
                                                                 reach[0])))
         for u in units:
             if u.parents and u.parents[0][0] in only and u.id not in only[u.parents[0][0]]:
+                if u.id in was_zoned:
+                    refuse(iso, [(u.id, f"{u.name}: outside the rule's zoned_only units")])
                 if u.id not in held:
                     dead.append({"unit": u.id, "name": u.name, "people": round(u.pop), "outside_zoned": True})
                 continue
@@ -3625,6 +3735,8 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
                 lon, lat = INV.transform(*u.geom.representative_point().coords[0])
                 if not (EUROPE_BOX[0] <= lon <= EUROPE_BOX[2] and EUROPE_BOX[1] <= lat <= EUROPE_BOX[3]):
                     away.append(u.name)
+                    if u.id in was_zoned:
+                        refuse(iso, [(u.id, f"{u.name}: outside EUROPE_BOX")])
                     continue
             x, y, p = pop.inside(u.geom)
             inpk = np.zeros(len(x), bool)
@@ -3636,15 +3748,19 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
             u.px = (x[~inpk], y[~inpk], p[~inpk])
             u.free = float(p[~inpk].sum())
             tot = float(p.sum())
-            if tot > 0 and u.free < UNIT_SHARE * tot:
+            # T-4743: a shipped zone's unit stays its zone's even with most people in another pack, whose outline may
+            # cover only part of its land (Siksika 146 in Calgary's)
+            if tot > 0 and u.free < UNIT_SHARE * tot and u.id not in was_zoned:
                 in_pack[u.id] = most[1]
-            if u.id in held or (tot > 0 and u.free < UNIT_SHARE * tot):
+            if u.id in held or (tot > 0 and u.free < UNIT_SHARE * tot and u.id not in was_zoned):
                 continue
             if u.free <= 0:
                 empty.append(u.id)
                 continue
             dens = u.free / (u.geom.area / 1e6)
-            if reach and near[u.id] < reach[1] and u.free < DEAD_KEEP * floor and u.id not in corridor:
+            if u.id in was_zoned:
+                free.append(u.id)
+            elif reach and near[u.id] < reach[1] and u.free < DEAD_KEEP * floor and u.id not in corridor:
                 dead.append({"unit": u.id, "name": u.name, "people": round(u.free), "within_reach": round(near[u.id])})
             elif dens < min_density and u.free < DEAD_KEEP * floor and level is None:  # a group's own, below
                 dead.append({"unit": u.id, "name": u.name, "people": round(u.free), "per_km2": round(dens, 1)})
@@ -3734,7 +3850,7 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
             zfree, members = [], {}
             for g, mem in got:
                 dens = g.free / (g.geom.area / 1e6)
-                if dens < min_density and g.free < DEAD_KEEP * floor:
+                if dens < min_density and g.free < DEAD_KEEP * floor and not any(i in was_zoned for i in mem):
                     dead += [{"unit": i, "name": by[i].name, "people": round(by[i].free), "group": g.name,
                               "per_km2": round(dens, 1)} for i in mem]
                     continue
@@ -3823,6 +3939,8 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
                     dead.append({"unit": i, "name": by[i].name, "people": round(by[i].free), "alone": True})
         lead_of = {lead: sorted((zby[g] for g in ids), key=lambda u: -u.free) for lead, ids in groups.items()}
         groups = {lead: [m for g in ids for m in members[g]] for lead, ids in groups.items()}
+        kept_zoned = keep_zoned(iso, was_zoned, by, groups, lead_of, members, grown, joined, rows, held, in_pack, take, lines)
+        dead = [d for d in dead if d["unit"] not in kept_zoned]
         log(f"{iso}: {len(units)} units, {len(held)} in plan rows ({len(kept)} zone rows kept), {len(free)} free, {len(dead)} dead space "
             f"(under {min_density:g} a km2{f' or under {reach[1]:,} within {reach[0]:g} km' if reach else ''}: "
             f"{', '.join(d['name'] for d in dead)}); {len(groups)} zones; {len(cities)} units with a city of {city_pop:,}"
@@ -3972,9 +4090,12 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
             rec["taken"] = {"from": DE_FACTO_TAKE[iso], "task": "T-2344", "units": [u.id for u in took]}
         if gap_why:
             rec["gaps"] = {"task": "T-3287", "picks": gap_why, "joined": {k: v for k, v in joined.items() if k not in metros}}
+        if kept_zoned:
+            rec["kept_zoned"] = {"task": "T-4743", "units": kept_zoned}
         if fill or fill_islands:
             rec["metro_fill"] = {"task": "T-3375", "picks": fill, "islands": fill_islands}
         changes.append({"iso": iso, "replan": replan, "old": {k: r["units"][iso] for k, r in old.items()},
+                        "shipped": [k for k, r in old.items() if r.get("status") == "shipped"],
                         "metros": {k: grow[k]["units"][iso] for k in grown},
                         "grown": {**{k: v[0] for k, v in grown.items()}, **{k: v[0] for k, v in joined_rows.items()}},
                         "joined": joined_was, "out": out, "record": rec, "src": src,
@@ -3985,10 +4106,14 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
     assert all(plan_config.is_plan_row(r) or r.get("status") == "held" for r in rows if r.get("kind") == "zone")
     if out_path:  # a dry run: the plan and its extents beside each other, the real ones untouched
         doc, ext = json.loads(OUT.read_text(encoding="utf-8")), json.loads((WORK / "extents.geojson").read_text(encoding="utf-8"))
+        before = shipped_extents(ext, changes)
         splice(doc, ext, changes)
+        bad = check_cover(ext, before, pk_all, changes, pop)
         Path(out_path).write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
         Path(out_path).with_suffix(".extents.geojson").write_text(json.dumps(ext), encoding="utf-8")
         log(f"written {out_path} (a dry run)")
+        if bad:
+            raise SystemExit("shipped land left in no zone; the real run would refuse (T-4743):\n" + "\n".join(bad))
         return
     import shared_lock
     # the runners set row statuses meanwhile: the plan is read again under the lock and only this
@@ -3997,7 +4122,11 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
         doc = shared_lock.read_json(OUT)
         ext_path = WORK / "extents.geojson"
         ext = shared_lock.read_json(ext_path)
+        before = shipped_extents(ext, changes)
         splice(doc, ext, changes)
+        bad = check_cover(ext, before, pk_all, changes, pop)
+        if bad:
+            raise SystemExit("shipped land left in no zone, nothing written (T-4743):\n" + "\n".join(bad))
         shared_lock.write_atomic(ext_path, json.dumps(ext))
         shared_lock.write_atomic(OUT, json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
     log(f"written {OUT}")
@@ -4166,6 +4295,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)  # logs go to cp1252 files under -I; unit names are not
     import shared_lock
     if sys.argv[1:2] == ["zones"]:  # takes the lock only to write (T-1088): its minutes would stall the runners
         main(sys.argv[1:])

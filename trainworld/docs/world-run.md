@@ -106,6 +106,15 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   people in it are its, no zone may wrap it, and the join solves it with the new rows as one of the
   country's members (the registry's `country`). Add `--out <scratch.json>` for a dry run, and read
   its merge log in the plan's `zones.<ISO>.merges` before running the rows.
+- **Zoned land stays zoned** (T-4743, her 11-29): a replan never leaves land a shipped zone holds in no zone, since
+  players will have built there. A shipped row's units skip the density and reach tests and stay free with most of their people in another pack
+  (whose outline may cover only part of their land); one the regrouping still
+  leaves out (an island over the water gap, a far town, a zone too small) joins the new zone, or grown metro, holding
+  its old row's other units nearest it, else its old row's leftovers stay a zone of their own (the plan's
+  `zones.<ISO>.kept_zoned`). After the splice, each shipped row's old extent is checked against the new extents and the
+  packs left: over `LOST_KM2` (1 km2) or `LOST_PEOPLE` (50) uncovered refuses the write, as does a shipped unit left
+  out on purpose (`LEFT_OUT`, de facto lines, `zoned_only`, outside Europe) or no longer a unit; a dry run is written
+  and then exits 1 naming them.
 - **A replan's order** (T-2302): the old rows are retired (unregistered, their files moved out of data/packs) before
   the new rows build, since a build cuts every boundary file in data/packs out of its outline (`osm_units.cut_packs`);
   a new row built beside its old zones' packs comes out a sliver and parks. Building elsewhere first (T-2301) and
