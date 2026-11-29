@@ -1,0 +1,30 @@
+{
+ "id": "t4562-ankara",
+ "task": "T-4562",
+ "what": "Ankara takes in Sincan (PR 46) and Turkey's rows move to the turkey module (PR 45): plan edit, retire sic, rebuild 72 rows, one TR join",
+ "kind": "country",
+ "cmd": [
+  "powershell",
+  "-NoProfile",
+  "-ExecutionPolicy",
+  "Bypass",
+  "-File",
+  "trainworld/notes/T-4562/kit/ankara.ps1",
+  "-All",
+  "-SimDir",
+  "<sim copy folder>"
+ ],
+ "cores": 6,
+ "min": 3,
+ "writes": [
+  "packs",
+  "registry",
+  "plan"
+ ],
+ "locks": "own",
+ "backup": false,
+ "when": "night",
+ "est_min": 240,
+ "hold": "orchestrator: needs the packs lock free (batch3764), a sim copy, and whether PR 45 rides along (-All); notes/T-4562.md State 11-29",
+ "note": "the script backs up (T4562 pre) and claims cores itself; without -All it builds ank alone (about 7 core-min plus the TR join)"
+}
