@@ -59,9 +59,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: world_plan.py refuses or reassigns any change that turns zoned land into dead space; existing replans rechecked.
 - T-4745 [P2] {L:track-rework} {after:T-4521} Plain double track loads as fast as master
   - Context: You, 11-29: the merged build loads NYC 12-23% slower; NYC is all double track, so the rework should recognise plain double track and skip the complex treatment, to load close to master (noise expected).
-- T-4746 [P3] {L:checks} Four worker checks fail on master (taking, 2026-11-29, agent checks4746)
-  - Context: Found by T-4707: t149, t301, t1177-cross-everyday and t1862 fail on HEAD; the first two on market trip totals, maybe the main tree's uncommitted market json.
-  - Other: notes/T-4707.md
 - T-4747 [P2] {L:track-rework} {after:T-4521} Land the line records fix after the merge
   - Context: T-4713's fix (save header per-line records keyed to the ids the load gives) sits in tree icon4713, held so the merge goes first; it changes what a save writes, so a saves review before landing.
   - Other: notes/T-4713.md in tree icon4713
@@ -78,6 +75,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Other: notes/T-4742.md, notes/T-4752.md
 - T-4754 [P3] {L:track-drawing} {after:T-4711} Track levels in 0.2 steps
   - Context: You, 11-29: players want fractional heights so a ramp can span more than one segment while turning. Junctions and stations need fractions too: a new save format, about 150 min (notes/T-4711.md). Shift-click in Any level mode only.
+- T-4755 [P2] {L:board} Waits clear when the task waited on is done (taking, 2026-11-29, agent after4755)
+  - Context: You, 11-29: the board showed T-4521 waiting on T-4519 after T-4519 was archived. 15 such stale waits cleared by hand today.
+  - Goal: tasks.py done and close drop the archived id from other tasks' {after:} tags, and check flags any {after:} naming no open task.
 - T-4562 [P3] {L:region-redraws} Ankara takes in Sincan
   - Context: Spec, dry runs and a one-script job (notes/T-4562/kit/ankara.ps1) are ready, and PR 45's code is in. Waits for the packs lock: batch3764's country builds hold it. Needs a night run, about 4 h with PR 45.
   - Goal: Sincan retired into Ankara and shipped after the Turkey join, PR 46 credited; PR 45's rows rebuilt in the same run.
@@ -282,14 +282,14 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Code health review 11-28: op traits live in about 8 name lists; T-4617's border op is already missing from OWN_STATE_OPS. Waits for the track merge, which edits the same worker files.
   - Goal: One table keyed by op name that the typecheck checks, the border op handled like the fare ops.
   - Other: notes/code-health-2026-11-28-workers.md
-- T-4653 [P3] {L:code-health} {after:T-4648} Metrics script for the code health review
+- T-4653 [P3] {L:code-health} Metrics script for the code health review
   - Context: Code health review 11-28: each reviewer spent about a third of its run building size and churn tables.
   - Goal: One script prints, per area, file sizes, longest functions, churn without data files, fix commits and perfOff uses.
 - T-4151 [P3] {L:checks} The edit bench calculates trips in its loaded pass
   - Context: Calc pass now opens with the demand cache missed (?perfOff flag) and closes the load card; the load calculates ~2 min on NYC in a scratch game. Bench runs were spent on setup faults; no full pass run yet.
   - Goal: One --calculating only NYC pass shows finalAtS and the edits made while trips calculate.
   - Other: notes/T-4144.md
-- T-4142 [P3] {L:frame-rate} {after:T-4114} Frames drop while drawing track during a calculation
+- T-4142 [P3] {L:frame-rate} Frames drop while drawing track during a calculation
   - Context: From T-4136: on the Asia save while trips calculate, drawing track runs at 3-18 frames a second (55 with no track started); likely the worker running previews back to back beside trip workers on a busy machine.
   - Goal: At most one preview per frame, or whatever the measurement shows; 30+ frames a second while drawing track on Asia during a calculation.
   - Other: notes/T-4136.md
@@ -301,7 +301,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: The 1-vCPU fuzz job works (2 runs 11-29, about 7.50 dollars a month at 3 h a day). Left: register the daily task (tools/aws/daily_task.ps1 refused by the permission check; she may run it), the route hang it found (notes/T-4166-route-hang.txt), 4-vCPU benches after the raise.
   - Goal: Daily task running through December, then ask AWS again in early January; first 4-vCPU perf and edit run.
   - Other: notes/T-4166.md
-- T-4168 [P4] {L:solve-speed} {after:T-4158} Does the bus stop merge shift riders one way
+- T-4168 [P4] {L:solve-speed} Does the bus stop merge shift riders one way
   - Context: You, 11-24: "if merging directionally biases things, would it make sense to undo that bias?", then "if its mostly not one directional its fine ... p4". T-4158 saw lines move both ways (Belgrade 704 +34%, 66 -29%) but Auto bus lines lose 1.2% overall.
   - Goal: Net shift by kind of line and trip length on Detroit and Belgrade; a simple correction proposed to you only where it is clearly one way.
   - Other: notes/T-4158.md
@@ -310,7 +310,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Other: notes/T-4071.md group 3
 - T-4053 [P3] {L:borders} Common language border factor
   - Context: Your scratch pad, 11-22: "i think bogota-quito travel might be a bit small? relative to number of planes (liek 6 a day, maybe 2000 people a day vs our 800) i wonder if we should do a like 'common language' border multiplier... and maybe also between like switzerland and france". A new demand factor: the design goes to you first.
-- T-4070 [P2] {L:station-placement} {after:T-4037} Ctrl click draws a station box without snapping
+- T-4070 [P2] {L:station-placement} Ctrl click draws a station box without snapping
   - Context: Your scratch pad, 11-23: "some people also dislike the snapping when drawing station boxes, we can also ctrl click to override here." Same gesture as T-4069; the track rework's station tool (T-4037 g3/g4) is changing placement now, so after that lands.
   - Goal: Ctrl+click draws the station box where the pointer is, no snapping.
 - T-3247 [P2] {L:attractions} {after:next world rebuild} Beach towns and attractions
@@ -457,11 +457,11 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Design agreed 11-21, revised 11-28 after Gemini's two reviews (notes/T-3444-design/README.md). About half of release 1 is built on tw/track: stages 1 to 4c, Add a track, stations off the track in the simulation. Master's 575 commits since 11-23 are being merged in. Release 1 from here about 40-70 h, plus 10-20 h of fixes.
   - Goal: Closes with the last of its stages; release 1 merges into master after the crash round and the Asia edit speed run (T-4519, T-4521).
   - Other: Your notes verbatim: notes/T-3444.md; the plan: notes/T-3444-design/10-build-plan.md. Requirements folded in 11-20 (T-2767, T-2701, T-763): notes/review-edit-speed-2026-11-20.md
-- T-4026 [P2] {L:track-rework} {after:T-3963} TWT7 outside the game before the merge
+- T-4026 [P2] {L:track-rework} TWT7 outside the game before the merge
   - Context: Built 11-28: shonei-server's save check walks TWT7 body levels 1-7 (branch tw-track-save-check, 68c721b, not deployed) and readsave.py reads it. Left at the merge: one side renumbers the save level (master's LMV1 block), the server walks LMV1, rebase, then one deploy on your yes.
   - Goal: A TWT7 save at the final level passes the server check and readsave.py on a real save.
   - Other: notes/T-4026.md
-- T-3958 [P2] {L:track-rework} {after:T-3965} Ship the re-saved sandbox starts at the merge
+- T-3958 [P2] {L:track-rework} Ship the re-saved sandbox starts at the merge
   - Context: Stage 3g landed on tw/track 11-22: `realnet.py resave` re-saves all 41 starts as TWT7 with bundles (same fingerprints, London 256 ms), but data/packs/real keeps today's TWT6 files since master can't read TWT7. T-3965 rebuilds them with station records first.
   - Goal: At the merge, in an empty `REALNET_OUT`, `realnet.py resave` exits 0 with 41 lines, then `realnet.py ship` (never ship without it: stale October files). Steps in notes/T-3958.md.
   - Other: notes/T-3958.md (on tw/track).
@@ -479,11 +479,11 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-4685 [P4] {L:region-redraws} Mirwah and Mehrabpur names in capitals
   - Context: From T-2251: zone names "MIRWAH" and "MEHRABPUR" show in raw capitals; six border towns' centres also sit just outside their outlines (points in notes/T-2251.md).
   - Goal: Normal-case names, and the six centres inside their outlines, at those zones' next rebuild.
-- T-4521 [P2] {L:track-rework} {after:T-4519} Release 1 merged into master (taking, 2026-11-29, agent gates4521b)
+- T-4521 [P2] {L:track-rework} Release 1 merged into master (taking, 2026-11-29, agent gates4521b)
   - Context: Stage 5 in .tw-trees/gates4521b: master c4b1c4b4d merged (1 conflict), Rust and typecheck pass; the commit was refused, so it is staged. NYC's slower load is likely the old-save conversion every load of that save runs (station merge rounds). Left: commit, T-4707/T-4718 merge, NYC and Asia benches, reference saves, smoke, T-4026 deploy, your play.
   - Goal: tw/track merged into master; no number more than 10% worse than master's, or the trade-off brought to you.
   - Other: About 3-5 h. notes/T-3444-design/10-build-plan.md "Gates"
-- T-3968 [P3] {L:track-rework} {after:T-3967} Draw up to sixteen tracks in one stroke
+- T-3968 [P3] {L:track-rework} Draw up to sixteen tracks in one stroke
   - Context: The More button's count stepper (3 to 16) and its two layouts, Side by side and By direction, which only preset the tracks' ways. Adding one track, its price and removing one moved to T-4024 and 3e.
   - Goal: 6 tracks drawn by direction in one stroke, priced by the per-track rule.
   - Other: Files: ToolBar.tsx, wasm/draw.rs. 3-4 h. stage 6a
@@ -491,7 +491,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Drawing by direction, the peel-off and the flying split (T-3348's stages 2-3); crossing flat with ramps off. AA/BB and ABBA themselves are just ways set per track (from 3f).
   - Goal: Locals and expresses on AA/BB with no flat crossing at the split.
   - Other: Closes T-3348 and T-340 with 6c. Files: wasm/draw.rs, flyover.rs, tools.ts. 5-6 h. stage 6b
-- T-3970 [P3] {L:quad-track} {after:T-3967} One line over several tracks
+- T-3970 [P3] {L:quad-track} One line over several tracks
   - Context: The hidden twin line goes; a line runs equal shares of its trains on each track it uses; panels read one line.
   - Goal: The t3333 save gives the same trains and rides.
   - Other: Side by side with 6a and 6b. Closes T-3335. Files: twin.rs, service.rs, world.rs twin_ops, the line panel. 3-5 h. stage 6c. Nudges and retime's plan memo by pattern: notes/T-3444-design/10-build-plan.md "What later master changes mean"
@@ -522,7 +522,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-3977 [P3] {L:track-rework} {after:T-3975} Getting on and off sides
   - Context: Faces on platform edges for the Spanish solution; no effect on the figures for now (decision 22).
   - Other: Side by side with 9a. Files: the platform record, StationSides.tsx, stationGeometry.ts. 2-4 h. stage 9b
-- T-3978 [P3] {L:route-choice} {after:T-3962} Island change counts one minute
+- T-3978 [P3] {L:route-choice} Island change counts one minute
   - Context: Your decision 23: a change between the two edges of one island counts 1 minute instead of 2, as flavour.
   - Goal: The kernel test passes; ceiling tests unchanged.
   - Other: Side by side with anything. Files: demand kernel change cost, demand-worldwide.md. 2-3 h. stage 9c
@@ -530,7 +530,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Platforms between two bundles' tracks where they split; the drawn platform from T-3859.
   - Goal: A wedge station at a Y works.
   - Other: Closes T-3859. 4-6 h. stage 10
-- T-3980 [P3] {L:stops} {after:T-3962} Exact stops in running order
+- T-3980 [P3] {L:stops} Exact stops in running order
   - Context: A line's stops as stop points in running order, out and back; switching between simple and exact both ways with a notice.
   - Goal: A line listed exactly as its simple stops gives the same runs and demand arrays.
   - Other: Side by side with 7 and 8, not with 6c. Files: wasm/lines.rs, LineData, demandClient.ts. 5-6 h. stage 11a
@@ -549,7 +549,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Island or side platforms and track order (AA/BB against side by side) for the sandbox starts and the 34 extract cities.
   - Goal: The starts build; rides within 2%.
   - Other: Also after stage 4f. 4-6 h. stage 12b
-- T-3985 [P4] {L:real-networks} {after:T-3965} One station per real station in starts
+- T-3985 [P4] {L:real-networks} One station per real station in starts
   - Context: Your decision 26 (low priority): a stop where local and express tracks run side by side becomes one station with four platforms; separate lines under one name stay separate stations in one complex.
   - Goal: Every start loads settled; rides within 2%.
   - Other: 2-3 h. stage 12c
@@ -791,11 +791,11 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Your 11-27: single-train moves, a 90 s minimum gap between lines at shared stops and an auto-space option per line land in one release with the real-gap waits (T-4514). 15 of 18 stages landed, all switched off until T-4559. Left: T-4554 (speed), T-4559, T-4560.
   - Goal: The last three stages landed and everything switched on; closes with T-4560.
   - Other: notes/T-4511.md
-- T-4554 [P2] {L:timetables} {after:T-4553} Auto-space fast enough on Belgrade
+- T-4554 [P2] {L:timetables} Auto-space fast enough on Belgrade
   - Context: Auto-space works in the sim, off until T-4559. Sped up 11-29 with the same moves: an edit in Belgrade's 10-line group takes 45-56 ms with every line on (was 96-110), 28-32 ms with the gap alone (was 44). The 25 ms goal can't be met by auto alone.
   - Goal: An edit under 25 ms natively with every Belgrade line on, or the pass runs after the edit shows up.
   - Other: notes/T-4511.md "Stages"
-- T-4559 [P2] {L:timetables} {after:T-4558} Switch on waits, gap and controls
+- T-4559 [P2] {L:timetables} Switch on waits, gap and controls
   - Context: Stage 17 of 18 (T-4511). Everything goes on together. Estimates: Belgrade -3.9% rail trips with the gap, -2.2% with auto-space on every line, against -4.7% for the waits alone; NYC unchanged.
   - Goal: You see Belgrade's figure diff before it lands; NYC to the bit; edits within 10% of master's. 1-1.5 h.
   - Other: notes/T-4511.md "Stages"
@@ -1063,7 +1063,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: You, 11-20: pack rather than drop, "we dont really have to do anything there til we get cloesr to the limit". Measured 11-20: 5.05 GB is 55% backups, 35% current saves, 9.5% pictures; the 16 GB cap fills Dec 5-10 at today's growth. A backup stored as a difference is 6-16% of its size; packing frees about 1.26 GB now.
   - Goal: Packing deployed, with the games cap raised to about 24 GB (safe on the disk), before the store reaches 12 GB.
   - Other: notes/T-3821.md, notes/T-3243.md "Games"
-- T-2374 [P3] {L:cleanup} {after:T-2486} Split the two demand files left
+- T-2374 [P3] {L:cleanup} Split the two demand files left
   - Context: Split 11-20: the clock worker (5,298 to 1,295 lines plus ten files), the renderer (2,507 to 1,155 plus three) and tools.ts (2,406 to 1,359 plus five). Left: demandClient.ts about 5,500 lines and demand.worker.ts about 2,900; they wait on binzip (T-2486), which edits demandClient.
   - Goal: Moves only, one agent per file: demandClient under 3,000 lines, demand.worker under 1,500, every new part under 1,500, no function over 400 lines; typecheck and smoke pass.
   - Other: Pieces and seams in notes/review-cleanup-2026-11-20.md; demandClient and demand.worker from notes/T-2360.md stage 7.

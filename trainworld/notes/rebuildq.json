@@ -2577,7 +2577,8 @@
       "backup": false,
       "when": "any",
       "est_min": 120,
-      "note": "chg 16.4M -> 17.6M game people, hull 0.69 -> 0.69, ring none (dry in notes/T-4366/dry); before and after sheet artifacts/trainworld/review/t4366-jianyang.png; chg and its join are the only build; zone-names drops jny; an interrupted chain leaves jny retired and chg planned, so run the last two steps by hand; notes/T-4366.md"
+      "note": "chg 16.4M -> 17.6M game people, hull 0.69 -> 0.69, ring none (dry in notes/T-4366/dry); before and after sheet artifacts/trainworld/review/t4366-jianyang.png; chg and its join are the only build; zone-names drops jny; an interrupted chain leaves jny retired and chg planned, so run the last two steps by hand; notes/T-4366.md",
+      "hold": "her yes: Jianyang (1.13M) retires into Chengdu's zone (17.6M game people); sheet artifacts/trainworld/review/t4366-jianyang.png"
     }
   ]
 }

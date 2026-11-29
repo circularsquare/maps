@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-4746 [P3] {L:checks} Four worker checks fail on master (2026-11-29): t149, t301, t1177-cross-everyday and t1862 were stale, not the code: market trips follow every open pack since T-4192, the packs carry everyday pairs, and t1862 still used the three-row layout. Checks fixed, all pass.
 - T-4366 [P3] {L:region-redraws} Zone oddities found by the ranking (2026-11-29): Jianyang joins Chengdu's metro (Tianfu airport comes into Chengdu's zone), the Mirwah, Tabatinga and Mae Sot centres move onto their own towns, Shenzhen Bay was already fixed by T-3428; all as queued plan edits and rebuilds (notes/T-4366.md)
 - T-4710 [P3] {L:borders} Japan's missing car ferries between islands (2026-11-29): Hoyo Strait ferries added (vehicle=yes query, Overpass extra ways); Kii and Ise lose to the road by the ferry price, as designed; rebuild queued held.
 - T-4718 [P2] {L:route-choice} Riders skip an infrequent direct line (2026-11-29): closed without code: working as ridden (her 11-29); recorded in DECISIONS Demand to recognise future reports; bus-stop read-out fix landed. notes/T-4718.md.
