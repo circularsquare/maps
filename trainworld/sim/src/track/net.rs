@@ -506,6 +506,17 @@ impl LineData {
         any
     }
 
+    /// T-4819: its one-way stops at the stations `flipped` names, anchors whose piece now runs against the one they were
+    /// on, served from the same side of the track: a side at an anchor is a way along its piece. True where any changed.
+    pub fn ones_flipped(&mut self, flipped: impl Fn(u32) -> bool) -> bool {
+        let mut any = false;
+        for x in self.ones.iter_mut().filter(|x| x.1 < 2 && flipped(x.0)) {
+            x.1 ^= 1;
+            any = true;
+        }
+        any
+    }
+
     /// T-4771: its `StopRules`.
     pub fn rules(&self) -> StopRules<'_> {
         StopRules { ones: &self.ones, plats: &self.plats }

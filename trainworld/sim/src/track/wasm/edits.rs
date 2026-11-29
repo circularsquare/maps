@@ -806,6 +806,7 @@ impl TrackApi {
             Some(&(_, flip, recs)) => (side ^ flip as u8, joined_key(recs, k, flip)),
             None => (side, k),
         });
+        crate::track::world::ones_flipped(net, &mut ops, |m| renamed.iter().any(|x| x.0 == m && x.1));
         Some((ops, s))
     }
 

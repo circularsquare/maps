@@ -449,18 +449,29 @@ pub(crate) fn last_line_mut(ops: &mut [Op], l: u32) -> Option<&mut Option<LineDa
 }
 
 /// T-4771: `ops`, an edit renaming platforms (`PlatformsAt::slots_moved`), with every line's platform picks renamed by the
-/// same map `to` (`LineData::plats_moved`): in the batch's own op for the line where it has one, so its other changes
-/// stay, else in an op of its own after the rest.
+/// same map `to` (`LineData::plats_moved`, `lines_renamed`).
 pub(crate) fn plats_renamed(net: &Network, ops: &mut Vec<Op>, to: impl Fn(u32, u8, u8) -> (u8, u8)) {
-    for l in (0..net.line_count() as u32).filter(|&l| net.line_ok(l) && !net.line_plats(l).is_empty()) {
+    lines_renamed(net, ops, |l| !net.line_plats(l).is_empty(), |d| d.plats_moved(&to));
+}
+
+/// T-4819: `ops`, an edit joining pieces, with every line's one-way stops at the anchors `flipped` names (on a piece
+/// that ran against the joined one) turned with their piece (`LineData::ones_flipped`), as `plats_renamed` does picks.
+pub(crate) fn ones_flipped(net: &Network, ops: &mut Vec<Op>, flipped: impl Fn(u32) -> bool) {
+    lines_renamed(net, ops, |l| net.line_ones(l).iter().any(|x| x.1 < 2 && flipped(x.0)), |d| d.ones_flipped(&flipped));
+}
+
+/// `ops` with `rename` applied to each line `has` names: in the batch's own op for the line where it has one, so its
+/// other changes stay, else in an op of its own after the rest where `rename` changed it.
+fn lines_renamed(net: &Network, ops: &mut Vec<Op>, has: impl Fn(u32) -> bool, rename: impl Fn(&mut LineData) -> bool) {
+    for l in (0..net.line_count() as u32).filter(|&l| net.line_ok(l) && has(l)) {
         match last_line_mut(ops, l) {
             Some(Some(d)) => {
-                d.plats_moved(&to);
+                rename(d);
             }
             Some(None) => {}
             None => {
                 let Some(mut d) = net.line_data(l) else { continue };
-                if d.plats_moved(&to) {
+                if rename(&mut d) {
                     ops.push(Op::Line { id: l, data: Some(d) });
                 }
             }

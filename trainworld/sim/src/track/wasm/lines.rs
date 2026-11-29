@@ -421,9 +421,11 @@ impl TrackApi {
     /// makes sense (`settle_ones`: the way the line goes there unless the other turns back less), put
     /// in where `add_stop` puts it if it is no stop yet; the other run passes it, or keeps to its own
     /// track. On such a stop already, it is
-    /// served both ways again. A station with its platform on one track is one way already: it goes in
+    /// served both ways again. T-4817: on an end of an open line, or a stop its route already serves one way
+    /// (`line_stop_ways`), it does nothing. A station with its platform on one track is one way already: it goes in
     /// as `add_stop` puts it. A one-way station (T-3960) goes in with no pick, served one way; on the
-    /// line, its pick is dropped (one way) or made again (both ways). 2 when there is nowhere to put it.
+    /// line, its pick is dropped (one way) or made again (both ways), where there is one to make. 2 when there is
+    /// nowhere to put it.
     pub fn one_way_stop(&mut self, id: u32, station: u32) -> u32 {
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
         let net = &self.w.net;
@@ -440,15 +442,23 @@ impl TrackApi {
                 return self.add_stop_with(id, station, Some((station, false)));
             }
             let on = super::super::perdir::pick_of(&d.picks, station).is_none();
+            let was = d.picks.clone();
             settle_picks(net, id, &mut d, Some((station, on)));
+            if d.picks == was {
+                return 0;
+            }
             return self.run(Op::Line { id, data: Some(d) });
         }
         if !net.can_one_stop(station) {
             return if d.stops.contains(&station) { 0 } else { self.add_stop(id, station) };
         }
         if d.stops.contains(&station) {
+            let end = !closed(&d.stops) && (d.stops.first() == Some(&station) || d.stops.last() == Some(&station));
             if let Some(k) = d.ones.iter().position(|x| x.0 == station) {
                 d.ones.remove(k);
+            } else if end || self.line_stop_ways(id).chunks_exact(2).any(|c| c[0] as u32 == station) {
+                // T-4817: an end is served as its runs go there, whatever is set (`Network::legs` reads no end)
+                return 0;
             } else {
                 d.ones.push((station, 2));
             }
@@ -681,38 +691,18 @@ impl TrackApi {
     }
 
     /// T-3122: the stations a line serves one way only, `[node, heading]` each: its trains stop
-    /// there only heading `heading` (radians, world frame), on a one-way loop or at a one-track
-    /// station on double track (T-3332). A station it passes going the other way
-    /// too, or turns back at, is served both ways and left out (a loop stops at every pass, and a
-    /// pass it skips is one straight after a stop there: a terminal whose loop has no stop), as is
-    /// every stop of a line run both ways. The one answer to "which way does this line stop here" for
+    /// there only heading `heading` (radians, world frame). On a one-way loop, a station it passes
+    /// going the other way too, or turns back at, is served both ways and left out (a loop stops at
+    /// every pass, and a pass it skips is one straight after a stop there: a terminal whose loop has
+    /// no stop); on a line run both ways, a station where every train stopping there heads the same
+    /// way (`two_way_stop_ways`). The one answer to "which way does this line stop here" for
     /// the map's half dots, the stop list and the hover's chevrons. A bus or ferry loop run one way
     /// answers the same way with the stop's id in place of the node (`route_stop_ways`, T-3142).
     pub fn line_stop_ways(&self, line: u32) -> Vec<f64> {
         let Some(ls) = self.svc_line(line) else { return vec![] };
         let net = &self.w.net;
-        // T-3332: a line run both ways stops one way at a one-track station on double track, the
-        // way its platform's trains run
-        let one_way_at = |n: u32| net.one_side(n).map(|s| [n as f64, net.node_heading[n as usize] + if s == 0 { 0.0 } else { PI }]);
         if !ls.one_way {
-            // T-3565: a one-way station, which the run on the other track passes
-            let mut legs: Vec<u32> = ls.runs.iter().flat_map(|r| r.away.iter().map(|x| x.1)).collect();
-            legs.sort_unstable();
-            legs.dedup();
-            // T-3711: a one-way stop the player set, the way trains arriving by its side run
-            let ones = net.line_ones(line);
-            let forced = |n: u32| net.one_stop_side(ones, n).map(|w| net.node_heading[n as usize] + if w == 0 { 0.0 } else { PI });
-            let legs: Vec<f64> = legs.into_iter().filter_map(|n| net.leg_heading(n).or_else(|| forced(n)).map(|th| [n as f64, th])).flatten().collect();
-            if ls.is_bus() || !ls.stops.iter().any(|&n| net.one_side(n).is_some()) {
-                return legs;
-            }
-            // T-3348: a stop whose two runs stop at platforms of their own is served both ways
-            let n = ls.stops.len();
-            let split = |k: usize| ls.stop_node(0, k) != ls.stop_node(1, n - 1 - k);
-            let mut out: Vec<u32> = (0..n).filter(|&k| !split(k)).map(|k| ls.stops[k]).filter(|&n| net.one_side(n).is_some()).collect();
-            out.sort_unstable();
-            out.dedup();
-            return out.into_iter().filter_map(one_way_at).flatten().chain(legs).collect();
+            return if ls.is_bus() { vec![] } else { two_way_stop_ways(net, ls) };
         }
         if let Some(plan) = ls.bus.as_ref() {
             let l = line as usize;
@@ -1626,6 +1616,62 @@ fn chain_ops(n: &Network, chains: Vec<(u32, Vec<OuterGroup>)>) -> Vec<Op> {
         d.outer = outer.to_vec();
         Some(Op::Line { id: l, data: Some(d) })
     }).collect()
+}
+
+/// T-4817: `line_stop_ways` for a rail line run both ways, `[node, heading]` per station where every train stopping
+/// there heads the same way. Each run's way at a stop is read on the track it stops on (`stop_heading`), so it holds
+/// for one-way track, a one-track station, a one-way stop the player set and a line end its trains leave the way they
+/// came alike. A stop is weighed whole first: one whose two runs stop at platforms of their own heading opposite ways
+/// (T-3348) is served both ways at both. A station at several stops (a loop's ends) is one way only where each is,
+/// the same way.
+fn two_way_stop_ways(net: &Network, ls: &crate::track::service::LineSvc) -> Vec<f64> {
+    let n = ls.stops.len();
+    let paths = ls.runs.each_ref().map(|r| r.piece_path(net));
+    // per station, the heading its trains stop with; None once they stop both ways
+    let mut ways: Vec<(u32, Option<f64>)> = vec![];
+    for k in 0..n {
+        let mut at: Vec<(u32, Option<f64>)> = vec![];
+        for (r, run) in ls.runs.iter().enumerate() {
+            let j = if r == 0 { k } else { n - 1 - k };
+            if run.passes(j) {
+                continue;
+            }
+            let Some(&i) = run.stop_idx.get(j) else { continue };
+            let Some(&node) = run.nodes.get(i as usize) else { continue };
+            let turn = run.turn.get(j).copied().unwrap_or(false);
+            at.push((node, if turn { None } else { stop_heading(net, &paths[r], i as usize, node) }));
+        }
+        let one = at.first().and_then(|x| x.1).filter(|&h| at.iter().all(|x| x.1.is_some_and(|g| (g - h).cos() > 0.0)));
+        for &(node, h) in &at {
+            let h = one.and(h);
+            match ways.iter_mut().find(|w| w.0 == node) {
+                Some(w) => {
+                    if !w.1.zip(h).is_some_and(|(a, b)| (a - b).cos() > 0.0) {
+                        w.1 = None;
+                    }
+                }
+                None => ways.push((node, h)),
+            }
+        }
+    }
+    ways.into_iter().filter_map(|(node, h)| h.map(|h| [node as f64, h])).flatten().collect()
+}
+
+/// T-4817: the heading (radians, world frame) of a run over `path` stopping at its node `i` (`node`): the way it
+/// arrives there, at its start the way it leaves; None where it turns back there or a side is not known.
+fn stop_heading(net: &Network, path: &[PathEntry], i: usize, node: u32) -> Option<f64> {
+    // 0 along the node's heading, 1 against it: a train arriving by side 0, or leaving by side 1, runs along it
+    let arrive = if i > 0 { Some(net.arrive_side(*path.get(i - 1)?)?) } else { None };
+    let leave = match path.get(i) {
+        Some(&p) => Some(1 - net.leave_side(p)?),
+        None => None,
+    };
+    let way = match (arrive, leave) {
+        (Some(a), Some(l)) if a != l => return None,
+        (Some(w), _) | (None, Some(w)) => w,
+        (None, None) => return None,
+    };
+    Some(net.node_heading[node as usize] + if way == 0 { 0.0 } else { PI })
 }
 
 /// T-3142: `line_stop_ways` for a bus or ferry loop run one way. A stop is served one way when the route passes its

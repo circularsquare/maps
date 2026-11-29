@@ -279,3 +279,76 @@ fn a_circle_with_one_branch_run_both_ways_keeps_its_reversal_until_set_one_way()
     assert_eq!(a.line_loop(id), 2);
     assert!(a.line_reversals(id).is_empty());
 }
+
+/// T-4817 (her case, 11-29): a ring of 3 km, two-way double track from Q (-60 degrees) through P (0) to X (60), one-way
+/// single track on round from X through R (180) to Q, counterclockwise; stations at P and R only. The line P - R runs
+/// out round the one-way track and back on round the same way, so both its runs stop at P heading north, as at R: both
+/// are half dots, and a shift-click on either does nothing.
+#[test]
+fn t4817_a_line_out_and_on_round_a_one_way_loop_stops_one_way_at_both_ends() {
+    let mut w = world();
+    let r = 3000.0;
+    let ns: Vec<u32> = (0..6).map(|i| {
+        let a = i as f64 * std::f64::consts::PI / 3.0;
+        node(&mut w, r * a.cos(), r * a.sin(), 0)
+    }).collect();
+    let pi = r / (std::f64::consts::PI / 6.0).cos();
+    for i in 0..6 {
+        let a = (i as f64 + 0.5) * std::f64::consts::PI / 3.0;
+        let e = edge(&mut w, ns[i], ns[(i + 1) % 6], &[(pi * a.cos(), pi * a.sin())], 0).unwrap();
+        if (1..5).contains(&i) {
+            let mut d = w.net.edge_data(e).unwrap();
+            d.tracks = crate::track::tracks::Tracks::new(1);
+            d.tracks.set_way(1);
+            w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
+        }
+    }
+    let (p, r) = (ns[0], ns[3]);
+    station(&mut w, p, 200);
+    station(&mut w, r, 200);
+    let mut a = api(w);
+    let id = clicked(&mut a, &[p, r]);
+    assert_eq!((a.line_loop(id), a.line_one_way(id)), (0, false), "an open line run both ways");
+    assert!(a.w.svc.lines[id as usize].ok);
+    let ways: Vec<(u32, f64)> = a.line_stop_ways(id).chunks_exact(2).map(|c| (c[0] as u32, c[1])).collect();
+    let at = |s: u32| ways.iter().find(|x| x.0 == s).map(|x| x.1.sin());
+    assert!(at(p).is_some_and(|y| y > 0.99), "P one way, north: {ways:?}");
+    assert!(at(r).is_some_and(|y| y < -0.99), "R one way, south: {ways:?}");
+    let was = a.w.net.line_data(id);
+    for s in [p, r] {
+        assert_eq!(a.one_way_stop(id, s), 0, "{}", a.issues());
+        assert!(a.w.net.line_data(id) == was, "a shift-click on {s} changes nothing");
+    }
+}
+
+/// T-4819: W - M drawn east and C - M drawn west, a one-way stop the player set at an anchor on C - M; the pieces joined
+/// across M (`unjoin_near`) put the anchor on a piece running against its old one, and the stop is still served by the
+/// trains heading the way they were; the undo puts the side back.
+#[test]
+fn t4819_a_one_way_stop_keeps_its_way_when_its_piece_joins_the_other_way() {
+    let mut w = world();
+    let (wn, m, c) = (node(&mut w, 0.0, 0.0, 0), node(&mut w, 2000.0, 0.0, 0), node(&mut w, 4000.0, 0.0, 0));
+    let wm = edge(&mut w, wn, m, &[], 0).unwrap();
+    let cm = edge(&mut w, c, m, &[], 0).unwrap();
+    station(&mut w, wn, 200);
+    station(&mut w, c, 200);
+    terminals_at_dead_ends(&mut w);
+    let (px, py, _) = crate::track::geom::pos_at(w.net.edge_pieces(cm), 1000.0);
+    let s = node(&mut w, px, py, 0);
+    let st = crate::track::net::StationData { platform: 200, name: "A".into(), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: w.net.anchor_at(cm, 1000.0, 0).into(), id: None };
+    w.apply(Op::Station { node: s, data: Some(st) }).unwrap();
+    let mut a = api(w);
+    let id = clicked(&mut a, &[wn, s, c]);
+    assert_eq!(a.one_way_stop(id, s), 0, "{}", a.issues());
+    let ones = a.w.net.line_ones(id).to_vec();
+    assert!(matches!(ones[..], [(x, side)] if x == s && side < 2), "{ones:?}");
+    let way = |a: &TrackApi| a.line_stop_ways(id).chunks_exact(2).find(|c| c[0] as u32 == s).map(|c| c[1]);
+    let before = way(&a).expect("served one way");
+    let (ops, _) = a.unjoin_near(wm, 1990.0, 50.0).expect("W - M and C - M join across M");
+    assert_eq!(a.run(Op::Batch(ops)), 0, "{}", a.issues());
+    assert!(!a.w.net.edge_ok(cm), "joined");
+    assert_eq!(a.w.net.line_ones(id), &[(s, ones[0].1 ^ 1)], "the side along the joined piece");
+    assert!(way(&a).is_some_and(|h| (h - before).cos() > 0.99), "the same way: {before} then {:?}", way(&a));
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_ones(id), &ones[..]);
+}

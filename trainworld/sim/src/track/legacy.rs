@@ -512,5 +512,6 @@ pub fn merge_ops(net: &Network, m: &Merge) -> Vec<Op> {
         Some(&(_, flip, recs)) => (side ^ flip as u8, joined_key(recs, k, flip)),
         None => (side, k),
     });
+    super::world::ones_flipped(net, &mut ops, |a| renamed.iter().any(|x| x.0 == a && x.1));
     ops
 }
