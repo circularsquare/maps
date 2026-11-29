@@ -206,7 +206,7 @@ def _quiet_block(tasks, r, sid, agents):
         "Check each one now: read the tail of its output file. If it is alive and working, carry on. If it has finished, "
         "tasks.py release <name>. If it died, tasks.py release <name>, then start a fresh agent on its tree "
         "(tasks.py launch <new name> --task <id> --tree <tree>, brief it to carry on from notes/<id>.md and the tree's "
-        "changes). Then end your turn with the full account for Anita, not only what is new.")}
+        "changes).")}
 
 
 def floor_block(data):
@@ -238,13 +238,13 @@ def floor_block(data):
         why = (f"Only {n} agents run on the board (minimum {tasks.MIN_AGENTS}, aim 6-8)" if n < tasks.MIN_AGENTS
                else f"{free} cores are free and only {n} agents run")
         reason = (f"{why}. Start {top} ({titles.get(top, '')}) from Up next now: tasks.py launch, then Agent "
-                  "(docs/orchestrator.md). Then end your turn with the full account for Anita, not only what is new.")
+                  "(docs/orchestrator.md).")
     elif len(upnext) < tasks.UPNEXT_MIN:
         sig = f"refill:{len(upnext)}:{n}"
         pick = ", ".join(others[:4])
         reason = (f"Up next has {len(upnext)} startable tasks (keep {tasks.UPNEXT_MIN}). Unblock the ones waiting on a task, "
                   f"or add ready ones now: tasks.py upnext add <ids>" + (f" (ready: {pick})" if pick else "")
-                  + ". Then end your turn with the full account for Anita, not only what is new.")
+                  + ".")
     else:
         state.unlink(missing_ok=True)
         return None
