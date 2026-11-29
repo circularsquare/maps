@@ -10,6 +10,7 @@ a process (register.py holds "registry" and calls market_zones.main, which takes
 use, always taken in this order when nested:
 
     extract-<name>  a Geofabrik extract, for a whole region (one run reads and deletes it)
+    osm-open        osm_features' GDAL reader opening, while it waits for free commit for its node index (T-1080)
     packs           a joint solve (it waits for every gate-<batch> to go; no gate starts while held)
     gate-<batch>    a region's gate, snapshot to verdicts (gates of several runs overlap)
     registry        registry.json, market-rows.json, data/work/market_rows.json, the .market.json files

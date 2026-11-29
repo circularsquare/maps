@@ -45,7 +45,8 @@ to 7 and 11 of `docs/adding-a-city-by-hand.md` for it, with the gate (its sectio
 up to 12 on an overnight run Anita approves). A run builds `--workers` rows at once (default N),
 each step of a build on one thread, since a build step keeps about 0.9 of a core busy whatever
 threads it is given (T-966). The workers are the run's slots: a gate chunk takes 2 of them and an
-extract's read 1 while builds go on, builds waiting meanwhile (T-1978, T-1980); the join's steps,
+extract's read 1 while builds go on, builds waiting meanwhile (T-1978, T-1980); a GDAL read of an extract
+waits, under the `osm-open` lock, until its node index (up to 6 GB) fits under Windows' free commit, up to 4 h (T-1080); the join's steps,
 which run with no build, take all N. `--port` its own Vite
 for the browser check (default 6360); a run stops at its start, and before each gate, when
 something already answers on that port (T-1079, T-1986). Set `TW_SIM_DIR` and `TW_CARGO_TARGET_DIR` when the tree's
