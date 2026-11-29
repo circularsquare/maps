@@ -100,6 +100,9 @@ function hashOf(parts: (ArrayBufferView | string)[]): string {
 export function splitClusters(n: DemandNetwork, cities: { id: CityId; box: Box }[], marketZones: Float64Array | null, rounds: number, whole = false, oneMarket = false): Cluster[] {
   const market = !!marketZones;
   const S = n.stXY.length / 2, L = n.lineN.length, P = cities.length;
+  // (each cluster's run times and trains an hour are cut out period by period; the sim's older layout of three rows,
+  // which `per_period` still takes, would hand a cluster another line's, T-4707)
+  if (n.times.length !== TIMES_PER_STOP * n.stops.length || n.tph.length !== PERIODS.length * L) throw new Error(`demand network: ${n.times.length} run times and ${n.tph.length} trains an hour for ${L} lines of ${n.stops.length} stops, not ${TIMES_PER_STOP} a stop and ${PERIODS.length} a line`); // i18n-ignore
   const lineOff = lineOffsets(n);
   // T-377: per open 6 km zone its world id, then its sites' box in degrees (`IntercityApi.zone_boxes`)
   const M = marketZones ? marketZones.length / 5 : 0;

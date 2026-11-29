@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ARTIFACTS, bundleDemandWorker, startWorker, workerPack as pack, marketPacks, marketRows } from './lib.mjs';
+import { ARTIFACTS, bundleDemandWorker, startWorker, workerPack as pack, marketPacks, marketRows, network as libNetwork } from './lib.mjs';
 const wrapper = await bundleDemandWorker('t409');
 const start = () => startWorker(wrapper);
 // T-2527: four packs, so that each test line crosses a zone line. The Boston line runs from South Station
@@ -22,26 +22,7 @@ const LINES = {
   bos: [[-71.0552, 42.3523], [-71.2410, 42.0090], [-71.3140, 42.0090], [-71.4128, 41.8290]],
   phl: [[-75.1818, 39.9556], [-75.4830, 40.0420], [-75.7040, 40.0060], [-76.1000, 40.0200]],
 };
-// lib.mjs's network(), for these lines
-const FRAME = { kind: 'equirect', lon: -73.985, lat: 40.758 }, R = 6371008.8, RAD = Math.PI / 180;
-const xyOf = ([lon, lat]) => [R * (lon - FRAME.lon) * RAD * Math.cos(FRAME.lat * RAD), R * (lat - FRAME.lat) * RAD];
-function network(ids, tph = { bos: [12, 10, 6], phl: [12, 10, 6] }) {
-  const stXY = [], lineN = [], stops = [], times = [], tphs = [], cars = [], hopKm = [];
-  for (const id of ids) {
-    const s0 = stXY.length / 2, pts = LINES[id].map(xyOf), m = pts.length;
-    for (const p of pts) stXY.push(...p);
-    lineN.push(m);
-    for (let k = 0; k < m; k++) stops.push(s0 + k);
-    const t = new Array(6 * m).fill(0);
-    for (let lev = 0; lev < 3; lev++) for (let k = 0; k < m - 1; k++) { t[lev * m + k] = 180; t[(3 + lev) * m + k + 1] = 180; }
-    times.push(...t);
-    tphs.push(...tph[id]);
-    cars.push(6);
-    const km = pts.slice(1).map((p, k) => Math.hypot(p[0] - pts[k][0], p[1] - pts[k][1]) / 1000);
-    hopKm.push(...km, 0, ...km.slice().reverse(), 0);
-  }
-  return { frame: FRAME, stXY: new Float32Array(stXY), complex: new Uint32Array(stXY.length / 2).map((_, i) => i), lineN: new Uint32Array(lineN), stops: new Uint32Array(stops), times: new Float32Array(times), tph: new Float32Array(tphs), cars: new Float32Array(cars), fare: { base: 2.9, perKm: 0.1 }, hopKm: new Float32Array(hopKm) };
-}
+const network = (ids, tph) => libNetwork(ids, tph, LINES);
 // T-377: the zones' market packs; T-776: the world market's rows, which the page sends with the first
 const ROWS = marketRows();
 const market = marketPacks(IDS);
@@ -103,8 +84,8 @@ for (let q = 0; q < 5; q++) {
     if (walkAt.has(i)) { const w = Pb[walkAt.get(i)]; return Math.max(0, w - ((w - Pb[i]) + (w - Pp[i]))); }
     return railAt(i) ? Pb[i] + Pp[i] : Pb[i];
   }), `period ${q} market parts`);
-  // T-1008: the corridors with rail (row, rail, commute rail), each part's added up
-  const railOf = (r) => { const m = new Map(); for (let i = 0; i < r.corridorRail.length; i += 3) m.set(r.corridorRail[i], [r.corridorRail[i + 1], r.corridorRail[i + 2]]); return m; };
+  // T-1008: the corridors with rail (row, rail, commute rail, of the six numbers a row demandProtocol.ts gives), each part's added up
+  const railOf = (r) => { const m = new Map(); for (let i = 0; i < r.corridorRail.length; i += 6) m.set(r.corridorRail[i], [r.corridorRail[i + 1], r.corridorRail[i + 2]]); return m; };
   const [rB, rb, rp] = [railOf(B), railOf(b), railOf(p)];
   same([...rB.keys()], [...new Set([...rb.keys(), ...rp.keys()])].sort((x, y) => x - y), `period ${q} corridors with rail`);
   for (const [j, [r, c]] of rB) same([r, c], [(rb.get(j)?.[0] ?? 0) + (rp.get(j)?.[0] ?? 0), (rb.get(j)?.[1] ?? 0) + (rp.get(j)?.[1] ?? 0)], `period ${q} corridor ${j}`);
