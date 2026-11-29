@@ -20,7 +20,7 @@ done / close: moves the task block to the top of ARCHIVE.md, sets the line's don
 line's last open task, drops the agent from board-live.json when it has no other taken task, and marks the task's
 agent reports read (tools/reports.py).
 check: badly formed task lines, tags naming a line not in LINES.md, taking marks with no agent on the board, duplicate
-ids, board agents whose task is not marked, board agents with no tree edit and no transcript write for 45 minutes, a long handoff.md, a DECISIONS.md entry over 50 words. Exit 1 when it finds
+ids, an open task a commit did a part of ("T-1 part ...", "T-1 stage 2 ...") over a day ago whose lines in TASKS.md have not changed since, board agents whose task is not marked, board agents with no tree edit and no transcript write for 45 minutes, a long handoff.md, a DECISIONS.md entry over 50 words. Exit 1 when it finds
 anything.
 --root <dir> runs on another copy of trainworld/ (for testing)."""
 import argparse
@@ -45,6 +45,8 @@ ARCHIVE_ANCHOR = "New entries go at the top, under this line."
 DECISION_WORDS = 50  # a DECISIONS.md entry, counted after its "- " (T-4120)
 TITLE_WORDS = 10  # a task title, without its tags and taking mark; the board lays cards out for it
 STALE_MIN = 45  # a board agent whose tree files and transcript both stay unchanged this many minutes is quiet (check, the board watch); one reading code touches no files, hence the transcript
+PARTIAL_SUBJECT = re.compile(r"^(T-\d+) (?:parts?|stages?)\b", re.I)   # a commit that did part of a task (T-4666)
+PARTIAL_DAYS = 1  # check flags an open task whose partial landing is older than this and whose text was not edited since
 FIELD_WORDS = {"Need from Anita": 30, "Context": 60, "Goal": 30}   # CLAUDE.md Tasks rules
 
 
@@ -537,6 +539,43 @@ def quiet_minutes(r, ag, board=None):
     return (time.time() - max(seen)) / 60 if seen else None
 
 
+def git_out(cwd, *args):
+    """stdout of a git call in cwd, or "" when git or the repository is not there (a --root copy)."""
+    try:
+        return subprocess.run(["git", "-C", cwd, *args], capture_output=True, text=True, encoding="utf-8", timeout=60,
+                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def partial_landings(r, lines, seen):
+    """Problems for open tasks a commit did a part of ("T-1 part ...", "T-1 stage 2 ...") more than PARTIAL_DAYS ago
+    while the task's lines in TASKS.md have not changed since: the landing left the task as it was. Two git calls:
+    one log, one blame of TASKS.md (its newest line time per task block; uncommitted lines count as now)."""
+    cwd = os.path.dirname(r.tasks)
+    newest = {}   # task id -> (commit time, subject) of its newest partial commit
+    for l in git_out(cwd, "log", "-i", "-E", "--grep", "^T-[0-9]+ (parts?|stages?)\\b", "-n", "400", "--format=%ct%x09%s").split("\n"):
+        ts, _, subject = l.partition("\t")
+        m = PARTIAL_SUBJECT.match(subject)
+        if m and ts.isdigit() and m.group(1) in seen and int(ts) > newest.get(m.group(1), (0,))[0]:
+            newest[m.group(1)] = (int(ts), subject)
+    if not newest:
+        return []
+    times = [int(l.split()[1]) for l in git_out(cwd, "blame", "--line-porcelain", "--", os.path.basename(r.tasks)).split("\n")
+             if l.startswith("committer-time ")]
+    if len(times) != len(lines) - (lines[-1] == ""):   # blame disagrees with the file read (edited in between, or no repository)
+        return []
+    now = time.time()
+    problems = []
+    for tid, (ts, subject) in newest.items():
+        i = seen[tid] - 1
+        edited = max(times[i:block_end(lines, i)])
+        if now - ts > PARTIAL_DAYS * 86400 and edited <= ts:
+            problems.append(f"TASKS.md:{seen[tid]} {tid}: landed '{subject[:60]}' {int((now - ts) // 86400)} day(s) ago and its text has not changed since; "
+                            f"tasks.py left {tid} --context \"...\" (or done)")
+    return problems
+
+
 def cmd_check(r, a):
     problems = []
     text, _ = read(r.tasks)
@@ -605,6 +644,7 @@ def cmd_check(r, a):
                 problems.append(f"{where}: {{waits:Anita}} without a Need from Anita field")
             if "Need from Anita" in names and "{waits:Anita}" not in title:
                 problems.append(f"{where}: Need from Anita field without {{waits:Anita}}")
+    problems += partial_landings(r, lines, seen)
     atext, _ = read(r.archive)
     for tid in seen:
         if re.search(rf"^- {tid} \[", atext, re.M):
