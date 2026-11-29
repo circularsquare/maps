@@ -10,12 +10,13 @@ import { isMemoryFailure, loadFailKey } from "../game/loadText";
 import { saves } from "./slots";
 import { PROFILE_VARS, SLOTS } from "../map/profiles";
 import { putXferSet } from "./clockDemand";
-import { dropFollowUp } from "./clockFollowUp";
+import { dropFollowUp, followUp, settleOwedNow } from "./clockFollowUp";
 import { blocksIn, masksIn, openNetwork, putTerrainIndexIn, putWorldWaterIn, roadFeed, streetsIn } from "./clockGround";
 import { restart } from "./clockMain";
 import { gameNow } from "./clockMoney";
 import { api, messages, mode, putApi, putHolidaysSent, putMessages, putRowsSent, rowsSent, send, setMode, syncFrame } from "./clockState";
 import { forgetEnds } from "./clockRunEnds";
+import type { EditOp } from "./protocol";
 
 // ---------------------------------------------------------------- Rust panics (T-1007)
 //
@@ -28,21 +29,89 @@ import { forgetEnds } from "./clockRunEnds";
 export const EDIT_UNDONE: MessageKey = "issues.internal";
 export const MODEL_RESTORED: MessageKey = "clockWorker.modelRestored";
 export const MODEL_DOWN: MessageKey = "clockWorker.modelDown";
+const MODEL_RESTORED_LOST: MessageKey = "clockWorker.modelRestoredLost";
 export const SAVE_PANIC: MessageKey = "clockWorker.savePanic";
 /** more panics than this in a minute, or in all, and the model is left down: it is failing for a reason a rebuild does not cure */
 const MAX_PANICS_PER_MINUTE = 3;
 const MAX_PANICS = 8;
 
-/** the network, cash and fleet after the last load or edit */
-type Kept = { net: Uint8Array; cash: number; fleet: number; fleetFast: number; fleetBus: number; fleetFerry: number; fleetFerrySmall: number; fleetFerryLarge: number; fleetTram: number };
+type Counts = { cash: number; fleet: number; fleetFast: number; fleetBus: number; fleetFerry: number; fleetFerrySmall: number; fleetFerryLarge: number; fleetTram: number };
+/** the network as of the last whole copy (`journal` holds the edits after it), and cash and fleet as of the last edit */
+type Kept = Counts & { net: Uint8Array };
 export let kept: Kept | null = null;
-function modelNow(a: TrackApi): Kept {
-  return { net: a.save(), cash: a.cash(), fleet: a.fleet(), fleetFast: a.fleet_fast(), fleetBus: a.fleet_bus(), fleetFerry: a.fleet_ferry(), fleetFerrySmall: a.fleet_ferry_small(), fleetFerryLarge: a.fleet_ferry_large(), fleetTram: a.fleet_tram() };
+function countsNow(a: TrackApi): Counts {
+  return { cash: a.cash(), fleet: a.fleet(), fleetFast: a.fleet_fast(), fleetBus: a.fleet_bus(), fleetFerry: a.fleet_ferry(), fleetFerrySmall: a.fleet_ferry_small(), fleetFerryLarge: a.fleet_ferry_large(), fleetTram: a.fleet_tram() };
 }
-export function keep() {
+function modelNow(a: TrackApi): Kept {
+  return { net: a.save(), ...countsNow(a) };
+}
+
+// ---------------------------------------------------------------- the crash copy (T-4457)
+//
+// A whole copy of the network (3-20 ms, 74-99 now and then, on her Asia save) after every edit made the next click
+// wait behind it. An edit that only changes track and stops is instead written down (`journal`, with the game time
+// it was made at) and the whole copy is taken at a quiet moment (`keepIfDue`, from the worker's once-a-second tick),
+// or once the journal is long. A recovery opens the last copy and makes the journalled edits again, in order. Every
+// other edit takes a whole copy where it always did, so the journal never holds an edit after one it cannot replay.
+
+/** edits that change only the network, with no money or worker state of their own: made again by `apply` alone (a
+ * stop edit with `autoFast` swaps a line's type and settles owed services, so it is not one) */
+const REPLAYABLE = new Set<EditOp["op"]>(["route", "edgePis", "moveNode", "moveNodes", "addPoint", "removeEdge", "removePieces", "addStation", "removeStation", "insertStop", "toggleStop", "dropStop"]);
+function replayable(op: EditOp): boolean {
+  return REPLAYABLE.has(op.op) && !("autoFast" in op && op.autoFast);
+}
+interface Journalled { op: EditOp; at: number }
+let journal: Journalled[] = [];
+/** edits applied so far (`noteApplied`), and how many the last whole copy holds: an edit whose follow-up ends after a
+ * copy that already holds it is not written down again */
+let applies = 0;
+let copyHolds = 0;
+/** the last edit written down: a follow-up's end that runs again (a throw part way, T-4457 review F6) writes nothing more */
+let lastJournalled = 0;
+/** a change to the model that is no edit in the journal went in (a fare): the next copy is a whole one */
+let unjournalled = false;
+/** the last whole copy opens with the live ids (`save_keeps_ids`): a journalled edit names its nodes, edges and lines by id,
+ * and a save renumbers them densely, so with a gap the journal is off until a whole copy is taken without one */
+let copyKeepsIds = false;
+/** after this many journalled edits the next one takes a whole copy, so a run of clicks with no quiet moment has a bound */
+const MAX_JOURNAL = 40;
+/** wall ms with no edit before the whole copy and the autosave are taken */
+export const QUIET_MS = 1500;
+export function noteApplied(): number { return ++applies; }
+export function noteUnjournalled() { unjournalled = true; }
+/** makes one journalled edit again in the new model (the clock worker's: the masks its geometry needs, then `apply`); false if it was refused */
+let replayEdit: ((op: EditOp, at: number) => Promise<boolean>) | null = null;
+export function putReplay(f: typeof replayEdit) { replayEdit = f; }
+
+/** Take the crash copy. With `edit` (the edit's follow-up ended): a network-only edit is written down and only the cash and
+ * fleet are read; any other edit, and a call with none, takes the whole copy. */
+export function keep(edit?: { op: EditOp; n: number; at: number }) {
   try {
+    if (edit && kept && copyKeepsIds && !unjournalled && replayable(edit.op) && api!.save_keeps_ids()) {
+      if (edit.n > copyHolds && edit.n > lastJournalled) {
+        journal.push({ op: edit.op, at: edit.at });
+        lastJournalled = edit.n;
+      }
+      if (journal.length <= MAX_JOURNAL) {
+        Object.assign(kept, countsNow(api!));
+        return;
+      }
+    }
     kept = modelNow(api!);
+    copyKeepsIds = api!.save_keeps_ids();
+    journal = [];
+    copyHolds = applies;
+    unjournalled = false;
   } catch { /* the model is down; the next panic recovery says so */ }
+}
+
+/** No edit for QUIET_MS, none waiting for its follow-up and no train work owed: no click is about to wait for whole-save work. */
+export function quiet(): boolean {
+  return !!api && !saves.rebuilding && !followUp && !api.owed_left() && Date.now() - saves.editAt >= QUIET_MS;
+}
+/** The whole copy the journal waits for, when the worker is quiet. */
+export function keepIfDue() {
+  if ((journal.length || unjournalled) && !modelDown && quiet()) keep();
 }
 
 const panicTimes: number[] = [];
@@ -127,15 +196,44 @@ export function openFailReason(err: unknown, panicked: string | null, otherwise:
   return panicked !== null ? { error: SAVE_PANIC, why: panicked } : { error: otherwise };
 }
 
-async function rebuildModel(fromKept: boolean) {
+/** Rebuild from the kept copy (or the live model's own, when it can still be read). Returns how many journalled edits
+ * could not be made again; the slot is then left as it is until the next edit (the rebuilt game holds less than it). */
+async function rebuildModel(fromKept: boolean): Promise<number> {
   const old = api!;
   let k = kept;
   if (!fromKept) {
     try { k = modelNow(old); } catch { /* held: use what was kept */ }
   }
   if (!k) throw new Error("no network was kept");
-  replaceModel();
-  await openNetwork(k.net);
+  // a copy read from the live model holds every edit; the one kept, those before the journal's
+  const again = k === kept ? journal.slice() : [];
+  // the tick's autosave and whole copy wait: the model is half made until the replay ends
+  saves.rebuilding = true;
+  try {
+    replaceModel();
+    await openNetwork(k.net);
+    let made = 0;
+    for (const e of again) {
+      let ok = false;
+      try { ok = !!replayEdit && await replayEdit(e.op, e.at); } catch (err) {
+        // a panic leaves the new model's borrow held: open the copy again, without the journal
+        console.error("clock: an edit made again after a panic threw; the copy is opened without the edits after it:", err); // i18n-ignore
+        replaceModel();
+        await openNetwork(k.net);
+        made = 0;
+        break;
+      }
+      if (!ok) { console.error(`clock: the edit "${e.op.op}" could not be made again after a panic; the ones after it are lost`); break; } // i18n-ignore
+      made++;
+    }
+    reopened(k, made);
+    return again.length - made;
+  } finally {
+    saves.rebuilding = false;
+  }
+}
+
+function reopened(k: Kept, made: number) {
   api!.set_fleet(k.fleet);
   api!.set_fleet_fast(k.fleetFast);
   api!.set_fleet_bus(k.fleetBus);
@@ -145,8 +243,8 @@ async function rebuildModel(fromKept: boolean) {
   api!.set_fleet_tram(k.fleetTram);
   api!.set_cash(k.cash);
   setMode(mode);
+  if (made) settleOwedNow(); // what the edits made again owe: their trains are in the fleet already
   restart(gameNow(), "autosave", "rebuilt");
-  saves.dirty = true;
 }
 
 /** Rebuild the track model after a panic and tell the main thread. `at`: when the error was raised. */
@@ -160,8 +258,9 @@ export async function recover(err: unknown, what: string, notice: string, at: nu
   const detail = `Rust panic in ${what}: ${panicWhy(err)}${err instanceof Error && err.stack ? `\n${err.stack}` : ""}`; // i18n-ignore
   try {
     if (panicTimes.length > MAX_PANICS_PER_MINUTE || panicCount > MAX_PANICS) throw new Error("too many panics");
-    await rebuildModel(fromKept);
-    send({ kind: "recovered", detail, notice });
+    const lost = await rebuildModel(fromKept);
+    saves.dirty = !lost;
+    send({ kind: "recovered", detail: lost ? `${detail}\n${lost} journalled edits not made again` : detail, notice: lost ? MODEL_RESTORED_LOST : notice }); // i18n-ignore
   } catch (e) {
     modelDown = true;
     downTold = true;

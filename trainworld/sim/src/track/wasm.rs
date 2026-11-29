@@ -1045,6 +1045,24 @@ impl TrackApi {
     pub fn line_built_days(&self) -> Vec<i32> {
         built_days(&self.w.net.line_day)
     }
+    /// T-4457: whether a model opened from `save` has this one's node, edge and line ids and hands out the same new ones:
+    /// no id is free below the highest one in use (a save renumbers densely; the free ones past it are handed out lowest
+    /// first, as the opened model appends).
+    pub fn save_keeps_ids(&self) -> bool {
+        fn prefix(count: usize, ok: impl Fn(u32) -> bool) -> bool {
+            let mut gap = false;
+            for i in 0..count as u32 {
+                if !ok(i) {
+                    gap = true;
+                } else if gap {
+                    return false;
+                }
+            }
+            true
+        }
+        let n = &self.w.net;
+        prefix(n.node_count(), |i| n.node_ok(i)) && prefix(n.edge_count(), |i| n.edge_ok(i)) && prefix(n.line_count(), |i| n.line_ok(i))
+    }
     pub fn save(&self) -> Vec<u8> {
         let mut out = save::encode(&self.w.net);
         let eras = self.w.svc.encode_eras(&self.w.net);

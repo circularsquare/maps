@@ -40,7 +40,7 @@ import { masksForClip, putLoadMaskWait } from "./clockGround";
 import { blocksIn, blueprintPolylines, ensureBlocks, ensureMasks, ensureStreets, fetchWater, groundForBlueprint, masksComplete, masksIn, nodePoints, openNetwork, pumpBlocks, putPackBase, putTerrainBase, putViewBlocks, putViewZones, retryGroundNow, roadFeed, roadsUnder, routePoints, terrainIndexIntoModel, tintSent, VIEW_MARGIN_M, VIEW_SPAN_M, viewBlocks, viewZones, wakeStale, WaterRaster, withMasks, worldWaterIntoModel, zonesOfPoints } from "./clockGround";
 import { anchorMoves, drawnEdge, drawnLine, edgeDrawn, forget, forgetDrawn, game, hex, previewMarkRows, putAnchorMoves, putConvertedOnLoad, putShiftFrom, putShiftWas, putView, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState, SHIFT_REACH, shiftFrom, SHIFTS_EXACT } from "./clockMain";
 import { bookTrains, gameNow, lineDays, linesPeriods, loadLineDays, loadRegions, mergeLedger, putTodayGen, putTodayLast, regionEntries, regions, rounded, savedLineDays, savedRegions, sendCash, sendMoney, serviceLeadS, settle, today, todayGen, unsettleAfter } from "./clockMoney";
-import { afterLoadPanic, downTold, EDIT_UNDONE, kept, putDownTold, isPanic, keep, MODEL_DOWN, MODEL_RESTORED, modelDown, newModel, openFailReason, panicAfterEdit, panicLater, panicNow, panicOnLoad, panicWhy, putModelDown, putPanicAfterEdit, putPanicOnLoad, recover, SAVE_PANIC } from "./clockPanic";
+import { afterLoadPanic, downTold, EDIT_UNDONE, kept, keepIfDue, noteApplied, noteUnjournalled, putDownTold, putReplay, quiet, isPanic, keep, MODEL_DOWN, MODEL_RESTORED, modelDown, newModel, openFailReason, panicAfterEdit, panicLater, panicNow, panicOnLoad, panicWhy, putModelDown, putPanicAfterEdit, putPanicOnLoad, recover, SAVE_PANIC } from "./clockPanic";
 import { wordAfter, wordBefore } from "./clockWord";
 import { mapPatch, patchMiss } from "./clockPatch";
 import { routeEnded, runEnds } from "./clockRunEnds";
@@ -814,11 +814,20 @@ function failAnswer(msg: ToClock, issues: string[] = ["Internal"]) { // i18n-ign
 }
 
 /** Once a wall second: autosave when due. */
+/** wall ms of the tick that first saw the game unsaved (0: saved): the three-period fallback counts from it, so the
+ * first edit after a long quiet stretch still waits for a quiet moment */
+let unsavedSince = 0;
 function tick() {
   // T-4272: nor while answered edits owe their services, or the cars bought for them are off the ledger (an edit's
   // follow-up works them out and books them within a few tasks)
   if (!api || modelDown || api.owed_left()) return;
-  if (saves.dirty && Date.now() - saves.savedAt >= AUTOSAVE_MS) void autosave();
+  // T-4457: the crash copy and the autosave go at a quiet moment, so no click waits behind them; a game edited without a
+  // pause for three autosave periods saves anyway
+  keepIfDue();
+  if (!saves.dirty) unsavedSince = 0;
+  else if (!unsavedSince) unsavedSince = Date.now();
+  const due = saves.due || Date.now() - saves.savedAt >= AUTOSAVE_MS;
+  if (saves.dirty && due && (quiet() || Date.now() - unsavedSince >= 3 * AUTOSAVE_MS)) void autosave();
   else if (saves.cloudRetryAt && Date.now() >= saves.cloudRetryAt) { saves.cloudRetryAt = Date.now() + CLOUD_RETRY_MS; void cloudUp(saves.activeSlot); }
   noteUnsaved();
 }
@@ -874,10 +883,30 @@ async function whole(msg: Extract<ToClock, { kind: "import" | "export" | "newGam
   }
 }
 
-/** Before an edit that makes new track: the masks its geometry needs (worked out as its preview). */
-async function masksFor(op: EditOp) {
+// T-4457: after a panic the crash copy's journalled edits are made again here, with the masks their geometry needs
+putReplay(async (op, at) => {
   const a = api!;
-  if (op.op === "route" && maskedRoute === routeKey(op)) return;
+  await worldWaterIntoModel();
+  // a fetch that hangs stops the replay (the edit and the ones after it are lost, and the player told) rather than hold
+  // every message behind it
+  let timer = 0;
+  const fetched = await Promise.race([masksFor(op, true).then(() => true), new Promise<boolean>((r) => { timer = setTimeout(() => r(false), REPLAY_MASK_MS) as unknown as number; })]);
+  clearTimeout(timer);
+  if (!fetched) return false;
+  a.set_now(at);
+  const r = apply(op).r;
+  a.take_trains_bought();
+  a.take_service_moved();
+  return r === 0;
+});
+
+const REPLAY_MASK_MS = 20_000;
+
+/** Before an edit that makes new track: the masks its geometry needs (worked out as its preview). `fresh`: on a model
+ * the last preview was not made on (a panic replay), so its masks are not taken as in. */
+async function masksFor(op: EditOp, fresh = false) {
+  const a = api!;
+  if (op.op === "route" && !fresh && maskedRoute === routeKey(op)) return;
   if (op.op === "route") await withMasks(() => a.preview_route(...routeArgs(a, op)), routePoints);
   else if (op.op === "edgePis") await withMasks(() => (a.set_design_speed(designOf(op)), a.preview_edge(op.edge, pisArr(op.pis))), routePoints);
   else if (op.op === "moveNode") await withMasks(() => (a.set_design_speed(designOf(op)), a.preview_move_node(op.node, op.x, op.y)), nodePoints);
@@ -939,6 +968,7 @@ async function handleMessage(msg: ToClock) {
     if (msg.op.op === "fares" || msg.op.op === "fareScale" || msg.op.op === "fareCityScale" || msg.op.op === "fareByCity" || msg.op.op === "fareHsr" || msg.op.op === "fareFerry" || msg.op.op === "fareBus" || msg.op.op === "fareTransfer" || msg.op.op === "fareLine" || msg.op.op === "fareZones") {
       // T-3567: a line's own multiple for a line that is gone is refused
       const ok = apply(msg.op).r === 0 || msg.op.op !== "fareLine";
+      noteUnjournalled(); // a model change the crash copy's journal does not hold
       if (ok) {
         // T-3740: a removed area's stations come out of it, which the map and panels show
         const tidied = msg.op.op === "fareZones" && tidyStationFares(api) > 0;
@@ -970,6 +1000,7 @@ async function handleMessage(msg: ToClock) {
     if (msg.op.op === "fareRef") {
       // T-2679: no fare changes, so demand is not asked again
       const r = apply(msg.op).r;
+      noteUnjournalled();
       if (r === 0) { plainWord(msg.seq, true); saves.dirty = saves.edited = true; saves.editAt = Date.now(); sendMoney(); }
       send({ kind: "edited", seq: msg.seq, ok: r === 0, issues: [], charge: 0 });
       return;
@@ -1064,6 +1095,7 @@ async function handleMessage(msg: ToClock) {
     const before = wordBefore(api, msg.op, posted);
     api.take_service_moved(); // T-4249: what the previews asked meanwhile moved and put back does not count
     const applied = apply(msg.op);
+    const applyN = noteApplied(), appliedAt = gameNow();
     // T-4272: trains owed services needed, bought as the edit began (their services worked out first)
     bookTrains(api.take_trains_bought());
     const moved = api.take_service_moved();
@@ -1154,9 +1186,9 @@ async function handleMessage(msg: ToClock) {
       const brtOn = (op.op === "constructLine" || op.op === "constructAll" || op.op === "construct") && charge > 0;
       if (demand.length || op.op === "undo" || op.op === "redo" || op.op === "separate" || op.op === "lineFareDist" || op.op === "ferryBoat" || op.op === "busBrt" || brtOn || stationsKey() !== snapStations) scheduleSnapshot("edit " + op.op);
       if (!answered) { answered = true; answer(); }
-      keep();
-      // Paid for something: keep it (T-029, autosave on construct).
-      if (charge > 0) void autosave();
+      keep(charge > 0 ? undefined : { op, n: applyN, at: appliedAt });
+      // Paid for something: keep it (T-029, autosave on construct), at the next quiet moment (T-4457)
+      if (charge > 0) saves.due = true;
     };
     const waiting: Waiting = { owes: () => !answered || shares, worldSent: () => { shares = false; if (!answered) { answered = true; answer(); } } };
     later({ net: !service && !(renamed && named), name: renamed && named, service, effectiveAt, trips, early, at: tA }, rest, () => { if (!answered) { answered = true; failAnswer(msg); } }, waiting, early ? EARLY_WAIT_MS : 0,

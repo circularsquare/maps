@@ -226,7 +226,8 @@ Web first, so it can be shared as a link.
   dropped and the boarding account's lines they moved stepped, whichever path worked them out (`StateAsk.board`). Any
   other edit, an undo or redo, a trial with services and a reload for the water work them out first in the track model
   (`TrackApi::pay_owed`), a save does, and autosave waits for them and for the cars so bought to be booked
-  (`owed_left`). Clicks are owed together, those that can move a running line's trains too (Anita 11-27): one that comes
+  (`owed_left`), and for a quiet moment (1.5 s with no edit, nothing waiting; 3 minutes after the game first went unsaved
+  it goes anyway; a paid edit's save waits for it too; never while a panic's rebuild runs, T-4457). Clicks are owed together, those that can move a running line's trains too (Anita 11-27): one that comes
   before the work of those before it ends joins it, and the work begins again over all of them (only the first two
   pieces, which set no rate, can be begun again), so a quick run is worked out as the whole path's one edit making all
   of it, with its trains noted and bought once. Lie: on shared track a settle depends on where it starts, so a line
@@ -601,7 +602,14 @@ Web first, so it can be shared as a link.
 - **A Rust panic in the track model** [T-1007] leaves its wasm-bindgen borrow held, so the clock
   worker makes a new `TrackApi` and opens the network of the last load or edit in it as a load
   does (an edit's panic always goes back to before the edit; any other uses the live network when it
-  can still be read), then the main thread logs the panic and says so in the notice area. Undo
+  can still be read). The network copy it opens (`kept`, clockPanic.ts) is taken at a quiet moment (1.5 s with no
+  edit, nothing owed or waiting; the once-a-second tick) and not after every edit [T-4457]: the edits of
+  tracks and stops since it (route, station, remove, stop clicks without a line type change; at most 40) are written
+  down and made again in order on the new model. They name nodes, edges and lines by id and a save renumbers ids
+  densely, so the journal is used only while no id is free below the highest in use (`save_keeps_ids`; new ids are
+  handed out lowest first); otherwise, and for any other or paid edit, the edit takes a whole copy as it ends. An edit
+  made again that is refused, waits over 20 s for a mask, or panics (the copy is then opened again alone) loses it and
+  the ones after it: the notice says so and the slot is not written until the next edit. Then the main thread logs the panic and says so in the notice area. Undo
   history and the draft in hand are gone, as after a load. A fourth panic in a minute, or a ninth in all, leaves it down
   with a notice to reload (the autosave holds the game). `?debug=1` on the dev server has
   `tw.client.debugPanic("now" | "read" | "afterEdit")`. The first panic's own message comes from

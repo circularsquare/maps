@@ -574,6 +574,7 @@
   "clockWorker.otherTabOpened": "Reason shown in the saves list and save menu when another browser tab has the same save slot open. The player can still save by hand from this tab, which takes the slot over and turns autosave off in the other tab.",
   "clockWorker.noLocks": "Reason shown in the saves list and save menu when the browser lacks the feature that stops two tabs overwriting a save.",
   "clockWorker.modelRestored": "Notice after the train simulation hit an internal error and was rebuilt from the last edit.",
+  "clockWorker.modelRestoredLost": "Notice after the train simulation hit an internal error and was rebuilt, but some of the player's latest track and station edits could not be made again.",
   "clockWorker.modelDown": "Notice after the train simulation hit internal errors it could not recover from.",
   "clockWorker.savePanic": "Notice when opening a save stopped the train simulation with an internal error. The game carries on without that save. why: the simulation's error text, in English.",
   "clockWorker.browserCouldNotSave": "Error shown when the browser refused to write an autosave.",
