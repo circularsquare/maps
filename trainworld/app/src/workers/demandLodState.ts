@@ -81,17 +81,24 @@ export class DemandLod {
     // (T-4103: on a phone the view keeps a fine zone fine but never refines a coarse one: about 140 MB for a minute
     // after a pan, for a few MB of detail)
     if (v && this.viewAt.id === v && now - this.viewAt.at >= VIEW_SETTLE_MS && (!phoneLoad() || this.fine.has(v))) add(v);
-    const sel = selection.peek();
-    const at = (x: number, y: number) => zoneAt(...packToLngLat(x, y));
-    if (sel?.kind === "city") add(sel.city as CityId);
-    else if (sel?.kind === "commuters") add(activeCity.peek());
-    else if (sel?.kind === "trip") { add(at(...sel.from)); if (sel.to) add(at(...sel.to)); }
-    else if (sel?.kind === "station") {
-      const s = world.peek()?.save.stations.find((x) => x.id === sel.station);
-      if (s) add(zoneAt(s.lng, s.lat));
-    }
+    for (const id of this.selectedZones()) add(id);
     for (const [id, t] of [...this.edited].sort((a, b) => b[1] - a[1])) if (now - t < EDIT_KEEP_MS) add(id);
     return out;
+  }
+
+  /** Priority 2: the zones the selection is about. */
+  private selectedZones(): CityId[] {
+    const sel = selection.peek();
+    const at = (x: number, y: number) => zoneAt(...packToLngLat(x, y));
+    if (sel?.kind === "city") return [sel.city as CityId];
+    if (sel?.kind === "commuters") return [activeCity.peek()];
+    if (sel?.kind === "trip") return [at(...sel.from), ...(sel.to ? [at(...sel.to)] : [])].filter((id): id is CityId => !!id);
+    if (sel?.kind === "station") {
+      const s = world.peek()?.save.stations.find((x) => x.id === sel.station);
+      const id = s && zoneAt(s.lng, s.lat);
+      return id ? [id] : [];
+    }
+    return [];
   }
 
   /** Check soon (a view settling, a click, an edit). */
@@ -134,6 +141,8 @@ export class DemandLod {
     // (a zone edited since the game began: the edit holds it fine at the next check, so it opens fine now)
     const order = [...this.edited.keys(), activeCity.peek(), ...nearbyZones.peek(), ...zones.slice().sort((a, b) => d(a) - d(b))];
     this.fine = firstFine(zones, order, this.savedFine, lodBudgetGB());
+    // (T-2458: a zone selected already opens fine, the save's list or the budget notwithstanding)
+    for (const id of this.selectedZones()) if (zones.includes(id)) this.fine.add(id);
     this.lodZones = new Set(zones);
     const now = Date.now();
     for (const id of this.fine) { this.touched.set(id, now); this.madeFine.set(id, now); }
@@ -141,14 +150,30 @@ export class DemandLod {
     if (DEBUG_LOD) console.info(`T1223 first fine set: ${this.fine.size} of ${zones.length} zones fine (${[...this.fine].slice(0, 8).join(",")})`);
   }
 
-  /** T-4191: zones a game's load hold has reached beyond its first set join it coarse, except a zone edited meanwhile:
-   * it is held fine at the first check after the hold, so it opens fine now, not coarse and then again fine. */
+  /** T-4191: zones a game's load hold has reached beyond its first set join it coarse, except a zone edited or selected
+   * meanwhile: it is held fine at the first check after the hold, so it opens fine now, not coarse and then again fine. */
   reachedInLoad(ids: Iterable<CityId>) {
-    const now = Date.now();
+    const now = Date.now(), picked = new Set(this.selectedZones());
     for (const id of ids) {
       this.lodZones!.add(id);
-      if (this.edited.has(id) && !this.fine.has(id)) { this.fine.add(id); this.touched.set(id, now); this.madeFine.set(id, now); }
+      if ((this.edited.has(id) || picked.has(id)) && !this.fine.has(id)) { this.fine.add(id); this.touched.set(id, now); this.madeFine.set(id, now); }
     }
+  }
+
+  /** T-2458: a zone selected while a game's load solve is still to be sent is made fine now, and opened again at that
+   * level if it is open coarse already, rather than solved coarse and refined by a second whole solve after the load. */
+  selectedInLoad() {
+    if (this.lod !== "auto" || !this.lodZones) return;
+    const now = Date.now();
+    let any = false;
+    for (const id of this.selectedZones()) {
+      if (!this.lodZones.has(id) || this.fine.has(id)) continue;
+      this.fine.add(id);
+      this.touched.set(id, now);
+      this.madeFine.set(id, now);
+      any = true;
+    }
+    if (any) this.lodApply();
   }
 
   /** Work the fine set out again and open the zones whose level changed at their new one. */

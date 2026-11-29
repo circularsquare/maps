@@ -155,7 +155,9 @@ settle for the edit note (`editsSettling`, T-2180, [ui-map.md](ui-map.md) "Edit 
 runs and every fine zone counts as just looked at, so the held changes go at the next check after
 and a zone's ten minutes left alone start from then. A zone
 reached since the last check opens fine (a station was just built there); in a game load's hold, a zone
-an edit reaches opens fine too, while the other zones the load reaches stay coarse (T-4191). The budget is the zones'
+an edit reaches opens fine too, while the other zones the load reaches stay coarse (T-4191). A zone selected
+before the load's solve is sent opens fine, or opens again fine if it opened coarse, so the solve covers it fine
+(T-2458, `selectedInLoad`); one selected after the solve is sent is refined by the first check after the hold. The budget is the zones'
 memory a solving worker may hold, by T-1197's rate (`memoryCheck.ts`) with a coarse zone at 0.7 of
 a fine one: 1.5 GB on a device reporting 8 GB, less in proportion below (a phone or tablet that
 reports nothing counts as 4 GB, `deviceGB`). A game's first fine set is

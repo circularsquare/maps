@@ -910,7 +910,7 @@ class DemandClient {
     // T-801: a selected zone's market opens for its partner bubbles
     // T-2453: and the zone the city view shows goes first after the zone in view
     // T-4501: and during a load the focus pool takes it once the zone in view has its first figures from it
-    effect(() => { selection.value; this.selectedFirst(); this.ensure(); this.levels.lodSoon(); this.asides.focusSoon(); queueMicrotask(() => this.lengthsAhead()); });
+    effect(() => { selection.value; this.selectedFirst(); if (this.loadSolveAhead()) this.levels.selectedInLoad(); this.ensure(); this.levels.lodSoon(); this.asides.focusSoon(); queueMicrotask(() => this.lengthsAhead()); });
     // T-1223: the zone in view goes fine once it has been in view VIEW_SETTLE_MS
     effect(() => {
       const id = viewedZone.value && zonesLoadForView.value ? activeCity.value : null;
@@ -2624,6 +2624,11 @@ class DemandClient {
     if (c && ((this.fetching.has(c) && !this.opened.has(c)) || (this.fetchingBare.has(c) && !this.bareOpen.has(c)))) for (const w of this.workers) w.postMessage({ kind: "first", id: c } satisfies ToDemand);
   }
   private selFirst: CityId | null = null;
+
+  /** T-2458: a loading game's solve is yet to be sent (its packs and network on the way, no cached result shown) */
+  private loadSolveAhead(): boolean {
+    return !this.failed && !this.cacheSolve && (!!this.ahead && !this.ahead.arrived || !!this.hold && !!this.waiting);
+  }
 
   /** Stop the pool; also called for a load that cannot finish for another reason (T-950). */
   fail(why: string, updated = false) {
