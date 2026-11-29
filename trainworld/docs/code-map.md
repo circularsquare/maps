@@ -718,7 +718,7 @@ whose `unused --move` moves files that give no zone a pair to `data/work/retired
 own detour towards each partner, `data/packs/market-drives.bin`; each place's paths cached in
 `data/work/market_drives/sources/`, so only new places and places with a new or moved partner are
 routed, minutes; zone centres cached in `zones.json`, OSM's car ferries in `car_ferries.npy` from
-Overpass tiles in `data/raw/market_drives/`; the first run makes the world slope grid there, about 5
+QLever's OSM planet and a few Overpass ways in `data/raw/market_drives/`; the first run makes the world slope grid there, about 5
 minutes on 4 cores, and routes every place; T-279, T-2424),
 `zones.py --trips`, `routes.py <ids>` for any pack whose zones changed (T-275), and last
 `merge_cells.py --all` (T-044; the chain runs on res-9 packs, so `merge_cells.py <ids> --undo`

@@ -229,10 +229,11 @@ air by hours on the train: notes/T-712.md.
   so zones at a lake's end drive round less and zones across its widest part more; the corridor
   split keeps the centres'. Within one place, beyond 1,500 km, across the Channel or the Tsugaru
   Strait, or with no table, the rule. A car takes a *ferry* only where OSM maps a car ferry
-  (`route=ferry` with `motor_vehicle` or `motorcar` yes): 90 minutes (check-in, the wait for a
+  (`route=ferry` with `motor_vehicle`, `motorcar` or `vehicle` yes): 90 minutes (check-in, the wait for a
   sailing, loading and unloading) plus the crossing at 30 km/h, and a fare of $80 plus 50 cents a
   km per car, shared by the two, so a ferry is clearly worse than a bridge (the path uses it where
-  that costs less than going around). Where the car is carried over water by the market's own
+  that costs less than going around; a gap of up to 24 km is swum at 6 km/h, which beats a ferry under
+  about 21 km, and the Kii Channel's and Ise Bay's ferries lose to the road round them). Where the car is carried over water by the market's own
   crossings (T-712, `crossing_cost`) it pays the crossing's fare per car (shared by the two) and its
   minutes beyond the straight drive: the Channel, $150 and 60 minutes, between a place in Great
   Britain (the UK less Northern Ireland, which is on Ireland's landmass, T-2423) and one elsewhere;
