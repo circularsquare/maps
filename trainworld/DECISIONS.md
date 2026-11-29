@@ -69,6 +69,7 @@ artifacts/trainworld/T-4120/.
 - 2026-11-21 (Anita, T-3999): A train or tram station can go on open ground again (reversing T-1820, at players' asking): first click one platform end, second its direction. The Station tool picks its kind, so open ground by a road never places BRT. notes/T-3999.md
 - 2026-11-19 (Anita, T-3814): Each station is bound to its complex's name or keeps its own; renaming a bound one renames the complex, reversing T-3288's rename of that station alone. New players default to independent naming. notes/T-3759.md
 - 2026-11-18 (Anita, T-3711): A one-way track's station is a one-way stop served once a round trip, placed in the stop list by the track; shift-clicked ones take the way with fewer turn-backs. Pairing two as one stop is not ruled out, just not a priority (11-27, PR 41 held). notes/T-3565.md
+- 2026-11-29 (Anita, T-4748): A line's end at a one-way station is served once, by the train arriving, which carries on to turn back further on; the leaving run passes it, so riders there only disembark (last stop) or only board (first). Revisit if players want to ride on around the turn. notes/T-4748.md
 - 2026-11-17 (Anita, T-3540, T-3332): A station with a platform on one track pays 0.6x station upkeep ("60% of a double platform station"): one-way stations and single-track stops without a passing loop. One track to both pays the difference; both to one is free.
 - 2026-11-10 (Anita, T-3107): Dead ends and through stations turn alike ("terminal = 30tph"): a turn holds one platform for max(turnaround + 60 s, 200 s), pooled over platforms with a terminal, one per pair without. Replaces the dead-end advantage and reversal limiter.
 - 2026-11-04 (Anita, T-2276): A change inside a station building discounts only its fixed change minutes, not its walk: discounting the walk too put the S shuttle up 83% via Times Sq (Anita: "yes only change minutes counting less sounds fine").
@@ -431,6 +432,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-09 (Anita, T-044, T-013): Blocks are spread over their polygon by land area on 50 m pixels, replacing all at the centroid (202k New York cells, recompute 12% slower). Grain matters most in centres; adaptive cells only if performance needs it (Anita). notes/archive/t0001-0499/T-013.md
 
 ## Tooling and process
+- 2026-11-29 (Anita, T-4760): no long-lived branches: new behaviour lands on master switched off, and a model or save-format rework lands in slices that keep master working (Fable's review); tw/track retires after its merge; crash rounds, Asia edit bench and reference saves are publish checks, not merge gates. research/workflow-review-gemini-2026-11-29.md
 
 - 2026-11-28 (T-4655): The rebuild queue starts only its top ready job, with that job's cores free plus 4 more by day (2 at night; Anita: rebuilds may run slowly by day). A running job is never stopped. notes/T-4655.md
 - 2026-11-28 (Anita): Review findings are fixed when found; the old rule parked all but save, crash and money ones until release, meant to spare fixes later work would undo, but "to keep it simple we can just do them when we find them". docs/orchestrator.md

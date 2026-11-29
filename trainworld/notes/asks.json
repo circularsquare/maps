@@ -1,9 +1,1 @@
-[
-  {
-    "id": "a-2026-11-29-31",
-    "title": "T-4748/T-4751 track strings and end rule",
-    "text": "Refusal for 'run trains one way': '{line} would move to another platform. Stations can't have two tracks running the same way yet.' Also: at a line's end on a one-way station, riders now only get off (last stop) or only board (first stop); they don't ride on around the turn. Recommended: keep (the five-stop line already works this way). Text acknowledged, or name lines.",
-    "since": "2026-11-29",
-    "by": "maps-fc"
-  }
-]
+[]

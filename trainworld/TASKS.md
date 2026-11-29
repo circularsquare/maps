@@ -27,9 +27,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4716 [P3] {L:buses} Bus route on a highway snaps to the ordinary road
   - Context: A Japanese player (tw-feedback 1795872534-b39483a1, 11-28): drawing a bus route on a highway snaps it to the ordinary road instead, "very difficult to draw". You: will look into the bus issue. Reach: highway bus routes in Japan, a few players.
   - Goal: A bus route drawn along a highway follows the highway.
-- T-4720 [P2] {L:small-fixes} Long trips between far zones counted twice as many (taking, 2026-11-29, agent long4720)
-  - Context: Panels now agree except long trips over 250 km apart: the explorer counts about half the corridors' (Duluth-Wausau 2,745 vs 5,525); cause in the Rust side not found yet.
-  - Goal: The explorer's long trips between two places match the corridor's within 1%.
 - T-4721 [P3] {L:region-redraws} Small zones beside a city count as intercity trips (taking, 2026-11-29, agent encl4721)
   - Context: A player (tw-feedback 1795738267-179cdff3, 11-26, with a picture): near Chilliwack, First Nations reserves are a different city than their surroundings, so short trips count as intercity and boost transit. You: "that is weird". Related to T-1375 (Fraser Valley one zone). Reach: places with enclaves or split urban areas.
   - Goal: Trips between neighbouring zones of one built-up area get no intercity boost.
@@ -64,10 +61,18 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Other: notes/T-4742.md, notes/T-4752.md
 - T-4754 [P3] {L:track-drawing} {after:T-4711} Track levels in 0.2 steps
   - Context: You, 11-29: players want fractional heights so a ramp can span more than one segment while turning. Junctions and stations need fractions too: a new save format, about 150 min (notes/T-4711.md). Shift-click in Any level mode only.
-- T-4757 [P1] {L:track-rework} Trains switch tracks at a plain joint
+- T-4757 [P1] {L:track-rework} Trains switch tracks at a plain joint (taking, 2026-11-29, agent joint4757)
   - Context: Found by T-4750: at a joint between pieces with the same number of tracks, the sim lets a train leave by any track running its way, so where one track of a double is reversed or made two-way, trains change track with no crossover.
   - Goal: Each track carries on only onto its own at such a joint (double meeting 4 tracks checked too); fixed on tw/track before the merge.
   - Other: notes/T-4750.md
+- T-4758 [P1] {L:track-rework} Stations with two tracks running the same way
+  - Context: You, 11-29: we only ship once a station can have two tracks running the same way; until then "run trains one way" is refused where a line would move platform (T-4751), never shown to players. Needed before the 0.5 publish.
+- T-4759 [P3] {L:ridership-checks} A far open place's bubble shows about half its trips
+  - Context: Found by T-4720: Market::zone_row, which a selection's far-end bubbles read, skips zone pairs under 0.01 trips a day, so a far open place shows about half its trips; the rest goes to "trips with places that have no zone". Fixing it needs a look at memory.
+  - Other: notes/T-4720.md
+- T-4760 [P2] {L:workflow} Worktree and landing fixes from the workflow review
+  - Context: You, 11-29: yes to Gemini's points 3-7: one WASM rebuild per landing round, stale tree WASM refreshed on rebase, snap8800 finds a run's freeze, country runs stop writing tracked json in the main tree, a tool path to commit a resolved merge. Folded in from Fable: overlap warning at new/finish, a merge window holding landing.lock, docs for no long-lived branches.
+  - Other: Fable's review (research/workflow-review-fable-2026-11-29.md) folds in when it lands.
 - T-4562 [P3] {L:region-redraws} Ankara takes in Sincan
   - Context: Spec, dry runs and a one-script job (notes/T-4562/kit/ankara.ps1) are ready, and PR 45's code is in. Waits for the packs lock: batch3764's country builds hold it. Needs a night run, about 4 h with PR 45.
   - Goal: Sincan retired into Ankara and shipped after the Turkey join, PR 46 credited; PR 45's rows rebuilt in the same run.

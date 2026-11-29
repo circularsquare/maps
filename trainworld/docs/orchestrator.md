@@ -44,7 +44,7 @@ The rules broken most (maps-e0 broke them on 11-27 and filled 500k in under two 
 
 - **Big files split first** (her 11-28): a file over about 1,500 lines that made 2 or more agents compact gets no new
   feature brief until a moves-only split lands (figures to the bit).
-- **How many** (her 11-29): aim for 4-10 agents running, mostly by how many cores are free. Start one when fewer than 4 run, **whatever the cores are doing**
+- **How many** (her 11-29): aim for 4-10 agents running, mostly by how many cores are free. Start one when fewer than 3 run, **whatever the cores are doing**
   (agents queue on core claims, so free cores and a busy machine never stop a start), or when more than 6 cores are free in
   `cores.py list` and fewer than 10 run. 10 is the most without asking her. The count is the board's (`tasks.py`
   `start_candidates`, the same one the watch uses). When that rule says start and Up next has a startable task, the Stop
