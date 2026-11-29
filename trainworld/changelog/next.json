@@ -3,6 +3,66 @@
   "line": "",
   "items": [
     {
+      "id": "c127",
+      "text": "fixed one-way stops showing full dots, such as a line's end on a one-way loop",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4817",
+      "by": "oneway4817",
+      "at": "2026-11-29T23:21:41Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c126",
+      "text": "the line panel shows run trains on two pairs of tracks for lines on four tracks",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4854",
+      "by": "pairs4854",
+      "at": "2026-11-29T23:17:21Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
+      "id": "c125",
+      "text": "added arrowheads to the selection bar's track picture for the way each track runs",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4848",
+      "by": "sel4847",
+      "at": "2026-11-29T22:57:59Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
+      "id": "c124",
+      "text": "fixed trains vanishing at a loop terminal instead of carrying on around the loop",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4810",
+      "by": "stuck4810",
+      "at": "2026-11-29T22:48:19Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c123",
+      "text": "fixed long ferry and bus lines on the schematic heading the wrong way",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4806",
+      "by": "schem4806",
+      "at": "2026-11-29T22:29:44Z",
+      "rev": 1,
+      "area": "schematic",
+      "fix": true
+    },
+    {
       "id": "c122",
       "text": "fixed short trips into a neighbouring zone taking the train far more than local trips",
       "edited": null,

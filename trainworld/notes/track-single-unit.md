@@ -3,6 +3,12 @@
 The goal of the track rework, in her words. Every 0.5 track design and stage is checked against it. If later feedback
 (hers included) would pull away from it, say so to her plainly ("bonk me / let me know that im guiding you off track").
 
+## 0.5 holds everything a player wants to do with track (her 11-29 ~22:31 UTC)
+
+"in general i think you're leaving way too much stuff out of 0.5. again, (this is like the 5th time im saying this), v0.5 should capture basically everythign a player wants to do with rtack."
+
+Her clarification, 11-29 ~22:35: ""anything that we intend to do at all regarding track configuration, we should try to get in 0.5."" So the test is: if we mean to do it at all and it's about how track is configured, it goes in 0.5. Every such request goes in by default; only the rows she said no to stay out (tidal triple track, and rows 11, 13 and 32 of research/track-requests-2026-11-29.md). Not in the game at all (her 11-29 ~22:33): depots, splitting and joining trains, one line with branches ("i dont want depots in the game at all. i dontw ant splitting and joining trains at all. also no branches ata ll."). Tunnels that hold a set altitude (row 47), her 11-29 ~22:46: "no this is not planned ever, it would completely change the game". Don't propose cutting track work from 0.5 again.
+
 ## Her message, verbatim
 
 ah okay. reading through track model. yeah every time we split up a piece, thats a new piece. 

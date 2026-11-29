@@ -39,7 +39,8 @@ The rules broken most (maps-e0 broke them on 11-27 and filled 500k in under two 
   apologetic, normal capitalization; closing waits for her OK on it.
 - **Her lasting calls** go in DECISIONS.md when she makes them (what qualifies: its top); temporary holds go on the tasks.
 - **Biggest cost first**, fixed now, not left to later work (11-23).
-- **Track: a single track is the only real unit** (her 11-29, notes/track-single-unit.md). Check every track design and brief against it, and tell her when her own feedback would pull away from it.
+- **Her asks aren't gospel** (11-29: "if you think a request of mine is weird / potentially misguided i absolutely want you to let me know"): say so and ask her intent before building.
+- **Track: a single track is the only real unit** (her 11-29, notes/track-single-unit.md). Check every track design and brief against it, and tell her when her own feedback would pull away from it. Anything we intend to do at all about track configuration goes in 0.5 (her 11-29): never propose moving such work after it.
 
 ## Running agents
 
@@ -53,6 +54,7 @@ The rules broken most (maps-e0 broke them on 11-27 and filled 500k in under two 
   naming the top one. Heavy agents (Rust builds, big saves) can fill the machine with fewer; start one when its work is ready,
   not to fill a slot. A file collision rules out only the tasks sharing files with a running agent: name them, start something
   else.
+- **Look at the order once a session at least** (her 11-29): is Up next, and the P1 list behind it, in a sensible order for what she wants next (the longest chain, what she hits in play), or should it be reordered? Say what you changed.
 - **Up next** on the board holds 5-10 startable tasks in order (her 11-28): a free slot starts the top one; refill it on every
   sweep (`tasks.py upnext`). `upnext add` refuses a task with `{waits:Anita}` or `{after:...}` unless every task id in the
   `after` is archived. With fewer than 5 startable tasks in it, the Stop hook refuses to end your turn too: unblock a waiting

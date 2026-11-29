@@ -20,6 +20,10 @@ artifacts/trainworld/T-4120/.
 
 ## Track
 - 2026-11-29 (Anita): A single track is the only real unit: pieces and bundles are only how tracks are saved and drawn, and every rule, tool and disambiguation works per single track (a quad is 4 singles, a double mostly 2). Flag any drift, hers included. notes/track-single-unit.md
+- 2026-11-29 (Anita): "anything that we intend to do at all regarding track configuration, we should try to get in 0.5": out only where she said no. notes/track-single-unit.md
+- 2026-11-29 (Anita): No depots, no splitting or joining trains, and no lines with branches, in 0.5 or later: "i dont want depots in the game at all".
+- 2026-11-29 (Anita): No tunnels that hold a set altitude, ever: "it would completely change the game".
+- 2026-11-29 (Anita): Crossovers, splits and spreads are laid for the highest speed that fits, up to the track's own speed: one rule, no fallback layer.
 - 2026-11-29 (T-4771): A line's platform pick names its track as the platform's record does (key at an anchor, slot at a node), renamed by the edit that renames the platform; a later pass can't tell a shift from a replaced platform. Folding ones, picks and plats into one record per stop waits past 0.5. notes/T-4771.md
 - 2026-11-29 (Anita, T-4758): A station spans any number of tracks; each platform follows its track's set direction, and a drawn bundle takes its directions from what connects to it (AB into the outer pair, AB into the middle: AABB), never assumed ABAB. Lines spread over about-equally-quick platforms. All in 0.5.
 - 2026-11-29 (Anita's design yes, T-4711): Levels go to -30 and +30 (240 m) with Settings' Any level: the deepest metro stations are about 100 m down and tall viaducts higher; past ±5 a level costs the tables' outermost step more (track 0.5x up, 0.4x down). notes/T-4711.md
@@ -83,6 +87,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-16 (Anita, T-534): A neighbourhood can name a station if within 3.5 km of its nearest fellow (Anita, was 3 km), so Harlem, Williamsburg and Midtown qualify; Manhattan (12 km) does not.
 
 ## Lines and scheduling
+- 2026-11-29 (T-4791): The gap pass moves trains timed together as one only where retime timed them as the player spaced them, one other train each; moving every direct partner made pairs come and go each edit. Lie: pairs the game's moves made move apart. notes/T-4791.md
 - 2026-11-29 (Anita, T-4749): The line tool's platform buttons ("Pick platforms", off by default, remembered) turn one platform on or off; a through station's chosen side is still weighed again by T-3711's fewer-turn-backs rule rather than pinned, so no save change. notes/T-4749.md
 - 2026-11-28 (T-4557): A moved train is stored in the row of the kind of day it runs on, so a weekend move shows on the weekend table only; a weekend train moves alone, since timed partners are worked out for weekdays only. notes/T-4612.md
 - 2026-11-28 (T-4556): A picked train's arrows sit in a 30 px band that opens over the timetable's hour marks while a train is picked (the table steps down). A step past a limit goes to the limit; the knock and its reason come on the next click. notes/T-4556.md
@@ -236,6 +241,7 @@ artifacts/trainworld/T-4120/.
 - 2026-11-04 (Anita, T-2450): Ferries run 32 km/h in open water (was 25), on Anita's "a little faster lol": harbour ferries a little faster than real slow ones, well under real fast ferries. Old saves' routes move to the new curve.
 
 ## Map and UI
+- 2026-11-29 (T-4806): On the schematic a place past the sheet's lattice (a ferry's far port, a far town) goes on at the lattice's overall turn and scale; the lie is its distance. Was: the edge cell's own slope, which over open water can point any way. notes/T-4806.md
 - 2026-11-29 (T-3264): A train the guard would draw more than 20 minutes late is dropped (hidden until its next departure not yet due) instead of drawn through the train it waits for. The lie: an express on track it can't pass vanishes now and then; the honest fix moves its figures (Anita's). notes/T-3264.md
 - 2026-11-28 (T-3967, on tw/track): Tracks side by side stay found by geometry (`besideSamples`); bundles add nothing yet. On real NYC 70% of side-by-side track is outside any bundle, and only 8 of 710 pair rules are all bundle mates. Revisit when real saves are built as bundles. notes/T-3967.md
 - 2026-11-28 (Anita, T-4607): A city or realm counts as built once it has any built stop of any mode (station, bus stop, tram, ferry), not only a station. One rule, `builtCitiesOf` in game/worldTotals.ts; its station count stays stations only. notes/T-4607.md

@@ -1,15 +1,15 @@
 [
   {
-    "id": "a-2026-11-29-42",
-    "title": "player track requests in 0.5",
-    "text": "From research/track-requests-2026-11-29.md: put the track and station requests in 0.5 (snap to abandoned track, running side per mode or line, a turnback track with its own turn time, spread island platforms, single and double joins, board-only and disembark-only stops), and branches, split and join trains, depots after 0.5? Recommended: yes.",
+    "id": "a-2026-11-29-45",
+    "title": "T-4807 Helsinki save",
+    "text": "T-4807: on a new game both Helsinki tram lines and the train show on the schematic. Could you save your Tallinn and Helsinki game and drop the file in artifacts/trainworld/board/, or say whether trains or trams are hidden in Settings or on the schematic mode buttons?",
     "since": "2026-11-29",
     "by": "maps-a8"
   },
   {
-    "id": "a-2026-11-29-43",
-    "title": "curve and slope limits",
-    "text": "Curve radius, speed and slope limits (11 player reports): change them in 0.5? Recommended: leave as they are for 0.5.",
+    "id": "a-2026-11-29-48",
+    "title": "server deploy for the save check",
+    "text": "Your Helsinki save is fine; the account server calls it damaged because its save check only accepts track levels -3 to +3 (the game allows -30 to +30 since T-4711), so every autosave of that game is refused and the account keeps the last good copy. Fix: patch the server check to -30..+30 plus T-4771 level 49 (LPF1), being written now on a branch (srv4866). Deploy it once written and tested, tonight before your evening ends? Recommended: yes; otherwise it waits for the 0.5 publish and your game stays unsynced.",
     "since": "2026-11-29",
     "by": "maps-a8"
   }
