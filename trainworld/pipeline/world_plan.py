@@ -43,6 +43,7 @@ from pyproj import Transformer  # noqa: E402
 from shapely import STRtree, contains_xy, make_valid, union_all  # noqa: E402
 from shapely.geometry import mapping, shape  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # its siblings under -I too, as the rebuild queue runs it
 from maps_root import MAPS  # noqa: E402  (the main checkout: an agent tree lacks citybrowser/)
 
 ROOT = Path(__file__).resolve().parents[1]
