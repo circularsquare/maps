@@ -34,6 +34,9 @@ const TEXT: Record<string, () => string> = {
   TooManyPorts: () => t("issues.tooManyPorts"),
   StationPorts: () => t("issues.stationHere"),
   PlatformStation: () => t("issues.stationHere"),
+  // T-3963: the station tool's templates
+  IslandHere: () => t("issues.islandHere"),
+  PlatformsThere: () => t("issues.platformsThere"),
   StationJunction: () => t("issues.stationOnJunction"),
   PlatformJunction: () => t("issues.stationOnJunction"),
   PlatformLength: () => t("issues.platformLength", onTram() ? { tram: true, min: length(TRAM_PLATFORM.min), max: length(TRAM_PLATFORM.max) } : { tram: false, min: length(60), max: length(400) }),

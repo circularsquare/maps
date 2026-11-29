@@ -222,7 +222,7 @@ export interface DockLayout {
  * saved the old default with everything else, so that setting is dropped once and the new default applies; 9 since the ramp's ends are lighter (T-1138); 10 since the track display starts on Line (T-1244); 11 since the station circles start off (T-1585); 12 since lines side by side are on (T-2346); 13 since everyone starts on High map detail (T-2840); 14 since the currency starts from the browser's region (T-2860). */
 const VERSION = 16;
 
-function load(): Partial<{ tab: Tab; theme: Theme; shade: Shade; display: Partial<DisplaySettings>; dock: DockLayout; build: Partial<{ level: Level; ramp: boolean; tracks: 1 | 2 | 4; hsr: boolean; tram: boolean; busway: boolean; keep: boolean; snap: boolean; tramSnap: boolean; streets: boolean; roads: boolean; beside: boolean; design: number; fly: number; advanced: boolean; platform: number; tramPlatform: number; oneTrack: boolean; stationKind: StationChoice; selectMode: SelectMode }>; guide: boolean; v: number }> {
+function load(): Partial<{ tab: Tab; theme: Theme; shade: Shade; display: Partial<DisplaySettings>; dock: DockLayout; build: Partial<{ level: Level; ramp: boolean; tracks: 1 | 2 | 4; hsr: boolean; tram: boolean; busway: boolean; keep: boolean; snap: boolean; tramSnap: boolean; streets: boolean; roads: boolean; beside: boolean; design: number; fly: number; advanced: boolean; platform: number; tramPlatform: number; oneTrack: boolean; template: StationTemplate; stationKind: StationChoice; selectMode: SelectMode }>; guide: boolean; v: number }> {
   try {
     return JSON.parse(localStorage.getItem(STORE) || "{}");
   } catch {
@@ -386,7 +386,12 @@ function savedLength(v: unknown, min: number, max: number, step: number, fallbac
 }
 /** T-3332: new stations have their platform on one track (on double track the one nearer the pointer; on
  * single track a stop where trains cannot pass); remembered in the browser. */
-export const stationOneTrack = signal(saved.build?.oneTrack === true);
+/** T-3963: the station tool's template (03-tools.md "The station tool"): side platforms, an island between two tracks,
+ * or a single platform (T-3332's one-track station; `oneTrack` in settings saved before) */
+export type StationTemplate = "side" | "island" | "single";
+export const stationTemplate = signal<StationTemplate>(saved.build?.template ?? (saved.build?.oneTrack === true ? "single" : "side"));
+/** the sim's number for a template (`TrackApi::add_station_as`) */
+export const TEMPLATE_CODE: Record<StationTemplate, 0 | 1 | 2> = { side: 0, island: 1, single: 2 };
 /** T-3999: what the station tool places: a train station or a tram stop (on its own kind of track, or on open ground with its own
  * piece), a BRT station beside a road, or a port with no ferry line yet; remembered in the browser. */
 export type StationKind = "rail" | "tram" | "bus" | "port";
@@ -608,7 +613,7 @@ if (typeof window !== "undefined") {
 void loadNunito().then(() => document.dispatchEvent?.(new Event("tw-fontchange")));
 effect(() => {
   if (VIDEO) return; // T-2774
-  const s = { tab: tab.value, theme:theme.value, shade: shade.value, display: display.value, dock: dockLayout.value, build: { level: buildLevel.value, ramp: autoRamp.value, hsr: highSpeed.value, tram: tramTrack.value, busway: buswayTrack.value, tracks: countPicked.value, keep: keepPlacing.value, snap: snapReal.value, tramSnap: snapRealTram.value, streets: snapStreets.value, roads: snapRoads.value, beside: snapBeside.value, design: designSpeed.value, fly: flyoverSpeed.value, advanced: buildAdvanced.value, platform: buildPlatform.value, tramPlatform: buildTramPlatform.value, oneTrack: stationOneTrack.value, stationKind: stationChoice.value, selectMode: selectMode.value }, guide: guideFinished.value, v: VERSION };
+  const s = { tab: tab.value, theme:theme.value, shade: shade.value, display: display.value, dock: dockLayout.value, build: { level: buildLevel.value, ramp: autoRamp.value, hsr: highSpeed.value, tram: tramTrack.value, busway: buswayTrack.value, tracks: countPicked.value, keep: keepPlacing.value, snap: snapReal.value, tramSnap: snapRealTram.value, streets: snapStreets.value, roads: snapRoads.value, beside: snapBeside.value, design: designSpeed.value, fly: flyoverSpeed.value, advanced: buildAdvanced.value, platform: buildPlatform.value, tramPlatform: buildTramPlatform.value, template: stationTemplate.value, stationKind: stationChoice.value, selectMode: selectMode.value }, guide: guideFinished.value, v: VERSION };
   try {
     localStorage.setItem(STORE, JSON.stringify(s));
   } catch {

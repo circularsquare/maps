@@ -51,6 +51,9 @@ export type StationAt = (
 ) & {
   /** T-3332: a one-track station, its platform on the track nearer this point (sim x, y) */
   one?: { x: number; y: number };
+  /** T-3963: the station tool's template (`StationTemplate`: 0 Side platforms, 1 Island, 2 Single platform) and the
+   * pointer (sim x, y) that picks its tracks (`TrackApi::add_station_as`); `one` is not read with it */
+  pick?: { template: 0 | 1 | 2; x: number; y: number };
 };
 
 /** A route turning at the clicked points `pis`; a junction it makes is flat (T-080). `through`
@@ -1272,7 +1275,7 @@ export type FromClock =
   | { kind: "room" }
   /** a station placement's check (T-311): `issues` as an edit's; `cost` what it adds to the
    * blueprint, US$M */
-  | { kind: "stationCheck"; seq: number; ok: boolean; issues: string[]; cost: number }
+  | { kind: "stationCheck"; seq: number; ok: boolean; issues: string[]; cost: number; /** T-3963: `TrackApi::station_pick`, its ends in local units */ pick?: number[] }
   /** a crossover preview (T-338): cost US$M, each diagonal's centre line (local x, y, height),
    * relative to draw anchor version `anchor` */
   | { kind: "crossoverCheck"; seq: number; ok: boolean; issues: string[]; cost: number; parts: Float32Array[]; anchor?: number }

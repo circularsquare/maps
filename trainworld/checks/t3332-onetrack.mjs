@@ -147,7 +147,7 @@ try {
   await wait(1500);
   await shot('7-ghost');
   const bar = await page.evaluate(() => [...document.querySelectorAll('.station-bar button')].map((b) => b.getAttribute('aria-label')));
-  check(bar.includes('One way station') && bar.includes('Two way station'), 'the station bar has the two icons', JSON.stringify(bar));
+  check(bar.includes('Single platform') && bar.includes('Side platforms'), 'the station bar has the template icons (T-3963)', JSON.stringify(bar));
   await page.evaluate(async () => { const ui = await import('/src/game/ui.ts'); ui.stationOneTrack.value = false; ui.tool.value = 'select'; });
 
   const bad = errors.filter((e) => !/favicon|404/.test(String(e)));

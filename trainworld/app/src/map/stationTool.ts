@@ -8,7 +8,8 @@ import { count, length, unitMetres, unitShort } from "../game/format";
 import { activeCity, getWorldFrame, worldFrameEpoch } from "../game/cities";
 import { cellModes, cityCells, demandView } from "../game/demand";
 import { metresBetween } from "../game/walks";
-import { stationKind, stationOnTram, tool } from "../game/ui";
+import { stationKind, stationOnTram, stationTemplate, tool } from "../game/ui";
+import { compass } from "../game/oneTrack";
 import { CORRIDOR_M } from "./busLayer";
 import { newStationName, trackDirection } from "./stationNames";
 import { clicksMoved, edit, rightHand, say, stationNames, world } from "../game/world";
@@ -180,7 +181,7 @@ export async function stationClick(tk: Tools, e: MapMouseEvent) {
   const hover = hoverName(tk, e), px = e.point.x, py = e.point.y;
   const naming = nameLater(tk, () => hover ?? nameFor(tk, px, py));
   const stationAt = (p: Exclude<Snap, { kind: "free" }>) => ({ op: "addStation" as const, at: p.kind === "node" ? { kind: "node" as const, node: p.node } : { kind: "edge" as const, edge: p.edge, ...tk.pack(p.lx, p.ly) }, platform: tk.platFor(p), name: "", ticket: naming.ticket });
-  const one = tk.oneAt();
+  const one = tk.pickAt();
   const stationAt1 = (p: Exclude<Snap, { kind: "free" }>) => { const o = stationAt(p); return { ...o, at: { ...o.at, ...one } }; };
   const r = await firstAccepted(tries, async (p) => {
     if (tried++ === 1) shown.set({});
@@ -400,7 +401,64 @@ export function stationGhost(tk: Tools, h: Exclude<Snap,{kind:"free"}>) {
   const b=boxParts(tk, h);
   tk.lastBoxAt=b?h:null;
   if (!b) return;
-  boxGhost(tk, h.lx,h.ly,b.ways,b.perM,tk.verdict()?.ok===false,null,undefined,b.double,b.outside);
+  const v=tk.verdict();
+  const shape=boxGhost(tk, h.lx,h.ly,b.ways,b.perM,v?.ok===false,null,undefined,b.double,b.outside);
+  pickPreview(tk, v?.ok && v.spot===h ? v.pick : undefined, shape);
+}
+
+/** T-3963: the station's preview under its ghost: each track of the piece along the platform, the ones it gets a
+ * platform on highlighted, the rest dimmed, each with a chevron its way (`TrackApi::station_pick`) */
+function pickPreview(tk: Tools, pick: number[] | undefined, at: { x: number; y: number }) {
+  // (the group stays hidden where the ghost is redrawn without a pick: `boxGhost` hides it)
+  const NS="http://www.w3.org/2000/svg";
+  let g=tk.ghost?.querySelector("g.pick-preview") as SVGGElement|null;
+  if (!pick || pick.length<8 || !tk.ghost) { if (g) g.style.display="none"; return; }
+  if (!g) g=tk.ghost.appendChild(document.createElementNS(NS,"g")), g.setAttribute("class","pick-preview");
+  g.style.display="";
+  const kids:SVGElement[]=[];
+  // each track where the map draws it: its tracks lie at least a track line's width apart on screen
+  const n=Math.round(pick[1]), ends=(k:number)=>[...tk.screen(pick[k],pick[k+1]),...tk.screen(pick[k+2],pick[k+3])];
+  const mid=(k:number)=>{ const e=ends(k); return [(e[0]+e[2])/2,(e[1]+e[3])/2]; };
+  const [fx,fy]=mid(2), [lx,ly]=mid(2+(n-1)*6), span=Math.hypot(lx-fx,ly-fy);
+  const nx=n>1&&span>0?(lx-fx)/span:0, ny=n>1&&span>0?(ly-fy)/span:0, cx=(fx+lx)/2, cy=(fy+ly)/2;
+  const pitch=n>1?Math.max(span/(n-1),tk.overlay.renderer.stationStyle.boxLinePx):0;
+  for (let i=0,k=2;k+5<pick.length;i++,k+=6) {
+    const e=ends(k), [mx0,my0]=mid(k), s=(i-(n-1)/2)*pitch, sx=cx+nx*s-mx0, sy=cy+ny*s-my0;
+    const x0=e[0]+sx-at.x, y0=e[1]+sy-at.y, x1=e[2]+sx-at.x, y1=e[3]+sy-at.y, way=pick[k+4], on=pick[k+5]>0;
+    const l=Math.hypot(x1-x0,y1-y0)||1, ux=(x1-x0)/l, uy=(y1-y0)/l, mx=(x0+x1)/2, my=(y0+y1)/2, c=3.5;
+    let d=`M${x0.toFixed(1)},${y0.toFixed(1)}L${x1.toFixed(1)},${y1.toFixed(1)}`;
+    // a chevron pointing the way trains run (1: from the first end to the second)
+    for (const s of way===3?[1,-1]:way===2?[-1]:[1]) {
+      const tx=mx+ux*s*c, ty=my+uy*s*c;
+      d+=`M${(tx-ux*s*c*2-uy*c).toFixed(1)},${(ty-uy*s*c*2+ux*c).toFixed(1)}L${tx.toFixed(1)},${ty.toFixed(1)}L${(tx-ux*s*c*2+uy*c).toFixed(1)},${(ty-uy*s*c*2-ux*c).toFixed(1)}`;
+    }
+    const p=document.createElementNS(NS,"path");
+    p.setAttribute("d",d);
+    p.setAttribute("class",on?"pv-on":"pv-off");
+    kids.push(p);
+  }
+  g.replaceChildren(...kids);
+}
+
+/** T-3963: the tag's words for what the preview can't show: the station a platform placed here joins, and the way
+ * a single platform's trains run on double track or more */
+export function pickWords(tk: Tools): string[] {
+  const v=tk.verdict(), pick=v?.ok?v.pick:undefined, w=clickWorld();
+  if (!pick || !w) return [];
+  const out:string[]=[];
+  if (pick[0]>=0) {
+    const st=w.save.stations.find((s)=>s.num===pick[0]);
+    const name=st?stationNames(w).get(st.id):undefined;
+    if (name) out.push(tr("tools.addsPlatform",{station:name}));
+  }
+  const on:number[]=[];
+  for (let k=2;k+5<pick.length;k+=6) if (pick[k+5]===1) on.push(k);
+  if (stationTemplate.peek()==="single" && pick[1]>=2 && on.length===1 && (pick[on[0]+4]===1 || pick[on[0]+4]===2)) {
+    const k=on[0], [lng0,lat0]=toLngLat(pick[k],pick[k+1]), [lng1,lat1]=toLngLat(pick[k+2],pick[k+3]);
+    const s=pick[k+4]===1?1:-1, h=Math.atan2(s*(lat1-lat0),s*(lng1-lng0)*Math.cos(lat0*Math.PI/180));
+    out.push(tr("tools.trainsOnly",{bound:compass(h)}));
+  }
+  return out;
 }
 
 /** T-4214 stage E: the station the tools' map holds at spot `p` (a station edit there patched in), boxed as its ghost was but
@@ -520,8 +578,11 @@ export function boxGhost(tk: Tools, lx: number, ly: number, ways: ArrayLike<numb
   tk.ghost.style.display="";
   tk.ghost.setAttribute("class",`station-ghost ${bad?"bad":"ok"}`);
   placeAt(tk.ghost,shape.x,shape.y,0,0,false);
-  ghostPath(tk, tk.ghost.firstElementChild as SVGPathElement,shape);
-  let twin=tk.ghost.children[1] as SVGPathElement|undefined;
+  // (T-3963: the preview's group, when there is one, is drawn over the box)
+  const kids=Array.from(tk.ghost.children).filter((c)=>c.tagName==="path");
+  ghostPath(tk, kids[0] as SVGPathElement,shape);
+  tk.ghost.querySelector("g.pick-preview")?.setAttribute("style","display:none");
+  let twin=kids[1] as SVGPathElement|undefined;
   if (twinAt) {
     const ts=ghostShape(tk, twinAt.x,twinAt.y,twinAt.ways,perM,plat,0,tram);
     if (!twin) twin=tk.ghost.appendChild(document.createElementNS("http://www.w3.org/2000/svg","path"));
@@ -529,6 +590,7 @@ export function boxGhost(tk: Tools, lx: number, ly: number, ways: ArrayLike<numb
     twin.setAttribute("transform",`translate(${ts.x-shape.x},${ts.y-shape.y})`);
     twin.style.display="";
   } else if (twin) twin.style.display="none";
+  return shape;
 }
 
 export function stationRings(tk: Tools, h: Snap) {
@@ -568,7 +630,8 @@ export function checkGhost(tk: Tools) {
   // layout cannot explain stands for tk spot; a spot taken there still has the layout checked
   const known=(s:Spot)=>{
     const r=tried.get(id(s));
-    if (!r) return undefined;
+    // (T-3963: a spot taken is known for the pointer's pick it was asked with, which follows the pointer across the tracks)
+    if (!r || (r.issues===null && r.pk!==tk.pickKey())) return undefined;
     const [ax,ay]=tk.screen(r.lx,r.ly), [bx,by]=tk.screen(s.lx,s.ly);
     return Math.hypot(ax-bx,ay-by)<=KNOWN_PX ? r.issues : undefined;
   };
@@ -589,17 +652,17 @@ export function checkGhost(tk: Tools) {
     guess=near&&was ? {...was,key,held:true} : {key,spot:null,ok:true,why:"",held:true};
   }
   tk.guess=guess;
-  const one=tk.oneAt();
+  const one=tk.pickAt();
   const atOf=(s:Spot)=>s.kind==="node"?{kind:"node" as const,node:s.node,...one}:{kind:"edge" as const,edge:s.edge,...tk.pack(s.lx,s.ly),...one};
   // a track the worker refused a few px away is not asked again, so while the pointer moves each
   // new spot's answer gets further down the list
   const trial=(s:Spot)=>{
     const k=known(s);
-    return k ? Promise.resolve(k) : new Promise<string[]|null>((res)=>tk.client.checkStation(atOf(s),platform,(ok,issues)=>{
+    return k ? Promise.resolve(k) : new Promise<string[]|null>((res)=>tk.client.checkStation(atOf(s),platform,(ok,issues,_cost,pick)=>{
       // refusals the layout explains depend on the spot; the layout finds those itself, and a split
       // refused where the layout finds no room is by a node, not on a ramp (T-1870)
       const byNode=issues.includes("SplitPoint") && layoutIssues(cand(s),platform,lay).length>0;
-      if (ok || !issues.every((i)=>LAYOUT_ISSUES.has(i) || (i==="SplitPoint" && byNode))) tried.set(id(s),{issues:ok?null:issues,lx:s.lx,ly:s.ly});
+      if (ok || !issues.every((i)=>LAYOUT_ISSUES.has(i) || (i==="SplitPoint" && byNode))) tried.set(id(s),{issues:ok?null:issues,lx:s.lx,ly:s.ly,pick,pk:tk.pickKey()});
       else tried.delete(id(s));
       res(ok?null:issues);
     }));
@@ -607,8 +670,8 @@ export function checkGhost(tk: Tools) {
   void firstAccepted(spots,trial,roomOf,()=>key!==tk.guess?.key).then(({spot,issues})=>{
     if (key!==tk.guess?.key) return; // a newer spot is already asked
     const why=spot?"":describeIssues(issues,undefined,undefined,true)||tr("tools.cannotPlace");
-    tk.answer={key,spot:spot??(guess.held?spots[0]:guess.spot),ok:!!spot,why};
-    if (tool.peek()==="station" && (tk.answer.ok!==guess.ok || tk.answer.why!==guess.why || tk.answer.spot!==guess.spot)) tk.place();
+    tk.answer={key,spot:spot??(guess.held?spots[0]:guess.spot),ok:!!spot,why,pick:spot?tried.get(id(spot))?.pick:undefined};
+    if (tool.peek()==="station" && (tk.answer.ok!==guess.ok || tk.answer.why!==guess.why || tk.answer.spot!==guess.spot || tk.answer.pick)) tk.place();
   });
 }
 

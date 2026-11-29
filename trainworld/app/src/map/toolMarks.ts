@@ -18,7 +18,7 @@ import { MODE_ICON_COLOURS } from "../game/palette";
 import { TRACK_SPECS } from "../game/trackKinds";
 import { logShare } from "./modeBar";
 import { NEAR_BAR_LO, NEAR_BAR_HI, BESIDE_PX, type Snap, tooFarText, withName } from "./toolParts";
-import { tripsNear, lastPlacedName, el, svgMark, stationGhost, stationRings, checkGhost, brtSpot, boxGhost, BRT_STATION_PLATFORM } from "./stationTool";
+import { tripsNear, lastPlacedName, el, svgMark, stationGhost, stationRings, checkGhost, brtSpot, boxGhost, BRT_STATION_PLATFORM, pickWords } from "./stationTool";
 import { hidePortGhost, portMarks } from "./stationPort";
 import { freeGhost, freeHint, freeStarted } from "./stationFree";
 import type { Tools } from "./tools";
@@ -272,6 +272,7 @@ export function showTag(tk: Tools, content: string | (string | Node)[], bad: boo
 export function helpLines(tk: Tools, h: Snap, first: string | null): HTMLDivElement[] {
   const row = (s: string) => Object.assign(document.createElement("div"), { textContent: s });
   const lines = first ? [row(first)] : [];
+  for (const w of pickWords(tk)) lines.push(row(w));
   const last = lastPlacedName(tk), [lng, lat] = toLngLat(h.lx, h.ly);
   if (last) lines.push(row(tr("tools.fromLast", { distance: distance(metresBetween(lng, lat, last.lng, last.lat)), name: last.name })));
   const trips = tripsNear(tk, lng, lat);

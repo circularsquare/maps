@@ -149,7 +149,8 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
 - **The station bar**, one row: first what the tool places [T-3999], four icon buttons with their names as hovers,
   **Train station** (the default), **Tram stop**, **BRT station** and **Port**, remembered per browser (`build.stationKind`);
   on a phone one button showing the picked kind, which opens the four above the bar. With Train station or Tram stop picked,
-  **Station length** (the label left out on a phone) and its stepper, then the one or both tracks buttons (T-3332). Each
+  **Station length** (the label left out on a phone) and its stepper, then the three template buttons **Side platforms**,
+  **Island platform** and **Single platform** (T-3963, track-and-service.md "Station templates"; `build.template`). Each
   kind places only its own: a train station snaps to train track only (never tram track), a tram stop to tram track only,
   and on open ground a train station brings regular or high-speed track (the track bar's high speed) and a tram stop tram
   track, whatever type the track tool has picked [T-4010]. Tram stops and train stations each keep their own length (tram

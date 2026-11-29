@@ -1,6 +1,7 @@
 //! The drawing tool: routes, previews and reshaping a blueprint edge.
 
 use super::*;
+use crate::track::net::PlatformAt;
 
 #[wasm_bindgen]
 impl TrackApi {
@@ -1086,7 +1087,61 @@ impl TrackApi {
     /// track end still goes on that node). Kind 4 splits the edge there instead, as stations were placed before T-4037
     /// (old saves hold such stations; tests compare the two).
     pub fn add_station(&mut self, kind: u32, id: u32, x: f64, y: f64, platform: u16, name: String) -> u32 {
-        self.station_at(kind, id, x, y, platform, name, false)
+        self.station_at(kind, id, x, y, platform, name, false, self.old_pick())
+    }
+
+    /// T-3963: `add_station` with the station tool's template (`TEMPLATE_SIDE`, `TEMPLATE_ISLAND`, `TEMPLATE_SINGLE`) and
+    /// the pointer (px, py), which picks the tracks (`template_axis`); `set_station_one` is not read.
+    #[allow(clippy::too_many_arguments)]
+    pub fn add_station_as(&mut self, kind: u32, id: u32, x: f64, y: f64, platform: u16, name: String, template: u8, px: f64, py: f64) -> u32 {
+        self.station_at(kind, id, x, y, platform, name, false, Pick { template, pt: Some([px, py]) })
+    }
+
+    /// T-3963: `preview_station` for `add_station_as`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn preview_station_as(&mut self, kind: u32, id: u32, x: f64, y: f64, platform: u16, template: u8, px: f64, py: f64) -> u32 {
+        self.station_at(kind, id, x, y, platform, String::new(), true, Pick { template, pt: Some([px, py]) })
+    }
+
+    /// T-3963: the station tool's preview of `add_station_as` inside edge `edge` near (x, y): the station it would add a
+    /// platform to (-1 for a new one), the piece's track count, then per track from the left looking a to b its
+    /// platform's two ends (x0, y0, x1, y1, world frame), its way (1 a to b, 2 b to a, 3 both) and 0 where it gets no
+    /// platform, 1 a new one, 2 one the station has. Empty where nothing would be placed on the piece (refused, a node).
+    #[allow(clippy::too_many_arguments)]
+    pub fn station_pick(&self, edge: u32, x: f64, y: f64, platform: u16, template: u8, px: f64, py: f64) -> Vec<f64> {
+        let net = &self.w.net;
+        if !net.edge_ok(edge) {
+            return vec![];
+        }
+        let pick = Pick { template, pt: Some([px, py]) };
+        let s = net.project(edge, x, y).0;
+        let Ok(one) = self.one_for(edge, s, pick) else { return vec![] };
+        let recs = net.edge_recs[edge as usize].recs();
+        let n = recs.len();
+        let (joined, mid, have, new) = match self.anchor_joined(edge, s, platform) {
+            Some(m) => {
+                let Some((d, mid)) = net.station_data(m).zip(net.anchor_of(m).map(|x| x.1)) else { return vec![] };
+                (m as f64, mid, d.at.all().copied().collect::<Vec<_>>(), self.template_axis(edge, mid, d.one, pick).into_iter().flatten().collect::<Vec<_>>())
+            }
+            None => (-1.0, s, vec![], self.template_axis(edge, s, one, pick).into_iter().flatten().collect()),
+        };
+        let key_of = |p: &PlatformAt| match p { PlatformAt::On { key, .. } => Some(*key), _ => None };
+        let has = |v: &[PlatformAt], k: u8| v.iter().any(|p| key_of(p) == Some(k));
+        let ways = net.slot_ways(edge);
+        let half = platform as f64 / 2.0;
+        let len = net.edge_len[edge as usize];
+        let at = |c: f64| geom::pos_at(net.edge_pieces(edge), c.clamp(0.0, len));
+        let (a, b) = (at(mid - half), at(mid + half));
+        let mut out = vec![joined, n as f64];
+        for (i, r) in recs.iter().enumerate() {
+            // the slot's offset to the left, 4 m apart about the centre line (compile.rs `layout`)
+            let off = ((n - 1 - i) as f64 - (n as f64 - 1.0) / 2.0) * crate::track::params::TRACK_PITCH_M * net.k_at(a.1);
+            let w = ways.get(i).copied().unwrap_or(0);
+            let way = (w & crate::track::compile::WAY_AB != 0) as u8 + 2 * (w & crate::track::compile::WAY_BA != 0) as u8;
+            let state = if has(&have, r.key) { 2.0 } else if has(&new, r.key) { 1.0 } else { 0.0 };
+            out.extend([a.0 - off * a.2.sin(), a.1 + off * a.2.cos(), b.0 - off * b.2.sin(), b.1 + off * b.2.cos(), way as f64, state]);
+        }
+        out
     }
 
     /// Whether `add_station` with these arguments would succeed, without doing it (T-311): the
@@ -1095,7 +1150,7 @@ impl TrackApi {
     /// (T-4249: the services as they are, `attempt`). 0 when it would work; otherwise
     /// `issue_kinds()` says why.
     pub fn preview_station(&mut self, kind: u32, id: u32, x: f64, y: f64, platform: u16) -> u32 {
-        self.station_at(kind, id, x, y, platform, String::new(), true)
+        self.station_at(kind, id, x, y, platform, String::new(), true, self.old_pick())
     }
 
     /// An edit, or with `dry` a trial of it: checked as a real edit is, then rolled back. T-4249: the
@@ -1119,7 +1174,7 @@ impl TrackApi {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn station_at(&mut self, kind: u32, id: u32, x: f64, y: f64, platform: u16, name: String, dry: bool) -> u32 {
+    pub(super) fn station_at(&mut self, kind: u32, id: u32, x: f64, y: f64, platform: u16, name: String, dry: bool, pick: Pick) -> u32 {
         let own = self.new_own(&name);
         let mut st = StationData { platform, name, named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own, road: None, at: Default::default(), id: None };
         // On quad track only the pair clicked gets the station (T-1687); one level with it on the
@@ -1140,7 +1195,7 @@ impl TrackApi {
                     st.own = self.w.net.station_own(n).to_string();
                 }
             }
-            return self.station_ops(None, &[(u32::MAX, id as f64)], &st, dry, false);
+            return self.station_ops(None, &[(u32::MAX, id as f64)], &st, dry, false, pick);
         }
         if !self.w.net.edge_ok(id) {
             return self.refuse(Issue::NoSuchEdge { edge: id });
@@ -1151,7 +1206,7 @@ impl TrackApi {
             st.named = self.w.net.station_named(n);
             st.own = self.w.net.station_own(n).to_string();
         }
-        self.station_ops(None, &[(id, s)], &st, dry, kind != 4)
+        self.station_ops(None, &[(id, s)], &st, dry, kind != 4, pick)
     }
 
     /// The station on the pair beside edge `e` (quad track) whose platform is level with chainage `s`.
@@ -1261,7 +1316,7 @@ impl TrackApi {
         let own = self.new_own(&name);
         let st = StationData { platform, name, named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own, road: None, at: Default::default(), id: None };
         // on quad, the drawn pair's only (T-1687)
-        let r = self.station_ops(Some(&route), &[(e, s)], &st, dry, true);
+        let r = self.station_ops(Some(&route), &[(e, s)], &st, dry, true, self.old_pick());
         if r != 0 || dry {
             self.release(&nn, &ne);
         }
@@ -1274,7 +1329,7 @@ impl TrackApi {
     /// `route`: new track laid first in the same edit (`add_free_station`, T-794), sketched while
     /// the stations are planned on it. T-4037: `anchor`, a station inside a piece is an anchor (`anchor_ops`) and
     /// leaves the track whole.
-    pub(super) fn station_ops(&mut self, route: Option<&Op>, at: &[(u32, f64)], st: &StationData, dry: bool, anchor: bool) -> u32 {
+    pub(super) fn station_ops(&mut self, route: Option<&Op>, at: &[(u32, f64)], st: &StationData, dry: bool, anchor: bool, pick: Pick) -> u32 {
         let mut ops = vec![];
         let sketched = match route {
             Some(r) => match self.w.sketch(r.clone(), false) {
@@ -1286,18 +1341,15 @@ impl TrackApi {
             },
             None => None,
         };
-        // T-3332: a one-track station, its platform on the track nearer the point set
         let mut ones = vec![0u8; at.len()];
-        if let Some(pt) = self.station_one {
-            for (k, &(e, s)) in at.iter().enumerate() {
-                match self.one_at(e, s, pt) {
-                    Some(one) => ones[k] = one,
-                    None => {
-                        if let Some(inv) = sketched {
-                            self.w.unsketch(inv);
-                        }
-                        return self.refuse(Issue::OneTrackHere { node: if e == u32::MAX { s as u32 } else { u32::MAX } });
+        for (k, &(e, s)) in at.iter().enumerate() {
+            match self.one_for(e, s, pick) {
+                Ok(one) => ones[k] = one,
+                Err(i) => {
+                    if let Some(inv) = sketched {
+                        self.w.unsketch(inv);
                     }
+                    return self.refuse(i);
                 }
             }
         }
@@ -1315,6 +1367,20 @@ impl TrackApi {
                 self.neighbour_fare(x, y)
             };
             let st = &StationData { one, fare, ..st.clone() };
+            // T-3963: on 3 or more tracks a platform placed over an anchor adds its platforms to that station
+            if let Some(m) = (anchor && e != u32::MAX).then(|| self.anchor_joined(e, s, st.platform)).flatten() {
+                match self.join_op(m, e, pick) {
+                    Ok(op) => {
+                        ops.push(op);
+                        made.push(m);
+                        continue;
+                    }
+                    Err(i) => {
+                        failed = Some(i);
+                        break;
+                    }
+                }
+            }
             if e == u32::MAX {
                 // an existing node, `s` its id; at a loose end the platform runs its whole length
                 // back along the track, so the joints within it go first as they do for a split (T-860)
@@ -1351,7 +1417,7 @@ impl TrackApi {
                 made.push(node);
                 continue;
             }
-            match self.anchor_ops(e, s, st, &more) {
+            match self.anchor_ops(e, s, st, &more, pick) {
                 Ok((node, placed)) => {
                     nodes.push(node);
                     made.push(node);
@@ -1402,12 +1468,12 @@ impl TrackApi {
     /// platforms on the piece's tracks there, the track left whole), with every line over the piece written in parts at
     /// the new cut, planned on the track as `joins` (`unjoin_near`'s ops, applied first) leave it. The new node id and
     /// the ops after `joins`.
-    fn anchor_ops(&mut self, e: u32, s: f64, st: &StationData, joins: &[Op]) -> Result<(u32, Vec<Op>), Issue> {
+    fn anchor_ops(&mut self, e: u32, s: f64, st: &StationData, joins: &[Op], pick: Pick) -> Result<(u32, Vec<Op>), Issue> {
         let inv = match joins {
             [] => None,
             _ => Some(self.w.sketch(Op::Batch(joins.to_vec()), false).map_err(|v| v.into_iter().next().unwrap_or(Issue::NoSuchEdge { edge: e }))?),
         };
-        let plan = self.anchor_plan(e, s, st);
+        let plan = self.anchor_plan(e, s, st, pick);
         if let Some(inv) = inv {
             self.w.unsketch(inv);
         }
@@ -1419,15 +1485,13 @@ impl TrackApi {
     }
 
     /// `anchor_ops`' node, station and lines. The node goes where a split would put its node (`split_plan`: a piece
-    /// boundary within 2 m, refused on a ramp), so the figures are a split station's. Platforms on every track of single
-    /// or double track, on three or more tracks the two outer ones (until the station tool's templates, T-3963); a
-    /// one-track station's (`st.one`) on the track nearer the point set (`set_station_one`).
-    fn anchor_plan(&self, e: u32, s: f64, st: &StationData) -> Result<(NodeData, StationData, Vec<(u32, LineData)>), Issue> {
+    /// boundary within 2 m, refused on a ramp), so the figures are a split station's. Its platforms are the template's
+    /// (`template_axis`).
+    fn anchor_plan(&self, e: u32, s: f64, st: &StationData, pick: Pick) -> Result<(NodeData, StationData, Vec<(u32, LineData)>), Issue> {
         let net = &self.w.net;
         let (nd, _, _) = net.split_plan(e, s)?;
         let mid = (net.project(e, nd.x, nd.y).0 * 1000.0).round() / 1000.0;
-        // a one-track station's way (`st.one`, from `one_at`) names the track nearer the point set
-        let data = StationData { at: crate::track::net::PlatformsAt { axis: net.anchor_at(e, mid, st.one), extra: vec![] }, ..st.clone() };
+        let data = StationData { at: crate::track::net::PlatformsAt { axis: self.template_axis(e, mid, st.one, pick), extra: vec![] }, ..st.clone() };
         let k = net.anchors_on(e).filter(|&a| net.anchor_of(a).is_some_and(|x| x.1 < mid)).count() as u32;
         let lines = (0..net.line_count() as u32)
             .filter(|&l| net.line_ok(l) && net.line_path(l).iter().any(|&p| crate::track::net::path_edge(p) == e))
@@ -1463,7 +1527,7 @@ impl TrackApi {
             (x, y, th, t)
         };
         if tracks == 1 {
-            return Some(1);
+            return Some(if e == u32::MAX { 1 } else { self.single_one(e, s) });
         }
         // the lane left of the heading carries trains against it on right-hand track
         let left = th.cos() * (pt[1] - y) - th.sin() * (pt[0] - x) > 0.0;
@@ -1515,6 +1579,122 @@ impl TrackApi {
             }
         }
         Some((f, sf))
+    }
+
+    /// The pick `add_station` and `preview_station` take: one track where `set_station_one` set a point, else side
+    /// platforms with no pointer (on 3 or more tracks the outer two).
+    fn old_pick(&self) -> Pick {
+        Pick { template: if self.station_one.is_some() { TEMPLATE_SINGLE } else { TEMPLATE_SIDE }, pt: self.station_one }
+    }
+
+    /// T-3963: `StationData::one` for a station of `pick` at chainage `s` of edge `e` (`e` MAX: on node `s`): Single
+    /// platform on one or two tracks the track nearer the pointer (`one_at`); T-4675: on one-way single track one
+    /// platform whatever the template, as the ghost shows it and as removing the passing loop's second leaves it. Island
+    /// is refused on single track.
+    pub(super) fn one_for(&self, e: u32, s: f64, pick: Pick) -> Result<u8, Issue> {
+        let net = &self.w.net;
+        let node = if e == u32::MAX { s as u32 } else { u32::MAX };
+        let tracks = if e == u32::MAX { net.node_tracks(node) } else { net.edge_tracks[e as usize] };
+        if pick.template == TEMPLATE_ISLAND && tracks == 1 {
+            return Err(Issue::IslandHere { node });
+        }
+        if pick.template == TEMPLATE_SINGLE && tracks <= 2 {
+            if let Some(pt) = pick.pt {
+                return self.one_at(e, s, pt).ok_or(Issue::OneTrackHere { node });
+            }
+        }
+        let one_way = |e: u32| net.edge_tracks[e as usize] == 1 && matches!(net.edge_way(e), 1 | 2);
+        Ok(if e != u32::MAX {
+            if one_way(e) { self.single_one(e, s) } else { 0 }
+        } else {
+            let p = &net.node_ports[node as usize];
+            let ends = p.ends();
+            if !ends.is_empty() && ends.iter().all(|&c| one_way(c >> 1)) { 1 } else { 0 }
+        })
+    }
+
+    /// `StationData::one` for a one-platform stop at chainage `s` of single track `e`: on one-way track the way its
+    /// trains run (so `anchor_followed` finds its platform on a track running its way), else 1.
+    fn single_one(&self, e: u32, s: f64) -> u8 {
+        let net = &self.w.net;
+        let th = geom::pos_at(net.edge_pieces(e), s.clamp(0.0, net.edge_len[e as usize])).2;
+        let along = crate::track::net::one_for_travel(th);
+        match net.edge_way(e) {
+            1 => along,
+            2 => 3 - along,
+            _ => 1,
+        }
+    }
+
+    /// T-3963: the platforms a station of `pick` lays on piece `e`, their middle at `mid`, for `one` (from `one_for`).
+    /// On one or two tracks, or with no pointer, `anchor_at`'s. On 3 or more, the pointer picks (03-tools.md "The
+    /// station tool"): Side platforms the track under it and its neighbour nearer it, Island the two tracks either side
+    /// of the gap under it, Single platform the track under it. Platform 0 carries trains along the node's axis, as
+    /// `anchor_laid_on` lays them; a pick on a track still in the blueprint takes `anchor_at`'s.
+    pub(super) fn template_axis(&self, e: u32, mid: f64, one: u8, pick: Pick) -> [Option<PlatformAt>; 2] {
+        let net = &self.w.net;
+        let recs = net.edge_recs[e as usize].recs();
+        let n = recs.len();
+        let Some(pt) = pick.pt.filter(|_| n >= 3 && net.edge_ok(e)) else { return net.anchor_at(e, mid, one) };
+        let (x, y, th) = geom::pos_at(net.edge_pieces(e), mid.clamp(0.0, net.edge_len[e as usize]));
+        // the pointer's slot, fractional: slots run from the left looking a to b, TRACK_PITCH_M apart about the centre line
+        let left = ((pt[0] - x) * -th.sin() + (pt[1] - y) * th.cos()) / net.k_at(y);
+        let f = (n as f64 - 1.0) / 2.0 - left / crate::track::params::TRACK_PITCH_M;
+        let last = n - 1;
+        let under = (f.round().max(0.0) as usize).min(last);
+        let (i, j) = if pick.template == TEMPLATE_ISLAND {
+            let g = (f.floor().max(0.0) as usize).min(last - 1);
+            (g, g + 1)
+        } else {
+            (under, if under == 0 { 1 } else if under == last || f < under as f64 { under - 1 } else { under + 1 })
+        };
+        if recs[i].planned || recs[j].planned {
+            return net.anchor_at(e, mid, one);
+        }
+        let (lo, hi) = (i.min(j), i.max(j));
+        let slots = if (crate::track::net::one_for_travel(th) == 1) == net.right_hand { [hi, lo] } else { [lo, hi] };
+        let mut at = [None; 2];
+        for (k, &sl) in slots.iter().enumerate() {
+            if pick.template != TEMPLATE_SINGLE || sl == under {
+                at[k] = Some(PlatformAt::On { piece: e, key: recs[sl].key, mid });
+            }
+        }
+        at
+    }
+
+    /// T-3963: the anchor on piece `e` (3 or more tracks) that a platform `platform` m long with its middle at `s`
+    /// overlaps, the nearest.
+    pub(super) fn anchor_joined(&self, e: u32, s: f64, platform: u16) -> Option<u32> {
+        let net = &self.w.net;
+        if net.edge_recs[e as usize].recs().len() < 3 {
+            return None;
+        }
+        net.anchors_on(e)
+            .filter_map(|m| net.anchor_of(m).map(|(_, mm)| (m, (mm - s).abs())))
+            .filter(|&(m, d)| d < (platform as f64 + net.platform_len(m) as f64) / 2.0)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|x| x.0)
+    }
+
+    /// T-3963: anchor `m` on piece `e` with the platforms of `pick` at its middle added (an empty place on its
+    /// pair first, then past the two); refused where it has a platform on each of those tracks already.
+    fn join_op(&self, m: u32, e: u32, pick: Pick) -> Result<Op, Issue> {
+        let net = &self.w.net;
+        let (Some(old), Some((_, mid))) = (net.station_data(m), net.anchor_of(m)) else { return Err(Issue::NoSuchNode { node: m }) };
+        let key_of = |p: &PlatformAt| match p { PlatformAt::On { key, .. } => Some(*key), _ => None };
+        let have: Vec<u8> = old.at.all().filter_map(key_of).collect();
+        let mut new: Vec<PlatformAt> = self.template_axis(e, mid, old.one, pick).into_iter().flatten().filter(|p| key_of(p).is_some_and(|k| !have.contains(&k))).collect();
+        if new.is_empty() || old.one != 0 {
+            return Err(Issue::PlatformsThere { node: m });
+        }
+        let mut at = old.at.clone();
+        for a in at.axis.iter_mut().filter(|a| a.is_none()) {
+            if !new.is_empty() {
+                *a = Some(new.remove(0));
+            }
+        }
+        at.extra.extend(new);
+        Ok(Op::Station { node: m, data: Some(StationData { at, ..old }) })
     }
 
 }
@@ -1939,4 +2119,21 @@ fn leave_away(r: &mut Resolved, from: Option<(f64, f64)>) {
 /// cap, so a save with none of the other kinds is as it was.
 pub(super) fn stored_ramp(m: u16, kind: TrackKind) -> u16 {
     if m == RAMP_PER_LEVEL as u16 && !kind.is_hsr() { 0 } else { m }
+
 }
+
+/// T-3963: the station tool's templates (03-tools.md "The station tool"), `add_station_as`'s `template`.
+pub const TEMPLATE_SIDE: u8 = 0;
+pub const TEMPLATE_ISLAND: u8 = 1;
+pub const TEMPLATE_SINGLE: u8 = 2;
+
+/// A station's template and the pointer that picks its tracks (sim x, y; None: the template's default tracks).
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Pick {
+    pub template: u8,
+    pub pt: Option<[f64; 2]>,
+}
+
+#[cfg(test)]
+#[path = "template_tests.rs"]
+mod template_tests;

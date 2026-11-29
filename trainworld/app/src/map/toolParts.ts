@@ -41,7 +41,7 @@ export type Spot = Exclude<Snap, { kind: "free" }>;
 
 /** where a station would go for the candidates `key` (null: no ghost), and whether a click there
  * is taken; `held`: the ghost as it was, until the worker answers */
-export interface Verdict { key: string; spot: Spot | null; ok: boolean; why: string; held?: boolean }
+export interface Verdict { key: string; spot: Spot | null; ok: boolean; why: string; held?: boolean; /** T-3963: the tracks the station covers (`TrackApi::station_pick`, local units) */ pick?: number[] }
 
 /** this many candidates under the pointer, not yet tried, and the ghost waits for the worker (T-695) */
 export const HOLD_AT = 7;

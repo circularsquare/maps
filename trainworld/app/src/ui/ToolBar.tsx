@@ -4,7 +4,7 @@
 
 import { batch, computed, type Signal } from "@preact/signals";
 import { useState } from "preact/hooks";
-import type { ComponentChildren, JSX } from "preact";
+import type { JSX } from "preact";
 import { distUnit, kmhFromShown, kmhToShown, levelLabel, levelName, millions, speed } from "../game/format";
 import { linking } from "../game/links";
 import { moneyState } from "../game/money";
@@ -13,7 +13,7 @@ import { buildMode } from "../game/buildMode";
 import { linesByNum, world } from "../game/world";
 import { CAR_M, stepPlatform } from "../game/boarding";
 import { carsText } from "./inspector/schedule";
-import { autoRamp, buildAdvanced, buildLevel, buildPlatform, buildTramPlatform, clampDesign, DESIGN_SPEEDS, designSpeed, flyoverSpeed, keepPlacing, lineDraft, quadTrack, setDoubleTrack, setQuadTrack, setSingleTrack, setTrackType, singleTrack, shade, besideOn, snapBeside, snapReal, snapRealTram, snapRoads, snapStreets, selectMode, stationChoice, stationKind, stationOnTram, stationOneTrack, TRAM_PLATFORM, tool, trackType, type SelectMode, type StationChoice, type TrackType } from "../game/ui";
+import { autoRamp, buildAdvanced, buildLevel, buildPlatform, buildTramPlatform, clampDesign, DESIGN_SPEEDS, designSpeed, flyoverSpeed, keepPlacing, lineDraft, quadTrack, setDoubleTrack, setQuadTrack, setSingleTrack, setTrackType, singleTrack, shade, besideOn, snapBeside, snapReal, snapRealTram, snapRoads, snapStreets, selectMode, stationChoice, stationKind, stationOnTram, stationTemplate, TRAM_PLATFORM, tool, trackType, type SelectMode, type StationChoice, type StationTemplate, type TrackType } from "../game/ui";
 import { bpPicked, clearBpPicked, onlyOneKind } from "../game/blueprintPick";
 import { showBubbles } from "./DemandSelector";
 import { costBackground } from "../map/trackTagRows";
@@ -208,7 +208,7 @@ function StationBar() {
             len.value = to;
             return undefined;
           }} />
-          <PlatformTracks one={stationOneTrack.value} onPick={(one) => (stationOneTrack.value = one)} />
+          <StationTemplates />
         </>}
       </div>
     </div>
@@ -217,15 +217,15 @@ function StationBar() {
   );
 }
 
-/** T-3332: the station bar's choice of a station's platforms on one track or on both. */
-function PlatformTracks({ one, onPick, children }: { one: boolean; onPick: (one: boolean) => void; children?: ComponentChildren }) {
+/** T-3963: the station bar's templates (03-tools.md "The station tool"); T-3332's one-track station is Single platform. */
+function StationTemplates() {
+  const on = stationTemplate.value;
+  const all: [StationTemplate, string, () => JSX.Element][] = [["side", t("toolBar.sidePlatforms"), Icon.sidePlatforms], ["island", t("toolBar.islandPlatform"), Icon.islandPlatform], ["single", t("toolBar.singlePlatform"), Icon.singlePlatform]];
   return (
     <div class="group tb-count" role="group" aria-label={t("toolBar.platformTracks")}>
-      <button class={"btn icon" + (one ? " on" : "")} aria-label={t("toolBar.oneTrackStation")} aria-pressed={one} data-tip={t("toolBar.oneTrackStation")}
-        onClick={() => onPick(true)}><Icon.tracks1 /></button>
-      <button class={"btn icon" + (!one ? " on" : "")} aria-label={t("toolBar.bothTracksStation")} aria-pressed={!one} data-tip={t("toolBar.bothTracksStation")}
-        onClick={() => onPick(false)}><Icon.tracks2 /></button>
-      {children}
+      {all.map(([k, label, I]) => (
+        <button class={"btn icon" + (on === k ? " on" : "")} aria-label={label} aria-pressed={on === k} data-tip={label} onClick={() => (stationTemplate.value = k)}><I /></button>
+      ))}
     </div>
   );
 }

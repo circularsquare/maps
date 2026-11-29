@@ -1354,10 +1354,13 @@ async function handleMessage(msg: ToClock) {
   } else if (msg.kind === "previewStation") {
     const at = msg.at;
     api.set_station_one(at.one ? new Float64Array([at.one.x, at.one.y]) : new Float64Array(0));
-    const r = at.kind === "node" ? api.preview_station(1, at.node, 0, 0, msg.platform)
-      : at.kind === "edge" ? api.preview_station(STATION_KIND, at.edge, at.x, at.y, msg.platform)
+    const p = at.pick;
+    const r = at.kind === "node" ? (p ? api.preview_station_as(1, at.node, 0, 0, msg.platform, p.template, p.x, p.y) : api.preview_station(1, at.node, 0, 0, msg.platform))
+      : at.kind === "edge" ? (p ? api.preview_station_as(STATION_KIND, at.edge, at.x, at.y, msg.platform, p.template, p.x, p.y) : api.preview_station(STATION_KIND, at.edge, at.x, at.y, msg.platform))
       : (api.set_route_kind(at.tram ? 3 : 0), api.set_route_hsr(!!at.hsr), api.preview_free_station(freeEnds(at), at.quad ? 4 : 2, msg.platform));
-    send({ kind: "stationCheck", seq: msg.seq, ok: r === 0, issues: r === 0 ? [] : issues(), cost: r === 0 ? api.station_cost() : 0 });
+    // T-3963: the tracks the station covers, for the ghost's preview
+    const pick = r === 0 && p && at.kind === "edge" ? stationPickLocal(api.station_pick(at.edge, at.x, at.y, msg.platform, p.template, p.x, p.y)) : undefined;
+    send({ kind: "stationCheck", seq: msg.seq, ok: r === 0, issues: r === 0 ? [] : issues(), cost: r === 0 ? api.station_cost() : 0, ...(pick ? { pick } : {}) });
   } else if (msg.kind === "previewCrossover") {
     const out = api.preview_crossover(msg.edge, msg.x, msg.y);
     const ok = out[0] === 1;
@@ -1488,3 +1491,14 @@ function sendNodePreview(seq: number, out: Float64Array) {
 
 // T-2710: the script has loaded (every import with it); the page posts its held messages on this
 send({ kind: "booted" });
+
+/** T-3963: `TrackApi::station_pick` with each track's platform ends in local units (6 numbers a track after 2). */
+function stationPickLocal(v: Float64Array): number[] | undefined {
+  if (v.length < 2) return undefined;
+  const out = Array.from(v);
+  for (let k = 2; k + 5 < out.length; k += 6) {
+    [out[k], out[k + 1]] = packLocal(out[k], out[k + 1]);
+    [out[k + 2], out[k + 3]] = packLocal(out[k + 2], out[k + 3]);
+  }
+  return out;
+}

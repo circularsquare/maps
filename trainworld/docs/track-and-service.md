@@ -760,9 +760,20 @@ Full design, numbers and sources: `notes/T-008.md`.
   Riders change between any two stations of a complex on foot, however far apart (4.4, T-161),
   through a passage along the straight line at 2 m/s. A bus stop takes no passage (its stops place themselves again with every edit); a BRT station does, and there it saves the minute a change on foot without one takes (T-4079, demand-worldwide.md "Bus connections without a passage"). A **station building** joins stations too
   (below).
+- **Station templates** (T-3963, notes/T-3963.md; `TrackApi::add_station_as`, `template_axis` in `wasm/draw.rs`): the
+  station bar picks **Side platforms** (the default), **Island platform** or **Single platform** (remembered in the browser).
+  On single and double track (each pair of quad) side platforms and an island both put a platform on each track
+  (zero width, so they are the same record; T-4517 "an island is two edges"); side platforms on two-way single track
+  are a passing loop, an island there is refused (`IslandHere`); a single platform is the one-track station below.
+  On one-way single track every template places one platform (T-4675). On 3 or more tracks of one piece the pointer
+  picks the tracks: side platforms the track under it and its neighbour nearer it, an island the two tracks either
+  side of the gap under it, a single platform the track under it; the platforms keep those tracks through Construct,
+  a longer platform and saves. A placement there overlapping a station adds its platforms to that station (extras,
+  T-4517), refused where it has them all (`PlatformsThere`). The ghost previews the piece's tracks along the
+  platform, those getting one highlighted, each with a chevron its way (`station_pick`).
 - **One-track stations** (T-3332, notes/T-3332.md; `StationData::one`, `wasm/onetrack.rs`): a station's
-  platform on one track only (a **one way station**; both tracks is a **two way station**), picked with the two icons in the station bar (remembered in
-  the browser) and switched in the station panel's platform picture (a platform block removed or a dashed box added, ui-inspectors.md "Station view"; T-3964). On double track (each pair of quad) the platform is on
+  platform on one track only (a **one way station**; both tracks is a **two way station**), placed with the station
+  bar's Single platform (T-3963) and switched in the station panel's platform picture (a platform block removed or a dashed box added, ui-inspectors.md "Station view"; T-3964). On double track (each pair of quad) the platform is on
   the track nearer the pointer, so it serves one way: trains running that way stop, trains the other way
   run past on the other track (a **pass**: `Run::pass`, kept in every per-stop array, timed as the train
   goes by, no dwell; capacity gives the other track no platform). A line through it both ways stops the

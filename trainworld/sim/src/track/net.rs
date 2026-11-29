@@ -763,6 +763,10 @@ pub enum Issue {
     PortBerth { node: u32 },
     /// Track, a level, water or an upgrade other than Park and ride (kept from older saves) at a BRT station (T-3378).
     NotAtBrtStation { node: u32 },
+    /// T-3963: the station tool's Island placed on single track (it goes between two tracks).
+    IslandHere { node: u32 },
+    /// T-3963: a platform placed over station `node` on 3 or more tracks, on tracks that all have one of its platforms.
+    PlatformsThere { node: u32 },
 }
 
 /// What the raw setters touched since the last `take_touch`.

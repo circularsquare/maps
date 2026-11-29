@@ -31,7 +31,7 @@ import { activeCity, worldFrameEpoch } from "../game/cities";
 import { demandView } from "../game/demand";
 import { settleNewLineColour } from "../game/lineColour";
 import { metresBetween } from "../game/walks";
-import { ask, autoRamp, buildLevel, buildPlatform, buildTramPlatform, buswayTrack, designSpeed, flyoverSpeed, highSpeed, inClickOrder, keepPlacing, lineDraft, newLine, quadTrack, selection, singleTrack, besideOn, snapping, snapMode, snapRealTram, snapRoads, snapStreets, stationKind, stationOnTram, stationOneTrack, tool, tramTrack } from "../game/ui";
+import { ask, autoRamp, buildLevel, buildPlatform, buildTramPlatform, buswayTrack, designSpeed, flyoverSpeed, highSpeed, inClickOrder, keepPlacing, lineDraft, newLine, quadTrack, selection, singleTrack, besideOn, snapping, snapMode, snapRealTram, snapRoads, snapStreets, stationKind, stationOnTram, stationTemplate, TEMPLATE_CODE, tool, tramTrack } from "../game/ui";
 import { type Removable } from "../game/remove";
 import { loadPlacesAt } from "../game/placeList";
 import { warmStreetNames } from "./stationNames";
@@ -757,18 +757,26 @@ export class Tools {
     return out;
   }
 
-  /** T-3332: with the station bar's one-track icon on, the pointer (sim x, y): the platform goes on the
-   * track nearer it */
-  oneAt(): { one?: { x: number; y: number } } {
+  /** T-3963: the station bar's template and the pointer (sim x, y), which picks the tracks (T-3332: a single
+   * platform goes on the track nearer it) */
+  pickAt(): { pick?: { template: 0 | 1 | 2; x: number; y: number } } {
     const p = this.pointer;
-    return stationOneTrack.peek() && p ? { one: lngLatToPack(p.lng, p.lat) } : {};
+    return p ? { pick: { template: TEMPLATE_CODE[stationTemplate.peek()], ...lngLatToPack(p.lng, p.lat) } } : {};
+  }
+
+  /** T-3963: the pointer to 2 m, for the station verdict's key: on 3 or more tracks it picks the tracks */
+  pickKey(): string {
+    const p = this.pointer;
+    if (!p) return "";
+    const q = lngLatToPack(p.lng, p.lat);
+    return `${Math.round(q.x / 2)},${Math.round(q.y / 2)}`;
   }
 
   /** T-3332: which side of a platform shape's axis the pointer is on for a one-track ghost on double
    * track (`oneSideShape`'s side), 0 for a platform on both tracks or on single track */
   oneSideAt(lx: number, ly: number, sh: PlatformShape, double: boolean): number {
     const p = this.pointer;
-    if (!stationOneTrack.peek() || !double || !p) return 0;
+    if (stationTemplate.peek() !== "single" || !double || !p) return 0;
     const [px, py] = toLocal(p.lng, p.lat);
     return Math.sign(-sh.ay * (px - lx) + sh.ax * (py - ly)) || 1;
   }
@@ -1842,14 +1850,14 @@ export class Tools {
   shown: Verdict | null = null;
   /** the worker's last answer for each track or node (null: taken) and where it was tried, for
    * this network and platform length (T-695) */
-  tried: { scope: string; at: Map<string, { issues: string[] | null; lx: number; ly: number }> } = { scope: "", at: new Map() };
+  tried: { scope: string; at: Map<string, { issues: string[] | null; lx: number; ly: number; pick?: number[]; pk?: string }> } = { scope: "", at: new Map() };
   /** the track's layout as `layoutIssues` reads it, for the world it was made from, with the flat
    * crossings on each edge from the map's marks */
   lay: (Layout & { version: number }) | null = null;
   /** the spots the pointer's candidates (`alts`) are tried at, and the world and platform they were tried in */
   altsKey(h: Spot | null = this.hover as Spot | null) {
     const spots=this.alts.length?this.alts:h?[h]:[];
-    return spots.map((h)=>`${h.kind==="node"?`n${h.node}`:`e${h.edge}`}:${h.lx.toFixed(1)}:${h.ly.toFixed(1)}`).join("|")+`:${buildPlatform.peek()}:${buildTramPlatform.peek()}:${stationOneTrack.peek()}:${clickWorld()?.version}`;
+    return spots.map((h)=>`${h.kind==="node"?`n${h.node}`:`e${h.edge}`}:${h.lx.toFixed(1)}:${h.ly.toFixed(1)}`).join("|")+`:${buildPlatform.peek()}:${buildTramPlatform.peek()}:${stationTemplate.peek()}:${this.pickKey()}:${clickWorld()?.version}`;
   }
 
   /** the worker's answer for the pointer's candidates, else the layout's guess */

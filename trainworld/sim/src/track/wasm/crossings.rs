@@ -959,7 +959,8 @@ impl TrackApi {
         if anchor.is_some() {
             if let Ok(inv) = self.w.sketch(Op::Batch(ops.clone()), false) {
                 if let Some((e, mid)) = self.w.net.anchor_of(node) {
-                    if d.at.extra.is_empty() {
+                    // (T-3963: on 3 or more tracks the platforms stay on the tracks the station tool picked)
+                    if d.at.extra.is_empty() && self.w.net.edge_recs[e as usize].recs().len() <= 2 {
                         d.at.axis = self.w.net.anchor_at(e, mid, d.one);
                     } else {
                         // (a platform past the two keeps its track, the joins' middle)

@@ -113,8 +113,10 @@ export function actions(d) {
         if (opts.keepPlacing !== undefined) await setSwitch('Keep placing track', opts.keepPlacing);
         if (opts.ramp !== undefined) await setSwitch('Ramp over track you cross', opts.ramp);
       }
-      if (name === 'station' && opts.oneTrack !== undefined) {
-        await setSwitch(opts.oneTrack ? 'One way station' : 'Two way station', true);
+      // T-3963: the station bar's templates (`oneTrack`: Single platform or Side platforms, as before)
+      const template = opts.template ?? (opts.oneTrack === undefined ? undefined : opts.oneTrack ? 'single' : 'side');
+      if (name === 'station' && template) {
+        await setSwitch({ side: 'Side platforms', island: 'Island platform', single: 'Single platform' }[template], true);
       }
       return see('toolbar');
     },

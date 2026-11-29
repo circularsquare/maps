@@ -18,6 +18,13 @@
       "at": "2026-11-29"
     },
     {
+      "text": "added side platforms, island platform and single platform to the station bar, with the tracks a station covers shown before you place it",
+      "area": "track",
+      "task": "T-3963",
+      "by": "tool3963",
+      "at": "2026-11-29"
+    },
+    {
       "text": "fixed stations on curved track sometimes being refused for track over water at a ramp far away",
       "area": "track",
       "fix": true,

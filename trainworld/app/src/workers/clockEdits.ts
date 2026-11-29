@@ -209,6 +209,9 @@ function applyInner(op: EditOp): Applied {
       return { r: a.set_station_upgrade(new Uint32Array(op.nodes), op.bit, op.on) };
     case "addStation":
       a.set_station_one(op.at.one ? new Float64Array([op.at.one.x, op.at.one.y]) : new Float64Array(0));
+      // T-3963: the station tool's template and pointer
+      if (op.at.pick && op.at.kind === "node") return { r: a.add_station_as(1, op.at.node, 0, 0, op.platform, op.name, op.at.pick.template, op.at.pick.x, op.at.pick.y) };
+      if (op.at.pick && op.at.kind === "edge") return { r: a.add_station_as(STATION_KIND, op.at.edge, op.at.x, op.at.y, op.platform, op.name, op.at.pick.template, op.at.pick.x, op.at.pick.y) };
       return op.at.kind === "node"
         ? { r: a.add_station(1, op.at.node, 0, 0, op.platform, op.name) }
         : op.at.kind === "edge"
