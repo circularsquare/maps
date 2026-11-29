@@ -532,6 +532,38 @@
    ],
    "est_min": 60,
    "note": "cas 4.70M -> 4.69M people, Al Fida 44k -> 126k, Hay Hassani 291k -> 538k; the only MAR row the units touch"
+  },
+  {
+   "id": "t2984-il-ps",
+   "task": "T-2984",
+   "what": "West Jerusalem and the Ramallah pack built again, then the join for Israel and Palestine and a freeze, so the Jerusalem pair takes its 0.2 (pipeline/border_pairs.json)",
+   "kind": "rebuild",
+   "cmd": [
+    "{py}",
+    "-I",
+    "trainworld/pipeline/world_run.py",
+    "run",
+    "--rows",
+    "jer,ram",
+    "--rebuild",
+    "T-2984",
+    "--jobs",
+    "{cores}",
+    "--port",
+    "6393"
+   ],
+   "cores": 4,
+   "min": 2,
+   "writes": [
+    "packs",
+    "registry"
+   ],
+   "locks": "own",
+   "backup": false,
+   "when": "any",
+   "hold": "waits for Anita's yes: Jerusalem's commutes move a lot (West Jerusalem to Ramallah pack 625 -> 17,181 a day, back 1,862 -> 19,822); Gaza's build, when it comes, joins with the Gaza-West Bank 0 and needs no job of its own",
+   "est_min": 60,
+   "note": "a dry joint solve of bse,jer,nbl,heb,ram,tel,hif is in notes/T-2984.md; the join solves the group, so a rebuild of two rows is enough"
   }
  ]
 }

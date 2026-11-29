@@ -5,7 +5,7 @@
 //!
 //! `--packs` are drawn from (their zones' kept shares and the pairs their draws make), `--fixed`
 //! only drawn on, as `joint_gravity`'s solve units. Reads `<packs-dir>/<id>.json` and `.bin`
-//! (default `<root>/data/packs`), `<root>/pipeline/borders.json` and the registry, writes `--out` (pipeline/
+//! (default `<root>/data/packs`), `<root>/pipeline/borders.json`, `border_pairs.json` and the registry, writes `--out` (pipeline/
 //! cross_everyday.py puts the kept shares into the packs, market_zones.py the pairs into the
 //! market packs). Prints, per solved pack, the outings that leave it by purpose.
 use serde_json::Value;
@@ -22,6 +22,7 @@ fn main() {
     let out = get("--out").expect("--out FILE");
     assert!(!solved.is_empty(), "--packs a,b");
     let borders: Value = serde_json::from_str(&std::fs::read_to_string(format!("{root}/pipeline/borders.json")).unwrap()).unwrap();
+    let pairs: Value = serde_json::from_str(&std::fs::read_to_string(format!("{root}/pipeline/border_pairs.json")).unwrap()).unwrap();
     // a pack whose header has no country takes the registry's (T-4657: lon read as US put London's
     // people at the national factor from every English pack, Luton's airport trips included)
     let registry: Value = std::fs::read_to_string(format!("{root}/app/src/game/registry.json")).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or(Value::Null);
@@ -37,7 +38,7 @@ fn main() {
         })
         .collect();
     let t1 = now_ms();
-    let unit = cross::run(&mut packs, &borders, threads);
+    let unit = cross::run(&mut packs, &borders, &pairs, threads);
     let t2 = now_ms();
     let v = unit.to_json(&packs);
     std::fs::write(&out, serde_json::to_string(&v).unwrap() + "\n").unwrap();

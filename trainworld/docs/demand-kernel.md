@@ -32,7 +32,10 @@ levels:
    [demand-worldwide.md](demand-worldwide.md) "Commutes between zones"). First-level regions
    (states, provinces, prefectures, Länder) inside a pack get none, factor 1, by default; a country
    whose own OD data shows an admin-1 effect can fit one, on its own commuting data when its first
-   pack is built. Between packs the joint gravity takes its factors from `pipeline/borders.json`:
+   pack is built. Between packs the joint gravity takes its factors from `pipeline/border_pairs.json`,
+   a hand list of named pairs of packs (T-2984: Gaza with each West Bank pack 0, West Jerusalem and
+   the Ramallah pack 0.2; it also sets those packs' everyday outings and airport trips in
+   `demand/cross.rs`), else from `pipeline/borders.json`:
    the pack's own where one pack holds both regions, else the country's `admin1_default` (US 0.23,
    Japan 0.5), else `pack_line_default` 0.5 (T-584, T-1163), and across a national border
    `national` for the pair or `national_default`.

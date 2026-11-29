@@ -358,7 +358,8 @@ over every job in reach, in its own zone or another, so moving a zone line moves
 - **Across packs** a pair uses the great-circle distance between the two gravity zones' centres,
   cut at 150 km (beyond it the decay is under a thousandth of a 10 km pair's, and LODES's long
   links are mostly head-office addresses, notes/T-268.md), and a **border factor per region pair**:
-  the factor of the pack that holds both regions (New Jersey and Pennsylvania take Philadelphia's,
+  a hand-listed pair of the two regions' packs (`pipeline/border_pairs.json`, T-2984: Gaza and the West Bank
+  packs 0, the Jerusalem halves 0.2), else the factor of the pack that holds both regions (New Jersey and Pennsylvania take Philadelphia's,
   Maryland and DC Washington's 0.45), else the country's default (US states 0.23), else the line
   between two packs' 0.5 (Japan's too; Anita, T-1163). A line that runs through **one continuous
   city** takes less damping or none (T-1192, Anita 2026-10-24, instead of merging the two zones;

@@ -31,7 +31,7 @@
 //! - A pair across packs uses the straight-line distance between the two zones' squares in the
 //!   world frame (a conformal conic, true to 0.4% within 5 degrees of latitude of New York), the home
 //!   pack's curve, cut at `--cut-km`, and a border factor per region pair (`pipeline/borders.json`):
-//!   the factor of the pack holding both regions, else a `seamless` pair's (a line through one
+//!   a hand-listed pair of the two regions' packs (`pipeline/border_pairs.json`, T-2984), else the factor of the pack holding both regions, else a `seamless` pair's (a line through one
 //!   continuous city, T-1192), else the country's admin-1 default, and a national factor across a
 //!   national border.
 //!
@@ -54,7 +54,7 @@
 use serde_json::{json, Value};
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use trainworld_sim::demand::{clock::now_ms, kernel, pack};
+use trainworld_sim::demand::{clock::now_ms, cross, kernel, pack};
 use trainworld_sim::track::frame::Frame;
 
 /// T-1000 (docs/zones.md 4): the share of every zone's workers who commute to jobs between
@@ -108,6 +108,7 @@ fn main() {
     let n = os.len() as f64;
     let world = Frame::lcc(os.iter().map(|o| o["lon"].as_f64().unwrap()).sum::<f64>() / n, os.iter().map(|o| o["lat"].as_f64().unwrap()).sum::<f64>() / n);
     let borders: Value = serde_json::from_str(&std::fs::read_to_string(format!("{root}/pipeline/borders.json")).unwrap()).unwrap();
+    let pairs: Value = serde_json::from_str(&std::fs::read_to_string(format!("{root}/pipeline/border_pairs.json")).unwrap()).unwrap();
 
     // ---- the packs and their zones
     let mut packs: Vec<Pk> = vec![];
@@ -217,6 +218,24 @@ fn main() {
             eprintln!("{} seamless pack pairs (T-1192)", seamless.len() / 2);
         }
     }
+    // T-2984: the hand list's pairs of named packs (pipeline/border_pairs.json) cover every region pair
+    // between the two packs, over all the above; a pack outside this solve leaves its pairs unused
+    let mut named: HashMap<(usize, usize), f32> = HashMap::new();
+    for (pi, p) in packs.iter().enumerate() {
+        for q in &packs[pi + 1..] {
+            if let Some(f) = cross::named_pair(&pairs, &p.id, &q.id) {
+                eprintln!("border pair {}-{}: {f} (T-2984)", p.id, q.id);
+                for &ra in &p.regions {
+                    for &rb in &q.regions {
+                        if ra != rb {
+                            named.insert((ra, rb), f as f32);
+                            named.insert((rb, ra), f as f32);
+                        }
+                    }
+                }
+            }
+        }
+    }
     let mut table = vec![];
     for a in 0..nr {
         for b in 0..nr {
@@ -224,6 +243,8 @@ fn main() {
             let (ca, cb) = (&region_key[a].0, &region_key[b].0);
             kf[i] = if a == b {
                 1.0
+            } else if let Some(&f) = named.get(&(a, b)) {
+                f
             } else if kn[i] > 0 {
                 kf[i] / kn[i] as f32
             } else if let Some(&f) = seamless.get(&(a, b)) {
@@ -842,7 +863,7 @@ fn main() {
             "cut_km": cut_km,
             "commuters_out": out,
             "commuters_in": into,
-            "border_pairs": "pipeline/borders.json and each pack's own factor for the regions it holds",
+            "border_pairs": "pipeline/border_pairs.json, pipeline/borders.json and each pack's own factor for the regions it holds",
             "long_share": long_share,
             "long_km": [r0, r1],
             "long_out": long_out[pi],
