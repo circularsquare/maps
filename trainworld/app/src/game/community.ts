@@ -2,7 +2,7 @@
 // game's schematic as drawing data; anyone can browse them, and signed-in players can like and report. Everything waits
 // for `/noritetsu/config` to say `trainworldCommunity`: with the server's flag off nothing here is called or shown.
 
-// T-3115: a share has a link (`?share=<id>`, `shareLink`) that opens the game on it in Community, and, while its
+// T-3115: a share has a link (`shareLink`; it ends in `?share=<id>` when opened) that opens the game on it in Community, and, while its
 // player leaves "Let others open a copy" ticked (the default), its save goes up too so anyone can open a copy as a
 // game of their own (game/sharedSave.ts checks it both ways).
 
@@ -93,9 +93,13 @@ effect(() => {
   fetchShare(id).then((r) => { if (viewedShare.peek()?.id === id) viewedRow.value = r; }, () => { viewedRow.value = null; });
 });
 
-/** A share's link: this page's address and the share, and in preview the flag that shows Community. */
+/** A share's link, and in preview the flag that shows Community. On anita.garden it is its own path, `s/<id>` beside the
+ * game's page, which the link-preview Worker answers with the share's tags and a redirect to `?share=<id>` (T-3738,
+ * tools/sharepreview); anywhere else no Worker is there, so the link is the game's address with `?share=<id>`. */
 export function shareLink(id: string): string {
-  return `${location.origin}${location.pathname}?share=${id}${accountConfig.peek()?.trainworldCommunity === true ? "" : "&community"}`;
+  const flag = accountConfig.peek()?.trainworldCommunity === true ? "" : "community";
+  if (location.hostname === "anita.garden") return `${location.origin}${location.pathname.replace(/[^/]*$/, "")}s/${id}${flag && `?${flag}`}`;
+  return `${location.origin}${location.pathname}?share=${id}${flag && `&${flag}`}`;
 }
 
 /** One share's card, for a link; an Error to show when it is not there (hidden, banned or gone answer alike). */

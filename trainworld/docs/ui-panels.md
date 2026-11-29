@@ -1445,8 +1445,10 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   name; the server refuses a title or display name its word filter blocks), the **Let others open a copy** tick (on by default; a share again keeps the tick as
   it was last sent), Share network or Share again, Stop sharing, Copy link once shared, and the people icon to
   Community.
-- **The link**: `<the game's address>?share=<id>` opens the game (start menu or not) with Community on that share;
-  works with no account. The switch leaves the address bar at once. A hidden, banned or deleted share's link
+- **The link** [T-3738]: on anita.garden `anita.garden/trainsworld/s/<id>` (Copy link), a path of its own that a Cloudflare Worker
+  answers with the share's picture, title and counts for link previews and a redirect to `<the game's address>?share=<id>`;
+  elsewhere (local, preview hosts) the link is that `?share=<id>` address itself. Both open the game (start menu or not)
+  with Community on that share, and `?share=` links posted before still do; works with no account. The switch leaves the address bar at once. A hidden, banned or deleted share's link
   says "This network isn't shared anymore." over the Random page, the same for each.
 - **View** [T-3257] downloads the share's save, checks it (`game/sharedSave.ts`: sizes capped before and while
   unpacking, the header walked with limits and each field's type checked, unknown fields dropped, the file
