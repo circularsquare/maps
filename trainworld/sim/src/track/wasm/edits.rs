@@ -625,7 +625,7 @@ impl TrackApi {
         let mut before: Option<Pi> = None;
         for (p, (v, r)) in parts.into_iter().enumerate() {
             if let Some(prev) = before {
-                if !(prev.level == v[0].level && v[0].level == v[1].level) || !near_straight(prev, v[0], v[1]) {
+                if !(prev.level == v[0].level && v[0].level == v[1].level) || !geom::near_straight(prev, v[0], v[1]) {
                     verts.push((v[0], 0.0));
                 }
             }
@@ -1087,22 +1087,6 @@ impl TrackApi {
 /// A preview segment's `Strokes.lane` for a track count: 0 single, 255 double (T-3134).
 pub(super) fn lane_of(tracks: u8) -> u8 {
     if tracks == 1 { 0 } else { 255 }
-}
-
-/// How far off the straight between its neighbours a joint may be and still be dropped when two
-/// pieces are joined under a platform, m (`unjoin_near`).
-const JOINT_KINK_M: f64 = 1.0;
-
-/// Whether `j` lies between `p` and `q` within `JOINT_KINK_M` of the straight from one to the other.
-fn near_straight(p: Pi, j: Pi, q: Pi) -> bool {
-    let (dx, dy) = (q.x - p.x, q.y - p.y);
-    let l = dx.hypot(dy);
-    if l < 1.0 {
-        return false;
-    }
-    let (jx, jy) = (j.x - p.x, j.y - p.y);
-    let t = (jx * dx + jy * dy) / (l * l);
-    t > 0.0 && t < 1.0 && (jx * dy - jy * dx).abs() / l < JOINT_KINK_M
 }
 
 impl TrackApi {

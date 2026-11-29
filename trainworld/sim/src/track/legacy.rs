@@ -3,8 +3,9 @@
 //! `realsave`, which lays its bundles by the same run rule (`lay_bundles`).
 
 use super::geom;
-use super::net::{Bundle, Network};
-use std::collections::HashMap;
+use super::net::{entry_part, path_dir, path_edge, path_key, path_part, Bundle, EdgeData, Network, PathEntry, RoutedBack, Tracks};
+use super::world::Op;
+use std::collections::{HashMap, HashSet};
 
 /// The pair-beside rule as it stood before bundles (`twin_at`, T-255, T-1895): another piece running parallel (the sine
 /// of the angle between them at most this) ...
@@ -209,4 +210,279 @@ impl Parity {
         self.odd[rf as usize] = pe ^ pf ^ odd;
         true
     }
+}
+
+/// T-3961 (07-saves step 6): how far the joined piece's compiled length may be off the two pieces', m. Under it a
+/// merge moves no length by more than a millimetre; the converter's whole tolerance.
+pub const MERGE_TOL_M: f64 = 1e-3;
+
+/// T-3961: why an old station node cannot become an anchor (a station off the track, its two pieces joined into one),
+/// the first reason met in this order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Unmerged {
+    /// A port, BRT stop, no station at all, or one already an anchor.
+    NotTrack,
+    /// One piece ends there (a terminus) or three or more meet (a junction).
+    EndOrJunction,
+    /// Both pieces leave on one side, or one piece is both (a loop).
+    Loop,
+    /// A piece drawn through its points (T-079), whose PIs are not yet fitted.
+    Drawn,
+    /// The two pieces differ in what `unjoin_near` joins on: built or off, track count, kind, way, limit, ramp, a
+    /// loose end, a crossover.
+    Unlike,
+    /// The two pieces lie in different bundles (or slots of one): a quad's pairs, track drawn beside track.
+    Bundle,
+    /// A track of either piece is still in the blueprint (an anchor lays platforms on built track only).
+    Blueprint,
+    /// The joint has to stay a corner (more than `JOINT_KINK_M` off the straight, or a level change).
+    Kink,
+    /// The joined piece's length is more than the tolerance off the two pieces'.
+    Length,
+    /// The platform would reach a station or joint at the joined piece's ends, or an anchor on it.
+    Reach,
+    /// A passing loop on single track (two platforms beside one track).
+    Platforms,
+    /// A line turns back there between its ends, or closes its loop there, or the player set it one way.
+    Lines,
+}
+
+/// T-3961: the merge `station_merge` finds for station node `n`: its pieces `keep` (whose id and direction the joined
+/// piece takes) and `gone`, the joined piece, and the platforms' middle on it, m.
+#[derive(Clone, Debug)]
+pub struct Merge {
+    pub node: u32,
+    pub keep: u32,
+    pub gone: u32,
+    /// `gone` runs against `keep`'s direction.
+    pub flip: bool,
+    /// `gone` comes before `keep` along the joined piece.
+    pub before: bool,
+    pub joined: EdgeData,
+    /// The platforms' middle on the joined piece, to the millimetre as a save keeps it.
+    pub mid: f64,
+    /// The joined piece's heading there.
+    pub th: f64,
+}
+
+/// T-3961: the station nodes a line turns back at, closes its loop at, or has a one-way stop at (`LineData::ones`):
+/// these stay nodes (turning back at an anchor has its own tests, not a conversion's).
+pub fn line_pins(net: &Network) -> HashSet<u32> {
+    let mut pins = HashSet::new();
+    for l in 0..net.line_count() as u32 {
+        if !net.line_ok(l) {
+            continue;
+        }
+        let stops = net.line_stops(l);
+        pins.extend(net.line_ones(l).iter().map(|x| x.0));
+        if stops.len() > 1 && stops[0] == stops[stops.len() - 1] {
+            pins.insert(stops[0]);
+        }
+        let back = net.line_back.get(l as usize).and_then(|b| b.as_ref());
+        for path in std::iter::once(net.line_path(l)).chain(back.map(|b| b.path.as_slice())) {
+            for r in net.path_reversals(path) {
+                pins.insert(net.path_nodes(path[r]).0);
+                if r > 0 {
+                    pins.insert(net.path_nodes(path[r - 1]).1);
+                }
+            }
+        }
+    }
+    pins
+}
+
+/// T-3961: whether station node `n`'s two pieces join into one piece (`unjoin_near`'s rule for which pieces join and
+/// how the joint is dropped, as it stood for stations placed on a joint), kept only where the compiled length is the
+/// two pieces' to `tol` m, its platforms then on that piece as an anchor. Reads the network as derived. `pins` is
+/// `line_pins`.
+pub fn station_merge_within(net: &Network, n: u32, tol: f64, pins: &HashSet<u32>) -> Result<Merge, Unmerged> {
+    use super::upgrades::PASSING;
+    let i = n as usize;
+    if !net.node_ok(n) || net.platform_len(n) == 0 || net.trackless(n) || net.anchor_of(n).is_some() || net.by_track(n) {
+        return Err(Unmerged::NotTrack);
+    }
+    let p = net.node_ports[i];
+    if p.n != 2 {
+        return Err(Unmerged::EndOrJunction);
+    }
+    let (c0, c1) = (p.end[0], p.end[1]);
+    let (keep, end, gone, which) = if c0 >> 1 <= c1 >> 1 { (c0 >> 1, c0 & 1, c1 >> 1, c1 & 1) } else { (c1 >> 1, c1 & 1, c0 >> 1, c0 & 1) };
+    if keep == gone || p.side[0] == p.side[1] {
+        return Err(Unmerged::Loop);
+    }
+    let (Some(d), Some(od)) = (net.edge_data(keep), net.edge_data(gone)) else { return Err(Unmerged::NotTrack) };
+    if !d.thru.is_empty() || !od.thru.is_empty() {
+        return Err(Unmerged::Drawn);
+    }
+    // `unjoin_near`'s rule, `gone` joined at `keep`'s end `end`
+    let flip = end == which;
+    let (way, own) = (od.tracks.single_way(), d.tracks.single_way());
+    let sense = if flip && matches!(way, 1 | 2) { 3 - way } else { way };
+    let loose = d.tracks.apart_at(end as usize) || od.tracks.apart_at(which as usize);
+    let along = if flip { od.tracks.reversed() } else { od.tracks.clone() };
+    let ways = |t: &Tracks| t.ways(net.right_hand);
+    let unlike = od.tracks.n() > 1 && ways(&along) != ways(&d.tracks);
+    let planned = |t: &Tracks| t.recs().iter().any(|r| r.planned);
+    if od.bundle != d.bundle {
+        return Err(Unmerged::Bundle);
+    }
+    if planned(&d.tracks) || planned(&od.tracks) {
+        return Err(Unmerged::Blueprint);
+    }
+    if od.built != d.built || od.off != d.off || od.tracks.n() != d.tracks.n() || od.kind != d.kind || od.crossover || d.crossover || sense != own || od.limit != d.limit || od.ramp != d.ramp || loose || unlike || od.sep != d.sep {
+        return Err(Unmerged::Unlike);
+    }
+    let oriented = |e: u32, rev: bool| {
+        let mut v = net.edge_vertices(e);
+        let mut r = net.fit(&v).radius;
+        if rev {
+            v.reverse();
+            r.reverse();
+        }
+        (v, r)
+    };
+    let before = end == 0;
+    let mine = oriented(keep, false);
+    let theirs = oriented(gone, flip);
+    let parts = if before { [theirs, mine] } else { [mine, theirs] };
+    let (v0, v1) = (&parts[0].0, &parts[1].0);
+    let (prev, joint, next) = (v0[v0.len() - 2], v1[0], v1[1]);
+    if !(prev.level == joint.level && joint.level == next.level) || !geom::near_straight(prev, joint, next) {
+        return Err(Unmerged::Kink);
+    }
+    let mut verts: Vec<(geom::Pi, f64)> = parts[0].0.iter().copied().zip(parts[0].1.iter().copied()).take(v0.len() - 1).collect();
+    verts.extend(parts[1].0.iter().copied().zip(parts[1].1.iter().copied()).skip(1));
+    let mut pis: Vec<geom::Pi> = verts.iter().map(|v| v.0).collect();
+    let f = net.fit(&pis);
+    for j in 1..pis.len() - 1 {
+        let want = verts[j].1;
+        if want > 0.0 && (f.radius[j] - want).abs() > 0.01 {
+            pis[j].radius = super::params::quant(want);
+        }
+    }
+    let (lk, lg) = (net.edge_len[keep as usize], net.edge_len[gone as usize]);
+    let fit = net.fit_edge(keep, &pis);
+    if (fit.len - (lk + lg)).abs() > tol {
+        return Err(Unmerged::Length);
+    }
+    let mid = ((if before { lg } else { lk }) * 1000.0).round() / 1000.0;
+    // the platform needs its half length clear of the stations at the joined piece's ends and of anchors on it
+    let half = net.platform_len(n) as f64 / 2.0;
+    let (a, b) = if before { (net.end_node(gone, 1 - which), net.end_node(keep, 1)) } else { (net.end_node(keep, 0), net.end_node(gone, 1 - which)) };
+    for (other, room) in [(a, mid - half), (b, fit.len - mid - half)] {
+        let reach = if net.platform_len(other) > 0 { net.platform_reach(other) } else { 0.0 };
+        if room < reach + 1.0 {
+            return Err(Unmerged::Reach);
+        }
+    }
+    let order = if before { [(gone, flip, 0.0, lg), (keep, false, lg, lk)] } else { [(keep, false, 0.0, lk), (gone, flip, lk, lg)] };
+    for (q, flipped, off, len) in order {
+        for m in net.anchors_on(q) {
+            let Some((_, at)) = net.anchor_of(m) else { continue };
+            let there = off + if flipped { len - at } else { at };
+            if (there - mid).abs() < half + net.platform_reach(m) + 1.0 {
+                return Err(Unmerged::Reach);
+            }
+        }
+    }
+    if d.tracks.n() == 1 && (net.station_upgrades(n) & PASSING != 0 || net.station_platforms(n).iter().flatten().count() > 1) {
+        return Err(Unmerged::Platforms);
+    }
+    if pins.contains(&n) {
+        return Err(Unmerged::Lines);
+    }
+    let mut joined = d.clone();
+    let far = if before { 0 } else { 1 };
+    let ends: Vec<_> = along.recs().iter().map(|r| r.join[far]).collect();
+    for (t, o) in joined.tracks.recs_mut().iter_mut().zip(ends) {
+        t.join[far] = o;
+    }
+    if before {
+        joined.a = net.end_node(gone, 1 - which);
+    } else {
+        joined.b = net.end_node(gone, 1 - which);
+    }
+    joined.pis = pis[1..pis.len() - 1].to_vec();
+    joined.day = super::net::earliest_day(d.day, od.day);
+    let th = geom::pos_at(&fit.pieces, mid).2;
+    Ok(Merge { node: n, keep, gone, flip, before, joined, mid, th })
+}
+
+/// T-3961: the records that make `m` (`station_merge_within`) real, in the order an edit's batch holds them: the
+/// pieces joined (`gone` removed, `keep` the joined piece), the anchors already on them carried along as
+/// `unjoin_near` carries them, the station on the joined piece at `mid` (its node and id kept, so every record keyed
+/// by the node stays), and every line over the pieces written in parts, the part after the station a cut later
+/// (`derived::cut_path`'s numbering). A line's kept return follows its path. Lines are read from their records, so the
+/// ops of merges on other pieces may be applied before it, each in turn.
+pub fn merge_ops(net: &Network, m: &Merge) -> Vec<Op> {
+    let (keep, gone, n) = (m.keep, m.gone, m.node);
+    let (lk, lg) = (net.edge_len[keep as usize], net.edge_len[gone as usize]);
+    // the two pieces in the joined piece's order: (piece, runs against it, chainage of its start, its tracks, its cuts)
+    let piece = |q: u32, flip: bool, off: f64| (q, flip, off, net.edge_recs[q as usize].clone(), net.anchors_on(q).count() as u32);
+    let order = if m.before { [piece(gone, m.flip, 0.0), piece(keep, false, lg)] } else { [piece(keep, false, 0.0), piece(gone, m.flip, lk)] };
+    let tracks = m.joined.tracks.n();
+    let joined_key = |from: &Tracks, key: u8, flip: bool| {
+        let slot = from.slot_of(key).unwrap_or(0);
+        let slot = if flip { tracks - 1 - slot } else { slot };
+        m.joined.tracks.recs().get(slot as usize).map_or(0, |t| t.key)
+    };
+    let mut ops = vec![Op::Edge { id: gone, data: None }, Op::Edge { id: keep, data: Some(m.joined.clone()) }];
+    // anchors on the pieces go along with them, at the same place
+    for (q, flip, off, recs, _) in &order {
+        let len = net.edge_len[*q as usize];
+        for a in net.anchors_on(*q) {
+            let Some(was) = net.station_data(a) else { continue };
+            let mut sd = was.clone();
+            for at in sd.at.iter_mut().flatten() {
+                if let super::net::PlatformAt::On { piece, key, mid } = at {
+                    (*piece, *key, *mid) = (keep, joined_key(recs, *key, *flip), off + if *flip { len - *mid } else { *mid });
+                }
+            }
+            if sd != was {
+                ops.push(Op::Station { node: a, data: Some(sd) });
+            }
+        }
+    }
+    if let Some(mut sd) = net.station_data(n) {
+        sd.at = net.anchor_laid_on(&m.joined.tracks, m.th, keep, m.mid, sd.one, false);
+        ops.push(Op::Station { node: n, data: Some(sd) });
+    }
+    // the part of the joined piece an old entry's part is: along its own piece's direction, then the joined one's;
+    // the second piece's parts follow the first's and the station's cut
+    let bases = [0, order[0].4 + 1];
+    let remap = |path: &[PathEntry]| -> Vec<PathEntry> {
+        path.iter()
+            .map(|&p| {
+                let pe = path_edge(p);
+                let Some(k) = order.iter().position(|o| o.0 == pe) else { return p };
+                let (_, flip, _, ref recs, cuts) = order[k];
+                let j = path_part(p);
+                let part = bases[k] + if flip { cuts.saturating_sub(j) } else { j };
+                entry_part(keep, joined_key(recs, path_key(p), flip), part, if path_dir(p) == flip as u32 { 0 } else { 1 })
+            })
+            .collect()
+    };
+    let over = |path: &[PathEntry]| path.iter().any(|&p| path_edge(p) == keep || path_edge(p) == gone);
+    for l in 0..net.line_count() as u32 {
+        if !net.line_ok(l) {
+            continue;
+        }
+        let back = net.line_back.get(l as usize).cloned().flatten();
+        let own = over(net.line_path(l));
+        let back_over = back.as_ref().is_some_and(|b| over(&b.path));
+        if !own && !back_over {
+            continue;
+        }
+        if own {
+            if let Some(mut d) = net.line_data(l) {
+                d.path = remap(&d.path);
+                ops.push(Op::Line { id: l, data: Some(d) });
+            }
+        }
+        // a line set again drops its kept return: put back, with its path in parts where it ran over the pieces
+        if let Some(b) = back {
+            ops.push(Op::Back { id: l, back: Some(RoutedBack { stops: b.stops.clone(), path: remap(&b.path) }) });
+        }
+    }
+    ops
 }

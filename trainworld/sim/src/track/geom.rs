@@ -760,6 +760,22 @@ pub fn sample(pieces: &[Piece], max_step: f64, chord_tol: f64, lateral: f64, out
     }
 }
 
+/// How far off the straight between its neighbours a joint may be and still be dropped when two pieces are joined
+/// under a platform, m (`unjoin_near`, and the old-save converter's `station_merge`).
+pub const JOINT_KINK_M: f64 = 1.0;
+
+/// Whether `j` lies between `p` and `q` within `JOINT_KINK_M` of the straight from one to the other.
+pub fn near_straight(p: Pi, j: Pi, q: Pi) -> bool {
+    let (dx, dy) = (q.x - p.x, q.y - p.y);
+    let l = dx.hypot(dy);
+    if l < 1.0 {
+        return false;
+    }
+    let (jx, jy) = (j.x - p.x, j.y - p.y);
+    let t = (jx * dx + jy * dy) / (l * l);
+    t > 0.0 && t < 1.0 && (jx * dy - jy * dx).abs() / l < JOINT_KINK_M
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -56,6 +56,8 @@ pub enum Op {
     Batch(Vec<Op>),
 }
 
+/// T-3961: most rounds of `TrackWorld::merge_old_stations` (each merges a station of every pair of neighbours).
+const MERGE_ROUNDS: usize = 64;
 /// Trains off its fleet a settle stops at: a line within it is settled.
 const SETTLED: f64 = 0.0001;
 /// Most rounds of one settle.
@@ -562,13 +564,23 @@ pub enum ChargeError {
 
 impl TrackWorld {
     pub fn new(net: Network) -> TrackWorld {
+        Self::loaded(net, false)
+    }
+
+    /// `new`, and with `merge` the station nodes an old save has joined into anchors on the way (T-3961,
+    /// `merge_old_stations`), before the service is worked out from the network.
+    pub fn loaded(net: Network, merge: bool) -> TrackWorld {
         let mut w = TrackWorld { net, svc: Service::default(), undo: vec![], redo: vec![], restore_to: None, switching: None, settle_scope: None, settle_edited: vec![], settle_edited_rest: vec![], settle_reshare: vec![], settle_reshare_rest: vec![], off_history: false, svc_rest: None, weekend_as_saved: false, rebuild_all: false, pace_in: vec![], pace_in_rest: vec![], owed: None, owed_done: None };
-        w.reload();
+        w.reload_with(merge);
         w
     }
 
     /// Derive everything from the inputs (after a load or a bulk build).
     pub fn reload(&mut self) {
+        self.reload_with(false);
+    }
+
+    fn reload_with(&mut self, merge: bool) {
         // (everything is worked out below)
         self.owed = None;
         self.owed_done = None;
@@ -583,6 +595,9 @@ impl TrackWorld {
         // T-3954: a save from before kept returns (or a line that kept none) routes them once here
         self.net.keep_old_picks();
         self.net.keep_backs();
+        if merge {
+            self.merge_old_stations();
+        }
         self.svc.update_all(&self.net);
         self.weekend_as_saved = self.net.rates_from_save && self.net.rest_solved;
         self.pace_in.clear();
@@ -609,6 +624,49 @@ impl TrackWorld {
             self.place_weekend(&all);
         }
         self.retime();
+    }
+
+    /// T-3961 (07-saves step 6): every old station node whose two pieces join into one of the same length, to
+    /// `legacy::MERGE_TOL_M`, becomes an anchor on the joined piece, with no undo and before the service is worked out:
+    /// the station keeps its node's id, so everything keyed by it stays, and lines are written in parts. Rounds of
+    /// merges that share no piece, each derived once, until no station is left to merge (neighbours share a piece, and
+    /// the next round reads the pieces the last one made). A line the merge left broken that ran before undoes it all,
+    /// and the network stays as it was. How many stations became anchors, in how many rounds.
+    pub fn merge_old_stations(&mut self) -> (usize, usize) {
+        let ran: Vec<bool> = (0..self.net.line_count() as u32).map(|l| self.net.line_ok(l) && self.net.check_line(l).is_ok()).collect();
+        let (mut undo, mut merged, mut rounds) = (vec![], 0, 0);
+        for _ in 0..MERGE_ROUNDS {
+            let pins = super::legacy::line_pins(&self.net);
+            let mut used = std::collections::HashSet::new();
+            let before = merged;
+            for n in 0..self.net.node_count() as u32 {
+                let Ok(m) = super::legacy::station_merge_within(&self.net, n, super::legacy::MERGE_TOL_M, &pins) else { continue };
+                if used.contains(&m.keep) || used.contains(&m.gone) {
+                    continue;
+                }
+                used.extend([m.keep, m.gone]);
+                if let Ok(inv) = self.apply_raw(Op::Batch(super::legacy::merge_ops(&self.net, &m))) {
+                    undo.push(inv);
+                    merged += 1;
+                }
+            }
+            let t = self.net.take_touch();
+            self.net.derive(&t);
+            if merged == before {
+                break;
+            }
+            rounds += 1;
+        }
+        let broke = (0..self.net.line_count() as u32).any(|l| ran[l as usize] && self.net.check_line(l).is_err());
+        if broke {
+            for inv in undo.into_iter().rev() {
+                let _ = self.apply_raw(inv);
+            }
+            let t = self.net.take_touch();
+            self.net.derive(&t);
+            return (0, rounds);
+        }
+        (merged, rounds)
     }
 
     /// T-3346 stage 2: each train's own timetable worked out again (`timing::retime`), once the

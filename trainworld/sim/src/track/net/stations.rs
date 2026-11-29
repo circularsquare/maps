@@ -163,16 +163,21 @@ impl Network {
     }
     /// `anchor_at`, with `planned` over every track of `e` as Construct leaves them (those still in the blueprint too).
     pub fn anchor_laid(&self, e: u32, mid: f64, one: u8, planned: bool) -> [Option<PlatformAt>; 2] {
-        let mut at = [None; 2];
         if !self.edge_ok(e) {
-            return at;
+            return [None; 2];
         }
-        let recs: Vec<&super::super::tracks::TrackRec> = self.edge_recs[e as usize].recs().iter().filter(|r| planned || !r.planned).collect();
+        let th = geom::pos_at(self.edge_pieces(e), mid.clamp(0.0, self.edge_len[e as usize])).2;
+        self.anchor_laid_on(&self.edge_recs[e as usize], th, e, mid, one, planned)
+    }
+    /// `anchor_laid` for a piece's tracks `tracks` that run at heading `th` where the platforms' middle is (the
+    /// old-save converter lays them on a piece not yet recorded).
+    pub fn anchor_laid_on(&self, tracks: &super::super::tracks::Tracks, th: f64, e: u32, mid: f64, one: u8, planned: bool) -> [Option<PlatformAt>; 2] {
+        let mut at = [None; 2];
+        let recs: Vec<&super::super::tracks::TrackRec> = tracks.recs().iter().filter(|r| planned || !r.planned).collect();
         let n = recs.len();
         if n == 0 {
             return at;
         }
-        let th = geom::pos_at(self.edge_pieces(e), mid.clamp(0.0, self.edge_len[e as usize])).2;
         let ab = if self.right_hand { n - 1 } else { 0 };
         let slots = if one_for_travel(th) == 1 { [ab, n - 1 - ab] } else { [n - 1 - ab, ab] };
         for (k, &i) in slots.iter().enumerate() {

@@ -321,6 +321,11 @@ fn cars_needed_with(w: &TrackWorld, most: &mut lines::Limits) -> [u32; FLEETS] {
 
 /// The fleets: ordinary cars, high-speed cars, buses, Medium boats, trams, Small boats, Large boats
 /// (T-3892, `ferry::Boat::fleet`).
+/// T-3961: a save from before stations were anchors (level `save::OLD_NODE_STATIONS` or lower) has its station nodes
+/// joined into anchors as it loads (`TrackWorld::merge_old_stations`). Off until the app draws and picks a piece that
+/// stations cut (T-4608, T-4644) and the saves review has passed; the switch also raises `save::LEVEL`.
+const MERGE_OLD_STATIONS: bool = false;
+
 const FLEETS: usize = 7;
 /// The boat fleets, Small, Medium and Large.
 const BOAT_FLEETS: [usize; 3] = [5, 3, 6];
@@ -872,6 +877,18 @@ impl TrackApi {
         self.level_reach = if all { MAX_LEVEL } else { BASE_REACH };
     }
 
+    /// T-3961: join the station nodes of the loaded network into anchors as a load of an old save does (`MERGE_OLD_STATIONS`),
+    /// and derive the service again. How many stations became anchors.
+    pub fn merge_old_stations(&mut self) -> u32 {
+        let (n, _) = self.w.merge_old_stations();
+        if n > 0 {
+            self.w.reload();
+            self.touched.everything();
+            self.kept.everything();
+        }
+        n as u32
+    }
+
     /// Replace the network with a saved one. False if the bytes are not a save.
     pub fn load(&mut self, bytes: &[u8]) -> bool {
         let level = std::mem::replace(&mut self.load_level, save::LEVEL);
@@ -903,7 +920,7 @@ impl TrackApi {
                         b.name.clear();
                     }
                 }
-                self.w = TrackWorld::new(net);
+                self.w = TrackWorld::loaded(net, MERGE_OLD_STATIONS && level <= save::OLD_NODE_STATIONS);
                 self.touched.everything();
                 self.kept.everything();
                 self.old_names = level <= save::OLD_BOUND_NAMES;

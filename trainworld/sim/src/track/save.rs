@@ -186,6 +186,9 @@ pub const OLD_BUILDING_NAMES: u32 = 23;
 /// T-3767: the last level whose bus and ferry lines always set three rows at the default hours, whatever the
 /// game's; such a save's bus and ferry lines take those as their own (`pin_old_buses`), so it runs as it did.
 pub const OLD_BUS_ROWS: u32 = 28;
+/// T-3961: the last level written while stations were nodes joining two pieces (4b's `legacy::station_merge` makes them
+/// anchors on load). Taking the switch, `wasm::MERGE_OLD_STATIONS`, up means a `LEVEL` above this.
+pub const OLD_NODE_STATIONS: u32 = 44;
 /// T-3647: the last level written by builds where a station on single track made its run two-way (v0.3.5 and
 /// older; T-3386 changed the rule after it, and v0.4.0 wrote 21).
 pub const OLD_STATION_WAYS: u32 = 18;

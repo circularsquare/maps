@@ -413,5 +413,8 @@ fn t4037_path_over_parts() {
     assert_eq!(super::super::save::encode(&back), bytes);
 }
 
+#[path = "legacy_merge_tests.rs"]
+mod merge;
+
 #[path = "derived_route_tests.rs"]
 mod route;

@@ -931,7 +931,14 @@ an anchor is a node of every path through it and stops are matched on a path's o
 straight on into the next part of its track, or, at a stop there, turns back onto the same part on any track of the
 piece running the other way, as at a station node; it never turns back at a cut it only passes, and the side it
 arrives on is its direction along the piece. `cut_path` writes a path in parts at a new cut and `uncut_path`
-takes one away. The app is sent a path's parts run in a row as one entry. Each hop after a line's
+takes one away. The app is sent a path's parts run in a row as one entry. An old save's station node that joins two pieces
+becomes an anchor on the joined piece as the save loads (`TrackWorld::merge_old_stations`, `legacy::station_merge_within`):
+the pieces join as `unjoin_near` joins them, only where the joined length is within 1 mm of the two pieces', the node
+keeps its id (so the fare zone, links, kept stops and every other record keyed by it stay) and every line over the
+pieces, and the return it keeps, is written in parts. A node stays a node at a track end or a junction, beside unlike
+pieces (another bundle, tracks, way, limit or built state, a track in the blueprint), where the joint must stay a corner, within a platform of
+another station, on single track with a passing loop, and where a line turns back, closes its loop or has a one-way stop
+the player set; neighbours join in rounds. Off at load for now (`MERGE_OLD_STATIONS` in `wasm.rs`). Each hop after a line's
 first leaves by the moves and turns of the track it arrived on. The compile gives each track an id of its own, kept while the piece lives and across an undo:
 single track one track on the centre line (both ways, or one way as its way says, 6.1 "Track
 settings"), double track two tracks 2 m either side, each carrying one direction by the running
