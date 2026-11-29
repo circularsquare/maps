@@ -318,6 +318,7 @@ impl Network {
                 if d.fast && self.stops_tram(&d.stops) {
                     return Err(Issue::LineSchedule { line: id });
                 }
+                let keeps_rates = old.as_ref().is_some_and(|o| o.same_service(&d));
                 self.claim_line(id);
                 let i = id as usize;
                 let built = d.bus.as_ref().map(|r| r.built).or(d.ferry.as_ref().map(|r| r.built)).unwrap_or(true);
@@ -350,7 +351,10 @@ impl Network {
                 }
                 self.line_ferry[i] = d.ferry;
                 // after its kind and twin, which decide its rows (`rows`)
-                self.line_tph[i] = self.places_in(i, places(d.tph, d.x.tph), 0.0);
+                // a settle or a save sets a line's slots one by one, which the rows they read back as would flatten
+                if !keeps_rates {
+                    self.line_tph[i] = self.places_in(i, places(d.tph, d.x.tph), 0.0);
+                }
                 self.line_group[i] = d.group;
                 self.line_group_name[i] = if d.group == 0 { String::new() } else { d.group_name };
                 self.line_group_look[i] = if d.group == 0 { GroupLook::default() } else { d.group_look };

@@ -324,6 +324,16 @@ pub struct LineData {
     pub fare_dist: bool,
 }
 
+impl LineData {
+    /// Whether `o` runs the same service: everything but the stops and path they run over (and what hangs on
+    /// those). An edit that keeps it sets no rates, so none is owed a settle (`sets_rates`) and `set_line`
+    /// leaves the rates as they are.
+    pub fn same_service(&self, o: &LineData) -> bool {
+        let bare = |d: &LineData| LineData { stops: vec![], path: vec![], ones: vec![], only: vec![], day: 0, ..d.clone() };
+        bare(self) == bare(o)
+    }
+}
+
 /// T-3542: a line's midday and afternoon rows (places 3 and 4, `params::places`): its rates, trains
 /// and headways as `LineData::tph`, `trains` and `auto` (read only beside those), and its weekend
 /// counts and headways set by hand as `Weekend::counts` and `headways`. Saved in `LPD1`.

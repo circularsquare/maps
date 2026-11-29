@@ -124,6 +124,29 @@ fn t3542_five_rows_round_trip() {
     assert_eq!(kept(&back), kept(&w));
 }
 
+/// T-4690: `set_line` of a line's stops and path alone keeps the rates its slots were settled to one by one (and a
+/// save's `LPD1` brings back), which the rows it reads back as would flatten (a line of three rows in a game of
+/// five, its morning, midday and afternoon on one place); a change of its rates still sets them from the rows.
+#[test]
+fn t4690_a_path_edit_keeps_rates_by_slot() {
+    let mut w = busy(None);
+    let op = w.rows_ops(None, 5).unwrap();
+    w.apply(op).unwrap();
+    let l = running(&w)[3];
+    let i = l as usize;
+    w.net.line_rows[i] = 3;
+    let was = w.net.line_tph[i];
+    w.net.line_tph[i][1] = was[0] * 0.5;
+    w.net.line_tph[i][2] = was[0] * 0.75;
+    let was = w.net.line_tph[i];
+    let mut d = w.net.line_data(l).unwrap();
+    w.net.set_line(l, Some(d.clone())).unwrap();
+    assert_eq!(w.net.line_tph[i].map(f32::to_bits), was.map(f32::to_bits), "an edit of the path keeps the slots");
+    d.tph[0] += 1.0;
+    w.net.set_line(l, Some(d)).unwrap();
+    assert_eq!(w.net.line_tph[i][..3], [was[0] + 1.0; 3], "an edit of the rates sets them from the rows");
+}
+
 /// T-3542: switching every line to five rows and back leaves the game as it was, to the bit; and an
 /// old save (no `LPD1`) loads as three rows.
 #[test]

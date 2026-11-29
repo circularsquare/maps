@@ -462,9 +462,8 @@ fn sets_rates(net: &Network, inv: &Op) -> bool {
     match inv {
         Op::Batch(v) => v.iter().any(|o| sets_rates(net, o)),
         Op::Line { id, data } => {
-            let bare = |d: &LineData| LineData { stops: vec![], path: vec![], ones: vec![], only: vec![], day: 0, ..d.clone() };
             match (data, net.line_data(*id)) {
-                (Some(was), Some(now)) => bare(was) != bare(&now),
+                (Some(was), Some(now)) => !was.same_service(&now),
                 (None, None) => false,
                 _ => true,
             }
