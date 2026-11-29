@@ -75,7 +75,7 @@ export class RealSnap {
   /** the ring: where a click at the pointer would snap to real track */
   ringAt: [number, number] | null = null;
   /** timings of the last route, for checks (`window.tw.tools.real.last`) */
-  last: { searchMs: number; states: number; fitMs: number; lengthM: number; corners: number; previewMs: number; worst: number } | null = null;
+  last: { searchMs: number; waitMs: number; states: number; fitMs: number; lengthM: number; corners: number; previewMs: number; worst: number } | null = null;
 
   private reachSeq = 0;
   private reachAt = 0;
@@ -238,6 +238,13 @@ export class RealSnap {
     return !!this.from && !!this.spot && this.spot.phase !== "off";
   }
 
+  /** the last search that found nothing ran out of budget (the points are too far apart for it) */
+  private limited = false;
+
+  private noTrackText() {
+    return t(this.limited ? "realSnap.tooFar" : "realSnap.noTrack");
+  }
+
   /** The route at the pointer is still being found and has taken a while (the tag's spinner). */
   get slow() {
     const s = this.spot;
@@ -249,9 +256,9 @@ export class RealSnap {
   tag(): { text: string; bad: boolean; spin: boolean } | null {
     const s = this.spot;
     if (!this.active || !s) return null;
-    if (s.phase === "none") return { text: t("realSnap.noTrack"), bad: true, spin: false };
+    if (s.phase === "none") return { text: this.noTrackText(), bad: true, spin: false };
     if (s.phase === "done" || this.shown === "route") return null;
-    return { text: this.shown === "red" ? t("realSnap.noTrack") : "", bad: this.shown === "red", spin: this.slow };
+    return { text: this.shown === "red" ? this.noTrackText() : "", bad: this.shown === "red", spin: this.slow };
   }
 
   /** The second click at (px, py): waits for the route if it is still being found. */
@@ -373,8 +380,9 @@ export class RealSnap {
     }
     const s = this.spot;
     if (!s || s.seq !== m.seq) return;
+    this.limited = m.kind === "line" && m.why === "limit";
     if (m.kind === "line") {
-      this.last = { searchMs: m.ms, states: m.states, fitMs: 0, lengthM: m.lengthM, corners: 0, previewMs: 0, worst: 0 };
+      this.last = { searchMs: m.ms, waitMs: m.waitMs, states: m.states, fitMs: 0, lengthM: m.lengthM, corners: 0, previewMs: 0, worst: 0 };
       if (!m.line) {
         if (m.why === "off") {
           this.finish(s, "off");

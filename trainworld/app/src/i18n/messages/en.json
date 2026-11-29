@@ -1816,6 +1816,7 @@
   "realmOverlay.show": "Show {name}",
   "realmOverlay.tip": "Click the shaded area to show the cities there",
   "realSnap.noTrack": "No real track joins these points",
+  "realSnap.tooFar": "Too far apart to find real track",
   "relatedLayout.stops": "{n, plural, one {{lines} stops at {station}} other {{lines} stop at {station}}}",
   "relatedLayout.passes": "{n, plural, one {{lines} passes} other {{lines} pass}}",
   "relatedStops.add": "Click to add a stop at {name}",

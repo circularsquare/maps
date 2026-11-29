@@ -1817,6 +1817,7 @@
   "realmOverlay.show": "Accessible label of the button over a shaded region. name: the region, \"Korea\".",
   "realmOverlay.tip": "Hover on the button over a shaded region, under the region's name.",
   "realSnap.noTrack": "Tag next to the cursor when drawing track along the real network and no real track joins the clicked points.",
+  "realSnap.tooFar": "Tag next to the cursor when drawing track along the real network and the search for real track between the clicked points stopped at its limit: the points are too far apart to search.",
   "relatedLayout.stops": "Hover on a stop pill in the diagram of the lines related to one line. n: how many lines stop; lines: their names as a list, \"A, C and E\"; station: \"Canal St\".",
   "relatedLayout.passes": "Second line of the same hover: the lines that pass through without stopping. n: how many; lines: their names as a list.",
   "relatedStops.add": "Hover on a row for a station a line passes while its stops are being edited; a click makes it a stop. name: the station's name.",
