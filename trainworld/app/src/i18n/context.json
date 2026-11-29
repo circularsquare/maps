@@ -2368,6 +2368,7 @@
   "today.peakAt": "Hover line on a crowded stretch. load: \"132%\"; time: \"08:00\".",
   "today.periodLoad": "Hover line on a line's crowding, one per time of day. span: \"06:00-10:00\"; load: \"132%\".",
   "today.peak": "First line of a line's crowding hover. load: \"132%\".",
+  "today.byHour": "Label over the bar plot of a line's load for each hour of the day, in the line's crowding hover.",
   "today.shortStretch": "Tutorial line in a line's crowding hover. vehicle: train or tram (a tram's track and stops have their own words).",
   "today.weekend": "Line in the profit hover when the line's day is a Saturday or Sunday.",
   "today.holiday": "Line in the profit hover when the line's day is a public holiday. named: true when the holiday has a name; name: \"Labor Day\".",

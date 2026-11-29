@@ -2372,7 +2372,7 @@ per person and does not change who travels: demand still decides that (SPEC 4).
   boat's is its crush), the fuller direction's. Worked out once with each account; the account's hour lists
   the stretches whose busiest hour is at `CROWDED_FROM` (1.005, past 100% as the hover rounds it) or more,
   with that load and hour, and the traffic view marks them by the load ([ui-map.md](ui-map.md) "Track
-  display"); `line_periods` ends with each period's busiest hour per stretch, and `Boarding::window` with the
+  display"); `line_periods` ends with each period's busiest hour per stretch and then the line's load by hour (the fullest stretch's in each of the 24 hours, `hour_peaks`, T-2337; the hover's plot), and `Boarding::window` with the
   period now's on the fullest stretch (the line panel's crowding dots and the Lines tab's train count).
 - **Room on a platform** (T-219, `platformRoom` in `game/boarding.ts`): what counts as a full
   platform for drawing. Each direction's riders wait on one side, 2.5 m of usable width (half a

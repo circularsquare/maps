@@ -19,9 +19,9 @@ import { moneyState } from "./money";
 import { lineRunFactor } from "./regionMoney";
 import { clockTime, trainKind } from "./format";
 import { boatOf, boatRunKm } from "./boats";
-import { hourSpan, PERIODS, periodAt } from "./periods";
-import { crowdColour, crowdRgb } from "./palette";
-import { tipEnds, tipStrip } from "../ui/tip";
+import { hourSpan, hourText, PERIODS, periodAt } from "./periods";
+import { CROWD_STOPS, crowdColour, crowdRgb } from "./palette";
+import { tipBars, tipEnds, tipStrip } from "../ui/tip";
 import { holidayOn, kindIn, lineCountry } from "./holidays";
 import type { Demand, LineInput, LineStats } from "./types";
 import type { Vehicle } from "./vehicle";
@@ -70,13 +70,16 @@ export const peakLoadText = (c: CrowdedStretch) => t("today.peakAt", { load: loa
 /** Numbers per period in `TrackApi.line_periods` (`PERIOD_STRIDE` in boarding.rs). */
 export const PERIOD_STRIDE = 11;
 
+/** T-2337: the line's load by hour of the day ends a line's `line_periods` numbers (`hour_peaks` in boarding.rs). */
+export const HOURS = 24;
+
 /** Where the busiest hour's load per period and stretch starts in a line's `line_periods` numbers
- * `v` (T-2236, `period_peaks` in boarding.rs: `p * (stops - 1) + k`), whole or as the clock
- * worker's `linesPeriods` cuts it (the per-period block and the loads), or -1 where `v` has none (a
- * line of one stop, an older WASM build). */
+ * `v` (T-2236, `period_peaks` in boarding.rs: `p * (stops - 1) + k`; the line's load by hour follows them),
+ * whole or as the clock worker's `linesPeriods` cuts it (the per-period block, the loads and the hours),
+ * or -1 where `v` has none (a line of one stop, an older WASM build). */
 function peaksAt(v: ArrayLike<number>, stops: number): number {
   const s = stops - 1, n = PERIODS.length;
-  return s >= 1 && (v.length === n * (PERIOD_STRIDE + 2 * stops + 3 * s) || v.length === n * (PERIOD_STRIDE + s)) ? v.length - n * s : -1;
+  return s >= 1 && (v.length === n * (PERIOD_STRIDE + 2 * stops + 3 * s) + HOURS || v.length === n * (PERIOD_STRIDE + s) + HOURS) ? v.length - HOURS - n * s : -1;
 }
 
 /** T-2279, T-3476: a line's load from its stretches' loads (shares of the rated load): their straight
@@ -165,9 +168,22 @@ export function crowdIn(v: ArrayLike<number>, periods: readonly number[], stops:
   const tip = `${t("today.peak", { load: loadText(peak) })}\n${tipStrip((flip ? per.slice().reverse() : per).map(crowdColour), true)}`
     + (ends ? `
 ${flip ? tipEnds(ends[1], ends[0]) : tipEnds(ends[0], ends[1])}` : "")
+    + hourPlot(v, periods)
     + (lines.length > 1 ? lines.map((x) => `\n${x}`).join("") : "")
     + (short ? "\n" + t("today.shortStretch", { vehicle }) : "");
   return { fill: stretchColour(per), peak, tip };
+}
+
+/** T-2337: the hover's plot of the line's load by hour of the day (the last `HOURS` of `v`), the hours of `periods`
+ * bright and the rest faded, a dashed line at the rated load; the bars reach crush's 150%. */
+function hourPlot(v: ArrayLike<number>, periods: readonly number[]): string {
+  const full = CROWD_STOPS[CROWD_STOPS.length - 1][0], at = v.length - HOURS;
+  const cells = Array.from({ length: HOURS }, (_, h) => ({
+    h: v[at + h] / full,
+    colour: crowdColour(v[at + h]),
+    dim: !periods.some((i) => h >= PERIODS[i].from && h < PERIODS[i].to),
+  }));
+  return `\n${t("today.byHour")}\n${tipBars(cells, 1 / full)}\n${tipEnds(hourText(0), hourText(HOURS))}`;
 }
 
 /** T-2772: the names of a line's first and last station, for the ends of `crowdLevel`'s bar; undefined when unknown */

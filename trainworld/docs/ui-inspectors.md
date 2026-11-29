@@ -401,7 +401,9 @@ shows an earlier edit's figures [T-1276]; each button's hover names the train
   the bar reads **west to east** (`lineReversed` in `game/northUp.ts`: the line's west end on the left, a line within
   about 22 degrees of north-south its north end, a loop as built; the bar has no hover of its own to flip)
   [T-1926, T-1901, T-2334, T-2661], with the first and last station's names right under it, small and muted, one left and one
-  right aligned, each ellipsized (`tipEnds`, `endNames`) [T-2772], then, for a level of more than one period with trains, a line for each in time
+  right aligned, each ellipsized (`tipEnds`, `endNames`) [T-2772], then "Load by hour", a bar plot of the line's load in each hour of the day (the fullest stretch's, the fuller way's; `hour_peaks`, the last 24 of
+  `line_periods`; `hourPlot`, `tipBars`), each bar in the crowding colour of its load and as tall as it is out of crush's 150%, a dashed line at 100%, the level's hours bright and the rest faded, "00:00" and "24:00" under its ends [T-2337],
+  then, for a level of more than one period with trains, a line for each in time
   order: "10:00-16:00 load: 118%" [T-1523, T-1672, T-1797, T-2271, T-2334]; in the tutorial, where at most half
   the intervals are past 100%, "Only a short stretch is crowded. More trains would run mostly empty, and may
   cost more than they earn." last [T-2263]; the dot's hover reaches 6 px around it (5 px on the

@@ -2367,6 +2367,7 @@
   "today.peakAt": "Peak load {load} at {time}",
   "today.periodLoad": "{span} load: {load}",
   "today.peak": "Peak load {load}",
+  "today.byHour": "Load by hour",
   "today.shortStretch": "{vehicle, select, tram {Only a short stretch is crowded. More trams would run mostly empty, and may cost more than they earn.} other {Only a short stretch is crowded. More trains would run mostly empty, and may cost more than they earn.}}",
   "today.weekend": "Today is a weekend",
   "today.holiday": "{named, select, true {Today is a holiday ({name})} other {Today is a holiday}}",
