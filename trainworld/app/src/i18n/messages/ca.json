@@ -85,7 +85,7 @@
   "achievements.nameLine": "Línia més concorreguda",
   "achievements.nameLong": "El camí més llarg",
   "achievements.nameMoney": "Tren dels diners",
-  "achievements.nameNation": "{cc, select, JP {Japan Railways} GB {British Rail} DE {Bundesbahn} IT {Ferrovie} other {Ferrocarrils: {country}}}",
+  "achievements.nameNation": "{cc, select, JP {Japan Railways} US {Amtrak} ES {Renfe} IT {Trenitalia} DE {Deutsche Bahn} KR {Korail} TW {Taiwan Railways} CN {China Railway} ID {Kereta Api Indonesia} MX {Ferrocarriles Mexicanos} BR {Rede Ferroviária Federal} AU {Australian National} TR {Turkish State Railways} GB {British Rail} other {Ferrocarrils: {country}}}",
   "achievements.nameOrient": "Orient Express",
   "achievements.namePearls": "Collaret de perles",
   "achievements.nameSiberian": "Transsiberià",

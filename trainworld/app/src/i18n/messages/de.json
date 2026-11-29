@@ -85,7 +85,7 @@
   "achievements.nameLine": "Meistbefahrene Linie",
   "achievements.nameLong": "Längste Strecke",
   "achievements.nameMoney": "Geldzug",
-  "achievements.nameNation": "{cc, select, JP {Japan Railways} GB {British Rail} DE {Bundesbahn} IT {Ferrovie} other {Bahn {country}}}",
+  "achievements.nameNation": "{cc, select, JP {Japan Railways} US {Amtrak} ES {Renfe} IT {Trenitalia} DE {Deutsche Bahn} KR {Korail} TW {Taiwan Railways} CN {China Railway} ID {Kereta Api Indonesia} MX {Ferrocarriles Mexicanos} BR {Rede Ferroviária Federal} AU {Australian National} TR {Turkish State Railways} GB {British Rail} other {Bahn {country}}}",
   "achievements.nameOrient": "Orient-Express",
   "achievements.namePearls": "Perlenkette",
   "achievements.nameSiberian": "Transsibirische",

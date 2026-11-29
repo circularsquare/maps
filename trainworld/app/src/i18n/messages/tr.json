@@ -85,7 +85,7 @@
   "achievements.nameLine": "En işlek hat",
   "achievements.nameLong": "En uzun yol",
   "achievements.nameMoney": "Para treni",
-  "achievements.nameNation": "{cc, select, JP {Japon Demiryolları} GB {British Rail} DE {Bundesbahn} IT {Ferrovie} other {{country} Demiryolu}}",
+  "achievements.nameNation": "{cc, select, JP {Japon Demiryolları} US {Amtrak} ES {Renfe} IT {Trenitalia} DE {Deutsche Bahn} KR {Korail} TW {Taiwan Railways} CN {China Railway} ID {Kereta Api Indonesia} MX {Ferrocarriles Mexicanos} BR {Rede Ferroviária Federal} AU {Australian National} TR {TCDD} GB {British Rail} other {{country} Demiryolu}}",
   "achievements.nameOrient": "Orient Express",
   "achievements.namePearls": "İnci dizisi",
   "achievements.nameSiberian": "Trans-Sibirya",

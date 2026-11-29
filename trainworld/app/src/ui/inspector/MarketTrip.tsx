@@ -455,7 +455,7 @@ export function MarketTrip({ m }: { m: MarketShown }) {
   const tripsDay = tr("tripInspector.tripsDay", { trips, day });
   // i18n-ignore: term ids
   const ownTerms = main ? trainTerms(t, main, sc, travelWeight(startCountry)) : [];
-  const stationTerms = ([["wait", tm?.wait ?? 0], ["ride", tm?.ride ?? 0], ["walk between stations", tm?.xfer ?? 0]] as [string, number][]).filter(([, v]) => v > 0).map(([l, v]) => `${termLabel(l)} ${num1(v)}`).join(" + ");
+  const stationTerms = ([["wait", tm?.wait ?? 0], ["ride", tm?.ride ?? 0], ["walk between stations", tm?.xfer ?? 0]] as [string, number][]).filter(([, v]) => v > 0).map(([l, v]) => `${termLabel(l)} ${num1(v)}`).join(" + "); // i18n-ignore: term ids
   return (
     <>
       {closed ? known && (

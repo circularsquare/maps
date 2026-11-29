@@ -85,7 +85,7 @@
   "achievements.nameLine": "Людная линия",
   "achievements.nameLong": "Самая длинная дорога",
   "achievements.nameMoney": "Денежный поезд",
-  "achievements.nameNation": "{cc, select, JP {Японские железные дороги} GB {Британские железные дороги} DE {Бундесбан} IT {Итальянские железные дороги} other {Железные дороги: {country}}}",
+  "achievements.nameNation": "{cc, select, JP {Японские железные дороги} US {Amtrak} ES {Renfe} IT {Trenitalia} DE {Deutsche Bahn} KR {Korail} TW {Taiwan Railways} CN {China Railway} ID {Kereta Api Indonesia} MX {Ferrocarriles Mexicanos} BR {Rede Ferroviária Federal} AU {Australian National} TR {Turkish State Railways} GB {Британские железные дороги} other {Железные дороги: {country}}}",
   "achievements.nameOrient": "Восточный экспресс",
   "achievements.namePearls": "Нитка жемчуга",
   "achievements.nameSiberian": "Транссибирская",
