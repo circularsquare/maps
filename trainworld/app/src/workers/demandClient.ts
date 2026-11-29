@@ -68,6 +68,7 @@ import {
   marketComing,
 } from "../game/demand";
 import { DemandAside } from "./demandAside";
+import { postAttractions } from "./demandAttractions";
 import { packService, periodsOfWorker, PERIOD_STRIDE } from "./demandPack";
 import { SNAP_MAX_BYTES, ShownStore, type Snapshot } from "./demandShown";
 import { tracing } from "../game/freezeTrace";
@@ -991,8 +992,9 @@ class DemandClient {
     };
     w.onmessageerror = () => { const j = at(); if (j >= 0) this.fail(`worker ${j}: a message could not be read`); }; // i18n-ignore
     // T-325: the aux worker is told every solving worker's periods, for the zones it holds bare
-    const msg: ToDemand = { kind: "init", packs: [], periods: this.periodsOf[i], ...(i < n ? this.marketsMsg(i) : {}), aux: i === n, warmEveryday, ...(i === n ? { groups: this.auxGroups() } : {}), ...(this.auxShared && i === 0 ? { bareToo: true, groups: this.auxGroups() } : {}), heapStep: heapStep(), ...SUM_FLAGS };
+    const msg: ToDemand = { kind: "init", packs: [], periods: this.periodsOf[i], ...(i < n ? this.marketsMsg(i) : {}), aux: i === n, warmEveryday, ...(i === n ? { groups: this.auxGroups() } : {}), ...(this.auxShared && i === 0 ? { bareToo: true, groups: this.auxGroups() } : {}), heapStep: heapStep(), attractionsFollow: true, ...SUM_FLAGS };
     w.postMessage(msg);
+    postAttractions(w);
     // T-3781, dev server only: `?debugStall=i` has worker i's first solve wait forever (a replacement does not)
     if (import.meta.env.DEV && Number(new URLSearchParams(location.search).get("debugStall") ?? -1) === i && !this.stallSent) {
       this.stallSent = true;

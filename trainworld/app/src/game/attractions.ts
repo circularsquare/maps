@@ -29,6 +29,12 @@ export function loadAttractions(): Promise<Attraction[]> {
   ));
 }
 
+/** The attractions a demand worker was handed by the page (T-4696), which fetched the file once for all of them. */
+export function setAttractions(rows: Attraction[]): void {
+  loaded = rows;
+  data = Promise.resolve(rows);
+}
+
 /** The attractions once `loadAttractions` has them, else none (T-1374: the demand workers load
  * them before they compose the market). */
 export const attractionsLoaded = (): readonly Attraction[] => loaded;
