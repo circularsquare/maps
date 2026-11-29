@@ -1,5 +1,6 @@
 use super::*;
 use crate::track::geom::height_at;
+use crate::track::tests::{edge, node, world};
 
 fn api() -> TrackApi {
     TrackApi::new(-73.985, 40.758, true)
@@ -104,4 +105,39 @@ fn a_flat_crossing_on_the_way_up_sends_it_under() {
     assert_eq!(a.add_route(&ends(&a, (0.0, 0.0), (3000.0, 0.0), 0), &[], 2, false), 0, "{}", a.issue_kinds());
     let (lo, hi) = span(&a, &before);
     assert_eq!((lo, hi, flats(&a)), (-LEVEL_H, 0.0, 0));
+}
+
+/// T-1917: two plain pieces at 0 / 1 / 1 levels along a line (nodes at `xs`), built, a ramp
+/// between the first two; the edges and the api.
+fn rising(xs: [f64; 3], levels: [i8; 3]) -> (TrackApi, [u32; 2]) {
+    let mut w = world();
+    let n: Vec<u32> = (0..3).map(|i| node(&mut w, xs[i], 0.0, levels[i])).collect();
+    let e = [edge(&mut w, n[0], n[1], &[], levels[0]).unwrap(), edge(&mut w, n[1], n[2], &[], levels[1]).unwrap()];
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.w = w;
+    (a, e)
+}
+
+#[test]
+fn pieces_join_only_where_no_ramp_moves() {
+    // a 160 m leg up one level (the least a ramp takes) is all ramp; joined to flat track beyond, the
+    // ramp would have the room for its 200 m and move
+    let (a, e) = rising([0.0, 160.0, 1160.0], [0, 1, 1]);
+    let h = |a: &TrackApi, e: u32, s: f64| height_at(a.w.net.edge_vert(e), s);
+    assert!((h(&a, e[0], 80.0) - LEVEL_H / 2.0).abs() < 1e-6, "the ramp is the whole leg");
+    assert!(a.unjoin_near(e[1], 500.0, 1000.0).is_none(), "joined from the flat piece");
+    assert!(a.unjoin_near(e[0], 80.0, 1000.0).is_none(), "joined from the rising piece");
+    // with room for its ramp where it is, the pieces join and every height stays
+    let (mut a, e) = rising([0.0, 1000.0, 2000.0], [0, 1, 1]);
+    let was: Vec<f64> = [100.0, 450.0, 500.0, 550.0, 900.0].iter().map(|&s| h(&a, e[0], s)).collect();
+    let (ops, s) = a.unjoin_near(e[1], 500.0, 1000.0).expect("the pieces join");
+    assert_eq!(s, 1500.0);
+    a.w.apply(Op::Batch(ops)).unwrap();
+    let joined = alive(&a);
+    assert_eq!(joined.len(), 1);
+    let now: Vec<f64> = [100.0, 450.0, 500.0, 550.0, 900.0].iter().map(|&s| h(&a, joined[0], s)).collect();
+    assert_eq!(was, now);
+    // flat pieces join as before
+    let (a, e) = rising([0.0, 160.0, 1160.0], [0, 0, 0]);
+    assert!(a.unjoin_near(e[1], 500.0, 1000.0).is_some());
 }

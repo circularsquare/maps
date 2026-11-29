@@ -106,7 +106,8 @@ Full design, numbers and sources: `notes/T-008.md`.
   no corners can hold it (a cut within about a ramp's length of it on the same curve) it moves as before. Two
   constructed pieces join as two blueprint ones do (T-624): the joined edge stays constructed, with
   no charge and no refund, and lines, trains, levels and curve radii carry over unchanged. Joints that cannot be joined
-  (a different track count, high speed beside ordinary, constructed beside blueprint, blueprint switched on beside off) stay, and a platform that
+  (a different track count, high speed beside ordinary, constructed beside blueprint, blueprint switched on beside off, or where
+  the joined edge would lay a ramp elsewhere, since a ramp spreads into the legs beside it: T-1917) stay, and a platform that
   reaches one is refused as "the end of a piece of track"; a station clicked within 5 m of one
   goes on the joint itself (T-1964), and within 5 m of a bare end of track on that end, its platform
   running back from it (T-3412); a junction stays refused. A platform may not reach a crossing
