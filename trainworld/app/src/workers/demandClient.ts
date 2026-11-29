@@ -59,6 +59,7 @@ import {
   seedRows,
   setRowsSource,
   setEverydaySource,
+  setZoneSource,
   demandSolving,
   focusZones,
   demandAskTurn,
@@ -4547,6 +4548,7 @@ export function startDemand(city = HOME_CITY, newGame = false) {
   setMarketTripQuery((end, cells, far, farGid, near) => c.queries.marketTrip(end, cells, far, farGid, near)); // T-866, T-885
   setRowsSource((key, place) => c.queries.corridorRows(key, place)); // T-2136
   setEverydaySource((place) => c.queries.everydayPartners(place)); // T-4610
+  setZoneSource((place, x, y, max) => c.queries.zoneNear(place, x, y, max)); // T-4753
   setDemandQueries({ transfers: (members) => c.queries.transfers(members), platformTransfers: () => c.queries.platformTransfers(), cityCells: (city) => c.queries.cityCells(city), cellModes: (purpose, city, terminals) => c.queries.purposeModes(purpose ?? "all", city, terminals), stationRiders: (id, top, members) => c.queries.stationRiders(id, top, members), flows: (end, cells) => c.queries.flows(end, cells), intercitySelection: (end, cells, still) => c.queries.intercitySelection(end, cells, still), intercityStation: (id, members) => c.queries.intercityStation(id, members), tripLengths: (zone) => c.queries.tripLengths(zone), legsKey: (zone) => c.legsKey(zone) });
   if (TEST) c.submitNetwork(demandTestSnapshot());
   if (tracing()) startDemandTrace(c); // T-4206

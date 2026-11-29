@@ -228,6 +228,12 @@ export const setEverydaySource = (f: typeof everydaySource) => { everydaySource 
 /** `place`'s everyday outings across its lines by partner place, on the weekday and the network of the result in hand:
  * four numbers a partner (place, legs, rail legs, walking legs); null when no worker answered. */
 export const askEverydayPartners = (place: number): Promise<Float64Array | null> => everydaySource?.(place) ?? Promise.resolve(null);
+/** T-4753: where a market zone near a point comes from (the demand client's `zoneNear`) */
+let zoneSource: ((place: number, x: number, y: number, max: number) => Promise<number | null>) | null = null;
+export const setZoneSource = (f: typeof zoneSource) => { zoneSource = f; };
+/** The global id of the open 6 km zone of market place `place` nearest pack point (x, y) within `max` m; -1 when none is
+ * that near; null while no worker answers. */
+export const askZoneNear = (place: number, x: number, y: number, max: number): Promise<number | null> => zoneSource?.(place, x, y, max) ?? Promise.resolve(null);
 /** bumped as asked rows land, so the views that read `rowsOf` work out again */
 export const rowsLanded = signal(0);
 /** the places' rows asked for lately, by book key and place; a place's are about 80 kB on the New York

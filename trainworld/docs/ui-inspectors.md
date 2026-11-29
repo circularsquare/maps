@@ -1189,7 +1189,7 @@ title is "Trip" with no line under it naming the ends: the map marks them [T-125
   day" when another period has one) and "98 km in a straight line, 178 km by road" (T-4752: the road km is the
   trip's car road, the Drive row's; the plain "98 km in a straight line" where no car goes, and, T-4753, where the
   answer is the market's average over whole places or over a place and an area: that road is the places', not these
-  two points').
+  two points'). The same two points give the same road km whichever zone is focused (T-4753, below).
 
 ### Between zones
 
@@ -1201,7 +1201,9 @@ title is "Trip" with no line under it naming the ends: the map marks them [T-125
   destinations for the end, to the far 6 km area with trips with it nearest the other end, within
   6 km, else the nearest such place within 60 km, else [T-1902] the two places whole, as when both
   ends are outside: the places of the zones the two ends are in, else those whose centres are
-  nearest within 60 km). A city centre where few people live has almost no longer trips of its own,
+  nearest within 60 km; T-4753: but first the two ends' own 6 km areas, the open area of each place
+  nearest its end within 6 km, when the pair has a road answer, so the trips, the header distance and the Drive row are
+  these two points' whichever zone is focused). A city centre where few people live has almost no longer trips of its own,
   so its cell finds no far end and the two whole places answer. Every other pair of ends [T-885, T-881; the table in notes/T-885.md]: a
   Shift box over inter-city bubbles takes them as one far end (each asked, then merged:
   `mergeMarketPeriods`, trips added, times trip weighted, the five biggest routes kept); a zone

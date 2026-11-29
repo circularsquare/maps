@@ -14,7 +14,7 @@ import type { Map as MlMap, MapMouseEvent } from "maplibre-gl";
 import { clock } from "../game/clock";
 import { CITIES } from "../game/cities";
 import { lngLatToPack, packToLngLat } from "../game/coords";
-import { cityCells, demandView, flows, intercitySelection, viewFinal, viewUpdating } from "../game/demand";
+import { askZoneNear, cityCells, demandView, flows, intercitySelection, viewFinal, viewUpdating } from "../game/demand";
 import { dealFlows } from "../game/farChunks";
 import { distance, minutesText, roughDistance } from "../game/format";
 import { loadMarketRows, rowsAnswer, stationNear } from "../game/marketRule";
@@ -482,7 +482,8 @@ const FAR_PLACE_M = 60000;
  * T-866, T-885: a trip tool trip with an end outside the focused zone's cells. One end in them: its
  * own cell (as homes for the start, destinations for the end) and the far 6 km zone with longer
  * trips with it nearest the other end, else the nearest such place, else (T-1902) the two places
- * whole. Neither: the places of the zones the ends are in (else whose centres are nearest). Null
+ * whole. Neither: the places of the zones the ends are in (else whose centres are nearest), as the
+ * ends' own 6 km areas where both have one within FAR_ZONE_M and the pair has a road answer (T-4753). Null
  * when nothing fits; undefined while the workers move on.
  */
 async function farEnd(from: [number, number], to: [number, number]): Promise<{ end: "home" | "work"; cells: Uint32Array; far: MarketEnd; near?: MarketEnd } | null | undefined> {
@@ -510,10 +511,21 @@ async function farEnd(from: [number, number], to: [number, number]): Promise<{ e
     return best;
   };
   // T-1902: the two places whole, when the points' own cells and areas give no far end (a city
-  // centre where few people live has no longer trips of its own to a far area)
-  const places = () => {
+  // centre where few people live has no longer trips of its own to a far area). T-4753: but first the two points' own
+  // 6 km areas, so the answer (its trips, its road km) is the one between these points whichever zone is focused;
+  // whole places where an end has no area within FAR_ZONE_M or the pair has no road answer
+  const places = async () => {
     const pa = placeOf(from), pb = placeOf(to);
-    return pa >= 0 && pb >= 0 && pa !== pb ? { end: "home" as const, cells: new Uint32Array(0), near: { place: pa, gid: -1 }, far: { place: pb, gid: -1 } } : null;
+    if (!(pa >= 0 && pb >= 0 && pa !== pb)) return null;
+    const [ga, gb] = await Promise.all([askZoneNear(pa, from[0], from[1], FAR_ZONE_M), askZoneNear(pb, to[0], to[1], FAR_ZONE_M)]);
+    if (ga === null || gb === null) return undefined;
+    const cells = new Uint32Array(0);
+    if (ga >= 0 && gb >= 0) {
+      const ps = await askMarketTrip("home", cells, pb, gb, { place: pa, gid: ga });
+      if (!ps) return undefined;
+      if (workedOut(ps)?.some((p) => p && p.roadKm > 0)) return { end: "home" as const, cells, near: { place: pa, gid: ga }, far: { place: pb, gid: gb } };
+    }
+    return { end: "home" as const, cells, near: { place: pa, gid: -1 }, far: { place: pb, gid: -1 } };
   };
   if (a < 0 && b < 0) return places();
   const end = a >= 0 ? "home" : "work", near = Uint32Array.of(a >= 0 ? a : b), other = a >= 0 ? to : from;

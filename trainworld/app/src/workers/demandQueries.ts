@@ -2,7 +2,7 @@
 // sums worker that works them out. The pool is read through `QueriesHost`.
 
 import { ownModesFrom } from "../game/corridorFigures";
-import { activeCity, CITIES, getWorldFrame, MARKET_FRAME, worldFrameEpoch, worldToCity, cityToMarket, type CityId } from "../game/cities";
+import { activeCity, CITIES, getWorldFrame, MARKET_FRAME, worldFrameEpoch, worldToCity, worldToMarket, cityToMarket, type CityId } from "../game/cities";
 import type { FrameSpec } from "../game/frame";
 import type { DemandDay } from "../game/days";
 import { shownDay } from "../game/ui";
@@ -1109,6 +1109,24 @@ export class DemandQueries {
     }
     if (mask !== ALL_PERIODS || !this.still(t)) return null;
     return Float64Array.from([...by].flatMap(([p, v]) => [p, ...v]));
+  }
+
+  /** T-4753: the open 6 km zone of market place `place` nearest a point (pack metres) within `max` m (game/demand.ts
+   * `askZoneNear`): its global id; -1 none within reach; null when not answered. */
+  zoneNear(place: number, x: number, y: number, max: number): Promise<number | null> {
+    ({ x, y } = worldToMarket(x, y)); // the zones' positions are in the market frame
+    return this.viaRound(`icZone|${place}|${Math.round(x)}|${Math.round(y)}|${max}`, (t) => this.zoneNearAt(t, place, x, y, max));
+  }
+  private async zoneNearAt(t: Target, place: number, x: number, y: number, max: number): Promise<number | null> {
+    if (!t.solve) return null;
+    let mask = 0, best: Float64Array | null = null;
+    for (const r of await this.ask((id) => ({ kind: "icZone", id, version: t.version, place, x, y, max }), undefined, [], undefined, t)) {
+      if (r.kind !== "icZone" || !r.zone) return null;
+      mask |= r.mask;
+      if (r.zone.length && (!best || r.zone[1] < best[1])) best = r.zone;
+    }
+    if (mask !== ALL_PERIODS || !this.still(t)) return null;
+    return best ? best[0] : -1;
   }
 
   /** Where the commuters of a set of cells go (T-098; game/demand.ts `Flows`): every worker's rail

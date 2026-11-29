@@ -178,7 +178,7 @@ let dayTable: ReturnType<typeof day_factors> | null = null;
 /** a paused round boundary's resume (a `go` or a newer network) */
 let wake: (() => void) | null = null;
 /** the questions whose answer reads the periods' state at a round (the others read none) */
-const BY_ROUND = new Set<Query["kind"]>(["station", "flowRail", "purposes", "icSel", "icStation", "transfers", "trip", "icTrip", "tripLengths", "airLegs", "regLegs", "icEveryday"]);
+const BY_ROUND = new Set<Query["kind"]>(["station", "flowRail", "purposes", "icSel", "icStation", "transfers", "trip", "icTrip", "tripLengths", "airLegs", "regLegs", "icEveryday", "icZone"]);
 type Population = DemandApi | EverydayApi | IntercityApi;
 /** T-4220: a population, or a stand-in for one frozen as on screen (`ShownPop`): what the calls reading figures take */
 type Reader = Population | ShownPop;
@@ -1891,6 +1891,12 @@ function query(msg: Query) {
       const legs = ok ? everydayPartners(mcs.map((c) => c.part!), periods, msg.place) : null;
       const mask = !ok ? 0 : mcs.reduce((m, c) => m & c.part!.solved_mask(), maskOf(periods));
       sendMessage({ kind: "icEveryday", id: msg.id, version: msg.version, mask, legs }, legs ? [legs.buffer] : []);
+    } else if (msg.kind === "icZone") {
+      // T-4753: a zone's position is the same in every part
+      const periods = at?.markets ?? mine;
+      const zone = marketLive ? mcs[0].part!.zone_near(msg.place, msg.x, msg.y, msg.max) : null;
+      const mask = !zone ? 0 : mcs.reduce((m, c) => m & c.part!.solved_mask(), maskOf(periods));
+      sendMessage({ kind: "icZone", id: msg.id, version: msg.version, mask, zone }, zone ? [zone.buffer] : []);
     } else if (msg.kind === "tripLengths") {
       // T-2365: a zone open bare from the aux worker's copy, its periods solved on no network
       const b = msg.bare ? bare.get(msg.city) : undefined;
@@ -1924,6 +1930,7 @@ function query(msg: Query) {
     else if (msg.kind === "zoneSquares") sendMessage({ kind: "zoneSquares", id: msg.id, xy: null, sq: null, share: null });
     else if (msg.kind === "regLegs") sendMessage({ kind: "regLegs", id: msg.id, version: msg.version, mask: 0, legs: null });
     else if (msg.kind === "icEveryday") sendMessage({ kind: "icEveryday", id: msg.id, version: msg.version, mask: 0, legs: null });
+    else if (msg.kind === "icZone") sendMessage({ kind: "icZone", id: msg.id, version: msg.version, mask: 0, zone: null });
     else if (msg.kind === "tripLengths") sendMessage({ kind: "tripLengths", id: msg.id, version: msg.version, mask: 0, edges: new Float32Array(0), commute: null, everyday: null, kinds: null });
   }
 }
