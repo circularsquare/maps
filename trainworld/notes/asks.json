@@ -5,5 +5,12 @@
     "text": "T-3033 split rows: (1) zone outlines: add a rule in osm_units.build cutting other plan rows' units out of a row's outline? It mends 24 cut rows but shifts outlines a few km along row borders in every later build. Recommended yes. (2) Three rebuilds shrink zones a lot: Wuqing 2.06M to 1.21M, Botlikhsky 534k to 337k, Pangandaran 631k to 405k (under the 0.5M zone floor). Held until you say; recommended yes.",
     "since": "2026-11-28",
     "by": "maps-9a"
+  },
+  {
+    "id": "a-2026-11-28-16",
+    "title": "T-3964 strings",
+    "text": "T-3964 (track branch, not released yet) new strings:\n- \"Join to station\"\n- \"Make a separate station\"\n- \"Joining {station} to a station\"\n- \"Stations join within 300 m.\"\n- \"Stations join when both are built or both are blueprints.\"\n- \"Stations join when they have the same upgrades.\"\n- \"Ports and BRT stations don't join.\"\n- \"Pick another station.\"\nAlso two join refusals not in the design: both built or both blueprints, and same upgrades.",
+    "since": "2026-11-28",
+    "by": "maps-9a"
   }
 ]

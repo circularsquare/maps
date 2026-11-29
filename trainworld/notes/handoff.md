@@ -1,12 +1,13 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session 7bdb4452-e019-483e-8fc0-0750a4fe8ce6, name maps-9a, account 2 (claude2), since 2026-11-28 22:24 UTC
-Updated: 2026-11-29 02:40 UTC. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status`;
+Updated: 2026-11-29 03:25 UTC. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status`;
 diary notes/handoff-log.md. Her time UTC-5. Core cap 14 (her word 11-28 19:45 her time); ask before raising.
 
 Her messenger: maps-a2 (remote control, no Code Mode). Answer its "From Anita:" messages by SendMessage to it.
 
 ## Next
+0. maps-9a handed over at 500k (03:25 UTC). Mid-flight: T-3964 (join3964 tree) waits for Gemini's saves review (artifacts/trainworld/gemini/join3964-review.md), then land --into tw/track. AWS daily task: run tools/aws/daily_task.ps1 once (my permission check refused it; ask her if yours does too). Her open asks: T-3033 outline rule and held shrinks, T-3964 strings.
 1. Share links (T-3738): her "go" 11-28 for the Worker deploy. Land tree share3738 (WASM rebuilt; script #2205 of maps-9a was landing it), then from trainworld/tools/sharepreview: `npx wrangler@4.151.0 deploy` (login may have expired: she runs `npx wrangler@4.151.0 login`), check /trainsworld/s/<id>, delete route anita.garden/trainsworld/* and its 13 exclusion routes via the API (notes/T-3738.md "Own path" steps 1-4; no fail-open setting exists any more). Old ?share= previews go, accepted. Copy link gives /s/ links from the next publish.
 2. Track rework: master merged into tw/track 11-29 (NYC equal). Landed there: T-4608, T-3961 (off; switch-on needs level 47), T-4644, T-4669, T-4668, T-4037+T-4030, T-4671; T-4043 (station ids, level 46) landing in #2205. Then start T-3964 and T-4517 (after T-4043), T-3965; gates per notes/T-3444-design/10-build-plan.md. Next master sync when a batch lands.
 3. Rebuild queue: runner was maps-56's background task; if `rebuildq.py status` says not running, start `rebuildq.py run` (detached). T-4673 first: queued plan-edit jobs (t4647-uz-plan, t4656-*-plan) always refuse. t3033 jobs: ru/cn/id plans held for her (ask), others run. t2984-il-ps released (my call 0.2).

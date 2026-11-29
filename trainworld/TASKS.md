@@ -32,9 +32,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: From T-4028: China uses the 2020 census by township; the fast-growing cities are 2-7% above it at 2024 year end, and growth inside new districts (Hangzhou's Qiantang, Hefei's Binhu, Chengdu's Tianfu) is likely larger. You, 11-22: "would like to correct the shape if its not too hard, but like next week."
   - Goal: Newer district resident totals (prefecture where not published) scale the township counts inside each, so growth inside a city follows the newest figures, for any country with an old census.
   - Other: notes/T-4028.md
-- T-4672 [P2] {L:world-tooling} Agent trees share one Rust build folder (taking, 2026-11-28, agent target4672)
-  - Context: From the 11-28 disk round: each new tree copies the 2.94 GB cargo target plus a 1.6 GB checkout, about 70 GB across today's trees. A shared target per base commit and a sparse checkout in agent-tree.mjs would cut that by about 70%.
-  - Goal: A new tree takes under 1.5 GB; builds in two trees at once don't clash.
 - T-3682 [P3] {L:world-tooling} Rates unchecked after a join
   - Context: From T-930 (regate): cross_everyday rewrites `everyday_kept_*` in every joint solve and the rates read them, but no gate checks rates after a join (before T-930 too).
   - Goal: A join's re-gate checks the rates a solve can change, or the reason it needn't is recorded.
@@ -226,9 +223,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: T-4267 stages A2-A5. On your Asia save these wait for the whole state: Delete line 526-703 ms, a delete that breaks a line 2.2-2.6 s, removing a passageway 661, New line 226-242 (three edits now). Construct splits its cost by region from the whole state.
   - Goal: Each answered under 100 ms on Asia; New line one edit and one undo step; Construct still refused when the cash is short for its trains.
   - Other: Folds in T-4452, T-4453, T-4454. notes/T-4267.md section 4 (A2-A5)
-- T-4456 [P2] {L:edit-speed} Board hour lap on big saves (taking, 2026-11-28, agent acct4456)
-  - Context: Trips, bay places and the board hour kept per line landed 11-28 (equal to the bit; Asia click-run trips 30-53 ms, was 82-116; NYC memory as v0.4.7). Left: the moved lines' accounts and the fares read (D1c in the notes).
-  - Goal: Asia click-run send under 25 ms
+- T-4456 [P2] {L:edit-speed} Keep accounts when a line's riders are unchanged
+  - Context: The board lap on Asia is 5-9 ms when few shares move and 15-45 ms with 26-200 line shares redone; the big cases follow new riders. Next: keep an account when its line's riders did not change (notes/T-4456.md).
+  - Goal: A send's board lap under 10 ms on her Asia save after a trunk edit and after its riders; lines whose riders are the same keep their accounts.
   - Other: notes/T-4267.md
 - T-4457 [P3] {L:edit-speed} Whole-save copies taken at a quiet moment
   - Context: After every edit the worker copies the whole save for crash recovery (3-20 ms, twice 74-99 on your Asia save), and autosave runs once a minute and after each paid edit (60-100 ms more on a 44-year save). A click that lands on either waits behind it.
@@ -304,17 +301,17 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: You, 11-24: a situation where the line-up refusal shows is most likely a bug, to prevent. T-4152 cut the end-to-end join sweep's refusals from 26 of 288 to 0.
   - Goal: Ordinary drawing (joins, junctions, node drags, trams) never shows it; any case found is fixed or filed.
   - Other: notes/T-4152.md
-- T-4166 [P2] {L:checks} Daily 1-vCPU AWS runs through December (taking, 2026-11-28, agent aws4166)
-  - Context: First run was 11-28 (1 vCPU). AWS refused the raise: use 90% of the quota, re-ask after the next billing cycle. Her yes 11-28: keep one 1-vCPU machine busy a few hours most days through December (about 5-12 dollars), re-ask in early January. Agent aws4166 is building the job and schedule.
-  - Goal: One real nyc run through bench.py, with its cost.
+- T-4166 [P2] {L:checks} AWS usage history, then 4-vCPU benches
+  - Context: The 1-vCPU fuzz job works (2 runs 11-29, about 7.50 dollars a month at 3 h a day). Left: register the daily task (tools/aws/daily_task.ps1 refused by the permission check; she may run it), the route hang it found (notes/T-4166-route-hang.txt), 4-vCPU benches after the raise.
+  - Goal: Daily task running through December, then ask AWS again in early January; first 4-vCPU perf and edit run.
   - Other: notes/T-4166.md
 - T-4168 [P4] {L:solve-speed} {after:T-4158} Does the bus stop merge shift riders one way
   - Context: You, 11-24: "if merging directionally biases things, would it make sense to undo that bias?", then "if its mostly not one directional its fine ... p4". T-4158 saw lines move both ways (Belgrade 704 +34%, 66 -29%) but Auto bus lines lose 1.2% overall.
   - Goal: Net shift by kind of line and trip length on Detroit and Belgrade; a simple correction proposed to you only where it is clearly one way.
   - Other: notes/T-4158.md
-- T-4192 [P3] {L:solve-consistency} Live and reloaded trips differ after edits, North America save (taking, 2026-11-28, agent reload4192)
-  - Context: Batch checks 4 and 5 (11-24): after edits reaching new zones (Managua, Bogota, San Jose) then Ctrl+Z, total trips differ 0.06-0.08% between the live game and a reload of its save; rail trips equal. Same on the build before T-4055. Ctrl+Z also left the San Jose line in place, maybe the cause.
-  - Goal: The gap explained; live and reload equal, or the reason they can't be named.
+- T-4192 [P3] {L:solve-consistency} Market trips go stale after edits open market packs (taking, 2026-11-28, agent market4192)
+  - Context: Cause found 11-29 (notes/T-4192.md): marketFigures reads trips from the first cluster part, whose packs stay fixed while its marketKey holds, so packs opened by edits are missed live; a reload counts them (+1.15M market trips on North America). Fix not built.
+  - Goal: Live market trips equal a reload's after edits open new market packs, checked on a small case.
   - Other: notes/batchcheck-2026-11-24-check5.md
 - T-4141 [P3] {L:station-placement} Edit-call track crossed the Hudson at ground level
   - Context: Seen by T-4112: a route entered through the game's edit call crossed the Hudson at ground level without a refusal, while pointer-drawn track nearby was bridged. Water may not have been loaded under part of it.
@@ -335,10 +332,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4070 [P2] {L:station-placement} {after:T-4037} Ctrl click draws a station box without snapping
   - Context: Your scratch pad, 11-23: "some people also dislike the snapping when drawing station boxes, we can also ctrl click to override here." Same gesture as T-4069; the track rework's station tool (T-4037 g3/g4) is changing placement now, so after that lands.
   - Goal: Ctrl+click draws the station box where the pointer is, no snapping.
-- T-4232 [P3] {L:buses} Riders who wanted a bus counted twice in the hover (taking, 2026-11-28, agent hover4232)
-  - Context: From T-4052 (11-24): the line hover's "riders who wanted a bus" is carried plus left behind, so a rider who boards a later bus counts twice (rail too). Fix: count everyone who came to the stops; shifts the issues row's 3% threshold a little.
-  - Goal: The hover's share left behind counts each rider once.
-  - Other: notes/T-4052.md
 - T-3936 [P3] {L:route-choice} Intercity effective time for the route shown
   - Context: From T-3632, 11-21: the intercity panel's "Effective time" is the average over the whole place, not the route shown (Nagoya - Osaka: the route's own 136 min, the panel 237, the car 174), so a click beside a station reads as the train losing.
   - Goal: The panel shows the shown route's own effective time beside the car's.
@@ -414,9 +407,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-4245 [P3] {L:timetables} Timetables for bus and ferry lines
   - Context: A player request (tw-feedback, 11-24). You, 11-24: "should be easy i think". The schedule panel's timetable is rail only: the sim keeps no trip timetable for bus and ferry lines, so the sim has to work one out first.
   - Goal: A bus or ferry line's schedule panel shows its timetable like a rail line's.
-- T-4238 [P3] {L:timetables} Bus weekend rows run more often than weekdays (taking, 2026-11-28, agent bus4238)
-  - Context: Seen by the batch checker (11-24): a midtown bus line with 25 buses showed a 1 min headway on its weekend rows and 1.5 min on weekdays. May be right (shorter weekend trips) or a slip near T-4227's weekend share-out; not read yet.
-  - Goal: The code says why, and it's fixed if it's a slip.
 - T-3572 [P4] {L:accounts-server} Money and costs much higher on another device
   - Context: Player report (Japanese, via your pad 2026-11-17): "別の端末で自分のアカウントにログインした際に資金がとても多くなり、建設費もとても高くなってしまうバグが発生しています。" (signing in on another device, their money became very large and building costs very high). Reach guess: players who switch devices; a currency shown differently per device. You, 2026-11-17: "we can store currency in save i guess yeah. but like p4 can do whenever".
   - Goal: The chosen currency is stored in each save, so every device shows a game in the currency it was saved in; old saves keep the device's choice (about 1-1.5 h).
@@ -564,10 +554,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Your decision 2: Side platforms, Island (zero width for now) and Single platform, placed as anchors; the pointer picks the tracks (on more tracks, side platforms take the track under it and its neighbour nearer the pointer); a platform placed overlapping a station joins it; the ghost shows the covered tracks and their ways. 4 tracks needs T-4517.
   - Goal: All three templates on single, double and 4 tracks; strings listed.
   - Other: Side by side with T-3967. Files: stationTool.ts, stationSnap.ts, ToolBar.tsx. 3-4 h. stage 4d
-- T-3964 [P2] {L:track-rework} {after:T-4043} Join to station and Make a separate station (taking, 2026-11-28, agent join3964)
-  - Context: Stage 4e's platform picture landed on tw/track 11-22. Both buttons need a station's membership apart from its node (T-4043). Joining a pair you separated (T-4048) clears the separation. Also found: the sim accepted an eastbound-only station beside a westbound-only twin, which the docs forbid.
-  - Goal: Both buttons on the platform picture, joining by the name within 300 m as the design says.
-  - Other: About 1.5-2 h. StationInspector.tsx, PlatformPicture.tsx. notes/T-3964.md
 - T-3965 [P2] {L:track-rework} {after:T-3961} Sandbox starts with station records
   - Context: The starts rebuilt with stations as records, keeping today's stations.
   - Goal: Every start loads settled; rides within 2% of today's.
@@ -738,7 +724,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Goal: Each fixed at its country's next rebuild, or left with the reason in notes.
   - Other: notes/T-4364.md
 - T-3033 [P2] {L:region-redraws} Split rows cut by a neighbour's outline
-  - Context: 12 of the 36 split rows are mended by unit moves, queued as t3033-* after the airport refresh. 24 are cut by a neighbour's OSM outline over their own units; moving units cannot mend that. 5 more are tiny and left. Fixing it needs an outline rule in osm_units.build.
+  - Context: 12 of 41 split zones mended by unit moves and queued 11-28 (ru, cn, id plans held for her). Left: 24 rows cut by a neighbour's OSM outline (needs an outline rule, asked), 5 others with reasons in the notes.
   - Goal: No material zone in checks/split_zones.py (41 now, 29 after the queued rebuilds).
   - Other: plan in notes/T-3012.md; rows in artifacts/trainworld/split-zones.json
 - T-3514 [P3] {L:trams} The rest of trams stage 3
