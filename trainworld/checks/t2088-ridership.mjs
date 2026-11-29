@@ -24,6 +24,7 @@
 //    turned into journeys at the network's journeys-per-boarding (against an entries or linked row),
 //    over the km of track those lines use (shared track once, parallel edges within ~30 m once).
 //    Real: the metro row's weekday over its length_km.
+import { existsSync } from 'node:fs';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { MAPS, ARTIFACTS, launchChrome, importSave, demandFinal, startVite } from './lib.mjs';
@@ -96,7 +97,8 @@ const hav = (lng1, lat1, lng2, lat2) => {
 
 /** [lng, lat, entries] of every S12 station line that has a FY2019 count (entries = the count halved) */
 async function readS12() {
-  const d = JSON.parse(await readFile(join(MAPS, S12_FILE), 'utf8'));
+  // an agent tree holds only trainworld/, so the riders data is read from the main tree (two folders up from .tw-trees/<tree>)
+  const d = JSON.parse(await readFile(join(existsSync(join(MAPS, S12_FILE)) ? MAPS : join(MAPS, '../..'), S12_FILE), 'utf8'));
   const out = [];
   for (const f of d.features) {
     const v = f.properties[S12_FIELD];
