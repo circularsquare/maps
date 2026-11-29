@@ -451,6 +451,29 @@ const sendTrainCounts = folded(pendingTrains, async (id, trains) => {
   noteAnswer(id, a, trains, had);
   return a.ok;
 });
+/** T-4021: the load's cap lowering of a line (game/capLoad.ts): each level takes the lesser of its count and `caps` (null:
+ * none). The counts are read here, after the answers it waited for, and shown at once as a player's are: a click made
+ * while the edit is out steps from them (the stepper sends whole counts, so one made from the old count wrote it back, and
+ * nothing lowered the line again). A line whose count the player has out is theirs. A hidden twin's pair shows the
+ * pair's total, which these are not, so a paired line is not shown. */
+export async function capTrainCounts(l: { id: LineId; num: number }, caps: readonly (number | null)[]): Promise<void> {
+  const st = world.peek()?.lineStats[l.id];
+  if (!st || pendingTrains.peek().has(l.id)) return;
+  const to = st.trainsNeeded.map((n, lev) => Math.min(n, caps[lev] ?? n)) as [number, number, number];
+  if (to.every((n, lev) => n === st.trainsNeeded[lev])) return;
+  const shown = !st.twin;
+  if (shown) pendingTrains.value = new Map(pendingTrains.peek()).set(l.id, to);
+  try {
+    await edit({ op: "setTrainCount", line: l.num, trains: to, unrecorded: true }, true, true);
+  } finally {
+    if (shown && pendingTrains.peek().get(l.id) === to) {
+      const q = new Map(pendingTrains.peek());
+      q.delete(l.id);
+      pendingTrains.value = q;
+    }
+  }
+}
+
 /** T-1797: what new train counts for a line cost beyond the cash, US$M, or null when the cash
  * covers them (game/money.ts sets it; the worker applies the same rule when it gets the edit). */
 let trainBuyCheck: ((id: LineId, trains: readonly number[]) => { need: number; have: number } | null) | null = null;

@@ -5,7 +5,7 @@
 import { effect } from "@preact/signals";
 import { queryClock } from "../workers/clockClient";
 import { gameReady } from "./loading";
-import { edit, linesByNum, trainCap, world } from "./world";
+import { capTrainCounts, linesByNum, trainCap, world } from "./world";
 
 let seq = 0;
 let done = false;
@@ -21,13 +21,12 @@ async function lowerOverCap(my: number) {
     if (!st || st.rows || st.trainsNeeded.every((n) => n <= 1)) continue;
     const d = await queryClock({ what: "lineHeld", line: l.num });
     if (!d || my !== seq) continue;
-    const had = st.trainsNeeded;
-    const to = had.map((n, lev) => {
+    const caps = st.trainsNeeded.map((_, lev) => {
       // T-3526: the headway the count is capped by, else (an older answer) the line's limit
       const s = d[36 + lev] > 0 ? d[36 + lev] : d[21 + 5 * lev];
-      return s > 0 && !st.autoS?.[lev] ? Math.min(n, trainCap(st, st.roundTripByLevel[lev], s)) : n;
-    }) as [number, number, number];
-    if (to.some((n, i) => n !== had[i])) await edit({ op: "setTrainCount", line: l.num, trains: to, unrecorded: true }, true, true);
+      return s > 0 && !st.autoS?.[lev] ? trainCap(st, st.roundTripByLevel[lev], s) : null;
+    });
+    await capTrainCounts(l, caps);
   }
 }
 
