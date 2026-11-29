@@ -1419,7 +1419,10 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   (T-3605, Anita 2026-11-17), so the stop list and its half dot say where trains stop, and taking one of two side by
   side out leaves the other served one way (its pick is not made again). Shift-clicked, a one-way station's stop
   drops its pick (served one way), or makes one again. Any number may sit on a leg, none on the other included. Half
-  dots and the departures board show each one served once one way.
+  dots and the departures board show each one served once one way. A line's end at a one-way station (T-4748,
+  `Network::end_once`) is served once too, by the run arriving there: the train carries on along its leg to turn
+  back further on, and the run leaving passes it (riders only disembark at a last stop there, only board at a first
+  one); an end that was one keeps no pick when a stop past it is added.
 - **One-way stops the player sets** (T-3711, Anita 2026-11-18; `LineData::ones`, `Network::one_stop_side`,
   `settle_ones` in `track/wasm/lines.rs`): a shift-click in the line tool makes a stop of an open rail line served one
   way only, at any plain station through which track runs both ways (not a one-way station, which is one already,

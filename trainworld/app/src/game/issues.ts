@@ -142,6 +142,8 @@ export function describeIssue(kind: string, buys?: Buys, vehicle: Vehicle = "tra
   }
   // T-3094: the line that has no other way round one-way track, by its number
   if (kind.startsWith("OneWayNoWay:")) return noWay(Number(kind.split(":")[1]));
+  // T-4751: a way change that would move a line to another platform, by the line's number
+  if (kind.startsWith("PlatformMove:")) return t("issues.platformMove", { line: shownLine(Number(kind.split(":")[1]))?.name ?? "" });
   // T-3964: the sim names the line; outside the station panel the stop's own text
   if (kind.startsWith("OneTrackStop:")) return t("issues.oneTrackStop");
   const text = TEXT[kind];

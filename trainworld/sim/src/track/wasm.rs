@@ -2550,6 +2550,7 @@ fn issue_kind(i: &Issue) -> String {
         ),
         Issue::Crossing { overlap: true, .. } => "CrossingOverlap".into(),
         Issue::OneWayNoWay { line } => format!("OneWayNoWay:{line}"),
+        Issue::PlatformMove { line } => format!("PlatformMove:{line}"),
         // T-3964: the station panel names the line
         Issue::OneTrackStop { line, .. } => format!("OneTrackStop:{line}"),
         Issue::NoSingle { why, .. } => format!("NoSingle:{why}"),

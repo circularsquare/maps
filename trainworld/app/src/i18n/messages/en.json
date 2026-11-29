@@ -3377,6 +3377,7 @@
   "oneWay.reroutes": "{line} takes another way",
   "oneWay.spread": "{how, select, reverse {Reversed {length} of track} both {Set both ways for {length}} auto {Set the automatic way for {length}} other {Set one way for {length}}}, out to the junctions.",
   "issues.oneWayNoWay": "{line} has no other way between its stations.",
+  "issues.platformMove": "{line} would move to another platform. Stations can't have two tracks running the same way yet.",
   "issues.addTrackCrossover": "You cannot add track to a crossover track",
   "issues.addTrackTight": "The curve is too tight for another track here.",
   "schedule.weekdays": "Weekdays",

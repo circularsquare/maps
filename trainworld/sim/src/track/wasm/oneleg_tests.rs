@@ -434,6 +434,69 @@ fn t3565_drop_and_end_beside_a_leg() {
     }
 }
 
+/// T-4748 (Anita 2026-11-29, her 53rd St split): a line whose end is a one-way station, its stations on both legs
+/// shift-clicked in either order. The end is served once, by the run arriving there (the train carries on along
+/// its leg to turn back further on), the other leg's station by the other run, and no stop keeps a pick.
+#[test]
+fn t4748_leg_end_served_once_by_the_arriving_run() {
+    for right_hand in [true, false] {
+        for flip in [false, true] {
+            let what = format!("right hand {right_hand}, flip {flip}");
+            let (mut a, [ar, lo, _, _], ns, ss) = pair_wide(right_hand, 250.0, &[0.0], &[0.0]);
+            let l = new_line(&mut a, &[ar, lo]);
+            let (x, y) = if flip { (ss[0], ns[0]) } else { (ns[0], ss[0]) };
+            assert_eq!(a.one_way_stop(l, x), 0, "{what}: {}", a.issues());
+            assert_eq!(a.one_way_stop(l, y), 0, "{what}: {}", a.issues());
+            let net = &a.w.net;
+            let stops = net.line_stops(l).to_vec();
+            assert!(net.check_line(l).is_ok() && !net.line_broken[l as usize], "{what}: runs, {stops:?}");
+            assert!(net.line_picks(l).is_empty(), "{what}: no picks, {:?}", net.line_picks(l));
+            let ls = &a.w.svc.lines[l as usize];
+            let n = ls.stops.len();
+            assert!(n == 4 && [ns[0], ss[0]].contains(&ls.stops[n - 1]), "{what}: ends on a leg, {:?}", ls.stops);
+            for (k, st) in ls.stops.iter().enumerate() {
+                let both = [!ls.runs[0].passes(k), !ls.runs[1].passes(n - 1 - k)];
+                if k == n - 1 {
+                    assert_eq!(both, [true, false], "{what}: the end {st} is the arriving run's");
+                } else if k == n - 2 {
+                    assert_eq!(both, [false, true], "{what}: the other leg {st} is the way back's");
+                } else {
+                    assert_eq!(both, [true, true], "{what}: stop {k} both ways");
+                }
+            }
+            let ways = a.line_stop_ways(l);
+            for st in [ns[0], ss[0]] {
+                assert!(ways.chunks(2).any(|c| c[0] as u32 == st), "{what}: {st} drawn one way, {ways:?}");
+            }
+        }
+    }
+}
+
+/// T-4751 (Anita 2026-11-29): a way change that would move a line to another platform is refused, as stations can't
+/// have two tracks running one way yet. A station clicked on one leg of a side-by-side split is served the other way
+/// at the other leg's station (T-3960); turning both legs around would swap the two runs' platforms.
+#[test]
+fn t4751_way_change_never_moves_a_line_to_another_platform() {
+    for right_hand in [true, false] {
+        let (mut a, [p, q, n, s]) = pair(right_hand, 40.0);
+        let l = new_line(&mut a, &[p, q]);
+        assert_eq!(a.add_stop(l, s), 0, "{}", a.issues());
+        assert!(a.w.net.line_picks(l).contains(&(s, n)), "right hand {right_hand}: the other way at the other leg, {:?}", a.w.net.line_picks(l));
+        let net = &a.w.net;
+        // both legs turned around: each run would have to take the other leg's platform
+        let near = |k: u32| {
+            let (x, y) = (net.node_x[k as usize], net.node_y[k as usize]);
+            (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1).min_by(|&p, &q| net.project(p, x, y).1.total_cmp(&net.project(q, x, y).1)).unwrap()
+        };
+        let legs = [near(s), near(n)];
+        let ways: Vec<u8> = legs.iter().map(|&e| 3 - net.edge_way(e)).collect();
+        let before = (net.line_stops(l).to_vec(), net.line_path(l).to_vec());
+        assert_ne!(a.set_edges_oneway(&legs, &ways), 0, "right hand {right_hand}: refused");
+        assert!(a.issues().contains("PlatformMove"), "right hand {right_hand}: {}", a.issues());
+        assert_eq!((a.w.net.line_stops(l).to_vec(), a.w.net.line_path(l).to_vec()), before, "right hand {right_hand}: the line as it was");
+    }
+}
+
 /// A leg's way taken off and put back: the line holding a station on each leg comes back as it was.
 #[test]
 fn t3565_way_off_and_on() {

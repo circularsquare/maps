@@ -1445,7 +1445,8 @@ fn settle_stops(net: &Network, id: u32, d: &mut LineData, force: Option<(u32, bo
 /// T-3960 (smart allocation, notes/T-3960.md): `d`'s picks after a stop edit of line `id` (as it stands before the
 /// edit, if it is one). A stop keeps its pick while the pick is no stop of the line; a stop the click made (new to
 /// the line, an end that is now between the ends, or a one-way stop the player set that is served both ways again)
-/// gets one (`smart_picks`). So a click on one leg of a split takes the other leg's station for the other way, and
+/// gets one; T-4748: an end at a one-way station was served once (`end_once`), so it stays so between the ends and
+/// takes none (`smart_picks`). So a click on one leg of a split takes the other leg's station for the other way, and
 /// two stations listed stay two stops (T-3605). `force`: a station whose pick is made again (true) or dropped
 /// (false), the shift click on a one-way station.
 fn settle_picks(net: &Network, id: u32, d: &mut LineData, force: Option<(u32, bool)>) {
@@ -1458,7 +1459,7 @@ fn settle_picks(net: &Network, id: u32, d: &mut LineData, force: Option<(u32, bo
     let n = old.len();
     let fresh = |s: u32| {
         let k = old.iter().position(|&x| x == s);
-        k.map_or(true, |k| k == 0 || k + 1 == n) || (old_ones.iter().any(|x| x.0 == s) && !d.ones.iter().any(|x| x.0 == s)) || force == Some((s, true))
+        k.map_or(true, |k| (k == 0 || k + 1 == n) && !net.leg_stop(s)) || (old_ones.iter().any(|x| x.0 == s) && !d.ones.iter().any(|x| x.0 == s)) || force == Some((s, true))
     };
     let mut held = super::super::perdir::tidy_picks(&d.picks, &d.stops, &d.ones);
     if let Some((s, _)) = force {

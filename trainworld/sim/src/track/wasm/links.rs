@@ -211,7 +211,7 @@ impl TrackApi {
         if held.is_empty() {
             return self.run_charged(Op::Batch(ops));
         }
-        match self.way_lines(ops, held, false).and_then(|p| self.plan_ops(p)) {
+        match self.way_lines(ops, held, false, false).and_then(|p| self.plan_ops(p)) {
             Ok((ops, _)) => self.run_charged(Op::Batch(ops)),
             Err(i) => self.refuse(i),
         }

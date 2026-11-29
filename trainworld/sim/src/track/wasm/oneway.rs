@@ -181,7 +181,7 @@ impl TrackApi {
         }
         let edges = pieces.iter().map(|x| x.0).collect();
         let ops = pieces.into_iter().map(|(id, d)| Op::Edge { id, data: Some(d) }).collect();
-        self.way_lines(ops, edges, false)
+        self.way_lines(ops, edges, false, true)
     }
 
     /// T-3956: piece `edge`'s track in slot `slot` taken out of its double: the piece becomes single track running
@@ -209,14 +209,16 @@ impl TrackApi {
             ops.push(Op::Edge { id: edge, data: Some(d) });
             edges.push(edge);
         }
-        self.way_lines(ops, edges, false)
+        self.way_lines(ops, edges, false, false)
     }
 
     /// The edit `ops` (way changes on `edges`) and the lines it moves, each with its new path (None: it has none). The
     /// anchors on those pieces are planned on with their platforms where the edit puts them (`sketch_followed`; `planned`:
-    /// laid over the tracks still in the blueprint too, for a plan as Construct will leave the track).
+    /// laid over the tracks still in the blueprint too, for a plan as Construct will leave the track). T-4751: `keep`,
+    /// refused (`PlatformMove`) where a line still running would stop at another station or platform for a stop
+    /// (`way_stops`): until stations have two tracks running one way, a way change never moves a line silently.
     #[allow(clippy::type_complexity)]
-    pub(super) fn way_lines(&mut self, mut ops: Vec<Op>, mut edges: Vec<u32>, planned: bool) -> Result<(Op, Vec<(u32, Option<Vec<PathEntry>>)>), Issue> {
+    pub(super) fn way_lines(&mut self, mut ops: Vec<Op>, mut edges: Vec<u32>, planned: bool, keep: bool) -> Result<(Op, Vec<(u32, Option<Vec<PathEntry>>)>), Issue> {
         let net = &self.w.net;
         let op = if ops.len() == 1 { ops.remove(0) } else { Op::Batch(ops) };
         let rail = |l: u32| net.line_ok(l) && net.line_bus.get(l as usize).map_or(true, |b| b.is_none()) && net.line_ferry.get(l as usize).map_or(true, |f| f.is_none());
@@ -231,9 +233,11 @@ impl TrackApi {
         // T-3647: a line already broken loses nothing here, so it never refuses the edit (it was refusing every
         // switch in the game, the one that would mend it included); it runs again if the edit gives it a way
         let broken: Vec<bool> = lines.iter().map(|x| net.line_broken.get(x.0 as usize).copied().unwrap_or(false)).collect();
+        let plats: Vec<Option<(Vec<u32>, Vec<u32>)>> = lines.iter().map(|x| if keep { net.way_stops(&x.1, &x.2, &x.4, net.line_picks(x.0)) } else { None }).collect();
         let inv = self.w.sketch_followed(op.clone(), planned).map_err(|mut v| v.swap_remove(0))?;
         let net = &self.w.net;
         let mut rows = vec![];
+        let mut moves = None;
         for (k, (l, stops, path, once, ones)) in lines.into_iter().enumerate() {
             let fwd_ok = path.iter().all(|&p| net.dir_ok(p));
             let new = if fwd_ok { Some(path.clone()) } else { net.route_hops(&stops, &ones).ok() };
@@ -246,6 +250,11 @@ impl TrackApi {
             if new.is_none() && broken[k] {
                 continue;
             }
+            if let (Some(np), Some(was)) = (&new, &plats[k]) {
+                if moves.is_none() && net.way_stops(&stops, np, &ones, net.line_picks(l)).is_some_and(|now| now != *was) {
+                    moves = Some(l);
+                }
+            }
             let moved = match &new {
                 Some(np) => *np != path || (!once && net.back_path_of(&stops, np, &ones) != was[k]),
                 None => true,
@@ -255,6 +264,9 @@ impl TrackApi {
             }
         }
         self.w.unsketch(inv);
+        if let Some(line) = moves {
+            return Err(Issue::PlatformMove { line });
+        }
         Ok((op, rows))
     }
 
@@ -321,3 +333,4 @@ fn set_way(net: &crate::track::net::Network, edge: u32, d: &mut EdgeData, dir: u
         }
     }
 }
+

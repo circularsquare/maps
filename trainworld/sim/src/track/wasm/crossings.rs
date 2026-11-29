@@ -170,9 +170,9 @@ impl TrackApi {
                     o => o.clone(),
                 })
                 .collect();
-            self.way_lines(after, pieces.clone(), true).and_then(|p| self.plan_ops(p))?;
+            self.way_lines(after, pieces.clone(), true, false).and_then(|p| self.plan_ops(p))?;
         }
-        let (ops, _) = self.way_lines(ops, pieces, false).and_then(|p| self.plan_ops(p))?;
+        let (ops, _) = self.way_lines(ops, pieces, false, false).and_then(|p| self.plan_ops(p))?;
         // `plan_ops` wraps the batch: one op of the tracks, then the lines moved
         Ok(AddPlan { ops, done, total, why })
     }

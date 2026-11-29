@@ -201,8 +201,8 @@ impl Network {
     }
 
     /// Per stop of a line, whether it is served once a round trip: a one-way station (`leg_stop`)
-    /// or a one-way stop the player set (`one_stop_side`, T-3711); never an end, nor any stop of a
-    /// loop.
+    /// or a one-way stop the player set (`one_stop_side`, T-3711); never an end (a one-way station there is
+    /// `end_once`'s), nor any stop of a loop.
     pub fn legs(&self, stops: &[u32], ones: &[(u32, u8)]) -> Vec<bool> {
         let n = stops.len();
         let leg = |s: u32| self.leg_stop(s) || self.one_stop_side(ones, s).is_some();
@@ -218,7 +218,23 @@ impl Network {
     /// nearest it, so every per-stop array keeps the line's stops. A one-way stop the player set
     /// (`ones`) is stopped at only where the run arrives by its side, read from `path` (the run's
     /// path, whose nodes `nodes` are). None when the stops do not match.
+    /// T-4748: a run's first stop at a one-way station (a line, not a loop) is passed: the train came in along its
+    /// track on the other run and carries on the same way to turn back further on, so that stop is the arriving run's.
     pub fn match_run(&self, nodes: &[u32], stops: &[u32], must: &[usize], ones: &[(u32, u8)], path: &[PathEntry]) -> Option<(Vec<usize>, Vec<bool>)> {
+        let (at, mut stopped) = self.match_kept(nodes, stops, must, ones, path)?;
+        if self.end_once(stops, ones) {
+            stopped[0] = false;
+        }
+        Some((at, stopped))
+    }
+
+    /// T-4748: a run over `stops` (its own order) starts at a stop it leaves to the run arriving there (`match_run`).
+    pub fn end_once(&self, stops: &[u32], ones: &[(u32, u8)]) -> bool {
+        let n = stops.len();
+        n >= 2 && stops[0] != stops[n - 1] && self.leg_stop(stops[0]) && !ones.iter().any(|x| x.0 == stops[0])
+    }
+
+    fn match_kept(&self, nodes: &[u32], stops: &[u32], must: &[usize], ones: &[(u32, u8)], path: &[PathEntry]) -> Option<(Vec<usize>, Vec<bool>)> {
         let legs = self.legs(stops, ones);
         // each kept one-way stop the player set arrived at by its side (`at` per kept stop)
         let sides_ok = |keep: &[bool], at: &[usize]| {
