@@ -415,14 +415,13 @@ def stand_in_sig(boundary, origin):
     added); in memory only."""
     import h3
     import tier0
-    pop, X0, Y0 = tier0.ghsl_window("pop", boundary.bounds, dtype=np.float32)
-    g = tier0.grid_to_cells(pop, X0, Y0, origin, None, near=tier0.near_outline(boundary))
+    near = tier0.near_outline(boundary)
+    pop, X0, Y0 = tier0.ghsl_window("pop", near.bounds, dtype=np.float32)
+    g = tier0.grid_to_cells(pop, X0, Y0, origin, None, near=near)
     la, lo = cell_points(boundary)
     extra = np.fromiter((h3.str_to_int(h3.latlng_to_cell(a, o, 9)) for a, o in zip(la, lo)), np.uint64, len(la))
     cells = np.unique(np.concatenate([np.fromiter(g.keys(), np.uint64), extra]))
-    ok, ll = tier0.inside(cells, boundary)
-    cells, ll = cells[ok], ll[ok]
-    p = np.array([g.get(int(c), 0.0) for c in cells])
+    cells, ll, (p,) = tier0.gather_cells(cells, boundary, [g], tier0.sea_test(near.bounds))
     return {"h3": cells, "lat": ll[:, 0], "lon": ll[:, 1], "pop_ghsl": p, "pop": p.copy()}
 
 

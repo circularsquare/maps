@@ -58,7 +58,9 @@ of its proxies where it has them. Measured by building Toronto from tier 0 again
   Gaussian; `POP_BOUND`, `POP_BOUND_SIGMA_M`, T-1150), then the people are scaled back to GHS-POP's
   total over the pack; a pixel with no residential volume keeps GHS-POP's figure. Where GHSL's
   units are sound this moves almost nothing (notes/T-1150.md). A country's census by small area is
-  spread by this bounded figure too.
+  spread by this bounded figure too. A cell centred on the sea just off the outline (stilt villages,
+  a shore clipped tighter than GHSL's coast) gives its people and building volumes to the nearest
+  cell centred on land when that one is in the pack and within 1 km (`GATHER_KM`, T-2099).
   Packs built before T-1150 keep the unbounded GHS-POP until their `<id>.tier0_signals.npz` is
   deleted and the pack rebuilt.
 - **Jobs** are a proxy: population x the World Bank employment rate, spread 30% by GHSL

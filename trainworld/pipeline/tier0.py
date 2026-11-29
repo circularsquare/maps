@@ -622,14 +622,87 @@ def inside(cells, geom):
     return shapely.contains_xy(geom, ll[:, 1], ll[:, 0]), ll
 
 
-def near_outline(boundary, km=1.0):
-    """The outline grown by at least `km` every way, in degrees (prepared). T-1083: a pixel farther out
-    than about 0.4 km (a res-9 cell's radius plus half a pixel) reaches no cell whose centre is inside,
-    so the cells and their sums are the same without it; a ring round a metro skips the metro's pixels."""
+# T-2099: an outside cell whose centre is on the sea gives its values to the nearest cell centred on land
+# when that cell is inside the outline and at most this far (centre to centre): stilt villages, and the
+# coastal pixels of cells straddling a shore clipped tighter than GHSL's coast
+GATHER_KM = 1.0
+
+
+def near_outline(boundary, km=GATHER_KM + 0.5):
+    """The outline grown by at least `km` every way, in degrees (prepared). A pixel farther out than
+    GATHER_KM plus a res-9 cell's radius and half a pixel reaches no cell that gathers into the pack
+    (T-1083, T-2099), so the cells and their sums are the same without it; a ring round a metro skips
+    the metro's pixels."""
     lat = min(max(abs(boundary.bounds[1]), abs(boundary.bounds[3])), 85.0)
     g = boundary.buffer(km / (111.32 * np.cos(np.radians(lat))), 4)
     shapely.prepare(g)
     return g
+
+
+def sea_test(bbox_ll):
+    """(lon, lat arrays) -> on the OSM coastline sea, over the lon/lat box; islets under
+    osm_units.MIN_PART_KM2 count as sea, as they do where the outline was cut (osm_units.without_islets)."""
+    import osm_units
+    import osm_water
+    lat0 = (bbox_ll[1] + bbox_ll[3]) / 2
+    polys = [q for p in osm_water.sea(tuple(bbox_ll))
+             for q in shapely.get_parts(osm_units.without_islets(p, lat0)) if not q.is_empty]
+    shapely.prepare(polys)
+
+    def wet(lon, lat):  # per polygon, prepared: a point-first query tests the coast unprepared, for minutes
+        lon, lat = np.asarray(lon), np.asarray(lat)
+        out = np.zeros(len(lon), bool)
+        for p in polys:
+            x0, y0, x1, y1 = p.bounds
+            i = np.flatnonzero(~out & (lon >= x0) & (lon <= x1) & (lat >= y0) & (lat <= y1))
+            if len(i):
+                out[i] = shapely.contains_xy(p, lon[i], lat[i])
+        return out
+    return wet
+
+
+def gather_cells(cells, boundary, grids, wet):
+    """The pack's cells (centre inside the boundary) and each grid summed onto them: (cells, lat/lon,
+    [arrays]). A cell outside whose centre is on the sea (`wet`, sea_test) gives its values to the
+    nearest res-9 cell centred on land (inside the boundary or not on the sea) within GATHER_KM, when
+    that one is inside (T-2099); the rule reads no other pack, so two packs across a strait never both
+    take a cell. grids: {h3 int: value} dicts."""
+    cells = np.asarray(cells, np.uint64)
+    ok, ll = inside(cells, boundary)
+    take = np.full(len(cells), -1, np.int64)
+    out_i = np.flatnonzero(~ok)
+    wet_i = out_i[wet(ll[out_i, 1], ll[out_i, 0])] if len(out_i) else out_i
+    dest = {}
+    if len(wet_i):
+        rings = math.ceil(GATHER_KM / 0.2)  # neighbouring res-9 centres are about 0.3 km apart, never under 0.2
+        disks = [[h3.str_to_int(c) for c in h3.grid_disk(h3.int_to_str(int(cells[i])), rings)] for i in wet_i]
+        near = np.unique(np.fromiter((c for d in disks for c in d), np.uint64))
+        nin, nll = inside(near, boundary)
+        land = nin | ~wet(nll[:, 1], nll[:, 0])
+        at = {int(c): j for j, c in enumerate(near)}
+        k = 111.32 * np.cos(np.radians(ll[wet_i, 0]))
+        for i, d, kx in zip(wet_i, disks, k):
+            js = np.array([at[c] for c in d])
+            js = js[land[js]]
+            if not len(js):
+                continue
+            dist = np.hypot((nll[js, 1] - ll[i, 1]) * kx, (nll[js, 0] - ll[i, 0]) * 111.32)
+            first = np.lexsort((near[js], dist))[0]
+            if nin[js[first]] and dist[first] <= GATHER_KM:
+                dest[int(i)] = int(near[js[first]])
+    keep = np.unique(np.concatenate([cells[ok], np.fromiter(dest.values(), np.uint64, len(dest))]))
+    _, kll = inside(keep, boundary)
+    index = {int(c): j for j, c in enumerate(keep)}
+    for i in np.flatnonzero(ok):
+        take[i] = index[int(cells[i])]
+    for i, c in dest.items():
+        take[i] = index[c]
+    sel = take >= 0
+    arrays = []
+    for g in grids:
+        v = np.array([g.get(int(c), 0.0) for c in cells])
+        arrays.append(np.bincount(take[sel], weights=v[sel], minlength=len(keep)))
+    return keep, kll, arrays
 
 
 def signals(city, cfg, boundary, mask):
@@ -645,17 +718,17 @@ def signals(city, cfg, boundary, mask):
     land = land_function(mask)
     near = near_outline(boundary)
     grids = {}
-    nres_v, X0, Y0 = ghsl_window("nres_v", boundary.bounds, epoch)
+    nres_v, X0, Y0 = ghsl_window("nres_v", near.bounds, epoch)  # one window over the ring too
     grids["nres_v"] = grid_to_cells(nres_v, X0, Y0, cfg["origin"], None, near=near)
-    resv = ghsl_window("tot_v", boundary.bounds, epoch, dtype=np.float32)[0]
+    resv = ghsl_window("tot_v", near.bounds, epoch, dtype=np.float32)[0]
     resv -= nres_v
     np.maximum(resv, 0.0, out=resv)
     del nres_v
-    pop = ghsl_window("pop", boundary.bounds, epoch, dtype=np.float32)[0]
+    pop = ghsl_window("pop", near.bounds, epoch, dtype=np.float32)[0]
     bounded = bounded_population(pop, resv)
     grids["pop"], pop_ghs, res_v = grid_to_cells([bounded, pop, resv], X0, Y0, cfg["origin"], land, near=near)
     del bounded, pop, resv
-    arr, X0, Y0 = ghsl_window("nres_s", boundary.bounds, epoch)
+    arr, X0, Y0 = ghsl_window("nres_s", near.bounds, epoch)
     grids["nres_s"] = grid_to_cells(arr, X0, Y0, cfg["origin"], None, near=near)
     print(f"  GHSL: {arr.shape[1]} x {arr.shape[0]} pixels; cells with people {len(grids['pop']):,}, "
           f"non-residential volume {len(grids['nres_v']):,}, surface {len(grids['nres_s']):,}; {time.time() - t0:.0f} s", flush=True)
@@ -670,15 +743,12 @@ def signals(city, cfg, boundary, mask):
         la, lo = cfg["cell_points"](boundary)
         extra = [np.fromiter((h3.str_to_int(h3.latlng_to_cell(a, o, 9)) for a, o in zip(la, lo)), np.uint64, len(la))]
     cells = np.unique(np.concatenate([np.fromiter(g.keys(), np.uint64) for g in grids.values()] + [pids] + extra))
-    ok, ll = inside(cells, boundary)
-    cells, ll = cells[ok], ll[ok]
+    # pop_ghs: GHS-POP as published, per cell; the bounded people keep its total over the pack's cells.
+    # res_v: residential m3 (China's townships)
+    kinds = list(grids) + ["pop_ghs", "res_v"]
+    cells, ll, arrays = gather_cells(cells, boundary, list(grids.values()) + [pop_ghs, res_v], sea_test(near.bounds))
     index = {int(c): i for i, c in enumerate(cells)}
-    out = {"h3": cells, "lat": ll[:, 0], "lon": ll[:, 1]}
-    for kind, g in grids.items():
-        out[kind] = np.array([g.get(int(c), 0.0) for c in cells])
-    # GHS-POP as published, per cell; the bounded people keep its total over the pack's cells
-    out["pop_ghs"] = np.array([pop_ghs.get(int(c), 0.0) for c in cells])
-    out["res_v"] = np.array([res_v.get(int(c), 0.0) for c in cells])  # residential m3 (China's townships)
+    out = {"h3": cells, "lat": ll[:, 0], "lon": ll[:, 1], **dict(zip(kinds, arrays))}
     have = out["pop"].sum()
     if have > 0:
         out["pop"] *= out["pop_ghs"].sum() / have
