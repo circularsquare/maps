@@ -34,7 +34,8 @@
 // draws the edit as built): ghost trail (px the drawn ghost trails the pointer at a steady speed, and the answer
 // time of each move), a track piece, a station, Construct a line, a stop click (removed, added back), a stop
 // reorder, undo, deleting a line, and a click run (T-4267: four stations pressed 0.3 s apart on a line's track; each
-// click's confirm is its press to the worker's word or refusal in the page, the first click apart from the later ones,
+// click's confirm is its press to the worker's word or refusal in the page, a press that tries several spots timed by
+// the try that decided it (its edits found by the press's naming ticket), the first click apart from the later ones,
 // which wait on the ones before), and Double up's price on the selection bar for a pick of the save's 20 longest runs of
 // double track (doubleprice, T-4542: its questions to the worker timed post to answer, summed and the slowest, and the
 // pick to the last answer). The ledger is the main tree's notes/edit-ledger.jsonl, from any tree.
@@ -135,12 +136,12 @@ function INSTALL() {
   const tw = window.tw, c = tw.client, r = tw.renderer;
   if (typeof c.post === 'function') {
     const post = c.post.bind(c);
-    c.post = (msg, tr) => { if (msg.kind !== 'epoch') push('post', { kind: msg.kind, op: msg.op?.op, seq: msg.seq, q: msg.q?.what }); return post(msg, tr); };
+    c.post = (msg, tr) => { if (msg.kind !== 'epoch') push('post', { kind: msg.kind, op: msg.op?.op, seq: msg.seq, q: msg.q?.what, ticket: msg.op?.ticket }); return post(msg, tr); };
   }
   if (typeof c.arrive === 'function') {
     const arrive = c.arrive.bind(c);
     c.arrive = (msg) => {
-      if (msg.kind === 'edited') push('arrive', { kind: 'edited', seq: msg.seq, ok: msg.ok, ms: msg.ms });
+      if (msg.kind === 'edited') push('arrive', { kind: 'edited', seq: msg.seq, ok: msg.ok, ms: msg.ms, issues: msg.ok ? undefined : msg.issues });
       else if (msg.kind === 'applied') push('arrive', { kind: 'applied', seq: msg.seq });
       else if (msg.kind === 'state') { const s = msg.state; push('arrive', { kind: 'state', rows: !!s.rows, net: !!s.net, service: !!s.service, ms: s.ms, timing: msg.timing }); }
       // (--steps: no frame is owed for these)
@@ -344,22 +345,32 @@ function STOP_WHY([x, y, mid]) {
   return { line: k.line ? { num: k.line.num, name: k.line.name } : null, picked: st(at), mid: { ...st(String(mid)), shown: !!m?.shown, px: m?.shown ? Math.round(Math.hypot(m.x - px, m.y - py)) : null } };
 }
 /** T-4267: each pressed station's times from its press (the presses in order, as the station tool keeps them): its
- * edit posted, the worker's word or refusal in (confirm), and its answer */
+ * edit posted, the worker's word or refusal in (confirm), and its answer. A press can post several edits, one per spot
+ * the station tool tries until one is taken (`firstAccepted`), each sent after the one before is answered; they share
+ * the press's naming ticket, so a press is its ticket's edits and is timed by the try that decided it */
 function clickRunOf(ev, presses) {
   const posts = ev.filter((e) => e.k === 'post' && e.kind === 'edit' && (e.op === 'addStation' || e.op === 'addBrtStation'));
+  const byClick = new Map();
+  for (const p of posts) { const k = p.ticket ?? 'seq' + p.seq; if (!byClick.has(k)) byClick.set(k, []); byClick.get(k).push(p); }
+  const clicks = [...byClick.values()];
+  const answerOf = (p) => ev.find((e) => e.k === 'arrive' && e.kind === 'edited' && e.seq === p.seq);
   return presses.map((t0, i) => {
-    const p = posts[i];
-    if (!p) return null;
-    const ans = ev.find((e) => e.k === 'arrive' && e.kind === 'edited' && e.seq === p.seq);
+    const tries = clicks[i];
+    if (!tries) return null;
+    const answers = tries.map(answerOf);
+    const k = answers.findIndex((a) => a?.ok);
+    const p = tries[k >= 0 ? k : tries.length - 1], ans = answers[k >= 0 ? k : tries.length - 1];
     const word = ev.find((e) => e.k === 'arrive' && e.kind === 'applied' && e.seq === p.seq);
     const confirm = word ?? ans;
+    // the tries refused before the one that decided it, with the worker's issues
+    const refusedTries = answers.slice(0, k >= 0 ? k : tries.length - 1).map((a) => a?.issues ?? null);
     // T-4281: the follow-ups the worker ran whole in one block since the edit before (what ran each, ms), and the questions
     // the page asked since the press before
     const forced = Object.fromEntries(Object.entries(ans?.ms ?? {}).filter(([k]) => k.startsWith('forced:')).map(([k, v]) => [k.slice(7), Math.round(v)]));
     // T-4281: from its post to its apply in the worker (`queued`), and what the worker ran meanwhile (each task's ms of it)
     const behind = Object.fromEntries(Object.entries(ans?.ms ?? {}).filter(([k, v]) => k.startsWith('behind:') && v >= 1).map(([k, v]) => [k.slice(7), Math.round(v)]));
-    const asked = ev.filter((e) => e.k === 'post' && e.kind === 'query' && e.t >= (i ? presses[i - 1] : t0 - 1000) && e.t <= p.t).map((e) => e.q);
-    return { post: p.t - t0, confirm: confirm ? confirm.t - t0 : null, answer: ans ? ans.t - t0 : null, ok: ans?.ok ?? null, queued: ans?.ms?.queued ?? null, behind, apply: ans?.ms?.apply ?? null, forced, asked };
+    const asked = ev.filter((e) => e.k === 'post' && e.kind === 'query' && e.t >= (i ? presses[i - 1] : t0 - 1000) && e.t <= tries[0].t).map((e) => e.q);
+    return { post: tries[0].t - t0, confirm: confirm ? confirm.t - t0 : null, answer: ans ? ans.t - t0 : null, ok: ans?.ok ?? null, tries: tries.length, refusedTries, issues: ans?.ok ? undefined : ans?.issues, queued: ans?.ms?.queued ?? null, behind, apply: ans?.ms?.apply ?? null, forced, asked };
   });
 }
 
@@ -696,7 +707,9 @@ async function play(g, runs, only, acc, note) {
       // T-4456: each trips message the run sent (ms from the first press) with the worker's laps (DEV: trips, places, board, ms from the send's start)
       if (STEPS) note('  click run ' + (k + 1) + ' trips: ' + JSON.stringify(x.filter((e) => e.k === 'trips').map((e) => ({ at: Math.round(e.t - presses[0]), ...Object.fromEntries(Object.entries(e.timing ?? {}).map(([a, b]) => [a, Math.round(b * 10) / 10])) }))));      if (STEPS) note('  click run ' + (k + 1) + ' (edge ' + sp.id + ', ' + sp.lines + ' lines): ' + JSON.stringify(clicks.map((c) => c && Object.fromEntries(Object.entries(c).map(([a, b]) => [a, typeof b === 'number' ? Math.round(b) : b])))));
       const refused = clicks.filter((c) => c && c.ok === false).length;
-      if (refused) note('  click run ' + (k + 1) + ': ' + refused + ' of 4 refused');
+      if (refused) note('  click run ' + (k + 1) + ': ' + refused + ' of 4 refused: ' + JSON.stringify(clicks.map((c) => c && c.ok === false ? c.issues ?? [] : null)));
+      const retried = clicks.filter((c) => c && c.refusedTries.length);
+      if (retried.length) note('  click run ' + (k + 1) + ': ' + retried.length + ' of 4 placed after a refused try: ' + JSON.stringify(clicks.map((c) => c?.refusedTries.length ? c.refusedTries : null)));
       for (const [i, c] of clicks.entries()) {
         if (!c) { note('  click run ' + (k + 1) + ': click ' + (i + 1) + ' sent no edit'); continue; }
         add(i ? 'click run: confirm, later clicks' : 'click run: confirm, first click', c.confirm);
