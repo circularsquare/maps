@@ -1591,6 +1591,18 @@ fn best_slot(net: &Network, old: &[u32], station: u32, memo: &mut HopMemo, ones:
             tries.push(std::iter::once(station).chain(old.iter().copied()).chain(std::iter::once(station)).collect());
         }
     }
+    // T-3840: a circle goes round the other way too (after the same way, so a tie keeps its direction): a
+    // station only the other way's track passes (one leg of a one-way pair) is one lap there, three this way
+    if closed(old) && !balloon {
+        let rev: Vec<u32> = old.iter().rev().copied().collect();
+        for &station in &stations {
+            tries.extend((1..=rev.len() - 1).rev().map(|slot| {
+                let mut stops = rev.clone();
+                stops.insert(slot, station);
+                stops
+            }));
+        }
+    }
     for stops in tries {
         if let Some(path) = route_memo(net, &stops, memo, ones) {
             let len = order_cost(net, &path);
