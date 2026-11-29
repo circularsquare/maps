@@ -1,0 +1,6 @@
+mso Mae Sot: people 501,479 -> 501,479; units 7 -> 7; pieces 1 -> 1; hull 0.57 -> 0.57
+
+checks (T-4364 dry.py):
+mso Mae Sot: plan people 501,479, game about 504,004, 9,760 km2, hull 0.57 (before 0.57, main piece 0.57) pass (no worse than before less 0.05); floor 500,000 pass; cap 1,500,000 within; ring none
+waves: mso
+build: 1 rows, recorded steps 1 core-min (mso 0.9); retired none; then the THA join (see notes/T-4364/joins.txt)

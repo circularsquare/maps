@@ -1,0 +1,28 @@
+{
+ "task": "T-4366",
+ "iso": "CHN",
+ "label": "Jianyang into Chengdu",
+ "view": [
+  103.6,
+  29.8,
+  105.3,
+  31
+ ],
+ "moves": [
+  [
+   "62558664B97537208828396",
+   "Jianyang City",
+   "jny",
+   "chg"
+  ]
+ ],
+ "retire": {
+  "jny": "chg"
+ },
+ "names": {
+  "drop": [
+   "jny"
+  ]
+ },
+ "why": "Tianfu airport lies in Jianyang's zone (jny)."
+}

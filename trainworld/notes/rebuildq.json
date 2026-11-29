@@ -2288,6 +2288,8 @@
         "rio,beo,rec,for,bra,sal,cur,poo,goi,cam,mau,bee,nit,vit,naa,sax,sau,joa,mao,loa,cav,soo,pic,cru,jue,cra,cbo,ter,buu,ara,div,imp,arj,psf,cdx,soc,cxi,soa,agl,cmd,mnt,ube,tim,joi,mrn,mss,fei,jui,arp,smi,bax,lih,ipa,pet,mab,gni,vii,srm,abt,pia,jud,cpi,flr,cbx,tef,doa,bab,uba,pam,jux,rie,caz,vin,alo,prt,urg,our,vax,ubr,cco,itb,cca,poe,ted,rib,bac,jip,phe,jna,umu,igt,txx,stt,pel,chx,mcp,cpd,pts,mrl,frc,fro,prx,sox,bev,pnb,cbd,see,jeq,itj,saw,rix,rod,nof,sou,iti,tns,voa,itp,rus,itu,snz,ptd,scr,pou,cst,pul,pgu,pig,gri,cbf,pgo,tat,gns,itx,goa,pox,arg,srt,ccr,ctv,bed,aap,sje,lat,mce,arq,ito,brg,pod,ptg,ril,cpo,sbn,gpu,mcb,lzi,lir,bav,cni,cla,brs,dem,mnc,alt,muc,cmb,crz,itm,brn,fom,ini,and,sfl,sro,tbt,sot,bbx",
         "--rebuild",
         "T-3747",
+        "--origins",
+        "trainworld/notes/T-4366/origins-br.json",
         "--jobs",
         "{cores}",
         "--port",
@@ -2303,7 +2305,7 @@
       "backup": false,
       "when": "night",
       "est_min": 480,
-      "note": "sao is not a plan row and keeps the OD 2017 survey. Caches are built (data/raw/tier0/brazil/rais_2025_cep.npz, cnefe_cep_cells.npz), so no download. T-2437 took 12 h for 177 rows from scratch; the relaxed gate figures of T-2437 (drive factor, one-town shares) should hold, brazil.py check on 10 rows stays inside the gate. world_run plan --rebuild T-3747 was not seen to finish (it waited, likely on the packs lock): run plan first"
+      "note": "sao is not a plan row and keeps the OD 2017 survey. Caches are built (data/raw/tier0/brazil/rais_2025_cep.npz, cnefe_cep_cells.npz), so no download. T-2437 took 12 h for 177 rows from scratch; the relaxed gate figures of T-2437 (drive factor, one-town shares) should hold, brazil.py check on 10 rows stays inside the gate. world_run plan --rebuild T-3747 was not seen to finish (it waited, likely on the packs lock): run plan first T-4366: tbt (Tabatinga) takes a new centre from notes/T-4366/origins-br.json (its old one lay in Leticia's zone, lex); if tbt is rebuilt before this job, run it with --rows tbt --rebuild T-4366 --origins that file."
     },
     {
       "id": "t4065-pull",
@@ -2488,6 +2490,94 @@
       ],
       "est_min": 60,
       "note": "only the 2 planned rows build (the other 9 are shipped); the join solves Mongolia's unit (11 packs). Small zones: a park names its check, relax it as T-3764 did for Moron and Sainshand. Start tiers not rescored: both show hard, as every Mongolian zone already is"
+    },
+    {
+      "id": "t4366-origins",
+      "task": "T-4366",
+      "what": "Mirwah and Mae Sot built again with their centres on their own town (Thari Mirwah, Mae Sot), then the joins for Pakistan and for Thailand with Myanmar, and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "mwh,mso",
+        "--rebuild",
+        "T-4366",
+        "--origins",
+        "trainworld/notes/T-4366/origins.json",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry",
+        "plan"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 120,
+      "note": "both centres lay in a neighbour's outline (mwh in meu's, mso in hpa's across the Moei), so the gate's jump to the centre would fail; about 1 core-min a build; exit 3 names the restore.py undo; Tabatinga (tbt) takes its centre through t3747-br; notes/T-4366.md"
+    },
+    {
+      "id": "t4366-cn",
+      "task": "T-4366",
+      "what": "Jianyang joins Chengdu's metro (Tianfu airport comes into Chengdu's zone): plan edit, retire jny, chg built again, then the China join and a freeze, then jny's successor",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/tools/chain.py",
+        "{py}",
+        "-I",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-4366/t4366-cn-jianyang.json",
+        "--go",
+        "--then",
+        "{py}",
+        "-I",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-4366/t4366-cn-jianyang.json",
+        "retire",
+        "--go",
+        "--then",
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "chg",
+        "--rebuild",
+        "T-4366",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393",
+        "--then",
+        "{py}",
+        "-I",
+        "trainworld/pipeline/zone_successors.py",
+        "--set",
+        "jny=chg"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry",
+        "plan"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 120,
+      "note": "chg 16.4M -> 17.6M game people, hull 0.69 -> 0.69, ring none (dry in notes/T-4366/dry); before and after sheet artifacts/trainworld/review/t4366-jianyang.png; chg and its join are the only build; zone-names drops jny; an interrupted chain leaves jny retired and chg planned, so run the last two steps by hand; notes/T-4366.md"
     }
   ]
 }
