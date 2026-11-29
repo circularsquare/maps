@@ -68,10 +68,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: The read-ahead (T-1980) is untested on a real multi-region run; the chunked gate (T-1978) is confirmed on Mexico. T-592 (read the next extract while this one gates and joins) was the same read-ahead, built as T-1980.
   - Goal: Region k+1's download starts while region k builds, and no two `read` steps overlap.
   - Other: See notes/T-2070.md.
-- T-1981 [P2] {L:world-tooling} Joint solve one-thread tail and 12-thread timing
-  - Context: Measured: Furness is 73-78% of a solve and parallel; the one-thread tail (flows, add-back, merge, writes) is 20-25% at any core count. 6 threads timed; 12 not: a 12-core claim waited 39 minutes with no gap.
-  - Goal: Tail runs on threads (about 20% off each solve); one 12-thread run at night; then joins at 12-15 cores or warm starts.
-  - Other: See notes/T-1981.md.
 - T-1992 [P3] {L:world-tooling} Cold zone_outlines run is slow
   - Context: owner_cells ridge loop, the window point filters and a per-worker boundary-point cache are done, byte-identical on Kanto and UK box trials. Open: a cold full-world run for time and hash once the packs lock is free; reach buffers (21%) unchanged.
   - Goal: A cold run is near 3 min.
@@ -149,7 +145,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: From T-4431: a station rebuilds its lines' whole runs and profiles (the weekend copy takes the weekdays' since stage 2). Past the two hops around it each bare hop is the same, moved a few mm; on your Asia trunk the passing plans' waits move along the whole shared stretch, so those holds are planned again anyway.
   - Goal: The hops and holds a new stop leaves taken from before, figures within rounding, if a first measure on the trunk shows them worth it.
   - Other: notes/T-4431.md
-- T-4291 [P2] {L:edit-speed} The worker's state after an edit, what's left
+- T-4291 [P2] {L:edit-speed} The worker's state after an edit, what's left (taking, 2026-11-29, agent t4291)
   - Context: Most landed 11-25 to 11-27. Your Asia save in Node now: model calls 3.3-4.1 ms a state, rows 11-53, post about 15. Still whole per edit: line stamps and money keys, edges compared, phase tables, line ends, samples and bends, marks and full track lists, bus rows read 25 times, the drawn network's arrays in the post.
   - Goal: Model calls under 3 ms, rows under 15 and post under 3 a state, in Node on your Asia save.
   - Other: Folds in T-4309, T-4360, T-4458. Stages B1, B2, B6 in notes/T-4267.md section 4; notes/T-4291.md, notes/T-4299.md, notes/T-4149.md "Stage 3"
@@ -232,10 +228,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4653 [P3] {L:code-health} {after:T-4648} Metrics script for the code health review
   - Context: Code health review 11-28: each reviewer spent about a third of its run building size and churn tables.
   - Goal: One script prints, per area, file sizes, longest functions, churn without data files, fix commits and perfOff uses.
-- T-4424 [P2] {L:checks} Second Claude account
-  - Context: You, 11-27: "i think i'll get a second claude subscription." Set up 11-27: the claude2 command, the .claude-2 folder, shared maps memory, tools look in both folders, next_orchestrator.py --account 2. Logged in 11-27; sessions on the two accounts do not see each other (no messages between them). Left: memory check from a claude2 session.
-  - Goal: A claude2 session in maps uses the shared memory and your global CLAUDE.md.
-  - Other: notes/T-4424.md
 - T-4151 [P3] {L:checks} The edit bench calculates trips in its loaded pass
   - Context: Calc pass now opens with the demand cache missed (?perfOff flag) and closes the load card; the load calculates ~2 min on NYC in a scratch game. Bench runs were spent on setup faults; no full pass run yet.
   - Goal: One --calculating only NYC pass shows finalAtS and the edits made while trips calculate.
@@ -434,7 +426,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: You, 11-24: "trams and their two white wires look a little ugly in demand thickness mode, when they turn around corners. not sure if we could improve this easily."
   - Goal: Tram wires follow corners cleanly at every width.
   - Other: artifacts/trainworld/board/20261124-184709-a7d6.png
-- T-4228 [P3] {L:map-look} Profit view leaves some track uncoloured
+- T-4228 [P3] {L:map-look} Profit view leaves some track uncoloured (taking, 2026-11-29, agent profit4228)
   - Context: Player report 11-21 (board g150): in the profit view some areas show no profit with trains running. Reach: few, one report.
   - Goal: Every segment trains run on gets a profit colour.
 - T-3744 [P3] {L:fares} Fare per stop made
@@ -484,9 +476,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Proposal ready (notes): a shape-only join needs the joined zone's people detour within 0.25 of its flatter part's own. Dry runs: Taiwan keeps today's Yilan and east coast, Peru refuses five coast-sierra or range joins, Hungary leaves Nograd alone at 0.19M. No measure separates Yilan from Nograd.
   - Goal: Anita decides build or not, and 0.25 or 0.30; then built in world_plan.py and the changed rows replanned.
   - Other: notes/T-2300.md, notes/T-4687.md
-- T-4686 [P3] {L:region-redraws} Replan NZ, AU and PH on ground distances (taking, 2026-11-29, agent replan4686)
-  - Context: From T-2094: with gaps measured on the ground, Dunedin loses Stewart Island, Adelaide's south regroups (Kangaroo Island becomes dead space) and Tacloban splits into Tacloban and Ormoc. Dry runs only so far.
-  - Goal: Those three countries replanned and their changed rows rebuilt, through the rebuild queue.
+- T-4686 [P3] {L:region-redraws} Replan NZ, AU and PH on ground distances
+  - Context: Jobs for all three are written (notes/T-4686.md); NZ is ready. AU's and PH's replans regroup 16 and 17 shipped zones, far beyond T-2094's three changes (Bendigo into Geelong, Noosa into Toowoomba, Tacloban across three islands), so they are held for a look.
+  - Goal: NZ rebuilt through the queue; AU and PH run or redrawn once the orchestrator and Anita accept their regrouping.
   - Other: notes/T-2094.md
 - T-4685 [P4] {L:region-redraws} Mirwah and Mehrabpur names in capitals
   - Context: From T-2251: zone names "MIRWAH" and "MEHRABPUR" show in raw capitals; six border towns' centres also sit just outside their outlines (points in notes/T-2251.md).
@@ -1039,9 +1031,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Your TODO.md, 11-20, from player suggestions: "station logo?? paint it?" Design for you first.
 
 ## Track and trains
-- T-4378 [P3] {L:buses} Bus stop labels flicker and the last stop is misnamed
-  - Context: A player on 0.4.7 (tw-feedback 1795764714-6043c5df, 11-27), Paris, 174 lines: with many bus stops named, the map's labels pop in and out and overlap other labels, and a route's last stop shows the wrong name. T-4080's naming landed 11-25. Reach: players who name many stops.
-  - Goal: Named stop labels stay put while names are edited and the last stop shows its own name, shown on a small case.
 - T-4369 [P3] {L:passing-tracks} Up trains skip a passing loop down trains use
   - Context: A player on 0.4.7 (tw-feedback 1795654684, 11-25): on a line with passing loops, down trains wait in the loop as they should, but up trains don't and get stuck behind. One report.
   - Goal: Both directions wait in a loop the timetable plans for, shown on a small case built like the player's.
@@ -1094,7 +1083,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Level 1 (data open to any site) is done. Levels 2-4 are data-file mods, a JavaScript mod API, then city packs.
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
   - Other: Reference (you, 2026-11-18): peanutmow (Alice) runs an unofficial wiki, trainsworld.org, and hosts her mod there; look at how that mod is set up when designing this. The mark's entry point exists: `trainsworld.markModded("<name>")` (notes/T-3707.md); a page on another site such as trainsworld.org already marks its games.
-- T-3376 [P2] {L:jobs-places} {after:next world rebuild} Industrial areas' jobs
+- T-3376 [P2] {L:jobs-places} Industrial areas' jobs (taking, 2026-11-29, agent jobs3376)
   - Context: You, 11-21: "yes, if we dont think there are any huge overshoots" (none found). Jurong Island has about 102,000 jobs in the game against about 26,000 published. A quarter of the rate fits cities with real job counts: Jurong to about 41,000, ports and refinery belts down 30-50%.
   - Goal: The rule in tier 0's jobs, riding along with the world rebuild (T-3245) in its full re-read form, at no machine cost of its own.
   - Other: From gaprun3's check. notes/T-3376.md
@@ -1187,10 +1176,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
   - Context: Eurostat avia_paoa gives passengers by airport per year, a published source beside Wikidata.
   - Other: notes/T-2896.md
-- T-3245 [P2] {L:world-rebuild} Gather what rides along with the next world rebuild
-  - Context: Your 2026-11-16: "we should do it based on all your recommendations yes", with Central America from Guatemala to Panama and Venezuela first (T-3399).
-  - Goal: One ordered list of queued fixes, data gaps and omissions, each with what it needs.
-  - Other: Survey of 2026-11-11: notes/T-3245.md
 - T-4405 [P3] {L:world-rebuild} Japan's small inhabited islands and the Kurils
   - Context: You, 11-27: "for next time we do country adds, we should probably add the izu islands / any other minor japanese islands that have nonzero population", and the Kurils, "mostly cuz japanese people like building to them lol". The Kurils are Russian-run, few people; Russia is held but for three metros.
   - Goal: At the next country adds, every Japanese island with people in the 2020 census mesh (Izu, Ogasawara) and the inhabited Kurils are in packs.

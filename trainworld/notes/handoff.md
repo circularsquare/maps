@@ -1,12 +1,13 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session 5a732bdc-d736-425a-b098-977ac22e5670, name maps-b3, account 2 (claude2), since 2026-11-29 03:33 UTC
-Updated: 2026-11-29 09:20 UTC.
+Orchestrator: session 11847830-8631-469a-89b0-ed8463472a67, name maps-af, account 2 (claude2), since 2026-11-29 09:17 UTC
+Updated: 2026-11-29 09:17 UTC.
 diary notes/handoff-log.md. Her time UTC-5. Core cap 14 (her word 11-28 19:45 her time); ask before raising.
 
 Her messenger: maps-a2 (remote control, no Code Mode). Answer its "From Anita:" messages by SendMessage to it.
 
 ## Next
+- maps-af queue (after maps-b3 hands back): land replan4686 (T-4686 kit + world_plan.py path fix; drop the six game json files in its tree, not its own) before any replan job runs, incl. t1375-ca-replan; then tell snap4679 to run snaptrack once. Land t1981tail (notes/T-1981.md only, --no-task; T-1981 closed by maps-af).
 0. maps-b3 cycled at ~500k, 11-29 ~09:20 UTC. Country batch 3 (TJ, KG, TM, MN) shipped and joined overnight; its game json committed. Landed tonight on master: T-3708, T-4362, T-4361, T-4192, T-4456 st, T-4505, T-4211 part, T-4680, T-4681, T-4684, T-2300, T-2094, T-1994, T-1375 part, T-3375 part, T-4688, T-4689, T-1995, T-2108 part, T-2107 part, T-2297 part, T-3747 part, T-2667, T-3033 outline rule, T-2578 0.08, T-4690, T-3550 st2, T-3702, T-4562 kit (PR 45), T-1992 part, T-2095, T-3682 part, T-2112 part, T-2296 part, T-4649. My last landing loop (t3661, seamrec4692, stilt2099, denue2558, t1080, terrain4687b, t4151) may have stopped partway: check the trees still in handoff.py status and land each with finish --no-task (a stale-WASM typecheck: agent_cargo.py wasm in the tree first; t3661's tree registry.json is reset to master on purpose, then run checks/town_centres.py --apply on main and re-run market_zones, realms, start_difficulty --fresh). Tree eta4211b (T-4211, later-round pricing) is ready to land too.
 1. After those land, queue: t2112-uz-seams (notes/T-2112.md), T-1193's three jobs (notes/T-1193/rebuildq-jobs.json), t2558-mx-everyday after t2578-mx, t2099-islands held (ask open), its t2106-ph-plan hold then only waits for her yes. Held jobs waiting her yes are named by their hold text (rebuildq.py status).
 2. Track rework, release 1: every build stage is on tw/track (last: T-3965 starts, T-4691). crash4519 (T-4519 crash round) runs; then T-4026 server save check (deploy on her yes), T-3958 ship starts, T-4521 merge with her play on 8800. Rebuild the track build after landings (snaptrack.py --log).
