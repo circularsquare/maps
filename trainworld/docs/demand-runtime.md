@@ -100,6 +100,10 @@ solved with no station in it.
   neither reaches nor views (the last game's place, a save opened from a file) closes before the
   load's solve (`closeStrays`, T-2579), so the load's figures are the same however the page started;
   a cached result read ahead of the network leaves such a zone out of the zones it must cover (T-2588).
+  The same holds for a game loaded into a running one (T-4505): the first time the load's reach is known, every zone
+  open in every worker that it neither reaches nor views, every market pack it does not want and every bare copy
+  beside none of those closes (`closeOldGame`), since `sweep` does not run in the hold and a solve covers every
+  zone open in every worker.
 - **The first station** (T-351): with no station in the game, picking the track, station or
   blueprint tool opens the bare viewed zone in every solving worker as well (`prefetchViewed`),
   with no solve started for it, so a first line's solve need not wait. Timings: notes/T-351.md.

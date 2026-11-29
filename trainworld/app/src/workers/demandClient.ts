@@ -2115,13 +2115,38 @@ class DemandClient {
    */
   private unknownReach = new Set<CityId>();
   private closeStrays() {
-    if (!this.hold || !this.unknownReach.size) return;
+    if (!this.hold) return;
     const reached = this.knownReach();
     if (!reached) return;
+    this.closeOldGame(reached);
+    if (!this.unknownReach.size) return;
     for (const id of this.unknownReach) if (reached.has(id) || !this.fetching.has(id)) this.unknownReach.delete(id);
     const viewed = this.viewedSet();
     const stray = [...this.unknownReach].filter((id) => !viewed.has(id) && this.opened.has(id) && !this.levels.releveling.has(id));
     if (stray.length) this.closeFull(stray, []);
+  }
+
+  /**
+   * T-4505: the zones the game before a load left open (reached by its stations, or viewed) that the save's network
+   * neither reaches nor views: a solve covers every zone open in every worker, and `sweep` does not run in the hold,
+   * so each would carry its periods to the load's final. They carry no rider on the save's lines.
+   */
+  private oldGameZones(reached: Set<CityId>): CityId[] {
+    const viewed = this.viewedSet();
+    return [...this.opened].filter((id): id is CityId => !isMarket(id) && !reached.has(id as CityId) && !viewed.has(id as CityId) && !this.levels.releveling.has(id as CityId));
+  }
+
+  private oldGameSwept = false;
+  /** Once per load, the first time its network's reach is known: its old game's zones, markets and bare copies close. */
+  private closeOldGame(reached: Set<CityId>) {
+    if (this.oldGameSwept) return;
+    this.oldGameSwept = true;    const zones = this.oldGameZones(reached);
+    const want = this.marketZones(this.latest());
+    const markets = [...this.opened].filter(isMarket).map(marketZone).filter((id) => !want.has(id));
+    if (zones.length || markets.length) this.closeFull(zones, markets);
+    const viewed = this.viewedSet(), near = nearbyZones.peek();
+    const bare = [...this.bareOpen.keys()].filter((id) => !reached.has(id) && !viewed.has(id) && !near.includes(id));
+    if (bare.length) this.closeBare(bare);
   }
 
   /**
@@ -2313,7 +2338,10 @@ class DemandClient {
       // reaches nor views is not counted: closeStrays closes it before the load's solve
       if (ahead && need) {
         const reached = this.reachedSet(svc), viewed = this.viewedSet();
-        if (reached) for (const id of this.unknownReach) if (!reached.has(id) && !viewed.has(id)) need.delete(id);
+        if (reached) {
+          for (const id of this.unknownReach) if (!reached.has(id) && !viewed.has(id)) need.delete(id);
+          for (const id of this.oldGameZones(reached)) need.delete(id);
+        }
       }
       const cities = Object.keys(stored.packs ?? {}).filter((k) => !isMarket(k));
       if (!need || need.size !== cities.length || cities.some((id) => !need.has(id))) return void (log.miss = "zones");
@@ -3588,7 +3616,7 @@ class DemandClient {
     if (this.pauseHolds(snap, key)) return;
     // the first network after a whole-game load is the one the clock waits for (T-149)
     const gameLoad = takeGameLoadHold();
-    if (gameLoad) this.hold = {};
+    if (gameLoad) { this.hold = {}; this.oldGameSwept = false; }
     if (gameLoad) memoryResolve.value = false; // (T-3868: a whole game's load is no solve again)
     if (gameLoad && this.ahead) this.ahead.arrived = true;
     if (gameLoad) this.cacheSolve = null;
