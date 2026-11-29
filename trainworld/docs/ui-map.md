@@ -167,7 +167,7 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   splitting it (T-4037) is drawn only to that station's middle, as at a station between two pieces, and its trains'
   lanes and the Speed view's fastest train read that stretch of the piece alone (`ClockLine.windows`,
   `TrackApi::line_path_windows`). Lines sharing the piece still leave its room in their ribbon past the station (bands
-  are laid out over whole pieces). A line that passes through a station placed on a piece (T-4644) has that piece's stroke cut at the station into one stroke per stretch (`ClockLine.stopS`, the stop's metres along the run), so the Traffic view's widths by stretch change there; trains' loads on such a piece still read the entry's first stretch.
+  are laid out over whole pieces). A line that passes through a station placed on a piece (T-4644) has that piece's stroke cut at the station into one stroke per stretch (`ClockLine.stopS`, the stop's metres along the run), so the Traffic view's widths by stretch change there; a train sample on such a piece takes the stroke, and so the stretch, of the part it is on (the return run's too, cut by `stopS[1]`). A line cut to a region (`diagram/cut.ts`) places a stop beside the track by its metres, and its run takes the whole piece the stop is on.
 - **Turn-back crossovers** [T-658d, `turnbackStrokes` in `map/network.ts`]: close in only, where
   a line ends at a double-track station, the crossover the game assumes there (6.2) is drawn in
   bare-track grey over the line's two tracks, 50 m long: a scissors (both diagonals) just outside
