@@ -79,6 +79,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-16 (Anita, T-534): A neighbourhood can name a station if within 3.5 km of its nearest fellow (Anita, was 3 km), so Harlem, Williamsburg and Midtown qualify; Manhattan (12 km) does not.
 
 ## Lines and scheduling
+- 2026-11-29 (Anita, T-4749): The line tool's platform buttons ("Pick platforms", off by default, remembered) turn one platform on or off; a through station's chosen side is still weighed again by T-3711's fewer-turn-backs rule rather than pinned, so no save change. notes/T-4749.md
 - 2026-11-28 (T-4557): A moved train is stored in the row of the kind of day it runs on, so a weekend move shows on the weekend table only; a weekend train moves alone, since timed partners are worked out for weekdays only. notes/T-4612.md
 - 2026-11-28 (T-4556): A picked train's arrows sit in a 30 px band that opens over the timetable's hour marks while a train is picked (the table steps down). A step past a limit goes to the limit; the knock and its reason come on the next click. notes/T-4556.md
 - 2026-11-27 (Anita, T-4336): Cable car cabins hold 10 riders, as Mi Teleferico's, every 12 s at the most: 3,000 an hour each way. Counted at crush, so the rated load is 6.7 (every vehicle's crush is 1.5 times its rated load). notes/T-4334.md
