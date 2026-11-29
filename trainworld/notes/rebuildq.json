@@ -1025,6 +1025,63 @@
       "note": "takers, after their givers are shipped; exit 3 names the restore.py undo"
     },
     {
+      "id": "t3434-id-plan",
+      "task": "T-3434",
+      "what": "Kota Sabang (Weh Island, 31,710 people, in no row) added to Banda Aceh's row acb, which is set planned; also Sabang as an alias in zone-names.json",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-3434/plan_edit.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "when": "any",
+      "after": [
+        "t3033-id-w2"
+      ],
+      "est_min": 2,
+      "note": "water_ok: the island joins on purpose, past the 10 km water gap of T-897; acb 669,644 -> 701,354 people, bbox grows north to 6.077, same Sumatra extract; the rebuild job after it takes the row"
+    },
+    {
+      "id": "t3434-id",
+      "task": "T-3434",
+      "what": "acb (Banda Aceh) built again with Kota Sabang, then the join for IDN and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "acb",
+        "--rebuild",
+        "T-3434",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t3434-id-plan"
+      ],
+      "est_min": 40,
+      "note": "one row; the build is small, the IDN join is the cost; exit 3 names the restore.py undo; check acb's zone on 8800 shows Weh Island with homes and jobs"
+    },
+    {
       "id": "t3033-ca-plan",
       "task": "T-3033",
       "what": "the CAN plan edit for the split rows: Algoma gives seven towns (10k) to Dryden, Calgary gives Okotoks (32k) to Lethbridge, Kelowna takes the free Columbia-Shuswap B",

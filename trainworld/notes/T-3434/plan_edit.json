@@ -1,0 +1,24 @@
+{
+ "task": "T-3434",
+ "iso": "IDN",
+ "moves": [
+  [
+   "22746128B78398648082643",
+   "Kota Sabang",
+   null,
+   "acb"
+  ]
+ ],
+ "water_ok": [
+  "acb"
+ ],
+ "why": "Kota Sabang (Weh Island, 32,297 people) is in no row: Indonesia's zones join across water only within 10 km (T-897), so it was dead space beside Banda Aceh, a ferry from it; it joins Aceh Besar (Banda Aceh) on purpose (player report 2026-11-16)",
+ "names": {
+  "aliases": {
+   "acb": [
+    "Sabang",
+    "Kota Sabang"
+   ]
+  }
+ }
+}
