@@ -254,6 +254,39 @@ fn headway_lines_waits_at_the_real_phase() {
     }
 }
 
+/// T-4369 (T-3931 landing): the two directions of a headway pair can't both run at the overtake
+/// plan's best phase, and the one that can't used to be put back on the slot's averaged waits
+/// (`floor`), timed for the other phase: its locals left just ahead of the express that caught them.
+/// Headway lines now keep their own waits and stand whole headways more at the end instead
+/// (`own_ends`), so at every phase of the express both directions wait at the passing stations
+/// and every local in steady service takes its next departure.
+#[test]
+fn headway_pairs_wait_both_ways_at_every_phase() {
+    for (hl, hx) in [(600u32, 600u32), (1800, 600), (600, 1800)] {
+        let (mut w, n, local, express) = shinkansen();
+        for (id, h) in [(local, hl), (express, hx)] {
+            let k = w.net.line_trains[id as usize].unwrap_or([6, 6, 0]);
+            w.apply(Op::AutoTrains { id, auto: Some([h, h, 0]), trains: Some(k) }).unwrap();
+        }
+        set_passing(&mut w, &n[1..6], true);
+        let t0 = 86400.0 + 8.0 * 3600.0;
+        let mut fleets = std::collections::BTreeSet::new();
+        for k in 0..24 {
+            w.net.line_phase[express as usize][0] = (hx as f64 * k as f64 / 24.0) as f32;
+            w.svc.forget_timing();
+            w.retime();
+            let (bad, good) = bad_passes(&w, local, express, &n, &n[1..6], t0, t0 + 4.0 * 3600.0, false);
+            let trips = w.svc.line_trips(&w.net, local as usize, t0, t0 + 4.0 * 3600.0);
+            let lost = trips.iter().filter(|t| t.next.is_none() && t.dep < t0 + 3.0 * 3600.0).count();
+            fleets.insert((w.net.line_trains[local as usize].unwrap()[0], w.svc.lines[local as usize].end_wait[0].map(|x| x as u32)));
+            assert!(good >= 4, "{}/{} phase {k}/24: the expresses pass the locals ({good})", hl / 60, hx / 60);
+            assert!(bad.is_empty(), "{}/{} phase {k}/24: {} bad passes, first {:?}", hl / 60, hx / 60, bad.len(), &bad[..bad.len().min(4)]);
+            assert_eq!(lost, 0, "{}/{} phase {k}/24: every local takes its next departure", hl / 60, hx / 60);
+        }
+        eprintln!("{}/{}: local trains and stands a headway more, over the phases: {fleets:?}", hl / 60, hx / 60);
+    }
+}
+
 /// T-3542 meets stage 2: at four rows the rush is one slot with two stretches a day (6-10 and 16-20),
 /// so a run's pattern names each departure by its stretch as well as its place in it: the
 /// afternoon's locals wait for their own expresses, not the morning's.
@@ -347,8 +380,11 @@ fn variants_come_back_after_a_reload_in_place() {
 
 /// T-3346 stage 2's 30/10 (t2233-passing-map): a local whose own timetable runs longer one way than
 /// its round trip leaves room for would miss its next departure at that end and stand a whole
-/// headway there, holding the expresses behind it. That run keeps the slot's timetable (`floor`),
-/// and every local in steady service takes its next departure.
+/// headway there, holding the expresses behind it. That run keeps the slot's timetable (`floor`).
+/// T-3931: at 10/30 one local in three waits about 6 min for its express, more than any split of
+/// the spare time covers, so 8 locals in 3 h left service; the line now stands a headway more at
+/// that end (`own_ends`), with a train more, and every local in steady service takes its next
+/// departure.
 #[test]
 fn headway_locals_make_their_next_departure() {
     for (hl, hx) in [(600u32, 600u32), (1800, 600), (600, 1800)] {
@@ -366,10 +402,20 @@ fn headway_locals_make_their_next_departure() {
         // what 30/10 did before the floor: a train missing its next departure and standing at the
         // end for the one after (half a headway more than the slot's timetable stands there)
         let ls = &w.svc.lines[local as usize];
-        let most = ls.close_stand(&w.net, local) + w.svc.spare(&w.net, local as usize, 0) + 0.5 * hl as f64;
-        let long = trips.iter().filter(|t| t.next.is_some() && t.end - (t.draw + ls.prof_of(t.run as usize, t.level as usize, t.var).duration) > most).count();
-        eprintln!("{}/{}: stands at the ends {ends:.0?}, trips timed per run {timed:?} of {}, {lost} leave service, {long} stand longer than {most:.0} s", hl / 60, hx / 60, trips.len());
-        assert_eq!(long, 0, "{}/{}: no local stands a headway at an end", hl / 60, hx / 60);
+        let most = |r: u8| ls.close_stand(&w.net, local) + w.svc.spare(&w.net, local as usize, 0) + ls.end_wait[0][r as usize] + 0.5 * hl as f64;
+        let long = trips.iter().filter(|t| t.next.is_some() && t.end - (t.draw + ls.prof_of(t.run as usize, t.level as usize, t.var).duration) > most(t.run)).count();
+        let fleet = w.net.line_trains[local as usize].unwrap()[0];
+        eprintln!("{}/{}: stands at the ends {ends:.0?}, a headway more {:?}, {fleet} trains, round trip {:.0} s, trips timed per run {timed:?} of {}, {lost} leave service, {long} stand longer than {:.0?} s", hl / 60, hx / 60, ls.end_wait[0], ls.round_trip[0], trips.len(), [most(0), most(1)]);
+        assert_eq!(long, 0, "{}/{}: no local stands a headway at an end past its round trip's", hl / 60, hx / 60);
+        assert_eq!(lost, 0, "{}/{}: every local takes its next departure", hl / 60, hx / 60);
+        // the extra stand is whole headways, so the departures are those its waits were worked on
+        let h = 3600.0 / w.net.line_tph[local as usize][0] as f64;
+        assert!(ls.end_wait[0].iter().all(|&x| (x / h - (x / h).round()).abs() < 1e-9));
+        // derived, never saved: a load sizes the round trip and the fleet the same
+        let back = TrackWorld::new(super::super::save::decode(&super::super::save::encode(&w.net)).unwrap());
+        assert_eq!(back.net.line_trains[local as usize], w.net.line_trains[local as usize]);
+        assert_eq!(back.svc.lines[local as usize].round_trip, ls.round_trip);
+        assert_eq!(back.svc.line_trips(&back.net, local as usize, t0, t0 + 4.0 * 3600.0), trips);
         assert!(ends.iter().flatten().all(|&s| s >= TURN_MIN_S - 1.0));
         assert!(timed.iter().sum::<usize>() > 0, "{}/{}: some run timed train by train", hl / 60, hx / 60);
     }
