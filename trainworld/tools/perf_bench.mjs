@@ -233,8 +233,10 @@ function build(src, label) {
 // ---------------------------------------------------------------------------------------------- server
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.geojson': 'application/geo+json', '.wasm': 'application/wasm', '.png': 'image/png', '.svg': 'image/svg+xml', '.pbf': 'application/x-protobuf', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.webmanifest': 'application/manifest+json' };
-/** checks/static-serve.mjs (Range, no-store) with the bytes it sent counted, packs apart. PERF_REQLOG=<file>: each
- * request's status and path appended to it (tools/aws/bench.py lists the missing packs of a machine's partial data). */
+/** checks/static-serve.mjs (Range, no-store) with the bytes it sent counted, packs apart. /assets/ carries the shipped
+ * page's Cache-Control (T-4768: the site sends max-age 14400 there, so the preload's copy of a worker script or WASM is
+ * the one the workers start from; under no-store each file came down again for every worker that asked).
+ * PERF_REQLOG=<file>: each request's status and path appended to it (tools/aws/bench.py lists the missing packs of a machine's partial data). */
 function serve(dist) {
   const st = { bytes: 0, packs: 0, requests: 0 };
   const reqlog = process.env.PERF_REQLOG;
@@ -246,7 +248,7 @@ function serve(dist) {
     if (!f.startsWith(dist) || !existsSync(f) || statSync(f).isDirectory()) { res.statusCode = 404; return res.end(); }
     const size = statSync(f).size;
     res.setHeader('Accept-Ranges', 'bytes');
-    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Cache-Control', p.startsWith('/assets/') ? 'public, max-age=14400' : 'no-store');
     res.setHeader('Content-Type', TYPES[extname(f)] ?? 'application/octet-stream');
     const m = /bytes=(\d+)-(\d*)/.exec(req.headers.range ?? '');
     let a = 0, b = size - 1;
