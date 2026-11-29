@@ -312,7 +312,7 @@ export function trackFrameKind(track: Uint8Array): "merc" | "lcc" | "equirect" {
     let i = 20;
     while (i < track.length && track[i] & 0x80) i++; // the body level, a varint
     const k = track[i + 1];
-    return k === 2 ? "merc" : k === 1 ? "lcc" : "equirect";
+    return k === 2 ? "merc" : k === 1 ? "lcc" : "equirect"; // i18n-ignore: projection ids
   }
   return m === "TWT6" ? "merc" : m === "TWT5" ? "lcc" : "equirect";
 }

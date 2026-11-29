@@ -79,7 +79,7 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
     if (g.station >= 0) return void change({ op: "stationTracks", node: g.station, one: false });
     // the pair beside: a station there with this one platform, named as this one
     const one = { x: sl.row.x, y: sl.row.y };
-    void change({ op: "addStation", at: g.kind === 1 ? { kind: "node", node: g.id, one } : { kind: "edge", edge: g.id, x: sl.row.x, y: sl.row.y, one }, platform: s.length, name: "" });
+    void change({ op: "addStation", at: g.kind === 1 ? { kind: "node", node: g.id, one } : { kind: "edge", edge: g.id, x: sl.row.x, y: sl.row.y, one }, platform: s.length, name: "" }); // i18n-ignore: change op kinds
   };
   const remove = (sl: Slot) => {
     const g = sl.group;
@@ -135,13 +135,14 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
       const shown = new Map<string, LineInput>();
       for (const num of r.lines) { const l = shownLine(num); if (l) shown.set(l.id, l); }
       const lines = [...shown.values()];
+      const wayColour = r.way === 3 ? "var(--none-grey)" : r.way === 1 ? "var(--dl-high)" : "var(--dl-low)"; // i18n-ignore: CSS colours
       out.push(
         <div key={`${g.station}:${i}`} class="pp-track" data-tip={trackTip(r)}>
           <svg width="100%" height="12" aria-hidden="true">
-            <line x1="1" x2="100%" y1="6" y2="6" stroke={r.way === 3 ? "var(--none-grey)" : r.way === 1 ? "var(--dl-high)" : "var(--dl-low)"} stroke-width="2.5" />
+            <line x1="1" x2="100%" y1="6" y2="6" stroke={wayColour} stroke-width="2.5" />
             {(r.way === 3 ? [[0.3, -1], [0.7, 1]] : [[0.3, r.way === 1 ? 1 : -1], [0.7, r.way === 1 ? 1 : -1]]).map(([at, d]) => (
               <svg x={`${at * 100}%`} y="6" overflow="visible">
-                <path d={d > 0 ? "M-2.5 -3.5 L1.5 0 L-2.5 3.5" : "M2.5 -3.5 L-1.5 0 L2.5 3.5"} fill="none" stroke={r.way === 3 ? "var(--none-grey)" : r.way === 1 ? "var(--dl-high)" : "var(--dl-low)"} stroke-width="1.5" />
+                <path d={d > 0 ? "M-2.5 -3.5 L1.5 0 L-2.5 3.5" : "M2.5 -3.5 L-1.5 0 L2.5 3.5"} fill="none" stroke={wayColour} stroke-width="1.5" />
               </svg>
             ))}
           </svg>

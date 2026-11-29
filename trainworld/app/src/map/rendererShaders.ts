@@ -209,7 +209,7 @@ void main() {
   if (u_level_hide != 0 && u_kind != 2) {
     float hq = floor(a_level / 256.0);
     shown0 = levelShown(${LEVEL_OF_GLSL("hq")});
-    shown1 = levelShown(${LEVEL_OF_GLSL("(a_level - hq * 256.0)")});
+    shown1 = levelShown(${LEVEL_OF_GLSL("(a_level - hq * 256.0)")}); // i18n-ignore: GLSL
     if (shown0 <= 0.0 && shown1 <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   }
   bool sel = (u_kind == 1 && selectedLine(int(a_colour))) || (u_kind == 0 && int(a_edge) == u_sel_edge);
@@ -374,7 +374,7 @@ void main() {
   v_alpha = (!placement && !bp && (flags & 2) != 0 ? 0.55 : 1.0) * faint * (u_kind == 1 && !sel ? u_dim : 1.0) * (along < 0.5 ? shown0 : shown1);
   // the height at this end (map/levelCode.ts), its colour blended between the whole levels either side
   float lq0 = floor(a_level / 256.0);
-  float lh = clamp(${LEVEL_MAX.toFixed(1)} - ${LEVEL_OF_GLSL("(along < 0.5 ? lq0 : a_level - lq0 * 256.0)")}, 0.0, ${(2 * LEVEL_MAX).toFixed(1)});
+  float lh = clamp(${LEVEL_MAX.toFixed(1)} - ${LEVEL_OF_GLSL("(along < 0.5 ? lq0 : a_level - lq0 * 256.0)")}, 0.0, ${(2 * LEVEL_MAX).toFixed(1)}); // i18n-ignore: GLSL
   int lo = int(floor(lh));
   vec3 lc = mix(u_level_colours[lo], u_level_colours[min(lo + 1, ${2 * LEVEL_MAX})], lh - float(lo));
   bool bpMid = false;
