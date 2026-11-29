@@ -16,6 +16,7 @@ import { type NewHeadways } from "./saveFile";
 import { rowGeo, upgradesOf, type StationGeo } from "./stateRows";
 import { NO_KEEP, type KeepInput } from "../game/types";
 import type { ClockBus, ClockNode, EditOp, FerryPortIn, FerryRow, NetworkSnapshot } from "./protocol";
+import { TRAITS } from "./editTraits";
 import { demandFares, tidyLineFares } from "./clockFares";
 import { followUp, putServiceEditMs, REST_MS, whenNoneWaits } from "./clockFollowUp";
 import { platformLineOf, stateRows, termEnds, version } from "./clockMain";
@@ -378,8 +379,12 @@ export const forgetKeeps = () => { keepsRead = null; };
 /** T-3793: an edit that changes only what a station or line is called (asked before it is applied): no train's run
  * changes, and the network drawn has no names in it. T-4147: and a new line with no stops. */
 export function nameOnly(op: EditOp): boolean {
+  const t = TRAITS[op.op].nameOnly;
+  return t === "when" ? nameOnlyWhen(op) : !!t;
+}
+/** `nameOnly`'s ops that are by what the edit holds */
+function nameOnlyWhen(op: EditOp): boolean {
   switch (op.op) {
-    case "renameStation": case "renameComplex": case "renameStations": case "bindStation": case "bindAll": return true;
     // T-4080: a name for a kept stop that exists moves no stop; making or clearing one can (lines near it are planned again)
     case "renameBusStop": return !!op.name && op.stops.some((s) => api!.bus_stop_keep(s) !== NO_KEEP);
     case "stationProps": return op.platform === stateRows.nodeRow(op.node)?.platform;

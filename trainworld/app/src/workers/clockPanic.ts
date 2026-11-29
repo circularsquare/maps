@@ -8,6 +8,7 @@ import { timeZoneTable } from "../game/localTime";
 import { START_CASH } from "./saveFile";
 import { isMemoryFailure, loadFailKey } from "../game/loadText";
 import { saves } from "./slots";
+import { TRAITS } from "./editTraits";
 import { PROFILE_VARS, SLOTS } from "../map/profiles";
 import { putXferSet } from "./clockDemand";
 import { dropFollowUp, followUp, settleOwedNow } from "./clockFollowUp";
@@ -66,9 +67,8 @@ function modelNow(a: TrackApi): Kept {
 
 /** edits that change only the network, with no money or worker state of their own: made again by `apply` alone (a
  * stop edit with `autoFast` swaps a line's type and settles owed services, so it is not one) */
-const REPLAYABLE = new Set<EditOp["op"]>(["route", "edgePis", "moveNode", "moveNodes", "addPoint", "removeEdge", "removePieces", "addStation", "removeStation", "insertStop", "toggleStop", "dropStop"]);
 function replayable(op: EditOp): boolean {
-  return REPLAYABLE.has(op.op) && !("autoFast" in op && op.autoFast);
+  return !!TRAITS[op.op].replayable && !("autoFast" in op && op.autoFast);
 }
 interface Journalled { op: EditOp; at: number }
 let journal: Journalled[] = [];

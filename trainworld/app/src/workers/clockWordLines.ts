@@ -5,14 +5,13 @@ import type { TrackApi } from "../wasm/track/sim";
 import type { Applied } from "./clockEdits";
 import type { EditOp, EditWord } from "./protocol";
 import { lineEdges, type Posted } from "./clockWord";
-
-const ROWS_FIRST = new Set<EditOp["op"]>(["copyLine", "lineLook", "lineFast", "lineOneWay", "linePairs", "lineLimit", "lineFareDist", "lineCars", "groupMembers", "groupName", "groupLook"]);
+import { TRAITS } from "./editTraits";
 
 /** An edit whose panel and list entries are all in the rows (the world and its money): they go before the full state,
  * which the drawn network follows with, and the answer goes with them. A line's name alone is rows-only already
  * (`nameOnly`), a new line with no stops too. */
 export function rowsFirst(op: EditOp): boolean {
-  return ROWS_FIRST.has(op.op);
+  return !!TRAITS[op.op].rowsFirst;
 }
 
 const rgbOf = (c: number): [number, number, number] => [(c >> 16) & 255, (c >> 8) & 255, c & 255];

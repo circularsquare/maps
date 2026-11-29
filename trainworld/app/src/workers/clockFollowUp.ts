@@ -1,6 +1,7 @@
 // An edit's follow-up queue, and the previews the main thread no longer wants (T-2374).
 
 import { toMerc01 } from "../map/geo";
+import { TRAITS } from "./editTraits";
 import type { ClockState, EditOp, ToClock } from "./protocol";
 import { forget, game, localOf, sendRows, sendState, shiftFrom, stateSteps } from "./clockMain";
 import { isPanic, MODEL_RESTORED, modelDown, recover } from "./clockPanic";
@@ -199,14 +200,13 @@ export function goesAhead(m: ToClock, f: FollowUp): boolean {
   if (m.kind === "stationName") return f.ask.net && !!posted.net && !shiftFrom && m.game === game;
   if (m.kind !== "edit" || !f.ask.net || !posted.net || shiftFrom) return false;
   if (m.game !== undefined && m.game !== game) return false;
-  return !OWN_STATE_OPS.has(m.op.op) && !isServiceOp(m.op);
+  return !TRAITS[m.op.op].ownState && !isServiceOp(m.op);
 }
-/** edits that post their own state or money and answer at once, after any follow-up */
-const OWN_STATE_OPS = new Set<EditOp["op"]>(["fares", "fareScale", "fareCityScale", "fareByCity", "fareHsr", "fareFerry", "fareBus", "fareTransfer", "fareLine", "fareZones", "fareRef", "borrow", "repay", "link", "addBuilding", "reshapeBuilding", "renameBuilding", "removeBuilding"]);
-/** T-1071, T-1073: an edit that changes only the service (a train count takes effect a moment ahead) */
+/** T-1071, T-1073: an edit that changes only the service (a train count takes effect a moment ahead); an undo or redo
+ * does when the step it takes back was one */
 export function isServiceOp(op: EditOp): boolean {
-  return op.op === "setTrainCount" || op.op === "setHeadway" || op.op === "weekendShare" || op.op === "weekendCounts" || op.op === "weekendShareAll" || op.op === "setPeriods" || op.op === "setHours" || op.op === "setRowTrains" || op.op === "setRowHeadways" || op.op === "rowWeekend" || op.op === "nudgeRow" || op.op === "moveTrain" || op.op === "resetMoves" || op.op === "autoSpace"
-    || ((op.op === "undo" || op.op === "redo") && api!.step_is_service(op.op === "redo"));
+  const t = TRAITS[op.op].service;
+  return t === "step" ? api!.step_is_service(op.op === "redo") : !!t;
 }
 /** T-3803: an edit came before follow-up `f`'s state went: the rows it built (or new ones) go as a rows state when an
  * edit in it waits for a world holding it, that edit's answer after them, and the rest waits for the new edit's

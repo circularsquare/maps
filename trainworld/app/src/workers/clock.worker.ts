@@ -32,6 +32,7 @@ import { stampAll } from "./cloud";
 import { isMemoryFailure, loadFailKey } from "../game/loadText";
 import { autosave, bindSlots, CLOUD_RETRY_MS, newClipBox, notePasted, stay, cloudFlush, cloudKick, cloudUp, heldFrom, heldNew, hold, intoNewSlot, intoView, leave, letGoSlot, manageSlot, NO_MEMORY_TO_SAVE, noteUnsaved, pendingGame, publishSlots, saveConverted, saves } from "./slots";
 import { rowsFirst } from "./clockWordLines";
+import { TRAITS } from "./editTraits";
 import { bookCharge, buildSnapshot, busQuoteLL, complexOfNodes, editSteps, nameOnly, putPreviewAt, putXferSet, sameFloats, scheduleSnapshot, sendTrips, snapStations, stationsKey, stepBoarding, turnHour, xferSet } from "./clockDemand";
 import { apply, buildingQuoteAnswer, CLIP_GONE, CLIP_NEWER, CLIP_UNREADABLE, designOf, addTrackAnswer, DROP_REFUSED, holdClip, freeEnds, INSERT_REFUSED, issues, MOVE_REFUSED, newLineShape, ORDER_REFUSED, paidFor, partsAtAnswer, pisArr, rebuildQuoteAnswer, routeArgs, savedLineRecords, STATION_KIND } from "./clockEdits";
 import { goneLineFares, loadFares, newLineFare, pinFareRef, startFares, tidyLineFares, tidyStationFares } from "./clockFares";
@@ -940,6 +941,73 @@ async function handle(msg: ToClock) {
   try { return await handleMessage(msg); }
   finally { if (watched) freezeCheckpoint("handle-end", detail); }
 }
+/** T-4652: what a setting edit did (`settingEdit`): whether it went through, what its answer says, and whether the drawing
+ * changed too (its state goes to the page, not only the money) */
+interface Setting { ok: boolean; issues: string[]; charge: number; node?: number; drawn: boolean; tidied?: boolean }
+
+/** The model or worker state change of an edit with `ownState` (editTraits.ts): the part that differs between them */
+function runSetting(op: EditOp): Setting {
+  const a = api!;
+  const applied = () => { const r = apply(op).r; if (TRAITS[op.op].journal === "unjournalled") noteUnjournalled(); return r; };
+  const plain = (ok: boolean): Setting => ({ ok, issues: [], charge: 0, drawn: false });
+  switch (op.op) {
+    case "fares": case "fareScale": case "fareCityScale": case "fareByCity": case "fareHsr": case "fareFerry": case "fareBus": case "fareTransfer": case "fareLine": case "fareZones": {
+      // T-3567: a line's own multiple for a line that is gone is refused
+      const ok = applied() === 0 || op.op !== "fareLine";
+      // T-3740: a removed area's stations come out of it, which the map and panels show
+      const tidied = ok && op.op === "fareZones" && tidyStationFares(a) > 0;
+      return { ...plain(ok), drawn: tidied, tidied };
+    }
+    case "border": {
+      // T-4617: a sandbox's border multiplier, a setting outside the undo history (game/fareUndo.ts keeps its steps);
+      // demand is asked again by the page, which turns the values into the workers' table
+      const { pair, value } = op;
+      const ok = mode === "sandbox" && isBorderPair(pair) && (value === null || (Number.isFinite(value) && value >= 0 && value <= 1));
+      if (ok) {
+        const next = { ...borders };
+        if (value === null) delete next[pair]; else next[pair] = value;
+        putBorders(next);
+      }
+      return plain(ok);
+    }
+    // T-2679: no fare changes, so demand is not asked again
+    case "fareRef": return plain(applied() === 0);
+    case "borrow": case "repay": return plain(loanOp(op) === 0);
+    case "link": {
+      // T-197: a setting outside the undo history, like fares; the complexes change, so the
+      // drawing (links in the state) and demand (the snapshot's complexes) both follow
+      const r = applied();
+      // T-1281: a passage between constructed stations is paid at once
+      return { ok: r === 0, issues: r === 0 ? [] : op.on ? issues() : [], charge: r === 0 && op.on ? a.link_charge() : 0, drawn: true };
+    }
+    case "addBuilding": case "reshapeBuilding": case "renameBuilding": case "removeBuilding": {
+      // T-2218: as a passage: outside the undo history and paid at once; the complexes change with
+      // the outline, so the drawing and demand both follow
+      const r = applied();
+      const charge = r === 0 && (op.op === "addBuilding" || op.op === "reshapeBuilding") ? a.building_charge() : 0;
+      return { ok: r === 0, issues: r === 0 ? [] : issues(), charge, node: r === 0 && op.op === "addBuilding" ? a.last_building() : undefined, drawn: true };
+    }
+    default: throw new Error(`T-4652: no setting for ${op.op}`); // i18n-ignore
+  }
+}
+
+/** An edit with `ownState`: it posts its own money or state and answers at once, after any follow-up */
+function settingEdit(seq: number, op: EditOp) {
+  const t = TRAITS[op.op], s = runSetting(op);
+  if (s.ok) {
+    plainWord(seq, !s.drawn);
+    saves.dirty = saves.edited = true; saves.editAt = Date.now();
+    if (s.charge > 0) bookCharge(seq, s.charge, 0);
+    if (s.tidied) forget();
+    if (s.drawn) sendState();
+    if (!s.drawn || s.tidied) sendMoney();
+    if (t.snapshot) scheduleSnapshot("edit " + op.op);
+    if (t.journal === "kept") keep();
+    if (t.autosaves && s.charge > 0) void autosave();
+  }
+  send({ kind: "edited", seq, ok: s.ok, issues: s.issues, charge: s.charge, node: s.node });
+}
+
 async function handleMessage(msg: ToClock) {
   if (!api) return;
   if (settle()) sendMoney();
@@ -984,92 +1052,7 @@ async function handleMessage(msg: ToClock) {
     sendMoney();
     void autosave(); // the slot's card shows the mark at once
   } else if (msg.kind === "edit") {
-    if (msg.op.op === "fares" || msg.op.op === "fareScale" || msg.op.op === "fareCityScale" || msg.op.op === "fareByCity" || msg.op.op === "fareHsr" || msg.op.op === "fareFerry" || msg.op.op === "fareBus" || msg.op.op === "fareTransfer" || msg.op.op === "fareLine" || msg.op.op === "fareZones") {
-      // T-3567: a line's own multiple for a line that is gone is refused
-      const ok = apply(msg.op).r === 0 || msg.op.op !== "fareLine";
-      noteUnjournalled(); // a model change the crash copy's journal does not hold
-      if (ok) {
-        // T-3740: a removed area's stations come out of it, which the map and panels show
-        const tidied = msg.op.op === "fareZones" && tidyStationFares(api) > 0;
-        plainWord(msg.seq, !tidied);
-        saves.dirty = saves.edited = true; saves.editAt = Date.now();
-        if (tidied) { forget(); sendState(); }
-        sendMoney();
-        scheduleSnapshot("edit " + msg.op.op);
-      }
-      send({ kind: "edited", seq: msg.seq, ok, issues: [], charge: 0 });
-      return;
-    }
-    if (msg.op.op === "border") {
-      // T-4617: a sandbox's border multiplier, a setting outside the undo history (game/fareUndo.ts keeps its steps);
-      // demand is asked again by the page, which turns the values into the workers' table
-      const { pair, value } = msg.op;
-      const ok = mode === "sandbox" && isBorderPair(pair) && (value === null || (Number.isFinite(value) && value >= 0 && value <= 1));
-      if (ok) {
-        const next = { ...borders };
-        if (value === null) delete next[pair]; else next[pair] = value;
-        putBorders(next);
-        plainWord(msg.seq, true);
-        saves.dirty = saves.edited = true; saves.editAt = Date.now();
-        sendMoney();
-      }
-      send({ kind: "edited", seq: msg.seq, ok, issues: [], charge: 0 });
-      return;
-    }
-    if (msg.op.op === "fareRef") {
-      // T-2679: no fare changes, so demand is not asked again
-      const r = apply(msg.op).r;
-      noteUnjournalled();
-      if (r === 0) { plainWord(msg.seq, true); saves.dirty = saves.edited = true; saves.editAt = Date.now(); sendMoney(); }
-      send({ kind: "edited", seq: msg.seq, ok: r === 0, issues: [], charge: 0 });
-      return;
-    }
-    if (msg.op.op === "borrow" || msg.op.op === "repay") {
-      const r = loanOp(msg.op);
-      if (r === 0) {
-        plainWord(msg.seq, true);
-        saves.dirty = saves.edited = true; saves.editAt = Date.now();
-        sendMoney();
-        keep();
-      }
-      send({ kind: "edited", seq: msg.seq, ok: r === 0, issues: [], charge: 0 });
-      return;
-    }
-    if (msg.op.op === "link") {
-      // T-197: a setting outside the undo history, like fares; the complexes change, so the
-      // drawing (links in the state) and demand (the snapshot's complexes) both follow
-      const { r } = apply(msg.op);
-      // T-1281: a passage between constructed stations is paid at once
-      const charge = r === 0 && msg.op.on ? api.link_charge() : 0;
-      if (r === 0) {
-        plainWord(msg.seq, false);
-        saves.dirty = saves.edited = true; saves.editAt = Date.now();
-        if (charge > 0) bookCharge(msg.seq, charge, 0);
-        sendState();
-        scheduleSnapshot("edit link"); // i18n-ignore: diagnostics, not shown to players
-        keep();
-      }
-      send({ kind: "edited", seq: msg.seq, ok: r === 0, issues: r === 0 ? [] : msg.op.on ? issues() : [], charge });
-      return;
-    }
-    if (msg.op.op === "addBuilding" || msg.op.op === "reshapeBuilding" || msg.op.op === "renameBuilding" || msg.op.op === "removeBuilding") {
-      // T-2218: as a passage: outside the undo history and paid at once; the complexes change with
-      // the outline, so the drawing and demand both follow
-      const { r } = apply(msg.op);
-      const charge = r === 0 && (msg.op.op === "addBuilding" || msg.op.op === "reshapeBuilding") ? api.building_charge() : 0;
-      const node = r === 0 && msg.op.op === "addBuilding" ? api.last_building() : undefined;
-      if (r === 0) {
-        plainWord(msg.seq, false);
-        saves.dirty = saves.edited = true; saves.editAt = Date.now();
-        if (charge > 0) bookCharge(msg.seq, charge, 0);
-        sendState();
-        if (msg.op.op !== "renameBuilding") scheduleSnapshot("edit " + msg.op.op);
-        keep();
-        if (charge > 0) void autosave();
-      }
-      send({ kind: "edited", seq: msg.seq, ok: r === 0, issues: r === 0 ? [] : issues(), charge, node });
-      return;
-    }
+    if (TRAITS[msg.op.op].ownState) return settingEdit(msg.seq, msg.op);
     // T-4214 stage D: a track run's segment sent on from the one before starts at that one's end node
     if (msg.op.op === "route") {
       const r = runEnds(msg.op);
@@ -1200,10 +1183,10 @@ async function handleMessage(msg: ToClock) {
     // an early answer's money split waits for the next state the page takes
     let answered = early || renamed || patched, shares = early && charge > 0;
     const rest = () => {
-      // T-3758: a line's fare mode changes no train's run, yet demand reads it; T-3892: nor need a boat size (its riders, fares);
-      // T-3915: nor BRT on a route with no road in town (its fares); T-3944: which a Construct turns on
-      const brtOn = (op.op === "constructLine" || op.op === "constructAll" || op.op === "construct") && charge > 0;
-      if (demand.length || op.op === "undo" || op.op === "redo" || op.op === "separate" || op.op === "joinStation" || op.op === "separateStation" || op.op === "lineFareDist" || op.op === "ferryBoat" || op.op === "busBrt" || brtOn || stationsKey() !== snapStations) scheduleSnapshot("edit " + op.op);
+      // T-3758: a line's fare mode changes no train's run, yet demand reads it (`snapshot`); T-3892: nor need a boat size (its riders, fares);
+      // T-3915: nor BRT on a route with no road in town (its fares); T-3944: which a Construct turns on (`snapshot: "paid"`)
+      const snap = TRAITS[op.op].snapshot;
+      if (demand.length || snap === true || (snap === "paid" && charge > 0) || stationsKey() !== snapStations) scheduleSnapshot("edit " + op.op);
       if (!answered) { answered = true; answer(); }
       keep(charge > 0 ? undefined : { op, n: applyN, at: appliedAt });
       // Paid for something: keep it (T-029, autosave on construct), at the next quiet moment (T-4457)

@@ -1,0 +1,175 @@
+// T-4652: what each edit op is, in one table. `TRAITS` is a Record over the op union, so the typecheck refuses a new op
+// until it has an entry (`{}` for an op with none of these). Plain data with no imports of the workers' state: the page and the
+// clock worker both read it.
+
+import type { EditOp } from "./protocol";
+
+export type OpName = EditOp["op"];
+
+export interface Traits {
+  /** A setting outside the track model's undo steps: its handler posts the money or state itself, answers at once and goes
+   * after any follow-up (`settingEdit` in clock.worker.ts; clockFollowUp `goesAhead`) */
+  ownState?: true;
+  /** Changes only the service, which takes effect a moment ahead (T-1071); "step": an undo or redo does when the step it
+   * takes back was one (`isServiceOp`) */
+  service?: true | "step";
+  /** Changes only what a station or line is called (asked before it is applied): no train's run changes, and the network
+   * drawn has no names. "when": by the op's content (clockDemand `nameOnly`) */
+  nameOnly?: true | "when";
+  /** Its panel and list entries are all in the rows: they go before the full state, and the answer with them (T-4147) */
+  rowsFirst?: true;
+  /** Demand's snapshot is asked again after it: always, or when it paid ("paid": a Construct turns BRT on, T-3944) */
+  snapshot?: true | "paid";
+  /** ownState only: how the crash copy's journal stands after it ("unjournalled": a model change it does not hold;
+   * "kept": the copy is made again) */
+  journal?: "unjournalled" | "kept";
+  /** ownState only: saved at once when it paid */
+  autosaves?: true;
+  /** The crash copy's journal makes it again after a panic (T-4457) */
+  replayable?: true;
+  /** Outside the track model's undo history: "off", the page keeps its own steps (game/fareUndo.ts) or none; "drawn", it also
+   * changes what is drawn, so an undo after it takes back an older edit than it shows (game/pending.ts) */
+  history?: "off" | "drawn";
+  /** What an edit refused for money would have paid for (game/world.ts) */
+  buys?: "trains" | "construction";
+  /** What demand reads of it, for the page's "calculating" marks (game/editCap.ts): "neutral" changes nothing it reads, "wide"
+   * shows on no running line's stops, trains, cars or times (T-2622) */
+  demand?: "neutral" | "wide";
+}
+
+const FARE: Traits = { ownState: true, snapshot: true, journal: "unjournalled", history: "off", demand: "wide" };
+// (the ferry and bus fares are the fare settings whose demand is not marked wide)
+const FARE_NARROW: Traits = { ownState: true, snapshot: true, journal: "unjournalled", history: "off" };
+const BUILDING: Traits = { ownState: true, snapshot: true, journal: "kept", history: "drawn", demand: "wide" };
+const SERVICE: Traits = { service: true };
+const TRAINS: Traits = { buys: "trains" };
+const BUILD: Traits = { buys: "construction" };
+const NAME: Traits = { nameOnly: true };
+const LINE_ROWS: Traits = { rowsFirst: true };
+
+export const TRAITS: Record<OpName, Traits> = {
+  // track
+  route: { ...BUILD, replayable: true },
+  removeEdge: { replayable: true },
+  edgePis: { replayable: true },
+  moveNode: { replayable: true },
+  addPoint: { replayable: true },
+  moveNodes: { replayable: true },
+  edgeLevel: {},
+  edgesLevel: {},
+  edgesKind: {},
+  edgesTracks: {},
+  rebuild: BUILD,
+  removePieces: { replayable: true },
+  pasteClip: {},
+  flying: {},
+  stationUpgrade: BUILD,
+  addStation: { ...BUILD, replayable: true },
+  addBrtStation: BUILD,
+  addPort: BUILD,
+  crossover: BUILD,
+  addTrack: BUILD,
+  oneWay: {},
+  oneWays: {},
+  deleteTracks: {},
+  trackWays: {},
+  pieceLimit: {},
+  // stations
+  stationProps: { nameOnly: "when" },
+  renameStation: NAME,
+  renameStations: NAME,
+  renameBusStop: { nameOnly: "when" },
+  connectBusStop: {},
+  disconnectBusStop: {},
+  renameComplex: NAME,
+  bindStation: NAME,
+  bindAll: NAME,
+  unbindAll: {},
+  stationTracks: {},
+  stationWay: {},
+  reverseStation: {},
+  removeStation: { replayable: true },
+  construct: { ...BUILD, snapshot: "paid" },
+  // buses and ferries
+  addBusLine: {},
+  busRoute: {},
+  busSpacing: {},
+  busHand: {},
+  busBrt: { snapshot: true },
+  busHandStop: {},
+  addFerryLine: {},
+  ferryRoute: {},
+  ferryBoat: { snapshot: true },
+  constructAll: { ...BUILD, snapshot: "paid" },
+  blueprintOff: {},
+  constructLine: { ...BUILD, snapshot: "paid" },
+  // lines
+  addLine: { nameOnly: "when" },
+  copyLine: { ...LINE_ROWS, buys: "trains" },
+  setStops: TRAINS,
+  insertStop: { ...TRAINS, replayable: true },
+  oneWayStop: TRAINS,
+  platformStop: TRAINS,
+  toggleStop: { ...TRAINS, replayable: true },
+  stopOnly: {},
+  stopPick: {},
+  dropStop: { ...TRAINS, replayable: true },
+  endLineAt: TRAINS,
+  stopPassed: TRAINS,
+  orderStops: TRAINS,
+  sortStops: TRAINS,
+  turnEnd: TRAINS,
+  openLoop: TRAINS,
+  setTrainCount: { ...SERVICE, ...TRAINS },
+  setHeadway: { ...SERVICE, ...TRAINS },
+  weekendShare: { ...SERVICE, ...TRAINS },
+  weekendCounts: { ...SERVICE, ...TRAINS },
+  weekendShareAll: { ...SERVICE, ...TRAINS },
+  setPeriods: { ...SERVICE, ...TRAINS },
+  setRowTrains: { ...SERVICE, ...TRAINS },
+  setRowHeadways: { ...SERVICE, ...TRAINS },
+  setHours: { ...SERVICE, ...TRAINS },
+  rowWeekend: { ...SERVICE, ...TRAINS },
+  nudgeRow: SERVICE,
+  moveTrain: SERVICE,
+  resetMoves: SERVICE,
+  autoSpace: SERVICE,
+  lineLook: { nameOnly: "when", rowsFirst: true, demand: "neutral" },
+  removeLine: { demand: "wide" },
+  lineCars: { ...LINE_ROWS, ...TRAINS },
+  lineFast: LINE_ROWS,
+  lineOneWay: LINE_ROWS,
+  linePairs: LINE_ROWS,
+  lineLimit: LINE_ROWS,
+  lineFareDist: { ...LINE_ROWS, snapshot: true, demand: "wide" },
+  lineGroup: { demand: "neutral" },
+  groupMembers: { ...LINE_ROWS, demand: "neutral" },
+  groupName: { ...LINE_ROWS, demand: "neutral" },
+  groupLook: { ...LINE_ROWS, demand: "neutral" },
+  // money and settings
+  fares: FARE,
+  fareScale: FARE,
+  fareCityScale: FARE,
+  fareByCity: FARE,
+  fareRef: { ownState: true, journal: "unjournalled", history: "off", demand: "neutral" },
+  fareHsr: FARE,
+  fareFerry: FARE_NARROW,
+  fareBus: FARE_NARROW,
+  fareLine: FARE,
+  fareTransfer: FARE,
+  border: { ownState: true, history: "off" },
+  fareZones: FARE,
+  stationFares: { history: "off", demand: "wide" },
+  borrow: { ownState: true, journal: "kept", history: "off", demand: "neutral" },
+  repay: { ownState: true, journal: "kept", history: "off", demand: "neutral" },
+  link: BUILDING,
+  separate: { snapshot: true, demand: "wide" },
+  joinStation: { snapshot: true, demand: "wide" },
+  separateStation: { snapshot: true, demand: "wide" },
+  addBuilding: { ...BUILDING, autosaves: true },
+  reshapeBuilding: { ...BUILDING, autosaves: true },
+  renameBuilding: { ownState: true, journal: "kept", history: "drawn" },
+  removeBuilding: BUILDING,
+  undo: { service: "step", snapshot: true, buys: "trains", demand: "wide" },
+  redo: { service: "step", snapshot: true, buys: "trains", demand: "wide" },
+};

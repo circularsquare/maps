@@ -6,6 +6,7 @@
 
 import { signal } from "@preact/signals";
 import type { EditOp } from "../workers/protocol";
+import { TRAITS } from "../workers/editTraits";
 import { demandAt, lineSeconds } from "./clock";
 import { DEMAND_INDEX, type LineInput, type LineStats, type WorldView } from "./types";
 
@@ -94,22 +95,20 @@ function isQuiet(op: EditOp, w: WorldView): boolean {
   }
 }
 
-/** Ops that change nothing demand reads. */
-const NEUTRAL = new Set(["lineLook", "lineGroup", "groupMembers", "groupName", "groupLook", "borrow", "repay", "fareRef"]);
-/** T-2622: ops whose demand change shows on no running line's stops, trains, cars or times, so no line
- * reads "calculating..." for it (lineFigures.ts `linesPending`); every other op's does */
-const WIDE = new Set(["fares", "fareScale", "fareCityScale", "fareByCity", "fareHsr", "fareFerry", "fareTransfer", "fareLine", "lineFareDist", "fareZones", "stationFares", "removeLine", "link", "separate", "joinStation", "separateStation", "addBuilding", "reshapeBuilding", "removeBuilding", "undo", "redo"]);
 
 /** The last edit noted, read when `editStamp` moves (game/editNote.ts, T-2125). */
 export let lastEdit: EditOp | null = null;
 
 /** The player made an edit: called before it is sent. */
 export function noteEdit(op: EditOp, w: WorldView | null) {
-  if (NEUTRAL.has(op.op)) return;
+  const demand = TRAITS[op.op].demand;
+  // (neutral: changes nothing demand reads; wide: T-2622, its demand change shows on no running line's stops, trains, cars or
+  // times, so no line reads "calculating..." for it (lineFigures.ts `linesPending`); every other op's does)
+  if (demand === "neutral") return;
   lastEdit = op;
   if (!w || !isQuiet(op, w)) {
     loud = true;
-    if (WIDE.has(op.op)) wideEdits.value = true;
+    if (demand === "wide") wideEdits.value = true;
   }
   quietEdits.value = !loud;
   editStamp.value++;

@@ -8,6 +8,7 @@ import { t } from "../i18n";
 import { editTrace, trace, tracing } from "./freezeTrace";
 import { signal, type Signal } from "@preact/signals";
 import type { EditOp } from "../workers/protocol";
+import { TRAITS } from "../workers/editTraits";
 import { breakDeleteRun } from "./deleteHint";
 import type { EditAnswer } from "../workers/clockClient";
 import { describeIssues, type Buys } from "./issues";
@@ -167,12 +168,8 @@ export async function edit(op: EditOp, quiet = false, silent = false, early: boo
   return a;
 }
 
-const TRAIN_OPS = new Set(["setStops", "insertStop", "toggleStop", "oneWayStop", "platformStop", "dropStop", "endLineAt", "stopPassed", "orderStops", "sortStops", "turnEnd", "openLoop", "setTrainCount", "setHeadway", "weekendShare", "weekendCounts", "weekendShareAll", "setPeriods", "setHours", "setRowTrains", "setRowHeadways", "rowWeekend", "lineCars", "copyLine", "undo", "redo"]);
-const BUILD_OPS = new Set(["route", "construct", "constructAll", "constructLine", "addStation", "addBrtStation", "addPort", "crossover", "addTrack", "stationUpgrade", "rebuild"]);
 /** What a refused-for-money edit would have paid for: line edits cost trains only, track edits construction. */
-function buysOf(op: EditOp): Buys | undefined {
-  return TRAIN_OPS.has(op.op) ? "trains" : BUILD_OPS.has(op.op) ? "construction" : undefined;
-}
+const buysOf = (op: EditOp): Buys | undefined => TRAITS[op.op].buys;
 
 const num = (id: LineId) => Number(id);
 

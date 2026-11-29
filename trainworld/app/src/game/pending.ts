@@ -11,6 +11,7 @@
 
 import { signal } from "@preact/signals";
 import type { EdgeLook, EditOp, EditWord, StationBox } from "../workers/protocol";
+import { TRAITS } from "../workers/editTraits";
 import { strokesFromPieces, type NetworkBuffers, type Strokes } from "../map/network";
 import type { RawStations } from "../map/lineAhead";
 import type { BusAhead } from "../map/busAhead";
@@ -329,9 +330,9 @@ function warmLater(l: NonNullable<typeof last>) {
   idle(() => { if (last === l) undoWarm?.(l.was); idle(() => { const n = netNow(); if (last === l && n) undoWarm?.(n); }); });
 }
 /** edits outside the track model's undo history: the page keeps the fares' own (game/fareUndo.ts), loans have none */
-const offHistory = (op: EditOp) => op.op.startsWith("fare") || op.op === "stationFares" || op.op === "borrow" || op.op === "repay";
+const offHistory = (op: EditOp) => TRAITS[op.op].history === "off";
 /** edits outside that history that change what is drawn: an undo after one takes back an older edit than it shows */
-const drawnOffHistory = (op: EditOp) => op.op === "link" || op.op === "addBuilding" || op.op === "reshapeBuilding" || op.op === "renameBuilding" || op.op === "removeBuilding";
+const drawnOffHistory = (op: EditOp) => TRAITS[op.op].history === "drawn";
 
 /** An undo's show at its click: what the newest edit changed, from the network before it (null when that cannot be told) */
 function undoGuess(op: EditOp, quiet: boolean): Show | null {
