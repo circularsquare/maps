@@ -680,6 +680,9 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
   about 72 s after the drawn one, both making the lag up). A held train is drawn late in its own run (`lag` per trip, an attribute on the
   GPU), so it keeps its stops and speeds and waits outside a station where the train ahead stands;
   once clear it makes the lag up at 0.3 s a game second, drawn up to 30% faster than its timetable.
+  Once clear, a train that reaches a stand its own timetable has (a hold at a merge, which the timetable
+  charges to it already) leaves it when the timetable says, the stand cut by the lag [T-2199]: else the
+  trains queued behind one standing out a merge wait each stand a copy of it, and the lag grows down the queue.
   A train still held when its next trip is due takes that trip late by the rest. At most 20 minutes
   behind (past that it is let through), and a clock jump of over 15 minutes starts every train on
   its timetable. Clicks, hover tags, the train panel and following a selected train use the drawn

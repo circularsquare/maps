@@ -4,7 +4,8 @@
 // train may come no closer than a small gap behind the back of the train ahead on its track, nor
 // onto a merge another train is on. Held trains are drawn late in their own run (`lag`, game
 // seconds, per trip of the renderer's buffer), so they keep their stops and speeds, and once clear
-// they make the lag up at LAG_DECAY. Lengths are the trains' own: zoomed out, where a train is drawn
+// they make the lag up at LAG_DECAY, and at once in a stand of their own timetable once free: one held
+// behind a train standing out a timetabled wait would else stand its own copy of it too. Lengths are the trains' own: zoomed out, where a train is drawn
 // longer, lines sharing track are drawn side by side (T-1799). Display only: run times, boarding and
 // demand go by the timetable (notes/T-1965.md says what is a lie).
 //
@@ -99,6 +100,8 @@ export interface GuardFrame {
 export class TrainGuard {
   /** per trip of the buffer: game seconds it is drawn behind its timetable */
   lag = new Float32Array(0);
+  /** per trip: its lag was taken from the train ahead (held behind it), so a stand of its own timetable's can take it back */
+  private gapped = new Uint8Array(0);
   /** per trip: its offset along its run as last drawn, NaN when not guarded last frame */
   private prevS = new Float64Array(0);
   /** per trip: the conflict it is waiting at (-1 none) and since when (game s - epoch) */
@@ -375,7 +378,7 @@ export class TrainGuard {
   private remap(f: GuardFrame) {
     const n = f.trips.length / 2;
     const lag = new Float32Array(n), prevS = new Float64Array(n).fill(NaN);
-    const waitRes = new Int32Array(n).fill(-1), waitFrom = new Float64Array(n);
+    const waitRes = new Int32Array(n).fill(-1), waitFrom = new Float64Array(n), gapped = new Uint8Array(n);
     const old = this.trips;
     if (old && this.lag.length) {
       const was = new Map<string, number>();
@@ -386,6 +389,7 @@ export class TrainGuard {
           lag[i] = this.lag[j];
           prevS[i] = this.prevS[j];
           waitRes[i] = this.waitRes[j];
+          gapped[i] = this.gapped[j];
           waitFrom[i] = this.waitFrom[j] + this.epoch - f.epoch;
         }
       }
@@ -394,6 +398,7 @@ export class TrainGuard {
     this.prevS = prevS;
     this.waitRes = waitRes;
     this.waitFrom = waitFrom;
+    this.gapped = gapped;
     this.trips = f.trips;
     this.epoch = f.epoch;
     this.nextIndex.clear();
@@ -443,6 +448,7 @@ export class TrainGuard {
       const p = f.trips[i * 2], line = profileLine(p);
       const l0 = lag[i];
       const li = l0 > decay ? l0 - decay : 0;
+      if (!li) this.gapped[i] = 0;
       if (this.guarded[line] && seen[line] === 2) {
         seen[line] = 1;
         if (f.project && box) {
@@ -615,7 +621,14 @@ export class TrainGuard {
         const tau = timeAt(n, p, Math.max(0, sNew[c]), tauOf[c]);
         const l = Math.min(LAG_MAX, uTime - f.trips[i * 2 + 1] - tau);
         if (l > lag[i]) { lag[i] = l; changed = true; }
+        this.gapped[i] = 1;
         this.heldCount++;
+      } else if (this.gapped[i] && lag[i] > 0 && this.waitRes[i] < 0 && !this.singleWait.has(i) && !(outer && outer[c] >= 0)) {
+        // free again, and standing in a stop its own timetable has (a hold at a merge, charged to it
+        // already): the wait it stood behind the train ahead was this one, so it leaves when its
+        // timetable says, the stand shortened by the lag. Where it stands is the same.
+        const l = uTime - f.trips[i * 2 + 1] - timeAt(n, p, cs[c], uTime - f.trips[i * 2 + 1]);
+        if (l < lag[i] - 0.5) { lag[i] = Math.max(0, l); changed = true; }
       }
       prevS[i] = sNew[c] < cs[c] - 1e-3 ? profileS(n, p, uTime - f.trips[i * 2 + 1] - lag[i]) : cs[c];
       // still running when its train is due out again: its next trip leaves that much later
