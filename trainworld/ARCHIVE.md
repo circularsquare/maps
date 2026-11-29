@@ -1,6 +1,10 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-1875 [P3] {L:station-placement} Ghost hover disagrees with worker near crossings (2026-11-29): The station ghost now sees a flat crossing on track joined under the platform (stationSnap crossedVia); 0 of 84 end hovers corrected, was 14.
+- T-2293 [P3] {L:schematic-layout} Near stations on the wrong side in diagram (2026-11-29): the separation keeps near stations on their real side: wrong-side pairs 33 to 2 (New York), 22 to 2 (Tokyo)
+- T-2869 [P3] {L:region-redraws} Zone edges leave gaps at sea (2026-11-29): reclaimed takes islands across a strait of 500 m or less (Jakarta's port islands, 3.96 and 3.22 km2); jak's rebuild is queued as t2869-jak.
+- T-1916 [P3] {L:single-track} Drawing beside track still crosses it (2026-11-29): a beside route whose line cannot clear the track (inside a curve tighter than 12 m) is refused, not drawn across it; sweep crossings 30 to 1 (a start on the track)
 - T-4065 [P3] {L:world-rebuild} Long-trip pull table out of date (2026-11-29): market_pull.json rewritten whole with market_pull.py (rank line 19.755 - 1.0005 ln people, 1,298 places); packs rebuild queued as rebuildq job t4065-pull. notes/T-4065.md.
 - T-3532 [P3] {L:borders} Buenos Aires to Montevideo drive too short (2026-11-29): Drives treat Natural Earth's open sea as water where OSM's coast has land (3 cells across or more): Buenos Aires to Montevideo 341 -> 424 min, 323 -> 591 road km (real about 7 h, 580 km). Table rebuild queued as rebuildq t3532-drives, first in the queue.
 - T-4695 [P2] {L:checks} Core reserve loop runs out of memory (2026-11-29): reserve_cores.ps1 ignores stale parent links, guards every process-tree walk against loops, and survives a failed pass.

@@ -290,8 +290,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: In 32-bit Firefox the demand module's memory moves when it grows; a declared maximum reached 1,008 MB against 688 MB without.
   - Goal: The demand module declares a maximum on 32-bit browsers, so bigger games fit.
   - Other: notes/T-2867.md
-- T-2869 [P3] {L:region-redraws} Zone edges leave gaps at sea (taking, 2026-11-29, agent gaps2869)
-  - Context: Port islands off Jakarta sit in no zone, so the border shows a gap. You said it is not a real issue but would be nice to fill.
 - T-2872 [P3] {L:small-fixes} {after:Anita asks} Timeline of what was built
   - Context: A player asked for playback of what was built. The build days are recorded already (T-2871), with no UI.
   - Goal: Build it only when you ask.
@@ -451,7 +449,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-4685 [P4] {L:region-redraws} Mirwah and Mehrabpur names in capitals
   - Context: From T-2251: zone names "MIRWAH" and "MEHRABPUR" show in raw capitals; six border towns' centres also sit just outside their outlines (points in notes/T-2251.md).
   - Goal: Normal-case names, and the six centres inside their outlines, at those zones' next rebuild.
-- T-4521 [P2] {L:track-rework} {after:T-4519} Release 1 merged into master
+- T-4521 [P2] {L:track-rework} {after:T-4519} Release 1 merged into master (taking, 2026-11-29, agent gate4521)
   - Context: Stage 1 in .tw-trees/merge4521: master merged into tw/track (staged), Rust and typecheck pass. Asia edit_bench: some edits 10-60% slower, 2 of 4 click-run stations refused; NYC boot bytes +10.7%. Left: the commit, reference saves, smoke, T-4026 deploy, T-3958 starts, your play.
   - Goal: tw/track merged into master; no number more than 10% worse than master's, or the trade-off brought to you.
   - Other: About 3-5 h. notes/T-3444-design/10-build-plan.md "Gates"
@@ -697,19 +695,12 @@ Anita's playtest with a friend, filed 2026-11-03 evening (verbatim, grouped, in 
 - T-2337 [P3] {L:map-look} Load by hour in the crowding hover
   - Context: Idea from 2026-11-04: a small plot of load by hour of day in the crowding hover, if peak load per hour is cheap to keep.
   - Other: notes/todo-2026-11-04a.md
-- T-2293 [P3] {L:schematic-layout} Near stations on the wrong side in diagram (taking, 2026-11-29, agent diag2293)
-  - Context: Follow-up to T-2290: 10 to 18 near pairs per city are still drawn on the wrong side of each other, mostly parallel lines a kilometre apart.
-  - Goal: Far fewer wrong-side pairs; a side term in the separation is the likely way.
-  - Other: notes/T-2293.md, notes/T-2290.md
 - T-2292 [P4] {L:schematic-layout} {after:a real save shows it} Diagram bundle for lines that swap sides
   - Context: Idea: lines that run close and swap sides on the ground drawn as one parallel bundle with a fixed order.
   - Goal: Build it only if a real save shows the problem.
   - Other: Follow-up to T-2290.
 Her notes from testing the 11-02 landings (verbatim in notes/todo-2026-11-02c.md):
-- T-1916 [P3] {L:single-track} Drawing beside track still crosses it (taking, 2026-11-29, agent beside1916)
-  - Context: In the real-save sweep, 32 of about 85,000 previews cross the track followed, and 46 starts are refused beside a parallel line.
-  - Other: notes/T-1916.md.
-- T-1917 [P3] {L:track-drawing} Spread ramp can move when pieces join
+- T-1917 [P3] {L:track-drawing} Spread ramp can move when pieces join (taking, 2026-11-29, agent ramp1917)
   - Context: Harmless while platforms refuse ramps; 58 of 6,851 spots near a level change are refused for it.
   - Goal: Joins keep heights, checked in `unjoin_near`.
 - T-1948 [P3] {L:track-drawing} {after:track rework} Node drag lead-in capped too short
@@ -721,10 +712,6 @@ Her notes from testing the 11-02 landings (verbatim in notes/todo-2026-11-02c.md
   - Goal: The first switch answers without a long wait, or the cause is shown to be a test artifact.
   - Other: notes/T-1904.md "After"
 Anita's playtest of 8800 (build 40593370), 2026-10-26 morning: the lighter map "feels nice", Traffic view "looks pretty good", related lines "looks great", adding local games to the account worked.
-- T-1875 [P3] {L:station-placement} Ghost hover disagrees with worker near crossings
-  - Context: `t671-ghost-hover` fails on the real save: 14 of 84 hovers, all on new blueprint of 3 short pieces with a flat crossing just past the second joint. The page only looks for crossings on the hovered piece, and the worker refuses the end spot as too short where the page joins the pieces.
-  - Goal: Page and worker agree on new blueprint near flat crossings (check passes, at most 5% corrected).
-  - Other: notes/T-1875.md
 - T-1876 [P3] {L:jobs-places} Australian jobs from the 2016 census
   - Context: Australia uses tier 0's job proxy; 2021's place of work was taken in lockdown.
   - Goal: Jobs by destination zone from the 2016 Working Population Profile (ABS DataPacks, CC BY 4.0).
@@ -746,7 +733,7 @@ Anita's playtest of 8800 (build 40593370), 2026-10-26 morning: the lighter map "
   - Context: Left over from T-2205: Tokyo has 7 close pairs, mostly key nodes. Rebuilds leave 13 because of the 0.3 hop cap.
   - Goal: Fewer close pairs in Tokyo, fresh and after rebuilds.
   - Other: Folded in T-2321 (Diagram pill overlaps in all Japan). notes/T-2205.md
-- T-2262 [P3] {L:map-look} Float32 positions jitter far from origin
+- T-2262 [P3] {L:map-look} Float32 positions jitter far from origin (taking, 2026-11-29, agent jitter2262)
   - Context: On Japan saves, positions lose 1-2 m in x far from the frame origin. It shows as jitter at street zoom.
   - Goal: Store positions relative to a nearby origin.
   - Other: Root of T-2222's zero-length segments. notes/T-2058.md section 3h
@@ -790,7 +777,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-3456 [P3] {L:map-look} Detailed crowding panel
   - Context: You 2026-11-16: clicking a crowding bubble opens a panel showing how crowded the line is per segment; T-2198 (where faster trains lose time) goes in it too. Your TODO.md, 11-20: "more detailed load panel that opens when u click on a crowding bubble / show weekends and such, have intervals and stations be hoverable".
   - Other: notes/T-2198.md
-- T-2199 [P3] {L:trains-drawn} Trains drawn late at a full merge
+- T-2199 [P3] {L:trains-drawn} Trains drawn late at a full merge (taking, 2026-11-29, agent merge2199)
   - Context: At 100% in the T-2185 merge test, 9-15 trains were drawn up to 5-10 min late, all on one line. At 92% the worst was 2 min.
   - Other: notes/T-2199.md
 - T-2200 [P3] {L:achievements} {after:T-2150} Named crossings
@@ -985,7 +972,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-4345 [P3] {L:fares} A fee to use a station's park and ride
   - Context: You, 11-25: "i think there probably also are some people having issues with parking lots with non tram lines. but yeah we can just do this for now. can maybe file like charging a fee to use parking lot as a task, could be fun". A rail station's lot costs US$40k a day and earns nothing.
   - Goal: A design for a parking fee that earns money and puts some drivers off, shown to you before it is built.
-- T-4248 [P3] {L:track-drawing} Track across the 180th meridian
+- T-4248 [P3] {L:track-drawing} Track across the 180th meridian (taking, 2026-11-29, agent meridian4248)
   - Context: A player building a Bering Strait line (your scratch pad, 11-24) gets "Too far for one piece of track" for any piece crossing 180°: the flat map measures it the long way around. Today crossing is refused (docs/world.md "The plane's edges"). You, 11-25: "if people want to build it, they should ideally be able to."
   - Goal: Track that crosses 180° and works like any other. Gemini's scope: 5 stages, the map's drawing across world copies the hardest (13-20 h of about 30-45).
   - Other: notes/T-4248.md
@@ -1059,7 +1046,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3320 [P4] {L:real-networks} Berlin RE5 dropped off the graph
   - Context: After T-3285, hop 3 of 8 routes 7.1 km off the relation's shape, so RE5 falls to a straight line.
   - Other: notes/T-3265.md.
-- T-3264 [P3] {L:trains-drawn} One fix for trains drawn through each other
+- T-3264 [P3] {L:trains-drawn} One fix for trains drawn through each other (taking, 2026-11-29, agent draw3264)
   - Context: You approved the plan 2026-11-16: "3264 yes this soudns good". Draw tracks apart first, then one hold plan per hour. Stage 0 (the t3264-overlaps check) done. You declined the narrowed trains of stage 1 and postponed the rest until after v0.4.0 (2026-11-17); your hunch is a local and an express on the same track.
   - Goal: Trains on different tracks are drawn apart, and t1965-follow passes at 1+1 and 4+2.
   - Other: notes/T-3264.md; about 13-19 h

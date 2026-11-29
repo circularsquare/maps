@@ -1,13 +1,13 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session 11847830-8631-469a-89b0-ed8463472a67, name maps-af, account 2 (claude2), since 2026-11-29 09:17 UTC
-Updated: 2026-11-29 11:05 UTC.
+Updated: 2026-11-29 11:48 UTC.
 diary notes/handoff-log.md. Her time UTC-5. Core cap 14 (her word 11-28 19:45 her time); ask before raising.
 
 Her messenger: maps-a2 (remote control, no Code Mode). Answer its "From Anita:" messages by SendMessage to it.
 
 ## Next
-0. maps-af since 09:17 UTC 11-29. Landed on master: all maps-b3's leftover trees, T-1981, T-4378, T-3376 (industrial jobs, rides along with rebuilds), T-4228 part, T-4355, T-2578 rebuild fix (claim() status), T-4568, T-4291 part, T-3840, T-4021, T-4015, T-4246 part, T-4369 notes, T-4375, T-2761; into tw/track: T-4519 crash round. 8800 = 807843551 (rebuild again after t2578-mx: packs writers run back to back). jer4683 (T-4683) waits: main tree's uncommitted registry/market json from the failed t2578-mx run block the fast-forward; land after the Mexico job rewrites them (commit those first). merge4521 (opus) does T-4521 stage 1: master merged into tw/track + gates. Queue: t2578-mx re-running, then t3661-centres, t4659-*.
+0. maps-af since 09:17 UTC 11-29. Landed today on master: maps-b3's leftovers, T-1981, T-4378, T-3376, T-4228 part, T-4355, T-2578 rebuild fix, T-4568, T-4291 part, T-3840, T-4021, T-4015, T-4246 part, T-4369 notes, T-4375, T-2761, T-3936, T-4515, T-4141 (closed), T-3894, T-4695, T-3532 (job held), T-3434 part (jobs queued), T-4065 (job held), T-1916, T-2869 (t2869-jak queued), T-2293, T-1875. tw/track: T-4519 crash round, then master merged in (c1054b64c, T-4521 stage 1); gate4521 (opus) runs stage 2 (2 refused Asia clicks, 4.8 MB boot bytes). 8800 = 807843551; rebuild after t2578-mx (re-running 1h+), then smoke. jer4683 (T-4683) waits: main tree's uncommitted registry/market json from the Mexico run block it; land after that job (commit its json first).
 1. After those land, queue: t2112-uz-seams (notes/T-2112.md), T-1193's three jobs (notes/T-1193/rebuildq-jobs.json), t2558-mx-everyday after t2578-mx, t2099-islands held (ask open), its t2106-ph-plan hold then only waits for her yes. Held jobs waiting her yes are named by their hold text (rebuildq.py status).
 2. Track rework, release 1: every build stage is on tw/track (last: T-3965 starts, T-4691). crash4519 (T-4519 crash round) runs; then T-4026 server save check (deploy on her yes), T-3958 ship starts, T-4521 merge with her play on 8800. Rebuild the track build after landings (snaptrack.py --log).
 3. 8800 rebuild waits for t3501-air (trips,gate,freeze resume; runner detached, notes/T-3501.md). Then smoke on master. 8800 is far behind master.
