@@ -571,7 +571,8 @@ Run with `..\venv\Scripts\python.exe` (the maps venv).
   `metros --countries US` plans a FUA country's metro rows alone, touching no other row (T-1015);
   `zones --countries ES[,PT]` a country's zone rows (T-723).
 - `seams.py [--dry]`: zone lines through one continuous city and their commute factors, written to
-  `borders.json` `seamless` for `joint_gravity` (T-1192, docs/zones.md 4); about 3 minutes.
+  `borders.json` `seamless` for `joint_gravity` (T-1192, docs/zones.md 4); about 3 minutes. Every join runs it first,
+  and `join --reseam` solves again where a factor moved (T-2112, docs/world-run.md "Seamless pairs").
 - `plan_config.py`: a planned row's `CITIES` config, every field from the row or a rule, then its
   country module's `plan_hooks(row)` keys (T-555; `build_city.py` takes every planned row through
   it); `osm_units.py <id>`: its outline from the

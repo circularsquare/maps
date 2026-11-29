@@ -376,7 +376,7 @@ over every job in reach, in its own zone or another, so moving a zone line moves
   Maryland and DC Washington's 0.45), else the country's default (US states 0.23), else the line
   between two packs' 0.5 (Japan's too; Anita, T-1163). A line that runs through **one continuous
   city** takes less damping or none (T-1192, Anita 2026-10-24, instead of merging the two zones;
-  `borders.json` `seamless`, written by `pipeline/seams.py`): two packs of one country whose line
+  `borders.json` `seamless`, written by `pipeline/seams.py`, which every join runs first): two packs of one country whose line
   has at least 10 km through one urban centre (GHS-POP 2025 1 km pixels of 1,500+ people on both
   sides, joined edge to edge, 50,000+ people) take a factor rising linearly from the line's ordinary
   one at 50,000 of that centre's people on the smaller side to 1 at 200,000 (Guangzhou-Foshan 1,

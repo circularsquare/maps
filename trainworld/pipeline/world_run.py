@@ -5,6 +5,9 @@ agent judgement (docs/world-run.md "Running the pipeline"; design notes/T-535.md
     python -I pipeline/world_run.py run    [select] [options]  build, gate, register, join, clean up
     python -I pipeline/world_run.py join   [--countries ..] [--jobs N]
                                                                the joint solve for every gated row
+    python -I pipeline/world_run.py join --reseam [--ids a,b] [--dry]
+                                                               seams.py, then the solves again of the
+                                                               shipped packs whose seamless factor moved (T-2112)
     python -I pipeline/world_run.py status                     rows by status, parked reasons, locks
 
     select   --rows a,b,c  (in plan order, any status but shipped or gated) | --countries GB,PT |
@@ -48,7 +51,7 @@ everyday_rates (status "built"); meanwhile the gate on the built rows in chunks 
 each registered with its market pack against a snapshot taken before the chunk (status "shipped",
 or "parked" with the failing checks, unregistered again); then the region's downloads are deleted.
 The next region downloads and reads while this one builds (T-1980, one ahead). After the last
-region, the joint gravity groups the batch's gated packs joined, one solve a group for the whole
+region, seams.py (the seamless pairs of the registered packs, T-2112), then the joint gravity groups the batch's gated packs joined, one solve a group for the whole
 batch (T-723), the group re-gated after it (a FAIL restores the group and parks its new packs);
 then market_zones and local trips, the routed drives of the new places (market_drives.py, T-2054), and
 a freeze of the data for publishing (pipeline/freeze.py,
@@ -859,6 +862,8 @@ class Run:
         (T-2777) only the market and trips step of a failed join, see market_only."""
         if self.o.get("market_only"):
             return self.market_only()
+        if self.o.get("reseam"):
+            return self.reseam_only()
         rows = [r for r in self.rows() if r["status"] == "gated"]
         if self.o.get("countries"):
             cs = set(self.o["countries"].split(","))
@@ -1561,8 +1566,27 @@ class Run:
 
     # ---------------------------------------------------------------- joint gravity and the market
 
+    def seams(self, L, dry=False):
+        """T-2112: seams.py ahead of a solve, so the solve reads the seamless list the registered packs make
+        now (a new pack or a replan moves it). Returns the pairs whose factor moved, or None when the step
+        failed, which only warns: the solve then uses the list as it stands."""
+        ok, _, res = self.step("seams", ["--dry"] if dry else [], f"{L}.seams.log", threads=1)
+        if ok and isinstance(res, dict):
+            return [tuple(p) for p in res["changed"]]
+        msg = f"seamless pairs not rebuilt, the solve used the list as it was (again: world_run.py step seams): {str(res)[-300:]}"
+        self.report.setdefault("problems", []).append(msg)
+        print(f"  warning: {msg}", flush=True)
+        return None
+
+    def pair_ids(self, pairs):
+        """The registered packs of these pack pairs, in registry order."""
+        order = [c["id"] for c in self.registry()["cities"]]
+        return sorted({i for p in pairs for i in p} & set(order), key=order.index)
+
     def join(self, shipped, L):
         changed = set(shipped)
+        solved = set()
+        moved = self.seams(L) if shipped else None
         if shipped:
             ok, _, groups = self.step("@groups", shipped, f"{L}.groups.log", threads=1)
             if not ok or not isinstance(groups, list):
@@ -1589,11 +1613,20 @@ class Run:
                         parked += p2
                         if not p2:
                             changed |= set(u2["members"])
+                            solved |= set(u2["members"])
                 elif not parked:
                     # the fixed neighbours too: their commutes into the members come from this solve now
                     changed |= set(g) | set(u.get("fixed", []))
+                    solved |= set(g)
                 shipped = [i for i in shipped if i not in parked]
                 changed -= set(parked)
+        # a pair whose factor moved with neither pack in a unit this join solved keeps its old solve
+        stale = [p for p in (moved or []) if not set(p) & solved]
+        ids_stale = self.pair_ids(stale)
+        if ids_stale:
+            self.report.setdefault("problems", []).append(
+                f"seamless factors moved for {', '.join('-'.join(p) for p in stale)}, outside this join's solves; "
+                f"their solves are stale (world_run.py join --reseam --ids {','.join(ids_stale)})")
         order = [c["id"] for c in self.registry()["cities"]]
         ids = sorted((i for i in changed if i in order), key=order.index)  # a unit that parked later took its packs out
         self.market_step(ids, L)
@@ -1631,6 +1664,22 @@ class Run:
                 print(f"  warning: place name index not rebuilt: {str(tail)[-200:]}", flush=True)
         except Exception as e:
             print(f"  warning: place name index not rebuilt: {e}", flush=True)
+
+    def resolve(self, ids, L):
+        """T-2112: every solve unit holding `ids` solved again with no new member (shipped packs whose seamless
+        pair moved), then the market step for the units that held. A unit that fails is restored and named in
+        the report's problems; nothing parks or unregisters."""
+        ok, _, groups = self.step("@groups", ids, f"{L}.groups.log", threads=1)
+        if not ok or not isinstance(groups, list):
+            raise RunFault(f"joint gravity groups failed for {' '.join(ids)}: {str(groups)[-300:]}")
+        changed = set()
+        for u in groups:
+            before = len(self.report.get("problems", []))
+            self.solve(self.live_unit(u), [], L)
+            if len(self.report.get("problems", [])) == before:
+                changed |= set(u["members"]) | set(u.get("fixed", []))
+        order = [c["id"] for c in self.registry()["cities"]]
+        self.market_step(sorted((i for i in changed if i in order), key=order.index), L)
 
     def market_step(self, ids, L):
         """The join's market and trips step for `ids` (registry order). Its limit grows with the registry,
@@ -1705,6 +1754,56 @@ class Run:
             self.write_report()
             print(f"market step {'ok' if not self.report.get('problems') else 'with problems: ' + '; '.join(self.report['problems'])}"
                   f"; {self.report['seconds']} s", flush=True)
+        if "fault" in self.report or self.report.get("problems"):
+            sys.exit(2)
+
+    def reseam_only(self):
+        """T-2112: `join --reseam`. seams.py, then the solve units holding a registered pack whose seamless
+        factor moved, solved again (--ids a,b names the packs instead of the moved pairs, for a solve that
+        failed or a join that listed stale ones), the market step and the freeze. With --dry the pairs and
+        units are printed and nothing is written, borders.json included."""
+        want = self.o["ids"].split(",") if self.o.get("ids") else None
+        if self.o.get("dry"):
+            self.logs.mkdir(parents=True, exist_ok=True)
+            moved = self.seams(self.logs / "join", dry=True)
+            ids = want or self.pair_ids(moved or [])
+            ok, _, groups = self.step("@groups", ids, self.logs / "join.groups.log", threads=1) if ids else (True, 0, [])
+            print(f"{len(ids)} packs: {' '.join(ids)}")
+            for u in groups if isinstance(groups, list) else []:
+                print(f"  solve unit {u['name']}: {len(u['members'])} members, {len(u.get('fixed', []))} fixed: {' '.join(u['members'][:12])}"
+                      f"{' ...' if len(u['members']) > 12 else ''}")
+            return
+        if self.stop_file.exists():
+            raise SystemExit(f"{self.stop_file} exists: delete it to run")
+        try:
+            self.check_sim()
+        except RunFault as x:
+            raise SystemExit(f"RUN FAULT, nothing run: {x}")
+        with self.start():
+            t0 = time.time()
+            L = self.logs / "join"
+            print(f"batch {self.batch}: the solves for seamless pairs that moved; jobs {self.jobs}; logs {self.logs}", flush=True)
+            self.sim_vs_head()
+            try:
+                with self.held("packs", "seamless solves"):
+                    self.wait_gates()
+                    moved = self.seams(L)
+                    if moved is None:
+                        raise RunFault("seams.py failed, so there is no list to solve against; see the log")
+                    ids = want or self.pair_ids(moved)
+                    for p in moved:
+                        print(f"  moved: {'-'.join(p)}", flush=True)
+                    if ids:
+                        self.resolve(ids, L)
+                        self.freeze()
+                    else:
+                        print("  no seamless factor moved, nothing to solve", flush=True)
+            except RunFault as x:
+                self.report["fault"] = str(x)
+                print(f"\nRUN FAULT, the solves stop: {x}", flush=True)
+            self.report["join_seconds"] = self.report["seconds"] = round(time.time() - t0)
+            self.report["stopped"] = False
+            self.write_report()
         if "fault" in self.report or self.report.get("problems"):
             sys.exit(2)
 
@@ -1823,6 +1922,11 @@ class Run:
         if fail is None:
             return [], []
         self.restore(g, bak)
+        if not new:  # a solve of shipped packs again (resolve): nothing to park, so say it
+            self.report.setdefault("problems", []).append(
+                f"joint group {name} ({' '.join(g)}) solved again and restored: {fail[:300]} "
+                f"(again: world_run.py join --reseam --ids {','.join(g)})")
+            return [], []
         only_new = bool(bad) and set(bad) <= set(new) and not again
         parked = [i for i in new if i in bad] if only_new else list(new)
         self.unregister(parked)
@@ -1957,7 +2061,8 @@ def status(root):
 def parse(argv):
     o = {}
     flags = {"--no-browser": "no_browser", "--keep-downloads": "keep_downloads", "--no-join": "no_join",
-             "--build-only": "build_only", "--market-only": "market_only"}
+             "--build-only": "build_only", "--market-only": "market_only",
+             "--reseam": "reseam", "--dry": "dry"}
     valued = {"--ids": "ids", "--from-log": "from_log", "--rows": "rows", "--countries": "countries", "--limit": "limit", "--jobs": "jobs",
               "--port": "port", "--root": "root", "--workers": "workers", "--coarse": "coarse", "--rebuild": "rebuild",
               "--origins": "origins"}

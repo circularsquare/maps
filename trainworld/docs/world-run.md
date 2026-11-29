@@ -38,6 +38,7 @@ to 7 and 11 of `docs/adding-a-city-by-hand.md` for it, with the gate (its sectio
     venv\Scripts\python.exe -I trainworld\pipeline\world_run.py status             rows by status, locks held
     venv\Scripts\python.exe -I trainworld\pipeline\world_run.py join               the joint solve for gated rows
     venv\Scripts\python.exe -I trainworld\pipeline\world_run.py join --market-only the market and trips step of a failed join, again
+    venv\Scripts\python.exe -I trainworld\pipeline\world_run.py join --reseam      the solves again where a seamless factor moved
     venv\Scripts\python.exe -I trainworld\pipeline\world_run.py run --rows ist --rebuild T-4659   shipped rows built again on today's code
 
 `--rows a,b` or `--countries GB,PT` instead of `--limit`; `--jobs N` the cores in all (default 2,
@@ -240,6 +241,15 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
 - **A join costs its groups** (T-2702): a join solves every solve unit a gated pack joined whole (a country's part of
   a group, its neighbours fixed), so 4 rebuilt rows in Mexico cost all Mexico's solve (55 min of the 460 min of that
   join). Batch small fixes in a big country with its next rebuild.
+- **Seamless pairs** (T-2112): every join runs `seams.py` first, so a solve reads the seamless list (zone lines
+  through one continuous city, `borders.json`) that the registered packs make now. A failed `seams.py` only warns.
+  A pair whose factor moved with neither pack in a unit the join solved is named in the report's problems: its
+  packs' solves are stale. `join --reseam` runs `seams.py` and solves again every unit holding a registered pack
+  of a moved pair, with the market step and freeze after (`--ids a,b` names the packs instead: a solve that failed,
+  or the ids a join listed; `--dry` prints the moved pairs and the units, writing nothing). A unit that fails is
+  restored and named in the problems; nothing parks. `borders.json` is written before the solves, so a second
+  `--reseam` finds nothing moved: retry with `--ids`. Cost: every unit it touches solves whole, as in "A join
+  costs its groups", so batch it with a country's rebuild.
 - **The market step again** (T-2777): a join whose market step failed leaves the solves done and the packs shipped.
   `join --market-only` redoes just that step and the routed drives after it, with the id list of the failed join's own `register ... --market
   --trips` line (the last one in the newest `<batch>/join.market.log`; `--from-log <that file>` picks another,
@@ -282,7 +292,7 @@ the baseline; `freeze.py`. Logs and times in `../artifacts/trainworld/light_pass
 step failed stays res-9 in data/packs and the run stops after that step, listing them (`failed.txt`):
 `--from through --ids <failed.txt>`, then `--from cross`. `plan` prints the id lists and writes nothing.
 Hand packs (the US metros, lon, par, tor, sao, the Japan metros) are not plan rows and are left as they are.
-`seams.py` (T-2112) is not a step: its seamless list feeds only the joint gravity, and the pass solves nothing.
+`seams.py` is not run by it: its seamless list feeds only the joint gravity, and the pass solves nothing (a join runs it, T-2112).
 
 ### Status, stopping and faults
 
