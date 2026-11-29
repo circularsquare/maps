@@ -70,6 +70,8 @@ export const SOLVE_MS = { base: 1000, perStop: 3.5 };
  * and Japan (45, 10,320, 880 s), notes/T-1479.md: Japan's tenfold time for four times New York's stops
  * takes the square of the stops. */
 const SOLVE_FIT = { base: 34_000, perZone: 148, perStop2: 0.00788 };
+/** the solving workers those loads ran on (Auto on her desktop; the bench's New York and Tokyo, on 3, still land within 0.8-1.0 of it) */
+export const SOLVE_FIT_WORKERS = 3;
 export const solveModelMs = (stops: number, zones: number) => SOLVE_FIT.base + SOLVE_FIT.perZone * zones + SOLVE_FIT.perStop2 * stops * stops;
 /** a pack whose size is not known yet (its download has not started): about a mid-sized city */
 export const GUESS_BYTES = 6e6;

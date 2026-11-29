@@ -470,6 +470,13 @@ const SOLVING_SHARE = 0.175;
  * the work (`busiestShare`), fitted on measured loads to the final (New York and all-China on 1 to 3 workers,
  * notes/T-3373.md) and on one edit's whole solve (North America, 296 s on 1 worker and 188 on 2, T-3868); notes/T-3932.md */
 const LOAD_SERIAL = 0.4, EDIT_SERIAL = 0.17;
+const loadRates = new Map<number, number>();
+/** a load's time on `workers` solving workers as a share of its time on one (r(k) of coresEstimate's scale) */
+const loadRate = (workers: number) => {
+  let v = loadRates.get(workers);
+  if (v === undefined) loadRates.set(workers, v = LOAD_SERIAL + (1 - LOAD_SERIAL) * busiestShare(workers, true));
+  return v;
+};
 /** T-4103: what a phone's one solving worker saves by being the aux worker too, which a second one ends */
 const SHARED_AUX_BYTES = 80 * 2 ** 20;
 /** T-3373 B (`?split=1`): the solving workers' share once each zone and the market have one holder (Anita, 11-21: the
@@ -696,6 +703,7 @@ class DemandClient {
     get cur() { return me.cur; },
     get failed() { return me.failed; },
     get computeN() { return me.computeN; },
+    loadRate: loadRate,
     get job() { return me.job; },
     set job(j) { me.job = j; },
     get hold() { return me.hold; },
