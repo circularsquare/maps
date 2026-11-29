@@ -306,7 +306,81 @@ impl IntercityApi {
         // T-3632: why no rail, for the answer with none: some pair with no car or plane, some
         // pair joined by lines with no path this period
         let (mut no_alt, mut no_train, mut cut_off) = (false, false, false);
+        // one zone pair's longer trips `t` (a ordered from, bb to), `d` km apart on its rule `r` and its car's
+        // ratios and parking; rail only where `try_rail`
+        let mut tally = |a: usize, bb: usize, t: f64, r: PairRule, d: f32, (rt, rk): (f32, f32), park: f32, try_rail: bool| {
+            let (from, to) = (&m.places[m.zones[a].place], &m.places[m.zones[bb].place]);
+            let split = r.split_car(from, to);
+            let car_cost = r.zone_car(d, park, (rt, rk));
+            // T-1431: each income group of the place the trip starts from, as the pass
+            // (T-1520: one logsum at the groups' mean)
+            let gs = from.groups();
+            let fm: f32 = gs.iter().map(|g| g.0 * g.1).sum();
+            // the reference for a rider of average income, as the place pair's rule; the car's
+            // minutes at the travellers' mean weight on money (T-1902: what the choice weighs)
+            all += t;
+            km += t * d as f64;
+            ref_c += t * r.alt(car_cost, split, from.w(), &m.mp).drive as f64;
+            if r.car {
+                cc += t * car_cost.at(from.w() * fm) as f64;
+                cc_w += t;
+                drive_m += t * (drive_min(d) * rt) as f64;
+                road_km += t * (d * ROAD_DETOUR * rk) as f64;
+            }
+            let solvable = try_rail && self.solvable(a, bb);
+            let mut offered = false;
+            let th0 = p.band_unsoftened(self.base.band_of_d2(d * d * 1e6));
+            let (ra, rb) = (&self.access[a], &self.access_work[bb]);
+            let mix = solvable.then(|| rail_mix_x(&re, s, p.fare_min, ra, rb, p.beta, p.soften(th0, r.alt(car_cost, split, from.w() * fm, &m.mp).car), fx.as_ref(), self.fare_d(a, fm), &mut terms, &mut fares));
+            for &(share, f) in gs {
+                let tg = t * share as f64;
+                let alt = r.alt(car_cost, split, from.w() * f, &m.mp);
+                let mut frac = 0f64;
+                if let Some(mix) = mix {
+                    let (rail_c, sum) = (mix.at(self.fare_d(a, f), p.soften(th0, alt.car)), mix.sum);
+                    if sum > 0. {
+                        let bt = p.mode_beta(alt.car);
+                        if r.bounded() {
+                            // T-2216: as the pass
+                            frac = p.bound_share(rail_c, alt.car, 0., 1.) as f64;
+                            cut_off |= frac <= 0.;
+                        } else {
+                            let v = ((-bt * (rail_c - alt.drive)).clamp(-80., 80.) as f64).exp();
+                            frac = v / (alt.rest as f64 + v);
+                        }
+                        offered = true;
+                        rc += tg * rail_c as f64;
+                        rc_w += tg;
+                        // T-1902: the modes but rail as one figure rail is weighed against
+                        oc += tg * (alt.drive as f64 - (alt.rest as f64).ln() / bt as f64);
+                        let rt = tg * frac;
+                        let cost = |list: &[(usize, f32)], st: u32| list.iter().find(|e| e.0 == st as usize).map_or(0., |e| -(e.1.max(1e-30) as f64).ln() / beta);
+                        for &(sa, sb, v) in &terms {
+                            let x = rt * v / sum;
+                            let e = by.entry((sa, sb)).or_default();
+                            e.0 += x;
+                            e.1 += x * cost(ra, sa);
+                            e.2 += x * cost(rb, sb);
+                        }
+                    }
+                }
+                rail += tg * frac;
+                let rest = tg * (1. - frac);
+                air += rest * alt.air as f64;
+                car += rest * if r.car { 1. - alt.air as f64 } else { 0. };
+            }
+            if offered {
+                served += t;
+            } else if mix.is_some_and(|x| x.sum <= 0.) {
+                no_train = true;
+            }
+        };
+        let lean = lean_sign(day as usize);
         for &z in &near {
+            // T-4720: a far place pair's zone pairs under `min_trips` are never solved, but its corridor counts
+            // them (centre to centre, `place_eachway`); they join as one lump with no rail, on the places' rule
+            // at their distance. A near pair's corridor leaves them out too (`Market::near`).
+            let (mut lump, mut lump_at) = (0f64, None);
             for &b in &fars {
                 if z == b {
                     continue;
@@ -314,83 +388,28 @@ impl IntercityApi {
                 let (a, bb) = if dir == 0 { (z, b) } else { (b, z) };
                 let (za, zb) = (&m.zones[a], &m.zones[bb]);
                 let trips = m.eachway(za, zb);
-                if !m.pr(za.place, zb.place).solved() {
+                let pr = m.pr(za.place, zb.place);
+                if !pr.solved() {
                     no_alt = true;
                 }
+                // T-1373, T-1374: a rush day's trips lean by their places and zones
+                let t = || w[z] * trips * sh * (1. + (lean * m.zone_lean(za, zb)) as f64);
                 if trips < m.rule.min_trips {
+                    if !pr.near && trips > 0. {
+                        lump += t();
+                        lump_at.get_or_insert((a, bb));
+                        n += 1.;
+                    }
                     continue;
                 }
-                // T-1373, T-1374: a rush day's trips lean by their places and zones
-                let t = w[z] * trips * sh * (1. + (lean_sign(day as usize) * m.zone_lean(za, zb)) as f64);
-                let r = m.zone_rule(za, zb);
-                let (from, to) = (&m.places[za.place], &m.places[zb.place]);
-                let split = r.split_car(from, to);
-                let d = m.zone_km(za, zb) as f32;
-                let (rt, rk) = m.zone_ratios(&r, za, zb);
-                let car_cost = r.zone_car(d, zb.park, (rt, rk));
-                // T-1431: each income group of the place the trip starts from, as the pass
-                // (T-1520: one logsum at the groups' mean)
-                let gs = from.groups();
-                let fm: f32 = gs.iter().map(|g| g.0 * g.1).sum();
-                // the reference for a rider of average income, as the place pair's rule; the car's
-                // minutes at the travellers' mean weight on money (T-1902: what the choice weighs)
-                all += t;
-                km += t * d as f64;
-                ref_c += t * r.alt(car_cost, split, from.w(), &m.mp).drive as f64;
                 n += 1.;
-                if r.car {
-                    cc += t * car_cost.at(from.w() * fm) as f64;
-                    cc_w += t;
-                    drive_m += t * (drive_min(d) * rt) as f64;
-                    road_km += t * (d * ROAD_DETOUR * rk) as f64;
-                }
-                let solvable = self.solvable(a, bb);
-                let mut offered = false;
-                let th0 = p.band_unsoftened(self.base.band_of_d2(d * d * 1e6));
-                let (ra, rb) = (&self.access[a], &self.access_work[bb]);
-                let mix = solvable.then(|| rail_mix_x(&re, s, p.fare_min, ra, rb, p.beta, p.soften(th0, r.alt(car_cost, split, from.w() * fm, &m.mp).car), fx.as_ref(), self.fare_d(a, fm), &mut terms, &mut fares));
-                for &(share, f) in gs {
-                    let tg = t * share as f64;
-                    let alt = r.alt(car_cost, split, from.w() * f, &m.mp);
-                    let mut frac = 0f64;
-                    if let Some(mix) = mix {
-                        let (rail_c, sum) = (mix.at(self.fare_d(a, f), p.soften(th0, alt.car)), mix.sum);
-                        if sum > 0. {
-                            let bt = p.mode_beta(alt.car);
-                            if r.bounded() {
-                                // T-2216: as the pass
-                                frac = p.bound_share(rail_c, alt.car, 0., 1.) as f64;
-                                cut_off |= frac <= 0.;
-                            } else {
-                                let v = ((-bt * (rail_c - alt.drive)).clamp(-80., 80.) as f64).exp();
-                                frac = v / (alt.rest as f64 + v);
-                            }
-                            offered = true;
-                            rc += tg * rail_c as f64;
-                            rc_w += tg;
-                            // T-1902: the modes but rail as one figure rail is weighed against
-                            oc += tg * (alt.drive as f64 - (alt.rest as f64).ln() / bt as f64);
-                            let rt = tg * frac;
-                            let cost = |list: &[(usize, f32)], st: u32| list.iter().find(|e| e.0 == st as usize).map_or(0., |e| -(e.1.max(1e-30) as f64).ln() / beta);
-                            for &(sa, sb, v) in &terms {
-                                let x = rt * v / sum;
-                                let e = by.entry((sa, sb)).or_default();
-                                e.0 += x;
-                                e.1 += x * cost(ra, sa);
-                                e.2 += x * cost(rb, sb);
-                            }
-                        }
-                    }
-                    rail += tg * frac;
-                    let rest = tg * (1. - frac);
-                    air += rest * alt.air as f64;
-                    car += rest * if r.car { 1. - alt.air as f64 } else { 0. };
-                }
-                if offered {
-                    served += t;
-                } else if mix.is_some_and(|x| x.sum <= 0.) {
-                    no_train = true;
-                }
+                let r = m.zone_rule(za, zb);
+                tally(a, bb, t(), r, m.zone_km(za, zb) as f32, m.zone_ratios(&r, za, zb), zb.park, true);
+            }
+            if let Some((a, bb)) = lump_at.filter(|_| lump > 0.) {
+                let (i, j) = (m.zones[a].place, m.zones[bb].place);
+                let r = m.pr(i, j);
+                tally(a, bb, lump, r, r.km as f32, (r.rt, r.rk), m.places[j].park as f32, false);
             }
         }
         // T-1229: each everyday pair's legs this period, its rail legs from the solve's share and the

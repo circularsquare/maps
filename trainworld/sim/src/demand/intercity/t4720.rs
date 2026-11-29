@@ -1,0 +1,33 @@
+//! T-4720: the trip explorer's longer trips between places from `NEAR_KM` apart are their corridor's.
+
+use super::tests::{have_packs, real_world, solve_all};
+use super::*;
+
+/// Duluth and Wausau, 312 km apart (a player's pair, Discord 11-28): nearly all their 6.6 million zone pairs are under
+/// `min_trips`, which the explorer once left out (half the corridor's trips). Over a weekday, both ways, within 1%.
+#[test]
+fn far_explorer_trips_are_the_corridors() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+    if !have_packs(root, &["suo", "mtn"]) {
+        return;
+    }
+    let mut a = IntercityApi::new(&real_world(root, Some(&["suo", "mtn"]))).unwrap();
+    a.set_chunk(MARKET_CHUNK);
+    a.set_network_ll(&[], &[], &[], &[], &[], &[]).unwrap();
+    solve_all(&mut a);
+    let (p, q) = (a.m.zones[0].place, a.m.zones.last().unwrap().place);
+    assert!(p != q && !a.m.pr(p, q).near);
+    let corridor = a.m.trips_alone(p.min(q), p.max(q));
+    let t0 = std::time::Instant::now();
+    let (mut long, mut air, mut car) = (0f64, 0f64, 0f64);
+    for k in 0..PERIODS {
+        let h = a.market_trip_between(k, WEEKDAY as u32, p as u32, -1, 0, q as u32, -1);
+        assert_eq!(h[0], 1.);
+        long += 2. * h[2];
+        air += 2. * h[4];
+        car += 2. * h[5];
+    }
+    eprintln!("corridor {corridor:.1}, explorer {long:.1} (air {air:.1}, car {car:.1}) in {} ms", t0.elapsed().as_millis());
+    assert!((long - corridor).abs() < 0.01 * corridor, "explorer {long} against the corridor's {corridor}");
+    assert!((air + car - long).abs() < 1e-6 * long, "with no network every trip drives or flies");
+}
