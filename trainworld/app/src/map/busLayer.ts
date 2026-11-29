@@ -1363,7 +1363,7 @@ export function busStopTip(w: WorldView, line: number, end: boolean, stop?: numb
   const way = l && stop !== undefined && stop >= 0 ? w.lineStats[l.id]?.oneWayAt[String(stop)] : undefined;
   const at = way !== undefined && ov ? l && w.lineStats[l.id]?.bus?.stops.find((x) => x.id === stop) : undefined;
   const others = stop !== undefined && stop >= 0 ? [...new Set(busPlaceOf(w, stop)?.stops.map((s) => s.line) ?? [])].filter((n) => n !== line) : [];
-  // T-4080: a stop the player named shows its name where the tag says "Bus stop"
-  const own = !end && stop !== undefined && stop >= 0 ? namedBusStops(w).get(String(stop)) : undefined;
-  return [end ? t("busLayer.endOfLine") : own ?? t("busLayer.busStop"), nameRow(w, line, at && ov && way !== undefined ? headingAtPlane(ov, at.x, at.y, way) : null), ...others.map((n) => nameRow(w, n))];
+  // T-4080: a stop the player named shows its name where the tag says "Bus stop" (T-4378: an end too)
+  const own = stop !== undefined && stop >= 0 ? namedBusStops(w).get(String(stop)) : undefined;
+  return [own ?? (end ? t("busLayer.endOfLine") : t("busLayer.busStop")), nameRow(w, line, at && ov && way !== undefined ? headingAtPlane(ov, at.x, at.y, way) : null), ...others.map((n) => nameRow(w, n))];
 }

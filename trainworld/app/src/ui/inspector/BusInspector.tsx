@@ -390,7 +390,8 @@ export function BusInspector({ id }: { id: string }) {
   const names = stationNames(w);
 
   const times = st.fromStartByLevel[lev] ?? st.fromStartS;
-  const rows = stopRows(bus, namedBusStops(w));
+  const named = namedBusStops(w);
+  const rows = stopRows(bus, named);
   const ferry = !!bus.ferry;
   const drawing = ferry ? tool.value === "ferry" && ferryDraft.value?.line === l.num : tool.value === "bus" && busDraft.value?.line === l.num;
   const editingStops = tool.value === "line" && lineDraft.value.line === l.num;
@@ -428,7 +429,8 @@ export function BusInspector({ id }: { id: string }) {
   };
 
   const shown = title.shown;
-  const stopName = (r: StopRow & { kind: "end" | "station" }) => (r.kind === "end" ? endName.get(r.i) ?? t("busInspector.end") : names.get(r.station) ?? t("busInspector.station"));
+  // T-4378: an end the player named shows that name, else its place's
+  const stopName = (r: StopRow & { kind: "end" | "station" }) => (r.kind === "end" ? named.get(String(bus.stops[r.i].id)) ?? endName.get(r.i) ?? t("busInspector.end") : names.get(r.station) ?? t("busInspector.station"));
   // T-2919: the rail panel's order and stop times: the north (or west) end on top, each stop's time
   // from the one on top after its name
   const first = bus.stops[0], last = bus.stops[bus.stops.length - 1];
