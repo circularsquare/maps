@@ -683,9 +683,13 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
   Once clear, a train that reaches a stand its own timetable has (a hold at a merge, which the timetable
   charges to it already) leaves it when the timetable says, the stand cut by the lag [T-2199]: else the
   trains queued behind one standing out a merge wait each stand a copy of it, and the lag grows down the queue.
-  A train still held when its next trip is due takes that trip late by the rest. At most 20 minutes
-  behind (past that it is let through), and a clock jump of over 15 minutes starts every train on
-  its timetable. Clicks, hover tags, the train panel and following a selected train use the drawn
+  A train still held when its next trip is due takes that trip late by the rest, and so on down its
+  train's later trips not started yet, so no train is drawn twice. At most 20 minutes behind: a train
+  that would be held later (a timetable that cannot be drawn, such as an express with nowhere to pass
+  its local) is dropped instead of drawn through the train it waits for, at single track too, and so
+  are its train's later trips already due; it comes back on time at its first departure not yet due
+  [T-3264, `LAG_DROPPED`]. A clock jump of over 15 minutes starts every train on its timetable.
+  Clicks, hover tags, the train panel and following a selected train use the drawn
   place. `?perfOff=follow` or `renderer.follow` turns it off.
 - **Places at a line's end** [T-2980, T-2986, `map/terminalBays.ts`]: where a line ends on double
   track at a dead end with a terminal (T-1281), its trains use both platforms, and so do those at a through
@@ -706,9 +710,12 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
   splits [T-3202, T-3212] has two places there, the split's two tracks, the crossover 60 m
   past where they join, and each arriving train takes the place free longest, so the train it meets
   there stands on the other. A train standing at such an end holds no one on its track; one due at a place still
-  taken (its train standing there, or leaving and not yet off the platform, but not one standing
-  for the single track until it is in) stands short of
-  the crossover, 30 m before it, until it is free. One place only (a through platform without a
+  taken (its train standing there, or leaving and not yet off the platform, or another due there
+  ahead of it and already past its own hold point; but not one standing for the single track until it
+  is in) stands short of the crossover, 30 m before it, until it is free, or where its timetable
+  stands it for the place, if that is further on with its front short of the platform (T-3231). One
+  already past that point stays its length and 30 m behind the one ahead, and one behind a train
+  waiting there stays that far behind it. One place only (a through platform without a
   terminal): the train ahead holds it, as above. A line with places at its ends is guarded
   even alone on its track (`TrainGuard.placeLines`, T-2986), so a stand longer than its headway at a
   one-place end holds the next train back instead of drawing two there. Clicks and the train panel use the
