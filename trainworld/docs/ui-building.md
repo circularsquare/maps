@@ -764,7 +764,10 @@ switch on, the track tool follows the real network the layer draws.
   1 m), or for a joint that is not joined, onto the joint itself when that is nearer (each tried in
   turn, nearest first). It moves at most half the platform and 2 m, so a pointer on another station's platform
   stays refused ("There is already a station here."), while one anywhere off it, or at a junction,
-  gets the nearest place that fits. Short of room at both ends, or any other refusal (water, a
+  gets the nearest place that fits. A spot whose platform would lie on a ramp (`PlatformNotLevel`, T-2268, T-1970)
+  slides along the track to the nearest level stretch that holds the platform with 2 m to spare each side, the
+  foot of the ramp or of the next one, at most 400 m (`levelNear`; `rampSpans` reads the ramps from the edge's
+  points); the ramp is not reshaped. Short of room at both ends, or any other refusal (water, a
   crossing), stays and says why; of the room refusals the tag names one, in the order station,
   junction, joint, track end (`describeIssues`).
 - **Placement help** [T-312, T-412]: with the pointer snapped to track the tag says how far the
