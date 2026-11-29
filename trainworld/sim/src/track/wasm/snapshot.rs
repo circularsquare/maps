@@ -119,10 +119,10 @@ impl TrackApi {
         out
     }
     /// An edge as a polyline (x, y pairs, local metres), `lateral` metres to the left.
-    pub fn edge_polyline(&self, e: u32, lateral: f64) -> Vec<f32> {
+    pub fn edge_polyline(&self, e: u32, lateral: f64) -> Vec<f64> {
         let mut pts = vec![];
         geom::sample(self.w.net.edge_pieces(e), 50.0, 0.05, lateral, &mut pts);
-        pts.iter().flat_map(|p| [p[0] as f32, p[1] as f32]).collect()
+        pts.iter().flat_map(|p| [p[0], p[1]]).collect()
     }
     /// Per live node, 10 numbers: id, x, y, level, edge ends, constructed edge ends, flags (1
     /// flying, 2 moves through it can cross, T-3103; 4 one-way track runs in with no way on, 8 one-way
