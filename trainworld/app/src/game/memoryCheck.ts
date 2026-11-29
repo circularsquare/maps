@@ -5,6 +5,10 @@
 // 8 GB, when the whole game would take most of it. Thresholds: DECISIONS.md 2026-10-24 (T-1197).
 // T-1223: zones not looked at are held coarse (workers/demandLod.ts), so a game is judged at the least
 // it can take: its biggest zone fine and the rest coarse (every zone coarse with the setting, T-4117).
+// T-4744: before loading, a saved game is judged on the zones its stations are in, the least its workers
+// will hold; its `opened` list also keeps every zone track crosses or a station once reached, which no worker
+// holds (551 against 336 on a player's East Asia save). The zones the network reaches are judged again once
+// it is in (demandClient's `stationsAhead`).
 
 import { t } from "../i18n";
 import { cityById, isCity } from "./cities";
@@ -61,10 +65,10 @@ export function memoryRefusal(zones: readonly string[], soft = false): Refusal |
   return null;
 }
 
-/** The zones a saved game reaches: those its save lists as opened, else (a save from before T-729) the
- * cities its slot's stations are in. */
+/** The zones a saved game's demand will hold at least: those its slot's stations are in; a file, which has no
+ * slot, by the zones its save lists as opened. */
 export function zonesOf(header: SaveHeader | null, cities?: string[]): string[] {
-  return header?.opened ?? cities ?? [];
+  return cities?.length ? cities : header?.opened ?? [];
 }
 
 /** T-1197: why the save in `bytes` (a file) or slot `key` will not fit here; null if it will or cannot be read. */

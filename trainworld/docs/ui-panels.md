@@ -1731,13 +1731,16 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   while they live (about 2.5 GB each after all of China), so this is the one way the last game's
   memory goes. The switch leaves the address bar, so reloading from there opens the start menu.
 - **A game too big for the device is refused** [T-1197; `game/memoryCheck.ts`]: before a saved game
-  opens (the start menu, Open, Open a file, Open as a copy), its zones (the save's opened zones, else its
-  slot's cities) give each solving worker's memory, 0.7 GB plus 1.2 GB per billion local trips a day
+  opens (the start menu, Open, Open a file, Open as a copy), the zones its stations are in (a file, which
+  has no slot: the save's opened zones) give each solving worker's memory, 0.7 GB plus 1.2 GB per billion local trips a day
   of those zones, and the whole game's, 1.5 GB plus 15 MB a zone plus the workers'. A worker over
   3.5 GB (a browser worker cannot pass 4) or, on a device reporting under 8 GB, a game over three
   quarters of it is refused: the start menu shows the reason over the saved games, and in a game a
   notice says it ("Not enough memory. This save needs about 4.3 GB and your device has about 4 GB.
-  This game works best on a computer.") [T-2545].
+  This game works best on a computer.") [T-2545]. Once the network is in, the zones it reaches (a
+  station within 4.5 km) are judged again, and a worker over 3.5 GB stops the load with the same reason
+  and Play without demand [T-4744]; a save's opened zones also keep every zone track crosses or a station
+  once reached, which no worker holds.
 - **The bar is three stages, each with its share** [T-1195, notes/T-1195.md; `game/loadBar.ts`]: the
   game, the city data and the solve each get the share of the bar their expected times give them,
   and the stage in hand moves inside its share by what has landed (bytes downloaded, packs open in
