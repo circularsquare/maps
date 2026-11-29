@@ -569,7 +569,8 @@ Run with `..\venv\Scripts\python.exe` (the maps venv).
   `data/work/worldplan/`); `check` adds the eight-pack test and the next-50 picture; `row <pack>
   <out.json>` plans one existing pack's metro as if the pack did not exist (a test build, T-537);
   `metros --countries US` plans a FUA country's metro rows alone, touching no other row (T-1015);
-  `zones --countries ES[,PT]` a country's zone rows (T-723).
+  `zones --countries ES[,PT]` a country's zone rows (T-723). `ground_detour.py`: its mountain gate's people detour on
+  market_drives' lattice (T-4687).
 - `seams.py [--dry]`: zone lines through one continuous city and their commute factors, written to
   `borders.json` `seamless` for `joint_gravity` (T-1192, docs/zones.md 4); about 3 minutes. Every join runs it first,
   and `join --reseam` solves again where a factor moved (T-2112, docs/world-run.md "Seamless pairs").

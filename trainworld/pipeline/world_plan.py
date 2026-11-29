@@ -44,6 +44,7 @@ from shapely import STRtree, contains_xy, make_valid, union_all  # noqa: E402
 from shapely.geometry import mapping, shape  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # its siblings under -I too, as the rebuild queue runs it
+import ground_detour  # noqa: E402
 from maps_root import MAPS  # noqa: E402  (the main checkout: an agent tree lacks citybrowser/)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -93,6 +94,9 @@ SHED_SHARE = 0.1         # an arm a wrapping zone sheds before halving holds at 
 PARTNER_SHARE = 0.5
 COMPACT_HULL = 0.75
 COMPACT_SLACK = 0.05
+# T-4687: a join by shape alone also keeps the joined zone's people detour on the ground
+# (ground_detour.py) within this of its flatter part's own, so no zone joins across a mountain range
+MOUNTAIN_RISE = 0.30
 # travel without commuting data (T-1140): GHSL people on GRAVITY_KM cells, people x people x the zone
 # curve d^-0.8 exp(-d/30 km), pairs within GRAVITY_REACH_KM
 GRAVITY_KM = 20.0
@@ -2245,6 +2249,20 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
         h = g.convex_hull.area
         return g.area / h if h else 1.0
 
+    detours = {}
+
+    def detour(ids):
+        k = frozenset(ids)
+        if k not in detours:
+            ps = [by[i].px for i in ids if by[i].px is not None]
+            detours[k] = ground_detour.people_detour(*(np.concatenate([q[j] for q in ps]) for j in range(3)), INV) if ps else None
+        return detours[k]
+
+    def mountains(z, o):
+        """How much the joined zone's people detour exceeds the flatter part's own (T-4687)."""
+        u, a, b = detour(zones[z] + zones[o]), detour(zones[z]), detour(zones[o])
+        return 0.0 if None in (u, a, b) else u - min(a, b)
+
     def accept(z, o):
         """(passes, how): o gets PARTNER_SHARE of z's travel with its biggest partner, or the union of
         the two is compact (T-1140)."""
@@ -2260,6 +2278,9 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
         bigger = max((geo(z), geo(o)), key=lambda g: g.area)
         c = hull(union_all([geo(z), geo(o)]))
         if c >= min(COMPACT_HULL, hull(bigger) - COMPACT_SLACK):
+            rise = mountains(z, o)
+            if rise > MOUNTAIN_RISE:
+                return False, f"partner {r:.2f}, compact {c:.2f}, mountains {rise:.2f}"
             return True, f"compact {c:.2f}"
         return False, f"partner {r:.2f}, compact {c:.2f}"
 
@@ -3921,7 +3942,8 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
                        + (f" (or {ZONE_MIN_POP:,} over {big:,.0f} km2)" if big else "")
                        + f": under {ZONE_MIN_POP:,} into the zone it travels with most, then a neighbour keeping both within {cap:,} "
                        f"that is a travel partner ({PARTNER_SHARE:.0%} of its biggest partner's travel), else one making a compact zone "
-                       f"({COMPACT_HULL:.0%} of its convex hull, or within {COMPACT_SLACK:.2f} of the bigger part's) unless both hold "
+                       f"({COMPACT_HULL:.0%} of its convex hull, or within {COMPACT_SLACK:.2f} of the bigger part's; its people's ground "
+                       f"detour within {MOUNTAIN_RISE:.2f} of the flatter part's, T-4687) unless both hold "
                        f"an urban centre of {city_pop:,} (T-1191)"
                        + (f", never between people centres over {rule['join_km']:g} km apart" if rule.get("join_km") else "")
                        + ", partners first, "
