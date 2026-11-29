@@ -286,6 +286,7 @@ table.sched td.sched-offset .stepper .v { min-width: 50px; }
 /* the departures board, under the schedule: hour rows, each direction's minutes in its own column */
 .sp-tools .sp-board-h { margin: 0; flex: none; }
 .sp-left .sp-tools { margin-top: 16px; }
+.sp-wait { margin: -2px 0 8px; font-size: 12px; }
 .sp-board { max-height: 340px; overflow-y: auto; font-size: 11px; font-variant-numeric: tabular-nums; border-top: 1px solid var(--rule); }
 .sp-row { display: grid; grid-template-columns: 26px repeat(var(--runs), minmax(0, 1fr)); column-gap: 8px; min-height: 17px; align-items: center; border-bottom: 1px solid var(--shade); }
 .sp-row.sp-heads { position: sticky; top: 0; z-index: 1; background: var(--bg); border-bottom: 1px solid var(--rule); }

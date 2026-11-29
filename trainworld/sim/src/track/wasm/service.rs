@@ -63,6 +63,20 @@ impl TrackApi {
         self.gaps = sent;
         out
     }
+    /// T-4515: the departures board's readout for line `line` leaving station node `node` in demand period `q`: per shared
+    /// stretch it leaves on, `[run, mean wait s, wait s if evenly spaced, other line count, their lines...]`. Empty
+    /// while the real-gap waits are off (what it shows is what demand takes), and where the stop is on no shared stretch.
+    pub fn station_wait(&self, line: u32, node: u32, q: u32) -> Vec<f64> {
+        if !self.real_gaps {
+            return vec![];
+        }
+        let mut out = vec![];
+        for w in crate::track::span::gaps::station_waits(&self.w.net, &self.w.svc, line, node, q as usize) {
+            out.extend([w.run as f64, w.wait, w.even, w.lines.len() as f64]);
+            out.extend(w.lines.iter().map(|&l| l as f64));
+        }
+        out
+    }
     /// T-4543: switch the waits from real gaps (`shared_gaps`) on or off; off at first.
     pub fn set_real_gaps(&mut self, on: bool) {
         self.real_gaps = on;

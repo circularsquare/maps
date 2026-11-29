@@ -296,7 +296,7 @@ const STOP_QUERIES = new Set(["stopTiers", "stopGap", "insertStop", "clickPath",
 const STOP_KINDS = new Set<ToClock["kind"]>(["income", "points", "regionShares", "chargeShares", "clock"]);
 /** demand's results and the clock: money, riders and trips, none of which a blueprint changes */
 const HELD_KINDS = new Set<ToClock["kind"]>(["income", "points", "regionShares", "riders", "transfers", "epoch", "clock"]);
-const HELD_QUERIES = new Set(["today", "lineAccount", "linePeriods", "linesPeriods", "lineWaits", "lineTrips", "stationDeps", "lineHeld"]);
+const HELD_QUERIES = new Set(["today", "lineAccount", "linePeriods", "linesPeriods", "lineWaits", "lineTrips", "stationDeps", "stationWait", "lineHeld"]);
 /** T-2404: the blueprint edges the last edit made or changed, local x, y, z each, for the client's
  * stand-ins while their state is held (read from the track model, not kept: one may be gone) */
 export function heldEdges(): Float32Array[] {
