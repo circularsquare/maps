@@ -1,6 +1,7 @@
 // T-3956: the selection bar's track picture (notes/T-3444-design/03-tools.md "The second click"): one short stroke per
 // track of the place picked, red where trains head east (north on north-south track), blue the other way, grey both
-// ways, the picked ones bold. A click on a stroke picks that one track; on the one picked, the whole place again.
+// ways, the picked ones bold, each with a small arrowhead at the end its trains head to (both ends two way, T-4848). A
+// click on a stroke picks that one track; on the one picked, the whole place again.
 // T-4024: with the whole place picked, a + above and below adds a track on that side (Add a track).
 
 import { t } from "../i18n";
@@ -15,6 +16,9 @@ import { useLatestAnswer } from "./useClockQuery";
 import { queryClock } from "../workers/clockClient";
 
 const W = 36, STEP = 8, PAD = 4, PLUS = 10;
+/** T-4848: an arrowhead's length and half its height, px, on a bold (picked) stroke and a thin one: under half STEP, so
+ * the heads of tracks side by side stay apart */
+const HEAD = { on: [5, 3], off: [4.5, 2.5] } as const;
 
 /** T-4024: Add a track's preview for the pick's pieces on `side` (1 left, -1 right of the first, 0 the roomier side):
  * whether it can, its hover (the price and the segments, or why not; null while asked for) and the counts its notice
@@ -49,11 +53,13 @@ export function TrackPicture() {
   const up = useAddTrack(top ? [top.id] : [], top && leftUp(top) ? 1 : -1);
   const down = useAddTrack(bottom ? [bottom.id] : [], bottom && leftUp(bottom) ? -1 : 1);
   if (!w || !place || tracks.length < 2) return null;
-  const colour = (tr: PlaceTrack) => {
-    if (tr.dir === null) return "var(--none-grey)";
+  // where a track's trains head in the picture, whose right is east (north on north-south track): 1 right, -1 left, 0 both
+  const heading = (tr: PlaceTrack): -1 | 0 | 1 => {
+    if (tr.dir === null) return 0;
     const b = boundOf(w, row(tr.edge), tr.dir);
-    return b === "east" || b === "north" ? "var(--dl-high)" : "var(--dl-low)";
+    return b === "east" || b === "north" ? 1 : -1;
   };
+  const colour = (h: number) => (h === 0 ? "var(--none-grey)" : h > 0 ? "var(--dl-high)" : "var(--dl-low)");
   const label = (tr: PlaceTrack) => t("trackInspector.oneTrack", { bound: tr.dir === null ? "both" : boundOf(w, row(tr.edge), tr.dir) });
   const pickTrack = (tr: PlaceTrack) => {
     const again = !!picked && picked.length === 1 && isPicked(tr, picked, []);
@@ -72,11 +78,18 @@ export function TrackPicture() {
       {top && plus(up, top, leftUp(top) ? 1 : -1)}
       <svg width={W} height={h} viewBox={`0 0 ${W} ${h}`}>
         {tracks.map((tr, i) => {
-          const y = PAD + STEP * i, on = isPicked(tr, picked, p.edges);
+          const y = PAD + STEP * i, on = isPicked(tr, picked, p.edges), h = heading(tr), c = colour(h);
+          const [len, half] = on ? HEAD.on : HEAD.off;
+          // the stroke runs into the head, its round end inside it
+          const head = (to: 1 | -1) => { const tip = to > 0 ? W - 1 : 1, base = tip - to * len; return `M${tip} ${y}L${base} ${y - half}L${base} ${y + half}Z`; };
           return (
             <g key={`${tr.edge}:${tr.slot}`} class="tp-track" onClick={() => pickTrack(tr)} role="button" aria-label={label(tr)} aria-pressed={on}>
               <rect x={0} y={y - STEP / 2} width={W} height={STEP} fill="transparent" stroke="none" />
-              <line x1={2} x2={W - 2} y1={y} y2={y} stroke={colour(tr)} stroke-width={on ? 4 : 2} stroke-linecap="round" opacity={on ? 1 : 0.55} />
+              <g opacity={on ? 1 : 0.55}>
+                <line x1={h <= 0 ? 1 + len : 2} x2={h >= 0 ? W - 1 - len : W - 2} y1={y} y2={y} stroke={c} stroke-width={on ? 4 : 2} stroke-linecap="round" />
+                {h >= 0 && <path d={head(1)} fill={c} stroke="none" />}
+                {h <= 0 && <path d={head(-1)} fill={c} stroke="none" />}
+              </g>
             </g>
           );
         })}

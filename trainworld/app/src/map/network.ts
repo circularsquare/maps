@@ -897,9 +897,13 @@ const OFFSET_STEP_M = 5;
 interface LanePoints { lpts: Float32Array; lane: number | Uint8Array; src: number[] | null; more?: { pts: Float32Array; src: number[] }[] }
 
 /** A piece's tracks (T-3955, `ClockEdge.offsets`): per track its offset and where it is drawn at the piece's a and
- * b ends, m left looking from a to b; without rows, today's: single on the centre line, double 2 m either side. */
+ * b ends, m left looking from a to b; without rows, today's: single on the centre line, double 2 m either side (more
+ * tracks as far apart about it). */
 const offsetsOf = (e: Pick<ClockEdge, "offsets" | "tracks">): number[] =>
-  e.offsets?.length ? e.offsets : e.tracks === 2 ? [-HALF_GAP_M, -HALF_GAP_M, -HALF_GAP_M, HALF_GAP_M, HALF_GAP_M, HALF_GAP_M] : [0, 0, 0];
+  e.offsets?.length ? e.offsets
+    : e.tracks === 2 ? [-HALF_GAP_M, -HALF_GAP_M, -HALF_GAP_M, HALF_GAP_M, HALF_GAP_M, HALF_GAP_M]
+    : e.tracks > 2 ? Array.from({ length: e.tracks * 3 }, (_, k) => (Math.floor(k / 3) - (e.tracks - 1) / 2) * 2 * HALF_GAP_M)
+    : [0, 0, 0];
 
 /** Whether a track's drawn offset changes along its piece (`offsetsOf`'s triples). */
 const offsetsMove = (o: readonly number[]) => {
@@ -988,19 +992,6 @@ function heldAt(i: number, edges: readonly ClockEdge[], parts: readonly ArrayLik
 /** `Held` as a cache key. */
 const heldKey = (h: Held | null) => (h ? h.map((n) => n.map((q) => `${+q.double}:${q.pts.length}:${q.pts[2]}:${q.pts[3]}:${q.pts[q.pts.length - 2]}`).join(";")).join("|") : "");
 
-/**
- * T-3955 (T-3444 stage 3d): an edge's points as drawn from its tracks (`offsetsOf`): each track at its own offset,
- * eased at each end to where the sim says it meets the node (`TrackApi::track_rows`): single track over EASE_M
- * (smoothly; on a piece shorter than that, from one end's to the other's over its length), the tracks of a piece of
- * more over TAPER_M (evenly, half the piece at most each end). One track is drawn shifted off the centre line, two as
- * one stroke at their middle with their gap as its `Strokes.lane`, more each on its own (`LanePoints.more`). Points
- * are added every OFFSET_STEP_M where any offset changes.
- */
-/** T-3956: polyline `pts` shifted `off` m to its left all along (one track of double track, `HALF_GAP_M` out). */
-export function shiftedLine(pts: Float32Array, off: number): Float32Array {
-  return trackPoints(pts, [off, off, off]).lpts;
-}
-
 const NO_TRACKS: number[] = [];
 /** T-4644: a stop this close (m) to the end of an entry's window is at its end, not inside it */
 const CUT_TOL_M = 1;
@@ -1076,6 +1067,14 @@ function leadLane(ec: EdgeEntry, offs: readonly number[], t: number): LanePoints
  * keeps to, as the sim's tracks run by default (`default_way`): the one on its running side (`right` the right) */
 const keptTrack = (offs: readonly number[], rev: boolean, right: boolean) => ((offs[0] > offs[3]) === (rev === right) ? 0 : 1);
 
+/**
+ * T-3955 (T-3444 stage 3d): an edge's points as drawn from its tracks (`offsetsOf`): each track at its own offset,
+ * eased at each end to where the sim says it meets the node (`TrackApi::track_rows`): single track over EASE_M
+ * (smoothly; on a piece shorter than that, from one end's to the other's over its length), the tracks of a piece of
+ * more over TAPER_M (evenly, half the piece at most each end). One track is drawn shifted off the centre line, two as
+ * one stroke at their middle with their gap as its `Strokes.lane`, more each on its own (`LanePoints.more`). Points
+ * are added every OFFSET_STEP_M where any offset changes.
+ */
 function trackPoints(pts: Float32Array, offs: readonly number[], held?: Held, apart = false): LanePoints {
   const n = pts.length / 3, tracks = offs.length / 3;
   // on the centre line, or double track 2 m either side all along: the points as given (T-4038: unless its tracks are
@@ -1150,6 +1149,23 @@ function trackPoints(pts: Float32Array, offs: readonly number[], held?: Held, ap
   const first = stroke((x) => offAt(0, x), null);
   const more = Array.from({ length: tracks - 1 }, (_, t) => stroke((x) => offAt(t + 1, x), null)).map((s) => ({ pts: s.pts, src: s.src }));
   return { lpts: first.pts, lane: 0, src: first.src, more };
+}
+
+/** T-4847: the tracks of `offs` (`offsetsOf`, the sim's id order) by slot, from the left looking a to b (TWT7's order,
+ * as `OneTrack.slot` and `TrackEdge.ways` count them): the left one has the largest offset. */
+const slotOrder = (offs: readonly number[]) => Array.from({ length: offs.length / 3 }, (_, t) => t).sort((p, q) => offs[q * 3] - offs[p * 3]);
+
+/** T-4847: each track's offset from piece `e`'s centre line, m left looking a to b, by slot from the left. */
+export function slotOffsets(e: Pick<ClockEdge, "offsets" | "tracks">): number[] {
+  const offs = offsetsOf(e);
+  return slotOrder(offs).map((t) => offs[t * 3]);
+}
+
+/** T-3956, T-4847: each track of piece `e` alone as it is drawn along its centre line `pts` (x, y, z triples), by slot
+ * from the left: one track picked is outlined, and found under the pointer, on its own track whatever the count. */
+export function slotLines(pts: Float32Array, e: Pick<ClockEdge, "offsets" | "tracks">): Float32Array[] {
+  const offs = offsetsOf(e), lp = trackPoints(pts, offs, undefined, true);
+  return slotOrder(offs).map((t) => (t === 0 ? lp.lpts : lp.more?.[t - 1]?.pts ?? lp.lpts));
 }
 
 /**

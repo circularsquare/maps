@@ -1,7 +1,8 @@
 // T-3950: the one rule every tool picks track by under the pointer (notes/T-3444-design/03-tools.md "One rule all
 // tools share"). A tool names the edge under the pointer, the point, and what it asks for: "whole" is every track of
 // the bundle there (4 tracks: that piece and the piece of each other slot level with it), "piece" the piece alone.
-// A piece of double track is one edge holding two tracks, so one track is the piece and its way (`OneTrack`, T-3956).
+// A piece is one edge holding all its tracks, so one track is the piece and its slot (`OneTrack`, T-3956), on any count
+// (T-4847).
 // Main thread, from the rows' bundle and slot (T-3949) and the drawn geometry, so a hover and a click agree.
 
 import type { PickPart } from "../game/pickParts";
@@ -9,6 +10,7 @@ import type { TrackEdge, WorldView } from "../game/types";
 import { world } from "../game/world";
 import { kAtY } from "./geo";
 import { live } from "./live";
+import { slotLines } from "./network";
 import { fractionAlong } from "./stationSnap";
 
 export type TrackAsk = "whole" | "piece";
@@ -90,26 +92,24 @@ export function pickAt(edge: number, at: [number, number] | null, ask: TrackAsk 
   return out.filter((f) => f === edge || ids.get(f)?.built === built);
 }
 
-/** One track of a piece of double track, by its slot from the left looking a to b (TWT7's order, T-3957): 0 the left,
- * 1 the right. Its way is the piece's (`game/oneTrack.ts` `trackDir`). */
+/** One track of a piece of two or more tracks, by its slot from the left looking a to b (TWT7's order, T-3957): 0 the
+ * left. Its way is the piece's (`game/oneTrack.ts` `trackDir`). */
 export interface OneTrack { edge: number; slot: number }
 
-/** The track of piece `edge` under the local point `at`: on double track the one on the pointer's side of its centre
- * line; null for single track. */
+/** The track of piece `edge` under the local point `at` (its middle when absent): of two or more, the one drawn nearest
+ * the pointer (T-4847: one of 15 as one of 2); null for single track. */
 export function trackUnder(edge: number, at: [number, number] | null): OneTrack | null {
   const w = world.peek(), e = w?.edges.find((x) => x.id === edge), pts = live.overlay?.renderer.net?.edgePts.get(edge);
-  if (!e || e.tracks !== 2 || e.crossover || !pts || pts.length < 6) return null;
+  if (!e || e.tracks < 2 || e.crossover || !pts || pts.length < 6) return null;
+  const lines = slotLines(pts, e);
+  if (lines.length !== e.tracks) return null;
   const [x, y] = at ?? middle(pts);
-  let best = Infinity, left = true;
-  for (let k = 0; k + 5 < pts.length; k += 3) {
-    const x0 = pts[k], y0 = pts[k + 1], dx = pts[k + 3] - x0, dy = pts[k + 4] - y0, l2 = dx * dx + dy * dy;
-    if (!(l2 > 0)) continue;
-    const t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / l2));
-    const d = (x0 + t * dx - x) ** 2 + (y0 + t * dy - y) ** 2;
-    // (local y runs south, so the left side looking along the piece has the cross product negative)
-    if (d < best) [best, left] = [d, dx * (y - y0) - dy * (x - x0) < 0];
-  }
-  return { edge, slot: left ? 0 : 1 };
+  let best = Infinity, slot = 0;
+  lines.forEach((l, s) => {
+    const d = nearestPoint(l, x, y)[2];
+    if (d < best) [best, slot] = [d, s];
+  });
+  return { edge, slot };
 }
 
 /** A pick: its pieces, and `tracks` when it is narrowed to tracks of double track pieces, one each (one track by the

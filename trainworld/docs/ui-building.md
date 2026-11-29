@@ -906,14 +906,16 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   one rule: given the piece under the pointer and the point, "whole" is that piece and, for each other slot of its
   bundle (T-3949), the piece nearest the point within 15 m (the sim's "level with"), built as the clicked piece is.
   A click picks track whole; a click on track that is already the whole pick narrows it to the one track under the
-  pointer, on any count (the pointer's side of a double piece's centre line; T-3956), and the next click picks it
-  whole again. Under a line, plain selecting's repeat click goes line, the whole, the one track, then the line again.
-  The map highlights only the track picked. The bar's **track picture** (`ui/TrackPicture.tsx`, `game/oneTrack.ts`)
-  shows the place's tracks as short strokes from its north side (west for north-south track), red where trains head
-  east (north), blue the other way, grey both ways, the picked ones bold; a click on a stroke picks that track, on
-  the picked one the whole again. With one track of a double picked, Remove takes that track alone
-  (`TrackApi::delete_tracks`, by slot): the piece becomes single track running the other track's way, set as the player's,
-  joined to that track at nodes of double track, and drawn on the piece's centre line between its ends; its lines take
+  pointer, on any count (the track of the piece drawn nearest the pointer, a piece of 15 as one of 2; T-3956, T-4847),
+  and the next click picks it whole again. Under a line, plain selecting's repeat click goes line, the whole, the one
+  track, then the line again.
+  The map highlights only the track picked, on its own track (each track of a piece of more than two picked whole).
+  The bar's **track picture** (`ui/TrackPicture.tsx`, `game/oneTrack.ts`) shows the place's tracks as short strokes
+  from its north side (west for north-south track), red where trains head east (north), blue the other way, grey both
+  ways, each with a small arrowhead at the end its trains head to (both ends two way; T-4848), the picked ones bold; a
+  click on a stroke picks that track, on the picked one the whole again. With one track of a double picked, Remove
+  takes that track alone (`TrackApi::delete_tracks`, by slot; of a piece of more, the track model refuses it for now,
+  T-4856): the piece becomes single track running the other track's way, set as the player's, joined to that track at nodes of double track, and drawn on the piece's centre line between its ends; its lines take
   another way through their stops, or it is refused naming the line ("{line} has no other way between its
   stations."). The bar's 1, 2 and 4 hide while one track is picked. Its "Run trains one way" switch (on when every
   picked track runs one way; off makes them two-way, on gives a two-way one the running side's way) and "Reverse

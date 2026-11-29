@@ -29,8 +29,8 @@ export interface BpPicked {
   /** T-1898: the nodes a drag of the pick moves, where a box picked only those inside it; absent,
    * every end of the picked track and every picked station (`dragNodes`) */
   nodes?: number[];
-  /** T-3956: the pick narrowed to one track of double track (the second click), or T-3957 to a traced track (a double
-   * click), one track of each piece; `edges` is then those pieces */
+  /** T-3956: the pick narrowed to one track of a piece of two or more (the second click; any count, T-4847), or T-3957
+   * to a traced track (a double click), one track of each piece; `edges` is then those pieces */
   tracks?: OneTrack[];
   /** T-4608: the pieces of `edges` picked between stations, a part each (game/pickParts.ts); the rest are whole. The
    * level, track type, single or double, rebuild and remove change only those parts; every other action takes the
@@ -143,14 +143,14 @@ export function onlyOneKind(p: BpPicked): BpPicked {
   return tracks.length && tracks.length === out.edges.length ? { ...out, tracks } : out;
 }
 
-/** T-3956, T-3957: the tracks the pick is narrowed to (one, or a traced track's), while their pieces are still double
- * track; null for a pick of whole track. */
+/** T-3956, T-3957: the tracks the pick is narrowed to (one, or a traced track's), while their pieces still hold more
+ * than one track and that slot (T-4847: any count); null for a pick of whole track. */
 export function pickedTracks(p: BpPicked): OneTrack[] | null {
   if (!p.tracks?.length || p.tracks.length !== p.edges.length) return null;
   const rows = new Map(world.peek()?.edges.map((e) => [e.id, e]));
   const ok = p.tracks.every((o) => {
     const e = rows.get(o.edge);
-    return e && e.tracks === 2 && !e.crossover && p.edges.includes(o.edge);
+    return e && e.tracks >= 2 && o.slot < e.tracks && !e.crossover && p.edges.includes(o.edge);
   });
   return ok ? p.tracks : null;
 }
@@ -166,7 +166,7 @@ export async function traceTrack(one: { edge: number; slot: number | null }, add
   const edges: number[] = [], tracks: OneTrack[] = [];
   for (let k = 0; k + 2 < d.length; k += 3) {
     edges.push(d[k]);
-    tracks.push({ edge: d[k], slot: d[k + 1] as 0 | 1 });
+    tracks.push({ edge: d[k], slot: d[k + 1] });
   }
   const cur = bpPicked.peek();
   const was = add ? pickedTracks(cur) : null;
@@ -587,6 +587,8 @@ async function removeTracks(tracks: readonly OneTrack[], built: boolean, now = f
   const rows = new Map(world.peek()?.edges.map((e) => [e.id, e]));
   const ways = tracks.map((o) => ({ o, e: rows.get(o.edge)! })).filter((x) => x.e);
   if (!ways.length) return;
+  // T-4847: the track model takes one track out of a double only (T-4856 for more): said before any question
+  if (ways.some((x) => x.e.tracks > 2)) return say(t("issues.tracks"), true);
   const lengthM = ways.reduce((m, x) => m + x.e.lengthM, 0);
   const what = t("blueprintPick.trackOf", { length: (isBigDelete(lengthM) ? bigDistance : distance)(lengthM), built });
   const go = async () => {

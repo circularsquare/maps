@@ -81,7 +81,7 @@ export function TrackInspector({ edge }: { edge: number }) {
   );
 }
 
-/** T-3956: the panel of one track of double track: "Eastbound track", "Part of double track" (or of 4 tracks), its
+/** T-3956: the panel of one track of a piece of two or more: "Eastbound track", "Part of double track" (or of more), its
  * length and level; T-3957: a traced track's whole length, its levels and slowest curve over all its pieces. Price,
  * upkeep and lines stay the pieces', shown on the whole pick. */
 function OneTrackPanel({ e, slot, tracks }: { e: TrackEdge; slot: number; tracks: readonly OneTrack[] }) {
@@ -97,7 +97,8 @@ function OneTrackPanel({ e, slot, tracks }: { e: TrackEdge; slot: number; tracks
         <span class="name">{t("trackInspector.oneTrack", { bound: dir === null ? "both" : boundOf(w, e, dir) })}</span>
       </div>
       <div class="sub muted">{tSeries([t("trackInspector.partOf", { count }), distance(rows.reduce((m, x) => m + x.lengthM, 0)), lv])}</div>
-      <Built built={rows.every((x) => x.built)} />
+      {/* T-4847: a track added to constructed track is blueprint until Construct (`plannedSlots`) */}
+      <Built built={rows.every((x) => x.built && !x.plannedSlots?.includes(tracks.find((o) => o.edge === x.id)?.slot ?? -1))} />
       <ul class="rows top-speed">
         <Row label={t("trackInspector.slowest")}>{speed(Math.min(...rows.map((x) => x.vminKmh)))}</Row>
       </ul>

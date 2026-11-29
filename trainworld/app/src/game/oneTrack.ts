@@ -5,6 +5,7 @@
 import type { TrackEdge, WorldView } from "./types";
 import { rightHand } from "./world";
 import type { OneTrack } from "../map/trackPick";
+import { slotOffsets } from "../map/network";
 
 /** A compass word for a way along a piece: where trains running a to b (`dir` 0) or b to a head, by its ends. */
 export type Bound = "east" | "west" | "north" | "south";
@@ -45,7 +46,8 @@ export function boundOf(w: WorldView, e: TrackEdge, dir: 0 | 1): Bound {
 }
 
 /** The tracks of `edges` (the pieces of one place, the first the reference), ordered from the north side (west for
- * north-south track) across, each piece's tracks 2 m either side of its line and the pieces where their middles lie. */
+ * north-south track) across, each piece's tracks where they are drawn off its line (`slotOffsets`) and the pieces where
+ * their middles lie. */
 export function placeTracks(w: WorldView, edges: readonly number[]): PlaceTrack[] {
   const rows = edges.map((id) => w.edges.find((e) => e.id === id)).filter((e): e is TrackEdge => !!e && !e.crossover);
   const ref = rows[0];
@@ -64,8 +66,8 @@ export function placeTracks(w: WorldView, edges: readonly number[]): PlaceTrack[
     const lateral = ((r.dx * (m.y - r.y) - r.dy * (m.x - r.x)) / rl) * 111_320;
     const same = r.dx * m.dx + r.dy * m.dy >= 0;
     if (e.tracks === 1) out.push({ edge: e.id, slot: null, dir: e.oneWay ? (e.oneWay === 1 ? 0 : 1) : null, across: lateral });
-    // slot s lies (n - 1) / 2 - s pitches (4 m) to the left of its line looking a to b (T-4024: any count)
-    else for (let s = 0; s < e.tracks; s++) out.push({ edge: e.id, slot: s, dir: trackDir(e, s), across: lateral + (same ? 1 : -1) * ((e.tracks - 1) / 2 - s) * 4 });
+    // T-4024: any count
+    else slotOffsets(e).forEach((off, s) => out.push({ edge: e.id, slot: s, dir: trackDir(e, s), across: lateral + (same ? 1 : -1) * off }));
   }
   out.sort((p, q) => (leftUp ? q.across - p.across : p.across - q.across));
   return out;

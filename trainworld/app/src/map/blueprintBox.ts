@@ -28,7 +28,8 @@ import { dragAhead } from "../game/pieceAhead";
 import type { ClockClient } from "../workers/clockClient";
 import { effect } from "@preact/signals";
 import { toLocal } from "./geo";
-import { previewStrokes, shiftedLine, strokesFromEdges } from "./network";
+import { previewStrokes, slotLines, strokesFromEdges } from "./network";
+import { edgeOf } from "../game/worldDiff";
 import { endDrag, setGrabbing } from "./nodeDrag";
 import type { Overlay } from "./overlay";
 import { SLOP_PX, topSeg } from "./pick";
@@ -254,15 +255,23 @@ export class BlueprintBox {
     if (!n || !edges.length) {
       this.overlay.renderer.setHighlight(null);
     } else {
-      const pts: Float32Array[] = [];
-      // T-3956: one track picked (T-3957: or a traced track): that track alone, at its side of each piece
+      // (the lines of single tracks first, drawn single width: `strokesFromEdges`)
+      const ones: Float32Array[] = [], pts: Float32Array[] = [];
+      // T-3956: one track picked (T-3957: or a traced track): that track alone, on its own track of each piece; T-4847: a
+      // piece of more than two tracks, each of its tracks
       const tracks = !bpHover.peek().length && picked ? pickedTracks(bpPicked.peek()) : null;
       const side = new Map(tracks?.map((o) => [o.edge, o.slot]));
       // T-4608: a piece picked between stations, that part alone
       const parts = new Map(!bpHover.peek().length && picked ? bpPicked.peek().parts?.map((p) => [p.edge, p]) : []);
+      const wv = world.peek();
       for (const e of edges) {
-        const a = n.edgePts.get(e), s = side.get(e), part = parts.get(e);
-        if (a) pts.push(part ? spanOf(a, part.s0, part.s1, part.len) : s === undefined ? a : shiftedLine(a, s === 0 ? 2 : -2));
+        const a = n.edgePts.get(e), s = side.get(e), part = parts.get(e), row = wv && edgeOf(wv, e);
+        if (!a) continue;
+        const cut = (l: Float32Array) => (part ? spanOf(l, part.s0, part.s1, part.len) : l);
+        const each = row && !row.crossover && (s !== undefined || row.tracks > 2) ? slotLines(a, row) : null;
+        if (each && s !== undefined) ones.push(cut(each[s] ?? a));
+        else if (each) for (const l of each) ones.push(cut(l));
+        else pts.push(cut(a));
       }
       // T-3241: the track beyond the pick that the stations' ramps take, as far as it changes (T-4608: on a stretch of a
       // piece cut out, from the cut's joint or the piece's own end)
@@ -273,7 +282,7 @@ export class BlueprintBox {
         if (a && c) pts.push(c.a === b.from ? spanOf(a, c.s0, Math.min(c.s1, c.s0 + b.m), c.len) : spanOf(a, Math.max(c.s0, c.s1 - b.m), c.s1, c.len));
         else if (a && e && e.lengthM > 0) pts.push(e.a === b.from ? spanOf(a, 0, b.m, e.lengthM) : spanOf(a, e.lengthM - b.m, e.lengthM, e.lengthM));
       }
-      this.overlay.renderer.setHighlight(strokesFromEdges(pts, tracks ? 1 : 0));
+      this.overlay.renderer.setHighlight(strokesFromEdges([...ones, ...pts], ones.length));
     }
     // T-3059: the pieces a rebuild would refuse for their own sake, in red over the pick (T-3088)
     const refused = quote?.red ?? [];
