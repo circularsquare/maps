@@ -73,22 +73,16 @@ const gitLoud = (cwd, ...args) => run('git', ['-C', cwd, ...args]);
 const fail = (msg) => { if (LOG) throw new Error(msg); console.error(msg); process.exit(1); };
 const isLink = (p) => { try { return fs.lstatSync(p).isSymbolicLink(); } catch { return false; } };
 
-// T-4121: a new tree starts from a warm copy of an earlier tree's trainworld/sim/target (agent profile, native and wasm32),
-// so its first test and wasm build recompile only the sim crate, incrementally. A copy, never a link or a shared
-// CARGO_TARGET_DIR: trees on different branches overwrite each other's artifacts, and cargo itself refuses to share
-// one target between parallel builds. Cargo fingerprints source mtimes, so stale artifacts only cost a rebuild.
+// T-4121: a tree's first Rust build starts from a warm copy of an earlier tree's trainworld/sim/target (agent profile, native and
+// wasm32), so it recompiles only the sim crate, incrementally. T-4672: the copy is made by agent_cargo.py when a tree first builds
+// (a tree that never builds sim/ never pays its 2.9 GB), not here. A copy, never a link or a shared CARGO_TARGET_DIR: every tree
+// gets the same hash for the sim crate, so one shared dir takes a tree's sources as already built by another's (cargo compares
+// source mtimes with the last build; the T-4189 incident in perf_bench.mjs), and 2.6 of the 2.9 GB is the sim crate's own
+// incremental data, which sharing would not remove from any tree that edits sim/.
 // The seed is the target of the last tree removed that had built both (renamed, so it costs no copy and no disk).
 const seedDir = path.join(trees, '_seed', 'target');
 const stamp = path.join(trees, '_seed', 'stamp');
 const SEED_MAX_AGE_H = 12;
-function seedTarget(dir) {
-  if (!fs.existsSync(seedDir) || process.env.TW_NO_SEED) return false;
-  const t0 = Date.now();
-  const r = spawnSync('robocopy', [seedDir, path.join(dir, 'trainworld', 'sim', 'target'), '/E', '/MT:8', '/NFL', '/NDL', '/NJH', '/NJS', '/NP', '/NC', '/NS'], { stdio: 'ignore', windowsHide: true });
-  if (r.status === null || r.status >= 8) { warn('the warm Rust cache could not be copied; the first build starts from nothing'); return false; }
-  say(`warm Rust cache copied in ${Math.round((Date.now() - t0) / 1000)} s`);
-  return true;
-}
 function keepSeed(dir) {
   const tgt = path.join(dir, 'trainworld', 'sim', 'target');
   const built = ['agent', path.join('wasm32-unknown-unknown', 'agent')].every((d) => fs.existsSync(path.join(tgt, d)));
@@ -101,6 +95,23 @@ function keepSeed(dir) {
     fs.writeFileSync(stamp, dir);
     say(`kept ${path.basename(dir)}'s Rust target as the warm cache for new trees`);
   } catch (e) { warn(`could not keep the Rust cache: ${e.message.split('\n')[0]}`); }
+}
+
+// T-4672: a tree is a sparse checkout: trainworld/ (all the code and docs an agent works in) and .claude/ (hooks, skills), plus the
+// files at the root (cores.py, CLAUDE.md ...), which cone mode always keeps. The other map projects, about 1.5 GB of the 1.6 GB
+// checkout, stay out of the folder (TW_FULL_TREE=1 makes a full one). Falls back to a full checkout, with a warning, if git cannot do it.
+const SPARSE = ['trainworld', '.claude'];
+function addWorktree(dir, ...args) {
+  if (process.env.TW_FULL_TREE) { gitLoud(maps, 'worktree', 'add', '-q', ...args); return; }
+  gitLoud(maps, 'worktree', 'add', '-q', '--no-checkout', ...args);
+  try {
+    gitLoud(dir, 'sparse-checkout', 'init', '--cone');
+    gitLoud(dir, 'sparse-checkout', 'set', ...SPARSE);
+  } catch (e) {
+    warn(`sparse checkout failed (${e.message.split('\n')[0]}); making a full checkout`);
+    try { gitLoud(dir, 'sparse-checkout', 'disable'); } catch { /* not enabled */ }
+  }
+  gitLoud(dir, 'checkout', '-q');
 }
 
 function treeOf(name) {
@@ -325,7 +336,7 @@ function ensureTarget(t) {
     if (fs.existsSync(t.dir)) { try { fs.rmdirSync(t.dir); } catch { fail(`${t.dir} exists and is not a worktree; delete it by hand`); } }
     excludeTrees();
     fs.mkdirSync(trees, { recursive: true });
-    gitLoud(maps, 'worktree', 'add', '-q', t.dir, t.branch);
+    addWorktree(t.dir, t.dir, t.branch);
     say(`made the worktree for ${t.branch}: ${t.dir}`);
   }
   relink(t.dir);
@@ -817,7 +828,7 @@ if (cmd === 'new') {
   const from = rest[0] ?? 'master';
   excludeTrees();
   fs.mkdirSync(trees, { recursive: true });
-  gitLoud(maps, 'worktree', 'add', '-q', '-b', branch, dir, from);
+  addWorktree(dir, '-b', branch, dir, from);
   for (const rel of LINKS) {
     const target = path.join(maps, rel);
     if (!fs.existsSync(target)) continue;
@@ -828,8 +839,7 @@ if (cmd === 'new') {
   const wasm = path.join(maps, 'trainworld', 'app', 'src', 'wasm');
   if (fs.existsSync(wasm)) fs.cpSync(wasm, path.join(dir, 'trainworld', 'app', 'src', 'wasm'), { recursive: true });
   console.log(`\n${dir}\nbranch ${branch} from ${git(dir, 'rev-parse', '--short', 'HEAD')}`);
-  const warm = seedTarget(dir);
-  console.log(`Rust builds into the tree's own trainworld/sim/target (${warm ? 'started from a warm copy' : 'first build from nothing, several minutes'}).`);
+  console.log("Sparse checkout: trainworld/ and .claude/ (other folders at the maps root are not in the tree). Rust builds into the tree's own trainworld/sim/target; its first agent_cargo.py run copies the warm cache in (T-4672).");
   const copied = copyGameJson(dir);
   warnGameJson(dir, 'new', copied);
 } else if (cmd === 'list') {
