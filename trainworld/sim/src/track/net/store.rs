@@ -681,13 +681,27 @@ impl Network {
             cost::station_cost_k(self.node_kind(n as u32), self.node_level[n], self.platform_len(n as u32), self.station_tracks(n as u32), wet())
         }
     }
+    /// Station `n` stands on or beside a piece with a track still in the blueprint (an anchor's piece, else the pieces at its node).
+    fn beside_planned(&self, n: usize) -> bool {
+        match self.anchor_of(n as u32) {
+            Some((e, _)) => self.edge_planned(e),
+            None => self.node_ports[n].ends().iter().any(|&c| self.edge_planned(c >> 1)),
+        }
+    }
+    /// T-4668: what Construct still charges for constructed station `n`: its price as the blueprint will leave it minus its price
+    /// as built (`station_price_built`), US$M; 0 where no track beside it is still in the blueprint.
+    pub(super) fn station_price_owed(&self, n: usize, wet: impl Fn() -> bool) -> f64 {
+        if !self.beside_planned(n) {
+            return 0.0;
+        }
+        (self.station_price(n, &wet) - self.station_price_built(n, &wet)).max(0.0)
+    }
     /// T-4085: `station_price` as built: a station by its node's axis beside a track still in the blueprint (single
     /// track given a second) is priced on its constructed tracks, the difference paid on Construct.
     pub(super) fn station_price_built(&self, n: usize, wet: impl FnOnce() -> bool) -> f64 {
         let ends = self.node_ports[n].ends();
         let planned = |e: u32| self.edge_planned(e);
-        let near = self.anchor_of(n as u32).map_or_else(|| ends.iter().any(|&c| planned(c >> 1)), |(e, _)| planned(e));
-        if !near || self.station_berth(n as u32).is_some() || self.station_road(n as u32).is_some() || self.station_one(n as u32) != 0 {
+        if !self.beside_planned(n) || self.station_berth(n as u32).is_some() || self.station_road(n as u32).is_some() || self.station_one(n as u32) != 0 {
             return self.station_price(n, wet);
         }
         // T-4520: an anchor on the tracks its platforms are on now (`station_tracks` prices where Construct lays them)

@@ -516,7 +516,8 @@ Full design, numbers and sources: `notes/T-008.md`.
   per-track rule (cost.rs `tracks_share`: single 0.6 of double; else each track 0.5 beside one running the other
   way or two-way, 0.6 otherwise). On constructed track the new track is **blueprint beside built tracks** (T-4085,
   `TrackRec::planned`): the piece stays constructed, the new track is drawn as blueprint, adds its share of the
-  piece's track (`planned_cost`; the road crossings are the piece's, already paid) to the blueprint total and is built
+  piece's track (`planned_cost`; the road crossings are the piece's, already paid) to the blueprint total, with what a
+  constructed station beside it still owes for the tracks it gains (`station_price_owed`, a station-upgrade row), and is built
   by Construct (all, or a line's or piece's Construct taking its piece), undone like any blueprint edit before that.
   No line runs on it until then (`entry_built`: a path or return entry on it is unbuilt), so lines on the built
   tracks keep running. Two-way single track given a second keeps running both ways until then (T-4520,

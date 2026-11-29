@@ -546,11 +546,17 @@ fn t4624_second_add_a_track_pays_on_construct() {
         let p = (0..a.w.net.edge_count() as u32).find(|&x| a.w.net.edge_ok(x)).unwrap();
         let (cash, built) = (a.cash(), a.costs()[1]);
         assert_eq!(a.add_track(&[p], 0), 0, "{}", a.issue_kinds());
+        let rows = |a: &mut TrackApi| a.blueprint_cost_items().chunks_exact(7).map(|r| r[6]).sum::<f64>();
+        // T-4668: the Build tab's total (its rows) holds the stations' tracks Construct will charge, as the quote does
         let one = a.blueprint_cost();
+        assert!((rows(&mut a) - one).abs() < 1e-6, "rows {} of the quote {one}", rows(&mut a));
         assert_eq!(a.add_track(&[p], 0), 0, "{}", a.issue_kinds());
         assert_eq!(a.cash(), cash, "nothing paid");
         assert!((a.costs()[1] - built).abs() < 1e-6, "the built value unchanged");
         let quote = a.blueprint_cost();
+        assert!((rows(&mut a) - quote).abs() < 1e-6, "rows {} of the quote {quote}", rows(&mut a));
+        let pieces: f64 = a.blueprint_piece_costs().chunks_exact(5).filter(|r| r[4] == 1.0).map(|r| r[3]).sum();
+        assert!((pieces - quote).abs() < 1e-6, "pieces {pieces} of the quote {quote}");
         assert!(a.w.svc.lines[l as usize].running && runs(&a, l));
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
         assert!((cash - a.cash() - quote).abs() < 1e-6, "paid {} of the blueprint's {quote}", cash - a.cash());

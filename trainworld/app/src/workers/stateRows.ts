@@ -722,8 +722,10 @@ export class StateRows {
       v[0].push(pl[k + 1]);
       v[1].push(pl[k + 2]);
     }
-    // a double whose two tracks are both at their own 2 m either side is drawn as without
-    for (const [e, v] of offsets) if (!ways.has(e) && v.length === 6 && v[0] === -v[3] && Math.abs(v[0]) === 2 && v[1] === v[0] && v[2] === v[0] && v[4] === v[3] && v[5] === v[3]) offsets.delete(e);
+    // a double whose two tracks are both at their own 2 m either side is drawn as without, in the order the app assumes
+    // (track 0 on the right looking a to b); left-hand running lays them the other way round, and what is told per track
+    // (loose ends, planned tracks) names them by that order
+    for (const [e, v] of offsets) if (!ways.has(e) && v.length === 6 && v[0] === -2 && v[3] === 2 && v[1] === v[0] && v[2] === v[0] && v[4] === v[3] && v[5] === v[3]) offsets.delete(e);
     // T-4067: track ends connected to nothing across their node, per piece each track's bits in id order (1 a, 2 b)
     const lt = a.loose_track_ends(), loose = new Map<number, number[]>();
     for (let k = 0; k + 2 < lt.length; k += 3) {

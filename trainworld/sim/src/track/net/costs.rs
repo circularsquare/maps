@@ -69,6 +69,12 @@ impl Network {
                 if ups != 0 {
                     add(8, level, 0, wet, 0, ups.count_ones() as f64, self.station_upgrades_price(n as u32, ups, wet));
                 }
+            } else if self.platform_len(n as u32) > 0 && self.station_built(n as u32) {
+                // T-4668: a constructed station beside a track still in the blueprint is paid for the tracks it gains on Construct
+                let owed = self.station_price_owed(n, &is_wet);
+                if owed > 1e-9 {
+                    add(8, level, 0, is_wet(), 0, 1.0, owed);
+                }
             }
             let nn = n as u32;
             if self.priced_ends(nn, |_| true) >= 3
@@ -151,6 +157,12 @@ impl Network {
                     cost::station_cost_k(self.node_kind(n as u32), level, self.platform_len(n as u32), self.station_tracks(n as u32), wet) + if ups != 0 { self.station_upgrades_price(n as u32, ups, wet) } else { 0.0 }
                 };
                 row(1, n, n, price, !self.station_off(n as u32));
+            } else if self.platform_len(n as u32) > 0 {
+                // T-4668: and a constructed one's price still owed beside a track in the blueprint
+                let owed = self.station_price_owed(n, &is_wet);
+                if owed > 1e-9 {
+                    row(1, n, n, owed, true);
+                }
             }
             let nn = n as u32;
             if self.priced_ends(nn, |_| true) >= 3 && self.priced_ends(nn, |e| self.edge_built[e]) < 3 {

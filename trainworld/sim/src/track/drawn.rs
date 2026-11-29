@@ -71,8 +71,14 @@ impl Network {
         }
         let heading = |j: usize| heads[j];
         let double = |j: usize| self.edge_tracks[piece(j) as usize] >= 2 && !self.edge_crossover[piece(j) as usize];
-        // the track ends each track end connects to through the node (either way a train runs)
-        let links = |x: usize| nt.moves.iter().filter_map(move |&(a, b)| if a as usize == x { Some(b as usize) } else if b as usize == x { Some(a as usize) } else { None });
+        // the track ends each track end connects to through the node (either way a train runs), each once: a two-way
+        // pair is two moves
+        let links = |x: usize| {
+            let mut v: Vec<usize> = nt.moves.iter().filter_map(|&(a, b)| if a as usize == x { Some(b as usize) } else if b as usize == x { Some(a as usize) } else { None }).collect();
+            v.sort_unstable();
+            v.dedup();
+            v
+        };
         let end_of = |j: usize| nt.ends.iter().position(|x| x.port as usize == j);
         // the port across from `j` among `of` that `j` runs most nearly straight into
         let straightest = |j: usize, of: &mut dyn Iterator<Item = usize>| {
@@ -115,7 +121,7 @@ impl Network {
                 }
             } else if self.track(t).way != WAY_AB | WAY_BA && k >= 3 || self.track(t).link[end(j)].is_some() {
                 // (T-3209: a leg carrying straight on as single track, a double branching there, stays on its line)
-                let reached: Vec<usize> = links(x).collect();
+                let reached = links(x);
                 let Some(q) = straightest(j, &mut reached.iter().map(|&y| nt.ends[y].port as usize)) else { continue };
                 if !double(q) {
                     continue;

@@ -381,7 +381,12 @@ impl TrackApi {
         // T-3137: which track of double track single track meets at each end
         let (at, back) = (self.join_at, verts.iter().rev().copied().collect::<Vec<Pi>>());
         for (k, (r, out, at)) in [(&ra, &verts, (at[0], at[1])), (&rb, &back, (at[2], at[3]))].into_iter().enumerate() {
-            let (own, theirs) = end_joins(&self.w.net, r, out, at, tracks == 1);
+            let (own, mut theirs) = end_joins(&self.w.net, r, out, at, tracks == 1);
+            // T-4668: a single linked to a loose track end there (`link_ends`) leaves the single track already at the node as it is: joining
+            // it to a track beside the new one could name the loose track, which connects to nothing
+            if tracks == 1 && link_pick(&self.w.net, r, out, at).is_some() {
+                theirs.clear();
+            }
             self.route_join_out[k] = own;
             let piece = if k == 0 { self.route_pieces.first() } else { self.route_pieces.last() };
             if let Some(Op::Edge { data: Some(d), .. }) = ops.iter_mut().find(|o| matches!(o, Op::Edge { id, .. } if Some(id) == piece)) {
