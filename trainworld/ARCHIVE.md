@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-4763 [P3] {L:region-redraws} Zone names today's naming rule would change (2026-11-29): 47 zone names changed to the city they hold (13 district seats, 25 larger centres, 8 stale hand names, 1 clash), old names kept as aliases, ja/zh names redone; list in notes/T-4763.md.
+- T-4759 [P3] {L:ridership-checks} Far zone bubbles show about half a far place's trips (2026-11-29): Far place bubbles and zoomed-in far 6 km zone bubbles now count the zone pairs under 0.01 trips (Market::lumped); far zones join a selection's answer only at 0.5 trips or more.
 - T-4764 [P3] {L:small-fixes} Panic recovery gives a game's lines new ids (2026-11-29): A panic recovery now moves the worker's per-line records (fares, days, notes, shapes, hidden) to the new line ids; game run: shapes and hidden stay on the right lines. trainworld/notes/T-4764.md.
 - T-4765 [P1] {L:track-rework} Same-way platforms stage 0 fixes (2026-11-29): stage 0 of T-4758: track removal lays by-slot stations by the axis, passing tracks refused and ignored where a way stops at two platforms, back_watch and twins read served ways, a lengthened anchor keeps its tracks; NYC figures identical.
 - T-4070 [P2] {L:station-placement} Ctrl click draws a station box without snapping (2026-11-29): Ctrl/Cmd+click places a station at the pointer without the room slide; tag row Ctrl+click to place without snapping. notes/T-4070.md.

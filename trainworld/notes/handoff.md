@@ -1,19 +1,19 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session 56b2647c-a805-4f0d-ab80-3a52ab59ceee, name maps-a9, account 2 (claude2), since 2026-11-29 18:15 UTC
-Updated: 2026-11-29 20:32 UTC.
+Updated: 2026-11-29 20:52 UTC.
 diary notes/handoff-log.md. Her time UTC-5. Core cap 14 (her word 11-28 19:45 her time); ask before raising.
 
 Her messenger: maps-a2 (remote control, no Code Mode). Answer its "From Anita:" messages by SendMessage to it.
 
 ## Next
-0. Master has the whole 11-29 round (track rework merge, then T-4724, 4722, 3642, 4716, 4725, 4686 notes, 4757, 4749, 4759, 4747, 4745, 4762, 4711, 4715 notes, 4760 stage 1, 4768, 4442 stage 2, 4070, 4765). 8800 = df210148c (before 4768/4442/4070/4765): rebuild after the Istanbul run ends.
-1. Batch 20261129-140543 (rebuildq t4659-ist, Istanbul's airport staff) is live; ist is out of the working registry until it re-registers (end expected 22:30-00:00 UTC). Don't commit registry.json, market-rows.json, world_plan.json meanwhile; smoke's t1053 fails until then. On exit 0: commit its json, land frz4767 (T-4767 freeze guard, done, held so the runner's end freeze doesn't meet it mid-run), snap8800, smoke. On exit 3: notes/T-4766.md.
-2. T-4758 (stations on any number of tracks, all in 0.5, her answers in Her words and DECISIONS Track): tri4758 is folding Gemini's second review (12 findings) and her answers (directions from connections, one click across the 4-track pairs, spread with leeway) into notes/T-4758.md with stage sizes. Then build the stages, parallel where files allow; one server save-check update before the 0.5 deploy. T-4715 builds on stage 2b.
-3. panic4764 (T-4764, done in tree): Gemini re-review running (artifacts/trainworld/gemini/T-4764b-gemini-out.md); land if clean.
-4. encl4721 (T-4721): her yes on the figure diff (ask a-34). T-4686 jobs: her yes (ask a-35). T-4769 China mirror: her yes on a free EdgeOne test (ask a-37).
+0. maps-a9 cycles at ~460k, 2026-11-29 20:55 UTC. Master has the 11-29 rounds (track merge, then T-4724 4722 3642 4716 4725 4686n 4757 4749 4759 4747 4745n 4762 4711 4715n 4760s1 4768 4442s2 4070 4765 4764); 8800 = df210148c, older: rebuild after the Istanbul run.
+1. Batch 20261129-140543 (rebuildq t4659-ist, Istanbul's airport staff) is live; ist is out of the working registry until it re-registers (end expected 22:30-00:00 UTC). Don't commit registry.json, market-rows.json, world_plan.json meanwhile; smoke's t1053 fails until then. On exit 0: commit its json, land frz4767 (T-4767, done, held until the run ends), snap8800, smoke. On exit 3: notes/T-4766.md.
+2. T-4758 (stations on any number of tracks, all in 0.5; her answers in Her words and DECISIONS Track): stages filed T-4770 (1) to T-4776 (F). st4770b builds stage 1 from notes/T-4770.md in tree st4770 (the first agent only read code); st4771 builds 2a (saves review before landing, then the server save check needs its block before the 0.5 deploy); ef4758 folds Gemini's E/F review into the design. Then 2b (T-4772) on st4770's tree, lands with stage 1; C (T-4774) beside them; 3, E after 2b; F once ef4758 says ready. Ask a-39 (choices 12, 13, the 10 s tie) open: T-3970 joins 0.5 on her yes.
+3. compare-track (research/track-systems-comparison.md) runs after the survey (research/track-systems-survey.md); send her its short version via maps-a2.
+4. encl4721 (T-4721): her yes on the figure diff (ask a-34). T-4686 jobs: her yes (a-35). T-4769 China mirror: her yes on a free EdgeOne test (a-37). docs/regional.md "Pairs" lines from notes/T-4759.md go in with encl4721 (its file).
 5. T-4760 stage 2 (a country run commits its own json at its end): my OK, start when no run is live.
-6. Strings for her review not yet acked: T-4711 (listed in my 19:43 message), T-4749 (ask a-33), T-4765 "Passing tracks aren't needed where two platforms serve the same way.", T-4070 reused "Ctrl+click to place without snapping".
+6. Strings not yet acked: T-4711 (my 19:43 message), T-4749 (a-33), T-4765 "Passing tracks aren't needed where two platforms serve the same way.", T-4763's 47 zone renames (notes/T-4763.md; borderline kul eat mlp iks cuu kyt kyx sms kept, my call).
 7. _track tree: agent-tree.mjs refuses the name; remove another way that keeps the shared links (not git worktree remove --force).
 
 ## Her words
