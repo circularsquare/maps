@@ -94,6 +94,31 @@ fn a_bent_auto_corner_widens_to_the_design_speed() {
     }
 }
 
+/// T-4701: high-speed track bent while the drawing tool is on ordinary track (its target 160) lays
+/// its corner for high-speed track's 320, not 160; the high-speed tool set to 160 still gets 160.
+#[test]
+fn high_speed_track_edited_from_the_ordinary_tool_keeps_its_speed() {
+    for (tool_hsr, want_wide) in [(false, true), (true, false)] {
+        let mut a = api();
+        a.set_route_tangent(true);
+        a.set_route_hsr(true);
+        a.set_design_speed(320.0);
+        let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(4000.0, 0.0).iter()).copied().collect();
+        assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+        let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+        assert!(a.w.net.edge_kind[e as usize].is_hsr());
+        a.set_route_hsr(tool_hsr);
+        a.set_design_speed(160.0);
+        assert_eq!(a.set_edge_pis(e, &[2000.0, 300.0, 0.0, 0.0]), 0, "{}", a.issues());
+        let r = tightest(&a, e);
+        if want_wide {
+            assert!(r > 3.0 * R_CAP, "ordinary tool: {r}");
+        } else {
+            assert!((r - R_CAP).abs() < 1e-6, "high-speed tool at 160: {r}");
+        }
+    }
+}
+
 /// A joint dragged sideways: the straight's new lead-in curve is laid out for the design speed
 /// (wider than 1,796 m at 320), and the arc beyond keeps its set radius.
 #[test]

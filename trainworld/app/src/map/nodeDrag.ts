@@ -18,7 +18,7 @@ import { t } from "../i18n";
 import type { Map as MlMap } from "maplibre-gl";
 import { lngLatToPack } from "../game/coords";
 import { describeIssues } from "../game/issues";
-import { designSpeed, selection, tool } from "../game/ui";
+import { designSpeed, highSpeed, selection, tool } from "../game/ui";
 import { edit, say, stationsByNum, world } from "../game/world";
 import { dragAhead } from "../game/pieceAhead";
 import type { ClockClient, PreviewAnswer } from "../workers/clockClient";
@@ -200,7 +200,7 @@ export class NodeDrag {
     this.client.dropPreview();
     const pv = this.preview, touching = world.peek()?.edges.filter((x) => x.a === d.node || x.b === d.node) ?? [];
     const strokes = pv?.ok ? previewStrokes(pv, touching.some((x) => x.hsr)) : null;
-    const a = await dragAhead(strokes, touching.map((x) => x.id), () => edit({ op: "moveNode", node: d.node, x: d.x, y: d.y, design: designSpeed.peek() }));
+    const a = await dragAhead(strokes, touching.map((x) => x.id), () => edit({ op: "moveNode", node: d.node, x: d.x, y: d.y, design: designSpeed.peek(), hsr: highSpeed.peek() }));
     if (!a.ok && !a.issues.length) say(t("nodeDrag.cannotMoveThis"), true);
     this.clear();
     if (a.ok) live.tools?.nodeMoved(d.node);

@@ -1143,6 +1143,14 @@ fn narrow_set_radii(net: &Network, d: &mut EdgeData, moved: &[(u32, f64, f64)], 
     }
 }
 
+/// T-4701: the design radius corners an edit lays or moves on track of `kind` are laid out for: the
+/// drawing tool's target speed (`set_design_speed`) when the tool lays that kind of rail track, else
+/// the kind's own top speed. A later fit caps an auto corner at `R_CAP`, so high-speed track edited
+/// while the tool is on ordinary track would otherwise come back held to 160 km/h at its corners.
+pub(super) fn edit_cap(route_cap: f64, route_hsr: bool, kind: TrackKind) -> f64 {
+    if kind.spec().family != 0 || kind.is_hsr() == route_hsr { route_cap } else { design_radius(kind.spec().v_cap_kmh) }
+}
+
 /// T-1898: the auto corners of `d` at PI indices `made` (ones an edit placed or moved) laid out for
 /// the design radius `cap`, as drawing lays its own (`design_radii`): wider than `R_CAP` where they
 /// have room, set to it.

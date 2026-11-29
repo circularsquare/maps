@@ -70,14 +70,14 @@ export type EditOp =
   | { op: "removeEdge"; edge: EdgeId }
   /** reshape blueprint track (T-064): its PIs replaced (moved, or a radius set), same ends;
    * `design` (T-1898): as a route's, for the corners it moves or adds */
-  | { op: "edgePis"; edge: EdgeId; pis: PiInput[]; design?: number }
+  | { op: "edgePis"; edge: EdgeId; pis: PiInput[]; design?: number; hsr?: boolean }
   /** move a blueprint node (T-093) to pack metres x, y; the blueprint track there follows */
-  | { op: "moveNode"; node: NodeId; x: number; y: number; design?: number }
+  | { op: "moveNode"; node: NodeId; x: number; y: number; design?: number; hsr?: boolean }
   /** a plain node on blueprint track where pack metres x, y project onto it, or halfway along
    * without them (T-2951); the shape is unchanged */
   | { op: "addPoint"; edge: EdgeId; x?: number; y?: number }
   /** move several blueprint nodes together by dx, dy pack metres (T-475) */
-  | { op: "moveNodes"; nodes: NodeId[]; dx: number; dy: number; design?: number }
+  | { op: "moveNodes"; nodes: NodeId[]; dx: number; dy: number; design?: number; hsr?: boolean }
   /** a whole blueprint stretch on one level, shape kept */
   | { op: "edgeLevel"; edge: EdgeId; level: Level }
   /** several blueprint stretches on one level, one undoable edit (T-815); pieces that cannot

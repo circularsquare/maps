@@ -163,14 +163,17 @@ function applyInner(op: EditOp): Applied {
     }
     case "edgePis":
       a.set_design_speed(designOf(op));
+      a.set_route_hsr(!!op.hsr); // T-4701: with the design speed, which kind of track it is for
       return { r: a.set_edge_pis(op.edge, pisArr(op.pis)) };
     case "moveNode":
       a.set_design_speed(designOf(op));
+      a.set_route_hsr(!!op.hsr);
       return { r: a.move_node(op.node, op.x, op.y) };
     case "addPoint":
       return { r: op.x === undefined || op.y === undefined ? a.add_point_middle(op.edge) : a.add_point(op.edge, op.x, op.y) };
     case "moveNodes":
       a.set_design_speed(designOf(op));
+      a.set_route_hsr(!!op.hsr);
       return { r: a.move_nodes(new Uint32Array(op.nodes), op.dx, op.dy) };
     case "edgeLevel":
       return { r: a.set_edge_level(op.edge, op.level) };

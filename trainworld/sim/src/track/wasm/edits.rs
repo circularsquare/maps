@@ -472,7 +472,8 @@ impl TrackApi {
         }
         narrow_set_radii(net, &mut d, &moved, &|k, p| !(same_count && old[k].radius == p.radius));
         let made: Vec<usize> = (0..d.pis.len()).filter(|&k| !old.iter().any(|o| (o.x, o.y) == (d.pis[k].x, d.pis[k].y))).collect();
-        design_corners(net, &mut d, &moved, &made, self.route_cap);
+        let cap = edit_cap(self.route_cap, self.route_hsr, d.kind);
+        design_corners(net, &mut d, &moved, &made, cap);
         let verts = vertices_of(net, &d, &moved);
         let (tracks, kind) = (d.tracks, d.kind);
         if moved.is_empty() {
@@ -927,7 +928,7 @@ impl TrackApi {
                 let leave = if ports.side[k] == 1 { h } else { h + PI };
                 // which of `v` this edit placed or moved (T-1898)
                 let mut made = vec![false; v.len()];
-                let (scaled, cap) = (net.frame().scaled(), self.route_cap);
+                let (scaled, cap) = (net.frame().scaled(), edit_cap(self.route_cap, self.route_hsr, d.kind));
                 if keep && (v.len() >= 2 || (v.len() == 1 && !far_keep)) {
                     // its first PI holds the heading: it moves with the node
                     v[0].x = quant(v[0].x + dx);
