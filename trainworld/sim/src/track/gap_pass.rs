@@ -10,11 +10,16 @@
 //! Worked out on each kind of day's reference day, from the slot's own timetable (variant 0), a day at a time: trains near
 //! midnight are not spaced against the next day's.
 
-use std::collections::{HashMap, HashSet};
+//! T-4553: the pass is worked out per component, the lines that share a stop's track or have trains timed with each other, which
+//! no train outside can touch, and what a component's pass gave is kept (`GapCache`) under everything the component's pass reads,
+//! so an edit that touches none of a component's inputs works out nothing there.
 
-use super::moves::{self, Move, MoveKind, Train, MAX_MOVE_S};
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+use super::moves::{self, Move, MoveKind, Pair, Train, MAX_MOVE_S};
 use super::net::{LoopKind, ALIGHT_ONLY};
-use super::params::{DAY_ROWS, WEEKDAYS};
+use super::params::{DAY_ROWS, SLOTS, WEEKDAYS, WEEKEND};
+use super::service::{Lattice, Service};
 use super::span::gaps::{shared_hops, SHARED};
 use super::timing::TURN_MIN_S;
 use super::world::TrackWorld;
@@ -271,23 +276,48 @@ impl Model {
 
 impl TrackWorld {
     /// The gap moves of every shared stretch, put into the lines' moves beside the player's (the pass above); with the gap
-    /// off, none. Returns the pairs it could not clear.
+    /// off, none. Returns the pairs it could not clear. Each component is worked out only where something its pass reads has
+    /// changed since it last was (`gap_cache`).
     pub(super) fn gap_moves(&mut self) -> usize {
         let n = self.svc.lines.len();
         let mut fresh: Vec<Vec<Move>> = vec![vec![]; n];
         let mut left = 0;
         let hops = if self.gap_on { shared_hops(&self.svc) } else { HashMap::new() };
+        let mut cache = std::mem::take(&mut self.gap_cache);
+        let mut kept: HashMap<u32, GapEntry> = HashMap::new();
         if hops.values().any(|&h| h == SHARED) {
-            for row in 0..DAY_ROWS {
-                let mut model = self.build_row(row, &hops, &[]);
-                left += model.solve().len();
-                for tr in model.trs.iter().filter(|t| !t.fixed && t.s.abs() >= MIN_SHIFT_S) {
-                    fresh[tr.line as usize].push(Move { run: tr.run, at: tr.key, secs: tr.s as f32, kind: MoveKind::Gap, row: tr.row });
+            let comps = components(&self.svc, &hops);
+            let occ = self.occ_table();
+            for (lines, pairs) in comps.lines.iter().zip(&comps.pairs) {
+                let key = self.comp_key(lines, pairs, &hops, &occ);
+                let entry = match cache.by.remove(&lines[0]).filter(|e| e.key == key) {
+                    Some(e) => {
+                        cache.hit += 1;
+                        e
+                    }
+                    None => {
+                        cache.miss += 1;
+                        self.solve_comp(lines, pairs, &hops, &occ, key)
+                    }
+                };
+                left += entry.left;
+                for &(l, m) in &entry.out {
+                    fresh[l as usize].push(m);
                 }
+                kept.insert(lines[0], entry);
+            }
+            #[cfg(test)]
+            if CHECK.load(std::sync::atomic::Ordering::Relaxed) {
+                self.check_whole(&fresh, left, &hops, &occ);
             }
         }
+        cache.by = kept;
+        self.gap_cache = cache;
         for (l, f) in fresh.into_iter().enumerate() {
             let cur = self.svc.moves_of(l);
+            if f.is_empty() && cur.iter().all(|m| m.kind != MoveKind::Gap) {
+                continue;
+            }
             let mut want: Vec<Move> = cur.iter().copied().filter(|m| m.kind != MoveKind::Gap).collect();
             want.extend(f);
             if *moves::sorted(want.clone()) != *cur {
@@ -297,9 +327,98 @@ impl TrackWorld {
         left
     }
 
+    /// One component's pass: every kind of day's model solved, the moves it makes and the pairs it leaves.
+    fn solve_comp(&self, lines: &[u32], pairs: &[Pair], hops: &HashMap<(u32, u32), u32>, occ: &[[f64; 2]], key: Vec<u64>) -> GapEntry {
+        let (mut out, mut left) = (vec![], 0);
+        for row in 0..DAY_ROWS {
+            let mut model = self.build_row(row, hops, occ, &[], lines, pairs);
+            left += model.solve().len();
+            for tr in model.trs.iter().filter(|t| !t.fixed && t.s.abs() >= MIN_SHIFT_S) {
+                out.push((tr.line, Move { run: tr.run, at: tr.key, secs: tr.s as f32, kind: MoveKind::Gap, row: tr.row }));
+            }
+        }
+        GapEntry { key, out, left }
+    }
+
+    /// Per line and run, the longest time one of its trains holds a place it uses (`line_occ`, for every line in one scan).
+    fn occ_table(&self) -> Vec<[f64; 2]> {
+        let cap = &self.svc.cap;
+        let mut t = vec![[0.0f64; 2]; self.svc.lines.len()];
+        for r in (0..cap.res.len()).filter(|&r| !cap.is_follow(r)) {
+            for u in cap.users_of(r) {
+                if let Some(x) = t.get_mut(u.line as usize).and_then(|x| x.get_mut(u.run as usize)) {
+                    *x = x.max(u.occ);
+                }
+            }
+        }
+        t
+    }
+
+    /// Everything a component's pass reads, as bits: each line's departure pattern, moves, eras, timetables and stops, the
+    /// stretches it shares, the places its trains hold, and the trains timed with each other. Two passes that read the same
+    /// bits give the same moves. (A new input to `build_row` or what `line_trips` reads goes in here too: the check in the
+    /// tests, `check_whole`, fails where one is missing.)
+    fn comp_key(&self, lines: &[u32], pairs: &[Pair], hops: &HashMap<(u32, u32), u32>, occ: &[[f64; 2]]) -> Vec<u64> {
+        let mut key = vec![lines.len() as u64];
+        key.extend(self.net.slots().map(|s| s as u64));
+        for &l in lines {
+            self.line_words(l as usize, hops, occ, &mut key);
+        }
+        key.push(u64::MAX - 3);
+        for p in pairs {
+            for t in [p.timed, p.other] {
+                key.extend([t.line as u64, t.run as u64, t.lev as u64, t.place as u64]);
+            }
+        }
+        key
+    }
+
+    fn line_words(&self, l: usize, hops: &HashMap<(u32, u32), u32>, occ: &[[f64; 2]], out: &mut Vec<u64>) {
+        let (net, svc) = (&self.net, &self.svc);
+        out.push(u64::MAX - 4 - l as u64);
+        let Some(ls) = svc.lines.get(l).filter(|ls| ls.running && !ls.is_bus() && !ls.ferry) else { return out.push(0) };
+        let Some(lat) = svc.lattice(net, l) else { return out.push(1) };
+        out.extend([2, ls.ok as u64, (ls.kind == LoopKind::Circle) as u64, ls.is_loop() as u64, ls.one_way as u64]);
+        lat_words(&lat, out);
+        let mv = svc.moves_of(l);
+        out.extend(moves::words(&mv));
+        // whether the line's trains run the variants worked out for this pattern and these moves (`run_deps_as`)
+        out.push((ls.timed.is_some() && ls.timed == Some(lat.timing_key(&mv))) as u64);
+        for e in svc.eras_of(l) {
+            out.push(e.until.to_bits());
+            lat_words(&e.lat, out);
+            out.extend(moves::words(&e.moves));
+            out.extend(e.drawn.iter().flat_map(|d| [d.0 as u64, d.1.to_bits()]));
+            out.extend(e.vars.iter().flat_map(|v| [v.0 as u64, v.1.to_bits(), v.2 as u64]));
+            out.push(u64::MAX - 2);
+        }
+        if let Some(sh) = svc.shifts.get(l) {
+            out.extend(sh.iter().flat_map(|x| [x.0 as u64, x.1.to_bits(), x.2.to_bits()]));
+        }
+        out.push(u64::MAX - 1);
+        out.extend([net.line_dwell[l].to_bits() as u64, net.line_turn[l].to_bits() as u64, ls.close_stand(net, l as u32).to_bits()]);
+        out.extend(net.slots().map(|lev| net.line_tph_on(l, WEEKEND, lev).to_bits() as u64));
+        out.extend(occ[l].iter().map(|x| x.to_bits()));
+        let n = ls.stops.len();
+        for (r, run) in ls.runs.iter().enumerate() {
+            for lev in 0..SLOTS {
+                out.extend([run.prof[lev].duration.to_bits(), fold(run.prof[lev].dep.iter().map(|x| x.to_bits())), run.vars[lev].len() as u64]);
+                out.extend(run.vars[lev].iter().map(|v| v.prof.duration.to_bits()));
+                out.push(fold(run.pattern[lev].iter().map(|&(p, v)| (p as u64) << 8 | v as u64)));
+            }
+            for k in 0..n.saturating_sub(1) {
+                let (a, b) = (ls.stop_node(r, k), ls.stop_node(r, k + 1));
+                let shared = matches!((a, b), (Some(a), Some(b)) if hops.get(&(a, b)) == Some(&SHARED));
+                let only = ls.only.get(if r == 0 { k } else { n - 1 - k }).copied().unwrap_or(0);
+                out.extend([a.map_or(u64::MAX, |x| x as u64), b.map_or(u64::MAX, |x| x as u64), shared as u64, run.passes(k) as u64, only as u64]);
+            }
+        }
+    }
+
     /// T-4553: whether the player's step, which would leave `hypo` (a train and the trains timed with it) moved as given, leaves
     /// one of them under the gap from another line's train that cannot move aside (the pass is run with the step made, and
-    /// the pairs it leaves are those the step adds). `row` is the kind of day of the trains. None with the gap off.
+    /// the pairs it leaves are those the step adds). `row` is the kind of day of the trains. None with the gap off. Only the
+    /// components the trains are in are worked out.
     pub(super) fn gap_clash(&self, row: usize, hypo: &[Hypo]) -> Option<GapClash> {
         let hypo: Vec<Hypo> = hypo
             .iter()
@@ -316,13 +435,27 @@ impl TrackWorld {
         if !hops.values().any(|&h| h == SHARED) {
             return None;
         }
+        let comps = components(&self.svc, &hops);
+        let (mut lines, mut pairs) = (vec![], vec![]);
+        for (ls, ps) in comps.lines.iter().zip(&comps.pairs) {
+            if ls.iter().any(|l| hypo.iter().any(|h| h.line == *l)) {
+                lines.extend(ls.iter().copied());
+                pairs.extend(ps.iter().copied());
+            }
+        }
+        if lines.is_empty() {
+            return None;
+        }
+        lines.sort_unstable();
+        pairs.sort_by_key(|p| (p.timed, p.other));
+        let occ = self.occ_table();
         let id = |m: &Model, t: u32| {
             let t = &m.trs[t as usize];
             (t.line, t.run, t.key.to_bits())
         };
-        let mut was = self.build_row(row, &hops, &[]);
+        let mut was = self.build_row(row, &hops, &occ, &[], &lines, &pairs);
         let old: HashSet<_> = was.solve().into_iter().map(|(x, y)| (id(&was, x).min(id(&was, y)), id(&was, x).max(id(&was, y)))).collect();
-        let mut now = self.build_row(row, &hops, &hypo);
+        let mut now = self.build_row(row, &hops, &occ, &hypo, &lines, &pairs);
         for (x, y) in now.solve() {
             let (me, other) = match (now.trs[x as usize].mine, now.trs[y as usize].mine) {
                 (Some(_), _) => (x, y),
@@ -338,16 +471,44 @@ impl TrackWorld {
         None
     }
 
+    /// The pass over every line at once, as before it was worked out by component, compared with what the components gave.
+    #[cfg(test)]
+    fn check_whole(&self, fresh: &[Vec<Move>], left: usize, hops: &HashMap<(u32, u32), u32>, occ: &[[f64; 2]]) {
+        let n = self.svc.lines.len();
+        let all: Vec<u32> = (0..n as u32).collect();
+        let mut pairs: Vec<Pair> = self.svc.pairs.values().flatten().copied().filter(|p| (p.timed.line as usize) < n && (p.other.line as usize) < n).collect();
+        pairs.sort_by_key(|p| (p.timed, p.other));
+        let mut whole: Vec<Vec<Move>> = vec![vec![]; n];
+        let mut whole_left = 0;
+        for row in 0..DAY_ROWS {
+            let mut model = self.build_row(row, hops, occ, &[], &all, &pairs);
+            whole_left += model.solve().len();
+            for tr in model.trs.iter().filter(|t| !t.fixed && t.s.abs() >= MIN_SHIFT_S) {
+                whole[tr.line as usize].push(Move { run: tr.run, at: tr.key, secs: tr.s as f32, kind: MoveKind::Gap, row: tr.row });
+            }
+        }
+        let norm = |v: &[Move]| -> Vec<(u8, u64, u8, u32)> {
+            let mut x: Vec<_> = v.iter().map(|m| (m.row, m.at.to_bits(), m.run, m.secs.to_bits())).collect();
+            x.sort();
+            x
+        };
+        for l in 0..n {
+            assert_eq!(norm(&fresh[l]), norm(&whole[l]), "gap pass: line {l}'s moves from the kept components are not the whole pass's (an input missing from comp_key?)");
+        }
+        assert_eq!(left, whole_left, "gap pass: pairs left");
+    }
+
     /// The model of one kind of day's reference day: every running rail and tram line's trains that leave a shared stop, as
     /// they run without the gap's moves, `hypo` made as well.
-    fn build_row(&self, row: usize, hops: &HashMap<(u32, u32), u32>, hypo: &[Hypo]) -> Model {
+    fn build_row(&self, row: usize, hops: &HashMap<(u32, u32), u32>, occ: &[[f64; 2]], hypo: &[Hypo], lines: &[u32], pairs: &[Pair]) -> Model {
         let (net, svc) = (&self.net, &self.svc);
         let mut hop_id: HashMap<(u32, u32), u32> = HashMap::new();
         let mut trs: Vec<Tr> = vec![];
         let mut by_run: HashMap<(u32, u8), Vec<u32>> = HashMap::new();
         // the lines with trains timed to another's (weekdays only, as `retime` times them) join the model to move with them
-        let paired: HashSet<u32> = if row == WEEKDAYS { svc.pairs.values().flatten().flat_map(|p| [p.timed.line, p.other.line]).collect() } else { HashSet::new() };
-        for l in 0..svc.lines.len() {
+        let paired: HashSet<u32> = if row == WEEKDAYS { pairs.iter().flat_map(|p| [p.timed.line, p.other.line]).collect() } else { HashSet::new() };
+        for &l in lines {
+            let l = l as usize;
             let Some(ls) = svc.lines.get(l).filter(|ls| ls.running && !ls.is_bus() && !ls.ferry) else { continue };
             let n = ls.stops.len();
             let shared = |r: usize, k: usize| Some((ls.stop_node(r, k)?, ls.stop_node(r, k + 1)?)).filter(|h| hops.get(h) == Some(&SHARED));
@@ -358,7 +519,7 @@ impl TrackWorld {
             let day = (svc.ref_day_row(l, row) as f64) * DAY - lat.shift;
             let trips: Vec<_> = svc.line_trips(net, l, day, day + DAY).into_iter().filter(|t| (t.run as usize) < 2 && lat.row_at(t.dep) == row).collect();
             let stand = ls.close_stand(net, l as u32).min(TURN_MIN_S);
-            let occ = [self.line_occ(l as u32, 0).max(MIN_OWN_S), self.line_occ(l as u32, 1).max(MIN_OWN_S)];
+            let occ = [occ[l][0].max(MIN_OWN_S), occ[l][1].max(MIN_OWN_S)];
             // the stops each run leaves for a shared stretch, as (stop, hop)
             let ks: [Vec<(usize, u32)>; 2] = std::array::from_fn(|r| {
                 (0..n.saturating_sub(1))
@@ -428,7 +589,7 @@ impl TrackWorld {
             }
         }
         // trains timed with each other (on weekdays only, as `retime` times them) move together
-        if row == WEEKDAYS && !svc.pairs.is_empty() {
+        if row == WEEKDAYS && !pairs.is_empty() {
             let find = |t: Train| -> Option<u32> {
                 let list = by_run.get(&(t.line, t.run))?;
                 let key = svc.place_key(net, t)?;
@@ -436,7 +597,7 @@ impl TrackWorld {
             };
             let timed = |x: &Train| svc.lines.get(x.line as usize).and_then(|ls| ls.runs.get(x.run as usize)).is_some_and(|r| r.var_at(x.lev as usize, x.place) != 0);
             let mut links: Vec<(u32, u32)> = vec![];
-            for p in svc.pairs.values().flatten().filter(|p| timed(&p.timed) && by_run.contains_key(&(p.timed.line, p.timed.run)) && by_run.contains_key(&(p.other.line, p.other.run))) {
+            for p in pairs.iter().filter(|p| timed(&p.timed) && by_run.contains_key(&(p.timed.line, p.timed.run)) && by_run.contains_key(&(p.other.line, p.other.run))) {
                 if let (Some(a), Some(b)) = (find(p.timed), find(p.other)) {
                     links.push((a, b));
                 }
@@ -463,4 +624,128 @@ impl TrackWorld {
         }
         model
     }
+}
+
+/// What one component's pass gave, with the key it read (`TrackWorld::comp_key`).
+pub(super) struct GapEntry {
+    key: Vec<u64>,
+    /// (line, move) of every gap move of every kind of day
+    out: Vec<(u32, Move)>,
+    left: usize,
+}
+
+/// The components' last passes, by each one's first line; `hit` and `miss` count the components kept and worked out.
+#[derive(Default)]
+pub struct GapCache {
+    by: HashMap<u32, GapEntry>,
+    pub hit: usize,
+    pub miss: usize,
+}
+
+/// The lines the pass works out together, each ascending (so the hops and trains are numbered as one pass over every line
+/// numbers them), with the pairs of trains timed together that lie in each: lines that run one hop between two stops joined,
+/// and the lines of every pair. A line that shares no stretch with any of its component's lines but a pair is in it too, as its
+/// trains move with those of the pair.
+struct Components {
+    lines: Vec<Vec<u32>>,
+    pairs: Vec<Vec<Pair>>,
+}
+
+fn components(svc: &Service, hops: &HashMap<(u32, u32), u32>) -> Components {
+    fn root(up: &mut [u32], mut x: u32) -> u32 {
+        while up[x as usize] != x {
+            up[x as usize] = up[up[x as usize] as usize];
+            x = up[x as usize];
+        }
+        x
+    }
+    fn join(up: &mut [u32], a: u32, b: u32) {
+        let (ra, rb) = (root(up, a), root(up, b));
+        up[ra.max(rb) as usize] = ra.min(rb);
+    }
+    let n = svc.lines.len();
+    let mut up: Vec<u32> = (0..n as u32).collect();
+    let (mut on, mut in_pair) = (vec![false; n], vec![false; n]);
+    let mut owner: HashMap<(u32, u32), u32> = HashMap::new();
+    for l in 0..n {
+        let Some(ls) = svc.lines.get(l).filter(|ls| ls.running && !ls.is_bus() && !ls.ferry) else { continue };
+        for r in 0..2 {
+            for k in 0..ls.stops.len().saturating_sub(1) {
+                let (Some(a), Some(b)) = (ls.stop_node(r, k), ls.stop_node(r, k + 1)) else { continue };
+                if hops.get(&(a, b)) == Some(&SHARED) {
+                    on[l] = true;
+                    let o = *owner.entry((a, b)).or_insert(l as u32);
+                    join(&mut up, o, l as u32);
+                }
+            }
+        }
+    }
+    let all: Vec<Pair> = svc.pairs.values().flatten().copied().filter(|p| (p.timed.line as usize) < n && (p.other.line as usize) < n).collect();
+    for p in &all {
+        join(&mut up, p.timed.line, p.other.line);
+        in_pair[p.timed.line as usize] = true;
+        in_pair[p.other.line as usize] = true;
+    }
+    let mut by: BTreeMap<u32, (Vec<u32>, Vec<Pair>, bool)> = BTreeMap::new();
+    for l in (0..n).filter(|&l| on[l] || in_pair[l]) {
+        let e = by.entry(root(&mut up, l as u32)).or_default();
+        e.0.push(l as u32);
+        e.2 |= on[l];
+    }
+    for p in all {
+        if let Some(e) = by.get_mut(&root(&mut up, p.timed.line)) {
+            e.1.push(p);
+        }
+    }
+    let mut out = Components { lines: vec![], pairs: vec![] };
+    for (_, (lines, mut pairs, shares)) in by {
+        if shares {
+            pairs.sort_by_key(|p| (p.timed, p.other));
+            out.lines.push(lines);
+            out.pairs.push(pairs);
+        }
+    }
+    out
+}
+
+fn lat_words(lat: &Lattice, out: &mut Vec<u64>) {
+    out.extend(lat.tph.iter().chain(&lat.rest_tph).map(|x| x.to_bits() as u64));
+    out.extend(lat.off.iter().chain(&lat.phase).chain(&lat.rest_off).chain(&lat.rest_phase).chain([&lat.lead, &lat.shift]).map(|x| x.to_bits()));
+    out.push(lat.rest_on as u64);
+    out.push(lat.cal.day0 as u64);
+    out.extend(lat.cal.rows.chunks(8).map(|c| c.iter().fold(0u64, |a, &b| a << 8 | b as u64)));
+    out.extend(lat.period_slot.iter().map(|&s| s as u64));
+    out.extend(lat.hours.words());
+}
+
+/// Bits of every number in `xs`, folded (FNV-1a over the words).
+fn fold(xs: impl Iterator<Item = u64>) -> u64 {
+    xs.fold(0xcbf2_9ce4_8422_2325, |h, x| (h ^ x).wrapping_mul(0x100_0000_01b3))
+}
+
+/// Tests compare every pass with the whole one (`TrackWorld::check_whole`); the timing test turns it off.
+#[cfg(test)]
+pub static CHECK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// The lines of each component (the timing test reads them).
+#[cfg(test)]
+pub fn component_lines(w: &TrackWorld) -> Vec<Vec<u32>> {
+    components(&w.svc, &shared_hops(&w.svc)).lines
+}
+
+/// Milliseconds of the parts of a pass that run whatever changed (the timing test reads them): the shared hops, the
+/// components, the places held, and every component's key.
+#[cfg(test)]
+pub fn overhead_ms(w: &TrackWorld) -> [f64; 4] {
+    let t = std::time::Instant::now();
+    let hops = shared_hops(&w.svc);
+    let t1 = t.elapsed().as_secs_f64() * 1e3;
+    let comps = components(&w.svc, &hops);
+    let t2 = t.elapsed().as_secs_f64() * 1e3;
+    let occ = w.occ_table();
+    let t3 = t.elapsed().as_secs_f64() * 1e3;
+    let keys: usize = comps.lines.iter().zip(&comps.pairs).map(|(l, p)| w.comp_key(l, p, &hops, &occ).len()).sum();
+    let t4 = t.elapsed().as_secs_f64() * 1e3;
+    eprintln!("{keys} words in all the keys");
+    [t1, t2 - t1, t3 - t2, t4 - t3]
 }

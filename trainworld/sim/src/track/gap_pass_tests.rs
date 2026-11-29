@@ -4,20 +4,27 @@ use super::move_train::Why;
 use super::moves::{self, MoveKind, Train};
 use super::overtake::tests::shinkansen;
 use super::tests::{edge, headway_line, node, set_headway, station, terminals_at_dead_ends, world};
-use super::world::TrackWorld;
+use super::net::ALIGHT_ONLY;
+use super::world::{Op, TrackWorld};
 
 const DAY: f64 = 86400.0;
+
+/// A track of five stops along y.
+fn five_stops(w: &mut TrackWorld, y: f64) -> Vec<u32> {
+    let n: Vec<u32> = (0..=4).map(|k| node(w, k as f64 * 1500.0, y, 0)).collect();
+    for k in 0..4 {
+        edge(w, n[k], n[k + 1], &[], 0).unwrap();
+    }
+    for &x in &n {
+        station(w, x, 200);
+    }
+    n
+}
 
 /// Two Headway lines on one track and its five stops, every 11 and every 14 minutes all day.
 fn eleven_and_fourteen() -> (TrackWorld, u32, u32) {
     let mut w = world();
-    let n: Vec<u32> = (0..=4).map(|k| node(&mut w, k as f64 * 1500.0, 0.0, 0)).collect();
-    for k in 0..4 {
-        edge(&mut w, n[k], n[k + 1], &[], 0).unwrap();
-    }
-    for &x in &n {
-        station(&mut w, x, 200);
-    }
+    let n = five_stops(&mut w, 0.0);
     terminals_at_dead_ends(&mut w);
     let a = headway_line(&mut w, &n, [3600.0 / 660.0; 3]);
     let b = headway_line(&mut w, &n, [3600.0 / 840.0; 3]);
@@ -147,4 +154,60 @@ fn trains_timed_together_keep_moving_together_under_the_gap() {
     }
     eprintln!("{} gap moves on the express, {} on the third line, {together} partners moved with them, {} pairs left", w.svc.moves_of(express as usize).len(), w.svc.moves_of(third as usize).len(), w.gap_left);
     assert!(together >= 1, "some train with a train timed to it was moved");
+}
+
+/// T-4553: the pass keeps each component's moves while nothing it reads changes, and works out only the components an edit
+/// touches. Every pass here is compared with the whole pass over every line (`check_whole`, on in tests), so an edit of
+/// any input that the kept moves would miss fails there: a headway, a player's move, a dwell, a speed limit, the stops, a
+/// stop that takes no one on, and a line removed.
+#[test]
+fn an_edit_works_out_only_the_components_it_touches() {
+    let mut w = world();
+    let (na, nb) = (five_stops(&mut w, 0.0), five_stops(&mut w, 30_000.0));
+    terminals_at_dead_ends(&mut w);
+    let (a1, a2) = (headway_line(&mut w, &na, [3600.0 / 660.0; 3]), headway_line(&mut w, &na, [3600.0 / 840.0; 3]));
+    let (b1, b2) = (headway_line(&mut w, &nb, [3600.0 / 600.0; 3]), headway_line(&mut w, &nb, [3600.0 / 780.0; 3]));
+    w.gap_on = true;
+    // the pass reads its own moves (the variants are timed with them), so it works its components out again once
+    for _ in 0..3 {
+        w.retime();
+    }
+    let stats = |w: &TrackWorld| (w.gap_cache.hit, w.gap_cache.miss);
+    let s = stats(&w);
+    w.retime();
+    assert_eq!((stats(&w).0 - s.0, stats(&w).1 - s.1), (2, 0), "nothing changed, nothing worked out");
+    assert!(!w.svc.moves_of(a2 as usize).is_empty() && !w.svc.moves_of(b2 as usize).is_empty(), "both corridors have gap moves");
+    let data = |w: &TrackWorld, l: u32, f: &dyn Fn(&mut super::net::LineData)| {
+        let mut d = w.net.line_data(l).unwrap();
+        f(&mut d);
+        Op::Line { id: l, data: Some(d) }
+    };
+    let moved = |w: &TrackWorld, l: u32| {
+        let t = w.svc.line_trips(&w.net, l as usize, 2.0 * DAY + 9.0 * 3600.0, 2.0 * DAY + 11.0 * 3600.0).into_iter().find(|t| t.run == 0).unwrap();
+        w.move_op(l, t.run, t.dep, 20.0).unwrap().unwrap()
+    };
+    let ops: Vec<(&str, Op, bool)> = vec![
+        ("a headway", Op::AutoTrains { id: a2, auto: Some([780; 3]), trains: w.net.line_trains[a2 as usize] }, true),
+        ("a player's move", moved(&w, b2), true),
+        ("a dwell", data(&w, a1, &|d| d.dwell_s = 55.0), true),
+        ("a speed limit", data(&w, b1, &|d| d.limit = 50), true),
+        ("a stop that takes no one on", data(&w, a2, &|d| d.only = vec![(na[2], ALIGHT_ONLY)]), true),
+        ("a shorter route", data(&w, b2, &|d| (d.stops, d.path) = (nb[..4].to_vec(), w.net.route(&nb[..4], &[]).unwrap())), true),
+    ];
+    for (what, op, _) in ops {
+        let s = stats(&w);
+        w.apply(op).unwrap();
+        for _ in 0..2 {
+            w.retime();
+        }
+        let (hit, miss) = (stats(&w).0 - s.0, stats(&w).1 - s.1);
+        eprintln!("{what}: {hit} components kept, {miss} worked out");
+        assert!(miss >= 1 && hit >= 1, "{what}: the edited corridor is worked out, the other kept ({hit} kept, {miss} worked out)");
+    }
+    // a line removed: its corridor's pass is worked out again with the line gone
+    w.apply(Op::Line { id: a1, data: None }).unwrap();
+    for _ in 0..2 {
+        w.retime();
+    }
+    assert!(w.svc.moves_of(a1 as usize).iter().all(|m| m.kind != MoveKind::Gap));
 }

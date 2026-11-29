@@ -550,6 +550,8 @@ pub struct TrackWorld {
     pub gap_on: bool,
     /// T-4553: the pairs the last gap pass left under 90 s (`gap_pass`)
     pub gap_left: usize,
+    /// T-4553: what the last gap pass gave each component of lines, kept while what it reads stays the same (`gap_pass`)
+    pub gap_cache: super::gap_pass::GapCache,
     undo: Vec<Back>,
     /// each with the undo stack's length right after its undo (the entries above that are edits off
     /// the history made since, which a redo takes back first) and the edits off the history its undo
@@ -619,7 +621,7 @@ impl TrackWorld {
         // T-4550: a save's moved trains run from the start, as they did before it was saved (clamped at the first `retime`)
         let mut svc = Service::default();
         svc.moves = net.line_moves.clone();
-        let mut w = TrackWorld { net, svc, gap_on: false, gap_left: 0, undo: vec![], redo: vec![], restore_to: None, switching: None, settle_scope: None, settle_edited: vec![], settle_edited_rest: vec![], settle_reshare: vec![], settle_reshare_rest: vec![], off_history: false, svc_rest: None, weekend_as_saved: false, rebuild_all: false, pace_in: vec![], pace_in_rest: vec![], owed: None, owed_done: None, runs: 0 };
+        let mut w = TrackWorld { net, svc, gap_on: false, gap_left: 0, gap_cache: Default::default(), undo: vec![], redo: vec![], restore_to: None, switching: None, settle_scope: None, settle_edited: vec![], settle_edited_rest: vec![], settle_reshare: vec![], settle_reshare_rest: vec![], off_history: false, svc_rest: None, weekend_as_saved: false, rebuild_all: false, pace_in: vec![], pace_in_rest: vec![], owed: None, owed_done: None, runs: 0 };
         w.reload();
         w
     }
