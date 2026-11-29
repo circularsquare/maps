@@ -2654,7 +2654,6 @@
   "trackHover.noVehicles": "{vehicles, select, boats {Aquí no circula cap vaixell} buses {Aquí no circula cap autobús} trams {Aquí no circula cap tramvia} other {Aquí no circula cap tren}}",
   "trackHover.notRunning": "Sense servei",
   "trackHover.notRunningYet": "Encara sense servei",
-  "trackHover.oneWay": "Sentit únic",
   "trackHover.peakLoad": "Ocupació màxima {load} ({time})",
   "trackHover.perKm": "{amount} per {unit}",
   "trackHover.profit": "Benefici {amount} {when}",

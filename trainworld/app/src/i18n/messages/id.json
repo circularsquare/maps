@@ -2654,7 +2654,6 @@
   "trackHover.noVehicles": "{vehicles, select, boats {Tidak ada kapal lewat di sini} buses {Tidak ada bus lewat di sini} trams {Tidak ada trem lewat di sini} other {Tidak ada kereta lewat di sini}}",
   "trackHover.notRunning": "Tidak beroperasi",
   "trackHover.notRunningYet": "Belum beroperasi",
-  "trackHover.oneWay": "Satu arah",
   "trackHover.peakLoad": "Muatan puncak {load} pukul {time}",
   "trackHover.perKm": "{amount} per {unit}",
   "trackHover.profit": "Laba {amount} {when}",

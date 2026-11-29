@@ -1058,8 +1058,12 @@ those who got on, less the load carried on.
   from the boarding account for the day shown (the average day 5 weekdays, a Saturday and a Sunday
   over 7), able to pass 100% up to crush's 150% [T-2186], no row until the account answers or where no trips run [T-2007];
   and on track at capacity in the period in force "Track at capacity in the morning peak" (at midday, in the evening
-  peak, in the evening, at night; T-3542) in red [T-819]. Whatever the display [T-473], the tag also carries one row
-  for the level at that point (an up and down arrow, then "+1" on its Level colour) and
+  peak, in the evening, at night; T-3542) in red [T-819], then its trains per hour against the most it takes, its capacity
+  dot's figures ("15/15 trains per hour", T-4794). Whatever the display [T-473], the tag also carries one row
+  for the level at that point (an up and down arrow, then "+1" on its Level colour), led by the track count's icon
+  (T-3727) and an arrow along the one track under the pointer (`trackUnder`, any count), turned as that track lies on
+  screen and pointing the way its trains run, a filled head at each end where they run both ways, on every track
+  (T-4792, her 11-29; it replaced the "One way" row), and
   the speed limit beside it (two right chevrons, then "120 km/h" on its Speed colour) [T-2007], each colour at
   half strength behind dark text, 2 px short at the bottom so rows' colours leave a gap
   (`map/trackTagRows.ts`, `.tag-chip`, T-1495); in the Speed view a first row says what
@@ -1078,7 +1082,9 @@ those who got on, less the load carried on.
   handles above the network keep it hidden, except on a line, station or train, which come before
   the bubbles [T-1515], and inside a station ridership circle [T-1448]; with a build tool it sits above the pointer, clear of
   the tool's own tag below, and leaves out the station ridership circles. A mark on the track names itself
-  ("Flat crossing" or "Flat junction" with the elevation, "Ramp up to +1", "Tunnel portal down to −1",
+  ("Flat crossing" or "Flat junction" with the elevation and, where trains run through it, its trains per hour against
+  the most it takes, "12/30 trains per hour": its capacity dot's figures, at any load, `TrackApi::flat_loads_in`, T-4794;
+  "Ramp up to +1", "Tunnel portal down to −1",
   "Blueprint" on blueprint track), over the track's own tag; a junction without a mark says nothing. The
   stop editor and the trip tool have no track tag. The track tag and the build tools' tags are
   drawn over the bubbles' tags.

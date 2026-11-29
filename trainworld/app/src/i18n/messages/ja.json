@@ -2654,7 +2654,6 @@
   "trackHover.noVehicles": "{vehicles, select, boats {ここを運航する船はありません} buses {ここを走るバスはありません} trams {ここを走るトラムはありません} other {ここを走る列車はありません}}",
   "trackHover.notRunning": "運休中",
   "trackHover.notRunningYet": "まだ運行していません",
-  "trackHover.oneWay": "一方通行",
   "trackHover.peakLoad": "ピーク時の乗車率{load}（{time}）",
   "trackHover.perKm": "1{unit}あたり{amount}",
   "trackHover.profit": "利益：{when}{amount}",

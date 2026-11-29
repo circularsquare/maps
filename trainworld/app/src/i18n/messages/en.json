@@ -3382,7 +3382,6 @@
   "trackInspector.reverse": "Reverse direction",
   "trackInspector.oneWayAutoTip": "Set by the track it joins",
   "trackInspector.autoWay": "Use automatic way",
-  "trackHover.oneWay": "One way",
   "oneWay.question": "{reverse, select, true {Reverse this track?} other {Run trains one way on this track?}}",
   "oneWay.yes": "{reverse, select, true {Reverse} other {Run one way}}",
   "oneWay.questionOff": "Run trains both ways on this track?",

@@ -21,6 +21,7 @@ import type { Overlay } from "./overlay";
 import { perfOff } from "../perfFlags";
 import type { Map as MlMap } from "maplibre-gl";
 import { BoxGrid, MIN_LABEL_ZOOM, tipBeside } from "./labelLayout";
+import { kAtY } from "./geo";
 import { PlaceThrottle } from "./moving";
 import { hidden, nodeOff } from "./visibility";
 
@@ -63,9 +64,31 @@ export function capacityDot(rho: number, over: boolean): string {
 export function capacityTip(kind: number, rho: number, tph: number, waitS: number, period: number, vehicle: Vehicle = "train"): string[] {
   const k = capacityKind(kind, vehicle);
   const tip = [t("capacityMarkers.use", { kind: k.short, load: rho > 1.005 ? ">100%" : `${tNumber(Math.round(rho * 100))}%` })];
-  if (rho > 0) tip.push(t("capacityMarkers.tph", { now: tNumber(Math.round(tph)), max: tNumber(Math.round(tph / rho)), vehicle }));
+  const use = tphRow(rho, tph, vehicle);
+  if (use) tip.push(use);
   if (Math.round(waitS) >= 2) tip.push(PERIOD_CODE[period] ? t("capacityMarkers.slowsIn", { period: PERIOD_CODE[period], wait: duration(waitS), vehicle }) : t("capacityMarkers.slowsThis", { wait: duration(waitS), vehicle }));
   return tip;
+}
+
+/** A spot's trains an hour against the most it takes ("12/30 trains per hour"), the dot's hover's and the track hovers' (T-4794);
+ * none where no train runs. */
+export function tphRow(rho: number, tph: number, vehicle: Vehicle = "train"): string | null {
+  return rho > 0 ? t("capacityMarkers.tph", { now: tNumber(Math.round(tph)), max: tNumber(Math.round(tph / rho)), vehicle }) : null;
+}
+
+type Spot = WorldView["capacity"][number][number];
+/** The order dots take their places in: the worst delays first. */
+const worstFirst = (a: Spot, b: Spot) => b.delayS - a.delayS || b.rho - a.rho || a.kind - b.kind || a.x - b.x || a.y - b.y;
+/** Ground metres within which a spot is at a mark's point (both are the sim's node or crossing point). */
+const SAME_SPOT_M = 2;
+
+/** T-4794: `tphRow` for the flat junction (`kind` 4) or crossing (5) at local point (x, y) in demand period `period`, of
+ * the spot there its dot would show (`WorldView.flatLoads`, every load); none where no train runs through it. */
+export function flatLoadRow(w: WorldView, period: number, x: number, y: number, kind: 4 | 5): string | null {
+  const near = SAME_SPOT_M * kAtY(y);
+  let best: Spot | null = null;
+  for (const s of w.flatLoads[period] ?? []) if (s.kind === kind && Math.abs(s.x - x) <= near && Math.abs(s.y - y) <= near && (!best || worstFirst(s, best) < 0)) best = s;
+  return best && tphRow(best.rho, best.tph, tramSpot(w, best.x, best.y) ? "tram" : "train");
 }
 
 export class CapacityMarkers {
@@ -114,7 +137,7 @@ export class CapacityMarkers {
   /** `level`: the demand period in force (T-3542) */
   set(w: WorldView, level: number) {
     // Keep the worst bottlenecks when several compete for the same screen space.
-    const sorted = [...(w.capacity[level] ?? [])].sort((a, b) => b.delayS - a.delayS || b.rho - a.rho || a.kind - b.kind || a.x - b.x || a.y - b.y);
+    const sorted = [...(w.capacity[level] ?? [])].sort(worstFirst);
     const junctions = sorted.map((m) => (m.kind === 4 ? nearestJunction(w, m.x, m.y) : null));
     // most edits leave the dots as they were: keep them then, no rebuild and no layout (T-496)
     const key = level + "|" + sorted.map((m, i) => `${m.kind},${m.rho},${m.delayS},${m.tph},${m.held},${m.x},${m.y},${junctions[i]}`).join("|");

@@ -1964,6 +1964,9 @@ html.no-blueprints .stn-label.plan { display: none; }
 .tag-icon { width: calc(12px * var(--ui, 1)); height: calc(12px * var(--ui, 1)); flex: none; }
 /* T-3714: the placing tag's track count icon, the count buttons' strokes on a 16-unit window (trackTagRows.ts) */
 .tag-icon.tracks { width: calc(16px * var(--ui, 1)); height: calc(16px * var(--ui, 1)); stroke-width: 2; stroke-linecap: butt; }
+/* T-4792: the way the track under the pointer runs, turned as it lies on screen (trackTagRows.ts `wayArrow`) */
+.tag-icon.way { width: calc(14px * var(--ui, 1)); height: calc(14px * var(--ui, 1)); stroke-width: 2; stroke-linecap: butt; }
+.tag-icon.way .head { fill: currentColor; stroke: none; }
 .mode-bar { display: flex; height: 3px; margin: 2px 0 3px; }
 .mode-bar i { display: block; height: 100%; }
 .demand-box { position: absolute; z-index: 4; pointer-events: none; border: 1px solid var(--map-ink);

@@ -399,17 +399,7 @@ impl TrackApi {
         self.markers_at(ROW_SLOT[level.min(ROWS - 1)])
     }
     fn markers_at(&self, level: usize) -> Vec<f64> {
-        let (cap, net) = (&self.w.svc.cap, &self.w.net);
-        self.w
-            .busy(level)
-            .iter()
-            .flat_map(|&(r, _, rho, d)| {
-                let res = &cap.res[r];
-                // T-2935: a whole train, as the line panel counts them; a part train still runs some of the time
-                let held = rho >= FULL_RHO && cap.limits(r) && cap.users_of(r).iter().any(|u| cap.caps(r, u) && self.waiting(u.line, level) >= 0.99);
-                [res.x, res.y, rho, d, cap.wire_kind(r) as f64, cap.trains(net, r, level), held as u8 as f64]
-            })
-            .collect()
+        self.marker_rows(level, self.w.busy(level).iter().map(|b| b.0))
     }
 
     /// Track at capacity at a level (T-819, `FULL_RHO`): per edge of a full section or flat
@@ -544,6 +534,13 @@ impl TrackApi {
     /// T-3542: `markers` in demand period `period` (0-4): at the slot serving it.
     pub fn markers_in(&self, period: usize) -> Vec<f64> {
         self.markers_at(self.w.net.period_slot()[period.min(4)])
+    }
+    /// T-4794: `markers_in`'s rows for every flat junction and crossing with trains through it, at any utilisation (the
+    /// markers only from 75%), for the hover of their marks.
+    pub fn flat_loads_in(&self, period: usize) -> Vec<f64> {
+        let (cap, level) = (&self.w.svc.cap, self.w.net.period_slot()[period.min(4)]);
+        let flat = |r: &usize| matches!(cap.res[*r].kind, crate::track::capacity::ResKind::Junction | crate::track::capacity::ResKind::Crossing) && cap.rho[*r][level] > 0.0;
+        self.marker_rows(level, (0..cap.res.len()).filter(flat))
     }
     /// T-4178: the turns partway that limit their line (`Capacity::turn_limits`): `[line, node, the most trains an
     /// hour the turn lets the line run]` for each.
@@ -684,6 +681,17 @@ impl TrackApi {
 }
 
 impl TrackApi {
+    /// `markers`' rows for resources `rs` at slot `level`.
+    fn marker_rows(&self, level: usize, rs: impl Iterator<Item = usize>) -> Vec<f64> {
+        let (cap, net) = (&self.w.svc.cap, &self.w.net);
+        rs.flat_map(|r| {
+            let (res, rho, d) = (&cap.res[r], cap.rho[r][level], cap.delay[r][level]);
+            // T-2935: a whole train, as the line panel counts them; a part train still runs some of the time
+            let held = rho >= FULL_RHO && cap.limits(r) && cap.users_of(r).iter().any(|u| cap.caps(r, u) && self.waiting(u.line, level) >= 0.99);
+            [res.x, res.y, rho, d, cap.wire_kind(r) as f64, cap.trains(net, r, level), held as u8 as f64]
+        })
+        .collect()
+    }
     fn push_phases(&self, line: usize, out: &mut Vec<f32>) {
         let Some(l) = self.svc_line(line as u32) else { return };
         for r in 0..2 {

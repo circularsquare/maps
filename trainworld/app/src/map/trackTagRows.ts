@@ -92,6 +92,26 @@ export function trackCountIcon(mode: BuildKind = buildMode(true).mode, count: 1 
   return svg;
 }
 
+/** T-4792: an arrowhead's outline in a 16-unit window, the tip at the right, filled (the elevation icon's are open), and the
+ * same at the left for track run both ways. */
+const WAY_HEAD = "M15 8L10 4.5V11.5Z", WAY_TAIL = "M1 8L6 4.5V11.5Z";
+
+/** T-4792: the way a track's trains run, as an arrow pointing `deg` degrees clockwise from screen right (as the track lies
+ * on screen); `both`: a head at each end; `name` its label. */
+export function wayArrow(deg: number, both: boolean, name: string): SVGSVGElement {
+  const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("class", "tag-icon way");
+  svg.setAttribute("aria-label", name);
+  svg.style.transform = `rotate(${deg}deg)`;
+  const shaft = document.createElementNS(ns, "path"), heads = document.createElementNS(ns, "path");
+  shaft.setAttribute("d", both ? "M5.5 8H10.5" : "M1.5 8H10.5");
+  heads.setAttribute("d", both ? WAY_HEAD + WAY_TAIL : WAY_HEAD);
+  heads.setAttribute("class", "head");
+  svg.append(shaft, heads);
+  return svg;
+}
+
 /** The icon and chip for a speed limit, on the Speed display's colour. */
 export function speedFact(kmh: number): HTMLSpanElement {
   const s = document.createElement("span");

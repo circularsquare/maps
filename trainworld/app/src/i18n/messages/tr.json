@@ -2654,7 +2654,6 @@
   "trackHover.noVehicles": "{vehicles, select, boats {Burada vapur çalışmıyor} buses {Burada otobüs çalışmıyor} trams {Burada tramvay çalışmıyor} other {Burada tren çalışmıyor}}",
   "trackHover.notRunning": "Çalışmıyor",
   "trackHover.notRunningYet": "Henüz çalışmıyor",
-  "trackHover.oneWay": "Tek yön",
   "trackHover.peakLoad": "En yüksek doluluk {load}, saat {time}",
   "trackHover.perKm": "{unit} başına {amount}",
   "trackHover.profit": "Kâr: {when} {amount}",

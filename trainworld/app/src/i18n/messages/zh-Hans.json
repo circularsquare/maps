@@ -2654,7 +2654,6 @@
   "trackHover.noVehicles": "{vehicles, select, boats {这里没有船运行} buses {这里没有公交车运行} trams {这里没有有轨电车运行} other {这里没有列车运行}}",
   "trackHover.notRunning": "停运",
   "trackHover.notRunningYet": "尚未开通",
-  "trackHover.oneWay": "单向",
   "trackHover.peakLoad": "高峰满载率{load}（{time}）",
   "trackHover.perKm": "每{unit}{amount}",
   "trackHover.profit": "{when}利润{amount}",

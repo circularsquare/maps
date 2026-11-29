@@ -2654,7 +2654,6 @@
   "trackHover.noVehicles": "{vehicles, select, boats {Суда здесь не ходят} buses {Автобусы здесь не ходят} trams {Трамваи здесь не ходят} other {Поезда здесь не ходят}}",
   "trackHover.notRunning": "Не работает",
   "trackHover.notRunningYet": "Ещё не работает",
-  "trackHover.oneWay": "Одностороннее движение",
   "trackHover.peakLoad": "Пиковая загрузка {load} в {time}",
   "trackHover.perKm": "{amount}/{unit}",
   "trackHover.profit": "Прибыль {amount} {when}",

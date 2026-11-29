@@ -2654,7 +2654,6 @@
   "trackHover.noVehicles": "{vehicles, select, boats {Aucun bateau ne passe ici} buses {Aucun bus ne passe ici} trams {Aucun tram ne passe ici} other {Aucun train ne passe ici}}",
   "trackHover.notRunning": "Hors service",
   "trackHover.notRunningYet": "Pas encore en service",
-  "trackHover.oneWay": "Sens unique",
   "trackHover.peakLoad": "Remplissage de pointe {load} à {time}",
   "trackHover.perKm": "{amount} par {unit}",
   "trackHover.profit": "Bénéfice {amount} {when}",

@@ -778,6 +778,7 @@ function toWorld(s: ClockState, keep = true, step?: RowStep | null): WorldView {
     periods: s.periods,
     hours: s.hours,
     capacity: s.markers,
+    flatLoads: s.flatLoads,
     fullTrack: (s.fullTrack ?? []).map((v, p) => fullTrackKept(v, p, keep)),
     turnLimits: turnLimitsOf(s.turnLimits),
     save: { cash: s.cash * 1e6, stations, lines, links: pairsKept(s.links ?? [], "links", keep), ...(s.apart?.length ? { apart: pairsKept(s.apart, "apart", keep) } : {}), ...(s.joins?.length ? { joins: pairsKept(s.joins, "joins", keep) } : {}), ...(s.buildings?.length ? { buildings: buildingsKept(s.buildings, keep) } : {}), ...(s.keeps?.length ? { keeps: keepsKept(s.keeps, keep) } : {}) },

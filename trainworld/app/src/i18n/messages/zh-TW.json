@@ -2654,7 +2654,6 @@
   "trackHover.noVehicles": "{vehicles, select, boats {這裡沒有船行駛} buses {這裡沒有公車行駛} trams {這裡沒有路面電車行駛} other {這裡沒有列車行駛}}",
   "trackHover.notRunning": "停駛",
   "trackHover.notRunningYet": "尚未營運",
-  "trackHover.oneWay": "單向",
   "trackHover.peakLoad": "{time}的尖峰承載率{load}",
   "trackHover.perKm": "每{unit}{amount}",
   "trackHover.profit": "{when}利潤{amount}",

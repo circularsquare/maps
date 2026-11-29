@@ -11,7 +11,7 @@ import { terminalEnds } from "../map/terminalBays";
 import { packCross } from "../map/markData";
 import { alignList, StateRows, upgradesOf, type RowEnv } from "./stateRows";
 import { PlatformLines } from "./platformLines";
-import type { ClockEdge, ClockLine, ClockNode, ClockState } from "./protocol";
+import type { CapacityMarker, ClockEdge, ClockLine, ClockNode, ClockState } from "./protocol";
 import { publishSlots, saves } from "./slots";
 import { META_PER_LINE, profileOf } from "../map/profiles";
 import { buildSnapshot, busRow, complexInputs, complexOfNodes, forgetKeeps, groundK, loadsLater, keptStops, putXferSet, sendTrips, shownBuildings, snapTimer, takeSnapWhy } from "./clockDemand";
@@ -316,6 +316,16 @@ function checkSamples(a: TrackApi, lines: readonly ClockLine[]) {
   if (bad.length) console.error(`T-4149 check: the kept run samples of lines ${bad.slice(0, 8).join(", ")} differ from the model's`);
 }
 
+/** `TrackApi.markers_in`'s rows (`flat_loads_in`'s too), their places in local units. */
+function markerRows(m: Float64Array): CapacityMarker[] {
+  const out: CapacityMarker[] = [];
+  for (let k = 0; k < m.length; k += 7) {
+    const [x, y] = packLocal(m[k], m[k + 1]);
+    out.push({ x, y, rho: m[k + 2], delayS: m[k + 3], kind: m[k + 4], tph: m[k + 5], held: m[k + 6] > 0 });
+  }
+  return out;
+}
+
 /** The track model's mark rows (`crossings_info`, `preview_marks`) with x, y moved to local units. */
 function markPoints(rows: Float64Array, stride: number): Float32Array {
   const out = new Float32Array(rows.length);
@@ -555,19 +565,12 @@ function buildState(rowsOnly = false): ClockState {
   const tq3d = performance.now(); timing.sSamples = tq3d - tq3c;
   // T-3542: per period, read once per slot serving periods
   const slots = a.period_slots();
-  const bySlot = new Map<number, ClockState["markers"][number]>();
-  const markers = PERIODS.map((_, p) => {
-    const had = bySlot.get(slots[p]);
-    if (had) return had;
-    const m = a.markers_in(p);
-    const out: ClockState["markers"][number] = [];
-    for (let k = 0; k < m.length; k += 7) {
-      const [x, y] = packLocal(m[k], m[k + 1]);
-      out.push({ x, y, rho: m[k + 2], delayS: m[k + 3], kind: m[k + 4], tph: m[k + 5], held: m[k + 6] > 0 });
-    }
-    bySlot.set(slots[p], out);
-    return out;
-  });
+  const perSlot = <T>(read: (p: number) => T): T[] => {
+    const by = new Map<number, T>();
+    return PERIODS.map((_, p) => (by.has(slots[p]) ? by.get(slots[p])! : by.set(slots[p], read(p)).get(slots[p])!));
+  };
+  const markers = perSlot((p) => markerRows(a.markers_in(p)));
+  const flatLoads = perSlot((p) => markerRows(a.flat_loads_in(p)));
   const conflicts = a.guard_conflicts();
   const singles = a.guard_singles();
   // T-3062: a flat crossing's level carries its tram tracks, for the mark's drawing (markData.ts)
@@ -577,8 +580,7 @@ function buildState(rowsOnly = false): ClockState {
     if (info[k + 2] === 0) crossings[j + 3] = packCross(info[k + 3], info[k + 5]);
   }
   const tq4 = performance.now(); timing.sRest = tq4 - tq3; timing.sMarks = tq4 - tq3d;
-  const fullBySlot = new Map<number, Float64Array>();
-  const fullTrack = PERIODS.map((_, p) => fullBySlot.get(slots[p]) ?? fullBySlot.set(slots[p], a.full_track_in(p)).get(slots[p])!);
+  const fullTrack = perSlot((p) => a.full_track_in(p));
   const tq4a = performance.now(); timing.sFull = tq4a - tq4;
   const [totalCost, builtCost] = a.costs();
   // T-4299: the money kept per record against the same worked out from nothing
@@ -592,6 +594,7 @@ function buildState(rowsOnly = false): ClockState {
   return {
     version: ++version,
     markers,
+    flatLoads,
     fullTrack,
     turnLimits: a.turn_limits(),
     periods: a.game_periods(),

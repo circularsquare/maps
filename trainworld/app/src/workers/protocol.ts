@@ -998,6 +998,9 @@ export interface ClockState {
   version: number;
   /** busy resources per demand period (T-3542: five, `PERIODS`; periods served by one slot share one array) */
   markers: CapacityMarker[][];
+  /** T-4794: per demand period, every flat junction and crossing with trains through it as `markers` has them, at any
+   * utilisation (`TrackApi.flat_loads_in`), for their marks' hover */
+  flatLoads: CapacityMarker[][];
   /** T-819: per demand period, track sections at capacity, `TrackApi.full_track_in`: per edge on one
    * edge id, utilisation, trains an hour */
   fullTrack: Float64Array[];

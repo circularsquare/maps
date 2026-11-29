@@ -2654,7 +2654,6 @@
   "trackHover.noVehicles": "{vehicles, select, boats {다니는 배 없음} buses {다니는 버스 없음} trams {다니는 트램 없음} other {다니는 열차 없음}}",
   "trackHover.notRunning": "운행 중단",
   "trackHover.notRunningYet": "아직 운행 전",
-  "trackHover.oneWay": "일방통행",
   "trackHover.peakLoad": "{time} 최대 혼잡도 {load}",
   "trackHover.perKm": "{unit}당 {amount}",
   "trackHover.profit": "{when} 이익 {amount}",

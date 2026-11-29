@@ -29,6 +29,8 @@ import { crossTrams, M_BAD, M_CONVERGE, M_CROSSING, M_DIVERGE, M_JUNCTION, M_LOO
 import { quietBadgeRadius } from "./stationGeometry";
 import type { TipLine } from "./networkTips";
 import { elevationFact } from "./trackTagRows";
+import { flatLoadRow } from "./capacityMarkers";
+import type { WorldView } from "../game/types";
 import { hidden, levelHidden, pickSkip } from "./visibility";
 
 /** ?perfOff=marks (measurement only, src/perfFlags.ts) */
@@ -355,8 +357,9 @@ export function markAt(ov: Overlay, marks: Float32Array, px: number, py: number,
   return best;
 }
 
-/** The hover tag for the mark at `i` of `marks`. */
-export function markTip(marks: Float32Array, i: number): TipLine[] {
+/** The hover tag for the mark at `i` of `marks`; a flat junction's or crossing's trains an hour in demand period `period`
+ * from `w` (T-4794). */
+export function markTip(marks: Float32Array, i: number, w: WorldView | null = null, period = 0): TipLine[] {
   const shape = marks[i + 2], level = marks[i + 5], blueprint = marks[i + 4] > 0.5;
   const out: TipLine[] = [];
   if (shape === M_RAMP) out.push(t("gradeMarks.rampUp", { level: levelLabel(level) }));
@@ -369,6 +372,8 @@ export function markTip(marks: Float32Array, i: number): TipLine[] {
     out.push(t(shape === M_JUNCTION ? "gradeMarks.junction" : "gradeMarks.crossing"));
     if (shape === M_LOOSE) out.push(t("gradeMarks.oneLine"));
     if (shape === M_CROSSING && crossTrams(marks[i + 5]) === 1) out.push(t("gradeMarks.tramYields"));
+    const use = w && flatLoadRow(w, period, marks[i], marks[i + 1], shape === M_JUNCTION ? 4 : 5);
+    if (use) out.push(use);
     out.push(elevationFact(level));
   }
   if (blueprint && shape !== M_BAD) out.push(t("gradeMarks.blueprint"));

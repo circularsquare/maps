@@ -28,7 +28,9 @@ import { busLineTip, busStopTip } from "./busLayer";
 import { busPlaceOf } from "../game/busLinks";
 import type { Overlay } from "./overlay";
 import { pick, SLOP_PX, topSeg } from "./pick";
-import { tracksAt } from "./trackPick";
+import { nearestPoint, tracksAt, trackUnder } from "./trackPick";
+import { boundOf, trackDir } from "../game/oneTrack";
+import { tphRow } from "./capacityMarkers";
 import { hiddenRealmTip } from "./realmOverlay";
 import { setPointerNet, type Hot } from "./hovered";
 import { TAG_OFFSET_PX, tagLines } from "./labelLayout";
@@ -39,7 +41,7 @@ import type { CrowdedStretch } from "../game/boarding";
 import { loadText } from "../game/today";
 import { t, tNumber, tRich, type MessageKey } from "../i18n";
 import type { ComponentChild } from "preact";
-import { chip, kids, elevationFact, factRow, lineBullet, lineBullets, speedFact, trackCountIcon, trainSpeedFact } from "./trackTagRows";
+import { chip, kids, elevationFact, factRow, lineBullet, lineBullets, speedFact, trackCountIcon, trainSpeedFact, wayArrow } from "./trackTagRows";
 import { stretchLoad, tripsLanded } from "./stretchLoad";
 import { crowdColour, profitColour } from "../game/palette";
 import { floorAt } from "./buildingFloors";
@@ -103,8 +105,12 @@ function lineTip(n: NetworkBuffers, w: WorldView | null, dv: DemandView | null, 
   // T-819: the red outline drawn on track at capacity, at the level in force as the capacity tags
   // (T-3542: the period's)
   const p = clock.period.peek();
-  if (display.peek().fullMarks && w?.fullTrack[p]?.has(n.lines.edge[i])) {
+  const atCap = display.peek().fullMarks ? w?.fullTrack[p]?.get(n.lines.edge[i]) : undefined;
+  if (atCap) {
     out.push(Object.assign(document.createElement("div"), { textContent: t("trackHover.atCapacityIn", { period: PERIOD_CODE[p] }), style: "color: var(--bad)" }));
+    // T-4794: its trains an hour against the most it takes, as its capacity dot says them
+    const use = tphRow(atCap.rho, atCap.tph, st?.tram ? "tram" : "train");
+    if (use) out.push(use);
   }
   // T-2236: the crowding mark's load (the boarding account's busiest hour), on its crowding colour
   // as the line panel's dots
@@ -189,7 +195,7 @@ export function trackTip(ov: Overlay, px: number, py: number, zoom = 12, out?: {
   // the marks for crossings, junctions, ramps and portals sit on the track, under stations and trains (T-629)
   if (n.marks) {
     const i = markAt(ov, n.marks, px, py, zoom);
-    if (i >= 0) return markTip(n.marks, i);
+    if (i >= 0) return markTip(n.marks, i, w, clock.period.peek());
   }
   // bus lines: a stop's tag, else the line's (map/busLayer.ts); the stops are drawn over the line
   const buses = ov.renderer.buses;
@@ -318,7 +324,7 @@ function trackFacts(ov: Overlay, edge: number, px: number, py: number, slop: num
   const [i] = topSeg(ov, T.seg, T.count, px, py, slop, undefined, 0, (j) => T.edge[j] === edge);
   if (i < 0) return [];
   const lv = levelAtStart(T.level[i]);
-  const lead = count ? [count] : [];
+  const lead = trackLead(count, wayAt(ov, edge, px, py));
   const rows: TipLine[] = [T.speed?.[i] !== undefined ? factRow(...lead, elevationFact(lv), speedFact(T.speed[i])) : factRow(...lead, elevationFact(lv))];
   // T-1271: the Speed view draws the trains' speed where they run, the limit elsewhere; say which
   if (display.peek().trackColour === "speed") {
@@ -326,8 +332,35 @@ function trackFacts(ov: Overlay, edge: number, px: number, py: number, slop: num
     const tram = edgeVehicles(world.peek(), edge) === "trams";
     rows.unshift(v >= 0 ? factRow(trainSpeedFact(v, tram ? "tram" : "train")) : t("trackHover.noVehicles", { vehicles: tram ? "trams" : "trains" }));
   }
-  if (world.peek()?.edges.find((x) => x.id === edge)?.oneWay) rows.push(t("trackHover.oneWay"));
   return rows;
+}
+
+/** The front of the elevation row: the track count's icon, then the arrow of the track's way, as one fact. */
+function trackLead(count: SVGSVGElement | null, way: SVGSVGElement | null): (HTMLElement | SVGElement)[] {
+  if (!count || !way) return count ? [count] : way ? [way] : [];
+  const s = document.createElement("span");
+  s.className = "tag-fact";
+  s.append(count, way);
+  return [s];
+}
+
+/** T-4792: the way the one track of piece `edge` under the pointer (CSS px in the map) runs, as an arrow along it as it
+ * lies on screen, two-headed where its trains run both ways (her 11-29: "of the particular single track we're hovering
+ * over"). */
+function wayAt(ov: Overlay, edge: number, px: number, py: number): SVGSVGElement | null {
+  const w = world.peek(), e = w?.edges.find((x) => x.id === edge), pts = ov.renderer.net?.edgePts.get(edge), at = ov.screenToLocal(px, py);
+  if (!w || !e || !pts || pts.length < 6 || !at) return null;
+  const one = trackUnder(edge, at);
+  const dir = one ? trackDir(e, one.slot) : e.oneWay ? (e.oneWay === 1 ? 0 : 1) : null;
+  // the piece's line runs a to b, its tracks beside it: its heading on screen where it passes the pointer
+  let k = nearestPoint(pts, at[0], at[1])[3];
+  while (k + 5 < pts.length && pts[k] === pts[k + 3] && pts[k + 1] === pts[k + 4]) k += 3;
+  if (k + 5 >= pts.length) return null;
+  const [x0, y0] = ov.toScreen(pts[k], pts[k + 1]), [x1, y1] = ov.toScreen(pts[k + 3], pts[k + 4]);
+  if (!(Math.hypot(x1 - x0, y1 - y0) > 0)) return null;
+  // in 5 degree steps, so moving along a curve rebuilds the tag only now and then
+  const deg = Math.round(((Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI + (dir === 1 ? 180 : 0)) / 5) * 5;
+  return wayArrow(deg, dir === null, t("trackInspector.oneTrack", { bound: dir === null ? "both" : boundOf(w, e, dir) }));
 }
 
 /** T-1907: the riders per day of every line on an edge, each on its stretch there, as a tag row;

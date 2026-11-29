@@ -422,6 +422,9 @@ export interface WorldView {
   version: number;
   /** busy resources per demand period (SPEC 6.2; T-3542: five, `PERIODS`), local units */
   capacity: { x: number; y: number; rho: number; delayS: number; kind: number; tph: number; held: boolean }[][];
+  /** T-4794: per demand period, every flat junction and crossing with trains through it, as `capacity` has them, at any
+   * utilisation */
+  flatLoads: WorldView["capacity"];
   /** T-819: per demand period, the edges whose track is at capacity, with the fuller direction's
    * utilisation and trains an hour */
   fullTrack: Map<EdgeId, { rho: number; tph: number }>[];
