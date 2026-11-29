@@ -237,11 +237,17 @@ impl Capacity {
         let single = self.res[r].kind == ResKind::SingleTrack;
         for lev in net.slots() {
             own.clear();
+            let on = sides(self.users_of(r), self.res[r].kind, |l| net.line_tph[l as usize][lev] as f64);
             for u in self.users_of(r) {
                 let occ = if lone { occ_at(net, self.users_of(r), single, u, lev) } else { u.occ } / 3600.0;
+                // held back only by a train on the other side (T-3894)
+                let caps = self.caps(r, u) && on[u.owner as usize];
                 match own.iter_mut().find(|o| o.0 == u.line) {
-                    Some(o) => o.1 += occ,
-                    None => own.push((u.line, occ, self.caps(r, u))),
+                    Some(o) => {
+                        o.1 += occ;
+                        o.2 |= caps;
+                    }
+                    None => own.push((u.line, occ, caps)),
                 }
             }
             let load: f64 = own.iter().map(|&(l, a, _)| net.line_tph[l as usize][lev] as f64 * a).sum();
@@ -318,6 +324,13 @@ impl Capacity {
         for r in (0..self.res.len()).filter(|&r| self.limits(r)) {
             let (mut fixed, mut coef) = (0.0, vec![]);
             let single = self.res[r].kind == ResKind::SingleTrack;
+            let rate = |l: u32| match slot[l as usize] {
+                u32::MAX => net.line_tph[l as usize][lev] as f64,
+                s => want[s as usize].1,
+            };
+            if !sides(self.users_of(r), self.res[r].kind, rate).iter().all(|&s| s) {
+                continue;
+            }
             for u in self.users_of(r) {
                 let occ = occ_at(net, self.users_of(r), single, u, lev);
                 match if self.caps(r, u) { slot[u.line as usize] } else { u32::MAX } {
@@ -1261,12 +1274,27 @@ pub fn build(net: &Network, lines: &[LineSvc]) -> Capacity {
     cap
 }
 
+/// T-3894: whether, with each line running `rate(line)` trains an hour, a train runs on each side of a flat crossing or
+/// junction (the owners' move, and the moves crossing it). With no train on one side the other has nothing to cross: the
+/// resource holds no load, delay or limit, as one with no line on its other side is never made. A line with no trains
+/// in the period is no one's other side. Resources of other kinds have no sides: [true, true].
+fn sides(us: &[User], kind: ResKind, rate: impl Fn(u32) -> f64) -> [bool; 2] {
+    if !matches!(kind, ResKind::Crossing | ResKind::Junction) {
+        return [true; 2];
+    }
+    let mut on = [false; 2];
+    for u in us.iter().filter(|u| rate(u.line) > 0.0) {
+        on[!u.owner as usize] = true;
+    }
+    on
+}
+
 /// Utilisation and delay of one resource's users for each demand level.
 /// A user's occupancy per train at a level, s. A lone train (T-3201) on single track no other line
 /// runs over has no train to keep the margin from, so it takes the track for its transit alone;
 /// with two or more trains, or another line on the track, the margin counts.
 fn occ_at(net: &Network, us: &[User], single: bool, u: &User, lev: usize) -> f64 {
-    let lone = single && net.line_trains[u.line as usize].is_some() && net.trains_most(u.line as usize, lev) <= 1 && us.iter().all(|x| x.line == u.line);
+    let lone = single && net.line_trains[u.line as usize].is_some() && net.trains_most(u.line as usize, lev) <= 1 && us.iter().all(|x| x.line == u.line || net.line_tph[x.line as usize][lev] <= 0.0);
     if lone { (u.occ - SINGLE_TRACK_MARGIN_S).max(0.0) } else { u.occ }
 }
 
@@ -1308,7 +1336,7 @@ fn solve_one(us: &[User], net: &Network, streams: &mut Vec<((u32, u8), f64)>, ta
                 None => streams.push((key, tph)),
             }
         }
-        if trains <= 0.0 {
+        if trains <= 0.0 || !sides(us, kind, |l| net.line_tph[l as usize][lev] as f64).iter().all(|&s| s) {
             continue;
         }
         let rho = load / 3600.0;
