@@ -1,0 +1,60 @@
+diff --git a/trainworld/app/src/workers/clockClient.ts b/trainworld/app/src/workers/clockClient.ts
+index 6955a340b..75ad4380d 100644
+--- a/trainworld/app/src/workers/clockClient.ts
++++ b/trainworld/app/src/workers/clockClient.ts
+@@ -4,6 +4,7 @@
+ // with `onNetworkSnapshot` (the demand pool, T-026).
+ 
+ import { t, tDate, type MessageKey } from "../i18n";
++import { tallyMessage } from "./msgTally";
+ import { attachClockTrace, editTrace, noteSnapshotWhy, trace, tracing } from "../game/freezeTrace";
+ import { batch, effect, signal } from "@preact/signals";
+ import type { DiagramGraph } from "../diagram/graph";
+@@ -1271,7 +1272,7 @@ export class ClockClient {
+     this.spawnAt = performance.now();
+     attachClockTrace(w);
+     this.booted = false;
+-    w.onmessage = (e: MessageEvent<FromClock>) => this.arrive(e.data);
++    w.onmessage = (e: MessageEvent<FromClock>) => { tallyMessage("c", e.data); this.arrive(e.data); };
+     w.onerror = (e) => {
+       if (this.worker !== w) return;
+       // a script that did not download: an error with no message, before `booted`
+diff --git a/trainworld/app/src/workers/demandClient.ts b/trainworld/app/src/workers/demandClient.ts
+index 871a5049d..37e01aee5 100644
+--- a/trainworld/app/src/workers/demandClient.ts
++++ b/trainworld/app/src/workers/demandClient.ts
+@@ -27,6 +27,7 @@
+ //   has landed, then swaps it in whole (free flow first, again after each crowding round).
+ 
+ import { t } from "../i18n";
++import { tallyMessage } from "./msgTally";
+ import { buildChanged } from "../game/staleBuild";
+ import { batch, effect } from "@preact/signals";
+ import { activeCity, CITIES, cityById, HOME_CITY, LEGACY_FRAME, viewedZone, worldFrameEpoch, type CityId } from "../game/cities";
+@@ -976,7 +977,7 @@ class DemandClient {
+     const n = this.computeN;
+     const w = new Worker(new URL("./demand.worker.ts", import.meta.url), { type: "module" });
+     const at = () => this.workers.indexOf(w);
+-    w.onmessage = (e: MessageEvent<FromDemand>) => { const j = at(); if (j >= 0) this.receive(j, e.data); };
++    w.onmessage = (e: MessageEvent<FromDemand>) => { tallyMessage("d", e.data); const j = at(); if (j >= 0) this.receive(j, e.data); };
+     // an uncaught WASM trap is a panic as `dead` reports one
+     // (T-2478: a worker whose script did not download has an error with no message; T-2704: such a
+     // worker, which never said anything, is tried again)
+# plus the new file trainworld/app/src/workers/msgTally.ts:
+# // TEMP (T-3493): bytes of typed arrays arriving on the page by message kind and property
+# export const tally: Record<string, { n: number; bytes: number }> = {};
+# const walk = (v: unknown, path: string, depth: number, out: Map<string, number>) => {
+#   if (v === null || typeof v !== "object") return;
+#   if (ArrayBuffer.isView(v)) { out.set(path, (out.get(path) ?? 0) + v.byteLength); return; }
+#   if (v instanceof ArrayBuffer) { out.set(path, (out.get(path) ?? 0) + v.byteLength); return; }
+#   if (depth <= 0) return;
+#   if (Array.isArray(v)) { for (const x of v) walk(x, path + "[]", depth - 1, out); return; }
+#   for (const [k, x] of Object.entries(v as object)) walk(x, path + "." + k, depth - 1, out);
+# };
+# export function tallyMessage(src: string, msg: any) {
+#   const out = new Map<string, number>();
+#   walk(msg, src + ":" + (msg?.kind ?? "?"), 4, out);
+#   for (const [k, b] of out) { const t = (tally[k] ??= { n: 0, bytes: 0 }); t.n++; t.bytes += b; }
+# }
+# (window as any).twTally = tally;
+# 

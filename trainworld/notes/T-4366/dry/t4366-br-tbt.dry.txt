@@ -1,0 +1,6 @@
+tbt Tabatinga: people 213,581 -> 213,581; units 5 -> 5; pieces 1 -> 1; hull 0.62 -> 0.62
+
+checks (T-4364 dry.py):
+tbt Tabatinga: plan people 213,581, game about 179,093, 49,059 km2, hull 0.62 (before 0.62, main piece 0.62) pass (no worse than before less 0.05); floor 500,000 UNDER; cap 1,500,000 within; ring none
+waves: tbt
+build: 1 rows, recorded steps 2 core-min (tbt 2.4); retired none; then the BRA join (see notes/T-4364/joins.txt)

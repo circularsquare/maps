@@ -126,10 +126,11 @@ let viewZones = new Set<CityId>();
  * T-4265: the page keeps a final's while a whole solve after an edit leaves no worker holding them.
  * The zones on screen the weekday's as well.
  */
-function keepSums(version: number, rounds: number[], id: CityId, a: DemandApi, kept?: Map<number, Sums>, local?: true) {
+function keepSums(version: number, rounds: number[], id: CityId, a: DemandApi, kept?: Map<number, Sums>, local?: true, quiet?: true) {
   for (const day of sumsDays(id)) {
     const k: Sums = kept?.get(day) ?? sumsNow(id, a, day);
     for (const r of rounds) sumsByRound.set(day === 0 ? `${id}:${r}` : `${id}:${r}:${day}`, k);
+    if (quiet) continue;
     const copy = k.sums.slice();
     const extra = k.everyday?.slice() ?? null;
     sendMessage({ kind: "sums", version, round: rounds[rounds.length - 1], city: id, mask: k.mask, sums: copy, everyday: extra, ...(day ? { day } : {}), ...(local ? { local } : {}) }, [copy.buffer, ...(extra ? [extra.buffer] : [])]);
@@ -1808,7 +1809,7 @@ function query(msg: Query) {
             if (v[0] !== 1) continue;
             if (!best || v[3] + v[20] + v[23] > best[3] + best[20] + best[23]) { tripNodesGlobal(v, viewOf(c, c.part!).nodeGlobal, MARKET_TRIP_NODES); best = v; }
           }
-          if (!best) { best = new Float64Array(MARKET_TRIP_LAYOUT.HEAD); best[0] = 1; best[14] = mcs.length ? 7 : 6; best[13] = 1; best[6] = best[7] = best[24] = -1; }
+          if (!best) { best = new Float64Array(MARKET_TRIP_LAYOUT.HEAD); best[0] = 1; best[14] = mcs.length ? 7 : 6; best[13] = 1; best[6] = best[7] = best[24] = best[25] = best[26] = -1; }
           answers.push(best);
           periods.push(q);
         }
@@ -3737,7 +3738,7 @@ async function run() {
           }
         }
         ctx.setupMs = 0;
-        for (const [id, a] of offScreen) keepSums(job.version, rounds, id, a, keptSums.get(id));
+        for (const [id, a] of offScreen) keepSums(job.version, rounds, id, a, keptSums.get(id), undefined, true);
       }
       // with the barrier only: without it the results were sent just above
       for (let g = 0; g < groups.length && !stale; g++) {
@@ -3800,8 +3801,9 @@ async function run() {
               // T-4051: at the last round, when no unit of it follows, the zones off screen go after the result
               const after = round === job.rounds && q === units[units.length - 1] && !(sp && !sp.active.includes(sp.me));
               const kept = round < job.rounds || after ? sumsFor.filter(([id]) => viewZones.has(id)) : sumsFor;
+              // (T-3493: a zone off screen's are kept here for a question, not sent: the page asks for them when it shows the zone)
               if (after) offScreen = sumsFor.filter(([id]) => !viewZones.has(id));
-              for (const [id, a] of kept) keepSums(job.version, [round], id, a);
+              for (const [id, a] of kept) keepSums(job.version, [round], id, a, undefined, undefined, viewZones.has(id) ? undefined : true);
             }
             // (T-3373 B: under the split each worker holding anything sends its part, the page adds them)
             if (sp && !sp.active.includes(sp.me)) { if (q === units[units.length - 1]) answerWaiting(); continue; }
@@ -3815,7 +3817,7 @@ async function run() {
               sendMessage({ kind: "result", ...msg, ...onlyLines() }, transfer);
               ctx.setupMs = 0;
             }
-            for (const [id, a] of offScreen) keepSums(job.version, [round], id, a);
+            for (const [id, a] of offScreen) keepSums(job.version, [round], id, a, undefined, undefined, true);
           }
           // T-1533: a rough solve's estimate is out: the opens waiting go on between its populations
           if (only && round === 0) setRough(false);

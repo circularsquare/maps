@@ -278,15 +278,40 @@ function demandKey(): Plugin {
   };
 }
 
+/** T-3160: V8 keeps every script's source text for the life of its context, one byte a character when every character
+ * is Latin-1 and two when even one is not. Place names, translations and a few typographic marks put a character above
+ * U+00FF into most chunks, so each of them (and the same data bundled into every worker) was held at twice its size:
+ * 4.7 MB for the 2.4 MB page chunk, 5.7 MB for the clock worker, 4.9 MB for each demand worker. Written as \uXXXX
+ * escapes, a chunk with few such characters is held at one byte each. Chunks that are mostly such text (a language's
+ * translations) grow by about a third where escaped, a few hundred KB for one language the player picked. */
+const ASCII_JS = { compress: true, mangle: true, codegen: { asciiOnly: true } };
+
+/** T-3160: MapLibre's worker file is copied as an asset, so the minifier's `asciiOnly` never sees it: its 141 characters above
+ * U+00FF (the vertical-writing forms and a few Arabic ligatures) kept 0.5 MB of source held at two bytes a character in
+ * each of the map's three workers. The same escape, over string, template and regular expression literals and object keys. */
+function asciiWorkerAssets(): Plugin {
+  return {
+    name: "tw-ascii-worker-assets",
+    apply: "build",
+    generateBundle(_o, bundle) {
+      for (const f of Object.values(bundle)) {
+        if (f.type !== "asset" || !/maplibre-gl-worker.*\.mjs$/.test(f.fileName)) continue;
+        const text = typeof f.source === "string" ? f.source : Buffer.from(f.source).toString("utf8");
+        f.source = text.replace(/[^\0-\xff]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+      }
+    },
+  };
+}
+
 export default defineConfig({
   // Served under /trainworld/ by maps/serve.py, so every URL in the build must be relative.
   base: "./",
-  worker: { format: "es", plugins: () => [demandWorkerGraph()] },
+  worker: { format: "es", plugins: () => [demandWorkerGraph()], rolldownOptions: { output: { minify: ASCII_JS } } },
   // TW_CHANNEL=track: the track branch's build on 8800 (T-4126, game/trackBuild.ts, tools/ops/snaptrack.py)
   define: { __TW_BUILD__: JSON.stringify(BUILD), __TW_VERSION__: JSON.stringify(VERSION), __TW_UNOFFICIAL__: JSON.stringify(UNOFFICIAL), __TW_TRACK__: JSON.stringify(process.env.TW_CHANNEL === "track") },
-  build: { outDir: "dist", target: "es2022" },
+  build: { outDir: "dist", target: "es2022", rolldownOptions: { output: { minify: ASCII_JS } } },
   // T-682: the real-network layer reads noritetsu's tiles beside the game (map/realNetwork.ts); 8800 serves them
   // at /noritetsu/ and sends no CORS headers, so the dev server passes the path through
   server: { proxy: { "/noritetsu": "http://localhost:8800" } },
-  plugins: [packs(), buildStamp(), demandKey()],
+  plugins: [packs(), buildStamp(), demandKey(), asciiWorkerAssets()],
 });

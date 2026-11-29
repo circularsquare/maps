@@ -9,15 +9,15 @@
 // Run from the maps root: node trainworld/checks/t325-bare-check.mjs
 import assert from 'node:assert/strict';
 import { writeFileSync, mkdirSync } from 'node:fs';
-import { bundleDemandWorker, startWorker, workerPack as pack, marketPacks, marketRows } from './lib.mjs';
+import { bundleDemandWorker, startWorker, workerPack as pack, marketPacks, marketRows, lineService } from './lib.mjs';
 const wrapper = await bundleDemandWorker('t325');
 const start = () => startWorker(wrapper);
 const ZONE = process.env.ZONE ?? 'phl';
 // T-377: the market packs of New York (the line) and the zone; every registered zone's is more than a worker holds
 const market = marketPacks(['nyc', ZONE]);
 // a three-station line across Midtown, as t149-worker-check.mjs
-const times = new Float32Array(18); for (let lev = 0; lev < 3; lev++) { times[lev * 3] = 60; times[lev * 3 + 1] = 60; times[(lev + 3) * 3 + 1] = 60; times[(lev + 3) * 3 + 2] = 60; }
-const net = { frame: { kind: 'equirect', lon: -73.985, lat: 40.758 }, stXY: new Float32Array([0, 0, 4000, 0, 8000, 0]), complex: new Uint32Array([0, 1, 2]), lineN: new Uint32Array([3]), stops: new Uint32Array([0, 1, 2]), times, tph: new Float32Array([12, 12, 12]), cars: new Float32Array([4]), fare: { base: 1, perKm: .1 }, hopKm: new Float32Array([4, 4, 0, 0, 4, 4]) };
+const { times, tph } = lineService([60, 60], [12, 12, 12]);
+const net = { frame: { kind: 'equirect', lon: -73.985, lat: 40.758 }, stXY: new Float32Array([0, 0, 4000, 0, 8000, 0]), complex: new Uint32Array([0, 1, 2]), lineN: new Uint32Array([3]), stops: new Uint32Array([0, 1, 2]), times: new Float32Array(times), tph: new Float32Array(tph), cars: new Float32Array([4]), fare: { base: 1, perKm: .1 }, hopKm: new Float32Array([4, 4, 0, 0, 4, 4]) };
 const ROUNDS = 2, GROUPS = [[0, 2, 4], [1, 3]];
 const bits = (a) => new Uint32Array(a.buffer, a.byteOffset, a.length);
 const sameBits = (x, y, what) => {

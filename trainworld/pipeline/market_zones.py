@@ -56,6 +56,9 @@ RULE = json.loads((Path(__file__).parent / "longhaul.json").read_text(encoding="
 # T-4634: the commute factors across national borders, for the page (registry `market.national`: its zeros close a
 # border to the market's long trips too); outside `market.rule`, whose hash redoes every row
 BORDERS = json.loads((Path(__file__).parent / "borders.json").read_text(encoding="utf-8"))
+# T-4683: the hand-listed pairs of zones' factors (border_pairs.json), for the page: a sandbox holds a pair's commutes at 1
+# over the factor they were made at, which for these is not the country pair's
+NAMED_PAIRS = {"|".join(sorted((p["a"], p["b"]))): p["factor"] for p in json.loads((Path(__file__).parent / "border_pairs.json").read_text(encoding="utf-8"))["pairs"]}
 # T-3240: the long-trip pull, its constants and each place's excess (pipeline/market_pull.py)
 PULL = json.loads((Path(__file__).parent / "market_pull.json").read_text(encoding="utf-8"))
 if not PULL.get("on"):
@@ -671,7 +674,7 @@ def assign_places(reg):
     reg["market"]["rule"].update(pull_rule())
     reg["market"]["rule"]["near_km"] = 250.0
     reg["market"]["rule"]["min_trips"] = 0.01
-    reg["market"]["national"] = {"pairs": BORDERS["national"], "default": BORDERS["national_default"]}
+    reg["market"]["national"] = {"pairs": BORDERS["national"], "default": BORDERS["national_default"], "named": NAMED_PAIRS}
 
 
 _NAMED = re.compile(rb'"(?:commute|everyday)_place"\s*:\s*\[([0-9,\s]*)\]')

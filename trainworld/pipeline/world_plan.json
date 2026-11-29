@@ -29562,13 +29562,13 @@
    "order": 336,
    "id": "bis",
    "name": "Bishkek",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "KGZ"
    ],
    "iso2": "KG",
-   "people": 2195614,
+   "people": 2249167,
    "origin": [
     74.6117,
     42.8691
@@ -29582,12 +29582,13 @@
    "module": null,
    "units": {
     "KGZ": [
-     "38789647B49701521312730"
+     "38789647B49701521312730",
+     "92254566B27312472706206"
     ]
    },
    "bbox": [
     73.058,
-    41.832,
+    41.497,
     77.227,
     43.267
    ],
@@ -29597,7 +29598,36 @@
     ],
     "fua": [
      1091
-    ]
+    ],
+    "remnants": {
+     "task": "T-1191",
+     "units": [
+      "92254566B27312472706206"
+     ]
+    }
+   },
+   "run": {
+    "run_batch": "20261129-001704",
+    "steps": {
+     "build": 413.7,
+     "stations": 1.3,
+     "places": 6.5,
+     "routes": 61.9,
+     "merge": 2.0,
+     "everyday": 1.5
+    },
+    "built": "2026-11-29T00:39:44",
+    "gate": {
+     "warn": [
+      "pop_vs_fua 1.739521353376884"
+     ]
+    },
+    "parked": "2026-11-29T01:00:21",
+    "gated": "2026-11-29T01:35:13",
+    "shipped": "2026-11-29T03:14:34"
+   },
+   "gate_relax": {
+    "pop_vs_fua": "the row is the whole Chuy Region with Bishkek (2.05M, one plan unit) against GHS-FUA's 2015 count of 1.18M, as Astana and Shymkent"
    }
   },
   {
@@ -33062,13 +33092,13 @@
    "order": 383,
    "id": "ula",
    "name": "Ulaanbaatar",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "MNG"
    ],
    "iso2": "MN",
-   "people": 1786195,
+   "people": 1845231,
    "origin": [
     106.8637,
     47.9346
@@ -33087,14 +33117,18 @@
      "93677404B82424679119266",
      "93677404B95437285917288",
      "93677404B10423406698460",
-     "93677404B94490169269592"
+     "93677404B94490169269592",
+     "93677404B1457855182850",
+     "93677404B27653771578089",
+     "93677404B9757531437385",
+     "93677404B72325521473587"
     ]
    },
    "bbox": [
-    106.363,
-    47.706,
-    107.411,
-    48.272
+    105.444,
+    47.059,
+    107.621,
+    48.648
    ],
    "source": {
     "ucdb": [
@@ -33102,7 +33136,35 @@
     ],
     "fua": [
      117
-    ]
+    ],
+    "remnants": {
+     "task": "T-1191",
+     "units": [
+      "93677404B1457855182850",
+      "93677404B27653771578089",
+      "93677404B9757531437385",
+      "93677404B72325521473587"
+     ]
+    }
+   },
+   "run": {
+    "run_batch": "20261129-001704",
+    "steps": {
+     "build": 39.0,
+     "stations": 1.7,
+     "places": 3.0,
+     "routes": 36.3,
+     "merge": 1.9,
+     "everyday": 2.2
+    },
+    "built": "2026-11-29T00:46:10",
+    "gate": {
+     "warn": [
+      "top_school_cell_pupils 6000.00048828125"
+     ]
+    },
+    "gated": "2026-11-29T01:25:44",
+    "shipped": "2026-11-29T03:14:34"
    }
   },
   {
@@ -33328,27 +33390,28 @@
     ],
     "fua": [
      440
-    ]
+    ],
+    "rebuilt_for": "T-2578"
    },
    "run": {
-    "run_batch": "20261105-182304",
+    "run_batch": "20261129-054425",
+    "built": "2026-11-29T06:23:17",
+    "gated": "2026-11-05T19:48:08",
+    "shipped": "2026-11-29T09:35:27",
+    "rebuilt_from": "parked",
     "steps": {
-     "build": 248.2,
-     "stations": 1.3,
-     "places": 2.7,
-     "routes": 46.7,
-     "merge": 1.0,
-     "nocar": 1.8,
-     "everyday": 1.2
+     "build": 397.4,
+     "stations": 0.9,
+     "places": 2.0,
+     "routes": 396.8,
+     "merge": 0.8,
+     "everyday": 1.1
     },
-    "built": "2026-11-05T18:52:05",
     "gate": {
      "warn": [
       "top_school_cell_pupils 6000.0009765625"
      ]
-    },
-    "gated": "2026-11-05T19:48:08",
-    "shipped": "2026-11-05T21:17:33"
+    }
    }
   },
   {
@@ -34856,7 +34919,7 @@
    "order": 404,
    "id": "duh",
    "name": "Dushanbe",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TJK"
@@ -34892,6 +34955,29 @@
     "fua": [
      1022
     ]
+   },
+   "gate_relax": {
+    "jobs_per_resident": "the World Bank's employment figure for Tajikistan is 0.228 a person (2025), under the gate's 0.25"
+   },
+   "run": {
+    "run_batch": "20261129-001704",
+    "steps": {
+     "build": 407.7,
+     "stations": 1.2,
+     "places": 3.0,
+     "routes": 26.1,
+     "merge": 1.1,
+     "everyday": 1.3
+    },
+    "built": "2026-11-29T00:38:59",
+    "gate": {
+     "warn": [
+      "jobs_per_resident 0.22846064587336967",
+      "top_school_cell_pupils 6007.2421875"
+     ]
+    },
+    "gated": "2026-11-29T01:25:32",
+    "shipped": "2026-11-29T03:14:35"
    }
   },
   {
@@ -39312,13 +39398,13 @@
    "order": 463,
    "id": "ash",
    "name": "Ashgabat",
-   "status": "planned",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "TKM"
    ],
    "iso2": "TM",
-   "people": 1387007,
+   "people": 1485291,
    "origin": [
     58.3889,
     37.9014
@@ -39332,12 +39418,13 @@
    "module": null,
    "units": {
     "TKM": [
-     "10190150B31923585689840"
+     "10190150B31923585689840",
+     "10190150B40000077655635"
     ]
    },
    "bbox": [
-    57.864,
-    37.586,
+    56.541,
+    37.612,
     59.559,
     40.142
    ],
@@ -39347,7 +39434,39 @@
     ],
     "fua": [
      1138
-    ]
+    ],
+    "remnants": {
+     "task": "T-1191",
+     "units": [
+      "10190150B40000077655635"
+     ]
+    }
+   },
+   "run": {
+    "run_batch": "20261129-001704",
+    "steps": {
+     "build": 46.7,
+     "stations": 2.6,
+     "places": 5.8,
+     "routes": 36.4,
+     "merge": 3.8,
+     "everyday": 2.0
+    },
+    "built": "2026-11-29T00:53:57",
+    "gate": {
+     "warn": [
+      "pop_vs_fua 1.5217522378269297",
+      "area_km2 46184.15560127118",
+      "top_school_cell_pupils 6000.0",
+      "fleet_range 1"
+     ]
+    },
+    "parked": "2026-11-29T01:19:01",
+    "gated": "2026-11-29T01:35:14",
+    "shipped": "2026-11-29T03:14:36"
+   },
+   "gate_relax": {
+    "pop_vs_fua": "the row's two whole units (Ashgabat and the land round it) against GHS-FUA's 2015 count of 0.91M, as Astana and Shymkent"
    }
   },
   {
@@ -433148,6 +433267,2768 @@
     "gated": "2026-11-28T02:18:18",
     "shipped": "2026-11-28T09:34:06"
    }
+  },
+  {
+   "order": 6462,
+   "id": "ghf",
+   "name": "Ghafurov District",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "TJK"
+   ],
+   "iso2": "TJ",
+   "people": 1328091,
+   "origin": [
+    69.6494,
+    40.2695
+   ],
+   "tz": "Asia/Dushanbe",
+   "utc_offset": 5,
+   "extracts": [
+    "asia/kyrgyzstan",
+    "asia/tajikistan",
+    "asia/uzbekistan"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "TJK": [
+     "16282066B88907719432894",
+     "16282066B9753024733058",
+     "16282066B17537121350265",
+     "16282066B25952413622692",
+     "16282066B76167982569757"
+    ]
+   },
+   "bbox": [
+    69.211,
+    39.916,
+    70.767,
+    41.045
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Ghafurov District",
+     "Asht District",
+     "Spitamen District",
+     "Jabbor Rasulov District",
+     "Mastchoh District"
+    ],
+    "origin_was": [
+     69.8029,
+     40.2695
+    ]
+   },
+   "gate_relax": {
+    "jobs_per_resident": "the World Bank's employment figure for Tajikistan is 0.228 a person (2025), under the gate's 0.25"
+   },
+   "run": {
+    "run_batch": "20261129-001704",
+    "steps": {
+     "build": 405.8,
+     "stations": 1.3,
+     "places": 2.6,
+     "routes": 38.3,
+     "merge": 1.2,
+     "everyday": 1.6
+    },
+    "built": "2026-11-29T00:39:11",
+    "gate": {
+     "warn": [
+      "jobs_per_resident 0.22846064570001548",
+      "top_school_cell_pupils 6024.26953125"
+     ]
+    },
+    "gated": "2026-11-29T01:25:32",
+    "shipped": "2026-11-29T03:14:36"
+   }
+  },
+  {
+   "order": 6463,
+   "id": "bkd",
+   "name": "Bokhtar District",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "TJK"
+   ],
+   "iso2": "TJ",
+   "people": 1092528,
+   "origin": [
+    68.7492,
+    37.8483
+   ],
+   "tz": "Asia/Dushanbe",
+   "utc_offset": 5,
+   "extracts": [
+    "asia/tajikistan"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "TJK": [
+     "16282066B18060616011371",
+     "16282066B9795593157075",
+     "16282066B93565945438282",
+     "16282066B28152733056959",
+     "16282066B93073619052009",
+     "16282066B49983472993835",
+     "16282066B12337308871344"
+    ]
+   },
+   "bbox": [
+    68.614,
+    37.534,
+    70.439,
+    38.735
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Bokhtar District",
+     "Vakhsh District",
+     "Danghara District",
+     "Sarband District",
+     "Temurmalik District",
+     "Khovaling District",
+     "Baljuvon District"
+    ],
+    "origin_was": [
+     68.8069,
+     37.7687
+    ]
+   },
+   "gate_relax": {
+    "jobs_per_resident": "the World Bank's employment figure for Tajikistan is 0.228 a person (2025), under the gate's 0.25"
+   },
+   "run": {
+    "run_batch": "20261129-001704",
+    "steps": {
+     "build": 408.6,
+     "stations": 1.3,
+     "places": 2.6,
+     "routes": 30.0,
+     "merge": 1.3,
+     "everyday": 1.5
+    },
+    "built": "2026-11-29T00:39:03",
+    "gate": {
+     "warn": [
+      "jobs_per_resident 0.22846064573648853",
+      "top_zone_jobs_share 0.11141488833509859",
+      "top_school_cell_pupils 6198.6904296875",
+      "drive_factor_median 2.1503379159523"
+     ]
+    },
+    "gated": "2026-11-29T01:25:33",
+    "shipped": "2026-11-29T03:14:37"
+   }
+  },
+  {
+   "order": 6464,
+   "id": "pnk",
+   "name": "Panjakent District",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "TJK"
+   ],
+   "iso2": "TJ",
+   "people": 1028116,
+   "origin": [
+    69.0426,
+    39.9651
+   ],
+   "tz": "Asia/Dushanbe",
+   "utc_offset": 5,
+   "extracts": [
+    "asia/tajikistan"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "TJK": [
+     "16282066B22139868689936",
+     "16282066B40436225162508",
+     "16282066B70669453487294",
+     "16282066B60603147525969",
+     "16282066B90901920365195",
+     "16282066B31805734535535",
+     "16282066B4928854450407"
+    ]
+   },
+   "bbox": [
+    67.387,
+    38.905,
+    70.713,
+    40.221
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Panjakent District",
+     "Istaravshan District",
+     "Ghonchi District",
+     "Ayni District",
+     "Zafarobod District",
+     "Shahriston District",
+     "Kuhistoni Mastchoh District"
+    ],
+    "origin_was": [
+     67.7098,
+     39.4827
+    ]
+   },
+   "gate_relax": {
+    "jobs_per_resident": "the World Bank's employment figure for Tajikistan is 0.228 a person (2025), under the gate's 0.25"
+   },
+   "run": {
+    "run_batch": "20261129-001704",
+    "steps": {
+     "build": 405.5,
+     "stations": 1.4,
+     "places": 2.6,
+     "routes": 31.8,
+     "merge": 1.3,
+     "everyday": 1.6
+    },
+    "built": "2026-11-29T00:39:06",
+    "gate": {
+     "warn": [
+      "university_rate 0.0",
+      "jobs_per_resident 0.22846064616258926",
+      "top_zone_jobs_share 0.12488046828221072",
+      "top_school_cell_pupils 6209.7490234375",
+      "fleet_range 1"
+     ]
+    },
+    "gated": "2026-11-29T01:25:34",
+    "shipped": "2026-11-29T03:14:38"
+   }
+  },
+  {
+   "order": 6465,
+   "id": "vhd",
+   "name": "Vahdat District",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "TJK"
+   ],
+   "iso2": "TJ",
+   "people": 980397,
+   "origin": [
+    69.0177,
+    38.5572
+   ],
+   "tz": "Asia/Dushanbe",
+   "utc_offset": 5,
+   "extracts": [
+    "asia/tajikistan"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "TJK": [
+     "16282066B61410458799891",
+     "16282066B85282984712387",
+     "16282066B89680526344847",
+     "16282066B95450197588643",
+     "16282066B88100265425771",
+     "16282066B72950436230144",
+     "16282066B63470098096953",
+     "16282066B70165182377284"
+    ]
+   },
+   "bbox": [
+    68.926,
+    38.323,
+    72.228,
+    39.614
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Vahdat District",
+     "Rasht District",
+     "Faizobod District",
+     "Nurobod District",
+     "Jirgatol District",
+     "Tojikobod District",
+     "Roghun District",
+     "Tavildara District"
+    ]
+   },
+   "gate_relax": {
+    "jobs_per_resident": "the World Bank's employment figure for Tajikistan is 0.228 a person (2025), under the gate's 0.25"
+   },
+   "run": {
+    "run_batch": "20261129-001704",
+    "steps": {
+     "build": 39.1,
+     "stations": 1.8,
+     "places": 3.6,
+     "routes": 31.6,
+     "merge": 1.7,
+     "everyday": 2.2
+    },
+    "built": "2026-11-29T00:41:35",
+    "gate": {
+     "warn": [
+      "university_rate 0.0",
+      "jobs_per_resident 0.22846064602192884",
+      "top_zone_jobs_share 0.1156204954523266",
+      "top_school_cell_pupils 6422.56689453125",
+      "drive_factor_median 2.0518667734879767",
+      "fleet_range 1"
+     ]
+    },
+    "gated": "2026-11-29T01:25:38",
+    "shipped": "2026-11-29T03:14:39"
+   }
+  },
+  {
+   "order": 6466,
+   "id": "tsn",
+   "name": "Tursunzoda District",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "TJK"
+   ],
+   "iso2": "TJ",
+   "people": 937444,
+   "origin": [
+    68.5548,
+    38.5217
+   ],
+   "tz": "Asia/Dushanbe",
+   "utc_offset": 5,
+   "extracts": [
+    "asia/tajikistan"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "TJK": [
+     "16282066B73921551904477",
+     "16282066B21622581905056",
+     "16282066B42853000788658",
+     "16282066B14620359228188"
+    ]
+   },
+   "bbox": [
+    68.057,
+    38.199,
+    69.087,
+    39.077
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Tursunzoda District",
+     "Hisor District",
+     "Sharinav District",
+     "Varzob District"
+    ],
+    "origin_was": [
+     68.279,
+     38.5661
+    ]
+   },
+   "gate_relax": {
+    "jobs_per_resident": "the World Bank's employment figure for Tajikistan is 0.228 a person (2025), under the gate's 0.25"
+   },
+   "run": {
+    "run_batch": "20261129-001704",
+    "steps": {
+     "build": 27.3,
+     "stations": 1.5,
+     "places": 3.8,
+     "routes": 18.0,
+     "merge": 0.8,
+     "everyday": 1.2
+    },
+    "built": "2026-11-29T00:39:58",
+    "gate": {
+     "warn": [
+      "jobs_per_resident 0.2284606465988148",
+      "top_zone_jobs_share 0.17806436918564267",
+      "top_school_cell_pupils 6176.9599609375"
+     ]
+    },
+    "gated": "2026-11-29T01:25:35",
+    "shipped": "2026-11-29T03:14:39"
+   }
+  },
+  {
+   "order": 6467,
+   "id": "qab",
+   "name": "Qabodiyon District",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "TJK"
+   ],
+   "iso2": "TJ",
+   "people": 900299,
+   "origin": [
+    68.1887,
+    37.4153
+   ],
+   "tz": "Asia/Dushanbe",
+   "utc_offset": 5,
+   "extracts": [
+    "asia/tajikistan"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "TJK": [
+     "16282066B75483976473554",
+     "16282066B18617461158044",
+     "16282066B36674591611238",
+     "16282066B29862957146199",
+     "16282066B30218976566428",
+     "16282066B93255092957093"
+    ]
+   },
+   "bbox": [
+    67.786,
+    36.926,
+    69.106,
+    37.935
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Qabodiyon District",
+     "Rumi District",
+     "Qumsangir District",
+     "Jilikul District",
+     "Shahrtuz District",
+     "Nosiri Khusrav District"
+    ]
+   },
+   "gate_relax": {
+    "jobs_per_resident": "the World Bank's employment figure for Tajikistan is 0.228 a person (2025), under the gate's 0.25"
+   },
+   "run": {
+    "run_batch": "20261129-001704",
+    "steps": {
+     "build": 33.0,
+     "stations": 1.5,
+     "places": 2.6,
+     "routes": 20.2,
+     "merge": 1.4,
+     "everyday": 1.6
+    },
+    "built": "2026-11-29T00:40:09",
+    "gate": {
+     "warn": [
+      "university_rate 0.0",
+      "jobs_per_resident 0.22846064687194964",
+      "top_zone_jobs_share 0.1068758533445903",
+      "fleet_range 1"
+     ]
+    },
+    "gated": "2026-11-29T01:25:35",
+    "shipped": "2026-11-29T03:14:40"
+   }
+  },
+  {
+   "order": 6468,
+   "id": "voe",
+   "name": "Vose' District",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "TJK"
+   ],
+   "iso2": "TJ",
+   "people": 756705,
+   "origin": [
+    69.6359,
+    37.8041
+   ],
+   "tz": "Asia/Dushanbe",
+   "utc_offset": 5,
+   "extracts": [
+    "asia/tajikistan"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "TJK": [
+     "16282066B61264330221622",
+     "16282066B59205536320691",
+     "16282066B64291455675046",
+     "16282066B29350614893000"
+    ]
+   },
+   "bbox": [
+    68.93,
+    37.094,
+    70.223,
+    38.167
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Vose' District",
+     "Farkhor District",
+     "Hamadoni District",
+     "Panj District"
+    ]
+   },
+   "gate_relax": {
+    "jobs_per_resident": "the World Bank's employment figure for Tajikistan is 0.228 a person (2025), under the gate's 0.25"
+   },
+   "run": {
+    "run_batch": "20261129-001704",
+    "steps": {
+     "build": 30.0,
+     "stations": 1.3,
+     "places": 2.2,
+     "routes": 14.1,
+     "merge": 1.0,
+     "everyday": 1.5
+    },
+    "built": "2026-11-29T00:40:05",
+    "gate": {
+     "warn": [
+      "university_rate 0.0",
+      "jobs_per_resident 0.2284606449163033",
+      "top_zone_jobs_share 0.19210056307563314",
+      "drive_factor_median 2.0841789734955687",
+      "fleet_range 1"
+     ]
+    },
+    "gated": "2026-11-29T01:25:36",
+    "shipped": "2026-11-29T03:14:41"
+   }
+  },
+  {
+   "order": 6469,
+   "id": "kds",
+   "name": "Kulob District",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "TJK"
+   ],
+   "iso2": "TJ",
+   "people": 671576,
+   "origin": [
+    69.8015,
+    37.9279
+   ],
+   "tz": "Asia/Dushanbe",
+   "utc_offset": 5,
+   "extracts": [
+    "asia/tajikistan"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "TJK": [
+     "16282066B62241494872527",
+     "16282066B24878365760731",
+     "16282066B11451591144202",
+     "16282066B44711875302411",
+     "16282066B28036456763405",
+     "16282066B67507686696316",
+     "16282066B75905457590964",
+     "16282066B84799714594258",
+     "16282066B70033230103640",
+     "16282066B16686410577714"
+    ]
+   },
+   "bbox": [
+    69.694,
+    36.671,
+    75.154,
+    39.474
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Kulob District",
+     "Muminobod District",
+     "Shughnon District",
+     "Shuro-obod District",
+     "Darvoz District",
+     "Vanj District",
+     "Ishkoshim District",
+     "Roshtqal'a District",
+     "Rushon District",
+     "Murghob District"
+    ]
+   },
+   "gate_relax": {
+    "jobs_per_resident": "the World Bank's employment figure for Tajikistan is 0.228 a person (2025), under the gate's 0.25"
+   },
+   "run": {
+    "run_batch": "20261129-001704",
+    "steps": {
+     "build": 53.7,
+     "stations": 1.7,
+     "places": 3.2,
+     "routes": 30.6,
+     "merge": 1.8,
+     "everyday": 2.0
+    },
+    "built": "2026-11-29T00:41:20",
+    "gate": {
+     "warn": [
+      "area_km2 65343.82440648428",
+      "jobs_per_resident 0.22846064519027548",
+      "top_zone_jobs_share 0.13226502892991368",
+      "fleet_range 1"
+     ]
+    },
+    "gated": "2026-11-29T01:25:39",
+    "shipped": "2026-11-29T03:14:41"
+   }
+  },
+  {
+   "order": 6470,
+   "id": "yov",
+   "name": "Yovon District",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "TJK"
+   ],
+   "iso2": "TJ",
+   "people": 627839,
+   "origin": [
+    69.0487,
+    38.3176
+   ],
+   "tz": "Asia/Dushanbe",
+   "utc_offset": 5,
+   "extracts": [
+    "asia/tajikistan"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "TJK": [
+     "16282066B23180237533892",
+     "16282066B9263642408144",
+     "16282066B4049549671764",
+     "16282066B18278602900186"
+    ]
+   },
+   "bbox": [
+    68.461,
+    37.698,
+    69.465,
+    38.436
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Yovon District",
+     "Dzhami District",
+     "Khuroson District",
+     "Norak District"
+    ]
+   },
+   "gate_relax": {
+    "jobs_per_resident": "the World Bank's employment figure for Tajikistan is 0.228 a person (2025), under the gate's 0.25"
+   },
+   "run": {
+    "run_batch": "20261129-001704",
+    "steps": {
+     "build": 26.9,
+     "stations": 1.7,
+     "places": 2.7,
+     "routes": 19.7,
+     "merge": 1.7,
+     "everyday": 1.9
+    },
+    "built": "2026-11-29T00:40:57",
+    "gate": {
+     "warn": [
+      "university_rate 0.0",
+      "jobs_per_resident 0.2284606454521852",
+      "top_zone_jobs_share 0.13162290979443345",
+      "fleet_range 1"
+     ]
+    },
+    "gated": "2026-11-29T01:25:37",
+    "shipped": "2026-11-29T03:14:42"
+   }
+  },
+  {
+   "order": 6471,
+   "id": "isd",
+   "name": "Isfara District",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "TJK"
+   ],
+   "iso2": "TJ",
+   "people": 504744,
+   "origin": [
+    70.6243,
+    40.1172
+   ],
+   "tz": "Asia/Dushanbe",
+   "utc_offset": 5,
+   "extracts": [
+    "asia/kyrgyzstan",
+    "asia/tajikistan"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "TJK": [
+     "16282066B48594859138803",
+     "16282066B74570235757169"
+    ]
+   },
+   "bbox": [
+    69.969,
+    39.778,
+    70.983,
+    40.393
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Isfara District",
+     "Konibodom District"
+    ],
+    "origin_was": [
+     70.5668,
+     39.9741
+    ]
+   },
+   "gate_relax": {
+    "jobs_per_resident": "the World Bank's employment figure for Tajikistan is 0.228 a person (2025), under the gate's 0.25"
+   },
+   "run": {
+    "run_batch": "20261129-001704",
+    "steps": {
+     "build": 27.5,
+     "stations": 2.8,
+     "places": 3.2,
+     "routes": 15.5,
+     "merge": 1.8,
+     "everyday": 2.6
+    },
+    "built": "2026-11-29T00:41:03",
+    "gate": {
+     "warn": [
+      "university_rate 0.0",
+      "jobs_per_resident 0.22846064635471744",
+      "top_zone_jobs_share 0.15684149377016507",
+      "fleet_range 1"
+     ]
+    },
+    "gated": "2026-11-29T01:25:37",
+    "shipped": "2026-11-29T03:14:43"
+   }
+  },
+  {
+   "order": 6472,
+   "id": "kcd",
+   "name": "Kara-Suu",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "KGZ"
+   ],
+   "iso2": "KG",
+   "people": 1692909,
+   "origin": [
+    72.8001,
+    40.5475
+   ],
+   "tz": "Asia/Bishkek",
+   "utc_offset": 6,
+   "extracts": [
+    "asia/kyrgyzstan"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "KGZ": [
+     "92254566B53802085045884",
+     "92254566B62299131303841",
+     "92254566B4479421635169",
+     "92254566B45437421976043",
+     "92254566B995553538907",
+     "92254566B85310994889224",
+     "92254566B65536554507768"
+    ]
+   },
+   "bbox": [
+    71.499,
+    39.173,
+    74.89,
+    41.062
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Kara-Suu",
+     "Uzgen",
+     "Nookat",
+     "Aravan",
+     "Alay",
+     "Kara-Kulja",
+     "Chong-Alay"
+    ]
+   },
+   "run": {
+    "run_batch": "20261129-001704",
+    "steps": {
+     "build": 44.2,
+     "stations": 2.0,
+     "places": 6.9,
+     "routes": 45.8,
+     "merge": 2.5,
+     "everyday": 1.7
+    },
+    "built": "2026-11-29T00:41:55",
+    "gate": {
+     "warn": []
+    },
+    "gated": "2026-11-29T01:25:40",
+    "shipped": "2026-11-29T03:14:44"
+   }
+  },
+  {
+   "order": 6473,
+   "id": "szk",
+   "name": "Suzak",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "KGZ"
+   ],
+   "iso2": "KG",
+   "people": 934970,
+   "origin": [
+    72.9522,
+    40.9248
+   ],
+   "tz": "Asia/Bishkek",
+   "utc_offset": 6,
+   "extracts": [
+    "asia/kyrgyzstan"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "KGZ": [
+     "92254566B63974139076370",
+     "92254566B99299845350349",
+     "92254566B9187696742897",
+     "92254566B21007604083184"
+    ]
+   },
+   "bbox": [
+    71.941,
+    40.83,
+    74.092,
+    42.191
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Suzak",
+     "Nooken",
+     "Toktogul",
+     "Bazar-Korgon"
+    ],
+    "origin_was": [
+     72.9098,
+     40.8978
+    ]
+   },
+   "run": {
+    "run_batch": "20261129-001704",
+    "steps": {
+     "build": 41.5,
+     "stations": 1.7,
+     "places": 4.6,
+     "routes": 35.5,
+     "merge": 3.6,
+     "everyday": 2.3
+    },
+    "built": "2026-11-29T00:42:31",
+    "gate": {
+     "warn": [
+      "top_school_cell_pupils 6000.0",
+      "drive_factor_median 2.184200810815618"
+     ]
+    },
+    "gated": "2026-11-29T01:25:41",
+    "shipped": "2026-11-29T03:14:44"
+   }
+  },
+  {
+   "order": 6474,
+   "id": "tpx",
+   "name": "Tup",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "KGZ"
+   ],
+   "iso2": "KG",
+   "people": 808488,
+   "origin": [
+    78.3959,
+    42.4966
+   ],
+   "tz": "Asia/Bishkek",
+   "utc_offset": 6,
+   "extracts": [
+    "asia/kyrgyzstan"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "KGZ": [
+     "92254566B37451543675332",
+     "92254566B19952550744366",
+     "92254566B8733465494202",
+     "92254566B90021194946204",
+     "92254566B94070763969745",
+     "92254566B91475700804664",
+     "92254566B65067062849500",
+     "92254566B55303155079831",
+     "92254566B17697144541552",
+     "92254566B7375851562443"
+    ]
+   },
+   "bbox": [
+    73.376,
+    40.28,
+    80.187,
+    42.941
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Tup",
+     "Issyk Kul",
+     "Jeti-Oguz",
+     "Naryn",
+     "Ak-Suu",
+     "Kochkor",
+     "At-Bashy",
+     "Tong",
+     "Ak-Talaa",
+     "Toguz-Toro"
+    ],
+    "origin_was": [
+     78.246,
+     42.7963
+    ]
+   },
+   "run": {
+    "run_batch": "20261129-001704",
+    "steps": {
+     "build": 114.3,
+     "stations": 2.7,
+     "places": 5.4,
+     "routes": 57.8,
+     "merge": 3.4,
+     "everyday": 2.3
+    },
+    "built": "2026-11-29T00:44:12",
+    "gate": {
+     "warn": [
+      "area_km2 83086.77753098962",
+      "road_snap_median_m 355.8",
+      "fleet_range 2"
+     ]
+    },
+    "gated": "2026-11-29T01:25:42",
+    "shipped": "2026-11-29T03:14:45"
+   }
+  },
+  {
+   "order": 6475,
+   "id": "aky",
+   "name": "Aksy",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "KGZ"
+   ],
+   "iso2": "KG",
+   "people": 622807,
+   "origin": [
+    72.2038,
+    41.3389
+   ],
+   "tz": "Asia/Bishkek",
+   "utc_offset": 6,
+   "extracts": [
+    "asia/kyrgyzstan"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "KGZ": [
+     "92254566B91870042144057",
+     "92254566B96256320662490",
+     "92254566B39559079408831",
+     "92254566B74004899907305",
+     "92254566B8292928272806",
+     "92254566B426760339641",
+     "92254566B64502136331534"
+    ]
+   },
+   "bbox": [
+    70.169,
+    41.099,
+    73.666,
+    42.833
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Aksy",
+     "Talas",
+     "Ala-Buka",
+     "Manas",
+     "Bakay-Ata",
+     "Kara-Buura",
+     "Chatkal"
+    ]
+   },
+   "run": {
+    "run_batch": "20261129-001704",
+    "steps": {
+     "build": 53.9,
+     "stations": 1.5,
+     "places": 3.9,
+     "routes": 55.9,
+     "merge": 2.9,
+     "everyday": 4.0
+    },
+    "built": "2026-11-29T00:44:40",
+    "gate": {
+     "warn": [
+      "road_snap_median_m 313.3"
+     ]
+    },
+    "gated": "2026-11-29T01:25:42",
+    "shipped": "2026-11-29T03:14:46"
+   }
+  },
+  {
+   "order": 6476,
+   "id": "llk",
+   "name": "Leilek",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "KGZ"
+   ],
+   "iso2": "KG",
+   "people": 410301,
+   "origin": [
+    69.567,
+    39.9383
+   ],
+   "tz": "Asia/Bishkek",
+   "utc_offset": 6,
+   "extracts": [
+    "asia/kyrgyzstan"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "KGZ": [
+     "92254566B28866404519709",
+     "92254566B89455719533038",
+     "92254566B65149347501284"
+    ]
+   },
+   "bbox": [
+    69.265,
+    39.382,
+    72.545,
+    40.344
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Leilek",
+     "Kadamjay",
+     "Batken"
+    ]
+   },
+   "run": {
+    "run_batch": "20261129-001704",
+    "steps": {
+     "build": 45.8,
+     "stations": 3.3,
+     "places": 8.2,
+     "routes": 27.6,
+     "merge": 2.3,
+     "everyday": 1.9
+    },
+    "built": "2026-11-29T00:43:28",
+    "gate": {
+     "warn": []
+    },
+    "gated": "2026-11-29T01:25:43",
+    "shipped": "2026-11-29T03:14:46"
+   }
+  },
+  {
+   "order": 6477,
+   "id": "blz",
+   "name": "Boldumsaz",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "TKM"
+   ],
+   "iso2": "TM",
+   "people": 1334575,
+   "origin": [
+    59.9602,
+    41.8354
+   ],
+   "tz": "Asia/Ashgabat",
+   "utc_offset": 5,
+   "extracts": [
+    "asia/turkmenistan"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "TKM": [
+     "10190150B19279847457631",
+     "10190150B53844356403959",
+     "10190150B88624562206856",
+     "10190150B43921321162948",
+     "10190150B22032040795574",
+     "10190150B20893258254384",
+     "10190150B74382957458545"
+    ]
+   },
+   "bbox": [
+    56.533,
+    39.382,
+    60.952,
+    42.794
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Boldumsaz",
+     "Koneurgenc",
+     "Gurbansoltan Eye",
+     "Saparmyrat Turkmenbasy",
+     "Gorogly",
+     "Akdepe",
+     "Gubadag"
+    ]
+   },
+   "run": {
+    "run_batch": "20261129-001704",
+    "steps": {
+     "build": 48.6,
+     "stations": 2.3,
+     "places": 4.9,
+     "routes": 45.1,
+     "merge": 2.4,
+     "everyday": 2.0
+    },
+    "built": "2026-11-29T00:54:02",
+    "gate": {
+     "warn": [
+      "area_km2 65443.70620394572",
+      "top_school_cell_pupils 6027.77490234375",
+      "road_snap_median_m 421.7",
+      "fleet_range 2"
+     ]
+    },
+    "gated": "2026-11-29T01:25:50",
+    "shipped": "2026-11-29T03:14:47"
+   }
+  },
+  {
+   "order": 6478,
+   "id": "wek",
+   "name": "Wekilbazar",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "TKM"
+   ],
+   "iso2": "TM",
+   "people": 1131400,
+   "origin": [
+    61.875,
+    37.5831
+   ],
+   "tz": "Asia/Ashgabat",
+   "utc_offset": 5,
+   "extracts": [
+    "asia/turkmenistan"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "TKM": [
+     "10190150B57236240934442",
+     "10190150B2260035962137",
+     "10190150B21853413573592",
+     "10190150B49022220136906",
+     "10190150B47066979897930",
+     "10190150B850620817547",
+     "10190150B96789976776616",
+     "10190150B42989304972975",
+     "10190150B14895102239013",
+     "10190150B79296156714764",
+     "10190150B68029188897987",
+     "10190150B84985025782203",
+     "10190150B14310189929045",
+     "10190150B71318451734132",
+     "10190150B1081119801356"
+    ]
+   },
+   "bbox": [
+    59.082,
+    35.44,
+    62.015,
+    39.899
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Wekilbazar",
+     "Sakarcage",
+     "Mary",
+     "Tejen",
+     "Mary",
+     "Kaka",
+     "Serakhs",
+     "Babadayhan",
+     "Oguzhan",
+     "",
+     "Tedzhen Sovkhoz",
+     "",
+     "Garagum",
+     "",
+     ""
+    ]
+   },
+   "run": {
+    "run_batch": "20261129-001704",
+    "steps": {
+     "build": 44.3,
+     "stations": 2.7,
+     "places": 3.7,
+     "routes": 40.5,
+     "merge": 5.8,
+     "everyday": 1.8
+    },
+    "built": "2026-11-29T00:53:57",
+    "gate": {
+     "warn": [
+      "area_km2 65535.64924990373",
+      "top_school_cell_pupils 6068.64794921875",
+      "road_snap_median_m 325.9",
+      "fleet_range 2"
+     ]
+    },
+    "gated": "2026-11-29T01:25:50",
+    "shipped": "2026-11-29T03:14:48"
+   }
+  },
+  {
+   "order": 6479,
+   "id": "cje",
+   "name": "Carjew",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "TKM"
+   ],
+   "iso2": "TM",
+   "people": 736693,
+   "origin": [
+    63.5908,
+    39.0817
+   ],
+   "tz": "Asia/Ashgabat",
+   "utc_offset": 5,
+   "extracts": [
+    "asia/turkmenistan"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "TKM": [
+     "10190150B55240389541589",
+     "10190150B85284171000924",
+     "10190150B84447090793547",
+     "10190150B82365313393871",
+     "10190150B29958547271775",
+     "10190150B33787597924926",
+     "10190150B50164786179090",
+     "10190150B22950665135778"
+    ]
+   },
+   "bbox": [
+    60.189,
+    36.839,
+    64.488,
+    41.291
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Carjew",
+     "Ferap",
+     "Sayat",
+     "Danew",
+     "Dowletli",
+     "Hojambaz",
+     "Darganata",
+     ""
+    ]
+   },
+   "run": {
+    "run_batch": "20261129-001704",
+    "steps": {
+     "build": 50.5,
+     "stations": 1.6,
+     "places": 2.6,
+     "routes": 28.9,
+     "merge": 1.2,
+     "everyday": 1.5
+    },
+    "built": "2026-11-29T00:57:02",
+    "gate": {
+     "warn": [
+      "area_km2 66312.39951827835",
+      "top_school_cell_pupils 6000.0",
+      "fleet_range 1"
+     ]
+    },
+    "gated": "2026-11-29T01:25:52",
+    "shipped": "2026-11-29T03:14:49"
+   }
+  },
+  {
+   "order": 6480,
+   "id": "byr",
+   "name": "Bayramaly",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "TKM"
+   ],
+   "iso2": "TM",
+   "people": 580936,
+   "origin": [
+    62.1701,
+    37.6184
+   ],
+   "tz": "Asia/Ashgabat",
+   "utc_offset": 5,
+   "extracts": [
+    "asia/turkmenistan"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "TKM": [
+     "10190150B73073283057167",
+     "10190150B75003432350729",
+     "10190150B71181095534415",
+     "10190150B50405020357004",
+     "10190150B49648436133803",
+     "10190150B54429883303561",
+     "10190150B69527723956536",
+     "10190150B53319226660230",
+     "10190150B5604744388287",
+     "10190150B68738729396459",
+     "10190150B74431945610407",
+     "10190150B24678300417334",
+     "10190150B87689177497329"
+    ]
+   },
+   "bbox": [
+    61.162,
+    35.917,
+    64.757,
+    39.111
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Bayramaly",
+     "Murgap",
+     "Yoloten",
+     "Bayramaly",
+     "Turkmengala",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     ""
+    ],
+    "added_units": [
+     "10190150B87689177497329"
+    ]
+   },
+   "run": {
+    "run_batch": "20261129-001704",
+    "steps": {
+     "build": 43.2,
+     "stations": 1.5,
+     "places": 2.7,
+     "routes": 28.9,
+     "merge": 1.5,
+     "everyday": 1.2
+    },
+    "built": "2026-11-29T00:57:22",
+    "gate": {
+     "warn": [
+      "area_km2 64335.37865879351",
+      "top_zone_jobs_share 0.10147938015232033",
+      "top_school_cell_pupils 6051.5654296875",
+      "fleet_range 1"
+     ]
+    },
+    "gated": "2026-11-29T01:25:53",
+    "shipped": "2026-11-29T03:14:49"
+   }
+  },
+  {
+   "order": 6481,
+   "id": "dst",
+   "name": "Dostluk",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "TKM"
+   ],
+   "iso2": "TM",
+   "people": 555573,
+   "origin": [
+    65.209,
+    37.8394
+   ],
+   "tz": "Asia/Ashgabat",
+   "utc_offset": 5,
+   "extracts": [
+    "asia/turkmenistan"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "TKM": [
+     "10190150B13703090222147",
+     "10190150B91732086642718",
+     "10190150B64529450546528",
+     "10190150B1660542161476",
+     "10190150B8136820559785"
+    ]
+   },
+   "bbox": [
+    63.872,
+    36.84,
+    66.646,
+    38.881
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Dostluk",
+     "Halac",
+     "Koytendag",
+     "Kerki",
+     "Sayat"
+    ]
+   },
+   "run": {
+    "run_batch": "20261129-001704",
+    "steps": {
+     "build": 49.5,
+     "stations": 2.8,
+     "places": 4.3,
+     "routes": 31.8,
+     "merge": 2.1,
+     "everyday": 1.4
+    },
+    "built": "2026-11-29T00:55:33",
+    "gate": {
+     "warn": [
+      "university_rate 0.0",
+      "top_school_cell_pupils 6054.09619140625",
+      "road_snap_median_m 499.8",
+      "fleet_range 2"
+     ]
+    },
+    "gated": "2026-11-29T01:25:55",
+    "shipped": "2026-11-29T03:14:50"
+   }
+  },
+  {
+   "order": 6482,
+   "id": "blb",
+   "name": "Balkanabat",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "TKM"
+   ],
+   "iso2": "TM",
+   "people": 415502,
+   "origin": [
+    54.3435,
+    39.5184
+   ],
+   "tz": "Asia/Ashgabat",
+   "utc_offset": 5,
+   "extracts": [
+    "asia/turkmenistan"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "TKM": [
+     "10190150B87050240782827",
+     "10190150B33098588070062",
+     "10190150B43473123823457",
+     "10190150B47051626377462",
+     "10190150B25855408224134",
+     "10190150B7816159308361"
+    ]
+   },
+   "bbox": [
+    52.44,
+    37.32,
+    57.103,
+    42.345
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Balkanabat",
+     "Etrek",
+     "Bereket",
+     "Avaza",
+     "Turkmenbasy",
+     "Hazar"
+    ]
+   },
+   "run": {
+    "run_batch": "20261129-001704",
+    "steps": {
+     "build": 86.3,
+     "stations": 1.8,
+     "places": 2.7,
+     "routes": 23.7,
+     "merge": 1.6,
+     "everyday": 1.8
+    },
+    "built": "2026-11-29T00:56:00",
+    "gate": {
+     "warn": [
+      "area_km2 113794.20807969657",
+      "top_zone_jobs_share 0.12016734937813596",
+      "road_snap_median_m 573.2",
+      "fleet_range 2"
+     ]
+    },
+    "gated": "2026-11-29T01:25:56",
+    "shipped": "2026-11-29T03:14:51"
+   }
+  },
+  {
+   "order": 6483,
+   "id": "gkd",
+   "name": "Gokdepe",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "TKM"
+   ],
+   "iso2": "TM",
+   "people": 153643,
+   "origin": [
+    58.1175,
+    38.1936
+   ],
+   "tz": "Asia/Ashgabat",
+   "utc_offset": 5,
+   "extracts": [
+    "asia/turkmenistan"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "TKM": [
+     "10190150B73322470423680"
+    ]
+   },
+   "bbox": [
+    57.348,
+    37.816,
+    58.462,
+    39.549
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Gokdepe"
+    ],
+    "origin_was": [
+     58.1644,
+     38.0784
+    ]
+   },
+   "run": {
+    "run_batch": "20261129-012810",
+    "built": "2026-11-29T01:29:34",
+    "steps": {
+     "build": 23.3,
+     "stations": 0.8,
+     "places": 2.0,
+     "routes": 7.8,
+     "merge": 1.1,
+     "everyday": 1.5
+    },
+    "gate": {
+     "warn": [
+      "pop_vs_plan 0.7659143384379353"
+     ]
+    },
+    "gated": "2026-11-29T01:35:15",
+    "shipped": "2026-11-29T03:14:51"
+   }
+  },
+  {
+   "order": 6484,
+   "id": "myy",
+   "name": "Magtymguly",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "TKM"
+   ],
+   "iso2": "TM",
+   "people": 111427,
+   "origin": [
+    56.2741,
+    38.9749
+   ],
+   "tz": "Asia/Ashgabat",
+   "utc_offset": 5,
+   "extracts": [
+    "asia/turkmenistan"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "TKM": [
+     "10190150B5540422332593"
+    ]
+   },
+   "bbox": [
+    55.754,
+    38.075,
+    57.218,
+    40.239
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Magtymguly"
+    ],
+    "origin_was": [
+     56.2868,
+     38.433
+    ]
+   },
+   "run": {
+    "run_batch": "20261129-001704",
+    "steps": {
+     "build": 33.8,
+     "stations": 1.6,
+     "places": 2.6,
+     "routes": 12.5,
+     "merge": 1.4,
+     "everyday": 1.8
+    },
+    "built": "2026-11-29T00:56:22",
+    "gate": {
+     "warn": [
+      "university_rate 0.0",
+      "top_zone_jobs_share 0.14335550780811768",
+      "road_snap_median_m 426.1",
+      "fleet_range 2"
+     ]
+    },
+    "gated": "2026-11-29T01:25:57",
+    "shipped": "2026-11-29T03:14:52"
+   }
+  },
+  {
+   "order": 6485,
+   "id": "byn",
+   "name": "Bayan-O'ndor",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "MNG"
+   ],
+   "iso2": "MN",
+   "people": 262930,
+   "origin": [
+    104.0431,
+    49.0298
+   ],
+   "tz": "Asia/Ulaanbaatar",
+   "utc_offset": 8,
+   "extracts": [
+    "asia/mongolia"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "MNG": [
+     "93677404B54522359924126",
+     "93677404B46470302769704",
+     "93677404B52410770806763",
+     "93677404B53654733143860",
+     "93677404B38518016494864",
+     "93677404B74246674893710",
+     "93677404B6995675757319",
+     "93677404B3758114221104",
+     "93677404B83456486542542",
+     "93677404B82313328470965",
+     "93677404B33687570251576",
+     "93677404B82174237712715",
+     "93677404B47373317082591",
+     "93677404B64781784389022",
+     "93677404B8856161133659",
+     "93677404B12707642123499",
+     "93677404B51676367507043",
+     "93677404B50954701545850",
+     "93677404B96562605257028",
+     "93677404B98816227720270",
+     "93677404B45514860286608",
+     "93677404B90881349720721",
+     "93677404B76368798827689",
+     "93677404B8492379559431",
+     "93677404B56820706932581",
+     "93677404B49606497696804",
+     "93677404B1659658679068",
+     "93677404B19526737982487",
+     "93677404B24557728041379",
+     "93677404B35332958759491",
+     "93677404B32006231606780",
+     "93677404B19716621729133",
+     "93677404B70129232678406",
+     "93677404B64236093980900",
+     "93677404B37856790157054",
+     "93677404B15769150174360",
+     "93677404B59667733758052"
+    ]
+   },
+   "bbox": [
+    98.172,
+    46.765,
+    104.784,
+    50.434
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Bayan-O'ndor",
+     "Erdenebulgan",
+     "Bulgan",
+     "Orxon",
+     "Erdenemandal",
+     "O'ndor-Ulaan",
+     "Ixtamir",
+     "Jargalant",
+     "Cenxer",
+     "Xutag-O'ndor",
+     "Jargalant",
+     "Xangal",
+     "Tariat",
+     "Xotont",
+     "Chuluut",
+     "Cecerleg",
+     "Batcengel",
+     "Xairxan",
+     "Saixan",
+     "Teshig",
+     "O'lziit",
+     "Xashaat",
+     "Xangai",
+     "Bayan agt",
+     "Rashaant",
+     "Selenge",
+     "Gurvanbulag",
+     "To'vshru'ulex",
+     "Xishig-O'ndor",
+     "O'giinuur",
+     "Mogod",
+     "Dashinchilen",
+     "Bulgan",
+     "Caxir",
+     "Bu'regxangai",
+     "Bayannuur",
+     "Bugat"
+    ]
+   },
+   "run": {
+    "run_batch": "20261129-001704",
+    "steps": {
+     "build": 65.1,
+     "stations": 1.4,
+     "places": 3.4,
+     "routes": 49.0,
+     "merge": 2.3,
+     "everyday": 1.8
+    },
+    "built": "2026-11-29T00:46:50",
+    "gate": {
+     "warn": [
+      "area_km2 104197.06676922514",
+      "top_zone_jobs_share 0.14397047505564278",
+      "drive_factor_median 2.676138774894477",
+      "road_snap_median_m 6571.7",
+      "fleet_range 2"
+     ]
+    },
+    "gated": "2026-11-29T01:25:45",
+    "shipped": "2026-11-29T03:14:53"
+   }
+  },
+  {
+   "order": 6486,
+   "id": "dla",
+   "name": "Dalanzadgad",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "MNG"
+   ],
+   "iso2": "MN",
+   "people": 260754,
+   "origin": [
+    104.428,
+    43.5709
+   ],
+   "tz": "Asia/Ulaanbaatar",
+   "utc_offset": 8,
+   "extracts": [
+    "asia/mongolia"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "MNG": [
+     "93677404B10446794731607",
+     "93677404B23536914155847",
+     "93677404B27145008288474",
+     "93677404B95802719700643",
+     "93677404B54738305211912",
+     "93677404B97821511595686",
+     "93677404B10592046266618",
+     "93677404B73570111048283",
+     "93677404B44438011244010",
+     "93677404B86751370010695",
+     "93677404B48685910961776",
+     "93677404B73496308227774",
+     "93677404B10303080752591",
+     "93677404B9137444234021",
+     "93677404B58682850586725",
+     "93677404B84319182599857",
+     "93677404B89129969476905",
+     "93677404B89182419744120",
+     "93677404B12248147717842",
+     "93677404B91735821801074",
+     "93677404B41797209150510",
+     "93677404B28761750991664",
+     "93677404B57634544565509",
+     "93677404B5614508101820",
+     "93677404B2040625721248",
+     "93677404B12243901398913",
+     "93677404B78729167349448",
+     "93677404B34607971050655",
+     "93677404B8353110433001",
+     "93677404B53674077501542",
+     "93677404B73529031931422",
+     "93677404B1716064245788",
+     "93677404B91426853528809",
+     "93677404B24392895024696",
+     "93677404B14940221514499",
+     "93677404B32305835855955",
+     "93677404B95109209972050",
+     "93677404B71645043055089",
+     "93677404B1507170544198",
+     "93677404B67702711432193",
+     "93677404B97926170794637",
+     "93677404B76460222256412",
+     "93677404B35030866925592",
+     "93677404B94163946721302"
+    ]
+   },
+   "bbox": [
+    97.632,
+    41.582,
+    110.465,
+    47.738
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Dalanzadgad",
+     "Bayanxongor",
+     "Arvaixeer",
+     "Xanbogd",
+     "Cogt-Cecii",
+     "Xarxorin",
+     "Uyanga",
+     "Bat-O'lzii",
+     "Xujirt",
+     "Nomgon",
+     "Xanxongor",
+     "Xatanbulag",
+     "Nariinteel",
+     "Bulgan",
+     "Taragt",
+     "Erdenecogt",
+     "Bayan-O'ndor",
+     "Sant",
+     "Bayangol",
+     "Galuut",
+     "Buucagaan",
+     "Zu'unbayan-Ulaan",
+     "Bayan-Ovoo",
+     "Jargalant",
+     "O'lziit",
+     "Bo'mbogor",
+     "Baacagaan",
+     "Mandal-Ovoo",
+     "Xairxandulaan",
+     "Yeso'nzu'il",
+     "Baruunbayan-Ulaan",
+     "Bogd",
+     "Cogt-Ovoo",
+     "Bu'rd",
+     "Bayandalai",
+     "To'grog",
+     "Gurvanbulag",
+     "O'lziit",
+     "Bayan-Ovoo",
+     "Jinst",
+     "Zag",
+     "Bayanbulag",
+     "Saixan-Ovoo",
+     "Guchin-Us"
+    ]
+   },
+   "run": {
+    "run_batch": "20261129-001704",
+    "steps": {
+     "build": 121.5,
+     "stations": 1.5,
+     "places": 2.9,
+     "routes": 59.2,
+     "merge": 3.1,
+     "everyday": 1.7
+    },
+    "built": "2026-11-29T00:47:55",
+    "gate": {
+     "warn": [
+      "university_rate 0.0",
+      "area_km2 225016.5001148693",
+      "drive_factor_median 2.0841789734955687",
+      "road_snap_median_m 1276.4",
+      "fleet_range 3"
+     ]
+    },
+    "gated": "2026-11-29T01:25:46",
+    "shipped": "2026-11-29T03:14:54"
+   }
+  },
+  {
+   "order": 6487,
+   "id": "bdw",
+   "name": "Baganuur",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "MNG"
+   ],
+   "iso2": "MN",
+   "people": 222638,
+   "origin": [
+    108.369,
+    47.7842
+   ],
+   "tz": "Asia/Ulaanbaatar",
+   "utc_offset": 8,
+   "extracts": [
+    "asia/mongolia"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "MNG": [
+     "93677404B2463849994891",
+     "93677404B55540968795469",
+     "93677404B8842524525431",
+     "93677404B97636792882766",
+     "93677404B12023571186013",
+     "93677404B94518670866672",
+     "93677404B39915453177701",
+     "93677404B98015176307240",
+     "93677404B89192835653586",
+     "93677404B23670550125649",
+     "93677404B44284139751504",
+     "93677404B5837746679690",
+     "93677404B44653121732783",
+     "93677404B6552639401597",
+     "93677404B34765270350686",
+     "93677404B99522763757972",
+     "93677404B9718982388588",
+     "93677404B94037066175058",
+     "93677404B78504825673469",
+     "93677404B46281126061299",
+     "93677404B68040826216120",
+     "93677404B10296672671184",
+     "93677404B72547167231090",
+     "93677404B12231868373169",
+     "93677404B97981433567670",
+     "93677404B57726852973522",
+     "93677404B81168831538061",
+     "93677404B41440940318448",
+     "93677404B3333909760593",
+     "93677404B94676742837543",
+     "93677404B58656077774503",
+     "93677404B71590009597978",
+     "93677404B39885701054599",
+     "93677404B91267927861385",
+     "93677404B33334690318277",
+     "93677404B15317120732328",
+     "93677404B54852332365527",
+     "93677404B26424401044934",
+     "93677404B3637848484019"
+    ]
+   },
+   "bbox": [
+    107.083,
+    46.007,
+    116.714,
+    50.286
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Baganuur",
+     "Herlen",
+     "Xerlen",
+     "Su'mber",
+     "Bor-Ondor",
+     "Bagaxangai",
+     "Batnorov",
+     "O'mnodelger",
+     "Bayan-Uul",
+     "Binder",
+     "Dashbalbar",
+     "Cagaan-Ovoo",
+     "Erdene",
+     "Bayandun",
+     "Bulgan",
+     "Delgerxaan",
+     "Norovlin",
+     "Bayan-Adraga",
+     "Batshireet",
+     "Choibalsan",
+     "Mo'ron",
+     "Mo'ngonmorit",
+     "Galshir",
+     "Jargaltxaan",
+     "Sergelen",
+     "Bayan-Ovoo",
+     "Bayandelger",
+     "Cenxermandal",
+     "Chuluunxoroot",
+     "Xo'lonbuir",
+     "Bayan",
+     "Bayanmo'nx",
+     "Bayantu'men",
+     "Bayanjargalan",
+     "Arxust",
+     "Darxan",
+     "Bayantal",
+     "Gurvanzagal",
+     "Bayanxutag"
+    ]
+   },
+   "run": {
+    "run_batch": "20261129-001704",
+    "steps": {
+     "build": 130.8,
+     "stations": 1.3,
+     "places": 2.4,
+     "routes": 36.6,
+     "merge": 1.1,
+     "everyday": 1.2
+    },
+    "built": "2026-11-29T00:52:12",
+    "gate": {
+     "warn": [
+      "area_km2 177854.45667288345",
+      "road_snap_median_m 544.2",
+      "fleet_range 2"
+     ]
+    },
+    "gated": "2026-11-29T01:25:47",
+    "shipped": "2026-11-29T03:14:54"
+   }
+  },
+  {
+   "order": 6488,
+   "id": "olg",
+   "name": "O'lgii",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "MNG"
+   ],
+   "iso2": "MN",
+   "people": 202666,
+   "origin": [
+    89.9584,
+    48.9635
+   ],
+   "tz": "Asia/Hovd",
+   "utc_offset": 7,
+   "extracts": [
+    "asia/mongolia"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "MNG": [
+     "93677404B46106272349801",
+     "93677404B42040735626844",
+     "93677404B95809249566268",
+     "93677404B33913875876720",
+     "93677404B6267126121439",
+     "93677404B94457736933818",
+     "93677404B55197094733289",
+     "93677404B33313948817102",
+     "93677404B54665990627190",
+     "93677404B95477416374821",
+     "93677404B56140386590305",
+     "93677404B38379350296710",
+     "93677404B43382334794440",
+     "93677404B88503243621788",
+     "93677404B24799113543159",
+     "93677404B15711352976566",
+     "93677404B19560479814297",
+     "93677404B35276853556349",
+     "93677404B75624012027982",
+     "93677404B1133858650203",
+     "93677404B16337473232636",
+     "93677404B83292258053511",
+     "93677404B47825752069275",
+     "93677404B33301384060955",
+     "93677404B16075742501612",
+     "93677404B97554473591332",
+     "93677404B72222343372213",
+     "93677404B34318857177168",
+     "93677404B82072173731918",
+     "93677404B52597383126449",
+     "93677404B78985711680855",
+     "93677404B63603373870282",
+     "93677404B40816338694453",
+     "93677404B88101121559012",
+     "93677404B84217279169077",
+     "93677404B25640564843773",
+     "93677404B55143611741372",
+     "93677404B66868147978654",
+     "93677404B415729533363",
+     "93677404B60998185395331",
+     "93677404B81994197463432",
+     "93677404B7788562092433"
+    ]
+   },
+   "bbox": [
+    87.735,
+    45.064,
+    95.496,
+    50.884
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "O'lgii",
+     "Jargalant",
+     "Tarialan",
+     "Cengel",
+     "Bulgan",
+     "Ulaanxus",
+     "Delu'un",
+     "Nogoonnuur",
+     "Bulgan",
+     "Tes",
+     "Bayannuur",
+     "Sagsai",
+     "Altai",
+     "Tolbo",
+     "O'mnogovi",
+     "U'yench",
+     "Manxan",
+     "Naranbulag",
+     "Zereg",
+     "Bo'xmoron",
+     "Myangad",
+     "Chandmani",
+     "Do'rgon",
+     "Buyant",
+     "Altanco'gc",
+     "Baruunturuun",
+     "Zu'ungovi",
+     "Malchin",
+     "Xyargas",
+     "Erdenebu'ren",
+     "Mo'nxxairxan",
+     "Sagil",
+     "Xovd",
+     "O'lgii",
+     "Xovd",
+     "Zavxan",
+     "Tu'rgen",
+     "Duut",
+     "Davst",
+     "Bugat",
+     "Ulaangom",
+     "Buyant"
+    ]
+   },
+   "run": {
+    "run_batch": "20261129-001704",
+    "steps": {
+     "build": 117.8,
+     "stations": 1.4,
+     "places": 2.6,
+     "routes": 24.9,
+     "merge": 1.1,
+     "everyday": 1.6
+    },
+    "built": "2026-11-29T00:52:04",
+    "gate": {
+     "warn": [
+      "area_km2 154718.37908924976",
+      "top_zone_jobs_share 0.18400583926549358",
+      "road_snap_median_m 381.8",
+      "fleet_range 2"
+     ]
+    },
+    "gated": "2026-11-29T01:25:47",
+    "shipped": "2026-11-29T03:14:55"
+   }
+  },
+  {
+   "order": 6489,
+   "id": "dxa",
+   "name": "Darxan",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "MNG"
+   ],
+   "iso2": "MN",
+   "people": 181070,
+   "origin": [
+    105.9436,
+    49.4856
+   ],
+   "tz": "Asia/Ulaanbaatar",
+   "utc_offset": 8,
+   "extracts": [
+    "asia/mongolia"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "MNG": [
+     "93677404B46985552714586",
+     "93677404B74033139803686",
+     "93677404B24748843870078",
+     "93677404B32233139158886",
+     "93677404B71405298722065",
+     "93677404B93316443433377",
+     "93677404B82499437232686",
+     "93677404B25826466624869",
+     "93677404B4874653776406",
+     "93677404B85360121708910",
+     "93677404B94192220818262"
+    ]
+   },
+   "bbox": [
+    105.602,
+    48.547,
+    108.581,
+    50.345
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Darxan",
+     "Mandal",
+     "Su'xbaatar",
+     "Sharyngol",
+     "Yero'o",
+     "Orxon",
+     "Shaamar",
+     "Zu'unburen",
+     "Altanbulag",
+     "Xu'der",
+     "Javxlant"
+    ]
+   },
+   "run": {
+    "run_batch": "20261129-001704",
+    "steps": {
+     "build": 35.1,
+     "stations": 1.9,
+     "places": 3.1,
+     "routes": 16.4,
+     "merge": 1.9,
+     "everyday": 2.2
+    },
+    "built": "2026-11-29T00:48:00",
+    "gate": {
+     "warn": [
+      "top_zone_jobs_share 0.16502364415507031",
+      "top_school_cell_pupils 5868.11865234375"
+     ]
+    },
+    "gated": "2026-11-29T01:25:48",
+    "shipped": "2026-11-29T03:14:56"
+   }
+  },
+  {
+   "order": 6490,
+   "id": "mdq",
+   "name": "Mo'ron",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "MNG"
+   ],
+   "iso2": "MN",
+   "people": 133215,
+   "origin": [
+    100.1723,
+    49.6379
+   ],
+   "tz": "Asia/Ulaanbaatar",
+   "utc_offset": 8,
+   "extracts": [
+    "asia/mongolia"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "MNG": [
+     "93677404B66581444592765",
+     "93677404B60721538910841",
+     "93677404B32165000008525",
+     "93677404B10407015585804",
+     "93677404B18763556334641",
+     "93677404B90786292035657",
+     "93677404B44283034286627",
+     "93677404B92593673240839",
+     "93677404B26765322238100",
+     "93677404B26219584096108",
+     "93677404B25273038411096",
+     "93677404B95621463819566",
+     "93677404B36184620186836",
+     "93677404B29034129696638",
+     "93677404B8615424997314",
+     "93677404B62399771295539",
+     "93677404B2181699947628",
+     "93677404B22883692380177",
+     "93677404B61429445787704",
+     "93677404B89482084042142",
+     "93677404B14709319621932",
+     "93677404B38396259035136",
+     "93677404B20408254425737",
+     "93677404B14141451758610",
+     "93677404B12487525964315",
+     "93677404B58079754200585",
+     "93677404B17775092905458",
+     "93677404B32198564408141",
+     "93677404B52010246121737",
+     "93677404B51379066868573",
+     "93677404B73621846071454",
+     "93677404B73387413800607",
+     "93677404B42555588614018",
+     "93677404B43820021416267"
+    ]
+   },
+   "bbox": [
+    94.156,
+    45.704,
+    102.754,
+    51.751
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Mo'ron",
+     "Tosoncengel",
+     "Tarialan",
+     "Cagaan-Uul",
+     "Bu'rentogtox",
+     "Alag-Erdene",
+     "Galt",
+     "Jargalant",
+     "Ulaan uul",
+     "Ix-Uul",
+     "To'morbulag",
+     "Tosoncengel",
+     "Tu'nel",
+     "Ix-Uul",
+     "Rashaant",
+     "Bayanzu'rx",
+     "Shine-Ider",
+     "Chandmani-O'ndor",
+     "Erdenebulgan",
+     "Cagaan-U'ur",
+     "Delger",
+     "Arbulag",
+     "Bayan-Uul",
+     "Xanx",
+     "Telmen",
+     "Jargalan",
+     "Ider",
+     "Otgon",
+     "Taishir",
+     "Shilu'ustei",
+     "No'mrog",
+     "Cagaanchuluut",
+     "Cagaanxairxan",
+     "Aldarxaan"
+    ]
+   },
+   "run": {
+    "run_batch": "20261129-001704",
+    "steps": {
+     "build": 95.4,
+     "stations": 2.7,
+     "places": 3.5,
+     "routes": 35.3,
+     "merge": 3.1,
+     "everyday": 1.9
+    },
+    "built": "2026-11-29T00:49:16",
+    "gate": {
+     "warn": [
+      "university_rate 0.0",
+      "area_km2 140423.9367096966",
+      "top_zone_jobs_share 0.15891043520107812",
+      "top_school_cell_pupils 5190.1884765625",
+      "drive_factor_median 3.2280395419261225",
+      "road_snap_median_m 6552.2",
+      "fleet_range 5"
+     ]
+    },
+    "parked": "2026-11-29T01:09:38",
+    "gated": "2026-11-29T01:35:16",
+    "shipped": "2026-11-29T03:14:56"
+   },
+   "gate_relax": {
+    "drive_factor_median": "Khovsgol: taiga, mountains and the lake, few roads mapped (median cell 6.6 km from a road), drives go round them"
+   }
+  },
+  {
+   "order": 6491,
+   "id": "zuu",
+   "name": "Zuunmod",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "MNG"
+   ],
+   "iso2": "MN",
+   "people": 108230,
+   "origin": [
+    106.9556,
+    47.6997
+   ],
+   "tz": "Asia/Ulaanbaatar",
+   "utc_offset": 8,
+   "extracts": [
+    "asia/mongolia"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "MNG": [
+     "93677404B29507747190159",
+     "93677404B36550032188300",
+     "93677404B26609695466226",
+     "93677404B67634145299638",
+     "93677404B79520329035093",
+     "93677404B51496043907868",
+     "93677404B10404624632937",
+     "93677404B15519148095195",
+     "93677404B81102829752528",
+     "93677404B9230847740032",
+     "93677404B52017503801889",
+     "93677404B83020582148290",
+     "93677404B28093616266746",
+     "93677404B92664087509678",
+     "93677404B37316028953404",
+     "93677404B67645027022148",
+     "93677404B69512651259917",
+     "93677404B76235859844194",
+     "93677404B53704877683410",
+     "93677404B66218634749011",
+     "93677404B35581268375845",
+     "93677404B33793870278074",
+     "93677404B59520474253920",
+     "93677404B46846850249672",
+     "93677404B29580172170474",
+     "93677404B80722080120320",
+     "93677404B41930785944412",
+     "93677404B23816773635659",
+     "93677404B83823475122235",
+     "93677404B66675280526983",
+     "93677404B67738090510285",
+     "93677404B40733241475211",
+     "93677404B99801901120424",
+     "93677404B83577938576500"
+    ]
+   },
+   "bbox": [
+    104.036,
+    44.859,
+    108.749,
+    50.48
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Zuunmod",
+     "Saixan",
+     "Zaamar",
+     "Jargalant",
+     "Orxon",
+     "Sergelen",
+     "Cagaannuur",
+     "Orxontuul",
+     "Bornuur",
+     "Erdenesant",
+     "Bayangol",
+     "Bayanchandmani",
+     "Shiveegovi",
+     "Xongor",
+     "Baruunbu'ren",
+     "Bayancogt",
+     "Bu'ren",
+     "Ceel",
+     "Lu'n",
+     "Xushaat",
+     "Ugtaalcaidam",
+     "Sant",
+     "Tu'shig",
+     "Su'mber",
+     "O'ndorshireet",
+     "Bayan-O'njuul",
+     "Bayancagaan",
+     "Delgerxaan",
+     "Deren",
+     "O'ndorshil",
+     "Bayanxangai",
+     "Govi-Ugtaal",
+     "Bayanjargalan",
+     "Cagaandelger"
+    ]
+   },
+   "run": {
+    "run_batch": "20261129-001704",
+    "steps": {
+     "build": 83.8,
+     "stations": 1.9,
+     "places": 3.8,
+     "routes": 43.6,
+     "merge": 2.1,
+     "everyday": 4.1
+    },
+    "built": "2026-11-29T00:50:17",
+    "gate": {
+     "warn": [
+      "university_rate 0.0",
+      "area_km2 82384.85808053485",
+      "top_zone_jobs_share 0.13283876057797586",
+      "road_snap_median_m 621.6",
+      "fleet_range 3"
+     ]
+    },
+    "gated": "2026-11-29T01:25:49",
+    "shipped": "2026-11-29T03:14:57"
+   }
+  },
+  {
+   "order": 6492,
+   "id": "sjq",
+   "name": "Sainshand",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "MNG"
+   ],
+   "iso2": "MN",
+   "people": 101307,
+   "origin": [
+    110.1267,
+    44.8918
+   ],
+   "tz": "Asia/Ulaanbaatar",
+   "utc_offset": 8,
+   "extracts": [
+    "asia/mongolia"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "MNG": [
+     "93677404B78585680282689",
+     "93677404B96748397231812",
+     "93677404B77823966409702",
+     "93677404B18322501666911",
+     "93677404B72955600082369",
+     "93677404B48840516654873",
+     "93677404B32966935897254",
+     "93677404B44396439939565",
+     "93677404B2530433176866",
+     "93677404B92890816009325",
+     "93677404B28478416756495",
+     "93677404B19423988530826",
+     "93677404B61124840987439",
+     "93677404B55726932158905",
+     "93677404B41959814318318",
+     "93677404B66780869720119",
+     "93677404B39567597499991",
+     "93677404B69643129623236"
+    ]
+   },
+   "bbox": [
+    108.397,
+    43.286,
+    114.176,
+    47.831
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Sainshand",
+     "Zamyn U'ud",
+     "Airag",
+     "Bayandelger",
+     "Mo'nxxaan",
+     "Dalanjargalan",
+     "Ongon",
+     "Erdene",
+     "Ix xet",
+     "Tu'vshinshiree",
+     "Uulbayan",
+     "Delgerex",
+     "Tu'mencogt",
+     "Saixandulaan",
+     "Altanshiree",
+     "Naran",
+     "Ulaanbadrax",
+     "O'rgon"
+    ]
+   },
+   "run": {
+    "run_batch": "20261129-001704",
+    "steps": {
+     "build": 58.8,
+     "stations": 2.3,
+     "places": 3.4,
+     "routes": 18.7,
+     "merge": 2.3,
+     "everyday": 1.8
+    },
+    "built": "2026-11-29T00:49:31",
+    "gate": {
+     "warn": [
+      "university_rate 0.0",
+      "browser None",
+      "area_km2 106709.28706267009",
+      "top_zone_jobs_share 0.1580520093059029",
+      "road_snap_median_m 677.3",
+      "fleet_range 3"
+     ]
+    },
+    "parked": "2026-11-29T01:09:40",
+    "gated": "2026-11-29T01:35:18",
+    "shipped": "2026-11-29T03:14:58"
+   },
+   "gate_relax": {
+    "browser": "the Gate line runs through Sainshand town (sjq-line.png); no school trips on it in the test, school_rate 0.21 passes; the zone's biggest school cell is elsewhere"
+   }
   }
  ],
  "dropped": [
@@ -490358,6 +493239,880 @@
     ],
     "shm": [
      "9891525B44210110580275"
+    ]
+   }
+  },
+  "TJK": {
+   "built": "2026-11-29",
+   "task": "T-3764",
+   "rule": "free units at or over 0 people a km2 (or holding 400,000), grouped in their region until each zone holds 500,000 (or 100,000 over 100,000 km2): under 100,000 into the zone it travels with most, then a neighbour keeping both within 1,500,000 that is a travel partner (50% of its biggest partner's travel), else one making a compact zone (75% of its convex hull, or within 0.05 of the bigger part's) unless both hold an urban centre of 100,000 (T-1191), partners first, each by nearest people centre, whose union wraps no zone, metro or pack (T-1140, T-1087); under 400,000 another region's passing neighbour when its own region has none; nothing passing, it stays; islands the most populous zone within 150 km (10 km from 100,000); then each zone still wrapping one cut across it and its halves regrouped; travel by gravity on GHSL people (20 km cells, within 200 km); unbuilt metros first take touching units under 100,000 whose biggest partner they are, when the grown metro wraps nothing new (T-1191)",
+   "kept": [],
+   "dead": [],
+   "merges": [
+    "Murghob District (14,197) joins Shughnon District (biggest partner, shared border 82 km)",
+    "Rushon District (24,218) joins Vanj District (biggest partner that wraps nothing, shared border 149 km)",
+    "Roshtqal'a District (25,122) joins Ishkoshim District (biggest partner that wraps nothing, shared border 167 km)",
+    "Tavildara District (27,645) joins Rasht District (biggest partner, shared border 14 km)",
+    "Kuhistoni Mastchoh District (28,502) joins Ghonchi District (biggest partner, shared border 17 km)",
+    "Baljuvon District (34,379) joins Temurmalik District (biggest partner, shared border 19 km)",
+    "Shahriston District (41,567) joins Istaravshan District (biggest partner, shared border 17 km)",
+    "Nosiri Khusrav District (44,016) joins Shahrtuz District (biggest partner, shared border 93 km)",
+    "Darvoz District (47,465) joins Vanj District (biggest partner, shared border 15 km)",
+    "Roghun District (55,291) joins Faizobod District (biggest partner, shared border 36 km)",
+    "Ishkoshim District (55,862) joins Shughnon District (biggest partner, shared border 209 km)",
+    "Norak District (56,071) joins Yovon District (biggest partner, shared border 23 km)",
+    "Tojikobod District (60,780) joins Jirgatol District (biggest partner that wraps nothing, shared border 37 km)",
+    "Shuro-obod District (64,746) joins Kulob District (biggest partner, shared border 20 km)",
+    "Varzob District (66,573) joins Hisor District (biggest partner, shared border 60 km)",
+    "Khovaling District (70,155) joins Temurmalik District (biggest partner that wraps nothing, shared border 81 km)",
+    "Zafarobod District (77,669) joins Istaravshan District (biggest partner, shared border 22 km)",
+    "Ayni District (92,874) joins Panjakent District (biggest partner, shared border 87 km)",
+    "Nurobod District (94,348) joins Rasht District (biggest partner, shared border 111 km)",
+    "Vanj District (107,280) joins Shughnon District (nearest centre, compact 0.69)",
+    "Muminobod District (107,590) joins Kulob District (nearest centre, partner 1.00)",
+    "Sarband District (116,656) joins Bokhtar District (nearest centre, partner 1.00)",
+    "Panj District (129,781) joins Farkhor District (nearest centre, partner 1.00)",
+    "Jilikul District (130,511) joins Rumi District (every join wraps; left to the ring cut)",
+    "Shahrtuz District (133,203) joins Qabodiyon District (nearest centre, partner 1.00)",
+    "Khuroson District (134,498) joins Dzhami District (nearest centre, partner 0.70)",
+    "Mastchoh District (135,298) joins Ghafurov District (nearest centre, partner 1.00)",
+    "Jirgatol District (138,884) joins Rasht District (nearest centre, partner 1.00)",
+    "Sharinav District (145,917) joins Tursunzoda District (nearest centre, partner 0.75)",
+    "Jabbor Rasulov District (146,766) joins Ghafurov District (every join wraps; left to the ring cut)",
+    "Spitamen District (148,224) joins Ghafurov District (nearest centre, partner 1.00)",
+    "Danghara District (157,059) joins Temurmalik District (nearest centre, partner 1.00)",
+    "Qumsangir District (157,528) joins Rumi District (nearest centre, partner 1.00)",
+    "Asht District (168,590) joins Ghafurov District (nearest centre, partner 1.00)",
+    "Hamadoni District (168,848) joins Vose' District (nearest centre, partner 1.00)",
+    "Faizobod District (194,503) joins Vahdat District (nearest centre, partner 0.78)",
+    "Ghonchi District (220,086) joins Istaravshan District (nearest centre, partner 1.00)",
+    "Konibodom District (225,356) joins Isfara District (nearest centre, compact 0.50)",
+    "Vakhsh District (238,015) joins Bokhtar District (nearest centre, partner 1.00)",
+    "Shughnon District (246,935) joins Kulob District (nearest centre, partner 1.00, another region)",
+    "Yovon District (298,253) joins Dzhami District (nearest centre, compact 0.76)",
+    "Farkhor District (321,304) joins Vose' District (nearest centre, partner 1.00)",
+    "Temurmalik District (349,225) joins Bokhtar District (nearest centre that wraps nothing, partner 0.88)",
+    "Qabodiyon District (394,979) joins Rumi District (nearest centre, partner 1.00)",
+    "Rasht District (405,132) joins Vahdat District (nearest centre, partner 1.00)",
+    "Panjakent District (406,414) joins Istaravshan District (nearest centre, partner 1.00)",
+    "Hisor District (418,264) joins Tursunzoda District (nearest centre, compact 0.84)",
+    "Spitamen District: cut in pieces by a pack, which only a regroup of its zone mends (T-3012)"
+   ]
+  },
+  "KGZ": {
+   "built": "2026-11-29",
+   "task": "T-3764",
+   "rule": "free units at or over 0 people a km2 (or holding 400,000), grouped in their region until each zone holds 500,000 (or 100,000 over 100,000 km2): under 100,000 into the zone it travels with most, then a neighbour keeping both within 1,500,000 that is a travel partner (50% of its biggest partner's travel), else one making a compact zone (75% of its convex hull, or within 0.05 of the bigger part's) unless both hold an urban centre of 100,000 (T-1191), partners first, each by nearest people centre, whose union wraps no zone, metro or pack (T-1140, T-1087); under 400,000 another region's passing neighbour when its own region has none; nothing passing, it stays; islands the most populous zone within 150 km (10 km from 100,000); then each zone still wrapping one cut across it and its halves regrouped; travel by gravity on GHSL people (20 km cells, within 200 km); unbuilt metros first take touching units under 100,000 whose biggest partner they are, when the grown metro wraps nothing new (T-1191)",
+   "kept": [],
+   "dead": [],
+   "merges": [
+    "Toguz-Toro (29,473) joins Ak-Talaa (biggest partner, shared border 128 km)",
+    "Chong-Alay (32,661) joins Nookat (biggest partner, shared border 44 km)",
+    "Chatkal (34,587) joins Ala-Buka (biggest partner, shared border 196 km)",
+    "Tong (47,411) joins Issyk Kul (biggest partner, shared border 35 km)",
+    "Kara-Buura (55,850) joins Manas (biggest partner, shared border 38 km)",
+    "Bakay-Ata (56,368) joins Talas (biggest partner, shared border 62 km)",
+    "At-Bashy (57,032) joins Naryn (biggest partner, shared border 183 km)",
+    "Kara-Kulja (63,667) joins Uzgen (biggest partner, shared border 108 km)",
+    "Ak-Talaa (65,125) joins Naryn (biggest partner, shared border 217 km)",
+    "Kochkor (67,962) joins Naryn (biggest partner, shared border 137 km)",
+    "Ak-Suu (75,852) joins Tup (biggest partner, shared border 127 km)",
+    "Alay (82,624) joins Kara-Suu (biggest partner that wraps nothing, shared border 124 km)",
+    "Batken (87,297) joins Kadamjay (biggest partner, shared border 86 km)",
+    "Jeti-Oguz (99,890) joins Tup (biggest partner, shared border 190 km)",
+    "Ala-Buka (121,260) joins Aksy (nearest centre, partner 1.00)",
+    "Aravan (122,480) joins Kara-Suu (nearest centre, partner 1.00)",
+    "Manas (122,654) joins Talas (nearest centre, partner 1.00)",
+    "Bazar-Korgon (141,546) joins Nooken (nearest centre, partner 1.00)",
+    "Toktogul (144,577) joins Nooken (nearest centre, partner 1.00)",
+    "Leilek (193,406) joins Kadamjay (nearest centre, partner 1.00)",
+    "Issyk Kul (195,551) joins Tup (nearest centre, partner 0.79)",
+    "Naryn (282,309) joins Tup (nearest centre, partner 1.00, another region)",
+    "Talas (307,873) joins Aksy (nearest centre, partner 0.58, another region)",
+    "Nookat (339,970) joins Kara-Suu (nearest centre, partner 1.00)",
+    "Uzgen (392,842) joins Kara-Suu (smallest neighbour, none within the cap, partner 1.00)",
+    "Kadamjay (410,301) stays as it is: no zone beside it",
+    "Suzak (420,929) joins Nooken (nearest centre, compact 0.73)",
+    "Kadamjay: cut in pieces by a pack, which only a regroup of its zone mends (T-3012)",
+    "Batken: cut in pieces by a pack, which only a regroup of its zone mends (T-3012)",
+    "At-Bashy: cut in pieces by a pack, which only a regroup of its zone mends (T-3012)"
+   ],
+   "remnants": {
+    "bis": [
+     "92254566B27312472706206"
+    ]
+   }
+  },
+  "TKM": {
+   "built": "2026-11-29",
+   "task": "T-3764",
+   "rule": "free units at or over 0 people a km2 (or holding 400,000) with 100,000 people within 150 km of their centre (T-1191), grouped in their region until each zone holds 500,000 (or 100,000 over 100,000 km2): under 100,000 into the zone it travels with most, then a neighbour keeping both within 1,500,000 that is a travel partner (50% of its biggest partner's travel), else one making a compact zone (75% of its convex hull, or within 0.05 of the bigger part's) unless both hold an urban centre of 100,000 (T-1191), never between people centres over 150 km apart, partners first, each by nearest people centre, whose union wraps no zone, metro or pack (T-1140, T-1087); under 400,000 another region's passing neighbour when its own region has none; nothing passing, it stays; islands the most populous zone within 150 km (10 km from 100,000); then each zone still wrapping one cut across it and its halves regrouped; travel by gravity on GHSL people (20 km cells, within 200 km); unbuilt metros first take touching units under 100,000 whose biggest partner they are, when the grown metro wraps nothing new (T-1191)",
+   "kept": [],
+   "dead": [
+    {
+     "unit": "10190150B78263811448824",
+     "name": "S.A. Nyyazow",
+     "people": 403,
+     "within_reach": 2090
+    }
+   ],
+   "merges": [
+    "(0) joins  (biggest partner, shared border 32 km)",
+    "(1) joins  (biggest partner, shared border 43 km)",
+    "(2) joins  (biggest partner, shared border 44 km)",
+    "(4) joins Sakarcage (biggest partner, shared border 126 km)",
+    "(13) joins Yoloten (biggest partner, shared border 64 km)",
+    "(13) joins Wekilbazar (biggest partner, shared border 48 km)",
+    "Garagum (14) joins Sakarcage (biggest partner, shared border 48 km)",
+    "(64) joins  (biggest partner, shared border 120 km)",
+    "(77) joins Yoloten (biggest partner, shared border 74 km)",
+    "(176) joins Yoloten (biggest partner, shared border 148 km)",
+    "(388) joins Wekilbazar (biggest partner, shared border 44 km)",
+    "Tedzhen Sovkhoz (905) joins Oguzhan (biggest partner, shared border 47 km)",
+    "(3,176) joins Oguzhan (biggest partner, shared border 48 km)",
+    "Sayat (4,724) joins Dostluk (biggest partner, shared border 47 km)",
+    "(5,500) joins Ferap (biggest partner, shared border 130 km)",
+    "Gubadag (6,142) joins Koneurgenc (biggest partner, shared border 127 km)",
+    "Hazar (14,974) joins Balkanabat (biggest partner, shared border 35 km)",
+    "Oguzhan (19,645) joins Sakarcage (biggest partner, shared border 75 km)",
+    "Babadayhan (33,938) joins Tejen (biggest partner, shared border 524 km)",
+    "Darganata (35,300) joins Ferap (biggest partner, shared border 186 km)",
+    "Turkmenbasy (35,485) joins Avaza (biggest partner, shared border 38 km)",
+    "Kerki (44,490) joins Dostluk (biggest partner that wraps nothing, shared border 56 km)",
+    "Serakhs (48,578) joins Tejen (biggest partner, shared border 31 km)",
+    "Bereket (57,926) joins Balkanabat (biggest partner, shared border 114 km)",
+    "Hojambaz (59,863) joins Sayat (biggest partner that wraps nothing, shared border 219 km)",
+    "Turkmengala (60,841) joins Yoloten (biggest partner, shared border 166 km)",
+    "Etrek (61,467) joins Balkanabat (biggest partner, shared border 202 km)",
+    "Bayramaly (75,628) joins Bayramaly (biggest partner, shared border 93 km)",
+    "Dowletli (80,091) joins Ferap (biggest partner that wraps nothing, shared border 10 km)",
+    "Danew (81,280) joins Ferap (biggest partner, shared border 54 km)",
+    "Avaza (88,912) joins Balkanabat (biggest partner, shared border 432 km)",
+    "Akdepe (92,198) joins Gurbansoltan Eye (biggest partner that wraps nothing, shared border 261 km)",
+    "Kaka (93,673) joins Tejen (biggest partner, shared border 400 km)",
+    "Gorogly (98,667) joins Boldumsaz (biggest partner, shared border 49 km)",
+    "Saparmyrat Turkmenbasy (110,266) joins Koneurgenc (nearest centre, partner 1.00)",
+    "Magtymguly (111,427) stays as it is: no neighbour is a partner or makes a compact zone",
+    "Murgap (115,650) joins Bayramaly (nearest centre, partner 1.00)",
+    "Koytendag (127,267) joins Dostluk (nearest centre, partner 1.00)",
+    "Mary (148,150) joins Wekilbazar (every join wraps; left to the ring cut)",
+    "Gokdepe (153,643) stays as it is: no zone beside it",
+    "Mary (162,082) joins Wekilbazar (nearest centre that wraps nothing, partner 1.00)",
+    "Halac (162,895) joins Dostluk (nearest centre, partner 1.00)",
+    "Sayat (171,506) joins Carjew (nearest centre, partner 1.00)",
+    "Yoloten (171,937) joins Bayramaly (nearest centre, partner 1.00)",
+    "Sakarcage (197,224) joins Wekilbazar (nearest centre, partner 1.00)",
+    "Gurbansoltan Eye (242,969) joins Boldumsaz (nearest centre, partner 1.00)",
+    "Koneurgenc (267,487) joins Boldumsaz (nearest centre, partner 1.00)",
+    "Ferap (317,627) joins Carjew (nearest centre, partner 1.00)",
+    "Tejen (337,588) joins Wekilbazar (nearest centre, partner 1.00, another region)",
+    "Boldumsaz: cut in pieces by a pack, which only a regroup of its zone mends (T-3012)",
+    "Kerki: cut in pieces by a pack, which only a regroup of its zone mends (T-3012)"
+   ],
+   "remnants": {
+    "ash": [
+     "10190150B40000077655635"
+    ]
+   }
+  },
+  "MNG": {
+   "built": "2026-11-29",
+   "task": "T-3764",
+   "rule": "free units at or over 0 people a km2 (or holding 400,000) with 50,000 people within 150 km of their centre (T-1191), grouped in their region until each zone holds 500,000 (or 100,000 over 100,000 km2): under 100,000 into the zone it travels with most, then a neighbour keeping both within 1,500,000 that is a travel partner (50% of its biggest partner's travel), else one making a compact zone (75% of its convex hull, or within 0.05 of the bigger part's) unless both hold an urban centre of 100,000 (T-1191), never between people centres over 150 km apart, partners first, each by nearest people centre, whose union wraps no zone, metro or pack (T-1140, T-1087); under 400,000 another region's passing neighbour when its own region has none; nothing passing, it stays; islands the most populous zone within 150 km (10 km from 100,000); then each zone still wrapping one cut across it and its halves regrouped; travel by gravity on GHSL people (20 km cells, within 200 km); unbuilt metros first take touching units under 100,000 whose biggest partner they are, when the grown metro wraps nothing new (T-1191)",
+   "kept": [],
+   "dead": [
+    {
+     "unit": "93677404B56626130004498",
+     "name": "Cagaanxairxan",
+     "people": 1783,
+     "within_reach": 44273
+    },
+    {
+     "unit": "93677404B26996117801254",
+     "name": "O'ndorxangai",
+     "people": 2732,
+     "within_reach": 46886
+    },
+    {
+     "unit": "93677404B68741941608611",
+     "name": "Zu'unxangai",
+     "people": 2056,
+     "within_reach": 43260
+    },
+    {
+     "unit": "93677404B38037310597400",
+     "name": "Altai",
+     "people": 3557,
+     "within_reach": 40571
+    },
+    {
+     "unit": "93677404B56822963744854",
+     "name": "Ceceg",
+     "people": 2153,
+     "within_reach": 38976
+    },
+    {
+     "unit": "93677404B97988329611123",
+     "name": "Darvi",
+     "people": 2437,
+     "within_reach": 31744
+    },
+    {
+     "unit": "93677404B12808755317760",
+     "name": "Mo'st",
+     "people": 3034,
+     "within_reach": 42853
+    },
+    {
+     "unit": "93677404B85882553736113",
+     "name": "Asgat",
+     "people": 1483,
+     "within_reach": 47084
+    },
+    {
+     "unit": "93677404B69236363496487",
+     "name": "Bayantes",
+     "people": 1809,
+     "within_reach": 42047
+    },
+    {
+     "unit": "93677404B10694461963849",
+     "name": "Bayanxairxan",
+     "people": 393,
+     "within_reach": 39750
+    },
+    {
+     "unit": "93677404B97327496831925",
+     "name": "Cecen-Uul",
+     "people": 656,
+     "within_reach": 42118
+    },
+    {
+     "unit": "93677404B7521455207939",
+     "name": "Do'rvoljin",
+     "people": 1914,
+     "within_reach": 21779
+    },
+    {
+     "unit": "93677404B28046331516605",
+     "name": "Erdenexairxan",
+     "people": 811,
+     "within_reach": 41138
+    },
+    {
+     "unit": "93677404B94621448134169",
+     "name": "Santmargac",
+     "people": 1807,
+     "within_reach": 42664
+    },
+    {
+     "unit": "93677404B94463356212555",
+     "name": "Songino",
+     "people": 1088,
+     "within_reach": 39487
+    },
+    {
+     "unit": "93677404B51014704481804",
+     "name": "Tes",
+     "people": 2133,
+     "within_reach": 46831
+    },
+    {
+     "unit": "93677404B13111069178449",
+     "name": "Tu'devtei",
+     "people": 1311,
+     "within_reach": 49275
+    },
+    {
+     "unit": "93677404B17043071055224",
+     "name": "Uliastai",
+     "people": 15194,
+     "within_reach": 44070
+    },
+    {
+     "unit": "93677404B48055629710437",
+     "name": "Urgamal",
+     "people": 252,
+     "within_reach": 26848
+    },
+    {
+     "unit": "93677404B11621304927066",
+     "name": "Yaruu",
+     "people": 979,
+     "within_reach": 42693
+    },
+    {
+     "unit": "93677404B82656754241249",
+     "name": "Zavxanmandal",
+     "people": 732,
+     "within_reach": 38154
+    },
+    {
+     "unit": "93677404B77969966506985",
+     "name": "Mandax",
+     "people": 2122,
+     "within_reach": 47667
+    },
+    {
+     "unit": "93677404B21741172653366",
+     "name": "Xo'vsgol",
+     "people": 2302,
+     "within_reach": 17783
+    },
+    {
+     "unit": "93677404B69678463866737",
+     "name": "Asgat",
+     "people": 1832,
+     "within_reach": 48187
+    },
+    {
+     "unit": "93677404B37719399531213",
+     "name": "Baruun-Urt",
+     "people": 18776,
+     "within_reach": 46501
+    },
+    {
+     "unit": "93677404B32631495823652",
+     "name": "Dariganga",
+     "people": 2902,
+     "within_reach": 39741
+    },
+    {
+     "unit": "93677404B60668792208012",
+     "name": "Su'xbaatar",
+     "people": 1949,
+     "within_reach": 43195
+    },
+    {
+     "unit": "93677404B22998636655266",
+     "name": "Xalzan",
+     "people": 1479,
+     "within_reach": 48964
+    },
+    {
+     "unit": "93677404B43539602383293",
+     "name": "Altai",
+     "people": 2392,
+     "within_reach": 24899
+    },
+    {
+     "unit": "93677404B62512479236782",
+     "name": "Biger",
+     "people": 1774,
+     "within_reach": 43193
+    },
+    {
+     "unit": "93677404B31159803957076",
+     "name": "Bugat",
+     "people": 1978,
+     "within_reach": 16453
+    },
+    {
+     "unit": "93677404B88307122789623",
+     "name": "Ceel",
+     "people": 2257,
+     "within_reach": 34973
+    },
+    {
+     "unit": "93677404B36095264987417",
+     "name": "Chandmani",
+     "people": 1975,
+     "within_reach": 26198
+    },
+    {
+     "unit": "93677404B32157357652115",
+     "name": "Cogt",
+     "people": 2685,
+     "within_reach": 32965
+    },
+    {
+     "unit": "93677404B27205660652351",
+     "name": "Darvi",
+     "people": 1559,
+     "within_reach": 46102
+    },
+    {
+     "unit": "93677404B39886975300314",
+     "name": "Erdene",
+     "people": 2105,
+     "within_reach": 16481
+    },
+    {
+     "unit": "93677404B51253080271810",
+     "name": "Sharga",
+     "people": 1776,
+     "within_reach": 42971
+    },
+    {
+     "unit": "93677404B72988397034040",
+     "name": "To'grog",
+     "people": 1744,
+     "within_reach": 39433
+    },
+    {
+     "unit": "93677404B45605151129701",
+     "name": "Tonkhil",
+     "people": 2024,
+     "within_reach": 29137
+    },
+    {
+     "unit": "93677404B94337153520501",
+     "name": "Xaliun",
+     "people": 2349,
+     "within_reach": 42088
+    },
+    {
+     "unit": "93677404B45004975907355",
+     "name": "Xo'xmorit",
+     "people": 1929,
+     "within_reach": 28283
+    },
+    {
+     "unit": "93677404B66011642524046",
+     "name": "Yeso'nbulag",
+     "people": 16277,
+     "within_reach": 43388
+    },
+    {
+     "unit": "93677404B33284424031377",
+     "name": "Bayan-O'ndor",
+     "people": 2325,
+     "within_reach": 12541
+    },
+    {
+     "unit": "93677404B22663539773144",
+     "name": "Bayancagaan",
+     "people": 3081,
+     "within_reach": 25125
+    },
+    {
+     "unit": "93677404B31691504211016",
+     "name": "Bayangovi",
+     "people": 2582,
+     "within_reach": 27182
+    },
+    {
+     "unit": "93677404B79696496210167",
+     "name": "Bayanlig",
+     "people": 3318,
+     "within_reach": 23163
+    },
+    {
+     "unit": "93677404B41329539595641",
+     "name": "Shinejinst",
+     "people": 2002,
+     "within_reach": 17903
+    },
+    {
+     "unit": "93677404B17106990406632",
+     "name": "Xu'reemaral",
+     "people": 1438,
+     "within_reach": 35716
+    },
+    {
+     "unit": "93677404B36872598386240",
+     "name": "Adaacag",
+     "people": 1953,
+     "within_reach": 45431
+    },
+    {
+     "unit": "93677404B64983706769392",
+     "name": "Delgercogt",
+     "people": 991,
+     "within_reach": 33472
+    },
+    {
+     "unit": "93677404B47502950424031",
+     "name": "Delgerxangai",
+     "people": 1558,
+     "within_reach": 41325
+    },
+    {
+     "unit": "93677404B12047368339882",
+     "name": "Erdenedalai",
+     "people": 4206,
+     "within_reach": 49501
+    },
+    {
+     "unit": "93677404B69080811901950",
+     "name": "Gurvansaixan",
+     "people": 1380,
+     "within_reach": 44020
+    },
+    {
+     "unit": "93677404B30704814862785",
+     "name": "Luus",
+     "people": 1133,
+     "within_reach": 31917
+    },
+    {
+     "unit": "93677404B68241634882173",
+     "name": "O'lziit",
+     "people": 1582,
+     "within_reach": 40420
+    },
+    {
+     "unit": "93677404B78970568694360",
+     "name": "Saintsagaan",
+     "people": 11284,
+     "within_reach": 32004
+    },
+    {
+     "unit": "93677404B62484522824212",
+     "name": "Xuld",
+     "people": 1349,
+     "within_reach": 33358
+    },
+    {
+     "unit": "93677404B48845282063548",
+     "name": "Gurvantes",
+     "people": 6602,
+     "within_reach": 35787
+    },
+    {
+     "unit": "93677404B4911354311054",
+     "name": "Manlai",
+     "people": 3625,
+     "within_reach": 42146
+    },
+    {
+     "unit": "93677404B12923912473821",
+     "name": "Noyon",
+     "people": 1643,
+     "within_reach": 40549
+    },
+    {
+     "unit": "93677404B27006203357134",
+     "name": "Sevrei",
+     "people": 3241,
+     "within_reach": 22542
+    },
+    {
+     "unit": "93677404B81423254419052",
+     "name": "Xu'rmen",
+     "people": 3394,
+     "within_reach": 13524
+    },
+    {
+     "unit": "93677404B40761087888007",
+     "name": "Bogd",
+     "people": 5829,
+     "within_reach": 26929
+    },
+    {
+     "unit": "93677404B45746313911559",
+     "name": "Matad",
+     "people": 2738,
+     "within_reach": 17026
+    },
+    {
+     "unit": "93677404B97246695364333",
+     "name": "Cagaannuur",
+     "people": 3375,
+     "within_reach": 29687
+    },
+    {
+     "unit": "93677404B82623555846083",
+     "name": "Cecerleg",
+     "people": 4763,
+     "within_reach": 43283
+    },
+    {
+     "unit": "93677404B49169879261088",
+     "name": "Renchinlxu'mbe",
+     "people": 3581,
+     "within_reach": 34839
+    },
+    {
+     "unit": "93677404B34451829621413",
+     "name": "Dadal",
+     "people": 2780,
+     "within_reach": 44674
+    },
+    {
+     "unit": "93677404B19681848213060",
+     "name": "Erdenecagaan",
+     "people": 6391,
+     "alone": true
+    },
+    {
+     "unit": "93677404B3085807680593",
+     "name": "Xalx gol",
+     "people": 1625,
+     "alone": true
+    }
+   ],
+   "merges": [
+    "Buyant (63) joins Jargalant (biggest partner, shared border 22 km)",
+    "Bugat (177) joins Bulgan (biggest partner, shared border 23 km)",
+    "Bayanxutag (298) joins Batnorov (biggest partner that wraps nothing, shared border 61 km)",
+    "O'rgon (315) joins Sainshand (biggest partner, shared border 52 km)",
+    "Ulaangom (393) joins Tarialan (biggest partner, shared border 37 km)",
+    "Aldarxaan (414) joins Cagaanxairxan (biggest partner, shared border 122 km)",
+    "Cagaandelger (474) joins Govi-Ugtaal (biggest partner, shared border 89 km)",
+    "Ulaanbadrax (739) joins Erdene (biggest partner that wraps nothing, shared border 245 km)",
+    "Bugat (858) joins O'lgii (biggest partner, shared border 28 km)",
+    "Javxlant (878) joins Shaamar (biggest partner that wraps nothing, shared border 14 km)",
+    "Cagaanchuluut (920) joins Cagaanxairxan (biggest partner, shared border 81 km)",
+    "Bayanjargalan (951) joins Govi-Ugtaal (biggest partner, shared border 73 km)",
+    "Gurvanzagal (1,027) joins Dashbalbar (biggest partner, shared border 80 km)",
+    "Bayantal (1,099) joins Su'mber (biggest partner, shared border 59 km)",
+    "Darxan (1,115) joins Bor-Ondor (biggest partner, shared border 50 km)",
+    "Bayanxangai (1,173) joins Lu'n (biggest partner, shared border 88 km)",
+    "O'ndorshil (1,182) joins Govi-Ugtaal (biggest partner, shared border 50 km)",
+    "Arxust (1,188) joins Erdene (biggest partner that wraps nothing, shared border 30 km)",
+    "Deren (1,193) joins Govi-Ugtaal (biggest partner, shared border 76 km)",
+    "No'mrog (1,261) joins Telmen (biggest partner, shared border 100 km)",
+    "Shilu'ustei (1,302) joins Otgon (biggest partner, shared border 110 km)",
+    "Davst (1,309) joins Tarialan (biggest partner, shared border 156 km)",
+    "Duut (1,323) joins Jargalant (biggest partner, shared border 78 km)",
+    "Delgerxaan (1,351) joins Bu'ren (biggest partner, shared border 74 km)",
+    "Bayancagaan (1,373) joins Bayan-O'njuul (biggest partner that wraps nothing, shared border 69 km)",
+    "Tu'rgen (1,386) joins Bo'xmoron (biggest partner that wraps nothing, shared border 66 km)",
+    "Bayanjargalan (1,387) joins Erdene (biggest partner that wraps nothing, shared border 28 km)",
+    "Bayantu'men (1,434) joins Herlen (biggest partner, shared border 55 km)",
+    "Bayanmo'nx (1,487) joins Bor-Ondor (biggest partner, shared border 107 km)",
+    "Bayan (1,488) joins Erdene (biggest partner, shared border 143 km)",
+    "Guchin-Us (1,549) joins To'grog (biggest partner, shared border 122 km)",
+    "Saixan-Ovoo (1,563) joins Sant (biggest partner that wraps nothing, shared border 64 km, another region)",
+    "Bayanbulag (1,566) joins Gurvanbulag (biggest partner, shared border 94 km)",
+    "Naran (1,579) joins Ongon (biggest partner, shared border 92 km)",
+    "Bayannuur (1,581) joins Dashinchilen (biggest partner, shared border 83 km)",
+    "Xo'lonbuir (1,597) joins Cagaan-Ovoo (biggest partner, shared border 106 km)",
+    "Altanshiree (1,598) joins Sainshand (biggest partner, shared border 109 km)",
+    "Zavxan (1,617) joins Xyargas (biggest partner, shared border 75 km)",
+    "Chuluunxoroot (1,621) joins Dashbalbar (biggest partner, shared border 192 km)",
+    "Xalx gol (1,625) stays as it is: no zone beside it",
+    "O'ndorshireet (1,639) joins Erdenesant (biggest partner, shared border 99 km)",
+    "Xovd (1,654) joins Jargalant (biggest partner, shared border 103 km)",
+    "Taishir (1,677) joins Delger (biggest partner, shared border 48 km)",
+    "Cenxermandal (1,688) joins O'mnodelger (biggest partner, shared border 77 km)",
+    "Ider (1,730) joins Tosoncengel (biggest partner, shared border 77 km)",
+    "Su'mber (1,739) joins Jargalant (biggest partner, shared border 49 km)",
+    "Bayandelger (1,740) joins Erdene (biggest partner, shared border 203 km)",
+    "Tu'shig (1,743) joins Su'xbaatar (biggest partner, shared border 4 km)",
+    "Bayan-Ovoo (1,743) joins Batnorov (biggest partner, shared border 113 km)",
+    "Jargalan (1,750) joins Bayan-Uul (biggest partner, shared border 105 km)",
+    "Saixandulaan (1,779) joins Sainshand (biggest partner, shared border 135 km)",
+    "Zag (1,799) joins Jargalant (biggest partner, shared border 144 km)",
+    "Jinst (1,832) joins Baacagaan (biggest partner, shared border 91 km)",
+    "Sergelen (1,851) joins Herlen (biggest partner, shared border 69 km)",
+    "Bayan-Ovoo (1,860) joins Bayanxongor (biggest partner, shared border 21 km)",
+    "O'lgii (1,958) joins O'mnogovi (biggest partner, shared border 68 km)",
+    "Jargaltxaan (1,963) joins O'mnodelger (biggest partner that wraps nothing, shared border 115 km)",
+    "Xovd (1,981) joins Tarialan (biggest partner, shared border 56 km)",
+    "O'lziit (1,994) joins Yeso'nzu'il (biggest partner, shared border 109 km)",
+    "Galshir (1,999) joins Bor-Ondor (biggest partner, shared border 36 km)",
+    "Mo'ngonmorit (2,004) joins Erdene (biggest partner, shared border 198 km)",
+    "Sagil (2,027) joins Bo'xmoron (biggest partner that wraps nothing, shared border 138 km)",
+    "Mo'nxxairxan (2,030) joins Manxan (biggest partner, shared border 83 km)",
+    "Erdenebu'ren (2,060) joins Jargalant (biggest partner, shared border 75 km)",
+    "Cagaanxairxan (2,123) joins Otgon (biggest partner, shared border 156 km)",
+    "Sant (2,148) joins Saixan (biggest partner, shared border 34 km)",
+    "Mo'ron (2,156) joins Xerlen (biggest partner, shared border 114 km)",
+    "Malchin (2,165) joins Zu'ungovi (biggest partner, shared border 68 km)",
+    "Choibalsan (2,192) joins Herlen (biggest partner, shared border 247 km)",
+    "Tu'mencogt (2,210) joins Mo'nxxaan (biggest partner, shared border 83 km)",
+    "Xu'der (2,221) joins Yero'o (biggest partner, shared border 121 km)",
+    "Batshireet (2,242) joins Binder (biggest partner, shared border 131 km)",
+    "Bu'regxangai (2,276) joins Xishig-O'ndor (biggest partner, shared border 101 km)",
+    "Baruunturuun (2,283) joins Xyargas (biggest partner, shared border 34 km)",
+    "Altanbulag (2,284) joins Su'xbaatar (biggest partner, shared border 46 km)",
+    "Caxir (2,296) joins Xangai (biggest partner, shared border 64 km)",
+    "Xanx (2,332) joins Chandmani-O'ndor (biggest partner that wraps nothing, shared border 134 km)",
+    "Ugtaalcaidam (2,366) joins Ceel (biggest partner that wraps nothing, shared border 74 km)",
+    "Bulgan (2,386) joins Erdenebulgan (biggest partner, shared border 33 km)",
+    "Xushaat (2,387) joins Saixan (biggest partner, shared border 104 km)",
+    "Altanco'gc (2,396) joins O'lgii (biggest partner, shared border 81 km)",
+    "Mogod (2,439) joins Xishig-O'ndor (biggest partner, shared border 75 km)",
+    "Bayan-Adraga (2,459) joins Binder (biggest partner, shared border 126 km)",
+    "Buyant (2,473) joins O'lgii (biggest partner, shared border 37 km)",
+    "Norovlin (2,485) joins Binder (biggest partner, shared border 55 km)",
+    "Do'rgon (2,489) joins Myangad (biggest partner that wraps nothing, shared border 49 km)",
+    "Delgerxaan (2,503) joins O'mnodelger (biggest partner, shared border 154 km)",
+    "O'giinuur (2,527) joins To'vshru'ulex (biggest partner, shared border 28 km)",
+    "Arbulag (2,528) joins Cagaan-Uul (biggest partner, shared border 87 km)",
+    "Delgerex (2,547) joins Sainshand (biggest partner, shared border 156 km)",
+    "Chandmani (2,548) joins Zereg (biggest partner that wraps nothing, shared border 42 km)",
+    "Bayandalai (2,566) joins Bulgan (biggest partner that wraps nothing, shared border 84 km)",
+    "Zu'unburen (2,611) joins Cagaannuur (biggest partner that wraps nothing, shared border 59 km)",
+    "Uulbayan (2,636) joins Tu'vshinshiree (biggest partner, shared border 114 km)",
+    "Bu'rd (2,638) joins Yeso'nzu'il (biggest partner, shared border 56 km)",
+    "Gurvanbulag (2,666) joins Dashinchilen (biggest partner, shared border 55 km)",
+    "Cogt-Ovoo (2,683) joins Mandal-Ovoo (biggest partner, shared border 64 km)",
+    "Cagaan-U'ur (2,690) joins Chandmani-O'ndor (biggest partner, shared border 232 km)",
+    "Bogd (2,716) joins Baacagaan (biggest partner, shared border 93 km)",
+    "Baruunbayan-Ulaan (2,725) joins Nariinteel (biggest partner, shared border 41 km)",
+    "Selenge (2,733) joins Xangal (biggest partner, shared border 103 km)",
+    "Bulgan (2,767) joins Herlen (biggest partner, shared border 193 km)",
+    "Xairxandulaan (2,798) joins Nariinteel (biggest partner, shared border 114 km)",
+    "Bayan-O'njuul (2,822) joins Bu'ren (biggest partner that wraps nothing, shared border 92 km)",
+    "Erdenebulgan (2,823) joins Tu'nel (biggest partner, shared border 66 km)",
+    "Bo'mbogor (2,828) joins Bayanxongor (biggest partner, shared border 30 km)",
+    "Rashaant (2,847) joins Dashinchilen (biggest partner, shared border 55 km)",
+    "Bayan agt (2,854) joins Xutag-O'ndor (biggest partner, shared border 102 km)",
+    "O'lziit (2,872) joins Bayanxongor (biggest partner, shared border 80 km)",
+    "Bayandun (2,914) joins Dashbalbar (biggest partner, shared border 177 km)",
+    "Bayancogt (2,980) joins Bayanchandmani (biggest partner, shared border 69 km)",
+    "Xashaat (2,995) joins To'vshru'ulex (biggest partner that wraps nothing, shared border 32 km)",
+    "O'lziit (2,996) joins Batcengel (biggest partner, shared border 66 km)",
+    "Shine-Ider (3,051) joins Jargalant (biggest partner, shared border 29 km)",
+    "Bayan-Ovoo (3,055) joins Xanbogd (biggest partner, shared border 175 km)",
+    "Telmen (3,060) joins Tosoncengel (biggest partner, shared border 191 km)",
+    "Teshig (3,078) joins Xangal (biggest partner that wraps nothing, shared border 88 km)",
+    "Baruunbu'ren (3,083) joins Saixan (biggest partner, shared border 103 km)",
+    "Naranbulag (3,138) joins O'mnogovi (biggest partner, shared border 121 km)",
+    "Ix xet (3,148) joins Airag (biggest partner, shared border 92 km)",
+    "Zu'unbayan-Ulaan (3,159) joins Uyanga (biggest partner, shared border 44 km)",
+    "Saixan (3,221) joins Bulgan (biggest partner, shared border 3 km)",
+    "Xongor (3,244) joins Sharyngol (biggest partner that wraps nothing, shared border 39 km)",
+    "Buucagaan (3,251) joins Bayanxongor (biggest partner, shared border 120 km)",
+    "Xairxan (3,270) joins Erdenemandal (biggest partner, shared border 96 km)",
+    "Galuut (3,348) joins Erdenecogt (biggest partner that wraps nothing, shared border 41 km)",
+    "Bayangol (3,389) joins Sant (biggest partner, shared border 145 km)",
+    "Bayan-O'ndor (3,467) joins Yeso'nzu'il (biggest partner, shared border 138 km)",
+    "Taragt (3,513) joins Arvaixeer (biggest partner, shared border 40 km)",
+    "Cecerleg (3,520) joins Jargalant (biggest partner, shared border 83 km)",
+    "Shiveegovi (3,534) joins Su'mber (biggest partner, shared border 69 km)",
+    "Chuluut (3,556) joins O'ndor-Ulaan (biggest partner, shared border 78 km)",
+    "U'yench (3,566) joins Bulgan (biggest partner, shared border 225 km)",
+    "Lu'n (3,612) joins Bayanchandmani (biggest partner, shared border 28 km)",
+    "Gurvanbulag (3,646) joins Jargalant (biggest partner, shared border 88 km)",
+    "Bayangol (3,835) joins Mandal (biggest partner, shared border 103 km)",
+    "Xotont (3,890) joins Cenxer (biggest partner that wraps nothing, shared border 27 km)",
+    "Dalanjargalan (3,908) joins Airag (biggest partner, shared border 129 km)",
+    "Tolbo (3,909) joins O'lgii (biggest partner, shared border 141 km)",
+    "Bayanzu'rx (3,918) joins Cagaan-Uul (biggest partner, shared border 150 km)",
+    "Tariat (3,919) joins Xangai (biggest partner, shared border 147 km)",
+    "Rashaant (3,927) joins Ix-Uul (biggest partner, shared border 70 km)",
+    "Ix-Uul (3,937) joins Tosoncengel (biggest partner, shared border 138 km)",
+    "Xatanbulag (3,946) joins Xanbogd (biggest partner, shared border 161 km, another region)",
+    "Altai (4,082) joins O'lgii (biggest partner, shared border 121 km)",
+    "To'grog (4,088) joins Sant (biggest partner, shared border 157 km)",
+    "Erdene (4,135) joins Zamyn U'ud (biggest partner, shared border 55 km)",
+    "Bornuur (4,140) joins Jargalant (biggest partner, shared border 64 km)",
+    "Bayan-Uul (4,150) joins Dashbalbar (biggest partner, shared border 153 km)",
+    "Xanxongor (4,200) joins Dalanzadgad (biggest partner, shared border 18 km)",
+    "Tosoncengel (4,209) joins To'morbulag (biggest partner, shared border 35 km)",
+    "Delger (4,237) joins Bayan-Uul (biggest partner, shared border 27 km)",
+    "Sagsai (4,321) joins O'lgii (biggest partner, shared border 194 km)",
+    "Orxontuul (4,326) joins Orxon (biggest partner that wraps nothing, shared border 70 km)",
+    "Zu'ungovi (4,377) joins Xyargas (biggest partner, shared border 231 km)",
+    "Bayandelger (4,609) joins Ongon (biggest partner, shared border 122 km)",
+    "Sergelen (4,653) joins Zuunmod (biggest partner, shared border 20 km)",
+    "Ulaan uul (4,743) joins Cagaan-Uul (biggest partner, shared border 150 km)",
+    "Nomgon (4,791) joins Xanbogd (biggest partner, shared border 218 km)",
+    "Bayannuur (4,792) joins O'lgii (biggest partner, shared border 100 km)",
+    "Jargalant (4,834) joins Bayan-O'ndor (biggest partner, shared border 18 km)",
+    "Govi-Ugtaal (4,861) joins Su'mber (biggest partner, shared border 202 km, another region)",
+    "Tes (4,867) joins Tarialan (biggest partner, shared border 151 km)",
+    "Ixtamir (4,925) joins Erdenebulgan (biggest partner, shared border 113 km)",
+    "Cagaan-Ovoo (4,947) joins Herlen (biggest partner, shared border 261 km)",
+    "Shaamar (5,052) joins Su'xbaatar (biggest partner, shared border 79 km)",
+    "Ceel (5,057) joins Jargalant (biggest partner, shared border 85 km)",
+    "Myangad (5,135) joins Jargalant (biggest partner, shared border 309 km)",
+    "Otgon (5,152) joins Tosoncengel (biggest partner, shared border 127 km)",
+    "Orxon (5,225) joins Bulgan (biggest partner, shared border 158 km)",
+    "Galt (5,292) joins Jargalant (biggest partner, shared border 141 km)",
+    "Alag-Erdene (5,299) joins Chandmani-O'ndor (biggest partner, shared border 201 km)",
+    "Bu'rentogtox (5,328) joins Mo'ron (biggest partner, shared border 30 km)",
+    "Zereg (5,392) joins Manxan (biggest partner, shared border 183 km)",
+    "Bulgan (5,407) joins Delu'un (biggest partner, shared border 96 km)",
+    "Mandal-Ovoo (5,499) joins Dalanzadgad (biggest partner, shared border 130 km)",
+    "Erdenesant (5,573) joins Bayanchandmani (biggest partner, shared border 80 km)",
+    "Orxon (5,644) joins Darxan (biggest partner, shared border 8 km)",
+    "Tu'vshinshiree (5,649) joins Mo'nxxaan (biggest partner, shared border 142 km)",
+    "Tarialan (5,920) joins Ix-Uul (biggest partner, shared border 88 km)",
+    "Bulgan (6,100) joins Dalanzadgad (biggest partner, shared border 264 km)",
+    "Xujirt (6,175) joins Xarxorin (biggest partner, shared border 88 km)",
+    "Bo'xmoron (6,206) joins Tarialan (biggest partner, shared border 262 km)",
+    "Zaamar (6,300) joins Jargalant (biggest partner, shared border 82 km)",
+    "Batcengel (6,323) joins Erdenebulgan (biggest partner, shared border 89 km)",
+    "Erdenecagaan (6,391) stays as it is: no zone beside it",
+    "Nogoonnuur (6,459) joins O'lgii (biggest partner, shared border 187 km)",
+    "Bat-O'lzii (6,822) joins Xarxorin (biggest partner, shared border 38 km)",
+    "Erdenecogt (6,836) joins Bayanxongor (biggest partner, shared border 278 km)",
+    "Bu'ren (6,940) joins Zuunmod (biggest partner, shared border 58 km)",
+    "Tu'nel (6,986) joins Mo'ron (biggest partner, shared border 98 km)",
+    "Xutag-O'ndor (7,181) joins Xangal (biggest partner, shared border 135 km)",
+    "Cagaannuur (7,214) joins Su'xbaatar (biggest partner, shared border 209 km)",
+    "Xishig-O'ndor (7,246) joins Bulgan (biggest partner, shared border 303 km)",
+    "Baacagaan (7,374) joins Bayanxongor (biggest partner, shared border 301 km)",
+    "Jargalant (7,662) joins Erdenemandal (biggest partner, shared border 124 km)",
+    "Bagaxangai (7,733) joins Zuunmod (biggest partner that wraps nothing, shared border 12 km, another region)",
+    "Batnorov (8,002) joins Xerlen (biggest partner, shared border 198 km)",
+    "To'vshru'ulex (8,107) joins Cenxer (biggest partner, shared border 247 km)",
+    "Ulaanxus (8,280) joins Cengel (biggest partner that wraps nothing, shared border 301 km)",
+    "Jargalant (8,318) joins Bayanxongor (biggest partner, shared border 147 km)",
+    "Bayan-Uul (8,497) joins Tosoncengel (biggest partner, shared border 354 km, another region)",
+    "To'morbulag (8,511) joins Mo'ron (biggest partner, shared border 195 km)",
+    "O'ndor-Ulaan (8,607) joins Erdenemandal (biggest partner, shared border 109 km)",
+    "O'mnogovi (8,682) joins Xyargas (biggest partner, shared border 210 km)",
+    "Orxon (9,090) joins Saixan (biggest partner, shared border 190 km)",
+    "Xangai (9,141) joins Erdenemandal (biggest partner, shared border 201 km)",
+    "Nariinteel (9,152) joins Arvaixeer (biggest partner, shared border 87 km)",
+    "Dashinchilen (9,498) joins Bulgan (biggest partner, shared border 177 km)",
+    "Yero'o (9,663) joins Su'xbaatar (biggest partner that wraps nothing, shared border 156 km)",
+    "Ongon (9,752) joins Mo'nxxaan (biggest partner, shared border 58 km)",
+    "Erdene (10,797) joins Zuunmod (biggest partner, shared border 254 km)",
+    "Yeso'nzu'il (10,896) joins Uyanga (biggest partner, shared border 97 km)",
+    "Manxan (10,974) joins Jargalant (biggest partner, shared border 285 km)",
+    "Binder (11,054) joins O'mnodelger (biggest partner, shared border 346 km)",
+    "Delu'un (12,257) joins O'lgii (biggest partner, shared border 102 km)",
+    "Bulgan (12,311) joins Jargalant (biggest partner, shared border 4 km)",
+    "Sant (12,493) joins Arvaixeer (biggest partner, shared border 239 km)",
+    "Airag (12,989) joins Sainshand (biggest partner, shared border 220 km)",
+    "Chandmani-O'ndor (13,152) joins Mo'ron (biggest partner, shared border 246 km)",
+    "Dashbalbar (13,276) joins Herlen (biggest partner, shared border 474 km)",
+    "Jargalant (13,545) joins Mo'ron (biggest partner, shared border 164 km)",
+    "Ix-Uul (14,237) joins Mo'ron (biggest partner, shared border 240 km)",
+    "Bor-Ondor (14,289) joins Xerlen (biggest partner, shared border 186 km)",
+    "Cogt-Cecii (14,725) joins Dalanzadgad (biggest partner, shared border 123 km)",
+    "Bayanchandmani (15,855) joins Jargalant (biggest partner, shared border 203 km)",
+    "Sharyngol (16,634) joins Darxan (biggest partner, shared border 45 km)",
+    "Cagaan-Uul (16,717) joins Mo'ron (biggest partner, shared border 290 km)",
+    "Cenxer (16,747) joins Erdenebulgan (biggest partner, shared border 235 km)",
+    "Xangal (17,055) joins Bulgan (biggest partner, shared border 276 km)",
+    "Cengel (17,169) joins O'lgii (biggest partner, shared border 283 km)",
+    "Xyargas (19,110) joins Tarialan (biggest partner, shared border 342 km)",
+    "Mo'nxxaan (21,568) joins Sainshand (biggest partner, shared border 227 km, another region)",
+    "Su'mber (22,740) joins Xerlen (biggest partner, shared border 82 km, another region)",
+    "O'mnodelger (22,895) joins Xerlen (biggest partner, shared border 505 km)",
+    "Saixan (23,553) joins Mandal (biggest partner that wraps nothing, shared border 44 km)",
+    "Xarxorin (24,688) joins Uyanga (biggest partner, shared border 230 km)",
+    "Zamyn U'ud (25,921) joins Sainshand (biggest partner, shared border 265 km)",
+    "Tosoncengel (28,582) joins Mo'ron (biggest partner, shared border 172 km, another region)",
+    "Xanbogd (29,607) joins Dalanzadgad (biggest partner, shared border 207 km)",
+    "Erdenemandal (33,895) joins Erdenebulgan (biggest partner, shared border 282 km)",
+    "Jargalant (38,659) joins Zuunmod (biggest partner, shared border 116 km)",
+    "Su'xbaatar (49,355) joins Mandal (biggest partner, shared border 231 km)",
+    "Uyanga (49,422) joins Arvaixeer (biggest partner, shared border 385 km)",
+    "Baganuur (49,703) joins Xerlen (biggest partner that wraps nothing, shared border 37 km, another region)",
+    "Tarialan (52,000) joins Jargalant (biggest partner that wraps nothing, shared border 263 km, another region)",
+    "Bulgan (53,741) joins Bayan-O'ndor (biggest partner, shared border 139 km, another region)",
+    "Bayanxongor (64,977) joins Arvaixeer (biggest partner, shared border 331 km, another region)",
+    "Herlen (71,222) joins Xerlen (biggest partner, shared border 213 km, another region)",
+    "Zuunmod (81,386) joins Xerlen (biggest partner, shared border 740 km, another region)",
+    "Erdenebulgan (85,032) joins Bayan-O'ndor (biggest partner, shared border 438 km, another region)",
+    "Dalanzadgad (92,342) joins Arvaixeer (biggest partner, shared border 76 km, another region)",
+    "O'lgii (95,193) joins Jargalant (biggest partner, shared border 834 km, another region)",
+    "Mandal (107,792) joins Darxan (nearest centre, partner 1.00, another region)",
+    "Darxan (218,048) stays as it is: no neighbour is a partner or makes a compact zone",
+    "ring cut 1: Xerlen wraps Ulaanbaatar, cut into Su'mber (41 units) and Baganuur (22)",
+    "ring cut 2: Su'mber wraps Ulaanbaatar, cut into Su'mber (24 units) and Su'mber (17)",
+    "Su'mber (71,252) joins Darxan (biggest partner, shared border 254 km, another region)",
+    "Su'mber (73,574) joins Baganuur (biggest partner, shared border 755 km, another region)",
+    "ring cut 3: Darxan wraps Ulaanbaatar, cut into Xu'der (11 units) and Xushaat (34)",
+    "Xushaat (108,230) stays as it is: every join would wrap",
+    "Xu'der (181,070) stays as it is: every join would wrap",
+    "ring left: Xushaat wraps Ulaanbaatar"
+   ],
+   "remnants": {
+    "ula": [
+     "93677404B1457855182850",
+     "93677404B27653771578089",
+     "93677404B9757531437385",
+     "93677404B72325521473587"
     ]
    }
   }

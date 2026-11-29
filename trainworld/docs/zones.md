@@ -392,7 +392,8 @@ over every job in reach, in its own zone or another, so moving a zone line moves
   (US-Canada 0.05 for now, judgement from Windsor-Detroit's few thousand cross-border commuters
   against a gravity that would send several times more; fitted when a zone pair across the border
   is built). A sandbox's border multiplier scales a pair's commutes by the ratio it scales the long trips by, held
-  where the factor reaches 1 (T-4617; docs/regional.md 5.1 "A border table").
+  where the factor reaches 1, over a hand-listed pair of packs' own factor where it has one (T-4617, T-4683;
+  docs/regional.md 5.1 "A border table").
 - The solve gives each pack new balancing factors (`row`, `col` in its gravity block) and the
   within-pack trip totals of each gravity zone (`home_trips`, `work_trips`), so the pack's runtime
   rebuilds exactly the within-zone part. A pack's cells count commuters from those totals rather

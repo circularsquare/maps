@@ -1,0 +1,11 @@
+move Jianyang City (1,133,258) jny -> chg
+chg: bbox [103.12, 30.224, 104.493, 31.147] -> [103.12, 30.093, 104.881, 31.147]
+chg Chengdu: people 9,112,005 -> 10,245,263; units 13 -> 14; pieces 1 -> 1; hull 0.69 -> 0.69
+   neighbours before {'jgy': 0.2, 'zoi': 0.19, 'dui': 0.19, 'qon': 0.19, 'jny': 0.11, 'dgp': 0.09, 'rns': 0.05}
+   neighbours after  {'zoi': 0.24, 'rns': 0.18, 'jgy': 0.17, 'dui': 0.16, 'qon': 0.15, 'dgp': 0.08, 'cus': 0.05}
+
+checks (T-4364 dry.py):
+chg Chengdu: plan people 10,245,263, game about 17,554,007, 7,580 km2, hull 0.69 (before 0.69, main piece 0.69) pass (no worse than before less 0.05); pop_vs_fua about 1.49 (17,554,007 over 11,749,963 in Chengdu) warn; ring none
+jny Jianyang: retired into chg; zone_successors jny -> chg
+waves: chg
+build: 1 rows, recorded steps 2 core-min (chg 2.1); retired ['jny']; then the CHN join (see notes/T-4364/joins.txt)

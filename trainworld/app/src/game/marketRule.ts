@@ -7,7 +7,7 @@
 // checks/t1148-market-rule.mjs holds it to the sim's figures on a few thousand pairs.
 
 import { signal } from "@preact/signals";
-import { CITIES, CLOSED_BORDERS, REGISTRY, widenBox, zoneBox, ZONE_REACH_M } from "./cities";
+import { CITIES, CLOSED_BORDERS, REGISTRY, cityById, isCity, widenBox, zoneBox, zoneCountry, ZONE_REACH_M } from "./cities";
 import { borderRatios } from "./borderTable";
 import { dataUrl } from "./dataBase";
 import { carUsdPerKm, curveWeight, fareWeight, incomeGroups } from "./income";
@@ -272,10 +272,17 @@ export function carCost(km: number, park: number, crossings: Crossing[], drive: 
   return { km, roadKm, routed: drive !== RULE_DRIVE, driveMin, cu, runUsd, parkMin, crossings, w, total };
 }
 /** The parts of a car cost the sim gave as `total` perceived minutes over a mean distance of `km`
- * (its 6 km area pairs trip weighted): the drive, its running and the crossings by the rule and the
- * places' `drive`, which are linear in the distance, and parking (the far areas' mean) the rest. */
-export function carPartsOf(km: number, total: number, crossings: Crossing[], drive: Drive, w: number, cu: number): CarCost {
+ * (its 6 km area pairs trip weighted): the drive and its road km as the sim gave them (T-4742: each
+ * area's own detour round water included; NaN: the places' `drive` by the rule), its running and the
+ * crossings, and parking (the far areas' mean) the rest. */
+export function carPartsOf(km: number, total: number, crossings: Crossing[], drive: Drive, w: number, cu: number, driveMin = NaN, roadKm = NaN): CarCost {
   const c = carCost(km, 0, crossings, drive, w, cu);
+  if (Number.isFinite(driveMin) && Number.isFinite(roadKm)) {
+    c.driveMin = driveMin;
+    c.roadKm = roadKm;
+    c.runUsd = (roadKm * cu) / CAR_SHARED_BY;
+    c.total = driveMin + c.runUsd * w + crossings.reduce((s, x) => s + crossingMin(x, w), 0);
+  }
   return { ...c, parkMin: Math.max(0, total - c.total), total };
 }
 /** A crossing's perceived minutes: its minutes and each person's share of the fare at `w` a dollar. */
@@ -458,8 +465,21 @@ export function placeTrips(a: number, b: number): number {
  * trips there with no border at all (`free`: far pairs by the rule at the centres, near ones the rows' over the rule's
  * factor, split by direction at the centres as `nearScale` splits them) and the rule's factor from it (`b`, the border
  * as if open), so the rule's factors times k give sum(min(1, b k) free); and the commuters between the two a weekday,
- * both ways (the rows'). */
-export interface BorderSums { b: Float64Array; free: Float64Array; commuters: number }
+ * both ways (the rows'), and (T-4683) those of them on a hand-listed pair of zones, by the factor it was made at. */
+export interface BorderSums { b: Float64Array; free: Float64Array; commuters: number; named: [factor: number, commuters: number][] }
+
+/** The hand-listed pairs of zones (pipeline/border_pairs.json, `market.national.named`) made at a factor above 0, each with
+ * its zones' countries and places; ones naming a zone this world lacks are left out */
+const NAMED = Object.entries(REGISTRY.market.national?.named ?? {}).flatMap(([key, f]) => {
+  const [x, y] = key.split("|");
+  return f > 0 && isCity(x) && isCity(y) ? [{ key, f, cx: zoneCountry(x), cy: zoneCountry(y), px: cityById(x).place, py: cityById(y).place }] : [];
+});
+/** The factor places `p` and `q` (market places) were made at as a hand-listed pair; 0 if they are not one */
+const namedFactor = (p: number, q: number) => NAMED.find((n) => (n.px === p && n.py === q) || (n.px === q && n.py === p))?.f ?? 0;
+/** The hand-listed pairs of zones with one in country `a` and one in `b`, by their factors, as the sim's table takes them */
+export function namedAcross(a: string, b: string): Record<string, number> {
+  return Object.fromEntries(NAMED.filter((n) => (n.cx === a && n.cy === b) || (n.cx === b && n.cy === a)).map((n) => [n.key, n.f]));
+}
 
 /** The pair's long trips a weekday both ways with the rule's factor times `k` (`borderX`), held at 1. */
 export function borderLong(s: BorderSums, k: number): number {
@@ -532,7 +552,12 @@ async function workSums(a: string): Promise<Map<string, BorderSums>> {
     const rel = inc[i] > 0 ? (inc[j] >= inc[i] ? 1 : ie[j] / ie[i]) : 1;
     return pull * ((p.g > 0 ? p.g * gr * q.a : 0) + (p.t > 0 ? p.t * tl * q.ta * rel : 0));
   };
-  const lists = codes.map(() => ({ b: [] as number[], free: [] as number[], commuters: 0 }));
+  const lists = codes.map(() => ({ b: [] as number[], free: [] as number[], commuters: 0, named: new Map<number, number>() }));
+  const work = (l: (typeof lists)[number], from: number, to: number, k: number) => {
+    l.commuters += k;
+    const f = namedFactor(from, to);
+    if (f > 0) l.named.set(f, (l.named.get(f) ?? 0) + k);
+  };
   const fromHere = new Float64Array(codes.length), toHere = new Float64Array(n);
   let t0 = performance.now();
   for (let i = 0; i < n; i++) {
@@ -559,16 +584,16 @@ async function workSums(a: string): Promise<Map<string, BorderSums>> {
       }
     }
     for (let c = 0; c < codes.length; c++) if (fromHere[c] > 0) lists[c].b.push(rb(i, c)), lists[c].free.push(fromHere[c]);
-    for (const [w, k] of all[i].commute ?? []) { const j = byPlace.get(w); if (j !== undefined && cOf[j] !== me) lists[cOf[j]].commuters += k; }
+    for (const [w, k] of all[i].commute ?? []) { const j = byPlace.get(w); if (j !== undefined && cOf[j] !== me) work(lists[cOf[j]], all[i].place, w, k); }
     if (performance.now() - t0 > 12) { await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); }
   }
   for (let j = 0; j < n; j++) {
     if (cOf[j] === me) continue;
     if (toHere[j] > 0) lists[cOf[j]].b.push(rb(j, cOf[j])), lists[cOf[j]].free.push(toHere[j]);
-    for (const [w, k] of all[j].commute ?? []) { const i = byPlace.get(w); if (i !== undefined && cOf[i] === me) lists[cOf[j]].commuters += k; }
+    for (const [w, k] of all[j].commute ?? []) { const i = byPlace.get(w); if (i !== undefined && cOf[i] === me) work(lists[cOf[j]], all[j].place, w, k); }
   }
   const out = new Map<string, BorderSums>();
-  lists.forEach((l, c) => { if (c !== me && (l.b.length || l.commuters > 0)) out.set(codes[c], { b: Float64Array.from(l.b), free: Float64Array.from(l.free), commuters: l.commuters }); });
+  lists.forEach((l, c) => { if (c !== me && (l.b.length || l.commuters > 0)) out.set(codes[c], { b: Float64Array.from(l.b), free: Float64Array.from(l.free), commuters: l.commuters, named: [...l.named] }); });
   return out;
 }
 
@@ -597,7 +622,7 @@ export function rowsAnswer(from: MarketEnd, to: MarketEnd, day: number): (Market
     const n = trips * longerShare(day, q);
     return {
       round: 0, trips: n, rail: 0, air: n * c.air, car: n * c.carShare,
-      railPerceived: NaN, otherPerceived: NaN, carPerceived: car ? car.total : NaN, refPerceived: c.refMin,
+      railPerceived: NaN, otherPerceived: NaN, carPerceived: car ? car.total : NaN, refPerceived: c.refMin, driveMin: car ? car.driveMin : NaN, roadKm: car ? car.roadKm : NaN,
       km: c.km, zonePairs: 0, served: 0, baseFarePerceived: 0, minPerUsd: curveWeight(), why: "noRail", pairs: [], routes: [], cut: 0, everyday: { legs: 0, rail: 0, walk: 0 }, commute: { legs: 0, rail: 0 },
     };
   });

@@ -85,7 +85,7 @@
   "achievements.nameLine": "Lini tersibuk",
   "achievements.nameLong": "Jalan terpanjang",
   "achievements.nameMoney": "Kereta uang",
-  "achievements.nameNation": "{cc, select, JP {Japan Railways} GB {British Rail} DE {Bundesbahn} IT {Ferrovie} other {Kereta Api {country}}}",
+  "achievements.nameNation": "{cc, select, JP {Japan Railways} US {Amtrak} ES {Renfe} IT {Trenitalia} DE {Deutsche Bahn} KR {Korail} TW {Taiwan Railways} CN {China Railway} ID {Kereta Api Indonesia} MX {Ferrocarriles Mexicanos} BR {Rede Ferroviária Federal} AU {Australian National} TR {Turkish State Railways} GB {British Rail} other {Kereta Api {country}}}",
   "achievements.nameOrient": "Orient Express",
   "achievements.namePearls": "Untaian mutiara",
   "achievements.nameSiberian": "Trans-Siberia",

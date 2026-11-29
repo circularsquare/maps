@@ -46,9 +46,10 @@ const close = (x, y, tol, what) => assert(Math.abs(x - y) <= tol * Math.max(1, M
 const sum = (xs) => xs.reduce((s, v) => s + v, 0);
 
 const strip = (p) => { const v = JSON.parse(p.pack); for (const k of Object.keys(v)) if (k.startsWith('everyday_') && !k.startsWith('everyday_kept')) v[k] = []; return { id: p.id, pack: JSON.stringify(v) }; };
-// the control has no pairs: the made-up case writes none into the pack, the real one has them removed
-const plain = real ? marketPacks(ids).map(strip) : marketPacks(ids);
-const pairs = real ? marketPacks(ids) : marketPacks(ids).map((p) => (p.id === homeId ? { id: p.id, pack: JSON.stringify(withPairs()) } : p));
+// the control has no pairs: the packs carry their own everyday pairs now, so both ends have them removed; the made-up case
+// then writes its pairs into the home pack, the real one keeps the packs' own
+const plain = marketPacks(ids).map(strip);
+const pairs = real ? marketPacks(ids) : plain.map((p) => (p.id === homeId ? { id: p.id, pack: JSON.stringify(withPairs()) } : p));
 const kc = await worker(plain), kp = await worker(pairs);
 const [control, res] = [await solve(kc, 1), await solve(kp, 1)];
 assert.equal(res.length, 5);

@@ -75,7 +75,7 @@ import { tracing } from "../game/freezeTrace";
 import { demandNote, startDemandTrace } from "./demandTrace";
 import { addressLimited, deviceGB, heapStep, memBudget, mobileDevice, phoneLoad, smallDevice } from "./deviceMemory";
 import { liveBytes, outsideWasmBytes } from "./liveMemory";
-import { isMemoryFailure } from "../game/loadText";
+import { isMemoryFailure, refusedWhy } from "../game/loadText";
 import { makeFrame } from "../game/frame";
 import { noteEditSolve } from "../game/editLeft";
 import { AWAY_MAX_WAIT_MS, AWAY_PAST_BUDGET, AWAY_SMALL_BUDGET, awayIn, watchPlayer } from "../game/playerAway";
@@ -90,7 +90,7 @@ import { citiesReached, footprintOf, loadFootprints, REACH_M, zonesNearStations,
 import { nearbyZones, zoneAt, zonesLoadForView } from "../game/zones";
 import { packToLngLat } from "../game/coords";
 import { addOpened } from "../game/openedZones";
-import { memoryNeed } from "../game/memoryCheck";
+import { memoryNeed, memoryRefusal } from "../game/memoryCheck";
 import { LOD_COARSE, LOD_FINE, VIEW_SETTLE_MS } from "./demandLod";
 import { DEBUG_LOD, DemandLod } from "./demandLodState";
 import { world } from "../game/world";
@@ -1047,6 +1047,9 @@ class DemandClient {
       if (a?.svc !== svc || this.failed) return;
       const reached = this.reachedSet(svc);
       if (!reached?.size) return;
+      // T-4744: the start menu judged the zones the stations are in; these are the zones the workers will hold
+      const refused = memoryRefusal([...reached]);
+      if (refused) return this.fail(refusedWhy(refused.text));
       if (this.levels.lod === "auto" && !this.levels.lodZones) this.levels.initFine([...this.withoutBroken(new Set(reached))]);
       // T-3373: a big save's pool is cut before its packs open, by their estimate
       const need = memoryNeed([...reached]);

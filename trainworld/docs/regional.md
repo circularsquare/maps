@@ -52,8 +52,12 @@ Generate **total** all-mode trips, then let the player's network earn rail's sha
   a selection's away) stay the rule's. The table is a sandbox's border multipliers (T-4617, game/borderMults.ts):
   the player's long-trip factor v for a pair over the pair's own s (the share of its long trips with no border that
   the rule keeps, both ways, weighed by trips, as if open on a closed pair) is the first ratio, 10^6 for v = 1 (no
-  border at all), and the same held at 1 / today's commute factor the second. A change composes every part again,
-  so every network's trips are calculated again, as after a fare change; one during that starts them again at once.
+  border at all), and the same held at 1 / today's commute factor the second. A hand-listed pair of packs across the
+  border (`pipeline/border_pairs.json`, registry `market.national.named`, T-4683: the Jerusalem halves, made at 0.2
+  against Israel-Palestine's 0.01) has its commutes and outings held at 1 over its own factor instead, so no border
+  takes them 5x, not 100x; the table carries those factors as a third part of the pair's entry. A change composes
+  every part again, so every network's trips are calculated again, as after a fare change; one during that starts them
+  again at once.
 - **The long-trip pull** (T-3240, `pipeline/market_pull.json`, `"on": true` from the 2026-11-12 world
   rebuild, which rebuilt every pack's market file with it, so packs, rows and registry rule never mix
   with and without it): a destination place's
@@ -98,8 +102,10 @@ Generate **total** all-mode trips, then let the player's network earn rail's sha
 - **Pairs**: places whose centres are under **250 km** apart pair 6 km zone to 6 km zone at their
   own distance; farther places pair at the distance between the places' centres, so their 6 km
   pairs add up to the places' trips exactly, each end's share by its zones' departures over the
-  normalisers and its attraction (T-377). Opposite totals are averaged;
-  pairs under 0.01 trips a day each way are pruned. Distances are great circles [T-128]. Local
+  normalisers and its attraction (T-377). Opposite totals are averaged.
+  Pairs under 0.01 trips a day each way are never solved (no rail) and are left out of near places'
+  totals; far places' trips keep them, and so does the trip explorer, which adds a zone's such pairs
+  with a far place as one lump priced centre to centre [T-4720]. Distances are great circles [T-128]. Local
   outings taper over 40-80 km, so the two layers meet without a gap or double count.
 - **Market rows**: each place's row (`app/src/game/market-rows.json` by zone id, T-776: its zones' sums, centre, country, income,
   landmass, parking, its airports' drive times and direct flights, and its trips with every place
@@ -225,10 +231,11 @@ air by hours on the train: notes/T-712.md.
   so zones at a lake's end drive round less and zones across its widest part more; the corridor
   split keeps the centres'. Within one place, beyond 1,500 km, across the Channel or the Tsugaru
   Strait, or with no table, the rule. A car takes a *ferry* only where OSM maps a car ferry
-  (`route=ferry` with `motor_vehicle` or `motorcar` yes): 90 minutes (check-in, the wait for a
+  (`route=ferry` with `motor_vehicle`, `motorcar` or `vehicle` yes): 90 minutes (check-in, the wait for a
   sailing, loading and unloading) plus the crossing at 30 km/h, and a fare of $80 plus 50 cents a
   km per car, shared by the two, so a ferry is clearly worse than a bridge (the path uses it where
-  that costs less than going around). Where the car is carried over water by the market's own
+  that costs less than going around; a gap of up to 24 km is swum at 6 km/h, which beats a ferry under
+  about 21 km, and the Kii Channel's and Ise Bay's ferries lose to the road round them). Where the car is carried over water by the market's own
   crossings (T-712, `crossing_cost`) it pays the crossing's fare per car (shared by the two) and its
   minutes beyond the straight drive: the Channel, $150 and 60 minutes, between a place in Great
   Britain (the UK less Northern Ireland, which is on Ireland's landmass, T-2423) and one elsewhere;

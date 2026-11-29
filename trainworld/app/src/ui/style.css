@@ -1892,6 +1892,8 @@ html.no-blueprints .stn-label.plan { display: none; }
 .alert-body .detail { margin-top: 2px; color: var(--muted); }
 .btn.icon.mini { width: 20px; min-width: 20px; height: 20px; border: 0; background: transparent; }
 .btn.icon.mini svg { width: 12px; height: 12px; }
+/* T-4726: a right-to-left name (Arabic, Hebrew) is its own bidi run, so the time and icons beside it keep their place */
+.stop-name, .stop-name .name { unicode-bidi: plaintext; }
 .stop-name { cursor: pointer; }
 .stop-name:hover { text-decoration: underline; }
 .blueprint-corners { margin-top: 8px; }
@@ -2036,16 +2038,26 @@ html.no-blueprints .stn-label.plan { display: none; }
   #tool-notes { width: auto; max-width: none; }
   .help-panel { left: 0; width: 100%; max-height: calc(100% - 48px); border-left: 0; border-right: 0; }
   .help-q { min-height: calc(32px / var(--ui, 1)); }
-  /* T-1259, T-1852, T-1885: under the tab row the tab area takes the dock's whole height, the inspector
-     always beside it (40% and 60% until the divider is dragged); a tab wider than its share scrolls */
-  #dock { display: grid; grid-template-columns: minmax(0, var(--pane-w, 40%)) 0 minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); }
-  #dock > .tabs { grid-column: 1 / -1; }
-  .pane { height: auto; max-height: none; min-height: 0; padding: 10px 10px 12px; overflow-x: auto; }
-  .pane-resize { width: 13px; height: auto; margin: 0 -6px; cursor: col-resize; touch-action: none; }
-  #inspector { min-width: 0; padding: 10px 8px 16px; border-top: 0; border-left: 1px solid var(--rule); }
-  #inspector table.sched th:not(:first-child), #inspector table.sched td:not(:first-child) { padding-left: 4px; }
-  #dock .pane { container: pane / inline-size; }
-  #dock .blueprint-construct { white-space: normal; height: auto; min-height: 28px; }
+}
+
+/* T-1259, T-1852, T-1885: under the tab row the tab area takes the dock's whole height, the inspector
+   always beside it (40% and 60% until the divider is dragged); a tab wider than its share scrolls.
+   A phone has it always; T-4712: Settings' "Show left panels side by side" gives it to a wide screen (50%) */
+#dock.dock-cols { display: grid; grid-template-columns: minmax(0, var(--pane-w, 50%)) 0 minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+#dock.dock-cols > .tabs { grid-column: 1 / -1; }
+#dock.dock-cols > :is(.pane, .pane-resize, #inspector) { grid-row: -2; }
+#dock.dock-cols > .pane { grid-column: 1; }
+#dock.dock-cols > .pane-resize { grid-column: 2; }
+#dock.dock-cols > #inspector { grid-column: 3; }
+#dock.dock-cols .pane { height: auto; max-height: none; min-height: 0; padding: 10px 10px 12px; overflow-x: auto; container: pane / inline-size; }
+#dock.dock-cols .pane-resize { width: 13px; height: auto; margin: 0 -6px; cursor: col-resize; touch-action: none; }
+#dock.dock-cols #inspector { min-width: 0; padding: 10px 8px 16px; border-top: 0; border-left: 1px solid var(--rule); }
+#dock.dock-cols #inspector table.sched th:not(:first-child), #dock.dock-cols #inspector table.sched td:not(:first-child) { padding-left: 4px; }
+#dock.dock-cols .blueprint-construct { white-space: normal; height: auto; min-height: 28px; }
+#dock.dock-cols { --dock-w: clamp(540px, 40vw, 720px); }
+/* the phone's strip above the tabs is a grid row of its own */
+@media (max-width: 600px) and (min-height: 560px) {
+  #dock.dock-cols { --pane-w: 40%; grid-template-rows: auto auto minmax(0, 1fr); }
 }
 
 /* T-1259: the tab area beside the inspector on a phone: the tools by their icons (names in the

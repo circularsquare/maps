@@ -85,7 +85,7 @@
   "achievements.nameLine": "가장 붐비는 노선",
   "achievements.nameLong": "가장 긴 길",
   "achievements.nameMoney": "돈 버는 열차",
-  "achievements.nameNation": "{cc, select, JP {일본 철도} GB {영국 철도} DE {독일 연방철도} IT {이탈리아 철도} other {{country} 철도}}",
+  "achievements.nameNation": "{cc, select, JP {일본 철도} US {Amtrak} ES {Renfe} IT {Trenitalia} DE {Deutsche Bahn} KR {코레일} TW {Taiwan Railways} CN {China Railway} ID {Kereta Api Indonesia} MX {Ferrocarriles Mexicanos} BR {Rede Ferroviária Federal} AU {Australian National} TR {Turkish State Railways} GB {영국 철도} other {{country} 철도}}",
   "achievements.nameOrient": "오리엔트 특급",
   "achievements.namePearls": "진주 목걸이",
   "achievements.nameSiberian": "시베리아 횡단",

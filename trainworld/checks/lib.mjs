@@ -270,18 +270,26 @@ const LINES = {
   bos: [[-71.0552, 42.3523], [-71.0752, 42.3474], [-71.1001, 42.3480], [-71.1210, 42.3510]],
   phl: [[-75.1817, 39.9557], [-75.1636, 39.9526], [-75.1530, 39.9510], [-75.1340, 39.9690]],
 };
-/** a network of Boston's and Philadelphia's test lines (`ids`), each 4 stations, 3 minutes a hop, `tph` trains an hour, in New York's frame */
-export function network(ids, tph = { bos: [12, 10, 6], phl: [12, 10, 6] }) {
+// a period's row of a line's three (high, medium, low): sim params.rs PERIOD_ROW, game/periods.ts ROWS_OF[3]
+const PERIOD_ROW = [0, 0, 0, 1, 2], NP = PERIOD_ROW.length;
+/** a line's run times (`hops`, seconds, one per hop) and trains an hour (`rows`: high, medium, low) as the demand
+ * worker takes them, per period (game/periods.ts TIMES_PER_STOP a stop, a value a period) */
+export function lineService(hops, rows) {
+  const m = hops.length + 1, times = new Array(2 * NP * m).fill(0);
+  for (let q = 0; q < NP; q++) for (let k = 0; k < m - 1; k++) { times[q * m + k] = hops[k]; times[(NP + q) * m + k + 1] = hops[m - 2 - k]; }
+  return { times, tph: PERIOD_ROW.map((r) => rows[r]) };
+}
+/** a network of Boston's and Philadelphia's test lines (`ids`, of `lines`), each 4 stations, 3 minutes a hop, `tph` trains an hour (high, medium, low), in New York's frame */
+export function network(ids, tph = { bos: [12, 10, 6], phl: [12, 10, 6] }, lines = LINES) {
   const stXY = [], lineN = [], stops = [], times = [], tphs = [], cars = [], hopKm = [];
   for (const id of ids) {
-    const s0 = stXY.length / 2, pts = LINES[id].map(xyOf), m = pts.length;
+    const s0 = stXY.length / 2, pts = lines[id].map(xyOf), m = pts.length;
     for (const p of pts) stXY.push(...p);
     lineN.push(m);
     for (let k = 0; k < m; k++) stops.push(s0 + k);
-    const t = new Array(6 * m).fill(0);
-    for (let lev = 0; lev < 3; lev++) for (let k = 0; k < m - 1; k++) { t[lev * m + k] = 180; t[(3 + lev) * m + k + 1] = 180; }
-    times.push(...t);
-    tphs.push(...tph[id]);
+    const s = lineService(new Array(m - 1).fill(180), tph[id]);
+    times.push(...s.times);
+    tphs.push(...s.tph);
     cars.push(6);
     const km = pts.slice(1).map((p, k) => Math.hypot(p[0] - pts[k][0], p[1] - pts[k][1]) / 1000);
     hopKm.push(...km, 0, ...km.slice().reverse(), 0);

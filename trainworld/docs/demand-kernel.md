@@ -270,6 +270,10 @@ levels:
    read out (boardings, alightings, transfers, purposes, a stop's riders, the trip explorer's stops) is split
    back over the real stops, by each stop's catchment (the population and jobs of the cells nearest it, at
    least a quarter of the run's mean), and the loads inside a run move with the split boardings and alightings.
+   A change between two stations (`Fold::out_pairs`: the transfer bubbles, platform crowds and complex
+   transfers) is read out where the two runs come nearest, as the walk was measured: a change between two lines
+   of one group at the stops they share, by the stops' catchment; a walk from a group at its stop nearest the
+   other station (T-4718).
    **Station complexes are transfer points** (T-161):
    the clock worker sends each constructed station's complex with the snapshot (the track model's rule,
    `Network::complexes`, over constructed stations only, with the player's links, T-197, the pairs the player separated, T-4048, and station buildings;

@@ -85,7 +85,7 @@
   "achievements.nameLine": "にぎわう路線",
   "achievements.nameLong": "長い道のり",
   "achievements.nameMoney": "金のなる列車",
-  "achievements.nameNation": "{cc, select, JP {日本の鉄道} GB {英国国鉄} DE {ドイツ連邦鉄道} IT {イタリアの鉄道} other {{country}の鉄道}}",
+  "achievements.nameNation": "{cc, select, JP {日本の鉄道} US {Amtrak} ES {Renfe} IT {Trenitalia} DE {Deutsche Bahn} KR {Korail} TW {Taiwan Railways} CN {China Railway} ID {Kereta Api Indonesia} MX {Ferrocarriles Mexicanos} BR {Rede Ferroviária Federal} AU {Australian National} TR {Turkish State Railways} GB {英国国鉄} other {{country}の鉄道}}",
   "achievements.nameOrient": "オリエント急行",
   "achievements.namePearls": "真珠の首飾り",
   "achievements.nameSiberian": "シベリア鉄道",

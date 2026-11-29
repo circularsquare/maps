@@ -1,0 +1,87 @@
+diff --git a/trainworld/docs/track-and-service.md b/trainworld/docs/track-and-service.md
+index 0e1b8236b..56de12dae 100644
+--- a/trainworld/docs/track-and-service.md
++++ b/trainworld/docs/track-and-service.md
+@@ -1244,8 +1244,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
+   gives a line's return-run stations where they differ (`backStops`, `TrackApi::line_back_stops`), demand's
+   return-run route node stands at that station (`demand::Network::back_stops`, `set_back_stops`), so its riders
+   board and alight there and it counts as the line's station for access; the figures credit each run's riders
+-  to its own station. The map draws the return run's station as a stop of the line, and a station a run stops
+-  at this way can be taken out only with the line's stop (`StationInUse`, as a listed stop).
++  to its own station. The map draws the return run's station as a stop of the line. A station a run stops at this way is removed like
++  any other (T-4714): that run then stops at the next such station or passes its stop. The removal is never refused,
++  so an undo or a trial's rollback of a station placed beside a line's one-way stop always takes it away.
+ - **One-way stations** (T-3565, notes/T-3565.md; `track/perdir.rs` `leg_stop`, `track/wasm/legs.rs`): a station on
+   one-way single track (both its pieces single and one way; a one-track station on double track is none) is a
+   one-way station. A line stopping at one is served there once a round trip, by the run whose track passes it, where
+diff --git a/trainworld/sim/src/track/net/stations.rs b/trainworld/sim/src/track/net/stations.rs
+index c94983242..18b171f5f 100644
+--- a/trainworld/sim/src/track/net/stations.rs
++++ b/trainworld/sim/src/track/net/stations.rs
+@@ -83,15 +83,9 @@ impl Network {
+                         return Err(Issue::StationInUse { node, line: l });
+                     }
+                 }
+-                // T-3348: nor where a run stops in place of a stop of its line (the platform on its own
+-                // track beside it): without it the line has no way back
+-                if self.way_limited(node) {
+-                    for l in 0..self.line_count() as u32 {
+-                        if self.line_ok(l) && self.way_stops(self.line_stops(l), self.line_path(l), self.line_ones(l)).is_some_and(|(f, b)| f.contains(&node) || b.contains(&node)) {
+-                            return Err(Issue::StationInUse { node, line: l });
+-                        }
+-                    }
+-                }
++                // T-4714: a station a run stops at in place of a stop of its line (`way_stops`, T-3348) goes:
++                // that run then stops at the next one beside it or passes the stop. Refused here, it also refused
++                // the inverse an undo or a trial's rollback applies, leaving stations nobody placed.
+                 self.node_platform[i] = 0;
+                 self.node_day[i] = 0;
+                 self.node_name[i].clear();
+diff --git a/trainworld/sim/src/track/wasm/perdir_tests.rs b/trainworld/sim/src/track/wasm/perdir_tests.rs
+index 542bb3478..7d6e2b252 100644
+--- a/trainworld/sim/src/track/wasm/perdir_tests.rs
++++ b/trainworld/sim/src/track/wasm/perdir_tests.rs
+@@ -131,3 +131,43 @@ fn t3348_one_track_pair_on_double_stops_both_ways() {
+         assert!(a.line_stop_ways(l).is_empty(), "served both ways");
+     }
+ }
++
++/// T-4714: a one-track station tried beside a line's one-track stop (the station tool's ghost, `preview_station`)
++/// is taken back whole, and one placed there goes with an undo or a removal, though the line's other run stops at
++/// it: a rollback that left it (`StationInUse` refusing the inverse) put blueprint stations wherever the
++/// pointer had been, outside the undo history.
++#[test]
++fn t4714_way_back_station_rolls_back_and_removes() {
++    for right_hand in [true, false] {
++        let mut a = api(right_hand);
++        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
++        let (p, q) = (end_station(&mut a, 0.0, 0.0), end_station(&mut a, 4000.0, 0.0));
++        a.set_station_one(&[1500.0, -5.0]);
++        let e = station_near(&mut a, 1500.0, 0.0);
++        let l = a.new_line_id();
++        assert_eq!(a.set_line_with_trains(l, &[p, e, q], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
++        let stations = |a: &TrackApi| (0..a.w.net.node_count() as u32).filter(|&n| a.w.net.is_station(n)).count();
++        let live = |a: &TrackApi| ((0..a.w.net.node_count() as u32).filter(|&n| a.w.net.node_ok(n)).count(), (0..a.w.net.edge_count() as u32).filter(|&k| a.w.net.edge_ok(k)).count());
++        let (count, nodes) = (stations(&a), live(&a));
++        // the ghost on the other track 150 m on: tried, then nothing left
++        a.set_station_one(&[1650.0, 5.0]);
++        let edge = (0..a.w.net.edge_count() as u32).filter(|&k| a.w.net.edge_ok(k)).min_by(|&m, &k| a.w.net.project(m, 1650.0, 0.0).1.total_cmp(&a.w.net.project(k, 1650.0, 0.0).1)).unwrap();
++        assert_eq!(a.preview_station(2, edge, 1650.0, 0.0, 120), 0, "right hand {right_hand}: {}", a.issues());
++        assert_eq!((stations(&a), live(&a)), (count, nodes), "right hand {right_hand}: the ghost's try left a station");
++        // placed, its undo takes it away
++        let w = station_near(&mut a, 1650.0, 0.0);
++        assert!(stations(&a) == count + 1 && (0..2).any(|r| svc_stop(&a, l, r, 1) == w), "right hand {right_hand}: the other run stops at it");
++        assert_eq!(a.undo(), 0, "{}", a.issues());
++        a.settle_owed();
++        assert_eq!(stations(&a), count, "right hand {right_hand}: undo left it");
++        // placed again, removing it is allowed, and the line runs on, passing its stop one way
++        let w = station_near(&mut a, 1650.0, 0.0);
++        a.set_station_one(&[]);
++        assert_eq!(a.remove_station(w), 0, "right hand {right_hand}: {}", a.issues());
++        a.settle_owed();
++        assert_eq!(stations(&a), count);
++        let ls = &a.w.svc.lines[l as usize];
++        assert!(ls.ok && !a.w.net.line_broken[l as usize]);
++        assert_eq!(ls.runs.iter().filter(|r| r.passes(1)).count(), 1, "right hand {right_hand}: passed one way again");
++    }
++}

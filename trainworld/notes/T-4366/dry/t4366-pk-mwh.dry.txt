@@ -1,0 +1,6 @@
+mwh MIRWAH: people 977,216 -> 977,216; units 3 -> 3; pieces 1 -> 1; hull 0.80 -> 0.80
+
+checks (T-4364 dry.py):
+mwh MIRWAH: plan people 977,216, game about 860,948, 12,863 km2, hull 0.80 (before 0.80, main piece 0.80) pass; floor 500,000 pass; cap 1,500,000 within; ring none
+waves: mwh
+build: 1 rows, recorded steps 1 core-min (mwh 1.0); retired none; then the PAK join (see notes/T-4364/joins.txt)

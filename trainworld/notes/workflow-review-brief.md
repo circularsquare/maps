@@ -1,0 +1,12 @@
+Review of trainworld's worktree and merging workflow (Anita asks: "are there any things we could improve about how we handle this?"). Read-only; propose improvements, ranked by how much time or rework each saves. No edits.
+
+Read: trainworld/docs/orchestrator.md ("Landing, commits, 8800", "Running agents", "Traps"), trainworld/CLAUDE.md ("Git worktrees", "Shared files"), trainworld/checks/agent-tree.mjs (new, finish, land, sync-track, --into tw/track), trainworld/notes/T-3444-design/10-build-plan.md ("Gates"), trainworld/notes/T-4521.md.
+
+What happened today (2026-11-29), as data:
+- The track rework branch tw/track (started 11-21, ~85 commits, 350+ files) was held from master behind self-set gates (crash round, no number >10% worse, Asia edit bench, reference saves, her play). Master kept moving (~45 landings a day), so tw/track was re-merged with master three times today, each with conflicts (9, then 1), and master moved again during each merge. Anita: "delaying it causes extra inefficiencies with like having to redo stuff". She asked to merge now; features go in after.
+- Bug fixes for the rework were made in trees branched from tw/track and land with --into tw/track; one master fix (T-4714) was dropped because tw/track had its own; a master fix (T-4701) had to be copied into tw/track by the next re-merge; T-4713 was held for the merge.
+- Agents' git commit is sometimes refused by the permission classifier, so the orchestrator commits merges by hand.
+- Every tree copies the main tree's uncommitted game json (a country run's outputs), and finish has to restore them; a landing failed on a notes add/add conflict when the orchestrator had committed the same notes file first; a landing failed "nothing to land"; after a rebase a tree's typecheck fails on a stale WASM until agent_cargo.py wasm runs; landings serialize on WASM rebuilds of 5-15 min when cores are full.
+- 8800 (her play build) went 40+ commits behind master while a 4-hour country run held the packs.
+
+Answer: what would you change (process, branch strategy such as feature flags instead of a long-lived branch, tooling in agent-tree.mjs, commit rules), with the cost of each change. At most 20 lines, most valuable first.

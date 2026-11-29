@@ -69,6 +69,7 @@ artifacts/trainworld/T-4120/.
 - 2026-11-21 (Anita, T-3999): A train or tram station can go on open ground again (reversing T-1820, at players' asking): first click one platform end, second its direction. The Station tool picks its kind, so open ground by a road never places BRT. notes/T-3999.md
 - 2026-11-19 (Anita, T-3814): Each station is bound to its complex's name or keeps its own; renaming a bound one renames the complex, reversing T-3288's rename of that station alone. New players default to independent naming. notes/T-3759.md
 - 2026-11-18 (Anita, T-3711): A one-way track's station is a one-way stop served once a round trip, placed in the stop list by the track; shift-clicked ones take the way with fewer turn-backs. Pairing two as one stop is not ruled out, just not a priority (11-27, PR 41 held). notes/T-3565.md
+- 2026-11-29 (Anita, T-4748): A line's end at a one-way station is served once, by the train arriving, which carries on to turn back further on; the leaving run passes it, so riders there only disembark (last stop) or only board (first). Revisit if players want to ride on around the turn. notes/T-4748.md
 - 2026-11-17 (Anita, T-3540, T-3332): A station with a platform on one track pays 0.6x station upkeep ("60% of a double platform station"): one-way stations and single-track stops without a passing loop. One track to both pays the difference; both to one is free.
 - 2026-11-10 (Anita, T-3107): Dead ends and through stations turn alike ("terminal = 30tph"): a turn holds one platform for max(turnaround + 60 s, 200 s), pooled over platforms with a terminal, one per pair without. Replaces the dead-end advantage and reversal limiter.
 - 2026-11-04 (Anita, T-2276): A change inside a station building discounts only its fixed change minutes, not its walk: discounting the walk too put the S shuttle up 83% via Times Sq (Anita: "yes only change minutes counting less sounds fine").
@@ -112,6 +113,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-12 (Anita, T-206): A schedule edit takes effect at the game time it is made; trains are added or removed only at line ends (Anita), running trains finishing the old pattern, which is never saved. Chosen over per-train state stepped by the clock. notes/T-206.md
 
 ## Demand
+- 2026-11-29 (Anita, T-4718): riders skipping an infrequent direct line (every 30+ min) for a frequent line with a change is working as ridden (T-4041's first-train rule: riders turn up at random times); kept. Future "roundabout routes" reports: check this first (Tokyo save, Haneda's direct line 41% against the Airport Line). notes/T-4718.md
 
 - 2026-11-28 (Anita, T-4658): A visitor's airport trip shows the terminal under Homes and the hotel or job cell under Destinations ("lets flip it"); trips don't move. Lie: legs crossing a zone line split a flat half each way. notes/T-4658.md
 - 2026-11-28 (T-4657): Tier 0 airport staff are a published count, else 800 jobs per million passengers (published 500-1,300), put within 3 km of the airport and taken from the rest of the pack; real job counts are left alone. Lie: jobs land on the airfield too. notes/T-4657.md
@@ -308,6 +310,9 @@ artifacts/trainworld/T-4120/.
 - 2026-10-10 (Anita, T-087): A train's fill is a gauge: half full when seats are taken, full at crush, red rim over, showing the busiest hour by default. Fill in proportion to crush and colouring trains by load were rejected.
 
 ## Saves and performance
+- 2026-11-29 (T-3160): the build writes non-ASCII as escapes so V8 holds script source at one byte a character (page source 15.5 -> 8.3 MB, all scripts 44 -> 26 MB); costs about 3% more gzip, a little more for Russian and Japanese text. notes/T-3160.md
+- 2026-11-29 (T-3493): demand workers send bubble sums only for zones on screen (all-China page buffers peak 871 -> 657 MB); the lie: a zone never shown since the last final, flown to during an edit's calculation, has no bubbles until its own final. notes/T-3493.md
+- 2026-11-29 (T-3642): A shared copy keeps each region's money days for its last 120 days only (the network's history stays whole): region ledgers were most of a long game's share. Rounding the figures was ruled out (6% smaller). notes/T-3642.md
 - 2026-11-28 (Anita, T-2757): After a worker memory restart, questions wait for the re-solve; the restart is postponed until the player is away (tab hidden or idle), not run beside the old worker, to keep memory under budget ("lets do C").
 - 2026-11-28 (T-4614): During an edit's whole solve, a zone no shown solve covers takes the zone in view's cluster's free-flow preview, then each period as solved; a line shown with an estimate takes the preview's. Lie: uncrowded figures meanwhile (Yichang 4,302 against 4,038); never final, so stars wait. notes/T-4614.md
 - 2026-11-28 (T-4501): A zone in view or beside it that a station reaches before a solve covering it shows takes its bubbles from a bare copy again. Lie: until that solve lands, no rail, and trips with other places as last answered (none if never). notes/T-4501.md
@@ -360,7 +365,7 @@ artifacts/trainworld/T-4120/.
 - 2026-11-16 (Anita, T-3373): Memory comes before CPU speed, above all on phones (Anita); coarser data is allowed "if we can quantify the accuracy los and it's small", each lie logged with its size. No more worker-count tuning, which only moves cost to loads. notes/T-3373.md
 - 2026-11-16 (, T-2496): The corridor table reaches the page with 16-bit plane and car shares (156 to 94 MB); solving workers keep trips as f32 (94 to 34 MB). Lie: on New York's first line, world plane trips off 0.9 of 13.8 million. notes/T-2496.md
 - 2026-11-15 (Anita): Saves and Community uploads use bundled pako gzip with a full round-trip check before use, since Safari 16's native compression could silently write truncated saves; already-truncated files are not silently salvaged. notes/jordan-save-investigation-2026-11-15.md
-- 2026-11-10 (, T-3072, T-1197): A save is refused before loading when a solving worker would need over 3.5 GB (a browser worker fails past 4), with no override; the device-memory check only warns with Load anyway, since browsers report 8 GB laptops as 4.
+- 2026-11-10 (, T-3072, T-1197, T-4744): A save is refused when a solving worker would need over 3.5 GB, judged before loading on its stations' zones and again on the zones reached once its network is in (a browser worker fails past 4), with no override; the device-memory check only warns with Load anyway, since browsers report 8 GB laptops as 4.
 - 2026-11-24 (Anita, T-4199): No bit-exact rule for speedups. Say whenever figures change at all; aim to keep most lines' riders within 1% of before; no hard limit. Replaces 2026-11-09's bit-exact rule (T-2878, T-2652).
 - 2026-11-27 (Anita, T-4395, T-2560): A loaded game holds its clock until the zone in view's final, not round 0 (reaffirmed 11-27: round 0 had lines up to 68% off on NYC). A reload of its own cached result drops the card once loaded. notes/T-4395.md
 - 2026-11-03 (Anita, T-1222, T-1206): Every zone not looked at in a while solves coarsely, sparing the last two builds' zones (Anita; was a 10-minute window). Coarse must not bias ridership (Anita): a cell takes up to 8 samples, as 4 leaned metro rail +0.5%. notes/T-1206.md
@@ -427,6 +432,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-09 (Anita, T-044, T-013): Blocks are spread over their polygon by land area on 50 m pixels, replacing all at the centroid (202k New York cells, recompute 12% slower). Grain matters most in centres; adaptive cells only if performance needs it (Anita). notes/archive/t0001-0499/T-013.md
 
 ## Tooling and process
+- 2026-11-29 (Anita, T-4760): no long-lived branches: new behaviour lands on master switched off, and a model or save-format rework lands in slices that keep master working (Fable's review); tw/track retires after its merge; crash rounds, Asia edit bench and reference saves are publish checks, not merge gates. research/workflow-review-gemini-2026-11-29.md
 
 - 2026-11-28 (T-4655): The rebuild queue starts only its top ready job, with that job's cores free plus 4 more by day (2 at night; Anita: rebuilds may run slowly by day). A running job is never stopped. notes/T-4655.md
 - 2026-11-28 (Anita): Review findings are fixed when found; the old rule parked all but save, crash and money ones until release, meant to spare fixes later work would undo, but "to keep it simple we can just do them when we find them". docs/orchestrator.md

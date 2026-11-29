@@ -85,7 +85,7 @@
   "achievements.nameLine": "最繁忙路線",
   "achievements.nameLong": "漫漫長路",
   "achievements.nameMoney": "印鈔列車",
-  "achievements.nameNation": "{cc, select, JP {日本鐵道} GB {英國鐵路} DE {德國聯邦鐵路} IT {義大利鐵路} other {{country}鐵路}}",
+  "achievements.nameNation": "{cc, select, JP {日本鐵道} US {Amtrak} ES {Renfe} IT {Trenitalia} DE {Deutsche Bahn} KR {Korail} TW {臺灣鐵路} CN {中國鐵路} ID {Kereta Api Indonesia} MX {Ferrocarriles Mexicanos} BR {Rede Ferroviária Federal} AU {Australian National} TR {Turkish State Railways} GB {英國鐵路} other {{country}鐵路}}",
   "achievements.nameOrient": "東方快車",
   "achievements.namePearls": "一串珍珠",
   "achievements.nameSiberian": "西伯利亞大鐵路",

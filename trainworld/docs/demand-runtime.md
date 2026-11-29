@@ -241,9 +241,10 @@ commuters by mode right after a round is published, when every worker is already
 the next round and cannot answer a question about the round before from its live state. So each
 worker sends its subzone sums for a round (`sub_sums`, per city) unasked, from the moment all its
 periods had that round and ahead of its last result for it; the client adds them up when the
-round is published. Before a solve's last round only the zones on screen's go (`view`; T-2596: all 82
-of a big save's took each worker about 4 s a round), at the last round every zone's, so a zone panned
-into view mid-solve gets its bubbles a round later (`?perfOff=allSums`: every zone each round). They
+round is published. Only the zones on screen's go (`view`; T-2596: all 82 of a big save's took each worker
+about 4 s a round; T-3493: every zone's at the last round was 1.3 GB of the page's 2 GB of buffers in 10 minutes on all-China). The
+others' are kept in the worker (`keepSums` `quiet`) for a question: the page asks for a zone's when it is first shown and keeps the answer
+(`cellModes`), so a zone first shown mid-solve has no bubbles until its final. They
 are the day shown's (`sub_sums_day`, the average day by default, T-1904, notes/T-1904.md), and for the
 zone in view and the nearby zones (`view`, sent by the page whenever they or the day shown change)
 the weekday's too. The page keeps each zone's sums of the final it shows until a newer final of

@@ -75,6 +75,44 @@ fn out_and_back() {
     assert!((pairs.chunks(3).map(|t| t[2]).sum::<f32>() - 3.0).abs() < 1e-5, "{pairs:?}");
 }
 
+/// T-4718: a change is read out where the two runs come nearest: between two lines on the same stops (one group
+/// each) at a stop they share, never from one end of the group to the other; between a group and a stop past it at
+/// the group's stop nearest that one. Totals kept.
+#[test]
+fn changes_at_the_nearest_stops() {
+    // lines 0 and 1 both along stops 0..5, 200 m apart; line 2 from stop 5 on east to stops 6, 7
+    let xy: Vec<f32> = (0..8).flat_map(|i| [i as f32 * 200.0, 0.0]).collect();
+    let stops: Vec<u32> = (0..6).chain(0..6).chain([5, 6, 7]).collect();
+    let off = vec![0u32, 6, 12, 15];
+    let times = vec![60f32; TIMES_PER_STOP * stops.len()];
+    let n = xy.len() / 2;
+    let map: Vec<u32> = (0..n as u32).collect();
+    let (px, py): (Vec<f32>, Vec<f32>) = (xy.iter().step_by(2).copied().collect(), xy.iter().skip(1).step_by(2).copied().collect());
+    // stops 5..7 are line 2's own (a crossing place does not fold), so only lines 0 and 1 merge
+    let place_ok: Vec<bool> = (0..n).map(|p| p < 5).collect();
+    let mut l = layout(&Real { st_xy: &xy, off: &off, stops: &stops, times: &times, st_map: &map, px: &px, py: &py, place_ok: &place_ok }, 300.0);
+    let f = l.fold.as_mut().expect("merged");
+    f.weigh(&[0.0, 200.0], &[10.0, 10.0], &[100.0, 300.0]);
+    let pos = |f: &Fold, r: f32| f.rn_pos(r as usize);
+    // line 0's first group (demand route node 0, its stops 0 and 1) to line 1's (its first route node)
+    let l1 = f.rd[2 * 6] as f32;
+    let same = f.out_pairs(&[0.0, l1, 10.0]);
+    assert!((same.chunks(3).map(|t| t[2]).sum::<f32>() - 10.0).abs() < 1e-4, "{same:?}");
+    for t in same.chunks(3) {
+        assert_eq!(pos(f, t[0]), pos(f, t[1]), "a change inside a group stays at one stop: {same:?}");
+    }
+    assert!(same.len() / 3 == 2, "both shared stops carry some: {same:?}");
+    // groups: stops 0 and 1, stops 2 and 3 (stop 4 is 400 m from 2, alone; 5 is line 2's). Line 0's second group
+    // to line 2 at stop 5 (x 1000): all at stop 3 (x 600), none from stop 2
+    let (g, l2) = (f.rd[2] as f32, f.rd[2 * 12] as f32);
+    assert_eq!(f.run(g as usize).len(), 2);
+    let walk = f.out_pairs(&[g, l2, 6.0]);
+    assert!((walk.chunks(3).map(|t| t[2]).sum::<f32>() - 6.0).abs() < 1e-4, "{walk:?}");
+    for t in walk.chunks(3) {
+        assert_eq!((pos(f, t[0]).0, pos(f, t[1]).0), (600.0, 1000.0), "riders leave at the group's stop nearest: {walk:?}");
+    }
+}
+
 /// T-4094: a line that would be left with one stop keeps its places apart.
 #[test]
 fn never_one_stop() {

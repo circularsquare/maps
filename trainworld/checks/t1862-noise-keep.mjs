@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ARTIFACTS, bundleDemandWorker, startWorker, network, workerPack as pack, marketPacks, marketRows } from './lib.mjs';
+import { ARTIFACTS, bundleDemandWorker, startWorker, network, workerPack as pack, marketPacks, marketRows, lineService } from './lib.mjs';
 const wrapper = await bundleDemandWorker('t1862');
 const ROWS = marketRows(), MARKET = marketPacks(['bos', 'phl']);
 const ROUNDS = 3, PERIODS = 5;
@@ -35,8 +35,9 @@ async function solve(k, version, net, extra = {}) {
   assert.equal(results.length, PERIODS, `v${version}: a final per period`);
   return { ms: Math.round(performance.now() - t0), results, clusters: done.clusters, kept: plan.kept, solving: plan.solving.flat() };
 }
-// Boston's line is the network's first: route nodes 0-7
-const NB = 8;
+// Boston's line is the network's first: route nodes 0-7, its run times the first 2 * PERIODS rows of 4 stops, its trains an
+// hour the first PERIODS values
+const NB = 8, NT = 2 * PERIODS * 4;
 function bosDiff(A, B) {
   const bad = [];
   for (let q = 0; q < PERIODS; q++) {
@@ -53,15 +54,15 @@ const riders = (r) => r.results.reduce((t, m) => t + Array.from(m.board.subarray
 const BASE = network(['bos', 'phl']);
 function net({ dt = 0, f = 1, phl = [12, 10, 6], edit = null } = {}) {
   const n = { ...BASE, stXY: BASE.stXY.slice(), times: BASE.times.slice(), tph: BASE.tph.slice(), cars: BASE.cars.slice() };
-  for (let k = 0; k < 6 * 4; k++) if (n.times[k] > 0) n.times[k] += dt;
-  for (let k = 0; k < 3; k++) n.tph[k] *= f;
-  n.tph.set(phl, 3);
+  for (let k = 0; k < NT; k++) if (n.times[k] > 0) n.times[k] += dt;
+  for (let k = 0; k < PERIODS; k++) n.tph[k] *= f;
+  n.tph.set(lineService([1], phl).tph, PERIODS);
   if (edit) edit(n);
   return n;
 }
 const EDITS = {
-  'trains +1%': (n) => { for (let k = 0; k < 3; k++) n.tph[k] *= 1.01; },
-  'run times +1 s': (n) => { for (let k = 0; k < 6 * 4; k++) if (n.times[k] > 0) n.times[k] += 1; },
+  'trains +1%': (n) => { for (let k = 0; k < PERIODS; k++) n.tph[k] *= 1.01; },
+  'run times +1 s': (n) => { for (let k = 0; k < NT; k++) if (n.times[k] > 0) n.times[k] += 1; },
   // one train less in period 0's day on Boston's route nodes (T-842, T-1764: steps of 0.05)
   'a span step': (n) => { const s = new Float32Array(PERIODS * 2 * 8).fill(1); for (let r = 0; r < NB; r++) s[r] = 0.95; n.span = s; },
   'a car more': (n) => { n.cars[0] += 1; },

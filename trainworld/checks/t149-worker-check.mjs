@@ -2,13 +2,14 @@
 // t066-worker-check.mjs does) twice: one worker opens every city at init, as before T-149; the
 // other starts empty, opens the market and New York, solves, then opens Philadelphia and solves
 // again. A network inside New York, with no station within reach of any other pack, must give
-// exactly the same line loads, New York and market results either way: leaving a city with no
-// construction unloaded changes no number. Also: a city opened after a solve answers no query
+// exactly the same line loads, New York results and market rail either way: leaving a city with no
+// construction unloaded changes no figure that needs a network. The market's trips and the walkers
+// with no rail need none and follow the packs that are open (T-4192), so they differ between the two. Also: a city opened after a solve answers no query
 // until a solve covers it, and a cells query for a city not open answers empty instead of failing.
 // Run from the maps root: node trainworld/checks/t149-worker-check.mjs
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
-import { bundleDemandWorker, startWorker, workerPack as pack, marketPacks as market, marketRows } from './lib.mjs';
+import { bundleDemandWorker, startWorker, workerPack as pack, marketPacks as market, marketRows, lineService } from './lib.mjs';
 const wrapper = await bundleDemandWorker('t149');
 const start = () => startWorker(wrapper, { timeout: 120000 });
 // New York, Philadelphia and Boston stand for the registry: every zone at once is 2.3 GB of packs,
@@ -17,13 +18,15 @@ const ZONES = ['nyc', 'phl', 'bos'];
 // T-776: the world market's rows, which the page sends with the first
 const ROWS = marketRows();
 // a three-station line across Midtown (world frame = the New York pack's origin, equirectangular)
-const times = new Float32Array(18); for (let lev = 0; lev < 3; lev++) { times[lev * 3] = 60; times[lev * 3 + 1] = 60; times[(lev + 3) * 3 + 1] = 60; times[(lev + 3) * 3 + 2] = 60; }
-const net = { frame: { kind: 'equirect', lon: -73.985, lat: 40.758 }, stXY: new Float32Array([0, 0, 4000, 0, 8000, 0]), lineN: new Uint32Array([3]), stops: new Uint32Array([0, 1, 2]), times, tph: new Float32Array([12, 12, 12]), cars: new Float32Array([4]), fare: { base: 1, perKm: .1 }, hopKm: new Float32Array([4, 4, 0, 0, 4, 4]) };
+const { times, tph } = lineService([60, 60], [12, 12, 12]);
+const net = { frame: { kind: 'equirect', lon: -73.985, lat: 40.758 }, stXY: new Float32Array([0, 0, 4000, 0, 8000, 0]), lineN: new Uint32Array([3]), stops: new Uint32Array([0, 1, 2]), times: new Float32Array(times), tph: new Float32Array(tph), cars: new Float32Array([4]), fare: { base: 1, perKm: .1 }, hopKm: new Float32Array([4, 4, 0, 0, 4, 4]) };
 const ROUNDS = 2;
 // the solve's final: cluster results (T-392) are the early figures of single clusters; the last
 // result of each period stands for it (the worker sends the final's rounds twice at present)
 const results = (msgs, version) => [...new Map(msgs.filter((m) => m.kind === 'result' && !m.cluster && m.version === version && m.summary[0] === ROUNDS).map((m) => [m.period, m])).values()].sort((a, b) => a.period - b.period);
 const t = () => performance.now();
+// market summary: the trips (1) and the everyday walkers with no rail (3) come from every open market pack (T-4192); 4 is ms
+const OPEN_PACKS = [1, 3, 4];
 
 // before T-149: every pack at init
 const all = start(); await all.next((m) => m.kind === 'boot');
@@ -58,7 +61,8 @@ let maxDiff = 0;
 for (let q = 0; q < 5; q++) {
   for (const f of ['seg', 'board', 'alight', 'loadOfCrush']) { same(one[q][f], ref[q][f], `period ${q} ${f}`); for (let k = 0; k < ref[q][f].length; k++) maxDiff = Math.max(maxDiff, Math.abs(one[q][f][k] - ref[q][f][k])); }
   same(one[q].citySummary.nyc.filter((_, k) => k !== 4), ref[q].citySummary.nyc.filter((_, k) => k !== 4), `period ${q} New York summary`);
-  same(one[q].intercitySummary.filter((_, k) => k !== 4), ref[q].intercitySummary.filter((_, k) => k !== 4), `period ${q} market summary`);
+  same(one[q].intercitySummary.filter((_, k) => !OPEN_PACKS.includes(k)), ref[q].intercitySummary.filter((_, k) => !OPEN_PACKS.includes(k)), `period ${q} market summary`);
+  assert(one[q].intercitySummary[1] < ref[q].intercitySummary[1], `period ${q}: the market's trips follow the open packs (New York's alone ${one[q].intercitySummary[1]}, all three ${ref[q].intercitySummary[1]})`);
   // T-1008: the corridors with rail by their places (T-2136: each row carries its two places)
   const railByPlaces = (r) => { const v = r.corridorRail ?? []; const out = []; for (let i = 0; i < v.length; i += 6) out.push(v[i + 3], v[i + 4], v[i + 1], v[i + 2]); return out; };
   same(railByPlaces(one[q], lazy.messages), railByPlaces(ref[q], all.messages), `period ${q} corridors with rail`);
@@ -83,6 +87,7 @@ for (let q = 0; q < 5; q++) {
   same(two[q].seg, one[q].seg, `period ${q} seg after Philadelphia opened`);
   same(two[q].citySummary.nyc.filter((_, k) => k !== 4), one[q].citySummary.nyc.filter((_, k) => k !== 4), `period ${q} New York after Philadelphia opened`);
   assert.deepEqual(Object.keys(two[q].citySummary).sort(), ['nyc', 'phl']);
+  assert(two[q].intercitySummary[1] > one[q].intercitySummary[1], `period ${q}: Philadelphia's market pack adds trips`);
   same(two[q].citySummary.phl.filter((_, k) => k !== 4), ref[q].citySummary.phl.filter((_, k) => k !== 4), `period ${q} Philadelphia as in the full solve`);
 }
 lazy.w.postMessage({ kind: 'purposes', id: 9, city: 'phl', version: 2, round: ROUNDS, end: 0, cells: new Uint32Array([0]) });

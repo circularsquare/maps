@@ -16,10 +16,11 @@ on the board. The agent runs start only for another task it picks up.
 release <name or tree> ...: takes the agent off the board and clears its taking marks. agent-tree.mjs finish/land and the
 reports hook call it when a tree lands or the final report arrives, whichever is first.
 start: refuses a task whose title is over 10 words; else adds "(taking, <date>, agent <name>)" to each head line and the agent to notes/board-live.json.
-done / close: moves the task block to the top of ARCHIVE.md, sets the line's done: in LINES.md when it was the
+done / close: moves the task block to the top of ARCHIVE.md, drops the id from other open tasks' {after:...} tags (the tag
+goes when no id or phrase is left; a phrase stays), sets the line's done: in LINES.md when it was the
 line's last open task, drops the agent from board-live.json when it has no other taken task, and marks the task's
 agent reports read (tools/reports.py).
-check: badly formed task lines, tags naming a line not in LINES.md, taking marks with no agent on the board, duplicate
+check: badly formed task lines, an {after:} naming a task that is no longer open, tags naming a line not in LINES.md, taking marks with no agent on the board, duplicate
 ids, an open task a commit did a part of ("T-1 part ...", "T-1 stage 2 ...") over a day ago whose lines in TASKS.md have not changed since, board agents whose task is not marked, board agents with no tree edit and no transcript write for 45 minutes, a long handoff.md, a DECISIONS.md entry over 50 words. Exit 1 when it finds
 anything.
 --root <dir> runs on another copy of trainworld/ (for testing)."""
@@ -49,8 +50,8 @@ PARTIAL_SUBJECT = re.compile(r"^(T-\d+) (?:parts?|stages?)\b", re.I)   # a commi
 PARTIAL_DAYS = 1  # check flags an open task whose partial landing is older than this and whose text was not edited since
 # The agent floor (T-4667; her 11-28, the Stop hook and the board watch both read these): start one while fewer than
 # MIN_AGENTS run whatever the cores say (agents queue on core claims), or while fewer than MAX_AGENTS run and more than
-# SPARE_CORES cores are free; Up next keeps UPNEXT_MIN startable tasks. Target 6-8 agents.
-MIN_AGENTS, MAX_AGENTS, SPARE_CORES, UPNEXT_MIN = 5, 10, 6, 5
+# SPARE_CORES cores are free; Up next keeps UPNEXT_MIN startable tasks. Target 4-10 agents by free cores (her 11-29).
+MIN_AGENTS, MAX_AGENTS, SPARE_CORES, UPNEXT_MIN = 3, 10, 6, 5
 FIELD_WORDS = {"Need from Anita": 30, "Context": 60, "Goal": 30}   # CLAUDE.md Tasks rules
 
 
@@ -160,6 +161,39 @@ def blocker(rest, open_set):
         return f"waits until {m.group(1).strip()}, which is not a task id"
     pending = [t for t in ids if t in open_set]
     return f"waits for {', '.join(pending)}, still open" if pending else None
+
+
+AFTER_TAG = re.compile(r"\{after:([^}]*)\}\s*")
+AFTER_SEP = re.compile(r"\s*,\s*(?:and\s+)?|\s+and\s+")
+PURE_ID = re.compile(r"T-\d+$")
+
+
+def after_items(body):
+    """The items of an {after:...} tag: "T-1, T-2 and next week" -> ["T-1", "T-2", "next week"]."""
+    return [x.strip() for x in AFTER_SEP.split(body.strip()) if x.strip()]
+
+
+def join_items(items):
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1] if len(items) > 2 else " and ".join(items)
+
+
+def drop_after_ids(rest, gone):
+    """A head line's rest with the task ids in gone taken out of its {after:...}: the tag goes when nothing is left.
+    Only an item that is a bare task id counts; a phrase ("T-3346 stage 2 landing", "next week") stays."""
+    m = AFTER_TAG.search(rest)
+    if not m:
+        return rest
+    items = after_items(m.group(1))
+    left = [x for x in items if not (PURE_ID.match(x) and x in gone)]
+    if len(left) == len(items):
+        return rest
+    return rest[:m.start()] + (f"{{after:{join_items(left)}}} " if left else "") + rest[m.end():]
+
+
+def done_after_ids(rest, open_set):
+    """Task ids a head line's {after:...} still names that are no longer open (archived)."""
+    m = AFTER_TAG.search(rest)
+    return [x for x in after_items(m.group(1)) if PURE_ID.match(x) and x not in open_set] if m else []
 
 
 def free_cores(maps_root):
@@ -495,8 +529,18 @@ def finish(r, a, how):
     k = atext.index("\n", k) + 1
     write(r.archive, atext[:k] + entry + "\n" + atext[k:], aeol)
     del lines[i:j]
+    freed = []
+    for n, l in enumerate(lines):
+        hm = HEAD.match(l)
+        if hm and "{after:" in hm.group(3):
+            new = drop_after_ids(hm.group(3), {a.id})
+            if new != hm.group(3):
+                lines[n] = f"- {hm.group(1)} [{hm.group(2)}] {new}"
+                freed.append(hm.group(1))
     write(r.tasks, "\n".join(lines), eol)
     print(f"{a.id}: archived")
+    if freed:
+        print(f"{{after:{a.id}}} dropped from {', '.join(freed)}")
 
     if slug:
         still = [l for l in lines if HEAD.match(l) and LTAG.search(l) and LTAG.search(l).group(1) == slug]
@@ -714,6 +758,10 @@ def cmd_check(r, a):
                 problems.append(f"{where}: {{waits:Anita}} without a Need from Anita field")
             if "Need from Anita" in names and "{waits:Anita}" not in title:
                 problems.append(f"{where}: Need from Anita field without {{waits:Anita}}")
+    for n, l in enumerate(lines, 1):
+        hm = HEAD.match(l)
+        for gone in (done_after_ids(hm.group(3), seen) if hm else []):
+            problems.append(f"TASKS.md:{n} {hm.group(1)}: {{after:}} names {gone}, which is not open; take it out of the tag")
     problems += partial_landings(r, lines, seen)
     atext, _ = read(r.archive)
     for tid in seen:

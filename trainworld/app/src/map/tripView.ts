@@ -16,7 +16,7 @@ import { CITIES } from "../game/cities";
 import { lngLatToPack, packToLngLat } from "../game/coords";
 import { cityCells, demandView, flows, intercitySelection, viewFinal, viewUpdating } from "../game/demand";
 import { dealFlows } from "../game/farChunks";
-import { distance, minutesText } from "../game/format";
+import { distance, minutesText, roughDistance } from "../game/format";
 import { loadMarketRows, rowsAnswer, stationNear } from "../game/marketRule";
 import { NET_INK } from "../game/palette";
 import { shadeColours } from "../game/shades";
@@ -272,7 +272,13 @@ export function startTripView(map: MlMap, overlay: Overlay): TripTool {
     if (answered && marks?.to && !drawn?.parts.length) {
       const anyRoute = v.trip ? v.trip.periods.some((p) => p?.routes.length && (p.railOffered || countsTrain(v.mix))) : (v.market?.periods ?? []).some((p) => p?.routes.length);
       const d = metresBetween(...packToLngLat(marks.from[0], marks.from[1]), ...packToLngLat(marks.to[0], marks.to[1]));
-      straight = [tr(anyRoute ? "tripView.noRoutePeriod" : "tripView.noRoute"), tr("tripView.straight", { distance: distance(d) })];
+      // T-4752: with the car's road km (the shown period's, else another's; none where no car goes) beside it.
+      // T-4753: a market answer averaged over whole places (or a place and an area) knows no road between these two
+      // points, so it gives none: Ise - Hamamatsu read 127 km as the places' mean, 178 km as its two 6 km areas'
+      const mk = v.market;
+      const areas = !!mk && !mk.fromRows && !mk.fars && mk.far.gid >= 0 && (!mk.near || mk.near.gid >= 0);
+      const km = (v.trip ? [t0, ...v.trip.periods].map((p) => (p && !p.apart ? p.driveRoadKm : NaN)) : areas ? [mt, ...(mk?.periods ?? [])].map((p) => p?.roadKm ?? NaN) : []).find((x) => x > 0);
+      straight = [tr(anyRoute ? "tripView.noRoutePeriod" : "tripView.noRoute"), km ? tr("tripView.straightRoad", { distance: distance(d), road: roughDistance(1000 * km) }) : tr("tripView.straight", { distance: distance(d) })];
     } else straight = null;
     redraw();
   };

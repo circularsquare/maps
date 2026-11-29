@@ -91,7 +91,8 @@ bars); the network takes the line colours ([ui-map.md](ui-map.md)).
   Build tab's tools and blueprint whole; only a blueprint's cost breakdown, the lists and Money and
   Settings scroll [T-1128].
 - The player can drag the dock wider or narrower and move the divider between tab area and
-  inspector; both are remembered per browser. Each tab keeps its own scroll position for the
+  inspector; both are remembered per browser. Settings' "Show left panels side by side" [T-4712] puts the
+  inspector beside the tab area instead of under it, as on a phone, in a wider dock. Each tab keeps its own scroll position for the
   session, opening at its top the first time [T-215].
 - The **tool notes** at the map's bottom left, 10 px in (`ui/ToolNotes.tsx`): first the click mode's
   descriptor ([ui-building.md](ui-building.md#click-modes-the-aura-and-the-descriptor)), then the stop
@@ -698,6 +699,11 @@ Ferry on the pill, as the bullets were before (the pill is not pickable, so no b
 **Panel and text size** [T-247]: 80% to 120% in 5% steps, 90% by default (T-703), no reset button. It
 zooms the dock, top bar, map buttons, search, loading card, tool notes and dialogs, and sizes the
 text of the map's DOM tags and the hover tag; the map itself is never scaled.
+
+**Show left panels side by side** [T-4712]: a check under the size slider, off by default, per browser
+(`display.sideBySide`). On, the dock puts the inspector beside the tab area as a phone's does (50% each until
+the divider is dragged, 30% to 70%) and is wider (540 to 720 px by the window, 480 to 960 px dragged, its own
+remembered width), so a list or Settings and the selected line or station are in view together.
 
 **Font** [T-698, T-703, T-1524]: Nunito, the only font and not a setting; a font choice stored
 by an older version is dropped on load. Nunito is self-hosted (`public/fonts/`,
@@ -1734,13 +1740,16 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   while they live (about 2.5 GB each after all of China), so this is the one way the last game's
   memory goes. The switch leaves the address bar, so reloading from there opens the start menu.
 - **A game too big for the device is refused** [T-1197; `game/memoryCheck.ts`]: before a saved game
-  opens (the start menu, Open, Open a file, Open as a copy), its zones (the save's opened zones, else its
-  slot's cities) give each solving worker's memory, 0.7 GB plus 1.2 GB per billion local trips a day
+  opens (the start menu, Open, Open a file, Open as a copy), the zones its stations are in (a file, which
+  has no slot: the save's opened zones) give each solving worker's memory, 0.7 GB plus 1.2 GB per billion local trips a day
   of those zones, and the whole game's, 1.5 GB plus 15 MB a zone plus the workers'. A worker over
   3.5 GB (a browser worker cannot pass 4) or, on a device reporting under 8 GB, a game over three
   quarters of it is refused: the start menu shows the reason over the saved games, and in a game a
   notice says it ("Not enough memory. This save needs about 4.3 GB and your device has about 4 GB.
-  This game works best on a computer.") [T-2545].
+  This game works best on a computer.") [T-2545]. Once the network is in, the zones it reaches (a
+  station within 4.5 km) are judged again, and a worker over 3.5 GB stops the load with the same reason
+  and Play without demand [T-4744]; a save's opened zones also keep every zone track crosses or a station
+  once reached, which no worker holds.
 - **The bar is three stages, each with its share** [T-1195, notes/T-1195.md; `game/loadBar.ts`]: the
   game, the city data and the solve each get the share of the bar their expected times give them,
   and the stage in hand moves inside its share by what has landed (bytes downloaded, packs open in

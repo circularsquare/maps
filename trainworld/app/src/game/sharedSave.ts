@@ -3,7 +3,7 @@
 // sees any of it and makes the bytes that open as the viewer's own copy. The server checks only the outer shape.
 //
 // What a save holds that others then see: the network (stations and their names, lines and their names, groups), the
-// money and its history, the zones opened, the achievements, the line sound notes. What it never held: the game's
+// money and its history (each region's only its last DAYS_KEPT days: `forShare` leaves the older ones behind, T-3642), the zones opened, the achievements, the line sound notes. What it never held: the game's
 // name (the slot's, outside the bytes), account or device ids, playtime, settings (localStorage). The Getting
 // started card's progress goes; nothing else in it is private.
 //
@@ -18,11 +18,15 @@
 import { KIND_FARE_KEYS } from "./fareCurve";
 import { isLineShape } from "./lineShape";
 import { decompressGzip } from "../workers/gzip";
+import { DAYS_KEPT } from "../workers/ledgerFold";
 import { encodeSave, isNewerTrackFormat, isRetiredTrackFormat, isThisWorld, NEW_HEADWAY_KINDS, SAVE_FORMAT, SAVE_HEADER_FIELDS, SAVE_LEVEL, SAVE_MAGIC, savedBorders, type SaveHeader } from "../workers/saveFile";
 
-/** shonei-server's MaxTwCommunitySave and MaxTwCommunitySaveUnpacked */
-export const MAX_SHARED_SAVE = 2 << 20;
-const MAX_RAW = 32 << 20;
+/** shonei-server's MaxTwCommunitySave and MaxTwCommunitySaveUnpacked, the same as one account save's (T-3642) */
+export const MAX_SHARED_SAVE = 4 << 20;
+const MAX_RAW = 128 << 20;
+/** A stranger's header is parsed only up to this; a shared copy's region ledgers are cut to DAYS_KEPT days, so a real
+ * one is far under it */
+const MAX_HEADER = 32 << 20;
 const MAX_DEPTH = 8, MAX_NODES = 4_000_000, MAX_STRING = 1000, MAX_KEYS = 100_000;
 const BAD_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
@@ -65,12 +69,12 @@ const FIELDS: Record<keyof SaveHeader, (v: unknown) => boolean> = {
   borders: opt((v) => plain(v) && Object.keys(savedBorders(v)).length === Object.keys(v).length),
 };
 
-/** Whether a parsed value stays inside the limits: depth, node and key counts, string lengths, finite numbers,
- * no key that could reach a prototype. */
-function withinLimits(root: unknown): boolean {
+/** Whether a parsed value stays inside the limits: depth, node (up to `maxNodes`) and key counts, string lengths,
+ * finite numbers, no key that could reach a prototype; "big" past the node count. */
+function withinLimits(root: unknown, maxNodes: number): "ok" | "big" | "bad" {
   let nodes = 0;
   const walk = (v: unknown, depth: number): boolean => {
-    if (++nodes > MAX_NODES) return false;
+    if (++nodes > maxNodes) return false;
     if (typeof v === "number") return Number.isFinite(v);
     if (typeof v === "string") return v.length <= MAX_STRING;
     if (v === null || typeof v === "boolean") return true;
@@ -80,19 +84,25 @@ function withinLimits(root: unknown): boolean {
     if (keys.length > MAX_KEYS) return false;
     return keys.every((k) => !BAD_KEYS.has(k) && k.length <= MAX_STRING && walk((v as Record<string, unknown>)[k], depth + 1));
   };
-  return walk(root, 0);
+  return walk(root, 0) ? "ok" : nodes > maxNodes ? "big" : "bad";
 }
 
-/** A save's header and network out of its file, checked; throws CopyRefused. */
-async function readChecked(gz: Uint8Array): Promise<{ header: SaveHeader; track: Uint8Array }> {
-  if (gz.length > MAX_SHARED_SAVE) throw new CopyRefused("big");
+/** A save's header and network out of its file, checked; throws CopyRefused. `own`: the playing game's save, which
+ * is under no shared-save size limit (`forShare` cuts it and checks what it makes). */
+async function readChecked(gz: Uint8Array, own = false): Promise<{ header: SaveHeader; track: Uint8Array }> {
+  if (!own && gz.length > MAX_SHARED_SAVE) throw new CopyRefused("big");
+  if (gz[0] !== 0x1f || gz[1] !== 0x8b) throw new CopyRefused("bad");
   const raw = await gunzipCapped(gz, MAX_RAW);
-  if (!raw || raw.length < 8 || new TextDecoder().decode(raw.subarray(0, 4)) !== SAVE_MAGIC) throw new CopyRefused("bad");
+  if (!raw) throw new CopyRefused("big");
+  if (raw.length < 8 || new TextDecoder().decode(raw.subarray(0, 4)) !== SAVE_MAGIC) throw new CopyRefused("bad");
   const n = new DataView(raw.buffer, raw.byteOffset).getUint32(4, true);
   if (8 + n + 4 > raw.length) throw new CopyRefused("bad");
+  if (!own && n > MAX_HEADER) throw new CopyRefused("big");
   let parsed: unknown;
   try { parsed = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw.subarray(8, 8 + n))); } catch { throw new CopyRefused("bad"); }
-  if (!plain(parsed) || !withinLimits(parsed)) throw new CopyRefused("bad");
+  if (!plain(parsed)) throw new CopyRefused("bad");
+  const limits = withinLimits(parsed, own ? Infinity : MAX_NODES);
+  if (limits !== "ok") throw new CopyRefused(limits);
   if (parsed.game !== "anitabuilder") throw new CopyRefused("bad");
   if (!num(parsed.format) || (parsed.format as number) > SAVE_FORMAT) throw new CopyRefused("version");
   // T-4014: a newer build's level; its unknown fields are dropped below, which a copy may do
@@ -109,15 +119,28 @@ async function readChecked(gz: Uint8Array): Promise<{ header: SaveHeader; track:
   return { header: h, track };
 }
 
-/** The playing game's save as it goes up with a share, its private parts out; "big" when it is over the server's limit,
- * null if it is not a save this build can read back. */
+/** The playing game's save as it goes up with a share, its private parts and its regions' old days out; "big" when it
+ * is over a limit a viewer's copy is checked against, null if it is not a save this build can read back. */
 export async function forShare(bytes: Uint8Array): Promise<Uint8Array | "big" | null> {
   try {
-    const { header, track } = await readChecked(bytes);
+    const { header, track } = await readChecked(bytes, true);
     const { guide: _g, copy: _c, ...rest } = header;
-    const out = await encodeSave(rest, track);
-    return out.length <= MAX_SHARED_SAVE ? out : "big";
+    const out = await encodeSave(recentRegions(rest), track);
+    await readChecked(out); // every check `copyFromShare` makes, so what goes up opens
+    return out;
   } catch (e) { return e instanceof CopyRefused && e.why === "big" ? "big" : null; }
+}
+
+/** `h` with each region's day ledger cut to its last DAYS_KEPT days (the 30-day chart, yesterday's figures), keeping
+ * its last entry: the region ledgers are most of a long game's header, one entry per region per day for 90 weeks before
+ * `foldLedger` folds them (notes/T-3642.md). The network's own ledger stays whole. */
+function recentRegions(h: SaveHeader): SaveHeader {
+  const today = h.ledger.at(-1)?.day;
+  if (!h.regions || today === undefined) return h;
+  const cut = today - DAYS_KEPT;
+  const regions = Object.fromEntries(Object.entries(h.regions).map(([k, r]) =>
+    [k, { ...r, ledger: (r.ledger ?? []).filter((d, i, all) => d.day >= cut || i === all.length - 1) }]));
+  return { ...h, regions };
 }
 
 /** A shared save, as downloaded, checked and made the viewer's copy of share `id`: tagged with it (so its figures

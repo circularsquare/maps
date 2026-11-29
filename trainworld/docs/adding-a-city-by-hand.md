@@ -108,7 +108,10 @@ down.
 Then the place list for search and station names (T-177): `venv\Scripts\python.exe
 trainworld\pipeline\places.py wor` → `data/packs/wor.places.json` (it prints the count by kind).
 A tier 0 city takes it from the extract's cached features; any other city makes one Overpass
-request, cached in `data/raw/osm_places_wor.json` (used whenever it exists).
+request, cached in `data/raw/osm_places_wor.json` (used whenever it exists). Where the local names are not
+Latin (`"latin_names"`, or a planned city whose units or places are mostly non-Latin) a place shows `name:en`, else
+the Latin tag of its own script (pinyin for Han, `ja-Latn` for kana, `ko-Latn` for Hangul), else Revised
+Romanization of Hangul (`pipeline/hangul.py`, T-4723); a tag for another script is never used.
 
 Then routed walking and driving (T-275): `venv\Scripts\python.exe trainworld\pipeline\routes.py
 wor` adds the `walk` and `drive` arrays from the Geofabrik extract of each region (`EXTRACTS` in

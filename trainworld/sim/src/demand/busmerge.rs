@@ -677,20 +677,37 @@ impl Fold {
         let on = |r: u32| sel.get(r as usize).is_some_and(|&s| s != 0);
         self.out_pairs(v).chunks_exact(3).filter(|t| sel.len() != self.nr || on(t[0] as u32) || on(t[1] as u32)).flatten().copied().collect()
     }
-    /// Transfer triples (route node in, route node out, riders): both ends split by the runs' weights.
+    /// Transfer triples (route node in, route node out, riders): each at the stops where the two runs come
+    /// nearest (T-4718), as the search priced it: a walk between a group and another station is measured
+    /// between their nearest stops (`Walks::between`), and a change between two lines of one group is at a stop
+    /// they both serve. Each stop of the arriving run is paired with the departing run's stop nearest it, and
+    /// the pairs at the least distance (within 1 m) share the riders by the arriving stops' weights. Split over
+    /// every pair by catchment instead, a change at one stop read as walks of up to a kilometre between the two
+    /// groups' far ends.
     pub(crate) fn out_pairs(&self, v: &[f32]) -> Vec<f32> {
         let mut out = Vec::with_capacity(v.len());
+        let mut near: Vec<(u32, u32, f32)> = vec![];
         for t in v.chunks_exact(3) {
             let (a, b) = (t[0] as usize, t[1] as usize);
             if a >= self.nd || b >= self.nd {
                 continue;
             }
+            near.clear();
+            let mut best = f32::INFINITY;
             for &ra in self.run(a) {
-                for &rb in self.run(b) {
-                    let x = t[2] * self.w[ra as usize] * self.w[rb as usize];
-                    if x > 0.0 {
-                        out.extend([ra as f32, rb as f32, x]);
-                    }
+                let (x, y) = self.rn_pos(ra as usize);
+                let rb = self.nearest(b, x, y);
+                let (bx, by) = self.rn_pos(rb as usize);
+                let d = (bx - x).hypot(by - y);
+                best = best.min(d);
+                near.push((ra, rb, d));
+            }
+            near.retain(|p| p.2 <= best + 1.0);
+            let sum: f32 = near.iter().map(|p| self.w[p.0 as usize]).sum();
+            for &(ra, rb, _) in &near {
+                let x = if sum > 0.0 { t[2] * self.w[ra as usize] / sum } else { t[2] / near.len() as f32 };
+                if x > 0.0 {
+                    out.extend([ra as f32, rb as f32, x]);
                 }
             }
         }
