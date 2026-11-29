@@ -140,6 +140,48 @@
       "note": "the join solves all of gud-mx (105 packs, the US neighbours fixed), so one row is enough; the rebuild backs up MX and the US packs it touches. US homes' outings into Mexico (the US units' cross_everyday) take 0.08 at the next US join or light pass cross step"
     },
     {
+      "id": "t3661-centres",
+      "task": "T-3661",
+      "what": "registry centres moved to the OSM town each row is named after, then the market's airports and rows, realms and the start difficulties worked out from them",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/tools/chain.py",
+        "{py}",
+        "-I",
+        "trainworld/checks/town_centres.py",
+        "--apply",
+        "--then",
+        "{py}",
+        "-I",
+        "trainworld/pipeline/market_zones.py",
+        "--air",
+        "--then",
+        "{py}",
+        "-I",
+        "trainworld/pipeline/realms.py",
+        "--then",
+        "{py}",
+        "-I",
+        "trainworld/pipeline/start_difficulty.py",
+        "--fresh",
+        "--jobs",
+        "{cores}"
+      ],
+      "cores": 3,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "after": [
+        "t2578-mx"
+      ],
+      "est_min": 25,
+      "note": "notes/T-3661.md: 363 rows move (the five furthest: Guyang 328 km, Nehe 270, Shangdu 213, Lancang 182, Huzhu 147); a step that fails stops the rest, and rerunning the job repeats town_centres, which only moves rows still off their town"
+    },
+    {
       "id": "t1933-us",
       "task": "T-1933",
       "what": "the nine US metro packs built again so each airport's jobs sit on its terminals",
@@ -2165,7 +2207,7 @@
       ],
       "locks": "own",
       "backup": false,
-      "when": "overnight",
+      "when": "night",
       "est_min": 480,
       "note": "sao is not a plan row and keeps the OD 2017 survey. Caches are built (data/raw/tier0/brazil/rais_2025_cep.npz, cnefe_cep_cells.npz), so no download. T-2437 took 12 h for 177 rows from scratch; the relaxed gate figures of T-2437 (drive factor, one-town shares) should hold, brazil.py check on 10 rows stays inside the gate. world_run plan --rebuild T-3747 was not seen to finish (it waited, likely on the packs lock): run plan first",
       "hold": "waits for Anita's yes: Brazil jobs from RAIS, northeast rows lose 17-21% of jobs, goi/bra +6-9%, about 8 h (T-3747)"
