@@ -36,13 +36,25 @@ export const feedbackOpen = signal(false);
 /** T-2853: the tag buttons: the `kind` the server stores, and the label. */
 const TAGS = [["language", "feedbackPanel.tagLanguage"], ["error", "feedbackPanel.tagError"], ["feature", "feedbackPanel.tagFeature"]] as const;
 
-/** T-2826: the browser and version from the user agent ("Firefox 159", "Chrome 131"); Edge and Opera
- * say Chrome too, so they are looked for first. Anything unknown is sent as the agent's own text. */
+/** T-2826: the browser tokens of a user agent, by priority: Edge and Opera say Chrome too, an Android WebView
+ * says Version/4.0 too (T-4725) */
+const BROWSERS: [token: string, name: string][] = [["Edg(?:A|iOS)?", "Edge"], ["OPR", "Opera"], ["Firefox", "Firefox"], ["FxiOS", "Firefox"], ["CriOS", "Chrome"], ["Chrome", "Chrome"], ["Version", "Safari"]]; // i18n-ignore: browser names, sent in a report
+/** T-4725: apps whose own browser (an Android WebView) names the app in its user agent, first match wins */
+const IN_APP: [token: string, app: string][] = [["MicroMessenger", "WeChat"], ["MQQBrowser", "QQ Browser"], [" QQ/", "QQ"], ["UCBrowser", "UC"], ["Quark", "Quark"], ["baiduboxapp", "Baidu"], ["aweme", "Douyin"], ["HuaweiBrowser", "Huawei"], ["MiuiBrowser", "Xiaomi"]]; // i18n-ignore: app names, sent in a report
+
+/** T-2826: the browser and version from the user agent ("Firefox 159", "Chrome 131"), the first of `BROWSERS` it
+ * names (not the first in the text). Anything unknown is sent as the agent's own text. */
 export function browserOf(ua: string): string {
-  const m = /(Edg|OPR|Firefox|FxiOS|CriOS|Chrome|Version)\/(\d+)/.exec(ua);
+  let m: RegExpExecArray | null = null, found = "";
+  for (const [token, name] of BROWSERS) if ((m = new RegExp(`\\b${token}/(\\d+)`).exec(ua))) { found = name; break; }
   if (!m) return ua.slice(0, 120);
-  const name = ({ Edg: "Edge", OPR: "Opera", FxiOS: "Firefox", CriOS: "Chrome", Version: /Safari/.test(ua) ? "Safari" : "Browser" } as Record<string, string>)[m[1]] ?? m[1]; // i18n-ignore: browser names, sent in a report
-  const version = name === "Safari" ? /Version\/([\d.]+)/.exec(ua)?.[1] ?? m[2] : m[2];
+  // T-4725: an Android WebView (an app's own browser) has Chrome/ and Version/4.0: its engine is that Chrome
+  if (found === "Chrome" && m[0].startsWith("Chrome") && /\bVersion\//.test(ua)) {
+    const app = IN_APP.find(([token]) => ua.includes(token))?.[1];
+    return `Chrome ${m[1]} WebView` + (app ? ` (${app})` : ""); // i18n-ignore: sent in a report
+  }
+  const name = found === "Safari" && !/Safari/.test(ua) ? "Browser" : found; // i18n-ignore: sent in a report
+  const version = name === "Safari" ? /Version\/([\d.]+)/.exec(ua)?.[1] ?? m[1] : m[1];
   // Every iOS browser runs WebKit, so the iOS version is what places a WebKit bug (T-3612)
   const ios = /\b(?:iPhone )?OS (\d+(?:_\d+)*) like Mac OS X/.exec(ua)?.[1]?.replace(/_/g, ".");
   return name + " " + version + (ios ? " (iOS " + ios + ")" : ""); // i18n-ignore: sent in a report
