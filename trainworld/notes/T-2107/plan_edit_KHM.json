@@ -1,0 +1,30 @@
+{
+ "task": "T-2107",
+ "iso": "KHM",
+ "set": {
+  "sip": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "prs": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "ruk": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "bnl": {
+   "module": "admin_totals",
+   "archetype": "C",
+   "gate_relax": {
+    "pop_vs_plan": "T-2107: the 2019 census by district (NIS via citypopulation.de), 0.71x the plan's GHSL people (Ratanakiri)"
+   }
+  },
+  "khs": {
+   "module": "admin_totals",
+   "archetype": "C"
+  }
+ },
+ "why": "Cambodia's rows whose people move over 10% when GHSL is scaled to the 2019 census by district (admin_totals KH, now the whole country with the districts made since 2018 folded in); the rest move less and stay on GHSL until rebuilt"
+}

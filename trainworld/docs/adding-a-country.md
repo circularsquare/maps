@@ -50,8 +50,8 @@ Take the first that holds; never take a source from memory.
    service): one `CONFIGS` entry in `pipeline/admin_totals.py`, no code; `admin_totals.py check <ISO2>`
    must pass (codes unique, every unit a total, parents' sums exact) and `dry <ISO2>` shows each zone's
    people before and after. A count older than about 2015 takes mode "shares" (GHSL's people per state
-   or province, spread by the census shares). A config may cover part of a country (`only`, a code regex: Cambodia's
-   north-west) or a file with no parent rows (`parent` None, `national_total` the published figure and how near the
+   or province, spread by the census shares). A config may cover part of a country (`only`, a code regex: Pakistan's
+   Balochistan) or a file with no parent rows (`parent` None, `national_total` the published figure and how near the
    units must come: New Zealand's SA2s). A config whose units also have workplace counts takes a `jobs` entry (New Zealand's employees by SA2): the pack's jobs are those counts spread by tier 0's proxy inside each unit, plus the World Bank's jobs a resident the table lacks, spread over the pack (`admin_totals.py jobs <ISO2>` shows it on built packs; `check` reads the table's join). Configs: ID, PH, KH, NZ, IN, TR, CO, EG, LA, IR, PK, AZ. Switch a country on with `"module": "admin_totals"`
    in its `ZONE_RULES` row and ARCHETYPE C; a built row takes it only when rebuilt (status planned, which clears its
    signal cache), and its `pop_vs_plan` is relaxed with the census figure. Where GHSL is so wrong that the plan itself

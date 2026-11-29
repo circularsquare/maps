@@ -1,0 +1,58 @@
+{
+  "jobs": [
+    {
+      "id": "t2107-kh-plan",
+      "task": "T-2107",
+      "what": "Cambodia's 5 rows' plan edit for their census hook (module admin_totals, archetype C), right before their rebuild",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-2107/plan_edit_KHM.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "when": "any",
+      "est_min": 2,
+      "note": "sets the rows planned; the rebuild job after it takes them"
+    },
+    {
+      "id": "t2107-kh",
+      "task": "T-2107",
+      "what": "Cambodia's 5 rows moving over 10% built again on the 2019 census by district (admin_totals KH, whole country), then the join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "bnl,khs,prs,ruk,sip",
+        "--rebuild",
+        "T-2107",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6395"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t2107-kh-plan"
+      ],
+      "est_min": 60,
+      "note": "3.46M -> 3.44M people over the 5 rows (sip 0.86, prs 1.19, ruk 0.83, bnl 0.79, khs 1.12); bnl has a pop_vs_plan relax; world_run backs up KH,LA,TH,VN (192 packs, 1.4 GB) into data/work/pre-T2107/ and downloads asia/cambodia again; exit 3 names the restore.py undo"
+    }
+  ]
+}

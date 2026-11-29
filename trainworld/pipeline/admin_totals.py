@@ -74,9 +74,9 @@ CONFIGS = {
         "mode": "factor",
     },
     # T-2000: no open district table exists; citypopulation.de's figures, each district equal to the sum of its communes
-    # there; household population (no institutions or boats, about 2% under the de facto count). The north-west only,
-    # where GHSL has 3-10x the census; the rest of Cambodia stays on GHSL (the five districts made since COD-AB's 2018
-    # file and Tbong Khmum's renumbering would need folding first)
+    # there; household population (no institutions or boats, about 2% under the de facto count). GHSL has 3-10x the
+    # census in the north-west's Thai border districts. The districts made since COD-AB's 2018 file are folded into
+    # its districts by their communes (T-2107)
     "KH": {
         "source": "2019 census (NIS) by district, household population, from citypopulation.de; COD-AB KHM districts "
                   "(HDX, CC BY-IGO)",
@@ -85,7 +85,7 @@ CONFIGS = {
                      "layer": "khm_admin2", "code": "adm2_pcode", "name": "adm2_name"},
         "totals": {"file": "KH/kh_districts_2019.csv", "made_by": "tools/country/cambodia_census.py", "code": "code", "pop": "pop"},
         "parent": r"^(KH\d\d)\d\d$",
-        "only": r"KH(01|02|13|22|24)(\d\d)?",  # Banteay Meanchey, Battambang, Preah Vihear, Oddar Meanchey, Pailin
+        "national": "KH",
         "mode": "factor",
     },
     # T-2077: SA2s (about 2,000 people) carry their totals in the same layer, with no parent or national row; the clipped
