@@ -19,21 +19,15 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: Both zones shipped by the queue job; close the task then
 - T-4704 [P2] {L:track-rework} {after:T-3968} Quad track drawn as four tracks when zoomed in
   - Context: Not done on tw/track: a 4-track bundle is two doubles 8 m apart, so about z15-16.9 it shows as two doubles. Fix: one stroke on the bundle's middle that splits into all four; folded into stage 6a (T-3968), which covers 6-16 tracks too.
-- T-4710 [P3] {L:borders} Japan's missing car ferries between islands
-  - Context: Found by T-4702: no Japanese place pair takes a ferry. The Hoyo Strait car ferries (Misaki-Saganoseki, Yawatahama-Usuki) are missing from the OSM ferry list, and Kii Channel and Ise Bay ferries cost more than driving round (Ehime to Oita 324 min, 463 km).
-  - Other: notes/T-4702.md
-- T-4711 [P2] {L:track-drawing} More track levels and fractional heights
-  - Context: You, 11-29: three settings: -3 to +3 (default), -5 to +5 (4 more buttons), and any level (one number, click up or down by 1). Separately, players ask for fractional heights, since a ramp must be one segment; maybe shift-click changes level by 0.2. Bundle if easy.
+- T-4711 [P2] {L:track-drawing} {after:T-4521} Track levels setting with any level
+  - Context: Design yes 11-29 (notes/T-4711.md): setting 'Track levels': '-3 to +3' (default), '-5 to +5' (today's buttons, 7 or 11), 'Any level' (one level button between Down a level and Up a level arrows, -30 to +30). Shift-click 0.2 only in Any level, built later as T-4754. Builds after the merge (T-4521).
 - T-4715 [P3] {L:trams} Tram stop past a junction offers only the reverse direction
   - Context: A player (tw-feedback 1795803828-b4fc4eab, 11-27, with a picture): staggered one-platform-per-track tram stops work before a junction, but a stop after it says only the opposite direction can be chosen for a line. Reach: tram players copying real far-side stops, a few.
   - Goal: A stop placed after a junction can be picked for the direction it serves.
 - T-4716 [P3] {L:buses} Bus route on a highway snaps to the ordinary road
   - Context: A Japanese player (tw-feedback 1795872534-b39483a1, 11-28): drawing a bus route on a highway snaps it to the ordinary road instead, "very difficult to draw". You: will look into the bus issue. Reach: highway bus routes in Japan, a few players.
   - Goal: A bus route drawn along a highway follows the highway.
-- T-4718 [P2] {L:route-choice} Riders skip an infrequent direct line
-  - Context: Saves read: Tokyo riders skip Haneda's direct line (every 32-61 min) for the frequent Airport Line, T-4041's first-train rule as written; Paris case not in either save. Your call: riders plan around lines under every 20 min, or keep and explain in the wiki.
-  - Goal: Anita decides: riders plan around lines running every 20+ min (planned wait, as inter-city), or keep the rule
-- T-4720 [P2] {L:small-fixes} Long trips between far zones counted twice as many
+- T-4720 [P2] {L:small-fixes} Long trips between far zones counted twice as many (taking, 2026-11-29, agent long4720)
   - Context: Panels now agree except long trips over 250 km apart: the explorer counts about half the corridors' (Duluth-Wausau 2,745 vs 5,525); cause in the Rust side not found yet.
   - Goal: The explorer's long trips between two places match the corridor's within 1%.
 - T-4721 [P3] {L:region-redraws} Small zones beside a city count as intercity trips
@@ -42,7 +36,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4722 [P3] {L:region-redraws} Karbala, Zhenjiang and Wuxi zones look wrong
   - Context: Players on Discord (Karbala, 11-28, with pictures) and in tw-feedback 1795901157-50e507eb (11-28): Karbala's borders look bugged (it lies southwest of Baghdad, west of Hillah); Zhenjiang is counted in Danyang's region and Wuxi in Suzhou's. Reach: a few cities each; one-city fixes stay low.
   - Goal: Each zone checked on the map, then fixed or answered.
-- T-4723 [P3] {L:translations} Hamhung shows a Chinese pinyin name
+- T-4723 [P3] {L:translations} Hamhung shows a Chinese pinyin name (taking, 2026-11-29, agent name4723)
   - Context: A player on Discord (11-28, with a picture): a place at Hamhung, North Korea, is in Hanyu pinyin where Korean romanization belongs. Reach: North Korean places, few players.
   - Goal: North Korean names use Korean romanization, checked on Hamhung and two more places.
 - T-4724 [P3] {L:station-placement} Station name dots missing while placing a station
@@ -65,7 +59,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: world_plan.py refuses or reassigns any change that turns zoned land into dead space; existing replans rechecked.
 - T-4745 [P2] {L:track-rework} {after:T-4521} Plain double track loads as fast as master
   - Context: You, 11-29: the merged build loads NYC 12-23% slower; NYC is all double track, so the rework should recognise plain double track and skip the complex treatment, to load close to master (noise expected).
-- T-4746 [P3] {L:checks} Four worker checks fail on master
+- T-4746 [P3] {L:checks} Four worker checks fail on master (taking, 2026-11-29, agent checks4746)
   - Context: Found by T-4707: t149, t301, t1177-cross-everyday and t1862 fail on HEAD; the first two on market trip totals, maybe the main tree's uncommitted market json.
   - Other: notes/T-4707.md
 - T-4747 [P2] {L:track-rework} {after:T-4521} Land the line records fix after the merge
@@ -76,15 +70,14 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: An end stop at a one-way station served once by the run arriving; no stale picks; the app's wrong-way drawing found.
 - T-4749 [P1] {L:track-rework} {after:T-4748} A stop button for each platform of a station
   - Context: You, 11-29: "click on one of two buttons on a station with 2 platforms, one for each stoppable platform. each one should add a one-way stop" (maybe a persistent toggle). Today a station is one dot to click.
-- T-4750 [P1] {L:track-rework} Lines drawn jump tracks without a crossover (taking, 2026-11-29, agent draw4750)
-  - Context: You, 11-29 on trainworld-track: lots of cases where a line's drawing moves from one track to the other with no crossover track there.
-  - Goal: A line is drawn on the tracks its trains run on, changing track only where a crossover or junction is; fixed on tw/track before the merge.
 - T-4751 [P1] {L:track-rework} {after:T-4748} Run trains one way silently changes the layout
   - Context: You, 11-29: a result of stations not yet having two tracks running the same way (later in the plan). Until that's built, refuse 'run trains one way' where it would change which platform a line uses, with a refusal saying why.
   - Goal: The toggle never silently moves a line to another platform: it is refused there, with a short reason.
-- T-4753 [P3] {L:route-choice} Ise to Hamamatsu road km differs between checks
+- T-4753 [P3] {L:route-choice} Ise to Hamamatsu road km differs between checks (taking, 2026-11-29, agent road4753)
   - Context: T-4742's check showed 178.3 km by road Ise to Hamamatsu, T-4752's 127 km (real about 190 km). Maybe different trip ends; check which the game shows from Ise's centre.
   - Other: notes/T-4742.md, notes/T-4752.md
+- T-4754 [P3] {L:track-drawing} {after:T-4711} Track levels in 0.2 steps
+  - Context: You, 11-29: players want fractional heights so a ramp can span more than one segment while turning. Junctions and stations need fractions too: a new save format, about 150 min (notes/T-4711.md). Shift-click in Any level mode only.
 - T-4562 [P3] {L:region-redraws} Ankara takes in Sincan
   - Context: Spec, dry runs and a one-script job (notes/T-4562/kit/ankara.ps1) are ready, and PR 45's code is in. Waits for the packs lock: batch3764's country builds hold it. Needs a night run, about 4 h with PR 45.
   - Goal: Sincan retired into Ankara and shipped after the Turkey join, PR 46 credited; PR 45's rows rebuilt in the same run.
@@ -266,7 +259,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: A standing check of every layer against a whole build after random edits; then every later click under 100 ms and a station built under 200 ms on Asia.
   - Other: notes/T-4267.md
 - T-4501 [P1] {L:loading} A city's bubbles wait minutes on one core
-  - Context: Fixed in tree bubbles2, 11-28, what Gemini's review found: a city's first ask no longer waits on the busy worker, nor do its trips with other places; its own first figures show with rail; a failed copy leaves it as it was; copies close after you leave. Reading, New York save: bubbles 0.5 s after its copy opened.
+  - Context: Both 11-28 fixes are on 8800 (807843551); no case found where a city in view waits minutes. Closes when you say on 8800 that a new city's bubbles show within seconds (no rail at first; rail at the first estimate, T-4640).
   - Goal: You say on 8800 that a city's bubbles show soon after building to it.
   - Other: Review: `reports.py show r-fe3793f0 --full`, Gemini's answer artifacts/trainworld/gemini/T-4501-gemini-out.md; notes/T-4501.md
 - T-4640 [P3] {L:edit-speed} A newly reached city's rail in under a minute
@@ -417,9 +410,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: On North America a bubble answer still takes about 300 ms per worker (NYC 60 ms) after T-2747.
   - Goal: Bring the North America answer close to NYC.
   - Other: Plan: a rail-only pass per part and a cache of zone rows. notes/T-2747.md
-- T-1633 [P3] {L:solve-consistency} Tiny figure drift on China load (taking, 2026-11-29, agent drift1633)
-  - Context: About 1 in 26 all-China cold loads moves one line (118) by 0.0016 riders a day. Invisible to players.
-  - Goal: Find the carried-over state and make loads identical.
+- T-1633 [P3] {L:solve-consistency} Tiny figure drift on China load
+  - Context: No cause found in code (walk cache, skims, sum order ruled out); the measurement predates T-1354. After T-1634, run 26 all-China loads: all match, close; else compare the odd run. notes/T-1633.md
+  - Goal: After T-1634, 26 all-China loads: all signatures equal closes it; else compare the odd run's opens.
   - Other: notes/T-1605.md
 - T-1634 [P3] {L:solve-consistency} All-China load closes and reopens zones
   - Context: Every all-China load closes about 40 reached zones at about 13 s and reopens them a second later, wasting downloads.
@@ -629,10 +622,6 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
 - T-3011 [P3] {L:region-redraws} Cairo border misses the Nile
   - Context: You said (2026-11-10) the border is too far east of the river and islands, and the river should just be part of Cairo. Since 2026-11-18 (T-3671) downtown is in the zone, so the border runs along both banks; the Nile's channels themselves (about 160 m and 440 m wide at Tahrir) stay outside, since no admin unit covers the water.
   - Goal: Cairo's zone lines up with the Nile and keeps Gezira and Zamalek.
-- T-4366 [P3] {L:region-redraws} Zone oddities found by the ranking
-  - Context: From T-4364: Chengdu's Tianfu airport sits in Jianyang's zone; Shenzhen Bay is in no zone (Mansoura's wrap was fixed by its redraw). 11-26: mwh, tbt and mso have centres where the game picks a neighbour (meu, lex, hpa), so their next gate would fail as Sihui's and Zhuhai's did.
-  - Goal: Each fixed at its country's next rebuild, or left with the reason in notes.
-  - Other: notes/T-4364.md
 - T-3033 [P2] {L:region-redraws} Split rows cut by a neighbour's outline
   - Context: The outline rule is built (a build leaves out a tenth or more of another row's unit); rebuild jobs for 5 split rows plus their neighbours are listed in the notes for the queue. Bar_Elahmadi and Peyziwat need a wider cut; ten more rows split for another reason.
   - Goal: The queued rebuilds run and checks/split_zones.py lists only rows with a known cause.

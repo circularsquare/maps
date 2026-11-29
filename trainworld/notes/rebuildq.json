@@ -23,6 +23,31 @@
       "note": "first in the queue on purpose: the new recipe (v10) makes a join's market_drives step re-search every place (5,027) inside its own time limit, so no join should run before this does; replaces data/packs/market-drives.bin; measured tables: about 75 pairs change in the Plata tile, 17 in the New York tile (Norfolk +2.3% minutes at most); notes/T-3532.md"
     },
     {
+      "id": "t4710-ferries",
+      "task": "T-4710",
+      "what": "the routed drives table built again with the Hoyo Strait car ferries and every vehicle=yes ferry (sampled: no Japanese, Philippine or Nordic pair changes), every place re-searched",
+      "kind": "rebuild",
+      "after": [
+        "t3532-drives"
+      ],
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/market_drives.py",
+        "build",
+        "--jobs",
+        "{cores}"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs"
+      ],
+      "when": "any",
+      "est_min": 120,
+      "note": "the ferry list is part of the recipe, so landing T-4710 makes any join's market_drives step re-search all 5,027 places inside its limit: run this soon after landing; fetches car_ferries.tsv again (QLever, qlever.dev) and car_ferries_extra.json (Overpass); notes/T-4710.md"
+    },
+    {
       "id": "market-check",
       "task": "T-2775",
       "what": "every registered market pack checked against the registry (read only)",
