@@ -2290,6 +2290,40 @@
       "est_min": 480,
       "note": "sao is not a plan row and keeps the OD 2017 survey. Caches are built (data/raw/tier0/brazil/rais_2025_cep.npz, cnefe_cep_cells.npz), so no download. T-2437 took 12 h for 177 rows from scratch; the relaxed gate figures of T-2437 (drive factor, one-town shares) should hold, brazil.py check on 10 rows stays inside the gate. world_run plan --rebuild T-3747 was not seen to finish (it waited, likely on the packs lock): run plan first",
       "hold": "waits for Anita's yes: Brazil jobs from RAIS, northeast rows lose 17-21% of jobs, goi/bra +6-9%, about 8 h (T-3747)"
+    },
+    {
+      "id": "t4065-pull",
+      "task": "T-4065",
+      "what": "the long-trip pull table rewritten in market_pull.json (rank line 19.755 - 1.0005 ln(people), 1,298 places): every zone file's pull and every market row worked out again, then local trips and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "step",
+        "light_pass",
+        "run",
+        "--jobs",
+        "{cores}",
+        "--steps",
+        "backup,market,trips,freeze",
+        "--backup",
+        "pre-T4065"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t3501-air"
+      ],
+      "est_min": 60,
+      "note": "notes/T-4065.md. The table is already in the tree; this only carries it into the packs (market step with --full, since the table reaches every zone file's normalisers; no gate, packs themselves unchanged). Best last in the queue: rerun pipeline/market_pull.py first if rows were added or moved since (Manila, Hokkaido-style redraws), then this job again. A rebuild that runs market_zones before this already reads the new table for its own packs."
     }
   ]
 }

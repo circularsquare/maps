@@ -67,7 +67,7 @@ Generate **total** all-mode trips, then let the player's network earn rail's sha
   7.2k by rail alone in H1 2019. `px`, its
   *excess*, is how much more important the place is than its people say: the best Natural Earth 10m
   populated-places `scalerank` inside its zone's outline against the rank a place of its people has
-  (`20.80 - 1.08 ln(people)`), clipped to 0-3. Trimmed for map balance: the cap of 3 shrinks on a log
+  (`19.76 - 1.00 ln(people)` since T-4065's rewrite of the table on 2026-11-29, over 4,915 zones; it was `20.80 - 1.08`), clipped to 0-3. Trimmed for map balance: the cap of 3 shrinks on a log
   scale from 5M people within 300 km of the centre (own included) to none at 0.5M (Darwin, Anchorage,
   Reykjavík go to 0, Auckland to 2.3); Leh and Magong (Penghu) are set to 0 by hand. Beach and resort towns
   (`pipeline/market_resorts.json`: Wikidata's seaside resorts and resort towns and Wikipedia's

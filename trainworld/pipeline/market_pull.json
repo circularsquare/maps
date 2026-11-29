@@ -47,16 +47,16 @@
   ]
  },
  "rank_fit": [
-  20.801,
-  -1.0773
+  19.755,
+  -1.0005
  ],
  "places": {
   "aac": [
-   2.339,
+   2.325,
    "rank 4 (Annaba)"
   ],
   "aai": [
-   2.168,
+   2.165,
    "rank 4 (Suez)"
   ],
   "aay": [
@@ -64,11 +64,11 @@
    "resorts 90% of its people"
   ],
   "abb": [
-   0.895,
+   0.769,
    "rank 7 (Abbotsford)"
   ],
   "abd": [
-   1.679,
+   1.783,
    "rank 3 (Abu Dhabi)"
   ],
   "abe": [
@@ -76,75 +76,99 @@
    "resorts 2% of its people"
   ],
   "abn": [
-   0.066,
+   0.071,
    "rank 6 (Albany)"
   ],
+  "abw": [
+   1.175,
+   "rank 7 (Oranjestad)"
+  ],
   "abx": [
-   0.464,
+   0.441,
    "rank 6 (Abha)"
   ],
   "acb": [
-   2.373,
+   2.355,
    "rank 4 (Banda Aceh)"
   ],
+  "ach": [
+   0.135,
+   "rank 7 (Puerto Acosta)"
+  ],
   "aci": [
-   0.829,
+   0.779,
    "rank 6 (Patra)"
   ],
   "acp": [
-   2.667,
+   2.701,
    "rank 3 (Acapulco)"
   ],
   "ada": [
-   1.285,
+   1.345,
    "rank 4 (Daqing)"
   ],
   "ade": [
    1.577,
-   "rank 3 (Adelaide); trimmed from 2.52, 1.68M within 300 km"
+   "rank 3 (Adelaide); trimmed from 2.57, 1.68M within 300 km"
+  ],
+  "adj": [
+   1.596,
+   "rank 4 (Andijan)"
   ],
   "adk": [
-   0.932,
+   0.804,
    "rank 7 (Qasr Farafra)"
   ],
   "adu": [
    0.953,
-   "rank 3 (Boise); trimmed from 2.88, 1.04M within 300 km"
+   "rank 3 (Boise); trimmed from 2.89, 1.04M within 300 km"
   ],
   "adx": [
    0.085,
-   "rank 6 (Adrar); trimmed from 0.89, 0.53M within 300 km"
+   "rank 6 (Adrar); trimmed from 0.84, 0.53M within 300 km"
+  ],
+  "aen": [
+   1.308,
+   "resorts 9% of its people"
   ],
   "aez": [
    0.382,
    "resorts 3% of its people"
   ],
+  "age": [
+   3.0,
+   "rank 4 (Kristiansand)"
+  ],
   "agr": [
-   0.739,
+   0.838,
    "rank 4 (Agra)"
   ],
   "ahm": [
-   1.657,
+   1.833,
    "rank 2 (Ahmedabad)"
   ],
   "aho": [
-   0.494,
+   0.468,
    "rank 6 (Los Mochis)"
   ],
   "ahu": [
    0.857,
    "resorts 6% of its people"
   ],
+  "ahw": [
+   1.351,
+   "rank 4 (Ahvaz)"
+  ],
   "akd": [
    1.5,
    "resorts 61% of its people"
   ],
   "akh": [
-   2.144,
+   2.0,
    "rank 6 (Akhtubinsk)"
   ],
   "ako": [
-   1.315,
+   1.373,
    "rank 4 (Akola)"
   ],
   "akt": [
@@ -160,39 +184,47 @@
    "resorts 37% of its people"
   ],
   "ale": [
-   1.874,
+   2.024,
    "rank 2 (Alexandria)"
   ],
   "alf": [
-   0.362,
+   0.274,
    "rank 7 (Alxa Zuoqi)"
   ],
   "alg": [
-   2.12,
+   2.264,
    "rank 2 (Algiers)"
   ],
   "ali": [
-   1.111,
+   1.184,
    "rank 4 (Aligarh)"
   ],
   "alk": [
-   0.087,
+   0.091,
    "rank 6 (Tula)"
   ],
+  "alm": [
+   1.979,
+   "rank 3 (Almaty)"
+  ],
+  "aln": [
+   1.537,
+   "rank 4 (Najaf)"
+  ],
   "alo": [
-   0.027,
+   0.035,
    "rank 6 (Alagoinhas)"
   ],
   "alq": [
    1.867,
-   "rank 4 (Albuquerque); trimmed from 2.02, 2.10M within 300 km"
+   "rank 4 (Albuquerque); trimmed from 2.03, 2.10M within 300 km"
   ],
   "alt": [
    0.795,
-   "rank 4 (Colíder); trimmed from 3.00, 0.92M within 300 km"
+   "rank 4 (Colíder); trimmed from 2.97, 0.92M within 300 km"
   ],
   "amr": [
-   2.528,
+   2.571,
    "rank 3 (Amritsar)"
   ],
   "ams": [
@@ -208,7 +240,7 @@
    "rank 3 (Antofagasta); trimmed from 3.00, 0.61M within 300 km"
   ],
   "ank": [
-   2.303,
+   2.433,
    "rank 2 (Ankara)"
   ],
   "anl": [
@@ -216,51 +248,71 @@
    "resorts 153% of its people"
   ],
   "ans": [
-   1.138,
+   0.776,
    "rank 4 (Anshan)"
   ],
+  "aqo": [
+   1.933,
+   "rank 4 (Aqtobe); trimmed from 2.18, 2.20M within 300 km"
+  ],
+  "aqt": [
+   0.195,
+   "rank 6 (Beyneu)"
+  ],
   "aqu": [
-   0.241,
+   0.233,
    "rank 6 (Al Qunfudhah)"
   ],
   "arc": [
-   0.772,
+   0.726,
    "rank 6 (Arecibo)"
   ],
   "are": [
-   1.681,
+   1.714,
    "rank 4 (Arequipa)"
   ],
   "arg": [
-   0.652,
+   0.615,
    "rank 6 (Araguaína)"
   ],
-  "arv": [
-   0.085,
-   "resorts 1% of its people"
+  "arl": [
+   0.101,
+   "rank 6 (Ardabil)"
   ],
   "arw": [
    1.5,
    "resorts 48% of its people"
   ],
   "asa": [
-   1.482,
+   1.6,
    "rank 3 (Asansol)"
+  ],
+  "ash": [
+   2.609,
+   "rank 3 (Ashgabat)"
   ],
   "ask": [
    1.269,
-   "rank 4 (Astrakhan); trimmed from 2.01, 1.32M within 300 km"
+   "rank 4 (Astrakhan); trimmed from 2.02, 1.32M within 300 km"
   ],
   "asr": [
    0.148,
    "resorts 1% of its people"
   ],
+  "ast": [
+   2.292,
+   "rank 3 (Nur-Sultan); trimmed from 2.60, 2.90M within 300 km"
+  ],
+  "asu": [
+   2.221,
+   "rank 3 (Asunción)"
+  ],
   "asw": [
-   2.488,
+   2.463,
    "rank 4 (Aswan)"
   ],
   "asy": [
-   0.484,
+   0.601,
    "rank 4 (Asyut)"
   ],
   "ata": [
@@ -276,12 +328,16 @@
    "rank 1 (Athens)"
   ],
   "atl": [
-   2.987,
+   3.0,
    "rank 1 (Atlanta)"
   ],
+  "atu": [
+   0.071,
+   "rank 4 (Atyrau); trimmed from 2.57, 0.53M within 300 km"
+  ],
   "aty": [
-   0.378,
-   "rank 4 (Altay); trimmed from 2.35, 0.67M within 300 km"
+   0.729,
+   "rank 4 (Altay); trimmed from 2.33, 0.87M within 300 km"
   ],
   "auc": [
    2.29,
@@ -291,8 +347,12 @@
    0.916,
    "resorts 6% of its people"
   ],
+  "auo": [
+   0.468,
+   "rank 4 (Puerto Ayacucho); trimmed from 3.00, 0.72M within 300 km"
+  ],
   "aus": [
-   1.102,
+   1.176,
    "rank 4 (Austin)"
   ],
   "aut": [
@@ -300,27 +360,35 @@
    "resorts 3% of its people"
   ],
   "aya": [
-   2.414,
+   2.466,
    "rank 3 (Pingxiang)"
   ],
   "azh": [
-   2.175,
+   2.168,
    "rank 4 (Bur Said)"
   ],
   "baa": [
-   0.993,
+   1.074,
    "rank 4 (Barranquilla)"
   ],
   "bad": [
-   1.43,
+   1.623,
    "rank 2 (Bandung)"
   ],
+  "bag": [
+   2.71,
+   "rank 1 (Baghdad)"
+  ],
+  "bak": [
+   1.61,
+   "rank 3 (Baku)"
+  ],
   "bal": [
-   0.8,
+   0.895,
    "rank 4 (Baltimore)"
   ],
   "ban": [
-   1.745,
+   1.986,
    "rank 1 (Bangkok)"
   ],
   "bao": [
@@ -328,23 +396,27 @@
    "rank 2 (Baotou)"
   ],
   "bap": [
-   1.88,
+   1.898,
    "rank 4 (Bandar Lampung)"
   ],
   "bar": [
-   1.956,
+   2.111,
    "rank 2 (Barcelona)"
   ],
+  "bas": [
+   1.141,
+   "rank 4 (Basra)"
+  ],
   "bav": [
-   0.054,
-   "rank 3 (Boa Vista); trimmed from 3.00, 0.52M within 300 km"
+   0.127,
+   "rank 3 (Boa Vista); trimmed from 3.00, 0.55M within 300 km"
   ],
   "bax": [
-   1.761,
+   1.787,
    "rank 4 (Barreiras)"
   ],
   "bbo": [
-   1.775,
+   1.801,
    "rank 4 (Brest)"
   ],
   "bbp": [
@@ -352,16 +424,28 @@
    "resorts 1% of its people"
   ],
   "bbv": [
-   1.105,
+   1.036,
    "rank 6 (Béchar)"
   ],
   "bbz": [
-   1.855,
+   1.732,
    "rank 6 (Birobidzhan)"
+  ],
+  "bcr": [
+   0.639,
+   "rank 6 (Bandar-e Bushehr)"
+  ],
+  "bdb": [
+   2.073,
+   "rank 4 (Rajshahi)"
   ],
   "bdm": [
    1.5,
    "resorts 86% of its people"
+  ],
+  "bdt": [
+   2.044,
+   "rank 4 (Bukhara)"
   ],
   "bdz": [
    0.016,
@@ -372,27 +456,27 @@
    "rank 2 (Belém)"
   ],
   "beg": [
-   2.223,
+   2.288,
    "rank 3 (Belgrade)"
   ],
   "bei": [
-   2.645,
+   2.894,
    "rank 0 (Beijing)"
   ],
   "bej": [
-   2.509,
+   2.553,
    "rank 3 (Cancún)"
   ],
   "bel": [
-   1.914,
+   1.93,
    "rank 4 (Belfast)"
   ],
   "ben": [
-   2.032,
+   2.253,
    "rank 1 (Bengaluru)"
   ],
   "beo": [
-   0.175,
+   0.315,
    "rank 4 (Belo Horizonte)"
   ],
   "ber": [
@@ -400,11 +484,11 @@
    "rank 1 (Berlin)"
   ],
   "bez": [
-   0.663,
+   0.625,
    "rank 6 (Berezniki)"
   ],
   "bff": [
-   1.755,
+   1.782,
    "rank 4 (East London)"
   ],
   "bge": [
@@ -412,7 +496,7 @@
    "resorts 36% of its people"
   ],
   "bgu": [
-   2.179,
+   2.176,
    "rank 4 (Baguio)"
   ],
   "bhb": [
@@ -420,27 +504,31 @@
    "rank 3 (Bahía Blanca); trimmed from 3.00, 0.65M within 300 km"
   ],
   "bho": [
-   1.85,
+   1.942,
    "rank 3 (Bhopal)"
   ],
   "bhu": [
-   2.73,
+   2.758,
    "rank 3 (Bhubaneswar)"
   ],
   "bim": [
-   2.06,
+   2.065,
    "rank 4 (Raba)"
   ],
   "biq": [
-   1.641,
+   1.676,
    "rank 4 (Bei'an)"
   ],
   "bir": [
-   0.898,
+   0.986,
    "rank 4 (Birmingham)"
   ],
+  "bis": [
+   2.213,
+   "rank 3 (Bishkek)"
+  ],
   "bit": [
-   0.786,
+   0.668,
    "rank 7 (Bintulu)"
   ],
   "bix": [
@@ -448,24 +536,48 @@
    "resorts 2% of its people"
   ],
   "biz": [
-   1.872,
+   1.89,
    "rank 4 (Bilbao)"
   ],
+  "bjn": [
+   0.675,
+   "rank 6 (Birjand)"
+  ],
   "bkr": [
-   0.615,
+   0.58,
    "rank 6 (Biskra)"
   ],
+  "bkz": [
+   2.02,
+   "rank 3 (Qaraghandy); trimmed from 2.97, 2.36M within 300 km"
+  ],
+  "blb": [
+   1.994,
+   "rank 4 (Türkmenbaşy); trimmed from 2.81, 2.31M within 300 km"
+  ],
   "blk": [
-   0.244,
+   0.236,
    "rank 6 (Belgorod)"
   ],
   "bly": [
-   0.475,
+   0.451,
    "rank 6 (Balakovo)"
   ],
   "bmc": [
-   0.539,
+   0.51,
    "rank 6 (Ithaca)"
+  ],
+  "bmy": [
+   0.035,
+   "rank 6 (Bamian)"
+  ],
+  "bna": [
+   0.082,
+   "rank 7 (Buenaventura)"
+  ],
+  "bnb": [
+   2.27,
+   "rank 4 (Bandar-e-Abbas)"
   ],
   "bnd": [
    1.249,
@@ -480,7 +592,7 @@
    "resorts 1% of its people"
   ],
   "bnx": [
-   0.226,
+   0.219,
    "rank 6 (Pangkalpinang)"
   ],
   "bod": [
@@ -500,43 +612,43 @@
    "resorts 56% of its people"
   ],
   "bor": [
-   1.351,
+   1.407,
    "rank 4 (Bordeaux)"
   ],
   "bos": [
-   2.205,
+   2.437,
    "rank 2 (Boston)"
   ],
   "bot": [
-   0.06,
+   0.065,
    "rank 6 (Đồng Hới)"
   ],
   "bra": [
-   2.692,
+   2.794,
    "rank 2 (Brasília)"
   ],
   "brg": [
-   0.653,
+   0.616,
    "rank 6 (Bragança)"
   ],
   "bri": [
-   1.927,
+   2.013,
    "rank 3 (Brisbane)"
   ],
   "brj": [
-   1.732,
+   1.761,
    "rank 4 (Bratislava)"
   ],
   "brs": [
-   0.439,
+   0.417,
    "rank 6 (Breves)"
   ],
   "bru": [
-   2.904,
+   2.992,
    "rank 2 (Brussels)"
   ],
   "brx": [
-   1.583,
+   1.622,
    "rank 4 (Bern)"
   ],
   "bry": [
@@ -548,15 +660,15 @@
    "resorts 1% of its people"
   ],
   "bte": [
-   0.528,
+   0.5,
    "rank 6 (Chico)"
   ],
   "btg": [
-   0.649,
+   0.613,
    "rank 6 (Batangas)"
   ],
   "btt": [
-   2.519,
+   2.491,
    "rank 4 (Battambang)"
   ],
   "buc": [
@@ -564,27 +676,27 @@
    "rank 2 (Bucharest)"
   ],
   "bud": [
-   2.739,
+   2.839,
    "rank 2 (Budapest)"
   ],
   "bue": [
-   2.016,
+   2.243,
    "rank 1 (Buenos Aires)"
   ],
   "buf": [
-   2.761,
+   2.787,
    "rank 3 (Buffalo)"
   ],
   "buk": [
-   1.335,
+   1.392,
    "rank 4 (George Town)"
   ],
   "bur": [
-   0.909,
+   0.996,
    "rank 4 (Bursa)"
   ],
   "bus": [
-   0.377,
+   0.471,
    "rank 4 (Busan)"
   ],
   "bux": [
@@ -592,7 +704,7 @@
    "resorts 10% of its people"
   ],
   "buy": [
-   1.545,
+   1.587,
    "rank 4 (Ulyanovsk)"
   ],
   "bvl": [
@@ -600,12 +712,16 @@
    "rank 6 (Pocatello); resorts 12% of its people"
   ],
   "bwc": [
-   2.244,
+   2.236,
    "rank 4 (Sault Ste. Marie)"
   ],
   "bya": [
-   1.721,
+   1.751,
    "rank 4 (Bryansk)"
+  ],
+  "byn": [
+   2.018,
+   "rank 3 (Erdenet); trimmed from 3.00, 2.35M within 300 km"
   ],
   "byu": [
    0.493,
@@ -613,30 +729,34 @@
   ],
   "bzi": [
    0.922,
-   "rank 6 (Olovyannaya); trimmed from 1.42, 1.01M within 300 km"
+   "rank 6 (Olovyannaya); trimmed from 1.33, 1.01M within 300 km"
+  ],
+  "caa": [
+   3.0,
+   "rank 1 (Caracas)"
   ],
   "cad": [
    0.125,
    "resorts 1% of its people"
   ],
   "cae": [
-   1.873,
+   1.891,
    "rank 4 (Guaymas)"
   ],
   "cag": [
-   2.428,
+   2.478,
    "rank 3 (Calgary)"
   ],
   "cai": [
-   2.354,
+   2.623,
    "rank 0 (Cairo)"
   ],
   "cal": [
-   2.797,
+   2.892,
    "rank 2 (Cali)"
   ],
   "cam": [
-   0.823,
+   0.916,
    "rank 4 (Campinas)"
   ],
   "cap": [
@@ -656,7 +776,7 @@
    "resorts 1% of its people"
   ],
   "caw": [
-   1.714,
+   1.744,
    "rank 4 (Catania)"
   ],
   "cbb": [
@@ -668,43 +788,55 @@
    "resorts 2% of its people"
   ],
   "cbe": [
-   0.682,
+   0.643,
    "rank 6 (Chillán)"
   ],
+  "cbk": [
+   2.715,
+   "rank 3 (Ciudad Guayana)"
+  ],
   "cbx": [
-   1.813,
+   1.836,
    "rank 4 (Cuiabá)"
   ],
   "ccd": [
-   0.197,
+   0.192,
    "rank 6 (Gualeguaychú)"
   ],
   "cci": [
-   0.803,
+   0.755,
    "rank 6 (Douglas)"
   ],
   "cck": [
-   1.774,
+   1.8,
    "rank 4 (Cuttack)"
   ],
+  "ccp": [
+   1.142,
+   "rank 6 (Concepción)"
+  ],
   "ccx": [
-   2.086,
+   2.089,
    "rank 4 (Cuenca)"
   ],
+  "cda": [
+   2.089,
+   "rank 4 (Ciudad del Este)"
+  ],
   "cdo": [
-   2.02,
+   2.028,
    "rank 4 (Shreveport)"
   ],
   "ceb": [
-   1.563,
+   1.675,
    "rank 3 (Cebu)"
   ],
   "cec": [
-   2.205,
+   2.199,
    "rank 4 (Burlington)"
   ],
   "ceg": [
-   2.097,
+   2.1,
    "rank 4 (Nalchik)"
   ],
   "cer": [
@@ -716,87 +848,99 @@
    "resorts 4% of its people"
   ],
   "ceu": [
-   2.635,
+   2.457,
    "rank 6 (Ceuta)"
   ],
   "cga": [
    2.037,
-   "rank 3 (Lhasa); trimmed from 2.23, 2.39M within 300 km"
+   "rank 3 (Lhasa); trimmed from 2.30, 2.39M within 300 km"
+  ],
+  "cge": [
+   0.188,
+   "rank 6 (Camagüey)"
+  ],
+  "cha": [
+   2.078,
+   "rank 2 (Chattogram)"
   ],
   "chc": [
-   2.173,
+   2.312,
    "rank 2 (Changchun)"
   ],
   "chd": [
-   0.637,
+   0.744,
    "rank 4 (Chandigarh)"
   ],
   "che": [
-   1.474,
+   1.521,
    "rank 4 (Chelyabinsk)"
   ],
   "chg": [
-   1.9,
+   2.131,
    "rank 1 (Chengdu)"
   ],
   "chh": [
-   1.207,
+   1.273,
    "rank 4 (Aurangabad)"
   ],
   "chi": [
    1.918,
-   "rank 3 (Chihuahua); trimmed from 2.62, 2.18M within 300 km"
+   "rank 3 (Chihuahua); trimmed from 2.66, 2.18M within 300 km"
   ],
   "chn": [
-   1.241,
+   1.446,
    "rank 2 (Chennai)"
   ],
   "cho": [
-   1.399,
+   1.593,
    "rank 2 (Chongqing)"
   ],
   "chp": [
-   0.064,
+   0.068,
    "rank 6 (Ometepec)"
   ],
   "chs": [
-   1.898,
+   2.057,
    "rank 2 (Changsha)"
   ],
   "chv": [
-   1.922,
+   1.937,
    "rank 4 (Vologda)"
   ],
   "chx": [
-   0.121,
+   0.122,
    "rank 6 (Xapeco)"
   ],
   "cic": [
-   2.594,
+   2.775,
    "rank 1 (Chicago)"
   ],
   "cie": [
-   0.277,
+   0.267,
    "rank 6 (Edinburgh)"
   ],
   "cin": [
-   2.115,
+   2.187,
    "rank 3 (Cincinnati)"
   ],
   "cit": [
-   0.619,
+   0.584,
    "rank 6 (Klerksdorp)"
   ],
   "cja": [
-   0.19,
+   0.186,
    "rank 6 (Cajamarca)"
+  ],
+  "cje": [
+   2.269,
+   "rank 4 (Türkmenabat)"
   ],
   "clc": [
    0.09,
    "resorts 1% of its people"
   ],
   "cle": [
-   2.308,
+   2.367,
    "rank 3 (Cleveland)"
   ],
   "cln": [
@@ -812,23 +956,23 @@
    "rank 4 (Corumbá); trimmed from 3.00, 1.47M within 300 km"
   ],
   "cmc": [
-   1.879,
+   1.897,
    "rank 4 (Savannah)"
   ],
   "cmd": [
    2.064,
-   "rank 3 (Campo Grande); trimmed from 2.77, 2.44M within 300 km"
+   "rank 3 (Campo Grande); trimmed from 2.79, 2.44M within 300 km"
   ],
   "cme": [
-   2.59,
-   "rank 4 (Campeche); trimmed from 2.59, 3.65M within 300 km"
+   2.562,
+   "rank 4 (Campeche)"
   ],
   "cmu": [
-   0.813,
+   0.764,
    "rank 6 (Brownsville)"
   ],
   "cne": [
-   2.626,
+   2.662,
    "rank 3 (Concepción)"
   ],
   "cnk": [
@@ -840,19 +984,19 @@
    "resorts 1% of its people"
   ],
   "cns": [
-   2.373,
+   2.356,
    "rank 4 (Constanța)"
   ],
   "cnt": [
-   1.97,
+   1.982,
    "rank 4 (Constantine)"
   ],
   "cnz": [
-   1.771,
+   1.797,
    "rank 4 (Wuzhou)"
   ],
   "cod": [
-   2.192,
+   2.188,
    "rank 4 (Córdoba)"
   ],
   "coe": [
@@ -860,12 +1004,16 @@
    "resorts 7% of its people"
   ],
   "cof": [
-   2.036,
+   2.043,
    "rank 4 (Neuquén)"
   ],
   "coi": [
-   1.64,
+   1.746,
    "rank 3 (Coimbatore)"
+  ],
+  "coj": [
+   0.82,
+   "rank 6 (Cobija); trimmed from 2.24, 0.94M within 300 km"
   ],
   "cop": [
    3.0,
@@ -873,10 +1021,10 @@
   ],
   "coq": [
    1.111,
-   "rank 4 (Copiapó); trimmed from 1.74, 1.17M within 300 km"
+   "rank 4 (Copiapó); trimmed from 1.77, 1.17M within 300 km"
   ],
   "cor": [
-   2.314,
+   2.373,
    "rank 3 (Córdoba)"
   ],
   "cpb": [
@@ -884,27 +1032,31 @@
    "rank 4 (Sydney); trimmed from 3.00, 1.42M within 300 km"
   ],
   "cpc": [
-   2.166,
+   2.163,
    "rank 4 (Salta)"
   ],
+  "cpe": [
+   0.124,
+   "resorts 1% of its people"
+  ],
   "cph": [
-   0.866,
+   0.814,
    "rank 6 (La Rioja)"
   ],
   "cpn": [
-   2.701,
-   "rank 3 (Posadas); trimmed from 3.00, 3.98M within 300 km"
+   3.0,
+   "rank 3 (Posadas)"
   ],
   "cpt": [
-   1.391,
+   1.444,
    "rank 4 (Tucumán)"
   ],
   "cpv": [
-   0.764,
+   0.719,
    "rank 6 (Catamarca)"
   ],
   "crb": [
-   0.875,
+   0.751,
    "rank 7 (Nelson)"
   ],
   "crc": [
@@ -920,15 +1072,15 @@
    "resorts 3% of its people"
   ],
   "crn": [
-   2.426,
+   2.405,
    "rank 4 (Podgorica)"
   ],
   "cro": [
    2.373,
-   "rank 4 (Pucallpa); trimmed from 2.75, 3.09M within 300 km"
+   "rank 4 (Pucallpa); trimmed from 2.70, 3.09M within 300 km"
   ],
   "crs": [
-   2.504,
+   2.416,
    "rank 3 (Cartagena)"
   ],
   "crw": [
@@ -940,27 +1092,39 @@
    "rank 3 (Cusco); trimmed from 3.00, 3.80M within 300 km"
   ],
   "csi": [
-   2.953,
+   2.965,
    "rank 3 (Chișinău)"
+  ],
+  "cso": [
+   1.241,
+   "rank 6 (Colón)"
+  ],
+  "csr": [
+   1.428,
+   "rank 4 (Castries); trimmed from 3.00, 1.50M within 300 km"
   ],
   "css": [
    0.56,
    "rank 3 (Bismarck); trimmed from 3.00, 0.77M within 300 km"
   ],
+  "ctg": [
+   0.241,
+   "resorts 2% of its people"
+  ],
   "cto": [
-   0.049,
+   0.055,
    "rank 6 (Vigan)"
   ],
   "cub": [
-   1.655,
+   1.689,
    "rank 4 (Wilmington)"
   ],
   "cud": [
-   1.596,
+   1.634,
    "rank 4 (Augusta)"
   ],
   "cul": [
-   1.764,
+   1.79,
    "rank 4 (Culiacán)"
   ],
   "cum": [
@@ -968,35 +1132,51 @@
    "resorts 2% of its people"
   ],
   "cur": [
-   2.642,
+   2.749,
    "rank 2 (Curitiba)"
   ],
+  "cuw": [
+   0.602,
+   "rank 7 (Willemstad)"
+  ],
   "cxi": [
-   1.672,
+   1.705,
    "rank 4 (Caxias do Sul)"
+  ],
+  "cxs": [
+   0.352,
+   "resorts 2% of its people"
   ],
   "cxx": [
    0.085,
    "resorts 1% of its people"
+  ],
+  "cyf": [
+   3.0,
+   "rank 4 (Freeport)"
   ],
   "dad": [
    0.039,
    "resorts 0% of its people"
   ],
   "daj": [
-   1.262,
+   1.324,
    "rank 4 (Daejeon)"
   ],
   "dal": [
-   0.193,
+   0.331,
    "rank 4 (Dalian)"
   ],
+  "das": [
+   2.011,
+   "rank 4 (Sundsvall)"
+  ],
   "dav": [
-   2.118,
+   2.19,
    "rank 3 (Davao)"
   ],
   "day": [
-   0.498,
+   0.471,
    "rank 6 (Harrisburg)"
   ],
   "dbb": [
@@ -1012,27 +1192,31 @@
    "rank 1 (Denver)"
   ],
   "des": [
-   0.543,
+   0.514,
    "rank 6 (Klamath Falls)"
   ],
   "det": [
-   2.35,
+   2.477,
    "rank 2 (Detroit)"
   ],
   "dev": [
    0.164,
    "resorts 1% of its people"
   ],
+  "dha": [
+   0.647,
+   "rank 2 (Dhaka)"
+  ],
   "dhd": [
-   2.432,
+   2.482,
    "rank 3 (Bhilai)"
   ],
   "dhn": [
-   0.879,
+   0.969,
    "rank 4 (Dhanbad)"
   ],
   "dhr": [
-   1.095,
+   1.169,
    "rank 4 (Hubballi)"
   ],
   "div": [
@@ -1040,47 +1224,51 @@
    "resorts 1% of its people"
   ],
   "dll": [
-   1.724,
+   1.896,
    "rank 2 (Dallas)"
   ],
   "dni": [
-   0.937,
+   1.022,
    "rank 4 (Neijiang)"
   ],
   "dnp": [
-   1.397,
+   1.449,
    "rank 4 (Dnipro)"
   ],
   "doc": [
-   2.825,
+   2.847,
    "rank 3 (Omaha)"
   ],
   "dog": [
-   1.387,
+   1.582,
    "rank 2 (Dongguan)"
   ],
   "doh": [
-   1.01,
+   1.083,
    "rank 4 (Doha)"
   ],
+  "dol": [
+   2.67,
+   "rank 3 (Dili); trimmed from 3.00, 3.88M within 300 km"
+  ],
   "doy": [
-   0.483,
+   0.458,
    "rank 6 (Carlsbad)"
   ],
   "drd": [
-   1.646,
+   1.681,
    "rank 4 (Dresden)"
   ],
   "drk": [
-   2.086,
+   2.089,
    "rank 4 (Worcester)"
   ],
   "drn": [
-   0.201,
+   0.196,
    "rank 6 (San Salvador de Jujuy)"
   ],
   "drs": [
-   0.255,
+   0.175,
    "rank 7 (Durrës)"
   ],
   "dua": [
@@ -1091,16 +1279,28 @@
    3.0,
    "rank 2 (Dublin)"
   ],
+  "duh": [
+   2.524,
+   "rank 3 (Dushanbe)"
+  ],
   "dur": [
-   2.469,
+   2.588,
    "rank 2 (Durban)"
   ],
+  "dvi": [
+   2.091,
+   "rank 4 (David)"
+  ],
   "dwu": [
-   2.103,
+   2.105,
    "rank 4 (Shizuishan)"
   ],
+  "dxa": [
+   1.686,
+   "rank 6 (Darkhan)"
+  ],
   "dyu": [
-   0.284,
+   0.273,
    "rank 6 (Birsk)"
   ],
   "dzn": [
@@ -1108,7 +1308,7 @@
    "rank 4 (Kyzyl); trimmed from 3.00, 0.98M within 300 km"
   ],
   "eaa": [
-   1.468,
+   1.515,
    "rank 4 (Baton Rouge)"
   ],
   "ead": [
@@ -1148,15 +1348,15 @@
    "resorts 47% of its people"
   ],
   "elo": [
-   2.054,
+   2.06,
    "rank 4 (El Paso)"
   ],
   "elp": [
-   1.812,
+   1.835,
    "rank 4 (Colorado Springs)"
   ],
   "eno": [
-   2.004,
+   2.013,
    "rank 4 (Middelburg)"
   ],
   "ens": [
@@ -1176,23 +1376,23 @@
    "resorts 11% of its people"
   ],
   "fac": [
-   0.316,
+   0.303,
    "rank 6 (Frankfort)"
   ],
   "fay": [
-   1.757,
+   1.784,
    "rank 4 (El Faiyum)"
   ],
   "fei": [
-   2.763,
+   2.789,
    "rank 3 (Feira de Santana)"
   ],
   "fez": [
-   2.476,
+   2.522,
    "rank 3 (Fez)"
   ],
   "fie": [
-   0.444,
+   0.421,
    "resorts 3% of its people"
   ],
   "fin": [
@@ -1212,39 +1412,51 @@
    "resorts 15% of its people"
   ],
   "flr": [
-   2.644,
+   2.679,
    "rank 3 (Florianópolis)"
   ],
   "fom": [
-   0.343,
+   0.257,
    "rank 7 (Formosa)"
   ],
   "foo": [
-   2.19,
-   "rank 4 (Formosa); trimmed from 2.44, 2.68M within 300 km"
+   2.421,
+   "rank 4 (Formosa)"
   ],
   "for": [
-   2.501,
+   2.617,
    "rank 2 (Fortaleza)"
   ],
   "fra": [
-   2.527,
+   2.641,
    "rank 2 (Frankfurt)"
   ],
   "frc": [
-   0.243,
+   0.235,
    "rank 6 (Franca)"
   ],
+  "frd": [
+   0.688,
+   "rank 6 (San Fernando de Apure)"
+  ],
+  "frg": [
+   0.177,
+   "rank 6 (Fargona)"
+  ],
+  "frh": [
+   0.155,
+   "rank 6 (Farah)"
+  ],
   "frn": [
-   1.465,
+   1.513,
    "rank 4 (Florence)"
   ],
   "frs": [
-   1.54,
+   1.439,
    "rank 6 (Maryborough)"
   ],
   "fru": [
-   1.753,
+   1.78,
    "rank 4 (Fresno)"
   ],
   "fud": [
@@ -1252,20 +1464,24 @@
    "resorts 2% of its people"
   ],
   "fue": [
-   0.819,
+   0.913,
    "rank 4 (Mianyang)"
   ],
   "fuk": [
-   0.154,
+   0.295,
    "rank 4 (Fukuoka)"
   ],
   "fuz": [
-   2.158,
+   2.299,
    "rank 2 (Fuzhou)"
   ],
   "gad": [
    2.328,
    "rank 3 (Bandar Seri Begawan); trimmed from 3.00, 2.99M within 300 km"
+  ],
+  "gaq": [
+   0.085,
+   "rank 8 (Tskhinvali)"
   ],
   "gar": [
    0.167,
@@ -1276,15 +1492,15 @@
    "resorts 5% of its people"
   ],
   "gdz": [
-   2.804,
+   2.827,
    "rank 3 (Zagreb)"
   ],
   "gea": [
-   0.654,
+   0.617,
    "rank 6 (Viedma)"
   ],
   "geb": [
-   0.649,
+   0.612,
    "rank 6 (Goya)"
   ],
   "gee": [
@@ -1292,27 +1508,27 @@
    "rank 1 (Geneva)"
   ],
   "geg": [
-   2.238,
+   2.23,
    "rank 4 (George)"
   ],
   "gei": [
-   1.612,
+   1.649,
    "rank 4 (Gejiu)"
   ],
   "gel": [
-   1.691,
+   1.722,
    "rank 4 (General Santos)"
   ],
   "gem": [
-   0.842,
+   0.791,
    "rank 6 (Goulimine)"
   ],
   "gen": [
    1.607,
-   "rank 3 (Mar del Plata); trimmed from 2.72, 1.72M within 300 km"
+   "rank 3 (Mar del Plata); trimmed from 2.75, 1.72M within 300 km"
   ],
   "geu": [
-   0.714,
+   0.672,
    "rank 6 (Vryburg)"
   ],
   "ghd": [
@@ -1320,7 +1536,7 @@
    "rank 3 (Ghardaia)"
   ],
   "ghy": [
-   0.56,
+   0.53,
    "rank 6 (El Kharga)"
   ],
   "gir": [
@@ -1328,11 +1544,11 @@
    "resorts 16% of its people"
   ],
   "gla": [
-   2.315,
+   2.323,
    "rank 3 (Glasgow)"
   ],
   "glz": [
-   0.101,
+   0.032,
    "rank 7 (Kirs)"
   ],
   "gno": [
@@ -1340,27 +1556,31 @@
    "resorts 57% of its people"
   ],
   "gns": [
-   0.513,
+   0.485,
    "rank 6 (Garanhuns)"
   ],
   "gnz": [
-   1.784,
+   1.808,
    "rank 4 (Zhangye)"
   ],
   "goa": [
-   0.571,
+   0.54,
    "rank 6 (Governador Valadares)"
   ],
   "goi": [
-   2.888,
+   2.977,
    "rank 2 (Goiânia)"
   ],
   "gol": [
-   1.991,
+   2.001,
    "rank 4 (Gold Coast)"
   ],
+  "got": [
+   1.815,
+   "rank 7 (Visby)"
+  ],
   "gra": [
-   1.966,
+   1.978,
    "rank 4 (Las Palmas)"
   ],
   "grb": [
@@ -1368,11 +1588,11 @@
    "rank 4 (Bendigo)"
   ],
   "grh": [
-   1.059,
+   1.135,
    "rank 4 (Bhagalpur)"
   ],
   "grl": [
-   0.426,
+   0.405,
    "rank 6 (Gorno Altaysk)"
   ],
   "grn": [
@@ -1380,71 +1600,83 @@
    "rank 6 (Granada‎); resorts 5% of its people"
   ],
   "grr": [
-   2.351,
+   2.335,
    "rank 4 (Portland)"
   ],
   "grs": [
-   2.581,
+   2.549,
    "rank 4 (Griffith)"
   ],
   "grt": [
-   1.151,
-   "rank 6 (Sudbury); trimmed from 1.18, 1.21M within 300 km"
+   1.106,
+   "rank 6 (Sudbury)"
   ],
   "grz": [
-   2.159,
+   2.157,
    "rank 4 (Grozny)"
   ],
+  "gta": [
+   0.599,
+   "rank 6 (Guantánamo)"
+  ],
   "gua": [
-   0.799,
+   1.036,
    "rank 2 (Guangzhou)"
   ],
   "gud": [
-   2.055,
+   2.203,
    "rank 2 (Guadalajara)"
   ],
   "gui": [
-   2.28,
+   2.412,
    "rank 2 (Guiyang)"
   ],
+  "guj": [
+   0.567,
+   "rank 4 (Gujranwala)"
+  ],
   "gul": [
-   0.363,
+   0.275,
    "rank 7 (Guadalajara)"
   ],
+  "gut": [
+   1.582,
+   "rank 3 (Guatemala City)"
+  ],
   "guw": [
-   1.374,
+   1.428,
    "rank 4 (Dispur)"
   ],
   "guy": [
-   2.583,
+   2.694,
    "rank 2 (Guayaquil)"
   ],
   "gwa": [
-   1.394,
+   1.447,
    "rank 4 (Gwalior)"
   ],
   "gwn": [
-   1.217,
+   1.283,
    "rank 4 (Gwangju)"
   ],
   "gyn": [
-   0.452,
+   0.429,
    "rank 6 (Erenhot)"
   ],
   "hab": [
-   1.308,
+   1.367,
    "rank 4 (Ankang)"
   ],
   "hac": [
-   1.785,
+   1.81,
    "rank 4 (Huancayo)"
   ],
   "had": [
-   1.201,
+   1.267,
    "rank 4 (Handan)"
   ],
   "hag": [
-   1.297,
+   1.499,
    "rank 2 (Hangzhou)"
   ],
   "hak": [
@@ -1452,35 +1684,51 @@
    "resorts 9% of its people"
   ],
   "hal": [
-   0.873,
+   0.82,
    "rank 6 (Huancavelica)"
   ],
   "ham": [
-   2.739,
+   2.838,
    "rank 2 (Hamburg)"
   ],
   "hao": [
-   1.525,
+   1.711,
    "rank 2 (Hanoi)"
   ],
   "har": [
-   2.16,
+   2.301,
    "rank 2 (Harbin)"
+  ],
+  "hav": [
+   3.0,
+   "rank 2 (Havana)"
   ],
   "hea": [
    1.151,
    "resorts 8% of its people"
   ],
+  "hef": [
+   0.124,
+   "rank 4 (Hefei)"
+  ],
   "hel": [
-   2.914,
-   "rank 2 (Helsinki); trimmed from 3.00, 4.68M within 300 km"
+   3.0,
+   "rank 2 (Helsinki)"
   ],
   "hem": [
-   1.936,
+   1.95,
    "rank 4 (Hermosillo)"
   ],
+  "her": [
+   1.52,
+   "rank 4 (Herat)"
+  ],
+  "hex": [
+   0.826,
+   "rank 6 (Ciudad Bolívar)"
+  ],
   "hgn": [
-   1.122,
+   1.194,
    "rank 4 (Hengyang)"
   ],
   "hih": [
@@ -1488,11 +1736,15 @@
    "rank 6 (Wick); resorts 12% of its people"
   ],
   "hij": [
-   2.808,
+   2.902,
    "rank 2 (Hiroshima)"
   ],
+  "his": [
+   0.029,
+   "resorts 0% of its people"
+  ],
   "hit": [
-   2.603,
+   2.641,
    "rank 3 (Jackson)"
   ],
   "hle": [
@@ -1505,26 +1757,30 @@
   ],
   "hlm": [
    1.169,
-   "rank 4 (Ternate); trimmed from 2.34, 1.23M within 300 km"
+   "rank 4 (Ternate); trimmed from 2.32, 1.23M within 300 km"
   ],
   "hma": [
-   0.622,
+   0.587,
    "rank 6 (Ayacucho)"
   ],
+  "hmd": [
+   1.61,
+   "rank 4 (Hamadan)"
+  ],
   "hml": [
-   1.935,
+   1.949,
    "rank 4 (Hamilton)"
   ],
   "hoc": [
-   1.0,
+   1.224,
    "rank 2 (Ho Chi Minh City)"
   ],
   "hod": [
-   1.283,
+   1.343,
    "rank 4 (Lviv)"
   ],
   "hoh": [
-   0.904,
+   0.992,
    "rank 4 (Hohhot)"
   ],
   "hon": [
@@ -1536,11 +1792,11 @@
    "rank 2 (Honolulu); trimmed from 3.00, 1.45M within 300 km"
   ],
   "hoq": [
-   1.112,
+   1.185,
    "rank 4 (Tongliao)"
   ],
   "hos": [
-   2.823,
+   2.987,
    "rank 1 (Houston)"
   ],
   "hou": [
@@ -1548,7 +1804,7 @@
    "rank 3 (Reykjavík); trimmed from 3.00, 0.23M within 300 km; resorts 4% of its people"
   ],
   "hrs": [
-   0.68,
+   0.641,
    "rank 6 (Biloxi)"
   ],
   "hry": [
@@ -1560,11 +1816,11 @@
    "rank 7 (Ajaccio); resorts 6% of its people"
   ],
   "hte": [
-   0.458,
+   0.435,
    "rank 6 (Limoges)"
   ],
   "hua": [
-   1.3,
+   1.359,
    "rank 4 (Huaiyin)"
   ],
   "hud": [
@@ -1576,19 +1832,23 @@
    "resorts 2% of its people"
   ],
   "huz": [
-   0.447,
+   0.425,
    "rank 6 (Huaraz)"
   ],
   "hwa": [
    1.316,
-   "rank 4 (Hilo); trimmed from 3.00, 1.37M within 300 km"
+   "rank 4 (Hilo); trimmed from 2.94, 1.37M within 300 km"
   ],
   "hyd": [
-   1.402,
+   1.597,
    "rank 2 (Hyderabad)"
   ],
+  "hye": [
+   1.751,
+   "rank 3 (Hyderabad)"
+  ],
   "iai": [
-   1.725,
+   1.754,
    "rank 4 (Iași)"
   ],
   "ica": [
@@ -1596,11 +1856,11 @@
    "rank 3 (Ica)"
   ],
   "ili": [
-   2.545,
+   2.587,
    "rank 3 (Iloilo)"
   ],
   "ilk": [
-   1.747,
+   1.774,
    "rank 4 (Samsun)"
   ],
   "ill": [
@@ -1608,20 +1868,24 @@
    "resorts 7% of its people"
   ],
   "ina": [
-   1.142,
+   1.213,
    "rank 4 (Indianapolis)"
   ],
   "inc": [
-   0.584,
+   0.551,
    "rank 6 (Lansing)"
   ],
   "ind": [
-   0.473,
+   0.591,
    "rank 4 (Indore)"
   ],
   "inh": [
-   1.742,
+   1.77,
    "rank 4 (Mbabane)"
+  ],
+  "inn": [
+   0.923,
+   "rank 6 (Lillehammer)"
   ],
   "iqu": [
    1.029,
@@ -1632,31 +1896,43 @@
    "rank 3 (Irkutsk); trimmed from 3.00, 2.35M within 300 km"
   ],
   "irl": [
-   0.424,
+   0.403,
    "rank 6 (Iraklio)"
   ],
+  "isf": [
+   2.099,
+   "rank 3 (Isfahan)"
+  ],
   "isi": [
-   0.203,
+   0.127,
    "rank 7 (Ishim)"
+  ],
+  "isl": [
+   1.295,
+   "rank 3 (Islamabad)"
   ],
   "iso": [
    1.5,
    "resorts 34% of its people"
   ],
   "iss": [
-   0.74,
+   0.625,
    "rank 7 (Nazyvayevsk)"
   ],
   "ist": [
-   2.877,
+   3.0,
    "rank 0 (Istanbul)"
   ],
+  "isx": [
+   1.43,
+   "rank 7 (Nueva Gerona)"
+  ],
   "isy": [
-   0.218,
+   0.217,
    "resorts 1% of its people"
   ],
   "itb": [
-   0.082,
+   0.086,
    "rank 6 (Ilhéus)"
   ],
   "itj": [
@@ -1664,51 +1940,59 @@
    "resorts 18% of its people"
   ],
   "itm": [
-   0.104,
+   0.035,
    "rank 7 (Itumbiara)"
   ],
+  "ivm": [
+   0.481,
+   "rank 3 (Georgetown); trimmed from 3.00, 0.72M within 300 km"
+  ],
+  "ixr": [
+   0.127,
+   "rank 8 (Lethem); trimmed from 1.44, 0.55M within 300 km"
+  ],
   "izm": [
-   0.505,
+   0.621,
    "rank 4 (İzmir)"
   ],
   "jab": [
-   1.148,
+   1.218,
    "rank 4 (Jabalpur)"
   ],
   "jai": [
-   2.305,
+   2.435,
    "rank 2 (Jaipur)"
   ],
   "jak": [
-   2.101,
+   2.388,
    "rank 0 (Jakarta)"
   ],
   "jal": [
-   1.524,
+   1.567,
    "rank 4 (Jullundur)"
   ],
   "jam": [
-   1.972,
+   2.055,
    "rank 3 (Jamshedpur)"
   ],
   "jas": [
-   1.718,
+   1.748,
    "rank 4 (Jacksonville)"
   ],
   "jau": [
-   1.416,
+   1.312,
    "rank 4 (Jammu)"
   ],
   "jck": [
-   0.646,
+   0.61,
    "rank 6 (Medford)"
   ],
   "jed": [
-   2.129,
+   2.272,
    "rank 2 (Jeddah)"
   ],
   "jeq": [
-   0.292,
+   0.281,
    "rank 6 (Jequié)"
   ],
   "jer": [
@@ -1716,15 +2000,15 @@
    "rank 3 (Jerusalem)"
   ],
   "jgx": [
-   0.905,
+   0.993,
    "rank 4 (Bose)"
   ],
   "jil": [
-   1.225,
+   1.29,
    "rank 4 (Jilin)"
   ],
   "jin": [
-   2.073,
+   2.219,
    "rank 2 (Jinan)"
   ],
   "jip": [
@@ -1732,171 +2016,211 @@
    "rank 3 (Vilhena); trimmed from 3.00, 0.79M within 300 km"
   ],
   "jla": [
-   1.069,
+   1.145,
    "rank 4 (Ulan Hot)"
   ],
   "jnl": [
-   0.883,
+   0.972,
    "rank 4 (Yueyang)"
   ],
   "jod": [
-   1.453,
+   1.501,
    "rank 4 (Jodhpur)"
   ],
   "joh": [
-   2.379,
+   2.575,
    "rank 1 (Johannesburg)"
   ],
   "jok": [
-   0.56,
+   0.53,
    "rank 6 (Jönköping)"
   ],
+  "kab": [
+   3.0,
+   "rank 1 (Kabul)"
+  ],
   "kac": [
-   1.116,
+   1.188,
    "rank 4 (Kansas City)"
   ],
   "kao": [
-   1.754,
+   1.703,
    "rank 3 (Kaohsiung)"
   ],
   "kap": [
-   2.179,
+   2.318,
    "rank 2 (Kanpur)"
   ],
+  "kar": [
+   0.981,
+   "rank 2 (Karachi)"
+  ],
   "kav": [
-   1.087,
+   1.161,
    "rank 4 (Kolhapur)"
   ],
-  "kax": [
-   0.315,
-   "rank 7 (Ticul)"
-  ],
   "kaz": [
-   2.497,
+   2.542,
    "rank 3 (Kazan)"
   ],
   "kba": [
-   1.55,
-   "rank 4 (Ulan-Ude); trimmed from 2.27, 1.64M within 300 km"
+   1.681,
+   "rank 4 (Ulan-Ude); trimmed from 2.26, 1.82M within 300 km"
+  ],
+  "kbk": [
+   0.041,
+   "rank 6 (Kerman)"
   ],
   "kce": [
-   0.146,
+   0.139,
    "resorts 1% of its people"
   ],
   "kch": [
-   2.314,
+   2.301,
    "rank 4 (Kōchi)"
   ],
   "kcx": [
    1.5,
    "resorts 52% of its people"
   ],
+  "kdr": [
+   2.752,
+   "rank 3 (Kandahar)"
+  ],
+  "kds": [
+   0.442,
+   "rank 6 (Khorugh)"
+  ],
   "kel": [
-   0.408,
+   0.388,
    "rank 6 (Kelowna)"
   ],
   "ken": [
-   0.048,
+   0.054,
    "rank 6 (Bakersfield)"
   ],
   "keo": [
-   1.466,
+   1.514,
    "rank 4 (Kemerovo)"
   ],
   "ker": [
-   0.81,
+   0.69,
    "rank 7 (Kerkira)"
   ],
+  "kev": [
+   0.682,
+   "rank 6 (Batumi)"
+  ],
   "kgn": [
-   0.145,
+   0.144,
    "rank 6 (Kurgan)"
   ],
   "kgr": [
-   1.929,
+   1.943,
    "rank 4 (Kaliningrad)"
   ],
   "kgs": [
    0.189,
    "resorts 1% of its people"
   ],
+  "kgt": [
+   3.0,
+   "rank 3 (Kingston)"
+  ],
   "kgw": [
    0.158,
    "resorts 1% of its people"
   ],
   "kha": [
-   1.172,
+   1.24,
    "rank 4 (Kharkiv)"
+  ],
+  "khu": [
+   1.474,
+   "rank 4 (Khulna)"
   ],
   "khv": [
    1.987,
-   "rank 4 (Khabarovsk); trimmed from 2.20, 2.30M within 300 km"
+   "rank 4 (Khabarovsk); trimmed from 2.19, 2.30M within 300 km"
   ],
   "kid": [
-   1.136,
+   0.994,
    "rank 7 (Narva)"
   ],
+  "kie": [
+   0.244,
+   "rank 6 (Kimchaek)"
+  ],
   "kik": [
-   0.614,
+   0.509,
    "rank 7 (Kilis)"
   ],
   "kip": [
    0.643,
    "resorts 4% of its people"
   ],
+  "kir": [
+   1.673,
+   "rank 4 (Kirkuk)"
+  ],
   "kiv": [
-   1.861,
+   1.881,
    "rank 4 (Kirov)"
   ],
   "klm": [
-   0.212,
+   0.135,
    "rank 7 (Ermoupoli)"
   ],
   "klr": [
-   0.927,
+   1.013,
    "rank 4 (Kalaburagi)"
   ],
   "kme": [
-   0.435,
+   0.342,
    "rank 7 (Kamenna Obi)"
   ],
   "kmk": [
-   0.5,
+   0.465,
    "rank 6 (Asahikawa)"
   ],
   "kmn": [
-   0.282,
+   0.2,
    "rank 7 (Karaman)"
   ],
   "kms": [
-   0.949,
+   0.891,
    "rank 6 (Komsomolsk na Amure)"
   ],
   "knh": [
    0.448,
-   "rank 6 (Kovda); trimmed from 1.50, 0.70M within 300 km"
+   "rank 6 (Kovda); trimmed from 1.40, 0.70M within 300 km"
   ],
   "knn": [
    0.09,
    "resorts 1% of its people"
   ],
   "knw": [
-   2.101,
+   2.103,
    "rank 4 (Charleston)"
   ],
   "kny": [
    1.029,
-   "rank 6 (Khanty Mansiysk); trimmed from 2.31, 1.10M within 300 km"
+   "rank 6 (Khanty Mansiysk); trimmed from 2.15, 1.10M within 300 km"
+  ],
+  "koc": [
+   0.063,
+   "rank 4 (Kochi)"
   ],
   "kol": [
-   2.415,
+   2.68,
    "rank 0 (Kolkata)"
   ],
   "kom": [
-   2.858,
+   2.878,
    "rank 3 (Bandjarmasin)"
   ],
   "kon": [
-   1.196,
+   1.263,
    "rank 4 (Konya)"
   ],
   "kop": [
@@ -1904,55 +2228,55 @@
    "resorts 15% of its people"
   ],
   "kot": [
-   1.555,
+   1.596,
    "rank 4 (Kota)"
   ],
   "koy": [
    1.824,
-   "rank 4 (Jayapura); trimmed from 2.46, 2.03M within 300 km"
+   "rank 4 (Jayapura); trimmed from 2.44, 2.03M within 300 km"
   ],
   "kpk": [
    0.518,
    "resorts 3% of its people"
   ],
   "kra": [
-   1.492,
+   1.538,
    "rank 4 (Kraków)"
   ],
   "krc": [
-   1.572,
+   1.612,
    "rank 4 (Krasnodar)"
   ],
   "kre": [
    1.664,
-   "rank 6 (Krasnokamensk); trimmed from 2.17, 1.79M within 300 km"
+   "rank 6 (Krasnokamensk); trimmed from 2.02, 1.79M within 300 km"
   ],
   "krs": [
    2.311,
-   "rank 3 (Krasnoyarsk); trimmed from 2.61, 2.95M within 300 km"
+   "rank 3 (Krasnoyarsk); trimmed from 2.65, 2.95M within 300 km"
   ],
   "krt": [
-   0.113,
+   0.043,
    "rank 7 (Kulunda)"
   ],
   "kru": [
-   0.181,
+   0.177,
    "rank 6 (Chamdo)"
   ],
   "krx": [
-   2.144,
+   2.214,
    "rank 3 (Hotan)"
   ],
   "krz": [
-   0.207,
+   0.059,
    "rank 8 (Karlovac)"
   ],
   "ksg": [
-   2.553,
+   2.594,
    "rank 3 (Kashgar)"
   ],
   "ksn": [
-   0.405,
+   0.315,
    "rank 7 (Krasnokamsk)"
   ],
   "kss": [
@@ -1960,75 +2284,87 @@
    "resorts 1% of its people"
   ],
   "kst": [
-   0.818,
+   0.77,
    "rank 6 (Kostroma)"
+  ],
+  "ksu": [
+   1.004,
+   "rank 6 (Kokkola)"
+  ],
+  "ksx": [
+   0.067,
+   "rank 6 (Kashmar)"
   ],
   "ktc": [
    0.58,
-   "rank 6 (Kotlas); trimmed from 1.98, 0.78M within 300 km"
+   "rank 6 (Kotlas); trimmed from 1.84, 0.78M within 300 km"
   ],
   "ktg": [
-   2.503,
+   2.477,
    "rank 4 (Gorontalo)"
   ],
   "ktk": [
-   2.198,
+   2.193,
    "rank 4 (Kupang)"
   ],
   "ktl": [
-   1.739,
+   1.767,
    "rank 4 (Balikpapan)"
   ],
   "ktm": [
-   0.111,
+   0.112,
    "rank 6 (Manado)"
   ],
   "kto": [
    1.373,
-   "rank 4 (Ambon); trimmed from 2.65, 1.43M within 300 km"
+   "rank 4 (Ambon); trimmed from 2.61, 1.43M within 300 km"
   ],
   "kts": [
-   0.569,
-   "rank 6 (Sorong); trimmed from 0.58, 0.77M within 300 km"
+   0.55,
+   "rank 6 (Sorong)"
   ],
   "ktt": [
    2.0,
    "rank 3 (Tarakan); trimmed from 3.00, 2.32M within 300 km"
   ],
   "kua": [
-   1.523,
+   1.709,
    "rank 2 (Kuala Lumpur)"
   ],
   "kuc": [
    1.006,
-   "rank 7 (Lihue); trimmed from 1.74, 1.08M within 300 km"
+   "rank 7 (Lihue); trimmed from 1.55, 1.08M within 300 km"
   ],
   "kuh": [
-   1.856,
+   1.875,
    "rank 4 (Kuching)"
   ],
   "kun": [
-   2.106,
+   2.251,
    "rank 2 (Kunming)"
   ],
   "kut": [
-   0.131,
+   0.13,
    "resorts 1% of its people"
   ],
   "kuu": [
-   0.533,
+   0.504,
    "rank 6 (Bontang)"
   ],
   "kuv": [
-   0.22,
+   0.143,
    "rank 7 (Kargat)"
   ],
   "kuw": [
-   2.383,
+   2.504,
    "rank 2 (Kuwait City)"
   ],
+  "kuz": [
+   1.172,
+   "rank 6 (Liepaga)"
+  ],
   "kxc": [
-   1.715,
+   1.744,
    "rank 4 (Knoxville)"
   ],
   "kyi": [
@@ -2036,39 +2372,55 @@
    "rank 1 (Kyiv)"
   ],
   "kyp": [
-   2.692,
+   2.724,
    "rank 3 (Nicosia)"
   ],
+  "kyz": [
+   0.641,
+   "rank 6 (Petropavlovsk)"
+  ],
+  "kza": [
+   0.297,
+   "rank 6 (Qazaly); trimmed from 1.77, 0.63M within 300 km"
+  ],
   "lab": [
-   0.364,
+   0.276,
    "rank 7 (Bairnsdale)"
   ],
   "lac": [
-   1.63,
+   1.666,
    "rank 4 (Santa Fe)"
   ],
   "lag": [
    3.0,
    "rank 0 (Lagos)"
   ],
+  "lah": [
+   1.143,
+   "rank 2 (Lahore)"
+  ],
   "lai": [
-   0.632,
+   0.596,
    "rank 6 (San Luis)"
   ],
   "lam": [
-   0.585,
+   0.553,
    "rank 6 (Kalamata)"
   ],
   "lan": [
-   2.704,
+   2.806,
    "rank 2 (Lanzhou)"
+  ],
+  "lap": [
+   2.15,
+   "rank 3 (La Paz)"
   ],
   "lau": [
    1.358,
    "rank 4 (Laayoune); trimmed from 3.00, 1.42M within 300 km"
   ],
   "lav": [
-   2.043,
+   2.12,
    "rank 3 (Las Vegas)"
   ],
   "laz": [
@@ -2077,26 +2429,30 @@
   ],
   "lbo": [
    1.179,
-   "rank 4 (Amarillo); trimmed from 1.69, 1.24M within 300 km"
+   "rank 4 (Amarillo); trimmed from 1.72, 1.24M within 300 km"
+  ],
+  "lce": [
+   0.507,
+   "rank 6 (La Ceiba)"
   ],
   "lcu": [
-   1.767,
+   1.793,
    "rank 4 (Salem)"
   ],
   "lea": [
-   2.039,
+   2.046,
    "rank 4 (Haiphong)"
   ],
   "leb": [
-   1.358,
+   1.27,
    "rank 6 (Banff)"
   ],
   "leo": [
-   1.32,
+   1.378,
    "rank 4 (León)"
   ],
   "les": [
-   0.755,
+   0.64,
    "rank 7 (Mitilini)"
   ],
   "let": [
@@ -2104,43 +2460,47 @@
    "resorts 1% of its people"
   ],
   "lgg": [
-   1.846,
+   1.866,
    "rank 4 (Baoshan)"
   ],
   "lgk": [
-   1.278,
+   1.196,
    "rank 6 (Elista)"
   ],
   "lgt": [
-   0.245,
+   0.237,
    "rank 6 (Laghouat)"
   ],
   "lgx": [
-   2.222,
+   1.942,
    "rank 3 (Guilin)"
   ],
   "lgz": [
-   1.223,
+   1.288,
    "rank 4 (Wuwei)"
   ],
   "lht": [
-   0.249,
+   0.241,
    "rank 6 (Lahat)"
+  ],
+  "lib": [
+   2.175,
+   "rank 4 (Mérida)"
   ],
   "lic": [
    1.176,
    "resorts 8% of its people"
   ],
   "lik": [
-   1.382,
+   1.436,
    "rank 4 (Jixi)"
   ],
   "lim": [
-   2.371,
+   2.567,
    "rank 1 (Lima)"
   ],
   "lin": [
-   0.521,
+   0.636,
    "rank 4 (Linyi)"
   ],
   "lir": [
@@ -2148,7 +2508,7 @@
    "resorts 3% of its people"
   ],
   "lis": [
-   2.756,
+   2.839,
    "rank 2 (Lisbon)"
   ],
   "liv": [
@@ -2156,11 +2516,11 @@
    "resorts 7% of its people"
   ],
   "lix": [
-   0.114,
+   0.115,
    "rank 6 (Lipetsk)"
   ],
   "llo": [
-   0.871,
+   0.747,
    "rank 7 (Athabasca)"
   ],
   "lnc": [
@@ -2168,15 +2528,15 @@
    "rank 4 (Devonport); trimmed from 3.00, 0.56M within 300 km"
   ],
   "lnj": [
-   2.165,
+   2.234,
    "rank 3 (Qiqihar)"
   ],
   "lns": [
-   0.091,
+   0.094,
    "rank 6 (Lincoln)"
   ],
   "lny": [
-   2.379,
+   2.361,
    "rank 4 (Tallahassee)"
   ],
   "loc": [
@@ -2188,47 +2548,63 @@
    "resorts 5% of its people"
   ],
   "loj": [
-   0.456,
+   0.433,
    "rank 6 (Loja)"
   ],
   "lol": [
-   2.785,
+   2.738,
    "rank 4 (Los Angeles)"
   ],
   "lon": [
    3.0,
    "rank 0 (London)"
   ],
+  "lox": [
+   0.83,
+   "rank 6 (Tartu)"
+  ],
   "loy": [
-   2.326,
+   2.312,
    "rank 4 (Laoag)"
+  ],
+  "lpp": [
+   1.028,
+   "rank 4 (Rovaniemi); trimmed from 3.00, 1.10M within 300 km"
   ],
   "lra": [
    0.171,
    "rank 3 (Cheyenne); trimmed from 3.00, 0.57M within 300 km"
   ],
+  "lrk": [
+   1.959,
+   "rank 4 (Larkana)"
+  ],
   "lru": [
-   0.591,
+   0.558,
    "rank 6 (Taiping)"
   ],
   "lsc": [
-   0.212,
+   0.206,
    "rank 6 (Toledo)"
   ],
   "lsn": [
-   2.979,
+   3.0,
    "rank 0 (Los Angeles)"
   ],
+  "lst": [
+   1.881,
+   "rank 6 (Pärnu)"
+  ],
   "lsx": [
-   1.143,
+   1.214,
    "rank 4 (Jinxi)"
   ],
   "luc": [
-   0.118,
+   0.262,
    "rank 4 (Lucknow)"
   ],
   "lud": [
-   0.882,
+   0.971,
    "rank 4 (Ludhiana)"
   ],
   "luk": [
@@ -2236,7 +2612,7 @@
    "resorts 15% of its people"
   ],
   "lum": [
-   0.418,
+   0.397,
    "rank 6 (Luxembourg)"
   ],
   "lut": [
@@ -2244,35 +2620,43 @@
    "resorts 1% of its people"
   ],
   "lux": [
-   1.992,
+   2.073,
    "rank 3 (Luxor)"
   ],
   "lyo": [
-   2.217,
+   2.282,
    "rank 3 (Lyon)"
   ],
   "maa": [
-   1.768,
+   1.86,
    "rank 3 (Makassar)"
   ],
   "mab": [
    2.757,
-   "rank 3 (Marabá); trimmed from 2.76, 4.15M within 300 km"
+   "rank 3 (Marabá); trimmed from 2.79, 4.15M within 300 km"
+  ],
+  "mac": [
+   3.0,
+   "rank 2 (Maracaibo)"
   ],
   "mad": [
-   2.779,
+   2.947,
    "rank 1 (Madrid)"
   ],
   "mae": [
-   2.474,
+   2.521,
    "rank 3 (Marrakesh)"
+  ],
+  "mag": [
+   2.471,
+   "rank 3 (Managua)"
   ],
   "mah": [
    0.027,
    "resorts 0% of its people"
   ],
   "mai": [
-   1.311,
+   1.715,
    "rank 1 (Manila)"
   ],
   "mal": [
@@ -2280,51 +2664,63 @@
    "resorts 33% of its people"
   ],
   "mam": [
-   1.508,
+   1.553,
    "rank 4 (Manama)"
   ],
   "man": [
-   0.705,
+   0.807,
    "rank 4 (Manchester)"
   ],
   "mao": [
-   1.64,
+   1.675,
    "rank 4 (Maceió)"
   ],
   "mar": [
-   1.124,
+   1.195,
    "rank 4 (Marseille)"
   ],
+  "mas": [
+   2.595,
+   "rank 2 (Mashhad)"
+  ],
   "mau": [
-   2.078,
+   2.153,
    "rank 3 (Manaus)"
   ],
   "max": [
-   1.904,
+   1.992,
    "rank 3 (Madurai)"
   ],
+  "may": [
+   1.135,
+   "rank 4 (Mandalay)"
+  ],
   "mbe": [
-   1.7,
+   1.731,
    "rank 4 (Mangaluru)"
   ],
   "mbh": [
    0.369,
-   "rank 4 (Iquitos); trimmed from 2.36, 0.66M within 300 km"
+   "rank 4 (Iquitos); trimmed from 2.34, 0.66M within 300 km"
   ],
   "mbi": [
-   0.315,
+   0.302,
    "rank 6 (Mobile)"
+  ],
+  "mbk": [
+   0.676,
+   "rank 6 (Puerto Barrios)"
   ],
   "mck": [
    0.123,
-   "rank 6 (Bowen); trimmed from 1.89, 0.38M within 300 km; resorts 1% of its people"
+   "rank 6 (Bowen); trimmed from 1.76, 0.38M within 300 km; resorts 1% of its people"
   ],
   "mcn": [
    1.5,
    "resorts 11% of its people"
   ],
   "mco": [
-   0.2,
+   0.195,
    "rank 6 (Waco)"
   ],
   "mcp": [
@@ -2336,19 +2732,19 @@
    "resorts 12% of its people"
   ],
   "mcu": [
-   0.628,
+   0.332,
    "rank 6 (Macau)"
   ],
   "mcx": [
-   0.325,
+   0.311,
    "rank 6 (Machala)"
   ],
   "mdc": [
-   1.613,
+   1.507,
    "rank 6 (Medicine Hat)"
   ],
   "mdd": [
-   0.485,
+   0.46,
    "rank 6 (Odessa)"
   ],
   "mdt": [
@@ -2360,23 +2756,23 @@
    "rank 6 (Limerick); resorts 3% of its people"
   ],
   "mea": [
-   2.482,
+   2.315,
    "rank 6 (Melilla)"
   ],
   "mec": [
-   2.988,
+   3.0,
    "rank 2 (Makkah)"
   ],
   "med": [
-   2.249,
+   2.383,
    "rank 2 (Medan)"
   ],
   "mee": [
-   2.511,
+   2.404,
    "rank 2 (Medellín)"
   ],
   "mei": [
-   1.156,
+   1.226,
    "rank 4 (Medina)"
   ],
   "mel": [
@@ -2384,27 +2780,31 @@
    "rank 1 (Melbourne)"
   ],
   "mem": [
-   2.764,
+   2.79,
    "rank 3 (Memphis)"
   ],
   "men": [
-   2.573,
+   2.613,
    "rank 3 (Mendoza)"
   ],
+  "meo": [
+   1.379,
+   "rank 6 (Molde)"
+  ],
   "mer": [
-   0.905,
+   0.992,
    "rank 4 (Meerut)"
   ],
   "mex": [
-   2.6,
+   2.852,
    "rank 0 (Mexico City)"
   ],
   "mey": [
-   0.486,
+   0.461,
    "rank 6 (Grand Junction)"
   ],
   "mfi": [
-   0.036,
+   0.043,
    "rank 6 (Mmabatho)"
   ],
   "mgc": [
@@ -2416,19 +2816,19 @@
    "rank 5 (Magong); by hand: Magong (Penghu): an island county seat of 0.08M people, ranked for map balance"
   ],
   "mgh": [
-   0.535,
+   0.506,
    "rank 6 (Phuket)"
   ],
   "mgn": [
-   2.875,
+   2.894,
    "rank 3 (Bloemfontein)"
   ],
   "mhn": [
-   0.44,
+   0.418,
    "rank 6 (Youngstown)"
   ],
   "mia": [
-   2.393,
+   2.471,
    "rank 3 (Mérida)"
   ],
   "mic": [
@@ -2436,39 +2836,43 @@
    "rank 3 (Pierre); trimmed from 3.00, 0.87M within 300 km"
   ],
   "mif": [
-   0.18,
+   0.101,
    "resorts 1% of its people"
   ],
   "mii": [
-   0.327,
+   0.242,
    "rank 7 (Miri)"
   ],
   "mik": [
-   2.435,
+   2.484,
    "rank 3 (Milwaukee)"
   ],
   "mil": [
-   2.139,
+   2.281,
    "rank 2 (Milan)"
   ],
   "mim": [
-   2.97,
+   3.0,
    "rank 1 (Miami)"
   ],
   "min": [
-   2.021,
+   2.1,
    "rank 3 (Minsk)"
   ],
   "mip": [
-   2.547,
+   2.66,
    "rank 2 (Minneapolis)"
   ],
   "miu": [
    0.563,
    "resorts 4% of its people"
   ],
+  "miv": [
+   0.562,
+   "rank 6 (Bluefields)"
+  ],
   "miz": [
-   2.034,
+   1.868,
    "rank 4 (Manizales)"
   ],
   "mld": [
@@ -2488,27 +2892,23 @@
    "rank 3 (Valletta)"
   ],
   "mmi": [
-   0.145,
+   0.073,
    "rank 7 (Timika)"
   ],
   "mnc": [
-   0.976,
+   0.916,
    "rank 6 (Coari)"
   ],
   "mnj": [
    0.624,
    "resorts 4% of its people"
   ],
-  "mnr": [
-   0.046,
-   "rank 6 (Montería)"
-  ],
   "mnt": [
-   1.763,
+   1.789,
    "rank 4 (Montes Claros)"
   ],
   "mnu": [
-   1.923,
+   1.938,
    "rank 4 (Surat Thani)"
   ],
   "mnw": [
@@ -2516,15 +2916,15 @@
    "resorts 1% of its people"
   ],
   "mny": [
-   0.3,
+   0.288,
    "rank 6 (Monterey)"
   ],
   "mnz": [
    1.332,
-   "rank 4 (Hailar); trimmed from 1.66, 1.39M within 300 km"
+   "rank 4 (Hailar); trimmed from 1.70, 1.39M within 300 km"
   ],
   "moa": [
-   1.333,
+   1.39,
    "rank 4 (Moradabad)"
   ],
   "mob": [
@@ -2532,40 +2932,44 @@
    "resorts 4% of its people"
   ],
   "moc": [
-   1.142,
+   1.07,
    "rank 6 (Moncton)"
   ],
   "moe": [
-   2.344,
+   2.4,
    "rank 3 (Montevideo)"
   ],
   "mon": [
-   2.306,
+   2.436,
    "rank 2 (Montréal)"
   ],
   "moo": [
-   0.852,
+   0.8,
    "rank 6 (Monclova)"
   ],
   "mos": [
-   2.833,
+   3.0,
    "rank 0 (Moscow)"
   ],
   "mot": [
    3.0,
    "rank 1 (Monterrey)"
   ],
+  "mou": [
+   0.941,
+   "rank 4 (Mosul)"
+  ],
   "mow": [
    0.135,
    "resorts 1% of its people"
   ],
-  "mra": [
-   0.025,
-   "rank 6 (Ruteng)"
+  "mpk": [
+   0.163,
+   "rank 6 (Mirpur Khas)"
   ],
-  "mri": [
-   1.116,
-   "resorts 7% of its people"
+  "mra": [
+   0.033,
+   "rank 6 (Ruteng)"
   ],
   "mrl": [
    1.315,
@@ -2576,75 +2980,111 @@
    "rank 3 (Murmansk); trimmed from 3.00, 0.70M within 300 km"
   ],
   "mry": [
-   1.699,
+   1.73,
    "rank 4 (Rochester)"
   ],
   "mse": [
-   2.76,
+   2.786,
    "rank 3 (Maseru)"
   ],
   "msk": [
-   2.269,
+   2.259,
    "rank 4 (Abakan)"
   ],
   "msn": [
-   0.786,
+   0.739,
    "rank 6 (Songkhla)"
   ],
   "msu": [
    0.306,
    "rank 3 (Helena); trimmed from 3.00, 0.63M within 300 km"
   ],
+  "msy": [
+   0.515,
+   "resorts 3% of its people"
+  ],
   "mtb": [
    1.577,
-   "rank 6 (Mount Gambier); trimmed from 2.07, 1.68M within 300 km"
+   "rank 6 (Mount Gambier); trimmed from 1.93, 1.68M within 300 km"
+  ],
+  "mte": [
+   0.06,
+   "rank 7 (Montero)"
   ],
   "mtj": [
-   2.124,
+   2.125,
    "rank 4 (Welkom)"
   ],
   "mtm": [
-   1.721,
+   1.751,
    "rank 4 (Montgomery)"
   ],
   "mto": [
-   1.758,
+   1.784,
    "rank 4 (Magnitogorsk)"
   ],
   "mts": [
-   2.463,
+   2.44,
    "rank 4 (Matamoros)"
   ],
+  "mue": [
+   0.156,
+   "rank 6 (León)"
+  ],
   "mug": [
-   1.378,
+   1.432,
    "rank 4 (Chiang Mai)"
   ],
+  "muk": [
+   1.753,
+   "rank 4 (Sittwe)"
+  ],
+  "mul": [
+   1.575,
+   "rank 3 (Multan)"
+  ],
   "mum": [
-   2.315,
+   2.587,
    "rank 0 (Mumbai)"
   ],
   "mun": [
-   2.847,
+   2.938,
    "rank 2 (Munich)"
   ],
+  "mus": [
+   0.47,
+   "rank 6 (Bilwi)"
+  ],
   "mut": [
-   1.354,
+   1.409,
    "rank 4 (Nakhon Ratchasima)"
   ],
   "mxc": [
-   1.588,
+   1.627,
    "rank 4 (Mexicali)"
   ],
+  "mye": [
+   0.441,
+   "rank 6 (Myeik)"
+  ],
   "mys": [
-   1.508,
+   1.553,
    "rank 4 (Mysuru)"
   ],
+  "myy": [
+   0.191,
+   "rank 8 (Serdar)"
+  ],
   "mza": [
-   2.254,
+   2.245,
    "rank 4 (Colima)"
   ],
+  "mzi": [
+   1.884,
+   "rank 4 (Mazar-i-Sharif)"
+  ],
   "mzk": [
-   1.844,
+   1.864,
    "rank 4 (Miyazaki)"
   ],
   "mzt": [
@@ -2652,55 +3092,55 @@
    "rank 3 (Mazatlán); trimmed from 3.00, 4.34M within 300 km"
   ],
   "naa": [
-   1.542,
+   1.584,
    "rank 4 (Natal)"
   ],
   "nac": [
-   2.096,
+   2.241,
    "rank 2 (Nanchang)"
   ],
   "nag": [
-   2.185,
+   2.259,
    "rank 2 (Nanning)"
   ],
   "nah": [
-   0.05,
+   0.056,
    "rank 6 (Nam Định)"
   ],
   "nal": [
-   2.603,
+   2.641,
    "rank 3 (Nashville)"
   ],
   "nan": [
-   1.62,
+   1.799,
    "rank 2 (Nanjing)"
   ],
   "nap": [
-   2.433,
+   2.554,
    "rank 2 (Naples)"
   ],
   "naq": [
-   0.654,
+   0.617,
    "rank 6 (Nagchu)"
   ],
   "nas": [
-   1.102,
+   1.175,
    "rank 4 (Nasik)"
   ],
   "nau": [
-   2.483,
+   2.6,
    "rank 2 (Nagpur)"
   ],
   "nav": [
-   0.431,
+   0.41,
    "rank 6 (Pamplona)"
   ],
   "nde": [
-   1.703,
+   1.733,
    "rank 4 (Nanded)"
   ],
   "ned": [
-   1.101,
+   1.388,
    "rank 1 (New Delhi)"
   ],
   "neo": [
@@ -2708,7 +3148,7 @@
    "rank 2 (New Orleans)"
   ],
   "nes": [
-   2.396,
+   2.448,
    "rank 3 (Port Elizabeth)"
   ],
   "new": [
@@ -2720,7 +3160,7 @@
    "resorts 11% of its people"
   ],
   "ngn": [
-   1.144,
+   1.215,
    "rank 4 (Nagano)"
   ],
   "ngo": [
@@ -2728,7 +3168,7 @@
    "resorts 0% of its people"
   ],
   "ngs": [
-   2.624,
+   2.66,
    "rank 3 (Nagasaki)"
   ],
   "nic": [
@@ -2740,39 +3180,47 @@
    "resorts 0% of its people"
   ],
   "nih": [
-   0.637,
+   0.601,
    "rank 6 (Nizhenvartovsk)"
   ],
   "nii": [
-   1.379,
+   1.29,
    "rank 6 (Lesosibirsk)"
   ],
   "nik": [
    1.301,
-   "rank 6 (Tulun); trimmed from 1.85, 1.36M within 300 km"
+   "rank 6 (Tulun); trimmed from 1.73, 1.36M within 300 km"
   ],
   "nin": [
-   0.299,
+   0.429,
    "rank 4 (Ningbo)"
   ],
   "niz": [
-   2.468,
+   2.515,
    "rank 3 (Nizhny Novgorod)"
   ],
+  "nmp": [
+   0.648,
+   "rank 6 (Nampo)"
+  ],
   "nne": [
-   1.006,
+   1.087,
    "rank 4 (Chifeng)"
   ],
   "noa": [
-   2.266,
+   2.257,
    "rank 4 (Nogales)"
   ],
   "nob": [
    0.373,
    "rank 4 (Timmins); trimmed from 3.00, 0.67M within 300 km"
   ],
+  "nod": [
+   0.02,
+   "rank 3 (Tromsø); trimmed from 3.00, 0.44M within 300 km; resorts 0% of its people"
+  ],
   "nof": [
-   0.337,
+   0.322,
    "rank 6 (Nova Friburgo)"
   ],
   "noj": [
@@ -2780,7 +3228,7 @@
    "resorts 3% of its people"
   ],
   "nok": [
-   1.737,
+   1.765,
    "rank 4 (Novokuznetsk)"
   ],
   "nor": [
@@ -2792,47 +3240,51 @@
    "rank 6 (Cheboksary)"
   ],
   "nov": [
-   2.086,
+   2.16,
    "rank 3 (Novosibirsk)"
   ],
   "nrh": [
    1.5,
-   "rank 7 (Ayr); resorts 19% of its people"
+   "resorts 19% of its people"
   ],
   "nrt": [
    0.565,
-   "rank 6 (North Battleford); trimmed from 2.41, 0.77M within 300 km"
+   "rank 6 (North Battleford); trimmed from 2.24, 0.77M within 300 km"
   ],
   "nrw": [
    1.5,
    "resorts 11% of its people"
   ],
   "nuc": [
-   2.509,
+   2.483,
    "rank 4 (Corpus Christi)"
   ],
   "nue": [
-   2.006,
+   2.015,
    "rank 4 (Nuevo Laredo)"
   ],
+  "nuk": [
+   2.178,
+   "rank 4 (Nukus)"
+  ],
   "nvo": [
-   1.097,
+   1.028,
    "rank 6 (Serov)"
   ],
   "nyc": [
-   2.588,
+   2.841,
    "rank 0 (New York)"
   ],
   "oax": [
-   1.523,
+   1.567,
    "rank 4 (Oaxaca)"
   ],
   "ode": [
-   1.558,
+   1.599,
    "rank 4 (Odessa)"
   ],
   "odu": [
-   0.057,
+   0.062,
    "rank 6 (Eskişehir)"
   ],
   "oet": [
@@ -2845,58 +3297,62 @@
   ],
   "oka": [
    1.403,
-   "rank 4 (Naha); trimmed from 1.50, 1.47M within 300 km"
+   "rank 4 (Naha); trimmed from 1.55, 1.47M within 300 km"
   ],
   "okl": [
-   2.616,
+   2.652,
    "rank 3 (Oklahoma City)"
   ],
   "okt": [
    0.015,
-   "rank 6 (Nyagan); trimmed from 2.11, 0.51M within 300 km"
+   "rank 6 (Nyagan); trimmed from 1.97, 0.51M within 300 km"
+  ],
+  "olg": [
+   0.729,
+   "rank 4 (Dund-Us); trimmed from 3.00, 0.87M within 300 km"
   ],
   "oms": [
-   1.604,
+   1.641,
    "rank 4 (Omsk)"
   ],
   "ono": [
-   1.76,
+   1.787,
    "rank 4 (Syracuse)"
   ],
   "ora": [
-   2.389,
+   2.442,
    "rank 3 (Oran)"
   ],
   "ore": [
-   2.078,
+   2.082,
    "rank 4 (Orenburg)"
   ],
   "orl": [
-   0.865,
+   0.955,
    "rank 4 (Orlando)"
   ],
   "orn": [
-   0.469,
+   0.445,
    "rank 6 (San Ramón de la Nueva Orán)"
   ],
   "ors": [
-   0.538,
+   0.509,
    "rank 6 (Orsk)"
   ],
   "ory": [
-   0.24,
+   0.232,
    "rank 6 (Orel)"
   ],
   "osa": [
-   1.79,
+   2.029,
    "rank 1 (Ōsaka)"
   ],
   "osd": [
-   1.906,
+   1.922,
    "rank 4 (Ljubljana)"
   ],
   "osh": [
-   2.858,
+   2.815,
    "rank 4 (Hakodate)"
   ],
   "osl": [
@@ -2904,40 +3360,44 @@
    "rank 2 (Oslo)"
   ],
   "ota": [
-   2.485,
+   2.531,
    "rank 3 (Ottawa)"
   ],
   "oth": [
-   0.345,
+   0.33,
    "rank 6 (Chetumal)"
   ],
   "oug": [
-   0.838,
+   0.788,
    "rank 6 (Ouargla)"
   ],
   "ouj": [
-   1.866,
+   1.885,
    "rank 4 (Oujda)"
   ],
+  "paa": [
+   2.416,
+   "rank 3 (Panama City)"
+  ],
   "pad": [
-   2.706,
+   2.736,
    "rank 3 (Padang)"
   ],
   "pae": [
-   2.711,
+   2.741,
    "rank 3 (Palermo)"
   ],
   "pai": [
-   0.193,
+   0.188,
    "rank 6 (Nabire)"
   ],
   "pal": [
-   2.127,
+   2.199,
    "rank 3 (Palembang)"
   ],
   "pam": [
    0.754,
-   "rank 4 (Alvorada); trimmed from 2.04, 0.89M within 300 km"
+   "rank 4 (Alvorada); trimmed from 2.05, 0.89M within 300 km"
   ],
   "par": [
    3.0,
@@ -2951,85 +3411,117 @@
    2.435,
    "rank 2 (Patna)"
   ],
+  "pbe": [
+   0.316,
+   "resorts 2% of its people"
+  ],
+  "pca": [
+   0.882,
+   "rank 7 (Charaña)"
+  ],
+  "pcc": [
+   2.691,
+   "rank 4 (Limón)"
+  ],
+  "pde": [
+   0.484,
+   "rank 6 (Pinar del Rio)"
+  ],
   "pel": [
-   2.168,
+   2.166,
    "rank 4 (Pelotas)"
   ],
   "peo": [
    2.095,
-   "rank 3 (Valdivia); trimmed from 2.55, 2.50M within 300 km"
+   "rank 3 (Valdivia); trimmed from 2.60, 2.50M within 300 km"
   ],
   "per": [
-   2.031,
+   2.032,
    "rank 2 (Perth); trimmed from 3.00, 2.38M within 300 km"
   ],
+  "pes": [
+   0.953,
+   "rank 3 (Peshawar)"
+  ],
   "pet": [
-   1.827,
+   1.848,
    "rank 4 (Petrolina)"
   ],
   "pev": [
-   2.776,
+   2.802,
    "rank 3 (Barnaul)"
   ],
   "pez": [
-   1.597,
+   1.635,
    "rank 4 (Penza)"
   ],
   "pgu": [
-   0.352,
+   0.337,
    "rank 6 (Iguape)"
   ],
   "phl": [
-   1.954,
+   2.109,
    "rank 2 (Philadelphia)"
   ],
   "phn": [
-   1.958,
+   2.042,
    "rank 3 (Phnom Penh)"
   ],
   "pho": [
-   2.229,
+   2.365,
    "rank 2 (Phoenix)"
   ],
+  "phs": [
+   0.219,
+   "rank 6 (Joensuu)"
+  ],
   "pib": [
-   1.958,
+   2.042,
    "rank 3 (Pittsburgh)"
   ],
   "pim": [
-   0.562,
+   0.531,
    "rank 6 (Lahti)"
   ],
   "pir": [
-   2.24,
+   2.232,
    "rank 4 (Tampere)"
   ],
   "piu": [
-   1.722,
+   1.752,
    "rank 4 (Piura)"
   ],
   "piy": [
-   0.282,
+   0.271,
    "rank 6 (Peoria)"
   ],
+  "pkx": [
+   0.454,
+   "rank 7 (Phonsavan)"
+  ],
   "plc": [
-   2.691,
+   2.722,
    "rank 3 (Des Moines)"
   ],
   "pls": [
    0.52,
    "rank 3 (Archangel); trimmed from 3.00, 0.75M within 300 km"
   ],
-  "plt": [
-   0.032,
-   "rank 8 (Polatlı)"
-  ],
   "pnb": [
-   0.233,
+   0.226,
    "rank 6 (Parnaíba)"
   ],
   "pne": [
-   1.768,
+   1.794,
    "rank 4 (Vigo)"
+  ],
+  "pnf": [
+   0.201,
+   "rank 7 (Shonzhy)"
+  ],
+  "poa": [
+   2.237,
+   "rank 3 (Port-au-Prince)"
   ],
   "poe": [
    0.605,
@@ -3045,22 +3537,22 @@
   ],
   "poj": [
    1.5,
-   "rank 6 (Oulu); trimmed from 0.86, 0.59M within 300 km; resorts 58% of its people"
+   "rank 6 (Oulu); resorts 58% of its people"
   ],
   "pol": [
-   1.93,
+   2.016,
    "rank 3 (Portland)"
   ],
   "pom": [
    1.907,
-   "rank 4 (Armidale); trimmed from 3.00, 2.16M within 300 km"
+   "rank 4 (Armidale); trimmed from 2.99, 2.16M within 300 km"
   ],
   "poo": [
-   2.518,
+   2.633,
    "rank 2 (Porto Alegre)"
   ],
   "pop": [
-   0.593,
+   0.56,
    "rank 6 (Popayán)"
   ],
   "por": [
@@ -3072,11 +3564,11 @@
    "rank 3 (Tallinn)"
   ],
   "pot": [
-   0.547,
+   0.544,
    "resorts 4% of its people"
   ],
   "poy": [
-   1.94,
+   1.811,
    "rank 6 (Lesozavodsk)"
   ],
   "pra": [
@@ -3088,23 +3580,23 @@
    "resorts 8% of its people"
   ],
   "prm": [
-   2.569,
+   2.609,
    "rank 3 (Perm)"
   ],
   "prr": [
-   0.07,
+   0.075,
    "rank 6 (Porbandar)"
   ],
   "prx": [
-   0.224,
+   0.218,
    "rank 6 (Conceição do Araguaia)"
   ],
   "pry": [
-   0.736,
+   0.835,
    "rank 4 (Allahabad)"
   ],
   "prz": [
-   2.732,
+   2.76,
    "rank 3 (Vladivostok)"
   ],
   "psc": [
@@ -3112,35 +3604,35 @@
    "resorts 1% of its people"
   ],
   "psh": [
-   1.946,
+   1.959,
    "rank 4 (Pristina)"
   ],
   "psk": [
-   2.474,
+   2.449,
    "rank 4 (Pskov)"
   ],
   "pst": [
-   2.221,
+   2.215,
    "rank 4 (Pasto)"
   ],
   "ptg": [
-   2.648,
+   2.612,
    "rank 4 (Ponta Grossa)"
   ],
   "pto": [
-   2.839,
+   2.788,
    "rank 4 (Petrozavodsk)"
   ],
   "pud": [
-   1.637,
+   1.672,
    "rank 4 (Puducherry)"
   ],
   "pue": [
-   2.498,
+   2.615,
    "rank 2 (Puebla)"
   ],
   "pun": [
-   1.75,
+   1.919,
    "rank 2 (Pune)"
   ],
   "pup": [
@@ -3155,36 +3647,76 @@
    0.228,
    "resorts 2% of its people"
   ],
+  "pvl": [
+   1.016,
+   "rank 4 (Ekibastuz); trimmed from 2.20, 1.09M within 300 km"
+  ],
   "pyi": [
    0.902,
    "resorts 6% of its people"
   ],
+  "pym": [
+   3.0,
+   "rank 3 (Naypyidaw)"
+  ],
   "pyn": [
-   0.307,
+   0.223,
    "rank 7 (Shawnee)"
+  ],
+  "pyo": [
+   2.673,
+   "rank 2 (Pyongyang)"
   ],
   "pys": [
    1.5,
    "resorts 13% of its people"
   ],
+  "pyu": [
+   0.356,
+   "rank 6 (Pyu)"
+  ],
+  "pyy": [
+   0.324,
+   "rank 6 (Pyay)"
+  ],
+  "qet": [
+   1.999,
+   "rank 4 (Quetzaltenango)"
+  ],
+  "qin": [
+   0.091,
+   "rank 4 (Qingdao)"
+  ],
   "qnz": [
-   1.341,
+   1.398,
    "rank 4 (Tianshui)"
   ],
+  "qos": [
+   2.277,
+   "rank 4 (Rudniy)"
+  ],
+  "quc": [
+   0.93,
+   "rank 4 (Quetta)"
+  ],
   "que": [
-   2.839,
+   2.86,
    "rank 3 (Québec)"
   ],
   "qui": [
-   1.722,
+   1.822,
    "rank 3 (Quito)"
   ],
   "quo": [
-   0.359,
+   0.342,
    "rank 6 (Qui Nhon)"
   ],
+  "qyz": [
+   0.297,
+   "rank 4 (Qyzylorda); trimmed from 2.69, 0.63M within 300 km"
+  ],
   "rab": [
-   1.992,
+   2.074,
    "rank 3 (Rabat)"
   ],
   "rae": [
@@ -3192,39 +3724,43 @@
    "resorts 1% of its people"
   ],
   "rai": [
-   1.339,
+   1.396,
    "rank 4 (Raipur)"
   ],
   "raj": [
-   1.236,
+   1.3,
    "rank 4 (Rajkot)"
   ],
   "ral": [
-   2.28,
+   2.34,
    "rank 3 (Raleigh)"
   ],
   "ran": [
-   1.141,
+   1.212,
    "rank 4 (Ranchi)"
   ],
   "raw": [
-   2.231,
+   2.224,
    "rank 4 (San Juan)"
+  ],
+  "rbe": [
+   0.82,
+   "rank 3 (Riberalta); trimmed from 3.00, 0.94M within 300 km"
   ],
   "reb": [
    1.5,
    "resorts 14% of its people"
   ],
   "rec": [
-   2.542,
+   2.656,
    "rank 2 (Recife)"
   ],
   "rer": [
-   0.97,
+   0.91,
    "rank 6 (Red Deer)"
   ],
   "res": [
-   2.338,
+   2.324,
    "rank 4 (Sochi)"
   ],
   "rex": [
@@ -3240,7 +3776,7 @@
    "resorts 6% of its people"
   ],
   "ria": [
-   2.867,
+   2.886,
    "rank 3 (Riga)"
   ],
   "rib": [
@@ -3248,19 +3784,19 @@
    "rank 4 (Ribeirão Preto)"
   ],
   "ric": [
-   1.628,
+   1.664,
    "rank 4 (Richmond)"
   ],
   "rid": [
-   0.791,
+   0.744,
    "rank 6 (Augusta)"
   ],
   "rim": [
-   0.623,
+   0.588,
    "rank 6 (Riobamba)"
   ],
   "rin": [
-   2.148,
+   2.147,
    "rank 4 (Columbia)"
   ],
   "rio": [
@@ -3268,7 +3804,7 @@
    "rank 0 (Rio de Janeiro)"
   ],
   "riu": [
-   0.691,
+   0.58,
    "rank 7 (Rimouski)"
   ],
   "riv": [
@@ -3276,20 +3812,20 @@
    "resorts 2% of its people"
   ],
   "rix": [
-   0.273,
-   "rank 4 (Rio Branco); trimmed from 2.44, 0.62M within 300 km"
+   0.82,
+   "rank 4 (Rio Branco); trimmed from 2.42, 0.94M within 300 km"
   ],
   "riy": [
    3.0,
    "rank 0 (Riyadh)"
   ],
   "roa": [
-   1.235,
+   1.299,
    "rank 4 (Rosario)"
   ],
   "roc": [
-   2.031,
-   "rank 4 (Busselton); trimmed from 2.63, 2.38M within 300 km"
+   2.032,
+   "rank 4 (Busselton); trimmed from 3.00, 2.38M within 300 km"
   ],
   "rok": [
    0.221,
@@ -3300,7 +3836,7 @@
    "rank 0 (Rome)"
   ],
   "ros": [
-   1.397,
+   1.449,
    "rank 4 (Rostov)"
   ],
   "rot": [
@@ -3316,7 +3852,7 @@
    "resorts 0% of its people"
   ],
   "rus": [
-   0.54,
+   0.511,
    "rank 6 (Aracati)"
   ],
   "rvn": [
@@ -3324,35 +3860,43 @@
    "resorts 17% of its people"
   ],
   "rya": [
-   1.808,
+   1.831,
    "rank 4 (Ryazan)"
   ],
   "ryi": [
-   1.169,
+   1.095,
    "rank 6 (Kansk)"
   ],
+  "sac": [
+   2.111,
+   "rank 3 (Santa Cruz)"
+  ],
   "sae": [
-   1.225,
+   1.29,
    "rank 4 (Salem)"
   ],
   "sah": [
-   1.641,
+   1.676,
    "rank 4 (Saharanpur)"
   ],
   "sai": [
-   1.995,
+   2.147,
    "rank 2 (St.  Petersburg)"
+  ],
+  "saj": [
+   1.818,
+   "rank 3 (San José)"
   ],
   "sak": [
    1.062,
    "rank 3 (Saskatoon); trimmed from 3.00, 1.13M within 300 km"
   ],
   "sal": [
-   2.773,
+   2.87,
    "rank 2 (Salvador)"
   ],
   "sam": [
-   2.46,
+   2.508,
    "rank 3 (Samara)"
   ],
   "san": [
@@ -3360,31 +3904,35 @@
    "rank 0 (Santiago)"
   ],
   "sao": [
-   2.65,
+   2.899,
    "rank 0 (São Paulo)"
   ],
   "sar": [
-   1.538,
+   1.581,
    "rank 4 (Saratov)"
   ],
+  "sas": [
+   1.877,
+   "rank 3 (San Salvador)"
+  ],
+  "sat": [
+   2.347,
+   "rank 2 (Santo Domingo)"
+  ],
   "sau": [
-   1.47,
+   1.517,
    "rank 4 (São Luís)"
   ],
   "say": [
-   0.962,
+   0.903,
    "rank 6 (Dolbeau)"
   ],
   "sbn": [
-   0.531,
+   0.502,
    "rank 6 (Sinop)"
   ],
-  "sbo": [
-   0.089,
-   "rank 6 (Santa Marta)"
-  ],
   "sbq": [
-   0.337,
+   0.322,
    "rank 6 (Tarapoto)"
   ],
   "sbr": [
@@ -3392,123 +3940,175 @@
    "resorts 2% of its people"
   ],
   "sbs": [
-   0.493,
+   0.467,
    "rank 6 (Tumbes)"
   ],
   "sbt": [
-   2.613,
+   2.579,
    "rank 4 (Chimbote)"
   ],
   "sbv": [
-   1.855,
+   1.875,
    "rank 4 (Durazno)"
   ],
   "sby": [
-   0.629,
+   0.593,
    "rank 6 (Jizan)"
   ],
   "sca": [
-   2.085,
+   2.16,
    "rank 3 (Sacramento)"
   ],
   "scr": [
    0.596,
    "resorts 4% of its people"
   ],
+  "scs": [
+   0.212,
+   "resorts 1% of its people"
+  ],
+  "sct": [
+   2.751,
+   "rank 3 (San Cristóbal)"
+  ],
+  "scw": [
+   0.349,
+   "rank 7 (Piso Firme)"
+  ],
+  "sdc": [
+   1.032,
+   "rank 4 (Bridgetown); trimmed from 3.00, 1.10M within 300 km"
+  ],
+  "sdd": [
+   2.722,
+   "rank 4 (Saint George's); trimmed from 3.00, 4.04M within 300 km"
+  ],
+  "sdf": [
+   2.155,
+   "rank 4 (Kingstown); trimmed from 3.00, 2.61M within 300 km"
+  ],
   "sdj": [
-   1.018,
+   1.098,
    "rank 4 (Sendai)"
+  ],
+  "sdm": [
+   1.188,
+   "rank 4 (Roseau); trimmed from 3.00, 1.24M within 300 km"
   ],
   "sdx": [
    1.067,
    "resorts 7% of its people"
   ],
   "sea": [
-   2.337,
+   2.465,
    "rank 2 (Seattle)"
   ],
   "sei": [
-   1.703,
+   1.733,
    "rank 4 (Le Havre)"
   ],
   "sek": [
    2.499,
-   "rank 4 (Blagoveshchensk); trimmed from 2.60, 3.40M within 300 km"
+   "rank 4 (Blagoveshchensk); trimmed from 2.57, 3.40M within 300 km"
   ],
   "sel": [
    1.979,
    "rank 3 (Sevastopol); trimmed from 3.00, 2.28M within 300 km"
   ],
   "sem": [
-   1.215,
+   1.352,
    "rank 3 (Semarang)"
   ],
   "seo": [
-   1.406,
+   1.671,
    "rank 1 (Seoul)"
   ],
   "sep": [
-   0.053,
+   0.059,
    "rank 6 (Tawau)"
   ],
   "sev": [
-   2.234,
+   2.298,
    "rank 3 (Seville)"
   ],
   "sey": [
-   1.016,
+   1.096,
    "rank 4 (Adana)"
   ],
   "sez": [
-   0.12,
-   "rank 7 (Segezha); trimmed from 1.17, 0.55M within 300 km"
+   1.025,
+   "rank 7 (Segezha)"
+  ],
+  "sfa": [
+   1.989,
+   "rank 7 (Christiansted)"
+  ],
+  "sfb": [
+   2.142,
+   "rank 3 (Shiraz)"
   ],
   "sfc": [
    1.435,
    "rank 3 (Santa Fe); trimmed from 3.00, 1.50M within 300 km"
   ],
   "sfr": [
-   0.628,
+   0.593,
    "rank 6 (Resistencia)"
   ],
   "sfx": [
-   1.895,
+   1.912,
    "rank 4 (Safi)"
   ],
+  "sgb": [
+   1.872,
+   "rank 4 (Santiago de Cuba)"
+  ],
+  "sgl": [
+   1.651,
+   "rank 4 (Santiago)"
+  ],
   "sgn": [
-   0.557,
+   0.527,
    "rank 6 (Saginaw)"
   ],
   "sgo": [
-   0.028,
+   0.035,
    "rank 6 (Springfield)"
   ],
+  "sgt": [
+   0.667,
+   "rank 4 (Basseterre); trimmed from 3.00, 0.83M within 300 km"
+  ],
   "sha": [
-   2.454,
+   2.716,
    "rank 0 (Shanghai)"
   ],
   "shi": [
-   0.088,
+   0.233,
    "rank 4 (Shijiazhuang)"
   ],
   "shl": [
    1.5,
-   "rank 7 (El Tur); resorts 108% of its people"
+   "rank 7 (El Tur); resorts 134% of its people"
+  ],
+  "shm": [
+   1.5,
+   "rank 4 (Shymkent)"
   ],
   "shn": [
-   0.263,
+   0.467,
    "rank 3 (Shantou)"
   ],
   "shy": [
-   1.746,
+   1.916,
    "rank 2 (Shenyeng)"
   ],
   "shz": [
-   0.837,
+   0.987,
    "rank 2 (Shenzhen)"
   ],
   "sib": [
-   0.55,
+   0.52,
    "rank 6 (Sibu)"
   ],
   "sif": [
@@ -3524,11 +4124,11 @@
    "resorts 2% of its people"
   ],
   "sip": [
-   1.767,
+   1.793,
    "rank 4 (Siem Reap)"
   ],
   "sit": [
-   1.015,
+   0.952,
    "rank 6 (Fredericton)"
   ],
   "six": [
@@ -3536,19 +4136,31 @@
    "rank 3 (Victoria)"
   ],
   "siy": [
-   0.756,
+   0.712,
    "rank 6 (Rubtsovsk)"
   ],
   "sja": [
-   2.443,
-   "rank 3 (San Juan); trimmed from 2.63, 3.26M within 300 km"
+   2.493,
+   "rank 3 (San Juan); trimmed from 2.67, 3.39M within 300 km"
+  ],
+  "sjc": [
+   1.945,
+   "rank 4 (Sinuiju)"
+  ],
+  "sjd": [
+   0.257,
+   "rank 6 (San Juan)"
   ],
   "sjh": [
    0.328,
    "resorts 2% of its people"
   ],
+  "sjk": [
+   2.829,
+   "rank 3 (Samarkand)"
+  ],
   "sjn": [
-   1.295,
+   1.212,
    "rank 6 (Los Alamos)"
   ],
   "ske": [
@@ -3556,19 +4168,19 @@
    "resorts 4% of its people"
   ],
   "skn": [
-   1.432,
+   1.482,
    "rank 4 (Malmö)"
   ],
   "skp": [
-   1.609,
+   1.646,
    "rank 4 (Skopje)"
   ],
   "skv": [
    1.324,
-   "rank 6 (Svobodnyy); trimmed from 1.91, 1.38M within 300 km"
+   "rank 6 (Svobodnyy); trimmed from 1.78, 1.38M within 300 km"
   ],
   "sla": [
-   0.16,
+   0.087,
    "rank 7 (Salamanca)"
   ],
   "sld": [
@@ -3576,11 +4188,11 @@
    "rank 4 (Bukachacha); trimmed from 3.00, 1.01M within 300 km"
   ],
   "sls": [
-   1.374,
+   1.214,
    "rank 7 (Wallaroo)"
   ],
   "slt": [
-   2.353,
+   2.409,
    "rank 3 (Salt Lake City)"
   ],
   "sly": [
@@ -3588,39 +4200,43 @@
    "resorts 0% of its people"
   ],
   "slz": [
-   0.331,
+   0.317,
    "rank 6 (Tehuantepec)"
   ],
   "sml": [
-   2.19,
+   2.186,
    "rank 4 (Smolensk)"
   ],
   "smr": [
    0.872,
    "resorts 6% of its people"
   ],
+  "smy": [
+   1.532,
+   "rank 4 (Semey); trimmed from 2.69, 1.62M within 300 km"
+  ],
   "sna": [
-   0.418,
+   0.397,
    "rank 6 (Sandakan)"
   ],
   "snc": [
-   2.27,
+   2.26,
    "rank 4 (Santa Barbara)"
   ],
   "snd": [
-   2.639,
+   2.746,
    "rank 2 (San Diego)"
   ],
   "snf": [
-   2.865,
+   3.0,
    "rank 1 (San Francisco)"
   ],
   "snl": [
-   1.453,
+   1.502,
    "rank 4 (San Luis Potosí)"
   ],
   "snn": [
-   1.941,
+   2.026,
    "rank 3 (San Antonio)"
   ],
   "soa": [
@@ -3628,19 +4244,19 @@
    "resorts 1% of its people"
   ],
   "soc": [
-   1.609,
+   1.646,
    "rank 4 (Sorocaba)"
   ],
   "sof": [
-   2.469,
+   2.516,
    "rank 3 (Sofia)"
   ],
   "soh": [
-   0.322,
+   0.308,
    "rank 6 (Cork)"
   ],
   "sol": [
-   1.684,
+   1.716,
    "rank 4 (Sholapur)"
   ],
   "som": [
@@ -3648,27 +4264,35 @@
    "resorts 7% of its people"
   ],
   "sos": [
-   1.5,
+   1.616,
    "rank 3 (Pretoria)"
   ],
+  "spd": [
+   0.396,
+   "rank 3 (Paramaribo); trimmed from 3.00, 0.68M within 300 km"
+  ],
+  "spe": [
+   0.178,
+   "resorts 1% of its people"
+  ],
   "spi": [
-   0.389,
-   "resorts 3% of its people"
+   0.37,
+   "resorts 2% of its people"
   ],
   "spk": [
-   2.724,
+   2.73,
    "rank 2 (Sapporo)"
   ],
   "spo": [
-   1.614,
+   1.651,
    "rank 4 (Spokane)"
   ],
   "sps": [
-   0.564,
+   0.534,
    "rank 6 (Ussuriysk)"
   ],
   "src": [
-   0.492,
+   0.395,
    "rank 7 (Serpukhov)"
   ],
   "sre": [
@@ -3676,19 +4300,23 @@
    "resorts 2% of its people"
   ],
   "srf": [
-   0.391,
+   0.373,
    "rank 6 (San Rafael)"
   ],
   "sri": [
-   1.404,
+   1.456,
    "rank 4 (Srinagar)"
+  ],
+  "srj": [
+   1.164,
+   "rank 7 (Reyes)"
   ],
   "srm": [
    1.039,
-   "rank 3 (Santarém); trimmed from 2.80, 1.11M within 300 km"
+   "rank 3 (Santarém); trimmed from 2.83, 1.11M within 300 km"
   ],
   "ssa": [
-   2.719,
+   2.677,
    "rank 4 (Eureka)"
   ],
   "ssi": [
@@ -3700,19 +4328,27 @@
    "resorts 7% of its people"
   ],
   "stf": [
-   0.235,
+   0.143,
    "rank 7 (Moss)"
   ],
+  "stj": [
+   0.641,
+   "rank 6 (Montego Bay)"
+  ],
+  "stk": [
+   3.0,
+   "rank 3 (Belmopan)"
+  ],
   "stm": [
-   0.6,
+   0.567,
    "rank 6 (Charlottesville)"
   ],
   "sto": [
-   2.906,
-   "rank 1 (Stockholm); trimmed from 3.00, 4.65M within 300 km"
+   3.0,
+   "rank 1 (Stockholm)"
   ],
   "sts": [
-   2.932,
+   3.0,
    "rank 2 (St. Louis)"
   ],
   "stu": [
@@ -3720,12 +4356,20 @@
    "resorts 0% of its people"
   ],
   "stv": [
-   1.682,
+   1.714,
    "rank 4 (Stavropol)"
   ],
   "sua": [
-   1.819,
+   1.984,
    "rank 2 (Surat)"
+  ],
+  "suc": [
+   3.0,
+   "rank 3 (Sucre)"
+  ],
+  "sud": [
+   0.701,
+   "rank 7 (Saint-Laurent-du-Maroni); trimmed from 1.13, 0.86M within 300 km"
   ],
   "sug": [
    1.264,
@@ -3736,31 +4380,43 @@
    "resorts 41% of its people"
   ],
   "sun": [
-   0.617,
+   0.582,
    "rank 6 (Caloundra)"
   ],
   "suo": [
-   1.688,
+   1.72,
    "rank 4 (International Falls)"
   ],
   "sur": [
-   1.159,
+   1.371,
    "rank 2 (Surabaya)"
   ],
   "sus": [
    0.279,
    "resorts 2% of its people"
   ],
+  "svg": [
+   0.922,
+   "rank 6 (Haugesund); resorts 6% of its people"
+  ],
+  "svl": [
+   1.5,
+   "resorts 13% of its people"
+  ],
   "svt": [
-   0.341,
+   0.255,
    "rank 7 (Uray)"
   ],
+  "svx": [
+   0.02,
+   "rank 7 (Saveh)"
+  ],
   "swe": [
-   2.233,
+   2.226,
    "rank 4 (Topeka)"
   ],
   "swt": [
-   0.618,
+   0.583,
    "rank 6 (Vanhynsdorp)"
   ],
   "syd": [
@@ -3773,7 +4429,7 @@
   ],
   "syk": [
    0.325,
-   "rank 6 (Syktyvkar); trimmed from 1.07, 0.64M within 300 km"
+   "rank 6 (Syktyvkar); trimmed from 1.00, 0.64M within 300 km"
   ],
   "sze": [
    0.061,
@@ -3784,7 +4440,7 @@
    "resorts 2% of its people"
   ],
   "szn": [
-   0.967,
+   1.05,
    "rank 4 (Zaozhuang)"
   ],
   "szo": [
@@ -3793,51 +4449,75 @@
   ],
   "szu": [
    2.1,
-   "rank 3 (Jiayuguan); trimmed from 2.57, 2.51M within 300 km"
+   "rank 3 (Jiayuguan); trimmed from 2.61, 2.51M within 300 km"
+  ],
+  "szv": [
+   0.603,
+   "rank 6 (Sabzewar)"
   ],
   "taa": [
-   0.113,
+   0.086,
    "resorts 1% of its people"
   ],
+  "tab": [
+   1.085,
+   "rank 4 (Tabriz)"
+  ],
   "tac": [
-   0.405,
+   0.468,
    "rank 4 (Taichung)"
   ],
   "tad": [
    1.073,
-   "rank 6 (Bathurst); trimmed from 2.25, 1.14M within 300 km"
+   "rank 6 (Bathurst); trimmed from 2.10, 1.14M within 300 km"
   ],
   "tai": [
-   2.427,
+   2.62,
    "rank 1 (Taipei)"
   ],
   "tap": [
-   2.75,
+   2.848,
    "rank 2 (Tampa)"
   ],
+  "tas": [
+   3.0,
+   "rank 1 (Tashkent)"
+  ],
   "tau": [
-   0.489,
+   0.464,
    "rank 6 (Tapachula)"
   ],
   "tay": [
-   2.284,
+   2.415,
    "rank 2 (Taiyuan)"
   ],
   "tba": [
    0.191,
    "resorts 1% of its people"
   ],
+  "tbl": [
+   2.563,
+   "rank 3 (Tbilisi)"
+  ],
   "tbo": [
    1.482,
-   "rank 6 (Tobolsk); trimmed from 2.16, 1.56M within 300 km"
+   "rank 6 (Tobolsk); trimmed from 2.02, 1.56M within 300 km"
   ],
   "tbu": [
-   1.425,
-   "rank 4 (Tabuk); trimmed from 1.90, 1.49M within 300 km"
+   1.432,
+   "rank 4 (Tabuk); trimmed from 1.92, 1.50M within 300 km"
   ],
   "tcn": [
-   2.283,
-   "rank 3 (Tacna); trimmed from 3.00, 2.88M within 300 km"
+   3.0,
+   "rank 3 (Tacna)"
+  ],
+  "tcx": [
+   2.082,
+   "rank 7 (Grand Turk)"
+  ],
+  "tda": [
+   0.568,
+   "rank 4 (Trinidad); trimmed from 3.00, 0.77M within 300 km"
   ],
   "ted": [
    0.175,
@@ -3847,64 +4527,92 @@
    0.148,
    "resorts 1% of its people"
   ],
+  "teh": [
+   2.17,
+   "rank 1 (Tehran)"
+  ],
   "tel": [
-   2.778,
+   2.443,
    "rank 2 (Tel Aviv)"
   ],
   "ter": [
-   1.7,
+   1.731,
    "rank 4 (Teresina)"
   ],
+  "teu": [
+   2.275,
+   "rank 3 (Tegucigalpa)"
+  ],
   "the": [
-   2.823,
+   2.845,
    "rank 3 (Thessaloniki)"
   ],
   "thi": [
-   0.428,
+   0.544,
    "rank 4 (Thiruvananthapuram)"
   ],
   "ths": [
-   0.051,
+   0.057,
    "rank 6 (Pietermaritzburg)"
   ],
   "tia": [
-   1.68,
+   1.855,
    "rank 2 (Tianjin)"
   ],
   "tic": [
-   1.424,
+   1.474,
    "rank 4 (Tiruchirappalli)"
   ],
   "tif": [
    0.051,
-   "rank 6 (Tindouf); trimmed from 2.44, 0.52M within 300 km"
+   "rank 6 (Tindouf); trimmed from 2.27, 0.52M within 300 km"
+  ],
+  "tig": [
+   0.682,
+   "rank 6 (Hualien)"
   ],
   "tij": [
-   2.143,
+   2.214,
    "rank 3 (Tijuana)"
   ],
   "tim": [
-   2.848,
+   2.868,
    "rank 3 (Caxias)"
   ],
   "tin": [
-   2.683,
+   2.715,
    "rank 3 (Huainan)"
   ],
   "tir": [
-   2.916,
+   2.931,
    "rank 3 (Tirana)"
   ],
+  "tjx": [
+   2.056,
+   "rank 4 (Tarija)"
+  ],
   "tkc": [
-   2.062,
+   2.037,
    "rank 4 (Kushiro)"
+  ],
+  "tkt": [
+   0.332,
+   "rank 6 (Turkistan)"
   ],
   "tky": [
    0.0,
    "rank 4 (Leh); by hand: Leh: Natural Earth's rank is for map balance; 60,000 people beyond the mountains"
   ],
+  "tld": [
+   0.479,
+   "rank 6 (Taldyqorghan)"
+  ],
+  "tlk": [
+   1.699,
+   "rank 6 (Skien)"
+  ],
   "tma": [
-   0.806,
+   0.602,
    "rank 6 (Tumaco)"
   ],
   "tmi": [
@@ -3913,34 +4621,38 @@
   ],
   "tmm": [
    0.085,
-   "rank 7 (Timimoun); trimmed from 1.12, 0.53M within 300 km"
+   "rank 7 (Timimoun); trimmed from 0.98, 0.53M within 300 km"
   ],
   "tmp": [
-   2.924,
+   2.939,
    "rank 3 (Tampico)"
   ],
   "tnl": [
-   0.631,
+   0.596,
    "rank 6 (Olavarría)"
   ],
   "tno": [
    0.157,
    "resorts 1% of its people"
   ],
+  "tnp": [
+   1.566,
+   "rank 4 (Port-of-Spain)"
+  ],
   "tns": [
-   0.421,
+   0.401,
    "rank 6 (Santissima Trindade)"
   ],
   "toe": [
-   1.462,
+   1.509,
    "rank 4 (Torreón)"
   ],
   "top": [
    2.905,
-   "rank 3 (Tomsk); trimmed from 2.95, 4.65M within 300 km"
+   "rank 3 (Tomsk); trimmed from 2.96, 4.65M within 300 km"
   ],
   "tor": [
-   2.778,
+   2.945,
    "rank 1 (Toronto)"
   ],
   "tos": [
@@ -3948,11 +4660,23 @@
    "rank 3 (Townsville); trimmed from 3.00, 0.62M within 300 km"
   ],
   "tow": [
-   1.473,
+   1.377,
    "rank 6 (Toowoomba)"
   ],
+  "tpx": [
+   0.182,
+   "rank 6 (Karakol)"
+  ],
+  "trd": [
+   0.969,
+   "rank 3 (Trondheim); trimmed from 3.00, 1.05M within 300 km"
+  ],
+  "trm": [
+   0.078,
+   "rank 6 (Termiz)"
+  ],
   "tro": [
-   2.257,
+   2.248,
    "rank 4 (Gdańsk)"
   ],
   "trr": [
@@ -3960,59 +4684,63 @@
    "resorts 8% of its people"
   ],
   "tru": [
-   2.611,
+   2.649,
    "rank 3 (Trujillo)"
   ],
+  "trx": [
+   1.043,
+   "rank 7 (La Palma)"
+  ],
   "try": [
-   0.334,
+   0.248,
    "rank 7 (Troitsk)"
   ],
   "tsk": [
-   1.828,
+   1.707,
    "rank 6 (Tara)"
   ],
   "tst": [
-   2.493,
+   2.467,
    "rank 4 (Olympia)"
   ],
   "tuc": [
-   1.886,
+   1.903,
    "rank 4 (Tucson)"
   ],
   "tul": [
-   2.618,
+   2.655,
    "rank 3 (Tuxtla Gutiérrez)"
   ],
   "tun": [
-   1.722,
+   1.822,
    "rank 3 (Tunis)"
   ],
   "tuo": [
-   0.084,
+   0.087,
    "rank 6 (Tuguegarao)"
   ],
   "tut": [
-   1.723,
+   1.752,
    "rank 4 (Tulsa)"
   ],
   "tve": [
-   1.648,
+   1.683,
    "rank 4 (Tver)"
   ],
   "tvr": [
-   0.644,
+   0.536,
    "rank 7 (Cherlak)"
   ],
   "tye": [
-   1.783,
+   1.808,
    "rank 4 (Tyumen)"
   ],
   "tyl": [
-   0.204,
+   0.199,
    "rank 6 (Wichita Falls)"
   ],
   "tyo": [
-   1.949,
+   2.247,
    "rank 0 (Tokyo)"
   ],
   "tys": [
@@ -4020,11 +4748,11 @@
    "rank 3 (Bratsk); trimmed from 3.00, 0.76M within 300 km"
   ],
   "ube": [
-   1.732,
+   1.761,
    "rank 4 (Uberlândia)"
   ],
   "ubr": [
-   0.016,
+   0.025,
    "rank 6 (Uberaba)"
   ],
   "udn": [
@@ -4032,43 +4760,63 @@
    "resorts 1% of its people"
   ],
   "ufa": [
-   2.63,
+   2.666,
    "rank 3 (Ufa)"
+  ],
+  "ula": [
+   1.932,
+   "rank 3 (Ulaanbaatar); trimmed from 2.42, 2.20M within 300 km"
+  ],
+  "uln": [
+   1.644,
+   "rank 4 (Oskemen); trimmed from 2.30, 1.77M within 300 km"
   ],
   "uni": [
    3.0,
    "rank 3 (Canberra)"
   ],
   "upp": [
-   0.974,
+   0.914,
    "rank 6 (Uppsala)"
+  ],
+  "urd": [
+   0.86,
+   "rank 7 (Zaysan)"
   ],
   "uru": [
    3.0,
    "rank 1 (Ürümqi)"
   ],
   "uzh": [
-   1.11,
+   1.041,
    "rank 6 (Achinsk)"
   ],
   "vaa": [
-   0.664,
+   0.626,
    "rank 6 (Valladolid)"
   ],
+  "vab": [
+   1.408,
+   "rank 4 (Luleå); trimmed from 2.62, 1.47M within 300 km"
+  ],
   "vad": [
-   0.993,
+   1.075,
    "rank 4 (Vadodara)"
+  ],
+  "vae": [
+   2.355,
+   "rank 3 (Valencia)"
   ],
   "vag": [
    0.221,
    "resorts 1% of its people"
   ],
   "val": [
-   1.919,
+   2.006,
    "rank 3 (Valencia)"
   ],
   "vam": [
-   0.733,
+   0.69,
    "rank 6 (Turku)"
   ],
   "van": [
@@ -4076,15 +4824,15 @@
    "rank 1 (Vancouver)"
   ],
   "var": [
-   1.23,
+   1.365,
    "rank 3 (Varanasi)"
   ],
   "vea": [
-   2.299,
-   "rank 3 (Bergen); trimmed from 2.83, 2.92M within 300 km"
+   2.623,
+   "rank 3 (Bergen); trimmed from 3.00, 3.74M within 300 km"
   ],
   "vec": [
-   2.87,
+   2.889,
    "rank 3 (Veracruz)"
   ],
   "ved": [
@@ -4092,15 +4840,15 @@
    "resorts 4% of its people"
   ],
   "veh": [
-   1.565,
+   1.606,
    "rank 4 (Nizhny Tagil)"
   ],
   "vei": [
-   0.497,
+   0.471,
    "rank 6 (Velikiy Novgorod)"
   ],
   "ven": [
-   2.089,
+   2.092,
    "rank 4 (Venice)"
   ],
   "veu": [
@@ -4109,14 +4857,14 @@
   ],
   "vey": [
    0.681,
-   "rank 6 (Velikiy Ustyug); trimmed from 1.85, 0.84M within 300 km"
+   "rank 6 (Velikiy Ustyug); trimmed from 1.72, 0.84M within 300 km"
   ],
   "vie": [
    3.0,
    "rank 1 (Vienna)"
   ],
   "vig": [
-   2.32,
+   2.377,
    "rank 3 (Norfolk)"
   ],
   "vih": [
@@ -4124,43 +4872,51 @@
    "rank 6 (Vinh)"
   ],
   "vij": [
-   1.175,
+   1.243,
    "rank 4 (Vijayawada)"
   ],
   "vil": [
    3.0,
    "rank 3 (Vilnius)"
   ],
+  "vim": [
+   0.517,
+   "rank 6 (Daugavpils)"
+  ],
   "vin": [
-   1.98,
+   1.991,
    "rank 4 (Vitória da Conquista)"
   ],
   "vio": [
-   0.72,
+   0.678,
    "rank 6 (Victoria)"
   ],
   "vir": [
-   0.239,
+   0.232,
    "rank 6 (Ciudad Victoria)"
   ],
   "vis": [
-   1.971,
+   2.054,
    "rank 3 (Vishakhapatnam)"
   ],
   "vit": [
-   1.271,
+   1.332,
    "rank 4 (Vila Velha)"
   ],
   "vlp": [
-   2.84,
+   2.861,
    "rank 3 (Valparaíso)"
   ],
+  "vlr": [
+   0.721,
+   "rank 6 (Villarrica)"
+  ],
   "vog": [
-   0.445,
+   0.423,
    "rank 6 (Volgodonsk)"
   ],
   "vol": [
-   2.4,
+   2.452,
    "rank 3 (Volgograd)"
   ],
   "vop": [
@@ -4168,23 +4924,31 @@
    "resorts 10% of its people"
   ],
   "vor": [
-   1.741,
+   1.769,
    "rank 4 (Voronezh)"
   ],
   "vou": [
-   0.569,
+   0.538,
    "rank 6 (Daytona Beach)"
+  ],
+  "vrm": [
+   0.219,
+   "rank 7 (Karlstad)"
   ],
   "vrx": [
    1.5,
    "resorts 47% of its people"
+  ],
+  "vst": [
+   0.265,
+   "resorts 2% of its people"
   ],
   "vxx": [
    1.5,
    "resorts 25% of its people"
   ],
   "vyb": [
-   1.329,
+   1.243,
    "rank 6 (Vyborg)"
   ],
   "wag": [
@@ -4192,19 +4956,19 @@
    "resorts 0% of its people"
   ],
   "wah": [
-   2.119,
+   2.12,
    "rank 4 (Reno)"
   ],
   "waj": [
-   1.673,
+   1.705,
    "rank 4 (Parepare)"
   ],
   "war": [
-   2.703,
+   2.804,
    "rank 2 (Warsaw)"
   ],
   "wax": [
-   1.376,
+   1.43,
    "rank 4 (Houma)"
   ],
   "wdc": [
@@ -4219,12 +4983,16 @@
    1.726,
    "rank 3 (Wellington); trimmed from 3.00, 1.88M within 300 km"
   ],
+  "wek": [
+   1.861,
+   "rank 4 (Mary)"
+  ],
   "wen": [
-   0.289,
+   0.419,
    "rank 4 (Wenzhou)"
   ],
   "weu": [
-   2.627,
+   2.592,
    "rank 4 (Laredo)"
   ],
   "wew": [
@@ -4236,35 +5004,39 @@
    "resorts 2% of its people"
   ],
   "whn": [
-   1.699,
+   1.587,
    "rank 6 (Whangarei)"
   ],
   "wid": [
-   0.339,
+   0.324,
    "rank 6 (Windsor)"
   ],
   "win": [
-   0.295,
+   0.284,
    "rank 6 (Nizwa)"
   ],
   "wio": [
-   0.025,
+   0.033,
    "rank 6 (Suhar)"
   ],
   "wip": [
    1.249,
-   "rank 3 (Winnipeg); trimmed from 2.78, 1.30M within 300 km"
+   "rank 3 (Winnipeg); trimmed from 2.80, 1.30M within 300 km"
   ],
   "wit": [
-   2.383,
+   2.436,
    "rank 3 (Muscat)"
   ],
+  "woa": [
+   1.847,
+   "rank 4 (Wonsan)"
+  ],
   "wog": [
-   0.502,
+   0.476,
    "rank 6 (Wollongong)"
   ],
   "wol": [
-   1.212,
+   1.278,
    "rank 4 (Nanyang)"
   ],
   "won": [
@@ -4272,59 +5044,67 @@
    "resorts 1% of its people"
   ],
   "wuh": [
-   1.403,
+   1.492,
    "rank 2 (Wuhan)"
   ],
   "xaa": [
    0.221,
-   "rank 6 (Ust-Kut); trimmed from 2.35, 0.59M within 300 km"
+   "rank 6 (Ust-Kut); trimmed from 2.19, 0.59M within 300 km"
   ],
   "xaj": [
    1.5,
    "resorts 10% of its people"
   ],
   "xak": [
-   2.173,
+   2.17,
    "rank 4 (Sousse)"
   ],
   "xao": [
    1.5,
    "resorts 15% of its people"
   ],
+  "xay": [
+   2.719,
+   "rank 3 (Vientiane)"
+  ],
   "xcn": [
-   0.925,
+   1.011,
    "rank 4 (Xichang)"
   ],
   "xia": [
-   1.342,
+   1.541,
    "rank 2 (Xian)"
   ],
   "xin": [
-   2.425,
+   2.475,
    "rank 3 (Xining)"
   ],
   "xsa": [
-   1.211,
+   1.276,
    "rank 4 (Zhanjiang)"
   ],
   "xuz": [
-   0.68,
+   0.783,
    "rank 4 (Xuzhou)"
   ],
   "yae": [
    1.5,
-   "resorts 35% of its people"
+   "resorts 33% of its people"
+  ],
+  "yan": [
+   2.105,
+   "rank 2 (Yangon)"
   ],
   "yap": [
-   2.152,
+   2.151,
    "rank 4 (Flagstaff)"
   ],
   "yar": [
-   1.678,
+   1.71,
    "rank 4 (Yaroslavl)"
   ],
   "yau": [
-   0.324,
+   0.31,
    "rank 6 (Yakima)"
   ],
   "yed": [
@@ -4332,23 +5112,27 @@
    "resorts 15% of its people"
   ],
   "yek": [
-   2.273,
+   2.334,
    "rank 3 (Yekaterinburg)"
   ],
+  "yer": [
+   2.723,
+   "rank 3 (Yerevan)"
+  ],
   "ygt": [
-   1.846,
+   1.866,
    "rank 4 (Sakata)"
   ],
   "yik": [
    2.098,
-   "rank 3 (Hami); trimmed from 2.64, 2.50M within 300 km"
+   "rank 3 (Hami); trimmed from 2.67, 2.50M within 300 km"
   ],
   "yin": [
-   2.047,
+   2.124,
    "rank 3 (Yinchuan)"
   ],
   "yla": [
-   1.227,
+   1.291,
    "rank 4 (Jiamusi)"
   ],
   "ymg": [
@@ -4356,23 +5140,23 @@
    "resorts 1% of its people"
   ],
   "yna": [
-   1.384,
+   1.438,
    "rank 4 (Nanchong)"
   ],
   "yni": [
-   1.001,
+   1.081,
    "rank 4 (Yining)"
   ],
   "yoq": [
-   1.301,
+   1.36,
    "rank 4 (Suzhou)"
   ],
   "yrk": [
-   1.336,
+   1.393,
    "rank 4 (Shache)"
   ],
   "ysn": [
-   0.826,
+   0.776,
    "rank 6 (Jyekundo)"
   ],
   "yum": [
@@ -4384,51 +5168,75 @@
    "resorts 1% of its people"
   ],
   "yya": [
-   1.103,
+   1.176,
    "rank 4 (Yulin)"
   ],
+  "yzd": [
+   1.713,
+   "rank 4 (Yazd)"
+  ],
   "yzu": [
-   1.322,
+   1.38,
    "rank 4 (Yulin)"
+  ],
+  "zad": [
+   0.174,
+   "rank 6 (Zahedan)"
   ],
   "zal": [
    1.661,
-   "rank 4 (Angarsk); trimmed from 2.30, 1.79M within 300 km"
+   "rank 4 (Angarsk); trimmed from 2.28, 1.79M within 300 km"
   ],
   "zam": [
-   2.067,
+   2.072,
    "rank 4 (Zamboanga)"
   ],
+  "zbo": [
+   0.775,
+   "rank 6 (Zabol)"
+  ],
+  "zee": [
+   0.536,
+   "rank 6 (Oral)"
+  ],
   "zej": [
-   1.194,
+   1.261,
    "rank 4 (Shaoguan)"
   ],
   "zen": [
-   2.583,
+   2.622,
    "rank 3 (Sarajevo)"
+  ],
+  "zer": [
+   0.534,
+   "rank 6 (Atbasar)"
   ],
   "zhb": [
    0.149,
    "resorts 1% of its people"
   ],
   "zhe": [
-   1.624,
+   1.803,
    "rank 2 (Zhengzhou)"
   ],
+  "zhm": [
+   2.395,
+   "rank 4 (Taraz)"
+  ],
   "zhy": [
-   1.628,
+   1.664,
    "rank 4 (Zhytomyr)"
   ],
   "zib": [
-   2.258,
+   2.392,
    "rank 2 (Zibo)"
   ],
   "zif": [
-   0.7,
+   0.802,
    "rank 4 (Yantai)"
   ],
   "zos": [
-   1.528,
+   1.571,
    "rank 4 (Liupanshui)"
   ],
   "zur": [
