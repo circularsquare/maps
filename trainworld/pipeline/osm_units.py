@@ -7,8 +7,8 @@ boundary=administrative relation, at any admin level, that overlaps it best, or 
 at least MATCH of the two areas' union, both taken on land less inland water; any part of a unit
 the relations leave uncovered keeps the unit's own polygon when that is at least REST_MIN of it (a
 NUTS-3 unit's, whose geometry may not ship, geoBoundaries' units mostly inside it instead: T-925). Units are
-clipped to land by the OSM coastline, holes filled (but for other plan rows' units in them), cut
-along every existing pack, and pieces
+clipped to land by the OSM coastline, holes filled (but for other plan rows' units in them), REST_MIN or more
+of another plan row's unit left out (held_land), cut along every existing pack, and pieces
 under MIN_PART_KM2 or with nobody in them (GHSL 100 m) dropped. OSM's names are kept per unit.
 
     python pipeline/osm_units.py <id> [plan.json]     write the units and outline, print the matches
@@ -410,6 +410,16 @@ def build(cid, row, sources):
         filled = union_all(shells)
     enc = enclaves(row, sources, make_valid(filled.difference(whole)))
     whole = make_valid(filled.difference(enc)) if not enc.is_empty else filled
+    import world_plan as wp
+    # the box's meridian edges curve in Mollweide: segmentized so no unit near them is missed
+    others = [(f"{name} ({', '.join(rids)})", wp.polygonal(wp.to_ll(g))) for _, name, g, rids in
+              other_units(row, sources, wp.to_moll(shapely.segmentize(shapely.box(*whole.bounds).buffer(0.01), 0.1)))]
+    whole, held = held_land(whole, [(n, landed(g)) for n, g in others if g.intersects(whole)],
+                            union_all([u[2] for u in units]), lat0)
+    if held:
+        # those rows take the land back only when built again after this one: until then it is in no zone
+        print(f"  {cid}: other rows' units left out where its outline held {REST_MIN:.0%} or more of one, "
+              "for their rows' next build: " + ", ".join(f"{n} {a:,.0f} km2" for n, a in held), flush=True)
     whole = line_cut(row, whole, units)
     whole = cut_packs(whole, {cid, row.get("test_of")})
     parts = sorted([p for p in shapely.get_parts(whole) if p.geom_type == "Polygon"], key=lambda p: -p.area)
@@ -562,6 +572,57 @@ def line_cut(row, whole, units):
     return whole
 
 
+def other_units(row, sources, near):
+    """[(unit id, name, Mollweide geometry, [their row ids])] of the geoBoundaries units of the row's countries that
+    other plan rows hold (any status) and that meet near (Mollweide). Only geoBoundaries: a NUTS-3 or ITL3 line may not
+    ship."""
+    import plan_config
+    plan = plan_config.load()[0]
+    mine = {u for ids in row["units"].values() for u in ids}
+    out = []
+    for iso in row["units"]:
+        if sources[iso]["kind"] != "geoBoundaries":
+            continue
+        held = {}
+        for r in plan:
+            if r.get("id") != row["id"]:
+                for u in (r.get("units") or {}).get(iso, []):
+                    if u not in mine:
+                        held.setdefault(u, []).append(r["id"])
+        out += [(uid, name, g, held[uid]) for uid, name, g in gb_source(iso, sources) if uid in held and g.intersects(near)]
+    return out
+
+
+def _meet(a, b, op="intersection"):
+    try:
+        return make_valid(getattr(make_valid(a), op)(b))
+    except shapely.errors.GEOSException:  # non-noded edges (T-3763: Sanandaj); polygons snapped to the grid
+        import world_plan as wp
+        grid = 1.0 if abs(a.bounds[0]) > 360 else 1e-5  # Mollweide metres, or degrees
+        return make_valid(getattr(wp.polygonal(make_valid(a)), op)(wp.polygonal(b), grid_size=grid))
+
+
+def held_land(whole, others, own, lat0):
+    """(whole less the land it holds of other plan rows' units, [(unit name, km2 cut)]). others: [(name, lon/lat
+    polygon clipped to land)]; own: the row's own units. A unit is cut where whole holds REST_MIN or more of it outside
+    own: so much of a unit that its row's own build fills from the plan polygon (`build`), so the land stays in a zone
+    and that row is not split by it (T-3033). A thinner overlap along a shared border is OSM's line against
+    geoBoundaries' and stays, since the other row would not fill it."""
+    cuts, names = [], []
+    shapely.prepare(whole)
+    for name, g in others:
+        if g.is_empty or not whole.intersects(g):
+            continue
+        piece = _meet(_meet(g, whole), own, "difference")
+        a = km2(piece, lat0)
+        if a > 0 and a >= REST_MIN * km2(g, lat0):
+            cuts.append(piece)
+            names.append((name, a))
+    if not cuts:
+        return whole, []
+    return _meet(whole, union_all(cuts), "difference"), names
+
+
 def foreign(row, sources, units, admin, picks):
     """Drop from each several-relation pick the relations that hold half or more of another plan
     row's unit: geoBoundaries draws some city districts far smaller than OSM, so OSM's district lies
@@ -571,22 +632,13 @@ def foreign(row, sources, units, admin, picks):
     multi = sorted({i for idx, _ in picks if len(idx) > 1 for i in idx})
     if not multi:
         return picks
-    import plan_config
     import world_plan as wp
-    plan = plan_config.load()[0]
-    mine = {u for ids in row["units"].values() for u in ids}
     rel = {i: make_valid(wp.to_moll(admin.geometry.iloc[i])) for i in multi}
-    box = union_all(list(rel.values())).envelope
     held = {}
-    for iso in row["units"]:
-        if sources[iso]["kind"] != "geoBoundaries":
-            continue
-        others = {u for r in plan if r.get("id") != row["id"] for u in (r.get("units") or {}).get(iso, [])} - mine
-        for uid, name, g in gb_source(iso, sources):
-            if uid in others and g.intersects(box):
-                for i, rg in rel.items():
-                    if g.area > 0 and make_valid(g).intersection(rg).area >= 0.5 * g.area:
-                        held.setdefault(i, []).append(name)
+    for uid, name, g, _ in other_units(row, sources, union_all(list(rel.values())).envelope):
+        for i, rg in rel.items():
+            if g.area > 0 and make_valid(g).intersection(rg).area >= 0.5 * g.area:
+                held.setdefault(i, []).append(name)
     if not held:
         return picks
     out = []
@@ -608,23 +660,9 @@ def enclaves(row, sources, holes):
     counties of a zone built before them took them in: Hengyang inside Hengnan, T-897). Lon/lat."""
     if holes.is_empty:
         return shapely.Polygon()
-    import plan_config
     import world_plan as wp
-    plan = plan_config.load()[0]
-    mine = {u for ids in row["units"].values() for u in ids}
     hm = make_valid(wp.to_moll(holes))
-    out = []
-    for iso in row["units"]:
-        if sources[iso]["kind"] != "geoBoundaries":
-            continue
-        others = {u for r in plan if r.get("id") != row["id"] for u in (r.get("units") or {}).get(iso, [])} - mine
-        for uid, _, g in gb_source(iso, sources):
-            if uid in others and g.intersects(hm):
-                try:
-                    piece = make_valid(g).intersection(hm)
-                except shapely.errors.GEOSException:  # non-noded edges (T-3763: Sanandaj); polygons snapped to 1 m
-                    piece = wp.polygonal(make_valid(g)).intersection(wp.polygonal(hm), grid_size=1.0)
-                out.append(wp.polygonal(wp.to_ll(piece)))
+    out = [wp.polygonal(wp.to_ll(_meet(g, hm))) for _, _, g, _ in other_units(row, sources, hm)]
     got = union_all(out) if out else shapely.Polygon()
     if not got.is_empty:
         print(f"  {row['id']}: {km2(got, (row['bbox'][1] + row['bbox'][3]) / 2):,.0f} km2 of other rows' units "
