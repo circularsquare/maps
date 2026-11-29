@@ -1501,8 +1501,10 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
 - **A copy never ranks**: its header carries `copy` (the share's id), the saves list marks it Copy (hover "Never on
   the leaderboards"), it sends no figures and no achievement counts, and sharing it tells the server it is a
   sandbox, with the reason (copy), so it shows tagged Copy and only in Random (a real sandbox shows Sandbox). It plays as a normal game otherwise.
-- **What goes up with the tick**: the save as the game writes it, minus the Getting started card's progress, and the
-  game's name beside it (through the server's name filter on upload and on read, blanked if it fails; it names the
+- **What goes up with the tick** [T-3642]: the save as the game writes it, minus the Getting started card's progress and
+  each region's money days older than the last 120 (the network's own ledger stays whole), up to 4 MB gzipped, 128 MB
+  unpacked and a 32 MB header (the server's caps are the same as for a saved game's; a viewer's header is parsed
+  only up to 32 MB); the game checks what it made as a viewer's copy would, and a refusal on size reads "This network is too big to share.". With it goes the game's name beside it (through the server's name filter on upload and on read, blanked if it fails; it names the
   copy and is shown nowhere else). Account and device ids, playtime and settings are never in a save. Line and group names are, and
   only there (the drawing has none): Anita's inbox can download a reported share's save to read them.
 

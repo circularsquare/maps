@@ -18,6 +18,7 @@
 import { KIND_FARE_KEYS } from "./fareCurve";
 import { isLineShape } from "./lineShape";
 import { decompressGzip } from "../workers/gzip";
+import { GZIP_DAMAGED } from "../workers/gzipCore";
 import { DAYS_KEPT } from "../workers/ledgerFold";
 import { encodeSave, isNewerTrackFormat, isRetiredTrackFormat, isThisWorld, NEW_HEADWAY_KINDS, SAVE_FORMAT, SAVE_HEADER_FIELDS, SAVE_LEVEL, SAVE_MAGIC, savedBorders, type SaveHeader } from "../workers/saveFile";
 
@@ -35,9 +36,11 @@ export class CopyRefused extends Error {
   constructor(readonly why: "version" | "bad" | "big") { super(why); }
 }
 
-/** `gz` unpacked, or null when it is not gzip or unpacks past `cap` bytes */
-async function gunzipCapped(gz: Uint8Array, cap: number): Promise<Uint8Array | null> {
-  try { return await decompressGzip(gz, cap); } catch { return null; }
+/** `gz` unpacked; throws CopyRefused: "bad" when the stream is cut short or damaged, "big" for any other failure (past
+ * `cap` bytes, or no room to unpack it), which says nothing about the bytes (T-3642) */
+async function gunzipCapped(gz: Uint8Array, cap: number): Promise<Uint8Array> {
+  try { return await decompressGzip(gz, cap); }
+  catch (e) { throw new CopyRefused(String((e as Error | null)?.message ?? e).includes(GZIP_DAMAGED) ? "bad" : "big"); }
 }
 
 const plain = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -93,7 +96,6 @@ async function readChecked(gz: Uint8Array, own = false): Promise<{ header: SaveH
   if (!own && gz.length > MAX_SHARED_SAVE) throw new CopyRefused("big");
   if (gz[0] !== 0x1f || gz[1] !== 0x8b) throw new CopyRefused("bad");
   const raw = await gunzipCapped(gz, MAX_RAW);
-  if (!raw) throw new CopyRefused("big");
   if (raw.length < 8 || new TextDecoder().decode(raw.subarray(0, 4)) !== SAVE_MAGIC) throw new CopyRefused("bad");
   const n = new DataView(raw.buffer, raw.byteOffset).getUint32(4, true);
   if (8 + n + 4 > raw.length) throw new CopyRefused("bad");
