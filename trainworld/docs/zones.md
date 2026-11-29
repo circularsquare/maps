@@ -212,10 +212,16 @@ themselves, "kinda like voronoi"). Of the joins the merge rule allows, one that 
 area lies inside A's convex hull and A holds at least **0.5** of B's border with zones, metros and
 packs (coast, dead space and other countries do not count). A zone with no join within the cap, or
 whose every join would wrap, stays as it is once it holds 80% of the floor; a smaller one joins
-anyway. Then each zone still wrapping something is cut in two across it (its units by direction from
-the wrapped area's people centre, split where the halves hold about the same people and each is in
-one piece, by land or across its own water joins) and the halves regroup by the same rule, except
-that a half whose every join would wrap stays as it is, under the floor if need be (rejoining would
+anyway. Then each zone still wrapping something first sheds an arm: its units by direction from the
+wrapped area's people centre, the fewest people at one end of that circle, under **100,000** and **10%**
+of the zone's, whose loss leaves the rest in one piece and no longer wrapping (T-1375: Whistler and
+Pemberton, which wrapped the Fraser Valley zone around Vancouver). The arm goes to the row it wrapped
+when it touches it, travels with it most and the two wrap nothing new (that row is rebuilt), else to a
+zone it touches whose union with it wraps nothing, else stands alone when it holds the country's
+smallest zone (50,000); with none of these, no arm is shed. Otherwise the zone is cut in two across it
+(split where the halves hold about the same people and each is in one piece, by land or across its
+own water joins) and the halves regroup by the same rule, except that a half whose every join would
+wrap stays as it is, under the floor if need be (rejoining would
 rebuild the ring); three rounds at most. A single unit wrapping a zone takes it when both fit under
 the cap. A replan regroups only
 planned rows (with `--replan`, every zone row of the country). notes/T-1087.md.

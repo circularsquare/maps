@@ -84,6 +84,7 @@ DEAD_KEEP = 0.8          # a unit under the density floor holding this share of 
 WRAP_HULL = 0.5          # zone A wraps B when this share of B's area lies in A's convex hull (T-1005)
 WRAP_BORDER = 0.5        # and A holds this share of B's border with zones, metros and packs
 RING_ROUNDS = 3          # ring cuts, each followed by a regroup of the halves (T-1087)
+SHED_SHARE = 0.1         # an arm a wrapping zone sheds before halving holds at most this share of its people (T-1375)
 # the merge rule (Anita, 2026-10-24, T-1140): a join passes when the neighbour gets this share of the
 # zone's travel with its biggest partner, or else when the joined shape fills COMPACT_HULL of its
 # convex hull (or no less than the bigger part's own share less COMPACT_SLACK)
@@ -537,7 +538,11 @@ def to_moll(g):
 
 
 def to_ll(g):
-    return shapely.transform(g, lambda a: np.column_stack(INV.transform(a[:, 0], a[:, 1])))
+    out = shapely.transform(g, lambda a: np.column_stack(INV.transform(a[:, 0], a[:, 1])))
+    # a valid Mollweide outline can come out with rings crossing (Sudbury's zone in Canada's replan)
+    if out.geom_type in ("Polygon", "MultiPolygon") and not out.is_valid:
+        return polygonal(out)
+    return out
 
 
 def polygonal(g):
@@ -2118,7 +2123,8 @@ def unit_borders(simple):
 
 
 def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguous=False, fixed=(), flows=None,
-                fixed_units=None, big_km2=0.0, cities=(), join_km=0.0, whole=None, core=None, fua_zones=None):
+                fixed_units=None, big_km2=0.0, cities=(), join_km=0.0, whole=None, core=None, fua_zones=None,
+                alone_min=ZONE_ALONE_MIN, takers=(), arms_to=None):
     """Free units (ids) grouped into zones, smallest first, until each holds `floor` people, or
     ZONE_MIN_POP over `big_km2` (T-1140, docs/zones.md 2). A zone under ZONE_MIN_POP joins the zone of
     its region it travels with most (`flows`; the longest border breaking ties) whose union wraps
@@ -2139,8 +2145,10 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
     stays as it is (Ceuta). With `contiguous` (T-897), a zone with no land neighbour left joins the
     nearest zone within WATER_GAP_KM across water instead of the island rule, so every zone's parts
     touch, and islands of one region within ARCHIPELAGO_KM join as one.
-    Then each zone still wrapping something is cut in two across it (`cut`) and the halves regroup,
-    a half whose every join wraps staying as it is, RING_ROUNDS times at most. Last, the zones each
+    Then each zone still wrapping something sheds its smallest arm that ends the wrap when the arm has
+    a home (`shed`, `home`, T-1375: the wrapped row, one of `takers`, which `arms_to` gets {row id:
+    [units]}; a zone; or alone over `alone_min`), else is cut in two across it (`cut`), and the pieces
+    regroup, a half whose every join wraps staying as it is, RING_ROUNDS times at most. Last, the zones each
     holding FUA_CUT_SHARE of a big GHS-FUA's main urban centre (`core`, big_fuas) are made one whatever
     the cap, though while over it its biggest piece outside the FUA's units (`whole`) holding
     ZONE_ALONE_MIN and under FUA_CUT_SHARE of the centre is shed, and the shed pieces under the floor
@@ -2196,12 +2204,13 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
     farea = {k: ("f", f) for f, ks in (fixed_units or {}).items() for k in ks}
     flows = flows or {}
 
-    def travel(z):
-        """{area: travel} between zone z and every other zone (("z", lead)), fixed area (("f", id)) and
-        dead space as one area (("d",), T-1191: else a city ringed by dead space has its one far
-        neighbour as its biggest partner, Regina Saskatoon's)."""
-        to, mine = {}, set(zones[z])
-        for i in zones[z]:
+    def travel(z, ids=None):
+        """{area: travel} between zone z (or units `ids`) and every other zone (("z", lead)), fixed area
+        (("f", id)) and dead space as one area (("d",), T-1191: else a city ringed by dead space has its one
+        far neighbour as its biggest partner, Regina Saskatoon's)."""
+        ids = zones[z] if ids is None else ids
+        to, mine = {}, set(ids)
+        for i in ids:
             for j, n in flows.get(i, {}).items():
                 if j in mine:
                     continue
@@ -2263,19 +2272,31 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
         """T-1005, T-1087: whether the union of z and o wraps another zone or a fixed area: half of its
         area in the union's convex hull, the union holding half of its border with zones and fixed
         areas (coast, dead space and other countries do not count)."""
-        m = union_all([geo(z), geo(o)])
+        return bool(wrapped_by(union_all([geo(z), geo(o)]), (z, o), first=True))
+
+    def wrapped_by(m, skip=(), skip_f=None, first=False):
+        """The zones (("z", lead)) and fixed areas (("f", index)) that shape m wraps, but those in `skip`
+        and fixed area `skip_f`; with `first`, at most the first found."""
         hull, near = m.convex_hull, m.buffer(1000)
         b = near.bounds
+        out = set()
         for q in zones:
-            if q not in (z, o):
+            if q not in skip:
                 gq = geo(q)
                 c0, c1, c2, c3 = gq.bounds
                 if c0 > b[2] or c2 < b[0] or c1 > b[3] or c3 < b[1]:
                     continue
                 land = sum(nbrs(q).values()) + sum(f["units"].get(i, 0.0) for f in fx for i in zones[q])
                 if wrapped(gq, land, hull, near, b):
-                    return True
-        return any(wrapped(f["geom"], f["land"], hull, near, b) for f in fx)
+                    out.add(("z", q))
+                    if first:
+                        return out
+        for n, f in enumerate(fx):
+            if n != skip_f and wrapped(f["geom"], f["land"], hull, near, b):
+                out.add(("f", n))
+                if first:
+                    return out
+        return out
 
     barred = set()  # zones nothing joins: a reunited city, while its shed pieces regroup (T-1994)
 
@@ -2400,9 +2421,9 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
                     out.append((ih + ln / land, k, shp[b]))
         return sorted(out, reverse=True)
 
-    def cut(z, c):
-        """Zone z's units by direction from point c, the circle opened at the widest gap, split where the
-        two halves' people are most even with both in one piece; None when no split is."""
+    def around(z, c):
+        """Zone z's units by direction from point c, the circle opened at the widest gap, and the links
+        that hold them together."""
         ang = sorted((math.atan2(cen[i][1] - c[1], cen[i][0] - c[0]), i) for i in zones[z])
         gaps = [(ang[(a + 1) % len(ang)][0] - ang[a][0]) % (2 * math.pi) for a in range(len(ang))]
         start = (max(range(len(gaps)), key=lambda a: gaps[a]) + 1) % len(ang)
@@ -2414,6 +2435,59 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
             for i in order:
                 for b in ground_near(simple[i], gs, WATER_GAP_KM * 1000, t):
                     links[i].add(order[b])
+        return order, links
+
+    def shed(z, t, b, c):
+        """T-1375: the fewest people at one end of zone z's circle round c, under ZONE_MIN_POP and
+        SHED_SHARE of z's (an arm), whose loss leaves the rest of z in one piece and no longer wrapping b:
+        (rest, arm), or None. Whistler and Pemberton round Vancouver's row made the even cut split
+        Abbotsford from Chilliwack."""
+        order, links = around(z, c)
+        if t == "f":
+            gb, land = fx[b]["geom"], fx[b]["land"]
+        else:
+            gb = geo(b)
+            land = sum(nbrs(b).values()) + sum(f["units"].get(i, 0.0) for f in fx for i in zones[b])
+        ends = [(order[:s], order[s:]) for s in range(1, len(order))]
+        ends += [(order[s:], order[:s]) for s in range(1, len(order))]
+        best, most = None, min(ZONE_MIN_POP, SHED_SHARE * ppl(z))
+        for arm, rest in ends:
+            n = sum(by[i].free for i in arm)
+            if n >= most or (best and n >= best[0]):
+                continue
+            if not (one_piece(arm, links) and one_piece(rest, links)):
+                continue
+            m = union_all([simple[i] for i in rest])
+            near = m.buffer(1000)
+            if not wrapped(gb, land, m.convex_hull, near, near.bounds):
+                best = (n, sorted(rest, key=lambda i: i != z), arm)  # the rest keeps z's lead
+        return best[1:] if best else None
+
+    def home(z, t, b, arm):
+        """Where an arm shed from zone z round b goes (T-1375), or None, when z is halved instead (no rule
+        may leave its people dark): ("f", b), the fixed area b itself when it is a plan row in `takers`,
+        the arm touches it, it is the arm's biggest travel partner and the two wrap nothing b alone
+        does not (Whistler and Pemberton to Vancouver); else ("z", o), a zone it touches whose union with
+        it wraps nothing, its biggest partner first; else ("alone",) when it holds `alone_min`."""
+        ag = union_all([simple[i] for i in arm])
+        to = travel(z, arm)
+        if t == "f" and fx[b]["id"] in takers and any(fx[b]["units"].get(i, 0.0) > 0 for i in arm):
+            if max(to, key=to.get, default=None) == ("f", fx[b]["id"]):
+                g = fx[b]["geom"]
+                if not wrapped_by(union_all([g, ag]), (z,), b) - wrapped_by(g, (z,), b):
+                    return ("f", b)
+        near = {owner[j] for i in arm for j in adj[i] if j in owner and owner[j] != z}
+        for o in sorted(near, key=lambda o: to.get(("z", o), 0.0), reverse=True):
+            if not wrapped_by(union_all([ag, geo(o)]), (z, o), first=True):
+                return ("z", o)
+        if sum(by[i].free for i in arm) >= alone_min:
+            return ("alone",)
+        return None
+
+    def cut(z, c):
+        """Zone z's units by direction from point c, the circle opened at the widest gap, split where the
+        two halves' people are most even with both in one piece; None when no split is."""
+        order, links = around(z, c)
         tot, run, best = sum(by[i].free for i in order), 0.0, None
         for s in range(1, len(order)):
             run += by[order[s - 1]].free
@@ -2441,6 +2515,7 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
         return by[k].name if t == "z" else fx[k]["name"]
 
     merge()
+    arms_to = {} if arms_to is None else arms_to
     for rnd in range(RING_ROUNDS):
         rs = rings()
         if not rs:
@@ -2449,7 +2524,35 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
         for _, a, (t, b) in rs:
             if a in touched or a not in zones or (t == "z" and (b not in zones or b in touched)):
                 continue
-            got = cut(a, fx[b]["xy"] if t == "f" else centre(b)) if len(zones[a]) > 1 else None
+            c = fx[b]["xy"] if t == "f" else centre(b)
+            got = shed(a, t, b, c) if len(zones[a]) > 1 else None
+            to = home(a, t, b, got[1]) if got else None
+            if to:
+                rest, arm = got
+                zones.pop(a)
+                zones[rest[0]] = rest
+                shapes.pop((rest[0], len(rest)), None)
+                for i in rest:
+                    owner[i] = rest[0]
+                touched.add(rest[0])
+                where = name(*to[:2]) if to[0] != "alone" else "a zone of its own"
+                lines.append(f"  ring cut {rnd + 1}: {by[a].name} wraps {name(t, b)}, sheds {by[arm[0]].name} "
+                             f"({len(arm)} units, {sum(by[i].free for i in arm):,.0f}) to {where}")
+                if to[0] == "f":
+                    for i in arm:
+                        owner.pop(i)
+                        farea[i] = ("f", fx[b]["id"])
+                    arms_to.setdefault(fx[b]["id"], []).extend(arm)
+                else:
+                    lead = to[1] if to[0] == "z" else arm[0]
+                    zones[lead] = zones.get(lead, []) + arm
+                    shapes.pop((lead, len(zones[lead])), None)
+                    for i in arm:
+                        owner[i] = lead
+                    # an arm standing alone stays out of the regroup, which would only rejoin it to the rest
+                    touched.add(lead if to[0] == "z" else rest[0])
+                continue
+            got = cut(a, c) if len(zones[a]) > 1 else None
             if not got and t == "z" and ppl(a) + ppl(b) <= cap:
                 # one unit round a city (Wrocławski round Wrocław) takes what it wraps
                 lines.append(f"  ring cut {rnd + 1}: {by[a].name} wraps {by[b].name}, joined")
@@ -3559,8 +3662,18 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
         city_pop = rule.get("city_pop", CITY_POP)
         cities = city_units(zunits, zfree, city_pop)
         (whole, core), fua_zones = big_fuas(zby, zfree, iso, rule.get("fua_whole", FUA_WHOLE)) if FUA_WHOLE else ({}, {}), {}
+        alone_min = ALONE_MIN.get(iso, ZONE_ALONE_MIN)
+        takers = {r["id"] for r in rows if (r.get("units") or {}).get(iso) and not held_row(r) and r["id"] not in old}
+        arms_to = {}
         groups, lines = zone_groups(zunits, zfree, region, floor, cap, rule.get("contiguous", False), fixed, travel,
-                                    fixed_units, big, cities, rule.get("join_km", 0.0), whole, core, fua_zones)
+                                    fixed_units, big, cities, rule.get("join_km", 0.0), whole, core, fua_zones,
+                                    alone_min, takers, arms_to)
+        for k, add in arms_to.items():  # T-1375: an arm a ring cut shed to the row it wrapped
+            add = [m for g in add for m in members[g]]
+            if k in grow:
+                take(k, add, "ring_arm", {"task": "T-1375"})
+            else:
+                joined.setdefault(k, []).extend(add)
         if level is None:
             for lead, ids in groups.items():
                 for i in far_towns(by, ids):
@@ -3581,7 +3694,6 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
                     for p in parts.values():
                         groups[max(p, key=lambda i: zby[i].free)] = p
                     lines.append(f"  {zby[lead].name}: corridor units split by route into {len(parts)} zones (T-3287)")
-        alone_min = ALONE_MIN.get(iso, ZONE_ALONE_MIN)
         if alone_min:  # T-897: no pack for an islet of a few hundred people that can join nothing
             for lead in [k for k, ids in groups.items() if sum(zby[i].free for i in ids) < alone_min]:
                 n = sum(zby[i].free for i in groups[lead])
@@ -3730,7 +3842,7 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
                        f"each by nearest people centre, whose union wraps no zone, metro or pack (T-1140, T-1087); under "
                        f"{0.8 * floor:,.0f} another region's passing neighbour when its own region has none; nothing passing, it stays; "
                        f"islands the most populous zone within {ISLAND_KM:g} km (10 km from {ZONE_MIN_POP:,}); then each zone still "
-                       f"wrapping one cut across it and its halves regrouped; travel "
+                       f"wrapping one sheds a small arm that has a home, else is cut across it and its halves regrouped (T-1375); travel "
                        + ("from the commuting table" if flows else f"by gravity on GHSL people ({GRAVITY_KM:g} km cells, within {GRAVITY_REACH_KM:g} km)")
                        + (f"; unbuilt metros first take neighbouring units sending {BELT_SHARE:.0%} of their workers into them (T-1088)" if flows and grow else "")
                        + (f"; unbuilt metros first take {'the rest of a city they mostly hold, then ' if level is not None else ''}"
