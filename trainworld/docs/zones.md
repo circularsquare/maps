@@ -123,7 +123,8 @@ Rows built before the floor keep their size: Spain, Italy, France, Portugal and 
 first wave (Germany, the UK, Ireland and the Benelux at 0.1-1.2M); rows built before the merge rule
 (every country zoned by 2026-10-24) keep their groups until Anita asks for their replan (T-1189):
 `zones --countries CN --replan` regroups a country's built zone rows too (never a `held` one, T-774), their
-packs then counted as free land; a new zone with an old row's exact units keeps its id, order, status and gate
+packs then counted as free land; a row drawn by hand (`source.hand_edit`, plan_edit) keeps its units in any zones run,
+as a built row does, unless `--redo-hand` (T-2300); a new zone with an old row's exact units keeps its id, order, status and gate
 relaxations. Any other new row takes an id no save can name: not in the plan, the registry, data/packs, the committed
 registry or zone-successors.json's keys (`world_plan.retired_ids`, T-3764), else old saves would open in it. Any other new zone (in any zones rerun, not only `--replan`) inherits each relaxation of a
 check about the ground or the country's data (`world_plan.CARRY_RELAX`: drive_factor_median,

@@ -9,11 +9,12 @@ and which whole admin units each one holds.
     python pipeline/world_plan.py metros --countries US
                                             a FUA country's metro rows planned alone (T-1015), no
                                             other row touched
-    python pipeline/world_plan.py zones --countries ES[,PT] [--out <plan.json>] [--replan]
+    python pipeline/world_plan.py zones --countries ES[,PT] [--out <plan.json>] [--replan] [--redo-hand]
                                             whole-country cover (T-723): the country's zone rows,
                                             every unit no row or pack holds (docs/zones.md 2);
                                             with --out, a dry run written there; with --replan,
-                                            its built zone rows regrouped too (T-1189)
+                                            its built zone rows regrouped too (T-1189); with
+                                            --redo-hand, rows drawn by hand too (T-2300)
 
 The rules are docs/world-run.md "The world plan". Downloads land in
 data/raw/worldplan/ when missing; extents as GeoJSON in data/work/worldplan/. Everything is computed
@@ -3287,7 +3288,7 @@ def carried_relax(units, iso, old):
     return out
 
 
-def plan_zones(isos3, out_path=None, replan=False):
+def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
     """Whole-country cover (T-723): for each country, its units held by no plan row and by no pack
     (half their people), those under ZONE_MIN_DENSITY (or out of the rule's `reach`) left as dead
     space; where COMMUTE_FLOWS has the country's commuting, its unbuilt metro rows take their belts
@@ -3295,7 +3296,8 @@ def plan_zones(isos3, out_path=None, replan=False):
     (group_units), grouped by zone_groups into zone rows (`kind` "zone"), written into the plan beside its metro
     rows. A country's earlier planned zone rows are replaced; one with the same units keeps its id
     and order. With `replan` (T-1189), its built zone rows too, their packs no longer counted as
-    packs; a row with the same units also keeps its status. With `out_path`, the plan and its extents
+    packs; a row with the same units also keeps its status. A row drawn by hand (`source.hand_edit`) is kept
+    as a built row is, unless `redo_hand`. With `out_path`, the plan and its extents
     are written there instead (a dry run)."""
     import pickle
     import plan_config
@@ -3379,8 +3381,11 @@ def plan_zones(isos3, out_path=None, replan=False):
         floor, cap = rule.get("floor", ZONE_FLOOR), rule.get("cap", ZONE_CAP)
         min_density = rule.get("min_density", MIN_DENSITY.get(iso, ZONE_MIN_DENSITY))
         # a zone row the runner has moved on (built, gated, shipped, parked) keeps its units; only
-        # planned ones are regrouped (T-788: Anita's 0.5M floor came mid-wave), all with `replan`
+        # planned ones are regrouped (T-788: Anita's 0.5M floor came mid-wave), all with `replan`. A row
+        # drawn by hand (`source.hand_edit`, plan_edit) keeps its units either way unless `redo_hand`,
+        # else a replan undoes the redraw (T-2300)
         old = {r["id"]: r for r in rows if r.get("kind") == "zone" and iso in r.get("units", {})
+               and (redo_hand or not r.get("source", {}).get("hand_edit"))
                and ((replan and r.get("status") != "held") or r.get("status", "planned") == "planned")}
         kept = [r for r in rows if r.get("kind") == "zone" and iso in r.get("units", {}) and r["id"] not in old]
         held = {uid for r in rows if r.get("units") and r["id"] not in old for uid in r["units"].get(iso, [])}
@@ -3892,7 +3897,7 @@ def main(argv):
         a3 = {v: k for k, v in sorted(iso2s().items(), key=lambda kv: kv[0] in have)}
         cs = argv[argv.index("--countries") + 1].split(",")
         return plan_zones([a3[c] for c in cs], argv[argv.index("--out") + 1] if "--out" in argv else None,
-                          "--replan" in argv)
+                          "--replan" in argv, "--redo-hand" in argv)
     cache = WORK / "state.pkl"  # the units and their shares; --fresh rebuilds it
     if cache.exists() and "--fresh" not in argv:
         st = pickle.loads(cache.read_bytes())
