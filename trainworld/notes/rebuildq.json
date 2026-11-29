@@ -91,7 +91,7 @@
         "--backup",
         "pre-T4657",
         "--steps",
-        "backup,wikidata,through,cross,market,trips,gate,freeze"
+        "trips,gate,freeze"
       ],
       "cores": 4,
       "min": 4,
@@ -106,7 +106,38 @@
         "t1988-after"
       ],
       "est_min": 120,
-      "note": "also T-4020 (lon, seo, sha get airport.sites; lon's header gets its country, which ends Luton's 77% loss) and T-4657 item 3; light_pass backs up data/packs and res9 itself into data/work/pre-T4657/"
+      "note": "also T-4020 (lon, seo, sha get airport.sites; lon's header gets its country, which ends Luton's 77% loss) and T-4657 item 3; light_pass backs up data/packs and res9 itself into data/work/pre-T4657/. 11-29 air3501: the first run (11-28 16:58) died with maps-56's session after market; this resumes at trips (notes/T-3501.md)"
+    },
+    {
+      "id": "t2578-mx",
+      "task": "T-2578",
+      "what": "Tijuana built again so the join re-solves Mexico's unit (gud-mx) with Mexico-US at 0.08, then the market and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "tij",
+        "--rebuild",
+        "T-2578",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 100,
+      "note": "the join solves all of gud-mx (105 packs, the US neighbours fixed), so one row is enough; the rebuild backs up MX and the US packs it touches. US homes' outings into Mexico (the US units' cross_everyday) take 0.08 at the next US join or light pass cross step"
     },
     {
       "id": "t1933-us",

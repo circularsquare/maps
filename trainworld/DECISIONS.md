@@ -372,6 +372,8 @@ artifacts/trainworld/T-4120/.
 - 2026-10-09 (Anita, T-051): Simulate flows, not agents: trains are functions of time, no signals for now, tangles discouraged by capacity; 10k trains is a simulation target, not a rendering one (Anita). Rust to WebAssembly at opt-level 3, since CPU outranks download size. notes/T-051.md
 
 ## World data and zones
+- 2026-11-29 (T-2578, Anita: "no direction. wanna keep it simple"): Mexico-US border factor 0.08, fitted on 2024 BTS land crossings (0.96 of the count); no factor by direction, though the commute mix leans the wrong way. notes/T-2578.md
+- 2026-11-29 (T-3375): a unit with no residents, or dead by density or reach, sharing half its land border with one metro row joins it (a built row is rebuilt), with no size cap; 57 such units worldwide, the biggest Baligubadle (3,447 km2) by Hargeisa. It runs with `world_plan.py zones`. notes/T-3375.md
 - 2026-11-29 (T-3033, Anita: narrow version fine): a build leaves out another plan row's unit where its outline holds a tenth or more of it, and that row's build fills it from its plan polygon; a thinner overlap keeps OSM's line, since cutting it would leave strips in no zone. notes/T-3033.md
 - 2026-11-29 (T-2984, orchestrator's call; Anita had no view): Jerusalem with the Ramallah pack is 0.2, the blend of East Jerusalem (about 0.4 of the pack, near the 0.5 pack line) and the West Bank (0.01).
 - 2026-11-26 (Anita, T-4364): Skierniewice stays in Warsaw's and Łódź's zones ("ok i guess we can leave out poland"); its split spec is ready in notes/T-4364 if she reopens it.
