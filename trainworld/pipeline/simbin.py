@@ -39,15 +39,42 @@ def run(root, name, args, **kw):
                            "--manifest-path", _manifest(root), "--", *args], env=e, check=True, **kw)
 
 
-def source_sha(root):
-    """A sha1 of the sim crate's sources a build reads (Cargo.toml, Cargo.lock, src/), the same for
-    every copy of the same code: two builds of one source differ in their bytes (T-1976)."""
+def _read_files(root, name):
+    """The files cargo's dep-info says the last build of binary `name` read (its sources, Cargo.toml and
+    Cargo.lock, build.rs, the json a source includes), as paths relative to the sim folder; None when
+    there is no dep-info (the binary was not built from this target folder)."""
+    import re
+    e = env(root)
+    dep = Path(e["CARGO_TARGET_DIR"]) / "release" / (name + ".d")
+    sim = os.path.normpath(os.path.dirname(_manifest(root)))
+    try:
+        first = dep.read_text(encoding="utf-8").splitlines()[0]
+        out = set()
+        # "target: dep dep ...", a space inside a path escaped with a backslash
+        for d in re.split(r"(?<!\\) ", first.split(": ", 1)[1].strip()):
+            p = os.path.normpath(d.replace("\\ ", " "))
+            if os.path.isfile(p):  # a folder entry (src) is not a file
+                out.add(os.path.relpath(p, sim).replace(os.sep, "/"))
+        return sorted(out) or None
+    except (OSError, IndexError, ValueError):
+        return None
+
+
+def source_sha(root, name):
+    """A sha1 of the sources binary `name` is built from, the same for every copy of the same code:
+    two builds of one source differ in their bytes (T-1976). Only the files that build read count (not
+    the other binaries, the tests, the wasm glue), found from cargo's dep-info after the build; every
+    .rs of the crate and its manifests where there is none (T-2095)."""
     import hashlib
     sim = Path(_manifest(root)).parent
+    names = _read_files(root, name)
+    if names is None:
+        names = sorted({p.relative_to(sim).as_posix() for p in [sim / "Cargo.toml", sim / "Cargo.lock", *(sim / "src").rglob("*.rs")]})
     h = hashlib.sha1()
-    for p in sorted([sim / "Cargo.toml", sim / "Cargo.lock", *(sim / "src").rglob("*.rs")]):
-        if p.exists():
-            h.update(p.relative_to(sim).as_posix().encode() + b"\0" + p.read_bytes().replace(b"\r\n", b"\n") + b"\0")
+    for n in names:
+        p = sim / n
+        if p.is_file():
+            h.update(n.encode() + b"\0" + p.read_bytes().replace(b"\r\n", b"\n") + b"\0")
     return h.hexdigest()
 
 

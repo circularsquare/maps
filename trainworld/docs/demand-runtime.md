@@ -35,7 +35,7 @@ market packs downloaded together in one `open` once none is still downloading, a
 the market packs waiting for it together, one composition for them all (T-889), and city packs one
 at a time (T-1533, "The zone in view first" below). **Packs close when
 nobody needs them** (T-301): a zone that is
-neither viewed, beside the view, reached by a station nor part of the load in hand closes in every
+neither viewed, beside the view nor reached by a station (nor a market's) closes in every
 worker (bare or not) once it has been so for 60 s, or at once when more than two such zones are
 open (the least recently needed first); a zone's market pack closes 60 s after the zone is in none
 of those sets and no station is in its reach. A closed zone carries no rider on any line, so the shown
@@ -100,6 +100,10 @@ solved with no station in it.
   neither reaches nor views (the last game's place, a save opened from a file) closes before the
   load's solve (`closeStrays`, T-2579), so the load's figures are the same however the page started;
   a cached result read ahead of the network leaves such a zone out of the zones it must cover (T-2588).
+  The same holds for a game loaded into a running one (T-4505): the first time the load's reach is known, every zone
+  open in every worker that it neither reaches nor views, every market pack it does not want and every bare copy
+  beside none of those closes (`closeOldGame`), since `sweep` does not run in the hold and a solve covers every
+  zone open in every worker.
 - **The first station** (T-351): with no station in the game, picking the track, station or
   blueprint tool opens the bare viewed zone in every solving worker as well (`prefetchViewed`),
   with no solve started for it, so a first line's solve need not wait. Timings: notes/T-351.md.
@@ -150,7 +154,8 @@ spares the same zones. A coarse zone goes fine only by entering 1-3. While the p
 settle for the edit note (`editsSettling`, T-2180, [ui-map.md](ui-map.md) "Edit note") no check
 runs and every fine zone counts as just looked at, so the held changes go at the next check after
 and a zone's ten minutes left alone start from then. A zone
-reached since the last check opens fine (a station was just built there). The budget is the zones'
+reached since the last check opens fine (a station was just built there); in a game load's hold, a zone
+an edit reaches opens fine too, while the other zones the load reaches stay coarse (T-4191). The budget is the zones'
 memory a solving worker may hold, by T-1197's rate (`memoryCheck.ts`) with a coarse zone at 0.7 of
 a fine one: 1.5 GB on a device reporting 8 GB, less in proportion below (a phone or tablet that
 reports nothing counts as 4 GB, `deviceGB`). A game's first fine set is
@@ -290,7 +295,9 @@ keeps the composition it was made from while its key lasts, so a pack opened els
 nothing), set on the cluster's network alone: its pairs are those between zones its own stations serve, and a pair whose ends lie
 in two clusters is in neither, its trips fixed in the pack's totals like any other pair with no
 rail path. The market's figures are its parts' added up: rail from each, the trips, pairs and
-corridor trips (which need no network) once. The corridors (place pairs with longer trips or
+corridor trips (which need no network) once, from the composition of every open pack, which is what a reload
+composes every part from: a part of it if one holds it, else the composed market itself, answering as on no
+network (`bare_summary`, T-4192). A part of an older composition carries no rail to the places opened since. The corridors (place pairs with longer trips or
 commutes) are a table no network or period changes: each pair's places, its longer trips and
 commute legs a day, and its shares by plane and by car. Nobody holds it whole (T-2136: 8.5M rows on
 the New York save, 118 MB on the page and as much again to make in a worker, growing with the square
@@ -308,7 +315,7 @@ and the rows with rail, each with its two places and share by plane. A kind of d
 the book times the day's scales plus its rows with rail, so no publish or view walks every zone pair
 (T-789, T-1008). A cached result brings the rows the page held when it was written (the zone in
 view's first, up to 16 places); any other place's wait, as a loading zone's figures do, until a worker
-sends the market's book (`rowsCanCome`). A market zone no station reaches is in no cluster;
+sends the market's book (`rowsCanCome`). Rows asked when a worker is replaced, grown or shrunk end empty at once (the ask may be lost), and are asked again when a replaced worker's first result comes. A market zone no station reaches is in no cluster;
 with none reached the market is a cluster of its own with no lines, solved once and kept. Lines and
 stations no population reaches are in no cluster and carry nobody. `?perfOff=split` joins the
 market's zones into one node, as before T-409.

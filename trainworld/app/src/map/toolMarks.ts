@@ -210,7 +210,7 @@ export function placeMarks(tk: Tools) {
   }
   // T-1721: the track tool's point: red branching off a piece, yellow joining at a node, blue beside track
   const hb = t === "track" && h?.kind === "free" ? tk.hoverBeside : null;
-  tk.ring.className = "snap-ring" + (t !== "track" ? "" : hb ? " beside" : h?.kind === "edge" ? " branch" : h?.kind === "node" ? " join" : "");
+  tk.ring.className = "snap-ring" + (t !== "track" ? "" : hb ? " beside" : h?.kind === "edge" ? " branch" : h?.kind === "node" ? " join" : ""); // i18n-ignore: diagnostics, not shown to players
   if ((t === "track" || t === "station") && h && h.kind !== "free") {
     tk.ring.style.display = "";
     if (t === "station") {

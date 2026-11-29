@@ -4,7 +4,7 @@
 // points over the past 24 game hours (T-684, T-694) and its star once earned (T-685). A click opens
 // the city view (T-1438), a double click moves the camera to the region.
 
-import { activeCity, cityById, viewedZone, type City, type CityId } from "../game/cities";
+import { cityById, viewedZone, type City, type CityId } from "../game/cities";
 import { cityDemandViews, ridesOf, type DemandView } from "../game/demand";
 import { count, exact, money, moneyNegative } from "../game/format";
 import { AVERAGE_DAY } from "../game/days";
@@ -20,20 +20,18 @@ import { zonesLoaded } from "../game/zones";
 import { builtCities, builtCountries, sumModes } from "../game/worldTotals";
 import { countryName } from "../i18n/intl";
 import { language } from "../i18n";
-import { live } from "../map/live";
 import type { DayLedger, MoneyState } from "../workers/protocol";
 import type { JSX } from "preact";
 import { goalWhen } from "./GoalTicks";
 import { profitPercentRow } from "./MoneyText";
-import { locateAllCities, locateCountry, playerMovedCamera } from "./locate";
+import { jumpToZone, locateAllCities, locateCountry, playerMovedCamera } from "./locate";
 import { Icon, SortHead, TransitSegs } from "./widgets";
 import { citiesTransit, zoneTransit } from "../game/transitModes";
 
 /** Move the camera to a region's registry centre and zoom, at once; what search does for a city. */
 export function goToCity(city: City) {
   playerMovedCamera();
-  live.map?.jumpTo({ center: city.center, zoom: city.zoom });
-  activeCity.value = city.id;
+  jumpToZone(city);
   // a station or bubble selection back in the old city would hold the focus there (main.ts)
   if (tool.peek() === "select") selection.value = null;
 }

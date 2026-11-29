@@ -1,7 +1,7 @@
 {
  "task": "T-4562",
  "iso": "TUR",
- "label": "Ankara takes in Sincan (PR 46), every other Turkish row rebuilt for PR 45",
+ "label": "Ankara takes in Sincan (PR 46), every Turkish row rebuilt on the turkey module (PR 45)",
  "view": [
   31.85,
   39.35,
@@ -45,7 +45,221 @@
       "54988432B91293750640231"
      ]
     }
-   }
+   },
+   "module": "turkey"
+  },
+  "ist": {
+   "module": "turkey"
+  },
+  "izm": {
+   "module": "turkey"
+  },
+  "bur": {
+   "module": "turkey"
+  },
+  "gai": {
+   "module": "turkey"
+  },
+  "anl": {
+   "module": "turkey"
+  },
+  "kon": {
+   "module": "turkey"
+  },
+  "ipe": {
+   "module": "turkey"
+  },
+  "ate": {
+   "module": "turkey"
+  },
+  "sve": {
+   "module": "turkey"
+  },
+  "agm": {
+   "module": "turkey"
+  },
+  "ilk": {
+   "module": "turkey"
+  },
+  "orh": {
+   "module": "turkey"
+  },
+  "cok": {
+   "module": "turkey"
+  },
+  "yun": {
+   "module": "turkey"
+  },
+  "akd": {
+   "module": "turkey"
+  },
+  "efe": {
+   "module": "turkey"
+  },
+  "kys": {
+   "module": "turkey"
+  },
+  "adp": {
+   "module": "turkey"
+  },
+  "erg": {
+   "module": "turkey"
+  },
+  "kce": {
+   "module": "turkey"
+  },
+  "ons": {
+   "module": "turkey"
+  },
+  "atk": {
+   "module": "turkey"
+  },
+  "bnz": {
+   "module": "turkey"
+  },
+  "pmu": {
+   "module": "turkey"
+  },
+  "slr": {
+   "module": "turkey"
+  },
+  "dir": {
+   "module": "turkey"
+  },
+  "slh": {
+   "module": "turkey"
+  },
+  "odu": {
+   "module": "turkey"
+  },
+  "bdm": {
+   "module": "turkey"
+  },
+  "isn": {
+   "module": "turkey"
+  },
+  "kpk": {
+   "module": "turkey"
+  },
+  "sey": {
+   "module": "turkey"
+  },
+  "ato": {
+   "module": "turkey"
+  },
+  "kzl": {
+   "module": "turkey"
+  },
+  "yes": {
+   "module": "turkey"
+  },
+  "aks": {
+   "module": "turkey"
+  },
+  "pld": {
+   "module": "turkey"
+  },
+  "elz": {
+   "module": "turkey"
+  },
+  "aay": {
+   "module": "turkey"
+  },
+  "btm": {
+   "module": "turkey"
+  },
+  "edi": {
+   "module": "turkey"
+  },
+  "isr": {
+   "module": "turkey"
+  },
+  "ino": {
+   "module": "turkey"
+  },
+  "spx": {
+   "module": "turkey"
+  },
+  "afy": {
+   "module": "turkey"
+  },
+  "osi": {
+   "module": "turkey"
+  },
+  "kuy": {
+   "module": "turkey"
+  },
+  "sly": {
+   "module": "turkey"
+  },
+  "sva": {
+   "module": "turkey"
+  },
+  "adm": {
+   "module": "turkey"
+  },
+  "kse": {
+   "module": "turkey"
+  },
+  "msm": {
+   "module": "turkey"
+  },
+  "yum": {
+   "module": "turkey"
+  },
+  "cnk": {
+   "module": "turkey"
+  },
+  "yae": {
+   "module": "turkey"
+  },
+  "tom": {
+   "module": "turkey"
+  },
+  "tsu": {
+   "module": "turkey"
+  },
+  "nix": {
+   "module": "turkey"
+  },
+  "blm": {
+   "module": "turkey"
+  },
+  "duz": {
+   "module": "turkey"
+  },
+  "srz": {
+   "module": "turkey"
+  },
+  "usa": {
+   "module": "turkey"
+  },
+  "bfr": {
+   "module": "turkey"
+  },
+  "ksa": {
+   "module": "turkey"
+  },
+  "syi": {
+   "module": "turkey"
+  },
+  "dve": {
+   "module": "turkey"
+  },
+  "kmn": {
+   "module": "turkey"
+  },
+  "tba": {
+   "module": "turkey"
+  },
+  "cnm": {
+   "module": "turkey"
+  },
+  "kik": {
+   "module": "turkey"
+  },
+  "plt": {
+   "module": "turkey"
   }
  },
  "replan": [

@@ -7,7 +7,7 @@ import { choosing, noteLoad, gameLoadArmed, gameWait, loadProgress, quietLoad, s
 import { barPlace, type BarPlace, CACHE_SHOW_MS, GAME_MS, GUESS_SHARES, lastWait, loadPace, nextLeft, rememberPace, rememberWait, sameSize, type Pace, sharesOf, solveStage, STAGE_TEXT, stagedFraction, stageInHand, STEP_CAP, timeShare, type StageMs, zoneShare } from "../game/loadBar";
 import { clock } from "../game/clock";
 import { PERIODS } from "../game/periods";
-import { ROUNDS, READY_ROUND, HOLD_ROUND, OPEN_MS_PER_MB, PACE_SOLVE_MS, setupOf, unitsBound, OPEN_CITY_MS, OPEN_MARKET_MS, SOLVE_MS, solveModelMs, GUESS_BYTES, marketItem, isMarket, marketZone, solveWaves, FINAL_FACTOR, rememberSolve, solveEstimate, stopCount, lastLoad } from "./demandLoadModel";
+import { ROUNDS, READY_ROUND, HOLD_ROUND, OPEN_MS_PER_MB, PACE_SOLVE_MS, setupOf, unitsBound, lateRateOf, OPEN_CITY_MS, OPEN_MARKET_MS, SOLVE_MS, SOLVE_FIT_WORKERS, solveModelMs, GUESS_BYTES, marketItem, isMarket, marketZone, solveWaves, FINAL_FACTOR, rememberSolve, solveEstimate, stopCount, lastLoad } from "./demandLoadModel";
 import type { Download, LoadLog, Service, Solve } from "./demandClient";
 
 /** the load the percentage describes: its items, the solve that completes it, its best percentage;
@@ -49,6 +49,8 @@ export interface ProgressHost {
   readonly cur: Solve | null;
   readonly failed: boolean;
   readonly computeN: number;
+  /** a load's time on `workers` solving workers, relative to one: LOAD_SERIAL + the rest times the busiest worker's share */
+  loadRate(workers: number): number;
   job: LoadJob | null;
   readonly hold: { version?: number } | null;
   readonly fetching: Set<string>;
@@ -268,6 +270,13 @@ export class DemandProgress {
       this.h.job = { ...this.h.newJob(atStartup), version: heldSolve && !missing.length ? s!.version : undefined };
     }
     const job = this.h.job;
+    // T-4362: a load holds what is wanted now. A zone the view has left (or a station no longer reaches) drops out of it, and
+    // closes on its own timer as any other, instead of staying open until the load ends; with the reach unknown, nothing drops
+    if (known) {
+      const markets = new Set(this.h.marketWanted.map(marketItem));
+      const wanted = (item: string) => (isMarket(item) ? markets.has(item) : known.has(item as CityId));
+      if (!job.items.every(wanted)) { job.items = job.items.filter(wanted); job.cities = job.cities.filter(wanted); }
+    }
     for (const id of missing) if (!job.items.includes(id)) { job.items.push(id); job.cities.push(id); }
     for (const item of marketsMissing) if (!job.items.includes(item)) job.items.push(item);
     if (atStartup && need.has(viewed) && !job.cities.includes(viewed)) job.cities.unshift(viewed);
@@ -299,6 +308,7 @@ export class DemandProgress {
           game: net - job.since > 200 ? (net - job.since) / GAME_MS : pace.game,
           solve: job.modelSolve && end - data > PACE_SOLVE_MS ? (end - data) / job.modelSolve : pace.solve,
           later: r?.measured && r.first > 0 && end - data > PACE_SOLVE_MS ? r.rest / r.first : pace.later,
+          lateRate: (end - data > PACE_SOLVE_MS ? lateRateOf(s, this.h.computeN) : null) ?? pace.lateRate,
         });
       }
       // remembered for the next load's estimate (T-243): a startup's solve, so it describes the
@@ -355,12 +365,14 @@ export class DemandProgress {
     const stops = svc ? stopCount(svc) : null;
     // T-1195: what this browser measured on the slot's last load, while the network is about its size
     const rec = job.wait !== null ? lastWait(gameWait().key) : null;
-    const was = rec?.stages && sameSize(rec, stops) ? rec.stages : null;
+    // (a wait remembered on other workers than these: its solve as it would take on these)
+    const was = rec?.stages && sameSize(rec, stops) ? { ...rec.stages, demand: rec.stages.demand < PACE_SOLVE_MS || !rec.workers ? rec.stages.demand : rec.stages.demand * this.h.loadRate(this.h.computeN) / this.h.loadRate(rec.workers) } : null;
     job.pace ??= loadPace();
     // T-1479 (T-890): a game's solve with nothing remembered of it, from the solve model fitted on
     // measured loads, scaled by how this browser's last solve compared with that model
     const gameLoad = !!this.h.hold || gameLoadArmed();
-    if (netIn && stops !== null && sn) job.modelSolve ??= solveModelMs(stops, sn.size);
+    // (the model's loads ran on SOLVE_FIT_WORKERS: on fewer workers a solve takes longer, which a first load of a big save met as a guess half the wait)
+    if (netIn && stops !== null && sn) job.modelSolve ??= solveModelMs(stops, sn.size) * this.h.loadRate(this.h.computeN) / this.h.loadRate(SOLVE_FIT_WORKERS);
     const prior = !needsSolve ? 0 : was ? was.demand : sn?.size === 0 ? SOLVE_MS.base : gameLoad && job.modelSolve !== undefined ? job.modelSolve * job.pace.solve : solveEstimate(stops, gameLoad);
     let solveMs = prior, solve = 0, solveLeft = prior;
     // T-4347: the time left shows from the start, on `prior` until the workers' units tell (T-4209 held it back: a guess of

@@ -2552,7 +2552,9 @@ per person and does not change who travels: demand still decides that (SPEC 4).
   behind (notes/T-230.md). Riders left behind, wherever shown (a day, the past 24 hours, a platform's hour),
   are those who joined a queue and could not get on the first train to leave after they came, each counted once
   at that train however many more they miss (`Queues::left`, T-4052); riders turned away by a full platform
-  never joined, and are not among them.
+  never joined, and are not among them. The hover's "riders who wanted a vehicle" (the Issues row's 3% share and the line
+  panel's "x/y") is the riders who came to the stops in the window, turned away included, each once (`Stop::came`, T-4232),
+  not riders boarded plus left behind, which counts a rider who boards a later vehicle twice.
 
 Riders left behind feed back into demand (T-188): each crowding round runs this rule on the
 period's own trains and adds the average extra wait at each line, direction and stop to that
@@ -2640,7 +2642,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   Making, moving or removing a kept stop places again the stops of the lines passing within 50 m of it; a name or a
   connection alone moves no stop. One no stop takes waits for the session (an undo finds it again, and a line drawn past
   it stops there) and is forgotten at the next load. Saved in a trailing `LBK1` block after `LBE1` (level 40). The
-  panels name and connect them (docs/ui-inspectors.md "A bus stop's panel"); map labels for named stops are a later stage.
+  panels name and connect them (docs/ui-inspectors.md "A bus stop's panel"); a named stop's map label is one for each kept stop some bus stop takes its name from, at the spot named (`StationLabels.setBusNames`).
 - **Run** (T-2904, `streets.rs`, `bus::Pace`): a hop between two stops takes the car's time over its road
   at the bus's moving speed, plus 28 s for the stop (`BUS_STOP_S`: 20 standing, 8 speeding up and slowing
   down). The moving speed is 85% of the car's (`BUS_SHARE`, 90% until T-3856), never under 25 km/h (`BUS_LANE_KMH`, its own

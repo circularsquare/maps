@@ -513,7 +513,7 @@ export function TrackCountButtons({ value, onPick, single = true, more: showMore
   const more = t("toolBar.moreTracks", { count: 4 });
   return (
     <div class="group tb-count" role="group" aria-label={t("toolBar.trackCount")}>
-      {single && <button class={"btn icon" + (value === 1 ? " on" : "")} aria-label={t("toolBar.singleTrack")} aria-pressed={value === 1} data-tip={t("toolBar.singleTrack")}
+      {single && <button class={"btn icon" + (value === 1 ? " on" : "")} aria-label={t("toolBar.singleTrack")} aria-pressed={value === 1} data-tip={t("toolBar.singleTrack")} // i18n-ignore: class names
         disabled={fewerOff} onClick={() => onPick(1)}><Icon.tracks1 /></button>}
       <button class={"btn icon" + (value === 2 ? " on" : "")} aria-label={t("toolBar.doubleTrack")} aria-pressed={value === 2} data-tip={t("toolBar.doubleTrack")}
         disabled={fewerOff} onClick={() => onPick(2)}><Icon.tracks2 /></button>

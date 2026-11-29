@@ -131,7 +131,7 @@ export class JoinButtons {
     let el = this.pool[k];
     if (!el) {
       el = this.pool[k] = document.createElement("button");
-      el.className = "btn icon join-x";
+      el.className = "btn icon join-x"; // i18n-ignore: diagnostics, not shown to players
       el.setAttribute("aria-label", t("stationInspector.removeLink"));
       render(h(Icon.cross, {}), el);
       // the press is the button's own: the map never sees it, so the passage being placed goes on

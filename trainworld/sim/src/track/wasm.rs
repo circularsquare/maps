@@ -47,6 +47,8 @@ pub struct TrackApi {
     kept: kept::Kept,
     /// T-4249: an edit since `take_service_moved` rebuilt, rescheduled or re-timed some line's service
     service_moved: bool,
+    /// T-4456: the trips of the last hours asked for, per line (`wasm/trip_memo.rs`)
+    trip_memo: std::cell::RefCell<trip_memo::TripMemo>,
     /// T-4113: each line's stamp as `take_changed_lines` last took it (`TrackApi::stamped`)
     stamps: Vec<Option<u64>>,
     stamps_off: bool,
@@ -453,6 +455,7 @@ impl TrackApi {
             touched: Default::default(),
             kept: Default::default(),
             service_moved: true,
+            trip_memo: Default::default(),
             stamps: vec![],
             stamps_off: false,
             stamps_peeked: None,
@@ -619,7 +622,12 @@ impl TrackApi {
     /// The hour `[epoch, epoch + 3600)` of the boarding account, lined up with `trips(epoch)`
     /// (`Boarding::hour` has the layout). Brings the account up to date first.
     pub fn boarding_hour(&mut self, epoch: f64) -> Vec<f32> {
-        self.boarding.hour(&self.w.net, &self.w.svc, epoch)
+        let (trips, vers) = self.trip_memo.get_mut().hour_with_versions(&self.w.net, &self.w.svc, epoch);
+        self.boarding.hour_with(&self.w.net, &self.w.svc, epoch, trips, vers)
+    }
+    /// T-4456: `boarding_hour_kept` in one walk with nothing kept per line, for `?patch=check`.
+    pub fn boarding_hour_whole(&self, epoch: f64) -> Vec<f32> {
+        self.boarding.hour_whole(&self.w.net, &self.w.svc, epoch, &self.w.svc.trips(&self.w.net, epoch, epoch + 3600.0))
     }
     /// Work out at most `max_lines` out-of-date lines of the account; true if more remain. The
     /// clock worker steps through new riders this way between messages (T-164).
@@ -630,12 +638,20 @@ impl TrackApi {
     /// `Boarding::hour_kept`): a line out of date for new riders alone gives its last loads until `boarding_step`
     /// reaches it, so an edit's trips never wait for every line's account after new riders.
     pub fn boarding_hour_kept(&mut self, epoch: f64) -> Vec<f32> {
-        self.boarding.hour_kept(&self.w.net, &self.w.svc, epoch)
+        let t0 = crate::clock::now_ms();
+        let (trips, vers) = self.trip_memo.get_mut().hour_with_versions(&self.w.net, &self.w.svc, epoch);
+        self.boarding.lap[0] = crate::clock::now_ms() - t0;
+        self.boarding.hour_kept_with(&self.w.net, &self.w.svc, epoch, trips, vers)
+    }
+    /// T-4456: the laps of the last `boarding_hour_kept`, ms and counts as `boarding::LAP_NAMES` names them (DEV timing)
+    pub fn boarding_lap(&self) -> Vec<f64> {
+        self.boarding.lap.to_vec()
     }
     /// T-4240: `boarding_step` for the lines whose service changed since their account (an edit's), leaving those
-    /// out of date for new riders alone; true if more such lines are left.
-    pub fn boarding_step_service(&mut self, max_lines: u32) -> bool {
-        self.boarding.ensure_service_some(&self.w.net, &self.w.svc, max_lines as usize)
+    /// out of date for new riders alone; T-3550: only the kinds of day the hour starting at `epoch` and the next read
+    /// (`Boarding::ensure_hours_some`), what the drawn loads wait for. True if more such accounts are left.
+    pub fn boarding_step_hours(&mut self, max_lines: u32, epoch: f64) -> bool {
+        self.boarding.ensure_hours_some(&self.w.net, &self.w.svc, max_lines as usize, &[epoch, epoch + 3600.0])
     }
     /// Lines whose account was worked out again since the last call.
     pub fn boarding_redone(&mut self) -> u32 {
@@ -1086,6 +1102,7 @@ mod legs;
 mod touched;
 mod kept;
 mod copy;
+mod trip_memo;
 
 /// What buying the cars the running lines need beyond `fleet` costs, US$M.
 fn trains_to_buy(w: &TrackWorld, fleet: [u32; FLEETS]) -> f64 {
@@ -1595,6 +1612,18 @@ fn best_slot(net: &Network, old: &[u32], station: u32, memo: &mut HopMemo, ones:
         }));
         if balloon {
             tries.push(std::iter::once(station).chain(old.iter().copied()).chain(std::iter::once(station)).collect());
+        }
+    }
+    // T-3840: a circle goes round the other way too (after the same way, so a tie keeps its direction): a
+    // station only the other way's track passes (one leg of a one-way pair) is one lap there, three this way
+    if closed(old) && !balloon {
+        let rev: Vec<u32> = old.iter().rev().copied().collect();
+        for &station in &stations {
+            tries.extend((1..=rev.len() - 1).rev().map(|slot| {
+                let mut stops = rev.clone();
+                stops.insert(slot, station);
+                stops
+            }));
         }
     }
     for stops in tries {

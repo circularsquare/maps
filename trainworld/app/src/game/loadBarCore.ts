@@ -70,19 +70,21 @@ export function rememberWait(key: string, rec: WaitRecord) {
  * before: its data stage's time over the modelled one, and its game stage's time over GAME_MS */
 const LOAD_PACE = "anitabuilder-load-pace";
 /** T-1479: and `solve`, its solve's time over the solve model's; `later`, each crowding round's time
- * over the first round's (notes/T-1479.md: 0.26 on all-China, 0.6 on New York, 0.8 on Japan) */
-export interface Pace { data: number; game: number; solve: number; later: number }
+ * over the first round's (notes/T-1479.md: 0.26 on all-China, 0.6 on New York, 0.8 on Japan);
+ * T-4211: `lateRate`, the ms a population of all a load's later units took over the first round's (New York on 1 worker 1.06-1.17;
+ * the first later round's alone 1.9), 0 until a load has timed one */
+export interface Pace { data: number; game: number; solve: number; later: number; lateRate: number }
 export const LATER_GUESS = 0.5;
 export function loadPace(): Pace {
   try {
     const p = JSON.parse(localStorage.getItem(LOAD_PACE) || "null");
-    if (p && p.data > 0 && p.game > 0) return { data: p.data, game: p.game, solve: p.solve > 0 ? p.solve : 1, later: p.later > 0 ? p.later : LATER_GUESS };
+    if (p && p.data > 0 && p.game > 0) return { data: p.data, game: p.game, solve: p.solve > 0 ? p.solve : 1, later: p.later > 0 ? p.later : LATER_GUESS, lateRate: p.lateRate > 0 ? p.lateRate : 0 };
   } catch { /* storage unavailable */ }
-  return { data: 1, game: 1, solve: 1, later: LATER_GUESS };
+  return { data: 1, game: 1, solve: 1, later: LATER_GUESS, lateRate: 0 };
 }
 export function rememberPace(p: Pace) {
   const clamp = (x: number) => Math.min(10, Math.max(0.3, x));
-  try { localStorage.setItem(LOAD_PACE, JSON.stringify({ data: clamp(p.data), game: clamp(p.game), solve: clamp(p.solve), later: Math.min(1.5, Math.max(0.1, p.later)) })); } catch { /* storage unavailable */ }
+  try { localStorage.setItem(LOAD_PACE, JSON.stringify({ data: clamp(p.data), game: clamp(p.game), solve: clamp(p.solve), later: Math.min(1.5, Math.max(0.1, p.later)), lateRate: p.lateRate > 0 ? Math.min(3, Math.max(0.5, p.lateRate)) : 0 })); } catch { /* storage unavailable */ }
 }
 
 /** T-1479: the time left as the card says it, rough on purpose (T-1654: always a figure, never a count

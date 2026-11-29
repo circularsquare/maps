@@ -19,7 +19,7 @@ export const pendingMove = signal<Pending | null>(null);
 export interface MoveLimit { key: string; dir: number; limit: number; why: "Leaves" | "Arrives" | "Close" | "Far" | "NoTimetable" | "NoTrain"; node: number | null; at: number | null }
 export const moveLimit = signal<MoveLimit | null>(null);
 
-const WHYS = new Set(["Leaves", "Arrives", "Close", "Far", "NoTimetable", "NoTrain"]);
+const WHYS = new Set(["Leaves", "Arrives", "Close", "Far", "NoTimetable", "NoTrain"]); // i18n-ignore: code id
 /** A refusal's words (`TrainMove:<why>:<limit>:<node>:<at>`) for train `key` stepped way `dir`; null for another refusal. */
 export function moveLimitOf(key: string, dir: number, issue: string): MoveLimit | null {
   const [kind, why, limit, node, at] = issue.split(":");

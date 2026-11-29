@@ -23,7 +23,7 @@ import { Chip, Icon, Segmented } from "../widgets";
 import { limitsFrom } from "./LineInspector";
 import { useChartLinks } from "./MareyChart";
 import { dayViewStart, TrainTable, useRelated } from "./TrainTable";
-import { ResetMoves } from "./TrainMove";
+import { AutoSpace, ResetMoves } from "./TrainMove";
 import { dayKind, pickedTrain } from "./trainPick";
 import { undoKeys } from "../../game/fareUndo";
 import { NO_LIMITS, Schedule, useLinePeriods, vehicleOf, vehiclesText } from "./schedule";
@@ -240,7 +240,7 @@ function LineBody({ l, st }: { l: LineInput; st: LineStats }) {
         <Board key={l.num} l={l} st={st} />
       </div>
       <div class="sp-right">
-        <TrainTable axis={l} st={st} related={related} links={links} plotH={PLOT_H} tools={<><ResetMoves l={l} /><OthersToggle any={any} /></>} />
+        <TrainTable axis={l} st={st} related={related} links={links} plotH={PLOT_H} tools={<><AutoSpace l={l} shares={any} /><ResetMoves l={l} /><OthersToggle any={any} /></>} />
       </div>
     </div>
   );

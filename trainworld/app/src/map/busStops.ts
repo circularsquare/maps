@@ -99,7 +99,7 @@ export class BusStopMarkers {
     this.box.className = "stop-marks";
     this.box.style.display = "none";
     this.ghost = document.createElement("div");
-    this.ghost.className = "stop-mark route";
+    this.ghost.className = "stop-mark route"; // i18n-ignore: diagnostics, not shown to players
     this.ghost.style.display = "none";
     this.box.appendChild(this.ghost);
     this.tag = document.createElement("div");

@@ -83,6 +83,11 @@ impl TrackApi {
         self.push_phases(line as usize, &mut out);
         out
     }
+    /// T-4291: a stamp of `line_phases(line)`, hashed from the profiles in place (a long line's tables are about 1 MB):
+    /// the clock worker reads a line's tables again only when its stamp moved
+    pub fn line_phase_stamp(&self, line: u32) -> f64 {
+        self.phase_stamp(line)
+    }
     /// T-3542: profiles a run has (`params::SLOTS`), the stride of a trip's profile index; the app's
     /// copy is map/profiles.ts `SLOTS`.
     pub fn profile_slots(&self) -> u32 {
@@ -128,6 +133,23 @@ impl TrackApi {
     /// departure its train takes next from that terminal, relative to `epoch` (the other run's
     /// trip drawn from then; NaN when it leaves service there, T-245). Running lines only.
     pub fn trips(&self, epoch: f64) -> Vec<f32> {
+        // (T-4456: per line, a line's again only when its service changed)
+        let mut memo = self.trip_memo.borrow_mut();
+        memo.hour(&self.w.net, &self.w.svc, epoch)
+            .iter()
+            .flat_map(|t| {
+                let next = t.next.map_or(f32::NAN, |n| (n - epoch) as f32);
+                [profile_index(t) as f32, (t.draw - epoch) as f32, (t.end - epoch) as f32, next]
+            })
+            .collect()
+    }
+    /// T-4456: per line, how many times its trips' key changed since the model began: the lines whose number moved since
+    /// the page last read it are the ones whose `trips` rows may differ.
+    pub fn trip_versions(&self) -> Vec<u32> {
+        self.trip_memo.borrow_mut().versions(&self.w.net, &self.w.svc)
+    }
+    /// `trips` worked out whole, with nothing kept, for `?patch=check` and the tests.
+    pub fn trips_whole(&self, epoch: f64) -> Vec<f32> {
         self.w
             .svc
             .trips(&self.w.net, epoch, epoch + 3600.0)

@@ -107,7 +107,7 @@ const ready = new Map<string, Stations>();
 function stationsOf(base: string, cc: string): Promise<Stations | null> {
   let p = files.get(cc);
   if (!p) {
-    p = patientFetch(`${base}data/${cc}/stations.json`).then(async (r) => {
+    p = patientFetch(`${base}data/${cc}/stations.json`).then(async (r) => { // i18n-ignore: URL or file path
       if (!r.ok) throw new Error(`${r.status} ${r.url}`);
       const raw = (await r.json()) as { stations: Record<string, { n?: string; e?: string; x: number; y: number; l?: string[]; j?: number }> };
       const list = Object.values(raw.stations).filter((s) => !s.j);
@@ -191,7 +191,7 @@ export function startRealStations(map: maplibregl.Map, overlay: Overlay) {
   const kindsOf = (base: string, cc: string) => {
     let p = kinds.get(cc);
     if (!p) {
-      p = patientFetch(`${base}data/${cc}/lines.json`)
+      p = patientFetch(`${base}data/${cc}/lines.json`) // i18n-ignore: URL or file path
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
         .then((j: { lines: { id: string; kind?: string }[] }) => new Map(j.lines.map((l) => [l.id, l.kind ?? ""])))
         .catch(() => null);

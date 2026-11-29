@@ -48,7 +48,7 @@ const norm = (s: string) => normalise(s.normalize("NFKC"));
 const OUT = "data-search-out";
 const FIRST = "data-search-first";
 /** Containers whose children are the rows; `data-search-alone` also keeps its rows out of the section above. */
-const GROUP = ".checks, .stack, .shape-grid, [data-search-group]";
+const GROUP = ".checks, .stack, .shape-grid, [data-search-group]"; // i18n-ignore: CSS selector
 
 /** The text a reader sees in `el`, its pieces spaced apart, with the names of icon buttons and selects. */
 function shownText(el: Element): string {

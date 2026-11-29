@@ -50,7 +50,7 @@ PARTIAL_DAYS = 1  # check flags an open task whose partial landing is older than
 # The agent floor (T-4667; her 11-28, the Stop hook and the board watch both read these): start one while fewer than
 # MIN_AGENTS run whatever the cores say (agents queue on core claims), or while fewer than MAX_AGENTS run and more than
 # SPARE_CORES cores are free; Up next keeps UPNEXT_MIN startable tasks. Target 6-8 agents.
-MIN_AGENTS, MAX_AGENTS, SPARE_CORES, UPNEXT_MIN = 5, 10, 4, 5
+MIN_AGENTS, MAX_AGENTS, SPARE_CORES, UPNEXT_MIN = 5, 10, 6, 5
 FIELD_WORDS = {"Need from Anita": 30, "Context": 60, "Goal": 30}   # CLAUDE.md Tasks rules
 
 
@@ -597,12 +597,15 @@ def tree_mtime(r, ag):
 
 def quiet_minutes(r, ag, board=None):
     """Minutes since a board agent last showed life: its start, its transcript, or a file changed in its tree.
-    None when none of them can be read."""
+    None when none of them can be read. The tree costs a git call (about 0.5 s), so it is asked only when the start and
+    transcript are already older than STALE_MIN; an agent that is not quiet gets their age, an upper bound of the true one."""
     try:
         started = datetime.strptime(ag.get("started", ""), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp()
     except ValueError:
         started = None
-    seen = [x for x in (started, transcripts_mtime(r, board or r.board(), ag["name"]), tree_mtime(r, ag)) if x is not None]
+    seen = [x for x in (started, transcripts_mtime(r, board or r.board(), ag["name"])) if x is not None]
+    if not seen or (time.time() - max(seen)) / 60 > STALE_MIN:
+        seen += [x for x in (tree_mtime(r, ag),) if x is not None]
     return (time.time() - max(seen)) / 60 if seen else None
 
 

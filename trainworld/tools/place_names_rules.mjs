@@ -38,13 +38,15 @@ export const HAND_LABELS = {
 };
 
 const UA = "trainworld-l10n/1.0 (rail game city names; batch label fetch)";
+/** Wikidata cuts a query off at 60 s; a request silent for longer is hung (a --zones run sat 13 min with no output, 2026-11-18). */
+const TIMEOUT_MS = 120e3;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function get(url, init = {}) {
   for (let attempt = 0; ; attempt++) {
     let r, json;
-    try { // a dropped connection, or a query cut off by the endpoint's timeout (truncated JSON): ask again
-      r = await fetch(url, { ...init, headers: { "User-Agent": UA, ...(init.headers ?? {}) } });
+    try { // a dropped or silent connection (no answer in TIMEOUT_MS), or a query cut off by the endpoint's timeout (truncated JSON): ask again
+      r = await fetch(url, { ...init, headers: { "User-Agent": UA, ...(init.headers ?? {}) }, signal: AbortSignal.timeout(TIMEOUT_MS) });
       if (r.ok) json = JSON.parse(await r.text());
     } catch (e) {
       if (attempt >= 5) throw e;

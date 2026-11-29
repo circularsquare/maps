@@ -1,0 +1,257 @@
+{
+ "task": "T-2297",
+ "iso": "RUS",
+ "set": {
+  "yek": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "krs": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "krc": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "prm": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "stv": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "yar": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "kvk": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "grz": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "lii": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "alk": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "blk": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "res": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "urb": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "sov": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "kmu": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "sug": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "zel": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "bok": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "khy": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "cek": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "ors": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "boy": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "naf": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "bez": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "nih": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "nzr": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "siy": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "bsk": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "buv": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "skh": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "olh": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "yak": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "uzh": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "krt": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "glz": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "isi": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "ryi": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "kuv": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "svt": {
+   "module": "admin_totals",
+   "archetype": "C",
+   "gate_relax": {
+    "pop_vs_plan": "T-2297: the 2021 census by municipal unit, 0.57x the plan's GHSL people (GHS-POP holds Sovetsky, Kondinsky and Yugorsk at 1.7-2.2x the census)"
+   }
+  },
+  "try": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "nii": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "bzi": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "kme": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "vot": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "iss": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "tsk": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "vey": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "nik": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "sld": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "skv": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "poy": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "ukh": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "okt": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "akh": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "kre": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "vex": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "sez": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "kny": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "xaa": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "xad": {
+   "module": "admin_totals",
+   "archetype": "C",
+   "gate_relax": {
+    "pop_vs_plan": "T-2297: the 2021 census by municipal unit, 2.06x the plan's GHSL people (Norilsk 175,237 against GHS-POP's 113,899 over the okrug, the plan's 85,231)"
+   }
+  },
+  "sel": {
+   "module": "admin_totals",
+   "archetype": "C"
+  }
+ },
+ "why": "Russia's rows whose people move over 10% in total, or over 10% of them to other cells, when GHSL is scaled to the 2021 census by municipal unit (admin_totals RU); the rest stay on GHSL until rebuilt"
+}

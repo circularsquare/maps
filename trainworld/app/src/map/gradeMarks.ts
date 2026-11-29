@@ -230,7 +230,7 @@ export class GradeMarks {
     this.gl = gl;
     // again after a lost context (T-953): the old buffers are gone, the renderer uploads anew
     this.built = this.drawing = null;
-    this.prog = compileOptional(gl, VS, FS, "grade marks");
+    this.prog = compileOptional(gl, VS, FS, "grade marks"); // i18n-ignore: diagnostics, not shown to players
     if (this.prog) this.u = uniforms(gl, this.prog, [...PROJECT_UNIFORMS, "u_viewport", "u_r", "u_ink", "u_bp", "u_fill", "u_bad", "u_dpr", "u_quiet", "u_level_colours", "u_flat", "u_ramps", "u_level_hide", "u_no_bp", "u_rw", "u_ends", "u_thick"]);
   }
 

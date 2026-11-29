@@ -24,7 +24,7 @@ pub mod intercity;
 pub mod everyday;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod bench;
-pub mod clock;
+pub use crate::clock;
 /// T-1175: everyday outings across a zone line, worked out offline (`bin/cross_everyday.rs`).
 #[cfg(not(target_arch = "wasm32"))]
 pub mod cross;

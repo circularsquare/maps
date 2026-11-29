@@ -57,7 +57,7 @@ class WorldComplexes {
     this.from = w;
     if (PATCH_MODE === "check") {
       const bad = complexesDiffer(out, st, links, groundScale, apart, buildings);
-      if (bad) console.error(`T-1380 check: the ${links.length || buildings.length ? "complexes" : "distance groups"} patched from changes differ from a whole build (${bad})`);
+      if (bad) console.error(`T-1380 check: the ${links.length || buildings.length ? "complexes" : "distance groups"} patched from changes differ from a whole build (${bad})`); // i18n-ignore: diagnostics, not shown to players
     }
     return out;
   }

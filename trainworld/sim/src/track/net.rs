@@ -457,6 +457,17 @@ pub struct LineData {
     pub fare_dist: bool,
 }
 
+impl LineData {
+    /// Whether `o` runs the same service: everything but the stops and path they run over (and what hangs on
+    /// those). An edit that keeps it sets no rates, so none is owed a settle (`sets_rates`) and `set_line`
+    /// leaves the rates as they are.
+    pub fn same_service(&self, o: &LineData) -> bool {
+        // (T-3960: a stop's way picks follow its stops, as a station placed on running track moves them)
+        let bare = |d: &LineData| LineData { stops: vec![], path: vec![], ones: vec![], picks: vec![], only: vec![], day: 0, ..d.clone() };
+        bare(self) == bare(o)
+    }
+}
+
 /// T-3542: a line's midday and afternoon rows (places 3 and 4, `params::places`): its rates, trains
 /// and headways as `LineData::tph`, `trains` and `auto` (read only beside those), and its weekend
 /// counts and headways set by hand as `Weekend::counts` and `headways`. Saved in `LPD1`.
@@ -574,11 +585,13 @@ impl Mix {
 }
 
 /// T-3521: a headway on weekends at `share` percent of the weekdays': `headway_s` divided by the
-/// share, rounded down to a whole minute (a headway under a minute to the second); 0 stays none.
+/// share, rounded down to a whole minute (a headway under a minute to the second); 0 stays none. At 100%
+/// or under never shorter than the weekdays' (T-4238: a 90 s headway rounds down to 60 s at 100%).
 pub fn weekend_headway(headway_s: u32, share: u16) -> u32 {
     if headway_s == 0 || share == 0 { return 0; }
     let raw = headway_s as u64 * 100 / share as u64;
-    (if raw >= 60 { raw / 60 * 60 } else { raw.max(1) }).min(u32::MAX as u64) as u32
+    let tidy = if raw >= 60 { raw / 60 * 60 } else { raw.max(1) };
+    (if share <= 100 { tidy.max(headway_s as u64) } else { tidy }).min(u32::MAX as u64) as u32
 }
 
 /// A line group's bullet set by hand (T-1813): its text (empty for the name's own) and its colour

@@ -423,7 +423,7 @@ function Raised({ part, i, cls, veil, o }: { part: "head" | "body"; i: number; c
 /** The hovered train, read only here, so a hover is one element's change whatever the number of columns. */
 function Lit({ part, hot, at, picked, o }: { part: "head" | "body"; hot: Signal<string | null>; at: Map<string, number>; picked: string | null; o: Over }) {
   const i = hot.value === null ? undefined : at.get(hot.value);
-  return i === undefined ? null : <Raised part={part} i={i} cls={hot.value === picked ? "on picked" : "on"} veil o={o} />;
+  return i === undefined ? null : <Raised part={part} i={i} cls={hot.value === picked ? "on picked" : "on"} veil o={o} />; // i18n-ignore: class names
 }
 
 /** A time as printed in the table, local: "742", "1008". */

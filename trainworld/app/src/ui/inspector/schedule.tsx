@@ -123,6 +123,14 @@ function rowTph(l: LineInput, st: LineStats, i: number): number {
   return l.tph[d] + (twin?.tph[d] ?? 0);
 }
 
+/** Why a count's headway differs from the same count's in another row: this row's round trip is over 5% longer than the
+ * shortest of the rows that run, the difference being time waiting at track other lines' trains use. */
+function busyTip(st: LineStats, f: RowsOf, counts: readonly number[], lev: number): string | undefined {
+  const trip = f.trip[lev], delay = (st.rows ? st.rows.delay : st.delayS)[lev] ?? 0;
+  const least = Math.min(...f.trip.filter((x, i) => x > 0 && counts[i] > 0));
+  return delay >= 1 && trip > least * 1.05 ? t("schedule.busyTip", { trip: duration(trip), wait: duration(delay) }) : undefined;
+}
+
 /** One row's vehicles and headway cells: a count stepper and the headway it gives, or (T-625)
  * the headway stepper and the count it gives. A count an edit was refused for cash is red, and
  * its control shakes once; a headway shorter than `limit` allows is red (T-625, T-679). `lev`: the
@@ -160,6 +168,7 @@ function LevelCells({ l, st, lev, auto, limits }: { l: LineInput; st: LineStats;
     // T-3165: one train more than the track lets run, so one is held and the held messages show
     const cap = trainCap(st, trip, limit?.capS ?? null);
     const full = counts[lev] >= cap;
+    const wait = busyTip(st, f, counts, lev);
     const grow = (to: number) => setRowCount(l.id, lev, Math.min(to, cap));
     return (
       <>
@@ -175,7 +184,7 @@ function LevelCells({ l, st, lev, auto, limits }: { l: LineInput; st: LineStats;
             tipDown={changeTip(counts, lev, Math.max(0, counts[lev] - k), st, others)}
             tipUp={full && limit !== null && cap < MAX_TYPED_VEHICLES ? limitText(limit, v) : changeTip(counts, lev, counts[lev] + k, st, others)} />)}
         </td>
-        <td>{over ? <span class="bad" data-tip={t("schedule.limitWait", { text: limitText(limit, v), vehicle: v })}>{headway(tph)}</span> : headway(tph)}</td>
+        <td>{over ? <span class="bad" data-tip={t("schedule.limitWait", { text: limitText(limit, v), vehicle: v })}>{headway(tph)}</span> : wait ? <span data-tip={wait}>{headway(tph)}</span> : headway(tph)}</td>
       </>
     );
   }
@@ -653,9 +662,9 @@ export function PastDay({ l, st, periods, kind, extra }: { l: LineInput; st: Lin
         )}
         {d.fullTrains > 0 && <Row label={t("schedule.leavingFull", { vehicle: v })}><span data-tip={t("schedule.departedFull", { full: count(d.fullTrains), all: count(d.trains), vehicle: v })}>{count(d.fullTrains)}/{count(d.trains)}</span></Row>}
         {v !== "bus" && (
-          <li data-tip={t("schedule.leftBehindTip", { left: count(d.leftBehind), all: count(d.riders + d.leftBehind) })}>
+          <li data-tip={t("schedule.leftBehindTip", { left: count(d.leftBehind), all: count(d.came) })}>
             <span class="grow">{t("schedule.leftBehind", { vehicle: v })}</span>
-            <span class="val">{count(d.leftBehind)}/{count(d.riders + d.leftBehind)}</span>
+            <span class="val">{count(d.leftBehind)}/{count(d.came)}</span>
           </li>
         )}
       </ul>

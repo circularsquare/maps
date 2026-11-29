@@ -57,6 +57,8 @@ pub enum Op {
     /// T-4545: set line `line`'s moved departures (`Service::moves`) to `moves`, the whole list; its inverse sets back the
     /// list it found. A service edit with nothing to settle or place (`move_train`).
     MoveTrain { line: u32, moves: Vec<super::moves::Move> },
+    /// T-4558: turn line `id`'s auto-space on or off (`Network::line_autospace`); its inverse sets back the flag it found.
+    AutoSpace { id: u32, on: bool },
     Batch(Vec<Op>),
 }
 
@@ -410,6 +412,7 @@ fn op_lines(op: &Op) -> Option<Vec<u32>> {
         Op::TrainCounts { id, .. } | Op::AutoTrains { id, .. } | Op::Weekend { id, .. } | Op::Extra { id, .. } => Some(vec![*id]),
         Op::Nudge(v) => Some(v.iter().map(|x| x.line).collect()),
         Op::MoveTrain { line, .. } => Some(vec![*line]),
+        Op::AutoSpace { id, .. } => Some(vec![*id]),
         Op::Batch(v) => v.iter().map(op_lines).collect::<Option<Vec<_>>>().map(|v| v.concat()),
         _ => None,
     }
@@ -464,10 +467,8 @@ fn sets_rates(net: &Network, inv: &Op) -> bool {
     match inv {
         Op::Batch(v) => v.iter().any(|o| sets_rates(net, o)),
         Op::Line { id, data } => {
-            // (T-3960: a stop's way picks follow its stops, as a station placed on running track moves them)
-            let bare = |d: &LineData| LineData { stops: vec![], path: vec![], ones: vec![], picks: vec![], only: vec![], day: 0, ..d.clone() };
             match (data, net.line_data(*id)) {
-                (Some(was), Some(now)) => bare(was) != bare(&now),
+                (Some(was), Some(now)) => !was.same_service(&now),
                 (None, None) => false,
                 _ => true,
             }
@@ -1906,7 +1907,7 @@ impl TrackWorld {
     pub fn step_is_service(&self, redo: bool) -> bool {
         fn only_counts(op: &Op) -> bool {
             match op {
-                Op::TrainCounts { .. } | Op::AutoTrains { .. } | Op::Weekend { .. } | Op::Rows { .. } | Op::Extra { .. } | Op::Hours { .. } | Op::Nudge(_) | Op::MoveTrain { .. } => true,
+                Op::TrainCounts { .. } | Op::AutoTrains { .. } | Op::Weekend { .. } | Op::Rows { .. } | Op::Extra { .. } | Op::Hours { .. } | Op::Nudge(_) | Op::MoveTrain { .. } | Op::AutoSpace { .. } => true,
                 Op::Batch(ops) => !ops.is_empty() && ops.iter().all(only_counts),
                 _ => false,
             }
@@ -3437,6 +3438,12 @@ impl TrackWorld {
                 Op::MoveTrain { line, moves: was }
             }
             Op::Back { id, back } => Op::Back { id, back: n.set_back(id, back)? },
+            Op::AutoSpace { id, on } => {
+                if !n.line_ok(id) {
+                    return Err(Issue::NoSuchLine { line: id });
+                }
+                Op::AutoSpace { id, on: n.set_autospace(id as usize, on) }
+            }
             Op::Keep { id, data } => Op::Keep { id, data: n.set_keep(id, data)? },
             Op::TrainCounts { id, trains, tph } => {
                 let old = n.line_data(id).ok_or(Issue::NoSuchLine { line: id })?;

@@ -316,11 +316,11 @@ export class BuildingFloors {
     this.bufs = [];
     this.hallKey = "";
     const progs = [
-      compileOptional(gl, FILL_VS, FILL_FS, "building floors"),
-      compileOptional(gl, EDGE_VS, EDGE_FS, "building floors"),
-      compileOptional(gl, QUAD_VS, SHOP_FS, "building floors"),
-      compileOptional(gl, QUAD_VS, CELL_FS, "building floors"),
-      compileOptional(gl, SEL_VS, SEL_FS, "building floors"),
+      compileOptional(gl, FILL_VS, FILL_FS, "building floors"), // i18n-ignore: diagnostics, not shown to players
+      compileOptional(gl, EDGE_VS, EDGE_FS, "building floors"), // i18n-ignore: diagnostics, not shown to players
+      compileOptional(gl, QUAD_VS, SHOP_FS, "building floors"), // i18n-ignore: diagnostics, not shown to players
+      compileOptional(gl, QUAD_VS, CELL_FS, "building floors"), // i18n-ignore: diagnostics, not shown to players
+      compileOptional(gl, SEL_VS, SEL_FS, "building floors"), // i18n-ignore: diagnostics, not shown to players
     ];
     // none of the buildings' layers where one is refused (T-3192)
     this.off = progs.some((p) => !p);

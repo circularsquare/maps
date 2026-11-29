@@ -24,6 +24,8 @@ use super::span::gaps::{shared_hops, SHARED};
 use super::timing::TURN_MIN_S;
 use super::world::TrackWorld;
 
+mod auto;
+
 /// Fewest seconds between trains of two lines leaving one platform onto one track.
 pub const MIN_GAP_S: f64 = 90.0;
 /// Fewest seconds between two trains of one line leaving one way (as `move_train::MIN_APART_S`).
@@ -33,6 +35,32 @@ const DAY: f64 = 86400.0;
 const MIN_SHIFT_S: f64 = 0.5;
 /// Slack on the 90 s so a shift worked out to the boundary reads as clear.
 const EPS: f64 = 1e-6;
+
+/// `list.partition_point(pred)`, found by galloping out from `hint`: the same index, read mostly near the hint, so a search
+/// near where a train already is in a long hop list touches a few nearby entries instead of the whole list's cache lines.
+fn near<T>(list: &[T], hint: usize, pred: impl Fn(&T) -> bool) -> usize {
+    let n = list.len();
+    let h = hint.min(n);
+    if h < n && pred(&list[h]) {
+        // the answer is past h
+        let (mut lo, mut step) = (h + 1, 1);
+        while lo + step <= n && pred(&list[lo + step - 1]) {
+            lo += step;
+            step *= 2;
+        }
+        let hi = (lo + step).min(n);
+        lo + list[lo..hi].partition_point(&pred)
+    } else {
+        // the answer is at h or before
+        let (mut hi, mut step) = (h, 1);
+        while hi >= step && !pred(&list[hi - step]) {
+            hi -= step;
+            step *= 2;
+        }
+        let lo = if hi >= step { hi - step + 1 } else { 0 };
+        lo + list[lo..hi].partition_point(&pred)
+    }
+}
 
 /// One departure of a running line on the reference day.
 struct Tr {
@@ -44,12 +72,20 @@ struct Tr {
     hw: f64,
     /// the player's moves stay put; so does a circle's train and one with no shared stop
     fixed: bool,
-    /// the gap shift, seconds
+    /// the shift, seconds: auto-space's and the gap's together
     s: f64,
+    /// where auto-space put it (0 for a train of a line without it): the gap's shifts start from here
+    home: f64,
+    /// its line has auto-space on, so its train is moved to even out the gaps
+    auto: bool,
+    /// the stops this run leaves that no other line shares: its own wait there is scored once for each
+    alone: f64,
     /// the key of the departure's moves
     key: f64,
     /// (hop, seconds after `draw`) of each shared stop it leaves
     stops: Vec<(u32, f64)>,
+    /// per stop, about where it is in its hop's list: a hint for `near`, which other trains' shifts make a few places out
+    pos: Vec<u32>,
     /// the train of its line and run before and after it
     before: Option<u32>,
     after: Option<u32>,
@@ -85,6 +121,8 @@ pub(super) struct GapClash {
 }
 
 struct Model {
+    /// per hop, what its departures look like next to one another (`auto::Model::classes`), once an auto-space line needs it
+    sig: Vec<u64>,
     trs: Vec<Tr>,
     /// per hop, its departures (time with the shift, train) sorted by time
     hops: Vec<Vec<(f64, u32)>>,
@@ -136,32 +174,34 @@ impl Model {
             return None;
         }
         let (full_lo, full_hi) = self.range(&g)?;
-        // the nearest shift is looked for in a widening window, so most are found among the few trains near 0
+        let home = self.trs[t as usize].home;
+        // the nearest shift is looked for in a widening window, so most are found among the few trains near home
         let mut reach = 240.0f64;
         loop {
-            let (lo, hi) = (full_lo.max(-reach), full_hi.min(reach));
+            let (lo, hi) = (full_lo.max(home - reach), full_hi.min(home + reach));
             if lo <= hi {
-                if let Some(s) = self.nearest_clear(&g, lo, hi) {
+                if let Some(s) = self.nearest_clear(&g, lo, hi, home) {
                     return Some(s);
                 }
             }
-            if reach >= MAX_MOVE_S {
+            // a wider window would search the same range again
+            if reach >= MAX_MOVE_S || (lo <= full_lo && hi >= full_hi) {
                 return None;
             }
             reach *= 4.0;
         }
     }
 
-    /// The shift nearest 0 within `lo..=hi` that leaves every stop of the trains of `g` the gap from other lines'
+    /// The shift nearest `home` within `lo..=hi` that leaves every stop of the trains of `g` the gap from other lines'
     /// departures: each such departure shuts out the shifts that would put a train under the gap from it.
-    fn nearest_clear(&self, g: &[u32], lo: f64, hi: f64) -> Option<f64> {
+    fn nearest_clear(&self, g: &[u32], lo: f64, hi: f64, home: f64) -> Option<f64> {
         // (from, to): the open stretches of shifts that leave a train of another line under the gap
         let mut shut: Vec<(f64, f64)> = vec![];
         for &u in g {
             let tr = &self.trs[u as usize];
-            for &(h, off) in &tr.stops {
+            for (&(h, off), &hint) in tr.stops.iter().zip(&tr.pos) {
                 let (list, at) = (&self.hops[h as usize], tr.draw + off);
-                let from = list.partition_point(|x| x.0 <= at + lo - MIN_GAP_S + EPS);
+                let from = near(list, hint as usize, |x| x.0 <= at + lo - MIN_GAP_S + EPS);
                 for x in list[from..].iter().take_while(|x| x.0 < at + hi + MIN_GAP_S - EPS) {
                     if self.trs[x.1 as usize].line != tr.line && !g.contains(&x.1) {
                         shut.push((x.0 - at - MIN_GAP_S + EPS, x.0 - at + MIN_GAP_S - EPS));
@@ -174,8 +214,8 @@ impl Model {
         let mut consider = |a: f64, b: f64| {
             let (a, b) = (a.max(lo), b.min(hi));
             if a <= b {
-                let s = 0.0f64.clamp(a, b);
-                if best.map_or(true, |c| s.abs() < c.abs() || (s.abs() == c.abs() && s < c)) {
+                let s = home.clamp(a, b);
+                if best.map_or(true, |c| (s - home).abs() < (c - home).abs() || ((s - home).abs() == (c - home).abs() && s < c)) {
                     best = Some(s);
                 }
             }
@@ -197,19 +237,23 @@ impl Model {
                 let (h, off) = self.trs[u as usize].stops[i];
                 let (old, at) = (self.trs[u as usize].draw + off + was, self.trs[u as usize].draw + off + s);
                 let before = |e: &(f64, u32), k: (f64, u32)| e.0 < k.0 || (e.0 == k.0 && e.1 < k.1);
+                let hint = self.trs[u as usize].pos[i] as usize;
                 let list = &mut self.hops[h as usize];
-                let p = list.partition_point(|e| before(e, (old, u)));
+                let p = near(list, hint, |e| before(e, (old, u)));
                 if list.get(p).map(|e| e.1) != Some(u) {
                     continue;
                 }
                 list[p].0 = at;
-                if at > old {
-                    let q = list[p + 1..].partition_point(|e| before(e, (at, u)));
+                let now = if at > old {
+                    let q = near(&list[p + 1..], 0, |e| before(e, (at, u)));
                     list[p..=p + q].rotate_left(1);
+                    p + q
                 } else {
-                    let q = list[..p].partition_point(|e| before(e, (at, u)));
+                    let q = near(&list[..p], p, |e| before(e, (at, u)));
                     list[q..=p].rotate_right(1);
-                }
+                    q
+                };
+                self.trs[u as usize].pos[i] = now as u32;
             }
         }
     }
@@ -315,10 +359,10 @@ impl TrackWorld {
         self.gap_cache = cache;
         for (l, f) in fresh.into_iter().enumerate() {
             let cur = self.svc.moves_of(l);
-            if f.is_empty() && cur.iter().all(|m| m.kind != MoveKind::Gap) {
+            if f.is_empty() && cur.iter().all(|m| !m.kind.derived()) {
                 continue;
             }
-            let mut want: Vec<Move> = cur.iter().copied().filter(|m| m.kind != MoveKind::Gap).collect();
+            let mut want = moves::player(&cur);
             want.extend(f);
             if *moves::sorted(want.clone()) != *cur {
                 self.svc.set_eff(l, want);
@@ -332,10 +376,8 @@ impl TrackWorld {
         let (mut out, mut left) = (vec![], 0);
         for row in 0..DAY_ROWS {
             let mut model = self.build_row(row, hops, occ, &[], lines, pairs);
-            left += model.solve().len();
-            for tr in model.trs.iter().filter(|t| !t.fixed && t.s.abs() >= MIN_SHIFT_S) {
-                out.push((tr.line, Move { run: tr.run, at: tr.key, secs: tr.s as f32, kind: MoveKind::Gap, row: tr.row }));
-            }
+            left += model.settle().len();
+            out.extend(model.moves());
         }
         GapEntry { key, out, left }
     }
@@ -378,7 +420,7 @@ impl TrackWorld {
         out.push(u64::MAX - 4 - l as u64);
         let Some(ls) = svc.lines.get(l).filter(|ls| ls.running && !ls.is_bus() && !ls.ferry) else { return out.push(0) };
         let Some(lat) = svc.lattice(net, l) else { return out.push(1) };
-        out.extend([2, ls.ok as u64, (ls.kind == LoopKind::Circle) as u64, ls.is_loop() as u64, ls.one_way as u64]);
+        out.extend([2, ls.ok as u64, (ls.kind == LoopKind::Circle) as u64, ls.is_loop() as u64, ls.one_way as u64, net.autospace(l) as u64]);
         lat_words(&lat, out);
         let mv = svc.moves_of(l);
         out.extend(moves::words(&mv));
@@ -454,9 +496,9 @@ impl TrackWorld {
             (t.line, t.run, t.key.to_bits())
         };
         let mut was = self.build_row(row, &hops, &occ, &[], &lines, &pairs);
-        let old: HashSet<_> = was.solve().into_iter().map(|(x, y)| (id(&was, x).min(id(&was, y)), id(&was, x).max(id(&was, y)))).collect();
+        let old: HashSet<_> = was.settle().into_iter().map(|(x, y)| (id(&was, x).min(id(&was, y)), id(&was, x).max(id(&was, y)))).collect();
         let mut now = self.build_row(row, &hops, &occ, &hypo, &lines, &pairs);
-        for (x, y) in now.solve() {
+        for (x, y) in now.settle() {
             let (me, other) = match (now.trs[x as usize].mine, now.trs[y as usize].mine) {
                 (Some(_), _) => (x, y),
                 (_, Some(_)) => (y, x),
@@ -482,9 +524,9 @@ impl TrackWorld {
         let mut whole_left = 0;
         for row in 0..DAY_ROWS {
             let mut model = self.build_row(row, hops, occ, &[], &all, &pairs);
-            whole_left += model.solve().len();
-            for tr in model.trs.iter().filter(|t| !t.fixed && t.s.abs() >= MIN_SHIFT_S) {
-                whole[tr.line as usize].push(Move { run: tr.run, at: tr.key, secs: tr.s as f32, kind: MoveKind::Gap, row: tr.row });
+            whole_left += model.settle().len();
+            for (l, m) in model.moves() {
+                whole[l as usize].push(m);
             }
         }
         let norm = |v: &[Move]| -> Vec<(u8, u64, u8, u32)> {
@@ -517,7 +559,12 @@ impl TrackWorld {
             }
             let Some(lat) = svc.lattice(net, l) else { continue };
             let day = (svc.ref_day_row(l, row) as f64) * DAY - lat.shift;
-            let trips: Vec<_> = svc.line_trips(net, l, day, day + DAY).into_iter().filter(|t| (t.run as usize) < 2 && lat.row_at(t.dep) == row).collect();
+            // the day's trains are those whose pattern leaves in it, not where they are drawn (a moved train would leave or enter
+            // the day with its move); trains of the days either side stay as the neighbours that bound a move
+            let (dur, hcap) = svc.reach(net, l);
+            let pad = dur + hcap + MAX_MOVE_S + 120.0;
+            let trips: Vec<_> = svc.line_trips(net, l, day - pad, day + DAY + pad).into_iter().filter(|t| (t.run as usize) < 2 && lat.row_at(t.dep) == row).collect();
+            let in_day = |t: &crate::track::service::Trip| t.dep >= day && t.dep < day + DAY;
             let stand = ls.close_stand(net, l as u32).min(TURN_MIN_S);
             let occ = [occ[l][0].max(MIN_OWN_S), occ[l][1].max(MIN_OWN_S)];
             // the stops each run leaves for a shared stretch, as (stop, hop)
@@ -532,31 +579,43 @@ impl TrackWorld {
                     .collect()
             });
             let ids: Vec<u32> = (0..trips.len() as u32).map(|i| trs.len() as u32 + i).collect();
-            // the player's moves alone: where a train sits without the gap's
-            let ng: Vec<Move> = svc.moves_of(l).iter().copied().filter(|m| m.kind != MoveKind::Gap).collect();
+            // the player's moves alone: where a train sits without the game's own
+            let ng = moves::player(&svc.moves_of(l));
+            let spaced = net.autospace(l);
+            let alone: [f64; 2] = std::array::from_fn(|r| {
+                (0..n.saturating_sub(1))
+                    .filter(|&k| !ls.runs[r].passes(k) && ls.only.get(if r == 0 { k } else { n - 1 - k }).copied().unwrap_or(0) != ALIGHT_ONLY && shared(r, k).is_none())
+                    .count() as f64
+            });
             let ofs = lat.shift + lat.lead;
             let mut d0 = Vec::with_capacity(trips.len());
             for t in &trips {
                 let r = t.run as usize;
                 let base = t.draw - t.moved as f64;
                 let key = moves::key_of(t.dep, ofs);
-                let h = hypo.iter().position(|h| h.line == l as u32 && h.run == t.run && moves::apart(h.key, key) < 0.5 * t.hw.max(1.0));
+                let h = hypo.iter().position(|h| in_day(t) && h.line == l as u32 && h.run == t.run && moves::apart(h.key, key) < 0.5 * t.hw.max(1.0));
                 let own = moves::secs(&ng, r, t.dep, t.hw, ofs, row);
                 let draw = base + h.map_or(own, |i| hypo[i].total);
                 d0.push(draw);
                 let prof = ls.prof_of(r, t.level as usize, 0);
-                let stops: Vec<(u32, f64)> = ks[r].iter().filter_map(|&(k, h)| Some((h, *prof.dep.get(k)?))).collect();
-                by_run.entry((l as u32, t.run)).or_default().push(trs.len() as u32);
+                let stops: Vec<(u32, f64)> = if in_day(t) { ks[r].iter().filter_map(|&(k, h)| Some((h, *prof.dep.get(k)?))).collect() } else { vec![] };
+                if in_day(t) {
+                    by_run.entry((l as u32, t.run)).or_default().push(trs.len() as u32);
+                }
                 trs.push(Tr {
                     line: l as u32,
                     run: t.run,
                     row: row as u8,
                     draw,
                     hw: t.hw,
-                    fixed: h.is_some() || own != 0.0 || ls.kind == LoopKind::Circle,
+                    fixed: h.is_some() || own != 0.0 || ls.kind == LoopKind::Circle || !in_day(t),
                     s: 0.0,
+                    home: 0.0,
+                    auto: spaced,
+                    alone: alone[r],
                     key,
                     stops,
+                    pos: vec![],
                     before: None,
                     after: None,
                     next: None,
@@ -613,16 +672,24 @@ impl TrackWorld {
         for tr in trs.iter_mut().filter(|t| t.stops.is_empty() && t.partners.is_empty()) {
             tr.fixed = true;
         }
-        let mut model = Model { hops: vec![vec![]; hop_id.len()], trs };
-        for (i, tr) in model.trs.iter().enumerate() {
-            for &(h, off) in &tr.stops {
-                model.hops[h as usize].push((tr.draw + off, i as u32));
+        // (time, train, its stop) per hop
+        let mut lists: Vec<Vec<(f64, u32, u32)>> = vec![vec![]; hop_id.len()];
+        for (i, tr) in trs.iter().enumerate() {
+            for (k, &(h, off)) in tr.stops.iter().enumerate() {
+                lists[h as usize].push((tr.draw + off, i as u32, k as u32));
             }
         }
-        for h in &mut model.hops {
-            h.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        for tr in &mut trs {
+            tr.pos = vec![0; tr.stops.len()];
         }
-        model
+        for l in &mut lists {
+            l.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+            for (j, &(_, i, k)) in l.iter().enumerate() {
+                trs[i as usize].pos[k as usize] = j as u32;
+            }
+        }
+        let hops = lists.into_iter().map(|l| l.into_iter().map(|x| (x.0, x.1)).collect()).collect();
+        Model { sig: vec![], hops, trs }
     }
 }
 

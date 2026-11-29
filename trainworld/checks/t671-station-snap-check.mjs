@@ -3,7 +3,7 @@
 // With a URL (a dev server) it also runs t671-ghost-hover.mjs there, about 5 minutes.
 import assert from 'node:assert/strict';
 import { loadApp } from './lib.mjs';
-const { orderOverlapping, firstAccepted, stationHere, onlyRoomIssues, fractionAlong, pointAlong, layoutIssues, layoutOf, likelyFirst, roomNear } = await loadApp('src/map/stationSnap.ts');
+const { orderOverlapping, firstAccepted, stationHere, onlyRoomIssues, fractionAlong, pointAlong, layoutIssues, layoutOf, likelyFirst, roomNear, rampSpans } = await loadApp('src/map/stationSnap.ts');
 
 // track A: 1 - 9 - 2 - 5 (junction), edges 10, 12, 11 of 100 m, 100 m, 1000 m; track B: 3 - 4, edge 20 of 1000 m
 const E = (id, a, b, lengthM, built = true) => ({ id, a, b, lengthM, built });
@@ -143,6 +143,27 @@ assert.deepEqual(r, { spot: null, issues: [] }, 'stops when the pointer has move
   edges.push(E(51, 52, 53, 150));
   nodes.set(52, { platform: 0, ports: 1 }).set(53, { platform: 0, ports: 3 });
   assert.deepEqual(roomNear({ edge: 51, frac: 0.5 }, 200, layoutOf(edges, nodes)), [], 'no room either way: stays refused');
+
+  // T-2268: a platform is never on a ramp; the spot slides to the foot of the ramp. Edge 60, 1000 m, ramps at 300-500, 520-700 and 800-820.
+  edges.push(E(60, 61, 62, 1000));
+  nodes.set(61, { platform: 0, ports: 1 }).set(62, { platform: 0, ports: 1 });
+  const ramps = [[300, 500], [520, 700], [800, 820]];
+  const lay3 = layoutOf(edges, nodes, { rampsOn: (e) => (e === 60 ? ramps : []) });
+  const at3 = (m, platform = 60) => roomNear({ edge: 60, frac: m / 1000 }, platform, lay3).map((c) => Math.round(c.frac * 1000));
+  assert.deepEqual(layoutIssues({ kind: 'edge', edge: 60, frac: 0.4 }, 60, lay3), ['PlatformNotLevel'], 'on a ramp');
+  assert.deepEqual(layoutIssues({ kind: 'edge', edge: 60, frac: 0.2 }, 60, lay3), [], 'on the level');
+  assert.deepEqual(layoutIssues({ kind: 'edge', edge: 60, frac: 0.2 }, 60, layoutOf(edges, nodes)), [], 'no ramp data: nothing');
+  assert.deepEqual(at3(450), [268, 732], 'mid-ramp: the feet, nearest first; the 20 m stretch between the ramps is too short');
+  assert.deepEqual(at3(280), [268], 'its platform reaches 10 m onto the ramp: slid 12 m; the rest are past the 400 m cap');
+  assert.deepEqual(at3(750), [], 'on the level already: nothing to move');
+  assert.deepEqual(at3(450, 400), [], 'a 400 m platform has no level stretch long enough');
+  assert.deepEqual(at3(690), [732, 852], 'the foot below is 422 m away: past the 400 m cap');
+  assert.equal(onlyRoomIssues(['PlatformNotLevel']), true);
+  assert.deepEqual(likelyFirst([on(60, 0.45)], (s) => layoutIssues(s, 60, lay3), (s) => roomNear(s, 60, lay3)).spot, { kind: 'edge', edge: 60, frac: 0.268 }, 'the ghost goes to the foot');
+  // the ramps of an edge's points: x, y, height; 100 m of level, 200 m up, 100 m level
+  const prof = [0, 0, 0, 100, 0, 0, 200, 0, 4, 300, 0, 8, 400, 0, 8];
+  assert.deepEqual(rampSpans(prof, 400), [[100, 300]]);
+  assert.deepEqual(rampSpans([0, 0, 0, 100, 0, 0], 100), []);
 }
 assert.deepEqual(pointAlong(pts, 0.25), [50, 0]);
 assert.deepEqual(pointAlong(pts, 0.75), [100, 50]);

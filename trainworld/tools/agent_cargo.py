@@ -6,17 +6,42 @@ cores claimed in the ledger for the run and released after.
     python trainworld/tools/agent_cargo.py cargo <args>    any other cargo command, run from trainworld/sim
 
 Run from anywhere; it works on the tree this file is in. Never ships: landing, 8800 and deploy use release/wasm.
+
+A tree made by agent-tree.mjs has no Rust build folder yet (T-4672): the first run here copies the warm one kept from an earlier
+tree (.tw-trees/_seed/target) into the tree's trainworld/sim/target, so the first build recompiles only the sim crate. Each tree
+builds in its own folder; they are never shared (see agent-tree.mjs for why). TW_NO_SEED=1 skips the copy.
 """
 
 import os
+import shutil
 import subprocess
 import sys
+import time
 
 TREE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the tree's root
 MAPS_CORES = os.path.join(TREE, "cores.py")   # finds the shared ledger itself from a worktree
 SIM = os.path.join(TREE, "trainworld", "sim")
 APP = os.path.join(TREE, "trainworld", "app")
 WANT = 3
+
+
+def seed_target():
+    """Copies the warm Rust target into a tree that has built nothing yet (a main-tree run, or a tree with its own, is left alone)."""
+    trees = os.path.dirname(TREE)
+    seed = os.path.join(trees, "_seed", "target")
+    tgt = os.path.join(SIM, "target")
+    if os.path.basename(trees) != ".tw-trees" or os.environ.get("TW_NO_SEED") or not os.path.isdir(seed):
+        return
+    if any(os.path.exists(os.path.join(tgt, *p)) for p in (("agent",), ("wasm32-unknown-unknown", "agent"))):
+        return
+    if not shutil.which("robocopy"):
+        return
+    t0 = time.time()
+    rc = subprocess.call(["robocopy", seed, tgt, "/E", "/MT:8", "/NFL", "/NDL", "/NJH", "/NJS", "/NP", "/NC", "/NS"])
+    if rc >= 8:
+        print("the warm Rust cache could not be copied; building from nothing (several minutes)", file=sys.stderr)
+    else:
+        print(f"warm Rust cache copied in {round(time.time() - t0)} s")
 
 
 def claim(name):
@@ -35,6 +60,7 @@ def main():
     if len(sys.argv) < 2 or sys.argv[1] not in ("test", "wasm", "cargo"):
         sys.exit(__doc__)
     name = "rust-" + os.path.basename(TREE)
+    seed_target()
     jobs = claim(name)
     # wasm-pack's wasm-opt otherwise takes every core, outside the claim (7 cores seen 11-21).
     env = dict(os.environ, CARGO_BUILD_JOBS=str(jobs), BINARYEN_CORES=str(jobs))

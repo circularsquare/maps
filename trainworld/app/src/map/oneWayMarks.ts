@@ -263,7 +263,7 @@ export class OneWayChevrons {
 
   init(gl: WebGL2RenderingContext) {
     this.gl = gl;
-    this.prog = compileOptional(gl, VS, FS, "one-way chevrons");
+    this.prog = compileOptional(gl, VS, FS, "one-way chevrons"); // i18n-ignore: diagnostics, not shown to players
     if (!this.prog) return;
     this.u = uniforms(gl, this.prog, [...PROJECT_UNIFORMS, "u_viewport", "u_line", "u_band", "u_band_m", "u_every", "u_clear", "u_min", "u_dpr", "u_sel", "u_rgb"]);
     this.vao = gl.createVertexArray();

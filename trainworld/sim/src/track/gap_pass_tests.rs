@@ -211,3 +211,87 @@ fn an_edit_works_out_only_the_components_it_touches() {
     }
     assert!(w.svc.moves_of(a1 as usize).iter().all(|m| m.kind != MoveKind::Gap));
 }
+
+/// T-4554: how uneven the departures of `lines` leaving stop `k` running `run` on a weekday are, as the wait of someone arriving at
+/// random over the evenly spaced one (T-4514's factor: the sum of the squared gaps over twice their sum, over half the mean gap).
+fn unevenness(w: &TrackWorld, lines: &[u32], k: usize, run: u8) -> f64 {
+    let t: Vec<f64> = stop_deps(w, lines).into_iter().filter(|d| (d.0, d.1) == (k, run)).map(|d| d.2).collect();
+    let gaps: Vec<f64> = t.windows(2).map(|p| p[1] - p[0]).collect();
+    let (sum, sq): (f64, f64) = (gaps.iter().sum(), gaps.iter().map(|g| g * g).sum());
+    gaps.len() as f64 * sq / (sum * sum)
+}
+
+fn auto(w: &mut TrackWorld, id: u32, on: bool) {
+    w.apply(Op::AutoSpace { id, on }).unwrap();
+    w.retime();
+}
+
+/// Lines every 11 and every 14 minutes on one track: with auto-space on for the 14's, the two together leave at nearly even
+/// gaps, within 15% of even waits, where without it they drift into and out of step. The trains moved are the 14's, none
+/// enters or leaves service, the moves are the game's (never stored), and off puts every train back to the bit.
+#[test]
+fn auto_space_evens_out_lines_at_eleven_and_fourteen_minutes() {
+    let (mut w, a, b) = eleven_and_fourteen();
+    let before = stop_deps(&w, &[a, b]);
+    w.gap_on = true;
+    w.retime();
+    let (plain, shapes) = (unevenness(&w, &[a, b], 0, 0), (shape(&w, a), shape(&w, b)));
+    auto(&mut w, b, true);
+    let spaced = unevenness(&w, &[a, b], 0, 0);
+    eprintln!("unevenness {plain:.3} -> {spaced:.3}");
+    assert!(spaced < 1.15 && spaced < plain, "{plain} -> {spaced}");
+    assert!(least_gap(&stop_deps(&w, &[a, b])) >= MIN_GAP_S - 1e-3);
+    assert_eq!((shape(&w, a), shape(&w, b)), shapes, "no train enters or leaves service");
+    let mb = w.svc.moves_of(b as usize);
+    assert!(mb.iter().any(|m| m.kind == MoveKind::Auto), "the 14's trains are auto-moved");
+    assert!(mb.iter().all(|m| m.kind.derived()) && w.net.stored_moves(b as usize).is_empty(), "never stored");
+    assert!(w.svc.moves_of(a as usize).iter().all(|m| m.secs.abs() < 1.0 || m.kind == MoveKind::Gap), "the 11's trains stay unless the gap needs it");
+    // the same again from the player's moves alone, and off puts them back
+    let mut counts = vec![w.svc.moves_of(b as usize).len()];
+    // a pass reads the hand-overs of the timetables the last retime fitted to its moves, so the first trains of the day may
+    // flip between two places from one pass to the next (2 of 410 here); the evenness holds
+    for _ in 0..4 {
+        w.retime();
+        counts.push(w.svc.moves_of(b as usize).len());
+        assert!(unevenness(&w, &[a, b], 0, 0) < 1.15);
+    }
+    assert!(counts.iter().all(|&c| c.abs_diff(counts[0]) <= 4), "{counts:?}");
+    auto(&mut w, b, false);
+    assert!(w.svc.moves_of(b as usize).iter().all(|m| m.kind != MoveKind::Auto));
+    auto(&mut w, b, true);
+    w.undo().unwrap();
+    w.retime();
+    assert!(w.svc.moves_of(b as usize).iter().all(|m| m.kind != MoveKind::Auto));
+    w.gap_on = false;
+    w.retime();
+    assert_eq!(stop_deps(&w, &[a, b]), before, "to the bit");
+}
+
+/// A line that shares 2 stops of 20 barely moves: its own gaps at the other 18 are worth more than the shared two.
+#[test]
+fn a_line_sharing_two_stops_of_twenty_moves_little() {
+    let mut w = world();
+    let n: Vec<u32> = (0..20).map(|k| node(&mut w, k as f64 * 1500.0, 0.0, 0)).collect();
+    for k in 0..19 {
+        edge(&mut w, n[k], n[k + 1], &[], 0).unwrap();
+    }
+    for &x in &n {
+        station(&mut w, x, 200);
+    }
+    terminals_at_dead_ends(&mut w);
+    let long = headway_line(&mut w, &n, [3600.0 / 660.0; 3]);
+    let short = headway_line(&mut w, &n[8..=10], [3600.0 / 840.0; 3]);
+    w.gap_on = true;
+    w.retime();
+    auto(&mut w, long, true);
+    let mv: Vec<f32> = w.svc.moves_of(long as usize).iter().filter(|m| m.kind == MoveKind::Auto && m.row == 0).map(|m| m.secs).collect();
+    let trains = w.svc.line_trips(&w.net, long as usize, 2.0 * DAY, 3.0 * DAY).len();
+    let mean = mv.iter().map(|s| s.abs() as f64).sum::<f64>() / trains as f64;
+    let mut hist = std::collections::BTreeMap::new();
+    for s in &mv {
+        *hist.entry(s.abs() as i32).or_insert(0) += 1;
+    }
+    eprintln!("{} of {trains} trains moved by auto-space, {mean:.1} s on average: {hist:?}", mv.len());
+    assert!(mean < 30.0, "{mean}");
+    let _ = short;
+}

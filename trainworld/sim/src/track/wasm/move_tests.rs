@@ -126,6 +126,22 @@ fn a_train_that_ran_moved_reads_the_move_it_ran() {
     assert!(all.iter().filter(|r| r[4] >= now).all(|r| r[5] == 0.0 && r[6] == 0.0), "the trains after it run unmoved");
 }
 
+/// T-4558: auto-space is a flag per line, one undoable edit, that a line's own removal clears.
+#[test]
+fn auto_space_is_a_flag_with_undo() {
+    let (w, _, c) = crate::track::hours_tests::corridor(3);
+    let (mut a, c) = (api_on(w), c as u32);
+    assert!(!a.line_autospace(c));
+    assert_eq!(a.set_line_autospace(c, true), 0, "{}", a.issues());
+    assert!(a.line_autospace(c));
+    a.undo();
+    assert!(!a.line_autospace(c), "undo puts it back");
+    a.redo();
+    assert!(a.line_autospace(c));
+    assert_eq!(a.remove_line(c), 0, "{}", a.issues());
+    assert!(!a.line_autospace(c), "a removed line holds no flag");
+}
+
 /// T-4612: three trains moved are counted and reset in one edit (one undo brings them back), and a train moved on a weekend
 /// day is a weekend move: the weekday's departure at that time of day stays where it was (T-4557).
 #[test]

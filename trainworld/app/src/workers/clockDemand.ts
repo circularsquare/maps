@@ -6,7 +6,8 @@ import { PERIODS } from "../game/periods";
 import { headwaysFor, headwaysIn } from "../game/newLine";
 import { BOATS, MEDIUM, type Boat } from "../game/boats";
 import { NEIGHBOUR_FARE_M } from "../game/fareZones";
-import { assignBays, BAY_LOOKBACK_S, profileTimes } from "../map/terminalBays";
+import { assignBays, BAY_LOOKBACK_S, profileTimes, type ProfileTimes } from "../map/terminalBays";
+import { baysKept } from "./clockBays";
 import { NO_PAIRS, buildComplexes, pairKey, type Complexes } from "../game/complexes";
 import { ComplexBuilder, complexChanges, complexesDiffer, type ComplexInputs } from "../game/complexBuilder";
 import { buildingsFrom, withBuildingLinks, type BuildingInput } from "../game/buildings";
@@ -46,7 +47,7 @@ const BOARD_HOLD_MS = 3000;
 /** since when the steps have waited, 0 while they do not, -1 once they have waited their most */
 let boardHeldAt = 0;
 export function stepBoarding() {
-  lapped("boarding steps", stepBoardingNow);
+  lapped("boarding steps", stepBoardingNow); // i18n-ignore: diagnostics, not shown to players
 }
 function stepBoardingNow() {
   clearTimeout(boardingTimer);
@@ -62,20 +63,26 @@ function stepBoardingNow() {
   }
   putTodayGen(todayGen + 1);
   const t0 = performance.now();
+  // T-3550: a service edit's loads first, the hours' kind of day only (the rest of the account after them)
+  const loads = boardSince !== null;
   let more: boolean;
-  do more = api.boarding_step(BOARDING_STEP_LINES);
+  do more = loads ? stepHours(BOARDING_STEP_LINES) : api.boarding_step(BOARDING_STEP_LINES);
   while (more && performance.now() - t0 < STEP_SLICE_MS);
   const ms = performance.now() - t0;
   prep = { ms: prep.ms + ms, max: Math.max(prep.max, ms) };
-  if (more) boardingTimer = setTimeout(stepBoarding, 0) as unknown as number;
-  else {
-    boardHeldAt = 0;
-    sendTrips(true);
+  if (more) return void (boardingTimer = setTimeout(stepBoarding, 0) as unknown as number);
+  sendTrips(true);
+  if (loads) {
     // the lead covers the loads too, so the staged count's trains are drawn with them (T-1071)
-    if (boardSince !== null) putServiceEditMs(performance.now() - boardSince);
+    putServiceEditMs(performance.now() - boardSince!);
     boardSince = null;
+    // the rest of the account after, its last step sending the hours again
+    if (api.boarding_step(0)) return void (boardingTimer = setTimeout(stepBoarding, 0) as unknown as number);
   }
+  boardHeldAt = 0;
 }
+/** T-3550: `boarding_step_hours` for this hour and the next */
+const stepHours = (n: number) => (Number.isFinite(epoch) ? api!.boarding_step_hours(n, epoch) : api!.boarding_step(n));
 
 /** T-3655: a service edit's boarding steps before its state. Past them the state and answer go first with the trips
  * without loads, and the steps go on after (`loadsLater`): an edit that moves many lines' service (a count on London's
@@ -85,15 +92,17 @@ const BOARD_STEPS_BEFORE_STATE = 1;
 /** when the service edit whose loads the steps now finish began, for its lead (`serviceEditMs`) */
 let boardSince: number | null = null;
 /** T-3655: whether the state of a service edit begun at `boardAt` goes before its trips' loads: the boarding account
- * is still not up to date after the edit's steps (`editSteps`). Its steps then go on, and the last sends both hours
- * with their loads; the page draws the staged state once they are here (`ClockState.loadsFollow`). */
+ * is still not up to date after the edit's steps (`editSteps`). Its steps for the hours' kind of day then go on, and the
+ * last sends both hours with their loads; the page draws the staged state once they are here (`ClockState.loadsFollow`). */
 /** a service edit's loads are still being worked out (its lead is timed when they go) */
 export const loadsOwed = () => boardSince !== null;
 export function loadsLater(boardAt: number | undefined): boolean {
-  if (boardAt === undefined || !api?.has_riders() || !api.boarding_step_service(0)) return false;
+  if (!api?.has_riders()) return false;
+  // T-3550: the steps before the state made the hours' kind of day only: the rest of the account goes on after it
+  const owed = boardAt !== undefined && stepHours(0);
   accountStale();
-  boardSince = boardAt;
-  return true;
+  if (owed) boardSince = boardAt;
+  return owed;
 }
 /** an edit's boarding steps before its state (`later`'s `step`); `budget`: at most BOARD_STEPS_BEFORE_STATE. T-4240: only
  * the lines whose service changed (the edit's): lines out of date for new riders alone keep their last loads in its
@@ -104,7 +113,7 @@ export function editSteps(budget: boolean): () => boolean {
   return () => {
     if (budget && n++ >= BOARD_STEPS_BEFORE_STATE) return false;
     putTodayGen(todayGen + 1);
-    return api!.boarding_step_service(BOARDING_STEP_LINES);
+    return stepHours(BOARDING_STEP_LINES);
   };
 }
 
@@ -124,11 +133,11 @@ function nextHourLater() {
   if (waits()) return whenNoneWaits(nextHourLater);
   const e = epoch, h = e + 3600;
   const due = () => !!api && e === epoch && !sentHours.has(h) && !accountStale();
-  nextHourTimer = setTimeout(() => lapped("next hour's trips", () => {
+  nextHourTimer = setTimeout(() => lapped("next hour's trips", () => { // i18n-ignore: diagnostics, not shown to players
     if (waits()) return whenNoneWaits(nextHourLater);
     if (!due() || !tripsPrelude()) return;
-    const at = [version, trackVersion], s = sliceTrips(h, rawTrips(), bayTimes());
-    nextHourTimer = setTimeout(() => lapped("next hour's trips", () => {
+    const at = [version, trackVersion], s = sliceTrips(h, rawTrips(), lazyTimes(), api!.trip_versions());
+    nextHourTimer = setTimeout(() => lapped("next hour's trips", () => { // i18n-ignore: diagnostics, not shown to players
       if (version !== at[0] || trackVersion !== at[1]) return nextHourLater();
       if (due()) sendSlice(s);
     }), 0) as unknown as number;
@@ -170,9 +179,11 @@ export function sendTrips(split = false, hours?: number[], withBoard = true) {
   if (!tripsPrelude()) return;
   if (!hours) sentHours.clear();
   if (split && !hours) nextHourLater();
-  const rawAt = rawTrips(), times = bayTimes();
-  for (const e of hours ?? (split ? [epoch] : [epoch, epoch + 3600])) sendSlice(sliceTrips(e, rawAt, times), withBoard);
+  const rawAt = rawTrips(), times = lazyTimes(), versions = api!.trip_versions();
+  for (const e of hours ?? (split ? [epoch] : [epoch, epoch + 3600])) sendSlice(sliceTrips(e, rawAt, times, versions), withBoard);
 }
+/** when the trips being sent began (DEV timing: `timing.sent` is the ms from then to each slice's post) */
+let sendStart = 0;
 /** what comes before any hour's slice; false if there is none to send */
 function tripsPrelude(): boolean {
   // (T-2404: a held follow-up's blueprint changes no line's run, so its trips are the same; any other waits, `sendTrips`)
@@ -184,6 +195,7 @@ function tripsPrelude(): boolean {
   timing.trips = 0;
   timing.board = 0;
   timing.bays = 0;
+  sendStart = performance.now();
   return true;
 }
 /** `TrackApi.trips` by hour, each asked once (T-2980: the hour before each one's too, for where trains stand at the
@@ -195,6 +207,11 @@ function rawTrips(): (e: number) => Float32Array {
     if (!r) raws.set(e, (r = api!.trips(e)));
     return r;
   };
+}
+/** `bayTimes`, worked out when the first hour's places ask (none redone: never) */
+function lazyTimes(): () => ReturnType<typeof bayTimes> {
+  let t: ReturnType<typeof bayTimes> | undefined;
+  return () => (t === undefined ? (t = bayTimes()) : t);
 }
 function bayTimes() {
   if (!termEnds.size) return null;
@@ -213,10 +230,18 @@ function bayTimes() {
 /** an hour's drawn trips: per trip, profile, departure, end and the departure its train takes next, relative to the
  * epoch (the end, T-206, and the next, T-245, go apart), and their places at the ends (T-2980) */
 interface TripSlice { e: number; trips: Float32Array; ends: Float32Array; nexts: Float32Array; bays: Float32Array }
-function sliceTrips(e: number, rawAt: (e: number) => Float32Array, times: ReturnType<typeof bayTimes>): TripSlice {
+function sliceTrips(e: number, rawAt: (e: number) => Float32Array, times: () => ReturnType<typeof bayTimes>, versions: Uint32Array): TripSlice {
   const tT = performance.now();
   const raw = rawAt(e), n = raw.length / 4;
-  const bays = assignBays(raw, e, times ? rawAt(e - BAY_LOOKBACK_S) : null, termEnds, (p) => times?.get(p));
+  // (T-4456: the places by line, redone for the lines an edit moved and the lines they share a platform group with)
+  const timesOf = (): ((p: number) => ProfileTimes | undefined) => { const t = times(); return (p) => t?.get(p); };
+  const bays = termEnds.size ? baysKept(api!, e, raw, rawAt(e - BAY_LOOKBACK_S), termEnds, versions, timesOf) : assignBays(raw, e, null, termEnds, timesOf());
+  if (patchMode === "check" && termEnds.size) {
+    const whole = assignBays(raw, e, rawAt(e - BAY_LOOKBACK_S), termEnds, timesOf());
+    // (thrown, so a check run's page errors show it)
+    if (!sameFloats(whole, bays)) throw new Error(`T-4456 check: the places kept by line differ from the whole pick (hour ${e})`);
+    if (!sameFloats(api!.trips_whole(e), raw)) throw new Error(`T-4456 check: the trips kept by line differ from the whole walk (hour ${e})`);
+  }
   timing.trips += performance.now() - tT;
   const trips = new Float32Array(n * 2), ends = new Float32Array(n), nexts = new Float32Array(n);
   for (let i = 0; i < n; i++) {
@@ -227,6 +252,12 @@ function sliceTrips(e: number, rawAt: (e: number) => Float32Array, times: Return
   }
   return { e, trips, ends, nexts, bays };
 }
+/** DEV: the parts of the last board hour (`Boarding::lap`: the trip memo's sync, the account's step, the shares' keys, the shares
+ * worked out again, the array put together, then how many shares and accounts were made again) and the fares' read */
+function boardLap(v: ArrayLike<number>, shape: number): Record<string, number> {
+  const names = ["sync", "ensure", "keys", "shares", "assemble", "sharesN", "accountsN"];
+  return { ...Object.fromEntries(names.map((n, i) => [n, v[i]])), shape };
+}
 /** An hour's slice to the page, with the boarding account's hour (T-164) once demand's riders are here: each trip's
  * loads and the platforms' crowds. The account is worked out again only for lines whose service or riders changed. */
 function sendSlice(s: TripSlice, withBoard = true) {
@@ -236,11 +267,16 @@ function sendSlice(s: TripSlice, withBoard = true) {
     // (T-4240: a line out of date for new riders alone with its last loads, so an edit's trips never wait for every
     // line's account; the last of `stepBoarding`'s steps sends the hours again with theirs)
     const board = a.boarding_hour_kept(e);
+    // (T-4456: the hour kept by line is the whole walk's, thrown so a check run's page errors show it)
+    if (patchMode === "check" && !sameFloats(board, a.boarding_hour_whole(e))) throw new Error(`T-4456 check: the boarding hour kept by line differs from the whole walk (hour ${e})`);
+    const t1 = performance.now();
     shapeHour(e, board); // T-284: when this hour's fares land, read before the slice is sent
-    timing.board += performance.now() - t0;
-    send({ kind: "trips", version, epoch: e, trips, ends, nexts, bays, board, boardMs: performance.now() - t0, redone: a.boarding_redone(), prepMs: prep.ms, prepMax: prep.max, ...(import.meta.env.DEV ? { timing: { trips: timing.trips, bays: timing.bays, board: timing.board } } : {}) }, [trips.buffer, ends.buffer, nexts.buffer, bays.buffer, board.buffer]);
+    const t2 = performance.now();
+    timing.board += t2 - t0;
+    const lap = import.meta.env.DEV ? boardLap(a.boarding_lap(), t2 - t1) : {};
+    send({ kind: "trips", version, epoch: e, trips, ends, nexts, bays, board, boardMs: performance.now() - t0, redone: a.boarding_redone(), prepMs: prep.ms, prepMax: prep.max, ...(import.meta.env.DEV ? { timing: { trips: timing.trips, bays: timing.bays, board: timing.board, sent: performance.now() - sendStart, ...lap } } : {}) }, [trips.buffer, ends.buffer, nexts.buffer, bays.buffer, board.buffer]);
     prep = { ms: 0, max: 0 };
-  } else send({ kind: "trips", version, epoch: e, trips, ends, nexts, bays }, [trips.buffer, ends.buffer, nexts.buffer, bays.buffer]);
+  } else send({ kind: "trips", version, epoch: e, trips, ends, nexts, bays, ...(import.meta.env.DEV ? { timing: { trips: timing.trips, bays: timing.bays, board: timing.board, sent: performance.now() - sendStart } } : {}) }, [trips.buffer, ends.buffer, nexts.buffer, bays.buffer]);
   if (withBoard || !riders) sentHours.add(e);
 }
 
@@ -848,7 +884,7 @@ export function scheduleSnapshot(why = "edit") {
   clearTimeout(snapTimer);
   if (midLoad) return;
   snapWhy.add(why);
-  snapTimer = setTimeout(() => { if (!midLoad) lapped("demand's snapshot", () => send({ kind: "snapshot", snapshot: buildSnapshot(), why: takeSnapWhy() })); }, SNAPSHOT_DEBOUNCE_MS) as unknown as number;
+  snapTimer = setTimeout(() => { if (!midLoad) lapped("demand's snapshot", () => send({ kind: "snapshot", snapshot: buildSnapshot(), why: takeSnapWhy() })); }, SNAPSHOT_DEBOUNCE_MS) as unknown as number; // i18n-ignore: diagnostics, not shown to players
 }
 /** what asked for the snapshot since the last one went, and none from then on */
 export function takeSnapWhy(): string {

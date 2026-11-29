@@ -30,7 +30,7 @@ import { buildingMembersById } from "../game/buildingView";
 import { buildingFrame } from "../game/buildingLayout";
 import { insideOutline } from "../game/buildings";
 import { groundScale, packToLngLat } from "../game/coords";
-import { busStopsById, listedLines, namedBusStops, stationsById, world } from "../game/world";
+import { listedLines, namedKeeps, stationsById, world } from "../game/world";
 import { FLOOR_ZOOM } from "./buildingFloors";
 import { hidden, MODE_BIT, stationOff } from "./visibility";
 import { complexTitle } from "../game/complexLead";
@@ -186,35 +186,40 @@ export class StationLabels {
   private busLabels: Label[] = [];
   private busKey = "";
 
-  private setBusNames(w: WorldView) {
+  /** T-4378: one label for each named kept stop a bus stop takes its name from, at the spot the player named: a line laid
+   * out again moves its stops, and a label for each of those drew one name several times, the one shown changing as the
+   * map moved */
+  private setBusNames(w: WorldView): boolean {
     // no kept stop, no name: the common game never works out its bus stops' names here
-    const named = w.save.keeps?.length ? namedBusStops(w) : null;
-    if (!named?.size && !this.busLabels.length) return;
-    const stops = busStopsById(w);
-    const key = named?.size ? [...named].map(([id, name]) => { const s = stops.get(id); return `${id}:${name}:${s?.lng}:${s?.lat}`; }).join("|") + `@${anchor().version}` : "";
-    if (key === this.busKey) return;
+    const named = w.save.keeps?.length ? namedKeeps(w) : [];
+    if (!named.length && !this.busLabels.length) return false;
+    const key = named.map((k) => `${k.id}:${k.name}:${k.x}:${k.y}`).join("|") + (named.length ? `@${anchor().version}` : "");
+    if (key === this.busKey) return false;
     this.busKey = key;
     const spare = new Spares<Label>();
     for (const l of this.busLabels) spare.put(l.name + "~" + l.x + "," + l.y, l);
     this.busLabels = [];
-    for (const [id, name] of named ?? []) {
-      const s = stops.get(id);
-      if (!s) continue;
-      const [x, y] = toLocal(s.lng, s.lat), k = name + "~" + x + "," + y;
-      const old = spare.take(k);
+    for (const k of named) {
+      const [x, y] = toLocal(...packToLngLat(k.x, k.y)), at = k.name + "~" + x + "," + y;
+      const old = spare.take(at);
       if (old) { this.busLabels.push(old); continue; }
       const el = document.createElement("div");
       el.className = "stn-label bus";
-      el.textContent = name;
+      el.textContent = k.name;
+      // hidden until placed: a label made between two placements would show at the corner
+      el.style.visibility = "hidden";
       this.plane.appendChild(el);
-      this.busLabels.push({ el, name, x, y, below: false, w: 0, h: 0 });
+      this.busLabels.push({ el, name: k.name, x, y, below: false, w: 0, h: 0, hidden: true });
     }
     spare.drop();
     this.needsPlacement = true;
+    return true;
   }
 
   set(w: WorldView, painted = false) {
-    this.setBusNames(w);
+    // a name added or moved is placed now, not when the map next draws
+    const busChanged = this.setBusNames(w);
+    if (busChanged) this.place();
     // the build waiting for the paint takes the latest world
     if (this.deferred) { this.deferred = w; return; }
     const stations = w.save.stations;

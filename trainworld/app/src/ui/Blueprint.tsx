@@ -46,7 +46,7 @@ const TRAM_CARS = 15;
 /** T-3907: and of bus routes' BRT, road metres; T-3378: and of BRT stations, a count */
 const BRT = 16, BRT_STATIONS = 17;
 
-const NOUN = ["track", "station", "junction", "flyover", "flatCrossing", "car", "ground", "roadCrossing", "stationUpgrade", "passage", "route", "bus", "port", "boat", "ferryRoute", "tram car"];
+const NOUN = ["track", "station", "junction", "flyover", "flatCrossing", "car", "ground", "roadCrossing", "stationUpgrade", "passage", "route", "bus", "port", "boat", "ferryRoute", "tram car"]; // i18n-ignore: noun id
 /** "3 stations", "2 new cars": a counted noun by its id, the plural chosen in the message */
 const counted = (noun: string, count: number) => t("blueprint.count", { noun, count });
 const levelWords = (r: BlueprintItem) => `${lowerWord(levelName(r.level))} (${levelLabel(r.level)})`;

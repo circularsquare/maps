@@ -1221,7 +1221,7 @@ export class ClockClient {
     if (this.worker) return;
     this.spawnWorker();
     this.watchStart();
-    noteLoad("clock worker started");
+    noteLoad("clock worker started"); // i18n-ignore: diagnostics, not shown to players
     const q = new URLSearchParams(location.search);
     const fresh = !!choice.fresh;
     // T-320: a check or stress page never writes over a saved game
@@ -1747,7 +1747,7 @@ export class ClockClient {
         const now = new Map<number, object>((st[k] as { id: number }[]).map((r) => [r.id, r]));
         for (const [id, r] of pr[k]) {
           const s = now.get(id);
-          if (!r || !s) { if (!r !== !s) bad.push(`${k} ${id} ${r ? "patched in, not in the state" : "patched out, in the state"}`); continue; }
+          if (!r || !s) { if (!r !== !s) bad.push(`${k} ${id} ${r ? "patched in, not in the state" : "patched out, in the state"}`); continue; } // i18n-ignore: diagnostics, not shown to players
           const x = r as unknown as Record<string, unknown>, y = s as Record<string, unknown>;
           const fields = Object.keys({ ...x, ...y }).filter((f) => JSON.stringify(x[f]) !== JSON.stringify(y[f]));
           if (fields.length) bad.push(`${k} ${id}: ${fields.join(", ")}`);
@@ -1755,7 +1755,7 @@ export class ClockClient {
       }
       for (const [id, l] of pr.lines) {
         const s = st.lines.find((x) => x.id === id);
-        if (s && JSON.stringify(l) !== JSON.stringify({ path: s.path, planPath: s.planPath, back: s.back ?? [] })) bad.push(`line ${id}'s paths`);
+        if (s && JSON.stringify(l) !== JSON.stringify({ path: s.path, planPath: s.planPath, back: s.back ?? [] })) bad.push(`line ${id}'s paths`); // i18n-ignore: diagnostics, not shown to players
       }
       if (bad.length) console.error(`T-4214 check: the patched rows differ from the state's: ${bad.slice(0, 8).join("; ")}`);
     }
@@ -1890,7 +1890,7 @@ export class ClockClient {
       // T-4145: the panels and money of every edit whose word came before this state are in it
       pendingTaken(order, { rows: true, money: true });
     });
-    if (world.value && !msg.state.rows) noteLoad("network in the page", { stations: world.value.save.stations.length, lines: world.value.save.lines.length });
+    if (world.value && !msg.state.rows) noteLoad("network in the page", { stations: world.value.save.stations.length, lines: world.value.save.lines.length }); // i18n-ignore: diagnostics, not shown to players
     const es = this.earlyShares;
     this.earlyShares = null;
     if (es && world.value) this.post({ kind: "chargeShares", seq: es.seq, ...chargeShares(this.worldBefore, world.value, es.line, es.paid) });
@@ -2056,7 +2056,7 @@ export class ClockClient {
         this.post({ kind: "bindNew", on: bindNewStations.peek() });
         this.post({ kind: "levelReach", all: display.peek().allLevels });
         this.lastLoad = { from: msg.from, converted: !!msg.converted };
-        noteLoad(msg.error ? "clock worker: game did not open" : `game open in clock worker (${msg.from})`);
+        noteLoad(msg.error ? "clock worker: game did not open" : `game open in clock worker (${msg.from})`); // i18n-ignore: diagnostics, not shown to players
         this.loadedInto = msg.error ? "" : msg.slot ?? "";
         this.fitState = this.fitNext && msg.from !== "new" && !msg.error;
         this.fitNext = false;

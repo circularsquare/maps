@@ -18,6 +18,7 @@
 //   node trainworld/tools/perf_bench.mjs compare <base dist> <head dist> [--saves ...] [--runs 2]
 //                                                     base and head interleaved on the same cores: the only fair wall-clock
 //        (--saves also takes any <name> of artifacts/trainworld/perfbench/saves/<name>.save)
+//   node trainworld/tools/perf_bench.mjs prune [--days 3]                           remove dists not used for that long (a build does it too; a new dist shares its unchanged files with the others by hard link)
 //   node trainworld/tools/perf_bench.mjs check [--label L]                          flags of the ledger's lines for L (default the last)
 //   node trainworld/tools/perf_bench.mjs published <label> <vX.Y.Z>                 after a publish: its lines become the reference
 //
@@ -27,7 +28,7 @@
 // however busy the machine is; the cores claimed in cores.py only decide how fast it goes.
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { createReadStream, existsSync, statSync, readFileSync, readdirSync, writeFileSync, appendFileSync, mkdirSync, rmSync, cpSync, utimesSync, mkdirSync as mkdirLock, rmdirSync, readdirSync as ls } from 'node:fs';
+import { createReadStream, existsSync, statSync, readFileSync, readdirSync, writeFileSync, appendFileSync, mkdirSync, rmSync, cpSync, utimesSync, linkSync, copyFileSync, mkdirSync as mkdirLock, rmdirSync, readdirSync as ls } from 'node:fs';
 import { cpus } from 'node:os';
 import { createHash } from 'node:crypto';
 import { join, resolve, extname, basename, delimiter } from 'node:path';
@@ -133,9 +134,58 @@ function withWasmLock(label, fn) {
   try { return fn(); } finally { rmSync(lock, { recursive: true, force: true }); }
 }
 
+/** T-4425: a dist is its packs (hard links to data/, free) plus about 60 MB of built files. A new dist shares each file
+ * it has in common with another dist (same path, same bytes: hashed asset names, fonts, flags, the sim WASM when the sim
+ * did not change) as one hard link, and a dist not used for DIST_KEEP_DAYS is removed, which also releases the old pack
+ * versions it held after a data rebuild replaced them. A run or compare touches its dist, so one in use is never old. */
+const DIST_KEEP_DAYS = 3;
+const DISTS = join(HOME, 'dist');
+const sameFile = (a, b) => { const x = statSync(a), y = statSync(b); return x.ino === y.ino && x.dev === y.dev; };
+function distFiles(root, rel = '') {
+  const out = [];
+  for (const e of ls(join(root, rel), { withFileTypes: true })) {
+    const r = rel ? rel + '/' + e.name : e.name;
+    if (e.isDirectory()) { if (r !== 'packs') out.push(...distFiles(root, r)); } else out.push(r);
+  }
+  return out;
+}
+function shareFiles(out) {
+  const others = existsSync(DISTS) ? ls(DISTS).filter((d) => join(DISTS, d) !== out && existsSync(join(DISTS, d, 'index.html'))).map((d) => join(DISTS, d)) : [];
+  let n = 0, bytes = 0;
+  for (const rel of distFiles(out)) {
+    const mine = join(out, rel), size = statSync(mine).size;
+    if (rel === 'perf-build.json' || size < 4096) continue;
+    for (const o of others) {
+      const theirs = join(o, rel);
+      if (!existsSync(theirs) || statSync(theirs).size !== size || sameFile(mine, theirs)) continue;
+      if (!readFileSync(mine).equals(readFileSync(theirs))) continue;
+      rmSync(mine);
+      try { linkSync(theirs, mine); n++; bytes += size; } catch { copyFileSync(theirs, mine); }
+      break;
+    }
+  }
+  console.log('shared ' + n + ' files (' + Math.round(bytes / MB) + ' MB) with the other dists');
+}
+function touchDist(dist) {
+  const d = resolve(dist);
+  if (resolve(d, '..') !== resolve(DISTS)) return;
+  const now = new Date();
+  try { utimesSync(d, now, now); } catch { /* best effort */ }
+}
+function pruneDists(days = DIST_KEEP_DAYS) {
+  if (!existsSync(DISTS)) return;
+  for (const d of ls(DISTS)) {
+    const p = join(DISTS, d);
+    if (Date.now() - statSync(p).mtimeMs < days * 86400000) continue;
+    rmSync(p, { recursive: true, force: true });
+    console.log('removed ' + d + ', not used for ' + days + ' days');
+  }
+}
+
 /** A production build (shipped WASM profile, Vite) of a commit or of a tree's working copy, into HOME/dist/<label>. */
 function build(src, label) {
   const out = join(HOME, 'dist', label);
+  pruneDists();
   const sh = (c, a, o = {}) => { const r = spawnSync(c, a, { stdio: 'inherit', windowsHide: true, shell: process.platform === 'win32', ...o }); if (r.status !== 0) throw new Error(c + ' ' + a.join(' ') + ' failed (' + r.status + ')'); };
   let tree, temp = null, commit, wasm;
   if (existsSync(src) && statSync(src).isDirectory()) {
@@ -175,6 +225,7 @@ function build(src, label) {
     if (temp) agentTree('remove', temp, '--force');
   }
   writeFileSync(join(out, 'perf-build.json'), JSON.stringify({ label, commit, src, wasm, builtAt: new Date().toISOString(), buildS: Math.round((Date.now() - t) / 1000) }) + '\n');
+  shareFiles(out);
   console.log('built ' + commit.slice(0, 8) + ' into ' + out + ' in ' + Math.round((Date.now() - t) / 1000) + ' s');
   return out;
 }
@@ -594,6 +645,7 @@ async function main() {
   if (TREE_NAME && cmd === 'build' && resolve(pos[0] ?? '.') !== TREE) refuse('building ' + pos[0] + ' is a base build: only this tree may be built; compare against master\'s stored numbers');
   if (TREE_NAME && cmd === 'compare') refuse('compare needs a base build: compare against master\'s stored numbers (run diffs against them by itself)');
   if (TREE_NAME && opt('baseline', false)) refuse('--baseline is the orchestrator\'s, on master');
+  if (cmd === 'prune') { pruneDists(Number(opt('days', DIST_KEEP_DAYS))); return; }
   if (cmd === 'build') {
     if (!pos[0]) throw new Error('build <commit | tree folder> [--label L]');
     build(pos[0], opt('label', basename(pos[0]).replace(/[^\w.-]/g, '').slice(0, 20) || 'build'));
@@ -610,6 +662,7 @@ async function main() {
     const published = opt('published', null);
     const runs = Number(opt('runs', 1));
     const info = buildInfo(dist);
+    touchDist(dist);
     const t = Date.now();
     const since = Math.floor(Date.now() / 1000);
     if (!withinCap()) throw new Error('the cores ledger is over its cap: not measured (Anita: no measuring on an overbooked machine)');
@@ -653,6 +706,7 @@ async function main() {
     const wa = buildInfo(a).wasm, wb = buildInfo(b).wasm;
     if (wa && wb && wa.simSrc !== wb.simSrc && wa.track === wb.track) console.log('WARNING: the sim source differs but the track WASM is the same: the compare may measure one build twice');
     if (wa && wb && wa.demand === wb.demand && wa.simSrc !== wb.simSrc) console.log('note: the demand WASM is the same in both builds (the sim change did not reach the demand build, or it was reused)');
+    touchDist(a); touchDist(b);
     const sa = await serve(resolve(a)), sb = await serve(resolve(b));
     const res = { base: {}, head: {} };
     try {

@@ -295,33 +295,43 @@ export function terminalEnds(edges: readonly ClockEdge[], nodes: readonly ClockN
  * `m` metres along its run (holds on the way included). `meta` is `TrackApi.profile_meta`,
  * `phases(line)` `TrackApi.line_phases`.
  */
-export function profileTimes(meta: Float32Array, lines: Iterable<number>, phases: (line: number) => Float32Array): Map<number, ProfileTimes> {
-  const out = new Map<number, ProfileTimes>();
-  for (const l of lines) {
-    const ph = phases(l), base = meta[l * META_PER_LINE];
-    for (let p = l * PROFILES_PER_LINE; p < (l + 1) * PROFILES_PER_LINE; p++) {
-      const first = meta[p * 4] - base, count = meta[p * 4 + 1];
-      if (!count || (first + count) * 4 > ph.length) continue;
-      const k = (first + count - 1) * 4, a = ph[k + 3];
-      const arrive = a < 0 ? ph[k] + ph[k + 2] / -a : ph[k];
-      const at = (m: number) => {
-        // the phase (t, s, v, a) in which it passes m
-        for (let j = first; j < first + count; j++) {
-          const t = ph[j * 4], s = ph[j * 4 + 1], v = ph[j * 4 + 2], acc = ph[j * 4 + 3];
-          const end = j + 1 < first + count ? ph[(j + 1) * 4 + 1] : Infinity;
-          if (end < m || (v === 0 && acc === 0)) continue;
-          const d = m - s;
-          if (d <= 0) return t;
-          if (Math.abs(acc) < 1e-9) return t + d / v;
-          const disc = v * v + 2 * acc * d;
-          return disc < 0 ? t : t + (-v + Math.sqrt(disc)) / acc;
-        }
-        return arrive;
-      };
-      out.set(p, { arrive, at });
-    }
-  }
-  return out;
+export function profileTimes(meta: Float32Array, lines: Iterable<number>, phases: (line: number) => Float32Array): { get(profile: number): ProfileTimes | undefined } {
+  // (T-4456: worked out for a profile when asked for: a send's places read the profiles of the lines whose trips it
+  // redoes, a handful, not the 242 lines' with their closures)
+  const wanted = new Set(lines), made = new Map<number, ProfileTimes | null>(), tables = new Map<number, Float32Array>();
+  const make = (p: number): ProfileTimes | null => {
+    const l = Math.floor(p / PROFILES_PER_LINE);
+    if (!wanted.has(l)) return null;
+    let ph = tables.get(l);
+    if (!ph) tables.set(l, (ph = phases(l)));
+    const base = meta[l * META_PER_LINE];
+    const first = meta[p * 4] - base, count = meta[p * 4 + 1];
+    if (!count || (first + count) * 4 > ph.length) return null;
+    const k = (first + count - 1) * 4, a = ph[k + 3];
+    const arrive = a < 0 ? ph[k] + ph[k + 2] / -a : ph[k];
+    const at = (m: number) => {
+      // the phase (t, s, v, a) in which it passes m
+      for (let j = first; j < first + count; j++) {
+        const t = ph[j * 4], s = ph[j * 4 + 1], v = ph[j * 4 + 2], acc = ph[j * 4 + 3];
+        const end = j + 1 < first + count ? ph[(j + 1) * 4 + 1] : Infinity;
+        if (end < m || (v === 0 && acc === 0)) continue;
+        const d = m - s;
+        if (d <= 0) return t;
+        if (Math.abs(acc) < 1e-9) return t + d / v;
+        const disc = v * v + 2 * acc * d;
+        return disc < 0 ? t : t + (-v + Math.sqrt(disc)) / acc;
+      }
+      return arrive;
+    };
+    return { arrive, at };
+  };
+  return {
+    get(p) {
+      let x = made.get(p);
+      if (x === undefined) made.set(p, (x = make(p)));
+      return x ?? undefined;
+    },
+  };
 }
 
 /** `profileTimes` of one profile. */

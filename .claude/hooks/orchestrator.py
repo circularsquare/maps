@@ -164,6 +164,7 @@ def early(data, tokens):
 FLOOR_PROJECT = "trainworld"   # the project whose board and Up next the floor reads
 FLOOR_BLOCKS = 3              # consecutive blocks with nothing changing before the turn is let through
 FLOOR_WINDOW = 1800           # seconds; blocks further apart than this are not consecutive
+QUIET_BUDGET = 6              # seconds the quiet check may take (a quiet agent costs a git call); the Stop hook times out at 10
 
 
 def _floor_tasks():
@@ -172,9 +173,46 @@ def _floor_tasks():
     return tasks, tasks.Root(str(MAPS / FLOOR_PROJECT))
 
 
+def _quiet_block(tasks, r, sid, agents):
+    """The block JSON naming board agents that went quiet (tasks.quiet_minutes over tasks.STALE_MIN) since the last
+    block, else None. Each agent is named once per quiet spell (T-4670): the names told are kept in <sid>.quiet.json and
+    drop out when the agent is active again or off the board. That bounds it, so it needs no 3-block guard: an agent
+    that is alive but slow (a long run touches no file) is not nagged about."""
+    path = STATE_DIR / f"{sid}.quiet.json"
+    try:
+        told = set(json.loads(path.read_text()))
+    except (OSError, ValueError):
+        told = set()
+    board = r.board()
+    start = time.time()
+    quiet, unchecked = {}, set()
+    for ag in agents:
+        if time.time() - start > QUIET_BUDGET:
+            unchecked.add(ag["name"])
+            continue
+        m = tasks.quiet_minutes(r, ag, board)
+        if m is not None and m > tasks.STALE_MIN:
+            quiet[ag["name"]] = (ag, int(m))
+    new = [n for n in quiet if n not in told]
+    keep = set(quiet) | (told & unchecked)
+    if keep != told:
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(sorted(keep)))
+    if not new:
+        return None
+    which = "; ".join(f"{n} ({quiet[n][0].get('task') or 'no task'}, tree {quiet[n][0].get('tree') or n}) {quiet[n][1]} min" for n in new)
+    return {"decision": "block", "reason": (
+        f"Board agents gone quiet (no file changed in the tree and no transcript written for over {tasks.STALE_MIN} min): {which}. "
+        "Check each one now: read the tail of its output file. If it is alive and working, carry on. If it has finished, "
+        "tasks.py release <name>. If it died, tasks.py release <name>, then start a fresh agent on its tree "
+        "(tasks.py launch <new name> --task <id> --tree <tree>, brief it to carry on from notes/<id>.md and the tree's "
+        "changes).")}
+
+
 def floor_block(data):
     """Stop: the JSON that refuses to end the turn, else None. Applies to the session on the Orchestrator line of
     FLOOR_PROJECT's handoff.md only (T-4667, her 11-28). Blocks when
+      - a board agent has gone quiet (_quiet_block, T-4670): check its output file, start a fresh agent on its tree if dead;
       - tasks.wants_start (fewer than MIN_AGENTS board agents, or fewer than MAX_AGENTS with more than SPARE_CORES
         cores free) and Up next has a startable task: start the top one;
       - else when Up next holds fewer than UPNEXT_MIN startable tasks: unblock or refill it.
@@ -189,6 +227,9 @@ def floor_block(data):
     tasks, r = _floor_tasks()
     agents, upnext, others, titles = tasks.start_candidates(r)
     n = len(agents)
+    quiet = _quiet_block(tasks, r, sid, agents)
+    if quiet:
+        return quiet
     free = None if n < tasks.MIN_AGENTS else tasks.free_cores(str(MAPS))[1]
     state = STATE_DIR / f"{sid}.floor.json"
     if tasks.wants_start(n, free) and upnext:
@@ -197,13 +238,13 @@ def floor_block(data):
         why = (f"Only {n} agents run on the board (minimum {tasks.MIN_AGENTS}, aim 6-8)" if n < tasks.MIN_AGENTS
                else f"{free} cores are free and only {n} agents run")
         reason = (f"{why}. Start {top} ({titles.get(top, '')}) from Up next now: tasks.py launch, then Agent "
-                  "(docs/orchestrator.md). Then end your turn with the full account for Anita, not only what is new.")
+                  "(docs/orchestrator.md).")
     elif len(upnext) < tasks.UPNEXT_MIN:
         sig = f"refill:{len(upnext)}:{n}"
         pick = ", ".join(others[:4])
         reason = (f"Up next has {len(upnext)} startable tasks (keep {tasks.UPNEXT_MIN}). Unblock the ones waiting on a task, "
                   f"or add ready ones now: tasks.py upnext add <ids>" + (f" (ready: {pick})" if pick else "")
-                  + ". Then end your turn with the full account for Anita, not only what is new.")
+                  + ".")
     else:
         state.unlink(missing_ok=True)
         return None

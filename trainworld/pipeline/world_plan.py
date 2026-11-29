@@ -9,17 +9,20 @@ and which whole admin units each one holds.
     python pipeline/world_plan.py metros --countries US
                                             a FUA country's metro rows planned alone (T-1015), no
                                             other row touched
-    python pipeline/world_plan.py zones --countries ES[,PT] [--out <plan.json>] [--replan]
+    python pipeline/world_plan.py zones --countries ES[,PT] [--out <plan.json>] [--replan] [--redo-hand]
                                             whole-country cover (T-723): the country's zone rows,
                                             every unit no row or pack holds (docs/zones.md 2);
                                             with --out, a dry run written there; with --replan,
-                                            its built zone rows regrouped too (T-1189)
+                                            its built zone rows regrouped too (T-1189); with
+                                            --redo-hand, rows drawn by hand too (T-2300)
 
 The rules are docs/world-run.md "The world plan". Downloads land in
 data/raw/worldplan/ when missing; extents as GeoJSON in data/work/worldplan/. Everything is computed
-in Mollweide metres on GHS-POP's 1 km grid (2025 epoch), a pixel counted where its centre falls.
+in Mollweide metres on GHS-POP's 1 km grid (2025 epoch), a pixel counted where its centre falls; distances that rules
+name (gaps across water, reach, borders in the log) on the ground (T-2094).
 """
 import collections
+import difflib
 import json
 import math
 import os
@@ -40,13 +43,16 @@ from pyproj import Transformer  # noqa: E402
 from shapely import STRtree, contains_xy, make_valid, union_all  # noqa: E402
 from shapely.geometry import mapping, shape  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # its siblings under -I too, as the rebuild queue runs it
+from maps_root import MAPS  # noqa: E402  (the main checkout: an agent tree lacks citybrowser/)
+
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data/raw/worldplan"
 WORK = ROOT / "data/work/worldplan"
 PACKS = ROOT / "data/packs"
 OUT = ROOT / "pipeline/world_plan.json"
-ARTIFACTS = ROOT.parent / "artifacts/trainworld"
-UCDB = ROOT.parent / "citybrowser/data/GHS_UCDB_THEME_GENERAL_CHARACTERISTICS_GLOBE_R2024A.gpkg"
+ARTIFACTS = MAPS / "artifacts/trainworld"
+UCDB = MAPS / "citybrowser/data/GHS_UCDB_THEME_GENERAL_CHARACTERISTICS_GLOBE_R2024A.gpkg"
 ITL3 = ROOT / "data/raw/tier0/itl3_jan2025_uk_bgc.geojson"
 NE = ROOT / "data/raw/world_field/ne_10m_admin_0_countries.zip"
 REGISTRY = ROOT / "app/src/game/registry.json"
@@ -80,6 +86,7 @@ DEAD_KEEP = 0.8          # a unit under the density floor holding this share of 
 WRAP_HULL = 0.5          # zone A wraps B when this share of B's area lies in A's convex hull (T-1005)
 WRAP_BORDER = 0.5        # and A holds this share of B's border with zones, metros and packs
 RING_ROUNDS = 3          # ring cuts, each followed by a regroup of the halves (T-1087)
+SHED_SHARE = 0.1         # an arm a wrapping zone sheds before halving holds at most this share of its people (T-1375)
 # the merge rule (Anita, 2026-10-24, T-1140): a join passes when the neighbour gets this share of the
 # zone's travel with its biggest partner, or else when the joined shape fills COMPACT_HULL of its
 # convex hull (or no less than the bigger part's own share less COMPACT_SLACK)
@@ -178,13 +185,12 @@ ZONE_RULES = {"CHN": {"floor": 1_000_000, "cap": 2_500_000, "min_density": 0.0, 
               # the default rule; people scaled to the LSB's 2024 projections by district (GHS-POP about half of
               # Vientiane's; T-1738)
               "LAO": {"module": "admin_totals", "task": "T-1738"},
-              # Iran's people spread by the 2016 census by county, in the plan (`plan_people`, Pop.plan_people) and the
-              # builds: GHS-POP gave counties split off a city the city's whole count (Sarvestan 1.74M against 38,114;
-              # T-3763); bakhsh by county (`group_level`); no `plan_units`: the plan state lost 199 of geoBoundaries'
+              # Iran's people spread by the 2016 census by county, in the plan (Pop.plan_people) and the builds: GHS-POP
+              # gave counties split off a city the city's whole count (Sarvestan 1.74M against 38,114; T-3763); bakhsh by county (`group_level`); no `plan_units`: the plan state lost 199 of geoBoundaries'
               # 2,772 units (Bandar Abbas, 0.66M), and its metro rows' ids are the same file's shapeIDs
               "IRN": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True, "reach": (150.0, 100_000),
                       "reach_from_people": True, "join_km": 150.0, "fua_whole": 500_000, "group_level": 1,
-                      "module": "admin_totals", "plan_people": "IR", "task": "T-3763"},
+                      "module": "admin_totals", "task": "T-3763"},
               "IRQ": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True, "reach": (150.0, 100_000),
                       "reach_from_people": True, "join_km": 150.0, "fua_whole": 500_000, "plan_units": True,
                       "module": "admin_totals", "task": "T-3763"},  # people by the 2024 census's qadhas (T-4656)
@@ -212,21 +218,22 @@ ZONE_RULES = {"CHN": {"floor": 1_000_000, "cap": 2_500_000, "min_density": 0.0, 
               "GEO": {"min_density": 0.0, "contiguous": True, "task": "T-3764"},
               "ARM": {"min_density": 0.0, "contiguous": True, "plan_units": True, "task": "T-3764"},
               "AZE": {"min_density": 0.0, "contiguous": True, "plan_units": True, "module": "admin_totals",
-                      "plan_people": "AZ", "task": "T-3764"},
+                      "task": "T-3764"},
               # Turkey's ilce with a density floor of 10 a km2: at the default 20, 232 of 973 were dead space and the
               # interior's provincial towns (Erzincan, Cankiri, Kirsehir, Sivas) were zones of 0.1-0.5M in a hole (T-2294);
               # people scaled to the 2022 register by ilce with the Syrians under temporary protection (T-2079);
+              # `turkey` keeps that hook and adds the Eurostat work-from-home share;
               # `plan_units` keeps the state's geoBoundaries ilce, which the metro rows were planned on (read afresh, the
               # units are NUTS-3 provinces: Turkey is in NUTS 2024); `fua_whole` 0.5M keeps the cities of 0.5-1M whole
               # (at FUA_WHOLE's 1M the zones cut Diyarbakir in two, Kayseri in two and Sanliurfa in three)
-              "TUR": {"min_density": 10.0, "plan_units": True, "fua_whole": 500_000, "module": "admin_totals",
+              "TUR": {"min_density": 10.0, "plan_units": True, "fua_whole": 500_000, "module": "turkey",
                       "task": "T-2294"},
               # Russia's cities and the corridors between on Canada's rule (Anita 2026-11-04); the state's
               # geoBoundaries ADM2 units, which its metro rows were planned on; `beyond_europe` zones the units east of
               # EUROPE_BOX too (the Urals, Siberia, the Far East), which the box leaves out of a European country
               "RUS": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True,
                       "reach": (150.0, 100_000), "join_km": 150.0, "plan_units": True, "beyond_europe": True,
-                      "task": "T-2295"},
+                      "module": "admin_totals", "task": "T-2295, T-2297"},
               # Belarus's raions are settled countryside at 10-20 a km2: at the default 20, 76 of 118 were dead space
               "BLR": {"min_density": 0.0, "contiguous": True, "plan_units": True, "task": "T-2295"},
               # Ukraine's village and town councils (geoBoundaries ADM3, 10,375) by their old raion, as Korea's; the
@@ -412,8 +419,6 @@ ZONE_ALONE_MIN = 50_000
 # a country's own figure, where it needs one: Montserrat (about 4,000 people) and Saba with Sint Eustatius (about 5,000),
 # so a player can go island to island down the Lesser Antilles (T-3762)
 ALONE_MIN = {"MSR": 1_000, "BES": 1_000}
-# the lon/lat box of each `plan_people` config's units: a 1 km tile touching it takes the config's factors (T-3763)
-PLAN_PEOPLE_BOX = {"IR": (44.0, 25.0, 63.4, 39.8), "AZ": (44.7, 38.3, 51.0, 42.0)}
 # T-1999: an island or exclave with no land neighbour in its region can merge with nothing, so it stays a zone down to
 # this (Vieques with Culebra 10,600, Nantucket, Aland, Ceuta, Gorazde shipped); islets below it stay dead space (T-897)
 CUT_OFF_MIN = 10_000
@@ -423,6 +428,9 @@ CUT_OFF_TOUCH_M = 100.0  # units this near count as land neighbours (slivers bet
 # Adelaide in two; the Red River and Mekong deltas' big FUAs are countryside round smaller centres, not cut)
 FUA_WHOLE = 1_000_000
 FUA_CUT_SHARE = 0.2
+# a zone with a GHSL urban centre of this many people (centroid in it) is named after the biggest one (T-1995)
+CENTRE_NAME_MIN = 100_000
+SAME_PLACE = 0.85
 # a zone's unit (not its most populous) with this many free people in pieces over SCATTER_KM from the rest of the
 # zone is dead space (T-1984: "Unincorporated NT" put Yulara, Nhulunbuy and Alyangula in Darwin's zone, T-1857)
 SCATTER_KM = 100.0
@@ -473,11 +481,12 @@ ARCHETYPE = {"GBR": ("A", "england"), "FRA": ("A", "france"), "DEU": ("A", "germ
              "NGA": ("D", "nigeria"), "USA": ("A", "usa"), "PRI": ("C", "usa"), "AUS": ("C", "australia"),
              "IDN": ("C", "admin_totals"), "PHL": ("C", "admin_totals"), "KHM": ("C", "admin_totals"),
              "LAO": ("C", "admin_totals"), "NZL": ("C", "admin_totals"), "IRN": ("C", "admin_totals"),
-             "TUR": ("C", "admin_totals"), "MEX": ("C", "mexico"), "COL": ("C", "admin_totals"),
+             "TUR": ("C", "turkey"), "MEX": ("C", "mexico"), "COL": ("C", "admin_totals"),
              "EGY": ("C", "admin_totals"), "ISR": ("C", "admin_totals"), "PSE": ("C", "admin_totals"),
              "PAK": ("C", "admin_totals"), "AZE": ("C", "admin_totals"), "UZB": ("C", "admin_totals"),
              "IRQ": ("C", "admin_totals"), "KWT": ("C", "admin_totals"), "QAT": ("C", "admin_totals"),
-             "MAR": ("C", "admin_totals")}
+             "MAR": ("C", "admin_totals"),
+             "RUS": ("C", "admin_totals")}
 NE_FIX = {"KOS": "XKX", "SOL": "SOM", "CYN": "CYP", "SAH": "ESH"}
 # T-3762: territories geoBoundaries lists apart that Natural Earth's countries file folds into another (France's
 # Guadeloupe, Martinique and French Guiana, the Netherlands' Bonaire, Saba and Sint Eustatius): (that country, own alpha-2).
@@ -533,7 +542,11 @@ def to_moll(g):
 
 
 def to_ll(g):
-    return shapely.transform(g, lambda a: np.column_stack(INV.transform(a[:, 0], a[:, 1])))
+    out = shapely.transform(g, lambda a: np.column_stack(INV.transform(a[:, 0], a[:, 1])))
+    # a valid Mollweide outline can come out with rings crossing (Sudbury's zone in Canada's replan)
+    if out.geom_type in ("Polygon", "MultiPolygon") and not out.is_valid:
+        return polygonal(out)
+    return out
 
 
 def polygonal(g):
@@ -552,7 +565,8 @@ class Pop:
     """GHS-POP 2025 at 1 km, read by TIFF tile (the whole grid is 2.6 GB as floats)."""
     X0, Y0, PIX = -18041000.0, 9000000.0, 1000.0
 
-    def __init__(self):
+    def __init__(self, census=True):
+        """`census` False: GHSL's own people everywhere (the gate's `pop_vs_ghsl`), no plan_people."""
         import tifffile
         self.tf = tifffile.TiffFile(unzip(POP[0], POP[1], ".tif"))
         self.pg = self.tf.pages[0]
@@ -560,6 +574,7 @@ class Pop:
         self.H, self.W = self.pg.imagelength, self.pg.imagewidth
         self.nx = math.ceil(self.W / self.tw)
         self.cache = collections.OrderedDict()
+        self.fixes, self.raw, self.census = None, False, census
 
     def tile(self, ty, tx):
         key = (ty, tx)
@@ -579,25 +594,30 @@ class Pop:
         return a
 
     def plan_people(self, ty, tx, a):
-        """A `plan_people` country's pixels scaled in place by their unit's census share over GHSL's (T-3763: Iran,
-        where GHS-POP gave counties split off a city the city's whole count), the country's GHSL total kept."""
-        if getattr(self, "fixes", None) is None:
-            self.fixes = {r["plan_people"]: None for r in ZONE_RULES.values() if r.get("plan_people")}
-            self.fix_box = {k: PLAN_PEOPLE_BOX[k] for k in self.fixes}
-        if not self.fixes:
+        """The pixels of a country with census totals (census_isos) scaled in place by their unit's factor
+        (plan_factors), so the plan zones on the people its packs will hold (T-3763, T-2296)."""
+        if self.raw or not self.census:
             return
+        if self.fixes is None:  # iso2: [its land, prepared; its factors once a tile touches it]
+            cs = countries()
+            self.fixes = {a2: [territory_whole(a3, cs), None] for a3, a2 in census_isos().items()}
+            for land, _ in self.fixes.values():
+                shapely.prepare(land)
         x0, y1 = self.X0 + tx * self.tw * self.PIX, self.Y0 - ty * self.th * self.PIX
         box = shapely.box(x0, y1 - self.th * self.PIX, x0 + self.tw * self.PIX, y1)
         todo = []
         for k, fx in self.fixes.items():
-            if not box.intersects(to_moll(shapely.box(*self.fix_box[k]))):
+            if not fx[0].intersects(box):
                 continue
-            if fx is None:  # the factors read unscaled tiles: none of them kept
-                self.fixes[k] = []
-                fx = plan_factors(self, k)
+            if fx[1] is None:  # the factors read unscaled tiles, none of them kept
+                self.raw = True
                 self.cache.clear()
-                self.fixes[k] = fx
-            todo += fx
+                try:
+                    fx[1] = plan_factors(self, k, fx[0])
+                finally:
+                    self.raw = False
+                    self.cache.clear()
+            todo += fx[1]
         cx = cy = None
         for g, f in todo:
             if f == 1.0 or not g.intersects(box):
@@ -636,12 +656,23 @@ class Pop:
         return x[m], y[m], p[m]
 
 
-def plan_factors(pop, iso2, clip=True):
-    """[(Mollweide unit polygon, factor)] for an `admin_totals` config: each unit's census share of the country
-    times GHSL's people over all its units, over GHSL's people in the unit (the 1 km grid's, unscaled), so the
-    plan zones on the census's spread and GHSL's total; a unit GHSL leaves empty keeps factor 1. The factors are
+def census_isos():
+    """{alpha-3: alpha-2} of the countries whose rows take an `admin_totals` config (ARCHETYPE or a zone rule's
+    module), whose plan people are those totals too (T-2296: Turkey's, planned on GHSL, held 0.84M in Adana's four
+    urban ilce against the register's 2.01M, so its zones came out over the cap and under the floor)."""
+    import admin_totals
+    isos = {k for k, (_, m) in ARCHETYPE.items() if m == "admin_totals"}
+    isos |= {k for k, r in ZONE_RULES.items() if r.get("module") == "admin_totals"}
+    a2 = iso2s()
+    return {k: a2[k] for k in sorted(isos) if a2.get(k) in admin_totals.CONFIGS}
+
+
+def plan_factors(pop, iso2, land=None):
+    """[(Mollweide unit polygon, factor)] for an `admin_totals` config: each unit's total by the config's mode, as
+    its rows' builds take it (admin_totals.unit_totals, the shares mode on this grid's people), over GHSL's people in
+    the unit (the 1 km grid's, unscaled); a unit GHSL leaves empty or with no total keeps factor 1. The factors are
     worked out on the census polygons as they are, then the polygons are cut to the country's own Natural Earth land
-    (`clip`), so a county drawn over the border scales no neighbour's pixels (T-3764: Iran's moved 136 one-km pixels
+    (`land`), so a county drawn over the border scales no neighbour's pixels (T-3764: Iran's moved 136 one-km pixels
     in Afghanistan and 141 in Azerbaijan)."""
     import admin_totals
     u = admin_totals.units(iso2)
@@ -649,14 +680,13 @@ def plan_factors(pop, iso2, clip=True):
     for g in geoms:
         shapely.prepare(g)
     ghsl = np.array([float(pop.inside(g)[2].sum()) for g in geoms])
-    census = u.census.to_numpy(float)
-    want = census / census.sum() * ghsl.sum()
-    f = np.where(ghsl > 0, want / np.where(ghsl > 0, ghsl, 1.0), 1.0)
-    log(f"  {iso2} plan people (T-3763): {len(geoms)} units, GHSL {ghsl.sum():,.0f}; factors {np.percentile(f, 10):.2f}-"
-        f"{np.percentile(f, 90):.2f} (10-90%), {int((f < 0.5).sum())} under 0.5")
-    if clip:
-        iso3 = next(k for k, r in ZONE_RULES.items() if r.get("plan_people") == iso2)
-        land = territory_whole(iso3)
+    want = np.asarray(admin_totals.unit_totals(iso2, lambda: ghsl), float)
+    use = (ghsl > 0) & np.isfinite(want)
+    f = np.where(use, np.where(use, want, 0.0) / np.where(use, ghsl, 1.0), 1.0)
+    log(f"  {iso2} plan people (T-2296): {len(geoms)} units, GHSL {ghsl.sum():,.0f}, totals {want[use].sum():,.0f}; "
+        f"factors {np.percentile(f, 10):.2f}-{np.percentile(f, 90):.2f} (10-90%), {int((f < 0.5).sum())} under 0.5, "
+        f"{int((f > 2).sum())} over 2")
+    if land is not None:
         geoms = [polygonal(g.intersection(land)) if not land.contains(g) else g for g in geoms]
         for g in geoms:
             shapely.prepare(g)
@@ -703,12 +733,14 @@ def ne_replace(rows, proj=None):
     return out + [(c, g) for c, g in new.items() if c not in done]
 
 
-def territory_whole(iso):
-    """A country's Natural Earth land (Mollweide); NE_PART's territory, its piece of the country holding it."""
+def territory_whole(iso, cs=None):
+    """A country's Natural Earth land (Mollweide); NE_PART's territory, its piece of the country holding it. `cs`:
+    countries(), read once by a caller asking for several."""
+    cs = countries() if cs is None else cs
     if iso in NE_PART:
         box = to_moll(shapely.box(*NE_PART[iso]).segmentize(0.1))
-        return polygonal(union_all([g for i, g in countries() if i == NE_INSIDE[iso][0]]).intersection(box))
-    return union_all([g for i, g in countries() if i == iso])
+        return polygonal(union_all([g for i, g in cs if i == NE_INSIDE[iso][0]]).intersection(box))
+    return union_all([g for i, g in cs if i == iso])
 
 
 def territory_units(iso, whole=None):
@@ -1500,12 +1532,14 @@ def land_pieces(nodes, others, reach_m=None):
             a = root[a]
         return a
     mine = set(ids)
-    for a, b in zip(*STRtree(geoms).query(geoms, predicate="dwithin", distance=reach_m)):
+    for a, b in zip(*STRtree(geoms).query(geoms, predicate="dwithin", distance=reach_m * stretch(geoms))):
         a, b = int(a), int(b)
         if a >= b or find(a) == find(b):
             continue
-        d = geoms[a].distance(geoms[b])
-        if d > TOUCH_M and others is not None and others.tree is not None:
+        d, gap = geoms[a].distance(geoms[b]), ground_gap(geoms[a], geoms[b])
+        if gap > reach_m:
+            continue
+        if gap > TOUCH_M and others is not None and others.tree is not None:
             from shapely.ops import nearest_points
             line = shapely.LineString(nearest_points(geoms[a], geoms[b]))
             over = sum(line.intersection(others.geoms[int(k)]).length for k in others.tree.query(line, predicate="intersects")
@@ -2112,7 +2146,8 @@ def unit_borders(simple):
 
 
 def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguous=False, fixed=(), flows=None,
-                fixed_units=None, big_km2=0.0, cities=(), join_km=0.0, whole=None, core=None, fua_zones=None):
+                fixed_units=None, big_km2=0.0, cities=(), join_km=0.0, whole=None, core=None, fua_zones=None,
+                alone_min=ZONE_ALONE_MIN, takers=(), arms_to=None):
     """Free units (ids) grouped into zones, smallest first, until each holds `floor` people, or
     ZONE_MIN_POP over `big_km2` (T-1140, docs/zones.md 2). A zone under ZONE_MIN_POP joins the zone of
     its region it travels with most (`flows`; the longest border breaking ties) whose union wraps
@@ -2133,11 +2168,14 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
     stays as it is (Ceuta). With `contiguous` (T-897), a zone with no land neighbour left joins the
     nearest zone within WATER_GAP_KM across water instead of the island rule, so every zone's parts
     touch, and islands of one region within ARCHIPELAGO_KM join as one.
-    Then each zone still wrapping something is cut in two across it (`cut`) and the halves regroup,
-    a half whose every join wraps staying as it is, RING_ROUNDS times at most. Last, the zones each
+    Then each zone still wrapping something sheds its smallest arm that ends the wrap when the arm has
+    a home (`shed`, `home`, T-1375: the wrapped row, one of `takers`, which `arms_to` gets {row id:
+    [units]}; a zone; or alone over `alone_min`), else is cut in two across it (`cut`), and the pieces
+    regroup, a half whose every join wraps staying as it is, RING_ROUNDS times at most. Last, the zones each
     holding FUA_CUT_SHARE of a big GHS-FUA's main urban centre (`core`, big_fuas) are made one whatever
     the cap, though while over it its biggest piece outside the FUA's units (`whole`) holding
-    ZONE_ALONE_MIN and under FUA_CUT_SHARE of the centre stands as a zone of its own; `fua_zones` gets
+    ZONE_ALONE_MIN and under FUA_CUT_SHARE of the centre is shed, and the shed pieces under the floor
+    regroup by the merge rule, never into a reunited city (`barred`, T-1994); `fua_zones` gets
     {lead: FUA} of each (T-1984). `fixed`: the metro rows and built packs, [{id, name, geom (Mollweide),
     xy (people centre)}]. `flows`: {key: {key: n}}, travel both ways between units (or a fixed area's
     own key); `fixed_units`: {fixed id: [units or keys]}, the fixed areas' shares of `flows`. Returns
@@ -2189,12 +2227,13 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
     farea = {k: ("f", f) for f, ks in (fixed_units or {}).items() for k in ks}
     flows = flows or {}
 
-    def travel(z):
-        """{area: travel} between zone z and every other zone (("z", lead)), fixed area (("f", id)) and
-        dead space as one area (("d",), T-1191: else a city ringed by dead space has its one far
-        neighbour as its biggest partner, Regina Saskatoon's)."""
-        to, mine = {}, set(zones[z])
-        for i in zones[z]:
+    def travel(z, ids=None):
+        """{area: travel} between zone z (or units `ids`) and every other zone (("z", lead)), fixed area
+        (("f", id)) and dead space as one area (("d",), T-1191: else a city ringed by dead space has its one
+        far neighbour as its biggest partner, Regina Saskatoon's)."""
+        ids = zones[z] if ids is None else ids
+        to, mine = {}, set(ids)
+        for i in ids:
             for j, n in flows.get(i, {}).items():
                 if j in mine:
                     continue
@@ -2212,7 +2251,7 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
         if join_km and ground_km(centre(z), centre(o)) > join_km:
             return False, f"centres {ground_km(centre(z), centre(o)):.0f} km apart"
         to = travel(z)
-        top = max(to.values(), default=0.0)
+        top = max((v for a, v in to.items() if a[0] != "z" or a[1] not in barred), default=0.0)  # T-1994
         r = to.get(("z", o), 0.0) / top if top else 0.0
         if r >= PARTNER_SHARE:
             return True, f"partner {r:.2f}"
@@ -2256,19 +2295,33 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
         """T-1005, T-1087: whether the union of z and o wraps another zone or a fixed area: half of its
         area in the union's convex hull, the union holding half of its border with zones and fixed
         areas (coast, dead space and other countries do not count)."""
-        m = union_all([geo(z), geo(o)])
+        return bool(wrapped_by(union_all([geo(z), geo(o)]), (z, o), first=True))
+
+    def wrapped_by(m, skip=(), skip_f=None, first=False):
+        """The zones (("z", lead)) and fixed areas (("f", index)) that shape m wraps, but those in `skip`
+        and fixed area `skip_f`; with `first`, at most the first found."""
         hull, near = m.convex_hull, m.buffer(1000)
         b = near.bounds
+        out = set()
         for q in zones:
-            if q not in (z, o):
+            if q not in skip:
                 gq = geo(q)
                 c0, c1, c2, c3 = gq.bounds
                 if c0 > b[2] or c2 < b[0] or c1 > b[3] or c3 < b[1]:
                     continue
                 land = sum(nbrs(q).values()) + sum(f["units"].get(i, 0.0) for f in fx for i in zones[q])
                 if wrapped(gq, land, hull, near, b):
-                    return True
-        return any(wrapped(f["geom"], f["land"], hull, near, b) for f in fx)
+                    out.add(("z", q))
+                    if first:
+                        return out
+        for n, f in enumerate(fx):
+            if n != skip_f and wrapped(f["geom"], f["land"], hull, near, b):
+                out.add(("f", n))
+                if first:
+                    return out
+        return out
+
+    barred = set()  # zones nothing joins: a reunited city, while its shed pieces regroup (T-1994)
 
     def merge(only=None):
         done = set()
@@ -2278,8 +2331,8 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
                 break
             n, z = small[0]
             g = geo(z)
-            nb = nbrs(z)
-            same = [o for o in zones if o != z and region[o] == region[z]]
+            nb = {o: ln for o, ln in nbrs(z).items() if o not in barred}
+            same = [o for o in zones if o != z and region[o] == region[z] and o not in barred]
             border = {o: ln for o, ln in nb.items() if region[o] == region[z]}
             # T-788: Rijeka and Istria (0.46M) took all of Slavonia across the region line, a zone 460 km
             # long; one near the floor stays as it is rather than join another region's
@@ -2293,8 +2346,8 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
                 # gun round Gwangju built a ring that the cut then split between Mokpo and Muan)
                 cand = sorted(border, key=lambda o: (to.get(("z", o), 0.0), border[o]), reverse=True)
                 into = next((o for o in cand if not wraps(z, o)), cand[0])
-                how = (f"biggest partner{' that wraps nothing' if into != cand[0] else ''}, "
-                       f"shared border {border[into] / 1000:.0f} km")
+                km = ground_length(g.boundary.intersection(geo(into).buffer(1000))) / 1000
+                how = f"biggest partner{' that wraps nothing' if into != cand[0] else ''}, shared border {km:.0f} km"
             elif border:
                 c = centre(z)
                 fit = sorted((o for o in border if n + ppl(o) <= cap), key=lambda o: math.dist(c, centre(o)))
@@ -2330,9 +2383,10 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
                 # T-897 (Anita, 2026-10-22): no exclaves; across water only as far as a bridge or a narrow
                 # strait reaches, to the nearest zone, its own region's first; another region's only under
                 # 80% of the floor, as by land (T-1015: South Jersey took Delaware's zone across the bay)
-                pools = [same] + ([[o for o in zones if o != z and region[o] != region[z]]] if n < 0.8 * floor else [])
+                pools = [same] + ([[o for o in zones if o != z and region[o] != region[z] and o not in barred]]
+                                  if n < 0.8 * floor else [])
                 for pool in pools:
-                    near = [(d, o) for d, o in ((g.distance(geo(o)), o) for o in pool) if d <= WATER_GAP_KM * 1000]
+                    near = [(d, pool[k]) for k, d in ground_near(g, [geo(o) for o in pool], WATER_GAP_KM * 1000).items()]
                     if near:
                         into = min(near)[1]
                         how = f"across water, {min(near)[0] / 1000:.0f} km"
@@ -2342,17 +2396,17 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
                     # island zone of its region within ARCHIPELAGO_KM, never the mainland's
                     def alone(o):
                         return all(j in zones[o] for i in zones[o] for j in adj[i])
-                    near = sorted((g.distance(geo(o)), o) for o in same if g.distance(geo(o)) <= ARCHIPELAGO_KM * 1000)
-                    near = [x for x in near if alone(x[1])]
+                    isles = [o for o in same if alone(o)]
+                    near = sorted((d, isles[k]) for k, d in ground_near(g, [geo(o) for o in isles], ARCHIPELAGO_KM * 1000).items())
                     if near:
                         into = near[0][1]
                         how = f"archipelago, {near[0][0] / 1000:.0f} km"
             elif island:
                 reach = ISLAND_KM if n < ZONE_MIN_POP else 10.0
-                near = [(ppl(o), o) for o in same if g.distance(geo(o)) <= reach * 1000]
-                if near:
-                    into = max(near)[1]
-                    how = f"island, {g.distance(geo(into)) / 1000:.0f} km"
+                gap = {same[k]: d for k, d in ground_near(g, [geo(o) for o in same], reach * 1000).items()} if same else {}
+                if gap:
+                    into = max(gap, key=lambda o: (ppl(o), o))
+                    how = f"island, {gap[into] / 1000:.0f} km"
             if into is None:
                 done.add(z)
                 lines.append(f"  {by[z].name} ({n:,.0f}) stays as it is: {'an island with no zone within reach' if island else why}")
@@ -2390,19 +2444,73 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
                     out.append((ih + ln / land, k, shp[b]))
         return sorted(out, reverse=True)
 
-    def cut(z, c):
-        """Zone z's units by direction from point c, the circle opened at the widest gap, split where the
-        two halves' people are most even with both in one piece; None when no split is."""
+    def around(z, c):
+        """Zone z's units by direction from point c, the circle opened at the widest gap, and the links
+        that hold them together."""
         ang = sorted((math.atan2(cen[i][1] - c[1], cen[i][0] - c[0]), i) for i in zones[z])
         gaps = [(ang[(a + 1) % len(ang)][0] - ang[a][0]) % (2 * math.pi) for a in range(len(ang))]
         start = (max(range(len(gaps)), key=lambda a: gaps[a]) + 1) % len(ang)
         order = [ang[(start + a) % len(ang)][1] for a in range(len(ang))]
         links = {i: set(adj[i]) for i in order}
         if contiguous:  # the zone's own joins across water hold it together too
-            t = STRtree([simple[i] for i in order])
-            for a, i in enumerate(order):
-                for b in t.query(simple[i], predicate="dwithin", distance=WATER_GAP_KM * 1000):
+            gs = [simple[i] for i in order]
+            t = STRtree(gs)
+            for i in order:
+                for b in ground_near(simple[i], gs, WATER_GAP_KM * 1000, t):
                     links[i].add(order[b])
+        return order, links
+
+    def shed(z, t, b, c):
+        """T-1375: the fewest people at one end of zone z's circle round c, under ZONE_MIN_POP and
+        SHED_SHARE of z's (an arm), whose loss leaves the rest of z in one piece and no longer wrapping b:
+        (rest, arm), or None. Whistler and Pemberton round Vancouver's row made the even cut split
+        Abbotsford from Chilliwack."""
+        order, links = around(z, c)
+        if t == "f":
+            gb, land = fx[b]["geom"], fx[b]["land"]
+        else:
+            gb = geo(b)
+            land = sum(nbrs(b).values()) + sum(f["units"].get(i, 0.0) for f in fx for i in zones[b])
+        ends = [(order[:s], order[s:]) for s in range(1, len(order))]
+        ends += [(order[s:], order[:s]) for s in range(1, len(order))]
+        best, most = None, min(ZONE_MIN_POP, SHED_SHARE * ppl(z))
+        for arm, rest in ends:
+            n = sum(by[i].free for i in arm)
+            if n >= most or (best and n >= best[0]):
+                continue
+            if not (one_piece(arm, links) and one_piece(rest, links)):
+                continue
+            m = union_all([simple[i] for i in rest])
+            near = m.buffer(1000)
+            if not wrapped(gb, land, m.convex_hull, near, near.bounds):
+                best = (n, sorted(rest, key=lambda i: i != z), arm)  # the rest keeps z's lead
+        return best[1:] if best else None
+
+    def home(z, t, b, arm):
+        """Where an arm shed from zone z round b goes (T-1375), or None, when z is halved instead (no rule
+        may leave its people dark): ("f", b), the fixed area b itself when it is a plan row in `takers`,
+        the arm touches it, it is the arm's biggest travel partner and the two wrap nothing b alone
+        does not (Whistler and Pemberton to Vancouver); else ("z", o), a zone it touches whose union with
+        it wraps nothing, its biggest partner first; else ("alone",) when it holds `alone_min`."""
+        ag = union_all([simple[i] for i in arm])
+        to = travel(z, arm)
+        if t == "f" and fx[b]["id"] in takers and any(fx[b]["units"].get(i, 0.0) > 0 for i in arm):
+            if max(to, key=to.get, default=None) == ("f", fx[b]["id"]):
+                g = fx[b]["geom"]
+                if not wrapped_by(union_all([g, ag]), (z,), b) - wrapped_by(g, (z,), b):
+                    return ("f", b)
+        near = {owner[j] for i in arm for j in adj[i] if j in owner and owner[j] != z}
+        for o in sorted(near, key=lambda o: to.get(("z", o), 0.0), reverse=True):
+            if not wrapped_by(union_all([ag, geo(o)]), (z, o), first=True):
+                return ("z", o)
+        if sum(by[i].free for i in arm) >= alone_min:
+            return ("alone",)
+        return None
+
+    def cut(z, c):
+        """Zone z's units by direction from point c, the circle opened at the widest gap, split where the
+        two halves' people are most even with both in one piece; None when no split is."""
+        order, links = around(z, c)
         tot, run, best = sum(by[i].free for i in order), 0.0, None
         for s in range(1, len(order)):
             run += by[order[s - 1]].free
@@ -2430,6 +2538,7 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
         return by[k].name if t == "z" else fx[k]["name"]
 
     merge()
+    arms_to = {} if arms_to is None else arms_to
     for rnd in range(RING_ROUNDS):
         rs = rings()
         if not rs:
@@ -2438,7 +2547,35 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
         for _, a, (t, b) in rs:
             if a in touched or a not in zones or (t == "z" and (b not in zones or b in touched)):
                 continue
-            got = cut(a, fx[b]["xy"] if t == "f" else centre(b)) if len(zones[a]) > 1 else None
+            c = fx[b]["xy"] if t == "f" else centre(b)
+            got = shed(a, t, b, c) if len(zones[a]) > 1 else None
+            to = home(a, t, b, got[1]) if got else None
+            if to:
+                rest, arm = got
+                zones.pop(a)
+                zones[rest[0]] = rest
+                shapes.pop((rest[0], len(rest)), None)
+                for i in rest:
+                    owner[i] = rest[0]
+                touched.add(rest[0])
+                where = name(*to[:2]) if to[0] != "alone" else "a zone of its own"
+                lines.append(f"  ring cut {rnd + 1}: {by[a].name} wraps {name(t, b)}, sheds {by[arm[0]].name} "
+                             f"({len(arm)} units, {sum(by[i].free for i in arm):,.0f}) to {where}")
+                if to[0] == "f":
+                    for i in arm:
+                        owner.pop(i)
+                        farea[i] = ("f", fx[b]["id"])
+                    arms_to.setdefault(fx[b]["id"], []).extend(arm)
+                else:
+                    lead = to[1] if to[0] == "z" else arm[0]
+                    zones[lead] = zones.get(lead, []) + arm
+                    shapes.pop((lead, len(zones[lead])), None)
+                    for i in arm:
+                        owner[i] = lead
+                    # an arm standing alone stays out of the regroup, which would only rejoin it to the rest
+                    touched.add(lead if to[0] == "z" else rest[0])
+                continue
+            got = cut(a, c) if len(zones[a]) > 1 else None
             if not got and t == "z" and ppl(a) + ppl(b) <= cap:
                 # one unit round a city (Wrocławski round Wrocław) takes what it wraps
                 lines.append(f"  ring cut {rnd + 1}: {by[a].name} wraps {by[b].name}, joined")
@@ -2462,6 +2599,7 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
         merge(only=touched)
     for _, a, (t, b) in rings():
         lines.append(f"  ring left: {by[a].name} wraps {name(t, b)}")
+    shed_all = set()
     for f, cu in sorted((core or {}).items()):
         held = {z: sum(cu.get(i, 0.0) for i in ids) for z, ids in zones.items()}
         tot = sum(held.values())
@@ -2496,9 +2634,13 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
             for i in grp:
                 owner[i] = grp[0]
         fua_zones[keep[0]] = f
+        barred.add(keep[0])
+        shed_all |= {p[0] for p in shed}
         lines.append(f"  {f[1]}'s functional urban area: the {len(mostly)} zones its centre was split between made one, {sum(by[i].free for i in keep):,.0f} "
-                     f"people" + "".join(f"; {by[p[0]].name} ({sum(by[i].free for i in p):,.0f}) outside it stays a zone"
+                     f"people" + "".join(f"; {by[p[0]].name} ({sum(by[i].free for i in p):,.0f}) outside it shed"
                                          for p in shed))
+    # a shed piece under the floor regroups by the merge rule, never back into a reunited city
+    merge(only=shed_all)
     return zones, lines
 
 
@@ -2604,9 +2746,77 @@ def ground_km(a, b):
     """Great-circle km between two Mollweide points (Mollweide's own distances run short off the
     equator: Moncton to Halifax measures under 150 km)."""
     (lon1, lat1), (lon2, lat2) = INV.transform(*a), INV.transform(*b)
+    if not all(map(math.isfinite, (lon1, lat1, lon2, lat2))):  # off the map: a box corner past its edge
+        return math.inf
     p1, p2 = math.radians(lat1), math.radians(lat2)
     h = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(lon2 - lon1) / 2) ** 2
     return 2 * 6371.0 * math.asin(math.sqrt(h))
+
+
+# T-2094: gaps and lengths measured on the ground. Mollweide's own metres run 0.65-1.9x the ground's away from
+# longitude 0, by direction (New Zealand: Cook Strait's 34 km measured 22, Oamaru to Dunedin's 93 measured 176)
+_AEQD = {}
+GEOD = None
+
+
+def stretch(g):
+    """The most Mollweide metres one ground metre spans, any direction, near Mollweide geometry (or geometries) g: at
+    its extreme points, 10% over for the ground between."""
+    c = shapely.get_coordinates(g)
+    if not len(c):
+        return 1.0
+    p = c[[0, c[:, 0].argmin(), c[:, 0].argmax(), c[:, 1].argmin(), c[:, 1].argmax()]]
+    lon, lat = INV.transform(p[:, 0], p[:, 1])
+    cols = []
+    sx, sy = np.where(p[:, 0] > 0, -10.0, 10.0), np.where(p[:, 1] > 0, -10.0, 10.0)  # steps inward, off no edge
+    for dx, dy, step in ((sx, 0.0, sx), (0.0, sy, sy)):  # ground metres per Mollweide metre along x, then y
+        ln, la = INV.transform(p[:, 0] + dx, p[:, 1] + dy)
+        cols.append(np.column_stack([np.radians((ln - lon + 180) % 360 - 180) * np.cos(np.radians(lat)),
+                                     np.radians(la - lat)]) * 6371e3 / step[:, None])
+    s = np.linalg.svd(np.stack(cols, axis=2), compute_uv=False)
+    return 1.1 / float(s[:, 1].min())
+
+
+def ground_gap(a, b):
+    """Ground metres between Mollweide geometries a and b, measured azimuthal equidistant on a's point nearest b."""
+    if a.distance(b) == 0:
+        return 0.0
+    from shapely.ops import nearest_points
+    p, q = nearest_points(a, b)
+    lon, lat = INV.transform(p.x, p.y)
+    k = (round(lon, 1), round(lat, 1))
+    if k not in _AEQD:
+        _AEQD[k] = Transformer.from_crs("ESRI:54009", f"+proj=aeqd +lon_0={k[0]} +lat_0={k[1]} +ellps=WGS84",
+                                        always_xy=True)
+    t = _AEQD[k]
+    a, b = (shapely.transform(g, lambda c: np.column_stack(t.transform(c[:, 0], c[:, 1]))) for g in (a, b))
+    return float(a.distance(b))
+
+
+def ground_within(a, b, m):
+    """Whether Mollweide geometries a and b lie within m metres of each other on the ground."""
+    return a.distance(b) <= m * stretch(a) and ground_gap(a, b) <= m
+
+
+def ground_near(g, geoms, m, tree=None):
+    """{index: ground metres} of the Mollweide geometries `geoms` within m metres of Mollweide geometry g on the ground;
+    `tree`: an STRtree of them."""
+    tree = STRtree(geoms) if tree is None else tree
+    out = {}
+    for k in tree.query(g, predicate="dwithin", distance=m * stretch(g)):
+        d = ground_gap(g, geoms[int(k)])
+        if d <= m:
+            out[int(k)] = d
+    return out
+
+
+def ground_length(g):
+    """Ground metres along Mollweide line g."""
+    global GEOD
+    if GEOD is None:
+        from pyproj import Geod
+        GEOD = Geod(ellps="WGS84")
+    return float(GEOD.geometry_length(to_ll(g))) if not g.is_empty else 0.0
 
 
 def reach_centre(pop, g, rule):
@@ -2698,15 +2908,15 @@ def far_towns(by, ids):
     for i in ids:
         g = by[i].geom
         b = g.bounds
-        if i == top or shapely.get_num_geometries(g) < 2 or max(b[2] - b[0], b[3] - b[1]) < SCATTER_KM * 1000:
+        if i == top or shapely.get_num_geometries(g) < 2 or ground_km(b[:2], b[2:]) < SCATTER_KM:
             continue
         parts = list(shapely.get_parts(g))
         others = [by[j].geom for j in ids if j != i]
-        tree = STRtree(parts)
-        seen = {int(k) for o in others for k in tree.query(o, predicate="dwithin", distance=SCATTER_KM * 1000)}
+        tree, m = STRtree(parts), SCATTER_KM * 1000
+        seen = {k for o in others for k in ground_near(o, parts, m, tree)}
         front = list(seen)
         while front:
-            front = list({int(k) for p in front for k in tree.query(parts[p], predicate="dwithin", distance=SCATTER_KM * 1000)} - seen)
+            front = list({k for p in front for k in ground_near(parts[p], parts, m, tree)} - seen)
             seen.update(front)
         far = [parts[k] for k in range(len(parts)) if k not in seen]
         if far and by[i].px is not None:
@@ -2739,6 +2949,66 @@ def fua_centres(iso, least):
     return out
 
 
+def same_place(a, b):
+    """T-4689: two names of one place, ignoring case, accents, brackets and a suffix ("Barishal" and "Barisal", "Gangneung" and "Gangneung-si")."""
+    k = ["".join(c for c in ascii_name(re.sub(r"\s*\[.*?\]", "", s)).lower() if c.isalpha()) for s in (a, b)]
+    return len(k[0]) >= 3 and len(k[1]) >= 3 and (min(map(len, k)) >= 4 and (k[0] in k[1] or k[1] in k[0]) or difflib.SequenceMatcher(None, *k).ratio() >= SAME_PLACE)
+
+
+def centre_label(centre, fua):
+    """T-1995: an urban centre's name, its bracketed common name first (UCDB's "Bayamón [San Juan]"), else the
+    FUA's name when the centre's has no Latin form."""
+    return next((s for s in (*re.findall(r"\[(.+?)\]", centre), centre, fua) if latin(s)), fua)
+
+
+_CENTRES = {}
+
+
+def centre_name(geom, unit_name="", unit_geom=None):
+    """T-1995: (name, people, names of the FUAs holding it) of the biggest GHSL urban centre (UCDB R2024A) whose centroid lies in `geom`
+    (Mollweide) and holds CENTRE_NAME_MIN people or more, else None. A zone named for its most populous unit shows a
+    suburb (Newcastle as Lake Macquarie); the centre is the city. UCDB sometimes names a centre for a town in it
+    (Dhaka's is "Savar", Townsville's "Thuringowa Central"): when `unit_name` already is the centre's name, its FUA's or
+    its bracketed common name (or holds it, "Greater Geelong"), or holds the centre's centroid (Townsville), the unit's
+    name stands (None). T-4689: a centre that no FUA holding it names alike is
+    skipped."""
+    if not _CENTRES:
+        lay = "GHS_UCDB_THEME_GENERAL_CHARACTERISTICS_GLOBE_R2024A"
+        uc = pyogrio.read_dataframe(UCDB, layer=lay, columns=["ID_UC_G0", "GC_UCN_MAI_2025", "GC_POP_TOT_2025"], read_geometry=False)
+        cen = pyogrio.read_dataframe(UCDB, layer="UC_centroids")
+        info = {i: (str(n), float(p)) for i, n, p in zip(uc.ID_UC_G0, uc.GC_UCN_MAI_2025, uc.GC_POP_TOT_2025) if p >= CENTRE_NAME_MIN}
+        pts = [(i, g) for i, g in zip(cen.ID_UC_G0, cen.geometry) if i in info]
+        _CENTRES["info"] = [info[i] for i, _ in pts]
+        _CENTRES["tree"] = STRtree([g for _, g in pts])
+        _CENTRES["pts"] = [g for _, g in pts]
+        fua, fgeom = load_fua()
+        _CENTRES["fua"], _CENTRES["ftree"] = [str(n) for n in fua.eFUA_name], STRtree(fgeom)
+    hit = sorted(_CENTRES["tree"].query(geom, predicate="contains"), key=lambda k: -_CENTRES["info"][int(k)][1])
+    for k in hit:
+        name, pop = _CENTRES["info"][int(k)]
+        label = centre_label(name, "")
+        if not label:
+            continue
+        fuas = [_CENTRES["fua"][int(j)] for j in _CENTRES["ftree"].query(_CENTRES["pts"][int(k)], predicate="within")]
+        key = lambda s: "".join(c for c in ascii_name(s).lower() if c.isalpha())
+        mine = key(unit_name)
+        if unit_geom is not None and unit_geom.contains(_CENTRES["pts"][int(k)]):
+            return None
+        aliases = (label, name, *re.findall(r"\[(.+?)\]", name))
+        for alias in (*aliases, *fuas):
+            a = key(re.sub(r"\s*\[.*?\]", "", alias))
+            if len(a) >= 3 and a in mine:
+                return None
+        # UCDB names a big centre for any small place in it, most of all in densely settled countryside (Bangladesh: Kazipur,
+        # Afamolla): a centre is the zone's city only when a FUA holding it has
+        # its name too (two sources agree; a unit's name is no check, a zone holds a unit named like any blob in it); else the unit's name stands
+        if not any(same_place(a, f) for a in aliases for f in fuas):
+            log(f"  centre {label} ({pop:,.0f}; FUA {'/'.join(fuas) or '-'}) does not name the zone: no FUA of its name (T-4689)")
+            continue
+        return label, pop, fuas
+    return None
+
+
 def big_fuas(zby, ids, iso, least=FUA_WHOLE):
     """T-1984: country `iso`'s GHS-FUAs of `least` people or more whose units (FUA_SHARE of their free people in it)
     among `ids` hold `least` free people too: ({unit: (FUA index, name)} of those units, {(FUA index, name): {unit:
@@ -2747,7 +3017,7 @@ def big_fuas(zby, ids, iso, least=FUA_WHOLE):
     cs = fua_centres(iso, least)
     centres = {f: g for f, _, _, _, g in cs}
     # the centre's name, its bracketed common name first (UCDB's "Bayamón [San Juan]"), else the FUA's
-    label = {f: next((s for s in (*re.findall(r"\[(.+?)\]", c), c, n) if latin(s)), n) for f, n, _, c, _ in cs}
+    label = {f: centre_label(c, n) for f, n, _, c, _ in cs}
     got, core = {}, {f: {} for f in centres}
     for i in ids:
         u = zby[i]
@@ -2791,8 +3061,10 @@ def group_units(units, free, level, gap_m):
                 root[a] = root[root[a]]
                 a = root[a]
             return a
-        for a, b in zip(*STRtree(shp).query(shp, predicate="dwithin", distance=gap_m)):
-            root[find(int(a))] = find(int(b))
+        tree = STRtree(shp)
+        for a in range(len(shp)):
+            for b in ground_near(shp[a], shp, gap_m, tree):
+                root[find(a)] = find(b)
         pieces = collections.defaultdict(list)
         for k in range(len(ids)):
             pieces[find(k)].append(ids[k])
@@ -2944,7 +3216,7 @@ def metro_remnants(zby, free, members, by, grow, fixed, fixed_units, travel, lev
         nothing, taking along any unit under ZONE_MIN_POP they enclose (a town inside its rural
         municipality: Hussar in Wheatland County); whether it joined."""
         nb, g = near[k] if near else (adj[("f", k)], shp[("f", k)])
-        if i not in nb and not (i in island and shp[i].distance(g) <= gap_m):
+        if i not in nb and not (i in island and ground_within(shp[i], g, gap_m)):
             notes[i] = f"  {zby[i].name} ({zby[i].free:,.0f}) stays out of {names[k]} ({how}): it does not touch it"
             return False
         js = [i]
@@ -3111,6 +3383,88 @@ def gap_join(iso, ids, by, kept):
     return best[1]
 
 
+# T-3375: a unit no row holds, empty or under the density floor (a port, an airport, an industrial estate with no
+# residents: Singapore's Tuas and Pioneer), joins the metro holding this share of its land border, coast not counted
+METRO_FILL_SHARE = 0.5
+
+
+def metro_fill(cand, geoms, metros, land):
+    """T-3375: ({unit: metro id}, [islands]) for the units `cand` sharing METRO_FILL_SHARE of their land border with one
+    metro, in rounds, so a unit that reaches the metro only through another such unit follows it; an island (no land
+    border) joins nothing and is listed. geoms: {unit: Mollweide geometry} of the candidates; metros: {id: geometry};
+    land: [geometry] of every other land near them (units, packs, other countries)."""
+    simple = {i: polygonal(geoms[i].simplify(500)) for i in cand}
+    tree = STRtree(land) if land else None
+    border, islands = {}, []
+    for i in cand:
+        near = simple[i].buffer(1000)
+        nb = [shapely.intersection(land[k], near) for k in (tree.query(near, predicate="intersects") if tree else ())]
+        nb += [shapely.intersection(simple[j], near) for j in cand if j != i and simple[j].intersects(near)]
+        nb = [g for g in nb if not g.is_empty and g.area > 0]
+        km = simple[i].boundary.intersection(union_all(nb).buffer(1000)).length if nb else 0.0
+        if km > 0:
+            border[i] = km
+        else:
+            islands.append(i)
+    grown = {k: polygonal(g.simplify(500)).buffer(1000) for k, g in metros.items()}
+    mtree_ids = list(grown)
+    out = {}
+    while True:
+        mtree = STRtree([grown[k] for k in mtree_ids]) if mtree_ids else None
+        new = {}
+        for i, km in border.items():
+            if i in out or mtree is None:
+                continue
+            share = {mtree_ids[b]: simple[i].boundary.intersection(grown[mtree_ids[b]]).length / km
+                     for b in mtree.query(simple[i], predicate="intersects")}
+            k, f = max(share.items(), key=lambda kv: kv[1], default=(None, 0.0))
+            if f >= METRO_FILL_SHARE:
+                new[i] = k
+        if not new:
+            return out, islands
+        out.update(new)
+        for k in set(new.values()):
+            grown[k] = union_all([grown[k]] + [simple[i].buffer(1000) for i, kk in new.items() if kk == k])
+
+
+def metro_fill_picks(iso, by, empty, dead, rows, pk):
+    """metro_fill (T-3375) over the country's units that no row or pack holds, empty (`empty`, those with half their
+    area in a pack left out) or dead by density or reach (`dead`), against its metro rows but held ones (each its units
+    here with its pack): ({unit: metro id}, [islands])."""
+    pks = list(pk.values())
+    ptree = STRtree([q["geom"] for q in pks]) if pks else None
+
+    def in_pack(g):
+        return ptree is not None and sum(g.intersection(pks[k]["geom"]).area
+                                         for k in ptree.query(g, predicate="intersects")) >= 0.5 * g.area
+    cand = [i for i in empty if not in_pack(by[i].geom)]
+    cand += [d["unit"] for d in dead if ("per_km2" in d or "within_reach" in d) and d["unit"] in by]
+    if not cand:
+        return {}, []
+    box = union_all([by[i].geom.envelope for i in cand]).buffer(5000)
+    metros = {}
+    for r in rows:
+        if r.get("kind") == "zone" or held_row(r) or iso not in (r.get("units") or {}):
+            continue
+        gs = [by[i].geom for i in r["units"][iso] if i in by] + ([pk[r["id"]]["geom"]] if r["id"] in pk else [])
+        g = union_all(gs) if gs else None
+        if g is not None and g.intersects(box):
+            metros[r["id"]] = g
+    if not metros:
+        return {}, []
+    mine = set(cand)
+    land = [u.geom for i, u in by.items() if i not in mine and u.geom.intersects(box)]
+    land += [q["geom"] for q in pks if q["geom"].intersects(box)]
+    if not _NE:
+        ne = countries()
+        _NE[:] = [ne, STRtree([h for _, h in ne])]
+    land += [h for c, h in _NE[0] if c != iso and h.intersects(box)]
+    own = union_all([by[i].geom for i in cand])
+    land = [g for g in (shapely.intersection(g, box).difference(own) for g in land) if not g.is_empty and g.area > 0]
+    out, islands = metro_fill(cand, {i: by[i].geom for i in cand}, metros, land)
+    return out, [i for i in islands if any(by[i].geom.distance(g) < 5000 for g in metros.values())]
+
+
 def carried_relax(units, iso, old):
     """A regrouped zone row's gate relaxations (T-1307): each CARRY_RELAX check that one of the `old`
     rows sharing any of its `units` had relaxed, with the reason of the one sharing the most (then the
@@ -3129,7 +3483,7 @@ def carried_relax(units, iso, old):
     return out
 
 
-def plan_zones(isos3, out_path=None, replan=False):
+def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
     """Whole-country cover (T-723): for each country, its units held by no plan row and by no pack
     (half their people), those under ZONE_MIN_DENSITY (or out of the rule's `reach`) left as dead
     space; where COMMUTE_FLOWS has the country's commuting, its unbuilt metro rows take their belts
@@ -3137,7 +3491,8 @@ def plan_zones(isos3, out_path=None, replan=False):
     (group_units), grouped by zone_groups into zone rows (`kind` "zone"), written into the plan beside its metro
     rows. A country's earlier planned zone rows are replaced; one with the same units keeps its id
     and order. With `replan` (T-1189), its built zone rows too, their packs no longer counted as
-    packs; a row with the same units also keeps its status. With `out_path`, the plan and its extents
+    packs; a row with the same units also keeps its status. A row drawn by hand (`source.hand_edit`) is kept
+    as a built row is, unless `redo_hand`. With `out_path`, the plan and its extents
     are written there instead (a dry run)."""
     import pickle
     import plan_config
@@ -3221,15 +3576,18 @@ def plan_zones(isos3, out_path=None, replan=False):
         floor, cap = rule.get("floor", ZONE_FLOOR), rule.get("cap", ZONE_CAP)
         min_density = rule.get("min_density", MIN_DENSITY.get(iso, ZONE_MIN_DENSITY))
         # a zone row the runner has moved on (built, gated, shipped, parked) keeps its units; only
-        # planned ones are regrouped (T-788: Anita's 0.5M floor came mid-wave), all with `replan`
+        # planned ones are regrouped (T-788: Anita's 0.5M floor came mid-wave), all with `replan`. A row
+        # drawn by hand (`source.hand_edit`, plan_edit) keeps its units either way unless `redo_hand`,
+        # else a replan undoes the redraw (T-2300)
         old = {r["id"]: r for r in rows if r.get("kind") == "zone" and iso in r.get("units", {})
+               and (redo_hand or not r.get("source", {}).get("hand_edit"))
                and ((replan and r.get("status") != "held") or r.get("status", "planned") == "planned")}
         kept = [r for r in rows if r.get("kind") == "zone" and iso in r.get("units", {}) and r["id"] not in old]
         held = {uid for r in rows if r.get("units") and r["id"] not in old for uid in r["units"].get(iso, [])}
         pk = {k: v for k, v in pk.items() if k not in old}
         ptree = STRtree([q["geom"] for q in pk.values()])
         pl = list(pk.values())
-        free, dead, away, in_pack = [], [], [], {}
+        free, dead, away, in_pack, empty = [], [], [], {}, []
         only = rule.get("zoned_only", {})
         level, reach = rule.get("group_level"), rule.get("reach")
         if reach:  # T-1191: the people within reach of each unit's own centre
@@ -3257,7 +3615,10 @@ def plan_zones(isos3, out_path=None, replan=False):
             tot = float(p.sum())
             if tot > 0 and u.free < UNIT_SHARE * tot:
                 in_pack[u.id] = most[1]
-            if u.id in held or (tot > 0 and u.free < UNIT_SHARE * tot) or u.free <= 0:
+            if u.id in held or (tot > 0 and u.free < UNIT_SHARE * tot):
+                continue
+            if u.free <= 0:
+                empty.append(u.id)
                 continue
             dens = u.free / (u.geom.area / 1e6)
             if reach and near[u.id] < reach[1] and u.free < DEAD_KEEP * floor and u.id not in corridor:
@@ -3277,7 +3638,7 @@ def plan_zones(isos3, out_path=None, replan=False):
         metros = {r["id"]: r for r in rows if r.get("kind") != "zone" and iso in (r.get("units") or {})}
         grow = {k: r for k, r in metros.items() if r.get("status", "planned") == "planned"}
         flows = commute_flows(iso)
-        grown, belts, remnants = {}, {}, {}
+        grown, belts, remnants, joined = {}, {}, {}, {}
 
         def take(k, add, key, info):
             """Unbuilt metro row k grown by units `add`, recorded under source[key]."""
@@ -3294,6 +3655,17 @@ def plan_zones(isos3, out_path=None, replan=False):
             r.setdefault("source", {})[key] = {**info, "units": had + add}
             grown[k] = (r, {"type": "Feature", "properties": {"order": r["order"], "id": k, "name": r["name"], "people": r["people"]},
                             "geometry": mapping(shapely.set_precision(ll, 1e-5))})
+        fill, fill_islands = metro_fill_picks(iso, by, empty, dead, rows, pk)
+        if fill:
+            dead = [d for d in dead if d["unit"] not in fill]
+            for k in sorted(set(fill.values())):
+                add = [i for i, kk in fill.items() if kk == k]
+                if k in grow:
+                    take(k, add, "metro_fill", {"task": "T-3375"})
+                else:
+                    joined.setdefault(k, []).extend(add)
+                log(f"  {metros[k]['name']} ({k}) takes {len(add)} units under the floor it borders: "
+                    + ", ".join(f"{by[i].name} {by[i].free:,.0f}" for i in add) + " (T-3375)")
         if flows and grow:
             zone_ids = {r["id"] for r in rows if r.get("kind") == "zone"}
             areas = {i: k for i, k in in_pack.items() if k is not None and k not in zone_ids}
@@ -3373,8 +3745,18 @@ def plan_zones(isos3, out_path=None, replan=False):
         city_pop = rule.get("city_pop", CITY_POP)
         cities = city_units(zunits, zfree, city_pop)
         (whole, core), fua_zones = big_fuas(zby, zfree, iso, rule.get("fua_whole", FUA_WHOLE)) if FUA_WHOLE else ({}, {}), {}
+        alone_min = ALONE_MIN.get(iso, ZONE_ALONE_MIN)
+        takers = {r["id"] for r in rows if (r.get("units") or {}).get(iso) and not held_row(r) and r["id"] not in old}
+        arms_to = {}
         groups, lines = zone_groups(zunits, zfree, region, floor, cap, rule.get("contiguous", False), fixed, travel,
-                                    fixed_units, big, cities, rule.get("join_km", 0.0), whole, core, fua_zones)
+                                    fixed_units, big, cities, rule.get("join_km", 0.0), whole, core, fua_zones,
+                                    alone_min, takers, arms_to)
+        for k, add in arms_to.items():  # T-1375: an arm a ring cut shed to the row it wrapped
+            add = [m for g in add for m in members[g]]
+            if k in grow:
+                take(k, add, "ring_arm", {"task": "T-1375"})
+            else:
+                joined.setdefault(k, []).extend(add)
         if level is None:
             for lead, ids in groups.items():
                 for i in far_towns(by, ids):
@@ -3395,8 +3777,6 @@ def plan_zones(isos3, out_path=None, replan=False):
                     for p in parts.values():
                         groups[max(p, key=lambda i: zby[i].free)] = p
                     lines.append(f"  {zby[lead].name}: corridor units split by route into {len(parts)} zones (T-3287)")
-        alone_min = ALONE_MIN.get(iso, ZONE_ALONE_MIN)
-        joined = {}
         if alone_min:  # T-897: no pack for an islet of a few hundred people that can join nothing
             for lead in [k for k, ids in groups.items() if sum(zby[i].free for i in ids) < alone_min]:
                 n = sum(zby[i].free for i in groups[lead])
@@ -3460,8 +3840,11 @@ def plan_zones(isos3, out_path=None, replan=False):
                 us = [by[best[3]]] + [u for u in us if u.id != best[3]]  # the unit it leads with holds its origin
             lon, lat = INV.transform(best[1], best[2])
             tz = COUNTRY_TZ.get(iso) or tf.timezone_at(lng=lon, lat=lat) or tf.closest_timezone_at(lng=lon, lat=lat)
-            name = fz[1] if fz and latin(fz[1]) else zone_name(named[0].name, iso)
-            if iso == "KOR" and level is not None and re.search(r"-gu( \[|$)", named[0].name) and named[0].parents and not fz:
+            cn = None if fz and latin(fz[1]) else centre_name(g, zone_name(named[0].name, iso), named[0].geom)
+            if cn and zone_name(cn[0], iso) != zone_name(named[0].name, iso):
+                log(f"  zone named {zone_name(cn[0], iso)} (urban centre of {cn[1]:,.0f}; FUA {'/'.join(cn[2]) or '-'}), not {zone_name(named[0].name, iso)} (T-1995)")
+            name = fz[1] if fz and latin(fz[1]) else zone_name(cn[0], iso) if cn else zone_name(named[0].name, iso)
+            if iso == "KOR" and level is not None and re.search(r"-gu( \[|$)", named[0].name) and named[0].parents and not fz and not cn:
                 name = named[0].parents[0][1]  # a gu is a district of a metropolitan city: the city (Ulsan)
             if name in names and iso in ("USA", "PRI"):  # Jefferson County in many states: with its state
                 name = named[0].name
@@ -3508,12 +3891,13 @@ def plan_zones(isos3, out_path=None, replan=False):
         gone = [r["id"] for r in old.values() if r["id"] not in {o["id"] for o in out}]
         if gone:
             log(f"  earlier zone rows with no successor, removed: {gone}")
-        joined_rows, joined_was = {}, {}  # T-3287: built zone rows grown by a gap, set planned to be rebuilt
+        # built rows grown by a gap (T-3287, zone rows) or by units under the floor (T-3375, metro rows), set planned to be rebuilt
+        joined_rows, joined_was = {}, {}
         for k, add in joined.items():
             r = json.loads(json.dumps(next(x for x in rows if x["id"] == k)))
             joined_was[k] = list(r["units"][iso])
             us = [by[i] for i in r["units"][iso] if i in by] + [by[i] for i in add]
-            g = polygonal(union_all([u.geom for u in us]))
+            g = polygonal(union_all([u.geom for u in us] + ([pk[k]["geom"]] if k in pk else [])))
             cut = [q["geom"] for pid, q in pk.items() if pid != k and q["geom"].intersects(g)]
             ll = to_ll(polygonal(g.difference(union_all(cut))) if cut else g)
             r["units"][iso] = r["units"][iso] + add
@@ -3521,11 +3905,14 @@ def plan_zones(isos3, out_path=None, replan=False):
             r["bbox"] = [round(v, 3) for v in ll.bounds]
             r["extracts"] = extracts(ll, ex, kids)
             r["status"] = "planned"
-            r.setdefault("source", {})["gap_join"] = {"task": "T-3287", "units": add, "names": [by[i].name for i in add]}
-            joined_rows[k] = (r, {"type": "Feature", "properties": {"id": k, "name": r["name"], "people": r["people"], "kind": "zone"},
+            zone = r.get("kind") == "zone"
+            r.setdefault("source", {})["gap_join" if zone else "metro_fill"] = {
+                "task": "T-3287" if zone else "T-3375", "units": add, "names": [by[i].name for i in add]}
+            joined_rows[k] = (r, {"type": "Feature", "properties": {"id": k, "name": r["name"], "people": r["people"],
+                                                                    **({"kind": "zone"} if zone else {"order": r["order"]})},
                                   "geometry": mapping(shapely.set_precision(ll, 1e-5))})
-            log(f"  {k} {r['name']} takes the gap {', '.join(by[i].name for i in add)} ({sum(by[i].free for i in add):,.0f} people), "
-                f"set planned to be rebuilt (T-3287)")
+            log(f"  {k} {r['name']} takes {'the gap ' if zone else ''}{', '.join(by[i].name for i in add)} "
+                f"({sum(by[i].free for i in add):,.0f} people), set planned to be rebuilt ({'T-3287' if zone else 'T-3375'})")
         rec = {"built": str(datetime.now().date()), "task": rule.get("task", "T-897" if iso in ZONE_RULES else "T-788"),
                "rule": f"free units at or over {min_density:g} people a km2 (or holding {DEAD_KEEP * floor:,.0f})"
                        + (f" with {reach[1]:,} people within {reach[0]:g} km of their centre (T-1191)" if reach else "")
@@ -3541,7 +3928,7 @@ def plan_zones(isos3, out_path=None, replan=False):
                        f"each by nearest people centre, whose union wraps no zone, metro or pack (T-1140, T-1087); under "
                        f"{0.8 * floor:,.0f} another region's passing neighbour when its own region has none; nothing passing, it stays; "
                        f"islands the most populous zone within {ISLAND_KM:g} km (10 km from {ZONE_MIN_POP:,}); then each zone still "
-                       f"wrapping one cut across it and its halves regrouped; travel "
+                       f"wrapping one sheds a small arm that has a home, else is cut across it and its halves regrouped (T-1375); travel "
                        + ("from the commuting table" if flows else f"by gravity on GHSL people ({GRAVITY_KM:g} km cells, within {GRAVITY_REACH_KM:g} km)")
                        + (f"; unbuilt metros first take neighbouring units sending {BELT_SHARE:.0%} of their workers into them (T-1088)" if flows and grow else "")
                        + (f"; unbuilt metros first take {'the rest of a city they mostly hold, then ' if level is not None else ''}"
@@ -3560,7 +3947,9 @@ def plan_zones(isos3, out_path=None, replan=False):
         if took:
             rec["taken"] = {"from": DE_FACTO_TAKE[iso], "task": "T-2344", "units": [u.id for u in took]}
         if gap_why:
-            rec["gaps"] = {"task": "T-3287", "picks": gap_why, "joined": joined}
+            rec["gaps"] = {"task": "T-3287", "picks": gap_why, "joined": {k: v for k, v in joined.items() if k not in metros}}
+        if fill or fill_islands:
+            rec["metro_fill"] = {"task": "T-3375", "picks": fill, "islands": fill_islands}
         changes.append({"iso": iso, "replan": replan, "old": {k: r["units"][iso] for k, r in old.items()},
                         "metros": {k: grow[k]["units"][iso] for k in grown},
                         "grown": {**{k: v[0] for k, v in grown.items()}, **{k: v[0] for k, v in joined_rows.items()}},
@@ -3715,7 +4104,7 @@ def main(argv):
         a3 = {v: k for k, v in sorted(iso2s().items(), key=lambda kv: kv[0] in have)}
         cs = argv[argv.index("--countries") + 1].split(",")
         return plan_zones([a3[c] for c in cs], argv[argv.index("--out") + 1] if "--out" in argv else None,
-                          "--replan" in argv)
+                          "--replan" in argv, "--redo-hand" in argv)
     cache = WORK / "state.pkl"  # the units and their shares; --fresh rebuilds it
     if cache.exists() and "--fresh" not in argv:
         st = pickle.loads(cache.read_bytes())

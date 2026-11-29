@@ -1,0 +1,58 @@
+{
+  "jobs": [
+    {
+      "id": "t2297-ru-plan",
+      "task": "T-2297",
+      "what": "Russia's 61 rows' plan edit for their census hook (module admin_totals, archetype C, pop_vs_plan relaxed for svt and xad), right before their rebuild",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-2297/plan_edit_RUS.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "hold": "Anita: big population shifts (Perm city's okrug 139,000 -> 1.03M people inside prm; Surgut sug 1.34x; Norilsk xad 2.06x the plan; svt 0.57x the plan); notes/T-2297.md",
+      "est_min": 2,
+      "note": "sets the rows planned; the rebuild job after it takes them"
+    },
+    {
+      "id": "t2297-ru",
+      "task": "T-2297",
+      "what": "Russia's 61 rows moving over 10% built again on the 2021 census by municipal unit (admin_totals RU), then the mos-ru join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "yek,krs,krc,prm,stv,yar,kvk,grz,lii,alk,blk,res,urb,sov,kmu,sug,zel,bok,khy,cek,ors,boy,naf,bez,nih,nzr,siy,bsk,buv,skh,olh,yak,uzh,krt,glz,isi,ryi,kuv,svt,try,nii,bzi,kme,vot,iss,tsk,vey,nik,sld,skv,poy,ukh,okt,akh,kre,vex,sez,kny,xaa,xad,sel",
+        "--rebuild",
+        "T-2297",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6297"
+      ],
+      "cores": 6,
+      "min": 4,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "after": [
+        "t2297-ru-plan"
+      ],
+      "hold": "Anita: as t2297-ru-plan",
+      "est_min": 300,
+      "note": "29,711,491 -> 29,720,535 people over the 61 rows (all 179 RU rows: 145.13M -> 144.79M); prm moves 60% of its people (Perm city's okrug 139,428 -> 1,034,006, Permsky district 902,702 -> 126,167); pop_vs_plan relaxed for svt (0.57) and xad (2.06); the join re-solves the whole mos-ru group (61 min in T-2295); world_run backs up the touched countries' packs into data/work/pre-T2297/ and downloads Russia's extracts again; exit 3 names the restore.py undo; data/raw/admin_totals/RU/ru_units.gpkg must exist (tools/country/russia_census.py)"
+    }
+  ]
+}

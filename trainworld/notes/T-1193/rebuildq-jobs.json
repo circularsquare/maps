@@ -1,0 +1,89 @@
+{
+  "jobs": [
+    {
+      "id": "t1193-dry",
+      "task": "T-1193",
+      "what": "the solve units the two T-1193 jobs would rerun, printed (join --reseam --dry, writes nothing)",
+      "kind": "check",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "join",
+        "--reseam",
+        "--ids",
+        "bbe,bhd,bsn,bss,cmr,cng,deh,dlo,eng,gya,hnk,jai,jod,kap,knx,koc,koh,kol,koz,lni,lud,mci,mdx,nwa,pon,pry,rma,snt,sri,sxx,tam,tja,udh,wal,bap,bnu,bza,cal,cha,cio,cir,cmx,com,dha,emf,gff,hiu,jak,jlb,joh,kgy,kis,kmp,krw,ktp,kub,lea,lmg,lnt,lot,mai,mdf,med,mil,pal,pek,plm,rnm,sav,sem,sjg,smg,snr,sos,syl,teg,ull,yog",
+        "--dry"
+      ],
+      "cores": 1,
+      "writes": [],
+      "after": [
+        "t2112-uz-seams"
+      ],
+      "est_min": 10,
+      "note": "needs T-2112's join --reseam landed; about 20 units expected (notes/T-1193.md). Stop and read if it names many more"
+    },
+    {
+      "id": "t1193-in",
+      "task": "T-1193",
+      "what": "India's solve units holding the 18 seamless pairs added 11-26, solved again, then the market step and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "join",
+        "--reseam",
+        "--ids",
+        "bbe,bhd,bsn,bss,cmr,cng,deh,dlo,eng,gya,hnk,jai,jod,kap,knx,koc,koh,kol,koz,lni,lud,mci,mdx,nwa,pon,pry,rma,snt,sri,sxx,tam,tja,udh,wal",
+        "--jobs",
+        "{cores}"
+      ],
+      "cores": 8,
+      "min": 4,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": true,
+      "when": "any",
+      "after": [
+        "t1193-dry"
+      ],
+      "est_min": 210,
+      "note": "about 11 units, 380 members solved (Uttar Pradesh 132 the biggest); estimate from Bangladesh's 142-member unit (13 min solve and gate) and Pakistan's (49 min), plus about an hour of market and drives"
+    },
+    {
+      "id": "t1193-rest",
+      "task": "T-1193",
+      "what": "the solve units holding the 22 other seamless pairs added 11-26 (Indonesia, Bangladesh, Philippines, Vietnam, South Africa, Italy, Colombia, Afghanistan), solved again, then the market step and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "join",
+        "--reseam",
+        "--ids",
+        "bap,bnu,bza,cal,cha,cio,cir,cmx,com,dha,emf,gff,hiu,jak,jlb,joh,kgy,kis,kmp,krw,ktp,kub,lea,lmg,lnt,lot,mai,mdf,med,mil,pal,pek,plm,rnm,sav,sem,sjg,smg,snr,sos,syl,teg,ull,yog",
+        "--jobs",
+        "{cores}"
+      ],
+      "cores": 8,
+      "min": 4,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": true,
+      "when": "any",
+      "after": [
+        "t1193-in"
+      ],
+      "est_min": 240,
+      "note": "9 units, about 690 members solved; same basis as t1193-in. After both: notes/T-1193/stale_seams.py <maps root> prints no STALE line"
+    }
+  ]
+}

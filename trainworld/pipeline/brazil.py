@@ -9,7 +9,12 @@
   each zone by the jobs proxy; work from home is the share of workers whose job is at home; the
   curve is fitted to workers' home-to-job straight-line distances in bands (tier0.fit_curve_bands).
 
-    python pipeline/brazil.py sao      (writes the units and survey caches and prints what they hold)
+- **Jobs of a planned row** (T-3747): RAIS's active jobs by establishment; a private one's at its CEP's work
+  addresses in CNEFE 2022 (else its CEP prefix's, else its municipio's), a public body's spread over its municipio by the
+  jobs proxy, then jobs by the proxy up to the row's people at work (PNAD's rate by state).
+
+    python pipeline/brazil.py sao                (writes the units and survey caches and prints what they hold)
+    python pipeline/brazil.py check [ids]        plan_jobs on built rows' res-9 cells against their jobs now; reads only
 """
 import glob
 import json
@@ -23,6 +28,7 @@ from shapely.geometry import mapping, shape
 
 import build_city as b
 import england
+import netget
 
 # The 39 municipalities of the Regiao Metropolitana de Sao Paulo (IBGE codes), as the OD 2017 survey's
 # Municipios_2017 layer lists them.
@@ -183,11 +189,279 @@ def plan_population(city, boundary, sig, ufs):
 
 
 def plan_hooks(row):
-    """T-555: Sao Paulo's country keys for any planned Brazilian row: population by census tract.
-    Not carried: jobs, work from home and the curve, which come from the Metro's OD 2017 survey of
+    """T-555, T-3747: the country keys for any planned Brazilian row: population by census tract, jobs from RAIS
+    (plan_jobs). Not carried: work from home and the curve, which come from the Metro's OD 2017 survey of
     Sao Paulo alone, and Guarulhos's boardings and O&D share."""
-    units = row["units"]["BRA"]
-    return {"population": lambda city, boundary, sig: plan_population(city, boundary, sig, unit_states(units))}
+    ufs = unit_states(row["units"]["BRA"])
+    return {"population": lambda city, boundary, sig: plan_population(city, boundary, sig, ufs),
+            "jobs": lambda city, boundary, sig, weight: plan_jobs(city, boundary, sig, weight, ufs),
+            "jobs_url": RAIS_PAGE}
+
+
+# ---------------------------------------------------------------- jobs (T-3747)
+# Any planned Brazilian row: formal jobs from RAIS's establishments placed by CNEFE's address points, public bodies'
+# jobs over their municipio, and the work RAIS leaves out (informal, own-account, employers) up to PNAD's rate.
+
+BR_RAW = os.path.join(b.RAW, "tier0", "brazil")
+RAIS_YEAR = 2025
+RAIS_URL = f"ftp://ftp.mtps.gov.br/pdet/microdados/RAIS/{RAIS_YEAR}/RAIS_ESTAB_PUB.7z"
+RAIS_PAGE = "https://www.gov.br/trabalho-e-emprego/pt-br/assuntos/estatisticas-trabalho/microdados-rais-e-caged"
+CNEFE_URL = ("ftp://ftp.ibge.gov.br/Cadastro_Nacional_de_Enderecos_para_Fins_Estatisticos/Censo_Demografico_2022/"
+             "Arquivos_CNEFE/CSV/UF/{code}_{uf}.zip")
+UF = {11: "RO", 12: "AC", 13: "AM", 14: "RR", 15: "PA", 16: "AP", 17: "TO", 21: "MA", 22: "PI", 23: "CE", 24: "RN",
+      25: "PB", 26: "PE", 27: "AL", 28: "SE", 29: "BA", 31: "MG", 32: "ES", 33: "RJ", 35: "SP", 41: "PR", 42: "SC",
+      43: "RS", 50: "MS", 51: "MT", 52: "GO", 53: "DF"}
+# PNAD Continua table 4093, people of 14 and over at work in the reference week (thousands), and table 4097's public
+# employees, the year's four quarters; IBGE's population estimate for 1 July (table 6579), the same year
+PNAD_URL = f"https://apisidra.ibge.gov.br/values/t/4093/n3/all/v/4090/p/{RAIS_YEAR}01-{RAIS_YEAR}04/c2/6794"
+PNAD_PUBLIC_URL = f"https://apisidra.ibge.gov.br/values/t/4097/n3/all/v/4090/p/{RAIS_YEAR}01-{RAIS_YEAR}04/c11913/31727"
+ESTIMATE_URL = f"https://apisidra.ibge.gov.br/values/t/6579/n3/all/v/9324/p/{RAIS_YEAR}"
+# CNEFE's COD_ESPECIE of addresses where people work: farm (3), school (4), health (5), other purpose (6), religious
+# (8); dwellings (1, 2) and buildings under construction (7) only for a CEP with none of these
+WORK_ESPECIE = (3, 4, 5, 6, 8)
+RAIS_SEP = ","
+# RAIS jobs by where their workers are: at the establishment's CEP; public (natureza juridica 1xxx, and the state's
+# companies, empresa publica 2011 and sociedade de economia mista 2038, as PNAD's public sector counts them), whose
+# bodies register staff working all over a municipio or the country at one address (Belo Horizonte's state
+# education secretariat 385,390 jobs on one CEP, Ebserh's federal hospitals 53,091 in Brasilia); and at clients'
+# sites, the firms whose staff work for others (CNAE division 78 temporary and agency labour, 8011 security, 8111
+# building services, 8121 cleaning). The last two are spread over the municipio by the jobs proxy.
+KIND_AT_CEP, KIND_PUBLIC, KIND_AWAY = 0, 1, 2
+PUBLIC_COMPANIES = ("2011", "2038")
+AWAY_CNAE = ("78", "8011", "8111", "8121")
+
+
+def _sevenzip():
+    import shutil
+    for p in (shutil.which("7z"), r"C:\Program Files\7-Zip\7z.exe", r"C:\Program Files (x86)\7-Zip\7z.exe"):
+        if p and os.path.exists(p):
+            return p
+    raise SystemExit("7-Zip (7z.exe) is needed to read RAIS's .7z")
+
+
+def rais_ceps():
+    """RAIS's active jobs on 31 December by municipio (IBGE 6-digit), CEP and kind (KIND_AT_CEP, KIND_PUBLIC,
+    KIND_AWAY), cached in data/raw/tier0/brazil/rais_<year>_cep.npz; with the establishments read."""
+    import subprocess
+    import pandas as pd
+    path = os.path.join(BR_RAW, f"rais_{RAIS_YEAR}_cep.npz")
+    if os.path.exists(path):
+        z = np.load(path)
+        return {k: z[k] for k in z.files}
+    src = os.path.join(BR_RAW, "rais", f"RAIS_ESTAB_PUB_{RAIS_YEAR}.7z")
+    if not os.path.exists(src):
+        os.makedirs(os.path.dirname(src), exist_ok=True)
+        b.fetch(RAIS_URL, os.path.relpath(src, b.RAW))
+    cols = {"Município - Código": "mun", "CEP Estab": "cep", "Natureza Jurídica - Código": "nat", "Qtd Vínculos Ativos": "jobs",
+            "CNAE 2.0 Classe - Código": "cnae"}
+    proc = subprocess.Popen([_sevenzip(), "e", "-so", src], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    parts, n = [], 0
+    for t in pd.read_csv(proc.stdout, sep=RAIS_SEP, encoding="latin-1", usecols=list(cols), dtype=str, chunksize=1_000_000):
+        t = t.rename(columns=cols)
+        n += len(t)
+        j = pd.to_numeric(t.jobs, errors="coerce").fillna(0)
+        nat, cnae = t.nat.str.strip(), t.cnae.str.strip().str.zfill(7)
+        public = nat.str[:1].eq("1") | nat.isin(PUBLIC_COMPANIES)
+        away = cnae.str[:2].isin(AWAY_CNAE) | cnae.str[:4].isin(AWAY_CNAE)
+        t = pd.DataFrame({"mun": pd.to_numeric(t.mun, errors="coerce").fillna(0).astype(np.int32),
+                          "cep": pd.to_numeric(t.cep, errors="coerce").fillna(0).astype(np.int32),
+                          "kind": np.where(public, KIND_PUBLIC, np.where(away, KIND_AWAY, KIND_AT_CEP)).astype(np.int8),
+                          "jobs": j})[j > 0]
+        parts.append(t.groupby(["mun", "cep", "kind"], as_index=False).jobs.sum())
+    proc.wait()
+    t = pd.concat(parts).groupby(["mun", "cep", "kind"], as_index=False).jobs.sum()
+    out = {"mun": t.mun.to_numpy(np.int32), "cep": t.cep.to_numpy(np.int32), "kind": t.kind.to_numpy(np.int8),
+           "jobs": t.jobs.to_numpy(float), "establishments": np.array(n)}
+    np.savez_compressed(path + ".part.npz", **out)
+    os.replace(path + ".part.npz", path)
+    k = out["kind"]
+    print(f"  RAIS {RAIS_YEAR}: {n:,} establishments, {out['jobs'].sum():,.0f} active jobs ({out['jobs'][k == KIND_PUBLIC].sum():,.0f} "
+          f"public, {out['jobs'][k == KIND_AWAY].sum():,.0f} at clients' sites) on {len(np.unique(out['cep'])):,} CEPs", flush=True)
+    return out
+
+
+def cnefe_cells():
+    """CNEFE 2022's addresses by CEP, municipio (IBGE 6-digit) and res-9 cell: work addresses (WORK_ESPECIE) and all
+    addresses, cached in data/raw/tier0/brazil/cnefe_cep_cells.npz from the 27 states' files."""
+    import h3
+    import pandas as pd
+    path = os.path.join(BR_RAW, "cnefe_cep_cells.npz")
+    if os.path.exists(path):
+        z = np.load(path)
+        return {k: z[k] for k in z.files}
+    import zipfile
+    frames = []
+    for code, uf in UF.items():
+        z = os.path.join(BR_RAW, "cnefe", f"{code}_{uf}.zip")
+        if not os.path.exists(z):
+            os.makedirs(os.path.dirname(z), exist_ok=True)
+            b.fetch(CNEFE_URL.format(code=code, uf=uf), os.path.relpath(z, b.RAW))
+        parts, n = [], 0
+        with zipfile.ZipFile(z) as zf:
+            member = next(m for m in zf.namelist() if m.lower().endswith(".csv"))
+            with zf.open(member) as f:
+                for t in pd.read_csv(f, sep=";", usecols=["COD_MUNICIPIO", "CEP", "LATITUDE", "LONGITUDE", "COD_ESPECIE"],
+                                     dtype={"COD_MUNICIPIO": np.int32, "CEP": np.float64, "LATITUDE": np.float64,
+                                            "LONGITUDE": np.float64, "COD_ESPECIE": np.float64}, chunksize=2_000_000):
+                    n += len(t)
+                    t = t.dropna()
+                    # 11 m squares, so a few million lookups make the cells, not every address
+                    parts.append(pd.DataFrame({"cep": t.CEP.astype(np.int32), "mun": (t.COD_MUNICIPIO // 10).astype(np.int32),
+                                               "la": (t.LATITUDE * 1e4).round().astype(np.int32),
+                                               "lo": (t.LONGITUDE * 1e4).round().astype(np.int32),
+                                               "work": t.COD_ESPECIE.isin(WORK_ESPECIE).astype(np.int32), "all": 1})
+                                 .groupby(["cep", "mun", "la", "lo"], as_index=False)[["work", "all"]].sum())
+        t = pd.concat(parts).groupby(["cep", "mun", "la", "lo"], as_index=False)[["work", "all"]].sum()
+        t["h3"] = np.fromiter((h3.str_to_int(h3.latlng_to_cell(a / 1e4, o / 1e4, 9)) for a, o in zip(t.la, t.lo)),
+                              np.uint64, len(t))
+        t = t.groupby(["cep", "mun", "h3"], as_index=False)[["work", "all"]].sum()
+        frames.append(t)
+        print(f"  CNEFE {uf}: {n:,} addresses, {int(t.work.sum()):,} work addresses, {t.cep.nunique():,} CEPs, "
+              f"{len(t):,} CEP cells", flush=True)
+    t = pd.concat(frames, ignore_index=True)
+    out = {"cep": t.cep.to_numpy(np.int32), "mun": t.mun.to_numpy(np.int32), "h3": t.h3.to_numpy(np.uint64),
+           "work": t.work.to_numpy(np.float32), "all": t["all"].to_numpy(np.float32)}
+    np.savez_compressed(path + ".part.npz", **out)
+    os.replace(path + ".part.npz", path)
+    return out
+
+
+def _sidra(url, name):
+    with open(netget.cached_json(url, os.path.join(BR_RAW, name), timeout=60), encoding="utf-8") as f:
+        return json.load(f)[1:]
+
+
+def state_rates():
+    """Per state (IBGE code): {"pnad": people at work a resident (PNAD), "rais": RAIS's jobs a resident, "public": the
+    factor on RAIS's public bodies' jobs}. Public bodies' jobs are scaled to PNAD's public employees of the state:
+    federal bodies register staff who work all over Brazil in Brasilia (DF's RAIS has 2.9 times its public employees;
+    other states 0.9-1.3). PNAD's figures are the year's mean, all over IBGE's population estimate."""
+    work, public, pop = {}, {}, {}
+    for r in _sidra(PNAD_URL, f"pnad_4093_{RAIS_YEAR}.json"):
+        work.setdefault(int(r["D1C"]), []).append(float(r["V"]) * 1000.0)
+    for r in _sidra(PNAD_PUBLIC_URL, f"pnad_4097_public_{RAIS_YEAR}.json"):
+        public.setdefault(int(r["D1C"]), []).append(float(r["V"]) * 1000.0)
+    for r in _sidra(ESTIMATE_URL, f"estimate_6579_{RAIS_YEAR}.json"):
+        pop[int(r["D1C"])] = float(r["V"])
+    d = rais_ceps()
+    uf = d["mun"] // 10000
+    out = {}
+    for c in UF:
+        rp = float(d["jobs"][(uf == c) & (d["kind"] == KIND_PUBLIC)].sum())
+        out[c] = {"pnad": float(np.mean(work[c])) / pop[c], "rais": float(d["jobs"][uf == c].sum()) / pop[c],
+                  "public": float(np.mean(public[c])) / max(rp, 1.0)}
+    return out
+
+
+def _cell_index(sig, boundary, h):
+    """Index of each h3 cell in sig: its own cell, else the nearest sig cell when the cell's centre is inside the
+    boundary, else -1."""
+    import h3
+    from scipy.spatial import cKDTree
+    cells = np.asarray(sig["h3"], np.uint64)
+    order = np.argsort(cells)
+    pos = np.minimum(np.searchsorted(cells[order], h), len(cells) - 1)
+    out = np.where(cells[order][pos] == h, order[pos], -1)
+    rest = np.flatnonzero(out < 0)
+    if len(rest):
+        ll = np.array([h3.cell_to_latlng(h3.int_to_str(int(c))) for c in h[rest]]).reshape(-1, 2)
+        shapely.prepare(boundary)
+        ins = shapely.contains_xy(boundary, ll[:, 1], ll[:, 0])
+        if ins.any():
+            lat0 = float(np.mean(boundary.bounds[1::2]))
+            k = np.cos(np.radians(lat0))
+            _, near = cKDTree(np.c_[np.asarray(sig["lon"]) * k, sig["lat"]]).query(np.c_[ll[ins, 1] * k, ll[ins, 0]])
+            out[rest[ins]] = near
+    return out
+
+
+def _share(keys, w, cell, want):
+    """For each wanted key, its cells (sig index) and their shares of the key by w; keys with no cell left out."""
+    import pandas as pd
+    t = pd.DataFrame({"k": keys, "w": w, "c": cell})
+    t = t[(t.c >= 0) & (t.w > 0) & t.k.isin(want)]
+    t = t.groupby(["k", "c"], as_index=False).w.sum()
+    t["w"] /= t.groupby("k").w.transform("sum")
+    return t
+
+
+def plan_jobs(city, boundary, sig, weight, ufs):
+    """tier0's jobs hook for any planned Brazilian row (T-3747): RAIS's private jobs of the row's municipios at their
+    CEP's work addresses (CNEFE; a CEP with none, at its addresses), else at the work addresses of the CEP's first five
+    digits in its municipio, else the municipio's; public bodies' jobs over their municipio by weight; then, by
+    weight over the whole row, the jobs that bring it up to its people at work (PNAD's rate by state x its people):
+    informal work, own-account work and employers, none in RAIS. A row whose formal jobs pass that keeps them all."""
+    import pandas as pd
+    df = plan_setores(city, boundary, ufs)
+    units = [(c, g) for c, g in zip(df.CD_SETOR, df.geometry.values)]
+    idx, near = england.cell_units(sig["lat"], sig["lon"], units)
+    tract_mun = np.array([int(str(c)[:7]) // 10 for c in df.CD_SETOR])
+    for u, p in near.items():  # a tract holding no cell lends its municipio to the nearest cell that has none
+        if idx[p] < 0:
+            idx[p] = u
+    cell_mun = np.where(idx >= 0, tract_mun[np.maximum(idx, 0)], 0)
+    if (cell_mun == 0).any():  # cells in no tract (the outline's edge) take the nearest tract's municipio
+        from scipy.spatial import cKDTree
+        have = np.flatnonzero(cell_mun > 0)
+        _, k = cKDTree(np.c_[sig["lon"][have], sig["lat"][have]]).query(np.c_[sig["lon"][cell_mun == 0], sig["lat"][cell_mun == 0]])
+        cell_mun[cell_mun == 0] = cell_mun[have[k]]
+    muns = np.unique(cell_mun)
+    wt = np.asarray(weight, float)
+    pop = np.asarray(sig["pop"], float)
+    out = np.zeros(len(wt))
+
+    def by_weight(sel, total):
+        s = wt[sel].sum()
+        out[sel] += total * (wt[sel] / s if s > 0 else 1.0 / sel.sum())
+
+    r = rais_ceps()
+    mine = np.isin(r["mun"], muns)
+    priv = mine & (r["kind"] == KIND_AT_CEP)
+    left = pd.DataFrame({"mun": r["mun"][priv].astype(np.int64), "cep": r["cep"][priv].astype(np.int64), "jobs": r["jobs"][priv]})
+    c = cnefe_cells()
+    keep = np.isin(c["mun"], muns) | np.isin(c["cep"], left.cep.unique())
+    c = {k: v[keep] for k, v in c.items()}
+    cell = _cell_index(sig, boundary, c["h3"])
+    cep, mun = c["cep"].astype(np.int64), c["mun"].astype(np.int64)
+    own = np.where(pd.Series(c["work"]).groupby(cep).transform("sum").to_numpy() > 0, c["work"], c["all"])
+    steps = {}
+    for name, kc, wc, kr in (("CEP", cep, own, lambda t: t.cep.to_numpy()),
+                             ("CEP prefix", mun * 100000 + cep // 1000, c["work"], lambda t: (t.mun * 100000 + t.cep // 1000).to_numpy()),
+                             ("municipio", mun, c["work"], lambda t: t.mun.to_numpy())):
+        k = kr(left)
+        sh = _share(kc, wc, cell, k)
+        got = left.assign(k=k).merge(sh, on="k")
+        np.add.at(out, got.c.to_numpy(), got.jobs.to_numpy() * got.w.to_numpy())
+        hit = np.isin(k, sh.k.unique())
+        steps[name] = float(left.jobs[hit].sum())
+        left = left[~hit]
+    steps["by weight"] = float(left.jobs.sum())
+    for m, j in left.groupby("mun").jobs.sum().items():
+        by_weight(cell_mun == m, j)
+    rates = state_rates()
+    sel = mine & (r["kind"] == KIND_PUBLIC)
+    pub = pd.Series(r["jobs"][sel]).groupby(r["mun"][sel]).sum()
+    pub *= np.array([rates[m // 10000]["public"] for m in pub.index])
+    sel = mine & (r["kind"] == KIND_AWAY)
+    away = pd.Series(r["jobs"][sel]).groupby(r["mun"][sel]).sum()
+    for m, j in list(pub.items()) + list(away.items()):
+        by_weight(cell_mun == m, j)
+    formal = out.sum()
+    cell_uf = cell_mun // 10000
+    workers = sum(rates[int(u)]["pnad"] * pop[cell_uf == u].sum() for u in np.unique(cell_uf))
+    extra = max(workers - formal, 0.0)
+    by_weight(np.ones(len(out), bool), extra)
+    P = max(pop.sum(), 1.0)
+    J = sum(steps.values())
+    print(f"  RAIS {RAIS_YEAR}: {formal:,.0f} formal jobs in {len(muns)} municipios ({pub.sum():,.0f} public, scaled to "
+          f"PNAD's public employees, and {away.sum():,.0f} at clients' sites, by weight; the rest by " + ", ".join(f"{k} {v / max(J, 1):.1%}" for k, v in steps.items()) + f"); plus {extra:,.0f} "
+          f"more up to the row's people at work ({workers:,.0f}, PNAD's rate by state); {out.sum():,.0f} jobs, "
+          f"{out.sum() / P:.3f} a resident", flush=True)
+    return out, (f"RAIS {RAIS_YEAR} (MTE/PDET), active jobs by establishment at their CEP's addresses in IBGE CNEFE "
+                 f"2022, public bodies' (scaled to PNAD Continua {RAIS_YEAR}'s public employees by state) and those of "
+                 f"firms working at clients' sites over their municipio, plus jobs by the proxy up to the row's people at work (PNAD Continua's rate "
+                 f"by state x its people)")
 
 
 # ---------------------------------------------------------------- the household travel survey
@@ -270,7 +544,47 @@ def survey_jobs(city, boundary, sig, weight):
     return out, f"{s['source']}, workers by zone of their first job (517 zones), scaled to the 2022 census population"
 
 
+def check(args):
+    """plan_jobs on built rows' res-9 cells (data/work/res9), the pack's jobs as the weight: jobs against the pack's,
+    the largest cell's share, and the share of jobs that changes cell; reads only, writes nothing outside data/raw."""
+    import plan_config
+    import read_pack
+    rows, _ = plan_config.load()
+    rows = {r["id"]: r for r in rows if "BRA" in (r.get("units") or {})}
+    print("state  people at work a resident (PNAD), RAIS's jobs a resident, public bodies' factor")
+    for c, g in state_rates().items():
+        print(f"  {UF[c]}  {g['pnad']:.3f}  {g['rais']:.3f}  {g['public']:.2f}")
+    lines = []
+    for rid in args or ["rec", "goi", "sal"]:
+        row = rows[rid]
+        header, a = read_pack.load_pack(rid, packs=os.path.join(b.WORK, "res9"))
+        with open(os.path.join(b.PACKS, f"{rid}.boundary.geojson"), encoding="utf-8") as f:
+            boundary = union_all([make_valid(shape(ft["geometry"])) for ft in json.load(f)["features"]]).buffer(0)
+        import h3
+        ll = np.array([h3.cell_to_latlng(h3.int_to_str(int(c))) for c in a["h3"]])
+        sig = {"h3": a["h3"].astype(np.uint64), "lat": ll[:, 0], "lon": ll[:, 1], "pop": a["pop"].astype(float)}
+        before = a["jobs"].astype(float)
+        print(f"{rid} {row['name']}:", flush=True)
+        after, _ = plan_jobs(rid, boundary, sig, before, unit_states(row["units"]["BRA"]))
+        P, B, A = sig["pop"].sum(), before.sum(), after.sum()
+        moved = 0.5 * np.abs(after / A - before / B).sum()
+        zone = a["zone"].astype(np.int64) if "zone" in a else np.zeros(len(before), np.int64)
+        zb, za = np.bincount(zone, weights=before), np.bincount(zone, weights=after)
+        lines.append((rid, P, B, A, before.max(), after.max(), zb.max() / B, za.max() / A, moved))
+    # the gate's figures (checks/pack_gate.py) on res-9 cells: the densest cell, it over the root of the jobs in
+    # thousands, the largest 2 km zone's share; now and with RAIS
+    print(f"{'row':<6} {'people':>11} {'jobs now':>10} {'RAIS':>10} {'ratio':>6} {'a res.':>6} {'top cell':>15} "
+          f"{'vs size':>9} {'top zone':>11} {'moved':>6}")
+    for rid, P, B, A, cb, ca, zb, za, mv in lines:
+        print(f"{rid:<6} {P:>11,.0f} {B:>10,.0f} {A:>10,.0f} {A / B:>6.2f} {A / P:>6.3f} {cb:>7,.0f} {ca:>7,.0f} "
+              f"{cb / np.sqrt(B / 1000):>4.0f} {ca / np.sqrt(A / 1000):>4.0f} {zb:>5.1%} {za:>5.1%} {mv:>6.1%}")
+
+
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    if sys.argv[1:2] == ["check"]:
+        check(sys.argv[2:])
+        sys.exit(0)
     city = sys.argv[1]
     us = units(city)
     g = union_all([u[1] for u in us])

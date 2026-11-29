@@ -19,7 +19,9 @@ entries before the cut are in git history and in
 artifacts/trainworld/T-4120/.
 
 ## Track
+- 2026-11-29 (T-3965, tw/track): the sandbox starts get their stations as anchors from realsave through T-3961's own merge, not a converter of their own; realsave reads no ground, so the game prices joined pieces again on load. notes/T-3965.md
 
+- 2026-11-29 (T-4043): Stations have ids of their own, not saved; reading a station names no id, so a copy to another node is a new station and only a join names one. LSJ1 lists extra stop nodes (save level 46).
 - 2026-11-28 (Anita, T-4663): A raised or lowered stretch that runs to a dead end does not ramp back down at that end ("no track should not ramp back down").
 - 2026-11-28 (Anita, T-3967): Lines side by side keep drawing as ribbons as today: bundle mates take theirs from the bundle and the side-by-side search (besideSamples) stays for the rest, since on real NYC 70% of side-by-side length is outside any bundle. Replaces T-3444's plan to delete it. notes/T-3967.md
 - 2026-11-28 (T-4037 g4): On tw/track, lines sharing a piece with a line that ends at a mid-piece station still leave its room in their ribbon past the station, until T-3967. notes/T-4037.md
@@ -305,6 +307,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-10 (Anita, T-087): A train's fill is a gauge: half full when seats are taken, full at crush, red rim over, showing the busiest hour by default. Fill in proportion to crush and colouring trains by load were rejected.
 
 ## Saves and performance
+- 2026-11-28 (Anita, T-2757): After a worker memory restart, questions wait for the re-solve; the restart is postponed until the player is away (tab hidden or idle), not run beside the old worker, to keep memory under budget ("lets do C").
 - 2026-11-28 (T-4614): During an edit's whole solve, a zone no shown solve covers takes the zone in view's cluster's free-flow preview, then each period as solved; a line shown with an estimate takes the preview's. Lie: uncrowded figures meanwhile (Yichang 4,302 against 4,038); never final, so stars wait. notes/T-4614.md
 - 2026-11-28 (T-4501): A zone in view or beside it that a station reaches before a solve covering it shows takes its bubbles from a bare copy again. Lie: until that solve lands, no rail, and trips with other places as last answered (none if never). notes/T-4501.md
 - 2026-11-28 (Anita, T-4586): A kept result stands in when only the market differs (a country run's market packs and drives, or which markets are open); changed city packs still mean a full load (cells may be renumbered). Lie: minutes of old trips to other places; new places show none.
@@ -370,6 +373,20 @@ artifacts/trainworld/T-4120/.
 - 2026-10-09 (Anita, T-051): Simulate flows, not agents: trains are functions of time, no signals for now, tangles discouraged by capacity; 10k trains is a simulation target, not a rendering one (Anita). Rust to WebAssembly at opt-level 3, since CPU outranks download size. notes/T-051.md
 
 ## World data and zones
+- 2026-11-29 (T-2558): Mexico's DENUE errand source (SCIAN 46 + 81) may be up to 30% of a pack's jobs, against the 20% ceiling elsewhere: that ceiling catches wholesale left in, and 46 is retail alone; Mexico's rows sit at 13-25%. Leisure keeps 4-15%, so resort towns (Cancun 27%) take the fallback. notes/T-2558.md
+- 2026-11-29 (T-3747): Brazil's plan rows take as many jobs as people at work (PNAD's rate by state), RAIS's formal jobs placed and the rest by the proxy, replacing tier 0's flat 0.479; public bodies' and outsourcing firms' RAIS jobs go over their municipio, not their registered CEP. notes/T-3747.md
+- 2026-11-29 (T-4689): a zone takes its biggest urban centre's name only when a GHS-FUA holding it has a like name; real towns the FUA set lacks (Shimla, Karwar) keep their unit's name, and zone-names.json overrides in the game. notes/T-4689.md
+- 2026-11-29 (T-2099): a pack cell centred on the sea gives its people to the nearest land cell within 1 km inside the pack, reading no other pack. Lie: shore and stilt people move up to 1 km inland. notes/T-2099.md
+- 2026-11-29 (T-3764): Mongolia zones on `reach` 150 km / 50,000 people counted from each soum's people; Canada's 100,000 left 185 of 339 soums dead, Choibalsan among them. At 50,000, 70 soums (212,000 people: Baruun-Urt, Altai, Uliastai) stay dead space. notes/T-3764.md
+- 2026-11-29 (T-3764): Turkmenistan's Serhetabat joined Bayramaly's zone by hand: 70% of GHSL's 319,000 in its polygon lie inside Afghan packs, so the planner gave it to them, though its land and 97,000 people are Turkmen. notes/T-3764.md
+- 2026-11-29 (T-1375): a zone wrapping a city first sheds its smallest end arm under 10% of its people when the arm has a home, else it is halved as before; no arm is left dark. 10% fits Whistler (5%), not Red Deer's Barrhead arm (10.3%). notes/T-1375.md
+- 2026-11-29 (T-3754): La Gonave (ase, 128k) ships as its own zone with top_zone_jobs_share relaxed (0.43, the island's only town); no merge, since the nearest zone is 18 km across water against the 10 km rule. The 0.35 line stays. notes/T-3754.md
+- 2026-11-29 (T-2300): a zone row drawn by hand (`source.hand_edit`) keeps its units in every `world_plan.py zones` run, `--replan` included, unless `--redo-hand`; before, any replan regrouped the 65 redrawn rows (a TW replan put Yilan into the east coast zone, undoing T-4364). notes/T-2300.md
+- 2026-11-29 (T-2094): world_plan's named gaps (water gap, archipelago, island reach, far towns) are ground metres, azimuthal equidistant at the nearest point; neighbour-ranking border lengths stay Mollweide (their ratios are local). Kangaroo Island (13 km ferry) falls out under the 10 km water rule; kept, no exception (orchestrator's call). notes/T-2094.md
+- 2026-11-29 (T-2578, Anita: "no direction. wanna keep it simple"): Mexico-US border factor 0.08, fitted on 2024 BTS land crossings (0.96 of the count); no factor by direction, though the commute mix leans the wrong way. notes/T-2578.md
+- 2026-11-29 (T-3375): a unit with no residents, or dead by density or reach, sharing half its land border with one metro row joins it (a built row is rebuilt), with no size cap; 57 such units worldwide, the biggest Baligubadle (3,447 km2) by Hargeisa. It runs with `world_plan.py zones`. notes/T-3375.md
+- 2026-11-29 (T-3033, Anita: narrow version fine): a build leaves out another plan row's unit where its outline holds a tenth or more of it, and that row's build fills it from its plan polygon; a thinner overlap keeps OSM's line, since cutting it would leave strips in no zone. notes/T-3033.md
+- 2026-11-29 (T-2984, orchestrator's call; Anita had no view): Jerusalem with the Ramallah pack is 0.2, the blend of East Jerusalem (about 0.4 of the pack, near the 0.5 pack line) and the West Bank (0.01).
 - 2026-11-26 (Anita, T-4364): Skierniewice stays in Warsaw's and Łódź's zones ("ok i guess we can leave out poland"); its split spec is ready in notes/T-4364 if she reopens it.
 - 2026-11-26 (T-4364): A zone whose centre point ends up off its own land after a redraw gets a new one, the densest cell of the unit it is named after; the gate jumps to that point (plan_edit moved_origin).
 - 2026-11-25 (Anita, T-4364): Zones lean slightly towards respecting first-level boundaries (provinces, voivodeships, prefectures) where there is a choice; not strictly, above all where a city itself crosses one.

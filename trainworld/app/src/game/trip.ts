@@ -518,7 +518,7 @@ function ridesVehicle(rides: TripLeg[]): Vehicle | "ride" {
     const st = world.peek()?.lineStats[l.line];
     kinds.add(st ? vehicleOf(st) : "train");
   }
-  return kinds.size === 1 ? [...kinds][0] : kinds.size === 0 ? "train" : "ride";
+  return kinds.size === 1 ? [...kinds][0] : kinds.size === 0 ? "train" : "ride"; // i18n-ignore: code id
 }
 
 /** T-3822: a station pair's cost as the model counts it, perceived minutes: the walks (or the drive) at both ends,

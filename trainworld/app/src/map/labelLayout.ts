@@ -78,7 +78,7 @@ export function labelFont(plane: HTMLElement): LabelFont | null {
   const cs = getComputedStyle(plane);
   const ui = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--ui")) || 1;
   fontCtx.font = `${12 * ui}px ${cs.fontFamily}`;
-  const m = fontCtx.measureText("Hg");
+  const m = fontCtx.measureText("Hg"); // i18n-ignore: diagnostics, not shown to players
   const h = parseFloat(cs.lineHeight) || m.fontBoundingBoxAscent + m.fontBoundingBoxDescent;
   return Number.isFinite(h) && h > 0 ? { ctx: fontCtx, h: Math.round(h) } : null;
 }

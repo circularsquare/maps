@@ -1,0 +1,29 @@
+{
+  "note": "T-2984: hand-kept border factors for named pairs of packs, which win over borders.json's country and pack line factors (joint_gravity.rs reads them for the commutes between the packs' regions, demand/cross.rs for the everyday outings and airport trips between them). A pair is listed by pack id, either order, and covers every region of both packs; a pack not built or not in the solve leaves its pairs unused. Nothing else writes this file. Gaza-West Bank 0 (Anita, 2026-11-10 left Gaza out; T-2964): Gaza is closed off from the West Bank, so it takes 0 with each West Bank pack instead of the pack line's 0.5 (its line with Israel stays IL|PS in borders.json). jer-ram 0.2: West Jerusalem and the Palestinian packs round it. East Jerusalem's residents (about 0.4 of the ram pack's people) cross to West Jerusalem daily on residency, about the pack line's 0.5, and the West Bank's permit holders are mostly kept out (IL|PS 0.01), so the pack pair averages about 0.2. A judgement, not a fit; it needs a zone level pair to split East Jerusalem from the rest of ram.",
+  "pairs": [
+    {
+      "a": "gaz",
+      "b": "nbl",
+      "factor": 0,
+      "why": "Gaza and the West Bank"
+    },
+    {
+      "a": "gaz",
+      "b": "ram",
+      "factor": 0,
+      "why": "Gaza and the West Bank"
+    },
+    {
+      "a": "gaz",
+      "b": "heb",
+      "factor": 0,
+      "why": "Gaza and the West Bank"
+    },
+    {
+      "a": "jer",
+      "b": "ram",
+      "factor": 0.2,
+      "why": "West and East Jerusalem"
+    }
+  ]
+}

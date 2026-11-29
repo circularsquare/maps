@@ -886,6 +886,16 @@ impl TrackApi {
             }
         }
     }
+    /// T-4558: turn line `id`'s auto-space on or off, one undoable service edit. 0 when it went ahead or nothing changes.
+    pub fn set_line_autospace(&mut self, id: u32, on: bool) -> u32 {
+        if !self.w.net.line_ok(id) { return self.refuse(Issue::NoSuchLine { line: id }) }
+        if self.w.net.autospace(id as usize) == on { return 0; }
+        self.run(Op::AutoSpace { id, on })
+    }
+    /// T-4558: whether line `id` has auto-space on.
+    pub fn line_autospace(&self, id: u32) -> bool {
+        self.w.net.autospace(id as usize)
+    }
     /// T-4612: take every train the player moved on line `id` back to its pattern, as one undoable service edit (`TrackWorld::reset_moves_op`).
     /// 0 when it went ahead or there was nothing to reset.
     pub fn reset_moves(&mut self, id: u32) -> u32 {

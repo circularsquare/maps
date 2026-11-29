@@ -120,7 +120,7 @@ export const waitKey = (choice: { slot?: string; newGame?: boolean; pending?: bo
 /** The start menu's pick (main.ts): the startup wait begins. */
 export function startGameWait(key: string, choice?: { slot?: string; newGame?: boolean; pending?: boolean; game?: { real?: unknown; start?: string } }) {
   // T-3927: the kind for a died-load report (the slot's name stays out of it)
-  const kind = !choice ? "unknown" : choice.game?.real ? "real network" : choice.newGame ? "new game" : choice.pending ? "file, backup or shared game" : "saved slot";
+  const kind = !choice ? "unknown" : choice.game?.real ? "real network" : choice.newGame ? "new game" : choice.pending ? "file, backup or shared game" : "saved slot"; // i18n-ignore: diagnostics, not shown to players
   setLoadFlag(true, kind);
   if (choice?.slot) noteLoadSlot(choice.slot);
   if (choice?.game?.start) noteLoad("picked", { city: choice.game.start });
@@ -358,14 +358,14 @@ export function lastLoadDied(): boolean {
         diedLoadReport = [
           String(m.kind ?? "unknown").slice(0, 40),
           m.zones ? "zones " + String(m.zones).slice(0, 200) : "",
-          m.city ? "start city " + String(m.city).slice(0, 40) : "",
-          m.stations !== undefined ? `${m.stations} stations, ${m.lines ?? "?"} lines` : "counts not known yet",
-          m.workers !== undefined ? `up to ${m.workers} solving workers` : "",
-          m.retry === "intercity" ? "it was the retry without intercity trips"
-            : m.retry === "detail" ? "it was the retry in less detail"
-            : m.retry ? "it was the retry with fewer workers" : "",
-          m.caught ? "a worker ran out of memory and the page reloaded to load it again" : "",
-          `last step: ${String(m.step ?? "?").slice(0, 80)}, ${secs(m.ms)} s after the pick`,
+          m.city ? "start city " + String(m.city).slice(0, 40) : "", // i18n-ignore: diagnostics, not shown to players
+          m.stations !== undefined ? `${m.stations} stations, ${m.lines ?? "?"} lines` : "counts not known yet", // i18n-ignore: diagnostics, not shown to players
+          m.workers !== undefined ? `up to ${m.workers} solving workers` : "", // i18n-ignore: diagnostics, not shown to players
+          m.retry === "intercity" ? "it was the retry without intercity trips" // i18n-ignore: diagnostics, not shown to players
+            : m.retry === "detail" ? "it was the retry in less detail" // i18n-ignore: diagnostics, not shown to players
+            : m.retry ? "it was the retry with fewer workers" : "", // i18n-ignore: diagnostics, not shown to players
+          m.caught ? "a worker ran out of memory and the page reloaded to load it again" : "", // i18n-ignore: diagnostics, not shown to players
+          `last step: ${String(m.step ?? "?").slice(0, 80)}, ${secs(m.ms)} s after the pick`, // i18n-ignore: diagnostics, not shown to players
         ].filter(Boolean).join("; ");
         died = {
           workers: Number.isInteger(m.workers) && m.workers! >= 1 ? m.workers : undefined,

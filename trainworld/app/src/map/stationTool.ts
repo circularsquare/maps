@@ -25,7 +25,7 @@ import { stationOutside } from "./stationSide";
 import { splitsAt } from "./terminalBays";
 import { PLATFORM_HALF_M, platformShape, reversed, stationPath, stationShape, waysFrom, waysThrough, type PlatformShape, type StationShape } from "./stationGeometry";
 import { placeAt } from "./screenPlace";
-import { firstAccepted, fractionAlong, layoutIssues, layoutOf, likelyFirst, nearestOn, pointAlong, roomNear, type Candidate } from "./stationSnap";
+import { firstAccepted, fractionAlong, layoutIssues, layoutOf, likelyFirst, nearestOn, pointAlong, rampSpans, roomNear, type Candidate } from "./stationSnap";
 import { M_CROSSING, MARK_STRIDE } from "./markData";
 import { playBuild } from "./buildSound";
 import { SNAP_EDGE_PX, type Snap, type Spot, type Verdict, HOLD_AT, KNOWN_PX, LAYOUT_ISSUES, lengthOf } from "./toolParts";
@@ -677,8 +677,16 @@ export function checkGhost(tk: Tools) {
 
 export function layout(tk: Tools, w: NonNullable<ReturnType<typeof world.peek>>) {
   if (tk.lay?.version===w.version) return tk.lay;
-  const net=tk.pickNet, marks=net?.marks, crossings=new Map<number, number[]>();
+  const net=tk.pickNet, marks=net?.marks, crossings=new Map<number, number[]>(), ramps=new Map<number, [number, number][]>();
   const lay=layoutOf(w.edges,w.nodes,{
+    rampsOn:(e)=>{
+      let out=ramps.get(e);
+      if (!out) {
+        const pts=net?.edgePts.get(e), edge=lay.byId.get(e);
+        ramps.set(e,out=pts&&edge?rampSpans(pts,edge.lengthM):[]);
+      }
+      return out;
+    },
     crossingsOn:(e)=>{
       let out=crossings.get(e);
       if (out) return out;

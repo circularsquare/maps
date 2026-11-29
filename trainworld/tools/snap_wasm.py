@@ -1,6 +1,9 @@
 """The two WASM modules, built at the same time (snapbuild.cmd only; `npm run wasm` stays as it is for everyone else).
 
-    python trainworld/tools/snap_wasm.py <track target dir> <demand target dir>     run from trainworld/app
+    python trainworld/tools/snap_wasm.py <track target dir> <demand target dir> [<app dir>]
+
+The build is of the sim/ beside <app dir> (trainworld/app of the tree to build); with no <app dir> that is the current folder, so run
+it from trainworld/app. Given one, it works from any folder.
 
 Same wasm-pack commands as app/package.json (wasm:track, wasm:demand), then the market's corridor file (T-4199) as wasm:demand makes it. Each module's compile is one rustc process on
 one core (one codegen unit, LTO), and the two share a Cargo target dir only by taking turns, so each gets its own.
@@ -24,9 +27,13 @@ DEMAND = ["wasm-pack", "build", "../sim", "--target", "web", "--profile", "wasm"
 def main():
     # wasm-pack prints emoji; a stdout redirected to a log on Windows is cp1252 and would raise on them.
     sys.stdout.reconfigure(errors="replace")
-    if len(sys.argv) != 3:
+    if len(sys.argv) not in (3, 4):
         sys.exit(__doc__)
     track_dir, demand_dir = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
+    app_dir = os.path.abspath(sys.argv[3] if len(sys.argv) == 4 else os.getcwd())
+    if not os.path.isfile(os.path.join(app_dir, "..", "sim", "Cargo.toml")):
+        sys.exit(f"no sim/Cargo.toml beside {app_dir}: give the tree's trainworld/app folder as the third argument, or run from it")
+    os.chdir(app_dir)  # the commands below and ../tools/corridor_file.mjs are relative to it
     if not os.path.isdir(demand_dir) and os.path.isdir(track_dir):
         t = time.time()
         try:

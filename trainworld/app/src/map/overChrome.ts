@@ -5,9 +5,9 @@
 import type { Map as MlMap } from "maplibre-gl";
 
 /** interface the player operates, inside the container */
-const CHROME = "button, input, select, label, a, [data-tip], .tool-bar, .tool-bar-pop, .blueprint-bar, .map-top-left, .map-sky, .map-zoom, .realm-buttons, .maplibregl-control-container";
+const CHROME = "button, input, select, label, a, [data-tip], .tool-bar, .tool-bar-pop, .blueprint-bar, .map-top-left, .map-sky, .map-zoom, .realm-buttons, .maplibregl-control-container"; // i18n-ignore: code id
 /** map-owned marks and handles above the canvas, whose own tags show on purpose */
-const MAP_OWNED = ".cap-mark, .touch-handle, .bp-box, .tool-marks, .stop-marks, .rev-marks, .cap-marks, .stn-labels, .demand-box, .airport-marks, .attraction-marks, .intercity-labels, .tool-tag";
+const MAP_OWNED = ".cap-mark, .touch-handle, .bp-box, .tool-marks, .stop-marks, .rev-marks, .cap-marks, .stn-labels, .demand-box, .airport-marks, .attraction-marks, .intercity-labels, .tool-tag"; // i18n-ignore: code id
 
 export function startOverChrome(map: MlMap) {
   const box = map.getContainer();

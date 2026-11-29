@@ -1,0 +1,119 @@
+{
+ "task": "T-2106",
+ "iso": "IDN",
+ "set": {
+  "teg": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "pur": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "pea": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "cia": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "grg": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "pem": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "lmo": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "pax": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "keb": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "jep": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "luj": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "bnn": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "woi": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mdu": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "pno": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "srn": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "wos": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "gun": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "tea": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "puo": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "kuo": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "den": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "bul": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "lok": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "ktk": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "krn": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "suw": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "lmb": {
+   "module": "admin_totals",
+   "archetype": "C"
+  }
+ },
+ "why": "Indonesia's rows whose people move over 10% when GHSL is scaled to the 2020 census by kabupaten (admin_totals ID, zone rule IDN); the rest move less and stay on GHSL until rebuilt"
+}

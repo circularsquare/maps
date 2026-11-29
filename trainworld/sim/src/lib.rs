@@ -1,6 +1,9 @@
 //! Simulation core, compiled to WebAssembly and run in Web Workers: the track model for the
 //! clock worker, and the demand kernel for the demand workers.
 
+/// Milliseconds on the page's clock (`performance.now()` in wasm), for the laps the DEV timing reads.
+pub mod clock;
+
 /// The demand kernel and the demand workers' API. Behind the `demand` feature; the app's demand
 /// module enables it (`wasm:demand`), the clock worker's module leaves it out.
 #[cfg(feature = "demand")]

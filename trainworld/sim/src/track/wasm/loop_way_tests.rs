@@ -135,8 +135,9 @@ fn a_loop_with_a_way_back_of_its_own_runs_both_ways() {
     // a stop on the westbound leg too (a tram stop on one of a pair of one-way streets)
     let k = a.new_line_id();
     assert_eq!(a.set_line_with_trains(k, &[st[0], st[1], st[2], st[0]], 4, 2, 0, 30.0, 180.0, 0, 0, "K".into()), 0, "{}", a.issue_kinds());
-    // (the click makes its stops three laps long, a separate bug; still no turn)
+    // the station only run 1's leg passes: the circle goes round that way, one lap
     assert_eq!(a.add_stop(k, st[3]), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_stops(k).len(), 5, "one lap, not three: {:?}", a.w.net.line_stops(k));
     assert!(termini(&a).is_empty(), "{:?}", termini(&a));
     assert_eq!(a.remove_line(k), 0, "{}", a.issues());
     let w_b2 = way(&a.w.net, legs[1], true);

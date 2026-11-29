@@ -38,13 +38,15 @@ to 7 and 11 of `docs/adding-a-city-by-hand.md` for it, with the gate (its sectio
     venv\Scripts\python.exe -I trainworld\pipeline\world_run.py status             rows by status, locks held
     venv\Scripts\python.exe -I trainworld\pipeline\world_run.py join               the joint solve for gated rows
     venv\Scripts\python.exe -I trainworld\pipeline\world_run.py join --market-only the market and trips step of a failed join, again
+    venv\Scripts\python.exe -I trainworld\pipeline\world_run.py join --reseam      the solves again where a seamless factor moved
     venv\Scripts\python.exe -I trainworld\pipeline\world_run.py run --rows ist --rebuild T-4659   shipped rows built again on today's code
 
 `--rows a,b` or `--countries GB,PT` instead of `--limit`; `--jobs N` the cores in all (default 2,
 up to 12 on an overnight run Anita approves). A run builds `--workers` rows at once (default N),
 each step of a build on one thread, since a build step keeps about 0.9 of a core busy whatever
 threads it is given (T-966). The workers are the run's slots: a gate chunk takes 2 of them and an
-extract's read 1 while builds go on, builds waiting meanwhile (T-1978, T-1980); the join's steps,
+extract's read 1 while builds go on, builds waiting meanwhile (T-1978, T-1980); a GDAL read of an extract
+waits, under the `osm-open` lock, until its node index (up to 6 GB) fits under Windows' free commit, up to 4 h (T-1080); the join's steps,
 which run with no build, take all N. `--port` its own Vite
 for the browser check (default 6360); a run stops at its start, and before each gate, when
 something already answers on that port (T-1079, T-1986). Set `TW_SIM_DIR` and `TW_CARGO_TARGET_DIR` when the tree's
@@ -58,7 +60,9 @@ from the registry; otherwise it backs up the shared files and the packs of every
 touches (`tools/country/backup.py T123 <batch>`; Istanbul's is about 2 GB, Beijing with Guangzhou 3.6 GB), then sets
 the rows planned and claims them in one plan write, so no other run or replan takes them in between. The old pack
 serves until the new one gates; the run joins and freezes as any run does. It exits 3 when a row ends unshipped,
-printing the `restore.py` command that undoes the batch (only while nothing else has written since). A queue job
+printing the `restore.py` command that undoes the batch (only while nothing else has written since). `--origins f.json`
+(`{id: [lon, lat]}`, as `checks/zone_new_origins.py --out` writes) gives rows a new origin in that same plan write, the
+old one kept as `source.origin_was` (T-1765). A queue job
 for it (`tools/rebuildq.py`) takes `"locks": "own"` and `"backup": false`.
 
 ### Several countries and zone rows
@@ -196,12 +200,15 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   to res-9, `intercity.py --solve <members> --fixed <neighbours> --name <unit>` on every core of
   `--jobs`, with four times the step limit for a unit of over 100 packs, merged again) and gated
   again on what the solve writes only (`pack_gate.py --joint`, T-930): `read_pack` (its gravity check
-  included), `joint_borders`, `mean_commute_km`, every other pack against the snapshot taken before the
+  included), `joint_borders`, `mean_commute_km`, the rates (`school_rate`, `university_rate`, `everyday_purposes`: a solve rewrites
+  the `everyday_kept_*` arrays they read), every other pack against the snapshot taken before the
   solve, and each member against it too, only its gravity allowed to change (`own_pack_unchanged`). The
   checks of a pack's own build (water, stations, people, jobs, routes, schools, hospitals, OSM signals)
   are not run again: the pack is held unchanged, and they read files beside it that may be newer than
-  its build (a water cache rebuilt since failed Kuala Terengganu, T-3656). The browser check and the
-  rates are not part of it. A member missing from the snapshot gets the whole gate. A FAIL restores
+  its build (a water cache rebuilt since failed Kuala Terengganu, T-3656). The browser check is not part of it. The rates run on
+  the test binary the run built, before the solve too: a rate already outside its range then is a WARN, only a
+  rate the solve pushed out FAILs (`TW_EVERYDAY_EXE`; `join` builds it before taking the packs lock, a failed build leaves
+  them SKIP with the reason, never a build per gate). A member missing from the snapshot gets the whole gate. A FAIL restores
   every member from the backup taken before. When only new packs FAIL,
   they park and the group is solved once more without them (a FAIL then parks every new pack of
   that solve); when an older member FAILs, every new pack parks (T-773). A unit's fixed list is
@@ -235,6 +242,20 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
 - **A join costs its groups** (T-2702): a join solves every solve unit a gated pack joined whole (a country's part of
   a group, its neighbours fixed), so 4 rebuilt rows in Mexico cost all Mexico's solve (55 min of the 460 min of that
   join). Batch small fixes in a big country with its next rebuild.
+- **Seamless pairs** (T-2112): every join runs `seams.py` first, so a solve reads the seamless list (zone lines
+  through one continuous city, `borders.json`) that the registered packs make now. A failed `seams.py` only warns.
+  A pair whose factor moved with neither pack in a unit the join solved is named in the report's problems: its
+  packs' solves are stale. `join --reseam` runs `seams.py` and solves again every unit holding a registered pack
+  of a moved pair or a pack whose record is stale (T-4692, below), with the market step and freeze after (`--ids a,b` names the packs instead: a solve that failed,
+  or the ids a join listed; `--dry` prints the moved pairs and the units, writing nothing). A unit that fails is
+  restored and named in the problems; nothing parks. `borders.json` is written before the solves, so a second
+  `--reseam` finds nothing moved: retry with `--ids`. Cost: every unit it touches solves whole, as in "A join
+  costs its groups", so batch it with a country's rebuild.
+- **Seamless factors a pack was solved at** (T-4692): `joint_gravity` writes the seamless factors it read into each solved
+  pack's header (`gravity.joint.seamless`, by the other pack's id; `gravity.joint.packs` is what it loaded). A join ends
+  by naming every registered pack whose record differs from `borders.json` now (the output and the report's
+  `seamless_stale`; a note, not a problem), and `python pipeline/seam_record.py` prints them with the `--ids` list for
+  `join --reseam`. A pack solved before this has no record and is listed as unrecorded, not stale.
 - **The market step again** (T-2777): a join whose market step failed leaves the solves done and the packs shipped.
   `join --market-only` redoes just that step and the routed drives after it, with the id list of the failed join's own `register ... --market
   --trips` line (the last one in the newest `<batch>/join.market.log`; `--from-log <that file>` picks another,
@@ -271,13 +292,14 @@ outlines with no extract read); `wikidata_prefill.py` (200 ids a query, the band
 `campus_pools.py build`, the world table each institution's count is shared over, T-3273); `merge_cells --through` with
 `--keep-going`, "tier0 {id} --education --airports" on the packs whose airport audit names an airport and
 "--education" on the rest (`--airports-only`: "tier0 {id} --airports" on the first alone; `--with lon,seo,sha` adds
-hand-made tier 0 packs; `--backup NAME` backs up into `data/work/NAME/`); `cross_everyday --group auto`; `market_zones --full --workers N`; every zone's
+hand-made tier 0 packs; `--through "tier0 {id} --everyday"` runs that step on every pack instead, the everyday destinations
+alone; `--backup NAME` backs up into `data/work/NAME/`); `cross_everyday --group auto`; `market_zones --full --workers N`; every zone's
 `localTrips`; the figures gate (`pack_gate.py --no-browser`) in N processes; `t2213_packs_load.py` against
 the baseline; `freeze.py`. Logs and times in `../artifacts/trainworld/light_pass/<batch>/`. A pack whose
 step failed stays res-9 in data/packs and the run stops after that step, listing them (`failed.txt`):
 `--from through --ids <failed.txt>`, then `--from cross`. `plan` prints the id lists and writes nothing.
 Hand packs (the US metros, lon, par, tor, sao, the Japan metros) are not plan rows and are left as they are.
-`seams.py` (T-2112) is not a step: its seamless list feeds only the joint gravity, and the pass solves nothing.
+`seams.py` is not run by it: its seamless list feeds only the joint gravity, and the pass solves nothing (a join runs it, T-2112).
 
 ### Status, stopping and faults
 
@@ -376,10 +398,15 @@ sources. Each field comes from the row or a rule:
   the unit's own polygon when that is at least a tenth of it, and the build prints each such unit
   (T-610); a NUTS-3 unit's polygon may not ship (non-commercial terms), so its gap takes the
   geoBoundaries units lying mostly inside it instead, at the finest level with an open licence
-  (T-925, data-register.md). Units are clipped to the OSM coastline, holes filled, coastal land within 3 km of the units that none of them covers (reclaimed after the polygons were drawn: Shenzhen's Houhai, 6 km2) joins the unit it borders longest when units and sea close it in (`osm_units.reclaimed`, T-3428), the outline cut along every
+  (T-925, data-register.md). Units are clipped to the OSM coastline, holes filled, coastal land within 3 km of the units that none of them covers (reclaimed after the polygons were drawn: Shenzhen's Houhai, 6 km2) joins the unit it borders longest when units and sea close it in (`osm_units.reclaimed`, T-3428), a tenth or
+  more of another plan row's geoBoundaries unit (outside the row's own units) left out, since that row's build fills
+  so much from the unit's polygon (`osm_units.held_land`, T-3033: a thinner overlap along a shared border stays,
+  OSM's line; the build prints the rows that take the land back at their next build, and it is in no zone until
+  then), the outline cut along every
   existing pack, and pieces under 0.05 km2 or with nobody in them (GHSL 100 m) dropped, unless a piece with nobody
   in it holds 0.2 km2 of GHSL built surface (all buildings, 2020, `BUILT_KEEP_M2`; T-3375: Singapore's Jurong Island
-  and Sentosa, which have no residents; an empty islet or a reserve has next to none). Units with
+  and Sentosa, which have no residents; an empty islet or a reserve has next to none; whole units with no
+  residents beside a metro join it in the plan instead, docs/zones.md 2). Units with
   their OSM names go to `data/work/<id>.units.geojson`, the outline to `.outline.geojson`;
   `osm_units.py <id>` writes them and prints each unit's match.
 - **From the row**: origin, region name, `utc_offset`, `iso2`, the extracts (also the water
@@ -405,8 +432,9 @@ sources. Each field comes from the row or a rule:
   | france | outline (départements from their communes), population by commune, INSEE jobs by commune of work, work from home 0.12 | NUTS-3 units to départements by name |
   | germany | outline (Kreise, VG250), Zensus 100 m population scaled to Gemeinden, Pendlerrechnung jobs, work from home 0.10 | NUTS-3 units to Kreise by VG250's `NUTS` |
   | usa | outline (TIGER/Line counties drawn, the cartographic ones as footprint), people by 2020 block less institutions, LODES WAC jobs and sectors (newest year back to 2016), ACS work from home over the row's counties, the US curve and state factor 0.23 with each cell's state as its region; per-state caches in `data/work/usa/` (`usa.py state <fips>` ahead of a run, `usa.py check <id>` for figures by county) | US rows (unit set USA, county GEOIDs); Puerto Rico rows (PRI) take the outline, people and work from home only |
-  | brazil | population by 2022 census tract (the states' GeoPackages in `data/raw/tier0/brazil/`, 1.5 GB) | every Brazilian row, zones too (T-2437) |
+  | brazil | population by 2022 census tract (the states' GeoPackages in `data/raw/tier0/brazil/`, 1.5 GB); RAIS jobs at CNEFE's addresses up to PNAD's people at work (caches `rais_2025_cep.npz`, `cnefe_cep_cells.npz` there; `brazil.py check <ids>` for figures against a built row) | every Brazilian row, zones too (T-2437, T-3747) |
   | canada | everyday destinations by census tract of work | any province |
+  | mexico | population by urban AGEB and rural locality (census 2020), DENUE jobs and everyday destinations (SCIAN 46 + 81 errands, 71 + 72 leisure; errand share of jobs allowed up to 30%) | every Mexican row, zones too (T-2080, T-2081, T-2558) |
   | australia | population by 2021 census SA1 (ABS ArcGIS layer, no account) | every Australian row, zones too (T-1857) |
   | china, india, korea, nigeria | none | |
 

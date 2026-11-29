@@ -1,0 +1,19 @@
+{
+ "task": "T-3033",
+ "iso": "RUS",
+ "moves": [
+  [
+   "50074027B12162041502673",
+   "Sosnovy Bor",
+   "jac",
+   "sai"
+  ],
+  [
+   "50074027B74120248027506",
+   "городской округ Хасавюрт",
+   "boy",
+   "khy"
+  ]
+ ],
+ "why": "Sosnovy Bor lies apart from Jaama and goes to St Petersburg; Khasavyurt city lies apart from Botlikhsky and goes to Khasavyurtovsky (T-3033)"
+}

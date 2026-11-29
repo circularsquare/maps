@@ -845,7 +845,7 @@ function oomNow() {
   dead = true;
   let memBytes = 0;
   try { memBytes = wasm_memory_bytes(); } catch { /* the module has not started */ }
-  sendMessage({ kind: "dead", error: "RuntimeError: unreachable executed", panic: "out of memory: 57318568 bytes could not be allocated", memBytes });
+  sendMessage({ kind: "dead", error: "RuntimeError: unreachable executed", panic: "out of memory: 57318568 bytes could not be allocated", memBytes }); // i18n-ignore: diagnostics, not shown to players
 }
 /** `debugPanic` now: a panic swallowed (as a pack's rejection once swallowed one), then the next
  * call on the object finds its borrow held: the pair of errors T-1174 saw, in that order */
@@ -913,11 +913,22 @@ class Work {
   private expQ = PERIODS.map(() => 0);
   private nQ = PERIODS.map(() => 0);
   private curQ = -1;
+  /** T-4361: units not ended by stage (the unit in hand counts), and those before the view's figures; the time between a
+   * unit's end and the next one's begin in the same stage (a cluster's set-up, the market between rounds), which no unit
+   * counts: their sum and number, and when and in which stage the last unit ended */
+  private nLeft: [number, number] = [0, 0];
+  private viewNLeft: [number, number] = [0, 0];
+  private gapSum: [number, number] = [0, 0];
+  private gapN: [number, number] = [0, 0];
+  private endedAt = -1;
+  private endedStage = -1;
   constructor(readonly version: number) {}
   /** `exp`: the units' expected ms in all, null when they have none (negative units, `exp` too, take
    * back units planned that will not run); `q` the units' period; `size` each one's populations */
   plan(stage: 0 | 1, units: number, exp: number | null, view: boolean, q: number, size: number, late = false) {
     this.of[stage] += units;
+    this.nLeft[stage] = Math.max(0, this.nLeft[stage] + units);
+    if (view || (this.viewAll && stage === 1)) this.viewNLeft[stage] = Math.max(0, this.viewNLeft[stage] + units);
     if (exp === null) { this.blind[stage] += units * size; if (late) this.blindLate[stage] += units * size; } else this.left[stage] += exp;
     if (view || (this.viewAll && stage === 1)) { if (exp === null) { this.viewBlind[stage] += units * size; if (late) this.viewBlindLate[stage] += units * size; } else this.viewLeft[stage] += exp; }
     if (stage === 1 && q >= 0 && exp !== null) this.leftQ[q] += exp;
@@ -930,6 +941,7 @@ class Work {
     this.curView = view || (this.viewAll && stage === 1);
     this.curQ = stage === 1 ? q : -1;
     this.t0 = performance.now();
+    if (this.endedStage === stage) { this.gapSum[stage] += this.t0 - this.endedAt; this.gapN[stage]++; }
     this.send(true);
   }
   /** `ran`: false for a unit that turned out to have nothing to do, whose time says nothing of the pace */
@@ -964,6 +976,10 @@ class Work {
         if (ran) { this.ranQ[q] += took; this.expQ[q] += this.cur; this.nQ[q]++; }
       }
     }
+    this.nLeft[s] = Math.max(0, this.nLeft[s] - 1);
+    if (this.curView) this.viewNLeft[s] = Math.max(0, this.viewNLeft[s] - 1);
+    this.endedAt = performance.now();
+    this.endedStage = s;
     this.cur = null;
     this.curSize = 0;
     this.curLate = false;
@@ -976,13 +992,17 @@ class Work {
   dropLocal() {
     this.of[0] = this.done[0];
     this.left[0] = this.blind[0] = 0;
+    this.nLeft[0] = 0;
+    this.viewNLeft = [0, this.nLeft[1]];
     this.viewLeft = [0, this.left[1]];
     this.viewBlind = [0, this.blind[1]];
     this.viewAll = true;
     this.send(false);
   }
   send(busy: boolean) {
-    sendMessage({ kind: "work", version: this.version, stage: this.stage, busy, done: [...this.done], of: [...this.of], unitMs: [...unitMsLast], left: [...this.left], blind: [...this.blind], cur: busy ? this.cur : null, curSize: busy ? this.curSize : 0, sizeMs: [0, 1].map((s) => (this.sized[s] > 0 ? this.sizedMs[s] / this.sized[s] : 0)) as [number, number], blindLate: [...this.blindLate], viewBlindLate: [...this.viewBlindLate], curLate: busy && this.curLate, sizeMsLate: [0, 1].map((s) => (this.sizedLate[s] > 0 ? this.sizedLateMs[s] / this.sizedLate[s] : 0)) as [number, number], ran: [...this.ran], ranExp: [...this.ranExp], ranN: [...this.ranN], viewLeft: [...this.viewLeft], viewBlind: [...this.viewBlind], curView: busy && this.curView, leftQ: [...this.leftQ], ranQ: [...this.ranQ], expQ: [...this.expQ], nQ: [...this.nQ], curQ: busy ? this.curQ : -1 });
+    // the gaps still to come: each unit after the one in hand at this stage's mean gap so far
+    const gapLeft = (n: [number, number], inHand: boolean) => [0, 1].map((s) => (this.gapN[s] > 0 ? (this.gapSum[s] / this.gapN[s]) * Math.max(0, n[s] - (inHand && this.stage === s ? 1 : 0)) : 0)) as [number, number];
+    sendMessage({ kind: "work", version: this.version, stage: this.stage, busy, done: [...this.done], of: [...this.of], unitMs: [...unitMsLast], left: [...this.left], blind: [...this.blind], cur: busy ? this.cur : null, curSize: busy ? this.curSize : 0, sizeMs: [0, 1].map((s) => (this.sized[s] > 0 ? this.sizedMs[s] / this.sized[s] : 0)) as [number, number], blindLate: [...this.blindLate], viewBlindLate: [...this.viewBlindLate], curLate: busy && this.curLate, sizeMsLate: [0, 1].map((s) => (this.sizedLate[s] > 0 ? this.sizedLateMs[s] / this.sizedLate[s] : 0)) as [number, number], sizedLate: [...this.sizedLate], ran: [...this.ran], ranExp: [...this.ranExp], ranN: [...this.ranN], viewLeft: [...this.viewLeft], viewBlind: [...this.viewBlind], curView: busy && this.curView, leftQ: [...this.leftQ], ranQ: [...this.ranQ], expQ: [...this.expQ], nQ: [...this.nQ], curQ: busy ? this.curQ : -1, gapLeft: gapLeft(this.nLeft, busy), viewGapLeft: gapLeft(this.viewNLeft, busy && this.curView) });
   }
 }
 let work: Work | null = null;
@@ -2065,11 +2085,26 @@ function marketCorridors(parts: IntercityApi[], q: number) {
 }
 
 /**
- * T-409: the market's figures in period q over its parts (`jobClusters` order). Each part's rail
- * is its own network's; the trips, pairs and corridor trips need no network and are the same in
- * every part, so they are taken once. One part gives its own figures as they are.
+ * T-4192: the market's parts with the one that answers what needs no network first. A part keeps the composition it
+ * was made from while its key lasts, so parts can hold fewer packs than the market of every open pack (`intercity`),
+ * which is what a reload composes every part from: a part of that composition goes first, else `intercity` itself,
+ * answering as on no network (`bare`: no rail of its own, solved or not).
  */
-function marketFigures(parts: IntercityApi[], q: number) {
+function newestFirst(parts: IntercityApi[]): { parts: IntercityApi[]; bare: IntercityApi | null } {
+  const comp = intercity && composedOf.get(intercity);
+  if (!parts.length || !comp) return { parts, bare: null };
+  const k = parts.findIndex((p) => composedOf.get(p) === comp);
+  if (k === 0) return { parts, bare: null };
+  if (k > 0) return { parts: [parts[k], ...parts.slice(0, k), ...parts.slice(k + 1)], bare: null };
+  return { parts: [intercity!, ...parts], bare: intercity };
+}
+/**
+ * T-409: the market's figures in period q over its parts (`jobClusters` order). Each part's rail
+ * is its own network's; the trips, pairs and corridor trips need no network, so they are taken once,
+ * from the newest composition (`newestFirst`). One part gives its own figures as they are.
+ */
+function marketFigures(held: IntercityApi[], q: number) {
+  const { parts, bare } = newestFirst(held);
   const of = (read: (p: IntercityApi) => Float64Array, rail: (i: number) => boolean) => {
     let out: number[] = [];
     for (const p of parts) {
@@ -2082,18 +2117,20 @@ function marketFigures(parts: IntercityApi[], q: number) {
   };
   // round, trips, rail, 0, ms, pairs, segments over seats, then the worst loads: the largest part's;
   // then the fare sensitivity (T-1300)
-  const summary = of((p) => p.summary(q), (i) => i === 2 || i === 4 || i === 6 || i >= 10);
-  if (parts.length > 1 && summary.length) for (const i of [7, 8, 9]) summary[i] = Math.max(...parts.map((p) => p.summary(q)[i] ?? 0));
+  const summary = of((p) => (p === bare ? p.bare_summary(q) : p.summary(q)), (i) => i === 2 || i === 4 || i === 6 || i >= 10);
+  if (bare && summary.length) summary[0] = held.map((p) => p.summary(q)).find((v) => v.length)?.[0] ?? 0;
+  if (parts.length > 1 && summary.length) for (const i of [7, 8, 9]) summary[i] = Math.max(...held.map((p) => p.summary(q)[i] ?? 0));
   // the longer trips, the commutes, the everyday pairs (T-1175), then (T-1229) the pairs by purpose,
   // four each: only the rail is a part's own
-  const ps = of((p) => p.part_summary(q), (i) => (i < 6 ? i % 2 === 1 : i >= 8 && (i - 8) % 4 === 1));
-  // T-1175: the everyday pairs' walkers are every pair's with no rail (the same in every part) less
-  // those each part's rail takes, in all and for each purpose
+  const partSummary = (p: IntercityApi) => (p === bare ? p.bare_part_summary(q) : p.part_summary(q));
+  const ps = of(partSummary, (i) => (i < 6 ? i % 2 === 1 : i >= 8 && (i - 8) % 4 === 1));
+  // T-1175: the everyday pairs' walkers are every pair's with no rail (the first part's) less
+  // those each part's rail takes (its own with no rail less its own), in all and for each purpose
   if (parts.length > 1 && ps.length >= 7) {
-    const each = parts.map((p) => p.part_summary(q)).filter((v) => v.length >= 7);
+    const each = parts.map(partSummary).filter((v) => v.length >= 7);
     for (const [at, base] of [[6, 7], ...Array.from({ length: Math.max(0, (ps.length - 8) >> 2) }, (_, k) => [8 + 4 * k + 2, 8 + 4 * k + 3])]) {
       const b = each[0][base] ?? each[0][at];
-      ps[at] = Math.max(0, b - each.reduce((s, v) => s + (b - v[at]), 0));
+      ps[at] = Math.max(0, b - each.reduce((s, v) => s + ((v[base] ?? b) - v[at]), 0));
     }
     if (summary.length) summary[3] = ps[6];
   }
@@ -2103,15 +2140,15 @@ function marketFigures(parts: IntercityApi[], q: number) {
     ...marketCorridors(parts, q),
     // T-378: the same in every part
     elsewhere: parts.length ? Array.from(parts[0].elsewhere(q)) : [],
-    everydayPlaces: everydayPlaces(parts, q),
+    everydayPlaces: everydayPlaces(parts, bare, q),
   };
 }
 /** T-3503: the everyday outings across a zone line by place in period q over the market's parts,
  * five numbers a place with any (place, legs, rail legs, walking legs, no-way legs): the legs and the walking
  * with no rail the same in every part, the rail each part's own and the walkers each part's rail takes. */
-function everydayPlaces(parts: IntercityApi[], q: number): number[] {
+function everydayPlaces(parts: IntercityApi[], bare: IntercityApi | null, q: number): number[] {
   const out: number[] = [];
-  for (const [p, [legs, rail, walk, , apart, apartRail]] of mergedEveryday(parts.map((p) => p.everyday_place_legs(q)))) out.push(p, legs, rail, Math.max(0, walk), Math.max(0, apart - apartRail));
+  for (const [p, [legs, rail, walk, , apart, apartRail]] of mergedEveryday(parts.map((p) => (p === bare ? p.bare_everyday_place_legs(q) : p.everyday_place_legs(q))))) out.push(p, legs, rail, Math.max(0, walk), Math.max(0, apart - apartRail));
   return out;
 }
 /** Each part's `everyday_place_legs` (or `everyday_partner_legs`) answer for one period as one by place: legs, rail, walking, walking with no
@@ -2129,10 +2166,11 @@ function mergedEveryday(answers: ArrayLike<number>[]): Map<number, [number, numb
 }
 /** T-4610: one place's everyday outings across its lines over `periods`, by partner place: four numbers each
  * (place, legs, rail legs, walking legs), each part's rail added as `everydayPlaces` does. */
-function everydayPartners(parts: IntercityApi[], periods: number[], place: number): Float64Array {
+function everydayPartners(held: IntercityApi[], periods: number[], place: number): Float64Array {
   const by = new Map<number, [number, number, number]>();
+  const { parts, bare } = newestFirst(held);
   for (const q of periods) {
-    for (const [p, [legs, rail, walk]] of mergedEveryday(parts.map((x) => x.everyday_partner_legs(q, place)))) {
+    for (const [p, [legs, rail, walk]] of mergedEveryday(parts.map((x) => (x === bare ? x.bare_everyday_partner_legs(q, place) : x.everyday_partner_legs(q, place))))) {
       const e = by.get(p) ?? by.set(p, [0, 0, 0]).get(p)!;
       e[0] += legs; e[1] += rail; e[2] += Math.max(0, walk);
     }

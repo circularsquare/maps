@@ -13,7 +13,8 @@ apart, and merges them into app/src/game/registry.json (`place`, `country`, `mar
 `market.places`) and the rows into app/src/game/market-rows.json (T-776, market_rows.py). A new zone
 needs only its own file and this merge. Only the rows a changed, new or gone zone file can reach are
 worked out again (T-929, `plan_rows`; data/work/market_rows.inputs.json records what each row was made
-from); a change to the sim crate's sources or the market rule redoes them all.
+from); a change to the sources market_pack is built from (cargo's dep-info, simbin.source_sha) or to the
+market rule redoes them all.
 
 A zone's file holds its endpoint sites (its pack's cells in 600 m squares of its own pack frame),
 each site's parking for an arriving car and the people of its H3 r5 cell (the long-haul tail's
@@ -45,6 +46,7 @@ from build_city import R_EARTH
 from intercity import park_by_cell
 import market_rows
 import shared_lock
+from maps_root import MAPS
 import simbin
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -122,7 +124,7 @@ SITE_M, ZONE_M = 600, 6000
 # FR24 file, read here only: its terms forbid passing the data on, so only these choices leave it
 # (without it: large airports, no direct flights).
 OURAIRPORTS_CSV = ROOT / "data/raw/t142b/ourairports-airports.csv"
-FLIGHTS = ROOT.parent / "flights/routes_fr24.json"
+FLIGHTS = MAPS / "flights/routes_fr24.json"
 AIR_RADIUS_KM, AIR_MIN_PAX, DIRECT_MIN_PAX, AIR_MAX = 150.0, 1e6, 5e4, 8
 AIR_SOURCE = "airports: OurAirports (public domain), chosen and flagged direct by FR24 passengers (maps/flights, offline, T-378)"
 
@@ -587,7 +589,10 @@ def plan_rows(reg, have, code, full=False):
             w = was.get(c["id"], {})
             cur[c["id"]] = (c["place"], w["pack"] if w.get("stat") == st else _sha(p.read_bytes()), st)
     record = {"code": code, "rule": rule, "packs": cur}
-    if full or old is None or old.get("code") != code or old.get("rule") != rule:
+    why = ("--full" if full else "no inputs record" if old is None else "the sim's sources changed (T-2095)"
+           if old.get("code") != code else "the market rule changed" if old.get("rule") != rule else None)
+    if why:
+        print(f"market rows: every row, since {why}", flush=True)
         return None, None, record
     changed = [i for i, (pl, h, _) in cur.items()
                if i not in was or was[i]["place"] != pl or was[i]["pack"] != h or i not in have or _row_sha(have[i]) != was[i]["row"]]
@@ -833,7 +838,7 @@ def _main(args):
     have = market_rows.load(ROOT)
     # keyed on the sim's sources, not the binary's bytes: each run's sim copy builds its own binary,
     # which redid every row (3-4 minutes) at a run's first market step (T-1976)
-    want, compose, record = plan_rows(reg, have, simbin.source_sha(ROOT), full="--full" in args)
+    want, compose, record = plan_rows(reg, have, simbin.source_sha(ROOT, "market_pack"), full="--full" in args)
     if want is None:
         subprocess.run([str(exe), "--root", str(ROOT), "--out", str(rows)], check=True)
         got = json.loads(rows.read_text(encoding="utf-8"))

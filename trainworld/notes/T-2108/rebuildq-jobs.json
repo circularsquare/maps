@@ -1,0 +1,35 @@
+{
+  "jobs": [
+    {
+      "id": "t2108-nz",
+      "task": "T-2108",
+      "what": "New Zealand's 6 packs (auc hml weg cri dun whn) built again with jobs from Stats NZ's 2025 employee counts by SA2 (admin_totals NZ jobs), then the join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "auc,hml,weg,cri,dun,whn",
+        "--rebuild",
+        "T-2108",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6394"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 40,
+      "note": "jobs change, people stay on the 2023 census; exit 3 names the restore.py undo; afterwards `admin_totals.py jobs NZ` reads the built packs against the dry figures in notes/T-2108.md"
+    }
+  ]
+}

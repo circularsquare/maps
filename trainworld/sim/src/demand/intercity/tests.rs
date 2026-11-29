@@ -971,7 +971,7 @@ fn everyday_pairs_by_purpose_in_selections_and_the_explorer() {
         for k in (0..KIND_COUNT).filter(|&k| k != 0 && k != 5) {
             assert!((0..4).all(|i| s[8 + 4 * k + i] == 0.), "kind {k} has no pairs");
         }
-        let by = a.everyday_by_place(q);
+        let by = a.everyday_by_place(q, a.per(q));
         assert_eq!(by.len(), 3 * np * KIND_COUNT);
         for k in 0..KIND_COUNT {
             for i in 0..3 {
@@ -1181,6 +1181,37 @@ fn zone_legs_add_up_to_a_whole_place_selection() {
             assert!((r[1] - c[1]).abs() <= 1e-9 * c[1] && (r[2] - c[2]).abs() <= 1e-9 * c[1].max(1.));
         }
     }
+}
+/// T-4192: the figures that need no network, answered unsolved as on no network (`bare_*`), are a solved
+/// period's to the bit, with no rail
+#[test]
+fn bare_figures_are_the_solved_ones_with_no_rail() {
+    let packs = world_packs();
+    let rows = rows_json(&packs);
+    let mut e_packs = packs.clone();
+    e_packs[0] = with_everyday(&packs[0], [1000., 100.], true);
+    let mut a = IntercityApi::new(&composition(&e_packs, Some(&rows))).unwrap();
+    let bare = a.beside();
+    world_lines(&mut a, true, true);
+    solve_all(&mut a);
+    assert!(bare.summary(0).is_empty() && bare.part_summary(0).is_empty() && bare.everyday_place_legs(0).is_empty());
+    let mut rail = 0f64;
+    for q in 0..PERIODS {
+        let (s, p) = (a.summary(q), a.part_summary(q));
+        let (bs, bp) = (bare.bare_summary(q), bare.bare_part_summary(q));
+        rail += s[2];
+        assert_eq!((bs.len(), bs[1], bs[3], bs[5]), (s.len(), s[1], p[7], s[5]));
+        assert_eq!(bp.len(), p.len());
+        for i in (0..p.len()).filter(|&i| if i < 8 { matches!(i, 0 | 2 | 4 | 7) } else { (i - 8) % 4 != 1 && (i - 8) % 4 != 2 }) {
+            assert_eq!(bp[i], p[i], "period {q} part_summary {i}");
+        }
+        assert!(bp.iter().enumerate().all(|(i, v)| if i < 6 { i % 2 == 0 || *v == 0. } else { true }));
+        let free = |v: Vec<f64>| v.chunks_exact(7).map(|c| [c[0], c[1], c[4], c[5]]).collect::<Vec<_>>();
+        assert_eq!(free(bare.bare_everyday_place_legs(q)), free(a.everyday_place_legs(q)));
+        assert_eq!(free(bare.bare_everyday_partner_legs(q, 0)), free(a.everyday_partner_legs(q, 0)));
+        assert!(bare.bare_everyday_place_legs(q).chunks_exact(7).all(|c| c[2] == 0. && c[6] == 0. && c[3] == c[4]));
+    }
+    assert!(rail > 0., "the lines carry rail");
 }
 #[test]
 fn places_not_open_answer_by_place() {

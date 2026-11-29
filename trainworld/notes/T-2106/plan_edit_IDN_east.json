@@ -1,0 +1,108 @@
+{
+ "task": "T-2106",
+ "iso": "IDN",
+ "set": {
+  "sma": {
+   "module": "admin_totals",
+   "archetype": "C",
+   "gate_relax": {
+    "pop_vs_plan": "T-2106: the 2020 census by kabupaten, 0.61x the plan's GHSL people (Samarinda)"
+   }
+  },
+  "kpu": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "sgg": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "ktp": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "smb": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "bne": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "kuk": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "kub": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "kuu": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "kep": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "luw": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mih": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "klk": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "gon": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "ktg": {
+   "module": "admin_totals",
+   "archetype": "C",
+   "gate_relax": {
+    "pop_vs_plan": "T-2106: the 2020 census by kabupaten, 0.60x the plan's GHSL people (Kota Gorontalo)"
+   }
+  },
+  "kee": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "kex": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "wak": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "hlm": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "kto": {
+   "module": "admin_totals",
+   "archetype": "C",
+   "gate_relax": {
+    "pop_vs_plan": "T-2106: the 2020 census by kabupaten, 0.61x the plan's GHSL people (Kota Ambon)"
+   }
+  },
+  "hla": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "keu": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mle": {
+   "module": "admin_totals",
+   "archetype": "C"
+  }
+ },
+ "why": "Indonesia's rows whose people move over 10% when GHSL is scaled to the 2020 census by kabupaten (admin_totals ID, zone rule IDN); the rest move less and stay on GHSL until rebuilt"
+}

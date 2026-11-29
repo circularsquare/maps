@@ -86,7 +86,7 @@ export class ParkingLots {
     // again after a lost context (T-953): the old buffers are gone, the renderer uploads anew
     this.vao = this.buf = null;
     this.count = this.drawCount = 0;
-    this.prog = compileOptional(gl, VS, FS, "car parks");
+    this.prog = compileOptional(gl, VS, FS, "car parks"); // i18n-ignore: diagnostics, not shown to players
     if (this.prog) this.u = uniforms(gl, this.prog, [...PROJECT_UNIFORMS, "u_viewport", "u_fill", "u_line", "u_dpr"]);
   }
 

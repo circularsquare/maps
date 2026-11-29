@@ -343,9 +343,15 @@ pub fn border(borders: &Value, a: &str, b: &str) -> f64 {
     borders["national"][key.as_str()].as_f64().or(borders["national_default"].as_f64()).unwrap_or(1.0)
 }
 
+/// T-2984: the hand list's (`pipeline/border_pairs.json`) factor for two named packs, in either order;
+/// it wins over the country factors, and joint_gravity reads it the same way for the commutes.
+pub fn named_pair(pairs: &Value, a: &str, b: &str) -> Option<f64> {
+    pairs["pairs"].as_array()?.iter().find(|p| matches!((p["a"].as_str(), p["b"].as_str()), (Some(x), Some(y)) if (x == a && y == b) || (x == b && y == a)))?["factor"].as_f64()
+}
+
 /// The unit's draw: every solved pack's zones over every pack's within `REACH_KM`, on `threads`
 /// threads.
-pub fn run(packs: &mut [CrossPack], borders: &Value, threads: usize) -> Unit {
+pub fn run(packs: &mut [CrossPack], borders: &Value, pairs: &Value, threads: usize) -> Unit {
     let n = packs.len() as f64;
     let world = Frame::lcc(packs.iter().map(|p| p.origin.0).sum::<f64>() / n, packs.iter().map(|p| p.origin.1).sum::<f64>() / n);
     let mut squares: Vec<(u32, i32, i32)> = vec![];
@@ -372,7 +378,7 @@ pub fn run(packs: &mut [CrossPack], borders: &Value, threads: usize) -> Unit {
             .collect();
     }
     let packs: &[CrossPack] = packs;
-    let factor: Vec<Vec<f64>> = packs.iter().map(|a| packs.iter().map(|b| border(borders, &a.country, &b.country)).collect()).collect();
+    let factor: Vec<Vec<f64>> = packs.iter().map(|a| packs.iter().map(|b| named_pair(pairs, &a.id, &b.id).unwrap_or_else(|| border(borders, &a.country, &b.country))).collect()).collect();
     // every zone in 10 km buckets of the unit's frame
     let bucket_m = 10_000.0;
     let bucket = |x: f64| (x / bucket_m).floor() as i32;
@@ -713,5 +719,30 @@ impl Unit {
             "walk": pairs.iter().map(|x| r(x.4, 1e4)).collect::<Vec<_>>(),
             "kept": kept,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn named_pairs_read_either_way_and_name_real_packs() {
+        let root = format!("{}/..", env!("CARGO_MANIFEST_DIR"));
+        let pairs: Value = serde_json::from_str(&std::fs::read_to_string(format!("{root}/pipeline/border_pairs.json")).unwrap()).unwrap();
+        assert_eq!(named_pair(&pairs, "gaz", "nbl"), Some(0.0));
+        assert_eq!(named_pair(&pairs, "nbl", "gaz"), Some(0.0));
+        assert_eq!(named_pair(&pairs, "ram", "jer"), named_pair(&pairs, "jer", "ram"));
+        assert!(named_pair(&pairs, "jer", "ram").unwrap() > 0.01, "the Jerusalem halves sit above IL|PS");
+        assert_eq!(named_pair(&pairs, "tel", "ram"), None);
+        // a mistyped id would leave its pair unused without a word: every id is a pack in the world plan
+        let plan = std::fs::read_to_string(format!("{root}/pipeline/world_plan.json")).unwrap();
+        for p in pairs["pairs"].as_array().unwrap() {
+            for k in ["a", "b"] {
+                assert!(plan.contains(&format!("\"id\": \"{}\"", p[k].as_str().unwrap())), "{p}");
+            }
+            let f = p["factor"].as_f64().unwrap();
+            assert!((0.0..=1.0).contains(&f), "{p}");
+        }
     }
 }

@@ -386,7 +386,7 @@ the button is gone.
   make trains wait 2 s or more (a line alone queues only once over capacity, so a 99% tag with no wait is no problem) [T-2945], one row per
   kind by one station with the worst delay, red ones first ("Flat crossing near 14 St/6 Av", then
   the tag's "+3:40" or "104%"); lines leaving riders at the platform (a person and the count, both red; the row reads "{line} crowding") [T-2934, T-2944] where
-  at least 3% of those who wanted their trains and 10 riders were left in the past 24 hours; lines
+  at least 3% of those who came for their trains (each once) and 10 riders were left in the past 24 hours; lines
   whose trains left full at least a quarter of the time with fewer left behind (a train and
   "26/81", same label); a bus line's hovers say buses and a ferry's boats [T-2941]; last, lines with no stations (its chip, an alert mark, the hover "No stations"; a click
   selects the line). Within a kind the bigger figure goes first. A row's hover ends with a line starting
@@ -1448,8 +1448,10 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   name; the server refuses a title or display name its word filter blocks), the **Let others open a copy** tick (on by default; a share again keeps the tick as
   it was last sent), Share network or Share again, Stop sharing, Copy link once shared, and the people icon to
   Community.
-- **The link**: `<the game's address>?share=<id>` opens the game (start menu or not) with Community on that share;
-  works with no account. The switch leaves the address bar at once. A hidden, banned or deleted share's link
+- **The link** [T-3738]: on anita.garden `anita.garden/trainsworld/s/<id>` (Copy link), a path of its own that a Cloudflare Worker
+  answers with the share's picture, title and counts for link previews and a redirect to `<the game's address>?share=<id>`;
+  elsewhere (local, preview hosts) the link is that `?share=<id>` address itself. Both open the game (start menu or not)
+  with Community on that share, and `?share=` links posted before still do; works with no account. The switch leaves the address bar at once. A hidden, banned or deleted share's link
   says "This network isn't shared anymore." over the Random page, the same for each.
 - **View** [T-3257] downloads the share's save, checks it (`game/sharedSave.ts`: sizes capped before and while
   unpacking, the header walked with limits and each field's type checked, unknown fields dropped, the file
@@ -1751,7 +1753,8 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   remembered load, the last such wait) shows its fraction to the power 1.7 (the model ran ahead of the clock early:
   T-2638, notes/T-2638.md), its 90% at half the bar (her 11-22 call), and goes no further until the work is done or
   bounded. Bounded is a solve's share of its wait by its workers' time left (`editLeftOf`): every unit still to run
-  timed at this solve's own pace (a unit of its stage has ended on that worker) and none in hand past its time at
+  timed at this solve's own pace (a unit of its stage has ended on that worker; the time between units, which no
+  unit counts, at the mean each worker has measured in the stage so far [T-4361]) and none in hand past its time at
   that pace, the card's other stages done; and counted downloads (terrain). A bounded share runs the bar from where
   it stands to the top in step with it; where the bound lapses (a unit over its time, a wait for the next unit
   longer than what the units have left, the stretch after the last unit until the figures show) the bar holds, and
@@ -1795,7 +1798,7 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   ("Loading Boston, 37%. Loading city data"); in a narrow bar the thin bar goes first, then the
   text ends in an ellipsis. It ends once the cities' packs are open, except a city with no figures on the map yet,
   which waits for the solve that gives it some; a city with figures (from a look at it: zones open bare first) is
-  then in the calculation the status shows as calculating trips [T-4359]. A zone's own bar says "Loading city data"
+  then in the calculation the status shows as calculating trips [T-4359]. The load holds only the cities wanted now: one the view has left drops out of it and closes on its own timer [T-4362]. A zone's own bar says "Loading city data"
   only until its packs are open, then "Calculating trips".
 - **Terrain on its way** [T-2613, notes/T-2613.md]: after a city's "Loading data" and before every
   case below, the status says "Downloading terrain…" with the spinner once a terrain download has

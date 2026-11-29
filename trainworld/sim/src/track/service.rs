@@ -12,6 +12,7 @@ use super::profile::{self, Hold, Profile};
 
 pub mod bends;
 pub mod check;
+pub mod tripkey;
 
 /// One direction of a line. Offsets are metres along this direction's path, from the first
 /// stop's node.
@@ -2661,7 +2662,7 @@ impl Service {
     }
 
     /// Line `l`'s trips drawn in `[t0, t1)` onto `out`; `buf` is scratch.
-    fn line_window(&self, net: &Network, l: usize, t0: f64, t1: f64, buf: &mut Vec<Trip>, out: &mut Vec<Trip>) {
+    pub(crate) fn line_window(&self, net: &Network, l: usize, t0: f64, t1: f64, buf: &mut Vec<Trip>, out: &mut Vec<Trip>) {
         let ls = &self.lines[l];
         if !ls.running {
             return;

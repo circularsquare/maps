@@ -2,7 +2,7 @@
 
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import { anchor, EARTH_C, makeAnchor, toMerc01, type Anchor } from "../map/geo";
-import { writesOf, type NetworkBuffers } from "../map/network";
+import { pointsSetSince, writesOf, type NetworkBuffers } from "../map/network";
 import { fault } from "../map/selfTest";
 import { besideSamples } from "../map/corridors";
 import { sameCorridor } from "../map/lineBands";
@@ -311,7 +311,15 @@ export function netForPost(n: NetworkBuffers, scratch?: NetworkBuffers): Network
     timing.pSame = performance.now() - ts0;
     const changed = new Map<number, Float32Array>();
     const was = posted.net!.pts;
-    for (const [id, p] of pts) if (was.get(id) !== p) changed.set(id, p.slice());
+    // T-4291: by the ids the builds since the last post set again, else every edge's
+    const named = pointsSetSince(pts, was);
+    if (named) for (const id of named) { const p = pts.get(id); if (p && was.get(id) !== p) changed.set(id, p.slice()); }
+    else for (const [id, p] of pts) if (was.get(id) !== p) changed.set(id, p.slice());
+    if (patchMode === "check" && named) {
+      let bad = 0;
+      for (const [id, p] of pts) if (was.get(id) !== p && !changed.has(id)) bad++;
+      if (bad) console.error(`T-4291 check: ${bad} edges' points changed that the builds since the last post did not name`);
+    }
     out.edgePts = changed;
     out.patch = patch;
   }

@@ -132,6 +132,7 @@ def _setup(state):
     _G.update(state)
     _G["geom"] = {}
     _G["tiles"] = {}
+    _G["samples"] = {}
 
 
 def run_tasks(fn, tasks, jobs, state=None, chunk=1):
@@ -318,7 +319,7 @@ def _window_task(xy):
         return {}
     here = [int(i) for i in _near(b)]
     zid, k = _G["zid"], _G["k"]
-    out = window(core, [zid[i] for i in here], {zid[i]: _geom(i) for i in here}, k, S, ext_m)
+    out = window(core, [zid[i] for i in here], {zid[i]: _geom(i) for i in here}, k, S, ext_m, _G["samples"])
     return {z: shapely.to_wkb(g) for z, g in out.items()}
 
 
@@ -487,9 +488,10 @@ def _add_water(rings, lat_of, jobs, cache, prune, t0):
     return grown, water
 
 
-def window(core, here, L, k, S, ext_m):
+def window(core, here, L, k, S, ext_m, samples=None):
     """{zone id: its sea inside the core box (lon/lat)}, worked out over the core and its margin; here:
-    the zones whose boxes meet the extent, L their polygons, S the sea over the extent."""
+    the zones whose boxes meet the extent, L their polygons, S the sea over the extent; samples: a dict the
+    caller keeps from window to window, holding each zone's boundary points (they depend on the zone alone)."""
     core_m = merc_box(*core)
     Lw = {z: only_polys(shapely.clip_by_rect(L[z], *ext_m.bounds)) for z in here}
     Lw = {z: g for z, g in Lw.items() if not g.is_empty}
@@ -537,7 +539,11 @@ def window(core, here, L, k, S, ext_m):
     names = [""] + list(Lw)
     edge = ext_m.exterior
     for n, z in enumerate(Lw, 1):
-        xy = sample(L[z], SAMPLE_M * k[z])
+        xy = samples.get(z) if samples is not None else None
+        if xy is None:
+            xy = sample(L[z], SAMPLE_M * k[z])
+            if samples is not None:
+                samples[z] = xy
         if len(xy):
             pts.append(xy)
             own.append(np.full(len(xy), n))
@@ -546,8 +552,10 @@ def window(core, here, L, k, S, ext_m):
         pts.append(xy)
         own.append(np.zeros(len(xy), int))
     pts, own = np.concatenate(pts), np.concatenate(own)
-    inside = shapely.contains_xy(ext_m, pts[:, 0], pts[:, 1]) & ~shapely.dwithin(edge, shapely.points(pts), 10.0)
+    inside = shapely.contains_xy(ext_m, pts[:, 0], pts[:, 1])
     pts, own = pts[inside], own[inside]
+    far = ~shapely.dwithin(edge, shapely.points(pts), 10.0)  # T-1992: only the points inside
+    pts, own = pts[far], own[far]
     if not len(pts):
         return {}
     _, inv, count = np.unique(np.round(pts, 0), axis=0, return_inverse=True, return_counts=True)
@@ -585,23 +593,33 @@ def owner_cells(pts, own):
     vor = Voronoi(pts)
     far = float(np.hypot(*(hi - lo))) + 4 * pad
     centre = pts.mean(axis=0)
-    lines = [LineString(frame.exterior.coords)]
-    for (p, q), vs in zip(vor.ridge_points, vor.ridge_vertices):
-        if own[p] == own[q]:
-            continue
-        if vs[0] >= 0 and vs[1] >= 0:
-            lines.append(LineString([vor.vertices[vs[0]], vor.vertices[vs[1]]]))
-            continue
-        v = vor.vertices[vs[1] if vs[0] < 0 else vs[0]]
+    # T-1992: the ridges between two owners (nearly all of them join one owner's points) as arrays; the
+    # lines are built in ridge order from the same numbers, so the noded lines are the same
+    rp, rv = vor.ridge_points, np.asarray(vor.ridge_vertices)
+    cut = own[rp[:, 0]] != own[rp[:, 1]]
+    rp, rv = rp[cut], rv[cut]
+    seg = np.empty((len(rp), 2, 2))
+    fin = (rv[:, 0] >= 0) & (rv[:, 1] >= 0)
+    seg[fin, 0] = vor.vertices[rv[fin, 0]]
+    seg[fin, 1] = vor.vertices[rv[fin, 1]]
+    inf = ~fin
+    if inf.any():
+        p, q = rp[inf, 0], rp[inf, 1]
+        v = vor.vertices[np.where(rv[inf, 0] < 0, rv[inf, 1], rv[inf, 0])]
         t = pts[q] - pts[p]
-        t = t / np.hypot(*t)
-        n = np.array([-t[1], t[0]])
-        mid = (pts[p] + pts[q]) / 2
-        d = n * np.sign(np.dot(mid - centre, n) or 1.0)
-        lines.append(LineString([v, v + d * far]))
+        t = t / np.hypot(t[:, 0], t[:, 1])[:, None]
+        n = np.column_stack([-t[:, 1], t[:, 0]])
+        dot = ((pts[p] + pts[q]) / 2 - centre) * n
+        dot = dot[:, 0] + dot[:, 1]
+        d = n * np.where(dot == 0, 1.0, np.sign(dot))[:, None]
+        seg[inf, 0] = v
+        seg[inf, 1] = v + d * far
+    lines = [LineString(frame.exterior.coords)] + list(shapely.linestrings(seg))
     faces = shapely.get_parts(shapely.polygonize(shapely.get_parts(shapely.node(shapely.multilinestrings(lines)))))
-    faces = [f for f in faces if frame.contains(f.representative_point())]
-    _, nearest = cKDTree(pts).query(shapely.get_coordinates([f.representative_point() for f in faces]))
+    reps = shapely.point_on_surface(faces)
+    inside = shapely.contains(frame, reps)
+    faces = faces[inside]
+    _, nearest = cKDTree(pts).query(shapely.get_coordinates(reps[inside]))
     by = {}
     for f, i in zip(faces, nearest):
         by.setdefault(int(own[i]), []).append(f)

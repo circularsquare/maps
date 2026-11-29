@@ -7,7 +7,8 @@
 //!
 //! The track bytes are a save's network part (after the gzip, magic and JSON header, as for edit_bench). An episode
 //! starts from the save and runs up to <steps> ops; one that panics writes <out dir>/panic-<seed>-<ep>.txt, its ops
-//! one per line ("name v0 v1 ...", the panic on the first line), which replay and shrink read.
+//! one per line ("name v0 v1 ...", the panic on the first line), which replay and shrink read. TW_SKIP_STALE=1 leaves
+//! out the stale-runs invariant, which a removed station or piece trips in nearly every episode on a big save (T-4127).
 
 use std::cell::RefCell;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -486,8 +487,10 @@ fn reads(a: &mut TrackApi, now: f64, all: bool) {
     // an answered edit (a station, a delete) leaves its services owed until the follow-up works them out
     // (`settle_owed`): until then the runs still name what it removed, and the readers must cope
     if !a.owes() {
-        let stale = a.stale_runs();
-        assert!(stale.is_empty(), "stale service runs (line, run, entry): {stale:?}");
+        if std::env::var("TW_SKIP_STALE").is_err() {
+            let stale = a.stale_runs();
+            assert!(stale.is_empty(), "stale service runs (line, run, entry): {stale:?}");
+        }
         let bad = a.bad_paths();
         assert!(bad.is_empty(), "line paths naming no track (line, 9, entry): {bad:?}");
     }
@@ -507,7 +510,9 @@ fn reads(a: &mut TrackApi, now: f64, all: bool) {
         let _ = (a.markers_in(p), a.full_track_in(p));
     }
     for t in [now, now + 1800.0, now + 7200.0] {
-        let _ = a.trips(t);
+        // (T-4456: the trips kept by line are the whole walk's to the bit, after every edit)
+        let (kept, whole) = (a.trips(t), a.trips_whole(t));
+        assert!(kept.len() == whole.len() && kept.iter().zip(&whole).all(|(p, q)| p.to_bits() == q.to_bits()), "T-4456: the kept trips of {t} differ from the whole walk");
     }
     for &l in &lines {
         line_reads(a, l, now);

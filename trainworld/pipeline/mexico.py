@@ -6,6 +6,8 @@
   and within RURAL_KM; and the rest of each municipio (ITER's 9998 and 9999 roll-ups of localities of one or two
   dwellings, localities with no point), over the municipio's cells the first two left. A unit is the row's when its
   representative point (a locality's point) is inside the outline; a municipio's rest goes by its GHSL share inside.
+- **Everyday destinations**: DENUE's workers in retail and other services (errands) and in recreation, lodging and
+  food (leisure), DENUE_SECTORS, each unit in the cell its jobs went to.
 - **Jobs**: DENUE, every economic unit with its point and an employee band (per_ocu), at the band's midpoint
   (DENUE_BAND) in the cell holding it. DENUE leaves out farm work, street trade with no fixed site and paid domestic
   work, so the gap between tier 0's World Bank jobs a resident and DENUE's national total (DENUE_GAP) is added over the
@@ -46,6 +48,11 @@ RURAL_KM = 2.0
 # DENUE's per_ocu bands, workers counted at each: Censos Economicos 2019's mean sizes for the bottom and top
 # (units of 0-10 people 2.2, of 251 and more about 900), about the middle of the others (notes/T-2080.md)
 DENUE_BAND = {0: 2.0, 6: 8.0, 11: 18.0, 31: 40.0, 51: 72.0, 101: 160.0, 251: 900.0}  # by the band's first figure
+# everyday destinations by SCIAN sector (codigo_act's first two figures), as LODES's CNS07+CNS19 and CNS17+CNS18
+DENUE_SECTORS = {"errand": ("46", "81"), "leisure": ("71", "72")}
+# 46 is retail alone (wholesale is 43), so SECTOR_LEVEL's errand ceiling, set against wholesale left in, would turn away
+# a true share: 46 + 81 is 18% of Mexico's jobs and 13-25% of its rows' (notes/T-2558.md)
+EVERYDAY_LEVEL = {"errand": (0.08, 0.30)}
 POP_SOURCE = ("INEGI Censo de Poblacion y Vivienda 2020: urban AGEBs (Principales resultados por AGEB y manzana urbana) "
               "and rural localities (ITER) on the Marco Geoestadistico 2020, the rest of each municipio from ITER, "
               "spread inside each by GHSL GHS-POP E2020")
@@ -305,16 +312,19 @@ def cell_points(boundary):
 # ---------------------------------------------------------------- jobs
 
 def denue_cells():
-    """DENUE's workers by res-9 cell, cached in data/raw/mexico/mx_denue_cells.npz: h3 (u8), jobs, and ent (the
-    state of the cell's first unit); with the units counted and DENUE's edition."""
+    """DENUE's workers by res-9 cell, cached in data/raw/mexico/mx_denue_cells.npz: h3 (u8), jobs, the workers of
+    each DENUE_SECTORS purpose, and ent (the state of the cell's first unit); with the units counted and DENUE's
+    edition. A cache from before the sectors is rebuilt."""
     path = raw("mx_denue_cells.npz")
     if os.path.exists(path):
-        z = np.load(path)
-        return {k: z[k] for k in z.files}
+        with np.load(path) as z:
+            out = {k: z[k] for k in z.files}
+        if all(k in out for k in DENUE_SECTORS):
+            return out
     import h3
-    hs, js, es, n, bands, editions = [], [], [], 0, {}, set()
+    hs, js, es, ks, n, bands, editions = [], [], [], [], 0, {}, set()
     for e in DENUE_PARTS:
-        t = _csv(fetch(DENUE_URL.format(ent=e)), "denue", ["per_ocu", "latitud", "longitud"])
+        t = _csv(fetch(DENUE_URL.format(ent=e)), "denue", ["per_ocu", "latitud", "longitud", "codigo_act"])
         n += len(t)
         for k, v in t.per_ocu.value_counts().items():
             bands[k] = bands.get(k, 0) + int(v)
@@ -324,6 +334,8 @@ def denue_cells():
         hs.append(np.fromiter((h3.str_to_int(h3.latlng_to_cell(a, o, 9)) for a, o in zip(la[ok], lo[ok])), np.uint64, int(ok.sum())))
         js.append(w[ok].to_numpy(float))
         es.append(np.full(int(ok.sum()), int(e[:2]), np.uint8))
+        two = t.codigo_act.str[:2][ok]
+        ks.append({k: two.isin(c).to_numpy() for k, c in DENUE_SECTORS.items()})
         with zipfile.ZipFile(raw(f"denue_{e}_csv.zip")) as z:
             meta = z.read(next(m for m in z.namelist() if m.startswith("metadatos"))).decode("utf-8", "replace")
         ed = re.search(r"\b(\d{2})_(20\d{2})\b", meta)
@@ -337,9 +349,12 @@ def denue_cells():
     u, first, inv = np.unique(h, return_index=True, return_inverse=True)
     out = {"h3": u, "jobs": np.bincount(inv, weights=j), "ent": ent[first], "units": np.array(n),
            "edition": np.array(max(editions, default="edition not given"))}
+    for k in DENUE_SECTORS:
+        out[k] = np.bincount(inv, weights=np.where(np.concatenate([x[k] for x in ks]), j, 0.0), minlength=len(u))
     np.savez_compressed(path + ".part.npz", **out)
     os.replace(path + ".part.npz", path)
-    print(f"  DENUE: {n:,} units in {len(u):,} cells, {j.sum():,.0f} workers; bands {bands}", flush=True)
+    print(f"  DENUE: {n:,} units in {len(u):,} cells, {j.sum():,.0f} workers ("
+          + ", ".join(f"{k} {out[k].sum():,.0f}" for k in DENUE_SECTORS) + f"); bands {bands}", flush=True)
     return out
 
 
@@ -352,19 +367,18 @@ def denue_gap():
     return max(jpr - d / NATIONAL, 0.0), jpr, year, d
 
 
-def plan_jobs(city, boundary, sig, weight):
-    """tier0's `jobs` hook for any planned Mexican row: DENUE's workers in the cell holding each unit (the nearest
-    cell where its own is not one of the row's), plus the gap (denue_gap) x the row's people, spread by weight."""
+def _on_cells(d, keys, cells, lat, lon, boundary):
+    """DENUE's cell values `keys` on a row's cells: each DENUE cell's in the row cell it is, else (a DENUE cell inside
+    the outline but not the row's) in the nearest row cell. ({key: values per row cell}, cells hit, cells moved)."""
     import h3
     from scipy.spatial import cKDTree
-    d = denue_cells()
-    lat, lon = np.asarray(sig["lat"], float), np.asarray(sig["lon"], float)
-    cells = np.asarray(sig["h3"], np.uint64)
-    out = np.zeros(len(cells))
+    cells = np.asarray(cells, np.uint64)
+    out = {k: np.zeros(len(cells)) for k in keys}
     order = np.argsort(cells)
     pos = np.searchsorted(cells[order], d["h3"])
     hit = (pos < len(cells)) & (cells[order][np.minimum(pos, len(cells) - 1)] == d["h3"])
-    np.add.at(out, order[pos[hit]], d["jobs"][hit])
+    for k in keys:
+        np.add.at(out[k], order[pos[hit]], d[k][hit])
     rest = np.flatnonzero(~hit)
     ll = np.array([h3.cell_to_latlng(h3.int_to_str(int(c))) for c in d["h3"][rest]]).reshape(-1, 2)
     w, s, e, n = boundary.bounds
@@ -375,14 +389,25 @@ def plan_jobs(city, boundary, sig, weight):
     rest, ll = rest[ins], ll[ins]
     if len(rest):
         lat0 = float(np.mean(boundary.bounds[1::2]))
-        _, k = cKDTree(_xy(lat, lon, lat0)).query(_xy(ll[:, 0], ll[:, 1], lat0))
-        np.add.at(out, k, d["jobs"][rest])
+        _, near = cKDTree(_xy(lat, lon, lat0)).query(_xy(ll[:, 0], ll[:, 1], lat0))
+        for k in keys:
+            np.add.at(out[k], near, d[k][rest])
+    return out, int(hit.sum()), len(rest)
+
+
+def plan_jobs(city, boundary, sig, weight):
+    """tier0's `jobs` hook for any planned Mexican row: DENUE's workers in the cell holding each unit (the nearest
+    cell where its own is not one of the row's), plus the gap (denue_gap) x the row's people, spread by weight."""
+    d = denue_cells()
+    lat, lon = np.asarray(sig["lat"], float), np.asarray(sig["lon"], float)
+    placed, hit, moved = _on_cells(d, ["jobs"], sig["h3"], lat, lon, boundary)
+    out = placed["jobs"]
     denue = out.sum()
     gap, jpr, year, nat = denue_gap()
     P = float(np.sum(sig["pop"]))
     wt = np.asarray(weight, float)
     out += gap * P * wt / max(wt.sum(), 1e-30)
-    print(f"  DENUE {d['edition']}: {denue:,.0f} workers in the outline ({int(hit.sum()):,} cells; {len(rest):,} more to their "
+    print(f"  DENUE {d['edition']}: {denue:,.0f} workers in the outline ({hit:,} cells; {moved:,} more to their "
           f"nearest), plus {gap:.3f} a resident x {P:,.0f} people by the proxy (World Bank {year} {jpr:.3f} a resident less "
           f"DENUE's {nat / NATIONAL:.3f}): {out.sum():,.0f} jobs, {out.sum() / max(P, 1):.3f} a resident", flush=True)
     return out, (f"INEGI DENUE ({d['edition']}), every economic unit at its point, workers at the middle of its per_ocu band, "
@@ -390,10 +415,23 @@ def plan_jobs(city, boundary, sig, weight):
                  f"jobs a resident less DENUE's national total)")
 
 
+def plan_everyday(city, lat, lon, jobs):
+    """tier0's `everyday` hook for any planned Mexican row (T-2558): DENUE's workers in each purpose's SCIAN sectors
+    (DENUE_SECTORS) on the pack's cells, placed as plan_jobs placed them, inside the pack's outline."""
+    import h3
+    d = denue_cells()
+    with open(os.path.join(b.PACKS, f"{city}.boundary.geojson"), encoding="utf-8") as f:
+        boundary = shapely.union_all([make_valid(shape(g["geometry"])) for g in json.load(f)["features"]])
+    cells = np.fromiter((h3.str_to_int(h3.latlng_to_cell(a, o, 9)) for a, o in zip(lat, lon)), np.uint64, len(lat))
+    placed, _, _ = _on_cells(d, list(DENUE_SECTORS), cells, np.asarray(lat, float), np.asarray(lon, float), boundary)
+    return {k: (placed[k], f"INEGI DENUE ({d['edition']}) workers in SCIAN {' + '.join(c)}")
+            for k, c in DENUE_SECTORS.items()}
+
+
 def plan_hooks(row):
-    """T-2080, T-2081: the country keys for any planned Mexican row (unit set MEX)."""
+    """T-2080, T-2081, T-2558: the country keys for any planned Mexican row (unit set MEX)."""
     return {"population": plan_population, "cell_points": cell_points, "jobs": plan_jobs,
-            "jobs_url": DENUE_PAGE}
+            "jobs_url": DENUE_PAGE, "everyday": plan_everyday, "everyday_level": EVERYDAY_LEVEL}
 
 
 # ---------------------------------------------------------------- check
@@ -415,14 +453,13 @@ def stand_in_sig(boundary, origin):
     added); in memory only."""
     import h3
     import tier0
-    pop, X0, Y0 = tier0.ghsl_window("pop", boundary.bounds, dtype=np.float32)
-    g = tier0.grid_to_cells(pop, X0, Y0, origin, None, near=tier0.near_outline(boundary))
+    near = tier0.near_outline(boundary)
+    pop, X0, Y0 = tier0.ghsl_window("pop", near.bounds, dtype=np.float32)
+    g = tier0.grid_to_cells(pop, X0, Y0, origin, None, near=near)
     la, lo = cell_points(boundary)
     extra = np.fromiter((h3.str_to_int(h3.latlng_to_cell(a, o, 9)) for a, o in zip(la, lo)), np.uint64, len(la))
     cells = np.unique(np.concatenate([np.fromiter(g.keys(), np.uint64), extra]))
-    ok, ll = tier0.inside(cells, boundary)
-    cells, ll = cells[ok], ll[ok]
-    p = np.array([g.get(int(c), 0.0) for c in cells])
+    cells, ll, (p,) = tier0.gather_cells(cells, boundary, [g], tier0.sea_test(near.bounds))
     return {"h3": cells, "lat": ll[:, 0], "lon": ll[:, 1], "pop_ghsl": p, "pop": p.copy()}
 
 

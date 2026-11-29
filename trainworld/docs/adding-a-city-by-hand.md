@@ -317,7 +317,7 @@ real pack in notes/T-287.md):
 
 | Input | US | Canada | Tier 0 (any country) |
 |---|---|---|---|
-| Population and grain | 2020 blocks, TIGER polygons | 2021 dissemination areas (StatCan 98-10-0015-01; polygons from Esri Canada's copy) | GHSL GHS-POP E2020 100 m (R2023A, CC BY), its people per residential m³ held within 2x of the 2 km neighbourhood's (T-1150), each pixel over four 50 m points off water, into cells; scaled to census totals by unit where the config gives them (`admin_totals`: each unit's cells take its total times the share of the unit's GHSL people they hold) |
+| Population and grain | 2020 blocks, TIGER polygons | 2021 dissemination areas (StatCan 98-10-0015-01; polygons from Esri Canada's copy) | GHSL GHS-POP E2020 100 m (R2023A, CC BY), its people per residential m³ held within 2x of the 2 km neighbourhood's (T-1150), each pixel over four 50 m points off water, into cells (a cell centred on the sea folds into the nearest land cell within 1 km when that one is in the pack, T-2099); scaled to census totals by unit where the config gives them (`admin_totals`: each unit's cells take its total times the share of the unit's GHSL people they hold) |
 | Institutions | PL 94-171 P5 off homes | none (no small-area figure) | none |
 | Jobs at work | LODES WAC by block | census usual place of work by census tract of work (98-10-0498-01), at-home workers put back by income band, no fixed workplace added; to DAs by OSM job places and population | population x jobs a resident (World Bank: ILO employment-to-population 15+ x share 15+), spread 30% by GHSL non-residential built-up volume (GHS-BUILT-V NRES) x height^2, 50% OSM job places, 20% population; or a country's workplace counts by small area spread by that blend (`jobs` hook) |
 | Home end | LODES RAC x ACS work from home | commuters by tract of residence (98-10-0480-01) plus at-home workers commuting again | population x commuters a resident |
@@ -335,9 +335,10 @@ real pack in notes/T-287.md):
 **Land use in the OSM signal and the `osm_signal` line (T-460).** Every tier 0 build counts OSM
 industrial, commercial and retail land as job places (one per 5,000 m²), each area's weight capped
 at 1 km² (`land_cap_km2`) and spread over a 0.003 degree grid inside it (`land_spread_deg`); a
-config sets either to 0 to turn it off, or to another value. The rows cached in
-`data/raw/tier0/osm_jobs_<id>.csv.gz` keep the settings they were made with: delete the file to
-remake them. Where few shops are mapped, land use dominates the signal. Every build prints one line
+config sets either to 0 to turn it off, or to another value. Industrial land and the GHSL volume on
+it count at `INDUSTRIAL_JOBS` (0.25, T-3376); the summed weights below are after it. The rows cached in
+`data/raw/tier0/osm_jobs_<id>.csv.gz` keep the settings they were made with (a cache with no `use`
+column, from before T-3376, keeps full weight for industrial land): delete the file to remake them. Where few shops are mapped, land use dominates the signal. Every build prints one line
 for the gate (`checks/pack_gate.py`):
 
     osm_signal: errand=1101 leisure=527 job=2464 land=10232 land_share=0.7143 top_place=w732895785 top_place_jobs_share=0.00419 top_cell=6.4348,3.3586 top_cell_jobs_share=0.00288 top_place_name=-

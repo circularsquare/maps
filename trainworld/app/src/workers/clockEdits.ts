@@ -464,6 +464,8 @@ function applyInner(op: EditOp): Applied {
       return { r: a.nudge_row(op.line, op.row, op.by, !!op.weekend) };
     case "resetMoves":
       return { r: a.reset_moves(op.line) };
+    case "autoSpace":
+      return { r: a.set_line_autospace(op.line, op.on) };
     case "moveTrain": {
       const r = a.move_train(op.line, op.run, op.dep, op.by);
       const why = r === 0 ? "" : a.move_refusal(op.line, op.run, op.dep, op.by);

@@ -58,7 +58,9 @@ of its proxies where it has them. Measured by building Toronto from tier 0 again
   Gaussian; `POP_BOUND`, `POP_BOUND_SIGMA_M`, T-1150), then the people are scaled back to GHS-POP's
   total over the pack; a pixel with no residential volume keeps GHS-POP's figure. Where GHSL's
   units are sound this moves almost nothing (notes/T-1150.md). A country's census by small area is
-  spread by this bounded figure too.
+  spread by this bounded figure too. A cell centred on the sea just off the outline (stilt villages,
+  a shore clipped tighter than GHSL's coast) gives its people and building volumes to the nearest
+  cell centred on land when that one is in the pack and within 1 km (`GATHER_KM`, T-2099).
   Packs built before T-1150 keep the unbounded GHS-POP until their `<id>.tier0_signals.npz` is
   deleted and the pack rebuilt.
 - **Jobs** are a proxy: population x the World Bank employment rate, spread 30% by GHSL
@@ -69,12 +71,16 @@ of its proxies where it has them. Measured by building Toronto from tier 0 again
   that cell a city's share. OSM industrial, commercial and retail land counts one job
   place per 5,000 m², one area's weight capped at 1 km² (`land_cap_km2`) and spread over a 0.003
   degree (~330 m) grid inside it (`land_spread_deg`), in every build (T-460); a config may set
-  either to 0 or another value. Where the jobs are this proxy alone (T-583), one OSM place takes at
+  either to 0 or another value. Industrial land (`landuse=industrial`) counts at a quarter, and so does
+  the GHSL non-residential volume on it, by the share of each cell it covers (`INDUSTRIAL_JOBS` 0.25,
+  T-3376): refineries, tank farms and ports drawn one polygon per plant overdrew (Jurong Island about
+  102,000 jobs against 26,000 published, about 39,000 with it); the factor applies before the caps,
+  and a pack picks it up once its OSM jobs and signal caches are remade. Where the jobs are this proxy alone (T-583), one OSM place takes at
   most 0.75% of all jobs and one cell at most 500 x the square root of the jobs in thousands
   (`PLACE_JOBS_CAP`, `CELL_JOBS_K`) through the two building parts; the jobs the caps leave over go
   to the population part, and the pack's jobs source says how many. Only packs where OSM and GHSL
   are thin reach them. A country with workplace counts by small area (England's
-  BRES by LSOA) replaces the total and the proxy only spreads each area's count (tier0's `jobs`
+  BRES by LSOA; New Zealand's employees by SA2, with the World Bank's jobs a resident they leave out added by the proxy) replaces the total and the proxy only spreads each area's count (tier0's `jobs`
   hook). Why it may not carry over: an old mid-rise centre with a large commuter shed defeats it
   (London's proxy gives Westminster and the City a third of their BRES jobs, and no blend fixes it
   without wrecking Toronto, whose centre is towers). The total is the residents' rate, so a pack
@@ -269,6 +275,14 @@ Tier 0 with census tracts and a household travel survey; notes/T-458.md has the 
   straight-line distances, with the bands under 4 km as one (2 km zones cannot split them):
   d^-1.8 exp(-d/19 km), mean 8.5 km as the survey's. Other Brazilian metros have published OD
   surveys (the odbr R package gathers them); IBGE's census has no workplace table by small area.
+- **Jobs of the plan rows** (T-3747; every row but sao): RAIS's active jobs by establishment (MTE, 2025). A
+  firm's jobs sit at its CEP's work addresses in IBGE's CNEFE 2022 (schools, health, farms, other non-dwellings; a CEP
+  with none at its dwellings), else at its CEP prefix's (five digits) in its municipio, else at the municipio's.
+  Public bodies' jobs (natureza 1xxx, empresas publicas, economia mista) and those of firms working at clients' sites
+  (CNAE 78, 8011, 8111, 8121) are spread over their municipio by the proxy, public ones scaled to PNAD Continua's
+  public employees by state (Brasilia's RAIS holds 2.9 times its own). Then jobs by the proxy bring the row up to
+  its people at work, PNAD's rate by state (0.38 Maranhao to 0.54 Santa Catarina) x its people: informal work,
+  own-account work and employers. A row whose formal jobs pass that keeps them.
 - **Everyday rates** (T-509) are Brazil's from the OD 2017 microdata ("Everyday trip rates"
   below): errands 0.106, social 0.057, medical 0.044 outings a resident; the decay lengths are the
   worldwide set (T-637).
@@ -989,7 +1003,10 @@ notes/T-420.md has the tables.
   jobs otherwise drew a city's social outings as if they were restaurants). A lake, hill or island that Wikidata also tags a tourist attraction counts (West Lake;
   in practice China's AAAAA class); a presidential palace or headquarters counts only with a figure.
   Waterfalls, caves, hot springs, opera houses, Ferris wheels and casinos (also hotels) count too
-  (T-2666), and an attraction takes the nearest cell within 2 km. Of 13,304 places, 1,295 carry a
+  (T-2666), and an attraction takes the nearest cell within 2 km. Where Wikidata lists none, about 18,500
+  OSM places (named `tourism` and `historic` sights within 2 km of a pack cell, 4,000 views a year for each language
+  named, residents' pool only; docs/demand-sources.md 4.1, T-2667) are added, so 19% of built people (from 50%) live
+  in a pack with no attraction. Of 13,304 Wikidata places, 1,295 carry a
   figure (the US 275, Italy 193, France 156, China 21, Japan 25, Nigeria none); against them the
   budget is within 3x for 75%, within 2x for 54%. Why it may not
   carry over: the country factors rest on few figures (China 18, Korea 7), and another country
@@ -1319,7 +1336,7 @@ notes/T-420.md has the tables.
   pack's own curve and border factor inside it, region pairs across packs from the pack holding
   both, else the country's admin-1 default (US 0.23, Japan 0.5), else the pack-line default 0.5
   (`pack_line_default`; Japan's census fit was 0.4, raised by Anita in T-1163), national borders
-  0.05 (US-Canada, judgement), 0 where a border is closed to crossings (Ukraine with Russia and Belarus,
+  0.05 (US-Canada, judgement), Mexico-US 0.08 (fitted on the US border crossing counts, T-2578), 0 where a border is closed to crossings (Ukraine with Russia and Belarus,
   T-2344). A line through one continuous city (10+ km of it with GHS-POP 1 km
   pixels of 1,500+ people on both sides in one urban centre) eases up to 1 by that centre's people
   on the smaller side, 50,000 to 200,000 (T-1192, `seamless`, `pipeline/seams.py`; 41 pairs, 38 in

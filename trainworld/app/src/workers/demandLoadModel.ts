@@ -4,7 +4,7 @@
 
 import { activeCity, type CityId } from "../game/cities";
 import { editLeftOf, editPrior } from "../game/editLeft";
-import { LATER_GUESS } from "../game/loadBar";
+import { LATER_GUESS, loadPace } from "../game/loadBar";
 import { MARKET } from "./demandCache";
 import type { LoadLog, Service, Solve } from "./demandClient";
 
@@ -55,7 +55,14 @@ export function unitsBound(s: Solve, n: number, now: number, part: "all" | "view
   const w = s.work;
   if (!w || n < 1) return null;
   for (let k = 0; k < n; k++) if (!w[k]) return null;
-  return editLeftOf(w.slice(0, n), now, editPrior, part);
+  return editLeftOf(w.slice(0, n), now, { ...editPrior, lateRate: loadPace().lateRate || undefined }, part);
+}
+/** T-4211: this solve's later rounds' units' ms a population over the first round's, as the workers timed them (the mean of
+ * the workers that ran both), or null before a unit of a later round has ended */
+export function lateRateOf(s: Solve, n: number): number | null {
+  const r: number[] = [];
+  for (let k = 0; k < n; k++) { const w = s.work?.[k]; const late = w?.sizeMsLate?.[1] ?? 0; if (w && w.sizeMs[1] > 0 && late > 0) r.push(late / w.sizeMs[1]); }
+  return r.length ? r.reduce((a, b) => a + b, 0) / r.length : null;
 }
 /** T-1195: and each city pack 450 ms besides its size (China's 169 packs took three times what their
  * MB alone gave, New York's 5 and the world save's 21 matched it) */
@@ -70,6 +77,8 @@ export const SOLVE_MS = { base: 1000, perStop: 3.5 };
  * and Japan (45, 10,320, 880 s), notes/T-1479.md: Japan's tenfold time for four times New York's stops
  * takes the square of the stops. */
 const SOLVE_FIT = { base: 34_000, perZone: 148, perStop2: 0.00788 };
+/** the solving workers those loads ran on (Auto on her desktop; the bench's New York and Tokyo, on 3, still land within 0.8-1.0 of it) */
+export const SOLVE_FIT_WORKERS = 3;
 export const solveModelMs = (stops: number, zones: number) => SOLVE_FIT.base + SOLVE_FIT.perZone * zones + SOLVE_FIT.perStop2 * stops * stops;
 /** a pack whose size is not known yet (its download has not started): about a mid-sized city */
 export const GUESS_BYTES = 6e6;

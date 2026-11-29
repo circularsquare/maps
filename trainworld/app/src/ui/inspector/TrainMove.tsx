@@ -8,7 +8,7 @@ import type { LineInput } from "../../game/types";
 import { MOVES_SHOWN } from "./trainPick";
 import { useClockQuery } from "../useClockQuery";
 import { moveKey, moveLimit, movesSeen, pendingMove, stepMove, type MoveLimit, type MoveTarget } from "../../game/trainMove";
-import { Stepper } from "../widgets";
+import { Check, Stepper } from "../widgets";
 import { NUDGE_STEPS, offsetSize, offsetText } from "./schedule";
 
 /** A time of day as a limit's hover names it, local: "7:38". */
@@ -46,6 +46,20 @@ export function ResetMoves({ l }: { l: LineInput }) {
     <button type="button" class="btn text mini" onClick={() => { pendingMove.value = null; void edit({ op: "resetMoves", line: l.num }, false, true); }}>
       {t("trainMove.reset", { count: n })}
     </button>
+  );
+}
+
+/** T-4558: the timetable tool that turns line `l`'s auto-space on or off (the sim moves its trains to even out the waits at the stops it
+ * shares): one edit, one undo. Only for a line that shares a stop (`shares`), a rail line that runs a timetable (no circle or balloon). */
+export function AutoSpace({ l, shares }: { l: LineInput; shares: boolean }) {
+  const w = world.value;
+  const on = useClockQuery({ what: "lineAutospace", line: l.num }, [l.num, w?.version], (d) => (d[0] ?? 0) > 0) ?? false;
+  const st = w?.lineStats[l.id];
+  if (!MOVES_SHOWN || !shares || st?.loop) return null;
+  return (
+    <Check checked={on} tip={t("trainMove.autoSpaceTip")} onChange={(v) => { pendingMove.value = null; void edit({ op: "autoSpace", line: l.num, on: v }, false, true); }}>
+      {t("trainMove.autoSpace")}
+    </Check>
   );
 }
 

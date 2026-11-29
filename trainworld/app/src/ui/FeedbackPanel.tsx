@@ -41,11 +41,11 @@ const TAGS = [["language", "feedbackPanel.tagLanguage"], ["error", "feedbackPane
 export function browserOf(ua: string): string {
   const m = /(Edg|OPR|Firefox|FxiOS|CriOS|Chrome|Version)\/(\d+)/.exec(ua);
   if (!m) return ua.slice(0, 120);
-  const name = ({ Edg: "Edge", OPR: "Opera", FxiOS: "Firefox", CriOS: "Chrome", Version: /Safari/.test(ua) ? "Safari" : "Browser" } as Record<string, string>)[m[1]] ?? m[1];
+  const name = ({ Edg: "Edge", OPR: "Opera", FxiOS: "Firefox", CriOS: "Chrome", Version: /Safari/.test(ua) ? "Safari" : "Browser" } as Record<string, string>)[m[1]] ?? m[1]; // i18n-ignore: browser names, sent in a report
   const version = name === "Safari" ? /Version\/([\d.]+)/.exec(ua)?.[1] ?? m[2] : m[2];
   // Every iOS browser runs WebKit, so the iOS version is what places a WebKit bug (T-3612)
   const ios = /\b(?:iPhone )?OS (\d+(?:_\d+)*) like Mac OS X/.exec(ua)?.[1]?.replace(/_/g, ".");
-  return name + " " + version + (ios ? " (iOS " + ios + ")" : "");
+  return name + " " + version + (ios ? " (iOS " + ios + ")" : ""); // i18n-ignore: sent in a report
 }
 
 /** T-2826: what a report carries beside the message: the game version, the browser, whether the device
@@ -56,7 +56,7 @@ async function reportContext(): Promise<Record<string, string>> {
   const ctx: Record<string, string> = {
     version: BUILD,
     browser: typeof navigator === "undefined" ? "unknown" : browserOf(navigator.userAgent),
-    memory: typeof dm === "number" ? dm + " GB" : "not reported",
+    memory: typeof dm === "number" ? dm + " GB" : "not reported", // i18n-ignore: sent in a report
     language: language.peek(),
   };
   const failure = loadFailure.peek();

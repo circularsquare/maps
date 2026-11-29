@@ -30,6 +30,7 @@ import unicodedata
 import requests
 from shapely import contains_xy, make_valid, prepare
 from shapely.geometry import shape
+from shapely.ops import polylabel
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, "data", "raw")
@@ -87,9 +88,21 @@ def fetch(city, bbox):
     raise SystemExit(f"{city}: Overpass failed")
 
 
+def area_centre(geom):
+    """An area's bounding box centre as Overpass's `out center` gives it, but a point inside the area when the box
+    centre falls outside it (a crescent or a coastal area: the box centre is in the sea or in another town; T-3661)."""
+    x0, y0, x1, y1 = geom.bounds
+    c = ((x0 + x1) / 2, (y0 + y1) / 2)
+    if contains_xy(geom, *c):
+        return c
+    part = max(getattr(geom, "geoms", [geom]), key=lambda g: g.area)
+    p = polylabel(part, tolerance=0.0005)
+    return p.x, p.y
+
+
 def from_extract(extract, bbox):
     """The same elements from the Geofabrik extract's cached features (osm_features), an area at
-    its bounding box centre as Overpass's `out center` gives it."""
+    its bounding box centre as Overpass's `out center` gives it (`area_centre`)."""
     import osm_features
     s, w, n, e = bbox
     els = []
@@ -101,8 +114,8 @@ def from_extract(extract, bbox):
             if layer == "points":
                 els.append({"type": "node", "lon": r.geometry.x, "lat": r.geometry.y, "tags": tags})
             else:
-                x0, y0, x1, y1 = r.geometry.bounds
-                els.append({"type": "area", "center": {"lon": (x0 + x1) / 2, "lat": (y0 + y1) / 2}, "tags": tags,
+                lon, lat = area_centre(r.geometry)
+                els.append({"type": "area", "center": {"lon": lon, "lat": lat}, "tags": tags,
                             "geom": r.geometry})
     return {"elements": els}
 

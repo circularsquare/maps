@@ -426,7 +426,7 @@ export const isDamagedError = (err: unknown): boolean => errorText(err).includes
 export const SAVE_UNCHECKED = "The save could not be read"; // i18n-ignore: internal, shown through loadFailKey
 /** T-3395: whether an error is `SAVE_UNCHECKED`'s. */
 export const isUncheckedError = (err: unknown): boolean => errorText(err).includes(SAVE_UNCHECKED);
-const NOT_SAVE = "This file is not a trainsworld save.";
+const NOT_SAVE = "This file is not a trainsworld save."; // i18n-ignore: internal error, shown through loadFailKey
 /** T-3948, T-4014: the message key a save from a newer build throws (`isNewerSave`): it does not open here. */
 export const SAVE_NEWER = "clockWorker.newer";
 /** T-3948: whether an error is `SAVE_NEWER`'s. */

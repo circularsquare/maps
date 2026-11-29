@@ -19,7 +19,7 @@
 // stations it stops at, as `line_upkeep`), so they sum to its fares and its upkeep share too.
 
 import { computed } from "@preact/signals";
-import { demandView, lineFiguresIn, type DemandView } from "./demand";
+import { demandView, lineFiguresIn, lineLoadsFor, type DemandView } from "./demand";
 import { faresOf, lineFareMul, type Fares } from "./fareCurve";
 import { lineFares } from "./fareInEffect";
 import { trainKind } from "./format";
@@ -104,16 +104,26 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
   const placedBack = new Map<string, [number, number][][]>();
   /** per bus or ferry line placed, its stretches' figures */
   const busFigs = new Map<string, StretchFigures[]>();
+  /** a line's riders for the stops it has now: the shown ones, or while demand solves an edit the old ones carried
+   * onto the new stops (as the line's own displays do), so an edited line keeps its colour; undefined with none */
+  const ridersOf = (id: string, stops: string[]) => {
+    const d = dv.lines.get(id);
+    if (!d || stops.length < 2) return undefined;
+    if (lineFiguresIn(dv, id, stops.length)) return d;
+    const loads = lineLoadsFor(dv, id, "all", stops);
+    return loads?.length && loads.every((p) => p.length === 2 * (stops.length - 1)) ? { ...d, loads } : undefined;
+  };
   for (const l of w.save.lines) {
     const st = w.lineStats[l.id], n = l.stops.length;
     if (!st || st.status !== "running" || n < 2) continue;
+    const dm = ridersOf(l.id, l.stops);
     let pieces: [number, number][][] | null = null;
     let figs: StretchFigures[] | null = null;
     if (st.bus) {
       const s0 = st.stopS[0];
       if (s0?.length !== n) continue;
       const wt = weight.get(l.id) ?? 0;
-      figs = Array.from({ length: n - 1 }, (_, j) => ({ fares: 0, running: 0, upkeep: 0, km: Math.abs(s0[j + 1] - s0[j]) / 1000, bare: !(wt > 0), noFigures: !lineFiguresIn(dv, l.id, n) }));
+      figs = Array.from({ length: n - 1 }, (_, j) => ({ fares: 0, running: 0, upkeep: 0, km: Math.abs(s0[j + 1] - s0[j]) / 1000, bare: !(wt > 0), noFigures: !dm }));
       busFigs.set(l.id, figs);
       const runDay = (st.bus.ferry ? boatRunKm(m, boatOf(st.bus)) : m.runCostBusKm) * E * wt * (st.oneWay ? 1 : 2) * st.km * lineRunFactor(l.num);
       // the route's upkeep is its own line's (`line_upkeep`), there while vehicles run
@@ -128,7 +138,7 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
       placed.set(l.id, pieces);
       const back = st.back?.length && !st.oneWay ? stretchEdges(l, st.back, st.stopS[1], edgeById) : null;
       if (back) placedBack.set(l.id, back);
-      if (!lineFiguresIn(dv, l.id, n)) dark.add(l.id);
+      if (!dm) dark.add(l.id);
       // running trains by length along the path
       const k = trainKind(m, st.fast, st.tram);
       // T-2669: at its countries' prices
@@ -143,7 +153,6 @@ export function stretchMoneyOf(w: WorldView, t: MoneyTerms, dv: DemandView, shap
       if (back && st.back && backM > 0) for (const p of st.back) part(p >> 1, l.id).running += 0.5 * runDay * (edgeById.get(p >> 1)?.lengthM ?? 0) / backM;
     }
     // fares, as `incomeFor` charges them, by stretch
-    const dm = dv.lines.get(l.id);
     if (!dm || st.stopS[0]?.length !== n || st.stopS[1]?.length !== n) continue;
     const sl = shape.save.lines.find((x) => x.id === l.id) ?? l;
     const g = lineGeo(shape, sl, byId), km = g.km;

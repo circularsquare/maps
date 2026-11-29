@@ -31,7 +31,7 @@
 //! - A pair across packs uses the straight-line distance between the two zones' squares in the
 //!   world frame (a conformal conic, true to 0.4% within 5 degrees of latitude of New York), the home
 //!   pack's curve, cut at `--cut-km`, and a border factor per region pair (`pipeline/borders.json`):
-//!   the factor of the pack holding both regions, else a `seamless` pair's (a line through one
+//!   a hand-listed pair of the two regions' packs (`pipeline/border_pairs.json`, T-2984), else the factor of the pack holding both regions, else a `seamless` pair's (a line through one
 //!   continuous city, T-1192), else the country's admin-1 default, and a national factor across a
 //!   national border.
 //!
@@ -53,8 +53,9 @@
 
 use serde_json::{json, Value};
 use std::collections::{HashMap, VecDeque};
+use std::ops::Range;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use trainworld_sim::demand::{clock::now_ms, kernel, pack};
+use trainworld_sim::demand::{clock::now_ms, cross, kernel, pack};
 use trainworld_sim::track::frame::Frame;
 
 /// T-1000 (docs/zones.md 4): the share of every zone's workers who commute to jobs between
@@ -108,6 +109,7 @@ fn main() {
     let n = os.len() as f64;
     let world = Frame::lcc(os.iter().map(|o| o["lon"].as_f64().unwrap()).sum::<f64>() / n, os.iter().map(|o| o["lat"].as_f64().unwrap()).sum::<f64>() / n);
     let borders: Value = serde_json::from_str(&std::fs::read_to_string(format!("{root}/pipeline/borders.json")).unwrap()).unwrap();
+    let pairs: Value = serde_json::from_str(&std::fs::read_to_string(format!("{root}/pipeline/border_pairs.json")).unwrap()).unwrap();
 
     // ---- the packs and their zones
     let mut packs: Vec<Pk> = vec![];
@@ -202,6 +204,9 @@ fn main() {
     // T-1192: a line through one continuous city (borders.json `seamless`, by pipeline/seams.py)
     // takes its own factor; each listed pack is tier 0, so its one region is its own
     let mut seamless: HashMap<(usize, usize), f32> = HashMap::new();
+    // T-4692: the factors this solve read, by pair of pack ids, written to each solved pack's `joint` block so a
+    // later join can tell which packs were solved at a factor borders.json has since moved (pipeline/seam_record.py)
+    let mut seam_read: Vec<(String, String, f64)> = vec![];
     if !has("--no-seamless") {
         let at = |id: &str| region_key.iter().position(|k| k.1 == format!("pack {id}"));
         for s in borders["seamless"].as_array().into_iter().flatten() {
@@ -210,11 +215,30 @@ fn main() {
                     let f = s["factor"].as_f64().unwrap() as f32;
                     seamless.insert((a, b), f);
                     seamless.insert((b, a), f);
+                    seam_read.push((s["a"].as_str().unwrap().to_string(), s["b"].as_str().unwrap().to_string(), f as f64));
                 }
             }
         }
         if !seamless.is_empty() {
             eprintln!("{} seamless pack pairs (T-1192)", seamless.len() / 2);
+        }
+    }
+    // T-2984: the hand list's pairs of named packs (pipeline/border_pairs.json) cover every region pair
+    // between the two packs, over all the above; a pack outside this solve leaves its pairs unused
+    let mut named: HashMap<(usize, usize), f32> = HashMap::new();
+    for (pi, p) in packs.iter().enumerate() {
+        for q in &packs[pi + 1..] {
+            if let Some(f) = cross::named_pair(&pairs, &p.id, &q.id) {
+                eprintln!("border pair {}-{}: {f} (T-2984)", p.id, q.id);
+                for &ra in &p.regions {
+                    for &rb in &q.regions {
+                        if ra != rb {
+                            named.insert((ra, rb), f as f32);
+                            named.insert((rb, ra), f as f32);
+                        }
+                    }
+                }
+            }
         }
     }
     let mut table = vec![];
@@ -224,6 +248,8 @@ fn main() {
             let (ca, cb) = (&region_key[a].0, &region_key[b].0);
             kf[i] = if a == b {
                 1.0
+            } else if let Some(&f) = named.get(&(a, b)) {
+                f
             } else if kn[i] > 0 {
                 kf[i] / kn[i] as f32
             } else if let Some(&f) = seamless.get(&(a, b)) {
@@ -346,41 +372,16 @@ fn main() {
     // one half step over the zones `zs`: for each zone g, sum_h v_h w(g, h) over its pack and across.
     // Threads take blocks of zones as they free up: a New York zone costs ten of a small pack's.
     let sums = |v: &[f64], rows: bool, zs: &[usize]| -> Vec<f64> {
-        const BLOCK: usize = 16;
-        let next = AtomicUsize::new(0);
-        let parts: Vec<Vec<(usize, Vec<f64>)>> = std::thread::scope(|s| {
-            let hs: Vec<_> = (0..threads)
-                .map(|_| {
-                    s.spawn(|| {
-                        let mut mine = vec![];
-                        loop {
-                            let lo = next.fetch_add(1, Ordering::Relaxed) * BLOCK;
-                            if lo >= zs.len() {
-                                break;
-                            }
-                            let vals: Vec<f64> = zs[lo..(lo + BLOCK).min(zs.len())]
-                                .iter()
-                                .map(|&g| {
-                                    let p = &packs[zp[g] as usize];
-                                    // the decay is symmetric within a pack; across packs the home end's curve
-                                    let mut acc = within(p, g - p.off, v);
-                                    cross(g, rows, &mut |h, w| acc += v[h] * w);
-                                    acc
-                                })
-                                .collect();
-                            mine.push((lo, vals));
-                        }
-                        mine
-                    })
-                })
-                .collect();
-            hs.into_iter().map(|h| h.join().unwrap()).collect()
+        let vals = par_map(zs, threads, &|g| {
+            let p = &packs[zp[g] as usize];
+            // the decay is symmetric within a pack; across packs the home end's curve
+            let mut acc = within(p, g - p.off, v);
+            cross(g, rows, &mut |h, w| acc += v[h] * w);
+            acc
         });
         let mut out = vec![0f64; nz];
-        for (lo, vals) in parts.into_iter().flatten() {
-            for (k, x) in vals.into_iter().enumerate() {
-                out[zs[lo + k]] = x;
-            }
+        for (&g, x) in zs.iter().zip(vals) {
+            out[g] = x;
         }
         out
     };
@@ -680,14 +681,12 @@ fn main() {
             }
         }
     }
-    let mut flows: HashMap<(u32, u32), f64> = HashMap::new();
-    let mut by_pack = vec![0f64; np * np];
-    let mut cross_km = (0f64, 0f64);
-    for g in 0..nz {
-        if row[g] == 0.0 {
-            continue;
-        }
+    // the market zones' commutes, summed per (home, work) pair on the threads (`par_flows`)
+    let nmz = group_zones.len();
+    let km = np * np;
+    let (acc, flows) = par_flows(&(0..nz).filter(|&g| row[g] != 0.0).collect::<Vec<_>>(), threads, nmz, km + 2, &hsplit, &|scr, g| {
         let gf = fixed_zone(g);
+        let a = zp[g] as usize;
         cross(g, true, &mut |h, w| {
             // a fixed pack's commutes into the solved packs are listed too (the newest solve covering a pair
             // gives it, T-786); between two fixed packs, nowhere
@@ -698,29 +697,24 @@ fn main() {
             if t <= 0.0 {
                 return;
             }
-            by_pack[zp[g] as usize * np + zp[h] as usize] += t;
+            scr.acc.add(a * np + zp[h] as usize, t);
             if !gf {
-                cross_km.0 += t;
-                cross_km.1 += t * ((px[h] - px[g]).powi(2) + (py[h] - py[g]).powi(2)).sqrt() / 1000.0;
+                scr.acc.add(km, t);
+                scr.acc.add(km + 1, t * ((px[h] - px[g]).powi(2) + (py[h] - py[g]).powi(2)).sqrt() / 1000.0);
             }
-            for &(mh, sh) in &hsplit[g] {
-                for &(mw, sw) in &wsplit[h] {
-                    *flows.entry((mh, mw)).or_default() += t * sh * sw;
-                }
+            for &(mw, sw) in &wsplit[h] {
+                scr.work.add(mw as usize, t * sw);
             }
         });
-    }
+    });
+    let mut by_pack = acc[..km].to_vec();
+    let cross_km = (acc[km], acc[km + 1]);
     eprintln!("flows between packs, {:.0} s", (now_ms() - t0) / 1000.0);
     // T-1000: the add-back's pairs, a pack's own included; pooled by market zone of work per home
     // zone before the market zones of home
-    let nmz = group_zones.len();
-    let mut long_flows: HashMap<(u32, u32), f64> = HashMap::new();
-    let mut by_work = vec![0f64; nmz];
-    let mut touched: Vec<u32> = vec![];
-    let mut long_out = vec![0f64; np];
-    let mut long_km = (0f64, 0f64, 0f64);
-    for g in (0..nz).filter(|&g| long_w[g] > 0.0) {
+    let (acc, long_flows) = par_flows(&(0..nz).filter(|&g| long_w[g] > 0.0).collect::<Vec<_>>(), threads, nmz, km + np + 3, &hsplit, &|scr, g| {
         let gf = fixed_zone(g);
+        let a = zp[g] as usize;
         ring(g, &mut |h, w, d| {
             if gf && fixed_zone(h) {
                 return;
@@ -729,31 +723,27 @@ fn main() {
             if t <= 0.0 {
                 return;
             }
-            let (a, b) = (zp[g] as usize, zp[h] as usize);
-            by_pack[a * np + b] += t;
-            long_out[a] += t;
+            let b = zp[h] as usize;
+            scr.acc.add(a * np + b, t);
+            scr.acc.add(km + a, t);
             if !gf {
-                long_km.0 += t;
-                long_km.1 += t * d;
+                scr.acc.add(km + np, t);
+                scr.acc.add(km + np + 1, t * d);
                 if a == b {
-                    long_km.2 += t;
+                    scr.acc.add(km + np + 2, t);
                 }
             }
             for &(mw, sw) in &wsplit[h] {
-                if by_work[mw as usize] == 0.0 {
-                    touched.push(mw);
-                }
-                by_work[mw as usize] += t * sw;
+                scr.work.add(mw as usize, t * sw);
             }
         });
-        for &mw in &touched {
-            for &(mh, sh) in &hsplit[g] {
-                *long_flows.entry((mh, mw)).or_default() += by_work[mw as usize] * sh;
-            }
-            by_work[mw as usize] = 0.0;
-        }
-        touched.clear();
+    });
+    for (b, x) in by_pack.iter_mut().zip(&acc[..km]) {
+        *b += x;
     }
+    let long_out = acc[km..km + np].to_vec();
+    let long_km = (acc[km + np], acc[km + np + 1], acc[km + np + 2]);
+    eprintln!("add-back flows, {:.0} s", (now_ms() - t0) / 1000.0);
     let total_within: f64 = home.iter().sum();
     let total_cross: f64 = (0..np * np).filter(|k| k / np != k % np).map(|k| by_pack[k]).sum();
     println!(
@@ -782,21 +772,39 @@ fn main() {
     // to the home zone's kept pairs in proportion, so every zone keeps its commuters; the add-back
     // apart, so its dropped commuters stay in its own distances
     let min: f64 = get("--min").map_or(1.0, |v| v.parse().unwrap());
-    let listed: f64 = flows.values().chain(long_flows.values()).sum();
+    let all = || flows.iter().chain(&long_flows).flat_map(|m| m.values());
+    let listed: f64 = all().sum();
     for m in [0.02, 0.1, 0.2, 0.5, 1.0, 2.0] {
-        let (n, t) = flows.values().chain(long_flows.values()).filter(|t| **t >= m).fold((0, 0.0), |a, t| (a.0 + 1, a.1 + t));
+        let (n, t) = all().filter(|t| **t >= m).fold((0, 0.0), |a, t| (a.0 + 1, a.1 + t));
         println!("  pairs of at least {m} a day: {n}, {:.1}% of the commuters", 100.0 * t / listed.max(1e-9));
     }
-    let mut merged: HashMap<(u32, u32), f64> = HashMap::new();
-    for (name, part) in [("balanced", flows), ("add-back", long_flows)] {
-        let (before, mut after): (f64, f64) = (part.values().sum(), 0.0);
-        for (k, t) in keep_pairs(part, min) {
-            *merged.entry(k).or_default() += t;
-            after += t;
-        }
+    // each thread's home zones are its own in both maps, so they are kept and merged alone
+    let kept_parts: Vec<(Vec<((u32, u32), f64)>, [(f64, f64); 2])> = std::thread::scope(|s| {
+        let hs: Vec<_> = flows
+            .into_iter()
+            .zip(long_flows)
+            .map(|(a, b)| {
+                s.spawn(move || {
+                    let mut merged: HashMap<(u32, u32), f64> = HashMap::new();
+                    let mut sums = [(0f64, 0f64); 2];
+                    for (i, part) in [a, b].into_iter().enumerate() {
+                        sums[i].0 = part.values().sum();
+                        for (k, t) in keep_pairs(part, min) {
+                            *merged.entry(k).or_default() += t;
+                            sums[i].1 += t;
+                        }
+                    }
+                    (merged.into_iter().collect(), sums)
+                })
+            })
+            .collect();
+        hs.into_iter().map(|h| h.join().unwrap()).collect()
+    });
+    for (i, name) in ["balanced", "add-back"].into_iter().enumerate() {
+        let (before, after): (f64, f64) = kept_parts.iter().fold((0., 0.), |a, p| (a.0 + p.1[i].0, a.1 + p.1[i].1));
         println!("  {name} pairs: {after:.0} of {before:.0} commuters kept");
     }
-    let mut list: Vec<((u32, u32), f64)> = merged.into_iter().collect();
+    let mut list: Vec<((u32, u32), f64)> = kept_parts.into_iter().flat_map(|p| p.0).collect();
     list.sort_by(|a, b| a.0.cmp(&b.0));
     let kept: f64 = list.iter().map(|x| x.1).sum();
     println!("market zone pairs: {} kept (at least {min} a day), {:.0} commuters after giving the dropped ones to each home zone's kept pairs ({:.2}% of those listed; home zones with no kept pair lose theirs)", list.len(), kept, 100.0 * kept / listed.max(1e-9));
@@ -816,7 +824,7 @@ fn main() {
         std::fs::write(&p, serde_json::to_string_pretty(&report).unwrap()).unwrap();
     }
     if has("--dry") {
-        eprintln!("--dry: nothing written");
+        eprintln!("--dry: nothing written, {:.0} s", (now_ms() - t0) / 1000.0);
         return;
     }
     // ---- write the packs
@@ -842,10 +850,16 @@ fn main() {
             "cut_km": cut_km,
             "commuters_out": out,
             "commuters_in": into,
-            "border_pairs": "pipeline/borders.json and each pack's own factor for the regions it holds",
+            "border_pairs": "pipeline/border_pairs.json, pipeline/borders.json and each pack's own factor for the regions it holds",
             "long_share": long_share,
             "long_km": [r0, r1],
             "long_out": long_out[pi],
+            // T-4692: the seamless factors this solve read for this pack, by the other pack's id (both were loaded)
+            "seamless": seam_read.iter().filter_map(|(a, b, f)| match (a == &p.id, b == &p.id) {
+                (true, _) => Some((b.clone(), json!(f))),
+                (_, true) => Some((a.clone(), json!(f))),
+                _ => None,
+            }).collect::<serde_json::Map<_, _>>(),
         }));
         let (h2, b2) = pack::with_gravity(&p.header, &p.bin, &pg).unwrap_or_else(|e| panic!("{}: {e}", p.id));
         let back = pack::parse(&h2, &b2).unwrap();
@@ -938,22 +952,22 @@ struct Balanced {
     edge: Vec<bool>,
 }
 
-/// `f` over `zs`, on `threads` threads taking blocks of zones as they free up.
-fn par_map(zs: &[usize], threads: usize, f: &(dyn Fn(usize) -> f64 + Sync)) -> Vec<f64> {
-    const BLOCK: usize = 16;
+/// `f` over blocks of `block` items out of `len`, on `threads` threads taking blocks as they free up; each
+/// thread makes one `init` state for all its blocks. The results come back in block order.
+fn par_blocks<S, R: Send>(len: usize, block: usize, threads: usize, init: &(dyn Fn() -> S + Sync), f: &(dyn Fn(&mut S, Range<usize>) -> R + Sync)) -> Vec<R> {
     let next = AtomicUsize::new(0);
-    let mut out = vec![0f64; zs.len()];
-    let parts: Vec<Vec<(usize, Vec<f64>)>> = std::thread::scope(|s| {
+    let parts: Vec<Vec<(usize, R)>> = std::thread::scope(|s| {
         let hs: Vec<_> = (0..threads.max(1))
             .map(|_| {
                 s.spawn(|| {
+                    let mut state = init();
                     let mut mine = vec![];
                     loop {
-                        let lo = next.fetch_add(1, Ordering::Relaxed) * BLOCK;
-                        if lo >= zs.len() {
+                        let b = next.fetch_add(1, Ordering::Relaxed);
+                        if b * block >= len {
                             break;
                         }
-                        mine.push((lo, zs[lo..(lo + BLOCK).min(zs.len())].iter().map(|&g| f(g)).collect()));
+                        mine.push((b, f(&mut state, b * block..((b + 1) * block).min(len))));
                     }
                     mine
                 })
@@ -961,10 +975,91 @@ fn par_map(zs: &[usize], threads: usize, f: &(dyn Fn(usize) -> f64 + Sync)) -> V
             .collect();
         hs.into_iter().map(|h| h.join().unwrap()).collect()
     });
-    for (lo, vals) in parts.into_iter().flatten() {
-        out[lo..lo + vals.len()].copy_from_slice(&vals);
+    let mut out: Vec<(usize, R)> = parts.into_iter().flatten().collect();
+    out.sort_unstable_by_key(|x| x.0);
+    out.into_iter().map(|x| x.1).collect()
+}
+
+/// `f` over `zs`, on `threads` threads taking blocks of zones as they free up.
+fn par_map(zs: &[usize], threads: usize, f: &(dyn Fn(usize) -> f64 + Sync)) -> Vec<f64> {
+    par_blocks(zs.len(), 16, threads, &|| (), &|_, r| zs[r].iter().map(|&g| f(g)).collect::<Vec<f64>>()).into_iter().flatten().collect()
+}
+
+/// A running sum over `width` slots that is cleared by what was touched, not by its width. Only positive
+/// amounts are added.
+struct Sparse {
+    v: Vec<f64>,
+    hit: Vec<u32>,
+}
+
+impl Sparse {
+    fn new(width: usize) -> Sparse {
+        Sparse { v: vec![0.0; width], hit: vec![] }
     }
-    out
+    fn add(&mut self, i: usize, x: f64) {
+        if self.v[i] == 0.0 {
+            self.hit.push(i as u32);
+        }
+        self.v[i] += x;
+    }
+    /// The slots touched, in the order they were first, with their sums; all cleared.
+    fn drain(&mut self) -> Vec<(u32, f64)> {
+        let out = self.hit.iter().map(|&i| (i, std::mem::take(&mut self.v[i as usize]))).collect();
+        self.hit.clear();
+        out
+    }
+}
+
+/// One thread's sums for the zone in hand: its commuters by market zone of work, and any totals.
+struct Scratch {
+    work: Sparse,
+    acc: Sparse,
+}
+
+/// Commuters summed per (home market zone, work market zone) over `zs` on `threads` threads. `f` adds one
+/// zone's commuters by work zone to `scr.work` (and its totals, `width` slots, to `scr.acc`); they go to
+/// the zone's home market zones by `hsplit`. Blocks of zones run together, then their pairs are added
+/// to one map per thread, split by home zone, in zone order: a run's sums do not depend on the threads'
+/// timing. Returns the totals and the maps.
+fn par_flows(zs: &[usize], threads: usize, nmz: usize, width: usize, hsplit: &[Vec<(u32, f64)>], f: &(dyn Fn(&mut Scratch, usize) + Sync)) -> (Vec<f64>, Vec<HashMap<(u32, u32), f64>>) {
+    const BLOCK: usize = 32;
+    let threads = threads.max(1);
+    let mut total = vec![0f64; width];
+    let mut maps: Vec<HashMap<(u32, u32), f64>> = vec![HashMap::new(); threads];
+    for batch in zs.chunks(BLOCK * threads * 8) {
+        let parts = par_blocks(batch.len(), BLOCK, threads, &|| Scratch { work: Sparse::new(nmz), acc: Sparse::new(width) }, &|scr, r| {
+            let mut pairs: Vec<(u32, u32, f64)> = vec![];
+            for &g in &batch[r] {
+                f(scr, g);
+                for (mw, v) in scr.work.drain() {
+                    for &(mh, sh) in &hsplit[g] {
+                        pairs.push((mh, mw, v * sh));
+                    }
+                }
+            }
+            (pairs, scr.acc.drain())
+        });
+        for (_, acc) in &parts {
+            for &(i, v) in acc {
+                total[i as usize] += v;
+            }
+        }
+        std::thread::scope(|s| {
+            for (k, m) in maps.iter_mut().enumerate() {
+                let parts = &parts;
+                s.spawn(move || {
+                    for (pairs, _) in parts {
+                        for &(mh, mw, v) in pairs {
+                            if mh as usize % threads == k {
+                                *m.entry((mh, mw)).or_default() += v;
+                            }
+                        }
+                    }
+                });
+            }
+        });
+    }
+    (total, maps)
 }
 
 /// Pairs of at least `min` a day; the dropped ones' commuters go to their home zone's kept pairs in

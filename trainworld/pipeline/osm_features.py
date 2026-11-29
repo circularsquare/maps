@@ -25,6 +25,7 @@ osmconf) and roads (`routes.py`, lines) cache separately.
 import os
 os.environ.setdefault("OMP_NUM_THREADS", "2")
 
+import contextlib
 import subprocess
 import sys
 import time
@@ -64,14 +65,54 @@ def areas_path(extract):
     return _stem(extract) + ".areas.fgb"
 
 
-def _gdal(pbf=None):
+def _node_index(pbf):
+    """Set GDAL's node index for a read of this extract and return its size in MB: in memory
+    rather than a temp file (GDAL's default is 100 MB), sized to the extract (T-1239); 20 MB a MB
+    of .pbf is ample."""
     import pyogrio
-    # the node index in memory rather than a temp file (GDAL's default is 100 MB), sized to the
-    # extract (T-1239: a 6 GB index for each of a small extract's parallel readers failed to open
-    # under the commit limit with other jobs running, T-1080); 20 MB a MB of .pbf is ample
-    mb = 6000 if pbf is None else int(min(6000, max(500, 20 * os.path.getsize(pbf) / 1e6)))
+    mb = int(min(6000, max(500, 20 * os.path.getsize(pbf) / 1e6)))
     pyogrio.set_gdal_config_options({"OSM_MAX_TMPFILE_SIZE": str(mb)})
-    return pyogrio
+    return mb
+
+
+COMMIT_MARGIN_MB = 2000  # left free beside a reader's index, for the pandas batches and what else is starting
+COMMIT_WAIT_S = 4 * 3600  # then the read is tried anyway and fails as it would have
+
+
+def _free_commit_mb():
+    """Windows' free commit (its limit minus what is committed, RAM plus page file) in MB, or None
+    where there is no such limit to run into."""
+    if os.name != "nt":
+        return None
+    import ctypes
+
+    class Status(ctypes.Structure):
+        _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [
+            (n, ctypes.c_ulonglong) for n in ("total_phys", "avail_phys", "total_page", "avail_page", "total_virt",
+                                              "avail_virt", "avail_ext")]
+    s = Status()
+    s.length = ctypes.sizeof(s)
+    if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(s)):
+        return None
+    return s.avail_page / 1e6
+
+
+def _wait_for_commit(mb, what):
+    """Wait until the node index of `mb` MB (and a margin) fits under the commit limit. A reader
+    that opens without room fails "Failed to open dataset" with RAM to spare (T-1080); the caller
+    holds the `osm-open` lock, so readers starting together do not all count the same room."""
+    need = mb + COMMIT_MARGIN_MB
+    t0, said = time.time(), 0
+    while True:
+        free = _free_commit_mb()
+        if free is None or free >= need or time.time() - t0 > COMMIT_WAIT_S:
+            break
+        if time.time() - said > 300 or not said:
+            print(f"  {what}: waiting for commit ({free / 1000:.1f} GB free, {need / 1000:.1f} GB needed)", flush=True)
+            said = time.time()
+        time.sleep(20)
+    if said:
+        print(f"  {what}: reading after {time.time() - t0:.0f} s", flush=True)
 
 
 def _write(df, out, what, t0, **kw):
@@ -86,10 +127,18 @@ def _write(df, out, what, t0, **kw):
 def _batches(pbf, layer, cols, where=None):
     """The layer as pyarrow record batches (geometry as WKB)."""
     from pyogrio.raw import open_arrow
-    _gdal(pbf)
-    with open_arrow(pbf, layer=layer, columns=cols, where=where, use_pyarrow=True) as (meta, reader):
-        for batch in reader:
-            yield meta["geometry_name"] or "wkb_geometry", batch
+    import shared_lock
+    mb = _node_index(pbf)
+    what = f"{os.path.basename(pbf)} {layer}"
+    # one reader at a time opens, from the room check to its first batch, which is when GDAL has taken its index
+    with contextlib.ExitStack() as opening:
+        opening.enter_context(shared_lock.held("osm-open", what))
+        _wait_for_commit(mb, what)
+        with open_arrow(pbf, layer=layer, columns=cols, where=where, use_pyarrow=True) as (meta, reader):
+            for batch in reader:
+                opening.close()
+                yield meta["geometry_name"] or "wkb_geometry", batch
+            opening.close()
 
 
 # Filters in pandas, ignoring case as OGR SQL does: pyarrow 21's match_substring misses some

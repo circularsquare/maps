@@ -1066,7 +1066,7 @@ export class NetworkRenderer {
       const k = this.slotTex[name], t = this.trainSrc(name, n);
       if (!k || !t) continue;
       const keys = checkSlots(this, k, TEX_W, t[1], t[2]);
-      if (keys.length) bad.push(`${name} (${keys.length} slots, keys ${keys.slice(0, 4).join(" ")})`);
+      if (keys.length) bad.push(`${name} (${keys.length} slots, keys ${keys.slice(0, 4).join(" ")})`); // i18n-ignore: diagnostics, not shown to players
     }
     if (bad.length) console.error(`T-4274 check: the trains' tables in slots differ from the network's: ${bad.join(", ")}`);
   }

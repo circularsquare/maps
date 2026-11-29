@@ -79,7 +79,9 @@ cap on one OSM industrial or commercial area's job-place weight and the grid it 
 (city, lat, lon, jobs per pack cell) -> {"errand" and/or "leisure": (sector jobs per cell, source
 name[, the pack the concentration test was passed on])}, optional: a country's jobs by sector by
 small area; the third item makes the pack run only the level test, for a source judged on the
-country's best-mapped metro, since sparse packs' OSM misses roadside malls and resorts).
+country's best-mapped metro, since sparse packs' OSM misses roadside malls and resorts), everyday_level
+({"errand" and/or "leisure": (low, high)}, optional: the sector source's plausible share of jobs in place of
+SECTOR_LEVEL's, for a country whose economy sits outside it).
 """
 import os
 os.environ.setdefault("OMP_NUM_THREADS", "2")
@@ -123,6 +125,10 @@ JOB_BLEND = {"nres": 0.3, "osm": 0.5, "pop": 0.2}
 HEIGHT_POW = 2.0
 HEIGHT_CAP_M = 40.0                   # the height weight stops here: one tall tower or hangar took Berlin's share (T-573)
 LAND_CAP_KM2, LAND_SPREAD_DEG = 1.0, 0.003   # OSM industrial or commercial land: cap per area, spread grid (T-460)
+# T-3376: OSM landuse=industrial, and the GHSL non-residential volume on it, count at this share of
+# their weight in the jobs proxy (refineries, tank farms and ports hold far fewer jobs a km2 than
+# estates or town centres; best fit on packs with real counts, notes/T-3376.md).
+INDUSTRIAL_JOBS = 0.25
 # A pack whose jobs are this proxy alone (T-583): one OSM place carries at most PLACE_JOBS_CAP of all
 # jobs, one cell at most cell_job_cap() jobs through the building parts; what the caps leave goes to
 # the population part. The gate's limits are 1% and 600 (checks/pack_gate.py).
@@ -622,20 +628,93 @@ def inside(cells, geom):
     return shapely.contains_xy(geom, ll[:, 1], ll[:, 0]), ll
 
 
-def near_outline(boundary, km=1.0):
-    """The outline grown by at least `km` every way, in degrees (prepared). T-1083: a pixel farther out
-    than about 0.4 km (a res-9 cell's radius plus half a pixel) reaches no cell whose centre is inside,
-    so the cells and their sums are the same without it; a ring round a metro skips the metro's pixels."""
+# T-2099: an outside cell whose centre is on the sea gives its values to the nearest cell centred on land
+# when that cell is inside the outline and at most this far (centre to centre): stilt villages, and the
+# coastal pixels of cells straddling a shore clipped tighter than GHSL's coast
+GATHER_KM = 1.0
+
+
+def near_outline(boundary, km=GATHER_KM + 0.5):
+    """The outline grown by at least `km` every way, in degrees (prepared). A pixel farther out than
+    GATHER_KM plus a res-9 cell's radius and half a pixel reaches no cell that gathers into the pack
+    (T-1083, T-2099), so the cells and their sums are the same without it; a ring round a metro skips
+    the metro's pixels."""
     lat = min(max(abs(boundary.bounds[1]), abs(boundary.bounds[3])), 85.0)
     g = boundary.buffer(km / (111.32 * np.cos(np.radians(lat))), 4)
     shapely.prepare(g)
     return g
 
 
+def sea_test(bbox_ll):
+    """(lon, lat arrays) -> on the OSM coastline sea, over the lon/lat box; islets under
+    osm_units.MIN_PART_KM2 count as sea, as they do where the outline was cut (osm_units.without_islets)."""
+    import osm_units
+    import osm_water
+    lat0 = (bbox_ll[1] + bbox_ll[3]) / 2
+    polys = [q for p in osm_water.sea(tuple(bbox_ll))
+             for q in shapely.get_parts(osm_units.without_islets(p, lat0)) if not q.is_empty]
+    shapely.prepare(polys)
+
+    def wet(lon, lat):  # per polygon, prepared: a point-first query tests the coast unprepared, for minutes
+        lon, lat = np.asarray(lon), np.asarray(lat)
+        out = np.zeros(len(lon), bool)
+        for p in polys:
+            x0, y0, x1, y1 = p.bounds
+            i = np.flatnonzero(~out & (lon >= x0) & (lon <= x1) & (lat >= y0) & (lat <= y1))
+            if len(i):
+                out[i] = shapely.contains_xy(p, lon[i], lat[i])
+        return out
+    return wet
+
+
+def gather_cells(cells, boundary, grids, wet):
+    """The pack's cells (centre inside the boundary) and each grid summed onto them: (cells, lat/lon,
+    [arrays]). A cell outside whose centre is on the sea (`wet`, sea_test) gives its values to the
+    nearest res-9 cell centred on land (inside the boundary or not on the sea) within GATHER_KM, when
+    that one is inside (T-2099); the rule reads no other pack, so two packs across a strait never both
+    take a cell. grids: {h3 int: value} dicts."""
+    cells = np.asarray(cells, np.uint64)
+    ok, ll = inside(cells, boundary)
+    take = np.full(len(cells), -1, np.int64)
+    out_i = np.flatnonzero(~ok)
+    wet_i = out_i[wet(ll[out_i, 1], ll[out_i, 0])] if len(out_i) else out_i
+    dest = {}
+    if len(wet_i):
+        rings = math.ceil(GATHER_KM / 0.2)  # neighbouring res-9 centres are about 0.3 km apart, never under 0.2
+        disks = [[h3.str_to_int(c) for c in h3.grid_disk(h3.int_to_str(int(cells[i])), rings)] for i in wet_i]
+        near = np.unique(np.fromiter((c for d in disks for c in d), np.uint64))
+        nin, nll = inside(near, boundary)
+        land = nin | ~wet(nll[:, 1], nll[:, 0])
+        at = {int(c): j for j, c in enumerate(near)}
+        k = 111.32 * np.cos(np.radians(ll[wet_i, 0]))
+        for i, d, kx in zip(wet_i, disks, k):
+            js = np.array([at[c] for c in d])
+            js = js[land[js]]
+            if not len(js):
+                continue
+            dist = np.hypot((nll[js, 1] - ll[i, 1]) * kx, (nll[js, 0] - ll[i, 0]) * 111.32)
+            first = np.lexsort((near[js], dist))[0]
+            if nin[js[first]] and dist[first] <= GATHER_KM:
+                dest[int(i)] = int(near[js[first]])
+    keep = np.unique(np.concatenate([cells[ok], np.fromiter(dest.values(), np.uint64, len(dest))]))
+    _, kll = inside(keep, boundary)
+    index = {int(c): j for j, c in enumerate(keep)}
+    for i in np.flatnonzero(ok):
+        take[i] = index[int(cells[i])]
+    for i, c in dest.items():
+        take[i] = index[c]
+    sel = take >= 0
+    arrays = []
+    for g in grids:
+        v = np.array([g.get(int(c), 0.0) for c in cells])
+        arrays.append(np.bincount(take[sel], weights=v[sel], minlength=len(keep)))
+    return keep, kll, arrays
+
+
 def signals(city, cfg, boundary, mask):
     """Per cell (inside the boundary): GHSL population (bounded, then scaled to admin totals; as
-    published in pop_ghs), GHSL residential volume (res_v), non-residential volume and surface, OSM job places, errand and
-    leisure places. Cached: a pack picks up a change here only once its cache is deleted."""
+    published in pop_ghs), GHSL residential volume (res_v), non-residential volume and surface (nres_k: the
+    factor on it under industrial land), OSM job places (place_weights), errand and leisure places. Cached: a pack picks up a change here only once its cache is deleted."""
     cache = os.path.join(b.WORK, f"{city}.tier0_signals.npz")
     if os.path.exists(cache):
         z = np.load(cache)
@@ -645,17 +724,17 @@ def signals(city, cfg, boundary, mask):
     land = land_function(mask)
     near = near_outline(boundary)
     grids = {}
-    nres_v, X0, Y0 = ghsl_window("nres_v", boundary.bounds, epoch)
+    nres_v, X0, Y0 = ghsl_window("nres_v", near.bounds, epoch)  # one window over the ring too
     grids["nres_v"] = grid_to_cells(nres_v, X0, Y0, cfg["origin"], None, near=near)
-    resv = ghsl_window("tot_v", boundary.bounds, epoch, dtype=np.float32)[0]
+    resv = ghsl_window("tot_v", near.bounds, epoch, dtype=np.float32)[0]
     resv -= nres_v
     np.maximum(resv, 0.0, out=resv)
     del nres_v
-    pop = ghsl_window("pop", boundary.bounds, epoch, dtype=np.float32)[0]
+    pop = ghsl_window("pop", near.bounds, epoch, dtype=np.float32)[0]
     bounded = bounded_population(pop, resv)
     grids["pop"], pop_ghs, res_v = grid_to_cells([bounded, pop, resv], X0, Y0, cfg["origin"], land, near=near)
     del bounded, pop, resv
-    arr, X0, Y0 = ghsl_window("nres_s", boundary.bounds, epoch)
+    arr, X0, Y0 = ghsl_window("nres_s", near.bounds, epoch)
     grids["nres_s"] = grid_to_cells(arr, X0, Y0, cfg["origin"], None, near=near)
     print(f"  GHSL: {arr.shape[1]} x {arr.shape[0]} pixels; cells with people {len(grids['pop']):,}, "
           f"non-residential volume {len(grids['nres_v']):,}, surface {len(grids['nres_s']):,}; {time.time() - t0:.0f} s", flush=True)
@@ -665,38 +744,37 @@ def signals(city, cfg, boundary, mask):
     places = canada.osm_places(city, boundary, cfg["extract"], cache=raw(f"osm_jobs_{city}.csv.gz"),
                                land_cap_m2=lc * 1e6 if lc else None, land_spread_deg=cfg.get("land_spread_deg", LAND_SPREAD_DEG))
     pids = np.fromiter((h3.str_to_int(h3.latlng_to_cell(la, lo, 9)) for la, lo in zip(places.lat, places.lon)), np.uint64, len(places))
+    place_w = place_weights(places)
     extra = []
     if cfg.get("cell_points"):  # a country's small areas, so each has a cell where GHSL has none (T-1016)
         la, lo = cfg["cell_points"](boundary)
         extra = [np.fromiter((h3.str_to_int(h3.latlng_to_cell(a, o, 9)) for a, o in zip(la, lo)), np.uint64, len(la))]
     cells = np.unique(np.concatenate([np.fromiter(g.keys(), np.uint64) for g in grids.values()] + [pids] + extra))
-    ok, ll = inside(cells, boundary)
-    cells, ll = cells[ok], ll[ok]
+    # pop_ghs: GHS-POP as published, per cell; the bounded people keep its total over the pack's cells.
+    # res_v: residential m3 (China's townships)
+    kinds = list(grids) + ["pop_ghs", "res_v"]
+    cells, ll, arrays = gather_cells(cells, boundary, list(grids.values()) + [pop_ghs, res_v], sea_test(near.bounds))
     index = {int(c): i for i, c in enumerate(cells)}
-    out = {"h3": cells, "lat": ll[:, 0], "lon": ll[:, 1]}
-    for kind, g in grids.items():
-        out[kind] = np.array([g.get(int(c), 0.0) for c in cells])
-    # GHS-POP as published, per cell; the bounded people keep its total over the pack's cells
-    out["pop_ghs"] = np.array([pop_ghs.get(int(c), 0.0) for c in cells])
-    out["res_v"] = np.array([res_v.get(int(c), 0.0) for c in cells])  # residential m3 (China's townships)
+    out = {"h3": cells, "lat": ll[:, 0], "lon": ll[:, 1], **dict(zip(kinds, arrays))}
     have = out["pop"].sum()
     if have > 0:
         out["pop"] *= out["pop_ghs"].sum() / have
     print(f"  GHSL people {out['pop_ghs'].sum():,.0f}; bounded within {POP_BOUND:g}x of the {POP_BOUND_SIGMA_M / 1000:g} km neighbourhood, "
           f"{0.5 * np.abs(out['pop'] - out['pop_ghs']).sum() / max(out['pop_ghs'].sum(), 1.0):.1%} of them change cell", flush=True)
     pk = places.kind.to_numpy()
-    place_w = places.w.to_numpy()
     blend_osm = cfg.get("job_blend", JOB_BLEND)
     blend_osm = (blend_osm() if callable(blend_osm) else blend_osm)["osm"]
     if not cfg.get("jobs") and blend_osm > 0:  # jobs from the proxy alone: T-583's place cap
         in_pack = np.array([int(c) in index for c in pids], bool)
-        place_w, out["osm_w0"], out["osm_wcap"] = cap_places(places, in_pack, blend_osm)
+        place_w, out["osm_w0"], out["osm_wcap"] = cap_places(places, place_w, in_pack, blend_osm)
     for kind in ("errand", "leisure", "job", "land"):
         out["osm_" + kind] = np.zeros(len(cells))
         sel = pk == kind
         rows = np.array([index.get(int(c), -1) for c in pids[sel]], np.int64)
         w = place_w[sel]
         np.add.at(out["osm_" + kind], rows[rows >= 0], w[rows >= 0])
+    if "use" in places:
+        out["nres_k"] = industrial_nres_k(cells, pids, index, places)
     out["pop_ghsl"] = out["pop"].copy()
     if cfg.get("admin_totals"):
         scale_to_units(out, boundary, cfg["admin_totals"](boundary), epoch)
@@ -760,7 +838,33 @@ def nres_signal(sig, height_pow=HEIGHT_POW, height_cap=HEIGHT_CAP_M):
     h = np.where(s > 0, v / np.maximum(s, 1e-9), 0.0)
     if height_cap:
         h = np.minimum(h, height_cap)
-    return v * np.power(np.maximum(h, 1e-9) / 10.0, height_pow)
+    k = sig["nres_k"] if "nres_k" in sig else 1.0  # T-3376: a cache from before it keeps full weight
+    return k * v * np.power(np.maximum(h, 1e-9) / 10.0, height_pow)
+
+
+def place_weights(places):
+    """OSM job places' weights for the proxy: industrial land rows at INDUSTRIAL_JOBS (T-3376). A
+    cached table from before it has no `use` column and keeps its weights."""
+    w = places.w.to_numpy(float).copy()
+    if "use" in places:
+        w[places["use"].to_numpy() == "industrial"] *= INDUSTRIAL_JOBS
+    return w
+
+
+def industrial_nres_k(cells, pids, index, places):
+    """Per cell, the factor on its GHSL non-residential volume: INDUSTRIAL_JOBS on the share of the
+    cell under OSM industrial land (its rows' m2 before the cap, over the cell's area, at most 1),
+    full weight on the rest (T-3376)."""
+    sel = (places["use"].to_numpy() == "industrial") & (places["m2"].to_numpy(float) > 0)
+    rows = np.array([index.get(int(c), -1) for c in pids[sel]], np.int64)
+    m2 = np.zeros(len(cells))
+    np.add.at(m2, rows[rows >= 0], places["m2"].to_numpy(float)[sel][rows >= 0])
+    k = np.ones(len(cells))
+    hit = np.flatnonzero(m2 > 0)
+    if len(hit):
+        area = np.array([h3.cell_area(h3.int_to_str(int(cells[i])), unit="m^2") for i in hit])
+        k[hit] = 1.0 - (1.0 - INDUSTRIAL_JOBS) * np.minimum(m2[hit] / area, 1.0)
+    return k
 
 
 def cell_job_cap(total):
@@ -812,10 +916,10 @@ def jobs_from(sig, total, blend=None, height_pow=HEIGHT_POW, capped=False):
     return total * sum(blend[k] * parts[k] / max(parts[k].sum(), 1e-9) for k in blend)
 
 
-def cap_places(places, in_pack, blend_osm):
-    """T-583: the weight of each OSM place, none above PLACE_JOBS_CAP of all jobs once the OSM part
-    is scaled by blend_osm; (the new weights, the pack's weight before capping, the cap in weight)."""
-    w = places.w.to_numpy(float).copy()
+def cap_places(places, w, in_pack, blend_osm):
+    """T-583: the weight `w` of each OSM place (place_weights), none above PLACE_JOBS_CAP of all jobs
+    once the OSM part is scaled by blend_osm; (the new weights, the pack's weight before capping, the cap in weight)."""
+    w = np.asarray(w, float).copy()
     w0 = float(w[in_pack].sum())
     cap_w = PLACE_JOBS_CAP / blend_osm * w0
     tot = pd.Series(w[in_pack]).groupby(place_keys(places)[in_pack]).transform("sum").to_numpy()
@@ -841,7 +945,7 @@ def osm_signal_line(city, sig, jobs, blend=None):
         pid = [int(h3.str_to_int(h3.latlng_to_cell(la, lo, 9))) for la, lo in zip(pl.lat, pl.lon)]
         pl = pl.loc[np.array([c in cells for c in pid], dtype=bool)].reset_index(drop=True)  # an empty list would select no columns
         key = place_keys(pl)
-        w = pl.groupby(key, sort=False).w.sum()
+        w = pd.Series(place_weights(pl)).groupby(key, sort=False).sum()
         if "osm_w0" in sig:  # signals capped each place at osm_wcap, against the weight before capping
             w = w.clip(upper=float(sig["osm_wcap"]))
             total = max(float(sig["osm_w0"]), 1e-9)  # a zone with no OSM job place at all (T-2111, Maker)
@@ -1053,13 +1157,13 @@ def everyday_fallback(kind, pop, jobs, zone, osm):
     return w[zone] * by / s[zone], c
 
 
-def sector_check(kind, S, unit, pop, osm, jobs, c):
+def sector_check(kind, S, unit, pop, osm, jobs, c, bounds=None):
     """T-456 7's two tests on a published sector source (per cell S), the concentration test over
     the pack's 2 km zones (`unit`; T-453: at LSOAs it failed BRES on noise, at zones it fails only
     Japan's mesh with wholesale left in): (reason it fails or None, share of jobs, concentrated share
-    or None)."""
+    or None). bounds: the level test's (low, high) in place of SECTOR_LEVEL's."""
     level = float(S.sum() / max(jobs.sum(), 1e-30))
-    lo, hi = SECTOR_LEVEL[kind]
+    lo, hi = bounds or SECTOR_LEVEL[kind]
     if not lo <= level <= hi:
         return f"{level:.1%} of jobs, outside {lo:.0%}-{hi:.0%}", level, None
     if c < SECTOR_CONC_MIN_C:
@@ -1098,11 +1202,11 @@ def osm_on_cells(city, cells):
     return out
 
 
-def everyday_pack(city, stem=None):
+def everyday_pack(city, stem=None, dry=False):
     """T-453: the pack's errand_jobs and leisure_jobs from jobs, rewritten in place (the pack at
     `stem`, default data/packs/<city>, a res-9 pack with its 2 km zones). Per purpose: the config's
     `everyday` sector source where it passes sector_check, else everyday_fallback; scaled to
-    EVERYDAY_SHARE of the pack's jobs (scale only, the kernel normalises)."""
+    EVERYDAY_SHARE of the pack's jobs (scale only, the kernel normalises). dry: print and return, write nothing."""
     import canada
     cfg = b.CITIES[city]
     stem = stem or os.path.join(b.PACKS, city)
@@ -1131,7 +1235,7 @@ def everyday_pack(city, stem=None):
         w, why = None, None
         if kind in sectors:
             S, src, *judged = sectors[kind]
-            why, level, conc = sector_check(kind, S, zone, pop, osm[kind], jobs, c)
+            why, level, conc = sector_check(kind, S, zone, pop, osm[kind], jobs, c, cfg.get("everyday_level", {}).get(kind))
             if judged and conc is not None:
                 why, src = None, f"{src} (concentration judged on {judged[0]})"
             print(f"  everyday {label}: {src}: {level:.1%} of jobs, concentrated {'-' if conc is None else f'{conc:.1%}'}"
@@ -1156,7 +1260,8 @@ def everyday_pack(city, stem=None):
     for s in header.get("sources", []):
         if s.get("what") == "everyday destinations":
             s["name"] = src
-    canada.rewrite(stem, header, bytes(buf))
+    if not dry:
+        canada.rewrite(stem, header, bytes(buf))
     return src
 
 
@@ -1968,7 +2073,9 @@ def medical_parks(city, els, names):
 if __name__ == "__main__":
     import sys
     args = [x for x in sys.argv[1:] if not x.startswith("--")]
-    _edu, _air = "--education" in sys.argv, "--airports" in sys.argv
+    _edu, _air, _ev = "--education" in sys.argv, "--airports" in sys.argv, "--everyday" in sys.argv
+    if _ev:  # T-2558: the everyday destinations alone, on a res-9 pack
+        print("everyday:", everyday_pack(args[0]), flush=True)
     if _edu or _air:  # steps alone on a res-9 pack (merge_cells --through, T-3214, T-3244), both in one process
         _cfg = b.CITIES[args[0]]
         _bd = build_boundary(args[0], _cfg)
@@ -1976,5 +2083,5 @@ if __name__ == "__main__":
             education_osm(args[0], _bd, worldbank(_cfg["iso2"])[1])
         if _air:
             airports(args[0], _bd)
-    else:
+    elif not _ev:
         (finish if "--finish" in sys.argv else main)(args[0])

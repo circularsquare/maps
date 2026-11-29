@@ -23,6 +23,7 @@ use super::params::*;
 use super::service::{LineSvc, Service, Trip};
 use super::span::{self, Mask};
 use super::timing::PROFILE_VARS;
+use crate::clock::now_ms;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -542,6 +543,13 @@ pub struct Boarding {
     cursor: usize,
     /// T-4240: where `ensure_service_some` goes on from, likewise
     svc_cursor: usize,
+    /// T-4456: the last hours' arrays kept per line (`hour_blocks`)
+    kept_hours: Vec<hour::HourKept>,
+    /// T-4456: the laps of the last `hour_kept_with` for the DEV timing: the trip memo's sync (the caller's), the account's
+    /// step, the shares' keys, the shares worked out again, the array put together (ms), then how many shares and
+    /// accounts were made again
+    pub lap: [f64; 7],
+    hour_clock: u64,
     /// T-2707: per line id, the service key (`key`) its arrival masks were made for, and per run
     /// the masks (`line_masks`), which every kind of day's account shares
     masks: Vec<Option<(u64, [RunMasks; 2])>>,
@@ -573,11 +581,10 @@ impl Hash {
     fn new() -> Self {
         Hash(0xcbf29ce484222325)
     }
+    /// a word at a time (T-4456: byte by byte, the scan of every line's key on each call cost 8 steps a number)
     fn add(&mut self, v: u64) {
-        for b in v.to_le_bytes() {
-            self.0 ^= b as u64;
-            self.0 = self.0.wrapping_mul(0x100000001b3);
-        }
+        self.0 = (self.0 ^ v).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        self.0 ^= self.0 >> 32;
     }
     /// To the microsecond (or millionth of a train an hour): a plain joint cut into a line's track
     /// moves its times by about 1e-10 s, which must not redo its account (T-1780).
@@ -819,7 +826,7 @@ impl Boarding {
     /// `ensure`, working out at most `max_lines` lines again; true if more are out of date. The
     /// clock worker calls it a few lines at a time after new riders, so it never blocks long.
     pub fn ensure_some(&mut self, net: &Network, svc: &Service, max_lines: usize) -> bool {
-        self.ensure_where(net, svc, max_lines, false)
+        self.ensure_where(net, svc, max_lines, false, None)
     }
 
     /// T-4240: `ensure_some` for the accounts whose line's service changed since they were made (an edit's), none out of
@@ -827,10 +834,17 @@ impl Boarding {
     /// them. A line with riders and no account yet is left to `ensure_some` too (new riders for a kind of day give
     /// every line none). True if more are left.
     pub fn ensure_service_some(&mut self, net: &Network, svc: &Service, max_lines: usize) -> bool {
-        self.ensure_where(net, svc, max_lines, true)
+        self.ensure_where(net, svc, max_lines, true, None)
     }
 
-    fn ensure_where(&mut self, net: &Network, svc: &Service, max_lines: usize, service_only: bool) -> bool {
+    /// T-3550: `ensure_service_some` for only the kinds of day the hours starting at `epochs` read (each line's at its
+    /// local time, `kind_at`), which is all an hour's loads wait for: a line's other kinds of day keep their accounts
+    /// until `ensure_service_some` or `ensure_some` reaches them. True if more such accounts are left.
+    pub fn ensure_hours_some(&mut self, net: &Network, svc: &Service, max_lines: usize, epochs: &[f64]) -> bool {
+        self.ensure_where(net, svc, max_lines, true, Some(epochs))
+    }
+
+    fn ensure_where(&mut self, net: &Network, svc: &Service, max_lines: usize, service_only: bool, hours: Option<&[f64]>) -> bool {
         let nl = svc.lines.len();
         for day in 0..DAY_KINDS {
             self.accounts[day].resize(nl, None);
@@ -849,6 +863,9 @@ impl Boarding {
             let at = (from + i) % total;
             let (day, l) = (at / nl, at % nl);
             let ls = &svc.lines[l];
+            if hours.is_some_and(|es| !es.iter().any(|&e| self.kind_at(e + ls.shift, l) == day)) {
+                continue;
+            }
             let lr = self.riders[day].get(l).and_then(|r| r.as_ref());
             let ok = ls.running && l < net.line_count() && lr.map_or(false, |r| r.n == ls.stops.len() && r.n >= 2);
             if !ok {
@@ -948,28 +965,44 @@ impl Boarding {
     /// Between two events, the crowd grows at the steady rate plus the pulses.
     pub fn hour(&mut self, net: &Network, svc: &Service, epoch: f64) -> Vec<f32> {
         self.ensure(net, svc);
-        self.hour_as_is(net, svc, epoch)
+        self.hour_blocks(net, svc, epoch, &svc.trips(net, epoch, epoch + 3600.0), None)
     }
 
-    /// T-4240: `hour`, bringing up to date only the accounts whose line's service changed (`ensure_service_some`): a
-    /// line out of date for new riders alone gives the loads of the riders its account was made from, lined up with
-    /// its trips all the same (its service is the one they were worked out on).
+    /// `hour` with the hour's trips as `Service::trips` gives them, already worked out (T-4456: the model keeps them), and
+    /// each line's trips number (`TripMemo`), by which a line's share of the array is kept while its trips stand.
+    pub fn hour_with(&mut self, net: &Network, svc: &Service, epoch: f64, trips: &[Trip], vers: &[u32]) -> Vec<f32> {
+        self.ensure(net, svc);
+        self.hour_blocks(net, svc, epoch, trips, Some(vers))
+    }
+
+    /// T-4240: `hour`, bringing up to date only the accounts whose line's service changed, of the kind of day the hour
+    /// reads (`ensure_hours_some`, T-3550): a line out of date for new riders alone gives the loads of the riders its
+    /// account was made from, lined up with its trips all the same (its service is the one they were worked out on).
     pub fn hour_kept(&mut self, net: &Network, svc: &Service, epoch: f64) -> Vec<f32> {
-        self.ensure_service_some(net, svc, usize::MAX);
-        self.hour_as_is(net, svc, epoch)
+        self.ensure_hours_some(net, svc, usize::MAX, &[epoch]);
+        self.hour_blocks(net, svc, epoch, &svc.trips(net, epoch, epoch + 3600.0), None)
     }
 
-    /// `hour` from the accounts as they are.
-    fn hour_as_is(&mut self, net: &Network, svc: &Service, epoch: f64) -> Vec<f32> {
+    /// `hour_kept` with the hour's trips worked out already (`hour_with`).
+    pub fn hour_kept_with(&mut self, net: &Network, svc: &Service, epoch: f64, trips: &[Trip], vers: &[u32]) -> Vec<f32> {
+        let (t0, made) = (now_ms(), self.made);
+        self.ensure_hours_some(net, svc, usize::MAX, &[epoch]);
+        self.lap[1] = now_ms() - t0;
+        self.lap[6] = (self.made - made) as f64;
+        self.hour_blocks(net, svc, epoch, trips, Some(vers))
+    }
+
+    /// The hour from the accounts as they are, worked out in one walk with no line's share kept: what `hour_blocks` must
+    /// equal to the bit (the check, the fuzz and the tests compare them).
+    pub fn hour_whole(&self, net: &Network, svc: &Service, epoch: f64, trips: &[Trip]) -> Vec<f32> {
         let game = epoch;
         let mut pulses: Vec<(f32, f32, f32, f32)> = vec![];
         // the hour's kind of day (T-260) in each line's local time (T-309): every trip and
         // platform of the line reads that day's account, at its local hour
         let shift = |l: usize| svc.lines.get(l).map_or(0.0, |ls| ls.shift);
-        let trips = svc.trips(net, epoch, epoch + 3600.0);
         let mut offs: Vec<f32> = Vec::with_capacity(trips.len() * 2);
         let mut loads: Vec<f32> = vec![];
-        for t in &trips {
+        for t in trips {
             let day = self.kind_at(epoch + shift(t.line as usize), t.line as usize);
             offs.push(self.trip_loads(t, day, &mut loads));
             offs.push(svc.lines[t.line as usize].prof_of(t.run as usize, t.level as usize, t.var).duration as f32);
@@ -1285,7 +1318,8 @@ impl Boarding {
     /// of them are packed full on their trip (`DayKept::under_way`, T-472), then the trips counted, the
     /// number the full ones are out of (T-481), then for the period now on `t`'s kind of day the
     /// rider-seconds waited after full trains, riders arriving and rider-seconds aboard
-    /// (`crowding`, T-491), 0, and the busiest hour's load in the period on the fullest stretch as
+    /// (`crowding`, T-491), the riders who came to the stops in the window, turned away and left behind included, each
+    /// once (`day::Stop::came`, T-4232), and the busiest hour's load in the period on the fullest stretch as
     /// a share of the rated load (`period_peaks`, T-2236).
     ///
     /// A stop's boardings since midnight telescope: the riders who have arrived by its last
@@ -1909,5 +1943,6 @@ fn simulate_carry(net: &Network, svc: &Service, l: usize, r: usize, lr: &LineRid
 }
 
 mod day;
+mod hour;
 #[cfg(test)]
 mod tests;

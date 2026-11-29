@@ -283,7 +283,7 @@ function watchGround(key: string, p: Promise<unknown>) {
 const groundWhy = new Map<string, string>();
 
 function sendGround() {
-  const why = [...groundFailed].slice(0, 5).map((k) => `${k} ${(groundWhy.get(k) ?? "bad file").slice(0, 80)}`);
+  const why = [...groundFailed].slice(0, 5).map((k) => `${k} ${(groundWhy.get(k) ?? "bad file").slice(0, 80)}`); // i18n-ignore: diagnostics, not shown to players
   const k = `${groundPending.size} ${groundFailed.size} ${why.join("|")}`;
   if (k === groundSent) return;
   groundSent = k;
@@ -393,7 +393,7 @@ export async function ensureStreets(ids: Iterable<string>): Promise<void> {
   });
   if (retimed.length) {
     sendStateOutside();
-    scheduleSnapshot(`streets ${retimed.join(" ")} (${lines} bus lines)`);
+    scheduleSnapshot(`streets ${retimed.join(" ")} (${lines} bus lines)`); // i18n-ignore: diagnostics, not shown to players
   }
 }
 

@@ -189,7 +189,9 @@ for; a formatted argument or a tag; an English key without a note or not shaped 
 term the English uses whose rendering the translation lacks (a key listed in the term's `except` is let off).
 It reports each language's progress (translated, stale, without a source; `--stale` lists them) and then counts
 the player text still written inline in `app/src`, per folder (`--list <folder>` lists each, file:line). That
-count reaching zero, `i18n-ignore` aside, is stage 1 done.
+count is zero (T-4355), so a new line in it is a string to move or to mark `// i18n-ignore: <why>`. Whole files of data or
+diagnostics (`game/currency.ts`, `saveState.ts`, `crashCount.ts`, `freezeTrace.ts`, `oomRetry.ts`, `workers/clockPatch.ts`,
+`demandTrace.ts`) are skipped by the scan (`SKIP` in the check).
 
 ## Translating
 

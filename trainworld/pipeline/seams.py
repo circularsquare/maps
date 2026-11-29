@@ -1,17 +1,18 @@
 """T-1192 (notes/T-1178.md): zone lines that run through one continuous city, and the commute factor
 across each, written to `borders.json`'s `seamless` list for the joint gravity.
 
-    python pipeline/seams.py          the list, written into pipeline/borders.json
+    python pipeline/seams.py          the list, written into pipeline/borders.json (left alone when it is unchanged)
     python pipeline/seams.py --dry    printed only
 
+Every join runs it first (world_run.py, T-2112). It prints the pairs whose factor moved, and a last RESULT line
+naming them.
 A pair of registered packs of one country is seamless when at least `MIN_KM` of the line between them
 runs through city: pairs of edge-neighbouring GHS-POP 2025 1 km pixels, one in each pack, both of
 `URBAN` people or more and in one urban centre (pixels of `URBAN`+ joined edge to edge, clusters of
 `CENTRE_MIN`+, GHSL's degree of urbanisation without its gap filling); each pixel pair is about 1 km
 of line. The factor eases from the line's ordinary one (the country's admin-1 default, else
 `pack_line_default`) at `SIDE_FLOOR` people of the shared centre on the smaller side up to 1 at
-`SIDE_FULL`, linearly. National lines are left out. Rerun after a replan or a change of the default.
-Read-only on data; about 3 minutes on one core.
+`SIDE_FULL`, linearly. National lines are left out. Read-only on data; about 3 minutes on one core.
 """
 import collections
 import json
@@ -98,11 +99,7 @@ def seams(key, ppl, pk, W):
     return out
 
 
-def main():
-    dry = "--dry" in sys.argv
-    borders = json.loads(BORDERS.read_text(encoding="utf-8"))
-    reg = json.loads(wp.REGISTRY.read_text(encoding="utf-8"))["cities"]
-    pop = wp.Pop()
+def find_pairs(reg, pop, borders):
     key, ppl, pk, meta = urban_pixels(reg, pop)
     wp.log(f"{len(key):,} urban pixels in {len(meta):,} packs")
     pairs = []
@@ -117,10 +114,33 @@ def main():
         ids = sorted((A["id"], B["id"]))
         pairs.append({"a": ids[0], "b": ids[1], "factor": round(base + t * (1 - base), 3), "km": s["km"], "side": int(round(s["side"], -3))})
     pairs.sort(key=lambda p: (-p["factor"], -p["km"], p["a"]))
+    return pairs
+
+
+def factor_changes(old, new):
+    """The pairs whose factor differs between two lists (a pair in one list only counts as the line's
+    ordinary factor in the other): what a solve can see. km and side moving alone changes no solve."""
+    f_old, f_new = {(p["a"], p["b"]): p["factor"] for p in old}, {(p["a"], p["b"]): p["factor"] for p in new}
+    return sorted(k for k in f_old.keys() | f_new.keys() if f_old.get(k) != f_new.get(k))
+
+
+def main():
+    dry = "--dry" in sys.argv
+    borders = json.loads(BORDERS.read_text(encoding="utf-8"))
+    reg = json.loads(wp.REGISTRY.read_text(encoding="utf-8"))["cities"]
+    pairs = find_pairs(reg, wp.Pop(), borders)
     for p in pairs:
         wp.log(f"  {p['a']}-{p['b']}: {p['km']} km of line through city, {p['side'] / 1e6:.2f}M on the smaller side, factor {p['factor']}")
     wp.log(f"{len(pairs)} seamless pairs, {sum(p['factor'] == 1 for p in pairs)} at 1")
-    if dry:
+    old = borders.get("seamless", [])
+    old_f, new_f = {(p["a"], p["b"]): p["factor"] for p in old}, {(p["a"], p["b"]): p["factor"] for p in pairs}
+    moved = factor_changes(old, pairs)
+    for k in moved:
+        wp.log(f"  factor of {k[0]}-{k[1]}: {old_f.get(k, 'ordinary')} -> {new_f.get(k, 'ordinary')}")
+    wp.log(f"{len(moved)} pairs with a new factor; a solve holding either pack is stale until it runs again" if moved else "no pair has a new factor")
+    # the step's result for the join (world_run.py): the pairs, so it can tell which solves are stale
+    print("RESULT " + json.dumps({"changed": [list(k) for k in moved]}), flush=True)
+    if dry or pairs == old:
         return
     borders["seamless"] = pairs
     # one key a line, one pair a line, as the file was written by hand

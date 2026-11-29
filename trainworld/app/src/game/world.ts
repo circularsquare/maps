@@ -19,7 +19,7 @@ import { noteEdit } from "./editCap";
 import { asRun, sendingRun } from "./pending";
 import { checkPatches, freshly, freshNow, sameBuilt, worldDiff } from "./worldDiff";
 import { timed } from "./stepTimes";
-import type { Demand, LineId, LineInput, LineStats, RowFigs, Save, StationInput, WorldView } from "./types";
+import type { Demand, KeepInput, LineId, LineInput, LineStats, RowFigs, Save, StationInput, WorldView } from "./types";
 import { DEMAND_INDEX, DEMANDS, loopHalves } from "./types";
 
 export const world = signal<WorldView | null>(null);
@@ -285,11 +285,13 @@ export function setWeekendCount(id: LineId, demand: Demand, want: number, most: 
   return true;
 }
 
-/** A weekday headway at a weekend percent, to a whole minute from a minute up (sim `weekend_headway`). */
+/** A weekday headway at a weekend percent, to a whole minute from a minute up, and at 100% or under never
+ * shorter than the weekdays' (sim `weekend_headway`). */
 export function weekendHeadwayAt(headwayS: number, share: number): number {
   if (!(headwayS > 0) || !(share > 0)) return 0;
   const raw = Math.floor((headwayS * 100) / share);
-  return raw >= 60 ? Math.floor(raw / 60) * 60 : Math.max(1, raw);
+  const tidy = raw >= 60 ? Math.floor(raw / 60) * 60 : Math.max(1, raw);
+  return share <= 100 ? Math.max(tidy, headwayS) : tidy;
 }
 
 /** The trains an hour the weekends' row shows at level `lev` with `n` trains. On a headway line it
@@ -449,6 +451,29 @@ const sendTrainCounts = folded(pendingTrains, async (id, trains) => {
   noteAnswer(id, a, trains, had);
   return a.ok;
 });
+/** T-4021: the load's cap lowering of a line (game/capLoad.ts): each level takes the lesser of its count and `caps` (null:
+ * none). The counts are read here, after the answers it waited for, and shown at once as a player's are: a click made
+ * while the edit is out steps from them (the stepper sends whole counts, so one made from the old count wrote it back, and
+ * nothing lowered the line again). A line whose count the player has out is theirs. A hidden twin's pair shows the
+ * pair's total, which these are not, so a paired line is not shown. */
+export async function capTrainCounts(l: { id: LineId; num: number }, caps: readonly (number | null)[]): Promise<void> {
+  const st = world.peek()?.lineStats[l.id];
+  if (!st || pendingTrains.peek().has(l.id)) return;
+  const to = st.trainsNeeded.map((n, lev) => Math.min(n, caps[lev] ?? n)) as [number, number, number];
+  if (to.every((n, lev) => n === st.trainsNeeded[lev])) return;
+  const shown = !st.twin;
+  if (shown) pendingTrains.value = new Map(pendingTrains.peek()).set(l.id, to);
+  try {
+    await edit({ op: "setTrainCount", line: l.num, trains: to, unrecorded: true }, true, true);
+  } finally {
+    if (shown && pendingTrains.peek().get(l.id) === to) {
+      const q = new Map(pendingTrains.peek());
+      q.delete(l.id);
+      pendingTrains.value = q;
+    }
+  }
+}
+
 /** T-1797: what new train counts for a line cost beyond the cash, US$M, or null when the cash
  * covers them (game/money.ts sets it; the worker applies the same rule when it gets the edit). */
 let trainBuyCheck: ((id: LineId, trains: readonly number[]) => { need: number; have: number } | null) | null = null;
@@ -988,7 +1013,7 @@ function lookup<L extends readonly unknown[], T>(list: L, key: string, build: (l
   return m.get(key) as T;
 }
 export const stationsById = (w: WorldView) => lookup(w.save.stations, "stations", (s) => { const m = new Map<string, StationInput>(); for (const x of s) m.set(x.id, x); return m; });
-const stopMemo = new WeakMap<WorldView, { byId: Map<string, StationInput>; names: Map<string, string>; bus: Map<string, StationInput>; custom: Map<string, string> }>();
+const stopMemo = new WeakMap<WorldView, { byId: Map<string, StationInput>; names: Map<string, string>; bus: Map<string, StationInput>; custom: Map<string, string>; kept: KeepInput[] }>();
 /** T-1464: the stations and a bus line's other stops (no station, no name of their own) by id: a stop's
  * place for the figures, its words for the panels. A bus stop is named for the station within 1 km
  * (the nearest), else "Bus stop". `stationsById` stays stations only. */
@@ -1015,7 +1040,7 @@ function namedNear(stations: readonly StationInput[], x: number, y: number, r: n
   return out.sort((a, b) => a - b).map((i) => stations[i]);
 }
 /** A bus line's stops that are no station, each with its name, and the box (world m) a station must be in to change one */
-type BusNamed = { bus: NonNullable<LineStats["bus"]>; plain: string; keeps: Save["keeps"]; box: [number, number, number, number]; stops: { id: string; stop: StationInput; name: string; custom: boolean }[] };
+type BusNamed = { bus: NonNullable<LineStats["bus"]>; plain: string; keeps: Save["keeps"]; box: [number, number, number, number]; stops: { id: string; stop: StationInput; name: string; custom: boolean; keep?: KeepInput }[] };
 /** T-4080: a bus stop takes the name of the nearest named kept stop this near (`bus::KEEP_M` in the sim), ground m */
 export const KEEP_M = 50;
 function namedBus(w: WorldView, b: NonNullable<LineStats["bus"]>, plain: string): BusNamed {
@@ -1026,13 +1051,13 @@ function namedBus(w: WorldView, b: NonNullable<LineStats["bus"]>, plain: string)
     const id = String(p.id);
     const stop: StationInput = { id, num: p.id, name: "", lng: p.lng, lat: p.lat, x: p.x, y: p.y, level: 0, length: 0, built: b.built, heading: 0 };
     const r = BUS_NAME_M * groundScale(p.y) * 1.1;
-    let kept = "", away = KEEP_M;
+    let kept = "", away = KEEP_M, keep: KeepInput | undefined;
     if (w.save.keeps) {
       const rk = KEEP_M * groundScale(p.y) * 1.1;
       for (const k of w.save.keeps) {
         if (!k.name || Math.abs(k.x - p.x) > rk || Math.abs(k.y - p.y) > rk) continue;
         const d = groundDist(k.x, k.y, p.x, p.y);
-        if (d <= away) { away = d; kept = k.name; }
+        if (d <= away) { away = d; kept = k.name; keep = k; }
       }
     }
     let near = "", best = 1000;
@@ -1040,7 +1065,7 @@ function namedBus(w: WorldView, b: NonNullable<LineStats["bus"]>, plain: string)
       const d = groundDist(s.x, s.y, p.x, p.y);
       if (d < best) { best = d; near = s.name; }
     }
-    stops.push({ id, stop, name: kept || (near ? t("world.busStopNear", { name: near }) : plain), custom: !!kept });
+    stops.push({ id, stop, name: kept || (near ? t("world.busStopNear", { name: near }) : plain), custom: !!kept, keep });
     box[0] = Math.min(box[0], p.x - r); box[1] = Math.min(box[1], p.y - r); box[2] = Math.max(box[2], p.x + r); box[3] = Math.max(box[3], p.y + r);
   }
   return { bus: b, plain, keeps: w.save.keeps, box, stops };
@@ -1075,17 +1100,18 @@ function stopsOf(w: WorldView) {
       if (s) { byId.set(id, s); names.set(id, s.name); }
       else { byId.delete(id); names.delete(id); }
     }
-    m = { byId, names, bus: prev.bus, custom: prev.custom };
+    m = { byId, names, bus: prev.bus, custom: prev.custom, kept: prev.kept };
   } else {
     const byId = new Map<string, StationInput>(), names = new Map<string, string>();
     for (const x of w.save.stations) { byId.set(x.id, x); names.set(x.id, x.name); }
-    const bus = new Map<string, StationInput>(), custom = new Map<string, string>();
+    const bus = new Map<string, StationInput>(), custom = new Map<string, string>(), taken = new Set<KeepInput>();
     for (const e of lines.values()) for (const s of e.stops) {
       if (byId.has(s.id)) continue;
       byId.set(s.id, s.stop);
       bus.set(s.id, s.stop);
       names.set(s.id, s.name);
       if (s.custom) custom.set(s.id, s.name);
+      if (s.keep) taken.add(s.keep);
     }
     // T-4080: a stop with no name of its own, where another stop of its place has one, shows that one
     if (custom.size) {
@@ -1096,7 +1122,7 @@ function stopsOf(w: WorldView) {
       }
       for (const [k, name] of at) for (const s of p.places[k].stops) if (s.station < 0 && bus.has(String(s.id)) && !custom.has(String(s.id))) { names.set(String(s.id), name); custom.set(String(s.id), name); }
     }
-    m = { byId, names, bus, custom };
+    m = { byId, names, bus, custom, kept: w.save.keeps?.filter((k) => taken.has(k)) ?? [] };
   }
   if (!freshNow()) lastBusNamed = { w, lines };
   stopMemo.set(w, m);
@@ -1108,6 +1134,9 @@ export const stopsById = (w: WorldView) => stopMemo.get(w)?.byId ?? timed("world
 export const busStopsById = (w: WorldView) => stopsOf(w).bus;
 /** T-4080: the bus stops that show a name the player gave, by id (their own, or their place's) */
 export const namedBusStops = (w: WorldView) => stopsOf(w).custom;
+/** T-4378: the named kept stops some bus stop takes its name from, in the save's order: a name is drawn once, where the
+ * player named it, not once for each line's stop beside it (those move when a line is laid out again) */
+export const namedKeeps = (w: WorldView) => stopsOf(w).kept;
 /** Every stop's name by id, a bus stop's included. */
 export const stationNames = (w: WorldView) => stopsOf(w).names;
 /** A station's or bus stop's name as text names it, by id: "Station" or "Bus stop" while it has none (T-4083). */

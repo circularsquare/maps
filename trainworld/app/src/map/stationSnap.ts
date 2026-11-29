@@ -103,9 +103,11 @@ export interface Layout {
   byId: Map<number, SnapEdge>;
   /** where flat crossings are on the edge, metres from its node `a` */
   crossingsOn?: (edge: number) => readonly number[];
+  /** where the edge ramps, as [from, to] metres from its node a (`rampSpans`, T-2268) */
+  rampsOn?: (edge: number) => readonly (readonly [number, number])[];
 }
 
-export function layoutOf(edges: readonly SnapEdge[], nodes: ReadonlyMap<number, SnapNode>, more: Pick<Layout, "crossingsOn"> = {}): Layout {
+export function layoutOf(edges: readonly SnapEdge[], nodes: ReadonlyMap<number, SnapNode>, more: Pick<Layout, "crossingsOn" | "rampsOn"> = {}): Layout {
   return { nodes, byNode: edgesByNode(edges), byId: new Map(edges.map((e) => [e.id, e])), ...more };
 }
 
@@ -140,11 +142,18 @@ export function layoutIssues(c: Candidate, platform: number, lay: Layout): strin
   if (!e0) return [];
   const mine = platform / 2, s0 = c.frac * e0.lengthM;
   if (crossed(e0.id, s0 - mine, s0 + mine)) out.add("PlatformCrossing");
+  if (onRamp(lay, e0.id, s0 - mine, s0 + mine)) out.add("PlatformNotLevel");
   for (const [start, gap0] of [[e0.a, c.frac * e0.lengthM], [e0.b, (1 - c.frac) * e0.lengthM]] as const) {
     const [node, gap] = joinThrough(e0, start, gap0, mine + 2, lay, joint);
     if (mine + ends(node) > gap - 1) out.add(roomIssue(nodes.get(node)));
   }
   return [...out];
+}
+
+/** Whether any of `edge` between `from` and `to` m is on a ramp, by more than the 1 m the pointer's spot and the
+ * ramp's drawn points can differ: a spot that close is left to the track model's own answer. */
+function onRamp(lay: Layout, edge: number, from: number, to: number): boolean {
+  return (lay.rampsOn?.(edge) ?? []).some(([a, b]) => b > from + 1 && a < to - 1);
 }
 
 /** What a platform reaching node `n` runs into, as check_station in sim/src/track/net.rs names it. */
@@ -171,6 +180,7 @@ export function roomNear(c: { edge: number; frac: number }, platform: number, la
   if (!e0) return [];
   const joint = (n: number) => { const o = nodes.get(n); return !!o && o.platform === 0 && o.ports === 2; };
   const mine = platform / 2, s0 = c.frac * e0.lengthM;
+  if (onRamp(lay, e0.id, s0 - mine, s0 + mine)) return levelNear(e0, s0, platform, lay);
   const sides = ([[e0.a, s0], [e0.b, e0.lengthM - s0]] as const).map(([start, gap0]) => {
     const [node, gap] = joinThrough(e0, start, gap0, mine + 2, lay, joint);
     const n = nodes.get(node);
@@ -203,6 +213,31 @@ export function roomNear(c: { edge: number; frac: number }, platform: number, la
   return from.gap < from.short ? [...onJoint, ...moved()] : [...moved(), ...onJoint];
 }
 
+/** The most a station moves along the track to get off a ramp, m: a ramp of a high target speed is some hundreds of m. */
+const MAX_SLIDE = MAX_REACH;
+
+/** The spots on `e0` nearest `s0` where the platform is clear of its ramps (T-2268, T-1970), nearest first: the nearest
+ * point of each level stretch long enough for it, the platform's reach and ROOM_SPARE from the ramp's foot, that the
+ * layout has no other refusal for. A station is never placed on a ramp, and the ramp is not reshaped for it, so a
+ * click on or beside one slides to the foot of it. */
+function levelNear(e0: SnapEdge, s0: number, platform: number, lay: Layout): Candidate[] {
+  const mine = platform / 2, clear = mine + 1 + ROOM_SPARE;
+  const stretches: [number, number][] = [];
+  let from = 0;
+  for (const [a, b] of [...(lay.rampsOn?.(e0.id) ?? [])].sort((x, y) => x[0] - y[0])) {
+    stretches.push([from, a]);
+    from = Math.max(from, b);
+  }
+  stretches.push([from, e0.lengthM]);
+  return stretches
+    .filter(([a, b]) => b - a >= 2 * clear)
+    .map(([a, b]) => Math.min(b - clear, Math.max(a + clear, s0)))
+    .filter((s) => Math.abs(s - s0) <= MAX_SLIDE)
+    .sort((x, y) => Math.abs(x - s0) - Math.abs(y - s0))
+    .map((s): Candidate => ({ kind: "edge", edge: e0.id, frac: e0.lengthM ? s / e0.lengthM : 0 }))
+    .filter((c) => layoutIssues(c, platform, lay).length === 0);
+}
+
 /** From `node`, `gap` metres along `e0`, on through plain joints while the gap is under `reach`,
  * as unjoin_near joins them: the node reached and the gap to it. */
 function joinThrough(e0: SnapEdge, node: number, gap: number, reach: number, lay: Layout, joint: (n: number) => boolean): [number, number] {
@@ -222,12 +257,32 @@ function joinThrough(e0: SnapEdge, node: number, gap: number, reach: number, lay
 }
 
 /** The refusals for want of room along the track: the platform would reach a loose end, another
- * station, a junction or a joint, or the split would be within 5 m of a node. */
-const ROOM_ISSUES = new Set(["PlatformTooLong", "PlatformStation", "PlatformJunction", "PlatformJoint", "SplitPoint"]);
+ * station, a junction or a joint, or lie on a ramp, or the split would be within 5 m of a node. */
+const ROOM_ISSUES = new Set(["PlatformTooLong", "PlatformStation", "PlatformJunction", "PlatformJoint", "PlatformNotLevel", "SplitPoint"]);
 
 /** A refusal only for want of room along the track. */
 export function onlyRoomIssues(issues: readonly string[]): boolean {
   return issues.length > 0 && issues.every((i) => ROOM_ISSUES.has(i));
+}
+
+/** A step between two points that changes the height by more than this is on a ramp, m (`rampMarks`). */
+const SLOPE_M = 1e-3;
+
+/** Where `pts` (x, y, height triples, an edge's `lengthM` long) ramps: [from, to] in metres from its first point. */
+export function rampSpans(pts: ArrayLike<number>, lengthM: number): [number, number][] {
+  const n = Math.floor(pts.length / 3), at = [0];
+  for (let k = 0; k + 1 < n; k++) at.push(at[k] + Math.hypot(pts[k * 3 + 3] - pts[k * 3], pts[k * 3 + 4] - pts[k * 3 + 1]));
+  const total = at[at.length - 1];
+  if (!total) return [];
+  const per = lengthM / total, out: [number, number][] = [];
+  let from = -1;
+  for (let k = 0; k + 1 < n; k++) {
+    const ramp = Math.abs(pts[k * 3 + 5] - pts[k * 3 + 2]) > SLOPE_M;
+    if (ramp && from < 0) from = at[k];
+    else if (!ramp && from >= 0) { out.push([from * per, at[k] * per]); from = -1; }
+  }
+  if (from >= 0) out.push([from * per, lengthM]);
+  return out;
 }
 
 /** The point `frac` of the way along `pts` (x, y, z triples), as `fractionAlong` measures it. */

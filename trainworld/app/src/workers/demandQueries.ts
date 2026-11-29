@@ -1259,6 +1259,11 @@ export class DemandQueries {
       for (const i of to) this.h.workers[i].postMessage({ kind: "rows", id, key, place } satisfies ToDemand);
     });
   }
+  /** The pool changed (a worker replaced, grown or shrunk) and what was posted to its workers may be lost: the rows
+   * asked end empty at once, not after ROWS_WAIT_MS; the page asks again when a worker's book comes (`rowsCanCome`). */
+  endRows() {
+    for (const [id, w] of [...this.rowsAsked]) { this.rowsAsked.delete(id); w.done(null); }
+  }
   rowsAnswered(id: number, rows: CorridorRows | null, timedOut = false) {
     const w = this.rowsAsked.get(id);
     if (!w) return;

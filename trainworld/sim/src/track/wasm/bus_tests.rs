@@ -686,7 +686,10 @@ fn riders_left_at_a_bus_stop_count_once_each() {
     // the turned away (no one waits 90 minutes here), nearly twice as many, are not among them
     assert!(ra.gave_up > 1.5 * left, "{} turned away, {left} left behind", ra.gave_up);
     assert!(left < carried && left <= ra.arrived - ra.gave_up, "{left} {carried}");
-    // the day's count by hour (`line_summary`) and the past 24 hours' (the issues row and the line panel) agree
+    // T-4232: the riders who came to the stops (the block's slot after the line's trains and crowding) are the day's
+    // arrivals, turned away included, each once: boarded plus left behind counts those who boarded later twice
+    let came = v[8 + 2 * v[7] as usize + n + 6];
+    assert!((came - ra.arrived).abs() < 1e-6 * ra.arrived && came > left, "{came} came, {} arrived, {left} left behind", ra.arrived);    // the day's count by hour (`line_summary`) and the past 24 hours' (the issues row and the line panel) agree
     let day = a.boarding.line_summary_day(&a.w.svc, b as usize, 0)[2];
     assert!((day - left).abs() < 1e-4 * left, "{day} in the day, {left} in the past 24 hours");
 }

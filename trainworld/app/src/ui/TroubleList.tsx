@@ -76,7 +76,7 @@ function itemsOf(w: WorldView, level: number, day: Map<string, LineToday>): Item
     const d = st.status === "running" ? day.get(l.id) : undefined;
     const vehicle = vehicleOf(st);
     if (!d) continue;
-    const wanted = d.riders + d.leftBehind;
+    const wanted = d.came;
     if (d.leftBehind >= LEFT_MIN && d.leftBehind >= LEFT_SHARE * wanted) {
       out.push({ key: "l" + l.id, tier: 3, size: d.leftBehind, lead: <Chip line={l} size="sm" plain />, label: t("troubleList.crowding", { name: l.name }),
         value: <span class="trouble-fig bad"><Icon.person />{count(d.leftBehind)}</span>,

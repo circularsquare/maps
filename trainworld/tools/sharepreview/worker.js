@@ -1,14 +1,15 @@
-// T-3738: a shared network's link preview. Link previewers (Discord, X, iMessage, Slack, WhatsApp) read the game's page
-// without running it, so every `?share=` link showed the game's banner. This Worker sits on the page's route and, for a
-// `?share=<id>` load only, puts that share's picture, title and counts in the page's og: and twitter: tags. Everything
-// else (no share, any other file, the server slow or saying no) gets the page exactly as GitHub Pages sent it.
+// T-3738: a shared network's link preview. Link previewers (Discord, X, iMessage, Slack, WhatsApp) read a link's page
+// without running it, so a link to the game's page can only ever show the game's banner. A share's link is therefore
+// its own path, `/trainsworld/s/<id>`, which no file answers: this Worker sits on that route alone and returns a small
+// page that carries the share's picture, title and counts in its og: and twitter: tags and sends a player straight
+// on to the game (`/trainsworld/?share=<id>`, which the game reads). The stub is the game's own page with its script,
+// style and body taken out, so the tags it keeps are the game's and the two never drift apart.
 // The picture is painted by shonei-server (trainworld_community_preview.go); the card is its public
 // GET /trainworld/community/<id>. Notes and deploy steps: trainworld/notes/T-3738.md.
 
-const SHARE_ID = /^[a-z2-9]{8}$/;
-/** the game's page, as the route sees it */
-const PAGES = new Set(["/trainsworld/", "/trainsworld/index.html"]);
-/** how long a previewer waits on us for the server's card before the page goes out unchanged */
+const SHARE_PATH = /^\/trainsworld\/s\/([a-z2-9]{8})\/?$/;
+const GAME = "/trainsworld/";
+/** how long a previewer waits on us for the server's card before the stub goes out with the game's own tags */
 const CARD_TIMEOUT_MS = 1500;
 /** the card is cached at the edge this long; a share stopped meanwhile still 404s its picture */
 const CARD_CACHE_S = 300;
@@ -36,33 +37,53 @@ async function getCard(api, id) {
   return card && card.id === id && Number.isInteger(card.rev) && card.rev > 0 ? card : null;
 }
 
-function rewrite(page, card, id, api, site) {
-  const { title, description } = tagsFor(card);
-  const image = `${api}/trainworld/community/${id}/${card.rev}/preview.png`;
+/** the game's address for a share: only the id and the preview flag are carried over, so nothing in the link reaches the page */
+function gameAddress(url, id) {
+  return `${GAME}?share=${id}${url.searchParams.has("community") ? "&community" : ""}`;
+}
+
+/** the game's page as a stub: its meta tags (with the share's in them), a redirect, and nothing else */
+function stub(page, card, id, go, api, site) {
   const set = (value) => ({ element(e) { e.setAttribute("content", value); } });
+  const gone = { element(e) { e.remove(); } };
   let r = new HTMLRewriter()
-    .on('meta[property="og:image"]', set(image))
-    .on('meta[name="twitter:image"]', set(image))
-    .on('meta[property="og:description"]', set(description))
-    .on('meta[name="twitter:description"]', set(description))
-    .on('meta[property="og:url"]', set(`${site}/trainsworld/?share=${id}`));
-  // no title and no name: the game's own title stays
-  if (title) r = r.on('meta[property="og:title"]', set(title)).on('meta[name="twitter:title"]', set(title));
+    .on("script", gone).on("link", gone).on("style", gone)
+    .on('meta[http-equiv="Content-Security-Policy"]', gone) // its script-src would stop the redirect below
+    .on("body", { element(e) { e.setInnerContent(""); } })
+    .on("head", { element(e) { e.append(`<script>location.replace(${JSON.stringify(go)})</script><noscript><meta http-equiv="refresh" content="0;url=${go}"></noscript>`, { html: true }); } })
+    .on('meta[property="og:url"]', set(`${site}/trainsworld/s/${id}`));
+  if (card) {
+    const { title, description } = tagsFor(card);
+    const image = `${api}/trainworld/community/${id}/${card.rev}/preview.png`;
+    r = r.on('meta[property="og:image"]', set(image))
+      .on('meta[name="twitter:image"]', set(image))
+      .on('meta[property="og:description"]', set(description))
+      .on('meta[name="twitter:description"]', set(description))
+      .on('meta[name="description"]', set(description));
+    // no title and no name: the game's own title stays
+    if (title) r = r.on('meta[property="og:title"]', set(title)).on('meta[name="twitter:title"]', set(title)).on("title", { element(e) { e.setInnerContent(title); } });
+  }
   return r.transform(page);
 }
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const id = url.searchParams.get("share") ?? "";
-    if (!PAGES.has(url.pathname) || !SHARE_ID.test(id) || (request.method !== "GET" && request.method !== "HEAD")) return fetch(request);
+    const m = SHARE_PATH.exec(url.pathname);
+    if (!m || (request.method !== "GET" && request.method !== "HEAD")) return fetch(request);
+    const id = m[1], go = gameAddress(url, id);
     const api = (env.SHARE_API || "https://market.anita.garden").replace(/\/$/, "");
     const site = (env.SITE || "https://anita.garden").replace(/\/$/, "");
-    const pending = fetch(request);
-    let card = null;
-    try { card = await getCard(api, id); } catch { /* slow, down or not JSON: the page as it is */ }
-    const page = await pending;
-    if (!card || !page.ok || !(page.headers.get("content-type") ?? "").includes("text/html")) return page;
-    try { return rewrite(page, card, id, api, site); } catch { return page; }
+    // any failure below sends the player on to the game, which is all the link has to do
+    const toGame = () => Response.redirect(new URL(go, url).href, 302);
+    try {
+      const pending = fetch(new URL(GAME, site), { headers: { accept: "text/html" } });
+      let card = null;
+      try { card = await getCard(api, id); } catch { /* slow, down or not JSON: the game's own tags */ }
+      const page = await pending;
+      if (!page.ok || !(page.headers.get("content-type") ?? "").includes("text/html")) return toGame();
+      const out = stub(page, card, id, go, api, site);
+      return new Response(out.body, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": card ? "public, max-age=300" : "no-store" } });
+    } catch { return toGame(); }
   },
 };
