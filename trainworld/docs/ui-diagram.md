@@ -365,9 +365,12 @@ layout worker after the borders (names and anchors), chosen, sized and placed on
 Built in the clock worker after each network state while the diagram is shown, and posted as
 `diagramGraph` (`diagram/graph.ts`). Its nodes are station complexes (`complexOfNodes`), each keyed
 by its lowest station node id on the lines. Each rail line becomes the chain of complexes it runs
-through, first stop to last: its own path's stations, and the stations whose platform is within
+through, first stop to last: its own path's stations (a station at a piece's end, or placed on a piece without
+cutting it inside the stretch of it the line runs, T-4807), and the stations whose platform is within
 35 m of its track and parallel (within about 25 degrees), found from `corridors.ts`' beside table (a
-station's own edges' end samples name the edges beside it). A complex met again within 300 m with
+station's own edges' end samples name the edges beside it, a station placed on a piece the sample it is in). A stop
+none of that finds (its platform on a piece beside that no line runs on) goes where the sim puts it, its metres along
+the path (`stopS`). A complex met again within 300 m with
 one other between is met once. Edges join consecutive complexes of a chain and carry its lines, each with
 the stroke it is drawn in there (`stroke`): lines of one colour, both high-speed or both not, share one where
 at least half of the shorter one's track on that hop is track both run on (interlining); every other line has

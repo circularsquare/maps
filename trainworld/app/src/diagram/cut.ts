@@ -96,8 +96,10 @@ export function cutLines<L extends CutLineIn>(lines: readonly L[], ends: Readonl
     // its end, so the graph, which finds the stops along the path, has the stop's place in it
     const beside = new Int32Array(n).fill(-1);
     const sm = l.stopS?.[0];
+    /** the metres along the path to each entry's start, whole only when every entry's length is known */
+    const cum = [0];
     if (nodes.length && sm?.length === n) {
-      const w = l.windows, w0 = l.pathStart ?? 0, cum = [0];
+      const w = l.windows, w0 = l.pathStart ?? 0;
       for (let k = 0; k < l.path.length; k++) {
         const len = ends.get(l.path[k] >> 1)?.lengthM;
         if (len === undefined) { cum.length = 1; break; }
@@ -133,7 +135,9 @@ export function cutLines<L extends CutLineIn>(lines: readonly L[], ends: Readonl
     for (const [i, j] of runs) {
       if (j === i) continue;
       if (lo(i) > hi(j)) continue;
-      const run = { ...l, stops: l.stops.slice(i, j + 1), path: l.path.slice(lo(i), hi(j)), from: i } as CutRun<L>;
+      // (`windows` stay the line's, so the run's path starts that much further into them; its stops' metres from its own start)
+      const stopS = sm && cum.length === l.path.length + 1 ? [sm.slice(i, j + 1).map((m) => m - cum[lo(i)]), []] : undefined;
+      const run = { ...l, stops: l.stops.slice(i, j + 1), path: l.path.slice(lo(i), hi(j)), from: i, stopS, ...(l.windows ? { pathStart: (l.pathStart ?? 0) + lo(i) } : {}) } as CutRun<L>;
       const A = i > 0 ? goes(lo(i), -1, lo(i - 1)) : null, B = j < n - 1 ? goes(hi(j), 1, hi(j + 1)) : null;
       if (A) run.cutA = A;
       if (B) run.cutB = B;

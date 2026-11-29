@@ -6,7 +6,7 @@ import { pointsSetSince, writesOf, type NetworkBuffers } from "../map/network";
 import { fault } from "../map/selfTest";
 import { besideSamples } from "../map/corridors";
 import { sameCorridor } from "../map/lineBands";
-import { bandEdges, diagramGraph, type DiagramGraph } from "../diagram/graph";
+import { bandEdges, diagramGraph, placedOnPieces, type DiagramGraph } from "../diagram/graph";
 import { nodeLngLat, regionGroups } from "../diagram/regions";
 import { busGraph, stopsIn } from "../diagram/busGraph";
 import { cutLines } from "../diagram/cut";
@@ -17,7 +17,7 @@ import type { ClockEdge, ClockLine, ClockNode, ClockState, EditTouched, MoneyPat
 import { diffValue } from "./valuePatch";
 import { complexOfNodes } from "./clockDemand";
 import { diagramIn, drawnAllMoved, edgeMerc, pathsAllMoved, pathsMoved, pathsPosted, rowEnv, stateRows } from "./clockMain";
-import { diagramCities, diagramInside, frame, send, timing } from "./clockState";
+import { api, diagramCities, diagramInside, frame, send, timing } from "./clockState";
 
 // ---------------------------------------------------------------- the network diagram's graph (T-2159)
 
@@ -74,19 +74,20 @@ export function postDiagram() {
   const t0 = performance.now(), keep: typeof diagramPts = new Map(), ends = new Map(diagramIn.edges.map((e) => [e.id, e]));
   // T-3409: chosen cities: their lines cut to the runs inside them, and the graphs built from those runs and their track
   // alone; none chosen, or none of their stations on a line, the whole network
-  const none = diagramCities.includes(NO_CITIES);
-  const c = diagramCities.length && !none ? cutLines(diagramIn.lines, ends, diagramIn.pts, complexOfNodes(), diagramInside.stations, diagramInside.stops) : null;
-  const graphs = none ? [] : diagramGraphs(c ? { ...diagramIn, lines: c.lines, pts: c.pts } : diagramIn, c ? c.complexOf : complexOfNodes(), ends, keep);
-  const whole = c && diagramWhole ? diagramGraphs(diagramIn, complexOfNodes(), ends, keep) : undefined;
+  const none = diagramCities.includes(NO_CITIES), cx = complexOfNodes(), on = placedOnPieces(cx, (e) => ends.get(e)?.lengthM, (n) => api!.station_anchor(n));
+  const c = diagramCities.length && !none ? cutLines(diagramIn.lines, ends, diagramIn.pts, cx, diagramInside.stations, diagramInside.stops) : null;
+  const graphs = none ? [] : diagramGraphs(c ? { ...diagramIn, lines: c.lines, pts: c.pts } : diagramIn, c ? c.complexOf : cx, ends, keep, on);
+  const whole = c && diagramWhole ? diagramGraphs(diagramIn, cx, ends, keep, on) : undefined;
   diagramPts = keep;
   send({ kind: "diagramGraph", graphs, ms: performance.now() - t0, ...(c || none ? { cut: true } : {}), ...(whole ? { whole } : {}) }, [...graphs, ...(whole ?? [])].flatMap((g) => [g.key.buffer, g.x.buffer, g.y.buffer, g.ea.buffer, g.eb.buffer, g.first.buffer, g.on.buffer]));
 }
-/** the graphs of the network `diagramIn`, stations by `cx` (T-3409: a cut network's has those outside made no station) */
-function diagramGraphs(diagramIn: DiagramIn, cx: Uint32Array, ends: Map<number, ClockEdge>, keep: typeof diagramPts): DiagramGraph[] {
+/** the graphs of the network `diagramIn`, stations by `cx` (T-3409: a cut network's has those outside made no station),
+ * `on` the stations placed on pieces (graph.ts `placedOnPieces`) */
+function diagramGraphs(diagramIn: DiagramIn, cx: Uint32Array, ends: Map<number, ClockEdge>, keep: typeof diagramPts, on: ReadonlyMap<number, readonly number[]>): DiagramGraph[] {
   const { lines, edges } = diagramIn;
   const build = (ls: ClockLine[], pts0: ReadonlyMap<number, Float32Array>) => {
     const { pts, at } = diagramFrame(pts0, keep);
-    return diagramGraph(ls, edges, pts, cx, besideSamples(bandEdges(ls), pts, ends), at);
+    return diagramGraph(ls, edges, pts, cx, besideSamples(bandEdges(ls), pts, ends), at, on);
   };
   const whole = build(lines, diagramIn.pts), groups = regionGroups(whole);
   let graphs = [whole];
