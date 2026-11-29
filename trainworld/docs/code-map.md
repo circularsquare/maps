@@ -627,7 +627,7 @@ Run with `..\venv\Scripts\python.exe` (the maps venv).
   `<city>_real.save`); `ship [city ...]` copies the seven a sandbox starts from (or those named) to `data/packs/real/<id>.save`
   (T-731; new files, since data/frozen/ links to the old ones); `resave [city ...]` (T-3958) writes the shipped files
   again in this build's format into `REALNET_OUT` for `ship`, each network loaded as the game loads it and saved
-  (`realsave --resave <in> <out>`), header and settled rates kept, for a format change with no rebuild from sources. Tokyo's trips file is `calib_tyo.py trips` (peak trains an hour
+  (`realsave --resave <in> <out>`, its station nodes joined into anchors as an old save's are, T-3965), header and settled rates kept, for a format change with no rebuild from sources. Tokyo's trips file is `calib_tyo.py trips` (peak trains an hour
   by tier and `REAL_PEAK`, timed at the count point, T-1751). `REALNET_OUT` stages geom, route and gamesave outside data/. `realcorridors.py <city>` (or
   `realnet.py corridors <city>`, T-1305) routes the hops again keeping their chains and writes
   `<city>_real_corridors.json`: lines routed again off other classes' track and off full pieces

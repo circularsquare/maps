@@ -519,6 +519,12 @@ fn main() {
         let ids: std::collections::BTreeSet<u32> = w.net.edge_bundle.iter().filter(|b| b.is_some()).map(|b| b.id).collect();
         eprintln!("bundles: {} from {} groups laid side by side", ids.len(), beside.len());
     }
+    // T-3965: its station nodes joined into anchors, as `resave` does to a shipped start (a new game never merges)
+    let (merged, _) = w.merge_old_stations();
+    if merged > 0 {
+        w.reload();
+    }
+    eprintln!("stations made anchors: {merged}");
     w.allocate_unallocated();
     let bytes = save::encode(&w.net);
     std::fs::write(format!("{out_dir}/{city}_real.twt2"), &bytes).unwrap();
@@ -713,15 +719,25 @@ fn main() {
 /// from an older format keeps its settled rates and pacing (the load takes them as saved) and loads settled, with no
 /// conversion, no bundle finding and no returns routed on every new game. Refuses a network that does not write back
 /// to the same bytes after a reload.
+///
+/// T-3965: loaded as a save from before stations were anchors (`save::OLD_NODE_STATIONS`), so its station nodes are
+/// joined into anchors as an old player's save is (`TrackWorld::merge_old_stations`), the rates kept. A new game loads
+/// a start at this build's level and never merges, so a start that skipped this would keep its stations as nodes.
 fn resave(from: &str, to: &str) {
     use trainworld_sim::track::wasm::TrackApi;
     let old = std::fs::read(from).expect("track bytes");
+    let pieces = |n: &Network| (0..n.edge_count() as u32).filter(|&e| n.edge_ok(e)).count();
+    let before = pieces(&save::decode(&old).expect("track bytes"));
     let mut a = TrackApi::new(0.0, 0.0, true);
+    a.set_load_level(save::OLD_NODE_STATIONS);
     assert!(a.load(&old), "{from}: not a track save");
+    let after = pieces(&a.world().net);
     let bytes = a.save();
     let mut b = TrackApi::new(0.0, 0.0, true);
     assert!(b.load(&bytes), "{from}: the resaved bytes do not load");
     assert!(b.save() == bytes, "{from}: the resaved bytes write back to other bytes");
     std::fs::write(to, &bytes).unwrap();
-    eprintln!("{from}: {} {} bytes -> {} {} bytes, {to}", String::from_utf8_lossy(&old[..4]), old.len(), String::from_utf8_lossy(&bytes[..4]), bytes.len());
+    assert!(b.world().net.rates_from_save, "{from}: the resaved bytes carry no settled rates");
+    // each station joined into an anchor takes one piece away
+    eprintln!("{from}: {} {} bytes -> {} {} bytes, {} stations made anchors ({before} -> {after} pieces), {to}", String::from_utf8_lossy(&old[..4]), old.len(), String::from_utf8_lossy(&bytes[..4]), bytes.len(), before - after);
 }

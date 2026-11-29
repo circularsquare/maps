@@ -965,7 +965,7 @@ keeps its id (so the fare zone, links, kept stops and every other record keyed b
 pieces, and the return it keeps, is written in parts. A node stays a node at a track end or a junction, beside unlike
 pieces (another bundle, tracks, way, limit or built state, a piece or track in the blueprint, ways of their own), where the joint must stay a corner, where the joined piece's upkeep rate (its dearest structure) or price (its water, terrain and roads read again) would not be the two pieces', within a platform of
 another station, on single track with a passing loop, at a station with a platform past its two, and where a line turns back, closes its loop or has a one-way stop
-the player set; neighbours join in rounds. Every line keeps the rates by slot it was loaded with. Saves at level 47 or lower (`save::OLD_NODE_STATIONS`) are merged; this build writes 48. Each hop after a line's
+the player set; neighbours join in rounds. Every line keeps the rates by slot it was loaded with. Saves at level 47 or lower (`save::OLD_NODE_STATIONS`) are merged; this build writes 48. A new game never merges: a real network's start is merged when it is built or re-saved (`realsave`, T-3965), with no water or terrain read, so the game prices its joined pieces again on load. Each hop after a line's
 first leaves by the moves and turns of the track it arrived on. The compile gives each track an id of its own, kept while the piece lives and across an undo:
 single track one track on the centre line (both ways, or one way as its way says, 6.1 "Track
 settings"), double track two tracks 2 m either side, each carrying one direction by the running
