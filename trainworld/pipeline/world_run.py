@@ -881,6 +881,7 @@ class Run:
             self.sim_vs_head()
             self.report["regions"].append({"n": 0, "extracts": [], "rows": ids, "seconds": {}})
             try:
+                self.everyday = self.build_everyday()  # the re-gate's rates test (T-3682); built before the packs lock is held
                 with self.held("packs", "joint solve"):
                     self.wait_gates()
                     have = {c["id"] for c in self.registry()["cities"]}
@@ -896,6 +897,8 @@ class Run:
                 self.report["fault"] = str(x)
                 print(f"\nRUN FAULT, the join stops (no row parked for it): {x}", flush=True)
             finally:
+                if self.everyday:
+                    self.everyday.unlink(missing_ok=True)
                 self.unclaim()
             self.report["join_seconds"] = self.report["seconds"] = round(time.time() - t0)
             self.report["stopped"] = False
@@ -1769,9 +1772,15 @@ class Run:
                            f"\"<module> {{id}} <args>\" --force, T-1261), then this run again")
         bak = Path(f"{tag}-backup")
         self.backup(g, bak)
+        env = {"TW_EVERYDAY_EXE": str(self.everyday), "TW_QUIET_S": str(max(int(os.environ.get("TW_QUIET_S", QUIET_S)), 30 * len(g)))} if self.everyday else {}
         # the re-gate compares against the packs just before this solve (an earlier group's solve changed its own)
         snap = Path(f"{tag}.snapshot.json")
         self.step("pack_gate", ["snapshot", str(snap)], f"{tag}.log", threads=1)
+        # the rates before the solve: a member already outside them is not the solve's doing (T-3682)
+        before = Path(f"{tag}.rates-before.json")
+        before.unlink(missing_ok=True)
+        if self.everyday:
+            self.step("pack_gate", ["rates", ",".join(g), "--to", str(before)], f"{tag}.log", env=env)
         steps = [("merge_cells", g + ["--undo"]),
                  ("intercity", ["--solve", ",".join(g), "--name", name] + (["--fixed", ",".join(fixed)] if fixed else [])),
                  ("merge_cells", g)]
@@ -1791,7 +1800,14 @@ class Run:
         if fail is None:
             gd = Path(f"{tag}-gate")
             # T-930: only what the solve writes; the rest was gated with each member's own build
-            ok, _, tail = self.step("pack_gate", g + ["--joint", "--since", str(snap), "--out", str(gd)], f"{tag}.gate.log")
+            # the rates read the everyday_kept_* arrays the solve just wrote (T-3682); with no built test they SKIP
+            ok, _, tail = self.step("pack_gate", g + ["--joint", "--since", str(snap), "--out", str(gd), "--rates-before", str(before)],
+                                    f"{tag}.gate.log", env=env)
+            try:
+                self.check_sim()  # the junctions going during the re-gate leave its rates test reading nothing (T-613)
+            except RunFault:
+                self.restore(g, bak)
+                raise
             none = [i for i in g if not (gd / f"{i}.json").exists()]
             if none:
                 self.restore(g, bak)

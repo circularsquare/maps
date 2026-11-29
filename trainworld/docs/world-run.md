@@ -198,12 +198,15 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   to res-9, `intercity.py --solve <members> --fixed <neighbours> --name <unit>` on every core of
   `--jobs`, with four times the step limit for a unit of over 100 packs, merged again) and gated
   again on what the solve writes only (`pack_gate.py --joint`, T-930): `read_pack` (its gravity check
-  included), `joint_borders`, `mean_commute_km`, every other pack against the snapshot taken before the
+  included), `joint_borders`, `mean_commute_km`, the rates (`school_rate`, `university_rate`, `everyday_purposes`: a solve rewrites
+  the `everyday_kept_*` arrays they read), every other pack against the snapshot taken before the
   solve, and each member against it too, only its gravity allowed to change (`own_pack_unchanged`). The
   checks of a pack's own build (water, stations, people, jobs, routes, schools, hospitals, OSM signals)
   are not run again: the pack is held unchanged, and they read files beside it that may be newer than
-  its build (a water cache rebuilt since failed Kuala Terengganu, T-3656). The browser check and the
-  rates are not part of it. A member missing from the snapshot gets the whole gate. A FAIL restores
+  its build (a water cache rebuilt since failed Kuala Terengganu, T-3656). The browser check is not part of it. The rates run on
+  the test binary the run built, before the solve too: a rate already outside its range then is a WARN, only a
+  rate the solve pushed out FAILs (`TW_EVERYDAY_EXE`; `join` builds it before taking the packs lock, a failed build leaves
+  them SKIP with the reason, never a build per gate). A member missing from the snapshot gets the whole gate. A FAIL restores
   every member from the backup taken before. When only new packs FAIL,
   they park and the group is solved once more without them (a FAIL then parks every new pack of
   that solve); when an older member FAILs, every new pack parks (T-773). A unit's fixed list is

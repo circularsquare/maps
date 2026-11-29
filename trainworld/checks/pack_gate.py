@@ -5,6 +5,8 @@ by numeric thresholds, so a city is built with no agent judgement.
                                [--since <snapshot.json>] [--out <dir>] [--work <dir of joint reports>]
     python checks/pack_gate.py <id> ... --joint --since <snapshot.json>   the re-gate after a joint solve:
                                only the checks of what the solve writes, each pack held to the snapshot (T-930)
+    python checks/pack_gate.py rates <id>,<id> --to <file>   the rates of these packs as JSON (TW_EVERYDAY_EXE), the
+                               baseline before a joint solve; `--joint` then takes `--rates-before <file>` (T-3682)
     python checks/pack_gate.py <id> --browser-only        the browser check alone (BASE: the Vite); exit 1 on a fail
     python checks/pack_gate.py snapshot <snapshot.json>   every pack's arrays hashed, before a build
     python checks/pack_gate.py fleet                      checks/pack_gate_fleet.json from the results in --out
@@ -565,6 +567,28 @@ def joint_borders(city, header, work=None):
             "detail": "; ".join(dict.fromkeys(bad))[:300] or "+".join(group) + ": " + ", ".join(sorted(known))}
 
 
+def rate_checks(city, f, rates, why="Rust check not run"):
+    """The three rates checks of the rates test's line for `city`; `rates` None skips them with `why`."""
+    c = []
+    if rates is None:
+        for n in ("school_rate", "university_rate", "everyday_purposes"):
+            c.append(skip(n, why))
+    elif city not in rates:
+        c.append({"name": "everyday_rates", "status": "FAIL", "value": None, "detail": "every_pack_everyday gave no line"})
+    elif "error" in rates[city]:
+        c.append({"name": "everyday_rates", "status": "FAIL", "value": None, "detail": "the everyday layer does not open: " + rates[city]["error"]})
+    else:
+        r = rates[city]
+        c.append(judge("school_rate", r["school"]))
+        if f.get("university_enrollment", 1.0) <= 0:  # T-614: no sites is a pack without the purpose (T-582), not a rate of 0
+            c.append({"name": "university_rate", "status": "WARN", "value": r["university"],
+                      "detail": "no university sites in the pack, the purpose is empty"})
+        else:
+            c.append(judge("university_rate", r["university"]))
+        c.append(judge("everyday_purposes", r["purposes"]))
+    return c
+
+
 def checks_of(city, f, rates, browser, changed, joint=None):
     c = []
     if joint is not None:
@@ -582,22 +606,7 @@ def checks_of(city, f, rates, browser, changed, joint=None):
     s = f.get("stations_on_land")
     c.append(judge("stations_on_land", s["value"], f"{s['n']} stations; in water: {s['wet'][:5]}") if s
              else skip("stations_on_land", f.get("stations_error") or "no OSM stations in the outline"))
-    if rates is None:
-        for n in ("school_rate", "university_rate", "everyday_purposes"):
-            c.append(skip(n, "Rust check not run"))
-    elif city not in rates:
-        c.append({"name": "everyday_rates", "status": "FAIL", "value": None, "detail": "every_pack_everyday gave no line"})
-    elif "error" in rates[city]:
-        c.append({"name": "everyday_rates", "status": "FAIL", "value": None, "detail": "the everyday layer does not open: " + rates[city]["error"]})
-    else:
-        r = rates[city]
-        c.append(judge("school_rate", r["school"]))
-        if f.get("university_enrollment", 1.0) <= 0:  # T-614: no sites is a pack without the purpose (T-582), not a rate of 0
-            c.append({"name": "university_rate", "status": "WARN", "value": r["university"],
-                      "detail": "no university sites in the pack, the purpose is empty"})
-        else:
-            c.append(judge("university_rate", r["university"]))
-        c.append(judge("everyday_purposes", r["purposes"]))
+    c.extend(rate_checks(city, f, rates))
     if browser is None:
         c.append(skip("browser", "not asked (--browser)"))
     else:
@@ -670,7 +679,7 @@ def relaxed(c, f):
     return c
 
 
-def joint_figures(city, reg):
+def joint_figures(city, reg, rated=False):
     """T-930: the figures of the re-gate after a joint solve (--joint): only those reading what the
     solve writes (GRAVITY_ONLY, the header's gravity block, the joint report). Every other check reads
     the pack's own build or a file beside it (the water cache, GHSL, the FUAs, the plan's people, the
@@ -680,21 +689,38 @@ def joint_figures(city, reg):
     out = {"read_pack": fig_read_pack(city), "kind": reg.get("kind", "city")}
     with open(os.path.join(PACKS, f"{city}.json"), encoding="utf-8") as fh:
         header = json.load(fh)
+    if rated:
+        out["university_enrollment"] = university_sites(city)
     out["mean_commute_km"] = header["gravity"].get("mean_trip_km")
     out["gate_relax"] = (plan_row(city, header) or {}).get("gate_relax") or {}
     return out, header
 
 
-def joint_checks_of(f, own, changed, joint):
-    """`own`: what of the pack itself changed since the snapshot outside the gravity."""
+def university_sites(city):
+    """The pack's university enrollment, which tells a pack with no sites from a rate of 0 (rate_checks)."""
+    a = load(city)[1]
+    return float(a["university_enrollment"].astype(np.float64).sum()) if "university_enrollment" in a else 0.0
+
+
+def joint_checks_of(city, f, own, changed, joint, rates, before=None):
+    """`own`: what of the pack itself changed since the snapshot outside the gravity. The rates read
+    `everyday_kept_*`, which every solve rewrites (T-3682)."""
     rp = f["read_pack"]
     c = [joint, {"name": "read_pack", "status": "PASS" if rp["ok"] else "FAIL", "value": None, "detail": rp["detail"]},
          {"name": "own_pack_unchanged", "status": "FAIL" if own else "PASS", "value": len(own),
           "detail": ", ".join(own[:10]) or "only its gravity changed"},
          {"name": "other_packs_unchanged", "status": "FAIL" if changed else "PASS", "value": len(changed),
           "detail": "; ".join(changed[:10]) or None},
-         judge("mean_commute_km", f["mean_commute_km"]),
-         skip("own_build", "the other checks read the pack's own build, unchanged since its gate (T-930)")]
+         judge("mean_commute_km", f["mean_commute_km"])]
+    rc = rate_checks(city, f, rates, "no built rates test (TW_EVERYDAY_EXE): the solve's everyday_kept_* rates were not checked")
+    # a rate that was already out of range before the solve is not the solve's doing (an older member against
+    # today's thresholds or sim, as T-3656's water cache): a WARN, so it cannot park the group
+    was = {k["name"]: k for k in rate_checks(city, f, before, "")} if before else {}
+    for k in rc:
+        if k["status"] == "FAIL" and was.get(k["name"], {}).get("status") == "FAIL":
+            k["status"], k["detail"] = "WARN", f"{k.get('detail') or ''}; also outside before the solve ({was[k['name']].get('value')})"
+    c += rc
+    c += [skip("own_build", "the other checks read the pack's own build, unchanged since its gate (T-930)")]
     return relaxed(c, f)
 
 
@@ -728,6 +754,14 @@ def everyday_rates(ids):
         for i in missing:
             rates.update(_everyday_rates([i]))
     return rates
+
+
+def joint_rates(ids):
+    """T-3682: the rates after a joint solve, from the runner's built test (TW_EVERYDAY_EXE) only: the
+    solve rewrites `everyday_kept_*`, which they read. Without the binary None, since a build from
+    sim/ takes minutes to an hour; the checks then SKIP and say why."""
+    exe = os.environ.get("TW_EVERYDAY_EXE")
+    return everyday_rates(ids) if exe and os.path.exists(exe) else None
 
 
 def _everyday_rates(ids):
@@ -1218,10 +1252,10 @@ def verdict_of(city, reg, f, header, rates, br, opts):
             "verdict": verdict, "checks": checks, "browser": br}
 
 
-def run_joint(city, reg, opts):
+def run_joint(city, reg, rates, opts):
     """T-930: the re-gate after a joint solve (joint_figures)."""
     try:
-        f, header = joint_figures(city, reg)
+        f, header = joint_figures(city, reg, rates is not None)
         own = changed_items(city, read_json(opts["since"])[city], True)
         changed = changed_since(city, header, opts["since"])
     except Exception as e:
@@ -1229,7 +1263,7 @@ def run_joint(city, reg, opts):
         traceback.print_exc()
         return {"city": city, "verdict": "park", "checks": [{"name": "figures", "status": "FAIL", "value": None,
                                                              "detail": f"{type(e).__name__}: {e}"}]}
-    checks = joint_checks_of(f, own, changed, joint_borders(city, header, opts.get("work")))
+    checks = joint_checks_of(city, f, own, changed, joint_borders(city, header, opts.get("work")), rates, opts.get("before"))
     return {"city": city, "kind": reg.get("kind", "city"), "gated": datetime.datetime.now().isoformat(timespec="seconds"),
             "verdict": "park" if any(c["status"] == "FAIL" for c in checks) else "ship", "checks": checks, "joint": True}
 
@@ -1237,7 +1271,7 @@ def run_joint(city, reg, opts):
 def run(city, reg, logs, rates, opts):
     # a pack not in the snapshot (registered after it) has nothing to be held to: the whole gate
     if opts.get("joint") and city in read_json(opts["since"]):
-        return run_joint(city, reg, opts)
+        return run_joint(city, reg, rates, opts)
     got = prepare(city, reg, logs)
     if isinstance(got, dict):
         return got
@@ -1339,10 +1373,14 @@ def main(argv):
         return snapshot(argv[1])
     if argv and argv[0] == "fleet":
         return fleet(out)
+    if argv and argv[0] == "rates":
+        with open(opt("--to"), "w", encoding="utf-8") as fh:
+            json.dump(joint_rates(argv[1].split(",")) or {}, fh)
+        return
     if argv and argv[0] == "stations":
         return write_stations(argv[1], opt("--extracts").split(","))
     reg = registry()
-    valued = {i for i, x in enumerate(argv) if i and argv[i - 1] in ("--log", "--since", "--out", "--work")}
+    valued = {i for i, x in enumerate(argv) if i and argv[i - 1] in ("--log", "--since", "--out", "--work", "--rates-before")}
     ids = list(reg) if "--all" in argv else [x for i, x in enumerate(argv) if not x.startswith("--") and i not in valued]
     if not ids:
         raise SystemExit(__doc__)
@@ -1352,8 +1390,9 @@ def main(argv):
     joint = "--joint" in argv
     if joint and (not opt("--since") or "--browser" in argv):
         raise SystemExit("--joint needs --since <the snapshot before the solve> and takes no --browser")
-    rates = None if "--no-rust" in argv or joint else everyday_rates(ids)
-    opts = {"browser": "--browser" in argv, "since": opt("--since"), "out": out, "work": opt("--work"), "joint": joint}
+    rates = None if "--no-rust" in argv else joint_rates(ids) if joint else everyday_rates(ids)
+    opts = {"browser": "--browser" in argv, "since": opt("--since"), "out": out, "work": opt("--work"), "joint": joint,
+            "before": read_json(opt("--rates-before")) if opt("--rates-before") and os.path.exists(opt("--rates-before")) else {}}
     lines = []
     for city in [i for i in ids if i not in reg]:
         print(f"{city}: not in the registry", flush=True)
