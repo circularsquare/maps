@@ -32,6 +32,8 @@ from shapely import contains_xy, make_valid, prepare
 from shapely.geometry import shape
 from shapely.ops import polylabel
 
+import hangul
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, "data", "raw")
 PACKS = os.path.join(ROOT, "data", "packs")
@@ -46,7 +48,15 @@ KINDS = ["city", "town", "borough", "suburb", "quarter", "village", "neighbourho
 OTHER_NAMES = ["alt_name", "short_name", "old_name", "official_name", "name:en"]
 DEDUP_M = 2000.0
 DROP = object()  # a twin meaning "another pack lists this place"
-LATIN_NAMES = ["name:en", "name:zh-Latn-pinyin", "name:zh_pinyin", "name:ja-Latn", "name:ko-Latn"]  # a city's "latin_names" (T-291)
+# A city's "latin_names" (T-291): the tags a Latin name is read from, each with the scripts a local name may have for it
+# to apply (T-4723: OSM puts a pinyin tag on a Hangul name, so Hamhung's districts showed Chinese readings). Han
+# alone is ambiguous between the three, so it keeps this order.
+HAN, HANGUL, KANA = re.compile("[㐀-䶿一-鿿]"), re.compile("[가-힣ᄀ-ᇿ]"), re.compile("[぀-ヿ]")
+LATIN_NAMES = {"name:en": lambda n: True,
+               "name:zh-Latn-pinyin": lambda n: HAN.search(n) and not (HANGUL.search(n) or KANA.search(n)),
+               "name:zh_pinyin": lambda n: HAN.search(n) and not (HANGUL.search(n) or KANA.search(n)),
+               "name:ja-Latn": lambda n: (HAN.search(n) or KANA.search(n)) and not HANGUL.search(n),
+               "name:ko-Latn": lambda n: HANGUL.search(n) or HAN.search(n)}
 KANA_NAMES = ["name:ja-Hira", "name:ja-Kana", "name:ja_kana"]  # readings for "kana_romaji" (T-420)
 
 
@@ -195,11 +205,16 @@ def build(city, out_dir=None):
     if not os.path.exists(os.path.join(RAW, f"osm_places_{city}.json")):
         extract = cfg.get("extract")
     latin = cfg.get("latin_names", False)
-    if callable(latin):  # a planned city decides from its units' OSM names (osm_units.latin_names, T-537)
+    undecided = callable(latin)
+    if undecided:  # a planned city decides from its units' OSM names (osm_units.latin_names, T-537)
         latin = latin()
     ja = __import__("japan") if cfg.get("kana_romaji") else None
     n_latin, name_src = 0, {}
     data = from_extract(extract, bbox) if extract else fetch(city, bbox)
+    if undecided and latin is None:  # T-4723: units without an OSM name (Sariwon's), so the places' own names decide
+        names = [(e.get("tags", {}).get("name") or "").strip() for e in data.get("elements", [])]
+        names = [n for n in names if n]
+        latin = sum(not all(not c.isalpha() or "LATIN" in unicodedata.name(c, "") for c in n) for n in names) > len(names) / 2
     source = f"OpenStreetMap contributors, ODbL (Geofabrik {__import__('osm_features').label(extract)})" if extract else "OpenStreetMap contributors, ODbL (Overpass)"
     rows, n_gap = [], 0
     # T-3623: an area holding a node of its own name is that node's place (Cairo's governorate-sized
@@ -234,8 +249,11 @@ def build(city, out_dir=None):
             pop = int(m.group(1).replace(",", ""))
         others = []
         if latin:  # T-291: a Latin name to show, the local one kept for search
-            src = next((k for k in LATIN_NAMES if (tags.get(k) or "").strip()), None)
+            src = next((k for k, fits in LATIN_NAMES.items() if (tags.get(k) or "").strip() and fits(name)), None)
             shown = tags[src].strip() if src else ""
+            if not shown and HANGUL.search(name):  # T-4723: Revised Romanization where OSM has no Latin name
+                shown = hangul.romanize(name)
+                src = "hangul" if shown else None
             if not shown and ja:  # T-420: romaji from the kana reading; T-426: else from a reading dictionary
                 src = next((k for k in KANA_NAMES if (tags.get(k) or "").strip()), None)
                 shown = (ja.kana_romaji(tags[src]) or "") if src else ""

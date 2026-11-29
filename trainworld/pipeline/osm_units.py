@@ -740,10 +740,12 @@ def boundary_file(cid, row, sources):
 
 def latin_names(cid):
     """True when most of the units' OSM names are not in Latin script (places.py then shows
-    name:en and the like)."""
+    name:en and the like); None when no unit has an OSM name (places.py then reads the places')."""
     with open(os.path.join(b.WORK, f"{cid}.units.geojson"), encoding="utf-8") as f:
         names = [ft["properties"]["local"] for ft in json.load(f)["features"] if ft["properties"]["local"]]
-    return bool(names) and sum(not latin(x) for x in names) > len(names) / 2
+    if not names:
+        return None
+    return sum(not latin(x) for x in names) > len(names) / 2
 
 
 if __name__ == "__main__":
