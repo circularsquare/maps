@@ -6,6 +6,7 @@
 // segments with the look changed. Station boxes are drawn by the station shader from `standInStations`.
 
 import { BAND_STRIDE } from "./lineBands";
+import { levelsCode } from "./levelCode";
 import { F_BLUEPRINT, F_BUSWAY, F_FADED, F_HSR, F_OFF, F_SPLIT, F_TRAM, type NetworkBuffers, type Strokes } from "./network";
 import { CHEVRON_STRIDE, oneWayTrackRuns, type OneWayEdge } from "./oneWayMarks";
 import { platformPoints, platformShape, PLATFORM_HALF_M, PLATFORM_POINTS, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_TRAM } from "./stationGeometry";
@@ -129,9 +130,6 @@ export function edgesInStretches(n: NetworkBuffers, line: number, lo: number, hi
   return cut && keep.size ? keep : null;
 }
 
-/** `levelCode`'s inverse halves: a segment's level code from its start and end levels */
-const levelCode = (a: number, b: number) => (a + 4) * 32 * 256 + (b + 4) * 32;
-
 /** T-4145: stroke `i` of `s` with an edge's look: flags, level (`k` of `m` segments along the edge) and track count */
 function withLook(out: Strokes, k: number, look: EdgeLook, line: boolean, at: number, of: number) {
   let f = out.flags[k];
@@ -147,7 +145,7 @@ function withLook(out: Strokes, k: number, look: EdgeLook, line: boolean, at: nu
   out.flags[k] = f;
   if (look.level) {
     const [a, b] = look.level, t0 = of ? at / of : 0, t1 = of ? (at + 1) / of : 1;
-    out.level[k] = levelCode(Math.round(a + (b - a) * t0), Math.round(a + (b - a) * t1));
+    out.level[k] = levelsCode(Math.round(a + (b - a) * t0), Math.round(a + (b - a) * t1));
   }
   if (look.tracks) out.lane![2 * k] = out.lane![2 * k + 1] = look.tracks === 2 ? 255 : 0;
 }

@@ -8,7 +8,7 @@ import type { JSX } from "preact";
 import { distUnit, kmhFromShown, kmhToShown, levelLabel, levelName, millions, speed } from "../game/format";
 import { linking } from "../game/links";
 import { moneyState } from "../game/money";
-import { CLICK_MODE_COLOURS, inkOn, LEVEL_COLOURS, legibleOn, MODE_ICON_COLOURS, TRACK_TYPE_COLOURS } from "../game/palette";
+import { CLICK_MODE_COLOURS, inkOn, levelColour, legibleOn, MODE_ICON_COLOURS, TRACK_TYPE_COLOURS } from "../game/palette";
 import { buildMode } from "../game/buildMode";
 import { linesByNum, world } from "../game/world";
 import { CAR_M, stepPlatform } from "../game/boarding";
@@ -103,7 +103,7 @@ function TrackBar() {
         <div class="tb-row">
           <span class="muted tb-wide">{t("toolBar.level")}</span>
           <div class="tb-wide"><LevelButtons value={lv} tip={(l) => levelTip(l, tt, m, q, one)} onPick={(l) => (buildLevel.value = l)} /></div>
-          <button class="btn lv on tb-narrow tb-level" style={{ "--lc": LEVEL_COLOURS[lv], "--lk": inkOn(LEVEL_COLOURS[lv]) }}
+          <button class="btn lv on tb-narrow tb-level" style={{ "--lc": levelColour(lv), "--lk": inkOn(levelColour(lv)) }}
             data-tip={levelTip(lv, tt, m, q, one)} aria-label={t("toolBar.level")} aria-expanded={open === "level"} onClick={() => toggle("level")}>{levelLabel(lv)}</button>
           {!tram && <button class={"btn icon tb-ramp" + (autoRamp.value ? " on" : "")} aria-label={t("toolBar.ramp")} aria-pressed={autoRamp.value}
             data-tip={t("toolBar.rampTip")}
@@ -157,7 +157,7 @@ function TrackBar() {
       </div>
       {open === "level" && (
         <div class="tool-bar-pop touch-levels">
-          <LevelButtons value={lv} tip={(l) => levelTip(l, tt, m, q, one)} onPick={(l) => { buildLevel.value = l; setOpen(null); }} />
+          <LevelButtons value={lv} tip={(l) => levelTip(l, tt, m, q, one)} onPick={(l) => (buildLevel.value = l)} close={() => setOpen(null)} />
         </div>
       )}
       {open === "type" && (

@@ -7,11 +7,11 @@ const speeds=new Float32Array([160,75]);
 const original=points.slice(),ghost=strokesFromPreview(points,false,speeds,true);
 assert.equal(ghost.count,2);
 assert.deepEqual(ghost.speed,speeds,'speed values remain in the authoritative segment order');
-// T-3157: a segment's level packs its heights at start and end (map/levelCode.ts, T-3691)
+// T-3157: a segment's level packs its heights at start and end (map/levelCode.ts, T-3691, T-4711)
 const {levelCode,levelOfCode}=await loadApp('src/map/levelCode.ts');
 assert.deepEqual([...ghost.level].map(c=>levelOfCode(c,0)),[0,1],'height changes remain aligned with segment starts');
 assert.deepEqual([...ghost.level].map(c=>levelOfCode(c,1)),[1,2],'and with segment ends');
-assert.deepEqual([0,1].map(e=>levelOfCode(levelCode(-40,40),e)),[-5,5],'levels -5 to +5 fit');
+assert.deepEqual([0,1].map(e=>levelOfCode(levelCode(-240,240),e)),[-30,30],'levels -30 to +30 fit');
 assert.ok(ghost.flags.every(f=>(f&F_BLUEPRINT)!==0&&(f&F_PLACEMENT)!==0&&(f&F_BAD)===0));
 const bad=strokesFromPreview(points,true,speeds,true);
 assert.ok(bad.flags.every(f=>(f&F_BAD)!==0),'invalid colour override survives solid placement mode');

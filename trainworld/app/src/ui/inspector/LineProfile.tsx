@@ -6,12 +6,12 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { t as tr, tNumber, tRich } from "../../i18n";
 import { distance, levelLabel } from "../../game/format";
-import { LEVEL_COLOURS } from "../../game/palette";
+import { levelColour } from "../../game/palette";
 import { SHADES } from "../../game/shadeTable";
 import { display, shade } from "../../game/ui";
 import { linesByNum, stationsByNum, world } from "../../game/world";
 import { groundAt, groundVersion, GROUND_MAX_Z, loadUnder, zoomFor } from "../../game/groundHeights";
-import { LEVEL_MAX, type Level, type LineInput } from "../../game/types";
+import { LEVEL_CAP, type Level, type LineInput } from "../../game/types";
 import { useClockQuery } from "../useClockQuery";
 import { Chip } from "../widgets";
 
@@ -103,7 +103,7 @@ function pointAt(p: Profile, at: number): [number, number, number] {
 }
 
 
-const levelOf = (simH: number) => Math.max(-LEVEL_MAX, Math.min(LEVEL_MAX, Math.round(simH / SIM_LEVEL_M))) as Level;
+const levelOf = (simH: number) => Math.max(-LEVEL_CAP, Math.min(LEVEL_CAP, Math.round(simH / SIM_LEVEL_M))) as Level;
 const drawnH = (simH: number) => (simH / SIM_LEVEL_M) * PROFILE_LEVEL_M;
 
 /** A height in the player's units, to the metre or foot. */
@@ -339,7 +339,7 @@ export function LineProfile({ l, version }: { l: LineInput; version: number }) {
       <path d={ovEdge} fill="none" stroke="var(--text)" stroke-opacity={0.35} stroke-width={1} />
       <SeaLevel y0={yOv(0)} w={W} h={STRIP_H} ink="var(--text)" />
       {at && <rect x={xOv(at.s - LENS_SPAN_M / 2)} y={0} width={Math.max(1, (LENS_SPAN_M / p.len) * W)} height={STRIP_H} fill="var(--accent)" fill-opacity={0.15} />}
-      {trackRuns(ov, xOv, yOv).map(([lv, pts]) => <polyline points={pts} fill="none" stroke={LEVEL_COLOURS[lv]} stroke-width={2} stroke-linejoin="round" />)}
+      {trackRuns(ov, xOv, yOv).map(([lv, pts]) => <polyline points={pts} fill="none" stroke={levelColour(lv)} stroke-width={2} stroke-linejoin="round" />)}
       {p.crosses.map((c) => <circle cx={xOv(c.s)} cy={yOv(topOv(c.s) + drawnH(c.h))} r={2.5} fill={lineOf.get(c.lines[0])?.colour ?? "var(--text)"} />)}
       {p.stops.map((st) => <circle cx={xOv(st.s)} cy={yOv(topOv(st.s) + drawnH(ownAt(st.s)))} r={3} fill="#fff" stroke="var(--map-ink)" stroke-width={1.5} />)}
     </svg>
@@ -374,7 +374,7 @@ function Lens({ p, s, ownAt, lineOf, stopName, zBack, waterFill, waterEdge }: { 
           <path d={edge} fill="none" stroke="currentColor" stroke-opacity={0.35} stroke-width={1} />
           <SeaLevel y0={y(0)} w={LENS_W} h={LENS_H} ink="currentColor" />
           <line x1={LENS_W / 2} x2={LENS_W / 2} y1={0} y2={LENS_H} stroke="currentColor" stroke-opacity={0.25} stroke-dasharray="2 2" />
-          {trackRuns(ss, x, y).map(([l, pts]) => <polyline points={pts} fill="none" stroke={LEVEL_COLOURS[l]} stroke-width={3} stroke-linejoin="round" />)}
+          {trackRuns(ss, x, y).map(([l, pts]) => <polyline points={pts} fill="none" stroke={levelColour(l)} stroke-width={3} stroke-linejoin="round" />)}
           {crosses.map((c) => <circle cx={x(c.s)} cy={y(topOf(c.s) + drawnH(c.h))} r={4} fill={lineOf.get(c.lines[0])?.colour ?? "currentColor"} stroke="var(--map-land)" stroke-width={1} />)}
           {stops.map((st) => {
             const sx = x(st.s), sy = y(topOf(st.s) + drawnH(ownAt(st.s)));

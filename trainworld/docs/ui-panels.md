@@ -777,9 +777,11 @@ row "Tutorial" with a Start again button (restarts the [tutorial card](#tutorial
 sits under the mode [T-1822, T-1835]. Then "Name new stations after their complex" [T-3759], off for a new player
 (on for one who had settings stored before T-3814) and remembered in the browser, shown before a game is loaded too ([ui-inspectors.md](ui-inspectors.md) "Renaming"). Last in the section, "Buses obey one-way streets" [T-3480; moved here from Show, T-3579], off by default and remembered
 in the browser: a bus route runs a one-way street only its way, with arrows on those streets in the bus tool. It shows before a game is loaded too.
-Then "Use levels −5 to +5" [T-3691], off by default and remembered in the browser: on, the level buttons (and Show
-levels) list -5 to +5 and the game's own ramps and flyovers may go there; off, -3 to +3, the drawing level brought
-back within them ([track-and-service.md](track-and-service.md) "Levels").
+Then "Track levels" [T-3691, T-4711], a choice of "−3 to +3" (the default), "−5 to +5" and "Any level", remembered in
+the browser (a ticked "Use levels −5 to +5" from before is −5 to +5): the level buttons (and Show levels) list -3 to +3
+or -5 to +5; Any level puts one level between down and up arrows, to -30 and +30, Show levels keeping -5 to +5 with
+hovers "+5 and up" and "−5 and down". The game's own ramps and flyovers go as far; a narrower pick brings the drawing
+level back within it ([track-and-service.md](track-and-service.md) "Levels").
 
 ## Finances tab (id `money`)
 

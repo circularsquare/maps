@@ -3,14 +3,14 @@
 import type { ComponentChildren, JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { levelLabel } from "../game/format";
-import { inkOn, LEVEL_COLOURS, MODE_ICON_COLOURS } from "../game/palette";
+import { inkOn, levelColour, MODE_ICON_COLOURS } from "../game/palette";
 import { IDLE_TIP, isIdleLine } from "../game/lineRunning";
 import { PLANE_PATH } from "../map/glyphs";
 import { bulletDraw, bulletEpoch, bulletText, bulletTextSoon, type BulletDraw } from "./bullet";
 import { shapeOf } from "../game/lineShapeState";
 import { LINE_SHAPES, type LineShape, type PickShape } from "../game/lineShape";
-import type { Level, LineInput } from "../game/types";
-import { pickLevels, selection, uiScale, type ListSort } from "../game/ui";
+import { LEVEL_CAP, LEVEL_MAX, type Level, type LineInput } from "../game/types";
+import { display, pickLevels, selection, uiScale, type ListSort } from "../game/ui";
 import { knock } from "../game/world";
 import { transitName, transitParts, type TransitMode, type TransitShares } from "../game/transitModes";
 import type { Signal } from "@preact/signals";
@@ -112,6 +112,7 @@ export const Icon = {
   rename: () => <svg viewBox="0 0 16 16"><path d="M1.5 4.5h6M1.5 8h6M1.5 11.5h6M12 2.5v11M10.5 2.5h3M10.5 13.5h3" /></svg>,
   // two parallel tracks with an express pair added beside them
   arrowUp: () => <svg viewBox="0 0 16 16"><path d="M8 14V2.5M3.5 7 8 2.5 12.5 7" /></svg>,
+  arrowDown: () => <svg viewBox="0 0 16 16"><path d="M8 2v11.5M3.5 9 8 13.5 12.5 9" /></svg>,
   addTrack: () => <svg viewBox="0 0 16 16"><path d="M1.5 3h13M1.5 6h13M8 9v6M5 12h6" /></svg>,
   // T-2951: track with a square point on it, and a plus
   addPoint: () => <svg viewBox="0 0 16 16"><path d="M1.5 13.5l4.5-3M10 10.5l4.5 3M12 1.5v5M9.5 4h5" /><rect x="6" y="8.5" width="4" height="4" /></svg>,
@@ -454,13 +455,15 @@ export function TransitSegs({ train, shares }: { train: number; shares: TransitS
 }
 
 /** The elevation buttons in the level colours, `value` on; `tip` words each hover; `levels`, only those (the
- * levels Settings offers, T-3691). */
-export function LevelButtons({ value, onPick, tip, levels }: { value: Level | null; onPick: (l: Level) => void; tip: (l: Level) => string; levels?: readonly Level[] }) {
+ * levels Settings offers, T-3691). T-4711: with Settings' Any level, `LevelStepper`. `close`: after a button's pick,
+ * or a click on the stepper's level (a pop-up that closes then). */
+export function LevelButtons({ value, onPick, tip, levels, close }: { value: Level | null; onPick: (l: Level) => void; tip: (l: Level) => string; levels?: readonly Level[]; close?: () => void }) {
+  if (!levels && display.value.trackLevels === "any") return <LevelStepper value={value} onPick={onPick} tip={tip} close={close} />;
   return (
     <div class="group levels">
       {(levels ?? pickLevels.value).map((l) => (
-        <button class={"btn lv" + (l === value ? " on" : "")} style={{ "--lc": LEVEL_COLOURS[l], "--lk": inkOn(LEVEL_COLOURS[l]) }}
-          data-tip={tip(l)} aria-label={t("widgets.level", { level: levelLabel(l) })} aria-pressed={l === value} onClick={() => onPick(l)}>
+        <button class={"btn lv" + (l === value ? " on" : "")} style={{ "--lc": levelColour(l), "--lk": inkOn(levelColour(l)) }}
+          data-tip={tip(l)} aria-label={t("widgets.level", { level: levelLabel(l) })} aria-pressed={l === value} onClick={() => { onPick(l); close?.(); }}>
           {levelLabel(l)}
         </button>
       ))}
@@ -468,12 +471,38 @@ export function LevelButtons({ value, onPick, tip, levels }: { value: Level | nu
   );
 }
 
-/** T-3420: the level buttons with every level shown lit; a click hides or shows that level. */
+/** T-4711: Any level's control: the level in its colour between Down a level and Up a level, to `LEVEL_CAP` either way
+ * (a step past it refused as a stepper's is); from 0 while `value` is null (a pick of track at mixed levels). */
+function LevelStepper({ value, onPick, tip, close }: { value: Level | null; onPick: (l: Level) => void; tip: (l: Level) => string; close?: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const step = (d: number) => {
+    const to = (value ?? 0) + d;
+    if (Math.abs(to) > LEVEL_CAP) { knock(); shakeEl(box.current); }
+    else onPick(to);
+  };
+  const c = value === null ? null : levelColour(value);
+  const down = t("widgets.levelDown"), up = t("widgets.levelUp");
+  return (
+    <div ref={box} class="group levels level-step" onAnimationEnd={() => box.current?.classList.remove("shake")}>
+      <button class="btn icon" aria-label={down} data-tip={down} onClick={() => step(-1)}><Icon.arrowDown /></button>
+      <button class={c ? "btn lv on" : "btn"} style={c ? { "--lc": c, "--lk": inkOn(c) } : undefined} data-tip={value === null ? undefined : tip(value)}
+        aria-label={value === null ? undefined : t("widgets.level", { level: levelLabel(value) })} onClick={() => close?.()}>
+        {value === null ? <Icon.autoLevel /> : levelLabel(value)}
+      </button>
+      <button class="btn icon" aria-label={up} data-tip={up} onClick={() => step(1)}><Icon.arrowUp /></button>
+    </div>
+  );
+}
+
+/** T-3420: the level buttons with every level shown lit; a click hides or shows that level. T-4711: +5 and -5 also stand
+ * for the levels past them, which their hovers say with Any level on. */
 export function LevelToggles({ hidden, onToggle }: { hidden: ReadonlySet<Level>; onToggle: (l: Level) => void }) {
+  const past = display.value.trackLevels === "any";
   return (
     <div class="group levels level-toggles">
       {pickLevels.value.map((l) => (
-        <button class={"btn lv" + (hidden.has(l) ? "" : " on")} style={{ "--lc": LEVEL_COLOURS[l], "--lk": inkOn(LEVEL_COLOURS[l]) }}
+        <button class={"btn lv" + (hidden.has(l) ? "" : " on")} style={{ "--lc": levelColour(l), "--lk": inkOn(levelColour(l)) }}
+          data-tip={past && Math.abs(l) === LEVEL_MAX ? t(l > 0 ? "widgets.levelAndUp" : "widgets.levelAndDown", { level: levelLabel(l) }) : undefined}
           aria-label={t("widgets.level", { level: levelLabel(l) })} aria-pressed={!hidden.has(l)} onClick={() => onToggle(l)}>
           {levelLabel(l)}
         </button>

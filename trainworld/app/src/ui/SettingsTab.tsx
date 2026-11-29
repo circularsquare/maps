@@ -8,7 +8,7 @@ import { budgetGB, budgetKind, gbText, liveGB } from "../game/memoryEstimate";
 import { CURRENCIES, CURRENCY, isCurrency } from "../game/currency";
 import { exact } from "../game/format";
 import { awayNear, rushRun, whenAway, whenBack, whenOut } from "../game/days";
-import { ask, display, setDisplay, shade, SHADE_NAMES, theme, THEMES, UI_SCALES, uiScale, type RealNetworkShown, type Shade, type Theme } from "../game/ui";
+import { ask, display, setDisplay, shade, SHADE_NAMES, theme, THEMES, UI_SCALES, uiScale, type RealNetworkShown, type Shade, type Theme, type TrackLevels } from "../game/ui";
 import { moneyState } from "../game/money";
 import type { BubbleScheme } from "../game/palette";
 import { DETAIL_RANGE } from "../map/demandOverlay";
@@ -45,6 +45,7 @@ type Ground = "map" | "satellite";
 const GROUND_OPTIONS: [Ground, MessageKey][] = [["map", "settingsTab.mapDrawn"], ["satellite", "settingsTab.satellite"]];
 const REAL_OPTIONS: [RealNetworkShown, MessageKey][] = [["none", "settingsTab.realNone"], ["passenger", "settingsTab.realPassenger"], ["all", "settingsTab.realAll"]];
 const PROJECTION_OPTIONS: [Projection, MessageKey][] = [["flat", "settingsTab.flat"], ["globe", "settingsTab.globe"]];
+const LEVEL_OPTIONS: [TrackLevels, MessageKey][] = [["three", "settingsTab.levelsThree"], ["five", "settingsTab.levelsFive"], ["any", "settingsTab.levelsAny"]];
 /** Options worded in the current language, at render. */
 const worded = <T,>(opts: [T, MessageKey][]): [T, string][] => opts.map(([v, k]) => [v, t(k)]);
 const percent = (v: number) => tNumber(v, { style: "percent", maximumFractionDigits: 0 });
@@ -357,13 +358,16 @@ function GameMode() {
       <Check checked={display.value.busOneWay} onChange={(v) => setDisplay("busOneWay", v)}>
         {t("settingsTab.busOneWay")}
       </Check>
-      {/* T-3691: off, the level buttons offer -3 to +3; track already further up or down draws and works either way */}
-      <Check checked={display.value.allLevels} onChange={(v) => setDisplay("allLevels", v)}>
-        {t("settingsTab.allLevels")}
-      </Check>
     </div>
   );
-  if (!m) return <><div class="h">{t("settingsTab.game")}</div>{playerChecks}</>;
+  // T-3691, T-4711: the level buttons' range; track already further up or down draws and works whichever is picked
+  const levels = (
+    <div class="slider">
+      <span>{t("settingsTab.trackLevels")}</span>
+      <Segmented<TrackLevels> options={worded(LEVEL_OPTIONS)} value={display.value.trackLevels} onChange={(v) => setDisplay("trackLevels", v)} />
+    </div>
+  );
+  if (!m) return <><div class="h">{t("settingsTab.game")}</div>{playerChecks}{levels}</>;
   return (
     <>
       <div class="h">{t("settingsTab.game")}</div>
@@ -382,6 +386,7 @@ function GameMode() {
         </div>
       )}
       {playerChecks}
+      {levels}
     </>
   );
 }

@@ -30,7 +30,7 @@
 import { t } from "../i18n";
 import { render } from "preact";
 import { Icon } from "../ui/widgets";
-import { speedColour, profitColour, rgb, rgbf, LEVEL_COLOURS } from "../game/palette";
+import { speedColour, profitColour, rgb, rgbf, levelColour } from "../game/palette";
 import type { ShadeColours } from "../game/shadeTable";
 import type { LineInput, LineStats, WorldView } from "../game/types";
 import { anchor, kAtY, pxPerUnitAt, toLocal, type Anchor } from "./geo";
@@ -1216,7 +1216,7 @@ export class BusLayer {
   private segColours(b: Built, s: BusStyle): Float32Array {
     const out = new Float32Array(b.count).fill(-1);
     if (!s.paint) return out;
-    if (s.paint === "level") return out.fill(pack(LEVEL_COLOURS[0]));
+    if (s.paint === "level") return out.fill(pack(levelColour(0)));
     if (s.paint === "speed") this.keyframes = { phases: s.phases, meta: s.meta };
     for (const l of this.lines) {
       const r = b.range.get(l.id), stops = r && this.stopsAlong(b, l.id);

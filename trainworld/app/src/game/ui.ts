@@ -10,12 +10,15 @@ import { loadNunito } from "./fonts";
 import { mobileDevice } from "../workers/deviceMemory";
 import { DEFAULT_RAMP, setBubbleColours, setBubbleShade, type BubbleScheme } from "./palette";
 import type { PurposeFilter } from "./purposes";
-import { BASE_LEVELS, BASE_REACH, LEVELS, type BubbleEnd, type Level, type Selection } from "./types";
+import { BASE_LEVELS, BASE_REACH, LEVEL_CAP, LEVEL_MAX, LEVELS, type BubbleEnd, type Level, type Selection } from "./types";
 import { isLineShape, MODE_SHAPES, type LineShape } from "./lineShape";
 import type { Vehicle } from "./vehicle";
 import type { SnapMode } from "./realFollow";
 
 export type Tab = "build" | "lines" | "stations" | "money" | "cities" | "settings";
+/** T-4711: Settings' Track levels: -3 to +3, -5 to +5, or any level */
+export type TrackLevels = "three" | "five" | "any";
+export const TRACK_LEVELS: readonly TrackLevels[] = ["three", "five", "any"];
 /** Tabs a remembered choice can name. */
 const TABS: Tab[] = ["build", "lines", "stations", "money", "cities", "settings"];
 export type Theme = "pink" | "blue" | "green";
@@ -119,9 +122,10 @@ export interface DisplaySettings {
   busOneWay: boolean;
   /** T-3759: new stations start bound to their complex's name (game/stationBinding.ts), in every game */
   bindNew: boolean;
-  /** T-3691: the level buttons offer -5 to +5, and the game's own tools (a ramp over track, a flyover) may go
-   * there; off, -3 to +3. Track already at the outer levels draws and works either way */
-  allLevels: boolean;
+  /** T-3691, T-4711: the level buttons offer -3 to +3, -5 to +5, or any level (one level between a down and an up
+   * arrow, to `LEVEL_CAP`), and the game's own tools (a ramp over track, a flyover) may go as far. Track already
+   * further up or down draws and works whichever is picked */
+  trackLevels: TrackLevels;
   /** T-3268: the plus and minus buttons at the map's right edge (ui/ZoomButtons.tsx) */
   zoomButtons: boolean;
   /** T-3765: the top bar's pause, 1x, 4x and custom-speed buttons instead of pause, slower, speed and faster (ui/TopBar.tsx `Speed`) */
@@ -198,7 +202,7 @@ const DEFAULT_DISPLAY: DisplaySettings = {
   busOneWay: false,
   // T-3814: a new player names stations independently (an existing one keeps on, below)
   bindNew: false,
-  allLevels: false,
+  trackLevels: "three",
   chartOtherLines: true,
   scheduleOffsets: false,
   stopMarks: true,
@@ -239,12 +243,12 @@ const saved = load();
 function playedBefore(): boolean {
   try { return !!localStorage.getItem("anitabuilder-save-slot"); } catch { return false; }
 }
-const oldDisplay = saved.display as (Partial<DisplaySettings> & { mobileIntercity?: boolean; lineLoad?: boolean; intercity?: boolean; stationRiders?: boolean; unbuiltColour?: string; trainLoadBasis?: string; complexView?: boolean; font?: unknown; trainLoad?: boolean; platformCrowds?: string; moreCores?: boolean }) | undefined;
+const oldDisplay = saved.display as (Partial<DisplaySettings> & { mobileIntercity?: boolean; lineLoad?: boolean; intercity?: boolean; stationRiders?: boolean; unbuiltColour?: string; trainLoadBasis?: string; complexView?: boolean; font?: unknown; trainLoad?: boolean; platformCrowds?: string; moreCores?: boolean; allLevels?: boolean }) | undefined;
 // `lineLoad` (the old width checkbox) and `intercity` (hide the longer-trip bubbles) are no longer settings (T-222), nor `stationRiders`
 // (the demand circles, T-482), nor `unbuiltColour` (T-1120), nor `trainLoadBasis` (T-164), nor
 // `complexView` (one ridership circle per station complex is the only way since T-1449), nor `font`
 // (Nunito is the only font, T-1524), nor `trainLoad` and `platformCrowds` (train and platform fullness are always drawn, T-3579): dropped from storage
-const { mobileIntercity: _mobileIntercity, lineLoad: _lineLoad, intercity: _intercity, stationRiders: _stationRiders, unbuiltColour: _unbuiltColour, trainLoadBasis: _trainLoadBasis, complexView: _complexView, font: _font, trainLoad: _trainLoad, platformCrowds: _platformCrowds, moreCores: _moreCores, ...migratedDisplay } = oldDisplay ?? {};
+const { mobileIntercity: _mobileIntercity, lineLoad: _lineLoad, intercity: _intercity, stationRiders: _stationRiders, unbuiltColour: _unbuiltColour, trainLoadBasis: _trainLoadBasis, complexView: _complexView, font: _font, trainLoad: _trainLoad, platformCrowds: _platformCrowds, moreCores: _moreCores, allLevels: _allLevels, ...migratedDisplay } = oldDisplay ?? {};
 // T-703: the size default changed, and settings stored before had saved the old one with
 // everything else, so it is dropped once
 if ((saved.v ?? 1) < 3) delete migratedDisplay.uiScale;
@@ -283,6 +287,9 @@ if (migratedDisplay.intercityTrips === undefined && mobileDevice() && _mobileInt
 // T-3932: "Use more cores" ticked became the count it gave on the Cores slider (half the threads less one, 1 to 5), a
 // pick as it was (stage A's share off); unticked is Auto
 if (_moreCores && migratedDisplay.cores === undefined) migratedDisplay.cores = Math.max(1, Math.min(5, Math.floor((navigator.hardwareConcurrency || 4) / 2) - 1));
+// T-4711: "Use levels −5 to +5" ticked became Track levels' −5 to +5
+if (!TRACK_LEVELS.includes(migratedDisplay.trackLevels as TrackLevels)) migratedDisplay.trackLevels = _allLevels ? "five" : undefined;
+if (migratedDisplay.trackLevels === undefined) delete migratedDisplay.trackLevels;
 // T-1244: Traffic, the default until T-1101, was stored with everything else; Elevation and Max speed stay
 const trackColour = (saved.v ?? 1) < 10
   ? oldDisplay?.trackColour === "height" || oldDisplay?.trackColour === "speed" ? oldDisplay.trackColour : DEFAULT_DISPLAY.trackColour
@@ -415,13 +422,18 @@ export const stationKind = computed<StationKind>(() => (stationChoice.value === 
 export const stationOnTram = computed(() => stationKind.value === "tram");
 /** T-468: the track bar's settings below are remembered per browser with the rest of the
  * UI state; anything unreadable falls back to the defaults. */
-export const buildLevel = signal<Level>(saved.build?.tram === true ? 0 : LEVELS.includes(saved.build?.level as Level) ? (saved.build!.level as Level) : 1);
-/** T-3691: the levels the level buttons offer, -5 to +5 with Settings' `allLevels` on, else -3 to +3. */
-export const pickLevels = computed<readonly Level[]>(() => (display.value.allLevels ? LEVELS : BASE_LEVELS));
+const savedLevel = saved.build?.level;
+export const buildLevel = signal<Level>(saved.build?.tram === true ? 0 : Number.isInteger(savedLevel) && Math.abs(savedLevel!) <= LEVEL_CAP ? savedLevel! : 1);
+const REACH: Record<TrackLevels, number> = { three: BASE_REACH, five: LEVEL_MAX, any: LEVEL_CAP };
+/** T-3691, T-4711: how far up or down the levels offered go, from Settings' Track levels (posted to the sim as its `level_reach`). */
+export const levelReach = computed(() => REACH[display.value.trackLevels]);
+/** T-3691: the level buttons' levels, -3 to +3 or -5 to +5; with Any level the Show levels toggles' -5 to +5
+ * (the level buttons are then one level between arrows, ui/widgets.tsx `LevelButtons`). */
+export const pickLevels = computed<readonly Level[]>(() => (display.value.trackLevels === "three" ? BASE_LEVELS : LEVELS));
 /** `l` brought within the levels offered: the nearest of them. */
-export const offeredLevel = (l: Level): Level => (display.peek().allLevels ? l : (Math.max(-BASE_REACH, Math.min(BASE_REACH, l)) as Level));
-// the drawing level comes back within them when the setting goes off
-effect(() => { if (!display.value.allLevels) { const l = buildLevel.peek(), to = offeredLevel(l); if (to !== l) buildLevel.value = to; } });
+export const offeredLevel = (l: Level): Level => Math.max(-levelReach.peek(), Math.min(levelReach.peek(), l));
+// the drawing level comes back within them when the setting narrows
+effect(() => { levelReach.value; const l = buildLevel.peek(), to = offeredLevel(l); if (to !== l) buildLevel.value = to; });
 /** T-1822: this browser has finished the Getting started guide once, so new games start without it. */
 export const guideFinished = signal(saved.guide === true);
 /** T-2263: the tutorial card is up in this game, so a few hovers it leads to give a longer wording

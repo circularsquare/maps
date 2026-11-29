@@ -10,7 +10,7 @@
 // each hour's trips (and the next hour's, ahead); when the hour turns, only that buffer is
 // re-uploaded. Phase tables change only on edits.
 
-import { LEVEL_COLOURS, rgbf } from "../game/palette";
+import { levelColour, rgbf } from "../game/palette";
 import { LEVELS } from "../game/types";
 import { levelOfCode } from "./levelCode";
 import { ANNEX_ROOM, stationAnnexes, stationCoords, ST_BUFFER, ST_BUILDING, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_PASSING, ST_TRAM, ST_ROOM, ST_TERMINAL, TERMINAL_CAP, BOX_WIDTH_ZOOM, bridgeShape, connectorHalfPx, insideStation, PLATFORM_POINTS, platformPoints, STATIONS_ZOOM, TRAINS_ZOOM, stationRadii, stationReachPx, stationRing, stationShape, type Project, type StationShape, type StationStyle } from "./stationGeometry";
@@ -390,7 +390,7 @@ export class NetworkRenderer {
   hasBlueprint = false;
   /** ST_ROOM if some box draws a waiting room (T-1416), drawn in a station draw of its own */
   annexes = 0;
-  levelColours = new Float32Array(LEVELS.flatMap((l) => [...rgbf(LEVEL_COLOURS[l])]));
+  levelColours = new Float32Array(LEVELS.flatMap((l) => [...rgbf(levelColour(l))]));
   get ink() { return rgbf(shadeColours().stationInk); }
   timer!: GpuTimer;
   /** the canvas has a stencil buffer: the track is drawn through station boxes (T-236) */

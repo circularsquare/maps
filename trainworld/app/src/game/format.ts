@@ -351,10 +351,7 @@ export function levelLabel(l: number): string {
   return l > 0 ? "+" + l : l < 0 ? "−" + -l : "0";
 }
 
-const LEVEL_NAMES: Record<Level, () => string> = {
-  5: () => t("format.levelHighViaduct"), 4: () => t("format.levelHighViaduct"),
-  3: () => t("format.levelHighViaduct"), 2: () => t("format.levelViaduct"), 1: () => t("format.levelViaduct"), 0: () => t("format.levelGround"),
-  [-1]: () => t("format.levelCutCover"), [-2]: () => t("format.levelTunnel"), [-3]: () => t("format.levelDeepTunnel"),
-  [-4]: () => t("format.levelDeepTunnel"), [-5]: () => t("format.levelDeepTunnel"),
-};
-export const levelName = (l: Level): string => LEVEL_NAMES[l]();
+/** What a level is: a high viaduct from +3 up, a viaduct at +1 and +2, the ground, cut and cover at -1, a bored tunnel
+ * at -2 and a deep one from -3 down. */
+export const levelName = (l: Level): string =>
+  t(l >= 3 ? "format.levelHighViaduct" : l > 0 ? "format.levelViaduct" : l === 0 ? "format.levelGround" : l === -1 ? "format.levelCutCover" : l === -2 ? "format.levelTunnel" : "format.levelDeepTunnel");

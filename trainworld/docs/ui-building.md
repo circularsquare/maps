@@ -82,7 +82,9 @@ of the three bars shows at a time; the other modes have none. The track and stat
 edge in their mode's colour (`CLICK_MODE_COLOURS`, as the aura's) [T-2446]. Their text is 12 px, as
 the map's other controls', and the level buttons' numbers 15 px (also in the phone's pop-up) [T-2522, T-2600].
 
-- **The track bar**, two rows. First "Level" (muted), the seven level buttons, the size they had in
+- **The track bar**, two rows. First "Level" (muted), the seven level buttons (eleven, or with Any level the level
+  between "Down a level" and "Up a level" arrows, a step past -30 or +30 refused with a knock, by Settings' Track
+  levels [T-3691, T-4711]), the size they had in
   the Build tab, tinted in their Level colours, the chosen one solid with a dark outline, a light one
   in the dark theme [T-478, T-692]; hover "Ground level (Shift+4)" and so on, then "0.5x cost, $37.5M
   per km", that level's multiplier and price as the price gives them [T-2271], then "0.7x upkeep",
@@ -144,7 +146,7 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   button (showing the target max speed) opens both, one labelled stepper each.
   There is no crossover tool, and the game adds none: the player draws crossing track [T-733, T-1688,
   [track-and-service.md](track-and-service.md) 6.1]. Everything the player reads says level for the
-  track's steps, never elevation ("Level", "Level +1", "Levels go from −5 to +5."; "ground
+  track's steps, never elevation ("Level", "Level +1", "Levels go from −30 to +30."; "ground
   level" is one of them) [T-2226, reversing T-526].
 - **The station bar**, one row: first what the tool places [T-3999], four icon buttons with their names as hovers,
   **Train station** (the default), **Tram stop**, **BRT station** and **Port**, remembered per browser (`build.stationKind`);

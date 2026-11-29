@@ -225,7 +225,7 @@ The regional layer carries what crosses zones or goes far [T-117, T-276]. Detail
 ## 6. Building and running
 
 The player draws curved track (straights and circular arcs, regular double or high speed, at elevations
--3 to +3, or -5 to +5 with a setting; "levels" in the code) two clicks per segment, each segment one curve through the click leaving along the track, up
+-3 to +3, or with a setting -5 to +5 or any level to -30 and +30; "levels" in the code) two clicks per segment, each segment one curve through the click leaving along the track, up
 to 350 degrees round [T-418, T-422, T-442], its curves laid out for a target max speed the player picks
 (160 to 320 km/h, wider curves for faster; T-817; high-speed track is double track at 1.5x the
 price, its target max speed 320 by default; track caps trains at 160 km/h, high-speed track at 320, and the

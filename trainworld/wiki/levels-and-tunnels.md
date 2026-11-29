@@ -6,8 +6,8 @@ Double track costs this much a km, in US$ millions:
 
 | Level | Price a km |
 |---|---|
-| Up {{sim/src/track/params.rs:MAX_LEVEL|0}} | {{sim/src/track/params.rs:BASE_COST_PER_KM*LEVEL_MULT[10]|1}} |
-| Up {{sim/src/track/params.rs:MAX_LEVEL-1|0}} | {{sim/src/track/params.rs:BASE_COST_PER_KM*LEVEL_MULT[9]|1}} |
+| Up {{sim/src/track/params.rs:TABLE_REACH|0}} | {{sim/src/track/params.rs:BASE_COST_PER_KM*LEVEL_MULT[10]|1}} |
+| Up {{sim/src/track/params.rs:TABLE_REACH-1|0}} | {{sim/src/track/params.rs:BASE_COST_PER_KM*LEVEL_MULT[9]|1}} |
 | Up {{sim/src/track/params.rs:BASE_REACH|0}} | {{sim/src/track/params.rs:BASE_COST_PER_KM*LEVEL_MULT[8]|1}} |
 | Up {{sim/src/track/params.rs:BASE_REACH-1|0}} | {{sim/src/track/params.rs:BASE_COST_PER_KM*LEVEL_MULT[7]|1}} |
 | Viaduct, up {{sim/src/track/params.rs:BASE_REACH-2|0}} | {{sim/src/track/params.rs:BASE_COST_PER_KM*LEVEL_MULT[6]|1}} |
@@ -15,10 +15,12 @@ Double track costs this much a km, in US$ millions:
 | Cut and cover, down {{sim/src/track/params.rs:BASE_REACH-2|0}} | {{sim/src/track/params.rs:BASE_COST_PER_KM*LEVEL_MULT[4]|1}} |
 | Bored tunnel, down {{sim/src/track/params.rs:BASE_REACH-1|0}} | {{sim/src/track/params.rs:BASE_COST_PER_KM*LEVEL_MULT[3]|1}} |
 | Deep tunnel, down {{sim/src/track/params.rs:BASE_REACH|0}} | {{sim/src/track/params.rs:BASE_COST_PER_KM*LEVEL_MULT[2]|1}} |
-| Down {{sim/src/track/params.rs:MAX_LEVEL-1|0}} | {{sim/src/track/params.rs:BASE_COST_PER_KM*LEVEL_MULT[1]|1}} |
-| Down {{sim/src/track/params.rs:MAX_LEVEL|0}} | {{sim/src/track/params.rs:BASE_COST_PER_KM*LEVEL_MULT[0]|1}} |
+| Down {{sim/src/track/params.rs:TABLE_REACH-1|0}} | {{sim/src/track/params.rs:BASE_COST_PER_KM*LEVEL_MULT[1]|1}} |
+| Down {{sim/src/track/params.rs:TABLE_REACH|0}} | {{sim/src/track/params.rs:BASE_COST_PER_KM*LEVEL_MULT[0]|1}} |
 
-The level buttons go from {{sim/src/track/params.rs:BASE_REACH|0}} up to {{sim/src/track/params.rs:BASE_REACH|0}} down. Tick **Use levels −{{sim/src/track/params.rs:MAX_LEVEL|0}} to +{{sim/src/track/params.rs:MAX_LEVEL|0}}** in Settings and you get two more each way. Track already built further up or down works the same with it off.
+Further up, each level adds {{sim/src/track/params.rs:BASE_COST_PER_KM*(LEVEL_MULT[10]-LEVEL_MULT[9])|1}} a km, and further down {{sim/src/track/params.rs:BASE_COST_PER_KM*(LEVEL_MULT[0]-LEVEL_MULT[1])|1}}.
+
+The level buttons go from {{sim/src/track/params.rs:BASE_REACH|0}} up to {{sim/src/track/params.rs:BASE_REACH|0}} down. In Settings, **Track levels** can make that {{sim/src/track/params.rs:TABLE_REACH|0}} each way, or **Any level**: one level with an arrow down and an arrow up, as far as {{sim/src/track/params.rs:MAX_LEVEL|0}} up or {{sim/src/track/params.rs:MAX_LEVEL|0}} down. Track already built further up or down works the same whatever you pick.
 
 Each stretch of an edge costs its length, times the base price a km, times its level's multiplier plus whatever the ground or water adds, times a factor for the kind of track. Long edges are cut into stretches wherever any of those change.
 
@@ -35,4 +37,4 @@ High-speed track is {{sim/src/track/params.rs:HSR_COST}} times that. Four tracks
 What the ground is like adds more: see [[terrain]]. Water does too: see [[water]]. Then the track costs money every day: see [[upkeep]].
 
 Exact rule: `docs/track-and-service.md` "Construction prices", and "Placing stations, curve speed and levels" for how levels and ramps fit, and "Rebuilding constructed track" for changing built track.
-In the code: **main** `sim/src/track/cost.rs` `track_cost_parts_t`, also `track_factor` `sim/src/track/params.rs` `LEVEL_MULT`, `level_mult`, `ROAD_CROSSING_COST` `sim/src/track/roads.rs` `charge`, `sim/src/track/wasm/rebuild.rs` `rebuild_pieces`
+In the code: **main** `sim/src/track/cost.rs` `track_cost_parts_t`, also `track_factor` `sim/src/track/params.rs` `LEVEL_MULT`, `level_mult`, `at_level`, `ROAD_CROSSING_COST` `sim/src/track/roads.rs` `charge`, `sim/src/track/wasm/rebuild.rs` `rebuild_pieces`

@@ -64,18 +64,27 @@ pub const END_GAP_M: f64 = 4.0;
 
 // ---- levels (SPEC 6.1) ----
 
-/// T-3691: -5 to +5; the app offers the outer two each side only with its setting on (`TrackApi::level_reach`).
-pub const MIN_LEVEL: i8 = -5;
-pub const MAX_LEVEL: i8 = 5;
-/// How many levels there are, the length of every table by level (`level_ix`).
-pub const LEVELS: usize = (MAX_LEVEL - MIN_LEVEL + 1) as usize;
-/// The highest level up or down the game's own tools (a ramp over track, a flyover) go to while the app's
-/// setting for the outer levels is off (`TrackApi::set_level_reach`).
+/// T-4711: -30 to +30 (240 m), the app's "Any level"; its other choices offer -3 to +3 and -5 to +5
+/// (`TrackApi::set_level_reach`).
+pub const MIN_LEVEL: i8 = -30;
+pub const MAX_LEVEL: i8 = 30;
+/// A table by level lists -5 to +5 (T-3691), `LEVELS` values; `at_level` carries it past them.
+pub const TABLE_REACH: i8 = 5;
+pub const LEVELS: usize = (2 * TABLE_REACH + 1) as usize;
+/// The highest level up or down the game's own tools (a ramp over track, a flyover) go to with the app's
+/// choice of -3 to +3 (`TrackApi::set_level_reach`).
 pub const BASE_REACH: i8 = 3;
-/// A level's index in a table by level, from `MIN_LEVEL`.
-pub const fn level_ix(level: i8) -> usize {
-    let l = if level < MIN_LEVEL { MIN_LEVEL } else if level > MAX_LEVEL { MAX_LEVEL } else { level };
-    (l - MIN_LEVEL) as usize
+/// T-4711: a table by level's value at `level`: past the table's ends, its outermost step again for each level
+/// further (rail's track 0.5 a level up and 0.4 down, a station's 15 and 25).
+pub fn at_level(t: &[f64; LEVELS], level: i8) -> f64 {
+    let (r, n) = (TABLE_REACH, LEVELS - 1);
+    if level > r {
+        t[n] + (t[n] - t[n - 1]) * (level - r) as f64
+    } else if level < -r {
+        t[0] + (t[0] - t[1]) * (-r - level) as f64
+    } else {
+        t[(level + r) as usize]
+    }
 }
 /// Height between levels, m.
 pub const LEVEL_H: f64 = 8.0;
@@ -128,7 +137,7 @@ pub const TRAM_BRAKE: f64 = 0.9;
 /// Anita 2026-11-02, notes/T-1897.md): ground is 0.5 of it (US$37.5M; T-2017), bored tunnels 1.6 and 2.0, a
 /// bored tunnel near cheap-country metros (Korea, Spain: about $100-150M a tunnelled km with stations).
 pub const BASE_COST_PER_KM: f64 = 75.0;
-/// Multiplier per level, index `level_ix` (-5 .. +5): 0.5 a level up from +1, 0.4 a level down from -2 (T-3691).
+/// Multiplier per level, -5 to +5 (`at_level`): 0.5 a level up from +1, 0.4 a level down from -2 (T-3691).
 pub const LEVEL_MULT: [f64; LEVELS] = [2.8, 2.4, 2.0, 1.6, 1.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0];
 pub const SINGLE_TRACK_COST: f64 = 0.6;
 /// High-speed track's price over double track at the same level (T-817, notes/T-817.md).
@@ -145,7 +154,7 @@ pub const SINGLE_ROW_OFFSET: u8 = 3;
 pub const BUSWAY_ROW: u8 = 9;
 pub const WATER_COST: f64 = 2.0;
 /// 200 m station with two platform tracks: the part every station has wherever it is (platforms,
-/// halls, systems), plus its structure's part by level, index `level_ix`: 50 + 25 a level down,
+/// halls, systems), plus its structure's part by level, -5 to +5 (`at_level`): 50 + 25 a level down,
 /// 25 + 15 a level up. Ground to -2 is 75 to 150, half, where track is 0.45 (T-1267).
 pub const STATION_FIXED_200: f64 = 50.0;
 pub const STATION_LEVEL_200: [f64; LEVELS] = [175.0, 150.0, 125.0, 100.0, 75.0, 25.0, 40.0, 55.0, 70.0, 85.0, 100.0];
@@ -168,7 +177,7 @@ pub const WATER_SURCHARGE: f64 = 2.5;
 /// The most unbroken water a viaduct or a cut and cover tunnel may cross, m (T-1930): Hangzhou Bay's
 /// rail bridge is 29 km. Bored tunnels have no limit.
 pub const WATER_SPAN_MAX: f64 = 30_000.0;
-/// The lowest level the terrain surcharge applies to: bored tunnels (-2 to -5) cost the same anywhere.
+/// The lowest level the terrain surcharge applies to: bored tunnels (-2 and down) cost the same anywhere.
 pub const TERRAIN_MIN_LEVEL: i8 = -1;
 /// Terrain sampling step along track, m: under a quarter of the class grid's ~115 m cell (T-1854).
 pub const TERRAIN_STEP: f64 = 25.0;
@@ -277,7 +286,7 @@ pub const LARGE_RUN_COST_BOAT_KM: f64 = 75.0;
 pub const BOAT_CRUSH: f64 = 2.0 * super::boarding::CRUSH_PER_CAR;
 
 pub fn level_mult(level: i8) -> f64 {
-    LEVEL_MULT[level_ix(level)]
+    at_level(&LEVEL_MULT, level)
 }
 
 // ---- track kinds (T-2921 section 5, T-2925) ----
@@ -338,7 +347,7 @@ pub struct TrackSpec {
     pub family: u8,
     pub v_cap_kmh: f64,
     pub min_radius: f64,
-    /// Price multiplier per level, index `level_ix`, in the units of `LEVEL_MULT`.
+    /// Price multiplier per level, -5 to +5 (`at_level`), in the units of `LEVEL_MULT`.
     pub level_mult: [f64; LEVELS],
     /// What terrain (hills, mountains) and what water add to a level's multiplier are scaled by.
     pub terrain_mult: f64,
@@ -840,7 +849,7 @@ mod kind_tests {
         assert!((track_cost(1000.0, &flat, &[], 2, TrackKind::Regular) - 37.5).abs() < 1e-9);
         // T-3378: a busway, two thirds of off-road tram track: US$25M a km at ground, 30 a level up
         assert!((track_cost(1000.0, &flat, &[], 2, TrackKind::Busway) - 25.0).abs() < 1e-9);
-        assert!((TrackKind::Busway.spec().level_mult[level_ix(1)] * BASE_COST_PER_KM - 30.0).abs() < 1e-9);
+        assert!((at_level(&TrackKind::Busway.spec().level_mult, 1) * BASE_COST_PER_KM - 30.0).abs() < 1e-9);
         assert!(TrackKind::Busway.is_busway() && TrackKind::Busway.spec().upkeep == TrackKind::Tram.spec().upkeep);
         // T-2928: over water street tram track pays half water's 2.5, off-street tram track all of it
         let wet = [[0.0, 1000.0]];

@@ -493,8 +493,9 @@ export type ToClock =
   | { kind: "newHeadway"; seconds: import("./saveFile").NewHeadways }
   /** T-3759: new stations start bound to their complex's name (the player's setting, `DisplaySettings.bindNew`) */
   | { kind: "bindNew"; on: boolean }
-  /** T-3691: the player's setting for levels -5 to +5 (`DisplaySettings.allLevels`): the game's own tools may go there too */
-  | { kind: "levelReach"; all: boolean }
+  /** T-3691, T-4711: `all`, how far up or down Settings' Track levels go (`levelReach`: 3, 5 or 30): the game's own
+   * tools may go there too */
+  | { kind: "levelReach"; all: number }
   /** T-3420: the line ids the player hid on the map; outside the undo history */
   | { kind: "hideLines"; lines: string[] }
   /** `restore`: `key` is a backup's (T-744) */

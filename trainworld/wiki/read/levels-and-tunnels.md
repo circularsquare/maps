@@ -18,7 +18,9 @@ Double track costs this much a km, in US$ millions:
 | Down 4 | 180.0 |
 | Down 5 | 210.0 |
 
-The level buttons go from 3 up to 3 down. Tick **Use levels −5 to +5** in Settings and you get two more each way. Track already built further up or down works the same with it off.
+Further up, each level adds 37.5 a km, and further down 30.0.
+
+The level buttons go from 3 up to 3 down. In Settings, **Track levels** can make that 5 each way, or **Any level**: one level with an arrow down and an arrow up, as far as 30 up or 30 down. Track already built further up or down works the same whatever you pick.
 
 Each stretch of an edge costs its length, times the base price a km, times its level's multiplier plus whatever the ground or water adds, times a factor for the kind of track. Long edges are cut into stretches wherever any of those change.
 
@@ -35,4 +37,4 @@ High-speed track is 1.5 times that. Four tracks are two lots of double, and regu
 What the ground is like adds more: see [terrain](terrain.md). Water does too: see [water](water.md). Then the track costs money every day: see [upkeep](upkeep.md).
 
 Exact rule: `docs/track-and-service.md` "Construction prices", and "Placing stations, curve speed and levels" for how levels and ramps fit, and "Rebuilding constructed track" for changing built track.
-In the code: **main** `sim/src/track/cost.rs` `track_cost_parts_t`, also `track_factor` `sim/src/track/params.rs` `LEVEL_MULT`, `level_mult`, `ROAD_CROSSING_COST` `sim/src/track/roads.rs` `charge`, `sim/src/track/wasm/rebuild.rs` `rebuild_pieces`
+In the code: **main** `sim/src/track/cost.rs` `track_cost_parts_t`, also `track_factor` `sim/src/track/params.rs` `LEVEL_MULT`, `level_mult`, `at_level`, `ROAD_CROSSING_COST` `sim/src/track/roads.rs` `charge`, `sim/src/track/wasm/rebuild.rs` `rebuild_pieces`

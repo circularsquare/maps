@@ -228,12 +228,15 @@ Full design, numbers and sources: `notes/T-008.md`.
   slope plays no part (T-3871). Ramps on track from before T-3027 (`EdgeData::ramp` 0) are 200 m
   a level with no limit, so no line got slower; such a ramp squeezed shorter by a reshape takes
   the rule.
-- **Levels** -5 to +5, **8 m apart** (+1 viaduct, -1 cut and cover, -2 bored, -3 and below deep; T-3691). The
-  level buttons offer -3 to +3 unless Settings' "Use levels −5 to +5" is ticked (`DisplaySettings.allLevels`, off by
-  default), and the game's own tools (a ramp over track, a flyover) go no further than the buttons do
-  (`TrackApi::set_level_reach`); track already at -5, -4, +4 or +5 draws, prices and runs the same either way. Colours
-  (`LEVEL_COLOURS`), +5 down: light violet, light purple, periwinkle, blue, blue-green, green at 0, yellow, orange,
-  red-orange, maroon, dark magenta. Shift+1 to Shift+7 stay on +3 to -3. **Ramp
+- **Levels** -30 to +30, **8 m apart** (+1 viaduct, -1 cut and cover, -2 bored, -3 and below deep; T-3691, T-4711).
+  Settings' Track levels picks what the level buttons offer: -3 to +3 (the default), -5 to +5, or Any level, one level
+  between a down and an up arrow, to -30 and +30 (`DisplaySettings.trackLevels`); the game's own tools (a ramp over
+  track, a flyover) go no further than the buttons do (`TrackApi::set_level_reach`), and track already further up or
+  down draws, prices and runs the same whichever is picked. Prices past -5 and +5 carry on the tables' outermost step
+  (`at_level`: track 0.5x a level up and 0.4x down, a 200 m station US$15M and 25M). Colours (`levelColour`), +5
+  down: light violet, light purple, periwinkle, blue, blue-green, green at 0, yellow, orange, red-orange, maroon, dark
+  magenta; past +5 and -5 theirs, and their Show levels toggles hide the levels past them too. Shift+1 to Shift+7
+  stay on +3 to -3. **Ramp
   length per level** is the piece's (`EdgeData::ramp`, saved in `LRA1`): the drawing tool's is the
   target max speed's (`ramp_for`: 200 m at 160, 400 m at 320 on high-speed track; ordinary track at
   most its 160's 200 m, tram track 100 m), stored as 0 where it is 200 m off high-speed track. Other

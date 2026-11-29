@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { lowerWord, t, tNumber, tSeries, type MessageKey } from "../i18n";
-import { inkOn, LEVEL_COLOURS } from "../game/palette";
+import { inkOn, levelColour } from "../game/palette";
 import type { Level, TrackEdge } from "../game/types";
 import { distUnit, distance, levelLabel, levelName, millions, money, moneyCash, perDistance, speed, unitShort, upkeepText } from "../game/format";
 import { edgeUpkeep, nodeUpkeepOf } from "../game/regionMoney";
@@ -26,7 +26,7 @@ import { usePieceLimit } from "./inspector/PieceLimit";
 import { withShown } from "../game/pieceAhead";
 import { SWITCH_PICK_KEY } from "./toolKeys";
 import { TERRAIN_NAMES, TERRAIN_SURCHARGES, WATER_SURCHARGE } from "../game/terrain";
-import { kindLevelMult, TRACK_SPECS } from "../game/trackKinds";
+import { kindLevelMult, stationLevelPart, TRACK_SPECS } from "../game/trackKinds";
 
 // 6 T-1270's terrain, 7 T-1929's roads crossed at ground level, 8 and 9 T-1281's, 10 and 11 T-1464's
 // bus routes and buses
@@ -74,8 +74,6 @@ function rowName(r: BlueprintItem) {
 // A display copy of the price list (sim/src/track/params.rs and cost.rs own the real one), so a row's
 // hover can show its price as the sum it is.
 const BASE_M_PER_KM = 75;
-const MULT: Record<Level, number> = { 5: 3.0, 4: 2.5, 3: 2.0, 2: 1.5, 1: 1.0, 0: 0.5, [-1]: 1.0, [-2]: 1.6, [-3]: 2.0, [-4]: 2.4, [-5]: 2.8 };
-const STATION_M: Record<Level, number> = { 5: 100, 4: 85, 3: 70, 2: 55, 1: 40, 0: 25, [-1]: 75, [-2]: 100, [-3]: 125, [-4]: 150, [-5]: 175 };
 const STATION_FIXED_M = 50;
 const SINGLE_STATION = 0.7, SINGLE_TRACK = 0.6, HSR_TRACK = 1.5, WATER = 2;
 /** the level a flying junction's flyover sits at (sim `junction_cost`) */
@@ -96,7 +94,7 @@ function rowTip(r: BlueprintItem) {
   const wet = () => { if (r.wet) factors.push([t("blueprint.overWater"), "", WATER]); };
   const one = r.kind === 0 && r.tracks >= SINGLE_ROW_OFFSET + HSR_ROW && r.tracks !== BUSWAY_ROW;
   const row = one ? r.tracks - SINGLE_ROW_OFFSET : r.tracks;
-  const mult = (l: Level) => (r.kind === 0 && row === BUSWAY_ROW ? kindLevelMult("busway", l) : r.kind === 0 && row === TRAM_ROW ? kindLevelMult("tram", l) : r.kind === 0 && row === STREET_TRAM_ROW ? kindLevelMult("streetTram", l) : MULT[l]);
+  const mult = (l: Level) => (r.kind === 0 && row === BUSWAY_ROW ? kindLevelMult("busway", l) : r.kind === 0 && row === TRAM_ROW ? kindLevelMult("tram", l) : r.kind === 0 && row === STREET_TRAM_ROW ? kindLevelMult("streetTram", l) : kindLevelMult("regular", l));
   const lvl = (l: Level) => { if (mult(l) !== 1) factors.push([levelName(l), "", mult(l)]); };
   if (r.kind === 0) {
     const [shown] = lenKm(n / 1000);
@@ -116,7 +114,7 @@ function rowTip(r: BlueprintItem) {
     if (r.tracks === 1 || one) factors.push([t("blueprint.singleTrack"), "", SINGLE_TRACK]);
     if (row === HSR_ROW) factors.push([t("blueprint.hsrTrack"), "", HSR_TRACK]);
   } else if (r.kind === 1) {
-    const b = STATION_FIXED_M + STATION_M[level];
+    const b = STATION_FIXED_M + stationLevelPart(level);
     base = t("blueprint.baseCostStation", { price: mil(b), level: lowerWord(levelName(level)) });
     if (n !== 1) factors.push([t("blueprint.stationsFactor"), String(n), 1]);
     const fixed = n * b * (r.tracks === 1 ? SINGLE_STATION : 1) * water;
@@ -131,7 +129,7 @@ function rowTip(r: BlueprintItem) {
     factors.push([r.kind === 2 ? t("blueprint.junctionTrack") : r.kind === 3 ? t("blueprint.flyoverTrack") : t("blueprint.crossingTrack"), withUnit(n * km / perDistance(1)), 1]);
     lvl(l);
     wet();
-    const product = BASE_M_PER_KM * n * km * MULT[l] * water;
+    const product = BASE_M_PER_KM * n * km * kindLevelMult("regular", l) * water;
     if (Math.abs(r.cost / 1e6 / product - 1) > 0.005) factors.push([t("blueprint.crossoverTrack"), "", r.cost / 1e6 / product]);
   } else if (r.kind === 10 || r.kind === BRT) {
     // the sim's price a road-km (T-3856 made a bus route's a token)
@@ -354,7 +352,7 @@ export function BlueprintBar() {
         <TrackPicture />
         {canLevel && <div class="bp-levels"><LevelButtons value={chosenLevel} tip={levelTip} onPick={pickLevel} /></div>}
         {canLevel && (
-          <button class={"btn bp-level" + (s.level === null ? "" : " lv on")} style={s.level === null ? undefined : { "--lc": LEVEL_COLOURS[s.level], "--lk": inkOn(LEVEL_COLOURS[s.level]) }}
+          <button class={"btn bp-level" + (s.level === null ? "" : " lv on")} style={s.level === null ? undefined : { "--lc": levelColour(s.level), "--lk": inkOn(levelColour(s.level)) }}
             data-tip={s.level === null ? t("blueprint.levelMixed") : levelName(s.level)} aria-label={t("blueprint.level")} aria-expanded={levels}
             onClick={() => setLevels(!levels)}>{s.level === null ? <Icon.autoLevel /> : levelLabel(s.level)}</button>
         )}
@@ -389,7 +387,7 @@ export function BlueprintBar() {
       </div>
       {canLevel && levels && (
         <div class="blueprint-levels touch-levels">
-          <LevelButtons value={chosenLevel} tip={levelTip} onPick={(l) => { pickLevel(l); setLevels(false); }} />
+          <LevelButtons value={chosenLevel} tip={levelTip} onPick={pickLevel} close={() => setLevels(false)} />
         </div>
       )}
     </>

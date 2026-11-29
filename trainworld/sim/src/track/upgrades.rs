@@ -2,7 +2,7 @@
 //! the turning rules they change. Bought on a blueprint station with it, or paid at once on a
 //! constructed one; removing a constructed one refunds nothing. Each pays `UPKEEP_SHARE` of its price a day.
 
-use super::params::{level_ix, level_mult, TrackKind, BASE_COST_PER_KM, HSR_COST, WATER_COST};
+use super::params::{at_level, level_mult, TrackKind, BASE_COST_PER_KM, HSR_COST, WATER_COST};
 
 /// Turnback sidings past the platform: a line turning here holds its platforms only for the dwell.
 pub const TERMINAL: u8 = 1;
@@ -86,7 +86,7 @@ pub fn pooled_turn_s(turnaround_s: f64, margin_s: f64, tracks: f64) -> f64 {
 /// the tram kind's level table (T-3574), high-speed track's passing tracks cost `HSR_COST` times.
 pub fn price(bit: u8, level: i8, wet: bool, platform: u16, kind: TrackKind) -> f64 {
     let tram = kind.spec().family != 0;
-    let mult = if tram { kind.spec().level_mult[level_ix(level)] } else { level_mult(level) };
+    let mult = if tram { at_level(&kind.spec().level_mult, level) } else { level_mult(level) };
     let km = |km: f64| km * BASE_COST_PER_KM * mult * if wet { WATER_COST } else { 1.0 };
     match bit {
         TERMINAL => km(TERMINAL_KM),

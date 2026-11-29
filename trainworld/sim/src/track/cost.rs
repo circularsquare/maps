@@ -625,13 +625,13 @@ pub fn station_cost_k(kind: TrackKind, level: i8, platform: u16, tracks: u8, wet
     match kind.spec().station_flat {
         None => station_cost(level, platform, tracks, wet),
         Some(flat) => {
-            let at = |l: i8| STATION_FIXED_200 + STATION_LEVEL_200[level_ix(l)];
+            let at = |l: i8| STATION_FIXED_200 + at_level(&STATION_LEVEL_200, l);
             flat * at(level) / at(0) * if wet { WATER_COST } else { 1.0 }
         }
     }
 }
 
-/// Upkeep rate of a station at a level, real US$ a day (T-2619): underground (-1 to -5) or not.
+/// Upkeep rate of a station at a level, real US$ a day (T-2619): underground (-1 and down) or not.
 pub fn station_upkeep(level: i8) -> f64 {
     if level < 0 { UPKEEP_STATION_UNDER } else { UPKEEP_STATION }
 }
@@ -730,7 +730,7 @@ pub fn track_cost_parts_s(len: f64, vert: &[[f64; 2]], water: &[[f64; 2]], terra
         let wet = water.iter().any(|s| m >= s[0] && m < s[1]);
         // over water the water's surcharge stands for the crossing; the ground's class adds nothing
         let class = if wet { 0 } else { terrain.iter().find(|s| m >= s[0] && m < s[1]).map_or(0, |s| s[2] as u8) };
-        let dear = |l: i8| spec.level_mult[level_ix(l)] + terrain_surcharge(l, class) * spec.terrain_mult;
+        let dear = |l: i8| at_level(&spec.level_mult, l) + terrain_surcharge(l, class) * spec.terrain_mult;
         let i = vert.partition_point(|p| p[0] <= m).clamp(1, vert.len().max(2) - 1);
         let (level, ramp) = if vert.len() < 2 {
             (level_of(vert.first().map_or(0.0, |p| p[1])), false)
@@ -747,7 +747,7 @@ pub fn track_cost_parts_s(len: f64, vert: &[[f64; 2]], water: &[[f64; 2]], terra
 /// Station cost, US$M: the 200 m price for its level (a fixed part and a part by level) scaled by
 /// `0.4 + 0.6 x length / 200`.
 pub fn station_cost(level: i8, platform: u16, tracks: u8, wet: bool) -> f64 {
-    let base = STATION_FIXED_200 + STATION_LEVEL_200[level_ix(level)];
+    let base = STATION_FIXED_200 + at_level(&STATION_LEVEL_200, level);
     base * (0.4 + 0.6 * platform as f64 / 200.0)
         * if tracks == 1 { SINGLE_TRACK_STATION } else { 1.0 }
         * if wet { WATER_COST } else { 1.0 }
@@ -775,7 +775,7 @@ pub fn crossover_cost(level: i8, wet: bool, kind: TrackKind) -> f64 {
     if kind.spec().family == 0 {
         return junction_cost(level, false, wet);
     }
-    JUNCTION_KM * BASE_COST_PER_KM * kind.spec().level_mult[level_ix(level)] * if wet { WATER_COST } else { 1.0 }
+    JUNCTION_KM * BASE_COST_PER_KM * at_level(&kind.spec().level_mult, level) * if wet { WATER_COST } else { 1.0 }
 }
 
 /// A flat crossing: 0.1 km of track at its level.

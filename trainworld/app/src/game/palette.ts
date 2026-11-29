@@ -2,7 +2,7 @@
 // (SPEC 8: only the UI is styled; lines, trains and stations take the line colours).
 
 import { signal } from "@preact/signals";
-import type { Level } from "./types";
+import { LEVEL_MAX } from "./types";
 
 /** Default line colours: a normal saturated metro palette (SPEC 8), a new line taking the one
  * farthest from the lines near it (T-1278, `nextFreeColour`). Every pair is at least 19 apart in CIEDE2000 (T-223, T-856) and at least 17 from the
@@ -14,8 +14,9 @@ export const LINE_PALETTE = ["#d7263d", "#1f6fd1", "#1a9a4a", "#f08a00", "#8a3fb
 /** Track colour by height: blue-green, blue, periwinkle, light purple and light violet going up (open
  * sky), green at ground, then yellow, orange, red-orange, maroon and dark magenta going down (deep;
  * T-480, T-3691 Anita's picks for the outer levels). Neighbours are at least 30 apart in CIELAB (T-478).
- * The one source for the drawn track, the build ghost, the Build tab's level buttons and the Height key. */
-export const LEVEL_COLOURS: Record<Level, string> = {
+ * The one source for the drawn track, the build ghost, the Build tab's level buttons and the Height key; a level past
+ * +5 or -5 takes theirs (`levelColour`). */
+const LEVEL_COLOURS: Record<number, string> = {
   5: "#e8bcf6",
   4: "#c27ce6",
   3: "#9db2fa",
@@ -28,6 +29,8 @@ export const LEVEL_COLOURS: Record<Level, string> = {
   [-4]: "#7a1630",
   [-5]: "#8e1a7e",
 };
+/** A level's colour, any level (T-4711). */
+export const levelColour = (l: number): string => LEVEL_COLOURS[Math.max(-LEVEL_MAX, Math.min(LEVEL_MAX, Math.round(l)))];
 
 /** The Speed display's colours by km/h, one ramp for trains, trams, buses and ferries (T-3013);
  * the stroke shader is built from the same stops. Maroon to red, orange, yellow (a tram's top speed), yellow-green,

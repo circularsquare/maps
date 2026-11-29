@@ -12,7 +12,7 @@ export interface TrackSpec {
   family: number;
   vCapKmh: number;
   minRadius: number;
-  /** price multiplier per level, index level + 5 (-5 to +5), in the units of the sim's `LEVEL_MULT` */
+  /** price multiplier per level, index level + 5 (-5 to +5; `atLevel` past them), in the units of the sim's `LEVEL_MULT` */
   levelMult: readonly number[];
   /** what terrain (hills, mountains) and what water add to the level's multiplier are scaled by (high
    * speed's are shown as a factor of their own instead; tram terrain T-3004) */
@@ -42,5 +42,15 @@ export const TRACK_SPECS: Record<TrackKind, TrackSpec> = {
 /** a tram stop's upkeep a day, real US$ (sim `TrackSpec::station_upkeep`) */
 export const TRAM_STOP_UPKEEP = 50;
 
-/** Level multiplier of a kind at a level (-5 to +5). */
-export const kindLevelMult = (k: TrackKind, level: number) => TRACK_SPECS[k].levelMult[level + LEVEL_MAX];
+/** T-4711: a table by level's value (-5 to +5, index level + 5) at any level: past its ends its outermost step again for
+ * each level further (sim `at_level`). */
+export const atLevel = (table: readonly number[], level: number) => {
+  const n = 2 * LEVEL_MAX;
+  return level > LEVEL_MAX ? table[n] + (table[n] - table[n - 1]) * (level - LEVEL_MAX)
+    : level < -LEVEL_MAX ? table[0] + (table[0] - table[1]) * (-LEVEL_MAX - level) : table[level + LEVEL_MAX];
+};
+/** Level multiplier of a kind at a level. */
+export const kindLevelMult = (k: TrackKind, level: number) => atLevel(TRACK_SPECS[k].levelMult, level);
+/** A 200 m station's part by level, US$M, beside its fixed part (sim `STATION_LEVEL_200`): 25 + 15 a level up, 50 + 25 a level down. */
+const STATION_LEVEL_200 = [175, 150, 125, 100, 75, 25, 40, 55, 70, 85, 100] as const;
+export const stationLevelPart = (level: number) => atLevel(STATION_LEVEL_200, level);

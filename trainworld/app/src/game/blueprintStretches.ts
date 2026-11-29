@@ -4,7 +4,7 @@
 // own `off` (T-333): saved with the game, left out of the quote and of Construct.
 
 import { signal } from "@preact/signals";
-import { LEVEL_MAX, type Level, type TrackEdge, type WorldView } from "./types";
+import { LEVEL_CAP, type Level, type TrackEdge, type WorldView } from "./types";
 import { edit } from "./world";
 import { t } from "../i18n";
 
@@ -145,7 +145,7 @@ export function blueprintParts(w: WorldView, pieces: ArrayLike<number>): BpPart[
       }
     };
     const stretchRow = (ids: number[], a: number, b: number): BpRow => {
-      let lengthM = 0, cost = 0, onCost = 0, on = false, off = false, lo = LEVEL_MAX as Level, hi = -LEVEL_MAX as Level;
+      let lengthM = 0, cost = 0, onCost = 0, on = false, off = false, lo = LEVEL_CAP as Level, hi = -LEVEL_CAP as Level;
       const nodes = new Set<number>();
       for (const id of ids) {
         const e = edgeById.get(id)!, [c, isOn] = edgeCost.get(id) ?? [0, false];
