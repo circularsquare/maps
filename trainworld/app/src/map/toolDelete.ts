@@ -10,7 +10,7 @@ import { edgeOf } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
 import { clickWorld } from "./clickMap";
 import { toLocal } from "./geo";
-import { strokesFromParts } from "./network";
+import { slotLines, strokesFromParts } from "./network";
 import { fractionAlong } from "./stationSnap";
 import { touchInput } from "./touch";
 import { buildingAtPack } from "../game/buildingView";
@@ -157,15 +157,19 @@ function deleteHoverNow(tk: Tools, px: number, py: number) {
     // a crossover goes whole: both diagonals (T-391); T-3956: every track there (4 tracks: both doubles)
     const edgePts = tk.pickNet?.edgePts, cw = clickWorld(), he = h?.kind === "track" && cw ? edgeOf(cw, h.edge) : undefined;
     const partner = he?.partner ?? -1;
-    const parts = h?.kind === "track" && edgePts
-      ? [...wholeAt(h), partner].map((id) => edgePts.get(id)).filter((p): p is Float32Array => !!p && p.length >= 6)
-      : [];
+    // T-4869: a piece of more than two tracks, each of its tracks drawn on its own (first, single width); the rest as one
+    // stroke at the plain gap
+    const ones: Float32Array[] = [], parts: Float32Array[] = [];
     // T-1161: past a station, only what goes
-    if (h?.kind === "track" && parts.length) {
-      const [ka, kb] = stationTrim(h.edge), len = he?.lengthM ?? 0;
-      if ((ka || kb) && len > 0) parts[0] = trimPolyline(parts[0], ka / len, kb / len);
-    }
-    timed("hover.preview", () => tk.overlay.renderer.setPreview(parts.length ? strokesFromParts(parts, true, false, he?.tracks === 1 ? 0 : 255) : null));
+    const [ka, kb] = h?.kind === "track" ? stationTrim(h.edge) : [0, 0], len = he?.lengthM ?? 0;
+    if (h?.kind === "track" && edgePts && cw) [...wholeAt(h), partner].forEach((id, i) => {
+      const pts = edgePts.get(id), row = edgeOf(cw, id);
+      if (!pts || pts.length < 6) return;
+      const cut = (l: Float32Array) => (i === 0 && (ka || kb) && len > 0 ? trimPolyline(l, ka / len, kb / len) : l);
+      if (row && !row.crossover && row.tracks > 2) for (const l of slotLines(pts, row)) ones.push(cut(l));
+      else parts.push(cut(pts));
+    });
+    timed("hover.preview", () => tk.overlay.renderer.setPreview(ones.length || parts.length ? strokesFromParts([...ones, ...parts], true, false, he?.tracks === 1 ? 0 : 255, ones.length) : null));
     tk.overlay.invalidate();
   }
   tk.map.getCanvas().style.cursor = h ? "pointer" : "crosshair";

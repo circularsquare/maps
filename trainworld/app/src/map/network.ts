@@ -801,9 +801,10 @@ export function previewStrokes(a: PreviewAnswer, hsr = false): Strokes | null {
 }
 
 /** A crossover's two diagonals as the placement preview (T-338), red when it cannot be built. */
-export function strokesFromParts(parts: Float32Array[], bad: boolean, placement = true, lane = 255): Strokes {
+export function strokesFromParts(parts: Float32Array[], bad: boolean, placement = true, lane = 255, singles = 0): Strokes {
   const b = new StrokeBuilder();
-  for (const pts of parts) b.add(pts, TRACK, 0xffffffff, F_BLUEPRINT | (placement ? F_PLACEMENT : 0) | (bad ? F_BAD : 0), false, 0, undefined, lane);
+  // (the first `singles` parts are one track each, drawn single width)
+  parts.forEach((pts, i) => b.add(pts, TRACK, 0xffffffff, F_BLUEPRINT | (placement ? F_PLACEMENT : 0) | (bad ? F_BAD : 0), false, 0, undefined, i < singles ? 0 : lane));
   return b.build();
 }
 
