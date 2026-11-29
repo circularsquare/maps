@@ -715,7 +715,11 @@ export class NetworkRenderer {
     this.res = [];
     this.probeVao = null;
     this.net = n;
-    this.guard.setNetwork(n);
+    timed("guard.net", () => this.guard.setNetwork(n, touched));
+    if (this.checkPatch && this.guard.lastPatched) {
+      const bad = this.guard.checkWhole();
+      if (bad) console.error(`T-4460 check: the train guard's state patched by changed lines differs from a whole one (${bad})`); // i18n-ignore: diagnostics, not shown to players
+    }
     this.marks.setNetwork(n.marks);
     this.oneWay.setNetwork(n.oneWay);
     this.oneWayTrack.setNetwork(n.oneWayTrack);

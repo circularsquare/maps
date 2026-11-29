@@ -37,6 +37,7 @@ import { BAY_STRIDE, TURNBACK_M, bayP } from "./terminalBays";
  * code counts from its own run, whose other track is theirs), -1 none. */
 const leftFrom = (v: number) => (v < 4 ? -1 : v - (v % 4) + 1 - (v % 4));
 import { perfOff } from "../perfFlags";
+import type { EditTouched } from "../workers/protocol";
 import { META_PER_LINE, profileLine, profileRun } from "./profiles";
 
 /** Room left between a held train's front and the back of the train ahead, m. */
@@ -77,6 +78,17 @@ const SINGLE_STOP_M = 300;
 /** T-3202: a train goes onto a single-track stretch this long after one coming the other way has
  * reached its stop, game s */
 const SINGLE_AFTER_S = 5;
+
+/** a network's single-track stretches by edge, and each stretch's first edge (`TrainGuard.readSingles`) */
+interface SingleMaps { of: Map<number, number>; ref: number[] }
+
+/** two number lists with the same words (a missing list is an empty one) */
+function sameNums(a: ArrayLike<number> | undefined, b: ArrayLike<number> | undefined): boolean {
+  const la = a?.length ?? 0;
+  if (la !== (b?.length ?? 0)) return false;
+  for (let i = 0; i < la; i++) if (a![i] !== b![i]) return false;
+  return true;
+}
 
 /** What the guard needs of the frame: the time and the view. */
 export interface GuardFrame {
@@ -213,93 +225,237 @@ export class TrainGuard {
     this.droppedCount = 0;
   }
 
-  setNetwork(n: NetworkBuffers) {
+  /** T-4460: what the last `setNetwork` kept besides the flags and boxes: per edge the lines on it, one entry for each
+   * path entry over it (a line's own entries and its return run's both count), and the stretches' lookup */
+  private kept: { edgeLines: Map<number, number[]>; lines: number; base: number; singleMaps: SingleMaps | null } | null = null;
+  /** checks: the last `setNetwork` patched the last network's state by the lines that changed */
+  lastPatched = false;
+
+  /**
+   * The state a network's lines give the guard. Given the edit's `touched` (and a network posted as changes to the last
+   * one), only the lines whose path entries, cars or samples changed are read again, and the lines sharing an edge with
+   * one of them; else the whole network (T-4460).
+   */
+  setNetwork(n: NetworkBuffers, touched?: EditTouched | null) {
     if (n === this.net) return;
+    const was = this.net, kept = this.kept;
     this.net = n;
-    this.passStops.clear();
-    this.passThrough.clear();
-    const P = n.passing;
-    if (P) for (let k = 0; k + PASS_STRIDE <= P.length; k += PASS_STRIDE) {
-      const line = P[k];
-      if (P[k + 4] === PASS_OUTER) {
-        const at = [P[k + 1], P[k + 2], P[k + 3], P[k + 5], P[k + 6]];
-        const v = this.passStops.get(line);
-        if (v) v.push(...at);
-        else this.passStops.set(line, at);
-      } else {
-        const v = this.passThrough.get(line);
-        if (v) v.set(P[k + 3], P[k + 1]);
-        else this.passThrough.set(line, new Map([[P[k + 3], P[k + 1]]]));
-      }
-    }
-    this.crossOn.clear();
-    this.moveIdx.clear();
-    this.moveRes = [];
-    this.movePairs.clear();
+    this.kept = null;
+    this.lastPatched = false;
     this.tauCache.clear();
-    this.singleOn.clear();
     this.singleCache.clear();
-    this.boxes = null;
     const T = n.pathTable, E = n.pathEntry;
     const lines = (n.lineTable.length / 4) | 0;
-    this.guardedTrack = new Uint8Array(lines);
-    this.guardedAll = new Uint8Array(lines);
-    this.guarded = this.guardedTrack;
-    if (!T || !E) return;
-    this.readConflicts(n.conflicts);
     // a row of the path table past the lines is a return run's own way back, its line's (T-3250)
     const base = n.meta.length / META_PER_LINE, lineOf = (l: number) => (base > 0 && l >= base ? l - base : l);
-    // a track key is shared when two lines use it
-    const owner = new Map<number, number>();
-    const shared = new Set<number>();
-    for (let l = 0; l < lines && 2 * l + 1 < T.length; l++) {
-      const f = T[2 * l], c = T[2 * l + 1], ln = lineOf(l);
-      for (let k = f; k < f + c; k++) {
-        const p = E[k];
-        for (const key of [p, p ^ 1]) {
-          const o = owner.get(key);
-          if (o === undefined) owner.set(key, ln);
-          else if (o !== ln) shared.add(key);
+    const cars = (ln: number) => n.lineCars?.[ln] ?? 8;
+    const patch = !!(kept && was && touched && !touched.all && n.patch && was.serial !== undefined && n.patch.base === was.serial && T && E && was.pathTable && was.pathEntry &&
+      was.pathTable.length === T.length && kept.lines === lines && kept.base === base && this.boxes && this.boxes.length === lines * 4 && (base <= 0 || lines <= 2 * base) &&
+      this.trackBase.length === lines && this.allBase.length === lines);
+    if (!(patch && sameNums(n.passing, was!.passing))) {
+      this.passStops.clear();
+      this.passThrough.clear();
+      const P = n.passing;
+      if (P) for (let k = 0; k + PASS_STRIDE <= P.length; k += PASS_STRIDE) {
+        const line = P[k];
+        if (P[k + 4] === PASS_OUTER) {
+          const at = [P[k + 1], P[k + 2], P[k + 3], P[k + 5], P[k + 6]];
+          const v = this.passStops.get(line);
+          if (v) v.push(...at);
+          else this.passStops.set(line, at);
+        } else {
+          const v = this.passThrough.get(line);
+          if (v) v.set(P[k + 3], P[k + 1]);
+          else this.passThrough.set(line, new Map([[P[k + 3], P[k + 1]]]));
         }
       }
     }
-    for (let l = 0; l < lines && 2 * l + 1 < T.length; l++) {
-      const f = T[2 * l], c = T[2 * l + 1], ln = lineOf(l);
-      if ((n.lineCars?.[ln] ?? 8) < 1) continue; // a bus runs on roads
-      for (let k = f; k < f + c; k++) {
-        if (shared.has(E[k]) || shared.has(E[k] ^ 1)) { this.guardedTrack[ln] = this.guardedAll[ln] = 1; break; }
-        if (this.crossOn.has(E[k] >> 1) || (k + 1 < f + c && (this.moveIdx.has(E[k] * MOVE_KEY + E[k + 1]) || this.moveIdx.has((E[k + 1] ^ 1) * MOVE_KEY + (E[k] ^ 1))))) this.guardedAll[ln] = 1;
+    this.moveRes = [];
+    this.movePairs.clear();
+    this.baysFor = null;
+    if (!T || !E) {
+      this.crossOn.clear();
+      this.moveIdx.clear();
+      this.singleOn.clear();
+      this.boxes = null;
+      this.guardedTrack = new Uint8Array(lines);
+      this.guardedAll = new Uint8Array(lines);
+      this.guarded = this.guardedTrack;
+      return;
+    }
+    /** a line's rows: its own and its return run's */
+    const rowsOf = (ln: number) => {
+      const rows: number[] = [];
+      if (base <= 0 || ln < base) rows.push(ln);
+      if (base > 0 && ln + base < lines) rows.push(ln + base);
+      return rows.filter((r) => r < lines && 2 * r + 1 < T.length);
+    };
+    const edgeLines = patch ? kept!.edgeLines : new Map<number, number[]>();
+    const dirty = new Set<number>(), boxDirty = new Set<number>(), singleDirty = new Set<number>();
+    let singleMaps = patch ? kept!.singleMaps : null;
+    if (patch) {
+      const T0 = was!.pathTable!, E0 = was!.pathEntry!, touchedEdges = new Set<number>();
+      // the rows whose path entries differ, exactly (what an edit changes of a line's path is not always in `touched`)
+      for (let r = 0; r < lines && 2 * r + 1 < T.length; r++) {
+        const f = T[2 * r], c = T[2 * r + 1], f0 = T0[2 * r], c0 = T0[2 * r + 1];
+        let same = c === c0;
+        for (let i = 0; same && i < c; i++) same = E[f + i] === E0[f0 + i];
+        if (same) continue;
+        const ln = lineOf(r);
+        for (let i = 0; i < c0; i++) {
+          const edge = E0[f0 + i] >> 1, list = edgeLines.get(edge);
+          touchedEdges.add(edge);
+          const at = list ? list.indexOf(ln) : -1;
+          if (at >= 0) list!.splice(at, 1);
+          if (list && !list.length) edgeLines.delete(edge);
+        }
+        for (let i = 0; i < c; i++) {
+          const edge = E[f + i] >> 1, list = edgeLines.get(edge);
+          touchedEdges.add(edge);
+          if (list) list.push(ln);
+          else edgeLines.set(edge, [ln]);
+        }
+        dirty.add(ln);
+        boxDirty.add(ln);
+        singleDirty.add(ln);
+      }
+      const onEdge = (edge: number) => { for (const ln of edgeLines.get(edge) ?? []) dirty.add(ln); };
+      for (const e of touchedEdges) onEdge(e);
+      for (let r = 0; r < lines; r++) if ((cars(r) < 1) !== ((was!.lineCars?.[r] ?? 8) < 1)) (dirty.add(lineOf(r)), boxDirty.add(lineOf(r)));
+      for (const id of touched!.paths) if (id >= 0 && id < lines) (boxDirty.add(id), singleDirty.add(id));
+      // the flat crossings and junction moves by edge: a line is read again where one appeared or went
+      if (!sameNums(n.conflicts, was!.conflicts)) {
+        const oc = this.crossOn, om = this.moveIdx;
+        this.crossOn = new Map();
+        this.moveIdx = new Map();
+        this.readConflicts(n.conflicts);
+        for (const e of oc.keys()) if (!this.crossOn.has(e)) onEdge(e);
+        for (const e of this.crossOn.keys()) if (!oc.has(e)) onEdge(e);
+        const onMove = (key: number) => { const p = Math.floor(key / MOVE_KEY); onEdge(p >> 1); onEdge((key - p * MOVE_KEY) >> 1); };
+        for (const m of om.keys()) if (!this.moveIdx.has(m)) onMove(m);
+        for (const m of this.moveIdx.keys()) if (!om.has(m)) onMove(m);
+      } else {
+        // (the same lists, but the moves' numbers are this network's)
+        this.crossOn = new Map();
+        this.moveIdx = new Map();
+        this.readConflicts(n.conflicts);
+      }
+      if (this.singles) {
+        if (!sameNums(n.singles, was!.singles)) {
+          const os = this.singleOn;
+          this.singleOn = new Map();
+          singleMaps = this.readSingles(n.singles, lines);
+          for (const l of os.keys()) if (!this.singleOn.has(l)) dirty.add(lineOf(l));
+          for (const l of this.singleOn.keys()) if (!os.has(l)) dirty.add(lineOf(l));
+        } else if (singleMaps) {
+          for (const ln of singleDirty) for (const r of rowsOf(ln)) {
+            const out = this.singleRow(r, singleMaps);
+            if (!!out !== this.singleOn.has(r)) dirty.add(ln);
+            if (out) this.singleOn.set(r, out);
+            else this.singleOn.delete(r);
+          }
+        }
+      }
+      this.guardedTrack = this.trackBase.slice();
+      this.guardedAll = this.allBase.slice();
+    } else {
+      for (let r = 0; r < lines && 2 * r + 1 < T.length; r++) {
+        const f = T[2 * r], c = T[2 * r + 1], ln = lineOf(r);
+        for (let k = f; k < f + c; k++) {
+          const edge = E[k] >> 1, list = edgeLines.get(edge);
+          if (list) list.push(ln);
+          else edgeLines.set(edge, [ln]);
+        }
+      }
+      this.crossOn = new Map();
+      this.moveIdx = new Map();
+      this.readConflicts(n.conflicts);
+      this.singleOn = new Map();
+      if (this.singles) singleMaps = this.readSingles(n.singles, lines);
+      this.guardedTrack = new Uint8Array(lines);
+      this.guardedAll = new Uint8Array(lines);
+      for (let ln = 0; ln < lines; ln++) dirty.add(ln);
+            this.boxes = new Float32Array(lines * 4);
+    }
+    this.guarded = this.guardedTrack;
+    // a line is guarded when another shares an edge with it (a bus runs on roads, and is not), or it has a place at
+    // a crossing, or a single-track stretch
+    for (const ln of dirty) {
+      this.guardedTrack[ln] = this.guardedAll[ln] = 0;
+      if (cars(ln) < 1) continue;
+      for (const r of rowsOf(ln)) {
+        const f = T[2 * r], c = T[2 * r + 1];
+        for (let k = f; k < f + c; k++) {
+          const edge = E[k] >> 1;
+          if (edgeLines.get(edge)?.some((o) => o !== ln)) { this.guardedTrack[ln] = this.guardedAll[ln] = 1; break; }
+          if (this.crossOn.has(edge) || (k + 1 < f + c && (this.moveIdx.has(E[k] * MOVE_KEY + E[k + 1]) || this.moveIdx.has((E[k + 1] ^ 1) * MOVE_KEY + (E[k] ^ 1))))) this.guardedAll[ln] = 1;
+        }
+        if (this.singleOn.has(r)) this.guardedTrack[ln] = this.guardedAll[ln] = 1;
       }
     }
-    if (this.singles) this.readSingles(n.singles, lines);
-    for (const l of this.singleOn.keys()) if ((n.lineCars?.[lineOf(l)] ?? 8) >= 1) this.guardedTrack[lineOf(l)] = this.guardedAll[lineOf(l)] = 1;
     this.trackBase = this.guardedTrack.slice();
     this.allBase = this.guardedAll.slice();
-    this.baysFor = null;
     // (every rail line's: one with places at its ends is guarded too, `placeLines`)
-    const box = (this.boxes = new Float32Array(lines * 4));
-    for (let l = 0; l < lines; l++) {
-      if ((n.lineCars?.[l] ?? 8) < 1) continue;
+    const box = this.boxes!, S = n.samples;
+    const own = (l: number) => {
+      box.fill(0, l * 4, l * 4 + 4);
+      if (cars(l) < 1) return false;
       const first = n.lineTable[l * 4], count = n.lineTable[l * 4 + 1];
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for (let k = first; k < first + count; k++) {
-        const x = n.samples[k * 2], y = n.samples[k * 2 + 1];
+        const x = S[k * 2], y = S[k * 2 + 1];
         if (x < x0) x0 = x;
         if (x > x1) x1 = x;
         if (y < y0) y0 = y;
         if (y > y1) y1 = y;
       }
-      box.set([x0, y0, x1, y1], l * 4);
-      // (a return run's own way back widens its line's box)
-      const ln = lineOf(l);
-      if (ln !== l && count > 0) box.set([Math.min(x0, box[ln * 4]), Math.min(y0, box[ln * 4 + 1]), Math.max(x1, box[ln * 4 + 2]), Math.max(y1, box[ln * 4 + 3])], ln * 4);
-    }
+      box[l * 4] = x0; box[l * 4 + 1] = y0; box[l * 4 + 2] = x1; box[l * 4 + 3] = y1;
+      return count > 0;
+    };
+    // (a return run's own way back widens its line's box)
+    const widen = (ln: number, row: number) => {
+      const r = row * 4;
+      box[ln * 4] = Math.min(box[r], box[ln * 4]); box[ln * 4 + 1] = Math.min(box[r + 1], box[ln * 4 + 1]);
+      box[ln * 4 + 2] = Math.max(box[r + 2], box[ln * 4 + 2]); box[ln * 4 + 3] = Math.max(box[r + 3], box[ln * 4 + 3]);
+    };
+    if (patch) {
+      for (const ln of boxDirty) {
+        own(ln);
+        if (base > 0 && ln + base < lines && own(ln + base)) widen(ln, ln + base);
+      }
+    } else for (let l = 0; l < lines; l++) if (own(l) && lineOf(l) !== l) widen(lineOf(l), l);
+    this.kept = { edgeLines, lines, base, singleMaps };
+    this.lastPatched = patch;
   }
 
-  /** T-3202, `ClockState.singles`: each line's runs over two-way single-track stretches. */
-  private readSingles(c: Float64Array | undefined, lines: number) {
-    const n = this.net!, T = n.pathTable!, E = n.pathEntry!, PF = n.pathFrom, PL = n.pathLen;
-    if (!c || !c[0] || !PF || !PL) return;
+  /**
+   * Checks (`?patch=check`): the state `setNetwork` patched against one made whole from the same network: what differs, else
+   * null.
+   */
+  checkWhole(): string | null {
+    const n = this.net;
+    if (!n || !this.kept) return null;
+    const g = new TrainGuard();
+    g.singles = this.singles;
+    g.setNetwork(n);
+    const bad: string[] = [];
+    const same = (a: ArrayLike<number>, b: ArrayLike<number>) => a.length === b.length && Array.prototype.every.call(a, (v: number, i: number) => v === b[i] || (v !== v && b[i] !== b[i]));
+    if (!same(this.trackBase, g.trackBase)) bad.push("guarded");
+    if (!same(this.allBase, g.allBase)) bad.push("guarded with crossings");
+    if (!same(this.boxes ?? [], g.boxes ?? [])) bad.push("boxes");
+    const sameMap = <V,>(a: Map<number, V>, b: Map<number, V>) => a.size === b.size && [...a].every(([k, v]) => JSON.stringify(v instanceof Map ? [...v] : v) === JSON.stringify(b.get(k) instanceof Map ? [...(b.get(k) as unknown as Map<number, number>)] : b.get(k)));
+    if (!sameMap(this.singleOn, g.singleOn)) bad.push("single-track stretches");
+    if (!sameMap(this.passStops, g.passStops) || !sameMap(this.passThrough, g.passThrough)) bad.push("passing stations");
+    const sorted = (m: Map<number, number[]>) => JSON.stringify([...m].map(([k, v]) => [k, v.slice().sort((x, y) => x - y)]).sort((x, y) => (x[0] as number) - (y[0] as number)));
+    if (sorted(this.kept.edgeLines) !== sorted(g.kept!.edgeLines)) bad.push("lines on edges");
+    if (this.crossOn.size !== g.crossOn.size || this.moveIdx.size !== g.moveIdx.size) bad.push("conflicts");
+    return bad.length ? bad.join(", ") : null;
+  }
+
+  /** T-3202, `ClockState.singles`: each line's runs over two-way single-track stretches (T-4460: by row, `singleRow`). */
+  private readSingles(c: Float64Array | undefined, lines: number): SingleMaps | null {
+    const n = this.net!, T = n.pathTable!, PF = n.pathFrom, PL = n.pathLen;
+    if (!c || !c[0] || !PF || !PL) return null;
     // per edge: its stretch; per stretch: its first edge, which sets the way a run goes over it
     const of = new Map<number, number>(), ref: number[] = [];
     for (let s = 0, k = 1; s < c[0]; s++) {
@@ -308,23 +464,33 @@ export class TrainGuard {
       for (let j = 0; j < m; j++) of.set(c[k + j], s);
       k += m;
     }
+    const maps = { of, ref };
     for (let l = 0; l < lines && 2 * l + 1 < T.length; l++) {
-      const f = T[2 * l], cnt = T[2 * l + 1];
-      const out: number[] = [];
-      for (let k = f; k < f + cnt; ) {
-        const s = of.get(E[k] >> 1);
-        if (s === undefined) { k++; continue; }
-        // the entries of this pass over it
-        let j = k, way = -1;
-        while (j < f + cnt && of.get(E[j] >> 1) === s) {
-          if (E[j] >> 1 === ref[s]) way = E[j] & 1;
-          j++;
-        }
-        if (way >= 0) out.push(s, PF[k], PF[j - 1] + PL[j - 1], way);
-        k = j;
-      }
-      if (out.length) this.singleOn.set(l, out);
+      const out = this.singleRow(l, maps);
+      if (out) this.singleOn.set(l, out);
     }
+    return maps;
+  }
+
+  /** the stretches a row's run goes over: stretch, where it starts and ends along the run (m), and the way it goes */
+  private singleRow(l: number, { of, ref }: SingleMaps): number[] | undefined {
+    const n = this.net!, T = n.pathTable!, E = n.pathEntry!, PF = n.pathFrom, PL = n.pathLen;
+    if (!PF || !PL || 2 * l + 1 >= T.length) return undefined;
+    const f = T[2 * l], cnt = T[2 * l + 1];
+    const out: number[] = [];
+    for (let k = f; k < f + cnt; ) {
+      const s = of.get(E[k] >> 1);
+      if (s === undefined) { k++; continue; }
+      // the entries of this pass over it
+      let j = k, way = -1;
+      while (j < f + cnt && of.get(E[j] >> 1) === s) {
+        if (E[j] >> 1 === ref[s]) way = E[j] & 1;
+        j++;
+      }
+      if (way >= 0) out.push(s, PF[k], PF[j - 1] + PL[j - 1], way);
+      k = j;
+    }
+    return out.length ? out : undefined;
   }
 
   /** `ClockState.conflicts`: the flat crossings by edge, and the junction moves with their pairs. */

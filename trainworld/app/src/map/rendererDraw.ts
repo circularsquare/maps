@@ -846,13 +846,20 @@ export function syncGroups(rnd: NetworkRenderer, n: NetworkBuffers, groups: Stat
   const groupOf = new Int32Array(Math.max(1, n.stationCount)).fill(-1);
   let brt = new Set<string>();
   if (groups) {
-    const index = new Map(n.stationIds.map((id, i) => [id, i]));
     // T-4079: a BRT station's joins with no passage are the bus layer's dashed lines (`brtJoins`)
-    brt = new Set((world.peek()?.save.stations ?? []).filter((s) => s.brt).map((s) => s.id));
+    for (const s of world.peek()?.save.stations ?? []) if (s.brt) brt.add(s.id);
     // T-4260: no connector across a pair the player separated
     const apart = new Set((world.peek()?.save.apart ?? []).map(([a, b]) => (a < b ? `${a}|${b}` : `${b}|${a}`)));
+    let index: Map<(typeof n.stationIds)[number], number> | null = null;
     groups.members.forEach((ids, k) => {
-      const m = ids.map((id) => index.get(id)).filter((i): i is number => i !== undefined);
+      // (T-4460: a station alone in its group has no join in it, and is the same as one in no group to the player's links)
+      if (ids.length < 2) return;
+      if (!index) {
+        index = new Map();
+        for (let i = 0; i < n.stationIds.length; i++) index.set(n.stationIds[i], i);
+      }
+      const ix = index;
+      const m = ids.map((id) => ix.get(id)).filter((i): i is number => i !== undefined);
       for (const i of m) groupOf[i] = k;
       const sep = (a: number, b: number) => { const x = n.stationIds[m[a]], y = n.stationIds[m[b]]; return apart.has(x < y ? `${x}|${y}` : `${y}|${x}`); };
       for (const [a, b] of spanningPairs(m.map(mid), apart.size ? sep : undefined)) if (!brt.has(n.stationIds[m[a]]) && !brt.has(n.stationIds[m[b]])) pairs.push(m[a], m[b]);

@@ -98,6 +98,12 @@ export class TransferBubbles {
    * 1 for one the player hid (T-4400: no walk to or from it; a new array each time what is hidden changes). */
   sync(board: BoardHour | null, net: NetworkBuffers | null, station: Int32Array | null, hid: Uint8Array | null = null) {
     if (board === this.src.board && net === this.src.net && hid === this.src.hid) return;
+    // T-4460: a network whose stations are the last one's, none of their platforms worked out again, puts them where they were
+    const was = this.src.net, sp = net?.patch?.stations;
+    if (board === this.src.board && net && was && (hid === this.src.hid || (!!hid && !!this.src.hid && hid.length === this.src.hid.length && hid.every((v, i) => v === this.src.hid![i]))) && sp && sp.runs === null && !sp.changed.length && was.serial !== undefined && net.patch!.base === was.serial) {
+      this.src = { board, net, hid };
+      return;
+    }
     this.src = { board, net, hid };
     const t0 = performance.now();
     // T-1207: written straight into typed arrays, sized by a first pass over the pulses (a growing
