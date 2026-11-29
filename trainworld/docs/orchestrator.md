@@ -123,7 +123,8 @@ Switch it off with `schtasks /Change /TN "trainworld orchestrator watchdog" /DIS
   (`agent-tree.mjs finish` or `land`) or its final report arrives, whichever is first (`tasks.py release <name>` by hand);
   an agent that keeps working after a landing needs `launch` again. `tasks.py check` flags a board agent that has been quiet
   45 minutes (no file changed in its tree and no transcript write; an agent reading code touches no files), and the
-  board watch prints a `quiet:` line once when an agent goes quiet.
+  board watch prints a `quiet:` line once when an agent goes quiet. The Stop hook refuses to end your turn once per quiet
+  agent too (T-4670): read the tail of its output file; if it died, `release` it and `launch` a fresh agent on its tree.
 - **Player reports** (tw-feedback): a literal bug touching a decent number of players may be looked into; a design
   question (a feature, numbers, what can be built) goes to her, however many asked; something few players would meet
   is filed, usually P3, not started while the list is long. Put the reach guess in the task line. For a confusing
