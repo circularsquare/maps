@@ -1302,8 +1302,8 @@ class DemandClient {
     // network arrives: the reach known now is the last game's)
     if (this.levels.lod === "auto" && !this.levels.lodZones && reached && (!this.ahead || this.ahead.arrived)) this.levels.initFine([...this.withoutBroken(new Set(reached))]);
     // (the loaded network's reach can pass what its stations ahead gave: those zones are the load's
-    // too, coarse unless the first fine set has them)
-    else if (this.levels.lod === "auto" && this.levels.lodZones && reached && this.hold && (!this.ahead || this.ahead.arrived)) for (const id of reached) this.levels.lodZones.add(id);
+    // too, coarse unless the first fine set has them or an edit made in the hold reached them)
+    else if (this.levels.lod === "auto" && this.levels.lodZones && reached && this.hold && (!this.ahead || this.ahead.arrived)) this.levels.reachedInLoad(reached);
     // T-1533: the zone in view's pack first, ahead of the markets and the other zones
     // (T-2453: then the selected zone's)
     for (const id of this.firstZones()) if (need.has(id)) this.want(id, reached === null ? null : reached.has(id));

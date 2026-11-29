@@ -131,13 +131,24 @@ export class DemandLod {
   initFine(zones: CityId[]) {
     const c = viewCentre.peek() ?? cityById(activeCity.peek())?.center ?? [0, 0], k = Math.cos((c[1] * Math.PI) / 180);
     const d = (id: CityId) => { const z = cityById(id); return z ? ((z.center[0] - c[0]) * k) ** 2 + (z.center[1] - c[1]) ** 2 : Infinity; };
-    const order = [activeCity.peek(), ...nearbyZones.peek(), ...zones.slice().sort((a, b) => d(a) - d(b))];
+    // (a zone edited since the game began: the edit holds it fine at the next check, so it opens fine now)
+    const order = [...this.edited.keys(), activeCity.peek(), ...nearbyZones.peek(), ...zones.slice().sort((a, b) => d(a) - d(b))];
     this.fine = firstFine(zones, order, this.savedFine, lodBudgetGB());
     this.lodZones = new Set(zones);
     const now = Date.now();
     for (const id of this.fine) { this.touched.set(id, now); this.madeFine.set(id, now); }
     this.savedFine = null;
     if (DEBUG_LOD) console.info(`T1223 first fine set: ${this.fine.size} of ${zones.length} zones fine (${[...this.fine].slice(0, 8).join(",")})`);
+  }
+
+  /** T-4191: zones a game's load hold has reached beyond its first set join it coarse, except a zone edited meanwhile:
+   * it is held fine at the first check after the hold, so it opens fine now, not coarse and then again fine. */
+  reachedInLoad(ids: Iterable<CityId>) {
+    const now = Date.now();
+    for (const id of ids) {
+      this.lodZones!.add(id);
+      if (this.edited.has(id) && !this.fine.has(id)) { this.fine.add(id); this.touched.set(id, now); this.madeFine.set(id, now); }
+    }
   }
 
   /** Work the fine set out again and open the zones whose level changed at their new one. */

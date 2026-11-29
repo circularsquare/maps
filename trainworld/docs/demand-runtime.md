@@ -150,7 +150,8 @@ spares the same zones. A coarse zone goes fine only by entering 1-3. While the p
 settle for the edit note (`editsSettling`, T-2180, [ui-map.md](ui-map.md) "Edit note") no check
 runs and every fine zone counts as just looked at, so the held changes go at the next check after
 and a zone's ten minutes left alone start from then. A zone
-reached since the last check opens fine (a station was just built there). The budget is the zones'
+reached since the last check opens fine (a station was just built there); in a game load's hold, a zone
+an edit reaches opens fine too, while the other zones the load reaches stay coarse (T-4191). The budget is the zones'
 memory a solving worker may hold, by T-1197's rate (`memoryCheck.ts`) with a coarse zone at 0.7 of
 a fine one: 1.5 GB on a device reporting 8 GB, less in proportion below (a phone or tablet that
 reports nothing counts as 4 GB, `deviceGB`). A game's first fine set is
