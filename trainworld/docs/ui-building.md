@@ -445,7 +445,8 @@ than it, whichever is longer. While the tool is on, the roads it may use carry a
 at its level, or where two ground-level roads cross, since the tiles drop the junction's vertex from a road
 running straight through it (T-2873; a motorway joins another motorway, and its own ends join any road).
 A click within 100 m of a road lands on the nearest one, a motorway
-counting 3 times as far and 30 m more, so a click by a street lands on the street; where that road
+counting 0.6 of its distance and 4 m more (T-4716; before, 3 times as far and 30 m more, which put every click within 30 m of a street on the street, a motorway's frontage road too), so a click on a motorway lands on it
+and a click on a street under it lands on the street; where that road
 has no path from the active end, it lands on the nearest other road within 100 m that has one, each
 metre further from the click counting as 3 m of road (T-2467). The point stays where it landed.
 

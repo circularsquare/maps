@@ -24,7 +24,11 @@ export const MOTORWAY = 2;
 export const TRUNK = 1.5;
 /** A constructed busway's weight (`RoadLines.weights`), edge kind 4: a road a bus runs at its own speed */
 export const BUSWAY = 1.25;
-const MOTOR_EXTRA_M = 30;
+/** A click's cost on a motorway (`RoadGraph.snapCost`): this share of its distance and `MOTOR_EXTRA_M` more. Under 1, since a
+ * motorway is the wider target and drawn bold in the road hint, so a click on it beats a street 20 m beside it;
+ * the extra still sends a click on a street under or against a motorway to the street. */
+const MOTOR_SHARE = 0.6;
+const MOTOR_EXTRA_M = 4;
 
 export const lngOf = (gx: number) => (gx / WORLD) * 360 - 180;
 export const latOf = (gy: number) => (360 / Math.PI) * Math.atan(Math.exp(Math.PI * (1 - (2 * gy) / WORLD))) - 90;
@@ -272,10 +276,12 @@ export class RoadGraph {
     return out.sort((p, q) => this.snapCost(p) - this.snapCost(q));
   }
 
-  /** How far a click is taken as being from a road, grid units: a motorway counts 3 times as far and
-   * `MOTOR_EXTRA_M` more (T-2469), so a click by a street lands on the street, not the motorway over it. */
+  /** How far a click is taken as being from a road, grid units: a motorway counts `MOTOR_SHARE` of its distance and
+   * `MOTOR_EXTRA_M` more (T-2469; T-4716: it counted 3 times as far and 30 m more, so a street within 30 m of a
+   * motorway took every click on it), so a click on a street under a motorway lands on the street, one on the
+   * motorway beside its streets on the motorway. */
   snapCost(s: Snap): number {
-    return this.emotor[s.edge] === 1 ? 3 * s.d + MOTOR_EXTRA_M / metresPerUnit(s.y) : s.d;
+    return this.emotor[s.edge] === 1 ? MOTOR_SHARE * s.d + MOTOR_EXTRA_M / metresPerUnit(s.y) : s.d;
   }
 
   /** The road a click lands on within `maxUnits` of a grid point (the least `snapCost`), or null. */

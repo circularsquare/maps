@@ -14,7 +14,7 @@ import { isRoutedTileJson, openMapTiles } from "./openMapTiles";
 
 /** The roads a bus or tram drives (T-3172: any road in the data): `DRIVE_CLASSES` (streets, service ways of
  * every kind, tracks, bus guideways), pedestrian streets, and motorways (T-2469: most long bridges and
- * tunnels are motorways, and their approaches too), which a click lands on only where no street is near. */
+ * tunnels are motorways, and their approaches too), which a click lands on when it is nearer the motorway than a street, not on a street under it (`RoadGraph.snapCost`). */
 const busRoad: RoadKeep = (cls, _brunnel, _service, _access, subclass) =>
   cls === "trunk" ? TRUNK : DRIVE_CLASSES.has(cls) || (cls === "path" && subclass === PEDESTRIAN) ? 1 : cls === "motorway" ? MOTORWAY : 0;
 
@@ -380,7 +380,7 @@ export class BusRoads {
   }
 
   /** T-3378: the road a BRT station placed by `p` stands beside: the nearest road within `m` ground metres (a
-   * motorway counted further off, as for a click), as its nearest point and a point 10 m along it; null where there
+   * motorway weighed as for a click, `RoadGraph.snapCost`), as its nearest point and a point 10 m along it; null where there
    * is none, undefined while the tiles load. */
   kerb(p: Pt, m: number): { at: Pt; along: Pt } | null | undefined {
     if (!this.look(p)) return undefined;
