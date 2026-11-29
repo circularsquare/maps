@@ -89,5 +89,12 @@
     "text": "Two rebuild jobs wait for your yes because they move trip figures: (1) t3532-drives: drive routes no longer cross wide water the old mask missed (the Plata, the Amazon mouth, Lagoa dos Patos, Kara-Bogaz-Gol); Buenos Aires-Montevideo 341 -> 424 min (real about 7 h), 75 of 649 Plata pairs move over 1%, New York pairs at most 2.3%; about 2 h. (2) t4065-pull: long-trip pull table redone on today's places; the biggest cities pull about 1.18x harder, 737 of 1,090 zones move 0.05 or less; about 1 h. Recommended: yes to both.",
     "since": "2026-11-29",
     "by": "maps-af"
+  },
+  {
+    "id": "a-2026-11-29-15",
+    "title": "T-4248 track across 180",
+    "text": "Track across the 180th meridian (Bering Strait, Fiji, Chukotka): the notes put it at 30-45 agent-hours over 5 stages. Stage 1 (the sim's geometry) is built and landed switched off; players see no change. Keep going with stages 2-5 (sim drawing tools, terrain and water, then the map drawing two world copies), or stop here? Recommended: pause; few players build there, and the track merge and timetables come first.",
+    "since": "2026-11-29",
+    "by": "maps-af"
   }
 ]
