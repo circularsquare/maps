@@ -70,7 +70,8 @@ try {
   const loaded = page.waitForFunction(() => window.tw.client.lastLoad?.from === 'file' && window.tw.world.value.save.lines.length > 0, undefined, { timeout: 300000 });
   if ((await Promise.race([loaded, crashed])) === 'crash') throw new Error('page crashed during the load');
   const tLoaded = secs();
-  const final = demandFinal(page, { timeout: 900000 });
+  // lines: 0, so the new game's own final (no lines) is not taken for Tokyo's on a fast machine
+  const final = demandFinal(page, { timeout: 900000, lines: 0 });
   if ((await Promise.race([final, crashed])) === 'crash') throw new Error('page crashed before the demand final');
   const tFinal = secs();
   stage = 'after the final';
