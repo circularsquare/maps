@@ -98,7 +98,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: The read-ahead (T-1980) is untested on a real multi-region run; the chunked gate (T-1978) is confirmed on Mexico. T-592 (read the next extract while this one gates and joins) was the same read-ahead, built as T-1980.
   - Goal: Region k+1's download starts while region k builds, and no two `read` steps overlap.
   - Other: See notes/T-2070.md.
-- T-1981 [P2] {L:world-tooling} Joint solve thread scaling
+- T-1981 [P2] {L:world-tooling} Joint solve thread scaling (taking, 2026-11-28, agent scale1981)
   - Context: Solves take 17-30 min a country, 2.4 h for China. You said yes to measuring and to warm-started reruns 2026-11-16.
   - Goal: Thread scaling is measured at 6 and 12 threads, then night joins at 12-15 cores or warm-started reruns are chosen.
   - Other: See notes/T-1981.md.
@@ -164,6 +164,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4045 [P2] {L:small-fixes} {after:next week's usage} Adding stops is slow on lines with one-way stations
   - Context: A player, 11-22: a line with 21 one-way platforms is "extremely laggy", once 40 minutes for the stops to register. You: "dont have to spend a lot of time looking into this since we're doing a track rework but if we see an easy fix, would be interested". Tree onewaylag has a memo making stop_tiers 2.3x faster (uncommitted). Notes/T-4045.md.
   - Goal: The cause of the slow stop adding named; fixed if the fix is small, else a note of what it would take.
+- T-4679 [P2] {L:checks} snaptrack.py's WASM step fails from the wrong folder
+  - Context: 11-29: snaptrack.py stopped at snap_wasm.py with "crate directory is missing a Cargo.toml; is ../sim the wrong directory?". The same command run from tracksnap/trainworld/app built fine.
+  - Goal: snaptrack.py builds the track WASM with no hand step.
 - T-4095 [P3] {L:checks} Agent worktrees with only trainworld checked out
   - Context: From T-4088: each tree is a full 1.4 GB copy of maps/, of which about 0.2 GB is trainworld; a sparse checkout in agent-tree.mjs would save 10-15 GB with 10 trees.
   - Goal: New trees hold only trainworld (and what its builds need); land and remove still work.
@@ -224,7 +227,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: Each answered under 100 ms on Asia; New line one edit and one undo step; Construct still refused when the cash is short for its trains.
   - Other: Folds in T-4452, T-4453, T-4454. notes/T-4267.md section 4 (A2-A5)
 - T-4456 [P2] {L:edit-speed} Keep accounts when a line's riders are unchanged
-  - Context: The board lap on Asia is 5-9 ms when few shares move and 15-45 ms with 26-200 line shares redone; the big cases follow new riders. Next: keep an account when its line's riders did not change (notes/T-4456.md).
+  - Context: Quiet sends meet 10 ms; sends with about 200 shares redone take 34-45 ms. Next: keep an account when its line's riders are unchanged, then profile pulses in line_hour, then sync the trip memo once per send.
   - Goal: A send's board lap under 10 ms on her Asia save after a trunk edit and after its riders; lines whose riders are the same keep their accounts.
   - Other: notes/T-4267.md
 - T-4457 [P3] {L:edit-speed} Whole-save copies taken at a quiet moment
@@ -259,13 +262,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: T-4209's display fix (11-24) shows no time left until the solve's own time is known, then only counts down (asianita: none until 138 s, then 7 min down; final at 523 s). You: "then do the actual underlying fix later."
   - Goal: An estimate from the start, within about 30% of the real wait on asianita and NYC.
   - Other: notes/T-4209.md
-- T-4361 [P3] {L:loading} Time left on a whole re-solve runs out too early
+- T-4361 [P3] {L:loading} Time left on a whole re-solve runs out too early (taking, 2026-11-28, agent time4361)
   - Context: From T-4359: a whole solve's first units set the rate, and the gaps between units (set-ups, the market between rounds) are in no unit, so the time left reads 259 ms where 1.85 s is taken. T-4359 holds the bar meanwhile.
   - Goal: Time left within about 30% of the real wait, with the gaps timed (the worker could send its mean gap).
-  - Other: notes/T-4359.md
-- T-4362 [P3] {L:loading} A load keeps every zone looked at open
-  - Context: From T-4359: a load adds each zone viewed while it runs and keeps it open until the load ends (Lantian 208 s in your session); a game load's card still does. At a save's load the default zone (New York) kept a "Loading city data" bar for 7 s after the view left it.
-  - Goal: A zone viewed during a load opens and closes on its own.
   - Other: notes/T-4359.md
 - T-4647 [P2] {L:region-redraws} Tashkent's Sergeli far denser than the centre
   - Context: GHSL itself puts Tashkent's people in its outer districts (Sergeli 16,500/km² shipped vs 3,360 published; the centre a quarter of its figure), all over Uzbekistan. A census hook landed 11-28; rebuild of the 36 UZ rows is queue job t4647-uz.
@@ -352,11 +351,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 
 ## Performance
 Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and notes/T-1200.md (slow CPUs).
-- T-3708 [P3] {L:memory} Place rows lost in a worker restart wait
-  - Context: From T-2136's checker (by reading the code): a request for one place's rows lost in a demand worker restart times out after 20 s and is asked again only with the next result, so that zone's panel can wait that long.
-  - Goal: A request lost in a restart is asked again once the worker is back; probed with a forced restart.
-  - Other: notes/T-2136.md
-- T-4505 [P3] {L:memory} Old game's zones held through the next load
+- T-4505 [P3] {L:memory} Old game's zones held through the next load (taking, 2026-11-28, agent phone4505)
   - Context: By reading the code (T-4433): no zone closes in a load's hold (`sweep`), so a save loaded in a running game is solved with the old game's unreached zones and their periods still open in every solving worker, to its final. On a phone that adds to the one worker's peak. Not measured.
   - Goal: Measured on an emulated phone (a Tokyo game, then the NYC save); if it shows, those zones closed once the save's reach is known, rail trips unchanged.
   - Other: notes/T-4433.md
@@ -539,10 +534,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: From T-4038: a single joined to a double whose tracks run ways of their own still takes its way from the running side (`join_away`, `join_for`), not from the joined track. Only meets a flip whose segment ends at a junction with a joined single. Reach: few players until they flip tracks.
   - Goal: The single reads the joined track's real way, with `way_lines` checking lines in the same edit.
   - Other: notes/T-4038.md
-- T-4517 [P2] {L:track-rework} {after:T-4043} Platform ids apart from node ids (taking, 2026-11-28, agent plat4517)
-  - Context: From T-4035: a station holds at most two platforms, each on one track (ids 2s and 2s+1 from its node), so an island serving two tracks or a station on 4 tracks can't be placed. T-4043 keeps platform ids tied to the node, so it doesn't cover this.
-  - Goal: A station of two islands on 4 tracks saved, loaded and undone with every platform kept.
-  - Other: About 1.5-3 h, before T-3963. notes/T-3444-design/10-build-plan.md
 - T-4568 [P3] {L:timetables} Headways from train count disagree between periods
   - Context: A French player, 11-27 (g183): on some lines the headway worked out from the train count differs between periods; "did not do this before". One report, maybe T-4238.
   - Other: notes/requests-sort-2026-11-28.md
@@ -554,6 +545,25 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Your decision 2: Side platforms, Island (zero width for now) and Single platform, placed as anchors; the pointer picks the tracks (on more tracks, side platforms take the track under it and its neighbour nearer the pointer); a platform placed overlapping a station joins it; the ghost shows the covered tracks and their ways. 4 tracks needs T-4517.
   - Goal: All three templates on single, double and 4 tracks; strings listed.
   - Other: Side by side with T-3967. Files: stationTool.ts, stationSnap.ts, ToolBar.tsx. 3-4 h. stage 4d
+- T-4674 [P2] {L:track-rework} Double track won't connect to a 4-track piece's middle pair (taking, 2026-11-28, agent quad4674)
+  - Context: You, 11-29, on the track build: "currently cant connect a double track to a quad track's center 2 tracks".
+  - Goal: A double drawn to a 4-track piece joins its middle two tracks, and a line runs across the join.
+- T-4675 [P2] {L:track-rework} {after:T-4517} Station on one-way single gets two platforms
+  - Context: You, 11-29, on the track build: the ghost on a one-way single track shows one platform (correct), but the placed station has two, which then need deleting manually.
+  - Goal: The placed station matches its ghost: one platform on a one-way single.
+  - Other: Fits with T-3963 (station tool templates and preview).
+- T-4676 [P2] {L:track-rework} Crossover on a 4-track dead end adds an extra one
+  - Context: You, 11-29, on the track build: a line on the outer two tracks of a 4-track dead end, one crossover drawn from the leftmost to the rightmost track so it can turn around; a second, small crossover is added automatically that nothing needs.
+  - Goal: Drawing that crossover adds only it.
+  - Other: Your save: artifacts/trainworld/review/track-quad-deadend.save. Check first whether a planned stage (8a crossovers, 6c one line on several tracks) already covers it.
+- T-4677 [P2] {L:track-rework} Line drawn on all four tracks it doesn't use
+  - Context: You, 11-29, same 4-track dead end: all four tracks show the line's colour, though the line runs only on the outer two and the crossover.
+  - Goal: Only the tracks a line runs on show its colour.
+  - Other: Your save: artifacts/trainworld/review/track-quad-deadend.save. Check first whether a planned stage (8a crossovers, 6c one line on several tracks) already covers it.
+- T-4678 [P2] {L:track-rework} Shift-click makes a two-way stop on split single legs
+  - Context: You, 11-29: a line with a split single-track portion and a station on each leg; shift-click makes a two-way stop instead of a one-way one, and the line runs the same track twice.
+  - Goal: Shift-click on each leg's station makes a one-way stop, and the line runs one leg each way.
+  - Other: Your save: artifacts/trainworld/review/track-quad-deadend.save. Check first whether a planned stage (8a crossovers, 6c one line on several tracks) already covers it.
 - T-3965 [P2] {L:track-rework} {after:T-3961} Sandbox starts with station records
   - Context: The starts rebuilt with stations as records, keeping today's stations.
   - Goal: Every start loads settled; rides within 2% of today's.
@@ -723,7 +733,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: From T-4364: Chengdu's Tianfu airport sits in Jianyang's zone; Shenzhen Bay is in no zone (Mansoura's wrap was fixed by its redraw). 11-26: mwh, tbt and mso have centres where the game picks a neighbour (meu, lex, hpa), so their next gate would fail as Sihui's and Zhuhai's did.
   - Goal: Each fixed at its country's next rebuild, or left with the reason in notes.
   - Other: notes/T-4364.md
-- T-3033 [P2] {L:region-redraws} Split rows cut by a neighbour's outline
+- T-3033 [P2] {L:region-redraws} Split rows cut by a neighbour's outline (taking, 2026-11-28, agent outline3033)
   - Context: 12 of 41 split zones mended by unit moves and queued 11-28 (ru, cn, id plans held for her). Left: 24 rows cut by a neighbour's OSM outline (needs an outline rule, asked), 5 others with reasons in the notes.
   - Goal: No material zone in checks/split_zones.py (41 now, 29 after the queued rebuilds).
   - Other: plan in notes/T-3012.md; rows in artifacts/trainworld/split-zones.json

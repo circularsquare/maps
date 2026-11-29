@@ -183,7 +183,7 @@ new standing process.
 
   At most 2 benchmark runs per tree, ever; never re-run to average out noise. Don't build the old version to compare:
   compare against master's stored numbers. Timing runs use the core hold (her 11-28), not a wait for a quiet machine:
-  `powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/bench_hold.ps1 -Cores 4 node trainworld/tools/perf_bench.mjs run ...`
+  `powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/bench_hold.ps1 -Cores 4 -Run "node trainworld/tools/perf_bench.mjs run ..."`
   (same for `edit_bench.mjs`; it pins the run to 2 physical cores, moves everything else off, T-4603). Big saves (her Asia save, Tokyo, Belgrade) only when
   your brief names the save and why, 1 run. Breadth is the batch review's and the release's (docs/orchestrator.md).
   No smoke or standing checks in your tree, except the save checks near a change to how saves are written or loaded. A standing check

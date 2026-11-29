@@ -1,21 +1,22 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session 7bdb4452-e019-483e-8fc0-0750a4fe8ce6, name maps-9a, account 2 (claude2), since 2026-11-28 22:24 UTC
-Updated: 2026-11-29 03:25 UTC. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status`;
+Orchestrator: session 5a732bdc-d736-425a-b098-977ac22e5670, name maps-b3, account 2 (claude2), since 2026-11-29 03:33 UTC
+Updated: 2026-11-29 03:33 UTC. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status`;
 diary notes/handoff-log.md. Her time UTC-5. Core cap 14 (her word 11-28 19:45 her time); ask before raising.
 
 Her messenger: maps-a2 (remote control, no Code Mode). Answer its "From Anita:" messages by SendMessage to it.
 
 ## Next
-0. maps-9a handed over at 500k (03:25 UTC). Mid-flight: T-3964 (join3964 tree) waits for Gemini's saves review (artifacts/trainworld/gemini/join3964-review.md), then land --into tw/track. AWS daily task: run tools/aws/daily_task.ps1 once (my permission check refused it; ask her if yours does too). Her open asks: T-3033 outline rule and held shrinks, T-3964 strings. Gemini's T-3964 review is done (join3964-review.md): read verdicts, fix agent if real, then land. acct4456 (T-4456 stage, tree acct4456, done, clock.rs move staged) is ready to land on master with --left (its report: board lap split, quiet sends under 10 ms). Agents still running from maps-9a: market4192, plat4517, osm2667: yours to adopt from the board.
-1. Share links (T-3738): her "go" 11-28 for the Worker deploy. Land tree share3738 (WASM rebuilt; script #2205 of maps-9a was landing it), then from trainworld/tools/sharepreview: `npx wrangler@4.151.0 deploy` (login may have expired: she runs `npx wrangler@4.151.0 login`), check /trainsworld/s/<id>, delete route anita.garden/trainsworld/* and its 13 exclusion routes via the API (notes/T-3738.md "Own path" steps 1-4; no fail-open setting exists any more). Old ?share= previews go, accepted. Copy link gives /s/ links from the next publish.
-2. Track rework: master merged into tw/track 11-29 (NYC equal). Landed there: T-4608, T-3961 (off; switch-on needs level 47), T-4644, T-4669, T-4668, T-4037+T-4030, T-4671; T-4043 (station ids, level 46) landing in #2205. Then start T-3964 and T-4517 (after T-4043), T-3965; gates per notes/T-3444-design/10-build-plan.md. Next master sync when a batch lands.
+0. maps-b3 took over 03:33 UTC 11-29; maps-9a done (share3738 landed, Worker deployed). acct4456 landing (--left T-4456). join3964fix (opus, tree join3964) fixes Gemini's 4 findings plus her "Make a separate station" icon button, then land --into tw/track. Started zones4362 (T-4362), retry3708 (T-3708). Her open ask: T-3033 outline rule and held shrinks (re-explained 03:36). AWS daily task: run tools/aws/daily_task.ps1 once.
+1. Share links (T-3738): landed and Worker deployed by maps-9a 11-29 (notes/T-3738.md "Deployed").
+2. Track rework, release 1: build stages left are T-4517 (done in plat4517; Gemini review found 5, plat4517fix fixing in the tree, then land --into tw/track before join3964), T-3964 (join3964fix), then T-3963 (templates) and T-3961's switch-on (needs level 48), then T-3965 (starts). Gates after: T-4519 crash round, T-4026, T-3958, T-4521 merge. Sync master in after each batch. Also started scale1981 (T-1981), phone4505 (T-4505). T-4211 out of Up next while time4361 holds the loading time-left code.
 3. Rebuild queue: runner was maps-56's background task; if `rebuildq.py status` says not running, start `rebuildq.py run` (detached). T-4673 first: queued plan-edit jobs (t4647-uz-plan, t4656-*-plan) always refuse. t3033 jobs: ru/cn/id plans held for her (ask), others run. t2984-il-ps released (my call 0.2).
 4. 8800 rebuild waits for t3501-air to end (packs); many landings since 9f925288. Then smoke on master.
 5. AWS (T-4166): aws4166 agent builds a daily 1-vCPU job; her yes to run it a few hours most days through December, re-ask the raise early January.
 6. Edit speed (paused under 50 ms per DECISIONS): T-4456 next stage (accounts, fares) and T-4554 Belgrade speed are in TASKS; T-4284 stopped at stage 7.
 
 ## Her words
+- 11-29 ~03:39 UTC: T-3033 outline rule yes, the three shrinks yes (held jobs released); the free-cores start rule loosened to more than 6 free (tasks.py SPARE_CORES). Asked how close track rework is to merging / being on 8800.
 - 11-28 evening her time: agents 6-8 (4-10 by cores); start one when under 5 agents or over 4 cores free, free cores never stop a start (Stop hook T-4667); Up next 5+ startable, add 5 at a time; tasks that stay open say what's left (T-4666, "its kinda ridiculous"); dead agents pre-empted (T-4665, T-4670); no text before tool calls, one message at the end ("missing text is bad", docs/orchestrator.md rule 8); "please try to be faster"; start obvious plan work (the master catch-up) without asking.
 - 11-28 evening: single-track margin halved to 120 s (T-4662); hide city bubbles on view-only saves (T-4664); T-2757 option C with limits; T-3738 share path yes; disk: compact, don't delete what's used; hiberfil reduced (done); 2984 "no thoughts" (0.2 kept).
 - 11-28 15:00-15:30 her time: airport proposal (T-4657) pre-approved, rebuilds into the queue; airport workforces mostly P3, ride along with any country's next rebuild, no rebuilds just for them. GHSL check (T-4656) before new countries. Code health review every two weeks. Lines side by side keep their ribbons (DECISIONS).

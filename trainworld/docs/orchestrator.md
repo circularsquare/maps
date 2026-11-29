@@ -45,7 +45,7 @@ The rules broken most (maps-e0 broke them on 11-27 and filled 500k in under two 
 - **Big files split first** (her 11-28): a file over about 1,500 lines that made 2 or more agents compact gets no new
   feature brief until a moves-only split lands (figures to the bit).
 - **How many** (her 11-28): aim for 6-8 agents running. Start one when fewer than 5 run, **whatever the cores are doing**
-  (agents queue on core claims, so free cores and a busy machine never stop a start), or when more than 4 cores are free in
+  (agents queue on core claims, so free cores and a busy machine never stop a start), or when more than 6 cores are free in
   `cores.py list` and fewer than 10 run. 10 is the most without asking her. The count is the board's (`tasks.py`
   `start_candidates`, the same one the watch uses). When that rule says start and Up next has a startable task, the Stop
   hook (`.claude/hooks/orchestrator.py`, only for the session on handoff.md's Orchestrator line) refuses to end your turn,
@@ -93,7 +93,7 @@ The rules broken most (maps-e0 broke them on 11-27 and filled 500k in under two 
 
 - On a low-disk warning (under 30 GB), clear to at least 60 GB free (her 11-24: otherwise "we will be in a perpetual
   state of clearing"). What can go: notes/T-4088.md.
-- **Timing runs** (her 11-28) go through `trainworld/tools/ops/bench_hold.ps1 -Cores 4 <bench command>`: it holds 2 physical cores for the run (T-4603), so no waiting for a quiet machine; the summary lands in artifacts/trainworld/benchhold/.
+- **Timing runs** (her 11-28) go through `trainworld/tools/ops/bench_hold.ps1 -Cores 4 -Run "<bench command>"`: it holds 2 physical cores for the run (T-4603), so no waiting for a quiet machine; the summary lands in artifacts/trainworld/benchhold/.
 - **Spare cores go to the rebuild queue** (T-4655): rebuild jobs that need no agent are entries in `notes/rebuildq.json`; after landing work that readies one, add it (`rebuildq.py check`), and when cores sit idle start the runner (`tools/rebuildq.py run` in a .cmd through `tools/country/start_hidden.ps1`; it yields to waiting claims, world runs, landings and 8800 builds, and ends when nothing is left; while one of its packs jobs runs, rebuild 8800 with a freeze). Big figure changes go in with `hold` until she says yes.
 - **Cores 0-1 are hers** (11-21): at takeover start, in the background, `powershell -NoProfile -ExecutionPolicy Bypass
   -File trainworld/tools/ops/reserve_cores.ps1 -All -Loop 30` (one loop serves every session; a second copy exits).

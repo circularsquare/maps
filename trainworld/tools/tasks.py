@@ -50,7 +50,7 @@ PARTIAL_DAYS = 1  # check flags an open task whose partial landing is older than
 # The agent floor (T-4667; her 11-28, the Stop hook and the board watch both read these): start one while fewer than
 # MIN_AGENTS run whatever the cores say (agents queue on core claims), or while fewer than MAX_AGENTS run and more than
 # SPARE_CORES cores are free; Up next keeps UPNEXT_MIN startable tasks. Target 6-8 agents.
-MIN_AGENTS, MAX_AGENTS, SPARE_CORES, UPNEXT_MIN = 5, 10, 4, 5
+MIN_AGENTS, MAX_AGENTS, SPARE_CORES, UPNEXT_MIN = 5, 10, 6, 5
 FIELD_WORDS = {"Need from Anita": 30, "Context": 60, "Goal": 30}   # CLAUDE.md Tasks rules
 
 

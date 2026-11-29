@@ -676,8 +676,7 @@
         "t3501-air"
       ],
       "est_min": 2,
-      "note": "moves whole units between rows and sets every touched row planned; the wave jobs after it rebuild them",
-      "hold": "waits for Anita's yes: Wuqing 2.06M to 1.21M, Botlikhsky 534k to 337k, Pangandaran 631k to 405k (under the 0.5M floor), T-3033"
+      "note": "moves whole units between rows and sets every touched row planned; the wave jobs after it rebuild them"
     },
     {
       "id": "t3033-ru-w1",
@@ -769,8 +768,7 @@
         "t4659-cn"
       ],
       "est_min": 2,
-      "note": "moves whole units between rows and sets every touched row planned; the wave jobs after it rebuild them",
-      "hold": "waits for Anita's yes: Wuqing 2.06M to 1.21M, Botlikhsky 534k to 337k, Pangandaran 631k to 405k (under the 0.5M floor), T-3033"
+      "note": "moves whole units between rows and sets every touched row planned; the wave jobs after it rebuild them"
     },
     {
       "id": "t3033-cn-w1",
@@ -861,8 +859,7 @@
         "t3501-air"
       ],
       "est_min": 2,
-      "note": "moves whole units between rows and sets every touched row planned; the wave jobs after it rebuild them",
-      "hold": "waits for Anita's yes: Wuqing 2.06M to 1.21M, Botlikhsky 534k to 337k, Pangandaran 631k to 405k (under the 0.5M floor), T-3033"
+      "note": "moves whole units between rows and sets every touched row planned; the wave jobs after it rebuild them"
     },
     {
       "id": "t3033-id-w1",
