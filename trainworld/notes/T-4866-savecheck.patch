@@ -1,0 +1,91 @@
+diff --git a/trainworld_savecheck.go b/trainworld_savecheck.go
+index 9f235e6..c355824 100644
+--- a/trainworld_savecheck.go
++++ b/trainworld_savecheck.go
+@@ -48,15 +48,15 @@ import (
+ // ---------------------------------------------------------------------------
+ 
+ const (
+-	twSaveCheckV   = 3  // this check's version, kept with every verdict
+-	twSaveFormat   = 1  // saveFile.ts SAVE_FORMAT
+-	twSaveLevel    = 48 // save.rs LEVEL
+-	twMaxBodyLevel = 7  // save.rs BODY_LEVEL: TWT7's own layout counter, read up to here (T-4026)
+-	twMaxTracks    = 16 // tracks.rs MAX_TRACKS, in one TWT7 bundle
+-	twTrackKinds   = 5  // params.rs TRACK_KINDS
+-	twSlots        = 5  // params.rs SLOTS
+-	twMinLevel     = -3 // params.rs MIN_LEVEL, MAX_LEVEL
+-	twMaxLevel     = 3
++	twSaveCheckV   = 3   // this check's version, kept with every verdict
++	twSaveFormat   = 1   // saveFile.ts SAVE_FORMAT
++	twSaveLevel    = 48  // save.rs LEVEL
++	twMaxBodyLevel = 7   // save.rs BODY_LEVEL: TWT7's own layout counter, read up to here (T-4026)
++	twMaxTracks    = 16  // tracks.rs MAX_TRACKS, in one TWT7 bundle
++	twTrackKinds   = 5   // params.rs TRACK_KINDS
++	twSlots        = 5   // params.rs SLOTS
++	twMinLevel     = -30 // params.rs MIN_LEVEL, MAX_LEVEL
++	twMaxLevel     = 30
+ 	twDayUnknown   = 1     // net.rs DAY_UNKNOWN
+ 	twDayRows      = 2     // params.rs DAY_ROWS: weekdays and the weekend
+ 	twDaySecs      = 86400 // moves.rs DAY
+diff --git a/trainworld_savecheck_test.go b/trainworld_savecheck_test.go
+index 6bd2490..220361c 100644
+--- a/trainworld_savecheck_test.go
++++ b/trainworld_savecheck_test.go
+@@ -595,7 +595,10 @@ func TestTwSaveCheckRealSaves(t *testing.T) {
+ }
+ 
+ // When the game raises its save level or adds a block, this check must learn
+-// them, or every new save is "unverified" and no recovery copy moves on.
++// them, or every new save is "unverified" and no recovery copy moves on. Every
++// other number it copies from the game is compared too: a range the game widens
++// without a new save level (T-4866: track levels -30 to +30, T-4711) would make
++// its saves "corrupt" here, refused as damaged.
+ func TestTwSaveCheckFollowsTheGame(t *testing.T) {
+ 	// TW_SAVE_RS points at another save.rs (a game tree not yet landed in maps)
+ 	path := os.Getenv("TW_SAVE_RS")
+@@ -624,6 +627,34 @@ func TestTwSaveCheckFollowsTheGame(t *testing.T) {
+ 	if strings.Join(blocks, " ") != strings.Join(twTrackBlocks, " ") {
+ 		t.Errorf("save.rs BLOCKS %v, twTrackBlocks %v", blocks, twTrackBlocks)
+ 	}
++	dir := filepath.Dir(path)
++	for _, c := range []struct {
++		file, name string
++		ours       int
++	}{
++		{"save.rs", "BODY_LEVEL", twMaxBodyLevel},
++		{"tracks.rs", "MAX_TRACKS", twMaxTracks},
++		{"params.rs", "TRACK_KINDS", twTrackKinds},
++		{"params.rs", "SLOTS", twSlots},
++		{"params.rs", "MIN_LEVEL", twMinLevel},
++		{"params.rs", "MAX_LEVEL", twMaxLevel},
++		{"net.rs", "DAY_UNKNOWN", twDayUnknown},
++		{"params.rs", "DAY_ROWS", twDayRows},
++	} {
++		src, err := os.ReadFile(filepath.Join(dir, c.file))
++		if err != nil {
++			t.Errorf("%s: %v", c.file, err)
++			continue
++		}
++		m := regexp.MustCompile(`(?m)^pub const ` + c.name + `: [^=]+= (-?\d+);`).FindSubmatch(src)
++		if m == nil {
++			t.Errorf("%s has no %s", c.file, c.name)
++			continue
++		}
++		if v, _ := strconv.Atoi(string(m[1])); v != c.ours {
++			t.Errorf("%s %s is %d, this check's copy %d: teach the walk what it allows, then change the copy", c.file, c.name, v, c.ours)
++		}
++	}
+ }
+ 
+ // TWT7 (the track rework's network, T-4026): every body level reads whole, a body level the check does not know is
+@@ -702,7 +733,9 @@ func TestTwSaveCheckTwt7(t *testing.T) {
+ 		{"a station on a node that is not there", with(7, func(o *tw7) { o.st2 = 3 }), twVerdictBad, "station"},
+ 		{"a platform of a station that is not there", with(7, func(o *tw7) { o.plat2 = 2 }), twVerdictBad, "platform"},
+ 		{"a platform in the same station twice", with(7, func(o *tw7) { o.plat2 = 0; o.plat1 = 0 }), twVerdictNew, "does not read"},
+-		{"a node on level 5", with(7, func(o *tw7) { o.nodeLevel = 5 }), twVerdictBad, "level"},
++		{"a node on level -20 (T-4866, as a Helsinki save has)", with(7, func(o *tw7) { o.nodeLevel = -20 }), twVerdictOK, ""},
++		{"a node on level 30", with(7, func(o *tw7) { o.nodeLevel = 30 }), twVerdictOK, ""},
++		{"a node on level 31", with(7, func(o *tw7) { o.nodeLevel = 31 }), twVerdictBad, "level"},
+ 		{"a moved train after LBN1", tail(both, move(0, 1, 1, 1, 3600, secs)), twVerdictOK, ""},
+ 		{"auto-space alone", tail(both, func(w *twTrackW) { lbn(w); w.tag("LMV1").u(0).u(1).u(0) }), twVerdictOK, ""},
+ 		{"a moved train on a line not there", tail(both, move(1, 0, 0, 0, 3600, secs)), twVerdictBad, "LMV1"},
