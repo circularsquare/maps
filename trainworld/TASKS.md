@@ -14,10 +14,6 @@ tasks (except those an open task or the handoff cites) live in `notes/archive/` 
 
 ## World and countries
 Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pipeline: notes/T-535.md "Stages".
-- T-4763 [P3] {L:region-redraws} Zone names today's naming rule would change (taking, 2026-11-29, agent names4763)
-  - Context: zones4722 (11-29): today's rule (a zone is named after its biggest unit) would name 398 of 4,364 shipped zones differently, 123 in China; Danyang was really Zhenjiang. None applied.
-  - Goal: Each of the 398 looked at; real misnamings renamed, the old name kept as an alias.
-  - Other: notes/T-4722.md
 - T-4703 [P3] {L:new-countries} Mongolia's two new zones built
   - Context: Plan change landed (reach 43,000, smallest zone 10,000); rebuild queued as t4703-mn-plan then t4703-mn. Close once both new zones ship.
   - Goal: Both zones shipped by the queue job; close the task then
@@ -44,12 +40,8 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Other: notes/T-4742.md, notes/T-4752.md
 - T-4754 [P3] {L:track-drawing} Track levels in 0.2 steps
   - Context: You, 11-29: players want fractional heights so a ramp can span more than one segment while turning. Junctions and stations need fractions too: a new save format, about 150 min (notes/T-4711.md). Shift-click in Any level mode only.
-- T-4758 [P1] {L:track-rework} Stations with any number of platforms and directions (taking, 2026-11-29, agent tri4758)
+- T-4758 [P1] {L:track-rework} Stations with any number of platforms and directions
   - Context: You, 11-29: same-way platforms are one case of a station with any number of platforms in any arrangement of directions; build AA/BB quad with it; place a station on N tracks and it works out each track's way from what feeds in. First design (notes/T-4758.md, Gemini-reviewed) is being widened. Needed before 0.5.
-- T-4759 [P3] {L:ridership-checks} Far zone bubbles show about half a far place's trips (taking, 2026-11-29, agent far4759b)
-  - Context: Place bubbles fixed: a far open place's bubble now counts its zone pairs under 0.01 trips a day. Zoomed in, its 6 km zone bubbles still leave them out, so one can show half the explorer's figure for that zone. Listing every far zone adds 384 bytes a zone to each answer (Wausau: 717 KB); a 0.5-trip floor bounds it.
-  - Goal: A far 6 km zone's bubble matches the explorer for that zone within 1%, the answer kept small.
-  - Other: notes/T-4720.md; notes/T-4759.md
 - T-4760 [P2] {L:workflow} Country runs commit their own json
   - Context: Stage 1 is in flow4760's tree: one WASM rebuild per landing round, checks after the rebase, a continue command for conflicts, an exclusive landing lock with merge windows, snap8800 picking a fitting freeze. Left: Gemini's point 6, a run commits its tracked outputs when it ends, then freezes, so the main tree's json is dirty only during a run.
   - Goal: A finished run leaves no uncommitted game json in the main tree, and its freeze matches master's committed json.
@@ -177,7 +169,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Stages 1-2 (11-28, exact): the weekend service shares the weekdays' rebuilt passing plans, and takes their rebuilt lines and each timetable its holds leave the same (small on your Asia trunk: its lines run other weekend rates). The rest is the shared stretch's own work: a new stop moves every later meeting. Left: T-4445, T-4446, T-4590, T-4591, T-4432.
   - Goal: Under 40 ms natively on the click run's trunk, measured once those land.
   - Other: notes/T-4431.md; notes/T-4281.md "Stage 4"
-- T-4590 [P2] {L:edit-speed} Passing plans worked out with less sweeping
+- T-4590 [P2] {L:edit-speed} Passing plans worked out with less sweeping (taking, 2026-11-29, agent pass4590)
   - Context: From T-4431 and T-4504: after a station on your Asia trunk, the passing plans' outcomes are most of both capacity updates (66 a click, about 0.4 ms each in Node). On the long stretches 87% of each sweep's trains are warm-up, and 24 phases are tried. Fewer of either moves figures slightly.
   - Goal: Half the plans' cost on that click, the figure shift (total rail trips, lines that move most) brought to you before landing.
   - Other: notes/T-4504.md; notes/T-4431.md
@@ -245,7 +237,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Your 11-28 yes, "doesnt have to be a super high priority... fine to do later": a quick stage for edits opening new cities, solving their trips with other places alone (Rust, more memory while it runs). Since T-4614 their figures show at the first estimate, 78 s on your Asia save on one core.
   - Goal: A city a new line reaches shows its rail trips within a minute, on your Asia save on Auto.
   - Other: notes/T-4614.md
-- T-4211 [P3] {L:loading} Loading time left steady through the load
+- T-4211 [P3] {L:loading} Loading time left steady through the load (taking, 2026-11-29, agent eta4211)
   - Context: Time left steps no more at a later round's first unit (NYC 1 worker). Still 1.4-2.2x high from 30 s, when the units take over, and in the last minute, since later rounds' cost varies load to load.
   - Goal: Time left within about 30% of the real wait throughout, on asianita and NYC.
   - Other: notes/T-4209.md
@@ -933,6 +925,27 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Your TODO.md, 11-20, from player suggestions: "station logo?? paint it?" Design for you first.
 
 ## Track and trains
+- T-4770 [P1] {L:track-rework} Stations on any number of tracks, station rules (taking, 2026-11-29, agent st4770b)
+  - Context: Stage 1 of T-4758 (main tree's notes/T-4758.md): not built yet. The code is read and a plan with the advisor's points is in notes/T-4770.md; the next agent builds it in tree st4770. Lands together with T-4772.
+  - Other: notes/T-4758.md "Stage 1"
+- T-4771 [P1] {L:track-rework} Each line's platform pick saved (taking, 2026-11-29, agent st4771)
+  - Context: Stage 2a of T-4758: the per-line platform pick record in the sim and the save, with no change in behaviour; lands alone after a saves review; the server's save check needs it before the 0.5 deploy.
+  - Other: notes/T-4758.md "Stage 2a"
+- T-4772 [P1] {L:track-rework} {after:T-4770} Routing aims at platforms
+  - Context: Stage 2b of T-4758: a line's stored path wins and picks follow it after every edit; a pick steers a fresh route, else any reachable platform; PlatformMove goes. Lands with T-4770.
+  - Other: notes/T-4758.md "Stage 2b"
+- T-4773 [P1] {L:track-rework} {after:T-4772} Pick platforms on every platform
+  - Context: Stage 3 of T-4758: one Pick platforms button per platform, buffer-stop terminals included.
+  - Other: notes/T-4758.md "Stage 3"
+- T-4774 [P1] {L:track-rework} Track count when placing a station
+  - Context: Stage C of T-4758 (T-3982 folded in): a count stepper beside Side and Island places a station on that many tracks. Built beside T-4770, lands after T-4772.
+  - Other: notes/T-4758.md "Stage C"
+- T-4775 [P1] {L:track-rework} {after:T-4772} Bundle directions from what connects in (taking, 2026-11-29, agent ef4758)
+  - Context: Stage E of T-4758, your 11-29: a bundle of 3+ tracks takes each track's way from what it connects to (AB into the outer pair, AB into the middle: AABB); old saves pinned so they run as before. Gemini pass first.
+  - Other: notes/T-4758.md "Stage E"
+- T-4776 [P1] {L:track-rework} The 4-track button as one piece (taking, 2026-11-29, agent ef4758)
+  - Context: Stage F of T-4758, your 11-29: the 4 button draws one 4-track piece (T-3968, T-4704's renderer, T-4674), so a station covers a quad in one click. Gemini pass first.
+  - Other: notes/T-4758.md "Stage F"
 - T-4345 [P3] {L:fares} A fee to use a station's park and ride
   - Context: You, 11-25: "i think there probably also are some people having issues with parking lots with non tram lines. but yeah we can just do this for now. can maybe file like charging a fee to use parking lot as a task, could be fun". A rail station's lot costs US$40k a day and earns nothing.
   - Goal: A design for a parking fee that earns money and puts some drivers off, shown to you before it is built.

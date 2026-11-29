@@ -26,5 +26,12 @@
     "text": "China mirror (T-4769): it isn't $2 a month. Tencent EdgeOne is the only one likely to help mainland players: about $4-8 a month at normal traffic, up to about $60 in a month where the game goes viral (Hong Kong bandwidth is charged extra). Bunny was no faster than Cloudflare from mainland test probes. Recommendation: test for free first with a free EdgeOne account and a cn.anita.garden test address (no card), check where mainland players land, and pay only if it's Hong Kong, Japan or Singapore. Three things only you can do, whenever suits:\n1. OK to make the free EdgeOne account and cn.anita.garden test address? Steps: C:\\Users\\anita\\projects\\maps\\trainworld\\notes\\T-4769.md\n2. At localhost:8800/twstats/ (admin key), how many game starts in Chinese cities in the last 30 days? That says whether it's worth doing.\n3. Optional: in the Beijing evening (12:00-16:00 UTC), run itdog.cn/http on https://anita.garden/trainsworld/assets/clock.worker-e7FkkRyC.js and https://data.anita.garden/trainworld/2026-11-25/sha.bin and send the tables.",
     "since": "2026-11-29",
     "by": "maps-a9"
+  },
+  {
+    "id": "a-2026-11-29-39",
+    "title": "T-4758 choices 12 and 13",
+    "text": "T-4758, two more questions and one number, each with my answer (the design now covers everything you asked for in 0.5: about 10-14 hours of agent work, several stages at once; stages 1 and 2a started):\n12. A quad drawn as one piece loses \"run on both pairs\" for new quads unless T-3970 (one line over several tracks) is in 0.5 too, about 1.5-2.5 hours more. Put it in? Yes.\n13. In your AABB example, the outer two are fed by two single tracks joined with Connect in 0.5, and a double joining any two tracks of a bundle comes after? Yes, since a double into the outer two has to cross the middle double anyway.\nCheck: platforms reached within 10 s of the quickest count as equally quick, for spreading lines. I picked 10 s; nothing measured backs it.",
+    "since": "2026-11-29",
+    "by": "maps-a9"
   }
 ]

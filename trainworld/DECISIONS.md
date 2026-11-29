@@ -116,7 +116,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-12 (Anita, T-206): A schedule edit takes effect at the game time it is made; trains are added or removed only at line ends (Anita), running trains finishing the old pattern, which is never saved. Chosen over per-train state stepped by the clock. notes/T-206.md
 
 ## Demand
-- 2026-11-29 (T-4720, T-4759): The trip explorer and selection bubbles count a far place pair's zone pairs under 0.01 trips a day as one railless lump (`Market::lumped`). Lie: the lump is priced centre to centre and leans by the far place's touristiness; zoomed-in far zone bubbles leave them out. notes/T-4759.md
+- 2026-11-29 (T-4720, T-4759): The trip explorer and selection bubbles count a far place pair's zone pairs under 0.01 trips a day as one railless lump (`Market::lumped`). Lie: the lump is priced centre to centre and leans by the far place's touristiness; zoomed in, a far zone with no bigger pairs shows only at 0.5 trips or more. notes/T-4759.md
 - 2026-11-29 (Anita, T-4721): Commutes and outings across a zone line take the local car, each end's street speeds from the market's own sites (option A, no rebuild), on the routed road km alone. Lie: an end is its 6 km zone's mean, residents stand in for commuters, and routed slow-road minutes are dropped. notes/T-4721.md
 - 2026-11-29 (Anita, T-4718): riders skipping an infrequent direct line (every 30+ min) for a frequent line with a change is working as ridden (T-4041's first-train rule: riders turn up at random times); kept. Future "roundabout routes" reports: check this first (Tokyo save, Haneda's direct line 41% against the Airport Line). notes/T-4718.md
 
