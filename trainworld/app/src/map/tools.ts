@@ -1788,6 +1788,31 @@ export class Tools {
     });
   }
 
+  /** T-4749, a platform button: that platform of the station on or off for the line (`platformStop`), its other
+   * platform as it was; it waits its turn, as a shift-click does, since what it does depends on the stops before it. */
+  platformStop(station: number, side: number) {
+    const id = lineDraft.peek().line, game = gameStamp.peek();
+    if (id === null) return;
+    const go = async () => {
+      if (game !== gameStamp.peek() || !clickWorld()?.save.lines.some((l) => Number(l.id) === id)) return;
+      const a = await edit({ op: "platformStop", line: id, station, side, autoFast: this.autoFast(id) }, false, false, "rows", game);
+      if (a.ok && game === gameStamp.peek()) this.stopEdited(id);
+    };
+    void queueStopEdit(go).catch(() => {
+      if (game === gameStamp.peek()) say(tr("tools.stopFailed"), true);
+    }).finally(() => this.stops?.settlePlatform(id, station, side));
+  }
+
+  /** A stop edit of line `id` is in the world: the line tool's stops follow, and a new line's type and colour. */
+  private stopEdited(id: number) {
+    if (tool.peek() === "line" && lineDraft.peek().line === id) {
+      const latest = clickWorld()?.save.lines.find((l) => Number(l.id) === id);
+      if (latest) lineDraft.value = { line: id, stops: planStopsOf(latest).map(Number) };
+    }
+    this.noteFast(id);
+    void settleNewLineColour(id);
+  }
+
   async toggle(station: number, id: number, game: number, tier?: StopTier, oneWay = false) {
     if (game !== gameStamp.peek()) return;
     const line = clickWorld()?.save.lines.find((l) => Number(l.id) === id);
@@ -1823,13 +1848,7 @@ export class Tools {
     }
     // T-2766: answered once the world holds it, its network once the clicks stop
     const a = await edit(change, false, false, "rows", game);
-    if (!a.ok || game !== gameStamp.peek()) return;
-    if (tool.peek() === "line" && lineDraft.peek().line === id) {
-      const latest = clickWorld()?.save.lines.find((l) => Number(l.id) === id);
-      if (latest) lineDraft.value = { line: id, stops: planStopsOf(latest).map(Number) };
-    }
-    this.noteFast(id);
-    void settleNewLineColour(id);
+    if (a.ok && game === gameStamp.peek()) this.stopEdited(id);
   }
 
   /** T-1899: whether a stop edit on `id` picks its train type by the track: while it is the new line

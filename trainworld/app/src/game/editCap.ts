@@ -76,6 +76,7 @@ function isQuiet(op: EditOp, w: WorldView): boolean {
     case "insertStop":
     case "toggleStop":
     case "oneWayStop":
+    case "platformStop":
     case "dropStop":
     case "endLineAt":
     case "orderStops":

@@ -418,6 +418,11 @@ function applyInner(op: EditOp): Applied {
       const out = op.autoFast ? withAutoFast(a, op.line, set) : { r: set() };
       return out.r === 2 ? { ...out, r: INSERT_REFUSED } : out;
     }
+    case "platformStop": {
+      const set = () => a.platform_stop(op.line, op.station, op.side);
+      const out = op.autoFast ? withAutoFast(a, op.line, set) : { r: set() };
+      return out.r === 2 ? { ...out, r: INSERT_REFUSED } : out;
+    }
     case "dropStop": {
       const r = a.drop_stop(op.line, op.index);
       return { r: r === 0 ? 0 : DROP_REFUSED };

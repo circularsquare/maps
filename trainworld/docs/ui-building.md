@@ -1215,6 +1215,16 @@ running line's trains stop at then wins over one they do; then the nearest.
   the click's row: "Shift click to add a one way stop" on a station that can be added (not on a loop), "Shift click
   to stop one way only" on a stop between the ends of an open line served both ways, "Shift click to stop both
   ways" on one made one way.
+  **Pick platforms** (T-4749, Anita 2026-11-29; a toggle in the bar at the bottom left for train and tram lines,
+  remembered in the browser, mouse and touch alike; `platformStop`, `TrackApi::platform_stop`, `line_platforms`): on an
+  open line each station that can serve one way gets a round button per platform in place of its marker, an arrow
+  inside the way its trains run: a through station two, each set off from the middle to the side its trains keep to
+  (right of their way, left with keep left), a one-way or one-track station one. A button is in the line's colour
+  where its trains stop there, white with a grey ring where they don't. A click turns that platform alone on or off
+  (track-and-service.md "Platform stops"); it shows at once and the worker's answer replaces it. Its tag reads "Click
+  to add a stop at this platform" or "Click to remove the stop at this platform" under the station's name, then the
+  marker's right-click row. A loop, a station the line can't reach, and a station with neither (a dead end) keep the
+  plain marker; the right click works on a button as on the marker.
   A **right click** (or a finger held 500 ms on the marker, moving up to 8 px; the lift adds nothing) closes, opens
   or turns a loop where the marker offers one (the loop items below); anywhere else it changes nothing and the tag
   says why for four seconds: "Trains would have to reverse to close a loop" ("Trams" on a tram line) on the first

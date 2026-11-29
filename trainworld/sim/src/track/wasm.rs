@@ -1121,6 +1121,7 @@ mod touched;
 mod kept;
 mod copy;
 mod trip_memo;
+mod platforms;
 
 /// What buying the cars the running lines need beyond `fleet` costs, US$M.
 fn trains_to_buy(w: &TrackWorld, fleet: [u32; FLEETS]) -> f64 {
@@ -1619,6 +1620,33 @@ fn best_slot(net: &Network, old: &[u32], station: u32, memo: &mut HopMemo, ones:
     if old.contains(&station) {
         return None;
     }
+    // T-3348: a station serving one way may go in as another of its group serving one way, which
+    // ever runs best (the clicked one first, so it wins a tie); the return run finds its own
+    let stations: Vec<u32> = std::iter::once(station).chain(net.way_others(station).into_iter().filter(|s| !old.contains(s))).collect();
+    best_slot_among(net, old, &stations, memo, ones)
+}
+
+/// T-4749: `best_insert_with` putting in `station` itself, never another of its group (`best_slot`): a platform button
+/// names the platform.
+fn best_insert_exact(net: &Network, line: u32, station: u32, memo: &mut HopMemo, ones: &[(u32, u8)]) -> Option<(Vec<u32>, Vec<PathEntry>)> {
+    if !net.line_ok(line) {
+        return None;
+    }
+    let old = net.line_stops(line);
+    if !net.line_hand[line as usize] {
+        if let Some(r) = legs::insert(net, old, station, memo, ones).filter(|r| r.0.contains(&station)) {
+            return Some(r);
+        }
+    }
+    if old.contains(&station) {
+        return None;
+    }
+    let (stops, path) = best_slot_among(net, old, &[station], memo, ones)?;
+    Some((every_pass(net, &stops, &path), path))
+}
+
+/// `best_slot` over `stations`, each tried in every slot.
+fn best_slot_among(net: &Network, old: &[u32], stations: &[u32], memo: &mut HopMemo, ones: &[(u32, u8)]) -> Option<(Vec<u32>, Vec<PathEntry>)> {
     let mut best: Option<(Vec<u32>, Vec<PathEntry>)> = None;
     let mut best_len = f64::INFINITY;
     let mut best_spread = None;
@@ -1626,11 +1654,8 @@ fn best_slot(net: &Network, old: &[u32], station: u32, memo: &mut HopMemo, ones:
     // past the stop it turns back at, which the new stop then is (T-3122: its stem grows)
     let slots = if closed(old) { 1..=old.len() - 1 } else { 0..=old.len() };
     let balloon = closed(old) && route_memo(net, old, memo, &[]).is_some_and(|p| net.loop_kind(old, &p) == LoopKind::Balloon);
-    // T-3348: a station serving one way may go in as another of its group serving one way, which
-    // ever runs best (the clicked one first, so it wins a tie); the return run finds its own
-    let stations: Vec<u32> = std::iter::once(station).chain(net.way_others(station).into_iter().filter(|s| !old.contains(s))).collect();
     let mut tries: Vec<Vec<u32>> = vec![];
-    for &station in &stations {
+    for &station in stations {
         tries.extend(slots.clone().rev().map(|slot| {
             let mut stops = old.to_vec();
             stops.insert(slot, station);
@@ -1644,7 +1669,7 @@ fn best_slot(net: &Network, old: &[u32], station: u32, memo: &mut HopMemo, ones:
     // station only the other way's track passes (one leg of a one-way pair) is one lap there, three this way
     if closed(old) && !balloon {
         let rev: Vec<u32> = old.iter().rev().copied().collect();
-        for &station in &stations {
+        for &station in stations {
             tries.extend((1..=rev.len() - 1).rev().map(|slot| {
                 let mut stops = rev.clone();
                 stops.insert(slot, station);

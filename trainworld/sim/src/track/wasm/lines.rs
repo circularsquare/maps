@@ -1323,7 +1323,7 @@ impl TrackApi {
         d.bus.is_none() && d.ferry.is_none() && stops.iter().any(|&s| self.w.net.is_port(s))
     }
 
-    fn train_kept_off(&self, stops: &[u32], station: u32) -> bool {
+    pub(super) fn train_kept_off(&self, stops: &[u32], station: u32) -> bool {
         let net = &self.w.net;
         !net.stops_tram(stops) && !net.tram_stop(station) && stops.first().is_some_and(|&a| net.node_ok(a) && net.node_ok(station) && !net.joined_by(a, station, false) && net.joined(a, station))
     }
@@ -1434,7 +1434,7 @@ fn settle_ones(net: &Network, d: &mut LineData) -> bool {
 
 /// A stop edit's one-way stops (`settle_ones`) and then its picks (`settle_picks`) settled on `d`, line `id` as it
 /// stands before the edit. False when the one-way stops have no route.
-fn settle_stops(net: &Network, id: u32, d: &mut LineData, force: Option<(u32, bool)>) -> bool {
+pub(super) fn settle_stops(net: &Network, id: u32, d: &mut LineData, force: Option<(u32, bool)>) -> bool {
     if !settle_ones(net, d) {
         return false;
     }
@@ -1449,7 +1449,7 @@ fn settle_stops(net: &Network, id: u32, d: &mut LineData, force: Option<(u32, bo
 /// takes none (`smart_picks`). So a click on one leg of a split takes the other leg's station for the other way, and
 /// two stations listed stay two stops (T-3605). `force`: a station whose pick is made again (true) or dropped
 /// (false), the shift click on a one-way station.
-fn settle_picks(net: &Network, id: u32, d: &mut LineData, force: Option<(u32, bool)>) {
+pub(super) fn settle_picks(net: &Network, id: u32, d: &mut LineData, force: Option<(u32, bool)>) {
     if d.bus.is_some() || d.ferry.is_some() {
         d.picks.clear();
         return;

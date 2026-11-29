@@ -24,7 +24,7 @@ const KINDS = (): Kind[] => (kinds ??= [
 ]);
 
 /** T-4114: the ops that can change which edges a line's strokes draw */
-const LINE_PATH_OPS = new Set<EditOp["op"]>(["toggleStop", "insertStop", "oneWayStop", "setStops", "dropStop", "endLineAt", "stopPassed", "orderStops", "sortStops", "turnEnd", "openLoop", "removeLine"]);
+const LINE_PATH_OPS = new Set<EditOp["op"]>(["toggleStop", "insertStop", "oneWayStop", "platformStop", "setStops", "dropStop", "endLineAt", "stopPassed", "orderStops", "sortStops", "turnEnd", "openLoop", "removeLine"]);
 
 /** the edges a rail line's strokes draw: its plan's path and its return run's */
 export function lineEdges(api: TrackApi, line: number): Uint32Array {

@@ -1,7 +1,7 @@
 // Tool hints/messages at the map's bottom left; confirmations in a centered modal.
 
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { ask, lineDraft, loopTap, selection, tool } from "../game/ui";
+import { ask, lineDraft, loopTap, platformButtons, selection, tool } from "../game/ui";
 import { linesByNum, notice, stationNames, stationsById, world } from "../game/world";
 import { cancelLink, fromBusStop, joining, linking } from "../game/links";
 import { live } from "../map/live";
@@ -166,6 +166,9 @@ function Notice() {
           <span>{sq}{t("toolNotes.editing", { name: editing.name, stops: editing.stops.length })}</span>
           <span class="bus-acts">
             {loopButton(editing.stops.length >= 2 && !world.value?.lineStats[editing.id]?.bus)}
+            {!world.value?.lineStats[editing.id]?.bus && (
+              <button class={"btn text" + (platformButtons.value ? " on" : "")} aria-pressed={platformButtons.value} onClick={() => (platformButtons.value = !platformButtons.value)}>{t("toolNotes.platforms")}</button>
+            )}
             <button class="btn text" onClick={() => live.tools?.exit()}>{t("toolNotes.done")}</button>
           </span>
         </p>

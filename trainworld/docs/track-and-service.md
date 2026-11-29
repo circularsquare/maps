@@ -1440,6 +1440,18 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   again, it is served both ways. Taken out, it loses the setting. Saved in `LOS1`. The case: legs that split and
   join again with one leg two-way (a bypass joined to the far track, notes/T-3672.md), where a line listing both
   side platforms otherwise stops at the two-way one both ways and zigzags.
+- **Platform stops** (T-4749, Anita 2026-11-29: "one for each stoppable platform. each one should add a one-way stop";
+  `TrackApi::platform_stop`, `line_platforms` in `track/wasm/platforms.rs`): the line tool's platform buttons (ui-building.md)
+  turn one platform of a station on or off for an open rail line, the others as they were. A through station that can
+  be a one-way stop the player sets has two, one per side its trains arrive by; a one-way station or a one-track
+  station on double track one. Off to on: a station no stop goes in as itself (never another of its group, unlike a
+  plain click) as a one-way stop the player set by that side, or for a one-platform station a stop with no pick; a
+  station already stopped at the other way (another stop's pick) becomes a stop served both ways. On to off: a through
+  station served both ways becomes a one-way stop served by the other side; a stop's only platform goes, and its pick,
+  if it has one, becomes the stop served one way; a pick is dropped, its stop served one way. At the line's ends a
+  through station's two are one stop (it is served as any stop there) and either click takes it out. The side is
+  weighed again on later edits as any one-way stop the player set (above), so a platform whose trains would have to
+  turn back more is served by the other.
 - **Boarding-only and disembarking-only stops** (T-4013, a player's request; `LineData::only`, `TrackApi::set_stop_only`,
   notes/T-4013.md): a stop of a rail line (train or tram) can be kept to boarding only (riders get on, never off) or
   disembarking only (off, never on), on both runs; trains still stop and stand the dwell there. Kept per station of
