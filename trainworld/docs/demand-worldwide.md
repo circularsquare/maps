@@ -269,6 +269,14 @@ Tier 0 with census tracts and a household travel survey; notes/T-458.md has the 
   straight-line distances, with the bands under 4 km as one (2 km zones cannot split them):
   d^-1.8 exp(-d/19 km), mean 8.5 km as the survey's. Other Brazilian metros have published OD
   surveys (the odbr R package gathers them); IBGE's census has no workplace table by small area.
+- **Jobs of the plan rows** (T-3747; every row but sao): RAIS's active jobs by establishment (MTE, 2025). A
+  firm's jobs sit at its CEP's work addresses in IBGE's CNEFE 2022 (schools, health, farms, other non-dwellings; a CEP
+  with none at its dwellings), else at its CEP prefix's (five digits) in its municipio, else at the municipio's.
+  Public bodies' jobs (natureza 1xxx, empresas publicas, economia mista) and those of firms working at clients' sites
+  (CNAE 78, 8011, 8111, 8121) are spread over their municipio by the proxy, public ones scaled to PNAD Continua's
+  public employees by state (Brasilia's RAIS holds 2.9 times its own). Then jobs by the proxy bring the row up to
+  its people at work, PNAD's rate by state (0.38 Maranhao to 0.54 Santa Catarina) x its people: informal work,
+  own-account work and employers. A row whose formal jobs pass that keeps them.
 - **Everyday rates** (T-509) are Brazil's from the OD 2017 microdata ("Everyday trip rates"
   below): errands 0.106, social 0.057, medical 0.044 outings a resident; the decay lengths are the
   worldwide set (T-637).
