@@ -136,7 +136,8 @@ not carried; the gate decides them afresh.
 A European country's units outside Europe (France's
 overseas départements) are not zoned as that country's; territories geoBoundaries lists apart (Guadeloupe, Martinique,
 French Guiana, the Caribbean Netherlands) are zoned as countries of their own (`world_plan.NE_INSIDE`, T-3762). A zone row has `kind` "zone", is named after its most populous unit (before
-any "/"), and has its origin at the densest square km of the unit it is named after (T-1762; Korea's grouped zones: of the zone).
+any "/"; a zone holding a GHSL urban centre of 100,000 people, `CENTRE_NAME_MIN`, after the biggest one, T-1995: Newcastle, not
+Lake Macquarie, unless the unit's name already is the centre's, its FUA's or its bracketed one), and has its origin at the densest square km of the unit it is named after (T-1762; Korea's grouped zones: of the zone).
 Three rules after the merge, in every country (T-1984):
 - **A city is not cut**: where zones each holding a fifth of the people of a GHS-FUA's main urban
   centre split it (the FUA over **1M**, its units, half their people in it, holding 1M of the free
@@ -308,7 +309,7 @@ from the GHSL non-residential built-up layer (T-012). A country's non-city zones
 country's city adapter (Toronto's for Canada, T-277) with `kind: "zone"`.
 
 **Names.** A non-city zone is named after its unit ("Worcester County" in the US, the census
-subdivision's name in Canada); a merged zone after its most populous unit. A zone of grouped units
+subdivision's name in Canada); a merged zone after its most populous unit, or the biggest urban centre in it (`world_plan.centre_name`). A zone of grouped units
 (Korea) is named after the group holding its densest square km, without "-si" or "-gun"; a group
 that is a gu takes its metropolitan city's name ("Ulsan"). That is the registry's
 name, which every join rewrites; the game shows its own (T-825, `app/src/game/zoneNames.ts`):

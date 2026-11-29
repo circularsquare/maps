@@ -428,6 +428,8 @@ CUT_OFF_TOUCH_M = 100.0  # units this near count as land neighbours (slivers bet
 # Adelaide in two; the Red River and Mekong deltas' big FUAs are countryside round smaller centres, not cut)
 FUA_WHOLE = 1_000_000
 FUA_CUT_SHARE = 0.2
+# a zone with a GHSL urban centre of this many people (centroid in it) is named after the biggest one (T-1995)
+CENTRE_NAME_MIN = 100_000
 # a zone's unit (not its most populous) with this many free people in pieces over SCATTER_KM from the rest of the
 # zone is dead space (T-1984: "Unincorporated NT" put Yulara, Nhulunbuy and Alyangula in Darwin's zone, T-1857)
 SCATTER_KM = 100.0
@@ -2926,6 +2928,52 @@ def fua_centres(iso, least):
     return out
 
 
+def centre_label(centre, fua):
+    """T-1995: an urban centre's name, its bracketed common name first (UCDB's "Bayamón [San Juan]"), else the
+    FUA's name when the centre's has no Latin form."""
+    return next((s for s in (*re.findall(r"\[(.+?)\]", centre), centre, fua) if latin(s)), fua)
+
+
+_CENTRES = {}
+
+
+def centre_name(geom, unit_name="", unit_geom=None):
+    """T-1995: (name, people, names of the FUAs holding it) of the biggest GHSL urban centre (UCDB R2024A) whose centroid lies in `geom`
+    (Mollweide) and holds CENTRE_NAME_MIN people or more, else None. A zone named for its most populous unit shows a
+    suburb (Newcastle as Lake Macquarie); the centre is the city. UCDB sometimes names a centre for a town in it
+    (Dhaka's is "Savar", Townsville's "Thuringowa Central"): when `unit_name` already is the centre's name, its FUA's or
+    its bracketed common name (or holds it, "Greater Geelong"), or holds the centre's centroid (Townsville), the unit's
+    name stands (None)."""
+    if not _CENTRES:
+        lay = "GHS_UCDB_THEME_GENERAL_CHARACTERISTICS_GLOBE_R2024A"
+        uc = pyogrio.read_dataframe(UCDB, layer=lay, columns=["ID_UC_G0", "GC_UCN_MAI_2025", "GC_POP_TOT_2025"], read_geometry=False)
+        cen = pyogrio.read_dataframe(UCDB, layer="UC_centroids")
+        info = {i: (str(n), float(p)) for i, n, p in zip(uc.ID_UC_G0, uc.GC_UCN_MAI_2025, uc.GC_POP_TOT_2025) if p >= CENTRE_NAME_MIN}
+        pts = [(i, g) for i, g in zip(cen.ID_UC_G0, cen.geometry) if i in info]
+        _CENTRES["info"] = [info[i] for i, _ in pts]
+        _CENTRES["tree"] = STRtree([g for _, g in pts])
+        _CENTRES["pts"] = [g for _, g in pts]
+        fua, fgeom = load_fua()
+        _CENTRES["fua"], _CENTRES["ftree"] = [str(n) for n in fua.eFUA_name], STRtree(fgeom)
+    hit = sorted(_CENTRES["tree"].query(geom, predicate="contains"), key=lambda k: -_CENTRES["info"][int(k)][1])
+    for k in hit:
+        name, pop = _CENTRES["info"][int(k)]
+        label = centre_label(name, "")
+        if not label:
+            continue
+        fuas = [_CENTRES["fua"][int(j)] for j in _CENTRES["ftree"].query(_CENTRES["pts"][int(k)], predicate="within")]
+        key = lambda s: "".join(c for c in ascii_name(s).lower() if c.isalpha())
+        mine = key(unit_name)
+        if unit_geom is not None and unit_geom.contains(_CENTRES["pts"][int(k)]):
+            return None
+        for alias in (label, name, *re.findall(r"\[(.+?)\]", name), *fuas):
+            a = key(re.sub(r"\s*\[.*?\]", "", alias))
+            if len(a) >= 3 and a in mine:
+                return None
+        return label, pop, fuas
+    return None
+
+
 def big_fuas(zby, ids, iso, least=FUA_WHOLE):
     """T-1984: country `iso`'s GHS-FUAs of `least` people or more whose units (FUA_SHARE of their free people in it)
     among `ids` hold `least` free people too: ({unit: (FUA index, name)} of those units, {(FUA index, name): {unit:
@@ -2934,7 +2982,7 @@ def big_fuas(zby, ids, iso, least=FUA_WHOLE):
     cs = fua_centres(iso, least)
     centres = {f: g for f, _, _, _, g in cs}
     # the centre's name, its bracketed common name first (UCDB's "Bayamón [San Juan]"), else the FUA's
-    label = {f: next((s for s in (*re.findall(r"\[(.+?)\]", c), c, n) if latin(s)), n) for f, n, _, c, _ in cs}
+    label = {f: centre_label(c, n) for f, n, _, c, _ in cs}
     got, core = {}, {f: {} for f in centres}
     for i in ids:
         u = zby[i]
@@ -3757,8 +3805,11 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
                 us = [by[best[3]]] + [u for u in us if u.id != best[3]]  # the unit it leads with holds its origin
             lon, lat = INV.transform(best[1], best[2])
             tz = COUNTRY_TZ.get(iso) or tf.timezone_at(lng=lon, lat=lat) or tf.closest_timezone_at(lng=lon, lat=lat)
-            name = fz[1] if fz and latin(fz[1]) else zone_name(named[0].name, iso)
-            if iso == "KOR" and level is not None and re.search(r"-gu( \[|$)", named[0].name) and named[0].parents and not fz:
+            cn = None if fz and latin(fz[1]) else centre_name(g, zone_name(named[0].name, iso), named[0].geom)
+            if cn and zone_name(cn[0], iso) != zone_name(named[0].name, iso):
+                log(f"  zone named {zone_name(cn[0], iso)} (urban centre of {cn[1]:,.0f}; FUA {'/'.join(cn[2]) or '-'}), not {zone_name(named[0].name, iso)} (T-1995)")
+            name = fz[1] if fz and latin(fz[1]) else zone_name(cn[0], iso) if cn else zone_name(named[0].name, iso)
+            if iso == "KOR" and level is not None and re.search(r"-gu( \[|$)", named[0].name) and named[0].parents and not fz and not cn:
                 name = named[0].parents[0][1]  # a gu is a district of a metropolitan city: the city (Ulsan)
             if name in names and iso in ("USA", "PRI"):  # Jefferson County in many states: with its state
                 name = named[0].name
