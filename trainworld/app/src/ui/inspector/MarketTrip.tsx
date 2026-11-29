@@ -62,13 +62,13 @@ function carEquation(c: CarCost): string {
   return `${equation(terms, c.total)}\n${tr("marketTrip.dollarWeight", unitText(c.w))}`;
 }
 
-/** The train's effective time as an equation (T-3404): the main route's terms in the order of the rows, with
- * the walks as the felt minutes the market knows them by, adding up to the route's own sum. T-3822: the
- * model's figure is the mean over every trip between the two ends, by trips, not riders, on zone pairs that
- * each pool their own stations and routes, so no term takes the route to it; a line says what it is. */
-function trainEquation(t: MarketPeriod, r: TripRoute, sc: number, w: number): string {
+/** The main route's effective time as terms (T-3404), in the order of the rows, with the walks as the felt
+ * minutes the market knows them by. T-3936: their sum is the route's own figure; the model's (`railPerceived`)
+ * is the mean over every trip between the two ends, by trips, not riders, on zone pairs that each pool their own
+ * stations and routes (T-3822), so no term takes the route to it. */
+function trainTerms(t: MarketPeriod, r: TripRoute, sc: number, w: number): Term[] {
   const felt = { ...t, pairs: t.pairs.map((p) => ({ ...p, accessMin: p.accessPerceived, egressMin: p.egressPerceived })) };
-  const terms: Term[] = routeTerms(felt, r).filter((x) => x.perceived !== 0 || x.unit === "usd").map((x) => {
+  return routeTerms(felt, r).filter((x) => x.perceived !== 0 || x.unit === "usd").map((x) => {
     // T-3622: the fare in the money the rider pays (the Fare row's), not in the curve's dollars. T-3627: at the
     // travellers' weight, as the choice weighs it and the car and plane rows show it, not the route search's
     if (x.id === "fare") return { label: termLabel(x.id), real: usd(x.real * sc), weight: w, perceived: x.real * sc * w, usd: true }; // i18n-ignore: term id
@@ -80,7 +80,6 @@ function trainEquation(t: MarketPeriod, r: TripRoute, sc: number, w: number): st
       ...(x.unit === "usd" ? { usd: true } : {}),
     };
   });
-  return `${equation(terms)}\n${tr("marketTrip.routeOwn")}`;
 }
 
 /** By car: the drive, its running costs, parking, any crossing, and the effective time. `parts`
@@ -455,6 +454,7 @@ export function MarketTrip({ m }: { m: MarketShown }) {
   const cities = m.near && m.near.gid < 0 && (m.fars ?? [m.far]).every((f) => f.gid < 0);
   const tripsDay = tr("tripInspector.tripsDay", { trips, day });
   // i18n-ignore: term ids
+  const ownTerms = main ? trainTerms(t, main, sc, travelWeight(startCountry)) : [];
   const stationTerms = ([["wait", tm?.wait ?? 0], ["ride", tm?.ride ?? 0], ["walk between stations", tm?.xfer ?? 0]] as [string, number][]).filter(([, v]) => v > 0).map(([l, v]) => `${termLabel(l)} ${num1(v)}`).join(" + ");
   return (
     <>
@@ -504,9 +504,13 @@ export function MarketTrip({ m }: { m: MarketShown }) {
                 <span class="val w-num">{pctShare(t.served)}</span>
               </li>
             )}
+            <li data-tip={`${equation(ownTerms)}\n${tr("marketTrip.routeOwn")}`}>
+              <span class="grow">{tr("tripText.effectiveTime")}</span>
+              <span class="val">{minText(ownTerms.reduce((s, x) => s + x.perceived, 0))}</span>
+            </li>
             {Number.isFinite(t.railPerceived) && (
-              <li data-tip={trainEquation(t, main, sc, travelWeight(startCountry))}>
-                <span class="grow">{tr("tripText.effectiveTime")}</span>
+              <li data-tip={tr("marketTrip.averageTip")}>
+                <span class="grow">{tr("marketTrip.averageRow")}</span>
                 <span class="val">{minText(t.railPerceived)}</span>
               </li>
             )}
