@@ -19,6 +19,7 @@ entries before the cut are in git history and in
 artifacts/trainworld/T-4120/.
 
 ## Track
+- 2026-11-29 (T-3965, tw/track): the sandbox starts get their stations as anchors from realsave through T-3961's own merge, not a converter of their own; realsave reads no ground, so the game prices joined pieces again on load. notes/T-3965.md
 
 - 2026-11-29 (T-4043): Stations have ids of their own, not saved; reading a station names no id, so a copy to another node is a new station and only a join names one. LSJ1 lists extra stop nodes (save level 46).
 - 2026-11-28 (Anita, T-4663): A raised or lowered stretch that runs to a dead end does not ramp back down at that end ("no track should not ramp back down").
