@@ -2766,6 +2766,7 @@
   "tripText.car": "Row label in the trip panels: what the car costs in dollars.",
   "tripText.countedHere": "Added inside a route hover. part: 12%. riders: 312k.",
   "tripText.drive": "Row label in the trip panels: minutes driving.",
+  "tripText.driveRoad": "Row label in the By car section of the trip panels, its value the minutes driving. road: the drive's km of road, e.g. \"170 km\" (T-4742: the road distance, longer than the straight line where the road goes around a bay).",
   "tripText.effectiveTime": "Row label in the trip panels: the minutes of a trip with waits, walks, crowding and the fare weighed as the model weighs them.",
   "tripText.equation": "Effective time hover of a trip: the sum of its parts. terms: 'Walk 8 × 1.5 + wait 3 + ride 6' (already worded). total: 21 min.",
   "tripText.fare": "Row label in the trip panels: the fare in dollars.",

@@ -2769,6 +2769,7 @@
   "tripText.car": "Car",
   "tripText.countedHere": ", {part} of the {riders} counted here",
   "tripText.drive": "Drive",
+  "tripText.driveRoad": "Drive {road}",
   "tripText.effectiveTime": "Effective time",
   "tripText.equation": "{terms} = {total}",
   "tripText.fare": "Fare",

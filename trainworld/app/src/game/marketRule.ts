@@ -272,10 +272,17 @@ export function carCost(km: number, park: number, crossings: Crossing[], drive: 
   return { km, roadKm, routed: drive !== RULE_DRIVE, driveMin, cu, runUsd, parkMin, crossings, w, total };
 }
 /** The parts of a car cost the sim gave as `total` perceived minutes over a mean distance of `km`
- * (its 6 km area pairs trip weighted): the drive, its running and the crossings by the rule and the
- * places' `drive`, which are linear in the distance, and parking (the far areas' mean) the rest. */
-export function carPartsOf(km: number, total: number, crossings: Crossing[], drive: Drive, w: number, cu: number): CarCost {
+ * (its 6 km area pairs trip weighted): the drive and its road km as the sim gave them (T-4742: each
+ * area's own detour round water included; NaN: the places' `drive` by the rule), its running and the
+ * crossings, and parking (the far areas' mean) the rest. */
+export function carPartsOf(km: number, total: number, crossings: Crossing[], drive: Drive, w: number, cu: number, driveMin = NaN, roadKm = NaN): CarCost {
   const c = carCost(km, 0, crossings, drive, w, cu);
+  if (Number.isFinite(driveMin) && Number.isFinite(roadKm)) {
+    c.driveMin = driveMin;
+    c.roadKm = roadKm;
+    c.runUsd = (roadKm * cu) / CAR_SHARED_BY;
+    c.total = driveMin + c.runUsd * w + crossings.reduce((s, x) => s + crossingMin(x, w), 0);
+  }
   return { ...c, parkMin: Math.max(0, total - c.total), total };
 }
 /** A crossing's perceived minutes: its minutes and each person's share of the fare at `w` a dollar. */
@@ -597,7 +604,7 @@ export function rowsAnswer(from: MarketEnd, to: MarketEnd, day: number): (Market
     const n = trips * longerShare(day, q);
     return {
       round: 0, trips: n, rail: 0, air: n * c.air, car: n * c.carShare,
-      railPerceived: NaN, otherPerceived: NaN, carPerceived: car ? car.total : NaN, refPerceived: c.refMin,
+      railPerceived: NaN, otherPerceived: NaN, carPerceived: car ? car.total : NaN, refPerceived: c.refMin, driveMin: car ? car.driveMin : NaN, roadKm: car ? car.roadKm : NaN,
       km: c.km, zonePairs: 0, served: 0, baseFarePerceived: 0, minPerUsd: curveWeight(), why: "noRail", pairs: [], routes: [], cut: 0, everyday: { legs: 0, rail: 0, walk: 0 }, commute: { legs: 0, rail: 0 },
     };
   });

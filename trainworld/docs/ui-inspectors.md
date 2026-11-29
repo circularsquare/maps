@@ -1221,10 +1221,11 @@ title is "Trip" with no line under it naming the ends: the map marks them [T-125
   main route's share ("43% of train users between these cities take this exact route", "places"
   when an end is a 6 km area or a selection) and up to four other routes (routes under 0.5% of the riders are left out,
   but while any rail rider is counted the biggest route stays, so riders spread thin over many
-  station pairs still show their trip [T-1500]); **By car** [T-1148]: Drive (15 minutes plus the
-  road at 85 km/h), Running costs (each person's dollars), Parking, any Channel crossing or Ferry
-  to Hokkaido (each person's fare and its minutes) and Effective time, whose hover is the sum; the
-  parts follow from the sim's minutes and mean distance by the rule (`carPartsOf` in
+  station pairs still show their trip [T-1500]); **By car** [T-1148]: Drive with its road km in
+  the label ("Drive 178.3 km", T-4742), Running costs (each person's dollars), Parking, any Channel
+  crossing or Ferry to Hokkaido (each person's fare and its minutes) and Effective time, whose hover
+  is the sum; the drive's minutes and road km are the sim's, trip weighted over the 6 km area pairs
+  with each area's own detour around water (T-2424), the rest follows by the rule (`carPartsOf` in
   `game/marketRule.ts`), parking the rest; **By plane** where the pair flies (one far place): the
   drives to and from the airports, 135 minutes at them, the flight, the fare and the effective
   time, from the market rows; the car's and the plane's money at the travellers' mean minutes a
@@ -1324,7 +1325,7 @@ title is "Trip" with no line under it naming the ends: the map marks them [T-125
   main route" (the two own sums' difference in minutes, "+6 min" or "same"; its hover gives both
   sums and each term's difference, "Ride +5.8 min"). The opened route stays open through new rounds
   and periods while the trip is the same. "By car" and "By walking" read the same
-  way. Car: **Drive** (real minutes; its hover the straight line, the road length and the average
+  way. Car: **Drive** with its road km in the label (real minutes; its hover the straight line, the road length and the average
   speed of this drive, `DemandApi.trip`'s road km over its minutes), **Parking** (minutes, with the
   price of parking and any congestion charge counted as minutes), **Car ownership** (dollars) and
   Effective time ("Drive 17.6 × 1.33 + parking 67.3 + ownership $1.99 × 3 = 97 min"). Walking: one

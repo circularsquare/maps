@@ -307,6 +307,10 @@ export interface MarketPeriod {
   railPerceived: number;
   carPerceived: number;
   refPerceived: number;
+  /** T-4742: the car's real minutes on the road and its road km, each zone pair's own detour included, trip
+   * weighted; NaN no car */
+  driveMin: number;
+  roadKm: number;
   /** the zone pairs' mean distance, km, and how many were counted */
   km: number;
   zonePairs: number;
@@ -351,6 +355,7 @@ export function readMarketPeriod(v: Float64Array, at: RouteNodes): MarketPeriod 
     everyday: { legs: v[19], rail: v[20], walk: v[21] },
     commute: { legs: v[22], rail: v[23] },
     otherPerceived: nan(v[24]),
+    driveMin: nan(v[25]), roadKm: nan(v[26]),
   };
 }
 
@@ -442,6 +447,8 @@ export function mergeMarketPeriods(xs: (MarketPeriod | null)[], label: (r: TripR
     // T-991: ends with no trips worked out (not open) still carry a distance and a car, by place
     carPerceived: trips > 0 ? wmean((p) => p.carPerceived, (p) => p.trips) : wmean((p) => p.carPerceived, () => 1),
     refPerceived: wmean((p) => p.refPerceived, (p) => p.trips),
+    driveMin: trips > 0 ? wmean((p) => p.driveMin, (p) => p.trips) : wmean((p) => p.driveMin, () => 1),
+    roadKm: trips > 0 ? wmean((p) => p.roadKm, (p) => p.trips) : wmean((p) => p.roadKm, () => 1),
     km: trips > 0 ? wmean((p) => p.km, (p) => p.trips) : wmean((p) => p.km, () => 1), zonePairs: sum((p) => p.zonePairs),
     served: trips > 0 ? sum((p) => p.trips * p.served) / trips : 0,
     why: rail + everyday.rail + commute.rail > 0 ? "" : top.why,

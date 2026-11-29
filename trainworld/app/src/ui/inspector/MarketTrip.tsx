@@ -93,7 +93,7 @@ function CarRows({ total, parts, where }: { total: number; parts: CarCost | null
           <li data-tip={c.routed
             ? tr("marketTrip.driveRouted", { road: distance(1000 * c.roadKm) })
             : tr("marketTrip.driveRule", { road: distance(1000 * c.roadKm), speed: speed(CAR_KMH), detour: ROAD_DETOUR, fixed: DRIVE_FIXED_MIN })}>
-            <span class="grow">{tr("tripText.drive")}</span>
+            <span class="grow">{tr("tripText.driveRoad", { road: roughDistance(1000 * c.roadKm) })}</span>
             <span class="val">{minText(c.driveMin)}</span>
           </li>
           <li data-tip={tr("marketTrip.runningTip", { rate: perKm(c.cu), people: CAR_SHARED_BY })}>
@@ -402,7 +402,7 @@ export function MarketTrip({ m }: { m: MarketShown }) {
   // the crossings when every far place shares them; the car's parts then follow from the sim's minutes
   const cross = marketRowsReady.value ? crossingSet(ends) : null;
   const startCountry = marketRow(m.end === "work" && one >= 0 ? one : ends.near)?.country;
-  const carParts = cross && Number.isFinite(t.carPerceived) ? carPartsOf(t.km, t.carPerceived, cross.crossings, cross.drive, travelWeight(startCountry), pairCarUsd(marketRow(ends.near), one >= 0 ? marketRow(one) : null)) : null;
+  const carParts = cross && Number.isFinite(t.carPerceived) ? carPartsOf(t.km, t.carPerceived, cross.crossings, cross.drive, travelWeight(startCountry), pairCarUsd(marketRow(ends.near), one >= 0 ? marketRow(one) : null), t.driveMin, t.roadKm) : null;
   // T-1148: from a selection or a 6 km area, the whole places' trips as the solve split them, beside it
   const pair = one >= 0 && !(m.near && m.near.gid < 0) ? pairFigures(ends.near, one) : null;
   const bare = m.unbuilt ?? [];

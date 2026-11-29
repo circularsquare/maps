@@ -6,7 +6,7 @@
 
 import { Fragment } from "preact";
 import { HelpTopicButton } from "../HelpPanel";
-import { capitalise, count, distance, distUnit, exact, speed } from "../../game/format";
+import { capitalise, count, distance, distUnit, exact, roughDistance, speed } from "../../game/format";
 import { modeColours } from "../../game/palette";
 import { PERIODS } from "../../game/periods";
 import { transitParts, tripTransit } from "../../game/transitModes";
@@ -488,7 +488,7 @@ export function TripInspector() {
       <div class="h">{tr("tripText.byCar")}</div>
       {t.apart ? <p class="muted">{noRoad()}</p> : <ul class="rows">
         <li data-tip={tr("tripInspector.driveTip", { road: distance(1000 * t.driveRoadKm), line: distance(t.driveDistM), speed: speed(t.driveRoadKm / (Math.max(t.driveMin, 0.1) / 60)) }) + (avg ? `\n${avgTip}` : "")}>
-          <span class="grow">{tr("tripText.drive")}</span>
+          <span class="grow">{tr("tripText.driveRoad", { road: roughDistance(1000 * t.driveRoadKm) })}</span>
           <span class="val">{minText(t.driveMin)}</span>
         </li>
         <li data-tip={tr("tripInspector.parkingTip")}>

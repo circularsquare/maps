@@ -11,7 +11,7 @@ use crate::demand::trip::routes;
 
 /// Numbers in the answer's head and per station pair (`IntercityApi::market_trip`); a leg is
 /// `trip::LEG_LEN` numbers.
-pub const MT_HEAD: usize = 25;
+pub const MT_HEAD: usize = 27;
 #[allow(dead_code)]
 pub const MT_PAIR_LEN: usize = 7;
 /// Station pairs under this share of the rail riders are not walked for routes, and routes under
@@ -165,7 +165,8 @@ impl IntercityApi {
     /// commuting end and work at the other, as `selection` counts them: legs a day and rail legs
     /// (the rest drive); then (T-1902) the modes but rail as rail's choice weighs them together
     /// (the reference less ln(rest) over the scale), trip weighted over the same pairs and income
-    /// groups as rail's cost (-1 none). The trips, rail, plane and car above are the longer trips alone; so
+    /// groups as rail's cost (-1 none); then (T-4742) the car's real minutes on the road and its road km, each zone
+    /// pair's own detour included, trip weighted (-1 no car). The trips, rail, plane and car above are the longer trips alone; so
     /// are the station pairs and routes while any longer trip goes by rail, else they carry the
     /// commutes' and everyday outings' rail riders (T-3374).
     ///
@@ -197,6 +198,8 @@ impl IntercityApi {
         if r.car {
             let (from, to) = if dir == 0 { (a, b) } else { (b, a) };
             h[7] = r.car_cost(r.km as f32, m.places[to].park as f32).at(m.places[from].trip_w()) as f64;
+            h[25] = (drive_min(r.km as f32) * r.rt) as f64;
+            h[26] = r.km * (ROAD_DETOUR * r.rk) as f64;
         }
     }
 
@@ -214,6 +217,8 @@ impl IntercityApi {
         h[6] = -1.;
         h[7] = -1.;
         h[24] = -1.;
+        h[25] = -1.;
+        h[26] = -1.;
         let m = &self.m;
         let near: Vec<usize> = (0..w.len()).filter(|&z| w[z] > 0.).collect();
         let fars = self.zones_of(far, far_gid);
@@ -289,6 +294,7 @@ impl IntercityApi {
         let sh = share_out(day as usize, LONGER, q) as f64;
         let (mut all, mut rail, mut air, mut car) = (0f64, 0f64, 0f64, 0f64);
         let (mut rc, mut rc_w, mut cc, mut cc_w, mut ref_c, mut km, mut served, mut n) = (0f64, 0f64, 0f64, 0f64, 0f64, 0f64, 0f64, 0f64);
+        let (mut drive_m, mut road_km) = (0f64, 0f64);
         // (access, egress) -> rail trips, rail trips x access minutes, x egress minutes: the longer
         // trips' in `by`, the commutes' and everyday outings' in `by_o`
         let mut by: HashMap<(u32, u32), (f64, f64, f64)> = HashMap::new();
@@ -320,7 +326,8 @@ impl IntercityApi {
                 let (from, to) = (&m.places[za.place], &m.places[zb.place]);
                 let split = r.split_car(from, to);
                 let d = m.zone_km(za, zb) as f32;
-                let car_cost = r.zone_car(d, zb.park, m.zone_ratios(&r, za, zb));
+                let (rt, rk) = m.zone_ratios(&r, za, zb);
+                let car_cost = r.zone_car(d, zb.park, (rt, rk));
                 // T-1431: each income group of the place the trip starts from, as the pass
                 // (T-1520: one logsum at the groups' mean)
                 let gs = from.groups();
@@ -334,6 +341,8 @@ impl IntercityApi {
                 if r.car {
                     cc += t * car_cost.at(from.w() * fm) as f64;
                     cc_w += t;
+                    drive_m += t * (drive_min(d) * rt) as f64;
+                    road_km += t * (d * ROAD_DETOUR * rk) as f64;
                 }
                 let solvable = self.solvable(a, bb);
                 let mut offered = false;
@@ -480,6 +489,8 @@ impl IntercityApi {
         }
         if cc_w > 0. {
             h[7] = cc / cc_w;
+            h[25] = drive_m / cc_w;
+            h[26] = road_km / cc_w;
         }
         if all > 0. {
             h[8] = km / all;
