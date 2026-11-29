@@ -96,10 +96,30 @@ pub fn secs(moves: &[Move], r: usize, d: f64, hw: f64, ofs: f64, row: usize) -> 
     }
     let (half, k) = (0.5 * hw, key_of(d, ofs));
     let mut best: Option<(f64, f64)> = None;
-    for m in moves.iter().filter(|m| m.run as usize == r && m.row as usize == row) {
-        let dist = apart(m.at, k);
-        if dist < half && best.map_or(true, |b| dist < b.0) {
-            best = Some((dist, m.secs as f64));
+    let mut look = |ms: &[Move]| {
+        for m in ms.iter().filter(|m| m.run as usize == r && m.row as usize == row) {
+            let dist = apart(m.at, k);
+            if dist < half && best.map_or(true, |b| dist < b.0) {
+                best = Some((dist, m.secs as f64));
+            }
+        }
+    };
+    // the moves are sorted by key, so only those within half a headway of `k` round the clock are read (a second either side
+    // for rounding), lowest first as a scan of them all would, so a tie goes the same way
+    let n = moves.len();
+    if half >= 0.5 * DAY - 2.0 || moves[0].at < 0.0 || moves[n - 1].at > DAY {
+        look(moves);
+    } else {
+        let idx = |x: f64| moves.partition_point(|m| m.at < x);
+        let (lo, hi) = (k - half - 1.0, k + half + 1.0);
+        if lo < 0.0 {
+            look(&moves[..idx(hi)]);
+            look(&moves[idx(lo + DAY)..]);
+        } else if hi > DAY {
+            look(&moves[..idx(hi - DAY)]);
+            look(&moves[idx(lo)..]);
+        } else {
+            look(&moves[idx(lo)..idx(hi)]);
         }
     }
     best.map_or(0.0, |b| b.1.clamp(-MAX_MOVE_S, MAX_MOVE_S))

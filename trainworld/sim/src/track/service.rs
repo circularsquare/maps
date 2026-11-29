@@ -2408,6 +2408,12 @@ impl Service {
         (place != NO_PLACE).then_some(Train { line: l as u32, run, lev, place })
     }
 
+    /// T-4553: whether train `t` runs a timetable of its own (a variant `retime` fitted), as a pair's timed train does while
+    /// the pair holds.
+    pub fn runs_variant(&self, t: Train) -> bool {
+        self.lines.get(t.line as usize).and_then(|ls| ls.runs.get(t.run as usize)).is_some_and(|r| r.var_at(t.lev as usize, t.place) != 0)
+    }
+
     /// T-4548: the key (`moves::key_of`) of a train's departure on a weekday; None where its line no longer has it.
     pub fn place_key(&self, net: &Network, t: Train) -> Option<f64> {
         let lat = self.lattice(net, t.line as usize)?;
@@ -2507,6 +2513,13 @@ impl Service {
     /// kind of day's trains on one reference day (`Boarding::kind_row`).
     #[allow(clippy::too_many_arguments)]
     pub fn run_deps_as(&self, net: &Network, l: usize, r: usize, a: f64, b: f64, row: Option<usize>, out: &mut Vec<Trip>) {
+        self.run_deps_with(net, l, r, a, b, row, false, out)
+    }
+
+    /// `run_deps_as`; `plain`: as the player set the line, every train on its slot's timetable (variant 0) with only the player's
+    /// moves, whatever `retime` fitted and the gap pass moved.
+    #[allow(clippy::too_many_arguments)]
+    fn run_deps_with(&self, net: &Network, l: usize, r: usize, a: f64, b: f64, row: Option<usize>, plain: bool, out: &mut Vec<Trip>) {
         let Some(mut cur) = self.lattice(net, l) else { return };
         let ls0 = &self.lines[l];
         let as_row = |lat: &Lattice| -> Lattice {
@@ -2524,11 +2537,13 @@ impl Service {
         // T-3346 stage 2: the variants were worked out for the pattern the line runs now; an era's
         // trains run the one they ran at the change
         let cur_moves = self.moves_of(l);
-        let timed = ls.timed.is_some() && ls.timed == Some(cur.timing_key(&cur_moves));
+        let timed = !plain && ls.timed.is_some() && ls.timed == Some(cur.timing_key(&cur_moves));
+        let own: Vec<Move> = if plain { moves::player(&cur_moves) } else { vec![] };
+        let cur_mv: &[Move] = if plain { &own } else { &cur_moves };
         for i in 0..=eras.len() {
             let era = if i < eras.len() { as_row(&eras[i].lat) } else { cur };
             let (lat, seg_end) = (&era, if i < eras.len() { eras[i].until } else { f64::INFINITY });
-            let mv: &[Move] = if i < eras.len() { &eras[i].moves } else { &cur_moves };
+            let mv: &[Move] = if i < eras.len() { &eras[i].moves } else { cur_mv };
             // an era is followed by another pattern, whose first departures need its last one
             let lo = if i < eras.len() { seg_start.max(a.min(seg_end - ERA_LOOKBACK_S)) } else { seg_start.max(a) };
             let hi = if i < eras.len() { seg_end } else { b };
@@ -2543,7 +2558,9 @@ impl Service {
                 if d >= a && d < b {
                     let moved = moves::secs(mv, r, d, hw, lat.shift + lat.lead, lat.row_at(d));
                     let draw = d + shifts.iter().find(|x| x.0 as usize == r && x.1 == d).map_or(0.0, |x| x.2) + moved;
-                    let var = if i < eras.len() {
+                    let var = if plain {
+                        0
+                    } else if i < eras.len() {
                         era_var(&eras[i], &ls.runs[r], r, d, lev)
                     } else if timed {
                         ls.runs[r].var_at(lev as usize, place)
@@ -2663,7 +2680,18 @@ impl Service {
     pub fn line_trips(&self, net: &Network, l: usize, t0: f64, t1: f64) -> Vec<Trip> {
         let mut out: Vec<Trip> = vec![];
         if l < self.lines.len() {
-            self.line_window(net, l, t0, t1, &mut vec![], &mut out);
+            self.line_window_as(net, l, t0, t1, false, &mut vec![], &mut out);
+        }
+        out.sort_by(|a, b| a.draw.total_cmp(&b.draw).then(a.run.cmp(&b.run)));
+        out
+    }
+
+    /// `line_trips` as the player set the line (`run_deps_with`'s `plain`): what the 90 s gap pass reads (`TrackWorld::gap_moves`),
+    /// so it reads nothing that it or `retime` worked out from its own moves.
+    pub fn line_trips_plain(&self, net: &Network, l: usize, t0: f64, t1: f64) -> Vec<Trip> {
+        let mut out: Vec<Trip> = vec![];
+        if l < self.lines.len() {
+            self.line_window_as(net, l, t0, t1, true, &mut vec![], &mut out);
         }
         out.sort_by(|a, b| a.draw.total_cmp(&b.draw).then(a.run.cmp(&b.run)));
         out
@@ -2671,6 +2699,11 @@ impl Service {
 
     /// Line `l`'s trips drawn in `[t0, t1)` onto `out`; `buf` is scratch.
     pub(crate) fn line_window(&self, net: &Network, l: usize, t0: f64, t1: f64, buf: &mut Vec<Trip>, out: &mut Vec<Trip>) {
+        self.line_window_as(net, l, t0, t1, false, buf, out)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn line_window_as(&self, net: &Network, l: usize, t0: f64, t1: f64, plain: bool, buf: &mut Vec<Trip>, out: &mut Vec<Trip>) {
         let ls = &self.lines[l];
         if !ls.running {
             return;
@@ -2681,7 +2714,7 @@ impl Service {
         let (a, b) = (t0 - dur - 2.0 * hcap - 60.0, t1 + dur + hcap + HANDOVER_TOL_S + 1.0);
         buf.clear();
         for r in 0..2 {
-            self.run_deps(net, l, r, a, b, buf);
+            self.run_deps_with(net, l, r, a, b, None, plain, buf);
         }
         let eras = self.eras_of(l);
         Self::hand_over(buf, eras, ls.is_loop());
