@@ -28,6 +28,7 @@ const TEXT: Record<string, () => string> = {
   WaterTooLong: () => t("issues.waterTooLong", { distance: roughDistance(30000) }),
   Crossing: () => t("issues.crossing", { ramp: length(onTram() ? 100 : 160) }), // T-3027: the floor, as RampTooShort
   CrossingOverlap: () => t("issues.crossingOverlap"),
+  BesideNoRoom: () => t("issues.besideNoRoom"), // T-1916
   NodeHeading: () => t("issues.nodeHeading"),
   NodeOneSided: () => t("issues.nodeOneSided"),
   TooManyPorts: () => t("issues.tooManyPorts"),

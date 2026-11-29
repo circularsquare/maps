@@ -511,6 +511,9 @@ pub enum Issue {
     BridgeNoRoomJunction,
     /// `BridgeNoRoom` where the water is too near the end of built track.
     BridgeNoRoomBuilt,
+    /// T-1916: a route drawn beside track where no line beside it clears the track (the inside of a
+    /// curve tighter than the spacing) and the plain route would cross it.
+    BesideNoRoom,
     /// A viaduct or cut and cover tunnel over more than `WATER_SPAN_MAX` of unbroken water (T-1930).
     WaterTooLong { edge: u32 },
     Crossing { e1: u32, e2: u32, x: f64, y: f64, overlap: bool },

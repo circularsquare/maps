@@ -1169,6 +1169,7 @@
   "issues.waterTooLong": "Viaducts and cut and cover tunnels cannot cross more than {distance} of open water. Use a bored tunnel.",
   "issues.crossing": "One track is still on its ramp where they cross, so they are less than a level apart. Cross past the end of the ramp. Each level needs at least {ramp} of ramp.",
   "issues.crossingOverlap": "The new track would run on top of existing track.",
+  "issues.besideNoRoom": "There is no room to draw beside the track here.",
   "issues.nodeHeading": "Track alignment error",
   "issues.nodeOneSided": "Track has to run through a station.",
   "issues.tooManyPorts": "Too many tracks meet here.",

@@ -1173,6 +1173,7 @@
   "issues.waterTooLong": "Refusal of a track edit. distance: \"30 km\".",
   "issues.crossing": "Refusal of a track edit: two tracks cross where one is still partway up a ramp, so they are under a full level apart there. ramp: a length, \"160 m\" (\"100 m\" on tram track), the shortest a ramp may be per level.",
   "issues.crossingOverlap": "Refusal of a track edit.",
+  "issues.besideNoRoom": "Refusal of a track edit while drawing beside existing track: the line beside it would have to cross it, as on the inside of a tight curve.",
   "issues.nodeHeading": "Refusal of a track edit.",
   "issues.nodeOneSided": "Refusal of a track edit.",
   "issues.tooManyPorts": "Refusal of a track edit.",
