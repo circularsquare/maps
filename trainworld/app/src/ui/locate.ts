@@ -3,7 +3,7 @@
 // only moves the camera; selecting is the caller's.
 
 import { effect, untracked } from "@preact/signals";
-import { activeCity, CITIES, viewedZone } from "../game/cities";
+import { activeCity, CITIES, viewedZone, type City } from "../game/cities";
 import { makeFrame, type FrameSpec } from "../game/frame";
 import { home } from "../game/home";
 import { fitView } from "../game/loading";
@@ -15,6 +15,7 @@ import { stationZone } from "../game/listScope";
 import { stopsById, world } from "../game/world";
 import { placeAt, zoneAt } from "../game/zones";
 import { live } from "../map/live";
+import { pinFocus } from "../map/zoneFocus";
 import { STATION_BOX_ZOOM } from "../map/stationGeometry";
 
 /** The map at a station: its zoom if that is already closer than where platform boxes show. */
@@ -23,6 +24,14 @@ export function locateStation(lng: number, lat: number) {
   if (!map) return;
   map.jumpTo({ center: [lng, lat], zoom: Math.max(map.getZoom(), STATION_BOX_ZOOM) });
   activeCity.value = zoneAt(lng, lat);
+}
+
+/** The camera at a zone's registry view, focused on that zone (a centre just past its outline, or in a neighbour's, keeps the focus). */
+export function jumpToZone(c: City) {
+  activeCity.value = c.id;
+  viewedZone.value = c.id;
+  pinFocus(c.id, c.center[0], c.center[1]);
+  live.map?.jumpTo({ center: c.center, zoom: c.zoom });
 }
 
 /** A start on the world map: the Americas, Europe and East Asia in view. */
@@ -43,11 +52,14 @@ export function viewStart(start?: string, mode?: string) {
   startAt = null;
   const c = start ? CITIES.find((x) => x.id === start) : undefined;
   if (!at && c && viewedZone.peek() === c.id && live.map && live.map.getZoom() > 9) return; // already there
-  if (c) {
-    activeCity.value = c.id;
-    viewedZone.value = c.id;
+  if (c && !at) jumpToZone(c);
+  else {
+    if (c) {
+      activeCity.value = c.id;
+      viewedZone.value = c.id;
+    }
+    live.map?.jumpTo(at ?? WORLD_VIEW);
   }
-  live.map?.jumpTo(at ?? (c ? { center: c.center, zoom: c.zoom } : WORLD_VIEW));
   // T-801: a start on the map is picked from the zones' zoomed-out bubbles, so Destinations goes on (T-1441)
   if (!c) display.value = { ...display.peek(), commuters: true, commuterEnd: newGameEnd(mode) };
 }
@@ -121,9 +133,7 @@ function atHome(at: string | null, lng: number[], lat: number[]): boolean {
   }
   const c = at ? CITIES.find((x) => x.id === at) : undefined;
   if (!c) return false;
-  activeCity.value = c.id;
-  viewedZone.value = c.id;
-  live.map?.jumpTo({ center: c.center, zoom: c.zoom });
+  jumpToZone(c);
   return true;
 }
 
@@ -160,9 +170,7 @@ function openAt(lng: number[], lat: number[]) {
   for (const [z, n] of count) if (n > most) [best, most] = [z, n];
   const c = best ? CITIES.find((x) => x.id === best) : undefined;
   if (!c) return fitAll(lng, lat);
-  activeCity.value = c.id;
-  viewedZone.value = c.id;
-  live.map?.jumpTo({ center: c.center, zoom: c.zoom });
+  jumpToZone(c);
 }
 
 function fitAll(lng: number[], lat: number[]) {

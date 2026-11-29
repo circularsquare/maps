@@ -16,14 +16,22 @@ import { shiftAt, viewShift } from "../game/localTime";
 import { WORLD_ZOOM, worldView } from "../game/worldTotals";
 import { shownRealms, zoneShown } from "../game/realms";
 
+/** A jump to a zone's registry centre (`jumpToZone`): the focus stays with that zone while the view is still at the spot,
+ * since a centre just past its own outline is held by the neighbour's, or by none (T-4684). */
+let pinned: { id: string; lng: number; lat: number } | null = null;
+export function pinFocus(id: string, lng: number, lat: number) {
+  pinned = { id, lng, lat };
+}
+
 export function startZoneFocus(map: MlMap) {
   const place = (moved: boolean) => {
     const c = map.getCenter();
     const k = selection.peek()?.kind;
+    if (pinned && (Math.abs(c.lng - pinned.lng) > 1e-6 || Math.abs(c.lat - pinned.lat) > 1e-6)) pinned = null;
     // T-318: over dead space the focus stays where it was and nothing is viewed (no name, no load);
     // T-975: a realm not shown is dead space too, asked before any boundary there is fetched
-    const hidden = shownRealms.peek() && !zonesTouching(c.lng, c.lat, c.lng, c.lat, ZONE_REACH_M).some((z) => zoneShown(z.id));
-    const at = hidden ? null : placeAt(c.lng, c.lat);
+    const hidden = !pinned && shownRealms.peek() && !zonesTouching(c.lng, c.lat, c.lng, c.lat, ZONE_REACH_M).some((z) => zoneShown(z.id));
+    const at = pinned?.id ?? (hidden ? null : placeAt(c.lng, c.lat));
     const here = at && zoneShown(at) ? at : null;
     batch(() => {
       viewCentre.value = [c.lng, c.lat]; // T-332: the Lines and Stations lists sort by it

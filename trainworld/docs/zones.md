@@ -542,7 +542,9 @@ Every zone is a place of one world market (T-377; the rule in [regional.md](regi
 view's centre. Its bubbles are drawn as a city's are, and the top bar names it. A centre outside
 every boundary still belongs to the nearest zone when it is within 40 km of that zone's boundary
 (T-318; about the market's onset). Before the boundaries near it have loaded
-the rule is 120 km from a zone's centre, past the biggest metro's far edge.
+the rule is 120 km from a zone's centre, past the biggest metro's far edge. A jump to a zone's registry centre
+(the Cities tab, a search pick, a game's home or start) keeps that zone focused while the view stays at the spot, even
+when the centre sits just past its own outline or inside a neighbour's (T-4684).
 
 **Over dead space**, farther than that from every zone (London while it has no pack), the view
 belongs to no zone. The top bar shows no name and "–" for the split. Nothing is loaded or solved
