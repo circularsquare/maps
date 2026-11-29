@@ -17,7 +17,8 @@ and which whole admin units each one holds.
 
 The rules are docs/world-run.md "The world plan". Downloads land in
 data/raw/worldplan/ when missing; extents as GeoJSON in data/work/worldplan/. Everything is computed
-in Mollweide metres on GHS-POP's 1 km grid (2025 epoch), a pixel counted where its centre falls.
+in Mollweide metres on GHS-POP's 1 km grid (2025 epoch), a pixel counted where its centre falls; distances that rules
+name (gaps across water, reach, borders in the log) on the ground (T-2094).
 """
 import collections
 import json
@@ -1502,12 +1503,14 @@ def land_pieces(nodes, others, reach_m=None):
             a = root[a]
         return a
     mine = set(ids)
-    for a, b in zip(*STRtree(geoms).query(geoms, predicate="dwithin", distance=reach_m)):
+    for a, b in zip(*STRtree(geoms).query(geoms, predicate="dwithin", distance=reach_m * stretch(geoms))):
         a, b = int(a), int(b)
         if a >= b or find(a) == find(b):
             continue
-        d = geoms[a].distance(geoms[b])
-        if d > TOUCH_M and others is not None and others.tree is not None:
+        d, gap = geoms[a].distance(geoms[b]), ground_gap(geoms[a], geoms[b])
+        if gap > reach_m:
+            continue
+        if gap > TOUCH_M and others is not None and others.tree is not None:
             from shapely.ops import nearest_points
             line = shapely.LineString(nearest_points(geoms[a], geoms[b]))
             over = sum(line.intersection(others.geoms[int(k)]).length for k in others.tree.query(line, predicate="intersects")
@@ -2295,8 +2298,8 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
                 # gun round Gwangju built a ring that the cut then split between Mokpo and Muan)
                 cand = sorted(border, key=lambda o: (to.get(("z", o), 0.0), border[o]), reverse=True)
                 into = next((o for o in cand if not wraps(z, o)), cand[0])
-                how = (f"biggest partner{' that wraps nothing' if into != cand[0] else ''}, "
-                       f"shared border {border[into] / 1000:.0f} km")
+                km = ground_length(g.boundary.intersection(geo(into).buffer(1000))) / 1000
+                how = f"biggest partner{' that wraps nothing' if into != cand[0] else ''}, shared border {km:.0f} km"
             elif border:
                 c = centre(z)
                 fit = sorted((o for o in border if n + ppl(o) <= cap), key=lambda o: math.dist(c, centre(o)))
@@ -2334,7 +2337,7 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
                 # 80% of the floor, as by land (T-1015: South Jersey took Delaware's zone across the bay)
                 pools = [same] + ([[o for o in zones if o != z and region[o] != region[z]]] if n < 0.8 * floor else [])
                 for pool in pools:
-                    near = [(d, o) for d, o in ((g.distance(geo(o)), o) for o in pool) if d <= WATER_GAP_KM * 1000]
+                    near = [(d, pool[k]) for k, d in ground_near(g, [geo(o) for o in pool], WATER_GAP_KM * 1000).items()]
                     if near:
                         into = min(near)[1]
                         how = f"across water, {min(near)[0] / 1000:.0f} km"
@@ -2344,17 +2347,17 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
                     # island zone of its region within ARCHIPELAGO_KM, never the mainland's
                     def alone(o):
                         return all(j in zones[o] for i in zones[o] for j in adj[i])
-                    near = sorted((g.distance(geo(o)), o) for o in same if g.distance(geo(o)) <= ARCHIPELAGO_KM * 1000)
-                    near = [x for x in near if alone(x[1])]
+                    isles = [o for o in same if alone(o)]
+                    near = sorted((d, isles[k]) for k, d in ground_near(g, [geo(o) for o in isles], ARCHIPELAGO_KM * 1000).items())
                     if near:
                         into = near[0][1]
                         how = f"archipelago, {near[0][0] / 1000:.0f} km"
             elif island:
                 reach = ISLAND_KM if n < ZONE_MIN_POP else 10.0
-                near = [(ppl(o), o) for o in same if g.distance(geo(o)) <= reach * 1000]
-                if near:
-                    into = max(near)[1]
-                    how = f"island, {g.distance(geo(into)) / 1000:.0f} km"
+                gap = {same[k]: d for k, d in ground_near(g, [geo(o) for o in same], reach * 1000).items()} if same else {}
+                if gap:
+                    into = max(gap, key=lambda o: (ppl(o), o))
+                    how = f"island, {gap[into] / 1000:.0f} km"
             if into is None:
                 done.add(z)
                 lines.append(f"  {by[z].name} ({n:,.0f}) stays as it is: {'an island with no zone within reach' if island else why}")
@@ -2401,9 +2404,10 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
         order = [ang[(start + a) % len(ang)][1] for a in range(len(ang))]
         links = {i: set(adj[i]) for i in order}
         if contiguous:  # the zone's own joins across water hold it together too
-            t = STRtree([simple[i] for i in order])
-            for a, i in enumerate(order):
-                for b in t.query(simple[i], predicate="dwithin", distance=WATER_GAP_KM * 1000):
+            gs = [simple[i] for i in order]
+            t = STRtree(gs)
+            for i in order:
+                for b in ground_near(simple[i], gs, WATER_GAP_KM * 1000, t):
                     links[i].add(order[b])
         tot, run, best = sum(by[i].free for i in order), 0.0, None
         for s in range(1, len(order)):
@@ -2606,9 +2610,77 @@ def ground_km(a, b):
     """Great-circle km between two Mollweide points (Mollweide's own distances run short off the
     equator: Moncton to Halifax measures under 150 km)."""
     (lon1, lat1), (lon2, lat2) = INV.transform(*a), INV.transform(*b)
+    if not all(map(math.isfinite, (lon1, lat1, lon2, lat2))):  # off the map: a box corner past its edge
+        return math.inf
     p1, p2 = math.radians(lat1), math.radians(lat2)
     h = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(lon2 - lon1) / 2) ** 2
     return 2 * 6371.0 * math.asin(math.sqrt(h))
+
+
+# T-2094: gaps and lengths measured on the ground. Mollweide's own metres run 0.65-1.9x the ground's away from
+# longitude 0, by direction (New Zealand: Cook Strait's 34 km measured 22, Oamaru to Dunedin's 93 measured 176)
+_AEQD = {}
+GEOD = None
+
+
+def stretch(g):
+    """The most Mollweide metres one ground metre spans, any direction, near Mollweide geometry (or geometries) g: at
+    its extreme points, 10% over for the ground between."""
+    c = shapely.get_coordinates(g)
+    if not len(c):
+        return 1.0
+    p = c[[0, c[:, 0].argmin(), c[:, 0].argmax(), c[:, 1].argmin(), c[:, 1].argmax()]]
+    lon, lat = INV.transform(p[:, 0], p[:, 1])
+    cols = []
+    sx, sy = np.where(p[:, 0] > 0, -10.0, 10.0), np.where(p[:, 1] > 0, -10.0, 10.0)  # steps inward, off no edge
+    for dx, dy, step in ((sx, 0.0, sx), (0.0, sy, sy)):  # ground metres per Mollweide metre along x, then y
+        ln, la = INV.transform(p[:, 0] + dx, p[:, 1] + dy)
+        cols.append(np.column_stack([np.radians((ln - lon + 180) % 360 - 180) * np.cos(np.radians(lat)),
+                                     np.radians(la - lat)]) * 6371e3 / step[:, None])
+    s = np.linalg.svd(np.stack(cols, axis=2), compute_uv=False)
+    return 1.1 / float(s[:, 1].min())
+
+
+def ground_gap(a, b):
+    """Ground metres between Mollweide geometries a and b, measured azimuthal equidistant on a's point nearest b."""
+    if a.distance(b) == 0:
+        return 0.0
+    from shapely.ops import nearest_points
+    p, q = nearest_points(a, b)
+    lon, lat = INV.transform(p.x, p.y)
+    k = (round(lon, 1), round(lat, 1))
+    if k not in _AEQD:
+        _AEQD[k] = Transformer.from_crs("ESRI:54009", f"+proj=aeqd +lon_0={k[0]} +lat_0={k[1]} +ellps=WGS84",
+                                        always_xy=True)
+    t = _AEQD[k]
+    a, b = (shapely.transform(g, lambda c: np.column_stack(t.transform(c[:, 0], c[:, 1]))) for g in (a, b))
+    return float(a.distance(b))
+
+
+def ground_within(a, b, m):
+    """Whether Mollweide geometries a and b lie within m metres of each other on the ground."""
+    return a.distance(b) <= m * stretch(a) and ground_gap(a, b) <= m
+
+
+def ground_near(g, geoms, m, tree=None):
+    """{index: ground metres} of the Mollweide geometries `geoms` within m metres of Mollweide geometry g on the ground;
+    `tree`: an STRtree of them."""
+    tree = STRtree(geoms) if tree is None else tree
+    out = {}
+    for k in tree.query(g, predicate="dwithin", distance=m * stretch(g)):
+        d = ground_gap(g, geoms[int(k)])
+        if d <= m:
+            out[int(k)] = d
+    return out
+
+
+def ground_length(g):
+    """Ground metres along Mollweide line g."""
+    global GEOD
+    if GEOD is None:
+        from pyproj import Geod
+        GEOD = Geod(ellps="WGS84")
+    return float(GEOD.geometry_length(to_ll(g))) if not g.is_empty else 0.0
 
 
 def reach_centre(pop, g, rule):
@@ -2700,15 +2772,15 @@ def far_towns(by, ids):
     for i in ids:
         g = by[i].geom
         b = g.bounds
-        if i == top or shapely.get_num_geometries(g) < 2 or max(b[2] - b[0], b[3] - b[1]) < SCATTER_KM * 1000:
+        if i == top or shapely.get_num_geometries(g) < 2 or ground_km(b[:2], b[2:]) < SCATTER_KM:
             continue
         parts = list(shapely.get_parts(g))
         others = [by[j].geom for j in ids if j != i]
-        tree = STRtree(parts)
-        seen = {int(k) for o in others for k in tree.query(o, predicate="dwithin", distance=SCATTER_KM * 1000)}
+        tree, m = STRtree(parts), SCATTER_KM * 1000
+        seen = {k for o in others for k in ground_near(o, parts, m, tree)}
         front = list(seen)
         while front:
-            front = list({int(k) for p in front for k in tree.query(parts[p], predicate="dwithin", distance=SCATTER_KM * 1000)} - seen)
+            front = list({k for p in front for k in ground_near(parts[p], parts, m, tree)} - seen)
             seen.update(front)
         far = [parts[k] for k in range(len(parts)) if k not in seen]
         if far and by[i].px is not None:
@@ -2793,8 +2865,10 @@ def group_units(units, free, level, gap_m):
                 root[a] = root[root[a]]
                 a = root[a]
             return a
-        for a, b in zip(*STRtree(shp).query(shp, predicate="dwithin", distance=gap_m)):
-            root[find(int(a))] = find(int(b))
+        tree = STRtree(shp)
+        for a in range(len(shp)):
+            for b in ground_near(shp[a], shp, gap_m, tree):
+                root[find(a)] = find(b)
         pieces = collections.defaultdict(list)
         for k in range(len(ids)):
             pieces[find(k)].append(ids[k])
@@ -2946,7 +3020,7 @@ def metro_remnants(zby, free, members, by, grow, fixed, fixed_units, travel, lev
         nothing, taking along any unit under ZONE_MIN_POP they enclose (a town inside its rural
         municipality: Hussar in Wheatland County); whether it joined."""
         nb, g = near[k] if near else (adj[("f", k)], shp[("f", k)])
-        if i not in nb and not (i in island and shp[i].distance(g) <= gap_m):
+        if i not in nb and not (i in island and ground_within(shp[i], g, gap_m)):
             notes[i] = f"  {zby[i].name} ({zby[i].free:,.0f}) stays out of {names[k]} ({how}): it does not touch it"
             return False
         js = [i]
