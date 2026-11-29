@@ -20,7 +20,7 @@ done / close: moves the task block to the top of ARCHIVE.md, sets the line's don
 line's last open task, drops the agent from board-live.json when it has no other taken task, and marks the task's
 agent reports read (tools/reports.py).
 check: badly formed task lines, tags naming a line not in LINES.md, taking marks with no agent on the board, duplicate
-ids, an open task a commit did a part of ("T-1 part ...", "T-1 stage 2 ...") over a day ago whose lines in TASKS.md have not changed since, board agents whose task is not marked, board agents with no tree edit and no transcript write for 45 minutes, a long handoff.md, a DECISIONS.md entry over 50 words. Exit 1 when it finds
+ids, an open task a commit did a part of ("T-1 part ...", "T-1 stage 2 ...") over a day ago whose lines in TASKS.md have not changed since, board agents whose task is not marked, board agents with no tree edit and no transcript write for 30 minutes, a long handoff.md, a DECISIONS.md entry over 50 words. Exit 1 when it finds
 anything.
 --root <dir> runs on another copy of trainworld/ (for testing)."""
 import argparse
@@ -44,7 +44,7 @@ LTAG = re.compile(r"\{L:([^}]*)\}")
 ARCHIVE_ANCHOR = "New entries go at the top, under this line."
 DECISION_WORDS = 50  # a DECISIONS.md entry, counted after its "- " (T-4120)
 TITLE_WORDS = 10  # a task title, without its tags and taking mark; the board lays cards out for it
-STALE_MIN = 45  # a board agent whose tree files and transcript both stay unchanged this many minutes is quiet (check, the board watch); one reading code touches no files, hence the transcript
+STALE_MIN = 30  # a board agent whose tree files and transcript both stay unchanged this many minutes is quiet (check, the board watch); one reading code touches no files, hence the transcript
 PARTIAL_SUBJECT = re.compile(r"^(T-\d+) (?:parts?|stages?)\b", re.I)   # a commit that did part of a task (T-4666)
 PARTIAL_DAYS = 1  # check flags an open task whose partial landing is older than this and whose text was not edited since
 # The agent floor (T-4667; her 11-28, the Stop hook and the board watch both read these): start one while fewer than

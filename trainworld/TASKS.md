@@ -98,9 +98,13 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: The read-ahead (T-1980) is untested on a real multi-region run; the chunked gate (T-1978) is confirmed on Mexico. T-592 (read the next extract while this one gates and joins) was the same read-ahead, built as T-1980.
   - Goal: Region k+1's download starts while region k builds, and no two `read` steps overlap.
   - Other: See notes/T-2070.md.
-- T-1981 [P2] {L:world-tooling} Joint solve thread scaling (taking, 2026-11-28, agent scale1981)
-  - Context: Solves take 17-30 min a country, 2.4 h for China. You said yes to measuring and to warm-started reruns 2026-11-16.
-  - Goal: Thread scaling is measured at 6 and 12 threads, then night joins at 12-15 cores or warm-started reruns are chosen.
+- T-4680 [P2] {L:world-tooling} Joint solve's one-thread tail on threads
+  - Context: From T-1981: after the Furness steps, the flows between packs, add-back, pair merge and pack writing run on one thread, 25% of all solve wall (Paris 905 of 4,175 s). Results identical but for float addition order.
+  - Goal: That tail runs on the solve's threads, about 20% off each join's solve.
+  - Other: notes/T-1981.md
+- T-1981 [P2] {L:world-tooling} Joint solve one-thread tail and 12-thread timing
+  - Context: Measured: Furness is 73-78% of a solve and parallel; the one-thread tail (flows, add-back, merge, writes) is 20-25% at any core count. 6 threads timed; 12 not: a 12-core claim waited 39 minutes with no gap.
+  - Goal: Tail runs on threads (about 20% off each solve); one 12-thread run at night; then joins at 12-15 cores or warm starts.
   - Other: See notes/T-1981.md.
 - T-1992 [P3] {L:world-tooling} Cold zone_outlines run is slow
   - Context: A cold run takes 4.4-5.1 min at 4 jobs, against the 3 min aimed for; most of it is zone_water's 368 windows.
@@ -118,7 +122,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Myanmar (59 of 60 rows), Laos (11) and Timor-Leste (4) shipped 2026-11-20. Bhamo (0.44M) is parked: its busiest square sits on a GHSL pile-up of 23,697 people in one village square in Mansi, not on a town.
   - Goal: Bhamo built with its people spread off that square (or held), then gated and joined.
   - Other: notes/T-1738.md section 16
-- T-3764 [P3] {L:new-countries} Fill the country gaps, batch 3 next
+- T-3764 [P3] {L:new-countries} Fill the country gaps, batch 3 next (taking, 2026-11-28, agent batch3764)
   - Context: You, 11-22: "maybe we can try doing georgia/armenia/azerbaijan and afghanistan". Done: Pakistan, Bangladesh, Georgia, Armenia, Azerbaijan, Afghanistan, Uzbekistan, Kazakhstan (11-28). Batch 3 (Tajikistan, Kyrgyzstan, Turkmenistan, Mongolia) has rules and dry runs ready. Still missing, in notes: the Levant and Yemen (63M), Nepal, Bhutan and Sri Lanka (52M), Africa beside built countries, Papua New Guinea and the Pacific.
   - Goal: Each batch built and joined, next batch 3.
   - Other: notes/T-3764.md
@@ -258,14 +262,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Your 11-28 yes, "doesnt have to be a super high priority... fine to do later": a quick stage for edits opening new cities, solving their trips with other places alone (Rust, more memory while it runs). Since T-4614 their figures show at the first estimate, 78 s on your Asia save on one core.
   - Goal: A city a new line reaches shows its rail trips within a minute, on your Asia save on Auto.
   - Other: notes/T-4614.md
-- T-4211 [P3] {L:loading} Loading time left right from the start
-  - Context: T-4209's display fix (11-24) shows no time left until the solve's own time is known, then only counts down (asianita: none until 138 s, then 7 min down; final at 523 s). You: "then do the actual underlying fix later."
-  - Goal: An estimate from the start, within about 30% of the real wait on asianita and NYC.
+- T-4211 [P3] {L:loading} Loading time left steady through the load
+  - Context: T-4347 already shows a time from the start. T-4211 scaled that first guess to the worker count (1 worker was half the wait). Still off inside a load: low in the first minute on 1 worker, and it steps up when a later round's first unit ends (NYC 1 worker: 61 to 174 s).
+  - Goal: Time left within about 30% of the real wait throughout, on asianita and NYC.
   - Other: notes/T-4209.md
-- T-4361 [P3] {L:loading} Time left on a whole re-solve runs out too early (taking, 2026-11-28, agent time4361)
-  - Context: From T-4359: a whole solve's first units set the rate, and the gaps between units (set-ups, the market between rounds) are in no unit, so the time left reads 259 ms where 1.85 s is taken. T-4359 holds the bar meanwhile.
-  - Goal: Time left within about 30% of the real wait, with the gaps timed (the worker could send its mean gap).
-  - Other: notes/T-4359.md
 - T-4647 [P2] {L:region-redraws} Tashkent's Sergeli far denser than the centre
   - Context: GHSL itself puts Tashkent's people in its outer districts (Sergeli 16,500/km² shipped vs 3,360 published; the centre a quarter of its figure), all over Uzbekistan. A census hook landed 11-28; rebuild of the 36 UZ rows is queue job t4647-uz.
   - Goal: Tashkent's districts at their published figures on 8800.
@@ -308,14 +308,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: You, 11-24: "if merging directionally biases things, would it make sense to undo that bias?", then "if its mostly not one directional its fine ... p4". T-4158 saw lines move both ways (Belgrade 704 +34%, 66 -29%) but Auto bus lines lose 1.2% overall.
   - Goal: Net shift by kind of line and trip length on Detroit and Belgrade; a simple correction proposed to you only where it is clearly one way.
   - Other: notes/T-4158.md
-- T-4192 [P3] {L:solve-consistency} Market trips go stale after edits open market packs (taking, 2026-11-28, agent market4192)
-  - Context: Cause found 11-29 (notes/T-4192.md): marketFigures reads trips from the first cluster part, whose packs stay fixed while its marketKey holds, so packs opened by edits are missed live; a reload counts them (+1.15M market trips on North America). Fix not built.
-  - Goal: Live market trips equal a reload's after edits open new market packs, checked on a small case.
-  - Other: notes/batchcheck-2026-11-24-check5.md
 - T-4141 [P3] {L:station-placement} Edit-call track crossed the Hudson at ground level
   - Context: Seen by T-4112: a route entered through the game's edit call crossed the Hudson at ground level without a refusal, while pointer-drawn track nearby was bridged. Water may not have been loaded under part of it.
   - Other: notes/T-4112.md
-- T-4116 [P2] {L:track-rework} {after:T-3967} Track model panic after a route edit on the branch
+- T-4116 [P2] {L:track-rework} {after:T-3967} Track model panic after a route edit on the branch (taking, 2026-11-28, agent panic4116)
   - Context: Your panic on 8800 (track branch build): store.rs:851 under nodes_info, after a route edit and colour changes. Not reproduced in 1,800 random edits each on NYC and your North America save; likely a run still naming removed track. A second panic is fixed. Your 11-27 call: crash testing all at once near the release, so this leads that round (T-4519).
   - Goal: Reproduced with the fuzzer or your save in the crash round, and fixed with a test.
   - Other: notes/T-4116.md
@@ -351,10 +347,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 
 ## Performance
 Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and notes/T-1200.md (slow CPUs).
-- T-4505 [P3] {L:memory} Old game's zones held through the next load (taking, 2026-11-28, agent phone4505)
-  - Context: By reading the code (T-4433): no zone closes in a load's hold (`sweep`), so a save loaded in a running game is solved with the old game's unreached zones and their periods still open in every solving worker, to its final. On a phone that adds to the one worker's peak. Not measured.
-  - Goal: Measured on an emulated phone (a Tokyo game, then the NYC save); if it shows, those zones closed once the save's reach is known, rail trips unchanged.
-  - Other: notes/T-4433.md
 - T-3550 [P3] {L:edit-speed} Shared-track edits still over 0.5 s on the windrush save
   - Context: Stage 1 landed 11-20: crawl speeds solved by a secant, London's typical train-count edit 0.95 to 0.23 s natively. Still 22 of 143 lines pass 0.5 s at every level, windrush edits take 1.2-2.3 s in the browser, and a gap of 0.4-1.9 s outside the timed parts is in both builds, cause not measured. Folds in T-1794 and T-1936.
   - Goal: London and windrush train-count and headway edits under 0.5 s in the browser, the gap explained or gone; figures within the pacing's own noise (T-3388's tolerance).
@@ -541,14 +533,14 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Built and tested on tw/track 11-28, off at load: NYC 933 of 1,756 stations merge, figures equal. Stations between pieces of different bundles (571 on NYC) stay nodes for now.
   - Goal: Switched on (MERGE_OLD_STATIONS, save level 47) after T-4644 and a saves review.
   - Other: notes/T-3961.md (on tw/track)
-- T-3963 [P2] {L:track-rework} {after:T-4517} Station tool templates and preview
+- T-3963 [P2] {L:track-rework} {after:T-4517} Station tool templates and preview (taking, 2026-11-28, agent tool3963)
   - Context: Your decision 2: Side platforms, Island (zero width for now) and Single platform, placed as anchors; the pointer picks the tracks (on more tracks, side platforms take the track under it and its neighbour nearer the pointer); a platform placed overlapping a station joins it; the ghost shows the covered tracks and their ways. 4 tracks needs T-4517.
   - Goal: All three templates on single, double and 4 tracks; strings listed.
   - Other: Side by side with T-3967. Files: stationTool.ts, stationSnap.ts, ToolBar.tsx. 3-4 h. stage 4d
-- T-4674 [P2] {L:track-rework} Double track won't connect to a 4-track piece's middle pair (taking, 2026-11-28, agent quad4674)
-  - Context: You, 11-29, on the track build: "currently cant connect a double track to a quad track's center 2 tracks".
-  - Goal: A double drawn to a 4-track piece joins its middle two tracks, and a line runs across the join.
-- T-4675 [P2] {L:track-rework} {after:T-4517} Station on one-way single gets two platforms
+- T-4674 [P2] {L:track-rework} {after:T-3968} Double track to the middle two of 4 tracks
+  - Context: Still happens on tw/track. 4 tracks drawn are two doubles ending at separate nodes, so a double can only meet one pair. The middle two also run in left-hand order, so joining them straight needs a flat crossing or a by-direction layout (stage 6b).
+  - Goal: With 4 tracks drawn as one piece (stage 6a), a double drawn to its end joins the two tracks the pointer picks, and a line runs across.
+- T-4675 [P2] {L:track-rework} {after:T-4517} Station on one-way single gets two platforms (taking, 2026-11-28, agent tool3963)
   - Context: You, 11-29, on the track build: the ghost on a one-way single track shows one platform (correct), but the placed station has two, which then need deleting manually.
   - Goal: The placed station matches its ghost: one platform on a one-way single.
   - Other: Fits with T-3963 (station tool templates and preview).
@@ -556,11 +548,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: You, 11-29, on the track build: a line on the outer two tracks of a 4-track dead end, one crossover drawn from the leftmost to the rightmost track so it can turn around; a second, small crossover is added automatically that nothing needs.
   - Goal: Drawing that crossover adds only it.
   - Other: Your save: artifacts/trainworld/review/track-quad-deadend.save. Check first whether a planned stage (8a crossovers, 6c one line on several tracks) already covers it.
-- T-4677 [P2] {L:track-rework} Line drawn on all four tracks it doesn't use
-  - Context: You, 11-29, same 4-track dead end: all four tracks show the line's colour, though the line runs only on the outer two and the crossover.
-  - Goal: Only the tracks a line runs on show its colour.
-  - Other: Your save: artifacts/trainworld/review/track-quad-deadend.save. Check first whether a planned stage (8a crossovers, 6c one line on several tracks) already covers it.
-- T-4678 [P2] {L:track-rework} Shift-click makes a two-way stop on split single legs
+- T-4678 [P2] {L:track-rework} Shift-click makes a two-way stop on split single legs (taking, 2026-11-28, agent oneway4678)
   - Context: You, 11-29: a line with a split single-track portion and a station on each leg; shift-click makes a two-way stop instead of a one-way one, and the line runs the same track twice.
   - Goal: Shift-click on each leg's station makes a one-way stop, and the line runs one leg each way.
   - Other: Your save: artifacts/trainworld/review/track-quad-deadend.save. Check first whether a planned stage (8a crossovers, 6c one line on several tracks) already covers it.
@@ -684,7 +672,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: t1965-follow passes without breaking t2980. Part of T-3264.
   - Other: notes/T-3231.md
 Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese first, Spanish and German second; no human reviewer, Claude translates and reviews for meaning; plan in research/localization.md):
-- T-2667 [P2] {L:attractions} Attractions from OSM where Wikidata has none (taking, 2026-11-28, agent osm2667)
+- T-2667 [P2] {L:attractions} Attractions from OSM where Wikidata has none (taking, 2026-11-28, agent osm2667b)
   - Context: You said 2026-11-06: "though i think it snot super urgent, *adding* demand is not really a prolem post release". Wikidata leaves many places with no attraction.
   - Goal: Packs with no attraction fall under 20% (from 52%), and China, India, Brazil, the Philippines, Vietnam and Nigeria reach 1+ per million people.
   - Other: An OSM pass of a few hours, no pack rebuild. notes/T-2663.md section 5
@@ -733,9 +721,9 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: From T-4364: Chengdu's Tianfu airport sits in Jianyang's zone; Shenzhen Bay is in no zone (Mansoura's wrap was fixed by its redraw). 11-26: mwh, tbt and mso have centres where the game picks a neighbour (meu, lex, hpa), so their next gate would fail as Sihui's and Zhuhai's did.
   - Goal: Each fixed at its country's next rebuild, or left with the reason in notes.
   - Other: notes/T-4364.md
-- T-3033 [P2] {L:region-redraws} Split rows cut by a neighbour's outline (taking, 2026-11-28, agent outline3033)
-  - Context: 12 of 41 split zones mended by unit moves and queued 11-28 (ru, cn, id plans held for her). Left: 24 rows cut by a neighbour's OSM outline (needs an outline rule, asked), 5 others with reasons in the notes.
-  - Goal: No material zone in checks/split_zones.py (41 now, 29 after the queued rebuilds).
+- T-3033 [P2] {L:region-redraws} Split rows cut by a neighbour's outline
+  - Context: The outline rule is built (a build leaves out a tenth or more of another row's unit); rebuild jobs for 5 split rows plus their neighbours are listed in the notes for the queue. Bar_Elahmadi and Peyziwat need a wider cut; ten more rows split for another reason.
+  - Goal: The queued rebuilds run and checks/split_zones.py lists only rows with a known cause.
   - Other: plan in notes/T-3012.md; rows in artifacts/trainworld/split-zones.json
 - T-3514 [P3] {L:trams} The rest of trams stage 3
   - Context: T-2929's other items were folded into T-3069, which did only the real snap: real network start saves still build tram lines as train track, and there is no junction helper or stop spacing for trams.
@@ -936,7 +924,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Your note 2026-11-03: "we could do maglev lol. can make it super expensive". A third track kind at 500 km/h, to compete with planes.
   - Goal: A maglev track kind, design first.
   - Other: research/late-game-spending.md C.
-- T-4511 [P2] {L:timetables} Single trains, minimum gap and auto-space
+- T-4511 [P2] {L:timetables} Single trains, minimum gap and auto-space (taking, 2026-11-28, agent gap4511)
   - Context: Your 11-27: single-train moves, a 90 s minimum gap between lines at shared stops and an auto-space option per line land in one release with the real-gap waits (T-4514). 14 of 18 stages landed 11-28, all switched off until T-4559. Left: T-4553, T-4554, T-4558, T-4559, T-4560.
   - Goal: The last five stages landed and everything switched on; closes with T-4560.
   - Other: notes/T-4511.md
@@ -1176,7 +1164,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: You, 11-21: "yes, if we dont think there are any huge overshoots" (none found). Jurong Island has about 102,000 jobs in the game against about 26,000 published. A quarter of the rate fits cities with real job counts: Jurong to about 41,000, ports and refinery belts down 30-50%.
   - Goal: The rule in tier 0's jobs, riding along with the world rebuild (T-3245) in its full re-read form, at no machine cost of its own.
   - Other: From gaprun3's check. notes/T-3376.md
-- T-3375 [P2] {L:region-redraws} Empty units beside a metro stay dark
+- T-3375 [P2] {L:region-redraws} Empty units beside a metro stay dark (taking, 2026-11-28, agent dark3375)
   - Context: Ports, industrial estates and airports with no residents stay dark (Tuas and Jurong were fixed by hand 11-13). Half done: units keep outlines with 0.2 km2 of built surface.
   - Goal: A free unit under the floor sharing half its land border with one metro joins it, after a worldwide count.
   - Other: notes/T-3287.md

@@ -372,6 +372,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-09 (Anita, T-051): Simulate flows, not agents: trains are functions of time, no signals for now, tangles discouraged by capacity; 10k trains is a simulation target, not a rendering one (Anita). Rust to WebAssembly at opt-level 3, since CPU outranks download size. notes/T-051.md
 
 ## World data and zones
+- 2026-11-29 (T-3033, Anita: narrow version fine): a build leaves out another plan row's unit where its outline holds a tenth or more of it, and that row's build fills it from its plan polygon; a thinner overlap keeps OSM's line, since cutting it would leave strips in no zone. notes/T-3033.md
 - 2026-11-29 (T-2984, orchestrator's call; Anita had no view): Jerusalem with the Ramallah pack is 0.2, the blend of East Jerusalem (about 0.4 of the pack, near the 0.5 pack line) and the West Bank (0.01).
 - 2026-11-26 (Anita, T-4364): Skierniewice stays in Warsaw's and Łódź's zones ("ok i guess we can leave out poland"); its split spec is ready in notes/T-4364 if she reopens it.
 - 2026-11-26 (T-4364): A zone whose centre point ends up off its own land after a redraw gets a new one, the densest cell of the unit it is named after; the gate jumps to that point (plan_edit moved_origin).

@@ -1383,6 +1383,244 @@
       ],
       "est_min": 30,
       "note": "takers, after their givers are shipped; exit 3 names the restore.py undo"
+    },
+    {
+      "id": "t3033-ru-k2-w1",
+      "task": "T-3033",
+      "what": "krs built again under the outline rule (kind 2, wave 1 of 2): it leaves Novosyolovsky Rayon to uzh; then the join for RUS and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "krs",
+        "--rebuild",
+        "T-3033",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t3033-ru-w2"
+      ],
+      "est_min": 40,
+      "note": "only after the T-3033 osm_units change has landed; cutters first, the rows they leave land to second (until then that land is in no zone); exit 3 names the restore.py undo"
+    },
+    {
+      "id": "t3033-ru-k2-w2",
+      "task": "T-3033",
+      "what": "uzh built again under the outline rule (kind 2, wave 2 of 2): it fills Novosyolovsky Rayon, which mends its split; then the join for RUS and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "uzh",
+        "--rebuild",
+        "T-3033",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t3033-ru-k2-w1"
+      ],
+      "est_min": 30,
+      "note": "takes back the land krs left; exit 3 names the restore.py undo"
+    },
+    {
+      "id": "t3033-in-k2-w1",
+      "task": "T-3033",
+      "what": "ply, lkh, ned, hyd, kma, jal built again under the outline rule (kind 2, wave 1 of 4), then the join for IND and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "ply,lkh,ned,hyd,kma,jal",
+        "--rebuild",
+        "T-3033",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t3033-in-w2"
+      ],
+      "est_min": 60,
+      "note": "only after the T-3033 osm_units change has landed; each leaves a tenth or more of a neighbour row's units, rebuilt in the waves after; exit 3 names the restore.py undo"
+    },
+    {
+      "id": "t3033-in-k2-w2",
+      "task": "T-3033",
+      "what": "toh, mhi, gam, hop (mended) and hth, sxx, skd, nlg, mhb, zah, zir (taking back land) built again (kind 2, wave 2 of 4), then the join for IND and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "toh,mhi,gam,hth,sxx,skd,nlg,mhb,zah,hop,zir",
+        "--rebuild",
+        "T-3033",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t3033-in-k2-w1"
+      ],
+      "est_min": 90,
+      "note": "zir takes back Ziradei, which maj (t3033-in-w2) leaves under the rule; zah, hth, nlg, mhb leave land to wave 3; exit 3 names the restore.py undo"
+    },
+    {
+      "id": "t3033-in-k2-w3",
+      "task": "T-3033",
+      "what": "smt (mended), tdu, krj, miy built again (kind 2, wave 3 of 4), then the join for IND and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "smt,tdu,krj,miy",
+        "--rebuild",
+        "T-3033",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t3033-in-k2-w2"
+      ],
+      "est_min": 45,
+      "note": "smt after hyd, kma and zah; miy leaves land to dek; exit 3 names the restore.py undo"
+    },
+    {
+      "id": "t3033-in-k2-w4",
+      "task": "T-3033",
+      "what": "dek built again (kind 2, wave 4 of 4), then the join for IND and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "dek",
+        "--rebuild",
+        "T-3033",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t3033-in-k2-w3"
+      ],
+      "est_min": 30,
+      "note": "takes back what nlg, mhb and miy leave; exit 3 names the restore.py undo"
+    },
+    {
+      "id": "t3033-ca-w3",
+      "task": "T-3033",
+      "what": "mdc built again after cag (t3033-ca-w1) left Siksika 146 under the outline rule, then the join for CAN and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "mdc",
+        "--rebuild",
+        "T-3033",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t3033-ca-w2"
+      ],
+      "est_min": 30,
+      "note": "only needed once the T-3033 osm_units change has landed before t3033-ca-w1 runs; exit 3 names the restore.py undo"
     }
   ]
 }

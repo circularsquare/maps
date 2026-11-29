@@ -1,13 +1,13 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session 5a732bdc-d736-425a-b098-977ac22e5670, name maps-b3, account 2 (claude2), since 2026-11-29 03:33 UTC
-Updated: 2026-11-29 03:33 UTC. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status`;
+Updated: 2026-11-29 04:58 UTC. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status`;
 diary notes/handoff-log.md. Her time UTC-5. Core cap 14 (her word 11-28 19:45 her time); ask before raising.
 
 Her messenger: maps-a2 (remote control, no Code Mode). Answer its "From Anita:" messages by SendMessage to it.
 
 ## Next
-0. maps-b3 took over 03:33 UTC 11-29; maps-9a done (share3738 landed, Worker deployed). acct4456 landing (--left T-4456). join3964fix (opus, tree join3964) fixes Gemini's 4 findings plus her "Make a separate station" icon button, then land --into tw/track. Started zones4362 (T-4362), retry3708 (T-3708). Her open ask: T-3033 outline rule and held shrinks (re-explained 03:36). AWS daily task: run tools/aws/daily_task.ps1 once.
+0. Night 11-29 (she went to bed ~05:00 UTC): batch3764 (opus) runs country batch 3 (TJ, KG, TM, MN) overnight, notes/T-3764.md. On tw/track: T-4517, T-4677, T-4674 notes landed; join3964 waits on rebase3964 (conflict with T-4517 in onetrack.rs), then land --into tw/track; tool3963 (T-3963 + T-4675), oneway4678, panic4116 running on tw/track. Master: gap4511, dark3375, osm2667b running. T-3033 k2 jobs queued. DECISIONS lines owed from notes/T-4517.md, T-3964.md, T-4211.md. 8800 rebuild still waits on t3501-air.
 1. Share links (T-3738): landed and Worker deployed by maps-9a 11-29 (notes/T-3738.md "Deployed").
 2. Track rework, release 1: build stages left are T-4517 (done in plat4517; Gemini review found 5, plat4517fix fixing in the tree, then land --into tw/track before join3964), T-3964 (join3964fix), then T-3963 (templates) and T-3961's switch-on (needs level 48), then T-3965 (starts). Gates after: T-4519 crash round, T-4026, T-3958, T-4521 merge. Sync master in after each batch. Also started scale1981 (T-1981), phone4505 (T-4505). T-4211 out of Up next while time4361 holds the loading time-left code.
 3. Rebuild queue: runner was maps-56's background task; if `rebuildq.py status` says not running, start `rebuildq.py run` (detached). T-4673 first: queued plan-edit jobs (t4647-uz-plan, t4656-*-plan) always refuse. t3033 jobs: ru/cn/id plans held for her (ask), others run. t2984-il-ps released (my call 0.2).
