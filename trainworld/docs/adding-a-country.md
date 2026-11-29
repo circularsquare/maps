@@ -322,7 +322,7 @@ Done when: `world_run.py status` shows the country's gated rows shipped.
 - Smoke 22 of 22 on your Vite; the real save's rail trips within 0.1% of the figure in your brief, or the
   difference explained.
 - Names: a zone holding an urban centre of 100,000 is named after it by the planner (UCDB's name for the centre, which
-  can be a town in it); zones named after a rural unit that hold a smaller town take the town's name in
+  can be a town in it, so only where a GHS-FUA of that name holds the centre); zones named after a rural unit that hold a smaller town take the town's name in
   `app/src/game/zone-names.json`, the unit's name as an alias; the country's line in
   `app/src/game/realms.json`. Write the names once the live plan is in (section 4), before the run: the gate's row
   files take the shown name, and a load check on a row file from before a rename waits for the old name in the top

@@ -22,6 +22,7 @@ in Mollweide metres on GHS-POP's 1 km grid (2025 epoch), a pixel counted where i
 name (gaps across water, reach, borders in the log) on the ground (T-2094).
 """
 import collections
+import difflib
 import json
 import math
 import os
@@ -430,6 +431,7 @@ FUA_WHOLE = 1_000_000
 FUA_CUT_SHARE = 0.2
 # a zone with a GHSL urban centre of this many people (centroid in it) is named after the biggest one (T-1995)
 CENTRE_NAME_MIN = 100_000
+SAME_PLACE = 0.85
 # a zone's unit (not its most populous) with this many free people in pieces over SCATTER_KM from the rest of the
 # zone is dead space (T-1984: "Unincorporated NT" put Yulara, Nhulunbuy and Alyangula in Darwin's zone, T-1857)
 SCATTER_KM = 100.0
@@ -2928,6 +2930,12 @@ def fua_centres(iso, least):
     return out
 
 
+def same_place(a, b):
+    """T-4689: two names of one place, ignoring case, accents, brackets and a suffix ("Barishal" and "Barisal", "Gangneung" and "Gangneung-si")."""
+    k = ["".join(c for c in ascii_name(re.sub(r"\s*\[.*?\]", "", s)).lower() if c.isalpha()) for s in (a, b)]
+    return len(k[0]) >= 3 and len(k[1]) >= 3 and (min(map(len, k)) >= 4 and (k[0] in k[1] or k[1] in k[0]) or difflib.SequenceMatcher(None, *k).ratio() >= SAME_PLACE)
+
+
 def centre_label(centre, fua):
     """T-1995: an urban centre's name, its bracketed common name first (UCDB's "Bayamón [San Juan]"), else the
     FUA's name when the centre's has no Latin form."""
@@ -2943,7 +2951,8 @@ def centre_name(geom, unit_name="", unit_geom=None):
     suburb (Newcastle as Lake Macquarie); the centre is the city. UCDB sometimes names a centre for a town in it
     (Dhaka's is "Savar", Townsville's "Thuringowa Central"): when `unit_name` already is the centre's name, its FUA's or
     its bracketed common name (or holds it, "Greater Geelong"), or holds the centre's centroid (Townsville), the unit's
-    name stands (None)."""
+    name stands (None). T-4689: a centre that no FUA holding it names alike is
+    skipped."""
     if not _CENTRES:
         lay = "GHS_UCDB_THEME_GENERAL_CHARACTERISTICS_GLOBE_R2024A"
         uc = pyogrio.read_dataframe(UCDB, layer=lay, columns=["ID_UC_G0", "GC_UCN_MAI_2025", "GC_POP_TOT_2025"], read_geometry=False)
@@ -2966,10 +2975,17 @@ def centre_name(geom, unit_name="", unit_geom=None):
         mine = key(unit_name)
         if unit_geom is not None and unit_geom.contains(_CENTRES["pts"][int(k)]):
             return None
-        for alias in (label, name, *re.findall(r"\[(.+?)\]", name), *fuas):
+        aliases = (label, name, *re.findall(r"\[(.+?)\]", name))
+        for alias in (*aliases, *fuas):
             a = key(re.sub(r"\s*\[.*?\]", "", alias))
             if len(a) >= 3 and a in mine:
                 return None
+        # UCDB names a big centre for any small place in it, most of all in densely settled countryside (Bangladesh: Kazipur,
+        # Afamolla): a centre is the zone's city only when a FUA holding it has
+        # its name too (two sources agree; a unit's name is no check, a zone holds a unit named like any blob in it); else the unit's name stands
+        if not any(same_place(a, f) for a in aliases for f in fuas):
+            log(f"  centre {label} ({pop:,.0f}; FUA {'/'.join(fuas) or '-'}) does not name the zone: no FUA of its name (T-4689)")
+            continue
         return label, pop, fuas
     return None
 

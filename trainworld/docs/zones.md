@@ -137,7 +137,7 @@ A European country's units outside Europe (France's
 overseas départements) are not zoned as that country's; territories geoBoundaries lists apart (Guadeloupe, Martinique,
 French Guiana, the Caribbean Netherlands) are zoned as countries of their own (`world_plan.NE_INSIDE`, T-3762). A zone row has `kind` "zone", is named after its most populous unit (before
 any "/"; a zone holding a GHSL urban centre of 100,000 people, `CENTRE_NAME_MIN`, after the biggest one, T-1995: Newcastle, not
-Lake Macquarie, unless the unit's name already is the centre's, its FUA's or its bracketed one), and has its origin at the densest square km of the unit it is named after (T-1762; Korea's grouped zones: of the zone).
+Lake Macquarie, unless the unit's name already is the centre's, its FUA's or its bracketed one, or unless no GHS-FUA holding the centre has a name like the centre's, T-4689: UCDB names Bangladesh's countryside blobs for small towns in them, Kazipur and Afamolla), and has its origin at the densest square km of the unit it is named after (T-1762; Korea's grouped zones: of the zone).
 Three rules after the merge, in every country (T-1984):
 - **A city is not cut**: where zones each holding a fifth of the people of a GHS-FUA's main urban
   centre split it (the FUA over **1M**, its units, half their people in it, holding 1M of the free
