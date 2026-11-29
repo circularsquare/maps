@@ -16,7 +16,7 @@ Her messenger: maps-a2 (remote control, no Code Mode). Answer its "From Anita:" 
 6. Edit speed paused under 50 ms (DECISIONS); T-3550 rest and T-4151 calc pass are open.
 
 ## Her words
-- 11-29 ~16:53 UTC: agent minimum lowered to 4 (aim 4-6): "we're kinda heading into not super high prio tasks ... we can keep fewer going especially as all cores are reserved".
+- 11-29 ~16:53 UTC: agent minimum lowered to 4 (aim 4-10, mostly by free cores): "we're kinda heading into not super high prio tasks ... we can keep fewer going especially as all cores are reserved".
 - (orchestrator note) Next publish's server deploy must carry shonei-server e6151ca (share cap 4 MB, T-3642), committed on branch tw-track-save-check, not master: cherry-pick first.
 - 11-29 ~14:55 UTC: merge first: "ideally we stop doing things that require extra merging and just prioritize the merge itself". Hold master landings that touch tw/track's changed files (track, stations, lines, saves) until T-4521 lands; new briefs avoid them. Load slowdown expected but NYC (all double track) should get a fast path (T-4745). Share cap: drop or pack the ledger, raise to the save cap (T-3642). No unzoned land in replans (DECISIONS). Beta shelved. Next update is 0.5.
 - 11-29 night her time: track rework continues overnight beside data runs ("we dont have to just do builds / runs"); fill slots as they open, no need to jump to 12; quiet-agent check stays 45 min; Mexico-US border 0.08, "no direction. wanna keep it simple"; T-3033 narrow outline rule fine; station template strings "look good"; join logic fine, Make a separate station as an icon button (done).

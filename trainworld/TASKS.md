@@ -56,20 +56,18 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4747 [P2] {L:track-rework} {after:T-4521} Land the line records fix after the merge
   - Context: T-4713's fix (save header per-line records keyed to the ids the load gives) sits in tree icon4713, held so the merge goes first; it changes what a save writes, so a saves review before landing.
   - Other: notes/T-4713.md in tree icon4713
-- T-4748 [P1] {L:track-rework} One-way stops at a split station route wrongly (taking, 2026-11-29, agent oneway4748b)
-  - Context: Cause found (notes/T-4748.md): a one-way leg station that ends a line counts as a two-way end, and a later shift-click gives the earlier stop a stale pick. Routing never ran against one-way track; the far reversal is her track's. No code changed yet.
-  - Goal: An end stop at a one-way station served once by the run arriving; no stale picks; the app's wrong-way drawing found.
-- T-4749 [P1] {L:track-rework} {after:T-4748} A stop button for each platform of a station
+- T-4749 [P1] {L:track-rework} A stop button for each platform of a station (taking, 2026-11-29, agent stops4749)
   - Context: You, 11-29: "click on one of two buttons on a station with 2 platforms, one for each stoppable platform. each one should add a one-way stop" (maybe a persistent toggle). Today a station is one dot to click.
-- T-4751 [P1] {L:track-rework} {after:T-4748} Run trains one way silently changes the layout
-  - Context: You, 11-29: a result of stations not yet having two tracks running the same way (later in the plan). Until that's built, refuse 'run trains one way' where it would change which platform a line uses, with a refusal saying why.
-  - Goal: The toggle never silently moves a line to another platform: it is refused there, with a short reason.
 - T-4753 [P3] {L:route-choice} Trip tool road km follows the pressed points
   - Context: Hover fixed (178.3 km when the trip is cell to area; plain straight line when the game falls back to whole places). Left: the Drive row shows the places' mean (127 km) in that fallback; needs a pressed point turned into its 6 km area (worker message or WASM). notes/T-4753.md
   - Goal: Pressing Ise and Hamamatsu shows about 178 km by road on every focus, or the Drive row says it is the places' mean.
   - Other: notes/T-4742.md, notes/T-4752.md
 - T-4754 [P3] {L:track-drawing} {after:T-4711} Track levels in 0.2 steps
   - Context: You, 11-29: players want fractional heights so a ramp can span more than one segment while turning. Junctions and stations need fractions too: a new save format, about 150 min (notes/T-4711.md). Shift-click in Any level mode only.
+- T-4757 [P1] {L:track-rework} Trains switch tracks at a plain joint
+  - Context: Found by T-4750: at a joint between pieces with the same number of tracks, the sim lets a train leave by any track running its way, so where one track of a double is reversed or made two-way, trains change track with no crossover.
+  - Goal: Each track carries on only onto its own at such a joint (double meeting 4 tracks checked too); fixed on tw/track before the merge.
+  - Other: notes/T-4750.md
 - T-4562 [P3] {L:region-redraws} Ankara takes in Sincan
   - Context: Spec, dry runs and a one-script job (notes/T-4562/kit/ankara.ps1) are ready, and PR 45's code is in. Waits for the packs lock: batch3764's country builds hold it. Needs a night run, about 4 h with PR 45.
   - Goal: Sincan retired into Ankara and shipped after the Turkey join, PR 46 credited; PR 45's rows rebuilt in the same run.
