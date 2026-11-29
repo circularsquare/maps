@@ -1850,6 +1850,8 @@ html.no-blueprints .stn-label.plan { display: none; }
 .alert-body .detail { margin-top: 2px; color: var(--muted); }
 .btn.icon.mini { width: 20px; min-width: 20px; height: 20px; border: 0; background: transparent; }
 .btn.icon.mini svg { width: 12px; height: 12px; }
+/* T-4726: a right-to-left name (Arabic, Hebrew) is its own bidi run, so the time and icons beside it keep their place */
+.stop-name, .stop-name .name { unicode-bidi: plaintext; }
 .stop-name { cursor: pointer; }
 .stop-name:hover { text-decoration: underline; }
 .blueprint-corners { margin-top: 8px; }
