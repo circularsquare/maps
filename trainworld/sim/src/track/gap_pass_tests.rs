@@ -154,6 +154,21 @@ fn trains_timed_together_keep_moving_together_under_the_gap() {
     }
     eprintln!("{} gap moves on the express, {} on the third line, {together} partners moved with them, {} pairs left", w.svc.moves_of(express as usize).len(), w.svc.moves_of(third as usize).len(), w.gap_left);
     assert!(together >= 1, "some train with a train timed to it was moved");
+    // T-4791: with nothing changed, further edits give the same pairs and the same moves, and the pass is kept
+    let state = |w: &TrackWorld| {
+        let mut ps: Vec<(Train, Train)> = w.svc.pairs.values().flatten().map(|p| (p.timed, p.other)).collect();
+        ps.sort();
+        let ms: Vec<Vec<(u8, u8, u64, u32)>> = (0..w.svc.lines.len()).map(|l| w.svc.moves_of(l).iter().map(|m| (m.run, m.row, m.at.to_bits(), m.secs.to_bits())).collect()).collect();
+        (ps, ms)
+    };
+    w.retime();
+    let settled = state(&w);
+    for _ in 0..2 {
+        let miss = w.gap_cache.miss;
+        w.retime();
+        assert!(state(&w) == settled, "an edit with nothing changed moved trains or changed the pairs");
+        assert_eq!(w.gap_cache.miss, miss, "the pass was worked out again with nothing changed");
+    }
 }
 
 /// T-4553: the pass keeps each component's moves while nothing it reads changes, and works out only the components an edit

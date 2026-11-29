@@ -103,7 +103,7 @@ impl Model {
         scr.kinds.clear();
         scr.of = vec![(0, 0); self.trs.len()];
         for &t in &order {
-            if self.trs[t as usize].partners.is_empty() {
+            if self.trs[t as usize].partner.is_none() {
                 let from = scr.kinds.len() as u32;
                 let mut kinds = std::mem::take(&mut scr.kinds);
                 self.kinds_of(&[t], &mut scr.at, &mut kinds);
@@ -170,7 +170,7 @@ impl Model {
 
     /// Put train `t` (and the trains moved with it) where it scores best.
     fn space_one(&mut self, t: u32) {
-        let lone = self.trs[t as usize].partners.is_empty();
+        let lone = self.trs[t as usize].partner.is_none();
         let g: Vec<u32> = if lone { vec![] } else { self.group(t) };
         let g: &[u32] = if lone { std::slice::from_ref(&t) } else { &g };
         if g.iter().any(|&u| self.trs[u as usize].fixed) {

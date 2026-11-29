@@ -336,7 +336,8 @@ pub fn retime(net: &Network, svc: &mut Service) {
         let follow = following(net, svc, &lats, &mut built, &res);
         install(svc, follow, &lats);
     }
-    for (l, p) in std::mem::take(&mut built.pairs) {
+    for (l, mut p) in std::mem::take(&mut built.pairs) {
+        p.alike = svc.game_secs(net, p.timed) == svc.game_secs(net, p.other);
         svc.pairs.entry(l).or_default().push(p);
     }
     memo.extend(built.new);
@@ -1190,7 +1191,7 @@ fn note_follow(out: &mut Vec<(u32, Pair)>, (f, fr, lev): (u32, u8, u8), deps: &[
         }
         let i = slow.partition_point(|s| s.0 <= d + e0);
         if let Some(s) = i.checked_sub(1).map(|i| slow[i].2).filter(|s| s.place != NO_PLACE) {
-            out.push((f, Pair { timed: Train { line: f, run: fr, lev, place }, other: s }));
+            out.push((f, Pair { timed: Train { line: f, run: fr, lev, place }, other: s, alike: false }));
         }
     }
 }
@@ -1207,7 +1208,7 @@ fn note_waits(out: &mut Vec<(u32, Pair)>, (l, r, lev): (u32, u8, u8), deps: &[(f
             }
             let leaves = d + off + acc;
             if let Some(i) = passes.iter().position(|p| (p.at + p.lead - leaves).abs() < 1e-3).filter(|&i| ids[i].place != NO_PLACE) {
-                out.push((l, Pair { timed: Train { line: l, run: r, lev, place }, other: ids[i] }));
+                out.push((l, Pair { timed: Train { line: l, run: r, lev, place }, other: ids[i], alike: false }));
             }
         }
     }

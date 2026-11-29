@@ -3,7 +3,7 @@
 //! they leave at least `MIN_GAP_S` apart wherever their ranges allow: the train of the line that runs less often moves, by the
 //! smallest shift that clears every shared stop it leaves (notes/T-4511.md "The 90 s minimum gap"). The shifts are moves of kind
 //! `Gap` in `Service::moves`, worked out again on every `retime` from the player's moves alone and never stored or saved, so a
-//! load, an undo and every window agree. A train the player moved stays where it is (a player's step that would leave it under the gap from a train that can't move aside is refused, `gap_clash`), a train timed with another (`Service::partners`) moves with it, and no
+//! load, an undo and every window agree. A train the player moved stays where it is (a player's step that would leave it under the gap from a train that can't move aside is refused, `gap_clash`), a train timed with another as the player spaced them moves with it (`held_pairs`), and no
 //! train enters or leaves service: a shift keeps its train's stand at each end (rule 1 of `move_range`) and the line's own
 //! trains `line_occ` apart (rule 2), counting the other trains' gap shifts.
 //!
@@ -27,9 +27,7 @@ use super::world::TrackWorld;
 mod auto;
 
 
-/// Passes kept per component: the gap's moves feed `retime`, whose trains timed together (`Service::pairs`) the next pass
-/// reads, and the two can take turns between two states (Belgrade's lines 19 and 21, T-4554); with the pass before the last
-/// kept too, such a component is worked out twice instead of at every edit.
+/// Passes kept per component: with the one before the last kept too, an undo finds the pass from before the edit.
 const KEEP: usize = 2;
 /// Fewest seconds between trains of two lines leaving one platform onto one track.
 pub const MIN_GAP_S: f64 = 90.0;
@@ -100,8 +98,8 @@ struct Tr {
     room: f64,
     /// fewest seconds from its line's neighbours
     own_gap: f64,
-    /// the trains `retime` timed directly with it (weekdays), which move with it by the same seconds
-    partners: Vec<u32>,
+    /// the train it moves with by the same seconds (`held_pairs`, weekdays): one at most, so every shift moves both
+    partner: Option<u32>,
     /// the index in the player's step being checked that put it here (`gap_clash`)
     mine: Option<usize>,
 }
@@ -173,10 +171,10 @@ struct Model {
 }
 
 impl Model {
-    /// A train and the trains moved with it.
+    /// A train and the one moved with it.
     fn group(&self, t: u32) -> Vec<u32> {
         let mut g = vec![t];
-        g.extend(self.trs[t as usize].partners.iter().copied());
+        g.extend(self.trs[t as usize].partner);
         g
     }
 
@@ -209,7 +207,7 @@ impl Model {
         (lo <= hi).then_some((lo, hi))
     }
 
-    /// The smallest shift of `t` (and its partners) that clears every shared stop they leave, within their range: each
+    /// The smallest shift of `t` (and its partner) that clears every shared stop they leave, within their range: each
     /// departure of another line near a stop shuts out the shifts that would put them under the gap from it, and the shift
     /// nearest 0 outside what is shut out is the answer.
     fn clear_shift(&self, t: u32) -> Option<f64> {
@@ -335,7 +333,7 @@ impl Model {
                         break;
                     }
                     let (a, b) = (&self.trs[x as usize], &self.trs[y as usize]);
-                    if a.line != b.line && !a.partners.contains(&y) {
+                    if a.line != b.line && a.partner != Some(y) {
                         close.push((x, y));
                     }
                 }
@@ -506,7 +504,7 @@ impl TrackWorld {
     }
 
     /// Everything a component's pass reads, as bits: each line's departure pattern, moves, eras, timetables and stops, the
-    /// stretches it shares, the places its trains hold, and the trains timed with each other. Two passes that read the same
+    /// stretches it shares, the places its trains hold, and the pairs it moves as one. Two passes that read the same
     /// bits give the same moves. (A new input to `build_row` or what `line_trips` reads goes in here too: the check in the
     /// tests, `check_whole`, fails where one is missing.)
     fn comp_key(&self, lines: &[u32], pairs: &[Pair], hops: &HashMap<(u32, u32), u32>, occ: &[[f64; 2]]) -> Vec<u64> {
@@ -520,7 +518,6 @@ impl TrackWorld {
             for t in [p.timed, p.other] {
                 key.extend([t.line as u64, t.run as u64, t.lev as u64, t.place as u64]);
             }
-            key.push(self.svc.runs_variant(p.timed) as u64);
         }
         key
     }
@@ -624,7 +621,7 @@ impl TrackWorld {
     fn check_whole(&self, fresh: &[Vec<Move>], left: usize, hops: &HashMap<(u32, u32), u32>, occ: &[[f64; 2]]) {
         let n = self.svc.lines.len();
         let all: Vec<u32> = (0..n as u32).collect();
-        let mut pairs: Vec<Pair> = self.svc.pairs.values().flatten().copied().filter(|p| (p.timed.line as usize) < n && (p.other.line as usize) < n).collect();
+        let mut pairs = held_pairs(&self.svc);
         pairs.sort_by_key(|p| (p.timed, p.other));
         let mut whole: Vec<Vec<Move>> = vec![vec![]; n];
         let mut whole_left = 0;
@@ -728,7 +725,7 @@ impl TrackWorld {
                     prev: None,
                     room: 0.0,
                     own_gap: occ[r],
-                    partners: vec![],
+                    partner: None,
                     mine: h,
                 });
             }
@@ -753,7 +750,8 @@ impl TrackWorld {
                 }
             }
         }
-        // trains timed with each other (on weekdays only, as `retime` times them) move together
+        // trains timed with each other (on weekdays only, as `retime` times them) move together, a train with one other only, the
+        // first in the pairs' order: one moving with two would leave one of them behind whenever the other's pair moved
         if row == WEEKDAYS && !pairs.is_empty() {
             let find = |t: Train| -> Option<u32> {
                 let list = by_run.get(&(t.line, t.run))?;
@@ -761,20 +759,20 @@ impl TrackWorld {
                 list.iter().copied().find(|&i| moves::apart(trs[i as usize].key, key) < 0.5 * trs[i as usize].hw.max(1.0))
             };
             let mut links: Vec<(u32, u32)> = vec![];
-            for p in pairs.iter().filter(|p| svc.runs_variant(p.timed) && by_run.contains_key(&(p.timed.line, p.timed.run)) && by_run.contains_key(&(p.other.line, p.other.run))) {
+            for p in pairs.iter().filter(|p| by_run.contains_key(&(p.timed.line, p.timed.run)) && by_run.contains_key(&(p.other.line, p.other.run))) {
                 if let (Some(a), Some(b)) = (find(p.timed), find(p.other)) {
                     links.push((a, b));
                 }
             }
             for (a, b) in links {
-                if !trs[a as usize].partners.contains(&b) {
-                    trs[a as usize].partners.push(b);
-                    trs[b as usize].partners.push(a);
+                if a != b && trs[a as usize].partner.is_none() && trs[b as usize].partner.is_none() {
+                    trs[a as usize].partner = Some(b);
+                    trs[b as usize].partner = Some(a);
                 }
             }
         }
         // a train with no shared stop and none to move with stays put
-        for tr in trs.iter_mut().filter(|t| t.stops.is_empty() && t.partners.is_empty()) {
+        for tr in trs.iter_mut().filter(|t| t.stops.is_empty() && t.partner.is_none()) {
             tr.fixed = true;
         }
         // (time, train, its stop) per hop
@@ -853,7 +851,7 @@ fn components(svc: &Service, hops: &HashMap<(u32, u32), u32>) -> Components {
             }
         }
     }
-    let all: Vec<Pair> = svc.pairs.values().flatten().copied().filter(|p| (p.timed.line as usize) < n && (p.other.line as usize) < n).collect();
+    let all = held_pairs(svc);
     for p in &all {
         join(&mut up, p.timed.line, p.other.line);
         in_pair[p.timed.line as usize] = true;
@@ -879,6 +877,14 @@ fn components(svc: &Service, hops: &HashMap<(u32, u32), u32>) -> Components {
         }
     }
     out
+}
+
+/// T-4791: the pairs the pass moves as one: those `retime` timed as the player spaced the trains (`Pair::alike`), whose timed
+/// train still runs its own timetable. A pair made by the game's own moves is left out: moving its trains as one puts them back
+/// where the player spaced them, where `retime` doesn't time them together, and the two would take turns edit after edit.
+fn held_pairs(svc: &Service) -> Vec<Pair> {
+    let n = svc.lines.len();
+    svc.pairs.values().flatten().copied().filter(|p| p.alike && (p.timed.line as usize) < n && (p.other.line as usize) < n && svc.runs_variant(p.timed)).collect()
 }
 
 fn lat_words(lat: &Lattice, out: &mut Vec<u64>) {

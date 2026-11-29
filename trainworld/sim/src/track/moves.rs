@@ -47,6 +47,9 @@ pub struct Train {
 pub struct Pair {
     pub timed: Train,
     pub other: Train,
+    /// T-4791: the game's own moves (the gap, auto-space) moved both trains by the same seconds when `retime` timed them, so
+    /// the two are timed as the player spaced them: only such a pair moves as one in the gap pass (`gap_pass::held_pairs`).
+    pub alike: bool,
 }
 
 impl MoveKind {

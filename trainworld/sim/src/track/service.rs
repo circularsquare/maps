@@ -2439,6 +2439,17 @@ impl Service {
         buf.iter().find(|d| d.1 == t.lev && d.3 == t.place).map(|d| moves::key_of(d.0, lat.shift + lat.lead))
     }
 
+    /// T-4791: the seconds the game's own moves (the gap, auto-space) move train `t`'s weekday departure, 0 for most.
+    pub fn game_secs(&self, net: &Network, t: Train) -> f32 {
+        let ms = self.moves_of(t.line as usize);
+        if !ms.iter().any(|m| m.kind.derived()) {
+            return 0.0;
+        }
+        let Some(k) = self.place_key(net, t) else { return 0.0 };
+        // a run's departures are a minute or more apart, so a second picks one
+        ms.iter().find(|m| m.kind.derived() && m.run == t.run && m.row as usize == WEEKDAYS && moves::apart(m.at, k) < 1.0).map_or(0.0, |m| m.secs)
+    }
+
     /// T-4548: the trains `retime` timed directly with `t`, each a train whose own timetable is worked out against the other's
     /// as it runs (`moves::Pair`); in order. Direct only, never through a partner's partners.
     pub fn partners(&self, t: Train) -> Vec<Train> {
