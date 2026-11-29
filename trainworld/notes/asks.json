@@ -1,8 +1,8 @@
 [
   {
-    "id": "a-2026-11-28-10",
-    "title": "T-4083 strings",
-    "text": "T-4083 bus stop connections, new in-game text:\n- \"Connections\"\n- \"Add connection\"\n- \"Click a station or bus stop up to {distance} away. Esc stops.\"\n- \"Tap a station or bus stop up to {distance} away.\"\n- \"New connection from {name}\"\n- \"Connection between {a} and {b} added.\"\n- \"{name} is {away} away. A connection reaches {reach}.\"\n- \"{name} is already at this stop.\"\n- \"{name} is already connected.\"\nReused: \"Connection between {a} and {b} removed.\", \"Remove\", \"Station\" (fallback name for an unnamed station).\nChanged: \"Bus stops can't have passages.\" -> \"Bus stops can't have passages. Use Add connection in the bus stop's panel.\"",
+    "id": "a-2026-11-28-15",
+    "title": "T-3033 outline rule and shrinks",
+    "text": "T-3033 split rows: (1) zone outlines: add a rule in osm_units.build cutting other plan rows' units out of a row's outline? It mends 24 cut rows but shifts outlines a few km along row borders in every later build. Recommended yes. (2) Three rebuilds shrink zones a lot: Wuqing 2.06M to 1.21M, Botlikhsky 534k to 337k, Pangandaran 631k to 405k (under the 0.5M zone floor). Held until you say; recommended yes.",
     "since": "2026-11-28",
     "by": "maps-9a"
   }

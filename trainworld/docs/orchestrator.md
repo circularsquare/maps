@@ -23,7 +23,7 @@ The rules broken most (maps-e0 broke them on 11-27 and filled 500k in under two 
 6. **The handoff holds plan, her words and judgement**, never live state the status command prints.
 7. **Commit at the end of a round** or when a snapshot build needs it, small changes folded together, not once per
    bookkeeping edit.
-8. **Short final messages**; the For you block carries new asks only.
+8. **Short final messages**; the For you block carries new asks only. Text written before a tool call in the same reply is hidden from her in focus mode, and a closing message the Stop hook blocks is still shown (her 11-28: "missing text is bad"): write no text before tool calls, one message at the end, and after a blocked close add only what is new.
 9. **Read only the verdict lines** of a review, report or diff and pass the path to the agent that acts on it; after a
    Gemini review, a diff's file list is enough.
 10. **Don't read files inside a tree**: it loads the tree's two CLAUDE.md files (about 10k tokens). Use a screenshot's

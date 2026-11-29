@@ -20,6 +20,7 @@ artifacts/trainworld/T-4120/.
 
 ## Track
 
+- 2026-11-29 (T-4043): Stations have ids of their own, not saved; reading a station names no id, so a copy to another node is a new station and only a join names one. LSJ1 lists extra stop nodes (save level 46).
 - 2026-11-28 (Anita, T-4663): A raised or lowered stretch that runs to a dead end does not ramp back down at that end ("no track should not ramp back down").
 - 2026-11-28 (Anita, T-3967): Lines side by side keep drawing as ribbons as today: bundle mates take theirs from the bundle and the side-by-side search (besideSamples) stays for the rest, since on real NYC 70% of side-by-side length is outside any bundle. Replaces T-3444's plan to delete it. notes/T-3967.md
 - 2026-11-28 (T-4037 g4): On tw/track, lines sharing a piece with a line that ends at a mid-piece station still leave its room in their ribbon past the station, until T-3967. notes/T-4037.md
@@ -305,6 +306,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-10 (Anita, T-087): A train's fill is a gauge: half full when seats are taken, full at crush, red rim over, showing the busiest hour by default. Fill in proportion to crush and colouring trains by load were rejected.
 
 ## Saves and performance
+- 2026-11-28 (Anita, T-2757): After a worker memory restart, questions wait for the re-solve; the restart is postponed until the player is away (tab hidden or idle), not run beside the old worker, to keep memory under budget ("lets do C").
 - 2026-11-28 (T-4614): During an edit's whole solve, a zone no shown solve covers takes the zone in view's cluster's free-flow preview, then each period as solved; a line shown with an estimate takes the preview's. Lie: uncrowded figures meanwhile (Yichang 4,302 against 4,038); never final, so stars wait. notes/T-4614.md
 - 2026-11-28 (T-4501): A zone in view or beside it that a station reaches before a solve covering it shows takes its bubbles from a bare copy again. Lie: until that solve lands, no rail, and trips with other places as last answered (none if never). notes/T-4501.md
 - 2026-11-28 (Anita, T-4586): A kept result stands in when only the market differs (a country run's market packs and drives, or which markets are open); changed city packs still mean a full load (cells may be renumbered). Lie: minutes of old trips to other places; new places show none.
@@ -370,6 +372,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-09 (Anita, T-051): Simulate flows, not agents: trains are functions of time, no signals for now, tangles discouraged by capacity; 10k trains is a simulation target, not a rendering one (Anita). Rust to WebAssembly at opt-level 3, since CPU outranks download size. notes/T-051.md
 
 ## World data and zones
+- 2026-11-29 (T-2984, orchestrator's call; Anita had no view): Jerusalem with the Ramallah pack is 0.2, the blend of East Jerusalem (about 0.4 of the pack, near the 0.5 pack line) and the West Bank (0.01).
 - 2026-11-26 (Anita, T-4364): Skierniewice stays in Warsaw's and Łódź's zones ("ok i guess we can leave out poland"); its split spec is ready in notes/T-4364 if she reopens it.
 - 2026-11-26 (T-4364): A zone whose centre point ends up off its own land after a redraw gets a new one, the densest cell of the unit it is named after; the gate jumps to that point (plan_edit moved_origin).
 - 2026-11-25 (Anita, T-4364): Zones lean slightly towards respecting first-level boundaries (provinces, voivodeships, prefectures) where there is a choice; not strictly, above all where a city itself crosses one.
