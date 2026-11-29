@@ -20,6 +20,7 @@ artifacts/trainworld/T-4120/.
 
 ## Track
 
+- 2026-11-28 (Anita, T-4663): A raised or lowered stretch that runs to a dead end does not ramp back down at that end ("no track should not ramp back down").
 - 2026-11-28 (Anita, T-3967): Lines side by side keep drawing as ribbons as today: bundle mates take theirs from the bundle and the side-by-side search (besideSamples) stays for the rest, since on real NYC 70% of side-by-side length is outside any bundle. Replaces T-3444's plan to delete it. notes/T-3967.md
 - 2026-11-28 (T-4037 g4): On tw/track, lines sharing a piece with a line that ends at a mid-piece station still leave its room in their ribbon past the station, until T-3967. notes/T-4037.md
 - 2026-11-28 (T-4518): A pick between stations is cut out of its piece. An end station goes with it when picked, for a level change or doubling (cut past its platform); made single or retyped it keeps its track (cut 20 m short). notes/T-4518.md (on tw/track)
@@ -175,6 +176,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-09 (Anita, T-054): Commute demand leaves out people who work at home: the home end is LODES jobs by home block times (1 - tract work-from-home share), the work end each sector's jobs times its industry's share, so Midtown loses more than the Bronx. notes/T-054.md
 
 ## Fares and money
+- 2026-11-28 (T-4284): A line's part of the base fares is held while it moves by under a millionth of itself, so an edit redoes only the lines it touched. The lie: a line's fares, points or region split can be off by under 0.0001%. notes/T-4284.md
 - 2026-11-28 (T-4615): A new line earns the fares its shown riders pay at each stage of calculating trips, not nothing until its riders land; only a line already running keeps its last settled fares meanwhile (T-2773). Lie: early figures can read low or high until the final. notes/T-4615.md
 - 2026-11-25 (Anita, T-4272): Placing a station, removing one or deleting track is never refused for money: it builds nothing (re-pricing the pieces a split or join leaves is no purchase), and the trains its services need are bought right after its confirm, the cash going below zero if short. notes/T-4272.md
 - 2026-11-25 (Anita, T-4253): A line's fare multiple may go up to 10x, refused when the base fare times it is over US$1,000.

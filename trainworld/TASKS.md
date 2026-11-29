@@ -32,6 +32,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: From T-4028: China uses the 2020 census by township; the fast-growing cities are 2-7% above it at 2024 year end, and growth inside new districts (Hangzhou's Qiantang, Hefei's Binhu, Chengdu's Tianfu) is likely larger. You, 11-22: "would like to correct the shape if its not too hard, but like next week."
   - Goal: Newer district resident totals (prefecture where not published) scale the township counts inside each, so growth inside a city follows the newest figures, for any country with an old census.
   - Other: notes/T-4028.md
+- T-4666 [P1] {L:world-tooling} Partial landings say what is left
+  - Context: You, 11-28: "its kinda ridiculous that we can do almost all of a task and not record what we did." Agents in a tree can't edit TASKS.md (a hook), so they propose task text in reports and it gets lost; finish without --task leaves the task as it was.
+  - Goal: One command rewrites a task from a tree; finish refuses a partial landing without it; check flags day-old partial landings with no task edit.
 - T-3682 [P3] {L:world-tooling} Rates unchecked after a join
   - Context: From T-930 (regate): cross_everyday rewrites `everyday_kept_*` in every joint solve and the rates read them, but no gate checks rates after a join (before T-930 too).
   - Goal: A join's re-gate checks the rates a solve can change, or the reason it needn't is recorded.
@@ -121,9 +124,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Myanmar (59 of 60 rows), Laos (11) and Timor-Leste (4) shipped 2026-11-20. Bhamo (0.44M) is parked: its busiest square sits on a GHSL pile-up of 23,697 people in one village square in Mansi, not on a town.
   - Goal: Bhamo built with its people spread off that square (or held), then gated and joined.
   - Other: notes/T-1738.md section 16
-- T-3764 [P3] {L:new-countries} Fill the gaps, Central Asia and beyond
-  - Context: You, 11-22: "maybe we can try doing georgia/armenia/azerbaijan and afghanistan". Done: Pakistan, Bangladesh, Georgia, Armenia, Azerbaijan, Afghanistan. Still missing, in notes: Central Asia with Mongolia (77M), the Levant and Yemen (63M), Nepal, Bhutan and Sri Lanka (52M), Africa beside built countries, Papua New Guinea and the Pacific.
-  - Goal: Each batch built and joined, next Central Asia.
+- T-3764 [P3] {L:new-countries} Fill the country gaps, batch 3 next
+  - Context: You, 11-22: "maybe we can try doing georgia/armenia/azerbaijan and afghanistan". Done: Pakistan, Bangladesh, Georgia, Armenia, Azerbaijan, Afghanistan, Uzbekistan, Kazakhstan (11-28). Batch 3 (Tajikistan, Kyrgyzstan, Turkmenistan, Mongolia) has rules and dry runs ready. Still missing, in notes: the Levant and Yemen (63M), Nepal, Bhutan and Sri Lanka (52M), Africa beside built countries, Papua New Guinea and the Pacific.
+  - Goal: Each batch built and joined, next batch 3.
   - Other: notes/T-3764.md
 - T-1765 [P3] {L:region-redraws} Origins on the densest pixel, far from town
   - Context: Zones whose origin was set on the densest pixel over 25 km outside their unit. Canada, Greece, Poland and China's city zones were fixed on 2026-10-29.
@@ -174,10 +177,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: You, 11-23: "this is the entire issue". Stage 12 (tree cut4153, 11-28): the samples' tables written in place and each line's strokes its own, so a station edit copies no table in the build. Left: the bands' last whole-line copies for a cut line (10-15 ms on your Asia save), the counts map, a cut line's inner stops.
   - Goal: A station on a line's track on Asia under 100 ms of network build, timed on a quiet machine.
   - Other: Folds in T-4429, T-4459. notes/T-4153.md "Stage 12"; notes/T-4267.md section 4 (B4)
-- T-4284 [P2] {L:edit-speed} The page redoes only what an edit changed, stage 6
-  - Context: Stage 5 (tree pagestage5b, 11-28): a state's signals set in one go, the world's lookups kept per list, the busiest station and the pick grids by what changed. Not measured on your Asia save. Left: whole map copies each state (nodes, stops, edge points), the demand figures' built zones, fare income's pass over every line (the base pool's rule).
-  - Goal: Under 20 ms of the page's own work for a station placed or removed on Asia, measured there.
-  - Other: Folds in T-4576 (the snap grid laid again over every edge since its last whole build, map/snapIndex.ts `layEdges`). notes/T-4284.md "Left"; stages 1-4 in notes/T-4150.md
+- T-4284 [P2] {L:edit-speed} The page redoes only what an edit changed, stage 7
+  - Context: Stage 6 (11-28): fare income, region split and cover redone only for lines that moved. Asia, page's own work: second station placed 18 ms, first of a game 39 ms, stop removal 26 ms, added stop 23 ms. NYC single first samples looked worse than master's (station 16 to 37 ms); unchecked. Left items listed in the notes.
+  - Goal: Under 20 ms of the page's own work for a station placed or removed on Asia, first of a game included.
+  - Other: Folds in T-4576. notes/T-4284.md "Left"; stages 1-4 in notes/T-4150.md
 - T-4315 [P4] {L:edit-speed} Upkeep shares worked out by what an edit changed
   - Context: Paused: already under 50 ms (her 11-27). From T-4284: after each edit, in idle time, the page's upkeep shares go over every edge, station and bus route point (3.5-6.3 ms on your Asia save), and the region shares post their whole table.
   - Goal: Under 0.5 ms an edit on Asia.
@@ -292,12 +295,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4653 [P3] {L:code-health} {after:T-4648} Metrics script for the code health review
   - Context: Code health review 11-28: each reviewer spent about a third of its run building size and churn tables.
   - Goal: One script prints, per area, file sizes, longest functions, churn without data files, fix commits and perfOff uses.
-- T-4654 [P2] {L:code-health} Fix the parked review findings
-  - Context: Your 11-28 call: findings are fixed when found, so the ones parked in notes/release-findings.md get fixed now, money and lost data first (T-4624, T-4520, T-1447).
-  - Goal: Each finding checked against the code and fixed, or struck with why; the file empty.
-- T-4655 [P2] {L:world-tooling} A rebuild queue for spare cores
-  - Context: You, 11-28: "do we have a general like 'rebuild queue' that we can draw from if we have lots of free compute? lets build that. i think we probably have lots of stuff that could potentiall go into it." Today rebuilds wait as {after:next world rebuild} tags on about 10 tasks and in T-3245.
-  - Goal: One queue of ready rebuild jobs that runs the top one whenever the core ledger has room, yields to claims, and shows on the board.
 - T-4424 [P2] {L:checks} Second Claude account
   - Context: You, 11-27: "i think i'll get a second claude subscription." Set up 11-27: the claude2 command, the .claude-2 folder, shared maps memory, tools look in both folders, next_orchestrator.py --account 2. Logged in 11-27; sessions on the two accounts do not see each other (no messages between them). Left: memory check from a claude2 session.
   - Goal: A claude2 session in maps uses the shared memory and your global CLAUDE.md.
@@ -467,8 +464,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: Commutes across these three borders go mostly the real way, with each total within 25% of today's; dropped if no simple rule fits.
   - Other: Also worth a look then: what rail carries across Hong Kong-Shenzhen in a running game (about 4 cores, 30-45 min). notes/T-3484.md
 - T-3458 [P3] {L:cleanup} {after:T-2374} Trim comments in files just split
-  - Context: Your 11-16 ask after the code tour. A sample of 80 comment blocks found about 1 in 8 restating the code and 1 in 30 telling history; most give a reason or a unit. Task ids in comments stay as pointers to the notes.
-  - Goal: Each file split by T-2374 or T-3873 gets one pass after its move: comments that restate the code or tell history go, no code change.
+  - Context: Your 11-16 ask after the code tour: about 1 in 8 of 80 sampled comment blocks restated the code, 1 in 30 told history. The split clock worker files are done (11-20); task ids in comments stay as pointers.
+  - Goal: Each file still to be split by T-2374 or T-3873 gets one pass after its move: comments that restate the code or tell history go, no code change.
   - Other: notes/review-cleanup-2026-11-20.md
 - T-2843 [P3] {L:cleanup} Graphics loss apart from demand stopping
   - Context: Two wrong states are still reachable: a graphics notice lifts the 4x cap and settles lines while demand runs, and a failure leaves the "freed memory" hover line. The four small bugs from the same review are done (notes/T-2843.md).
@@ -541,9 +538,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: You, 2026-11-19, from players: a fare for each stop the train makes, so set below zero an express that stops less costs more; "i guess you'd probably always make this negative so maybe we flip the sign but then idk how we'd describe it"; floor the fare at the base fare. Unknown whether other games do it.
   - Goal: A short design (wording, sign, how a ride's stops are counted, other games) for you, then built in the advanced fares panel.
   - Other: notes/T-3739.md (section 2); research/fares-zones-2026-11-18.md
-- T-3738 [P2] {L:community} {after:a week of Worker request counts} Shared save links preview the player's map
-  - Context: You, 2026-11-18: "currently if people share their links to saves, it just shows the generic "train world!" logo banner preview sorta thing. could we have it show the actual image of their map?"
-  - Goal: Live since 2026-11-19 on a free Cloudflare Worker; closed after a week of daily request counts stays well under the free plan's 100k a day.
+- T-3738 [P2] {L:community} {waits:Anita} Share preview Worker's request counts
+  - Need from Anita: Set the Worker route to fail open in the Cloudflare dashboard, and read me the daily request counts since 11-19; under 100k a day, I close it.
+  - Context: Shared save links show the player's map as the preview, live since 11-19 on a free Cloudflare Worker (anita.garden/trainsworld/*). Left: the fail-open switch, the week's request counts (only your dashboard shows them), and a share link pasted into Discord.
+  - Goal: Daily Worker requests stay well under the free plan's 100k.
   - Other: notes/T-3738.md
 - T-3729 [P2] {L:steam} {after:her screenshots in artifacts/trainworld/steam/screenshots} Steam store page
   - Context: 2026-11-19: Steamworks account made, fee paid, tax form in (Valve's checks take up to about 45 days); you're taking screenshots into artifacts/trainworld/steam/screenshots, then agents make the store images. You, 2026-11-18: a free downloadable version on Steam, no paid DLC, a Ko-fi link if allowed; disclose AI code and translations. Valve bans description links. No standalone build yet.
@@ -578,15 +576,11 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: From T-4038: a single joined to a double whose tracks run ways of their own still takes its way from the running side (`join_away`, `join_for`), not from the joined track. Only meets a flip whose segment ends at a junction with a joined single. Reach: few players until they flip tracks.
   - Goal: The single reads the joined track's real way, with `way_lines` checking lines in the same edit.
   - Other: notes/T-4038.md
-- T-4663 [P2] {L:track-rework} Raised part past a station keeps no ramp
-  - Context: From T-4608's game run on tw/track: Level +2 on the part between two stations raised the track past the second station to the piece's free end, with no ramp there; the other end kept its ramp. The app sent one part, so it is the sim's level rule (T-4518).
-  - Goal: Changing a part's level changes only that part, with a ramp at each end.
-  - Other: notes/T-4608.md (on tw/track)
 - T-4037 [P2] {L:track-rework} Stations placed without splitting track
   - Context: On tw/track the station tool places anchors (STATION_KIND 2, g3c and g3d), ribbons stop at an anchor (g4) and the sim deletes parts (T-4627), all 11-28. Closes after T-4608. Design: notes/T-4037-design.md.
   - Goal: The station tool places stations without cutting track on single, double and 4 tracks; figures equal to a split on the reference saves; undo exact.
   - Other: About 5-7.5 h. Design notes/T-4037-design.md; progress notes/T-4037.md (on tw/track); notes/T-3444-design/10-build-plan.md
-- T-4644 [P2] {L:track-rework} {after:T-4037} Traffic view stretches past a station placed mid-piece
+- T-4644 [P2] {L:track-rework} {after:T-4037} Traffic view stretches past a station placed mid-piece (taking, 2026-11-28, agent traffic4644)
   - Context: From T-4037 g4: the map gets a line's path as whole pieces and finds its stops at piece ends, so a line stopping at a station placed mid-piece, without ending or turning there, counts every later stretch as that one: the Traffic view draws them all with its riders.
   - Goal: A line through two stations placed on one piece shows three stretches, each with its own riders.
   - Other: notes/T-4037.md "g4"
@@ -597,10 +591,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-4568 [P3] {L:timetables} Headways from train count disagree between periods
   - Context: A French player, 11-27 (g183): on some lines the headway worked out from the train count differs between periods; "did not do this before". One report, maybe T-4238.
   - Other: notes/requests-sort-2026-11-28.md
-- T-3961 [P2] {L:track-rework} {after:T-4037} Old station nodes merged into anchors (taking, 2026-11-28, agent merge3961)
-  - Context: Stage 4b. Under your (b) the converter renumbers line paths into parts, exactly; lengths merge within 1 mm (to the bit merged 22 of 4,581 reference stations, within 1 mm 2,790). Every field keyed by an old station node moves with it: fare zones, BRT, links, separated pairs, kept bus stops' connections, lines' stops and picks.
-  - Goal: Old saves' station nodes become stations on anchors, figures equal to before within the tolerance.
-  - Other: About 2-3 h. notes/T-3961.md (on tw/track); notes/T-3444-design/07-saves.md step 6
+- T-3961 [P2] {L:track-rework} {after:T-4037} Switch on old station nodes merging into anchors
+  - Context: Built and tested on tw/track 11-28: an old save's station nodes become anchors on load within 1 mm; real NYC 933 of 1,756, rail trips and every line's riders unchanged. Off at load until T-4608 and T-4644 and a saves review.
+  - Goal: Switch on (the constant, and `LEVEL` 45); NYC's 571 stations in different bundles settled (stay nodes, or join).
+  - Other: notes/T-3961.md (on tw/track); notes/T-3444-design/07-saves.md step 6
 - T-3963 [P2] {L:track-rework} {after:T-4517} Station tool templates and preview
   - Context: Your decision 2: Side platforms, Island (zero width for now) and Single platform, placed as anchors; the pointer picks the tracks (on more tracks, side platforms take the track under it and its neighbour nearer the pointer); a platform placed overlapping a station joins it; the ghost shows the covered tracks and their ways. 4 tracks needs T-4517.
   - Goal: All three templates on single, double and 4 tracks; strings listed.
@@ -637,9 +631,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The hidden twin line goes; a line runs equal shares of its trains on each track it uses; panels read one line.
   - Goal: The t3333 save gives the same trains and rides.
   - Other: Side by side with 6a and 6b. Closes T-3335. Files: twin.rs, service.rs, world.rs twin_ops, the line panel. 3-5 h. stage 6c. Nudges and retime's plan memo by pattern: notes/T-3444-design/10-build-plan.md "What later master changes mean"
-- T-4662 [P2] {L:passing-tracks} Halve the single track margin to 120 s (taking, 2026-11-28, agent margin4662)
-  - Context: You, 11-28: players on Discord find the gap on two-way single track too long, and track rework may make it more confusing; "if its easy to keep this gap, we can maybe reduce it by approximately half". It is run time + 240 s today (T-3112).
-  - Goal: Run time + 120 s; the rule's test, docs, wiki and DECISIONS say 120.
 - T-3971 [P3] {L:passing-tracks} {after:T-3970} Real passing loops on single track
   - Context: The loop drawn at a single-track station becomes real track; a little less waiting where lines share one, and a terminal there turns 30 an hour (decision 20).
   - Goal: Parity B except the reviewed differences part 5 lists.
@@ -995,10 +986,10 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Goal: A maglev track kind, design first.
   - Other: research/late-game-spending.md C.
 - T-4511 [P2] {L:timetables} Single trains, minimum gap and auto-space
-  - Context: Your 11-27: single-train moves, a 90 s minimum gap between lines at shared stops and an auto-space option per line land in one release with the real-gap waits (T-4514). Design updated 11-28: about 29 h in 18 stages, T-4543 to T-4560, each landing switched off until T-4559.
-  - Goal: All 18 stages landed and switched on; closes with T-4560.
+  - Context: Your 11-27: single-train moves, a 90 s minimum gap between lines at shared stops and an auto-space option per line land in one release with the real-gap waits (T-4514). 14 of 18 stages landed 11-28, all switched off until T-4559. Left: T-4553, T-4554, T-4558, T-4559, T-4560.
+  - Goal: The last five stages landed and everything switched on; closes with T-4560.
   - Other: notes/T-4511.md
-- T-4553 [P2] {L:timetables} Gap pass fast enough on your Asia save
+- T-4553 [P2] {L:timetables} Gap pass fast enough on your Asia save (taking, 2026-11-28, agent gap4553)
   - Context: Refusals and partners landed 11-28 (72a0420ba, gap still off). The pass alone takes 170-220 ms on your Asia save (was about 1,000), and a refused-step check runs it twice. Left: skip the pass when nothing it reads changed, or run it per cluster of lines sharing stops.
   - Goal: A whole Asia pass under 20 ms natively.
   - Other: notes/T-4553.md; notes/T-4511.md "Stages"
@@ -1208,11 +1199,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Several parts of a line's panel still show only its own pair: timetable, held trains, delays, riders, boardings.
   - Goal: Each part folds in the twin line, as `foldTwins` does.
   - Other: About 2-3 h. notes/T-3333.md "As built".
-- T-3373 [P2] {L:memory} {after:next week's usage} Split zones and the market between workers, stage B
-  - Context (B): You, 11-21: "that 3373 stage B sounds good. we can pursue it. and yes we can raise memory limit, though as mentioned players should be able to set it" (T-3932, T-3933). Design: notes/T-3373-B-plan.md, 9 stages, 24-40 h. Stages 1-3 are built: under `?split=1` each zone and the market open on one worker, which trade line loads every round. Figures equal the unsplit ones with exact sums to the bit, on NYC and all-China. Solving memory: all-China 2.5 to 1.3 GB at 2 workers, NYC 0.67 to 0.40 GB. Stage 4 passed its stop rule: all-China loads in 100 s on 2 workers against 147 s on 1 (32% less) for 0.07-0.18 GB more, and under the flag the limit is 2 GB on 8 GB machines, so all-China gets 2 workers and NYC 3. Stage 5 is built too: every panel's question (stations, transfers, trips, bubbles, the market's) goes to the worker holding what it asks about, and the answers equal 1 worker's to the bit on NYC and North America. Next is stage 6: edits, solved on the workers holding what changed. Then pool rules and copies (stages 7-8).
-  - Context: Stage 6 paused 11-22 for the week's usage, built in tree split6 (not landed): every edit step equal to the bit except all-China's line removal and undo; New York 1.7-3.4x slower until stage 8 (notes/T-3373-B-plan.md). You, 2026-11-16: A (fewer workers; landed), then B (split zones between workers, 25-40 h); C (shared memory, 60-100 h) only if it would help noticeably.
-  - Goal: B built, with memory and solve time measured before and after on NYC and all-China.
-  - Other: notes/pr-survey-2026-11-16.md "T-3373 options"; notes/T-3329.md and notes/T-3071.md.
+- T-3373 [P2] {L:memory} {after:next week's usage} Split zones and the market between workers, stage 6 onward
+  - Context: Your 11-21 yes to stage B. Stages 1-5 landed behind `?split=1`: figures equal the unsplit ones to the bit; all-China loads in 100 s on 2 workers against 147 s, memory 2.5 to 1.3 GB. Stage 6 (edits solved on the workers holding what changed) paused 11-22, built in tree split6, not landed; New York 1.7-3.4x slower until stage 8.
+  - Goal: Stages 6 to 9 built, with memory and solve time measured before and after on NYC and all-China.
+  - Other: Design notes/T-3373-B-plan.md (9 stages, 24-40 h); C (shared memory, 60-100 h) only if it would help noticeably. notes/pr-survey-2026-11-16.md "T-3373 options"; notes/T-3329.md and notes/T-3071.md.
 - T-4042 [P3] {L:solve-consistency} Drop the compose-afresh on a replaced worker
   - Context: From T-1354: each worker now rebuilds its corridor book whenever the open market packs change, so T-1174's compose-afresh on a replaced worker is no longer needed.
   - Goal: The compose-afresh removed, with a late-pack load still equal to a normal one.
@@ -1268,8 +1258,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: The rest built in stages (about 40-60 h before Exact).
   - Other: Stage 4 reuses the sim parts of GabrielMoraez's PR 13 (per-line calendar, crowding and running cost per kind of day, fleets sized to the busiest day, tests), credited; the PR itself is not merged (notes/pr-survey-2026-11-16.md). notes/T-3346.md
 - T-3348 [P3] {L:quad-track} {after:T-3444} Quad platforms
-  - Context: Choose which pair a line stops on at a quad station, and quad paired by direction. Stage 1 (per-direction stops, demand per run included) landed 2026-11-16; the stop list and edit-stops markers for the return station are stage 4. Paused by you 2026-11-16 until the track rework design (T-3444) is discussed.
-  - Goal: Quad stations with per-direction stops, in five stages.
+  - Context: Choose which pair a line stops on at a quad station, and quad paired by direction. Stage 1 (per-direction stops, demand per run included) landed 2026-11-16. Left: the stop list and edit-stops markers for the return station (stage 4), and the rest. Paused by you 2026-11-16 until the track rework design (T-3444) is discussed.
+  - Goal: Quad stations with per-direction stops: stages 2 to 5 of five built.
   - Other: 27-39 h. notes/T-3348.md.
 - T-3320 [P4] {L:real-networks} Berlin RE5 dropped off the graph
   - Context: After T-3285, hop 3 of 8 routes 7.1 km off the relation's shape, so RE5 falls to a straight line.

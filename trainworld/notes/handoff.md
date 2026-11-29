@@ -1,8 +1,8 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session 7bdb4452-e019-483e-8fc0-0750a4fe8ce6, name maps-9a, account 2 (claude2), since 2026-11-28 22:24 UTC
-Updated: 2026-11-28 22:24 UTC. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status`;
-diary notes/handoff-log.md. Her time UTC-5 (write dates to her in her time). Core cap 10 since 11-28 16:32 her time, "for a few hours" (was 14); ask her before raising it back.
+Updated: 2026-11-28 22:53 UTC. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status`;
+diary notes/handoff-log.md. Her time UTC-5 (write dates to her in her time). Core cap 12 since 11-28 18:40 her time ("lets set to 12 for now"; was 10, before that 14); ask her before raising it.
 
 Her messenger: maps-a2 (remote control, no Code Mode, 11-28 16:05 UTC). Answer its "From Anita:" messages by SendMessage to it (docs/orchestrator.md "Her messenger").
 
