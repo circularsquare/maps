@@ -58,6 +58,10 @@ svg.ach-ring { width: 54px; height: 54px; display: block; stroke-width: 6; }
 .ach-firsts { margin-top: 12px; }
 .ach-firsts.rows > li { min-height: 28px; }
 .ach-firsts .val { font-size: 12px; color: var(--muted); }
+/* T-4705: the button listing the hidden firsts */
+.ach-all { display: flex; align-items: center; gap: 4px; margin-top: 8px; color: var(--muted); }
+.ach-all svg { width: 12px; height: 12px; transform: rotate(90deg); }
+.ach-all.open svg { transform: rotate(-90deg); }
 
 /* the toasts, stacked up from the tool notes at the map's bottom left */
 .ach-toasts { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 0 0 10px 10px; }

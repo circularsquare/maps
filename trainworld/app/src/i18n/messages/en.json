@@ -143,6 +143,8 @@
   "achievementsView.firstReached": "{text}\nReached on {when}",
   "achievementsView.players": "{share} of players have this",
   "achievementsView.tierReached": "{text}, reached on {when}",
+  "achievementsView.showAll": "Show all achievements",
+  "achievementsView.showFewer": "Show fewer achievements",
   "achievementsView.title": "Achievements",
   "airportMarks.hover": "{trips} trips {when} to and from this airport",
   "allCitiesView.allCities": "all cities",

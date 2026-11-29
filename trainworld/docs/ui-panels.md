@@ -1058,7 +1058,9 @@ keeps what it had and earns no more.
   **An earned step stays earned** (Anita, 2026-11-10): the save's record is only added to, so a rule made
   stricter later takes nothing from a game that already has the step.
 - **Hidden firsts** [T-3037]: not listed in the view or counted in its "n/N" until earned, then listed
-  like the others (no rule hover, since none was shown). Gold medal, name, and a hover of what earned
+  like the others (no rule hover, since none was shown). A grey "Show all achievements" button under the list [T-4705] adds
+  the unearned ones, muted like the other unearned firsts, after the rest ("Show fewer achievements" takes them out; the
+  list is closed again each time the view opens, and the "n/N" stays as it was). Gold medal, name, and a hover of what earned
   it. Two kinds. **Corridors** (`CORRIDORS` in `game/achievements.ts`): one network of running lines, joined
   where two lines share a station or a complex (the places a rider changes), has a built station at each
   end, worked out when the running lines or stations change. All Japan (Hokkaido to Shikoku by position
