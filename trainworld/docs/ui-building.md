@@ -1226,8 +1226,8 @@ running line's trains stop at then wins over one they do; then the nearest.
   inside the way its trains run: a through station two, each set off from the middle to the side its trains keep to
   (right of their way, left with keep left), a one-way or one-track station one. A button is in the line's colour
   where its trains stop there, white with a grey ring where they don't. A click turns that platform alone on or off
-  (track-and-service.md "Platform stops"); it shows at once and the worker's answer replaces it. Its tag reads "Click
-  to add a stop at this platform" or "Click to remove the stop at this platform" under the station's name, then the
+  (track-and-service.md "Platform stops"); it shows at once and the worker's answer replaces it. Its tag reads "Add a
+  stop at this platform" or "Remove the stop at this platform" under the station's name, then the
   marker's right-click row. A loop, a station the line can't reach, and a station with neither (a dead end) keep the
   plain marker; the right click works on a button as on the marker.
   A **right click** (or a finger held 500 ms on the marker, moving up to 8 px; the lift adds nothing) closes, opens
