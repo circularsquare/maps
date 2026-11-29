@@ -33,7 +33,7 @@
 // Actions (times in ms, median of --runs repeats; shows = the first frame that changes, built = the frame that
 // draws the edit as built): ghost trail (px the drawn ghost trails the pointer at a steady speed, and the answer
 // time of each move), a track piece, a station, Construct a line, a stop click (removed, added back), a stop
-// reorder, undo, deleting a line, and a click run (T-4267: four stations pressed 0.3 s apart on a line's track; each
+// reorder, undo, deleting a line, and a click run (T-4267: four stations pressed 0.3 s apart on a line's track, 0.2-0.8 of a stretch clear of stations; each
 // click's confirm is its press to the worker's word or refusal in the page, a press that tries several spots timed by
 // the try that decided it (its edits found by the press's naming ticket), the first click apart from the later ones,
 // which wait on the ones before), and Double up's price on the selection bar for a pick of the save's 20 longest runs of
@@ -304,19 +304,45 @@ function PLACES() {
   return { line: { num: L.num, name: L.name, n, id: L.id }, sites, ghost: at(at(e0, u, 2.0), perp, -1.6), mid: pick(n >> 1), swaps: Array.from({ length: 8 }, (_, k) => Math.min((n >> 1) + 2 * k, n - 3)) };
 }
 
-/** T-4267: up to `n` built edges 3-8 km long on running rail lines other than `skip` (the line the stop actions use),
- * those on the most lines first, for the click run */
+/** T-4267: up to `n` built edges on running rail lines other than `skip` (the line the stop actions use) with a stretch 3-8 km
+ * long clear of stations (`from`, `to`: its ends as fractions of the edge), those on the most lines first, for the click run */
 function CLICK_EDGES([n, skip]) {
   const w = window.tw.world.value, s = w.save, edges = new Map(w.edges.map((e) => [e.id, e])), on = new Map();
   for (const l of s.lines) for (const p of w.lineStats[l.id]?.path ?? []) on.set(p >> 1, (on.get(p >> 1) ?? new Set()).add(l.id));
+  // T-4521: stations inside a piece (tw/track's anchors, T-4037), by piece, as fractions along its drawn track; master
+  // cuts a piece at each station, so there the whole piece is clear
+  const tk = window.tw.tools, map = window.tw.map, inside = new Map();
+  for (const nd of w.nodes.values()) if (nd.anchor !== undefined && nd.platform > 0) (inside.get(nd.anchor) ?? inside.set(nd.anchor, []).get(nd.anchor)).push(nd);
+  const fracOf = (id, nd) => {
+    const pts = tk.pickNet?.edgePts.get(id);
+    if (!pts || pts.length < 6) return null;
+    const q = map.project([nd.lng, nd.lat]);
+    let total = 0, best = Infinity, at = 0;
+    for (let k = 0; k + 5 < pts.length; k += 3) {
+      const [x0, y0] = tk.screen(pts[k], pts[k + 1]), [x1, y1] = tk.screen(pts[k + 3], pts[k + 4]);
+      const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy, l = Math.sqrt(l2), t = l2 ? Math.max(0, Math.min(1, ((q.x - x0) * dx + (q.y - y0) * dy) / l2)) : 0;
+      const d = (x0 + t * dx - q.x) ** 2 + (y0 + t * dy - q.y) ** 2;
+      if (d < best) best = d, at = total + t * l;
+      total += l;
+    }
+    return total ? at / total : null;
+  };
   const out = [];
   for (const l of s.lines) {
     const st = w.lineStats[l.id];
     if (l.id === skip || st?.status !== 'running' || st.bus) continue;
     for (const p of st.path ?? []) {
       const e = edges.get(p >> 1), a = e && w.nodes.get(e.a), b = e && w.nodes.get(e.b);
-      if (!e || !a || !b || !e.built || e.crossover || e.lengthM < 3000 || e.lengthM > 8000 || out.some((x) => x.id === e.id)) continue;
-      out.push({ id: e.id, lines: on.get(e.id)?.size ?? 1, mid: [(a.lng + b.lng) / 2, (a.lat + b.lat) / 2] });
+      if (!e || !a || !b || !e.built || e.crossover || out.some((x) => x.id === e.id)) continue;
+      // the longest stretch of the piece between its ends and the stations inside it, 3-8 km as master's pieces are
+      const cuts = [0, ...(inside.get(e.id) ?? []).map((nd) => fracOf(e.id, nd)), 1];
+      if (cuts.some((f) => f === null)) continue;
+      cuts.sort((x, y) => x - y);
+      let from = 0, to = 0;
+      for (let i = 1; i < cuts.length; i++) if (cuts[i] - cuts[i - 1] > to - from) [from, to] = [cuts[i - 1], cuts[i]];
+      const m = (to - from) * e.lengthM;
+      if (m < 3000 || m > 8000) continue;
+      out.push({ id: e.id, lines: on.get(e.id)?.size ?? 1, from, to, mid: [(a.lng + b.lng) / 2, (a.lat + b.lat) / 2] });
     }
   }
   return out.sort((x, y) => y.lines - x.lines || x.id - y.id).slice(0, n);
@@ -676,18 +702,19 @@ async function play(g, runs, only, acc, note) {
   // T-4267: the click run, four stations pressed 0.3 s apart on a line's track, the clicks not waiting for each other
   if (want('clickrun')) {
     const spots = await page.evaluate(CLICK_EDGES, [runs, C.line.id]);
-    if (!spots.length) note('  click run: no built edge 3-8 km long on a running line');
+    if (!spots.length) note('  click run: no built track on a running line with 3-8 km clear of stations');
     for (const [k, sp] of spots.entries()) {
       await g.act.key('Escape');
       await g.act.camera(sp.mid, 12);
       await sleep(800);
-      const m = await page.evaluate(EDGE_AT, [sp.id, 0.5]);
+      const along = (f) => sp.from + (sp.to - sp.from) * f;
+      const m = await page.evaluate(EDGE_AT, [sp.id, along(0.5)]);
       if (!m) { note('  click run ' + (k + 1) + ': edge ' + sp.id + ' not drawn'); continue; }
       await g.act.camera(m.ll, 13.5);
       await g.act.tool('station');
       await sleep(1200);
       const pts = [];
-      for (const f of [0.2, 0.4, 0.6, 0.8]) pts.push(await page.evaluate(EDGE_AT, [sp.id, f]));
+      for (const f of [0.2, 0.4, 0.6, 0.8]) pts.push(await page.evaluate(EDGE_AT, [sp.id, along(f)]));
       if (pts.some((p) => !p || p.x < 0 || p.y < 0 || p.x > 1400 || p.y > 900)) { note('  click run ' + (k + 1) + ': a point off the screen'); continue; }
       await quiet(20000, 1000);
       const m0 = await mark();
