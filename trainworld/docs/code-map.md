@@ -707,7 +707,7 @@ across zone lines, T-1175: the members' kept shares into their packs and res-9 c
 rows into app/src/game/market-rows.json and each zone's `country` into the registry through
 `market_rows.py`, which also drops the rows of unregistered zones, T-776; seconds a zone, T-377;
 only the rows of zones whose market pack changed, came or went and of places within 250 km of
-them, from `data/work/market_rows.inputs.json`, `market_pack --only`; `--rows --full` for every row, T-929;
+them, from `data/work/market_rows.inputs.json`, `market_pack --only`; `--rows --full` for every row, T-929; every row again only when a file `market_pack` is built from changes (cargo's dep-info, `simbin.source_sha`; not tests, other binaries or wasm glue), and the log says why, T-2095;
 the joint and everyday files with pairs from the named zones only, picked by `pair_files.py`'s index,
 whose `unused --move` moves files that give no zone a pair to `data/work/retired/`, T-1976),
 `market_drives.py build` for new or moved places (run by the join after its market step, T-2054; the routed drives between places and each zone's
