@@ -34870,6 +34870,10 @@
       {
         "name": "Sainshand",
         "regionName": "Sainshand region"
+      },
+      {
+        "name": "Tijuana",
+        "regionName": "Tijuana region"
       }
     ],
     "rule": {
@@ -116752,7 +116756,7 @@
       ],
       "place": 6246,
       "country": "MX",
-      "localTrips": 17096860.0,
+      "localTrips": 17096913.0,
       "realm": "mexico"
     },
     {
@@ -116777,7 +116781,7 @@
       ],
       "place": 6247,
       "country": "MX",
-      "localTrips": 15203697.0,
+      "localTrips": 15199140.0,
       "realm": "mexico"
     },
     {
@@ -116802,7 +116806,7 @@
       ],
       "place": 6248,
       "country": "MX",
-      "localTrips": 11091261.0,
+      "localTrips": 11091432.0,
       "realm": "mexico"
     },
     {
@@ -116827,32 +116831,7 @@
       ],
       "place": 6249,
       "country": "MX",
-      "localTrips": 7601896.0,
-      "realm": "mexico"
-    },
-    {
-      "id": "tij",
-      "name": "Tijuana",
-      "origin": {
-        "lon": -116.8604,
-        "lat": 32.5038
-      },
-      "center": [
-        -117.03712,
-        32.53648
-      ],
-      "zoom": 11.2,
-      "utcOffset": -8,
-      "market": -1,
-      "box": [
-        -117.284,
-        32.071,
-        -116.502,
-        32.59
-      ],
-      "place": 6250,
-      "country": "MX",
-      "localTrips": 6398093.0,
+      "localTrips": 7601907.0,
       "realm": "mexico"
     },
     {
@@ -116877,7 +116856,7 @@
       ],
       "place": 6251,
       "country": "MX",
-      "localTrips": 4565495.0,
+      "localTrips": 4565151.0,
       "realm": "mexico"
     },
     {
@@ -116902,7 +116881,7 @@
       ],
       "place": 6252,
       "country": "MX",
-      "localTrips": 5289750.0,
+      "localTrips": 5289782.0,
       "realm": "mexico"
     },
     {
@@ -116927,7 +116906,7 @@
       ],
       "place": 6253,
       "country": "MX",
-      "localTrips": 4896006.0,
+      "localTrips": 4877107.0,
       "realm": "mexico"
     },
     {
@@ -116952,7 +116931,7 @@
       ],
       "place": 6254,
       "country": "MX",
-      "localTrips": 4703140.0,
+      "localTrips": 4703356.0,
       "realm": "mexico"
     },
     {
@@ -116978,7 +116957,7 @@
       ],
       "place": 6256,
       "country": "MX",
-      "localTrips": 3365960.0,
+      "localTrips": 3365731.0,
       "realm": "mexico"
     },
     {
@@ -117004,7 +116983,7 @@
       ],
       "place": 6257,
       "country": "MX",
-      "localTrips": 4125482.0,
+      "localTrips": 4125654.0,
       "realm": "mexico"
     },
     {
@@ -117030,7 +117009,7 @@
       ],
       "place": 6258,
       "country": "MX",
-      "localTrips": 4189913.0,
+      "localTrips": 4189957.0,
       "realm": "mexico"
     },
     {
@@ -117056,7 +117035,7 @@
       ],
       "place": 6259,
       "country": "MX",
-      "localTrips": 3376289.0,
+      "localTrips": 3376238.0,
       "realm": "mexico"
     },
     {
@@ -117082,7 +117061,7 @@
       ],
       "place": 6260,
       "country": "MX",
-      "localTrips": 3556435.0,
+      "localTrips": 3556515.0,
       "realm": "mexico"
     },
     {
@@ -117108,7 +117087,7 @@
       ],
       "place": 6261,
       "country": "MX",
-      "localTrips": 3407518.0,
+      "localTrips": 3407509.0,
       "realm": "mexico"
     },
     {
@@ -117134,7 +117113,7 @@
       ],
       "place": 6262,
       "country": "MX",
-      "localTrips": 4338329.0,
+      "localTrips": 4338354.0,
       "realm": "mexico"
     },
     {
@@ -117186,7 +117165,7 @@
       ],
       "place": 6264,
       "country": "MX",
-      "localTrips": 3620087.0,
+      "localTrips": 3620007.0,
       "realm": "mexico"
     },
     {
@@ -117211,7 +117190,7 @@
       ],
       "place": 6266,
       "country": "MX",
-      "localTrips": 65873320.0,
+      "localTrips": 65873670.0,
       "realm": "mexico"
     },
     {
@@ -117237,7 +117216,7 @@
       ],
       "place": 6267,
       "country": "MX",
-      "localTrips": 5413145.0,
+      "localTrips": 5413111.0,
       "realm": "mexico"
     },
     {
@@ -117263,7 +117242,7 @@
       ],
       "place": 6268,
       "country": "MX",
-      "localTrips": 4160260.0,
+      "localTrips": 4150980.0,
       "realm": "mexico"
     },
     {
@@ -117289,7 +117268,7 @@
       ],
       "place": 6269,
       "country": "MX",
-      "localTrips": 2959843.0,
+      "localTrips": 2959911.0,
       "realm": "mexico"
     },
     {
@@ -117315,7 +117294,7 @@
       ],
       "place": 6270,
       "country": "MX",
-      "localTrips": 3213034.0,
+      "localTrips": 3213023.0,
       "realm": "mexico"
     },
     {
@@ -117341,7 +117320,7 @@
       ],
       "place": 6271,
       "country": "MX",
-      "localTrips": 4135295.0,
+      "localTrips": 4135251.0,
       "realm": "mexico"
     },
     {
@@ -117367,7 +117346,7 @@
       ],
       "place": 6272,
       "country": "MX",
-      "localTrips": 2631100.0,
+      "localTrips": 2631152.0,
       "realm": "mexico"
     },
     {
@@ -117393,7 +117372,7 @@
       ],
       "place": 6273,
       "country": "MX",
-      "localTrips": 2464976.0,
+      "localTrips": 2465303.0,
       "realm": "mexico"
     },
     {
@@ -117419,7 +117398,7 @@
       ],
       "place": 6274,
       "country": "MX",
-      "localTrips": 2916628.0,
+      "localTrips": 2916642.0,
       "realm": "mexico"
     },
     {
@@ -117445,7 +117424,7 @@
       ],
       "place": 6275,
       "country": "MX",
-      "localTrips": 3018654.0,
+      "localTrips": 3018675.0,
       "realm": "mexico"
     },
     {
@@ -117471,7 +117450,7 @@
       ],
       "place": 6276,
       "country": "MX",
-      "localTrips": 2323630.0,
+      "localTrips": 2323617.0,
       "realm": "mexico"
     },
     {
@@ -117497,7 +117476,7 @@
       ],
       "place": 6277,
       "country": "MX",
-      "localTrips": 4597762.0,
+      "localTrips": 4597798.0,
       "realm": "mexico"
     },
     {
@@ -117523,7 +117502,7 @@
       ],
       "place": 6278,
       "country": "MX",
-      "localTrips": 3543152.0,
+      "localTrips": 3543174.0,
       "realm": "mexico"
     },
     {
@@ -117549,7 +117528,7 @@
       ],
       "place": 6279,
       "country": "MX",
-      "localTrips": 3335912.0,
+      "localTrips": 3335508.0,
       "realm": "mexico"
     },
     {
@@ -117575,7 +117554,7 @@
       ],
       "place": 6280,
       "country": "MX",
-      "localTrips": 2502408.0,
+      "localTrips": 2502418.0,
       "realm": "mexico"
     },
     {
@@ -117601,7 +117580,7 @@
       ],
       "place": 6282,
       "country": "MX",
-      "localTrips": 2829531.0,
+      "localTrips": 2829610.0,
       "realm": "mexico"
     },
     {
@@ -117627,7 +117606,7 @@
       ],
       "place": 6284,
       "country": "MX",
-      "localTrips": 3741535.0,
+      "localTrips": 3741224.0,
       "realm": "mexico"
     },
     {
@@ -117653,7 +117632,7 @@
       ],
       "place": 6285,
       "country": "MX",
-      "localTrips": 3447002.0,
+      "localTrips": 3446887.0,
       "realm": "mexico"
     },
     {
@@ -117679,7 +117658,7 @@
       ],
       "place": 6286,
       "country": "MX",
-      "localTrips": 1998051.0,
+      "localTrips": 1997972.0,
       "realm": "mexico"
     },
     {
@@ -117705,7 +117684,7 @@
       ],
       "place": 6287,
       "country": "MX",
-      "localTrips": 2758563.0,
+      "localTrips": 2758531.0,
       "realm": "mexico"
     },
     {
@@ -117731,7 +117710,7 @@
       ],
       "place": 6288,
       "country": "MX",
-      "localTrips": 2950883.0,
+      "localTrips": 2950915.0,
       "realm": "mexico"
     },
     {
@@ -117757,7 +117736,7 @@
       ],
       "place": 6289,
       "country": "MX",
-      "localTrips": 2270559.0,
+      "localTrips": 2270446.0,
       "realm": "mexico"
     },
     {
@@ -117783,7 +117762,7 @@
       ],
       "place": 6290,
       "country": "MX",
-      "localTrips": 2503701.0,
+      "localTrips": 2490607.0,
       "realm": "mexico"
     },
     {
@@ -117809,7 +117788,7 @@
       ],
       "place": 6291,
       "country": "MX",
-      "localTrips": 2254151.0,
+      "localTrips": 2254111.0,
       "realm": "mexico"
     },
     {
@@ -117835,7 +117814,7 @@
       ],
       "place": 6292,
       "country": "MX",
-      "localTrips": 3029304.0,
+      "localTrips": 3029336.0,
       "realm": "mexico"
     },
     {
@@ -117861,7 +117840,7 @@
       ],
       "place": 6293,
       "country": "MX",
-      "localTrips": 1673856.0,
+      "localTrips": 1673789.0,
       "realm": "mexico"
     },
     {
@@ -117887,7 +117866,7 @@
       ],
       "place": 6294,
       "country": "MX",
-      "localTrips": 2900334.0,
+      "localTrips": 2894986.0,
       "realm": "mexico"
     },
     {
@@ -117913,7 +117892,7 @@
       ],
       "place": 6295,
       "country": "MX",
-      "localTrips": 2566169.0,
+      "localTrips": 2566149.0,
       "realm": "mexico"
     },
     {
@@ -117939,7 +117918,7 @@
       ],
       "place": 6296,
       "country": "MX",
-      "localTrips": 2111779.0,
+      "localTrips": 2111773.0,
       "realm": "mexico"
     },
     {
@@ -117965,7 +117944,7 @@
       ],
       "place": 6297,
       "country": "MX",
-      "localTrips": 1930385.0,
+      "localTrips": 1930358.0,
       "realm": "mexico"
     },
     {
@@ -117991,7 +117970,7 @@
       ],
       "place": 6298,
       "country": "MX",
-      "localTrips": 2154754.0,
+      "localTrips": 2154768.0,
       "realm": "mexico"
     },
     {
@@ -118017,7 +117996,7 @@
       ],
       "place": 6299,
       "country": "MX",
-      "localTrips": 3132259.0,
+      "localTrips": 3132230.0,
       "realm": "mexico"
     },
     {
@@ -118043,7 +118022,7 @@
       ],
       "place": 6300,
       "country": "MX",
-      "localTrips": 1829328.0,
+      "localTrips": 1829361.0,
       "realm": "mexico"
     },
     {
@@ -118069,7 +118048,7 @@
       ],
       "place": 6302,
       "country": "MX",
-      "localTrips": 1650500.0,
+      "localTrips": 1650583.0,
       "realm": "mexico"
     },
     {
@@ -118095,7 +118074,7 @@
       ],
       "place": 6303,
       "country": "MX",
-      "localTrips": 1969977.0,
+      "localTrips": 1969016.0,
       "realm": "mexico"
     },
     {
@@ -118121,7 +118100,7 @@
       ],
       "place": 6304,
       "country": "MX",
-      "localTrips": 1662748.0,
+      "localTrips": 1662744.0,
       "realm": "mexico"
     },
     {
@@ -118147,7 +118126,7 @@
       ],
       "place": 6305,
       "country": "MX",
-      "localTrips": 2104681.0,
+      "localTrips": 2104642.0,
       "realm": "mexico"
     },
     {
@@ -118173,7 +118152,7 @@
       ],
       "place": 6306,
       "country": "MX",
-      "localTrips": 2003193.0,
+      "localTrips": 2003206.0,
       "realm": "mexico"
     },
     {
@@ -118199,7 +118178,7 @@
       ],
       "place": 6307,
       "country": "MX",
-      "localTrips": 1862768.0,
+      "localTrips": 1862796.0,
       "realm": "mexico"
     },
     {
@@ -118225,7 +118204,7 @@
       ],
       "place": 6308,
       "country": "MX",
-      "localTrips": 1837098.0,
+      "localTrips": 1837019.0,
       "realm": "mexico"
     },
     {
@@ -118251,7 +118230,7 @@
       ],
       "place": 6309,
       "country": "MX",
-      "localTrips": 2189428.0,
+      "localTrips": 2189433.0,
       "realm": "mexico"
     },
     {
@@ -118277,7 +118256,7 @@
       ],
       "place": 6310,
       "country": "MX",
-      "localTrips": 1783222.0,
+      "localTrips": 1783207.0,
       "realm": "mexico"
     },
     {
@@ -118303,7 +118282,7 @@
       ],
       "place": 6311,
       "country": "MX",
-      "localTrips": 1514741.0,
+      "localTrips": 1514481.0,
       "realm": "mexico"
     },
     {
@@ -118329,7 +118308,7 @@
       ],
       "place": 6312,
       "country": "MX",
-      "localTrips": 1849763.0,
+      "localTrips": 1849810.0,
       "realm": "mexico"
     },
     {
@@ -118355,7 +118334,7 @@
       ],
       "place": 6313,
       "country": "MX",
-      "localTrips": 1521794.0,
+      "localTrips": 1521791.0,
       "realm": "mexico"
     },
     {
@@ -118381,7 +118360,7 @@
       ],
       "place": 6314,
       "country": "MX",
-      "localTrips": 1604415.0,
+      "localTrips": 1604377.0,
       "realm": "mexico"
     },
     {
@@ -118407,7 +118386,7 @@
       ],
       "place": 6316,
       "country": "MX",
-      "localTrips": 1588183.0,
+      "localTrips": 1588206.0,
       "realm": "mexico"
     },
     {
@@ -118433,7 +118412,7 @@
       ],
       "place": 6317,
       "country": "MX",
-      "localTrips": 1530291.0,
+      "localTrips": 1530232.0,
       "realm": "mexico"
     },
     {
@@ -118459,7 +118438,7 @@
       ],
       "place": 6319,
       "country": "MX",
-      "localTrips": 1830305.0,
+      "localTrips": 1825954.0,
       "realm": "mexico"
     },
     {
@@ -118485,7 +118464,7 @@
       ],
       "place": 6320,
       "country": "MX",
-      "localTrips": 1606212.0,
+      "localTrips": 1606284.0,
       "realm": "mexico"
     },
     {
@@ -118511,7 +118490,7 @@
       ],
       "place": 6321,
       "country": "MX",
-      "localTrips": 1371755.0,
+      "localTrips": 1371767.0,
       "realm": "mexico"
     },
     {
@@ -118537,7 +118516,7 @@
       ],
       "place": 6322,
       "country": "MX",
-      "localTrips": 1735771.0,
+      "localTrips": 1735853.0,
       "realm": "mexico"
     },
     {
@@ -118563,7 +118542,7 @@
       ],
       "place": 6323,
       "country": "MX",
-      "localTrips": 1412144.0,
+      "localTrips": 1412134.0,
       "realm": "mexico"
     },
     {
@@ -118589,7 +118568,7 @@
       ],
       "place": 6325,
       "country": "MX",
-      "localTrips": 1604188.0,
+      "localTrips": 1604200.0,
       "realm": "mexico"
     },
     {
@@ -118615,7 +118594,7 @@
       ],
       "place": 6327,
       "country": "MX",
-      "localTrips": 1224997.0,
+      "localTrips": 1225126.0,
       "realm": "mexico"
     },
     {
@@ -118641,7 +118620,7 @@
       ],
       "place": 6328,
       "country": "MX",
-      "localTrips": 1850123.0,
+      "localTrips": 1847818.0,
       "realm": "mexico"
     },
     {
@@ -118667,7 +118646,7 @@
       ],
       "place": 6329,
       "country": "MX",
-      "localTrips": 1202656.0,
+      "localTrips": 1202654.0,
       "realm": "mexico"
     },
     {
@@ -118693,7 +118672,7 @@
       ],
       "place": 6330,
       "country": "MX",
-      "localTrips": 1651930.0,
+      "localTrips": 1651974.0,
       "realm": "mexico"
     },
     {
@@ -118719,7 +118698,7 @@
       ],
       "place": 6332,
       "country": "MX",
-      "localTrips": 1328762.0,
+      "localTrips": 1328785.0,
       "realm": "mexico"
     },
     {
@@ -118745,7 +118724,7 @@
       ],
       "place": 6333,
       "country": "MX",
-      "localTrips": 1171115.0,
+      "localTrips": 1171117.0,
       "realm": "mexico"
     },
     {
@@ -118771,7 +118750,7 @@
       ],
       "place": 6334,
       "country": "MX",
-      "localTrips": 1490413.0,
+      "localTrips": 1490429.0,
       "realm": "mexico"
     },
     {
@@ -118797,7 +118776,7 @@
       ],
       "place": 6335,
       "country": "MX",
-      "localTrips": 1144726.0,
+      "localTrips": 1144760.0,
       "realm": "mexico"
     },
     {
@@ -118823,7 +118802,7 @@
       ],
       "place": 6336,
       "country": "MX",
-      "localTrips": 1204533.0,
+      "localTrips": 1204518.0,
       "realm": "mexico"
     },
     {
@@ -118849,7 +118828,7 @@
       ],
       "place": 6337,
       "country": "MX",
-      "localTrips": 1305258.0,
+      "localTrips": 1305437.0,
       "realm": "mexico"
     },
     {
@@ -118875,7 +118854,7 @@
       ],
       "place": 6339,
       "country": "MX",
-      "localTrips": 1269152.0,
+      "localTrips": 1269193.0,
       "realm": "mexico"
     },
     {
@@ -118901,7 +118880,7 @@
       ],
       "place": 6341,
       "country": "MX",
-      "localTrips": 1000430.0,
+      "localTrips": 1000425.0,
       "realm": "mexico"
     },
     {
@@ -118927,7 +118906,7 @@
       ],
       "place": 6342,
       "country": "MX",
-      "localTrips": 1099706.0,
+      "localTrips": 1099713.0,
       "realm": "mexico"
     },
     {
@@ -118953,7 +118932,7 @@
       ],
       "place": 6343,
       "country": "MX",
-      "localTrips": 920115.0,
+      "localTrips": 920139.0,
       "realm": "mexico"
     },
     {
@@ -118979,7 +118958,7 @@
       ],
       "place": 6344,
       "country": "MX",
-      "localTrips": 957368.0,
+      "localTrips": 957324.0,
       "realm": "mexico"
     },
     {
@@ -119005,7 +118984,7 @@
       ],
       "place": 6346,
       "country": "MX",
-      "localTrips": 860847.0,
+      "localTrips": 860837.0,
       "realm": "mexico"
     },
     {
@@ -119031,7 +119010,7 @@
       ],
       "place": 6347,
       "country": "MX",
-      "localTrips": 984639.0,
+      "localTrips": 984642.0,
       "realm": "mexico"
     },
     {
@@ -119057,7 +119036,7 @@
       ],
       "place": 6348,
       "country": "MX",
-      "localTrips": 780004.0,
+      "localTrips": 780005.0,
       "realm": "mexico"
     },
     {
@@ -119083,7 +119062,7 @@
       ],
       "place": 6349,
       "country": "MX",
-      "localTrips": 861743.0,
+      "localTrips": 861753.0,
       "realm": "mexico"
     },
     {
@@ -119109,7 +119088,7 @@
       ],
       "place": 6351,
       "country": "MX",
-      "localTrips": 2542446.0,
+      "localTrips": 2542482.0,
       "realm": "mexico"
     },
     {
@@ -119135,7 +119114,7 @@
       ],
       "place": 6352,
       "country": "MX",
-      "localTrips": 2552210.0,
+      "localTrips": 2552049.0,
       "realm": "mexico"
     },
     {
@@ -119161,7 +119140,7 @@
       ],
       "place": 6353,
       "country": "MX",
-      "localTrips": 2139262.0,
+      "localTrips": 2135078.0,
       "realm": "mexico"
     },
     {
@@ -119187,7 +119166,7 @@
       ],
       "place": 6354,
       "country": "MX",
-      "localTrips": 1321405.0,
+      "localTrips": 1321385.0,
       "realm": "mexico"
     },
     {
@@ -119213,7 +119192,7 @@
       ],
       "place": 6355,
       "country": "MX",
-      "localTrips": 1641294.0,
+      "localTrips": 1640977.0,
       "realm": "mexico"
     },
     {
@@ -119239,7 +119218,7 @@
       ],
       "place": 6356,
       "country": "MX",
-      "localTrips": 1271736.0,
+      "localTrips": 1271707.0,
       "realm": "mexico"
     },
     {
@@ -119265,7 +119244,7 @@
       ],
       "place": 6357,
       "country": "MX",
-      "localTrips": 1258895.0,
+      "localTrips": 1258773.0,
       "realm": "mexico"
     },
     {
@@ -128870,7 +128849,7 @@
       "place": 7055,
       "country": "MX",
       "realm": "mexico",
-      "localTrips": 3655927.0
+      "localTrips": 3655887.0
     },
     {
       "id": "sdr",
@@ -128896,7 +128875,7 @@
       "place": 7056,
       "country": "MX",
       "realm": "mexico",
-      "localTrips": 1599389.0
+      "localTrips": 1599668.0
     },
     {
       "id": "mzt",
@@ -128922,7 +128901,7 @@
       "place": 7057,
       "country": "MX",
       "realm": "mexico",
-      "localTrips": 2157580.0
+      "localTrips": 2157404.0
     },
     {
       "id": "slz",
@@ -128948,7 +128927,7 @@
       "place": 7058,
       "country": "MX",
       "realm": "mexico",
-      "localTrips": 1854914.0
+      "localTrips": 1855100.0
     },
     {
       "id": "brg",
@@ -158748,7 +158727,7 @@
       ],
       "place": 8529,
       "country": "MX",
-      "localTrips": 4969713.0,
+      "localTrips": 4969775.0,
       "realm": "mexico"
     },
     {
@@ -158774,7 +158753,7 @@
       ],
       "place": 8530,
       "country": "MX",
-      "localTrips": 1146700.0,
+      "localTrips": 1146701.0,
       "realm": "mexico"
     },
     {
@@ -158800,7 +158779,7 @@
       ],
       "place": 8531,
       "country": "MX",
-      "localTrips": 1079440.0,
+      "localTrips": 1079420.0,
       "realm": "mexico"
     },
     {
@@ -162214,6 +162193,31 @@
       "country": "MN",
       "localTrips": 226378.0,
       "realm": "mongolia"
+    },
+    {
+      "id": "tij",
+      "name": "Tijuana",
+      "origin": {
+        "lon": -116.8604,
+        "lat": 32.5038
+      },
+      "center": [
+        -116.8604,
+        32.5038
+      ],
+      "zoom": 11.2,
+      "utcOffset": -8,
+      "market": -1,
+      "box": [
+        -117.284,
+        32.071,
+        -116.502,
+        32.59
+      ],
+      "place": 8713,
+      "country": "MX",
+      "localTrips": 6388222.0,
+      "realm": "mexico"
     }
   ]
 }

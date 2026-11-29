@@ -308,6 +308,8 @@ artifacts/trainworld/T-4120/.
 - 2026-10-10 (Anita, T-087): A train's fill is a gauge: half full when seats are taken, full at crush, red rim over, showing the busiest hour by default. Fill in proportion to crush and colouring trains by load were rejected.
 
 ## Saves and performance
+- 2026-11-29 (T-3160): the build writes non-ASCII as escapes so V8 holds script source at one byte a character (page source 15.5 -> 8.3 MB, all scripts 44 -> 26 MB); costs about 3% more gzip, a little more for Russian and Japanese text. notes/T-3160.md
+- 2026-11-29 (T-3493): demand workers send bubble sums only for zones on screen (all-China page buffers peak 871 -> 657 MB); the lie: a zone never shown since the last final, flown to during an edit's calculation, has no bubbles until its own final. notes/T-3493.md
 - 2026-11-29 (T-3642): A shared copy keeps each region's money days for its last 120 days only (the network's history stays whole): region ledgers were most of a long game's share. Rounding the figures was ruled out (6% smaller). notes/T-3642.md
 - 2026-11-28 (Anita, T-2757): After a worker memory restart, questions wait for the re-solve; the restart is postponed until the player is away (tab hidden or idle), not run beside the old worker, to keep memory under budget ("lets do C").
 - 2026-11-28 (T-4614): During an edit's whole solve, a zone no shown solve covers takes the zone in view's cluster's free-flow preview, then each period as solved; a line shown with an estimate takes the preview's. Lie: uncrowded figures meanwhile (Yichang 4,302 against 4,038); never final, so stars wait. notes/T-4614.md

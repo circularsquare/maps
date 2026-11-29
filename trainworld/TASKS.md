@@ -24,22 +24,15 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Other: notes/T-4702.md
 - T-4711 [P2] {L:track-drawing} More track levels and fractional heights
   - Context: You, 11-29: three settings: -3 to +3 (default), -5 to +5 (4 more buttons), and any level (one number, click up or down by 1). Separately, players ask for fractional heights, since a ramp must be one segment; maybe shift-click changes level by 0.2. Bundle if easy.
-- T-4712 [P3] {L:small-fixes} Setting for two left sidebars side by side
-  - Context: A player in tw-feedback, 11-29: a setting to show two left sidebars side by side to see more at once. You: seems easy enough, file it.
-- T-4742 [P2] {L:route-choice} Show the rough car route a trip is up against (taking, 2026-11-29, agent car4742)
-  - Context: You, 11-29: a player building Ise to Nagoya or Hamamatsu found it hard to compete with what looked like a straight car trip across the bay; communicate the rough car trip better, if easy.
-- T-4714 [P2] {L:trams} One-way tram stops spawn stops that can't be deleted (taking, 2026-11-29, agent tram4714)
-  - Context: Two players, 11-27 and 11-29 (tw-feedback 1795949090-55a499d4, Discord bug-reports, with pictures): one-way tram stops add strange empty stations elsewhere on the line; deleting says a line stops there, and undoing the blueprint doesn't remove them. May be related to T-4675. Reach: tram players using one-way stops.
-  - Goal: One-way tram stops add no extra stations, and a station with no line stopping at it can be deleted.
 - T-4715 [P3] {L:trams} Tram stop past a junction offers only the reverse direction
   - Context: A player (tw-feedback 1795803828-b4fc4eab, 11-27, with a picture): staggered one-platform-per-track tram stops work before a junction, but a stop after it says only the opposite direction can be chosen for a line. Reach: tram players copying real far-side stops, a few.
   - Goal: A stop placed after a junction can be picked for the direction it serves.
 - T-4716 [P3] {L:buses} Bus route on a highway snaps to the ordinary road
   - Context: A Japanese player (tw-feedback 1795872534-b39483a1, 11-28): drawing a bus route on a highway snaps it to the ordinary road instead, "very difficult to draw". You: will look into the bus issue. Reach: highway bus routes in Japan, a few players.
   - Goal: A bus route drawn along a highway follows the highway.
-- T-4718 [P2] {L:route-choice} Riders change between distant stations and take roundabout routes
-  - Context: Bus-stop read-out fixed. The French (g205) and Japanese reports are unexplained; their saves need Anita's yes. Candidates: no walk to a nearer same-line station over 300 m outside the complex; T-4041's first-train rule next to an infrequent direct line.
-  - Goal: One player's rail or roundabout case explained from a save or picture
+- T-4718 [P2] {L:route-choice} Riders skip an infrequent direct line
+  - Context: Saves read: Tokyo riders skip Haneda's direct line (every 32-61 min) for the frequent Airport Line, T-4041's first-train rule as written; Paris case not in either save. Your call: riders plan around lines under every 20 min, or keep and explain in the wiki.
+  - Goal: Anita decides: riders plan around lines running every 20+ min (planned wait, as inter-city), or keep the rule
 - T-4720 [P2] {L:small-fixes} Long trips between far zones counted twice as many
   - Context: Panels now agree except long trips over 250 km apart: the explorer counts about half the corridors' (Duluth-Wausau 2,745 vs 5,525); cause in the Rust side not found yet.
   - Goal: The explorer's long trips between two places match the corridor's within 1%.
@@ -70,8 +63,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4743 [P2] {L:region-redraws} Replans never leave zoned land unzoned (taking, 2026-11-29, agent keep4743)
   - Context: You, 11-29, on the Australia pictures: a replan may never take land that is part of a zone and leave it in no zone, since players will have built there and lose its demand.
   - Goal: world_plan.py refuses or reassigns any change that turns zoned land into dead space; existing replans rechecked.
-- T-4744 [P2] {L:memory} A player's save too big to open
-  - Context: You, 11-29: player p13567 can't open their save because of memory limits. Read their report; their saved game on the server only if the report can't settle it.
 - T-4745 [P2] {L:track-rework} {after:T-4521} Plain double track loads as fast as master
   - Context: You, 11-29: the merged build loads NYC 12-23% slower; NYC is all double track, so the rework should recognise plain double track and skip the complex treatment, to load close to master (noise expected).
 - T-4746 [P3] {L:checks} Four worker checks fail on master
@@ -80,9 +71,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4747 [P2] {L:track-rework} {after:T-4521} Land the line records fix after the merge
   - Context: T-4713's fix (save header per-line records keyed to the ids the load gives) sits in tree icon4713, held so the merge goes first; it changes what a save writes, so a saves review before landing.
   - Other: notes/T-4713.md in tree icon4713
-- T-4748 [P1] {L:track-rework} One-way stops at a split station route wrongly (taking, 2026-11-29, agent oneway4748)
-  - Context: You, 11-29 on trainworld-track: test line 2 with a split station of 2 single platform stations; shift-clicked one-way, but only one side is one-way, the other two-way, with a weird reversal and a run the wrong way on one-way single track. Adding a stop after the split station makes it work.
-  - Goal: Both sides one-way as clicked, no reversal, a train can never run against one-way track; fixed on tw/track before the merge.
+- T-4748 [P1] {L:track-rework} One-way stops at a split station route wrongly (taking, 2026-11-29, agent oneway4748b)
+  - Context: Cause found (notes/T-4748.md): a one-way leg station that ends a line counts as a two-way end, and a later shift-click gives the earlier stop a stale pick. Routing never ran against one-way track; the far reversal is her track's. No code changed yet.
+  - Goal: An end stop at a one-way station served once by the run arriving; no stale picks; the app's wrong-way drawing found.
 - T-4749 [P1] {L:track-rework} {after:T-4748} A stop button for each platform of a station
   - Context: You, 11-29: "click on one of two buttons on a station with 2 platforms, one for each stoppable platform. each one should add a one-way stop" (maybe a persistent toggle). Today a station is one dot to click.
 - T-4750 [P1] {L:track-rework} Lines drawn jump tracks without a crossover (taking, 2026-11-29, agent draw4750)
@@ -91,6 +82,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4751 [P1] {L:track-rework} {after:T-4748} Run trains one way silently changes the layout
   - Context: You, 11-29: a result of stations not yet having two tracks running the same way (later in the plan). Until that's built, refuse 'run trains one way' where it would change which platform a line uses, with a refusal saying why.
   - Goal: The toggle never silently moves a line to another platform: it is refused there, with a short reason.
+- T-4753 [P3] {L:route-choice} Ise to Hamamatsu road km differs between checks
+  - Context: T-4742's check showed 178.3 km by road Ise to Hamamatsu, T-4752's 127 km (real about 190 km). Maybe different trip ends; check which the game shows from Ise's centre.
+  - Other: notes/T-4742.md, notes/T-4752.md
 - T-4562 [P3] {L:region-redraws} Ankara takes in Sincan
   - Context: Spec, dry runs and a one-script job (notes/T-4562/kit/ankara.ps1) are ready, and PR 45's code is in. Waits for the packs lock: batch3764's country builds hold it. Needs a night run, about 4 h with PR 45.
   - Goal: Sincan retired into Ankara and shipped after the Turkey join, PR 46 credited; PR 45's rows rebuilt in the same run.
@@ -397,10 +391,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: From T-3455's scan: Tokyo's pack leaves out 7,404 people of reclaimed coast in 18 pieces, the biggest at Haneda (6.45 km2); Japan's zones are built by hand builders that have no reclaimed-land step.
   - Goal: Japan's hand builders take in reclaimed coast the way plan rows do, and Tokyo is rebuilt with Haneda inside.
   - Other: notes/T-3455.md
-- T-3493 [P3] {L:memory} Peaks from data the page throws away (taking, 2026-11-29, agent peak3493b)
-  - Context: Counted on NYC: the clock's boarding hours (44 resends, 57 MB, over 95% replaced unread) and the demand results are the biggest streams. The all-China peaks of up to 1.2 GB are still not traced: needs one all-China session with the byte tally (notes/T-3493.md).
-  - Goal: The all-China page buffers stay under 300 MB above their settled level, or the cause is written down.
-  - Other: notes/T-3472.md
 - T-3483 [P3] {L:route-choice} Measure Tokyo-Osaka with both real networks
   - Context: Market station lists now keep a linked inter-city station (NYC +147). Left: one Tokyo-Osaka run with both real networks; crowding on the shared high-speed stretch is the other likely cause.
   - Goal: One Tokyo-Osaka run with both real networks: rail at least the line alone's 48k, or the reason written down.
@@ -415,9 +405,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-3875 [P3] {L:cleanup} {after:T-2374 and T-3873} Cut code-map.md to one line per file
   - Context: docs/code-map.md is 707 lines and about 100 KB with 700 task ids, over the Read tool's cap, so no agent can read it whole though CLAUDE.md sends every agent there.
   - Goal: One line per file saying what it holds, task ids dropped, about a third of today's size.
-- T-3160 [P3] {L:memory} Phone memory on real-network starts (taking, 2026-11-29, agent phone3160)
-  - Context: Stages 7-9 on an emulated iPhone, Tokyo real-network start, production build: solving worker 236 MB (261 on 11-24), tab peak 1,110 MB loading; the clock holds each line's trains once for all kinds of day (7.7 MB less natively, figures identical). Left: the page's 145 MB. You, 11-16: "lots of people are unable to really play properly"
-  - Goal: The page's biggest holders named from a heap snapshot on a production build, and the biggest cut, rail trips unchanged.
+- T-3160 [P3] {L:memory} Phone memory on real-network starts
+  - Context: Page holders named from a production heap snapshot; script source 15.5 -> 8.3 MB on the page (non-ASCII escaped in the build, gzip +3%). Left: packed outlines as varints (about 7 MB) and attractions shipped as JavaScript.
+  - Goal: The packed outlines held as varints in the page and the attractions as a typed file, measured on an emulated iPhone, rail trips unchanged.
   - Other: notes/T-3160.md, stages 6-9.
 - T-4310 [P3] {L:memory} The bands' kept work as typed columns
   - Context: After T-4187 the bands' memo is the biggest drawing holder left in the clock worker on t9gksxmu: 27 MB in Node, about half that on a phone, mostly JS objects (each line's sample memo 5.8, recipes with their text keys 5.4, each edge's ribbons 3.6).
@@ -427,7 +417,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: On North America a bubble answer still takes about 300 ms per worker (NYC 60 ms) after T-2747.
   - Goal: Bring the North America answer close to NYC.
   - Other: Plan: a rail-only pass per part and a cache of zone rows. notes/T-2747.md
-- T-1633 [P3] {L:solve-consistency} Tiny figure drift on China load
+- T-1633 [P3] {L:solve-consistency} Tiny figure drift on China load (taking, 2026-11-29, agent drift1633)
   - Context: About 1 in 26 all-China cold loads moves one line (118) by 0.0016 riders a day. Invisible to players.
   - Goal: Find the carried-over state and make loads identical.
   - Other: notes/T-1605.md
@@ -497,7 +487,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: From T-2251: zone names "MIRWAH" and "MEHRABPUR" show in raw capitals; six border towns' centres also sit just outside their outlines (points in notes/T-2251.md).
   - Goal: Normal-case names, and the six centres inside their outlines, at those zones' next rebuild.
 - T-4521 [P2] {L:track-rework} {after:T-4519} Release 1 merged into master (taking, 2026-11-29, agent gates4521b)
-  - Context: Stage 4 in .tw-trees/gates4521: master merged again (9 conflicts), Rust and typecheck pass; the commit was refused, so it is staged. NYC: bytes +4.8%, memory equal, rail trips equal, but load times 12-23% slower. Asia edit_bench died at the Select press (bench fixed, not rerun). Left: commit, Asia bench, reference saves, smoke, T-4026 deploy, your play.
+  - Context: Stage 5 in .tw-trees/gates4521b: master c4b1c4b4d merged (1 conflict), Rust and typecheck pass; the commit was refused, so it is staged. NYC's slower load is likely the old-save conversion every load of that save runs (station merge rounds). Left: commit, T-4707/T-4718 merge, NYC and Asia benches, reference saves, smoke, T-4026 deploy, your play.
   - Goal: tw/track merged into master; no number more than 10% worse than master's, or the trade-off brought to you.
   - Other: About 3-5 h. notes/T-3444-design/10-build-plan.md "Gates"
 - T-3968 [P3] {L:track-rework} {after:T-3967} Draw up to sixteen tracks in one stroke

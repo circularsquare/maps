@@ -21,9 +21,9 @@
     "by": "maps-fc"
   },
   {
-    "id": "a-2026-11-29-27",
-    "title": "T-4718 players' saves",
-    "text": "Riders' needless transfers: one cause fixed (changes at merged bus stops read out at the nearest stops). The French (g205) and Japanese reports are unexplained without their saves. Read their saved games from the server backup (accounts ue728a7f98b2914f4, u47ebbdf39bbbf342; needs your yes and key)? Recommended: yes for both.",
+    "id": "a-2026-11-29-29",
+    "title": "T-4718 infrequent direct lines",
+    "text": "Tokyo save: riders skip the player's direct Haneda-Shinjuku line (every 32-61 min, 17 min ride) for the Airport Line (8/h) and a change at Osaki (28 min), as T-4041's first-train rule says (riders turn up at random times). Change: riders plan around lines running less often than every 20 min, using the planned wait inter-city trains use: Haneda's direct line goes from 41% to at least 75% in the peak, 22% to about 52% after; NYC commuter rail figures move too. Or keep the rule and explain it in the wiki. Recommended: build the change (with a figure diff).",
     "since": "2026-11-29",
     "by": "maps-fc"
   }

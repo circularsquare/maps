@@ -2656,7 +2656,6 @@
 "mot": ["Guadalupe", "Apodaca", "Ciudad Apodaca", "General Escobedo", "Ciudad General Escobedo", "San Nicolás de los Garza", "Benito Juárez", "Juárez", "Ciudad Benito Juárez"],
 "pue": ["Ciudad de Puebla", "Puebla de los Ángeles", "Heroica Puebla de Zaragoza", "Cholula", "Cholula de Rivadavia", "San Bernardino Tlaxcalancingo", "Amozoc de Mota", "San Pablo del Monte", "Villa Vicente Guerrero", "Ciudad de San Pablo del Monte", "Apizaco"],
 "tol": ["Tōllohcān", "Toluca de Lerdo", "Temoaya", "San Mateo Atenco", "San Miguel Zinacantepec", "Zinacantepec", "San Pablo Autopan", "Capulhuac de Mirafuentes"],
-"tij": ["Rosarito", "Playas de Rosarito"],
 "toe": ["Hacienda El Carrizal", "Gómez Palacio", "Santa Rosa de Lima", "Matamoros", "Ciudad Lerdo", "Lerdo", "San Fernando", "Francisco I. Madero (Chávez)"],
 "leo": ["León de los Aldama"],
 "ciu": ["Juárez", "Nuestra Señora de Guadalupe de Paso del Norte"],
@@ -4070,5 +4069,6 @@
 "bis": ["Бишкек", "Фрунзе", "Bishkek City", "Бишкек шаары", "Tokmok", "Токмок", "Токмак", "Kara-Balta", "Кара-Балта", "Kant", "Кант"],
 "ash": ["Aşgabat", "Bäherden", "Baharly", "Änew", "Anau", "Annau"],
 "gkd": ["Gökdepe şäheri"],
-"mdq": ["Murun", "Мөрөн ᠮᠥᠷᠡᠨ", "Мөрөн"]
+"mdq": ["Murun", "Мөрөн ᠮᠥᠷᠡᠨ", "Мөрөн"],
+"tij": ["Rosarito", "Playas de Rosarito"]
 }
