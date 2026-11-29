@@ -263,10 +263,11 @@ ZONE_RULES = {"CHN": {"floor": 1_000_000, "cap": 2_500_000, "min_density": 0.0, 
               # no one between the towns (country plan 2026-11-28)
               "KAZ": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True,
                       "reach": (150.0, 100_000), "join_km": 150.0, "plan_units": True, "task": "T-3764"},
-              # Mongolia's soums on the same rule at half its people: at 100,000 within 150 km, 185 of 339 soums were dead
-              # space, Choibalsan, Sainshand, Bayankhongor and Dalanzadgad among them; at 50,000, 70 (Uliastai, Altai)
+              # Mongolia's soums on the same rule with a lower bar: at 100,000 within 150 km, 185 of 339 soums were dead
+              # space, Choibalsan, Sainshand, Bayankhongor and Dalanzadgad among them; 43,000 just takes Altai (43,388)
+              # and Baruun-Urt (46,501), with ALONE_MIN letting their zones of 18,000 and 30,000 through (T-4703)
               "MNG": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True,
-                      "reach": (150.0, 50_000), "reach_from_people": True, "join_km": 150.0, "plan_units": True,
+                      "reach": (150.0, 43_000), "reach_from_people": True, "join_km": 150.0, "plan_units": True,
                       "task": "T-3764"},
               # Tajikistan's and Kyrgyzstan's districts with no density floor, as the Caucasus: at the default 20 a km2 the
               # mountain districts were dead space (Tajikistan 11 of them, the Pamirs with Khorog; Kyrgyzstan 16 of 33:
@@ -421,8 +422,9 @@ ARCHIPELAGO_KM = 50.0  # with `contiguous`, island zones this near join as one a
 # figures (Vietnam's Muong Nhe, 40,000, and Con Dao, 6,800, T-1744; Whyalla, 24,000 between dead LGAs, T-1857)
 ZONE_ALONE_MIN = 50_000
 # a country's own figure, where it needs one: Montserrat (about 4,000 people) and Saba with Sint Eustatius (about 5,000),
-# so a player can go island to island down the Lesser Antilles (T-3762)
-ALONE_MIN = {"MSR": 1_000, "BES": 1_000}
+# so a player can go island to island down the Lesser Antilles (T-3762); Mongolia's aimag centres in empty steppe, each
+# a zone of its own at CUT_OFF_MIN (Altai, Baruun-Urt; T-4703)
+ALONE_MIN = {"MSR": 1_000, "BES": 1_000, "MNG": 10_000}
 # T-1999: an island or exclave with no land neighbour in its region can merge with nothing, so it stays a zone down to
 # this (Vieques with Culebra 10,600, Nantucket, Aland, Ceuta, Gorazde shipped); islets below it stay dead space (T-897)
 CUT_OFF_MIN = 10_000

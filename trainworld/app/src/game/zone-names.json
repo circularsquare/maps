@@ -2069,5 +2069,6 @@
 "byn": {"name": "Erdenet", "aliases": ["Bayan-O'ndor"]},
 "olg": {"name": "Ölgii", "aliases": ["O'lgii", "Olgii"]},
 "dxa": {"name": "Darkhan", "aliases": ["Darxan"]},
-"mdq": {"name": "Mörön", "aliases": ["Mo'ron", "Moron"]}
+"mdq": {"name": "Mörön", "aliases": ["Mo'ron", "Moron", "Uliastai"]},
+"yeb": {"name": "Altai", "aliases": ["Yeso'nbulag", "Yesönbulag", "Govi-Altai"]}
 }
