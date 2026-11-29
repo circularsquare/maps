@@ -22,7 +22,7 @@ import { type TrackEdge } from "../game/types";
 import { circleOnScreen } from "./curveCircle";
 import { stationOutside } from "./stationSide";
 import { splitsAt } from "./terminalBays";
-import { PLATFORM_HALF_M, platformShape, reversed, stationPath, stationShape, waysFrom, type PlatformShape, type StationShape } from "./stationGeometry";
+import { PLATFORM_HALF_M, platformShape, reversed, stationPath, stationShape, waysFrom, waysThrough, type PlatformShape, type StationShape } from "./stationGeometry";
 import { placeAt } from "./screenPlace";
 import { firstAccepted, fractionAlong, layoutIssues, layoutOf, likelyFirst, nearestOn, pointAlong, roomNear, type Candidate } from "./stationSnap";
 import { M_CROSSING, MARK_STRIDE } from "./markData";
@@ -439,7 +439,9 @@ const PLACED_NEAR_M = 5;
 function boxParts(tk: Tools, h: Exclude<Snap,{kind:"free"}>): { ways: ArrayLike<number>[]; perM: number; double: boolean; outside: ((sh: PlatformShape) => number) | null } | null {
   const n=tk.pickNet,w=clickWorld();
   if (!n || !w) return null;
-  const candidates=h.kind==="edge"?[h.edge]:w.edges.filter(e=>e.a===h.node||e.b===h.node).map(e=>e.id);
+  // T-4671: a station inside a piece has no track end at it; the piece it stands in is its one track
+  const anchor=h.kind==="node"?w.nodes.get(h.node)?.anchor:undefined;
+  const candidates=h.kind==="edge"?[h.edge]:anchor!==undefined&&n.edgePts.has(anchor)?[anchor]:w.edges.filter(e=>e.a===h.node||e.b===h.node).map(e=>e.id);
   const usage=new Map<number,Set<number>>();
   for (let i=0;i<n.lines.count;i++) {
     const edge=n.lines.edge[i];
@@ -455,6 +457,7 @@ function boxParts(tk: Tools, h: Exclude<Snap,{kind:"free"}>): { ways: ArrayLike<
   const pts=n.edgePts.get(edge);
   const ways:ArrayLike<number>[]=h.kind==="edge"
     ? pts ? waysFrom(pts,h.lx,h.ly) : []
+    : anchor!==undefined&&candidates[0]===anchor ? pts ? waysThrough(pts,h.lx,h.ly) : []
     : candidates.map((id)=>{ const e=w.edges.find((x)=>x.id===id), p=n.edgePts.get(id); return !e||!p?new Float32Array(0):e.a===h.node?p:reversed(p); });
   // on quad track the pair clicked only (T-1687); T-3332: a one-track station's half on double track
   const double=candidates.some((id)=>w.edges.find((x)=>x.id===id)?.tracks===2);
@@ -472,10 +475,12 @@ function boxParts(tk: Tools, h: Exclude<Snap,{kind:"free"}>): { ways: ArrayLike<
 export function outsideSide(tk: Tools, h: Exclude<Snap,{kind:"free"}>, ends: TrackEdge[], ways: ArrayLike<number>[], sh: PlatformShape): number {
   const clock=(e: TrackEdge, over: Partial<ClockEdge> = {}) => ({ ...e, off: !!e.off, hsr: !!e.hsr, kind: e.kind ?? 0, oneWay: e.oneWay ?? 0, join: e.join ?? 0, crossover: !!e.crossover, ...over }) as unknown as ClockEdge;
   let node: number, at: ClockEdge[], way: (n: number, id: number) => ArrayLike<number>, platformEdge: ClockEdge;
+  // (an anchor: one piece, the two ways through it; its one way out goes towards the piece's a end, as network.ts has it)
+  const anchored=h.kind==="node"&&ends.length===1&&ways.length===2;
   if (h.kind==="node") {
     node=h.node;
     at=ends.map((e)=>clock(e));
-    way=(_n,id)=>ways[ends.findIndex((e)=>e.id===id)] ?? new Float32Array(0);
+    way=anchored?(_n,_id)=>ways[1]:(_n,id)=>ways[ends.findIndex((e)=>e.id===id)] ?? new Float32Array(0);
     platformEdge=at[0];
   } else {
     const e=ends[0], half=e.lengthM/2;
@@ -486,7 +491,7 @@ export function outsideSide(tk: Tools, h: Exclude<Snap,{kind:"free"}>, ends: Tra
     platformEdge=toB;
   }
   // two-way single track splits through the station, a full box (network.ts `split`): no bar
-  if (at.some((e)=>splitsAt(e, e.a===node?0:1, { platform: 1, one: 0 } as unknown as ClockNode))) return 0;
+  if (!anchored&&at.some((e)=>splitsAt(e, e.a===node?0:1, { platform: 1, one: 0 } as unknown as ClockNode))) return 0;
   const others=(n: number): readonly ClockEdge[] => {
     if (n===node) return at;
     const w=clickWorld();

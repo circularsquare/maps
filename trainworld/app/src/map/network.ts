@@ -3758,7 +3758,11 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   for (let i = 0; i < st.length; i++) if (outlines.memberOf[i] >= 0) stations[i * 3 + 2] += ST_BUILDING;
   // T-1528: one waiting room and one car park per complex
   // (T-3803: kept per complex between the clock worker's builds)
-  const lots = placeFacilities(st, stations, stationLine, stationShape, edgePts, waysAt, s.complexOf, outlines.draw, cache.facilities, changed);
+  // (T-4671: a station inside a piece has the piece for its one way, as its box is drawn along it)
+  const anchored = new Map<number, number[]>();
+  for (const n of st) if (n.anchor !== undefined && edgeEnds.has(n.anchor)) anchored.set(n.id, [n.anchor]);
+  const stationWays = anchored.size ? { get: (id: number) => anchored.get(id) ?? waysAt.get(id) } : waysAt;
+  const lots = placeFacilities(st, stations, stationLine, stationShape, edgePts, stationWays, s.complexOf, outlines.draw, cache.facilities, changed);
   lap("rest.facilities");
   // their insides, which leave room for the waiting rooms just placed
   const bld = outlines.draw.length ? buildingsDrawn(s.buildings, s.buildingLL, st, stations, stationLine, edgePts, true, cache.bldBoxes, changed) : outlines;

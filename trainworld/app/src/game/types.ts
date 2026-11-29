@@ -189,6 +189,8 @@ export interface TrackNode {
   brtStation?: true;
   /** `TrackApi.node_kind` where it is a tram's (2 or 3, T-2926); absent for rail */
   kind?: number;
+  /** T-4037, T-4671: a station inside a piece of track (no track end at it): the piece it stands in */
+  anchor?: number;
 }
 
 export interface Save {

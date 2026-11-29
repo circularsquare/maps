@@ -9,7 +9,7 @@ import type { EditOp } from "../workers/protocol";
 import { live } from "./live";
 import { edgesWithoutEnd } from "./lineAhead";
 import { stationIndexOf, type NetworkBuffers } from "./network";
-import { reversed, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_TRAM } from "./stationGeometry";
+import { reversed, waysThrough, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_TRAM } from "./stationGeometry";
 
 /** the network's station flag for a blueprint station */
 const ST_BLUEPRINT = 2;
@@ -43,7 +43,9 @@ export function trackGoneShow(edge: number): Show {
 function drawnBox(n: NetworkBuffers, node: number, changes: { plat?: number; side?: number }) {
   const w = world.peek(), i = stationIndexOf(n, String(node)), nd = w?.nodes.get(node);
   if (!w || !nd || i < 0) return null;
-  const ways = w.edges.filter((e) => e.a === node || e.b === node).flatMap((e) => {
+  // (T-4671: a station inside a piece has no track end at it: the two ways out of its place along that piece)
+  const piece = nd.anchor !== undefined ? n.edgePts.get(nd.anchor) : undefined;
+  const ways: ArrayLike<number>[] = piece ? waysThrough(piece, n.stations[i * 3], n.stations[i * 3 + 1]) : w.edges.filter((e) => e.a === node || e.b === node).flatMap((e) => {
     const p = n.edgePts.get(e.id);
     return p ? [e.a === node ? p : reversed(p)] : [];
   });

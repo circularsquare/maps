@@ -164,7 +164,7 @@ export function placeFacilities(
   stationLine: Float32Array,
   stationShape: Float32Array,
   edgePts: Map<number, Float32Array>,
-  waysAt: Map<number, number[]>,
+  waysAt: { get(node: number): number[] | undefined },
   complexOf?: ArrayLike<number>,
   outlines: readonly LotOutline[] = [],
   cache: FacilityCache = newFacilityCache(),
@@ -356,7 +356,7 @@ interface PlaceCtx {
   stations: Float32Array;
   stationLine: Float32Array;
   stationShape: Float32Array;
-  waysAt: Map<number, number[]>;
+  waysAt: { get(node: number): number[] | undefined };
   buildings: ShapeGrid<LotOutline>;
   perM: number;
   cell: number;
