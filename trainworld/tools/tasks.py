@@ -8,7 +8,7 @@ left: a landing left the task open. Rewrites the main tree's TASKS.md from anywh
 title and Goal when given, to what is left; priority, tags, taking mark and the other fields stay. Refuses over the word limits
 (title 10, Need 30, Context 60, Goal 30) or a task not open, changing nothing. agent-tree.mjs finish --left calls it.
 upnext add <ids> [--at N] / remove <ids> / list: the board's "Up next" queue (board-live.json "upnext"); start, done and close drop
-their ids from it.
+their ids from it. add refuses a task with {waits:Anita}, or with {after:...} unless every task id it names is archived.
 set --orchestrator "<id> (<name>)" / --build 8800=<hash>: the board header (the takeover and snap8800.py call it).
 launch <name> [--task T-1,T-2] [--tree t] [--model m] [--what "..."]: the orchestrator's one call when it starts an agent:
 puts it on the board and, with --task, marks those tasks as start does. Several names with no --task put task-less agents
@@ -47,6 +47,10 @@ TITLE_WORDS = 10  # a task title, without its tags and taking mark; the board la
 STALE_MIN = 45  # a board agent whose tree files and transcript both stay unchanged this many minutes is quiet (check, the board watch); one reading code touches no files, hence the transcript
 PARTIAL_SUBJECT = re.compile(r"^(T-\d+) (?:parts?|stages?)\b", re.I)   # a commit that did part of a task (T-4666)
 PARTIAL_DAYS = 1  # check flags an open task whose partial landing is older than this and whose text was not edited since
+# The agent floor (T-4667; her 11-28, the Stop hook and the board watch both read these): start one while fewer than
+# MIN_AGENTS run whatever the cores say (agents queue on core claims), or while fewer than MAX_AGENTS run and more than
+# SPARE_CORES cores are free; Up next keeps UPNEXT_MIN startable tasks. Target 6-8 agents.
+MIN_AGENTS, MAX_AGENTS, SPARE_CORES, UPNEXT_MIN = 5, 10, 4, 5
 FIELD_WORDS = {"Need from Anita": 30, "Context": 60, "Goal": 30}   # CLAUDE.md Tasks rules
 
 
@@ -136,16 +140,77 @@ def drop_upnext(b, ids):
     return gone
 
 
-def open_ids(r):
+def open_heads(r):
+    """Open task id -> the rest of its head line (priority first), in file order."""
     text, _ = read(r.tasks)
-    return {m.group(1) for m in (HEAD.match(l) for l in text.split("\n")) if m}
+    return {m.group(1): f"{m.group(2)} {m.group(3)}" for m in (HEAD.match(l) for l in text.split("\n")) if m}
+
+
+def blocker(rest, open_set):
+    """Why a task can't be started yet, or None. {waits:Anita} always blocks (her answer isn't a task that gets
+    archived); {after:...} blocks until every task id it names is archived, and for good when it names a phrase
+    ("next week") instead of ids, since nothing marks a phrase done."""
+    if "{waits:" in rest:
+        return "waits for Anita"
+    m = re.search(r"\{after:([^}]*)\}", rest)
+    if not m:
+        return None
+    ids = re.findall(r"T-\d+", m.group(1))
+    if re.sub(r"T-\d+|\band\b|[\s,]", "", m.group(1)):
+        return f"waits until {m.group(1).strip()}, which is not a task id"
+    pending = [t for t in ids if t in open_set]
+    return f"waits for {', '.join(pending)}, still open" if pending else None
+
+
+def free_cores(maps_root):
+    """(cap, free) from cores.py list at the maps root, (None, None) when it can't be read."""
+    try:
+        p = subprocess.run([sys.executable, os.path.join(maps_root, "cores.py"), "list"], cwd=maps_root,
+                           capture_output=True, text=True, timeout=5, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        m = re.search(r"of cap (\d+).*?free (\d+)", p.stdout)
+        if m:
+            return int(m.group(1)), int(m.group(2))
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return None, None
+
+
+def wants_start(n, free):
+    """Should another agent start: n board agents, free cores (None when unknown)."""
+    return n < MIN_AGENTS or (n < MAX_AGENTS and free is not None and free > SPARE_CORES)
+
+
+def start_candidates(r):
+    """(agents, upnext, others, titles) for the board watch and the Stop hook, the one place that says what can be
+    started: agents are the board's (notes/board-live.json); upnext the ready tasks of the queue in queue order;
+    others the rest of the ready tasks by priority then file order; titles id -> plain title. Ready: P1-P3, not
+    taken, no blocker, no agent already on it."""
+    try:
+        live = r.board()
+    except (OSError, ValueError):
+        live = {}
+    agents = live.get("agents") or []
+    onboard = {a.get("task") for a in agents}
+    heads = open_heads(r)
+    ranked = []
+    for tid, rest in heads.items():
+        pr, _, tail = rest.partition(" ")
+        if pr in ("P1", "P2", "P3") and "(taking" not in tail and tid not in onboard and not blocker(tail, set(heads)):
+            ranked.append((pr, len(ranked), tid))
+    ready = {t for _, _, t in ranked}
+    upnext = [t for t in dict.fromkeys(live.get("upnext") or []) if t in ready]
+    others = [t for _, _, t in sorted(ranked) if t not in upnext]
+    titles = {t: plain_title(h.partition(" ")[2]) for t, h in heads.items()}
+    return agents, upnext, others, titles
 
 
 def cmd_upnext(r, a):
     b = r.board()
     q = list(b.get("upnext") or [])
     if a.action == "list":
-        print("\n".join(f"{i}. {t}" for i, t in enumerate(q, 1)) or "queue is empty")
+        have = open_heads(r)
+        print("\n".join(f"{i}. {t}" + (f"  (blocked: {blocker(have[t], set(have))})" if t in have and blocker(have[t], set(have)) else "")
+                        for i, t in enumerate(q, 1)) or "queue is empty")
         return 0
     ids = []
     for t in a.ids:
@@ -153,13 +218,15 @@ def cmd_upnext(r, a):
         if t and t not in ids:
             ids.append(t)
     if a.action == "add":
-        have = open_ids(r)
+        have = open_heads(r)
         new = []
         for t in ids:
             if t not in have:
                 print(f"{t}: not an open task, skipped")
             elif t in q:
                 print(f"{t}: already queued, skipped")
+            elif blocker(have[t], set(have)):
+                print(f"{t}: {blocker(have[t], set(have))}, so not queued (Up next holds tasks that can start)")
             else:
                 new.append(t)
         if not new:

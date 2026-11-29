@@ -126,51 +126,24 @@ IDLE_EVERY = 3600
 QUIET_EVERY = 300
 DISK_EVERY = 300
 BUSY_AT, BUSY_FOR, BUSY_EVERY, BUSY_POLL = 12, 1200, 3600, 60
-MIN_AGENTS, MAX_AGENTS, MIN_FREE = 2, 8, 4  # her 2-8, run by load (docs/orchestrator.md)
+FLOOR_EVERY = 300   # the idle line is looked at this often as well as hourly and on an agent's report
 
 
 def idle_line():
-    """The idle nudge, or None when 8+ agents run, or 2+ run and under 4 cores are free. Reads files only when called."""
-    try:
-        live = json.loads((TW / "notes" / "board-live.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        live = {}
-    agents = live.get("agents") or []
-    free = cap = None
-    try:
-        r = subprocess.run([sys.executable, str(ROOT / "cores.py"), "list"], cwd=str(ROOT), capture_output=True,
-                           text=True, timeout=20, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        m = re.search(r"of cap (\d+).*?free (\d+)", r.stdout)
-        if m:
-            cap, free = int(m.group(1)), int(m.group(2))
-    except (OSError, subprocess.SubprocessError):
-        pass
-    if len(agents) >= MAX_AGENTS or (len(agents) >= MIN_AGENTS and (free is None or free < MIN_FREE)):
+    """The idle nudge, or None: fewer than tasks.MIN_AGENTS agents, or fewer than MAX_AGENTS with more than
+    SPARE_CORES cores free (tasks.wants_start). Reads files only when called."""
+    r = tasks.Root(str(TW))
+    agents, upnext, others, _ = tasks.start_candidates(r)
+    n = len(agents)
+    cap, free = (None, None) if n < tasks.MIN_AGENTS else tasks.free_cores(str(ROOT))
+    if not tasks.wants_start(n, free):
         return None
-    onboard = {a.get("task") for a in agents}
-    try:
-        text = (TW / "TASKS.md").read_text(encoding="utf-8")
-    except OSError:
-        text = ""
-    open_t, ranked = set(), []
-    for l in text.splitlines():
-        m = HEAD.match(l)
-        if not m:
-            continue
-        tid, pr, rest = m.groups()
-        if pr in ("P1", "P2", "P3") and "(taking" not in rest and "{waits:" not in rest and "{after:" not in rest:
-            ranked.append((pr, len(ranked), tid))
-        open_t.add(tid)
-    ready = {t for _, _, t in ranked}
-    order = [t for t in live.get("upnext") or [] if t in ready]
-    order += [t for _, _, t in sorted(ranked)]
-    start = []
-    for t in order:
-        if t not in onboard and t not in start:
-            start.append(t)
-    start = start[:5]
-    cores = f"{free} of {cap} cores free" if free is not None else "cores unknown"
-    return f"idle: running {len(agents)} agents, {cores}, startable: {', '.join(start) or 'none found'}"
+    start = (upnext + others)[:5]
+    head = f"idle: only {n} agents run (minimum {tasks.MIN_AGENTS}, aim 6-8)" if n < tasks.MIN_AGENTS else f"idle: running {n} agents"
+    cores = f", {free} of {cap} cores free" if free is not None else ""
+    refill = f"; Up next has {len(upnext)} startable (keep {tasks.UPNEXT_MIN}): unblock or refill it (tasks.py upnext add <ids>)" \
+        if len(upnext) < tasks.UPNEXT_MIN else ""
+    return f"{head}{cores}, startable: {', '.join(start) or 'none found'}{refill}"
 
 
 def quiet_lines(told):
@@ -240,7 +213,7 @@ def watch(path, idle, poll, box=None, session=None, dw=None):
     # The orchestrator handling part of a batch is not news; only actions not yet reported are.
     reported, seen_sent = set(), None
     told, next_reports = load_told(session), 0.0   # kept on disk so a restart doesn't reprint reports
-    next_idle, last_idle = time.time() + IDLE_EVERY, None
+    next_idle, last_idle, next_floor = time.time() + IDLE_EVERY, None, 0.0
     next_disk = next_busy = next_quiet = 0.0
     busy = {}
     quiet_told = load_told_file(quiet_file(session))
@@ -275,10 +248,11 @@ def watch(path, idle, poll, box=None, session=None, dw=None):
             for l in lines:
                 print(l, flush=True)
             nudge = bool(lines)
-        if box is not None and (nudge or time.time() >= next_idle):
+        if box is not None and (nudge or time.time() >= next_idle or time.time() >= next_floor):
             if time.time() >= next_idle:
                 last_idle = None
-            next_idle = time.time() + IDLE_EVERY
+                next_idle = time.time() + IDLE_EVERY
+            next_floor = time.time() + FLOOR_EVERY
             l = idle_line()
             if l and l != last_idle:
                 print(l, flush=True)

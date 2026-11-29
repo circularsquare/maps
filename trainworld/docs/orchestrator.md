@@ -14,8 +14,9 @@ The rules broken most (maps-e0 broke them on 11-27 and filled 500k in under two 
    refused; reading code there (or in `tools/`, the hooks) gets a reminder to brief an agent, never a block (git diff
    and git show stay quiet); and after about 40k characters of tool output since she last wrote, another reminder appears.
    The refusal says how to allow a real exception (a merge conflict while landing).
-3. **Count before each agent start**: what runs, the files those agents hold, what the cores are doing. 4-10 agents,
-   by the load rule under Running agents; under 4 with startable work is a slip to fix at once; above 10 is asked first.
+3. **Count before each agent start**: what runs, the files those agents hold, what the cores are doing. 6-8 agents,
+   by the rule under Running agents; above 10 is asked first. The Stop hook refuses to end your turn when that rule says
+   start (T-4667).
 4. **The core cap changes only on her explicit word** (11-24): not back to a daytime number, not to the machine's max
    overnight. Agents stay within it; queue instead.
 5. **Short briefs**: point to trainworld/CLAUDE.md, never restate it or paste task blocks.
@@ -43,12 +44,20 @@ The rules broken most (maps-e0 broke them on 11-27 and filled 500k in under two 
 
 - **Big files split first** (her 11-28): a file over about 1,500 lines that made 2 or more agents compact gets no new
   feature brief until a moves-only split lands (figures to the bit).
-- **Start more** (her 11-28) when fewer than 10 agents run, at least 4 cores are free in `cores.py list` with no claim waiting, and
-  about 8 GB of memory is free; keep at least 4 running while Up next has work, however busy the machine. Heavy agents
-  (Rust builds, big saves) fill the machine with fewer. Start one when its work is ready, not to fill a slot. A file
-  collision rules out only the tasks sharing files with a running agent: name them, start something else.
-- **Up next** on the board holds 5-10 tasks in order, each ready to brief (her 11-28): a free slot starts the top one;
-  refill it on every sweep (`tasks.py upnext`). The board watch's `idle:` line is the nudge.
+- **How many** (her 11-28): aim for 6-8 agents running. Start one when fewer than 5 run, **whatever the cores are doing**
+  (agents queue on core claims, so free cores and a busy machine never stop a start), or when more than 4 cores are free in
+  `cores.py list` and fewer than 10 run. 10 is the most without asking her. The count is the board's (`tasks.py`
+  `start_candidates`, the same one the watch uses). When that rule says start and Up next has a startable task, the Stop
+  hook (`.claude/hooks/orchestrator.py`, only for the session on handoff.md's Orchestrator line) refuses to end your turn,
+  naming the top one. Heavy agents (Rust builds, big saves) can fill the machine with fewer; start one when its work is ready,
+  not to fill a slot. A file collision rules out only the tasks sharing files with a running agent: name them, start something
+  else.
+- **Up next** on the board holds 5-10 startable tasks in order (her 11-28): a free slot starts the top one; refill it on every
+  sweep (`tasks.py upnext`). `upnext add` refuses a task with `{waits:Anita}` or `{after:...}` unless every task id in the
+  `after` is archived. With fewer than 5 startable tasks in it, the Stop hook refuses to end your turn too: unblock a waiting
+  task or add a ready one. The hook lets the turn through after 3 reminders in a row that changed nothing. The board watch's
+  `idle:` line is the other nudge: it looks every 5 minutes (and hourly, and after an agent's report) and says when Up next
+  is short.
 - **Size tasks to one agent context, 200-500k tokens** (her 11-28), from the record: `brief.py` prints what finished
   agents of the same budget row used, and `tools/agent_tokens.py stats` lists every row. Split bigger work before it
   starts (each stage its own id and report); "split it" in the brief's size line means similar ones ran past 500k.
