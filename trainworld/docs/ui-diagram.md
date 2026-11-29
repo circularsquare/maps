@@ -454,7 +454,7 @@ those), so every browser, and the Node checks, lay a graph out to the same bits.
   either one's mean real hop keep at least their spacing (their half widths plus half the median hop) between
   them along their real bearing (weight 3), so a line of short hops beside one of long hops cannot carry its
   stations past the other's to the wrong side (T-2290). In A's last three rounds such a pair's offset across its
-  real bearing is also held at nothing (weight 1), so lines side by side are not sheared against each other (T-2520).
+  real bearing is also held at nothing (weight 1), so lines side by side are not sheared against each other (T-2520). The separation keeps them too (T-2293, below).
 - **Parallel hops** (T-2520): two hops are parallel on the ground when they share no station and no line, their
   bearings are within 15 degrees, each one's middle lies within 1 km of the other's line, and they overlap along it
   by at least half the shorter (Manhattan's avenue lines). Their targets are drawn at one scale: each hop's drawn
@@ -499,8 +499,10 @@ those), so every browser, and the Node checks, lay a graph out to the same bits.
   nothing, but keeps 2 pitches where the piece would then leave its end a way that folds a line (and a
   pass whose drawing folds a line its start did not is done again with both legs of those bent pieces
   kept so); unconnected stations within 1.25 times their spacing are pushed to 1.15
-  times it, and stations within their half width, the leg's and a pitch of another piece's leg are
-  pushed off it. These are linearised about the drawing, 10 rounds a pass. A first layout meets them by
+  times it, a pair of the Sides drawn nearer than their spacing along their real bearing (and not on one piece)
+  pushed to it (a first layout gives a pair at most 100 median hops in all, so pairs that cannot both be met, such
+  as two lines crossing on the ground, do not push the drawing apart), and stations within their half width, the
+  leg's and a pitch of another piece's leg are pushed off it. These are linearised about the drawing, 10 rounds a pass. A first layout meets them by
   sweeps of projections (each term not met moves its variables the least way); a rebuild by Hildreth's
   method from the last drawing (a new piece end, such as a line extended, starting at a neighbour's last place plus
   its routed offset from it, T-2556), which finds the drawing nearest it, each term's correction at most 0.3

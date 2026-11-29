@@ -90,6 +90,9 @@ const W_TURN = 1;
 /** A and B (T-2290): two stations that share no edge and are nearer in reality than this many of their own mean
  * hop (the longer reach of the two) stay their spacing apart along their real bearing, with this weight */
 const SIDE_HOPS = 1.5, W_SIDE = 3;
+/** the separation (T-2293): a first layout's side term gives in total at most this many median hops, since terms that
+ * cannot all be met (two lines crossing on the ground) otherwise push each other apart for as many sweeps as there are */
+const SIDE_CAP = 100;
 /** A's last ACROSS_ROUNDS rounds (T-2520): such a pair's offset across its real bearing is held at nothing with this
  * weight, so lines running side by side are not sheared against each other */
 const W_SIDE_ACROSS = 1, ACROSS_ROUNDS = 3;
@@ -1031,18 +1034,18 @@ function portOfLine(l: number[], end: number, tiny: number): number {
  * places) by Hildreth's method from the last drawing, which finds the drawing nearest it, each term's
  * pull capped, so an edit moves little. Returns the places to draw from, and each bent piece's bend. */
 /** a term of the separation: its variables and coefficients, target, equality or least value, |c|^2, correction */
-interface SepRow { idx: Int32Array; c: Float64Array; t: number; eq: boolean; n2: number; mu: number; key: number }
+interface SepRow { idx: Int32Array; c: Float64Array; t: number; eq: boolean; n2: number; mu: number; key: number; cap?: number }
 /** terms packed into flat arrays for the sweeps (row r's entries from start[r] to start[r + 1]; sq the root of n2) */
-interface Rows { n: number; start: Int32Array; idx: Int32Array; c: Float64Array; t: Float64Array; eq: Uint8Array; n2: Float64Array; sq: Float64Array; mu: Float64Array; rows: SepRow[] }
+interface Rows { n: number; start: Int32Array; idx: Int32Array; c: Float64Array; t: Float64Array; eq: Uint8Array; n2: Float64Array; sq: Float64Array; mu: Float64Array; cap: Float64Array; rows: SepRow[] }
 function packRows(rows: SepRow[]): Rows {
   const n = rows.length, start = new Int32Array(n + 1);
   for (let r = 0; r < n; r++) start[r + 1] = start[r] + rows[r].idx.length;
-  const idx = new Int32Array(start[n]), c = new Float64Array(start[n]), t = new Float64Array(n), eq = new Uint8Array(n), n2 = new Float64Array(n), sq = new Float64Array(n), mu = new Float64Array(n);
+  const idx = new Int32Array(start[n]), c = new Float64Array(start[n]), t = new Float64Array(n), eq = new Uint8Array(n), n2 = new Float64Array(n), sq = new Float64Array(n), mu = new Float64Array(n), cap = new Float64Array(n);
   rows.forEach((row, r) => {
     idx.set(row.idx, start[r]), c.set(row.c, start[r]);
-    (t[r] = row.t), (eq[r] = +row.eq), (n2[r] = row.n2), (sq[r] = Math.sqrt(row.n2)), (mu[r] = row.mu);
+    (t[r] = row.t), (eq[r] = +row.eq), (n2[r] = row.n2), (sq[r] = Math.sqrt(row.n2)), (mu[r] = row.mu), (cap[r] = row.cap ?? Infinity);
   });
-  return { n, start, idx, c, t, eq, n2, sq, mu, rows };
+  return { n, start, idx, c, t, eq, n2, sq, mu, cap, rows };
 }
 
 function separate(g: DiagramGraph, P: Prep, raw: number[][], r: Routed, bx: Float64Array, by: Float64Array, prev: Float64Array | null, links?: Links, keepLegs?: Set<number>): { q: Float64Array; bends: Map<number, [number, number]> } {
@@ -1261,12 +1264,12 @@ function separate(g: DiagramGraph, P: Prep, raw: number[][], r: Routed, bx: Floa
   const pairs: number[] = [];
   // each term a row of the variables, its target, and whether it is an equality or a least value
   type Row = SepRow;
-  const emit = (to: Row[], t: number, eq: boolean, key = -1) => {
+  const emit = (to: Row[], t: number, eq: boolean, key = -1, cap?: number) => {
     const idx = Int32Array.from(row.keys()), c = Float64Array.from(row.values());
     row.clear();
     let n2 = 0;
     for (let i = 0; i < c.length; i++) n2 += c[i] * c[i];
-    if (n2 > 1e-12) to.push({ idx, c, t, eq, n2, mu: 0, key });
+    if (n2 > 1e-12) to.push({ idx, c, t, eq, n2, mu: 0, key, cap });
   };
   /** Hildreth's row-action method (dual coordinate ascent): each term's own correction taken back,
    * the term met the least way, its correction kept; the sweeps converge to the drawing nearest X0
@@ -1294,13 +1297,20 @@ function separate(g: DiagramGraph, P: Prep, raw: number[][], r: Routed, bx: Floa
   /** sweeps of projections: each term not met moves its variables the least way that meets it */
   const project = (X: Float64Array, F: Rows) => {
     let worst = 0;
-    const { start, idx, c, t, eq, n2 } = F;
+    const { start, idx, c, t, eq, n2, sq, mu, cap } = F;
     for (let r = 0; r < F.n; r++) {
       const a = start[r], b = start[r + 1];
       let v = -t[r];
       for (let k = a; k < b; k++) v += c[k] * X[idx[k]];
       if (eq[r] ? Math.abs(v) < 1e-12 : v >= 0) continue;
-      const l = v / n2[r];
+      let l = v / n2[r];
+      // a term with a cap (mu its correction so far, negative): terms that cannot all be met would otherwise push
+      // each other apart for as many sweeps as there are
+      if (cap[r] < Infinity) {
+        l = Math.max(l, -cap[r] / sq[r] - mu[r]);
+        if (l >= 0) continue;
+        mu[r] += l;
+      }
       worst = Math.max(worst, Math.abs(l));
       for (let k = a; k < b; k++) X[idx[k]] -= l * c[k];
     }
@@ -1370,16 +1380,31 @@ function separate(g: DiagramGraph, P: Prep, raw: number[][], r: Routed, bx: Floa
   // A rebuild keeps a term once taken in, since its correction, dropped, would spring back.
   const taken = new Map<number, Row>();
   const nlKey = (v: number, li: number) => n * n + v * legs.length + li;
+  const sideBase = n * n + n * legs.length;
+  const sideMu = new Map<number, number>();
   for (let round = 0; round < SEP_ROUNDS; round++) {
     place(X);
     const keys = new Set<number>(taken.keys());
     closePairs(P, q.subarray(0, n * 2), pairs, SEP_NEAR);
     for (let k = 0; k < pairs.length; k += 2) keys.add(pairs[k] * n + pairs[k + 1]);
     nearLegs(P, legs, legHw, pieceOf, q, n, (v, li) => keys.add(nlKey(v, li)));
+    // near stations that share no edge, on the side of each other they are in reality (T-2293)
+    const S = P.side;
+    for (let k = 0; k < S.length; k += 4) {
+      const a = S[k], b = S[k + 1];
+      if ((!lin[a].vars.length && !straightOf[a]) || (!lin[b].vars.length && !straightOf[b])) continue;
+      if (pieceOf[a] >= 0 && pieceOf[a] === pieceOf[b]) continue;
+      if ((q[b * 2] - q[a * 2]) * S[k + 2] + (q[b * 2 + 1] - q[a * 2 + 1]) * S[k + 3] < want(a, b)) keys.add(sideBase + k / 4);
+    }
     const live: Row[] = [];
     for (const key of keys) {
       const old = taken.get(key);
-      if (key < n * n) {
+      if (key >= sideBase) {
+        const k = (key - sideBase) * 4, a = P.side[k], b = P.side[k + 1];
+        put(b, P.side[k + 2], P.side[k + 3], 1);
+        put(a, P.side[k + 2], P.side[k + 3], -1);
+        emit(live, want(a, b), false, key, prev ? undefined : SIDE_CAP * median(P.L));
+      } else if (key < n * n) {
         const a = Math.floor(key / n), b = key % n;
         let ux = q[b * 2] - q[a * 2], uy = q[b * 2 + 1] - q[a * 2 + 1];
         const dl = hyp(ux, uy);
@@ -1402,10 +1427,12 @@ function separate(g: DiagramGraph, P: Prep, raw: number[][], r: Routed, bx: Floa
       }
       const r = live[live.length - 1];
       if (r && r.key === key && old) r.mu = old.mu;
+      else if (r && r.key === key && key >= sideBase && !prev) r.mu = sideMu.get(key) ?? 0;
     }
     if (!prev) {
       if (!live.length && round) break;
       settle(X, live, project);
+      for (const r of live) if (r.key >= sideBase) sideMu.set(r.key, r.mu);
       continue;
     }
     taken.clear();
