@@ -71,6 +71,7 @@ const kb = await worker();
 const both = await solve(kb, 1, network(['bos', 'phl']));
 assert.equal(both.plan.solving.length, 2, `two clusters: ${JSON.stringify(both.plan.solving)}`);
 const nb = 2 * 4; // route nodes of a 4-stop line
+let walkersTaken = 0;
 for (let q = 0; q < 5; q++) {
   const [B, b, p] = [both.results[q], bos.results[q], phl.results[q]];
   for (const f of ['seg', 'board', 'alight', 'loadOfCrush']) {
@@ -92,6 +93,9 @@ for (let q = 0; q < 5; q++) {
   const [P, Pb, Pp] = [B.intercityParts, b.intercityParts, p.intercityParts];
   // T-2527: the Boston line carries everyday rail across a zone line (the least over the periods is 0.8)
   assert(Pb[5] > 0.1 && Pb[4] > 1000, `period ${q}: everyday rail across a zone line: ${Pb[5]} of ${Pb[4]} legs`);
+  // T-2573: and takes walkers (stops 2 and 3 serve Boston zone 597 and Providence zone 758, 2.5 km apart
+  // across the pack line; 1.5, 1.4 and 0.25 walking legs in periods 0-2)
+  walkersTaken += Pb[7] - Pb[6];
   const walkAt = new Map([[6, 7], ...Array.from({ length: (P.length - 8) >> 2 }, (_, k) => [8 + 4 * k + 2, 8 + 4 * k + 3])]);
   for (const base of walkAt.values()) assert(Object.is(Pb[base], Pp[base]), `period ${q} market parts[${base}] the same on any network`);
   const railAt = (i) => (i < 6 ? i % 2 === 1 : i >= 8 && (i - 8) % 4 === 1);
@@ -106,6 +110,7 @@ for (let q = 0; q < 5; q++) {
   for (const [j, [r, c]] of rB) same([r, c], [(rb.get(j)?.[0] ?? 0) + (rp.get(j)?.[0] ?? 0), (rb.get(j)?.[1] ?? 0) + (rp.get(j)?.[1] ?? 0)], `period ${q} corridor ${j}`);
   same(B.corridorShares, b.corridorShares, `period ${q} corridor shares`);
 }
+assert(walkersTaken > 1, `the Boston line takes walkers: ${walkersTaken} walking legs`);
 out.figures = { periods: 5, lineLoadsCitySummariesMarketParts: 'identical', marketRail: both.results.map((r, q) => [r.intercitySummary[2], bos.results[q].intercitySummary[2], phl.results[q].intercitySummary[2]]),
   // everyday legs across a zone line: rail (both, Boston's, Philadelphia's), walkers, walkers with no rail
   marketEveryday: both.results.map((r, q) => [r.intercityParts[5], bos.results[q].intercityParts[5], phl.results[q].intercityParts[5], r.intercityParts[6], r.intercityParts[7]]) };
