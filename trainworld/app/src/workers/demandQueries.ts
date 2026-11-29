@@ -641,8 +641,8 @@ export class DemandQueries {
    * and outings at the homes; longer trips arriving, the workers' commutes and the outings coming
    * here at the destinations (airports' instead by `airportAcross`). Each 600 m square takes its 6 km
    * zone's share by people, attraction or jobs (`IntercityApi.zone_legs_day`, as a selection counts
-   * them), and its cells their share of it. `kinds` as `regLegs`. Rail is rail, walking walking, the
-   * rest (car and plane) driving.
+   * them), and its cells their share of it. `kinds` as `regLegs`. Rail is rail, walking walking, no way
+   * (T-3987) No route, the rest (car and plane) driving.
    */
   private async regionalInto(modes: Float32Array, city: CityId, version: number, other: CityId | undefined, t: Target | undefined, kinds: number, flipAir = false): Promise<void> {
     // T-4658: with `flipAir` the airport's own part is asked for apart, its visitors' share counted at the destination end
@@ -667,7 +667,7 @@ export class DemandQueries {
     const m = z.xy.length / 2, xy = z.xy;
     const replies = last ? [] : await this.ask((id) => ({ kind: "regLegs", id, version, xy, kinds }), undefined, [], other, t);
     const key = `${city}:${kinds}:${shownDay.peek()}`;
-    let sum: Float64Array | undefined = new Float64Array(6 * m), mask = 0;
+    let sum: Float64Array | undefined = new Float64Array(8 * m), mask = 0;
     for (const r of byMask(replies)) {
       if (r.kind !== "regLegs" || !r.legs) { sum = undefined; break; }
       // an empty answer: no regional market in this worker (a game with no line yet), or none at
@@ -687,19 +687,21 @@ export class DemandQueries {
         this.lastReg.delete(k);
       }
     } else if ((sum = this.lastReg.get(key))) { this.lastReg.delete(key); this.lastReg.set(key, sum); }
-    if (!sum || sum.length !== 6 * m) return;
+    if (!sum || sum.length !== 8 * m) return;
     for (let c = 0; c < n; c++) {
       const i = z.sq[c];
       for (let end = 0; end < 2; end++) {
         const f = z.share[end * n + c];
         if (!(f > 0)) continue;
-        const o = 6 * i + 3 * end, b = 3 * end;
-        const legs = sum[o], rail = Math.max(0, sum[o + 1]), walk = Math.max(0, sum[o + 2]);
+        const o = 8 * i + 4 * end, b = 3 * end;
+        const legs = sum[o], rail = Math.max(0, sum[o + 1]), walk = Math.max(0, sum[o + 2]), none = Math.max(0, sum[o + 3]);
         if (!(legs > 0)) continue;
-        const v = [f * rail, f * walk, f * Math.max(0, legs - rail - walk)], moved = visitors && end === 0 ? this.h.airportVisitors : 0;
-        for (let m = 0; m < 3; m++) {
-          modes[(b + m) * n + c] += (1 - moved) * v[m];
-          if (moved) modes[(b + 3 + m) * n + c] += moved * v[m];
+        // (T-3987: what has no way, no car between two landmasses, is the eighth block, not driving)
+        const v = [f * rail, f * walk, f * Math.max(0, legs - rail - walk - none), f * none], moved = visitors && end === 0 ? this.h.airportVisitors : 0;
+        for (let m = 0; m < 4; m++) {
+          const at = m < 3 ? b + m : 6 + end, to = m < 3 ? b + 3 + m : 7;
+          modes[at * n + c] += (1 - moved) * v[m];
+          if (moved) modes[to * n + c] += moved * v[m];
         }
       }
     }

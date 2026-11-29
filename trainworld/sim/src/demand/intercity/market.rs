@@ -104,6 +104,11 @@ impl Market {
             out
         })
     }
+    /// T-3987: whether the trips between zones `a` and `b` have no car (on two landmasses, T-2216) and no plane
+    /// (their places are the same or near, so no flight), so what rail does not carry has no way at all.
+    pub(super) fn zone_pair_noway(&self, a: &Zone, b: &Zone) -> bool {
+        islands() && (a.place == b.place || self.pr(a.place, b.place).near) && !self.zone_rule(a, b).car
+    }
     /// T-2216: whether an outing from home zone `h` (here) to activity zone `a` (global) is between two
     /// landmasses, or two zones' lands (an activity zone not open here on its place's): no car, no walking.
     pub(super) fn everyday_apart(&self, h: u32, a: u32) -> bool {

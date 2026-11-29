@@ -1878,7 +1878,7 @@ function query(msg: Query) {
         legs = baseLegs(intercity!, msg.city, place, msg.xy, day, all, msg.kinds).slice();
         for (const c of mcs) {
           const r = c.part!.zone_legs_day(place, msg.xy, day, c.part!.solved_mask(), msg.kinds, true);
-          for (let k = 0; k < legs.length; k++) if (k % 3) legs[k] += r[k];
+          for (let k = 0; k < legs.length; k++) if (k % 4) legs[k] += r[k];
         }
       } else if (!intercity || place === undefined || place < 0) legs = new Float64Array(0); // none: no market, or a zone outside it
       const mask = !ok ? 0 : mcs.length ? mcs.reduce((m, c) => m & c.part!.solved_mask(), ALL_PERIODS) : all;

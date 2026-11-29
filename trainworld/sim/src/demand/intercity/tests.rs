@@ -1126,7 +1126,7 @@ fn zone_legs_add_up_to_a_whole_place_selection() {
             let legs = a.zone_legs_day(place as u32, &xy, day, all_q, every, false);
             let rl = a.zone_legs_day(place as u32, &xy, day, all_q, every, true);
             for end in 0..2 {
-                let sum = |v: &[f64], j: usize| v.chunks_exact(6).map(|c| c[3 * end + j]).sum::<f64>();
+                let sum = |v: &[f64], j: usize| v.chunks_exact(8).map(|c| c[4 * end + j]).sum::<f64>();
                 let (mut want, mut want_rail, mut want_walk) = (0f64, 0f64, 0f64);
                 for p in 0..np {
                     // T-3509: longer trips and commutes with the place's own zones too

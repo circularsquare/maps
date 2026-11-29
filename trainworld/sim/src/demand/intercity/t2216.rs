@@ -325,6 +325,38 @@ fn zones_off_their_main_land_ride_by_the_bound() {
     assert!(h[5] > 0. && (h[5] - h[2]).abs() < 1e-9 * h[2], "mainland to place 1 drives: trips {} car {}", h[2], h[5]);
 }
 
+/// T-3987: `zone_legs` count what has no way (no car between two landmasses, and no plane) apart from driving: the
+/// island's commute and errands with no network, and with the ferry what rail takes of them is no longer no way.
+#[test]
+fn zone_legs_hold_the_island_trips_with_no_way() {
+    let packs = zone_island_packs();
+    let world = composition(&packs, Some(&rows_json(&packs)));
+    let open = |net: bool| {
+        let mut a = IntercityApi::new(&world).unwrap();
+        if net {
+            lines(&mut a, None);
+        } else {
+            a.set_network_ll(&[], &[], &[], &[], &[], &[]).unwrap();
+        }
+        solve_all(&mut a);
+        a
+    };
+    let (none, on) = (open(false), open(true));
+    let g = none.m.groups.iter().find(|g| none.m.zones[none.m.cell_zone[g.lo]].place == 0).unwrap();
+    let xy: Vec<f32> = (0..g.city.len()).flat_map(|i| [g.city.x[i], g.city.y[i]]).collect();
+    let all_q = (1u32 << PERIODS) - 1;
+    let sum = |v: &[f64], j: usize| v.chunks_exact(8).map(|c| c[j] + c[4 + j]).sum::<f64>();
+    let base = none.zone_legs_day(0, &xy, WEEKDAY as u32, all_q, u32::MAX, false);
+    let (legs, nw) = (sum(&base, 0), sum(&base, 3));
+    assert!(nw > 0. && nw < legs, "no way {nw} of {legs} legs");
+    // the island's own site: its commute and errands leave it with no way
+    assert!(base.chunks_exact(8).any(|c| c[3] > 0.), "no square has no-way legs at its home end");
+    let rail = on.zone_legs_day(0, &xy, WEEKDAY as u32, all_q, u32::MAX, true);
+    let left = nw + sum(&rail, 3);
+    assert!(sum(&rail, 1) > 0. && sum(&rail, 3) < 0. && left >= -1e-6 && left < nw, "no way {nw}, rail {} takes {}", sum(&rail, 1), sum(&rail, 3));
+    assert!(rail.chunks_exact(8).all(|c| c[0] == 0. && c[4] == 0.));
+}
+
 /// A captured market network (`checks/t761-plain-net.mjs`), opened once from one read of the packs.
 fn net_world(path: &str) -> (String, serde_json::Value) {
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
