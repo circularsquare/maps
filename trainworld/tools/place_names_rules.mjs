@@ -14,7 +14,7 @@ const HAN_COUNTRIES = new Set(["JP", "CN", "TW", "HK", "MO", "KR"]);
 
 /** Matches set by hand, where the rule picks a bigger unit of the same name over the city: Puebla's state (the city's
  * label is "Heroica Puebla de Zaragoza"), Puducherry's union territory, Siwan's district. */
-export const PINNED = { pue: "Q125293", pud: "Q639421", maj: "Q2234098" };
+export const PINNED = { pue: "Q125293", pud: "Q639421", maj: "Q2234098", xxx: "Q1363262" };
 
 /** Names set by hand where the metro's name is a region, not the city its centre lies in (the registry's "Osaka" is
  * Keihanshin, four prefectures, shown as Kansai; Hyogo's players read 大阪 as another prefecture). Wins over Wikidata. */

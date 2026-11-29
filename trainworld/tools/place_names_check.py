@@ -30,8 +30,8 @@ CHECKED = {"CN", "TW"}
 TAIL = ["zizhixian", "zizhizhou", "zizhiqu", "diqu", "xian", "shi", "qu", "zhou", "city", "county", "district", "prefecture", "xiang", "zhen", "meng", "qi"]
 # Latin names that are not Hanyu pinyin (Uyghur, Mongol, Wade-Giles, old postal) whose Chinese label was read against the
 # zone's place by hand, T-3324: Taipei, Taichung, Kaohsiung, Harbin, Urumqi, Hohhot, Xilinhot, Kuqa, Karamay, Korla,
-# Aksu, Yarkant, Kargilik, Karakax, Alxa Left, Jungar, Binhai New Area, Chengguan (Lhasa's district), Guoyang (涡阳), Golmud, Kashgar, Altay, Taitung City, Karub (卡若区)
-KEEP = {"tai", "tac", "kao", "har", "uru", "hoh", "xln", "kux", "krm", "klx", "aku", "yrk", "kgi", "krx", "alf", "jug", "bin", "cga", "guo", "god", "ksg", "aty", "tig", "kru", "luo"}
+# Aksu, Yarkant, Kargilik, Karakax, Alxa Left, Jungar, Binhai New Area, Chengguan (Lhasa's district), Guoyang (涡阳), Golmud, Kashgar, Altay, Taitung City, Karub (卡若区), Chiayi (嘉義)
+KEEP = {"tai", "tac", "kao", "har", "uru", "hoh", "xln", "kux", "krm", "klx", "aku", "yrk", "kgi", "krx", "alf", "jug", "bin", "cga", "guo", "god", "ksg", "aty", "tig", "kru", "luo", "eai"}
 FILES = ["i18n/place-names.json", "i18n/place-names-zones.json"]
 
 
