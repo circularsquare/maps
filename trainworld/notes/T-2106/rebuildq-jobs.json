@@ -1,0 +1,232 @@
+{
+  "jobs": [
+    {
+      "id": "t2106-id-sumatra-plan",
+      "task": "T-2106",
+      "what": "Sumatra's 33 rows' plan edit for their census hook (module admin_totals, archetype C), right before their rebuild",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-2106/plan_edit_IDN_sumatra.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "when": "any",
+      "after": [
+        "t3033-id-w2"
+      ],
+      "est_min": 2,
+      "note": "sets the rows planned; the rebuild job after it takes them"
+    },
+    {
+      "id": "t2106-id-sumatra",
+      "task": "T-2106",
+      "what": "Sumatra's 33 rows built again on the 2020 census by kabupaten (admin_totals ID), then the join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "pal,bat,pad,bap,bnk,aga,ace,oga,inl,tal,kmp,lmu,sil,lbu,inu,acs,kxx,ron,rox,nis,lht,pen,tuw,pee,srl,msb,bet,bix,pix,skx,bnu,nax,kem",
+        "--rebuild",
+        "T-2106",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t2106-id-sumatra-plan"
+      ],
+      "est_min": 170,
+      "note": "29.19M -> 30.55M people over the 33 rows; pen, bnu have pop_vs_plan relaxes; exit 3 names the restore.py undo"
+    },
+    {
+      "id": "t2106-id-java-plan",
+      "task": "T-2106",
+      "what": "Java's, Bali's and Nusa Tenggara's 28 rows' plan edit for their census hook (module admin_totals, archetype C), right before their rebuild",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-2106/plan_edit_IDN_java.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "when": "any",
+      "after": [
+        "t2106-id-sumatra"
+      ],
+      "est_min": 2,
+      "note": "sets the rows planned; the rebuild job after it takes them"
+    },
+    {
+      "id": "t2106-id-java",
+      "task": "T-2106",
+      "what": "Java's, Bali's and Nusa Tenggara's 28 rows built again on the 2020 census by kabupaten (admin_totals ID), then the join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "teg,pur,pea,cia,grg,pem,lmo,pax,keb,jep,luj,bnn,woi,mdu,pno,srn,wos,gun,tea,puo,kuo,den,bul,lok,ktk,krn,suw,lmb",
+        "--rebuild",
+        "T-2106",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t2106-id-java-plan"
+      ],
+      "est_min": 140,
+      "note": "32.28M -> 36.47M people over the 28 rows; exit 3 names the restore.py undo"
+    },
+    {
+      "id": "t2106-id-east-plan",
+      "task": "T-2106",
+      "what": "Kalimantan's, Sulawesi's and Maluku's 23 rows' plan edit for their census hook (module admin_totals, archetype C), right before their rebuild",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-2106/plan_edit_IDN_east.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "when": "any",
+      "after": [
+        "t2106-id-java"
+      ],
+      "est_min": 2,
+      "note": "sets the rows planned; the rebuild job after it takes them"
+    },
+    {
+      "id": "t2106-id-east",
+      "task": "T-2106",
+      "what": "Kalimantan's, Sulawesi's and Maluku's 23 rows built again on the 2020 census by kabupaten (admin_totals ID), then the join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "sma,kpu,sgg,ktp,smb,bne,kuk,kub,kuu,kep,luw,mih,klk,gon,ktg,kee,kex,wak,hlm,kto,hla,keu,mle",
+        "--rebuild",
+        "T-2106",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t2106-id-east-plan"
+      ],
+      "est_min": 120,
+      "note": "15.75M -> 15.76M people over the 23 rows; sma, ktg, kto have pop_vs_plan relaxes; exit 3 names the restore.py undo"
+    },
+    {
+      "id": "t2106-ph-plan",
+      "task": "T-2106",
+      "what": "the Philippines' 28 rows' plan edit for their census hook (module admin_totals, archetype C), right before their rebuild",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-2106/plan_edit_PHL.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "when": "any",
+      "after": [
+        "t3033-ph-w2"
+      ],
+      "est_min": 2,
+      "note": "sets the rows planned; the rebuild job after it takes them"
+    },
+    {
+      "id": "t2106-ph",
+      "task": "T-2106",
+      "what": "the Philippines' 28 rows built again on the 2020 census by municipality (admin_totals PH), then the join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "nay,pga,cim,clb,aro,civ,spb,iri,cii,cty,cik,ctf,zam,bgu,oza,dip,quz,pli,pki,cmp,gin,kpa,ctp,oln,rxa,ctn,ctu,mli",
+        "--rebuild",
+        "T-2106",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t2106-ph-plan"
+      ],
+      "est_min": 140,
+      "note": "21.38M -> 18.73M people over the 28 rows; kpa, ctn have pop_vs_plan relaxes; exit 3 names the restore.py undo"
+    }
+  ]
+}
