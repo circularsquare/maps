@@ -825,6 +825,9 @@ export class DemandQueries {
       const full = (k: string) => { const l = (f ? this.h.fpushed : this.h.pushed).get(k); return l && everyPeriodOnce(l) ? l : undefined; };
       const sent = full(`${at.version}:${at.round}:${city}:${day}`) ?? full(`${at.version}:${at.round}:${city}:${day}:local`);
       const parts: { mask: number; sums: Float32Array | null; everyday: Float32Array | null }[] = sent ? sent : (await this.ask((id) => ({ kind: "subSums", id, version: at.version }), undefined, [], other, other === undefined ? this.liveAt(at) : at)).map((r) => (r.kind === "subSums" ? r : { mask: 0, sums: null, everyday: null }));
+      // (T-3493: a zone's final asked for is kept for the next whole solve, whose figures it shows until its own final: the
+      // workers send only the zones on screen's sums, not every zone's, so a zone first shown after the final has none)
+      if (!sent && !f && at.round >= ROUNDS && parts.every((r) => r.sums) && everyPeriodOnce(parts)) this.h.pushed.set(`${at.version}:${at.round}:${city}:${day}`, [mergeSums(parts as SumsParts[])]);
       // in worker (period) order, not arrival order, so the same result gives the same bubbles to
       // the bit (T-328: the cached bubbles are compared with the fresh ones)
       for (const r of [...parts].sort((a, b) => a.mask - b.mask)) {
