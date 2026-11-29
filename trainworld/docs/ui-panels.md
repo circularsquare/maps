@@ -1043,11 +1043,14 @@ keeps what it had and earns no more.
   Panama, Russia at 60°E, Kazakhstan at 51.5°E, Egypt at Suez, Turkey at the Bosporus and Dardanelles),
   **Longest road** (a line 5,000 km long), **String of pearls** (a line 3,000 km long whose profit over the
   past 24 hours, as for Money train, is above zero), **Money train** (a line's profit over the past 24 hours, the
-  Lines tab's Money figure, of $200M), **Bullet train** (a train reaching 300 km/h), **City circles**
+  Lines tab's Money figure, of $200M), **Yacht** [T-4708] (a ferry line's profit over the same 24 hours, $5M), **Bullet train** (a train reaching 300 km/h), **City circles**
   (a whole circle line of 10 stops: it closes on its first stop, turns back nowhere partway and stops
   at no station twice; a stem or a loop-back partway does not count), **Transfers world** (transfers per trip at least 1, over at least
   100k trips a day; its hover while unearned adds the figure now, "Now 0.56 transfers per trip"),
-  **Trains city** (a region whose trips within it are 20% by train: its 20% goal),
+  **Trains city** (a region whose trips within it are 20% by train: its 20% goal), then **Bus city**, **Tram city** and **Water city**
+  [T-4708] (a city where boardings a day at its stops on bus lines make 10% of its trips a day, on tram lines 10%, on ferry
+  lines 2%: the demand figures hold no riders per kind of line, so a trip that changes lines counts at each boarding; a
+  bus or ferry stop belongs to the zone it stands in; the best city's share is the figure),
   **Grounded** (a region whose trips to and from other places, both ways as the city view's "To other
   places", are 20% by train, over at least 100k such trips a day), **Sleeper** (riders who stay 12
   hours on one train: of the riders on a stretch, all but those who boarded since an earlier stop were
@@ -1071,8 +1074,9 @@ keeps what it had and earns no more.
   `EUROPE_SHARE`): the train rides a day in the built zones of a region (final results, the average day) over
   its people times 3 rides each (the world share's rule, T-1301): Grand Tour is 5% of Europe (by zone,
   `continentOf`: Russia west of 60E, Istanbul's zone counts), and one per country with the most play,
-  each at its own share: Japan Railways 10, US 2, Spain 3, Britain 4, Italy 3, Germany 4, Korea 8, Taiwan 5,
-  China 1, Indonesia 2, Mexico 2, Brazil 2, Australia 4, Turkey 2 (how they were set: notes/T-3037.md).
+  each at its own share and named for its national rail agency [T-4709]: Japan Railways 10, Amtrak 2, Renfe 3, British Rail 4,
+  Trenitalia 3, Deutsche Bahn 4, Korail 10, Taiwan Railways 10, China Railway 2, Kereta Api Indonesia 2, Ferrocarriles
+  Mexicanos 2, Rede Ferroviaria Federal 2, Australian National 4, Turkish State Railways 2 (how they were set: notes/T-3037.md).
 - **Medals** [T-2179]: a disc in the tier's metal on a ribbon in the achievement's colour. Tiers take
   bronze, silver, gold, platinum and emerald in order (four-tier ones stop at platinum); every first is
   gold. Colours (`achievements.css`, a light and a dark value each): Cities served blue, Trips per day
