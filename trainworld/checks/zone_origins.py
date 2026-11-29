@@ -1,5 +1,8 @@
 """T-1762: every zone row (any status) whose plan origin lies outside the unit it leads with (source.unit_names[0]),
 with the distance; all countries whose units are geoBoundaries, NUTS3, ITL3 or Census counties.
+Grouped zones (source.groups: Korea, Malaysia, Iran, Bangladesh, Ukraine, New Zealand ...) lead with their
+first unit, a ward or mukim that need not be where the zone's town is (T-4688: Wellington "194 km" and Christchurch
+"428 km" off an "Area Outside Ward"); their origin is measured from the union of the row's own units instead.
 T-2251: then every registered zone whose centre (where a jump lands, and so the zone the view focuses) lies outside its
 own shown outline (data/packs/outlines.json), with the zone whose outline holds it. Units say nothing of this: India's
 Ujiarpur led with its own unit while its centre sat in Hajipur's outline.
@@ -49,13 +52,23 @@ for r in plan["metros"]:
     if r.get("kind") != "zone" or not r.get("units"):
         continue
     iso = list(r["units"])[0]
-    if iso == "KOR":  # grouped zones: the origin is in the group it is named after by construction
-        continue
     gs = units_of(iso)
     if not gs:
         bad[iso] = bad.get(iso, 0) + 1
         continue
     names = (r.get("source") or {}).get("unit_names") or [r["name"]]
+    if (r.get("source") or {}).get("groups"):
+        held = [gs[i][1] for i in r["units"][iso] if i in gs]
+        if not held:
+            bad[iso] = bad.get(iso, 0) + 1
+            continue
+        rows += 1
+        o = Point(*r["origin"])
+        g = shapely.union_all(held)
+        if not g.buffer(1e-9).contains(o):
+            d = transform(tr, g).distance(transform(tr, o)) / 1000
+            print(f"{d:6.0f} km {iso} {r['id']} {r['name']} ({r['people'] / 1e6:.2f}M) {r.get('status')} outside its own units")
+        continue
     lead = next((i for i in r["units"][iso] if i in gs and gs[i][0] == names[0]), None)
     if lead is None:
         lead = next((i for i in r["units"][iso] if i in gs), None)
