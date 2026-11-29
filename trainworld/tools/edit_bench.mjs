@@ -21,7 +21,8 @@
 //   --show [hash or run id]    print one run's table from the ledger, no run (the newest run without an argument)
 //   --steps          each edit's steps, ms from the input: posted, word, drawn ahead, rows, network in, taken, drawn (T-4097);
 //                    T-4240: also the worker's laps for the state and its trips (a DEV build's `timing`; `fromApply` counts from
-//                    the follow-up's first edit), trips in, the page's take and setNetwork, its long tasks, and a second
+//                    the follow-up's first edit; T-4456: the board lap's parts, `sync ensure keys shares assemble` ms, `sharesN`
+//                    `accountsN` counts and `shape`), trips in, the page's take and setNetwork, its long tasks, and a second
 //                    station's steps (logged, not counted); T-4281: per click of the click run, how long it waited in the
 //                    worker before its apply (`queued`) and the worker's tasks in that wait (`behind`, ms each)
 //

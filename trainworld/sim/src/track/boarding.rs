@@ -23,6 +23,7 @@ use super::params::*;
 use super::service::{LineSvc, Service, Trip};
 use super::span::{self, Mask};
 use super::timing::PROFILE_VARS;
+use crate::clock::now_ms;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -544,6 +545,10 @@ pub struct Boarding {
     svc_cursor: usize,
     /// T-4456: the last hours' arrays kept per line (`hour_blocks`)
     kept_hours: Vec<hour::HourKept>,
+    /// T-4456: the laps of the last `hour_kept_with` for the DEV timing: the trip memo's sync (the caller's), the account's
+    /// step, the shares' keys, the shares worked out again, the array put together (ms), then how many shares and
+    /// accounts were made again
+    pub lap: [f64; 7],
     hour_clock: u64,
     /// T-2707: per line id, the service key (`key`) its arrival masks were made for, and per run
     /// the masks (`line_masks`), which every kind of day's account shares
@@ -576,11 +581,10 @@ impl Hash {
     fn new() -> Self {
         Hash(0xcbf29ce484222325)
     }
+    /// a word at a time (T-4456: byte by byte, the scan of every line's key on each call cost 8 steps a number)
     fn add(&mut self, v: u64) {
-        for b in v.to_le_bytes() {
-            self.0 ^= b as u64;
-            self.0 = self.0.wrapping_mul(0x100000001b3);
-        }
+        self.0 = (self.0 ^ v).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        self.0 ^= self.0 >> 32;
     }
     /// To the microsecond (or millionth of a train an hour): a plain joint cut into a line's track
     /// moves its times by about 1e-10 s, which must not redo its account (T-1780).
@@ -971,7 +975,10 @@ impl Boarding {
 
     /// `hour_kept` with the hour's trips worked out already (`hour_with`).
     pub fn hour_kept_with(&mut self, net: &Network, svc: &Service, epoch: f64, trips: &[Trip], vers: &[u32]) -> Vec<f32> {
+        let (t0, made) = (now_ms(), self.made);
         self.ensure_service_some(net, svc, usize::MAX);
+        self.lap[1] = now_ms() - t0;
+        self.lap[6] = (self.made - made) as f64;
         self.hour_blocks(net, svc, epoch, trips, Some(vers))
     }
 

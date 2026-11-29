@@ -633,8 +633,14 @@ impl TrackApi {
     /// `Boarding::hour_kept`): a line out of date for new riders alone gives its last loads until `boarding_step`
     /// reaches it, so an edit's trips never wait for every line's account after new riders.
     pub fn boarding_hour_kept(&mut self, epoch: f64) -> Vec<f32> {
+        let t0 = crate::clock::now_ms();
         let (trips, vers) = self.trip_memo.get_mut().hour_with_versions(&self.w.net, &self.w.svc, epoch);
+        self.boarding.lap[0] = crate::clock::now_ms() - t0;
         self.boarding.hour_kept_with(&self.w.net, &self.w.svc, epoch, trips, vers)
+    }
+    /// T-4456: the laps of the last `boarding_hour_kept`, ms and counts as `boarding::LAP_NAMES` names them (DEV timing)
+    pub fn boarding_lap(&self) -> Vec<f64> {
+        self.boarding.lap.to_vec()
     }
     /// T-4240: `boarding_step` for the lines whose service changed since their account (an edit's), leaving those
     /// out of date for new riders alone; true if more such lines are left.

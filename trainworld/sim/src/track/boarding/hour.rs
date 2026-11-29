@@ -250,7 +250,9 @@ impl Boarding {
                 }
             }
         });
+        let t0 = now_ms();
         let keys = vers.map(|v| self.share_keys(net, svc, epoch, v, nb));
+        let t1 = now_ms();
         let mut fresh: Vec<Option<LineHour>> = (0..nb).map(|_| None).collect();
         let mut fresh_n = 0;
         for l in 0..nb {
@@ -278,6 +280,7 @@ impl Boarding {
                 b.tr.push((if off < 0.0 { -1 } else { from as i32 }, (b.loads.len() - from) as u32, svc.lines[l].prof_of(t.run as usize, t.level as usize, t.var).duration as f32));
             }
         }
+        let t2 = now_ms();
         let lines: &Vec<Option<LineHour>> = match at {
             Some(i) => {
                 let hk = &mut cache[i];
@@ -294,6 +297,7 @@ impl Boarding {
         };
         let out = Self::assemble(trips, lines);
         self.kept_hours = cache;
+        self.lap[2..6].copy_from_slice(&[t1 - t0, t2 - t1, now_ms() - t2, fresh_n as f64]);
         out
     }
 

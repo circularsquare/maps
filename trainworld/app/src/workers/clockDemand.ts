@@ -244,6 +244,12 @@ function sliceTrips(e: number, rawAt: (e: number) => Float32Array, times: () => 
   }
   return { e, trips, ends, nexts, bays };
 }
+/** DEV: the parts of the last board hour (`Boarding::lap`: the trip memo's sync, the account's step, the shares' keys, the shares
+ * worked out again, the array put together, then how many shares and accounts were made again) and the fares' read */
+function boardLap(v: ArrayLike<number>, shape: number): Record<string, number> {
+  const names = ["sync", "ensure", "keys", "shares", "assemble", "sharesN", "accountsN"];
+  return { ...Object.fromEntries(names.map((n, i) => [n, v[i]])), shape };
+}
 /** An hour's slice to the page, with the boarding account's hour (T-164) once demand's riders are here: each trip's
  * loads and the platforms' crowds. The account is worked out again only for lines whose service or riders changed. */
 function sendSlice(s: TripSlice, withBoard = true) {
@@ -255,9 +261,12 @@ function sendSlice(s: TripSlice, withBoard = true) {
     const board = a.boarding_hour_kept(e);
     // (T-4456: the hour kept by line is the whole walk's, thrown so a check run's page errors show it)
     if (patchMode === "check" && !sameFloats(board, a.boarding_hour_whole(e))) throw new Error(`T-4456 check: the boarding hour kept by line differs from the whole walk (hour ${e})`);
+    const t1 = performance.now();
     shapeHour(e, board); // T-284: when this hour's fares land, read before the slice is sent
-    timing.board += performance.now() - t0;
-    send({ kind: "trips", version, epoch: e, trips, ends, nexts, bays, board, boardMs: performance.now() - t0, redone: a.boarding_redone(), prepMs: prep.ms, prepMax: prep.max, ...(import.meta.env.DEV ? { timing: { trips: timing.trips, bays: timing.bays, board: timing.board, sent: performance.now() - sendStart } } : {}) }, [trips.buffer, ends.buffer, nexts.buffer, bays.buffer, board.buffer]);
+    const t2 = performance.now();
+    timing.board += t2 - t0;
+    const lap = import.meta.env.DEV ? boardLap(a.boarding_lap(), t2 - t1) : {};
+    send({ kind: "trips", version, epoch: e, trips, ends, nexts, bays, board, boardMs: performance.now() - t0, redone: a.boarding_redone(), prepMs: prep.ms, prepMax: prep.max, ...(import.meta.env.DEV ? { timing: { trips: timing.trips, bays: timing.bays, board: timing.board, sent: performance.now() - sendStart, ...lap } } : {}) }, [trips.buffer, ends.buffer, nexts.buffer, bays.buffer, board.buffer]);
     prep = { ms: 0, max: 0 };
   } else send({ kind: "trips", version, epoch: e, trips, ends, nexts, bays, ...(import.meta.env.DEV ? { timing: { trips: timing.trips, bays: timing.bays, board: timing.board, sent: performance.now() - sendStart } } : {}) }, [trips.buffer, ends.buffer, nexts.buffer, bays.buffer]);
   if (withBoard || !riders) sentHours.add(e);
