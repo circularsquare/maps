@@ -55,8 +55,14 @@ export function unitsBound(s: Solve, n: number, now: number, part: "all" | "view
   const w = s.work;
   if (!w || n < 1) return null;
   for (let k = 0; k < n; k++) if (!w[k]) return null;
-  return editLeftOf(w.slice(0, n), now, { ...editPrior, lateRate: loadPace().lateRate || undefined }, part);
+  return editLeftOf(w.slice(0, n), now, { ...editPrior, ...(s.barrier ? { tailMs: LOAD_TAIL_MS } : {}), lateRate: loadPace().lateRate || (s.barrier ? LATE_RATE_GUESS : undefined) }, part);
 }
+/** T-4211: with no load timed here, the later rounds' units' ms a population over the first round's (New York: 1.06-1.17 on 1 worker). The first late
+ * round's units alone run at about twice the first round's, so with no total in mind the rounds after it were priced at that: 2.4x the real wait at the first late unit on 3 workers */
+export const LATE_RATE_GUESS = 1.1;
+/** T-4211: a load's solve ends in its final soon after its last unit (1.1 s on the Asia save; an edit's whole figures take 2-15 s), so the
+ * edit-solve tail of 5 s as a guess put the last 15 s of a load at 1.5-2x the real wait */
+export const LOAD_TAIL_MS = 1500;
 /** T-4211: this solve's later rounds' units' ms a population over the first round's, as the workers timed them (the mean of
  * the workers that ran both), or null before a unit of a later round has ended */
 export function lateRateOf(s: Solve, n: number): number | null {
