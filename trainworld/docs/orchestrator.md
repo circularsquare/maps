@@ -94,7 +94,7 @@ The rules broken most (maps-e0 broke them on 11-27 and filled 500k in under two 
 - On a low-disk warning (under 30 GB), clear to at least 60 GB free (her 11-24: otherwise "we will be in a perpetual
   state of clearing"). What can go: notes/T-4088.md.
 - **Timing runs** (her 11-28) go through `trainworld/tools/ops/bench_hold.ps1 -Cores 4 -Run "<bench command>"`: it holds 2 physical cores for the run (T-4603), so no waiting for a quiet machine; the summary lands in artifacts/trainworld/benchhold/.
-- **Spare cores go to the rebuild queue** (T-4655): rebuild jobs that need no agent are entries in `notes/rebuildq.json`; after landing work that readies one, add it (`rebuildq.py check`), and when cores sit idle start the runner (`tools/rebuildq.py run` in a .cmd through `tools/country/start_hidden.ps1`; it yields to waiting claims, world runs, landings and 8800 builds, and ends when nothing is left; while one of its packs jobs runs, rebuild 8800 with a freeze). Big figure changes go in with `hold` until she says yes.
+- **Spare cores go to the rebuild queue** (T-4655): rebuild jobs that need no agent are entries in `notes/rebuildq.json`; after landing work that readies one, add it (`rebuildq.py check`), and when cores sit idle start the runner (`tools/rebuildq.py run` in a .cmd through `tools/country/start_hidden.ps1`; it yields to waiting claims, world runs, landings and 8800 builds, and ends when nothing is left; while one of its packs jobs runs, snap8800.py builds with a freeze by itself). Big figure changes go in with `hold` until she says yes.
 - **Cores 0-1 are hers** (11-21): at takeover start, in the background, `powershell -NoProfile -ExecutionPolicy Bypass
   -File trainworld/tools/ops/reserve_cores.ps1 -All -Loop 30` (one loop serves every session; a second copy exits).
 
@@ -150,6 +150,8 @@ Switch it off with `schtasks /Change /TN "trainworld orchestrator watchdog" /DIS
 Development is the default (her 11-27: less review and testing while not ready to ship). Land each change on master as
 its own commit once its builder's tests (typecheck, budget row, one game run) pass; rebuild 8800 right after, without
 waiting (11-21). If the batch raises the save level, tell her a save made there may not load if a change is reverted.
+No long-lived branches (her 11-29, DECISIONS): new behaviour lands on master switched off, a model or save-format rework
+lands in slices that each keep master working, and crash rounds, the Asia edit bench and reference saves are publish checks.
 
 - **Review during development** only for a diff that changes what a save writes or reads, writes, clears or reloads a
   slot, or settles cash: a saves review before landing, by Gemini (`tools/gemini_audit.py`) whenever its quota allows, else a fresh Sonnet reviewer (her 11-28: "we should be [using gemini], whenever its available. for reviews"). Everything else lands on its own tests.
@@ -170,10 +172,10 @@ waiting (11-21). If the batch raises the save level, tell her a save made there 
 2. **Commit without asking**: explicit `trainworld/` paths (and root `serve.py` for board changes), one plain sentence
    (`git commit -m "..." -- <paths>`, `git add` new files first). Check the staged diff of shared docs right before.
    Push maps master a couple of times a session.
-3. **Rebuild 8800**: `venv\Scripts\python.exe trainworld/tools/ops/snap8800.py <hash> [<freeze>] --log
-   <scratch>\snapbuild.log` from the maps root, with the freeze while a country run owns `data/packs`. One after a
-   round of landings, never two at once, no smoke needed, no prompt. The track branch's build only on purpose (11-23):
-   `tools/ops/snaptrack.py --log <scratch>\snaptrack.log`, after landings into tw/track or a sync-track.
+3. **Rebuild 8800**: `venv\Scripts\python.exe trainworld/tools/ops/snap8800.py <hash> --log <scratch>\snapbuild.log`
+   from the maps root. While a country run or a packs job owns `data/packs` it builds with the newest freeze when that
+   freeze's game json is the commit's, else stops and says so (name a freeze after the hash, or `--live` for the live
+   packs). One after a round of landings, no smoke needed, no prompt; a second build refuses while one runs.
 4. **Land and archive a tree**: `node trainworld/checks/agent-tree.mjs finish <name> "<sentence>" --task T-1,T-2
    --outcome "..." [--notes notes/T-1.md]`; a task the landing leaves open takes `--left T-3 "<context>"` (rewrites its
    Context, optional `--left-title`, `--left-goal`) and a tree with no task `--no-task`; finish refuses without one. `--dry-run` first when unsure, `--coauthor` for a contributor's PR (as
@@ -181,10 +183,17 @@ waiting (11-21). If the batch raises the save level, tell her a save made there 
    moved item that repeats or contradicts an unpublished one: merge or hide it yourself (`changelog.py reword`,
    `hide`), tell her in one line, no question. It first runs the quick checks for the folders the tree changed (typecheck
    for app/, ruff and the pipeline's unit tests for pipeline/ and tools/ .py files; seconds) and stops on a failure;
-   `--skip-checks` only for one already failing on master. A rebase conflict in DECISIONS.md or notes stops it: decide
-   the text in the tree, `git rebase --continue`, land again (only ARCHIVE.md is merged by keeping both sides).
-   - The track rework (T-3444) lands with `--into tw/track`; `.tw-trees/_track` must have no uncommitted edits. After
-     a batch touching track, station, line or save files: `agent-tree.mjs sync-track [--dry-run]`.
+   `--skip-checks` only for one already failing on master. The checks run on the work rebased onto master, with the main
+   tree's WASM bindings copied in when the tree's sim/ is master's. A rebase conflict in DECISIONS.md or notes stops it:
+   decide the text in the tree, `git add`, `agent-tree.mjs continue <name>`, finish again (ARCHIVE.md, and notes where
+   one side already holds the other, are settled by the tool). The changelog items reach next.json only once master
+   has the landing. A `WARNING overlap` names another board tree that changed the same files: tell its agent.
+   - **A round**: when more than one tree is ready, `finish a "..." --task T-1 --outcome "..." --and b "..." --no-task`
+     lands them in turn under one landing.lock (sim/-free trees first) and rebuilds the WASM once at the end, also when
+     a later tree fails; landed trees are still removed and archived.
+   - **Merge window**: `agent-tree.mjs hold <name> "<why>" [--minutes 120]` keeps master still while a long merge is
+     resolved in that tree; other landings refuse until it lands (its landing ends the window) or `agent-tree.mjs release`.
+   - Don't commit `notes/T-x.md` on master while a tree is open on T-x; it lands with the tree.
 
 ## Publishing and servers (each only on her word, never overnight)
 
@@ -234,7 +243,8 @@ checks (smoke, perf_bench, strings) current meanwhile; after a big batch of land
   :<path>`) first; a line-level stage can put keys after the closing brace.
 - Files copied back after a source swap keep old mtimes, so cargo and wasm-pack skip the rebuild: touch them.
 - A world run's gates serve a frozen copy of app/ made at each chunk's start (T-2298); a landing holds
-  data/work/landing.lock until its WASM is rebuilt and the freeze waits for it (T-4571), so landings need no hold.
+  data/work/landing.lock until its WASM is rebuilt and the freeze waits for it (T-4571); a second landing waits for the
+  first (T-4760), so landings need no hold of yours.
 - Run `date` before writing a time in the handoff (guesses run 1-2 h ahead). Two sessions can share a name: message by
   id.
 - Recount what a change touches before landing; an agent's estimate can miss it.

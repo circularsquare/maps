@@ -133,7 +133,9 @@ new standing process.
 - **Git worktrees** only through `checks/agent-tree.mjs` (new, remove): a tree links the shared `app/node_modules` and
   `data`, and `git worktree remove --force` or deleting the folder deletes through those links for everyone. A tree holds
   only `trainworld/`, `.claude/` and the root files (sparse checkout, T-4672); its Rust build folder appears at the first
-  `agent_cargo.py` run, copied from the warm one, and is never shared between trees.
+  `agent_cargo.py` run, copied from the warm one, and is never shared between trees. A rebase or merge in your tree that
+  stopped on a conflict: decide the text, `git add`, then `node trainworld/checks/agent-tree.mjs continue <name>` (no
+  `git commit` or `rebase --continue` of your own).
 - **Playing the game**: probe with `node trainworld/checks/play.mjs` (how-to at its top). A standing check makes the
   same calls through `checks/lib/play.mjs`, which uses the real toolbar, pointer and panels. Build fixtures by the
   player's path where it matters; a new read goes in `checks/lib/reads.mjs`.
