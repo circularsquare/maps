@@ -9,6 +9,7 @@ import { moneyState } from "./money";
 import { noteFareEdit } from "./fareEstimate";
 import { gameStamp } from "../workers/clockClient";
 import { edit, editsSent, setBorder, setFares } from "./world";
+import { keyIsTheirs } from "../ui/keys";
 
 /** A setting's two ends: the fare curve's nodes, or (T-4617) a border pair's multiplier, null for the pair's own. */
 type Ends = { fares: FareNode[] } | { pair: string; value: number | null };
@@ -113,8 +114,7 @@ export function redo() {
 /** The game's undo keys (Ctrl+Z; Ctrl+Y or Ctrl+Shift+Z to redo) for a dialog that keeps keys from the game's own handler
  * (main.ts), not while typing in a box; true when it was one. */
 export function undoKeys(e: KeyboardEvent): boolean {
-  const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement;
-  if (!(e.ctrlKey || e.metaKey) || e.altKey || typing) return false;
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || keyIsTheirs(e)) return false;
   const k = e.key.toLowerCase();
   if (k === "z" && !e.shiftKey) { e.preventDefault(); void undo(); return true; }
   if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); void redo(); return true; }

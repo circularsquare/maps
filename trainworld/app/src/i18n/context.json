@@ -2620,6 +2620,8 @@
   "trainInspector.unfollow": "Hover and screen-reader label of the same button while the map follows the vehicle; a click ends it.",
   "trainInspector.unavailable": "Value of the Riders on board row in a train view when the riders could not be worked out.",
   "trainMove.arrives": "Hover on the arrow moving a train earlier in the timetable, at its limit: the train that runs it only reaches the first stop {station} at {time} (a time of day, 7:58).",
+  "trainMove.autoSpace": "Label of a checkbox among the timetable's tools in the schedule window, shown for a line that shares a stop with another: when on, the game moves the line's trains to even out the waits at the stops it shares.",
+  "trainMove.autoSpaceTip": "Hover on the auto-space checkbox in the schedule window's timetable tools.",
   "trainMove.circle": "Hover on the arrows moving a train of a circle line in the timetable: a circle line's trains never wait at an end, so one train can't be moved alone.",
   "trainMove.close": "Hover on an arrow moving a train in the timetable, at its limit: it would come too close to the line's train leaving at {time} (a time of day, 7:38).",
   "trainMove.far": "Hover on an arrow moving a train in the timetable, at its limit: no train moves more than 30 minutes either way.",

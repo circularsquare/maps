@@ -54,6 +54,8 @@ pub enum Op {
     /// T-4545: set line `line`'s moved departures (`Service::moves`) to `moves`, the whole list; its inverse sets back the
     /// list it found. A service edit with nothing to settle or place (`move_train`).
     MoveTrain { line: u32, moves: Vec<super::moves::Move> },
+    /// T-4558: turn line `id`'s auto-space on or off (`Network::line_autospace`); its inverse sets back the flag it found.
+    AutoSpace { id: u32, on: bool },
     Batch(Vec<Op>),
 }
 
@@ -405,6 +407,7 @@ fn op_lines(op: &Op) -> Option<Vec<u32>> {
         Op::TrainCounts { id, .. } | Op::AutoTrains { id, .. } | Op::Weekend { id, .. } | Op::Extra { id, .. } => Some(vec![*id]),
         Op::Nudge(v) => Some(v.iter().map(|x| x.line).collect()),
         Op::MoveTrain { line, .. } => Some(vec![*line]),
+        Op::AutoSpace { id, .. } => Some(vec![*id]),
         Op::Batch(v) => v.iter().map(op_lines).collect::<Option<Vec<_>>>().map(|v| v.concat()),
         _ => None,
     }
@@ -1833,7 +1836,7 @@ impl TrackWorld {
     pub fn step_is_service(&self, redo: bool) -> bool {
         fn only_counts(op: &Op) -> bool {
             match op {
-                Op::TrainCounts { .. } | Op::AutoTrains { .. } | Op::Weekend { .. } | Op::Rows { .. } | Op::Extra { .. } | Op::Hours { .. } | Op::Nudge(_) | Op::MoveTrain { .. } => true,
+                Op::TrainCounts { .. } | Op::AutoTrains { .. } | Op::Weekend { .. } | Op::Rows { .. } | Op::Extra { .. } | Op::Hours { .. } | Op::Nudge(_) | Op::MoveTrain { .. } | Op::AutoSpace { .. } => true,
                 Op::Batch(ops) => !ops.is_empty() && ops.iter().all(only_counts),
                 _ => false,
             }
@@ -3202,6 +3205,12 @@ impl TrackWorld {
                 let was = self.net.stored_moves(line as usize).to_vec();
                 self.set_moves(line as usize, moves);
                 Op::MoveTrain { line, moves: was }
+            }
+            Op::AutoSpace { id, on } => {
+                if !n.line_ok(id) {
+                    return Err(Issue::NoSuchLine { line: id });
+                }
+                Op::AutoSpace { id, on: n.set_autospace(id as usize, on) }
             }
             Op::Keep { id, data } => Op::Keep { id, data: n.set_keep(id, data)? },
             Op::TrainCounts { id, trains, tph } => {

@@ -370,6 +370,7 @@ impl Network {
                 self.line_limit[i] = 0;
                 self.line_fare_dist[i] = false;
                 self.line_weekend[i] = Weekend::default();
+                self.set_autospace(i, false);
                 self.line_twin[i] = Default::default();
                 self.line_rows[i] = 0;
                 self.line_x[i] = Extra::default();

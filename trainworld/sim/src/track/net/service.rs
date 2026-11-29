@@ -387,6 +387,13 @@ impl Network {
     pub fn autospace(&self, l: usize) -> bool {
         self.line_autospace.get(l).copied().unwrap_or(false)
     }
+    /// T-4558: turn line `l`'s auto-space on or off; what it was.
+    pub fn set_autospace(&mut self, l: usize, on: bool) -> bool {
+        if self.line_autospace.len() <= l {
+            self.line_autospace.resize(l + 1, false);
+        }
+        std::mem::replace(&mut self.line_autospace[l], on)
+    }
     /// T-4510: `offset_at` for line `l`'s weekend departures (`line_offset_rest`).
     pub fn offset_rest_at(&self, l: u32, s: usize) -> Option<f32> {
         if self.placing_rest { return None }
