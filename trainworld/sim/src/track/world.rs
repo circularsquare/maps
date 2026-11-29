@@ -705,16 +705,22 @@ impl TrackWorld {
         // (`LPD1`, custom hours): they go back as they were, merged or undone
         let rates = self.net.line_tph.clone();
         let (mut undo, mut merged, mut rounds) = (vec![], 0, 0);
+        // a station refused in one round is refused again unless a merge changed a piece it reads (it then ends the
+        // joined piece) or it lost only to a neighbour's merge: later rounds look at those alone, in id order
+        let mut look: Vec<u32> = (0..self.net.node_count() as u32).collect();
         for _ in 0..MERGE_ROUNDS {
             let pins = super::legacy::line_pins(&self.net);
             let mut used = std::collections::HashSet::new();
+            let mut next = vec![];
             let before = merged;
-            for n in 0..self.net.node_count() as u32 {
+            for &n in &look {
                 let Ok(m) = super::legacy::station_merge_within(&self.net, n, super::legacy::MERGE_TOL_M, &pins) else { continue };
                 if used.contains(&m.keep) || used.contains(&m.gone) {
+                    next.push(n);
                     continue;
                 }
                 used.extend([m.keep, m.gone]);
+                next.extend([m.joined.a, m.joined.b]);
                 if let Ok(inv) = self.apply_raw(Op::Batch(super::legacy::merge_ops(&self.net, &m))) {
                     undo.push(inv);
                     merged += 1;
@@ -726,6 +732,9 @@ impl TrackWorld {
                 break;
             }
             rounds += 1;
+            next.sort_unstable();
+            next.dedup();
+            look = next;
         }
         let broke = (0..self.net.line_count() as u32).any(|l| ran[l as usize] && self.net.check_line(l).is_err());
         if broke {
