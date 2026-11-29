@@ -42,9 +42,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4725 [P3] {L:loading} Game files never finish downloading in China
   - Context: Two zh-Hans players on phones (tw-feedback 1795795054-ca8fbf6a, 11-27; 1795862696-ab082e23, 11-28): "loading failed", "can't load"; a script did not arrive in 125 s, and the trips worker did not answer in 3 minutes. Reach: possibly players in mainland China; no network detail.
   - Goal: The failing address found, or the load recovers from it.
-- T-4726 [P3] {L:translations} Arabic stop names scramble times in the stop list (taking, 2026-11-29, agent arab4726)
-  - Context: A player on Discord (11-26, with pictures): in the Line tab's stop list, Arabic station names mixed with numbers show the arrival time wrongly; all right-to-left text does it. Reach: Arabic and Hebrew places; Arabic isn't a game language yet (T-3398).
-  - Goal: Times in the stop list read in order beside right-to-left names.
 - T-4727 [P3] {L:track-drawing} Single track off a double can't branch straight
   - Context: A player on Discord (11-27, with pictures): branching a single track off a double, the helper circle is tangent to the double's centreline, not the one track's, so a straight branch can't be built; making the first segment look straight costs speed and bends the second. Track rework may change this. Reach: anyone branching off double track.
   - Goal: A branch leaves the track it starts on, straight when drawn straight.

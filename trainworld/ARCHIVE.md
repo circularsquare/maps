@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-4726 [P3] {L:translations} Arabic stop names scramble times in the stop list (2026-11-29): Stop names that are right-to-left (Arabic, Hebrew) are isolated in every stop list, so times and icons beside them keep their place; notes/T-4726.md.
 - T-4756 [P2] {L:translations} Smoke's i18n check fails on master (2026-11-29): i18n check passes: MarketTrip term ids marked i18n-ignore; achievements.nameNation retranslated in 12 languages with the new agency names (Latin script, local names for ko/zh/tr where standard). Uncommitted in tree i18n4756. notes/T-4756.md.
 - T-4723 [P3] {L:translations} Hamhung shows a Chinese pinyin name (2026-11-29): North Korean place lists use Korean romanization: pinyin read only for Han names, Hangul romanized where OSM has no Latin name; 29 zones rebuilt (Hamhung, Pyongyang, Chongjin checked)
 - T-4755 [P2] {L:board} Waits clear when the task waited on is done (2026-11-29): done and close drop the archived id from other tasks' {after:} tags (the tag goes when empty, phrases stay); check flags an {after:} naming a task that is not open. notes/T-4755.md.
