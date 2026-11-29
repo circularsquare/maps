@@ -597,7 +597,7 @@ impl TrackApi {
 
     /// A line's loop (T-798): 0 none, 1 a circle, 2 a balloon.
     pub fn line_loop(&self, line: u32) -> u8 {
-        match self.w.svc.lines.get(line as usize).filter(|l| l.ok).map(|l| l.kind) {
+        match self.svc_line(line).map(|l| l.kind) {
             Some(LoopKind::Circle) => 1,
             Some(LoopKind::Balloon) => 2,
             _ => 0,
@@ -630,7 +630,7 @@ impl TrackApi {
     }
     /// T-2981: whether a line is a loop that runs one way, round in the direction it was drawn.
     pub fn line_one_way(&self, line: u32) -> bool {
-        self.w.svc.lines.get(line as usize).is_some_and(|l| l.ok && l.one_way)
+        self.svc_line(line).is_some_and(|l| l.one_way)
     }
     /// T-3835: a loop set both ways that runs one way, as its track takes it round only one way.
     pub fn line_one_way_by_track(&self, line: u32) -> bool {
@@ -676,7 +676,7 @@ impl TrackApi {
 
     /// The stops where a line's trains reverse partway, as indices into its stops (T-797).
     pub fn line_reversals(&self, line: u32) -> Vec<f64> {
-        let Some(ls) = self.w.svc.lines.get(line as usize).filter(|l| l.ok) else { return vec![] };
+        let Some(ls) = self.svc_line(line) else { return vec![] };
         ls.runs[0].turn.iter().enumerate().filter(|x| *x.1).map(|x| x.0 as f64).collect()
     }
 
@@ -689,7 +689,7 @@ impl TrackApi {
     /// the map's half dots, the stop list and the hover's chevrons. A bus or ferry loop run one way
     /// answers the same way with the stop's id in place of the node (`route_stop_ways`, T-3142).
     pub fn line_stop_ways(&self, line: u32) -> Vec<f64> {
-        let Some(ls) = self.w.svc.lines.get(line as usize).filter(|l| l.ok) else { return vec![] };
+        let Some(ls) = self.svc_line(line) else { return vec![] };
         let net = &self.w.net;
         // T-3332: a line run both ways stops one way at a one-track station on double track, the
         // way its platform's trains run
@@ -749,7 +749,7 @@ impl TrackApi {
     /// The bare track ends where a line's trains reverse between stops, as nodes in path order
     /// (T-797 B3).
     pub fn line_end_turns(&self, line: u32) -> Vec<f64> {
-        let Some(ls) = self.w.svc.lines.get(line as usize).filter(|l| l.ok) else { return vec![] };
+        let Some(ls) = self.svc_line(line) else { return vec![] };
         let run = &ls.runs[0];
         run.ends.iter().map(|x| run.nodes[x.0 as usize] as f64).collect()
     }
@@ -1137,7 +1137,7 @@ impl TrackApi {
     pub fn line_rows(&self, id: u32) -> Vec<f64> {
         let (net, l) = (&self.w.net, id as usize);
         if !net.line_ok(id) { return vec![] }
-        let svc = self.w.svc.lines.get(l).filter(|s| s.ok);
+        let svc = self.svc_line(l as u32);
         let twin = net.twin_line(id);
         let placed = net.trains_of(l).unwrap_or([0; 5]);
         // T-4227: a slot its hours share between rows shares a weekend rate out by the weekend's

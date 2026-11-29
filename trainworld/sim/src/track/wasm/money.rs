@@ -420,7 +420,7 @@ impl TrackApi {
     /// What the trains a planned line needs would cost once it runs, US$M, after the spare cars of
     /// its kind.
     pub fn line_train_cost(&self, line: u32) -> f64 {
-        let Some(s) = self.w.svc.lines.get(line as usize).filter(|s| s.ok && !s.running) else { return 0.0 };
+        let Some(s) = self.svc_line(line).filter(|s| !s.running) else { return 0.0 };
         let want = s.trains.iter().copied().max().unwrap_or(0) * s.cars;
         let k = fleet_kind(&self.w.net, line as usize);
         let spare = self.fleet[k].saturating_sub(cars_needed(&self.w)[k]);
@@ -444,7 +444,7 @@ impl TrackApi {
     /// (T-3027).
     pub fn line_stretch_speeds(&self, line: u32) -> Vec<f64> {
         let net = &self.w.net;
-        let Some(s) = self.w.svc.lines.get(line as usize).filter(|s| s.ok && !s.stale(net)) else { return vec![] };
+        let Some(s) = self.svc_line(line) else { return vec![] };
         let run = &s.runs[0];
         let top = net.line_run_top(line);
         let mut out = vec![];

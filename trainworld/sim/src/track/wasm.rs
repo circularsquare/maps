@@ -691,7 +691,7 @@ impl TrackApi {
     }
     /// Seconds a line's local time runs ahead of the game clock (T-309); 0 for no such line.
     pub fn line_shift(&self, line: u32) -> f64 {
-        self.w.svc.lines.get(line as usize).filter(|s| s.ok).map_or(0.0, |s| s.shift)
+        self.svc_line(line).map_or(0.0, |s| s.shift)
     }
     /// The local times the running lines run on, seconds ahead of the game clock, each once,
     /// ascending (T-309: money settles each one's hours by its own periods).
@@ -2626,13 +2626,13 @@ impl TrackApi {
     }
     /// Per row (high, medium, low): round trip s, trains needed, delay s.
     pub fn line_summary(&self, line: u32) -> Vec<f64> {
-        let Some(l) = self.w.svc.lines.get(line as usize).filter(|l| l.ok) else { return vec![] };
+        let Some(l) = self.svc_line(line) else { return vec![] };
         (0..ROWS).map(|row| self.w.net.row_slot(line as usize, row)).flat_map(|k| [l.round_trip[k], l.trains[k] as f64, l.delay[k]]).collect()
     }
     /// Where a line's train is at game time `t` on a trip that left at `dep`: x, y (checks). `level`
     /// is the trip's slot (its profile index mod `SLOTS`).
     pub fn train_at(&self, line: u32, run: usize, level: usize, dep: f64, t: f64) -> Vec<f64> {
-        let Some(l) = self.w.svc.lines.get(line as usize).filter(|l| l.ok) else { return vec![] };
+        let Some(l) = self.svc_line(line) else { return vec![] };
         let (s, _) = profile::state_at(&l.runs[run].prof[level].phases, t - dep);
         let (x, y) = self.w.svc.position(&self.w.net, line, run, s);
         vec![x, y]
@@ -2643,7 +2643,7 @@ impl TrackApi {
     /// stands the dwell at its first stop and turns nowhere at its ends (T-798).
     pub fn line_dwell_split(&self, line: u32) -> Vec<f64> {
         let n = &self.w.net;
-        let Some(ls) = self.w.svc.lines.get(line as usize).filter(|l| l.ok) else { return vec![0.0, 0.0] };
+        let Some(ls) = self.svc_line(line) else { return vec![0.0, 0.0] };
         let turns = ls.runs[0].turn.iter().filter(|&&t| t).count() as f64;
         let circle = ls.kind == LoopKind::Circle;
         // T-2981: a one-way loop goes round once; T-3332: a run passing a stop stands nothing there

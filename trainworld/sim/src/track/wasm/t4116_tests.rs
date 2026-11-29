@@ -66,3 +66,32 @@ fn a_previewed_add_track_leaves_the_runs_track_ids_alone() {
     assert_eq!(a.stale_runs(), vec![], "the preview took away track the line's runs name");
     assert_eq!(runs(&a), before, "the line's runs name other track after the preview");
 }
+
+
+/// An edit answered from what it touches (a station removed, a delete) owes its services until the follow-up works them
+/// out (`settle_owed`): the running lines' runs still name the track it took away. Until then every reader answers such
+/// a line as one not running, as the readers that looked up pieces already did, never indexing a dead entry (her
+/// panic's shape: `line_stop_ways` and the platform picture reached `end_node` with piece u32::MAX in the crash round,
+/// the Amsterdam test save, a station removed).
+#[test]
+fn an_answered_removal_reads_its_lines_as_not_running_until_settled() {
+    let mut w = world();
+    let n = [node(&mut w, 0.0, 0.0, 0), node(&mut w, 3000.0, 0.0, 0), node(&mut w, 6000.0, 0.0, 0), node(&mut w, 9000.0, 0.0, 0)];
+    let e = [edge(&mut w, n[0], n[1], &[], 0).unwrap(), edge(&mut w, n[1], n[2], &[], 0).unwrap(), edge(&mut w, n[2], n[3], &[], 0).unwrap()];
+    station(&mut w, n[0], 200);
+    station(&mut w, n[3], 200);
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e9);
+    a.w = w;
+    let l = line(&mut a.w, &[n[0], n[3]], [8.0, 4.0, 2.0]);
+    let _ = a.take_changed_lines();
+    assert!(!a.line_summary(l).is_empty(), "the line runs");
+    assert_eq!(a.delete_edge(e[1]), 0, "{}", a.issues());
+    assert!(a.owes() && !a.stale_runs().is_empty(), "the delete answered, its services owed, the runs naming the removed track");
+    assert!(a.line_summary(l).is_empty() && a.line_stop_s(l, 0).is_empty(), "a line whose runs name gone track reads as not running");
+    let _ = (a.take_changed_lines(), a.line_stop_ways(l), a.line_marks(l), a.line_run_path(l), a.station_picture(n[0]), a.nodes_info());
+    let _ = (a.run_polyline(l, 0, 50.0), a.run_bends(l, 0, 50.0, 5.0));
+    a.settle_owed();
+    assert_eq!(a.stale_runs(), vec![]);
+    assert!(a.line_summary(l).is_empty(), "broken once settled: no service");
+}

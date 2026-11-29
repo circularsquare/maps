@@ -198,7 +198,8 @@ impl Network {
     /// the other, `e` walked a to b; on single track it is `run_through`'s run. Empty for a dead piece or a crossover.
     pub fn track_trace(&self, e: u32, slot: u8) -> Vec<(u32, u8, bool)> {
         let ok = |p: u32| self.edge_ok(p) && !self.edge_crossover[p as usize] && self.edge_tracks[p as usize] == self.edge_tracks[e as usize];
-        if !ok(e) {
+        // (a slot past its tracks: a pick the app held from before an edit took a track away)
+        if !ok(e) || slot >= self.edge_tracks[e as usize] {
             return vec![];
         }
         let k = self.edge_tracks[e as usize];

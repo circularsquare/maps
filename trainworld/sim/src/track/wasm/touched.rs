@@ -114,7 +114,7 @@ impl TrackApi {
     /// the service built run 1 from that same route (`build_run`) and builds it again whenever it could move. A line the
     /// service does not run takes `line_back_path` itself (its way back is still routed from the plan).
     fn back_stamp(&self, l: u32) -> Vec<u32> {
-        match self.w.svc.lines.get(l as usize).filter(|x| x.ok && !x.is_bus()) {
+        match self.svc_line(l).filter(|x| !x.is_bus()) {
             Some(ls) => std::iter::once(ls.one_way as u32).chain(ls.runs[1].segs.iter().map(|x| x.raw())).collect(),
             None => self.line_back_path(l),
         }
@@ -123,7 +123,7 @@ impl TrackApi {
     /// T-4299: `line_phases` into the stamp as it reads them (f32), from the profiles in place: the copy was most of a
     /// long line's stamp (276,000 floats on her Asia save)
     fn stamp_phases(&self, l: u32, h: &mut StampHash) {
-        let Some(ls) = self.w.svc.lines.get(l as usize).filter(|x| x.ok) else { return h.add(0) };
+        let Some(ls) = self.svc_line(l) else { return h.add(0) };
         let mut one = |p: &crate::track::profile::Profile| {
             h.add(p.phases.len() as u64);
             for x in &p.phases {

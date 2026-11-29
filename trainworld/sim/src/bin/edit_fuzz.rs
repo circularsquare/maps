@@ -483,10 +483,14 @@ fn apply(a: &mut TrackApi, op: &Op, now: f64) {
 /// The reads the game makes after an edit (its state rows, the clock's trips and markers), for the changed lines
 /// and edges, or every line when all is set.
 fn reads(a: &mut TrackApi, now: f64, all: bool) {
-    let stale = a.stale_runs();
-    assert!(stale.is_empty(), "stale service runs (line, run, entry): {stale:?}");
-    let bad = a.bad_paths();
-    assert!(bad.is_empty(), "line paths naming no track (line, 9, entry): {bad:?}");
+    // an answered edit (a station, a delete) leaves its services owed until the follow-up works them out
+    // (`settle_owed`): until then the runs still name what it removed, and the readers must cope
+    if !a.owes() {
+        let stale = a.stale_runs();
+        assert!(stale.is_empty(), "stale service runs (line, run, entry): {stale:?}");
+        let bad = a.bad_paths();
+        assert!(bad.is_empty(), "line paths naming no track (line, 9, entry): {bad:?}");
+    }
     let changed = a.take_changed_lines();
     let lines: Vec<u32> = if all { a.lines_info().chunks(22).map(|c| c[0] as u32).collect() } else { changed };
     let _ = (a.lines_info(), a.edges_info(), a.nodes_info(), a.track_rows(), a.crossings_info(), a.edge_bundles(), a.planned_tracks(), a.hsr_edges());
@@ -576,6 +580,13 @@ fn step(a: &mut TrackApi, op: &Op, now: f64, all: bool) -> Result<(), String> {
         }
         LAST.with(|l| *l.borrow_mut() = "@reads".into());
         reads(a, now, all);
+        // the follow-up: the owed services worked out, then the state read again
+        if a.owes() {
+            LAST.with(|l| *l.borrow_mut() = "@settle".into());
+            a.settle_owed();
+            LAST.with(|l| *l.borrow_mut() = "@reads".into());
+            reads(a, now, all);
+        }
         if verbose {
             eprintln!("{:>8.1} ms + reads {:>8.1} ms  {}", ta, t.elapsed().as_secs_f64() * 1e3 - ta, op.line());
         }
@@ -632,7 +643,7 @@ fn main() {
         }
         LAST.with(|l| {
             let mut l = l.borrow_mut();
-            let phase = if l.as_str() == "@reads" { " (in the reads after)" } else { "" };
+            let phase = match l.as_str() { "@reads" => " (in the reads after)", "@settle" => " (in the owed settle)", _ => "" };
             *l = format!("{at} | {msg}{phase}");
         });
     }));

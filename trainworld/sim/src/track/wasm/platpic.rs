@@ -180,11 +180,11 @@ impl TrackApi {
         // leaves by
         let through = net.by_track(n) || net.node_ports[n as usize].n == 2;
         for (l, ls) in self.w.svc.lines.iter().enumerate() {
-            if !ls.ok || !net.line_ok(l as u32) {
+            if !self.svc_live(ls) || !net.line_ok(l as u32) {
                 continue;
             }
             let circle = ls.kind == LoopKind::Circle;
-            for run in &ls.runs {
+            for run in ls.runs.iter().take(ls.live_runs()) {
                 for (j, &i) in run.stop_idx.iter().enumerate() {
                     let i = i as usize;
                     // (a stop its trains pass on a track with no platform, T-3332)

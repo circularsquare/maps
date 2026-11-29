@@ -169,6 +169,8 @@ fn a_station_next_to_a_joint_joins_the_pieces() {
     let (b, e) = one_edge(&pis);
     same_track(&a, &b, e, 0.005);
     assert!(!a.w.net.line_broken[id as usize]);
+    // (the station is answered from what it touches: its services owed until the follow-up works them out)
+    a.settle_owed();
     let t1 = a.stop_times(id, 0, 0);
     assert!((t0.last().unwrap() - t1.last().unwrap()).abs() < 1e-3, "{t0:?} {t1:?}");
     assert_eq!(a.undo(), 0);

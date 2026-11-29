@@ -348,7 +348,7 @@ impl TrackApi {
         self.part_of(id).map_or_else(|| self.line_path(id), |l| app_path(&l.runs[0].piece_path(&self.w.net)))
     }
     fn part_of(&self, id: u32) -> Option<&crate::track::service::LineSvc> {
-        self.w.svc.lines.get(id as usize).filter(|l| l.ok && l.part.is_some() && self.w.net.line_ok(id))
+        self.svc_line(id).filter(|l| l.part.is_some() && self.w.net.line_ok(id))
     }
     /// T-3117: the path of the line's return run, last stop to first, where it is not its path run
     /// backward (round one-way track, T-3094); else empty. T-3474: of the part it runs, for a partly
@@ -414,13 +414,13 @@ impl TrackApi {
     pub fn line_back_tracks(&self, id: u32) -> Vec<u8> {
         let n = &self.w.net;
         let rail = n.line_bus.get(id as usize).map_or(true, |b| b.is_none()) && n.line_ferry.get(id as usize).map_or(true, |f| f.is_none());
-        let Some(l) = self.w.svc.lines.get(id as usize).filter(|l| l.ok && rail && n.line_ok(id) && !l.one_way && !n.line_runs_once(id)) else { return vec![] };
+        let Some(l) = self.svc_line(id).filter(|l| rail && n.line_ok(id) && !l.one_way && !n.line_runs_once(id)) else { return vec![] };
         entry_tracks(n, &l.runs[1].piece_path(n))
     }
     /// T-3348: the stations the return run stops at, first stop to last (the order of `line_stops`),
     /// where one is not the line's own stop (a platform on its own track beside it); else empty.
     pub fn line_back_stops(&self, id: u32) -> Vec<u32> {
-        let Some(ls) = self.w.svc.lines.get(id as usize).filter(|l| l.ok && !l.is_bus()) else { return vec![] };
+        let Some(ls) = self.svc_line(id).filter(|l| !l.is_bus()) else { return vec![] };
         let n = ls.runs[1].stop_idx.len();
         let back: Vec<u32> = (0..n).rev().filter_map(|k| ls.stop_node(1, k)).collect();
         if back.len() != ls.stops.len() || back == ls.stops { vec![] } else { back }
@@ -429,19 +429,19 @@ impl TrackApi {
     /// stored pick: the other leg of a split, or the station beside a one-track station, T-3348); else empty. As
     /// `line_back_stops`, for demand.
     pub fn line_fwd_stops(&self, id: u32) -> Vec<u32> {
-        let Some(ls) = self.w.svc.lines.get(id as usize).filter(|l| l.ok && !l.is_bus()) else { return vec![] };
+        let Some(ls) = self.svc_line(id).filter(|l| !l.is_bus()) else { return vec![] };
         let fwd: Vec<u32> = (0..ls.runs[0].stop_idx.len().min(ls.stops.len())).filter_map(|k| ls.stop_node(0, k)).collect();
         if fwd.len() != ls.stops.len() || fwd == ls.stops { vec![] } else { fwd }
     }
     /// Where each stop is along a run's path, m (the train's middle when standing).
     pub fn line_stop_s(&self, line: u32, run: usize) -> Vec<f64> {
-        self.w.svc.lines.get(line as usize).filter(|l| l.ok).map_or(vec![], |l| l.runs[run].stop_s.clone())
+        self.svc_line(line).map_or(vec![], |l| l.runs[run].stop_s.clone())
     }
     /// T-3758: per hop of a run (stop to stop in its order, as `line_stop_s`), the fare zone codes
     /// (`StationData::fare`) of the stations its trains pass on the way without stopping there:
     /// a count, then the codes. Empty for no such line; a bus or ferry passes none.
     pub fn line_pass_fares(&self, line: u32, run: usize) -> Vec<u32> {
-        let Some(l) = self.w.svc.lines.get(line as usize).filter(|l| l.ok) else { return vec![] };
+        let Some(l) = self.svc_line(line) else { return vec![] };
         let (net, r) = (&self.w.net, &l.runs[run]);
         let mut out = vec![];
         for w in r.stop_idx.windows(2) {
