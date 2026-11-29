@@ -80,7 +80,7 @@ The rules broken most (maps-e0 broke them on 11-27 and filled 500k in under two 
 - **Worktrees**: one per code agent (`checks/agent-tree.mjs new <name>`), removed when its agent is done (1.2 GB
   each).
 - **Supervising**: check long runs (process and `world_run.py status`) and ask long-running agents their size at least
-  every couple of hours; ask after any agent quiet for about 30 minutes. An agent past about 500k tokens with real
+  every couple of hours; ask after any agent quiet for about 45 minutes. An agent past about 500k tokens with real
   work left writes its state to its notes and a fresh one continues, day and night (11-23).
 - **Her messenger** (her 11-28): a claude2 tab without Code Mode, with remote control on, passes her words to the session on the Orchestrator line and passes replies back. Answer it there too (SendMessage to its `from`), in full. A publish, deploy or restore still waits for her yes in this tab.
 - **Reports** land in `notes/agent-reports/`; `reports.py read` each once acted on. An adopted agent can't be resumed:
@@ -122,7 +122,7 @@ Switch it off with `schtasks /Change /TN "trainworld orchestrator watchdog" /DIS
   task (research) is `launch <name>` alone. The agent leaves the board and its marks clear when its tree lands
   (`agent-tree.mjs finish` or `land`) or its final report arrives, whichever is first (`tasks.py release <name>` by hand);
   an agent that keeps working after a landing needs `launch` again. `tasks.py check` flags a board agent that has been quiet
-  30 minutes (no file changed in its tree and no transcript write; an agent reading code touches no files), and the
+  45 minutes (no file changed in its tree and no transcript write; an agent reading code touches no files), and the
   board watch prints a `quiet:` line once when an agent goes quiet. The Stop hook refuses to end your turn once per quiet
   agent too (T-4670): read the tail of its output file; if it died, `release` it and `launch` a fresh agent on its tree.
 - **Player reports** (tw-feedback): a literal bug touching a decent number of players may be looked into; a design

@@ -16,7 +16,7 @@ back (checked every 5 minutes; tools/ops/disk.py), chiming for Anita with a Wind
 It also prints a "busy:" line when the core claims stay at 12 or more for over 20 minutes in a row (checked every
 minute, at most once an hour; T-4213), so the orchestrator holds back new agents and benchmark runs.
 It also prints a "quiet:" line once for each board agent whose tree files and transcript have both stayed unchanged
-for 30 minutes (tasks.py quiet_minutes, T-4665; checked every 5 minutes), and again only after it was active in between.
+for 45 minutes (tasks.py quiet_minutes, T-4665; checked every 5 minutes), and again only after it was active in between.
 It also prints a line for each unread agent report (tools/reports.py, T-3668) that another session's agent
 sent: the current orchestrator's own agents already reach it directly. --session registers this session for
 the reports hook (ids already printed are kept per session in notes/watch-told-<session>.json, so the 30-minute
