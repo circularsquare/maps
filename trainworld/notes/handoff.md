@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session 11847830-8631-469a-89b0-ed8463472a67, name maps-af, account 2 (claude2), since 2026-11-29 09:17 UTC
-Updated: 2026-11-29 13:15 UTC.
+Orchestrator: session e222ad47-ce32-4690-9f88-4260c7f4dd2e, name maps-fc, account 2 (claude2), since 2026-11-29 13:13 UTC
+Updated: 2026-11-29 13:13 UTC.
 diary notes/handoff-log.md. Her time UTC-5. Core cap 14 (her word 11-28 19:45 her time); ask before raising.
 
 Her messenger: maps-a2 (remote control, no Code Mode). Answer its "From Anita:" messages by SendMessage to it.
