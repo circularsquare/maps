@@ -3,7 +3,8 @@
 A least-cost path on a world lattice of 1/60 degree cells, as the world water mask: each cell's speed
 from GRIP4 road density and GEDTM30 slope, open water at a swimmer's 6 km/h (bridges the mask misses)
 or by ferry where OSM maps a car ferry (T-2424; a base plus per km, the market's `FERRY` rule),
-Wikidata's fixed links burnt in as land. Per pair of places on one landmass within MAX_KM, two ratios
+Wikidata's fixed links burnt in as land, and Natural Earth's open sea burnt in as water where the OSM
+coast has land (T-3532: the Plata's upper estuary was land, so Buenos Aires to Montevideo drove across it). Per pair of places on one landmass within MAX_KM, two ratios
 to the market's rule (drive minutes and road km) and the ferry's km, written for the market to read;
 a pair with no entry keeps the rule. T-2424: every place is searched from, and each search is read
 also at the partner places' market zones, so each zone has its own detour towards each partner over
@@ -17,6 +18,7 @@ Sources (put them in data/raw/):
   market_drives/car_ferries.tsv   OSM's car ferries (route=ferry with motor_vehicle or motorcar yes),
       fetched from QLever's OSM planet on the first build ((c) OpenStreetMap contributors, ODbL); the
       work folder's car_ferries.npy is made from it once
+  data/ne_10m_lakes/ne_10m_ocean.shp  Natural Earth's 1:10m ocean (public domain)
   and data/terrain/world.water      pipeline/world_water.py (T-1285); data/packs/<id>.market.json the zones
 
     market_drives.py slope [--work DIR] [--jobs 4]
@@ -76,7 +78,10 @@ FERRY_PER_KM = (60.0 / FERRY_KMH + FERRY_USD_KM * 3.0 / 2.0) / SCALE
 # place's, as the size allows); zones nearer the partner's centre than ZONE_MIN_KM keep the centres'
 ZONE_Q_MIN, ZONE_MIN_KM, ZONE_WATER_KM = 3, 5.0, 5.0
 ZONE_MAX_KM = 400.0  # place pairs farther apart keep the centres' (most entries, little effect)
-RECIPE = (f"v9 {SPEED_HW} {SPEED_PRI} {SPEED_ROAD} {SPEED_NONE} {SPEED_SWIM} osm ferry {FERRY_MIN} {FERRY_KMH} {FERRY_USD} {FERRY_USD_KM} "
+SEA_OPEN = 3  # Natural Earth water the OSM coast lacks counts only where it is this many cells across (a coast's generalising is narrower)
+SEA_SOUTH = -60.0  # no places south of here (the ice shelves differ most)
+WATER_FILE = "water_burnt_sea.npy"
+RECIPE = (f"v10 sea {SEA_OPEN} {SPEED_HW} {SPEED_PRI} {SPEED_ROAD} {SPEED_NONE} {SPEED_SWIM} osm ferry {FERRY_MIN} {FERRY_KMH} {FERRY_USD} {FERRY_USD_KM} "
           f"max {MAX_KM} zones {ZONE_Q_MIN} {ZONE_MIN_KM} {ZONE_WATER_KM} {ZONE_MAX_KM}")
 TILE = 5  # source tiles, degrees
 MARGIN_KM = 250.0  # a window's reach beyond its places' box
@@ -151,6 +156,30 @@ def read_water():
         for i in range(0, len(e), 2):
             out[r, e[i]:e[i + 1]] = True
     return out
+
+
+def burn_sea(water):
+    """Natural Earth's ocean where the OSM coast has land and the difference is SEA_OPEN cells across
+    (the Plata above Montevideo, the Amazon's mouth, Lagoa dos Patos): water in the lattice, drawn as
+    world_water does it (a cell is water at half or more). A narrower difference is two coasts drawn
+    apart, and burning it would cut a coast road. Returns the cells added."""
+    import pyogrio
+    import world_water as ww
+    from scipy.ndimage import binary_opening
+    from shapely import clip_by_rect, simplify
+    ocean = pyogrio.read_dataframe(ww.OCEAN, columns=[])
+    geoms = list(simplify(ocean.geometry.values, 0.5 / (PER * ww.SUB)))
+    T = ww.TILE
+    ne = np.zeros_like(water)
+    for s in range(int(SEA_SOUTH), 90, T):
+        for w in range(-180, 180, T):
+            part = [g for g in (clip_by_rect(g, w - 1, s - 1, w + T + 1, s + T + 1) for g in geoms) if not g.is_empty]
+            share = ww.draw_tile(w, s, PER, part)
+            r0, c0 = (s + 90) * PER, (w + 180) * PER
+            ne[r0:r0 + T * PER, c0:c0 + T * PER] = (share >= ww.SUB * ww.SUB // 2)[::-1]
+    add = binary_opening(ne & ~water, np.ones((SEA_OPEN, SEA_OPEN), bool))
+    water |= add
+    return int(add.sum())
 
 
 def burn_links(water):
@@ -407,7 +436,7 @@ _G = {}
 
 def _layers(work):
     if not _G:
-        _G["water"] = np.load(work / "water_burnt.npy", mmap_mode="r")
+        _G["water"] = np.load(work / WATER_FILE, mmap_mode="r")
         _G["slope"] = np.load(work / "slope60.npy", mmap_mode="r")
         g = np.load(work / "grip4.npz")
         _G["grip"] = (g["tp1"], g["tp2"], g["total"])
@@ -641,10 +670,12 @@ def build(a):
     import hashlib
     recipe = RECIPE + " ferries " + hashlib.md5(ferry_cells(work).read_bytes()).hexdigest()[:10]
     zones = zone_centres(rows, work, Path(a.packs), a.jobs)
-    if not (work / "water_burnt.npy").exists():
+    if not (work / WATER_FILE).exists():
         water = read_water()
+        log(f"water: {burn_sea(water)} sea cells burnt in")
         n = burn_links(water)
-        np.save(work / "water_burnt.npy", water)
+        np.save(work / WATER_FILE, water)
+        (work / "water_burnt.npy").unlink(missing_ok=True)
         log(f"water: {n} fixed links burnt in")
     if not (work / "grip4.npz").exists():
         hw, pri, tot = read_grip(Path(a.grip))

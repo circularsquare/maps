@@ -32,6 +32,9 @@ SEA_FGB = os.path.join(ROOT, "data", "raw", "osmdata", "water-polygons-split-432
 LAKES = next((p for p in (os.path.join(os.path.dirname(ROOT), "data", "ne_10m_lakes", "ne_10m_lakes.shp"),
                           r"C:\Users\anita\projects\maps\data\ne_10m_lakes\ne_10m_lakes.shp") if os.path.exists(p)),
              "ne_10m_lakes.shp")
+# Natural Earth's ocean (the same folder as its lakes): the estuaries OSM's coastline leaves as land
+# (market_drives.burn_sea)
+OCEAN = os.path.join(os.path.dirname(LAKES), "ne_10m_ocean.shp")
 TILE = 30
 SUB = 4
 

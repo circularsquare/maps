@@ -1,6 +1,28 @@
 {
   "jobs": [
     {
+      "id": "t3532-drives",
+      "task": "T-3532",
+      "what": "the routed drives table built again with Natural Earth's open sea as water (Buenos Aires to Montevideo 341 -> 424 min, 323 -> 591 km), every place re-searched",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/market_drives.py",
+        "build",
+        "--jobs",
+        "{cores}"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs"
+      ],
+      "when": "any",
+      "est_min": 120,
+      "note": "first in the queue on purpose: the new recipe (v10) makes a join's market_drives step re-search every place (5,027) inside its own time limit, so no join should run before this does; replaces data/packs/market-drives.bin; measured tables: about 75 pairs change in the Plata tile, 17 in the New York tile (Norfolk +2.3% minutes at most); notes/T-3532.md"
+    },
+    {
       "id": "market-check",
       "task": "T-2775",
       "what": "every registered market pack checked against the registry (read only)",
