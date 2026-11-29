@@ -16,7 +16,11 @@
 //   or end is stamped NOISY (n) on its lines.
 //
 //   (default)        paused clock, trips final first: the edits' own wait
-//   --calculating    also a second pass in a fresh game with the edits made while trips are calculating
+//   --calculating    also a second pass (`--calculating only`: just that pass) in a game opened with the demand cache missing
+//                    (T-4151: `?perfOff=nocache<n>`, a made-up flag that is part of the cache key), so its trips are
+//                    calculated from the load on and the edits are made while that goes on. The pass logs when the trips
+//                    went final (`finalAtS`, seconds from the game's start; null: still calculating at the end); edits
+//                    after that moment ran quiet.
 //   --compare <hash or run id> the change per action against one run: the run id (printed at the end of a run, in the ledger's `run`) or the newest run of that build hash; only that run's lines are read
 //   --show [hash or run id]    print one run's table from the ledger, no run (the newest run without an argument)
 //   --steps          each edit's steps, ms from the input: posted, word, drawn ahead, rows, network in, taken, drawn (T-4097);
@@ -754,6 +758,10 @@ function compare(rows, cur, base) {
   return out;
 }
 
+/** a game's own load is calculating trips: its clock is held until that load's final (game/loading.ts `loadComplete`).
+ * Not the demand view's `final`: until the loaded save's first result arrives the view is still the empty game's, which is final. */
+const loading = async (g) => !!(await g.state.clock()).held;
+
 async function main() {
   if (opt('show', false)) {
     const rows = readLedger();
@@ -767,7 +775,7 @@ async function main() {
   const runs = Number(opt('runs', TREE_NAME ? 1 : 3));
   gateRun({ tool: 'edit_bench', saves: saveNames.map((s) => (SAVES[s] ? s + ' ' + SAVES[s] : s)), runs, compare: !!opt('compare', false), heavy: opt('heavy', false), dryRun: !!opt('dry-run', false) });
   const only = opt('only', null) ? String(opt('only')).split(',') : null;
-  const passes = opt('calculating', false) ? ['quiet', 'calc'] : ['quiet'];
+  const passes = opt('calculating', false) === 'only' ? ['calc'] : opt('calculating', false) ? ['quiet', 'calc'] : ['quiet'];
   const hash = String(opt('build', hashNow()));
   const name = 'editbench-' + process.pid;
   if (spawnSync('python', [join(MAPS, 'cores.py'), 'total'], { stdio: 'ignore', windowsHide: true, cwd: MAPS }).status !== 0) throw new Error('the cores ledger is over its cap: not measured (no measuring on an overbooked machine)');
@@ -799,9 +807,12 @@ async function main() {
         const pre = plan ? busyOn(c0, coreTimes(), plan.cores) : null;
         const c1 = coreTimes();
         log('\n' + sn + ' / ' + pass + ': cores ' + (plan?.cores.join(',') ?? 'unpinned') + ', those cores ' + pre + '% busy before the game');
-        const g = await openGame({ url, save: file, saveVia: 'post', paused: true, prefix: 'tw-editbench-', size: [1400, 900] });
+        // calc: a flag no code reads, so the cached result of this save (or of the quiet pass before) is not found
+        const query = pass === 'calc' ? { perfOff: 'nocache' + process.pid + '-' + Date.now() } : '';
+        const g = await openGame({ url, save: file, saveVia: 'post', paused: true, query, prefix: 'tw-editbench-', size: [1400, 900] });
         const acc = {};
-        let final = null;
+        let final = null, finalAtS = null, finalWatch = null;
+        const t0 = Date.now();
         const boosting = boost(g.chrome.profile ?? g.chrome.dir ?? 'tw-editbench-');
         try {
           if (pass === 'quiet') {
@@ -809,18 +820,26 @@ async function main() {
             await g.waitDemand({ timeout: Number(opt('final-wait', 900)) * 1000, held: true }).then(() => { final = true; }, () => { final = false; });
             if (!final) log('  trips were still calculating after ' + opt('final-wait', 900) + ' s: the quiet pass ran with them calculating');
           } else {
-            await sleep(3000);
-            final = !!(await g.state.demand()).final;
+            final = !(await loading(g));
             if (final) log('  trips were already final: this pass is the quiet pass again');
+            // the load's card covers part of the map until its final: closed as a player does, once it has its close button
+            else await g.page.locator('.loading-card-close').click({ timeout: 120000 }).catch(() => log('  the load card never offered its close button'));
+            finalWatch = setInterval(() => { if (finalAtS === null) loading(g).then((l) => { if (!l && finalAtS === null) finalAtS = Math.round((Date.now() - t0) / 1000); }, () => {}); }, 2000);
           }
           await play(g, runs, only, acc, (s) => log(s));
+          if (finalWatch) {
+            clearInterval(finalWatch);
+            const d = await g.state.demand();
+            if (!(await loading(g)) && finalAtS === null) finalAtS = Math.round((Date.now() - t0) / 1000);
+            log('  trips ' + (finalAtS === null ? 'were still calculating at the end of the pass' : 'went final ' + finalAtS + ' s into the pass (of ' + Math.round((Date.now() - t0) / 1000) + ' s): the edits after that ran quiet') + '; demand view v' + d.version + ', newest solve v' + d.newest);
+          }
           const busy = plan ? busyOn(c1, coreTimes(), plan.cores) : null;
           const rows = Object.entries(acc).map(([action, v]) => ({ action, median: r1(median(v), action.includes('px') ? 1 : 0), p90: r1(pct(v, 0.9), action.includes('px') ? 1 : 0), n: v.length, all: v.map((x) => r1(x, 1)) }));
-          const line = { run: RUN, date: new Date().toISOString().slice(0, 16), hash, label: opt('label', null), save: sn, pass, final, cores: plan?.n ?? null, mask: plan?.cores.join(',') ?? null, loaded: pre != null && pre >= 15, preBusy: pre, busy, workers: plan?.workers ?? null };
+          const line = { run: RUN, date: new Date().toISOString().slice(0, 16), hash, label: opt('label', null), save: sn, pass, final, ...(pass === 'calc' ? { finalAtS } : {}), cores: plan?.n ?? null, mask: plan?.cores.join(',') ?? null, loaded: pre != null && pre >= 15, preBusy: pre, busy, workers: plan?.workers ?? null };
           for (const r of rows) all.push({ ...line, ...r });
           log(tableFrom(rows));
           log('  ' + Math.round((Date.now() - t) / 1000) + ' s, those cores ' + busy + '% busy over the game' + (g.pageErrors().length ? ', ' + g.pageErrors().length + ' page errors: ' + String(g.pageErrors()[0]).slice(0, 120) : ''));
-        } finally { clearInterval(boosting); await g.close().catch(() => {}); }
+        } finally { clearInterval(boosting); if (finalWatch) clearInterval(finalWatch); await g.close().catch(() => {}); }
       }
     }
     noise.sample();
