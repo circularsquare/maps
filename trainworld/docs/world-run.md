@@ -92,7 +92,7 @@ for it (`tools/rebuildq.py`) takes `"locks": "own"` and `"backup": false`.
   a metro row does, with `kind` "zone" and the zone curve. The free units are grouped by the merge
   rule (T-1140, docs/zones.md 2): a zone under the floor (0.5M, or 100,000 over 100,000 km²; 1M in
   China and Taiwan) joins a neighbour that is its biggest travel partner or gets half as much
-  travel as the biggest, else one keeping the joined zone compact (75% of its convex hull), partners
+  travel as the biggest, else one keeping the joined zone compact (75% of its convex hull) and not across mountains (T-4687), partners
   first, never into a ring, and two zones each holding a GHSL urban centre of 100,000 never by
   shape alone; nothing passing, it stays under the floor. Travel comes from the
   country's commuting table, or from GHSL gravity where there is none, so a new country needs no

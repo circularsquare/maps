@@ -274,11 +274,13 @@ on routed drives.
 
 Origin access is population-weighted; destination access uses population and jobs. Each site offers
 nearby stations through the local layer's walk and, where it applies, rides (5.3). Each zone end
-keeps its 8 best-weighted stations, then up to 10 in all, best first: the best station of each track
-component none of those is on (an inter-city line not linked to a city's metro) [T-1506], then the
-best station of a line longer along its stops than any line the list has (an inter-city line the metro
-does reach, whose own station a zone of many metro stops would otherwise drop, sending every long trip
-by metro to it) [T-4567]; a station only bus routes or lines with no trains stop at takes neither slot. The longer trips, commutes and outings between zones and the trip explorer use the same
+keeps its 8 best-weighted stations, then up to 10 in all: first the best station of the line longest
+along its stops, if longer than any line the list has (an inter-city line the metro does reach, whose
+own station a zone of many metro stops would otherwise drop, sending every long trip by metro to it)
+[T-4567, T-3483], then the best station of each track component none of those is on (an inter-city
+line not linked to a city's metro) [T-1506]; a station only bus routes or lines with no trains stop at
+takes neither slot. The long line goes first so a city's small separate lines (a monorail, a tram)
+cannot take every spare slot. The longer trips, commutes and outings between zones and the trip explorer use the same
 lists. They feed the common strategy graph. Local feeder lines, transfers and the
 intercity service receive actual loads and boardings. No express-only route or station-city
 affiliation bypasses the player's local network.
@@ -302,9 +304,10 @@ The regional layer rides to stations as the local layer does ([demand-mode.md](d
 through the same `kernel::access_options` [T-373]: from each 2 km zone of the market's sites
 (their homes and jobs, as a local zone's, give the drive's speeds and the parking), the cheapest
 station of each of the 6 cheapest lines within 15 km, then up to 2 more, the cheapest line of each
-track component none of those 6 is on, its station needing a line with trains [T-1511]: so a zone in
-a city of many metro lines still rides to an inter-city station not linked to the metro, and that
-station can take its slot in the access list (5.2). The local layers keep the 6 alone. Each ride
+track component none of those 6 is on, its station needing a line with trains [T-1511], the first of
+the 2 going to the cheapest station of the line longest along its stops, if longer than any of the 6's
+[T-3483]: so a zone in a city of many metro lines still rides to an inter-city station, linked to the
+metro or not, and that station can take its slot in the access list (5.2). The local layers keep the 6 alone. Each ride
 costs `p_ride` 15 + 2.66 x the drive (T-916) + at the station a cost that depends on the end:
 
 - **Commutes between zones**: at the home end, the cheaper of parking at the station and a

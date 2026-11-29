@@ -19,7 +19,7 @@ import { addPath, bpPicked, clickPick, dragNodes, growPick, onlyOneKind, pathTo,
 import type { Stretch } from "../game/rebuild";
 import { trimPolyline } from "./toolParts";
 import { SWITCH_PICK_KEY } from "../ui/toolKeys";
-import { designSpeed, selection, selectMode, tool } from "../game/ui";
+import { designSpeed, highSpeed, selection, selectMode, tool } from "../game/ui";
 import { lngLatToPack } from "../game/coords";
 import { describeIssues } from "../game/issues";
 import { touchInput } from "./touch";
@@ -440,7 +440,7 @@ export class BlueprintBox {
         this.client.dropPreview();
         const touching = world.peek()?.edges.filter((x) => m.nodes.includes(x.a) || m.nodes.includes(x.b)) ?? [];
         const strokes = m.preview?.ok ? previewStrokes(m.preview, touching.some((x) => x.hsr)) : null;
-        const a = await dragAhead(strokes, touching.map((x) => x.id), () => edit({ op: "moveNodes", nodes: m.nodes, dx: m.dx, dy: m.dy, design: designSpeed.peek() }));
+        const a = await dragAhead(strokes, touching.map((x) => x.id), () => edit({ op: "moveNodes", nodes: m.nodes, dx: m.dx, dy: m.dy, design: designSpeed.peek(), hsr: highSpeed.peek() }));
         if (!a.ok && !a.issues.length) say(m.issues.length ? describeIssues(m.issues) : t("blueprintBox.cannotMoveThis"), true);
         this.endMove();
         return;

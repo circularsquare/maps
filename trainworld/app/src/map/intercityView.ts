@@ -31,7 +31,7 @@ import type { Map as MlMap } from "maplibre-gl";
 import { activeCity, cityById, CITIES, type City } from "../game/cities";
 import { shownRealms, zoneShown } from "../game/realms";
 import { groundScale, lngLatToPack, packToLngLat } from "../game/coords";
-import { askMarketTrip, marketKinds, openFarTrip, tripOpenedFrom } from "../game/trip";
+import { askMarketTrip, marketKinds, openFarTrip, tripOpenedFrom, workedOut } from "../game/trip";
 import { cityDemandViews, demandView, intercityDemand, INTERCITY_PLACES, intercitySelection, rowsLanded, rowsOf, type IntercitySelection, type PlaceFlows } from "../game/demand";
 import { builtCities } from "../game/worldTotals";
 import { marketPairs, ROW, Z, zoneOf, zoneRowOf, type MarketPairs } from "../game/corridorFigures";
@@ -283,7 +283,7 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
   // ---- the market's corridors ----
   let market: MarketPairs | null = null;
   // T-4606: a zone pair's three kinds of trips as the trip explorer counts them (the workers' answer
-  // for the pair, asked when it is first hovered); null: not answerable, so the hover keeps the market's two kinds
+  // for the pair, asked when it is first hovered); null: not worked out (`workedOut`), so the hover keeps the bubble's figure
   let pairKinds: { src: MarketPairs | null; got: Map<string, ReturnType<typeof marketKinds> | null | "asking"> } = { src: null, got: new Map() };
   const pairKindsOf = (a: number, b: number) => {
     if (pairKinds.src !== market) pairKinds = { src: market, got: new Map() };
@@ -292,7 +292,8 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
     const mine = pairKinds;
     mine.got.set(key, "asking");
     void askMarketTrip("home", new Uint32Array(0), b, -1, { place: a, gid: -1 }).then((ps) => {
-      mine.got.set(key, ps ? marketKinds(ps, 2) : null);
+      const done = workedOut(ps);
+      mine.got.set(key, done ? marketKinds(done, 2) : null);
       if (pairKinds === mine) refreshHover();
     });
     return "asking" as const;

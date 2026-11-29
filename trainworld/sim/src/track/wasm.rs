@@ -1056,6 +1056,24 @@ impl TrackApi {
     pub fn line_built_days(&self) -> Vec<i32> {
         built_days(&self.w.net.line_day)
     }
+    /// T-4457: whether a model opened from `save` has this one's node, edge and line ids and hands out the same new ones:
+    /// no id is free below the highest one in use (a save renumbers densely; the free ones past it are handed out lowest
+    /// first, as the opened model appends).
+    pub fn save_keeps_ids(&self) -> bool {
+        fn prefix(count: usize, ok: impl Fn(u32) -> bool) -> bool {
+            let mut gap = false;
+            for i in 0..count as u32 {
+                if !ok(i) {
+                    gap = true;
+                } else if gap {
+                    return false;
+                }
+            }
+            true
+        }
+        let n = &self.w.net;
+        prefix(n.node_count(), |i| n.node_ok(i)) && prefix(n.edge_count(), |i| n.edge_ok(i)) && prefix(n.line_count(), |i| n.line_ok(i))
+    }
     pub fn save(&self) -> Vec<u8> {
         let mut out = save::encode(&self.w.net);
         let eras = self.w.svc.encode_eras(&self.w.net);
@@ -1138,6 +1156,14 @@ fn narrow_set_radii(net: &Network, d: &mut EdgeData, moved: &[(u32, f64, f64)], 
             p.radius = ((f.radius[j] / QUANT) * (1.0 - 1e-9)).floor() * QUANT;
         }
     }
+}
+
+/// T-4701: the design radius corners an edit lays or moves on track of `kind` are laid out for: the
+/// drawing tool's target speed (`set_design_speed`) when the tool lays that kind of rail track, else
+/// the kind's own top speed. A later fit caps an auto corner at `R_CAP`, so high-speed track edited
+/// while the tool is on ordinary track would otherwise come back held to 160 km/h at its corners.
+pub(super) fn edit_cap(route_cap: f64, route_hsr: bool, kind: TrackKind) -> f64 {
+    if kind.spec().family != 0 || kind.is_hsr() == route_hsr { route_cap } else { design_radius(kind.spec().v_cap_kmh) }
 }
 
 /// T-1898: the auto corners of `d` at PI indices `made` (ones an edit placed or moved) laid out for

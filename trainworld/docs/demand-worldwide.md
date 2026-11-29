@@ -1269,8 +1269,8 @@ notes/T-420.md has the tables.
   from the zones' own normaliser) the pack's near pairs move by the gap.
 - **A zone's stations** (T-1506, T-1511, docs/regional.md 5.2 and 5.3). Each zone end keeps its 8
   best-weighted stations, then up to 10 with a slot each for track none of those is on and for a
-  line longer than any of theirs (T-4567), and its rides take the 6 cheapest lines and then up to 2
-  more for track those miss, so an inter-city station, linked to a big city's metro or not, is still
+  line longer than any of theirs (T-4567, first), and its rides take the 6 cheapest lines and then up to 2
+  more, the longest line's first (T-3483), then track those miss, so an inter-city station, linked to a big city's metro or not, is still
   in the lists of the zones near it and of those that ride to it. Why it may not carry over: a city with
   more than two unlinked rail networks near one zone (separate suburban, metro and high-speed
   operators with no shared stations) still loses some. Check: the trip explorer's served share on

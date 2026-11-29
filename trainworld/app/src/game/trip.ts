@@ -368,6 +368,11 @@ export function marketKinds(periods: readonly (MarketPeriod | null)[], ways: num
   };
 }
 
+/** The workers' answer for a pair, or null where they worked nothing out: no answer, or every period's far end not open
+ * here (T-991: zeros, not the pair's trips). Then the views fall back on the market's own figures (T-4720). */
+export const workedOut = (periods: readonly (MarketPeriod | null)[] | null): readonly (MarketPeriod | null)[] | null =>
+  periods && periods.some((p) => p && p.why !== "farClosed") ? periods : null;
+
 /** A market place, or one of its 6 km zones (`gid`, -1 the whole place). */
 export interface MarketEnd {
   place: number;
@@ -768,9 +773,11 @@ export interface MarketShown {
   near?: MarketEnd;
   /** the near end's cells are homes (trips from them) or destinations */
   end?: "home" | "work";
-  /** T-1148: the ends' places with no station near them, when that leaves no train in play and the
-   * answer is the market rows' (game/marketRule.ts `rowsAnswer`) */
+  /** T-1148: the ends' places with no stop near them, when that leaves no train in play */
   unbuilt?: number[];
+  /** the answer is the market rows' (game/marketRule.ts `rowsAnswer`: longer trips only, the car between the
+   * places' centres), the workers having none (T-4720) */
+  fromRows?: boolean;
 }
 
 /** The trip shown (asked for by map/tripView.ts when the selection, the purpose filter or the

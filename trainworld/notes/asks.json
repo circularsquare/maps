@@ -1,93 +1,16 @@
 [
   {
-    "id": "a-2026-11-29-2",
-    "title": "T-2667 attractions hover",
-    "text": "The attractions hover says 'in Wikidata'; proposed: '...and other attractions in Wikidata and OpenStreetMap. Visitors a year are...'",
+    "id": "a-2026-11-29-24",
+    "title": "T-4711 track levels design",
+    "text": "-5 to +5 already exists (T-3691 checkbox). Proposal: one setting 'Track levels' with '-3 to +3' (default), '-5 to +5', 'Any level' (one level button between 'Down a level' and 'Up a level' arrows, capped at -30 to +30, 240 m); about 75 min, no save change. 0.2 steps: junctions and stations need fractions too, new save format, about 150 min, as its own task after. Strings: 'Shift-click for 0.2' on the arrows; refusal 'Levels go from -5 to +5.' -> 'Levels go from -30 to +30.'. Asks: cap at -30 to +30? shift-click 0.2 in the button modes too? 0.2 as its own later task? Recommended: yes to all three.",
     "since": "2026-11-29",
-    "by": "maps-b3"
+    "by": "maps-fc"
   },
   {
-    "id": "a-2026-11-29-3",
-    "title": "T-2106 census totals IDN/PHL",
-    "text": "Rebuild 112 Indonesian and Philippine zones on census totals (the T-2038 rule)? People shift: Java, Bali and Nusa Tenggara 32.3M to 36.5M (+13%), Sumatra 29.2M to 30.6M, Philippines 21.4M to 18.7M (-12%), Kalimantan/Sulawesi/Maluku unchanged. Eight jobs, 2-3 h each, held in the queue. Recommended: yes.",
+    "id": "a-2026-11-29-25",
+    "title": "T-4686 AU and PH pictures",
+    "text": "Pictures: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\review\\t4686-australia.png and t4686-philippines.png. Ground distances alone change no Australian zone. PH ground-only: Camiguin joins Gingoog, 3 Samar Sea islands join Naval. A full PH replan now changes 71 of 104 zones. Recommended: only the Camiguin edit, leave AU alone, no full PH replan. NZ goes ahead.",
     "since": "2026-11-29",
-    "by": "maps-b3"
-  },
-  {
-    "id": "a-2026-11-29-4",
-    "title": "T-2099 island rebuilds",
-    "text": "Rebuild island zones on the shore-clip fix (cells centred just offshore, stilt villages, now count)? Island zones gain 10-25% people: Pandami/Tawi-Tawi (pti) +24%, Maluku (mlu) +11%. One held night job (mlu); which other island rows to rebuild is my pick, coastal packs take it at their next rebuild anyway. Recommended: yes.",
-    "since": "2026-11-29",
-    "by": "maps-b3"
-  },
-  {
-    "id": "a-2026-11-29-5",
-    "title": "T-2297 Russia census rebuild",
-    "text": "Rebuild 61 Russian zones on the 2021 census (settlements placed into OSM municipal units)? Perm's city goes from about 140k to 1.03M people inside prm (GHSL put them in the surrounding district), Norilsk 2.06x its plan, Surgut 1.34x, Sovetsky 0.57x; all Russia 145.1M to 144.8M. About 5 h, held in the queue. Recommended: yes.",
-    "since": "2026-11-29",
-    "by": "maps-b3"
-  },
-  {
-    "id": "a-2026-11-29-6",
-    "title": "T-3747 Brazil RAIS jobs rebuild",
-    "text": "Rebuild Brazil's rows with jobs from RAIS (formal jobs at their firm's address, public and outsourcing jobs spread by municipio, totals from PNAD)? The national total barely moves (0.483 jobs a resident against 0.479), but northeast rows lose 17-21% of their jobs and Goiania, Brasilia, Montes Claros and Sao Bernardo gain 6-9%; 7-43% of jobs change cell. About 8 h overnight, held. Recommended: yes.",
-    "since": "2026-11-29",
-    "by": "maps-b3"
-  },
-  {
-    "id": "a-2026-11-29-7",
-    "title": "Mongolia reach rule",
-    "text": "Mongolia's reach rule leaves 70 soums empty (212,000 people), including the aimag centres Baruun-Urt, Altai and Uliastai. Lower the reach for Mongolia to bring them in, or leave it? Recommended: lower it so the aimag centres are in.",
-    "since": "2026-11-29",
-    "by": "maps-b3"
-  },
-  {
-    "id": "a-2026-11-29-8",
-    "title": "T-4687 mountain gate for zone joins",
-    "text": "Add a gate to zone joins that pass only on shape: refuse the join when the joined zone's people detour on the ground rises by more than 0.25 (or 0.30) over the flatter part's own. Taiwan: refuses Yilan + east coast (keeps today's redraw). Peru: refuses 5 joins (Canete + Huancayo, Viru + Sanchez Carrion, Tarma + Chanchamayo, Jaen + Chota, Caylloma + Castilla). Hungary: refuses Nograd + Heves across the Matra (Nograd stays alone at 0.19M). At 0.30 Nograd and Caylloma pass. Build it, and at 0.25 or 0.30? Recommended: build at 0.30.",
-    "since": "2026-11-29",
-    "by": "maps-b3"
-  },
-  {
-    "id": "a-2026-11-29-9",
-    "title": "Full world re-read",
-    "text": "Full re-read of every row: about 50 h on 14 cores, 3-4 days. Recommended: not as one run; land T-3376 (industrial jobs) first and let each country's rebuild carry it, with the GHSL 2025 switch in the same rebuilds.",
-    "since": "2026-11-29",
-    "by": "maps-af"
-  },
-  {
-    "id": "a-2026-11-29-10",
-    "title": "T-4686 AU and PH regroupings",
-    "text": "Replanning Australia and the Philippines on today's rules regroups far more than T-2094 expected: AU 16 zones retire, 17 new (Bendigo mostly into Geelong's zone; Noosa and Gympie into Toowoomba's; Adelaide's south a new Murray Bridge zone); PH 17 retire, 18 new (Tacloban splits into Ormoc and a Tacloban zone spanning Leyte, Biliran and Eastern Samar; five new small island zones: Batanes, Calayan, Sibutu, Lubang, Sarangani). New Zealand is as expected and goes ahead. Go ahead with the full AU and PH regroupings, or only the ground-distance changes? Recommended: only the ground-distance changes; Bendigo into Geelong and Noosa into Toowoomba look wrong.",
-    "since": "2026-11-29",
-    "by": "maps-af"
-  },
-  {
-    "id": "a-2026-11-29-11",
-    "title": "Strings 11-29 morning",
-    "text": "New player text, landed: (1) schedule headway hover: 'Round trip {trip}, {wait} of it waiting at busy track' (T-4568); (2) snapped track tag: 'Too far apart to find real track' (T-4015); (3) flat crossing hover row: 'Only one of these tracks has a line', with an amber X (#e08a00) where a track with a line crosses one with none (T-2761). Text acknowledged, or name lines.",
-    "since": "2026-11-29",
-    "by": "maps-af"
-  },
-  {
-    "id": "a-2026-11-29-12",
-    "title": "T-3936 panel strings",
-    "text": "Inter-city train panel, landed: Effective time hover 'Effective time is the average over everyone making this trip.' -> 'This route alone. Trips start in different places and take other routes, so the average below differs.'; new row 'Average effective time'; its hover 'Average over all the trips the train can serve between the two ends. The choice between train and car is made on this figure.' My suggestion: hovers 'This route only' and 'All trips between these two places; train or car is picked on this one'. Text acknowledged, mine, or name lines.",
-    "since": "2026-11-29",
-    "by": "maps-af"
-  },
-  {
-    "id": "a-2026-11-29-13",
-    "title": "T-4515 board strings",
-    "text": "Departures board, hidden until T-4559 switches real-gap waits on: 'Average wait with the {lines}: {wait}', 'Average wait {direction} with the {lines}: {wait}', hover '{wait} if the trains were evenly spaced'. Text acknowledged, or name lines. Screenshot: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\review\\T-4515-board.png",
-    "since": "2026-11-29",
-    "by": "maps-af"
-  },
-  {
-    "id": "a-2026-11-29-14",
-    "title": "Two held figure rebuilds",
-    "text": "Two rebuild jobs wait for your yes because they move trip figures: (1) t3532-drives: drive routes no longer cross wide water the old mask missed (the Plata, the Amazon mouth, Lagoa dos Patos, Kara-Bogaz-Gol); Buenos Aires-Montevideo 341 -> 424 min (real about 7 h), 75 of 649 Plata pairs move over 1%, New York pairs at most 2.3%; about 2 h. (2) t4065-pull: long-trip pull table redone on today's places; the biggest cities pull about 1.18x harder, 737 of 1,090 zones move 0.05 or less; about 1 h. Recommended: yes to both.",
-    "since": "2026-11-29",
-    "by": "maps-af"
+    "by": "maps-fc"
   }
 ]

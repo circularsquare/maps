@@ -10,7 +10,7 @@ import { moneyState } from "../../game/money";
 import type { Achieved } from "../../workers/saveFile";
 import { Medal, METALS } from "../Achievements";
 import { loadAchievementCounts, shareOfPlayers } from "../../game/achievementCounts";
-import { useEffect } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { Icon } from "../widgets";
 import "../achievements.css";
 
@@ -72,6 +72,10 @@ function TierRow({ t, got }: { t: Tiered; got: Record<string, Achieved> }) {
 export function AchievementsView() {
   useEffect(loadAchievementCounts, []);
   const got = moneyState.value?.achievements ?? {};
+  // T-4705: the hidden firsts not yet earned are listed only on request
+  const [all, setAll] = useState(false);
+  const unearned = FIRSTS.filter((f) => !got[f.id] && (all || !f.hidden));
+  const label = tr(all ? "achievementsView.showFewer" : "achievementsView.showAll");
   return (
     <>
       <div class="title">
@@ -82,7 +86,7 @@ export function AchievementsView() {
         {TIERED.map((t) => <TierRow t={t} got={got} />)}
       </ul>
       <ul class="rows ach-firsts">
-        {[...FIRSTS.filter((f) => got[f.id]), ...FIRSTS.filter((f) => !got[f.id] && !f.hidden)].map((f) => {
+        {[...FIRSTS.filter((f) => got[f.id]), ...unearned].map((f) => {
           const a = got[f.id];
           return (
             <li class={a ? "" : "muted"} data-tip={withShare(a ? tr("achievementsView.firstReached", { text: f.text(a), when: when(a.at) }) : [f.rule?.(), f.now?.()].filter(Boolean).join("\n"), f.id)}>
@@ -93,6 +97,7 @@ export function AchievementsView() {
           );
         })}
       </ul>
+      <button type="button" class={"btn text mini ach-all" + (all ? " open" : "")} aria-expanded={all} onClick={() => setAll(!all)}><Icon.chevron />{label}</button>
     </>
   );
 }

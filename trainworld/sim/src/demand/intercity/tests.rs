@@ -2417,6 +2417,9 @@ fn access_lists_reserve_slots_for_unlinked_track() {
     let more: BTreeMap<usize, f32> = (0..12).map(|s| (s, w(s))).collect();
     let got: Vec<usize> = access_list(more, false, &comp, &on_train, &reach).into_iter().map(|e| e.0).collect();
     assert_eq!(got, vec![0, 1, 2, 3, 4, 5, 6, 7, 10]);
+    // T-3483: the long line's slot comes before the unlinked tracks', which take only what is left
+    let got: Vec<usize> = access_list(all, false, &comp, &on_train, &reach).into_iter().map(|e| e.0).collect();
+    assert_eq!(got, vec![0, 1, 2, 3, 4, 5, 6, 7, 10, 12]);
     // up to `ACCESS_TOP` the list is the best stations, as before
     let few: BTreeMap<usize, f32> = [(12, 0.1), (3, 2.), (11, 1.), (5, 0.)].into_iter().collect();
     let got: Vec<usize> = access_list(few, true, &comp, &on_train, &flat).into_iter().map(|e| e.0).collect();
@@ -2543,6 +2546,39 @@ fn a_ride_reaches_unlinked_track_past_the_cheapest_lines() {
     a.solve(0);
     assert!(a.summary(0)[2] > 0., "rail between the zones");
 }
+/// T-3483: as above, but a metro line runs on to the inter-city station, so the two are one track
+/// and the component's ride does not reach it: the ride to the line reaching farthest does, and so
+/// the station keeps its slot (without it the zone reached the station only by the metro, and adding
+/// a city's real network lowered its long-distance rail).
+#[test]
+fn a_ride_reaches_a_linked_inter_city_station_past_the_cheapest_lines() {
+    let mut sites: Vec<String> = (0..10).map(|k| format!("[{},200,20000,10000,0]", 500 * k)).collect();
+    sites.push("[100000,0,200000,100000,1]".into());
+    let mut a = IntercityApi::new(&format!(r#"{{"zone_m":6000,"trip_rate":0.015,"sites":[{}]}}"#, sites.join(","))).unwrap();
+    let mut xy: Vec<f32> = (0..10).flat_map(|k| [500. * k as f32, 0.]).collect();
+    xy.extend([2500., 5000., 100000., 0.]);
+    let (mut n, mut stops, mut times) = (vec![], vec![], vec![]);
+    for (s0, s1, sec) in (0..9).map(|k| (k, k + 1, 90f32)).chain([(9, 10, 400.), (10, 11, 1800.)]) {
+        n.push(2u32);
+        stops.extend([s0 as u32, s1 as u32]);
+        let mut t = [0f32; 12];
+        for lev in 0..3 {
+            t[lev * 2] = sec;
+            t[(3 + lev) * 2 + 1] = sec;
+        }
+        times.extend(t);
+    }
+    let tph = vec![12f32; 3 * n.len()];
+    let cars = vec![6f32; n.len()];
+    a.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    let svc = a.svc.as_ref().unwrap();
+    let h = svc.st_map[10] as usize;
+    let g = &a.m.groups[0];
+    let c = (0..g.city.len()).min_by(|&i, &j| (g.city.x[i].powi(2) + (g.city.y[i] - 200.).powi(2)).total_cmp(&(g.city.x[j].powi(2) + (g.city.y[j] - 200.).powi(2)))).unwrap();
+    let z = a.m.cell_zone[g.lo + c];
+    let list = &a.access[z];
+    assert!(list.iter().any(|e| e.0 == h), "the inter-city station has a slot: {list:?}");
+}
 /// T-1511: past the `ride_lines` cheapest lines, a place's rides add the cheapest station of each
 /// track component those miss, at most `RIDE_TRACK_MAX`, never one without a train line; without
 /// `track` they are the cheapest lines' alone.
@@ -2584,9 +2620,18 @@ fn rides_reserve_track_components() {
     let st = |rides: &[Ride]| rides.iter().map(|r| r.0).collect::<Vec<_>>();
     let (_, plain) = access_options(&g.kz, &net, &p, &place, End::Home, None);
     assert_eq!(st(&plain), (0..p.ride_lines).map(first).collect::<Vec<_>>());
-    let (_, with) = access_options(&g.kz, &net, &p, &place, End::Home, Some((&comp, &on_train)));
+    let flat = vec![1f32; net.n_stations()];
+    let (_, with) = access_options(&g.kz, &net, &p, &place, End::Home, Some((&comp, &on_train, &flat)));
     assert_eq!(st(&with[..p.ride_lines]), st(&plain));
     assert_eq!(st(&with[p.ride_lines..]), vec![first(8), first(10)], "the next unlinked lines, the one without trains passed over");
+    // T-3483: a line on the cheapest lines' track reaching farther than any of theirs takes the
+    // first extra ride, ahead of the unlinked track; the farthest of two such, not the cheaper
+    let mut reach = flat.clone();
+    reach[first(6) as usize] = 20.;
+    reach[first(7) as usize] = 50.;
+    let (_, long) = access_options(&g.kz, &net, &p, &place, End::Home, Some((&comp, &on_train, &reach)));
+    assert_eq!(st(&long[..p.ride_lines]), st(&plain));
+    assert_eq!(st(&long[p.ride_lines..]), vec![first(7), first(8)]);
 }
 #[test]
 fn compact_columns_give_back_the_numbers_they_were_given() {

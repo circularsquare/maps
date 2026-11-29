@@ -2,7 +2,6 @@
   "jobs": [
     {
       "id": "t3532-drives",
-      "hold": "her yes: drive times change worldwide (Buenos Aires-Montevideo 341 to 424 min; 75 of 649 Plata pairs move over 1%)",
       "task": "T-3532",
       "what": "the routed drives table built again with Natural Earth's open sea as water (Buenos Aires to Montevideo 341 -> 424 min, 323 -> 591 km), every place re-searched",
       "kind": "rebuild",
@@ -1903,8 +1902,7 @@
         "t3033-id-w2"
       ],
       "est_min": 2,
-      "note": "sets the rows planned; the rebuild job after it takes them",
-      "hold": "waits for Anita's yes: Java's rows +13% people, Philippines -12%, Sumatra +5% (T-2106)"
+      "note": "sets the rows planned; the rebuild job after it takes them"
     },
     {
       "id": "t2106-id-sumatra",
@@ -1938,8 +1936,7 @@
         "t2106-id-sumatra-plan"
       ],
       "est_min": 170,
-      "note": "29.19M -> 30.55M people over the 33 rows; pen, bnu have pop_vs_plan relaxes; exit 3 names the restore.py undo",
-      "hold": "waits for Anita's yes: Java's rows +13% people, Philippines -12%, Sumatra +5% (T-2106)"
+      "note": "29.19M -> 30.55M people over the 33 rows; pen, bnu have pop_vs_plan relaxes; exit 3 names the restore.py undo"
     },
     {
       "id": "t2106-id-java-plan",
@@ -1962,8 +1959,7 @@
         "t2106-id-sumatra"
       ],
       "est_min": 2,
-      "note": "sets the rows planned; the rebuild job after it takes them",
-      "hold": "waits for Anita's yes: Java's rows +13% people, Philippines -12%, Sumatra +5% (T-2106)"
+      "note": "sets the rows planned; the rebuild job after it takes them"
     },
     {
       "id": "t2106-id-java",
@@ -1997,8 +1993,7 @@
         "t2106-id-java-plan"
       ],
       "est_min": 140,
-      "note": "32.28M -> 36.47M people over the 28 rows; exit 3 names the restore.py undo",
-      "hold": "waits for Anita's yes: Java's rows +13% people, Philippines -12%, Sumatra +5% (T-2106)"
+      "note": "32.28M -> 36.47M people over the 28 rows; exit 3 names the restore.py undo"
     },
     {
       "id": "t2106-id-east-plan",
@@ -2021,8 +2016,7 @@
         "t2106-id-java"
       ],
       "est_min": 2,
-      "note": "sets the rows planned; the rebuild job after it takes them",
-      "hold": "waits for Anita's yes: Java's rows +13% people, Philippines -12%, Sumatra +5% (T-2106)"
+      "note": "sets the rows planned; the rebuild job after it takes them"
     },
     {
       "id": "t2106-id-east",
@@ -2056,8 +2050,7 @@
         "t2106-id-east-plan"
       ],
       "est_min": 120,
-      "note": "15.75M -> 15.76M people over the 23 rows; sma, ktg, kto have pop_vs_plan relaxes; exit 3 names the restore.py undo",
-      "hold": "waits for Anita's yes: Java's rows +13% people, Philippines -12%, Sumatra +5% (T-2106)"
+      "note": "15.75M -> 15.76M people over the 23 rows; sma, ktg, kto have pop_vs_plan relaxes; exit 3 names the restore.py undo"
     },
     {
       "id": "t2106-ph-plan",
@@ -2080,8 +2073,7 @@
         "t3033-ph-w2"
       ],
       "est_min": 2,
-      "note": "sets the rows planned; the rebuild job after it takes them",
-      "hold": "waits for T-2099 (shore clip) to land, and Anita's yes on the population shifts (T-2106)"
+      "note": "sets the rows planned; the rebuild job after it takes them"
     },
     {
       "id": "t2106-ph",
@@ -2115,8 +2107,7 @@
         "t2106-ph-plan"
       ],
       "est_min": 140,
-      "note": "21.38M -> 18.73M people over the 28 rows; kpa, ctn have pop_vs_plan relaxes; exit 3 names the restore.py undo",
-      "hold": "waits for Anita's yes: Java's rows +13% people, Philippines -12%, Sumatra +5% (T-2106)"
+      "note": "21.38M -> 18.73M people over the 28 rows; kpa, ctn have pop_vs_plan relaxes; exit 3 names the restore.py undo"
     },
     {
       "id": "t2108-nz",
@@ -2222,7 +2213,6 @@
       "writes": [
         "plan"
       ],
-      "hold": "waits for Anita's yes: 61 Russian rows on the 2021 census (Perm city 140k to 1.03M inside prm, Norilsk 2.06x, Sovetsky 0.57x), about 5 h, T-2297",
       "est_min": 2,
       "note": "sets the rows planned; the rebuild job after it takes them"
     },
@@ -2256,7 +2246,6 @@
       "after": [
         "t2297-ru-plan"
       ],
-      "hold": "waits for Anita's yes: 61 Russian rows on the 2021 census (Perm city 140k to 1.03M inside prm, Norilsk 2.06x, Sovetsky 0.57x), about 5 h, T-2297",
       "est_min": 300,
       "note": "29,711,491 -> 29,720,535 people over the 61 rows (all 179 RU rows: 145.13M -> 144.79M); prm moves 60% of its people (Perm city's okrug 139,428 -> 1,034,006, Permsky district 902,702 -> 126,167); pop_vs_plan relaxed for svt (0.57) and xad (2.06); the join re-solves the whole mos-ru group (61 min in T-2295); world_run backs up the touched countries' packs into data/work/pre-T2297/ and downloads Russia's extracts again; exit 3 names the restore.py undo; data/raw/admin_totals/RU/ru_units.gpkg must exist (tools/country/russia_census.py)"
     },
@@ -2289,12 +2278,10 @@
       "backup": false,
       "when": "night",
       "est_min": 480,
-      "note": "sao is not a plan row and keeps the OD 2017 survey. Caches are built (data/raw/tier0/brazil/rais_2025_cep.npz, cnefe_cep_cells.npz), so no download. T-2437 took 12 h for 177 rows from scratch; the relaxed gate figures of T-2437 (drive factor, one-town shares) should hold, brazil.py check on 10 rows stays inside the gate. world_run plan --rebuild T-3747 was not seen to finish (it waited, likely on the packs lock): run plan first",
-      "hold": "waits for Anita's yes: Brazil jobs from RAIS, northeast rows lose 17-21% of jobs, goi/bra +6-9%, about 8 h (T-3747)"
+      "note": "sao is not a plan row and keeps the OD 2017 survey. Caches are built (data/raw/tier0/brazil/rais_2025_cep.npz, cnefe_cep_cells.npz), so no download. T-2437 took 12 h for 177 rows from scratch; the relaxed gate figures of T-2437 (drive factor, one-town shares) should hold, brazil.py check on 10 rows stays inside the gate. world_run plan --rebuild T-3747 was not seen to finish (it waited, likely on the packs lock): run plan first"
     },
     {
       "id": "t4065-pull",
-      "hold": "her yes: top cities pull about 1.18x harder (rank line 19.76 - 1.00 ln people)",
       "task": "T-4065",
       "what": "the long-trip pull table rewritten in market_pull.json (rank line 19.755 - 1.0005 ln(people), 1,298 places): every zone file's pull and every market row worked out again, then local trips and a freeze",
       "kind": "rebuild",
@@ -2357,6 +2344,125 @@
       "when": "any",
       "est_min": 90,
       "note": "osm_units.reclaimed now takes islands across a strait of 500 m or less (RECLAIM_STRAIT_KM). Offline on jak's outline it finds 3.96, 3.22 and 1.32 km2 of port island (about 106.906, 106.748 and 106.735 E, 6.09 S), 0.13-0.23 km off the coast; build's islet filter (T-3375) keeps the first two (34 and 241 people, GHSL 2020) and drops the third (nobody, no built surface). Other coastal rows pick islands up at their own next rebuild (notes/T-2869.md). world_run plan --rebuild T-2869 --rows jak did not finish in 2.5 min when tried (it waits, as the T-3747 note says): run plan first"
+    },
+    {
+      "id": "t4687-pe-replan",
+      "task": "T-4687",
+      "what": "Peru's zones replanned with the mountain gate: 9 new rows for 11 old (Canete leaves Huancayo, Viru joins Santa, Tarma joins Huancayo, Jaen joins Utcubamba, Chota joins Cajamarca; Huamanga, Caylloma and La Convencion regroup by rules since Peru shipped)",
+      "kind": "country",
+      "when": "night",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_plan.py",
+        "zones",
+        "--countries",
+        "PE",
+        "--replan"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "est_min": 12,
+      "note": "dry run on the tree: artifacts/trainworld/T-4687/pe.json; retires tru, hac, stp, cja, jex, hma, sbt, viu, cyl, utc, lco; notes/T-4687.md"
+    },
+    {
+      "id": "t4687-pe-build",
+      "task": "T-4687",
+      "what": "Peru's replanned zone rows built, joined and frozen, then the retired ids' successors for old saves",
+      "kind": "country",
+      "when": "night",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/tools/chain.py",
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--countries",
+        "PE",
+        "--limit",
+        "100",
+        "--jobs",
+        "{cores}",
+        "--then",
+        "{py}",
+        "-I",
+        "trainworld/pipeline/zone_successors.py"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry",
+        "plan"
+      ],
+      "locks": "own",
+      "after": [
+        "t4687-pe-replan"
+      ],
+      "est_min": 90,
+      "note": "zone_successors writes app/src/game/zone-successors.json for the 11 retired ids: the orchestrator commits it with the registry"
+    },
+    {
+      "id": "t4703-mn-plan",
+      "task": "T-4703",
+      "what": "Mongolia's zone rows planned again on the lowered reach (43,000) with zones from 10,000: Baruun-Urt and Altai become planned zone rows, the 9 shipped rows kept",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "step",
+        "world_plan",
+        "zones",
+        "--countries",
+        "MN"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "when": "any",
+      "hold": "lands with T-4703: the MNG rule and ALONE_MIN in world_plan.py, and yeb's name in zone-names.json, must be in the main tree first",
+      "est_min": 10,
+      "note": "dry run 11-29 (notes/T-4703.md): 2 new rows, bdy Baruun-Urt 30,426 (5 soums, origin 113.2788,46.6801) and yeb Yeso'nbulag 18,051 (2 soums, origin 96.2546,46.3728; zone-names.json names it Altai); check the log names those two ids, else move yeb's zone-names entry to the new id"
+    },
+    {
+      "id": "t4703-mn",
+      "task": "T-4703",
+      "what": "Mongolia's two new zones (Baruun-Urt, Altai) built, gated, then Mongolia's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--countries",
+        "MN",
+        "--limit",
+        "10",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t4703-mn-plan"
+      ],
+      "est_min": 60,
+      "note": "only the 2 planned rows build (the other 9 are shipped); the join solves Mongolia's unit (11 packs). Small zones: a park names its check, relax it as T-3764 did for Moron and Sainshand. Start tiers not rescored: both show hard, as every Mongolian zone already is"
     }
   ]
 }

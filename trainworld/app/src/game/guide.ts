@@ -76,10 +76,14 @@ const crowdSeen = signal(false), splitSeen = signal(false);
 export const GUIDE_SPLIT = "#topbar .split-row";
 
 /** How many stations stand at least GUIDE_APART_M from each other (taken in order, a station within
- * reach of one already taken counts as part of it), so three side by side count as one. */
+ * reach of one already taken counts as part of it), so three side by side count as one. Stops at
+ * GUIDE_STATIONS, the most the card asks for: the scan is quadratic in the kept stations, and a big
+ * save would otherwise pay for it on every edit while the card is up (T-4741). */
 function spaced(list: readonly { x: number; y: number }[]): number {
   const kept: { x: number; y: number }[] = [];
-  for (const s of list) if (kept.every((k) => Math.hypot(k.x - s.x, k.y - s.y) >= GUIDE_APART_M)) kept.push(s);
+  for (const s of list) {
+    if (kept.every((k) => Math.hypot(k.x - s.x, k.y - s.y) >= GUIDE_APART_M) && kept.push(s) >= GUIDE_STATIONS) break;
+  }
   return kept.length;
 }
 

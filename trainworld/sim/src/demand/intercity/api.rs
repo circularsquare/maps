@@ -126,11 +126,12 @@ pub(super) fn at_beta(m: &mut BTreeMap<usize, f32>, beta: f32, theta: f32) {
     }
 }
 /// An access list's stations: its `ACCESS_TOP` best, then up to `ACCESS_MAX` in all, best first:
-/// (T-1506) the best station of each track component none of those is on (`on_train`: a station some
-/// train line stops at), then (T-4567) the best station of a line reaching farther than any of
-/// theirs (`reach`, `train_reach`). Without the first a city of many metro lines filled the list with
-/// metro stations and an inter-city station not linked to the metro was in no zone's list; without the
-/// second, linking it to the metro dropped it again, and every long trip rode the metro to it.
+/// (T-4567) the best station of the line reaching farthest (`reach`, `train_reach`), if farther than
+/// any of theirs, then (T-1506) the best station of each track component none of those is on
+/// (`on_train`: a station some train line stops at). Without the second a city of many metro lines
+/// filled the list with metro stations and an inter-city station not linked to the metro was in no
+/// zone's list; without the first, linking it to the metro dropped it again, and every long trip rode
+/// the metro to it. The first goes first so small separate lines (a monorail) cannot take its slot (T-3483).
 pub(crate) const ACCESS_TOP: usize = 8;
 pub(crate) const ACCESS_MAX: usize = 10;
 pub(super) fn access_list(weights: BTreeMap<usize, f32>, positive: bool, comp: &[u32], on_train: &[bool], reach: &[f32]) -> Vec<(usize, f32)> {
@@ -140,29 +141,23 @@ pub(super) fn access_list(weights: BTreeMap<usize, f32>, positive: bool, comp: &
         return v;
     }
     let rest = v.split_off(ACCESS_TOP);
+    let far = v.iter().map(|e| reach[e.0]).fold(0f32, f32::max);
+    let longest = farthest(rest.iter().map(|e| (e.0, on_train[e.0] && reach[e.0] > far)), reach);
     let mut comps: Vec<u32> = v.iter().map(|e| comp[e.0]).collect();
-    let mut left = vec![];
-    for e in rest {
-        if v.len() >= ACCESS_MAX {
-            return v;
-        }
-        if on_train[e.0] && !comps.contains(&comp[e.0]) {
-            comps.push(comp[e.0]);
-            v.push(e);
-        } else {
-            left.push(e);
-        }
+    if let Some(i) = longest {
+        comps.push(comp[rest[i].0]);
+        v.push(rest[i]);
     }
-    let mut far = v.iter().map(|e| reach[e.0]).fold(0f32, f32::max);
-    for e in left {
+    for (i, e) in rest.into_iter().enumerate() {
         if v.len() >= ACCESS_MAX {
             break;
         }
-        if on_train[e.0] && reach[e.0] > far {
-            far = reach[e.0];
+        if Some(i) != longest && on_train[e.0] && !comps.contains(&comp[e.0]) {
+            comps.push(comp[e.0]);
             v.push(e);
         }
     }
+    v[ACCESS_TOP..].sort_by(|a, b| b.1.total_cmp(&a.1));
     v
 }
 /// T-4567: per station, the length of the longest line with trains stopping there (`on_train`'s

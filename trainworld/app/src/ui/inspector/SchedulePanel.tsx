@@ -14,7 +14,7 @@ import { groupName, lineGroups } from "../../game/lineGroups";
 import type { LineInput, LineStats } from "../../game/types";
 import { ask, display, setDisplay } from "../../game/ui";
 import { linesById, linesByNum, listedLines, noteHeadwayLimits, rowCount, rowHeadwayShown, rowTrainsShown, setPeriods, stationNames, stationsById, world } from "../../game/world";
-import { t, tList, tNumber } from "../../i18n";
+import { t, tList, tNumber, tRich } from "../../i18n";
 import { queryClock } from "../../workers/clockClient";
 import { GroupPill } from "../GroupPill";
 import { useModalDialog } from "../Modal";
@@ -73,16 +73,17 @@ export async function stationDepartures(l: LineInput, st: LineStats, station: st
 }
 
 /** T-4515: one shared stretch's wait at the board's station: the run that leaves there, the mean wait and the wait if
- * the stretch's trains were evenly spaced, seconds, and the other lines on it by name. */
-interface StretchWait { run: number; wait: number; even: number; lines: string[] }
+ * the stretch's trains were evenly spaced, seconds, and the other lines on it. */
+interface StretchWait { run: number; wait: number; even: number; lines: LineInput[] }
 
-/** `TrackApi.station_wait`'s answer `[run, wait, even, count, lines...]` a stretch, with the lines named (a hidden twin's
- * and a line with no name left out). */
+/** `TrackApi.station_wait`'s answer `[run, wait, even, count, lines...]` a stretch, with the lines found (a hidden twin's
+ * and a line with no name left out; one bullet for each name). */
 function stretchWaits(d: Float64Array, w: NonNullable<typeof world.value>): StretchWait[] {
   const out: StretchWait[] = [];
   const byNum = linesByNum(w);
   for (let i = 0; i + 3 < d.length; i += 4 + d[i + 3]) {
-    const lines = [...new Set(Array.from(d.subarray(i + 4, i + 4 + d[i + 3]), (n) => byNum.get(n)).filter((x) => x && !x.twinOf).map((x) => x!.name))];
+    const found = Array.from(d.subarray(i + 4, i + 4 + d[i + 3]), (n) => byNum.get(n)).filter((x): x is LineInput => !!x && !x.twinOf);
+    const lines = [...new Map(found.map((x) => [x.name, x])).values()];
     if (lines.length) out.push({ run: d[i], wait: d[i + 1], even: d[i + 2], lines });
   }
   return out;
@@ -139,10 +140,10 @@ function Board({ l, st }: { l: LineInput; st: LineStats }) {
   const waitMin = (s: number) => t("inspector.min", { n: tNumber(s / 60, { maximumFractionDigits: 1 }) });
   // the runs' waits shown once where they read alike, else each with the way it heads
   const waits = (gap && gap.at === at ? gap.w : []).map((x) => ({ ...x, text: waitMin(x.wait), even: waitMin(x.even) }));
-  const alike = waits.every((x) => x.text === waits[0].text && x.lines.join() === waits[0].lines.join());
+  const alike = waits.every((x) => x.text === waits[0].text && x.lines.map((q) => q.name).join() === waits[0].lines.map((q) => q.name).join());
   const waitRows = (alike ? waits.slice(0, 1) : waits).map((x) => {
-    const lines = tList(x.lines), wait = x.text, k = shown?.find((d) => d.run === x.run)?.k;
-    return { key: x.run, text: !alike && k !== undefined ? t("schedulePanel.waitDir", { direction: label(x.run, k), lines, wait }) : t("schedulePanel.wait", { lines, wait }), even: x.even !== x.text ? t("schedulePanel.waitEven", { wait: x.even }) : undefined };
+    const lines = <span class="sp-chips">{x.lines.map((q) => <Chip line={q} size="sm" />)}</span>, wait = x.text, k = shown?.find((d) => d.run === x.run)?.k;
+    return { key: x.run, text: !alike && k !== undefined ? tRich("schedulePanel.waitDir", { direction: label(x.run, k), lines, wait }) : tRich("schedulePanel.wait", { lines, wait }), even: x.even !== x.text ? t("schedulePanel.waitEven", { wait: x.even }) : undefined };
   });
   const hourNow = other !== null ? -1 : Math.floor((((now + shift) % DAY) + DAY) % DAY / HOUR);
   const body = useRef<HTMLDivElement>(null);

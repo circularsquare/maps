@@ -22,7 +22,7 @@ import { NET_INK } from "../game/palette";
 import { shadeColours } from "../game/shades";
 import { periodAt } from "../game/periods";
 import type { PurposeFilter, PurposeKey } from "../game/purposes";
-import { askMarketTrip, askTrip, averageTrips, busiestPeriod, countsTrain, mergeMarketPeriods, type MarketEnd, kindsOf, openRoute, routeLabel, stationName, stationPoint, tripKey, tripMix, tripOpenedFrom, tripPeriod, tripView, type MarketPeriod, type Trip, type TripLeg, type TripPeriod, type TripPlaces, type TripRoute, type TripShown } from "../game/trip";
+import { askMarketTrip, askTrip, averageTrips, workedOut, busiestPeriod, countsTrain, mergeMarketPeriods, type MarketEnd, kindsOf, openRoute, routeLabel, stationName, stationPoint, tripKey, tripMix, tripOpenedFrom, tripPeriod, tripView, type MarketPeriod, type Trip, type TripLeg, type TripPeriod, type TripPlaces, type TripRoute, type TripShown } from "../game/trip";
 import { purposeFilter, selection, shownDay } from "../game/ui";
 import { metresBetween } from "../game/walks";
 import { stationNames, stopsById, world } from "../game/world";
@@ -441,15 +441,20 @@ export async function riderTrip(from: [number, number], to: [number, number], ke
 /** T-866: the longer trips between a selection's cells and a far place or 6 km zone, every period,
  * as the regional market chooses them; the period shown first is the one with most of them. */
 async function exploreMarket(end: "home" | "work", cells: Uint32Array, fars: MarketEnd[], near?: MarketEnd): Promise<Omit<TripShown, "key" | "asking"> | null> {
-  // T-1148: whole places where no train is in play (no station near one end of every pair): the
-  // market rows answer at once, with no worker
+  // T-1148: whole places where no train is in play (no stop near one end of every pair)
   const w = world.peek();
   // every stop the player can build counts, bus stops too (they are not in the save's stations)
   const stations = w ? [...stopsById(w).values()] : [];
   const bare = near && near.gid < 0 && fars.every((f) => f.gid < 0) ? [near, ...fars].map((e) => e.place).filter((p) => !stationNear(p, stations)) : [];
   const noRail = near && (bare.includes(near.place) || fars.every((f) => bare.includes(f.place)));
-  const rows = noRail && (await loadMarketRows()) ? fars.map((f) => rowsAnswer(near, f, shownDay.peek())) : null;
-  const asked = rows && rows.every((r) => r) ? rows : await Promise.all(fars.map((f) => askMarketTrip(end, cells, f.place, f.gid, near)));
+  // T-4720: the workers first, as the zone pair's hover asks them, so the two show one count; the rows carry the
+  // longer trips alone, so they answer only where the workers worked nothing out (`workedOut`)
+  let asked: ((MarketPeriod | null)[] | null)[] = await Promise.all(fars.map((f) => askMarketTrip(end, cells, f.place, f.gid, near)));
+  let fromRows = false;
+  if (asked.some((a) => !workedOut(a)) && noRail && (await loadMarketRows())) {
+    const rows = fars.map((f) => rowsAnswer(near, f, shownDay.peek()));
+    if (rows.every((r) => r)) (asked = rows), (fromRows = true);
+  }
   if (asked.some((a) => !a)) return null;
   const all = asked as (MarketPeriod | null)[][];
   // T-885: a group of far ends as one
@@ -459,7 +464,7 @@ async function exploreMarket(end: "home" | "work", cells: Uint32Array, fars: Mar
   // T-880: every kind of trip between the two ends counts
   const n = (p: MarketPeriod) => p.trips + p.commute.legs + p.everyday.legs;
   periods.forEach((p, q) => { if (p && n(p) > 0 && (busiest === null || n(p) > n(periods[busiest]!))) busiest = q; });
-  return { trip: null, mix: null, purpose: "longer", busiest, market: { far: fars[0], periods, end, ...(fars.length > 1 ? { fars } : {}), ...(near ? { near } : {}), ...(asked === rows ? { unbuilt: bare } : {}) } };
+  return { trip: null, mix: null, purpose: "longer", busiest, market: { far: fars[0], periods, end, ...(fars.length > 1 ? { fars } : {}), ...(near ? { near } : {}), ...(noRail ? { unbuilt: bare } : {}), ...(fromRows ? { fromRows } : {}) } };
 }
 
 /** How far a trip tool's end may be from a far 6 km zone's centre and still be read as in it, m. */

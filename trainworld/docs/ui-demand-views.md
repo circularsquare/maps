@@ -442,8 +442,8 @@ rest [T-576: an open zone's walking is green, from its split; a zone not loaded 
 has no walk split, so its walking counts in the red; of the regional trips only the everyday outings walk]. Labelled
 "Philadelphia · 187k trips" (plain text on the map with a halo, no box [T-824]; at most eight labels on screen, the biggest first [T-493], spaced as above [T-1050]). The hover
 has two lines, each with a mode bar [T-494]: "1.6m trips per day within Yamanashi" (bar from
-the zone's modelled split with its No route part [T-2215], none for a zone not loaded) and "120k inter-city trips per day on
-average to and from Yamanashi" (train blue, walking green, the rest red). One scale that depends on the zoom
+the zone's modelled split with its No route part [T-2215], none for a zone not loaded) and "120k trips per day between Yamanashi
+and other places" (every kind: long trips, commutes and everyday trips across its edge; T-4720) (train blue, walking green, the rest red). One scale that depends on the zoom
 alone, never on what is on screen [T-525, T-530]: 60,000 trips a day per px² of bubble area at
 zoom 6.5 (`TRIPS_PER_PX2`, `SCALE_ZOOM`), before the size slider, the radius times
 2^(0.35 x (zoom - 6.5)) (`ZOOM_GROWTH`), so bubbles shrink somewhat as the map zooms out.
@@ -462,7 +462,7 @@ with the zoom the same way [T-525, T-530]: 1,400 trips a day per px² at zoom 6.
 (the selected zone's hover: the inter-city line and its bar first, the local figure in brackets under it; the
 others: "N trips a day between A and B", a bar and the split "465k intercity, 309k commutes, 170k everyday"
 (zero kinds left out), all three kinds counted as the trip explorer counts them, asked from the workers when the
-hover first lands on the pair [T-4606]; the bubble's size and label still count two kinds), a fading line from each other bubble toward
+hover first lands on the pair [T-4606]; the bubble's size and label count the same three kinds, the everyday trips from the workers by partner [T-4610]), a fading line from each other bubble toward
 it (Lines to the selection, above), under the bubbles with no hover, so the
 selection shows from afar [T-520, T-858], and the city
 inspector (`ui/inspector/CityInspector.tsx`, T-600) has, under its title, an icon button (hover "Go to Philadelphia"; T-1439)

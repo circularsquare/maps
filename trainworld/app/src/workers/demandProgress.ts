@@ -2,7 +2,7 @@
 // pool reports through `ProgressHost`. The time model it reads is in demandLoadModel.ts.
 
 import { activeCity, type CityId } from "../game/cities";
-import { cityDemandViews } from "../game/demand";
+import { cityDemandViews, demandUpdating } from "../game/demand";
 import { choosing, noteLoad, gameLoadArmed, gameWait, loadProgress, quietLoad, solveLeft, startup, zoneLoads, zoneSteps, type ZoneStep } from "../game/loading";
 import { barPlace, type BarPlace, CACHE_SHOW_MS, GAME_MS, GUESS_SHARES, lastWait, loadPace, nextLeft, rememberPace, rememberWait, sameSize, type Pace, sharesOf, solveStage, STAGE_TEXT, stagedFraction, stageInHand, STEP_CAP, timeShare, type StageMs, zoneShare } from "../game/loadBar";
 import { clock } from "../game/clock";
@@ -118,6 +118,8 @@ export class DemandProgress {
     this.zoneProgress();
   }
 
+  /** T-3882: since when a cached result has been shown with its network's solve not sent (`zoneProgress`) */
+  private pendingSince: number | undefined;
   /** T-343, T-2552: each loading zone's bar as shown so far (its best and place) */
   zonePlaces = new Map<CityId, BarPlace>();
   /** T-421: a startup solve released at the view's final, remembered (LAST_SOLVE) at its own */
@@ -143,7 +145,16 @@ export class DemandProgress {
     // T-4264: the running solve's share by its units, where they bound its time left (null otherwise): a zone's bar
     // waiting on it passes half only on this
     const unitsShare = s && units?.bounded ? Math.max(1, now - s.sentAt) / (Math.max(1, now - s.sentAt) + units.ms) : null;
-    const left = st && s?.barrier && !s.rough ? { version: s.version, leftMs: nextLeft(was?.version === s.version ? was.leftMs : null, byUnits ?? st.left, was ? now - was.at : 0), at: now, bounded: byUnits !== null && !!units?.bounded } : null;
+    let left = st && s?.barrier && !s.rough ? { version: s.version, leftMs: nextLeft(was?.version === s.version ? was.leftMs : null, byUnits ?? st.left, was ? now - was.at : 0), at: now, bounded: byUnits !== null && !!units?.bounded } : null;
+    // T-3882: a cached result shown, its network's whole solve not sent yet (the packs still opening): no unit measures it,
+    // so a solve as this browser last took one stands in, counted down from when the wait began (never bounded)
+    const net = this.h.latest();
+    if (!left && !st && (!s || s.rough) && net && demandUpdating.peek() && this.h.cacheShown()) {
+      this.pendingSince ??= now;
+      const since = now - this.pendingSince;
+      const target = Math.max(solveEstimate(stopCount(net), "all") - since, 0.2 * since);
+      left = { version: -1, leftMs: nextLeft(was?.version === -1 ? was.leftMs : null, target, was ? now - was.at : 0), at: now, bounded: false };
+    } else this.pendingSince = undefined;
     // (an estimate that only counts down is not worth a render: the bars and the note count down between)
     const ends = (a: { leftMs: number | null; at: number }, b: { leftMs: number | null; at: number }) => (a.leftMs === null) === (b.leftMs === null) && Math.abs((a.at + (a.leftMs ?? 0)) - (b.at + (b.leftMs ?? 0))) < 1000;
     if (!left || !was || left.version !== was.version || !ends(left, was) || left.bounded !== was.bounded) solveLeft.value = left;

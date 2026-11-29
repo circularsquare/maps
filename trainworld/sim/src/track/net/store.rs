@@ -375,15 +375,17 @@ impl Network {
         (links, apart)
     }
 
-    /// A free node id for a new node (claimed when the op adding it is applied).
+    /// A free node id for a new node (claimed when the op adding it is applied). The lowest free one, so the ids a
+    /// preview freed past the end come back in the order a model opened from a save appends them (T-4457:
+    /// T-4457: a panic recovery makes the journalled edits again by id, `TrackApi::save_keeps_ids`).
     pub fn alloc_node(&mut self) -> u32 {
-        self.node_free.pop().unwrap_or_else(|| {
+        lowest_free(&mut self.node_free).unwrap_or_else(|| {
             self.grow_nodes();
             self.node_alive.len() as u32 - 1
         })
     }
     pub fn alloc_edge(&mut self) -> u32 {
-        self.edge_free.pop().unwrap_or_else(|| {
+        lowest_free(&mut self.edge_free).unwrap_or_else(|| {
             self.grow_edges();
             self.edge_alive.len() as u32 - 1
         })
@@ -959,4 +961,9 @@ impl Network {
         let p = &self.node_ports[n as usize];
         p.find(e, which).map(|i| p.side[i])
     }
+}
+
+fn lowest_free(free: &mut Vec<u32>) -> Option<u32> {
+    let i = free.iter().enumerate().min_by_key(|&(_, &id)| id)?.0;
+    Some(free.swap_remove(i))
 }

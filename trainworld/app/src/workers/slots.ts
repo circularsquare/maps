@@ -60,6 +60,10 @@ export const saves = {
   saveInFlight: null as Promise<boolean> | null,
   /** the next autosave is a save by hand: it goes to the account at once, with `force` (T-988) */
   byHandNext: false,
+  /** T-4457: a paid edit wants a save, which waits for a quiet moment (clock.worker.ts `tick`) */
+  due: false,
+  /** T-4457: a panic recovery is making the model again: no autosave writes the half-made one */
+  rebuilding: false,
   activeSlot: ORIGINAL_SLOT,
   activeLease: null as SlotLease | null,
   /** another tab saved this slot by hand and took its lease (T-1251): autosave stays off here */
@@ -539,7 +543,7 @@ export function autosave(): Promise<boolean> {
   if (saves.saveInFlight) return saves.saveInFlight.then(ok => saves.dirty && ok ? autosave() : ok);
   const api = host.api();
   if (!api || !saves.dirty) return Promise.resolve(true);
-  if (writeBlock(true)) return Promise.resolve(false);
+  if (saves.rebuilding || writeBlock(true)) return Promise.resolve(false);
   // T-677: a new game whose slot was never written is not kept while its network is empty
   if (saves.unwritten === saves.activeSlot && !api.nodes_info().length && !api.lines_info().length) {
     saves.dirty = saves.edited = false;
@@ -550,6 +554,7 @@ export function autosave(): Promise<boolean> {
   const force = saves.byHandNext;
   const wasEdited = saves.edited;
   saves.byHandNext = false;
+  saves.due = false;
   saves.dirty = saves.edited = false;
   const clips = takeClips(), clipsIn = clips.keys;
   saves.saveInFlight = (async () => {

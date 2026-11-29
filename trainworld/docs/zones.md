@@ -99,7 +99,12 @@ each zone gets there, within a cap of **1.5M**, by the **merge rule** (Anita, 20
   dead space has its one far neighbour as its biggest partner).
 - Failing that, a neighbour where the joined zone stays **compact**: it fills at least **75%** of
   its convex hull, or is no more than 0.05 less compact than the bigger part already was (a county
-  added on the edge of a coast). **Two cities never join by shape alone** (T-1191): when both zones
+  added on the edge of a coast), and **not across mountains** (Anita, 2026-11-29, T-4687): the
+  joined zone's people average no more than **0.30** more ground detour from their people centre
+  than the flatter part's people have from theirs (`MOUNTAIN_RISE`, `ground_detour.py`: ground km
+  over flat km, steep land counted at market_drives' slope penalty, highways and water flat). So
+  Yilan stays apart from Taiwan's east coast, and Canete from Huancayo across the Andes.
+  **Two cities never join by shape alone** (T-1191): when both zones
   hold the centroid of a GHSL urban centre of **100,000** or more (`CITY_POP`; **200,000** in China,
   a fifth of its floor as 100,000 is of 0.5M, T-1189), only the partner test can join them, so a
   city's zone just under the floor stays a zone (Saskatoon's, which would otherwise take Regina's
