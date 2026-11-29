@@ -104,8 +104,10 @@ Generate **total** all-mode trips, then let the player's network earn rail's sha
   pairs add up to the places' trips exactly, each end's share by its zones' departures over the
   normalisers and its attraction (T-377). Opposite totals are averaged.
   Pairs under 0.01 trips a day each way are never solved (no rail) and are left out of near places'
-  totals; far places' trips keep them, and so does the trip explorer, which adds a zone's such pairs
-  with a far place as one lump priced centre to centre [T-4720]. Distances are great circles [T-128]. Local
+  totals; far places' trips keep them, and so do the trip explorer, which adds a zone's such pairs
+  with a far place as one lump priced centre to centre [T-4720], and a selection's far-end place
+  bubbles [T-4759] (`Market::lumped`); its far 6 km zone bubbles [T-4759] too, those with 0.5 trips
+  or more. Distances are great circles [T-128]. Local
   outings taper over 40-80 km, so the two layers meet without a gap or double count.
 - **Market rows**: each place's row (`app/src/game/market-rows.json` by zone id, T-776: its zones' sums, centre, country, income,
   landmass, parking, its airports' drive times and direct flights, and its trips with every place
@@ -225,11 +227,11 @@ air by hours on the train: notes/T-712.md.
   The table keeps each as a ratio to the rule's at the places' centres. T-2424: each place's search
   is read also at the other place's market zones, so each zone has its own ratios towards that place
   over the centres' (kept where 10% or more off; zones within 5 km of the other centre, or on a
-  different number of ferries, keep the centres'). Every drive between two zones of the two places
-  (each zone pair, commutes and outings between zones, the trip explorer) is the rule's at its own
-  distance times the places' ratios times zone i's own towards j's place and zone j's towards i's,
-  so zones at a lake's end drive round less and zones across its widest part more; the corridor
-  split keeps the centres'. Within one place, beyond 1,500 km, across the Channel or the Tsugaru
+  different number of ferries, keep the centres'). Every longer trip's drive between two zones of the
+  two places (each zone pair, the trip explorer) is the rule's at its own distance times the places'
+  ratios times zone i's own towards j's place and zone j's towards i's, so zones at a lake's end
+  drive round less and zones across its widest part more; the corridor split keeps the centres'.
+  Commutes and outings between zones take the road km ratios alone, on the local car (below). Within one place, beyond 1,500 km, across the Channel or the Tsugaru
   Strait, or with no table, the rule. A car takes a *ferry* only where OSM maps a car ferry
   (`route=ferry` with `motor_vehicle`, `motorcar` or `vehicle` yes): 90 minutes (check-in, the wait for a
   sailing, loading and unloading) plus the crossing at 30 km/h, and a fare of $80 plus 50 cents a
@@ -270,7 +272,14 @@ OurAirports' large and medium airports with scheduled service within 150 km of i
 at least 1M passengers a year, the biggest eight; a route of 50,000 passengers a year is a direct
 flight (both from the flights project's FR24 file, read offline only). Commutes between zones
 choose rail or car as local commutes do, on the ratio curve of their costs (demand-mode.md 4.3,
-T-918; no walking between zones), the drive weighted 1.33 plus the work end's parking; their loads are the work purpose's [T-158]. Inter-city trips' period
+T-918; no walking between zones), the drive weighted 1.33 plus the work end's parking; their loads are the work purpose's [T-158].
+Their drive, and the everyday outings', is the local car's (demand-mode.md 4.3 "Driving", `local_drive`) [T-4721]:
+no 15 minutes to start, each end's first 2 km on local streets and up to 8 km more on main roads at that end's
+speeds, the road 1.25 times the straight line times the zone pair's routed road km ratio (its minutes ratio stays the
+longer trips': its fitted 24 minutes at the ends are what the street speeds stand for). Each end's speeds are the mean
+over its 6 km zone's sites, each at its 2 km zone's homes and jobs per km² of land (a 600 m site counting 0.36 km²),
+weighed as the access lists weigh the sites: people at the home end, jobs at the work end, people plus twice the jobs
+at an outing's activity end (`Streets`). Inter-city trips' period
 shares are 20/35/25/15/5%; their weekend factor 1.58.
 
 Not modelled yet: coach, a car carried by ferry between landmasses (car ferries count as no road,

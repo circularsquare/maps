@@ -196,8 +196,9 @@ impl IntercityApi {
             let (zh, zw) = (&m.zones[h], &m.zones[w]);
             let km = m.zone_km(zh, zw) as f32;
             let r = m.zone_rule(zh, zw);
-            let (rt, rk) = m.zone_ratios(&r, zh, zw);
-            let car = drive_min(km) * rt * pc.w_drive + zw.park + pc.car_own_min() + km * ROAD_DETOUR * rk * pc.car_own_km_min() + r.cross.at(FARE_MIN_PER_USD);
+            let (_, rk) = m.zone_ratios(&r, zh, zw);
+            let (drive, road) = local_drive(&pc, km, rk, zh.streets.home, zw.streets.work);
+            let car = pc.car_drive(drive, road) + zw.park + pc.car_own_min() + r.cross.at(FARE_MIN_PER_USD);
             let corridor = m.open_corridor(zh.place, zw.place);
             let band = pc.band_of_d2(km * km * 1e6) as u8;
             self.cpairs.push(CPair { c: c as u32, car, corridor, ride: km >= pc.ride_min_km, band, apart: islands() && !r.car });
@@ -217,8 +218,9 @@ impl IntercityApi {
             let (zh, za) = (&m.zones[h], &m.zones[a]);
             let km = m.zone_km(zh, za) as f32;
             let r = m.zone_rule(zh, za);
-            let (rt, rk) = m.zone_ratios(&r, zh, za);
-            let car = drive_min(km) * rt * pc.w_drive + za.park + pc.car_own_min() + km * ROAD_DETOUR * rk * pc.car_own_km_min() + r.cross.at(FARE_MIN_PER_USD);
+            let (_, rk) = m.zone_ratios(&r, zh, za);
+            let (drive, road) = local_drive(&pc, km, rk, zh.streets.home, za.streets.visit);
+            let car = pc.car_drive(drive, road) + za.park + pc.car_own_min() + r.cross.at(FARE_MIN_PER_USD);
             let w = ep.walk.min(0.999);
             self.epairs.push(EPairOn { e: e as u32, car, walk_e: w / (1. - w), ride: km >= pc.ride_min_km, band: pc.band_of_d2(km * km * 1e6) as u8, apart: islands() && !r.car });
         }

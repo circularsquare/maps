@@ -233,7 +233,8 @@ only reach stations on it. The city panel counts these trips as "No route" until
 ### By car
 
 - Road time from the distance and the place: fast highways in the middle, slow streets at the ends
-  where it's dense (3 km inside Manhattan about 12 minutes).
+  where it's dense (3 km inside Manhattan about 12 minutes). Commutes and everyday trips into a
+  neighbouring zone drive the same way.
 - Driving counts 1.33 a minute.
 - Parking: 7 minutes to park on every trip, plus a price where jobs are dense (none in suburbs, up
   to 50 perceived minutes in the densest centres), plus congestion charges (Manhattan, London).

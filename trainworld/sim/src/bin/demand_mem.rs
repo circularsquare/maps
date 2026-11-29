@@ -304,6 +304,14 @@ fn main() {
             }
         }
         println!("market loads hash {hm:016x}");
+        // T-4721: the market's own rail trips by kind (`part_summary`), which `rail trips` above leaves out
+        let mut s = [0f64; 6];
+        for q in 0..PERIODS {
+            for (k, v) in a.part_summary(q).into_iter().take(6).enumerate() {
+                s[k] += v;
+            }
+        }
+        println!("market rail trips: longer {:.4} of {:.1}, commutes {:.4} of {:.1}, outings {:.4} of {:.1}", s[1], s[0], s[3], s[2], s[5], s[4]);
     }
     // `--lines FILE`: boardings by line over the five periods, line,commutes and everyday,market
     if let Some(path) = get("--lines") {

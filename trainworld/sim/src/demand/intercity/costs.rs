@@ -105,6 +105,16 @@ pub(super) fn car_min(d: f32, park: f32) -> f32 {
 pub(super) fn routed_car(d: f32, park: f32, rt: f32, rk: f32, usd_km: f32) -> Cost {
     Cost { min: drive_min(d) * rt + park / LONG_OCCUPANCY, usd: d * ROAD_DETOUR * rk * usd_km / LONG_OCCUPANCY }
 }
+/// T-4721: a commute's or everyday outing's drive across a zone line between zones `km` apart whose
+/// ends' streets are `a` and `b` (`Streets`): the local car's (`Params::drive_min_f`) on a road
+/// `ROAD_DETOUR` times the zone pair's routed road km ratio `rk` (`Market::zone_ratios`) times the
+/// straight line. Real minutes and road km. The routed minutes ratio stays the longer trips': it holds
+/// the routed drive's fitted 24 minutes at the ends against the rule's 15 (pipeline/market_drives.py),
+/// which the ends' street speeds stand for here.
+pub(super) fn local_drive(p: &Params, km: f32, rk: f32, a: (f32, f32), b: (f32, f32)) -> (f32, f32) {
+    let f = ROAD_DETOUR * rk;
+    (p.drive_min_f(km * 1000., f, a, b), km * f)
+}
 /// A car carried over water by a shuttle or ferry where the landmass's fixed link takes no cars
 /// at its own price (T-712): the fare per car in dollars and the minutes beyond the straight drive.
 pub(super) struct Crossing {

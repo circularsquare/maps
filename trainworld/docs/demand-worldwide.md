@@ -1332,7 +1332,8 @@ notes/T-420.md has the tables.
   the rule 10.0%). Free flow: dense corridors come out 10-13% fast against traffic. A ferry over open
   water, one simple price everywhere. Check: a fuel price and toll regime per country; a few routed
   drives between its biggest places against OSRM's.
-- **Commutes between zones** (T-276, docs/zones.md 4). One gravity over every zone pack, each
+- **Commutes between zones** (T-276, docs/zones.md 4). Their car, and the outings', is the local car from each
+  end's density (T-4721), so it carries over as the local car does. One gravity over every zone pack, each
   pack's own curve and border factor inside it, region pairs across packs from the pack holding
   both, else the country's admin-1 default (US 0.23, Japan 0.5), else the pack-line default 0.5
   (`pack_line_default`; Japan's census fit was 0.4, raised by Anita in T-1163), national borders

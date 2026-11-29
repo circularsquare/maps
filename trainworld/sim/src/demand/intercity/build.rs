@@ -208,7 +208,7 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
         let f = frames[zi_];
         for k in 0..nz {
             let land = zin.zone_land.get(k).map_or(MAIN_LAND, |&l| if l == MAIN_LAND || l >= 0 { l } else { place_land(place, l) });
-            mz.push(Zone { x: 0., y: 0., u: [0.; 3], pop: 0., w_attr: 0., jobs: 0., g: 0., t: 0., a: 0., ta: 0., place, park: 0., gid: places[place].off + k as u32, dep: 0., tour: 0., land });
+            mz.push(Zone { x: 0., y: 0., u: [0.; 3], pop: 0., w_attr: 0., jobs: 0., g: 0., t: 0., a: 0., ta: 0., place, park: 0., gid: places[place].off + k as u32, dep: 0., tour: 0., land, streets: Streets::default() });
         }
         let s_inc = zin.inc.min(1.).powf(rule.eps);
         let total_pop: f64 = zin.sites.pop.iter().sum();
@@ -352,6 +352,10 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
         groups.push(Group { frame: gkeys[g], lo: group_lo[g], city: c, kz, kplace });
     }
     groups.sort_by_key(|g| g.lo);
+    let streets = zone_streets(&groups, &cell_zone, mz.len(), &commute_params());
+    for (z, s) in mz.iter_mut().zip(streets) {
+        z.streets = s;
+    }
     // ---- a closed world: each zone's normaliser over the others (the old pack's market)
     let ground_km = |a: &Zone, b: &Zone| if ground { chord_km(&a.u, &b.u) } else { ((a.x - b.x).hypot(a.y - b.y) / 1000.) as f64 };
     if closed {
@@ -675,6 +679,35 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
     m.site_key = site_key;
     m.set_tourism(&attractions);
     Ok(m)
+}
+/// T-4721: each of the `n` zones' `Streets`, from the groups' sites (`cell_zone`: each global site's
+/// zone) at `p`'s street speeds.
+fn zone_streets(groups: &[Group], cell_zone: &[usize], n: usize, p: &Params) -> Vec<Streets> {
+    // per zone and end (home, work, visit): the weight, then the weighted local and main-road minutes
+    let mut s = vec![[0f64; 9]; n];
+    for g in groups {
+        let dens = g.kz.density();
+        for c in 0..g.city.len() {
+            let (l, m) = p.place_min_per_km(dens[g.kz.cell_zone[c] as usize]);
+            // (a group's `jobs` are attractions)
+            let (pop, attr) = (g.city.pop[c] as f64, g.city.jobs[c] as f64);
+            let e = &mut s[cell_zone[g.lo + c]];
+            for (k, w) in [pop, ((attr - pop) / 2.).max(0.), attr].into_iter().enumerate() {
+                e[3 * k] += w;
+                e[3 * k + 1] += w * l as f64;
+                e[3 * k + 2] += w * m as f64;
+            }
+        }
+    }
+    let open = p.place_min_per_km(0.);
+    s.iter()
+        .map(|e| {
+            // an end with no weight (a zone with no jobs) takes the attraction's; a zone with no one, open country's
+            let at = |k: usize| (e[3 * k] > 0.).then(|| ((e[3 * k + 1] / e[3 * k]) as f32, (e[3 * k + 2] / e[3 * k]) as f32));
+            let end = |k: usize| at(k).or(at(2)).unwrap_or(open);
+            Streets { home: end(0), work: end(1), visit: end(2) }
+        })
+        .collect()
 }
 /// T-377: the packs of the places a worker has open, parsed once, and the world they belong to;
 /// `market` composes them into a market (the worker does so whenever a pack opens or closes).

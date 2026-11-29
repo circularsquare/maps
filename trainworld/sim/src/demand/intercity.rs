@@ -930,6 +930,20 @@ struct Zone {
     /// T-2216 stage 2: its land (`zone_lands`): `MAIN_LAND` (its place's `road`), a world landmass,
     /// or an island of its pack's own (`place_land`); two zones on two lands have no car between them
     land: i64,
+    /// T-4721: its streets where its commutes and outings across a zone line start or end
+    streets: Streets,
+}
+/// T-4721: a 6 km zone's streets where its commutes and everyday outings across a zone line start or
+/// end, as the local car meets them (`Params::place_min_per_km`: minutes a km on local streets, on
+/// main roads): the mean over its sites, each at its 2 km ride zone's homes and jobs per km² of land
+/// (`ride_zones`), weighted as the access lists weigh the sites (`set_access`): by people at the home
+/// end, by jobs at a commute's work end, by attraction (people plus twice the jobs) at an outing's
+/// activity end.
+#[derive(Clone, Copy, Default, Debug)]
+struct Streets {
+    home: (f32, f32),
+    work: (f32, f32),
+    visit: (f32, f32),
 }
 /// T-2216: a pack's own island (`local_land`) as a number no other place's island or any world
 /// landmass has.

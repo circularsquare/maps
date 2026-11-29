@@ -194,6 +194,9 @@ falling towards 16.5 km/h where it is dense, half way at 5,000 per km² (T-090's
 speed 10% quicker, T-938). So a dense end slows only its
 own last 10 km: 3 km inside Manhattan takes about 12 minutes, Brooklyn to Midtown (10 km) about
 27, 25 km between suburbs about 25, and 60 km from a suburb into a 30,000/km² centre about 65.
+Commutes and everyday outings across a zone line drive the same way (T-4721): each end's speeds are the mean over
+its 6 km market zone's sites, and the road is 1.25 times the straight line times the zone pair's routed road km
+ratio (docs/regional.md 5.1).
 
 **Parking** (T-380, T-372; `Params::park_parts`). At the destination every driver pays `park_min`, 7
 perceived minutes (T-636, T-637; the base of every car trip, with the ownership cost below), to park and any congestion charge there; a paid space costs `15 x ln(d / 3,000)` more per

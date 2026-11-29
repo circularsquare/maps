@@ -3216,3 +3216,58 @@ fn longer_trips_see_the_tram_lines_as_commutes_do() {
     let (with, without) = (on(a.board(0)), on(plain.board(0)));
     assert!(with > 0. && (with - without).abs() > 1e-3 * without, "tram riders {with} with the flags, {without} without");
 }
+
+/// T-4721: a commute and an outing across a zone line drive as the local car does: each end's street
+/// speeds from its 2 km zones' homes and jobs per km² of land (a 600 m site counting its area in whole
+/// cells), weighed by people at home, by jobs at work and by attraction at the activity, on the rule's
+/// road with no routed table; then the work or activity zone's parking and the ownership cost.
+#[test]
+fn commutes_and_outings_across_a_zone_line_take_the_local_car() {
+    // a 2 km block of 3 x 3 sites 600 m apart starting `x0` km east, each with `pop` people and `jobs` jobs
+    let block = |x0: f64, pop: f64, jobs: f64| -> Vec<(f64, f64, f64, f64)> { (0..9).map(|k| (x0 + 0.3 + 0.6 * (k % 3) as f64, 0.3 + 0.6 * (k / 3) as f64, pop, jobs)).collect() };
+    // place 0 a block of homes; place 1, about 4 km east, a block of jobs and 4 km on, in the same 6 km
+    // zone, a block of homes
+    let mut v: serde_json::Value = serde_json::from_str(&zpack(0, (0., 50.), "AA", 1.0, 0, &block(0., 1000., 100.))).unwrap();
+    let mut s1 = block(0., 50., 3000.);
+    s1.extend(block(4., 2000., 20.));
+    let p1 = zpack(1, (0.06, 50.), "AA", 1.0, 0, &s1);
+    v["commute_home"] = serde_json::json!([0]);
+    v["commute_place"] = serde_json::json!([1]);
+    v["commute_work"] = serde_json::json!([0]);
+    v["commute_trips"] = serde_json::json!([500.]);
+    v["everyday_home"] = serde_json::json!([0]);
+    v["everyday_place"] = serde_json::json!([1]);
+    v["everyday_zone"] = serde_json::json!([0]);
+    v["everyday_kind"] = serde_json::json!([0]);
+    v["everyday_trips"] = serde_json::json!([300.]);
+    v["everyday_walk"] = serde_json::json!([0.1]);
+    let packs = vec![v.to_string(), p1];
+    let mut a = IntercityApi::new(&composition(&packs, Some(&rows_json(&packs)))).unwrap();
+    // a station at each zone's centre
+    let (h, w) = (a.m.places[0].off as usize, a.m.places[1].off as usize);
+    let ((x0, y0), (x1, y1)) = (lonlat_of(&a.m.zones[h].u), lonlat_of(&a.m.zones[w].u));
+    let km = a.m.zone_km(&a.m.zones[h], &a.m.zones[w]) as f32;
+    let s = km / 40. * 3600.;
+    a.set_network_ll(&[x0, y0, x1, y1], &[2], &[0, 1], &[s, 0., s, 0., s, 0., 0., s, 0., s, 0., s], &[6., 6., 6.], &[4.]).unwrap();
+    a.set_fares(1.5, 0.1, &[km, 0., 0., km]).unwrap();
+    assert!(a.cpairs.len() == 1 && a.epairs.len() == 1, "{} commutes, {} outings", a.cpairs.len(), a.epairs.len());
+    let p = commute_params();
+    let land = (9. * 0.36 / CELL_KM2).round() * CELL_KM2;
+    let streets = |dens: f32| p.place_min_per_km(dens / land);
+    // a mean of the ends' minutes a km over the blocks, by weight
+    let mean = |ends: &[(f32, (f32, f32))]| {
+        let w: f32 = ends.iter().map(|e| e.0).sum();
+        (ends.iter().map(|e| e.0 * e.1 .0).sum::<f32>() / w, ends.iter().map(|e| e.0 * e.1 .1).sum::<f32>() / w)
+    };
+    let home = streets(9. * 1100.);
+    let (jobs_block, homes_block) = (streets(9. * 3050.), streets(9. * 2020.));
+    let work = mean(&[(9. * 3000., jobs_block), (9. * 20., homes_block)]);
+    let visit = mean(&[(9. * 6050., jobs_block), (9. * 2040., homes_block)]);
+    let zw = &a.m.zones[w];
+    let car = |end: (f32, f32)| p.car_drive(p.drive_min_f(km * 1000., ROAD_DETOUR, home, end), km * ROAD_DETOUR) + zw.park + p.car_own_min();
+    for (got, want) in [(a.cpairs[0].car, car(work)), (a.epairs[0].car, car(visit))] {
+        assert!((got - want).abs() < 1e-3 * want, "car {got} against the local car's {want}");
+    }
+    // the ends differ, so each is weighed its own way
+    assert!(car(work) - car(visit) > 0.05, "{} {}", car(work), car(visit));
+}
