@@ -105,9 +105,15 @@ const FINE_STEP_M = 25, FINE_GAP_M = 100, FINE_GAP_P = 4;
 
 const quantile = (v: ArrayLike<number>, f: number) => { const s = Float64Array.from(v).sort(); return s.length ? s[Math.min(s.length - 1, Math.floor(f * s.length))] : 0; };
 
+/** the lines alone, as a share's drawing needs them: no carried map, so no water, borders or thin lines (T-3642) */
+export type SheetLinesOnly = Omit<SheetLines, "carry">;
+
 /** Lays graph `g` out on `sheet` and carries the map with its stations; `progress` (0 to 1) for a loading bar; `keep`
- * the stations whose hops are straightened one by one (`sheetLayout`). */
-export function sheetLines(g: DiagramGraph, sheet: Sheet, o: SheetLinesOptions = SHEET_LINES, progress?: (share: number) => void, keep?: ArrayLike<number>): SheetLines {
+ * the stations whose hops are straightened one by one (`sheetLayout`). With `layoutOnly` the carry is left out (it is the
+ * map's, not the layout's: on all Japan about a third of the time) and the layout takes the whole of `progress`. */
+export function sheetLines(g: DiagramGraph, sheet: Sheet, o?: SheetLinesOptions, progress?: (share: number) => void, keep?: ArrayLike<number>): SheetLines;
+export function sheetLines(g: DiagramGraph, sheet: Sheet, o: SheetLinesOptions, progress: ((share: number) => void) | undefined, keep: ArrayLike<number> | undefined, layoutOnly: true): SheetLinesOnly;
+export function sheetLines(g: DiagramGraph, sheet: Sheet, o: SheetLinesOptions = SHEET_LINES, progress?: (share: number) => void, keep?: ArrayLike<number>, layoutOnly = false): SheetLines | SheetLinesOnly {
   const t0 = performance.now(), ms: Record<string, number> = {};
   let tl = t0;
   const tick = (k: string) => { const t = performance.now(); ms[k] = Math.round(t - tl); tl = t; };
@@ -180,8 +186,12 @@ export function sheetLines(g: DiagramGraph, sheet: Sheet, o: SheetLinesOptions =
   const last: LastPlaces = new Map();
   for (let i = 0; i < n; i++) last.set(g.key[i], [WX[i] * K, WY[i] * K, WX[i] * K, WY[i] * K]);
   // the layout about 0.6 of the time, the carry the rest
-  const layout = layoutDiagram(g2, { ...dialled(0), puDiv: medH, sheet: { pairs: Float64Array.from(sp), wGeo: o.wGeo, keep } }, last, progress && ((s) => progress(0.6 * s)));
+  const layout = layoutDiagram(g2, { ...dialled(0), puDiv: medH, sheet: { pairs: Float64Array.from(sp), wGeo: o.wGeo, keep } }, last, progress && ((s) => progress((layoutOnly ? 1 : 0.6) * s)));
   tick("layout");
+  if (layoutOnly) {
+    ms.total = Math.round(performance.now() - t0);
+    return { graph: g2, k: K, layout, info: { seaPairs: sp.length / 5, carryRounds: [], carryIters: [], offLand: 0, ms } };
+  }
 
   // ---- the carry
   const fin = sheetFinest(sheet), gw = fin.gw, gh = fin.gh, N = gw * gh, { h, x0, y0 } = sheet.mesh;

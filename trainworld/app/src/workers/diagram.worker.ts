@@ -19,7 +19,7 @@ import { placeCityNames, type CityNames, type ZoneLabel } from "../diagram/cityN
 import { groundSea, realWater, type GroundSea, type RealWater, type WaterMask } from "../diagram/waterReal";
 import type { DiagramWater } from "../diagram/water";
 import { rubberSheet, sheetWarp, type Sheet } from "../diagram/sheet";
-import { carryMap, riverCellM, setCarrySolver, SHEET_LINES, sheetLayout, sheetMap, type CarrySolverMaker, type SheetLines } from "../diagram/sheetLines";
+import { carryMap, riverCellM, setCarrySolver, SHEET_LINES, sheetLayout, sheetLines, sheetMap, type CarrySolverMaker, type SheetLines } from "../diagram/sheetLines";
 import { wasmCarrySolver } from "../diagram/carryWasm";
 import { thinLines, type ThinDrawn, type ThinIn } from "../diagram/thin";
 import { fetchRange } from "./rangeFetch";
@@ -33,7 +33,7 @@ export type ZoneFrame = [number, number, number];
 /** a zone's cities and towns (villages where it has none) as mercator x, y (0 to 1), with their widths */
 export type ZoneTowns = { name: string; width: number; x: number; y: number; big: boolean }[];
 export type ToDiagram =
-  | { kind: "graph"; graph: DiagramGraph; names: DiagramNames; seq: number; zones?: ZoneOutlines; frame: ZoneFrame; water: boolean; sheet: { packs: string; zones: string[]; carryJs?: boolean }; keep?: number[] }
+  | { kind: "graph"; graph: DiagramGraph; names: DiagramNames; seq: number; zones?: ZoneOutlines; frame: ZoneFrame; water: boolean; sheet: { packs: string; zones: string[]; carryJs?: boolean }; keep?: number[]; lite?: boolean }
   | { kind: "zones"; zones: ZoneOutlines }
   | { kind: "towns"; towns: { id: string; list: ZoneTowns }[] }
   /** T-3360: the bus and ferry lines for a layout still drawn, its graph's metres */
@@ -139,6 +139,7 @@ async function onSheet(m: Extract<ToDiagram, { kind: "graph" }>, at: { packs: st
   const sheet = rubberSheet(m.graph, { masks: got, frame, sea });
   const t3 = performance.now();
   progress(0.1);
+  if (m.lite) return liteLayout(m, sheet, progress);
   // the narrow rivers on the ground, with the water on (kept while the stations and tracks are the same)
   let rivers: RealWater | null = null;
   const cellM = riverCellM(m.graph);
@@ -162,6 +163,18 @@ async function onSheet(m: Extract<ToDiagram, { kind: "graph" }>, at: { packs: st
   const { raster: _, ...posted } = sheet;
   (self as unknown as Worker).postMessage({ kind: "sheet", seq: m.seq, sheet: posted, ms: { masks: t1 - t0, ground: t2 - t1, sheet: t3 - t2, lines: t4 - t3r, rivers: t3r - t3, map: t6 - t5 }, lines: { ...lines.info, map: map.info } } satisfies FromDiagram);
   (self as unknown as Worker).postMessage({ kind: "layout", seq: m.seq, graph: m.graph, layout, drawing: d, names, ms: { drawing: t5 - t4, names: 0, borders: t6 - t5, cities: 0 } } satisfies FromDiagram);
+}
+
+/** T-3642: a layout for a share (the page's `lite`): the lines on the sheet, drawn and named, and nothing of the map. The shared
+ * drawing has no water, borders or city names, so the carry, the map and the rivers (a third of the time on all Japan) are
+ * left out, and nothing is kept for borders or thin lines to be added to later. */
+function liteLayout(m: Extract<ToDiagram, { kind: "graph" }>, sheet: Sheet, progress: (share: number) => void) {
+  const t0 = performance.now();
+  const { graph: g, layout } = sheetLines(m.graph, sheet, SHEET_LINES, (s) => progress(0.1 + 0.8 * s), undefined, true);
+  const d = drawing(g, layout);
+  const names = placeNames(g, layout, d, m.names.text, m.names.width, m.names.width2, m.names.fontPx);
+  progress(0.95);
+  (self as unknown as Worker).postMessage({ kind: "layout", seq: m.seq, graph: m.graph, layout, drawing: d, names, ms: { drawing: performance.now() - t0, names: 0, borders: 0, cities: 0 } } satisfies FromDiagram);
 }
 
 /** the carry's solver in WASM (T-2589), from the track module, loaded with the first sheet; null if it did not load (the

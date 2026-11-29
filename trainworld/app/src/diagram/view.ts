@@ -157,8 +157,9 @@ function nearestNode(s: Shown, lng: number, lat: number, among?: Iterable<number
   return best;
 }
 
-/** a region laid out (T-3448): its sig, the seq it came with, its stations' keys and whether its water was asked for */
-type LaidOut = Part & { seq: number; sig: string; keys: Set<number>; water: boolean; frame: ZoneFrame; box: [number, number, number, number]; thinSig?: string; thinAsk?: number };
+/** a region laid out (T-3448): its sig, the seq it came with, its stations' keys and whether its water was asked for; `lite`
+ * (T-3642) when it was laid out for a share alone: lines and names, no map, so the diagram lays it out again */
+type LaidOut = Part & { seq: number; sig: string; keys: Set<number>; water: boolean; lite?: boolean; frame: ZoneFrame; box: [number, number, number, number]; thinSig?: string; thinAsk?: number };
 
 /** of `among`, the node whose place in `xs`, `ys` is nearest (x, y); -1 for none */
 function nearestOf(xs: ArrayLike<number>, ys: ArrayLike<number>, x: number, y: number, among: Iterable<number>): number {
@@ -573,7 +574,7 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
   /** the regions laid out, by their sig: the plan's, and old ones drawn until the region that replaces them is */
   const parts = new Map<string, LaidOut>();
   /** per layout asked for, its region's sig and whether its water was asked for */
-  const sigOfSeq = new Map<number, { sig: string; water: boolean; frame: ZoneFrame; box: [number, number, number, number] }>();
+  const sigOfSeq = new Map<number, { sig: string; water: boolean; lite: boolean; frame: ZoneFrame; box: [number, number, number, number] }>();
   /** T-3409: whether what is shown is of chosen cities alone; the sigs of the whole network's regions, whose layouts are
    * kept while cities are chosen (so going back to the whole network lays nothing out when it has not changed); and the
    * whole network's regions a share waits for while cities are chosen */
@@ -603,7 +604,7 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
     const water = diagramWater.peek();
     plan = planOf(graphs);
     if (!cut) keepSigs = new Set(plan.map((p) => p.sig));
-    queue = plan.filter((p) => { const had = parts.get(p.sig); return !had || (water && !had.water); });
+    queue = plan.filter((p) => { const had = parts.get(p.sig); return !had || (water && !had.water) || (had.lite && diagramShown.peek()); });
     queueWhole();
     lastBoxes = plan.map((p) => p.box);
     if (!queue.length) compose();
@@ -627,7 +628,7 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
     if (!diagramShown.peek()) return;
     // T-3825: after the cities change, every region of the new plan counts until it is laid out, though the old drawing covers it
     if (choice === "asked") return void (diagramProgress.value = 0);
-    const left = plan.filter((p) => !parts.has(p.sig) && (choice === "laying" || !drawnParts.some((q) => p.graph.key.some((k) => q.keys.has(k))))).length;
+    const left = plan.filter((p) => (!parts.has(p.sig) || parts.get(p.sig)!.lite) && (choice === "laying" || !drawnParts.some((q) => p.graph.key.some((k) => q.keys.has(k))))).length;
     if (!left && choice === "laying") choice = null;
     diagramProgress.value = left ? Math.min(1, (plan.length - left + layoutShare) / plan.length) : null;
   };
@@ -684,8 +685,10 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
     busy = true;
     // the rubber sheet (T-2568, T-2580), from the water masks of the zones its box meets (T-2591)
     const sheet = { packs: DATA_BASE, zones: zonesTouching(...sheetZoneBox(next.box)).map((c) => c.id), ...(perfOff("carryWasm") ? { carryJs: true } : {}) };
-    sigOfSeq.set(++seq, { sig: next.sig, water: diagramWater.peek(), frame: next.frame, box: next.box });
-    worker!.postMessage({ kind: "graph", graph: next.graph, names: next.names, seq, frame: next.frame, zones: newZones(next.box), water: diagramWater.peek(), sheet, keep: [...parts.values()].map((p) => p.seq) } satisfies ToDiagram);
+    // T-3642: a share with the diagram down wants only the lines and names (the shared drawing has no water or borders)
+    const lite = !diagramShown.peek() && forShare.length > 0, water = !lite && diagramWater.peek();
+    sigOfSeq.set(++seq, { sig: next.sig, water, lite, frame: next.frame, box: next.box });
+    worker!.postMessage({ kind: "graph", graph: next.graph, names: next.names, seq, frame: next.frame, zones: lite ? [] : newZones(next.box), water, sheet, keep: [...parts.values()].map((p) => p.seq), ...(lite ? { lite } : {}) } satisfies ToDiagram);
   };
   /** the parts drawn and how each is placed, as last composed */
   let drawnParts: LaidOut[] = [], drawnAt: Placed[] = [];
@@ -746,7 +749,7 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
     const ins = thinInputs(list, cutNow ? inside : null);
     list.forEach((p, i) => {
       const sig = thinSig(ins[i]);
-      if (sig === p.thinSig) return;
+      if (sig === p.thinSig || p.lite) return;
       (p.thinSig = sig), (p.thinAsk = ++thinAsks);
       worker!.postMessage({ kind: "thin", seq: p.seq, lines: ins[i], ask: p.thinAsk } satisfies ToDiagram);
     });
@@ -904,7 +907,12 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
         layoutShare = 0;
         const { graph, layout, drawing: d, names } = e.data, asked = sigOfSeq.get(e.data.seq);
         sigOfSeq.delete(e.data.seq);
-        if (asked) parts.set(asked.sig, { graph, x: layout.x, y: layout.y, d, names, seq: e.data.seq, sig: asked.sig, keys: new Set(graph.key), water: asked.water, frame: asked.frame, box: asked.box });
+        if (asked) parts.set(asked.sig, { graph, x: layout.x, y: layout.y, d, names, seq: e.data.seq, sig: asked.sig, keys: new Set(graph.key), water: asked.water, lite: asked.lite, frame: asked.frame, box: asked.box });
+        // T-3642: the diagram opened while a share's layout came: that region is laid out again with its map
+        if (asked?.lite && diagramShown.peek()) {
+          const again = plan.find((p) => p.sig === asked.sig);
+          if (again && !queue.some((q) => q.sig === again.sig)) queue.push(again);
+        }
         compose();
         const s = shown;
         // for checks and `?debug=1`: the last layout's figures and how to frame a station
