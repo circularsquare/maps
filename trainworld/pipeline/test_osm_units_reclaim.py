@@ -27,6 +27,29 @@ class Reclaim(unittest.TestCase):
         sea = box(0.3, -1, 1, 1).union(box(-1, -1, 0.2, -0.5))
         self.assertEqual(ou.reclaimed([a], sea, LAT), [])
 
+    def _isle(self, x0, x1):
+        a = box(0.00, 0.00, 0.10, 0.02)
+        b = box(0.30, 0.00, 0.40, 0.02)     # far off: the island's nearest unit is A
+        isle = box(x0, 0.005, x1, 0.015)
+        sea = box(-0.5, -0.5, 0.8, 0.5).difference(a).difference(b).difference(isle)
+        return [a, b], sea, isle
+
+    def test_island_across_a_strait_joins_the_nearest_unit(self):
+        geoms, sea, isle = self._isle(0.103, 0.109)       # 330 m off A's east shore
+        got = ou.reclaimed(geoms, sea, LAT)
+        self.assertEqual([j for j, _ in got], [0])
+        self.assertAlmostEqual(got[0][1].area, isle.area, places=6)
+
+    def test_island_reaching_far_out_is_kept_whole(self):
+        a = box(0.00, 0.00, 0.10, 0.02)
+        isle = box(0.103, 0.005, 0.125, 0.015)       # 2.4 km long, 330 m off the shore
+        sea = box(-0.5, -0.5, 0.8, 0.5).difference(a).difference(isle)
+        self.assertEqual([j for j, _ in ou.reclaimed([a], sea, LAT)], [0])
+
+    def test_island_beyond_the_strait_stays_out(self):
+        geoms, sea, _ = self._isle(0.115, 0.120)          # 1.6 km off
+        self.assertEqual(ou.reclaimed(geoms, sea, LAT), [])
+
     def _bay(self):
         a = box(0.00, 0.00, 0.10, 0.02)
         sea = box(-0.5, -0.5, 0.5, 0.0)
