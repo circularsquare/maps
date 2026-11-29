@@ -238,7 +238,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   production build exists for each shipped pack (it copies the registry's packs, so nothing more
   needs listing). Last, `zone_outlines.py` rewrites `data/packs/outlines.json`, the coarse outline of
   every registered zone with the sea off its coast (T-800, T-1145; over the run's `--jobs`, with its sea work kept in `data/work/zone_outlines_cache`, T-1977: about 4.5 minutes at 4 jobs from an empty cache, under a minute when a few zones changed; a failure only prints a warning and leaves the old file, so
-  the new zones have no outline until their pack loads), then `realms.py` writes each zone's realm
+  the new zones have no outline until their pack loads; a boundary is written without hairline spikes, `boundary_spikes.py`, T-4722: `scan` lists any left), then `realms.py` writes each zone's realm
   and `data/packs/realms.geojson` (T-975, about 1.5 minutes; a failure leaves both as they were, and
   a zone without a realm always shows), then `zone_aliases.py` rewrites
   `app/src/game/zone-aliases.json`, the search aliases of every zone (T-836, seconds; the same

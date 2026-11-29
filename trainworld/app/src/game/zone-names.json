@@ -273,6 +273,7 @@
 "lba": {"name": "Quzhou", "aliases": ["Kecheng", "Lanxi"]},
 "hoa": {"name": "Yuxi", "aliases": ["Hongta"]},
 "zej": {"name": "Shaoguan", "aliases": ["Zhenjiang"]},
+"dny": {"name": "Zhenjiang", "aliases": ["Danyang"]},
 "bln": {"name": "Suihua", "aliases": ["Beilin"]},
 "mua": {"name": "Heze", "aliases": ["Mudan"]},
 "lgh": {"name": "Yongzhou", "aliases": ["Qidong", "Lengshuitan"]},

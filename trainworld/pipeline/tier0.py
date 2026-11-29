@@ -102,6 +102,7 @@ from shapely.geometry import mapping, shape
 
 import build_city as b
 import netget
+from boundary_spikes import without_spikes
 import packio
 
 GHSL = "https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/{group}/{product}/V1-0/tiles/{product}_V1_0_R{r}_C{c}.zip"
@@ -592,7 +593,7 @@ def build_boundary(city, cfg):
         drawn, source = cfg["boundary_drawn"]()
         geom = mapping(drawn)
     else:
-        geom = mapping(merged.simplify(0.0003, preserve_topology=True))
+        geom = mapping(without_spikes(merged.simplify(0.0003, preserve_topology=True)))  # T-4722
         source = f"tier 0: {os.path.basename(cfg['boundary_file'])}"
     out = {"type": "FeatureCollection", "features": [{
         "type": "Feature", "properties": {"city": city, "source": source},

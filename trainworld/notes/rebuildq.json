@@ -2524,6 +2524,49 @@
       "when": "any",
       "est_min": 120,
       "note": "both centres lay in a neighbour's outline (mwh in meu's, mso in hpa's across the Moei), so the gate's jump to the centre would fail; about 1 core-min a build; exit 3 names the restore.py undo; Tabatinga (tbt) takes its centre through t3747-br; notes/T-4366.md"
+    },
+    {
+      "id": "t4722-spikes",
+      "task": "T-4722",
+      "what": "the 115 pack outlines with a hairline spike (Karbala's runs 59 km across the zone) written again without it, no area change",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/boundary_spikes.py",
+        "fix"
+      ],
+      "cores": 1,
+      "writes": [
+        "packs"
+      ],
+      "hold": "T-4722 lands: the script is in no tree but its own before that",
+      "est_min": 3,
+      "note": "reads and rewrites data/packs/*.boundary.geojson only; boundary_spikes.py scan lists them first; notes/T-4722.md"
+    },
+    {
+      "id": "t4722-outlines",
+      "task": "T-4722",
+      "what": "the zones' coarse outlines (outlines.json) cut again from the cleaned boundaries",
+      "kind": "rebuild",
+      "after": [
+        "t4722-spikes"
+      ],
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/zone_outlines.py",
+        "--jobs",
+        "{cores}"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs"
+      ],
+      "hold": "T-4722 lands (waits on t4722-spikes too)",
+      "est_min": 10,
+      "note": "the sea work is cached, so a run redoes only the zones whose boundaries changed (docs/world-run.md says when outlines are rebuilt); notes/T-4722.md"
     }
   ]
 }
