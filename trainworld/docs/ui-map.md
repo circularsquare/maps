@@ -177,9 +177,12 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
 - **Single-lead crossovers** [T-3161, `leadStrokes` in `map/network.ts`, from `TrackApi::track_rows`]: close in
   only, where single track that runs both ways joins one track of double track at a junction, the link the move
   table gives it to the double's other track is drawn as the turn-back crossovers are: one diagonal
-  40 m long along the double leaving the node on the other side, from the joined track at the node
-  to the other track, faded unless both pieces are built. It shows where the flat-junction badge's
-  crossing is. One-way single track draws none.
+  40 m long (half the double where that is shorter) along the double leaving the node on the other side, from the
+  joined track at the node to the other track, faded unless both pieces are built. It shows where the flat-junction
+  badge's crossing is. One-way single track draws none. A line whose trains take it (coming off that single track onto
+  the other track, or going on to it) is drawn along it: that track's end of the line's stroke starts on the joined
+  track and crosses over as the diagonal does (T-4750, `lineLeads` and `leadLane` in `map/network.ts`). Its trains
+  still keep to their side up to the node.
 - **Passing tracks** [T-2233, `passingTracks` in `map/network.ts`, `passingState` in
   `map/renderer.ts`]: from zoom 14, a station with passing tracks on double track has an outer
   track either side in bare-track grey, along the platform and bowing back onto the running track

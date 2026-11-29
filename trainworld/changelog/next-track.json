@@ -2,6 +2,14 @@
   "release": "next-track",
   "items": [
     {
+      "text": "fixed lines drawn jumping between tracks where single track joins double track",
+      "area": "schematic",
+      "fix": true,
+      "task": "T-4750",
+      "by": "draw4750",
+      "at": "2026-11-29"
+    },
+    {
       "text": "fixed a line ending at a one-way station stopping there both ways",
       "area": "track",
       "fix": true,

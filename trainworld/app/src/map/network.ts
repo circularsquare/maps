@@ -1062,6 +1062,16 @@ function sideLane(ec: EdgeEntry, t: number): LanePoints {
   return (ec.sides[t] = { lpts: trackPoints(ec.pts, ec.offs.slice(t * 3, t * 3 + 3)).lpts, lane: 0, src: null });
 }
 
+/** T-4750: a piece's tracks as a line's ribbon is drawn along them where its trains take a single-lead crossover at an end
+ * (`offs`, the piece's `offsetsOf` with that track's end moved onto the joined track, `lineLeads`): track `t` alone,
+ * or -1 both tracks of a double as one stroke; the ends eased as a piece of more than one track's are (`offsetAlong`), so
+ * the track crosses over along the crossover `leadStrokes` draws. */
+function leadLane(ec: EdgeEntry, offs: readonly number[], t: number): LanePoints {
+  if (t < 0) return trackPoints(ec.pts, offs);
+  const lp = trackPoints(ec.pts, offs, undefined, true);
+  return { lpts: t === 0 ? lp.lpts : lp.more?.[t - 1]?.pts ?? lp.lpts, lane: 0, src: null };
+}
+
 /** T-4677: of a double drawn as one stroke (`offs`, `offsetsOf`), the track a train running b to a (`rev`) or a to b
  * keeps to, as the sim's tracks run by default (`default_way`): the one on its running side (`right` the right) */
 const keptTrack = (offs: readonly number[], rev: boolean, right: boolean) => ((offs[0] > offs[3]) === (rev === right) ? 0 : 1);
@@ -1336,14 +1346,13 @@ export function oneSideAlong(heading: number, left: boolean, ax: number, ay: num
   return along !== left ? 1 : -1;
 }
 
-/** Length of a single-lead junction's crossover, m (T-3161). */
-const SINGLE_LEAD_M = 40;
 
 /**
  * T-3161, T-3955: where single track that runs both ways is drawn onto one track of double track at a junction, the
  * move the compile also gives it to the double's other track, crossing the one it joins (a single-lead junction,
  * track-and-service.md 6.2), as the sim lists them (`ClockState.leads`, `TrackApi::track_rows`): a crossover along
- * the double from the joined track at the node to the other track `SINGLE_LEAD_M` out, drawn as the turn-back
+ * the double from the joined track at the node to the other track TAPER_M out (half the piece where shorter, as
+ * `offsetAlong` eases a track's end, so a line taking it is drawn along it, T-4750), drawn as the turn-back
  * crossovers are (`F_TURNBACK`, close in only). `way(node, edge)`: the edge's points from the node out.
  */
 function leadStrokes(b: StrokeBuilder, leads: ArrayLike<number> | undefined, edges: ReadonlyMap<number, ClockEdge>, way: (node: number, edge: number) => Float32Array) {
@@ -1354,7 +1363,7 @@ function leadStrokes(b: StrokeBuilder, leads: ArrayLike<number> | undefined, edg
     if (n < 2) continue;
     let len = 0;
     for (let k = 1; k < n; k++) len += Math.hypot(p[k * 3] - p[k * 3 - 3], p[k * 3 + 1] - p[k * 3 - 2]);
-    const T = Math.min(SINGLE_LEAD_M * kAtY(p[1]), 0.8 * len);
+    const T = Math.min(TAPER_M * kAtY(p[1]), 0.5 * len);
     // the lane: -1 the track left of the way out along the piece, +1 the right (`F_TURNBACK`); an offset is left
     // looking from a to b, so out from b it is the right
     const lv = (off: number) => (leads[i + 2] === 0 ? -1 : 1) * Math.max(-1, Math.min(1, off / HALF_GAP_M));
@@ -1947,6 +1956,8 @@ interface LineEntry {
   /** T-4677: per entry of `path` then of `back`, the track of a double drawn as one stroke it is drawn on alone (-1 none,
    * `lineSides`), empty for none */
   sides: readonly number[];
+  /** T-4750: `lineLeads`' key, empty for none */
+  leads: readonly number[];
   /** T-4037: `ClockLine.windows`, empty for none */
   windows: number[];
   stops: number[];
@@ -3106,6 +3117,75 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     const out = [...planPath.map((p, k) => sideOf(p, k >= runStart && k < runEnd)), ...back.map((p) => sideOf(p, true))];
     return any ? out : NO_TRACKS;
   };
+  // T-4750: the sim's single-lead crossovers (`ClockState.leads`) by the end of the double they run along (piece * 2 + end):
+  // per crossover the joined track's offset at the node, the other track's, and the single track's piece
+  const leadsAt = new Map<number, number[]>();
+  for (let i = 0; s.leads && i + 5 < s.leads.length; i += 6) {
+    const key = s.leads[i + 1] * 2 + s.leads[i + 2], v = leadsAt.get(key);
+    if (v) v.push(s.leads[i + 3], s.leads[i + 4], s.leads[i + 5]);
+    else leadsAt.set(key, [s.leads[i + 3], s.leads[i + 4], s.leads[i + 5]]);
+  }
+  /** T-4750: piece `e`'s offsets as a run on its track `t` takes it, coming from or going on to piece `na` across its a end
+   * and `nb` across its b (-1 none): where that piece is a single-lead crossover's single track and `t` the track the
+   * crossover reaches, the sim runs the train over the crossover, so `t`'s end there is moved onto the joined track;
+   * `into` the offsets moved so far, null for none */
+  const leadOffs = (e: number, t: number | undefined, na: number, nb: number, into: number[] | null): number[] | null => {
+    const ec = edgesSeen.get(e);
+    if (!ec || t === undefined || t < 0 || t * 3 + 2 >= ec.offs.length) return into;
+    for (const end of [0, 1] as const) {
+      const v = leadsAt.get(e * 2 + end), nbr = end === 0 ? na : nb;
+      for (let i = 0; v && nbr >= 0 && i < v.length; i += 3) if (v[i + 2] === nbr && Math.abs(v[i + 1] - ec.offs[t * 3]) < 0.5) (into ??= ec.offs.slice())[t * 3 + 1 + end] = v[i];
+    }
+    return into;
+  };
+  /** the pieces across the a and b ends of entry `k` of `path`, -1 none */
+  const acrossOf = (path: readonly number[], k: number): [number, number] => {
+    const prev = k > 0 ? path[k - 1] >> 1 : -1, next = k + 1 < path.length ? path[k + 1] >> 1 : -1;
+    return (path[k] & 1) === 0 ? [prev, next] : [next, prev];
+  };
+  /** T-4750: where a line's trains take a single-lead crossover (`leadOffs`), the offsets its entries are drawn with (`leadLane`),
+   * null for an entry without: `fwd` per entry of `path` (the plan's), its own track or tracks as drawn (`sides`, `tracks`,
+   * else both tracks of a double, each with the neighbours of the run on it); `back` per entry of `back`; `ret` per entry of
+   * `path`, the track the return run takes on a piece drawn track by track (`backTracks`). `key` the moved ends, for the
+   * caches. Null for none. */
+  const lineLeads = (l: ClockState["lines"][number], planPath: readonly number[], runStart: number, sides: readonly number[], tracks: readonly number[], backTracks: readonly number[]) => {
+    if (!leadsAt.size) return null;
+    const back = l.back ?? NO_TRACKS;
+    let backAt: Map<number, number> | null = null;
+    const fwd = planPath.map((p, k) => {
+      const e = p >> 1, ec = edgesSeen.get(e), side = sides.length ? sides[k] : -1;
+      if (!ec || ec.offs.length < 6) return null;
+      const [na, nb] = acrossOf(planPath, k);
+      if (side >= 0) return leadOffs(e, side, na, nb, null);
+      if (ec.more?.length) return leadOffs(e, tracks[k], na, nb, null);
+      const kt = keptTrack(ec.offs, (p & 1) === 1, right), o = leadOffs(e, kt, na, nb, null);
+      if (!back.length) return leadOffs(e, 1 - kt, na, nb, o);
+      if (!backAt) { backAt = new Map(); back.forEach((q, j) => { if (!backAt!.has(q >> 1)) backAt!.set(q >> 1, j); }); }
+      const j = backAt.get(e);
+      return j === undefined ? o : leadOffs(e, 1 - kt, ...acrossOf(back, j), o);
+    });
+    const bk = back.map((p, j) => {
+      const e = p >> 1, ec = edgesSeen.get(e), side = sides.length ? sides[planPath.length + j] : -1;
+      if (!ec || ec.offs.length < 6) return null;
+      const [na, nb] = acrossOf(back, j);
+      return leadOffs(e, side >= 0 ? side : ec.more?.length ? backTracks[j] : keptTrack(ec.offs, (p & 1) === 1, right), na, nb, null);
+    });
+    const n = backTracks.length;
+    const ret = planPath.map((p, k) => {
+      const j = k - runStart, t = back.length || j < 0 || j >= n ? undefined : backTracks[n - 1 - j];
+      return t === undefined || t === tracks[k] || !edgesSeen.get(p >> 1)?.more?.length ? null : leadOffs(p >> 1, t, ...acrossOf(planPath, k), null);
+    });
+    const all = [...fwd, ...bk, ...ret];
+    if (!all.some((o) => o)) return null;
+    const keyOf = (o: number[] | null, p: number) => {
+      if (!o) return 0;
+      const was = edgesSeen.get(p >> 1)!.offs;
+      let m = 0;
+      for (let i = 0; i < o.length; i++) if (i % 3 && o[i] !== was[i]) m |= 1 << (((i / 3) | 0) * 2 + (i % 3) - 1);
+      return m;
+    };
+    return { fwd, back: bk, ret, key: [...fwd.map((o, k) => keyOf(o, planPath[k])), ...bk.map((o, j) => keyOf(o, back[j])), ...ret.map((o, k) => keyOf(o, planPath[k]))] };
+  };
   for (const l of lineDrawOrder(s.lines)) {
     if (!l.ok) continue;
     lineIds.push(String(l.id));
@@ -3116,9 +3196,10 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     const runStart = l.pathStart ?? 0, runEnd = runStart + l.path.length, stopStart = l.stopStart ?? 0;
     const tracks = l.tracks ?? NO_TRACKS, backTracks = l.backTracks ?? NO_TRACKS, windows = l.windows ?? NO_WINDOWS;
     const sides = lineSides(l, planPath, runStart, runEnd);
+    const lk = lineLeads(l, planPath, runStart, sides, tracks, backTracks), leadKey = lk?.key ?? NO_TRACKS;
     // (T-4153: a line whose row is the one its piece was made for, over the same pieces of track, is as it was)
     const sameRow = cache.lineRows.get(l.id) === l;
-    if (!c || !sameArray(c.sides, sides) || (!sameRow && (c.running !== l.running || c.fast !== l.fast || c.tram !== l.tram || c.pathStart !== runStart || c.stopStart !== stopStart || !sameArray(c.path, planPath) || !sameArray(c.back, l.back ?? []) || !sameArray(c.stops, planStops) || !sameArray(c.tracks, tracks) || !sameArray(c.backTracks, backTracks) || !sameArray(c.windows, windows) || !sameArray(c.stopRun, l.stopS?.[0] ?? NO_TRACKS) || !sameArray(c.stopBack, l.stopS?.[1] ?? NO_TRACKS))) || (!loopSame && !(diff && sameRow && !touched.has(l.id)) && (!planPath.every((p) => keptEdge(p >> 1)) || !(l.back ?? []).every((p) => keptEdge(p >> 1)))) || (c.band === null ? band !== null : band === null || (c.band !== band && c.bandOwn !== bands.own.get(l.id) && !sameBand(c.band, band)))) {
+    if (!c || !sameArray(c.sides, sides) || !sameArray(c.leads, leadKey) || (!sameRow && (c.running !== l.running || c.fast !== l.fast || c.tram !== l.tram || c.pathStart !== runStart || c.stopStart !== stopStart || !sameArray(c.path, planPath) || !sameArray(c.back, l.back ?? []) || !sameArray(c.stops, planStops) || !sameArray(c.tracks, tracks) || !sameArray(c.backTracks, backTracks) || !sameArray(c.windows, windows) || !sameArray(c.stopRun, l.stopS?.[0] ?? NO_TRACKS) || !sameArray(c.stopBack, l.stopS?.[1] ?? NO_TRACKS))) || (!loopSame && !(diff && sameRow && !touched.has(l.id)) && (!planPath.every((p) => keptEdge(p >> 1)) || !(l.back ?? []).every((p) => keptEdge(p >> 1)))) || (c.band === null ? band !== null : band === null || (c.band !== band && c.bandOwn !== bands.own.get(l.id) && !sameBand(c.band, band)))) {
       netWork.lines++;
       const lines = new StrokeBuilder(true, MIN_SEG_M, false, true);
       // (room for about as many segments as the line's last strokes, rather than doubling up to them)
@@ -3171,7 +3252,10 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
         const ends = edgeEnds.get(p >> 1), piece = drawn.get(p >> 1);
         // T-4034: on its own track of a piece drawn track by track; T-4677: or of a double its runs take one way only
         const side = sides.length ? sides[k] : -1, t = side >= 0 ? side : tracks[k];
-        const own = piece ? (side >= 0 ? sideLane(edgesSeen.get(p >> 1)!, side) : trackLane(piece, t)) : null, dr = own ?? piece;
+        const own0 = piece ? (side >= 0 ? sideLane(edgesSeen.get(p >> 1)!, side) : trackLane(piece, t)) : null;
+        // T-4750: where its trains take a single-lead crossover, its track or tracks drawn over it
+        const lo = lk?.fwd[k], ec = lo ? edgesSeen.get(p >> 1) : undefined;
+        const own = own0 && ec ? leadLane(ec, lo!, t) : own0, dr = own ?? (piece && ec ? leadLane(ec, lo!, -1) : piece);
         // a path entry runs a -> b, or b -> a when its low bit is set
         const to = ends ? ((p & 1) === 1 ? ends.a : ends.b) : -1;
         const served = k >= runStart && k < runEnd;
@@ -3199,7 +3283,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
             const zero = banded && (ends?.tracks === 1 || !!own) && (bands.order.get(e)?.length ?? 0) < 2;
             const how = (banded ? BITS_BANDED : 0) | (zero ? BITS_ZEROED : 0), ko = was ? was[k] : -1;
             const a0 = ko >= 0 ? old!.firstStroke[ko] : -1;
-            if (a0 >= 0 && (old!.bits![ko] & ~BITS_POPPED) === how && keptEdge(e) && (old!.tracks[ko] ?? -1) === (tracks[k] ?? -1) && (old!.sides[ko] ?? -1) === side && sameWin(old!.windows, ko, windows, k) && !cuts && !old!.cuts[ko] && (old!.strokes.flags[a0] & ~F_EASE) === flags && (!banded || netTrust || sameKnots(old!.band!, ko - old!.pathStart, band!, k - runStart))) {
+            if (a0 >= 0 && (old!.bits![ko] & ~BITS_POPPED) === how && keptEdge(e) && (old!.tracks[ko] ?? -1) === (tracks[k] ?? -1) && (old!.sides[ko] ?? -1) === side && (old!.leads[ko] ?? 0) === (leadKey[k] ?? 0) && sameWin(old!.windows, ko, windows, k) && !cuts && !old!.cuts[ko] && (old!.strokes.flags[a0] & ~F_EASE) === flags && (!banded || netTrust || sameKnots(old!.band!, ko - old!.pathStart, band!, k - runStart))) {
               d = lines.copy(old!.strokes, a0, oldEnd![ko], d, (old!.bits![ko] & BITS_POPPED) !== 0, stretchOf);
               bits[k] = old!.bits![ko];
               netWork.entries++;
@@ -3233,7 +3317,10 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
         let bd = 0, back = 0, nextBack = l.stops.length - 2, backM = 0;
         for (const [j, p] of l.back.entries()) {
           const side = sides.length ? sides[planPath.length + j] : -1;
-          const e = p >> 1, piece = drawn.get(e), dr = (piece ? (side >= 0 ? sideLane(edgesSeen.get(e)!, side) : trackLane(piece, backTracks[j])) : null) ?? piece, ends = edgeEnds.get(e), key = keyOf(e, backTracks[j]);
+          const e = p >> 1, piece = drawn.get(e), ends = edgeEnds.get(e), key = keyOf(e, backTracks[j]);
+          const own0 = piece ? (side >= 0 ? sideLane(edgesSeen.get(e)!, side) : trackLane(piece, backTracks[j])) : null;
+          const lo = lk?.back[j], ec = lo ? edgesSeen.get(e) : undefined;
+          const dr = (own0 && ec ? leadLane(ec, lo!, side >= 0 ? side : backTracks[j]) : own0) ?? (piece && ec ? leadLane(ec, lo!, -1) : piece);
           const fk = fwdEntry.get(e);
           const to = ends ? ((p & 1) === 1 ? ends.a : ends.b) : -1, lenB = edgeLen.get(e) ?? 0;
           const bcuts = stopB && nextBack >= 0 ? stopCuts(nB - 1 - nextBack, nB - 1, backM, lenB, (q) => stopB[q], (q) => to === l.stops[nB - 1 - q]) : null;
@@ -3243,7 +3330,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
             backStroke[j] = firstStroke[ok];
             // (a return run on its path's own stroke takes its cuts)
             if (cutsAt[ok] && cutStrokes[ok] && winFrom(windows, ok) === 0 && winTo(windows, ok) === 1) backCut[j] = { at: cutsAt[ok]!, stroke: cutStrokes[ok]!, flip: (p & 1) !== (planPath[ok] & 1) };
-          } else if (band && dr && dr !== piece && fk !== undefined && winFrom(windows, fk) === 0 && winTo(windows, fk) === 1 && dr.lpts.length >= 6) {
+          } else if (band && dr && own0 && fk !== undefined && winFrom(windows, fk) === 0 && winTo(windows, fk) === 1 && dr.lpts.length >= 6) {
             // T-3967: on another track of a piece drawn track by track that its path runs too, drawn as the path's entry
             // there (its band, its direction), so it folds into its path's ribbon zoomed out as its trains do
             backStroke[j] = lines.count;
@@ -3281,11 +3368,12 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
         let bd = 0;
         for (let j = 0; j < l.path.length; j++) {
           const k = j + runStart, t = backTracks[l.path.length - 1 - j], piece = drawn.get(planPath[k] >> 1);
-          const dr = piece && t !== tracks[k] ? trackLane(piece, t) : null;
+          const lo = lk?.ret[k], ec = lo ? edgesSeen.get(planPath[k] >> 1) : undefined;
+          const dr = piece && t !== tracks[k] ? (ec && trackLane(piece, t) ? leadLane(ec, lo!, t) : trackLane(piece, t)) : null;
           if (dr && dr.lpts.length >= 6) bd = cutsAt[k] ? addCut(k, dr, true, t, bd, stretchAt[k], cutsAt[k]!) : addEntry(k, dr, true, t, bd, stretchAt[k]);
         }
       }
-      c = { path: planPath.slice(), back: (l.back ?? []).slice(), tracks: tracks.slice(), backTracks: backTracks.slice(), sides, windows: windows.slice(), stops: planStops.slice(), pathStart: runStart, stopStart, running: l.running, fast: l.fast, tram: l.tram, band, strokes: lines.keepLine(), colour: l.id, firstStroke, cuts: cutsAt, cutStroke: cutStrokes, backCut, stopRun: stopRun.slice(), stopBack: (l.stopS?.[1] ?? NO_TRACKS).slice(), forwardCount, backStroke, bits, bandOwn: bands.own.get(l.id) };
+      c = { path: planPath.slice(), back: (l.back ?? []).slice(), tracks: tracks.slice(), backTracks: backTracks.slice(), sides, leads: leadKey, windows: windows.slice(), stops: planStops.slice(), pathStart: runStart, stopStart, running: l.running, fast: l.fast, tram: l.tram, band, strokes: lines.keepLine(), colour: l.id, firstStroke, cuts: cutsAt, cutStroke: cutStrokes, backCut, stopRun: stopRun.slice(), stopBack: (l.stopS?.[1] ?? NO_TRACKS).slice(), forwardCount, backStroke, bits, bandOwn: bands.own.get(l.id) };
     }
     linesSeen.set(l.id, c);
     lineRows.set(l.id, l);
