@@ -32,7 +32,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: From T-4028: China uses the 2020 census by township; the fast-growing cities are 2-7% above it at 2024 year end, and growth inside new districts (Hangzhou's Qiantang, Hefei's Binhu, Chengdu's Tianfu) is likely larger. You, 11-22: "would like to correct the shape if its not too hard, but like next week."
   - Goal: Newer district resident totals (prefecture where not published) scale the township counts inside each, so growth inside a city follows the newest figures, for any country with an old census.
   - Other: notes/T-4028.md
-- T-4672 [P2] {L:world-tooling} Agent trees share one Rust build folder
+- T-4672 [P2] {L:world-tooling} Agent trees share one Rust build folder (taking, 2026-11-28, agent target4672)
   - Context: From the 11-28 disk round: each new tree copies the 2.94 GB cargo target plus a 1.6 GB checkout, about 70 GB across today's trees. A shared target per base commit and a sparse checkout in agent-tree.mjs would cut that by about 70%.
   - Goal: A new tree takes under 1.5 GB; builds in two trees at once don't clash.
 - T-3682 [P3] {L:world-tooling} Rates unchecked after a join
