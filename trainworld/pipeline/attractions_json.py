@@ -33,6 +33,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUT = ROOT / "app" / "src" / "game" / "attractions.json"
 CACHE = ROOT.parent / "artifacts" / "trainworld" / "t263" / "wikidata.json"
@@ -508,6 +510,90 @@ def budget(todo):
         it["est"] = min(scale * (it["local"] + it["tourist"]), MAX_FIGURE)
 
 
+# OSM-only places (T-2667, pipeline/attractions_osm.py): the tourism and historic places near a pack that Wikidata
+# does not list. They have no article to count page views of, so a place stands for OSM_VIEWS_PER_NAME views a year
+# for each language it has a name in (name:xx tags, name and name:en counting as two where they are), up to
+# OSM_MAX_NAMES. 4,000 is not a measured figure: at VIEWS_PER_EDITION (300) a name, as a place with no article is
+# given, none of the 3,877 places in Guangdong, Guangxi and Yunnan reached 100,000 (the largest 75,000), since a name
+# tag is a far smaller sign of fame than an article; at 3,000 (10 editions, the Wikidata gate) India sits at 0.49
+# visits a resident, under the 0.5 the task asks, and the packs with no attraction at 21.9%; 4,000 gets both. They
+# share the outings of the people near them with the places Wikidata lists and have no share of the world's
+# tourists (nobody travels for a place named in one language). Wikidata's places are sized without them, so they
+# move by nothing.
+OSM_VIEWS_PER_NAME = 4000
+OSM_MAX_NAMES = 4
+OSM_MAX = 2_000_000
+OSM_GRID_KM = 5
+OSM_SNAP = 0.05
+
+
+def osm_names(p):
+    return max(1, min(p["tags"].get("langs", 0), OSM_MAX_NAMES))
+
+
+def osm_views(p):
+    """Page views a year a place stands for."""
+    return OSM_VIEWS_PER_NAME * osm_names(p)
+
+
+def osm_dedupe(places):
+    """Of two OSM places within SAME_OSM_M (a museum drawn as a building and as a point), the one with more
+    languages, a Wikidata tag, an English name; then the first by id."""
+    import attractions_osm as osm
+
+    rank = lambda p: (-osm_names(p), "wikidata" not in p["tags"], "name:en" not in p["tags"], p["t"] != "w", p["id"])
+    grid, out = {}, []
+    for p in sorted(places, key=rank):
+        gx, gy = int(p["lon"] * 111_320 * math.cos(math.radians(p["lat"])) // SAME_M), int(p["lat"] * 110_540 // SAME_M)
+        if any(osm.metres(p["lon"], p["lat"], o["lon"], o["lat"]) < SAME_M for dx in (-1, 0, 1) for dy in (-1, 0, 1) for o in grid.get((gx + dx, gy + dy), [])):
+            continue
+        grid.setdefault((gx, gy), []).append(p)
+        out.append(p)
+    return out
+
+
+def osm_budget(places, todo):
+    """Sets each OSM place's "est": the residents' pool as budget() shares it, by a disc of OSM_GRID_KM squares
+    (a place's neighbours within about POP_KM) that holds Wikidata's candidates and the OSM places."""
+    import numpy as np
+    import pandas as pd
+
+    lon = np.array([p["lon"] for p in places] + [it["lon"] for it in todo])
+    lat = np.array([p["lat"] for p in places] + [it["lat"] for it in todo])
+    w = np.array([osm_views(p) ** LOCAL_POWER for p in places] + [it["pv"] ** LOCAL_POWER for it in todo])
+    cell = OSM_GRID_KM * 1000.0
+    gx = np.floor(lon * 111_320 * np.cos(np.radians(lat)) // cell).astype(np.int64)
+    gy = np.floor(lat * 110_540 // cell).astype(np.int64)
+    key = (gx + 100000) * 1_000_000 + (gy + 100000)
+    sums = pd.Series(w).groupby(key).sum()
+    r = POP_KM // OSM_GRID_KM
+    near = np.zeros(len(key))
+    for dx in range(-r, r + 1):
+        for dy in range(-r, r + 1):
+            if dx * dx + dy * dy <= r * r:
+                near += sums.reindex(key + dx * 1_000_000 + dy).fillna(0).to_numpy()
+    snap = [(round(p["lon"] / OSM_SNAP) * OSM_SNAP, round(p["lat"] / OSM_SNAP) * OSM_SNAP) for p in places]
+    pops = people_within(snap)
+    for i, p in enumerate(places):
+        p["pop"], p["pv"] = pops[i], osm_views(p)
+        share = w[i] / (near[i] + (UNLISTED * p["pop"]) ** LOCAL_POWER)
+        p["est"] = min(OUTINGS * p["pop"] * share / (1 + share / SHARE_HALF), OSM_MAX)
+
+
+def osm_rows(by, todo, final):
+    """The OSM-only rows [id, name, lon, lat, visitors, 2] kept at MIN_VISITORS: ids are negative, 2 x the node's
+    number or 2 x the way's and one more."""
+    import attractions_osm as osm
+
+    ids = set(by)
+    places, dropped = osm.osm_places(ids, [(it["lon"], it["lat"]) for it in by.values()])
+    places = osm_dedupe(places)
+    osm_budget(places, todo)
+    rows = [p for p in places if p["est"] >= MIN_VISITORS]
+    rows.sort(key=lambda p: (-p["est"], p["id"]))
+    return rows, dropped, len(places)
+
+
 def build(raw):
     by = {}
     for r in raw["items"]:
@@ -604,19 +690,55 @@ def build(raw):
             continue
         grid.setdefault((gx, gy), []).append(it)
     merged = [it for it in kept if it["id"] in gone]
-    return [it for it in kept if it["id"] not in gone], dropped, merged
+    final = [it for it in kept if it["id"] not in gone]
+    dropped["osm"] = osm_rows(by, todo, final) if "--no-osm" not in sys.argv else ([], {}, 0)
+    return final, dropped, merged
 
 
 def main():
     raw = {} if "--fetch" in sys.argv or not CACHE.exists() else json.loads(CACHE.read_text(encoding="utf-8"))
     raw = fetch(raw)
     rows, dropped, merged = build(raw)
-    out = {"rows": [[int(it["id"][1:]), it["name"], round(it["lon"], 5), round(it["lat"], 5), int(round(it["v"])), it["src"]] for it in rows]}
+    osm, osm_dropped, osm_seen = dropped["osm"]
+    out = {"rows": [[int(it["id"][1:]), it["name"], round(it["lon"], 5), round(it["lat"], 5), int(round(it["v"])), it["src"]] for it in rows]
+           + [[-(2 * it["id"] + (it["t"] == "w")), it["name"], round(it["lon"], 5), round(it["lat"], 5), int(round(it["est"])), 2] for it in osm]}
     OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"{len(rows)} attractions ({sum(1 for it in rows if it['src'] == 0)} by visitor figure), {OUT.stat().st_size / 1e6:.2f} MB")
+    print(f"{len(rows)} Wikidata attractions ({sum(1 for it in rows if it['src'] == 0)} by visitor figure) and {len(osm)} OSM ones, {OUT.stat().st_size / 1e6:.2f} MB")
+    print(f"OSM: {osm_seen} places left after {osm_dropped}, {len(osm)} at {MIN_VISITORS:,} or more")
     print(f"dropped: {len(dropped['not'])} of a class never counted, {dropped['figure']} towers with no figure, {dropped['small']} under {MIN_VISITORS:,}, {dropped['unnamed']} unnamed; {len(merged)} inside or beside a larger one")
     if "--report" in sys.argv:
         report(rows, dropped, merged)
+
+
+
+def osm_report(rows, osm):
+    """What the OSM places change, by country and for the cities T-2667 names: people in packs with no attraction
+    within reach, attractions a million people, visits a resident, with and without the OSM places."""
+    import attractions_osm as O
+
+    wd = [(it["lon"], it["lat"], it["v"]) for it in rows]
+    ox = [(it["lon"], it["lat"], it["est"]) for it in osm]
+    people, n0, v0, ids, cc = O.coverage(wd)
+    _, n1, v1, _, _ = O.coverage(wd + ox)
+    tot = people.sum()
+    print(f"\nbuilt people {tot / 1e9:.2f}B; share in packs with no attraction: {100 * people[n0 == 0].sum() / tot:.1f}% with Wikidata only, {100 * people[n1 == 0].sum() / tot:.1f}% with the OSM places")
+    print("country: people M | attractions/M (Wikidata -> with OSM) | visits a resident (Wikidata -> with OSM) | % people in packs with none (-> with OSM)")
+    by = {}
+    for c in sorted(set(cc.tolist())):
+        m = cc == c
+        by[c] = (people[m].sum(), n0[m].sum(), n1[m].sum(), v0[m].sum(), v1[m].sum(), people[m & (n0 == 0)].sum(), people[m & (n1 == 0)].sum())
+    for c, (p, a0, a1, w0, w1, z0, z1) in sorted(by.items(), key=lambda kv: -kv[1][0])[:40]:
+        if p > 0:
+            print(f"  {c or '--':3} {p / 1e6:7.0f} | {1e6 * a0 / p:6.2f} -> {1e6 * a1 / p:6.2f} | {w0 / p:5.2f} -> {w1 / p:5.2f} | {100 * z0 / p:3.0f}% -> {100 * z1 / p:3.0f}%")
+    boxes = {"Shenzhen": (113.8, 22.4, 114.4, 22.85), "Kunming": (102.5, 24.85, 102.95, 25.2), "Guilin": (110.1, 25.15, 110.5, 25.4),
+             "Rio": (-43.8, -23.1, -43.0, -22.7), "Las Vegas": (-115.4, 35.95, -114.9, 36.35), "Rome": (12.35, 41.8, 12.6, 42.0), "Kyoto": (135.65, 34.9, 135.85, 35.1)}
+    for city, (w, s, e, n) in boxes.items():
+        a = [it for it in rows if w <= it["lon"] <= e and s <= it["lat"] <= n]
+        b = [it for it in osm if w <= it["lon"] <= e and s <= it["lat"] <= n]
+        print(f"  {city}: {len(a)} Wikidata, {len(b)} OSM ({sum(it['est'] for it in b) / 1e6:.1f}M a year; largest {', '.join(it['name'] + ' ' + format(it['est'] / 1e6, '.2f') + 'M' for it in b[:3])})")
+    print("largest OSM places:")
+    for it in osm[:20]:
+        print(f"  {it['est'] / 1e6:5.2f}M {it['kind']:18} langs {it['tags'].get('langs', 0)} {it['name']}")
 
 
 def check(rows):
@@ -646,6 +768,7 @@ def check(rows):
 def report(rows, dropped, merged):
     sys.stdout.reconfigure(encoding="utf-8")
     check(rows)
+    osm_report(rows, dropped["osm"][0])
     boxes = {"New York": (40.5, 40.95, -74.3, -73.7), "London": (51.3, 51.7, -0.5, 0.3), "Tokyo": (35.5, 35.85, 139.55, 139.95),
              "Shanghai": (30.9, 31.45, 121.2, 121.8), "Paris": (48.75, 48.95, 2.2, 2.5), "Kyoto": (34.9, 35.1, 135.65, 135.85), "Hangzhou": (30.1, 30.4, 120.0, 120.3),
              "Nara": (34.65, 34.72, 135.78, 135.87), "Bangkok": (13.6, 13.95, 100.35, 100.75), "Pittsburgh": (40.35, 40.55, -80.1, -79.85),

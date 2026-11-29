@@ -7,7 +7,7 @@
 import { AVERAGE_DAY, AWAY_DAY, BACK_DAY, OUT_DAY, type DemandDay } from "./days";
 
 export interface Attraction {
-  /** the Wikidata item's number (Q-id without the Q) */
+  /** the Wikidata item's number (Q-id without the Q); an OpenStreetMap place has a negative one (T-2667) */
   id: number;
   name: string;
   lng: number;

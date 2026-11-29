@@ -95,7 +95,7 @@ for the demand workers (two modules from the one crate, notes/T-051.md).
   diagram puts on top, T-1894; `lineReversed`, which way around a left-to-right strip or chart of a line reads, west end first, T-2661).
 - Time: `clock.ts`, `lineFigures.ts` (the 4x clock cap while the player's edits are not in the figures, T-1665, T-2409, the same from every view, T-2622; `checks/t2622-cap-view.mjs`), `editCap.ts` (which edits cap it, T-1803; `checks/t1803-cap.mjs`), `localTime.ts` (each region's local time and the local time in view, T-309),
   `sun.ts` (the sun's height for the top bar's sky, T-861; the calendar is in `days.ts`),
-  `attractions.ts` (the world's attractions from `attractions.json`, made by `pipeline/attractions_json.py`, and their visits on a kind of day, T-263),
+  `attractions.ts` (the world's attractions from `attractions.json`, made by `pipeline/attractions_json.py` (Wikidata) and `pipeline/attractions_osm.py` (OSM places Wikidata lacks, T-2667), and their visits on a kind of day, T-263),
   `holidays.ts` (public holidays by country from `holidays.json`, made by `pipeline/holidays_json.py`, T-862;
   a line's and the view's country, T-872; one entry for a holiday several countries keep, T-1098; superholidays near, the sky's rush days and the Money ticks, T-264), `holidayCalendar.ts` (the plain lookups the clock worker shares:
   a holiday's name, `kindOfIn` a country's kind of each day from its holidays and own weekend, T-872, T-262; `superRuns`, `superPart`, T-264),

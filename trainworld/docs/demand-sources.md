@@ -297,7 +297,17 @@ views^0.5; times 5 in mainland China and 2.5 in South Korea, where Wikipedia is 
 not for an observation tower, a Ferris wheel or an opera house (T-1935, T-2666); at most 25M. A presidential palace or headquarters counts only with a figure. Kept from
 100,000. One that lies in another (location or part of, within 500 m) or within 100 m of
 a larger one is left to the larger, and a few the build names (passers-by, a resort beside its own
-parks) are left out. About 13,300 worldwide. At a pack's opening the demand worker hands its
+parks) are left out. About 13,300 from Wikidata worldwide.
+Plus places OpenStreetMap has and Wikidata lacks (T-2667, `pipeline/attractions_osm.py`, rows with a negative id and source 2):
+each shipped pack's Geofabrik extract is read once for a named `tourism` attraction, museum, theme park, zoo or aquarium,
+or a named `historic` castle, fort or archaeological site (not a settlement, street, station, park, stadium, hotel, shop or office)
+within 2 km of a pack cell, with no Wikidata place within 300 m and not a Wikidata candidate by its `wikidata` tag;
+two within 100 m keep the one named in more languages. It has no article to count, so it stands for 4,000 views
+a year for each language it is named in (`name:xx` tags, 1 to 4), then shares the same residents' pool as above. It has no share of the
+tourists pool, and Wikidata's places are sized without it. Kept from 100,000: about 18,500, mostly China, India, Southeast Asia,
+Brazil and Africa. Packs with no attraction within reach: 50% to 19% of built people; Nigeria, China, India,
+Brazil, the Philippines and Vietnam reach 1 to 7 a million people (notes/T-2667.md). The 41 Japan packs and a few
+hand-built ones have no extract in the world plan and add nothing (Japan is at 1% without already). At a pack's opening the demand worker hands its
 everyday layer the attractions in its box (`EverydayApi.beside_with`); each goes to the nearest cell
 within 2 km (`ATTRACTION_REACH_M`, trip.rs; a mountain's point is its summit, a park's centre is off the
 built-up cells; T-2666), so an attraction off every cell (in water, outside the zones) draws nobody. Visits a

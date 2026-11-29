@@ -989,7 +989,10 @@ notes/T-420.md has the tables.
   jobs otherwise drew a city's social outings as if they were restaurants). A lake, hill or island that Wikidata also tags a tourist attraction counts (West Lake;
   in practice China's AAAAA class); a presidential palace or headquarters counts only with a figure.
   Waterfalls, caves, hot springs, opera houses, Ferris wheels and casinos (also hotels) count too
-  (T-2666), and an attraction takes the nearest cell within 2 km. Of 13,304 places, 1,295 carry a
+  (T-2666), and an attraction takes the nearest cell within 2 km. Where Wikidata lists none, about 18,500
+  OSM places (named `tourism` and `historic` sights within 2 km of a pack cell, 4,000 views a year for each language
+  named, residents' pool only; docs/demand-sources.md 4.1, T-2667) are added, so 19% of built people (from 50%) live
+  in a pack with no attraction. Of 13,304 Wikidata places, 1,295 carry a
   figure (the US 275, Italy 193, France 156, China 21, Japan 25, Nigeria none); against them the
   budget is within 3x for 75%, within 2x for 54%. Why it may not
   carry over: the country factors rest on few figures (China 18, Korea 7), and another country
