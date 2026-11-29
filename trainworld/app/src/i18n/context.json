@@ -1960,6 +1960,7 @@
   "schedule.averageLoad": "Row label in a line view's past-24-hours rows: how full the vehicles ran on average.",
   "schedule.averageSpeed": "Row label in a line view: the line's average speed end to end.",
   "schedule.buys": "Line of a schedule stepper hover: the vehicles the change buys. unit: a count with its noun, \"2 cars\"; price: \"$1.2M\".",
+  "schedule.busyTip": "Hover on a headway in the schedule table when this row's round trip is over 5% longer than another row's, so the same vehicle count gives a longer headway. trip: the row's round trip, \"16m43s\"; wait: the part of it spent waiting for track other trains use, \"9m01s\".",
   "schedule.calculating": "Value of the Profit row of a line view while the profit is being worked out.",
   "schedule.demand": "Column heading of the schedule table in a line view: the demand level.",
   "schedule.period": "Column heading of the schedule table for a line of four or five periods: the time of day each row covers.",

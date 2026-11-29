@@ -1959,6 +1959,7 @@
   "schedule.averageLoad": "Average load",
   "schedule.averageSpeed": "Average speed",
   "schedule.buys": "Buys {unit} for {price}",
+  "schedule.busyTip": "Round trip {trip}, {wait} of it waiting at busy track",
   "schedule.calculating": "calculating trips…",
   "schedule.demand": "Demand",
   "schedule.period": "Period",
