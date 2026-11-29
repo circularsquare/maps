@@ -647,9 +647,9 @@ Web first, so it can be shared as a link.
   anything closes). A worker's need, what a worker started afresh reaches, is the larger of its heap
   at rest times 1.12 and that peak times 1.07, plus 64 MB. Once nothing is in flight (no solve, load,
   open, close or question, no replacement) and the network has been still for 20 s, every worker
-  whose memory is at least 384 MB and 15% above its need is restarted through the panic path above,
+  whose memory is at least 192 MB and 15% above its need is restarted through the panic path above,
   together and without counting as a panic; the network is solved once more, questions wait for that
-  final, and a worker is not restarted again until its memory or need has moved by 384 MB. A replacement
+  final, and a worker is not restarted again until its memory or need has moved by 192 MB. A replacement
   holds nothing solved, so that solve is the whole game's (4-6 minutes on a 140-zone Asia save): such a
   restart waits until the pool is short of memory, the workers' WASM with the rest of the page (guessed
   from their needs, not their WASM) past 95% of the budget below, or the pool grows (T-4204), and then until the
