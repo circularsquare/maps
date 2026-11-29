@@ -227,7 +227,7 @@ impl Network {
     /// it is still a one-way station, T-3565), as `check_route` matches them.
     fn kept_back_stops(&self, l: u32, b: &RoutedBack) -> bool {
         let nodes: Vec<u32> = std::iter::once(self.path_nodes(b.path[0]).0).chain(b.path.iter().map(|&p| self.path_nodes(p).1)).collect();
-        self.match_run(&nodes, &b.stops, &self.stop_reversals(&b.path), self.line_ones(l), &b.path).is_some()
+        self.match_run(&nodes, &b.stops, &self.stop_reversals(&b.path), self.line_rules(l), &b.path).is_some()
     }
 
     fn kept_back_runs(&self, b: &RoutedBack) -> bool {
@@ -291,8 +291,8 @@ impl Network {
             return Err(Issue::StopsOffPath { line: l });
         }
         let turns = self.stop_reversals(path);
-        let ones = self.line_ones(l);
-        let Some((at, _)) = self.match_run(&nodes, stops, &turns, ones, path) else {
+        let rules = self.line_rules(l);
+        let Some((at, _)) = self.match_run(&nodes, stops, &turns, rules, path) else {
             return Err(if turns.is_empty() { Issue::StopsOffPath { line: l } } else { Issue::LinePath { line: l } });
         };
         // the return run goes round one-way track when the path back is against it (T-3094), and each
@@ -300,17 +300,17 @@ impl Network {
         let back = if once { None } else {
             let b = match kept {
                 Some(k) => Some((k.stops.clone(), k.path.clone())),
-                None => self.back_run_with(stops, path, ones, self.line_picks(l)),
+                None => self.back_run_with(stops, path, rules, self.line_picks(l)),
             };
             match b {
                 Some(b) => Some(b),
                 None => return Err(Issue::NoWayBack { line: l }),
             }
         };
-        let fwd = self.fwd_stops_of(stops, path, ones, self.line_picks(l));
+        let fwd = self.fwd_stops_of(stops, path, rules, self.line_picks(l));
         let one = |s: &[u32]| s.iter().any(|&s| self.one_side(s).is_some() || self.by_track(s));
         if one(stops) || one(&fwd) || back.as_ref().is_some_and(|b| one(&b.0)) {
-            let at = if fwd == stops { at } else { self.match_run(&nodes, &fwd, &turns, ones, path).map(|m| m.0).ok_or(Issue::LinePath { line: l })? };
+            let at = if fwd == stops { at } else { self.match_run(&nodes, &fwd, &turns, rules, path).map(|m| m.0).ok_or(Issue::LinePath { line: l })? };
             self.check_one_track(l, stops, path, &at, back.as_ref().map(|b| (&b.0[..], &b.1[..])))?;
         }
         Ok(nodes)
@@ -327,7 +327,7 @@ impl Network {
         let rev = match back {
             Some((rs, b)) => {
                 let nodes: Vec<u32> = std::iter::once(self.path_nodes(b[0]).0).chain(b.iter().map(|&p| self.path_nodes(p).1)).collect();
-                let ra = self.match_run(&nodes, rs, &self.stop_reversals(b), self.line_ones(l), b).map(|m| m.0).ok_or(Issue::LinePath { line: l })?;
+                let ra = self.match_run(&nodes, rs, &self.stop_reversals(b), self.line_rules(l), b).map(|m| m.0).ok_or(Issue::LinePath { line: l })?;
                 let mut r = self.run_passes(b, &ra.into_iter().map(|k| k as u32).collect::<Vec<_>>(), circle);
                 r.reverse();
                 Some(r)

@@ -16,7 +16,7 @@ use super::bridge;
 use super::cost::{BlockIndex, ClassGrid, GeoMask, MaskSet, NoWater, RunMask, TransformedMask, UnionMask, WaterMask, WorldWater};
 use super::frame::FrameKind;
 use super::geom::{self, design_radii, GeomIssue, Pi, Ramps};
-use super::net::{app_entry, app_path, path_edge, Arrived, CrossKind, Bundle, EdgeData, GroupLook, Issue, Join, Tracks, OuterGroup, LineData, LoopKind, Network, NodeData, PathTree, StationData, Weekend, SPLIT_ROOM};
+use super::net::{app_entry, app_path, path_edge, Arrived, CrossKind, Bundle, EdgeData, GroupLook, Issue, Join, Tracks, OuterGroup, LineData, LoopKind, Network, NodeData, PathTree, StationData, StopRules, Weekend, SPLIT_ROOM};
 use super::params::*;
 use super::profile;
 use super::roads::{self, RoadTile, Roads};
@@ -1309,12 +1309,12 @@ impl HopMemo {
 /// `Network::route`, with each hop's search kept in `memo`: the same answer, but trying a stop in
 /// every slot searches each hop once. A loop's closing hop takes the side that carries on round
 /// (T-798) when that is worth it (`Network::carry_worth`), as `route` does.
-fn route_memo(net: &Network, stops: &[u32], memo: &mut HopMemo, ones: &[(u32, u8)]) -> Option<Vec<PathEntry>> {
+fn route_memo(net: &Network, stops: &[u32], memo: &mut HopMemo, rules: StopRules) -> Option<Vec<PathEntry>> {
     if stops.iter().any(|&s| !net.node_ok(s) || net.platform_len(s) == 0) {
         return None;
     }
     let tram = memo.tram_for(net, stops);
-    if let Some(p) = net.route_legs_with(stops, ones, |s| route_plain_memo(net, s, memo, tram)) {
+    if let Some(p) = net.route_legs_with(stops, rules, |s| route_plain_memo(net, s, memo, tram)) {
         return Some(p);
     }
     route_plain_memo(net, stops, memo, tram)
@@ -1360,7 +1360,7 @@ fn close_path(net: &Network, line: u32, memo: &mut HopMemo) -> Option<Vec<PathEn
     }
     let mut s = stops.to_vec();
     s.push(stops[0]);
-    let path = route_memo(net, &s, memo, &[])?;
+    let path = route_memo(net, &s, memo, net.line_rules(line).with_ones(&[]))?;
     let open = net.line_path(line);
     let back_over = path.len() < open.len() || path[open.len()..].iter().any(|&p| open.iter().any(|&q| path_edge(q) == path_edge(p)));
     (!back_over && net.path_reversals(&path).len() == net.path_reversals(open).len() && net.loop_kind(&s, &path) == LoopKind::Circle).then_some(path)
@@ -1411,7 +1411,7 @@ fn turn_last(net: &Network, line: u32, stops: &[u32], path: &[PathEntry], memo: 
     // (on the stop nodes, a stop may be an anchor; `k` is a piece node)
     let sn = net.stop_nodes_for(path, stops);
     let k = sn.at[k];
-    let at = net.match_run(&sn.nodes, stops, &net.stop_turns(&sn, path), net.line_ones(line), &sn.arr)?.0;
+    let at = net.match_run(&sn.nodes, stops, &net.stop_turns(&sn, path), net.line_rules(line), &sn.arr)?.0;
     let branch = (0..n).rev().find(|&i| at[i] <= k)?;
     let mut new = stops.to_vec();
     new.extend((0..n - 1).rev().filter(|&i| at[i] <= k).map(|i| stops[i]));
@@ -1423,7 +1423,7 @@ fn turn_last(net: &Network, line: u32, stops: &[u32], path: &[PathEntry], memo: 
 fn turn_first(net: &Network, line: u32, stops: &[u32], path: &[PathEntry], memo: &mut HopMemo) -> Option<Turn> {
     let n = stops.len();
     let sn = net.stop_nodes_for(path, stops);
-    let at = net.match_run(&sn.nodes, stops, &net.stop_turns(&sn, path), &[], &sn.arr)?.0;
+    let at = net.match_run(&sn.nodes, stops, &net.stop_turns(&sn, path), net.line_rules(line).with_ones(&[]), &sn.arr)?.0;
     let old = round_guess(net, line, stops, path);
     let (_, k) = net.loop_back(path, false, sn.path_from(at[open_prefix(stops)]), old + turn_allowance(old), net.line_tram(line))?;
     let k = sn.at[k];
@@ -1446,14 +1446,15 @@ fn turned(net: &Network, line: u32, stops: Vec<u32>, branch: u32, old: f64, turn
         let s = every_pass(net, &stops, &path);
         ok(&s, &path).then_some(Turn { stops: s, path, branch })
     };
-    route_memo(net, &stops, memo, &[]).and_then(take).or_else(|| route_plain_close(net, &stops, memo).and_then(take))
+    let rules = net.line_rules(line).with_ones(&[]);
+    route_memo(net, &stops, memo, rules).and_then(take).or_else(|| route_plain_close(net, &stops, memo, rules).and_then(take))
 }
 
 /// `route_memo` for a loop's stops with the closing hop the quickest way, turning back at the
 /// first stop if that is it.
-fn route_plain_close(net: &Network, stops: &[u32], memo: &mut HopMemo) -> Option<Vec<PathEntry>> {
+fn route_plain_close(net: &Network, stops: &[u32], memo: &mut HopMemo, rules: StopRules) -> Option<Vec<PathEntry>> {
     let n = stops.len();
-    let mut path = route_memo(net, &stops[..n - 1], memo, &[])?;
+    let mut path = route_memo(net, &stops[..n - 1], memo, rules)?;
     let arrived = Arrived::after(&path);
     let tram = memo.tram_for(net, stops);
     let hop = memo.hop(net, (stops[n - 2], stops[n - 1], arrived, None, tram))?.0.clone();
@@ -1503,7 +1504,7 @@ fn unturn_branch(net: &Network, line: u32, memo: &mut HopMemo) -> Option<u32> {
         return None;
     }
     let open = &stops[..=open_prefix(stops)];
-    let path = route_memo(net, open, memo, &[])?;
+    let path = route_memo(net, open, memo, net.line_rules(line).with_ones(&[]))?;
     let t = turn_last(net, line, open, &path, memo)?;
     (t.stops == stops).then_some(t.branch)
 }
@@ -1573,8 +1574,8 @@ fn reroute_against_ways(net: &mut Network) -> bool {
         }
         let stops = net.line_stops(l).to_vec();
         let once = net.line_runs_once(l);
-        let ones = net.line_ones(l);
-        let Some(path) = net.route_hops(&stops, ones).ok().filter(|p| !p.is_empty() && (once || net.back_path_of(&stops, p, ones).is_some())) else { continue };
+        let rules = net.line_rules(l);
+        let Some(path) = net.route_hops(&stops, rules).ok().filter(|p| !p.is_empty() && (once || net.back_path_of(&stops, p, rules).is_some())) else { continue };
         let mut d = net.line_data(l).unwrap();
         d.path = path;
         changed |= net.set_line(l, Some(d)).is_ok();
@@ -1594,22 +1595,22 @@ fn order_cost(net: &Network, path: &[PathEntry]) -> f64 {
 /// The line's stops with `station` inserted where its path costs least (`order_cost`), and that
 /// path (`TrackApi::insert_stop`). None if the line is not there.
 fn best_insert(net: &Network, line: u32, station: u32, memo: &mut HopMemo) -> Option<(Vec<u32>, Vec<PathEntry>)> {
-    best_insert_with(net, line, station, memo, net.line_ones(line))
+    best_insert_with(net, line, station, memo, net.line_rules(line))
 }
 
 /// `best_insert` with `ones` as the line's one-way stops the player set: a new stop's own, T-4678, is in them when it
 /// goes in as a one-way stop, so the slots are priced with it.
-fn best_insert_with(net: &Network, line: u32, station: u32, memo: &mut HopMemo, ones: &[(u32, u8)]) -> Option<(Vec<u32>, Vec<PathEntry>)> {
+fn best_insert_with(net: &Network, line: u32, station: u32, memo: &mut HopMemo, rules: StopRules) -> Option<(Vec<u32>, Vec<PathEntry>)> {
     if !net.line_ok(line) {
         return None;
     }
     // T-3565: a line with one-way stations served once orders them by the track
     if !net.line_hand[line as usize] {
-        if let Some(r) = legs::insert(net, net.line_stops(line), station, memo, ones) {
+        if let Some(r) = legs::insert(net, net.line_stops(line), station, memo, rules) {
             return Some(r);
         }
     }
-    let (stops, path) = best_slot(net, net.line_stops(line), station, memo, ones)?;
+    let (stops, path) = best_slot(net, net.line_stops(line), station, memo, rules)?;
     Some((every_pass(net, &stops, &path), path))
 }
 
@@ -1617,44 +1618,44 @@ fn best_insert_with(net: &Network, line: u32, station: u32, memo: &mut HopMemo, 
 /// the route search `set_stops` uses. Between slots with the same path (a stretch the line runs out
 /// and back over), the one whose stops lie closest together along it wins (T-1674), then the end.
 /// None if no slot has a route, or it is a stop already.
-fn best_slot(net: &Network, old: &[u32], station: u32, memo: &mut HopMemo, ones: &[(u32, u8)]) -> Option<(Vec<u32>, Vec<PathEntry>)> {
+fn best_slot(net: &Network, old: &[u32], station: u32, memo: &mut HopMemo, rules: StopRules) -> Option<(Vec<u32>, Vec<PathEntry>)> {
     if old.contains(&station) {
         return None;
     }
     // T-3348: a station serving one way may go in as another of its group serving one way, which
     // ever runs best (the clicked one first, so it wins a tie); the return run finds its own
     let stations: Vec<u32> = std::iter::once(station).chain(net.way_others(station).into_iter().filter(|s| !old.contains(s))).collect();
-    best_slot_among(net, old, &stations, memo, ones)
+    best_slot_among(net, old, &stations, memo, rules)
 }
 
 /// T-4749: `best_insert_with` putting in `station` itself, never another of its group (`best_slot`): a platform button
 /// names the platform.
-fn best_insert_exact(net: &Network, line: u32, station: u32, memo: &mut HopMemo, ones: &[(u32, u8)]) -> Option<(Vec<u32>, Vec<PathEntry>)> {
+fn best_insert_exact(net: &Network, line: u32, station: u32, memo: &mut HopMemo, rules: StopRules) -> Option<(Vec<u32>, Vec<PathEntry>)> {
     if !net.line_ok(line) {
         return None;
     }
     let old = net.line_stops(line);
     if !net.line_hand[line as usize] {
-        if let Some(r) = legs::insert(net, old, station, memo, ones).filter(|r| r.0.contains(&station)) {
+        if let Some(r) = legs::insert(net, old, station, memo, rules).filter(|r| r.0.contains(&station)) {
             return Some(r);
         }
     }
     if old.contains(&station) {
         return None;
     }
-    let (stops, path) = best_slot_among(net, old, &[station], memo, ones)?;
+    let (stops, path) = best_slot_among(net, old, &[station], memo, rules)?;
     Some((every_pass(net, &stops, &path), path))
 }
 
 /// `best_slot` over `stations`, each tried in every slot.
-fn best_slot_among(net: &Network, old: &[u32], stations: &[u32], memo: &mut HopMemo, ones: &[(u32, u8)]) -> Option<(Vec<u32>, Vec<PathEntry>)> {
+fn best_slot_among(net: &Network, old: &[u32], stations: &[u32], memo: &mut HopMemo, rules: StopRules) -> Option<(Vec<u32>, Vec<PathEntry>)> {
     let mut best: Option<(Vec<u32>, Vec<PathEntry>)> = None;
     let mut best_len = f64::INFINITY;
     let mut best_spread = None;
     // a loop takes new stops between its first stop and its closing one (T-798); a balloon also
     // past the stop it turns back at, which the new stop then is (T-3122: its stem grows)
     let slots = if closed(old) { 1..=old.len() - 1 } else { 0..=old.len() };
-    let balloon = closed(old) && route_memo(net, old, memo, &[]).is_some_and(|p| net.loop_kind(old, &p) == LoopKind::Balloon);
+    let balloon = closed(old) && route_memo(net, old, memo, rules.with_ones(&[])).is_some_and(|p| net.loop_kind(old, &p) == LoopKind::Balloon);
     let mut tries: Vec<Vec<u32>> = vec![];
     for &station in stations {
         tries.extend(slots.clone().rev().map(|slot| {
@@ -1679,15 +1680,15 @@ fn best_slot_among(net: &Network, old: &[u32], stations: &[u32], memo: &mut HopM
         }
     }
     for stops in tries {
-        if let Some(path) = route_memo(net, &stops, memo, ones) {
+        if let Some(path) = route_memo(net, &stops, memo, rules) {
             let len = order_cost(net, &path);
             let wins = if len < best_len - 0.001 {
                 best_spread = None;
                 true
             } else if len <= best_len + 0.001 && best.as_ref().is_some_and(|b| b.1 == path) {
                 let b = best.as_ref().unwrap();
-                let held = *best_spread.get_or_insert_with(|| stop_spread(net, &b.0, &b.1, ones));
-                let s = stop_spread(net, &stops, &path, ones);
+                let held = *best_spread.get_or_insert_with(|| stop_spread(net, &b.0, &b.1, rules));
+                let s = stop_spread(net, &stops, &path, rules);
                 if s < held - 0.001 { best_spread = Some(s); true } else { false }
             } else {
                 false
@@ -1705,7 +1706,7 @@ fn best_slot_among(net: &Network, old: &[u32], stations: &[u32], memo: &mut HopM
 /// as a click puts a stop in (`best_slot`): that order and its path if it turns back fewer times
 /// and costs less. Catches lines an edit left going back and forth along one way, whichever
 /// edit it was.
-fn straighten(net: &Network, stops: &[u32], path: &[PathEntry], ones: &[(u32, u8)]) -> Option<(Vec<u32>, Vec<PathEntry>)> {
+fn straighten(net: &Network, stops: &[u32], path: &[PathEntry], rules: StopRules) -> Option<(Vec<u32>, Vec<PathEntry>)> {
     let turns = net.path_reversals(path).len();
     if turns == 0 || stops.len() < 3 || closed(stops) {
         return None;
@@ -1713,7 +1714,7 @@ fn straighten(net: &Network, stops: &[u32], path: &[PathEntry], ones: &[(u32, u8
     let mut memo = HopMemo::of(net.stops_tram(stops) || net.path_tram(path));
     let mut best: (Vec<u32>, Vec<PathEntry>) = (vec![], vec![]);
     for &s in stops {
-        best = best_slot(net, &best.0, s, &mut memo, ones)?;
+        best = best_slot(net, &best.0, s, &mut memo, rules)?;
     }
     (net.path_reversals(&best.1).len() < turns && order_cost(net, &best.1) < order_cost(net, path) - 0.001).then_some(best)
 }
@@ -1721,12 +1722,12 @@ fn straighten(net: &Network, stops: &[u32], path: &[PathEntry], ones: &[(u32, u8
 /// The sum of the distances along `path` between every two of `stops`, as the line's trains run
 /// it: smaller when a stop on a stretch run out and back is served on the pass nearer the rest
 /// of the line (T-1674). Infinite if the stops do not match the path.
-fn stop_spread(net: &Network, stops: &[u32], path: &[PathEntry], ones: &[(u32, u8)]) -> f64 {
+fn stop_spread(net: &Network, stops: &[u32], path: &[PathEntry], rules: StopRules) -> f64 {
     if path.is_empty() {
         return 0.0;
     }
     let sn = net.stop_nodes_for(path, stops);
-    let Some((at, _)) = net.match_run(&sn.nodes, stops, &net.stop_turns(&sn, path), ones, &sn.arr) else { return f64::INFINITY };
+    let Some((at, _)) = net.match_run(&sn.nodes, stops, &net.stop_turns(&sn, path), rules, &sn.arr) else { return f64::INFINITY };
     let n = at.len() as f64;
     at.iter().enumerate().map(|(i, &k)| sn.off[k] * (2.0 * i as f64 - n + 1.0)).sum()
 }
@@ -2916,6 +2917,8 @@ mod joins_tests;
 /// T-4024: Add a track.
 #[cfg(test)]
 mod addtrack_tests;
+#[cfg(test)]
+mod plats_tests;
 /// T-4067: an added track connected manually.
 #[cfg(test)]
 mod connect_tests;

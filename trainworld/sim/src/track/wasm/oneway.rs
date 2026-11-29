@@ -243,16 +243,16 @@ impl TrackApi {
         // T-3647: a line already broken loses nothing here, so it never refuses the edit (it was refusing every
         // switch in the game, the one that would mend it included); it runs again if the edit gives it a way
         let broken: Vec<bool> = lines.iter().map(|x| net.line_broken.get(x.0 as usize).copied().unwrap_or(false)).collect();
-        let plats: Vec<Option<(Vec<u32>, Vec<u32>)>> = lines.iter().map(|x| if keep { net.way_stops(&x.1, &x.2, &x.4, net.line_picks(x.0)) } else { None }).collect();
+        let plats: Vec<Option<(Vec<u32>, Vec<u32>)>> = lines.iter().map(|x| if keep { net.way_stops(&x.1, &x.2, net.line_rules(x.0), net.line_picks(x.0)) } else { None }).collect();
         let inv = self.w.sketch_followed(op.clone(), planned).map_err(|mut v| v.swap_remove(0))?;
         let net = &self.w.net;
         let mut rows = vec![];
         let mut moves = None;
         for (k, (l, stops, path, once, ones)) in lines.into_iter().enumerate() {
             let fwd_ok = path.iter().all(|&p| net.dir_ok(p));
-            let new = if fwd_ok { Some(path.clone()) } else { net.route_hops(&stops, &ones).ok() };
+            let new = if fwd_ok { Some(path.clone()) } else { net.route_hops(&stops, net.line_rules(l).with_ones(&ones)).ok() };
             // (a loop the edit leaves no way back round runs one way, T-3835)
-            let new = new.filter(|np| once || net.runs_once(l, &stops, np) || net.back_path_of(&stops, np, &ones).is_some());
+            let new = new.filter(|np| once || net.runs_once(l, &stops, np) || net.back_path_of(&stops, np, net.line_rules(l).with_ones(&ones)).is_some());
             // T-3662: and it still passes every check a line does (a one-way station's place among its stops), or it
             // would go broken quietly: kept as it is, as the line is checked (its kept return too); rerouted, its
             // new path
@@ -261,12 +261,12 @@ impl TrackApi {
                 continue;
             }
             if let (Some(np), Some(was)) = (&new, &plats[k]) {
-                if moves.is_none() && net.way_stops(&stops, np, &ones, net.line_picks(l)).is_some_and(|now| now != *was) {
+                if moves.is_none() && net.way_stops(&stops, np, net.line_rules(l).with_ones(&ones), net.line_picks(l)).is_some_and(|now| now != *was) {
                     moves = Some(l);
                 }
             }
             let moved = match &new {
-                Some(np) => *np != path || (!once && net.back_path_of(&stops, np, &ones) != was[k]),
+                Some(np) => *np != path || (!once && net.back_path_of(&stops, np, net.line_rules(l).with_ones(&ones)) != was[k]),
                 None => true,
             };
             if moved {
@@ -287,7 +287,9 @@ impl TrackApi {
         let mut ops = vec![op];
         for (l, path) in &rows {
             let Some(path) = path else { return Err(Issue::OneWayNoWay { line: *l }) };
-            let mut ld = self.w.net.line_data(*l).ok_or(Issue::NoSuchLine { line: *l })?;
+            // T-4771: the line as the edit sets it where it does (its platform picks renamed, `plats_renamed`)
+            let set = crate::track::world::last_line_mut(&mut ops, *l).and_then(|d| d.clone());
+            let mut ld = set.or_else(|| self.w.net.line_data(*l)).ok_or(Issue::NoSuchLine { line: *l })?;
             if ld.path != *path {
                 ld.path = path.clone();
                 ops.push(Op::Line { id: *l, data: Some(ld) });

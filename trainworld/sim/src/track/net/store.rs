@@ -101,6 +101,7 @@ impl Network {
             line_hand: vec![],
             line_ones: vec![],
             line_picks: vec![],
+            line_plats: vec![],
             picks_due: vec![],
             line_only: vec![],
             line_back: vec![],
@@ -486,6 +487,7 @@ impl Network {
         self.line_hand.push(false);
         self.line_ones.push(vec![]);
         self.line_picks.push(vec![]);
+        self.line_plats.push(vec![]);
         self.line_only.push(vec![]);
         self.line_back.push(None);
         self.line_one_way.push(false);
@@ -599,6 +601,7 @@ impl Network {
                 hand: self.line_hand[i],
                 ones: self.line_ones[i].clone(),
                 picks: self.line_picks[i].clone(),
+                plats: self.line_plats[i].clone(),
                 only: self.line_only[i].clone(),
                 one_way: self.line_one_way[i],
                 limit: self.line_limit[i],
@@ -908,6 +911,14 @@ impl Network {
     /// T-3960: a line's stored way picks (`LineData::picks`).
     pub fn line_picks(&self, l: u32) -> &[(u32, u32)] {
         self.line_picks.get(l as usize).map_or(&[], |v| &v[..])
+    }
+    /// T-4771: a line's one-way stops and platform picks as routing reads them (`StopRules`).
+    pub fn line_rules(&self, l: u32) -> super::StopRules<'_> {
+        super::StopRules { ones: self.line_ones(l), plats: self.line_plats(l) }
+    }
+    /// T-4771: a line's platform picks (`LineData::plats`).
+    pub fn line_plats(&self, l: u32) -> &[(u32, u8, u8)] {
+        self.line_plats.get(l as usize).map_or(&[], |v| &v[..])
     }
     /// T-4013: a line's boarding-only and getting-off-only stops (`LineData::only`).
     pub fn line_only(&self, l: u32) -> &[(u32, u8)] {

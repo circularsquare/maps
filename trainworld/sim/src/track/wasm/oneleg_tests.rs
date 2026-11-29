@@ -341,7 +341,7 @@ fn same_line_every_order(a: &mut TrackApi, set: &[u32], sample: usize, what: &st
         }
         let got = made(a, l);
         assert!(!a.w.net.line_broken[l as usize], "{what}, order {k} {order:?}: runs");
-        let again = legs::ordered(&a.w.net, &got.0, &mut HopMemo::new(), &[]);
+        let again = legs::ordered(&a.w.net, &got.0, &mut HopMemo::new(), crate::track::net::StopRules::NONE);
         assert!(again.as_ref().map_or(true, |x| x.0 == got.0 && x.1 == got.1), "{what}, order {k}: ordered again {:?} from {:?}", again.map(|x| x.0), got.0);
         match &first {
             None => first = Some(got),

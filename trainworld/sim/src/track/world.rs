@@ -431,6 +431,43 @@ fn op_lines(op: &Op) -> Option<Vec<u32>> {
     }
 }
 
+/// T-4771: the data the last op in `ops` setting line `l` gives it (inside batches too; None inside where it removes the
+/// line), to change in place; None where no op sets it.
+pub(crate) fn last_line_mut(ops: &mut [Op], l: u32) -> Option<&mut Option<LineData>> {
+    for o in ops.iter_mut().rev() {
+        match o {
+            Op::Line { id, data } if *id == l => return Some(data),
+            Op::Batch(v) => {
+                if let Some(d) = last_line_mut(v, l) {
+                    return Some(d);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// T-4771: `ops`, an edit renaming platforms (`PlatformsAt::slots_moved`), with every line's platform picks renamed by the
+/// same map `to` (`LineData::plats_moved`): in the batch's own op for the line where it has one, so its other changes
+/// stay, else in an op of its own after the rest.
+pub(crate) fn plats_renamed(net: &Network, ops: &mut Vec<Op>, to: impl Fn(u32, u8, u8) -> (u8, u8)) {
+    for l in (0..net.line_count() as u32).filter(|&l| net.line_ok(l) && !net.line_plats(l).is_empty()) {
+        match last_line_mut(ops, l) {
+            Some(Some(d)) => {
+                d.plats_moved(&to);
+            }
+            Some(None) => {}
+            None => {
+                let Some(mut d) = net.line_data(l) else { continue };
+                if d.plats_moved(&to) {
+                    ops.push(Op::Line { id: l, data: Some(d) });
+                }
+            }
+        }
+    }
+}
+
 /// T-4048: `op` sets only links and separated pairs, each already as it would set it.
 fn pairs_as_set(net: &Network, op: &Op) -> bool {
     match op {
@@ -3159,7 +3196,7 @@ impl TrackWorld {
                 let mut d = net.line_data(l)?;
                 let (stops, path, ones) = (net.line_stops(l), net.line_path(l), net.line_ones(l));
                 let held: Vec<(u32, u32)> = d.picks.iter().copied().filter(|x| !gone.contains(&x.0)).collect();
-                let picks = net.smart_picks(stops, path, ones, &held, |s| gone.contains(&s));
+                let picks = net.smart_picks(stops, path, net.line_rules(l), &held, |s| gone.contains(&s));
                 d.picks = super::perdir::tidy_picks(&picks, stops, ones);
                 Some(Op::Line { id: l, data: Some(d) })
             })
@@ -3366,8 +3403,8 @@ impl TrackWorld {
             }
             let stops = net.line_stops(l);
             let once = net.line_runs_once(l);
-            let ones = net.line_ones(l);
-            let path = net.route_hops(stops, ones).ok().filter(|p| once || net.back_path_of(stops, p, ones).is_some());
+            let rules = net.line_rules(l);
+            let path = net.route_hops(stops, rules).ok().filter(|p| once || net.back_path_of(stops, p, rules).is_some());
             match (path, net.line_data(l)) {
                 (Some(path), Some(mut d)) => {
                     d.path = path;
@@ -3429,8 +3466,8 @@ impl TrackWorld {
             let stops = net.line_stops(l);
             let once = net.line_runs_once(l);
             let turns = net.path_reversals(net.line_path(l)).len();
-            let ones = net.line_ones(l);
-            let Some(path) = net.route_hops(stops, ones).ok().filter(|p| (once || net.back_path_of(stops, p, ones).is_some()) && (!turned.contains(&l) || net.path_reversals(p).len() <= turns)) else { continue };
+            let rules = net.line_rules(l);
+            let Some(path) = net.route_hops(stops, rules).ok().filter(|p| (once || net.back_path_of(stops, p, rules).is_some()) && (!turned.contains(&l) || net.path_reversals(p).len() <= turns)) else { continue };
             if let Some(mut d) = net.line_data(l).filter(|d| d.path != path) {
                 d.path = path;
                 ops.push(Op::Line { id: l, data: Some(d) });
@@ -3655,7 +3692,7 @@ impl TrackWorld {
                 let mut inv = vec![Op::Edge { id, data: n.set_edge(id, None)? }];
                 for (l, turns) in users.into_iter().zip(turns) {
                     let mut d = self.net.line_data(l).unwrap();
-                    if let Some(path) = self.net.route(&d.stops, &d.ones).filter(|p| self.net.turn_count(&d.stops, p) <= turns && self.net.route_runs(l, &d.stops, p)) {
+                    if let Some(path) = self.net.route(&d.stops, d.rules()).filter(|p| self.net.turn_count(&d.stops, p) <= turns && self.net.route_runs(l, &d.stops, p)) {
                         d.path = path;
                         // T-3954: the kept return the new path clears goes back after the line (`inv` is reversed)
                         if let Some(kept) = self.net.line_back[l as usize].clone() {

@@ -445,24 +445,22 @@ pub fn merge_ops(net: &Network, m: &Merge) -> Vec<Op> {
     // the two pieces in the joined piece's order: (piece, runs against it, chainage of its start, its tracks, its cuts)
     let piece = |q: u32, flip: bool, off: f64| (q, flip, off, net.edge_recs[q as usize].clone(), net.anchors_on(q).count() as u32);
     let order = if m.before { [piece(gone, m.flip, 0.0), piece(keep, false, lg)] } else { [piece(keep, false, 0.0), piece(gone, m.flip, lk)] };
-    let tracks = m.joined.tracks.n();
-    let joined_key = |from: &Tracks, key: u8, flip: bool| {
-        let slot = from.slot_of(key).unwrap_or(0);
-        let slot = if flip { tracks - 1 - slot } else { slot };
-        m.joined.tracks.recs().get(slot as usize).map_or(0, |t| t.key)
-    };
+    let joined_key = |from: &Tracks, key: u8, flip: bool| m.joined.tracks.joined_key(from, key, flip);
     let mut ops = vec![Op::Edge { id: gone, data: None }, Op::Edge { id: keep, data: Some(m.joined.clone()) }];
-    // anchors on the pieces go along with them, at the same place
+    // anchors on the pieces go along with them, at the same place, their tracks renamed
+    let mut renamed: Vec<(u32, bool, &Tracks)> = vec![];
     for (q, flip, off, recs, _) in &order {
         let len = net.edge_len[*q as usize];
         for a in net.anchors_on(*q) {
             let Some(was) = net.station_data(a) else { continue };
             let mut sd = was.clone();
+            sd.at.slots_moved(|k| joined_key(recs, k, *flip));
             for at in sd.at.all_mut() {
-                if let super::net::PlatformAt::On { piece, key, mid } = at {
-                    (*piece, *key, *mid) = (keep, joined_key(recs, *key, *flip), off + if *flip { len - *mid } else { *mid });
+                if let super::net::PlatformAt::On { piece, mid, .. } = at {
+                    (*piece, *mid) = (keep, off + if *flip { len - *mid } else { *mid });
                 }
             }
+            renamed.push((a, *flip, recs));
             if sd != was {
                 ops.push(Op::Station { node: a, data: Some(sd) });
             }
@@ -509,5 +507,10 @@ pub fn merge_ops(net: &Network, m: &Merge) -> Vec<Op> {
             ops.push(Op::Back { id: l, back: Some(RoutedBack { stops: b.stops.clone(), path: remap(&b.path) }) });
         }
     }
+    // T-4771: and the line picks at those anchors, as `unjoin_near` renames them
+    super::world::plats_renamed(net, &mut ops, |a, side, k| match renamed.iter().find(|x| x.0 == a) {
+        Some(&(_, flip, recs)) => (side ^ flip as u8, joined_key(recs, k, flip)),
+        None => (side, k),
+    });
     ops
 }

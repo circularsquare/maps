@@ -188,7 +188,7 @@ fn t3137_routing_reads_the_table() {
     let (i, j) = (ports.find(path_edge(p), 1 - path_dir(p)).unwrap(), ports.find(path_edge(q), path_dir(q)).unwrap());
     a.w.net.drop_moves(y, i, j);
     assert!(!a.w.net.move_ok(p, q));
-    assert_eq!(a.w.net.route(&[w, b], &[]), None);
+    assert_eq!(a.w.net.route(&[w, b], crate::track::net::StopRules::NONE), None);
     assert!(a.w.net.check_line(l).is_err());
     assert_eq!(a.w.net.node_compiled(y).moves.len(), 2, "only the main's two moves are left");
     assert!(!junction_crosses(&a.w.net, y));
@@ -276,10 +276,10 @@ fn t3952_turns_read_the_table() {
     assert_eq!(a.add_station(2, e, 2500.0, 0.0, 200, "M".into()), 0, "{}", a.issues());
     let m = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.platform_len(n) > 0 && n != b).unwrap();
     let w = near(&a, 0.0, 0.0);
-    let path = a.w.net.route(&[m, b], &[]).expect("a route turning at the west end");
+    let path = a.w.net.route(&[m, b], crate::track::net::StopRules::NONE).expect("a route turning at the west end");
     assert!(a.w.net.path_reversals(&path).iter().any(|&k| a.w.net.path_nodes(path[k]).0 == w), "{path:?}");
     a.w.net.drop_turns(w);
-    assert_eq!(a.w.net.route(&[m, b], &[]), None);
+    assert_eq!(a.w.net.route(&[m, b], crate::track::net::StopRules::NONE), None);
 }
 
 // ---- C2: single track joined to one track of double track, and the way it runs
@@ -405,7 +405,7 @@ fn t3954_kept_return_stays_until_its_track_is_touched() {
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[w, b], 4, 2, 0, 30.0, 180.0, 0, 0, "F".into()), 0, "{}", a.issues());
     let kept = a.w.net.line_back[l as usize].clone().expect("a routed return is kept");
-    let fresh = a.w.net.back_run_of(a.w.net.line_stops(l), a.w.net.line_path(l), &[]).unwrap();
+    let fresh = a.w.net.back_run_of(a.w.net.line_stops(l), a.w.net.line_path(l), crate::track::net::StopRules::NONE).unwrap();
     assert_eq!((kept.stops.clone(), kept.path.clone()), fresh);
     assert!(kept.path.iter().any(|&p| north.contains(&path_edge(p))));
     assert_eq!(a.w.net.kept_back(l), Some(&kept), "it runs");

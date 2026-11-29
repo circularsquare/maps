@@ -738,7 +738,6 @@ impl TrackApi {
         let mut forward: Vec<(u32, u32, &crate::track::net::Tracks)> = vec![(e, 0, &d.tracks)];
         forward.extend(sides[0].iter().map(|(o, which, od)| (*o, if *which == 1 { 0 } else { 1 }, &od.tracks)));
         forward.extend(sides[1].iter().map(|(o, which, od)| (*o, if *which == 0 { 0 } else { 1 }, &od.tracks)));
-        let n = d.tracks.n();
         // T-4037: the pieces in the joined edge's order, each whether it runs against it, its tracks, where it starts
         // along the joined edge and the joined edge's part its first part becomes (the cuts before it)
         let mut order: Vec<(u32, bool, &crate::track::net::Tracks, f64, u32)> = vec![];
@@ -750,23 +749,22 @@ impl TrackApi {
             base += net.anchors_on(q).count() as u32;
         }
         // slot i carries on as slot i along the joined edge (T-4033: the track keeps its place)
-        let joined_key = |recs: &crate::track::net::Tracks, key: u8, flip: bool| {
-            let slot = recs.slot_of(key).unwrap_or(0);
-            let slot = if flip { n - 1 - slot } else { slot };
-            d.tracks.recs().get(slot as usize).map_or(0, |t| t.key)
-        };
+        let joined_key = |recs: &crate::track::net::Tracks, key: u8, flip: bool| d.tracks.joined_key(recs, key, flip);
         let mut ops = vec![Op::Edge { id: e, data: Some(joined) }];
-        // anchors on the pieces go along with them, at the same place
+        // anchors on the pieces go along with them, at the same place, their tracks renamed
+        let mut renamed: Vec<(u32, bool, &crate::track::net::Tracks)> = vec![];
         for &(q, flip, recs, off, _) in &order {
             let len = net.edge_len[q as usize];
             for m in net.anchors_on(q) {
                 let Some(was) = net.station_data(m) else { continue };
                 let mut sd = was.clone();
+                sd.at.slots_moved(|k| joined_key(recs, k, flip));
                 for a in sd.at.all_mut() {
-                    if let crate::track::net::PlatformAt::On { piece, key, mid } = a {
-                        (*piece, *key, *mid) = (e, joined_key(recs, *key, flip), off + if flip { len - *mid } else { *mid });
+                    if let crate::track::net::PlatformAt::On { piece, mid, .. } = a {
+                        (*piece, *mid) = (e, off + if flip { len - *mid } else { *mid });
                     }
                 }
+                renamed.push((m, flip, recs));
                 if sd != was {
                     ops.push(Op::Station { node: m, data: Some(sd) });
                 }
@@ -802,6 +800,12 @@ impl TrackApi {
             ld.path = path;
             ops.push(Op::Line { id: l, data: Some(ld) });
         }
+        // T-4771: a line's platform pick at one of those anchors names its track as the platforms now do, its side along
+        // the joined edge
+        crate::track::world::plats_renamed(net, &mut ops, |m, side, k| match renamed.iter().find(|x| x.0 == m) {
+            Some(&(_, flip, recs)) => (side ^ flip as u8, joined_key(recs, k, flip)),
+            None => (side, k),
+        });
         Some((ops, s))
     }
 

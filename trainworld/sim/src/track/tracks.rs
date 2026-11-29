@@ -286,6 +286,14 @@ impl Tracks {
         self.0.iter().position(|t| t.key == key).map(|s| s as u8)
     }
 
+    /// The key in these tracks of the track keyed `key` in `from`, a piece joined to them end to end (`flip`: running
+    /// against them): slot i carries on as slot i (T-4033), counted from the other side where it runs against.
+    pub fn joined_key(&self, from: &Tracks, key: u8, flip: bool) -> u8 {
+        let slot = from.slot_of(key).unwrap_or(0);
+        let slot = if flip { self.n() - 1 - slot } else { slot };
+        self.0.get(slot as usize).map_or(0, |t| t.key)
+    }
+
     /// Single track's way (`TrackRec::way`), 0 on any other count.
     pub fn single_way(&self) -> u8 {
         match &self.0[..] {

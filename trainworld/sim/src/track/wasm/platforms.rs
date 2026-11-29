@@ -124,7 +124,7 @@ impl TrackApi {
             if let Some(w) = net.can_one_stop(p).then(|| side_against(net, station, p)).flatten() {
                 d.ones.push((p, w));
             }
-            let Some((st, path)) = edited_stops(net, &stops, d.hand, &d.ones) else { return self.refuse(Issue::LinePath { line: id }) };
+            let Some((st, path)) = edited_stops(net, &stops, d.hand, d.rules()) else { return self.refuse(Issue::LinePath { line: id }) };
             (d.stops, d.path) = (st, path);
             if !settle_stops(net, id, &mut d, Some((p, false))) {
                 return self.refuse(Issue::LinePath { line: id });
@@ -134,7 +134,7 @@ impl TrackApi {
             return self.take_stop(id, station);
         }
         stops = d.stops.clone();
-        let Some((st, path)) = edited_stops(net, &stops, d.hand, &d.ones) else { return self.refuse(Issue::LinePath { line: id }) };
+        let Some((st, path)) = edited_stops(net, &stops, d.hand, d.rules()) else { return self.refuse(Issue::LinePath { line: id }) };
         (d.stops, d.path) = (st, path);
         if !settle_stops(net, id, &mut d, None) {
             return self.refuse(Issue::LinePath { line: id });
@@ -152,7 +152,7 @@ impl TrackApi {
         if let Some(w) = side {
             d.ones.push((station, w));
         }
-        let Some((stops, _)) = best_insert_exact(&self.w.net, id, station, &mut HopMemo::new(), &d.ones) else {
+        let Some((stops, _)) = best_insert_exact(&self.w.net, id, station, &mut HopMemo::new(), d.rules()) else {
             if self.train_kept_off(&d.stops, station) {
                 return self.refuse(Issue::TramTrack { line: id });
             }
@@ -161,7 +161,7 @@ impl TrackApi {
             return 2;
         };
         let net = &self.w.net;
-        let Some((stops, path)) = edited_stops(net, &stops, d.hand, &d.ones) else { return self.refuse(Issue::LinePath { line: id }) };
+        let Some((stops, path)) = edited_stops(net, &stops, d.hand, d.rules()) else { return self.refuse(Issue::LinePath { line: id }) };
         (d.stops, d.path) = (stops, path);
         if !settle_stops(net, id, &mut d, force) {
             return self.refuse(Issue::LinePath { line: id });

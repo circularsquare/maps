@@ -294,7 +294,29 @@ impl From<[Option<PlatformAt>; 2]> for PlatformsAt {
     }
 }
 
+impl PlatformAt {
+    /// T-4771: the place a line's platform pick names it by (`LineData::plats`): its slot across the node, its track's key
+    /// on an anchor's piece.
+    pub fn place(&self) -> u8 {
+        match *self {
+            PlatformAt::Slot(s) => s,
+            PlatformAt::On { key, .. } => key,
+        }
+    }
+}
+
 impl PlatformsAt {
+    /// T-4771 (T-4758's `slots_moved`): each platform's place renamed by `to`, the platform staying on its track (a track
+    /// added beside shifting slots, pieces joined giving their tracks other keys). The edit renames the line picks naming
+    /// them by the same map (`LineData::plats_moved`), so a pick and its platform never part.
+    pub fn slots_moved(&mut self, to: impl Fn(u8) -> u8) {
+        for a in self.all_mut() {
+            match a {
+                PlatformAt::Slot(s) => *s = to(*s),
+                PlatformAt::On { key, .. } => *key = to(*key),
+            }
+        }
+    }
     /// Every place a platform names, the two first.
     pub fn all(&self) -> impl Iterator<Item = &PlatformAt> {
         self.axis.iter().flatten().chain(self.extra.iter())
@@ -433,6 +455,11 @@ pub struct LineData {
     /// one each way. A stop with none is served at its own platform, a run its platform does not serve passing it.
     /// Only stations among `stops`, none naming a stop of the line; saved per stop in the line's stops.
     pub picks: Vec<(u32, u32)>,
+    /// T-4771 (stage 2a of notes/T-4758.md): per stop station and side (its port side, as `ones`) where two or more
+    /// platforms serve that side, the platform its trains stop at, by the place its record names its track
+    /// (`PlatformAt::place`). Renamed with its platform (`PlatformsAt::slots_moved`, `plats_moved`); one per station and
+    /// side, only stations among `stops`, a rail line's alone (`tidy_plats`). Nothing sets one yet. Saved in `LPF1`.
+    pub plats: Vec<(u32, u8, u8)>,
     /// T-4013: the stops where riders may only board (`BOARD_ONLY`) or only get off
     /// (`ALIGHT_ONLY`), on both runs; trains stop and dwell there as anywhere. Station and kind, only
     /// stations among `stops` (every visit of a station alike); a rail line's alone. Saved in `LBO1`.
@@ -463,9 +490,56 @@ impl LineData {
     /// leaves the rates as they are.
     pub fn same_service(&self, o: &LineData) -> bool {
         // (T-3960: a stop's way picks follow its stops, as a station placed on running track moves them)
-        let bare = |d: &LineData| LineData { stops: vec![], path: vec![], ones: vec![], picks: vec![], only: vec![], day: 0, ..d.clone() };
+        let bare = |d: &LineData| LineData { stops: vec![], path: vec![], ones: vec![], picks: vec![], plats: vec![], only: vec![], day: 0, ..d.clone() };
         bare(self) == bare(o)
     }
+
+    /// T-4771: its platform picks renamed as their platforms are (`PlatformsAt::slots_moved`): `to(station, side, place)`
+    /// gives the side and place each takes, as they are where nothing moved. True where any changed.
+    pub fn plats_moved(&mut self, to: impl Fn(u32, u8, u8) -> (u8, u8)) -> bool {
+        let mut any = false;
+        for x in &mut self.plats {
+            let now = to(x.0, x.1, x.2);
+            any |= now != (x.1, x.2);
+            (x.1, x.2) = now;
+        }
+        any
+    }
+
+    /// T-4771: its `StopRules`.
+    pub fn rules(&self) -> StopRules<'_> {
+        StopRules { ones: &self.ones, plats: &self.plats }
+    }
+}
+
+/// T-4771 (stage 2a of notes/T-4758.md): what a line asks of its stops past stopping there, as routing and run building
+/// read it: the stops the player made one way (`LineData::ones`) and its platform picks (`LineData::plats`, which nothing
+/// reads yet). Passed whole, so a reader is never handed one without the other.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct StopRules<'a> {
+    pub ones: &'a [(u32, u8)],
+    pub plats: &'a [(u32, u8, u8)],
+}
+
+impl<'a> StopRules<'a> {
+    /// A line that does not exist yet: neither.
+    pub const NONE: StopRules<'static> = StopRules { ones: &[], plats: &[] };
+    /// These with `ones` for the one-way stops (a stop edit's, before it is made).
+    pub fn with_ones(self, ones: &'a [(u32, u8)]) -> StopRules<'a> {
+        StopRules { ones, ..self }
+    }
+}
+
+/// T-4771: platform picks (`LineData::plats`) as a line keeps them: a stop station's, on a side 0 or 1, the first for
+/// each station and side.
+pub fn tidy_plats(plats: &[(u32, u8, u8)], stops: &[u32]) -> Vec<(u32, u8, u8)> {
+    let mut out: Vec<(u32, u8, u8)> = vec![];
+    for &(s, side, place) in plats {
+        if side < 2 && stops.contains(&s) && !out.iter().any(|x| (x.0, x.1) == (s, side)) {
+            out.push((s, side, place));
+        }
+    }
+    out
 }
 
 /// T-3542: a line's midday and afternoon rows (places 3 and 4, `params::places`): its rates, trains
@@ -930,6 +1004,8 @@ pub struct Network {
     pub line_ones: Vec<Vec<(u32, u8)>>,
     /// T-3960: per line, its stored way picks (`LineData::picks`).
     pub line_picks: Vec<Vec<(u32, u32)>>,
+    /// T-4771: per line, its platform picks (`LineData::plats`).
+    pub line_plats: Vec<Vec<(u32, u8, u8)>>,
     /// T-3960: lines a load read no stored picks for, given the old rule's by `keep_old_picks`; not saved.
     pub picks_due: Vec<u32>,
     /// T-4013: per line, its boarding-only and getting-off-only stops (`LineData::only`).

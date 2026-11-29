@@ -223,10 +223,10 @@ impl Network {
         if stops.iter().filter(|&&s| built_stop(s)).count() < 2 {
             return None;
         }
-        let ones = self.line_ones(l);
+        let rules = self.line_rules(l);
         // T-4036: on the stop nodes (a stop may be an anchor), places as path indices
         let sn = self.stop_nodes_for(path, stops);
-        let (at, _) = self.match_run(&sn.nodes, stops, &self.stop_turns(&sn, path), ones, &sn.arr)?;
+        let (at, _) = self.match_run(&sn.nodes, stops, &self.stop_turns(&sn, path), rules, &sn.arr)?;
         let pos: Vec<usize> = at.iter().map(|&k| sn.path_from(k)).collect();
         let end_of: Vec<usize> = at.iter().map(|&k| sn.path_to(k)).collect();
         let mut best: Option<(Stretch, f64, usize)> = None;
@@ -245,7 +245,7 @@ impl Network {
                 end = next;
                 let (ss, sp) = (&stops[a..=b], &path[pos[a]..end]);
                 let once = self.runs_once(l, ss, sp);
-                if !once && !self.back_run_with(ss, sp, ones, self.line_picks(l)).is_some_and(|(_, back)| back.iter().all(|&p| built_entry(p))) {
+                if !once && !self.back_run_with(ss, sp, rules, self.line_picks(l)).is_some_and(|(_, back)| back.iter().all(|&p| built_entry(p))) {
                     continue;
                 }
                 let n = b - a + 1;
@@ -302,17 +302,17 @@ impl Network {
     /// round the other way as run 0 goes round (T-3835): one-way track sends it round again, or back
     /// at a station partway, which no player means by a loop.
     pub fn runs_once(&self, l: u32, stops: &[u32], path: &[PathEntry]) -> bool {
-        self.loop_kind(stops, path) != LoopKind::None && (self.line_one_way.get(l as usize).copied().unwrap_or(false) || !self.back_laps(stops, path, self.line_ones(l), self.line_picks(l)))
+        self.loop_kind(stops, path) != LoopKind::None && (self.line_one_way.get(l as usize).copied().unwrap_or(false) || !self.back_laps(stops, path, self.line_rules(l), self.line_picks(l)))
     }
 
     /// T-3835: a loop's return run goes round once as run 0 does: its path run backward runs, or the
     /// way back `back_run_of` finds turns back no more often than run 0's path and passes the first
     /// stop no more often (no second lap).
-    pub fn back_laps(&self, stops: &[u32], path: &[PathEntry], ones: &[(u32, u8)], picks: &[(u32, u32)]) -> bool {
+    pub fn back_laps(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, picks: &[(u32, u32)]) -> bool {
         if path.iter().all(|&p| self.partner_entry(p).is_some()) {
             return true;
         }
-        let Some((_, back)) = self.back_run_with(stops, path, ones, picks) else { return false };
+        let Some((_, back)) = self.back_run_with(stops, path, rules, picks) else { return false };
         let first = stops[0];
         let passes = |p: &[PathEntry]| p.iter().filter(|&&e| self.path_nodes(e).1 == first).count();
         self.path_reversals(&back).len() <= self.path_reversals(path).len() && passes(&back) <= passes(path)
@@ -333,8 +333,8 @@ impl Network {
     /// The path of a line's return run (T-3094): its path run backward, or where that runs against a
     /// one-way track, the route back through its run 1 stops (`back_run_of`, T-3348). None when
     /// there is no way back.
-    pub fn back_path_of(&self, stops: &[u32], path: &[PathEntry], ones: &[(u32, u8)]) -> Option<Vec<PathEntry>> {
-        self.back_run_of(stops, path, ones).map(|r| r.1)
+    pub fn back_path_of(&self, stops: &[u32], path: &[PathEntry], rules: StopRules) -> Option<Vec<PathEntry>> {
+        self.back_run_of(stops, path, rules).map(|r| r.1)
     }
 
     /// Line `l`'s return path (`back_run`: the one it keeps, else worked out).
@@ -544,22 +544,22 @@ impl Network {
     }
 
     /// Fastest path through a list of stops, hop by hop; it may turn back at a stop.
-    pub fn route(&self, stops: &[u32], ones: &[(u32, u8)]) -> Option<Vec<PathEntry>> {
+    pub fn route(&self, stops: &[u32], rules: StopRules) -> Option<Vec<PathEntry>> {
         if stops.iter().any(|&s| !self.node_ok(s) || self.platform_len(s) == 0) { return None; }
-        self.route_hops(stops, ones).ok()
+        self.route_hops(stops, rules).ok()
     }
 
     /// `route` over stops that are all stations, or the first hop with no path (T-2895: hop k runs
     /// from stop k to stop k + 1). Past a one-way station on the way back's track (T-3565,
     /// `route_legs`), and a one-way stop the player set (`ones`, T-3711) the other way.
-    pub fn route_hops(&self, stops: &[u32], ones: &[(u32, u8)]) -> Result<Vec<PathEntry>, usize> {
-        self.route_hops_t(stops, ones, self.stops_tram(stops))
+    pub fn route_hops(&self, stops: &[u32], rules: StopRules) -> Result<Vec<PathEntry>, usize> {
+        self.route_hops_t(stops, rules, self.stops_tram(stops))
     }
 
     /// `route_hops` for a tram line's stops or a train line's (`tram`, T-3889: the whole line's, which
     /// `stops` may be only part of).
-    pub fn route_hops_t(&self, stops: &[u32], ones: &[(u32, u8)], tram: bool) -> Result<Vec<PathEntry>, usize> {
-        if let Some(p) = self.route_legs_t(stops, ones, tram) {
+    pub fn route_hops_t(&self, stops: &[u32], rules: StopRules, tram: bool) -> Result<Vec<PathEntry>, usize> {
+        if let Some(p) = self.route_legs_t(stops, rules, tram) {
             return Ok(p);
         }
         self.route_hops_plain_t(stops, tram)

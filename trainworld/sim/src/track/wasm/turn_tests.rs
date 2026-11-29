@@ -171,7 +171,7 @@ fn a_balloon_turns_at_its_first_stop_too() {
     assert_eq!(a.set_line_with_trains(id, &[a0, b, m, k], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     let mut d = a.w.net.line_data(id).unwrap();
     d.stops = vec![a0, b, m, k, m, b, a0];
-    d.path = route_plain_close(&a.w.net, &d.stops, &mut HopMemo::new()).unwrap();
+    d.path = route_plain_close(&a.w.net, &d.stops, &mut HopMemo::new(), crate::track::net::StopRules::NONE).unwrap();
     d.one_way = true;
     a.w.apply(Op::Line { id, data: Some(d) }).unwrap();
     assert_eq!(a.line_loop(id), 2);
