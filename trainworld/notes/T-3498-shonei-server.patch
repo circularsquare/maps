@@ -1,0 +1,171 @@
+diff --git a/docs/trainworld-api.md b/docs/trainworld-api.md
+index 9e0fa0f..bd043a3 100644
+--- a/docs/trainworld-api.md
++++ b/docs/trainworld-api.md
+@@ -234,7 +234,9 @@ between files, 30 minutes and 1 GB read per run, resuming the next day at the ac
+ stopped. A rev already checked intact at this version is only looked at on disk (there, same
+ size); the pinned copy, a rev recorded corrupt and a rev stored unverified are read again every pass.
+ It records `check`/`checkV` on each rev, pins a game that has no pin (or whose pin is
+-damaged or its file gone) at its newest intact rev, and copies a damaged stored rev into the quarantine (marked
++damaged or its file gone) at its newest intact rev, moves a pin forward when a newer rev reads
++intact (a save format the check learned after the upload; the old pin's file, if it was a file of
++its own, stays for the next upload's cleanup; `pinMoved` in the report), and copies a damaged stored rev into the quarantine (marked
+ `foundBy: "scan"`) when that pushes nothing out and the rev is not the game's only copy. It
+ never deletes, repairs or replaces a rev. Each run writes `scans/<date>.json` (the last 60
+ kept) and `scans/state.json`: coverage, check version, unreadable indexes, missing files,
+diff --git a/trainworld_scan.go b/trainworld_scan.go
+index 1f245e9..dbc0411 100644
+--- a/trainworld_scan.go
++++ b/trainworld_scan.go
+@@ -34,7 +34,7 @@ import (
+ //     revs checked by an older version of the check.
+ //
+ // What it does: records check/checkV on each rev; pins a game that has no pinned
+-// copy (its newest intact rev); copies a corrupt rev into the quarantine, marked
++// copy (its newest intact rev) and moves an older pin forward to a newer intact rev; copies a corrupt rev into the quarantine, marked
+ // as found by the scan, when the quarantine has room without pushing anything
+ // out and the rev is not the game's only stored copy. It never deletes, repairs,
+ // moves or replaces a rev, and a game whose only copy is damaged is only
+@@ -87,6 +87,7 @@ type twScanCounts struct {
+ 	Rotated           int   `json:"rotated"`        // let go by an upload while the scan had it
+ 	Gone              int   `json:"gone"`           // game or account deleted while the scan had it
+ 	Pinned            int   `json:"pinned"`         // pins the scan added
++	PinMoved          int   `json:"pinMoved"`      // intact pins moved forward to a newer intact rev
+ 	NoIntact          int   `json:"noIntact"`       // games with no pinned copy and no intact rev
+ 	Quarantined       int   `json:"quarantined"`    // corrupt revs copied to the quarantine
+ 	NotQuarantined    int   `json:"notQuarantined"` // corrupt, not copied: the only copy, or no room
+@@ -108,6 +109,7 @@ func (c *twScanCounts) add(o twScanCounts) {
+ 	c.Rotated += o.Rotated
+ 	c.Gone += o.Gone
+ 	c.Pinned += o.Pinned
++	c.PinMoved += o.PinMoved
+ 	c.NoIntact += o.NoIntact
+ 	c.Quarantined += o.Quarantined
+ 	c.NotQuarantined += o.NotQuarantined
+@@ -685,9 +687,13 @@ func (r *scanRun) quarantine(acct, gid string, g *twGameMeta, c scanRev, data []
+ }
+ 
+ // pinIfNone pins the newest intact rev of a game that has no pinned copy, or
+-// whose pinned copy is damaged or missing from disk. A
+-// pinned file is one the index already keeps (the rev is current or a backup),
+-// so this adds no bytes.
++// whose pinned copy is damaged or missing from disk, and moves an intact pin
++// forward when a newer rev is intact too (T-3498: the game shipped a save format
++// the server did not know yet, so the newer revs were stored unverified and the
++// pin stayed behind; once the check learns the format the scan reads them as
++// intact). A pinned file is one the index already keeps (the rev is current or a
++// backup), so this adds no bytes. A pin moved forward that was a file of its own
++// is left on disk for the next upload's cleanup: the scan deletes nothing.
+ func (r *scanRun) pinIfNone(acct, gid string) {
+ 	s := r.s
+ 	s.gamesMu.Lock()
+@@ -701,21 +707,30 @@ func (r *scanRun) pinIfNone(acct, gid string) {
+ 		_, err := os.Stat(filepath.Join(s.gamesDir(acct), twGameFile(gid, rev, "save")))
+ 		return err == nil
+ 	}
+-	if p := g.Pinned; p != nil && !(p.Check == twVerdictBad && p.CheckV == twSaveCheckV) && have(p.Rev) {
+-		return
+-	}
+-	// No pin, or its file is damaged or gone: pin the newest intact rev whose file is there.
++	p := g.Pinned
++	pinOK := p != nil && !(p.Check == twVerdictBad && p.CheckV == twSaveCheckV) && have(p.Rev)
++	// The newest rev that is intact at this check version and whose file is there.
+ 	for _, c := range revsOf(g) {
+ 		if c.check == twVerdictOK && c.checkV == twSaveCheckV && have(c.rev) {
++			if pinOK && c.rev <= p.Rev {
++				return // the pin is already the newest intact rev
++			}
+ 			g.Pinned = &twGameBackup{Rev: c.rev, SavedAt: s.savedAtOf(g, c.rev), Bytes: c.bytes, Writer: c.writer, Check: c.check, CheckV: c.checkV}
+ 			if err := s.writeGamesIndex(acct, ix, s.now().Unix()); err != nil {
+ 				log.Printf("[trainworld] save scan: pin of %s not written: %v", acct, err)
+ 				return
+ 			}
+-			r.rep.Run.Pinned++
++			if pinOK {
++				r.rep.Run.PinMoved++
++			} else {
++				r.rep.Run.Pinned++
++			}
+ 			return
+ 		}
+ 	}
++	if pinOK {
++		return // nothing newer is intact; the pin stays
++	}
+ 	r.rep.Run.NoIntact++
+ 	addItem(&r.rep.NoIntact, twScanItem{Account: acct, Game: gid})
+ }
+diff --git a/trainworld_scan_test.go b/trainworld_scan_test.go
+index 5fd49b3..79181be 100644
+--- a/trainworld_scan_test.go
++++ b/trainworld_scan_test.go
+@@ -649,3 +649,69 @@ func TestTwSaveCheckLevel19Saves(t *testing.T) {
+ 		}
+ 	}
+ }
++
++// T-3498: a pin left on an older rev (the newer one was stored unverified while
++// the server did not know the format) moves to the newest intact rev once the
++// scan reads it as intact. A newer rev that is not intact leaves the pin alone.
++func TestTwScanMovesAPinForwardToTheNewestIntactRev(t *testing.T) {
++	e := scanFixture(t)
++	tok, acct := e.n.signin("alice")
++	_, r2 := e.twoRevs(tok, gid1, "Paris")
++	e.twoRevs(tok, gid2, "Lyon")
++	e.twoRevs(tok, gid3, "Nice")
++	ix := e.index(acct)
++	// Paris: rev 2 was stored unverified (an older check), the pin sits on rev 1.
++	// Lyon: the same, but rev 2 is cut short on disk.
++	// Nice: the pin is on rev 2 already (the normal case).
++	for _, gid := range []string{gid1, gid2} {
++		g := ix.Games[gid]
++		g.Check, g.CheckV = twVerdictNew, twSaveCheckV-1
++		g.Pinned = &twGameBackup{Rev: 1, SavedAt: g.Backups[0].SavedAt, Bytes: g.Backups[0].Bytes, Check: twVerdictOK, CheckV: twSaveCheckV}
++	}
++	e.saveIndex(acct, ix)
++	e.truncate(acct, gid2, 2)
++
++	rep := e.run()
++	ix = e.index(acct)
++	if p := ix.Games[gid1].Pinned; p == nil || p.Rev != 2 || p.Check != twVerdictOK || p.CheckV != twSaveCheckV {
++		t.Fatalf("Paris pin should be on rev 2: %+v", p)
++	}
++	if p := ix.Games[gid2].Pinned; p == nil || p.Rev != 1 {
++		t.Fatalf("Lyon pin should stay on rev 1: %+v", p)
++	}
++	if p := ix.Games[gid3].Pinned; p == nil || p.Rev != 2 {
++		t.Fatalf("Nice pin: %+v", p)
++	}
++	if rep.Run.PinMoved != 1 || rep.Run.Pinned != 0 || rep.Run.NoIntact != 0 || rep.Run.Corrupt != 1 {
++		t.Fatalf("report: %+v", rep.Run)
++	}
++	got, _, code := e.n.getBytes(tok, "/trainworld/games/"+gid1+"/pinned")
++	if code != 200 || string(got) != string(r2) {
++		t.Fatalf("GET pinned: %d, %d bytes", code, len(got))
++	}
++	// a second run changes nothing
++	rep = e.run()
++	if rep.Run.PinMoved != 0 || rep.Run.Pinned != 0 || e.index(acct).Games[gid1].Pinned.Rev != 2 {
++		t.Fatalf("second run: %+v", rep.Run)
++	}
++}
++
++// The old pin, when it was a file of its own, is not deleted by the move.
++func TestTwScanPinMoveLeavesTheOldPinFile(t *testing.T) {
++	e := scanFixture(t)
++	tok, acct := e.n.signin("alice")
++	e.twoRevs(tok, gid1, "Paris")
++	ix := e.index(acct)
++	g := ix.Games[gid1]
++	g.Check, g.CheckV = twVerdictNew, twSaveCheckV-1
++	g.Pinned = &twGameBackup{Rev: 1, Bytes: g.Backups[0].Bytes, Check: twVerdictOK, CheckV: twSaveCheckV}
++	g.Backups = nil // rev 1 is held only as the pin
++	e.saveIndex(acct, ix)
++	e.run()
++	if p := e.index(acct).Games[gid1].Pinned; p == nil || p.Rev != 2 {
++		t.Fatalf("pin: %+v", p)
++	}
++	if _, err := os.Stat(filepath.Join(e.s.gamesDir(acct), twGameFile(gid1, 1, "save"))); err != nil {
++		t.Fatalf("old pin file: %v", err)
++	}
++}
