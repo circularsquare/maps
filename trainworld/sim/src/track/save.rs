@@ -125,10 +125,13 @@ use super::bus::keep::{KeepLink, KeptStop};
 /// A trailing `LBO1` block (T-4013, level 38) gives the lines with boarding-only or getting-off-only stops
 /// (`LineData::only`): count, then per line its index, its count and per stop its place in the line's stops and
 /// its kind (1 boarding only, 2 getting off only); without it every stop lets riders on and off.
-/// A trailing `LBN1` block (T-3949, level 44, written last, after `LOF1`) gives the pieces'
+/// A trailing `LBN1` block (T-3949, level 44, after `LOF1`) gives the pieces'
 /// bundles (`EdgeData::bundle`): count, then per bundle its pieces' count and per piece its edge index and slot, the
 /// ids renumbered 1 up in order. Written whenever the bundles are known, even with none; a save without it is from
 /// before bundles and finds them once on load (`legacy::find_bundles`).
+/// A trailing `LSJ1` block (T-4043, level 46, after `LMV1`) gives the stations with more than one stop node: count, then
+/// per stop node after its station's first (in node order) its node index and the first's; without it each stop node is
+/// a station of its own. No tool makes one yet (Join to station, T-3964).
 /// Level 44 (T-3953) also writes the network as TWT7 (`MAGIC_TWT7`); the blocks above follow its body unchanged. TWT7's
 /// own changes go by its body level (`BODY_LEVEL`), not this one.
 /// TWT7 body level 3 and up (T-3959) holds stations' platforms as records.
@@ -176,13 +179,13 @@ pub fn is_old_model(bytes: &[u8]) -> bool {
 
 /// T-1826: the trailing blocks this build reads, in the order they are written. A block it does not
 /// know stops the decoder, which then reports the bytes left over (`decode_read`).
-pub const BLOCKS: [&[u8; 4]; 48] = [b"LUI1", b"LNK1", b"LAU1", b"LHS1", b"LBS1", b"LBS2", b"LRT1", b"LGR1", b"LGL1", b"LOR1", b"LPH1", b"LSP1", b"LFR1", b"LFR2", b"LFR3", b"BLD1", b"LBD1", b"LBP1", b"LHO1", b"LMN1", b"LBH1", b"LOW1", b"LSL1", b"LPC1", b"LTW1", b"LPS1", b"LWE1", b"LOS1", b"LPD1", b"LHR1", b"LFZ1", b"LSN1", b"LFD1", b"LGN1", b"LRA1", b"LWP1", b"LFB1", b"LBR1", b"LBT1", b"LBQ1", b"LBO1", b"LBE1", b"LBK1", b"LAP1", b"LAF1", b"LOF1", b"LBN1", b"LMV1"];
+pub const BLOCKS: [&[u8; 4]; 49] = [b"LUI1", b"LNK1", b"LAU1", b"LHS1", b"LBS1", b"LBS2", b"LRT1", b"LGR1", b"LGL1", b"LOR1", b"LPH1", b"LSP1", b"LFR1", b"LFR2", b"LFR3", b"BLD1", b"LBD1", b"LBP1", b"LHO1", b"LMN1", b"LBH1", b"LOW1", b"LSL1", b"LPC1", b"LTW1", b"LPS1", b"LWE1", b"LOS1", b"LPD1", b"LHR1", b"LFZ1", b"LSN1", b"LFD1", b"LGN1", b"LRA1", b"LWP1", b"LFB1", b"LBR1", b"LBT1", b"LBQ1", b"LBO1", b"LBE1", b"LBK1", b"LAP1", b"LAF1", b"LOF1", b"LBN1", b"LMV1", b"LSJ1"];
 /// T-1826: the save level this build writes into the game header (`level`) and reads up to. Raised
 /// with every new block, every new field inside a header field (a new top-level header field is seen
 /// as unknown on its own) and every new meaning of existing bytes, so an older build knows a newer
 /// save even when it has nothing left over, and refuses to open it (T-4014). Saves from before it have none, read
 /// as 0. The app keeps a copy (`SAVE_LEVEL`, app/src/workers/saveFile.ts; `the_app_knows_this_level`).
-pub const LEVEL: u32 = 45;
+pub const LEVEL: u32 = 46;
 /// T-3759: the last level from before stations could be unbound from their complex's name; a typed
 /// station there showed its own name, so loading one makes such a station unbound (the app's pass).
 pub const OLD_BOUND_NAMES: u32 = 26;
@@ -194,7 +197,7 @@ pub const OLD_BUILDING_NAMES: u32 = 23;
 pub const OLD_BUS_ROWS: u32 = 28;
 /// T-3961: the last level written while stations were nodes joining two pieces (4b's `legacy::station_merge` makes them
 /// anchors on load). Taking the switch, `wasm::MERGE_OLD_STATIONS`, up means a `LEVEL` above this.
-pub const OLD_NODE_STATIONS: u32 = 44;
+pub const OLD_NODE_STATIONS: u32 = 46;
 /// T-3647: the last level written by builds where a station on single track made its run two-way (v0.3.5 and
 /// older; T-3386 changed the rule after it, and v0.4.0 wrote 21).
 pub const OLD_STATION_WAYS: u32 = 18;
@@ -1074,7 +1077,7 @@ fn encode_as(net: &Network, old: bool) -> Vec<u8> {
             }
         }
     }
-    // T-4550: last, after LOF1 and LBN1, only where the player moved a train or turned auto-space on
+    // T-4550: after LOF1 and LBN1, only where the player moved a train or turned auto-space on
     let mut moved: Vec<(usize, Move)> = vec![];
     for (i, &l) in lines.iter().enumerate() {
         moved.extend(net.stored_moves(l as usize).iter().filter(|m| moves::saveable(m)).map(|&m| (i, m)));
@@ -1094,6 +1097,24 @@ fn encode_as(net: &Network, old: bool) -> Vec<u8> {
         w.u(spaced.len() as u64);
         for i in spaced {
             w.u(i as u64);
+        }
+    }
+    // T-4043: last, after LMV1, only where a station has more than one stop node: count, then per stop node after its
+    // station's first its node index and the first's
+    let joined: Vec<(u32, u32)> = nodes
+        .iter()
+        .filter(|&&n| net.is_station(n))
+        .filter_map(|&n| {
+            let first = *net.station_nodes(net.station_of(n)?).iter().find(|&&m| net.is_station(m))?;
+            (first != n).then(|| (node_id[n as usize], node_id[first as usize]))
+        })
+        .collect();
+    if !joined.is_empty() {
+        w.0.extend_from_slice(b"LSJ1");
+        w.u(joined.len() as u64);
+        for (i, f) in joined {
+            w.u(i as u64);
+            w.u(f as u64);
         }
     }
     w.0
@@ -1322,7 +1343,9 @@ pub fn convert_frame(bytes: &[u8], to: FrameKind) -> Result<Vec<u8>, String> {
         let (x, y) = at(net.node_x[i], net.node_y[i]);
         out.set_node(id, Some(NodeData { x, y, level: net.node_level[i], flying: net.node_flying[i] })).map_err(|e| format!("{e:?}"))?;
         if net.platform_len(i as u32) > 0 {
-            let d = net.station_data(n).map(|d| StationData { berth: d.berth.map(|b| { let (x, y) = at(b[0], b[1]); [x, y] }), ..d });
+            // T-4043: a stop node after its station's first joins the first's station (ids are the same, allocated in order)
+            let joins = net.station_of(n).and_then(|s| net.station_nodes(s).first().copied()).filter(|&f| f != n).and_then(|f| out.station_of(f));
+            let d = net.station_data(n).map(|d| StationData { berth: d.berth.map(|b| { let (x, y) = at(b[0], b[1]); [x, y] }), id: joins, ..d });
             out.set_station(id, d).map_err(|e| format!("{e:?}"))?;
         }
     }
@@ -2075,6 +2098,20 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
         r.1 += 4;
         read_lmv1(&mut r, &mut net, n_lines)?;
     }
+    if r.0.get(r.1..r.1 + 4) == Some(b"LSJ1") {
+        r.1 += 4;
+        for _ in 0..r.u()? {
+            let (i, f) = (r.u()? as u32, r.u()? as u32);
+            // each stop node loaded as a station of its own, with the fields it shares (every block writes them per
+            // node): it joins its first's
+            match (net.station_of(f).filter(|_| i != f && net.is_station(f)), net.station_data(i)) {
+                (Some(s), Some(d)) => {
+                    net.set_station(i, Some(StationData { id: Some(s), ..d })).map_err(|e| format!("{e:?}"))?;
+                }
+                _ => unknown += 1,
+            }
+        }
+    }
     for l in manual {
         fold_manual(&mut net, l);
     }
@@ -2131,7 +2168,7 @@ fn read_old_body(bytes: &[u8], r: &mut R, unknown: &mut usize) -> Result<(Networ
         if flags & 2 != 0 {
             let platform = r.u()? as u16;
             let name = r.s()?;
-            net.set_station(id, Some(StationData { platform, name, named: flags >> 8 & 1 != 0, built: flags & 4 != 0, off: flags & 8 != 0, upgrades: (flags >> 4) as u8, berth: None, day: 0, one: (flags >> 9 & 3) as u8, fare: 0, own: String::new(), road: None, at: [None; 2] })).map_err(|e| format!("{e:?}"))?;
+            net.set_station(id, Some(StationData { platform, name, named: flags >> 8 & 1 != 0, built: flags & 4 != 0, off: flags & 8 != 0, upgrades: (flags >> 4) as u8, berth: None, day: 0, one: (flags >> 9 & 3) as u8, fare: 0, own: String::new(), road: None, at: [None; 2], id: None })).map_err(|e| format!("{e:?}"))?;
         }
     }
     let n_edges = r.ux()?;
@@ -2235,7 +2272,7 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
         let platform = if records { 0 } else { r.u()? as u16 };
         let name = r.s()?;
         let one = if records { 0 } else { (flags >> 3 & 3) as u8 };
-        stations.push((node, StationData { platform, name, named: flags & 4 != 0, built: flags & 1 != 0, off: flags & 2 != 0, upgrades, berth: None, day: 0, one, fare: 0, own: String::new(), road: None, at: [None; 2] }));
+        stations.push((node, StationData { platform, name, named: flags & 4 != 0, built: flags & 1 != 0, off: flags & 2 != 0, upgrades, berth: None, day: 0, one, fare: 0, own: String::new(), road: None, at: [None; 2], id: None }));
     }
     if records {
         // per station its platform beside the track along its node's axis and against it, their lengths
@@ -2556,7 +2593,7 @@ mod tests {
         for x in [0.0f64, 1000.0] {
             let n = net.alloc_node();
             net.set_node(n, Some(NodeData { x, y: 0.0, level: 0, flying: false })).unwrap();
-            net.set_station(n, Some(StationData { platform: 2, name: format!("S{x}"), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: [None; 2] })).unwrap();
+            net.set_station(n, Some(StationData { platform: 2, name: format!("S{x}"), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: [None; 2], id: None })).unwrap();
         }
         let e = net.alloc_edge();
         net.set_edge(e, Some(EdgeData { a: 0, b: 1, tracks: Tracks::new(2), pis: vec![], built: true, off: false, thru: vec![], crossover: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
@@ -2631,7 +2668,7 @@ mod tests {
             let n = net.alloc_node();
             net.set_node(n, Some(NodeData { x: k as f64 * 1000.0, y: (k % 3) as f64 * 7.0, level: (k % 2) as i8, flying: k == 3 })).unwrap();
         }
-        let st = |name: &str, built, off, named, upgrades, one| StationData { platform: 160, name: name.into(), named, built, off, upgrades, berth: None, day: 0, one, fare: 0, own: String::new(), road: None, at: [None; 2] };
+        let st = |name: &str, built, off, named, upgrades, one| StationData { platform: 160, name: name.into(), named, built, off, upgrades, berth: None, day: 0, one, fare: 0, own: String::new(), road: None, at: [None; 2], id: None };
         net.set_station(0, Some(st("A", true, false, true, super::super::upgrades::TERMINAL, 0))).unwrap();
         net.set_station(2, Some(st("B", false, true, false, 0, 2))).unwrap();
         net.set_station(7, Some(st("C", true, false, false, super::super::upgrades::ALL, 1))).unwrap();
@@ -2919,7 +2956,7 @@ mod tests {
         for tag in &written {
             assert!(BLOCKS.iter().any(|b| &b[..] == tag.as_bytes()), "block {tag} is written but not in BLOCKS");
         }
-        assert_eq!((LEVEL, BLOCKS.len()), (45, 48), "a new block raises LEVEL: raise it, then update this pin");
+        assert_eq!((LEVEL, BLOCKS.len()), (46, 49), "a new block raises LEVEL: raise it, then update this pin");
     }
 
     /// T-4550 (level 44): the moved trains' block follows the held rows' (T-3742, level 43). A level 43 save loads whole at

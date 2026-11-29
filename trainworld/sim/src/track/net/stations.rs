@@ -1,6 +1,7 @@
 //! Stations and their platforms as records (T-3959, stage 4a1), the one-track queries, set_station, check_station and
-//! platform_reach. A station's id is its node's in this stage, and `StationData`, `station_data` and `set_station`
-//! keep the node-keyed shape every caller (edits, undo, the save, the app) uses, over the records.
+//! platform_reach. T-4043: a station has its own id (`StationId`) and its stop nodes (`node_station`); `StationData`,
+//! `station_data` and `set_station` keep the node-keyed shape every caller (edits, undo, the save, the app) uses: a
+//! read by node is the station at that stop node, and a platform's id stays its stop node's.
 
 use super::*;
 use crate::track::compile::TrackId;
@@ -13,11 +14,55 @@ fn platform_ids(s: u32) -> [usize; 2] {
 impl Network {
     // ---- the station at a node, field by field (0, false, empty or None where there is none)
 
+    /// The station at stop node `n`.
     pub fn station(&self, n: u32) -> Option<&Station> {
-        self.stations.get(n as usize).and_then(|s| s.as_ref())
+        let s = *self.node_station.get(n as usize)?;
+        self.stations.get(s as usize).and_then(|s| s.as_ref())
     }
+    /// The station at stop node `n`, to change a field every stop node of it shares.
     pub(crate) fn station_mut(&mut self, n: u32) -> Option<&mut Station> {
-        self.stations.get_mut(n as usize).and_then(|s| s.as_mut())
+        let s = *self.node_station.get(n as usize)?;
+        self.stations.get_mut(s as usize).and_then(|s| s.as_mut())
+    }
+    /// T-4043: the station node `n` is a stop node of.
+    pub fn station_of(&self, n: u32) -> Option<StationId> {
+        self.node_station.get(n as usize).copied().filter(|&s| s != NO_STATION).map(StationId)
+    }
+    /// T-4043: station `s`'s stop nodes, ascending (none for an id no station has).
+    pub fn station_nodes(&self, s: StationId) -> &[u32] {
+        self.stations.get(s.0 as usize).and_then(|r| r.as_ref()).map_or(&[], |r| r.nodes.as_slice())
+    }
+    /// A free station id for a new station (claimed when `set_station` puts one there).
+    fn alloc_station(&mut self) -> u32 {
+        self.station_free.pop().unwrap_or_else(|| {
+            self.stations.push(None);
+            self.stations.len() as u32 - 1
+        })
+    }
+    fn claim_station(&mut self, id: u32) {
+        while self.stations.len() <= id as usize {
+            self.stations.push(None);
+            let s = self.stations.len() as u32 - 1;
+            if s != id {
+                self.station_free.push(s);
+            }
+        }
+        self.station_free.retain(|&x| x != id);
+    }
+    /// Node `n` leaves its station; a station left with no stop node is freed. The stop nodes it leaves, for the touch.
+    fn leave_station(&mut self, n: u32) -> Vec<u32> {
+        let Some(s) = self.station_of(n) else { return vec![] };
+        self.node_station[n as usize] = NO_STATION;
+        let i = s.0 as usize;
+        let rest = self.stations[i].as_mut().map_or(vec![], |r| {
+            r.nodes.retain(|&m| m != n);
+            r.nodes.clone()
+        });
+        if rest.is_empty() {
+            self.stations[i] = None;
+            self.station_free.push(s.0);
+        }
+        rest
     }
     /// Station `s`'s platforms: along its node's axis, then against it, None where it has none there.
     pub fn station_platforms(&self, s: u32) -> [Option<&Platform>; 2] {
@@ -98,7 +143,7 @@ impl Network {
     pub fn station_data(&self, n: u32) -> Option<StationData> {
         let platform = if self.node_ok(n) { self.platform_len(n) } else { 0 };
         let s = self.station(n).filter(|_| platform > 0)?;
-        Some(StationData { platform, name: s.name.clone(), named: s.named, built: s.built, off: s.off, upgrades: s.upgrades, berth: s.berth, day: s.day, one: self.station_one(n), fare: s.fare, own: s.own.clone(), road: s.road, at: self.station_platforms(n).map(|p| p.and_then(|p| p.at)) })
+        Some(StationData { platform, name: s.name.clone(), named: s.named, built: s.built, off: s.off, upgrades: s.upgrades, berth: s.berth, day: s.day, one: self.station_one(n), fare: s.fare, own: s.own.clone(), road: s.road, at: self.station_platforms(n).map(|p| p.and_then(|p| p.at)), id: None })
     }
     /// Tracks at a station (2 if any of its edges is double); an anchor's, its piece's.
     pub fn node_tracks(&self, n: u32) -> u8 {
@@ -190,12 +235,13 @@ impl Network {
     /// T-4037: the anchors on piece `e` by their records, not the compiled cuts (which an edit's batch has not derived
     /// yet), in chainage order: (node, middle).
     pub fn anchors_by_record(&self, e: u32) -> Vec<(u32, f64)> {
+        // (a platform's id is its stop node's, `platform_ids`)
         let mut v: Vec<(u32, f64)> = self
             .platforms
             .iter()
-            .flatten()
-            .filter_map(|p| match p.at {
-                Some(PlatformAt::On { piece, mid, .. }) if piece == e && self.node_ports.get(p.station as usize).is_some_and(|x| x.n == 0) => Some((p.station, mid)),
+            .enumerate()
+            .filter_map(|(i, p)| match p.as_ref()?.at {
+                Some(PlatformAt::On { piece, mid, .. }) if piece == e && self.node_ports.get(i / 2).is_some_and(|x| x.n == 0) => Some(((i / 2) as u32, mid)),
                 _ => None,
             })
             .collect();
@@ -304,22 +350,33 @@ impl Network {
         if !self.node_ok(node) {
             return Err(Issue::NoSuchNode { node });
         }
-        let old = self.station_data(node);
+        let was = self.station_of(node);
+        let old = self.station_data(node).map(|d| StationData { id: was, ..d });
         let i = node as usize;
-        // T-4249: what a bus line's stops read of a station (`bus::reach`): there, constructed, a BRT station
-        let seen = |s: Option<&StationData>| s.filter(|d| d.platform > 0).map(|d| (d.built, d.road));
-        let bus_sees = seen(old.as_ref()) != seen(data.as_ref());
-        let built = [&old, &data].iter().any(|s| seen(s.as_ref()).is_some_and(|x| x.0));
-        match data {
+        // T-4043: every stop node of the stations it leaves and joins, whose labels and records read the change
+        let mut nodes = vec![node];
+        // T-4249: what a bus line's stops read of a station (`bus::reach`), there, constructed, a BRT station, at every
+        // stop node of the stations it leaves and joins (a field set through one is every one's)
+        let mut seen_at: Vec<u32> = vec![node];
+        seen_at.extend(was.map_or(&[][..], |s| self.station_nodes(s)));
+        seen_at.extend(data.as_ref().and_then(|d| d.id).map_or(&[][..], |s| self.station_nodes(s)));
+        seen_at.sort_unstable();
+        seen_at.dedup();
+        let seen = |net: &Network, n: u32| net.station_data(n).map(|d| (d.built, d.road));
+        let before: Vec<Option<(bool, Option<f64>)>> = seen_at.iter().map(|&n| seen(self, n)).collect();
+        // T-4043: no platform is no station: the node leaves its record, so no record is left on a node that is no
+        // station (a node freed and used again would join it)
+        let removal = data.is_none();
+        match data.filter(|d| d.platform > 0) {
             None => {
-                for l in 0..self.line_count() as u32 {
+                for l in (0..self.line_count() as u32).filter(|_| removal) {
                     if self.line_ok(l) && self.line_stops(l).contains(&node) {
                         return Err(Issue::StationInUse { node, line: l });
                     }
                 }
                 // (a station a run stops at in place of a stop of its line, its pick, is picked again in the
                 // same edit: `TrackWorld::pick_ops`, T-3960)
-                self.stations[i] = None;
+                nodes.extend(self.leave_station(node));
                 for p in platform_ids(node) {
                     self.platforms[p] = None;
                 }
@@ -328,7 +385,21 @@ impl Network {
                 let day = self.day_for(d.built, d.day, old.as_ref().map_or(0, |o| o.day));
                 // T-4012: a BRT station's waiting room is built in (`BRT_STATION`), so one a save bought is dropped, not counted twice
                 let upgrades = d.upgrades & super::upgrades::ALL & if d.road.is_some() { !super::upgrades::WAITING_ROOM } else { 0xff };
-                self.stations[i] = Some(Station { name: d.name, named: d.named, built: d.built, off: d.off && !d.built, upgrades, berth: d.berth, day, fare: d.fare, own: d.own, road: d.road });
+                let s = match d.id {
+                    Some(s) => s.0,
+                    None => was.map_or_else(|| self.alloc_station(), |s| s.0),
+                };
+                if was.is_some_and(|w| w.0 != s) {
+                    nodes.extend(self.leave_station(node));
+                }
+                self.claim_station(s);
+                let mut members = self.stations[s as usize].take().map_or(vec![], |r| r.nodes);
+                if let Err(k) = members.binary_search(&node) {
+                    members.insert(k, node);
+                }
+                nodes.extend(members.iter().copied());
+                self.stations[s as usize] = Some(Station { nodes: members, name: d.name, named: d.named, built: d.built, off: d.off && !d.built, upgrades, berth: d.berth, day, fare: d.fare, own: d.own, road: d.road });
+                self.node_station[i] = s;
                 // `one`: 0 a platform on each track, 1 only along the node's axis, 2 only against it
                 let one = d.one.min(2);
                 for (k, p) in platform_ids(node).into_iter().enumerate() {
@@ -338,24 +409,32 @@ impl Network {
                         PlatformAt::On { piece, key, mid } => PlatformAt::On { piece, key, mid: (mid * 1000.0).round() / 1000.0 },
                         slot => slot,
                     });
-                    self.platforms[p] = here.then_some(Platform { station: node, len: d.platform, along: k == 0, at });
+                    self.platforms[p] = here.then_some(Platform { station: s, len: d.platform, along: k == 0, at });
                 }
             }
         }
         // T-4080: a kept stop's connection to this station starts or stops holding
-        if self.keeps.iter().flatten().any(|k| k.links.contains(&bus::keep::KeepLink::Station(node))) {
+        if self.keeps.iter().flatten().any(|k| seen_at.iter().any(|&n| k.links.contains(&bus::keep::KeepLink::Station(n)))) {
             self.keep_epoch = self.keep_epoch.wrapping_add(1);
         }
-        self.touch.stations.push(node);
-        if bus_sees {
-            self.touch.station_places.push(([self.node_x[i], self.node_y[i]], built));
+        nodes.sort_unstable();
+        nodes.dedup();
+        for (&n, b) in seen_at.iter().zip(before) {
+            let a = seen(self, n);
+            if a != b {
+                let built = [a, b].iter().any(|x| x.is_some_and(|x| x.0));
+                self.touch.station_places.push(([self.node_x[n as usize], self.node_y[n as usize]], built));
+            }
         }
         if self.names_changed.len() > 1 << 20 {
             self.names_changed.clear();
             self.names_all = true;
         }
-        self.names_changed.push(node);
-        self.touch_node(node);
+        for n in nodes {
+            self.touch.stations.push(n);
+            self.names_changed.push(n);
+            self.touch_node(n);
+        }
         Ok(old)
     }
 
@@ -501,6 +580,143 @@ impl Network {
             if s >= a - 1.0 && s <= b + 1.0 {
                 out.push(Issue::PlatformCrossing { node: n });
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::track::net::{StationData, StationId};
+    use crate::track::save::{decode_read, encode};
+    use crate::track::tests::{edge, node, station, world};
+    use crate::track::world::Op;
+
+    /// T-4043: station ids apart from node ids. Two stations whose ids are not their nodes'; one joins the other (as
+    /// Join to station will), so one station holds two stop nodes: a field set through one is the other's, both are
+    /// one complex, the save gives them back as one station with every field, undo puts each id back and the bytes as
+    /// they were, and removing one stop node keeps the station.
+    #[test]
+    fn a_station_with_two_stop_nodes_saves_undoes_and_keeps_its_id() {
+        let mut w = world();
+        let n: Vec<u32> = (0..4).map(|k| node(&mut w, k as f64 * 1000.0, 0.0, 0)).collect();
+        for k in 0..3 {
+            edge(&mut w, n[k], n[k + 1], &[], 0).unwrap();
+        }
+        let (b, c) = (n[1], n[2]);
+        station(&mut w, c, 200);
+        station(&mut w, b, 200);
+        let (sb, sc) = (w.net.station_of(b).unwrap(), w.net.station_of(c).unwrap());
+        assert_eq!((sb, sc), (StationId(1), StationId(0)), "ids in the order placed, not the nodes'");
+        assert_eq!((w.net.station_nodes(sb), w.net.station_nodes(sc)), (&[b][..], &[c][..]));
+        let before = encode(&w.net);
+        let complex = |w: &crate::track::world::TrackWorld| {
+            let cx = w.net.complexes(|_| true);
+            let of = |m: u32| cx.of[cx.stations.binary_search(&m).unwrap()];
+            of(b) == of(c)
+        };
+        assert!(!complex(&w), "1 km apart: two complexes");
+
+        // c joins b's station
+        let d = w.net.station_data(c).unwrap();
+        assert_eq!(d.id, None, "a read names no id, so a copy is a station of its own");
+        w.apply(Op::Station { node: c, data: Some(StationData { id: Some(sb), ..d }) }).unwrap();
+        assert_eq!((w.net.station_of(b), w.net.station_of(c)), (Some(sb), Some(sb)));
+        assert_eq!(w.net.station_nodes(sb), &[b, c]);
+        assert!(w.net.station_nodes(sc).is_empty(), "c's own station is freed");
+        assert!(complex(&w) && w.net.complex_of(b).contains(&c), "one station: one complex");
+        let d = w.net.station_data(b).unwrap();
+        w.apply(Op::Station { node: b, data: Some(StationData { fare: 3 << 8 | 2, own: "Own".into(), ..d }) }).unwrap();
+        assert_eq!((w.net.station_fare(c), w.net.station_own(c)), (3 << 8 | 2, "Own"), "a field set through b is c's");
+        assert_eq!(w.net.station_name(b), w.net.station_name(c));
+
+        // saved and loaded: one station, every field as it was
+        let bytes = encode(&w.net);
+        assert!(bytes.windows(4).any(|x| x == b"LSJ1"));
+        assert!(!before.windows(4).any(|x| x == b"LSJ1"), "one stop node each: no block");
+        let (back, unread) = decode_read(&bytes).unwrap();
+        assert_eq!(unread, 0);
+        assert_eq!(back.station_of(b), back.station_of(c));
+        assert_eq!(back.station_nodes(back.station_of(b).unwrap()), &[b, c]);
+        for m in [b, c] {
+            assert_eq!(back.station_data(m), w.net.station_data(m), "node {m}");
+        }
+        assert_eq!(encode(&back), bytes);
+
+        // undo puts each id back, and the bytes
+        w.undo().unwrap().unwrap();
+        w.undo().unwrap().unwrap();
+        assert_eq!((w.net.station_of(b), w.net.station_of(c)), (Some(sb), Some(sc)));
+        assert_eq!((w.net.station_nodes(sb), w.net.station_nodes(sc)), (&[b][..], &[c][..]));
+        assert!(!complex(&w));
+        assert_eq!(encode(&w.net), before);
+        w.redo().unwrap().unwrap();
+        assert_eq!(w.net.station_nodes(sb), &[b, c], "redo joins it again");
+
+        // removing one stop node keeps the station; its undo joins it again
+        w.apply(Op::Station { node: c, data: None }).unwrap();
+        assert_eq!((w.net.station_of(b), w.net.station_of(c)), (Some(sb), None));
+        assert_eq!(w.net.station_nodes(sb), &[b]);
+        w.undo().unwrap().unwrap();
+        assert_eq!(w.net.station_nodes(sb), &[b, c]);
+        // and removing both frees it
+        w.apply(Op::Batch(vec![Op::Station { node: b, data: None }, Op::Station { node: c, data: None }])).unwrap();
+        assert!(w.net.station_nodes(sb).is_empty() && w.net.station_of(b).is_none());
+    }
+
+    /// A world with stations at b and c 1 km apart, c joined to b's station.
+    fn joined() -> (crate::track::world::TrackWorld, u32, u32, StationId) {
+        let mut w = world();
+        let n: Vec<u32> = (0..4).map(|k| node(&mut w, k as f64 * 1000.0, 0.0, 0)).collect();
+        for k in 0..3 {
+            edge(&mut w, n[k], n[k + 1], &[], 0).unwrap();
+        }
+        let (b, c) = (n[1], n[2]);
+        station(&mut w, b, 200);
+        station(&mut w, c, 200);
+        let s = w.net.station_of(b).unwrap();
+        let d = w.net.station_data(c).unwrap();
+        w.apply(Op::Station { node: c, data: Some(StationData { id: Some(s), ..d }) }).unwrap();
+        assert_eq!(w.net.station_nodes(s), &[b, c]);
+        (w, b, c, s)
+    }
+
+    /// T-4043 review: a frame conversion keeps a station's two stop nodes one station.
+    #[test]
+    fn a_frame_conversion_keeps_a_joined_station() {
+        let (w, b, c, _) = joined();
+        let bytes = crate::track::save::convert_frame(&encode(&w.net), crate::track::frame::FrameKind::Merc).unwrap();
+        assert!(bytes.windows(4).any(|x| x == b"LSJ1"));
+        let (back, unread) = decode_read(&bytes).unwrap();
+        assert_eq!(unread, 0);
+        let s = back.station_of(b).unwrap();
+        assert_eq!(back.station_of(c), Some(s));
+        assert_eq!(back.station_nodes(s), &[b, c]);
+    }
+
+    /// T-4043 review: a station set with no platform is no station, so its node keeps no record: it leaves a shared
+    /// station (which stays), and its own is freed, so a node used again later joins nothing.
+    #[test]
+    fn a_station_set_with_no_platform_leaves_no_record() {
+        let (mut w, b, c, s) = joined();
+        let d = w.net.station_data(c).unwrap();
+        w.net.set_station(c, Some(StationData { platform: 0, ..d.clone() })).unwrap();
+        assert_eq!((w.net.station_of(c), w.net.station_nodes(s)), (None, &[b][..]));
+        let d = w.net.station_data(b).unwrap();
+        w.net.set_station(b, Some(StationData { platform: 0, ..d })).unwrap();
+        assert!(w.net.station_of(b).is_none() && w.net.station_nodes(s).is_empty(), "freed");
+    }
+
+    /// T-4043 review: constructing a station through one stop node tells the bus lines near every stop node of it.
+    #[test]
+    fn a_change_through_one_stop_node_touches_every_stop_nodes_place() {
+        let (mut w, b, c, _) = joined();
+        w.net.take_touch();
+        let d = w.net.station_data(b).unwrap();
+        w.net.set_station(b, Some(StationData { built: false, ..d })).unwrap();
+        let places = w.net.take_touch().station_places;
+        for m in [b, c] {
+            let p = [w.net.node_x[m as usize], w.net.node_y[m as usize]];
+            assert!(places.iter().any(|x| x.0 == p && x.1), "node {m}: {places:?}");
         }
     }
 }

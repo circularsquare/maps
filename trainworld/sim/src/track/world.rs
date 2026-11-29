@@ -3351,7 +3351,16 @@ impl TrackWorld {
             Op::Edge { id, data } => Op::Edge { id, data: n.set_edge(id, data)? },
             Op::Station { node, data } => {
                 let gone = data.is_none();
+                // T-4043: a node joining another station sets that station's fields, so the undo puts them back
+                let joined = match &data {
+                    Some(StationData { id: Some(s), .. }) if n.station_of(node) != Some(*s) => n.station_nodes(*s).first().and_then(|&m| Some((m, n.station_data(m)?))),
+                    _ => None,
+                };
                 let inv = Op::Station { node, data: n.set_station(node, data)? };
+                let inv = match joined {
+                    Some((m, d)) => Op::Batch(vec![inv, Op::Station { node: m, data: Some(d) }]),
+                    None => inv,
+                };
                 // T-4048: a station removed takes its links and separated pairs with it
                 let (links, apart) = if gone { n.take_pairs(node) } else { (vec![], vec![]) };
                 // T-4080, T-4083: the kept stops connected to it lose the connection, as passages, so a station later

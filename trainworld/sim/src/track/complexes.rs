@@ -136,6 +136,13 @@ impl Network {
             }
         }
         let at = |m: u32| stations.binary_search(&m).ok();
+        // T-4043: a station's stop nodes are one complex
+        for (i, &m) in stations.iter().enumerate() {
+            let Some(s) = self.station_of(m) else { continue };
+            if let Some(j) = self.station_nodes(s).iter().find_map(|&k| at(k)) {
+                join(&mut parent, i, j);
+            }
+        }
         for [p, q] in self.links_live() {
             if let (Some(i), Some(j)) = (at(p), at(q)) {
                 join(&mut parent, i, j);
@@ -196,6 +203,13 @@ impl Network {
                     out.push(m);
                 }
             };
+            if let Some(s) = self.station_of(a) {
+                for &m in self.station_nodes(s) {
+                    if self.is_station(m) {
+                        add(m, &mut out);
+                    }
+                }
+            }
             for &[p, q] in &links {
                 if p == a {
                     add(q, &mut out);

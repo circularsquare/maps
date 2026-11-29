@@ -267,7 +267,20 @@ pub struct StationData {
     /// T-4035: where each of its two platforms (`one` says which exist) lies by track, None for by the node's axis
     /// (`Platform::at`).
     pub at: [Option<PlatformAt>; 2],
+    /// T-4043: the station the node is a stop node of. None: the node keeps the station it has, or a new one; Some: that
+    /// station, made again if it is gone, the node leaving any other (a join, or an undo putting an id back). Only
+    /// `set_station`'s return names it, so an edit's inverse puts back the same id; `station_data` gives None, so a copy
+    /// to another node is a station of its own.
+    pub id: Option<StationId>,
 }
+
+/// T-4043: a station's id, apart from its stop nodes' ids: dense, given out as nodes' are, and not saved (a load numbers
+/// stations again in node order). A newtype, so a node id cannot be passed for one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct StationId(pub u32);
+
+/// T-4043: `Network::node_station` where a node is no station's stop node.
+pub(crate) const NO_STATION: u32 = u32::MAX;
 
 /// T-4035 (stage e, notes/T-4035.md): a platform placed by track. `Slot`: across its station's node, beside the
 /// track at that slot counted from the left looking along the node's axis (both pieces there the same number of
@@ -281,11 +294,13 @@ pub enum PlatformAt {
 }
 
 /// T-3959 (stage 4a1, notes/T-3444-design/02-station.md): a station as a record of its own, holding everything
-/// `StationData` holds but where its platforms are and how long (`Platform`). In this stage every station has one stop
-/// node, the node it was placed at, and its id is that node's: line stops, links and the app still name stations by
-/// node.
+/// `StationData` holds but where its platforms are and how long (`Platform`). T-4043: kept by its own id
+/// (`StationId`) with its stop nodes; line stops, links, demand rows and the app still name a station by a stop node,
+/// and no tool yet gives one a second.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Station {
+    /// Its stop nodes, ascending: one, until Join to station (T-3964).
+    pub nodes: Vec<u32>,
     pub name: String,
     /// `StationData::named` and the rest, as there.
     pub named: bool,
@@ -307,6 +322,7 @@ pub struct Station {
 /// has more, `at` names the track (T-4035).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Platform {
+    /// T-4043: its station's id (`StationId`); the platform's own id stays its stop node's (`2 * node`, `2 * node + 1`).
     pub station: u32,
     pub len: u16,
     pub along: bool,
@@ -759,8 +775,11 @@ pub struct Network {
     pub node_y: Vec<f64>,
     pub node_level: Vec<i8>,
     pub node_flying: Vec<bool>,
-    /// T-3959: the stations by id (`Station`); in this stage a station's id is its node's (`net/stations.rs`).
+    /// T-3959: the stations by id (`Station`, T-4043: `StationId`), None where free (`net/stations.rs`).
     pub(crate) stations: Vec<Option<Station>>,
+    station_free: Vec<u32>,
+    /// T-4043: per node, the station it is a stop node of (`NO_STATION` none).
+    pub(crate) node_station: Vec<u32>,
     /// T-3959: the platforms by id (`Platform`): a station's along its node's axis `2 * station`, against it
     /// `2 * station + 1`.
     pub(crate) platforms: Vec<Option<Platform>>,

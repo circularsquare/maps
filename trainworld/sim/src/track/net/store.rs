@@ -51,6 +51,8 @@ impl Network {
             node_level: vec![],
             node_flying: vec![],
             stations: vec![],
+            station_free: vec![],
+            node_station: vec![],
             platforms: vec![],
             node_ports: vec![],
             dg: Default::default(),
@@ -421,7 +423,7 @@ impl Network {
         self.node_y.push(0.0);
         self.node_level.push(0);
         self.node_flying.push(false);
-        self.stations.push(None);
+        self.node_station.push(NO_STATION);
         self.platforms.extend([None, None]);
         self.node_ports.push(Ports::default());
         self.node_heading.push(0.0);
