@@ -54,10 +54,11 @@ Take the first that holds; never take a source from memory.
    Balochistan) or a file with no parent rows (`parent` None, `national_total` the published figure and how near the
    units must come: New Zealand's SA2s). A config whose units also have workplace counts takes a `jobs` entry (New Zealand's employees by SA2): the pack's jobs are those counts spread by tier 0's proxy inside each unit, plus the World Bank's jobs a resident the table lacks, spread over the pack (`admin_totals.py jobs <ISO2>` shows it on built packs; `check` reads the table's join). Configs: ID, PH, KH, NZ, IN, TR, CO, EG, LA, IR, PK, AZ, UZ, IQ, KW, QA, MA, RU. Where the census comes by settlement with points and no unit polygons carry its codes, sum the settlements into OSM's admin relations by point (Russia, `tools/country/russia_census.py`). Switch a country on with `"module": "admin_totals"`
    in its `ZONE_RULES` row and ARCHETYPE C; a built row takes it only when rebuilt (status planned, which clears its
-   signal cache), and its `pop_vs_plan` is relaxed with the census figure. Where GHSL is so wrong that the plan itself
-   zones on phantoms (Iran: counties split off a city given the city's whole count, a 1.17M "metro" on one), add
-   `"plan_people": "<ISO2>"` to the rule too: the planner's pixels take the same spread (`world_plan.Pop.plan_people`;
-   pair it with mode shares and the whole country as `hold`, as IR, so plan and packs agree; T-3763).
+   signal cache), and its `pop_vs_plan` is relaxed with the census figure. The plan zones on the same totals: the
+   planner's 1 km pixels in every country whose rows take the module are scaled unit by unit to the config's totals
+   (`world_plan.census_isos`, `Pop.plan_people`; T-3763, T-2296), so a zone's plan people are what its pack will hold
+   (Turkey's GHSL had 0.84M in Adana's four urban ilce against the register's 2.01M). Zones already built change only
+   when the country is replanned (`zones --replan`).
 4. Everything else (jobs by small area, commute flows, travel surveys, schools): not in the first pass.
 
 National figures, every archetype: call `tier0.worldbank(<ISO2>)` and `tier0.tertiary_share(<ISO2>)` for each country
@@ -132,7 +133,7 @@ census): a row under about a third of its census is held too, the rest shipped l
 the census has small areas (the Philippines' barangays, T-1738 13), else by province. Hold them on the live plan before
 the run: a row held after its gate is still registered, the join solves it with its group, and the market step then
 fails on it (Indonesia's yai). Where the wrong units share a zone with right ones, holding the row holds those too: give
-the country census totals with `plan_people` instead (section 1.3), so the plan zones on the census as well. A census
+the country census totals instead (section 1.3), which the plan zones on as well. A census
 with a permanent (de jure) and an existing (de facto) column takes the existing one: Azerbaijan's permanent column
 counts the people displaced round Karabakh at home, and GHS-POP had spread them over the ruins (Kalbajar 104,510 against
 0 existing, T-3764). Phantom pixels inside districts whose totals hold (Afghanistan's 20,000-84,000 a pixel in district

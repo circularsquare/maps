@@ -336,7 +336,7 @@ def ghsl_inside(moll):
     if not moll.is_valid:
         # an outline that self-touches once projected (kja, T-3287): GEOS refuses containment on it
         moll = shapely.make_valid(moll)
-    _, _, p = world_plan.Pop().inside(moll)
+    _, _, p = world_plan.Pop(census=False).inside(moll)
     return float(p.sum())
 
 

@@ -502,16 +502,22 @@ def held_shares(census, ghsl, parent):
     return np.where(cs > 0, census * gs / cs.where(cs > 0, 1.0), 0.0)
 
 
-def totals(iso, epoch=2020):
-    """{code: the total the hook hands tier0} by the config's mode."""
+def unit_totals(iso, ghsl):
+    """Each unit's total by the config's mode, in units(iso)'s order; `ghsl()` gives GHSL's people per unit in that
+    order, read only by the shares mode (the world plan passes its own grid's, T-2296)."""
     cfg, u = CONFIGS[iso], units(iso)
     if cfg["mode"] == "factor":
-        return dict(zip(u.code, u.census))
+        return u.census.to_numpy(float)
     if cfg["mode"] != "shares":
         raise ValueError(f"{iso}: mode {cfg['mode']!r}")
-    g = ghsl_table(iso, epoch)
     hold = u.code.str.extract(cfg.get("hold", cfg["parent"]), expand=False)
-    return dict(zip(u.code, held_shares(u.census, [g.get(c, 0.0) for c in u.code], hold)))
+    return held_shares(u.census, ghsl(), hold)
+
+
+def totals(iso, epoch=2020):
+    """{code: the total the hook hands tier0} by the config's mode."""
+    u = units(iso)
+    return dict(zip(u.code, unit_totals(iso, lambda: [ghsl_table(iso, epoch).get(c, 0.0) for c in u.code])))
 
 
 def hook(iso, epoch=2020):
