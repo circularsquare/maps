@@ -321,7 +321,169 @@ fn t4520_a_platform_on_a_removed_piece_saves_by_its_node() {
     let (net, unread) = crate::track::save::decode_read(&bytes(&a)).unwrap();
     assert_eq!(unread, 0);
     let m = (0..net.node_count() as u32).find(|&k| net.station_data(k).is_some_and(|d| d.name == "M")).unwrap();
-    assert_eq!(net.station_data(m).unwrap().at, [None; 2], "by its node's axis");
+    assert_eq!(net.station_data(m).unwrap().at, Default::default(), "by its node's axis");
     let mut b = api();
     assert!(b.load(&bytes(&a)));
+}
+
+/// T-4517: a station of two islands on 4 tracks (four platform edges, each on its own track) is one stop node with four
+/// platforms of ids of their own; each track has a stop point, it is saved, loaded, converted to another frame and
+/// undone with every platform kept, and the bytes without the extra platforms are those of a station of two.
+#[test]
+fn t4517_two_islands_on_four_tracks_keep_every_platform() {
+    use crate::track::net::{PlatformAt, PlatformsAt};
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+    let piece = pieces(&a)[0];
+    let mut d = a.w.net.edge_data(piece).unwrap();
+    {
+        use crate::track::compile::{WAY_AB, WAY_BA};
+        use crate::track::net::{Join, Tracks};
+        use crate::track::tracks::TrackRec;
+        d.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], planned: false, held: false }).collect());
+    }
+    assert_eq!(a.run(Op::Edge { id: piece, data: Some(d) }), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, piece, 2000.0, 30.0, 200, "M".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let m = anchors(&a)[0];
+    let (e, mid) = a.w.net.anchor_of(m).unwrap();
+    let keys: Vec<u8> = a.w.net.edge_recs[e as usize].recs().iter().map(|r| r.key).collect();
+    assert_eq!(keys.len(), 4);
+    assert_eq!(a.w.net.node_platforms(m).count(), 2, "the tool lays the two outer ones");
+    let two = bytes(&a);
+    assert!(!two.windows(4).any(|x| x == b"LPX1"), "two platforms: no block");
+
+    let on = |i: usize| PlatformAt::On { piece: e, key: keys[i], mid };
+    let d = a.w.net.station_data(m).unwrap();
+    let at = PlatformsAt { axis: [Some(on(0)), Some(on(1))], extra: vec![on(2), on(3)] };
+    assert_eq!(a.run(Op::Station { node: m, data: Some(StationData { at: at.clone(), ..d }) }), 0, "{}", a.issues());
+    let net = &a.w.net;
+    let ids: Vec<u32> = net.node_platforms(m).map(|x| x.0 .0).collect();
+    assert_eq!(ids.len(), 4);
+    assert!(ids.iter().all(|&p| net.platform(crate::track::net::PlatformId(p)).is_some_and(|x| x.node == m)));
+    assert_eq!(net.station_data(m).unwrap().at, at);
+    assert_eq!(net.platform_len(m), 200);
+    assert_eq!(net.platform_tracks(m), 4, "one platform track each");
+    let tracks: Vec<_> = net.piece_tracks(e).collect();
+    let stops: Vec<_> = tracks.iter().map(|&t| net.stop_point(m, 0, t)).collect();
+    assert!(stops.iter().all(|s| s.is_some()), "a stop point on every track: {stops:?}");
+    let mut platforms: Vec<_> = stops.iter().map(|s| s.unwrap().platform).collect();
+    platforms.sort();
+    platforms.dedup();
+    assert_eq!(platforms.len(), 4, "each its own platform");
+
+    // saved, loaded, the same bytes again
+    let four = bytes(&a);
+    assert!(four.windows(4).any(|x| x == b"LPX1"));
+    let mut b = api();
+    assert!(b.load(&four));
+    let m2 = anchors(&b)[0];
+    assert_eq!(b.w.net.station_data(m2).unwrap().at, at);
+    assert_eq!(bytes(&b), four);
+    // another frame: every platform's middle follows the piece
+    let to = if a.w.net.frame_kind == crate::track::frame::FrameKind::Merc { crate::track::frame::FrameKind::Lcc } else { crate::track::frame::FrameKind::Merc };
+    let mut c = api();
+    assert!(c.load(&crate::track::save::convert_frame(&four, to).unwrap()));
+    let m3 = anchors(&c)[0];
+    let mids: Vec<f64> = c.w.net.station_data(m3).unwrap().at.all().map(|p| match p { PlatformAt::On { mid, .. } => *mid, _ => f64::NAN }).collect();
+    assert_eq!(mids.len(), 4);
+    assert!(mids.windows(2).all(|w| w[0] == w[1]) && mids[0] > 0.0, "{mids:?}");
+
+    // undone to the two, and done again
+    assert_eq!(a.undo(), 0);
+    assert_eq!(bytes(&a), two);
+    assert_eq!(a.redo(), 0);
+    assert_eq!(bytes(&a), four);
+    assert_eq!(a.w.net.station_data(m).unwrap().at, at);
+    // one platform through the station's own way takes the rest away
+    let d = a.w.net.station_data(m).unwrap();
+    assert!(a.w.net.set_station(m, Some(StationData { one: 1, ..d })).is_err(), "more platforms and one way: refused");
+}
+
+/// T-4517 review: a built anchor of four platforms on four tracks (axis pair, then two extra) on a piece, its keys and middle.
+fn four_platform_anchor() -> (TrackApi, u32, u32, f64, Vec<u8>) {
+    use crate::track::net::{PlatformAt, PlatformsAt};
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+    let piece = pieces(&a)[0];
+    let mut d = a.w.net.edge_data(piece).unwrap();
+    {
+        use crate::track::compile::{WAY_AB, WAY_BA};
+        use crate::track::net::{Join, Tracks};
+        use crate::track::tracks::TrackRec;
+        d.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], planned: false, held: false }).collect());
+    }
+    assert_eq!(a.run(Op::Edge { id: piece, data: Some(d) }), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, piece, 2000.0, 30.0, 200, "M".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let m = anchors(&a)[0];
+    let (e, mid) = a.w.net.anchor_of(m).unwrap();
+    let keys: Vec<u8> = a.w.net.edge_recs[e as usize].recs().iter().map(|r| r.key).collect();
+    let on = |i: usize| PlatformAt::On { piece: e, key: keys[i], mid };
+    let d = a.w.net.station_data(m).unwrap();
+    let at = PlatformsAt { axis: [Some(on(0)), Some(on(1))], extra: vec![on(2), on(3)] };
+    assert_eq!(a.run(Op::Station { node: m, data: Some(StationData { at, ..d }) }), 0, "{}", a.issues());
+    (a, m, e, mid, keys)
+}
+
+/// T-4517 review: a track added to a piece (still in the blueprint) beside an anchor of four platforms leaves it priced on
+/// its four tracks, as Construct will keep them, and what Construct charges for it is nothing.
+#[test]
+fn t4517_a_planned_track_beside_four_platforms_keeps_the_price_on_four() {
+    let (mut a, m, e, _, keys) = four_platform_anchor();
+    assert_eq!(a.w.net.station_tracks(m), 4);
+    let mut d = a.w.net.edge_data(e).unwrap();
+    {
+        use crate::track::compile::WAY_AB;
+        use crate::track::net::{Join, Tracks};
+        use crate::track::tracks::TrackRec;
+        let mut recs = d.tracks.recs().to_vec();
+        recs.push(TrackRec { key: 9, way: WAY_AB, partner: None, join: [Join::Auto; 2], planned: true, held: false });
+        d.tracks = Tracks::from_recs(recs);
+    }
+    assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
+    let net = &a.w.net;
+    assert!(net.edge_planned(e), "a track in the blueprint");
+    assert_eq!(net.platform_tracks_now(m), 4, "as built");
+    assert_eq!(net.station_tracks(m), 4, "as Construct leaves it: the extra platforms stay");
+    assert_eq!(net.node_platforms(m).count(), 4);
+    assert!(keys.len() == 4);
+}
+
+/// T-4517 review: taking a track away from a piece laid again beside an anchor of four platforms (its two outer ones
+/// laid again, the others kept) leaves no track named twice.
+#[test]
+fn t4517_a_track_gone_beside_four_platforms_repeats_no_track() {
+    use crate::track::net::PlatformAt;
+    let (mut a, m, e, _, _) = four_platform_anchor();
+    for gone in [0usize, 1] {
+        let mut d = a.w.net.edge_data(e).unwrap();
+        let mut recs = d.tracks.recs().to_vec();
+        let key = recs[gone].key;
+        recs.retain(|r| r.key != key);
+        d.tracks = crate::track::net::Tracks::from_recs(recs);
+        assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "track {gone} gone: {}", a.issues());
+        let at = a.w.net.station_data(m).unwrap().at;
+        let mut keys: Vec<u8> = at.all().map(|p| match p { PlatformAt::On { key, .. } => *key, _ => 255 }).collect();
+        let n = keys.len();
+        keys.sort_unstable();
+        keys.dedup();
+        assert_eq!(keys.len(), n, "no track twice: {at:?}");
+        assert_eq!(a.w.net.platform_tracks_now(m) as usize, n);
+        assert!(keys.iter().all(|&k| a.w.net.edge_recs[e as usize].slot_of(k).is_some()), "{keys:?}");
+        assert_eq!(a.w.net.station_tracks(m) as usize, n);
+    }
+}
+
+/// T-4517 review: an `LPX1` place that no longer resolves is counted as unread, the platforms that do resolve are kept.
+#[test]
+fn t4517_a_platform_place_that_does_not_resolve_is_unread() {
+    let (a, m, _, _, _) = four_platform_anchor();
+    let mut four = bytes(&a);
+    let p = four.windows(4).rposition(|x| x == b"LPX1").unwrap();
+    assert_eq!((four[p + 4], four[p + 6]), (1, 2), "one node with two places");
+    four[p + 8] = 100; // the first place's slot: no such track
+    let (net, unread) = crate::track::save::decode_read(&four).unwrap();
+    assert_eq!(unread, 1);
+    assert_eq!(net.station_data(m).unwrap().at.extra.len(), 1);
 }

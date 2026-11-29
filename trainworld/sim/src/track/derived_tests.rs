@@ -55,7 +55,7 @@ pub(crate) fn anchor(w: &mut TrackWorld, m: u32, e: u32, mid: f64, keys: &[u8], 
     if one == 2 {
         at = [None, at[0]];
     }
-    let data = StationData { platform: len, name: format!("S{m}"), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one, fare: 0, own: String::new(), road: None, at, id: None };
+    let data = StationData { platform: len, name: format!("S{m}"), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one, fare: 0, own: String::new(), road: None, at: at.into(), id: None };
     let net = &w.net;
     let k = net.anchors_on(e).filter(|&a| net.anchor_of(a).is_some_and(|x| x.1 < mid)).count() as u32;
     let mut ops = vec![Op::Station { node: m, data: Some(data) }];
@@ -78,7 +78,7 @@ fn twins(single: bool, curved: bool) -> (TrackWorld, TrackWorld, u32, u32) {
     // on single track one platform, a stop where trains cannot pass, as an anchor's one track has
     // (in one edit: lines are timetabled against each other from the phases they had)
     let one = if single { 1 } else { 0 };
-    let data = crate::track::net::StationData { platform: 200, name: format!("S{node_id}"), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one, fare: 0, own: String::new(), road: None, at: [None; 2], id: None };
+    let data = crate::track::net::StationData { platform: 200, name: format!("S{node_id}"), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one, fare: 0, own: String::new(), road: None, at: Default::default(), id: None };
     split.apply(Op::Station { node: node_id, data: Some(data) }).unwrap();
     split.reload();
     let (mut cut, e2, s2) = fixture(single, curved);

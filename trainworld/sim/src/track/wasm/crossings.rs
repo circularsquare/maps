@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::track::compile::{default_way, WAY_AB, WAY_BA};
-use crate::track::net::PlatformAt;
+use crate::track::net::{PlatformAt, PlatformWay, PlatformsAt};
 use crate::track::tracks::{TrackRec, MAX_TRACKS};
 
 /// T-4024: what `TrackApi::add_track` would do: the ops of one edit (tracks, stations pinned to slots, lines moved),
@@ -291,16 +291,19 @@ impl TrackApi {
             let moved = |slot: u8| if shift { slot + 1 } else { slot };
             let shares = ops.iter().any(|o| matches!(o, Op::Edge { id, data: Some(d) } if [d.a, d.b].contains(&m) && at_slot.iter().any(|x| x.0 == *id) && d.tracks.shares_a_way(rh)));
             let at = if net.by_track(m) {
-                sd.at.map(|a| match a {
-                    Some(PlatformAt::Slot(s)) => Some(PlatformAt::Slot(moved(s))),
-                    a => a,
-                })
+                let mut at = sd.at.clone();
+                for a in at.all_mut() {
+                    if let PlatformAt::Slot(s) = a {
+                        *s = moved(*s);
+                    }
+                }
+                at
             } else if shares {
                 // a one-platform station and a station where other track meets the segment stay by the axis
                 if sd.one != 0 || end(m) && p.n != 1 {
                     return Err(Issue::StationWays { node: m });
                 }
-                self.axis_platform_slots(m).map(|s| s.map(moved).map(PlatformAt::Slot))
+                PlatformsAt { axis: self.axis_platform_slots(m).map(|s| s.map(moved).map(PlatformAt::Slot)), extra: vec![] }
             } else {
                 continue;
             };
@@ -326,8 +329,12 @@ impl TrackApi {
                     continue;
                 }
                 let Some(sp) = net.stop_point(m, p.side[k], t) else { continue };
-                let i = (sp.platform - 2 * m) as usize;
-                if i < 2 && out[i].is_none() {
+                let i = match net.platform(sp.platform).map(|p| p.way) {
+                    Some(PlatformWay::Along) => 0,
+                    Some(PlatformWay::Against) => 1,
+                    _ => continue,
+                };
+                if out[i].is_none() {
                     out[i] = net.axis_slot(m, t);
                 }
             }
@@ -952,7 +959,16 @@ impl TrackApi {
         if anchor.is_some() {
             if let Ok(inv) = self.w.sketch(Op::Batch(ops.clone()), false) {
                 if let Some((e, mid)) = self.w.net.anchor_of(node) {
-                    d.at = self.w.net.anchor_at(e, mid, d.one);
+                    if d.at.extra.is_empty() {
+                        d.at.axis = self.w.net.anchor_at(e, mid, d.one);
+                    } else {
+                        // (a platform past the two keeps its track, the joins' middle)
+                        for a in d.at.all_mut() {
+                            if let PlatformAt::On { piece, mid: m, .. } = a {
+                                (*piece, *m) = (e, mid);
+                            }
+                        }
+                    }
                 }
                 self.w.unsketch(inv);
             }

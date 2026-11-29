@@ -117,7 +117,7 @@ fn t4035_station_by_slot_on_three_tracks() {
     let (x, y) = (a.w.net.node_x[m as usize], a.w.net.node_y[m as usize]);
     assert_ne!(a.add_station(1, m, x, y, 200, "M".into()), 0, "by the axis: two tracks one way, refused");
     let slots = [1u8, 2].map(|k| a.w.net.axis_slot(m, track(&a, ps[0], k)).unwrap());
-    let st = StationData { platform: 200, name: "M".into(), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: slots.map(|s| Some(PlatformAt::Slot(s))), id: None };
+    let st = StationData { platform: 200, name: "M".into(), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: slots.map(|s| Some(PlatformAt::Slot(s))).into(), id: None };
     assert_eq!(a.run(Op::Station { node: m, data: Some(st) }), 0, "by slot: {}", a.issues());
     build(&mut a);
     assert_eq!(a.w.net.station_tracks(m), 2, "priced on its two platforms' tracks");
@@ -161,7 +161,7 @@ fn t4035_anchor_on_three_tracks() {
     let s = a.w.net.alloc_node();
     assert_eq!(a.run(Op::Node { id: s, data: Some(crate::track::net::NodeData { x: px, y: py, level: 0, flying: false }) }), 0);
     let at = [1u8, 2].map(|k| Some(PlatformAt::On { piece: e, key: k, mid }));
-    let st = StationData { platform: 200, name: "S".into(), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at, id: None };
+    let st = StationData { platform: 200, name: "S".into(), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: at.into(), id: None };
     assert_eq!(a.run(Op::Station { node: s, data: Some(st) }), 0, "{}", a.issues());
     assert_eq!(a.w.net.anchors_on(e).collect::<Vec<_>>(), vec![s]);
     build(&mut a);

@@ -398,7 +398,7 @@ fn t4520_an_anchor_on_built_single_is_paid_on_construct() {
     let l = line(&mut a, &[w, m, e]);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert!(a.w.svc.lines[l as usize].running);
-    let keys = |a: &TrackApi| a.w.net.station_data(m).unwrap().at.map(|x| match x { Some(PlatformAt::On { key, .. }) => Some(key), _ => None });
+    let keys = |a: &TrackApi| a.w.net.station_data(m).unwrap().at.axis.map(|x| match x { Some(PlatformAt::On { key, .. }) => Some(key), _ => None });
     assert_eq!(keys(&a), [Some(0), Some(0)], "both platforms on the one track");
     let (cash, built) = (a.cash(), a.costs()[1]);
     let price = a.preview_add_track(&[p], 0)[0];
@@ -444,7 +444,7 @@ fn anchor_on_built_single(e_stop: bool, one: bool) -> (TrackApi, u32, u32, u32) 
 }
 
 fn platform_keys(a: &TrackApi, m: u32) -> [Option<u8>; 2] {
-    a.w.net.station_data(m).unwrap().at.map(|x| match x { Some(PlatformAt::On { key, .. }) => Some(key), _ => None })
+    a.w.net.station_data(m).unwrap().at.axis.map(|x| match x { Some(PlatformAt::On { key, .. }) => Some(key), _ => None })
 }
 
 /// T-4628 (release findings, T-4520): a line turning back at an anchor on built two-way single track is planned on with
@@ -475,7 +475,7 @@ fn t4628_a_one_track_anchor_takes_the_track_of_its_way_at_construct() {
         assert_eq!(a.add_track(&[p], side), 0, "side {side}: {}", a.issue_kinds());
         assert_eq!(a.construct_all(), 0, "side {side}: {}", a.issue_kinds());
         let (e, mid) = a.w.net.anchor_of(m).unwrap();
-        assert_eq!(a.w.net.station_data(m).unwrap().at, a.w.net.anchor_at(e, mid, one), "side {side}");
+        assert_eq!(a.w.net.station_data(m).unwrap().at.axis, a.w.net.anchor_at(e, mid, one), "side {side}");
         // platform 0 carries trains along the station's axis: on the track running that way
         let key = platform_keys(&a, m).into_iter().flatten().next().unwrap();
         let slot = a.w.net.edge_recs[p as usize].slot_of(key).unwrap() as usize;

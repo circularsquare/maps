@@ -385,7 +385,7 @@ pub fn station_merge_within(net: &Network, n: u32, tol: f64, pins: &HashSet<u32>
             }
         }
     }
-    if d.tracks.n() == 1 && (net.station_upgrades(n) & PASSING != 0 || net.station_platforms(n).iter().flatten().count() > 1) {
+    if d.tracks.n() == 1 && (net.station_upgrades(n) & PASSING != 0 || net.node_platforms(n).count() > 1) {
         return Err(Unmerged::Platforms);
     }
     if pins.contains(&n) {
@@ -433,7 +433,7 @@ pub fn merge_ops(net: &Network, m: &Merge) -> Vec<Op> {
         for a in net.anchors_on(*q) {
             let Some(was) = net.station_data(a) else { continue };
             let mut sd = was.clone();
-            for at in sd.at.iter_mut().flatten() {
+            for at in sd.at.all_mut() {
                 if let super::net::PlatformAt::On { piece, key, mid } = at {
                     (*piece, *key, *mid) = (keep, joined_key(recs, *key, *flip), off + if *flip { len - *mid } else { *mid });
                 }
@@ -444,7 +444,7 @@ pub fn merge_ops(net: &Network, m: &Merge) -> Vec<Op> {
         }
     }
     if let Some(mut sd) = net.station_data(n) {
-        sd.at = net.anchor_laid_on(&m.joined.tracks, m.th, keep, m.mid, sd.one, false);
+        sd.at.axis = net.anchor_laid_on(&m.joined.tracks, m.th, keep, m.mid, sd.one, false);
         ops.push(Op::Station { node: n, data: Some(sd) });
     }
     // the part of the joined piece an old entry's part is: along its own piece's direction, then the joined one's;

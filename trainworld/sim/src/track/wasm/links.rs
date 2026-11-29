@@ -662,7 +662,7 @@ impl TrackApi {
             for (m, _) in net.anchors_by_record(e) {
                 if st.binary_search(&m).is_err() {
                     if let Some(d) = net.station_data(m) {
-                        ops.push(Op::Station { node: m, data: Some(StationData { at: [None; 2], ..d }) });
+                        ops.push(Op::Station { node: m, data: Some(StationData { at: Default::default(), ..d }) });
                     }
                 }
             }

@@ -23,7 +23,9 @@ impl TrackApi {
         if !self.one_fits(node) {
             return self.refuse(Issue::OneTrackHere { node });
         }
-        let d = StationData { upgrades: old.upgrades & !(upgrades::TERMINAL | upgrades::PASSING), ..old };
+        // (one platform is no station with more, T-4517: the trials below take the one way as `station_one_op` leaves it)
+        let mut d = StationData { upgrades: old.upgrades & !(upgrades::TERMINAL | upgrades::PASSING), ..old };
+        d.at.extra.clear();
         if self.w.net.node_tracks(node) == 1 {
             return self.station_one_op(node, StationData { one: 1, ..d });
         }
@@ -116,9 +118,15 @@ impl TrackApi {
     /// A station change from the panel: charged when constructed (going to both tracks costs the
     /// difference; to one, nothing back).
     fn station_one_op(&mut self, node: u32, mut d: StationData) -> u32 {
+        // (one platform is no station with more, T-4517: a node by slots as much as an anchor)
+        if d.one != 0 {
+            d.at.extra.clear();
+        }
         // T-4037: an anchor's platforms go where its new way puts them on its piece
         if let Some((e, mid)) = self.w.net.anchor_of(node) {
-            d.at = self.w.net.anchor_at(e, mid, d.one);
+            if d.at.extra.is_empty() {
+                d.at.axis = self.w.net.anchor_at(e, mid, d.one);
+            }
         }
         let op = Op::Station { node, data: Some(d.clone()) };
         if d.built { self.run_charged(op) } else { self.run(op) }

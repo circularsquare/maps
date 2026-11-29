@@ -701,7 +701,7 @@ impl TrackApi {
             for m in net.anchors_on(q) {
                 let Some(was) = net.station_data(m) else { continue };
                 let mut sd = was.clone();
-                for a in sd.at.iter_mut().flatten() {
+                for a in sd.at.all_mut() {
                     if let crate::track::net::PlatformAt::On { piece, key, mid } = a {
                         (*piece, *key, *mid) = (e, joined_key(recs, *key, flip), off + if flip { len - *mid } else { *mid });
                     }
@@ -913,7 +913,7 @@ impl TrackApi {
         let s = if lo > hi { mid } else { (s.clamp(lo, hi) * 1000.0).round() / 1000.0 };
         let (x, y, _) = geom::pos_at(net.edge_pieces(e), s);
         let level = crate::track::cost::level_of(geom::height_at(net.edge_vert(e), s));
-        for a in sd.at.iter_mut().flatten() {
+        for a in sd.at.all_mut() {
             if let crate::track::net::PlatformAt::On { mid: m, .. } = a {
                 *m = s;
             }

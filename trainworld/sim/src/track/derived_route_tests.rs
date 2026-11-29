@@ -495,7 +495,7 @@ fn split_legs(right_hand: bool, anchors: bool) -> (TrackApi, u32, u32, u32, u32)
         let level = net.node_level[net.edge_a[e as usize] as usize];
         let mut d = net.station_data(p).unwrap();
         let m = a.new_node_id();
-        (d.platform, d.name, d.one, d.upgrades, d.at) = (120, "S".into(), 1, 0, [Some(PlatformAt::On { piece: e, key, mid: s }), None]);
+        (d.platform, d.name, d.one, d.upgrades, d.at) = (120, "S".into(), 1, 0, [Some(PlatformAt::On { piece: e, key, mid: s }), None].into());
         let op = Op::Batch(vec![Op::Node { id: m, data: Some(NodeData { x, y: yy, level, flying: false }) }, Op::Station { node: m, data: Some(d) }]);
         assert_eq!(a.run_op(op), 0, "{}", a.issue_text());
         st.push(m);

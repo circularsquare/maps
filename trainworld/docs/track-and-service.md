@@ -912,9 +912,12 @@ tool's at a track end or a joint) may have no piece there running two tracks one
 slot across the node, both pieces then the same count, or on a piece's tracks for a station off the track, an
 anchor) may, and a track with no platform there runs past it: a line stopping there from that track is refused, as
 at a one-track station. A station is a record with an id of its own (`StationId`, T-4043) and one or more stop nodes;
-lines, links, demand rows, platform ids and the app still name it by a stop node, a field set through one stop node is
+lines, links, demand rows and the app still name it by a stop node, a field set through one stop node is
 every one's, and a station left with none is freed. No tool gives one a second stop node yet (Join to station, T-3964);
-the save lists the stop nodes after a station's first in `LSJ1`. An anchor is a node with no ports at its platforms' middle, where the compile cuts every
+the save lists the stop nodes after a station's first in `LSJ1`. A stop node holds any number of platform edges, each on one
+track with an id of its own (`PlatformId`, T-4517, not saved): the two its axis names (`one` says which exist) and, only
+where both exist, more that always name their tracks, so a station of two islands on 4 tracks has four (`StationData::at`
+`axis` and `extra`, saved in `LPX1`). A one-track station is the one platform. An anchor is a node with no ports at its platforms' middle, where the compile cuts every
 track of its piece (`derived.rs`). The station tool places one inside a piece (`add_station` kind 2, `STATION_KIND` in
 clockEdits.ts; kind 4 splits the piece, as stations were placed before T-4037), and a station on open ground is one on
 its own new piece (`add_free_station`): at the node a split would make, platforms on every track of single or double

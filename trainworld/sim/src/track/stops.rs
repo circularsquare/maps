@@ -10,7 +10,7 @@
 
 use super::capacity::active_node_tracks;
 use super::compile::TrackId;
-use super::net::{Network, PathEntry};
+use super::net::{Network, PathEntry, PlatformId};
 
 /// `Network::stop_nodes_for`.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -36,8 +36,8 @@ impl StopNodes {
 /// A stop point: the platform a train stops at, and the key of its track at the stop node.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StopPoint {
-    /// The platform's id (`Network::station_platforms`).
-    pub platform: u32,
+    /// The platform's id (`Network::node_platforms`).
+    pub platform: PlatformId,
     /// Its track at the node as capacity keys platform tracks: 0 where the node has one constructed track (a single
     /// track's one platform track, both ways); else where the platforms name their tracks the track's slot
     /// (`axis_slot`), else the side of the node trains arrive from.
@@ -58,14 +58,14 @@ impl Network {
             let key = if one { 0 } else { self.axis_slot(n, t)? };
             return Some(StopPoint { platform, key });
         }
-        let [along, against] = self.station_platforms(n);
+        let [along, against] = self.axis_platform_ids(n);
         let beside = self.node_tracks(n) >= 2 && self.node_ports[n as usize].n == 2;
         let platform = if !beside {
-            if along.is_some() { 2 * n } else { 2 * n + 1 }
+            along.or(against)?
         } else if (side_in == 0) == self.axis_along_heading(n) {
-            along.map(|_| 2 * n)?
+            along?
         } else {
-            against.map(|_| 2 * n + 1)?
+            against?
         };
         let key = if one { 0 } else { side_in };
         Some(StopPoint { platform, key })

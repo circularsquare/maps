@@ -123,14 +123,15 @@ impl TrackApi {
         let net = &self.w.net;
         let Some((e, s)) = self.station_place(n) else { return vec![] };
         let mut rows = self.piece_rows(e, s, right, lat);
-        let [along, against] = net.station_platforms(n).map(|p| p.is_some());
+        let [along_id, against_id] = net.axis_platform_ids(n).map(|p| p.map(|p| p.0 as f64));
+        let (along, against) = (along_id.is_some(), against_id.is_some());
         let axis = net.node_heading[n as usize];
         // the platform by the node's axis that trains heading `h` stop at (`StationData::one`'s fixed axis)
         let by_axis = |h: f64| -> f64 {
             if crate::track::net::one_for_travel(h) == 1 {
-                if along { (2 * n) as f64 } else { -1.0 }
-            } else if against {
-                (2 * n + 1) as f64
+                along_id.unwrap_or(-1.0)
+            } else if let Some(id) = against_id {
+                id
             } else {
                 -1.0
             }
@@ -140,7 +141,7 @@ impl TrackApi {
         let looped = rows.len() == 1 && along && against;
         if net.by_track(n) && !looped {
             for r in &mut rows {
-                r.platform = net.platform_on(n, r.t).map_or(-1.0, |p| p as f64);
+                r.platform = net.platform_on(n, r.t).map_or(-1.0, |p| p.0 as f64);
             }
         } else if looped {
             // the passing loop (drawn, not yet track): a row each way, trains keeping to the running side
@@ -152,7 +153,7 @@ impl TrackApi {
                 rows.push(Row { t: r.t, piece: r.piece, key: r.key, way, platform: by_axis(heading(way)), x, y, lat: lat(x, y), lines: vec![] });
             }
         } else if rows.len() == 1 {
-            rows[0].platform = if along { (2 * n) as f64 } else if against { (2 * n + 1) as f64 } else { -1.0 };
+            rows[0].platform = along_id.or(against_id).unwrap_or(-1.0);
         } else {
             for r in &mut rows {
                 r.platform = if r.way != 3 {
@@ -201,7 +202,7 @@ impl TrackApi {
                     } else {
                         let side = if net.d_inner_to(x) { Some(0) } else { side };
                         let sp = if i == 0 && !circle { net.first_stop_point(n, net.d_path_entry(x)) } else { side.and_then(|sd| net.stop_point(n, sd, net.d_track(x.edge()))) };
-                        sp.and_then(|sp| rows.iter_mut().find(|r| r.platform == sp.platform as f64))
+                        sp.and_then(|sp| rows.iter_mut().find(|r| r.platform == sp.platform.0 as f64))
                     };
                     if let Some(r) = row {
                         if !r.lines.contains(&(l as u32)) {
