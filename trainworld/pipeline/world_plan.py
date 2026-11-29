@@ -3111,6 +3111,88 @@ def gap_join(iso, ids, by, kept):
     return best[1]
 
 
+# T-3375: a unit no row holds, empty or under the density floor (a port, an airport, an industrial estate with no
+# residents: Singapore's Tuas and Pioneer), joins the metro holding this share of its land border, coast not counted
+METRO_FILL_SHARE = 0.5
+
+
+def metro_fill(cand, geoms, metros, land):
+    """T-3375: ({unit: metro id}, [islands]) for the units `cand` sharing METRO_FILL_SHARE of their land border with one
+    metro, in rounds, so a unit that reaches the metro only through another such unit follows it; an island (no land
+    border) joins nothing and is listed. geoms: {unit: Mollweide geometry} of the candidates; metros: {id: geometry};
+    land: [geometry] of every other land near them (units, packs, other countries)."""
+    simple = {i: polygonal(geoms[i].simplify(500)) for i in cand}
+    tree = STRtree(land) if land else None
+    border, islands = {}, []
+    for i in cand:
+        near = simple[i].buffer(1000)
+        nb = [shapely.intersection(land[k], near) for k in (tree.query(near, predicate="intersects") if tree else ())]
+        nb += [shapely.intersection(simple[j], near) for j in cand if j != i and simple[j].intersects(near)]
+        nb = [g for g in nb if not g.is_empty and g.area > 0]
+        km = simple[i].boundary.intersection(union_all(nb).buffer(1000)).length if nb else 0.0
+        if km > 0:
+            border[i] = km
+        else:
+            islands.append(i)
+    grown = {k: polygonal(g.simplify(500)).buffer(1000) for k, g in metros.items()}
+    mtree_ids = list(grown)
+    out = {}
+    while True:
+        mtree = STRtree([grown[k] for k in mtree_ids]) if mtree_ids else None
+        new = {}
+        for i, km in border.items():
+            if i in out or mtree is None:
+                continue
+            share = {mtree_ids[b]: simple[i].boundary.intersection(grown[mtree_ids[b]]).length / km
+                     for b in mtree.query(simple[i], predicate="intersects")}
+            k, f = max(share.items(), key=lambda kv: kv[1], default=(None, 0.0))
+            if f >= METRO_FILL_SHARE:
+                new[i] = k
+        if not new:
+            return out, islands
+        out.update(new)
+        for k in set(new.values()):
+            grown[k] = union_all([grown[k]] + [simple[i].buffer(1000) for i, kk in new.items() if kk == k])
+
+
+def metro_fill_picks(iso, by, empty, dead, rows, pk):
+    """metro_fill (T-3375) over the country's units that no row or pack holds, empty (`empty`, those with half their
+    area in a pack left out) or dead by density or reach (`dead`), against its metro rows but held ones (each its units
+    here with its pack): ({unit: metro id}, [islands])."""
+    pks = list(pk.values())
+    ptree = STRtree([q["geom"] for q in pks]) if pks else None
+
+    def in_pack(g):
+        return ptree is not None and sum(g.intersection(pks[k]["geom"]).area
+                                         for k in ptree.query(g, predicate="intersects")) >= 0.5 * g.area
+    cand = [i for i in empty if not in_pack(by[i].geom)]
+    cand += [d["unit"] for d in dead if ("per_km2" in d or "within_reach" in d) and d["unit"] in by]
+    if not cand:
+        return {}, []
+    box = union_all([by[i].geom.envelope for i in cand]).buffer(5000)
+    metros = {}
+    for r in rows:
+        if r.get("kind") == "zone" or held_row(r) or iso not in (r.get("units") or {}):
+            continue
+        gs = [by[i].geom for i in r["units"][iso] if i in by] + ([pk[r["id"]]["geom"]] if r["id"] in pk else [])
+        g = union_all(gs) if gs else None
+        if g is not None and g.intersects(box):
+            metros[r["id"]] = g
+    if not metros:
+        return {}, []
+    mine = set(cand)
+    land = [u.geom for i, u in by.items() if i not in mine and u.geom.intersects(box)]
+    land += [q["geom"] for q in pks if q["geom"].intersects(box)]
+    if not _NE:
+        ne = countries()
+        _NE[:] = [ne, STRtree([h for _, h in ne])]
+    land += [h for c, h in _NE[0] if c != iso and h.intersects(box)]
+    own = union_all([by[i].geom for i in cand])
+    land = [g for g in (shapely.intersection(g, box).difference(own) for g in land) if not g.is_empty and g.area > 0]
+    out, islands = metro_fill(cand, {i: by[i].geom for i in cand}, metros, land)
+    return out, [i for i in islands if any(by[i].geom.distance(g) < 5000 for g in metros.values())]
+
+
 def carried_relax(units, iso, old):
     """A regrouped zone row's gate relaxations (T-1307): each CARRY_RELAX check that one of the `old`
     rows sharing any of its `units` had relaxed, with the reason of the one sharing the most (then the
@@ -3229,7 +3311,7 @@ def plan_zones(isos3, out_path=None, replan=False):
         pk = {k: v for k, v in pk.items() if k not in old}
         ptree = STRtree([q["geom"] for q in pk.values()])
         pl = list(pk.values())
-        free, dead, away, in_pack = [], [], [], {}
+        free, dead, away, in_pack, empty = [], [], [], {}, []
         only = rule.get("zoned_only", {})
         level, reach = rule.get("group_level"), rule.get("reach")
         if reach:  # T-1191: the people within reach of each unit's own centre
@@ -3257,7 +3339,10 @@ def plan_zones(isos3, out_path=None, replan=False):
             tot = float(p.sum())
             if tot > 0 and u.free < UNIT_SHARE * tot:
                 in_pack[u.id] = most[1]
-            if u.id in held or (tot > 0 and u.free < UNIT_SHARE * tot) or u.free <= 0:
+            if u.id in held or (tot > 0 and u.free < UNIT_SHARE * tot):
+                continue
+            if u.free <= 0:
+                empty.append(u.id)
                 continue
             dens = u.free / (u.geom.area / 1e6)
             if reach and near[u.id] < reach[1] and u.free < DEAD_KEEP * floor and u.id not in corridor:
@@ -3277,7 +3362,7 @@ def plan_zones(isos3, out_path=None, replan=False):
         metros = {r["id"]: r for r in rows if r.get("kind") != "zone" and iso in (r.get("units") or {})}
         grow = {k: r for k, r in metros.items() if r.get("status", "planned") == "planned"}
         flows = commute_flows(iso)
-        grown, belts, remnants = {}, {}, {}
+        grown, belts, remnants, joined = {}, {}, {}, {}
 
         def take(k, add, key, info):
             """Unbuilt metro row k grown by units `add`, recorded under source[key]."""
@@ -3294,6 +3379,17 @@ def plan_zones(isos3, out_path=None, replan=False):
             r.setdefault("source", {})[key] = {**info, "units": had + add}
             grown[k] = (r, {"type": "Feature", "properties": {"order": r["order"], "id": k, "name": r["name"], "people": r["people"]},
                             "geometry": mapping(shapely.set_precision(ll, 1e-5))})
+        fill, fill_islands = metro_fill_picks(iso, by, empty, dead, rows, pk)
+        if fill:
+            dead = [d for d in dead if d["unit"] not in fill]
+            for k in sorted(set(fill.values())):
+                add = [i for i, kk in fill.items() if kk == k]
+                if k in grow:
+                    take(k, add, "metro_fill", {"task": "T-3375"})
+                else:
+                    joined.setdefault(k, []).extend(add)
+                log(f"  {metros[k]['name']} ({k}) takes {len(add)} units under the floor it borders: "
+                    + ", ".join(f"{by[i].name} {by[i].free:,.0f}" for i in add) + " (T-3375)")
         if flows and grow:
             zone_ids = {r["id"] for r in rows if r.get("kind") == "zone"}
             areas = {i: k for i, k in in_pack.items() if k is not None and k not in zone_ids}
@@ -3396,7 +3492,6 @@ def plan_zones(isos3, out_path=None, replan=False):
                         groups[max(p, key=lambda i: zby[i].free)] = p
                     lines.append(f"  {zby[lead].name}: corridor units split by route into {len(parts)} zones (T-3287)")
         alone_min = ALONE_MIN.get(iso, ZONE_ALONE_MIN)
-        joined = {}
         if alone_min:  # T-897: no pack for an islet of a few hundred people that can join nothing
             for lead in [k for k, ids in groups.items() if sum(zby[i].free for i in ids) < alone_min]:
                 n = sum(zby[i].free for i in groups[lead])
@@ -3508,12 +3603,13 @@ def plan_zones(isos3, out_path=None, replan=False):
         gone = [r["id"] for r in old.values() if r["id"] not in {o["id"] for o in out}]
         if gone:
             log(f"  earlier zone rows with no successor, removed: {gone}")
-        joined_rows, joined_was = {}, {}  # T-3287: built zone rows grown by a gap, set planned to be rebuilt
+        # built rows grown by a gap (T-3287, zone rows) or by units under the floor (T-3375, metro rows), set planned to be rebuilt
+        joined_rows, joined_was = {}, {}
         for k, add in joined.items():
             r = json.loads(json.dumps(next(x for x in rows if x["id"] == k)))
             joined_was[k] = list(r["units"][iso])
             us = [by[i] for i in r["units"][iso] if i in by] + [by[i] for i in add]
-            g = polygonal(union_all([u.geom for u in us]))
+            g = polygonal(union_all([u.geom for u in us] + ([pk[k]["geom"]] if k in pk else [])))
             cut = [q["geom"] for pid, q in pk.items() if pid != k and q["geom"].intersects(g)]
             ll = to_ll(polygonal(g.difference(union_all(cut))) if cut else g)
             r["units"][iso] = r["units"][iso] + add
@@ -3521,11 +3617,14 @@ def plan_zones(isos3, out_path=None, replan=False):
             r["bbox"] = [round(v, 3) for v in ll.bounds]
             r["extracts"] = extracts(ll, ex, kids)
             r["status"] = "planned"
-            r.setdefault("source", {})["gap_join"] = {"task": "T-3287", "units": add, "names": [by[i].name for i in add]}
-            joined_rows[k] = (r, {"type": "Feature", "properties": {"id": k, "name": r["name"], "people": r["people"], "kind": "zone"},
+            zone = r.get("kind") == "zone"
+            r.setdefault("source", {})["gap_join" if zone else "metro_fill"] = {
+                "task": "T-3287" if zone else "T-3375", "units": add, "names": [by[i].name for i in add]}
+            joined_rows[k] = (r, {"type": "Feature", "properties": {"id": k, "name": r["name"], "people": r["people"],
+                                                                    **({"kind": "zone"} if zone else {"order": r["order"]})},
                                   "geometry": mapping(shapely.set_precision(ll, 1e-5))})
-            log(f"  {k} {r['name']} takes the gap {', '.join(by[i].name for i in add)} ({sum(by[i].free for i in add):,.0f} people), "
-                f"set planned to be rebuilt (T-3287)")
+            log(f"  {k} {r['name']} takes {'the gap ' if zone else ''}{', '.join(by[i].name for i in add)} "
+                f"({sum(by[i].free for i in add):,.0f} people), set planned to be rebuilt ({'T-3287' if zone else 'T-3375'})")
         rec = {"built": str(datetime.now().date()), "task": rule.get("task", "T-897" if iso in ZONE_RULES else "T-788"),
                "rule": f"free units at or over {min_density:g} people a km2 (or holding {DEAD_KEEP * floor:,.0f})"
                        + (f" with {reach[1]:,} people within {reach[0]:g} km of their centre (T-1191)" if reach else "")
@@ -3560,7 +3659,9 @@ def plan_zones(isos3, out_path=None, replan=False):
         if took:
             rec["taken"] = {"from": DE_FACTO_TAKE[iso], "task": "T-2344", "units": [u.id for u in took]}
         if gap_why:
-            rec["gaps"] = {"task": "T-3287", "picks": gap_why, "joined": joined}
+            rec["gaps"] = {"task": "T-3287", "picks": gap_why, "joined": {k: v for k, v in joined.items() if k not in metros}}
+        if fill or fill_islands:
+            rec["metro_fill"] = {"task": "T-3375", "picks": fill, "islands": fill_islands}
         changes.append({"iso": iso, "replan": replan, "old": {k: r["units"][iso] for k, r in old.items()},
                         "metros": {k: grow[k]["units"][iso] for k in grown},
                         "grown": {**{k: v[0] for k, v in grown.items()}, **{k: v[0] for k, v in joined_rows.items()}},

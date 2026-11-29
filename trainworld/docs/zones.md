@@ -79,7 +79,10 @@ holds such a town and touches built land; or when built land holds **75%** of it
 at least a fifth of its whole border (no islands); picks count as built land and the tests run again until
 none is new (`pipeline/gap_fill.py`). Gaps are zoned as any free unit; a gap zone under 50,000 joins the
 built zone it borders longest, which is set planned and rebuilt (Fokida and Evrytania into Evvoia's,
-Gjirokastër into Fier's). Norway, Sweden and Finland have no density floor (`MIN_DENSITY`: north
+Gjirokastër into Fier's). Everywhere, a unit with no residents (GHS-POP at 1 km) or dead by density or reach
+that shares **half** its land border (coast not counted) with one metro row joins that row, in rounds so one
+reaching the metro only through another follows it (`metro_fill`, T-3375: Singapore's Tuas and Pioneer, Konya's
+Tuzlukçu); a built row it joins is set planned and rebuilt; an island joins nothing. Norway, Sweden and Finland have no density floor (`MIN_DENSITY`: north
 Scandinavia whole, Anita 2026-11-12); only Jan Mayen is dead there. Units **under 100,000** join a
 zone of their own region (NUTS-2; elsewhere the first-level unit), smallest first: the one they
 travel with most (the longest border breaking ties) among those it would not make a ring with
