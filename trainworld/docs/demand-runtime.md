@@ -173,8 +173,9 @@ the other populations' loads round by round as their last solve was priced on (T
 without one, as that solve left them before its capacity fit) plus their own; the others keep
 their figures, so lines carry the new zone's riders beside the others' as they were, and `plan`
 names only the refined zones; when every cluster solved is one, the other zones' bubbles' sums are
-the last solve's, sent again. Its periods are never kept as a whole solve's (T-124): the next edit
-that touches the cluster solves it whole. Every solve records which of its zones were coarse (`Solve.coarse`); the zones
+the last solve's, sent again. Its periods are never kept as a whole solve's (T-124): an edit that goes on to a whole solve (an
+intercity one) solves the cluster whole at once; a city edit ends at its local result, and the idle refresh (below) solves the
+cluster whole 2 minutes later. Every solve records which of its zones were coarse (`Solve.coarse`); the zones
 shown from a coarse solve are `roughZones` (stars and goals count them as any other, T-4117: every region's
 share within 0.01 points of fine on the Tokyo saves, notes/T-4086.md), and the zone in view
 shown rough while fine is on its way is `refiningZone` (the status tag,
