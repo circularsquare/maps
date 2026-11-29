@@ -139,7 +139,7 @@ def idle_line():
     if not tasks.wants_start(n, free):
         return None
     start = (upnext + others)[:5]
-    head = f"idle: only {n} agents run (minimum {tasks.MIN_AGENTS}, aim 6-8)" if n < tasks.MIN_AGENTS else f"idle: running {n} agents"
+    head = f"idle: only {n} agents run (minimum {tasks.MIN_AGENTS}, aim 4-6)" if n < tasks.MIN_AGENTS else f"idle: running {n} agents"
     cores = f", {free} of {cap} cores free" if free is not None else ""
     refill = f"; Up next has {len(upnext)} startable (keep {tasks.UPNEXT_MIN}): unblock or refill it (tasks.py upnext add <ids>)" \
         if len(upnext) < tasks.UPNEXT_MIN else ""

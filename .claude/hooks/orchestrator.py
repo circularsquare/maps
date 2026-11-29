@@ -235,7 +235,7 @@ def floor_block(data):
     if tasks.wants_start(n, free) and upnext:
         top = upnext[0]
         sig = f"start:{top}:{n}"
-        why = (f"Only {n} agents run on the board (minimum {tasks.MIN_AGENTS}, aim 6-8)" if n < tasks.MIN_AGENTS
+        why = (f"Only {n} agents run on the board (minimum {tasks.MIN_AGENTS}, aim 4-6)" if n < tasks.MIN_AGENTS
                else f"{free} cores are free and only {n} agents run")
         reason = (f"{why}. Start {top} ({titles.get(top, '')}) from Up next now: tasks.py launch, then Agent "
                   "(docs/orchestrator.md).")

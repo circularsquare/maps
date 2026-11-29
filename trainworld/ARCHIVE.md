@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-4756 [P2] {L:translations} Smoke's i18n check fails on master (2026-11-29): i18n check passes: MarketTrip term ids marked i18n-ignore; achievements.nameNation retranslated in 12 languages with the new agency names (Latin script, local names for ko/zh/tr where standard). Uncommitted in tree i18n4756. notes/T-4756.md.
+- T-4723 [P3] {L:translations} Hamhung shows a Chinese pinyin name (2026-11-29): North Korean place lists use Korean romanization: pinyin read only for Han names, Hangul romanized where OSM has no Latin name; 29 zones rebuilt (Hamhung, Pyongyang, Chongjin checked)
+- T-4755 [P2] {L:board} Waits clear when the task waited on is done (2026-11-29): done and close drop the archived id from other tasks' {after:} tags (the tag goes when empty, phrases stay); check flags an {after:} naming a task that is not open. notes/T-4755.md.
 - T-4746 [P3] {L:checks} Four worker checks fail on master (2026-11-29): t149, t301, t1177-cross-everyday and t1862 were stale, not the code: market trips follow every open pack since T-4192, the packs carry everyday pairs, and t1862 still used the three-row layout. Checks fixed, all pass.
 - T-4366 [P3] {L:region-redraws} Zone oddities found by the ranking (2026-11-29): Jianyang joins Chengdu's metro (Tianfu airport comes into Chengdu's zone), the Mirwah, Tabatinga and Mae Sot centres move onto their own towns, Shenzhen Bay was already fixed by T-3428; all as queued plan edits and rebuilds (notes/T-4366.md)
 - T-4710 [P3] {L:borders} Japan's missing car ferries between islands (2026-11-29): Hoyo Strait ferries added (vehicle=yes query, Overpass extra ways); Kii and Ise lose to the road by the ferry price, as designed; rebuild queued held.

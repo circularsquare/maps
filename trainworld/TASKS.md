@@ -30,22 +30,19 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4720 [P2] {L:small-fixes} Long trips between far zones counted twice as many (taking, 2026-11-29, agent long4720)
   - Context: Panels now agree except long trips over 250 km apart: the explorer counts about half the corridors' (Duluth-Wausau 2,745 vs 5,525); cause in the Rust side not found yet.
   - Goal: The explorer's long trips between two places match the corridor's within 1%.
-- T-4721 [P3] {L:region-redraws} Small zones beside a city count as intercity trips
+- T-4721 [P3] {L:region-redraws} Small zones beside a city count as intercity trips (taking, 2026-11-29, agent encl4721)
   - Context: A player (tw-feedback 1795738267-179cdff3, 11-26, with a picture): near Chilliwack, First Nations reserves are a different city than their surroundings, so short trips count as intercity and boost transit. You: "that is weird". Related to T-1375 (Fraser Valley one zone). Reach: places with enclaves or split urban areas.
   - Goal: Trips between neighbouring zones of one built-up area get no intercity boost.
 - T-4722 [P3] {L:region-redraws} Karbala, Zhenjiang and Wuxi zones look wrong
   - Context: Players on Discord (Karbala, 11-28, with pictures) and in tw-feedback 1795901157-50e507eb (11-28): Karbala's borders look bugged (it lies southwest of Baghdad, west of Hillah); Zhenjiang is counted in Danyang's region and Wuxi in Suzhou's. Reach: a few cities each; one-city fixes stay low.
   - Goal: Each zone checked on the map, then fixed or answered.
-- T-4723 [P3] {L:translations} Hamhung shows a Chinese pinyin name (taking, 2026-11-29, agent name4723)
-  - Context: A player on Discord (11-28, with a picture): a place at Hamhung, North Korea, is in Hanyu pinyin where Korean romanization belongs. Reach: North Korean places, few players.
-  - Goal: North Korean names use Korean romanization, checked on Hamhung and two more places.
 - T-4724 [P3] {L:station-placement} Station name dots missing while placing a station
   - Context: A Japanese player on Safari (tw-feedback 1795867865-ddca74a1, 11-28, with a picture): since about 7 pm JST the dots that show where a station goes and name it no longer appear, "worldwide". Her picture circles the reference station dots. Reach: unknown, one report.
   - Goal: The dots show while placing a station, or the cause is found on a Safari phone.
 - T-4725 [P3] {L:loading} Game files never finish downloading in China
   - Context: Two zh-Hans players on phones (tw-feedback 1795795054-ca8fbf6a, 11-27; 1795862696-ab082e23, 11-28): "loading failed", "can't load"; a script did not arrive in 125 s, and the trips worker did not answer in 3 minutes. Reach: possibly players in mainland China; no network detail.
   - Goal: The failing address found, or the load recovers from it.
-- T-4726 [P3] {L:translations} Arabic stop names scramble times in the stop list
+- T-4726 [P3] {L:translations} Arabic stop names scramble times in the stop list (taking, 2026-11-29, agent arab4726)
   - Context: A player on Discord (11-26, with pictures): in the Line tab's stop list, Arabic station names mixed with numbers show the arrival time wrongly; all right-to-left text does it. Reach: Arabic and Hebrew places; Arabic isn't a game language yet (T-3398).
   - Goal: Times in the stop list read in order beside right-to-left names.
 - T-4727 [P3] {L:track-drawing} Single track off a double can't branch straight
@@ -70,14 +67,12 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4751 [P1] {L:track-rework} {after:T-4748} Run trains one way silently changes the layout
   - Context: You, 11-29: a result of stations not yet having two tracks running the same way (later in the plan). Until that's built, refuse 'run trains one way' where it would change which platform a line uses, with a refusal saying why.
   - Goal: The toggle never silently moves a line to another platform: it is refused there, with a short reason.
-- T-4753 [P3] {L:route-choice} Ise to Hamamatsu road km differs between checks (taking, 2026-11-29, agent road4753)
-  - Context: T-4742's check showed 178.3 km by road Ise to Hamamatsu, T-4752's 127 km (real about 190 km). Maybe different trip ends; check which the game shows from Ise's centre.
+- T-4753 [P3] {L:route-choice} Trip tool road km follows the pressed points
+  - Context: Hover fixed (178.3 km when the trip is cell to area; plain straight line when the game falls back to whole places). Left: the Drive row shows the places' mean (127 km) in that fallback; needs a pressed point turned into its 6 km area (worker message or WASM). notes/T-4753.md
+  - Goal: Pressing Ise and Hamamatsu shows about 178 km by road on every focus, or the Drive row says it is the places' mean.
   - Other: notes/T-4742.md, notes/T-4752.md
 - T-4754 [P3] {L:track-drawing} {after:T-4711} Track levels in 0.2 steps
   - Context: You, 11-29: players want fractional heights so a ramp can span more than one segment while turning. Junctions and stations need fractions too: a new save format, about 150 min (notes/T-4711.md). Shift-click in Any level mode only.
-- T-4755 [P2] {L:board} Waits clear when the task waited on is done (taking, 2026-11-29, agent after4755)
-  - Context: You, 11-29: the board showed T-4521 waiting on T-4519 after T-4519 was archived. 15 such stale waits cleared by hand today.
-  - Goal: tasks.py done and close drop the archived id from other tasks' {after:} tags, and check flags any {after:} naming no open task.
 - T-4562 [P3] {L:region-redraws} Ankara takes in Sincan
   - Context: Spec, dry runs and a one-script job (notes/T-4562/kit/ankara.ps1) are ready, and PR 45's code is in. Waits for the packs lock: batch3764's country builds hold it. Needs a night run, about 4 h with PR 45.
   - Goal: Sincan retired into Ankara and shipped after the Turkey join, PR 46 credited; PR 45's rows rebuilt in the same run.
@@ -395,7 +390,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Your 11-16 ask after the code tour: about 1 in 8 of 80 sampled comment blocks restated the code, 1 in 30 told history. The split clock worker files are done (11-20); task ids in comments stay as pointers.
   - Goal: Each file still to be split by T-2374 or T-3873 gets one pass after its move: comments that restate the code or tell history go, no code change.
   - Other: notes/review-cleanup-2026-11-20.md
-- T-3875 [P3] {L:cleanup} {after:T-2374 and T-3873} Cut code-map.md to one line per file
+- T-3875 [P3] {L:cleanup} {after:T-2374} Cut code-map.md to one line per file
   - Context: docs/code-map.md is 707 lines and about 100 KB with 700 task ids, over the Read tool's cap, so no agent can read it whole though CLAUDE.md sends every agent there.
   - Goal: One line per file saying what it holds, task ids dropped, about a third of today's size.
 - T-3160 [P3] {L:memory} Phone memory on real-network starts
