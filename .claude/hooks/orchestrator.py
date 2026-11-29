@@ -1,7 +1,10 @@
 """Hooks for orchestrator continuity: the live handoff file each project keeps in notes/handoff.md.
 
     session-start  prints this session's id and where each project's handoff stands
-    stop           once at 200k, a look at what filled the context; then once per 100k tokens past 500k that it is
+    stop           first, the agent floor (T-4667): the session on trainworld's handoff Orchestrator line may not end a
+                   turn when tasks.wants_start (under MIN_AGENTS agents, or spare cores under MAX_AGENTS) and Up next has a
+                   startable task (block, naming the top one), or when Up next holds under UPNEXT_MIN startable tasks
+                   (block: unblock or refill); then, once at 200k, a look at what filled the context; then once per 100k tokens past 500k that it is
                    time for a fresh session. Neither note is printed at Stop (a Stop note makes the session reply
                    again, and that reply buries its last message to Anita): it is held in the state dir and given
                    at the next PostToolUse or UserPromptSubmit (T-4563)
@@ -158,7 +161,75 @@ def early(data, tokens):
         "bookkeeping once a round, short messages).")
 
 
+FLOOR_PROJECT = "trainworld"   # the project whose board and Up next the floor reads
+FLOOR_BLOCKS = 3              # consecutive blocks with nothing changing before the turn is let through
+FLOOR_WINDOW = 1800           # seconds; blocks further apart than this are not consecutive
+
+
+def _floor_tasks():
+    sys.path.insert(0, str(MAPS / FLOOR_PROJECT / "tools"))
+    import tasks
+    return tasks, tasks.Root(str(MAPS / FLOOR_PROJECT))
+
+
+def floor_block(data):
+    """Stop: the JSON that refuses to end the turn, else None. Applies to the session on the Orchestrator line of
+    FLOOR_PROJECT's handoff.md only (T-4667, her 11-28). Blocks when
+      - tasks.wants_start (fewer than MIN_AGENTS board agents, or fewer than MAX_AGENTS with more than SPARE_CORES
+        cores free) and Up next has a startable task: start the top one;
+      - else when Up next holds fewer than UPNEXT_MIN startable tasks: unblock or refill it.
+    After FLOOR_BLOCKS blocks in a row that changed nothing (same message state) it lets the turn through with a
+    systemMessage to Anita, so a floor that can't be met doesn't trap the session. A cores.py that can't be read counts
+    as no spare cores."""
+    sid = data.get("session_id", "")
+    if data.get("agent_id") or not sid:
+        return None
+    if not any(p == FLOOR_PROJECT and sid in orch for p, _, orch, _, _ in handoffs()):
+        return None
+    tasks, r = _floor_tasks()
+    agents, upnext, others, titles = tasks.start_candidates(r)
+    n = len(agents)
+    free = None if n < tasks.MIN_AGENTS else tasks.free_cores(str(MAPS))[1]
+    state = STATE_DIR / f"{sid}.floor.json"
+    if tasks.wants_start(n, free) and upnext:
+        top = upnext[0]
+        sig = f"start:{top}:{n}"
+        why = (f"Only {n} agents run on the board (minimum {tasks.MIN_AGENTS}, aim 6-8)" if n < tasks.MIN_AGENTS
+               else f"{free} cores are free and only {n} agents run")
+        reason = (f"{why}. Start {top} ({titles.get(top, '')}) from Up next now: tasks.py launch, then Agent "
+                  "(docs/orchestrator.md). Then end your turn with the full account for Anita, not only what is new.")
+    elif len(upnext) < tasks.UPNEXT_MIN:
+        sig = f"refill:{len(upnext)}:{n}"
+        pick = ", ".join(others[:4])
+        reason = (f"Up next has {len(upnext)} startable tasks (keep {tasks.UPNEXT_MIN}). Unblock the ones waiting on a task, "
+                  f"or add ready ones now: tasks.py upnext add <ids>" + (f" (ready: {pick})" if pick else "")
+                  + ". Then end your turn with the full account for Anita, not only what is new.")
+    else:
+        state.unlink(missing_ok=True)
+        return None
+    count = 0
+    try:
+        st = json.loads(state.read_text())
+        if st.get("sig") == sig and time.time() - st.get("at", 0) < FLOOR_WINDOW:
+            count = st.get("count", 0)
+    except (OSError, ValueError):
+        pass
+    if count >= FLOOR_BLOCKS:
+        state.unlink(missing_ok=True)
+        return {"systemMessage": f"The orchestrator ended its turn after {count} reminders ({sig.split(':')[0]}), with {n} agents and {len(upnext)} startable in Up next."}
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    state.write_text(json.dumps({"sig": sig, "count": count + 1, "at": time.time()}))
+    return {"decision": "block", "reason": reason}
+
+
 def stop(data):
+    try:
+        blocked = floor_block(data)
+    except Exception:
+        blocked = None          # a broken floor check must not trap the session
+    if blocked:
+        print(json.dumps(blocked))
+        return
     tokens = context_tokens(data.get("transcript_path", ""))
     if tokens < EARLY_AT:
         return
