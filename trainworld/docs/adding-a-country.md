@@ -163,7 +163,8 @@ packs in grey); exit 1 when anything is flagged. Open the picture, fix every FLA
    inside its unit but off the town (a village or an outskirt: Konya, Erzurum, Veliky Novgorod, Tobolsk parked on
    the browser check with 0 riders) is FLAG off town: no GHS-UCDB urban centre of the row within 3 km of the origin,
    or no pixel within 3 km of it holding a tenth of the row's densest. Set it to the town's centre by hand (status
-   planned, rebuilt). Where lead units are named in another script (Russia's "городской округ" city okrugs),
+   planned, rebuilt). For a built row the origin is the pack's frame and stays; its registry `center` (where a jump
+   lands, the start) moves to the OSM city or town of its name with `checks/town_centres.py --apply` (T-3661). Where lead units are named in another script (Russia's "городской округ" city okrugs),
    the zone is named after the first Latin-script unit, often a district beside the city: name it after its lead
    city in zone-names.json.
 2. **Scattered units** (FLAG scattered): no row with towns (1,000 people) in parts over 100 km from all its

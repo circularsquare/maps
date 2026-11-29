@@ -86,31 +86,39 @@ def people_within(pid):
     return within
 
 
-def centre(c):
-    """The start's centre: for a metro (kind "city"), the OSM city or town in its own place list
-    named as it is (the part before any bracket or comma: "Rotterdam [The Hague]", "Washington, DC"),
-    the nearest such within CENTRE_REACH_KM of the registry centre (OSM also has a metro label node:
-    Sydney's is 38 km west of the city) whose circle holds CENTRE_MIN_PEOPLE of the registry
-    centre's circle's people; else, and for every zone, the registry centre. Some registry centres
-    are far from their city's (Atlanta 23 km, Oklahoma City 31; notes/T-2690.md)."""
+def named_places(c):
+    """The OSM cities and towns in the row's own place list named as it is (the part before any bracket or
+    comma: "Rotterdam [The Hague]", "Washington, DC"), nearest the registry centre first: [(km, lon, lat)]."""
     lon, lat = c["center"]
     f = PACKS / f"{c['id']}.places.json"
-    if c.get("kind") == "zone" or not f.exists():
-        return lon, lat, False
+    if not f.exists():
+        return []
     d = json.loads(f.read_text(encoding="utf-8"))
     want = _fold(re.split(r"[\[,(]", c["name"])[0])
     found = []
     for name, k, plon, plat, pop, *rest in d["places"]:
         if d["kinds"][k] not in ("city", "town") or want not in {_fold(n) for n in [name, *(rest[0] if rest else [])]}:
             continue
-        km = math.hypot((plon - lon) * 111.32 * math.cos(math.radians(lat)), (plat - lat) * 111.32)
-        if km <= CENTRE_REACH_KM:
-            found.append((km, plon, plat))
+        found.append((math.hypot((plon - lon) * 111.32 * math.cos(math.radians(lat)), (plat - lat) * 111.32), plon, plat))
+    return sorted(found)
+
+
+def centre(c, reach=CENTRE_REACH_KM, zones=False):
+    """The start's centre: for a metro (kind "city"; with `zones`, a zone too), the nearest OSM city or town of
+    its name (`named_places`) within `reach` km of the registry centre (OSM also has a metro label node: Sydney's
+    is 38 km west of the city) whose circle holds CENTRE_MIN_PEOPLE of the registry centre's circle's people;
+    else, and for a zone unless `zones`, the registry centre. Some registry centres are far from their city's
+    (Atlanta 23 km, Oklahoma City 31; notes/T-2690.md); checks/town_centres.py moves the ones off their town
+    (T-3661)."""
+    lon, lat = c["center"]
+    if c.get("kind") == "zone" and not zones:
+        return lon, lat, False
+    found = [p for p in named_places(c) if p[0] <= reach]
     if not found:
         return lon, lat, False
     within = people_within(c["id"])
     floor = within(lon, lat) * CENTRE_MIN_PEOPLE if within else 0
-    for km, plon, plat in sorted(found):
+    for km, plon, plat in found:
         if not within or within(plon, plat) >= floor:
             return plon, plat, True
     return lon, lat, False
