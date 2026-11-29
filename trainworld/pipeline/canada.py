@@ -262,19 +262,21 @@ def place_kind(shop, amenity, tourism, leisure):
     return "job"
 
 
-def _land_rows(geom, w, spread_deg, ref="", name=""):
+def _land_rows(geom, w, spread_deg, ref="", name="", use="", m2=0.0):
     """A land area's weight on its representative point, or with spread_deg split over a grid of
-    points that far apart inside it (T-459). Every row carries the area's OSM `ref` and `name`."""
+    points that far apart inside it (T-459). Every row carries the area's OSM `ref`, `name` and
+    landuse (`use`), and its share of the area's m2 before any cap (T-3376)."""
     c = geom.representative_point()
     if not spread_deg:
-        return [("land", c.y, c.x, w, ref, name)]
+        return [("land", c.y, c.x, w, ref, name, use, m2)]
     x0, y0, x1, y1 = geom.bounds
     gx, gy = np.meshgrid(np.arange(x0 + spread_deg / 2, x1, spread_deg), np.arange(y0 + spread_deg / 2, y1, spread_deg))
     gx, gy = gx.ravel(), gy.ravel()
     ok = shapely.contains_xy(geom, gx, gy) if len(gx) else np.zeros(0, bool)
     if not ok.any():
-        return [("land", c.y, c.x, w, ref, name)]
-    return [("land", y, x, w / int(ok.sum()), ref, name) for x, y in zip(gx[ok], gy[ok])]
+        return [("land", c.y, c.x, w, ref, name, use, m2)]
+    n = int(ok.sum())
+    return [("land", y, x, w / n, ref, name, use, m2 / n) for x, y in zip(gx[ok], gy[ok])]
 
 
 def _osm_ref(r):
@@ -285,7 +287,7 @@ def _osm_ref(r):
 
 def osm_places(city, boundary, extract=OSM_EXTRACT, cache=None, land_cap_m2=None, land_spread_deg=None):
     """Per OSM place: kind (errand, leisure, job; or land, commercial or industrial land in units
-    of LANDUSE_M2_PER_PLACE), point and weight. From the extract's cached features (osm_features;
+    of LANDUSE_M2_PER_PLACE), point and weight; a land row's `use` and `m2` (tier0.place_weights). From the extract's cached features (osm_features;
     T-277 first tried Overpass in 0.3 degree tiles, and the public servers took minutes a tile and
     answered 504 on others), cached as a small CSV. Any country's extract works (tier0.py passes
     its own `cache` path). land_cap_m2 caps one land area's weight and land_spread_deg spreads it
@@ -310,7 +312,7 @@ def osm_places(city, boundary, extract=OSM_EXTRACT, cache=None, land_cap_m2=None
             lei = t["leisure"] if t["leisure"] in LEISURE_LEISURE else ""
             if not (t["shop"] or am or tour or lei or t["office"] or t["craft"]):
                 continue
-            rows.append((place_kind(t["shop"], am, tour, lei), g.y, g.x, 1.0, "", ""))
+            rows.append((place_kind(t["shop"], am, tour, lei), g.y, g.x, 1.0, "", "", "", 0.0))
         n_pts = len(rows)
         cols = ["shop", "amenity", "office", "craft", "tourism", "leisure", "landuse"]
         mp = osm_features.read(extract, "multipolygons", columns=cols + ["osm_id", "osm_way_id", "name"], bbox=(w, s, e, n),
@@ -328,10 +330,8 @@ def osm_places(city, boundary, extract=OSM_EXTRACT, cache=None, land_cap_m2=None
                     if g.is_empty:
                         continue
                     m2 = overpass.area_m2(g)
-                if land_cap_m2:
-                    m2 = min(m2, land_cap_m2)
-                rows += _land_rows(g, m2 / LANDUSE_M2_PER_PLACE, land_spread_deg,
-                                   _osm_ref(r), r.name if isinstance(r.name, str) else "")
+                rows += _land_rows(g, (min(m2, land_cap_m2) if land_cap_m2 else m2) / LANDUSE_M2_PER_PLACE, land_spread_deg,
+                                   _osm_ref(r), r.name if isinstance(r.name, str) else "", r.landuse, m2)
                 continue
             shop, am, tour, lei = (v if isinstance(v, str) else "" for v in (r.shop, r.amenity, r.tourism, r.leisure))
             work = isinstance(r.office, str) or isinstance(r.craft, str)
@@ -340,8 +340,8 @@ def osm_places(city, boundary, extract=OSM_EXTRACT, cache=None, land_cap_m2=None
             lei = lei if lei in LEISURE_LEISURE else ""  # parks are their own layer, not job places
             if not (shop or am or tour or lei or work):
                 continue
-            rows.append((place_kind(shop, am, tour, lei), c.y, c.x, 1.0, "", ""))
-        out = pd.DataFrame(rows, columns=["kind", "lat", "lon", "w", "ref", "name"])
+            rows.append((place_kind(shop, am, tour, lei), c.y, c.x, 1.0, "", "", "", 0.0))
+        out = pd.DataFrame(rows, columns=["kind", "lat", "lon", "w", "ref", "name", "use", "m2"])
         os.makedirs(os.path.dirname(cache), exist_ok=True)
         out.to_csv(cache, index=False)
         print(f"  OSM job places: {n_pts:,} points, {len(mp):,} areas, {time.time() - t0:.0f} s", flush=True)

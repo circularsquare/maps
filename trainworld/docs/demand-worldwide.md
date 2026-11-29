@@ -71,7 +71,11 @@ of its proxies where it has them. Measured by building Toronto from tier 0 again
   that cell a city's share. OSM industrial, commercial and retail land counts one job
   place per 5,000 m², one area's weight capped at 1 km² (`land_cap_km2`) and spread over a 0.003
   degree (~330 m) grid inside it (`land_spread_deg`), in every build (T-460); a config may set
-  either to 0 or another value. Where the jobs are this proxy alone (T-583), one OSM place takes at
+  either to 0 or another value. Industrial land (`landuse=industrial`) counts at a quarter, and so does
+  the GHSL non-residential volume on it, by the share of each cell it covers (`INDUSTRIAL_JOBS` 0.25,
+  T-3376): refineries, tank farms and ports drawn one polygon per plant overdrew (Jurong Island about
+  102,000 jobs against 26,000 published, about 39,000 with it); the factor applies before the caps,
+  and a pack picks it up once its OSM jobs and signal caches are remade. Where the jobs are this proxy alone (T-583), one OSM place takes at
   most 0.75% of all jobs and one cell at most 500 x the square root of the jobs in thousands
   (`PLACE_JOBS_CAP`, `CELL_JOBS_K`) through the two building parts; the jobs the caps leave over go
   to the population part, and the pack's jobs source says how many. Only packs where OSM and GHSL

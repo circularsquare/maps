@@ -125,6 +125,10 @@ JOB_BLEND = {"nres": 0.3, "osm": 0.5, "pop": 0.2}
 HEIGHT_POW = 2.0
 HEIGHT_CAP_M = 40.0                   # the height weight stops here: one tall tower or hangar took Berlin's share (T-573)
 LAND_CAP_KM2, LAND_SPREAD_DEG = 1.0, 0.003   # OSM industrial or commercial land: cap per area, spread grid (T-460)
+# T-3376: OSM landuse=industrial, and the GHSL non-residential volume on it, count at this share of
+# their weight in the jobs proxy (refineries, tank farms and ports hold far fewer jobs a km2 than
+# estates or town centres; best fit on packs with real counts, notes/T-3376.md).
+INDUSTRIAL_JOBS = 0.25
 # A pack whose jobs are this proxy alone (T-583): one OSM place carries at most PLACE_JOBS_CAP of all
 # jobs, one cell at most cell_job_cap() jobs through the building parts; what the caps leave goes to
 # the population part. The gate's limits are 1% and 600 (checks/pack_gate.py).
@@ -709,8 +713,8 @@ def gather_cells(cells, boundary, grids, wet):
 
 def signals(city, cfg, boundary, mask):
     """Per cell (inside the boundary): GHSL population (bounded, then scaled to admin totals; as
-    published in pop_ghs), GHSL residential volume (res_v), non-residential volume and surface, OSM job places, errand and
-    leisure places. Cached: a pack picks up a change here only once its cache is deleted."""
+    published in pop_ghs), GHSL residential volume (res_v), non-residential volume and surface (nres_k: the
+    factor on it under industrial land), OSM job places (place_weights), errand and leisure places. Cached: a pack picks up a change here only once its cache is deleted."""
     cache = os.path.join(b.WORK, f"{city}.tier0_signals.npz")
     if os.path.exists(cache):
         z = np.load(cache)
@@ -740,6 +744,7 @@ def signals(city, cfg, boundary, mask):
     places = canada.osm_places(city, boundary, cfg["extract"], cache=raw(f"osm_jobs_{city}.csv.gz"),
                                land_cap_m2=lc * 1e6 if lc else None, land_spread_deg=cfg.get("land_spread_deg", LAND_SPREAD_DEG))
     pids = np.fromiter((h3.str_to_int(h3.latlng_to_cell(la, lo, 9)) for la, lo in zip(places.lat, places.lon)), np.uint64, len(places))
+    place_w = place_weights(places)
     extra = []
     if cfg.get("cell_points"):  # a country's small areas, so each has a cell where GHSL has none (T-1016)
         la, lo = cfg["cell_points"](boundary)
@@ -757,18 +762,19 @@ def signals(city, cfg, boundary, mask):
     print(f"  GHSL people {out['pop_ghs'].sum():,.0f}; bounded within {POP_BOUND:g}x of the {POP_BOUND_SIGMA_M / 1000:g} km neighbourhood, "
           f"{0.5 * np.abs(out['pop'] - out['pop_ghs']).sum() / max(out['pop_ghs'].sum(), 1.0):.1%} of them change cell", flush=True)
     pk = places.kind.to_numpy()
-    place_w = places.w.to_numpy()
     blend_osm = cfg.get("job_blend", JOB_BLEND)
     blend_osm = (blend_osm() if callable(blend_osm) else blend_osm)["osm"]
     if not cfg.get("jobs") and blend_osm > 0:  # jobs from the proxy alone: T-583's place cap
         in_pack = np.array([int(c) in index for c in pids], bool)
-        place_w, out["osm_w0"], out["osm_wcap"] = cap_places(places, in_pack, blend_osm)
+        place_w, out["osm_w0"], out["osm_wcap"] = cap_places(places, place_w, in_pack, blend_osm)
     for kind in ("errand", "leisure", "job", "land"):
         out["osm_" + kind] = np.zeros(len(cells))
         sel = pk == kind
         rows = np.array([index.get(int(c), -1) for c in pids[sel]], np.int64)
         w = place_w[sel]
         np.add.at(out["osm_" + kind], rows[rows >= 0], w[rows >= 0])
+    if "use" in places:
+        out["nres_k"] = industrial_nres_k(cells, pids, index, places)
     out["pop_ghsl"] = out["pop"].copy()
     if cfg.get("admin_totals"):
         scale_to_units(out, boundary, cfg["admin_totals"](boundary), epoch)
@@ -832,7 +838,33 @@ def nres_signal(sig, height_pow=HEIGHT_POW, height_cap=HEIGHT_CAP_M):
     h = np.where(s > 0, v / np.maximum(s, 1e-9), 0.0)
     if height_cap:
         h = np.minimum(h, height_cap)
-    return v * np.power(np.maximum(h, 1e-9) / 10.0, height_pow)
+    k = sig["nres_k"] if "nres_k" in sig else 1.0  # T-3376: a cache from before it keeps full weight
+    return k * v * np.power(np.maximum(h, 1e-9) / 10.0, height_pow)
+
+
+def place_weights(places):
+    """OSM job places' weights for the proxy: industrial land rows at INDUSTRIAL_JOBS (T-3376). A
+    cached table from before it has no `use` column and keeps its weights."""
+    w = places.w.to_numpy(float).copy()
+    if "use" in places:
+        w[places["use"].to_numpy() == "industrial"] *= INDUSTRIAL_JOBS
+    return w
+
+
+def industrial_nres_k(cells, pids, index, places):
+    """Per cell, the factor on its GHSL non-residential volume: INDUSTRIAL_JOBS on the share of the
+    cell under OSM industrial land (its rows' m2 before the cap, over the cell's area, at most 1),
+    full weight on the rest (T-3376)."""
+    sel = (places["use"].to_numpy() == "industrial") & (places["m2"].to_numpy(float) > 0)
+    rows = np.array([index.get(int(c), -1) for c in pids[sel]], np.int64)
+    m2 = np.zeros(len(cells))
+    np.add.at(m2, rows[rows >= 0], places["m2"].to_numpy(float)[sel][rows >= 0])
+    k = np.ones(len(cells))
+    hit = np.flatnonzero(m2 > 0)
+    if len(hit):
+        area = np.array([h3.cell_area(h3.int_to_str(int(cells[i])), unit="m^2") for i in hit])
+        k[hit] = 1.0 - (1.0 - INDUSTRIAL_JOBS) * np.minimum(m2[hit] / area, 1.0)
+    return k
 
 
 def cell_job_cap(total):
@@ -884,10 +916,10 @@ def jobs_from(sig, total, blend=None, height_pow=HEIGHT_POW, capped=False):
     return total * sum(blend[k] * parts[k] / max(parts[k].sum(), 1e-9) for k in blend)
 
 
-def cap_places(places, in_pack, blend_osm):
-    """T-583: the weight of each OSM place, none above PLACE_JOBS_CAP of all jobs once the OSM part
-    is scaled by blend_osm; (the new weights, the pack's weight before capping, the cap in weight)."""
-    w = places.w.to_numpy(float).copy()
+def cap_places(places, w, in_pack, blend_osm):
+    """T-583: the weight `w` of each OSM place (place_weights), none above PLACE_JOBS_CAP of all jobs
+    once the OSM part is scaled by blend_osm; (the new weights, the pack's weight before capping, the cap in weight)."""
+    w = np.asarray(w, float).copy()
     w0 = float(w[in_pack].sum())
     cap_w = PLACE_JOBS_CAP / blend_osm * w0
     tot = pd.Series(w[in_pack]).groupby(place_keys(places)[in_pack]).transform("sum").to_numpy()
@@ -913,7 +945,7 @@ def osm_signal_line(city, sig, jobs, blend=None):
         pid = [int(h3.str_to_int(h3.latlng_to_cell(la, lo, 9))) for la, lo in zip(pl.lat, pl.lon)]
         pl = pl.loc[np.array([c in cells for c in pid], dtype=bool)].reset_index(drop=True)  # an empty list would select no columns
         key = place_keys(pl)
-        w = pl.groupby(key, sort=False).w.sum()
+        w = pd.Series(place_weights(pl)).groupby(key, sort=False).sum()
         if "osm_w0" in sig:  # signals capped each place at osm_wcap, against the weight before capping
             w = w.clip(upper=float(sig["osm_wcap"]))
             total = max(float(sig["osm_w0"]), 1e-9)  # a zone with no OSM job place at all (T-2111, Maker)

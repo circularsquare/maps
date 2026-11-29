@@ -335,9 +335,10 @@ real pack in notes/T-287.md):
 **Land use in the OSM signal and the `osm_signal` line (T-460).** Every tier 0 build counts OSM
 industrial, commercial and retail land as job places (one per 5,000 m²), each area's weight capped
 at 1 km² (`land_cap_km2`) and spread over a 0.003 degree grid inside it (`land_spread_deg`); a
-config sets either to 0 to turn it off, or to another value. The rows cached in
-`data/raw/tier0/osm_jobs_<id>.csv.gz` keep the settings they were made with: delete the file to
-remake them. Where few shops are mapped, land use dominates the signal. Every build prints one line
+config sets either to 0 to turn it off, or to another value. Industrial land and the GHSL volume on
+it count at `INDUSTRIAL_JOBS` (0.25, T-3376); the summed weights below are after it. The rows cached in
+`data/raw/tier0/osm_jobs_<id>.csv.gz` keep the settings they were made with (a cache with no `use`
+column, from before T-3376, keeps full weight for industrial land): delete the file to remake them. Where few shops are mapped, land use dominates the signal. Every build prints one line
 for the gate (`checks/pack_gate.py`):
 
     osm_signal: errand=1101 leisure=527 job=2464 land=10232 land_share=0.7143 top_place=w732895785 top_place_jobs_share=0.00419 top_cell=6.4348,3.3586 top_cell_jobs_share=0.00288 top_place_name=-
