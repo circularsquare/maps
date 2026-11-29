@@ -12,5 +12,12 @@
     "text": "Your Helsinki save is fine; the account server calls it damaged because its save check only accepts track levels -3 to +3 (the game allows -30 to +30 since T-4711), so every autosave of that game is refused and the account keeps the last good copy. Fix: patch the server check to -30..+30 plus T-4771 level 49 (LPF1), being written now on a branch (srv4866). Deploy it once written and tested, tonight before your evening ends? Recommended: yes; otherwise it waits for the 0.5 publish and your game stays unsynced.",
     "since": "2026-11-29",
     "by": "maps-a8"
+  },
+  {
+    "id": "a-2026-11-29-50",
+    "title": "weekend track limits",
+    "text": "T-4728: on the weekend cells of the line panel, the track limit (the red headway, its hover, the cap on counts you set, and the clamp) is still worked out from weekday trains only. Example: B at 50% on weekends and A at 200%, the weekend gives A 19.3 trains/h but the panel judges A against the weekday limit of 14. Should weekend track limits count the other lines' weekend trains? I'd say yes. It can loosen or tighten what a player may set on weekends.",
+    "since": "2026-11-29",
+    "by": "maps-75"
   }
 ]

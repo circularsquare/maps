@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c128",
+      "text": "fixed Remove's red hover showing only two tracks of a wide piece",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4869",
+      "by": "rmghost4869",
+      "at": "2026-11-29T23:34:19Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c127",
       "text": "fixed one-way stops showing full dots, such as a line's end on a one-way loop",
       "edited": null,

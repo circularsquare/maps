@@ -1,6 +1,11 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-4857 [P1] {L:track-rework} Draw a wide-piece station over its own tracks (2026-11-29): A station inside a piece of 3 tracks or more, its ghost and the box at the click are drawn over the tracks it has platforms on (tree st4774, lands with T-4774). notes/T-4857.md.
+- T-4873 [P2] {L:workflow} Agents file tasks through tasks.py (2026-11-29): tasks.py add files a task from a tree into the main TASKS.md with the format and word limits checked; CLAUDE.md and brief.py name it. notes/T-4873.md.
+- T-4794 [P1] {L:track-rework} Trains per hour in flat junction and full track hovers (2026-11-29): Flat junction and crossing hovers say 12/30 trains per hour at any load (TrackApi::flat_loads_in), the full track row likewise, the capacity dot's figures and wording.
+- T-4792 [P1] {L:track-rework} Direction arrow in the track hover (2026-11-29): Hovering any track shows an arrow along the one track under the pointer, turned as it lies on screen, pointing its trains' way (two-headed both ways); the One way row is gone.
+- T-4869 [P1] {L:track-rework} Remove ghost shows only the middle 2 tracks (2026-11-29): Remove's red hover now outlines every track of a wide piece, not only the middle two.
 - T-4819 [P2] {L:track-rework} One-way stop flips side when pieces join (2026-11-29): A one-way stop at an anchor turns its side with its piece when pieces are joined (unjoin_near, merge_ops); test with undo. notes/T-4817.md.
 - T-4817 [P1] {L:track-rework} One-way stops shown and run as two-way (2026-11-29): Half dots follow the way each run really stops (her loop end is half); shift-click does nothing on an end or a stop already one way. Doc text for track-and-service.md and SPEC.md in notes/T-4817.md, to apply at landing.
 - T-4854 [P2] {L:quad-track} Show Run trains on two pairs of tracks (2026-11-29): Unhidden on her 11-29 call; t3333-pairs passes without ?pairs.

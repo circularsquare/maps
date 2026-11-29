@@ -207,11 +207,15 @@
         "--then",
         "{py}",
         "-I",
-        "trainworld/pipeline/realms.py",
+        "trainworld/pipeline/world_run.py",
+        "step",
+        "realms",
         "--then",
         "{py}",
         "-I",
-        "trainworld/pipeline/start_difficulty.py",
+        "trainworld/pipeline/world_run.py",
+        "step",
+        "start_difficulty",
         "--fresh",
         "--jobs",
         "{cores}"
@@ -226,7 +230,7 @@
         "t2578-mx"
       ],
       "est_min": 25,
-      "note": "notes/T-3661.md: 363 rows move (the five furthest: Guyang 328 km, Nehe 270, Shangdu 213, Lancang 182, Huzhu 147); a step that fails stops the rest, and rerunning the job repeats town_centres, which only moves rows still off their town"
+      "note": "notes/T-3661.md: 363 rows move (the five furthest: Guyang 328 km, Nehe 270, Shangdu 213, Lancang 182, Huzhu 147); a step that fails stops the rest, and rerunning the job repeats town_centres, which only moves rows still off their town; realms and start_difficulty run through world_run.py step (which puts pipeline/ on the path) because python -I cannot find the modules beside a script (11-29: the first run failed in realms)"
     },
     {
       "id": "t1933-us",

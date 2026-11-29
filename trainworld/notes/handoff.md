@@ -1,21 +1,23 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session 9cf38c35-8c04-41c4-aed9-923a48434048, name maps-a8, account 2 (claude2), since 2026-11-29 20:53 UTC
-Updated: 2026-11-29 23:22 UTC.
+Orchestrator: session f20f7632-defa-49bd-bfdc-47f16867b19b, name maps-75, account 2 (claude2), since 2026-11-29 23:31 UTC
+Updated: 2026-11-29 23:31 UTC.
 diary notes/handoff-log.md. Her time UTC-5. Core cap 14 (her word 11-28 19:45 her time); ask before raising.
 
 Her messenger: maps-a2 (remote control, no Code Mode). Answer its "From Anita:" messages by SendMessage to it.
 
 ## Next
-0. maps-a8 cycling at ~23:25 UTC (context). Landed today since 20:53: T-4211 part, T-4442 s3-4, T-4554, T-4749 hovers, T-4460 part 1, T-4590, T-4721, T-4647 tool, T-4652, T-4771 (2a, save level 49), T-4806, T-4810, T-4753, T-4847/48, T-4791, T-4807, T-4854 (pairs box unhidden), T-4866 notes; T-4817/T-4819 landing (oneway4817). No new performance work until 0.5's features are in.
-1. Istanbul batch 20261129-140543: on exit 0 commit its json, land frz4767 (T-4767), snap8800 (8800 is df210148c, far behind), smoke, then remove the hold on t4686-ph-keep in notes/rebuildq.json. Don't commit registry.json, market-rows.json, world_plan.json, zone-aliases.json meanwhile; check them out in a tree before finish.
+0. maps-75 took over 23:31 UTC; maps-a8 wound down, nothing mid-landing (oneway4817 landed d9930ee7b). No new performance work until 0.5's features are in.
+1. Istanbul (rebuildq t4659-ist) is done. Its json commit waits for t4659-cn (Beijing, Guangzhou; running since ~21:40 UTC, holds packs and the registry) since both write registry.json, market-rows.json, world_plan.json, zone-aliases.json: when cn ends, commit both, land frz4767 (T-4767), snap8800 (a-49 if she hasn't answered), smoke, then drop the hold on t4686-ph-keep. Don't commit those json files meanwhile; check them out in a tree before finish. Two queue jobs failed (exit 1): t4710-ferries, t3661-centres; not yet looked at.
 2. Track: her rules in notes/track-single-unit.md; plan notes/T-4758.md "The order". Up next: T-4776 (F; start once st4774 lands, shares draw.rs/network.ts), T-4797, T-4869, T-4704, T-3974. Review the queue's order once a session (orchestrator.md).
-3. Running: st4772b (finishing 2b in tree st4770 with stage 1; land together), wide4857 (tree st4774: ghost fix test, T-4857; stage C lands after T-4772; T-4849 blueprint part after st4770 lands), hover4792 (T-4792, T-4794), wk4728 (T-4728), shonei-server branch tw-savecheck-49 at 4fc77cb is ready (levels -30..+30, LPF1/level 49, go test passes, her save passes); deploy on her yes (a-48), then merge to main and push.
+3. Running: st4772b (T-4772, finishing 2b in tree st4770 with stage 1; land together), wide4857 (tree st4774: T-4857; stage C lands after T-4772; T-4849 blueprint part after st4770 lands), t4820 (T-4820, Sonnet), design4861 (T-4861, T-4862 design notes for her word, Opus, no tree). Landed 23:35-23:50: T-4869 (4d6371953), T-4792/T-4794 (84d191bfe), round t4873 + wk4728 (T-4728 left: weekend track limit, a-50) + rqfail (queue jobs t4710-ferries and t3661-centres fixed and requeued). shonei-server branch tw-savecheck-49 at 4fc77cb is ready (levels -30..+30, LPF1/level 49, go test passes, her save passes); deploy on her yes (a-48), then merge to main and push.
 4. oneway4817's doc text (notes/T-4817.md) still to go into docs/track-and-service.md and SPEC.md after st4770 lands; T-4818 after T-4772.
-5. Open with her: a-48 server deploy for the save check (her Helsinki save refused as damaged: levels past +-3); where she saw it (likely the account sync). Strings not yet acked: T-4770 "Two tracks can't run the same way through a station where tracks meet.", T-4772 "{line} stops at another platform at {station}", T-4774 "{count} tracks" / "Tracks the station covers".
+5. Open with her: a-48 server deploy for the save check (her Helsinki save refused as damaged: levels past +-3); where she saw it (likely the account sync). Strings not yet acked: T-4770 "Two tracks can't run the same way through a station where tracks meet.", T-4772 "{line} stops at another platform at {station}", T-4774 "{count} tracks" / "Tracks the station covers". a-50 weekend track limits (T-4728).
 6. T-4760 stage 2: my OK, start when no run is live. T-4873 (tasks.py add for agents in trees) would remove a friction hit six times today.
 
 ## Her words
+- 11-29 ~23:35 UTC: "yes we can wait for next data round to finish to do rebuild" (a-49: 8800 waits for t4659-cn).
+- 11-29 ~23:30 UTC: she finds bugs on 8800 (can't test master), so keep 8800 close to master; T-4873 yes (Up next 2); open-task pruning not needed now, short-term list is what matters; asked for an 8800 rebuild and its cost. snap8800 6884993ac refused: run batch-20261129-164047 holds packs and the newest freeze 20261129-163107 has other registry/market-rows/zone-aliases. Ask a-49 (--live now, or wait for the run).
 - 11-29 ~23:08 UTC: reorder made sense; orchestrators look at the queue's order at least once a session (docs/orchestrator.md); T-4431, T-4442, T-4501 down to P2 until the performance round.
 - 11-29 ~23:04 UTC: "when we hover over a track to remove it it only highlights the middle 2 tracks. we should highlight all cuz thats what'll get deleted. in general theres lots of ghosts that dont match up with what actually happens after you click. we should eventually sequentially go through all of these track/station ghosts and make sure they line up. also the station placement ghosts are a bit flickery, they disappear and appear. we should also probably have a shift click to delete the particular single track under the cursor, rather than the whole line." (T-4869, T-4870, T-4871).
 - 11-29 ~22:58 UTC: crossover speed "the highest speed that fits, up to the tracks own speed"; unhide "Run trains on two pairs of tracks" now ("did i not say to undo this?").
