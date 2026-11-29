@@ -1625,16 +1625,44 @@ export function rubberSheet(g: DiagramGraph, ground: SheetGround, o: SheetOption
   };
 }
 
+/** T-4806: a map of real places to drawn ones over a lattice's box [x0, y0, x1, y1] (`inside` the map within it), past the box
+ * as at the box's nearest point and the rest of the way by the turn and scale that fit the whole lattice (`fit`, as
+ * `latticeFit` gives). So a place past the lattice keeps the way it lies from it: taken onto the edge, a far town named a
+ * city's middle, and carried on by the edge cell's own slope, which over open water can point any way, the ferry from
+ * Tallinn to Helsinki headed south. */
+export function pastEdge(inside: (x: number, y: number) => [number, number], [x0, y0, x1, y1]: readonly number[], [a, b]: readonly [number, number]): (x: number, y: number) => [number, number] {
+  return (x, y) => {
+    const cx = Math.min(x1, Math.max(x0, x)), cy = Math.min(y1, Math.max(y0, y)), p = inside(cx, cy);
+    if (cx === x && cy === y) return p;
+    const dx = x - cx, dy = y - cy;
+    return [p[0] + a * dx - b * dy, p[1] + b * dx + a * dy];
+  };
+}
+
+/** the turn and scale (a, b: the scale times its cosine and sine) that best carry the real places `real(v)` of vertices 0 to
+ * n - 1 to their drawn ones `drawn(v)`, by least squares about their middles */
+export function latticeFit(n: number, real: (v: number) => readonly [number, number], drawn: (v: number) => readonly [number, number]): [number, number] {
+  let px = 0, py = 0, qx = 0, qy = 0;
+  for (let v = 0; v < n; v++) { const p = real(v), q = drawn(v); (px += p[0]), (py += p[1]), (qx += q[0]), (qy += q[1]); }
+  (px /= n || 1), (py /= n || 1), (qx /= n || 1), (qy /= n || 1);
+  let sa = 0, sb = 0, d = 0;
+  for (let v = 0; v < n; v++) {
+    const p = real(v), q = drawn(v), ux = p[0] - px, uy = p[1] - py, wx = q[0] - qx, wy = q[1] - qy;
+    (sa += ux * wx + uy * wy), (sb += ux * wy - uy * wx), (d += ux * ux + uy * uy);
+  }
+  return d > 0 ? [sa / d, sb / d] : [0, 0];
+}
+
 /** the sheet's map of real places (graph metres) to drawn ones (pitches): linear in each cell's triangle, places past
- * the lattice as on its edge's cells */
+ * the lattice by `pastEdge` */
 export function sheetWarp(s: Sheet): (x: number, y: number) => [number, number] {
-  const { h, x0, y0, gx, key, qx, qy, cell } = s.mesh, GW = gx + 1, nc = cell.length / 3;
+  const { h, x0, y0, gx, nx, ny, key, qx, qy, cell } = s.mesh, GW = gx + 1, nc = cell.length / 3;
   let gy = 0;
   for (let c = 0; c < nc; c++) gy = Math.max(gy, cell[3 * c + 1] + cell[3 * c + 2]);
   const leafOf = new Int32Array(gx * gy).fill(-1);
   for (let c = 0; c < nc; c++) { const i0 = cell[3 * c], j0 = cell[3 * c + 1], sz = cell[3 * c + 2]; for (let j = j0; j < j0 + sz; j++) leafOf.fill(c, j * gx + i0, j * gx + i0 + sz); }
   const vAt = (i: number, j: number) => findKey(key, j * GW + i);
-  return (x, y) => {
+  const inside = (x: number, y: number): [number, number] => {
     let fi = (x - x0) / h, fj = (y - y0) / h;
     let ci = Math.min(gx - 1, Math.max(0, Math.floor(fi))), cj = Math.min(gy - 1, Math.max(0, Math.floor(fj)));
     let c = leafOf[cj * gx + ci];
@@ -1646,4 +1674,6 @@ export function sheetWarp(s: Sheet): (x: number, y: number) => [number, number] 
     if (fi >= fj) return [(1 - fi) * qx[a] + (fi - fj) * qx[b] + fj * qx[cc], (1 - fi) * qy[a] + (fi - fj) * qy[b] + fj * qy[cc]];
     return [(1 - fj) * qx[a] + fi * qx[cc] + (fj - fi) * qx[d], (1 - fj) * qy[a] + fi * qy[cc] + (fj - fi) * qy[d]];
   };
+  const fit = latticeFit(key.length, (v) => [x0 + (key[v] % GW) * h, y0 + Math.floor(key[v] / GW) * h], (v) => [qx[v], qy[v]]);
+  return pastEdge(inside, [x0, y0, x0 + nx * h, y0 + ny * h], fit);
 }

@@ -76,6 +76,8 @@ export function fitOcti(px: number[], py: number[], tol: number[], keeps?: (i: n
     }
     return out;
   };
+  /** whether `keeps` is asked */
+  let guard = true;
   /** the worst share of its tolerance any point between i and j strays from the path (and the bend from the
    * points), or -1 where one strays past it */
   const deviation = (i: number, j: number, bx: number, by: number): number => {
@@ -98,7 +100,7 @@ export function fitOcti(px: number[], py: number[], tol: number[], keeps?: (i: n
       }
     }
     if (bent && j > i + 1 && bendNear > bendTol + 1e-9) return -1;
-    if (keeps && !keeps(i, j, bx, by)) return -1;
+    if (guard && keeps && !keeps(i, j, bx, by)) return -1;
     return worst;
   };
   const pick = (i: number, j: number) => {
@@ -128,7 +130,9 @@ export function fitOcti(px: number[], py: number[], tol: number[], keeps?: (i: n
       if (pick(i, mid)) lo = mid;
       else hi = mid;
     }
-    const w = pick(i, lo)!;
+    // two points in a row always fit but for the caller's guard (a ferry's bends crossing more land than its way did)
+    let w = pick(i, lo);
+    if (!w) (guard = false), (w = pick(i, lo)!), (guard = true);
     if (w.bx === w.bx) out.push(w.bx, w.by);
     out.push(px[lo], py[lo]);
     const lx = px[lo] - out[out.length - 4], ly = py[lo] - out[out.length - 3], ll = hyp(lx, ly);

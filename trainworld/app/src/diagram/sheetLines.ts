@@ -11,7 +11,7 @@
 
 import type { DiagramGraph } from "./graph";
 import { dialled, layoutDiagram, type DiagramLayout, type LastPlaces } from "./layout";
-import { massAt, massCoasts, sheetFinest, sheetWarp, type Sheet, type SheetRaster } from "./sheet";
+import { latticeFit, massAt, massCoasts, pastEdge, sheetFinest, sheetWarp, type Sheet, type SheetRaster } from "./sheet";
 import { filleted, fitOcti, rounded, segD, stationZones, type DiagramBorders, type ZoneShape } from "./borders";
 import { bandFillets, cleanRing } from "./coastRound";
 import { chamfer, type RealWater } from "./waterReal";
@@ -935,23 +935,24 @@ export function cutLand(C: Carry): { cut: Uint8Array; km2: number } {
   return { cut: out, km2 };
 }
 
-/** the carried map at a place on the ground (graph metres), in pitches, through its lattice's triangles */
+/** the carried map at a place on the ground (graph metres), in pitches, through its lattice's triangles; past the
+ * lattice by `pastEdge` (a bus or ferry route leaving the region, T-4806) */
 export function carryMap(C: Carry): CarryMap {
   const { gw, gh, h, x0, y0, rx, ry } = C;
-  const tri = (x: number, y: number) => {
+  const inside = (x: number, y: number): [number, number] => {
     let fi = (x - x0) / h, fj = (y - y0) / h;
     const i = Math.min(gw - 2, Math.max(0, Math.floor(fi))), j = Math.min(gh - 2, Math.max(0, Math.floor(fj)));
     (fi -= i), (fj -= j);
-    return { a: j * gw + i, fi, fj };
+    const a = j * gw + i, b = a + 1, c = a + gw + 1, d = a + gw;
+    if (fi >= fj) return [(1 - fi) * rx[a] + (fi - fj) * rx[b] + fj * rx[c], (1 - fi) * ry[a] + (fi - fj) * ry[b] + fj * ry[c]];
+    return [(1 - fj) * rx[a] + fi * rx[c] + (fj - fi) * rx[d], (1 - fj) * ry[a] + fi * ry[c] + (fj - fi) * ry[d]];
   };
-  return {
-    at(x, y) {
-      const { a, fi, fj } = tri(x, y), b = a + 1, c = a + gw + 1, d = a + gw;
-      if (fi >= fj) return [(1 - fi) * rx[a] + (fi - fj) * rx[b] + fj * rx[c], (1 - fi) * ry[a] + (fi - fj) * ry[b] + fj * ry[c]];
-      return [(1 - fj) * rx[a] + fi * rx[c] + (fj - fi) * rx[d], (1 - fj) * ry[a] + fi * ry[c] + (fj - fi) * ry[d]];
-    },
-  };
+  let fit = carryFits.get(C);
+  if (!fit) carryFits.set(C, (fit = latticeFit(gw * gh, (v) => [x0 + (v % gw) * h, y0 + Math.floor(v / gw) * h], (v) => [rx[v], ry[v]])));
+  return { at: pastEdge(inside, [x0, y0, x0 + (gw - 1) * h, y0 + (gh - 1) * h], fit) };
 }
+/** each carry's `latticeFit`, made with its first map (the thin lines ask for one per change to the buses) */
+const carryFits = new WeakMap<Carry, [number, number]>();
 
 /** the land mass (number plus 1, 0 water) under station s's drawn place in the carried map: the place found in the
  * carried triangles within `wn` cells of its place on its own land; its own mass if any triangle there gives it; -1 if

@@ -104,7 +104,7 @@ networks"). The rail lines alone make the graph, so a network's rail layout is t
 - **Thin, after the layout.** Once a region is laid out, the page sends the layout worker the bus and ferry lines of that
   region (a line goes with the region holding most of the stations it stops at, else most of its stops within 0.05
   degrees of the region's stations' box; `thinInputs` in view.ts), in its graph's metres. Each route is carried through
-  the map the carry made (`carryMap`), moved so it meets the pill of every station it stops at (a ferry port within 400 m
+  the map the carry made (`carryMap`; past the lattice as The rubber sheet's Past the lattice says), moved so it meets the pill of every station it stops at (a ferry port within 400 m
   of a station drawn there counts as that station) and every other stop's own carried place (a ferry's route ends at its
   berth, its port is on land), the moves between two stops blended along the way; fitted with runs at 0, 45 and 90
   degrees between the stations (within 2 pitches, a ferry 4, corners rounded at 2 pitches), and posted back. Nothing is
@@ -601,6 +601,10 @@ the sheet (a tenth), the lines and the carry (seven tenths) and the map.
   The solve runs in WASM (`sim/src/diagram.rs`, in the track module, which the diagram worker loads), with the same
   arithmetic in the same order as the JavaScript one in `sheetLines.ts`, so the same bits; `?perfOff=carryWasm` (or a
   module that does not load) solves in JavaScript.
+- **Past the lattice** (T-4806): a place past the lattice's box (the stations' box and its margin), such as a bus or ferry
+  route leaving the network or a far town, is mapped as the box's nearest point, then the rest of the way by the turn and
+  scale that best fit the whole lattice (`pastEdge` in sheet.ts), for the sheet's map and the carry alike. So it keeps
+  the way it lies from the network; the edge cell's own slope, over water that is nearly free, can point any way.
 - **The map**: a grid over the drawing (at most 4 million cells on a city map, 12 million on a country's) takes, cell by
   cell through the carried map's triangles, the ground under it: water, or the zone the land is in (the zones' outlines
   the page sends). On a map 600 km across or more, where a cell covers less ground than a raster cell (a city drawn
