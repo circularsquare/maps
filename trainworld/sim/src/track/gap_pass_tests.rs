@@ -310,3 +310,54 @@ fn a_line_sharing_two_stops_of_twenty_moves_little() {
     assert!(mean < 30.0, "{mean}");
     let _ = short;
 }
+
+/// T-4728: one of two interlined lines runs other trains on weekends (the 11's at half the weekdays', 22 minutes). The gap
+/// and auto-space work out Saturday against Saturday's trains: the other line runs its weekday trains then, so its moves
+/// are the weekday row's alone and the player's weekend row holds the 11's.
+#[test]
+fn weekend_gaps_are_worked_out_against_the_weekends_trains() {
+    use super::net::Weekend;
+    let (mut w, a, b) = eleven_and_fourteen();
+    let on_day = |w: &TrackWorld, day: f64| {
+        let mut out = vec![];
+        for &l in &[a, b] {
+            let ls = &w.svc.lines[l as usize];
+            for t in w.svc.line_trips(&w.net, l as usize, day * DAY, (day + 1.0) * DAY) {
+                let prof = ls.prof_of(t.run as usize, t.level as usize, 0);
+                for k in 0..4 {
+                    out.push((k, t.run, t.draw + prof.dep[k], l));
+                }
+            }
+        }
+        out.sort_by(|x, y| (x.0, x.1).cmp(&(y.0, y.1)).then(x.2.total_cmp(&y.2)));
+        out
+    };
+    let rows = |w: &TrackWorld, l: u32| {
+        let m = w.svc.moves_of(l as usize);
+        (m.iter().filter(|m| m.row == 0).count(), m.iter().filter(|m| m.row == 1).count())
+    };
+    w.apply(Op::Weekend { id: a, weekend: Weekend { share: 50, counts: None, headways: [0; 3] } }).unwrap();
+    assert!(w.net.runs_own_weekend(a as usize) && !w.net.runs_own_weekend(b as usize));
+    let (tuesday, saturday) = (on_day(&w, 2.0), on_day(&w, 6.0));
+    assert!(least_gap(&saturday) < MIN_GAP_S, "Saturday's 22 and 14 minutes drift close: {}", least_gap(&saturday));
+    w.gap_on = true;
+    w.retime();
+    for day in [2.0, 6.0] {
+        assert!(least_gap(&on_day(&w, day)) >= MIN_GAP_S - 1e-3, "day {day}: {}", least_gap(&on_day(&w, day)));
+    }
+    let (ma, mb) = (rows(&w, a), rows(&w, b));
+    assert!(ma.1 > 0 && ma.0 == 0, "the 11's weekend trains move on weekends only: {ma:?}");
+    assert!(mb.0 > 0 && mb.1 == 0, "the 14's weekday trains move on weekdays only: {mb:?}");
+    // auto-space evens each kind of day by its own trains
+    auto(&mut w, b, true);
+    for day in [2.0, 6.0] {
+        let gaps: Vec<f64> = on_day(&w, day).iter().filter(|d| (d.0, d.1) == (0, 0)).map(|d| d.2).collect::<Vec<_>>().windows(2).map(|p| p[1] - p[0]).collect();
+        let (sum, sq): (f64, f64) = (gaps.iter().sum(), gaps.iter().map(|g| g * g).sum());
+        assert!(gaps.len() as f64 * sq / (sum * sum) < 1.15, "day {day}");
+    }
+    let (mb2, _) = (rows(&w, b), ());
+    assert!(mb2.0 > 0 && mb2.1 > 0, "auto-space moves the 14's trains on both kinds of day: {mb2:?}");
+    w.gap_on = false;
+    auto(&mut w, b, false);
+    assert_eq!((on_day(&w, 2.0), on_day(&w, 6.0)), (tuesday, saturday), "off puts every train back to the bit");
+}
