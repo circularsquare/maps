@@ -400,6 +400,9 @@ export class Tools {
     if (station) this.alts = [];
     if (!w || !n || (this.freeClick && tool.peek() === "track")) return { kind: "free", lx: fx, ly: fy };
     const edgePx = station ? SNAP_EDGE_PX : TRACK_EDGE_PX;
+    // T-4682: a station goes on any track of a piece drawn track by track, so the reach is the pointer's usual one beyond
+    // the piece's outermost track (6 m from the centre line on 4 tracks, more than the usual reach once zoomed in)
+    const wide = station ? this.outerTracks(w) : null, mPx = wide?.max ? this.pxPerMetre(fx, fy) : 0;
     // T-3162: single track picked beside double track drawn as two tracks: each of the two is a branch point across
     // its whole drawn width, so the pair's outer edge is the reach there
     const laneL = !station && tool.peek() === "track" && singleTrack.peek() ? laneState(this.map.getZoom()) : null;
@@ -413,7 +416,7 @@ export class Tools {
     nodes &&= !station;
     // T-3889: tram track joins train track, so every track is a snap target whichever is picked
     const nearNodes = at && nodes ? nodesNear(w, at[0], at[1], TRACK_NODE_PX * at[2]) : null;
-    const nearEdges = at ? edgesNear(n, at[0], at[1], laneReach * at[2]) : null;
+    const nearEdges = at ? edgesNear(n, at[0], at[1], (station ? edgePx + (wide?.max ?? 0) * mPx : laneReach) * at[2]) : null;
     for (const node of nodes ? nearNodes ?? w.nodes.values() : []) {
       if (node.bus || node.port || node.brtStation) continue; // a bus stop, a port (T-2194) or a BRT station (T-3378) is no track to build on (T-1464)
       if (nodeOff(node.id, node.builtPorts)) continue; // T-3560, T-4400, T-4407
@@ -473,7 +476,8 @@ export class Tools {
       if (tramOnly !== null && tramOf!.has(edge) !== tramOnly) continue;
       // a busway holds no station: the pointer on one is a BRT station beside it (Auto picks the bus kind)
       if (buswayOf?.has(edge)) continue;
-      const er = doubleIds?.has(edge) ? laneReach : edgePx;
+      const outerPx = (wide?.byEdge.get(edge) ?? 0) * mPx;
+      const er = doubleIds?.has(edge) ? laneReach : edgePx + outerPx;
       let eb = er * er, eh: Snap | null = null;
       for (let j = 0, k = ks ? ks[0] : 0; ks ? j < ks.length : k + 5 < pts.length; j++, k = ks ? ks[j] : k + 3) {
         const [x0, y0] = this.screen(pts[k], pts[k + 1]);
@@ -486,7 +490,8 @@ export class Tools {
           eh = { kind: "edge", edge, lx: pts[k] + (pts[k + 3] - pts[k]) * t, ly: pts[k + 1] + (pts[k + 4] - pts[k + 1]) * t };
         }
       }
-      if (eh) near.push({ d: Math.sqrt(eb), hit: eh });
+      // (a pointer within a piece's drawn tracks is as near as one on its centre line)
+      if (eh) near.push({ d: Math.max(0, Math.sqrt(eb) - outerPx), hit: eh });
     }
     if (!near.length) return { kind: "free", lx: fx, ly: fy };
     near.sort((a, b) => a.d - b.d);
@@ -615,6 +620,30 @@ export class Tools {
       }
     }
     return best;
+  }
+
+  outerTracks_: { edges: unknown; byEdge: Map<number, number>; max: number } | null = null;
+  /** T-4682: per piece drawn with tracks off its centre line, how far its outermost track lies from it, m (`ClockEdge.offsets`, double
+   * track's 2 m), and the greatest of them; kept while the world's edges are the same */
+  outerTracks(w: NonNullable<ReturnType<typeof world.peek>>): { byEdge: Map<number, number>; max: number } {
+    if (this.outerTracks_?.edges !== w.edges) {
+      const byEdge = new Map<number, number>();
+      let max = 0;
+      for (const e of w.edges) {
+        const offs = e.offsets?.length ? e.offsets : e.tracks === 2 ? [LANE_HALF_M] : [];
+        let m = 0;
+        for (const o of offs) m = Math.max(m, Math.abs(o));
+        if (m > 0) byEdge.set(e.id, m), max = Math.max(max, m);
+      }
+      this.outerTracks_ = { edges: w.edges, byEdge, max };
+    }
+    return this.outerTracks_;
+  }
+
+  /** CSS px per metre on the ground at local point (lx, ly) */
+  pxPerMetre(lx: number, ly: number): number {
+    const k = kAtY(ly), [x0, y0] = this.screen(lx, ly), [x1, y1] = this.screen(lx + k, ly);
+    return Math.hypot(x1 - x0, y1 - y0);
   }
 
   looseIndex_: { edges: unknown; at: Map<number, TrackEdge[]> } | null = null;

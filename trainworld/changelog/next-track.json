@@ -2,6 +2,14 @@
   "release": "next-track",
   "items": [
     {
+      "text": "fixed the station tool missing the outer tracks of 4-track pieces close in",
+      "area": "track",
+      "fix": true,
+      "task": "T-4682",
+      "by": "snap4682",
+      "at": "2026-11-29"
+    },
+    {
       "text": "fixed shift-clicking a second station on a split single track putting the stop at the line's start",
       "area": "track",
       "fix": true,
