@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-4521 [P2] {L:track-rework} Release 1 merged into master (2026-11-29): tw/track merged into master (fe7ddde1c); 41 starts re-saved and shipped; older saves' first map 24-52% slower, station merge cut 5.8 -> 1.3 s; server check T-4026 deploys next. notes/T-4521.md.
 - T-4757 [P1] {L:track-rework} Trains switch tracks at a plain joint (2026-11-29): At a plain joint each track carries on only onto its own, in order across the node, whatever ways it runs, a double meeting 4 tracks with two loose included; NYC figures identical. notes/T-4757.md.
 - T-4749 [P1] {L:track-rework} A stop button for each platform of a station (2026-11-29): Pick platforms in the line tool: a round button per platform (two at a through station, one at a one-way or one-track station), each turning that platform's stop on or off; notes/T-4749.md.
 - T-4716 [P3] {L:buses} Bus route on a highway snaps to the ordinary road (2026-11-29): Bus clicks on a motorway land on it, not on a street within 30 m: a motorway now costs 0.6 of its distance plus 4 m, was 3 times and 30 m; Tokyo run, notes/T-4716.md.

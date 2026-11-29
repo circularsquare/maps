@@ -1,19 +1,18 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session e222ad47-ce32-4690-9f88-4260c7f4dd2e, name maps-fc, account 2 (claude2), since 2026-11-29 13:13 UTC
-Updated: 2026-11-29 13:13 UTC.
+Updated: 2026-11-29 18:13 UTC.
 diary notes/handoff-log.md. Her time UTC-5. Core cap 14 (her word 11-28 19:45 her time); ask before raising.
 
 Her messenger: maps-a2 (remote control, no Code Mode). Answer its "From Anita:" messages by SendMessage to it.
 
 ## Next
-0. maps-af cycled at ~500k, 11-29 13:15 UTC. Landed today on master: about 45 trees (handoff-log and git log: T-3376 industrial jobs, T-2578 rebuild fix, T-3931 + T-4369 own waits, T-3264 + T-3231 train guard, T-4696 attractions once, T-1793, T-2337, T-2843, T-3987, T-4248 stage 1 gated off, T-3532 and T-4065 with held jobs, ...). tw/track: T-4519, master merged in, T-4521 stages 2-3 (click refusal was the bench). Running: gates4521 (opus, T-4521 stage 4: re-merge master into tw/track in its tree and COMMIT the merge there, then fast-forward _track with git -C .tw-trees/_track merge --ff-only tw/gates4521; release gates); fix4457 (opus, on tree copy4457: T-4457 journal crash copies, fixing the saves review notes/T-4457-review.md; land after, no re-review unless money); wire4246b, sep2165. 8800 = 807843551, far behind: rebuild right after t2578-mx ends (re-running 2h+; Monitor on it), then smoke. jer4683 (T-4683) waits on the main tree's uncommitted registry/market json from the Mexico run: land after that job (commit its json first). pins3498's shonei-server patch (notes/T-3498-shonei-server.patch) waits for the next publish's deploy. Trees' app/src/game/*.json show the main tree's run edits: git checkout them in a tree before finish. Up next needs refilling with bug tasks (features wait for her design yes).
-1. After those land, queue: t2112-uz-seams (notes/T-2112.md), T-1193's three jobs (notes/T-1193/rebuildq-jobs.json), t2558-mx-everyday after t2578-mx, t2099-islands held (ask open), its t2106-ph-plan hold then only waits for her yes. Held jobs waiting her yes are named by their hold text (rebuildq.py status).
-2. Track rework, release 1: every build stage is on tw/track (last: T-3965 starts, T-4691). crash4519 (T-4519 crash round) runs; then T-4026 server save check (deploy on her yes), T-3958 ship starts, T-4521 merge with her play on 8800. Rebuild the track build after landings (snaptrack.py --log).
-3. 8800 rebuild waits for t3501-air (trips,gate,freeze resume; runner detached, notes/T-3501.md). Then smoke on master. 8800 is far behind master.
-4. T-4562 Ankara job (notes/T-4562.md, ankara.cmd -All via start_hidden.ps1, ~4 h, needs a sim copy) can run now the batch is done; fold T-2296's Turkey replan into it or right after. T-4686 (replan4686) writes NZ/AU/PH replan jobs.
-5. AWS (T-4166): run tools/aws/daily_task.ps1 once; her yes for a few hours most days through December.
-6. Edit speed paused under 50 ms (DECISIONS); T-3550 rest and T-4151 calc pass are open.
+0. maps-fc cycles at ~500k, 2026-11-29 18:13 UTC. The track rework is MERGED into master (fe7ddde1c, pushed; T-4521 archived); 41 starts re-saved (TWT7) and shipped to data/packs/real. tw/track and _track are retired (her 11-29: no long-lived branches, DECISIONS).
+1. Right now: main-tree WASM rebuild was running (npm run wasm --prefix trainworld/app; if app/src/wasm is older than fe7ddde1c, run it again), then snap8800.py <master> --log, then smoke on master. Tell her via maps-a2 when 8800 has the track rework.
+2. Server deploy (her yes 17:04, in her own tab): agent srv4026 (T-4026) updates shonei-server's save check to level 48 (LMV1, LSJ1, LPX1 after LBN1), brings e6151ca (share cap 4 MB) onto shonei-server master, commits there, no push. When it reports: deploy via the publish skill's server-deploy job, then push shonei-server.
+3. Land onto master after 8800: joint4757 (T-4757, sim, done), stops4749 (T-4749, base tw/oneway4748; rebase on master; strings ask open), bus4716 (T-4716, done), china4725 (T-4725 diagnostics; option A ask open), encl4721 (T-4721 car across zone lines: NYC rail -0.10%, Metro-North Waterbury -30%: show her the figure diff and wait for her yes before landing; DECISIONS line is in), icon4713 (T-4747: saves review first). Then the T-4760 tooling agent (no other landing while it edits agent-tree.mjs).
+4. Running: tram4715, dots4724, far4759, draw3642, zones4722, regroup4686c (AU/PH pictures + held jobs), plus srv4026.
+5. Up next after that: T-4758 same-way platforms (needed before the 0.5 publish), T-4745 NYC load, T-4711 track levels (design yes, notes/T-4711.md), T-4754 0.2 steps later.
 
 ## Her words
 - 11-29 ~17:25 UTC: heading out within 20 min, reachable through her messenger (maps-a2); work continues: merge, 8800 rebuild, the T-4026 + share-cap server deploy (her yes), then post-merge tasks.

@@ -5,5 +5,12 @@
     "text": "Built look B (side buttons) of three; sheet: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\review\\t4749-platform-buttons-sheet.png. New strings: toggle 'Pick platforms'; button hovers 'Click to add a stop at this platform' / 'Click to remove the stop at this platform'. I'd drop 'Click to' (your hover rules): 'Add a stop at this platform' / 'Remove the stop at this platform'. Lands on master right after the merge.",
     "since": "2026-11-29",
     "by": "maps-fc"
+  },
+  {
+    "id": "a-2026-11-29-34",
+    "title": "T-4721 figure diff",
+    "text": "Car across zone lines (your option A) is built: Tzeachten reserve commutes by rail 33% -> 11%. NYC: all rail trips 13,900,336 -> 13,886,146 (-0.10%); market commutes by rail -14.8%, outings -49%; 91 of 106 lines within 1%; biggest: Metro-North Waterbury -30% and -23%, Danbury -5.7%, New Haven -4.1%, Hudson -2.4%. Land it? Recommended: yes.",
+    "since": "2026-11-29",
+    "by": "maps-fc"
   }
 ]
