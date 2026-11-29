@@ -2,6 +2,14 @@
   "release": "next-track",
   "items": [
     {
+      "text": "fixed lines drawn on both tracks of a double they run only one way",
+      "area": "track",
+      "fix": true,
+      "task": "T-4677",
+      "by": "ribbon4677",
+      "at": "2026-11-29"
+    },
+    {
       "text": "fixed stations on curved track sometimes being refused for track over water at a ramp far away",
       "area": "track",
       "fix": true,
