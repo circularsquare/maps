@@ -48,7 +48,7 @@ impl Network {
         }
         let i = s as usize;
         let family = self.node_kind(s).spec().family;
-        let dist = |m: u32| (self.node_x[m as usize] - self.node_x[i]).hypot(self.node_y[m as usize] - self.node_y[i]);
+        let dist = |m: u32| crate::track::frame::wrap_dx(self.node_x[m as usize] - self.node_x[i]).hypot(self.node_y[m as usize] - self.node_y[i]);
         let reach = WAY_WALK_M * self.k_at(self.node_y[i]);
         let ok = |m: u32| m != s && self.is_station(m) && !self.trackless(m) && self.node_kind(m).spec().family == family && self.leg_heading(m).is_none();
         let mut out: Vec<u32> = self.complex_of(s).into_iter().filter(|&m| ok(m)).collect();

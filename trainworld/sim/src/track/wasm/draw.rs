@@ -1086,7 +1086,7 @@ impl TrackApi {
         [net.edge_a[f as usize], net.edge_b[f as usize]]
             .into_iter()
             .filter(|&n| net.is_station(n))
-            .map(|n| (n, (net.node_x[n as usize] - x).hypot(net.node_y[n as usize] - y)))
+            .map(|n| (n, crate::track::frame::wrap_dx(net.node_x[n as usize] - x).hypot(net.node_y[n as usize] - y)))
             .filter(|&(n, d)| d <= net.node_platform[n as usize] as f64 / 2.0)
             .min_by(|a, b| a.1.total_cmp(&b.1))
             .map(|(n, _)| n)
@@ -1445,10 +1445,10 @@ fn station_room(net: &Network, x: f64, y: f64) -> f64 {
     let mut h: f64 = 0.0;
     for m in 0..net.node_count() {
         let p = net.node_platform[m];
-        if p == 0 || !net.node_ok(m as u32) || (net.node_x[m] - x).abs() > reach || (net.node_y[m] - y).abs() > reach {
+        if p == 0 || !net.node_ok(m as u32) || crate::track::frame::wrap_dx(net.node_x[m] - x).abs() > reach || (net.node_y[m] - y).abs() > reach {
             continue;
         }
-        if (net.node_x[m] - x).hypot(net.node_y[m] - y) <= reach {
+        if crate::track::frame::wrap_dx(net.node_x[m] - x).hypot(net.node_y[m] - y) <= reach {
             h = h.max((p as f64 / 2.0 + 10.0) * k);
         }
     }

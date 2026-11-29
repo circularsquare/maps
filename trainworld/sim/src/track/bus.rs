@@ -615,7 +615,7 @@ pub fn plan_by(net: &Network, l: u32, pts: &[[f64; 2]], kinds: &[u8], built_only
         // T-2899: a loop starts and ends at one stop at its closing point: the station within reach of
         // it (the nearest), else a plain stop
         let (x0, y0) = (pts[0][0], pts[0][1]);
-        let at_start = |n: u32| (net.node_x[n as usize] - x0).hypot(net.node_y[n as usize] - y0) / net.k_at(y0);
+        let at_start = |n: u32| crate::track::frame::wrap_dx(net.node_x[n as usize] - x0).hypot(net.node_y[n as usize] - y0) / net.k_at(y0);
         let anchor = kept.iter().map(|k| k.1).map(|n| (n, at_start(n))).filter(|c| c.1 <= STATION_REACH_M).min_by(|a, b| a.1.total_cmp(&b.1)).map(|c| c.0);
         kept.retain(|k| Some(k.1) != anchor);
         let kind = if anchor.is_some() { KIND_STATION } else { KIND_END };

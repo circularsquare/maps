@@ -135,6 +135,8 @@ impl Network {
                 }
                 self.claim_node(id);
                 let i = id as usize;
+                // T-4248: nodes are stored in the canonical copy of the plane
+                let d = NodeData { x: if self.frame.scaled() { frame::canon_x(d.x) } else { d.x }, ..d };
                 // T-4249: a station moved (a blueprint's node) is seen by the bus lines near where it was and is
                 if old.is_some() && self.node_platform[i] > 0 && (self.node_x[i], self.node_y[i]) != (d.x, d.y) {
                     let built = self.node_built[i];

@@ -1203,7 +1203,7 @@ impl Boarding {
             let run = &fls.runs[(f.run as usize).min(1)];
             let Some(fnode) = fls.stop_node((f.run as usize).min(1), kf) else { continue };
             let fnode = fnode as usize;
-            let d = (net.node_x[fnode] - x0).hypot(net.node_y[fnode] - y0) / net.k_at(y0);
+            let d = crate::track::frame::wrap_dx(net.node_x[fnode] - x0).hypot(net.node_y[fnode] - y0) / net.k_at(y0);
             let walk = d * XFER_DETOUR / XFER_MPS;
             let ts = ra.stop_times(kf);
             let ord = ts.ord;

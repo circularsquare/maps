@@ -168,7 +168,7 @@ impl TrackApi {
             if net.node_fare[n] == 0 || !net.is_station(n as u32) {
                 continue;
             }
-            let d = (net.node_x[n] - x).powi(2) + (net.node_y[n] - y).powi(2);
+            let d = crate::track::frame::wrap_dx(net.node_x[n] - x).powi(2) + (net.node_y[n] - y).powi(2);
             if d <= best {
                 (best, code) = (d, net.node_fare[n]);
             }

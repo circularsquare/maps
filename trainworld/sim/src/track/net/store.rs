@@ -850,6 +850,12 @@ impl Network {
         v.push(Pi::new(self.node_x[a], self.node_y[a], 0.0, self.node_level[a]));
         v.extend_from_slice(self.pis.get(self.edge_pis[i]));
         v.push(Pi::new(self.node_x[b], self.node_y[b], 0.0, self.node_level[b]));
+        if self.frame.scaled() {
+            // T-4248: each vertex the short way round from the one before (frame::SEAM_OPEN)
+            for k in 1..v.len() {
+                v[k].x = super::frame::near_x(v[k].x, v[k - 1].x);
+            }
+        }
         v
     }
     /// The node an edge end is at.

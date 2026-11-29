@@ -2067,7 +2067,7 @@ fn quad_beside(net: &Network, node: u32) -> Option<(u32, f64)> {
             continue;
         }
         let Some(hm) = carry(m) else { continue };
-        let (dx, dy) = (net.node_x[m] - net.node_x[i], net.node_y[m] - net.node_y[i]);
+        let (dx, dy) = (crate::track::frame::wrap_dx(net.node_x[m] - net.node_x[i]), net.node_y[m] - net.node_y[i]);
         let (along, across) = (dx * ux + dy * uy, ux * dy - uy * dx);
         if along.abs() > 2.0 * k || !(QUAD_SPACING * 0.5 * k..=QUAD_SPACING * 1.5 * k).contains(&across.abs()) || geom::wrap(hm - h).abs() > 0.03 {
             continue;
@@ -2088,7 +2088,7 @@ fn loose_near(net: &Network, node: u32, x: f64, y: f64) -> Option<u32> {
     let reach = 2.0 * net.k_at(y);
     (0..net.node_count() as u32).find(|&m| {
         let i = m as usize;
-        m != node && net.node_ok(m) && net.node_ports[i].n == 1 && net.node_level[i] == net.node_level[node as usize] && (net.node_x[i] - x).hypot(net.node_y[i] - y) < reach && (net.node_heading[i] - h).sin().abs() < 0.03
+        m != node && net.node_ok(m) && net.node_ports[i].n == 1 && net.node_level[i] == net.node_level[node as usize] && crate::track::frame::wrap_dx(net.node_x[i] - x).hypot(net.node_y[i] - y) < reach && (net.node_heading[i] - h).sin().abs() < 0.03
     })
 }
 

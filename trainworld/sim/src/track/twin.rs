@@ -105,7 +105,7 @@ impl Network {
             if m == n || self.trackless(m) || self.node_kind(m).spec().family != family {
                 continue;
             }
-            let d = (self.node_x[j] - self.node_x[i]).hypot(self.node_y[j] - self.node_y[i]);
+            let d = crate::track::frame::wrap_dx(self.node_x[j] - self.node_x[i]).hypot(self.node_y[j] - self.node_y[i]);
             if best.is_some_and(|b| b.1 <= d) || !(self.on_track_beside(n, m) || self.on_track_beside(m, n)) {
                 continue;
             }
@@ -147,7 +147,7 @@ impl Network {
     pub(crate) fn near_enough(&self, a: u32, b: u32) -> bool {
         let (i, j) = (a as usize, b as usize);
         let k = (self.k_at(self.node_y[i]) + self.k_at(self.node_y[j])) / 2.0;
-        let d = (self.node_x[i] - self.node_x[j]).hypot(self.node_y[i] - self.node_y[j]);
+        let d = crate::track::frame::wrap_dx(self.node_x[i] - self.node_x[j]).hypot(self.node_y[i] - self.node_y[j]);
         if d <= MERGE_M * k {
             return true;
         }
