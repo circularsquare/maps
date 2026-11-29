@@ -167,6 +167,10 @@ fn t3521_a_headway_weekend_rounds_down_to_a_minute() {
     assert_eq!(crate::track::net::weekend_headway(300, 100), 300);
     assert_eq!(crate::track::net::weekend_headway(600, 150), 360);
     assert_eq!(crate::track::net::weekend_headway(0, 50), 0);
+    // T-4238: a headway that is not a whole minute is never rounded to more trains than the weekdays run
+    assert_eq!(crate::track::net::weekend_headway(90, 100), 90);
+    assert_eq!(crate::track::net::weekend_headway(90, 90), 90);
+    assert_eq!(crate::track::net::weekend_headway(90, 150), 60);
     let (mut a, id) = line_api();
     assert_eq!(a.set_auto_headway(id, 120, 120, 120), 0, "{}", a.issues());
     let week = a.w.net.line_trains[id as usize].unwrap();

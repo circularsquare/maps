@@ -285,11 +285,13 @@ export function setWeekendCount(id: LineId, demand: Demand, want: number, most: 
   return true;
 }
 
-/** A weekday headway at a weekend percent, to a whole minute from a minute up (sim `weekend_headway`). */
+/** A weekday headway at a weekend percent, to a whole minute from a minute up, and at 100% or under never
+ * shorter than the weekdays' (sim `weekend_headway`). */
 export function weekendHeadwayAt(headwayS: number, share: number): number {
   if (!(headwayS > 0) || !(share > 0)) return 0;
   const raw = Math.floor((headwayS * 100) / share);
-  return raw >= 60 ? Math.floor(raw / 60) * 60 : Math.max(1, raw);
+  const tidy = raw >= 60 ? Math.floor(raw / 60) * 60 : Math.max(1, raw);
+  return share <= 100 ? Math.max(tidy, headwayS) : tidy;
 }
 
 /** The trains an hour the weekends' row shows at level `lev` with `n` trains. On a headway line it

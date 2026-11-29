@@ -441,11 +441,13 @@ impl Mix {
 }
 
 /// T-3521: a headway on weekends at `share` percent of the weekdays': `headway_s` divided by the
-/// share, rounded down to a whole minute (a headway under a minute to the second); 0 stays none.
+/// share, rounded down to a whole minute (a headway under a minute to the second); 0 stays none. At 100%
+/// or under never shorter than the weekdays' (T-4238: a 90 s headway rounds down to 60 s at 100%).
 pub fn weekend_headway(headway_s: u32, share: u16) -> u32 {
     if headway_s == 0 || share == 0 { return 0; }
     let raw = headway_s as u64 * 100 / share as u64;
-    (if raw >= 60 { raw / 60 * 60 } else { raw.max(1) }).min(u32::MAX as u64) as u32
+    let tidy = if raw >= 60 { raw / 60 * 60 } else { raw.max(1) };
+    (if share <= 100 { tidy.max(headway_s as u64) } else { tidy }).min(u32::MAX as u64) as u32
 }
 
 /// A line group's bullet set by hand (T-1813): its text (empty for the name's own) and its colour
