@@ -2085,11 +2085,26 @@ function marketCorridors(parts: IntercityApi[], q: number) {
 }
 
 /**
- * T-409: the market's figures in period q over its parts (`jobClusters` order). Each part's rail
- * is its own network's; the trips, pairs and corridor trips need no network and are the same in
- * every part, so they are taken once. One part gives its own figures as they are.
+ * T-4192: the market's parts with the one that answers what needs no network first. A part keeps the composition it
+ * was made from while its key lasts, so parts can hold fewer packs than the market of every open pack (`intercity`),
+ * which is what a reload composes every part from: a part of that composition goes first, else `intercity` itself,
+ * answering as on no network (`bare`: no rail of its own, solved or not).
  */
-function marketFigures(parts: IntercityApi[], q: number) {
+function newestFirst(parts: IntercityApi[]): { parts: IntercityApi[]; bare: IntercityApi | null } {
+  const comp = intercity && composedOf.get(intercity);
+  if (!parts.length || !comp) return { parts, bare: null };
+  const k = parts.findIndex((p) => composedOf.get(p) === comp);
+  if (k === 0) return { parts, bare: null };
+  if (k > 0) return { parts: [parts[k], ...parts.slice(0, k), ...parts.slice(k + 1)], bare: null };
+  return { parts: [intercity!, ...parts], bare: intercity };
+}
+/**
+ * T-409: the market's figures in period q over its parts (`jobClusters` order). Each part's rail
+ * is its own network's; the trips, pairs and corridor trips need no network, so they are taken once,
+ * from the newest composition (`newestFirst`). One part gives its own figures as they are.
+ */
+function marketFigures(held: IntercityApi[], q: number) {
+  const { parts, bare } = newestFirst(held);
   const of = (read: (p: IntercityApi) => Float64Array, rail: (i: number) => boolean) => {
     let out: number[] = [];
     for (const p of parts) {
@@ -2102,18 +2117,20 @@ function marketFigures(parts: IntercityApi[], q: number) {
   };
   // round, trips, rail, 0, ms, pairs, segments over seats, then the worst loads: the largest part's;
   // then the fare sensitivity (T-1300)
-  const summary = of((p) => p.summary(q), (i) => i === 2 || i === 4 || i === 6 || i >= 10);
-  if (parts.length > 1 && summary.length) for (const i of [7, 8, 9]) summary[i] = Math.max(...parts.map((p) => p.summary(q)[i] ?? 0));
+  const summary = of((p) => (p === bare ? p.bare_summary(q) : p.summary(q)), (i) => i === 2 || i === 4 || i === 6 || i >= 10);
+  if (bare && summary.length) summary[0] = held.map((p) => p.summary(q)).find((v) => v.length)?.[0] ?? 0;
+  if (parts.length > 1 && summary.length) for (const i of [7, 8, 9]) summary[i] = Math.max(...held.map((p) => p.summary(q)[i] ?? 0));
   // the longer trips, the commutes, the everyday pairs (T-1175), then (T-1229) the pairs by purpose,
   // four each: only the rail is a part's own
-  const ps = of((p) => p.part_summary(q), (i) => (i < 6 ? i % 2 === 1 : i >= 8 && (i - 8) % 4 === 1));
-  // T-1175: the everyday pairs' walkers are every pair's with no rail (the same in every part) less
-  // those each part's rail takes, in all and for each purpose
+  const partSummary = (p: IntercityApi) => (p === bare ? p.bare_part_summary(q) : p.part_summary(q));
+  const ps = of(partSummary, (i) => (i < 6 ? i % 2 === 1 : i >= 8 && (i - 8) % 4 === 1));
+  // T-1175: the everyday pairs' walkers are every pair's with no rail (the first part's) less
+  // those each part's rail takes (its own with no rail less its own), in all and for each purpose
   if (parts.length > 1 && ps.length >= 7) {
-    const each = parts.map((p) => p.part_summary(q)).filter((v) => v.length >= 7);
+    const each = parts.map(partSummary).filter((v) => v.length >= 7);
     for (const [at, base] of [[6, 7], ...Array.from({ length: Math.max(0, (ps.length - 8) >> 2) }, (_, k) => [8 + 4 * k + 2, 8 + 4 * k + 3])]) {
       const b = each[0][base] ?? each[0][at];
-      ps[at] = Math.max(0, b - each.reduce((s, v) => s + (b - v[at]), 0));
+      ps[at] = Math.max(0, b - each.reduce((s, v) => s + ((v[base] ?? b) - v[at]), 0));
     }
     if (summary.length) summary[3] = ps[6];
   }
@@ -2123,15 +2140,15 @@ function marketFigures(parts: IntercityApi[], q: number) {
     ...marketCorridors(parts, q),
     // T-378: the same in every part
     elsewhere: parts.length ? Array.from(parts[0].elsewhere(q)) : [],
-    everydayPlaces: everydayPlaces(parts, q),
+    everydayPlaces: everydayPlaces(parts, bare, q),
   };
 }
 /** T-3503: the everyday outings across a zone line by place in period q over the market's parts,
  * five numbers a place with any (place, legs, rail legs, walking legs, no-way legs): the legs and the walking
  * with no rail the same in every part, the rail each part's own and the walkers each part's rail takes. */
-function everydayPlaces(parts: IntercityApi[], q: number): number[] {
+function everydayPlaces(parts: IntercityApi[], bare: IntercityApi | null, q: number): number[] {
   const out: number[] = [];
-  for (const [p, [legs, rail, walk, , apart, apartRail]] of mergedEveryday(parts.map((p) => p.everyday_place_legs(q)))) out.push(p, legs, rail, Math.max(0, walk), Math.max(0, apart - apartRail));
+  for (const [p, [legs, rail, walk, , apart, apartRail]] of mergedEveryday(parts.map((p) => (p === bare ? p.bare_everyday_place_legs(q) : p.everyday_place_legs(q))))) out.push(p, legs, rail, Math.max(0, walk), Math.max(0, apart - apartRail));
   return out;
 }
 /** Each part's `everyday_place_legs` (or `everyday_partner_legs`) answer for one period as one by place: legs, rail, walking, walking with no
@@ -2149,10 +2166,11 @@ function mergedEveryday(answers: ArrayLike<number>[]): Map<number, [number, numb
 }
 /** T-4610: one place's everyday outings across its lines over `periods`, by partner place: four numbers each
  * (place, legs, rail legs, walking legs), each part's rail added as `everydayPlaces` does. */
-function everydayPartners(parts: IntercityApi[], periods: number[], place: number): Float64Array {
+function everydayPartners(held: IntercityApi[], periods: number[], place: number): Float64Array {
   const by = new Map<number, [number, number, number]>();
+  const { parts, bare } = newestFirst(held);
   for (const q of periods) {
-    for (const [p, [legs, rail, walk]] of mergedEveryday(parts.map((x) => x.everyday_partner_legs(q, place)))) {
+    for (const [p, [legs, rail, walk]] of mergedEveryday(parts.map((x) => (x === bare ? x.bare_everyday_partner_legs(q, place) : x.everyday_partner_legs(q, place))))) {
       const e = by.get(p) ?? by.set(p, [0, 0, 0]).get(p)!;
       e[0] += legs; e[1] += rail; e[2] += Math.max(0, walk);
     }

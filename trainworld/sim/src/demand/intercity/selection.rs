@@ -893,39 +893,54 @@ impl IntercityApi {
     /// legs between two landmasses or two zones' lands (no car, no walking) and this network's rail legs of them.
     /// Empty before the period is solved.
     pub fn everyday_place_legs(&self, q: usize) -> Vec<f64> {
+        self.per(q).map_or(vec![], |s| self.place_legs_on(q, Some(s)))
+    }
+    /// T-4192: `everyday_place_legs` as on no network (`bare_summary`).
+    pub fn bare_everyday_place_legs(&self, q: usize) -> Vec<f64> {
+        if q >= PERIODS {
+            return vec![];
+        }
+        self.place_legs_on(q, None)
+    }
+    /// T-4610: `everyday_place_legs` for the outings of one place alone, by the place at their other end
+    /// (the same seven numbers, `place` being the partner), so a zone's bubbles can count each pair's.
+    pub fn everyday_partner_legs(&self, q: usize, place: u32) -> Vec<f64> {
+        self.per(q).map_or(vec![], |s| self.partner_legs_on(q, Some(s), place))
+    }
+    /// T-4192: `everyday_partner_legs` as on no network (`bare_summary`).
+    pub fn bare_everyday_partner_legs(&self, q: usize, place: u32) -> Vec<f64> {
+        if q >= PERIODS {
+            return vec![];
+        }
+        self.partner_legs_on(q, None, place)
+    }
+}
+impl IntercityApi {
+    fn place_legs_on(&self, q: usize, s: Option<&Period>) -> Vec<f64> {
         let mut by = vec![[0f64; 6]; self.m.places.len()];
-        if !self.each_everyday(q, |h, a, d| {
+        self.each_everyday(q, s, |h, a, d| {
             for p in [h, a] {
                 for (x, y) in by[p].iter_mut().zip(d) {
                     *x += y;
                 }
             }
-        }) {
-            return vec![];
-        }
+        });
         Self::pack_everyday(by.iter().enumerate())
     }
-    /// T-4610: `everyday_place_legs` for the outings of one place alone, by the place at their other end
-    /// (the same seven numbers, `place` being the partner), so a zone's bubbles can count each pair's.
-    pub fn everyday_partner_legs(&self, q: usize, place: u32) -> Vec<f64> {
+    fn partner_legs_on(&self, q: usize, s: Option<&Period>, place: u32) -> Vec<f64> {
         let mut by = std::collections::BTreeMap::<usize, [f64; 6]>::new();
-        if !self.each_everyday(q, |h, a, d| {
+        self.each_everyday(q, s, |h, a, d| {
             let other = if h == place as usize { a } else if a == place as usize { h } else { return };
             for (x, y) in by.entry(other).or_default().iter_mut().zip(d) {
                 *x += y;
             }
-        }) {
-            return vec![];
-        }
+        });
         Self::pack_everyday(by.iter().map(|(p, v)| (*p, v)))
     }
-}
-impl IntercityApi {
     /// Each everyday outing across a zone line in period `q` (places `h`, `a`) as what it adds to the numbers of
     /// both its places (`everyday_place_legs`' six, in its order): once for its legs, then once for the rail's
-    /// share of them. False before the period is solved.
-    fn each_everyday(&self, q: usize, mut add: impl FnMut(usize, usize, [f64; 6])) -> bool {
-        let Some(s) = self.per(q) else { return false };
+    /// share of them on the period `s` (none: no rail, T-4192).
+    fn each_everyday(&self, q: usize, s: Option<&Period>, mut add: impl FnMut(usize, usize, [f64; 6])) {
         let m = &self.m;
         let ends = |pair: &EPair| (m.zones[pair.h as usize].place, m.gid_place[pair.a as usize] as usize);
         for pair in &m.everyday {
@@ -939,6 +954,7 @@ impl IntercityApi {
             let walk = legs * pair.walk as f64;
             add(h, a, [legs, 0., walk, walk, if apart { legs } else { 0. }, 0.]);
         }
+        let Some(s) = s else { return };
         for (ei, ep) in self.epairs.iter().enumerate() {
             let pair = &m.everyday[ep.e as usize];
             let (h, a) = ends(pair);
@@ -950,7 +966,6 @@ impl IntercityApi {
             let apart = m.everyday_apart(pair.h, pair.a);
             add(h, a, [0., rail, -rail * pair.walk as f64, 0., 0., if apart { rail } else { 0. }]);
         }
-        true
     }
     fn pack_everyday<'a>(by: impl Iterator<Item = (usize, &'a [f64; 6])>) -> Vec<f64> {
         let mut out = vec![];
