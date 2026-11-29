@@ -2325,6 +2325,23 @@ export function shiftNetCache(cache: NetCache, was: ReadonlyMap<number, Float32A
   shiftKept(movedPts, cache.bands);
 }
 
+/** T-4291: an edges' points map (`NetworkBuffers.edgePts`) made from an earlier build's, `base`, with only `ids` set again
+ * (each map is new once anything in it changes, and never changed after), so the post finds the points that changed since
+ * the map it last posted by these links (`pointsSetSince`) */
+export const ptsFrom = new WeakMap<ReadonlyMap<number, Float32Array>, { base: ReadonlyMap<number, Float32Array>; ids: number[] }>();
+/** the ids whose points may differ between `pts` and the earlier `was`, or null when `pts` is not made from `was` by
+ * links (a whole build, an anchor move) */
+export function pointsSetSince(pts: ReadonlyMap<number, Float32Array>, was: ReadonlyMap<number, Float32Array>): number[] | null {
+  const out: number[] = [];
+  for (let m = pts, k = 0; m !== was; k++) {
+    const f = ptsFrom.get(m);
+    if (!f || k > 64) return null;
+    for (const id of f.ids) out.push(id);
+    m = f.base;
+  }
+  return out;
+}
+
 /**
  * A network posted as changes (`NetPatch`) made whole from the one before it, `prev`, in place: the
  * fields left out taken from it (the run profiles from `service` when a train count came between),
@@ -2815,6 +2832,8 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
       // (the same order: the kept map with the pieces made again)
       for (const id of dirty) { const c = edgesSeen.get(id); if (c && c.pts !== edgePts.get(id)) ownPts().set(id, c.pts); }
     }
+    // (T-4291: a map made from the last build's names the only ids whose points can differ, for the post)
+    if (edgePts !== kept0!.edgePts) ptsFrom.set(edgePts, { base: kept0!.edgePts, ids: [...dirty] });
     if (rampsSame && trackOrder === kept0!.trackOrder) ramps = kept0!.ramps;
     else {
       ramps = [];

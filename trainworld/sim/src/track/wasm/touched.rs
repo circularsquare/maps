@@ -143,6 +143,14 @@ impl TrackApi {
         }
     }
 
+    /// T-4291: the stamp of `line_phases(l)` alone, the words `line_stamp` takes of them: equal stamps, equal tables
+    pub(super) fn phase_stamp(&self, l: u32) -> f64 {
+        let mut h = StampHash::default();
+        self.stamp_phases(l, &mut h);
+        // (53 bits, which an f64 holds exactly)
+        (h.0 >> 11) as f64
+    }
+
     /// T-4113: of the lines the model noted (`svc.take_changed`), those whose stamp moved since the last take (a bus
     /// or ferry line, or one gone, always), and the stamps taken now, for `keep_stamps`.
     pub(super) fn stamped(&self, noted: Vec<u32>, most: &mut super::lines::Limits) -> (Vec<u32>, Vec<(u32, Option<u64>)>) {

@@ -360,6 +360,8 @@ export class StateRows {
    * answers (T-1540): the same array until a line's tables change */
   private phaseTables = new Map<number, Float32Array>();
   private phaseAll: Float32Array | null = null;
+  /** T-4291: the model's stamp of each line's kept table (`line_phase_stamp`), so a line whose stamp is as kept is not read */
+  private phaseStamps = new Map<number, number>();
   /** T-4280: the lines whose phase tables may differ from those last posted (`ClockState.touched.phases`), and whether
    * every line's may (the rows read whole) */
   phasesMoved = new Set<number>();
@@ -460,6 +462,7 @@ export class StateRows {
     this.cxLive.clear();
     this.lineKept.clear();
     this.phaseTables.clear();
+    this.phaseStamps.clear();
     this.phaseAll = null;
     this.phaseStale = this.phaseLayout = false;
     this.phaseDirty.clear();
@@ -1448,10 +1451,17 @@ export class StateRows {
     return (id) => (seen.has(id) ? tables.get(id) ?? NO_TABLE : a.line_phases(id));
   }
 
-  /** A line's phase tables, kept if they are the same. */
+  /** A line's phase tables, kept if they are the same: by the model's stamp of them (a long line's are about 1 MB), compared
+   * only when the kept table has none */
   private readPhases(a: TrackApi, id: number) {
-    const t = a.line_phases(id), old = this.phaseTables.get(id);
-    if (old ? sameNumbers(old, t) : t.length === 0) return;
+    const stamp = a.line_phase_stamp(id), had = this.phaseStamps.get(id), old = this.phaseTables.get(id);
+    if (had === stamp) {
+      if (StateRows.alternate && !sameNumbers(old ?? NO_TABLE, a.line_phases(id))) console.error(`T-4291 check: line ${id}'s phase tables moved with their stamp as kept`);
+      return;
+    }
+    this.phaseStamps.set(id, stamp);
+    const t = a.line_phases(id);
+    if (had === undefined && (old ? sameNumbers(old, t) : t.length === 0)) return;
     this.phaseStale = true;
     this.phaseDirty.add(id);
     this.phasesMoved.add(id);
@@ -1461,6 +1471,7 @@ export class StateRows {
 
   private dropPhases(id: number) {
     this.phaseTables.delete(id);
+    this.phaseStamps.delete(id);
     this.phaseStale = this.phaseLayout = true;
     this.phasesMoved.add(id);
   }
@@ -1471,6 +1482,7 @@ export class StateRows {
   private splitPhases(a: TrackApi, named = false) {
     const whole = a.phases(), meta = a.profile_meta(), was = new Map(this.phaseTables);
     this.phaseTables.clear();
+    this.phaseStamps.clear();
     for (const id of this.phaseSeen) {
       const m = id * META_PER_LINE;
       if (m + META_PER_LINE > meta.length) continue;

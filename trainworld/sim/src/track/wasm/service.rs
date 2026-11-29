@@ -83,6 +83,11 @@ impl TrackApi {
         self.push_phases(line as usize, &mut out);
         out
     }
+    /// T-4291: a stamp of `line_phases(line)`, hashed from the profiles in place (a long line's tables are about 1 MB):
+    /// the clock worker reads a line's tables again only when its stamp moved
+    pub fn line_phase_stamp(&self, line: u32) -> f64 {
+        self.phase_stamp(line)
+    }
     /// T-3542: profiles a run has (`params::SLOTS`), the stride of a trip's profile index; the app's
     /// copy is map/profiles.ts `SLOTS`.
     pub fn profile_slots(&self) -> u32 {
