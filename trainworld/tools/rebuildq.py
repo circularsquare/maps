@@ -6,7 +6,7 @@ started one at a time when the core ledger has room, so free compute does queued
     venv\Scripts\python.exe trainworld/tools/rebuildq.py run               tick every minute until nothing is left to start
     venv\Scripts\python.exe trainworld/tools/rebuildq.py stop              the runner starts nothing more and ends (a job running finishes)
     venv\Scripts\python.exe trainworld/tools/rebuildq.py again <id>        forget a job's done or failed record so it can run again
-    venv\Scripts\python.exe trainworld/tools/rebuildq.py check             the queue file's format
+    venv\Scripts\python.exe trainworld/tools/rebuildq.py check             the queue file's format, and that each command's script is there and does not refuse a flag it is given (--go)
 
 The queue is notes/rebuildq.json in the main tree, edited by hand, top job first:
 
@@ -399,6 +399,34 @@ def status(as_json):
     print("runner: " + ("running" if shared_lock.is_held("rebuildq-runner", root=TW) else "not running"))
 
 
+def refused_flag(script, flag):
+    """Whether a script refuses a flag it is given, unconditionally: `if "<flag>" in sys.argv:` straight into a
+    SystemExit. T-4673: a copy of plan_edit.py made for dry runs refused --go, and five queued jobs ran it."""
+    try:
+        text = script.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    return bool(re.search(r"if\s+[\"']" + re.escape(flag) + r"[\"']\s+in\s+sys\.argv[^\n]*\n(?:\s*#[^\n]*\n)*\s*raise\s+SystemExit", text))
+
+
+def check_command(jid, cmd):
+    """Problems with a job's command that would make it fail when it runs: a script that is not there, or one that
+    refuses a flag the job passes (apply flags such as --go)."""
+    bad = []
+    args = [str(a).replace("{maps}", str(MAPS)) for a in cmd]
+    for a in args:
+        if a.startswith("-") or a.startswith("{") or not re.search(r"\.(py|mjs|cmd|ps1)$", a):
+            continue
+        path = Path(a) if Path(a).is_absolute() else MAPS / a
+        if not path.exists():
+            bad.append(f"{jid}: {a} is not there")
+        elif path.suffix == ".py":
+            for flag in (x for x in args if x.startswith("--")):
+                if refused_flag(path, flag):
+                    bad.append(f"{jid}: {a} refuses {flag}, so the job always fails")
+    return bad
+
+
 def check():
     jobs, bad, seen = load_queue(), [], set()
     for j in jobs:
@@ -421,6 +449,8 @@ def check():
             bad.append(f"{jid}: an id is lowercase letters, digits and dashes")
         if not isinstance(j.get("cmd"), list):
             bad.append(f"{jid}: cmd is a list of arguments")
+        if isinstance(j.get("cmd"), list):
+            bad.extend(check_command(jid, j["cmd"]))
         if isinstance(j.get("cores"), int) and j["cores"] > ledger.MACHINE:
             bad.append(f"{jid}: {j['cores']} cores")
     for j in jobs:
