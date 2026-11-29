@@ -127,6 +127,11 @@ export function savedLineDays(round = false): Record<string, number[]> {
   return Object.fromEntries([...lineDays].filter(([, l]) => l.length).map(([id, l]) => [id, l.flatMap(([d, f, c]) => [d, r(f), r(c)])]));
 }
 
+/** T-4764: a recovery's model numbers its lines densely (`ids`: old id to new); each line's days follow, a gone line's go */
+export function renumberLineDays(ids: ReadonlyMap<string, string>) {
+  lineDays = new Map([...lineDays].flatMap(([id, l]) => { const to = ids.get(String(id)); return to === undefined ? [] : [[Number(to), l] as const]; }));
+}
+
 /** Days after `last` are the ones settling pays again on a load. */
 export function loadLineDays(saved: SaveHeader["lineDays"], last: number) {
   lineDays = new Map();

@@ -725,7 +725,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   parts, and Download puts the parts in the file without joining them [T-3869]: a page short of memory refuses big
   buffers first. A save, copy or download that fails for memory is tried again after 1 s, then just after every demand
   worker is replaced (the memory they held is free until the replacements reopen it; half the solving workers go
-  for the session, as at T-2867); an autosave has them replaced at most once in 10 minutes. The header keeps `city: nyc` and adds optional region and pack metadata. The header's per-line records (`fares.lines`, `lineDays`, `notes`, `shapes`, `hidden`) are written under the line ids a load will give, as the track bytes number lines densely [T-4713]. The
+  for the session, as at T-2867); an autosave has them replaced at most once in 10 minutes. The header keeps `city: nyc` and adds optional region and pack metadata. The header's per-line records (`fares.lines`, `lineDays`, `notes`, `shapes`, `hidden`) are written under the line ids a load will give, as the track bytes number lines densely [T-4713]; a panic recovery reopens such a copy too, so it moves the worker's own records to the new ids before it restarts [T-4764]. The
   network bytes are TWT7 [T-3953, level 44; notes/T-3444-design/07-saves.md]: the magic and origin as TWT6's, then
   a body level (its layout, counted on its own; a higher one is a newer save), the frame (Mercator in the game,
   T-306) and the running side, then nodes, stations naming their node, from body level 3 [T-3959] the

@@ -40,7 +40,7 @@ import { masksForClip, putLoadMaskWait } from "./clockGround";
 import { blocksIn, blueprintPolylines, ensureBlocks, ensureMasks, ensureStreets, fetchWater, groundForBlueprint, masksComplete, masksIn, nodePoints, openNetwork, pumpBlocks, putPackBase, putTerrainBase, putViewBlocks, putViewZones, retryGroundNow, roadFeed, roadsUnder, routePoints, terrainIndexIntoModel, tintSent, VIEW_MARGIN_M, VIEW_SPAN_M, viewBlocks, viewZones, wakeStale, WaterRaster, withMasks, worldWaterIntoModel, zonesOfPoints } from "./clockGround";
 import { anchorMoves, drawnEdge, drawnLine, edgeDrawn, forget, forgetDrawn, game, hex, previewMarkRows, putAnchorMoves, putConvertedOnLoad, putShiftFrom, putShiftWas, putView, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState, SHIFT_REACH, shiftFrom, SHIFTS_EXACT } from "./clockMain";
 import { bookTrains, gameNow, lineDays, linesPeriods, loadLineDays, loadRegions, mergeLedger, putTodayGen, putTodayLast, regionEntries, regions, rounded, savedLineDays, savedRegions, sendCash, sendMoney, serviceLeadS, settle, today, todayGen, unsettleAfter } from "./clockMoney";
-import { afterLoadPanic, downTold, loadedLineIds, EDIT_UNDONE, kept, keepIfDue, noteApplied, noteUnjournalled, putDownTold, putReplay, quiet, isPanic, keep, MODEL_DOWN, MODEL_RESTORED, modelDown, newModel, openFailReason, panicAfterEdit, panicLater, panicNow, panicOnLoad, panicWhy, putModelDown, putPanicAfterEdit, putPanicOnLoad, recover, SAVE_PANIC } from "./clockPanic";
+import { afterLoadPanic, downTold, loadedLineIds, EDIT_UNDONE, afterRebuild, kept, keepIfDue, noteApplied, noteUnjournalled, putDownTold, putReplay, quiet, isPanic, keep, MODEL_DOWN, MODEL_RESTORED, modelDown, newModel, openFailReason, panicAfterEdit, panicLater, panicNow, panicOnLoad, panicWhy, putModelDown, putPanicAfterEdit, putPanicOnLoad, recover, SAVE_PANIC } from "./clockPanic";
 import { wordAfter, wordBefore } from "./clockWord";
 import { mapPatch, patchMiss } from "./clockPatch";
 import { routeEnded, runEnds } from "./clockRunEnds";
@@ -71,7 +71,8 @@ function header(m: typeof kept = null): SaveHeader {
 }
 
 /** The game as file bytes. The network and header are taken at once, before anything awaits. */
-function saveBytes(): Promise<Uint8Array> {
+async function saveBytes(): Promise<Uint8Array> {
+  await afterRebuild(); // an autosave's retry for want of memory can come while a recovery is half made (T-4764)
   settle();
   settleOwedNow();
   return encodeSave(header(), api!.save());
@@ -165,6 +166,7 @@ let lastSummary: { game: number; summary: SlotSummary } | null = null;
  * awaits (call it straight after saveBytes); a failure leaves the picture out, never the save. T-3869: a card that
  * finds no memory is the game's last one. */
 async function slotSummary(): Promise<SlotSummary> {
+  await afterRebuild();
   const g = game;
   try {
     const summary = await drawSummary();
@@ -838,7 +840,7 @@ function tick() {
  * normal speed, 4 game minutes at the fastest. */
 const LIVE_MONEY_MS = 250;
 function liveMoney() {
-  if (!api || modelDown || !(clk.rate > 0)) return;
+  if (!api || modelDown || saves.rebuilding || !(clk.rate > 0)) return;
   if (settle()) sendMoney();
   else sendCash();
 }

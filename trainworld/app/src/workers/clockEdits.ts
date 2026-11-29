@@ -15,11 +15,11 @@ import type { EditOp, PaidFor, PiInput, RouteAsk, RouteEnd, StationAt } from "./
  * anchor, the edge left whole (T-4037); 4 would split the edge, as stations were placed before. */
 export const STATION_KIND = 2;
 import { saves } from "./slots";import { addPorts, connectBusStop, newLineRows, newLineWeekends, nextBusName, renameBusStop, renameComplex, renameStation, renameStations } from "./clockDemand";
-import { cityFares, setLineFare } from "./clockFares";
+import { cityFares, goneLineFares, setLineFare } from "./clockFares";
 import { stateRows } from "./clockMain";
 import { settleOwedNow } from "./clockFollowUp";
-import { gameNow } from "./clockMoney";
-import { api, fares, freezeCheckpoint, hiddenLines, lineShapes, loanOp, newLineCars, newLineHeadway, newLineWeekendShare, putFares, putNewLineCars, putNewLineWeekendShare, send, TRAM_MAX_CARS, TRAM_NEW_CARS } from "./clockState";
+import { gameNow, renumberLineDays } from "./clockMoney";
+import { api, fares, freezeCheckpoint, hiddenLines, lineNotes, lineShapes, loanOp, newLineCars, newLineHeadway, newLineWeekendShare, putFares, putHiddenLines, putLineNotes, putLineShapes, putNewLineCars, putNewLineWeekendShare, send, TRAM_MAX_CARS, TRAM_NEW_CARS } from "./clockState";
 
 // ---------------------------------------------------------------- edits
 
@@ -109,6 +109,24 @@ export function savedLineRecords(ids: Map<string, string> | null, fares: SaveHea
     ...(Object.keys(shapes).length ? { shapes } : {}),
     ...(hidden.length ? { hidden } : {}),
   };
+}
+
+/** T-4764: a panic recovery reopens a copy that numbers lines densely, so a game with a deleted line has new ids after it.
+ * The records kept by line id are taken to the lines the copy has, under its numbering (`ids`: old id to new), as a load of
+ * a save would give them: a record of a line the copy lacks goes, so a new line that takes its id starts clean. Always run,
+ * also when no id moves, for that. */
+export function renumberLineRecords(ids: Map<string, string>) {
+  const { lines, ...rest } = fares;
+  // a line deleted since the copy was taken has its multiple in `goneLineFares` (for an undo); the copy has the line again
+  const had = { ...lines };
+  for (const [id, v] of goneLineFares) if (ids.has(id) && had[id] === undefined) had[id] = v;
+  const own = byLoadedId(had, ids);
+  putFares(Object.keys(own).length ? { ...rest, lines: own } : rest);
+  goneLineFares.clear(); // the rest are of lines the copy lacks; the undo they were kept for ends with the recovery
+  renumberLineDays(ids);
+  putLineNotes(new Map(Object.entries(byLoadedId(Object.fromEntries(lineNotes), ids))));
+  putLineShapes(new Map(Object.entries(byLoadedId(Object.fromEntries(lineShapes), ids))));
+  putHiddenLines(new Set([...hiddenLines].flatMap((id) => ids.get(id) ?? [])));
 }
 
 /** T-3319: a new line takes no shape left by a deleted line whose id it reuses; a copy takes its source's. */

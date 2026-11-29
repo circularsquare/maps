@@ -13,6 +13,7 @@ import { putXferSet } from "./clockDemand";
 import { dropFollowUp, followUp, settleOwedNow } from "./clockFollowUp";
 import { blocksIn, masksIn, openNetwork, putTerrainIndexIn, putWorldWaterIn, roadFeed, streetsIn } from "./clockGround";
 import { restart } from "./clockMain";
+import { renumberLineRecords } from "./clockEdits";
 import { gameNow } from "./clockMoney";
 import { api, messages, mode, putApi, putHolidaysSent, putMessages, putRowsSent, rowsSent, send, setMode, syncFrame } from "./clockState";
 import { forgetEnds } from "./clockRunEnds";
@@ -123,6 +124,17 @@ export function keepIfDue() {
   if ((journal.length || unjournalled) && !modelDown && quiet()) keep();
 }
 
+/** T-4764: a recovery's model is half made (the network in, the records not yet moved to its ids): a save made then waits for the end */
+let rebuilt: Promise<void> | null = null;
+let endRebuild: () => void = () => {};
+let rebuildFailed = false;
+/** Called by what reads the model for a save or its card: waits out a rebuild in progress, and throws if it did not make a model (an empty one must not be saved) */
+export async function afterRebuild() {
+  if (!rebuilt) return;
+  await rebuilt;
+  if (rebuildFailed) throw new Error("the model was not rebuilt");
+}
+
 const panicTimes: number[] = [];
 let panicCount = 0;
 export let modelDown = false;
@@ -218,6 +230,8 @@ async function rebuildModel(fromKept: boolean): Promise<number> {
   const again = k === kept ? journal.slice() : [];
   // the tick's autosave and whole copy wait: the model is half made until the replay ends
   saves.rebuilding = true;
+  rebuilt = new Promise<void>((done) => { endRebuild = done; });
+  rebuildFailed = true;
   try {
     replaceModel();
     await openNetwork(k.net);
@@ -235,10 +249,19 @@ async function rebuildModel(fromKept: boolean): Promise<number> {
       if (!ok) { console.error(`clock: the edit "${e.op.op}" could not be made again after a panic; the ones after it are lost`); break; } // i18n-ignore
       made++;
     }
+    // T-4764: the copy numbers lines densely, the worker's per-line records are still under the old ids
+    if (k.lineIds) {
+      renumberLineRecords(k.lineIds);
+      // the records now follow the copy's own numbering: it is the copy from here on, so no later read applies the map again
+      k.lineIds = new Map([...k.lineIds.values()].map((id) => [id, id]));
+      if (k !== kept) { kept = k; journal = []; copyHolds = applies; copyKeepsIds = false; unjournalled = false; }
+    }
     reopened(k, made);
+    rebuildFailed = false;
     return again.length - made;
   } finally {
     saves.rebuilding = false;
+    endRebuild(); rebuilt = null;
   }
 }
 
