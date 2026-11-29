@@ -826,7 +826,7 @@ impl Boarding {
     /// `ensure`, working out at most `max_lines` lines again; true if more are out of date. The
     /// clock worker calls it a few lines at a time after new riders, so it never blocks long.
     pub fn ensure_some(&mut self, net: &Network, svc: &Service, max_lines: usize) -> bool {
-        self.ensure_where(net, svc, max_lines, false)
+        self.ensure_where(net, svc, max_lines, false, None)
     }
 
     /// T-4240: `ensure_some` for the accounts whose line's service changed since they were made (an edit's), none out of
@@ -834,10 +834,17 @@ impl Boarding {
     /// them. A line with riders and no account yet is left to `ensure_some` too (new riders for a kind of day give
     /// every line none). True if more are left.
     pub fn ensure_service_some(&mut self, net: &Network, svc: &Service, max_lines: usize) -> bool {
-        self.ensure_where(net, svc, max_lines, true)
+        self.ensure_where(net, svc, max_lines, true, None)
     }
 
-    fn ensure_where(&mut self, net: &Network, svc: &Service, max_lines: usize, service_only: bool) -> bool {
+    /// T-3550: `ensure_service_some` for only the kinds of day the hours starting at `epochs` read (each line's at its
+    /// local time, `kind_at`), which is all an hour's loads wait for: a line's other kinds of day keep their accounts
+    /// until `ensure_service_some` or `ensure_some` reaches them. True if more such accounts are left.
+    pub fn ensure_hours_some(&mut self, net: &Network, svc: &Service, max_lines: usize, epochs: &[f64]) -> bool {
+        self.ensure_where(net, svc, max_lines, true, Some(epochs))
+    }
+
+    fn ensure_where(&mut self, net: &Network, svc: &Service, max_lines: usize, service_only: bool, hours: Option<&[f64]>) -> bool {
         let nl = svc.lines.len();
         for day in 0..DAY_KINDS {
             self.accounts[day].resize(nl, None);
@@ -856,6 +863,9 @@ impl Boarding {
             let at = (from + i) % total;
             let (day, l) = (at / nl, at % nl);
             let ls = &svc.lines[l];
+            if hours.is_some_and(|es| !es.iter().any(|&e| self.kind_at(e + ls.shift, l) == day)) {
+                continue;
+            }
             let lr = self.riders[day].get(l).and_then(|r| r.as_ref());
             let ok = ls.running && l < net.line_count() && lr.map_or(false, |r| r.n == ls.stops.len() && r.n >= 2);
             if !ok {
@@ -965,18 +975,18 @@ impl Boarding {
         self.hour_blocks(net, svc, epoch, trips, Some(vers))
     }
 
-    /// T-4240: `hour`, bringing up to date only the accounts whose line's service changed (`ensure_service_some`): a
-    /// line out of date for new riders alone gives the loads of the riders its account was made from, lined up with
-    /// its trips all the same (its service is the one they were worked out on).
+    /// T-4240: `hour`, bringing up to date only the accounts whose line's service changed, of the kind of day the hour
+    /// reads (`ensure_hours_some`, T-3550): a line out of date for new riders alone gives the loads of the riders its
+    /// account was made from, lined up with its trips all the same (its service is the one they were worked out on).
     pub fn hour_kept(&mut self, net: &Network, svc: &Service, epoch: f64) -> Vec<f32> {
-        self.ensure_service_some(net, svc, usize::MAX);
+        self.ensure_hours_some(net, svc, usize::MAX, &[epoch]);
         self.hour_blocks(net, svc, epoch, &svc.trips(net, epoch, epoch + 3600.0), None)
     }
 
     /// `hour_kept` with the hour's trips worked out already (`hour_with`).
     pub fn hour_kept_with(&mut self, net: &Network, svc: &Service, epoch: f64, trips: &[Trip], vers: &[u32]) -> Vec<f32> {
         let (t0, made) = (now_ms(), self.made);
-        self.ensure_service_some(net, svc, usize::MAX);
+        self.ensure_hours_some(net, svc, usize::MAX, &[epoch]);
         self.lap[1] = now_ms() - t0;
         self.lap[6] = (self.made - made) as f64;
         self.hour_blocks(net, svc, epoch, trips, Some(vers))

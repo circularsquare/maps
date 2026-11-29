@@ -457,6 +457,30 @@ fn an_edits_steps_leave_new_riders_to_the_steps_after_them() {
     assert_eq!(bits(&kept), bits(&b.hour(&w.net, &w.svc, t)));
 }
 
+/// T-3550: an hour's loads wait only for the kind of day it reads: the edit's other kinds of day keep their accounts
+/// until the steps after reach them, and the hour is the one every account made again would give.
+#[test]
+fn an_hours_loads_wait_only_for_its_kind_of_day() {
+    let bits = |v: &[f32]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+    let (mut w, l) = setup(10.0);
+    let mut b = Boarding::default();
+    b.set_riders_day(&riders(l, [500.0, 200.0, 500.0, 200.0, 50.0]), 0);
+    b.set_riders_day(&riders(l, [300.0, 100.0, 300.0, 100.0, 30.0]), 1);
+    b.ensure(&w.net, &w.svc);
+    let t = 2.0 * DAY + 8.0 * 3600.0;
+    let (today, other) = (b.kind_at(t, l as usize), 1 - b.kind_at(t, l as usize).min(1));
+    let kept_id = b.accounts[other][l as usize].as_ref().unwrap().id;
+    set_headway(&mut w, l, [20.0, 10.0, 5.0]);
+    assert!(b.ensure_hours_some(&w.net, &w.svc, 0, &[t]), "the hour's kind of day owes its account");
+    assert!(!b.ensure_hours_some(&w.net, &w.svc, usize::MAX, &[t]));
+    assert_eq!(b.accounts[other][l as usize].as_ref().unwrap().id, kept_id, "the other kind of day waits");
+    assert!(b.ensure_service_some(&w.net, &w.svc, 0), "and is still owed");
+    let kept = b.hour_kept(&w.net, &w.svc, t);
+    assert_eq!(b.accounts[other][l as usize].as_ref().unwrap().id, kept_id, "the hour made it no more than the steps");
+    assert_eq!(bits(&kept), bits(&b.clone().hour(&w.net, &w.svc, t)), "the hour every account made again gives");
+    assert_ne!(today, other);
+}
+
 /// T-4260: a line paused or broken loses its account in an edit's steps; undoing that (or unpausing) must make it again
 /// at once, not leave it empty until new riders' steps reach it.
 #[test]

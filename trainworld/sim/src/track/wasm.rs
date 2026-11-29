@@ -643,9 +643,10 @@ impl TrackApi {
         self.boarding.lap.to_vec()
     }
     /// T-4240: `boarding_step` for the lines whose service changed since their account (an edit's), leaving those
-    /// out of date for new riders alone; true if more such lines are left.
-    pub fn boarding_step_service(&mut self, max_lines: u32) -> bool {
-        self.boarding.ensure_service_some(&self.w.net, &self.w.svc, max_lines as usize)
+    /// out of date for new riders alone; T-3550: only the kinds of day the hour starting at `epoch` and the next read
+    /// (`Boarding::ensure_hours_some`), what the drawn loads wait for. True if more such accounts are left.
+    pub fn boarding_step_hours(&mut self, max_lines: u32, epoch: f64) -> bool {
+        self.boarding.ensure_hours_some(&self.w.net, &self.w.svc, max_lines as usize, &[epoch, epoch + 3600.0])
     }
     /// Lines whose account was worked out again since the last call.
     pub fn boarding_redone(&mut self) -> u32 {

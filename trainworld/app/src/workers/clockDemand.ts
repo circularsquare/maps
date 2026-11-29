@@ -63,20 +63,26 @@ function stepBoardingNow() {
   }
   putTodayGen(todayGen + 1);
   const t0 = performance.now();
+  // T-3550: a service edit's loads first, the hours' kind of day only (the rest of the account after them)
+  const loads = boardSince !== null;
   let more: boolean;
-  do more = api.boarding_step(BOARDING_STEP_LINES);
+  do more = loads ? stepHours(BOARDING_STEP_LINES) : api.boarding_step(BOARDING_STEP_LINES);
   while (more && performance.now() - t0 < STEP_SLICE_MS);
   const ms = performance.now() - t0;
   prep = { ms: prep.ms + ms, max: Math.max(prep.max, ms) };
-  if (more) boardingTimer = setTimeout(stepBoarding, 0) as unknown as number;
-  else {
-    boardHeldAt = 0;
-    sendTrips(true);
+  if (more) return void (boardingTimer = setTimeout(stepBoarding, 0) as unknown as number);
+  sendTrips(true);
+  if (loads) {
     // the lead covers the loads too, so the staged count's trains are drawn with them (T-1071)
-    if (boardSince !== null) putServiceEditMs(performance.now() - boardSince);
+    putServiceEditMs(performance.now() - boardSince!);
     boardSince = null;
+    // the rest of the account after, its last step sending the hours again
+    if (api.boarding_step(0)) return void (boardingTimer = setTimeout(stepBoarding, 0) as unknown as number);
   }
+  boardHeldAt = 0;
 }
+/** T-3550: `boarding_step_hours` for this hour and the next */
+const stepHours = (n: number) => (Number.isFinite(epoch) ? api!.boarding_step_hours(n, epoch) : api!.boarding_step(n));
 
 /** T-3655: a service edit's boarding steps before its state. Past them the state and answer go first with the trips
  * without loads, and the steps go on after (`loadsLater`): an edit that moves many lines' service (a count on London's
@@ -86,15 +92,17 @@ const BOARD_STEPS_BEFORE_STATE = 1;
 /** when the service edit whose loads the steps now finish began, for its lead (`serviceEditMs`) */
 let boardSince: number | null = null;
 /** T-3655: whether the state of a service edit begun at `boardAt` goes before its trips' loads: the boarding account
- * is still not up to date after the edit's steps (`editSteps`). Its steps then go on, and the last sends both hours
- * with their loads; the page draws the staged state once they are here (`ClockState.loadsFollow`). */
+ * is still not up to date after the edit's steps (`editSteps`). Its steps for the hours' kind of day then go on, and the
+ * last sends both hours with their loads; the page draws the staged state once they are here (`ClockState.loadsFollow`). */
 /** a service edit's loads are still being worked out (its lead is timed when they go) */
 export const loadsOwed = () => boardSince !== null;
 export function loadsLater(boardAt: number | undefined): boolean {
-  if (boardAt === undefined || !api?.has_riders() || !api.boarding_step_service(0)) return false;
+  if (!api?.has_riders()) return false;
+  // T-3550: the steps before the state made the hours' kind of day only: the rest of the account goes on after it
+  const owed = boardAt !== undefined && stepHours(0);
   accountStale();
-  boardSince = boardAt;
-  return true;
+  if (owed) boardSince = boardAt;
+  return owed;
 }
 /** an edit's boarding steps before its state (`later`'s `step`); `budget`: at most BOARD_STEPS_BEFORE_STATE. T-4240: only
  * the lines whose service changed (the edit's): lines out of date for new riders alone keep their last loads in its
@@ -105,7 +113,7 @@ export function editSteps(budget: boolean): () => boolean {
   return () => {
     if (budget && n++ >= BOARD_STEPS_BEFORE_STATE) return false;
     putTodayGen(todayGen + 1);
-    return api!.boarding_step_service(BOARDING_STEP_LINES);
+    return stepHours(BOARDING_STEP_LINES);
   };
 }
 
