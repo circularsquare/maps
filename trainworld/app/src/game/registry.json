@@ -34941,7 +34941,13 @@
         "MY|SG": 0.5,
         "RU|UA": 0
       },
-      "default": 0.05
+      "default": 0.05,
+      "named": {
+        "gaz|nbl": 0,
+        "gaz|ram": 0,
+        "gaz|heb": 0,
+        "jer|ram": 0.2
+      }
     }
   },
   "cities": [

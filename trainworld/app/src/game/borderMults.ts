@@ -6,8 +6,8 @@
 
 import { batch, computed, effect } from "@preact/signals";
 import { moneyState } from "./money";
-import { borderRatios, bordersPending, type BorderRatios } from "./borderTable";
-import { borderLong, borderShare, borderX, countrySums, longerShare, pairSums, type BorderSums } from "./marketRule";
+import { borderRatios, bordersPending, type BorderRatio, type BorderRatios } from "./borderTable";
+import { borderLong, borderShare, borderX, countrySums, longerShare, namedAcross, pairSums, type BorderSums } from "./marketRule";
 import { CITIES, CLOSED_BORDERS, REGISTRY, zoneCountry } from "./cities";
 import { PERIODS } from "./periods";
 import { AVERAGE_DAY, AWAY_DAY, BACK_DAY, OUT_DAY } from "./days";
@@ -40,15 +40,16 @@ const NO_BORDER = 1e6;
 /** The commutes' factor across a border today (pipeline/borders.json) */
 const commuteFactor = (key: string) => REGISTRY.market.national?.pairs[key] ?? REGISTRY.market.national?.default ?? 0.05;
 /** The table's two ratios for value `v` on pair `key`: over the pair's own factor as if open (a closed border's
- * value scales the rule's), and for the commutes the same, held where their factor reaches 1. */
-function ratioOf(key: string, v: number, s: BorderSums): readonly [number, number] {
+ * value scales the rule's), and for the commutes the same, held where their factor reaches 1. A hand-listed pair of
+ * zones across the border (border_pairs.json) was made at a factor of its own, which the sim holds its commutes at 1 over. */
+function ratioOf(key: string, v: number, s: BorderSums): BorderRatio {
   const own = borderShare(s);
   const k = v >= 1 ? NO_BORDER : own > 0 ? v / own : v > 0 ? NO_BORDER : 0;
-  const c = commuteFactor(key);
-  return [k, c > 0 ? Math.min(k, 1 / c) : k];
+  const c = commuteFactor(key), kc = c > 0 ? Math.min(k, 1 / c) : k, [a, b] = key.split("|"), named = namedAcross(a, b);
+  return Object.keys(named).length ? [k, kc, named] : [k, kc];
 }
 async function ratiosOf(values: Readonly<Record<string, number>>): Promise<BorderRatios> {
-  const out: Record<string, readonly [number, number]> = {};
+  const out: BorderRatios = {};
   for (const [key, v] of Object.entries(values)) {
     const [a, b] = key.split("|");
     const s = await pairSums(a, b);
@@ -81,8 +82,11 @@ const workDay = (day: number) => (day === 0 || day === OUT_DAY ? 1 : day === AVE
  * the factor now (the table's) and two a commuter, at the table's commute ratio. Everyday outings across are not in
  * the rows. */
 export function borderTrips(key: string, s: BorderSums, day: number): number {
-  const [a, b] = key.split("|"), r = borderRatios.value[key];
-  return borderLong(s, borderX(a, b)) * longDay(day) + 2 * s.commuters * (r ? r[1] : CLOSED.has(key) ? 0 : 1) * workDay(day);
+  const [a, b] = key.split("|"), r = borderRatios.value[key], kc = r ? r[1] : CLOSED.has(key) ? 0 : 1;
+  // (the commuters of a hand-listed pair of zones are held at 1 over its own factor, as the sim holds them)
+  let held = s.commuters * kc;
+  for (const [f, c] of s.named) held += c * ((r ? Math.min(r[0], 1 / f) : kc) - kc);
+  return borderLong(s, borderX(a, b)) * longDay(day) + 2 * held * workDay(day);
 }
 
 const nearOf = new Map<string, Promise<NearCountries>>();

@@ -1,6 +1,7 @@
 //! T-4632, T-4634 (notes/T-4617.md): the market's factors by country pair beyond the rule's. A closed border (the
 //! world's `closed`) takes 0 on its long trips' border factor; a sandbox's table gives a pair two ratios, `k` on its
-//! long trips' border factor (held at 1) and `kc` on its commutes and everyday outings across a zone line. Applied at
+//! long trips' border factor (held at 1) and `kc` on its commutes and everyday outings across a zone line, held at 1
+//! over the factor they were made with: the country pair's, or a hand-listed pack pair's own (`named`, T-4683). Applied at
 //! composition: to the pair rules (`pair_trip_rule`, `TripPrep::factors`), to the near totals the rows carry
 //! (`Market::scale_near`), and to the commute and outing lists and the rows' commutes. A place's or zone's trips with
 //! places that have no zone (`Corridors::leaving_by`, a selection's away) keep the rule's: its departures move by what
@@ -12,7 +13,16 @@ use super::*;
 #[derive(Clone, Default)]
 pub(super) struct BorderIn {
     pub(super) closed: Vec<(String, String)>,
-    pub(super) table: BTreeMap<(String, String), (f64, f64)>,
+    pub(super) table: BTreeMap<(String, String), Ratios>,
+}
+/// One pair's ratios: `k` on the long trips' border factor, `kc` on the commutes and outings made at the country
+/// pair's factor, and for each hand-listed pair of packs across it (border_pairs.json, ids in order) the factor its
+/// commutes and outings were made at, over which they are held at 1.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct Ratios {
+    pub(super) k: f64,
+    pub(super) kc: f64,
+    pub(super) named: BTreeMap<(String, String), f64>,
 }
 /// A pair `"A|B"` as its two codes in order; None for anything else.
 fn border_pair(s: &str) -> Option<(String, String)> {
@@ -30,16 +40,27 @@ impl BorderIn {
         v.dedup();
         Ok(v)
     }
-    /// A table as `MarketPacks::set_borders` takes it, `{"A|B": [k, kc]}`, each ratio finite and at least 0.
-    pub(super) fn table_of(json: &str) -> Result<BTreeMap<(String, String), (f64, f64)>, String> {
-        let raw: BTreeMap<String, (f64, f64)> = serde_json::from_str(json).map_err(|e| e.to_string())?;
+    /// A table as `MarketPacks::set_borders` takes it, `{"A|B": [k, kc, {"x|y": f}]}` (the last, the factors of the
+    /// pack pairs across it, optional), each ratio finite and at least 0 and each factor finite and at least 0.
+    pub(super) fn table_of(json: &str) -> Result<BTreeMap<(String, String), Ratios>, String> {
+        #[derive(Deserialize)]
+        struct Raw(f64, f64, #[serde(default)] Option<BTreeMap<String, f64>>);
+        let raw: BTreeMap<String, Raw> = serde_json::from_str(json).map_err(|e| e.to_string())?;
         let mut out = BTreeMap::new();
-        for (key, (k, kc)) in raw {
+        for (key, Raw(k, kc, named)) in raw {
             let p = border_pair(&key).ok_or_else(|| format!("border {key:?} is not two country codes"))?;
             if !(k.is_finite() && k >= 0. && kc.is_finite() && kc >= 0.) {
                 return Err(format!("border {key}: ratios {k} and {kc}"));
             }
-            if out.insert(p, (k, kc)).is_some() {
+            let mut pairs = BTreeMap::new();
+            for (name, f) in named.unwrap_or_default() {
+                let q = border_pair(&name).ok_or_else(|| format!("border {key}: {name:?} is not two pack ids"))?;
+                if !(f.is_finite() && f >= 0.) {
+                    return Err(format!("border {key}: {name} has factor {f}"));
+                }
+                pairs.insert(q, f);
+            }
+            if out.insert(p, Ratios { k, kc, named: pairs }).is_some() {
                 return Err(format!("border {key} given twice"));
             }
         }
@@ -55,11 +76,14 @@ pub(super) struct Borders {
     long: Vec<f64>,
     /// the same for commutes and everyday outings; empty: 1
     local: Vec<f64>,
+    /// per ordered pair of places a hand-listed pair of packs holds: the same, held at 1 over the pair's own factor
+    named: HashMap<(u32, u32), f64>,
     /// per country: some pair of it has a long trips' multiplier other than 1
     touched: Vec<bool>,
 }
 impl Borders {
-    pub(super) fn of(countries: &[String], b: &BorderIn) -> Borders {
+    /// `zones`: each place's pack id.
+    pub(super) fn of(countries: &[String], b: &BorderIn, zones: &[&str]) -> Borders {
         let n = countries.len();
         let id = |c: &str| countries.iter().position(|x| x == c);
         let mut out = Borders { n, ..Borders::default() };
@@ -79,10 +103,18 @@ impl Borders {
             }
         }
         // (a sandbox's ratio on a closed pair scales the rule's factor)
-        for ((a, c), &(k, kc)) in &b.table {
+        let place = |z: &str| zones.iter().position(|x| *x == z);
+        for ((a, c), r) in &b.table {
             if let (Some(i), Some(j)) = (id(a), id(c)) {
-                set(&mut out.long, i, j, k);
-                set(&mut out.local, i, j, kc);
+                set(&mut out.long, i, j, r.k);
+                set(&mut out.local, i, j, r.kc);
+                for ((x, y), &f) in &r.named {
+                    // (a pair made at 0 has no trips to scale)
+                    if let (Some(p), Some(q), true) = (place(x), place(y), f > 0.) {
+                        out.named.insert((p as u32, q as u32), r.k.min(1. / f));
+                        out.named.insert((q as u32, p as u32), r.k.min(1. / f));
+                    }
+                }
             }
         }
         if !out.long.is_empty() {
@@ -111,12 +143,15 @@ impl Borders {
         self.touched.get(a as usize).copied().unwrap_or(false)
     }
     pub(super) fn any_local(&self) -> bool {
-        !self.local.is_empty()
+        !self.local.is_empty() || !self.named.is_empty()
     }
-    /// What a commute or outing from country `a` to `c` is multiplied by.
+    /// What a commute or outing from place `p` to place `q` is multiplied by.
     #[inline]
-    pub(super) fn local(&self, a: u32, c: u32) -> f64 {
-        if self.local.is_empty() { 1. } else { self.local[a as usize * self.n + c as usize] }
+    pub(super) fn local(&self, places: &[Place], p: usize, q: usize) -> f64 {
+        if let Some(&x) = self.named.get(&(p as u32, q as u32)) {
+            return x;
+        }
+        if self.local.is_empty() { 1. } else { self.local[places[p].country as usize * self.n + places[q].country as usize] }
     }
 }
 

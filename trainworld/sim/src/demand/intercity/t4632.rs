@@ -138,6 +138,38 @@ fn a_pairs_trips_scale_by_its_ratios() {
 }
 
 #[test]
+fn a_hand_listed_pack_pair_is_held_at_one_over_its_own_factor() {
+    // T-4683: AA-CC's commutes and outings were made at the country pair's factor, except p0-p1's, made at 0.2: a ratio
+    // that takes the country's to 1 would take p0-p1's to 5 times that, so it is held at 1 over 0.2
+    let p = packs();
+    let rows = rows_json(&p);
+    let w = world(&rows, "[]");
+    let (_, a) = held(&w, &p, None);
+    let base = (a.m.commutes[0].2, a.m.everyday[0].trips);
+    let row = |t: &str| {
+        let m = held(&w, &p, Some(t)).1.m;
+        let on = m.cw.commute.iter().find(|e| e.0 == m.corridor(0, 1) as u32).unwrap().1;
+        (m.commutes[0].2, m.everyday[0].trips, on)
+    };
+    // a country ratio of 20 (1 over 0.05): the named pair takes 5, the rest of the pair 20 (none here), a pair of another
+    // country its own
+    let (c, e, on) = row(r#"{"AA|CC":[1e6,20,{"p0|p1":0.2}]}"#);
+    assert_eq!((c, e), (base.0 * 5., base.1 * 5.));
+    assert_eq!(on, 8000. * 5.);
+    // the ids read in either order, the factor of a pair listed beside it does not matter
+    assert_eq!(row(r#"{"AA|CC":[1e6,20,{"p1|p0":0.2,"p0|p3":0.5}]}"#), row(r#"{"AA|CC":[1e6,20,{"p0|p1":0.2}]}"#));
+    // a ratio under the cap is the ratio: k 2 gives 2
+    assert_eq!(row(r#"{"AA|CC":[2,2,{"p0|p1":0.2}]}"#).0, base.0 * 2.);
+    // a pair with no list, or whose packs are not in the pair's countries, keeps the country's ratio
+    assert_eq!(row(r#"{"AA|CC":[1e6,20]}"#).0, base.0 * 20.);
+    assert_eq!(row(r#"{"AA|CC":[1e6,20,{"p2|p1":0.2}]}"#).0, base.0 * 20.);
+    // a pair made at 0 has no trips to scale: the country's ratio
+    assert_eq!(row(r#"{"AA|CC":[1e6,20,{"p0|p1":0}]}"#).0, base.0 * 20.);
+    // a factor of 1 caps at 1
+    assert_eq!(row(r#"{"AA|CC":[1e6,20,{"p0|p1":1}]}"#).0, base.0);
+}
+
+#[test]
 fn closed_borders_carry_no_long_trips() {
     let p = packs();
     let rows = rows_json(&p);
@@ -208,7 +240,7 @@ fn bad_tables_and_closed_lists_are_refused() {
     let rows = rows_json(&p);
     let mut m = MarketPacks::new(&world(&rows, "[]")).unwrap();
     m.set_borders(r#"{"AA|CC":[0.5,3]}"#).unwrap();
-    for bad in ["", "[]", r#"{"AA":[1,1]}"#, r#"{"AA|AA":[1,1]}"#, r#"{"|BB":[1,1]}"#, r#"{"AA|BB|CC":[1,1]}"#, r#"{"AA|BB":[-1,1]}"#, r#"{"AA|BB":[1,-0.5]}"#, r#"{"AA|BB":[1]}"#, r#"{"AA|BB":[1,1],"BB|AA":[2,2]}"#] {
+    for bad in ["", "[]", r#"{"AA":[1,1]}"#, r#"{"AA|AA":[1,1]}"#, r#"{"|BB":[1,1]}"#, r#"{"AA|BB|CC":[1,1]}"#, r#"{"AA|BB":[-1,1]}"#, r#"{"AA|BB":[1,-0.5]}"#, r#"{"AA|BB":[1]}"#, r#"{"AA|BB":[1,1],"BB|AA":[2,2]}"#, r#"{"AA|BB":[1,1,{"p0":0.2}]}"#, r#"{"AA|BB":[1,1,{"p0|p1":-1}]}"#, r#"{"AA|BB":[1,1,1]}"#] {
         assert!(m.set_borders(bad).is_err(), "{bad}");
     }
     assert_eq!(m.borders.table.len(), 1, "a refused table leaves the one held");

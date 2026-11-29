@@ -7,7 +7,7 @@
 // checks/t1148-market-rule.mjs holds it to the sim's figures on a few thousand pairs.
 
 import { signal } from "@preact/signals";
-import { CITIES, CLOSED_BORDERS, REGISTRY, widenBox, zoneBox, ZONE_REACH_M } from "./cities";
+import { CITIES, CLOSED_BORDERS, REGISTRY, cityById, isCity, widenBox, zoneBox, zoneCountry, ZONE_REACH_M } from "./cities";
 import { borderRatios } from "./borderTable";
 import { dataUrl } from "./dataBase";
 import { carUsdPerKm, curveWeight, fareWeight, incomeGroups } from "./income";
@@ -465,8 +465,21 @@ export function placeTrips(a: number, b: number): number {
  * trips there with no border at all (`free`: far pairs by the rule at the centres, near ones the rows' over the rule's
  * factor, split by direction at the centres as `nearScale` splits them) and the rule's factor from it (`b`, the border
  * as if open), so the rule's factors times k give sum(min(1, b k) free); and the commuters between the two a weekday,
- * both ways (the rows'). */
-export interface BorderSums { b: Float64Array; free: Float64Array; commuters: number }
+ * both ways (the rows'), and (T-4683) those of them on a hand-listed pair of zones, by the factor it was made at. */
+export interface BorderSums { b: Float64Array; free: Float64Array; commuters: number; named: [factor: number, commuters: number][] }
+
+/** The hand-listed pairs of zones (pipeline/border_pairs.json, `market.national.named`) made at a factor above 0, each with
+ * its zones' countries and places; ones naming a zone this world lacks are left out */
+const NAMED = Object.entries(REGISTRY.market.national?.named ?? {}).flatMap(([key, f]) => {
+  const [x, y] = key.split("|");
+  return f > 0 && isCity(x) && isCity(y) ? [{ key, f, cx: zoneCountry(x), cy: zoneCountry(y), px: cityById(x).place, py: cityById(y).place }] : [];
+});
+/** The factor places `p` and `q` (market places) were made at as a hand-listed pair; 0 if they are not one */
+const namedFactor = (p: number, q: number) => NAMED.find((n) => (n.px === p && n.py === q) || (n.px === q && n.py === p))?.f ?? 0;
+/** The hand-listed pairs of zones with one in country `a` and one in `b`, by their factors, as the sim's table takes them */
+export function namedAcross(a: string, b: string): Record<string, number> {
+  return Object.fromEntries(NAMED.filter((n) => (n.cx === a && n.cy === b) || (n.cx === b && n.cy === a)).map((n) => [n.key, n.f]));
+}
 
 /** The pair's long trips a weekday both ways with the rule's factor times `k` (`borderX`), held at 1. */
 export function borderLong(s: BorderSums, k: number): number {
@@ -539,7 +552,12 @@ async function workSums(a: string): Promise<Map<string, BorderSums>> {
     const rel = inc[i] > 0 ? (inc[j] >= inc[i] ? 1 : ie[j] / ie[i]) : 1;
     return pull * ((p.g > 0 ? p.g * gr * q.a : 0) + (p.t > 0 ? p.t * tl * q.ta * rel : 0));
   };
-  const lists = codes.map(() => ({ b: [] as number[], free: [] as number[], commuters: 0 }));
+  const lists = codes.map(() => ({ b: [] as number[], free: [] as number[], commuters: 0, named: new Map<number, number>() }));
+  const work = (l: (typeof lists)[number], from: number, to: number, k: number) => {
+    l.commuters += k;
+    const f = namedFactor(from, to);
+    if (f > 0) l.named.set(f, (l.named.get(f) ?? 0) + k);
+  };
   const fromHere = new Float64Array(codes.length), toHere = new Float64Array(n);
   let t0 = performance.now();
   for (let i = 0; i < n; i++) {
@@ -566,16 +584,16 @@ async function workSums(a: string): Promise<Map<string, BorderSums>> {
       }
     }
     for (let c = 0; c < codes.length; c++) if (fromHere[c] > 0) lists[c].b.push(rb(i, c)), lists[c].free.push(fromHere[c]);
-    for (const [w, k] of all[i].commute ?? []) { const j = byPlace.get(w); if (j !== undefined && cOf[j] !== me) lists[cOf[j]].commuters += k; }
+    for (const [w, k] of all[i].commute ?? []) { const j = byPlace.get(w); if (j !== undefined && cOf[j] !== me) work(lists[cOf[j]], all[i].place, w, k); }
     if (performance.now() - t0 > 12) { await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); }
   }
   for (let j = 0; j < n; j++) {
     if (cOf[j] === me) continue;
     if (toHere[j] > 0) lists[cOf[j]].b.push(rb(j, cOf[j])), lists[cOf[j]].free.push(toHere[j]);
-    for (const [w, k] of all[j].commute ?? []) { const i = byPlace.get(w); if (i !== undefined && cOf[i] === me) lists[cOf[j]].commuters += k; }
+    for (const [w, k] of all[j].commute ?? []) { const i = byPlace.get(w); if (i !== undefined && cOf[i] === me) work(lists[cOf[j]], all[j].place, w, k); }
   }
   const out = new Map<string, BorderSums>();
-  lists.forEach((l, c) => { if (c !== me && (l.b.length || l.commuters > 0)) out.set(codes[c], { b: Float64Array.from(l.b), free: Float64Array.from(l.free), commuters: l.commuters }); });
+  lists.forEach((l, c) => { if (c !== me && (l.b.length || l.commuters > 0)) out.set(codes[c], { b: Float64Array.from(l.b), free: Float64Array.from(l.free), commuters: l.commuters, named: [...l.named] }); });
   return out;
 }
 

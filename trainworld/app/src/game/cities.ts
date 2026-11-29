@@ -33,8 +33,8 @@ interface Registry {
   clockUtcOffset: number;
   frame: FrameSpec;
   legacyFrame: FrameSpec;
-  /** `national` (T-4634): pipeline/borders.json's commute factors across national borders, by pair ("AM|AZ") and the default */
-  market: { frame: FrameSpec; rule: unknown; places: { name: string; regionName: string }[]; national?: { pairs: Record<string, number>; default: number } };
+  /** `national` (T-4634): pipeline/borders.json's commute factors across national borders, by pair ("AM|AZ") and the default; `named` (T-4683): pipeline/border_pairs.json's, by pair of zone ids ("jer|ram", in order) */
+  market: { frame: FrameSpec; rule: unknown; places: { name: string; regionName: string }[]; national?: { pairs: Record<string, number>; default: number; named?: Record<string, number> } };
   cities: Omit<City, "aliases">[];
 }
 export const REGISTRY = registryJson as unknown as Registry;

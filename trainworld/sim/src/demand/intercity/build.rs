@@ -455,11 +455,11 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
         }
     }
     // (every place's country known from here)
-    let borders = Borders::of(&countries, &border_in);
+    let borders = Borders::of(&countries, &border_in, &places.iter().map(|p| p.zone.as_str()).collect::<Vec<_>>());
     if borders.any_local() {
         for (p, list) in commute_rows.iter_mut().enumerate() {
             for e in list.iter_mut().filter(|e| (e.0 as usize) < np) {
-                e.1 *= borders.local(places[p].country, places[e.0 as usize].country);
+                e.1 *= borders.local(&places, p, e.0 as usize);
             }
         }
     }
@@ -577,7 +577,7 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
                 }
                 let wg = m.places[wp].off + w;
                 if m.zones[first + h].gid != wg {
-                    *by_pair.entry(((first + h) as u32, wg)).or_default() += n as f64 * m.borders.local(m.places[zin.place].country, m.places[wp].country);
+                    *by_pair.entry(((first + h) as u32, wg)).or_default() += n as f64 * m.borders.local(&m.places, zin.place, wp);
                 }
             }
         }
@@ -598,7 +598,7 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
             }
             let ag = m.places[ap].off + a;
             if m.zones[first + h].gid != ag {
-                let x = m.borders.local(m.places[zin.place].country, m.places[ap].country);
+                let x = m.borders.local(&m.places, zin.place, ap);
                 let e = by_kind.entry(((first + h) as u32, ag, k)).or_default();
                 e.0 += n as f64 * x;
                 e.1 += (n * w) as f64 * x;
@@ -737,9 +737,10 @@ impl MarketPacks {
     pub fn forget_corridors(&self) {
         *self.corridors.borrow_mut() = None;
     }
-    /// T-4632: a sandbox's border table for the compositions after, `{"A|B": [k, kc]}` (game/borderTable.ts, codes in
-    /// order): `k` multiplies the pair's long trips' border factor (held at 1), `kc` its commutes and everyday outings
-    /// across a zone line; "{}" for none. Another table drops the corridors kept; while one is set the corridor file is
+    /// T-4632: a sandbox's border table for the compositions after, `{"A|B": [k, kc, {"x|y": f}]}` (game/borderTable.ts,
+    /// codes in order): `k` multiplies the pair's long trips' border factor (held at 1), `kc` its commutes and everyday
+    /// outings across a zone line; the last, optional (T-4683), the factors that hand-listed pairs of packs across it
+    /// were made at, whose commutes and outings are held at 1 over theirs instead; "{}" for none. Another table drops the corridors kept; while one is set the corridor file is
     /// not read (`FILE_BORDERS`: it holds the world's figures without one).
     pub fn set_borders(&mut self, json: &str) -> Result<(), String> {
         let table = BorderIn::table_of(json)?;
