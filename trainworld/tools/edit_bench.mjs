@@ -688,7 +688,8 @@ async function play(g, runs, only, acc, note) {
       const presses = x.filter((e) => e.k === 'input' && e.typ === 'pointerdown').map((e) => e.t).slice(0, 4);
       if (presses.length < 4) { note('  click run ' + (k + 1) + ': ' + presses.length + ' of 4 presses reached the page'); continue; }
       const clicks = clickRunOf(x, presses);
-      if (STEPS) note('  click run ' + (k + 1) + ' (edge ' + sp.id + ', ' + sp.lines + ' lines): ' + JSON.stringify(clicks.map((c) => c && Object.fromEntries(Object.entries(c).map(([a, b]) => [a, typeof b === 'number' ? Math.round(b) : b])))));
+      // T-4456: each trips message the run sent (ms from the first press) with the worker's laps (DEV: trips, places, board, ms from the send's start)
+      if (STEPS) note('  click run ' + (k + 1) + ' trips: ' + JSON.stringify(x.filter((e) => e.k === 'trips').map((e) => ({ at: Math.round(e.t - presses[0]), ...Object.fromEntries(Object.entries(e.timing ?? {}).map(([a, b]) => [a, Math.round(b * 10) / 10])) }))));      if (STEPS) note('  click run ' + (k + 1) + ' (edge ' + sp.id + ', ' + sp.lines + ' lines): ' + JSON.stringify(clicks.map((c) => c && Object.fromEntries(Object.entries(c).map(([a, b]) => [a, typeof b === 'number' ? Math.round(b) : b])))));
       const refused = clicks.filter((c) => c && c.ok === false).length;
       if (refused) note('  click run ' + (k + 1) + ': ' + refused + ' of 4 refused');
       for (const [i, c] of clicks.entries()) {

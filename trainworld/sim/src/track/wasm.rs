@@ -46,6 +46,8 @@ pub struct TrackApi {
     kept: kept::Kept,
     /// T-4249: an edit since `take_service_moved` rebuilt, rescheduled or re-timed some line's service
     service_moved: bool,
+    /// T-4456: the trips of the last hours asked for, per line (`wasm/trip_memo.rs`)
+    trip_memo: std::cell::RefCell<trip_memo::TripMemo>,
     /// T-4113: each line's stamp as `take_changed_lines` last took it (`TrackApi::stamped`)
     stamps: Vec<Option<u64>>,
     stamps_off: bool,
@@ -450,6 +452,7 @@ impl TrackApi {
             touched: Default::default(),
             kept: Default::default(),
             service_moved: true,
+            trip_memo: Default::default(),
             stamps: vec![],
             stamps_off: false,
             stamps_peeked: None,
@@ -614,7 +617,12 @@ impl TrackApi {
     /// The hour `[epoch, epoch + 3600)` of the boarding account, lined up with `trips(epoch)`
     /// (`Boarding::hour` has the layout). Brings the account up to date first.
     pub fn boarding_hour(&mut self, epoch: f64) -> Vec<f32> {
-        self.boarding.hour(&self.w.net, &self.w.svc, epoch)
+        let (trips, vers) = self.trip_memo.get_mut().hour_with_versions(&self.w.net, &self.w.svc, epoch);
+        self.boarding.hour_with(&self.w.net, &self.w.svc, epoch, trips, vers)
+    }
+    /// T-4456: `boarding_hour_kept` in one walk with nothing kept per line, for `?patch=check`.
+    pub fn boarding_hour_whole(&self, epoch: f64) -> Vec<f32> {
+        self.boarding.hour_whole(&self.w.net, &self.w.svc, epoch, &self.w.svc.trips(&self.w.net, epoch, epoch + 3600.0))
     }
     /// Work out at most `max_lines` out-of-date lines of the account; true if more remain. The
     /// clock worker steps through new riders this way between messages (T-164).
@@ -625,7 +633,8 @@ impl TrackApi {
     /// `Boarding::hour_kept`): a line out of date for new riders alone gives its last loads until `boarding_step`
     /// reaches it, so an edit's trips never wait for every line's account after new riders.
     pub fn boarding_hour_kept(&mut self, epoch: f64) -> Vec<f32> {
-        self.boarding.hour_kept(&self.w.net, &self.w.svc, epoch)
+        let (trips, vers) = self.trip_memo.get_mut().hour_with_versions(&self.w.net, &self.w.svc, epoch);
+        self.boarding.hour_kept_with(&self.w.net, &self.w.svc, epoch, trips, vers)
     }
     /// T-4240: `boarding_step` for the lines whose service changed since their account (an edit's), leaving those
     /// out of date for new riders alone; true if more such lines are left.
@@ -1071,6 +1080,7 @@ mod legs;
 mod touched;
 mod kept;
 mod copy;
+mod trip_memo;
 
 /// What buying the cars the running lines need beyond `fleet` costs, US$M.
 fn trains_to_buy(w: &TrackWorld, fleet: [u32; FLEETS]) -> f64 {

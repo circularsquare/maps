@@ -6,7 +6,8 @@ import { PERIODS } from "../game/periods";
 import { headwaysFor, headwaysIn } from "../game/newLine";
 import { BOATS, MEDIUM, type Boat } from "../game/boats";
 import { NEIGHBOUR_FARE_M } from "../game/fareZones";
-import { assignBays, BAY_LOOKBACK_S, profileTimes } from "../map/terminalBays";
+import { assignBays, BAY_LOOKBACK_S, profileTimes, type ProfileTimes } from "../map/terminalBays";
+import { baysKept } from "./clockBays";
 import { NO_PAIRS, buildComplexes, pairKey, type Complexes } from "../game/complexes";
 import { ComplexBuilder, complexChanges, complexesDiffer, type ComplexInputs } from "../game/complexBuilder";
 import { buildingMembers, buildingsFrom, withBuildingLinks, type BuildingInput } from "../game/buildings";
@@ -127,7 +128,7 @@ function nextHourLater() {
   nextHourTimer = setTimeout(() => lapped("next hour's trips", () => {
     if (waits()) return whenNoneWaits(nextHourLater);
     if (!due() || !tripsPrelude()) return;
-    const at = [version, trackVersion], s = sliceTrips(h, rawTrips(), bayTimes());
+    const at = [version, trackVersion], s = sliceTrips(h, rawTrips(), lazyTimes(), api!.trip_versions());
     nextHourTimer = setTimeout(() => lapped("next hour's trips", () => {
       if (version !== at[0] || trackVersion !== at[1]) return nextHourLater();
       if (due()) sendSlice(s);
@@ -170,9 +171,11 @@ export function sendTrips(split = false, hours?: number[], withBoard = true) {
   if (!tripsPrelude()) return;
   if (!hours) sentHours.clear();
   if (split && !hours) nextHourLater();
-  const rawAt = rawTrips(), times = bayTimes();
-  for (const e of hours ?? (split ? [epoch] : [epoch, epoch + 3600])) sendSlice(sliceTrips(e, rawAt, times), withBoard);
+  const rawAt = rawTrips(), times = lazyTimes(), versions = api!.trip_versions();
+  for (const e of hours ?? (split ? [epoch] : [epoch, epoch + 3600])) sendSlice(sliceTrips(e, rawAt, times, versions), withBoard);
 }
+/** when the trips being sent began (DEV timing: `timing.sent` is the ms from then to each slice's post) */
+let sendStart = 0;
 /** what comes before any hour's slice; false if there is none to send */
 function tripsPrelude(): boolean {
   // (T-2404: a held follow-up's blueprint changes no line's run, so its trips are the same; any other waits, `sendTrips`)
@@ -184,6 +187,7 @@ function tripsPrelude(): boolean {
   timing.trips = 0;
   timing.board = 0;
   timing.bays = 0;
+  sendStart = performance.now();
   return true;
 }
 /** `TrackApi.trips` by hour, each asked once (T-2980: the hour before each one's too, for where trains stand at the
@@ -195,6 +199,11 @@ function rawTrips(): (e: number) => Float32Array {
     if (!r) raws.set(e, (r = api!.trips(e)));
     return r;
   };
+}
+/** `bayTimes`, worked out when the first hour's places ask (none redone: never) */
+function lazyTimes(): () => ReturnType<typeof bayTimes> {
+  let t: ReturnType<typeof bayTimes> | undefined;
+  return () => (t === undefined ? (t = bayTimes()) : t);
 }
 function bayTimes() {
   if (!termEnds.size) return null;
@@ -213,10 +222,18 @@ function bayTimes() {
 /** an hour's drawn trips: per trip, profile, departure, end and the departure its train takes next, relative to the
  * epoch (the end, T-206, and the next, T-245, go apart), and their places at the ends (T-2980) */
 interface TripSlice { e: number; trips: Float32Array; ends: Float32Array; nexts: Float32Array; bays: Float32Array }
-function sliceTrips(e: number, rawAt: (e: number) => Float32Array, times: ReturnType<typeof bayTimes>): TripSlice {
+function sliceTrips(e: number, rawAt: (e: number) => Float32Array, times: () => ReturnType<typeof bayTimes>, versions: Uint32Array): TripSlice {
   const tT = performance.now();
   const raw = rawAt(e), n = raw.length / 4;
-  const bays = assignBays(raw, e, times ? rawAt(e - BAY_LOOKBACK_S) : null, termEnds, (p) => times?.get(p));
+  // (T-4456: the places by line, redone for the lines an edit moved and the lines they share a platform group with)
+  const timesOf = (): ((p: number) => ProfileTimes | undefined) => { const t = times(); return (p) => t?.get(p); };
+  const bays = termEnds.size ? baysKept(api!, e, raw, rawAt(e - BAY_LOOKBACK_S), termEnds, versions, timesOf) : assignBays(raw, e, null, termEnds, timesOf());
+  if (patchMode === "check" && termEnds.size) {
+    const whole = assignBays(raw, e, rawAt(e - BAY_LOOKBACK_S), termEnds, timesOf());
+    // (thrown, so a check run's page errors show it)
+    if (!sameFloats(whole, bays)) throw new Error(`T-4456 check: the places kept by line differ from the whole pick (hour ${e})`);
+    if (!sameFloats(api!.trips_whole(e), raw)) throw new Error(`T-4456 check: the trips kept by line differ from the whole walk (hour ${e})`);
+  }
   timing.trips += performance.now() - tT;
   const trips = new Float32Array(n * 2), ends = new Float32Array(n), nexts = new Float32Array(n);
   for (let i = 0; i < n; i++) {
@@ -236,11 +253,13 @@ function sendSlice(s: TripSlice, withBoard = true) {
     // (T-4240: a line out of date for new riders alone with its last loads, so an edit's trips never wait for every
     // line's account; the last of `stepBoarding`'s steps sends the hours again with theirs)
     const board = a.boarding_hour_kept(e);
+    // (T-4456: the hour kept by line is the whole walk's, thrown so a check run's page errors show it)
+    if (patchMode === "check" && !sameFloats(board, a.boarding_hour_whole(e))) throw new Error(`T-4456 check: the boarding hour kept by line differs from the whole walk (hour ${e})`);
     shapeHour(e, board); // T-284: when this hour's fares land, read before the slice is sent
     timing.board += performance.now() - t0;
-    send({ kind: "trips", version, epoch: e, trips, ends, nexts, bays, board, boardMs: performance.now() - t0, redone: a.boarding_redone(), prepMs: prep.ms, prepMax: prep.max, ...(import.meta.env.DEV ? { timing: { trips: timing.trips, bays: timing.bays, board: timing.board } } : {}) }, [trips.buffer, ends.buffer, nexts.buffer, bays.buffer, board.buffer]);
+    send({ kind: "trips", version, epoch: e, trips, ends, nexts, bays, board, boardMs: performance.now() - t0, redone: a.boarding_redone(), prepMs: prep.ms, prepMax: prep.max, ...(import.meta.env.DEV ? { timing: { trips: timing.trips, bays: timing.bays, board: timing.board, sent: performance.now() - sendStart } } : {}) }, [trips.buffer, ends.buffer, nexts.buffer, bays.buffer, board.buffer]);
     prep = { ms: 0, max: 0 };
-  } else send({ kind: "trips", version, epoch: e, trips, ends, nexts, bays }, [trips.buffer, ends.buffer, nexts.buffer, bays.buffer]);
+  } else send({ kind: "trips", version, epoch: e, trips, ends, nexts, bays, ...(import.meta.env.DEV ? { timing: { trips: timing.trips, bays: timing.bays, board: timing.board, sent: performance.now() - sendStart } } : {}) }, [trips.buffer, ends.buffer, nexts.buffer, bays.buffer]);
   if (withBoard || !riders) sentHours.add(e);
 }
 

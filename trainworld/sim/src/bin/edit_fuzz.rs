@@ -500,7 +500,9 @@ fn reads(a: &mut TrackApi, now: f64, all: bool) {
         let _ = (a.markers_in(p), a.full_track_in(p));
     }
     for t in [now, now + 1800.0, now + 7200.0] {
-        let _ = a.trips(t);
+        // (T-4456: the trips kept by line are the whole walk's to the bit, after every edit)
+        let (kept, whole) = (a.trips(t), a.trips_whole(t));
+        assert!(kept.len() == whole.len() && kept.iter().zip(&whole).all(|(p, q)| p.to_bits() == q.to_bits()), "T-4456: the kept trips of {t} differ from the whole walk");
     }
     for &l in &lines {
         line_reads(a, l, now);

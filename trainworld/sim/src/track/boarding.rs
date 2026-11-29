@@ -542,6 +542,9 @@ pub struct Boarding {
     cursor: usize,
     /// T-4240: where `ensure_service_some` goes on from, likewise
     svc_cursor: usize,
+    /// T-4456: the last hours' arrays kept per line (`hour_blocks`)
+    kept_hours: Vec<hour::HourKept>,
+    hour_clock: u64,
     /// T-2707: per line id, the service key (`key`) its arrival masks were made for, and per run
     /// the masks (`line_masks`), which every kind of day's account shares
     masks: Vec<Option<(u64, [RunMasks; 2])>>,
@@ -948,7 +951,14 @@ impl Boarding {
     /// Between two events, the crowd grows at the steady rate plus the pulses.
     pub fn hour(&mut self, net: &Network, svc: &Service, epoch: f64) -> Vec<f32> {
         self.ensure(net, svc);
-        self.hour_as_is(net, svc, epoch)
+        self.hour_blocks(net, svc, epoch, &svc.trips(net, epoch, epoch + 3600.0), None)
+    }
+
+    /// `hour` with the hour's trips as `Service::trips` gives them, already worked out (T-4456: the model keeps them), and
+    /// each line's trips number (`TripMemo`), by which a line's share of the array is kept while its trips stand.
+    pub fn hour_with(&mut self, net: &Network, svc: &Service, epoch: f64, trips: &[Trip], vers: &[u32]) -> Vec<f32> {
+        self.ensure(net, svc);
+        self.hour_blocks(net, svc, epoch, trips, Some(vers))
     }
 
     /// T-4240: `hour`, bringing up to date only the accounts whose line's service changed (`ensure_service_some`): a
@@ -956,20 +966,26 @@ impl Boarding {
     /// its trips all the same (its service is the one they were worked out on).
     pub fn hour_kept(&mut self, net: &Network, svc: &Service, epoch: f64) -> Vec<f32> {
         self.ensure_service_some(net, svc, usize::MAX);
-        self.hour_as_is(net, svc, epoch)
+        self.hour_blocks(net, svc, epoch, &svc.trips(net, epoch, epoch + 3600.0), None)
     }
 
-    /// `hour` from the accounts as they are.
-    fn hour_as_is(&mut self, net: &Network, svc: &Service, epoch: f64) -> Vec<f32> {
+    /// `hour_kept` with the hour's trips worked out already (`hour_with`).
+    pub fn hour_kept_with(&mut self, net: &Network, svc: &Service, epoch: f64, trips: &[Trip], vers: &[u32]) -> Vec<f32> {
+        self.ensure_service_some(net, svc, usize::MAX);
+        self.hour_blocks(net, svc, epoch, trips, Some(vers))
+    }
+
+    /// The hour from the accounts as they are, worked out in one walk with no line's share kept: what `hour_blocks` must
+    /// equal to the bit (the check, the fuzz and the tests compare them).
+    pub fn hour_whole(&self, net: &Network, svc: &Service, epoch: f64, trips: &[Trip]) -> Vec<f32> {
         let game = epoch;
         let mut pulses: Vec<(f32, f32, f32, f32)> = vec![];
         // the hour's kind of day (T-260) in each line's local time (T-309): every trip and
         // platform of the line reads that day's account, at its local hour
         let shift = |l: usize| svc.lines.get(l).map_or(0.0, |ls| ls.shift);
-        let trips = svc.trips(net, epoch, epoch + 3600.0);
         let mut offs: Vec<f32> = Vec::with_capacity(trips.len() * 2);
         let mut loads: Vec<f32> = vec![];
-        for t in &trips {
+        for t in trips {
             let day = self.kind_at(epoch + shift(t.line as usize), t.line as usize);
             offs.push(self.trip_loads(t, day, &mut loads));
             offs.push(svc.lines[t.line as usize].prof_of(t.run as usize, t.level as usize, t.var).duration as f32);
@@ -1909,5 +1925,6 @@ fn simulate_carry(net: &Network, svc: &Service, l: usize, r: usize, lr: &LineRid
 }
 
 mod day;
+mod hour;
 #[cfg(test)]
 mod tests;
