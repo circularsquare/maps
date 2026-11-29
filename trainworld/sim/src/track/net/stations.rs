@@ -4,9 +4,15 @@
 //! read by node is the station at that stop node, and a platform's id stays its stop node's.
 
 use super::*;
-use crate::track::compile::TrackId;
+use crate::track::compile::{TrackId, WAY_AB, WAY_BA};
 
 impl Network {
+    /// The way (`WAY_*`) of a piece platform `k` serves where `along` is `one_for_travel` of the heading there: platform
+    /// 0 carries trains along the node's axis, 1 against it.
+    pub(crate) fn platform_way(along: u8, k: usize) -> u8 {
+        if along as usize == k + 1 { WAY_AB } else { WAY_BA }
+    }
+
     // ---- the station at a node, field by field (0, false, empty or None where there is none)
 
     /// The station at stop node `n`.
@@ -270,7 +276,7 @@ impl Network {
         let s = mid.clamp(0.0, self.edge_len[e as usize]);
         let along = one_for_travel(geom::pos_at(self.edge_pieces(e), s).2);
         // platform k serves trains along the node's axis (0) or against it (`anchor_laid`): one way of the piece
-        let need = |k: usize| if along as usize == k + 1 { crate::track::compile::WAY_AB } else { crate::track::compile::WAY_BA };
+        let need = |k: usize| Self::platform_way(along, k);
         let keys: Vec<(usize, u8)> = at.axis.iter().enumerate().filter_map(|(k, a)| match a { Some(PlatformAt::On { key, .. }) => Some((k, *key)), _ => None }).collect();
         // a platform whose track is gone or still in the blueprint, a one-track station's whose track no longer
         // runs the way its trains go (a held track given its own way at Construct), both on one track where
@@ -305,7 +311,9 @@ impl Network {
         self.anchor_laid_on(&self.edge_recs[e as usize], th, e, mid, one, planned)
     }
     /// `anchor_laid` for a piece's tracks `tracks` that run at heading `th` where the platforms' middle is (the
-    /// old-save converter lays them on a piece not yet recorded).
+    /// old-save converter lays them on a piece not yet recorded). On a piece with ways of its own (T-4038) the running
+    /// side's track may run the other way, so a platform goes on the track running its way nearest the running side's
+    /// (the running side's own where it does), and on the running side's where no track runs that way.
     pub fn anchor_laid_on(&self, tracks: &super::super::tracks::Tracks, th: f64, e: u32, mid: f64, one: u8, planned: bool) -> [Option<PlatformAt>; 2] {
         let mut at = [None; 2];
         let recs: Vec<&super::super::tracks::TrackRec> = tracks.recs().iter().filter(|r| planned || !r.planned).collect();
@@ -314,9 +322,19 @@ impl Network {
             return at;
         }
         let ab = if self.right_hand { n - 1 } else { 0 };
-        let slots = if one_for_travel(th) == 1 { [ab, n - 1 - ab] } else { [n - 1 - ab, ab] };
-        for (k, &i) in slots.iter().enumerate() {
+        let along = one_for_travel(th);
+        let slots = if along == 1 { [ab, n - 1 - ab] } else { [n - 1 - ab, ab] };
+        // the ways as the tracks run now: a track held until Construct runs both (`Tracks::holds`)
+        let ways = tracks.ways(self.right_hand);
+        let runs = |r: &super::super::tracks::TrackRec| {
+            let s = tracks.slot_of(r.key).map_or(0, usize::from);
+            if !planned && tracks.holds(s) { WAY_AB | WAY_BA } else { ways[s] }
+        };
+        for (k, &d) in slots.iter().enumerate() {
             if one == 0 || one as usize == k + 1 {
+                // platform k carries trains along the node's axis (0) or against it
+                let need = Self::platform_way(along, k);
+                let i = (0..n).filter(|&j| runs(recs[j]) & need != 0).min_by_key(|&j| (j.abs_diff(d), j)).unwrap_or(d);
                 at[k] = Some(PlatformAt::On { piece: e, key: recs[i].key, mid });
             }
         }

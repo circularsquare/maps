@@ -774,7 +774,7 @@ Full design, numbers and sources: `notes/T-008.md`.
 - **One-track stations** (T-3332, notes/T-3332.md; `StationData::one`, `wasm/onetrack.rs`): a station's
   platform on one track only (a **one way station**; both tracks is a **two way station**), placed with the station
   bar's Single platform (T-3963) and switched in the station panel's platform picture (a platform block removed or a dashed box added, ui-inspectors.md "Station view"; T-3964). On double track (each pair of quad) the platform is on
-  the track nearer the pointer, so it serves one way: trains running that way stop, trains the other way
+  the track nearer the pointer, so it serves one way (on a piece with ways of its own, the way that track runs, T-4691): trains running that way stop, trains the other way
   run past on the other track (a **pass**: `Run::pass`, kept in every per-stop array, timed as the train
   goes by, no dwell; capacity gives the other track no platform). A line through it both ways stops the
   way it can; a line ending there, turning back there or a one-way loop must arrive on the platform's
@@ -945,7 +945,7 @@ track, on three or more the two outer ones, a one-track station's on the track n
 the piece written in parts at the new cut in the same edit. A split of its piece moves the anchors past it to the far
 half and renumbers the parts; a join carries them onto the joined piece at the same place; an edit that lays the
 piece again (a drag, a level) keeps each anchor's middle by chainage and moves its node there, and its platforms go
-where `anchor_at` lays them when one's track is gone or still in the blueprint, both stand on one track of more, or a
+where `anchor_at` lays them (each on a track running its way, the running side's where that does, else the nearest that does; T-4691) when one's track is gone or still in the blueprint, both stand on one track of more, or a
 one-track station's track no longer runs its trains' way (Construct giving a held track its own way); Add a track,
 Construct and a way change plan their lines with the platforms moved so (`way_lines`, T-4628). Removing one makes the
 two parts either side one again on every line over the piece, and removing a piece removes its anchors. Dragged

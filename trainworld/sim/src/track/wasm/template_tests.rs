@@ -61,6 +61,59 @@ fn t4675_one_way_single_gets_one_platform() {
     assert_eq!(a.w.net.node_platforms(anchors(&a)[0]).count(), 2);
 }
 
+/// T-4691: a double with ways of its own (A A, or the running side's lanes swapped): a station lays its platform for a
+/// way on a track running that way, and one platform goes on the track under the pointer, whichever way it runs.
+#[test]
+fn t4691_station_on_own_way_piece_takes_the_track_under_it() {
+    use crate::track::compile::{WAY_AB, WAY_BA};
+    for rh in [true, false] {
+        for swapped in [false, true] {
+            let mut a = TrackApi::new(-73.985, 40.758, rh);
+            a.set_cash(1e9);
+            let e = route(&mut a, 2);
+            let orig = a.w.net.slot_ways(e);
+            // A A, then with the second track made the other way: the running side's lanes swapped
+            assert_eq!(a.set_tracks_way(&[e], &[0], &[orig[1]]), 0, "{}", a.issues());
+            if swapped {
+                assert_eq!(a.set_tracks_way(&[e], &[1], &[orig[0]]), 0, "{}", a.issues());
+            }
+            assert!(a.w.net.edge_recs[e as usize].own_ways(), "rh {rh}, swapped {swapped}");
+            let ways = a.w.net.slot_ways(e);
+            let (mid, th) = (a.w.net.edge_len[e as usize] / 2.0, geom::pos_at(a.w.net.edge_pieces(e), a.w.net.edge_len[e as usize] / 2.0).2);
+            let along = crate::track::net::one_for_travel(th);
+            // each platform of a two-platform station is on a track running its way, the nearest to the running side's
+            let at = a.w.net.anchor_at(e, mid, 0);
+            let recs = a.w.net.edge_recs[e as usize].recs().to_vec();
+            for k in 0..2 {
+                let Some(PlatformAt::On { key, .. }) = at[k] else { panic!("no platform {k}") };
+                let s = recs.iter().position(|r| r.key == key).unwrap();
+                let need = if along as usize == k + 1 { WAY_AB } else { WAY_BA };
+                if ways.iter().any(|&w| w & need != 0) {
+                    assert!(ways[s] & need != 0, "rh {rh}, swapped {swapped}: platform {k} on slot {s} of {ways:?}");
+                }
+            }
+            // one platform where the pointer is: on each track in turn, the track it is over
+            for left in [3.0, -3.0] {
+                let mut b = TrackApi::new(-73.985, 40.758, rh);
+                b.set_cash(1e9);
+                let e = route(&mut b, 2);
+                assert_eq!(b.set_tracks_way(&[e], &[0], &[orig[1]]), 0, "{}", b.issues());
+                if swapped {
+                    assert_eq!(b.set_tracks_way(&[e], &[1], &[orig[0]]), 0, "{}", b.issues());
+                }
+                let (x, y, px, py) = beside(&b, e, left);
+                assert_eq!(b.add_station_as(3, e, x, y, 200, "M".into(), TEMPLATE_SINGLE, px, py), 0, "{}", b.issues());
+                let m = anchors(&b)[0];
+                // slot 0 is the left track
+                assert_eq!(slots(&b, m, e), vec![if left > 0.0 { 0 } else { 1 }], "rh {rh}, swapped {swapped}, pointer {left} m left");
+                let (_, mid) = b.w.net.anchor_of(m).unwrap();
+                let d = b.w.net.station_data(m).unwrap();
+                assert!(b.w.net.anchor_followed(e, mid, d.one, &d.at, true).is_none(), "settled");
+            }
+        }
+    }
+}
+
 #[test]
 fn t3963_templates_on_one_and_two_tracks() {
     let mut a = api();

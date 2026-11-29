@@ -1529,10 +1529,48 @@ impl TrackApi {
         if tracks == 1 {
             return Some(if e == u32::MAX { 1 } else { self.single_one(e, s) });
         }
+        if e != u32::MAX {
+            if let Some((one, _)) = self.own_way_pick(e, s, pt) {
+                return Some(one);
+            }
+        }
         // the lane left of the heading carries trains against it on right-hand track
+        Some(self.lane_one_at(th, pt, x, y))
+    }
+
+    /// `one_at` by the running side's lanes: the one nearer `pt` (a point (x, y) of heading `th` on the piece).
+    fn lane_one_at(&self, th: f64, pt: [f64; 2], x: f64, y: f64) -> u8 {
         let left = th.cos() * (pt[1] - y) - th.sin() * (pt[0] - x) > 0.0;
-        let along = left != net.right_hand;
-        Some(crate::track::net::one_for_travel(if along { th } else { th + std::f64::consts::PI }))
+        let along = left != self.w.net.right_hand;
+        crate::track::net::one_for_travel(if along { th } else { th + std::f64::consts::PI })
+    }
+
+    /// T-4691: on a piece with ways of its own, where the pointer picks one platform at chainage `s`: the track under it
+    /// (its key) and `StationData::one` for the way that track runs (the running side's lane when it runs both). None
+    /// elsewhere, and where that track is still in the blueprint.
+    fn own_way_pick(&self, e: u32, s: f64, pt: [f64; 2]) -> Option<(u8, u8)> {
+        let net = &self.w.net;
+        if !net.edge_ok(e) || !net.edge_recs[e as usize].own_ways() {
+            return None;
+        }
+        let recs = net.edge_recs[e as usize].recs();
+        let under = (self.pointer_slot(e, s, pt).round().max(0.0) as usize).min(recs.len() - 1);
+        if recs[under].planned {
+            return None;
+        }
+        let (x, y, th) = geom::pos_at(net.edge_pieces(e), s.clamp(0.0, net.edge_len[e as usize]));
+        let (lane, way) = (self.lane_one_at(th, pt, x, y), net.slot_ways(e)[under]);
+        let along = crate::track::net::one_for_travel(th);
+        [lane, 3 - lane].into_iter().find(|&c| Network::platform_way(along, c as usize - 1) & way != 0).map(|c| (c, recs[under].key))
+    }
+
+    /// The slot of piece `e`'s tracks `pt` is over at chainage `s`, fractional: slots run from the left looking a to b,
+    /// TRACK_PITCH_M apart about the centre line.
+    fn pointer_slot(&self, e: u32, s: f64, pt: [f64; 2]) -> f64 {
+        let net = &self.w.net;
+        let (x, y, th) = geom::pos_at(net.edge_pieces(e), s.clamp(0.0, net.edge_len[e as usize]));
+        let left = ((pt[0] - x) * -th.sin() + (pt[1] - y) * th.cos()) / net.k_at(y);
+        (net.edge_recs[e as usize].recs().len() as f64 - 1.0) / 2.0 - left / crate::track::params::TRACK_PITCH_M
     }
 
     /// The joint a station at chainage `s` of edge `e` goes on (T-1964): one within a split's 5 m
@@ -1635,11 +1673,17 @@ impl TrackApi {
         let net = &self.w.net;
         let recs = net.edge_recs[e as usize].recs();
         let n = recs.len();
+        // T-4691: one platform on a piece with ways of its own is on the track under the pointer (`one_at` chose `one` so)
+        if let (TEMPLATE_SINGLE, Some(pt)) = (pick.template, pick.pt) {
+            if let Some((c, key)) = self.own_way_pick(e, mid, pt).filter(|x| x.0 == one) {
+                let mut at = [None; 2];
+                at[c as usize - 1] = Some(PlatformAt::On { piece: e, key, mid });
+                return at;
+            }
+        }
         let Some(pt) = pick.pt.filter(|_| n >= 3 && net.edge_ok(e)) else { return net.anchor_at(e, mid, one) };
-        let (x, y, th) = geom::pos_at(net.edge_pieces(e), mid.clamp(0.0, net.edge_len[e as usize]));
-        // the pointer's slot, fractional: slots run from the left looking a to b, TRACK_PITCH_M apart about the centre line
-        let left = ((pt[0] - x) * -th.sin() + (pt[1] - y) * th.cos()) / net.k_at(y);
-        let f = (n as f64 - 1.0) / 2.0 - left / crate::track::params::TRACK_PITCH_M;
+        let th = geom::pos_at(net.edge_pieces(e), mid.clamp(0.0, net.edge_len[e as usize])).2;
+        let f = self.pointer_slot(e, mid, pt);
         let last = n - 1;
         let under = (f.round().max(0.0) as usize).min(last);
         let (i, j) = if pick.template == TEMPLATE_ISLAND {
