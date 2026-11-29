@@ -1,6 +1,7 @@
 """T-1765: the origin world_plan's rule (densest GHSL pixel of the unit the zone leads with, outside metro packs) gives
 each named zone row, without a replan. python new_origins.py id [id...] -> JSON lines {id: [lon, lat]} in out file argv: --out f
---apply writes them into the live plan under its lock, for planned rows only, the old one kept as source.origin_was (T-1738)."""
+--apply writes them into the live plan under its lock, for planned rows only, the old one kept as source.origin_was (T-1738).
+For shipped rows, pass the --out file to world_run.py run --rebuild as --origins."""
 import json
 import pickle
 import sys

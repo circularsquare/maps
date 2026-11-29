@@ -58,7 +58,9 @@ from the registry; otherwise it backs up the shared files and the packs of every
 touches (`tools/country/backup.py T123 <batch>`; Istanbul's is about 2 GB, Beijing with Guangzhou 3.6 GB), then sets
 the rows planned and claims them in one plan write, so no other run or replan takes them in between. The old pack
 serves until the new one gates; the run joins and freezes as any run does. It exits 3 when a row ends unshipped,
-printing the `restore.py` command that undoes the batch (only while nothing else has written since). A queue job
+printing the `restore.py` command that undoes the batch (only while nothing else has written since). `--origins f.json`
+(`{id: [lon, lat]}`, as `checks/zone_new_origins.py --out` writes) gives rows a new origin in that same plan write, the
+old one kept as `source.origin_was` (T-1765). A queue job
 for it (`tools/rebuildq.py`) takes `"locks": "own"` and `"backup": false`.
 
 ### Several countries and zone rows

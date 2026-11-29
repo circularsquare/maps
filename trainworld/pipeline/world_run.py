@@ -18,6 +18,9 @@ agent judgement (docs/world-run.md "Running the pipeline"; design notes/T-535.md
                               takes them between. The old pack serves until the new one gates. The
                               run exits 3 if any of them ends unshipped (restore.py names the undo).
                               With `plan`, what it would do; nothing written.
+             --origins f.json with --rebuild, {id: [lon, lat]}: those rows' new origins, set in the
+                              same plan write (old kept as source.origin_was; T-1765,
+                              checks/zone_new_origins.py --out makes one)
     options  --jobs N         cores in all (default 2; 12 only on an overnight run Anita approves)
              --workers W      rows built at once (default N, each step on one thread: a build
                               step uses about 0.9 cores whatever threads it is given, T-966)
@@ -577,6 +580,8 @@ class Run:
     def select(self):
         rows = sorted(self.rows(), key=lambda r: r["order"])
         busy = {r["id"]: self.claimed(r) for r in rows if self.claimed(r)}
+        if self.o.get("origins") and not self.o.get("rebuild"):
+            raise SystemExit("--origins goes with --rebuild only")
         if self.o.get("rebuild"):
             return self.rebuild_rows(rows, busy)
         if self.o.get("rows"):
@@ -622,9 +627,21 @@ class Run:
                 bad.append(f"{w}: {r['status']}" + (" (join it first)" if r["status"] == "gated" else ""))
             elif r["status"] == "shipped" and w not in reg:
                 bad.append(f"{w}: shipped but not in the registry")
+        bad += [f"{w}: in --origins but not in --rows" for w in self.new_origins() if w not in want]
         if bad:
             raise SystemExit("--rebuild refused, nothing changed: " + "; ".join(bad))
         return [r for r in rows if r["id"] in want]
+
+    def new_origins(self):
+        """T-1765: --origins f.json, {id: [lon, lat]}: the origin each rebuilt row takes, set in the claim's plan
+        write (the old one kept as source.origin_was), so a refused or unstarted run leaves the plan as it was."""
+        if not self.o.get("origins"):
+            return {}
+        d = json.loads(Path(self.o["origins"]).read_text(encoding="utf-8"))
+        bad = [k for k, v in d.items() if not (isinstance(v, list) and len(v) == 2 and -180 <= v[0] <= 180 and -90 <= v[1] <= 90)]
+        if bad:
+            raise SystemExit(f"--origins: not [lon, lat]: {bad}")
+        return d
 
     def rebuild_backup(self, ids, dry=False):
         """T-4659: backup.py of the shared files and of every country the rows' joint solve touches (its
@@ -651,6 +668,7 @@ class Run:
         """Mark the rows as this run's, under the plan lock; rows another live run claimed in the
         meantime are dropped. Returns the rows kept. With --rebuild, shipped and parked rows are set
         planned in the same write (T-4659), the status they had kept in run.rebuilt_from."""
+        origins = self.new_origins()
         with self.held("plan", "claim rows"):
             doc = shared().read_json(self.plan_path)
             by = {r["id"]: r for r in doc["metros"] if r.get("units")}
@@ -666,6 +684,10 @@ class Run:
                     cur["run"]["rebuilt_from"] = cur["status"]
                     cur["status"] = "planned"
                     cur.setdefault("source", {})["rebuilt_for"] = self.o["rebuild"]
+                if r["id"] in origins and cur["origin"] != origins[r["id"]]:
+                    cur.setdefault("source", {})["origin_was"] = cur["origin"]
+                    cur["origin"] = origins[r["id"]]
+                    print(f"  {cur['id']}: origin {cur['source']['origin_was']} -> {cur['origin']}", flush=True)
                 keep.append(r)
             shared().write_atomic(self.plan_path, json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
         return keep
@@ -704,9 +726,11 @@ class Run:
     def dry(self):
         rows = self.select()
         if self.o.get("rebuild"):
+            origins = self.new_origins()
             for r in rows:
                 print(f"--rebuild {self.o['rebuild']}: {r['id']} {r['name']} {r['status']}"
-                      f"{' -> planned' if r['status'] != 'planned' else ''}")
+                      f"{' -> planned' if r['status'] != 'planned' else ''}"
+                      f"{'; origin ' + str(r['origin']) + ' -> ' + str(origins[r['id']]) if r['id'] in origins else ''}")
             self.rebuild_backup([r["id"] for r in rows], dry=True)
         regs = self.regions(rows)
         print(f"{len(rows)} rows in {len(regs)} regions; jobs {self.jobs}: {self.workers} at a time, {self.threads} threads each; "
@@ -1919,7 +1943,8 @@ def parse(argv):
     flags = {"--no-browser": "no_browser", "--keep-downloads": "keep_downloads", "--no-join": "no_join",
              "--build-only": "build_only", "--market-only": "market_only"}
     valued = {"--ids": "ids", "--from-log": "from_log", "--rows": "rows", "--countries": "countries", "--limit": "limit", "--jobs": "jobs",
-              "--port": "port", "--root": "root", "--workers": "workers", "--coarse": "coarse", "--rebuild": "rebuild"}
+              "--port": "port", "--root": "root", "--workers": "workers", "--coarse": "coarse", "--rebuild": "rebuild",
+              "--origins": "origins"}
     i = 0
     while i < len(argv):
         a = argv[i]
