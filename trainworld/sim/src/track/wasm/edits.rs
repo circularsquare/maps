@@ -75,6 +75,10 @@ impl TrackApi {
         if !self.answer_first {
             return self.run_free(op, false);
         }
+        // T-4442: train work that cannot begin again with this click owed too is finished first
+        if !self.w.owed_rejoins() {
+            self.pay_owed();
+        }
         self.edit_start();
         match self.w.commit_local(op.clone()) {
             Ok(Local::Answered(r)) => self.settle(Ok((r, 0.0)), None),
@@ -93,8 +97,8 @@ impl TrackApi {
     }
 
     /// T-4442: one piece of `pay_owed` (`TrackWorld::settle_owed_step`); whether more is left. The trains running are
-    /// noted when the first piece begins, and kept through clicks owed together after it (which begin the work again on
-    /// services it already rebuilt), so a run's trains are noted when its train work runs, as one click's are.
+    /// noted in a piece of their own before the first, and kept through clicks owed together after it (which begin the
+    /// work again), so a run's trains are noted when its train work runs, as one click's are.
     fn pay_owed_step(&mut self) -> bool {
         self.settled_running |= self.w.owes_trains();
         // (another run's, worked out by a path that did not come here: `settle_owed_here`)
@@ -107,6 +111,7 @@ impl TrackApi {
             if self.owed_from.is_none() {
                 let at = self.now;
                 self.owed_from = Some((self.w.svc.before_edit(&self.w.net, at), line_car_value(&self.w), at, run));
+                return true;
             }
             if self.w.settle_owed_step() {
                 return true;
@@ -141,6 +146,13 @@ impl TrackApi {
     /// in what they worked out, so a click can come between them; whether more is left.
     pub fn settle_owed_step(&mut self) -> bool {
         self.pay_owed_step()
+    }
+
+    /// T-4442: the piece `settle_owed_step` runs next, for the clock worker's laps: 0 the trains running noted, then
+    /// 1 + `TrackWorld::owed_piece`.
+    pub fn owed_piece(&self) -> u32 {
+        let run = self.w.owed_run();
+        if self.owed_from.as_ref().map_or(true, |f| f.3 != run) { 0 } else { 1 + self.w.owed_piece() }
     }
 
     /// T-4272: the services answered edits owe, worked out (`pay_owed`): the clock worker's first step after their

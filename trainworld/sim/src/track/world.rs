@@ -315,17 +315,23 @@ struct Owed {
     part: Option<Part>,
 }
 
-/// T-4442: owed train work begun: what it read before its first piece, and its pieces done. `stale`: a click was owed
-/// together since, so it begins again over all of them, from what it read before the run (only pieces that set no rate
-/// come before a click can: the weekdays' services and their weekend copy rebuilt).
+/// T-4442: owed train work begun: what it read before its first piece, and how many pieces are done (`stage`). `stale`:
+/// a click was owed together since, so it begins again over all of them, from what it read before the run; after the
+/// settle (`RATES_SET`), with the rates and departures put back as they were then (`put_back_run`).
 struct Part {
-    weekend: bool,
+    stage: u8,
     stale: bool,
     before: Vec<Option<LineRates>>,
     solved: bool,
+    /// no weekend service before the run (its weekend settle makes one)
+    rest_none: bool,
     ahead: Ahead,
     begun: Begun,
 }
+
+/// T-4442: `Part::stage` from which the owed work has set rates: the weekdays' services, their weekend copy, then the
+/// settle and placing are done, the timing is next.
+const RATES_SET: u8 = 3;
 
 /// T-4442: what `services_after` worked out up to the weekdays' services rebuilt (`services_begin`), for its pieces after.
 struct Begun {
@@ -339,6 +345,10 @@ struct Begun {
     before: Option<Vec<DemandView>>,
     restored: Option<(Vec<(u32, LineRates)>, Vec<u32>)>,
     svc: super::service::ServiceDirty,
+    /// T-4442: the lines a run begun again after its settle put back (`put_back_run`), rescheduled with the rebuild
+    put: Vec<u32>,
+    /// T-3542: the lines whose hours fall into the slots otherwise (`mix_moved`), taken at the first piece
+    mixed: Vec<u32>,
 }
 
 /// T-4272: how an edit answered from what it touches went (`commit_local`).
@@ -2289,6 +2299,7 @@ impl TrackWorld {
     /// line's trains too, so a click that comes before the train work of the one before has run, or between its pieces
     /// (`settle_owed_step`), never waits for it: they are worked out as one edit.
     pub fn commit_local(&mut self, op: Op) -> Result<Local, Vec<Issue>> {
+        debug_assert!(self.owed_rejoins(), "a click owed with train work it cannot begin again (`owed_rejoins`)");
         let (cost_before, built_before) = self.net.total_and_built_cost();
         let (inv, t, der) = self.apply_checked(op, true)?;
         if !t.schedules.is_empty() || !t.weekend.is_empty() || sets_rates(&self.net, &inv) {
@@ -2336,6 +2347,54 @@ impl TrackWorld {
         self.owed.as_ref().map_or(0, |o| o.run)
     }
 
+    /// T-4442: whether a click can be owed together with the train work owed now: always, but once its settle has dropped
+    /// the weekend service it began from (the weekends worked out on their own or not otherwise than before the run),
+    /// which `put_back_run` cannot put back; then the work is finished before the click.
+    pub fn owed_rejoins(&self) -> bool {
+        match self.owed.as_ref().and_then(|o| o.part.as_ref()) {
+            Some(p) if p.stage >= RATES_SET => p.rest_none || (self.svc_rest.is_some() && self.net.rest_solved == p.solved),
+            _ => true,
+        }
+    }
+
+    /// T-4442: the piece of the owed train work `settle_owed_step` runs next: 0 the weekdays' services (begun or begun
+    /// again), 1 their weekend copy, 2 the settle and placing, 3 the timing.
+    pub fn owed_piece(&self) -> u32 {
+        match self.owed.as_ref().and_then(|o| o.part.as_ref()) {
+            Some(p) if !p.stale => p.stage as u32,
+            _ => 0,
+        }
+    }
+
+    /// T-4442: owed train work begun again after its settle set rates (`Part::stage`): every line's rates, trains, pacing,
+    /// what the settle kept and departures as they were before the run (`before`), the weekends settled on their own or
+    /// not as then (`solved`), and no weekend service if there was none (`rest_none`), so the work begun again starts
+    /// where one piece for every click owed would. The lines put back, which the rebuild reschedules (as an undo's).
+    fn put_back_run(&mut self, before: &[Option<LineRates>], solved: bool, rest_none: bool) -> Vec<u32> {
+        let now = self.line_rates_all();
+        let set: Vec<(u32, LineRates)> = before.iter().enumerate()
+            .filter_map(|(l, b)| b.as_ref().filter(|b| now.get(l).and_then(|x| x.as_ref()) != Some(*b)).map(|b| (l as u32, b.clone())))
+            .collect();
+        let lines = self.put_rates(&set);
+        self.put_phases(&set);
+        // as the settle before the run left them (a rebuilt service starts from the counts set)
+        for &l in &lines {
+            let i = l as usize;
+            if self.net.line_trains[i].is_some() {
+                let t = self.net.slot_trains(i);
+                if let Some(s) = self.svc.lines.get_mut(i) {
+                    s.trains = t;
+                }
+            }
+        }
+        self.net.rest_solved = solved;
+        if rest_none {
+            self.svc_rest = None;
+        }
+        self.svc.note_changed(&lines);
+        lines
+    }
+
     /// T-4272: `settle_owed` where a commit, an undo or redo or a trial reaches owed services its caller did not work out
     /// first (`TrackApi::pay_owed`): what they touched still reaches the caller (`take_owed_done`), but no train running
     /// now is noted, so only services that move none may be left to this.
@@ -2358,31 +2417,43 @@ impl TrackWorld {
     }
 
     /// T-4442: one piece of the owed train work (`settle_owed`), so a click can come between them: the weekdays' services
-    /// rebuilt, their weekend copy, then the settle, placing and timing. Whether more is left. A click owed together
+    /// rebuilt, their weekend copy, the settle and placing, then the timing. Whether more is left. A click owed together
     /// before the last piece begins it again over every click owed, from what was read before the first piece.
     pub fn settle_owed_step(&mut self) -> bool {
         let Some(mut o) = self.owed.take() else { return false };
         match o.part.take() {
-            Some(mut p) if !p.stale && !p.weekend => {
-                self.services_weekend(&p.begun, &o.der);
-                p.weekend = true;
+            Some(mut p) if !p.stale && p.stage < RATES_SET => {
+                if p.stage == 1 {
+                    self.services_weekend(&p.begun, &o.der);
+                } else {
+                    self.services_settle(&mut p.begun, &o.t, &p.ahead);
+                }
+                p.stage += 1;
                 o.part = Some(p);
                 self.owed = Some(o);
                 true
             }
             Some(p) if !p.stale => {
-                let dirty = self.services_end(p.begun, &o.t, o.der, &p.ahead);
+                let dirty = self.services_time(p.begun, &o.t, o.der, &p.ahead);
                 self.owed_worked(o.first, o.run, o.later, &p.before, p.solved, dirty);
                 false
             }
             p => {
-                let (before, solved, ahead, prev) = match p {
-                    Some(p) => (p.before, p.solved, p.ahead, Some(p.begun)),
-                    None => (self.line_rates_all(), self.net.rest_solved, self.ahead(None), None),
+                let (before, solved, rest_none, ahead, prev) = match p {
+                    Some(mut p) => {
+                        if p.stage >= RATES_SET {
+                            let put = self.put_back_run(&p.before, p.solved, p.rest_none);
+                            p.begun.put.extend(put);
+                            p.begun.put.sort_unstable();
+                            p.begun.put.dedup();
+                        }
+                        (p.before, p.solved, p.rest_none, p.ahead, Some(p.begun))
+                    }
+                    None => (self.line_rates_all(), self.net.rest_solved, self.svc_rest.is_none(), self.ahead(None), None),
                 };
                 match self.services_begin(&o.t, &o.der, &ahead, prev) {
                     Ok(begun) => {
-                        o.part = Some(Part { weekend: false, stale: false, before, solved, ahead, begun });
+                        o.part = Some(Part { stage: 1, stale: false, before, solved, rest_none, ahead, begun });
                         self.owed = Some(o);
                         true
                     }
@@ -2626,7 +2697,12 @@ impl TrackWorld {
         let reslotted = self.net.refresh_slots();
         // T-3542: a line whose hours fall into the slots otherwise (its hours, its rows) settles
         // afresh: what kept it no longer says where its rates go
-        let moved = std::mem::take(&mut self.net.mix_moved);
+        let mut moved = std::mem::take(&mut self.net.mix_moved);
+        if let Some(p) = &prev {
+            moved.extend_from_slice(&p.mixed);
+            moved.sort_unstable();
+            moved.dedup();
+        }
         if !moved.is_empty() {
             self.net.settle_kept.retain(|k| !moved.contains(&k.0));
             self.net.settle_kept_rest.retain(|k| !moved.contains(&k.0));
@@ -2681,6 +2757,12 @@ impl TrackWorld {
             schedules.sort_unstable();
             schedules.dedup();
         }
+        // T-4442: and those a run begun again put back, whose services the settle had moved
+        if let Some(p) = prev.as_ref().filter(|p| !p.put.is_empty()) {
+            schedules.extend_from_slice(&p.put);
+            schedules.sort_unstable();
+            schedules.dedup();
+        }
         // T-3646: the lines sharing track with what the edit changed, as they did before it: a line
         // removed, or moved off their track, shares none with them after it, yet they may run more
         let mut changed: Vec<u32> = lines.iter().chain(&t.schedules).copied().collect();
@@ -2698,7 +2780,7 @@ impl TrackWorld {
             }
         }
         let settles = cap_dirty || !lines.is_empty() || !schedules.is_empty();
-        let (seen, done) = prev.map_or((None, None), |p| (p.before, Some(p.svc)));
+        let (seen, done, put) = prev.map_or((None, None, vec![]), |p| (p.before, Some(p.svc), p.put));
         let before = seen.or_else(|| settles.then(|| self.demand_view()));
         // after the demand view, so what is put back counts for demand where it moved
         let restored = set.map(|(set, solved)| {
@@ -2720,7 +2802,7 @@ impl TrackWorld {
                 v.dedup();
             }
         }
-        Ok(Begun { lines, changed, was_sharing, schedules, cap_dirty, cap_nodes, settles, before, restored, svc })
+        Ok(Begun { lines, changed, was_sharing, schedules, cap_dirty, cap_nodes, settles, before, restored, svc, put, mixed: moved })
     }
 
     /// `services_after`'s weekend copy of what `services_begin` rebuilt (`mirror_weekend`), which sets no rate either.
@@ -2730,16 +2812,24 @@ impl TrackWorld {
         }
     }
 
-    /// The rest of `services_after`: the settle, the placing and the timing.
-    fn services_end(&mut self, b: Begun, t: &super::net::Touch, der: super::net::Derived, a: &Ahead) -> Dirty {
-        let Begun { lines, changed, was_sharing, schedules, before, restored, mut svc, .. } = b;
+    /// The rest of `services_after`: the settle and the placing (`services_settle`), then the timing (`services_time`).
+    fn services_end(&mut self, mut b: Begun, t: &super::net::Touch, der: super::net::Derived, a: &Ahead) -> Dirty {
+        self.services_settle(&mut b, t, a);
+        self.services_time(b, t, der, a)
+    }
+
+    /// `services_end` up to the timing: the settle and the departures placed. T-4442: it sets rates, so a click owed
+    /// together after it begins the train work again with them put back (`put_back_run`).
+    fn services_settle(&mut self, b: &mut Begun, t: &super::net::Touch, a: &Ahead) {
+        let Begun { lines, changed, was_sharing, schedules, before, restored, svc, .. } = b;
+        let (lines, changed, was_sharing, schedules) = (&*lines, &*changed, &*was_sharing, &*schedules);
         if let Some(before) = before {
             // T-752: a switch between counts and headways never buys or sells a train
             self.switching = a.switch;
             // the rescheduled lines themselves too: a bus or ferry line uses no capacity resource, so
             // `svc.shared` never names it, and its new count would never be settled into a rate (T-3704)
             let mut seeds = lines.clone();
-            seeds.extend(svc.rebuilt.iter().chain(&svc.recomputed).chain(&svc.shared).chain(&t.weekend).chain(&schedules).chain(&was_sharing).copied());
+            seeds.extend(svc.rebuilt.iter().chain(&svc.recomputed).chain(&svc.shared).chain(&t.weekend).chain(schedules).chain(was_sharing).copied());
             self.settle_scope = Some(self.sharing_closure(&seeds));
             // the levels a line ran no trains at, or every level of a line the edit made (or brought back)
             self.settle_edited = a.none_at(&changed, 0);
@@ -2818,6 +2908,15 @@ impl TrackWorld {
         if let Some((set, _)) = &restored {
             self.put_phases(set);
         }
+    }
+
+    /// The rest of `services_end`: the timing, and what the edit touched.
+    fn services_time(&mut self, b: Begun, t: &super::net::Touch, der: super::net::Derived, a: &Ahead) -> Dirty {
+        let mut direct = b.lines;
+        direct.extend_from_slice(&t.schedules);
+        direct.sort_unstable();
+        direct.dedup();
+        let svc = b.svc;
         self.retime();
         let mut resources = vec![];
         for (r, res) in self.svc.cap.res.iter().enumerate() {
@@ -4039,15 +4138,18 @@ mod run_tests {
 
     type Settled = (Vec<Option<LineRates>>, String, Vec<String>, Option<String>);
 
-    /// What the train work leaves: every line's rates, the capacity, each line's profiles and holds, the weekend service.
+    /// What the train work leaves: every line's rates, the capacity, each line's profiles, holds and timetables, the
+    /// weekend service's capacity and profiles.
     fn settled(w: &TrackWorld) -> Settled {
-        let lines = w.svc.lines.iter().map(|l| format!("{:?}", (&l.runs[0].prof, &l.runs[1].prof, &l.runs[0].holds, &l.runs[1].holds, l.round_trip, &l.trains))).collect();
-        (w.line_rates_all(), format!("{:?}", w.svc.cap.canonical()), lines, w.svc_rest.as_ref().map(|s| format!("{:?}", s.cap.canonical())))
+        let lines = |s: &crate::track::service::Service| s.lines.iter().map(|l| format!("{:?}", (&l.runs[0].prof, &l.runs[1].prof, &l.runs[0].holds, &l.runs[1].holds, l.round_trip, &l.trains))).collect::<Vec<_>>();
+        let timed = w.svc.lines.iter().map(|l| format!("{:?}", (&l.runs[0].vars, &l.runs[1].vars)));
+        (w.line_rates_all(), format!("{:?}", w.svc.cap.canonical()), lines(&w.svc).into_iter().chain(timed).collect(), w.svc_rest.as_ref().map(|s| format!("{:?} {:?}", s.cap.canonical(), lines(s))))
     }
 
     /// T-4442: two clicks on a trunk two lines share (passing tracks taken off at two stations, which moves both lines'
     /// trains), owed together: worked out as the whole path's one edit making both, also when the second came between the
-    /// train work's pieces (begun again); and undoing both puts back the rates before them to the bit.
+    /// train work's pieces (begun again, after the settle with the rates put back); and undoing both puts back the rates
+    /// before them to the bit.
     #[test]
     fn a_run_owed_together_ends_as_one_edit_making_all_of_it() {
         let make = || {
@@ -4078,13 +4180,16 @@ mod run_tests {
         assert_eq!(settled(&a), settled(&b), "a run owed together is the whole path's one edit");
         assert!(settled(&a) != start, "the run moved something");
         eprintln!("edit for edit as the run: {}", settled(&s) == settled(&a));
-        // the second click after one piece, and after two
-        for k in 1..=2 {
+        // the second click after one piece, after two, and after the settle (three)
+        for k in 1..=RATES_SET {
             let (mut c, _) = make();
             let (x, y) = ops(&c);
             assert!(matches!(c.commit_local(x), Ok(Local::Answered(_))));
             for _ in 0..k {
                 assert!(c.settle_owed_step(), "more to come");
+            }
+            if k == RATES_SET {
+                assert!(c.line_rates_all() != start.0, "the settle set rates before the second click");
             }
             assert!(matches!(c.commit_local(y), Ok(Local::Answered(_))));
             assert!(c.settle_owed());

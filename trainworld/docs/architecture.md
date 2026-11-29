@@ -218,9 +218,9 @@ Web first, so it can be shared as a link.
   construction (it builds nothing: a split's or a join's re-pricing is no purchase) and never refused for money; it goes
   on the undo history and is answered at once, its services owed (`commit_local`). The follow-up's first pieces work
   them out before the state reads them as the whole path would have (`settle_owed`; `?patch=check` names a state built
-  while any are owed), in three (`settle_owed_step`: the weekdays' services rebuilt, their weekend copy, then the settle,
-  placing and timing), so a click can come between them [T-4442]: the trains running when the first begins noted
-  where they are, the trains the services need bought whatever the cash, which may go below zero as a loan payment
+  while any are owed), in five (`settle_owed_step`: the trains running noted where they are, the weekdays' services
+  rebuilt, their weekend copy, the settle and placing, the timing), so a click can come between them [T-4442]; then the
+  trains the services need bought whatever the cash, which may go below zero as a loan payment
   can (Anita 11-25), with any the running lines lacked before the click (the click raises no fleet), booked by the
   lines whose trains rose and told to the page for its notice (`trainsBought`); then the drawn lines they moved are
   dropped and the boarding account's lines they moved stepped, whichever path worked them out (`StateAsk.board`). Any
@@ -228,9 +228,10 @@ Web first, so it can be shared as a link.
   (`TrackApi::pay_owed`), a save does, and autosave waits for them and for the cars so bought to be booked
   (`owed_left`), and for a quiet moment (1.5 s with no edit, nothing waiting; 3 minutes after the game first went unsaved
   it goes anyway; a paid edit's save waits for it too; never while a panic's rebuild runs, T-4457). Clicks are owed together, those that can move a running line's trains too (Anita 11-27): one that comes
-  before the work of those before it ends joins it, and the work begins again over all of them (only the first two
-  pieces, which set no rate, can be begun again), so a quick run is worked out as the whole path's one edit making all
-  of it, with its trains noted and bought once. Lie: on shared track a settle depends on where it starts, so a line
+  before the work of those before it ends joins it, and the work begins again over all of them (after the settle, with
+  every line's rates, trains, pacing and departures put back as before the run, `put_back_run`; where that settle
+  dropped the weekend service it began from, the work is finished before the click instead), so a quick run is worked
+  out as the whole path's one edit making all of it, with its trains noted and bought once. Lie: on shared track a settle depends on where it starts, so a line
   there can end a train up or down from the same clicks made slowly. The run's first click's undo puts back exactly
   what was there before the run once its later clicks are undone, unless a line they did not move moved since; a later
   click's undo settles as an edit does. One that sets a line's trains, rates, rows or twin goes the whole way at the click
