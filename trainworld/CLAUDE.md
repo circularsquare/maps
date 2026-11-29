@@ -101,7 +101,8 @@ new standing process.
     done"); `  - Other:` optional, the notes link last.
   - Priorities: P1 now, P2 this milestone, P3 later, P4 lowest (set by her on the board). Someday tasks are P4 and
     don't count as open.
-  - Use only the ids your brief gives you. A new task joins an existing line or adds one.
+  - Use only the ids your brief gives you. A new task joins an existing line or adds one. File it with `tasks.py add <id> --line <slug> --title "..." --context "..." [--priority P3] [--goal "..."] [--need "..."] [--after "..."] [--other "..."] [--section "..."]`
+    (from a tree too: it writes the main tree's TASKS.md beside the line's other tasks, checks the format and word limits, and refuses a used id; `--dry-run` shows the result).
   - `venv\Scripts\python.exe trainworld/tools/tasks.py start <ids> --agent <name>` only for a task you pick up beyond your brief's (the orchestrator's launch marks that one), `done <id>
     --outcome "..."` when done (it also sets the line's `done:` and takes the id out of other tasks' `{after:}` tags), `check` for malformed lines and an `{after:}` naming a task that is no longer open.
   - Word limits per field, which `tasks.py check` flags: Need from Anita 30, Context 60, Goal 30. Anita reads these on

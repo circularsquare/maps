@@ -3,7 +3,12 @@
   venv\Scripts\python.exe trainworld/tools/tasks.py done <id> --outcome "..." [--notes notes/T-x.md]
   venv\Scripts\python.exe trainworld/tools/tasks.py close <id> --reason "..." [--notes notes/T-x.md]
   venv\Scripts\python.exe trainworld/tools/tasks.py left <id> --context "..." [--title "..."] [--goal "..."] [--dry-run]
+  venv\Scripts\python.exe trainworld/tools/tasks.py add <id> --line <slug> --title "..." --context "..." [--priority P3] [--goal "..."] [--need "..."] [--after "T-1 and T-2"] [--other "..."] [--section "..."] [--dry-run]
   venv\Scripts\python.exe trainworld/tools/tasks.py check
+add: files a new task with an id the brief gave you, from anywhere (an agent's tree too): written into the main tree's TASKS.md, beside the
+line's other open tasks (or under --section; Someday takes P4 only). Builds the head line and fields in the format CLAUDE.md gives and refuses,
+changing nothing, over the word limits, a title that breaks the rules, an id already open or archived, or a line not in LINES.md. --need adds
+{waits:Anita}. Priority defaults to P3. A line marked done in LINES.md loses the mark.
 left: a landing left the task open. Rewrites the main tree's TASKS.md from anywhere (an agent's tree too): the Context, and the
 title and Goal when given, to what is left; priority, tags, taking mark and the other fields stay. Refuses over the word limits
 (title 10, Need 30, Context 60, Goal 30) or a task not open, changing nothing. agent-tree.mjs finish --left calls it.
@@ -80,6 +85,18 @@ def write(path, text, eol):
             if not wait:
                 raise
             time.sleep(wait)
+
+
+def title_problem(plain):
+    """What is wrong with a task's plain title (no tags, no taking mark), or None."""
+    words = len(plain.split())
+    if words > TITLE_WORDS:
+        return f"title is {words} words (at most {TITLE_WORDS})"
+    if words < 2:
+        return "title under 2 words"
+    if plain.endswith((".", ":")) or ": " in plain:
+        return "title has a full stop or colon"
+    return None
 
 
 def block_end(lines, i):
@@ -444,14 +461,7 @@ def rewrite_open(lines, tid, title, context, goal):
     tagtext = tags.group(0).strip() + " " if tags else ""
     old_title = plain_title(rest)
     title = old_title if title is None else " ".join(title.split())
-    problems = []
-    words = len(title.split())
-    if words > TITLE_WORDS:
-        problems.append(f"title is {words} words (at most {TITLE_WORDS})")
-    elif words < 2:
-        problems.append("title under 2 words")
-    elif title.endswith((".", ":")) or ": " in title:
-        problems.append("title has a full stop or colon")
+    problems = [p for p in [title_problem(title)] if p]
     kept, fields = [], {}
     for l in lines[i + 1:j]:
         m = FIELD_RE.match(l)
@@ -476,6 +486,96 @@ def rewrite_open(lines, tid, title, context, goal):
     if fields.get("Goal"):
         block.append(f"  - Goal: {fields['Goal']}")
     return (i, j, block + other), None
+
+
+def section_bounds(lines):
+    """(heading text, first line index, index after its last line) for every ## and ### heading, trailing blank lines left out."""
+    heads = [(i, len(m.group(1)), m.group(2).strip()) for i, l in enumerate(lines) if (m := re.match(r"^(##+) (.*)$", l))]
+    out = []
+    for n, (i, depth, name) in enumerate(heads):
+        end = heads[n + 1][0] if n + 1 < len(heads) else len(lines)
+        while end > i + 1 and not lines[end - 1].strip():
+            end -= 1
+        out.append((name, i, end, depth))
+    return out
+
+
+def top_section(bounds, i):
+    """Name of the ## section that line i falls under."""
+    return next((name for name, s, e, d in reversed(bounds) if d == 2 and s < i), None)
+
+
+def build_task(lines, bounds, ltext, atexts, a):
+    """(insert index, block lines, notes) for a new task, or (None, None, message). Reads only."""
+    tid = a.id
+    if not re.fullmatch(r"T-\d+", tid):
+        return None, None, f"{tid}: an id looks like T-4880 (the one your brief gives you)"
+    if find_head(lines, tid) or any(re.search(rf"^- {tid} \[", t, re.M) for t in atexts):
+        return None, None, f"{tid}: already open in TASKS.md or archived in ARCHIVE.md; a new task needs an id nobody has used"
+    slugs = {l[2:].split(" |")[0].strip() for l in ltext.split("\n") if l.startswith("- ") and " | " in l}
+    if a.line not in slugs:
+        return None, None, f"{tid}: line '{a.line}' is not in LINES.md (a new task joins an existing line or adds one there first)"
+    title = " ".join(a.title.split())
+    fields = {"Need from Anita": a.need, "Context": a.context, "Goal": a.goal}
+    fields = {k: " ".join(v.split()) for k, v in fields.items() if v}
+    problems = [p for p in [title_problem(title)] if p]
+    if re.search(r"\{(?:L|waits|after):", title):
+        problems.append("title carries a tag; give --line, --after and --need instead")
+    for k, v in fields.items():
+        if len(v.split()) > FIELD_WORDS[k]:
+            problems.append(f"{k} is {len(v.split())} words (at most {FIELD_WORDS[k]}); detail goes in notes/{tid}.md")
+    if "Context" not in fields:
+        problems.append("a Context is needed")
+    after = " ".join(a.after.split()) if a.after else None
+    if problems:
+        return None, None, f"{tid}: " + "; ".join(problems)
+    tags = f"{{L:{a.line}}}" + (" {waits:Anita}" if "Need from Anita" in fields else "") + (f" {{after:{after}}}" if after else "")
+    block = [f"- {tid} [{a.priority}] {tags} {title}"]
+    for k in ("Need from Anita", "Context", "Goal"):
+        if k in fields:
+            block.append(f"  - {k}: {fields[k]}")
+    if a.other:
+        block.append(f"  - Other: {' '.join(a.other.split())}")
+    # where it goes: after the last open task of the same line that sits where this priority belongs (Someday is for P4 only)
+    if a.section:
+        want = a.section.strip().lower()
+        hit = [b for b in bounds if b[0].lower() == want] or [b for b in bounds if b[0].lower().startswith(want)]
+        if len(hit) != 1:
+            return None, None, f"{tid}: --section '{a.section}' matches {len(hit)} headings; headings: " + "; ".join(b[0] for b in bounds)
+        name, s, e, d = hit[0]
+        if top_section(bounds, s + (d == 2)) == "Someday" and a.priority != "P4":
+            return None, None, f"{tid}: Someday holds P4 tasks only"
+        return e, block, None
+    sib = [n for n, l in enumerate(lines) if (m := HEAD.match(l)) and (lm := LTAG.search(m.group(3))) and lm.group(1) == a.line
+           and (top_section(bounds, n) == "Someday") == (a.priority == "P4")]
+    if not sib:
+        return None, None, f"{tid}: no open {'P4' if a.priority == 'P4' else 'P1-P3'} task on line '{a.line}' to sit beside; give --section (one of: " + "; ".join(b[0] for b in bounds if b[3] == 2) + ")"
+    return block_end(lines, sib[-1]), block, None
+
+
+def cmd_add(r, a):
+    """File a new task in the main tree's TASKS.md under the format and word limits (CLAUDE.md Tasks)."""
+    text, eol = read(r.tasks)
+    lines = text.split("\n")
+    ltext, leol = read(r.lines)
+    atexts = [read(p)[0] for p in [r.archive] + sorted(glob.glob(os.path.join(r.root, "ARCHIVE-to-*.md")))]
+    at, block, err = build_task(lines, section_bounds(lines), ltext, atexts, a)
+    if err:
+        print(err)
+        return 1
+    if a.dry_run:
+        print(f"{a.id}: would be filed after line {at}:\n" + "\n".join(block))
+        return 0
+    lines[at:at] = block
+    write(r.tasks, "\n".join(lines), eol)
+    print(f"{a.id}: filed in {r.tasks}:\n" + "\n".join(block))
+    ll = ltext.split("\n")
+    for n, l in enumerate(ll):
+        if l.startswith(f"- {a.line} |") and "| done:" in l:
+            ll[n] = re.sub(r"\s*\| done:[^|]*", "", l)
+            write(r.lines, "\n".join(ll), leol)
+            print(f"line {a.line}: done mark taken off (it has an open task again)")
+    return 0
 
 
 def cmd_left(r, a):
@@ -730,13 +830,8 @@ def cmd_check(r, a):
         for tg in tags:
             plain = plain.replace(tg, "")
         plain = plain.strip()
-        words = len(plain.split())
-        if words > TITLE_WORDS:
-            problems.append(f"{where}: title is {words} words (at most {TITLE_WORDS})")
-        elif words < 2:
-            problems.append(f"{where}: title under 2 words")
-        elif plain.endswith((".", ":")) or ": " in plain:
-            problems.append(f"{where}: title has a full stop or colon")
+        if title_problem(plain):
+            problems.append(f"{where}: {title_problem(plain)}")
         j = block_end(lines, n - 1)
         fields = [re.match(r"^  - ([A-Za-z ]+):", x) for x in lines[n:j]]
         names = [f.group(1) for f in fields if f]
@@ -830,14 +925,26 @@ def main():
     lf.add_argument("--title", help="new title for the part that is left (default: unchanged)")
     lf.add_argument("--goal", help="new Goal (default: unchanged)")
     lf.add_argument("--dry-run", action="store_true", help="check the words and print the result; change nothing")
+    ad = sub.add_parser("add")
+    ad.add_argument("id", help="the id your brief gives you, T-4880")
+    ad.add_argument("--line", required=True, help="slug from LINES.md")
+    ad.add_argument("--title", required=True)
+    ad.add_argument("--context", required=True)
+    ad.add_argument("--priority", default="P3", choices=["P1", "P2", "P3", "P4"], help="default P3; Anita sets it on the board")
+    ad.add_argument("--goal")
+    ad.add_argument("--need", help="what Anita must answer (adds {waits:Anita})")
+    ad.add_argument("--after", help='task ids or a phrase, as in {after:T-4772 and T-4811}')
+    ad.add_argument("--other", help="notes link last")
+    ad.add_argument("--section", help="heading in TASKS.md; default: beside the line's other open tasks")
+    ad.add_argument("--dry-run", action="store_true", help="check and print; change nothing")
     sub.add_parser("check")
     a = ap.parse_args()
-    r = Root(a.root or (main_root() if a.cmd == "left" else os.path.dirname(HERE)))
+    r = Root(a.root or (main_root() if a.cmd in ("left", "add") else os.path.dirname(HERE)))
     cmds = {"start": lambda: cmd_start(r, a), "done": lambda: finish(r, a, "done"),
             "close": lambda: finish(r, a, "close"), "check": lambda: cmd_check(r, a), "upnext": lambda: cmd_upnext(r, a),
             "set": lambda: cmd_set(r, a), "launch": lambda: cmd_launch(r, a),
-            "release": lambda: cmd_release(r, a), "left": lambda: cmd_left(r, a)}
-    writes = a.cmd in ("start", "done", "close", "set", "launch", "release") or (a.cmd == "left" and not a.dry_run) or (a.cmd == "upnext" and a.action != "list")
+            "release": lambda: cmd_release(r, a), "left": lambda: cmd_left(r, a), "add": lambda: cmd_add(r, a)}
+    writes = a.cmd in ("start", "done", "close", "set", "launch", "release") or (a.cmd in ("left", "add") and not a.dry_run) or (a.cmd == "upnext" and a.action != "list")
     if writes:
         with r.locked():
             code = cmds[a.cmd]()
