@@ -572,7 +572,10 @@ Web first, so it can be shared as a link.
   A download the game waits on gives up after 45 s with no headers or no byte of its body (the
   account's calls 120 s, an upload counting toward the wait; `workers/patientFetch.ts`, T-3313), so a
   connection that died without an error fails like any other instead of holding every solve or sync
-  behind it. A pack download that fails is tried again after 0.5, 1.5 and 4 s, and a city pack's header is
+  behind it. The worker scripts and WASM files are downloaded the same way by the page (`workers/workerWarm.ts`, T-4725),
+  starting as the start menu comes up, and each worker is made only once they are in the browser's cache; a file that
+  fails three tries fails the load with "The game's files did not finish downloading". An error thrown while the
+  pick starts the game ends the load at once with its message. A pack download that fails is tried again after 0.5, 1.5 and 4 s, and a city pack's header is
   read again after its .bin and both fetched again if it changed (a pack rewritten mid-load). A
   zone whose pack still cannot be downloaded is left out (not needed, waited for or held for),
   its failure shows on the status tag while it is in view, and it is tried again after 10, 30 and

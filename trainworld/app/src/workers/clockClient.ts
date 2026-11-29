@@ -1101,10 +1101,18 @@ class Newest<Q, A extends unknown[]> {
   }
 }
 
+/** T-4725: the download of the worker files the clock worker starts from (workers/workerWarm.ts, set by main.ts: it names
+ * the files by URL, and a module of the demand code's graph naming the track WASM would put it in the demand cache's key);
+ * null when they are in, else why not */
+let filesGate: (demand: boolean) => Promise<string | null> = async () => null;
+export const setFilesGate = (f: typeof filesGate) => { filesGate = f; };
+
 /** T-2710: the waits before each new start of a clock worker whose script did not download (as wasmInit.ts's) */
 const BOOT_WAITS_MS = [1_000, 4_000];
 /** T-4072: how long a clock worker's script may take to come (twice), and its WASM to run once it has, while the
- * page is visible: the script is a few hundred KB and the WASM 2.5 MB, so these allow a very slow connection */
+ * page is visible. T-4725: the files are in the browser's cache before the worker is made (workers/workerWarm.ts, which
+ * judges the download by its silence), so these only catch a worker that starts and does not finish; the time counts
+ * from the worker's making */
 const BOOT_LIMIT_MS = 60_000, READY_LIMIT_MS = 180_000, START_WATCH_MS = 5_000;
 
 export class ClockClient {
@@ -1129,7 +1137,7 @@ export class ClockClient {
       `trips ${Number.isNaN(this.tripsAt) ? "none yet" : Math.round((now - this.tripsAt) / 1000) + "s ago"}`, // i18n-ignore
       `status ${clockWorkerStatus.peek()}`,
       // T-4072: whether the worker started and its script came, and its game load's last step until the game is in
-      !this.worker ? "worker not started" : !this.booted ? `worker script not in after ${Math.round((now - this.spawnAt) / 1000)}s${this.respawned ? " (started again)" : ""}` : "", // i18n-ignore
+      !this.worker ? (this.starting ? "worker waiting for its files" : "worker not started") : !this.booted ? `worker script not in after ${Math.round((now - this.spawnAt) / 1000)}s${this.respawned ? " (started again)" : ""}` : "", // i18n-ignore
       !world.peek() && clockStepNow() ? `load step ${clockStepNow()}` : "", // i18n-ignore
       ground.pending ? `ground pending ${ground.pending}` : "", // i18n-ignore
       this.groundWhy.length ? `ground failed ${this.groundWhy.join(", ")}` : "", // i18n-ignore
@@ -1218,10 +1226,18 @@ export class ClockClient {
   /** Start the worker on the game chosen (T-677: the start menu's pick, or the URL's). Messages
    * posted before this wait and follow the worker's init. */
   start(choice: GameChoice) {
-    if (this.worker) return;
-    this.spawnWorker();
+    if (this.worker || this.starting) return;
+    this.starting = true;
     this.watchStart();
-    noteLoad("clock worker started"); // i18n-ignore: diagnostics, not shown to players
+    // T-4725: the worker is made once its script and WASM are in the browser's cache; a download that gives up (45 s with
+    // no byte, three tries) fails the load now
+    noteClockStep("files downloading"); // i18n-ignore: diagnostics, not shown to players
+    void filesGate(!choice.noTrips).then((why) => {
+      if (why) return this.failed(why, "timeout");
+      noteClockStep("files in"); // i18n-ignore: diagnostics, not shown to players
+      this.spawnWorker();
+      noteLoad("clock worker started"); // i18n-ignore: diagnostics, not shown to players
+    }).catch((err) => this.failed(err instanceof Error ? err.message : String(err)));
     const q = new URLSearchParams(location.search);
     const fresh = !!choice.fresh;
     // T-320: a check or stress page never writes over a saved game
@@ -1249,6 +1265,8 @@ export class ClockClient {
   private spawnAt = 0;
   private respawned = false;
   private wasmReady = false;
+  /** T-4725: start() ran; the worker follows once its files are downloaded */
+  private starting = false;
   /** T-4072: the worker's start watched while the page is visible: a script not in after BOOT_LIMIT_MS starts it once
    * more; not in again, or its WASM not running READY_LIMIT_MS after the script, the load fails saying the game's
    * files did not finish downloading (Safari 17.6 players sat 13 minutes on silent workers). `?startMs=N` sets both
@@ -1256,12 +1274,13 @@ export class ClockClient {
   private watchStart() {
     const q = new URLSearchParams(location.search), n = Number(q.get("startMs"));
     const bootLimit = n > 0 ? n : BOOT_LIMIT_MS, readyLimit = n > 0 ? n : READY_LIMIT_MS;
-    let waited = 0, last = performance.now();
-    const firstSpawn = this.spawnAt;
+    let waited = 0, last = performance.now(), firstSpawn = 0;
     const timer = setInterval(() => {
       const now = performance.now(), step = now - last;
       last = now;
       if (this.wasmReady || world.peek() || clockWorkerStatus.peek().startsWith("failed")) return clearInterval(timer);
+      if (!this.worker) return; // its files are still downloading
+      firstSpawn ||= this.spawnAt;
       // a hidden or frozen page counts no wait (its downloads may be held)
       if (document.visibilityState !== "visible" || step > 3 * START_WATCH_MS) return;
       waited += step;

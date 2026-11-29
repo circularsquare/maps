@@ -137,7 +137,9 @@ import { choiceFromUrl, showStartMenu, START_LOGO, worldCover } from "./ui/Start
 import { viewStart } from "./ui/locate";
 import { enterGame, fitAhead, startOpenFit } from "./ui/locate";
 import { realmsAhead } from "./game/realms";
-import { ClockClient, clockWorkerStatus, manageSaveSlot, onNetAhead, onNetworkSnapshot, onSaveRoom, onStationsAhead, retryGround, saveSlotsState, saveThen, stayInSlot } from "./workers/clockClient";
+import { ClockClient, clockWorkerStatus, manageSaveSlot, onNetAhead, onNetworkSnapshot, onSaveRoom, onStationsAhead, retryGround, saveSlotsState, saveThen, setFilesGate, stayInSlot } from "./workers/clockClient";
+import { warmWorkerFiles, workerFilesIn } from "./workers/workerWarm";
+import { t } from "./i18n";
 import { demandStuckSince, netAhead, retryPackDownloads, saveRoom, startDemand, stationsAhead, submitNetwork } from "./workers/demandClient";
 import { startDemandViews, viewStats } from "./map/demandViews";
 import { startTripView } from "./map/tripView";
@@ -198,12 +200,22 @@ if (!hasWasmSimd()) {
 const lastDied = lastLoadDied();
 const urlChoice = lastDied ? retryDiedLoad() : choiceFromUrl();
 if (lastDied && !urlChoice) loadCannotFinish(outOfMemoryText(), true);
+setFilesGate(workerFilesIn); // T-4725
+// T-4725: an error while the game starts (a worker the browser refuses, say) ends the load with its message at once,
+// not after the loading card's quiet time with the wrong cause
+const startFailed = (err: unknown) => {
+  console.error(err);
+  loadCannotFinish(t("loadingScreen.pageStopped", { reason: err instanceof Error ? err.message : String(err) }), true);
+};
 // Demand pool (T-026) first: its downloads and pack opening are the longest part of startup, so
 // they start before the map is set up (T-172). The clock worker's network snapshots go to
 // `submitNetwork` below (workers/demandClient.ts); `?demandTest=1` solves T-005's hand-made
 // network instead.
+// T-4725: the pool starts once the worker files are in the browser's cache (workers/workerWarm.ts), so a slow line
+// is not made slower by workers asking for them again; the clock worker's start reads the same outcome and reports a
+// failure
 const startDemandPool = (newGame: boolean) => {
-  startDemand(HOME_CITY, newGame);
+  workerFilesIn().then((why) => { if (!why) startDemand(HOME_CITY, newGame); }).catch(startFailed);
 };
 if (urlChoice) {
   startGameWait(waitKey(urlChoice), urlChoice);
@@ -937,17 +949,24 @@ onNetAhead(netAhead);
 // ---- T-677: the start menu; the pick starts demand, then the clock worker, in startup's order ----
 // T-3643: after a died load the failure screen is the page; the menu would draw over it (same layer), and
 // Try again reloads to the menu
-if (!urlChoice && !lastDied) showStartMenu((choice) => {
-  // T-728: a new game opens on its start city, or the world map; a real network (T-731) has stations, so it does not open bare
-  enterGame(); // T-2477: a pan before the pick does not count
-  if (choice.game) viewStart(choice.game.start, choice.game.mode);
-  else if (!choice.newGame) client.fitNextGame(); // T-895: a saved game opens on its network
-  startGameWait(waitKey(choice), choice);
-  startDemandPool(!!choice.newGame && !choice.game?.real);
-  pauseNewGame(choice.newGame);
-  guideNewGame(!!choice.newGame);
-  client.start(choice);
-});
+if (!urlChoice && !lastDied) {
+  warmWorkerFiles(); // T-4725: the worker files download while the menu is up
+  showStartMenu((choice) => {
+    try {
+      // T-728: a new game opens on its start city, or the world map; a real network (T-731) has stations, so it does not open bare
+      enterGame(); // T-2477: a pan before the pick does not count
+      if (choice.game) viewStart(choice.game.start, choice.game.mode);
+      else if (!choice.newGame) client.fitNextGame(); // T-895: a saved game opens on its network
+      startGameWait(waitKey(choice), choice);
+      startDemandPool(!!choice.newGame && !choice.game?.real);
+      pauseNewGame(choice.newGame);
+      guideNewGame(!!choice.newGame);
+      client.start(choice);
+    } catch (err) {
+      startFailed(err);
+    }
+  });
+}
 
 // ---- ?debug=1: readout and probes ----
 if (DEBUG) {
