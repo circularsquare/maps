@@ -959,7 +959,7 @@ fn a_flat_crossing_is_held_per_track_on_a_wide_piece() {
     let wide = edge(&mut w, a, b, &[], 0).unwrap();
     let cross = edge(&mut w, c, d, &[], 0).unwrap();
     let mut data = w.net.edge_data(wide).unwrap();
-    data.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], planned: false, held: false }).collect());
+    data.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false }).collect());
     w.apply(Op::Edge { id: wide, data: Some(data) }).unwrap();
     for n in [s1, s2, c, d] {
         station(&mut w, n, 200);

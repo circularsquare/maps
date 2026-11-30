@@ -685,6 +685,21 @@ impl TrackApi {
                 let sense = if flip && matches!(way, 1 | 2) { 3 - way } else { way };
                 // T-4031: a track that ends loose at the joint keeps its joint; T-4067: so does one linked there by hand
                 let loose = net.edge_recs[cur as usize].apart_at(end) || od.tracks.apart_at(which as usize);
+                // T-4826: and one whose tracks do not carry on slot to slot there, by the node's pairs
+                let loose = loose || {
+                    // (`cur` and the next piece face each other where both meet at the same end: slot i meets the i-th from the
+                    // other side; `flip` is against `e`, which says nothing of two pieces past the first joint)
+                    let (mine, theirs) = (net.edge_recs[cur as usize].recs(), od.tracks.recs());
+                    let m = mine.len();
+                    let pairs = net.conns_at(node);
+                    mine.iter().enumerate().any(|(s, t)| {
+                        let beside = if end == which as usize { m - 1 - s } else { s };
+                        theirs.iter().enumerate().any(|(i, o)| {
+                            let (x, y) = (t.end[end], o.end[which as usize]);
+                            x != 0 && y != 0 && pairs.contains(&(x.min(y), x.max(y))) != (i == beside)
+                        })
+                    })
+                };
                 // T-4033: a bundle joins only one whose tracks run the same ways slot by slot along the joined edge
                 let bundle_ways = |t: &crate::track::net::Tracks| t.ways(net.right_hand);
                 let along = if flip { od.tracks.reversed() } else { od.tracks.clone() };
@@ -730,6 +745,7 @@ impl TrackApi {
                 let outer = if m.1 as usize == k { m.2.tracks.reversed() } else { m.2.tracks.clone() };
                 for (t, o) in tracks.recs_mut().iter_mut().zip(outer.recs()) {
                     t.join[k] = o.join[k];
+                    t.end[k] = o.end[k];
                 }
             }
         }

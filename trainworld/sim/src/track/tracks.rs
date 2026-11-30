@@ -7,8 +7,9 @@
 //! A piece holds 1 to 16 tracks, each with a way of its own or the default (single track's from `ways.rs`, a
 //! bundle's A B A B by the running side, `compile::default_way`). Line paths name a track by its key (`net::entry`,
 //! T-4033). Partners follow 01-model's bracket rule (`repair`). Left and right joins are single track's (T-3137); a
-//! track end of any piece may be loose (`Join::Loose`) or linked by hand to the track ends sharing its link
-//! (`Join::Link`, T-4067).
+//! track end of any piece may be loose (`Join::Loose`) or linked by hand (`Join::Link`, T-4067). Each track end has an id of its own
+//! (`TrackRec::end`, T-4826) and a node holds its connections as pairs of those ids (`conns.rs`), so a junction
+//! says which track meets which.
 
 use super::compile::{default_way, WAY_AB, WAY_BA};
 
@@ -34,19 +35,17 @@ pub enum Join {
     /// for a move from the arriving track, so an edit making an end loose at a station must check its lines itself
     /// (notes/T-4031.md).
     Loose,
-    /// T-4067: connected by hand to the track ends across its node that hold the same link, and to nothing else there
-    /// (the track tool's connect: a single drawn from a loose end, `draw.rs` `link_pick`). Its turns stay, as a loose
-    /// end's. Links name no piece or key, so splits, joins of pieces, undo and a load (keys become slots) keep them;
-    /// an end whose link no other end at its node holds connects to nothing (a deleted connection). The number is
-    /// unique in the network (`Network::next_link`).
-    Link(u16),
+    /// T-4067: connected by hand (the track tool's connect: a single drawn from a loose end, `draw.rs` `link_pick`): its
+    /// moves are only to the ends its node's pairs name (`Network::node_conns`), and its way comes from them
+    /// (`ways.rs`). Its turns stay, as a loose end's. An end with no pair connects to nothing (a deleted connection).
+    Link,
 }
 
 impl Join {
     /// The file's code (TWT7): 0 auto, 1 left, 2 right, 3 loose. A link writes 0 here and its number apart (`save.rs`).
     pub fn code(self) -> u8 {
         match self {
-            Join::Auto | Join::Link(_) => 0,
+            Join::Auto | Join::Link => 0,
             Join::Left => 1,
             Join::Right => 2,
             Join::Loose => 3,
@@ -72,17 +71,14 @@ impl Join {
         }
     }
 
-    /// T-4067: the link of a linked end, else none.
-    pub fn link(self) -> Option<u16> {
-        match self {
-            Join::Link(k) => Some(k),
-            _ => None,
-        }
+    /// T-4067: linked by hand.
+    pub fn is_link(self) -> bool {
+        self == Join::Link
     }
 
     /// T-4067: an end that takes none of `Auto`'s moves across its node: loose, or linked by hand.
     pub fn apart(self) -> bool {
-        matches!(self, Join::Loose | Join::Link(_))
+        matches!(self, Join::Loose | Join::Link)
     }
 
     pub fn of_side(s: Side) -> Join {
@@ -113,6 +109,11 @@ pub struct TrackRec {
     pub partner: Option<u8>,
     /// At end a and end b.
     pub join: [Join; 2],
+    /// T-4826: the id of the track end at end a and end b (0 none), unique in the network and never reused
+    /// (`Network::next_end`). A node's pairs name ends by it (`Network::node_conns`); an end with none meets the ends
+    /// across by `Auto`'s rule. Kept by a copy of the record, cleared where a split makes a plain node, swapped
+    /// where a piece is seen from its other end.
+    pub end: [u32; 2],
     /// T-4085: still in the blueprint on a constructed piece (Add a track there): priced into the blueprint, built on
     /// Construct, and no line runs on it until then (`Network::entry_built`). Never set on a blueprint piece, whose
     /// tracks are all blueprint.
@@ -143,7 +144,7 @@ impl Tracks {
             _ if odd == 1 && k == 0 => Some(0),
             _ => Some(((k - odd) ^ 1) + odd),
         };
-        Tracks((0..n).map(|k| TrackRec { key: k, way: 0, partner: partner(k), join: [Join::Auto; 2], planned: false, held: false }).collect())
+        Tracks((0..n).map(|k| TrackRec { key: k, way: 0, partner: partner(k), join: [Join::Auto; 2], end: [0; 2], planned: false, held: false }).collect())
     }
 
     /// Each slot's way (`WAY_*`) on a piece of two or more tracks: its record's, else `default_way`'s. Single track's
@@ -249,7 +250,7 @@ impl Tracks {
 
     /// Single track running `way` (`TrackRec::way`) with joins `join`.
     pub fn single(way: u8, join: [Join; 2]) -> Tracks {
-        Tracks(vec![TrackRec { key: 0, way, partner: None, join, planned: false, held: false }])
+        Tracks(vec![TrackRec { key: 0, way, partner: None, join, end: [0; 2], planned: false, held: false }])
     }
 
     /// T-4085: whether any track is still in the blueprint (`TrackRec::planned`).
@@ -346,17 +347,18 @@ impl Tracks {
         self.0.iter().any(|t| t.join[end].apart())
     }
 
-    /// T-4067: the largest link any of these tracks holds.
-    pub fn max_link(&self) -> Option<u16> {
-        self.0.iter().flat_map(|t| t.join).filter_map(Join::link).max()
+    /// T-4826: the largest end id any of these tracks holds.
+    pub fn max_end(&self) -> u32 {
+        self.0.iter().flat_map(|t| t.end).max().unwrap_or(0)
     }
 
-    /// The same tracks with every join at `end` back to `Auto`: a piece split in two, whose halves meet at a new
+    /// The same tracks with every join and end id at `end` cleared: a piece split in two, whose halves meet at a new
     /// plain node there, where slot i carries on as slot i.
     pub fn cleared_at(&self, end: usize) -> Tracks {
         let mut t = self.clone();
         for r in &mut t.0 {
             r.join[end] = Join::Auto;
+            r.end[end] = 0;
         }
         t
     }
@@ -369,7 +371,7 @@ impl Tracks {
             self.0
                 .iter()
                 .rev()
-                .map(|t| TrackRec { way: if matches!(t.way, 1 | 2) { 3 - t.way } else { t.way }, join: [t.join[1], t.join[0]], ..*t })
+                .map(|t| TrackRec { way: if matches!(t.way, 1 | 2) { 3 - t.way } else { t.way }, join: [t.join[1], t.join[0]], end: [t.end[1], t.end[0]], ..*t })
                 .collect(),
         )
     }
@@ -406,7 +408,7 @@ impl Tracks {
             return self.0[0].partner.is_none();
         }
         self.0.iter().all(|t| {
-            t.join.iter().all(|j| matches!(j, Join::Auto | Join::Loose | Join::Link(_)))
+            t.join.iter().all(|j| matches!(j, Join::Auto | Join::Loose | Join::Link))
                 && t.partner.map_or(true, |k| k == t.key || self.0.iter().any(|o| o.key == k && o.partner == Some(t.key)))
         })
     }
@@ -444,7 +446,7 @@ mod tests {
         d.recs_mut()[1].partner = Some(3);
         assert!(!d.valid(), "a partner names its track back");
         assert!(!Tracks::from_recs(vec![]).valid());
-        assert_eq!(Tracks::new(2).keep_one(1, 2).unwrap().recs()[0], TrackRec { key: 1, way: 2, partner: None, join: [Join::Auto; 2], planned: false, held: false });
+        assert_eq!(Tracks::new(2).keep_one(1, 2).unwrap().recs()[0], TrackRec { key: 1, way: 2, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false });
     }
 
     /// T-4033 (01-model "Partner"): the bracket rule pairs A B A B 0-1 and 2-3, A A B B 1-2 and 0-3, A B B A 0-1 and

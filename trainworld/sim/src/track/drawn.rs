@@ -119,7 +119,7 @@ impl Network {
                         }
                     }
                 }
-            } else if self.track(t).way != WAY_AB | WAY_BA && k >= 3 || self.track(t).link[end(j)].is_some() {
+            } else if self.track(t).way != WAY_AB | WAY_BA && k >= 3 || self.track(t).linked[end(j)] {
                 // (T-3209: a leg carrying straight on as single track, a double branching there, stays on its line)
                 let reached = links(x);
                 let Some(q) = straightest(j, &mut reached.iter().map(|&y| nt.ends[y].port as usize)) else { continue };

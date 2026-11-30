@@ -159,7 +159,7 @@ fn removing_a_drawn_crossover_clears_its_links() {
     let (mut a, single) = crossover((1500.0, 2.0), (1700.0, -2.0));
     let (n1, n2) = (node_near(&a, 1500.0), node_near(&a, 1700.0));
     let (w, mid, e) = (half_at(&a, n1, true), half_at(&a, n1, false), half_at(&a, n2, false));
-    let links = |a: &TrackApi| [w, mid, e].iter().flat_map(|&q| a.w.net.edge_recs[q as usize].recs().to_vec()).filter(|r| r.join.iter().any(|j| j.link().is_some())).count();
+    let links = |a: &TrackApi| [w, mid, e].iter().flat_map(|&q| a.w.net.edge_recs[q as usize].recs().to_vec()).filter(|r| r.join.iter().any(|j| j.is_link())).count();
     assert_eq!(links(&a), 6);
     assert_eq!(a.delete_edge(single), 0, "{}", a.issues());
     assert_eq!(links(&a), 0);

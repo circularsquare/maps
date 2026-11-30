@@ -167,7 +167,7 @@ impl Network {
             .iter()
             .filter(|&&n| self.node_ok(n))
             .flat_map(|&n| self.node_ports[n as usize].ends().iter().map(|&c| c >> 1))
-            .filter(|&e| matches!(self.edge_recs[e as usize].recs(), [r] if r.join.iter().all(|j| j.link().is_some())))
+            .filter(|&e| matches!(self.edge_recs[e as usize].recs(), [r] if r.join.iter().all(|j| j.is_link())))
             .collect();
         linked.sort_unstable();
         linked.dedup();

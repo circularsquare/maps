@@ -960,8 +960,13 @@ of pieces and an undo), a way (single track's the player's or its run's, 6.1; a 
 side, A B A B from the right, or all its own), its partner, and at each end its join (single track's left or right,
 6.1; or **loose**, a track end that connects to nothing across its node: no move through the node starts or ends on
 it, while the node's turn moves stay; or **linked** by hand, T-4067: its moves across the node are only to the track
-ends there holding the same link, which names no piece or key, so splits, joins and loads keep it; a link no other end
-there holds connects to nothing). **Partners** follow one rule whenever tracks are laid or ways change
+ends its node pairs it with; one with no pair connects to nothing). **Connections** (T-4826): each track end has an
+id of its own (`TrackRec::end`, never reused) and a node holds pairs of them (`Network::node_conns`, set by `Op::Conns`,
+saved from body level 8, `net/conns.rs`): where both ends across a node have ids, a move between them exists only where
+the node holds the pair; an end with no id meets the ends across by the rule below, so a node nobody has edited since
+the ids came loads as it always did. The first edit at a junction gives every end there an id and pairs what that rule
+connects (ways aside, so a later Reverse does not cut it); a split's new node starts with none, and a pasted piece takes
+fresh ids with its node's pairs. A body level 7 link becomes ids and a pair on load. **Partners** follow one rule whenever tracks are laid or ways change
 (T-4033): a two-way track is its own, pairs still running opposite ways are kept, a pair left running one way loses
 them, and the unpaired one-way tracks pair in slot order, each with the nearest unpaired track before it running the
 other way (A B A B pairs 0-1 and 2-3, A A B B 1-2 and 0-3, A B B A 0-1 and 2-3; A B A leaves one unpaired, its

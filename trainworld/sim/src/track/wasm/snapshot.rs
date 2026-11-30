@@ -140,7 +140,7 @@ impl TrackApi {
             for (i, t) in n.piece_tracks(e).enumerate() {
                 let tr = n.track(t);
                 for end in 0..2u32 {
-                    let free = tr.loose[end as usize] || tr.link[end as usize].is_some_and(|k| n.linked_ends(e << 1 | end, k).is_empty());
+                    let free = tr.loose[end as usize] || tr.linked[end as usize] && n.edge_recs[e as usize].slot_of(tr.key).map_or(true, |s| n.linked_ends(e << 1 | end, s as usize).is_empty());
                     if free {
                         out.extend([e, i as u32, end]);
                     }

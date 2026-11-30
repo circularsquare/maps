@@ -253,6 +253,7 @@ impl TrackApi {
             let id = *ids.node.entry(n).or_insert_with(|| net.alloc_node());
             ops.push(Op::Node { id, data: src.node_data(n) });
         }
+        let mut end_ids: std::collections::HashMap<u32, u32> = std::collections::HashMap::new();
         for &e in &want.edges {
             let id = *ids.edge.entry(e).or_insert_with(|| net.alloc_edge());
             let Some(mut d) = src.edge_data(e) else { continue };
@@ -261,7 +262,21 @@ impl TrackApi {
             d.built = false;
             d.day = 0;
             d.sep &= !clear_sep;
+            // T-4826: fresh track end ids (the source's may be in use here), the same one wherever the source names it
+            for r in d.tracks.recs_mut() {
+                for i in r.end.iter_mut().filter(|i| **i != 0) {
+                    let n = end_ids.len() as u32 + net.next_end;
+                    *i = *end_ids.entry(*i).or_insert(n);
+                }
+            }
             ops.push(Op::Edge { id, data: Some(d) });
+        }
+        // and each pasted node's pairs of them
+        for (&n, &id) in &ids.node {
+            let conns: Vec<(u32, u32)> = src.conns_at(n).iter().filter_map(|(a, b)| Some((*end_ids.get(a)?, *end_ids.get(b)?))).collect();
+            if !conns.is_empty() {
+                ops.push(Op::Conns { node: id, conns });
+            }
         }
         for &n in &want.stations {
             let Some(mut s) = src.station_data(n) else { continue };

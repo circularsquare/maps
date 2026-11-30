@@ -16,6 +16,7 @@
 //! to b first: the order of the old `edge * 2 + dir` keys, which capacity sorts by. An unrelated edit keeps every
 //! other id.
 
+use super::net::conns::EndAt;
 use super::net::{entry, entry_part, path_dir, path_edge, path_key, path_part, with_part, Join, Network, PathEntry, Ports, MAX_PORTS};
 use super::params::{END_GAP_M, TRACK_PITCH_M};
 
@@ -49,19 +50,20 @@ pub struct Track {
     pub partner: Option<TrackId>,
     /// No move through the node starts or ends on it at the piece's end a, b (`Join::Loose`); its turns stay.
     pub loose: [bool; 2],
-    /// T-4067: at end a, b, linked by hand (`Join::Link`): its moves there are only to the track ends across holding
-    /// the same link.
-    pub link: [Option<u16>; 2],
+    /// T-4067: at end a, b, linked by hand (`Join::Link`): its moves there are only to the track ends its node pairs it with.
+    pub linked: [bool; 2],
+    /// T-4826: the ids of its track ends (`TrackRec::end`).
+    pub end: [u32; 2],
 }
 
 impl Track {
     /// T-4067: an end of it takes none of `Auto`'s moves (loose, or linked by hand).
     pub fn apart(&self) -> bool {
-        self.loose.contains(&true) || self.link.iter().any(Option::is_some)
+        self.loose.contains(&true) || self.linked.contains(&true)
     }
 }
 
-const NO_TRACK: Track = Track { piece: u32::MAX, key: 0, way: 0, off: 0.0, partner: None, loose: [false; 2], link: [None; 2] };
+const NO_TRACK: Track = Track { piece: u32::MAX, key: 0, way: 0, off: 0.0, partner: None, loose: [false; 2], linked: [false; 2], end: [0; 2] };
 
 /// One track's end at a node.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -394,7 +396,7 @@ impl Network {
                     // track held running both ways (T-4520), its partner still planned
                     let held = self.edge_recs[i].holds(slot);
                     let partner = if n == 1 || held { (way == WAY_AB | WAY_BA).then_some(TrackId(first + k as u32)) } else { r.partner.and_then(|p| recs.iter().position(|q| q.key == p)).and_then(id_at) };
-                    Track { piece: e, key: r.key, way, off, partner, loose: r.join.map(|j| j == Join::Loose), link: r.join.map(Join::link) }
+                    Track { piece: e, key: r.key, way, off, partner, loose: r.join.map(|j| j == Join::Loose), linked: r.join.map(Join::is_link), end: r.end }
                 }
                 None => NO_TRACK,
             };
@@ -435,7 +437,7 @@ impl Network {
         // takes no room in its side's order, and its end lies where that track's does
         let mut onto = [None; MAX_PORTS];
         for (j, o) in onto.iter_mut().enumerate().take(k) {
-            *o = self.linked_onto(&p, j).map(|(q, off)| (q, sign(q) * off));
+            *o = self.linked_onto(n, &p, j).map(|(q, off)| (q, sign(q) * off));
         }
         let mut place = [0.0f64; MAX_PORTS];
         for side in 0..2u8 {
@@ -468,41 +470,29 @@ impl Network {
         }
         let station = k > 0 && self.platform_len(i as u32) > 0;
         let bare = k > 0 && !station && self.turn_end(n);
-        let loose = |x: &TrackEnd| self.track(x.track).loose[(p.end[x.port as usize] & 1) as usize];
-        // T-4067: a linked end moves only to an end across holding its link, and an end with none never to a linked one
-        let link = |x: &TrackEnd| self.track(x.track).link[(p.end[x.port as usize] & 1) as usize];
-        // 01-model "Node" 1 (T-4757): at a plain joint (two pieces end to end) each track carries on only onto its own,
-        // the i-th across the node onto the i-th, so no track change appears there without a crossover, whatever
-        // ways the tracks run. Of one count, every track (slot i carries on as slot i); of two counts (double meeting
-        // 4 tracks), the tracks that connect across (not loose, not linked) where both pieces have as many. Else
-        // `Auto`'s "every track across whose way fits" (single track meeting double: joins and leads decide).
-        let rank: Option<Vec<usize>> = (k == 2 && p.side[0] != p.side[1] && p.end[0] >> 1 != p.end[1] >> 1).then(|| {
-            let all = self.edge_recs[(p.end[0] >> 1) as usize].n() == self.edge_recs[(p.end[1] >> 1) as usize].n();
-            let mut rank = vec![usize::MAX; nt.ends.len()];
-            let mut counts = [0usize; 2];
-            for port in 0..2u8 {
-                let mut on: Vec<usize> = (0..nt.ends.len()).filter(|&a| nt.ends[a].port == port && (all || !loose(&nt.ends[a]) && link(&nt.ends[a]).is_none())).collect();
-                on.sort_by(|&a, &b| nt.ends[a].pos.total_cmp(&nt.ends[b].pos));
-                for (r, &a) in on.iter().enumerate() {
-                    rank[a] = r;
-                }
-                counts[port as usize] = on.len();
-            }
-            (counts[0] == counts[1]).then_some(rank)
-        }).flatten();
-        let carries_on = |a: usize, b: usize| rank.as_ref().is_none_or(|r| r[a] != usize::MAX && r[a] == r[b]);
-        for (a, x) in nt.ends.iter().enumerate() {
-            for (b, y) in nt.ends.iter().enumerate() {
-                if !(x.arrive && y.leave) {
-                    continue;
-                }
-                if p.side[x.port as usize] != p.side[y.port as usize] {
-                    if loose(x) || loose(y) || link(x) != link(y) || (link(x).is_none() && !carries_on(a, b)) {
+        // 01-model "Node" 1 and the node's pairs of track end ids (T-4826, `net/conns.rs`): which track meets which
+        let at: Vec<EndAt> = nt
+            .ends
+            .iter()
+            .map(|x| {
+                let (tr, w) = (self.track(x.track), (p.end[x.port as usize] & 1) as usize);
+                EndAt { port: x.port, pos: x.pos, id: tr.end[w], loose: tr.loose[w], linked: tr.linked[w] }
+            })
+            .collect();
+        {
+            let connect = self.connector(n, &p, &at, true);
+            for (a, x) in nt.ends.iter().enumerate() {
+                for (b, y) in nt.ends.iter().enumerate() {
+                    if !(x.arrive && y.leave) {
                         continue;
                     }
-                    nt.moves.push((a as u8, b as u8));
-                } else if station || (bare && x.port == y.port && self.track(x.track).partner == Some(y.track)) {
-                    nt.turns.push((a as u8, b as u8));
+                    if p.side[x.port as usize] != p.side[y.port as usize] {
+                        if connect(a, b) {
+                            nt.moves.push((a as u8, b as u8));
+                        }
+                    } else if station || (bare && x.port == y.port && self.track(x.track).partner == Some(y.track)) {
+                        nt.turns.push((a as u8, b as u8));
+                    }
                 }
             }
         }
@@ -511,14 +501,19 @@ impl Network {
 
     /// T-3974: the end across node ports `p` from single track at port `j` that holds the link the single's end there
     /// holds (`Join::Link`), on a piece of two or more tracks: its port and that track's offset. None for any other end.
-    fn linked_onto(&self, p: &Ports, j: usize) -> Option<(usize, f64)> {
+    fn linked_onto(&self, n: u32, p: &Ports, j: usize) -> Option<(usize, f64)> {
         let [r] = self.edge_recs[(p.end[j] >> 1) as usize].recs() else { return None };
-        let link = r.join[(p.end[j] & 1) as usize];
-        link.link()?;
+        let w = (p.end[j] & 1) as usize;
+        let id = r.end[w];
+        if !r.join[w].is_link() || id == 0 {
+            return None;
+        }
+        // the ends its node pairs it with (T-4826)
+        let mates: Vec<u32> = self.conns_at(n).iter().filter_map(|&(a, b)| (a == id).then_some(b).or((b == id).then_some(a))).collect();
         (0..p.n as usize).filter(|&q| p.side[q] != p.side[j]).find_map(|q| {
             let (o, end) = (p.end[q] >> 1, (p.end[q] & 1) as usize);
             let recs = self.edge_recs[o as usize].recs();
-            let key = recs.iter().find(|t| t.join[end] == link).filter(|_| recs.len() >= 2)?.key;
+            let key = recs.iter().find(|t| t.end[end] != 0 && mates.contains(&t.end[end])).filter(|_| recs.len() >= 2)?.key;
             let t = self.piece_tracks(o).find(|&t| self.track(t).key == key)?;
             Some((q, self.track(t).off as f64))
         })

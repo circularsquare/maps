@@ -2786,6 +2786,8 @@ mod flip_tests;
 #[cfg(test)]
 mod across_tests;
 #[cfg(test)]
+mod conns_tests;
+#[cfg(test)]
 mod realwater_tests;
 #[cfg(test)]
 mod bus_tests;

@@ -140,7 +140,7 @@ impl TrackApi {
         let mut out: Vec<(u32, EdgeData)> = vec![];
         for &g in gone {
             for which in 0..2u32 {
-                if !net.edge_recs[g as usize].recs().iter().any(|r| r.join[which as usize].link().is_some()) {
+                if !net.edge_recs[g as usize].recs().iter().any(|r| r.join[which as usize].is_link()) {
                     continue;
                 }
                 let p = &net.node_ports[net.end_node(g, which) as usize];
@@ -156,7 +156,12 @@ impl TrackApi {
                 let flip = along(i) != along(j);
                 let (wi, wj) = ((ci & 1) as usize, (cj & 1) as usize);
                 let n = ri.len();
-                if !(0..n).all(|s| ri[s].join[wi].link().is_some() && ri[s].join[wi] == rj[if flip { n - 1 - s } else { s }].join[wj]) {
+                let node = net.end_node(ci >> 1, wi as u32);
+                let paired = |x: u32, y: u32| x != 0 && y != 0 && net.conns_at(node).contains(&(x.min(y), x.max(y)));
+                if !(0..n).all(|s| {
+                    let o = &rj[if flip { n - 1 - s } else { s }];
+                    ri[s].join[wi].is_link() && o.join[wj].is_link() && paired(ri[s].end[wi], o.end[wj])
+                }) {
                     continue;
                 }
                 for (e, w) in [(ci >> 1, wi), (cj >> 1, wj)] {

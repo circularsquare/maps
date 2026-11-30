@@ -188,11 +188,11 @@ fn t4067_four_tracks_connected_by_singles() {
             assert_eq!(drawn[t.0 as usize][end].abs(), linked.off.abs(), "drawn meeting its track");
         }
         let links: Vec<Join> = [(xm, east, x), (xm, west, x), (my, east, y), (my, west, y)].iter().map(|&(p, k, n)| join_at(&a, p, k, n)).collect();
-        assert!(links.iter().all(|j| j.link().is_some()), "{links:?}");
-        let mut ids: Vec<u16> = links.iter().filter_map(|j| j.link()).collect();
-        ids.sort_unstable();
-        ids.dedup();
-        assert_eq!(ids.len(), 4, "a link each: {links:?}");
+        assert!(links.iter().all(|j| j.is_link()), "{links:?}");
+        // each junction holds its pairs: the node's ends all have ids, the four new ones paired with their single
+        for n in [x, y] {
+            assert!(a.w.net.node_ends(n).iter().all(|e| e.at.id != 0) && a.w.net.conns_at(n).len() >= 2, "{:?}", a.w.net.conns_at(n));
+        }
         // the old tracks keep their moves: the line through M (its path cut at the singles' turnouts) still runs on them
         assert!(runs(&a, l));
         assert!(a.w.net.line_path(l).iter().all(|&p| ![xm, my].contains(&path_edge(p)) || path_key(p) < 2));
@@ -244,9 +244,11 @@ fn t4067_delete_share_and_old_tracks() {
     let k = kk(a.w.net.frame().scaled(), a.w.net.node_y[x as usize]);
     let net = &a.w.net;
     let oe = net.piece_tracks(xm).map(|t| net.track(t)).find(|t| t.key == east).unwrap().off as f64 * k;
+    let (ends_at_x, next) = (a.w.net.node_ends(x).len() as u32, a.w.net.next_end);
     connect(&mut a, x, oe, 1300.0, -2.0, 1700.0, 60.0);
+    assert_eq!(a.w.net.next_end - next, ends_at_x + 1, "an id for each end at X and the new one, none given twice");
     let link = join_at(&a, xm, east, x);
-    assert!(link.link().is_some());
+    assert!(link.is_link());
     let single = a.route_pieces[0];
     assert_eq!(a.w.net.edge_recs[single as usize].single_join(if a.w.net.edge_a[single as usize] == x { 0 } else { 1 }), link);
     // a second single from the same end: the same link
@@ -254,12 +256,15 @@ fn t4067_delete_share_and_old_tracks() {
     let second = a.route_pieces[0];
     assert_eq!(a.w.net.edge_recs[second as usize].single_join(if a.w.net.edge_a[second as usize] == x { 0 } else { 1 }), link, "a turnout");
     assert_eq!(join_at(&a, xm, east, x), link);
+    // (and the first single is not linked to the second, which leaves X on the same side)
+    let first_end = single << 1 | (a.w.net.edge_a[single as usize] != x) as u32;
+    assert!(a.w.net.linked_ends(first_end, 0).iter().all(|e| e.0 >> 1 == xm), "{:?}", a.w.net.linked_ends(first_end, 0));
     // the pointer on an old track: nothing linked, today's join
     let before: Vec<_> = a.w.net.edge_recs[xm as usize].recs().to_vec();
     let old = a.w.net.piece_tracks(xm).map(|t| a.w.net.track(t)).find(|t| t.key < 2 && t.way == WAY_AB).unwrap().off as f64 * k;
     connect(&mut a, x, old, 700.0, -2.0, 1200.0, -120.0);
     let third = a.route_pieces[0];
-    assert_eq!(a.w.net.edge_recs[third as usize].single_join(if a.w.net.edge_a[third as usize] == x { 0 } else { 1 }).link(), None);
+    assert_eq!(a.w.net.edge_recs[third as usize].single_join(if a.w.net.edge_a[third as usize] == x { 0 } else { 1 }).is_link(), false);
     assert_eq!(a.w.net.edge_recs[xm as usize].recs(), &before[..]);
     // both singles deleted: the track's end holds its link, which no other end at X holds, so nothing reaches it
     assert!(path_to(&a, w, xm, east, 0).is_some());

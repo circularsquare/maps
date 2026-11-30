@@ -418,9 +418,9 @@ pub fn station_merge_within(net: &Network, n: u32, tol: f64, pins: &HashSet<u32>
     }
     let mut joined = d.clone();
     let far = if before { 0 } else { 1 };
-    let ends: Vec<_> = along.recs().iter().map(|r| r.join[far]).collect();
+    let ends: Vec<_> = along.recs().iter().map(|r| (r.join[far], r.end[far])).collect();
     for (t, o) in joined.tracks.recs_mut().iter_mut().zip(ends) {
-        t.join[far] = o;
+        (t.join[far], t.end[far]) = o;
     }
     if before {
         joined.a = net.end_node(gone, 1 - which);

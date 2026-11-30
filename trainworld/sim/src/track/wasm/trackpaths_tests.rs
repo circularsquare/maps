@@ -6,34 +6,34 @@ use super::*;
 use crate::track::net::{path_dir, path_edge, path_key};
 use crate::track::tracks::TrackRec;
 
-fn api() -> TrackApi {
+pub(super) fn api() -> TrackApi {
     let mut a = TrackApi::new(-73.985, 40.758, true);
     a.set_cash(1e9);
     a
 }
-fn free(x: f64, y: f64) -> [f64; 5] {
+pub(super) fn free(x: f64, y: f64) -> [f64; 5] {
     [0.0, 0.0, x, y, 0.0]
 }
-fn ends(a: [f64; 5], b: [f64; 5]) -> Vec<f64> {
+pub(super) fn ends(a: [f64; 5], b: [f64; 5]) -> Vec<f64> {
     a.iter().chain(b.iter()).copied().collect()
 }
-fn node_near(a: &TrackApi, x: f64, y: f64) -> u32 {
+pub(super) fn node_near(a: &TrackApi, x: f64, y: f64) -> u32 {
     let n = &a.w.net;
     let d = |k: u32| (n.node_x[k as usize] - x).hypot(n.node_y[k as usize] - y);
     (0..n.node_count() as u32).filter(|&k| n.node_ok(k)).min_by(|&p, &q| d(p).total_cmp(&d(q))).unwrap()
 }
-fn at_node(a: &TrackApi, n: u32) -> [f64; 5] {
+pub(super) fn at_node(a: &TrackApi, n: u32) -> [f64; 5] {
     [1.0, n as f64, a.w.net.node_x[n as usize], a.w.net.node_y[n as usize], 0.0]
 }
 /// The piece of `tracks` tracks from node `m` east to node `n` (drawn west to east, so its end a is at `m`).
-fn piece(a: &TrackApi, m: u32, n: u32) -> u32 {
+pub(super) fn piece(a: &TrackApi, m: u32, n: u32) -> u32 {
     let net = &a.w.net;
     (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && net.edge_a[e as usize] == m && net.edge_b[e as usize] == n).unwrap()
 }
 
 /// Doubles W (0, 0) - X - M - Y - E (8000, 0), 2 km each and drawn one by one, so every node between is a plain
 /// joint, with end stations at W and E. Returns the api and the five nodes.
-fn chain() -> (TrackApi, [u32; 5]) {
+pub(super) fn chain() -> (TrackApi, [u32; 5]) {
     let mut a = api();
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
     for k in 1..4 {
@@ -50,12 +50,12 @@ fn chain() -> (TrackApi, [u32; 5]) {
 
 /// Piece `e` laid again with tracks running `ways` (`WAY_*`, slots from the left looking a to b), the slots in
 /// `loose` connecting to nothing at either end.
-fn lay(a: &mut TrackApi, e: u32, ways: &[u8], loose: &[usize]) {
+pub(super) fn lay(a: &mut TrackApi, e: u32, ways: &[u8], loose: &[usize]) {
     let mut d = a.w.net.edge_data(e).unwrap();
     let recs = ways
         .iter()
         .enumerate()
-        .map(|(s, &way)| TrackRec { key: s as u8, way, partner: None, join: [if loose.contains(&s) { Join::Loose } else { Join::Auto }; 2], planned: false, held: false })
+        .map(|(s, &way)| TrackRec { key: s as u8, way, partner: None, join: [if loose.contains(&s) { Join::Loose } else { Join::Auto }; 2], end: [0; 2], planned: false, held: false })
         .collect();
     d.tracks = Tracks::from_recs(recs);
     assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
@@ -150,7 +150,7 @@ fn t4033_stations_on_shared_ways_wait_and_relaid_tracks_keep_their_lines() {
     let ab = crate::track::compile::WAY_AB;
     let ba = crate::track::compile::WAY_BA;
     let mut d = a.w.net.edge_data(piece(&a, w, x)).unwrap();
-    d.tracks = Tracks::from_recs(vec![TrackRec { key: 0, way: ab, partner: None, join: [Join::Auto; 2], planned: false, held: false }, TrackRec { key: 1, way: ba, partner: None, join: [Join::Auto; 2], planned: false, held: false }, TrackRec { key: 2, way: ab, partner: None, join: [Join::Auto; 2], planned: false, held: false }]);
+    d.tracks = Tracks::from_recs(vec![TrackRec { key: 0, way: ab, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false }, TrackRec { key: 1, way: ba, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false }, TrackRec { key: 2, way: ab, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false }]);
     assert_ne!(a.run(Op::Edge { id: piece(&a, w, x), data: Some(d) }), 0, "two tracks east into the station at W");
     let l = line(&mut a, &[w, e]);
     let mut d = a.w.net.edge_data(xm).unwrap();

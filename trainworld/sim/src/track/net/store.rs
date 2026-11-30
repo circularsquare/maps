@@ -169,6 +169,8 @@ impl Network {
             paths: Pool::default(),
             links: vec![],
             apart: vec![],
+            node_conns: vec![],
+            next_end: 1,
             buildings: vec![],
             keeps: vec![],
             keep_free: vec![],

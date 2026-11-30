@@ -103,15 +103,17 @@ impl Network {
     pub fn s_cap(&self, e: u32) -> Option<f64> {
         let i = e as usize;
         let [r] = self.edge_recs[i].recs() else { return None };
-        let (Join::Link(k0), Join::Link(k1)) = (r.join[0], r.join[1]) else { return None };
+        if !r.join.iter().all(|j| j.is_link()) {
+            return None;
+        }
         let (a, b) = (self.edge_a[i], self.edge_b[i]);
         let beside = |c: &u32| c >> 1 != e && self.end_node(c >> 1, 1 - (c & 1)) == b && self.edge_recs[(c >> 1) as usize].n() >= 2;
         if !self.node_ports[a as usize].ends().iter().any(beside) {
             return None;
         }
         let mut off = [0.0; 2];
-        for (w, k) in [(0u32, k0), (1, k1)] {
-            let &(o, slot) = self.linked_ends(e << 1 | w, k).first()?;
+        for w in 0..2u32 {
+            let &(o, slot) = self.linked_ends(e << 1 | w, 0).first()?;
             let key = self.edge_recs[(o >> 1) as usize].recs()[slot].key;
             let left = self.track(self.piece_tracks(o >> 1).find(|&t| self.track(t).key == key)?).off as f64;
             // left of this piece's a to b: the same where the track runs on into it in its own a to b
@@ -265,6 +267,7 @@ impl Network {
                 self.edge_kind[i] = d.kind;
                 self.edge_sep[i] = d.sep;
                 self.edge_recs[i] = d.tracks;
+                self.note_ends(id);
                 self.edge_limit[i] = piece_limit(d.limit, d.kind, d.crossover);
                 self.edge_ramp[i] = d.ramp;
                 self.set_bundle_of(id, d.bundle);

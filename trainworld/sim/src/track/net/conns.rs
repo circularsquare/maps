@@ -1,0 +1,226 @@
+//! T-4826 (track rework, notes/T-4826.md): which track meets which at a node. Each track end has an id of its own
+//! (`TrackRec::end`, 0 none) and a node holds pairs of them (`Network::node_conns`, set whole by `Op::Conns`): a move
+//! through the node runs from a track arriving on one end to a track leaving on its pair. An end with no id, or a
+//! node never converted, meets the ends across by `Auto`'s rule (`auto_rank`), so a save from before them loads the
+//! same by construction. The first edit at a junction converts it (`convert_node`): every end gets an id and the pairs
+//! are what `Auto` connects there, so the edit starts from today's behaviour and changes only what it means to.
+//!
+//! Ids are never reused (`Network::next_end`), so a pair naming an end that is gone is inert: delete, undo and a batch
+//! in any order need no carrying, and such pairs are left out when a save is written (`live_conns`).
+
+use super::*;
+use crate::track::tracks::{Join, Tracks};
+
+/// A track end at a node as the connection rules read it.
+#[derive(Clone, Copy, Debug)]
+pub struct EndAt {
+    /// Its piece end's index in the node's `Ports`.
+    pub port: u8,
+    /// Where it lies across its side of the node: only the order within one port counts.
+    pub pos: f32,
+    /// Its id (`TrackRec::end`), 0 none.
+    pub id: u32,
+    pub loose: bool,
+    pub linked: bool,
+}
+
+/// One track end at a node with where it sits in the records.
+#[derive(Clone, Copy, Debug)]
+pub struct NodeEnd {
+    pub at: EndAt,
+    pub edge: u32,
+    pub slot: usize,
+    /// 0 the piece's end a, 1 its end b.
+    pub w: usize,
+}
+
+/// What converting a node changes: the pieces whose tracks get ids (their whole new tracks) and the node's pairs.
+#[derive(Clone, Debug)]
+pub struct Conversion {
+    pub edges: Vec<(u32, Tracks)>,
+    pub conns: Vec<(u32, u32)>,
+}
+
+fn pair(a: u32, b: u32) -> (u32, u32) {
+    (a.min(b), a.max(b))
+}
+
+impl Network {
+    /// Node `n`'s pairs of track end ids, the lower first, sorted.
+    pub fn conns_at(&self, n: u32) -> &[(u32, u32)] {
+        self.node_conns.get(n as usize).map_or(&[], |v| &v[..])
+    }
+
+    /// Sets node `n`'s pairs whole (each ordered, sorted, repeats dropped); returns the pairs it had. The node is
+    /// compiled again where they changed.
+    pub fn set_conns(&mut self, n: u32, conns: Vec<(u32, u32)>) -> Vec<(u32, u32)> {
+        let mut conns: Vec<(u32, u32)> = conns.into_iter().map(|(a, b)| pair(a, b)).collect();
+        conns.sort_unstable();
+        conns.dedup();
+        for &(_, b) in &conns {
+            self.next_end = self.next_end.max(b.saturating_add(1));
+        }
+        if self.node_conns.len() <= n as usize {
+            if conns.is_empty() {
+                return vec![];
+            }
+            self.node_conns.resize(n as usize + 1, vec![]);
+        }
+        let old = std::mem::replace(&mut self.node_conns[n as usize], conns);
+        if old != self.node_conns[n as usize] {
+            self.touch_node(n);
+        }
+        old
+    }
+
+    /// Raises `next_end` past every id in piece `e`'s tracks (`set_edge`, and a load).
+    pub(super) fn note_ends(&mut self, e: u32) {
+        self.next_end = self.next_end.max(self.edge_recs[e as usize].max_end().saturating_add(1));
+    }
+
+    /// Node `n`'s track ends in port order, each piece's tracks in slot order.
+    pub fn node_ends(&self, n: u32) -> Vec<NodeEnd> {
+        let p = &self.node_ports[n as usize];
+        let mut out = vec![];
+        for j in 0..p.n as usize {
+            let c = p.end[j];
+            let (e, w) = (c >> 1, (c & 1) as usize);
+            if !self.edge_ok(e) {
+                continue;
+            }
+            // as `compile_node` lays them: a track's place across the node is `sign` times its offset, which falls with the slot
+            let sign = if (w == 0) == (p.side[j] == 1) { 1.0 } else { -1.0 };
+            let recs = self.edge_recs[e as usize].recs();
+            for (slot, t) in recs.iter().enumerate() {
+                let off = (recs.len() - 1 - slot) as f32 - (recs.len() - 1) as f32 / 2.0;
+                let at = EndAt { port: j as u8, pos: sign * off, id: t.end[w], loose: t.join[w] == Join::Loose, linked: t.join[w] == Join::Link };
+                out.push(NodeEnd { at, edge: e, slot, w });
+            }
+        }
+        out
+    }
+
+    /// 01-model "Node" 1 (T-4757): at a plain joint (two pieces end to end) each track carries on only onto its own, the
+    /// i-th across the node onto the i-th, whatever ways the tracks run. Of one count every track (slot i carries on as
+    /// slot i); of two counts (double meeting 4 tracks) the tracks that connect across (not loose, not linked) where both
+    /// pieces have as many. The rank of each end across its port, none where the node is no plain joint or the counts
+    /// differ: `Auto` then connects every end across, joins and leads deciding.
+    fn auto_rank(&self, p: &Ports, ends: &[EndAt]) -> Option<Vec<usize>> {
+        (p.n == 2 && p.side[0] != p.side[1] && p.end[0] >> 1 != p.end[1] >> 1).then(|| {
+            let all = self.edge_recs[(p.end[0] >> 1) as usize].n() == self.edge_recs[(p.end[1] >> 1) as usize].n();
+            let mut rank = vec![usize::MAX; ends.len()];
+            let mut counts = [0usize; 2];
+            for port in 0..2u8 {
+                let mut on: Vec<usize> = (0..ends.len()).filter(|&a| ends[a].port == port && (all || !ends[a].loose && !ends[a].linked)).collect();
+                on.sort_by(|&a, &b| ends[a].pos.total_cmp(&ends[b].pos));
+                for (r, &a) in on.iter().enumerate() {
+                    rank[a] = r;
+                }
+                counts[port as usize] = on.len();
+            }
+            (counts[0] == counts[1]).then_some(rank)
+        }).flatten()
+    }
+
+    /// Whether `ends[a]` and `ends[b]` of node `n` are connected, ways aside (symmetric): across the node, neither loose,
+    /// and where both have ids as the node's pairs say (`explicit`; else, and where either has none and neither is linked,
+    /// by `Auto`'s rule). `compile_node` takes the moves from it; `convert_node` calls it with `explicit` off to
+    /// find what `Auto` connects.
+    pub(crate) fn connector<'a>(&'a self, n: u32, p: &Ports, ends: &'a [EndAt], explicit: bool) -> impl Fn(usize, usize) -> bool + 'a {
+        let rank = self.auto_rank(p, ends);
+        let pairs = if explicit { self.conns_at(n) } else { &[] };
+        let side = p.side;
+        move |a, b| {
+            let (x, y) = (&ends[a], &ends[b]);
+            if side[x.port as usize] == side[y.port as usize] || x.loose || y.loose {
+                return false;
+            }
+            if explicit && x.id != 0 && y.id != 0 {
+                return pairs.binary_search(&pair(x.id, y.id)).is_ok();
+            }
+            if x.linked || y.linked {
+                return false;
+            }
+            rank.as_ref().is_none_or(|r| r[a] != usize::MAX && r[a] == r[b])
+        }
+    }
+
+    /// What converting node `n` would change, from `next` on for new ids (raised past those it takes), or none where
+    /// every end there has an id already or the node has under two ends. Every end gets an id; the pairs are the
+    /// ones the node has plus what `Auto` connects across it, ways ignored (a pair with no move today is kept, or a
+    /// later Reverse would cut the junction).
+    pub fn convert_node(&self, n: u32, next: &mut u32) -> Option<Conversion> {
+        if !self.node_ok(n) || self.node_ports[n as usize].n < 2 {
+            return None;
+        }
+        let ends = self.node_ends(n);
+        if ends.iter().all(|x| x.at.id != 0) {
+            return None;
+        }
+        let at: Vec<EndAt> = ends.iter().map(|x| x.at).collect();
+        let auto = self.connector(n, &self.node_ports[n as usize], &at, false);
+        let mut ids: Vec<u32> = at.iter().map(|x| x.id).collect();
+        let mut fresh = vec![false; ids.len()];
+        for (i, id) in ids.iter_mut().enumerate() {
+            if *id == 0 {
+                (*id, fresh[i]) = (*next, true);
+                *next += 1;
+            }
+        }
+        let mut conns: Vec<(u32, u32)> = self.conns_at(n).to_vec();
+        for a in 0..ids.len() {
+            for b in a + 1..ids.len() {
+                if (fresh[a] || fresh[b]) && auto(a, b) {
+                    conns.push(pair(ids[a], ids[b]));
+                }
+            }
+        }
+        conns.sort_unstable();
+        conns.dedup();
+        let mut edges: Vec<(u32, Tracks)> = vec![];
+        for (i, x) in ends.iter().enumerate().filter(|(i, _)| fresh[*i]) {
+            if edges.last().map(|l| l.0) != Some(x.edge) {
+                edges.push((x.edge, self.edge_recs[x.edge as usize].clone()));
+            }
+            edges.last_mut().unwrap().1.recs_mut()[x.slot].end[x.w] = ids[i];
+        }
+        Some(Conversion { edges, conns })
+    }
+
+    /// The node each track end id sits at, from the records alone (a network not derived, as a decode leaves it, has no
+    /// ports to read them from).
+    pub fn end_nodes(&self) -> std::collections::HashMap<u32, u32> {
+        let mut at = std::collections::HashMap::new();
+        for e in (0..self.edge_count() as u32).filter(|&e| self.edge_ok(e)) {
+            for t in self.edge_recs[e as usize].recs() {
+                for w in 0..2 {
+                    if t.end[w] != 0 {
+                        at.insert(t.end[w], self.end_node(e, w as u32));
+                    }
+                }
+            }
+        }
+        at
+    }
+
+    /// The pairs of node `n` whose ends both still sit there (`end_nodes`), as a save writes them.
+    pub fn live_conns(&self, n: u32, at: &std::collections::HashMap<u32, u32>) -> Vec<(u32, u32)> {
+        if !self.node_ok(n) {
+            return vec![];
+        }
+        self.conns_at(n).iter().copied().filter(|(a, b)| at.get(a) == Some(&n) && at.get(b) == Some(&n)).collect()
+    }
+
+    /// T-4067: the track ends across the node from track `slot` of edge end `c` (`edge << 1 | end`) that its node pairs it
+    /// with, as (their edge end, slot), from the records alone.
+    pub fn linked_ends(&self, c: u32, slot: usize) -> Vec<(u32, usize)> {
+        let (e, w) = (c >> 1, (c & 1) as usize);
+        let Some(id) = self.edge_ok(e).then(|| self.edge_recs[e as usize].recs().get(slot).map_or(0, |t| t.end[w])).filter(|&i| i != 0) else { return vec![] };
+        let n = self.end_node(e, w as u32);
+        let p = &self.node_ports[n as usize];
+        let Some(mine) = p.find(e, w as u32) else { return vec![] };
+        let others: Vec<u32> = self.conns_at(n).iter().filter_map(|&(a, b)| (a == id).then_some(b).or((b == id).then_some(a))).collect();
+        // (across the node: a pair between ends of one side, which no move runs through, is no partner)
+        self.node_ends(n).into_iter().filter(|x| others.contains(&x.at.id) && p.side[x.at.port as usize] != p.side[mine]).map(|x| (x.edge << 1 | x.w as u32, x.slot)).collect()
+    }
+}

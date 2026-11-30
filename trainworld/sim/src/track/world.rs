@@ -51,6 +51,9 @@ pub enum Op {
     Link { pair: [u32; 2], on: bool },
     /// T-4048: set whether two stations are kept apart from the distance rule (`Network::apart`).
     Apart { pair: [u32; 2], on: bool },
+    /// T-4826: set node `node`'s pairs of connected track end ids whole (`Network::set_conns`); its inverse sets back the
+    /// pairs it found.
+    Conns { node: u32, conns: Vec<(u32, u32)> },
     /// T-3742: hold slots of lines at an offset from where the spacing placed them, their departure phases set with it
     /// (`nudge`): a service edit with nothing to settle or place.
     Nudge(Vec<super::nudge::NudgeSet>),
@@ -3636,6 +3639,12 @@ impl TrackWorld {
             }
             Op::Link { pair, on } => Op::Link { pair, on: n.set_pair(false, pair, on) },
             Op::Apart { pair, on } => Op::Apart { pair, on: n.set_pair(true, pair, on) },
+            Op::Conns { node, conns } => {
+                if !n.node_ok(node) {
+                    return Err(Issue::NoSuchNode { node });
+                }
+                Op::Conns { node, conns: n.set_conns(node, conns) }
+            }
             Op::Line { id, data } => {
                 let gone = data.is_none();
                 // T-3954: a return run the line kept goes back with it

@@ -1175,6 +1175,12 @@ pub struct Network {
     /// (`near_enough`) does not join; a link or a building still does. In the undo history
     /// (`Op::Apart`); a pair whose node is no longer a station is ignored (`apart_live`) and not saved.
     pub apart: Vec<[u32; 2]>,
+    /// T-4826: the track connections at each node, by node id: pairs of track end ids (`TrackRec::end`), the lower first,
+    /// set whole by `Op::Conns`. A pair naming an end no longer at its node is inert (`net/conns.rs`).
+    pub node_conns: Vec<Vec<(u32, u32)>>,
+    /// T-4826: one past the largest track end id ever seen (raised by `set_edge` and `set_conns`), where a tool starts
+    /// taking new ids; never lowered, so an id is not used for two ends.
+    pub next_end: u32,
     /// The station buildings (T-2217, `building.rs`) by id, None where one was removed. Outside the
     /// undo history, like the links; saved in `BLD1`, renumbered densely.
     pub buildings: Vec<Option<super::building::Building>>,
@@ -1430,6 +1436,7 @@ mod derive;
 mod validate;
 mod costs;
 mod paths;
+pub mod conns;
 
 pub use paths::Arrived;
 #[cfg(feature = "track-api")]
