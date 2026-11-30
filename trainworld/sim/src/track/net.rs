@@ -338,12 +338,20 @@ pub(crate) const NO_STATION: u32 = u32::MAX;
 /// track at that slot counted from the left looking along the node's axis (both pieces there the same number of
 /// tracks, a slot carried on as itself, T-4033). `On`: on piece `piece`'s track `key`, its middle at chainage `mid`
 /// m, at a station off the track (an anchor: a node with no ports at that middle, the derived stop node the compile
-/// cuts every track of the piece at).
+/// cuts every track of the piece at). T-3976: `face`, the sides of its track it has a platform edge on (`FACE_LEFT`,
+/// `FACE_RIGHT`; 0 for a platform from before faces, which takes no room and is drawn facing out).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PlatformAt {
     Slot(u8),
-    On { piece: u32, key: u8, mid: f64 },
+    On { piece: u32, key: u8, mid: f64, face: u8 },
 }
+
+/// T-3976: a platform edge on the left of its track (`PlatformAt::On`'s `face`), looking along the fixed axis
+/// `one_for_travel` names (eastward, northward where the track runs due north-south), so reversing or joining its piece
+/// keeps it; `Network::face_on_piece` turns it to a piece's own left. Two faces on one track are both bits.
+pub const FACE_LEFT: u8 = 1;
+/// T-3976: a platform edge on the right of its track, as `FACE_LEFT`.
+pub const FACE_RIGHT: u8 = 2;
 
 /// T-3959 (stage 4a1, notes/T-3444-design/02-station.md): a station as a record of its own, holding everything
 /// `StationData` holds but where its platforms are and how long (`Platform`). T-4043: kept by its own id
@@ -889,6 +897,8 @@ pub enum Issue {
     IslandHere { node: u32 },
     /// T-3963: a platform placed over station `node` on 3 or more tracks, on tracks that all have one of its platforms.
     PlatformsThere { node: u32 },
+    /// T-3976: station `node`'s platforms between tracks have no room to push them apart (`Network::station_spread`).
+    NoRoomToSpread { node: u32 },
 }
 
 /// What the raw setters touched since the last `take_touch`.
@@ -1452,6 +1462,8 @@ mod validate;
 mod costs;
 mod paths;
 pub mod conns;
+mod spread;
+pub use spread::{swap_face as spread_face_swap, Lane, Push};
 
 pub use paths::Arrived;
 #[cfg(feature = "track-api")]

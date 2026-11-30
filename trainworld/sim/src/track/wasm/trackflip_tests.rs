@@ -297,7 +297,7 @@ fn t4765_an_aa_anchor_takes_no_passing_tracks() {
     assert_eq!(a.set_tracks_way(&[xm], &[slot(&a, xm, WAY_BA)], &[WAY_AB]), 0, "{}", a.issues());
     assert!(a.w.net.any_one_way(), "a double running east on both tracks");
     let keys: Vec<u8> = a.w.net.edge_recs[xm as usize].recs().iter().map(|r| r.key).collect();
-    let s = anchor(&mut a, xm, 1000.0, 0, [0, 1].map(|k| Some(PlatformAt::On { piece: xm, key: keys[k], mid: 1000.0 })));
+    let s = anchor(&mut a, xm, 1000.0, 0, [0, 1].map(|k| Some(PlatformAt::On { piece: xm, key: keys[k], mid: 1000.0, face: 0 })));
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert_eq!((a.w.net.served_ways(s), a.w.net.two_platforms_a_way(s)), (1, true), "east only, at both platforms");
     assert_ne!(a.set_station_upgrade(&[s], PASSING, true), 0);
@@ -322,10 +322,10 @@ fn t4765_a_lengthened_anchor_keeps_its_track() {
         x => panic!("{x:?}"),
     };
     let key = a.w.net.edge_recs[xm as usize].recs().iter().map(|r| r.key).find(|&k| k != laid).unwrap();
-    let s = anchor(&mut a, xm, mid, 1, [Some(PlatformAt::On { piece: xm, key, mid }), None]);
+    let s = anchor(&mut a, xm, mid, 1, [Some(PlatformAt::On { piece: xm, key, mid, face: 0 }), None]);
     assert_eq!(a.set_station_props(s, 400, "S".into()), 0, "{}", a.issues());
     assert!(a.w.net.edge_len[xm as usize] > 3900.0, "joined over M");
-    assert_eq!(a.w.net.station_data(s).unwrap().at.axis, [Some(PlatformAt::On { piece: xm, key, mid }), None]);
+    assert_eq!(a.w.net.station_data(s).unwrap().at.axis, [Some(PlatformAt::On { piece: xm, key, mid, face: 0 }), None]);
 }
 
 /// A by-axis station at M, the joint of X - M - Y, with what each of its platforms serves.

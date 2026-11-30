@@ -805,7 +805,7 @@ Full design, numbers and sources: `notes/T-008.md`.
 - **Station templates** (T-3963, notes/T-3963.md; `TrackApi::add_station_as`, `template_at` in `wasm/draw.rs`): the
   station bar picks **Side platforms** (the default), **Island platform** or **Single platform** (remembered in the browser).
   On single and double track (each pair of quad) side platforms and an island both put a platform on each track
-  (zero width, so they are the same record; T-4517 "an island is two edges"); side platforms on two-way single track
+  (T-4517 "an island is two edges"), told apart by their faces (below); side platforms on two-way single track
   are a passing loop, an island there is refused (`IslandHere`); a single platform is the one-track station below.
   On one-way single track every template places one platform (T-4675). On 3 or more tracks of one piece the pointer
   picks the tracks, a track still in the blueprint counting as built (T-4849: its platform waits for Construct, is
@@ -826,6 +826,24 @@ Full design, numbers and sources: `notes/T-008.md`.
   station there takes its platforms on the tracks it lacks and the new anchors join that station while it is a blueprint with
   no upgrades, else they are a station of their own named alike; a window whose every track has a platform is refused
   (`PlatformsThere`). A window inside one piece is placed as above.
+- **Platforms take room** (T-3976, notes/T-3976.md; `Network::station_spread`, `net/spread.rs`): a platform the station tool
+  places has a face, the side of its track its edge is on (`PlatformAt::On`'s `face`, kept against the fixed eastward axis
+  so reversing or joining the piece keeps it). The template sets the faces over its whole window: Side platforms face the
+  window's two outer tracks out and pair the tracks between into islands from the left (an odd one left over facing right);
+  Island pairs from the left, an odd last one facing out; Single faces the pointer's side of its track. A face between two
+  tracks stands on a 6 m strip (two faces in one gap share it), and the tracks side by side there, whatever piece they are
+  on, are pushed apart from the station's middle (between its outer platforms' tracks) until that gap is 4 m plus the
+  strip; a strip at the middle pushes half each way, and a gap already that wide moves nothing. So an island on a double
+  moves both tracks 3 m and side platforms on a quad's middle two move the outer two 6 m. A moved track is moved along the
+  platforms, with an S at each end laid for its track's speed there (two equal curves, `geom::s_len`: about 147 m for
+  3 m at 160 km/h). Refused (`NoRoomToSpread`) where a moved track would come within 4 m of a track past the station's,
+  or an S and 20 m beyond it would pass its piece's end, another station's platform or a ramp, or part from the track it
+  ran beside. Platforms from before faces, and those `add_station` places, have none and take no room. The spread is
+  worked out when asked (`LFC1` saves the faces, nothing else). It adds each moved track's share of its piece's price per
+  metre over the platforms and both S to the station's price (`spread_split`), on blueprint track as on constructed
+  track; a track's share is paid with the station where it is constructed, and on Construct where it is not yet (a
+  piece in the blueprint, a switched-off one not counted, or a planned track), so the quote is what Construct charges. Trains run moved tracks at the piece's
+  length. The map draws it from `TrackApi::spreads` (T-4828).
 - **One-track stations** (T-3332, notes/T-3332.md; `StationData::one`, `wasm/onetrack.rs`): a station's
   platform on one track only (a **one way station**; both tracks is a **two way station**), placed with the station
   bar's Single platform (T-3963) and switched in the station panel's platform picture (a platform block removed or a dashed box added, ui-inspectors.md "Station view"; T-3964). On double track (each pair of quad) the platform is on

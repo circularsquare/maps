@@ -59,6 +59,11 @@ pub fn outer_offset_m(n: usize) -> f64 {
 /// Across a node, the gap between the outer tracks of two neighbouring piece ends, m (T-3444 05-sim
 /// "Node positions"): two double ends' centres 8 m apart, so their tracks never interleave.
 pub const END_GAP_M: f64 = 4.0;
+/// T-3976: the strip a platform between two tracks stands on, m (an island's, notes/T-4758.md decision 7): the tracks
+/// either side are pushed apart to `TRACK_PITCH_M` plus this (`Network::station_spread`).
+pub const PLATFORM_STRIP_M: f64 = 6.0;
+/// T-3976: the least a spread's S keeps from a node, another station's platform or a ramp, m.
+pub const SPREAD_CLEAR_M: f64 = 20.0;
 
 // ---- levels (SPEC 6.1) ----
 

@@ -75,6 +75,8 @@ struct NodeK {
     own: f64,
     /// its station, upgrades and junction to the total and the built cost (`Network::node_cost_parts`)
     cost: [Fx; 2],
+    /// a station with a platform face: its price reads the pieces beside its own (`Network::spread_split`)
+    faced: bool,
 }
 
 /// What a line's money reads of it, compared at every refresh: a change names it.
@@ -223,7 +225,7 @@ fn node_now(n: &Network, i: usize) -> NodeK {
         }
         s
     };
-    NodeK { kind, station: upkeep, ups, port: n.station_berth(v).is_some(), own, cost: [sum(t), sum(b)] }
+    NodeK { kind, station: upkeep, ups, port: n.station_berth(v).is_some(), own, cost: [sum(t), sum(b)], faced: station && n.station_faced(v) }
 }
 
 /// the numbers in a line's money key (`line_money`)
@@ -533,6 +535,13 @@ impl Kept {
             self.cost[0] += now.cost[0];
             self.cost[1] += now.cost[1];
             self.e[i] = now;
+        }
+        // a spread station (T-3976) is priced at its first stop node from the faces of all its stop nodes, the pieces beside its own
+        // wherever they are now (a piece gone leaves no place to look) and the stations in its S zones: any edit may move it
+        if !edges.is_empty() || !nodes.is_empty() {
+            let mates: Vec<u32> = nodes.iter().filter_map(|&v| n.station_of(v)).flat_map(|s| n.station_nodes(s).iter().copied()).collect();
+            nodes.extend(mates);
+            nodes.extend(self.n.iter().enumerate().filter(|(_, k)| k.faced).map(|(i, _)| i as u32));
         }
         nodes.sort_unstable();
         nodes.dedup();

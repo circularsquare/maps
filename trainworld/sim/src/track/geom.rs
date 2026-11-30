@@ -196,6 +196,17 @@ pub fn curve_speed(radius: f64) -> f64 {
     (A_LAT * radius).sqrt().min(V_TOP)
 }
 
+/// T-3974, T-3976: the radius of an S of two equal curves moving a track `d` m sideways over `l` m: (l^2 + d^2) / 4d.
+pub fn s_radius(l: f64, d: f64) -> f64 {
+    (l * l + d * d) / (4.0 * d)
+}
+
+/// T-3976: the length of the S `s_radius` describes that moving a track `d` m sideways allows `v` m/s.
+pub fn s_len(d: f64, v: f64) -> f64 {
+    let r = v * v / A_LAT;
+    (4.0 * d * r - d * d).max(0.0).sqrt()
+}
+
 /// Wrap an angle to (-pi, pi].
 pub fn wrap(a: f64) -> f64 {
     let mut a = a % (2.0 * PI);

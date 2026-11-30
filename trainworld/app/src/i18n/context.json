@@ -1192,6 +1192,7 @@
   "issues.tooManyPorts": "Refusal of a track edit.",
   "issues.stationHere": "Refusal of placing a station or platform.",
   "issues.islandHere": "Refusal of placing a station with the Island platform choice on single track.",
+  "issues.noRoomToSpread": "Refusal of placing a station whose platforms between tracks need the tracks pushed apart, where there is no room for that (a junction, another station or a ramp too near, or other track in the way).",
   "issues.platformsThere": "Refusal of placing a platform over a station on 3 or more tracks when the tracks under the pointer already have its platforms.",
   "issues.stationOnJunction": "Refusal of placing a station or platform.",
   "issues.platformLength": "Refusal of placing a platform. min: \"60 m\"; max: \"400 m\". tram: true for a tram stop or tram track, otherwise a train's.",

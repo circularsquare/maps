@@ -690,6 +690,10 @@ impl Network {
     /// A station's price, US$M: a port's or a BRT station's flat price, any other by its level, platform, tracks
     /// and the water under it (`wet`, asked only for those).
     pub(super) fn station_price(&self, n: usize, wet: impl FnOnce() -> bool) -> f64 {
+        self.station_base_price(n, wet) + self.spread_price(n as u32)
+    }
+    /// `station_price` without the spread its platforms' faces ask of the tracks (T-3976, `spread_split`).
+    fn station_base_price(&self, n: usize, wet: impl FnOnce() -> bool) -> f64 {
         if self.station_berth(n as u32).is_some() {
             PORT_COST
         } else if self.station_road(n as u32).is_some() {
@@ -708,18 +712,23 @@ impl Network {
     /// T-4668: what Construct still charges for constructed station `n`: its price as the blueprint will leave it minus its price
     /// as built (`station_price_built`), US$M; 0 where no track beside it is still in the blueprint.
     pub(super) fn station_price_owed(&self, n: usize, wet: impl Fn() -> bool) -> f64 {
-        if !self.beside_planned(n) {
-            return 0.0;
-        }
-        (self.station_price(n, &wet) - self.station_price_built(n, &wet)).max(0.0)
+        // T-3976: and its spread's tracks not yet laid (`spread_split`), whatever piece they are on
+        let (all, built) = self.spread_split(n as u32);
+        let tracks = if self.beside_planned(n) { (self.station_base_price(n, &wet) - self.station_base_built(n, &wet)).max(0.0) } else { 0.0 };
+        tracks + (all - built).max(0.0)
     }
     /// T-4085: `station_price` as built: a station by its node's axis beside a track still in the blueprint (single
-    /// track given a second) is priced on its constructed tracks, the difference paid on Construct.
+    /// track given a second) is priced on its constructed tracks, the difference paid on Construct. T-3976: and its
+    /// spread on the tracks laid now.
     pub(super) fn station_price_built(&self, n: usize, wet: impl FnOnce() -> bool) -> f64 {
+        self.station_base_built(n, wet) + self.spread_split(n as u32).1
+    }
+    /// `station_price_built` without the spread.
+    fn station_base_built(&self, n: usize, wet: impl FnOnce() -> bool) -> f64 {
         let ends = self.node_ports[n].ends();
         let planned = |e: u32| self.edge_planned(e);
         if !self.beside_planned(n) || self.station_berth(n as u32).is_some() || self.station_road(n as u32).is_some() || self.station_one(n as u32) != 0 {
-            return self.station_price(n, wet);
+            return self.station_base_price(n, wet);
         }
         // T-4520: an anchor on the tracks its platforms are on now (`station_tracks` prices where Construct lays them)
         if self.anchor_of(n as u32).is_some() {
@@ -732,7 +741,7 @@ impl Network {
                 Some(crate::track::net::PlatformAt::Slot(s)) => Some(s),
                 _ => None,
             }).collect();
-            let Some(mut slots) = slots else { return self.station_price(n, wet) };
+            let Some(mut slots) = slots else { return self.station_base_price(n, wet) };
             slots.retain(|&s| {
                 !p.ends().iter().enumerate().any(|(k, &c)| {
                     let recs = self.edge_recs[(c >> 1) as usize].recs();

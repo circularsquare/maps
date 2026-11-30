@@ -301,7 +301,7 @@ impl TrackApi {
             if let Some(&Some(a)) = sd.at.axis.get(k) {
                 // the ways (bit 1 the one its name says, 2 the other) trains run on the platform's track
                 let runs = match a {
-                    PlatformAt::On { piece, key, mid } => {
+                    PlatformAt::On { piece, key, mid, .. } => {
                         let t = after(piece);
                         match t.slot_of(key).filter(|_| t.n() > 1 && net.edge_ok(piece)) {
                             Some(s) => {

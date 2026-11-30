@@ -5,7 +5,7 @@
 
 use super::frame::FrameKind;
 use super::geom::{Lv, Pi};
-use super::net::{app_entry, path_dir, path_edge, EdgeData, GroupLook, Join, TrackRec, Tracks, LineData, OuterGroup, Network, PathEntry, MAX_PARTS, NodeData, PlatformAt, PlatformWay, StationData, Weekend, ALIGHT_ONLY, BOARD_ONLY, DAY_UNKNOWN};
+use super::net::{app_entry, path_dir, path_edge, EdgeData, GroupLook, Join, TrackRec, Tracks, LineData, OuterGroup, Network, PathEntry, MAX_PARTS, NodeData, PlatformAt, PlatformWay, StationData, Weekend, ALIGHT_ONLY, BOARD_ONLY, DAY_UNKNOWN, FACE_LEFT, FACE_RIGHT};
 use super::params::*;
 use super::twin::Twin;
 use super::moves::{self, Move, MoveKind};
@@ -34,10 +34,12 @@ use super::bus::keep::{KeepLink, KeptStop};
 /// first built; without it, or where it is damaged, they read as built before recording began.
 /// A trailing `LBP1` block (T-2885) gives the bus lines with a stop spacing of their own theirs (count,
 /// then index and metres); without it every bus line's stops place themselves.
-/// A trailing `LXS1` block (T-3980) lists the rail lines on exact stops (count, then indices); without it none is.
-/// A trailing `LRW1` block (T-4929), last, gives the rail lines' waypoints (count, then per line its index, its count and
+/// A trailing `LXS1` block (T-3980, after `LPF1`) lists the rail lines on exact stops (count, then indices); without it none is.
+/// A trailing `LRW1` block (T-4929), after `LXS1`, gives the rail lines' waypoints (count, then per line its index, its count and
 /// per waypoint its piece, its track's slot, its chainage in decimetres and its hop's place in the stops); without it
 /// none has any.
+/// A trailing `LFC1` block (T-3976), after `LRW1`, gives the platforms' faces (`PlatformAt::On`): count, then per stop node its index,
+/// its count and per platform with a face its track's slot on the anchor's piece and the faces; without it none has any.
 /// A trailing `LHO1` block (T-2895) lists the lines whose stop order the player set by hand (count,
 /// then indices); without it none is.
 /// A trailing `LMN1` block (T-3023, written until T-3109 dropped manual mode) lists lines that were in manual
@@ -144,6 +146,9 @@ use super::bus::keep::{KeepLink, KeptStop};
 /// A trailing `LPF1` block (T-4771, level 49, after `LPX1`) gives the lines' platform picks (`LineData::plats`): count,
 /// then per line its index, its count and per pick its stop's place in the line's stops, the side and the platform's slot
 /// (at an anchor its track's slot on the piece); without it no line has one.
+/// A trailing `LFC1` block (T-3976, level 55, after `LXS1`) gives the platforms' faces (`PlatformAt::On`): count, then
+/// per stop node with a platform that has one its node index, its count and per such platform its track's slot on the
+/// anchor's piece and its faces; without it no platform has one (every platform from before takes no room).
 /// Level 44 (T-3953) also writes the network as TWT7 (`MAGIC_TWT7`); the blocks above follow its body unchanged. TWT7's
 /// own changes go by its body level (`BODY_LEVEL`), not this one.
 /// TWT7 body level 3 and up (T-3959) holds stations' platforms as records.
@@ -217,7 +222,7 @@ pub fn is_old_model(bytes: &[u8]) -> bool {
 
 /// T-1826: the trailing blocks this build reads, in the order they are written. A block it does not
 /// know stops the decoder, which then reports the bytes left over (`decode_read`).
-pub const BLOCKS: [&[u8; 4]; 53] = [b"LUI1", b"LNK1", b"LAU1", b"LHS1", b"LBS1", b"LBS2", b"LRT1", b"LGR1", b"LGL1", b"LOR1", b"LPH1", b"LSP1", b"LFR1", b"LFR2", b"LFR3", b"BLD1", b"LBD1", b"LBP1", b"LHO1", b"LMN1", b"LBH1", b"LOW1", b"LSL1", b"LPC1", b"LTW1", b"LPS1", b"LWE1", b"LOS1", b"LPD1", b"LHR1", b"LFZ1", b"LSN1", b"LFD1", b"LGN1", b"LRA1", b"LWP1", b"LFB1", b"LBR1", b"LBT1", b"LBQ1", b"LBO1", b"LBE1", b"LBK1", b"LAP1", b"LAF1", b"LOF1", b"LBN1", b"LMV1", b"LSJ1", b"LPX1", b"LPF1", b"LXS1", b"LRW1"];
+pub const BLOCKS: [&[u8; 4]; 54] = [b"LUI1", b"LNK1", b"LAU1", b"LHS1", b"LBS1", b"LBS2", b"LRT1", b"LGR1", b"LGL1", b"LOR1", b"LPH1", b"LSP1", b"LFR1", b"LFR2", b"LFR3", b"BLD1", b"LBD1", b"LBP1", b"LHO1", b"LMN1", b"LBH1", b"LOW1", b"LSL1", b"LPC1", b"LTW1", b"LPS1", b"LWE1", b"LOS1", b"LPD1", b"LHR1", b"LFZ1", b"LSN1", b"LFD1", b"LGN1", b"LRA1", b"LWP1", b"LFB1", b"LBR1", b"LBT1", b"LBQ1", b"LBO1", b"LBE1", b"LBK1", b"LAP1", b"LAF1", b"LOF1", b"LBN1", b"LMV1", b"LSJ1", b"LPX1", b"LPF1", b"LXS1", b"LRW1", b"LFC1"];
 /// T-1826: the save level this build writes into the game header (`level`) and reads up to. Raised
 /// with every new block, every new field inside a header field (a new top-level header field is seen
 /// as unknown on its own) and every new meaning of existing bytes, so an older build knows a newer
@@ -228,9 +233,10 @@ pub const BLOCKS: [&[u8; 4]; 53] = [b"LUI1", b"LNK1", b"LAU1", b"LHS1", b"LBS1",
 /// body level 8, track end ids and each node's pairs (`CONNS_LEVEL`). Level 52 (T-3973): TWT7 body level 9, tracks open only to
 /// some lines (`PURPOSE_LEVEL`). Level 53 (T-4929): `LRW1` (`WAYPOINTS_LEVEL`). Level 54 (T-4754) adds no bytes: TWT7 body level 10 holds
 /// levels in fifths, which an older build's header check refuses before it reads them.
+/// Level 55 (T-3976): `LFC1` (`FACES_LEVEL`).
 /// `LEVEL` is the newest level's own constant, so a tree that lands after another one on the same number conflicts here and
 /// renumbers its one constant (and the app's `SAVE_LEVEL`, saveFile.ts).
-pub const LEVEL: u32 = FIFTHS_LEVEL;
+pub const LEVEL: u32 = FACES_LEVEL;
 /// T-3980: the level that added the `LXS1` block (a rail line on exact stops). Nothing branches on it: a save without the block
 /// has no exact line.
 pub const EXACT_STOPS_LEVEL: u32 = 50;
@@ -240,10 +246,13 @@ pub const CONNS_LEVEL: u32 = 51;
 pub const PURPOSE_LEVEL: u32 = 52;
 /// T-4754: the save level of levels in fifths, its own number so a landing at a level another change took renumbers this
 /// one line (`LEVEL` follows; the app's `SAVE_LEVEL` and the server check's `twSaveLevel` carry the same number).
-const FIFTHS_LEVEL: u32 = 54;
+pub const FIFTHS_LEVEL: u32 = 54;
 /// T-4929: the level that added the `LRW1` block (a rail line's waypoints). Nothing branches on it: a save without the block
 /// has no waypoint.
 pub const WAYPOINTS_LEVEL: u32 = 53;
+/// T-3976: the level that added the `LFC1` block (platforms' faces). Nothing branches on it: a save without the block has
+/// no faces.
+pub const FACES_LEVEL: u32 = 55;
 /// T-3759: the last level from before stations could be unbound from their complex's name; a typed
 /// station there showed its own name, so loading one makes such a station unbound (the app's pass).
 pub const OLD_BOUND_NAMES: u32 = 26;
@@ -1266,6 +1275,34 @@ fn encode_as(net: &Network, old: bool, level: u32) -> Vec<u8> {
             }
         }
     }
+    // T-3976: last, after LXS1, only where a platform has faces: count, then per such stop node (in node order) its node
+    // index, its count and per platform with faces its track's slot on the anchor's piece and its faces (`FACE_LEFT`...)
+    let faced: Vec<(u32, Vec<(u8, u8)>)> = nodes
+        .iter()
+        .filter_map(|&n| {
+            let e = keyed_piece(net, n).filter(|&e| net.edge_ok(e))?;
+            let v: Vec<(u8, u8)> = net
+                .node_platforms(n)
+                .filter_map(|x| match x.1.at {
+                    Some(PlatformAt::On { piece, key, face, .. }) if piece == e && face != 0 => Some((net.edge_recs[e as usize].slot_of(key)?, face)),
+                    _ => None,
+                })
+                .collect();
+            (!v.is_empty()).then(|| (node_id[n as usize], v))
+        })
+        .collect();
+    if !faced.is_empty() {
+        w.0.extend_from_slice(b"LFC1");
+        w.u(faced.len() as u64);
+        for (i, v) in faced {
+            w.u(i as u64);
+            w.u(v.len() as u64);
+            for (slot, f) in v {
+                w.u(slot as u64);
+                w.u(f as u64);
+            }
+        }
+    }
     w.0
 }
 
@@ -1305,7 +1342,7 @@ fn put_place(w: &mut W, net: &Network, edges: &[u32], at: PlatformAt) {
             w.u(s as u64);
             w.u(0);
         }
-        PlatformAt::On { piece, key, mid } => {
+        PlatformAt::On { piece, key, mid, .. } => {
             w.u(edges.iter().position(|&x| x == piece).map_or(0, |i| i as u64 + 1));
             w.u(net.edge_recs[piece as usize].slot_of(key).unwrap_or(0) as u64);
             w.u((mid * 1000.0).round().max(0.0) as u64);
@@ -1319,7 +1356,7 @@ fn resolve_place(net: &Network, bundle: u64, slot: u64, mm: u64) -> Option<Platf
         return Some(PlatformAt::Slot(slot.min(u8::MAX as u64) as u8));
     }
     let e = u32::try_from(bundle - 1).ok().filter(|&e| net.edge_ok(e))?;
-    net.edge_recs[e as usize].recs().get(slot as usize).map(|t| PlatformAt::On { piece: e, key: t.key, mid: mm as f64 / 1000.0 })
+    net.edge_recs[e as usize].recs().get(slot as usize).map(|t| PlatformAt::On { piece: e, key: t.key, mid: mm as f64 / 1000.0, face: 0 })
 }
 
 /// TWT4 to TWT6's nodes and edges (stations on their nodes, a piece's tracks as a count and a way).
@@ -2451,6 +2488,36 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
             }
         }
     }
+    if r.0.get(r.1..r.1 + 4) == Some(b"LFC1") {
+        r.1 += 4;
+        for _ in 0..r.u()? {
+            let node = u32::try_from(r.u()?).ok();
+            let mut faces = vec![];
+            for _ in 0..r.u()? {
+                faces.push((r.u()?, r.u()?));
+            }
+            let Some((n, mut d)) = node.and_then(|n| net.station_data(n).map(|d| (n, d))) else {
+                unknown += 1;
+                continue;
+            };
+            // each on the platforms of the anchor's piece on the track at that slot (both, where two share one track)
+            let e = keyed_piece(&net, n);
+            for (slot, f) in faces {
+                let key = e.and_then(|e| net.edge_recs[e as usize].recs().get(usize::try_from(slot).ok()?).map(|t| t.key));
+                let mut hit = false;
+                for p in d.at.all_mut() {
+                    if let PlatformAt::On { piece, key: k, face, .. } = p {
+                        if Some(*piece) == e && Some(*k) == key && f <= (FACE_LEFT | FACE_RIGHT) as u64 {
+                            *face = f as u8;
+                            hit = true;
+                        }
+                    }
+                }
+                unknown += !hit as usize;
+            }
+            net.set_station(n, Some(d)).map_err(|e| format!("{e:?}"))?;
+        }
+    }
     for l in manual {
         fold_manual(&mut net, l);
     }
@@ -2836,7 +2903,7 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
         let at = if bundle == 0 {
             Some(PlatformAt::Slot(slot.min(u8::MAX as u64) as u8))
         } else {
-            edge_ids.get(bundle as usize - 1).and_then(|&e| net.edge_recs[e as usize].recs().get(slot as usize).map(|t| PlatformAt::On { piece: e, key: t.key, mid: mm as f64 / 1000.0 }))
+            edge_ids.get(bundle as usize - 1).and_then(|&e| net.edge_recs[e as usize].recs().get(slot as usize).map(|t| PlatformAt::On { piece: e, key: t.key, mid: mm as f64 / 1000.0, face: 0 }))
         };
         match (at, net.station_data(node)) {
             (Some(at), Some(mut d)) if d.one == 0 || d.one as usize == which + 1 => {
@@ -3472,7 +3539,7 @@ mod tests {
         for tag in &written {
             assert!(BLOCKS.iter().any(|b| &b[..] == tag.as_bytes()), "block {tag} is written but not in BLOCKS");
         }
-        assert_eq!((LEVEL, BLOCKS.len()), (54, 53), "a new block raises LEVEL: raise it, then update this pin");
+        assert_eq!((LEVEL, BLOCKS.len()), (55, 54), "a new block raises LEVEL: raise it, then update this pin");
     }
 
     /// T-4550 (level 44): the moved trains' block follows the held rows' (T-3742, level 43). A level 43 save loads whole at

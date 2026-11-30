@@ -180,7 +180,7 @@ pub(super) fn anchor_on_every_track(a: &mut TrackApi, e: u32, mid: f64) -> u32 {
     let held: Vec<u8> = d.at.all().map(|p| p.place()).collect();
     let mid = match d.at.axis[0] { Some(PlatformAt::On { mid, .. }) => mid, _ => mid };
     let keys: Vec<u8> = a.w.net.edge_recs[e as usize].recs().iter().map(|r| r.key).collect();
-    d.at.extra = keys.into_iter().filter(|k| !held.contains(k)).map(|key| PlatformAt::On { piece: e, key, mid }).collect();
+    d.at.extra = keys.into_iter().filter(|k| !held.contains(k)).map(|key| PlatformAt::On { piece: e, key, mid, face: 0 }).collect();
     assert_eq!(a.run(Op::Station { node: s, data: Some(d) }), 0, "{}", a.issues());
     assert_eq!(a.w.net.node_platforms(s).count(), a.w.net.edge_recs[e as usize].n() as usize, "a platform on every track");
     s

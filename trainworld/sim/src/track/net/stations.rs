@@ -221,7 +221,7 @@ impl Network {
             // (every platform, in any order: a platform past the two can name a track an earlier one does)
             let mut keys: Vec<Option<PlatformAt>> = vec![];
             for p in self.node_platforms(n).map(|x| x.1).filter(|p| !p.at.is_some_and(|a| self.on_planned(a))) {
-                let k = p.at.map(|a| match a { PlatformAt::On { piece, key, .. } => PlatformAt::On { piece, key, mid: 0.0 }, s => s });
+                let k = p.at.map(|a| match a { PlatformAt::On { piece, key, .. } => PlatformAt::On { piece, key, mid: 0.0, face: 0 }, s => s });
                 if !keys.contains(&k) {
                     keys.push(k);
                 }
@@ -359,7 +359,7 @@ impl Network {
                 // platform k carries trains along the node's axis (0) or against it
                 let need = Self::platform_way(along, k);
                 let i = (0..n).filter(|&j| runs(recs[j]) & need != 0).min_by_key(|&j| (j.abs_diff(d), j)).unwrap_or(d);
-                at[k] = Some(PlatformAt::On { piece: e, key: recs[i].key, mid });
+                at[k] = Some(PlatformAt::On { piece: e, key: recs[i].key, mid, face: 0 });
             }
         }
         at
@@ -612,7 +612,7 @@ impl Network {
                 let one = d.one.min(2);
                 // (a middle to the mm, as the save holds it)
                 let round = |a: PlatformAt| match a {
-                    PlatformAt::On { piece, key, mid } => PlatformAt::On { piece, key, mid: (mid * 1000.0).round() / 1000.0 },
+                    PlatformAt::On { piece, key, mid, face } => PlatformAt::On { piece, key, mid: (mid * 1000.0).round() / 1000.0, face },
                     slot => slot,
                 };
                 let mut want: Vec<(PlatformWay, Option<PlatformAt>)> = [PlatformWay::Along, PlatformWay::Against]
@@ -753,11 +753,26 @@ impl Network {
         for q in &ps {
             match *q {
                 // both on one track where the piece has one trains run on (T-4520: a second still in the blueprint)
-                PlatformAt::On { piece, key, mid: m } if piece == e && m == mid && self.edge_ok(e) && self.edge_recs[e as usize].slot_of(key).is_some() && (!keys.contains(&key) || self.edge_recs[e as usize].recs().iter().filter(|r| !r.planned).count() == 1) => keys.push(key),
+                PlatformAt::On { piece, key, mid: m, .. } if piece == e && m == mid && self.edge_ok(e) && self.edge_recs[e as usize].slot_of(key).is_some() && (!keys.contains(&key) || self.edge_recs[e as usize].recs().iter().filter(|r| !r.planned).count() == 1) => keys.push(key),
                 _ => {
                     out.push(Issue::PlatformOffTrack { node: n });
                     return;
                 }
+            }
+        }
+        // T-3976: room to push the tracks apart for its platforms between them
+        if let Err(i) = self.station_spread(n) {
+            out.push(i);
+        }
+        // and not so as to take it from a station beside it: a platform in another station's S zone leaves that spread no room
+        if !self.edge_vert(e).is_empty() && self.edge_ok(e) {
+            let (lanes, _) = self.lanes_around(e, mid, self.platform_len(n) as f64);
+            let mates = self.station_of(n);
+            let blocked = std::iter::once(e).chain(lanes.iter().map(|l| l.piece)).any(|p| {
+                self.anchors_on(p).any(|m| m != n && (mates.is_none() || self.station_of(m) != mates) && self.station_faced(m) && self.station_spread(m).is_err())
+            });
+            if blocked {
+                out.push(Issue::NoRoomToSpread { node: n });
             }
         }
         let half = self.platform_len(n) as f64 / 2.0;

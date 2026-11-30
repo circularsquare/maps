@@ -371,7 +371,7 @@ fn main() {
             let keys: Vec<u8> = net.edge_recs[e as usize].recs().iter().map(|r| r.key).take(2).collect();
             let mut at = [None; 2];
             for (k, &key) in keys.iter().enumerate() {
-                at[k] = Some(PlatformAt::On { piece: e, key, mid });
+                at[k] = Some(PlatformAt::On { piece: e, key, mid, face: 0 });
             }
             let one = if keys.len() == 1 { 1 } else { 0 };
             let st = StationData { platform: 100, name: "Timing".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one, fare: 0, own: String::new(), road: None, at: at.into(), id: None };

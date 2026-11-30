@@ -1,0 +1,307 @@
+//! T-3976: platforms take room (`Network::station_spread`): the station tool's templates give platforms faces, and a face
+//! between two tracks pushes the tracks side by side apart.
+
+use super::draw::{TEMPLATE_ISLAND, TEMPLATE_SIDE};
+use super::*;
+use crate::track::geom;
+
+fn api() -> TrackApi {
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e9);
+    a
+}
+/// A straight piece of `tracks` along y = 0 from x = 0 to 4,000 (sim frame), its id.
+fn route(a: &mut TrackApi, tracks: u8) -> u32 {
+    let e = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&e, &[], tracks, false), 0, "{}", a.issues());
+    (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap()
+}
+fn place(a: &mut TrackApi, e: u32, x: f64, template: u8, count: u8, left: f64) -> u32 {
+    let k = a.w.net.k_at(0.0);
+    a.add_station_as(3, e, x, 0.0, 200, "S".into(), template, count, x, left * k)
+}
+fn station(a: &TrackApi) -> u32 {
+    let n = &a.w.net;
+    (0..n.node_count() as u32).find(|&m| n.node_ok(m) && n.anchor_of(m).is_some()).expect("a station")
+}
+/// Each moved track as (its slot on its piece, how far it moves, its S's length), left to right.
+fn moves(a: &TrackApi) -> Vec<(usize, f64, f64)> {
+    let net = &a.w.net;
+    let mut v: Vec<(usize, f64, f64)> = net.station_spread(station(a)).unwrap().iter().map(|p| (net.edge_recs[p.piece as usize].slot_of(p.key).unwrap() as usize, p.d, p.l)).collect();
+    v.sort_by(|a, b| b.1.total_cmp(&a.1));
+    v
+}
+fn near(a: f64, b: f64) -> bool {
+    (a - b).abs() < 1e-6
+}
+/// An S laid for 160 km/h moving a track `d` m.
+fn s160(d: f64) -> f64 {
+    geom::s_len(d, 160.0 / 3.6)
+}
+
+#[test]
+fn t3976_island_on_a_double_spreads_both_tracks_3_m() {
+    let mut a = api();
+    let e = route(&mut a, 2);
+    assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+    let m = moves(&a);
+    assert_eq!(m.len(), 2, "{m:?}");
+    assert!(m[0].0 == 0 && near(m[0].1, 3.0) && m[1].0 == 1 && near(m[1].1, -3.0), "{m:?}");
+    assert!(near(m[0].2, s160(3.0)) && (140.0..150.0).contains(&m[0].2), "an S of {} m", m[0].2);
+    // Side platforms face out: nothing moves
+    let mut b = api();
+    let e = route(&mut b, 2);
+    assert_eq!(place(&mut b, e, 2000.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", b.issues());
+    assert!(b.w.net.station_spread(station(&b)).unwrap().is_empty());
+}
+
+#[test]
+fn t3976_side_on_a_quads_middle_two_pushes_the_outer_two_6_m() {
+    let mut a = api();
+    let e = route(&mut a, 4);
+    assert_eq!(a.w.net.edge_recs[e as usize].n(), 4, "one piece of 4");
+    assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
+    let m = moves(&a);
+    assert!(m.len() == 2 && m[0].0 == 0 && near(m[0].1, 6.0) && m[1].0 == 3 && near(m[1].1, -6.0), "{m:?}");
+    assert!(near(m[0].2, s160(6.0)));
+    // Island on all four: two islands, the outer tracks 6 m out each, the middle two staying
+    let mut b = api();
+    let e = route(&mut b, 4);
+    assert_eq!(place(&mut b, e, 2000.0, TEMPLATE_ISLAND, 4, 0.0), 0, "{}", b.issues());
+    let m = moves(&b);
+    assert!(m.len() == 2 && m[0].0 == 0 && near(m[0].1, 6.0) && m[1].0 == 3 && near(m[1].1, -6.0), "{m:?}");
+}
+
+/// g4a: Island on one pair of an old two-pair quad (the pieces 8 m apart, inner tracks 4 m) moves the same tracks as
+/// Island on the same two tracks of a piece of 4: the express pair goes with the local's left track.
+#[test]
+fn t3976_island_on_a_pair_of_an_old_quad_moves_the_pair_beside() {
+    let mut a = api();
+    a.old_quads = true;
+    a.set_route_tangent(true);
+    let e = route(&mut a, 4);
+    let live: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&p| a.w.net.edge_ok(p)).collect();
+    let local = *live.iter().min_by(|&&p, &&q| a.w.net.project(p, 2000.0, 0.0).1.total_cmp(&a.w.net.project(q, 2000.0, 0.0).1)).unwrap();
+    let _ = e;
+    assert_eq!(place(&mut a, local, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+    let mut d: Vec<f64> = a.w.net.station_spread(station(&a)).unwrap().iter().map(|p| p.d * if a.w.net.face_on_piece(p.piece, 2000.0, crate::track::net::FACE_LEFT) == crate::track::net::FACE_LEFT { 1.0 } else { -1.0 }).collect();
+    d.sort_by(|x, y| y.total_cmp(x));
+    let mut b = api();
+    let e = route(&mut b, 4);
+    assert_eq!(place(&mut b, e, 2000.0, TEMPLATE_ISLAND, 2, -4.0), 0, "{}", b.issues());
+    let want: Vec<f64> = moves(&b).iter().map(|m| m.1).collect();
+    assert_eq!(want.len(), 4, "{want:?}");
+    assert!(d.len() == 4 && d.iter().zip(&want).all(|(x, y)| near(*x, *y)), "{d:?} against {want:?}");
+}
+
+#[test]
+fn t3976_a_spread_is_refused_near_a_node() {
+    let mut a = api();
+    let e = route(&mut a, 2);
+    // the S and its 20 m would pass the piece's end at x = 0
+    assert_ne!(place(&mut a, e, 250.0, TEMPLATE_ISLAND, 2, 0.0), 0);
+    assert!(a.issues().contains("NoRoomToSpread"), "{}", a.issues());
+    assert_eq!(place(&mut a, e, 250.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
+    let mut b = api();
+    let e = route(&mut b, 2);
+    assert_eq!(place(&mut b, e, 300.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", b.issues());
+}
+
+/// On constructed track the spread waits for Construct with the station, priced as the moved tracks rebuilt over it,
+/// what the quote says Construct charges; a save keeps the faces.
+#[test]
+fn t3976_spread_on_built_track_is_priced_and_saved() {
+    let mut a = api();
+    let e = route(&mut a, 2);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+    let m = station(&a);
+    assert!(!a.w.net.station_built(m));
+    let net = &a.w.net;
+    let per_m = net.edge_cost[e as usize] / net.edge_len[e as usize] / 2.0;
+    let want = 2.0 * (200.0 + 2.0 * s160(3.0)) * per_m;
+    assert!(want > 0.0 && near(net.spread_price(m), want), "{} against {want}", net.spread_price(m));
+    let quote = a.blueprint_cost();
+    let cash = a.cash();
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!((cash - a.cash() - quote).abs() < 1e-6, "charged {} against the quote {quote}", cash - a.cash());
+    let mut b = api();
+    let e = route(&mut b, 2);
+    assert_eq!(b.construct_all(), 0, "{}", b.issues());
+    assert_eq!(place(&mut b, e, 2000.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", b.issues());
+    assert!((quote - b.blueprint_cost() - want).abs() < 1e-6, "Island's quote is Side's and the spread");
+    // the save
+    let before = moves(&a);
+    let back = crate::track::world::TrackWorld::new(crate::track::save::decode(&crate::track::save::encode(&a.w.net)).unwrap()).net;
+    let n = (0..back.node_count() as u32).find(|&k| back.node_ok(k) && back.anchor_of(k).is_some()).unwrap();
+    let mut after: Vec<(usize, f64, f64)> = back.station_spread(n).unwrap().iter().map(|p| (back.edge_recs[p.piece as usize].slot_of(p.key).unwrap() as usize, p.d, p.l)).collect();
+    after.sort_by(|a, b| b.1.total_cmp(&a.1));
+    assert_eq!(before, after);
+}
+
+const HOURS: [f64; 5] = [4.0, 6.0, 4.0, 4.0, 6.0];
+
+fn kept_same(a: &mut TrackApi, what: &str) {
+    let d = a.kept_check(&HOURS);
+    assert!(d.is_empty(), "{what}: {d}");
+}
+/// What Construct all is quoted and what it charges, US$M.
+fn paid(a: &mut TrackApi) -> (f64, f64) {
+    let (quote, cash) = (a.blueprint_cost(), a.cash());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    (quote, cash - a.cash())
+}
+/// An old quad (two doubles drawn 8 m apart): the piece nearest (2000, 0) and the other.
+fn quad(a: &mut TrackApi) -> (u32, u32) {
+    a.old_quads = true;
+    a.set_route_tangent(true);
+    route(a, 4);
+    let mut live: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&p| a.w.net.edge_ok(p)).collect();
+    assert_eq!(live.len(), 2, "two pieces");
+    live.sort_by(|&p, &q| a.w.net.project(p, 2000.0, 0.0).1.total_cmp(&a.w.net.project(q, 2000.0, 0.0).1));
+    (live[0], live[1])
+}
+
+/// T-3976 (Gemini's review): the spread on blueprint track is quoted by the quote, its rows and its pieces, and
+/// Construct charges the quote, as on built track.
+#[test]
+fn t3976_spread_on_blueprint_track_is_quoted_as_charged() {
+    let mut a = api();
+    let e = route(&mut a, 2);
+    assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+    let m = station(&a);
+    let per_m = a.w.net.edge_cost[e as usize] / a.w.net.edge_len[e as usize] / 2.0;
+    let want = 2.0 * (200.0 + 2.0 * s160(3.0)) * per_m;
+    assert!(want > 0.0 && near(a.w.net.spread_price(m), want), "{} against {want}", a.w.net.spread_price(m));
+    let mut side = api();
+    let e = route(&mut side, 2);
+    assert_eq!(place(&mut side, e, 2000.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", side.issues());
+    assert!((a.blueprint_cost() - side.blueprint_cost() - want).abs() < 1e-6, "Island's quote is Side's and the spread");
+    let items: f64 = a.blueprint_cost_items().chunks_exact(7).map(|r| r[6]).sum();
+    let rows: f64 = a.blueprint_piece_costs().chunks_exact(5).filter(|r| r[4] > 0.5).map(|r| r[3]).sum();
+    assert!((items - a.blueprint_cost()).abs() < 1e-6 && (rows - a.blueprint_cost()).abs() < 1e-6, "{items} {rows} {}", a.blueprint_cost());
+    let (quote, charge) = paid(&mut a);
+    assert!((quote - charge).abs() < 1e-6, "charged {charge} against the quote {quote}");
+    kept_same(&mut a, "built");
+}
+
+/// T-3976 (Gemini's review): a spread across pieces some constructed and some not: the quote is the charge before,
+/// while the station is built with one, and after, and the kept money follows the piece beside changing.
+#[test]
+fn t3976_a_spread_across_built_and_blueprint_pieces_is_quoted_as_charged() {
+    // the station still to build, on a constructed piece beside a blueprint one
+    let mut a = api();
+    let (local, _) = quad(&mut a);
+    assert_eq!(a.construct(&[local], &[]), 0, "{}", a.issues());
+    assert_eq!(place(&mut a, local, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.w.net.station_spread(station(&a)).unwrap().len(), 4);
+    kept_same(&mut a, "placed");
+    let (quote, charge) = paid(&mut a);
+    assert!((quote - charge).abs() < 1e-6, "station to build: charged {charge} against the quote {quote}");
+    kept_same(&mut a, "built");
+    // the station built with one piece, the other still in the blueprint
+    let mut a = api();
+    let (local, far) = quad(&mut a);
+    assert_eq!(place(&mut a, local, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+    let m = station(&a);
+    assert_eq!(a.construct(&[local], &[m]), 0, "{}", a.issues());
+    let (all, built) = a.w.net.spread_split(m);
+    assert!(built > 0.0 && all > built + 1e-9, "the far piece's tracks are still to lay: {all} {built}");
+    kept_same(&mut a, "station built, far piece in the blueprint");
+    let quote = a.blueprint_cost();
+    let items: f64 = a.blueprint_cost_items().chunks_exact(7).map(|r| r[6]).sum();
+    assert!((items - quote).abs() < 1e-6, "{items} against {quote}");
+    // the piece beside gets built alone: the station's built cost follows it
+    let (cash, was) = (a.cash(), a.costs()[1]);
+    assert_eq!(a.construct(&[far], &[]), 0, "{}", a.issues());
+    let piece = a.w.net.edge_cost[far as usize];
+    assert!((cash - a.cash() - piece - (all - built)).abs() < 1e-6, "charged {} for the far piece {piece} and its spread {}", cash - a.cash(), all - built);
+    assert!(a.costs()[1] > was, "the built cost takes the far track");
+    kept_same(&mut a, "far piece built");
+    assert!(a.blueprint_cost().abs() < 1e-6, "{}", a.blueprint_cost());
+    // and the same with Construct all
+    let mut b = api();
+    let (local, _) = quad(&mut b);
+    assert_eq!(place(&mut b, local, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", b.issues());
+    let m = station(&b);
+    assert_eq!(b.construct(&[local], &[m]), 0, "{}", b.issues());
+    let (quote, charge) = paid(&mut b);
+    assert!((quote - charge).abs() < 1e-6, "station built, far piece to build: charged {charge} against the quote {quote}");
+    kept_same(&mut b, "all built");
+}
+
+/// T-3976 (Gemini's review): a track added beside a built spread station is in the blueprint and the spread the station
+/// already paid is not paid again with it.
+#[test]
+fn t3976_a_planned_track_beside_a_built_spread_station_does_not_charge_the_spread_twice() {
+    let mut a = api();
+    let e = route(&mut a, 2);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let m = station(&a);
+    let spread = a.w.net.spread_price(m);
+    assert!(spread > 0.0 && a.blueprint_cost().abs() < 1e-6);
+    let (cash, built) = (a.cash(), a.costs()[1]);
+    assert_eq!(a.add_track(&[e], 1), 0, "{}", a.issue_kinds());
+    assert_eq!(a.cash(), cash, "nothing paid");
+    assert!((a.costs()[1] - built).abs() < 1e-6, "the built value is unchanged: {} of {built}", a.costs()[1]);
+    kept_same(&mut a, "track added");
+    let (quote, charge) = paid(&mut a);
+    assert!((quote - charge).abs() < 1e-6, "charged {charge} against the quote {quote}");
+    kept_same(&mut a, "track built");
+}
+
+/// T-3976 (Gemini's review): two pieces beside each other running either side of due north, so their faces are stored
+/// against different axes, spread as the same two beside each other on one side of it.
+#[test]
+fn t3976_a_spread_across_pieces_straddling_due_north_reads_each_pieces_faces() {
+    // y is north: e from (0, 0) to (3, 3000); f 8 m east of it at y = 1500, drawn `dx` m north to south apart (headings either side of due north when dx < 0)
+    let pair = |f_top: f64| {
+        let mut a = api();
+        let ends = |x0: f64, x1: f64| [0.0, 0.0, x0, 0.0, 0.0, 0.0, 0.0, x1, 3000.0, 0.0];
+        assert_eq!(a.add_route(&ends(0.0, 3.0), &[], 2, false), 0, "{}", a.issues());
+        let e = (0..a.w.net.edge_count() as u32).find(|&p| a.w.net.edge_ok(p)).unwrap();
+        assert_eq!(a.add_route(&ends(8.0 + 3.0, f_top), &[], 2, false), 0, "{}", a.issues());
+        let f = (0..a.w.net.edge_count() as u32).find(|&p| a.w.net.edge_ok(p) && p != e).unwrap();
+        let k = a.w.net.k_at(1500.0);
+        assert_eq!(a.add_station_as(3, e, 1.5, 1500.0, 200, "S".into(), TEMPLATE_ISLAND, 4, 1.5 + 4.0 * k, 1500.0), 0, "{}", a.issues());
+        let m = station(&a);
+        let th = |p: u32| geom::pos_at(a.w.net.edge_pieces(p), a.w.net.anchor_of(m).map_or(1500.0, |x| x.1).min(a.w.net.edge_len[p as usize])).2;
+        let axes = (crate::track::net::one_for_travel(th(e)), crate::track::net::one_for_travel(th(f)));
+        let mut d: Vec<(f64, f64)> = a.w.net.station_spread(m).unwrap().iter().map(|p| (p.d, p.l)).collect();
+        d.sort_by(|x, y| y.0.total_cmp(&x.0));
+        (axes, d)
+    };
+    let (same, beside) = pair(3.0 + 8.0);
+    let (straddle, across) = pair(8.0);
+    assert_eq!(same.0, same.1, "side by side on one axis");
+    assert_ne!(straddle.0, straddle.1, "either side of due north");
+    assert_eq!(beside.len(), 2, "{beside:?}");
+    assert_eq!(across.len(), beside.len(), "{across:?} against {beside:?}");
+    assert!(across.iter().zip(&beside).all(|(x, y)| (x.0 - y.0).abs() < 1e-3 && (x.1 - y.1).abs() < 0.5), "{across:?} against {beside:?}");
+}
+
+/// T-3976 (second review): a platform of another station in a spread station's S zone is refused, not left to take the
+/// spread's room (which would drop its price and its tracks' move without a word); the kept money agrees after a node-only edit.
+#[test]
+fn t3976_a_station_in_anothers_s_zone_is_refused() {
+    let mut a = api();
+    let e = route(&mut a, 2);
+    assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+    let m = station(&a);
+    let (before, price) = (a.w.net.station_spread(m).unwrap(), a.w.net.spread_price(m));
+    assert_eq!(before.len(), 2);
+    kept_same(&mut a, "island");
+    // 250 m on: inside the S (147 m past a 100 m half platform is 247 m) and its 20 m
+    let err = place(&mut a, e, 2250.0, TEMPLATE_SIDE, 2, 0.0);
+    assert_ne!(err, 0, "refused");
+    assert!(a.issues().contains("NoRoomToSpread"), "{}", a.issues());
+    assert_eq!(a.w.net.station_spread(m).unwrap(), before);
+    assert!(near(a.w.net.spread_price(m), price));
+    kept_same(&mut a, "after the refusal");
+    // clear of it, past the S and its 20 m, it goes in and the spread stays
+    assert_eq!(place(&mut a, e, 2600.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.w.net.station_spread(m).unwrap(), before);
+    kept_same(&mut a, "a station clear of it");
+}

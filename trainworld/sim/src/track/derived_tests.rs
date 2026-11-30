@@ -47,7 +47,7 @@ pub(crate) fn anchor(w: &mut TrackWorld, m: u32, e: u32, mid: f64, keys: &[u8], 
     use crate::track::net::{path_edge, PlatformAt, StationData};
     let mut at = [None; 2];
     for (k, &key) in keys.iter().enumerate() {
-        at[k] = Some(PlatformAt::On { piece: e, key, mid });
+        at[k] = Some(PlatformAt::On { piece: e, key, mid, face: 0 });
     }
     // one track: the way that track serves (`anchor_at`), else eastward
     let on = |o: u8| w.net.anchor_at(e, mid, o)[o as usize - 1] == at[0];

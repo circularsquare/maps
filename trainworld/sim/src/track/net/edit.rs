@@ -95,7 +95,7 @@ impl Network {
     }
     /// T-3974: the speed of a drawn crossover's S, m/s: single track between the two nodes of a piece of two or more
     /// tracks (`TrackApi::crossover_ops`), linked at each end to a track across, runs two equal curves from the one
-    /// track's offset to the other's, d apart over its length L: radius (L^2 + d^2) / 4d. None for any other piece,
+    /// track's offset to the other's, d apart over its length L (`geom::s_radius`). None for any other piece,
     /// and before the derive has worked out its nodes' sides and compiled its tracks (`derive` times it again after).
     pub fn s_cap(&self, e: u32) -> Option<f64> {
         let i = e as usize;
@@ -118,7 +118,7 @@ impl Network {
         }
         let d = (off[1] - off[0]).abs();
         let l = self.edge_len[i];
-        (d > 0.5).then(|| geom::curve_speed((l * l + d * d) / (4.0 * d)))
+        (d > 0.5).then(|| geom::curve_speed(geom::s_radius(l, d)))
     }
     /// A line's trains' top speed, m/s: high-speed trains or ordinary ones (T-817), trams at the tram
     /// track's 75 km/h wherever they run (T-3889).
