@@ -39,6 +39,9 @@ const J3_STEP: f64 = 10.0;
 const CLEAR: f64 = 40.0;
 /// The most leg alignments a junction tries ramping before it falls back to flat.
 const RAMP_TRIES: usize = 8;
+/// How far along the route and the main from J a flyover is laid, m. The search for J3 stops here too: one piece of
+/// track can run on for many km past it, and each J3 tried checks the whole leg back to J (T-4879).
+const REACH: f64 = 3000.0;
 /// The shortest arc the leg's own corners take over the track's smallest, m.
 const LEG_MIN_OVER: f64 = 5.0;
 /// T-3169: what a corner may fall short of the radius aimed for, a share (the radius is floored to
@@ -298,7 +301,7 @@ impl TrackApi {
         let k = net.k_at(jy);
         let h = net.node_heading[i] + if rside == 1 { 0.0 } else { PI };
         let u = (h.cos(), h.sin());
-        let route = walk(net, j, re, 3000.0, |e| route_edges.contains(&e));
+        let route = walk(net, j, re, REACH, |e| route_edges.contains(&e));
         // which side the branch leaves on; `nrm` points that way
         let probe = at(net, &route, route.len.min(150.0) - 1.0)?;
         let left = u.0 * (probe.1 - jy) - u.1 * (probe.0 - jx) > 0.0;
@@ -313,9 +316,10 @@ impl TrackApi {
             Some((n, d)) if net.platform_len(n) > 0 => d - net.platform_len(n) as f64 / 2.0 - CLEAR,
             Some((_, d)) => d - 50.0,
             None => route.len - 50.0,
-        };
+        }
+        .min(REACH);
         // the main ahead, as far as the next station, junction or end
-        let main = walk(net, j, fwd, 3000.0, |_| true);
+        let main = walk(net, j, fwd, REACH, |_| true);
         let main_room = match main.stop {
             Some((n, d)) => d - net.platform_len(n) as f64 / 2.0 - CLEAR,
             None => main.len,

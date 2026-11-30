@@ -630,7 +630,7 @@ Full design, numbers and sources: `notes/T-008.md`.
   such; J3 is a junction and priced as one. The leg is drawn in the preview after a gap
   (`preview_route`), and undo takes the whole route. **No room:** the junction stays flat and the
   drawing tag says "No room for a flyover here" (`route_flyovers_flat`): no J3 with a leg that fits
-  before 50 m from the route's far end (or a station's platform less 40 m), the main ahead too
+  within 3 km of J and before 50 m from the route's far end (or a station's platform less 40 m), the main ahead too
   short for the crossing (a station's platform, junction, crossover or track end within 40 m of
   it), no ramps that fit either way, a move crossing another at J or J3, or the edit's checks
   failing with the leg. A route the checks refuse anyway gets no note; single, quad and
