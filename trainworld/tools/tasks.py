@@ -689,29 +689,171 @@ def finish(r, a, how):
     return 0
 
 
-def transcripts_mtime(r, board, name):
-    """Newest write time (epoch s) of the orchestrator session's subagent transcripts whose description starts with
-    name (the "<name>: T-1 what" convention), or None."""
-    sid = (board.get("orchestrator") or "").split(" ")[0]
-    if not sid:
-        return None
-    sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))   # the maps root, where claude2.py is
+SESSION_LINE = re.compile(r"^(?:Orchestrator|Previous):\s*session\s+([0-9a-f-]{8,})", re.M)
+
+
+def agent_keys(desc, prompt=""):
+    """Candidate board agent names/trees for a transcript from its .meta.json description and (optional) first prompt:
+      - description before ':' ("<name>: ..."), its first token ("<name> T-1 ..."), or after "in-flight:" / "T-1"
+      - prompt's --agent <name>, .tw-trees/<tree> (or .tw-trees\\<tree>), or 'You are [the] [Gemini] agent `<name>`'."""
+    keys = set()
+    s = (desc or "").strip()
+    if s:
+        if s.lower().startswith("in-flight:"):
+            s = s[len("in-flight:"):].strip()
+        if ":" in s:
+            head = s.split(":", 1)[0].strip()
+            if head:
+                keys.add(head)
+        parts = [p for p in re.split(r"[\s:()]+", s) if p]
+        if parts:
+            keys.add(parts[0])
+            if len(parts) > 1 and re.fullmatch(r"T-\d+", parts[0]):
+                keys.add(parts[1])
+    if prompt:
+        for rx in (r"--agent ([\w.-]+)", r"\.tw-trees[/\\]([\w.-]+)",
+                   r'You are (?:the )?(?:Gemini )?agent [`"]([\w.-]+)[`"]'):
+            m = re.search(rx, prompt[:6000])
+            if m:
+                keys.add(m.group(1).rstrip("."))
+    return keys
+
+
+def first_prompt_head(path, max_lines=10):
+    """First user prompt text from the top of a subagent .jsonl transcript (reads at most max_lines lines)."""
     try:
-        import claude2
-        dirs = claude2.project_dirs()
-    except ImportError:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for _ in range(max_lines):
+                line = f.readline()
+                if not line:
+                    break
+                try:
+                    e = json.loads(line)
+                except ValueError:
+                    continue
+                if not isinstance(e, dict) or e.get("type") != "user":
+                    continue
+                c = (e.get("message") or {}).get("content")
+                if isinstance(c, str) and c.strip():
+                    return c
+                if isinstance(c, list):
+                    text = " ".join(x.get("text", "") for x in c if isinstance(x, dict) and x.get("type") == "text").strip()
+                    if text:
+                        return text
+    except OSError:
+        pass
+    return ""
+
+
+def orchestrator_sessions(r, board):
+    """Session id prefixes to search for subagent transcripts: board-live.json's orchestrator plus handoff.md's
+    Orchestrator and Previous sessions (so an agent started before a takeover is still matched)."""
+    sids = []
+    sid = (board.get("orchestrator") or "").split(" ")[0].strip()
+    if sid:
+        sids.append(sid)
+    try:
+        with open(r.handoff, encoding="utf-8", errors="replace") as f:
+            for m in SESSION_LINE.finditer(f.read()):
+                s = m.group(1).strip()
+                if s and not any(s.startswith(x) or x.startswith(s) for x in sids):
+                    sids.append(s)
+    except OSError:
+        pass
+    return sids
+
+
+def transcripts_mtime(r, board, ag, project_dirs=None):
+    """Newest write time (epoch s) of the orchestrator sessions' subagent transcripts belonging to board agent ag
+    (matched by description, first prompt's --agent/.tw-trees/agent name, or sole board agent on its task), or None."""
+    if isinstance(ag, str):
+        ag = {"name": ag}
+    sids = orchestrator_sessions(r, board)
+    if not sids:
         return None
+    if project_dirs is None:
+        sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))   # the maps root, where claude2.py is
+        try:
+            import claude2
+            project_dirs = claude2.project_dirs()
+        except ImportError:
+            return None
+    names = {x for x in (ag.get("name"), ag.get("tree")) if x}
+    board_agents = board.get("agents") or []
+    sole_tasks = {
+        t for t in re.findall(r"T-\d+", str(ag.get("task") or ""))
+        if sum(1 for a in board_agents if t in re.findall(r"T-\d+", str(a.get("task") or ""))) <= 1
+    }
     newest = None
-    for d in dirs:
-        for meta in glob.glob(os.path.join(d, "*", sid + "*", "subagents", "agent-*.meta.json")):
+    seen_meta = set()
+    for d in project_dirs:
+        for sid in sids:
+            for meta in glob.glob(os.path.join(d, "*", glob.escape(sid) + "*", "subagents", "agent-*.meta.json")):
+                if meta in seen_meta:
+                    continue
+                seen_meta.add(meta)
+                try:
+                    with open(meta, encoding="utf-8") as f:
+                        info = json.load(f)
+                    if int(info.get("spawnDepth") or 1) > 1:
+                        continue
+                    desc = info.get("description", "")
+                    path = meta[: -len(".meta.json")] + ".jsonl"
+                    m = os.path.getmtime(path)
+                except (OSError, ValueError):
+                    continue
+                if newest is not None and m <= newest:
+                    continue
+                matched = bool(names & agent_keys(desc))
+                if not matched and sole_tasks and (sole_tasks & set(re.findall(r"T-\d+", desc))):
+                    matched = True
+                if not matched:
+                    matched = bool(names & agent_keys(desc, first_prompt_head(path)))
+                if matched:
+                    newest = m
+    return newest
+
+
+def gemini_mtime(r, ag):
+    """Newest write time (epoch s) of a Gemini agent's run logs (artifacts/trainworld/gemini/agents/<name>-*), or None."""
+    name = ag.get("name") or ""
+    tree = ag.get("tree") or ""
+    if not name and not tree:
+        return None
+    runs_dir = os.path.join(os.path.dirname(r.root), "artifacts", "trainworld", "gemini", "agents")
+    if not os.path.isdir(runs_dir):
+        return None
+    prefixes = tuple(x + "-" for x in (name, tree) if x)
+    newest = None
+    try:
+        entries = os.listdir(runs_dir)
+    except OSError:
+        return None
+    for entry in entries:
+        if not entry.startswith(prefixes):
+            continue
+        run_dir = os.path.join(runs_dir, entry)
+        if not os.path.isdir(run_dir):
+            continue
+        matched = False
+        st_path = os.path.join(run_dir, "state.json")
+        if os.path.exists(st_path):
             try:
-                with open(meta, encoding="utf-8") as f:
-                    desc = json.load(f).get("description", "")
-                path = meta[: -len(".meta.json")] + ".jsonl"
-                m = os.path.getmtime(path)
+                with open(st_path, encoding="utf-8") as f:
+                    st = json.load(f)
+                matched = (bool(name) and st.get("name") == name) or (bool(tree) and st.get("tree") == tree)
             except (OSError, ValueError):
+                pass
+        else:
+            matched = any(re.fullmatch(re.escape(x) + r"-\d{8}-\d{4,6}", entry) for x in (name, tree) if x)
+        if not matched:
+            continue
+        for fn in ("agy.log", "agy-cli.log", "runner.txt"):
+            try:
+                m = os.path.getmtime(os.path.join(run_dir, fn))
+            except OSError:
                 continue
-            if desc.split(":")[0].strip() == name and (newest is None or m > newest):
+            if newest is None or m > newest:
                 newest = m
     return newest
 
@@ -740,14 +882,15 @@ def tree_mtime(r, ag):
 
 
 def quiet_minutes(r, ag, board=None):
-    """Minutes since a board agent last showed life: its start, its transcript, or a file changed in its tree.
+    """Minutes since a board agent last showed life: its start, its transcript/output, or a file changed in its tree.
     None when none of them can be read. The tree costs a git call (about 0.5 s), so it is asked only when the start and
-    transcript are already older than STALE_MIN; an agent that is not quiet gets their age, an upper bound of the true one."""
+    transcript/output are already older than STALE_MIN; an agent that is not quiet gets their age, an upper bound of the true one."""
     try:
         started = datetime.strptime(ag.get("started", ""), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp()
     except ValueError:
         started = None
-    seen = [x for x in (started, transcripts_mtime(r, board or r.board(), ag["name"])) if x is not None]
+    b = board or r.board()
+    seen = [x for x in (started, transcripts_mtime(r, b, ag), gemini_mtime(r, ag)) if x is not None]
     if not seen or (time.time() - max(seen)) / 60 > STALE_MIN:
         seen += [x for x in (tree_mtime(r, ag),) if x is not None]
     return (time.time() - max(seen)) / 60 if seen else None

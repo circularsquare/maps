@@ -185,18 +185,17 @@ class Box:
             return []
 
     def board_agents(self, task, desc, prompt):
-        """Names of the board agents a report belongs to: the name its description starts with ("<name>: T-1 ..."), the
-        name or tree its brief gives (--agent, the worktree path), else the one agent on its task."""
+        """Names of the board agents a report belongs to: the name its description starts with ("<name>: T-1 ...",
+        "<name> T-1 ..."), the name or tree its brief gives (--agent, the worktree path), else the one agent on its task."""
         try:
             with open(os.path.join(self.root, "notes", "board-live.json"), encoding="utf-8") as f:
                 agents = json.load(f).get("agents") or []
         except (OSError, ValueError):
             return []
-        keys = {desc.split(":")[0].strip()}
-        for rx in (r"--agent ([\w.-]+)", r"\.tw-trees/([\w.-]+)"):
-            m = re.search(rx, prompt[:6000])
-            if m:
-                keys.add(m.group(1).rstrip("."))
+        if HERE not in sys.path:
+            sys.path.insert(0, HERE)
+        import tasks
+        keys = tasks.agent_keys(desc, prompt)
         hit = [a["name"] for a in agents if a["name"] in keys or a.get("tree") in keys]
         if not hit and task:
             on_task = [a["name"] for a in agents if task in re.findall(r"T-\d+", str(a.get("task", "")))]
