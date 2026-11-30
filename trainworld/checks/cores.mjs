@@ -6,6 +6,8 @@
 //   TW_CORES_MIN=n      take fewer than asked, down to n (default 2); the claim waits until n are free, up to
 //                       TW_CORES_TIMEOUT seconds (default 1800), then the check stops: it never runs over the cap
 // A process that holds its own claim and starts checks (perf_bench) sets TW_CORES for them, or they would wait for it.
+//   corePlan({ lazy: true }) (a long-lived process, play.mjs): pins at once but claims none; plan.lease takes the claim
+//                       (async, waits at the cap) when the process starts working and gives it back when it is idle.
 //   TW_NOPIN=1          no pinning, no claim and no ?demandWorkers (the page's natural worker pool; a timing run uses bench_hold.ps1)
 // Life of a browser (T-4154): launchChrome claims first, pins right after the launch, and watchChrome re-pins every 2 s
 // until the browser closes; if the checking process dies before that, the watcher stops the browser (its claim died too).
@@ -39,18 +41,54 @@ function pickCores(n, total, taken) {
   return [...free, ...used].slice(0, n).sort((a, b) => a - b);
 }
 
+/** A claim of `n` cores that is taken and given back as the process starts and stops working (T-5048). */
+function lease(name, n) {
+  const ledger = (args) => new Promise((done) => {
+    const p = spawn('python', [TREE + 'cores.py', ...args], { stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true });
+    let out = '';
+    p.stdout.on('data', (d) => { out += d; });
+    p.on('error', () => done({ code: -1, out }));
+    p.on('close', (code) => done({ code, out }));
+  });
+  let held = false, pending = null, giving = Promise.resolve();
+  return {
+    name,
+    get held() { return held; },
+    /** resolves once the claim is held; rejects when the ledger gave none (timeout); a call while one is waiting joins it */
+    take() {
+      if (held) return Promise.resolve();
+      pending ??= giving.then(() => ledger(['claim', String(n), name, '--pid', String(process.pid), '--timeout', String(process.env.TW_CORES_TIMEOUT ?? 1800), 'Playwright check']))
+        .then(({ code, out }) => {
+          if (code !== 0 || !(Number(out.trim().split('\n').at(-1)) >= 1)) throw new Error('no core from the ledger (see above)');
+          held = true;
+        }).finally(() => { pending = null; });
+      return pending;
+    },
+    /** gives the claim back; a later take() starts after this release ends */
+    drop() {
+      if (!held) return;
+      held = false;
+      giving = ledger(['release', name]);
+    },
+  };
+}
+
 /**
- * This process's core plan, made once: `{ n, cores, mask, workers, claimed }`, or null when TW_NOPIN is set
- * or this is not Windows (no pinning there; the page's worker count still follows the grant).
+ * This process's core plan, made once: `{ n, cores, mask, workers, claimed, lease }`, or null when TW_NOPIN is set
+ * or this is not Windows (no pinning there; the page's worker count still follows the grant). `lazy`: no claim now, but
+ * `lease` to take and drop it (null when TW_CORES gives the process its cores). The first call decides.
  */
-export function corePlan() {
+export function corePlan({ lazy = false } = {}) {
   if (PLAN !== null) return PLAN.off ? null : PLAN;
   if (process.env.TW_NOPIN) { PLAN = { off: true }; return null; }
   const total = cpus().length;
-  let n, claimed = null;
+  const name = `check-${basename(process.argv[1] ?? 'node').replace(/\.mjs$/, '')}-${process.pid}`;
+  let n, claimed = null, lazyLease = null;
   if (process.env.TW_CORES) n = Math.max(1, Math.min(total, Math.floor(Number(process.env.TW_CORES))));
-  else {
-    const name = `check-${basename(process.argv[1] ?? 'node').replace(/\.mjs$/, '')}-${process.pid}`;
+  else if (lazy) {
+    n = Math.max(1, Math.min(total, Math.floor(Number(process.env.TW_CORES_WANT ?? 3))));
+    lazyLease = lease(name, n);
+  } else {
     const want = Number(process.env.TW_CORES_WANT ?? 3);
     const min = Math.min(want, Number(process.env.TW_CORES_MIN ?? 2));
     const r = spawnSync('python', [TREE + 'cores.py', 'claim', String(want), name, '--pid', String(process.pid), '--min', String(min), '--timeout', String(process.env.TW_CORES_TIMEOUT ?? 1800), 'Playwright check'], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] });
@@ -67,12 +105,13 @@ export function corePlan() {
   const mask = cores.reduce((m, c) => m | (1 << c), 0);
   reg[process.pid] = mask;
   writeRegistry(reg);
-  PLAN = { n: cores.length, cores, mask, workers: Math.max(1, cores.length - 1), claimed };
+  PLAN = { n: cores.length, cores, mask, workers: Math.max(1, cores.length - 1), claimed, lease: lazyLease };
   process.on('exit', () => {
     const r = readRegistry(); delete r[process.pid]; writeRegistry(r);
-    if (claimed) spawnSync('python', [TREE + 'cores.py', 'release', claimed], { stdio: 'ignore', windowsHide: true });
+    const mine = claimed ?? (lazyLease?.held ? lazyLease.name : null);
+    if (mine) spawnSync('python', [TREE + 'cores.py', 'release', mine], { stdio: 'ignore', windowsHide: true });
   });
-  console.log(`      cores: ${cores.length} (${cores.join(',')}, mask 0x${mask.toString(16).toUpperCase()})${claimed ? ', from the ledger' : ''}, demandWorkers ${PLAN.workers}`);
+  console.log(`      cores: ${cores.length} (${cores.join(',')}, mask 0x${mask.toString(16).toUpperCase()})${claimed ? ', from the ledger' : lazyLease ? ', claimed while working' : ''}, demandWorkers ${PLAN.workers}`);
   return PLAN;
 }
 

@@ -1,5 +1,5 @@
 // T-3666: a game kept open for probes. `start` opens it once in a headless Chrome of its own (a background
-// process, one per Vite port, its cores claimed from the ledger); each later command runs in that open game and
+// process, one per Vite port, claiming its core from the ledger only while it works, T-5048); each later command runs in that open game and
 // answers with one line of JSON in a few seconds, waiting on conditions, never fixed times.
 //
 //   node trainworld/checks/play.mjs start <city|file.save> --port 6195 [--cores 3] [--mode sandbox] [--run]
@@ -247,6 +247,10 @@ async function serve(conf) {
   const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
   save({});
 
+  // T-5048: the core is claimed while a command runs, the clock runs or the demand is being calculated, and given back
+  // after 8 quiet seconds. Chrome stays pinned to its core either way; idle, it uses none.
+  const plan = corePlan({ lazy: true }), lease = plan?.lease ?? null;
+  let inFlight = 0, quietSince = 0, ticking = false;
   let gamesOf = null, g = null, lastErr = 0, lastUsed = Date.now(), busy = null, loaded, editedAfter = null;
   const ready = new Promise((r) => { loaded = r; });
   const [w, h] = (conf.size ?? '1400x900').split('x').map(Number);
@@ -296,7 +300,13 @@ async function serve(conf) {
       busy = mine;
       let out;
       try {
-        const run = handle(what, body, deadline);
+        const run = (async () => {
+          inFlight++;
+          try {
+            if (lease) await Promise.race([lease.take(), timeoutAt(deadline, 'a free core from the ledger')]);
+            return await handle(what, body, deadline);
+          } finally { inFlight--; }
+        })();
         // a body still running at its timeout keeps the game for 10 s more at most
         run.finally(() => { if (busy === mine) { busy = null; done(); } }).catch(() => {});
         setTimeout(() => { if (busy === mine) { log(`${what}: still running 10 s past its timeout; the next call goes ahead`); busy = null; done(); } }, deadline - Date.now() + 10000);
@@ -379,19 +389,30 @@ async function serve(conf) {
   }
 
 
+  async function tick() {
+    if (ticking || stopping) return;
+    ticking = true;
+    try {
+      const working = inFlight > 0 || await g.page.evaluate(PAGE_BUSY).catch(() => true);
+      if (working) { quietSince = 0; if (!lease.held) lease.take().catch(() => {}); }
+      else if (lease.held) { quietSince ||= Date.now(); if (Date.now() - quietSince > 8000) { lease.drop(); quietSince = 0; } }
+    } finally { ticking = false; }
+  }
+
   // stop after `idle` minutes unused, so a forgotten game does not hold its cores
   setInterval(() => { if (Date.now() - lastUsed > conf.idle * 60000) { log(`unused for ${conf.idle} min`); shutdown(0); } }, 30000).unref();
   for (const sig of ['SIGINT', 'SIGTERM', 'SIGBREAK']) process.on(sig, () => shutdown(0));
 
   try {
     const t0 = Date.now();
+    await lease?.take();
     gamesOf = await launchGames({ prefix: `tw-play-${conf.port}-`, size: [w || 1400, h || 900], touch: conf.touch, ...(conf.phone ? PHONE : {}) });
-    const plan = corePlan();
     save({ profile: gamesOf.chrome.profile, cores: plan?.n ?? null });
     await open(conf.what, conf.save);
     loaded();
     save({ phase: 'ready', loadS: Math.round((Date.now() - t0) / 100) / 10 });
     lastUsed = Date.now();
+    if (lease) setInterval(tick, 2000).unref();
   } catch (e) {
     log('failed:', e.message);
     for (const p of gamesOf?.chrome?.ctx?.pages?.() ?? []) log('page', p.url(), JSON.stringify(await p.evaluate(() => ({ tw: !!window.tw, world: !!window.tw?.world?.value, tools: !!window.tw?.tools, demand: !!window.twDemand?.client, lastLoad: window.tw?.client?.lastLoad ?? null, lines: window.tw?.world?.value?.save?.lines?.length })).catch((x) => x.message)));
@@ -400,6 +421,12 @@ async function serve(conf) {
     setTimeout(() => process.exit(1), 300);
   }
 }
+
+/** whether the page is working: the clock runs, or the demand is not final (the same test as demandFinal) */
+const PAGE_BUSY = () => {
+  const d = window.twDemand, v = d?.view?.();
+  return !v || !v.final || !!d.client?.waiting || !!window.tw?.clock?.running?.peek?.();
+};
 
 /** a page expression's value as JSON text: Maps as objects, Sets and typed arrays as arrays, long lists cut */
 const PAGE_EXPR = async (src) => {

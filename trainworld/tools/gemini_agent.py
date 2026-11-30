@@ -1,15 +1,15 @@
 """Run a Gemini code agent (Antigravity CLI, agy) on a brief in its own worktree, the way a Claude subagent works (T-4252).
 
     venv\Scripts\python.exe trainworld/tools/gemini_agent.py start <name> --brief <file> [--task T-1234] [--tree <tree>]
-        [--new-tree] [--cores 2] [--timeout 90] [--model gemini-4-neon-medium] [--trial]
+        [--new-tree] [--timeout 90] [--model gemini-4-neon-medium] [--trial]
         [--game <city|file.save>]
     venv\Scripts\python.exe trainworld/tools/gemini_agent.py list
     venv\Scripts\python.exe trainworld/tools/gemini_agent.py stop <name>
 
 start returns at once and the run goes on detached (one agy process, up to --timeout minutes). Its tree is
 maps/.tw-trees/<tree> (default: the name), made with agent-tree.mjs when --new-tree is given. With --task it marks
-the task on the board (tasks.py start). It claims --cores through cores.py for the run (TW_CORES and CARGO_BUILD_JOBS
-tell checks and cargo inside), reading the granted count from stdout only and releasing at the end, failure included.
+the task on the board (tasks.py start). The run claims no cores of its own (T-5048): agent_cargo.py and the checks claim
+for what they run, and the --game test game claims 1 core only while it works (play.mjs, checks/cores.mjs).
 The report, the agent's final answer (the last agent_response step in agy.log, without interim lines) plus one footer line
 (files changed, refused calls, log), lands in the agent report inbox (reports.py, kind "gemini"), so the board watch
 prints "agent report ... (gemini, ...)"; a run that fails or times out reports that too. Everything agy printed is in
@@ -130,7 +130,7 @@ This run:
   Anything else is refused, and a refused command ends your turn; you will be told to carry on. Never commit, push,
   stash, reset or check out anything.
 {game}
-- {cores} cores are claimed for you (TW_CORES is set). Don't run cores.py, tasks.py or handoff.py.
+- Cargo runs, checks and the test game claim their cores when they run, and wait when none are free. Don't run cores.py, tasks.py or handoff.py.
 - The file tools can't write to TASKS.md, DECISIONS.md, ARCHIVE.md, LINES.md, TODO.md, notes/handoff.md,
   notes/asks.json or the CLAUDE.md and GEMINI.md files: say in your report what should change there. Detail goes
   in trainworld/notes/{note} in your tree.
@@ -176,27 +176,6 @@ def save_json(path, obj):
     with open(tmp, "w", encoding="utf-8", newline="\n") as f:
         json.dump(obj, f, indent=1, ensure_ascii=False)
     os.replace(tmp, path)
-
-
-def claim(name, n, say):
-    r = subprocess.run([str(PY), str(MAPS / "cores.py"), "claim", str(n), "gemini-" + name, "--pid", str(os.getpid()),
-                        "--timeout", "1800", "Gemini agent " + name],
-                       cwd=str(MAPS), capture_output=True, text=True, encoding="utf-8", errors="replace",
-                       timeout=1900, **hidden())
-    out_lines = [l.strip() for l in (r.stdout or "").splitlines() if l.strip()]
-    err_lines = [l.strip() for l in (r.stderr or "").splitlines() if l.strip()]
-    say("cores.py claim: exit %d, out=%s%s" % (
-        r.returncode, out_lines[-1] if out_lines else "",
-        (", err=" + err_lines[-1]) if err_lines else ""))
-    if r.returncode != 0 or not out_lines or not out_lines[-1].isdigit():
-        if r.returncode == 0:
-            release(name)
-        return 0
-    return int(out_lines[-1])
-
-
-def release(name):
-    sh([str(PY), str(MAPS / "cores.py"), "release", "gemini-" + name])
 
 
 def final_reply(log_path, res, marker):
@@ -334,7 +313,7 @@ def run(a):
 
     tree = TREES / a.tree
     t0 = time.time()
-    sess, granted, text, status = None, 0, "", "failed"
+    sess, text, status = None, "", "failed"
     try:
         if a.new_tree:
             code, out = sh(["node", str(TW / "checks" / "agent-tree.mjs"), "new", a.tree])
@@ -347,10 +326,6 @@ def run(a):
             code, out = sh([str(PY), str(TW / "tools" / "tasks.py"), "start", a.task, "--agent", a.name,
                             "--model", a.model, "--tree", a.tree])
             say("tasks.py start: exit %d %s" % (code, out.strip()))
-        granted = claim(a.name, a.cores, say)
-        state["cores_claimed"] = granted
-        if not granted:
-            raise RuntimeError("cores.py claim for %d cores failed or timed out" % a.cores)
         brief = Path(a.brief).read_text(encoding="utf-8")
         game_text = GAME_NONE
         if a.game:
@@ -367,11 +342,10 @@ def run(a):
         save_json(settings_path, settings())
         agy_session.ensure_agent(AGENT, "Code agent for trainworld/tools/gemini_agent.py (files, search, commands)",
                                  TOOLS, AGENT_BODY)
-        prompt = PROMPT.format(name=a.name, tree=tree, tree_name=a.tree, cores=granted, mark=MARK, brief=brief, game=game_text,
+        prompt = PROMPT.format(name=a.name, tree=tree, tree_name=a.tree, mark=MARK, brief=brief, game=game_text,
                                note=(a.task + ".md") if a.task else "T-xxxx.md")
-        env = dict(os.environ, TW_CORES=str(granted), CARGO_BUILD_JOBS=str(granted))
         sess = agy_session.Session(tree, run_dir / "agy.log", model=a.model, agent=AGENT, settings=settings_path,
-                                   cli_log=run_dir / "agy-cli.log", env=env)
+                                   cli_log=run_dir / "agy-cli.log")
         state["agy_pid"] = sess.start()
         save_json(state_path, state)
         say("agy started, pid %s" % state["agy_pid"])
@@ -403,8 +377,6 @@ def run(a):
         if sess:
             sess.close()
         close_game(tree, state.get("game"), say)
-        if granted:
-            release(a.name)
         minutes = round((time.time() - t0) / 60)
         foot = "(Gemini agent %s, %s, tree %s: %s. Log: %s)" % (a.name, a.model, a.tree,
                                                                  summary(sess, tree, minutes), run_dir / "agy.log")
@@ -443,7 +415,7 @@ def start(a):
     run_dir = RUNS / ("%s-%s" % (a.name, time.strftime("%Y%m%d-%H%M%S")))
     run_dir.mkdir(parents=True, exist_ok=True)
     args = [sys.executable, str(Path(__file__).resolve()), "run", a.name, "--brief", str(Path(a.brief).resolve()),
-            "--tree", a.tree, "--cores", str(a.cores), "--timeout", str(a.timeout), "--model", a.model,
+            "--tree", a.tree, "--timeout", str(a.timeout), "--model", a.model,
             "--run-dir", str(run_dir)]
     if a.task:
         args += ["--task", a.task]
@@ -475,7 +447,6 @@ def stop(a):
         if alive(r["pid"]):
             sh(["taskkill", "/F", "/PID", str(r["pid"])], timeout=60)   # its job object takes agy and its children
         close_game(TREES / r["tree"], r.get("game"), lambda m: print(m))   # the runner died before its own finally
-        release(a.name)
         text = "Stopped by the orchestrator before it reported. Log: %s" % (Path(r["dir"]) / "agy.log")
         rec = reports.Box(str(TW)).add(a.name, text, task=r.get("task"), kind="gemini", model=r.get("model"),
                                        agent_id="gemini-%s-%s" % (a.name, Path(r["dir"]).name))
@@ -497,7 +468,6 @@ def main():
         s.add_argument("--task")
         s.add_argument("--tree")
         s.add_argument("--new-tree", action="store_true")
-        s.add_argument("--cores", type=int, default=2)
         s.add_argument("--timeout", type=int, default=90, help="minutes")
         s.add_argument("--model", default="gemini-4-neon-medium")
         s.add_argument("--trial", action="store_true", help="a test run: not counted as a round")
