@@ -38,7 +38,15 @@ export interface AccountGame {
   /** T-4014 (a server that records it): the save level of the build that sent the current rev */
   level?: number;
 }
-export interface AccountList { games: AccountGame[]; tombstones: { id: string; at: number }[]; used: number; limit: number; maxGames: number; /** T-3230: seconds the account has played; absent until the server says */ played?: number }
+export interface AccountList {
+  games: AccountGame[];
+  tombstones: { id: string; at: number }[];
+  used: number;
+  limit: number;
+  maxGames: number;
+  /** T-3230: seconds the account has played; absent until the server says */
+  played?: number;
+}
 
 /** Wall ms between two uploads of an autosaved game (the leaderboards' gap). */
 export const GAP_MS = 120_000;

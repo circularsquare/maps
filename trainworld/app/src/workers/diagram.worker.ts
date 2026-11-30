@@ -33,7 +33,18 @@ export type ZoneFrame = [number, number, number];
 /** a zone's cities and towns (villages where it has none) as mercator x, y (0 to 1), with their widths */
 export type ZoneTowns = { name: string; width: number; x: number; y: number; big: boolean }[];
 export type ToDiagram =
-  | { kind: "graph"; graph: DiagramGraph; names: DiagramNames; seq: number; zones?: ZoneOutlines; frame: ZoneFrame; water: boolean; sheet: { packs: string; zones: string[]; carryJs?: boolean }; keep?: number[]; lite?: boolean }
+  | {
+      kind: "graph";
+      graph: DiagramGraph;
+      names: DiagramNames;
+      seq: number;
+      zones?: ZoneOutlines;
+      frame: ZoneFrame;
+      water: boolean;
+      sheet: { packs: string; zones: string[]; carryJs?: boolean };
+      keep?: number[];
+      lite?: boolean;
+    }
   | { kind: "zones"; zones: ZoneOutlines }
   | { kind: "towns"; towns: { id: string; list: ZoneTowns }[] }
   /** T-3360: the bus and ferry lines for a layout still drawn, its graph's metres */
@@ -44,7 +55,13 @@ export type FromDiagram =
   | { kind: "water"; seq: number; water: DiagramWater }
   | { kind: "thin"; seq: number; thin: ThinDrawn[]; ask: number; ms: number }
   | { kind: "progress"; seq: number; share: number }
-  | { kind: "sheet"; seq: number; sheet: Sheet; ms: { masks: number; ground: number; sheet: number; lines: number; rivers: number; map: number }; lines: SheetLines["info"] & { map: Record<string, number> } };
+  | {
+      kind: "sheet";
+      seq: number;
+      sheet: Sheet;
+      ms: { masks: number; ground: number; sheet: number; lines: number; rivers: number; map: number };
+      lines: SheetLines["info"] & { map: Record<string, number> };
+    };
 
 const outlines = new Map<string, Float64Array[]>(), labels = new Map<string, ZoneLabel>();
 /** zones' place lists as the page sends them (T-2447), places in mercator */

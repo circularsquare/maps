@@ -66,7 +66,22 @@ export type RoadStationAt = { kind: "brt"; x: number; y: number; heading: number
 /** A route turning at the clicked points `pis`; a junction it makes is flat (T-080). `tracks`: 1 to 16 side by side
  * (T-3968; a busway is always 2). `through` (T-418): a route with no PIs from a heading to open ground is one tangent
  * arc. `design` (T-817): the design speed its curves are laid out for, km/h; 160 when absent. */
-export interface RouteAsk { from: RouteEnd; to: RouteEnd; pis: PiInput[]; tracks: number; through?: boolean; design?: number; hsr?: boolean; tram?: boolean; /** T-3378: an off-road busway (kind 4) */ busway?: boolean; /** T-2927: tram track that follows the streets (street tram track), along `streetLine` (lng, lat pairs, flat) */ street?: boolean; streetLine?: number[]; ramp?: boolean; beside?: [number, number];
+export interface RouteAsk {
+  from: RouteEnd;
+  to: RouteEnd;
+  pis: PiInput[];
+  tracks: number;
+  through?: boolean;
+  design?: number;
+  hsr?: boolean;
+  tram?: boolean;
+  /** T-3378: an off-road busway (kind 4) */
+  busway?: boolean;
+  /** T-2927: tram track that follows the streets (street tram track), along `streetLine` (lng, lat pairs, flat) */
+  street?: boolean;
+  streetLine?: number[];
+  ramp?: boolean;
+  beside?: [number, number];
   /** T-3137: which of double track's two tracks single track joins at its start and end: a point (pack units) on that
    * track, start x, y, end x, y (`TrackApi::set_route_join`); null for the track beside the route there */
   join?: [number | null, number | null, number | null, number | null];
@@ -528,7 +543,57 @@ export type ToClock =
   | {
       kind: "query";
       seq: number;
-      q: { what: "insertStop"; line: number; station: number } | { what: "clickPath"; line: number; station: number } | { what: "stopTiers"; line: number } | { what: "linePlatforms"; line: number } | { what: "stopGap"; line: number; station: number } | { what: "passedStations"; line: number } | { what: "junction"; node: number } | { what: "lineDelays"; line: number; level: number; period?: number } | { what: "lineWaits"; line: number; level: number; period?: number } | { what: "passingSpots"; line: number } | { what: "lineHeld"; line: number; rows?: boolean; weekend?: boolean } | { what: "lineNudges"; line: number; weekend?: boolean } | { what: "lineMoveCount"; line: number } | { what: "lineAutospace"; line: number } | { what: "trainPartners"; line: number; run: number; dep: number } | { what: "lineMarks"; line: number } | { what: "lineProfile"; line: number } |{ what: "lineRelated"; line: number } | { what: "lineTrips"; line: number; t0: number; t1: number } | { what: "stationDeps"; line: number; node: number; t0: number; t1: number } | { what: "stationWait"; line: number; node: number; q: number } | { what: "edgePis"; edge: number } | { what: "flyover"; node: number } | { what: "upgradeCost"; node: number } | { what: "tracksCost"; node: number } | { what: "stationPicture"; node: number } | { what: "stationLayout"; node: number } | { what: "upgradeCosts"; nodes: number[]; bit: number } |{ what: "platformCost"; nodes: number[]; platform: number } | { what: "addTrack"; edges: number[]; side: number } | { what: "oneWays"; edges: number[]; dirs: number[] } | { what: "oneWayReach"; edges: number[] } | { what: "trackWays"; edges: number[]; slots: number[]; ways: number[] } | { what: "trackPurpose"; edges: number[]; slots: number[]; lines: number[]; any: boolean } | { what: "trackWayReach"; edges: number[]; slots: number[] } | { what: "traceTrack"; edge: number; slot: number } | { what: "lineAccount"; line: number; day: number } | { what: "linePeriods"; line: number; day: number } | { what: "linesPeriods"; lines: number[]; day: number } |{ what: "today" } | { what: "removal"; edges: number[]; stations: number[]; parts?: number[] } | { what: "removalSpans"; edges: number[]; stations: number[]; parts?: number[]; one: boolean } | { what: "partsAt"; edges: number[]; x: number; y: number } | { what: "busQuote"; line: number; route: number[] } | { what: "rebuildQuote"; edges: number[]; stations: number[]; level: number | null; kind: number; tracks: number; parts?: number[] } | { what: "blueprintQuote" } | { what: "blueprintPieces" } | { what: "lineCost"; line: number } | { what: "buildingQuote"; id: number | null; corners: number[] } | { what: "linePairs"; line: number };
+      q:
+        | { what: "insertStop"; line: number; station: number }
+        | { what: "clickPath"; line: number; station: number }
+        | { what: "stopTiers"; line: number }
+        | { what: "linePlatforms"; line: number }
+        | { what: "stopGap"; line: number; station: number }
+        | { what: "passedStations"; line: number }
+        | { what: "junction"; node: number }
+        | { what: "lineDelays"; line: number; level: number; period?: number }
+        | { what: "lineWaits"; line: number; level: number; period?: number }
+        | { what: "passingSpots"; line: number }
+        | { what: "lineHeld"; line: number; rows?: boolean; weekend?: boolean }
+        | { what: "lineNudges"; line: number; weekend?: boolean }
+        | { what: "lineMoveCount"; line: number }
+        | { what: "lineAutospace"; line: number }
+        | { what: "trainPartners"; line: number; run: number; dep: number }
+        | { what: "lineMarks"; line: number }
+        | { what: "lineProfile"; line: number }
+        | { what: "lineRelated"; line: number }
+        | { what: "lineTrips"; line: number; t0: number; t1: number }
+        | { what: "stationDeps"; line: number; node: number; t0: number; t1: number }
+        | { what: "stationWait"; line: number; node: number; q: number }
+        | { what: "edgePis"; edge: number }
+        | { what: "flyover"; node: number }
+        | { what: "upgradeCost"; node: number }
+        | { what: "tracksCost"; node: number }
+        | { what: "stationPicture"; node: number }
+        | { what: "stationLayout"; node: number }
+        | { what: "upgradeCosts"; nodes: number[]; bit: number }
+        | { what: "platformCost"; nodes: number[]; platform: number }
+        | { what: "addTrack"; edges: number[]; side: number }
+        | { what: "oneWays"; edges: number[]; dirs: number[] }
+        | { what: "oneWayReach"; edges: number[] }
+        | { what: "trackWays"; edges: number[]; slots: number[]; ways: number[] }
+        | { what: "trackPurpose"; edges: number[]; slots: number[]; lines: number[]; any: boolean }
+        | { what: "trackWayReach"; edges: number[]; slots: number[] }
+        | { what: "traceTrack"; edge: number; slot: number }
+        | { what: "lineAccount"; line: number; day: number }
+        | { what: "linePeriods"; line: number; day: number }
+        | { what: "linesPeriods"; lines: number[]; day: number }
+        | { what: "today" }
+        | { what: "removal"; edges: number[]; stations: number[]; parts?: number[] }
+        | { what: "removalSpans"; edges: number[]; stations: number[]; parts?: number[]; one: boolean }
+        | { what: "partsAt"; edges: number[]; x: number; y: number }
+        | { what: "busQuote"; line: number; route: number[] }
+        | { what: "rebuildQuote"; edges: number[]; stations: number[]; level: number | null; kind: number; tracks: number; parts?: number[] }
+        | { what: "blueprintQuote" }
+        | { what: "blueprintPieces" }
+        | { what: "lineCost"; line: number }
+        | { what: "buildingQuote"; id: number | null; corners: number[] }
+        | { what: "linePairs"; line: number };
     };
 
 /** T-531: each region's today and this hour, as the "cash" message carries them. */
@@ -624,7 +689,27 @@ export interface MoneyState {
   economy: number;
   /** T-1661, T-2022: the loan out, null for none */
   loan: Loan | null;
-  fares: { base: number; perKm: number; nodes: [number, number][]; scales?: Record<string, number>; byCity?: boolean; cityScales?: Record<string, number>; baseline?: string; basis?: "usd"; income?: number; hsr?: number; ferry?: number; ferrySmall?: number; ferryLarge?: number; bus?: number; brt?: number; transfer?: number; lines?: Record<string, number>; zones?: FareArea[]; zoneNext?: number };
+  fares: {
+    base: number;
+    perKm: number;
+    nodes: [number, number][];
+    scales?: Record<string, number>;
+    byCity?: boolean;
+    cityScales?: Record<string, number>;
+    baseline?: string;
+    basis?: "usd";
+    income?: number;
+    hsr?: number;
+    ferry?: number;
+    ferrySmall?: number;
+    ferryLarge?: number;
+    bus?: number;
+    brt?: number;
+    transfer?: number;
+    lines?: Record<string, number>;
+    zones?: FareArea[];
+    zoneNext?: number;
+  };
   /** running cost per game hour in each demand period on weekdays (T-3542: five, `PERIODS`) */
   runningPerHour: number[];
   /** recent game days, oldest first; the last is today so far (as of the last whole hour; the
@@ -1189,8 +1274,32 @@ export type FromClock =
   /** T-4214: a change outside an edit, with the clickable map's patch when it can be patched: stations named after their
    * edit (`stationName`), ground that re-priced track the page holds patched (T-4506, clockPatch.ts `patchOutside`) */
   | { kind: "outside"; patch?: MapPatch }
-  | { kind: "applied"; seq: number; word: EditWord; /** T-4170: no network follows (a service edit, a rename, a fare or loan edit) */ noNet?: true; /** T-4214: the clickable map's patch, when the edit can be patched */ patch?: MapPatch }
-  | { kind: "edited"; seq: number; ok: boolean; issues: string[]; charge: number; line?: number; node?: number; paid?: PaidFor; skipped?: number; picked?: number[]; ms?: Record<string, number>; early?: boolean; held?: Float32Array[]; /** T-1447: a pasteClip's `TrackApi.last_paste` */ pasted?: number[] }
+  | {
+      kind: "applied";
+      seq: number;
+      word: EditWord;
+      /** T-4170: no network follows (a service edit, a rename, a fare or loan edit) */
+      noNet?: true;
+      /** T-4214: the clickable map's patch, when the edit can be patched */
+      patch?: MapPatch;
+    }
+  | {
+      kind: "edited";
+      seq: number;
+      ok: boolean;
+      issues: string[];
+      charge: number;
+      line?: number;
+      node?: number;
+      paid?: PaidFor;
+      skipped?: number;
+      picked?: number[];
+      ms?: Record<string, number>;
+      early?: boolean;
+      held?: Float32Array[];
+      /** T-1447: a pasteClip's `TrackApi.last_paste` */
+      pasted?: number[];
+    }
   | {
       kind: "preview";
       seq: number;
@@ -1249,7 +1358,21 @@ export type FromClock =
    * takes next (the other run's trip drawn from then), NaN when it leaves service (T-245); `board`, once demand's riders are known: that hour of the boarding account, lined up with
    * `trips` (`TrackApi.boarding_hour_kept`, game/boarding.ts reads it; T-164), the ms it took, the
    * lines worked out again since the last, and the ms spent stepping through them (all, longest) */
-  | { kind: "trips"; version: number; epoch: number; trips: Float32Array; ends?: Float32Array; nexts?: Float32Array; bays?: Float32Array; board?: Float32Array; boardMs?: number; redone?: number; prepMs?: number; prepMax?: number; timing?: Record<string, number> }
+  | {
+      kind: "trips";
+      version: number;
+      epoch: number;
+      trips: Float32Array;
+      ends?: Float32Array;
+      nexts?: Float32Array;
+      bays?: Float32Array;
+      board?: Float32Array;
+      boardMs?: number;
+      redone?: number;
+      prepMs?: number;
+      prepMax?: number;
+      timing?: Record<string, number>;
+    }
   /** `why` (T-4585): what sent it, for the diagnostics ("load", "edit <op>", "streets <zones>", ...) */
   | { kind: "snapshot"; snapshot: NetworkSnapshot; why?: string }
   /** T-2159: the network diagram's graph, after a network state while the diagram is shown */

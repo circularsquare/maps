@@ -56,7 +56,23 @@ export interface DemandNetwork {
   tph: Float32Array;
   /** cars per train, per line */
   cars: Float32Array;
-  fare: { base: number; perKm: number; nodes?: [number, number][]; scales?: Record<string, number>; byCity?: boolean; cityScales?: Record<string, number>; hsr?: number; ferry?: number; ferrySmall?: number; ferryLarge?: number; bus?: number; brt?: number; transfer?: number; lines?: Record<string, number>; zones?: FareArea[] };
+  fare: {
+    base: number;
+    perKm: number;
+    nodes?: [number, number][];
+    scales?: Record<string, number>;
+    byCity?: boolean;
+    cityScales?: Record<string, number>;
+    hsr?: number;
+    ferry?: number;
+    ferrySmall?: number;
+    ferryLarge?: number;
+    bus?: number;
+    brt?: number;
+    transfer?: number;
+    lines?: Record<string, number>;
+    zones?: FareArea[];
+  };
   /** T-4632: a sandbox's border table (game/borderTable.ts `bordersJson`), which every market part is composed with;
    * absent where it is empty */
   borders?: string;
@@ -145,7 +161,17 @@ export type Zones = { kind: "zones"; version: number; zones: Float64Array };
 export interface SplitPlan { cities: { id: CityId; box: [number, number, number, number] | null; by: number; kinds: number }[]; market: number | null; active: number[]; me: number }
 /** T-3373 B stage 2: a part's sums before rounding to f32, whole steps (`exactSum.ts`), so the page adds parts
  * exactly: the result's arrays of the same names, and `come` */
-export interface ExactParts { seg: Float64Array; board: Float64Array; alight: Float64Array; loadOfCrush: Float64Array; fareX: Float64Array; baseX: Float64Array; xferIn: Float64Array; come?: [Float64Array, Float64Array]; parts: { seg: Float64Array; board: Float64Array; alight: Float64Array; lean?: Float64Array } }
+export interface ExactParts {
+  seg: Float64Array;
+  board: Float64Array;
+  alight: Float64Array;
+  loadOfCrush: Float64Array;
+  fareX: Float64Array;
+  baseX: Float64Array;
+  xferIn: Float64Array;
+  come?: [Float64Array, Float64Array];
+  parts: { seg: Float64Array; board: Float64Array; alight: Float64Array; lean?: Float64Array };
+}
 
 /** T-336: a selection as the regional market's squares: their centres (market metres) and the share
  * of each selected; T-3500: `air`, the zone's airport terminals' squares, four numbers each (x, y,
@@ -203,7 +229,15 @@ export type ToDemand =
    * view's pack, opened ahead of the opens waiting and on its own. A pack's `level` (T-1223, `lod::COARSE` 1;
    * fine when absent): a solving worker holding the zone at another level opens it again at this one
    * (once the solve in hand ends, if it covers the zone); the aux worker opens every zone fine */
-  | { kind: "open"; packs: { id: CityId; header: string; bin: ArrayBuffer; level?: number }[]; intercity?: MarketPack[]; rows?: MarketRows; drives?: Uint8Array; corridors?: Uint8Array; bare?: boolean; first?: boolean;
+  | {
+      kind: "open";
+      packs: { id: CityId; header: string; bin: ArrayBuffer; level?: number }[];
+      intercity?: MarketPack[];
+      rows?: MarketRows;
+      drives?: Uint8Array;
+      corridors?: Uint8Array;
+      bare?: boolean;
+      first?: boolean;
       /** T-4632: with `rows`, the border table the solves will have (`DemandNetwork.borders`), so the worker's first
        * composition is made with it */
       borders?: string }
@@ -566,7 +600,38 @@ export type FromDemand =
   /** T-3781: a barrier solve's period `period` of round `round` started here (its `result` ends it); a report's
    * diagnosis names the period a quiet worker is in */
   | { kind: "unit"; version: number; round: number; period: number }
-  | { kind: "work"; version: number; stage: 0 | 1; busy: boolean; done: [number, number]; of: [number, number]; unitMs: [number, number]; left: [number, number]; blind: [number, number]; cur: number | null; curSize: number; sizeMs: [number, number]; blindLate: [number, number]; viewBlindLate: [number, number]; curLate: boolean; sizeMsLate: [number, number]; sizedLate: [number, number]; ran: [number, number]; ranExp: [number, number]; ranN: [number, number]; viewLeft: [number, number]; viewBlind: [number, number]; curView: boolean; leftQ: number[]; ranQ: number[]; expQ: number[]; nQ: number[]; curQ: number; gapLeft: [number, number]; viewGapLeft: [number, number] }
+  | {
+      kind: "work";
+      version: number;
+      stage: 0 | 1;
+      busy: boolean;
+      done: [number, number];
+      of: [number, number];
+      unitMs: [number, number];
+      left: [number, number];
+      blind: [number, number];
+      cur: number | null;
+      curSize: number;
+      sizeMs: [number, number];
+      blindLate: [number, number];
+      viewBlindLate: [number, number];
+      curLate: boolean;
+      sizeMsLate: [number, number];
+      sizedLate: [number, number];
+      ran: [number, number];
+      ranExp: [number, number];
+      ranN: [number, number];
+      viewLeft: [number, number];
+      viewBlind: [number, number];
+      curView: boolean;
+      leftQ: number[];
+      ranQ: number[];
+      expQ: number[];
+      nQ: number[];
+      curQ: number;
+      gapLeft: [number, number];
+      viewGapLeft: [number, number];
+    }
   /** `localHeld` (T-2188): a cluster here holds a period from a local solve no whole solve has replaced since */
   | { kind: "done"; version: number; memBytes: number; heap?: Heap; clusters?: [number, number]; periods?: [number, number]; local?: CityId[]; localHeld?: boolean }
   /** T-4220 (`solve.snap`): what this worker holds of the figures on screen, before the whole solve sets any of it up */
