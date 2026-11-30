@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::track::compile::{TrackId, WAY_AB, WAY_BA};
-use crate::track::net::{path_dir, path_edge, LoopKind};
+use crate::track::net::{face_use, path_dir, path_edge, with_face_use, LoopKind, PlatformAt, PlatformId, PlatformWay, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
 use std::f64::consts::PI;
 
 /// One track across the picture.
@@ -20,7 +20,14 @@ struct Row {
     y: f64,
     /// Across the picture, m, up positive.
     lat: f64,
+    /// T-3977: its platform's edges, `edge_state` of the one above the track plus 4 times the one below; 0 for none.
+    edges: u8,
     lines: Vec<u32>,
+}
+
+/// T-3977: a platform edge in the picture: 0 none, 1 riders board and disembark, 2 only board, 3 only disembark.
+fn edge_state(face: u8, right: bool) -> u8 {
+    if face & if right { FACE_RIGHT } else { FACE_LEFT } == 0 { 0 } else { 1 + face_use(face, right) }
 }
 
 /// The way trains head where they run right in the picture (the station's heading or its reverse, whichever is east
@@ -29,6 +36,12 @@ struct Row {
 fn right_of(h: f64) -> f64 {
     let a = h.rem_euclid(2.0 * PI);
     if a < 0.75 * PI || a >= 1.75 * PI { a } else { (a + PI).rem_euclid(2.0 * PI) }
+}
+
+/// T-3977: the picture's up is the left of the piece at `mid` (looking a to b) where the piece runs the picture's way.
+fn up_is_piece_left(net: &Network, piece: u32, mid: f64, right: f64) -> bool {
+    let th = geom::pos_at(net.edge_pieces(piece), mid.clamp(0.0, net.edge_len[piece as usize])).2;
+    (th - right).cos() > 0.0
 }
 
 #[wasm_bindgen]
@@ -40,7 +53,8 @@ impl TrackApi {
     /// one would go: 1 on node `id`, 2 on piece `id`), `id`, what a constructed one-track station pays for its second
     /// platform (US$M, `station_tracks_cost`; 0 for a blueprint or any other), row count, then per
     /// track (up first): piece, track key, way (1 right, 2 left, 3 both), platform id (-1 none), x, y (world), across
-    /// (m, up positive), line count and the lines stopping beside it. A station on single track with a passing loop
+    /// (m, up positive), line count, its platform's edges (T-3977: the one above the track's state, 0 none, 1 both
+    /// ways, 2 boarding only, 3 disembarking only, plus 4 times the one below's) and the lines stopping beside it. A station on single track with a passing loop
     /// has two rows on its one track, one each way. Empty for no station, a port or a BRT station.
     pub fn station_picture(&self, node: u32) -> Vec<f64> {
         let net = &self.w.net;
@@ -86,11 +100,58 @@ impl TrackApi {
             let price = if st >= 0.0 && net.station_built(st as u32) { self.station_tracks_cost(st as u32) } else { 0.0 };
             out.extend([st, kind, id, price, rows.len() as f64]);
             for r in rows {
-                out.extend([r.piece as f64, r.key as f64, r.way as f64, r.platform, r.x, r.y, r.lat, r.lines.len() as f64]);
+                out.extend([r.piece as f64, r.key as f64, r.way as f64, r.platform, r.x, r.y, r.lat, r.lines.len() as f64, r.edges as f64]);
                 out.extend(r.lines.iter().map(|&l| l as f64));
             }
         }
         out
+    }
+    /// T-3977: what the edges of platform `platform` of stop node `node` are, as the station panel's picture has it (`right`,
+    /// its first number): `up` and `down` each 0 for no edge on that side of its track, 1 riders board and disembark,
+    /// 2 only board, 3 only disembark (the Spanish solution: one side to get off, the other to get on). A platform with
+    /// no edge is no platform, so both 0 and a platform from before faces (it has none) are refused. A side with no edge
+    /// before gets one, which spreads the tracks beside as any face does (`station_spread`, refused where there is no room,
+    /// charged on a built station as the spread's price, a final edit, T-3977: one that only changes what an edge is for is undoable). No rule reads what an edge is for yet (decision 22).
+    pub fn set_platform_edges(&mut self, node: u32, platform: u32, right: f64, up: u8, down: u8) -> u32 {
+        let net = &self.w.net;
+        let id = PlatformId(platform);
+        let (Some(old), Some(p)) = (net.station_data(node).filter(|d| d.berth.is_none() && d.road.is_none()), net.platform(id).filter(|p| p.node == node)) else {
+            return self.refuse(Issue::NoSuchNode { node });
+        };
+        let Some(PlatformAt::On { piece, key, mid, face }) = p.at.filter(|a| matches!(a, PlatformAt::On { face, .. } if *face != 0)) else {
+            return self.refuse(Issue::NoSuchNode { node });
+        };
+        if up > 3 || down > 3 || up + down == 0 {
+            return self.refuse(Issue::NoSuchNode { node });
+        }
+        // the platform's own piece: up is its left where it runs the picture's way
+        let (left, right_edge) = if up_is_piece_left(net, piece, mid, right) { (up, down) } else { (down, up) };
+        let mut new = 0;
+        for (right_side, state) in [(false, left), (true, right_edge)] {
+            if state > 0 {
+                new |= if right_side { FACE_RIGHT } else { FACE_LEFT };
+                new = with_face_use(new, right_side, state - 1);
+            }
+        }
+        // (the face is kept against the fixed axis, the piece's left and right where it runs that way)
+        let new = net.face_on_piece(piece, mid, new);
+        if new == face {
+            return 0;
+        }
+        let way = p.way;
+        let extra = net.node_platforms(node).filter(|x| x.1.way == PlatformWay::Extra).position(|x| x.0 == id);
+        let mut d = old;
+        let at = PlatformAt::On { piece, key, mid, face: new };
+        match (way, extra) {
+            (PlatformWay::Along, _) => d.at.axis[0] = Some(at),
+            (PlatformWay::Against, _) => d.at.axis[1] = Some(at),
+            (PlatformWay::Extra, Some(i)) if i < d.at.extra.len() => d.at.extra[i] = at,
+            _ => return self.refuse(Issue::NoSuchNode { node }),
+        }
+        let built = d.built;
+        let op = Op::Station { node, data: Some(d) };
+        // a built station pays for the spread an edge makes; only what an edge is for changes nothing and can be taken back
+        if built && new & FACE_SIDES != face & FACE_SIDES { self.run_charged(op) } else { self.run(op) }
     }
 }
 
@@ -123,7 +184,7 @@ impl TrackApi {
                     WAY_AB => if ab_right { 1 } else { 2 },
                     _ => if ab_right { 2 } else { 1 },
                 };
-                Row { t, piece: e, key: tr.key, way, platform: -1.0, x, y, lat: lat(x, y), lines: vec![] }
+                Row { t, piece: e, key: tr.key, way, platform: -1.0, x, y, lat: lat(x, y), edges: 0, lines: vec![] }
             })
             .collect()
     }
@@ -160,7 +221,7 @@ impl TrackApi {
             for (way, side) in [(1u8, -1.0), (2, 1.0)] {
                 let side = if net.right_hand { side } else { -side };
                 let (x, y) = (r.x - right.sin() * side * 2.0 * k, r.y + right.cos() * side * 2.0 * k);
-                rows.push(Row { t: r.t, piece: r.piece, key: r.key, way, platform: by_axis(heading(way)), x, y, lat: lat(x, y), lines: vec![] });
+                rows.push(Row { t: r.t, piece: r.piece, key: r.key, way, platform: by_axis(heading(way)), x, y, lat: lat(x, y), edges: 0, lines: vec![] });
             }
         } else if rows.len() == 1 {
             rows[0].platform = along_id.or(against_id).unwrap_or(-1.0);
@@ -220,6 +281,19 @@ impl TrackApi {
                         }
                     }
                 }
+            }
+        }
+        // T-3977: each platform's edges, as the picture's up and down, read on the platform's own piece (a joined station's
+        // other stop node can run the other way round the picture's)
+        for r in &mut rows {
+            let at = net.platform(PlatformId(r.platform.max(0.0) as u32)).filter(|_| r.platform >= 0.0).and_then(|p| match p.at {
+                Some(PlatformAt::On { piece, mid, face, .. }) if face != 0 => Some((piece, mid, face)),
+                _ => None,
+            });
+            if let Some((piece, mid, face)) = at {
+                let up_is_left = up_is_piece_left(net, piece, mid, right);
+                let f = net.face_on_piece(piece, mid, face);
+                r.edges = edge_state(f, !up_is_left) + 4 * edge_state(f, up_is_left);
             }
         }
         rows

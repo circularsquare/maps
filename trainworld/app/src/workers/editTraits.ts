@@ -87,6 +87,7 @@ export const TRAITS: Record<OpName, Traits> = {
   unbindAll: {},
   stationTracks: {},
   stationWay: {},
+  platformEdges: {},
   reverseStation: {},
   removeStation: { replayable: true },
   construct: { ...BUILD, snapshot: "paid" },

@@ -17,7 +17,8 @@ import type { EditOp } from "../../workers/protocol";
 import { useClockQuery } from "../useClockQuery";
 import { Chip } from "../widgets";
 
-interface Row { piece: number; key: number; way: 1 | 2 | 3; platform: number; x: number; y: number; lines: number[] }
+/** `edges` (T-3977): its platform's edge above the track (bits 0-1) and below it (bits 2-3), each 0 none, 1 boarding and disembarking, 2 boarding only, 3 disembarking only */
+interface Row { piece: number; key: number; way: 1 | 2 | 3; platform: number; x: number; y: number; edges: number; lines: number[] }
 /** `station` -1: none yet (the pair beside); `kind` 0 a station by its node's axis, 3 by track (shown only), 1 or 2
  * where a station would go (on node `id`, on piece `id`); `price` US$M a constructed station pays for its second
  * platform */
@@ -34,8 +35,8 @@ function parse(d: Float64Array): Picture | null {
     k += 5;
     for (let r = 0; r < n; r++) {
       const nl = d[k + 7];
-      group.rows.push({ piece: d[k], key: d[k + 1], way: d[k + 2] as 1 | 2 | 3, platform: d[k + 3], x: d[k + 4], y: d[k + 5], lines: Array.from(d.subarray(k + 8, k + 8 + nl)) });
-      k += 8 + nl;
+      group.rows.push({ piece: d[k], key: d[k + 1], way: d[k + 2] as 1 | 2 | 3, platform: d[k + 3], x: d[k + 4], y: d[k + 5], edges: d[k + 8], lines: Array.from(d.subarray(k + 9, k + 9 + nl)) });
+      k += 9 + nl;
     }
     groups.push(group);
   }
@@ -56,8 +57,24 @@ const SeparateIcon = () => <svg viewBox="0 0 16 16"><path d="M6 3v10M10 3v10M3.5
 /** Bullets a track shows before the "+". */
 const CHIPS = 4;
 
-/** One place for a platform: beside track `row` of `group`, a block (`on`) or a dashed box. */
-interface Slot { group: Group; row: Row; on: boolean }
+/** One place for a platform: beside track `row` of `group`, a block (`on`) or a dashed box. `edge` (T-3977): the place of a
+ * platform that has edges, above (0) or below (1) its track, whose state is 0 for a dashed box, else 1 to 3 (`Row.edges`). */
+interface Slot { group: Group; row: Row; on: boolean; edge?: 0 | 1; state?: number }
+
+const USE_TIP = ["stationInspector.useBoth", "stationInspector.useBoard", "stationInspector.useAlight"] as const;
+
+/** The mark in a platform edge's block: a chevron towards the track where riders board, away from it where they disembark,
+ * both where they do both. */
+function UseMark({ state, edge }: { state: number; edge: 0 | 1 }) {
+  const toward = edge === 0 ? "M-3 -1.5 L0 1.5 L3 -1.5" : "M-3 1.5 L0 -1.5 L3 1.5";
+  const away = edge === 0 ? "M-3 1.5 L0 -1.5 L3 1.5" : "M-3 -1.5 L0 1.5 L3 -1.5";
+  const at = state === 1 ? [[-5, toward], [5, away]] : [[0, state === 2 ? toward : away]];
+  return (
+    <svg class="pp-use" viewBox="-12 -3.5 24 7" height="7" aria-hidden="true">
+      {at.map(([x, d]) => <path key={x} transform={`translate(${x} 0)`} d={d as string} />)}
+    </svg>
+  );
+}
 
 /** A platform change sent quietly, so a refusal can name the line that needs the platform. */
 async function change(op: EditOp): Promise<void> {
@@ -81,6 +98,14 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
     const one = { x: sl.row.x, y: sl.row.y };
     void change({ op: "addStation", at: g.kind === 1 ? { kind: "node", node: g.id, one } : { kind: "edge", edge: g.id, x: sl.row.x, y: sl.row.y, one }, platform: s.length, name: "" }); // i18n-ignore: change op kinds
   };
+  // T-3977: an edge's block steps through what it is for (both, boarding only, disembarking only), then goes where the platform's
+  // other edge is there; a dashed box takes the edge
+  const setEdges = (sl: Slot, edge: 0 | 1, state: number) => {
+    const have = [sl.row.edges & 3, sl.row.edges >> 2];
+    have[edge] = state;
+    void change({ op: "platformEdges", node: sl.group.station, platform: sl.row.platform, right: p.right, up: have[0], down: have[1] });
+  };
+  const stepEdge = (sl: Slot) => setEdges(sl, sl.edge!, sl.state! < 3 ? sl.state! + 1 : (sl.row.edges >> (2 * (1 - sl.edge!))) & 3 ? 0 : 1);
   const remove = (sl: Slot) => {
     const g = sl.group;
     if (platforms(g) > 1) {
@@ -94,7 +119,8 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
   };
   const slotTip = (sl: Slot) => {
     const g = sl.group;
-    if (!sl.on) return [t("stationInspector.addPlatform"), ...(g.price > 0 ? [t("stationUpgrades.costs", { price: money(g.price * 1e6) })] : [])].join("\n");
+    if (sl.edge !== undefined && sl.state) return t(USE_TIP[sl.state - 1]);
+    if (!sl.on) return [t("stationInspector.addPlatform"), ...(g.price > 0 && sl.edge === undefined ? [t("stationUpgrades.costs", { price: money(g.price * 1e6) })] : [])].join("\n");
     return g.station === s.num && platforms(g) === 1 ? t("stationInspector.needsPlatform") : t("stationInspector.removePlatform");
   };
 
@@ -117,19 +143,29 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
     const slots: (Slot | null)[][] = g.rows.map(() => [null, null]);
     g.rows.forEach((r, i) => {
       const side = n === 1 ? 0 : i < n / 2 ? 0 : 1;
-      if (r.platform >= 0) slots[i][side] = { group: g, row: r, on: true };
+      // a platform with edges has its place on the side of its track each edge is (a dashed box where it has none)
+      if (r.platform >= 0 && r.edges && g.station >= 0) {
+        slots[i][0] = { group: g, row: r, on: (r.edges & 3) > 0, edge: 0, state: r.edges & 3 };
+        slots[i][1] = { group: g, row: r, on: r.edges >> 2 > 0, edge: 1, state: r.edges >> 2 };
+      } else if (r.platform >= 0) slots[i][side] = { group: g, row: r, on: true };
       else if (!fixed && (g.station < 0 || n === 2)) slots[i][side] = { group: g, row: r, on: false };
     });
     // a stop on single track takes its second platform with a passing loop
     if (n === 1 && !fixed && g.rows[0].platform >= 0) slots[0][1] = { group: g, row: g.rows[0], on: false };
-    const slotEl = (sl: Slot | null, key: string) => (
-      <div key={key} class="pp-slot">
-        {sl && (
-          <span class={"pp-platform" + (sl.on ? "" : " add") + (fixed ? " fixed" : "")} role={fixed ? undefined : "button"} aria-label={fixed ? undefined : slotTip(sl)} data-tip={fixed ? undefined : slotTip(sl)}
-            onClick={fixed ? undefined : () => (sl.on ? remove(sl) : add(sl))} />
-        )}
-      </div>
-    );
+    const slotEl = (sl: Slot | null, key: string) => {
+      const edged = sl?.edge !== undefined;
+      const still = fixed && !edged;
+      return (
+        <div key={key} class="pp-slot">
+          {sl && (
+            <span class={"pp-platform" + (sl.on ? "" : " add") + (still ? " fixed" : "")} role={still ? undefined : "button"} aria-label={still ? undefined : slotTip(sl)} data-tip={still ? undefined : slotTip(sl)}
+              onClick={still ? undefined : edged ? () => (sl.on ? stepEdge(sl) : setEdges(sl, sl.edge!, 1)) : () => (sl.on ? remove(sl) : add(sl))}>
+              {edged && sl.on && <UseMark state={sl.state!} edge={sl.edge!} />}
+            </span>
+          )}
+        </div>
+      );
+    };
     g.rows.forEach((r, i) => {
       if (i === 0 || slots[i][0]) out.push(slotEl(slots[i][0], `${g.station}:${i}:up`), <span key={`${g.station}:${i}:upx`} />);
       const shown = new Map<string, LineInput>();

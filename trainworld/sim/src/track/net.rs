@@ -339,7 +339,8 @@ pub(crate) const NO_STATION: u32 = u32::MAX;
 /// tracks, a slot carried on as itself, T-4033). `On`: on piece `piece`'s track `key`, its middle at chainage `mid`
 /// m, at a station off the track (an anchor: a node with no ports at that middle, the derived stop node the compile
 /// cuts every track of the piece at). T-3976: `face`, the sides of its track it has a platform edge on (`FACE_LEFT`,
-/// `FACE_RIGHT`; 0 for a platform from before faces, which takes no room and is drawn facing out).
+/// `FACE_RIGHT`; 0 for a platform from before faces, which takes no room and is drawn facing out). T-3977: and what each
+/// edge is for (`face_use`, bits 2 to 5 of `face`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PlatformAt {
     Slot(u8),
@@ -352,6 +353,26 @@ pub enum PlatformAt {
 pub const FACE_LEFT: u8 = 1;
 /// T-3976: a platform edge on the right of its track, as `FACE_LEFT`.
 pub const FACE_RIGHT: u8 = 2;
+/// T-3977: the sides bits of a `face`.
+pub const FACE_SIDES: u8 = FACE_LEFT | FACE_RIGHT;
+/// T-3977: what a platform edge is for, bits 2 and 3 of a `face` for the left edge, 4 and 5 for the right: 0 riders
+/// board and disembark, `BOARD_ONLY` they only board (the Spanish solution's side for getting on), `ALIGHT_ONLY` they only
+/// disembark. No rule reads it yet (decision 22: no effect on the figures); set only on a side the face has.
+pub fn face_use(face: u8, right: bool) -> u8 {
+    let at = if right { 4 } else { 2 };
+    (face >> at) & 3
+}
+/// T-3977: `face` with one edge's use set (`face_use`); the edge's own bit is the caller's.
+pub fn with_face_use(face: u8, right: bool, u: u8) -> u8 {
+    let at = if right { 4 } else { 2 };
+    (face & !(3u8 << at)) | ((u & 3) << at)
+}
+/// T-3977: whether `face` is one `PlatformAt::On` may hold: uses only on the sides it has, each `BOARD_ONLY` or
+/// `ALIGHT_ONLY` or 0.
+pub fn face_valid(face: u8) -> bool {
+    let has = |r: bool| face & if r { FACE_RIGHT } else { FACE_LEFT } != 0;
+    face < 64 && [false, true].iter().all(|&r| face_use(face, r) < 3 && (face_use(face, r) == 0 || has(r)))
+}
 
 /// T-3959 (stage 4a1, notes/T-3444-design/02-station.md): a station as a record of its own, holding everything
 /// `StationData` holds but where its platforms are and how long (`Platform`). T-4043: kept by its own id

@@ -5,7 +5,7 @@
 
 use super::frame::FrameKind;
 use super::geom::{Lv, Pi};
-use super::net::{app_entry, path_dir, path_edge, EdgeData, GroupLook, Join, TrackRec, Tracks, LineData, OuterGroup, Network, PathEntry, MAX_PARTS, NodeData, PlatformAt, PlatformWay, StationData, Weekend, ALIGHT_ONLY, BOARD_ONLY, DAY_UNKNOWN, FACE_LEFT, FACE_RIGHT};
+use super::net::{app_entry, path_dir, path_edge, EdgeData, GroupLook, Join, TrackRec, Tracks, LineData, OuterGroup, Network, PathEntry, MAX_PARTS, NodeData, PlatformAt, PlatformWay, StationData, Weekend, face_valid, ALIGHT_ONLY, BOARD_ONLY, DAY_UNKNOWN};
 use super::params::*;
 use super::twin::Twin;
 use super::moves::{self, Move, MoveKind};
@@ -148,7 +148,8 @@ use super::bus::keep::{KeepLink, KeptStop};
 /// (at an anchor its track's slot on the piece); without it no line has one.
 /// A trailing `LFC1` block (T-3976, level 55, after `LXS1`) gives the platforms' faces (`PlatformAt::On`): count, then
 /// per stop node with a platform that has one its node index, its count and per such platform its track's slot on the
-/// anchor's piece and its faces; without it no platform has one (every platform from before takes no room).
+/// anchor's piece and its faces; without it no platform has one (every platform from before takes no room). Level 57 (T-3977)
+/// gives the byte's bits 2 to 5 a meaning, what each edge is for (`face_use`); the block's bytes are as before.
 /// Level 44 (T-3953) also writes the network as TWT7 (`MAGIC_TWT7`); the blocks above follow its body unchanged. TWT7's
 /// own changes go by its body level (`BODY_LEVEL`), not this one.
 /// TWT7 body level 3 and up (T-3959) holds stations' platforms as records.
@@ -242,9 +243,10 @@ pub const BLOCKS: [&[u8; 4]; 54] = [b"LUI1", b"LNK1", b"LAU1", b"LHS1", b"LBS1",
 /// levels in fifths, which an older build's header check refuses before it reads them.
 /// Level 55 (T-3976): `LFC1` (`FACES_LEVEL`).
 /// Level 56 (T-4775) adds no bytes: TWT7 body level 11 holds tracks whose way is the player's, a bit in their joins (`SET_LEVEL`).
+/// Level 57 (T-3977) adds no block: a platform's face byte holds what each of its edges is for (`USES_LEVEL`).
 /// `LEVEL` is the newest level's own constant, so a tree that lands after another one on the same number conflicts here and
 /// renumbers its one constant (and the app's `SAVE_LEVEL`, saveFile.ts).
-pub const LEVEL: u32 = SET_LEVEL;
+pub const LEVEL: u32 = USES_LEVEL;
 /// T-3980: the level that added the `LXS1` block (a rail line on exact stops). Nothing branches on it: a save without the block
 /// has no exact line.
 pub const EXACT_STOPS_LEVEL: u32 = 50;
@@ -263,6 +265,9 @@ pub const WAYPOINTS_LEVEL: u32 = 53;
 pub const FACES_LEVEL: u32 = 55;
 /// T-4775: the level that added tracks set by the player (TWT7 body level 11). Nothing branches on it: the body level says.
 pub const SET_LEVEL: u32 = 56;
+/// T-3977: the level that gave the bits above the sides of an `LFC1` face a meaning (what each platform edge is for). Nothing
+/// branches on it: a face without them is both ways at both edges.
+pub const USES_LEVEL: u32 = 57;
 /// T-3759: the last level from before stations could be unbound from their complex's name; a typed
 /// station there showed its own name, so loading one makes such a station unbound (the app's pass).
 pub const OLD_BOUND_NAMES: u32 = 26;
@@ -2525,7 +2530,7 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
                 let mut hit = false;
                 for p in d.at.all_mut() {
                     if let PlatformAt::On { piece, key: k, face, .. } = p {
-                        if Some(*piece) == e && Some(*k) == key && f <= (FACE_LEFT | FACE_RIGHT) as u64 {
+                        if Some(*piece) == e && Some(*k) == key && u8::try_from(f).is_ok_and(face_valid) {
                             *face = f as u8;
                             hit = true;
                         }
@@ -3565,7 +3570,7 @@ mod tests {
         for tag in &written {
             assert!(BLOCKS.iter().any(|b| &b[..] == tag.as_bytes()), "block {tag} is written but not in BLOCKS");
         }
-        assert_eq!((LEVEL, BLOCKS.len()), (56, 54), "a new block raises LEVEL: raise it, then update this pin");
+        assert_eq!((LEVEL, BLOCKS.len()), (57, 54), "a new block raises LEVEL: raise it, then update this pin");
     }
 
     /// T-4550 (level 44): the moved trains' block follows the held rows' (T-3742, level 43). A level 43 save loads whole at

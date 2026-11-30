@@ -959,7 +959,12 @@ order, kept and dropped as the Lines tab's is [T-1813]. Riders follows the rider
   beside shows too, under a small gap: its twin's tracks and platforms (its last platform removes the twin, asking
   as Remove station does), or dashed boxes that place a twin with that one platform, named alike. A complex that is
   just a station and its twin shows the picture under a "Platforms" heading. A station whose platforms name their
-  tracks (T-4035, none placed by a tool yet) is shown with no clicks. A joined station shows one group per stop
+  tracks (T-4035, as the station tool places them) is shown with no clicks, except on a platform that has edges (T-3977, the tool's
+  since T-3976): its place is above or below its track by the side each edge is on, a chevron in the block towards the track where riders board,
+  away from it where they disembark, both where they do both (hovers "Boarding and disembarking", "Boarding only", "Disembarking only");
+  a click steps the edge through those three and, where the platform's other edge is there, to no edge, and a dashed box on the free side
+  ("Click to add a platform") adds an edge (a second edge on one track is the Spanish solution; track-and-service.md "What an edge is
+  for"). A joined station shows one group per stop
   node, each with an icon button above it at the right, hover tag "Make a separate station". **Copy layout** beside it (hover "Set the station tool to this station's platforms and length", T-3982; train stations and tram stops): the Station tool is picked with the station's kind, length, template and track count, as `station_layout` reads them (Single for one platform, Island where the leftmost platform has its edge toward the tracks beside it, else Side platforms; the count is the tracks with a platform), so the next station placed is laid like it, in this game or another (the bar's settings are the browser's). **Join to station** under the picture: the next station
   clicked takes this one's station and name (tool notes "Joining {station} to a station"; refusals "Stations join
   within 300 m.", built and blueprint, other upgrades, a port or BRT station; a pick of the same station keeps

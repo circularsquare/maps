@@ -865,11 +865,17 @@ Full design, numbers and sources: `notes/T-008.md`.
   3 m at 160 km/h). Refused (`NoRoomToSpread`) where a moved track would come within 4 m of a track past the station's,
   or an S and 20 m beyond it would pass its piece's end, another station's platform or a ramp, or part from the track it
   ran beside. Platforms from before faces, and those `add_station` places, have none and take no room. The spread is
-  worked out when asked (`LFC1` saves the faces, nothing else). It adds each moved track's share of its piece's price per
+  worked out when asked (`LFC1` saves the faces and what each edge is for, nothing else). It adds each moved track's share of its piece's price per
   metre over the platforms and both S to the station's price (`spread_split`), on blueprint track as on constructed
   track; a track's share is paid with the station where it is constructed, and on Construct where it is not yet (a
   piece in the blueprint, a switched-off one not counted, or a planned track), so the quote is what Construct charges. Trains run moved tracks at the piece's
   length. The map draws it from `TrackApi::spreads` (T-4828).
+  **What an edge is for** (T-3977, notes/T-3977.md; `face_use`, `TrackApi::set_platform_edges`): each edge of a platform that has a
+  face is for boarding and disembarking, boarding only or disembarking only (bits 2 to 5 of the face, save level 57). A
+  track with an edge on each side is the Spanish solution (one platform record, one stop point), usually one side to board
+  and the other to disembark; the second edge is a face like any other, so it makes a strip and spreads the tracks beside
+  it, charged as above. The station panel's picture sets both (ui-inspectors.md "Station view"); a change of use alone costs nothing and is undoable even on a built station. No rule reads what an
+  edge is for yet (Anita's decision 22): no figure moves, and a platform from before faces has no edges to set.
 - **One-track stations** (T-3332, notes/T-3332.md; `StationData::one`, `wasm/onetrack.rs`): a station's
   platform on one track only (a **one way station**; both tracks is a **two way station**), placed with the station
   bar's Single platform (T-3963) and switched in the station panel's platform picture (a platform block removed or a dashed box added, ui-inspectors.md "Station view"; T-3964). On double track (each pair of quad) the platform is on

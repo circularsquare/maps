@@ -56,9 +56,9 @@ pub struct Spreads {
     pub pieces: std::collections::HashSet<u32>,
 }
 
-/// A face's left and right swapped (the other way along its track).
+/// A face's left and right swapped (the other way along its track), each edge keeping its use (T-3977).
 pub fn swap_face(f: u8) -> u8 {
-    (f & FACE_LEFT) << 1 | (f & FACE_RIGHT) >> 1
+    ((f & FACE_LEFT) << 1) | ((f & FACE_RIGHT) >> 1) | (face_use(f, false) << 4) | (face_use(f, true) << 2)
 }
 
 impl Network {
@@ -162,7 +162,7 @@ impl Network {
                 if let Some(PlatformAt::On { piece, key, mid, face }) = p.at {
                     if self.edge_ok(piece) {
                         first = first.or(Some((piece, mid)));
-                        plats.push((piece, key, self.face_on_piece(piece, mid, face)));
+                        plats.push((piece, key, self.face_on_piece(piece, mid, face) & FACE_SIDES));
                     }
                 }
             }

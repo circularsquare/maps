@@ -264,6 +264,8 @@ function applyInner(op: EditOp): Applied {
       return { r: a.set_station_tracks(op.node, op.one) };
     case "stationWay":
       return { r: a.set_station_way(op.node, op.heading) };
+    case "platformEdges":
+      return { r: a.set_platform_edges(op.node, op.platform, op.right, op.up, op.down) };
     case "reverseStation":
       return { r: a.reverse_station(op.node) };
     case "stationProps": {
@@ -645,7 +647,7 @@ export function paidFor(op: EditOp): PaidFor | undefined {
   const nodes: number[] = [], edges: number[] = [];
   switch (op.op) {
     case "stationUpgrade": case "moveNodes": nodes.push(...op.nodes); break;
-    case "flying": case "stationTracks": case "stationWay": case "reverseStation": case "stationProps": case "moveNode": nodes.push(op.node); break;
+    case "flying": case "stationTracks": case "stationWay": case "platformEdges": case "reverseStation": case "stationProps": case "moveNode": nodes.push(op.node); break;
     case "edgeLevel": case "edgePis": edges.push(op.edge); break;
     case "edgesLevel": case "edgesKind": case "edgesTracks": case "addTrack": edges.push(...op.edges); break;
     case "rebuild": edges.push(...op.edges); nodes.push(...op.stations); break;

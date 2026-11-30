@@ -282,6 +282,31 @@ fn t3976_a_spread_across_pieces_straddling_due_north_reads_each_pieces_faces() {
     assert!(across.iter().zip(&beside).all(|(x, y)| (x.0 - y.0).abs() < 1e-3 && (x.1 - y.1).abs() < 0.5), "{across:?} against {beside:?}");
 }
 
+/// T-3977 (Gemini's review): the picture reads each platform's edges on its own piece, so the same station drawn across two
+/// pieces either side of due north shows the edges where the same station on two pieces beside each other does.
+#[test]
+fn t3977_edges_are_read_on_each_platforms_own_piece() {
+    let pair = |f_top: f64| {
+        let mut a = api();
+        let ends = |x0: f64, x1: f64| [0.0, 0.0, x0, 0.0, 0.0, 0.0, 0.0, x1, 3000.0, 0.0];
+        assert_eq!(a.add_route(&ends(0.0, 3.0), &[], 2, false), 0, "{}", a.issues());
+        let e = (0..a.w.net.edge_count() as u32).find(|&p| a.w.net.edge_ok(p)).unwrap();
+        assert_eq!(a.add_route(&ends(8.0 + 3.0, f_top), &[], 2, false), 0, "{}", a.issues());
+        let k = a.w.net.k_at(1500.0);
+        assert_eq!(a.add_station_as(3, e, 1.5, 1500.0, 200, "S".into(), TEMPLATE_ISLAND, 4, 1.5 + 4.0 * k, 1500.0), 0, "{}", a.issues());
+        let m = station(&a);
+        let rows = edges_of(&a, m);
+        // changing the first row's platform to disembarking only on its edge above, and reading it back
+        let up = a.station_picture(m)[0];
+        let first = rows.iter().find(|r| r.1 & 3 != 0).expect("an edge above").0;
+        assert_eq!(a.set_platform_edges(m, first, up, 3, rows.iter().find(|r| r.0 == first).unwrap().1 as u8 >> 2), 0, "{}", a.issues());
+        edges_of(&a, m)
+    };
+    let (beside, across) = (pair(3.0 + 8.0), pair(8.0));
+    assert!(beside.iter().any(|r| r.1 != 0), "{beside:?}");
+    assert_eq!(beside.iter().map(|r| r.1).collect::<Vec<_>>(), across.iter().map(|r| r.1).collect::<Vec<_>>(), "{across:?} against {beside:?}");
+}
+
 /// T-3976 (second review): a platform of another station in a spread station's S zone is refused, not left to take the
 /// spread's room (which would drop its price and its tracks' move without a word); the kept money agrees after a node-only edit.
 #[test]
@@ -304,4 +329,109 @@ fn t3976_a_station_in_anothers_s_zone_is_refused() {
     assert_eq!(place(&mut a, e, 2600.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
     assert_eq!(a.w.net.station_spread(m).unwrap(), before);
     kept_same(&mut a, "a station clear of it");
+}
+
+// T-3977: what each platform edge is for, and a second edge on one track (the Spanish solution).
+
+/// The station panel's picture rows of station `n` (the first group), up first: platform id and edges.
+fn edges_of(a: &TrackApi, n: u32) -> Vec<(u32, u8)> {
+    let v = a.station_picture(n);
+    let (mut k, mut out) = (7, vec![]);
+    for _ in 0..v[6] as usize {
+        out.push((v[k + 3] as u32, v[k + 8] as u8));
+        k += 9 + v[k + 7] as usize;
+    }
+    out
+}
+
+#[test]
+fn t3977_a_second_edge_on_a_track_is_the_spanish_solution_and_spreads_like_any_face() {
+    use crate::track::net::{face_use, spread_face_swap as swap_face, ALIGHT_ONLY, BOARD_ONLY, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
+    let mut a = api();
+    let e = route(&mut a, 2);
+    assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
+    let m = station(&a);
+    // Side: the upper track's edge above it (1), the lower's below it (4 in its place)
+    let rows = edges_of(&a, m);
+    assert_eq!(rows.iter().map(|r| r.1).collect::<Vec<_>>(), vec![1, 4], "{rows:?}");
+    assert!(a.w.net.station_spread(m).unwrap().is_empty());
+    // a use on the one edge: boarding only above the upper track
+    assert_eq!(a.set_platform_edges(m, rows[0].0, 0.0, 2, 0), 0, "{}", a.issues());
+    assert_eq!(edges_of(&a, m).iter().map(|r| r.1).collect::<Vec<_>>(), vec![2, 4]);
+    assert!(a.w.net.station_spread(m).unwrap().is_empty(), "a use takes no room");
+    // the Spanish solution on the upper track: boarding above, disembarking below, which stands the gap's strip between the tracks
+    assert_eq!(a.set_platform_edges(m, rows[0].0, 0.0, 2, 3), 0, "{}", a.issues());
+    assert_eq!(edges_of(&a, m).iter().map(|r| r.1).collect::<Vec<_>>(), vec![2 + 4 * 3, 4]);
+    let mv = moves(&a);
+    assert!(mv.len() == 2 && near(mv[0].1, 3.0) && near(mv[1].1, -3.0), "{mv:?}");
+    // the save keeps what each edge is for
+    let back = crate::track::world::TrackWorld::new(crate::track::save::decode(&crate::track::save::encode(&a.w.net)).unwrap()).net;
+    let n = (0..back.node_count() as u32).find(|&k| back.node_ok(k) && back.anchor_of(k).is_some()).unwrap();
+    let faces: Vec<u8> = back.node_platforms(n).filter_map(|p| match p.1.at { Some(crate::track::net::PlatformAt::On { face, .. }) => Some(face), _ => None }).collect();
+    let spanish = faces.iter().copied().find(|f| f & FACE_SIDES == FACE_LEFT | FACE_RIGHT).expect("a platform with both edges");
+    assert_eq!((face_use(spanish, false), face_use(spanish, true)), (BOARD_ONLY, ALIGHT_ONLY));
+    // a piece running the other way reads each edge with its use
+    let turned = swap_face(spanish);
+    assert_eq!((face_use(turned, false), face_use(turned, true)), (ALIGHT_ONLY, BOARD_ONLY));
+    // nothing to take back to: no edge at all, and a platform that has no face, are refused
+    assert_ne!(a.set_platform_edges(m, rows[0].0, 0.0, 0, 0), 0);
+    assert_ne!(a.set_platform_edges(m, 999, 0.0, 1, 0), 0);
+    // back to the one edge: the strip goes and so does the spread
+    assert_eq!(a.set_platform_edges(m, rows[0].0, 0.0, 1, 0), 0, "{}", a.issues());
+    assert!(a.w.net.station_spread(m).unwrap().is_empty());
+    assert_eq!(a.set_platform_edges(m, rows[0].0, 0.0, 1, 0), 0, "no change is no edit");
+}
+
+/// The picture's up is the fixed axis's left where it runs the picture's way, and the other way where it does not (a track
+/// running north-west), so what is drawn above a track is above it.
+#[test]
+fn t3977_a_use_goes_to_the_edge_drawn_where_it_is_set() {
+    use crate::track::net::{face_use, PlatformAt, ALIGHT_ONLY};
+    let mut a = api();
+    // a double running 112 degrees (a picture whose right is not the fixed axis's)
+    let h = 112.0f64.to_radians();
+    let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0 * h.cos(), 4000.0 * h.sin(), 0.0];
+    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    let k = a.w.net.k_at(0.0);
+    let (x, y) = (2000.0 * h.cos(), 2000.0 * h.sin());
+    assert_eq!(a.add_station_as(3, e, x, y, 200, "S".into(), TEMPLATE_SIDE, 2, x, y + 0.0 * k), 0, "{}", a.issues());
+    let m = station(&a);
+    let before = edges_of(&a, m);
+    assert!(before.iter().all(|r| r.1 == 1 || r.1 == 4), "{before:?}");
+    // disembarking only at the edge the picture draws above the first row
+    assert_eq!(a.set_platform_edges(m, before[0].0, a.station_picture(m)[0], 3, 0), 0, "{}", a.issues());
+    let after = edges_of(&a, m);
+    assert_eq!(after[0].1, 3, "{after:?}");
+    let used = a.w.net.node_platforms(m).filter_map(|p| match p.1.at { Some(PlatformAt::On { face, .. }) => Some((p.0 .0, face)), _ => None }).find(|p| p.0 == before[0].0).unwrap().1;
+    assert_eq!(face_use(used, true), ALIGHT_ONLY, "{used}");
+}
+
+/// On a built station an edge added to a track is paid as the spread it makes, as its price says; a use costs nothing and
+/// undo and redo take it back and make it again.
+#[test]
+fn t3977_an_edge_added_at_a_built_station_pays_the_spread() {
+    let mut a = api();
+    let e = route(&mut a, 2);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let m = station(&a);
+    assert!(a.w.net.station_built(m));
+    let per_m = a.w.net.edge_cost[e as usize] / a.w.net.edge_len[e as usize] / 2.0;
+    let want = 2.0 * (200.0 + 2.0 * s160(3.0)) * per_m;
+    let rows = edges_of(&a, m);
+    let cash = a.cash();
+    // a use costs nothing
+    assert_eq!(a.set_platform_edges(m, rows[0].0, 0.0, 3, 0), 0, "{}", a.issues());
+    assert!(near(a.cash(), cash));
+    assert_eq!(edges_of(&a, m)[0].1, 3);
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(edges_of(&a, m)[0].1, 1, "undone");
+    assert_eq!(a.redo(), 0, "{}", a.issues());
+    assert_eq!(edges_of(&a, m)[0].1, 3, "made again");
+    assert!(near(a.cash(), cash));
+    assert_eq!(a.set_platform_edges(m, rows[0].0, 0.0, 3, 2), 0, "{}", a.issues());
+    assert!((cash - a.cash() - want).abs() < 1e-6, "paid {} for a spread of {want}", cash - a.cash());
+    kept_same(&mut a, "an edge added at a built station");
 }
