@@ -899,6 +899,10 @@ pub enum Issue {
     SplitPoint { edge: u32 },
     /// T-3974: a crossover on piece `edge` that would be shorter than the S of 40 km/h or would lie on a station's platform.
     NoRoomForCrossover { edge: u32 },
+    /// T-3975: line `line` cannot reach a stop or platform without crossovers; the placer has planned them as a pending offer.
+    NeedCrossovers { line: u32 },
+    /// T-3975: line `line` needs a crossover between stations `from` and `to`, but no free spot fits between them.
+    NoRoomForCrossovers { line: u32, from: u32, to: u32 },
     /// A route end that would branch off a ramp: a node has one level, so a ramp is not split.
     SplitRamp { edge: u32 },
     /// A node or PI nearer the poles than 85 degrees or past the antimeridian (Mercator frame,
@@ -1516,7 +1520,7 @@ pub mod conns;
 mod spread;
 pub use spread::{swap_face as spread_face_swap, Lane, Push};
 
-pub use paths::Arrived;
+pub use paths::{extract_virtual_hops, Arrived, VirtualHop, CROSSOVER_PENALTY_S};
 #[cfg(feature = "track-api")]
 pub(crate) use paths::PathTree;
 mod keeps;

@@ -39,6 +39,7 @@ impl TrackApi {
     /// An undoable edit. It pays for any trains it makes the running lines need (T-028), and is
     /// refused if the cash is short.
     pub(super) fn run(&mut self, op: Op) -> u32 {
+        self.crossover_offer = None;
         self.pay_owed();
         // T-3889: a stop edit may make a line a tram line or a train line
         let op = match op {
@@ -258,6 +259,7 @@ impl TrackApi {
     /// can move the built value too (`cost::tracks_share`). Undoable, it takes back with the edit before it as
     /// `run` does (T-4185).
     pub(super) fn run_free(&mut self, op: Op, final_: bool) -> u32 {
+        self.crossover_offer = None;
         self.pay_owed();
         let fleet = self.fleet;
         let at = self.edit_start();

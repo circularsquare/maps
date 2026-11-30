@@ -225,6 +225,9 @@ impl TrackApi {
                 if self.train_kept_off(&d.stops, station) {
                     return self.refuse(Issue::TramTrack { line: id });
                 }
+                if let Some(code) = self.offer_add_platform(id, station, side, force, pick) {
+                    return code;
+                }
                 self.issues.clear();
                 self.money_short = None;
                 return 2;
@@ -234,6 +237,9 @@ impl TrackApi {
                 if !last {
                     continue;
                 }
+                if let Some(code) = self.offer_add_platform(id, station, side, force, pick) {
+                    return code;
+                }
                 return self.refuse(Issue::LinePath { line: id });
             };
             (d.stops, d.path) = (stops, path);
@@ -241,11 +247,53 @@ impl TrackApi {
                 if !last {
                     continue;
                 }
+                if let Some(code) = self.offer_add_platform(id, station, side, force, pick) {
+                    return code;
+                }
                 return self.refuse(Issue::LinePath { line: id });
             }
-            return self.run_line_turnbacks(id, d, None);
+            return self.run_line_or_offer(id, d, None, pick.map(|(s, p)| (station, s, p)), force);
         }
         2
+    }
+
+    /// T-3975: plan crossovers when `add_platform` cannot reach `station` / `pick` without them.
+    fn offer_add_platform(&mut self, id: u32, station: u32, side: Option<u8>, force: Option<(u32, bool)>, pick: Option<(u8, u8)>) -> Option<u32> {
+        let tries = if pick.is_some() { 2 } else { 1 };
+        let mut no_room: Option<(u32, u32)> = None;
+        for t in 0..tries {
+            let mut d = self.w.net.line_data(id)?;
+            d.ones.retain(|x| x.0 != station);
+            if let Some(w) = side {
+                d.ones.push((station, w));
+            }
+            if let Some((s, p)) = pick {
+                if t == 1 {
+                    d.plats.clear();
+                }
+                d.plats.retain(|x| !(x.0 == station && x.1 == s));
+                d.plats.push((station, s, p));
+            }
+            let Some(stops) = crossovers::relaxed_insert_stops(&self.w.net, &d.stops, station, d.rules(id)) else { continue };
+            d.stops = stops;
+            let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line {
+                id,
+                data: d,
+                pick: pick.map(|(s, p)| (station, s, p)),
+                force,
+                drop_back: false,
+            });
+            match outcome {
+                crossovers::PlacerOutcome::Offer => return self.finish_placer(id, outcome),
+                crossovers::PlacerOutcome::NoRoom { from, to } => {
+                    if no_room.is_none() {
+                        no_room = Some((from, to));
+                    }
+                }
+                crossovers::PlacerOutcome::Unreachable => {}
+            }
+        }
+        no_room.and_then(|(from, to)| self.finish_placer(id, crossovers::PlacerOutcome::NoRoom { from, to }))
     }
 
     /// T-4773: line `id`'s pick at `station` for trains arriving by `side` moved to platform `place` (`platform_stop`):
@@ -256,7 +304,7 @@ impl TrackApi {
     fn move_pick(&mut self, id: u32, station: u32, side: u8, place: u8, on: bool) -> u32 {
         let Some(d0) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
         let net = &self.w.net;
-        let routed = |keep: bool| -> Option<LineData> {
+        let cand_for = |keep: bool| -> LineData {
             let mut d = d0.clone();
             if !on {
                 d.ones.retain(|x| x.0 != station);
@@ -266,19 +314,53 @@ impl TrackApi {
             }
             d.plats.retain(|x| !(x.0 == station && x.1 == side));
             d.plats.push((station, side, place));
+            d
+        };
+        let routed = |keep: bool| -> Option<LineData> {
+            let mut d = cand_for(keep);
             let (stops, path) = edited_stops(net, &d.stops, d.keeps_order(), d.rules(id))?;
             (d.stops, d.path) = (stops, path);
             (settle_stops(net, id, &mut d, None) && stops_at_pick(net, id, &d, station, side, place)).then_some(d)
         };
-        let Some(d) = routed(true).or_else(|| routed(false)) else { return self.refuse(Issue::LinePath { line: id }) };
-        self.run_line_turnbacks(id, d, Some(Op::Back { id, back: None }))
+        let Some(d) = routed(true).or_else(|| routed(false)) else {
+            let mut no_room: Option<(u32, u32)> = None;
+            for keep in [true, false] {
+                let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line {
+                    id,
+                    data: cand_for(keep),
+                    pick: Some((station, side, place)),
+                    force: None,
+                    drop_back: true,
+                });
+                match outcome {
+                    crossovers::PlacerOutcome::Offer => {
+                        if let Some(code) = self.finish_placer(id, outcome) {
+                            return code;
+                        }
+                    }
+                    crossovers::PlacerOutcome::NoRoom { from, to } => {
+                        if no_room.is_none() {
+                            no_room = Some((from, to));
+                        }
+                    }
+                    crossovers::PlacerOutcome::Unreachable => {}
+                }
+            }
+            if let Some((from, to)) = no_room {
+                if let Some(code) = self.finish_placer(id, crossovers::PlacerOutcome::NoRoom { from, to }) {
+                    return code;
+                }
+            }
+            return self.refuse(Issue::LinePath { line: id });
+        };
+        self.run_line_or_offer(id, d, Some(Op::Back { id, back: None }), Some((station, side, place)), None)
     }
 }
 
 /// T-4773: whether line data `d`'s trains stop at platform `place` of `station` for those arriving by `side`, as the
 /// reconcile after the edit will set its pick (`Network::plats_now`): where its path stops, else its return run (the
 /// partner lookup where it stops at the picks, else routed to them).
-fn stops_at_pick(net: &Network, id: u32, d: &LineData, station: u32, side: u8, place: u8) -> bool {
+pub(super) fn stops_at_pick(net: &Network, id: u32, d: &LineData, station: u32, side: u8, place: u8) -> bool {
     let rules = d.rules(id);
     let mut now = net.run_plats(&d.stops, &d.path, rules);
     if let Some((own, back)) = net.back_run_of(&d.stops, &d.path, rules) {

@@ -21,21 +21,50 @@ impl TrackApi {
             let rail = d.as_ref().is_some_and(|d| d.bus.is_none() && d.ferry.is_none() && !matches!(d.twin, Twin::Of(_)) && d.stops.len() >= 2);
             let key = net.edge_ok(edge).then(|| net.edge_recs[edge as usize].recs().get(slot as usize).map(|r| r.key)).flatten();
             match (d, key) {
-                (None, _) => Err(Issue::NoSuchLine { line: id }),
-                (Some(_), _) if !rail => Err(Issue::LinePath { line: id }),
-                (_, None) => Err(Issue::NoSuchEdge { edge }),
+                (None, _) => Err((Issue::NoSuchLine { line: id }, None)),
+                (Some(_), _) if !rail => Err((Issue::LinePath { line: id }, None)),
+                (_, None) => Err((Issue::NoSuchEdge { edge }, None)),
                 (Some(d), Some(key)) => {
                     let s = (at.clamp(0.0, 1.0) * net.edge_len[edge as usize]) as f32;
-                    via_slot(net, id, &d, Via { piece: edge, key, s, hop: (0, 0) }).map(|(vias, path)| (d, vias, path)).ok_or(Issue::LinePath { line: id })
+                    let v = Via { piece: edge, key, s, hop: (0, 0) };
+                    match via_slot(net, id, &d, v) {
+                        Some((vias, path, placed)) => Ok((d, vias, path, placed)),
+                        None => {
+                            let relaxed = via_slot_relaxed(net, id, &d, v).map(|(vias, placed)| {
+                                let mut cand = d;
+                                cand.vias = vias;
+                                (cand, placed)
+                            });
+                            Err((Issue::LinePath { line: id }, relaxed))
+                        }
+                    }
                 }
             }
         };
         match found {
-            Ok((mut d, vias, path)) => {
+            Ok((mut d, vias, path, placed)) => {
                 (d.vias, d.path) = (vias, path);
-                self.run_line_turnbacks(id, d, None)
+                let d_backup = d.clone();
+                let r = self.run_line_turnbacks(id, d, None);
+                if r != 0 && self.issues.iter().any(|i| matches!(i, Issue::OneTrackStop { .. } | Issue::NoWayBack { .. })) {
+                    let xy = self.w.net.via_xy(&placed);
+                    let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Via { id, data: d_backup, via: placed, xy });
+                    if let Some(code) = self.finish_placer(id, outcome) {
+                        return code;
+                    }
+                }
+                r
             }
-            Err(issue) => self.refuse(issue),
+            Err((issue, relaxed)) => {
+                if let Some((cand, via)) = relaxed {
+                    let xy = self.w.net.via_xy(&via);
+                    let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Via { id, data: cand, via, xy });
+                    if let Some(code) = self.finish_placer(id, outcome) {
+                        return code;
+                    }
+                }
+                self.refuse(issue)
+            }
         }
     }
 
@@ -73,8 +102,8 @@ impl TrackApi {
 
 /// `d`'s waypoints with `v` put in, and the route through them: in each hop and before each of its waypoints or after the
 /// last, the place whose route passes `v` and costs least (`order_cost`). None where no route passes it.
-fn via_slot(net: &Network, id: u32, d: &LineData, v: Via) -> Option<(Vec<Via>, Vec<PathEntry>)> {
-    let mut best: Option<(f64, Vec<Via>, Vec<PathEntry>)> = None;
+fn via_slot(net: &Network, id: u32, d: &LineData, v: Via) -> Option<(Vec<Via>, Vec<PathEntry>, Via)> {
+    let mut best: Option<(f64, Vec<Via>, Vec<PathEntry>, Via)> = None;
     let target = net.via_target(v.hop_via());
     for w in d.stops.windows(2) {
         let hop = (w[0], w[1]);
@@ -84,17 +113,48 @@ fn via_slot(net: &Network, id: u32, d: &LineData, v: Via) -> Option<(Vec<Via>, V
         }
         for j in 0..=held.len() {
             let pos = held.get(j).copied().unwrap_or_else(|| held.last().map_or(d.vias.len(), |&h| h + 1));
+            let placed = Via { hop, ..v };
             let mut vias = d.vias.clone();
-            vias.insert(pos, Via { hop, ..v });
+            vias.insert(pos, placed);
             let Some(path) = net.route(&d.stops, StopRules { vias: &vias, ..d.rules(id) }) else { continue };
             if !path.iter().any(|&p| net.via_hits(target, p)) {
                 continue;
             }
             let c = order_cost(net, &path);
             if best.as_ref().map_or(true, |b| c < b.0) {
-                best = Some((c, vias, path));
+                best = Some((c, vias, path, placed));
             }
         }
     }
-    best.map(|b| (b.1, b.2))
+    best.map(|b| (b.1, b.2, b.3))
+}
+
+/// T-3975: `via_slot` over the relaxed graph, returning the best `(vias, placed_via)` with fewest virtual hops then least time.
+fn via_slot_relaxed(net: &Network, id: u32, d: &LineData, v: Via) -> Option<(Vec<Via>, Via)> {
+    let mut best: Option<(usize, f64, Vec<Via>, Via)> = None;
+    let target = net.via_target(v.hop_via());
+    let tram = net.stops_tram(&d.stops);
+    for w in d.stops.windows(2) {
+        let hop = (w[0], w[1]);
+        let held: Vec<usize> = d.vias.iter().enumerate().filter(|x| x.1.hop == hop).map(|x| x.0).collect();
+        if held.len() >= MAX_HOP_VIAS {
+            continue;
+        }
+        for j in 0..=held.len() {
+            let pos = held.get(j).copied().unwrap_or_else(|| held.last().map_or(d.vias.len(), |&h| h + 1));
+            let placed = Via { hop, ..v };
+            let mut vias = d.vias.clone();
+            vias.insert(pos, placed);
+            let Ok(hops) = net.route_hops_relaxed(&d.stops, StopRules { vias: &vias, ..d.rules(id) }, tram) else { continue };
+            if !hops.iter().any(|(_, _, p)| p.iter().any(|&e| net.via_hits(target, e))) {
+                continue;
+            }
+            let v_count: usize = hops.iter().map(|(_, _, p)| crate::track::net::extract_virtual_hops(p).len()).sum();
+            let time: f64 = hops.iter().flat_map(|(_, _, p)| p.iter()).map(|&e| net.entry_time(e)).sum();
+            if best.as_ref().map_or(true, |b| v_count < b.0 || (v_count == b.0 && time < b.1 - 0.001)) {
+                best = Some((v_count, time, vias, placed));
+            }
+        }
+    }
+    best.map(|b| (b.2, b.3))
 }

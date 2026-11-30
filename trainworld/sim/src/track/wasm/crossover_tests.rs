@@ -683,3 +683,268 @@ fn t4798_swap_stop_and_set_stop_pick_lay_and_clean_turnbacks() {
     assert_eq!(a.set_stop_pick(l, on_express, std::f64::consts::PI, on_local), 0, "{}", a.issues());
     assert!(!a.line_broken(l));
 }
+
+// -----------------------------------------------------------------------------
+// T-3975 stage 1: relaxed search and crossover placer
+// -----------------------------------------------------------------------------
+
+/// Helper: y-offset (in plane units) of `slot` on a horizontal eastbound `n`-track piece at y = 0.
+fn slot_y(a: &TrackApi, n: usize, slot: usize) -> f64 {
+    ((n as f64 - 1.0) / 2.0 - slot as f64) * TRACK_PITCH_M * a.w.net.k_at(0.0)
+}
+
+/// T-3975: a fifth track added to a 4-track piece with a station on it alone cannot be reached normally; the placer
+/// offers blueprint crossovers with preview vertices and price, `accept_crossover_offer` builds them and adds the
+/// stop in one undoable edit, and one `undo()` reverts both the stop and the crossovers.
+#[test]
+fn t3975_fifth_track_stop_plans_and_applies_in_one_undo() {
+    use super::draw::{TEMPLATE_SIDE, TEMPLATE_SINGLE};
+    let mut a = api();
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    // Add a 5th track on the south side (slot 4) and set it two-way so both runs can use its platform.
+    assert_eq!(a.add_track(&[e], -1), 0, "{}", a.issues());
+    assert_eq!(a.w.net.edge_recs[e as usize].n(), 5);
+    assert_eq!(a.set_tracks_way(&[e], &[4], &[3]), 0, "{}", a.issues());
+    // Stations A (x=600) and C (x=3400) cover the original 4 tracks (slots 0..=3); Station B (x=2000) covers ONLY slot 4.
+    let y_mid4 = (slot_y(&a, 5, 1) + slot_y(&a, 5, 2)) * 0.5;
+    assert_eq!(a.add_station_as(3, e, 600.0, 0.0, 120, "A".into(), TEMPLATE_SIDE, 4, 600.0, y_mid4), 0, "{}", a.issues());
+    let y4 = slot_y(&a, 5, 4);
+    assert_eq!(a.add_station_as(3, e, 2000.0, 0.0, 120, "B".into(), TEMPLATE_SINGLE, 1, 2000.0, y4), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, e, 3400.0, 0.0, 120, "C".into(), TEMPLATE_SIDE, 4, 3400.0, y_mid4), 0, "{}", a.issues());
+    let (na, nb, nc) = (node_near(&a, 600.0), node_near(&a, 2000.0), node_near(&a, 3400.0));
+
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[na, nc], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    let edges_before: usize = (0..a.w.net.edge_count() as u32).filter(|&q| a.w.net.edge_ok(q)).count();
+
+    assert_ne!(a.add_stop(l, nb), 0);
+    assert_eq!(a.issue_kinds(), format!("NeedCrossovers:{l}"));
+    let info = a.crossover_offer_info();
+    assert_eq!(info.len(), 3, "{info:?}");
+    assert_eq!(info[0] as u32, l);
+    let count = info[1] as usize;
+    assert!(count >= 2, "crossovers before and after B planned: {info:?}");
+    assert!(info[2] > 0.0, "positive blueprint price: {info:?}");
+    assert_eq!(a.crossover_offer_verts().len(), count * 16);
+    assert!(singles(&a).is_empty(), "nothing laid before accepting");
+    assert_eq!(a.w.net.line_stops(l), &[na, nc], "stop not added before accepting");
+
+    // Accept: lays blueprint crossovers + adds B to the line in one undoable edit.
+    assert_eq!(a.accept_crossover_offer(), 0, "{}", a.issues());
+    assert!(a.w.net.line_ok(l) && !a.line_broken(l));
+    assert_eq!(a.w.net.line_stops(l), &[na, nb, nc], "B added to stops");
+    assert!(a.crossover_offer_info().is_empty(), "offer cleared on accept");
+    let xs = singles(&a);
+    assert_eq!(xs.len(), count, "planned crossovers laid: {xs:?}");
+    for &s in &xs {
+        assert!(!a.w.net.edge_built[s as usize], "auto-placed crossover is blueprint");
+        assert!(a.w.net.v_cap(s) * 3.6 >= 40.0, "speed >= 40 km/h: {}", a.w.net.v_cap(s) * 3.6);
+    }
+
+    // One undo reverts BOTH the stop and the crossovers.
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_stops(l), &[na, nc], "stop undone");
+    assert!(singles(&a).is_empty(), "crossovers undone");
+    let edges_after: usize = (0..a.w.net.edge_count() as u32).filter(|&q| a.w.net.edge_ok(q)).count();
+    assert_eq!(edges_after, edges_before, "piece restored unsplit");
+}
+
+/// T-3975: Pick platforms onto a far same-way track on a 4-track piece (where adjacent stops only serve the near pair)
+/// offers crossovers before and after the stop; accepting moves the line onto the far platform, and one undo reverts both.
+#[test]
+fn t3975_far_track_pick_platforms_offers_and_applies() {
+    use super::draw::TEMPLATE_SIDE;
+    let mut a = api();
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    // A (x=600) and C (x=3400) cover the south pair (slots 2, 3); B (x=2000) covers all 4 tracks (slots 0..=3).
+    let y_south = (slot_y(&a, 4, 2) + slot_y(&a, 4, 3)) * 0.5;
+    assert_eq!(a.add_station_as(3, e, 600.0, 0.0, 120, "A".into(), TEMPLATE_SIDE, 2, 600.0, y_south), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, e, 2000.0, 0.0, 120, "B".into(), TEMPLATE_SIDE, 4, 2000.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, e, 3400.0, 0.0, 120, "C".into(), TEMPLATE_SIDE, 2, 3400.0, y_south), 0, "{}", a.issues());
+    let (na, nb, nc) = (node_near(&a, 600.0), node_near(&a, 2000.0), node_near(&a, 3400.0));
+
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[na, nb, nc], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert!(!a.line_broken(l));
+
+    // Find the far eastbound (side 0) platform at B (the one NOT currently on).
+    let rows = a.line_platforms(l);
+    let far_east = rows
+        .chunks_exact(6)
+        .find(|r| r[0] as u32 == nb && r[1] as u32 == 0 && r[3] == 0.0)
+        .map(|r| r[4] as u32)
+        .expect("unselected far eastbound platform at B");
+
+    assert_ne!(a.platform_stop(l, nb, 0, far_east), 0);
+    assert_eq!(a.issue_kinds(), format!("NeedCrossovers:{l}"));
+    let info = a.crossover_offer_info();
+    let count = info[1] as usize;
+    assert!(count >= 1, "at least one crossover planned: {info:?}");
+
+    assert_eq!(a.accept_crossover_offer(), 0, "{}", a.issues());
+    assert!(!a.line_broken(l));
+    assert_eq!(singles(&a).len(), count);
+    // B's far eastbound platform is now active.
+    let rows_after = a.line_platforms(l);
+    assert!(
+        rows_after.chunks_exact(6).any(|r| r[0] as u32 == nb && r[1] as u32 == 0 && r[4] as u32 == far_east && r[3] == 1.0),
+        "far eastbound platform active after accept"
+    );
+
+    // One undo reverts both crossovers and the platform pick.
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert!(singles(&a).is_empty(), "crossovers undone");
+    let rows_undo = a.line_platforms(l);
+    assert!(
+        rows_undo.chunks_exact(6).any(|r| r[0] as u32 == nb && r[1] as u32 == 0 && r[4] as u32 == far_east && r[3] == 0.0),
+        "platform pick undone"
+    );
+}
+
+/// T-3975: moving ONLY the return run's platform at B to the far westbound track plans crossovers for the return run
+/// (while the forward run stays untouched), and accepting makes the return run stop on that platform.
+#[test]
+fn t3975_return_run_needs_plans_crossover_for_return() {
+    use super::draw::TEMPLATE_SIDE;
+    let mut a = api();
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    let y_south = (slot_y(&a, 4, 2) + slot_y(&a, 4, 3)) * 0.5;
+    assert_eq!(a.add_station_as(3, e, 600.0, 0.0, 120, "A".into(), TEMPLATE_SIDE, 2, 600.0, y_south), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, e, 2000.0, 0.0, 120, "B".into(), TEMPLATE_SIDE, 4, 2000.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, e, 3400.0, 0.0, 120, "C".into(), TEMPLATE_SIDE, 2, 3400.0, y_south), 0, "{}", a.issues());
+    let (na, nb, nc) = (node_near(&a, 600.0), node_near(&a, 2000.0), node_near(&a, 3400.0));
+
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[na, nb, nc], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+
+    let far_west = a
+        .line_platforms(l)
+        .chunks_exact(6)
+        .find(|r| r[0] as u32 == nb && r[1] as u32 == 1 && r[3] == 0.0)
+        .map(|r| r[4] as u32)
+        .expect("unselected far westbound platform at B");
+
+    assert_ne!(a.platform_stop(l, nb, 1, far_west), 0);
+    assert_eq!(a.issue_kinds(), format!("NeedCrossovers:{l}"));
+    let count = a.crossover_offer_info()[1] as usize;
+    assert!(count >= 1);
+
+    assert_eq!(a.accept_crossover_offer(), 0, "{}", a.issues());
+    assert!(!a.line_broken(l));
+    assert_eq!(singles(&a).len(), count);
+    assert!(
+        a.line_platforms(l)
+            .chunks_exact(6)
+            .any(|r| r[0] as u32 == nb && r[1] as u32 == 1 && r[4] as u32 == far_west && r[3] == 1.0),
+        "return run stops on far westbound platform"
+    );
+}
+
+/// T-3975: the relaxed search skips tracks whose purpose bars the line (`set_tracks_purpose`), so no crossover offer
+/// is made for a purpose-barred track.
+#[test]
+fn t3975_purpose_barred_track_is_skipped() {
+    use super::draw::TEMPLATE_SIDE;
+    let mut a = api();
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    let y_south = (slot_y(&a, 4, 2) + slot_y(&a, 4, 3)) * 0.5;
+    assert_eq!(a.add_station_as(3, e, 600.0, 0.0, 120, "A".into(), TEMPLATE_SIDE, 2, 600.0, y_south), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, e, 2000.0, 0.0, 120, "B".into(), TEMPLATE_SIDE, 4, 2000.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, e, 3400.0, 0.0, 120, "C".into(), TEMPLATE_SIDE, 2, 3400.0, y_south), 0, "{}", a.issues());
+    let (na, nb, nc) = (node_near(&a, 600.0), node_near(&a, 2000.0), node_near(&a, 3400.0));
+
+    let (l1, l2) = (a.new_line_id(), a.new_line_id());
+    assert_eq!(a.set_line_with_trains(l1, &[na, nb, nc], 4, 2, 0, 30.0, 180.0, 0, 0, "L1".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l2, &[na, nc], 4, 2, 0, 30.0, 180.0, 0, 0, "L2".into()), 0, "{}", a.issues());
+
+    let (far_place, far_slot) = a
+        .line_platforms(l1)
+        .chunks_exact(6)
+        .find(|r| r[0] as u32 == nb && r[1] as u32 == 0 && r[3] == 0.0)
+        .map(|r| (r[4] as u32, r[5] as u8))
+        .expect("far eastbound platform");
+
+    // Restrict that far eastbound track to L2 only -> barred for L1.
+    assert_eq!(a.set_tracks_purpose(&[e], &[far_slot], &[l2], false), 0, "{}", a.issues());
+
+    assert_ne!(a.platform_stop(l1, nb, 0, far_place), 0);
+    assert!(!a.issue_kinds().contains("NeedCrossovers"), "barred track must not offer crossovers: {}", a.issue_kinds());
+    assert!(a.crossover_offer_info().is_empty());
+}
+
+/// T-3975: when the relaxed search finds a virtual crossover need but no free spot fits between the two stations,
+/// the refusal is `NoRoomForCrossovers:{line}:{A}:{B}` with no offer.
+#[test]
+fn t3975_no_room_refusal_names_the_two_stations() {
+    use super::draw::TEMPLATE_SINGLE;
+    let mut a = api();
+    a.set_cash(1e9);
+    // 1400 m piece: outer-track single platforms (no spread S). A at x=400 (slot 3, two-way), B at x=560 (slot 0,
+    // two-way; 160 m from A -> 0 m free between their 60+20 m clearances), C at x=1000 (slot 3, two-way).
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(1400.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.set_tracks_way(&[e, e], &[0, 3], &[3, 3]), 0, "{}", a.issues());
+    let k = a.w.net.k_at(0.0);
+    let y3 = slot_y(&a, 4, 3) - 2.0 * k;
+    let y0 = slot_y(&a, 4, 0) + 2.0 * k;
+    assert_eq!(a.add_station_as(3, e, 400.0, 0.0, 120, "A".into(), TEMPLATE_SINGLE, 1, 400.0, y3), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, e, 560.0, 0.0, 120, "B".into(), TEMPLATE_SINGLE, 1, 560.0, y0), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, e, 1000.0, 0.0, 120, "C".into(), TEMPLATE_SINGLE, 1, 1000.0, y3), 0, "{}", a.issues());
+    let (na, nb, nc) = (node_near(&a, 400.0), node_near(&a, 560.0), node_near(&a, 1000.0));
+
+    let l = a.new_line_id();
+    assert_ne!(a.set_line_with_trains(l, &[na, nb, nc], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0);
+    let kinds = a.issue_kinds();
+    assert!(
+        kinds == format!("NoRoomForCrossovers:{l}:{na}:{nb}") || kinds == format!("NoRoomForCrossovers:{l}:{nb}:{na}"),
+        "expected NoRoomForCrossovers naming A ({na}) and B ({nb}), got {kinds}"
+    );
+    assert!(a.crossover_offer_info().is_empty());
+    assert!(singles(&a).is_empty());
+}
+
+/// T-3975: adding a waypoint (`add_line_via`) on an unreachable same-way track offers crossovers, applies in one undo,
+/// and routes the line over the waypoint.
+#[test]
+fn t3975_via_on_unreachable_track_offers_and_applies_in_one_undo() {
+    use super::draw::TEMPLATE_SIDE;
+    let mut a = api();
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    let y_south = (slot_y(&a, 4, 2) + slot_y(&a, 4, 3)) * 0.5;
+    assert_eq!(a.add_station_as(3, e, 600.0, 0.0, 120, "A".into(), TEMPLATE_SIDE, 2, 600.0, y_south), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, e, 1600.0, 0.0, 120, "B".into(), TEMPLATE_SIDE, 2, 1600.0, y_south), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, e, 3400.0, 0.0, 120, "C".into(), TEMPLATE_SIDE, 4, 3400.0, 0.0), 0, "{}", a.issues());
+    let (na, nb, nc) = (node_near(&a, 600.0), node_near(&a, 1600.0), node_near(&a, 3400.0));
+
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[na, nb, nc], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+
+    // Find the far eastbound slot on the north pair (slot 0 or 1 with way WAY_AB = 1).
+    let far_east_slot = (0..2u32)
+        .find(|&s| a.w.net.slot_ways(e)[s as usize] & 1 != 0)
+        .expect("far eastbound slot");
+
+    // Place a waypoint at x=2800 (in hop B -> C) on the unreachable far eastbound track.
+    assert_ne!(a.add_line_via(l, e, far_east_slot, 2800.0 / 4000.0), 0);
+    assert_eq!(a.issue_kinds(), format!("NeedCrossovers:{l}"));
+    assert!(a.crossover_offer_info()[1] as usize >= 1);
+
+    assert_eq!(a.accept_crossover_offer(), 0, "{}", a.issues());
+    assert!(!a.line_broken(l));
+    assert!(!singles(&a).is_empty());
+    assert_eq!(a.line_vias(l).len(), 4, "one waypoint stored");
+
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert!(singles(&a).is_empty(), "crossovers undone");
+    assert!(a.line_vias(l).is_empty(), "waypoint undone");
+}

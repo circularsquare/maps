@@ -86,6 +86,8 @@ pub struct TrackApi {
     /// reused), holding any buffer-stop track ways and station pin changed when laid so cleanup restores them and
     /// never deletes a player-drawn two-way crossover.
     placed_turnbacks: HashMap<(u32, u32), crossovers::TurnbackRecord>,
+    /// T-3975: pending crossover offer when a line edit failed for want of crossovers.
+    crossover_offer: Option<crossovers::CrossoverOffer>,
     /// T-3092: the crossing legs of the flyovers the last route asked about lays, each J3 to J2.
     route_legs: Vec<Vec<Pi>>,
     /// T-3168: the last preview's crossing legs' vertex rows (`preview_leg_curves`).
@@ -498,6 +500,7 @@ impl TrackApi {
             #[cfg(test)]
             auto_turnbacks: false,
             placed_turnbacks: HashMap::new(),
+            crossover_offer: None,
             route_legs: vec![],
             preview_leg_rows: vec![],
             preview_ramps: vec![],
@@ -712,6 +715,7 @@ impl TrackApi {
         net.streets = self.w.net.streets.clone();
         self.w = TrackWorld::new(net);
         self.placed_turnbacks.clear();
+        self.crossover_offer = None;
         self.touched.everything();
         self.kept.everything();
         self.rebuild_water();
@@ -989,6 +993,7 @@ impl TrackApi {
                 // T-2669: the last game's lines' prices are not this one's; the app sends them again
                 self.run_factor.clear();
                 self.placed_turnbacks.clear();
+        self.crossover_offer = None;
                 // lines saved at a frequency, not trains, are given trains (T-1146), and derived
                 // again with them
                 if self.w.allocate_unallocated() && water {
@@ -2682,6 +2687,8 @@ fn issue_kind(i: &Issue) -> String {
         Issue::Crossing { overlap: true, .. } => "CrossingOverlap".into(),
         Issue::OneWayNoWay { line } => format!("OneWayNoWay:{line}"),
         Issue::PurposeLine { line } => format!("PurposeLine:{line}"),
+        Issue::NeedCrossovers { line } => format!("NeedCrossovers:{line}"),
+        Issue::NoRoomForCrossovers { line, from, to } => format!("NoRoomForCrossovers:{line}:{from}:{to}"),
         // T-3964: the station panel names the line
         Issue::OneTrackStop { line, .. } => format!("OneTrackStop:{line}"),
         Issue::NoSingle { why, .. } => format!("NoSingle:{why}"),

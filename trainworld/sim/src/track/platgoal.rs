@@ -85,6 +85,10 @@ pub(crate) struct Aim {
     /// the first arrival at a platform of a side with two or more and no pick, whose leeway is running
     lead: Option<(f64, u8)>,
     hit: Option<(u64, u8)>,
+    /// T-3975: relaxed search waits past `PLAT_REACH_S` and never falls back to a non-picked / non-platform track.
+    strict: bool,
+    /// T-3975: when `strict`, refuse arriving on an unserved side if the other side has a platform (e.g. a terminus).
+    must_stop: bool,
 }
 
 impl Aim {
@@ -94,7 +98,14 @@ impl Aim {
             Some(s) => [0, 1].map(|k: usize| picks[k].filter(|p| s[k].contains(p))),
             None => [None; 2],
         };
-        Aim { to, want, picks, serving, first: None, cands: vec![], lead: None, hit: None }
+        Aim { to, want, picks, serving, first: None, cands: vec![], lead: None, hit: None, strict: false, must_stop: false }
+    }
+
+    pub(crate) fn new_strict(net: &Network, to: u32, want: Option<u8>, picks: [Option<u8>; 2], must_stop: bool) -> Aim {
+        let mut a = Aim::new(net, to, want, picks);
+        a.strict = true;
+        a.must_stop = must_stop;
+        a
     }
 
     /// An entry settled at time `t`: whether the search may stop.
@@ -107,6 +118,9 @@ impl Aim {
                 self.hit = self.tied(net, t0, side);
                 return true;
             }
+            return false;
+        }
+        if self.strict {
             return false;
         }
         self.first.is_some_and(|f| t > f.0 + PLAT_REACH_S)
@@ -129,6 +143,9 @@ impl Aim {
         };
         let s = &serving[side as usize];
         if s.is_empty() {
+            if self.strict && self.must_stop && !serving[1 - side as usize].is_empty() {
+                return false;
+            }
             // (no platform serves that way: a run passes, as before)
             if self.lead.is_none() {
                 self.hit = Some((p.raw(), side));
@@ -172,6 +189,9 @@ impl Aim {
         }
         if self.hit.is_some() {
             return self.hit;
+        }
+        if self.strict && self.serving.is_some() {
+            return None;
         }
         // a pick it cannot reach: the serving platform reached nearest it, then the first such; with none, the first arrival
         let near = |c: &(f64, u8, u8, u64)| self.picks[c.1 as usize].map_or(0, |p| (net.place_slot(self.to, c.2) - net.place_slot(self.to, p)).abs());

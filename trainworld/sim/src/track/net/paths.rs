@@ -1,7 +1,43 @@
 //! Line paths, stretches, routes and path search.
 
 use super::*;
+use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::platgoal::{Aim, HopEnds};
+
+/// T-3975: penalty (s) added to each virtual same-piece track hop in the relaxed crossover search (`05-sim.md` 5),
+/// so virtual crossovers are used only when no real route serves and as few times as possible.
+pub const CROSSOVER_PENALTY_S: f64 = 600.0;
+
+/// T-3975: a virtual same-piece track hop taken by the relaxed route search (`find_hop_relaxed`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct VirtualHop {
+    pub piece: u32,
+    pub from_key: u8,
+    pub to_key: u8,
+    pub dir: u32,
+    pub part: u32,
+    /// Index in the hop path of the entry on `to_key` (reached via the virtual hop from `at - 1`).
+    pub at: usize,
+}
+
+/// T-3975: extract every virtual same-piece track hop from a relaxed hop path.
+pub fn extract_virtual_hops(path: &[PathEntry]) -> Vec<VirtualHop> {
+    let mut out = vec![];
+    for (i, w) in path.windows(2).enumerate() {
+        let (a, b) = (w[0], w[1]);
+        if path_edge(a) == path_edge(b) && path_dir(a) == path_dir(b) && path_part(a) == path_part(b) && path_key(a) != path_key(b) {
+            out.push(VirtualHop {
+                piece: path_edge(a),
+                from_key: path_key(a),
+                to_key: path_key(b),
+                dir: path_dir(a),
+                part: path_part(a),
+                at: i + 1,
+            });
+        }
+    }
+    out
+}
 
 /// A route search over track ends (T-4033): its states are path entries, held by derived edge (a part of a track,
 /// T-4037) and direction. Ties pop in app entry order (`app_entry`, then the entry), as when an entry named only a
@@ -505,6 +541,69 @@ impl Network {
         Some((s.path_to(PathEntry::from_raw(end)), side))
     }
 
+    /// T-3975: `find_hop` over the relaxed graph (virtual same-piece track hops at `S_time + CROSSOVER_PENALTY_S`,
+    /// skipping purpose-barred tracks) with strict platform aim (`Aim::new_strict`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn find_hop_relaxed(&self, from: u32, to: u32, arrived: Arrived, want: Option<u8>, tram: bool, ends: HopEnds, must_stop: bool) -> Option<(Vec<PathEntry>, u8)> {
+        if ends.vias[0].is_none() {
+            return self.hop_to_relaxed(from, to, arrived, want, tram, ends, true, must_stop);
+        }
+        let (mut path, mut at, mut arr, mut picks, mut turn) = (vec![], from, arrived, ends.from, true);
+        let live: Vec<_> = ends.vias.iter().flatten().filter(|&&v| self.hop_via_live(v)).collect();
+        for (k, &&v) in live.iter().enumerate() {
+            let target = self.via_target(v);
+            let (s, hit) = self.search_hop_in::<true>(at, arr, tram, picks, ends.line, turn, |_, st, _, _| self.via_hits(target, st));
+            let (st, side) = hit?;
+            path.extend(s.path_to(st));
+            at = self.arrive_at(st).0;
+            if at == to && k + 1 == live.len() && Aim::new_strict(self, to, want, ends.to, must_stop).takes(self, side, st) {
+                return Some((path, side));
+            }
+            (arr, picks, turn) = (Arrived::On(st), [None; 2], self.turn_end(at));
+        }
+        let (rest, side) = self.hop_to_relaxed(at, to, arr, want, tram, HopEnds { from: picks, to: ends.to, line: ends.line, vias: Default::default() }, turn, must_stop)?;
+        path.extend(rest);
+        Some((path, side))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn hop_to_relaxed(&self, from: u32, to: u32, arrived: Arrived, want: Option<u8>, tram: bool, ends: HopEnds, turn: bool, must_stop: bool) -> Option<(Vec<PathEntry>, u8)> {
+        let mut aim = Aim::new_strict(self, to, want, ends.to, must_stop);
+        let (s, _) = self.search_hop_in::<true>(from, arrived, tram, ends.from, ends.line, turn, |node, st, side, t| if node == to { aim.offer(self, t, side, st) } else { aim.tick(self, t) });
+        let (end, side) = aim.finish(self)?;
+        Some((s.path_to(PathEntry::from_raw(end)), side))
+    }
+
+    /// T-3975: route through `stops` over the relaxed graph, returning `(from_station, to_station, hop_path)` per hop.
+    pub fn route_hops_relaxed(&self, stops: &[u32], rules: StopRules, tram: bool) -> Result<Vec<(u32, u32, Vec<PathEntry>)>, usize> {
+        if stops.len() < 2 || stops.iter().any(|&s| !self.node_ok(s) || self.platform_len(s) == 0) {
+            return Err(0);
+        }
+        let vias = self.hop_vias(stops, rules.vias);
+        let rules = StopRules { vias: &vias, ..rules };
+        let mut hops: Vec<(u32, u32, Vec<PathEntry>)> = vec![];
+        let mut prev_last: Option<PathEntry> = None;
+        let mut first_entry: Option<PathEntry> = None;
+        let closes = stops.len() >= 3 && stops[0] == stops[stops.len() - 1];
+        for (k, w) in stops.windows(2).enumerate() {
+            let arrived = prev_last.map_or(Arrived::None, Arrived::On);
+            let ends = HopEnds::of(rules, w[0], w[1], prev_last.is_none());
+            let want = if closes && k + 2 == stops.len() {
+                first_entry.and_then(|f| self.leave_side(f).map(|s| 1 - s))
+            } else {
+                self.one_stop_side(rules.ones, w[1])
+            };
+            let must_stop = k + 2 == stops.len() || ends.to.iter().any(|p| p.is_some()) || want.is_some();
+            let (p, _) = self.find_hop_relaxed(w[0], w[1], arrived, want, tram, ends, must_stop).ok_or(k)?;
+            if first_entry.is_none() {
+                first_entry = p.first().copied();
+            }
+            prev_last = p.last().copied();
+            hops.push((w[0], w[1], p));
+        }
+        Ok(hops)
+    }
+
     /// T-4255: every node's first arrivals from `from` in one search (`PathTree`), for a stop-marker scan.
     #[cfg(feature = "track-api")]
     pub(crate) fn path_tree(&self, from: u32, arrived: Arrived, tram: bool, picks: [Option<u8>; 2], line: Option<u32>) -> PathTree {
@@ -532,7 +631,11 @@ impl Network {
     /// and its time, handed to `done` until it says stop (then that entry and side). A hop starting a run (`arrived`
     /// None) leaves from the platforms `picks` name at `from` where it can (`first_stop_point`). A train arrived on an entry
     /// turns back there only with `turn` (T-4929: never at a waypoint, `find_hop`).
-    fn search_hop(&self, from: u32, arrived: Arrived, tram: bool, picks: [Option<u8>; 2], line: Option<u32>, turn: bool, mut done: impl FnMut(u32, PathEntry, u8, f64) -> bool) -> (Search<'_>, Option<(PathEntry, u8)>) {
+    fn search_hop(&self, from: u32, arrived: Arrived, tram: bool, picks: [Option<u8>; 2], line: Option<u32>, turn: bool, done: impl FnMut(u32, PathEntry, u8, f64) -> bool) -> (Search<'_>, Option<(PathEntry, u8)>) {
+        self.search_hop_in::<false>(from, arrived, tram, picks, line, turn, done)
+    }
+
+    fn search_hop_in<const RELAXED: bool>(&self, from: u32, arrived: Arrived, tram: bool, picks: [Option<u8>; 2], line: Option<u32>, turn: bool, mut done: impl FnMut(u32, PathEntry, u8, f64) -> bool) -> (Search<'_>, Option<(PathEntry, u8)>) {
         // (T-3973: and a track open only to other lines, as tram track is barred to a train: `line` None is a line in no set)
         let barred = |p: PathEntry| self.edge_barred(path_edge(p), tram) || !self.open_to(p, line);
         let mut s = Search::new(self);
@@ -576,6 +679,16 @@ impl Network {
                     }
                 }
             }
+            if arrived.is_none() && self.by_track(from) {
+                let has_plat: Vec<bool> = seeds.iter().map(|&(st, _)| self.first_stop_point(from, st).is_some()).collect();
+                let any_plat = [0u8, 1].map(|w| seeds.iter().zip(&has_plat).any(|(&(_, side), &ok)| side == w && ok));
+                let mut idx = 0;
+                seeds.retain(|&(_, side)| {
+                    let keep = has_plat[idx] || !any_plat[side as usize];
+                    idx += 1;
+                    keep
+                });
+            }
             if picks.iter().any(|p| p.is_some()) {
                 self.start_at_picks(from, picks, &mut seeds);
             }
@@ -593,6 +706,38 @@ impl Network {
             };
             if done(node, st, arr_side, t) {
                 return (s, Some((st, arr_side)));
+            }
+            if RELAXED {
+                let e = path_edge(st);
+                if self.edge_tracks[e as usize] >= 2 {
+                    let dir = path_dir(st);
+                    let part = path_part(st);
+                    let t1 = self.d_track(d);
+                    let key1 = self.track(t1).key;
+                    let recs = &self.edge_recs[e as usize];
+                    let slot1 = recs.slot_of(key1);
+                    let want_bit = if dir == 0 { WAY_AB } else { WAY_BA };
+                    let v_cap = self.v_cap(e).max(1.0);
+                    for t2 in self.piece_tracks(e) {
+                        if t2 == t1 {
+                            continue;
+                        }
+                        let tr2 = self.track(t2);
+                        if tr2.way & want_bit == 0 {
+                            continue;
+                        }
+                        let st2 = with_part(self.track_entry(t2, dir), part);
+                        if barred(st2) {
+                            continue;
+                        }
+                        let Some(d2) = self.d_of(t2, part) else { continue };
+                        let dist_m = slot1
+                            .zip(recs.slot_of(tr2.key))
+                            .map_or(TRACK_PITCH_M, |(s1, s2)| s1.abs_diff(s2) as f64 * TRACK_PITCH_M);
+                        let s_time = geom::s_len(dist_m, v_cap) / v_cap;
+                        s.reach(st2, d2, t + s_time + CROSSOVER_PENALTY_S, Some(st));
+                    }
+                }
             }
             if arr.is_none() {
                 // a cut passed on the way (a train never turns back at a stop it passes): on into the next part
