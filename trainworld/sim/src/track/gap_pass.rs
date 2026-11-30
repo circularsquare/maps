@@ -428,6 +428,7 @@ impl TrackWorld {
         let mut left = 0;
         let hops = if self.gap_on { shared_hops(&self.svc) } else { HashMap::new() };
         let mut cache = std::mem::take(&mut self.gap_cache);
+        cache.seen = sorted_held_pairs(&self.svc);
         let mut kept: HashMap<u32, Vec<GapEntry>> = HashMap::new();
         if hops.values().any(|&h| h == SHARED) {
             let comps = components(&self.svc, &hops);
@@ -472,6 +473,12 @@ impl TrackWorld {
             }
         }
         left
+    }
+
+    /// T-4820: whether `retime` timed other pairs as the player spaced them than the last pass moved as one, so the pass reads
+    /// them and is run again. Only a world with a shared stretch has a pass to run.
+    pub(super) fn gap_pairs_changed(&self) -> bool {
+        self.gap_on && !self.gap_cache.by.is_empty() && sorted_held_pairs(&self.svc) != self.gap_cache.seen
     }
 
     /// One component's pass: every kind of day's model solved, the moves it makes and the pairs it leaves.
@@ -809,10 +816,11 @@ pub(super) struct GapEntry {
 #[derive(Default)]
 pub struct GapCache {
     by: HashMap<u32, Vec<GapEntry>>,
+    /// T-4820: the pairs the last pass moved as one, sorted (`gap_pairs_changed`)
+    seen: Vec<Pair>,
     pub hit: usize,
     pub miss: usize,
 }
-
 /// The lines the pass works out together, each ascending (so the hops and trains are numbered as one pass over every line
 /// numbers them), with the pairs of trains timed together that lie in each: lines that run one hop between two stops joined,
 /// and the lines of every pair. A line that shares no stretch with any of its component's lines but a pair is in it too, as its
@@ -885,6 +893,12 @@ fn components(svc: &Service, hops: &HashMap<(u32, u32), u32>) -> Components {
 fn held_pairs(svc: &Service) -> Vec<Pair> {
     let n = svc.lines.len();
     svc.pairs.values().flatten().copied().filter(|p| p.alike && (p.timed.line as usize) < n && (p.other.line as usize) < n && svc.runs_variant(p.timed)).collect()
+}
+
+fn sorted_held_pairs(svc: &Service) -> Vec<Pair> {
+    let mut v = held_pairs(svc);
+    v.sort_by_key(|p| (p.timed, p.other));
+    v
 }
 
 fn lat_words(lat: &Lattice, out: &mut Vec<u64>) {

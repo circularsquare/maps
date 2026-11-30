@@ -139,8 +139,16 @@ fn trains_timed_together_keep_moving_together_under_the_gap() {
     };
     let before: Vec<(Train, Vec<Train>)> = [local, express, third].into_iter().flat_map(|l| timed_with(&w, l)).collect();
     assert!(before.len() >= 20, "{} trains timed with another", before.len());
+    // T-4820: the moves and pairs as a state of the world, to tell the first retime's from the ones after it
+    let state = |w: &TrackWorld| {
+        let mut ps: Vec<(Train, Train)> = w.svc.pairs.values().flatten().map(|p| (p.timed, p.other)).collect();
+        ps.sort();
+        let ms: Vec<Vec<(u8, u8, u64, u32)>> = (0..w.svc.lines.len()).map(|l| w.svc.moves_of(l).iter().map(|m| (m.run, m.row, m.at.to_bits(), m.secs.to_bits())).collect()).collect();
+        (ps, ms)
+    };
     w.gap_on = true;
     w.retime();
+    let first = state(&w);
     let mut together = 0;
     for (l, m) in [express, third].into_iter().flat_map(|l| w.svc.moves_of(l as usize).iter().filter(|m| m.kind == MoveKind::Gap).map(move |m| (l, *m)).collect::<Vec<_>>()) {
         let Some(me) = w.svc.train_at(&w.net, l as usize, m.run, m.at) else { continue };
@@ -155,14 +163,9 @@ fn trains_timed_together_keep_moving_together_under_the_gap() {
     eprintln!("{} gap moves on the express, {} on the third line, {together} partners moved with them, {} pairs left", w.svc.moves_of(express as usize).len(), w.svc.moves_of(third as usize).len(), w.gap_left);
     assert!(together >= 1, "some train with a train timed to it was moved");
     // T-4791: with nothing changed, further edits give the same pairs and the same moves, and the pass is kept
-    let state = |w: &TrackWorld| {
-        let mut ps: Vec<(Train, Train)> = w.svc.pairs.values().flatten().map(|p| (p.timed, p.other)).collect();
-        ps.sort();
-        let ms: Vec<Vec<(u8, u8, u64, u32)>> = (0..w.svc.lines.len()).map(|l| w.svc.moves_of(l).iter().map(|m| (m.run, m.row, m.at.to_bits(), m.secs.to_bits())).collect()).collect();
-        (ps, ms)
-    };
     w.retime();
     let settled = state(&w);
+    assert!(first == settled, "the first retime after the gap went on left trains for the next edit to move");
     for _ in 0..2 {
         let miss = w.gap_cache.miss;
         w.retime();

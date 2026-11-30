@@ -224,6 +224,8 @@ const PACE_ROUNDS: usize = 3;
 /// T-3931: most rounds of "round trip from the trains' own timetables, settle, time again" per
 /// retime (`TrackWorld::retime`).
 const OWN_END_ROUNDS: usize = 2;
+/// T-4820: most extra rounds of "gap pass, time again" per retime while the timed pairs it moves as one change.
+const GAP_ROUNDS: usize = 3;
 /// T-3388: a count line's headway moving by no more than this share keeps its merge's pacing, while
 /// the line can still run its pace. A line on the edge of a set moves its own round trip by about
 /// 0.2% as it joins or leaves it.
@@ -813,9 +815,7 @@ impl TrackWorld {
     /// T-3346 stage 2: each train's own timetable worked out again (`timing::retime`), once the
     /// service has settled and the departures are placed.
     pub fn retime(&mut self) {
-        self.clamp_moves();
-        self.gap_left = self.gap_moves();
-        super::timing::retime(&self.net, &mut self.svc);
+        self.gap_and_time();
         // T-3931: where the trains' own timetables moved a headway line's round trip
         // (`timing::own_ends`), its counts follow it as the settle sizes them, and the trains are
         // timed again (a whole headway more at an end moves no departure, so this is one round
@@ -831,9 +831,22 @@ impl TrackWorld {
             }
             self.settle_unpaced(false);
             self.svc.note_changed(&moved);
+            self.gap_and_time();
+        }
+    }
+
+    /// The gap pass, then the trains' own timetables worked out from its moves. Which timed pairs the pass moves as one
+    /// (`gap_pass::held_pairs`) is read from that timing, so after a load or the gap switched on, where no pair was read
+    /// yet, the pass and the timing run again while the pairs change, and the first edit moves no train that a later one
+    /// would not (T-4820). Settled, a pass costs nothing more: the pairs are the same.
+    fn gap_and_time(&mut self) {
+        for _ in 0..=GAP_ROUNDS {
             self.clamp_moves();
             self.gap_left = self.gap_moves();
             super::timing::retime(&self.net, &mut self.svc);
+            if !self.gap_pairs_changed() {
+                break;
+            }
         }
     }
 
