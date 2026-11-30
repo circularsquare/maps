@@ -184,6 +184,12 @@ const BUILD = Date.now().toString(36);
 const VERSION = version();
 /** T-3707: a build from the public repo (tools/opensource adds this file there) marks its games modded. */
 const UNOFFICIAL = existsSync(resolve(here, "unofficial-build.txt"));
+/** T-5044: the save level (sim/src/track/save.rs `LEVEL`): sim/save-levels/BASE plus one for each `*.level` file there, so a change
+ * that raises it adds a file and no two trees edit the same number. The sim's build.rs counts the same way. */
+function saveLevel(): number {
+  const dir = resolve(here, "../sim/save-levels");
+  return Number(readFileSync(join(dir, "BASE"), "utf8").trim()) + readdirSync(dir).filter((f) => f.endsWith(".level")).length;
+}
 
 function buildStamp(): Plugin {
   return {
@@ -308,7 +314,7 @@ export default defineConfig({
   base: "./",
   worker: { format: "es", plugins: () => [demandWorkerGraph()], rolldownOptions: { output: { minify: ASCII_JS } } },
   // TW_CHANNEL=track: the track branch's build on 8800 (T-4126, game/trackBuild.ts, tools/ops/snaptrack.py)
-  define: { __TW_BUILD__: JSON.stringify(BUILD), __TW_VERSION__: JSON.stringify(VERSION), __TW_UNOFFICIAL__: JSON.stringify(UNOFFICIAL), __TW_TRACK__: JSON.stringify(process.env.TW_CHANNEL === "track") },
+  define: { __TW_SAVE_LEVEL__: JSON.stringify(saveLevel()), __TW_BUILD__: JSON.stringify(BUILD), __TW_VERSION__: JSON.stringify(VERSION), __TW_UNOFFICIAL__: JSON.stringify(UNOFFICIAL), __TW_TRACK__: JSON.stringify(process.env.TW_CHANNEL === "track") },
   build: { outDir: "dist", target: "es2022", rolldownOptions: { output: { minify: ASCII_JS } } },
   // T-682: the real-network layer reads noritetsu's tiles beside the game (map/realNetwork.ts); 8800 serves them
   // at /noritetsu/ and sends no CORS headers, so the dev server passes the path through

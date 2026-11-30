@@ -797,11 +797,15 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   grows.
 - **Saves from a newer build** [T-1826]: the header's `level` is the writing build's save level
   (`LEVEL` in `sim/src/track/save.rs`, `TrackApi.save_level`; absent before T-1826, read as 0).
-  It goes up by one with every new trailing block (listed in `save.rs` `BLOCKS`; a Rust test pins
-  the level and the block count, so a block added without raising it fails), every new field inside
-  a header field (a fares setting, a ledger figure) and every new meaning of existing bytes. The app
-  keeps a copy, `SAVE_LEVEL` in workers/saveFile.ts (a Rust test pins it to `LEVEL`), so both
-  threads judge a save without the track model. A new top-level header field needs no raise:
+  It goes up by one with every new trailing block (listed in `save.rs` `BLOCKS`; a Rust test checks
+  the block count against the level files, so a block added without raising it fails), every new field inside
+  a header field (a fares setting, a ledger figure) and every new meaning of existing bytes. [T-5044] The level
+  is no number in the code: it is `sim/save-levels/BASE` plus one for each `*.level` file there, so a change that
+  raises it adds `save-levels/<task id>.level` (first line: what the level adds; a `blocks: LXX1` line when it adds
+  blocks) and two trees that do so never conflict. `sim/build.rs` counts them for `LEVEL`, `vite.config.ts` for the
+  app's copy, `SAVE_LEVEL` in workers/saveFile.ts, so both threads judge a save without the track model. The levels
+  of two trees that land one after the other come out in landing order; a tree's own saves are at its provisional
+  count until then. TWT7's `BODY_LEVEL` and the shonei-server check's `twSaveLevel` are still numbers in their files. A new top-level header field needs no raise:
   `headerUnread` treats a field missing from `HEADER_FIELDS` as unread in any save with a level.
   **A save from a newer build never opens** [T-3948, T-4014]: a newer header `format`, a level above
   this build's, an unknown header field (in a save with a level), a network magic past TWT7 (builds before the

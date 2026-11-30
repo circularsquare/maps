@@ -1,6 +1,9 @@
 //! T-4199: a hash of the crate's sources and build settings, `TW_SIM_SRC_HASH`, which the market's
 //! corridor file is keyed by (src/demand/intercity/corridor_file.rs): a file made by another build is
 //! never read. Carriage returns are left out, so a checkout's line endings do not change it.
+//!
+//! T-5044: also `TW_SAVE_LEVEL`, the save level (src/track/save.rs `LEVEL`): save-levels/BASE plus one for each
+//! `*.level` file there. A change that raises the level adds its own file, so two trees never edit the same line.
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -13,6 +16,14 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
             out.push(p);
         }
     }
+}
+
+/// save-levels/BASE plus the number of `*.level` files beside it (vite.config.ts `saveLevel` counts the same way).
+fn save_level(root: &Path) -> u32 {
+    let dir = root.join("save-levels");
+    let base: u32 = fs::read_to_string(dir.join("BASE")).expect("save-levels/BASE").trim().parse().expect("save-levels/BASE is a number");
+    let files = fs::read_dir(&dir).expect("save-levels").filter_map(|e| e.ok()).filter(|e| e.path().extension().map_or(false, |x| x == "level"));
+    base + files.count() as u32
 }
 
 fn main() {
@@ -29,7 +40,8 @@ fn main() {
         fs::read(f).unwrap_or_default().into_iter().filter(|&b| b != b'\r').chain([0]).for_each(&mut eat);
     }
     println!("cargo:rustc-env=TW_SIM_SRC_HASH={h:016x}");
-    for f in ["src", "build.rs", "Cargo.toml", "Cargo.lock", ".cargo/config.toml"] {
+    println!("cargo:rustc-env=TW_SAVE_LEVEL={}", save_level(&root));
+    for f in ["save-levels", "src", "build.rs", "Cargo.toml", "Cargo.lock", ".cargo/config.toml"] {
         println!("cargo:rerun-if-changed={f}");
     }
 }

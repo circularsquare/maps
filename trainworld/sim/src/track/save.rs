@@ -242,46 +242,35 @@ pub const BLOCKS: [&[u8; 4]; 54] = [b"LUI1", b"LNK1", b"LAU1", b"LHS1", b"LBS1",
 /// with every new block, every new field inside a header field (a new top-level header field is seen
 /// as unknown on its own) and every new meaning of existing bytes, so an older build knows a newer
 /// save even when it has nothing left over, and refuses to open it (T-4014). Saves from before it have none, read
-/// as 0. The app keeps a copy (`SAVE_LEVEL`, app/src/workers/saveFile.ts; `the_app_knows_this_level`).
-/// Level 48 (T-3961) adds no bytes: a save at 47 or lower has its station nodes joined into anchors on load
-/// (`OLD_NODE_STATIONS`). Level 49 (T-4771): `LPF1`. Level 50 (T-3980): `LXS1` (`EXACT_STOPS_LEVEL`). Level 51 (T-4826): TWT7
-/// body level 8, track end ids and each node's pairs (`CONNS_LEVEL`). Level 52 (T-3973): TWT7 body level 9, tracks open only to
-/// some lines (`PURPOSE_LEVEL`). Level 53 (T-4929): `LRW1` (`WAYPOINTS_LEVEL`). Level 54 (T-4754) adds no bytes: TWT7 body level 10 holds
+/// as 0.
+/// T-5044: it is not a number in any file a change edits: it is save-levels/BASE plus one for each `*.level` file in
+/// that folder (build.rs, `TW_SAVE_LEVEL`; the app's `SAVE_LEVEL` counts the same in vite.config.ts), so two trees that each
+/// raise it add two files and land in either order. A change that raises it adds `save-levels/<task id>.level`: the first
+/// line says what the level adds, an optional `blocks: LXX1 ...` line names the blocks it adds to `BLOCKS`
+/// (`every_written_block_is_listed_and_counted_in_the_level` checks them against the count). A task that raises it twice adds two files.
+/// Levels up to 59 are history, kept here: Level 48 (T-3961) adds no bytes: a save at 47 or lower has its station nodes
+/// joined into anchors on load (`OLD_NODE_STATIONS`). Level 49 (T-4771): `LPF1`. Level 50 (T-3980): `LXS1`. Level 51 (T-4826):
+/// TWT7 body level 8, track end ids and each node's pairs. Level 52 (T-3973): TWT7 body level 9, tracks open only to
+/// some lines. Level 53 (T-4929): `LRW1`. Level 54 (T-4754) adds no bytes: TWT7 body level 10 holds
 /// levels in fifths, which an older build's header check refuses before it reads them.
-/// Level 55 (T-3976): `LFC1` (`FACES_LEVEL`).
-/// Level 56 (T-4775) adds no bytes: TWT7 body level 11 holds tracks whose way is the player's, a bit in their joins (`SET_LEVEL`).
-/// Level 57 (T-3977) adds no block: a platform's face byte holds what each of its edges is for (`USES_LEVEL`).
-/// Level 58 (T-4727): TWT7 body level 12, single track's base offset (`OFFSET_LEVEL`).
-/// Level 59 (T-4829) adds no block: a platform's face byte holds the sides it is to have once Construct runs (`PLANS_LEVEL`).
-/// `LEVEL` is the newest level's own constant, so a tree that lands after another one on the same number conflicts here and
-/// renumbers its one constant (and the app's `SAVE_LEVEL`, saveFile.ts).
-pub const LEVEL: u32 = PLANS_LEVEL;
-/// T-3980: the level that added the `LXS1` block (a rail line on exact stops). Nothing branches on it: a save without the block
-/// has no exact line.
-pub const EXACT_STOPS_LEVEL: u32 = 50;
-/// T-4826: the level that added track end ids and the nodes' pairs (TWT7 body level 8). Nothing branches on it: the body level says.
-pub const CONNS_LEVEL: u32 = 51;
-/// T-3973: the level that added track purposes (TWT7 body level 9). Nothing branches on it: the body level says.
-pub const PURPOSE_LEVEL: u32 = 52;
-/// T-4754: the save level of levels in fifths, its own number so a landing at a level another change took renumbers this
-/// one line (`LEVEL` follows; the app's `SAVE_LEVEL` and the server check's `twSaveLevel` carry the same number).
-pub const FIFTHS_LEVEL: u32 = 54;
-/// T-4929: the level that added the `LRW1` block (a rail line's waypoints). Nothing branches on it: a save without the block
-/// has no waypoint.
-pub const WAYPOINTS_LEVEL: u32 = 53;
-/// T-3976: the level that added the `LFC1` block (platforms' faces). Nothing branches on it: a save without the block has
-/// no faces.
-pub const FACES_LEVEL: u32 = 55;
-/// T-4775: the level that added tracks set by the player (TWT7 body level 11). Nothing branches on it: the body level says.
-pub const SET_LEVEL: u32 = 56;
-/// T-3977: the level that gave the bits above the sides of an `LFC1` face a meaning (what each platform edge is for). Nothing
-/// branches on it: a face without them is both ways at both edges.
-pub const USES_LEVEL: u32 = 57;
-/// T-4727: the level of TWT7 body level 12, a track's base offset. Nothing branches on it: the body level says.
-pub const OFFSET_LEVEL: u32 = 58;
-/// T-4829: the level that gave bits 6 and 7 of an `LFC1` face a meaning (the sides held until Construct, `face_plan`).
-/// Nothing branches on it: a face without them holds nothing.
-pub const PLANS_LEVEL: u32 = 59;
+/// Level 55 (T-3976): `LFC1`.
+/// Level 56 (T-4775) adds no bytes: TWT7 body level 11 holds tracks whose way is the player's, a bit in their joins.
+/// Level 57 (T-3977) adds no block: a platform's face byte holds what each of its edges is for.
+/// Level 58 (T-4727): TWT7 body level 12, single track's base offset.
+/// Level 59 (T-4829) adds no block: a platform's face byte holds the sides it is to have once Construct runs.
+pub const LEVEL: u32 = parse_level(env!("TW_SAVE_LEVEL"));
+const fn parse_level(s: &str) -> u32 {
+    let b = s.as_bytes();
+    let (mut n, mut i) = (0u32, 0);
+    while i < b.len() {
+        n = n * 10 + (b[i] - b'0') as u32;
+        i += 1;
+    }
+    n
+}
+/// How many blocks `BLOCKS` held at save-levels/BASE; each `*.level` file that adds one lists it.
+#[cfg(test)]
+const BLOCKS_AT_BASE: usize = 54;
 /// T-3759: the last level from before stations could be unbound from their complex's name; a typed
 /// station there showed its own name, so loading one makes such a station unbound (the app's pass).
 pub const OLD_BOUND_NAMES: u32 = 26;
@@ -3603,7 +3592,18 @@ mod tests {
         for tag in &written {
             assert!(BLOCKS.iter().any(|b| &b[..] == tag.as_bytes()), "block {tag} is written but not in BLOCKS");
         }
-        assert_eq!((LEVEL, BLOCKS.len()), (59, 54), "a new block raises LEVEL: raise it, then update this pin");
+        // T-5044: a new block comes with a save-levels/<task>.level file that names it
+        let mut named: Vec<String> = vec![];
+        for (file, text) in level_files() {
+            assert!(text.lines().next().is_some_and(|l| !l.trim().is_empty()), "{file}: the first line says what the level adds");
+            for l in text.lines().filter_map(|l| l.strip_prefix("blocks:")) {
+                named.extend(l.split_whitespace().map(String::from));
+            }
+        }
+        for tag in &named {
+            assert!(BLOCKS.iter().any(|b| &b[..] == tag.as_bytes()), "a save-levels file names block {tag}, which is not in BLOCKS");
+        }
+        assert_eq!(BLOCKS.len(), BLOCKS_AT_BASE + named.len(), "a new block raises the save level: add save-levels/<task id>.level (first line what it adds, then a `blocks:` line naming it)");
     }
 
     /// T-4550 (level 44): the moved trains' block follows the held rows' (T-3742, level 43). A level 43 save loads whole at
@@ -3705,11 +3705,24 @@ mod tests {
         assert_eq!(encode(&back), bytes);
     }
 
-    /// T-4014: the app refuses a save above its level without the track model, from its own copy of LEVEL.
+    /// T-5044: the level files of save-levels/ (name, text), as build.rs counts them.
+    fn level_files() -> Vec<(String, String)> {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("save-levels");
+        let mut v: Vec<_> = std::fs::read_dir(&dir).unwrap().filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().map_or(false, |x| x == "level")).collect();
+        v.sort();
+        v.into_iter().map(|p| (p.file_name().unwrap().to_string_lossy().into_owned(), std::fs::read_to_string(&p).unwrap())).collect()
+    }
+
+    /// T-5044: the level is the base plus the level files, and the app's copy (vite.config.ts) counts the same way.
     #[test]
-    fn the_app_knows_this_level() {
+    fn the_level_is_the_base_plus_the_level_files() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("save-levels");
+        let base: u32 = std::fs::read_to_string(dir.join("BASE")).unwrap().trim().parse().unwrap();
+        assert_eq!(LEVEL, base + level_files().len() as u32);
+        let vite = include_str!("../../../app/vite.config.ts");
+        assert!(vite.contains("save-levels") && vite.contains("__TW_SAVE_LEVEL__"), "vite.config.ts defines the app's SAVE_LEVEL from save-levels/");
         let ts = include_str!("../../../app/src/workers/saveFile.ts");
-        assert!(ts.contains(&format!("export const SAVE_LEVEL = {LEVEL};")), "raise SAVE_LEVEL in app/src/workers/saveFile.ts to {LEVEL}");
+        assert!(ts.contains("export const SAVE_LEVEL = __TW_SAVE_LEVEL__;"), "saveFile.ts takes SAVE_LEVEL from the define, not a number");
     }
 
     /// T-2217: buildings come back as they were, in their order; a network without them encodes as
