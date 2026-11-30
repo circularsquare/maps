@@ -370,3 +370,119 @@ fn t4913_a_double_from_a_crossover_node_skips_its_single() {
     assert!(!with(single_id).any(|o| mine.contains(&o)), "and not the crossover's single");
     assert!(moves(&a, n).iter().any(|m| m.0 .0 == b || m.1 .0 == b), "and it connects");
 }
+
+
+/// T-4674: the live pieces with an end at node `n`.
+fn pieces_at(a: &TrackApi, n: u32) -> Vec<u32> {
+    let net = &a.w.net;
+    (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && (net.edge_a[e as usize] == n || net.edge_b[e as usize] == n)).collect()
+}
+
+/// T-4674: the ids node `n` pairs track `slot` of piece `p`'s end there with.
+fn mates(a: &TrackApi, p: u32, slot: usize, n: u32) -> Vec<u32> {
+    let id = id_of(a, p, slot, n);
+    a.w.net.conns_at(n).iter().filter_map(|&(x, y)| if x == id { Some(y) } else if y == id { Some(x) } else { None }).collect()
+}
+
+/// T-4674 (T-4758 stage G), her end, middle first: a double drawn on from the bare end of 4 tracks with no pointer takes
+/// the middle two, each track linked to one; a second double drawn to the same end takes the outer two, the only ones free,
+/// so it parts back along its stroke into two singles, each linked onto its own outer track (the far one over the middle
+/// double). The 4 tracks take their ways from what joins them, B B A A from the left (stage E). A save and load keep the
+/// moves, an undo gives back the bytes, and with the first double deleted its two tracks are free again.
+#[test]
+fn t4674_a_double_into_the_middle_two_then_the_outer_two() {
+    let (mut a, q) = four();
+    let end = node_near(&a, 3000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let d1 = piece_to(&a, end, 5000.0, 0.0);
+    assert_eq!(mates(&a, d1, 0, end), vec![id_of(&a, q, 1, end)], "the north track onto the inner north one");
+    assert_eq!(mates(&a, d1, 1, end), vec![id_of(&a, q, 2, end)]);
+    assert!(mates(&a, q, 0, end).is_empty() && mates(&a, q, 3, end).is_empty(), "the outer two free");
+    let before = a.save();
+    assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 700.0)), &[], 2, false), 0, "{}", a.issues());
+    let at_end = pieces_at(&a, end);
+    let singles: Vec<u32> = at_end.iter().copied().filter(|&e| a.w.net.edge_recs[e as usize].n() == 1).collect();
+    assert_eq!((at_end.len(), singles.len()), (4, 2), "{at_end:?}");
+    let p = {
+        let e = singles[0] as usize;
+        if a.w.net.edge_a[e] == end { a.w.net.edge_b[e] } else { a.w.net.edge_a[e] }
+    };
+    let net = &a.w.net;
+    assert!(singles.iter().all(|&s| net.edge_recs[s as usize].recs()[0].join == [Join::Link; 2]), "linked at both ends");
+    assert!(singles.iter().all(|&s| [net.edge_a[s as usize], net.edge_b[s as usize]].contains(&p)), "both from one parting node");
+    let d2 = pieces_at(&a, p).into_iter().find(|e| !singles.contains(e)).unwrap();
+    assert_eq!(net.edge_recs[d2 as usize].n(), 2);
+    let len = net.edge_len[singles[0] as usize];
+    assert!(len > 100.0 && len < 400.0, "the parting's S: {len} m");
+    // the single onto the north outer track, and the one onto the south outer track, which crosses the middle double
+    let onto = |slot: usize| *singles.iter().find(|&&s| mates(&a, s, 0, end) == vec![id_of(&a, q, slot, end)]).unwrap_or_else(|| panic!("slot {slot}"));
+    let (north, south) = (onto(0), onto(3));
+    let mut want = vec![((q, 2), (d1, 1)), ((d1, 0), (q, 1)), ((q, 3), (south, 0)), ((north, 0), (q, 0))];
+    want.sort();
+    assert_eq!(moves(&a, end), want);
+    assert_eq!(a.w.net.slot_ways(q), vec![WAY_BA, WAY_BA, WAY_AB, WAY_AB], "B B A A from the left");
+    let after = a.save();
+    let mut c = api_like(&a);
+    assert!(c.load(&after));
+    assert_eq!(moves(&c, end), want, "loaded");
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(a.save(), before, "undone to the bytes");
+    assert_eq!(a.redo(), 0, "{}", a.issues());
+    assert_eq!(moves(&a, end), want, "redone");
+    assert_eq!(a.delete_edge(d1), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, -700.0)), &[], 2, false), 0, "{}", a.issues());
+    let d3 = piece_to(&a, end, 5000.0, -700.0);
+    let mut got = [mates(&a, d3, 0, end), mates(&a, d3, 1, end)].concat();
+    got.sort();
+    assert_eq!(got, vec![id_of(&a, q, 1, end), id_of(&a, q, 2, end)], "the middle two free again");
+}
+
+/// T-4674: the pointer on the north side of a bare end of 4 tracks picks the two north tracks, side by side, so the double
+/// stays one piece, each track drawn where its own meets the node. A single drawn there takes one track, linked to it alone.
+#[test]
+fn t4674_the_pointer_picks_the_tracks() {
+    let (mut a, q) = four();
+    let end = node_near(&a, 3000.0, 0.0);
+    a.set_route_join(&[3000.0, 5.0, f64::NAN, f64::NAN]);
+    assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let d = piece_to(&a, end, 5000.0, 0.0);
+    assert_eq!((mates(&a, d, 0, end), mates(&a, d, 1, end)), (vec![id_of(&a, q, 0, end)], vec![id_of(&a, q, 1, end)]));
+    let net = &a.w.net;
+    let (drawn, _) = net.drawn_tracks();
+    let mut at: Vec<f32> = net.piece_tracks(d).map(|t| drawn[t.0 as usize][0]).collect();
+    at.sort_by(f32::total_cmp);
+    assert_eq!(at, vec![2.0, 6.0], "drawn onto the two north tracks");
+    let (mut a, q) = four();
+    let end = node_near(&a, 3000.0, 0.0);
+    a.set_route_join(&[3000.0, -6.5, f64::NAN, f64::NAN]);
+    assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, -500.0)), &[], 1, false), 0, "{}", a.issues());
+    let s = piece_to(&a, end, 5000.0, -500.0);
+    assert_eq!(mates(&a, s, 0, end), vec![id_of(&a, q, 3, end)], "the south track alone");
+    assert_eq!(a.w.net.edge_recs[s as usize].recs()[0].join[0], Join::Link);
+}
+
+/// T-4674: a double parting where the stroke is too short for the S at 40 km/h is refused, as a spread with no room is.
+#[test]
+fn t4674_a_parting_with_no_room_is_refused() {
+    let (mut a, _) = four();
+    let end = node_near(&a, 3000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let before = a.save();
+    assert_ne!(a.add_route(&ends(at_node(&a, end), free(3050.0, 10.0)), &[], 2, false), 0);
+    assert!(a.issues().contains("NoRoomToSpread"), "{}", a.issues());
+    assert_eq!(a.save(), before);
+}
+
+/// T-4674: with the ramp switch on (flyovers at new junctions of double track), the second double to the end of 4 tracks
+/// parts the same: the end node meets 4 tracks, so no flyover is planned there.
+#[test]
+fn t4674_the_parting_with_flyovers_on() {
+    let (mut a, q) = four();
+    let end = node_near(&a, 3000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 700.0)), &[], 2, true), 0, "{}", a.issues());
+    let at_end = pieces_at(&a, end);
+    assert_eq!(at_end.iter().filter(|&&e| a.w.net.edge_recs[e as usize].n() == 1).count(), 2, "{at_end:?}");
+    assert!([0, 3].iter().all(|&s| mates(&a, q, s, end).len() == 1), "each outer track joined once");
+    assert_eq!(a.w.net.slot_ways(q), vec![WAY_BA, WAY_BA, WAY_AB, WAY_AB]);
+}

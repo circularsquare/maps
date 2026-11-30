@@ -51,6 +51,16 @@ pub struct MeetEnd {
     pub onto: bool,
 }
 
+/// T-4674 (T-4758 stage G): the tracks a piece drawn to a node joins on the one wider piece across it (`Network::bundle_pick`).
+#[derive(Clone, Debug)]
+pub struct BundlePick {
+    /// The wider piece and its end at the node (0 a, 1 b).
+    pub edge: u32,
+    pub w: usize,
+    /// The slots picked, left to right looking out along the drawn piece, each with its place there (m left of the node).
+    pub slots: Vec<(usize, f64)>,
+}
+
 /// What converting a node changes: the pieces whose tracks get ids (their whole new tracks) and the node's pairs.
 #[derive(Clone, Debug)]
 pub struct Conversion {
@@ -202,6 +212,58 @@ impl Network {
             edges.last_mut().unwrap().1.recs_mut()[x.slot].end[x.w] = ids[i];
         }
         Some(Conversion { edges, conns })
+    }
+
+    /// T-4674 (T-4758 stage G, "treat drawing 2 tracks as drawing 2 single tracks at once"): the tracks a piece of `k` tracks
+    /// drawn out of node `n` along heading `th` joins, where the one piece across the node has more than `k` (none where
+    /// several are across, a junction, which `nearest_pairs` serves, or none wider): its `k` free tracks nearest `aim` (m
+    /// left of the node looking along `th`: the pointer, 0 without one), a free track being one that connects to nothing on
+    /// the other side of the node as it stands (a pair to an end no longer there counts for nothing). With fewer than `k`
+    /// free, the nearest of all of them. Of two as near, the one toward `lean` (+1 left, -1 right, 0 none), else nearer the
+    /// running side.
+    pub fn bundle_pick(&self, n: u32, th: f64, k: usize, aim: f64, lean: f64) -> Option<BundlePick> {
+        if !self.node_ok(n) || k == 0 {
+            return None;
+        }
+        let p = self.node_ports[n as usize];
+        let out = |c: u32| {
+            let (e, w) = (c >> 1, c & 1);
+            let (pcs, len) = (self.edge_pieces(e), self.edge_len[e as usize]);
+            (!pcs.is_empty()).then(|| if w == 0 { geom::pos_at(pcs, 0.0).2 } else { geom::pos_at(pcs, len).2 + std::f64::consts::PI })
+        };
+        let across: Vec<usize> = (0..p.n as usize).filter(|&j| out(p.end[j]).is_some_and(|h| (h - th).cos() < 0.0)).collect();
+        let [j] = across[..] else { return None };
+        let (e, w) = (p.end[j] >> 1, (p.end[j] & 1) as usize);
+        let count = self.edge_recs[e as usize].n() as usize;
+        if count <= k {
+            return None;
+        }
+        let ends = self.node_ends(n);
+        let at: Vec<EndAt> = ends.iter().map(|x| x.at).collect();
+        let connect = self.connector(n, &p, &at, true);
+        let mut free = vec![true; count];
+        for (x, end) in ends.iter().enumerate().filter(|(_, x)| x.at.port as usize == j) {
+            free[end.slot] = !(0..ends.len()).any(|y| connect(x, y));
+        }
+        // each track's place left of the node looking along `th`: the piece runs a to b along `th` at its end b
+        let recs = self.edge_recs[e as usize].recs();
+        let mut place = vec![0.0f64; count];
+        for t in self.piece_tracks(e) {
+            let tr = self.track(t);
+            if let Some(s) = recs.iter().position(|q| q.key == tr.key) {
+                place[s] = if w == 1 { tr.off as f64 } else { -(tr.off as f64) };
+            }
+        }
+        let some_free = free.iter().filter(|&&f| f).count() >= k;
+        let mut cand: Vec<usize> = (0..count).filter(|&s| free[s] || !some_free).collect();
+        let prefer = if lean != 0.0 { lean } else if self.right_hand { -1.0 } else { 1.0 };
+        cand.sort_by(|&a, &b| {
+            let (da, db) = ((place[a] - aim).abs(), (place[b] - aim).abs());
+            if (da - db).abs() < 1e-3 { (place[b] * prefer).total_cmp(&(place[a] * prefer)) } else { da.total_cmp(&db) }
+        });
+        cand.truncate(k);
+        cand.sort_by(|&a, &b| place[b].total_cmp(&place[a]));
+        Some(BundlePick { edge: e, w, slots: cand.into_iter().map(|s| (s, place[s])).collect() })
     }
 
     /// T-4913: node `n`'s track ends as compiled, each with its piece, slot and piece end (0 a, 1 b); `drawn` the pieces

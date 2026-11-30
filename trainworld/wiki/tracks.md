@@ -4,6 +4,8 @@
 
 **Where track meets track.** Every track is drawn where it really is. Single track that carries on from one track of a double starts on that track and bends back to its own line over about {{app/src/map/network.ts:EASE_M|0}} m. The track it carries on from is the one you picked when you drew it. A flyover's one-way legs each start on the track their trains use.
 
+**Into more tracks.** Track drawn to the end of more tracks joins as many of them as it has, one each: the ones nearest the pointer that nothing joins yet. A double drawn on from the end of four tracks takes the middle two. A second double drawn to the same end takes the outer two: a little before the end it splits into two single tracks, each bending onto its own track, and the far one crosses the first double.
+
 **Single-lead junctions.** Single track that runs both ways and joins one track of a double can still reach the other track: trains to and from it cross over the joined track. Zoomed in, that link shows as a short crossover drawn beside the junction. Trains crossing there get in each other's way, like at any flat junction ([[line-capacity]]).
 
 **Merges.** Single track drawn from the end of a double always carries on one of its tracks, never both. To bring the two tracks together into one, carry each on as its own single and draw one into the other: trains then leave on one and come back on the other. Double track from older games that meets single track with no track picked still narrows into it over {{app/src/map/network.ts:TAPER_M|0}} m, both tracks running into the single one.
@@ -19,4 +21,4 @@
 **Setting a way.** A way set on single track goes along it to the junctions at both ends, so a one-way segment is never one way only part of the way. Lines that ran the other way take another way through their stops, or the change is refused naming the line.
 
 Exact rule: `docs/track-and-service.md` "Track settings" (its "Add a track" for more tracks, "Where tracks are drawn" and "Single track meeting double track") for where each track's ends sit, joins and the way single track runs, "Station templates" for passing loops; `docs/ui-map.md` "Widths and double track" for the drawing.
-In the code: `sim/src/track/wasm/crossings.rs` `add_track` `sim/src/track/loops.rs` `wants_loop`, `RUN_OUT_M` `sim/src/track/cost.rs` `tracks_share` `sim/src/track/drawn.rs` `drawn_tracks` `sim/src/track/compile.rs` `layout`, `compile_node` `sim/src/track/params.rs` `TRACK_PITCH_M` `app/src/map/network.ts` `trackPoints`, `leadStrokes`, `EASE_M`, `TAPER_M`
+In the code: `sim/src/track/wasm/draw.rs` `bundle_ends`, `part_route` `sim/src/track/wasm/crossings.rs` `add_track` `sim/src/track/loops.rs` `wants_loop`, `RUN_OUT_M` `sim/src/track/cost.rs` `tracks_share` `sim/src/track/drawn.rs` `drawn_tracks` `sim/src/track/compile.rs` `layout`, `compile_node` `sim/src/track/params.rs` `TRACK_PITCH_M` `app/src/map/network.ts` `trackPoints`, `leadStrokes`, `EASE_M`, `TAPER_M`

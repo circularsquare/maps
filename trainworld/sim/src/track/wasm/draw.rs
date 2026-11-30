@@ -634,7 +634,19 @@ impl TrackApi {
         // T-4913: the route's other ends at track get their connections saved track to track
         let mut ids = self.w.net.next_end;
         let linked = if tracks == 1 { self.link_ends(&mut ops, [(&ra, &verts, (at[0], at[1])), (&rb, &back, (at[2], at[3]))], &mut ids) } else { [false; 2] };
-        self.pair_route_ends(&mut ops, [(&ra, &verts), (&rb, &back)], &new_edges[first_piece..], tracks, &mut ids, linked);
+        // T-4674: the ends meeting a wider piece across join its free tracks one to one
+        let bundled = if quad {
+            [false; 2]
+        } else {
+            match self.bundle_ends(&mut ops, [(&ra, &verts), (&rb, &back)], tracks, &mut ids, linked, &mut new_nodes, &mut new_edges) {
+                Ok(b) => b,
+                Err(i) => {
+                    self.release(&new_nodes, &new_edges);
+                    return Err(i);
+                }
+            }
+        };
+        self.pair_route_ends(&mut ops, [(&ra, &verts), (&rb, &back)], &new_edges[first_piece..], tracks, &mut ids, [linked[0] || bundled[0], linked[1] || bundled[1]]);
         self.route_junctions.clear();
         for r in [&ra, &rb] {
             if r.new_junction {
@@ -828,6 +840,191 @@ impl TrackApi {
             }
         }
         ops.extend(conns.into_iter().map(|(node, conns)| Op::Conns { node, conns }));
+    }
+
+    /// T-4674 (T-4758 stage G, notes/T-4674.md): the route's ends, other than those `skip` names, at a node where the one
+    /// piece across has more tracks than the route (`Network::bundle_pick`): each drawn track joins a free track of it
+    /// there, those nearest the pointer's join point (`join_at`; none: the middle), linked (`Join::Link`) and paired with
+    /// it alone, in order left to right so the drawn tracks never cross each other. Single track only onto a piece of 3 or
+    /// more (at a double's end it keeps its Left or Right join, T-3137). Where the tracks picked are not side by side, the
+    /// route parts: back along its last piece the drawn piece ends at a new node, and from there each run of picked tracks
+    /// side by side is a piece of its own, linked at both ends, as long as the widest S at the route's speed needs
+    /// (`geom::s_len`), shorter where the piece is short down to the 40 km/h length, else refused (`NoRoomToSpread`).
+    /// Takes new ids from `ids` on; returns which ends it joined.
+    #[allow(clippy::too_many_arguments)]
+    fn bundle_ends(&mut self, ops: &mut Vec<Op>, ends: [(&Resolved, &[Pi]); 2], tracks: u8, ids: &mut u32, skip: [bool; 2], nodes: &mut Vec<u32>, edges: &mut Vec<u32>) -> Result<[bool; 2], Issue> {
+        let k = tracks as usize;
+        let mut done = [false; 2];
+        for (end_k, (r, out)) in ends.into_iter().enumerate() {
+            let net = &self.w.net;
+            if skip[end_k] || r.dirs.is_empty() || r.dirs.len() > 2 || out.len() < 2 || !r.ops.is_empty() || !net.node_ok(r.node) {
+                continue;
+            }
+            let (th, mine) = leaving(net, r, out);
+            let at = (self.join_at[2 * end_k], self.join_at[2 * end_k + 1]);
+            // (the pointer's place left of the node looking out along the route, m)
+            let aim = if at.0.is_finite() && at.1.is_finite() { (th.cos() * (at.1 - r.y) - th.sin() * (at.0 - r.x)) / kk(net.frame().scaled(), r.y) } else { 0.0 };
+            let lean = if mine > STRAIGHT_ON_M { 1.0 } else if mine < -STRAIGHT_ON_M { -1.0 } else { 0.0 };
+            let Some(pick) = net.bundle_pick(r.node, th, k, aim, lean) else { continue };
+            if k == 1 && net.edge_recs[pick.edge as usize].n() < 3 {
+                continue;
+            }
+            // the route's piece ending here, and which of its ends that is
+            let Some((piece, w)) = ops.iter().rev().find_map(|o| match o {
+                Op::Edge { id, data: Some(d) } if self.route_pieces.contains(id) && (d.a == r.node || d.b == r.node) => Some((*id, if d.a == r.node { 0usize } else { 1 })),
+                _ => None,
+            }) else {
+                continue;
+            };
+            // track i of `n`, counted left to right looking out from the node, is slot `slot(i, n)` of a piece with that end there
+            let slot = |i: usize, n: usize| if w == 0 { i } else { n - 1 - i };
+            let node = r.node;
+            // the node's own ends keep what they connected (`convert_node`); the picked tracks' ids as it leaves them
+            let mut base = net.conns_at(node).to_vec();
+            let mut target_ids: Vec<u32> = pick.slots.iter().map(|&(s, _)| net.edge_recs[pick.edge as usize].recs()[s].end[pick.w]).collect();
+            if let Some(cv) = net.convert_node(node, ids) {
+                for (p, t) in &cv.edges {
+                    for (s, rec) in t.recs().iter().enumerate() {
+                        for ww in 0..2 {
+                            if rec.end[ww] != 0 && net.edge_recs[*p as usize].recs()[s].end[ww] == 0 {
+                                set_end_id(ops, net, *p, s, ww, rec.end[ww]);
+                            }
+                        }
+                    }
+                    if *p == pick.edge {
+                        for (i, &(s, _)) in pick.slots.iter().enumerate() {
+                            target_ids[i] = t.recs()[s].end[pick.w];
+                        }
+                    }
+                }
+                base = cv.conns;
+            }
+            for (i, &(s, _)) in pick.slots.iter().enumerate() {
+                if target_ids[i] == 0 {
+                    (target_ids[i], *ids) = (*ids, *ids + 1);
+                    set_end_id(ops, net, pick.edge, s, pick.w, target_ids[i]);
+                }
+                // (a loose track joined is loose no more: `connector` refuses a loose end whatever its pairs)
+                if net.edge_recs[pick.edge as usize].recs()[s].join[pick.w] == Join::Loose {
+                    set_end_join(ops, net, pick.edge, s, pick.w, Join::Auto);
+                }
+            }
+            // runs of picked tracks side by side, as [first, last + 1) of the pick
+            let mut runs: Vec<(usize, usize)> = vec![];
+            for i in 0..k {
+                match runs.last_mut() {
+                    Some(run) if pick.slots[i].0.abs_diff(pick.slots[i - 1].0) == 1 => run.1 = i + 1,
+                    _ => runs.push((i, i + 1)),
+                }
+            }
+            let mut fresh = || {
+                *ids += 1;
+                *ids - 1
+            };
+            if let [_] = runs[..] {
+                let mut pairs = base;
+                if let Some(Op::Edge { data: Some(d), .. }) = ops.iter_mut().rev().find(|o| matches!(o, Op::Edge { id, data: Some(_) } if *id == piece)) {
+                    for (i, &target) in target_ids.iter().enumerate() {
+                        let id = fresh();
+                        let rec = &mut d.tracks.recs_mut()[slot(i, k)];
+                        (rec.end[w], rec.join[w]) = (id, Join::Link);
+                        pairs.push((id.min(target), id.max(target)));
+                    }
+                }
+                ops.push(Op::Conns { node, conns: pairs });
+            } else {
+                self.part_route(ops, (piece, w, node), &pick.slots, &target_ids, &runs, base, ids, nodes, edges)?;
+            }
+            if k == 1 {
+                self.route_join_out[end_k] = 3;
+            }
+            done[end_k] = true;
+        }
+        Ok(done)
+    }
+
+    /// T-4674: `bundle_ends`' parting at end `w` (node `node`) of route piece `piece`: back along it a new node where the
+    /// drawn piece ends, and from there to the node one piece per run of `runs` (ranges of the drawn tracks left to right
+    /// looking out from the node, each run onto tracks side by side), linked at both ends: to the drawn tracks at the new
+    /// node, to the picked tracks (`places`, their ids `targets`) at the node, where `base` are the node's pairs before.
+    #[allow(clippy::too_many_arguments)]
+    fn part_route(&mut self, ops: &mut Vec<Op>, (piece, w, node): (u32, usize, u32), places: &[(usize, f64)], targets: &[u32], runs: &[(usize, usize)], base: Vec<(u32, u32)>, ids: &mut u32, nodes: &mut Vec<u32>, edges: &mut Vec<u32>) -> Result<(), Issue> {
+        let k = places.len();
+        let slot = |i: usize, n: usize| if w == 0 { i } else { n - 1 - i };
+        let refuse = || Issue::NoRoomToSpread { node };
+        // each run's S: from the drawn tracks' places to the picked tracks', at the route's speed
+        let drawn_at = |i: usize| ((k as f64 - 1.0) / 2.0 - i as f64) * TRACK_PITCH_M;
+        let shift = |&(i0, i1): &(usize, usize)| ((i0..i1).map(|i| places[i].1 - drawn_at(i)).sum::<f64>() / (i1 - i0) as f64).abs();
+        let v = self.route_kind_of(k as u8).v_cap().min(geom::curve_speed(self.route_cap));
+        let want = runs.iter().map(|r| geom::s_len(shift(r), v)).fold(0.0, f64::max);
+        let least = runs.iter().map(|r| geom::s_len(shift(r), 40.0 / 3.6)).fold(0.0, f64::max);
+        // (every id taken before the sketches: one gives back to the free lists what it laid)
+        let (p, half) = (self.w.net.alloc_node(), self.w.net.alloc_edge());
+        let more: Vec<u32> = (1..runs.len()).map(|_| self.w.net.alloc_edge()).collect();
+        nodes.push(p);
+        edges.push(half);
+        edges.extend(&more);
+        let inv = self.w.sketch(Op::Batch(ops.clone()), false).map_err(|_| refuse())?;
+        let len = self.w.net.edge_len[piece as usize];
+        self.w.unsketch(inv);
+        let room = len - BRANCH_CLEAR;
+        let l = if want <= room {
+            want
+        } else if least <= room {
+            room
+        } else {
+            return Err(refuse());
+        };
+        let split = Op::Split { edge: piece, s: if w == 0 { l } else { len - l }, node: p, new_edge: half };
+        let mut trial = ops.clone();
+        trial.push(split.clone());
+        let read = match self.w.sketch(Op::Batch(trial), false) {
+            Ok(inv) => {
+                let got = (self.w.net.edge_data(piece), self.w.net.edge_data(half));
+                self.w.unsketch(inv);
+                got
+            }
+            Err(_) => (None, None),
+        };
+        let (Some(first), Some(second)) = read else { return Err(refuse()) };
+        // the split keeps `piece` from its end a: the half at the node is the other one where the node is its end b
+        // (the far half meets the new node at its end `w` too, the runs at their other end)
+        let ((near_id, near), (far_id, mut far)) = if w == 1 { ((half, second), (piece, first)) } else { ((piece, first), (half, second)) };
+        let mut fresh = || {
+            *ids += 1;
+            *ids - 1
+        };
+        let mut at_p = vec![];
+        let mut at_q = base;
+        let mut laid = vec![];
+        for (r, &(i0, i1)) in runs.iter().enumerate() {
+            let m = i1 - i0;
+            let mut d = EdgeData { tracks: Tracks::new(m as u8), bundle: Default::default(), ..near.clone() };
+            for j in 0..m {
+                let i = i0 + j;
+                let (to_p, to_q) = (fresh(), fresh());
+                let rec = &mut d.tracks.recs_mut()[slot(j, m)];
+                rec.join = [Join::Link; 2];
+                (rec.end[1 - w], rec.end[w]) = (to_p, to_q);
+                let back = fresh();
+                far.tracks.recs_mut()[slot(i, k)].end[w] = back;
+                at_p.push((back.min(to_p), back.max(to_p)));
+                at_q.push((to_q.min(targets[i]), to_q.max(targets[i])));
+            }
+            laid.push((if r == 0 { near_id } else { more[r - 1] }, d));
+        }
+        ops.push(split);
+        ops.push(Op::Edge { id: far_id, data: Some(far) });
+        for (id, d) in laid {
+            self.route_pieces.push(id);
+            ops.push(Op::Edge { id, data: Some(d) });
+        }
+        if !self.route_pieces.contains(&far_id) {
+            self.route_pieces.push(far_id);
+        }
+        ops.push(Op::Conns { node: p, conns: at_p });
+        ops.push(Op::Conns { node, conns: at_q });
+        Ok(())
     }
 
     pub(super) fn resolve(&mut self, end: End, other_split: Option<(u32, f64)>, nodes: &mut Vec<u32>, edges: &mut Vec<u32>) -> Result<Resolved, Issue> {
@@ -2666,6 +2863,16 @@ fn set_end_id(ops: &mut Vec<Op>, net: &Network, piece: u32, slot: usize, end: us
         d.tracks.recs_mut()[slot].end[end] = id;
     } else if let Some(mut d) = net.edge_data(piece) {
         d.tracks.recs_mut()[slot].end[end] = id;
+        ops.insert(0, Op::Edge { id: piece, data: Some(d) });
+    }
+}
+
+/// T-4674: track `slot` of piece `piece` given join `join` at its end `end` in `ops`, as `set_end_id` gives an id.
+fn set_end_join(ops: &mut Vec<Op>, net: &Network, piece: u32, slot: usize, end: usize, join: Join) {
+    if let Some(Op::Edge { data: Some(d), .. }) = ops.iter_mut().rev().find(|o| matches!(o, Op::Edge { id, data: Some(_) } if *id == piece)) {
+        d.tracks.recs_mut()[slot].join[end] = join;
+    } else if let Some(mut d) = net.edge_data(piece) {
+        d.tracks.recs_mut()[slot].join[end] = join;
         ops.insert(0, Op::Edge { id: piece, data: Some(d) });
     }
 }

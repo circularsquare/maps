@@ -558,7 +558,8 @@ Full design, numbers and sources: `notes/T-008.md`.
   on from piece to piece and connect to nothing else: connecting is the player's. **Connecting** (T-4067): single
   track drawn from or to a node, the pointer on a track there that connects to nothing across it (or one already
   linked: a turnout), is linked to that track alone, both ends in the route's own edit; the single takes that track's
-  way and is drawn meeting it. The pointer on a connected track links nothing (the join as before). The tracks lie about the piece's centre line as `layout` puts them, so the old ones
+  way and is drawn meeting it. The pointer on a connected track links nothing (the join as before), except at the end of
+  3 or more tracks, where it takes the free track nearest the pointer ("Into a wider end", T-4674). The tracks lie about the piece's centre line as `layout` puts them, so the old ones
   move 2 m sideways. A station inside the segment where a way gets two tracks takes its platforms by slot (each
   platform the slot of the track it served, `axis_slot`; a one-track station its one), and a station by slot has its
   slots moved past the new track; a station where other track meets the segment's end (pieces of two counts after) moves onto the segment's piece as an anchor first (T-4877).
@@ -1021,9 +1022,23 @@ its moves follow its way: one way, the same-way track nearest it (a single the o
 single's lead to the other track too, as a station at a branch's end makes it (T-3647). The drawn tracks sit toward the
 side the route leaves to (a single's join side), as far as the tracks across reach, so a double leaving 4 tracks
 A B A B to the left joins the two left ones and on A A B B one of them crosses the track between; of two equally
-near, the one toward that side, else nearer the running side. A plain joint keeps the rule below, and so does a piece
-of another count drawn from a bare end (stage G, T-4674). A crossover's single, which lies on the track it is linked
-onto, is no target. A track of a bundle whose way is changed later (Reverse, an A A station) is paired at the
+near, the one toward that side, else nearer the running side. A plain joint keeps the rule below. **Into a wider end**
+(T-4674, stage G, `bundle_ends`, `Network::bundle_pick`): a route of k tracks drawn to a node where the one piece across has
+more than k (a single only onto 3 or more; at a double's end it keeps its join) takes k of its free tracks (connecting
+to nothing across the node as it stands), those nearest the pointer's join point (none, or zoomed out within 3 px of
+the node: the middle; ties toward the side the route leaves to, else the running side), the nearest of all where fewer
+are free. Each drawn track is linked (`Join::Link`) and paired with one, left to right in order, so they never cross;
+a picked loose end stops being loose. Picked tracks side by side keep the route one piece, its tracks drawn where theirs
+meet the node (`drawn_tracks`). Otherwise the route **parts** (`part_route`): back along its last piece a new node ends
+the drawn piece, and from there each run of picked tracks side by side goes on as a piece of its own, linked at both
+ends, over the length the widest run's S needs at the route's speed (`geom::s_len`, its sideways move from the drawn
+tracks' places to the picked ones'), shorter where the piece is short down to the 40 km/h length, never within
+`BRANCH_CLEAR` of the piece's far end, else refused (`NoRoomToSpread`, "No room to spread the tracks here."). Such a
+single's speed comes from its S (`s_cap`, as a drawn crossover's). So a double drawn to a bare end of 4 tracks takes
+the middle two, and a second double there takes the outer two, parting into two singles, the far one over the first
+double; stage E then gives the 4 tracks B B A A from the left. That crossing is not held as a flat junction: each
+single's end lies on its own track at the node (`linked_onto`), so no conflict is counted there (T-3969 builds it).
+A crossover's single, which lies on the track it is linked onto, is no target. A track of a bundle whose way is changed later (Reverse, an A A station) is paired at the
 junctions its ends reach with every end across that `Auto` connects there, ways aside (T-4949), so it is fed as at an old
 save's junction; the pairs the node has stay. Flyovers and Rebuild lay pieces without ids, which meet the ends across by the rule below
 (T-4914). A body level 7 link becomes ids and a pair on load. **Partners** follow one rule whenever tracks are laid or ways change

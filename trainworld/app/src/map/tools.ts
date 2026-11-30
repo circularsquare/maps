@@ -530,7 +530,9 @@ export class Tools {
    * merging two singles is done manually).
    */
   joinPoint(hit: Spot, px: number, py: number): { join?: [number, number]; dot?: [number, number]; connect?: true } | undefined {
-    if (tool.peek() !== "track" || !singleTrack.peek()) return undefined;
+    if (tool.peek() !== "track") return undefined;
+    // T-4674: 2 or more tracks drawn to a node: the pointer, for the sim to join the free tracks there nearest it (`bundle_pick`)
+    if (!singleTrack.peek()) return hit.kind === "node" ? this.pointerJoin(hit, px, py) : undefined;
     const lanes = laneState(this.map.getZoom()), t = lanes.t, w = clickWorld(), n = this.pickNet;
     if (!w || !n) return undefined;
     if (hit.kind === "node") {
@@ -556,7 +558,8 @@ export class Tools {
       }
       if (seg && (!best || seg.d < best.d)) best = seg;
     }
-    if (!best) return undefined;
+    // T-4674: at the end of 3 or more tracks, the pointer, as for 2 or more
+    if (!best) return hit.kind === "node" && this.wideEnds(w).has(hit.node) ? this.pointerJoin(hit, px, py) : undefined;
     const loose = hit.kind === "node" && doubles.loose.has(hit.node);
     // (at a loose end even a pointer dead on the centre line names a track, so nothing merges)
     const ul = Math.hypot(best.ux, best.uy), side = Math.sign(best.ux * (py - best.y) - best.uy * (px - best.x)) || (loose ? 1 : 0);
@@ -570,6 +573,24 @@ export class Tools {
     const near = this.screen(hit.lx - best.uy * (0.01 * side) / ul, hit.ly + best.ux * (0.01 * side) / ul), nl = Math.hypot(near[0] - fx, near[1] - fy) || 1;
     const px0 = Math.max(laneOff, DOT_MIN_PX);
     return { join: [hit.lx - best.uy * off, hit.ly + best.ux * off], dot: [((near[0] - fx) / nl) * px0, ((near[1] - fy) / nl) * px0] };
+  }
+
+  /** T-4674: the pointer (px, py, local units) as the join point at node `hit`; none zoomed out within DEAD_PX of the node,
+   * where the tracks are one stroke and the sim takes the middle ones */
+  pointerJoin(hit: Extract<Spot, { kind: "node" }>, px: number, py: number): { join: [number, number] } | undefined {
+    const [nx, ny] = this.screen(hit.lx, hit.ly), [qx, qy] = this.screen(px, py);
+    return laneState(this.map.getZoom()).t > 0 || Math.hypot(qx - nx, qy - ny) > DEAD_PX ? { join: [px, py] } : undefined;
+  }
+
+  wideEnds_: { edges: unknown; nodes: Set<number> } | null = null;
+  /** T-4674: the nodes where a piece of 3 or more tracks ends, kept while the world's edges are the same */
+  wideEnds(w: NonNullable<ReturnType<typeof world.peek>>): Set<number> {
+    if (this.wideEnds_?.edges !== w.edges) {
+      const nodes = new Set<number>();
+      for (const e of w.edges) if (e.tracks > 2) nodes.add(e.a).add(e.b);
+      this.wideEnds_ = { edges: w.edges, nodes };
+    }
+    return this.wideEnds_.nodes;
   }
 
   /** T-3171: whether the track at (x, y) is single track with no double track there (a double may narrow to it) */
@@ -1298,10 +1319,10 @@ export class Tools {
     return { from: this.start!.end, to, pis: [], single: singleTrack.peek(), quad: quadTrack.peek(), through: true, design: designSpeed.peek(), flyover: flyoverSpeed.peek(), hsr: highSpeed.peek(), tram: tramTrack.peek(), busway: buswayTrack.peek(), ramp: autoRamp.peek() && !tramTrack.peek(), ...beside, ...this.joinReq(at) };
   }
 
-  /** T-3137: a single-track route's `RouteAsk.join`, from the start's and `at`'s `Snap.join`; nothing when neither has one */
+  /** T-3137: a route's `RouteAsk.join`, from the start's and `at`'s `Snap.join`; nothing when neither has one */
   joinReq(at: Snap | null): { join?: [number | null, number | null, number | null, number | null] } {
     const a = this.start?.join, b = at && at.kind !== "free" ? at.join : undefined;
-    if (!singleTrack.peek() || (!a && !b)) return {};
+    if (!a && !b) return {};
     const p = (j?: [number, number]): [number | null, number | null] => {
       if (!j) return [null, null];
       const q = this.pack(j[0], j[1]);

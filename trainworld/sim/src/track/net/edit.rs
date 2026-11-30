@@ -95,22 +95,21 @@ impl Network {
     }
     /// T-3974: the speed of a drawn crossover's S, m/s: single track between the two nodes of a piece of two or more
     /// tracks (`TrackApi::crossover_ops`), linked at each end to a track across, runs two equal curves from the one
-    /// track's offset to the other's, d apart over its length L (`geom::s_radius`). None for any other piece,
-    /// and before the derive has worked out its nodes' sides and compiled its tracks (`derive` times it again after).
+    /// track's offset to the other's, d apart over its length L (`geom::s_radius`). T-4674: so does any single linked at
+    /// both ends onto a track of a piece of two or more (a parted double's, `TrackApi::part_route`). None for any other
+    /// piece, and before the derive has worked out its nodes' sides and compiled its tracks (`derive` times it again after).
     pub fn s_cap(&self, e: u32) -> Option<f64> {
         let i = e as usize;
         let [r] = self.edge_recs[i].recs() else { return None };
         if !r.join.iter().all(|j| j.is_link()) {
             return None;
         }
-        let (a, b) = (self.edge_a[i], self.edge_b[i]);
-        let beside = |c: &u32| c >> 1 != e && self.end_node(c >> 1, 1 - (c & 1)) == b && self.edge_recs[(c >> 1) as usize].n() >= 2;
-        if !self.node_ports[a as usize].ends().iter().any(beside) {
-            return None;
-        }
         let mut off = [0.0; 2];
         for w in 0..2u32 {
             let &(o, slot) = self.linked_ends(e << 1 | w, 0).first()?;
+            if self.edge_recs[(o >> 1) as usize].n() < 2 {
+                return None;
+            }
             let key = self.edge_recs[(o >> 1) as usize].recs()[slot].key;
             let left = self.track(self.piece_tracks(o >> 1).find(|&t| self.track(t).key == key)?).off as f64;
             // left of this piece's a to b: the same where the track runs on into it in its own a to b

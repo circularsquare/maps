@@ -56,8 +56,9 @@ impl Network {
         let k = p.n as usize;
         let piece = |j: usize| p.end[j] >> 1;
         let single = |j: usize| self.edge_tracks[piece(j) as usize] == 1;
-        // every rule starts from single track
-        if !(0..k).any(single) {
+        // every rule starts from single track, or a track linked onto one of a wider piece (T-4674)
+        let linked = |j: usize| self.piece_tracks(piece(j)).any(|t| self.track(t).linked[(p.end[j] & 1) as usize]);
+        if !(0..k).any(|j| single(j) || linked(j)) {
             return;
         }
         let nt = self.node_compiled(n);
@@ -130,6 +131,24 @@ impl Network {
                 if let (Some(&y), None) = (on_q.next(), on_q.next()) {
                     at[t.0 as usize][end(j)] = sign(j) * sign(q) * self.track(nt.ends[y].track).off;
                     moved[j] = true;
+                }
+            }
+        }
+        // T-4674: a track of two or more linked onto a track of a wider piece across (`TrackApi::bundle_ends`) meets that one
+        for j in (0..k).filter(|&j| !single(j) && linked(j)) {
+            for x in (0..nt.ends.len()).filter(|&x| nt.ends[x].port as usize == j) {
+                let t = nt.ends[x].track;
+                if !self.track(t).linked[end(j)] {
+                    continue;
+                }
+                let reached = links(x);
+                let Some(q) = straightest(j, &mut reached.iter().map(|&y| nt.ends[y].port as usize)) else { continue };
+                if self.edge_tracks[piece(q) as usize] <= self.edge_tracks[piece(j) as usize] {
+                    continue;
+                }
+                let mut on_q = reached.iter().filter(|&&y| nt.ends[y].port as usize == q);
+                if let (Some(&y), None) = (on_q.next(), on_q.next()) {
+                    at[t.0 as usize][end(j)] = sign(j) * sign(q) * self.track(nt.ends[y].track).off;
                 }
             }
         }
