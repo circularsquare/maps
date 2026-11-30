@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-4909 [P2] {L:track-rework} Stops per way at stations across pieces (2026-11-30): A tap on another stop node of a stop's station moves run 0's stop there, sets run 1's pick, or takes the stop out where the node is in use; an old quad's inner two tracks stop each way. notes/T-4909.md.
 - T-4760 [P2] {L:workflow} Country runs commit their own json (2026-11-30): Stage 2: a world run, join, market step, reseam or rebuild-queue job commits the tracked game json it wrote when it ends (pipeline/run_commit.py, one list of files, under landing.lock), and a freeze is made after the commit; it holds back while another run is live, off master, in a merge window, or when a shipped zone is lost. notes/T-4760.md.
 - T-4827 [P1] {L:track-rework} One station across tracks of several pieces (2026-11-30): One click with a window over several pieces puts one anchor on each, all stops of one station (old two-pair quad: 4 tracks, or the inner 2); the ghost and the stepper follow; stops per way and platform picks filed as T-4909, T-4910.
 - T-4826 [P1] {L:track-rework} Connections saved track to track (2026-11-30): Connections are saved track to track: track ends have ids, nodes hold pairs of them (TWT7 body level 8), the link tool and the crossover tool write pairs, old links fold on load. Junction drawing is T-4913.

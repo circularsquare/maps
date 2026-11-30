@@ -19,6 +19,8 @@ entries before the cut are in git history and in
 artifacts/trainworld/T-4120/.
 
 ## Track
+- 2026-11-30 (T-4909): A tap on another stop node of a stop's station is no second stop: it moves run 0's stop there, or sets run 1's pick, or takes the stop out where the node is in use. A pick is set only where the stop's own node does not serve that way; one that overrides it waits (T-4938). notes/T-4909.md
+- 2026-11-30 (T-4754): A height between two levels prices as the two whole levels either side blended by height, not rounded (rounding would make 0.4 ground-priced and 0.6 viaduct-priced, a cliff at 0.5); flat track at 0.4 or 0.6 is refused over water, which needs a whole level. notes/T-4711.md, notes/T-4754.md
 - 2026-11-30 (Anita, T-3971): On single track, both a single-platform station and a two-track station (a platform each way, on its real passing loop) stay easy to make, as before; the tool's default is unchanged (she has no strong view). Small extra track pieces that making track real adds may cost a little ("totally acceptable").
 - 2026-11-30 (T-3973): Deleting a line takes it out of every track's "Only for" list in the same undoable edit, and a track left with no line is open to any line again, since line ids are reused and a save writes dense ones. A twin counts as its parent; pieces join only where their purposes match (never widening a track a line is barred from); a paste clears purposes. notes/T-3973.md
 - 2026-11-30 (T-4776): A route of 3 or more tracks whose inner track would curve under its kind's least radius is refused when planned, not by the network's check, so older saves' tight pieces of 3 or more from Add a track still load and edit. notes/T-4776.md
