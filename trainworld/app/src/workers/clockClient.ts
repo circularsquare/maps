@@ -19,82 +19,55 @@ import { takeDiagramCities } from "../game/diagramCities";
 import { hiddenZones, setGameStart } from "../game/realms";
 import { home } from "../game/home";
 import { clockStepNow, fitView, holdForGameLoad, loadCannotFinish, markAlive, networkInWithoutTrips, noteClockStep, noteLoad, noteLoadSlot, tripsOff } from "../game/loading";
-import { incomeByDay, lastSaved, liveMoney, moneyState, moneyTerms, moneyWorld, setMoneyState, type LineMoney } from "../game/money";
-import { zonesLoaded } from "../game/zones";
-import { chargeShares, lineShares, upkeepShares } from "../game/regionMoney";
-import { linePoints } from "../game/points";
-import { goalsDue } from "../game/goalRules";
-import { AVERAGE_DAY, AWAY_DAY, awaySoon, BACK_DAY, DAY_KINDS, OUT_DAY, rushSoon } from "../game/days";
-import { mainDemandByDay, demandView, marketIn, platformTransfers, zoneViews } from "../game/demand";
-import { linesPending } from "../game/lineFigures";
-import { accountVersion, packArrivals, packRiders } from "../game/boarding";
-import { ask, designSpeed, guideFinished, highSpeed, levelReach, lineDraft, marketOff, selection, tool } from "../game/ui";
+import { lastSaved, liveMoney, setMoneyState } from "../game/money";
+import { chargeShares } from "../game/regionMoney";
+import { accountVersion } from "../game/boarding";
+import { designSpeed, guideFinished, highSpeed, levelReach, lineDraft, selection, tool } from "../game/ui";
 import { modelStopped } from "../game/modelStopped";
 import { afterStopEdits, flipSites, rightHand, say, setEditSink, stopsQueued, wideTrack, world, worldIsRows } from "../game/world";
 import { money } from "../game/format";
-import { ascendingBy, checkPatches, freshNow, noteSide, noteStep, sameBuilt } from "../game/worldDiff";
+import { checkPatches, noteSide, noteStep, sameBuilt } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
-import type { LineInput, LineStats, LineVia, RowFigs, StationInput, StopOnly, StopPicks, TrackEdge, TrackNode, WorldView } from "../game/types";
-import type { ClockLine, ClockState, EditOp, FromClock, MoneyPatch, MoneyState, NetworkSnapshot, PaidFor, PiInput, RoadStationAt, RouteAsk, StationAt, ToClock } from "./protocol";
+import type { WorldView } from "../game/types";
+import type { ClockState, EditOp, FromClock, MapPatch, MoneyPatch, MoneyState, NetworkSnapshot, PaidFor, PiInput, RoadStationAt, RouteAsk, StationAt, ToClock } from "./protocol";
 import { applyPatch, sameValueDeep } from "./valuePatch";
 import { anchorVersion } from "../map/anchorVersion";
 import { mergeNet, type NetworkBuffers } from "../map/network";
 import { bandTry } from "../perfFlags";
 import { anchor, anchorWanted, EARTH_C, HOME_ANCHOR, makeAnchor, setAnchor, type Anchor } from "../map/geo";
-import { loadFailText } from "../game/loadText";
 import { noteOpenFailure, openedFine } from "../game/openFailures";
-import { decodeSave, isDamagedError, isNewerError, isUncheckedError, readStored, writePending, type GuideSave, type NewGameSpec, type PendingLoad, type SaveSlot } from "./saveFile";
+import type { GuideSave, PendingLoad } from "./saveFile";
 import type { CloudContext } from "./cloud";
 import type { FrameSpec } from "../game/frame";
 import { dataUrl, TERRAIN_BASE } from "../game/dataBase";
 import { packedOutlines } from "../map/coarseOutlines";
 import { heapStep } from "./deviceMemory";
-import { markDownloaded } from "../game/keepState";
-import { saveRefusal } from "../game/memoryCheck";
 import { askBeforeLeaving, keepStorage } from "../game/saveSafety";
 import { afterPaint, BUSY_MS, expectedMs, hideBusy, learnBusy, showBusy } from "../game/busy";
 import { addTerrainGrid, dropTerrainGrids, groundNet, setTerrainIndex } from "../game/terrain";
 import { addTownOutline, clearTownOutlines } from "../map/townArea";
-import { letterOf } from "../game/lineLetter";
 import { breakRun, pendingAnswer, pendingClear, pendingPatchIn, pendingSent, pendingTaken, pendingWord } from "../game/pending";
-import type { MapPatch } from "./protocol";
 import { clickNetClear, setClickWorld } from "../map/clickMap";
+import { laidRows, lastEdgeLinesMoved, patchRows, sameObjects, toWorld } from "./clockSnapshot";
+import {
+  downloadSave, gameStamp, resolveCopy, resolveShareExport, savedByHand, saveSlotsState, setClockHost, toStartMenu,
+  type GameChoice,
+} from "./clockSaves";
+import { attachClockFeeds } from "../game/clockFeeds";
+
+export {
+  backupChoice, calculateTrips, canReloadIntoGame, CHOICE_PARAMS, copyTo, downloadSave, exportForShare, exportGame,
+  exportSlot, fileChoice, gameStamp, importGame, leaveToMenu, leaveViewed, manageSaveSlot, newGame, openView, pageWith,
+  reloadIntoGame, savedByHand, saveSlotsState, saveThen, stayInSlot, switchGame,
+} from "./clockSaves";
+export type { GameChoice } from "./clockSaves";
 
 /** Text from the clock worker: it sends message keys (docs/localization.md "Workers"), worded here; anything else as it is. */
-/** T-3542: a line of four or five rows' figures (`ClockLine.rows`) as the panels read them. */
-function rowFigsOf(r: NonNullable<ClockLine["rows"]>): RowFigs {
-  const n = r.set.length, f = (k: number) => Array.from({ length: n }, (_, i) => r.figs[i * 5 + k] ?? 0);
-  return { roundTrip: f(0), trains: f(1), delay: f(2), tph: f(3), restTph: f(4), auto: r.auto ?? null, weekend: r.weekend };
-}
-
-/** T-4929: `TrackApi.line_vias`, four numbers a waypoint */
-function viasOf(v: number[]): LineVia[] {
-  return Array.from({ length: v.length >> 2 }, (_, k) => ({ edge: v[4 * k], slot: v[4 * k + 1], at: v[4 * k + 2], index: v[4 * k + 3] }));
-}
-
-/** T-3962: `TrackApi.line_stop_picks` by stop index */
-function stopPicksOf(v: number[]): Record<number, StopPicks> {
-  const out: Record<number, StopPicks> = {};
-  const st = (x: number) => (x < 0 ? null : String(x));
-  for (let k = 0; k + 3 < v.length; ) {
-    const index = v[k], heading = v[k + 1], at: [string | null, string | null] = [st(v[k + 2]), st(v[k + 3])];
-    k += 4;
-    const choices: [string[], string[]] = [[], []];
-    for (const r of [0, 1]) { const n = v[k++]; choices[r] = v.slice(k, k + n).map(String); k += n; }
-    out[index] = { heading, at, choices };
-  }
-  return out;
-}
-
 export function workerText(s: string): string;
 export function workerText(s: string | undefined): string | undefined;
 export function workerText(s: string | undefined): string | undefined {
   return s && /^(clockWorker|issues|loadText)\.[A-Za-z]+$/.test(s) ? t(s as MessageKey) : s;
 }
-
-export const saveSlotsState = signal<Omit<Extract<FromClock, { kind: "saveSlots" }>, "kind">>({ slots: [], active: "autosave", game: 0, writable: true, at: 0, backups: [] });
-/** When the game was last saved by hand in this page (T-1251). */
-export const savedByHand = signal<number | null>(null);
 
 /** T-1815: the panels' account reads, held while track previews are asked */
 const PANEL_READS = new Set(["today", "linesPeriods", "linePeriods", "lineAccount"]);
@@ -118,18 +91,6 @@ const POLL_REST = 2;
 const POLL_REST_MAX_MS = 3000;
 /** a read unanswered this long, ms, no longer counts as queued (a worker that never answers holds no read for ever) */
 const POLL_LOST_MS = 10000;
-export function manageSaveSlot(action: Extract<ToClock, { kind: "saveSlot" }>["action"], key?: string, name?: string) {
-  // T-1196: a game opened or restored reloads the page into it, T-1197: if it fits
-  if (action === "open" && key && key !== saveSlotsState.peek().active) return void ifItFits({ key }, () => switchGame({ slot: key }));
-  if (action === "restore" && key) return void ifItFits({ key }, () => switchGame({ load: "restore" }, { kind: "restore", key, from: saveSlotsState.peek().active }));
-  // T-1852: deleting the game being played ends it; the page then goes back to the start menu
-  if (action === "delete" && key && key === saveSlotsState.peek().active && current?.running) {
-    return void current.leave(undefined, toStartMenu, { kind: "saveSlot", action, key });
-  }
-  // T-3731: a save waits for the stop clicks still being sent, so it holds them
-  if (stopsQueued.peek() > 0) return void afterStopEdits().then(() => current?.post({ kind: "saveSlot", action, key, name }));
-  current?.post({ kind: "saveSlot", action, key, name });
-}
 
 /** T-988: the account the clock worker syncs the slots with; `settle` settles them all again. */
 export function postAccount(ctx: CloudContext | null, settle = false) {
@@ -142,9 +103,6 @@ export function onAccountGone(f: () => void) { accountGone = f; }
 export const clockRunning = () => !!current?.running;
 
 export const clockWorkerStatus = signal("loading");
-/** T-3734: the stamp of the game in hand, `loaded`'s `game` (the worker's load count): per-game page state starts
- * again when it moves (T-2124), and work taken under one stamp is dropped under another (T-3731's stop clicks) */
-export const gameStamp = signal(0);
 /** The newest network snapshot (what demand runs on); null until the worker has started. */
 const networkSnapshot = signal<NetworkSnapshot | null>(null);
 
@@ -213,16 +171,6 @@ export function onNetAhead(f: (key: string) => void) {
 
 
 type StateKind = "load" | "redraw" | "network" | "state";
-/** DEV (T-4284): the table the worker merges from the last one posted (`was`) and the entries `sent`, as clock.worker.ts does,
- * against the whole one (`now`) */
-function checkMerged<T extends { line: number }>(what: string, was: readonly T[], sent: readonly T[], now: readonly T[]) {
-  if (!checkPatches()) return;
-  const held = new Map(was.map((x) => [x.line, x])), got = new Map(sent.map((x) => [x.line, x]));
-  const merged = now.map((x) => got.get(x.line) ?? held.get(x.line));
-  if (!sameBuilt(merged, now)) console.error(`T-4284 check: the ${what} table the worker merges from the lines sent differs from the whole one`);
-}
-/** T-293: a line's fare income and train rides an hour, per kind of day, as posted to the worker */
-type IncomePost = { line: number; perHour: number[][]; rides: number[][] };
 /** T-1200: ms a state takes on the main thread per edge and node, before this page has taken one of
  * its kind; New York's real save unthrottled (notes/T-1200.md). Learnt from then on (game/busy.ts). */
 const STATE_MS_GUESS: Record<StateKind, number> = { load: 0.06, redraw: 0.012, network: 0.01, state: 0.006 };
@@ -230,801 +178,13 @@ const STATE_MS_GUESS: Record<StateKind, number> = { load: 0.06, redraw: 0.012, n
 /** The longest a state waits for its trips (T-648, `ClockClient.receive`), ms. */
 const HOLD_MS = 250;
 
-/** Flat node pairs (the clock worker's `links`) as station id pairs (T-197). */
-function pairsOf(flat: number[]): [string, string][] {
-  const out: [string, string][] = [];
-  for (let i = 0; i + 1 < flat.length; i += 2) out.push([String(flat[i]), String(flat[i + 1])]);
-  return out;
-}
-
-/** T-1380: a node's or line's row gives the same view object for as long as the row stays (the worker
- * posts only the rows that changed, T-1029), and the lists are the last ones when no object in them
- * changed: what builds from the stations and lines (complexes, station names) then finds at once that
- * nothing differs. */
-const stationViews = new WeakMap<object, StationInput>();
-const lineViews = new WeakMap<object, LineInput>();
-const statsViews = new WeakMap<object, LineStats>();
-/** T-4150: `zoneViews` of a day's figures, for the stars */
-const starViews = new WeakMap<object, { intercity: unknown; views: ReturnType<typeof zoneViews> }>();
-/** T-4150: a node's view kept while its row is the same, so readers can tell changed nodes by identity (game/worldDiff.ts) */
-const nodeViews = new WeakMap<object, TrackNode>();
-let lastStations: StationInput[] = [];
-let lastLines: LineInput[] = [];
-let lastNodeRows: readonly object[] = [];
-let lastNodeMap = new Map<number, TrackNode>();
-function sameObjects<T>(a: readonly T[], b: readonly T[]): boolean {
-  if (a === b) return true;
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
-  return true;
-}
-/** T-2576: a line's distinct edge ids (its path's half-indices), kept per line row */
-const lineEdgeIds = new WeakMap<object, number[]>();
-let lastEdgeLineRows: readonly ClockState["lines"][number][] = [];
-let lastEdgeLines = new Map<number, string[]>();
-
-/** T-3474: a line's whole plan, which still lists the lines on each edge (the line tool reroutes over
- * all of it, not only the part a partly built line runs) */
-function planPathOf(l: ClockState["lines"][number]): number[] {
-  return l.planPath ?? l.path;
-}
-
-/** whether two line rows run over the same edges: the same row, or the same line with the same path */
-function samePaths(a: readonly ClockState["lines"][number][], b: readonly ClockState["lines"][number][]): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) {
-    const x = a[i], y = b[i];
-    if (x === y) continue;
-    const xb = x.back ?? [], yb = y.back ?? [], xp = planPathOf(x), yp = planPathOf(y);
-    if (x.id !== y.id || xp.length !== yp.length || xb.length !== yb.length) return false;
-    for (let k = 0; k < xp.length; k++) if (xp[k] !== yp[k]) return false;
-    for (let k = 0; k < xb.length; k++) if (xb[k] !== yb[k]) return false;
-  }
-  return true;
-}
-let lastEdgeRows: readonly ClockState["edges"][number][] = [];
-let lastEdgeViews: TrackEdge[] = [];
-/** T-4150 stage 2: the edges whose lines `edgesOf` changed in the last kept world (null: it worked out every edge's) */
-let edgeLinesMoved: Set<number> | null = null;
-/** More lines than this share of all ran elsewhere: every edge's lines are listed again. */
-const LINES_REDONE_SHARE = 4;
-/** T-2576: every edge's lines (ids, in line order) */
-function edgeLinesOf(lines: readonly ClockState["lines"][number][]): Map<number, string[]> {
-  const edgeLines = new Map<number, string[]>();
-  for (const l of lines) {
-    const id = String(l.id);
-    for (const p of lineEdgesOf(l)) {
-      const v = edgeLines.get(p);
-      if (v) v.push(id);
-      else edgeLines.set(p, [id]);
-    }
-  }
-  return edgeLines;
-}
-function lineEdgesOf(l: ClockState["lines"][number]): number[] {
-  let ids = lineEdgeIds.get(l);
-  // T-3101: a way back that takes other track counts too
-  if (!ids) lineEdgeIds.set(l, ids = [...new Set(planPathOf(l).concat(l.back ?? []).map((p) => p >> 1))]);
-  return ids;
-}
-/** T-4150 stage 2: the lines over each edge of `to` from `was`, those of `from`: new arrays for the edges of the lines
- * that run elsewhere, came or went (null: none left; `was` itself is not changed), or null when many did or the lines
- * both have are in another order, to be worked out whole. */
-function edgeLinesPatched(was: Map<number, string[]>, from: readonly ClockState["lines"][number][], to: readonly ClockState["lines"][number][]): Map<number, string[] | null> | null {
-  const old = new Map(from.map((l, i) => [l.id, { l, i }]));
-  const pos = new Map<string, number>();
-  // the lines whose edges are listed again, and their rows before and after
-  const redo = new Set<string>(), rows: ClockState["lines"][number][] = [];
-  let prev = -1, reordered = false;
-  to.forEach((l, i) => {
-    const id = String(l.id), o = old.get(l.id);
-    pos.set(id, i);
-    if (!o) { redo.add(id); rows.push(l); return; }
-    old.delete(l.id);
-    if (o.i < prev) reordered = true;
-    prev = o.i;
-    if (o.l !== l && !samePaths([o.l], [l])) { redo.add(id); rows.push(o.l, l); }
-  });
-  for (const { l } of old.values()) { redo.add(String(l.id)); rows.push(l); }
-  if (reordered || redo.size * LINES_REDONE_SHARE > to.length + LINES_REDONE_SHARE) return null;
-  const now = new Map<number, string[]>();
-  for (const l of to) {
-    const id = String(l.id);
-    if (redo.has(id)) for (const p of lineEdgesOf(l)) (now.get(p) ?? now.set(p, []).get(p)!).push(id);
-  }
-  const out = new Map<number, string[] | null>(), seen = new Set<number>();
-  for (const l of rows) for (const p of lineEdgesOf(l)) {
-    if (seen.has(p)) continue;
-    seen.add(p);
-    const had = was.get(p), ids = (had ?? []).filter((id) => !redo.has(id)).concat(now.get(p) ?? []);
-    ids.sort((x, y) => pos.get(x)! - pos.get(y)!);
-    // T-4284: an edge whose lines are the same as before is not one that moved (most of a re-run line's own edges)
-    if (had && sameObjects(had, ids)) continue;
-    out.set(p, ids.length ? ids : null);
-  }
-  return out;
-}
-/** The UI's track edges from the state's rows and lines (T-2576): an edge row that was in the last state gives
- * its old view while the lines over it are the same, and the lists of lines are kept while every line
- * runs the same path (an edit of a line's trains changes its row, not its path). T-4150 stage 2: a line that runs
- * elsewhere changes the lists of its edges only. */
-function edgesOf(s: ClockState, keep: boolean, step?: ReadonlySet<number> | null): TrackEdge[] {
-  let edgeLines = lastEdgeLines;
-  /** the lines over an edge: `edgeLines`'s, or for a world not kept (the tools'), the patch's over the kept map's (T-4284:
-   * not a copy of the map) */
-  let linesAt = (id: number) => edgeLines.get(id);
-  let linesSame = true;
-  // the edges whose lines changed, when not every edge's could have
-  let moved: Set<number> | null = new Set();
-  if (!sameObjects(s.lines, lastEdgeLineRows)) {
-    if (samePaths(s.lines, lastEdgeLineRows)) { if (keep) lastEdgeLineRows = s.lines; }
-    else {
-      linesSame = false;
-      const patch = freshNow() ? null : edgeLinesPatched(edgeLines, lastEdgeLineRows, s.lines);
-      if (patch) {
-        // (the kept world's map is changed in place: the views hold the arrays, never the map)
-        if (keep) for (const [p, ids] of patch) { if (ids) edgeLines.set(p, ids); else edgeLines.delete(p); }
-        else { const base = edgeLines; linesAt = (id) => (patch.has(id) ? patch.get(id) ?? undefined : base.get(id)); }
-        moved = new Set(patch.keys());
-        if (import.meta.env.DEV && checkPatches()) {
-          const got = keep ? edgeLines : new Map(edgeLines);
-          if (!keep) for (const [p, ids] of patch) { if (ids) got.set(p, ids); else got.delete(p); }
-          if (!sameBuilt(got, edgeLinesOf(s.lines))) console.error("T-4150 check: the lines over each edge patched by the lines that moved differ from a whole build");
-        }
-      } else {
-        edgeLines = edgeLinesOf(s.lines);
-        moved = null;
-      }
-      if (keep) {
-        lastEdgeLineRows = s.lines;
-        lastEdgeLines = edgeLines;
-      }
-    }
-  }
-  if (keep) edgeLinesMoved = moved;
-  if (linesSame && s.edges === lastEdgeRows) return lastEdgeViews;
-  const none: string[] = [];
-  // where the row stood in the last state: both lists in id order (the model's) are walked side by side, so any number
-  // of edges added or removed leaves the others their views (T-4150 stage 2); else by position, one more or less
-  const lastRows = lastEdgeRows as readonly ClockState["edges"][number][], lastViews = lastEdgeViews;
-  const byId = ascendingBy(s.edges, (e) => e.id) && ascendingBy(lastRows, (e) => e.id);
-  /** the view of row `e`, the `j`th of the last rows (-1: none was this row) */
-  const viewOf = (e: ClockState["edges"][number], j: number): TrackEdge => {
-    if (j >= 0 && (linesSame || (moved && !moved.has(e.id)))) return lastViews[j];
-    const ls = linesAt(e.id) ?? none;
-    const v = j >= 0 ? lastViews[j] : undefined;
-    if (v && sameObjects(v.lines, ls)) return v;
-    return {
-      id: e.id, a: e.a, b: e.b, tracks: e.tracks, built: e.built, off: e.off, hsr: e.hsr, kind: e.kind || undefined, oneWay: e.oneWay || undefined, join: e.join || undefined, setWay: e.setWay || undefined, autoWay: e.autoWay || undefined, lengthM: e.lengthM, cost: e.cost * 1e6, vminKmh: e.vminKmh, limit: e.limit || undefined, ramp: e.ramp || undefined,
-      bundle: e.bundle || undefined, slot: e.bundle ? e.slot : undefined, ways: e.ways, plannedSlots: e.plannedSlots, ...(e.spread ? { spread: e.spread } : {}),
-      ...(e.purpose ? { purpose: e.purpose } : {}), ...(e.loose ? { loose: e.loose } : {}), ...(e.setSlots ? { setSlots: e.setSlots } : {}), ...(e.offsets?.length ? { offsets: e.offsets } : {}),
-      levelMin: e.levelMin as any, levelMax: e.levelMax as any, lines: ls === none ? [] : ls,
-    };
-  };
-  const whole = () => {
-    let shift = 0, at = 0;
-    return s.edges.map((e, i) => {
-      let j: number;
-      if (byId) {
-        while (at < lastRows.length && lastRows[at].id < e.id) at++;
-        j = lastRows[at] === e ? at : -1;
-      } else {
-        j = i + shift;
-        if (lastRows[j] !== e) {
-          if (lastRows[j + 1] === e) j = i + ++shift;
-          else if (j > 0 && lastRows[j - 1] === e) j = i + --shift;
-          else j = -1;
-        }
-      }
-      return viewOf(e, j);
-    });
-  };
-  // T-4284: with the rows that may differ named (`step`) and the edges whose lines moved, the last views with only those laid in
-  const laid = byId && step && (linesSame || moved) && !freshNow() ? laidEdges(s.edges, lastRows, lastViews, step, moved, viewOf) : null;
-  if (import.meta.env.DEV && laid && checkPatches()) {
-    const w = whole(), was = new Set(lastViews);
-    if (w.length !== laid.length || w.some((v, i) => v !== laid[i] && !(!was.has(v) && !was.has(laid[i]) && sameBuilt(v, laid[i])))) console.error("T-4284 check: the edges laid on the last world's differ from a whole build");
-  }
-  const out = laid ?? whole();
-  if (keep) {
-    lastEdgeRows = s.edges;
-    lastEdgeViews = out;
-  }
-  return out;
-}
-/** the index of the item with id `id` in `list` (ascending by id), or where it would go as `~index` */
-function idAt<T extends { id: number }>(list: readonly T[], id: number): number {
-  let lo = 0, hi = list.length;
-  while (lo < hi) { const m = (lo + hi) >> 1; if (list[m].id < id) lo = m + 1; else hi = m; }
-  return lo < list.length && list[lo].id === id ? lo : ~lo;
-}
-/** T-4284: the last views (of `lastRows`, both in id order) with the edges `step` names (rows changed or gone) and those whose
- * lines `moved` given their views from `rows`: a few binary searches an edge, no pass over the others */
-function laidEdges(rows: readonly ClockState["edges"][number][], lastRows: readonly ClockState["edges"][number][], lastViews: readonly TrackEdge[], step: ReadonlySet<number>, moved: ReadonlySet<number> | null, viewOf: (e: ClockState["edges"][number], j: number) => TrackEdge): TrackEdge[] {
-  const ids = new Set(step);
-  if (moved) for (const id of moved) ids.add(id);
-  const out = lastViews.slice();
-  for (const id of [...ids].sort((a, b) => a - b)) {
-    const r = idAt(rows, id), k = idAt(out, id);
-    if (r < 0) { if (k >= 0) out.splice(k, 1); continue; }
-    const e = rows[r], j = idAt(lastRows, id);
-    const v = viewOf(e, j >= 0 && lastRows[j] === e ? j : -1);
-    if (k >= 0) out[k] = v;
-    else out.splice(~k, 0, v);
-  }
-  return out;
-}
-/** The UI's world view from the worker's state. */
-/** T-4178: `ClockState.turnLimits` by line id, then node. */
-function turnLimitsOf(v: Float64Array | undefined): Map<string, Map<number, number>> {
-  const out = new Map<string, Map<number, number>>();
-  for (let k = 0; v && k + 2 < v.length; k += 3) {
-    const id = String(v[k]);
-    const m = out.get(id) ?? new Map<number, number>();
-    out.set(id, m.set(v[k + 1], v[k + 2]));
-  }
-  return out;
-}
-
-/** T-4214: `base` (a state's rows, in the model's order: by id, a bus line's stops that are no station last) with `rows` in
- * place of theirs or added by id, and those `gone` left out; a new array. T-4284: a copy with each changed row found by a
- * binary search (the bus stops' tail by a scan), not a pass over every row; the pass when the rows before the tail are
- * not in id order. */
-function patchRows<T extends { id: number; bus?: boolean }>(base: readonly T[], rows: readonly T[], gone: readonly number[]): T[] {
-  const tail = busTail(base as readonly { bus?: boolean }[] as readonly NodeRow[]);
-  if (!headAscends(base, tail)) return patchRowsWhole(base, rows, gone);
-  const out = base.slice();
-  let t = tail;
-  const at = (id: number) => {
-    let lo = 0, hi = t;
-    while (lo < hi) { const m = (lo + hi) >> 1; if (out[m].id < id) lo = m + 1; else hi = m; }
-    if (lo < t && out[lo].id === id) return lo;
-    for (let k = t; k < out.length; k++) if (out[k].id === id) return k;
-    return -1;
-  };
-  for (const id of gone) { const k = at(id); if (k >= 0) { out.splice(k, 1); if (k < t) t--; } }
-  const added: T[] = [];
-  for (const r of rows) { const k = at(r.id); if (k >= 0) out[k] = r; else added.push(r); }
-  // (as the pass did: before the bus stops that end the list once the others are in)
-  let end = out.length;
-  while (end > 0 && out[end - 1].bus) end--;
-  for (const r of added) {
-    let lo = 0, hi = end;
-    while (lo < hi) { const m = (lo + hi) >> 1; if (out[m].id < r.id) lo = m + 1; else hi = m; }
-    out.splice(lo, 0, r);
-    end++;
-  }
-  if (import.meta.env.DEV && checkPatches() && !sameObjects(out, patchRowsWhole(base, rows, gone))) console.error("T-4284 check: the rows patched by binary search differ from a whole pass");
-  return out;
-}
-/** T-4284: the index of the row with id `id` in `rows` (the model's order: by id, perhaps a tail that is not), -1 if none */
-function rowAt(rows: readonly { id: number }[], id: number): number {
-  let lo = 0, hi = rows.length;
-  while (lo < hi) { const m = (lo + hi) >> 1; if (rows[m].id < id) lo = m + 1; else hi = m; }
-  if (lo < rows.length && rows[lo].id === id) return lo;
-  for (let k = rows.length - 1; k >= 0; k--) if (rows[k].id === id) return k;
-  return -1;
-}
-/** T-4284: `last` (a state's rows as held) with the delta's `rows` in place of theirs; with `ids` (every id, in order) the
- * new ones (`added`) put where `ids` has them and those left out dropped, their ids pushed on `gone`. A walk of both id
- * lists and no lookup a row; null when the held rows do not follow `ids` in order (the caller looks every row up). */
-function laidRows<T extends { id: number }>(last: readonly T[], rows: readonly T[], ids: readonly number[] | null, added: ReadonlySet<number>, gone: number[]): T[] | null {
-  if (!ids) {
-    const out = last.slice();
-    for (const r of rows) { const k = rowAt(last, r.id); if (k >= 0) out[k] = r; }
-    return out;
-  }
-  const fresh = new Map<number, T>();
-  for (const r of rows) if (added.has(r.id)) fresh.set(r.id, r);
-  const out: T[] = new Array(ids.length);
-  let j = 0;
-  for (let i = 0; i < ids.length; i++) {
-    const id = ids[i];
-    if (j < last.length && last[j].id === id) { out[i] = last[j++]; continue; }
-    const r = fresh.get(id);
-    if (r) { out[i] = r; continue; }
-    while (j < last.length && last[j].id !== id) gone.push(last[j++].id);
-    if (j >= last.length) return null;
-    out[i] = last[j++];
-  }
-  while (j < last.length) gone.push(last[j++].id);
-  // the rows that changed in place, found by id
-  for (const r of rows) {
-    if (fresh.has(r.id)) continue;
-    const k = rowAt(out, r.id);
-    if (k < 0) return null;
-    out[k] = r;
-  }
-  return out;
-}
-/** whether a list's rows before `tail` ascend by id, found once per list */
-const headsUp = new WeakMap<readonly unknown[], boolean>();
-function headAscends(rows: readonly { id: number }[], tail: number): boolean {
-  let up = headsUp.get(rows);
-  if (up === undefined) {
-    up = true;
-    for (let i = 1; i < tail; i++) if (!(rows[i - 1].id < rows[i].id)) { up = false; break; }
-    headsUp.set(rows, up);
-  }
-  return up;
-}
-function patchRowsWhole<T extends { id: number; bus?: boolean }>(base: readonly T[], rows: readonly T[], gone: readonly number[]): T[] {
-  const by = new Map(rows.map((r) => [r.id, r])), drop = new Set(gone), used = new Set<number>();
-  const out: T[] = [];
-  for (const r of base) {
-    if (drop.has(r.id)) continue;
-    const n = by.get(r.id);
-    if (n) used.add(r.id);
-    out.push(n ?? r);
-  }
-  let end = out.length;
-  while (end > 0 && out[end - 1].bus) end--;
-  for (const r of rows) {
-    if (used.has(r.id)) continue;
-    let lo = 0, hi = end;
-    while (lo < hi) { const m = (lo + hi) >> 1; if (out[m].id < r.id) lo = m + 1; else hi = m; }
-    out.splice(lo, 0, r);
-    end++;
-  }
-  return out;
-}
-
-/** T-4150 stage 2: the passages, separated pairs and buildings as last given, so a world whose lists are the same has the
- * same arrays (readers skip their work on them by identity: the bus layer's, the complexes') */
-const sameLists = { links: { flat: [] as number[], pairs: [] as [string, string][] }, apart: { flat: [] as number[], pairs: [] as [string, string][] }, joins: { flat: [] as number[], pairs: [] as [string, string][] }, buildings: undefined as ClockState["buildings"] };
-function pairsKept(flat: number[], k: "links" | "apart" | "joins", keep: boolean): [string, string][] {
-  const was = sameLists[k];
-  if (flat.length === was.flat.length && flat.every((v, i) => v === was.flat[i])) return was.pairs;
-  const pairs = pairsOf(flat);
-  if (keep) sameLists[k] = { flat, pairs };
-  return pairs;
-}
-/** T-4080: the named bus stops as last given: the same array while the names and places are the same */
-let keepsLast: ClockState["keeps"];
-function keepsKept(k: ClockState["keeps"], keep: boolean): ClockState["keeps"] {
-  if (!k?.length) return undefined;
-  if (keepsLast && keepsLast.length === k.length && k.every((x, i) => x.id === keepsLast![i].id && x.x === keepsLast![i].x && x.y === keepsLast![i].y && x.name === keepsLast![i].name && x.links.length === keepsLast![i].links.length && x.links.every((v, j) => v === keepsLast![i].links[j]))) return keepsLast;
-  if (keep) keepsLast = k;
-  return k;
-}
-function buildingsKept(b: ClockState["buildings"], keep: boolean): ClockState["buildings"] {
-  if (!b?.length) return undefined;
-  if (sameLists.buildings && sameBuilt(sameLists.buildings, b)) return sameLists.buildings;
-  if (keep) sameLists.buildings = b;
-  return b;
-}
-
-/** T-4150 stage 2: each period's track at capacity as last made: the same map while the state's figures are the same */
-const fullTrackLast: { v: Float64Array; m: Map<number, { rho: number; tph: number }> }[] = [];
-function fullTrackKept(v: Float64Array, p: number, keep: boolean): Map<number, { rho: number; tph: number }> {
-  const was = fullTrackLast[p];
-  if (was && was.v.length === v.length && was.v.every((x, i) => x === v[i] || (x !== x && v[i] !== v[i]))) return was.m;
-  const m = new Map<number, { rho: number; tph: number }>();
-  for (let k = 0; k + 2 < v.length; k += 3) m.set(v[k], { rho: v[k + 1], tph: v[k + 2] });
-  if (keep) fullTrackLast[p] = { v, m };
-  return m;
-}
-
-/** T-4284: the node rows a state or click world may differ by from the last kept world's (`lastNodeRows`), by id */
-type NodeStep = ReadonlySet<number>;
-/** T-4284: the edge and node rows a state or click world may differ by from the last kept world's */
-type RowStep = { edges: ReadonlySet<number>; nodes: NodeStep };
-type NodeRow = ClockState["nodes"][number];
-const stationOf = (n: NodeRow): StationInput => {
-  let v = stationViews.get(n);
-  if (!v) stationViews.set(n, v = {
-    id: String(n.id), num: n.id, name: n.name, lng: n.lng, lat: n.lat, x: n.x, y: n.y, level: n.level as any, length: n.platform, built: n.stationBuilt, off: n.stationOff, upgrades: n.upgrades, heading: n.heading, ...(n.fare ? { fare: n.fare } : {}), ...(n.named ? { named: true as const } : {}), ...(n.own ? { unbound: true as const } : {}), ...(n.hub !== undefined ? { hub: n.hub } : {}), ...(n.line ? { line: n.line } : {}), ...(n.port ? { port: n.port } : {}), ...(n.brtStation ? { brt: true as const } : {}), ...(n.kind === 2 || n.kind === 3 ? { tram: true as const } : {}),
-    ...(n.one ? { one: n.one } : {}), ...(n.oneHeading !== undefined ? { oneHeading: n.oneHeading } : {}), ...(n.onePlatform ? { onePlatform: true as const } : {}),
-    ...(n.upgradeUpkeep ? { upgradeUpkeep: n.upgradeUpkeep } : {}),
-  });
-  return v;
-};
-const nodeOf = (n: NodeRow): TrackNode => {
-  let v = nodeViews.get(n);
-  if (!v) nodeViews.set(n, v = { id: n.id, x: n.x, y: n.y, lng: n.lng, lat: n.lat, level: n.level as any, ports: n.ports, builtPorts: n.builtPorts, flying: n.flying, platform: n.platform, ...(n.bus ? { bus: true as const } : {}), ...(n.port ? { port: true as const } : {}), ...(n.brtStation ? { brtStation: true as const } : {}), ...(n.kind ? { kind: n.kind } : {}), ...(n.anchor !== undefined ? { anchor: n.anchor } : {}), ...(n.slots ? { slots: n.slots } : {}) });
-  return v;
-};
-/** whether `lastStations` ascend by number (a laid list does when the one it was laid on did) */
-let lastStationsUp = true;
-/** T-4284: the row of node `id` in `rows` (the model's order: by id, the bus stops that are no station last), where its
- * bus stops start */
-function rowIn(rows: readonly NodeRow[], tail: number, id: number): NodeRow | undefined {
-  let lo = 0, hi = tail;
-  while (lo < hi) { const m = (lo + hi) >> 1; if (rows[m].id < id) lo = m + 1; else hi = m; }
-  if (lo < tail && rows[lo].id === id) return rows[lo];
-  for (let k = tail; k < rows.length; k++) if (rows[k].id === id) return rows[k];
-  return undefined;
-}
-const busTail = (rows: readonly NodeRow[]) => { let t = rows.length; while (t > 0 && rows[t - 1].bus) t--; return t; };
-/** T-4284: the last kept world's stations with the rows `ids` names laid in; null when the order cannot be kept so */
-function laidStations(rows: readonly NodeRow[], ids: NodeStep): StationInput[] | null {
-  if (!lastStationsUp) return null;
-  const out = lastStations.slice(), t = busTail(rows);
-  for (const id of [...ids].sort((a, b) => a - b)) {
-    const r = rowIn(rows, t, id);
-    if (r?.bus && r.platform > 0) return null;
-    const v = r && r.platform > 0 ? stationOf(r) : null;
-    let lo = 0, hi = out.length;
-    while (lo < hi) { const m = (lo + hi) >> 1; if (out[m].num < id) lo = m + 1; else hi = m; }
-    const has = lo < out.length && out[lo].num === id;
-    if (v) { if (has) out[lo] = v; else out.splice(lo, 0, v); }
-    else if (has) out.splice(lo, 1);
-  }
-  return out;
-}
-/** T-4284: the last kept world's nodes with the rows `ids` names laid in, in the rows' order; null when that order needs
- * the map made again (a bus stop changed, or a new node not after the others by id) */
-function laidNodes(rows: readonly NodeRow[], ids: NodeStep): Map<number, TrackNode> | null {
-  const m = new Map(lastNodeMap), t = busTail(rows), added: number[] = [];
-  for (const id of ids) {
-    const r = rowIn(rows, t, id);
-    if (r?.bus || lastNodeMap.get(id)?.bus) return null;
-    if (!r) { m.delete(id); continue; }
-    if (!m.has(id)) added.push(id);
-    m.set(id, nodeOf(r));
-  }
-  if (added.length) {
-    added.sort((a, b) => a - b);
-    for (let k = 0; k < added.length; k++) if (rows[t - added.length + k]?.id !== added[k]) return null;
-    // (the bus stops stay last)
-    for (let k = t; k < rows.length; k++) { const id = rows[k].id, v = m.get(id)!; m.delete(id); m.set(id, v); }
-  }
-  return m;
-}
-
-/** `keep` false (T-4214, the tools' patched world): the views made are not kept for the next state's to reuse. `step`
- * (T-4284): the edge and node ids its rows may differ by from the last kept world's, whose edges, stations and nodes it is
- * then laid on */
-function toWorld(s: ClockState, keep = true, step?: RowStep | null): WorldView {
-  const laidS = step ? laidStations(s.nodes, step.nodes) : null;
-  let stations: StationInput[] = laidS ?? s.nodes.filter((n) => n.platform > 0).map(stationOf);
-  if (import.meta.env.DEV && laidS && checkPatches() && !sameObjects(laidS, s.nodes.filter((n) => n.platform > 0).map(stationOf))) console.error("T-4284 check: the stations laid on the last world's differ from a whole build");
-  if (sameObjects(stations, lastStations)) stations = lastStations;
-  else if (keep) {
-    lastStationsUp = laidS ? lastStationsUp : ascendingBy(stations, (x) => x.num);
-    lastStations = stations;
-  }
-  // T-3333: a line run on both pairs and its hidden twin keep a row each, so every sum counts both; the twin
-  // is marked for the lists to leave out, its line for its panel to add it in
-  const twinOfLine = new Map<number, number>(), twins = new Map<string, string>();
-  for (const l of s.lines) if (l.twinOf !== undefined) { twinOfLine.set(l.twinOf, l.id); twins.set(String(l.id), String(l.twinOf)); }
-  let lines: LineInput[] = s.lines.map((l) => {
-    let v = lineViews.get(l);
-    if (!v) lineViews.set(l, v = {
-      id: String(l.id), num: l.id, letter: l.letter || letterOf(l.name), symbol: l.letter, name: l.name, colour: l.colour, stops: l.stops.map(String),
-      ...(l.planStops ? { planStops: l.planStops.map(String), stopStart: l.stopStart ?? 0 } : {}),
-      ...(l.group ? { group: l.group, groupName: l.groupName, groupSymbol: l.groupSymbol, groupColour: l.groupColour, ...(l.outer.length ? { outer: l.outer } : {}) } : {}),
-      tph: { high: l.tph[0], medium: l.tph[1], low: l.tph[2] },
-      tphP: l.tphP,
-      ...(l.twinOf !== undefined ? { twinOf: String(l.twinOf) } : {}),
-    });
-    return v;
-  });
-  if (sameObjects(lines, lastLines)) lines = lastLines;
-  else if (keep) lastLines = lines;
-  const lineStats: Record<string, LineStats> = {};
-  for (const l of s.lines) {
-    const had = statsViews.get(l), twin = twinOfLine.has(l.id) ? String(twinOfLine.get(l.id)) : undefined;
-    if (had && had.twin === twin) {
-      lineStats[String(l.id)] = had;
-      continue;
-    }
-    statsViews.set(l, lineStats[String(l.id)] = { ...statsOf(l), ...(twin ? { twin } : {}) });
-  }
-  function statsOf(l: ClockLine): LineStats {
-    return {
-      status: l.running ? "running" : l.ok || (!l.broken && l.stops.length < 2) ? "planned" : "broken",
-      km: l.lengthM / 1000,
-      fromStartS: l.fromStart[0] ?? [],
-      fromStartByLevel: l.fromStart,
-      roundTripS: l.roundTrip[0],
-      roundTripByLevel: l.roundTrip,
-      trainsNeeded: l.trains,
-      autoS: l.auto,
-      delayS: l.delay,
-      cars: l.cars,
-      carsSet: l.carsSet,
-      fast: l.fast,
-      tram: l.tram,
-      upkeep: l.upkeep * 1e6,
-      stretches: Array.from({ length: l.stretchSpeeds.length / 3 }, (_, k) => ({ reached: l.stretchSpeeds[3 * k], limit: l.stretchSpeeds[3 * k + 1], why: l.stretchSpeeds[3 * k + 2] })),
-      stopS: l.stopS,
-      path: l.path,
-      ...(l.back?.length ? { back: l.back } : {}),
-      dwellS: l.dwell,
-      turnaroundS: l.turnaround,
-      shift: l.shift,
-      passed: Array.from({ length: l.passed.length >> 1 }, (_, k) => ({ gap: l.passed[k * 2], node: l.passed[k * 2 + 1] })),
-      reversals: l.reversals,
-      endTurns: l.endTurns,
-      oneWayAt: Object.fromEntries(Array.from({ length: l.ways.length >> 1 }, (_, k) => [String(l.ways[2 * k]), l.ways[2 * k + 1]])),
-      ...(l.backStops?.length ? { backStops: l.backStops.map(String) } : {}),
-      ...(l.oneStops?.length ? { oneStops: l.oneStops.map(String) } : {}),
-      ...(l.vias?.length ? { vias: viasOf(l.vias) } : {}),
-      ...(l.stopOnly?.length ? { stopOnly: Object.fromEntries(Array.from({ length: l.stopOnly.length >> 1 }, (_, k) => [String(l.stopOnly![2 * k]), l.stopOnly![2 * k + 1] as StopOnly])) } : {}),
-      ...(l.stopPicks?.length ? { stopPicks: stopPicksOf(l.stopPicks) } : {}),
-      hand: l.hand,
-      ...(l.exact ? { exact: l.exact } : {}),
-      loop: l.loopKind === 1 ? "circle" : l.loopKind === 2 ? "balloon" : null, // i18n-ignore
-      oneWay: l.oneWay,
-      ...(l.oneWayByTrack ? { oneWayByTrack: true as const } : {}),
-      limit: l.limit,
-      ...(l.fareDist ? { fareDist: true as const } : {}),
-      ...(l.weekend ? { weekend: l.weekend } : {}),
-      ...(l.restTph ? { restTph: l.restTph } : {}),
-      ...(l.pairs ? { pairs: l.pairs } : {}),
-      ...(l.twinOf !== undefined ? { twinOf: String(l.twinOf) } : {}),
-      periods: l.periods,
-      periodsOwn: l.periodsOwn,
-      hours: l.hours,
-      hoursOwn: l.hoursOwn,
-      ...(l.rows ? { rows: rowFigsOf(l.rows) } : {}),
-      ...(l.bus ? { bus: l.bus } : {}),
-    };
-  }
-  const edges = timed("world.edges", () => edgesOf(s, keep, step?.edges));
-  // the last map while the rows are the same, so the snap's node grid (map/snapIndex.ts) stays
-  let nodes = lastNodeMap;
-  if (!sameObjects(s.nodes, lastNodeRows)) {
-    const laid = step ? laidNodes(s.nodes, step.nodes) : null;
-    nodes = laid ?? new Map<number, TrackNode>(s.nodes.map((n) => [n.id, nodeOf(n)]));
-    if (import.meta.env.DEV && laid && checkPatches()) {
-      const whole = [...s.nodes.map((n) => [n.id, nodeOf(n)] as const)], got = [...laid];
-      if (whole.length !== got.length || whole.some(([id, v], i) => got[i][0] !== id || got[i][1] !== v)) console.error("T-4284 check: the nodes laid on the last world's differ from a whole build");
-    }
-    if (keep) {
-      lastNodeRows = s.nodes;
-      lastNodeMap = nodes;
-    }
-  }
-  return {
-    version: s.version,
-    periods: s.periods,
-    hours: s.hours,
-    capacity: s.markers,
-    flatLoads: s.flatLoads,
-    fullTrack: (s.fullTrack ?? []).map((v, p) => fullTrackKept(v, p, keep)),
-    turnLimits: turnLimitsOf(s.turnLimits),
-    save: { cash: s.cash * 1e6, stations, lines, links: pairsKept(s.links ?? [], "links", keep), ...(s.apart?.length ? { apart: pairsKept(s.apart, "apart", keep) } : {}), ...(s.joins?.length ? { joins: pairsKept(s.joins, "joins", keep) } : {}), ...(s.buildings?.length ? { buildings: buildingsKept(s.buildings, keep) } : {}), ...(s.keeps?.length ? { keeps: keepsKept(s.keeps, keep) } : {}) },
-    lineStats,
-    twins,
-    edges,
-    nodes,
-    money: {
-      builtValue: s.builtCost * 1e6, blueprintCost: s.blueprintCost * 1e6,
-    },
-    canUndo: s.canUndo,
-    canRedo: s.canRedo,
-  };
-}
-
 let current: ClockClient | null = null;
 
-/** Download the game as a file (T-029). */
-export function exportGame() {
-  current?.post({ kind: "export" });
-}
-/** T-1447: the picked track and stations copied into game `origin` as blueprint waiting for its next load, named after
- * `from`; `left`: picked pieces and stations the copy left out. Not ok with no game, nothing copyable or no storage. */
-const copies = new Map<number, (a: { ok: boolean; left: number }) => void>();
-let copySeq = 0;
-export function copyTo(origin: string, from: string, edges: number[], stations: number[]): Promise<{ ok: boolean; left: number }> {
-  if (!current) return Promise.resolve({ ok: false, left: 0 });
-  const seq = ++copySeq;
-  return new Promise((done) => {
-    const late = setTimeout(() => copies.get(seq)?.({ ok: false, left: 0 }), 60_000);
-    copies.set(seq, (a) => { clearTimeout(late); copies.delete(seq); done(a); });
-    current!.post({ kind: "copyTo", seq, origin, from, edges, stations });
-  });
-}
-/** T-3115: the game in hand's save bytes, for a Community share; null with no game. */
-let shareExport: ((bytes: Uint8Array | null) => void) | null = null;
-export function exportForShare(): Promise<Uint8Array | null> {
-  if (!current || shareExport) return Promise.resolve(null);
-  return new Promise((done) => {
-    const late = setTimeout(() => shareExport?.(null), 60_000);
-    shareExport = (b) => { clearTimeout(late); shareExport = null; done(b); };
-    current!.post({ kind: "export", share: true });
-  });
-}
-/** T-3257: view a shared network (bytes `game/sharedSave.ts` checked): the game in hand is saved and the page reloads
- * into the network, held in no slot until the player saves it as `name` (T-3115 opened it as a copy in a new slot);
- * from the start menu, with no game in hand, it waits in storage for the reloaded page. A reason to show when it
- * cannot go, "" once it goes, null when the player chose to stay on a viewed game.
- * T-3851: `trips` false opens it without calculating trips (`?trips=off`), so no memory check: the demand workers
- * are what a big game's memory goes to. `ask` false skips the question before leaving a viewed game (the same
- * network calculated). */
-export async function openView(bytes: Uint8Array, name: string, trips = true, ask = true): Promise<string | null> {
-  if (trips) {
-    const why = await saveRefusal({ bytes });
-    if (why && !why.soft) return why.text;
-  }
-  if (ask && !await leaveViewed()) return null;
-  const pending: PendingLoad = { kind: "import", bytes, name, from: saveSlotsState.peek().active, view: true };
-  // T-4002: a viewed network opens paused
-  const params: Record<string, string> = trips ? { load: "file", paused: "1" } : { load: "file", trips: "off", paused: "1" };
-  if (current?.running) { switchNow(params, pending); return ""; }
-  if (!await writePending(pending)) return t("clockClient.noStorage");
-  location.replace(pageWith(params));
-  return "";
-}
-/** T-3851: the game in hand, opened without calculating trips, opened again with them: a viewed network goes with its
- * edits, a saved game is saved and reopened. A reason to show when it cannot go, "" once it goes. */
-export async function calculateTrips(): Promise<string> {
-  const v = saveSlotsState.peek().viewing;
-  if (!v) {
-    const key = saveSlotsState.peek().active;
-    if (!key) return t("clockClient.noStorage");
-    const why = await saveRefusal({ key });
-    if (why && !why.soft) return why.text;
-    switchNow({ slot: key });
-    return "";
-  }
-  const bytes = await exportForShare();
-  if (!bytes) return t("clockClient.reopenFailed");
-  return await openView(bytes, v.name, true, false) ?? "";
-}
-/** T-3257: before a viewed network (never saved) gives way to another game or the start menu, the player is asked;
- * true to go on. True at once for any other game. */
-export function leaveViewed(): Promise<boolean> {
-  const v = saveSlotsState.peek().viewing;
-  // a network not edited since it opened loses nothing
-  if (!v || !current?.running || !world.peek()?.canUndo) return Promise.resolve(true);
-  return new Promise((done) => {
-    ask.value = { text: t("clockClient.leaveView", { name: v.name }), yes: t("clockClient.leaveViewYes"), no: t("clockClient.leaveViewNo"), run: () => done(true), stay: () => done(false) };
-  });
-}
-/** A save's bytes, in parts (T-3869: put in the file one by one, never joined here), downloaded as
- * "trainsworld-<name>-day-<day>.save". */
-export function downloadSave(parts: Uint8Array[], name: string, day: number, slot?: string) {
-  markDownloaded(slot); // T-1832: the "saved in this browser only" card has nothing more to say
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob(parts as BlobPart[], { type: "application/octet-stream" }));
-  const named = name.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "")
-    .replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "").replace(/-+/g, "-").replace(/^-|-$/g, "");
-  a.download = `trainsworld-${named || "game"}-day-${day}.save`; // i18n-ignore
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-}
-/** T-1395: a saved game not being played downloaded as its last save in this browser; false if it
- * could not be read. */
-export async function exportSlot(slot: SaveSlot): Promise<boolean> {
-  const stored = await readStored(slot.key).catch(() => null);
-  if (!stored) return false;
-  downloadSave([stored.bytes], slot.name, stored.day, slot.key);
-  return true;
-}
-/** Load a save file the player picked, into a new slot named after the file (T-743).
- * `version`: the file is a version of that game (an account backup, T-2037), else a game of its own. */
-export async function importGame(file: File, version?: { origin: string; edit: number }) {
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  if (await ifItFits({ bytes })) switchGame({ load: "file" }, { kind: "import", bytes, name: file.name.replace(/\.save$/i, ""), from: saveSlotsState.peek().active, ...version });
-}
-/** T-1612: a save file picked on the start menu, where no game is in hand to reload from: its game is
- * left in storage as after `switchGame`, and the menu's pick is `{ pending: true }`. A reason (to show)
- * when the file cannot open. */
-export async function fileChoice(file: File, version?: { origin: string; edit: number }, warn?: boolean): Promise<GameChoice | string | { warn: string }> {
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  try { await decodeSave(bytes); } catch (err) { return isDamagedError(err) ? t("clockWorker.saveDamaged") : isNewerError(err) ? t("clockWorker.newer") : isUncheckedError(err) ? loadFailText(String(err)) : t("clockClient.notSave"); }
-  const why = await saveRefusal({ bytes }, warn);
-  if (why) return why.soft ? { warn: why.text } : why.text;
-  if (!await writePending({ kind: "import", bytes, name: file.name.replace(/\.save$/i, ""), from: "", ...version })) return t("clockClient.noStorage");
-  return { pending: true };
-}
-/** T-2037: a backup of slot `from` opened from the start menu, as `fileChoice` does a file. */
-export async function backupChoice(key: string, from: string): Promise<GameChoice | string> {
-  const why = await saveRefusal({ key });
-  if (why) return why.text;
-  if (!await writePending({ kind: "restore", key, from })) return t("clockClient.noStorage");
-  return { pending: true };
-}
-/** Start a new game in a new slot (T-743), named after its start (T-728) unless `name` is given. T-3478: the
- * game in hand is saved and the page goes to the start menu (`?next=new`), which starts the new game as its
- * own New game does, so a start that fails ends there, never in the game left. */
-export function newGame(game?: NewGameSpec, name = "", at?: { center: [number, number]; zoom: number } | null) {
-  const spec = game ?? { mode: "normal" };
-  switchGame({ next: "new", mode: spec.mode, ...(spec.start ? { city: spec.start } : {}), ...(spec.real ? { real: "1" } : {}), ...(at ? { at: [...at.center, at.zoom].join(",") } : {}) }, { kind: "new", spec, name });
-}
 /** T-3479: fetch the terrain that failed again now. */
 export function retryGround() {
   current?.post({ kind: "retryGround" });
 }
 
-/** T-1196: the URL switches that say which game a page opens (ui/StartMenu.tsx `choiceFromUrl`) */
-export const CHOICE_PARAMS = ["new", "city", "mode", "synth", "demandTest", "continue", "slot", "load", "real", "next", "at", "trips"];
-/** This page's URL with `params` in place of its game switches; none: the start menu (`?paused=1`, a
- * check's paused clock, stays with a game and goes with the menu). */
-export function pageWith(params: Record<string, string>): string {
-  const u = new URL(location.href);
-  for (const k of CHOICE_PARAMS) u.searchParams.delete(k);
-  if (!Object.keys(params).length) u.searchParams.delete("paused");
-  for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
-  return u.href;
-}
-/** T-1196: another game replaces this one by reloading the page into it, which frees everything the
- * last one held (its demand workers' memory never shrinks while they live: 2.5 GB each after all of
- * China). The game in hand is saved first; if it cannot be, the player is told and stays. */
-export function switchGame(params: Record<string, string>, pending?: PendingLoad) {
-  void leaveViewed().then((go) => { if (go) switchNow(params, pending); });
-}
-function switchNow(params: Record<string, string>, pending?: PendingLoad) {
-  current?.leave(pending, () => location.replace(pageWith(params)));
-}
-/** T-3932: whether `reloadIntoGame` can reload back into this exact game (false while the slot state is still
- * arriving so a shared network's `viewing` flag is known, while viewing a shared network, or on an empty unwritten new
- * game that has nothing saved yet). */
-export function canReloadIntoGame(): boolean {
-  const st = saveSlotsState.value;
-  if (gameStamp.value === 0 || st.game !== gameStamp.value || st.viewing) return false;
-  if (st.active) {
-    if (st.at > 0 || st.slots.some((s) => s.key === st.active)) return true;
-    const w = world.value;
-    return !!w && (w.nodes.size > 0 || w.save.lines.length > 0);
-  }
-  const q = new URLSearchParams(location.search);
-  return CHOICE_PARAMS.some((k) => q.has(k));
-}
-/** T-2867, T-3932: save and reload back into the same game through `leave()` (waits for the real write, refuses with
- * the save-failure notice if blocked or failed, and reloads with this game's own `?slot=` rather than `?continue=1`).
- * `before` runs only once the save has succeeded, right before navigating. */
-export function reloadIntoGame(before?: () => void, tolerant = false) {
-  const st = saveSlotsState.peek();
-  const q = new URLSearchParams(location.search);
-  const test = q.get("new") === "1" || q.get("synth") === "1" || q.get("demandTest") === "1";
-  const w = world.peek();
-  const hasSlot = !!st.active && !st.viewing && !test && (st.at > 0 || st.slots.some((s) => s.key === st.active) || !!w && (w.nodes.size > 0 || w.save.lines.length > 0));
-  const to = hasSlot ? pageWith({ slot: st.active }) : location.href;
-  const go = () => {
-    before?.();
-    if (to === location.href) location.reload();
-    else location.replace(to);
-  };
-  if (tolerant) saveOrGo(go);
-  else if (current?.running) current.leave(undefined, go);
-  else go();
-}
-/** T-4408: the failure screen's buttons must never do worse than a plain reload: the game is saved through `leave()`
- * only if the worker can hear it, and `go` runs at once if the save fails (its notice is up) or after 10 s of no answer. */
-const SAVE_WAIT_MS = 10_000;
-function saveOrGo(go: () => void) {
-  if (!current?.canLeave) return go();
-  let gone = false;
-  const once = () => { if (!gone) { gone = true; go(); } };
-  current.leave(undefined, once, undefined, once);
-  setTimeout(once, SAVE_WAIT_MS);
-}
-/** T-4408: the page gave up waiting for a `saveThen` and plays on: the clock worker holds its slot again, after that
- * leave has let it go. */
-export function stayInSlot() {
-  current?.abandonLeave();
-  current?.post({ kind: "stay" });
-}
-/** T-4408: `go` runs once the game in hand is saved through `leave()`; `failed` runs instead if it could not be (the
- * notice is up). With no game running yet, `go` runs at once. */
-export function saveThen(go: () => void, failed?: () => void) {
-  if (current?.running) current.leave(undefined, go, undefined, failed);
-  else go();
-}
-/** The page reloads to the start menu; a page already at that address (it came without a game switch) is reloaded, since replacing it with itself would not be (T-1852). */
-function toStartMenu() {
-  const to = pageWith({});
-  if (to === location.href) location.reload();
-  else location.replace(to);
-}
-/** T-988: the page goes to the start menu, the game in hand saved and let go first; `then` runs just
- * before the reload, and only if the game could be saved. */
-export function leaveToMenu(then: () => void, tolerant = false) {
-  const go = () => { then(); toStartMenu(); };
-  if (current) void leaveViewed().then((ok) => { if (!ok) return; if (tolerant) saveOrGo(go); else current?.leave(undefined, go); });
-  else go();
-}
-/** T-1197: whether the save fits in this device's memory; if not the player is told why. `then` runs if it does. */
-async function ifItFits(src: { bytes: Uint8Array } | { key: string }, then?: () => void): Promise<boolean> {
-  const why = await saveRefusal(src);
-  if (why) say(why.text, true);
-  else then?.();
-  return !why;
-}
 /** T-728: make the game a sandbox, for good. */
 export function makeSandbox() {
   current?.post({ kind: "sandbox" });
@@ -1057,24 +217,6 @@ export function queryClock(q: Extract<ToClock, { kind: "query" }>["q"], soon = f
 /** T-3297: every train, tram and bus to the other side; the sites the flip fixed and left (`ToClock` "flipSide"). */
 export function flipSide(): Promise<Float64Array | null> {
   return current ? current.flipSide() : Promise.resolve(null);
-}
-
-/** Which game the page opens (T-677). */
-export interface GameChoice {
-  /** `?new=1`: a new game that owns no slot (T-320) */
-  fresh?: boolean;
-  /** the slot to open; absent, the one opened last */
-  slot?: string;
-  /** the start menu's New game beside saved games: a new slot of this name */
-  newSlot?: string;
-  /** a new game: demand opens the viewed zone bare from the start (T-351) */
-  newGame?: boolean;
-  /** how the new game starts (T-728) */
-  game?: NewGameSpec;
-  /** T-1196: the game is the one the saves panel left in storage before the page reloaded */
-  pending?: boolean;
-  /** T-3851: `?trips=off`: the game opens without calculating trips (no demand pool) */
-  noTrips?: boolean;
 }
 
 /** One request in flight to the worker; a newer one replaces a waiting one. */
@@ -1362,177 +504,12 @@ export class ClockClient {
     effect(() => this.post({ kind: "bindNew", on: bindNewStations.value }));
     effect(() => this.post({ kind: "levelReach", all: levelReach.value }));
     current = this;
+    setClockHost(this);
     if (moddedWhy.length) this.post({ kind: "modded", why: moddedWhy });
     if (tripsOff.peek()) this.post({ kind: "moneyFrozen" }); // T-3851
-    // The worker settles money from the clock (T-028, T-284): tell it each time the
-    // clock is set, paused, resumed or sped up.
-    const sendClock = () => this.post({ kind: "clock", t: clock.now(), rate: clock.ticking ? clock.rate() : 0, at: performance.timeOrigin + performance.now(), game: gameStamp.peek() });
-    clock.onChange(sendClock);
-    sendClock();
-    // Fare income from the riders (game/money.ts), whenever riders, fares or lines change.
-    // One table per kind of day (T-260): the worker settles each hour by its own day's.
-    // (T-4150 stage 2: compared by value, not as JSON text)
-    let lastIncome: { per: number[][]; rides: number[][]; lines: IncomePost[] } | null = null;
-    // T-2848: bumped after a rebuild, which cleared the worker's figures for a network that gets no new solve
-    const resend = signal(0);
-    // T-2773: a line already running whose riders are being worked out again ("change") is paid what it last earned
-    // settled, not a half-done answer's (a local solve reads a long line far low): its entries stand in for the new ones.
-    // T-4615: a new line ("build") has nothing settled to stand in, so it is paid on the figures its riders and load show
-    const settledIncome = new Map<string, { perHour: number[]; rides: number[] }[]>();
-    /** T-4284: each line's entry, kept while the money it was made from is the same objects (an edit's lines make new ones) */
-    let incomeEntries = new Map<string, { refs: (LineMoney | undefined)[]; was: unknown; entry: IncomePost }>();
-    const NO_MONEY = { perHour: [] as number[], rides: [] as number[] };
-    effect(() => {
-      void resend.value;
-      const inc = incomeByDay.value, pend = linesPending.value;
-      const per = inc.map((i) => [...i.perHour]), rides = inc.map((i) => [...i.rides]);
-      // every line, in the order the days list them (a kind of day standing in for another is the same object)
-      const ids: string[] = [], live = new Set<string>();
-      inc.forEach((i, d) => { if (inc.indexOf(i) === d) for (const id of i.lines.keys()) if (!live.has(id)) { live.add(id); ids.push(id); } });
-      for (const id of [...settledIncome.keys()]) if (!live.has(id)) settledIncome.delete(id);
-      const next: typeof incomeEntries = new Map(), lines: IncomePost[] = [];
-      for (const id of ids) {
-        const was = settledIncome.get(id), held = pend.get(id) === "change" && !!was;
-        const e = incomeEntries.get(id);
-        let same = !!e && e.was === (held ? was : null);
-        for (let d = 0; same && d < inc.length; d++) if (e!.refs[d] !== inc[d].lines.get(id)) same = false;
-        if (!held) {
-          if (!same) settledIncome.set(id, inc.map((i) => i.lines.get(id) ?? NO_MONEY));
-        } else inc.forEach((i, d) => {
-          const cur = i.lines.get(id), old = was![d];
-          if (!cur || !old) return;
-          for (let p = 0; p < per[d].length; p++) {
-            per[d][p] += (old.perHour[p] ?? 0) - (cur.perHour[p] ?? 0);
-            if (rides[d][p] !== undefined) rides[d][p] += (old.rides[p] ?? 0) - (cur.rides[p] ?? 0);
-          }
-        });
-        // T-293: each line's too, for its fares taken today
-        const got = same ? e! : {
-          refs: inc.map((i) => i.lines.get(id)), was: held ? was : null,
-          entry: {
-            line: Number(id),
-            perHour: inc.map((i, d) => { const cur = i.lines.get(id); return (cur && held ? was![d].perHour : cur?.perHour) ?? (per[0] ?? []).map(() => 0); }),
-            rides: inc.map((i, d) => { const cur = i.lines.get(id); return (cur && held ? was![d].rides : cur?.rides) ?? (per[0] ?? []).map(() => 0); }),
-          },
-        };
-        next.set(id, got);
-        lines.push(got.entry);
-      }
-      incomeEntries = next;
-      const was = lastIncome;
-      if (was && sameBuilt(per, was.per) && sameBuilt(rides, was.rides) && was.lines.length === lines.length && lines.every((x, k) => x === was.lines[k] || sameBuilt(x, was.lines[k]))) return;
-      lastIncome = { per, rides, lines };
-      // T-4284: the lines whose entries changed, with every line's number in order, once the worker holds a table
-      if (!was) this.post({ kind: "income", perHour: per, rides, lines });
-      else {
-        const had = new Set(was.lines), sent = lines.filter((x) => !had.has(x));
-        this.post({ kind: "income", perHour: per, rides, lines: sent, order: lines.map((x) => x.line) });
-        if (import.meta.env.DEV) checkMerged("income", was.lines, sent, lines);
-      }
-    });
-    // T-531: each line's money by region, whenever lines, riders or zone boundaries change it
-    // T-1021: worked out after the state's own frame, in idle time: placing every station and edge
-    // midpoint of a big network was 200 ms of a load's first state, and the ledger only needs them by
-    // the next hour
-    let lastShares = "", sharesSoon = false;
-    const postShares = () => {
-      sharesSoon = false;
-      const lines = [...lineShares.peek()].map(([line, s]) => ({ line, ...s })), upkeep = upkeepShares.peek();
-      const key = JSON.stringify([lines, upkeep]);
-      if (key !== lastShares) {
-        lastShares = key;
-        this.post({ kind: "regionShares", lines, upkeep });
-      }
-    };
-    effect(() => {
-      // what the two shares read; they are worked out later
-      void moneyWorld.value, moneyTerms.value, zonesLoaded.value, mainDemandByDay.value, world.value;
-      if (sharesSoon) return;
-      sharesSoon = true;
-      if (typeof requestIdleCallback === "function") requestIdleCallback(postShares, { timeout: 2000 });
-      else setTimeout(postShares, 100);
-    });
-    // T-684: each line's points by region, whenever riders, lines or zone boundaries change them
-    let lastPoints: typeof linePoints.value | null = null;
-    effect(() => {
-      void resend.value;
-      const lines = linePoints.value, was = lastPoints;
-      // (T-4150 stage 2: an unchanged line's entry is the same object, `linePoints`)
-      if (was && was.length === lines.length && lines.every((x, k) => x === was[k] || sameBuilt(x, was[k]))) return;
-      lastPoints = lines;
-      // T-4284: the lines whose entries changed, with every line's number in order, once the worker holds a table
-      if (!was) this.post({ kind: "points", lines });
-      else {
-        const had = new Set(was), sent = lines.filter((x) => !had.has(x));
-        this.post({ kind: "points", lines: sent, order: lines.map((x) => x.line) });
-        if (import.meta.env.DEV) checkMerged("points", was, sent, lines);
-      }
-    });
-    // the view each kind of day's riders were last sent from; the same view is not sent again (T-1209)
-    let ridersSent: unknown[] = [];
-    // T-715: a load clears the worker's income, shares and points; the next round sends them again
-    // even when they match the last game's
-    this.forgetSent = () => { lastIncome = lastPoints = null; lastShares = ""; ridersSent = []; };
-    // T-685: a region's star, the first time its rail share on the average day (never the day
-    // shown, so switching it earns nothing) reaches the mark in a final result
-    effect(() => {
-      const m = moneyState.value;
-      if (!m) return;
-      // (T-3509: the trips within the zone, those between its far-apart parts included, so never
-      // from figures before the market's result while the game has one)
-      const d = mainDemandByDay.value[AVERAGE_DAY];
-      if (!marketIn(d) && !marketOff()) return;
-      // T-4150: the zones' views once per day's figures, not again with every state's money
-      let zv = d ? starViews.get(d.cities) : undefined;
-      if (d && (!zv || zv.intercity !== d.intercity)) starViews.set(d.cities, zv = { intercity: d.intercity, views: zoneViews(d) });
-      for (const g of goalsDue(zv?.views ?? zoneViews(d), m)) this.post({ kind: "star", ...g });
-    });
-    // Demand's riders for the boarding account (T-164): each new result, every kind of day's
-    // (T-260); the trains and platforms of each hour read their own day's.
-    effect(() => {
-      // T-264, T-1373: a superholiday's days only while one is soon; an empty message clears them,
-      // so the account reads the ordinary day's (track/boarding.rs `kind`)
-      void resend.value;
-      const soon = awaySoon.value, rush = rushSoon.value;
-      mainDemandByDay.value.slice(0, DAY_KINDS.length).forEach((d0, day) => {
-        const own = day === AWAY_DAY ? soon : day === OUT_DAY || day === BACK_DAY ? rush : null;
-        const d = own === false ? { view: null } : d0;
-        if (own !== null && !d.view) {
-          if (ridersSent[day]) this.post({ kind: "riders", packed: new Float32Array(0), day });
-          ridersSent[day] = null;
-          return;
-        }
-        if (d.view && d.view === ridersSent[day]) return;
-        ridersSent[day] = d.view;
-        const packed = d.view ? packRiders(d.view) : null;
-        // T-1255: with the riders who come to the platforms
-        const arrive = packed && d.view ? packArrivals(d.view) : null;
-        if (packed) this.post({ kind: "riders", packed, day, ...(arrive ? { arrive } : {}) }, arrive ? [packed.buffer, arrive.buffer] : [packed.buffer]);
-      });
-    });
-    // T-554: the changes between platforms of the solve shown, for when changing riders reach
-    // their next platform; one question at a time, asked again if the view moved on meanwhile
-    let xferAsked: unknown = null, xferBusy = false;
-    const askTransfers = () => {
-      const dv = demandView.peek();
-      if (xferBusy || !dv || dv === xferAsked) return;
-      xferBusy = true;
-      xferAsked = dv;
-      void platformTransfers().catch(() => null).then((packed) => {
-        xferBusy = false;
-        // a copy: the answer is cached for other askers of the same round
-        if (packed) {
-          const own = packed.slice();
-          this.post({ kind: "transfers", packed: own }, [own.buffer]);
-        } else xferAsked = null;
-        if (demandView.peek() !== dv) askTransfers();
-      });
-    };
-    effect(() => {
-      void resend.value;
-      if (demandView.value) askTransfers();
-    });
-    this.resendFigures = () => { xferAsked = null; resend.value++; };
+    const feeds = attachClockFeeds((msg, transfer) => this.post(msg, transfer), () => gameStamp.peek());
+    this.forgetSent = feeds.forgetSent;
+    this.resendFigures = feeds.resendFigures;
     // Hidden or closing: write the autosave now (T-029).
     document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && this.post({ kind: "flush" }));
     addEventListener("pagehide", () => this.post({ kind: "flush" }));
@@ -1902,8 +879,9 @@ export class ClockClient {
       // T-4150 stage 2: the world says which of its records may differ from the last, for the readers' diffs
       const ids = this.since, next = timed("take.toWorld", () => toWorld(msg.state, true, ids));
       this.since = { edges: new Set(), nodes: new Set() };
-      if (ids && edgeLinesMoved) for (const p of edgeLinesMoved) ids.edges.add(p);
-      noteStep(this.worldBefore, next, ids && { edges: edgeLinesMoved ? ids.edges : null, nodes: ids.nodes });
+      const movedLines = lastEdgeLinesMoved();
+      if (ids && movedLines) for (const p of movedLines) ids.edges.add(p);
+      noteStep(this.worldBefore, next, ids && { edges: movedLines ? ids.edges : null, nodes: ids.nodes });
       world.value = next;
       this.taken = msg.state;
       this.patched = null;
@@ -2126,10 +1104,10 @@ export class ClockClient {
         askBeforeLeaving(msg.on);
         break;
       case "copied":
-        copies.get(msg.seq)?.({ ok: msg.ok, left: msg.left });
+        resolveCopy(msg.seq, { ok: msg.ok, left: msg.left });
         break;
       case "exported": {
-        if (msg.share) { shareExport?.(msg.bytes ?? null); break; }
+        if (msg.share) { resolveShareExport(msg.bytes ?? null); break; }
         if (msg.error) { say(workerText(msg.error), true); break; }
         const { slots, active, viewing } = saveSlotsState.value;
         downloadSave(msg.parts ?? (msg.bytes ? [msg.bytes] : []), viewing?.name || slots.find((s) => s.key === active)?.name || this.cityId, msg.day, active);
