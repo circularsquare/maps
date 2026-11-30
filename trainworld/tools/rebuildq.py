@@ -28,11 +28,14 @@ The queue is notes/rebuildq.json in the main tree, edited by hand, top job first
       "after": ["other-id"],             jobs that must have ended clean first
       "not_before": "2026-11-29T09:00",  local time
       "hold": "Anita: ...",              set: never started (waits on her word, or on something named here)
+      "need_gb": 3,                      disk the job takes before it ends (a rebuild's backup); it starts only when free disk
+                                         stays above MIN_FREE_GB (60) after it
       "est_min": 5}]}
 
 A job starts only when all of these hold (status prints the first that doesn't):
   - no STOP file (data/work/rebuildq/STOP), no landing under way (data/work/landing.lock, as world_run's gate reads it)
   - no claim is waiting in cores.py (cores-waiting.json): claims coming in stop new starts; a running job finishes
+  - the disk keeps MIN_FREE_GB free beyond the job's need_gb (REBUILDQ_MIN_FREE_GB overrides it, for tests)
   - the ledger has the job's cores free and RESERVE_DAY (RESERVE_NIGHT at night) more, for agents' checks
   - a packs writer: no world run owns data/packs (no batch-*, gate-* or packs lock held) and 8800 isn't building
     (data/work/snapbuild.lock, snap8800.py)
@@ -72,10 +75,11 @@ PY = MAPS / "venv" / "Scripts" / "python.exe"
 CORES = _maps / "cores.py"      # this tree's copy; any copy uses the main tree's ledger
 TICK_S = int(os.environ.get("REBUILDQ_TICK", 60))
 RESERVE_DAY, RESERVE_NIGHT = 4, 2
+MIN_FREE_GB = float(os.environ.get("REBUILDQ_MIN_FREE_GB", 60))
 NIGHT = (22, 8)
 KINDS = ("rebuild", "check", "country")
 FIELDS = {"id", "task", "what", "cmd", "cores", "min", "writes", "locks", "backup", "kind", "when", "after",
-          "not_before", "hold", "est_min", "note"}
+          "not_before", "hold", "est_min", "need_gb", "note"}
 NO_WINDOW = 0x08000000
 
 sys.path.insert(0, str(HERE.parent / "pipeline"))
@@ -190,6 +194,9 @@ def why_not(job, rows):
         return "STOP file"
     if lock_file_live(WORK / "landing.lock"):
         return "a landing is under way"
+    free_gb = shutil.disk_usage(TW).free / 1e9
+    if free_gb - job.get("need_gb", 0) < MIN_FREE_GB:
+        return f"{free_gb:.0f} GB of disk free; it needs {job.get('need_gb', 0):g} and {MIN_FREE_GB:g} stay free"
     waiting = ledger.load_waiting()
     if waiting:
         return "a claim is waiting: " + ", ".join(f"{w['name']} ({w['cores']})" for w in waiting)
