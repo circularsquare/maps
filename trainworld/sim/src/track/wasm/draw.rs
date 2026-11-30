@@ -2062,7 +2062,12 @@ impl TrackApi {
         }
         let r = match failed {
             Some(i) => self.done(Err(vec![i])),
-            None => self.attempt(Op::Batch(ops), dry),
+            None => {
+                let (ops, fresh) = self.with_loops(ops, &made);
+                nodes.extend(fresh.0);
+                edges.extend(fresh.1);
+                self.attempt(Op::Batch(ops), dry)
+            }
         };
         if r != 0 || dry {
             self.release(&nodes, &edges);
@@ -2089,6 +2094,43 @@ impl TrackApi {
             self.issues.retain(|i| !matches!(i, Issue::PlatformNotLevel { .. } | Issue::PlatformTooLong { .. } | Issue::PlatformJoint { .. } | Issue::PlatformJunction { .. } | Issue::PlatformStation { .. } | Issue::PlatformCrossing { .. }));
         }
         r
+    }
+
+    /// T-3971: `ops`, an edit leaving stations `made`, with the passing loops it calls for laid in it (`track::loops`):
+    /// each of `made` left on two-way single track with a platform each way stands on double track along its platform.
+    /// Also the node and edge ids the loops' splits take, for the caller to give back where the edit is not made.
+    pub(super) fn with_loops(&mut self, mut ops: Vec<Op>, made: &[u32]) -> (Vec<Op>, (Vec<u32>, Vec<u32>)) {
+        let none = (vec![], vec![]);
+        let Ok(inv) = self.w.sketch(Op::Batch(ops.clone()), false) else { return (ops, none) };
+        let want: Vec<u32> = made.iter().copied().filter(|&n| crate::track::loops::wants_loop(&self.w.net, n)).collect();
+        let plans = crate::track::loops::loop_plans(&self.w.net, &want);
+        let (mut splits, mut parts, mut fresh) = (vec![], vec![], (vec![], vec![]));
+        for p in &plans {
+            let (s, q, f) = self.w.loop_splits(p);
+            splits.extend(s);
+            parts.extend(q);
+            fresh.0.extend(f.0);
+            fresh.1.extend(f.1);
+        }
+        let edges = match parts.is_empty() {
+            true => vec![],
+            false => match self.w.sketch(Op::Batch(splits.clone()), false) {
+                Ok(inv2) => {
+                    let e = self.w.loop_edges(&parts, &|_, _| false);
+                    self.w.unsketch(inv2);
+                    e
+                }
+                Err(_) => vec![],
+            },
+        };
+        self.w.unsketch(inv);
+        if edges.is_empty() {
+            self.release(&fresh.0, &fresh.1);
+            return (ops, none);
+        }
+        ops.extend(splits);
+        ops.extend(edges);
+        (ops, fresh)
     }
 
     /// T-4877: a station placed on node `n`, where two pieces of different track counts meet, stands on the piece with more

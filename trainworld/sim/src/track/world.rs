@@ -704,16 +704,16 @@ impl TrackWorld {
         let mut svc = Service::default();
         svc.moves = net.line_moves.clone();
         let mut w = TrackWorld { net, svc, gap_on: !cfg!(test), gap_left: 0, gap_cache: Default::default(), undo: vec![], redo: vec![], restore_to: None, switching: None, settle_scope: None, settle_edited: vec![], settle_edited_rest: vec![], settle_reshare: vec![], settle_reshare_rest: vec![], off_history: false, svc_rest: None, weekend_as_saved: false, rebuild_all: false, pace_in: vec![], pace_in_rest: vec![], owed: None, owed_done: None, runs: 0 };
-        w.reload_with(merge);
+        w.reload_with(merge, true);
         w
     }
 
     /// Derive everything from the inputs (after a load or a bulk build).
     pub fn reload(&mut self) {
-        self.reload_with(false);
+        self.reload_with(false, false);
     }
 
-    fn reload_with(&mut self, merge: bool) {
+    pub(crate) fn reload_with(&mut self, merge: bool, load: bool) {
         // (everything is worked out below)
         self.owed = None;
         self.owed_done = None;
@@ -732,6 +732,10 @@ impl TrackWorld {
         self.net.keep_backs();
         if merge {
             self.merge_old_stations();
+        }
+        // T-3971: a station saved with its passing loop only drawn gets the loop as real track
+        if load {
+            self.lay_old_loops();
         }
         // T-4772: each line's platform picks as its path and return stop (a save from before them, or one they drifted in)
         self.net.keep_plats();
@@ -3106,7 +3110,7 @@ impl TrackWorld {
     /// `apply_and_derive`, and where `rerouted` and the edit changes the way single track runs
     /// (T-3137), the lines it left running against that way, which it did not break otherwise,
     /// moved through their same stops in the same edit (`way_reroutes`).
-    fn apply_rerouted(&mut self, op: Op, rerouted: bool) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
+    pub(crate) fn apply_rerouted(&mut self, op: Op, rerouted: bool) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
         let broken = rerouted.then(|| self.net.line_broken.clone());
         let (mut inv, mut t, mut der) = self.apply_and_derive(op)?;
         // T-4037: an anchor on a piece the edit laid again (reshaped, joined, levelled) keeps its platforms' middle, by
@@ -3768,7 +3772,9 @@ impl TrackWorld {
                 // T-4037: the anchors on the piece by their records (a batch's ops before this one are not derived)
                 let anchors = n.anchors_by_record(edge);
                 // where the split falls on the piece (its geometry does not change; lengths are derived later)
-                let len1 = n.project(edge, nd.x, nd.y).0;
+                // (from the pieces as the vertices fit them: after an earlier op of the batch on this piece, such as a join,
+                // the stored pieces are the old ones)
+                let len1 = if anchors.is_empty() { n.project(edge, nd.x, nd.y).0 } else { n.project_fitted(edge, nd.x, nd.y).0 };
                 let inv = self.apply_raw(Op::Batch(vec![Op::Node { id: node, data: Some(nd) }, Op::Edge { id: edge, data: Some(first) }, Op::Edge { id: new_edge, data: Some(second) }]))?;
                 let n = &self.net;
                 // those past where it fell (a split snaps its place) go to the second half, and a path's parts

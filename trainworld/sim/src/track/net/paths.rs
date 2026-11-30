@@ -807,6 +807,14 @@ impl Network {
         None
     }
 
+    /// `project` onto edge `e` as its vertices fit it now, for an edit batch whose earlier ops changed the piece and have
+    /// not been derived (a join under a platform, then a split).
+    pub fn project_fitted(&self, e: u32, x: f64, y: f64) -> (f64, f64) {
+        let x = frame::near_x(x, self.node_x[self.edge_a[e as usize] as usize]);
+        let f = geom::with_ramps(self.edge_ramps(e), || self.fit(&self.edge_vertices(e)));
+        geom::project(&f.pieces, x, y)
+    }
+
     /// Where to split an edge at chainage `s` without changing its geometry (notes/T-008.md 4.1):
     /// the new node, the first part (keeps the edge's id) and the second part. A split inside an
     /// arc gets a new PI on each side with the arc's radius; the neighbouring PIs whose legs

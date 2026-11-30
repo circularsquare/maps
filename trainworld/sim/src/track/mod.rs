@@ -62,6 +62,7 @@ pub mod gap_pass;
 pub mod geom;
 pub mod legacy;
 pub mod localtime;
+pub mod loops;
 pub mod lv;
 pub mod move_train;
 pub mod moves;

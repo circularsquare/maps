@@ -946,8 +946,9 @@ impl TrackApi {
                 self.touched.everything();
                 self.kept.everything();
                 self.old_names = level <= save::OLD_BOUND_NAMES;
+                // (a station pinned two-way may now want its passing loop, T-3971: laid by the reload)
                 if level <= save::OLD_STATION_WAYS && self.w.net.pin_station_runs() {
-                    self.w.reload();
+                    self.w.reload_with(false, true);
                 }
                 if reroute_against_ways(&mut self.w.net) | stop_every_pass(&mut self.w.net) | legs::straighten_legs(&mut self.w.net) {
                     self.w.reload();
@@ -2886,6 +2887,8 @@ mod rebuild_tests;
 mod double_tests;
 #[cfg(test)]
 mod onetrack_tests;
+#[cfg(test)]
+mod passloop_tests;
 #[cfg(test)]
 mod tram_tests;
 #[cfg(test)]

@@ -239,7 +239,9 @@ fn t4024_single_with_a_line_both_ways() {
         let (w, e) = (node_near(&a, 0.0, 0.0), node_near(&a, 6000.0, 0.0));
         for n in [w, e] {
             let (px, py) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
+            a.set_station_one(&[px, py]);
             assert_eq!(a.add_station(1, n, px, py, 200, "S".into()), 0, "{}", a.issues());
+            a.set_station_one(&[]);
         }
         let l = line(&mut a, &[w, e]);
         if built {
@@ -333,7 +335,9 @@ fn t4520_built_single_keeps_running_until_construct() {
         let (w, e) = (node_near(&a, 0.0, 0.0), node_near(&a, 6000.0, 0.0));
         for n in [w, e] {
             let (px, py) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
+            a.set_station_one(&[px, py]);
             assert_eq!(a.add_station(1, n, px, py, 200, "S".into()), 0, "{}", a.issues());
+            a.set_station_one(&[]);
         }
         let l = line(&mut a, &[w, e]);
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
@@ -380,62 +384,25 @@ fn t4520_built_single_keeps_running_until_construct() {
     }
 }
 
-/// T-4520 (the branch review's 2): an anchor station on built two-way single track, both platforms on its one track,
-/// keeps them there when a second track is added (nothing paid, none on the planned track), the blueprint total holding
-/// its double-track price; Construct lays them one on each track and charges what the blueprint total said.
-#[test]
-fn t4520_an_anchor_on_built_single_is_paid_on_construct() {
-    let mut a = api(true);
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
-    let (w, e) = (node_near(&a, 0.0, 0.0), node_near(&a, 6000.0, 0.0));
-    for n in [w, e] {
-        let (px, py) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
-        assert_eq!(a.add_station(1, n, px, py, 200, "S".into()), 0, "{}", a.issues());
-    }
-    let p = (0..a.w.net.edge_count() as u32).find(|&x| a.w.net.edge_ok(x)).unwrap();
-    assert_eq!(a.add_station(3, p, 3000.0, 0.0, 200, "M".into()), 0, "{}", a.issues());
-    let m = (0..a.w.net.node_count() as u32).find(|&k| a.w.net.node_ok(k) && a.w.net.anchor_of(k).is_some()).unwrap();
-    let l = line(&mut a, &[w, m, e]);
-    assert_eq!(a.construct_all(), 0, "{}", a.issues());
-    assert!(a.w.svc.lines[l as usize].running);
-    let keys = |a: &TrackApi| a.w.net.station_data(m).unwrap().at.axis.map(|x| match x { Some(PlatformAt::On { key, .. }) => Some(key), _ => None });
-    assert_eq!(keys(&a), [Some(0), Some(0)], "both platforms on the one track");
-    let (cash, built) = (a.cash(), a.costs()[1]);
-    let price = a.preview_add_track(&[p], 0)[0];
-    assert_eq!(a.add_track(&[p], 0), 0, "{}", a.issue_kinds());
-    assert_eq!(a.cash(), cash, "nothing paid");
-    assert!((a.costs()[1] - built).abs() < 1e-6, "the built value unchanged");
-    assert_eq!(keys(&a), [Some(0), Some(0)], "no platform on the planned track");
-    let quote = a.blueprint_cost();
-    assert!((quote - price).abs() < 1e-6, "{quote} of {price}");
-    assert!(a.w.svc.lines[l as usize].running && runs(&a, l));
-    assert_eq!(a.construct_all(), 0, "{}", a.issues());
-    assert!((cash - a.cash() - quote).abs() < 1e-6, "paid {} of the blueprint's {quote}", cash - a.cash());
-    let k = keys(&a);
-    assert!(k[0].is_some() && k[1].is_some() && k[0] != k[1], "one platform on each track: {k:?}");
-    assert!(a.w.svc.lines[l as usize].running && runs(&a, l));
-}
-
-/// Built two-way single track from W to a bare end with the anchor M at 3000 m on it, a line from W calling at M (and on
-/// to E at the end when `e_stop`; M on one track when `one`): the piece and M, and the line.
-fn anchor_on_built_single(e_stop: bool, one: bool) -> (TrackApi, u32, u32, u32) {
+/// Built two-way single track from W to E with the one-track anchor M at 3000 m on it (Single platform, so no loop),
+/// stations at both ends, and a line over all three: the piece and M, and the line.
+fn anchor_on_built_single() -> (TrackApi, u32, u32, u32) {
     let mut a = api(true);
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
     let mut stops = vec![];
-    for (x, on) in [(0.0, true), (6000.0, e_stop)] {
+    for x in [0.0, 6000.0] {
         let n = node_near(&a, x, 0.0);
-        if on {
-            let (px, py) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
-            assert_eq!(a.add_station(1, n, px, py, 200, "S".into()), 0, "{}", a.issues());
-            stops.push(n);
-        }
+        let (px, py) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
+        a.set_station_one(&[px, py]);
+        assert_eq!(a.add_station(1, n, px, py, 200, "S".into()), 0, "{}", a.issues());
+        a.set_station_one(&[]);
+        stops.push(n);
     }
     let p = (0..a.w.net.edge_count() as u32).find(|&x| a.w.net.edge_ok(x)).unwrap();
+    a.set_station_one(&[3000.0, -10.0]);
     assert_eq!(a.add_station(2, p, 3000.0, 0.0, 200, "M".into()), 0, "{}", a.issues());
+    a.set_station_one(&[]);
     let m = (0..a.w.net.node_count() as u32).find(|&k| a.w.net.node_ok(k) && a.w.net.anchor_of(k).is_some()).unwrap();
-    if one {
-        assert_eq!(a.set_station_tracks(m, true), 0, "{}", a.issues());
-    }
     stops.insert(1, m);
     let l = line(&mut a, &stops);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
@@ -447,29 +414,13 @@ fn platform_keys(a: &TrackApi, m: u32) -> [Option<u8>; 2] {
     a.w.net.station_data(m).unwrap().at.axis.map(|x| match x { Some(PlatformAt::On { key, .. }) => Some(key), _ => None })
 }
 
-/// T-4628 (release findings, T-4520): a line turning back at an anchor on built two-way single track is planned on with
-/// the platforms where the edit lays them, so Add a track (its check as Construct will leave the track) and Construct
-/// both go through, on either side, Construct laying one platform on each track.
-#[test]
-fn t4628_a_line_ending_at_an_anchor_on_built_single_takes_a_second_track() {
-    for side in [1, -1] {
-        let (mut a, p, m, l) = anchor_on_built_single(false, false);
-        assert_eq!(a.add_track(&[p], side), 0, "side {side}: {}", a.issue_kinds());
-        assert!(runs(&a, l), "side {side}");
-        assert_eq!(a.construct_all(), 0, "side {side}: {}", a.issue_kinds());
-        let k = platform_keys(&a, m);
-        assert!(k[0].is_some() && k[1].is_some() && k[0] != k[1], "side {side}: one platform on each track: {k:?}");
-        assert!(a.w.svc.lines[l as usize].running && runs(&a, l), "side {side}");
-    }
-}
-
 /// T-4628 (release findings, T-4520): a one-track anchor on built single track keeps its platform on the one track
 /// through Add a track, and at Construct takes the track running the way its trains go (`anchor_at`), whichever side
 /// the new track went.
 #[test]
 fn t4628_a_one_track_anchor_takes_the_track_of_its_way_at_construct() {
     for side in [1, -1] {
-        let (mut a, p, m, l) = anchor_on_built_single(true, true);
+        let (mut a, p, m, l) = anchor_on_built_single();
         let one = a.w.net.station_data(m).unwrap().one;
         assert_eq!(platform_keys(&a, m), if one == 1 { [Some(0), None] } else { [None, Some(0)] });
         assert_eq!(a.add_track(&[p], side), 0, "side {side}: {}", a.issue_kinds());

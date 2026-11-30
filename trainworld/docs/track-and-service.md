@@ -269,7 +269,8 @@ Full design, numbers and sources: `notes/T-008.md`.
   apart, trains keeping right everywhere, T-319). (Anita, 2026-10-08; not individually
   drawn tracks.) **Single track** is the track bar's other count (any track type, T-3352; high-speed track costs 0.9x double and upkeep 0.9x, single tram 0.6x its price): cheaper, one
   track for both directions unless it runs one way (below), with sections split at stations; a
-  single-track station has one shared platform track and gets no passing loop. Built or blueprint single track can be rebuilt as double ("Rebuilding constructed track", 6.4).
+  station on it with a platform each way stands on its passing loop, real double track ("Station templates", T-3971), and a one-track
+  station is a stop where trains cannot pass. Built or blueprint single track can be rebuilt as double ("Rebuilding constructed track", 6.4).
 - **Single track meeting double track** (T-3137, notes/T-3137.md "C2 as built"): where a single-track
   piece's end meets double track at a junction, it **joins one of the double's two tracks**
   (`EdgeData.join` per end: 0 none, 1 the left track looking out from the node along the piece, 2 the
@@ -817,7 +818,19 @@ Full design, numbers and sources: `notes/T-008.md`.
   station bar picks **Side platforms** (the default), **Island platform** or **Single platform** (remembered in the browser).
   On single and double track (each pair of quad) side platforms and an island both put a platform on each track
   (T-4517 "an island is two edges"), told apart by their faces (below); side platforms on two-way single track
-  are a passing loop, an island there is refused (`IslandHere`); a single platform is the one-track station below.
+  lay a **passing loop** in the same edit (T-3971, notes/T-3971.md; `track/loops.rs`): the platform and `RUN_OUT_M` (20 m)
+  past each end become a piece of double track split from the single track, which joins both its tracks at each end, so
+  the station is an ordinary one with a platform each way (several close together share one stretch of double). On
+  constructed track the second track waits in the blueprint beside the first, which runs both ways with both platforms
+  until Construct (as Add a track, T-4520); the edit is priced as that track and a one-track station (a station on a loop, `loops::on_loop`, costs and pays upkeep as on one track; Anita 2026-11-30). A loop is a piece of
+  double track no longer than the longest windows of its stations (`PLATFORM_MAX`), with single track beyond at least one
+  end and nothing double or with a station at the other, so a shorter platform leaves it a loop; a new second track on a piece
+  beside it makes it double track again in the blueprint. A platform lengthened past its loop is refused (`PlatformJoint`). The platform
+  switch to both tracks on single track lays it too (`set_station_tracks`). A saved station with its loop only drawn (from
+  before) has it laid on load, free where the station is built (a blueprint station's second track waits in the blueprint with it;
+  `TrackWorld::lay_old_loops`, after `pin_station_runs` too), its lines keeping their rates. Where a loop cannot be
+  laid (a cut on a ramp, or a line that ran would break), the station keeps the drawn loop: one platform track both ways,
+  the single-track section cut there. An island there is refused (`IslandHere`); a single platform is the one-track station below.
   On one-way single track every template places one platform (T-4675). On 3 or more tracks of one piece the pointer
   picks the tracks, a track still in the blueprint counting as built (T-4849: its platform waits for Construct, is
   never laid onto a blueprint track by an edit, and is charged then): side platforms and an island cover the bar's track count of tracks side by side (2 to
@@ -1130,7 +1143,9 @@ lines is plain track for capacity: a branch no train uses yet does not cut the s
   160, 16 at 320 (T-517). Tram track (both kinds) holds 60 s + v / 0.6 (41 an hour at the street
   tram's 60 km/h), its platform dwell + 60 s (40 an hour at the 30 s dwell), its own crossings
   and junction moves 45 s (T-3125, Anita 2026-11-10)
-- single-track section between passing points (every station but a one-track one, T-3332): run time + 120 s (`SINGLE_TRACK_MARGIN_S`, T-3112, halved by T-4662), counting both directions (a line with one train, on track no other line uses, has no train to keep the margin from and takes the run time alone; T-3201): a headway each way of
+- single-track section between passing points (every station but a one-track one, T-3332; T-3971: held from the stop of
+  the loop station at each end, as while loops were only drawn, `loop_reach`: where the run's entry next to the section is
+  directed track from a station within its platform's reach, `RUN_OUT_M` and `CUT_ROOM_M` of the joint): run time + 120 s (`SINGLE_TRACK_MARGIN_S`, T-3112, halved by T-4662), counting both directions (a line with one train, on track no other line uses, has no train to keep the margin from and takes the run time alone; T-3201): a headway each way of
   about 6 minutes over 1 km, 8 over 2 km, 10 over 5 km, 16 over 10 km; single track that
   runs one way (set, or by its run's joins, 6.1) takes the track-section rule above, per direction
   (T-3094, T-3137)
@@ -2238,8 +2253,8 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   `single_refusal` in `rebuild.rs`, `tracks` 1): the same pick makes every double piece of regular rail single in
   place, both ways (no stored way, no joins), free: built track costs nothing and nothing is refunded, so the quote is
   0 (`rebuild_plan`'s `priced` leaves out a piece whose only change is its count); with a level or type change too,
-  that change is paid as usual at the single track's price. Stations on it become single-track stations, uncharged
-  (a station keeps a double-track platform while any of its track stays double, `node_tracks`). Lines keep running
+  that change is paid as usual at the single track's price. A station with a platform each way keeps its passing loop
+  (T-3971), as a station with passing tracks does below; a one-track station goes single with the rest, uncharged. Lines keep running
   over it at once, now with a shared `SingleTrack` section. Nothing that cannot work on single track is taken away:
   the piece is refused, with its reason (`Issue::NoSingle`), when it meets a flying junction, or has a one-way single piece
   joined to one of its two tracks at an end (a flyover's leg, a lane beside double track). A two-way single piece
@@ -2247,7 +2262,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   (`join_applies`). A piece refused for its count keeps its level and type too. Quad track is two doubles (T-3339,
   Anita 2026-11-12): each picked pair goes single on its own, so quad picked whole becomes two singles side by side
   and one pair picked leaves single beside double; a station on a pair becomes a single-track station. A station with
-  passing tracks (T-3339) stays a double-track passing place: each picked piece at it keeps double track along the
+  passing tracks (T-3339) or a platform each way (T-3971) stays a double-track passing place: each picked piece at it keeps double track along the
   platform's reach and `PASSING_RUN_OUT` (20 m) past it (a station on a piece, T-4518: along its platform and 20 m
   either side), split there in the same edit (`passing_cuts`, `Op::Split`, free), and goes single beyond; a piece too short to split that way (under 10 m of single left), one that will not
   split there (a ramp), or one whose level or type changes in the same rebuild stays double whole, not refused.

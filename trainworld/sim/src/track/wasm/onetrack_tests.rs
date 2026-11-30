@@ -190,12 +190,11 @@ fn on_single_track_it_is_a_stop_with_no_passing() {
 /// 2026-11-13).
 #[test]
 fn on_one_way_single_track() {
-    let (mut a, [_, mid, _]) = run(true, 1, None, false);
+    let (mut a, [_, mid, _]) = run(true, 1, Some(-10.0), false);
     let e = a.w.net.anchor_of(mid).unwrap().0;
     assert_eq!(a.set_edge_oneway(e, 1), 0, "{}", a.issue_kinds());
     assert_ne!(a.w.net.edge_way(e), 0);
-    assert_eq!(a.set_station_tracks(mid, true), 0, "{}", a.issue_kinds());
-    assert_eq!(a.station_one(mid), 2, "one platform, no passing");
+    assert_ne!(a.station_one(mid), 0, "one platform, no passing");
     assert_eq!(a.set_station_tracks(mid, false), 0, "{}", a.issue_kinds());
     assert_eq!(a.station_one(mid), 0);
 }
@@ -208,6 +207,7 @@ fn rebuilding_the_track() {
     let edges: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect();
     assert_eq!(a.rebuild_pieces(&edges, &[], 99.0, 0, 1), 0, "{}", a.issue_kinds());
     assert_eq!(a.station_one(mid), 2, "a stop with no passing");
+    let edges: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect();
     assert_eq!(a.rebuild_pieces(&edges, &[], 99.0, 0, 2), 0, "{}", a.issue_kinds());
     assert_eq!(a.station_one(mid), 0, "both tracks");
 }
@@ -274,14 +274,14 @@ fn a_one_platform_station_pays_six_tenths_upkeep() {
     use crate::track::params::{UPKEEP_ONE_PLATFORM_SHARE as SHARE, UPKEEP_STATION as ST, UPKEEP_STATION_UNDER as UG};
     let (two, [_, mid2, _]) = run(true, 2, None, true);
     let (mut one, [_, mid1, _]) = run(true, 2, Some(-10.0), true);
-    let (mut single, [_, mid_s, _]) = run(true, 1, None, true);
+    let (single, [_, mid_s, _]) = run(true, 1, Some(-10.0), true);
+    let (looped, [_, mid_l, _]) = run(true, 1, None, true);
     let up = |a: &TrackApi, n: u32| station_upkeep(&a.w.net, n as usize);
     assert!((up(&two, mid2) - ST * ECONOMY / 1e6).abs() < 1e-9);
     assert!((up(&one, mid1) - SHARE * up(&two, mid2)).abs() < 1e-9);
     assert!((up(&single, mid_s) - SHARE * up(&two, mid2)).abs() < 1e-9, "single track, no loop");
-    // a passing loop is two platforms again
-    assert_eq!(single.set_station_upgrade(&[mid_s], crate::track::upgrades::PASSING, true), 0, "{}", single.issue_kinds());
-    assert!((up(&single, mid_s) - up(&two, mid2)).abs() < 1e-9, "single track with a passing loop");
+    // a passing loop station is priced as a one-track station, and pays its upkeep
+    assert!((up(&looped, mid_l) - up(&single, mid_s)).abs() < 1e-9, "single track with a passing loop");
     // underground
     let mut two = two;
     two.w.net.node_level[mid2 as usize] = Lv::of(-1);
@@ -298,12 +298,12 @@ fn at_the_end_of_single_track() {
     let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3000.0, 0.0, 0.0];
     assert_eq!(a.add_route(&ends, &[], 1, false), 0, "{}", a.issues());
     let end = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.node_x[n as usize] == 0.0).unwrap();
-    a.set_station_one(&[]);
+    a.set_station_one(&[0.0, 0.0]);
     assert_eq!(a.add_station(1, end, 0.0, 0.0, 200, "End".into()), 0, "{}", a.issues());
-    assert_eq!(a.set_station_tracks(end, true), 0, "{}", a.issue_kinds());
+    a.set_station_one(&[]);
     assert_eq!(a.station_one(end), 2);
     assert_eq!(a.set_station_tracks(end, false), 0, "{}", a.issue_kinds());
-    assert_eq!(a.station_one(end), 0);
+    assert_eq!(a.station_one(end), 0, "both tracks, on a loop of its own");
     let mut d = TrackApi::new(-73.985, 40.758, true);
     assert_eq!(d.add_route(&ends, &[], 2, false), 0, "{}", d.issues());
     let end = (0..d.w.net.node_count() as u32).find(|&n| d.w.net.node_ok(n) && d.w.net.node_x[n as usize] == 0.0).unwrap();

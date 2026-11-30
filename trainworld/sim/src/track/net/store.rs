@@ -700,15 +700,31 @@ impl Network {
         } else if self.station_road(n as u32).is_some() {
             BRT_STATION_COST
         } else {
-            cost::station_cost_k(self.node_kind(n as u32), self.node_level[n], self.platform_len(n as u32), self.station_tracks(n as u32), wet())
+            cost::station_cost_k(self.node_kind(n as u32), self.node_level[n], self.platform_len(n as u32), self.priced_tracks(n, self.station_tracks(n as u32), false), wet())
         }
     }
-    /// Station `n` stands on or beside a piece with a track still in the blueprint (an anchor's piece, else the pieces at its node).
+    /// The track count a station is priced on: a station on a passing loop (`loops::on_loop`) as on one track.
+    pub(crate) fn priced_tracks(&self, n: usize, tracks: u8, built: bool) -> u8 {
+        if tracks == 2 && crate::track::loops::on_loop(self, n as u32, built) { 1 } else { tracks }
+    }
+    /// Station `n` stands on or beside a piece with a track still in the blueprint (an anchor's piece, else the pieces at its node),
+    /// or on a double piece with a piece or a station that is not built, or with a track planned, at its end, or with an
+    /// anchor not built on it: a passing loop
+    /// is one by what lies beyond it (`loops::on_loop`), and its built price reads the constructed network alone.
     fn beside_planned(&self, n: usize) -> bool {
-        match self.anchor_of(n as u32) {
-            Some((e, _)) => self.edge_planned(e),
-            None => self.node_ports[n].ends().iter().any(|&c| self.edge_planned(c >> 1)),
-        }
+        let pieces: Vec<u32> = match self.anchor_of(n as u32) {
+            Some((e, _)) => vec![e],
+            None => self.node_ports[n].ends().iter().map(|&c| c >> 1).collect(),
+        };
+        pieces.iter().any(|&e| self.edge_planned(e))
+            || self.platform_len(n as u32) > 0
+                && pieces.iter().filter(|&&e| self.edge_ok(e) && self.edge_tracks[e as usize] == 2).any(|&e| {
+                    self.anchors_on(e).any(|m| m != n as u32 && !self.station_built(m)) || (0..2u32).any(|w| {
+                        let k = self.end_node(e, w);
+                        (k != n as u32 && self.platform_len(k) > 0 && !self.station_built(k))
+                            || self.node_ports[k as usize].ends().iter().any(|&c| c >> 1 != e && (self.edge_planned(c >> 1) || !self.edge_built[(c >> 1) as usize]))
+                    })
+                })
     }
     /// T-4668: what Construct still charges for constructed station `n`: its price as the blueprint will leave it minus its price
     /// as built (`station_price_built`), US$M; 0 where no track beside it is still in the blueprint.
@@ -733,7 +749,7 @@ impl Network {
         }
         // T-4520: an anchor on the tracks its platforms are on now (`station_tracks` prices where Construct lays them)
         if self.anchor_of(n as u32).is_some() {
-            return cost::station_cost_k(self.node_kind(n as u32), self.node_level[n], self.platform_len(n as u32), self.platform_tracks_now(n as u32).max(1), wet());
+            return cost::station_cost_k(self.node_kind(n as u32), self.node_level[n], self.platform_len(n as u32), self.priced_tracks(n, self.platform_tracks_now(n as u32).max(1), true), wet());
         }
         if self.by_track(n as u32) {
             // platforms by slot beside a planned track: priced on the slots whose track is constructed, the rest paid on Construct
@@ -753,11 +769,11 @@ impl Network {
             });
             slots.sort_unstable();
             slots.dedup();
-            return cost::station_cost_k(self.node_kind(n as u32), self.node_level[n], self.platform_len(n as u32), slots.len().max(1) as u8, wet());
+            return cost::station_cost_k(self.node_kind(n as u32), self.node_level[n], self.platform_len(n as u32), self.priced_tracks(n, slots.len().max(1) as u8, true), wet());
         }
         let tracks = |e: u32| if planned(e) { self.built_tracks(e) } else { self.edge_tracks[e as usize] };
         let tracks = self.anchor_of(n as u32).map_or_else(|| ends.iter().map(|&c| tracks(c >> 1)).max().unwrap_or(2), |(e, _)| tracks(e));
-        cost::station_cost_k(self.node_kind(n as u32), self.node_level[n], self.platform_len(n as u32), tracks, wet())
+        cost::station_cost_k(self.node_kind(n as u32), self.node_level[n], self.platform_len(n as u32), self.priced_tracks(n, tracks, true), wet())
     }
     /// A bus route's road length, m (its drawn length, times `bus::ROAD_FACTOR` where it is straight).
     pub fn bus_road_m(&self, l: u32) -> f64 {

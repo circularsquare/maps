@@ -77,6 +77,8 @@ struct NodeK {
     cost: [Fx; 2],
     /// a station with a platform face: its price reads the pieces beside its own (`Network::spread_split`)
     faced: bool,
+    /// the piece an anchor station stands on: where the stations beside it are found once it is gone (`loops::on_loop`)
+    piece: Option<u32>,
 }
 
 /// What a line's money reads of it, compared at every refresh: a change names it.
@@ -206,6 +208,16 @@ fn edge_now(n: &Network, e: usize) -> EdgeK {
     EdgeK { ends: Some([n.edge_a[e], n.edge_b[e]]), up, km, cost: [Fx::of(c), if n.edge_built[e] { Fx::of(c - n.planned_cost(e as u32)) } else { Fx::default() }] }
 }
 
+/// The nodes whose station reads node `v`: the stations on the pieces at `v` or among `pieces`, and at their ends
+/// (`loops::on_loop` prices a station by what lies beyond its piece).
+fn beside_node(n: &Network, v: u32, pieces: &[u32], out: &mut Vec<u32>) {
+    let ports: Vec<u32> = if (v as usize) < n.node_ports.len() && n.node_alive[v as usize] { n.node_ports[v as usize].ends().iter().map(|&c| c >> 1).collect() } else { vec![] };
+    for y in pieces.iter().copied().chain(ports).filter(|&y| n.edge_ok(y)) {
+        out.extend([n.edge_a[y as usize], n.edge_b[y as usize]]);
+        out.extend(n.anchors_on(y));
+    }
+}
+
 fn node_now(n: &Network, i: usize) -> NodeK {
     if i >= n.node_alive.len() || !n.node_alive[i] {
         return NodeK::default();
@@ -225,7 +237,7 @@ fn node_now(n: &Network, i: usize) -> NodeK {
         }
         s
     };
-    NodeK { kind, station: upkeep, ups, port: n.station_berth(v).is_some(), own, cost: [sum(t), sum(b)], faced: station && n.station_faced(v) }
+    NodeK { kind, station: upkeep, ups, port: n.station_berth(v).is_some(), own, cost: [sum(t), sum(b)], faced: station && n.station_faced(v), piece: n.anchor_of(v).map(|a| a.0) }
 }
 
 /// the numbers in a line's money key (`line_money`)
@@ -520,6 +532,11 @@ impl Kept {
             let Some(was) = self.e.get(i).copied() else { continue };
             for k in [was.ends, now.ends].into_iter().flatten() {
                 nodes.extend(k);
+                // a passing loop station is priced by what lies beyond its piece's ends (`loops::on_loop`): the stations
+                // on the pieces beside this one, and at their far ends, read it too
+                for v in k {
+                    beside_node(n, v, &[], &mut nodes);
+                }
             }
             // an anchor station reads its piece (its tracks, kind and level)
             nodes.extend(n.anchors_on(e));
@@ -542,6 +559,11 @@ impl Kept {
             let mates: Vec<u32> = nodes.iter().filter_map(|&v| n.station_of(v)).flat_map(|s| n.station_nodes(s).iter().copied()).collect();
             nodes.extend(mates);
             nodes.extend(self.n.iter().enumerate().filter(|(_, k)| k.faced).map(|(i, _)| i as u32));
+        }
+        // (the same for a station placed, removed or changed with no edge edited: those beside the node it stood on)
+        for v in nodes.clone() {
+            let was = self.n.get(v as usize).and_then(|k| k.piece);
+            beside_node(n, v, &[was, n.anchor_of(v).map(|a| a.0)].into_iter().flatten().collect::<Vec<_>>(), &mut nodes);
         }
         nodes.sort_unstable();
         nodes.dedup();

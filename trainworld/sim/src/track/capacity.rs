@@ -454,6 +454,22 @@ fn push_res(cap: &mut Capacity, kind: ResKind, x: f64, y: f64, node: u32, edge: 
     cap.delay.push([0.0; SLOTS]);
 }
 
+/// T-3971 (05-sim 4, held fixed by rule): where a run's entry just before single-track section entries `i0..=i1` (or
+/// just after them) is directed track leaving (or reaching) a station within its platform's reach and a passing loop's
+/// run-out of the joint, the section is held from (or to) that station's stop: from passing place to passing place, as
+/// while a loop was only drawn and its station cut the single track. `entry`, `exit` as the section's entries give them.
+fn loop_reach(net: &Network, run: &super::service::Run, i0: usize, i1: usize, entry: f64, exit: f64) -> (f64, f64) {
+    let near = |n: u32, len: f64| net.platform_len(n) > 0 && len <= net.platform_reach(n) + super::loops::RUN_OUT_M + super::loops::CUT_ROOM_M;
+    let mut out = (entry, exit);
+    if i0 > 0 && directed(net, key_of(run.segs[i0 - 1])) && near(run.nodes[i0 - 1], run.seg_off[i0] - run.seg_off[i0 - 1]) {
+        out.0 = out.0.min(run.seg_off[i0 - 1]);
+    }
+    if i1 + 2 < run.nodes.len() && directed(net, key_of(run.segs[i1 + 1])) && near(run.nodes[i1 + 2], run.node_s[i1 + 2] - run.node_s[i1 + 1]) {
+        out.1 = out.1.max(run.node_s[i1 + 2]);
+    }
+    out
+}
+
 fn hold_back(lines: &[LineSvc], l: usize) -> f64 {
     lines[l].train_len / 2.0 + HOLD_MARGIN_M
 }
@@ -573,6 +589,10 @@ fn build_sections(net: &Network, lines: &[LineSvc], cand: &[u32], in_k: &dyn Fn(
                 exit = exit.max(run.node_s[i + 1]);
             }
             let i0 = grouped[u..ue].iter().map(|x| x.3).min().unwrap_or(0) as usize;
+            if single {
+                let i1 = grouped[u..ue].iter().map(|x| x.3).max().unwrap_or(0) as usize;
+                (entry, exit) = loop_reach(net, run, i0, i1, entry, exit);
+            }
             let from = match (i0, run.segs.last()) {
                 (0, Some(&p)) if ls.kind == LoopKind::Circle => net.d_piece(p.edge()),
                 (0, _) => u32::MAX,

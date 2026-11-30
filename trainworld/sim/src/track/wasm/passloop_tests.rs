@@ -1,0 +1,507 @@
+//! T-3971: a station on two-way single track stands on a real passing loop (`track::loops`): the station tool lays it, a
+//! load lays a saved station's drawn one, and only the figures part 5 names move (notes/T-3444-design/05-sim.md 4).
+
+use super::*;
+use crate::track::capacity::ResKind;
+use crate::track::loops::{wants_loop, RUN_OUT_M};
+use crate::track::upgrades;
+
+fn piece_at(a: &TrackApi, x: f64) -> u32 {
+    let net = &a.w.net;
+    (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e)).min_by(|&p, &q| net.project(p, x, 0.0).1.total_cmp(&net.project(q, x, 0.0).1)).unwrap()
+}
+
+fn station_near(a: &TrackApi, x: f64) -> u32 {
+    (0..a.w.net.node_count() as u32).find(|&n| a.w.net.platform_len(n) > 0 && (a.w.net.node_x[n as usize] - x).abs() < 1.0).unwrap()
+}
+
+/// An 8 km straight single track west to east, stations 200 m long at 1, 4 and 7 km; `one`: placed with one platform
+/// (no loop laid). Constructed when `built`.
+fn single_run(one: bool, built: bool) -> (TrackApi, [u32; 3]) {
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e6);
+    let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 8000.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&ends, &[], 1, false), 0, "{}", a.issues());
+    let mut st = [0; 3];
+    for (i, x) in [1000.0, 4000.0, 7000.0].into_iter().enumerate() {
+        let edge = piece_at(&a, x);
+        let pt = [x, -10.0];
+        a.set_station_one(if one { &pt } else { &[] });
+        assert_eq!(a.add_station(2, edge, x, 0.0, 200, format!("S{i}")), 0, "{}", a.issues());
+        st[i] = station_near(&a, x);
+    }
+    a.set_station_one(&[]);
+    if built {
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    }
+    (a, st)
+}
+
+/// Stations `st` given both platforms on their one track, as a station on single track was saved before its loop was
+/// track (the loop only drawn).
+fn drawn_loops(a: &mut TrackApi, st: &[u32]) {
+    for &m in st {
+        let mut d = a.w.net.station_data(m).unwrap();
+        let (e, mid) = a.w.net.anchor_of(m).unwrap();
+        d.one = 0;
+        d.at.axis = a.w.net.anchor_at(e, mid, 0);
+        assert_eq!(a.run(Op::Station { node: m, data: Some(d) }), 0, "{}", a.issues());
+        assert!(wants_loop(&a.w.net, m));
+    }
+}
+
+fn line(a: &mut TrackApi, stops: &[u32]) -> u32 {
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, stops, 4, 2, 0, 30.0, 180.0, 0, 0, "Line".into()), 0, "{}", a.issue_kinds());
+    id
+}
+
+fn reload(a: &TrackApi) -> TrackApi {
+    let mut b = TrackApi::new(-73.985, 40.758, true);
+    assert!(b.load(&a.save()));
+    b
+}
+
+fn singles(a: &TrackApi) -> Vec<u32> {
+    let net = &a.w.net;
+    (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.edge_recs[e as usize].n() == 1).collect()
+}
+
+/// Each resource of `kind`: its users' (line, run, occupancy s).
+fn users(a: &TrackApi, kind: ResKind) -> Vec<Vec<(u32, u8, f64)>> {
+    let cap = &a.w.svc.cap;
+    (0..cap.res.len()).filter(|&r| cap.res[r].kind == kind).map(|r| cap.users_of(r).iter().map(|u| (u.line, u.run, u.occ)).collect()).collect()
+}
+
+/// The station tool lays each station's loop: on two tracks along its platform and `RUN_OUT_M` past it, a platform on
+/// each, single track between.
+#[test]
+fn the_station_tool_lays_the_loop() {
+    let (a, st) = single_run(false, false);
+    let net = &a.w.net;
+    for m in st {
+        let (e, mid) = net.anchor_of(m).expect("an anchor");
+        let len = net.edge_len[e as usize];
+        assert_eq!(net.edge_recs[e as usize].n(), 2, "two tracks");
+        assert!((len - (200.0 + 2.0 * RUN_OUT_M)).abs() < 2.5, "platform and run-out: {len}");
+        assert!((mid - len / 2.0).abs() < 2.5, "{mid} of {len}");
+        let keys: Vec<u8> = net.station_data(m).unwrap().at.axis.iter().flatten().map(|p| p.place()).collect();
+        assert!(keys.len() == 2 && keys[0] != keys[1], "a platform on each track: {keys:?}");
+        assert!(!wants_loop(net, m));
+    }
+    assert_eq!(singles(&a).len(), 4, "single track between the loops");
+}
+
+/// On constructed track the loop's second track waits in the blueprint, the old one running both ways with both
+/// platforms until Construct, which gives each track its platform.
+#[test]
+fn on_built_track_the_loop_waits_for_construct() {
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e6);
+    let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&ends, &[], 1, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(a.add_station(2, piece_at(&a, 2000.0), 2000.0, 0.0, 200, "Mid".into()), 0, "{}", a.issues());
+    let m = station_near(&a, 2000.0);
+    let (e, _) = a.w.net.anchor_of(m).unwrap();
+    let recs = a.w.net.edge_recs[e as usize].recs().to_vec();
+    assert!(a.w.net.edge_built[e as usize] && recs.len() == 2 && recs.iter().filter(|r| r.planned).count() == 1, "{recs:?}");
+    assert!(a.w.net.edge_recs[e as usize].holds(recs.iter().position(|r| !r.planned).unwrap()));
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (e, _) = a.w.net.anchor_of(m).unwrap();
+    assert!(!a.w.net.edge_recs[e as usize].any_planned());
+    let keys: Vec<u8> = a.w.net.station_data(m).unwrap().at.axis.iter().flatten().map(|p| p.place()).collect();
+    assert!(keys.len() == 2 && keys[0] != keys[1], "{keys:?}");
+}
+
+/// Undo takes the loop away with the station.
+#[test]
+fn undo_takes_the_loop_back() {
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e6);
+    let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&ends, &[], 1, false), 0, "{}", a.issues());
+    let before = singles(&a);
+    assert_eq!(a.add_station(2, piece_at(&a, 2000.0), 2000.0, 0.0, 200, "Mid".into()), 0, "{}", a.issues());
+    assert_eq!(singles(&a).len(), 2);
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(singles(&a), before);
+    assert_eq!((0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).count(), 1);
+}
+
+/// A save whose stations on single track have their loops only drawn loads with the loops laid, free; a line over them
+/// keeps its run lengths and each single-track section is held from station to station as before (05-sim 4, held
+/// fixed), and its round trip loses only the wait its two runs had at the one shared platform track. The save written
+/// then loads with nothing more to lay.
+#[test]
+fn a_saved_drawn_loop_is_laid_on_load_with_its_figures() {
+    let (mut a, st) = single_run(true, true);
+    drawn_loops(&mut a, &st);
+    let l = line(&mut a, &st);
+    let b = reload(&a);
+    for m in st {
+        assert!(!wants_loop(&b.w.net, m), "laid");
+        let (e, _) = b.w.net.anchor_of(m).unwrap();
+        assert!(b.w.net.edge_built[e as usize] && b.w.net.edge_recs[e as usize].n() == 2 && !b.w.net.edge_recs[e as usize].any_planned());
+    }
+    let (la, lb) = (&a.w.svc.lines[l as usize], &b.w.svc.lines[l as usize]);
+    for r in 0..2 {
+        assert!((la.runs[r].len - lb.runs[r].len).abs() < 0.01, "run {r} length {} {}", la.runs[r].len, lb.runs[r].len);
+        assert_eq!(la.runs[r].stop_idx.len(), lb.runs[r].stop_idx.len());
+    }
+    // the one change: each way stops at its own platform track, so the two runs no longer wait for each other there
+    let wait = |a: &TrackApi| {
+        let cap = &a.w.svc.cap;
+        (0..cap.res.len()).filter(|&r| cap.res[r].kind == ResKind::Platform && cap.res[r].node == st[1]).map(|r| cap.delay[r][0] * cap.users_of(r).len() as f64).sum::<f64>()
+    };
+    assert!(wait(&a) > 1.0 && wait(&b) < 0.01, "{} {}", wait(&a), wait(&b));
+    assert!((la.round_trip[0] - lb.round_trip[0] - wait(&a)).abs() < 0.5, "round trip {} {}, the shared platform's wait {}", la.round_trip[0], lb.round_trip[0], wait(&a));
+    let occ = |a: &TrackApi| {
+        let mut v: Vec<f64> = users(a, ResKind::SingleTrack).iter().flatten().map(|u| (u.2 * 100.0).round() / 100.0).collect();
+        v.sort_by(f64::total_cmp);
+        v
+    };
+    assert_eq!(occ(&a), occ(&b), "single-track sections held as before");
+    let c = reload(&b);
+    assert_eq!(singles(&c), singles(&b), "nothing more to lay");
+}
+
+/// Two lines through a loop station: before, both ways shared one platform track; on the loop each way has its own.
+#[test]
+fn each_way_stops_at_its_own_platform() {
+    let (mut a, st) = single_run(true, true);
+    drawn_loops(&mut a, &st);
+    line(&mut a, &st);
+    line(&mut a, &st);
+    let b = reload(&a);
+    let at = |a: &TrackApi, n: u32| {
+        let cap = &a.w.svc.cap;
+        (0..cap.res.len()).filter(|&r| cap.res[r].kind == ResKind::Platform && cap.res[r].node == n).map(|r| cap.users_of(r).len()).collect::<Vec<_>>()
+    };
+    assert_eq!(at(&a, st[1]), vec![4], "one shared platform track");
+    assert_eq!(at(&b, st[1]), vec![2, 2], "a platform track each way");
+}
+
+/// A terminal at a loop station turns trains on both its platform tracks: 30 an hour where its drawn loop turned 15.
+#[test]
+fn a_terminal_on_a_loop_turns_on_both_tracks() {
+    let (mut a, st) = single_run(true, true);
+    drawn_loops(&mut a, &st);
+    let mut d = a.w.net.station_data(st[2]).unwrap();
+    d.upgrades |= upgrades::TERMINAL;
+    assert_eq!(a.run(Op::Station { node: st[2], data: Some(d) }), 0, "{}", a.issues());
+    line(&mut a, &st);
+    assert_eq!(crate::track::capacity::turn_places(&a.w.net, st[2]), 1);
+    let b = reload(&a);
+    assert_eq!(crate::track::capacity::turn_places(&b.w.net, st[2]), 2);
+}
+
+/// Double track rebuilt single keeps each two-way station on its loop (as passing tracks keep theirs, T-3339); a
+/// one-track station goes single with the rest.
+#[test]
+fn double_rebuilt_single_keeps_the_loops() {
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e6);
+    let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 8000.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_station(2, piece_at(&a, 2000.0), 2000.0, 0.0, 200, "Two".into()), 0, "{}", a.issues());
+    a.set_station_one(&[6000.0, -10.0]);
+    assert_eq!(a.add_station(2, piece_at(&a, 6000.0), 6000.0, 0.0, 200, "One".into()), 0, "{}", a.issues());
+    a.set_station_one(&[]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (two, one) = (station_near(&a, 2000.0), station_near(&a, 6000.0));
+    let edges: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect();
+    assert_eq!(a.rebuild_pieces(&edges, &[], 99.0, 0, 1), 0, "{}", a.issue_kinds());
+    let net = &a.w.net;
+    let (e, _) = net.anchor_of(two).unwrap();
+    assert_eq!(net.edge_recs[e as usize].n(), 2, "the two-way station keeps its loop");
+    assert!((net.edge_len[e as usize] - (200.0 + 2.0 * RUN_OUT_M)).abs() < 2.5, "{}", net.edge_len[e as usize]);
+    assert_eq!(net.node_tracks(one), 1, "the one-track station goes single");
+}
+
+/// A new station on single track: Side platforms costs the single-track station plus the loop's second track (240 m for a
+/// 200 m platform), Single platform the single-track station alone (Anita 2026-11-30; notes/T-3971.md, the price).
+#[test]
+fn a_new_station_on_single_track_is_priced_as_one_track_plus_the_loop() {
+    use crate::track::cost::station_cost;
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e6);
+    let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 8000.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&ends, &[], 1, false), 0, "{}", a.issues());
+    let e = piece_at(&a, 4000.0);
+    let one = station_cost(crate::track::lv::Lv::GROUND, 200, 1, false);
+    a.set_station_one(&[4000.0, -10.0]);
+    assert_eq!(a.preview_station(2, e, 4000.0, 0.0, 200), 0, "{}", a.issues());
+    assert!((a.station_cost() - one).abs() < 1e-9, "Single platform: {}", a.station_cost());
+    a.set_station_one(&[]);
+    assert_eq!(a.preview_station(2, e, 4000.0, 0.0, 200), 0, "{}", a.issues());
+    let side = a.station_cost();
+    assert!((side - one - 3.6).abs() < 0.05, "Side platforms: the station {one} and 3.6 of track, not {side}");
+    assert_eq!(a.add_station(2, e, 4000.0, 0.0, 200, "S".into()), 0, "{}", a.issues());
+    let n = station_near(&a, 4000.0);
+    assert!(wants_loop_laid(&a, n));
+    assert!((a.w.net.station_build_price(n) - one).abs() < 1e-9, "the station on its loop is priced as one track");
+}
+
+fn wants_loop_laid(a: &TrackApi, n: u32) -> bool {
+    crate::track::loops::on_loop(&a.w.net, n, false) && a.w.net.node_tracks(n) == 2
+}
+
+/// The Build tab's breakdown (by kind and by stretch) quotes what Construct charges: a loop station as one track.
+#[test]
+fn the_breakdowns_price_a_loop_station_as_charged() {
+    use crate::track::cost::station_cost;
+    let (mut a, _) = single_run(false, false);
+    let total = a.blueprint_cost();
+    let items: f64 = a.blueprint_cost_items().chunks(7).map(|r| r[6]).sum();
+    let pieces: f64 = a.blueprint_piece_costs().chunks(5).filter(|r| r[4] == 1.0).map(|r| r[3]).sum();
+    assert!((items - total).abs() < 1e-6, "by kind {items}, the blueprint {total}");
+    assert!((pieces - total).abs() < 1e-6, "by stretch {pieces}, the blueprint {total}");
+    let rows = a.blueprint_cost_items();
+    let station_rows: Vec<&[f64]> = rows.chunks(7).filter(|r| r[0] == 1.0).collect();
+    assert!(station_rows.iter().all(|r| r[2] == 1.0 && (r[6] - station_cost(crate::track::lv::Lv::GROUND, 200, 1, false) * r[5]).abs() < 1e-6), "{station_rows:?}");
+}
+
+/// A short piece of double track that is not beside single track at all is plain double track, priced as on master.
+#[test]
+fn double_track_with_no_single_track_beside_it_is_no_loop() {
+    use crate::track::cost::station_cost;
+    use crate::track::loops::on_loop;
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e6);
+    let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 250.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_station(2, piece_at(&a, 125.0), 125.0, 0.0, 200, "D".into()), 0, "{}", a.issues());
+    let n = station_near(&a, 125.0);
+    assert!(!on_loop(&a.w.net, n, false) && !on_loop(&a.w.net, n, true));
+    assert!((a.w.net.station_build_price(n) - station_cost(crate::track::lv::Lv::GROUND, 200, 2, false)).abs() < 1e-9, "{}", a.w.net.station_build_price(n));
+}
+
+/// A neighbour's track count moves a loop station's price, and the kept totals follow it (`costs` is what
+/// `total_and_built_cost` says): a track planned on the single piece beside the loop is no double track built yet.
+#[test]
+fn a_neighbour_given_a_second_track_moves_the_station_price_in_the_kept_totals() {
+    let (mut a, st) = single_run(false, true);
+    let before = a.costs();
+    assert_eq!(before, { let (t, b) = a.w.net.total_and_built_cost(); vec![t, b] });
+    let (e, _) = a.w.net.anchor_of(st[1]).unwrap();
+    let nb = (0..2u32).map(|w| a.w.net.end_node(e, w)).flat_map(|k| a.w.net.node_ports[k as usize].ends().iter().map(|&c| c >> 1).collect::<Vec<_>>()).find(|&x| x != e).unwrap();
+    assert_eq!(a.w.net.edge_recs[nb as usize].n(), 1);
+    assert_eq!(a.add_track(&[nb], 0), 0, "{}", a.issue_kinds());
+    let kept = a.costs();
+    let (t, b) = a.w.net.total_and_built_cost();
+    assert!((kept[0] - t).abs() < 1e-6 && (kept[1] - b).abs() < 1e-6, "kept {kept:?}, net {t} {b}");
+    assert!((b - before[1]).abs() < 1e-6 + 0.0, "the loop station stays priced as built: built {b}, before {}", before[1]);
+    assert!(t > before[0] + 22.0, "the station is on two tracks beside it in the blueprint: {t}, before {}", before[0]);
+}
+
+/// Going back to platforms on both tracks on a loop costs nothing, and is quoted so.
+#[test]
+fn a_loop_station_switched_back_to_both_platforms_is_free() {
+    let (mut a, st) = single_run(false, true);
+    assert_eq!(a.set_station_tracks(st[1], true), 0, "{}", a.issue_kinds());
+    assert!(a.w.net.one_track(st[1]));
+    assert!(a.station_tracks_cost(st[1]).abs() < 1e-9, "quoted {}", a.station_tracks_cost(st[1]));
+    let cash = a.cash();
+    assert_eq!(a.set_station_tracks(st[1], false), 0, "{}", a.issue_kinds());
+    assert!((cash - a.cash()).abs() < 1e-9);
+}
+
+/// A loop station pays a one-track station's upkeep, as a drawn loop did, and a loop laid on load changes none.
+#[test]
+fn a_loop_station_keeps_the_upkeep_of_a_single_track_station() {
+    let (mut a, st) = single_run(false, true);
+    let up = |a: &TrackApi, n: u32| a.w.net.one_platform(n);
+    assert!(up(&a, st[1]));
+    a.set_station_tracks(st[1], true);
+    assert!(up(&a, st[1]));
+    let (mut c, st) = single_run(true, true);
+    drawn_loops(&mut c, &st);
+    let d = reload(&c);
+    assert!(d.w.net.one_platform(st[1]) && c.w.net.one_platform(st[1]));
+}
+
+/// A platform made shorter on its loop leaves the station on it, priced and upkept as it was.
+#[test]
+fn a_shorter_platform_leaves_the_station_on_its_loop() {
+    let (mut a, st) = single_run(false, true);
+    let (cost, cash) = (a.built_cost(), a.cash());
+    assert_eq!(a.set_station_props(st[1], 120, "S1".into()), 0, "{}", a.issue_kinds());
+    assert!(crate::track::loops::on_loop(&a.w.net, st[1], false) && a.w.net.one_platform(st[1]));
+    assert!(a.built_cost() <= cost + 1e-9 && a.cash() >= cash - 1e-9, "no charge for a shorter platform: cost {} cash {}", a.built_cost() - cost, cash - a.cash());
+}
+
+/// A blueprint station on built track is laid its loop on load in the blueprint, to be paid with the station.
+#[test]
+fn a_blueprint_station_on_built_track_gets_a_loop_in_the_blueprint_on_load() {
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e6);
+    let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&ends, &[], 1, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    a.set_station_one(&[2000.0, -10.0]);
+    assert_eq!(a.add_station(2, piece_at(&a, 2000.0), 2000.0, 0.0, 200, "Mid".into()), 0, "{}", a.issues());
+    let m = station_near(&a, 2000.0);
+    drawn_loops(&mut a, &[m]);
+    assert!(!a.w.net.station_built(m));
+    let b = reload(&a);
+    let m = station_near(&b, 2000.0);
+    let (e, _) = b.w.net.anchor_of(m).unwrap();
+    assert!(b.w.net.edge_recs[e as usize].n() == 2 && b.w.net.edge_recs[e as usize].any_planned(), "{:?}", b.w.net.edge_recs[e as usize].recs());
+}
+
+/// A platform lengthened within its loop's run-out is made; past it the edit is refused whole, nothing charged or changed
+/// (the loop is not extended: T-4977).
+#[test]
+fn a_platform_lengthened_past_its_loop_is_refused_whole() {
+    let (mut a, st) = single_run(false, true);
+    assert_eq!(a.set_station_props(st[1], 220, "S1".into()), 0, "{}", a.issue_kinds());
+    let (save, cash) = (a.save(), a.cash());
+    assert_ne!(a.set_station_props(st[1], 300, "S1".into()), 0);
+    assert_eq!(a.w.net.platform_len(st[1]), 220);
+    assert!(a.save() == save && (a.cash() - cash).abs() < 1e-9);
+}
+
+/// `costs()` (the kept totals) is `total_and_built_cost`.
+fn kept_agrees(a: &mut TrackApi, what: &str) {
+    let kept = a.costs();
+    let (t, b) = a.w.net.total_and_built_cost();
+    assert!((kept[0] - t).abs() < 1e-6 && (kept[1] - b).abs() < 1e-6, "{what}: kept {kept:?}, net {t} {b}");
+}
+
+/// A constructed station on a short piece of double track, constructed, with nothing beside it.
+fn double_stub() -> (TrackApi, u32, u32) {
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e6);
+    let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 250.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_station(2, piece_at(&a, 125.0), 125.0, 0.0, 200, "D".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let n = station_near(&a, 125.0);
+    let (e, _) = a.w.net.anchor_of(n).unwrap();
+    let tip = (0..2u32).map(|w| a.w.net.end_node(e, w)).max_by(|&p, &q| a.w.net.node_x[p as usize].total_cmp(&a.w.net.node_x[q as usize])).unwrap();
+    (a, n, tip)
+}
+
+/// Blueprint track drawn from a constructed station's piece moves nothing built until Construct: a double extension of
+/// plain double track leaves it plain double track (its quote and built cost as before), and so does a single one, which
+/// would make it a loop once built.
+#[test]
+fn blueprint_track_beside_a_built_station_moves_nothing_built() {
+    use crate::track::loops::on_loop;
+    for tracks in [2u8, 1] {
+        let (mut a, n, tip) = double_stub();
+        let (t0, b0) = a.w.net.total_and_built_cost();
+        assert!(a.w.net.one_platform(n) == false);
+        let ext = [1.0, tip as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 3000.0, 0.0, 0.0];
+        assert_eq!(a.add_route(&ext, &[], tracks, false), 0, "{}", a.issues());
+        let (t1, b1) = a.w.net.total_and_built_cost();
+        assert!((b1 - b0).abs() < 1e-9, "{tracks} tracks: built {b0} -> {b1}");
+        assert!(!on_loop(&a.w.net, n, true), "built, it is plain double track");
+        assert!(!a.w.net.one_platform(n), "upkeep is a double-track station's until Construct");
+        if tracks == 2 {
+            assert!(!on_loop(&a.w.net, n, false));
+            assert!(t1 > t0);
+        } else {
+            assert!(on_loop(&a.w.net, n, false), "in the blueprint it is a loop");
+        }
+        kept_agrees(&mut a, "after the extension");
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        kept_agrees(&mut a, "constructed");
+    }
+}
+
+/// Blueprint double track drawn from a constructed loop's end leaves the loop station as built: its built cost and upkeep.
+#[test]
+fn a_blueprint_branch_at_a_built_loop_moves_nothing_built() {
+    let (mut a, st) = single_run(false, true);
+    let (e, _) = a.w.net.anchor_of(st[1]).unwrap();
+    let k = a.w.net.end_node(e, 1);
+    let (_, b0) = a.w.net.total_and_built_cost();
+    let ext = [1.0, k as f64, 0.0, 0.0, 0.0, 0.0, 0.0, a.w.net.node_x[k as usize], 900.0, 0.0];
+    assert_eq!(a.add_route(&ext, &[], 2, false), 0, "{}", a.issues());
+    let (_, b1) = a.w.net.total_and_built_cost();
+    assert!((b1 - b0).abs() < 1e-9, "built {b0} -> {b1}");
+    assert!(a.w.net.one_platform(st[1]), "its upkeep is the loop's still");
+    kept_agrees(&mut a, "after the branch");
+}
+
+/// A station removed from a loop piece two stations shared (so one is left on a piece past its own length) moves the
+/// other's kept price, with no edge edited.
+#[test]
+fn a_station_removed_beside_another_moves_its_kept_price() {
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e6);
+    let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&ends, &[], 1, false), 0, "{}", a.issues());
+    for x in [2000.0, 2245.0] {
+        assert_eq!(a.add_station(2, piece_at(&a, x), x, 0.0, 200, "S".into()), 0, "{}", a.issues());
+    }
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (s1, s2) = (station_near(&a, 2000.0), station_near(&a, 2245.0));
+    kept_agrees(&mut a, "two stations");
+    assert_eq!(a.remove_station(s2), 0, "{}", a.issue_kinds());
+    kept_agrees(&mut a, "one removed");
+    assert_eq!(a.w.net.one_platform(s1), crate::track::loops::on_loop(&a.w.net, s1, true) || a.w.net.node_tracks(s1) == 1);
+}
+
+/// Blueprint track drawn from the end node of a built station on its own loop leaves it on its loop as built: its built
+/// cost and upkeep are the loop's until Construct.
+#[test]
+fn blueprint_track_at_a_built_end_station_moves_nothing_built() {
+    use crate::track::loops::on_loop;
+    for tracks in [2u8, 1] {
+        let mut a = TrackApi::new(-73.985, 40.758, true);
+        a.set_cash(1e6);
+        let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3000.0, 0.0, 0.0];
+        assert_eq!(a.add_route(&ends, &[], 1, false), 0, "{}", a.issues());
+        let end = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.node_x[n as usize] == 0.0).unwrap();
+        a.set_station_one(&[0.0, 0.0]);
+        assert_eq!(a.add_station(1, end, 0.0, 0.0, 200, "End".into()), 0, "{}", a.issues());
+        a.set_station_one(&[]);
+        assert_eq!(a.set_station_tracks(end, false), 0, "{}", a.issue_kinds());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        assert!(on_loop(&a.w.net, end, true) && a.w.net.one_platform(end), "built, on its loop");
+        let (_, b0) = a.w.net.total_and_built_cost();
+        // (drawn raw: the route tool would lay a built lead under the station's platform first)
+        let (m, c) = (a.w.net.alloc_node(), a.w.net.alloc_edge());
+        let d = a.w.net.edge_data(piece_at(&a, 1500.0)).unwrap();
+        let ops = vec![
+            Op::Node { id: m, data: Some(crate::track::net::NodeData { x: -500.0, y: 0.0, level: crate::track::lv::Lv::GROUND, flying: false }) },
+            Op::Edge { id: c, data: Some(EdgeData { a: end, b: m, tracks: Tracks::new(tracks), pis: vec![], built: false, ..d }) },
+        ];
+        assert_eq!(a.run(Op::Batch(ops)), 0, "{tracks}: {}", a.issues());
+        assert!(!a.w.net.edge_built[c as usize] && a.w.net.node_ports[end as usize].n == 2);
+        let (_, b1) = a.w.net.total_and_built_cost();
+        assert!((b1 - b0).abs() < 1e-9, "{tracks} tracks: built {b0} -> {b1}");
+        assert!(on_loop(&a.w.net, end, true) && a.w.net.one_platform(end), "{tracks}: still its built loop's upkeep");
+        kept_agrees(&mut a, "blueprint at the station");
+    }
+}
+
+/// A station placed in the blueprint on a built double piece longer than one station's own room (plain double track as
+/// built) leaves the built station there as it was: the blueprint one adds no room until Construct.
+#[test]
+fn a_blueprint_station_on_a_built_long_piece_moves_nothing_built() {
+    use crate::track::loops::on_loop;
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e6);
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 600.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+    let at = |a: &TrackApi, x: f64| (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.node_x[n as usize] == x).unwrap();
+    let (n0, n1) = (at(&a, 0.0), at(&a, 600.0));
+    assert_eq!(a.add_route(&[1.0, n1 as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 3000.0, 0.0, 0.0], &[], 1, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&[1.0, n0 as f64, 0.0, 0.0, 0.0, 0.0, 0.0, -3000.0, 0.0, 0.0], &[], 1, false), 0, "{}", a.issues());
+    assert_eq!(a.add_station(2, piece_at(&a, 250.0), 250.0, 0.0, 200, "S1".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let s1 = station_near(&a, 250.0);
+    assert!(!on_loop(&a.w.net, s1, true) && !a.w.net.one_platform(s1), "alone on its long piece it is plain double track");
+    let (_, b0) = a.w.net.total_and_built_cost();
+    assert_eq!(a.add_station(2, piece_at(&a, 520.0), 520.0, 0.0, 100, "S2".into()), 0, "{}", a.issues());
+    let s2 = station_near(&a, 520.0);
+    let (e1, _) = a.w.net.anchor_of(s1).unwrap();
+    assert!(a.w.net.anchors_on(e1).count() == 2 && !a.w.net.station_built(s2), "the new station is on the piece, in the blueprint");
+    let (_, b1) = a.w.net.total_and_built_cost();
+    assert!((b1 - b0).abs() < 1e-9, "built {b0} -> {b1}");
+    assert!(!on_loop(&a.w.net, s1, true) && !a.w.net.one_platform(s1));
+    kept_agrees(&mut a, "a blueprint station beside it");
+}

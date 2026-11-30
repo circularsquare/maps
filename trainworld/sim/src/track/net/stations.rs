@@ -463,10 +463,13 @@ impl Network {
     pub fn one_track(&self, n: u32) -> bool {
         self.node_ok(n) && self.platform_len(n) > 0 && self.station_one(n) != 0
     }
-    /// A station whose platform is on one track: a one way station, or any stop on single track (a
-    /// passing loop makes its tracks double). It pays `UPKEEP_ONE_PLATFORM_SHARE` of the upkeep.
+    /// A station whose platform is on one track: a one way station, or any stop on single track, a passing loop
+    /// station (`loops::on_loop`) included, as it is priced. It pays `UPKEEP_ONE_PLATFORM_SHARE` of the upkeep.
     pub fn one_platform(&self, n: u32) -> bool {
-        self.node_ok(n) && self.platform_len(n) > 0 && (self.station_one(n) != 0 || (self.node_tracks(n) == 1 && self.station_upgrades(n) & crate::track::upgrades::PASSING == 0))
+        self.node_ok(n)
+            && self.platform_len(n) > 0
+            && (self.station_one(n) != 0
+                || (self.station_upgrades(n) & crate::track::upgrades::PASSING == 0 && (self.node_tracks(n) == 1 || crate::track::loops::on_loop(self, n, self.station_built(n)))))
     }
     /// T-3332: a one-track station where trains cannot pass: on single track. A tram stop is the
     /// same (T-3563): one placed as a passing station is a loop its trams meet at.

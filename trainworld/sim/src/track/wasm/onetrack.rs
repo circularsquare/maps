@@ -83,7 +83,8 @@ impl TrackApi {
         let i = node as usize;
         let wet = net.water_mask.is_water(net.node_x[i], net.node_y[i]);
         let price = |tracks: u8| crate::track::cost::station_cost_k(net.node_kind(node), net.node_level[i], net.platform_len(i as u32), tracks, wet);
-        (price(net.node_tracks(node)) - price(1)).max(0.0)
+        // on a passing loop both platforms are priced as the one-track station (`priced_tracks`): going back to both is free
+        (price(net.priced_tracks(i, net.node_tracks(node), true)) - price(1)).max(0.0)
     }
 
     /// T-3332: the station's platforms are on one track: 0 both, 1 one track on double track
@@ -135,7 +136,19 @@ impl TrackApi {
             }
         }
         let op = Op::Station { node, data: Some(d.clone()) };
-        if d.built { self.run_charged(op) } else { self.run(op) }
+        // T-3971: a platform each way on two-way single track takes its passing loop in the edit
+        let (op, fresh) = match d.one {
+            0 => {
+                let (ops, fresh) = self.with_loops(vec![op], &[node]);
+                (Op::Batch(ops), fresh)
+            }
+            _ => (op, (vec![], vec![])),
+        };
+        let r = if d.built { self.run_charged(op) } else { self.run(op) };
+        if r != 0 {
+            self.release(&fresh.0, &fresh.1);
+        }
+        r
     }
 
     /// T-3964: a station of several stop nodes with a terminal or passing tracks, which every stop node shares: one

@@ -12,8 +12,19 @@ fn run(tracks: u8) -> (TrackApi, [u32; 2], u32) {
     run_of(tracks, 0)
 }
 
+/// `run` with one-platform stations (Single platform): on single track they stand with no loop, so the track stays
+/// one piece of single track.
+fn run_one(tracks: u8) -> (TrackApi, [u32; 2], u32) {
+    run_stations(tracks, 0, [true, true])
+}
+
 /// `run` of track kind `kind` (`TrackKind` number: 0 regular, 1 high speed, 3 tram).
 fn run_of(tracks: u8, kind: u8) -> (TrackApi, [u32; 2], u32) {
+    run_stations(tracks, kind, [false, false])
+}
+
+/// `run_of` with the stations marked in `one` one-platform ones.
+fn run_stations(tracks: u8, kind: u8, one: [bool; 2]) -> (TrackApi, [u32; 2], u32) {
     let mut a = api();
     a.set_cash(1e6);
     a.set_route_hsr(kind == 1);
@@ -29,7 +40,12 @@ fn run_of(tracks: u8, kind: u8) -> (TrackApi, [u32; 2], u32) {
                 n.edge_ok(e) && n.node_x[n.edge_a[e as usize] as usize] < x && n.node_x[n.edge_b[e as usize] as usize] > x
             })
             .unwrap();
+        if one[i] {
+            // each end takes its arriving trains on its own platform track
+            a.set_station_one(&[x, if i == 0 { 10.0 } else { -10.0 }]);
+        }
         assert_eq!(a.add_station(3, edge, x, 0.0, platform, format!("S{i}")), 0, "{}", a.issues());
+        a.set_station_one(&[]);
         st[i] = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.platform_len(n) > 0 && a.w.net.node_x[n as usize] == x).unwrap();
     }
     let line = a.new_line_id();
@@ -51,21 +67,22 @@ fn singles(a: &TrackApi) -> usize {
 fn built_single_track_rebuilds_as_double_for_its_full_price() {
     let (mut a, st, line) = run(1);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
-    let edges = live(&a);
-    assert!(edges.iter().all(|&e| a.w.net.edge_tracks[e as usize] == 1));
+    // T-3971: the stations stand on their passing loops, double already; the single track between is what is rebuilt
+    let all = live(&a);
+    let edges: Vec<u32> = all.iter().copied().filter(|&e| a.w.net.edge_tracks[e as usize] == 1).collect();
+    assert_eq!((edges.len(), all.len()), (3, 5), "single between and beyond two loops");
     assert!(singles(&a) > 0, "one shared track before");
-    let station_before = a.w.net.station_build_price(st[0]);
     let q = a.rebuild_quote(&edges, &[], 99.0, 0, 2);
-    assert!(q[0] > 0.0 && q[1] as usize == edges.len() && q[2] == 2.0 && q[3] == 0.0, "{q:?} {}", a.issue_kinds());
+    // (q[2]: no station is charged, the stations stand on the doubled loops already)
+    assert!(q[0] > 0.0 && q[1] as usize == edges.len() && q[2] == 0.0 && q[3] == 0.0, "{q:?} {}", a.issue_kinds());
     let cash = a.cash();
     assert_eq!(a.rebuild_pieces(&edges, &[], 99.0, 0, 2), 0, "{}", a.issue_kinds());
     assert!((cash - a.cash() - q[0]).abs() < 1e-9, "charged {} quoted {}", cash - a.cash(), q[0]);
-    let full: f64 = edges.iter().map(|&e| a.w.net.edge_cost[e as usize]).sum::<f64>() + st.iter().map(|&n| a.w.net.station_build_price(n)).sum::<f64>();
-    assert!((q[0] - full).abs() < 1e-9, "full double price of track and stations");
-    assert_eq!(live(&a), edges, "no edge made or lost");
+    let full: f64 = edges.iter().map(|&e| a.w.net.edge_cost[e as usize]).sum::<f64>();
+    assert!((q[0] - full).abs() < 1e-9, "full double price of the track");
+    assert_eq!(live(&a), all, "no edge made or lost");
     assert!(edges.iter().all(|&e| a.w.net.edge_tracks[e as usize] == 2 && a.w.net.edge_built[e as usize]));
     assert!(st.iter().all(|&n| a.w.net.node_tracks(n) == 2), "double-track stations");
-    assert!(a.w.net.station_build_price(st[0]) > station_before, "priced as a double station");
     assert_eq!(singles(&a), 0, "the single's margin is gone");
     assert_eq!(a.line_stops(line), st);
     assert!(a.w.svc.lines[line as usize].running && !a.w.net.line_broken[line as usize]);
@@ -79,7 +96,8 @@ fn built_single_track_rebuilds_as_double_for_its_full_price() {
 #[test]
 fn blueprint_single_track_becomes_double_and_undoes() {
     let (mut a, st, _) = run(1);
-    let edges = live(&a);
+    let edges: Vec<u32> = live(&a).into_iter().filter(|&e| a.w.net.edge_tracks[e as usize] == 1).collect();
+    assert_eq!(edges.len(), 3, "the stations stand on loops, double already");
     assert_eq!(a.set_edges_tracks(&edges, 2), 0, "{}", a.issue_kinds());
     assert!(edges.iter().all(|&e| a.w.net.edge_tracks[e as usize] == 2));
     assert!(st.iter().all(|&n| a.w.net.node_tracks(n) == 2));
@@ -94,7 +112,7 @@ fn blueprint_single_track_becomes_double_and_undoes() {
 /// `PASSING_RUN_OUT` past its platform.
 #[test]
 fn the_stretch_ends_in_a_plain_join_and_one_way_pieces_stay() {
-    let (mut a, st, _) = run(1);
+    let (mut a, st, _) = run_one(1);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let edges = live(&a);
     assert_eq!(edges.len(), 1);
@@ -158,7 +176,7 @@ fn main_and_branch(a: &mut TrackApi) {
 /// become single-track stations and the stretch a shared single-track section. Final, as every built rebuild.
 #[test]
 fn built_double_track_rebuilds_as_single_for_free() {
-    let (mut a, st, line) = run(2);
+    let (mut a, st, line) = run_stations(2, 0, [true, true]);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let edges = live(&a);
     assert_eq!(singles(&a), 0);
@@ -206,7 +224,7 @@ fn part_of_a_stretch_goes_single_and_its_station_keeps_the_double_side() {
 /// Blueprint double track becomes single at once, free, in one undoable edit.
 #[test]
 fn blueprint_double_track_becomes_single_and_undoes() {
-    let (mut a, st, _) = run(2);
+    let (mut a, st, _) = run_stations(2, 0, [true, true]);
     let edges = live(&a);
     let cash = a.cash();
     assert_eq!(a.set_edges_tracks(&edges, 1), 0, "{}", a.issue_kinds());
@@ -222,7 +240,7 @@ fn blueprint_double_track_becomes_single_and_undoes() {
 /// A level change with it pays as any level change does, for the single track it becomes.
 #[test]
 fn single_with_a_level_pays_the_single_price_at_the_level() {
-    let (mut a, st, _) = run(2);
+    let (mut a, st, _) = run_stations(2, 0, [true, true]);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let edges = live(&a);
     let q = a.rebuild_quote(&edges, &st, 1.0, 0, 1);
@@ -240,7 +258,7 @@ fn single_with_a_level_pays_the_single_price_at_the_level() {
 #[test]
 fn high_speed_and_tram_track_go_single_and_back() {
     for (kind, which) in [(1u8, TrackKind::HighSpeed), (3, TrackKind::Tram)] {
-        let (mut a, _, _) = run_of(2, kind);
+        let (mut a, _, _) = run_stations(2, kind, [true, true]);
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
         let edges = live(&a);
         assert!(edges.iter().all(|&e| a.w.net.edge_kind[e as usize] == which));
@@ -249,7 +267,7 @@ fn high_speed_and_tram_track_go_single_and_back() {
         assert_eq!(a.rebuild_pieces(&edges, &[], 99.0, 0, 2), 0, "{}", a.issue_kinds());
         assert!(edges.iter().all(|&e| a.w.net.edge_tracks[e as usize] == 2 && a.w.net.edge_kind[e as usize] == which));
     }
-    let (mut a, _, _) = run(1);
+    let (mut a, _, _) = run_one(1);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let edges = live(&a);
     assert_eq!(a.rebuild_pieces(&edges, &[], 99.0, 2, 0), 0, "{}", a.issue_kinds());
@@ -270,7 +288,9 @@ fn quad_run() -> (TrackApi, [u32; 2], u32) {
     assert_eq!(a.double_up(live(&a)[0]), 0, "{}", a.issue_kinds());
     let mut st = [0; 2];
     for (i, x) in [1000.0, 5000.0].into_iter().enumerate() {
+        a.set_station_one(&[x, if i == 0 { 10.0 } else { -10.0 }]);
         assert_eq!(a.add_station(3, edge_at(&a, x, 0.0), x, 0.0, 200, format!("Q{i}")), 0, "{}", a.issues());
+        a.set_station_one(&[]);
         st[i] = node_near(&a, x, 0.0);
     }
     let line = a.new_line_id();
@@ -360,7 +380,7 @@ fn a_flying_junction_keeps_its_track_double() {
 #[test]
 fn a_station_with_passing_tracks_stays_the_double_passing_place() {
     for built in [false, true] {
-        let (mut a, st, line) = run(2);
+        let (mut a, st, line) = run_stations(2, 0, [false, true]);
         assert_eq!(a.set_station_upgrade(&st[..1], crate::track::upgrades::PASSING, true), 0, "{}", a.issue_kinds());
         if built {
             assert_eq!(a.construct_all(), 0, "{}", a.issues());

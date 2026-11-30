@@ -122,11 +122,12 @@ fn single_track_station() {
     let rows = &g[0].2;
     assert_eq!(rows.iter().map(|r| r.0).collect::<Vec<_>>(), vec![2, 1], "{rows:?}");
     assert!(rows.iter().all(|r| r.1 >= 0.0 && r.2 == vec![l]), "{rows:?}");
+    // the loop is track now: a platform removed leaves the station on the loop's two tracks with one platform
     assert_eq!(a.set_station_tracks(mid, true), 0, "{}", a.issue_kinds());
+    assert_eq!(a.station_one(mid), 1, "a stop one way");
     let (_, g) = picture(&a, mid);
-    assert_eq!(g[0].2.len(), 1);
-    assert_eq!((g[0].2[0].0, g[0].2[0].2.clone()), (3, vec![l]));
-    assert!(g[0].2[0].1 >= 0.0);
+    assert_eq!(g[0].2.len(), 2, "the loop's two tracks");
+    assert_eq!(g[0].2.iter().filter(|r| r.1 >= 0.0).count(), 1, "one platform");
 }
 
 /// Quad: the pair beside shows with no station until one is placed there, then as the twin.

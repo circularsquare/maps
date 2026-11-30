@@ -34,6 +34,13 @@ fn end_station(a: &mut TrackApi, x: f64, y: f64) -> u32 {
     assert_eq!(a.add_station(1, n, x, y, 200, "T".into()), 0, "{}", a.issues());
     n
 }
+/// A one-platform stop at the end of single track (a two-way station there would stand on a loop of its own).
+fn end_stop(a: &mut TrackApi, x: f64, y: f64) -> u32 {
+    a.set_station_one(&[x, y]);
+    let n = end_station(a, x, y);
+    a.set_station_one(&[]);
+    n
+}
 pub(super) fn new_line(a: &mut TrackApi, stops: &[u32]) -> u32 {
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
@@ -552,7 +559,7 @@ fn t3651_side_platforms_beside_passing_tracks() {
             let (mut a, [_, q, n, s]) = pair(right_hand, 40.0);
             let p0 = node_near(&a, 0.0, 0.0);
             assert_eq!(a.add_route(&ends(free(-1500.0, 0.0), at_node(&a, p0)), &[], 1, false), 0, "{}", a.issues());
-            let t = end_station(&mut a, -1500.0, 0.0);
+            let t = end_stop(&mut a, -1500.0, 0.0);
             let centre = add_centre(&mut a);
             let what = format!("right hand {right_hand}, order {order}");
             let mid = if order == 0 { [n, s] } else { [s, n] };

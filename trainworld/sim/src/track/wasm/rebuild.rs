@@ -45,9 +45,9 @@ pub(super) struct Cut {
     ops: Vec<Op>,
 }
 
-/// T-3339: a station with passing tracks keeps its double track this far past its platform's end, m, as a junction
-/// keeps room past a platform (`BRANCH_CLEAR`); single track runs on from there.
-pub(super) const PASSING_RUN_OUT: f64 = 20.0;
+/// T-3339: a station with passing tracks keeps its double track this far past its platform's end, m, as a passing loop
+/// does (`loops::RUN_OUT_M`); single track runs on from there.
+pub(super) const PASSING_RUN_OUT: f64 = crate::track::loops::RUN_OUT_M;
 
 /// T-3241: a ramp beyond a station starts this far past the platform's end, m.
 const PAST_PLATFORM: f64 = 2.0;
@@ -58,10 +58,10 @@ const BEYOND_PIECES: usize = 8;
 pub(super) const WHOLE: u32 = u32::MAX;
 
 /// T-4518: a part this short once its stations' platforms are kept out of it, m, has nothing left to change.
-const MIN_WINDOW: f64 = 10.0;
+const MIN_WINDOW: f64 = crate::track::loops::MIN_WINDOW_M;
 
 /// T-4518: a cut keeps this far from a piece's ends, m: `split_plan` keeps 5 m from either end and snaps 2 m.
-const CUT_ROOM: f64 = 7.0;
+const CUT_ROOM: f64 = crate::track::loops::CUT_ROOM_M;
 
 /// T-4518: a pick with parts of pieces cut out of them (`TrackApi::windows`).
 #[derive(Default)]
@@ -457,38 +457,11 @@ fn single_refusal(net: &Network, e: u32, _kind: TrackKind) -> Option<&'static st
     None
 }
 
-/// T-3339: the stretches of double piece `e` that stations with passing tracks keep double, from end a, m: from a
-/// station at its end, `passing_reach`; T-4518: around a station on it, its platform and `PASSING_RUN_OUT` either
-/// side. Run together where less than `MIN_WINDOW` is left between, and out to an end where less than `CUT_ROOM` is.
+/// T-3339: the stretches of double piece `e` that its stations keep double going single (`loops::station_windows`):
+/// T-3971: a station with passing tracks, or with a platform each way, which on single track stands on a passing loop.
 fn passing_keep(net: &Network, e: u32) -> Vec<(f64, f64)> {
-    let len = net.edge_len[e as usize];
-    let mut keep: Vec<(f64, f64)> = vec![];
-    keep.extend(passing_reach(net, e, 0).map(|r| (0.0, r)));
-    for (m, mid) in net.anchors_by_record(e) {
-        if net.station_upgrades(m) & crate::track::upgrades::PASSING != 0 {
-            let r = net.platform_len(m) as f64 / 2.0 + PASSING_RUN_OUT;
-            keep.push((mid - r, mid + r));
-        }
-    }
-    keep.extend(passing_reach(net, e, 1).map(|r| (len - r, len)));
-    keep.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let mut out: Vec<(f64, f64)> = vec![];
-    for (a, b) in keep {
-        let (a, b) = (if a < CUT_ROOM { 0.0 } else { a }, if b > len - CUT_ROOM { len } else { b });
-        match out.last_mut() {
-            Some(k) if a < k.1 + MIN_WINDOW => k.1 = k.1.max(b),
-            _ => out.push((a, b)),
-        }
-    }
-    out
-}
-
-/// T-3339: a station with passing tracks at end `which` of `e`: how far from that end its double track reaches
-/// along `e` (the platform, then `PASSING_RUN_OUT`), m; None for any other node.
-fn passing_reach(net: &Network, e: u32, which: u32) -> Option<f64> {
-    let n = net.end_node(e, which);
-    let i = n as usize;
-    (net.platform_len(i as u32) > 0 && net.station_upgrades(i as u32) & crate::track::upgrades::PASSING != 0).then(|| net.platform_reach(n) + PASSING_RUN_OUT)
+    let keeps = |m: u32| net.station_upgrades(m) & crate::track::upgrades::PASSING != 0 || (!net.one_track(m) && net.axis_platform_ids(m).iter().all(|p| p.is_some()));
+    crate::track::loops::station_windows(net, e, &keeps)
 }
 
 /// The family (rail or tram) `e` has once the plan's pieces `cand` have changed.
