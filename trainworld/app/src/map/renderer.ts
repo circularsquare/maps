@@ -39,7 +39,7 @@ import type { EditTouched } from "../workers/protocol";
 import { aheadChevrons, aheadEmpty, aheadParts, joinStations, noAhead, standInStations, type AheadModel } from "./lineAhead";
 import { BAY_STRIDE } from "./terminalBays";
 import { BAND_RANGE, TRAFFIC_PICK_DIV, type TrafficBands } from "./lineBands";
-import { BRIDGE_VS, HOT_STATIONS, LINES_W, PROBE_FS, PROBE_VS, SEL_FS, SEL_MAX, SEL_STRIDE, SEL_VS, STATION_FS, STATION_VS, STROKE_FS, STROKE_VS, TEX_W, TRAIN_FS, TRAIN_VS } from "./rendererShaders";
+import { BRIDGE_VS, HOT_STATIONS, LINES_W, PLATFORM_FS, PLATFORM_VS, PROBE_FS, PROBE_VS, SEL_FS, SEL_MAX, SEL_STRIDE, SEL_VS, STATION_FS, STATION_VS, STROKE_FS, STROKE_VS, TEX_W, TRAIN_FS, TRAIN_VS } from "./rendererShaders";
 import { codeHidden, hidden as vis, levelShown, lotOff, modesHidden, pickSkip, stationOff, strokeMode } from "./visibility";
 import { edgesNear } from "./snapIndex";
 import { MARK_STRIDE } from "./markData";
@@ -169,6 +169,13 @@ export class NetworkRenderer {
   bridgeU: Record<string, WebGLUniformLocation | null> = {};
   bridgeVao: WebGLVertexArrayObject | null = null;
   bridgeFlagBuf: WebGLBuffer | null = null;
+  /** T-5092: faint platform rectangles inside zoomed-in station boxes */
+  platProg!: WebGLProgram;
+  platU: Record<string, WebGLUniformLocation | null> = {};
+  platVao: WebGLVertexArrayObject | null = null;
+  platSelBuf: WebGLBuffer | null = null;
+  platStations = new Int32Array(0);
+  platCount = 0;
   /** zoomed out, the connectors between dots (T-313): the two stations of each (index pairs), their
    * dots' centres (local units), and its VAO with the selected and faded flags; rebuilt by
    * syncGroups, so kept apart from `res` */
@@ -524,6 +531,8 @@ export class NetworkRenderer {
     // T-3192: the stations' u_stline, which a bridge never reads, on the stations' unit rather than one an integer texture may hold
     gl.useProgram(this.bridgeProg);
     gl.uniform1i(gl.getUniformLocation(this.bridgeProg, "u_stline"), 11);
+    this.platProg = compile(gl, PLATFORM_VS, PLATFORM_FS);
+    this.platU = uniforms(gl, this.platProg, [...PROJECT_UNIFORMS, "u_viewport", "u_ring", "u_fixed", "u_pass_half", "u_pass_in", "u_one", "u_one_mid", "u_pass", "u_no_bp", "u_pixel", "u_track_w", "u_stline", "u_rgb", "u_alpha"]);
     this.selProg = compile(gl, SEL_VS, SEL_FS);
     this.selU = uniforms(gl, this.selProg, ["u_bbox", "u_css", "u_shapes", "u_count", "u_dpr", "u_height", "u_ink", "u_outline", "u_glow"]);
     this.selTex = texture(this, this.selData, "rgba32f", SEL_MAX * SEL_STRIDE, []);
@@ -871,6 +880,33 @@ export class NetworkRenderer {
     attrib(this, this.bridgeProg, "a_ends", buffer(this, links ? n.stationLinks! : new Float32Array(4)), 4, gl.FLOAT, 1);
     this.bridgeFlagBuf = buffer(this, new Float32Array(Math.max(1, links / 2) * 2));
     attrib(this, this.bridgeProg, "a_bflag", this.bridgeFlagBuf, 2, gl.FLOAT, 1);
+    // T-5092: faint platform rectangles inside zoomed-in station boxes
+    const plats = n.stationPlatforms, pc = plats ? Math.floor(plats.length / 4) : 0;
+    this.platCount = pc;
+    this.platStations = new Int32Array(pc);
+    this.platVao = gl.createVertexArray()!;
+    const pv = this.platVao;
+    this.res.push({ del: () => gl.deleteVertexArray(pv) });
+    gl.bindVertexArray(pv);
+    if (pc > 0 && plats) {
+      const pst = new Float32Array(pc * 3), pax = new Float32Array(pc * 2), psh = new Float32Array(pc * 4);
+      const stAx = n.stationAxis, stSh = n.stationShape;
+      for (let k = 0; k < pc; k++) {
+        const si = Math.round(plats[k * 4]);
+        this.platStations[k] = si;
+        pst.set(n.stations.subarray(si * 3, si * 3 + 3), k * 3);
+        if (stAx && (si + 1) * 2 <= stAx.length) pax.set(stAx.subarray(si * 2, si * 2 + 2), k * 2);
+        if (stSh && (si + 1) * 4 <= stSh.length) psh.set(stSh.subarray(si * 4, si * 4 + 4), k * 4);
+      }
+      attrib(this, this.platProg, "a_st", buffer(this, pst), 3, gl.FLOAT, 1);
+      attrib(this, this.platProg, "a_axis", buffer(this, pax), 2, gl.FLOAT, 1);
+      attrib(this, this.platProg, "a_shape", buffer(this, psh), 4, gl.FLOAT, 1);
+      attrib(this, this.platProg, "a_plat", buffer(this, plats), 4, gl.FLOAT, 1);
+      this.platSelBuf = buffer(this, new Float32Array(pc));
+      attrib(this, this.platProg, "a_sel", this.platSelBuf, 1, gl.FLOAT, 1);
+    } else {
+      this.platSelBuf = null;
+    }
     // zoomed out the connectors between dots (T-313) are built by syncGroups
 
     this.trainVao = gl.createVertexArray()!;

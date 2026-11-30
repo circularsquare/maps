@@ -871,6 +871,130 @@ void main() {
   }
 }`;
 
+// T-5092: faint platform rectangles inside zoomed-in station boxes, matching each station's actual
+// side/island layout along its curved centre line (u_stline), drawn inside the station box stencil
+// under crowds and tracks.
+export const PLATFORM_VS = `#version 300 es
+precision highp float;
+${PROJECT_GLSL}
+uniform vec2 u_viewport;
+uniform float u_ring;
+uniform vec2 u_fixed;
+uniform float u_pass_half;
+uniform float u_pass_in;
+uniform vec4 u_one;
+uniform vec4 u_one_mid;
+uniform highp int u_pass;
+uniform highp int u_no_bp;
+uniform float u_pixel;
+uniform vec2 u_track_w; // single-track drawn half width, unspread double-track outer edge (px)
+uniform highp sampler2D u_stline;
+in vec3 a_st;
+in vec2 a_axis;
+in vec4 a_shape;
+in vec4 a_plat;         // station index, mode (0-4), p0, p1
+in float a_sel;
+out float v_u;
+flat out float v_w;
+flat out float v_alpha;
+${CENTRE_GLSL}
+void main() {
+  if (a_sel < -0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  int flags = int(a_st.z + 0.5);
+  bool sel = a_sel > 0.5;
+  if ((u_no_bp == 1 && (flags & 2) != 0) || (u_pass == 1) != sel) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  vec2 half_vp = u_viewport * 0.5;
+  vec2 mid = a_st.xy + a_shape.xy;
+  vec4 c = project(mid);
+  vec4 e = project(mid + a_axis);
+  vec4 q = project(mid + vec2(-a_axis.y, a_axis.x));
+  vec2 cs = c.xy / c.w * half_vp;
+  vec2 axis = e.xy / e.w * half_vp - cs, nrm = q.xy / q.w * half_vp - cs;
+  float len = length(axis);
+  vec2 along = len > 1e-6 ? axis / len : vec2(1.0, 0.0);
+  vec2 across = length(nrm) > 1e-6 ? normalize(nrm) : vec2(-along.y, along.x);
+  float axisLoc = length(a_axis);
+  float perLoc = axisLoc > 1e-9 ? len / axisLoc : 0.0;
+  bool spanBox = (flags & ${ST_SPAN}) != 0;
+  float hw = spanBox ? max(a_shape.w * perLoc, u_ring + ${SPAN_MIN_EXTRA_PX.toFixed(1)})
+    : max(max(a_shape.w, u_fixed.x * u_fixed.y) * perLoc, u_fixed.x);
+  bool tramBox = (flags & ${ST_TRAM}) != 0;
+  if (tramBox && !spanBox) hw *= ${TRAM_BOX.toFixed(2)};
+  if ((flags & ${ST_PASSING}) != 0) hw = max(hw, u_pass_half);
+  float gap = 0.75 * u_pixel;
+  float rimGap = u_ring + 2.0 * u_pixel;
+  float singleH = u_track_w.x, dblOut = u_track_w.y;
+  int mode = int(a_plat.y + 0.5);
+  float y0 = 0.0, y1 = 0.0;
+  if (mode == 0) {
+    y0 = max(a_plat.z * perLoc + singleH + gap, -hw + rimGap);
+    y1 = min(a_plat.w * perLoc - singleH - gap, hw - rimGap);
+  } else if (mode == 1) {
+    float a = a_plat.z * perLoc + singleH + gap, b = a_plat.w * perLoc - singleH - gap;
+    y0 = max(a, -hw + rimGap);
+    y1 = min(a + 0.55 * max(0.0, b - a), hw - rimGap);
+  } else if (mode == 2) {
+    float a = a_plat.z * perLoc + singleH + gap, b = a_plat.w * perLoc - singleH - gap;
+    y1 = min(b, hw - rimGap);
+    y0 = max(b - 0.55 * max(0.0, b - a), -hw + rimGap);
+  } else if (mode == 3) {
+    if (a_plat.w < 0.0) { y0 = -hw + rimGap; y1 = a_plat.z * perLoc - singleH - gap; }
+    else { y0 = a_plat.z * perLoc + singleH + gap; y1 = hw - rimGap; }
+  } else {
+    float dir = a_plat.w;
+    float trackEdge = a_plat.z > 0.5 ? singleH : dblOut;
+    float outerEdge = hw - rimGap;
+    if ((flags & ${ST_PASSING}) != 0 && u_pass_in > 0.0) outerEdge = u_pass_in - gap;
+    else if ((flags & ${ST_ONE}) != 0) {
+      vec4 cov4 = (flags & ${ST_ONE_MID}) != 0 ? u_one_mid : u_one;
+      vec2 cov = tramBox ? cov4.zw : cov4.xy;
+      float span = cov.x + cov.y, ends = max(${(2 * ONE_END).toFixed(2)} * hw, span), bump = max(${(2 * ONE_BUMP).toFixed(2)} * hw + span, ends);
+      outerEdge = bump - cov.x - rimGap;
+    }
+    if (dir < 0.0) { y0 = -outerEdge; y1 = -trackEdge - gap; }
+    else { y0 = trackEdge + gap; y1 = outerEdge; }
+  }
+  float w = y1 - y0;
+  if (w < 0.75 * u_pixel) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  int idx = gl_VertexID >> 1;
+  int side = gl_VertexID & 1;
+  int stIdx = int(a_plat.x + 0.5);
+  vec2 qCur = centrePoint(stIdx, idx, a_st.xy, cs, along, across);
+  vec2 qPrev = idx > 0 ? centrePoint(stIdx, idx - 1, a_st.xy, cs, along, across) : qCur;
+  vec2 qNext = idx + 1 < ${PLATFORM_POINTS} ? centrePoint(stIdx, idx + 1, a_st.xy, cs, along, across) : qCur;
+  vec2 tang = qNext - qPrev;
+  tang = length(tang) > 1e-6 ? normalize(tang) : vec2(1.0, 0.0);
+  vec2 nrmL = vec2(-tang.y, tang.x);
+  vec2 pos = qCur + nrmL * (side == 0 ? y0 : y1);
+  bool terminal = (flags & ${ST_TERMINAL}) != 0 && (flags & ${ST_BUFFER}) != 0;
+  if (idx == 0) {
+    float seg = length(qNext - qCur);
+    pos += tang * min((terminal ? ${TERMINAL_CAP.toFixed(2)} * u_ring : u_ring) + 3.5 * u_pixel, 0.85 * seg);
+  } else if (idx == ${PLATFORM_POINTS - 1}) {
+    float seg = length(qCur - qPrev);
+    pos -= tang * min(u_ring + 3.5 * u_pixel, 0.85 * seg);
+  }
+  v_u = float(side);
+  v_w = w;
+  v_alpha = (flags & 8) != 0 ? 0.3 : 1.0;
+  c.xy += (along * pos.x + across * pos.y) / half_vp * c.w;
+  gl_Position = c;
+}`;
+
+export const PLATFORM_FS = `#version 300 es
+precision highp float;
+uniform vec3 u_rgb;
+uniform float u_alpha;
+in float v_u;
+flat in float v_w;
+flat in float v_alpha;
+out vec4 o;
+void main() {
+  float aa = clamp(min(v_u, 1.0 - v_u) * v_w + 0.5, 0.0, 1.0);
+  float a = u_alpha * v_alpha * aa;
+  o = vec4(u_rgb * a, a);
+}`;
+
 // The selected stations' outline and glow (T-189), round their union (T-217): one quad over all of
 // them, each pixel's distance the nearest shape's, so platforms and bridges drawn as one shape get
 // one outline. The shapes are the CPU twins (stationGeometry.ts) in CSS px, 3 texels each.

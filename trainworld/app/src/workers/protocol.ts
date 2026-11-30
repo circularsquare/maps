@@ -836,6 +836,9 @@ export interface ClockNode {
   /** T-4857: an anchor on a piece of 3 tracks or more: the slots its platforms are on, from the left looking a to b
    * (`TrackApi.station_slots`), which its box is drawn over (map/network.ts `anchorSpan`) */
   slots?: number[];
+  /** T-5092: an anchor's platforms' laid faces, `(slot, faces)` pairs (`TrackApi.station_faces`), bit 0 left and bit 1
+   * right looking a to b (0 on legacy single track), for drawing faint platform rectangles on the map */
+  faces?: number[];
   /** T-3922: the upkeep a game day of its upgrades, its share of its passages and building, US$; only where some */
   upgradeUpkeep?: number;
   /** the name it shows (T-3759, `StateRows.foldNames`): its own while unbound, else its complex's */

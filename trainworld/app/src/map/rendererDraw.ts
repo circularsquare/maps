@@ -1,7 +1,7 @@
 // The renderer's per-frame draw, one function a pass, moved out of renderer.ts (T-2374).
 
 import { rgbf } from "../game/palette";
-import { ANNEX_ROOM, ST_ROOM, BOX_WIDTH_ZOOM, boxHalfPxAtBoxZoom, BRIDGE_HALF_PX, connectorHalfPx, dotRing, spanningPairs, PLATFORM_HALF_M, SEL_GLOW_PX, SEL_OUTLINE_PX, shapePoints, STATION_BOX_ZOOM, STATIONS_ZOOM, TRAINS_ZOOM, stationRadii, stationRing, stationShape, type Project, type StationShape } from "./stationGeometry";
+import { ANNEX_ROOM, ST_ROOM, BOX_WIDTH_ZOOM, boxHalfPxAtBoxZoom, BRIDGE_HALF_PX, connectorHalfPx, dotRing, spanningPairs, PLATFORM_HALF_M, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, shapePoints, STATION_BOX_ZOOM, STATIONS_ZOOM, TRAINS_ZOOM, stationRadii, stationRing, stationShape, type Project, type StationShape } from "./stationGeometry";
 import { shadeColours } from "../game/shades";
 import { world } from "../game/world";
 import { MOVING_PLACE_MS } from "./moving";
@@ -566,6 +566,40 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
       gl.stencilMask(0xff);
       gl.disable(gl.STENCIL_TEST);
     };
+    // T-5092: faint platform rectangles inside zoomed-in station boxes, matching side/island layout
+    const platAlpha = through && rnd.platCount > 0 && rnd.platVao && rnd.platProg ? 0.12 * smoothstep(14.5, 15.5, zoom) : 0;
+    const G = lanes.gap * dpr, lt = lanes.share * G * wTrack / wLine;
+    const singleHalf = 0.5 * (lanes.t * lt + (1 - lanes.t) * Math.min(wTrack, trackCap));
+    const doubleOuter = lanes.t * (0.5 * G + 0.5 * lt) + (1 - lanes.t) * 0.5 * Math.min(wTrack, trackCap);
+    const drawPlatforms = (stPass: number) => {
+      if (platAlpha <= 0) return;
+      const pu = rnd.platU;
+      gl.enable(gl.STENCIL_TEST);
+      gl.stencilFunc(gl.EQUAL, stPass + 1, ~STENCIL_BIT & 0xff);
+      gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+      gl.useProgram(rnd.platProg);
+      setCamera(gl, pu, lc);
+      gl.uniform2f(pu.u_viewport, vp[0], vp[1]);
+      gl.uniform1f(pu.u_ring, ring * dpr);
+      gl.uniform2f(pu.u_fixed, (boxHalfPxAtBoxZoom({ boxLinePx, boxRingPx }) - (opt.boxShrinkPx ?? 0)) * dpr, unitAtBox);
+      gl.uniform1f(pu.u_pass_half, (pass ? pass.half - (opt.boxShrinkPx ?? 0) : 0) * dpr);
+      gl.uniform1f(pu.u_pass_in, passIn);
+      for (const [loc, c] of [[pu.u_one, rnd.stationStyle.one], [pu.u_one_mid, rnd.stationStyle.oneMid]] as const)
+        gl.uniform4f(loc, (c?.inner ?? 0) * dpr, (c?.outer ?? 0) * dpr, (c?.innerTram ?? 0) * dpr, (c?.outerTram ?? 0) * dpr);
+      gl.uniform1i(pu.u_pass, stPass);
+      gl.uniform1i(pu.u_no_bp, vis.blueprints ? 1 : 0);
+      gl.uniform1f(pu.u_pixel, dpr);
+      gl.uniform2f(pu.u_track_w, singleHalf, doubleOuter);
+      gl.activeTexture(gl.TEXTURE11);
+      gl.bindTexture(gl.TEXTURE_2D, rnd.tex.stationLine);
+      gl.uniform1i(pu.u_stline, 11);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.uniform3f(pu.u_rgb, 0, 0, 0);
+      gl.uniform1f(pu.u_alpha, platAlpha);
+      gl.bindVertexArray(rnd.platVao);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * PLATFORM_POINTS, rnd.platCount);
+      gl.disable(gl.STENCIL_TEST);
+    };
     // every station, then the selected ones over them with their outline and glow; each pass the
     // dark shapes, then the white inside every rim, so stations drawn over each other are one white
     // shape with one outline (T-217), then the crowds and the track through them (T-236)
@@ -609,6 +643,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
         gl.stencilMask(0xff);
         gl.disable(gl.STENCIL_TEST);
       }
+      if (platAlpha > 0) drawPlatforms(pass);
       if (fills) layerDraw(pass, 2, false);
       if (through) {
         gl.enable(gl.STENCIL_TEST);
@@ -900,6 +935,11 @@ export function syncSelection(rnd: NetworkRenderer, n: NetworkBuffers) {
   const flags = new Float32Array(Math.max(1, n.stationCount));
   for (let i = 0; i < n.stationCount; i++) flags[i] = rnd.stationHidden(i) ? -1 : rnd.drawnSelected(i) ? 1 : 0;
   if (rnd.stationSelBuf) rewrite(rnd, rnd.stationSelBuf, flags);
+  if (rnd.platSelBuf && rnd.platCount > 0) {
+    const pf = new Float32Array(rnd.platCount);
+    for (let k = 0; k < rnd.platCount; k++) pf[k] = flags[rnd.platStations[k]];
+    rewrite(rnd, rnd.platSelBuf, pf);
+  }
   // a bridge or connector is selected with both its stations, and faded when either is a blueprint
   const pairFlags = (idx: ArrayLike<number>) => {
     const b = new Float32Array(Math.max(2, idx.length));

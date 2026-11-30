@@ -2158,6 +2158,53 @@ impl TrackApi {
         out
     }
 
+    /// T-5092: each track of anchor `node`'s piece that has a platform of `node`, as `(slot, faces)` pairs sorted by
+    /// slot from the left looking a to b: `faces` has `FACE_LEFT` (1) for a laid platform edge left of that track and
+    /// `FACE_RIGHT` (2) right of it (0 on legacy single track before faces, so the map uses its drawn side). Empty for
+    /// non-anchors, ports, BRT stations and single-track passing loops.
+    pub fn station_faces(&self, node: u32) -> Vec<u8> {
+        use crate::track::net::{FACE_LEFT, FACE_RIGHT, FACE_SIDES};
+        let net = &self.w.net;
+        if !net.node_ok(node) || net.platform_len(node) == 0 || net.station_berth(node).is_some() || net.station_road(node).is_some() {
+            return vec![];
+        }
+        let Some((e, _)) = net.anchor_of(node) else { return vec![] };
+        let recs = &net.edge_recs[e as usize];
+        let n = recs.n() as usize;
+        let mut by_slot: Vec<(u8, u8)> = vec![];
+        let mut on_single = 0usize;
+        for (_, p) in net.node_platforms(node) {
+            let Some(PlatformAt::On { piece, key, mid, face }) = p.at else { continue };
+            if piece != e {
+                continue;
+            }
+            on_single += 1;
+            let Some(slot) = recs.slot_of(key) else { continue };
+            let f = if face & FACE_SIDES != 0 {
+                net.face_on_piece(piece, mid, face) & FACE_SIDES
+            } else if n >= 2 {
+                if 2 * (slot as usize) < n { FACE_LEFT } else { FACE_RIGHT }
+            } else {
+                0
+            };
+            if let Some(x) = by_slot.iter_mut().find(|x| x.0 == slot) {
+                x.1 |= f;
+            } else {
+                by_slot.push((slot, f));
+            }
+        }
+        if n == 1 && on_single > 1 {
+            return vec![];
+        }
+        by_slot.sort_unstable_by_key(|x| x.0);
+        let mut out = Vec::with_capacity(by_slot.len() * 2);
+        for (slot, f) in by_slot {
+            out.push(slot);
+            out.push(f);
+        }
+        out
+    }
+
     /// Whether `add_station` with these arguments would succeed, without doing it (T-311): the
     /// placement ghost's colour. The same code as `add_station` with the edit tried and rolled
     /// back, so the ghost and the click agree on every check and on the construction price

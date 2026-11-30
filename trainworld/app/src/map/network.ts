@@ -132,6 +132,12 @@ export interface NetworkBuffers {
   /** Per station, PLATFORM_POINTS x, y pairs (T-254): its track's centre line along the platform
    * from the node, local units (`PlatformShape.pts`). Absent: the arc of `stationShape`. */
   stationLine?: Float32Array;
+  /** T-5092: faint platform rectangles drawn inside zoomed-in station boxes, 4 floats each:
+   * `(stationIdx, mode, p0, p1)` — mode 0 island between tracks `p0..p1` (local units across),
+   * 1/2 single-sided inner platform beside track `p0`/`p1`, 3 outer side platform on a track-by-track
+   * piece (`p0` track offset, `p1` side +-1), 4 outer side platform on an unspread 1/2-track piece
+   * (`p0` 1 single / 0 double, `p1` side +-1). */
+  stationPlatforms?: Float32Array;
   stationIds: string[];
   stationCount: number;
   /** Per station: its platform's length, m (the room riders have to wait on it, T-219). */
@@ -4069,6 +4075,47 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   }
   // (as the loop left them, before the buildings and facilities mark them; copies, as the post can hand the arrays on)
   const stArr: NonNullable<NetCache["stArr"]> = { st, index: stIndex, rh: s.rightHand, stations: stations.slice(), axis: stationAxis.slice(), shape: stationShape.slice(), line: stationLine.slice() };
+  // T-5092: faint platform rectangles matching each station's actual side/island layout (4 floats per strip)
+  const platOut: number[] = [];
+  for (let i = 0; i < st.length; i++) {
+    const n = st[i];
+    if (n.brtStation || n.port) continue;
+    const flags = Math.round(stations[i * 3 + 2]);
+    const piece = n.anchor !== undefined && edgeEnds.has(n.anchor) ? n.anchor : undefined;
+    const pe0 = piece !== undefined ? edgeEnds.get(piece) : undefined;
+    if (pe0 && n.faces?.length) {
+      const p = nodeLocal.get(n.id) ?? toLocal(n.lng, n.lat);
+      const offs = slotOffsets(pe0, anchorAt(pe0, edgePts.get(piece!), p[0], p[1]));
+      const nTracks = offs.length;
+      if (nTracks > 0) {
+        const faceOf = new Uint8Array(nTracks);
+        for (let k = 0; k + 1 < n.faces.length; k += 2) {
+          const sl = n.faces[k];
+          if (sl >= 0 && sl < nTracks) faceOf[sl] |= n.faces[k + 1];
+        }
+        if (nTracks === 1 && faceOf[0] === 0) faceOf[0] = (flags & ST_ONE_NEG) !== 0 ? 1 : 2;
+        const each = drawnEach(pe0);
+        const boxOff = stationsSeen.get(n.id)?.span?.off ?? 0;
+        const perM = 1 / Math.cos(n.lat * Math.PI / 180);
+        const yAt = (sl: number) => -(offs[sl] - boxOff) * perM;
+        if (faceOf[0] & 1) platOut.push(i, each ? 3 : 4, each ? yAt(0) : nTracks === 1 ? 1 : 0, -1);
+        for (let g = 1; g < nTracks; g++) {
+          const hasA = (faceOf[g - 1] & 2) !== 0, hasB = (faceOf[g] & 1) !== 0;
+          if (!hasA && !hasB) continue;
+          const yA = yAt(g - 1), yB = yAt(g);
+          platOut.push(i, hasA && hasB ? 0 : hasA ? 1 : 2, yA, yB);
+        }
+        if (faceOf[nTracks - 1] & 2) platOut.push(i, each ? 3 : 4, each ? yAt(nTracks - 1) : nTracks === 1 ? 1 : 0, 1);
+        continue;
+      }
+    }
+    if ((flags & ST_PASSING) !== 0 || (flags & 16) !== 0) {
+      platOut.push(i, 4, 0, -1, i, 4, 0, 1);
+    } else if ((flags & ST_ONE) !== 0) {
+      platOut.push(i, 4, (flags & ST_SINGLE) !== 0 ? 1 : 0, (flags & ST_ONE_NEG) !== 0 ? -1 : 1);
+    }
+  }
+  const stationPlatforms = new Float32Array(platOut);
   lap("stations.loop");
   yield;
   lapT = performance.now();
@@ -4316,6 +4363,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     lineCars,
     stationShape,
     stationLine,
+    stationPlatforms,
     sampleStroke: sampleStroke.t,
     sampleStrokeBase,
     sampleLane: sampleLane.t,
