@@ -17,14 +17,18 @@ would show a writer that did. Links need the volume data/packs is on (NTFS: no s
 The runner freezes at the end of every run whose join ended clean, holding the packs lock
 (`--locked`). By hand, a freeze takes the packs and registry locks, waits for gates under way and
 refuses while a run is live, unless --force. The newest KEEP freezes stay. A registered zone
-missing a file stops the freeze (it would not be a good state).
+missing a file stops the freeze (it would not be a good state), and so does a registry that lacks a zone
+HEAD's registry ships and zone-successors.json does not name (T-4767: a zone being rebuilt is out of the
+registry on purpose until it gates, and a freeze taken then would publish saves naming it into nothing).
+`--force` freezes anyway; `build` has no override.
 
 `build`: in the tree (default maps/.tw-snap, the snapshot of a commit) the freeze's four game files
 are laid over the tree's for the build only (`git checkout` puts the tree's back), and the market's
 corridor file made for them and the freeze's drives (T-4199, the tree's own put back after), then Vite builds
 with TW_PACKS=<freeze>/packs into --out (default artifacts/trainworld/publish/<stamp>/dist), which
 gets `frozen.json` naming the freeze and the tree; `tools/deploy.py --dist <out>` publishes that.
-The tree's wasm must be built already (its last `npm run build` made it).
+The tree's wasm must be built already (its last `npm run build` made it). A build refuses a freeze whose
+registry lacks a zone the tree's HEAD ships and the tree's zone-successors.json does not name.
 """
 import datetime
 import hashlib
@@ -72,6 +76,38 @@ def build_files(root):
     return have, missing
 
 
+def git_json(repo, rev, rel):
+    """rel (from `repo`) as committed at rev, parsed; None when git cannot show it."""
+    r = subprocess.run(["git", "-C", str(repo), "show", f"{rev}:./{rel}"], capture_output=True,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    return json.loads(r.stdout.decode("utf-8")) if r.returncode == 0 else None
+
+
+def unshipped(have, repo, rev="HEAD", table=None):
+    """T-4767: the zone ids rev's registry ships that `have` (a registry's ids) lacks and the successor table does
+    not name (a removal with an entry is deliberate: saves follow it). `repo` is a trainworld folder; the table
+    defaults to its working zone-successors.json, so running zone_successors.py clears a refusal before any commit.
+    None when rev's registry cannot be read: the callers refuse then, as a check that skips itself checks nothing."""
+    shipped = git_json(repo, rev, "app/src/game/registry.json")
+    if shipped is None:
+        return None
+    if table is None:
+        f = Path(repo) / "app/src/game/zone-successors.json"
+        table = json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
+    return sorted(c["id"] for c in shipped["cities"] if c["id"] not in have and c["id"] not in table)
+
+
+def lacks_message(lost, what, rev):
+    if lost is None:
+        return f"{what}: {rev}'s registry cannot be read through git, so a zone it ships could be missing"
+    if not lost:
+        return None
+    return (f"{what} lacks {len(lost)} zone{'s' if len(lost) > 1 else ''} {rev}'s registry ships and zone-successors.json does not name: "
+            f"{' '.join(lost[:12])}{' ...' if len(lost) > 12 else ''}. A zone being rebuilt is out of the registry on purpose "
+            f"until its gate puts it back: wait for that, then freeze again. If dropping it is intended, run "
+            f"python pipeline/zone_successors.py first")
+
+
 def live_runs(root):
     """Runs alive now (their batch locks held), by name."""
     locks = Path(root) / "data/work/world_run/locks"
@@ -97,6 +133,12 @@ def freeze(root=ROOT, label="", force=False, locked=False):
 def _freeze(root, label, force):
     t0 = time.time()
     files, missing = build_files(root)
+    have = {c["id"] for c in shared_lock.read_json(root / "app/src/game/registry.json")["cities"]}
+    problem = lacks_message(unshipped(have, root), "not frozen: registry.json", "HEAD")
+    if problem and not force:
+        sys.exit(problem + "; --force freezes anyway")
+    if problem:
+        print(f"forced: {problem}", flush=True)
     if missing and not force:
         sys.exit(f"not frozen: {len(missing)} files the build copies are missing: {', '.join(missing[:8])}")
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -171,6 +213,11 @@ def build(path, tree, out):
     bad = check(path)
     if bad:
         sys.exit(f"freeze {path.name} is not as frozen: {'; '.join(bad[:5])}")
+    frozen_reg = json.loads((path / "game/registry.json").read_text(encoding="utf-8"))
+    problem = lacks_message(unshipped({c["id"] for c in frozen_reg["cities"]}, tree / "trainworld"),
+                            f"freeze {path.name}'s registry", "the tree's HEAD")
+    if problem:
+        sys.exit(f"no build: {problem}")
     rels = [f"trainworld/app/src/game/{g}" for g in GAME if (path / "game" / g).exists()]
     dirty = subprocess.run(["git", "-C", str(tree), "status", "--porcelain", "--", *rels], capture_output=True, text=True).stdout.strip()
     if dirty:

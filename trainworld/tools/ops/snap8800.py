@@ -6,6 +6,8 @@ With no freeze given while a world run, light pass or freeze owns data/packs (re
 data/frozen is used when its game json (freeze.GAME) is the commit's, so its packs fit the build's registry (Gemini's
 point 5, T-4760); when it is older, nothing is built and the message says so: name a freeze, or --live for the live packs.
 
+A named freeze whose registry lacks a zone the commit ships (and its zone-successors.json does not name) is refused too.
+
 Usage: venv\Scripts\python.exe trainworld/tools/ops/snap8800.py <commit> [<freeze> | --live] [--log <file>]
 """
 import datetime
@@ -77,6 +79,14 @@ def main(argv):
                 return 1
             argv = [argv[0], fs[0].name]
             print(f"{owner}: building with the newest freeze, {fs[0].name} (its game json is {argv[0][:9]}'s)")
+    if len(argv) == 2:  # a named freeze: its registry must not lack a zone the commit ships (T-4767)
+        reg = json.loads((freeze.pick(MAPS / "trainworld", argv[1]) / "game/registry.json").read_text(encoding="utf-8"))
+        table = freeze.git_json(MAPS / "trainworld", argv[0], "app/src/game/zone-successors.json") or {}
+        problem = freeze.lacks_message(freeze.unshipped({c["id"] for c in reg["cities"]}, MAPS / "trainworld", argv[0], table),
+                                       f"freeze {argv[1]}'s registry", f"{argv[0][:9]}")
+        if problem:
+            print(f"8800 not rebuilt: {problem}; or name another freeze, or --live")
+            return 1
     script = "snapbuild.cmd" if len(argv) == 1 else "snapbuild-frozen.cmd"
     cmd = ["cmd", "/c", str(Path("trainworld") / "checks" / script), *argv]
     lock = MAPS / "trainworld" / "data" / "work" / "snapbuild.lock"

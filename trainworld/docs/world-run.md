@@ -280,6 +280,9 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   included, T-2054) into
   `data/frozen/<stamp>/` (seconds, no space; the newest three kept). A publish during a later
   batch builds on it (`freeze.py build`, then `tools/deploy.py --dist`), so it never waits for one.
+  A freeze (and a build on one, and `snap8800` with a named freeze) refuses a registry that lacks a zone HEAD's registry ships
+  unless `zone-successors.json` names it (T-4767): a zone mid-rebuild is out of the registry until its gate puts it back,
+  so wait and freeze again; if dropping it is intended, run `pipeline/zone_successors.py` first. `freeze.py --force` freezes anyway; a build has no override.
 - **Clean up**: the region's `.osm.pbf` files and the OSM caches the runner made go once the
   region is done (`--keep-downloads` keeps them); caches already on disk before, and the small
   `.admin.fgb`, stay.
