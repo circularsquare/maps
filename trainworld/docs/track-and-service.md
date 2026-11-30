@@ -618,9 +618,13 @@ Full design, numbers and sources: `notes/T-008.md`.
   track beside it, both ends inside that piece (each end's track the one under the pointer's join point), splits the
   piece at both ends and runs between the two new nodes along the middle part. At each node it is linked to the track
   it was drawn from, and every track of the parts is linked to its own across the node, so trains change track there
-  only by the single; removing it takes those links off, leaving plain joints. Its speed is its S's: two equal curves
+  only by the single; removing it takes those links off, leaving plain joints. It starts at the first click and runs
+  toward the second for the length its kind's own speed needs (`geom::s_len`: about 170 m at 160 km/h), whatever the
+  second click's distance (it gives the direction); shorter where the piece's end, a station's platform (20 m past it)
+  or a ramp is in the way, down to the 40 km/h length (about 42 m), else refused. Its speed is its S's: two equal curves
   from the one track to the other, d apart (4 m) over its length L, radius (L^2 + d^2) / 4d, under its kind's cap,
-  which a piece's limit never raises. A pick of tracks not side by side is drawn as before. On double track whose
+  which a piece's limit never raises. The ghost draws that S (the preview's vertices are its two curves) and its curves'
+  speed. A pick of tracks not side by side is drawn as before. On double track whose
   tracks run opposite ways no through line takes one (it leads against the other track's way).
 - **Old crossovers** (T-338, design notes/T-334.md; gone with T-3974): the tool that made two diagonals between two
   parallel tracks (edge flag 32, a flag the game no longer writes) is removed, and so is `EdgeData.crossover`. A save that

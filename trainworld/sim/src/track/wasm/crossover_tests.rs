@@ -77,6 +77,13 @@ fn moves(a: &TrackApi, n: u32) -> Vec<((u32, usize), (u32, usize))> {
     v
 }
 
+/// The single's two nodes, the west one first.
+fn nodes_of(a: &TrackApi, single: u32) -> (u32, u32) {
+    let net = &a.w.net;
+    let (p, q) = (net.edge_a[single as usize], net.edge_b[single as usize]);
+    if net.node_x[p as usize] < net.node_x[q as usize] { (p, q) } else { (q, p) }
+}
+
 /// Both ways between each pair, sorted.
 fn both(pairs: &[((u32, usize), (u32, usize))]) -> Vec<((u32, usize), (u32, usize))> {
     let mut v: Vec<_> = pairs.iter().flat_map(|&(x, y)| [(x, y), (y, x)]).collect();
@@ -100,7 +107,7 @@ fn half_at(a: &TrackApi, n: u32, west: bool) -> u32 {
 fn drawn_crossover_joins_the_tracks_it_was_drawn_from() {
     for (from, to) in [((1500.0, 2.0), (1700.0, -2.0)), ((1700.0, -2.0), (1500.0, 2.0))] {
         let (a, single) = crossover(from, to);
-        let (n1, n2) = (node_near(&a, 1500.0), node_near(&a, 1700.0));
+        let (n1, n2) = nodes_of(&a, single);
         let (w, mid, e) = (half_at(&a, n1, true), half_at(&a, n1, false), half_at(&a, n2, false));
         assert_eq!(half_at(&a, n2, true), mid);
         let net = &a.w.net;
@@ -120,22 +127,69 @@ fn drawn_crossover_joins_the_tracks_it_was_drawn_from() {
     }
 }
 
-/// T-3974: the S's speed comes from its shape, two curves taking it 4 m across over its length, under the track's
-/// own; a load times it the same.
+/// T-3974: the S is laid as long as the track's own speed needs from the first click, whatever the second click is
+/// (it gives the direction): 160 km/h on 4 m across, east or west of the first click. A load times it the same.
 #[test]
-fn drawn_crossover_speed_from_its_shape() {
-    let (a, single) = crossover((1500.0, 2.0), (1560.0, -2.0));
+fn drawn_crossover_is_laid_for_the_track_speed() {
+    for (from, to, first) in [((1500.0, 2.0), (1560.0, -2.0), 1500.0), ((1500.0, 2.0), (1900.0, -2.0), 1500.0), ((1500.0, 2.0), (1400.0, -2.0), 1500.0)] {
+        let (a, single) = crossover(from, to);
+        let net = &a.w.net;
+        let (n1, n2) = nodes_of(&a, single);
+        let want = geom::s_len(4.0, 160.0 / 3.6);
+        let l = net.node_x[n2 as usize] - net.node_x[n1 as usize];
+        assert!((l - want).abs() < 0.1, "{from:?} to {to:?}: {l} m, wanted {want}");
+        let kept = if to.0 > from.0 { n1 } else { n2 };
+        assert!((net.node_x[kept as usize] - first).abs() < 0.1, "the first click's node stays where it was clicked");
+        let kmh = net.v_cap(single) * 3.6;
+        assert!((kmh - 160.0).abs() < 0.5, "{kmh} km/h");
+        let time = net.edge_time[single as usize];
+        let mut b = api();
+        assert!(b.load(&crate::track::save::encode(&a.w.net)));
+        let net = &b.w.net;
+        let s = (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1).unwrap();
+        assert!((net.edge_time[s as usize] - time).abs() < 1e-9, "{} after a load, {time} drawn", net.edge_time[s as usize]);
+    }
+}
+
+/// T-3974: the ghost draws the S the click will lay: four vertices from the first click's track to the other's, the two
+/// curves read at the track's speed, as long as the S laid.
+#[test]
+fn the_ghost_draws_the_s_and_its_speed() {
+    let mut a = api();
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    a.set_route_join(&[1500.0, 2.0, 1700.0, -2.0]);
+    let out = a.preview_route(&[on(e, 1500.0, 2.0), on(e, 1700.0, -2.0)].concat(), &[], 1, false);
+    assert_eq!((out[0], out[3]), (1.0, 4.0), "{}", a.issues());
+    let row = |i: usize| &out[5 + 4 * i..9 + 4 * i];
+    let want = geom::s_len(4.0, 160.0 / 3.6);
+    assert!((out[2] - want).abs() < 1.0, "{} m, wanted {want}", out[2]);
+    assert!((row(0)[0] - 1500.0).abs() < 0.1 && (row(0)[1] - 2.0).abs() < 0.1, "{:?}", row(0));
+    assert!((row(3)[0] - (1500.0 + want)).abs() < 0.5 && (row(3)[1] + 2.0).abs() < 0.1, "{:?}", row(3));
+    for i in [1, 2] {
+        assert!((row(i)[3] - 160.0).abs() < 1.5, "{} km/h at the curve {i}", row(i)[3]);
+    }
+    assert_eq!(a.preview_render_speeds().iter().map(|v| v.round() as i32).max(), Some(160));
+}
+
+/// T-3974: near the end of the piece the S is shorter, so slower, down to the 40 km/h length; closer than that it is
+/// refused. The first click is 50 m and 38 m from the end, 4000 m piece, the second click along it.
+#[test]
+fn drawn_crossover_is_shorter_where_the_piece_ends() {
+    let (a, single) = crossover((3950.0, 2.0), (3990.0, -2.0));
     let net = &a.w.net;
-    let l = net.edge_len[single as usize];
-    let want = geom::curve_speed((l * l + 16.0) / 16.0);
-    assert!(want < net.edge_kind[single as usize].v_cap() - 1.0, "short enough to be slower: {want}");
-    assert!((net.v_cap(single) - want).abs() < 1e-9, "{} vs {want}", net.v_cap(single));
-    let time = net.edge_time[single as usize];
-    let mut b = api();
-    assert!(b.load(&crate::track::save::encode(&a.w.net)));
-    let net = &b.w.net;
-    let s = (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1).unwrap();
-    assert!((net.edge_time[s as usize] - time).abs() < 1e-9, "{} after a load, {time} drawn", net.edge_time[s as usize]);
+    let (n1, n2) = nodes_of(&a, single);
+    let l = net.node_x[n2 as usize] - net.node_x[n1 as usize];
+    assert!((l - 44.9).abs() < 0.3, "{l} m: to 5 m from the end");
+    let kmh = net.v_cap(single) * 3.6;
+    assert!(kmh > 40.0 && kmh < 60.0, "{kmh} km/h");
+    let mut a = api();
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    a.set_route_join(&[3962.0, 2.0, 3990.0, -2.0]);
+    assert_ne!(a.add_route(&[on(e, 3962.0, 2.0), on(e, 3990.0, -2.0)].concat(), &[], 1, false), 0);
 }
 
 /// T-3974: with the middle half running west on both tracks, a line between stations either side of it runs
@@ -143,7 +197,8 @@ fn drawn_crossover_speed_from_its_shape() {
 #[test]
 fn drawn_crossover_carries_a_line_across() {
     let (mut a, single) = crossover((1500.0, 2.0), (1700.0, -2.0));
-    let mid = half_at(&a, node_near(&a, 1500.0), false);
+    let (n1, n2) = nodes_of(&a, single);
+    let mid = half_at(&a, n1, false);
     let mut d = a.w.net.edge_data(mid).unwrap();
     for r in d.tracks.recs_mut() {
         r.way = 2;
@@ -151,7 +206,7 @@ fn drawn_crossover_carries_a_line_across() {
     assert_eq!(a.run(Op::Edge { id: mid, data: Some(d) }), 0, "{}", a.issues());
     let mut stops = vec![];
     for (x, west) in [(300.0, true), (3700.0, false)] {
-        let e = half_at(&a, node_near(&a, if west { 1500.0 } else { 1700.0 }), west);
+        let e = half_at(&a, if west { n1 } else { n2 }, west);
         assert_eq!(a.add_station(2, e, x, 0.0, 120, "S".into()), 0, "{}", a.issues());
         stops.push(node_near(&a, x));
     }
@@ -167,7 +222,7 @@ fn drawn_crossover_carries_a_line_across() {
 #[test]
 fn removing_a_drawn_crossover_clears_its_links() {
     let (mut a, single) = crossover((1500.0, 2.0), (1700.0, -2.0));
-    let (n1, n2) = (node_near(&a, 1500.0), node_near(&a, 1700.0));
+    let (n1, n2) = nodes_of(&a, single);
     let (w, mid, e) = (half_at(&a, n1, true), half_at(&a, n1, false), half_at(&a, n2, false));
     let links = |a: &TrackApi| [w, mid, e].iter().flat_map(|&q| a.w.net.edge_recs[q as usize].recs().to_vec()).filter(|r| r.join.iter().any(|j| j.is_link())).count();
     assert_eq!(links(&a), 6);

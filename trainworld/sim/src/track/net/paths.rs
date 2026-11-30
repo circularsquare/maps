@@ -815,6 +815,12 @@ impl Network {
         geom::project(&f.pieces, x, y)
     }
 
+    /// Chainage spans of edge `e` that lie on a ramp (the height changes along them), as the edge is fitted now.
+    pub fn ramp_spans(&self, e: u32) -> Vec<(f64, f64)> {
+        let f = geom::with_ramps(self.edge_ramps(e), || self.fit(&self.edge_vertices(e)));
+        f.vert.windows(2).filter(|w| w[0][1] != w[1][1]).map(|w| (w[0][0], w[1][0])).collect()
+    }
+
     /// Where to split an edge at chainage `s` without changing its geometry (notes/T-008.md 4.1):
     /// the new node, the first part (keeps the edge's id) and the second part. A split inside an
     /// arc gets a new PI on each side with the arc's radius; the neighbouring PIs whose legs

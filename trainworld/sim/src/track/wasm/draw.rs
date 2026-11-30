@@ -223,7 +223,8 @@ impl TrackApi {
     /// nodes along the middle half. At each node every track of the halves is linked (`Join::Link`) to its own across,
     /// and the single's end to the track it was drawn from, so it meets that one alone and nothing else connects
     /// anew. As `route_op_as` returns, its route fields set the same way.
-    fn crossover_ops(&mut self, e: u32, s: [f64; 2], slots: [usize; 2]) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
+    fn crossover_ops(&mut self, e: u32, clicks: [f64; 2], slots: [usize; 2]) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
+        let s = self.crossover_span(e, clicks)?;
         let (lo, hi) = (s[0].min(s[1]), s[0].max(s[1]));
         let (nd, _, _) = self.w.net.split_plan(e, lo)?;
         let lo_at = self.w.net.project(e, nd.x, nd.y).0;
@@ -287,9 +288,7 @@ impl TrackApi {
         ops.extend([e, e1, e2].into_iter().zip(halves).map(|(id, d)| Op::Edge { id, data: Some(d) }));
         ops.push(Op::Edge { id: single, data: Some(data) });
         ops.extend(conns.into_iter().map(|(node, conns)| Op::Conns { node, conns }));
-        let mut verts = vec![Pi::new(a.1.x, a.1.y, 0.0, a.1.level)];
-        verts.extend(pis);
-        verts.push(Pi::new(b.1.x, b.1.y, 0.0, b.1.level));
+        let verts = self.crossover_s(e, [(a.1.x, a.1.y, a.1.level), (b.1.x, b.1.y, b.1.level)], slots, n);
         self.route_pieces = vec![single];
         self.route_junctions = vec![(a.0, [a.1.x, a.1.y]), (b.0, [b.1.x, b.1.y])];
         self.route_end = b.0;
@@ -299,6 +298,88 @@ impl TrackApi {
         self.route_express.clear();
         self.bridge_refused = false;
         Ok((Op::Batch(ops), verts, nodes, edges))
+    }
+
+    /// T-3974: the chainages a crossover drawn on piece `e` is laid between, from the first click `clicks[0]` toward the second:
+    /// as long as an S of the kind's speed needs (`geom::s_len`, the track's own speed, under the design speed), shorter where
+    /// the piece's end, a station's platform (`BRANCH_CLEAR` past it) or a ramp is in the way, down to the 40 km/h length, else
+    /// refused (`SplitPoint`). A second click nearer than that only gives the direction.
+    fn crossover_span(&self, e: u32, clicks: [f64; 2]) -> Result<[f64; 2], Issue> {
+        let net = &self.w.net;
+        let refuse = Issue::SplitPoint { edge: e };
+        let kind = match net.edge_data(e).ok_or(refuse.clone())?.kind {
+            k if k.spec().family != 0 => k,
+            _ => TrackKind::Regular,
+        };
+        let d = TRACK_PITCH_M;
+        let want = geom::s_len(d, kind.v_cap().min(geom::curve_speed(self.route_cap)));
+        let least = geom::s_len(d, 40.0 / 3.6);
+        let (s0, dir) = (clicks[0], if clicks[1] >= clicks[0] { 1.0 } else { -1.0 });
+        // the stretch of the piece free of the end, platforms and ramps, around the first click
+        let len = net.edge_len[e as usize];
+        let (mut lo, mut hi) = (SPLIT_ROOM + 0.1, len - SPLIT_ROOM - 0.1);
+        let mut busy: Vec<(f64, f64)> = net.ramp_spans(e).into_iter().map(|(a, b)| (a - 2.0, b + 2.0)).collect();
+        for w in 0..2u32 {
+            let m = net.end_node(e, w);
+            if net.platform_len(m) > 0 {
+                let clear = net.platform_reach(m) + BRANCH_CLEAR;
+                busy.push(if w == 0 { (0.0, clear) } else { (len - clear, len) });
+            }
+        }
+        for m in net.anchors_on(e) {
+            if let Some((_, mid)) = net.anchor_of(m) {
+                let clear = net.platform_reach(m) + BRANCH_CLEAR;
+                busy.push((mid - clear, mid + clear));
+            }
+        }
+        for (a, b) in busy {
+            if a < s0 && s0 < b {
+                return Err(refuse);
+            }
+            if b <= s0 {
+                lo = lo.max(b);
+            } else {
+                hi = hi.min(a);
+            }
+        }
+        let room = if dir > 0.0 { hi - s0 } else { s0 - lo };
+        let l = want.min(room);
+        if l < least - 1e-6 {
+            return Err(refuse);
+        }
+        // the splits snap to a piece's boundary within 2 m: lengthen the far one by what the near ones took
+        let at = |s: f64| net.split_plan(e, s).map(|(nd, _, _)| net.project(e, nd.x, nd.y).0);
+        let (a0, mut far) = (at(s0)?, s0 + dir * l);
+        let short = l - (at(far)? - a0).abs();
+        if short > 0.01 {
+            far = (far + dir * short).clamp(lo, hi);
+        }
+        Ok([s0, far])
+    }
+
+    /// T-3974: the S of the crossover whose nodes `ends` (x, y, level) are the first click's then the second's, on piece `e`
+    /// of `n` tracks, the ghost's vertices: from the track of slot `slots[0]` at the first node to that of `slots[1]` at the
+    /// second, two equal curves (`geom::s_radius`) whose tangent points lie on those two tracks' lines, so the preview draws
+    /// the S and reads its curves' speed.
+    fn crossover_s(&self, e: u32, ends: [(f64, f64, Lv); 2], slots: [usize; 2], n: usize) -> Vec<Pi> {
+        let net = &self.w.net;
+        let pcs = net.edge_pieces(e);
+        let s = ends.map(|(x, y, _)| net.project(e, x, y).0);
+        let dir = if s[1] >= s[0] { 1.0 } else { -1.0 };
+        let off = |slot: usize| ((n as f64 - 1.0) / 2.0 - slot as f64) * TRACK_PITCH_M;
+        let at = |s: f64, off: f64, level: Lv| {
+            let (x, y, th) = geom::pos_at(pcs, s);
+            let o = off * net.k_at(y);
+            Pi::new(x - th.sin() * o, y + th.cos() * o, 0.0, level)
+        };
+        let (l, d) = ((s[1] - s[0]).abs(), (off(slots[1]) - off(slots[0])).abs());
+        let r = geom::s_radius(l, d);
+        let t = l / (2.0 * (1.0 + (l / (2.0 * r)).asin().cos()));
+        let (o0, o1) = (off(slots[0]), off(slots[1]));
+        let mut p1 = at(s[0] + dir * t, o0, ends[0].2);
+        let mut p2 = at(s[1] - dir * t, o1, ends[1].2);
+        (p1.radius, p2.radius) = (r, r);
+        vec![at(s[0], o0, ends[0].2), p1, p2, at(s[1], o1, ends[1].2)]
     }
 
     fn route_op_ramped(&mut self, ends: &[f64], pis: &[f64], tracks: u8) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
