@@ -998,6 +998,7 @@ bool trainDist(out vec4 L, out float d, out int line) {
     vec4 B = texelFetch(u_lines, tc(u_back_base + line, ${LINES_W}), 0);
     if (B.y > 1.5) { L = B; d = s; g_own = true; }
   }
+  if (L.y < 1.5) return false;
   return true;
 }`;
 
