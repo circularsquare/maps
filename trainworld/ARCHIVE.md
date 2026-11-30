@@ -1,6 +1,15 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-4917 [P2] {L:small-fixes} Short numbers in ten thousands for East Asian languages (2026-11-29): Short numbers in ten thousands (万 億, 萬, 亿, 만 억) with the 2-figure minimum, and the 3-digit forms English had (12.4M, 1.25M) restored; goals bare.
+- T-4908 [P2] {L:workflow} Landings rebuild a stale tree WASM themselves (2026-11-29): landing rebuilds a tree's stale WASM bindings (agent_cargo.py wasm) before the app typecheck, tracked by app/src/wasm/.sim-tree.
+- T-4511 [P2] {L:timetables} Single trains, minimum gap and auto-space (2026-11-29): all 18 stages landed: single trains, the 90 s gap, auto-space and their docs (T-4559 switched on 11-30, T-4560 docs)
+- T-4560 [P2] {L:timetables} Docs, wiki and strings for single trains (2026-11-29): Docs, wiki, strings and changelog for single trains, the 90 s gap and auto-space; the hold on T-4511 and T-4514's notes is closed.
+- T-4912 [P1] {L:workflow} Context note fires before agents reach 400k (2026-11-29): Hook note counted advisor replies twice (iterations summed); context_tokens and agent_context now read the last message iteration. Fix in .claude/hooks/orchestrator.py, notes/T-4912.md.
+- T-4911 [P2] {L:small-fixes} Short numbers keep two digits (2026-11-29): Short numbers (k, M, B) keep two digits through one shared formatter in game/format.ts: 1,149 is 1.1k, 12,400 is 12k, 1,250,000 is 1.3M.
+- T-4881 [P1] {L:workflow} Landings stop waiting on the WASM rebuild (2026-11-29): landing.lock now covers only a landing's commit; the WASM rebuild runs under its own marker that only WASM readers wait for, so notes, docs, tools and pipeline landings never wait. notes/T-4881.md.
+- T-4559 [P2] {L:timetables} Switch on waits, gap and controls (2026-11-29): Waits, 90 s gap and single-train and auto-space controls on for every player; NYC identical to the bit, Belgrade rail trips -3.8% (-2.4% with auto-space on every line), its diff waits on Anita. notes/T-4559.md.
+- T-4776 [P1] {L:track-rework} The 4-track button as one piece (2026-11-29): the 4 button lays one piece of 4 tracks; a two-platform station on its middle tracks takes lines both ways.
 - T-4773 [P1] {L:track-rework} Pick platforms on every platform (2026-11-29): One Pick platforms button per platform on stations with several platforms a way; a click moves the line's pick, other stops following where trains keep their track, refused where nothing reaches it. notes/T-4773.md.
 - T-4877 [P1] {L:track-rework} Stations stand clear of track count changes (2026-11-29): A station where track counts change moves onto the side with more tracks (a way change, Add a track, the station tool); notes/T-4877.md.
 - T-4879 [P2] {L:track-rework} Route finding hangs after an undone new line (2026-11-29): the flyover search for J3 stops 3 km out along the route; the fuzz replay route answers in 0.14 s instead of hanging (notes/T-4879.md)

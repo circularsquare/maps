@@ -81,7 +81,8 @@ The rules broken most (maps-e0 broke them on 11-27 and filled 500k in under two 
   current one, at map size, on one sheet; land your pick, send her the sheet to swap by letter. With numbers, one
   version.
 - **Worktrees**: one per code agent (`checks/agent-tree.mjs new <name>`), removed when its agent is done (1.2 GB
-  each).
+  each). **Names** (her 11-30): an agent and its tree get a short descriptive name of what it builds (crossovers,
+  station-span, number-digits), never the task id alone.
 - **Supervising**: check long runs (process and `world_run.py status`) and ask long-running agents their size at least
   every couple of hours; ask after any agent quiet for about 45 minutes. An agent past about 500k tokens with real
   work left writes its state to its notes and a fresh one continues, day and night (11-23).
@@ -152,7 +153,7 @@ Switch it off with `schtasks /Change /TN "trainworld orchestrator watchdog" /DIS
 
 Development is the default (her 11-27: less review and testing while not ready to ship). Land each change on master as
 its own commit once its builder's tests (typecheck, budget row, one game run) pass; rebuild 8800 right after, without
-waiting (11-21). If the batch raises the save level, tell her a save made there may not load if a change is reverted.
+waiting (11-21). A big feature she should playtest goes on 8800 as soon as it lands, and she is told what to try (her 11-30). If the batch raises the save level, tell her a save made there may not load if a change is reverted.
 No long-lived branches (her 11-29, DECISIONS): new behaviour lands on master switched off, a model or save-format rework
 lands in slices that each keep master working, and crash rounds, the Asia edit bench and reference saves are publish checks.
 

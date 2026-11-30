@@ -1,20 +1,26 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session f20f7632-defa-49bd-bfdc-47f16867b19b, name maps-75, account 2 (claude2), since 2026-11-29 23:31 UTC
-Updated: 2026-11-30 02:35 UTC.
-diary notes/handoff-log.md. Her time UTC-5. Core cap 12 since 11-30 01:39 UTC (her word: "for a few hours"); 14 again only when she says.
+Orchestrator: session ec380b06-b0b5-4ce6-a2df-f06293439cfc, name maps-a9 [3fdb7d], account 2 (claude2), since 2026-11-30 02:35 UTC
+Updated: 2026-11-30 02:45 UTC.
+diary notes/handoff-log.md. Her time UTC-5. Core cap 14 since 11-30 03:03 UTC (her word: "ok, lets raise core cap to 14").
 
 Her messenger: maps-a2 (remote control, no Code Mode). Answer its "From Anita:" messages by SendMessage to it.
 
 ## Next
-0. maps-75 cycling at ~02:35 UTC (context 500k). Landed 11-30 (since 23:31): T-4869, T-4792/94, T-4873, T-4728 (+weekend limit), rqfail queue fixes, T-4774/T-4857, T-4872, T-4653, T-4770/T-4772, T-4820, T-4704, T-4875, T-4767, T-4878, T-4876, T-4797, T-4871, T-4818, T-4849, T-4874, T-4879, T-4880, T-4795, notes T-4761/T-3958/T-4877. Server save check deployed 00:29 (T-4866). 8800 rebuilt at 241541c3b 01:23, smoke passed; rebuild 8800 again after the next round.
-1. Landing now (my detached scripts; check `git log`): t4877b (T-4877 station off a count change, her yes) and t4773 (T-4773 a button per platform), each after its tree's own WASM rebuild. If either failed: `python trainworld/tools/agent_cargo.py wasm` in the tree, then finish. Land in rounds (--and) until T-4881 lands.
-2. Running: t4776 (T-4776 2nd agent: old_quads test switch, partner_back fix, app side), t3974 (T-3974 2nd agent: crossovers, step 0 done), t4754 (T-4754 fractional levels; save format change: saves review before landing, server check must follow), t4559 (T-4559 timetable switch-on; Belgrade diff goes to her before landing), t4881 (T-4881 WASM rebuild out of the landing lock). Up next: T-4827, T-3976 (collides with t4754/t4776 files), T-4870, T-4760 (no live run), T-4721.
-3. Rebuild queue runner restarted 01:06 with the 60 GB disk rule (.cmd in maps-75's scratchpad); 45 airport jobs (T-4876) and t4686-ph jobs (hold released) queued. T-4876 left: chained job for Seoul, Sapporo, nine US metros. t4823 tree (TH/KG/VN census configs) waits for her answer (a-53) before landing.
-4. My calls told her 11-30: doubles keep the running side's ways unless set; no layout picker on the 4 button; crossover S length from the rule, speed per her 11-29 rule; no 22 m floor on wide-piece station boxes; quad 16 m wide before parting.
-5. Open with her: a-53 TH/VN/KG census rebuilds; T-4871 Shift on built track still asks (I'd keep) and its hover string "Shift+click to remove one track"; test T-4877 on 8800 after the next rebuild. AWS given up (DECISIONS). Core cap 12 for "a few hours" from 01:39 UTC.
+1. Landing (my script #537, logs in maps-a9's scratchpad land-*.log): t4559 (timetables on, her yes), t4776 (after its tree WASM rebuild), t4823 (TH/KG/VN census configs, her yes to the rebuilds: release the t4823-kg/th/vn holds in notes/rebuildq.json once it lands). station-span (T-4827 builder) starts by itself after t4776 lands. Then rebuild 8800 (13+ commits behind).
+2. Running (descriptive names from 11-30): t3974 (crossovers stage 1), t3971 (passing loops), t4811 (runs' track), t3980 (exact stops), t3973 (track purpose builder), t4721 (cross-zone walks), number-digits (T-4911), track-links (T-4826 builder), context-note (T-4912: does the 400k note overcount?). Up next: T-3976, T-4870, T-4760, T-3968, T-4865 (each waits on a running agent's files; reasons in item 3).
+3. Collisions: T-3968, T-4865 share draw.rs/network.ts/tools.ts with J (track-links); T-3976 template_at with S (station-span) and t4754; T-4870 every track tool. t4754 stage 2 (fresh agent) after t4776 lands; saves review before landing; server check must accept save level 50, body level 8. T-4560 (timetable docs and strings) after t4559 lands.
+4. Opus track agents stopped at the 400k note while planning: the note overcounted replies that called the advisor (T-4912, hook fix committed 03:27: t3973 was at 208k when it said 414k). Builders from planners' notes continue on t3973, t4826, t4827.
+5. cores.py (maps root): fixed the lock retry on Windows PermissionError (it crashed Rust builds waiting at the cap); uncommitted, a root file: ask her before committing. Trees keep their old copy until they merge master.
+6. Open with her: T-4871 Shift on built track and its hover string; test T-4877 on 8800 after the next rebuild; "1.0k" keeps its .0 (T-4911).
 
 ## Her words
+- 11-30 ~03:39 UTC: a player asked for the rest of the Andaman Islands; "slightly prioritize random islands, even if kinda sparsely populated ... people pay more attention to islands per capita", same zone as Port Blair, "not high prio" (T-4918 P3, DECISIONS World data).
+- 11-30 ~03:30 UTC: numbers "at least 2 figs, of course. more is fine where we currently do", goals bare ("they are exact"), "the analogous thing for like ten thousand, in the relevant languages" (T-4917, after number-digits lands); cores.py fix commit yes (done); "could you get schedules on 8800? in general when we land a big feature that i should playtest, you should build it on 8800 if u can" (docs/orchestrator.md Landing).
+- 11-30 03:12 UTC (a-53): "this is to correct the really crude ghsl building stuff right? if so, yes in general these are all totally fine to run whenever on spare cores".
+- 11-30 ~03:13 UTC: "could we please keep naming agents descriptive names rather than just like txxxx" (docs/orchestrator.md Worktrees); a player asked that the line view's riders per station, "and in general for numbers", show 1.1k rather than 1k: "show 2 digits at least" (T-4911, agent number-digits).
+- 11-30 ~03:03 UTC: core cap to 14; "yes can land timetables switched on" (t4559 landing), asked whether switching on means spacing between trains is worked out realistically (answered: yes).
+- 11-30 ~02:44 UTC (via maps-75's tab): "how are we on progress toward implementing the features that allow peoples reuests to be built?" Answered in maps-a9's tab with the request-by-request state; Up next reordered so track request work comes first (T-3971, T-4811, T-3980 added at 2; T-4826 J and T-3968 go to the top once t4776 lands).
 - 11-30 ~00:20-01:14 UTC: weekend limits yes; server deploy yes (done); tram track over water stays ramped (asked 4 times before: "please close the task"); no slowing at level crossings; tail tracks out of 0.5, later; one-way row "will stop" yes; T-4774 strings fine; T-4877 move stations off count changes yes; old crossovers as plain single fine, no money check; keep rebuilds here; give up on AWS ("they dont approve us, they dont get our business").
 - 11-30 ~00:08 UTC: keep Madrid/Barcelona's airport rebuild (t4659-es); "can do those other rebuilds too, for spare cores ya": the other airport staff fixes get their own rebuilds on spare cores, replacing her 11-28 ride-along rule (T-4876).
 - 11-29 ~23:35 UTC: "yes we can wait for next data round to finish to do rebuild" (a-49: 8800 waits for t4659-cn).
@@ -56,4 +62,4 @@ Her messenger: maps-a2 (remote control, no Code Mode). Answer its "From Anita:" 
 - Uncommitted, not ours (11-23 checks reorganisation): SPEC.md "What is covered", docs/code-tour.md, docs/interface.md, checks/old moves, checks/INDEX.md, tools/checks_index.py: patch dance when landing over them.
 - Uncommitted on purpose: TODO.md (hers), notes/asks-log.jsonl, notes/board-live.json, changelog/roadmap.json, maps .claude/settings.json, notes/T-3397.md, tools/ops/archive_bad_saves.py, notes/T-4214.md stage A section.
 - Trees kept: _seed. _track, tracksnap and trainworld-track on 8800 removed 21:16 (her yes); tw/track branch deleted (merged).
-- A tree's typecheck fails on a stale WASM after a rebase: `python trainworld/tools/agent_cargo.py wasm` in the tree, then land (--skip-checks is refused by the permission check). Hook file edits (.claude/hooks) land by hand: copy, commit, revert in the tree.
+- Hook file edits (.claude/hooks) land by hand: `git -C <tree> diff --output=<patch>`, `git apply` in the main tree, commit, checkout in the tree.

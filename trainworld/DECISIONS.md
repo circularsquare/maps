@@ -95,6 +95,12 @@ artifacts/trainworld/T-4120/.
 - 2026-10-16 (Anita, T-534): A neighbourhood can name a station if within 3.5 km of its nearest fellow (Anita, was 3 km), so Harlem, Williamsburg and Midtown qualify; Manhattan (12 km) does not.
 
 ## Lines and scheduling
+- 2026-11-30 (Anita, T-4559): Single-train moves, the 90 s gap and auto-space went live with the real-gap waits for everyone: "switching on means spacing between trains is worked out realistically". Belgrade rail trips -3.8%, her yes; NYC's real save to the bit. notes/T-4559.md
+- 2026-11-30 (T-4552): Where two lines' trains are under 90 s apart at a shared stop, the train of the line that runs less often moves (a shift costs its own line's wait least); the player's moves and their partners stay. One 90 s for trains and trams. notes/T-4511.md
+- 2026-11-30 (T-4545): A move is limited by its train making its next departure after a 60 s stand and by 1 min or the line's own platform time from its neighbours, not by the line's capacity share. No train enters or leaves service. notes/T-4511.md
+- 2026-11-30 (T-4554): Gap and auto-space moves are worked out again at every edit near them and never saved; auto-space is a per-line option, not a "Space now" button, which would go uneven at the next edit. Its unshared stops count too (her caveat). notes/T-4511.md
+- 2026-11-30 (T-4511): Lies of moved trains: capacity's queueing and other lines' spacing see the even pattern; retime's passing holds can bring a pair back under 90 s; a train moved to time a connection shortens no rider's wait. Pairs left under 90 s go to diagnostics. notes/T-4511.md
+- 2026-11-30 (T-3980): Exact stops come back as a flag on a line that keeps its order and lists its stop points out and back; a stop point is the station each run already stops at (its pick, one-way side, platform pick), not a second stored list, which would drift from them. Replaces T-3109's removal. notes/T-3980.md
 - 2026-11-29 (T-4791): The gap pass moves trains timed together as one only where retime timed them as the player spaced them, one other train each; moving every direct partner made pairs come and go each edit. Lie: pairs the game's moves made move apart. notes/T-4791.md
 - 2026-11-29 (Anita, T-4749): The line tool's platform buttons ("Pick platforms", off by default, remembered) turn one platform on or off; a through station's chosen side is still weighed again by T-3711's fewer-turn-backs rule rather than pinned, so no save change. notes/T-4749.md
 - 2026-11-28 (T-4557): A moved train is stored in the row of the kind of day it runs on, so a weekend move shows on the weekend table only; a weekend train moves alone, since timed partners are worked out for weekdays only. notes/T-4612.md
@@ -403,6 +409,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-09 (Anita, T-051): Simulate flows, not agents: trains are functions of time, no signals for now, tangles discouraged by capacity; 10k trains is a simulation target, not a rendering one (Anita). Rust to WebAssembly at opt-level 3, since CPU outranks download size. notes/T-051.md
 
 ## World data and zones
+- 2026-11-30 (Anita, T-4918): Islands get a little priority even when sparsely populated ("people pay more attention to islands per capita"); outlying islands may join the nearest island city's zone, as the rest of the Andamans join Port Blair's.
 - 2026-11-29 (Anita, T-4743): a replan never turns land that is part of a zone into dead space; players will have built there and would lose its demand. notes/T-4743.md
 - 2026-11-29 (Anita, T-4687): a zone join by shape alone needs the joined zone's people ground detour within 0.30 of its flatter part's (her pick over 0.25: Nograd + Heves and Caylloma + Castilla pass, Yilan refused by 0.04). Lie: highways and water count flat; partner joins skip the test. notes/T-4687.md
 - 2026-11-29 (T-2558): Mexico's DENUE errand source (SCIAN 46 + 81) may be up to 30% of a pack's jobs, against the 20% ceiling elsewhere: that ceiling catches wholesale left in, and 46 is retail alone; Mexico's rows sit at 13-25%. Leisure keeps 4-15%, so resort towns (Cancun 27%) take the fallback. notes/T-2558.md

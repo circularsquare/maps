@@ -679,7 +679,6 @@
         "t4659-cn",
         "t4659-es"
       ],
-      "hold": "lands with T-4823: the KG configs (pipeline/admin_totals.py, tools/country/citypop_units.py), the KGZ zone rule and notes/T-4823/plan_edit_KGZ.json must be in the main tree first",
       "est_min": 2,
       "note": "sets the rows planned; the rebuild job after it takes them"
     },
@@ -739,7 +738,6 @@
         "t4659-cn",
         "t4659-es"
       ],
-      "hold": "lands with T-4823: the TH configs (pipeline/admin_totals.py, tools/country/citypop_units.py), the THA zone rule and notes/T-4823/plan_edit_THA.json must be in the main tree first; then the orchestrator's call: 67 rows, about 5.5 h",
       "est_min": 2,
       "note": "sets the rows planned; the rebuild job after it takes them"
     },
@@ -799,7 +797,6 @@
         "t4659-cn",
         "t4659-es"
       ],
-      "hold": "lands with T-4823: the VN configs (pipeline/admin_totals.py, tools/country/citypop_units.py), the VNM zone rule and notes/T-4823/plan_edit_VNM.json must be in the main tree first; then the orchestrator's call: 93 rows, about 7.5 h, and big changes (Can Tho 1.66M -> 1.06M)",
       "est_min": 2,
       "note": "sets the rows planned; the rebuild job after it takes them"
     },
