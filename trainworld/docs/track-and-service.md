@@ -148,7 +148,7 @@ Full design, numbers and sources: `notes/T-008.md`.
   slows only as far as its legs make it, and is wide again once they have room. A corner the edit
   moves or adds (a dragged PI, the PI moving with a node, a new lead-in) with an
   auto radius is laid out for the Build tab's target max speed, as a drawn corner is (`design_radii`;
-  each of these edits carries `design` and `hsr`), when the Build tab lays that kind of rail track;
+  each of these edits, and the drag's preview, carries `design` and `hsr`), when the Build tab lays that kind of rail track;
   otherwise for the edited track's own top speed (T-4701, `edit_cap`: high-speed track edited with
   ordinary track picked keeps its 320). At 160 nothing is set and corners stay auto.
   **Adding a point** (T-2951, `add_point`): a blueprint edge is split where the player asks, as a

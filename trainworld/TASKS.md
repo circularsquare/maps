@@ -23,8 +23,8 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4724 [P3] {L:station-placement} Station name dots missing while placing a station
   - Context: Cause found and fixed on master (63ad06282): a failed regions.json or lines.json load was cached for the page, so real-station rings stayed off. Left: the Japanese Safari player (or another) confirms rings return on this build; if not, check Safari handling of patientFetch's rebuilt Response.
   - Goal: She or another Safari player sees the rings back on the next build.
-- T-4727 [P1] {L:track-drawing} Single track off a double can't branch straight
-  - Context: Looked at 11-30: the branch's shape starts on the double's centre line, where the node is, so the circle and the speed follow it. Starting on the track's line leaves the node at an angle and is refused. Needs the single to carry its own offset, after T-4674. Detail: notes/T-4727.md
+- T-4727 [P1] {L:track-drawing} Single track off a double can't branch straight (taking, 2026-11-30, agent branch-offset2)
+  - Context: Built in tree branch-offset: a single off a double carries its track's offset, laid on the track's line (save level 57). 8 Rust tests fail: one new test is wrong (its double runs on past the branch), six older ones are unread, and one level pin needs updating. Then docs, the NYC diff, changelog. Detail: notes/T-4727.md
   - Goal: A branch leaves the track it starts on, straight when drawn straight along it.
 - T-4758 [P1] {L:track-rework} Track rework design for 0.5
   - Context: You, 11-29 ~22:10: "absolutely single track is only real unit". Plan reworked so every rule is per track: connections saved track to track, stations across any adjacent tracks, platforms that take room, any count under Advanced. All track configuration is in 0.5 (your 22:35); Gemini's review folded in (T-4831). About 2,330-3,680 minutes of one agent left, plus five design-first tasks.
@@ -443,19 +443,11 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-4685 [P4] {L:region-redraws} Mirwah and Mehrabpur names in capitals
   - Context: From T-2251: zone names "MIRWAH" and "MEHRABPUR" show in raw capitals; six border towns' centres also sit just outside their outlines (points in notes/T-2251.md).
   - Goal: Normal-case names, and the six centres inside their outlines, at those zones' next rebuild.
-- T-3968 [P1] {L:track-rework} Any track count under Advanced
-  - Context: You, 11-29: with Advanced open, draw pieces of any number of tracks besides single, double and quad. A count stepper (1 to 16) in the Advanced row; T-4776 draws one piece of n.
-  - Goal: Advanced open, 6 picked: one stroke lays one piece of 6 tracks, priced per track.
-  - Other: notes/T-4758.md "New and reopened stages"
 - T-3969 [P1] {L:quad-track} The flying split
   - Context: Your 11-29: in 0.5. With the ramp switch on, a double parting into two tracks of a bundle (T-4674), or branching off one, goes over the tracks between on a flyover. Drawing by direction and the peel-off come from T-4674 and T-4775's directions.
   - Goal: Locals and expresses on AA/BB with no flat crossing at the split.
-  - Other: Closes T-3348 and T-340 with T-3970. Files: wasm/flyover.rs, wasm/draw.rs. notes/T-4758.md "The flying split"
-- T-3971 [P1] {L:passing-tracks} Real passing loops on single track
-  - Context: Built (agent t3971, 11-30): stations on two-way single track stand on a real loop, laid by the station tool, the platform switch, Rebuild to single and on load; single sections held station to station. Left: 21 older Rust tests to update, NYC figure diff, changelog and DECISIONS.
-  - Goal: Rust suites green and NYC identical; notes/T-3971.md Left lists the steps.
-  - Other: Files: capacity.rs, overtake.rs, terminalBays.ts, save.rs converter. notes/T-4758.md "Real passing loops"
-- T-3972 [P1] {L:passing-tracks} {after:T-3971} Passing tracks as real track
+  - Other: Closes T-3348 and T-340 with T-3970. A far single crossing a double where it parts (T-4674) isn't counted as a flat crossing yet; build it here. Files: wasm/flyover.rs, wasm/draw.rs. notes/T-4758.md "The flying split"
+- T-3972 [P1] {L:passing-tracks} Passing tracks as real track
   - Context: Your 11-29: in 0.5. The passing tracks button adds a track each way outside the station's tracks, a platform on each; overtakes read the tracks (a train that doesn't stop takes the free track past a stopped one); the terminal stays an upgrade.
   - Goal: T-2231's line keeps its express and local times.
   - Other: Files: upgrades.rs, overtake.rs, network.ts passing drawing, the station panel. Real passing tracks keep marking FOLLOW_PASSING, so lines timed together still nudge together (10-build-plan.md). notes/T-4758.md "Passing tracks as real track"
@@ -919,10 +911,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A design to you first, then one place to add or remove improvements at each station of a line.
 - T-3865 [P4] {L:stops} Limited express
   - Context: Your TODO.md, 11-20, from player suggestions: "what is limited express ? people occasionally request it. in japanese sense. i think we already support it?" Find out whether a skip-stop pattern with a fare multiple already covers it, and say so in the help or wiki; otherwise design for you first.
-- T-3335 [P1] {L:quad-track} Line panel on both quad pairs
+- T-3335 [P1] {L:quad-track} {after:T-5001} Line panel on both quad pairs
   - Context: Several parts of a line's panel still show only its own pair: timetable, held trains, delays, riders, boardings. In 0.5 with T-4986, which replaces the twin by shares of one line.
   - Goal: Each part shows the whole line, every share of its trains included.
-  - Other: About 30-50 minutes. notes/T-3333.md "As built"; notes/T-4758.md "One line over several tracks"
+  - Other: Stage 2 of T-4986, 40-60 minutes. notes/T-3333.md "As built"; notes/T-4986.md "Stages"
 - T-3373 [P2] {L:memory} {after:next week's usage} Split zones and the market between workers, stage 6 onward
   - Context: Your 11-21 yes to stage B. Stages 1-5 landed behind `?split=1`: figures equal the unsplit ones to the bit; all-China loads in 100 s on 2 workers against 147 s, memory 2.5 to 1.3 GB. Stage 6 (edits solved on the workers holding what changed) paused 11-22, built in tree split6, not landed; New York 1.7-3.4x slower until stage 8.
   - Goal: Stages 6 to 9 built, with memory and solve time measured before and after on NYC and all-China.
@@ -1010,7 +1002,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Under the Delete tool, the track along a station placed inside a piece (an anchor) picks the track, not the station, as T-2412 does for node stations. The hover now shows what that click does. stationUnder and stationStub know node stations only.
   - Goal: The pointer on an anchor's platform stretch rings and removes the station, as on a node station's.
   - Other: notes/T-4870.md
-- T-4989 [P3] {L:track-rework} Ghosts match the click for the remaining tools
+- T-4989 [P3] {L:track-rework} Ghosts match the click for the remaining tools (taking, 2026-11-30, agent ghost-rest)
   - Context: T-4870 went through the track, delete and station tools and the node and corner drags. Left: Add a track and the Select tool's other edits, bus and ferry drawing, and the sim refusals the port and BRT ghosts don't preview.
   - Goal: Each remaining ghost shows what its click does; listed in notes.
   - Other: notes/T-4870.md
@@ -1026,6 +1018,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-3977 stores what each platform edge is for and sets it in the station panel. The map draws no mark for it yet (after T-4828 draws the spread), and an edge added at a built station shows no price in its hover.
   - Goal: A mark on each edge in the map's station box; the added edge's price in its hover.
   - Other: notes/T-3977.md
+- T-5009 [P3] {L:track-rework} Select bar's Single and Double on wider track
+  - Context: Picking track of 3 or more tracks greys out the selection bar's Single and Double; they waited for the track count (T-3968). Remove track already takes one track off at a time. The rebuild (set_parts_tracks) goes only 1 to 2 and back.
+  - Goal: A piece of 4 picked, Double makes it 2 tracks in one edit, its stations and lines kept as Remove track keeps them.
+- T-5011 [P3] {L:track-rework} Ferry tool ghost checks a new port with the sim
+  - Context: A new port drawn with the Ferry tool is made only when the line is, so a sim refusal of that port shows at finish, not on the ghost. The Station tool's port kind now previews it (T-4989); ferryDraw.ts has no worker client to ask with.
+  - Other: notes/T-4989.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -1038,10 +1036,31 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Choose which pair a line stops on at a quad station, and quad paired by direction. Stage 1 (per-direction stops, demand per run included) landed 2026-11-16. Left: the stop list and edit-stops markers for the return station (stage 4), and the rest. Paused by you 2026-11-16 until the track rework design (T-3444) is discussed.
   - Goal: Quad stations with per-direction stops: stages 2 to 5 of five built.
   - Other: 27-39 h. notes/T-3348.md.
-- T-4986 [P1] {L:quad-track} Line shares as runs of one line (taking, 2026-11-30, agent shares-plan)
+- T-4986 [P1] {L:quad-track} Line shares as runs of one line
   - Context: From T-3970, in 0.5 (your 11-29: all track configuration goes in 0.5): a line on both pairs of quad track still runs through a hidden second line. Making the shares part of the line itself changes about 450 places in the sim that assume two runs a line, and the app's merging of the two; stage it first.
   - Goal: No hidden second line: a line runs one share per track its way (3 on 6 tracks), its figures added up in the sim; quad saves and NYC unchanged.
   - Other: notes/T-3970.md
+- T-5001 [P1] {L:quad-track} Line figures summed before the app sees them
+  - Context: Stage 1 of T-4986, any shape. The app adds a quad line's hidden twin into its figures in about ten files (pairStats, foldTwins, twinsToo, achievements, points, fares). The sim's exports give the whole line instead, after a stored baseline (figures and old-format save bytes) of a two-pair and a one-piece quad line.
+  - Goal: The app's twin folding gone; panel figures and the stored baseline unchanged.
+  - Other: notes/T-4986.md "Stages"
+- T-5002 [P1] {L:quad-track} {after:T-3335} The app sees only the player's lines
+  - Context: Stage 3 of T-4986, any shape. The main thread still gets the hidden twin as a line for drawing, hiding, picking and the lines at a station. The clock worker keeps share rows for demand and fares and posts the player's lines; a share's trains, strokes and stations come under its line.
+  - Goal: No twin id reaches the main thread; a quad line draws, hides and picks as one line.
+  - Other: notes/T-4986.md "Stages"
+- T-5003 [P1] {L:quad-track} {waits:Anita} {after:T-5002} Line shares in the sim behind a switch
+  - Need from Anita: Where a share lives: a line row the sim remakes at every edit, unseen and saved only for its rates (recommended), or only in the timetable (two more stages)?
+  - Context: Stage 4 of T-4986. One share per platform the line's way, the fewest at any stop (3 on 6 tracks), made at the end of every edit, undo and load in place of twin_ops; off by default. Calls 2 and 3 are in the notes too.
+  - Goal: Same figures with the switch on and off; a 6-track line runs 3 shares a third of a headway apart.
+  - Other: notes/T-4986.md "Stages"
+- T-5004 [P1] {L:quad-track} {after:T-5003} Saves with line shares, old twins converted
+  - Context: Stage 5 of T-4986. A share is saved only for what the settle and the player set on it (rates, phases, moved trains); its route is made again on load. An old save's twin loads as its line's second share. Save level +1.
+  - Goal: The baseline's old-format save loads with shares on to the same figures; save and load byte for byte.
+  - Other: notes/T-4986.md "Stages"
+- T-5005 [P1] {L:quad-track} {after:T-5004} Shares on and the hidden twin removed
+  - Context: Stage 6 of T-4986. Shares on by default; twin_ops, twin_data, pin_twin_phases, the Twin type and the switch's two-pairs wording go (new wording yours to check, notes call 4); docs and wiki follow.
+  - Goal: No twin left in sim or app; baseline and NYC figures identical; a 6-track line runs 3 shares.
+  - Other: notes/T-4986.md "Stages"
 - T-3320 [P4] {L:real-networks} Berlin RE5 dropped off the graph
   - Context: After T-3285, hop 3 of 8 routes 7.1 km off the relation's shape, so RE5 falls to a straight line.
   - Other: notes/T-3265.md.

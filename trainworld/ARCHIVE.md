@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-3968 [P1] {L:track-rework} Any track count under Advanced (2026-11-30): With Advanced open, the track bar's Tracks stepper picks 1 to 16; More lays that many as one piece, each track priced half a double's; T-5009 filed for the selection bar on wider track.
 - T-3977 [P2] {L:track-rework} Getting on and off sides (2026-11-30): Platform edges say what they are for (boarding and disembarking, boarding only, disembarking only); a second edge on one track is the Spanish solution; set in the station panel's picture, saved at level 57, no effect on figures yet. Marks on the map are T-4998.
 - T-4674 [P1] {L:track-rework} Double track into any two tracks of a bundle (2026-11-30): A double drawn to the end of 4 tracks takes the free tracks nearest the pointer, one each; tracks not side by side part into singles; middle then outer gives B B A A. Left: T-4993, T-4994.
 - T-3982 [P2] {L:track-rework} Quick-place and copy station layouts (2026-11-30): Copy layout button on a station panel sets the station tool to its template, track count and length (the bar keeps them across games); the one-click half was T-4774 and T-4827.

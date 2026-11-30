@@ -1,22 +1,20 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session eb16a892-1a36-4e71-b680-87ea6676db3b, name maps-26 [8c1ad3], account 2 (claude2), since 2026-11-30 07:01 UTC
-Updated: 2026-11-30 11:23 UTC. Landed by maps-26 (07:01-11:25): T-3974 s2, T-4909, T-4812, T-3973, i18n fix, T-4754, T-4896, T-4913, T-4929 (both halves), T-3976 W1, T-4949, T-4996, T-4775, T-3971, build fix 5e84735f9, T-4813, T-3970.
+Orchestrator: session 543a81c2-1a31-4c57-b05b-42fcc751df6d, name maps-d8 [0a9dd3], account 2 (claude2), since 2026-11-30 11:25 UTC
+Updated: 2026-11-30 11:46 UTC. Landed by maps-26 (07:01-11:25): T-3974 s2, T-4909, T-4812, T-3973, i18n fix, T-4754, T-4896, T-4913, T-4929 (both halves), T-3976 W1, T-4949, T-4996, T-4775, T-3971, build fix 5e84735f9, T-4813, T-3970.
 diary notes/handoff-log.md. Her time UTC-5. Core cap 14 since 11-30 03:03 UTC (her word: "ok, lets raise core cap to 14").
 
 Her messenger: maps-a2 (remote control, no Code Mode). Answer its "From Anita:" messages by SendMessage to it.
 
 ## Next
-0. Landing queue (each rebase hits the last landing; resume the rebase agent, then finish again; landing now runs cargo check, T-4996):
-   - station-copy (T-3982): finish was running 11:23 (log scratch land-station-copy.log); strings in asks.
-   - ghost-match (T-4870): ghost-rebase settling protocol.ts, then finish --task T-4870 (notes/T-4870.md).
-   - spread-draw (T-4828): spread-rebase settling tools.ts/clockClient.ts/stateRows.ts; then finish --task T-4828; then add its DECISIONS entry from notes/T-4828.md "Call made"; bandPoints scratch-slot bug for the code health review.
-   - bundle-double (T-4674): rebased clean 11:24, ready: finish --task T-4674 --notes notes/T-4674.md (T-4993, T-4994 filed). Then T-4727 can start (it waits on T-4674).
-   - platform-sides (T-3977, done 11:24): writes save level 57 (edge uses in the face byte): Gemini saves review first, then land (its loops.rs `set: false` duplicates build-fix's line); DECISIONS from notes/T-3977.md; strings "Boarding and disembarking", "Boarding only", "Disembarking only" to her; its NYC diff drifted (13,734,955.8585 vs 13,734,956.0139 stored): run one master figure diff after this round to settle whether tonight's landings moved NYC.
-   After these: rebuild 8800 (now ed3fe8993) and smoke on master; add T-3971's DECISIONS text from notes/T-3971.md if not in.
-1. Saves now: purpose 52, waypoints 53, levels 54, faces 55, bundle set flag 56 / body 11; next free 57 (platform-sides told 57).
-2. Building: shares-plan (T-4986 staged plan, Opus, notes only; its design calls go to her before any build).
-3. Up next: T-3968, T-4865, T-3979, T-4988, T-4989 (T-4988/9 after ghost-match lands). T-4991 (station ghost shows the spread) after spread-draw lands.
+0. Landing queue (landing runs cargo check, T-4996; log the finish output before any write in a .then, or it is lost):
+   - bandPoints scratch-slot bug (notes/T-4828.md "Left") for the code health review.
+   - platform-sides (T-3977): Gemini found 3, none save-breaking (artifacts/trainworld/gemini/T-3977-review.md); platform-fix fixing them in the tree; then land (drop its loops.rs `set: false` if master has it), DECISIONS from notes/T-3977.md, strings "Boarding and disembarking", "Boarding only", "Disembarking only" to her. Its NYC diff drifted (13,734,955.8585 vs 13,734,956.0139): one master figure diff after this round.
+   After these: rebuild 8800 (now ed3fe8993), smoke on master, push (44 ahead).
+1. Saves now: purpose 52, waypoints 53, levels 54, faces 55, bundle set flag 56 / body 11; platform-sides takes 57; branch-offset (T-4727, single's offset) 58 / body 12; next free 59 / 13.
+2. Building: track-count (T-3968, Opus), branch-offset2 (T-4727, Opus, continuing branch-offset's tree from its notes: 8 failing tests), ghost-rest (T-4989), platform-rebase (settling platform-sides on master). Spread-draw landed 9e0eeaa6d.
+3. Up next: T-3972, T-3974, T-4865 (after track-count: same Advanced row), T-3979, T-4993, T-4988 (after spread-draw: toolDelete.ts), T-4829 (after platform-sides: PlatformPicture.tsx).
+3a. Shares (T-4986): plan in notes/T-4986.md; four calls asked (a-2026-11-30-6, I back C); stages T-5001 to T-5005 wait for her.
 4. Disk: ~39 GB free; trees are ~7 GB each, so land and remove trees promptly. disk-clear found nothing more allowed; pre-T3661 and pre-T4710 backups (7.3 GB) can go once their jobs' results are confirmed; hiberfil.sys 27.5 GB needs her yes. The rebuild queue waits for 60 GB.
 5. Ask her (daytime) for ONE server deploy: the save check is at 49/body 7 (bundle-fix found); master needs 56/body 11 with every walker change in notes T-3973, T-4754, T-4929, T-3976, T-4775, T-4826.
 6. Rebuild queue: t4659-ist/cn/es then t4823-kg/th/vn (released, her yes). t4659-es (Spain) mid-run; its pre-T4659 backup stays.
