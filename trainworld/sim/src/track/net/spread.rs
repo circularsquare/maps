@@ -167,6 +167,13 @@ impl Network {
                 }
             }
         }
+        self.spread_of(n, &nodes, &plats, first)
+    }
+
+    /// T-4991: `station_spread` for the platforms `plats` (piece, key, faces as that piece's own left and right; `first`
+    /// the first one's piece and middle) of a station whose stop nodes are `nodes`: the station tool's ghost asks it for
+    /// the platforms a click would add, before they exist. `n` names the station in a refusal.
+    pub fn spread_of(&self, n: u32, nodes: &[u32], plats: &[(u32, u8, u8)], first: Option<(u32, f64)>) -> Result<Vec<Push>, Issue> {
         // (a network not derived yet, a load's, has no shapes to read)
         let Some((e, mid)) = first.filter(|&(e, _)| plats.iter().any(|p| p.2 != 0) && !self.edge_vert(e).is_empty()) else { return Ok(vec![]) };
         let plen = self.platform_len(n) as f64;

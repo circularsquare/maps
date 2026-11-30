@@ -18,7 +18,7 @@ import { clickWorld } from "./clickMap";
 import { type ClockEdge, type ClockNode, type RoadStationAt, type StationBox } from "../workers/protocol";
 import { kAtY, toLngLat, toLocal } from "./geo";
 import { nodesNear } from "./snapIndex";
-import { anchorAt, anchorSpan, oneSideAlong } from "./network";
+import { anchorAt, anchorSpan, oneSideAlong, slotOffsets } from "./network";
 import { type TrackEdge } from "../game/types";
 import { circleOnScreen } from "./curveCircle";
 import { stationOutside } from "./stationSide";
@@ -430,7 +430,9 @@ function pickSpan(h: Exclude<Snap,{kind:"free"}>, pick: number[] | undefined): P
   const e=clickWorld()?.edges.find((x)=>x.id===h.edge), slots:number[]=[], offs:number[]=[];
   for (let i=0,k=2;k+6<pick.length;i++,k+=7) { offs.push(pick[k+6]); if (pick[k+5]>0) slots.push(i); }
   // T-4827: more rows than the piece has tracks: the window lies across the pieces beside it, rows left to right with their offsets
-  return e && pick[1]>e.tracks ? platformSpan(offs,slots) : anchorSpan(e,slots);
+  // T-4991: or its platforms would push the piece's tracks apart: their offsets here differ from the piece's own
+  const apart=!!e && pick[1]===e.tracks && slotOffsets(e).some((o,i)=>Math.abs(o-offs[i])>0.01);
+  return e && (pick[1]>e.tracks || apart) ? platformSpan(offs,slots) : anchorSpan(e,slots);
 }
 
 /** T-3963: the station's preview under its ghost: each track of the piece along the platform, the ones it gets a
@@ -448,9 +450,13 @@ function pickPreview(tk: Tools, pick: number[] | undefined, at: { x: number; y: 
   const mid=(k:number)=>{ const e=ends(k); return [(e[0]+e[2])/2,(e[1]+e[3])/2]; };
   const [fx,fy]=mid(2), [lx,ly]=mid(2+(n-1)*7), span=Math.hypot(lx-fx,ly-fy);
   const nx=n>1&&span>0?(lx-fx)/span:0, ny=n>1&&span>0?(ly-fy)/span:0, cx=(fx+lx)/2, cy=(fy+ly)/2;
-  const pitch=n>1?Math.max(span/(n-1),tk.overlay.renderer.stationStyle.boxLinePx):0;
+  // (T-4991: the tracks keep their own gaps, a platform's strip between two wider than the rest, and open up only to a track line's width)
+  const along=(k:number)=>{ const [x,y]=mid(k); return (x-fx)*nx+(y-fy)*ny; };
+  let gap=Infinity;
+  for (let i=1;i<n;i++) gap=Math.min(gap,along(2+i*7)-along(2+(i-1)*7));
+  const grow=n>1&&gap>0?Math.max(1,tk.overlay.renderer.stationStyle.boxLinePx/gap):1;
   for (let i=0,k=2;k+6<pick.length;i++,k+=7) {
-    const e=ends(k), [mx0,my0]=mid(k), s=(i-(n-1)/2)*pitch, sx=cx+nx*s-mx0, sy=cy+ny*s-my0;
+    const e=ends(k), [mx0,my0]=mid(k), s=(along(k)-span/2)*grow, sx=cx+nx*s-mx0, sy=cy+ny*s-my0;
     const x0=e[0]+sx-at.x, y0=e[1]+sy-at.y, x1=e[2]+sx-at.x, y1=e[3]+sy-at.y, way=pick[k+4], on=pick[k+5]>0;
     const l=Math.hypot(x1-x0,y1-y0)||1, ux=(x1-x0)/l, uy=(y1-y0)/l, mx=(x0+x1)/2, my=(y0+y1)/2, c=3.5;
     let d=`M${x0.toFixed(1)},${y0.toFixed(1)}L${x1.toFixed(1)},${y1.toFixed(1)}`;

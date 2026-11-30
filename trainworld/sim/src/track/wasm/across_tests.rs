@@ -63,10 +63,14 @@ fn t4827_two_tracks_at_the_gap_between_pairs() {
     assert_eq!(v[1], 4.0);
     let rows: Vec<&[f64]> = v[2..].chunks(7).collect();
     assert_eq!(rows.iter().map(|r| r[5]).collect::<Vec<_>>(), vec![0.0, 1.0, 1.0, 0.0]);
-    for (r, off) in rows.iter().zip([10.0, 6.0, 2.0, -2.0]) {
+    // (T-4991: with the outer two pushed 6 m out to leave room for the platforms between)
+    for (r, off) in rows.iter().zip([16.0, 6.0, 2.0, -8.0]) {
         assert!((r[6] - off).abs() < 0.05, "{} against {off}", r[6]);
     }
     assert_eq!(place(&mut a, local, 4.0 * k, TEMPLATE_SIDE, 2, "Gap"), 0, "{}", a.issues());
+    let mut s: Vec<f64> = a.w.net.station_spread(anchors(&a)[0]).unwrap().iter().map(|p| p.d).collect();
+    s.sort_by(|x, y| y.total_cmp(x));
+    assert!(s.len() == 2 && (s[0] - 6.0).abs() < 1e-6 && (s[1] + 6.0).abs() < 1e-6, "{s:?}");
     let m = anchors(&a);
     assert_eq!(m.len(), 2);
     assert_eq!(a.w.net.station_of(m[0]), a.w.net.station_of(m[1]));

@@ -435,3 +435,24 @@ fn t3977_an_edge_added_at_a_built_station_pays_the_spread() {
     assert!((cash - a.cash() - want).abs() < 1e-6, "paid {} for a spread of {want}", cash - a.cash());
     kept_same(&mut a, "an edge added at a built station");
 }
+
+/// T-4991: the station tool's pick shows the tracks where the platforms will push them: the offsets (last of a row) are
+/// the ones the placed station's spread gives, a double's 2 m about the centre line becoming 5 m.
+#[test]
+fn t4991_the_pick_of_an_island_on_a_double_shows_its_spread() {
+    let mut a = api();
+    let e = route(&mut a, 2);
+    let k = a.w.net.k_at(0.0);
+    let pick = a.station_pick(e, 2000.0, 0.0, 200, TEMPLATE_ISLAND, 2, 2000.0, 0.0);
+    let off = |v: &[f64]| (0..v[1] as usize).map(|i| v[2 + i * 7 + 6]).collect::<Vec<_>>();
+    assert!(off(&pick).iter().zip([5.0, -5.0]).all(|(x, y)| near(*x, y)), "{pick:?}");
+    // the platform ends lie on the pushed tracks (plane units: y runs the other way from the offset)
+    assert!(near(pick[2 + 1].abs(), 5.0 * k) && near(pick[2 + 7 + 1].abs(), 5.0 * k), "{pick:?}");
+    // Side platforms face out: nothing moves
+    let side = a.station_pick(e, 2000.0, 0.0, 200, TEMPLATE_SIDE, 2, 2000.0, 0.0);
+    assert!(off(&side).iter().zip([2.0, -2.0]).all(|(x, y)| near(*x, y)), "{side:?}");
+    // placed, the tracks lie where the pick showed
+    assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+    let m = moves(&a);
+    assert!(m.len() == 2 && near(m[0].1, 3.0) && near(m[1].1, -3.0), "{m:?}");
+}

@@ -1947,7 +1947,7 @@ impl TrackApi {
     /// T-3963: the station tool's preview of `add_station_as` inside edge `edge` near (x, y): the station it would add a
     /// platform to (-1 for a new one), the piece's track count, then per track from the left looking a to b its
     /// platform's two ends (x0, y0, x1, y1, world frame), its way (1 a to b, 2 b to a, 3 both), 0 where it gets no
-    /// platform, 1 a new one, 2 one the station has, and its offset left of the hovered piece's centre line (m).
+    /// platform, 1 a new one, 2 one the station has, and its offset left of the hovered piece's centre line (m; T-4991: where its platforms would push it, as the placed station draws it).
     /// T-4827: where the window covers pieces beside (`across_parts`) the rows are every track side by side, left to right
     /// over all those pieces. Empty where nothing would be placed on the piece (refused, a node).
     #[allow(clippy::too_many_arguments)]
@@ -1979,9 +1979,12 @@ impl TrackApi {
         let at = |c: f64| geom::pos_at(net.edge_pieces(edge), c.clamp(0.0, len));
         let (a, b) = (at(mid - half), at(mid + half));
         let mut out = vec![joined, n as f64];
+        // T-4991: the tracks the platforms would push apart, drawn where they will lie
+        let pushes = self.pick_pushes((joined >= 0.0).then_some(joined as u32), &new);
         for (i, r) in recs.iter().enumerate() {
-            // the slot's offset to the left, 4 m apart about the centre line (compile.rs `layout`)
-            let off = ((n - 1 - i) as f64 - (n as f64 - 1.0) / 2.0) * crate::track::params::TRACK_PITCH_M * net.k_at(a.1);
+            // the slot's offset to the left, 4 m apart about the centre line (compile.rs `layout`), and where it is pushed
+            let pushed: f64 = pushes.iter().filter(|p| p.piece == edge && p.key == r.key).map(|p| p.d).sum();
+            let off = ((n - 1 - i) as f64 - (n as f64 - 1.0) / 2.0) * crate::track::params::TRACK_PITCH_M * net.k_at(a.1) + pushed * net.k_at(a.1);
             let w = ways.get(i).copied().unwrap_or(0);
             let way = (w & crate::track::compile::WAY_AB != 0) as u8 + 2 * (w & crate::track::compile::WAY_BA != 0) as u8;
             let state = if has(&have, r.key) { 2.0 } else if has(&new, r.key) { 1.0 } else { 0.0 };

@@ -4,7 +4,7 @@
 
 use super::draw::{template_faces, Pick, TEMPLATE_SINGLE};
 use super::*;
-use crate::track::net::{spread_face_swap, Lane, PlatformAt, PlatformsAt};
+use crate::track::net::{spread_face_swap, Lane, PlatformAt, PlatformsAt, Push, FACE_SIDES};
 use crate::track::tracks::MAX_TRACKS;
 
 /// A covered piece's part of the window: the piece, the chainage its platforms are centred on, its slots (bit i: slot i)
@@ -24,6 +24,25 @@ pub(super) fn slots_of(mask: u32) -> Vec<usize> {
 }
 
 impl TrackApi {
+    /// T-4991: the tracks the platforms of a station tool pick (`new`, what `template_at` gives) would push apart, with the
+    /// station `joined` they are added to (its own platforms count too): the spread `station_spread` gives once placed; none
+    /// where there is no room (the ghost shows the refusal itself).
+    pub(super) fn pick_pushes(&self, joined: Option<u32>, new: &[PlatformAt]) -> Vec<Push> {
+        let net = &self.w.net;
+        let nodes: Vec<u32> = joined.map(|m| net.station_of(m).map_or(vec![m], |s| net.station_nodes(s).to_vec())).unwrap_or_default();
+        let (mut plats, mut first) = (vec![], None);
+        let all = nodes.iter().flat_map(|&m| net.node_platforms(m).filter_map(|(_, p)| p.at)).chain(new.iter().copied());
+        for p in all {
+            if let PlatformAt::On { piece, key, mid, face } = p {
+                if net.edge_ok(piece) {
+                    first = first.or(Some((piece, mid)));
+                    plats.push((piece, key, net.face_on_piece(piece, mid, face) & FACE_SIDES));
+                }
+            }
+        }
+        net.spread_of(u32::MAX, &nodes, &plats, first).unwrap_or_default()
+    }
+
     /// The tracks side by side at chainage `s` of piece `e` for a platform `platform` m long (`Network::lanes_around`).
     pub(super) fn lanes_at(&self, e: u32, s: f64, platform: u16) -> Vec<Lane> {
         self.w.net.lanes_around(e, s, platform as f64).0
@@ -146,6 +165,7 @@ impl TrackApi {
         // per covered piece: its platforms' middle, the keys it has and those it would get
         let mut joined = -1.0;
         let mut plan: Vec<(u32, f64, Vec<u8>, Vec<u8>)> = vec![];
+        let mut added: Vec<PlatformAt> = vec![];
         for &(p, sp, mask, faces) in parts {
             let pk = Pick { mask, faces, ..pick };
             let (mid, have) = match self.anchor_joined(p, sp, platform, pk) {
@@ -158,9 +178,12 @@ impl TrackApi {
                 }
                 None => (sp, vec![]),
             };
-            let want = self.template_at(p, mid, 0, pk).all().filter_map(key_of).collect();
+            let at = self.template_at(p, mid, 0, pk);
+            added.extend(at.all().copied());
+            let want = at.all().filter_map(key_of).collect();
             plan.push((p, mid, have, want));
         }
+        let pushes = self.pick_pushes((joined >= 0.0).then_some(joined as u32), &added);
         let lanes = self.lanes_at(e, s, platform);
         let half = platform as f64 / 2.0;
         let kh = net.k_at(geom::pos_at(net.edge_pieces(e), s.clamp(0.0, net.edge_len[e as usize])).1);
@@ -171,7 +194,9 @@ impl TrackApi {
             let at = |c: f64| geom::pos_at(net.edge_pieces(l.piece), c.clamp(0.0, len));
             let n = net.edge_recs[l.piece as usize].recs().len();
             let k = net.k_at(at(mid).1);
-            let own = ((n - 1 - l.slot) as f64 - (n as f64 - 1.0) / 2.0) * TRACK_PITCH_M * k;
+            // T-4991: a track the platforms push aside, as its piece's own left (the hovered piece's, where it runs against)
+            let pushed: f64 = pushes.iter().filter(|p| p.piece == l.piece && p.key == l.key).map(|p| p.d).sum();
+            let own = ((n - 1 - l.slot) as f64 - (n as f64 - 1.0) / 2.0) * TRACK_PITCH_M * k + pushed * k;
             let (mut a, mut b) = (at(mid - half), at(mid + half));
             if l.turned {
                 (a, b) = (b, a);
@@ -180,7 +205,7 @@ impl TrackApi {
             let (ab, ba) = if l.turned { (crate::track::compile::WAY_BA, crate::track::compile::WAY_AB) } else { (crate::track::compile::WAY_AB, crate::track::compile::WAY_BA) };
             let way = (w & ab != 0) as u8 + 2 * (w & ba != 0) as u8;
             let state = if have.contains(&l.key) { 2.0 } else if want.contains(&l.key) { 1.0 } else { 0.0 };
-            out.extend([a.0 - own * a.2.sin(), a.1 + own * a.2.cos(), b.0 - own * b.2.sin(), b.1 + own * b.2.cos(), way as f64, state, l.off / kh]);
+            out.extend([a.0 - own * a.2.sin(), a.1 + own * a.2.cos(), b.0 - own * b.2.sin(), b.1 + own * b.2.cos(), way as f64, state, l.off / kh + if l.turned { -pushed } else { pushed }]);
         }
         out
     }
