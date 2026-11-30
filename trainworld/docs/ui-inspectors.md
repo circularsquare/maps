@@ -960,7 +960,7 @@ order, kept and dropped as the Lines tab's is [T-1813]. Riders follows the rider
   as Remove station does), or dashed boxes that place a twin with that one platform, named alike. A complex that is
   just a station and its twin shows the picture under a "Platforms" heading. A station whose platforms name their
   tracks (T-4035, none placed by a tool yet) is shown with no clicks. A joined station shows one group per stop
-  node, each with an icon button above it at the right, hover tag "Make a separate station". **Join to station** under the picture: the next station
+  node, each with an icon button above it at the right, hover tag "Make a separate station". **Copy layout** beside it (hover "Set the station tool to this station's platforms and length", T-3982; train stations and tram stops): the Station tool is picked with the station's kind, length, template and track count, as `station_layout` reads them (Single for one platform, Island where the leftmost platform has its edge toward the tracks beside it, else Side platforms; the count is the tracks with a platform), so the next station placed is laid like it, in this game or another (the bar's settings are the browser's). **Join to station** under the picture: the next station
   clicked takes this one's station and name (tool notes "Joining {station} to a station"; refusals "Stations join
   within 300 m.", built and blueprint, other upgrades, a port or BRT station; a pick of the same station keeps
   picking). And

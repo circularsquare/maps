@@ -1345,6 +1345,8 @@ async function handleMessage(msg: ToClock) {
       : q.what === "tracksCost" ? new Float64Array([api.station_tracks_cost(q.node)])
       // T-3964: the station panel's platform picture (`TrackApi.station_picture`)
       : q.what === "stationPicture" ? new Float64Array(api.station_picture(q.node))
+      // T-3982: Copy layout (`TrackApi.station_layout`)
+      : q.what === "stationLayout" ? new Float64Array(api.station_layout(q.node))
       : q.what === "upgradeCost" ?new Float64Array(UPGRADE_BITS.map((b) => api!.station_upgrade_cost(q.node, b)))
       : q.what === "platformCost" ? new Float64Array([api.platform_cost(new Uint32Array(q.nodes), q.platform)])
       : q.what === "addTrack" ? addTrackAnswer(q.edges, q.side)

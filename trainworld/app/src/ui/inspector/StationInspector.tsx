@@ -18,6 +18,7 @@ import { complexOf, inComplexView, openAlone } from "../../game/complexView";
 import { complexNow, waitToward, type ComplexNow } from "../../game/complexLive";
 import { LINK_MAX_M } from "../../game/complexes";
 import { cancelLink, joining, linking, linksAmong, startJoin, stationNodes, unlink } from "../../game/links";
+import { copyStationLayout } from "../../game/stationLayout";
 import { selection, TRAM_PLATFORM } from "../../game/ui";
 import { TRAM_STOP_UPKEEP } from "../../game/trackKinds";
 import { vehicleOf } from "../../game/vehicle";
@@ -35,7 +36,7 @@ import { Actions, Built, Chip, Icon, Row, Stepper } from "../widgets";
 import { nextSuggestion } from "../../map/stationNames";
 import { NameEdit } from "./NameEdit";
 import { StationConnections } from "./BusConnections";
-import { RENAME_KEY } from "../toolKeys";
+import { pickTool, RENAME_KEY } from "../toolKeys";
 import { complexTitle } from "../../game/complexLead";
 import { locateStation } from "../locate";
 import { ComplexMap } from "./ComplexMap";
@@ -424,7 +425,11 @@ function StationDetails({ s, lines, props, pic }: {
       </ul>
       {pic && <PlatformPicture s={s} p={pic} />}
       {/* T-3964: the next station clicked within the change walk takes this one's station */}
-      {pic && <Actions><button class={"btn text" + (joining(linking.value) && linking.value.join === s.id ? " on" : "")} onClick={() => (joining(linking.peek()) ? cancelLink() : startJoin(s.id))}>{tr("stationInspector.joinStation")}</button></Actions>}
+      {pic && <Actions>
+        <button class={"btn text" + (joining(linking.value) && linking.value.join === s.id ? " on" : "")} onClick={() => (joining(linking.peek()) ? cancelLink() : startJoin(s.id))}>{tr("stationInspector.joinStation")}</button>
+        {/* T-3982: the station tool takes this station's platforms and length */}
+        <button class="btn text" data-tip={tr("stationInspector.copyLayoutTip")} onClick={() => void copyStationLayout(s).then((ok) => ok && pickTool("station"))}>{tr("stationInspector.copyLayout")}</button>
+      </Actions>}
       <ul class="rows">
         <FareZoneRow members={[s]} />
         {s.built && m && (

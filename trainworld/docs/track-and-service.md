@@ -850,6 +850,7 @@ Full design, numbers and sources: `notes/T-008.md`.
   station there takes its platforms on the tracks it lacks and the new anchors join that station while it is a blueprint with
   no upgrades, else they are a station of their own named alike; a window whose every track has a platform is refused
   (`PlatformsThere`). A window inside one piece is placed as above.
+  **Copy layout** (T-3982, `wasm/layout.rs`; the station panel's button): a station's template and track count read back, so the bar can place another like it: one platform is Single, else Island where the leftmost covered track's platform has its edge toward the tracks beside it (across pieces too, through `lanes_around`), else Side platforms (stations from before faces included), the count the tracks with a platform. A station by its node's axis reads as Single for one platform, else Side platforms on 2.
 - **Platforms take room** (T-3976, notes/T-3976.md; `Network::station_spread`, `net/spread.rs`): a platform the station tool
   places has a face, the side of its track its edge is on (`PlatformAt::On`'s `face`, kept against the fixed eastward axis
   so reversing or joining the piece keeps it). The template sets the faces over its whole window: Side platforms face the

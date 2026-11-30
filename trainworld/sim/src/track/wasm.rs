@@ -1098,6 +1098,7 @@ mod money;
 mod edits;
 mod draw;
 mod across;
+mod layout;
 mod flyover;
 use draw::Ramp;
 mod beside;
@@ -2783,6 +2784,8 @@ mod tests;
 mod flip_tests;
 #[cfg(test)]
 mod across_tests;
+#[cfg(test)]
+mod layout_tests;
 #[cfg(test)]
 mod conns_tests;
 #[cfg(test)]

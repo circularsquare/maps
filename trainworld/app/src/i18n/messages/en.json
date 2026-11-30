@@ -2284,6 +2284,8 @@
   "stationInspector.platformPicture": "Platforms",
   "stationInspector.needsPlatform": "A station needs one platform.",
   "stationInspector.joinStation": "Join to station",
+  "stationInspector.copyLayout": "Copy layout",
+  "stationInspector.copyLayoutTip": "Set the station tool to this station's platforms and length",
   "stationInspector.separateStation": "Make a separate station",
   "stationInspector.removePlatform": "Click to remove the platform",
   "stationInspector.addPlatform": "Click to add a platform",

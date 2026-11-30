@@ -2284,6 +2284,8 @@
   "stationInspector.platformPicture": "Screen-reader label of the station view's picture of the station's tracks and platforms; also its heading in the view of a station and its twin on 4 tracks (two stations named alike, one on each pair).",
   "stationInspector.needsPlatform": "Hover on the only platform in the station view's track picture, and the notice when it is clicked: it cannot be removed (Remove station does that).",
   "stationInspector.joinStation": "Button in a station view under the platform picture: the next station clicked (within 300 m) becomes one station with this one, under its name.",
+  "stationInspector.copyLayout": "Button in a station view beside Join to station: the station tool is picked and set to this station's platform kind, track count and length, to place another like it.",
+  "stationInspector.copyLayoutTip": "Hover on the Copy layout button of a station view.",
   "stationInspector.separateStation": "Button above one group of platforms in the platform picture of a station made of several joined ones: that group becomes a station of its own.",
   "stationInspector.removePlatform": "Hover on a grey platform block in the station view's track picture: a click removes that platform.",
   "stationInspector.addPlatform": "Hover on a dashed box beside a track in the station view's track picture: a click adds a platform there. A second line may give the price.",
