@@ -1,9 +1,16 @@
 [
   {
-    "id": "a-2026-11-29-53",
-    "title": "Thailand and Vietnam census rebuilds",
-    "text": "T-4823: Thailand, Kyrgyzstan and Vietnam now have census-totals configs (districts of 50,000+ were off by 2x or more on satellite population alone). Kyrgyzstan's rebuild (6 rows, ~45 min) is small. Thailand (67 rows, ~5.5 h, e.g. Ban Phaeo 378k -> 192k) and Vietnam (93 rows, ~7.5 h, Can Tho 1.66M -> 1.06M, 38 rows move over 10%) change figures a lot. Run all three on spare cores at night? I'd say yes.",
-    "since": "2026-11-29",
-    "by": "maps-75"
+    "id": "a-2026-11-30-1",
+    "title": "Spread warning text",
+    "text": "Text for platforms spreading the tracks (T-3976): \"No room to spread the tracks here.\" It is the warning when a station's tracks can't be pushed apart. OK as is?",
+    "since": "2026-11-30",
+    "by": "maps-26"
+  },
+  {
+    "id": "a-2026-11-30-2",
+    "title": "Spread S speed rule",
+    "text": "I applied your 11-29 crossover rule (\"the highest speed that fits, up to the tracks own speed\") to the S a station spread lays (T-4940): where the full-speed S does not fit, lay the fastest S that fits and slow only trains on the moved tracks. Say if you meant that rule for drawn crossovers only.",
+    "since": "2026-11-30",
+    "by": "maps-26"
   }
 ]

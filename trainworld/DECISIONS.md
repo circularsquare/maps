@@ -79,6 +79,8 @@ artifacts/trainworld/T-4120/.
 - 2026-10-23 (Anita, T-1020): Snapped routes take any length (T-816's detour limit dropped) and the snap search weighs high-speed chains at 0.8 of their length (Anita: "like 20% shorter"); a free-drawn piece is capped at 500 km. notes/T-839.md
 
 ## Stations
+- 2026-11-30 (T-3976): A platform between tracks widens its gap only to 4 m plus the 6 m strip, so a gap already that wide (doubles drawn 8 m apart) moves less or nothing. Faces are stored against the fixed eastward axis so reversing a piece keeps them. notes/T-3976.md
+- 2026-11-30 (T-3976): The lie of a spread: moved tracks keep the piece's length and speed, and its price is the moved tracks' share of the piece's price per metre over the platforms and both S. Where the full-speed S doesn't fit, the spread is refused for now (T-4940).
 - 2026-11-30 (Anita, T-4877): A station never stands where the track count changes: it moves onto the side with more tracks (about half a platform) and its lines are replanned in the same edit, so no direction change or added track is refused at a station.
 
 - 2026-11-28 (T-4628): On tw/track free stations are anchors too, and a one-track anchor is re-laid only when its track no longer runs its trains' way; platforms set on chosen tracks are kept. notes/T-4628.md

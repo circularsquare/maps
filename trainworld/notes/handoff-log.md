@@ -2,6 +2,15 @@
 
 Older entries moved out of handoff.md on 2026-11-16 (T-3451 recommendation 4). New entries go at the top.
 
+## 2026-11-30, maps-26 takeover (07:01 UTC, from maps-a9 cycling at 500k)
+- maps-a9 done at 07:01, Previous line deleted; its eight agents and the T-4929 Gemini review adopted. Her-words lines moved here from handoff.md (done or superseded):
+- 11-29 ~20:55 UTC: home from 12:40pm her time; asked for a summary of what happened since (sent, with all open asks).
+- 11-29 ~17:25 UTC: heading out within 20 min, reachable through her messenger (maps-a2); work continues: merge, 8800 rebuild, the T-4026 + share-cap server deploy (her yes), then post-merge tasks.
+- 11-29 17:04 UTC: server deploy yes (T-4026 save check, "now or right after the merge lands"): do it right after the merge, with e6151ca's share cap. T-4758 (same-way platforms) must be in before the 0.5 publish.
+- 11-29 ~17:00 UTC: merge tw/track into master NOW, gates waived ("why can we not just merge? ... these new features could just go in after"); T-4749, T-4757, T-4711 etc. go in after on master. Merge first, features after, from now on.
+- 11-29 ~14:55 UTC: merge first: "ideally we stop doing things that require extra merging and just prioritize the merge itself". Hold master landings that touch tw/track's changed files (track, stations, lines, saves) until T-4521 lands; new briefs avoid them. Load slowdown expected but NYC (all double track) should get a fast path (T-4745). Share cap: drop or pack the ledger, raise to the save cap (T-3642). No unzoned land in replans (DECISIONS). Beta shelved. Next update is 0.5.
+- 11-29 ~03:39 UTC: T-3033 outline rule yes, the three shrinks yes (held jobs released); the free-cores start rule loosened to more than 6 free (tasks.py SPARE_CORES). Asked how close track rework is to merging / being on 8800.
+
 ## 2026-11-23, maps-44 (12:41-14:15 UTC, VS Code panel; handed over at her ask, likely to a Code Mode terminal tab)
 - Her goals: solve speedups, loading/crashes, track rework; 2-8 agents; speed judged on real saves only; advisor only for big design calls; never ask when to publish.
 - Landed T-4056 (bus reach 600 m), T-4068 (Shift+click skips confirmation), T-4076 (touch track on Firefox Android), T-4077/78/81 (community), T-4072/73 (stuck loads, lost graphics), T-3688 (Hokkaido four regions); T-4024 Add a track on tw/track. Server 4f71a2f then 79777f5 deployed: the first was premature (her: should have waited for the sandbox follow-up). Triage T-4071 (15 crash reports, 5 groups). Ridecheck T-4058 found the branch-rider flaw (T-4064, her yes).

@@ -26,13 +26,13 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4727 [P1] {L:track-drawing} Single track off a double can't branch straight
   - Context: A player on Discord (11-27, with pictures): branching a single track off a double, the helper circle is tangent to the double's centreline, not the one track's, so a straight branch can't be built; making the first segment look straight costs speed and bends the second. Track rework may change this. Reach: anyone branching off double track.
   - Goal: A branch leaves the track it starts on, straight when drawn straight.
-- T-4754 [P2] {L:track-drawing} Track levels in 0.2 steps (taking, 2026-11-30, agent levels-fix)
+- T-4754 [P2] {L:track-drawing} Track levels in 0.2 steps
   - Context: Built in tree t4754 (11-30): heights in fifths, prices blend, Shift+click arrows step 0.2, NYC figures identical. Left at landing: DECISIONS line, server save check and its deploy, renumber the save level if taken.
   - Goal: A climb passes junctions in 0.2 steps; NYC figures identical
 - T-4758 [P1] {L:track-rework} Track rework design for 0.5
   - Context: You, 11-29 ~22:10: "absolutely single track is only real unit". Plan reworked so every rule is per track: connections saved track to track, stations across any adjacent tracks, platforms that take room, any count under Advanced. All track configuration is in 0.5 (your 22:35); Gemini's review folded in (T-4831). About 2,330-3,680 minutes of one agent left, plus five design-first tasks.
   - Other: notes/track-single-unit.md; notes/T-4758.md "Single track is the only real unit"
-- T-4828 [P1] {L:track-rework} {after:T-3976} Tracks drawn spread at stations
+- T-4828 [P1] {L:track-rework} Tracks drawn spread at stations
   - Context: Second half of T-3976: tracks, trains, picking, boxes and line strokes drawn along each track's spread at a station.
   - Goal: An island station on a double draws its tracks apart, trains on them.
   - Other: notes/T-4758.md "New and reopened stages" (W2)
@@ -470,26 +470,22 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Your 11-29: in 0.5. The passing tracks button adds a track each way outside the station's tracks, a platform on each; overtakes read the tracks (a train that doesn't stop takes the free track past a stopped one); the terminal stays an upgrade.
   - Goal: T-2231's line keeps its express and local times.
   - Other: Files: upgrades.rs, overtake.rs, network.ts passing drawing, the station panel. Real passing tracks keep marking FOLLOW_PASSING, so lines timed together still nudge together (10-build-plan.md). notes/T-4758.md "Passing tracks as real track"
-- T-3974 [P1] {L:track-rework} Crossover length rule and drawing preview (taking, 2026-11-30, agent crossovers-fix)
-  - Context: Stages 1 and 2 are built in tree t3974: drawn crossovers link both nodes, speed comes from the S's shape, old saves load crossovers as plain 50 km/h pieces, the old tool is gone. Left: the S's length rule from the track's speed, and the ghost drawing the S with its speed tag.
+- T-3974 [P1] {L:track-rework} Crossover length rule and drawing preview
+  - Context: Stages 1 and 2 landed: drawn crossovers link both nodes, speed comes from the S shape, old saves load crossovers as plain 50 km/h pieces, the old tool is gone. Left: the S length rule from the track speed, and the ghost drawing the S with its speed tag.
   - Goal: A drawn crossover is laid at the length its track's speed needs, and the ghost shows the S and its speed.
   - Other: Turnback crossovers: T-4798. notes/T-4758.md "Crossovers"; notes/T-3974.md
 - T-3975 [P1] {L:track-rework} {after:T-3974} Build crossovers offer
   - Context: Your follow-up on decision 8, in 0.5 (your 11-29): when a line can't reach a track for lack of crossovers (a Pick platforms click, the fifth track's line), the refusal offers to build them in sensible spots, as a blueprint with its cost, in one click.
   - Goal: The fifth track's line and a stop on the far tracks of 4 each work in one click.
   - Other: Files: a crossover placer in the sim, issues.ts, the stop UI. notes/T-4758.md "Crossovers"
-- T-3976 [P1] {L:track-rework} Platforms take room so islands spread the tracks (taking, 2026-11-30, agent island-spread)
-  - Context: You, 11-29: an island station doesn't shift the tracks, so it looks like side platforms. A platform between two tracks takes a 6 m strip and pushes them apart, an S each end; on built track a blueprint until Construct. Drawing is T-4828.
-  - Goal: Island on a double spreads both tracks 3 m; Side on a quad's middle two pushes the outer two 6 m.
-  - Other: notes/T-4758.md "New and reopened stages" (W1)
-- T-3977 [P2] {L:track-rework} {after:T-3976} Getting on and off sides
+- T-3977 [P2] {L:track-rework} Getting on and off sides
   - Context: Faces on platform edges for the Spanish solution; no effect on the figures for now (decision 22).
   - Other: Side by side with 9a. Files: the platform record, StationSides.tsx, stationGeometry.ts. 2-4 h. stage 9b
 - T-3978 [P3] {L:route-choice} Island change counts one minute
   - Context: Your decision 23: a change between the two edges of one island counts 1 minute instead of 2, as flavour.
   - Goal: The kernel test passes; ceiling tests unchanged.
   - Other: Side by side with anything. Files: demand kernel change cost, demand-worldwide.md. 2-3 h. stage 9c
-- T-3979 [P2] {L:track-rework} {after:T-3976} Tapering and drawn platforms
+- T-3979 [P2] {L:track-rework} Tapering and drawn platforms
   - Context: Platforms between two bundles' tracks where they split; the drawn platform from T-3859.
   - Goal: A wedge station at a Y works.
   - Other: Closes T-3859. 4-6 h. stage 10
@@ -497,7 +493,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Your notes: a circle per stop point, pushed apart along its platform, tinted by level, the chosen ones in the line colour with the stop number; clicks, waypoints, touch.
   - Goal: Works on 4 tracks and a Spanish station; closes T-3079.
   - Other: Files: stopMarkers.ts, the line panel. 5-6 h. stage 11b
-- T-3982 [P2] {L:track-rework} {after:T-3976} Quick-place and copy station layouts
+- T-3982 [P2] {L:track-rework} Quick-place and copy station layouts
   - Context: Your decision 2: place a station on all of a bundle's tracks in one click (AA/BB's islands too) and copy a station's layout to another place.
   - Other: Files: stationTool.ts, ToolBar.tsx. 4-6 h. stage 13
 - T-3983 [P4] {L:real-networks} Track and platform extract from OSM
@@ -903,7 +899,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Your TODO.md, 11-20, from player suggestions: "station logo?? paint it?" Design for you first.
 
 ## Track and trains
-- T-4775 [P1] {L:track-rework} Bundle directions from what connects in
+- T-4775 [P1] {L:track-rework} Bundle directions from what connects in (taking, 2026-11-30, agent bundle-ways)
   - Context: Stage E of T-4758, your 11-29: a bundle of 3+ tracks takes each track's way from what it connects to (AB into the outer pair, AB into the middle: AABB); old saves pinned so they run as before. Reviewed by Gemini.
   - Other: The Tracks wiki paragraph "Two pairs or by direction." (T-4795) already says unset tracks take their way from what they join: check it at landing. notes/T-4758.md "Stage E"
 - T-4793 [P1] {L:track-rework} {after:T-3975} Crossover offer when a line goes the long way
@@ -914,12 +910,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: You, 11-29, on "Passing tracks aren't needed where two platforms serve the same way.": "if someone wants to add passing tracks they should be able to add a passing track i guess". That refusal goes; the button works where two platforms already serve a way.
   - Goal: Add passing tracks on a 4-track A A B B station gives 6 tracks, a platform on each new one.
   - Other: Likely built by T-3972's agent. notes/T-4758.md "Passing tracks as real track"
-- T-4932 [P3] {L:passing-tracks} {after:T-4826} Loop ends joined by saved links
+- T-4932 [P3] {L:passing-tracks} Loop ends joined by saved links
   - Context: Real loops (T-3971) join the single track to both loop tracks by Auto joins. Once T-4826 saves connections as track end pairs, a loop's ends need explicit links, or a rebuild or reload may join them differently. Notes/T-3971.md.
   - Other: notes/T-3971.md
-- T-4933 [P2] {L:passing-tracks} {waits:Anita} Price of a station on single track
-  - Need from Anita: Price the loop station as a one-track station plus the loop track (56.1M)? I would, since you said the extra track cost is fine.
-  - Context: With real loops a default station (side platforms) on single track costs 78.6M, up from 52.5M. 22.5M of that is the station priced as two tracks, 3.6M the loop's 240 m of second track. Single platform stays 52.5M.
+- T-4977 [P2] {L:passing-tracks} Lengthen a loop station's platform past its loop
+  - Context: A platform made longer than its loop's double track (the platform plus 20 m past each end) is refused with PlatformJoint, as double track cannot join single mid-platform. Needs the loop extended into the single pieces beside it, in the same edit. Notes/T-3971.md.
   - Other: notes/T-3971.md
 - T-4798 [P1] {L:track-rework} {after:T-3974} Turnback crossovers laid with the stop edit
   - Context: The second half of stage 8a: where a line turns back on one-way track with no crossover by the stop, the stop edit lays one, priced; old saves get theirs free; where none fits it turns as today (you, 11-21). The sandbox starts are rebuilt with theirs.
@@ -995,11 +990,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3453 [P3] {L:schematic-layout} Finer schematic grid near dense cities
   - Context: Option B of T-3448, queued by you 2026-11-16 for later: make the sheet's grid finer wherever stations are dense, whatever the map's size; would also help cities squished too much. A redesign of the sheet's land and water grid, a day or more.
   - Other: notes/T-3448.md
-- T-4812 [P2] {L:schematic-layout} Line strokes from every run's rows, run 0 too (taking, 2026-11-30, agent line-strokes-2)
-  - Context: Part landed: return-run stretches run 0 leaves uncovered are stroked (rowsLeft). Left: one pass over both runs' rows replacing lineSides, lineLeads and stop cuts, with T-4153's kept strokes re-keyed by row (1 edit_bench run).
-  - Goal: One pass strokes every run's rows; NYC strokes equal to master's; one edit_bench on NYC.
-  - Other: notes/T-4809.md "The design"
-- T-4813 [P2] {L:schematic-layout} {after:T-4812} Trains matched to their own run's track
+- T-4813 [P2] {L:schematic-layout} Trains matched to their own run's track
   - Context: Stage 3 of T-4809: each run's train samples walk its own stretches at their true lengths (the return run's are whole pieces today); a second sample slot only where run 1 is no mirror of run 0.
   - Goal: Return-run trains at her loop terminal keep their own stroke and lane; NYC samples unchanged.
   - Other: notes/T-4809.md
@@ -1010,6 +1001,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-4810: where trains carry on forward at a line's end (your Tallinn loop terminal), the train standing there is drawn with half its length straight past the end of its run, off a curved platform. Needs T-4811's flag for such ends.
   - Goal: Past such an end a train is drawn along the other run's track, so it stays on the loop platform.
   - Other: notes/T-4810.md
+- T-4951 [P3] {L:schematic-layout} {after:T-4813} Return run on by-track pieces from rows
+  - Context: T-4812 draws strokes from rows, but a mirror line's run 1 on a piece drawn track by track still reads backTracks: its rows are not sent and a row gives no partner there. Send that track in the rows, then backTracks goes. No save here has such a piece, so that branch is untested.
+  - Goal: Mirror run 1's track on by-track pieces comes from rows; strokes read no backTracks.
+  - Other: notes/T-4812.md
 - T-4870 [P2] {L:track-rework} Every track and station ghost matches the click
   - Context: Your 11-29: "theres lots of ghosts that dont match up with what actually happens after you click. we should eventually sequentially go through all of these track/station ghosts and make sure they line up." Station placement ghosts also flicker, disappearing and reappearing (sent to T-4849's agent).
   - Goal: Each track and station tool's ghost, one by one, shows exactly what its click does, with no flicker; listed in notes.
@@ -1027,9 +1022,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A stop's pick is read only where its own node cannot serve that way (way_runs), so a tap on a second node serving the same way as the stop's own does nothing useful yet (T-4909). A pick naming a sister node would be read first; old saves' ignored picks would then count.
   - Goal: A tap on a second node serving a run's way picks it, NYC figures unchanged.
   - Other: notes/T-4909.md
-- T-4940 [P2] {L:track-rework} {after:choice 17} Short S at 80 km/h where room is short
-  - Context: W1 (T-3976) refuses a spread where the S laid for the track's speed doesn't fit. Choice 17 in notes/T-4758.md, still waiting on you: lay it for 80 km/h there instead, that speed then limiting trains on the moved tracks only.
-  - Goal: A spread near a junction is placed with an 80 km/h S, and only trains on the moved tracks slow there.
+- T-4940 [P2] {L:track-rework} Shorter S where a spread is short of room
+  - Context: W1 (T-3976) refuses a spread where the S laid for the track's speed doesn't fit. Your 11-29 crossover rule applies here too: the highest speed that fits, up to the track's own speed, that speed limiting trains on the moved tracks only.
+  - Goal: A spread near a junction is placed with the fastest S that fits, and only trains on the moved tracks slow there.
   - Other: notes/T-3976.md
 - T-4941 [P2] {L:track-rework} Spread stations keep their faces through edits
   - Context: Add a track, Remove track and other edits that lay an anchor's platforms again drop their faces, so an island station loses its spread (g4d in notes/T-4758.md). Two stations side by side on pieces beside each other each work out their spread alone, so each pushes the other's tracks.
@@ -1069,7 +1064,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-3980's exact line has the order and stop points its two runs already have. Left: a line whose runs share no order (out by one route, back by another) packed for demand as two one-way lines, and stored stop points that a track edit refuses to move.
   - Goal: An exact line out by one route and back by another runs, and its trips are counted on both.
   - Other: notes/T-3980.md
-- T-4929 [P2] {L:stops} {after:T-3980} Rail waypoints in the line tool
+- T-4929 [P2] {L:stops} Rail waypoints in the line tool
   - Context: Sim, save (LRW1, level 52) and Rust tests are done: a waypoint is stored per line, routing goes through it, and the stored path keeps it. Left: the line tool's shift click on a track, the dots with click to remove, the strings and one game run.
   - Goal: A shift-clicked waypoint on a quad's middle track makes an express run there through a station, saved and loaded.
 - T-1776 [P3] {L:map-look} Train sounds when zoomed in
