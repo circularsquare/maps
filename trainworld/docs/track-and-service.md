@@ -538,7 +538,9 @@ Full design, numbers and sources: `notes/T-008.md`.
   refused where that move would be (the new track loose at junctions), as on blueprint track. A station by its node's
   axis there is priced on its built tracks until then (`station_price_built`); a station off the track keeps its
   platforms on the built tracks (`anchor_at` lays none on a planned one), is priced as Construct will lay them
-  (`station_tracks`: one on each track) and built on its platforms' tracks now, and Construct lays them so.
+  (`station_tracks`: one on each track) and built on its platforms' tracks now, and Construct lays them so. On 3 or
+  more tracks the station tool may put a platform on a planned track (below): it stays there, serves nothing and is
+  charged at Construct.
   Upkeep and station capacity count built tracks only; a rebuild pays for the built tracks and leaves the new one in
   the blueprint, and does not change the count of a piece holding one.
 
@@ -779,11 +781,11 @@ Full design, numbers and sources: `notes/T-008.md`.
   (zero width, so they are the same record; T-4517 "an island is two edges"); side platforms on two-way single track
   are a passing loop, an island there is refused (`IslandHere`); a single platform is the one-track station below.
   On one-way single track every template places one platform (T-4675). On 3 or more tracks of one piece the pointer
-  picks the tracks, counted over those trains run on (a track still in the blueprint gets no platform; once built, a
-  placement over it adds one): side platforms and an island cover the bar's track count of tracks side by side (2 to
+  picks the tracks, a track still in the blueprint counting as built (T-4849: its platform waits for Construct, is
+  never laid onto a blueprint track by an edit, and is charged then): side platforms and an island cover the bar's track count of tracks side by side (2 to
   16, T-4774), centred on the pointer and kept inside the piece, every track where the count is more (count 2 is the
   track under the pointer and its neighbour nearer it, the two either side of the gap under it); a single platform the
-  track under it, else the nearest built one. The two the axis names are those `anchor_laid_on` would lay inside
+  track under it. The two the axis names are those `anchor_laid_on` would lay inside
   the window, the rest extras (T-4517). The platforms keep those tracks through Construct, a longer platform and saves.
   A placement there overlapping a station adds platforms on the tracks it lacks, an empty axis place first (a
   one-track station so becomes a two-way one), refused where it has them all (`PlatformsThere`). The ghost previews
@@ -964,7 +966,7 @@ track, on three or more the two outer ones, a one-track station's on the track n
 the piece written in parts at the new cut in the same edit. A split of its piece moves the anchors past it to the far
 half and renumbers the parts; a join carries them onto the joined piece at the same place; an edit that lays the
 piece again (a drag, a level) keeps each anchor's middle by chainage and moves its node there, and its platforms go
-where `anchor_at` lays them (each on a track running its way, the running side's where that does, else the nearest that does; T-4691) when one's track is gone or still in the blueprint, both stand on one track of more, or a
+where `anchor_at` lays them (each on a track running its way, the running side's where that does, else the nearest that does; T-4691) when one's track is gone, both stand on one built track of more, or a
 one-track station's track no longer runs its trains' way (Construct giving a held track its own way); Add a track,
 Construct and a way change plan their lines with the platforms moved so (`way_lines`, T-4628). Removing one makes the
 two parts either side one again on every line over the piece, and removing a piece removes its anchors. Dragged

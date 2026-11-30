@@ -214,13 +214,13 @@ impl Network {
     }
 
     /// `station_tracks` by where its platforms are now: an anchor beside a track in the blueprint priced as built
-    /// (`station_price_built`, T-4520).
+    /// (`station_price_built`, T-4520), a platform on a track in the blueprint (T-4849) not counted.
     pub(crate) fn platform_tracks_now(&self, n: u32) -> u8 {
         if self.by_track(n) {
             // a station on single track has both its platforms on its one track
             // (every platform, in any order: a platform past the two can name a track an earlier one does)
             let mut keys: Vec<Option<PlatformAt>> = vec![];
-            for p in self.node_platforms(n).map(|x| x.1) {
+            for p in self.node_platforms(n).map(|x| x.1).filter(|p| !p.at.is_some_and(|a| self.on_planned(a))) {
                 let k = p.at.map(|a| match a { PlatformAt::On { piece, key, .. } => PlatformAt::On { piece, key, mid: 0.0 }, s => s });
                 if !keys.contains(&k) {
                     keys.push(k);
@@ -235,6 +235,14 @@ impl Network {
     }
 
     // ---- platforms by track (T-4035)
+
+    /// A platform on a track still in the blueprint (T-4849): it waits for Construct, serving nothing and priced then.
+    fn on_planned(&self, a: PlatformAt) -> bool {
+        match a {
+            PlatformAt::On { piece, key, .. } if self.edge_ok(piece) => self.edge_recs[piece as usize].recs().iter().any(|r| r.key == key && r.planned),
+            _ => false,
+        }
+    }
 
     /// Station `n`'s platforms name their tracks (`PlatformAt`), not the node's axis.
     pub fn by_track(&self, n: u32) -> bool {
@@ -255,37 +263,37 @@ impl Network {
     /// platform 0 carries trains along the node's axis, 1 against it (`set_station`), as at a node station: each on
     /// the outer track trains run that way on (slots run from the left looking from a to b), on single track both on
     /// its one track (a passing place, its loop drawn); a one-track station's only the one its way names. None each
-    /// where `e` is not live. T-4520: on the tracks trains run on, so none on a track still in the blueprint (it gets
-    /// its platform once built, `anchor_follow_ops`).
+    /// where `e` is not live. T-4520: on the tracks trains run on, so none on a track still in the blueprint, which gets
+    /// its platform once built (`anchor_follow_ops`) unless the station tool put one there (T-4849, `template_at`).
     pub fn anchor_at(&self, e: u32, mid: f64, one: u8) -> [Option<PlatformAt>; 2] {
         self.anchor_laid(e, mid, one, false)
     }
     /// T-4037, T-4517: where anchor stands on piece `e` (middle `mid`, platforms `at` for `one`) its platforms go when the piece is
     /// laid again, or None where they stay. The two the axis names go where its way puts them on the tracks there now
-    /// (`anchor_laid`) when one's track is gone, is still in the blueprint (`planned` counts those as built, as Construct
-    /// will leave them), no longer runs its trains' way, or both are on one track where trains have more. A platform
-    /// past the two goes with its track: one whose track is gone or in the blueprint is dropped, and so is one on a track
-    /// the two now take. (`TrackWorld::anchor_follow_ops` makes the edit; `station_tracks` prices what Construct leaves.)
+    /// (`anchor_laid`) when one's track is gone, no longer runs its trains' way, or both are on one built track where
+    /// trains have more (`planned` counts the tracks still in the blueprint as built for that, as Construct will leave
+    /// them). T-4849: a platform on a track in the blueprint stays there, and none is laid onto one. A platform past the
+    /// two goes with its track: one whose track is gone is dropped, and so is one on a track the two now take. (`TrackWorld::anchor_follow_ops` makes the edit; `station_tracks` prices what Construct leaves.)
     pub(crate) fn anchor_followed(&self, e: u32, mid: f64, one: u8, at: &PlatformsAt, planned: bool) -> Option<PlatformsAt> {
         if !self.edge_ok(e) {
             return None;
         }
         let recs = self.edge_recs[e as usize].recs();
         let usable = |i: usize| planned || !recs[i].planned;
+        let at_i = |key: u8| recs.iter().position(|r| r.key == key);
         let ways = self.slot_ways(e);
         let s = mid.clamp(0.0, self.edge_len[e as usize]);
         let along = one_for_travel(geom::pos_at(self.edge_pieces(e), s).2);
         // platform k serves trains along the node's axis (0) or against it (`anchor_laid`): one way of the piece
         let need = |k: usize| Self::platform_way(along, k);
         let keys: Vec<(usize, u8)> = at.axis.iter().enumerate().filter_map(|(k, a)| match a { Some(PlatformAt::On { key, .. }) => Some((k, *key)), _ => None }).collect();
-        // a platform whose track is gone or still in the blueprint, a one-track station's whose track no longer
-        // runs the way its trains go (a held track given its own way at Construct), both on one track where
-        // trains have more
-        let gone = |key: u8| recs.iter().position(|r| r.key == key).filter(|&i| usable(i)).is_none();
-        let off = keys.iter().any(|&(k, key)| recs.iter().position(|r| r.key == key).filter(|&i| usable(i)).map_or(true, |i| one != 0 && ways.get(i).map_or(true, |&w| (w & need(k)) == 0)));
+        // a platform whose track is gone, a one-track station's whose track no longer runs the way its trains go (a
+        // held track given its own way at Construct), both on one built track where trains have more
+        let gone = |key: u8| at_i(key).is_none();
+        let off = keys.iter().any(|&(k, key)| at_i(key).map_or(true, |i| one != 0 && ways.get(i).map_or(true, |&w| (w & need(k)) == 0)));
         let usable_n = (0..recs.len()).filter(|&i| usable(i)).count();
-        let doubled = usable_n > 1 && keys.len() == 2 && keys[0].1 == keys[1].1;
-        let live = |a: &PlatformAt| matches!(a, PlatformAt::On { key, .. } if recs.iter().position(|r| r.key == *key).is_some_and(|i| usable(i)));
+        let doubled = usable_n > 1 && keys.len() == 2 && keys[0].1 == keys[1].1 && at_i(keys[0].1).is_some_and(usable);
+        let live = |a: &PlatformAt| matches!(a, PlatformAt::On { key, .. } if at_i(*key).is_some());
         if !(off || doubled || !at.extra.iter().all(live)) {
             return None;
         }

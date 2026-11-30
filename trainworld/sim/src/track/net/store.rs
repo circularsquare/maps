@@ -715,7 +715,7 @@ impl Network {
         }
         // T-4520: an anchor on the tracks its platforms are on now (`station_tracks` prices where Construct lays them)
         if self.anchor_of(n as u32).is_some() {
-            return cost::station_cost_k(self.node_kind(n as u32), self.node_level[n], self.platform_len(n as u32), self.platform_tracks_now(n as u32), wet());
+            return cost::station_cost_k(self.node_kind(n as u32), self.node_level[n], self.platform_len(n as u32), self.platform_tracks_now(n as u32).max(1), wet());
         }
         if self.by_track(n as u32) {
             // platforms by slot beside a planned track: priced on the slots whose track is constructed, the rest paid on Construct

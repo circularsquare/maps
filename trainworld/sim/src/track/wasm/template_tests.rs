@@ -194,7 +194,7 @@ fn picked(pick: &[f64]) -> Vec<usize> {
 }
 
 /// T-4774: on 6 tracks the count covers that many side by side, centred on the pointer and kept inside the piece; count 2
-/// is T-3963's Side platforms and island exactly; the window skips a track in the blueprint (b7); the station's axis two
+/// is T-3963's Side platforms and island exactly; a track in the blueprint is picked like a built one (T-4849); the station's axis two
 /// serve their ways and the rest are extras, kept through Construct; a placement over a one-track station adds the
 /// window's other tracks and makes it two-way (b6).
 #[test]
@@ -249,8 +249,8 @@ fn t4774_track_count() {
     assert_eq!(b.construct_all(), 0, "{}", b.issues());
     assert_eq!(slots(&b, m, e), [1, 2, 3, 4], "kept at Construct");
 
-    // a seventh track in the blueprint: with the pointer over it the window takes the built ones beside it, and a single
-    // platform the nearest built one (not the outer two, b7)
+    // a seventh track in the blueprint is picked like a built one (T-4849): the pointer over it picks it, with its
+    // neighbour for Side platforms, and the platform stays through another edit and Construct
     let mut c = api();
     assert!(c.load(&bytes(&a)));
     assert_eq!(c.add_track(&[e], 1), 0, "{}", c.issues());
@@ -265,9 +265,22 @@ fn t4774_track_count() {
         v
     };
     let (x, y, px, py) = beside(&c, e, (3.0 - p as f64) * TRACK_PITCH_M);
-    assert_eq!(picked(&c.station_pick(e, x, y, 200, TEMPLATE_SIDE, 2, px, py)), sorted((0..2).map(inward).collect()));
-    assert_eq!(picked(&c.station_pick(e, x, y, 200, TEMPLATE_SIDE, 3, px, py)), sorted((0..3).map(inward).collect()));
-    assert_eq!(picked(&c.station_pick(e, x, y, 200, TEMPLATE_SINGLE, 2, px, py)), [inward(0)]);
+    assert_eq!(picked(&c.station_pick(e, x, y, 200, TEMPLATE_SIDE, 2, px, py)), sorted(vec![p, inward(0)]));
+    assert_eq!(picked(&c.station_pick(e, x, y, 200, TEMPLATE_SIDE, 3, px, py)), sorted(vec![p, inward(0), inward(1)]));
+    assert_eq!(picked(&c.station_pick(e, x, y, 200, TEMPLATE_SINGLE, 2, px, py)), [p]);
+    assert_eq!(c.add_station_as(3, e, x, y, 200, "M".into(), TEMPLATE_SIDE, 2, px, py), 0, "{}", c.issues());
+    let m = anchors(&c)[0];
+    let keys = |c: &TrackApi| -> Vec<u8> { c.w.net.station_data(m).unwrap().at.all().map(|q| match q { PlatformAt::On { key, .. } => *key, _ => 255 }).collect() };
+    let placed = keys(&c);
+    let planned_key = c.w.net.edge_recs[e as usize].recs()[p].key;
+    assert!(placed.len() == 2 && placed.contains(&planned_key), "a platform on the blueprint track: {placed:?}");
+    assert_eq!((c.w.net.platform_tracks_now(m), c.w.net.station_tracks(m)), (1, 2), "the blueprint track's platform is charged at Construct");
+    // another track in the blueprint laid again: the platforms stay where they are
+    assert_eq!(c.add_track(&[e], if p == 0 { -1 } else { 1 }), 0, "{}", c.issues());
+    assert_eq!(keys(&c), placed, "kept through another edit");
+    assert_eq!(c.construct_all(), 0, "{}", c.issues());
+    assert_eq!(keys(&c), placed, "kept at Construct");
+    assert_eq!(c.w.net.platform_tracks_now(m), 2);
 
     // a one-track station on a double, the piece then made 4 tracks: Side platforms over it with count 3 add the two
     // beside it, its platform staying in its place, and the station is two-way

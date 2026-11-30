@@ -1582,7 +1582,7 @@ impl TrackApi {
 
     /// T-4691: on a piece with ways of its own, where the pointer picks one platform at chainage `s`: the track under it
     /// (its key) and `StationData::one` for the way that track runs (the running side's lane when it runs both). None
-    /// elsewhere, and where that track is still in the blueprint.
+    /// elsewhere. T-4849: a track still in the blueprint is picked like a built one.
     fn own_way_pick(&self, e: u32, s: f64, pt: [f64; 2]) -> Option<(u8, u8)> {
         let net = &self.w.net;
         if !net.edge_ok(e) || !net.edge_recs[e as usize].own_ways() {
@@ -1590,9 +1590,6 @@ impl TrackApi {
         }
         let recs = net.edge_recs[e as usize].recs();
         let under = (self.pointer_slot(e, s, pt).round().max(0.0) as usize).min(recs.len() - 1);
-        if recs[under].planned {
-            return None;
-        }
         let (x, y, th) = geom::pos_at(net.edge_pieces(e), s.clamp(0.0, net.edge_len[e as usize]));
         let (lane, way) = (self.lane_one_at(th, pt, x, y), net.slot_ways(e)[under]);
         let along = crate::track::net::one_for_travel(th);
@@ -1702,8 +1699,8 @@ impl TrackApi {
     /// T-3963, T-4774: the platforms a station of `pick` lays on piece `e`, their middle at `mid`, for `one` (from
     /// `one_for`). On one or two tracks, or with no pointer, `anchor_at`'s. On 3 or more the pointer picks
     /// (track-and-service.md "Station templates"): the pick's count of tracks side by side (Single platform one) centred on
-    /// it and kept inside the piece, counted over the tracks trains run on, so a track still in the blueprint gets none and
-    /// the window takes the next built one. Count 2 is the track under the pointer and its neighbour nearer it, the two
+    /// it and kept inside the piece, a track still in the blueprint counted as a built one (T-4849: its platform waits for
+    /// Construct, `anchor_followed`). Count 2 is the track under the pointer and its neighbour nearer it, the two
     /// either side of the gap under it. The axis two are those `anchor_laid_on` would lay inside the window, the rest extras.
     pub(super) fn template_at(&self, e: u32, mid: f64, one: u8, pick: Pick) -> PlatformsAt {
         let net = &self.w.net;
@@ -1718,16 +1715,12 @@ impl TrackApi {
             }
         }
         let Some(pt) = pick.pt.filter(|_| n >= 3 && net.edge_ok(e)) else { return net.anchor_at(e, mid, one).into() };
-        let live: Vec<usize> = (0..n).filter(|&i| !recs[i].planned).collect();
-        if live.is_empty() {
-            return PlatformsAt::default();
-        }
-        let c = if pick.template == TEMPLATE_SINGLE { 1 } else { (pick.count as usize).clamp(2, MAX_TRACKS) }.min(live.len());
-        let u = live_place(&live, self.pointer_slot(e, mid, pt));
-        let first = ((u + 1.0 - c as f64 / 2.0).floor().max(0.0) as usize).min(live.len() - c);
-        let window = &live[first..first + c];
+        let c = if pick.template == TEMPLATE_SINGLE { 1 } else { (pick.count as usize).clamp(2, MAX_TRACKS) }.min(n);
+        let u = self.pointer_slot(e, mid, pt);
+        let first = ((u + 1.0 - c as f64 / 2.0).floor().max(0.0) as usize).min(n - c);
+        let window: Vec<usize> = (first..first + c).collect();
         let th = geom::pos_at(net.edge_pieces(e), mid.clamp(0.0, net.edge_len[e as usize])).2;
-        let axis = window_axis(window, &net.slot_ways(e), crate::track::net::one_for_travel(th), net.right_hand);
+        let axis = window_axis(&window, &net.slot_ways(e), crate::track::net::one_for_travel(th), net.right_hand);
         let on = |s: usize| PlatformAt::On { piece: e, key: recs[s].key, mid };
         PlatformsAt { axis: axis.map(|s| s.map(on)), extra: window.iter().copied().filter(|&s| !axis.contains(&Some(s))).map(on).collect() }
     }
@@ -1770,19 +1763,6 @@ impl TrackApi {
         Ok(Op::Station { node: m, data: Some(StationData { at, one: 0, ..old }) })
     }
 
-}
-
-/// T-4774: where fractional slot `f` of a piece lies among its tracks trains run on (`live`, their slots ascending),
-/// fractional too: a track still in the blueprint between two is a gap, and past either end each slot counts one.
-fn live_place(live: &[usize], f: f64) -> f64 {
-    let last = live.len() - 1;
-    if f <= live[0] as f64 {
-        return f - live[0] as f64;
-    }
-    match live.windows(2).position(|w| f < w[1] as f64) {
-        Some(i) => i as f64 + (f - live[i] as f64) / (live[i + 1] - live[i]) as f64,
-        None => last as f64 + f - live[last] as f64,
-    }
 }
 
 /// T-4774: the slots of `window` (side by side, ascending; `ways` the piece's per slot) a station's two axis platforms go
