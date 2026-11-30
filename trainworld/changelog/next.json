@@ -3,6 +3,66 @@
   "line": "",
   "items": [
     {
+      "id": "c133",
+      "text": "fixed a line's weekend train limit counting other lines' weekday trains",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4728",
+      "by": "t4728b",
+      "at": "2026-11-30T01:17:11Z",
+      "rev": 1,
+      "area": "scheduling",
+      "fix": true
+    },
+    {
+      "id": "c132",
+      "text": "fixed three or more tracks side by side drawing as thin separate lines when zoomed in",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4704",
+      "by": "t4704",
+      "at": "2026-11-30T00:40:29Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c131",
+      "text": "stations take tracks running the same way, and each line keeps the platform it stops at",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4770",
+      "by": "st4770b",
+      "at": "2026-11-30T00:31:06Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
+      "id": "c130",
+      "text": "added a track count to the station bar, for stations across 3 or more tracks",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4774",
+      "by": "st4774",
+      "at": "2026-11-30T00:10:00Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
+      "id": "c129",
+      "text": "fixed station ghosts flickering, and turning red across a whole piece after placing one station",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4849",
+      "by": "st4774",
+      "at": "2026-11-30T00:09:59Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c128",
       "text": "fixed Remove's red hover showing only two tracks of a wide piece",
       "edited": null,
@@ -228,9 +288,11 @@
       "task": "T-4751",
       "by": "oneway4748",
       "at": "2026-11-29T19:25:57Z",
-      "rev": 1,
+      "rev": 2,
       "area": "track",
-      "fix": false
+      "fix": false,
+      "reworded": "running track one way lists the lines that would stop at another platform",
+      "changed": "2026-11-30T00:51:22Z"
     },
     {
       "id": "c109",

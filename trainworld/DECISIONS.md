@@ -19,6 +19,11 @@ entries before the cut are in git history and in
 artifacts/trainworld/T-4120/.
 
 ## Track
+- 2026-11-30 (Anita, T-4863): Tail tracks that trains turn back on are out of 0.5, the first track item left out ("worth looking at later but not urgent").
+- 2026-11-30 (T-4704): Bare track of a piece drawn track by track (3 or more tracks, or a double with ways of its own) is drawn 4 m plus a pixel wide per track before its tracks part, so they meet, then eases to its true width as they part. The lie: a quad is 16 m wide there, 0.4 of a lane over to scale (14.4 m); the tracks never move. notes/T-4704.md
+- 2026-11-30 (Anita, T-4862): Level crossings cost a fixed amount and are otherwise ignored: trains don't slow over them and there are no road bridges to buy ("wanna keep it simple").
+- 2026-11-30 (Anita, T-4861): Off-street tram track ramps over water like rail; only street tram track stays at ground level over water. Asked several times before: don't ask again.
+- 2026-11-29 (T-4772): Platforms a line reaches within 20 s of the first count as equally quick everywhere (fewest lines' picks first, then nearest the running side), so where a junction links express and local tracks the first line takes the outer platform, the NYC pattern. notes/T-4772.md
 - 2026-11-29 (Anita): A single track is the only real unit: pieces and bundles are only how tracks are saved and drawn, and every rule, tool and disambiguation works per single track (a quad is 4 singles, a double mostly 2). Flag any drift, hers included. notes/track-single-unit.md
 - 2026-11-29 (Anita): "anything that we intend to do at all regarding track configuration, we should try to get in 0.5": out only where she said no. notes/track-single-unit.md
 - 2026-11-29 (Anita): No depots, no splitting or joining trains, and no lines with branches, in 0.5 or later: "i dont want depots in the game at all".
@@ -68,6 +73,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-23 (Anita, T-1020): Snapped routes take any length (T-816's detour limit dropped) and the snap search weighs high-speed chains at 0.8 of their length (Anita: "like 20% shorter"); a free-drawn piece is capped at 500 km. notes/T-839.md
 
 ## Stations
+- 2026-11-30 (Anita, T-4877): A station never stands where the track count changes: it moves onto the side with more tracks (about half a platform) and its lines are replanned in the same edit, so no direction change or added track is refused at a station.
 
 - 2026-11-28 (T-4628): On tw/track free stations are anchors too, and a one-track anchor is re-laid only when its track no longer runs its trains' way; platforms set on chosen tracks are kept. notes/T-4628.md
 - 2026-11-24 (T-4048): Remove on a passage, in the station panel or on its map button, also splits the complex there where the distance rule joins the two stations, so one Remove means they no longer connect at that join. notes/T-4048.md
@@ -448,6 +454,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-09 (Anita, T-044, T-013): Blocks are spread over their polygon by land area on 50 m pixels, replacing all at the centroid (202k New York cells, recompute 12% slower). Grain matters most in centres; adaptive cells only if performance needs it (Anita). notes/archive/t0001-0499/T-013.md
 
 ## Tooling and process
+- 2026-11-30 (Anita): AWS is given up for now: no daily fuzz, no quota re-ask, no runs on her account until she says otherwise ("they dont approve us, they dont get our business"). Rebuilds and timing runs stay on this PC.
 - 2026-11-29 (Anita, T-4760): no long-lived branches: new behaviour lands on master switched off, and a model or save-format rework lands in slices that keep master working (Fable's review); tw/track retires after its merge; crash rounds, Asia edit bench and reference saves are publish checks, not merge gates. research/workflow-review-gemini-2026-11-29.md
 - 2026-11-29 (T-4760): A round of landings is one `agent-tree.mjs finish ... --and ...` process, since landing.lock belongs to a live process and a deferred WASM build would let gates copy app/ beside stale WASM. snap8800 uses a run's freeze only when its game json matches the commit. notes/T-4760.md
 

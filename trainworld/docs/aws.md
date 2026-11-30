@@ -2,6 +2,8 @@
 
 Read this whole page before any AWS step. It is short on purpose.
 
+**Paused (Anita, 2026-11-30): no AWS use at all until she says otherwise** (DECISIONS, Tooling and process).
+
 **AWS means Anita's own account only** (account `537239093801`, CLI profile `anita-own`). Every raw `aws` call names
 `--profile anita-own`; there is no default profile on this PC. The guard hook (`tools/aws/guard.py`, a PreToolUse hook
 on Bash and PowerShell) refuses raw calls that create, change or destroy anything, and anything aimed at the friend's

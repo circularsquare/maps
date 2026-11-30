@@ -231,6 +231,8 @@ checks (smoke, perf_bench, strings) current meanwhile; after a big batch of land
 
 ## Traps
 
+- Never commit on master while `data/work/landing.lock` exists: a landing then commits its tree's copies over your commit's files (11-30: 214f80b0b undid a bookkeeping commit; T-4880). Check the lock right before each commit.
+
 - `git stash` is one stack for all worktrees: agents use `git stash push -m <name>` and pop their own entry by index,
   never a bare pop.
 - After "swapped", snapbuild deletes the old build (`dist-trash-*`) in a window that may run on for a minute.
