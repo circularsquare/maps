@@ -105,11 +105,11 @@ class Locked:
             try:
                 os.close(os.open(self.path, os.O_CREAT | os.O_EXCL))
                 return
-            except FileExistsError:
+            except (FileExistsError, PermissionError):    # Windows: EACCES while another caller's lock is being deleted
                 try:
                     if time.time() - self.path.stat().st_mtime > 30:    # left by a crash
                         self.path.unlink(missing_ok=True)
-                except FileNotFoundError:
+                except (FileNotFoundError, PermissionError):
                     pass
                 time.sleep(0.1)
         sys.exit(f"{self.path} has been held for 10 s; delete it if nothing is claiming")
