@@ -2501,7 +2501,9 @@ html.ui-hidden .ui-hint.on { display: block; }
 .find-icon { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; color: var(--muted); pointer-events: none; }
 .find-box.with-icon > input { padding-left: 28px; }
 
-/* T-3963: the station ghost's preview of the tracks it covers (stationTool.ts pickPreview) */
+/* T-3963, T-5069: the station ghost's preview of the tracks it covers (stationTool.ts pickPreview, mergeBoxes) */
+.station-ghost.ok .box-have { fill: #7aa8f059; stroke: #6490d8; }
 .station-ghost .pick-preview path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .station-ghost .pick-preview .pv-on { stroke: #1c4fb8; stroke-width: 2.5px; }
+.station-ghost .pick-preview .pv-have { stroke: #6490d8; stroke-width: 2px; opacity: .75; }
 .station-ghost .pick-preview .pv-off { stroke: #7a869a; stroke-width: 1.5px; opacity: .55; }

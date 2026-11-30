@@ -23,7 +23,7 @@ import { type TrackEdge } from "../game/types";
 import { circleOnScreen } from "./curveCircle";
 import { stationOutside } from "./stationSide";
 import { splitsAt } from "./terminalBays";
-import { platformShape, platformSpan, reversed, spanBox, stationPath, stationShape, waysFrom, waysThrough, type PlatformShape, type PlatformSpan, type StationShape } from "./stationGeometry";
+import { platformShape, platformSpan, reversed, SPAN_RIM_M, spanBox, stationPath, stationShape, waysFrom, waysThrough, type PlatformShape, type PlatformSpan, type StationShape } from "./stationGeometry";
 import { placeAt } from "./screenPlace";
 import { firstAccepted, fractionAlong, layoutIssues, layoutOf, likelyFirst, nearestOn, pointAlong, rampSpans, roomNear, type Candidate } from "./stationSnap";
 import { M_CROSSING, MARK_STRIDE } from "./markData";
@@ -420,7 +420,65 @@ export function stationGhost(tk: Tools, h: Exclude<Snap,{kind:"free"}>) {
   if (!b) return;
   const v=tk.verdict(), pick=v?.ok && v.spot===h ? v.pick : undefined;
   const shape=boxGhost(tk, h.lx,h.ly,b.ways,b.perM,v?.ok===false,null,undefined,b.double,b.outside,false,pickSpan(h,pick));
+  mergeBoxes(tk, h, b, pick, shape);
   pickPreview(tk, pick, shape);
+}
+
+/** T-5069: when a merge ghost covers both new platforms (state 1) and existing merged ones (state 2), split the box
+ * into contiguous runs by state so each can be styled in its own blue without overlapping at shared boundaries. */
+function pickSpans(pick: number[]): { span: PlatformSpan; have: boolean }[] | null {
+  const offs: number[] = [], states: number[] = [];
+  let hasNew = false, hasHave = false;
+  for (let k = 2; k + 6 < pick.length; k += 7) {
+    const st = pick[k + 5];
+    offs.push(pick[k + 6]);
+    states.push(st);
+    if (st === 1) hasNew = true;
+    else if (st === 2) hasHave = true;
+  }
+  if (!hasNew || !hasHave) return null;
+  const out: { span: PlatformSpan; have: boolean }[] = [];
+  for (let a = 0; a < states.length; ) {
+    const st = states[a];
+    if (st !== 1 && st !== 2) { a++; continue; }
+    let b = a;
+    while (b + 1 < states.length && states[b + 1] === st) b++;
+    const hi = offs[a] + (a > 0 && states[a - 1] > 0 ? Math.min(SPAN_RIM_M, Math.abs(offs[a - 1] - offs[a]) / 2) : SPAN_RIM_M);
+    const lo = offs[b] - (b + 1 < states.length && states[b + 1] > 0 ? Math.min(SPAN_RIM_M, Math.abs(offs[b] - offs[b + 1]) / 2) : SPAN_RIM_M);
+    out.push({ span: { off: (lo + hi) / 2, half: (hi - lo) / 2 }, have: st === 2 });
+    a = b + 1;
+  }
+  return out;
+}
+
+/** T-5069: replace the single ghost box with per-run boxes (blue for new platforms, lighter blue for existing merged
+ * ones) when `pick` merges with existing platforms. */
+function mergeBoxes(tk: Tools, h: Exclude<Snap, { kind: "free" }>, b: NonNullable<ReturnType<typeof boxParts>>, pick: number[] | undefined, shape: StationShape) {
+  const runs = pick ? pickSpans(pick) : null;
+  if (!runs || !tk.ghost) return;
+  const NS = "http://www.w3.org/2000/svg";
+  const main = Array.from(tk.ghost.children).find((c) => c.tagName === "path") as SVGPathElement | undefined;
+  if (main) main.style.display = "none";
+  let g = tk.ghost.querySelector("g.merge-boxes") as SVGGElement | null;
+  if (!g) {
+    g = document.createElementNS(NS, "g");
+    g.setAttribute("class", "merge-boxes");
+    const pv = tk.ghost.querySelector("g.pick-preview");
+    if (pv) tk.ghost.insertBefore(g, pv);
+    else tk.ghost.appendChild(g);
+  }
+  g.style.display = "";
+  const plat = tk.platFor(tk.stationSpot()), tram = stationOnTram.peek();
+  const kids: SVGElement[] = [];
+  for (const { span, have } of runs) {
+    const rs = ghostShape(tk, h.lx, h.ly, b.ways, b.perM, plat, 0, tram, false, span);
+    const p = document.createElementNS(NS, "path");
+    ghostPath(tk, p, rs);
+    p.setAttribute("transform", `translate(${rs.x - shape.x},${rs.y - shape.y})`);
+    if (have) p.setAttribute("class", "box-have");
+    kids.push(p);
+  }
+  g.replaceChildren(...kids);
 }
 
 /** T-4857: where a ghost's box lies across a piece of 3 tracks or more, or across pieces side by side: over the tracks its pick
@@ -457,7 +515,7 @@ function pickPreview(tk: Tools, pick: number[] | undefined, at: { x: number; y: 
   const grow=n>1&&gap>0?Math.max(1,tk.overlay.renderer.stationStyle.boxLinePx/gap):1;
   for (let i=0,k=2;k+6<pick.length;i++,k+=7) {
     const e=ends(k), [mx0,my0]=mid(k), s=(along(k)-span/2)*grow, sx=cx+nx*s-mx0, sy=cy+ny*s-my0;
-    const x0=e[0]+sx-at.x, y0=e[1]+sy-at.y, x1=e[2]+sx-at.x, y1=e[3]+sy-at.y, way=pick[k+4], on=pick[k+5]>0;
+    const x0=e[0]+sx-at.x, y0=e[1]+sy-at.y, x1=e[2]+sx-at.x, y1=e[3]+sy-at.y, way=pick[k+4], st=pick[k+5];
     const l=Math.hypot(x1-x0,y1-y0)||1, ux=(x1-x0)/l, uy=(y1-y0)/l, mx=(x0+x1)/2, my=(y0+y1)/2, c=3.5;
     let d=`M${x0.toFixed(1)},${y0.toFixed(1)}L${x1.toFixed(1)},${y1.toFixed(1)}`;
     // a chevron pointing the way trains run (1: from the first end to the second)
@@ -467,7 +525,7 @@ function pickPreview(tk: Tools, pick: number[] | undefined, at: { x: number; y: 
     }
     const p=document.createElementNS(NS,"path");
     p.setAttribute("d",d);
-    p.setAttribute("class",on?"pv-on":"pv-off");
+    p.setAttribute("class",st===1?"pv-on":st===2?"pv-have":"pv-off");
     kids.push(p);
   }
   g.replaceChildren(...kids);
@@ -616,7 +674,9 @@ export function boxGhost(tk: Tools, lx: number, ly: number, ways: ArrayLike<numb
   placeAt(tk.ghost,shape.x,shape.y,0,0,false);
   // (T-3963: the preview's group, when there is one, is drawn over the box)
   const kids=Array.from(tk.ghost.children).filter((c)=>c.tagName==="path");
+  (kids[0] as SVGPathElement).style.display="";
   ghostPath(tk, kids[0] as SVGPathElement,shape);
+  tk.ghost.querySelector("g.merge-boxes")?.setAttribute("style","display:none");
   tk.ghost.querySelector("g.pick-preview")?.setAttribute("style","display:none");
   let twin=kids[1] as SVGPathElement|undefined;
   if (twinAt) {

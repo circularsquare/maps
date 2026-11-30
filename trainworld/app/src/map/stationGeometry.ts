@@ -177,7 +177,7 @@ export function platformPoints(sh: PlatformShape): ArrayLike<number> {
 export interface PlatformSpan { off: number; half: number }
 
 /** How far a box reaches past the centre of its outermost track, m (T-4874). */
-const SPAN_RIM_M = 4;
+export const SPAN_RIM_M = 4;
 /** A box over its own tracks (ST_SPAN) is never narrower on screen than its rim and this, CSS px: it has no fixed
  * width floor (T-4874), so zoomed out it stays a visible band. STATION_VS uses the same number. */
 export const SPAN_MIN_EXTRA_PX = 1;

@@ -854,8 +854,9 @@ Full design, numbers and sources: `notes/T-008.md`.
   the window, the rest extras (T-4517). The platforms keep those tracks through Construct, a longer platform and saves.
   A placement overlapping a station on its piece, on any track count (T-5034), adds platforms to it on the tracks it
   lacks, at its middle, an empty axis place first (a one-track station so becomes a two-way one), refused where it has
-  them all (`PlatformsThere`). The ghost previews
-  the piece's tracks along the platform, those getting one highlighted, each with a chevron its way (`station_pick`).
+  them all (`PlatformsThere`). The ghost previews the piece's tracks along the platform, each with a chevron its way
+  (`station_pick`): newly added platforms in blue and already-placed platforms joining the merged station in a lighter
+  blue (T-5069).
   **Across pieces** (T-4827, `wasm/across.rs`): the window runs over every track side by side at the click, not the piece's alone:
   the live pieces parallel there (within 0.1 in sine, level, of the same kind, long enough for the platform), chained outward
   while the gap between neighbouring tracks is at most 8.5 m (an old two-pair quad's pairs, a double drawn beside a double),
