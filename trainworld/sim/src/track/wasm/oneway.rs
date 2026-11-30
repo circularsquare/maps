@@ -450,7 +450,7 @@ impl TrackApi {
     /// serving its way (else the other stays alone, a one-track station); a station left with no platform takes one on the
     /// track nearest the removed one. Returns each such node with the slots that went, as it counts them (looking along its
     /// axis, `axis_slot`), for the line picks.
-    fn removed_slot_stations(&self, kept: &[(u32, Vec<u8>)], single: &[u32], ops: &mut Vec<Op>) -> Result<Vec<(u32, Vec<u8>)>, Issue> {
+    pub(super) fn removed_slot_stations(&self, kept: &[(u32, Vec<u8>)], single: &[u32], ops: &mut Vec<Op>) -> Result<Vec<(u32, Vec<u8>)>, Issue> {
         let net = &self.w.net;
         let rh = net.right_hand;
         let mut nodes: Vec<u32> = kept.iter().flat_map(|(e, _)| net.edge_data(*e).map(|d| [d.a, d.b])).flatten().collect();

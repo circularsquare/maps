@@ -980,8 +980,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   (its key too) becomes the track tool's as well, as if picked in the track bar (High speed with its top design
   speed, Regular with the speed before it), so the next track placed is laid the same way [T-2474]; a level
   no picked piece could take leaves the tool as it was. Then Disable and Enable as buttons with icon and word (one key, E, enables when any picked piece is off and
-  disables when all are on, T-2338; Enable's hover names it, and Disable's while all are on), each greyed when it would change nothing. For either kind, Single and Double, greyed on a pick
-  holding more (T-5009), then **Add a track** [T-4024; `addTrackPieces`, `addTrackPicked`, `useAddTrack`]: one
+  disables when all are on, T-2338; Enable's hover names it, and Disable's while all are on), each greyed when it would change nothing. For either kind, Single and Double (T-5009: on pieces of 3 or more tracks too, reducing in one edit with stations and lines kept as Remove track keeps them; greyed only on legacy paired doubles), then **Add a track** [T-4024; `addTrackPieces`, `addTrackPicked`, `useAddTrack`]: one
   `TrackApi::add_track` for the whole pick, one undoable edit, each picked piece's segment whole, junction to
   junction (track-and-service.md "Add a track"), blueprint on built track too (drawn as blueprint beside the
   built tracks, paid on Construct) [T-4085]. Its hover:
@@ -1012,10 +1011,10 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   piece that can change single or double at once, free, one undoable edit, with the notice ("5 pieces set to single
   track."; "3 of 5 pieces set to double track. 2 could not change.", then why where the track model names it). For a built pick it is a choice like the level buttons (picking the pick's own count
   again drops the choice) and Rebuild spends: the hover, question and notice say "double track" or "single track"
-  ("Rebuild 3.1 km to single track"). Double costs the full price of the double track and of the stations on it as
-  double-track stations; single is free, so the hover's second line is "Free" and the question "Rebuild 3.1 km of
+  ("Rebuild 3.1 km to single track"). Widening single to double costs the full price of the double track and of the stations on it as
+  double-track stations; reducing to double or single is free, so the hover's second line is "Free" and the question "Rebuild 3.1 km of
   built track to single track? It's free. Nothing is refunded for what is there now." Under "N of M pieces can't change"
-  the hover says what keeps double track double. Either edit is final. Rules in
+  the hover says what keeps track from changing. Either edit is final. Rules in
   [track-and-service.md](track-and-service.md) "Rebuilding constructed track".
 - **Speed limit** [T-3525; `PickLimit` in `ui/Blueprint.tsx`, `usePieceLimit` in `ui/inspector/PieceLimit.tsx`]: the
   limit for every picked piece, blueprint or built, free and at once (no Rebuild), after the one-way

@@ -367,9 +367,9 @@ export function BlueprintBar() {
   const typeOn = (k: RebuildKind) => s.built && rebuildKind.value ? rebuildKind.value === k
     : k === "tram" ? trams > 0 && s.hsr + s.regular === 0 : trams === 0 && (k === "hsr" ? s.regular : s.hsr) === 0;
   const pickType = (k: RebuildKind) => { if (s.built) rebuildKind.value = k; else void kindPicked(k); };
-  // T-3321: the track count as the track tool's icons, the pick's own count on (none when it has both); picking
-  // what the rail track has already keeps it. 1 and 2 wait for T-5009 on a pick holding more (T-3950's 4 tracks
-  // picked whole, or a piece of three or more). T-4024: Add a track beside them takes any count one more
+  // T-3321: the track count as the track tool's icons, the pick's own count on (none when it has both or 3+); picking
+  // what the rail track has already keeps it. T-5009: 1 and 2 work on pieces of 3+ tracks (greyed only on legacy
+  // paired doubles, `s.fours`). T-4024: Add a track beside them takes any count one more
   const ownTracks = s.ones && !s.twos ? 1 : s.twos && !s.ones && !s.fours && !s.many ? 2 : null;
   const chosenTracks = s.built ? rebuildTracks.value ?? ownTracks : ownTracks;
   const pickTracks = (n: 1 | 2) => {
@@ -406,7 +406,7 @@ export function BlueprintBar() {
           <button class={"btn" + (typeOn("tram") ? " on" : "")} onClick={() => pickType("tram")}>{t("toolBar.tram")}</button>
         </div>
       )}
-      {s.ones + s.twos > 0 && !pickedTrack(bpPicked.value) && <TrackCountButtons value={chosenTracks} onPick={pickTracks} fewerOff={s.fours > 0 || s.many > 0} />}
+      {s.ones + s.twos > 0 && !pickedTrack(bpPicked.value) && <TrackCountButtons value={chosenTracks} onPick={pickTracks} fewerOff={s.fours > 0} />}
       {addPieces.length > 0 && !pickedTrack(bpPicked.value) && (
         <button class="btn text" data-tip={add.tip ?? undefined} disabled={!add.ok} onClick={() => void addTrackPicked(addPieces, 0, add.counts)}>
           <Icon.addTrack /><span class="bp-label">{t("blueprint.addTrack")}</span>

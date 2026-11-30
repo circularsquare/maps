@@ -833,3 +833,98 @@ fn t4518_parts_between_stations_go_single_and_up_in_one_undo() {
     assert_eq!(live(&a), whole);
     assert!(st.iter().all(|&n| a.w.net.node_level[n as usize] == 0));
 }
+
+/// T-5009: a piece of 3+ tracks reduced to Double or Single in one edit keeps its stations (anchor and node-by-slot)
+/// and lines as Remove track keeps them, costs nothing on constructed track, and one undo restores every byte.
+#[test]
+fn t5009_wider_track_to_double_and_single() {
+    use crate::track::compile::{WAY_AB, WAY_BA};
+    use crate::track::net::{Join, PlatformAt, PlatformsAt, StationData, Tracks};
+    use crate::track::tracks::TrackRec;
+
+    // 1. Blueprint 4-track piece with two anchor stations and a rail line -> Double, undo, then Single, undo
+    let mut a = api();
+    let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 6000.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&ends, &[], 4, false), 0, "{}", a.issues());
+    let e = piece_at(&a, 3000.0, 0.0);
+    assert_eq!(a.w.net.edge_tracks[e as usize], 4);
+    let mut st = vec![];
+    for x in [1000.0, 5000.0] {
+        assert_eq!(a.add_station_as(3, e, x, 0.0, 200, "S".into(), 0, 4, x, 0.0), 0, "{}", a.issues());
+        st.push((0..a.w.net.node_count() as u32).find(|&n| a.w.net.platform_len(n) > 0 && a.w.net.node_x[n as usize] == x).unwrap());
+    }
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &st, 2, 1, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert!(!a.w.net.line_broken[l as usize] && a.w.net.check_line(l).is_ok());
+    let before = a.save();
+
+    assert_eq!(a.set_parts_tracks(&[e], &[], 2), 0, "{}", a.issue_kinds());
+    assert_eq!(a.last_skipped(), 0);
+    assert_eq!(a.w.net.edge_tracks[e as usize], 2);
+    assert!(!a.w.net.drawn_by_track(e), "standard running-side double");
+    assert!(st.iter().all(|&n| a.w.net.node_platforms(n).count() == 2));
+    assert!(!a.w.net.line_broken[l as usize] && a.w.net.check_line(l).is_ok());
+    all_valid(&a);
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.save(), before, "one undo restores blueprint 4-track");
+
+    // 4-track part between two stations -> Double (stations keep 4 tracks + spread, middle becomes 2 tracks)
+    let (_, k) = between(&a, 3000.0);
+    assert_eq!(a.set_parts_tracks(&[e], &[k], 2), 0, "{}", a.issue_kinds());
+    assert_eq!(a.last_skipped(), 0);
+    let mid2 = piece_at(&a, 3000.0, 0.0);
+    assert_eq!(a.w.net.edge_tracks[mid2 as usize], 2);
+    assert!(!a.w.net.line_broken[l as usize] && a.w.net.check_line(l).is_ok());
+    all_valid(&a);
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.save(), before);
+
+    // 4-track -> Single (stations keep their passing track, stretch between them goes single)
+    assert_eq!(a.set_parts_tracks(&[e], &[], 1), 0, "{}", a.issue_kinds());
+    assert_eq!(a.last_skipped(), 0);
+    let mid = piece_at(&a, 3000.0, 0.0);
+    assert_eq!(a.w.net.edge_tracks[mid as usize], 1);
+    assert!(!a.w.net.line_broken[l as usize] && a.w.net.check_line(l).is_ok());
+    all_valid(&a);
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.save(), before);
+
+    // 2. Constructed 4-track pieces with a node station by slot (4 platforms) and a line -> Double via rebuild (free)
+    let mut b = api();
+    assert_eq!(b.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2000.0, 0.0, 0.0], &[], 4, false), 0, "{}", b.issues());
+    let m = (0..b.w.net.node_count() as u32).find(|&n| b.w.net.node_ok(n) && (b.w.net.node_x[n as usize] - 2000.0).abs() < 1.0).unwrap();
+    assert_eq!(b.add_route(&[1.0, m as f64, 2000.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0], &[], 4, false), 0, "{}", b.issues());
+    let (e1, e2) = (piece_at(&b, 1000.0, 0.0), piece_at(&b, 3000.0, 0.0));
+    for e in [e1, e2] {
+        let mut d = b.w.net.edge_data(e).unwrap();
+        d.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_BA, WAY_BA, WAY_AB, WAY_AB][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: true, off: None }).collect());
+        assert_eq!(b.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", b.issues());
+    }
+    let at = PlatformsAt { axis: [Some(PlatformAt::Slot(0)), Some(PlatformAt::Slot(3))], extra: vec![PlatformAt::Slot(1), PlatformAt::Slot(2)] };
+    let sd = StationData { platform: 200, name: "M".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at, id: None };
+    assert_eq!(b.run(Op::Station { node: m, data: Some(sd) }), 0, "{}", b.issues());
+    assert_eq!(b.add_station_as(3, e1, 500.0, 0.0, 200, "W".into(), 0, 4, 500.0, 0.0), 0, "{}", b.issues());
+    assert_eq!(b.add_station_as(3, e2, 3500.0, 0.0, 200, "E".into(), 0, 4, 3500.0, 0.0), 0, "{}", b.issues());
+    let w = (0..b.w.net.node_count() as u32).find(|&n| b.w.net.platform_len(n) > 0 && (b.w.net.node_x[n as usize] - 500.0).abs() < 1.0).unwrap();
+    let east = (0..b.w.net.node_count() as u32).find(|&n| b.w.net.platform_len(n) > 0 && (b.w.net.node_x[n as usize] - 3500.0).abs() < 1.0).unwrap();
+    let l2 = b.new_line_id();
+    assert_eq!(b.set_line_with_trains(l2, &[w, m, east], 2, 1, 0, 30.0, 180.0, 0, 0, "L2".into()), 0, "{}", b.issues());
+    assert_eq!(b.construct_all(), 0, "{}", b.issues());
+    let q = b.rebuild_parts_quote(&[e1, e2], &[], &[], 99.0, 0, 2);
+    assert_eq!(q[0], 0.0, "reducing to double is free: {q:?}");
+    assert_eq!(q[1] as usize, 2, "both pieces change: {q:?}");
+    assert_eq!(b.rebuild_parts(&[e1, e2], &[], &[], 99.0, 0, 2), 0, "{}", b.issue_kinds());
+    assert_eq!((b.w.net.edge_tracks[e1 as usize], b.w.net.edge_tracks[e2 as usize]), (2, 2));
+    assert_eq!(b.w.net.node_platforms(m).count(), 2);
+    assert!(!b.w.net.line_broken[l2 as usize] && b.w.net.check_line(l2).is_ok());
+    all_valid(&b);
+
+    // 3. 3-track piece ([BOTH, BA, AB]) -> Double keeps standard [BA, AB]
+    let mut c = api();
+    assert_eq!(c.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2000.0, 0.0, 0.0], &[], 3, false), 0, "{}", c.issues());
+    let e3 = piece_at(&c, 1000.0, 0.0);
+    assert_eq!(c.w.net.edge_tracks[e3 as usize], 3);
+    assert_eq!(c.set_parts_tracks(&[e3], &[], 2), 0, "{}", c.issue_kinds());
+    assert_eq!(c.w.net.edge_tracks[e3 as usize], 2);
+    assert!(!c.w.net.drawn_by_track(e3), "3-track keeps standard running-side double");
+}

@@ -548,7 +548,7 @@ function TracksMore({ n }: { n: number }) {
 /** The track count's icon buttons, `value` the count on (null: none): 1 line, 2 lines, and More, which is on for any count
  * above 2 and shows `moreCount` (the Advanced row's stepper picks 3 to 16, T-3968; T-5047), the track tool's bar's (T-2931) and
  * the Select tool's bar's (T-3321). `onMore` is More's click and its presence shows it (the Select bar has none: Add a track
- * stands for it, T-4024). `fewerOff` disables 1 and 2 (a pick of more tracks: going down to fewer is T-5009). */
+ * stands for it, T-4024). `fewerOff` disables 1 and 2 (legacy paired doubles held as 4 tracks). */
 export function TrackCountButtons({ value, onPick, onMore, moreCount = 4, single = true, fewerOff }: { value: number | null; onPick: (n: 1 | 2) => void; onMore?: () => void; moreCount?: number; single?: boolean; fewerOff?: boolean }) {
   const more = t("toolBar.moreTracks", { count: moreCount });
   return (

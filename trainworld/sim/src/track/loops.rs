@@ -101,13 +101,27 @@ pub fn station_windows(net: &Network, e: u32, wants: &dyn Fn(u32) -> bool) -> Ve
         let n = net.end_node(e, which);
         if net.platform_len(n) > 0 && wants(n) {
             let r = net.platform_reach(n) + RUN_OUT_M;
-            keep.push(if which == 0 { (0.0, r) } else { (len - r, len) });
+            let (mut a, mut b) = if which == 0 { (0.0, r) } else { (len - r, len) };
+            if let Ok(pushes) = net.station_spread(n) {
+                for p in pushes.iter().filter(|p| p.piece == e) {
+                    a = a.min(p.s[0] - p.l[0] - RUN_OUT_M);
+                    b = b.max(p.s[1] + p.l[1] + RUN_OUT_M);
+                }
+            }
+            keep.push((a.max(0.0), b.min(len)));
         }
     }
     for (m, mid) in net.anchors_by_record(e) {
         if wants(m) {
             let r = net.platform_len(m) as f64 / 2.0 + RUN_OUT_M;
-            keep.push((mid - r, mid + r));
+            let (mut a, mut b) = (mid - r, mid + r);
+            if let Ok(pushes) = net.station_spread(m) {
+                for p in pushes.iter().filter(|p| p.piece == e) {
+                    a = a.min(p.s[0] - p.l[0] - RUN_OUT_M);
+                    b = b.max(p.s[1] + p.l[1] + RUN_OUT_M);
+                }
+            }
+            keep.push((a.max(0.0), b.min(len)));
         }
     }
     keep.sort_by(|a, b| a.0.total_cmp(&b.0));

@@ -473,12 +473,12 @@ impl TrackApi {
         self.run_plan(plan, false)
     }
 
-    /// Make blueprint track `tracks` 2 (single made double, T-3296) or 1 (double made single, T-3321), shape and
-    /// level unchanged, by the rules of rebuilding built track (`rebuild_pieces`). Pieces that cannot (single
-    /// track that runs one way or is not regular rail; double track `single_refusal` keeps double), constructed
-    /// track and pieces the track model refuses stay and are counted in `last_skipped`; pieces that have the
-    /// count already are not. One undoable edit, free. Returns 1 when nothing changed. Either way the issues
-    /// say why pieces stayed, if any did.
+    /// Make blueprint track `tracks` 2 (single made double, T-3296; or 3+ tracks reduced to 2, T-5009) or 1 (2+
+    /// tracks made single, T-3321, T-5009), shape and level unchanged, by the rules of rebuilding built track
+    /// (`rebuild_pieces`). Pieces that cannot (single track that runs one way; track `single_refusal` keeps wider;
+    /// a reduction that would leave a line with no way), constructed track and pieces the track model refuses stay
+    /// and are counted in `last_skipped`; pieces that have the count already are not. One undoable edit, free.
+    /// Returns 1 when nothing changed. Either way the issues say why pieces stayed, if any did.
     pub fn set_edges_tracks(&mut self, ids: &[u32], tracks: u8) -> u32 {
         self.set_parts_tracks(ids, &[], tracks)
     }

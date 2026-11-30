@@ -77,7 +77,7 @@ export async function fetchRebuildQuote(p: RebuildTarget, c: RebuildChoice): Pro
   // the quote, the cuts' stretches, why pieces are refused, then how the changed edges would look (clockEdits.ts `rebuildQuoteAnswer`)
   const d = answer.subarray(1, 1 + answer[0]), nc = answer[1 + answer[0]], rows = answer.subarray(2 + answer[0], 2 + answer[0] + nc);
   const nLooks = answer[answer.length - 1], looksAt = answer.length - 1 - nLooks;
-  const kinds = String.fromCharCode(...answer.subarray(2 + answer[0] + nc, looksAt)).split("\n").filter((k) => k.startsWith("NoSingle:"));
+  const kinds = String.fromCharCode(...answer.subarray(2 + answer[0] + nc, looksAt)).split("\n").filter((k) => k.startsWith("NoSingle:") || k.startsWith("OneWayNoWay:"));
   const looks = looksOf(answer.subarray(looksAt, looksAt + nLooks));
   const cuts = new Map<number, Stretch>(), len = new Map<number, number>();
   for (let k = 0; k + 5 < rows.length; k += 6) len.set(rows[k + 1], Math.max(len.get(rows[k + 1]) ?? 0, rows[k + 3]));

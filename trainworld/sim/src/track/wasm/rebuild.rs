@@ -2,6 +2,7 @@
 //! way (T-3059): the same edges, nodes and stations, so lines, names and everything keyed by id stay.
 
 use super::*;
+use crate::track::net::PlatformAt;
 
 /// What a pick of edges can change: the ops to apply, and the picked edges the track model would refuse.
 pub(super) struct Plan {
@@ -417,16 +418,93 @@ fn single_ok(d: &EdgeData, w: Want) -> bool {
     w.tracks == Some(2) && d.tracks.n() == 1 && !matches!(d.tracks.single_way(), 1 | 2)
 }
 
-/// T-3321: double track that becomes single: regular rail once the plan's track type is on it (high-speed and tram
-/// track are never single, but for a flyover's legs). What else keeps a piece double is `single_refusal`'s.
-fn double_ok(d: &EdgeData, w: Want) -> bool {
-    w.tracks == Some(1) && d.tracks.n() == 2
+/// T-3321, T-5009: wider track made single (2+ -> 1) or double (3+ -> 2). What keeps a piece from going single is
+/// `single_refusal`'s; a reduction of 3+ tracks also refuses when it would leave a line with no way (`way_lines`).
+fn fewer_ok(d: &EdgeData, w: Want) -> bool {
+    w.tracks.is_some_and(|t| d.tracks.n() > t)
 }
 
 /// Whether `d` is fit for the plan's track count: it has it already, or can change to it.
 fn tracks_ok(d: &EdgeData, w: Want) -> bool {
     // T-4085: a piece with a track still in the blueprint keeps its count until Construct
-    w.tracks.map_or(true, |t| d.tracks.n() == t || !d.tracks.any_planned() && (single_ok(d, w) || double_ok(d, w)))
+    w.tracks.map_or(true, |t| d.tracks.n() == t || !d.tracks.any_planned() && (single_ok(d, w) || fewer_ok(d, w)))
+}
+
+/// T-5009: the slots removed when reducing piece `e` (of 3+ tracks) to double track: keeps the best pair of slots
+/// (preferring a standard running-side pair, then any two serving both ways, then tracks with platforms, then tracks
+/// lines already run on).
+fn fewer_gone(net: &Network, e: u32) -> Vec<u8> {
+    let recs = net.edge_recs[e as usize].recs();
+    let n = recs.len();
+    if n <= 2 {
+        return vec![];
+    }
+    let ways = net.slot_ways(e);
+    let (left, right) = if net.right_hand { (crate::track::compile::WAY_BA, crate::track::compile::WAY_AB) } else { (crate::track::compile::WAY_AB, crate::track::compile::WAY_BA) };
+    let mut plats = vec![0usize; n];
+    for m in net.anchors_on(e) {
+        if let Some(sd) = net.station_data(m) {
+            for a in sd.at.all() {
+                if let PlatformAt::On { key, .. } = a {
+                    if let Some(s) = recs.iter().position(|r| r.key == *key) {
+                        plats[s] += 1;
+                    }
+                }
+            }
+        }
+    }
+    for which in 0..2u32 {
+        let m = net.end_node(e, which);
+        if net.platform_len(m) == 0 || !net.by_track(m) || net.anchor_of(m).is_some() {
+            continue;
+        }
+        let p = &net.node_ports[m as usize];
+        let Some(k) = p.find(e, which) else { continue };
+        let as_is = (p.side[k] == 1) == (which == 0);
+        if let Some(sd) = net.station_data(m) {
+            for a in sd.at.all() {
+                if let PlatformAt::Slot(s) = *a {
+                    let slot = if as_is { s as usize } else { n.saturating_sub(1 + s as usize) };
+                    if slot < n {
+                        plats[slot] += 1;
+                    }
+                }
+            }
+        }
+    }
+    let mut used = vec![0usize; n];
+    for &l in net.lines_on_edge(e) {
+        if !net.line_ok(l) {
+            continue;
+        }
+        for &p in net.line_path(l) {
+            if crate::track::net::path_edge(p) == e {
+                let key = crate::track::net::path_key(p);
+                if let Some(s) = recs.iter().position(|r| r.key == key) {
+                    used[s] += 1;
+                }
+            }
+        }
+    }
+    let mut best = (0usize, 1usize);
+    let mut best_score = (0u8, 0usize, 0usize);
+    for a in 0..n {
+        for b in (a + 1)..n {
+            let dir = if ways[a] == left && ways[b] == right {
+                3
+            } else if (ways[a] & left != 0 && ways[b] & right != 0) || (ways[a] & right != 0 && ways[b] & left != 0) {
+                2
+            } else {
+                0
+            };
+            let score = (dir, plats[a] + plats[b], used[a] + used[b]);
+            if (a == 0 && b == 1) || score > best_score {
+                best_score = score;
+                best = (a, b);
+            }
+        }
+    }
+    (0..n).filter(|&s| s != best.0 && s != best.1).map(|s| s as u8).collect()
 }
 
 /// T-3321: what keeps picked double piece `e` from becoming single track, as `Issue::NoSingle`'s `why`; None when it
@@ -502,7 +580,7 @@ fn edge_op(net: &Network, w: Want, e: u32) -> Option<Op> {
     let mut d = net.edge_data(e)?;
     let mut changed = false;
     // judged on the piece as it is: a type change and a track count change go together
-    let (to_double, to_single) = (single_ok(&d, w), double_ok(&d, w) && w.stay.binary_search(&e).is_err());
+    let (to_double, fewer) = (single_ok(&d, w), fewer_ok(&d, w) && w.stay.binary_search(&e).is_err());
     let retype = w.kind.filter(|&k| kind_ok(&d, w) && d.kind != k);
     if let Some(level) = w.level {
         if !d.pis.iter().chain(d.thru.iter()).all(|p| p.level == level) {
@@ -512,8 +590,11 @@ fn edge_op(net: &Network, w: Want, e: u32) -> Option<Op> {
             changed = true;
         }
     }
-    if to_double || to_single {
-        d.tracks = Tracks::new(if to_double { 2 } else { 1 });
+    if to_double {
+        d.tracks = Tracks::new(2);
+        changed = true;
+    } else if fewer {
+        d.tracks = if w.tracks == Some(1) { Tracks::new(1) } else { d.tracks.without(&fewer_gone(net, e), net.right_hand) };
         changed = true;
     }
     if let Some(k) = retype {
@@ -620,9 +701,10 @@ fn culprits(net: &Network, cand: &[u32], issues: &[Issue], flats: &[(u32, u32)],
             | Issue::BranchNoRoom { node }
             | Issue::NotAtPort { node }
             | Issue::NotAtBrtStation { node }
-            | Issue::PortBerth { node } => at_node(node, &mut out),
-            // T-3889: a train line the change would put on tram track: the picked pieces it runs on
-            Issue::TramTrack { line } => out.extend(net.line_path(line).iter().map(|&p| crate::track::net::path_edge(p)).filter(|&e| picked(e))),
+            | Issue::PortBerth { node }
+            | Issue::NoRoomToSpread { node } => at_node(node, &mut out),
+            // T-3889, T-5009: a train line the change would put on tram track or leave with no way: the picked pieces it runs on
+            Issue::TramTrack { line } | Issue::OneWayNoWay { line } => out.extend(net.line_path(line).iter().map(|&p| crate::track::net::path_edge(p)).filter(|&e| picked(e))),
             _ => {}
         }
     }
@@ -798,7 +880,7 @@ impl TrackApi {
         let mut keep: Vec<(u32, &'static str)> = vec![];
         let mut doubles: Vec<u32> = vec![];
         if tracks == Some(1) {
-            doubles = want.iter().copied().filter(|&e| net.edge_tracks[e as usize] == 2 && (built_ok || !net.edge_built[e as usize])).collect();
+            doubles = want.iter().copied().filter(|&e| net.edge_tracks[e as usize] >= 2 && (built_ok || !net.edge_built[e as usize])).collect();
             keep = doubles.iter().filter_map(|&e| single_refusal(net, e, kind.unwrap_or(net.edge_kind[e as usize])).map(|why| (e, why))).collect();
             doubles.retain(|&e| keep.binary_search_by_key(&e, |k| k.0).is_err());
         }
@@ -872,16 +954,59 @@ impl TrackApi {
             let mut all: Vec<Op> = gs.iter().flat_map(|g| g.1.iter().cloned()).collect();
             let mut extra = family_ops(&self.w.net, &cand, wb);
             one_track_ops(&self.w.net, &cand, wb, &mut extra);
-            // T-4770: a station by slot at an end of a piece made single goes by its node's axis, as at track removal
-            let singled = cand.iter().filter_map(|&e| self.w.net.edge_data(e).filter(|d| double_ok(d, wb) && wb.stay.binary_search(&e).is_err())).flat_map(|d| [d.a, d.b]).collect();
-            super::oneway::axis_relay_ops(&self.w.net, singled, &mut extra);
+            // T-4770, T-5009: a station by slot at an end of a piece made single goes by its node's axis, as at track removal
+            let singled: Vec<u32> = cand
+                .iter()
+                .filter_map(|&e| self.w.net.edge_data(e).filter(|d| fewer_ok(d, wb) && wb.tracks == Some(1) && wb.stay.binary_search(&e).is_err()))
+                .flat_map(|d| [d.a, d.b])
+                .collect();
+            super::oneway::axis_relay_ops(&self.w.net, singled.clone(), &mut extra);
             all.extend(extra.iter().cloned());
-            let (issues, flats) = match try_ops(&mut self.w, all.clone()) {
-                Ok(()) => {
-                    take = all;
-                    break;
+            // T-5009: reducing 3+ tracks keeps node stations by slot and reroutes or refuses lines as Remove track does
+            let kept: Vec<(u32, Vec<u8>)> = cand
+                .iter()
+                .copied()
+                .filter(|&e| wb.tracks == Some(2) && self.w.net.edge_tracks[e as usize] > 2)
+                .map(|e| (e, fewer_gone(&self.w.net, e)))
+                .collect();
+            let reduced: Vec<u32> = cand
+                .iter()
+                .copied()
+                .filter(|&e| wb.tracks.is_some_and(|t| self.w.net.edge_tracks[e as usize] > t && self.w.net.edge_tracks[e as usize] > 2) && wb.stay.binary_search(&e).is_err())
+                .collect();
+            let prep: Result<Vec<Op>, Issue> = (|| {
+                let shifts = if kept.is_empty() { vec![] } else { self.removed_slot_stations(&kept, &singled, &mut all)? };
+                if reduced.is_empty() {
+                    return Ok(all);
                 }
-                Err(x) => x,
+                let wp = self.way_lines(all, reduced, false, false)?;
+                let (mut ops, _) = self.plan_ops(wp)?;
+                let mut flat = match ops.first() {
+                    Some(Op::Batch(_)) => {
+                        let Op::Batch(inner) = ops.remove(0) else { unreachable!() };
+                        inner
+                    }
+                    _ => vec![],
+                };
+                flat.extend(ops);
+                if !shifts.is_empty() {
+                    crate::track::world::plats_renamed(&self.w.net, &mut flat, |m, side, place| match shifts.iter().find(|x| x.0 == m) {
+                        Some((_, went)) if went.contains(&place) => (2, place),
+                        Some((_, went)) => (side, place - went.iter().filter(|&&r| r < place).count() as u8),
+                        None => (side, place),
+                    });
+                }
+                Ok(flat)
+            })();
+            let (issues, flats) = match prep {
+                Ok(ops) => match try_ops(&mut self.w, ops.clone()) {
+                    Ok(()) => {
+                        take = ops;
+                        break;
+                    }
+                    Err(x) => x,
+                },
+                Err(i) => (vec![i], vec![]),
             };
             if !issues.is_empty() {
                 last_issues = issues.clone();
@@ -1026,14 +1151,15 @@ impl TrackApi {
         out.asked.sort_unstable();
         out.asked.dedup();
         out.picked = whole;
-        let all_with = level.is_some() || tracks == Some(2);
-        let margin = if level.is_some() && tracks != Some(2) { PAST_PLATFORM } else { PASSING_RUN_OUT };
         for group in named.chunk_by(|a, b| a.0 == b.0) {
             let e = group[0].0;
             let net = &self.w.net;
             if !net.edge_ok(e) {
                 continue;
             }
+            let widening = tracks == Some(2) && net.edge_tracks[e as usize] < 2;
+            let all_with = level.is_some() || widening;
+            let margin = if level.is_some() && !widening { PAST_PLATFORM } else { PASSING_RUN_OUT };
             let len = net.edge_len[e as usize];
             let anchors = net.anchors_by_record(e);
             let n = anchors.len() as u32;
@@ -1046,6 +1172,19 @@ impl TrackApi {
                 continue;
             }
             let half = |m: u32| net.platform_len(m) as f64 / 2.0;
+            // T-5009: a station whose tracks spread apart around platforms (4-track, island) keeps its S-bends clear of
+            // a cut where the track count changes
+            let span = |m: u32, mid: f64| -> (f64, f64) {
+                let h = half(m);
+                let (mut lo, mut hi) = (mid - h, mid + h);
+                if let Ok(pushes) = net.station_spread(m) {
+                    for p in pushes.iter().filter(|p| p.piece == e) {
+                        lo = lo.min(p.s[0] - p.l[0]);
+                        hi = hi.max(p.s[1] + p.l[1]);
+                    }
+                }
+                (lo, hi)
+            };
             let with = |m: u32| all_with || stations.contains(&m);
             // each stretch of parts in a row: from, to (chainage from end a), and whether each end's station goes with it
             let mut stretches: Vec<(f64, f64, bool, bool)> = vec![];
@@ -1055,12 +1194,14 @@ impl TrackApi {
                 if k0 > 0 {
                     let (m, mid) = anchors[k0 as usize - 1];
                     w0 = with(m);
-                    s0 = if w0 { mid - half(m) - margin } else { mid + half(m) + PASSING_RUN_OUT };
+                    let (lo, hi) = span(m, mid);
+                    s0 = if w0 { lo - margin } else { hi + PASSING_RUN_OUT };
                 }
                 if k1 < n {
                     let (m, mid) = anchors[k1 as usize];
                     w1 = with(m);
-                    s1 = if w1 { mid + half(m) + margin } else { mid - half(m) - PASSING_RUN_OUT };
+                    let (lo, hi) = span(m, mid);
+                    s1 = if w1 { hi + margin } else { lo - PASSING_RUN_OUT };
                 }
                 // a cut past a station never falls on the next one's platform: that one goes with it too
                 for &(m, mid) in anchors.iter().rev() {
