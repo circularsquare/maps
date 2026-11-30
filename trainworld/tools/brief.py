@@ -151,12 +151,12 @@ def similar(live, kind, tid):
         pool = [r for r in pool if r.get("line") == m.group(1)]
         line = f" on line {m.group(1)}"
     if len(pool) < 3:
-        return f"Size: {len(pool)} finished {kind} agent(s) on record, too few for a figure; aim for one context of 200-500k tokens."
+        return f"Size: {len(pool)} finished {kind} agent(s) on record, too few for a figure; aim for one context, at most 500k tokens."
     v = sorted(r["tokens"] for r in pool)
     over = sum(x > 500_000 for x in v)
     med = v[len(v) // 2] if len(v) % 2 else (v[len(v) // 2 - 1] + v[len(v) // 2]) // 2
     s = (f"Size: {len(v)} finished {kind} agents{line} used a median {med // 1000}k tokens, highest {v[-1] // 1000}k"
-         f" (target 200-500k; you get a note at 400k).")
+         f" (target at most 500k; you get a note at 400k).")
     return s + (f" {over} of {len(v)} ran past 500k: split it." if over * 3 >= len(v) else "")
 
 

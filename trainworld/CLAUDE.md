@@ -111,6 +111,7 @@ new standing process.
   - Rewrite a task's fields, never append to the head line. When the main work is done but the task stays open, rewrite
     its title, Context and Goal to the part that's left, with `tasks.py left <id> --context "..." [--title "..."] [--goal "..."]`
     (edits the main tree's TASKS.md from a tree too, checks the limits); `finish` takes `--left <id> "<context>"` or `--no-task`.
+  - A left task restates its Goal as what the rest would still give a player (seconds off a wait, a fix they would see). The orchestrator judges at landing, with a second opinion when unsure, whether that is worth doing; if not, the task is closed (her 11-30).
 - **Done** means it runs, the spec matches, any decision is recorded, the switches, probes and one-off scripts the
   task added are gone (or named in the report with why they stay; a replaced tool goes with its allowlist and doc
   lines), and the task is archived. Then grep TASKS.md for
@@ -163,7 +164,7 @@ new standing process.
   your report whether you called it and what changed.
 - **A refused permission check**: make the step safer and retry; don't wait for Anita.
 - **Stop at a clean point** if the work outgrows one context: finish the stage, file the rest, hand back. A hook
-  note at 400k tokens of context (her 11-28; a task is 200-500k) means finish the step you're in, write your state
+  note at 400k tokens of context (her 11-28; a task is at most 500k) means finish the step you're in, write your state
   to the task's notes and report.
 - **Read before you run** (her 11-24: agents "get a lot more mileage by thinking about actual code than by trying to
   test"): start from the code. Follow the player's action to what they see, list what can go wrong and which of it a

@@ -19,6 +19,7 @@ entries before the cut are in git history and in
 artifacts/trainworld/T-4120/.
 
 ## Track
+- 2026-11-30 (T-4727): A single off one track of a double runs on that track's line at one constant offset from its centre line (`TrackRec::off`); an offset per end was ruled out, as it adds flat crossings with the double's centre line past 25 m. Ends on different lines keep the centre line. notes/T-4727.md
 - 2026-11-30 (T-4674): A double drawn into tracks of a wider end that are not side by side parts into singles (a run side by side stays one piece) on its own line, linked at both ends, over the S length for the route's speed, shorter to fit down to the 40 km/h length; their speed comes from the S (`s_cap`, widened from crossovers). The far single's crossing of the middle double is not counted as a junction conflict yet (its end lies on its track, as a crossover's); T-3969 builds it. notes/T-4674.md
 - 2026-11-30 (T-3970): On four tracks drawn as one piece, a line's second share runs as the hidden twin on the same stations' other platforms (the next one across after the line's), not as shares derived in the sim, which about 450 two-run reads would have to change; two shares until T-4986. notes/T-3970.md
 - 2026-11-30 (T-4913): Drawing pairs each new track with the nearest track across each way, not only its own way's: a single's way changes after drawing (a station makes a branch two-way, T-3647) and needs its lead. A track reversed later keeps its pairs (T-4949). notes/T-4913.md
@@ -39,6 +40,7 @@ artifacts/trainworld/T-4120/.
 - 2026-11-29 (Anita): "anything that we intend to do at all regarding track configuration, we should try to get in 0.5": out only where she said no. notes/track-single-unit.md
 - 2026-11-29 (Anita): No depots, no splitting or joining trains, and no lines with branches, in 0.5 or later: "i dont want depots in the game at all".
 - 2026-11-29 (Anita): No tunnels that hold a set altitude, ever: "it would completely change the game".
+- 2026-11-30 (Anita, T-3974): A drawn crossover runs between its two clicks, the player setting both ends ("much more intuitive to just click twice to set the 2 endpoints"); its speed is the highest its S allows, up to the track's own. notes/T-3974.md
 - 2026-11-29 (Anita): Crossovers, splits and spreads are laid for the highest speed that fits, up to the track's own speed: one rule, no fallback layer.
 - 2026-11-29 (T-4771): A line's platform pick names its track as the platform's record does (key at an anchor, slot at a node), renamed by the edit that renames the platform; a later pass can't tell a shift from a replaced platform. Folding ones, picks and plats into one record per stop waits past 0.5. notes/T-4771.md
 - 2026-11-29 (Anita, T-4758): A station spans any number of tracks; each platform follows its track's set direction, and a drawn bundle takes its directions from what connects to it (AB into the outer pair, AB into the middle: AABB), never assumed ABAB. Lines spread over about-equally-quick platforms. All in 0.5.
@@ -84,6 +86,8 @@ artifacts/trainworld/T-4120/.
 - 2026-10-23 (Anita, T-1020): Snapped routes take any length (T-816's detour limit dropped) and the snap search weighs high-speed chains at 0.8 of their length (Anita: "like 20% shorter"); a free-drawn piece is capped at 500 km. notes/T-839.md
 
 ## Stations
+- 2026-11-30 (T-3977): What an edge is for lives in the face byte, not a new field, so the 25 places that build a platform stay as they are; every reader of the face masks the sides. notes/T-3977.md
+- 2026-11-30 (T-4829, replacing T-3977's charge at once): On a built station any change of which sides a platform's edges are on (dragged across its track or added in the station picture) waits for Construct, held in bits 6 and 7 of the face byte, as her 11-29 drag asked ("click construct to finalize and shift the tracks"). It is priced at the dearer of the two spreads until then, so taking a spread away charges and refunds nothing (SPEC 6.4). A station still in the blueprint changes at once. notes/T-4829.md
 - 2026-11-30 (T-4828): A spread is drawn as soon as its station is placed, blueprint or built, since trains run the moved tracks from then (faces have no blueprint state). A pushed piece is drawn track by track all along it. notes/T-4828.md
 - 2026-11-30 (T-3976): A platform between tracks widens its gap only to 4 m plus the 6 m strip, so a gap already that wide (doubles drawn 8 m apart) moves less or nothing. Faces are stored against the fixed eastward axis so reversing a piece keeps them. notes/T-3976.md
 - 2026-11-30 (T-3976): The lie of a spread: moved tracks keep the piece's length and speed, and its price is the moved tracks' share of the piece's price per metre over the platforms and both S. Where the full-speed S doesn't fit, the spread is refused for now (T-4940).
@@ -107,6 +111,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-16 (Anita, T-534): A neighbourhood can name a station if within 3.5 km of its nearest fellow (Anita, was 3 km), so Harlem, Williamsburg and Midtown qualify; Manhattan (12 km) does not.
 
 ## Lines and scheduling
+- 2026-11-30 (Anita, T-4986): A line's shares over several tracks are hidden line rows the sim remakes at every edit, undo and load (option C), never shown or saved beyond their rates. Later, not in 0.5, short-turning trains and other small variants of a line may use the same hidden rows. notes/T-4986.md
 - 2026-11-30 (Anita, T-4559): Single-train moves, the 90 s gap and auto-space went live with the real-gap waits for everyone: "switching on means spacing between trains is worked out realistically". Belgrade rail trips -3.8%, her yes; NYC's real save to the bit. notes/T-4559.md
 - 2026-11-30 (T-4552): Where two lines' trains are under 90 s apart at a shared stop, the train of the line that runs less often moves (a shift costs its own line's wait least); the player's moves and their partners stay. One 90 s for trains and trams. notes/T-4511.md
 - 2026-11-30 (T-4545): A move is limited by its train making its next departure after a 60 s stand and by 1 min or the line's own platform time from its neighbours, not by the line's capacity share. No train enters or leaves service. notes/T-4511.md

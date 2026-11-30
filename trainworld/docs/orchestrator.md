@@ -44,6 +44,7 @@ The rules broken most (maps-e0 broke them on 11-27 and filled 500k in under two 
 
 ## Running agents
 
+- **Track rework in parallel** (her 11-30): when landings keep conflicting, run fewer track rework agents at once and keep one or two agents on work unrelated to it.
 - **Big files split first** (her 11-28): a file over about 1,500 lines that made 2 or more agents compact gets no new
   feature brief until a moves-only split lands (figures to the bit).
 - **How many** (her 11-29): aim for 4-10 agents running, mostly by how many cores are free. Start one when fewer than 4 run, **whatever the cores are doing**
@@ -61,7 +62,7 @@ The rules broken most (maps-e0 broke them on 11-27 and filled 500k in under two 
   task or add a ready one. The hook lets the turn through after 3 reminders in a row that changed nothing. The board watch's
   `idle:` line is the other nudge: it looks every 5 minutes (and hourly, and after an agent's report) and says when Up next
   is short.
-- **Size tasks to one agent context, 200-500k tokens** (her 11-28), from the record: `brief.py` prints what finished
+- **Size tasks to one agent context, at most 500k tokens, no minimum** (her 11-28; minimum dropped 11-30: small UI and tooling tasks finish at 80-150k), from the record: `brief.py` prints what finished
   agents of the same budget row used, and `tools/agent_tokens.py stats` lists every row. Split bigger work before it
   starts (each stage its own id and report); "split it" in the brief's size line means similar ones ran past 500k.
   Agents get a note at 400k and wrap up. An agent that compacts was given too much.
@@ -182,6 +183,7 @@ lands in slices that each keep master working, and crash rounds, the Asia edit b
    from the maps root. While a country run or a packs job owns `data/packs` it builds with the newest freeze when that
    freeze's game json is the commit's, else stops and says so (name a freeze after the hash, or `--live` for the live
    packs). One after a round of landings, no smoke needed, no prompt; a second build refuses while one runs.
+   - **A task the landing leaves open** (her 11-30): read its restated Goal; keep it only if the rest still gives a player something worth doing (ask a second agent or Gemini when unsure), else close it with the reason.
 4. **Land and archive a tree**: `node trainworld/checks/agent-tree.mjs finish <name> "<sentence>" --task T-1,T-2
    --outcome "..." [--notes notes/T-1.md]`; a task the landing leaves open takes `--left T-3 "<context>"` (rewrites its
    Context, optional `--left-title`, `--left-goal`) and a tree with no task `--no-task`; finish refuses without one. `--dry-run` first when unsure, `--coauthor` for a contributor's PR (as

@@ -1,27 +1,29 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session 543a81c2-1a31-4c57-b05b-42fcc751df6d, name maps-d8 [0a9dd3], account 2 (claude2), since 2026-11-30 11:25 UTC
-Updated: 2026-11-30 11:46 UTC. Landed by maps-26 (07:01-11:25): T-3974 s2, T-4909, T-4812, T-3973, i18n fix, T-4754, T-4896, T-4913, T-4929 (both halves), T-3976 W1, T-4949, T-4996, T-4775, T-3971, build fix 5e84735f9, T-4813, T-3970.
+Updated: 2026-11-30 14:02 UTC. Landed by maps-26 (07:01-11:25): T-3974 s2, T-4909, T-4812, T-3973, i18n fix, T-4754, T-4896, T-4913, T-4929 (both halves), T-3976 W1, T-4949, T-4996, T-4775, T-3971, build fix 5e84735f9, T-4813, T-3970.
 diary notes/handoff-log.md. Her time UTC-5. Core cap 14 since 11-30 03:03 UTC (her word: "ok, lets raise core cap to 14").
 
 Her messenger: maps-a2 (remote control, no Code Mode). Answer its "From Anita:" messages by SendMessage to it.
 
 ## Next
-0. Landing queue (landing runs cargo check, T-4996; log the finish output before any write in a .then, or it is lost):
-   - bandPoints scratch-slot bug (notes/T-4828.md "Left") for the code health review.
-   - platform-sides (T-3977): Gemini found 3, none save-breaking (artifacts/trainworld/gemini/T-3977-review.md); platform-fix fixing them in the tree; then land (drop its loops.rs `set: false` if master has it), DECISIONS from notes/T-3977.md, strings "Boarding and disembarking", "Boarding only", "Disembarking only" to her. Its NYC diff drifted (13,734,955.8585 vs 13,734,956.0139): one master figure diff after this round.
-   After these: rebuild 8800 (now ed3fe8993), smoke on master, push (44 ahead).
-1. Saves now: purpose 52, waypoints 53, levels 54, faces 55, bundle set flag 56 / body 11; platform-sides takes 57; branch-offset (T-4727, single's offset) 58 / body 12; next free 59 / 13.
-2. Building: track-count (T-3968, Opus), branch-offset2 (T-4727, Opus, continuing branch-offset's tree from its notes: 8 failing tests), ghost-rest (T-4989), platform-rebase (settling platform-sides on master). Spread-draw landed 9e0eeaa6d.
-3. Up next: T-3972, T-3974, T-4865 (after track-count: same Advanced row), T-3979, T-4993, T-4988 (after spread-draw: toolDelete.ts), T-4829 (after platform-sides: PlatformPicture.tsx).
-3a. Shares (T-4986): plan in notes/T-4986.md; four calls asked (a-2026-11-30-6, I back C); stages T-5001 to T-5005 wait for her.
+0. Landing queue (each sim landing waits ~25 min on the WASM rebuild queue: land ready trees together with finish a ... --and b ...):
+   - Queued now (scripts running): bar-controls (T-5033), smoke-fix (--no-task, notes/smoke-2026-11-30.md), branch-offset (T-4727, save 58 / body 12).
+   - island-drag (T-4829, save 59): Gemini found 2 money issues (artifacts/trainworld/gemini/T-4829-review.md); island-fix fixing; then a re-review (money), then land.
+   - After: rebuild 8800 (now b9a5f230d) and smoke again, push.
+1. Saves: purpose 52, waypoints 53, levels 54, faces 55, set flag 56 / body 11, edge uses 57 (T-3977), offset 58 / body 12 (T-4727), held sides 59 (T-4829); next free 60 / 13. shonei-server needs the new level and body at the next deploy.
+2. Building: crossover-length (T-5030 in tree crossover-clicks: two-click crossovers, "Fewer tracks", "Use exact stops", "Specify each stop in order", "No room to spread out tracks here"), share-figures (T-5001), spread-room (T-4940, Opus, Gemini placement review s3), passing-real2 (T-3972, Opus, continuing; string "Passing tracks can't be laid at this station." approved), station-tracks (T-5034, Opus: overlap per track), edit-sweep (notes only, edit-speed sweep under the new leftover rule), landing-tools (T-5045, T-5046).
+3. Up next: T-5024 (older stations' platforms editable; after island-drag lands, same code), T-3975 and T-4798 (split each before briefing, per Gemini's size review), T-3979, T-4993. T-5041 (stations as a list of single tracks: staged plan to her) after T-5034. T-4865 after T-4727.
+3a. Her 11-30 rules: fewer track rework agents at once when landings conflict, 1-2 on other work; a left task restates what the rest gives a player and is judged at landing (CLAUDE.md, orchestrator.md).
 4. Disk: ~39 GB free; trees are ~7 GB each, so land and remove trees promptly. disk-clear found nothing more allowed; pre-T3661 and pre-T4710 backups (7.3 GB) can go once their jobs' results are confirmed; hiberfil.sys 27.5 GB needs her yes. The rebuild queue waits for 60 GB.
-5. Ask her (daytime) for ONE server deploy: the save check is at 49/body 7 (bundle-fix found); master needs 56/body 11 with every walker change in notes T-3973, T-4754, T-4929, T-3976, T-4775, T-4826.
+5. Ask her (daytime) for ONE server deploy: the save check is at 49/body 7; master will need 59/body 12 with every walker change in notes T-3973, T-4754, T-4929, T-3976, T-4775, T-4826.
 6. Rebuild queue: t4659-ist/cn/es then t4823-kg/th/vn (released, her yes). t4659-es (Spain) mid-run; its pre-T4659 backup stays.
-7. Open asks (asks.py list): spread string, S speed rule, exact stops strings, waypoint strings, Copy layout strings; earlier ones too. Told her as Checks: line strokes Vienna/Amsterdam, spread on blueprint priced as built, single off a double's end. Tests on 8800: rail waypoints, exact stops, levels in 0.2 steps, track purpose, crossovers.
+7. Open asks: none (her board answers 13:25 UTC; strings sent to crossover-length). Tests on 8800 for her: spread at Island stations, 6 tracks, double into a bundle, platform edge clicks.
 8. Tooling filed tonight: T-4985 (landing rebuilds wiki read pages, P3). The quiet check false-alarms on maps-a9's adopted agents.
 
 ## Her words
+- 11-30 ~13:30-13:55 UTC: playtest reports filed (T-4940 P1, T-5033, T-5034 P1, T-5024 P1, T-5035); "how is that not just automatically possible? ... our station placement might be really messed up?" (Gemini review: design problem, T-5041); drop the 200k task minimum; T-4932, T-4914 to P2; file T-5044-T-5046; "if we're having too many conflicts we can also just work on less stuff in parallel ... one or two agents working on stuff unrelated to track rework"; edit-speed "how can there possibly be this many tasks ... is this right?" (edit-sweep); leftover rule yes ("restating the goal and having someone else provide input on whether the remaining part actually matters").
+- 11-30 ~13:18 UTC: shares option C yes ("effectively a hidden line ... potentially in the future (not in 0.5) expand this into like short turning trains / other slight modifications of lines"); crossovers "click twice to set the 2 endpoints" (T-5030); strings fine, "Fewer tracks" yes. Asked why open tasks drifted up overnight (answered).
 - 11-30 ~05:04-05:12 UTC: on single track "people should still be easily able to make two track stations on two-way single track, as currently ... both should be easy / maybe we choose one" (default unchanged); "these little extra track pieces ... incurring little cost are totally acceptable" (DECISIONS Track; told passing-loops). 05:13: going to bed; overnight as daytime.
 - 11-30 ~04:50 UTC: "yes def want waypoints", shift click to match ferries (T-4929, rail waypoints, after T-3980 lands; automatic passing stays the default).
 - 11-30 ~04:25 UTC: heading to bed; "we can proceed as normal as if it were daytime" (keep agents and landings going overnight; server deploys still wait for her, never overnight). Passing tracks: she agreed nothing needs marking (non-stopping trains take the free track at stations).
@@ -35,7 +37,6 @@ Her messenger: maps-a2 (remote control, no Code Mode). Answer its "From Anita:" 
 - 11-30 ~00:08 UTC: keep Madrid/Barcelona's airport rebuild (t4659-es); "can do those other rebuilds too, for spare cores ya": the other airport staff fixes get their own rebuilds on spare cores, replacing her 11-28 ride-along rule (T-4876).
 - 11-29 ~23:35 UTC: "yes we can wait for next data round to finish to do rebuild" (a-49: 8800 waits for t4659-cn).
 - 11-29 ~23:30 UTC: she finds bugs on 8800 (can't test master), so keep 8800 close to master; T-4873 yes (Up next 2); open-task pruning not needed now, short-term list is what matters; asked for an 8800 rebuild and its cost. snap8800 6884993ac refused: run batch-20261129-164047 holds packs and the newest freeze 20261129-163107 has other registry/market-rows/zone-aliases. Ask a-49 (--live now, or wait for the run).
-- 11-29 ~23:08 UTC: reorder made sense; orchestrators look at the queue's order at least once a session (docs/orchestrator.md); T-4431, T-4442, T-4501 down to P2 until the performance round.
 - 11-29 ~23:04 UTC: "when we hover over a track to remove it it only highlights the middle 2 tracks. we should highlight all cuz thats what'll get deleted. in general theres lots of ghosts that dont match up with what actually happens after you click. we should eventually sequentially go through all of these track/station ghosts and make sure they line up. also the station placement ghosts are a bit flickery, they disappear and appear. we should also probably have a shift click to delete the particular single track under the cursor, rather than the whole line." (T-4869, T-4870, T-4871).
 - 11-29 ~22:58 UTC: crossover speed "the highest speed that fits, up to the tracks own speed"; unhide "Run trains on two pairs of tracks" now ("did i not say to undo this?").
 - 11-29 ~22:35 UTC: to clarify what i meant is "anything that we intend to do at all regarding track configuration, we should try to get in 0.5."
