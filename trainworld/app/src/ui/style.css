@@ -1126,7 +1126,8 @@ rect.now { fill-opacity: .45; }
 .platform-picture .pp-platform { position: relative; }
 .platform-picture .pp-platform::after { content: ""; position: absolute; inset: -3px 0; }
 .platform-picture .pp-track { height: 16px; display: flex; align-items: center; }
-.platform-picture .pp-track svg { display: block; flex: 1; min-width: 0; overflow: visible; }
+/* global svg { height: 16px } would otherwise push the 12px track svg (line at y=6) 2px above centre */
+.platform-picture .pp-track > svg { display: block; flex: 1; min-width: 0; height: 12px; overflow: visible; }
 .platform-picture .pp-lines { min-height: 16px; }
 .platform-picture .pp-chip { cursor: pointer; display: inline-flex; }
 .platform-picture .pp-lines .stop-more { flex: none; width: 10px; font-size: 12px; text-align: center; color: var(--muted); }
@@ -1141,8 +1142,8 @@ rect.now { fill-opacity: .45; }
 .platform-picture .pp-platform.moving { opacity: 0.4; }
 .platform-picture .pp-slot.drop { background: var(--tint); border-radius: 2px; }
 .platform-picture .pp-slot.drop.over { background: color-mix(in srgb, var(--text) 25%, var(--bg)); }
-.platform-picture .pp-platform.isl-a { align-self: flex-end; height: 8px; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
-.platform-picture .pp-platform.isl-b { align-self: flex-start; height: 8px; border-top-left-radius: 0; border-top-right-radius: 0; }
+.platform-picture .pp-platform.isl-a { align-self: flex-end; height: 7.5px; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.platform-picture .pp-platform.isl-b { align-self: flex-start; height: 7.5px; border-top-left-radius: 0; border-top-right-radius: 0; }
 .platform-picture .pp-head { display: flex; justify-content: flex-end; margin-bottom: 2px; }
 .platform-picture .pp-head .btn.icon.mini svg { width: 14px; height: 14px; }
 /* T-3962: the track chip after a stop's name, and its list of each way's choices */
