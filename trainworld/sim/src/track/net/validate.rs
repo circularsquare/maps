@@ -295,6 +295,10 @@ impl Network {
         let Some((at, _)) = self.match_run(&nodes, stops, &turns, rules, path) else {
             return Err(if turns.is_empty() { Issue::StopsOffPath { line: l } } else { Issue::LinePath { line: l } });
         };
+        // T-4772 (b4): a loop arrives at its first stop on the platform it leaves from, where two or more serve that way
+        if self.loop_kind(stops, path) == LoopKind::Circle && !self.closes_on_track(path[0], path[path.len() - 1]) {
+            return Err(Issue::LinePath { line: l });
+        }
         // the return run goes round one-way track when the path back is against it (T-3094), and each
         // run stops at the platform on its own track (T-3348)
         let back = if once { None } else {

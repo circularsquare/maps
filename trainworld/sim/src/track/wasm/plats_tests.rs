@@ -82,10 +82,13 @@ fn t4771_add_a_track_shifts_picks_with_their_platforms() {
     let was = places(&a, m);
     a.w.net.line_plats[l as usize] = vec![(m, 0, was[0]), (m, 1, was[1])];
     let before = a.save();
-    assert_eq!(a.add_track(&[piece(&a, m, y)], -1), 0, "{}", a.issue_kinds());
+    let mut ops = a.add_track_plan(&[piece(&a, m, y)], -1).expect("a track added").ops;
+    let planned = crate::track::world::last_line_mut(&mut ops, l).and_then(|d| d.clone()).map(|d| d.plats);
+    assert_eq!(a.run(Op::Batch(ops)), 0, "{}", a.issue_kinds());
     let now = places(&a, m);
     assert_ne!(now, was, "M's slots moved");
-    assert_eq!(a.w.net.line_plats(l), &[(m, 0, now[0]), (m, 1, now[1])]);
+    // (T-4772: the edit then sets the picks from where the line stops, here none: a way has one platform at M)
+    assert_eq!(planned, Some(vec![(m, 0, now[0]), (m, 1, now[1])]), "renamed in the edit's own op for the line");
     assert_eq!(a.undo(), 0, "{}", a.issues());
     assert_eq!(a.w.net.line_plats(l), &[(m, 0, was[0]), (m, 1, was[1])]);
     assert_eq!(a.save(), before);
@@ -134,12 +137,14 @@ fn t4771_pieces_joined_rename_an_anchor_s_picks() {
     let was = places(&a, s);
     a.w.net.line_plats[l as usize] = vec![(s, 0, was[0]), (s, 1, was[1])];
     let picks = a.w.net.line_plats(l).to_vec();
-    let (ops, _) = a.unjoin_near(wm, 1990.0, 50.0).expect("W - M and C - M join across M");
+    let (mut ops, _) = a.unjoin_near(wm, 1990.0, 50.0).expect("W - M and C - M join across M");
+    let planned = crate::track::world::last_line_mut(&mut ops, l).and_then(|d| d.clone()).map(|d| d.plats);
     assert_eq!(a.run(Op::Batch(ops)), 0, "{}", a.issues());
     let joined = a.w.net.station_data(s).unwrap().at.axis;
     assert!(joined.iter().all(|p| matches!(p, Some(PlatformAt::On { piece, .. }) if *piece == wm)), "on the joined piece: {joined:?}");
     let now = places(&a, s);
-    assert_eq!(a.w.net.line_plats(l), &[(s, 1, now[0]), (s, 0, now[1])], "from {picks:?}");
+    // (T-4772: the edit then sets the picks from where the line stops, here none: a way has one platform at S)
+    assert_eq!(planned, Some(vec![(s, 1, now[0]), (s, 0, now[1])]), "from {picks:?}");
     assert_eq!(a.undo(), 0, "{}", a.issues());
     assert_eq!(a.w.net.line_plats(l), &picks[..]);
 }
@@ -165,4 +170,105 @@ fn t4771_a_pick_on_no_track_or_platform_is_unread() {
     a.w.net.line_plats[l as usize] = vec![(m, 0, none)];
     let (back, unread) = save::decode_read(&save::encode(&a.w.net)).unwrap();
     assert_eq!((unread, back.line_plats(l).len()), (1, 0), "a node pick with no platform at slot {none}");
+}
+
+/// T-4772: an anchor at `mid` on piece `e` with a platform on every track: the two `anchor_at` lays, then one on each other
+/// track (as stage C's track count will lay them).
+pub(super) fn anchor_on_every_track(a: &mut TrackApi, e: u32, mid: f64) -> u32 {
+    let s = anchor(a, e, mid);
+    let mut d = a.w.net.station_data(s).unwrap();
+    let held: Vec<u8> = d.at.all().map(|p| p.place()).collect();
+    let mid = match d.at.axis[0] { Some(PlatformAt::On { mid, .. }) => mid, _ => mid };
+    let keys: Vec<u8> = a.w.net.edge_recs[e as usize].recs().iter().map(|r| r.key).collect();
+    d.at.extra = keys.into_iter().filter(|k| !held.contains(k)).map(|key| PlatformAt::On { piece: e, key, mid }).collect();
+    assert_eq!(a.run(Op::Station { node: s, data: Some(d) }), 0, "{}", a.issues());
+    assert_eq!(a.w.net.node_platforms(s).count(), a.w.net.edge_recs[e as usize].n() as usize, "a platform on every track");
+    s
+}
+
+fn runs(a: &TrackApi, l: u32) -> bool {
+    !a.w.net.line_broken[l as usize] && a.w.net.check_line(l).is_ok()
+}
+
+/// T-4772 (notes/T-4758.md, stage 2b): W (0, 0) - J a double, J - T (4000, 0) four two-way tracks, a spur at J
+/// (so the double meets every one there), and an anchor with a platform on each of the four. Two lines W - T end on two
+/// of its platforms (the second on one no line uses), and each leaves T on the platform it arrives at, its pick there.
+#[test]
+fn t4772_two_lines_end_on_two_platforms_of_a_four_track_terminal() {
+    use crate::track::net::{path_edge, path_key, Join, Tracks};
+    use crate::track::tracks::TrackRec;
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let j = node_near(&a, 2000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, j), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(at_node(&a, j), free(3000.0, 1500.0)), &[], 1, false), 0, "{}", a.issues());
+    let (w, end) = (node_near(&a, 0.0, 0.0), node_near(&a, 4000.0, 0.0));
+    let q = piece(&a, j, end);
+    let mut d = a.w.net.edge_data(q).unwrap();
+    d.tracks = Tracks::from_recs((0..4).map(|key| TrackRec { key, way: 3, partner: None, join: [Join::Auto; 2], planned: false, held: false }).collect());
+    assert_eq!(a.run(Op::Edge { id: q, data: Some(d) }), 0, "{}", a.issues());
+    station(&mut a, w);
+    let t = anchor_on_every_track(&mut a, q, 1600.0);
+    let l1 = line(&mut a, &[w, t]);
+    let from_w = a.w.net.arrive_side(*a.w.net.line_path(l1).last().unwrap()).unwrap();
+    assert_eq!(a.w.net.side_places(t, from_w).len(), 4, "four platforms serve trains from W");
+    let l2 = line(&mut a, &[w, t]);
+    let ends_on = |a: &TrackApi, l: u32| {
+        let net = &a.w.net;
+        let last = *net.line_path(l).last().unwrap();
+        let first = net.back_run(l).expect("a return run").1[0];
+        assert_eq!((path_edge(first), path_key(first)), (path_edge(last), path_key(last)), "line {l} leaves T on the track it arrives on");
+        path_key(last)
+    };
+    let (k1, k2) = (ends_on(&a, l1), ends_on(&a, l2));
+    assert_ne!(k1, k2, "the second line ends on another platform");
+    for (l, k) in [(l1, k1), (l2, k2)] {
+        assert!(runs(&a, l), "line {l} runs");
+        assert!(a.w.net.line_plats(l).contains(&(t, from_w, k)), "line {l}'s pick is where it stops: {:?}", a.w.net.line_plats(l));
+    }
+}
+
+/// T-4772 (b4): a loop from an anchor on a double whose tracks both run one way (A A), round a triangle A, B, C of single
+/// track (a station at C): it arrives at its first stop on the platform it leaves from, and the same loop closing on the other track (a
+/// move the track has) is refused.
+#[test]
+fn t4772_a_loop_from_an_aa_anchor_closes_on_its_own_platform() {
+    use crate::track::compile::WAY_AB;
+    use crate::track::net::{path_edge, path_key, with_key, Join, Tracks};
+    use crate::track::tests::{edge, node, station as node_station, world};
+    use crate::track::tracks::TrackRec;
+    let mut w = world();
+    let n = [node(&mut w, 0.0, 0.0, 0), node(&mut w, 3000.0, 0.0, 0), node(&mut w, 1500.0, 3000.0, 0)];
+    let e = [
+        edge(&mut w, n[0], n[1], &[], 0).unwrap(),
+        edge(&mut w, n[1], n[2], &[(5000.0, 0.0), (5000.0, 3000.0)], 0).unwrap(),
+        edge(&mut w, n[2], n[0], &[(-2000.0, 3000.0), (-2000.0, 0.0)], 0).unwrap(),
+    ];
+    for (k, &x) in e.iter().enumerate() {
+        let mut d = w.net.edge_data(x).unwrap();
+        d.tracks = if k == 0 {
+            Tracks::from_recs((0..2).map(|s| TrackRec { key: s, way: WAY_AB, partner: None, join: [Join::Auto; 2], planned: false, held: false }).collect())
+        } else {
+            Tracks::new(1)
+        };
+        w.apply(Op::Edge { id: x, data: Some(d) }).unwrap();
+    }
+    node_station(&mut w, n[2], 200);
+    let mut a = api();
+    a.w = w;
+    let s = anchor(&mut a, e[0], 1500.0);
+    let stops = [s, n[2], s];
+    let l = line(&mut a, &stops);
+    assert!(runs(&a, l), "{:?}", a.w.net.check_line(l));
+    let path = a.w.net.line_path(l).to_vec();
+    let (first, k) = (path[0], path.len() - 1);
+    assert_eq!((path_edge(first), path_edge(path[k])), (e[0], e[0]), "from S and back into S on A - B");
+    let side = a.w.net.arrive_side(path[k]).unwrap();
+    assert_eq!(a.w.net.side_places(s, side).len(), 2, "two platforms serve the loop's way at S");
+    assert_eq!(path_key(path[k]), path_key(first), "arrives on the platform it leaves from");
+    let mut other = path.clone();
+    other[k] = with_key(path[k], 1 - path_key(path[k]));
+    assert!(a.w.net.move_ok(other[k - 1], other[k]), "C - A meets both tracks at A");
+    let once = a.w.net.runs_once(l, &stops, &other);
+    assert!(a.w.net.check_route(l, &stops, &other, once).is_err(), "closing on the other platform is refused");
 }

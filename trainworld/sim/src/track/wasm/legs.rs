@@ -80,13 +80,13 @@ fn place(net: &Network, skel: &[u32], legs: &[u32], memo: &mut HopMemo, rules: S
                 let n = s.len();
                 (0..n).filter(|&j| j == 0 || j + 1 == n || net.one_stop_side(rules.ones, s[j]).is_none() || net.path_serves(p, s[j], rules.ones)).map(|j| s[j]).collect()
             };
-            if let Some((_, p)) = net.take_legs(&own(skel, &fwd), &off, memo.tram) {
+            if let Some((_, p)) = net.take_legs(&own(skel, &fwd), &off, rules, memo.tram) {
                 fwd = p;
             }
             let fnodes = sn(&fwd, skel).nodes;
             let rest: Vec<u32> = off.into_iter().filter(|s| !fnodes.contains(s)).collect();
             if !rest.is_empty() {
-                if let Some((_, p)) = net.take_legs(&own(&rs, &back), &rest, memo.tram) {
+                if let Some((_, p)) = net.take_legs(&own(&rs, &back), &rest, rules, memo.tram) {
                     back = p;
                 }
             }

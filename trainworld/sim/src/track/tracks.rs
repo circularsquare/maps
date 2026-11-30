@@ -235,6 +235,18 @@ impl Tracks {
         }
     }
 
+    /// T-4770: each track's own way turned round (a to b and b to a swap, two-way stays), as the running side's
+    /// defaults turn when it switches.
+    pub fn mirror_ways(&mut self) {
+        for t in &mut self.0 {
+            t.way = match t.way {
+                1 => 2,
+                2 => 1,
+                w => w,
+            };
+        }
+    }
+
     /// Single track running `way` (`TrackRec::way`) with joins `join`.
     pub fn single(way: u8, join: [Join; 2]) -> Tracks {
         Tracks(vec![TrackRec { key: 0, way, partner: None, join, planned: false, held: false }])

@@ -69,6 +69,7 @@ pub mod nudge;
 pub mod overtake;
 pub mod params;
 pub mod perdir;
+pub mod platgoal;
 pub mod profile;
 pub mod related;
 pub mod roads;

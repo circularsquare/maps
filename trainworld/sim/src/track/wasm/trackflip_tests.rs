@@ -101,9 +101,9 @@ fn t4038_one_track_reversed_its_lines_moved_and_undone() {
         reach.sort_unstable();
         assert_eq!(reach, { let mut v = vec![xm, my]; v.sort_unstable(); v }, "out to the junctions X and Y");
         let fx = a.track_way_effects(&[xm], &[s], &[WAY_AB]);
-        let named: Vec<(u32, bool)> = fx.chunks(2).map(|c| (c[0] as u32, c[1] == 1.0)).collect();
+        let named: Vec<(u32, bool)> = fx.chunks(3).map(|c| (c[0] as u32, c[1] == 1.0)).collect();
         assert!(named.contains(&(east, true)) && named.contains(&(west, true)), "both lines move, neither refuses: {named:?}");
-        let (_, rows) = a.oneway_plan(&[(xm, s, WAY_AB)], true).unwrap();
+        let (_, rows, _) = a.oneway_plan(&[(xm, s, WAY_AB)], true).unwrap();
         let planned = |l: u32| rows.iter().find(|r| r.0 == l).and_then(|r| r.1.clone());
         assert_eq!(a.set_tracks_way(&[xm], &[s], &[WAY_AB]), 0, "{}", a.issues());
         for p in [xm, my] {
@@ -138,7 +138,7 @@ fn t4038_no_other_way_is_refused_naming_the_line() {
         let before = a.save();
         let s = slot(&a, xm, WAY_BA);
         let fx = a.track_way_effects(&[xm], &[s], &[WAY_AB]);
-        assert_eq!(fx, [l as f64, 0.0], "named, with no way");
+        assert_eq!(fx, [l as f64, 0.0, 0.0], "named, with no way");
         assert_ne!(a.set_tracks_way(&[xm], &[s], &[WAY_AB]), 0);
         assert!(a.issues().contains(&format!("OneWayNoWay {{ line: {l} }}")), "{}", a.issues());
         assert_eq!(a.save(), before);
@@ -174,17 +174,20 @@ fn t4038_one_track_made_two_way_and_back() {
     }
 }
 
-/// A station on the traced segment refuses it (its platforms serve one track each way until they lie on tracks).
+/// T-4770: a station on the traced segment, the terminus W, takes its platforms by slot on the tracks they served
+/// (it was refused while platforms by the axis served one track each way); two-way shares a way too.
 #[test]
-fn t4038_a_station_on_the_segment_refuses() {
+fn t4038_a_station_on_the_segment_takes_its_platforms_by_slot() {
     let Scene { mut a, w, .. } = scene(true);
     let x = node_near(&a, 2000.0, 0.0);
     let wx = piece(&a, w, x, 2);
     let before = a.save();
-    assert_ne!(a.set_tracks_way(&[wx], &[slot(&a, wx, WAY_BA)], &[WAY_AB]), 0);
-    assert!(a.issues().contains(&format!("StationWays {{ node: {w} }}")), "{}", a.issues());
-    assert_ne!(a.set_tracks_way(&[wx], &[0], &[3]), 0, "two-way shares a way too");
+    assert_eq!(a.set_tracks_way(&[wx], &[slot(&a, wx, WAY_BA)], &[WAY_AB]), 0, "{}", a.issues());
+    assert!(a.w.net.by_track(w) && a.w.net.node_platforms(w).count() == 2);
+    assert_eq!(a.undo(), 0, "{}", a.issues());
     assert_eq!(a.save(), before);
+    assert_eq!(a.set_tracks_way(&[wx], &[0], &[3]), 0, "{}", a.issues());
+    assert!(a.w.net.by_track(w));
 }
 
 /// A A, mirrored (B A) and one track two-way, each saved and loaded: the same records, paths and bytes.
@@ -323,4 +326,155 @@ fn t4765_a_lengthened_anchor_keeps_its_track() {
     assert_eq!(a.set_station_props(s, 400, "S".into()), 0, "{}", a.issues());
     assert!(a.w.net.edge_len[xm as usize] > 3900.0, "joined over M");
     assert_eq!(a.w.net.station_data(s).unwrap().at.axis, [Some(PlatformAt::On { piece: xm, key, mid }), None]);
+}
+
+/// A by-axis station at M, the joint of X - M - Y, with what each of its platforms serves.
+fn station_at_m(a: &mut TrackApi, one: u8) -> u32 {
+    use crate::track::net::StationData;
+    let m = node_near(a, 4000.0, 0.0);
+    let st = StationData { platform: 200, name: "M".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one, fare: 0, own: String::new(), road: None, at: Default::default(), id: None };
+    assert_eq!(a.run(Op::Station { node: m, data: Some(st) }), 0, "{}", a.issues());
+    assert!(!a.w.net.by_track(m));
+    m
+}
+
+/// T-4770: X - M - Y made A A through a station at M by the axis: its platforms go by slot, each on the track it served,
+/// the station one way; undo gives back every byte.
+#[test]
+fn t4770_a_way_change_pins_a_node_station_and_undo_gives_it_back() {
+    for rh in [true, false] {
+        let Scene { mut a, xm, .. } = scene(rh);
+        let m = station_at_m(&mut a, 0);
+        let served = a.w.net.platform_ways(m);
+        let before = a.save();
+        assert_eq!(a.set_tracks_way(&[xm], &[slot(&a, xm, WAY_BA)], &[WAY_AB]), 0, "{}", a.issues());
+        assert!(a.w.net.by_track(m), "by slot (rh {rh})");
+        let ids: Vec<_> = a.w.net.node_platforms(m).map(|x| x.0).collect();
+        assert_eq!(ids, served.iter().map(|x| x.0).collect::<Vec<_>>(), "the same two platforms");
+        assert_eq!((a.w.net.served_ways(m), a.w.net.two_platforms_a_way(m)), (1, true), "east only, at both");
+        assert!(a.w.net.leg_stop(m) && a.w.net.way_limited(m), "a one-way station");
+        assert_eq!(a.station_upgrade_cost(m, crate::track::upgrades::PASSING).is_nan(), true, "no passing tracks offered");
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_eq!(a.save(), before, "rh {rh}");
+    }
+}
+
+/// T-4770: an anchor on X - M with a two-way line W - S - E stopping there, X - M - Y made A A: the line comes back
+/// over the bypass, still running, and S is a one-way station with both platforms on their tracks.
+#[test]
+fn t4770_aa_through_an_anchor_with_a_two_way_line() {
+    let Scene { mut a, w, e, xm, .. } = scene(true);
+    let at = a.w.net.anchor_at(xm, 1000.0, 0);
+    let s = anchor(&mut a, xm, 1000.0, 0, at);
+    let l = line(&mut a, &[w, s, e]);
+    assert!(runs(&a, l) && !a.w.net.leg_stop(s));
+    assert_eq!(a.set_tracks_way(&[xm], &[slot(&a, xm, WAY_BA)], &[WAY_AB]), 0, "{}", a.issues());
+    assert!(runs(&a, l), "the line still runs");
+    assert!(a.w.net.leg_stop(s) && a.w.net.way_limited(s), "every track east: a one-way station");
+    assert_eq!(a.w.net.station_data(s).unwrap().at.axis, at, "both platforms where they were");
+}
+
+/// T-4770 (choice 3): a one-track station on the westbound track, at M by the axis and as an anchor, that track
+/// reversed: its platform stays on its track, now serving trains east.
+#[test]
+fn t4770_a_one_track_platform_stays_through_a_way_change() {
+    use crate::track::net::PlatformAt;
+    for kind in ["node", "anchor"] {
+        let Scene { mut a, xm, .. } = scene(true);
+        let west = slot(&a, xm, WAY_BA);
+        let west_key = a.w.net.edge_recs[xm as usize].recs()[west as usize].key;
+        // one: the axis way (1 east, 2 west) its platform serves
+        let s = if kind == "node" { station_at_m(&mut a, 2) } else {
+            let at = a.w.net.anchor_at(xm, 1000.0, 2);
+            anchor(&mut a, xm, 1000.0, 2, at)
+        };
+        assert_eq!(a.w.net.served_ways(s), 2, "{kind}: west");
+        let before: Vec<_> = a.w.net.node_platforms(s).map(|x| x.0).collect();
+        assert_eq!(a.set_tracks_way(&[xm], &[west], &[WAY_AB]), 0, "{}", a.issues());
+        let d = a.w.net.station_data(s).unwrap();
+        assert_eq!(d.one, 1, "{kind}: named for the way its track runs");
+        assert_eq!(a.w.net.served_ways(s), 1, "{kind}: east");
+        assert_eq!(a.w.net.node_platforms(s).map(|x| x.0).collect::<Vec<_>>(), before, "{kind}: the same platform");
+        assert!(matches!(d.at.axis, [Some(PlatformAt::On { .. } | PlatformAt::Slot(_)), None]), "{kind}: {:?}", d.at);
+        let t = a.w.net.piece_tracks(xm).find(|&t| a.w.net.track(t).key == west_key).unwrap();
+        assert_eq!(a.w.net.platform_on(s, t), Some(before[0]), "{kind}: on its track");
+    }
+}
+
+/// T-4770 (choice 5): single track laid on west from W (it carries on as double a little way, so its station J is
+/// where the double meets the single), J by the axis: W - X made A A spreads to J, whose platforms cannot be tied to
+/// their tracks (pieces of two counts), so it is refused, nothing changed.
+#[test]
+fn t4770_a_station_where_tracks_meet_refuses_two_tracks_one_way() {
+    use crate::track::net::StationData;
+    let Scene { mut a, w, .. } = scene(true);
+    assert_eq!(a.add_route(&ends(at_node(&a, w), free(-2000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    let net = &a.w.net;
+    let counts = |k: u32| {
+        let mut c: Vec<u8> = net.node_ports[k as usize].ends().iter().map(|&c| net.edge_tracks[(c >> 1) as usize]).collect();
+        c.sort_unstable();
+        c
+    };
+    let j = (0..net.node_count() as u32).find(|&k| net.node_ok(k) && counts(k) == [1, 2]).unwrap();
+    // (W's platforms would reach J's)
+    assert_eq!(a.run(Op::Station { node: w, data: None }), 0, "{}", a.issues());
+    let st = StationData { platform: 200, name: "J".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: Default::default(), id: None };
+    assert_eq!(a.run(Op::Station { node: j, data: Some(st) }), 0, "{}", a.issues());
+    let x = node_near(&a, 2000.0, 0.0);
+    let wx = piece(&a, w, x, 2);
+    let before = a.save();
+    assert_ne!(a.set_tracks_way(&[wx], &[slot(&a, wx, WAY_BA)], &[WAY_AB]), 0);
+    assert!(a.issues().contains(&format!("StationWays {{ node: {j} }}")), "{}", a.issues());
+    assert_eq!(a.save(), before);
+}
+
+/// T-4770 (T-4758 b9): X - M - Y made 4 tracks (Add a track each side), the game switched to the other running side:
+/// every track turns its way, an entry east on the outer pair takes the outer pair's other track (its partner, which
+/// runs east now), and the line W - E on the middle pair still runs.
+#[test]
+fn t4770_a_quad_switched_side_keeps_an_entry_on_its_pair() {
+    use crate::track::net::{entry, path_key};
+    let Scene { mut a, w, e, xm, .. } = scene(true);
+    assert_eq!(a.add_track(&[xm], 1), 0, "{}", a.issues());
+    assert_eq!(a.add_track(&[xm], -1), 0, "{}", a.issues());
+    let l = line(&mut a, &[w, e]);
+    let recs = a.w.net.edge_recs[xm as usize].recs().to_vec();
+    assert_eq!((recs.len(), recs[0].partner), (4, Some(recs[3].key)), "the outer two are a pair");
+    let ways = a.w.net.slot_ways(xm);
+    let east = [0, 3].into_iter().find(|&s| ways[s] == WAY_AB).unwrap();
+    let p = entry(xm, recs[east].key, 0);
+    assert!(a.w.net.track_of(p).is_some());
+    a.flip_right_hand();
+    let turned: Vec<u8> = ways.iter().map(|&w| if w == WAY_AB { WAY_BA } else if w == WAY_BA { WAY_AB } else { w }).collect();
+    assert_eq!(a.w.net.slot_ways(xm), turned, "each track turned");
+    assert_eq!(a.w.net.rekeyed(p).map(path_key), Some(recs[3 - east].key), "to its partner on the outer pair");
+    assert!(runs(&a, l));
+}
+
+/// T-4772 (notes/T-4758.md "The path wins"): an A B anchor made A A with a line already stopping there keeps that
+/// line's platform as its pick; a second line added takes the other (the one fewest lines' picks use, within the
+/// leeway); a stop added elsewhere routes the first line fresh, still to its own platform.
+#[test]
+fn t4772_lines_keep_their_platforms_at_an_aa_station() {
+    let Scene { mut a, w, e, xm, .. } = scene(true);
+    let at = a.w.net.anchor_at(xm, 1000.0, 0);
+    let s = anchor(&mut a, xm, 1000.0, 0, at);
+    let k1 = a.w.net.edge_recs[xm as usize].recs()[slot(&a, xm, WAY_AB) as usize].key;
+    let x = node_near(&a, 2000.0, 0.0);
+    let wx = piece(&a, w, x, 2);
+    let at = a.w.net.anchor_at(wx, 1000.0, 0);
+    let t = anchor(&mut a, wx, 1000.0, 0, at);
+    let l1 = line(&mut a, &[w, s, e]);
+    assert!(a.w.net.line_plats(l1).is_empty(), "one platform each way: no pick");
+    assert_eq!(a.set_tracks_way(&[xm], &[slot(&a, xm, WAY_BA)], &[WAY_AB]), 0, "{}", a.issues());
+    assert!(runs(&a, l1));
+    assert_eq!(a.w.net.line_plats(l1), &[(s, 0, k1)], "line 1 keeps the platform it stopped at, as its pick");
+    let l2 = line(&mut a, &[w, s, e]);
+    assert!(runs(&a, l2));
+    let other = a.w.net.line_plats(l2).to_vec();
+    assert!(matches!(other[..], [(x, 0, k)] if x == s && k != k1), "line 2 takes the other platform: {other:?}");
+    assert_eq!(a.add_stop(l1, t), 0, "{}", a.issues());
+    assert!(a.w.net.line_stops(l1).contains(&t) && runs(&a, l1));
+    assert_eq!(a.w.net.line_plats(l1), &[(s, 0, k1)], "line 1 still at its own platform");
+    assert_eq!(a.w.net.line_plats(l2), &other[..], "line 2 untouched");
 }

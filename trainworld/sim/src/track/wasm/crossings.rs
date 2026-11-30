@@ -301,11 +301,10 @@ impl TrackApi {
                 }
                 at
             } else if shares {
-                // a one-platform station and a station where other track meets the segment stay by the axis
-                if sd.one != 0 || end(m) && p.n != 1 {
-                    return Err(Issue::StationWays { node: m });
-                }
-                PlatformsAt { axis: self.axis_platform_slots(m).map(|s| s.map(moved).map(PlatformAt::Slot)), extra: vec![] }
+                // T-4770: a one-platform station too, on its one platform's track; refused where pinning cannot be
+                // (other track meeting the segment there keeps its count)
+                let counts: Vec<usize> = p.ends().iter().map(|&c| net.edge_recs[(c >> 1) as usize].recs().len() + at_slot.iter().any(|x| x.0 == c >> 1) as usize).collect();
+                self.pinned_at(m, &counts, moved).ok_or(Issue::StationWays { node: m })?
             } else {
                 continue;
             };
@@ -351,6 +350,28 @@ impl TrackApi {
             }
         }
         out
+    }
+
+    /// T-4770 (T-4758 stage 1): station `m`, its platforms by the node's axis today, with each on the track it serves now
+    /// by slot (`axis_platform_slots`, through `moved`), as `check_node` takes them where the pieces there will have
+    /// `counts` tracks. None where it cannot be: track ends of more than two pieces at `m`, pieces of different counts,
+    /// or a platform on no track or on its other platform's.
+    pub(super) fn pinned_at(&self, m: u32, counts: &[usize], moved: impl Fn(u8) -> u8) -> Option<PlatformsAt> {
+        let net = &self.w.net;
+        if net.node_ports[m as usize].n > 2 || counts.windows(2).any(|w| w[0] != w[1]) {
+            return None;
+        }
+        let one = net.station_data(m)?.one;
+        let slots = self.axis_platform_slots(m).map(|s| s.map(&moved));
+        let fits = |k: usize| match slots[k] {
+            Some(s) => (s as usize) < counts.first().copied().unwrap_or(0) && slots[1 - k] != Some(s),
+            None => false,
+        };
+        let has = |k: usize| one == 0 || one as usize == k + 1;
+        if (0..2).any(|k| has(k) && !fits(k)) {
+            return None;
+        }
+        Some(PlatformsAt { axis: [0, 1].map(|k| slots[k].filter(|_| has(k)).map(PlatformAt::Slot)), extra: vec![] })
     }
 
     /// T-4024: refused (`AddTrack` "Tight") where a curve of piece `e` would be under `min_r` on the inside of the

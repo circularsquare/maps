@@ -18,6 +18,7 @@ use super::frame::FrameKind;
 use super::geom::{self, design_radii, GeomIssue, Pi, Ramps};
 use super::net::{app_entry, app_path, path_edge, Arrived, CrossKind, Bundle, EdgeData, GroupLook, Issue, Join, Tracks, OuterGroup, LineData, LoopKind, Network, NodeData, PathTree, StationData, StopRules, Weekend, SPLIT_ROOM};
 use super::params::*;
+use super::platgoal::HopEnds;
 use super::profile;
 use super::roads::{self, RoadTile, Roads};
 use super::save;
@@ -1218,8 +1219,9 @@ pub(super) struct HopMemo {
     searches: Option<StopSearches>,
 }
 
-type HopKey = (u32, u32, Arrived, Option<u8>, bool);
-type SearchKey = (u32, Arrived, bool);
+/// (T-4772: with the line's platform picks at the hop's ends, `platgoal::HopEnds`)
+type HopKey = (u32, u32, Arrived, Option<u8>, bool, HopEnds);
+type SearchKey = (u32, Arrived, bool, [Option<u8>; 2]);
 
 /// T-4255: cap retained `PathTree` arrays during a stop-marker scan so track-worker WASM linear
 /// memory stays within the edit-speed memory budget on small devices (8 MiB vs PR 29's 32 MiB).
@@ -1236,21 +1238,21 @@ struct StopSearches {
 }
 
 impl StopSearches {
-    fn find(&mut self, net: &Network, (from, to, arrived, want, tram): HopKey) -> Option<(Vec<PathEntry>, u8)> {
-        let key = (from, arrived, tram);
+    fn find(&mut self, net: &Network, (from, to, arrived, want, tram, ends): HopKey) -> Option<(Vec<PathEntry>, u8)> {
+        let key = (from, arrived, tram, ends.from);
         if let Some(tree) = self.line.get(&key) {
-            return tree.path(net, to, want);
+            return tree.path(net, to, want, ends.to);
         }
         if from == self.candidate {
-            return self.local.entry(key).or_insert_with(|| net.path_tree(from, arrived, tram)).path(net, to, want);
+            return self.local.entry(key).or_insert_with(|| net.path_tree(from, arrived, tram, ends.from)).path(net, to, want, ends.to);
         }
         if self.line.len() < self.line_limit && self.stops.contains(&from) {
-            let tree = net.path_tree(from, arrived, tram);
-            let path = tree.path(net, to, want);
+            let tree = net.path_tree(from, arrived, tram, ends.from);
+            let path = tree.path(net, to, want, ends.to);
             self.line.insert(key, tree);
             return path;
         }
-        net.find_hop(from, to, arrived, want, tram)
+        net.find_hop(from, to, arrived, want, tram, ends)
     }
 }
 
@@ -1295,8 +1297,8 @@ impl HopMemo {
             if let Some(searches) = searches {
                 searches.find(net, key)
             } else {
-                let (from, to, arrived, want, tram) = key;
-                net.find_hop(from, to, arrived, want, tram)
+                let (from, to, arrived, want, tram, ends) = key;
+                net.find_hop(from, to, arrived, want, tram, ends)
             }
         }).as_ref()
     }
@@ -1314,28 +1316,35 @@ fn route_memo(net: &Network, stops: &[u32], memo: &mut HopMemo, rules: StopRules
         return None;
     }
     let tram = memo.tram_for(net, stops);
-    if let Some(p) = net.route_legs_with(stops, rules, |s| route_plain_memo(net, s, memo, tram)) {
+    if let Some(p) = net.route_legs_with(stops, rules, |s| route_plain_memo(net, s, memo, rules, tram)) {
         return Some(p);
     }
-    route_plain_memo(net, stops, memo, tram)
+    route_plain_memo(net, stops, memo, rules, tram)
 }
 
-fn route_plain_memo(net: &Network, stops: &[u32], memo: &mut HopMemo, tram: bool) -> Option<Vec<PathEntry>> {
+fn route_plain_memo(net: &Network, stops: &[u32], memo: &mut HopMemo, rules: StopRules, tram: bool) -> Option<Vec<PathEntry>> {
     let mut path = vec![];
     let closes = stops.len() >= 3 && stops[0] == stops[stops.len() - 1];
     for (k, w) in stops.windows(2).enumerate() {
         let arrived = Arrived::after(&path);
+        let ends = HopEnds::of(rules, w[0], w[1], path.is_empty());
         let want = if closes && k + 2 == stops.len() { net.carry_on_side(&path) } else { None };
-        let key = |want| (w[0], w[1], arrived, want, tram);
-        let hop = if want.is_some() {
-            memo.hop(net, key(want));
-            memo.hop(net, key(None));
-            match (memo.hops[&key(want)].as_ref(), memo.hops[&key(None)].as_ref()) {
+        let hop = if let Some(side) = want {
+            // T-4772: the closing hop arrives on the platform the loop leaves from (`Network::closing_hop`)
+            let mut close = ends;
+            if let Some(p) = path.first().and_then(|&f| net.close_place(w[1], side, f)) {
+                close.to[side as usize] = Some(p);
+            }
+            let (kc, kp) = ((w[0], w[1], arrived, want, tram, close), (w[0], w[1], arrived, None, tram, ends));
+            memo.hop(net, kc);
+            memo.hop(net, kp);
+            let carry = memo.hops[&kc].as_ref().filter(|c| c.0.last().map_or(true, |&l| net.closes_on_track(path[0], l)));
+            match (carry, memo.hops[&kp].as_ref()) {
                 (Some(carry), Some(plain)) if net.carry_worth(&path, &carry.0, &plain.0) => Some(carry),
                 (carry, plain) => plain.or(carry),
             }
         } else {
-            memo.hop(net, key(None))
+            memo.hop(net, (w[0], w[1], arrived, None, tram, ends))
         };
         let (p, _) = hop?;
         path.extend_from_slice(p);
@@ -1457,7 +1466,7 @@ fn route_plain_close(net: &Network, stops: &[u32], memo: &mut HopMemo, rules: St
     let mut path = route_memo(net, &stops[..n - 1], memo, rules)?;
     let arrived = Arrived::after(&path);
     let tram = memo.tram_for(net, stops);
-    let hop = memo.hop(net, (stops[n - 2], stops[n - 1], arrived, None, tram))?.0.clone();
+    let hop = memo.hop(net, (stops[n - 2], stops[n - 1], arrived, None, tram, HopEnds::of(rules, stops[n - 2], stops[n - 1], false)))?.0.clone();
     path.extend_from_slice(&hop);
     Some(path)
 }
@@ -2577,7 +2586,6 @@ fn issue_kind(i: &Issue) -> String {
         ),
         Issue::Crossing { overlap: true, .. } => "CrossingOverlap".into(),
         Issue::OneWayNoWay { line } => format!("OneWayNoWay:{line}"),
-        Issue::PlatformMove { line } => format!("PlatformMove:{line}"),
         // T-3964: the station panel names the line
         Issue::OneTrackStop { line, .. } => format!("OneTrackStop:{line}"),
         Issue::NoSingle { why, .. } => format!("NoSingle:{why}"),

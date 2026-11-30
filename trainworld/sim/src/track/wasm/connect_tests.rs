@@ -269,3 +269,34 @@ fn t4067_delete_share_and_old_tracks() {
     assert_eq!(join_at(&a, xm, east, x), link);
     assert!(path_to(&a, w, xm, east, 0).is_none(), "connected to nothing");
 }
+
+/// T-4772 (notes/T-4758.md, "A feeder removed"): an anchor S on X - M with a platform on each of its four tracks, the new
+/// eastbound track fed by singles linked at X and Y. Two lines W - S - E stop on the two eastbound platforms, the second
+/// on the new track (no line uses it); the single at X deleted, the second line can no longer reach its pick, so it stops
+/// on the platform it reaches, still runs, and its pick follows.
+#[test]
+fn t4772_a_feeder_deleted_moves_a_line_to_the_platform_it_reaches() {
+    let Scene { mut a, nodes, xm, .. } = scene(true);
+    let [w, x, _, y, e] = nodes;
+    let east = new_key(&a, xm, WAY_AB);
+    let k = kk(a.w.net.frame().scaled(), a.w.net.node_y[x as usize]);
+    let oe = {
+        let net = &a.w.net;
+        net.piece_tracks(xm).map(|t| net.track(t)).find(|t| t.key == east).unwrap().off as f64 * k
+    };
+    let feeder = connect(&mut a, x, oe, 1300.0, -2.0, 1700.0, 60.0);
+    connect(&mut a, y, oe, 6700.0, -2.0, 6300.0, 60.0);
+    let s = super::plats_tests::anchor_on_every_track(&mut a, xm, 1000.0);
+    let old = a.w.net.edge_recs[xm as usize].recs().iter().zip(a.w.net.slot_ways(xm)).find(|(r, w)| r.key < 2 && *w == WAY_AB).unwrap().0.key;
+    let pick = |a: &TrackApi, l: u32| a.w.net.line_plats(l).iter().find(|p| p.0 == s && p.1 == 0).map(|p| p.2);
+    let l1 = line(&mut a, &[w, s, e]);
+    let l2 = line(&mut a, &[w, s, e]);
+    assert!(runs(&a, l1) && runs(&a, l2));
+    assert_eq!((pick(&a, l1), pick(&a, l2)), (Some(old), Some(east)), "one line on each eastbound platform: {:?} {:?}", a.w.net.line_plats(l1), a.w.net.line_plats(l2));
+    assert!(a.w.net.line_path(l2).iter().any(|&p| path_edge(p) == feeder), "the second line comes in over the single");
+    assert_eq!(a.delete_edge(feeder), 0, "{}", a.issues());
+    assert!(runs(&a, l2), "the second line still runs");
+    assert_eq!(pick(&a, l2), Some(old), "on the eastbound platform it reaches: {:?}", a.w.net.line_plats(l2));
+    assert!(a.w.net.line_path(l2).iter().all(|&p| path_edge(p) != feeder));
+    assert_eq!(pick(&a, l1), Some(old), "the first line untouched");
+}

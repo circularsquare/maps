@@ -1,6 +1,7 @@
 //! Line paths, stretches, routes and path search.
 
 use super::*;
+use crate::track::platgoal::{Aim, HopEnds};
 
 /// A route search over track ends (T-4033): its states are path entries, held by derived edge (a part of a track,
 /// T-4037) and direction. Ties pop in app entry order (`app_entry`, then the entry), as when an entry named only a
@@ -150,16 +151,35 @@ pub(crate) struct PathTree {
     arrivals: std::collections::HashMap<u32, [u64; 3]>,
     /// each state reached (`Search::index`) and the entry it was reached from (raw, 0 for none), by state
     prev: Vec<(u32, u64)>,
+    /// T-4772: at each station reached whose platforms name their tracks, every arrival in time order (time, side, raw),
+    /// for the platform aim (`Aim`)
+    plats: std::collections::HashMap<u32, Vec<(f64, u8, u64)>>,
 }
 
 #[cfg(feature = "track-api")]
 impl PathTree {
-    pub(crate) fn path(&self, net: &Network, to: u32, want: Option<u8>) -> Option<(Vec<PathEntry>, u8)> {
+    /// The path to `to` (arriving on side `want` where given), as `find_hop` aims it at the platforms there by `picks`.
+    pub(crate) fn path(&self, net: &Network, to: u32, want: Option<u8>, picks: [Option<u8>; 2]) -> Option<(Vec<PathEntry>, u8)> {
+        if let Some(list) = self.plats.get(&to) {
+            let mut aim = crate::track::platgoal::Aim::new(net, to, want, picks);
+            for &(t, side, raw) in list {
+                if aim.offer(net, t, side, PathEntry::from_raw(raw)) {
+                    break;
+                }
+            }
+            let (end, side) = aim.finish(net)?;
+            return Some((self.chain(net, end), side));
+        }
         let a = self.arrivals.get(&to)?;
         let end = a[want.map_or(2, |w| w as usize)];
         if end == 0 {
             return None;
         }
+        Some((self.chain(net, end), u8::from(end != a[0])))
+    }
+
+    /// The entries from the search's start to the one reached as `end` (raw).
+    fn chain(&self, net: &Network, end: u64) -> Vec<PathEntry> {
         let mut cur = PathEntry::from_raw(end);
         let mut out = vec![cur];
         while let Some(i) = net.entry_d(cur).map(|d| net.d_slot(d) * 2 + path_dir(cur) as usize) {
@@ -171,7 +191,7 @@ impl PathTree {
             out.push(cur);
         }
         out.reverse();
-        Some((out, u8::from(end != a[0])))
+        out
     }
 }
 
@@ -194,10 +214,10 @@ impl Network {
         if self.line_runs_once(l) {
             return true;
         }
-        let partners: Option<Vec<PathEntry>> = path.iter().map(|&p| self.partner_entry(p)).collect();
-        match partners {
-            Some(q) => q.iter().all(|&p| self.entry_built(p)),
-            None => self.back_path(l).map_or(true, |b| b.iter().all(|&p| self.entry_built(p))),
+        if self.partner_return(self.line_stops(l), path, self.line_rules(l), self.line_picks(l)) {
+            path.iter().all(|&p| self.partner_entry(p).is_some_and(|q| self.entry_built(q)))
+        } else {
+            self.back_path(l).map_or(true, |b| b.iter().all(|&p| self.entry_built(p)))
         }
     }
 
@@ -266,7 +286,7 @@ impl Network {
     /// leg (T-3422): they must be constructed for it to run, as its path's are.
     pub fn back_only_edges(&self, l: u32) -> Vec<u32> {
         let path = self.line_path(l);
-        if self.line_runs_once(l) || path.iter().all(|&p| self.partner_entry(p).is_some()) {
+        if self.line_runs_once(l) || self.partner_return(self.line_stops(l), path, self.line_rules(l), self.line_picks(l)) {
             return vec![];
         }
         let Some(back) = self.back_path(l) else { return vec![] };
@@ -309,7 +329,7 @@ impl Network {
     /// way back `back_run_of` finds turns back no more often than run 0's path and passes the first
     /// stop no more often (no second lap).
     pub fn back_laps(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, picks: &[(u32, u32)]) -> bool {
-        if path.iter().all(|&p| self.partner_entry(p).is_some()) {
+        if self.partner_return(stops, path, rules, picks) {
             return true;
         }
         let Some((_, back)) = self.back_run_with(stops, path, rules, picks) else { return false };
@@ -410,7 +430,29 @@ impl Network {
     /// arrives so the train carries on round). `tram`: the hop is a tram line's, which may run on
     /// any track; else it keeps off tram track (T-3889).
     pub fn find_path_side(&self, from: u32, to: u32, arrived: Option<u8>, want: Option<u8>, tram: bool) -> Option<(Vec<PathEntry>, u8)> {
-        self.find_hop(from, to, arrived.map_or(Arrived::None, Arrived::Side), want, tram)
+        self.find_hop(from, to, arrived.map_or(Arrived::None, Arrived::Side), want, tram, HopEnds::default())
+    }
+
+    /// T-4772: of a run's first hop's `seeds` (entry leaving `from`, side), those standing first at the platform `picks`
+    /// names for the side they leave by, where any does (`first_stop_point`); a side whose pick none stands at keeps all.
+    fn start_at_picks(&self, from: u32, picks: [Option<u8>; 2], seeds: &mut Vec<(PathEntry, u8)>) {
+        if !self.by_track(from) {
+            return;
+        }
+        let aimed = |st: PathEntry| -> Option<(u8, bool)> {
+            let side = self.leave_side(st)?;
+            let want = picks[side as usize].filter(|p| self.side_places(from, side).contains(p))?;
+            let at = self.first_stop_point(from, st).and_then(|sp| self.platform_place(from, sp.platform));
+            Some((side, at == Some(want)))
+        };
+        let marks: Vec<Option<(u8, bool)>> = seeds.iter().map(|x| aimed(x.0)).collect();
+        let hit = [0u8, 1].map(|w| marks.iter().any(|m| *m == Some((w, true))));
+        let mut k = 0;
+        seeds.retain(|_| {
+            let keep = marks[k].map_or(true, |(w, on)| on || !hit[w as usize]);
+            k += 1;
+            keep
+        });
     }
 
     /// `find_path_side` for a hop of a line: the train at `from` arrived as `arrived` says (on the previous hop's last
@@ -420,16 +462,26 @@ impl Network {
     /// of the path like any other (T-4037), a train carrying straight on through it into the next part of its track or
     /// turning back onto the same part the other way (`table_from`). The side a train arrives on at an anchor is its
     /// direction along the piece (0 a to b, `arrive_side`).
-    pub fn find_hop(&self, from: u32, to: u32, arrived: Arrived, want: Option<u8>, tram: bool) -> Option<(Vec<PathEntry>, u8)> {
-        let (s, hit) = self.search_hop(from, arrived, tram, |node, _, side| node == to && want.map_or(true, |w| w == side));
-        hit.map(|(st, side)| (s.path_to(st), side))
+    ///
+    /// T-4772: at a station whose platforms name their tracks it arrives on a track with a platform serving the way it
+    /// comes in, by the line's picks there (`ends`, `platgoal::Aim`); a hop starting a run leaves from the platform its
+    /// pick at `from` names where it can.
+    pub fn find_hop(&self, from: u32, to: u32, arrived: Arrived, want: Option<u8>, tram: bool, ends: HopEnds) -> Option<(Vec<PathEntry>, u8)> {
+        let mut aim = Aim::new(self, to, want, ends.to);
+        let (s, _) = self.search_hop(from, arrived, tram, ends.from, |node, st, side, t| if node == to { aim.offer(self, t, side, st) } else { aim.tick(self, t) });
+        let (end, side) = aim.finish(self)?;
+        Some((s.path_to(PathEntry::from_raw(end)), side))
     }
 
     /// T-4255: every node's first arrivals from `from` in one search (`PathTree`), for a stop-marker scan.
     #[cfg(feature = "track-api")]
-    pub(crate) fn path_tree(&self, from: u32, arrived: Arrived, tram: bool) -> PathTree {
+    pub(crate) fn path_tree(&self, from: u32, arrived: Arrived, tram: bool, picks: [Option<u8>; 2]) -> PathTree {
         let mut arrivals: std::collections::HashMap<u32, [u64; 3]> = std::collections::HashMap::new();
-        let (s, _) = self.search_hop(from, arrived, tram, |node, st, side| {
+        let mut plats: std::collections::HashMap<u32, Vec<(f64, u8, u64)>> = std::collections::HashMap::new();
+        let (s, _) = self.search_hop(from, arrived, tram, picks, |node, st, side, t| {
+            if self.by_track(node) {
+                plats.entry(node).or_default().push((t, side, st.raw()));
+            }
             let at = arrivals.entry(node).or_insert([0; 3]);
             if at[side as usize] == 0 {
                 at[side as usize] = st.raw();
@@ -441,12 +493,13 @@ impl Network {
         });
         let mut prev: Vec<(u32, u64)> = s.buf.touched.iter().map(|&i| (i, s.buf.prev[i as usize])).collect();
         prev.sort_unstable_by_key(|x| x.0);
-        PathTree { arrivals, prev }
+        PathTree { arrivals, prev, plats }
     }
 
-    /// A hop's search from `from`: the entries settled in time order, each with its node and the side it arrives on
-    /// there, handed to `done` until it says stop (then that entry and side).
-    fn search_hop(&self, from: u32, arrived: Arrived, tram: bool, mut done: impl FnMut(u32, PathEntry, u8) -> bool) -> (Search<'_>, Option<(PathEntry, u8)>) {
+    /// A hop's search from `from`: the entries settled in time order, each with its node, the side it arrives on there
+    /// and its time, handed to `done` until it says stop (then that entry and side). A hop starting a run (`arrived`
+    /// None) leaves from the platforms `picks` name at `from` where it can (`first_stop_point`).
+    fn search_hop(&self, from: u32, arrived: Arrived, tram: bool, picks: [Option<u8>; 2], mut done: impl FnMut(u32, PathEntry, u8, f64) -> bool) -> (Search<'_>, Option<(PathEntry, u8)>) {
         let barred = |e: u32| self.edge_barred(e, tram);
         let mut s = Search::new(self);
         let on = match arrived {
@@ -471,17 +524,13 @@ impl Network {
             // every track (carrying straight on leaves by the other side from the one arrived on); at a stop the turn
             // moves run from every arriving end on a side to every leaving end there, so turning back on the side a
             // train arrived on is the side test (`arrived` is a side, not a track)
-            let seed = |s: &mut Search, st: PathEntry, side: u8| {
-                if !barred(path_edge(st)) {
-                    s.start(st, if arrived == Some(side) { REVERSAL_SEARCH_S } else { 0.0 });
-                }
-            };
+            let mut seeds: Vec<(PathEntry, u8)> = vec![];
             if let Some((e, k)) = self.cut_at(from) {
                 for t in self.piece_tracks(e) {
                     for dir in 0..2 {
                         let p = with_part(self.track_entry(t, dir), if dir == 0 { k + 1 } else { k });
                         if self.track_of(p) == Some(t) {
-                            seed(&mut s, p, 1 - dir as u8);
+                            seeds.push((p, 1 - dir as u8));
                         }
                     }
                 }
@@ -489,8 +538,16 @@ impl Network {
                 let p = &self.node_ports[from as usize];
                 for (k, &c) in p.ends().iter().enumerate() {
                     for q in self.port_entries(c) {
-                        seed(&mut s, q, p.side[k]);
+                        seeds.push((q, p.side[k]));
                     }
+                }
+            }
+            if picks.iter().any(|p| p.is_some()) {
+                self.start_at_picks(from, picks, &mut seeds);
+            }
+            for (st, side) in seeds {
+                if !barred(path_edge(st)) {
+                    s.start(st, if arrived == Some(side) { REVERSAL_SEARCH_S } else { 0.0 });
                 }
             }
         }
@@ -500,7 +557,7 @@ impl Network {
                 Some(i) => self.node_ports[node as usize].side[i],
                 None => if self.at_cut(st) { path_dir(st) as u8 } else { 0 },
             };
-            if done(node, st, arr_side) {
+            if done(node, st, arr_side, t) {
                 return (s, Some((st, arr_side)));
             }
             if arr.is_none() {
@@ -562,22 +619,24 @@ impl Network {
         if let Some(p) = self.route_legs_t(stops, rules, tram) {
             return Ok(p);
         }
-        self.route_hops_plain_t(stops, tram)
+        self.route_hops_plain_t(stops, rules, tram)
     }
 
     /// `route_hops` through every stop.
     pub fn route_hops_plain(&self, stops: &[u32]) -> Result<Vec<PathEntry>, usize> {
-        self.route_hops_plain_t(stops, self.stops_tram(stops))
+        self.route_hops_plain_t(stops, StopRules::NONE, self.stops_tram(stops))
     }
 
-    pub fn route_hops_plain_t(&self, stops: &[u32], tram: bool) -> Result<Vec<PathEntry>, usize> {
+    /// `route_hops_plain` with a line's rules: each hop aims at its platform picks (T-4772, `find_hop`).
+    pub fn route_hops_plain_t(&self, stops: &[u32], rules: StopRules, tram: bool) -> Result<Vec<PathEntry>, usize> {
         let mut path: Vec<PathEntry> = vec![];
         let closes = stops.len() >= 3 && stops[0] == stops[stops.len() - 1];
         for (k, w) in stops.windows(2).enumerate() {
             let arrived = Arrived::after(&path);
+            let ends = HopEnds::of(rules, w[0], w[1], path.is_empty());
             let want = if closes && k + 2 == stops.len() { self.carry_on_side(&path) } else { None };
-            let carry = want.and_then(|_| self.find_hop(w[0], w[1], arrived, want, tram));
-            let plain = self.find_hop(w[0], w[1], arrived, None, tram);
+            let carry = want.and_then(|side| self.closing_hop(w[0], w[1], &path, arrived, side, tram, ends));
+            let plain = self.find_hop(w[0], w[1], arrived, None, tram, ends);
             let (p, _) = match (carry, plain) {
                 (Some(c), Some(p)) => if self.carry_worth(&path, &c.0, &p.0) { c } else { p },
                 (c, p) => c.or(p).ok_or(k)?,
@@ -585,6 +644,17 @@ impl Network {
             path.extend_from_slice(&p);
         }
         Ok(path)
+    }
+
+    /// A loop's closing hop that carries on round at its first stop `to` (T-798), arriving on `side`: at a station with two
+    /// or more platforms serving that way, on the one `path` leaves from (T-4772, `close_place`), so a loop never arrives
+    /// on one track and leaves on another (`closes_on_track`).
+    pub fn closing_hop(&self, from: u32, to: u32, path: &[PathEntry], arrived: Arrived, side: u8, tram: bool, mut ends: HopEnds) -> Option<(Vec<PathEntry>, u8)> {
+        let first = *path.first()?;
+        if let Some(p) = self.close_place(to, side, first) {
+            ends.to[side as usize] = Some(p);
+        }
+        self.find_hop(from, to, arrived, Some(side), tram, ends).filter(|(h, _)| h.last().map_or(true, |&l| self.closes_on_track(first, l)))
     }
 
     /// Whether any track joins two nodes, whatever way a train would have to turn on it (T-2895).

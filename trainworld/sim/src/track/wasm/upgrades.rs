@@ -55,11 +55,15 @@ impl TrackApi {
     }
 
     /// One upgrade's price at a station, US$M (0 for no station): at each of its stop nodes, as `set_station_upgrade`
-    /// through `node` charges it.
+    /// through `node` charges it. T-4770: NaN for passing tracks where `set_station_upgrade` refuses them (a way stops
+    /// at two platforms already), so the station panel offers none.
     pub fn station_upgrade_cost(&self, node: u32, bit: u8) -> f64 {
         let net = &self.w.net;
         if !net.is_station(node) {
             return 0.0;
+        }
+        if bit == upgrades::PASSING && self.stop_nodes(&[node]).into_iter().any(|n| net.two_platforms_a_way(n)) {
+            return f64::NAN;
         }
         self.stop_nodes(&[node])
             .into_iter()

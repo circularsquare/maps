@@ -472,11 +472,11 @@ fn t4748_leg_end_served_once_by_the_arriving_run() {
     }
 }
 
-/// T-4751 (Anita 2026-11-29): a way change that would move a line to another platform is refused, as stations can't
-/// have two tracks running one way yet. A station clicked on one leg of a side-by-side split is served the other way
-/// at the other leg's station (T-3960); turning both legs around would swap the two runs' platforms.
+/// T-4751, T-4772: a way change that moves a line to another platform goes ahead, the line listed in its check (a
+/// kind 2 row naming the stop). A station clicked on one leg of a side-by-side split is served the other way at the
+/// other leg's station (T-3960); turning both legs around swaps the two runs' platforms.
 #[test]
-fn t4751_way_change_never_moves_a_line_to_another_platform() {
+fn t4772_way_change_lists_a_line_moved_to_another_platform() {
     for right_hand in [true, false] {
         let (mut a, [p, q, n, s]) = pair(right_hand, 40.0);
         let l = new_line(&mut a, &[p, q]);
@@ -490,10 +490,9 @@ fn t4751_way_change_never_moves_a_line_to_another_platform() {
         };
         let legs = [near(s), near(n)];
         let ways: Vec<u8> = legs.iter().map(|&e| 3 - net.edge_way(e)).collect();
-        let before = (net.line_stops(l).to_vec(), net.line_path(l).to_vec());
-        assert_ne!(a.set_edges_oneway(&legs, &ways), 0, "right hand {right_hand}: refused");
-        assert!(a.issues().contains("PlatformMove"), "right hand {right_hand}: {}", a.issues());
-        assert_eq!((a.w.net.line_stops(l).to_vec(), a.w.net.line_path(l).to_vec()), before, "right hand {right_hand}: the line as it was");
+        let rows = a.oneway_effects_many(&legs, &ways);
+        assert!(rows.chunks(3).any(|r| r[0] as u32 == l && r[1] == 2.0 && [s, n].contains(&(r[2] as u32))), "right hand {right_hand}: listed as moved, {rows:?}");
+        assert_eq!(a.set_edges_oneway(&legs, &ways), 0, "right hand {right_hand}: {}", a.issues());
     }
 }
 

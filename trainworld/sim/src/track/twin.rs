@@ -155,7 +155,9 @@ impl Network {
                 _ => return Err(Why::Stop(k)),
             }
         }
-        let path = self.route_hops(&twin, super::net::StopRules::NONE).map_err(Why::Hop)?;
+        // T-4772 (b5): the twin aims at its own platform picks, which follow its path as any line's do
+        let rules = self.twin_line(l).map_or(super::net::StopRules::NONE, |t| self.line_rules(t));
+        let path = self.route_hops(&twin, rules).map_err(Why::Hop)?;
         let once = self.line_runs_once(l);
         if self.check_route(l, &twin, &path, once).is_err() {
             return Err(Why::Route);

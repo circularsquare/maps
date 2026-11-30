@@ -802,8 +802,6 @@ pub enum Issue {
     StationWays { node: u32 },
     /// One-way single track (T-3094) that a line cannot go round: it has no other way between its stations.
     OneWayNoWay { line: u32 },
-    /// T-4751: a way set on track would move line `line` to another station or platform for one of its stops.
-    PlatformMove { line: u32 },
     /// T-3332: a line stops at a one-track station only on runs that pass it on the other track, or
     /// ends there arriving on the other track.
     OneTrackStop { line: u32, node: u32 },

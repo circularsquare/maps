@@ -9,7 +9,7 @@ import { noWay } from "./issues";
 import type { WorldView } from "./types";
 import type { EditOp } from "../workers/protocol";
 import { ask } from "./ui";
-import { edit, linesByNum, say, world } from "./world";
+import { edit, linesByNum, say, stationsByNum, stopLabel, world } from "./world";
 
 /** A broken line whose track is all still there but has a piece set one way against the line's run
  * (`path` entries are `edge << 1 | dir`, dir 0 running a to b); a deleted piece makes it plain gone. */
@@ -43,15 +43,16 @@ export async function setTrackWays(set: readonly { edge: number; slot: number; w
   return confirmWays(queryClock({ what: "trackWays", edges, slots, ways }), queryClock({ what: "trackWayReach", edges, slots }), edges, how, { op: "trackWays", edges, slots, ways }, reverse, off);
 }
 
-/** The lines a way change moves (`d`: line, 1 if it has another way), asked about first; refused naming one with no
- * way; the notice says how far the way spread (`reach`, the pieces it set) where it went past the pieces `edges`. */
+/** The lines a way change moves (`d`, three numbers a row: line, kind 0 it has no other way, 1 it takes another, 2 it
+ * stops at another platform at the stop after), asked about first; refused naming one with no way; the notice says how
+ * far the way spread (`reach`, the pieces it set) where it went past the pieces `edges`. */
 async function confirmWays(effects: Promise<Float64Array | null>, spreadTo: Promise<Float64Array | null>, edges: readonly number[], how: string, op: EditOp, reverse: boolean, off: boolean) {
   const [d, reach] = await Promise.all([effects, spreadTo]);
   const w = world.peek();
   if (!w) return;
-  const rows: { line: number; ok: boolean }[] = [];
-  for (let k = 0; d && k + 1 < d.length; k += 2) rows.push({ line: d[k], ok: d[k + 1] === 1 });
-  const stuck = rows.find((r) => !r.ok);
+  const rows: { line: number; kind: number; stop: number }[] = [];
+  for (let k = 0; d && k + 2 < d.length; k += 3) rows.push({ line: d[k], kind: d[k + 1], stop: d[k + 2] });
+  const stuck = rows.find((r) => r.kind === 0);
   if (stuck) return say(noWay(stuck.line), true);
   // T-3957: the way spreads along the track to the junctions; the notice says how far when it went past the pick
   const asked = new Set(edges), lengths = new Map(w.edges.map((e) => [e.id, e.lengthM]));
@@ -62,13 +63,17 @@ async function confirmWays(effects: Promise<Float64Array | null>, spreadTo: Prom
     if (a.ok && spread) say(t("oneWay.spread", { how, length: distance(lengthM) }));
   };
   if (!rows.length) return go();
-  const byNum = linesByNum(w);
+  const byNum = linesByNum(w), stations = stationsByNum(w);
+  const stopName = (num: number) => { const st = stations.get(num); return st ? stopLabel(w, st.id) : t("world.station"); };
   ask.value = {
     text: off ? t("oneWay.questionOff") : t("oneWay.question", { reverse }),
     yes: off ? t("oneWay.yesOff") : t("oneWay.yes", { reverse }),
     no: t("oneWay.no"),
     run: go,
-    lines: rows.map((r) => ({ line: r.line, text: t("oneWay.reroutes", { line: byNum.get(r.line)?.name ?? "" }) })),
+    lines: rows.map((r) => {
+      const line = byNum.get(r.line)?.name ?? "";
+      return { line: r.line, text: r.kind === 2 ? t("oneWay.platform", { line, station: stopName(r.stop) }) : t("oneWay.reroutes", { line }) };
+    }),
   };
 }
 

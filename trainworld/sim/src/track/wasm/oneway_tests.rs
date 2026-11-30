@@ -78,7 +78,7 @@ fn a_line_takes_another_way_in_the_same_edit_and_undo_puts_it_back() {
     let l = line(&mut a.w, &[n[0], n[1]], [8.0, 4.0, 2.0]);
     assert_eq!(a.w.net.line_path(l), &[a.w.net.entry_for(e[0], 0)]);
     assert_eq!(runs(&a, l)[1], vec![a.w.net.entry_for(e[0], 1)]);
-    assert_eq!(a.oneway_effects(e[0], 1), vec![l as f64, 1.0], "its way back would change");
+    assert_eq!(a.oneway_effects(e[0], 1), vec![l as f64, 1.0, 0.0], "its way back would change");
     assert_eq!(a.set_edge_oneway(e[0], 1), 0, "{}", a.issues());
     // out over AB, back round by C
     assert_eq!(a.w.net.line_path(l), &[a.w.net.entry_for(e[0], 0)]);
@@ -88,7 +88,7 @@ fn a_line_takes_another_way_in_the_same_edit_and_undo_puts_it_back() {
     assert!(!a.w.net.line_broken[l as usize]);
     assert!(a.w.svc.lines[l as usize].running);
     // reversing sends the way out round by C and the way back over AB
-    assert_eq!(a.oneway_effects(e[0], 2), vec![l as f64, 1.0]);
+    assert_eq!(a.oneway_effects(e[0], 2), vec![l as f64, 1.0, 0.0]);
     assert_eq!(a.set_edge_oneway(e[0], 2), 0, "{}", a.issues());
     assert_eq!(a.w.net.line_path(l).len(), 2);
     // (the whole ring turned with it, T-3957: back over AB)
@@ -113,7 +113,7 @@ fn a_line_with_no_other_way_refuses_it_naming_the_line() {
     cut.built = false;
     a.w.apply(Op::DeleteEdge { id: e[1] }).unwrap();
     let _ = &mut cut;
-    assert_eq!(a.oneway_effects(e[0], 1), vec![l as f64, 0.0]);
+    assert_eq!(a.oneway_effects(e[0], 1), vec![l as f64, 0.0, 0.0]);
     assert_eq!(a.set_edge_oneway(e[0], 1), 1);
     assert_eq!(a.issue_kinds(), format!("OneWayNoWay:{l}"));
     assert_eq!(a.edge_oneway(e[0]), 0, "nothing changed");

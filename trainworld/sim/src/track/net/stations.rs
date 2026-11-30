@@ -281,15 +281,31 @@ impl Network {
         // a platform whose track is gone or still in the blueprint, a one-track station's whose track no longer
         // runs the way its trains go (a held track given its own way at Construct), both on one track where
         // trains have more
+        let gone = |key: u8| recs.iter().position(|r| r.key == key).filter(|&i| usable(i)).is_none();
         let off = keys.iter().any(|&(k, key)| recs.iter().position(|r| r.key == key).filter(|&i| usable(i)).map_or(true, |i| one != 0 && ways.get(i).map_or(true, |&w| (w & need(k)) == 0)));
-        let doubled = (0..recs.len()).filter(|&i| usable(i)).count() > 1 && keys.len() == 2 && keys[0].1 == keys[1].1;
+        let usable_n = (0..recs.len()).filter(|&i| usable(i)).count();
+        let doubled = usable_n > 1 && keys.len() == 2 && keys[0].1 == keys[1].1;
         let live = |a: &PlatformAt| matches!(a, PlatformAt::On { key, .. } if recs.iter().position(|r| r.key == *key).is_some_and(|i| usable(i)));
         if !(off || doubled || !at.extra.iter().all(live)) {
             return None;
         }
-        let mut at = at.clone();
-        if off || doubled {
+        let was = at;
+        let mut at = was.clone();
+        if doubled || (off && usable_n <= 2) {
             at.axis = self.anchor_laid(e, mid, one, planned);
+        } else if off {
+            // T-4770 (T-4758 b7): on three tracks or more the two are never laid again on the running side's outer
+            // tracks: one whose track is gone goes alone, a live extra taking its place, else the other stays as a
+            // one-track station (`anchor_follow_ops`); a one-track station's track running the other way keeps it
+            // (its way changes with the track's, `way_station_ops`)
+            for &(k, _) in keys.iter().filter(|x| gone(x.1)) {
+                let taken: Vec<u8> = at.axis.iter().flatten().filter_map(|a| match a { PlatformAt::On { key, .. } if !gone(*key) => Some(*key), _ => None }).collect();
+                let pick = at.extra.iter().position(|a| live(a) && !matches!(a, PlatformAt::On { key, .. } if taken.contains(key)));
+                at.axis[k] = pick.map(|i| at.extra.remove(i));
+            }
+            if at.axis.iter().all(|a| a.is_none()) {
+                at.axis = self.anchor_laid(e, mid, one, planned);
+            }
         }
         // (the two may now stand on a track an extra does, and an extra does not repeat a track)
         let mut taken: Vec<u8> = at.axis.iter().flatten().filter_map(|a| match a { PlatformAt::On { key, .. } => Some(*key), _ => None }).collect();
@@ -300,7 +316,7 @@ impl Network {
             }
             _ => false,
         });
-        Some(at)
+        (at != *was).then_some(at)
     }
     /// `anchor_at`, with `planned` over every track of `e` as Construct leaves them (those still in the blueprint too).
     pub fn anchor_laid(&self, e: u32, mid: f64, one: u8, planned: bool) -> [Option<PlatformAt>; 2] {
@@ -495,8 +511,14 @@ impl Network {
             return self.stop_point(n, side, self.track_of(p).unwrap_or(TrackId(u32::MAX)));
         }
         // (no turn there, as on one-way single track: the run starts on its own track)
-        let ins = self.turns_into(p);
-        let ins = if ins.is_empty() { vec![p] } else { ins };
+        let mut ins = self.turns_into(p);
+        if ins.is_empty() {
+            ins.push(p);
+        }
+        // T-4772: on the track whose partner it leaves by where that turns into it, as the return lookup pairs them
+        // (`partner_entry`: its own track where that runs both ways), so a train turning back on its own track stands there
+        let mate = self.partner_entry(p).and_then(|q| self.track_of(q));
+        ins.sort_by_key(|&q| mate.is_none() || self.track_of(q) != mate);
         ins.into_iter().find_map(|q| self.stop_point(n, side, self.track_of(q)?))
     }
 

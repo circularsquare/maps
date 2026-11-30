@@ -723,6 +723,8 @@ impl TrackWorld {
         if merge {
             self.merge_old_stations();
         }
+        // T-4772: each line's platform picks as its path and return stop (a save from before them, or one they drifted in)
+        self.net.keep_plats();
         self.svc.update_all(&self.net);
         self.weekend_as_saved = self.net.rates_from_save && self.net.rest_solved;
         self.pace_in.clear();
@@ -3118,6 +3120,14 @@ impl TrackWorld {
                 inv = Op::Batch(vec![inv2, inv]);
             }
         }
+        // T-4772: each line's platform picks follow where its path and return run stop now ("the path wins")
+        let ops = if rerouted { self.plat_ops(&self.edit_lines(&t, &der)) } else { vec![] };
+        if !ops.is_empty() {
+            if let Ok((inv2, t2, der2)) = self.apply_and_derive(Op::Batch(ops)) {
+                merge_derived(&mut t, &mut der, t2, der2);
+                inv = Op::Batch(vec![inv2, inv]);
+            }
+        }
         // T-3954: the return runs the edit may have changed, routed again and kept in the same edit, so its undo puts
         // back exactly the ones it took (an undo, a redo or a rollback restores them as they were and routes nothing)
         let ops = if rerouted { self.back_ops(&t, &der) } else { vec![] };
@@ -3164,7 +3174,13 @@ impl TrackWorld {
                 // tracks trains run on, so one in the blueprint gets a platform once built)
                 let Some(d) = net.station_data(m) else { continue };
                 if let Some(at) = net.anchor_followed(e, mid, d.one, &d.at, planned) {
-                    ops.push(Op::Station { node: m, data: Some(StationData { at, ..d }) });
+                    // (T-4770: one of the two gone alone leaves a one-track station)
+                    let one = match at.axis {
+                        [Some(_), None] => 1,
+                        [None, Some(_)] => 2,
+                        _ => d.one,
+                    };
+                    ops.push(Op::Station { node: m, data: Some(StationData { at, one, ..d }) });
                 }
             }
         }
@@ -3219,6 +3235,20 @@ impl TrackWorld {
     /// now. A return no edit near it touched stays as kept: new track elsewhere never moves it, as for forward paths.
     fn back_ops(&self, t: &super::net::Touch, der: &super::net::Derived) -> Vec<Op> {
         let net = &self.net;
+        self.edit_lines(t, der)
+            .into_iter()
+            .filter(|&l| net.line_ok(l))
+            .filter_map(|l| {
+                let back = net.back_to_keep(l);
+                (back != net.line_back[l as usize]).then_some(Op::Back { id: l, back })
+            })
+            .collect()
+    }
+
+    /// The lines an edit may have changed the runs of: those it set, those on track it touched or stopping at a station
+    /// it touched, and `Network::back_watch`'s.
+    fn edit_lines(&self, t: &super::net::Touch, der: &super::net::Derived) -> Vec<u32> {
+        let net = &self.net;
         let mut lines: Vec<u32> = t.lines.clone();
         for &e in &der.edges {
             lines.extend_from_slice(net.lines_on_edge(e));
@@ -3230,11 +3260,24 @@ impl TrackWorld {
         lines.sort_unstable();
         lines.dedup();
         lines
-            .into_iter()
-            .filter(|&l| net.line_ok(l))
-            .filter_map(|l| {
-                let back = net.back_to_keep(l);
-                (back != net.line_back[l as usize]).then_some(Op::Back { id: l, back })
+    }
+
+    /// T-4772 (notes/T-4758.md "The path wins"): ops setting each of `lines`' platform picks to where its path and return
+    /// run stop now (`Network::plats_now`): a pick whose platform no longer serves its way goes, and a stop at a station
+    /// with two or more platforms serving the way it arrives gets one.
+    fn plat_ops(&self, lines: &[u32]) -> Vec<Op> {
+        let net = &self.net;
+        lines
+            .iter()
+            .filter(|&&l| net.line_ok(l))
+            .filter_map(|&l| {
+                let now = net.plats_now(l);
+                if now == net.line_plats(l) {
+                    return None;
+                }
+                let mut d = net.line_data(l)?;
+                d.plats = now;
+                Some(Op::Line { id: l, data: Some(d) })
             })
             .collect()
     }
@@ -3376,6 +3419,12 @@ impl TrackWorld {
             let w = self.net.oneway_of(e);
             self.net.edge_recs[e as usize].set_way(3 - w);
         }
+        // T-4770: a bundle running ways of its own turns them with the side, as the running side's turn
+        for e in 0..self.net.edge_count() {
+            if self.net.edge_ok(e as u32) && self.net.edge_recs[e].own_ways() {
+                self.net.edge_recs[e].mirror_ways();
+            }
+        }
         // T-3332: a one-track station keeps its platform on its track, which now carries the other way
         for n in 0..self.net.node_count() as u32 {
             if self.net.one_side(n).is_some() {
@@ -3399,6 +3448,8 @@ impl TrackWorld {
                 rekeyed |= self.net.set_line(l, Some(d)).is_ok();
             }
         }
+        // T-4772: picks follow the entries onto their tracks
+        rekeyed |= self.net.keep_plats();
         if rekeyed {
             self.net.line_back.iter_mut().for_each(|b| *b = None);
             self.reload();

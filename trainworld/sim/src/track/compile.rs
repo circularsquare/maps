@@ -179,6 +179,14 @@ impl Network {
         matches!((ts.next(), ts.next()), (Some(t), None) if self.track(t).way != WAY_AB | WAY_BA)
     }
 
+    /// T-4770: every track of piece `e` runs the same one way: one-way single track, or a bundle whose tracks all run
+    /// a to b (or all b to a).
+    pub fn one_way_piece(&self, e: u32) -> bool {
+        let mut ts = self.piece_tracks(e);
+        let Some(w) = ts.next().map(|t| self.track(t).way) else { return false };
+        w != WAY_AB | WAY_BA && ts.all(|t| self.track(t).way == w)
+    }
+
     /// The track a path entry runs on; None where its piece has no track of its key, or that track does not run its
     /// way.
     pub fn track_of(&self, p: PathEntry) -> Option<TrackId> {
@@ -290,6 +298,15 @@ impl Network {
         let e = path_edge(p);
         if !self.edge_ok(e) || self.track_of(p).is_some() {
             return None;
+        }
+        // T-4770 (T-4758 b9): first the partner of the track it names, which runs its way where the side switch turned
+        // that track round, so a line keeps to its pair of a quad
+        let key = path_key(p);
+        if let Some(partner) = self.piece_tracks(e).find(|&t| self.dg.tracks[t.0 as usize].key == key).and_then(|t| self.track(t).partner) {
+            let q = with_part(self.track_entry(partner, path_dir(p)), path_part(p));
+            if self.track_of(q) == Some(partner) {
+                return Some(q);
+            }
         }
         let q = with_part(self.entry_for(e, path_dir(p)), path_part(p));
         self.track_of(q).is_some().then_some(q)

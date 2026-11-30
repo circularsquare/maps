@@ -903,6 +903,9 @@ impl TrackApi {
             let mut all: Vec<Op> = gs.iter().flat_map(|g| g.1.iter().cloned()).collect();
             let mut extra = family_ops(&self.w.net, &cand, wb);
             one_track_ops(&self.w.net, &cand, wb, &mut extra);
+            // T-4770: a station by slot at an end of a piece made single goes by its node's axis, as at track removal
+            let singled = cand.iter().filter_map(|&e| self.w.net.edge_data(e).filter(|d| double_ok(d, wb) && wb.stay.binary_search(&e).is_err())).flat_map(|d| [d.a, d.b]).collect();
+            super::oneway::axis_relay_ops(&self.w.net, singled, &mut extra);
             all.extend(extra.iter().cloned());
             let (issues, flats) = match try_ops(&mut self.w, all.clone()) {
                 Ok(()) => {

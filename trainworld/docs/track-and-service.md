@@ -334,11 +334,15 @@ Full design, numbers and sources: `notes/T-008.md`.
   points; the piece's records then hold every track's way (`Tracks::set_slot_way`; all back to 0 where they are the
   running side's) and re-pair by 01's bracket rule. Free, as single track's way (T-4520, `run_free`): the per-track
   price values a same-way pair above a double, which is set when track is laid, so the built value follows the ways
-  and the cash does not. Its lines are moved or the edit refused naming one, as above. It
-  is refused ("Stations can't have two tracks running the same way yet", `StationWays`) where the change would leave a
-  station at an end of a piece with two tracks running one way, which the station check refuses until platforms lie
-  on tracks (T-4035). A single track joined to such a double still takes its way from the running side
-  (`join_away`), not from the joined track's own way. Removing one track names it by slot and keeps the other's way; a station at an end whose platforms named their tracks by slot goes by its node's axis, both platforms on the one track (T-4765).
+  and the cash does not. Its lines are moved or the edit refused naming one, as above. A
+  station at an end of a piece that gets ways of its own, whose platforms go by its node's axis, takes them by slot on
+  the tracks they served (T-4770, `way_station_ops`), so platforms stay on their tracks and serve the ways those run
+  now; it is refused ("Two tracks can't run the same way through a station where tracks meet.", `StationWays`) only
+  where that cannot be (more than two pieces there, or pieces of different counts) and a piece there runs two tracks
+  one way. A one-track station keeps its platform on its track, its way (`StationData::one`) turned where the track
+  now runs only the other way. A station whose every track runs the same one way is a one-way station (`leg_heading`),
+  served once a round trip. A single track joined to such a double still takes its way from the running side
+  (`join_away`), not from the joined track's own way. Removing one track names it by slot and keeps the other's way; a station at an end whose platforms named their tracks by slot goes by its node's axis, both platforms on the one track (T-4765), as it does where Rebuild makes the piece single (T-4770).
   Route searches
   (`find_path_turn`, `loop_back`) and `check_line` skip an entry against the way (`Network::dir_ok`).
   An edit that changes a run's way moves each line it left running against it through its same stops
@@ -354,8 +358,9 @@ Full design, numbers and sources: `notes/T-008.md`.
   edit (`Network::back_watch`, which also names the lines keeping a return over the touched pieces, since
   `lines_on_edge` holds forward paths only). Setting the flag also moves the **forward** path of
   every line that ran against it, through its same stops (`route_hops_turn`), in the same edit (a Batch);
-  the app asks first, listing the lines whose way changes ("{line} takes another way", `oneway_effects`),
-  and the edit is refused (`OneWayNoWay`) when a line has no other way. A line already on its way keeps it. A line
+  the app asks first, listing the lines whose way changes ("{line} takes another way", `oneway_effects`) and
+  those whose trains would then stop at another platform or station for a stop ("{line} stops at another platform at
+  {station}", T-4772: rows of three, line, kind and stop), and the edit is refused (`OneWayNoWay`) when a line has no other way. A line already on its way keeps it. A line
   already broken never refuses it (T-3647), and runs again when the edit gives it a way.
   Splitting a piece keeps the flag on both halves; pieces join only with the same way along the joined
   piece. Capacity: single track that runs one way, set or by its run, is a directed track like double
@@ -514,8 +519,8 @@ Full design, numbers and sources: `notes/T-008.md`.
   linked: a turnout), is linked to that track alone, both ends in the route's own edit; the single takes that track's
   way and is drawn meeting it. The pointer on a connected track links nothing (the join as before). The tracks lie about the piece's centre line as `layout` puts them, so the old ones
   move 2 m sideways. A station inside the segment where a way gets two tracks takes its platforms by slot (each
-  platform the slot of the track it served, `axis_slot`), and a station by slot has its slots moved past the new
-  track; refused (`StationWays`) at a one-platform station or a station where other track meets the segment's end.
+  platform the slot of the track it served, `axis_slot`; a one-track station its one), and a station by slot has its
+  slots moved past the new track; refused (`StationWays`) at a station where other track meets the segment's end.
   Refused with `AddTrack`: "Crossover" (nothing but a diagonal picked), "Tight" (a curve whose inside outer track
   would be under the kind's smallest radius), "NoFit" (16 tracks, a busway, or the trial's own refusal). Other
   track, water or a bridge beside the segment are not checked (the game has no structure width). Priced by the
@@ -1464,6 +1469,21 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   through station's two are one stop (it is served as any stop there) and either click takes it out. The side is
   weighed again on later edits as any one-way stop the player set (above), so a platform whose trains would have to
   turn back more is served by the other.
+- **Platform picks** (T-4772, stage 2b of notes/T-4758.md; `track/platgoal.rs`): at a station whose platforms name
+  their tracks, a line keeps, per stop and side its trains arrive by where two or more platforms serve that way, the
+  platform they stop at (`LineData::plats`, saved in `LPF1`). Its stored path wins: after every edit, a load and a
+  running-side switch the picks are set again from where the path and the return run stop (`plat_ops`,
+  `keep_plats`), so a pick follows its line, and one whose platform no longer serves that way goes. A pick steers
+  only a fresh route (a stop edit, a reroute): each hop arrives on a track with a platform serving the way it comes
+  in (`find_hop`'s aim; none serving that way, any track as before), at the pick where it can reach it within
+  `PLAT_REACH_S` (120 s) of its first arrival there, else the serving platform reached nearest the pick, else the
+  first arrival; a run's first hop leaves from its pick at the first stop, where a train turning back stands first on
+  the track it leaves by if that runs both ways, else on that track's partner (`first_stop_point`). A stop with no pick takes the first platform
+  reached; those reached within `PLAT_TIE_S` (20 s) of it count as equally quick (Anita 11-29), and of them the one
+  fewest lines' picks use wins, then the one nearest the running side. A loop's closing hop arrives on the platform it
+  leaves from (`closes_on_track`, checked by `check_route` where two or more serve that way). The return run is the
+  partner lookup only where that stops at run 1's picks, else it is routed to them (`partner_return`). A way change
+  never moves a line silently: the question lists it (above).
 - **Boarding-only and disembarking-only stops** (T-4013, a player's request; `LineData::only`, `TrackApi::set_stop_only`,
   notes/T-4013.md): a stop of a rail line (train or tram) can be kept to boarding only (riders get on, never off) or
   disembarking only (off, never on), on both runs; trains still stop and stand the dwell there. Kept per station of

@@ -2,7 +2,8 @@
 
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
-use crate::track::net::{path_edge, PathEntry, PlatformsAt};
+use crate::track::net::{one_for_travel, path_edge, PathEntry, PlatformAt, PlatformsAt};
+use crate::track::platgoal::StopsAt;
 
 #[wasm_bindgen]
 impl TrackApi {
@@ -133,15 +134,42 @@ impl TrackApi {
     }
 }
 
+/// T-4765, T-4770: each node station of `nodes` whose platforms name their tracks by slot laid by its node's axis
+/// instead, as a station on single track is (both its platforms on the one track, a passing place), for an edit that
+/// takes a piece there from two tracks to one: the slots it named are not all there after. Into `ops`' own op for the
+/// station where it has one.
+pub(super) fn axis_relay_ops(net: &crate::track::net::Network, mut nodes: Vec<u32>, ops: &mut Vec<Op>) {
+    nodes.sort_unstable();
+    nodes.dedup();
+    for m in nodes.into_iter().filter(|&m| net.by_track(m) && net.anchor_of(m).is_none()) {
+        let mine = ops.iter_mut().find_map(|o| match o {
+            Op::Station { node, data: Some(s) } if *node == m => Some(s),
+            _ => None,
+        });
+        match mine {
+            Some(s) => s.at = PlatformsAt::default(),
+            None => {
+                if let Some(sd) = net.station_data(m) {
+                    ops.push(Op::Station { node: m, data: Some(StationData { at: PlatformsAt::default(), ..sd }) });
+                }
+            }
+        }
+    }
+}
+
 fn zip3(edges: &[u32], slots: &[u8], ways: &[u8]) -> Vec<(u32, u8, u8)> {
     edges.iter().zip(slots).zip(ways).map(|((&e, &s), &w)| (e, s, w)).collect()
 }
 
-/// A way plan's lines as `oneway_effects` gives them: line, 1 if it can take another way and 0 if it has none.
-#[allow(clippy::type_complexity)]
-fn effect_rows(plan: Result<(Op, Vec<(u32, Option<Vec<PathEntry>>)>), Issue>) -> Vec<f64> {
+/// A way change's edit, the lines it moves with each one's new path (None: it has none), and (T-4772) per line whose
+/// trains it moves to another platform or station for a stop, the line and that stop (`way_lines`).
+pub(super) type WayPlan = (Op, Vec<(u32, Option<Vec<PathEntry>>)>, Vec<(u32, u32)>);
+
+/// A way plan's lines as `oneway_effects` gives them, three numbers each: line, kind (0 it has no way, 1 it takes
+/// another, 2 it stops at another platform or station for the stop that follows), stop (0 for kinds 0 and 1).
+fn effect_rows(plan: Result<WayPlan, Issue>) -> Vec<f64> {
     match plan {
-        Ok((_, rows)) => rows.iter().flat_map(|r| [r.0 as f64, r.1.is_some() as u8 as f64]).collect(),
+        Ok((_, rows, moves)) => rows.iter().flat_map(|r| [r.0 as f64, r.1.is_some() as u8 as f64, 0.0]).chain(moves.iter().flat_map(|m| [m.0 as f64, 2.0, m.1 as f64])).collect(),
         Err(_) => vec![],
     }
 }
@@ -153,8 +181,7 @@ impl TrackApi {
     /// off an entry against the flag, and its return run takes its own way back
     /// (`Network::back_path_of`). A loop that runs one way only needs its path to avoid the flag.
     /// `set` is (piece, slot, way), single track only unless `tracks` (`spread_ways`); one op per piece.
-    #[allow(clippy::type_complexity)]
-    pub(super) fn oneway_plan(&mut self, set: &[(u32, u8, u8)], tracks: bool) -> Result<(Op, Vec<(u32, Option<Vec<PathEntry>>)>), Issue> {
+    pub(super) fn oneway_plan(&mut self, set: &[(u32, u8, u8)], tracks: bool) -> Result<WayPlan, Issue> {
         let net = &self.w.net;
         let mut pieces: Vec<(u32, EdgeData)> = vec![];
         for (edge, slot, way) in spread_ways(net, set, tracks)? {
@@ -170,18 +197,91 @@ impl TrackApi {
                 set_way(net, edge, d, way);
             } else {
                 d.tracks.set_slot_way(slot as usize, way, net.right_hand);
-                // T-4038, T-4035: a station whose platforms go by its node's axis serves one track each way (one whose
-                // platforms name their tracks need not, `check_node`)
-                if d.tracks.shares_a_way(net.right_hand) {
-                    if let Some(node) = [d.a, d.b].into_iter().find(|&n| net.platform_len(n) > 0 && !net.by_track(n)) {
-                        return Err(Issue::StationWays { node });
+            }
+        }
+        // (on each piece's final tracks: two tracks swapped in one call pass through A A)
+        let stations = self.way_station_ops(&pieces)?;
+        let edges = pieces.iter().map(|x| x.0).collect();
+        let mut ops: Vec<Op> = pieces.into_iter().map(|(id, d)| Op::Edge { id, data: Some(d) }).collect();
+        ops.extend(stations);
+        self.way_lines(ops, edges, false, true)
+    }
+
+    /// T-4770 (T-4758 stage 1): the station ops a change of the ways of `pieces` makes (each piece's tracks as the edit
+    /// leaves them). A station at their ends whose platforms go by the node's axis takes them by slot on the tracks
+    /// they serve today where a piece there gets ways of its own (by the axis a platform would follow its side onto
+    /// the other track); refused (`StationWays`, choice 5) where it cannot (`pinned_at`) and a piece there runs two
+    /// tracks one way. A one-track station keeps its platform on its track (choice 3), named for the way that track
+    /// runs where it now runs only the other (as `flip_one` names it), so `anchor_followed` leaves it there.
+    fn way_station_ops(&self, pieces: &[(u32, EdgeData)]) -> Result<Vec<Op>, Issue> {
+        let net = &self.w.net;
+        let rh = net.right_hand;
+        let after = |e: u32| pieces.iter().find(|x| x.0 == e).map_or(&net.edge_recs[e as usize], |x| &x.1.tracks);
+        // single track has no platform by slot and no way of its own
+        let mut nodes: Vec<u32> = pieces.iter().filter(|x| x.1.tracks.n() > 1).flat_map(|(e, d)| [d.a, d.b].into_iter().chain(net.anchors_by_record(*e).into_iter().map(|a| a.0))).collect();
+        nodes.sort_unstable();
+        nodes.dedup();
+        let mut ops = vec![];
+        for m in nodes.into_iter().filter(|&m| net.platform_len(m) > 0) {
+            let Some(mut sd) = net.station_data(m) else { continue };
+            let was = sd.at.clone();
+            let p = &net.node_ports[m as usize];
+            if !net.by_track(m) {
+                let ts: Vec<&Tracks> = p.ends().iter().map(|&c| after(c >> 1)).collect();
+                let own = ts.iter().any(|t| {
+                    let mut t = (*t).clone();
+                    t.repair(rh);
+                    t.own_ways()
+                });
+                if own {
+                    let counts: Vec<usize> = ts.iter().map(|t| t.recs().len()).collect();
+                    match self.pinned_at(m, &counts, |s| s) {
+                        Some(at) => sd.at = at,
+                        None if ts.iter().any(|t| t.shares_a_way(rh)) => return Err(Issue::StationWays { node: m }),
+                        None => {}
                     }
                 }
             }
+            let k = (sd.one as usize).wrapping_sub(1);
+            if let Some(&Some(a)) = sd.at.axis.get(k) {
+                // the ways (bit 1 the one its name says, 2 the other) trains run on the platform's track
+                let runs = match a {
+                    PlatformAt::On { piece, key, mid } => {
+                        let t = after(piece);
+                        match t.slot_of(key).filter(|_| t.n() > 1 && net.edge_ok(piece)) {
+                            Some(s) => {
+                                let along = one_for_travel(crate::track::geom::pos_at(net.edge_pieces(piece), mid.clamp(0.0, net.edge_len[piece as usize])).2);
+                                let w = t.ways(rh)[s as usize];
+                                [k, 1 - k].iter().enumerate().fold(0u8, |acc, (b, &j)| acc | (((w & Network::platform_way(along, j)) != 0) as u8) << b)
+                            }
+                            None => 0,
+                        }
+                    }
+                    PlatformAt::Slot(s) if p.n == 2 => {
+                        // the side its name says trains arrive by (`one_side`)
+                        let named = if (sd.one == 1) == net.axis_along_heading(m) { 0 } else { 1 };
+                        (0..2).fold(0u8, |acc, j| {
+                            let (c, t) = (p.end[j], after(p.end[j] >> 1));
+                            let n = t.recs().len();
+                            let as_is = (p.side[j] == 1) == (c & 1 == 0);
+                            let slot = if as_is { s as usize } else { n.wrapping_sub(1 + s as usize) };
+                            let inn = if c & 1 == 0 { WAY_BA } else { WAY_AB };
+                            let arrives = n > 1 && t.ways(rh).get(slot).is_some_and(|&w| w & inn != 0);
+                            acc | (arrives as u8) << (p.side[j] != named) as u8
+                        })
+                    }
+                    _ => 0,
+                };
+                if runs == 2 {
+                    sd.one = 3 - sd.one;
+                    sd.at.axis.swap(0, 1);
+                }
+            }
+            if sd.at != was {
+                ops.push(Op::Station { node: m, data: Some(sd) });
+            }
         }
-        let edges = pieces.iter().map(|x| x.0).collect();
-        let ops = pieces.into_iter().map(|(id, d)| Op::Edge { id, data: Some(d) }).collect();
-        self.way_lines(ops, edges, false, true)
+        Ok(ops)
     }
 
     /// T-3956: piece `edge`'s track in slot `slot` taken out of its double: the piece becomes single track running
@@ -190,7 +290,7 @@ impl TrackApi {
     /// (`way_lines`). The kept track is drawn on the piece's centre line between its ends. T-4765: a station at an end
     /// whose platforms name their tracks by slot goes by its node's axis, as a station on single track does (both its
     /// platforms on the one track, a passing place): the slots it named are not all there now.
-    pub(super) fn track_delete_plan(&mut self, set: &[(u32, u8)]) -> Result<(Op, Vec<(u32, Option<Vec<PathEntry>>)>), Issue> {
+    pub(super) fn track_delete_plan(&mut self, set: &[(u32, u8)]) -> Result<WayPlan, Issue> {
         let net = &self.w.net;
         let (mut ops, mut edges, mut ends) = (vec![], vec![], vec![]);
         for &(edge, slot) in set {
@@ -212,23 +312,16 @@ impl TrackApi {
             ops.push(Op::Edge { id: edge, data: Some(d) });
             edges.push(edge);
         }
-        ends.sort_unstable();
-        ends.dedup();
-        for m in ends.into_iter().filter(|&m| net.by_track(m) && net.anchor_of(m).is_none()) {
-            if let Some(sd) = net.station_data(m) {
-                ops.push(Op::Station { node: m, data: Some(StationData { at: PlatformsAt::default(), ..sd }) });
-            }
-        }
+        axis_relay_ops(net, ends, &mut ops);
         self.way_lines(ops, edges, false, false)
     }
 
     /// The edit `ops` (way changes on `edges`) and the lines it moves, each with its new path (None: it has none). The
     /// anchors on those pieces are planned on with their platforms where the edit puts them (`sketch_followed`; `planned`:
-    /// laid over the tracks still in the blueprint too, for a plan as Construct will leave the track). T-4751: `keep`,
-    /// refused (`PlatformMove`) where a line still running would stop at another station or platform for a stop
-    /// (`way_stops`): until stations have two tracks running one way, a way change never moves a line silently.
-    #[allow(clippy::type_complexity)]
-    pub(super) fn way_lines(&mut self, mut ops: Vec<Op>, mut edges: Vec<u32>, planned: bool, keep: bool) -> Result<(Op, Vec<(u32, Option<Vec<PathEntry>>)>), Issue> {
+    /// laid over the tracks still in the blueprint too, for a plan as Construct will leave the track). T-4751, T-4772:
+    /// `keep`, each line still running whose trains would stop at another station or platform for a stop is listed with
+    /// it (`Network::stops_at`), so a way change never moves a line silently.
+    pub(super) fn way_lines(&mut self, mut ops: Vec<Op>, mut edges: Vec<u32>, planned: bool, keep: bool) -> Result<WayPlan, Issue> {
         let net = &self.w.net;
         let op = if ops.len() == 1 { ops.remove(0) } else { Op::Batch(ops) };
         let rail = |l: u32| net.line_ok(l) && net.line_bus.get(l as usize).map_or(true, |b| b.is_none()) && net.line_ferry.get(l as usize).map_or(true, |f| f.is_none());
@@ -243,11 +336,11 @@ impl TrackApi {
         // T-3647: a line already broken loses nothing here, so it never refuses the edit (it was refusing every
         // switch in the game, the one that would mend it included); it runs again if the edit gives it a way
         let broken: Vec<bool> = lines.iter().map(|x| net.line_broken.get(x.0 as usize).copied().unwrap_or(false)).collect();
-        let plats: Vec<Option<(Vec<u32>, Vec<u32>)>> = lines.iter().map(|x| if keep { net.way_stops(&x.1, &x.2, net.line_rules(x.0), net.line_picks(x.0)) } else { None }).collect();
+        let plats: Vec<Option<StopsAt>> = lines.iter().map(|x| keep.then(|| net.stops_at(&x.1, &x.2, net.line_rules(x.0), net.line_picks(x.0), net.back_run(x.0))).flatten()).collect();
         let inv = self.w.sketch_followed(op.clone(), planned).map_err(|mut v| v.swap_remove(0))?;
         let net = &self.w.net;
         let mut rows = vec![];
-        let mut moves = None;
+        let mut moves = vec![];
         for (k, (l, stops, path, once, ones)) in lines.into_iter().enumerate() {
             let fwd_ok = path.iter().all(|&p| net.dir_ok(p));
             let new = if fwd_ok { Some(path.clone()) } else { net.route_hops(&stops, net.line_rules(l).with_ones(&ones)).ok() };
@@ -261,8 +354,10 @@ impl TrackApi {
                 continue;
             }
             if let (Some(np), Some(was)) = (&new, &plats[k]) {
-                if moves.is_none() && net.way_stops(&stops, np, net.line_rules(l).with_ones(&ones), net.line_picks(l)).is_some_and(|now| now != *was) {
-                    moves = Some(l);
+                let rules = net.line_rules(l).with_ones(&ones);
+                let back = if once { None } else { net.back_run_with(&stops, np, rules, net.line_picks(l)) };
+                if let Some(s) = net.stops_at(&stops, np, rules, net.line_picks(l), back).and_then(|now| was.moved_at(&now)) {
+                    moves.push((l, s));
                 }
             }
             let moved = match &new {
@@ -274,16 +369,12 @@ impl TrackApi {
             }
         }
         self.w.unsketch(inv);
-        if let Some(line) = moves {
-            return Err(Issue::PlatformMove { line });
-        }
-        Ok((op, rows))
+        Ok((op, rows, moves))
     }
 
     /// A way plan (`way_lines`) as the ops of one edit, refused with `OneWayNoWay` naming the first line it leaves
     /// with no way.
-    #[allow(clippy::type_complexity)]
-    pub(super) fn plan_ops(&mut self, (op, rows): (Op, Vec<(u32, Option<Vec<PathEntry>>)>)) -> Result<(Vec<Op>, usize), Issue> {
+    pub(super) fn plan_ops(&mut self, (op, rows, _): WayPlan) -> Result<(Vec<Op>, usize), Issue> {
         let mut ops = vec![op];
         for (l, path) in &rows {
             let Some(path) = path else { return Err(Issue::OneWayNoWay { line: *l }) };
