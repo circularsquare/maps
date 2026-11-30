@@ -28,12 +28,12 @@ try {
     const nd = (p) => { let b = null, bd = 1e12; for (const n of tw.world.value.nodes.values()) { const d = Math.hypot(n.x - p.x, n.y - p.y); if (d < bd) { bd = d; b = n.id; } } return b; };
     const perM = (lx, ly) => { const [lng, lat] = tw.toLngLat(lx, ly); const [x2, y2] = tw.toLocal(lng, lat + 10 / 111320); return Math.hypot(x2 - lx, y2 - ly) / 10; };
     // a double main to x 0, a single piece on beyond 400, a 25 m piece between them joined to the main's upper track
-    await cl.edit({ op: 'route', from: { kind: 'free', ...P(-3000, 0), level: 0 }, to: { kind: 'free', ...P(0, 0), level: 0 }, pis: [], single: false, design: 60 });
+    await cl.edit({ op: 'route', from: { kind: 'free', ...P(-3000, 0), level: 0 }, to: { kind: 'free', ...P(0, 0), level: 0 }, pis: [], tracks: 2, design: 60 });
     await sl(300);
-    await cl.edit({ op: 'route', from: { kind: 'free', ...P(25, 0), level: 0 }, to: { kind: 'free', ...P(3000, 0), level: 0 }, pis: [], single: true, design: 60 });
+    await cl.edit({ op: 'route', from: { kind: 'free', ...P(25, 0), level: 0 }, to: { kind: 'free', ...P(3000, 0), level: 0 }, pis: [], tracks: 1, design: 60 });
     await sl(300);
     const j = P(0, 2), A = nd(P(0, 0)), B = nd(P(25, 0));
-    out.join = await cl.edit({ op: 'route', from: { kind: 'node', node: A }, to: { kind: 'node', node: B }, pis: [], single: true, design: 60, join: [j.x, j.y, null, null] });
+    out.join = await cl.edit({ op: 'route', from: { kind: 'node', node: A }, to: { kind: 'node', node: B }, pis: [], tracks: 1, design: 60, join: [j.x, j.y, null, null] });
     await sl(800);
     const w = tw.world.value, short = w.edges.find((e) => e.tracks === 1 && ((e.a === A && e.b === B) || (e.a === B && e.b === A)));
     const nb = w.nodes.get(B), [bx, by] = tw.toLocal(nb.lng, nb.lat), tr = tw.renderer.net.track;

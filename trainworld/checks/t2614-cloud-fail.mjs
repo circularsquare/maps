@@ -80,7 +80,7 @@ const dotGone = (ms) => dot().waitFor({ state: 'detached', timeout: ms }).then((
 let nth = 0;
 const change = () => p.evaluate(async (k) => {
   const tw = window.tw, a = tw.lngLatToPack(-73.99 + k * 0.004, 40.75), b = tw.lngLatToPack(-73.987 + k * 0.004, 40.752);
-  return (await tw.client.edit({ op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: 1 }, to: { kind: 'free', x: b.x, y: b.y, level: 1 }, pis: [], single: false })).ok;
+  return (await tw.client.edit({ op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: 1 }, to: { kind: 'free', x: b.x, y: b.y, level: 1 }, pis: [], tracks: 2 })).ok;
 }, nth++);
 const saveByHand = () => p.evaluate(async () => (await import('/src/workers/clockClient.ts')).manageSaveSlot('save'));
 const TIP = 'Not on your account yet\nThe server could not be reached. This game is saved in this browser. Click to try again.';

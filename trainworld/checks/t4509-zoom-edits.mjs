@@ -30,8 +30,8 @@ try {
     const send = async (op) => { const w0 = tw.world.value, t = performance.now(); const a = await c.edit(op); while (tw.world.value === w0 && performance.now() - t < 3000) await new Promise((r) => setTimeout(r, 30)); return a; };
     const old = new Set([...tw.world.value.nodes.values()].map((n) => n.id)), mine = (p) => nearNode(p, old), bad = [];
     const step = async (what, op) => { const a = await send(op); if (a?.ok === false) bad.push(`${what}: ${(a.issues ?? []).join(', ')}`); return a; };
-    await step('track 1', { op: 'route', from: free(pts[0]), to: free(pts[1]), pis: [], single: false });
-    for (let k = 2; k < pts.length; k++) await step(`track ${k}`, { op: 'route', from: { kind: 'node', node: mine(pts[k - 1]) }, to: free(pts[k]), pis: [], single: false });
+    await step('track 1', { op: 'route', from: free(pts[0]), to: free(pts[1]), pis: [], tracks: 2 });
+    for (let k = 2; k < pts.length; k++) await step(`track ${k}`, { op: 'route', from: { kind: 'node', node: mine(pts[k - 1]) }, to: free(pts[k]), pis: [], tracks: 2 });
     for (const [k, p] of pts.entries()) await step(`station ${k + 1}`, { op: 'addStation', at: { kind: 'node', node: mine(p) }, platform: 200, name: '' });
     await step('construct', { op: 'constructAll' });
     const r = await step('line', { op: 'addLine', stops: pts.map(mine), name, colour: '#0a7d3b' });

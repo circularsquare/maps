@@ -97,7 +97,7 @@ try {
     const nodes = [];
     for (let i = 1; i < path.length; i++) {
       const from = i === 1 ? { kind: 'free', x: path[0].x, y: path[0].y, level: -2 } : { kind: 'node', node: nodes.at(-1) };
-      await run({ op: 'route', from, to: { kind: 'free', x: path[i].x, y: path[i].y, level: -2 }, pis: [], single: false });
+      await run({ op: 'route', from, to: { kind: 'free', x: path[i].x, y: path[i].y, level: -2 }, pis: [], tracks: 2 });
       const e = t.world.value.edges.at(-1);
       if (i === 1) nodes.push(e.a);
       nodes.push(e.b);

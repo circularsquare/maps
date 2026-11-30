@@ -259,7 +259,7 @@ try {
       const near = (p) => { const [x, y] = xy(p); let best = null, bd = 1e12; for (const n of tw.world.value.nodes.values()) { const d = Math.hypot(n.x - x, n.y - y); if (d < bd) { bd = d; best = n.id; } } return best; };
       const free = (p) => { const [x, y] = xy(p); return { kind: 'free', x, y, level: 0 }; };
       const log = [];
-      const route = async (a, b, single = false, fromFree = false) => { log.push((await c.edit({ op: 'route', from: fromFree ? free(a) : { kind: 'node', node: near(a) }, to: free(b), pis: [], single }))?.ok); await pause(300); };
+      const route = async (a, b, single = false, fromFree = false) => { log.push((await c.edit({ op: 'route', from: fromFree ? free(a) : { kind: 'node', node: near(a) }, to: free(b), pis: [], tracks: single ? 1 : 2 }))?.ok); await pause(300); };
       const station = async (p, name = '') => { const r = await c.edit({ op: 'addStation', at: { kind: 'node', node: near(p) }, platform: 200, name }); log.push(r?.ok || `${name}: ${JSON.stringify(r?.issues ?? r)}`); await pause(200); };
       // t1965: 8 km of double track, a station a km, a local at every one and an express at the ends
       await route(F[0], F[1], false, true);

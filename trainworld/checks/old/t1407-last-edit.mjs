@@ -50,7 +50,7 @@ try {
   const seg = await page.evaluate(async ([c, LIMIT]) => {
     const t = window.tw, a = t.lngLatToPack(c[0], c[1] + 0.01), b = t.lngLatToPack(c[0] + 0.01, c[1] + 0.01);
     const edges = t.world.value.edges.length, t0 = performance.now();
-    const r = await Promise.race([t.client.edit({ op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: 0 }, to: { kind: 'free', x: b.x, y: b.y, level: 0 }, pis: [], single: false }, true), new Promise((r) => setTimeout(() => r(null), LIMIT))]);
+    const r = await Promise.race([t.client.edit({ op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: 0 }, to: { kind: 'free', x: b.x, y: b.y, level: 0 }, pis: [], tracks: 2 }, true), new Promise((r) => setTimeout(() => r(null), LIMIT))]);
     if (!r) return null;
     const ms = performance.now() - t0;
     while (performance.now() - t0 < LIMIT && t.world.value.edges.length === edges) await new Promise((r) => setTimeout(r, 5));

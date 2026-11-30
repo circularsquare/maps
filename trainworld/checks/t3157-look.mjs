@@ -33,13 +33,13 @@ try {
     const near = (p) => { let best = null, bd = 1e12; for (const n of tw.world.value.nodes.values()) { const d = Math.hypot(n.x - p.x, n.y - p.y); if (d < bd) { bd = d; best = n.id; } } return best; };
     const w0 = P(-3000, 0), e0 = P(3000, 0), b0 = P(1800, 2200), s0 = P(-1200, 0);
     const before = new Set(tw.world.value.nodes.keys());
-    await cl.edit({ op: 'route', from: { kind: 'free', ...w0, level: 0 }, to: { kind: 'free', ...e0, level: 0 }, pis: [], single: false });
+    await cl.edit({ op: 'route', from: { kind: 'free', ...w0, level: 0 }, to: { kind: 'free', ...e0, level: 0 }, pis: [], tracks: 2 });
     await pause(400);
     const main = tw.world.value.edges.find((e) => e.tracks === 2 && !before.has(e.a));
     await cl.edit({ op: 'addStation', at: { kind: 'edge', edge: main.id, ...s0 }, platform: 200, name: '' });
     await pause(300);
     const S = near(s0);
-    await cl.edit({ op: 'route', from: { kind: 'node', node: S }, to: { kind: 'free', ...b0, level: 0 }, pis: [], single: false, ramp: true, design: 160 });
+    await cl.edit({ op: 'route', from: { kind: 'node', node: S }, to: { kind: 'free', ...b0, level: 0 }, pis: [], tracks: 2, ramp: true, design: 160 });
     await pause(500);
     const [W, E, B] = [near(w0), near(e0), near(b0)];
     for (const n of [W, E, B]) { await cl.edit({ op: 'addStation', at: { kind: 'node', node: n }, platform: 200, name: '' }); await pause(200); }

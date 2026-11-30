@@ -404,8 +404,8 @@ export type StationTemplate = "side" | "island" | "single";
 export const stationTemplate = signal<StationTemplate>(saved.build?.template ?? (saved.build?.oneTrack === true ? "single" : "side"));
 /** the sim's number for a template (`TrackApi::add_station_as`) */
 export const TEMPLATE_CODE: Record<StationTemplate, 0 | 1 | 2> = { side: 0, island: 1, single: 2 };
-/** The most tracks side by side the track and station tools lay or cover (the sim's `MAX_TRACKS`). */
-export const MAX_TRACKS = 16;
+export { MAX_TRACKS } from "../workers/protocol";
+import { MAX_TRACKS } from "../workers/protocol";
 /** T-4774: the tracks side platforms and an island cover on a piece of 3 or more tracks (`TrackApi::add_station_as`'s
  * count), 2 to `MAX_TRACKS`; remembered in the browser */
 const savedTracks = saved.build?.stationTracks;

@@ -36,7 +36,7 @@ try {
   }, [RC]);
   await page.evaluate(async () => {
     const { P } = window.__j, cl = window.tw.client;
-    await cl.edit({ op: 'route', from: { kind: 'free', ...P(-3000, 0), level: 0 }, to: { kind: 'free', ...P(3000, 0), level: 0 }, pis: [], single: false });
+    await cl.edit({ op: 'route', from: { kind: 'free', ...P(-3000, 0), level: 0 }, to: { kind: 'free', ...P(3000, 0), level: 0 }, pis: [], tracks: 2 });
   });
   await wait(800);
   await page.evaluate(async () => {
@@ -64,10 +64,10 @@ try {
     const e = tw.world.value.edges.find((x) => x.tracks === 2);
     await cl.edit({ op: 'removeEdge', edge: e.id });
     await new Promise((r) => setTimeout(r, 600));
-    await cl.edit({ op: 'route', from: { kind: 'free', ...P(-3000, 0), level: 0 }, to: { kind: 'free', ...P(3000, 0), level: 0 }, pis: [], single: true });
+    await cl.edit({ op: 'route', from: { kind: 'free', ...P(-3000, 0), level: 0 }, to: { kind: 'free', ...P(3000, 0), level: 0 }, pis: [], tracks: 1 });
     await new Promise((r) => setTimeout(r, 800));
     const m = tw.world.value.edges.find((x) => x.tracks === 1);
-    await cl.edit({ op: 'route', from: { kind: 'edge', edge: m.id, ...P(0, 0) }, to: { kind: 'free', ...P(1500, 1200), level: 0 }, pis: [{ ...P(700, 5), radius: 400, level: 0 }], single: false, design: 60 });
+    await cl.edit({ op: 'route', from: { kind: 'edge', edge: m.id, ...P(0, 0) }, to: { kind: 'free', ...P(1500, 1200), level: 0 }, pis: [{ ...P(700, 5), radius: 400, level: 0 }], tracks: 2, design: 60 });
     await new Promise((r) => setTimeout(r, 1000));
   });
   await page.evaluate(async () => {

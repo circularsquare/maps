@@ -36,7 +36,7 @@ try {
   }, [RC]);
   await page.evaluate(async () => {
     const { P } = window.__j, cl = window.tw.client;
-    await cl.edit({ op: 'route', from: { kind: 'free', ...P(-3000, 0), level: 0 }, to: { kind: 'free', ...P(3000, 0), level: 0 }, pis: [], single: false });
+    await cl.edit({ op: 'route', from: { kind: 'free', ...P(-3000, 0), level: 0 }, to: { kind: 'free', ...P(3000, 0), level: 0 }, pis: [], tracks: 2 });
   });
   await wait(800);
   await page.evaluate(async () => {
@@ -61,7 +61,7 @@ try {
   // T-3191 repro: single track off the upper track 300 m before the end, along the main, curving away past it
   const r = await page.evaluate(async () => {
     const { P } = window.__j, tw = window.tw, e = tw.world.value.edges.find((x) => x.tracks === 2).id, j = P(2960, 2);
-    return tw.client.edit({ op: 'route', from: { kind: 'edge', edge: e, ...P(2960, 0) }, to: { kind: 'free', ...P(3600, 500), level: 0 }, pis: [{ ...P(3100, 4), radius: 400, level: 0 }], single: true, design: 60, join: [j.x, j.y, null, null] });
+    return tw.client.edit({ op: 'route', from: { kind: 'edge', edge: e, ...P(2960, 0) }, to: { kind: 'free', ...P(3600, 500), level: 0 }, pis: [{ ...P(3100, 4), radius: 400, level: 0 }], tracks: 1, design: 60, join: [j.x, j.y, null, null] });
   });
   console.log('route', JSON.stringify(r).slice(0, 200));
   await wait(1000);

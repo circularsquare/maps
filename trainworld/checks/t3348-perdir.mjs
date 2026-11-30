@@ -33,15 +33,15 @@ try {
     const node = (p) => { let best = null, bd = 1e12; for (const n of tw.world.value.nodes.values()) { const d = Math.hypot(n.x - p.x, n.y - p.y); if (d < bd) { bd = d; best = n.id; } } return best; };
     const res = [];
     const free = (p) => ({ kind: 'free', x: p.x, y: p.y, level: 0 });
-    res.push(await cl.edit({ op: 'route', from: free(P(-3000, 0)), to: free(P(-1000, 0)), pis: [], single: false, quad: false }));
+    res.push(await cl.edit({ op: 'route', from: free(P(-3000, 0)), to: free(P(-1000, 0)), pis: [], tracks: 2 }));
     await pause(500);
-    res.push(await cl.edit({ op: 'route', from: free(P(1000, 0)), to: free(P(3000, 0)), pis: [], single: false, quad: false }));
+    res.push(await cl.edit({ op: 'route', from: free(P(1000, 0)), to: free(P(3000, 0)), pis: [], tracks: 2 }));
     await pause(500);
     const [j0, j1] = [node(P(-1000, 0)), node(P(1000, 0))];
     const leg = {};
     for (const dy of [75, -75]) {
       const had = new Set(tw.world.value.edges.map((e) => e.id));
-      res.push(await cl.edit({ op: 'route', from: { kind: 'node', node: j0 }, to: { kind: 'node', node: j1 }, pis: [{ ...P(0, dy), level: -1 }], single: true }));
+      res.push(await cl.edit({ op: 'route', from: { kind: 'node', node: j0 }, to: { kind: 'node', node: j1 }, pis: [{ ...P(0, dy), level: -1 }], tracks: 1 }));
       await pause(500);
       leg[dy] = tw.world.value.edges.find((e) => !had.has(e.id) && e.tracks === 1);
     }

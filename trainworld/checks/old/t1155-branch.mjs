@@ -118,7 +118,7 @@ try {
       b.ui.trackCount.value = kind === 'quad' ? 4 : 2;
       b.ui.highSpeed.value = kind === 'hsr';
       const p0 = tw.lngLatToPack(-73.90, lat), p1 = tw.lngLatToPack(-73.86, lat);
-      const r = await tw.client.edit({ op: 'route', from: { kind: 'free', x: p0.x, y: p0.y, level: 1 }, to: { kind: 'free', x: p1.x, y: p1.y, level: 1 }, pis: [], single: false, quad: kind === 'quad', through: true, hsr: kind === 'hsr' });
+      const r = await tw.client.edit({ op: 'route', from: { kind: 'free', x: p0.x, y: p0.y, level: 1 }, to: { kind: 'free', x: p1.x, y: p1.y, level: 1 }, pis: [], tracks: kind === 'quad' ? 4 : 2, through: true, hsr: kind === 'hsr' });
       if (!r.ok) return { err: 'route ' + JSON.stringify(r) };
       await b.sleep(500);
       const near = (p) => [...b.w().nodes.values()].sort((m, n) => Math.hypot(m.x - p.x, m.y - p.y) - Math.hypot(n.x - p.x, n.y - p.y))[0];

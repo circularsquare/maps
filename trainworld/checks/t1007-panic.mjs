@@ -25,7 +25,7 @@ try {
   // ---- phase A: a new game, track placed by edits
   const route = (lng, lat, lng2, lat2) => page.evaluate(([a, b, c, d]) => {
     const p = window.tw.lngLatToPack(a, b), q = window.tw.lngLatToPack(c, d);
-    return window.tw.client.edit({ op: 'route', from: { kind: 'free', x: p.x, y: p.y, level: 0 }, to: { kind: 'free', x: q.x, y: q.y, level: 0 }, pis: [], single: false });
+    return window.tw.client.edit({ op: 'route', from: { kind: 'free', x: p.x, y: p.y, level: 0 }, to: { kind: 'free', x: q.x, y: q.y, level: 0 }, pis: [], tracks: 2 });
   }, [lng, lat, lng2, lat2]);
   const f0 = await fp();
   const a1 = await route(-74.30, 40.65, -74.24, 40.65);
@@ -47,7 +47,7 @@ try {
   check('A3 changed the state', f3 !== f1);
   const pv = await page.evaluate(() => new Promise((res) => {
     const p = window.tw.lngLatToPack(-74.40, 40.60), q = window.tw.lngLatToPack(-74.35, 40.60);
-    window.tw.client.preview({ from: { kind: 'free', x: p.x, y: p.y, level: 0 }, to: { kind: 'free', x: q.x, y: q.y, level: 0 }, pis: [], single: false }, (a) => res({ ok: a.ok, pts: a.pts.length, issues: a.issues }));
+    window.tw.client.preview({ from: { kind: 'free', x: p.x, y: p.y, level: 0 }, to: { kind: 'free', x: q.x, y: q.y, level: 0 }, pis: [], tracks: 2 }, (a) => res({ ok: a.ok, pts: a.pts.length, issues: a.issues }));
   }));
   check('A4 ghost preview works', pv.ok && pv.pts > 0, JSON.stringify(pv));
   // a panic with nothing in flight (the model's borrow held): the state stays

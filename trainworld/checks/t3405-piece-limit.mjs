@@ -56,7 +56,7 @@ try {
     const pause = (ms) => new Promise((d) => setTimeout(d, ms));
     const near = (p) => { let best = null, bd = 1e12; for (const n of tw.world.value.nodes.values()) { const d = Math.hypot(n.x - p.x, n.y - p.y); if (d < bd) { bd = d; best = n.id; } } return best; };
     const a = { x: o.x - h, y: o.y }, b = { x: o.x + h, y: o.y };
-    const r = await cl.edit({ op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: -1 }, to: { kind: 'free', x: b.x, y: b.y, level: -1 }, pis: [], single: false });
+    const r = await cl.edit({ op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: -1 }, to: { kind: 'free', x: b.x, y: b.y, level: -1 }, pis: [], tracks: 2 });
     await pause(400);
     const ends = [near(a), near(b)];
     for (const n of ends) { await cl.edit({ op: 'addStation', at: { kind: 'node', node: n }, platform: 200, name: '' }); await pause(200); }

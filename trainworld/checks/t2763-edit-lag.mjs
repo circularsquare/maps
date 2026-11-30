@@ -99,7 +99,7 @@ try {
       for (let i = 0; i < 3; i++) {
         const a = tw.lngLatToPack(-73.985 + i * 0.002, 40.752 + 0.02), b = tw.lngLatToPack(-73.985 + i * 0.002 + 0.006, 40.752 + 0.02);
         const before = new Set(w0().edges.map((e) => e.id));
-        const ans = await c.edit({ op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: 0 }, to: { kind: 'free', x: b.x, y: b.y, level: 0 }, pis: [], single: false });
+        const ans = await c.edit({ op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: 0 }, to: { kind: 'free', x: b.x, y: b.y, level: 0 }, pis: [], tracks: 2 });
         await settle();
         const e = w0().edges.find((x) => !before.has(x.id) && !x.built);
         if (!e) { out.push({ label: 'bp delete', err: 'no blueprint edge made ' + JSON.stringify(ans) }); continue; }

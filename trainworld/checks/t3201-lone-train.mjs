@@ -24,7 +24,7 @@ try {
     const xy = [[lng, lat], [lng + dLng, lat]].map(([a, b]) => { const p = tw.lngLatToPack(a, b); return [p.x, p.y]; });
     const near = (p) => { let best = null, bd = 1e12; for (const n of tw.world.value.nodes.values()) { const d = Math.hypot(n.x - p[0], n.y - p[1]); if (d < bd) { bd = d; best = n.id; } } return best; };
     const pause = (ms) => new Promise((d) => setTimeout(d, ms));
-    await c.edit({ op: 'route', from: { kind: 'free', x: xy[0][0], y: xy[0][1], level: -1 }, to: { kind: 'free', x: xy[1][0], y: xy[1][1], level: -1 }, pis: [], single: true });
+    await c.edit({ op: 'route', from: { kind: 'free', x: xy[0][0], y: xy[0][1], level: -1 }, to: { kind: 'free', x: xy[1][0], y: xy[1][1], level: -1 }, pis: [], tracks: 1 });
     await pause(600);
     for (const p of xy) { await c.edit({ op: 'addStation', at: { kind: 'node', node: near(p) }, platform: 200, name: '' }); await pause(300); }
     await c.edit({ op: 'constructAll' });

@@ -29,7 +29,7 @@ try {
     const out = [];
     const draw = async (lng, lat, heading, turns) => {
       // the drawing tool's request: tangent from the end, design speed 160, auto ramp
-      const req = (from, to) => ({ op: 'route', from, to, pis: [], single: false, through: true, design: 160, ramp: true });
+      const req = (from, to) => ({ op: 'route', from, to, pis: [], tracks: 2, through: true, design: 160, ramp: true });
       // pack units per metre here
       const start = P(lng, lat), m = Math.hypot(P(lng + 0.01, lat).x - start.x, P(lng + 0.01, lat).y - start.y) / (0.01 * 111320 * Math.cos(lat * Math.PI / 180));
       let at = { ...start }, h = heading, prev = null;

@@ -91,7 +91,7 @@ try {
     const tw = window.tw, c = tw.client;
     const before = new Set(tw.world.value.edges.map((e) => e.id));
     const p = tw.lngLatToPack(a[0], a[1]), q = tw.lngLatToPack(b[0], b[1]);
-    const r = await c.edit({ op: 'route', from: { kind: 'free', x: p.x, y: p.y, level: 0 }, to: { kind: 'free', x: q.x, y: q.y, level: 0 }, pis: [], single: false });
+    const r = await c.edit({ op: 'route', from: { kind: 'free', x: p.x, y: p.y, level: 0 }, to: { kind: 'free', x: q.x, y: q.y, level: 0 }, pis: [], tracks: 2 });
     if (!r.ok) return { error: r.issues.join(', ') };
     await new Promise((d) => setTimeout(d, 1500));
     const es = tw.world.value.edges.filter((e) => !before.has(e.id));

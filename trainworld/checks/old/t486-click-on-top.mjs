@@ -37,7 +37,7 @@ try {
     const { edit } = await import('/src/game/world.ts');
     const ll = window.tw.map.unproject([P.x, P.y]);
     const a = lngLatToPack(ll.lng, ll.lat), b = lngLatToPack(ll.lng - 0.012, ll.lat);
-    const r = await edit({ op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: 0 }, to: { kind: 'free', x: b.x, y: b.y, level: 0 }, pis: [], single: false });
+    const r = await edit({ op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: 0 }, to: { kind: 'free', x: b.x, y: b.y, level: 0 }, pis: [], tracks: 2 });
     return r.ok;
   }, P);
   await page.waitForTimeout(1500);
@@ -74,7 +74,7 @@ try {
     const pk = (x) => { const ll = m.unproject([x, y]); return lngLatToPack(ll.lng, ll.lat); };
     const before = new Set(window.tw.world.value.edges.map((e) => e.id));
     const a = pk(P.x + 200), b = pk(P.x - 200);
-    const r1 = await edit({ op: 'route', from: { kind: 'free', ...a, level: 0 }, to: { kind: 'free', ...b, level: 0 }, pis: [], single: false });
+    const r1 = await edit({ op: 'route', from: { kind: 'free', ...a, level: 0 }, to: { kind: 'free', ...b, level: 0 }, pis: [], tracks: 2 });
     const e = window.tw.world.value.edges.find((x) => !before.has(x.id));
     const r = r1.ok && e ? await edit({ op: 'addStation', at: { kind: 'edge', edge: e.id, ...pk(P.x) }, platform: 200, name: 'T486' }) : r1;
     return { ok: r.ok, issues: r.issues, x: P.x, y };

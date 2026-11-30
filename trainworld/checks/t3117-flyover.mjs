@@ -36,14 +36,14 @@ try {
     const res = [];
     const w0 = P(-3000, 0), e0 = P(3000, 0), b0 = P(1800, 2200), s0 = P(-1200, 0);
     const before = new Set(tw.world.value.nodes.keys());
-    res.push(await cl.edit({ op: 'route', from: { kind: 'free', ...w0, level: 0 }, to: { kind: 'free', ...e0, level: 0 }, pis: [], single: false }));
+    res.push(await cl.edit({ op: 'route', from: { kind: 'free', ...w0, level: 0 }, to: { kind: 'free', ...e0, level: 0 }, pis: [], tracks: 2 }));
     await pause(400);
     const main = tw.world.value.edges.find((e) => e.tracks === 2 && !before.has(e.a));
     res.push(await cl.edit({ op: 'addStation', at: { kind: 'edge', edge: main.id, ...s0 }, platform: 200, name: '' }));
     await pause(300);
     const S = near(s0);
     // T-3169: flyover target 20 km/h, the tightest flyover, which this check measures
-    res.push(await cl.edit({ op: 'route', from: { kind: 'node', node: S }, to: { kind: 'free', ...b0, level: 0 }, pis: [], single: false, ramp: true, design, flyover: 20 }));
+    res.push(await cl.edit({ op: 'route', from: { kind: 'node', node: S }, to: { kind: 'free', ...b0, level: 0 }, pis: [], tracks: 2, ramp: true, design, flyover: 20 }));
     await pause(500);
     const [W, E, B] = [near(w0), near(e0), near(b0)];
     let m = { ok: true }, b = { ok: true };

@@ -32,7 +32,7 @@ const draw = (xs, dy, opts) => page.evaluate(async ([c, xs, dy, opts]) => {
   const tw = window.tw, cl = tw.client, o = tw.lngLatToPack(c[0], c[1]);
   const k = 1 / Math.cos((c[1] * Math.PI) / 180);
   const P = (dx) => ({ x: o.x + dx * k, y: o.y + dy * k });
-  const r = await cl.edit({ op: 'route', from: { kind: 'free', ...P(xs[0]), level: 0 }, to: { kind: 'free', ...P(xs[1]), level: 0 }, pis: [], single: true, ...opts });
+  const r = await cl.edit({ op: 'route', from: { kind: 'free', ...P(xs[0]), level: 0 }, to: { kind: 'free', ...P(xs[1]), level: 0 }, pis: [], tracks: 1, ...opts });
   await new Promise((d) => setTimeout(d, 600));
   return { ok: r.ok, issues: JSON.stringify(r.issues ?? '').slice(0, 200) };
 }, [C, xs, dy, opts]);

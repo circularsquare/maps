@@ -55,10 +55,10 @@ try {
     const xy = PTS.map(([lng, lat]) => { const p = tw.lngLatToPack(lng, lat); return [p.x, p.y]; });
     const near = (p) => { let best = null, bd = 1e12; for (const n of tw.world.value.nodes.values()) { const d = Math.hypot(n.x - p[0], n.y - p[1]); if (d < bd) { bd = d; best = n.id; } } return best; };
     const log = [];
-    log.push((await c.edit({ op: 'route', from: { kind: 'free', x: xy[0][0], y: xy[0][1], level: 0 }, to: { kind: 'free', x: xy[1][0], y: xy[1][1], level: 0 }, pis: [], single: false, hsr: true, design: 320 }))?.ok);
+    log.push((await c.edit({ op: 'route', from: { kind: 'free', x: xy[0][0], y: xy[0][1], level: 0 }, to: { kind: 'free', x: xy[1][0], y: xy[1][1], level: 0 }, pis: [], tracks: 2, hsr: true, design: 320 }))?.ok);
     for (let k = 2; k < xy.length; k++) {
       await pause(250);
-      log.push((await c.edit({ op: 'route', from: { kind: 'node', node: near(xy[k - 1]) }, to: { kind: 'free', x: xy[k][0], y: xy[k][1], level: 0 }, pis: [], single: false, hsr: true, design: 320 }))?.ok);
+      log.push((await c.edit({ op: 'route', from: { kind: 'node', node: near(xy[k - 1]) }, to: { kind: 'free', x: xy[k][0], y: xy[k][1], level: 0 }, pis: [], tracks: 2, hsr: true, design: 320 }))?.ok);
     }
     await pause(500);
     for (const [k, p] of xy.entries()) { log.push((await c.edit({ op: 'addStation', at: { kind: 'node', node: near(p) }, platform: 400, name: 'ABCDEFG'[k] }))?.ok); await pause(150); }
@@ -67,7 +67,7 @@ try {
     // 400 m platform to join the running track, short of the 100 m lead
     const ef = tw.world.value.edges.find((e) => (e.a === stops[4] && e.b === stops[5]) || (e.a === stops[5] && e.b === stops[4]));
     const perM = 1 / Math.cos((PTS[4][1] * Math.PI) / 180), E = tw.world.value.nodes.get(stops[4]);
-    log.push(!!ef && (await c.edit({ op: 'route', from: { kind: 'edge', edge: ef.id, x: E.x + 280 * perM, y: E.y }, to: { kind: 'free', x: E.x + 280 * perM, y: E.y - 3000 * perM, level: 0 }, pis: [], single: false, hsr: false, design: 160 }))?.ok);
+    log.push(!!ef && (await c.edit({ op: 'route', from: { kind: 'edge', edge: ef.id, x: E.x + 280 * perM, y: E.y }, to: { kind: 'free', x: E.x + 280 * perM, y: E.y - 3000 * perM, level: 0 }, pis: [], tracks: 2, hsr: false, design: 160 }))?.ok);
     await pause(300);
     log.push((await c.edit({ op: 'constructAll' }))?.ok);
     await pause(600);

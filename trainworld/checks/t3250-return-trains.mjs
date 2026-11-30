@@ -39,11 +39,11 @@ try {
     const w = P(-half, 0), e = P(half, 0);
     const between = (W, E) => tw.world.value.edges.filter((x) => (x.a === W && x.b === E) || (x.a === E && x.b === W));
     // the south bow first (pack y grows north), then the north bow node to node
-    res.push(await cl.edit({ op: 'route', from: { kind: 'free', ...w, level: 0 }, to: { kind: 'free', ...e, level: 0 }, pis: [{ ...P(0, -bow), level: 0 }], single: true }));
+    res.push(await cl.edit({ op: 'route', from: { kind: 'free', ...w, level: 0 }, to: { kind: 'free', ...e, level: 0 }, pis: [{ ...P(0, -bow), level: 0 }], tracks: 1 }));
     await pause(400);
     const W = near(w), E = near(e);
     const south = between(W, E)[0];
-    res.push(await cl.edit({ op: 'route', from: { kind: 'node', node: W }, to: { kind: 'node', node: E }, pis: [{ ...P(0, bow), level: 0 }], single: true }));
+    res.push(await cl.edit({ op: 'route', from: { kind: 'node', node: W }, to: { kind: 'node', node: E }, pis: [{ ...P(0, bow), level: 0 }], tracks: 1 }));
     await pause(400);
     const north = between(W, E).find((x) => x.id !== south?.id);
     for (const n of [W, E]) { res.push(await cl.edit({ op: 'addStation', at: { kind: 'node', node: n }, platform: 200, name: '' })); await pause(200); }

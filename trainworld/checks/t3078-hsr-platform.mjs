@@ -30,7 +30,7 @@ try {
     const build = async (name, [a, b], extra) => {
       const [ax, ay] = xy(a), [bx, by] = xy(b);
       const before = new Set(tw.world.value.edges.map((e) => e.id));
-      const res = await c.edit({ op: 'route', from: { kind: 'free', x: ax, y: ay, level: 0 }, to: { kind: 'free', x: bx, y: by, level: 0 }, pis: [], single: false, ...extra });
+      const res = await c.edit({ op: 'route', from: { kind: 'free', x: ax, y: ay, level: 0 }, to: { kind: 'free', x: bx, y: by, level: 0 }, pis: [], tracks: 2, ...extra });
       await pause(400);
       await c.edit({ op: 'constructAll' });
       await pause(600);

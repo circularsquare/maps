@@ -104,17 +104,17 @@ try {
     const res = [];
     // the run A-M-B with its stations
     const A = P(-4000, 0), M = P(0, 0), B = P(4000, 0);
-    res.push(await cl.edit({ op: 'route', from: free(A), to: free(M), pis: [], single: false })); await pause(300);
+    res.push(await cl.edit({ op: 'route', from: free(A), to: free(M), pis: [], tracks: 2 })); await pause(300);
     const nA = near(A), nM = near(M);
-    res.push(await cl.edit({ op: 'route', from: at(nM), to: free(B), pis: [], single: false })); await pause(300);
+    res.push(await cl.edit({ op: 'route', from: at(nM), to: free(B), pis: [], tracks: 2 })); await pause(300);
     const nB = near(B);
     for (const n of [nA, nM, nB]) { res.push(await cl.edit({ op: 'addStation', at: at(n), platform: 160, name: '' })); await pause(200); }
     // the lone piece
-    res.push(await cl.edit({ op: 'route', from: free(P(-4000, 3000)), to: free(P(0, 3000)), pis: [], single: false })); await pause(300);
+    res.push(await cl.edit({ op: 'route', from: free(P(-4000, 3000)), to: free(P(0, 3000)), pis: [], tracks: 2 })); await pause(300);
     const iso = edgeOf(near(P(-4000, 3000)), near(P(0, 3000)));
     res.push(await cl.edit({ op: 'constructAll' })); await pause(500);
     // a blueprint stub
-    res.push(await cl.edit({ op: 'route', from: free(P(-4000, 6000)), to: free(P(0, 6000)), pis: [], single: false })); await pause(300);
+    res.push(await cl.edit({ op: 'route', from: free(P(-4000, 6000)), to: free(P(0, 6000)), pis: [], tracks: 2 })); await pause(300);
     const stub = edgeOf(near(P(-4000, 6000)), near(P(0, 6000)));
     const line = await cl.edit({ op: 'addLine', stops: [nA, nM, nB], name: 'Panel rebuild', colour: '#7b3fb3' });
     await pause(800);

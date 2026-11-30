@@ -22,7 +22,7 @@ try {
     const tw = window.tw, o = tw.lngLatToPack(-73.968, 40.778);
     const at = (x, y) => ({ kind: 'free', x: o.x + x, y: o.y + y, level: 0 });
     const before = new Set(tw.world.value.edges.map((e) => e.id));
-    const r = await tw.client.edit({ op: 'route', from: at(0, dy), to: at(500, dy + 500), pis: [{ x: o.x + 500, y: o.y + dy, level: 0, radius }], single: false, hsr, design: hsr ? 320 : undefined });
+    const r = await tw.client.edit({ op: 'route', from: at(0, dy), to: at(500, dy + 500), pis: [{ x: o.x + 500, y: o.y + dy, level: 0, radius }], tracks: 2, hsr, design: hsr ? 320 : undefined });
     const e = tw.world.value.edges.filter((x) => !before.has(x.id));
     return { ok: !!r?.ok, issues: JSON.stringify(r?.issues ?? r?.error ?? null), vmin: e.length ? Math.min(...e.map((x) => x.vminKmh)) : null, edges: e.length };
   }, [dy, radius, hsr]);

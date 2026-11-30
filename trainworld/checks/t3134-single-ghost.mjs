@@ -71,19 +71,19 @@ try {
     const ask = (req) => new Promise((res) => cl.preview(req, res));
     const sum = (a) => ({ ok: a.ok, issues: a.issues, n: a.speeds?.length, lanes: a.lanes ? [...a.lanes] : null, speeds: a.speeds ? [...a.speeds] : null });
     const out = {};
-    await cl.edit({ op: 'route', from: { kind: 'free', ...P(-3000, 0) }, to: { kind: 'free', ...P(5000, 0) }, pis: [], single: false });
+    await cl.edit({ op: 'route', from: { kind: 'free', ...P(-3000, 0) }, to: { kind: 'free', ...P(5000, 0) }, pis: [], tracks: 2 });
     await new Promise((d) => setTimeout(d, 500));
     const main = tw.world.value.edges.find((e) => e.tracks === 2);
     const to = { kind: 'free', ...P(3500, 1500) };
     const from = { kind: 'edge', edge: main.id, ...P(1000, 0) };
     for (const [name, single, quad] of [['single', true, false], ['double', false, false], ['quad', false, true]]) {
-      out[name] = sum(await ask({ from: { kind: 'free', ...P(-2500, -2500) }, to: { kind: 'free', ...P(-500, -1800) }, pis: [], single, quad, through: true }));
+      out[name] = sum(await ask({ from: { kind: 'free', ...P(-2500, -2500) }, to: { kind: 'free', ...P(-500, -1800) }, pis: [], tracks: quad ? 4 : single ? 1 : 2, through: true }));
     }
-    out.flyover = sum(await ask({ from, to, pis: [], single: false, ramp: true, through: true }));
-    out.flat = sum(await ask({ from, to, pis: [], single: false, through: true }));
-    out.singleBranch = sum(await ask({ from, to, pis: [], single: true, ramp: true, through: true }));
+    out.flyover = sum(await ask({ from, to, pis: [], tracks: 2, ramp: true, through: true }));
+    out.flat = sum(await ask({ from, to, pis: [], tracks: 2, through: true }));
+    out.singleBranch = sum(await ask({ from, to, pis: [], tracks: 1, ramp: true, through: true }));
     // a blueprint single edge, reshaped and dragged
-    await cl.edit({ op: 'route', from: { kind: 'free', ...P(-2000, -3500) }, to: { kind: 'free', ...P(0, -3500) }, pis: [], single: true });
+    await cl.edit({ op: 'route', from: { kind: 'free', ...P(-2000, -3500) }, to: { kind: 'free', ...P(0, -3500) }, pis: [], tracks: 1 });
     await new Promise((d) => setTimeout(d, 500));
     const se = tw.world.value.edges.find((e) => e.tracks === 1 && !e.built);
     out.reshape = se ? sum(await new Promise((res) => cl.previewEdge(se.id, [{ x: o.x - 1000, y: o.y - 200, level: 0 }], res))) : null;

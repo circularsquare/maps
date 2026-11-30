@@ -46,7 +46,7 @@ try {
     window.__t = { P, ll };
   }, [RC]);
   const jump = async (p, zoom) => { await page.evaluate(([p, z]) => window.tw.map.jumpTo({ center: window.__t.ll(window.__t.P(p[0], p[1])), zoom: z }), [p, zoom]); await settle(); };
-  const route = (from, to, extra) => page.evaluate(([from, to, extra]) => { const { P } = window.__t; return window.tw.client.edit({ op: 'route', from: { kind: 'free', ...P(...from), level: 0 }, to: { kind: 'free', ...P(...to), level: 0 }, pis: [], single: false, ramp: false, ...extra }); }, [from, to, extra]);
+  const route = (from, to, extra) => page.evaluate(([from, to, extra]) => { const { P } = window.__t; return window.tw.client.edit({ op: 'route', from: { kind: 'free', ...P(...from), level: 0 }, to: { kind: 'free', ...P(...to), level: 0 }, pis: [], tracks: 2, ramp: false, ...extra }); }, [from, to, extra]);
 
   // stations at a quarter and three quarters along piece `id` (as first drawn) and a line between them; the line's
   // id. A station splits its piece, so each goes on the piece of that kind nearest its point now.

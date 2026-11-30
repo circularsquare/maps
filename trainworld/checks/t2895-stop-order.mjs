@@ -166,10 +166,10 @@ try {
     const pause = (ms) => new Promise((d) => setTimeout(d, ms));
     const out = [];
     const xs = [-3000, 0, 1500, 3000, 6000];
-    out.push(await c.edit({ op: 'route', from: at(xs[0], 0), to: at(xs[1], 0), pis: [], single: false }));
-    for (let k = 2; k < xs.length; k++) { await pause(300); out.push(await c.edit({ op: 'route', from: { kind: 'node', node: near(xs[k - 1], 0) }, to: at(xs[k], 0), pis: [], single: false })); }
+    out.push(await c.edit({ op: 'route', from: at(xs[0], 0), to: at(xs[1], 0), pis: [], tracks: 2 }));
+    for (let k = 2; k < xs.length; k++) { await pause(300); out.push(await c.edit({ op: 'route', from: { kind: 'node', node: near(xs[k - 1], 0) }, to: at(xs[k], 0), pis: [], tracks: 2 })); }
     await pause(300);
-    out.push(await c.edit({ op: 'route', from: { kind: 'node', node: near(3000, 0) }, to: at(5600, 1500), pis: [], single: false }));
+    out.push(await c.edit({ op: 'route', from: { kind: 'node', node: near(3000, 0) }, to: at(5600, 1500), pis: [], tracks: 2 }));
     await pause(400);
     const st = { S: near(-3000, 0), T: near(0, 0), M: near(6000, 0), B: near(5600, 1500) };
     for (const [name, node] of Object.entries(st)) { out.push(await c.edit({ op: 'addStation', at: { kind: 'node', node }, platform: 200, name: `Check ${name}` })); await pause(200); }

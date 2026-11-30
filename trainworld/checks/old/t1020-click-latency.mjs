@@ -429,7 +429,7 @@ async function shots(page) {
     const near = (lng, lat) => { const p = tw.lngLatToPack(lng, lat); let best = null, bd = 1e12; for (const n of tw.world.value.nodes.values()) { const d = Math.hypot(n.x - p.x, n.y - p.y); if (d < bd) { bd = d; best = n.id; } } return best; };
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const a = tw.lngLatToPack(-73.93, 40.69), b = tw.lngLatToPack(-73.915, 40.70);
-    const r = await c.edit({ op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: -1 }, to: { kind: 'free', x: b.x, y: b.y, level: -1 }, pis: [], single: false });
+    const r = await c.edit({ op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: -1 }, to: { kind: 'free', x: b.x, y: b.y, level: -1 }, pis: [], tracks: 2 });
     res.push(r.ok); await wait(300);
     if (r.node !== undefined) { const n = tw.world.value.nodes.get(r.node); res.push((await c.edit({ op: 'moveNode', node: r.node, x: n.x + 150, y: n.y - 80 })).ok); await wait(300); }
     res.push((await c.edit({ op: 'addStation', at: { kind: 'node', node: near(-73.93, 40.69) }, platform: 200, name: '' })).ok); await wait(300);

@@ -44,10 +44,10 @@ try {
     const res = [];
     const go = async (op, ms = 400) => { const r = await cl.edit(op); res.push([op.op, r]); await pause(ms); return r; };
     const W = P(-3000, 0), E = P(3000, 0), S = P(-1200, 0), B = P(1800, 2200);
-    await go({ op: 'route', from: { kind: 'free', ...W, level: 0 }, to: { kind: 'free', ...E, level: 0 }, pis: [], single: false });
+    await go({ op: 'route', from: { kind: 'free', ...W, level: 0 }, to: { kind: 'free', ...E, level: 0 }, pis: [], tracks: 2 });
     const main = tw.world.value.edges.find((e) => e.tracks === 2);
     await go({ op: 'addStation', at: { kind: 'edge', edge: main.id, ...S }, platform: 200, name: '' });
-    await go({ op: 'route', from: { kind: 'node', node: near(S) }, to: { kind: 'free', ...B, level: 0 }, pis: [], single: false, ramp: true, design: 160, flyover: 20 }, 600);
+    await go({ op: 'route', from: { kind: 'node', node: near(S) }, to: { kind: 'free', ...B, level: 0 }, pis: [], tracks: 2, ramp: true, design: 160, flyover: 20 }, 600);
     for (const p of [W, E, B]) await go({ op: 'addStation', at: { kind: 'node', node: near(p) }, platform: 200, name: '' }, 200);
     await go({ op: 'constructAll' }, 500);
     const line = await go({ op: 'addLine', stops: [near(W), near(B)], name: 'Branch', colour: '#f28c00' }, 800);

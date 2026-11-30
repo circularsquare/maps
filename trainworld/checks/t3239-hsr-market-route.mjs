@@ -52,7 +52,7 @@ try {
     const nearIn = (set, p) => [...set].sort((m, n) => { const a = tw.world.value.nodes.get(m), b = tw.world.value.nodes.get(n); return Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y); })[0];
     const route = async (from, q, hsr) => {
       const b = ids();
-      await c.edit({ op: 'route', from, to: { kind: 'free', x: q.x, y: q.y, level: 1 }, pis: [], single: false, through: true, hsr });
+      await c.edit({ op: 'route', from, to: { kind: 'free', x: q.x, y: q.y, level: 1 }, pis: [], tracks: 2, through: true, hsr });
       await sleep(800);
       return new Set([...ids()].filter((i) => !b.has(i)));
     };

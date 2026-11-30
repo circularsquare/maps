@@ -33,7 +33,7 @@ try {
   // a blueprint where no tile is in yet
   const route = await page.evaluate(async () => {
     const tw = window.tw, a = tw.lngLatToPack(-73.90, 40.70), b = tw.lngLatToPack(-73.86, 40.72);
-    return tw.client.edit({ op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: -1 }, to: { kind: 'free', x: b.x, y: b.y, level: -1 }, pis: [], single: false });
+    return tw.client.edit({ op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: -1 }, to: { kind: 'free', x: b.x, y: b.y, level: -1 }, pis: [], tracks: 2 });
   });
   check(route.ok, 'blueprint drawn');
   await page.evaluate(() => window.tw.clock.setMultiple(100));

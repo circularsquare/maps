@@ -14,13 +14,13 @@ export const buildTest = (page) => page.evaluate(async (Y) => {
   const near = (p) => { const [x, y] = xy(p); let best = null, bd = 1e12; for (const n of tw.world.value.nodes.values()) { const d = Math.hypot(n.x - x, n.y - y); if (d < bd) { bd = d; best = n.id; } } return best; };
   const free = (p) => { const [x, y] = xy(p); return { kind: 'free', x, y, level: -1 }; };
   const steps = [];
-  steps.push(await c.edit({ op: 'route', from: free(Y.a), to: free(Y.j), pis: [], single: false }));
+  steps.push(await c.edit({ op: 'route', from: free(Y.a), to: free(Y.j), pis: [], tracks: 2 }));
   await pause(300);
-  steps.push(await c.edit({ op: 'route', from: { kind: 'node', node: near(Y.j) }, to: free(Y.b), pis: [], single: false }));
+  steps.push(await c.edit({ op: 'route', from: { kind: 'node', node: near(Y.j) }, to: free(Y.b), pis: [], tracks: 2 }));
   await pause(300);
-  steps.push(await c.edit({ op: 'route', from: { kind: 'node', node: near(Y.j) }, to: free(Y.c), pis: [], single: false }));
+  steps.push(await c.edit({ op: 'route', from: { kind: 'node', node: near(Y.j) }, to: free(Y.c), pis: [], tracks: 2 }));
   await pause(300);
-  steps.push(await c.edit({ op: 'route', from: free(Y.d), to: free(Y.e), pis: [], single: false }));
+  steps.push(await c.edit({ op: 'route', from: free(Y.d), to: free(Y.e), pis: [], tracks: 2 }));
   await pause(500);
   for (const p of [Y.a, Y.b, Y.c, Y.d, Y.e]) { await c.edit({ op: 'addStation', at: { kind: 'node', node: near(p) }, platform: 200, name: '' }); await pause(200); }
   await c.edit({ op: 'constructAll' });

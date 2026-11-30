@@ -60,9 +60,9 @@ try {
     const tw = window.tw, cl = tw.client, { P, near, station } = window.__q;
     const pause = (ms) => new Promise((d) => setTimeout(d, ms));
     const out = {};
-    out.route = (await cl.edit({ op: 'route', from: { kind: 'free', ...P(-3000, 0), level: 0 }, to: { kind: 'free', ...P(3000, 0), level: 0 }, pis: [], single: false, quad: false })).ok;
+    out.route = (await cl.edit({ op: 'route', from: { kind: 'free', ...P(-3000, 0), level: 0 }, to: { kind: 'free', ...P(3000, 0), level: 0 }, pis: [], tracks: 2 })).ok;
     await pause(800);
-    out.single = (await cl.edit({ op: 'route', from: { kind: 'free', ...P(-2000, 1500), level: 0 }, to: { kind: 'free', ...P(2000, 1500), level: 0 }, pis: [], single: true, quad: false })).ok;
+    out.single = (await cl.edit({ op: 'route', from: { kind: 'free', ...P(-2000, 1500), level: 0 }, to: { kind: 'free', ...P(2000, 1500), level: 0 }, pis: [], tracks: 1 })).ok;
     await pause(800);
     const ids = {};
     for (const [name, dx, dy, one] of [['West', -2000, 0, null], ['Mid', 0, 0, -20], ['East', 2000, 0, null], ['N West', -1500, 1500, null], ['N Mid', 0, 1500, -20], ['N East', 1500, 1500, null]]) {

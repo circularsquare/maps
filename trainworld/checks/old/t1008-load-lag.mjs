@@ -136,7 +136,7 @@ try {
         const tw = window.tw, c = tw.client, m = tw.map.getCenter();
         const p = tw.lngLatToPack(m.lng + 0.01 * k, m.lat + 0.004), q = tw.lngLatToPack(m.lng + 0.01 * k + 0.008, m.lat + 0.006);
         const t0 = performance.now();
-        if (kind === 'track') await c.edit({ op: 'route', from: { kind: 'free', x: p.x, y: p.y, level: -1 }, to: { kind: 'free', x: q.x, y: q.y, level: -1 }, pis: [], single: false });
+        if (kind === 'track') await c.edit({ op: 'route', from: { kind: 'free', x: p.x, y: p.y, level: -1 }, to: { kind: 'free', x: q.x, y: q.y, level: -1 }, pis: [], tracks: 2 });
         else {
           let best = null, bd = 1e12;
           for (const n of tw.world.value.nodes.values()) { const d = Math.hypot(n.x - q.x, n.y - q.y); if (d < bd) { bd = d; best = n.id; } }

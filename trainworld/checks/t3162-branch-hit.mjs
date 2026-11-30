@@ -35,7 +35,7 @@ try {
   }, [RC]);
   await page.evaluate(async () => {
     const { P } = window.__j, cl = window.tw.client;
-    await cl.edit({ op: 'route', from: { kind: 'free', ...P(-3000, 0), level: 0 }, to: { kind: 'free', ...P(3000, 0), level: 0 }, pis: [], single: false });
+    await cl.edit({ op: 'route', from: { kind: 'free', ...P(-3000, 0), level: 0 }, to: { kind: 'free', ...P(3000, 0), level: 0 }, pis: [], tracks: 2 });
   });
   await wait(800);
   await page.evaluate(async () => {

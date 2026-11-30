@@ -43,8 +43,8 @@ try {
   // two blueprints: tram track west, regular east
   await page.evaluate(async () => {
     const { P } = window.__t, cl = window.tw.client;
-    await cl.edit({ op: 'route', from: { kind: 'free', ...P(-1500, 0), level: 0 }, to: { kind: 'free', ...P(-300, 0), level: 0 }, pis: [], single: false, tram: true, ramp: false });
-    await cl.edit({ op: 'route', from: { kind: 'free', ...P(300, 0), level: 0 }, to: { kind: 'free', ...P(1500, 0), level: 0 }, pis: [], single: false });
+    await cl.edit({ op: 'route', from: { kind: 'free', ...P(-1500, 0), level: 0 }, to: { kind: 'free', ...P(-300, 0), level: 0 }, pis: [], tracks: 2, tram: true, ramp: false });
+    await cl.edit({ op: 'route', from: { kind: 'free', ...P(300, 0), level: 0 }, to: { kind: 'free', ...P(1500, 0), level: 0 }, pis: [], tracks: 2 });
   });
   await wait(1000);
   const edges = await page.evaluate(() => window.tw.world.value.edges.map((e) => ({ id: e.id, kind: e.kind ?? 0, tracks: e.tracks, built: e.built, hsr: !!e.hsr })));

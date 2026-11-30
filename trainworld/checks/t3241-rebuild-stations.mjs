@@ -59,13 +59,13 @@ const build = (xs, dy, stops, extra) => page.evaluate(async ([c, xs, dy, stops, 
   for (let i = 1; i < xs.length; i++) {
     const pis = xs[i].corner ? [{ ...P(xs[i].corner[0], dy + xs[i].corner[1]), level: 0 }] : [];
     const x = xs[i].x ?? xs[i];
-    res.push(await cl.edit({ op: 'route', from, to: { kind: 'free', ...P(x), level: 0 }, pis, single: false })); await pause(250);
+    res.push(await cl.edit({ op: 'route', from, to: { kind: 'free', ...P(x), level: 0 }, pis, tracks: 2 })); await pause(250);
     from = { kind: 'node', node: near(P(x)) };
   }
   const xOf = (v) => v.x ?? v;
   const nodes = xs.map((v) => near(P(xOf(v))));
   if (extra) {
-    res.push(await cl.edit({ op: 'route', from: { kind: 'node', node: nodes[extra.from] }, to: { kind: 'free', ...P(extra.to[0], dy + extra.to[1]), level: 0 }, pis: [], single: false })); await pause(250);
+    res.push(await cl.edit({ op: 'route', from: { kind: 'node', node: nodes[extra.from] }, to: { kind: 'free', ...P(extra.to[0], dy + extra.to[1]), level: 0 }, pis: [], tracks: 2 })); await pause(250);
   }
   const st = stops.map((i) => nodes[i]);
   for (const n of st) { res.push(await cl.edit({ op: 'addStation', at: { kind: 'node', node: n }, platform: 160, name: '' })); await pause(200); }

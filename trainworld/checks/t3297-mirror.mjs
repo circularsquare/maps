@@ -103,7 +103,7 @@ if (!SIM_ONLY) {
       const res = [];
       const go = async (op, ms = 300) => { const r = await cl.edit(op); res.push([op.op + (op.name ? ' ' + op.name : ''), r]); await pause(ms); return r; };
       const W = P(-3000, 0), E = P(3000, 0), M = P(-1200, 0), Y = P(800, 0), Yend = P(-400, 1500), F = P(-200, -2400), S = P(-2200, 0), Send = P(-2700, 1200);
-      await go({ op: 'route', from: { kind: 'free', ...W, level: 0 }, to: { kind: 'free', ...E, level: 0 }, pis: [], single: false }, 500);
+      await go({ op: 'route', from: { kind: 'free', ...W, level: 0 }, to: { kind: 'free', ...E, level: 0 }, pis: [], tracks: 2 }, 500);
       const main = () => tw.world.value.edges.find((e) => e.tracks === 2);
       await go({ op: 'addStation', at: { kind: 'edge', edge: main().id, ...M }, platform: 200, name: '' });
       // the Y and the single branch leave from the main's piece under their point
@@ -111,9 +111,9 @@ if (!SIM_ONLY) {
         const loc = tw.toLocal(...(() => { const q = tw.packToLngLat(p.x, p.y); return Array.isArray(q) ? q : [q.lng, q.lat]; })());
         return edgeAt({ lx: loc[0], ly: loc[1] });
       };
-      await go({ op: 'route', from: { kind: 'edge', edge: pieceAt(Y), ...Y }, to: { kind: 'free', ...Yend, level: 0 }, pis: [], single: false }, 500);
-      await go({ op: 'route', from: { kind: 'node', node: near(M) }, to: { kind: 'free', ...F, level: 0 }, pis: [], single: false, ramp: true, design: 160, flyover: 20 }, 600);
-      await go({ op: 'route', from: { kind: 'edge', edge: pieceAt(S), ...S }, to: { kind: 'free', ...Send, level: 0 }, pis: [], single: true }, 500);
+      await go({ op: 'route', from: { kind: 'edge', edge: pieceAt(Y), ...Y }, to: { kind: 'free', ...Yend, level: 0 }, pis: [], tracks: 2 }, 500);
+      await go({ op: 'route', from: { kind: 'node', node: near(M) }, to: { kind: 'free', ...F, level: 0 }, pis: [], tracks: 2, ramp: true, design: 160, flyover: 20 }, 600);
+      await go({ op: 'route', from: { kind: 'edge', edge: pieceAt(S), ...S }, to: { kind: 'free', ...Send, level: 0 }, pis: [], tracks: 1 }, 500);
       const ends = [W, E, Yend, F, Send].map(near);
       for (const n of ends) await go({ op: 'addStation', at: { kind: 'node', node: n }, platform: 200, name: '' }, 200);
       await go({ op: 'constructAll' }, 500);

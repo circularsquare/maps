@@ -40,7 +40,7 @@ try {
   const del = await page.evaluate(async () => {
     const tw = window.tw, c = tw.client;
     const a = tw.lngLatToPack(-73.97, 40.64), b = { x: a.x + 4000, y: a.y };
-    await c.edit({ op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: 0 }, to: { kind: 'free', x: b.x, y: b.y, level: 0 }, pis: [], single: false });
+    await c.edit({ op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: 0 }, to: { kind: 'free', x: b.x, y: b.y, level: 0 }, pis: [], tracks: 2 });
     const w0 = tw.world.value;
     const near = (x, y) => [...w0.nodes.values()].reduce((m, n) => (Math.hypot(n.x - x, n.y - y) < Math.hypot(m.x - x, m.y - y) ? n : m));
     const n0 = near(a.x, a.y).id, n1 = near(b.x, b.y).id;
@@ -84,7 +84,7 @@ try {
   const end = await page.evaluate(async () => {
     const tw = window.tw, c = tw.client;
     const a = tw.lngLatToPack(-73.97, 40.62);
-    await c.edit({ op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: 2 }, to: { kind: 'free', x: a.x + 1500, y: a.y, level: 2 }, pis: [], single: false });
+    await c.edit({ op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: 2 }, to: { kind: 'free', x: a.x + 1500, y: a.y, level: 2 }, pis: [], tracks: 2 });
     const n = [...tw.world.value.nodes.values()].find((m) => Math.hypot(m.x - a.x - 1500, m.y - a.y) < 1);
     return { id: n.id, level: n.level, lng: n.lng, lat: n.lat };
   });

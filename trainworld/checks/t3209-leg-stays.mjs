@@ -37,7 +37,7 @@ try {
   }, [RC]);
   await page.evaluate(async () => {
     const { P } = window.__j, cl = window.tw.client;
-    await cl.edit({ op: 'route', from: { kind: 'free', ...P(-3000, 0), level: 0 }, to: { kind: 'free', ...P(3000, 0), level: 0 }, pis: [], single: false });
+    await cl.edit({ op: 'route', from: { kind: 'free', ...P(-3000, 0), level: 0 }, to: { kind: 'free', ...P(3000, 0), level: 0 }, pis: [], tracks: 2 });
   });
   await wait(800);
   await page.evaluate(async () => {
@@ -70,7 +70,7 @@ try {
     await cl.edit({ op: 'addStation', at: { kind: 'edge', edge: main.id, ...s0 }, platform: 200, name: '' });
     await pause(300);
     const S = near(s0);
-    const r = await cl.edit({ op: 'route', from: { kind: 'node', node: S }, to: { kind: 'free', ...P(1800, 2200), level: 0 }, pis: [], single: false, ramp: true, design: 160, flyover: 20 });
+    const r = await cl.edit({ op: 'route', from: { kind: 'node', node: S }, to: { kind: 'free', ...P(1800, 2200), level: 0 }, pis: [], tracks: 2, ramp: true, design: 160, flyover: 20 });
     await pause(600);
     const w = tw.world.value, legs = w.edges.filter((e) => e.tracks === 1 && e.oneWay);
     const mid = (e) => { const a = w.nodes.get(e.a), b = w.nodes.get(e.b); return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
@@ -89,7 +89,7 @@ try {
     // a double from the north west, ending on the leg's loose end node (its second node)
     const w = tw.world.value, e = w.edges.find((x) => x.id === leg), n = w.nodes.get(e.b);
     const A = w.nodes.get(e.a), B = w.nodes.get(e.b), mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2, dx = A.x - B.x, dy = A.y - B.y, dl = Math.hypot(dx, dy);
-    const res = await cl.edit({ op: 'route', from: { kind: 'free', x: mx + (dx / dl) * 1500 + 120, y: my + (dy / dl) * 1500 + 120, level: 0 }, to: { kind: 'edge', edge: leg, x: mx, y: my }, pis: [], single: false, design: 60 });
+    const res = await cl.edit({ op: 'route', from: { kind: 'free', x: mx + (dx / dl) * 1500 + 120, y: my + (dy / dl) * 1500 + 120, level: 0 }, to: { kind: 'edge', edge: leg, x: mx, y: my }, pis: [], tracks: 2, design: 60 });
     await new Promise((r) => setTimeout(r, 1000));
     return { ok: res.ok, issues: JSON.stringify(res.issues) };
   }, [info.leg, info.a]);

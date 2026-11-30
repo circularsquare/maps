@@ -63,7 +63,7 @@ async function buildAll(page) {
         const from = i === 1 ? end(s.pts[0]) : { kind: 'node', node: nodes[i - 1] };
         // two stations of a line built before: on its track, nothing to build
         if (!(q.at && s.pts[i - 1].at)) {
-          const r = await c.edit({ op: 'route', from, to: end(q), pis: [], single: false });
+          const r = await c.edit({ op: 'route', from, to: end(q), pis: [], tracks: 2 });
           if (r && r.ok === false) log.push(`${s.name}: route ${i} refused ${r.reason ?? r.error ?? ''}`);
           await pause(250);
         }
@@ -71,7 +71,7 @@ async function buildAll(page) {
         nodes.push(q.at ? ref(q.at) : near(pack(q.p)));
       }
       if (s.loop) {
-        await c.edit({ op: 'route', from: { kind: 'node', node: nodes[nodes.length - 1] }, to: { kind: 'node', node: nodes[0] }, pis: [], single: false });
+        await c.edit({ op: 'route', from: { kind: 'node', node: nodes[nodes.length - 1] }, to: { kind: 'node', node: nodes[0] }, pis: [], tracks: 2 });
         await pause(250);
       }
       await pause(300);

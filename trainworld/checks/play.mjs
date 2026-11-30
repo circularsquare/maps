@@ -440,8 +440,8 @@ const EDIT = async (item) => {
     // every step's refusal, named, so the first cause shows (a station on a crossing, then the line's path)
     const issues = [];
     const step = async (what, op) => { const a = await send(op); if (a?.ok === false) issues.push(`${what}: ${(a.issues ?? []).join(', ')}`); return a; };
-    await step('track 1', { op: 'route', from: free(pts[0]), to: free(pts[1]), pis: [], single: false });
-    for (let k = 2; k < pts.length; k++) await step(`track ${k}`, { op: 'route', from: { kind: 'node', node: mine(pts[k - 1]) }, to: free(pts[k]), pis: [], single: false });
+    await step('track 1', { op: 'route', from: free(pts[0]), to: free(pts[1]), pis: [], tracks: 2 });
+    for (let k = 2; k < pts.length; k++) await step(`track ${k}`, { op: 'route', from: { kind: 'node', node: mine(pts[k - 1]) }, to: free(pts[k]), pis: [], tracks: 2 });
     for (const [k, p] of pts.entries()) await step(`station ${k + 1}`, { op: 'addStation', at: { kind: 'node', node: mine(p) }, platform: 200, name: '' });
     await step('construct', { op: 'constructAll' });
     const r = await step('line', { op: 'addLine', stops: pts.map(mine), name: name ?? 'Check', colour: '#0a7d3b' });

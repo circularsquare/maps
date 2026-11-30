@@ -31,7 +31,7 @@ try {
     const free = (p) => ({ kind: 'free', x: p.x, y: p.y, level: -1 });
     const at = (n) => ({ kind: 'node', node: n });
     const res = [];
-    const go = async (from, to) => { res.push(await cl.edit({ op: 'route', from, to, pis: [], single: false })); await pause(300); };
+    const go = async (from, to) => { res.push(await cl.edit({ op: 'route', from, to, pis: [], tracks: 2 })); await pause(300); };
     await go(free(pts[0]), free(pts[1]));
     const nodes = [near(pts[0]), near(pts[1])];
     for (let k = 2; k < 8; k++) { await go(at(nodes[k - 1]), free(pts[k])); nodes.push(near(pts[k])); }

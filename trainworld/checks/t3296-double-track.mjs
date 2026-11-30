@@ -50,7 +50,7 @@ const build = (xs, dy, construct, hsr = false) => page.evaluate(async ([c, xs, d
   const res = [];
   let from = { kind: 'free', ...P(xs[0]), level: 0 };
   for (let i = 1; i < xs.length; i++) {
-    res.push(await cl.edit({ op: 'route', from, to: { kind: 'free', ...P(xs[i]), level: 0 }, pis: [], single: !hsr, hsr })); await pause(250);
+    res.push(await cl.edit({ op: 'route', from, to: { kind: 'free', ...P(xs[i]), level: 0 }, pis: [], tracks: hsr ? 2 : 1, hsr })); await pause(250);
     from = { kind: 'node', node: near(P(xs[i])) };
   }
   const st = hsr ? [] : xs.map((x) => near(P(x)));

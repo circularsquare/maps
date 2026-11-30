@@ -49,7 +49,7 @@ try {
     const route = async (a, b, free) => {
       const [bx, by] = xy(b);
       const from = free ? { kind: 'free', x: xy(a)[0], y: xy(a)[1], level: 0 } : { kind: 'node', node: near(a) };
-      log.push((await c.edit({ op: 'route', from, to: { kind: 'free', x: bx, y: by, level: 0 }, pis: [], single: false }))?.ok);
+      log.push((await c.edit({ op: 'route', from, to: { kind: 'free', x: bx, y: by, level: 0 }, pis: [], tracks: 2 }))?.ok);
       await pause(300);
     };
     await route(T, J, true);

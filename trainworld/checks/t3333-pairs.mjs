@@ -48,7 +48,7 @@ try {
   }, [RC]);
   const made = await page.evaluate(async () => {
     const tw = window.tw, cl = tw.client, { P, near } = window.__q;
-    const r = await cl.edit({ op: 'route', from: { kind: 'free', ...P(-3000, 0), level: 0 }, to: { kind: 'free', ...P(3000, 0), level: 0 }, pis: [], single: false, quad: true });
+    const r = await cl.edit({ op: 'route', from: { kind: 'free', ...P(-3000, 0), level: 0 }, to: { kind: 'free', ...P(3000, 0), level: 0 }, pis: [], tracks: 4 });
     await new Promise((d) => setTimeout(d, 800));
     const y0 = P(0, 0).y, ids = [];
     for (const dx of [-2000, 0, 2000]) {

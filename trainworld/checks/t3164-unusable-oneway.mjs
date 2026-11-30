@@ -37,10 +37,10 @@ try {
     const tw = window.tw, cl = tw.client, { P, node } = window.__u;
     const pause = (ms) => new Promise((d) => setTimeout(d, ms));
     const res = [];
-    res.push(await cl.edit({ op: 'route', from: { kind: 'free', ...P(-1500, 0), level: 0 }, to: { kind: 'free', ...P(0, 0), level: 0 }, pis: [], single: true, design: 60 }));
+    res.push(await cl.edit({ op: 'route', from: { kind: 'free', ...P(-1500, 0), level: 0 }, to: { kind: 'free', ...P(0, 0), level: 0 }, pis: [], tracks: 1, design: 60 }));
     await pause(400);
     const B = node(P(0, 0)), before = new Set(tw.world.value.edges.map((e) => e.id));
-    res.push(await cl.edit({ op: 'route', from: { kind: 'node', node: B }, to: { kind: 'free', ...P(1500, 0), level: 0 }, pis: [], single: true, design: 60 }));
+    res.push(await cl.edit({ op: 'route', from: { kind: 'node', node: B }, to: { kind: 'free', ...P(1500, 0), level: 0 }, pis: [], tracks: 1, design: 60 }));
     await pause(400);
     res.push(await cl.edit({ op: 'constructAll' }));
     await pause(800);

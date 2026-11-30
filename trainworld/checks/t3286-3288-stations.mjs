@@ -47,8 +47,8 @@ try {
   const r1 = await page.evaluate(async ([P]) => {
     const { tw, c, pause, xy, free, near, stations, edgeAt } = window.H;
     const issues = [];
-    let a = await c.edit({ op: 'route', from: free(P[0]), to: free(P[1]), pis: [], single: false }); issues.push(...(a.issues ?? [])); await pause(300);
-    for (let k = 2; k < P.length; k++) { a = await c.edit({ op: 'route', from: { kind: 'node', node: near(P[k - 1]) }, to: free(P[k]), pis: [], single: false }); issues.push(...(a.issues ?? [])); await pause(300); }
+    let a = await c.edit({ op: 'route', from: free(P[0]), to: free(P[1]), pis: [], tracks: 2 }); issues.push(...(a.issues ?? [])); await pause(300);
+    for (let k = 2; k < P.length; k++) { a = await c.edit({ op: 'route', from: { kind: 'node', node: near(P[k - 1]) }, to: free(P[k]), pis: [], tracks: 2 }); issues.push(...(a.issues ?? [])); await pause(300); }
     const pieces = tw.world.value.edges.length;
     const e = edgeAt([P[0][0] + (P[1][0] - P[0][0]) * 1.4, P[0][1]]);
     const [x, y] = xy([P[0][0] + (P[1][0] - P[0][0]) * 1.4, P[0][1]]);
@@ -87,7 +87,7 @@ try {
   const r4 = await page.evaluate(async ([R]) => {
     const { tw, c, pause, xy, free, near, stations, edgeAt } = window.H;
     const add = async (p, name) => { const a = await c.edit({ op: 'addStation', at: { kind: 'node', node: near(p) }, platform: 100, name }); await pause(250); return a; };
-    for (const row of R) { const a = await c.edit({ op: 'route', from: free(row[0]), to: free(row[1]), pis: [], single: false }); await pause(300); if (!a.ok) return { err: 'route' }; }
+    for (const row of R) { const a = await c.edit({ op: 'route', from: free(row[0]), to: free(row[1]), pis: [], tracks: 2 }); await pause(300); if (!a.ok) return { err: 'route' }; }
     const s = [await add(R[0][0], 'Alpha'), await add(R[1][0], 'Beta'), await add(R[2][0], 'Gamma')];
     await pause(500);
     return { ok: s.map((x) => x.ok), names: stations().map((x) => [x.name, !!x.named]) };

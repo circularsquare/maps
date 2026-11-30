@@ -37,7 +37,7 @@ try {
       const xy = [0, 3, 6, 9, 12].map((km) => at(lng + km * dLng, lat));
       for (let i = 0; i + 1 < xy.length; i++) {
         const from = i === 0 ? { kind: 'free', x: xy[0][0], y: xy[0][1], level: -1 } : { kind: 'node', node: near(xy[i]) };
-        const r = await c.edit({ op: 'route', from, to: { kind: 'free', x: xy[i + 1][0], y: xy[i + 1][1], level: -1 }, pis: [], single: true, tram, street: false });
+        const r = await c.edit({ op: 'route', from, to: { kind: 'free', x: xy[i + 1][0], y: xy[i + 1][1], level: -1 }, pis: [], tracks: 1, tram, street: false });
         if (!r.ok) throw new Error(`${name}: route refused ${JSON.stringify(r.issues ?? r)}`);
         await pause(400);
       }

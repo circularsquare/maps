@@ -38,7 +38,7 @@ try {
   const edge = await page.evaluate(async ([A, B]) => {
     const tw = window.tw, a = tw.lngLatToPack(...A), b = tw.lngLatToPack(...B);
     const before = new Set(tw.world.value.edges.map((e) => e.id));
-    const r = await tw.client.edit({ op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: 0 }, to: { kind: 'free', x: b.x, y: b.y, level: 0 }, pis: [], single: false });
+    const r = await tw.client.edit({ op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: 0 }, to: { kind: 'free', x: b.x, y: b.y, level: 0 }, pis: [], tracks: 2 });
     return r?.ok ? tw.world.value.edges.find((e) => !before.has(e.id))?.id ?? null : null;
   }, [A, B]);
   if (edge === null) throw new Error('the blueprint piece was not placed');

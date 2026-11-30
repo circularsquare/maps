@@ -9,7 +9,7 @@ import { cloneName, cloneSymbol } from "../game/cloneNames";
 import { capTransfer, faresOf, FERRY_FARE_KEYS, kindFares, MEDIUM, tidyHsr, tidyTransfer } from "../game/fareCurve";
 import { FARE_BASELINE, FARE_E, keepOwn } from "../game/income";
 import { type Clip, type SaveHeader } from "./saveFile";
-import type { EditOp, PaidFor, PiInput, RouteAsk, RouteEnd, StationAt } from "./protocol";
+import { MAX_TRACKS, type EditOp, type PaidFor, type PiInput, type RouteAsk, type RouteEnd, type StationAt } from "./protocol";
 
 /** `add_station`'s kind for a station placed on an edge, the click and its ghost alike: 2 places it off the track as an
  * anchor, the edge left whole (T-4037); 4 would split the edge, as stations were placed before. */
@@ -780,6 +780,8 @@ export function reshapeFor(a: TrackApi, r: { design?: number; hsr?: boolean }) {
 /** `r`'s settings set on the track model, and its ends, points and tracks as `TrackApi.add_route`
  * and `preview_route` take them. */
 export function routeArgs(a: TrackApi, r: RouteAsk): [Float64Array, Float64Array, number, boolean] {
+  // an ask from outside the typed code (a check script, a stale caller) with no count would reach the model as 0 tracks and build nothing
+  if (!r.busway && !(Number.isInteger(r.tracks) && r.tracks >= 1 && r.tracks <= MAX_TRACKS)) throw new Error(`route ask: tracks must be a whole number from 1 to ${MAX_TRACKS}, got ${r.tracks}`);
   a.set_route_tangent(!!r.through);
   a.set_design_speed(designOf(r));
   a.set_flyover_speed(r.flyover ?? 80);

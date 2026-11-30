@@ -35,15 +35,15 @@ try {
     const near = (p) => { let best = null, bd = 1e12; for (const n of tw.world.value.nodes.values()) { const d = Math.hypot(n.x - p.x, n.y - p.y); if (d < bd) { bd = d; best = n.id; } } return best; };
     const pi = (p) => [{ x: p.x, y: p.y, level: -1 }];
     const res = [], nodes = [];
-    res.push(await cl.edit({ op: 'route', from: { kind: 'free', x: mids[0].x, y: mids[0].y, level: -1 }, to: { kind: 'free', x: mids[1].x, y: mids[1].y, level: -1 }, pis: pi(corners[0]), single: true }));
+    res.push(await cl.edit({ op: 'route', from: { kind: 'free', x: mids[0].x, y: mids[0].y, level: -1 }, to: { kind: 'free', x: mids[1].x, y: mids[1].y, level: -1 }, pis: pi(corners[0]), tracks: 1 }));
     await pause(300);
     nodes.push(near(mids[0]), near(mids[1]));
     for (const k of [2, 3]) {
-      res.push(await cl.edit({ op: 'route', from: { kind: 'node', node: nodes[k - 1] }, to: { kind: 'free', x: mids[k].x, y: mids[k].y, level: -1 }, pis: pi(corners[k - 1]), single: true }));
+      res.push(await cl.edit({ op: 'route', from: { kind: 'node', node: nodes[k - 1] }, to: { kind: 'free', x: mids[k].x, y: mids[k].y, level: -1 }, pis: pi(corners[k - 1]), tracks: 1 }));
       await pause(300);
       nodes.push(near(mids[k]));
     }
-    res.push(await cl.edit({ op: 'route', from: { kind: 'node', node: nodes[3] }, to: { kind: 'node', node: nodes[0] }, pis: pi(corners[3]), single: true }));
+    res.push(await cl.edit({ op: 'route', from: { kind: 'node', node: nodes[3] }, to: { kind: 'node', node: nodes[0] }, pis: pi(corners[3]), tracks: 1 }));
     await pause(500);
     for (const n of nodes) { res.push(await cl.edit({ op: 'addStation', at: { kind: 'node', node: n }, platform: 200, name: '' })); await pause(200); }
     res.push(await cl.edit({ op: 'constructAll' }));

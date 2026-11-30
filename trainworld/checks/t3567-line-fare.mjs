@@ -54,7 +54,7 @@ try {
     // Fast T-4253 check on a new NY game: build one line, test 10x save/load and the US$1,000 base fare refusal
     const lineNum = await page.evaluate(async () => {
       const a = window.tw.lngLatToPack(-73.99, 40.75), b = window.tw.lngLatToPack(-73.97, 40.75);
-      const r = await window.tw.client.edit({ op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: -1 }, to: { kind: 'free', x: b.x, y: b.y, level: -1 }, pis: [], single: false });
+      const r = await window.tw.client.edit({ op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: -1 }, to: { kind: 'free', x: b.x, y: b.y, level: -1 }, pis: [], tracks: 2 });
       if (!r.ok) throw Error('route: ' + JSON.stringify(r));
       const nodes = window.tw.world.value.save.stations;
       const edge = window.tw.world.value.edges[0];

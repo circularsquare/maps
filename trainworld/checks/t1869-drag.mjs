@@ -31,11 +31,11 @@ try {
     const pi = { x: a.x + 400, y: a.y }, b = { x: pi.x + 400 * Math.cos(Math.PI / 3), y: pi.y + 400 * Math.sin(Math.PI / 3) };
     const ids = () => new Set(tw.world.value.edges.map((e) => e.id));
     let before = ids();
-    await c.edit({ op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: 0 }, to: { kind: 'free', x: b.x, y: b.y, level: 0 }, pis: [{ x: pi.x, y: pi.y, level: 0 }], single: false });
+    await c.edit({ op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: 0 }, to: { kind: 'free', x: b.x, y: b.y, level: 0 }, pis: [{ x: pi.x, y: pi.y, level: 0 }], tracks: 2 });
     const curve = tw.world.value.edges.find((e) => !before.has(e.id))?.id ?? null;
     const s0 = { x: a.x, y: a.y - 700 }, s1 = { x: a.x + 600, y: a.y - 700 };
     before = ids();
-    await c.edit({ op: 'route', from: { kind: 'free', x: s0.x, y: s0.y, level: 0 }, to: { kind: 'free', x: s1.x, y: s1.y, level: 0 }, pis: [], single: false });
+    await c.edit({ op: 'route', from: { kind: 'free', x: s0.x, y: s0.y, level: 0 }, to: { kind: 'free', x: s1.x, y: s1.y, level: 0 }, pis: [], tracks: 2 });
     const straight = tw.world.value.edges.find((e) => !before.has(e.id))?.id ?? null;
     const st = straight === null ? null : await c.edit({ op: 'addStation', at: { kind: 'edge', edge: straight, x: a.x + 300, y: a.y - 700 }, platform: 200, name: '' });
     const station = tw.world.value.save.stations.at(-1)?.num ?? null;

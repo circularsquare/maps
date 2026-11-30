@@ -58,9 +58,9 @@ try {
     const at = (n) => ({ kind: 'node', node: n });
     const res = [];
     const A = P(-4000, 0), M = P(0, 0), B = P(4000, 0);
-    res.push(await cl.edit({ op: 'route', from: free(A), to: free(M), pis: [], single: false })); await pause(300);
+    res.push(await cl.edit({ op: 'route', from: free(A), to: free(M), pis: [], tracks: 2 })); await pause(300);
     const nA = near(A), nM = near(M);
-    res.push(await cl.edit({ op: 'route', from: at(nM), to: free(B), pis: [], single: false })); await pause(300);
+    res.push(await cl.edit({ op: 'route', from: at(nM), to: free(B), pis: [], tracks: 2 })); await pause(300);
     const nB = near(B);
     for (const n of [nA, nM, nB]) { res.push(await cl.edit({ op: 'addStation', at: at(n), platform: 160, name: '' })); await pause(200); }
     res.push(await cl.edit({ op: 'constructAll' })); await pause(500);
@@ -205,7 +205,7 @@ try {
     const res = [];
     let from = { kind: 'free', x: pts[0].x, y: pts[0].y, level: 0 };
     for (const p of pts.slice(1)) {
-      res.push(await cl.edit({ op: 'route', from, to: { kind: 'free', x: p.x, y: p.y, level: 0 }, pis: [], single: false })); await pause(300);
+      res.push(await cl.edit({ op: 'route', from, to: { kind: 'free', x: p.x, y: p.y, level: 0 }, pis: [], tracks: 2 })); await pause(300);
       from = { kind: 'node', node: near(p) };
     }
     const ends = [near(pts[0]), near(pts[3])];

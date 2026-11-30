@@ -63,6 +63,9 @@ export type StationAt = (
  * station beside a road, a port on a shore with its berth in the water. Pack metres. */
 export type RoadStationAt = { kind: "brt"; x: number; y: number; heading: number } | { kind: "port"; x: number; y: number; bx: number; by: number };
 
+/** The most tracks side by side one piece, station or tool covers (the sim's `MAX_TRACKS`). */
+export const MAX_TRACKS = 16;
+
 /** A route turning at the clicked points `pis`; a junction it makes is flat (T-080). `tracks`: 1 to 16 side by side
  * (T-3968; a busway is always 2). `through` (T-418): a route with no PIs from a heading to open ground is one tangent
  * arc. `design` (T-817): the design speed its curves are laid out for, km/h; 160 when absent. */

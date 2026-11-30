@@ -30,7 +30,7 @@ try {
     const near = (lng, lat) => { const p = P(lng, lat); let best = null, bd = 1e12; for (const n of tw.world.value.nodes.values()) { const d = Math.hypot(n.x - p.x, n.y - p.y); if (d < bd) bd = d, best = n.id; } return best; };
     const free = (lng, lat) => ({ kind: 'free', ...P(lng, lat), level: 0 });
     const out = [];
-    const route = async (from, to, pis = []) => { const r = await c.edit({ op: 'route', from, to, pis, single: false }); out.push(r?.ok ?? false); await pause(300); };
+    const route = async (from, to, pis = []) => { const r = await c.edit({ op: 'route', from, to, pis, tracks: 2 }); out.push(r?.ok ?? false); await pause(300); };
     // the curve, constructed, then a blueprint piece on from its end (a joint of unlike track)
     const pi = P(-73.930, 40.652);
     await route(free(-73.955, 40.640), free(-73.905, 40.640), [{ x: pi.x, y: pi.y, level: 0 }]);
@@ -149,7 +149,7 @@ try {
     const tw = window.tw, w = tw.world.value, ll = (n) => { const o = tw.world.value.nodes.get(n); return [o.lng, o.lat]; };
     const e = w.edges.find((e) => { const [a, b] = [ll(e.a), ll(e.b)]; return Math.abs(a[1] - 40.672) < 1e-4 && Math.abs(b[1] - 40.672) < 1e-4 && Math.min(a[0], b[0]) < -73.9085 && Math.max(a[0], b[0]) > -73.9085; });
     const from = tw.lngLatToPack(-73.9085, 40.672), to = tw.lngLatToPack(-73.9068, 40.6727);
-    const r = await tw.client.edit({ op: 'route', from: { kind: 'edge', edge: e.id, x: from.x, y: from.y }, to: { kind: 'free', x: to.x, y: to.y, level: 0 }, pis: [], single: false });
+    const r = await tw.client.edit({ op: 'route', from: { kind: 'edge', edge: e.id, x: from.x, y: from.y }, to: { kind: 'free', x: to.x, y: to.y, level: 0 }, pis: [], tracks: 2 });
     await new Promise((d) => setTimeout(d, 800));
     const added = tw.world.value.edges.filter((x) => !w.edges.some((o) => o.id === x.id));
     const s = added.map((x) => ({ id: x.id, m: x.lengthM, a: ll(x.a), b: ll(x.b) })).find((x) => Math.max(x.a[1], x.b[1]) > 40.6722);

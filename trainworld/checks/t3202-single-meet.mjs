@@ -39,7 +39,7 @@ try {
     const xy = (p) => { const q = tw.lngLatToPack(p[0], p[1]); return [q.x, q.y]; };
     const near = (p) => { const [x, y] = xy(p); let best = null, bd = 1e12; for (const n of tw.world.value.nodes.values()) { const d = Math.hypot(n.x - x, n.y - y); if (d < bd) { bd = d; best = n.id; } } return best; };
     const free = (p) => { const [x, y] = xy(p); return { kind: 'free', x, y, level: 0 }; };
-    const route = await c.edit({ op: 'route', from: free(A), to: free(B), pis: [], single: true });
+    const route = await c.edit({ op: 'route', from: free(A), to: free(B), pis: [], tracks: 1 });
     await pause(400);
     for (const p of [A, B]) { await c.edit({ op: 'addStation', at: { kind: 'node', node: near(p) }, platform: 200, name: '' }); await pause(200); }
     await c.edit({ op: 'constructAll' });

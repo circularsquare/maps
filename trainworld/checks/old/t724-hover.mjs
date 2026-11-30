@@ -96,7 +96,7 @@ try {
           const ll = window.tw.map.unproject([200, 800]);
           const a = lngLatToPack(ll.lng, ll.lat), b = lngLatToPack(ll.lng + 0.01, ll.lat + 0.003);
           const before = window.tw.overlay.renderer.net;
-          const r = await edit({ op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: 0 }, to: { kind: 'free', x: b.x, y: b.y, level: 0 }, pis: [], single: false });
+          const r = await edit({ op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: 0 }, to: { kind: 'free', x: b.x, y: b.y, level: 0 }, pis: [], tracks: 2 });
           for (let i = 0; i < 100 && window.tw.overlay.renderer.net === before; i++) await new Promise((res) => setTimeout(res, 20));
           return r.ok && window.tw.overlay.renderer.net !== before;
         });

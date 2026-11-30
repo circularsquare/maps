@@ -39,7 +39,7 @@ try {
   const made = await page.evaluate(async () => {
     const tw = window.tw, c = tw.client, a = tw.lngLatToPack(-73.968, 40.778);
     const pi = { x: a.x + 400, y: a.y }, b = { x: pi.x + 400 * Math.cos(Math.PI / 3), y: pi.y + 400 * Math.sin(Math.PI / 3) };
-    await c.edit({ op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: 0 }, to: { kind: 'free', x: b.x, y: b.y, level: 0 }, pis: [{ x: pi.x, y: pi.y, level: 0 }], single: false });
+    await c.edit({ op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: 0 }, to: { kind: 'free', x: b.x, y: b.y, level: 0 }, pis: [{ x: pi.x, y: pi.y, level: 0 }], tracks: 2 });
     const e = tw.world.value.edges.at(-1);
     return { a: e.a, b: e.b };
   });

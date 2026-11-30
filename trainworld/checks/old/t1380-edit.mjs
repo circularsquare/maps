@@ -126,12 +126,12 @@ try {
       const pack = (dLng, dLat) => tw.lngLatToPack(k.at[0] + dLng, k.at[1] + dLat);
       const node = (id) => w().nodes.get(id);
       let op = null;
-      if (step === 'add') { const a = pack(0, 0), b = pack(0.004, 0.001); op = { op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: 0 }, to: { kind: 'free', x: b.x, y: b.y, level: 0 }, pis: [], single: false }; }
-      else if (step === 'extend') { const b = pack(0.008, -0.001); op = { op: 'route', from: { kind: 'node', node: k.end }, to: { kind: 'free', x: b.x, y: b.y, level: 0 }, pis: [], single: false }; }
+      if (step === 'add') { const a = pack(0, 0), b = pack(0.004, 0.001); op = { op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: 0 }, to: { kind: 'free', x: b.x, y: b.y, level: 0 }, pis: [], tracks: 2 }; }
+      else if (step === 'extend') { const b = pack(0.008, -0.001); op = { op: 'route', from: { kind: 'node', node: k.end }, to: { kind: 'free', x: b.x, y: b.y, level: 0 }, pis: [], tracks: 2 }; }
       else if (step === 'station') op = { op: 'addStation', at: { kind: 'node', node: k.end }, platform: 200, name: '' };
       else if (step === 'station2') op = { op: 'addStation', at: { kind: 'node', node: k.start }, platform: 200, name: '' };
       else if (step === 'moveStation') { const n = node(k.end); op = { op: 'moveNode', node: k.end, x: n.x + 150, y: n.y + 60 }; }
-      else if (step === 'add2') { const n = node(k.start); op = { op: 'route', from: { kind: 'free', x: n.x, y: n.y + 33, level: 0 }, to: { kind: 'free', x: n.x - 300, y: n.y + 400, level: 0 }, pis: [], single: false }; }
+      else if (step === 'add2') { const n = node(k.start); op = { op: 'route', from: { kind: 'free', x: n.x, y: n.y + 33, level: 0 }, to: { kind: 'free', x: n.x - 300, y: n.y + 400, level: 0 }, pis: [], tracks: 2 }; }
       else if (step === 'station3') op = { op: 'addStation', at: { kind: 'node', node: k.near }, platform: 200, name: '' };
       else if (step === 'construct') op = { op: 'constructAll' };
       else if (step === 'link' || step === 'unlink') {

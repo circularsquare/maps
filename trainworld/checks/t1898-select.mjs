@@ -81,7 +81,7 @@ try {
       const o = tw.lngLatToPack(lng, lat);
       const pts = [0, 1, 2, 3].map((i) => ({ x: o.x + i * 500, y: o.y }));
       const before = ids();
-      let a = await c.edit({ op: 'route', from: { kind: 'free', ...pts[0], level: 0 }, to: { kind: 'free', ...pts[1], level: 0 }, pis: [], single: false });
+      let a = await c.edit({ op: 'route', from: { kind: 'free', ...pts[0], level: 0 }, to: { kind: 'free', ...pts[1], level: 0 }, pis: [], tracks: 2 });
       if (!a.ok) continue;
       const nodes = [];
       const e0 = tw.world.value.edges.find((e) => !before.has(e.id));
@@ -89,7 +89,7 @@ try {
       const run = [e0.id];
       for (const k of [2, 3]) {
         const b = ids();
-        a = await c.edit({ op: 'route', from: { kind: 'node', node: nodes.at(-1) }, to: { kind: 'free', ...pts[k], level: 0 }, pis: [], single: false });
+        a = await c.edit({ op: 'route', from: { kind: 'node', node: nodes.at(-1) }, to: { kind: 'free', ...pts[k], level: 0 }, pis: [], tracks: 2 });
         if (!a.ok) break;
         const e = tw.world.value.edges.find((x) => !b.has(x.id));
         run.push(e.id);
@@ -97,7 +97,7 @@ try {
       }
       if (run.length < 3) continue;
       const b = ids();
-      a = await c.edit({ op: 'route', from: { kind: 'free', x: o.x + 650, y: o.y + 200, level: 0 }, to: { kind: 'free', x: o.x + 850, y: o.y + 200, level: 0 }, pis: [], single: true });
+      a = await c.edit({ op: 'route', from: { kind: 'free', x: o.x + 650, y: o.y + 200, level: 0 }, to: { kind: 'free', x: o.x + 850, y: o.y + 200, level: 0 }, pis: [], tracks: 1 });
       if (!a.ok) continue;
       const single = newEdge(b);
       const se = tw.world.value.edges.find((e) => e.id === single);
@@ -193,12 +193,12 @@ try {
     const ids = () => new Set(tw.world.value.edges.map((e) => e.id));
     const q0 = { x: o.x - 2000, y: o.y - 2500 }, q1 = { x: o.x + 1000, y: o.y - 2500 };
     let b = ids();
-    let a = await c.edit({ op: 'route', from: { kind: 'free', ...q0, level: 0 }, to: { kind: 'free', ...q1, level: 0 }, pis: [], single: false, through: true, design: 320, hsr: true });
+    let a = await c.edit({ op: 'route', from: { kind: 'free', ...q0, level: 0 }, to: { kind: 'free', ...q1, level: 0 }, pis: [], tracks: 2, through: true, design: 320, hsr: true });
     if (!a.ok) return { err: 'straight ' + a.issues.join() };
     const straight = tw.world.value.edges.find((e) => !b.has(e.id)).id, joint = a.node;
     b = ids();
     const off = 15 * Math.PI / 180;
-    a = await c.edit({ op: 'route', from: { kind: 'node', node: joint }, to: { kind: 'free', x: q1.x + 5000 * Math.cos(off), y: q1.y - 5000 * Math.sin(off), level: 0 }, pis: [], single: false, through: true, design: 320, hsr: true });
+    a = await c.edit({ op: 'route', from: { kind: 'node', node: joint }, to: { kind: 'free', x: q1.x + 5000 * Math.cos(off), y: q1.y - 5000 * Math.sin(off), level: 0 }, pis: [], tracks: 2, through: true, design: 320, hsr: true });
     if (!a.ok) return { err: 'curve ' + a.issues.join() };
     const curve = tw.world.value.edges.find((e) => !b.has(e.id)).id;
     return { straight, curve, joint };

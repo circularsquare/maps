@@ -31,7 +31,7 @@ try {
       const xy = [0, 3, 6, 9].map((km) => at(lng + km * dLng, lat));
       for (let i = 0; i < 3; i++) {
         const from = i === 0 ? { kind: 'free', x: xy[0][0], y: xy[0][1], level: 0 } : { kind: 'node', node: near(xy[i]) };
-        await c.edit({ op: 'route', from, to: { kind: 'free', x: xy[i + 1][0], y: xy[i + 1][1], level: 0 }, pis: [], single: false });
+        await c.edit({ op: 'route', from, to: { kind: 'free', x: xy[i + 1][0], y: xy[i + 1][1], level: 0 }, pis: [], tracks: 2 });
         await pause(400);
       }
       for (const [k, p] of xy.entries()) { await c.edit({ op: 'addStation', at: { kind: 'node', node: near(p) }, platform: 200, name: `${name} ${k + 1}` }); await pause(250); }

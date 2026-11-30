@@ -118,7 +118,7 @@ try {
   };
   // a main along y = dy, and a branch drawn from (0, dy) toward `to` with the tool; Esc after
   const branch = async (dy, to, name, setup) => {
-    await page.evaluate(async ([dy]) => { const { P } = window.__t; await window.tw.client.edit({ op: 'route', from: { kind: 'free', ...P(-3000, dy), level: 0 }, to: { kind: 'free', ...P(4000, dy), level: 0 }, pis: [], single: false }); }, [dy]);
+    await page.evaluate(async ([dy]) => { const { P } = window.__t; await window.tw.client.edit({ op: 'route', from: { kind: 'free', ...P(-3000, dy), level: 0 }, to: { kind: 'free', ...P(4000, dy), level: 0 }, pis: [], tracks: 2 }); }, [dy]);
     await wait(800);
     await setUi({ ...setup, tool: 'track' });
     await jump([900, dy + to[1] / 3], 14.6);

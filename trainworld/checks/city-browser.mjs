@@ -314,8 +314,8 @@ async function checkZone(page, errors, id, C, out, result) {
   if (C.water) {
   const water = await page.evaluate(async ([p, q]) => {
     const t = window.tw, a = t.lngLatToPack(p[0], p[1]), b = t.lngLatToPack(q[0], q[1]);
-    const g = await t.client.edit({ op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: 0 }, to: { kind: 'free', x: b.x, y: b.y, level: 0 }, pis: [], single: false });
-    const u = await t.client.edit({ op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: -2 }, to: { kind: 'free', x: b.x, y: b.y, level: -2 }, pis: [], single: false });
+    const g = await t.client.edit({ op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: 0 }, to: { kind: 'free', x: b.x, y: b.y, level: 0 }, pis: [], tracks: 2 });
+    const u = await t.client.edit({ op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: -2 }, to: { kind: 'free', x: b.x, y: b.y, level: -2 }, pis: [], tracks: 2 });
     if (u.ok) await t.client.edit({ op: 'undo' });
     if (g.ok) await t.client.edit({ op: 'undo' });
     return { ground: g.ok ? 'accepted' : JSON.stringify(g).slice(0, 200), tunnel: u.ok };
@@ -337,7 +337,7 @@ async function checkZone(page, errors, id, C, out, result) {
     const nodes = [];
     for (let i = 1; i < path.length; i++) {
       const from = i === 1 ? { kind: 'free', x: path[0].x, y: path[0].y, level: -2 } : { kind: 'node', node: nodes.at(-1) };
-      await run({ op: 'route', from, to: { kind: 'free', x: path[i].x, y: path[i].y, level: -2 }, pis: [], single: false });
+      await run({ op: 'route', from, to: { kind: 'free', x: path[i].x, y: path[i].y, level: -2 }, pis: [], tracks: 2 });
       const e = t.world.value.edges.at(-1);
       if (i === 1) nodes.push(e.a);
       nodes.push(e.b);

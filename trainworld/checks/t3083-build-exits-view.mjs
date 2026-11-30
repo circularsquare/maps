@@ -28,7 +28,7 @@ try {
     const free = (p) => ({ kind: 'free', x: p.x, y: p.y, level: -1 });
     const at = (n) => ({ kind: 'node', node: n });
     const A = P(-1500, 0), B = P(1500, 0);
-    await cl.edit({ op: 'route', from: free(A), to: free(B), pis: [], single: false });
+    await cl.edit({ op: 'route', from: free(A), to: free(B), pis: [], tracks: 2 });
     await pause(400);
     const nA = near(A), nB = near(B);
     for (const n of [nA, nB]) { await cl.edit({ op: 'addStation', at: at(n), platform: 160, name: '' }); await pause(200); }

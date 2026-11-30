@@ -48,7 +48,7 @@ try {
       const lon = 11.28 + rnd() * 0.22, lat = 47.25 + rnd() * 0.05, ang = rnd() * 2 * Math.PI, len = 300 + rnd() * 200;
       const p = tw.lngLatToPack(lon, lat), q = { x: p.x + Math.cos(ang) * len, y: p.y + Math.sin(ang) * len };
       const before = await quoted();
-      const r = await tw.client.edit({ op: 'route', from: { kind: 'free', x: p.x, y: p.y, level: 0 }, to: { kind: 'free', x: q.x, y: q.y, level: 0 }, pis: [], single: false });
+      const r = await tw.client.edit({ op: 'route', from: { kind: 'free', x: p.x, y: p.y, level: 0 }, to: { kind: 'free', x: q.x, y: q.y, level: 0 }, pis: [], tracks: 2 });
       if (!r.ok) { skipped++; issues[r.issues?.[0]] = (issues[r.issues?.[0]] ?? 0) + 1; continue; }
       const after = await quoted();
       if (after.wet > before.wet) { skipped++; continue; }

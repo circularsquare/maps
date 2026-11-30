@@ -45,21 +45,21 @@ try {
     const near = (p) => { const [x, y] = xy(p); let best = null, bd = 1e12; for (const n of tw.world.value.nodes.values()) { const d = Math.hypot(n.x - x, n.y - y); if (d < bd) { bd = d; best = n.id; } } return best; };
     const free = (p) => { const [x, y] = xy(p); return { kind: 'free', x, y, level: 0 }; };
     const ok = [];
-    ok.push((await c.edit({ op: 'route', from: free(A), to: free(M), pis: [], single: true }))?.ok);
+    ok.push((await c.edit({ op: 'route', from: free(A), to: free(M), pis: [], tracks: 1 }))?.ok);
     await pause(300);
-    ok.push((await c.edit({ op: 'route', from: { kind: 'node', node: near(M) }, to: free(B), pis: [], single: true }))?.ok);
+    ok.push((await c.edit({ op: 'route', from: { kind: 'node', node: near(M) }, to: free(B), pis: [], tracks: 1 }))?.ok);
     await pause(300);
-    ok.push((await c.edit({ op: 'route', from: free(C), to: free(D), pis: [], single: false }))?.ok);
+    ok.push((await c.edit({ op: 'route', from: free(C), to: free(D), pis: [], tracks: 2 }))?.ok);
     await pause(300);
-    ok.push((await c.edit({ op: 'route', from: free(E), to: free(F), pis: [], single: false, tram: true }))?.ok);
+    ok.push((await c.edit({ op: 'route', from: free(E), to: free(F), pis: [], tracks: 2, tram: true }))?.ok);
     await pause(300);
     for (const [p, q, single] of [[H0, G, true], [G, H1, false], [J0, J, true], [J, K, true], [K, K1, false]]) {
       const from = tw.world.value.nodes.size && [...tw.world.value.nodes.values()].some((n) => Math.hypot(n.x - xy(p)[0], n.y - xy(p)[1]) < 1) ? { kind: 'node', node: near(p) } : free(p);
-      ok.push((await c.edit({ op: 'route', from, to: free(q), pis: [], single }))?.ok);
+      ok.push((await c.edit({ op: 'route', from, to: free(q), pis: [], tracks: single ? 1 : 2 }))?.ok);
       await pause(300);
     }
     for (let k = 0; k + 1 < P.length; k++) {
-      ok.push((await c.edit({ op: 'route', from: k ? { kind: 'node', node: near(P[k]) } : free(P[0]), to: free(P[k + 1]), pis: [], single: true }))?.ok);
+      ok.push((await c.edit({ op: 'route', from: k ? { kind: 'node', node: near(P[k]) } : free(P[0]), to: free(P[k + 1]), pis: [], tracks: 1 }))?.ok);
       await pause(300);
     }
     for (const p of [A, M, B, C, D, G, J, ...P]) { await c.edit({ op: 'addStation', at: { kind: 'node', node: near(p) }, platform: 200, name: '' }); await pause(200); }

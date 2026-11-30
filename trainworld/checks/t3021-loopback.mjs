@@ -37,7 +37,7 @@ try {
     const free = (p) => ({ kind: 'free', x: p.x, y: p.y, level: lv });
     const at = (n) => ({ kind: 'node', node: n });
     const res = [];
-    const go = async (from, to, ps) => { res.push(await cl.edit({ op: 'route', from, to, pis: ps, single: false })); await pause(300); };
+    const go = async (from, to, ps) => { res.push(await cl.edit({ op: 'route', from, to, pis: ps, tracks: 2 })); await pause(300); };
     const A = P(-4000, 0), B = P(-2000, 0), M = P(0, 0), J = P(1000, 0), L = P(2000, 750), K = P(3150, 375);
     await go(free(A), free(B), []);
     const nA = near(A), nB = near(B);
@@ -198,7 +198,7 @@ try {
     const free = (p) => ({ kind: 'free', x: p.x, y: p.y, level: lv });
     const at = (n) => ({ kind: 'node', node: n });
     const res = [];
-    const go = async (from, to, ps) => { res.push(await cl.edit({ op: 'route', from, to, pis: ps, single: false })); await pause(300); };
+    const go = async (from, to, ps) => { res.push(await cl.edit({ op: 'route', from, to, pis: ps, tracks: 2 })); await pause(300); };
     const A = P(-4000, 0), B = P(-2000, 0), M = P(0, 0), J = P(1000, 0), L = P(2000, 750), K = P(3150, 375);
     await go(free(A), free(B), []);
     const nA = near(A), nB = near(B);

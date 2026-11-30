@@ -33,9 +33,9 @@ try {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const pts = [[-73.99, 40.75], [-73.83, 40.70], [-73.64, 40.72]].map(([lng, lat]) => tw.lngLatToPack(lng, lat));
     const near = (p) => [...tw.world.value.nodes.values()].sort((m, n) => Math.hypot(m.x - p.x, m.y - p.y) - Math.hypot(n.x - p.x, n.y - p.y))[0].id;
-    const r0 = await c.edit({ op: 'route', from: { kind: 'free', x: pts[0].x, y: pts[0].y, level: 1 }, to: { kind: 'free', x: pts[1].x, y: pts[1].y, level: 1 }, pis: [], single: false, through: true, hsr: true });
+    const r0 = await c.edit({ op: 'route', from: { kind: 'free', x: pts[0].x, y: pts[0].y, level: 1 }, to: { kind: 'free', x: pts[1].x, y: pts[1].y, level: 1 }, pis: [], tracks: 2, through: true, hsr: true });
     await sleep(500);
-    const r1 = await c.edit({ op: 'route', from: { kind: 'node', node: near(pts[1]) }, to: { kind: 'free', x: pts[2].x, y: pts[2].y, level: 1 }, pis: [], single: false, through: true, hsr: true });
+    const r1 = await c.edit({ op: 'route', from: { kind: 'node', node: near(pts[1]) }, to: { kind: 'free', x: pts[2].x, y: pts[2].y, level: 1 }, pis: [], tracks: 2, through: true, hsr: true });
     await sleep(500);
     for (const p of pts) { await c.edit({ op: 'addStation', at: { kind: 'node', node: near(p) }, platform: 200, name: '' }); await sleep(250); }
     const built = await c.edit({ op: 'constructAll' });

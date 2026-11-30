@@ -24,7 +24,7 @@ try {
     const P = (dx, dy) => ({ x: o.x + dx, y: o.y + 3000 + dy });
     const pause = (ms) => new Promise((d) => setTimeout(d, ms));
     const r = {};
-    r.route = (await cl.edit({ op: 'route', from: { kind: 'free', ...P(-2000, 0), level: 0 }, to: { kind: 'free', ...P(2000, 0), level: 0 }, pis: [], single: true, quad: false })).ok;
+    r.route = (await cl.edit({ op: 'route', from: { kind: 'free', ...P(-2000, 0), level: 0 }, to: { kind: 'free', ...P(2000, 0), level: 0 }, pis: [], tracks: 1 })).ok;
     await pause(800);
     const near = (x, y) => { const w0 = tw.world.value; let best = null, bd = 1e9; for (const e of w0.edges) { const a = w0.nodes.get(e.a), b = w0.nodes.get(e.b); const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1))); const d = Math.hypot(a.x + t * dx - x, a.y + t * dy - y); if (d < bd) { bd = d; best = e; } } return best; };
     const ids = [];

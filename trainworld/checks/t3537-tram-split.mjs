@@ -72,7 +72,7 @@ try {
     const tw = window.tw, P = ([lng, lat]) => { const p = tw.lngLatToPack(lng, lat); return { kind: 'free', x: p.x, y: p.y, level: 0 }; };
     const out = [];
     for (const [a, b] of [ends.d1, ends.d2]) {
-      out.push((await tw.client.edit({ op: 'route', from: P(a), to: P(b), pis: [], single: false, tram: true })).ok);
+      out.push((await tw.client.edit({ op: 'route', from: P(a), to: P(b), pis: [], tracks: 2, tram: true })).ok);
       await new Promise((r) => setTimeout(r, 600));
     }
     const w = tw.world.value, near = ([lng, lat]) => [...w.nodes.values()].sort((p, q) => Math.hypot(p.lng - lng, p.lat - lat) - Math.hypot(q.lng - lng, q.lat - lat))[0].id;
@@ -196,11 +196,11 @@ try {
     const bad = [];
     const ed = async (op) => { const r = await cl.edit(op); if (!r.ok) bad.push(op.op + ':' + (r.issues ?? []).join(',')); await pause(400); return r; };
     // N(0,2000) double to A(0,1000); two singles A to B(0,0), each joined to one track so each runs one way; B double to S(-1500,0)
-    await ed({ op: 'route', from: free(P(0, 2000)), to: free(P(0, 1000)), pis: [], single: false, tram: true });
-    await ed({ op: 'route', from: free(P(0, 0)), to: free(P(-1500, 0)), pis: [], single: false, tram: true });
+    await ed({ op: 'route', from: free(P(0, 2000)), to: free(P(0, 1000)), pis: [], tracks: 2, tram: true });
+    await ed({ op: 'route', from: free(P(0, 0)), to: free(P(-1500, 0)), pis: [], tracks: 2, tram: true });
     const A = node(P(0, 1000)), B = node(P(0, 0));
-    await ed({ op: 'route', from: { kind: 'node', node: A }, to: { kind: 'node', node: B }, pis: [{ ...P(-250, 500), level: 0 }], single: true, tram: true, join: [o.x - 2, o.y + 1000, o.x, o.y + 2] });
-    await ed({ op: 'route', from: { kind: 'node', node: A }, to: { kind: 'node', node: B }, pis: [{ ...P(250, 500), level: 0 }], single: true, tram: true, join: [o.x + 2, o.y + 1000, o.x, o.y - 2] });
+    await ed({ op: 'route', from: { kind: 'node', node: A }, to: { kind: 'node', node: B }, pis: [{ ...P(-250, 500), level: 0 }], tracks: 1, tram: true, join: [o.x - 2, o.y + 1000, o.x, o.y + 2] });
+    await ed({ op: 'route', from: { kind: 'node', node: A }, to: { kind: 'node', node: B }, pis: [{ ...P(250, 500), level: 0 }], tracks: 1, tram: true, join: [o.x + 2, o.y + 1000, o.x, o.y - 2] });
     const st = {};
     for (const [k, dx, dy, end] of [['N', 0, 2000, true], ['A', 0, 1300, false], ['W', -250, 500, false], ['E', 250, 500, false], ['L', -700, 0, false], ['S', -1500, 0, true]]) {
       const p = P(dx, dy);
@@ -288,7 +288,7 @@ try {
       const e = ends.get(loose.id)[0], o = w.nodes.get(e.a === loose.id ? e.b : e.a);
       const p = tw.lngLatToPack(loose.lng, loose.lat), q = tw.lngLatToPack(o.lng, o.lat), L = Math.hypot(p.x - q.x, p.y - q.y);
       const out = { before: status(), far: Math.round(Math.hypot((loose.lng - ar.lng) * 109000, (loose.lat - ar.lat) * 111000)) };
-      const x = await tw.client.edit({ op: 'route', from: { kind: 'node', node: loose.id }, to: { kind: 'free', x: p.x + ((p.x - q.x) / L) * 300, y: p.y + ((p.y - q.y) / L) * 300, level: 0 }, pis: [], single: false, tram: true });
+      const x = await tw.client.edit({ op: 'route', from: { kind: 'node', node: loose.id }, to: { kind: 'free', x: p.x + ((p.x - q.x) / L) * 300, y: p.y + ((p.y - q.y) / L) * 300, level: 0 }, pis: [], tracks: 2, tram: true });
       await pause(2500);
       out.extended = x.ok ? status() : 'refused ' + (x.issues ?? []).join(',');
       const c = await tw.client.edit({ op: 'constructAll' });
