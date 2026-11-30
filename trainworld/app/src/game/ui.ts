@@ -77,6 +77,8 @@ export interface DisplaySettings {
   bubbleOpacity: number;
   /** T-1565: the station ridership circles' size, as a multiple of their own (0.5-2; map/stationCircles.ts) */
   stationCircleSize: number;
+  /** T-4850: the station dots' size, as a multiple of their own (0.5-2; map/stationGeometry.ts `stationRadii`) */
+  stationDotSize: number;
   /** T-795: how fine the bubbles are, in steps of one aggregation level: 0 groups trips as before
    * the setting existed (res 8 from zoom 11.8 in), 1 is a level finer (the default), and the finest
    * res 9 is never passed (map/demandOverlay.ts `bubbleLevel`) */
@@ -179,6 +181,7 @@ const DEFAULT_DISPLAY: DisplaySettings = {
   bubbleSize: 1,
   bubbleOpacity: 0.7,
   stationCircleSize: 1,
+  stationDotSize: 1,
   bubbleDetail: 1,
   bubbleColours: "mode",
   rampFrom: DEFAULT_RAMP.from,

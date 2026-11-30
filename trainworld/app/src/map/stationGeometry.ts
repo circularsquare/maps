@@ -238,9 +238,10 @@ export function waysFrom(p: ArrayLike<number>, x: number, y: number): [Float32Ar
 
 /** Dots are this much wider in radius than T-189's (T-313, T-322). */
 const DOT_GROW = 1.65 * 0.8;
-/** Dot radius in CSS px, ordinary and transfer stations; a dot also covers the lines through it. */
-export function stationRadii(zoom: number): [number, number] {
-  return [DOT_GROW * interp(zoom, [[9, 1.3], [11, 3.2667], [12, 3.8], [15, 5.6]]), DOT_GROW * interp(zoom, [[9, 1.8], [11, 4.2667], [12, 5], [15, 7.2]])];
+/** Dot radius in CSS px, ordinary and transfer stations, times the size setting `scale` (T-4850); a dot also covers the lines through it. */
+export function stationRadii(zoom: number, scale = 1): [number, number] {
+  const k = DOT_GROW * scale;
+  return [k * interp(zoom, [[9, 1.3], [11, 3.2667], [12, 3.8], [15, 5.6]]), k * interp(zoom, [[9, 1.8], [11, 4.2667], [12, 5], [15, 7.2]])];
 }
 /** Zoomed out, a connector between two dots (T-313): its white is this share of an ordinary dot's
  * white radius, either side of its middle, with the dots' own rim along both sides (0.35 in T-313,

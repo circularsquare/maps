@@ -119,6 +119,8 @@ export function SettingsTab() {
           {t("settingsTab.transitModes")}
         </Check>
       </div>
+      <div class="h">{t("settingsTab.stationDots")}</div>
+      <Slider label={t("settingsTab.dotSize")} min={0.5} max={2} step={0.05} value={d.stationDotSize} percent set={(v) => setDisplay("stationDotSize", v)} />
       <div class="h">{t("settingsTab.stationCircles")}</div>
       <Slider label={t("settingsTab.circleSize")} min={0.5} max={2} step={0.05} value={d.stationCircleSize} percent set={(v) => setDisplay("stationCircleSize", v)} />
       <div class="h">{t("settingsTab.show")}</div>

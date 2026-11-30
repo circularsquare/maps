@@ -169,6 +169,8 @@ export interface DrawOptions {
   hotStops?: number[];
   /** T-1248: lines, track and trains drawn this many times their width; absent: 1 */
   lineScale?: number;
+  /** T-4850: station dots drawn this many times their radius; absent: 1 */
+  dotScale?: number;
   /** T-1567: every train one pill, white with a rim of its line's colour (the start menu's logo) */
   hollowTrains?: boolean;
   /** T-1700: every box this many px narrower on each side (the start menu's logo) */

@@ -352,6 +352,7 @@ const overlay = new Overlay(map, renderer, () => {
     // T-3890: the hovered stop's place, and the selected stop's
     hotStops: [...hot().stops, ...(sel?.kind === "busStop" && world.peek() ? busPlaceOf(world.peek()!, Number(sel.stop))?.stops.map((s) => s.id) ?? [] : [])],
     lineScale: d.lineWidth, // T-1248
+    dotScale: d.stationDotSize, // T-4850
   };
 });
 onHot(() => overlay.invalidate()); // T-730: what the pointer is on lightens

@@ -2184,6 +2184,8 @@
   "settingsTab.sound": "Sound",
   "settingsTab.startAgain": "Start again",
   "settingsTab.stationCircles": "Station circles",
+  "settingsTab.stationDots": "Station dots",
+  "settingsTab.dotSize": "Size",
   "settingsTab.stationNames": "Station names",
   "settingsTab.stations": "Stations",
   "settingsTab.sun": "Sun",
