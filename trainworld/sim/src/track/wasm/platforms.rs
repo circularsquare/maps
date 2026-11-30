@@ -154,7 +154,7 @@ impl TrackApi {
                 // another stop's pick: that stop served one way
                 (Some(t), true) => {
                     settle_picks(net, id, &mut d, Some((t, false)));
-                    self.run(Op::Line { id, data: Some(d) })
+                    self.run_line_turnbacks(id, d, None)
                 }
                 // its other platform a stop's pick: a stop served both ways (the pick goes as it becomes a stop)
                 (Some(_), false) => self.add_platform(id, station, None, None, None),
@@ -184,7 +184,7 @@ impl TrackApi {
             if !settle_stops(net, id, &mut d, Some((p, false))) {
                 return self.refuse(Issue::LinePath { line: id });
             }
-            return self.run(Op::Line { id, data: Some(d) });
+            return self.run_line_turnbacks(id, d, None);
         } else {
             return self.take_stop(id, station);
         }
@@ -194,7 +194,7 @@ impl TrackApi {
         if !settle_stops(net, id, &mut d, None) {
             return self.refuse(Issue::LinePath { line: id });
         }
-        self.run(Op::Line { id, data: Some(d) })
+        self.run_line_turnbacks(id, d, None)
     }
 }
 
@@ -243,7 +243,7 @@ impl TrackApi {
                 }
                 return self.refuse(Issue::LinePath { line: id });
             }
-            return self.run(Op::Line { id, data: Some(d) });
+            return self.run_line_turnbacks(id, d, None);
         }
         2
     }
@@ -270,9 +270,8 @@ impl TrackApi {
             (d.stops, d.path) = (stops, path);
             (settle_stops(net, id, &mut d, None) && stops_at_pick(net, id, &d, station, side, place)).then_some(d)
         };
-        let Some(mut d) = routed(true).or_else(|| routed(false)) else { return self.refuse(Issue::LinePath { line: id }) };
-        self.w.net.fit_kind(id, &mut d);
-        self.run(Op::Batch(vec![Op::Line { id, data: Some(d) }, Op::Back { id, back: None }]))
+        let Some(d) = routed(true).or_else(|| routed(false)) else { return self.refuse(Issue::LinePath { line: id }) };
+        self.run_line_turnbacks(id, d, Some(Op::Back { id, back: None }))
     }
 }
 

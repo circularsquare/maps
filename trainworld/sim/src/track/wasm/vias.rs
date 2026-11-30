@@ -33,7 +33,7 @@ impl TrackApi {
         match found {
             Ok((mut d, vias, path)) => {
                 (d.vias, d.path) = (vias, path);
-                self.run(Op::Line { id, data: Some(d) })
+                self.run_line_turnbacks(id, d, None)
             }
             Err(issue) => self.refuse(issue),
         }
@@ -50,7 +50,7 @@ impl TrackApi {
         if let Some(path) = self.w.net.route(&d.stops, d.rules(id)) {
             d.path = path;
         }
-        self.run(Op::Line { id, data: Some(d) })
+        self.run_line_turnbacks(id, d, None)
     }
 
     /// T-4929: line `id`'s waypoints in running order, four numbers each: the piece, its track's slot, its share of the

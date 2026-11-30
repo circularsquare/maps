@@ -39,6 +39,6 @@ impl TrackApi {
             return 1;
         }
         d.picks = picks;
-        self.run(Op::Line { id, data: Some(d) })
+        self.run_line_turnbacks(id, d, None)
     }
 }

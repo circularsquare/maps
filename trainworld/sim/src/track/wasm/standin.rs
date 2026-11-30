@@ -27,7 +27,7 @@ impl TrackApi {
         if !settle_stops(net, id, &mut d, None) {
             return self.refuse(Issue::LinePath { line: id });
         }
-        self.run(Op::Line { id, data: Some(d) })
+        self.run_line_turnbacks(id, d, None)
     }
 
     /// The edges (path order) `stand_in_tap` would leave the line's strokes drawing, for the hover (`click_path`'s own

@@ -219,153 +219,19 @@ impl TrackApi {
         Some(self.crossover_ops(e, [sa, sb], [from, to]))
     }
 
-    /// T-3974: the ops laying a crossover on piece `e` from chainage `s[0]` on the track in slot `slots[0]` (from the
-    /// left looking a to b) to `s[1]` on `slots[1]`: the piece split at both, and single track between the two new
-    /// nodes along the middle half. At each node every track of the halves is linked (`Join::Link`) to its own across,
-    /// and the single's end to the track it was drawn from, so it meets that one alone and nothing else connects
-    /// anew. As `route_op_as` returns, its route fields set the same way.
+    /// T-3974: the ops laying a crossover on piece `e` from chainage `clicks[0]` on `slots[0]` to `clicks[1]` on
+    /// `slots[1]` (`TrackApi::plan_crossover` in `wasm/crossovers.rs`), with the drawing tool's route fields set.
     fn crossover_ops(&mut self, e: u32, clicks: [f64; 2], slots: [usize; 2]) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
-        let s = self.crossover_span(e, clicks)?;
-        let (lo, hi) = (s[0].min(s[1]), s[0].max(s[1]));
-        let (nd, _, _) = self.w.net.split_plan(e, lo)?;
-        let lo_at = self.w.net.project(e, nd.x, nd.y).0;
-        let net = &mut self.w.net;
-        let (n1, e1, n2, e2, single) = (net.alloc_node(), net.alloc_edge(), net.alloc_node(), net.alloc_edge(), net.alloc_edge());
-        let (nodes, edges) = (vec![n1, n2], vec![e1, e2, single]);
-        let splits = vec![Op::Split { edge: e, s: lo, node: n1, new_edge: e1 }, Op::Split { edge: e1, s: hi - lo_at, node: n2, new_edge: e2 }];
-        // the three halves and the two nodes as the splits leave them
-        let read = match self.w.sketch(Op::Batch(splits.clone()), false) {
-            Ok(inv) => {
-                let net = &self.w.net;
-                let got = ([e, e1, e2].map(|q| net.edge_data(q)), [n1, n2].map(|m| net.node_data(m)));
-                self.w.unsketch(inv);
-                Some(got)
-            }
-            Err(_) => None,
-        };
-        let Some(([Some(h0), Some(h1), Some(h2)], [Some(m1), Some(m2)])) = read else {
-            self.release(&nodes, &edges);
-            return Err(Issue::SplitPoint { edge: e });
-        };
-        let mut halves = [h0, h1, h2];
-        let n = halves[0].tracks.n() as usize;
-        // (T-4826) each track end its own id, and each node's pairs: slot i of one half with slot i of the other, and the
-        // single's end with the half across from it
-        let base = self.w.net.next_end;
-        let id = |end: usize, slot: usize| base + (end * n + slot) as u32;
-        for slot in 0..n {
-            halves[0].tracks.recs_mut()[slot].join[1] = Join::Link;
-            halves[0].tracks.recs_mut()[slot].end[1] = id(0, slot);
-            halves[1].tracks.recs_mut()[slot].join = [Join::Link; 2];
-            halves[1].tracks.recs_mut()[slot].end = [id(1, slot), id(2, slot)];
-            halves[2].tracks.recs_mut()[slot].join[0] = Join::Link;
-            halves[2].tracks.recs_mut()[slot].end[0] = id(3, slot);
-        }
-        let mut conns: Vec<(u32, Vec<(u32, u32)>)> = vec![(n1, (0..n).map(|s| (id(0, s), id(1, s))).collect()), (n2, (0..n).map(|s| (id(2, s), id(3, s))).collect())];
-        let single_id = base + (4 * n) as u32;
-        // the single runs from the first click's node to the second's
-        let (ka, kb) = if s[0] <= s[1] { (0, 1) } else { (1, 0) };
-        let at = [(n1, m1), (n2, m2)];
-        let (a, b) = (&at[ka], &at[kb]);
-        let mut pis = halves[1].pis.clone();
-        if ka == 1 {
-            pis.reverse();
-        }
-        let mut tracks = Tracks::new(1);
-        tracks.set_join(0, Join::Link);
-        tracks.set_join(1, Join::Link);
-        tracks.recs_mut()[0].end = [single_id, single_id + 1];
-        // the single meets the half across from it at each node: the first half at the first node, the last at the second
-        for (k, kk, slot) in [(0usize, ka, slots[0]), (1, kb, slots[1])] {
-            let across = if kk == 0 { id(0, slot) } else { id(3, slot) };
-            conns[kk].1.push((across, single_id + k as u32));
-        }
-        let kind = match halves[1].kind {
-            k if k.spec().family != 0 => k,
-            _ => TrackKind::Regular,
-        };
-        let data = EdgeData { a: a.0, b: b.0, tracks, pis: pis.clone(), built: false, off: false, thru: vec![], kind, sep: false, day: 0, limit: 0, ramp: halves[1].ramp, bundle: Default::default() };
-        let mut ops = splits;
-        ops.extend([e, e1, e2].into_iter().zip(halves).map(|(id, d)| Op::Edge { id, data: Some(d) }));
-        ops.push(Op::Edge { id: single, data: Some(data) });
-        ops.extend(conns.into_iter().map(|(node, conns)| Op::Conns { node, conns }));
-        let verts = self.crossover_s(e, [(a.1.x, a.1.y, a.1.level), (b.1.x, b.1.y, b.1.level)], slots, n);
-        self.route_pieces = vec![single];
-        self.route_junctions = vec![(a.0, [a.1.x, a.1.y]), (b.0, [b.1.x, b.1.y])];
-        self.route_end = b.0;
+        let p = self.plan_crossover(e, clicks, slots, 0, false)?;
+        self.route_pieces = vec![p.single];
+        self.route_junctions = p.ends.to_vec();
+        self.route_end = p.ends[1].0;
         self.route_join_out = [3, 3];
         self.route_arc.clear();
         self.route_bridged.clear();
         self.route_express.clear();
         self.bridge_refused = false;
-        Ok((Op::Batch(ops), verts, nodes, edges))
-    }
-
-    /// T-3974: the chainages a crossover drawn on piece `e` is laid between: the two clicks, each end where it was clicked. Refused
-    /// (`SplitPoint`) where an end or the stretch between is on a ramp or an end is within `SPLIT_ROOM` of the piece's end, and
-    /// (`NoRoomForCrossover`) where it lies within a station's platform (`BRANCH_CLEAR` past it) or the splits leave it shorter
-    /// than the S of 40 km/h (`geom::s_len`).
-    /// Its speed is the highest that S allows, up to the track's own (`Network::s_cap`).
-    fn crossover_span(&self, e: u32, clicks: [f64; 2]) -> Result<[f64; 2], Issue> {
-        let net = &self.w.net;
-        let (refuse, no_room) = (Issue::SplitPoint { edge: e }, Issue::NoRoomForCrossover { edge: e });
-        let least = geom::s_len(TRACK_PITCH_M, 40.0 / 3.6);
-        let (lo, hi) = (clicks[0].min(clicks[1]), clicks[0].max(clicks[1]));
-        let len = net.edge_len[e as usize];
-        if lo < SPLIT_ROOM || hi > len - SPLIT_ROOM {
-            return Err(refuse);
-        }
-        if net.ramp_spans(e).into_iter().any(|(a, b)| a - 2.0 < hi && lo < b + 2.0) {
-            return Err(refuse);
-        }
-        let mut busy: Vec<(f64, f64)> = vec![];
-        for w in 0..2u32 {
-            let m = net.end_node(e, w);
-            if net.platform_len(m) > 0 {
-                let clear = net.platform_reach(m) + BRANCH_CLEAR;
-                busy.push(if w == 0 { (0.0, clear) } else { (len - clear, len) });
-            }
-        }
-        for m in net.anchors_on(e) {
-            if let Some((_, mid)) = net.anchor_of(m) {
-                let clear = net.platform_reach(m) + BRANCH_CLEAR;
-                busy.push((mid - clear, mid + clear));
-            }
-        }
-        if busy.iter().any(|&(a, b)| a < hi && lo < b) {
-            return Err(no_room);
-        }
-        // the splits snap to a piece's boundary within 2 m: the length is the one they leave
-        let at = |s: f64| net.split_plan(e, s).map(|(nd, _, _)| net.project(e, nd.x, nd.y).0);
-        if (at(hi)? - at(lo)?) < least - 1e-6 {
-            return Err(no_room);
-        }
-        Ok(clicks)
-    }
-
-    /// T-3974: the S of the crossover whose nodes `ends` (x, y, level) are the first click's then the second's, on piece `e`
-    /// of `n` tracks, the ghost's vertices: from the track of slot `slots[0]` at the first node to that of `slots[1]` at the
-    /// second, two equal curves (`geom::s_radius`) whose tangent points lie on those two tracks' lines, so the preview draws
-    /// the S and reads its curves' speed.
-    fn crossover_s(&self, e: u32, ends: [(f64, f64, Lv); 2], slots: [usize; 2], n: usize) -> Vec<Pi> {
-        let net = &self.w.net;
-        let pcs = net.edge_pieces(e);
-        let s = ends.map(|(x, y, _)| net.project(e, x, y).0);
-        let dir = if s[1] >= s[0] { 1.0 } else { -1.0 };
-        let off = |slot: usize| ((n as f64 - 1.0) / 2.0 - slot as f64) * TRACK_PITCH_M;
-        let at = |s: f64, off: f64, level: Lv| {
-            let (x, y, th) = geom::pos_at(pcs, s);
-            let o = off * net.k_at(y);
-            Pi::new(x - th.sin() * o, y + th.cos() * o, 0.0, level)
-        };
-        let (l, d) = ((s[1] - s[0]).abs(), (off(slots[1]) - off(slots[0])).abs());
-        let r = geom::s_radius(l, d);
-        let t = l / (2.0 * (1.0 + (l / (2.0 * r)).asin().cos()));
-        let (o0, o1) = (off(slots[0]), off(slots[1]));
-        let mut p1 = at(s[0] + dir * t, o0, ends[0].2);
-        let mut p2 = at(s[1] - dir * t, o1, ends[1].2);
-        (p1.radius, p2.radius) = (r, r);
-        vec![at(s[0], o0, ends[0].2), p1, p2, at(s[1], o1, ends[1].2)]
+        Ok((Op::Batch(p.ops), p.verts, p.nodes, p.edges))
     }
 
     fn route_op_ramped(&mut self, ends: &[f64], pis: &[f64], tracks: u8) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {

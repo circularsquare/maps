@@ -25,7 +25,7 @@ impl TrackApi {
             }
             _ => d.twin = Twin::Parent { split: false },
         }
-        self.run(Op::Line { id: line, data: Some(d) })
+        self.run_line_turnbacks(line, d, None)
     }
 
     /// 0 the switch off, 1 the line runs on both pairs, 2 the switch is on and it runs on one pair

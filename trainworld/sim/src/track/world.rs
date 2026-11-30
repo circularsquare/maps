@@ -2329,6 +2329,20 @@ impl TrackWorld {
         })
     }
     #[cfg(feature = "track-api")]
+    /// T-4798: `sketch` (unchecked) followed by `twin_ops`, so turnback planning and cleanup see any created, updated,
+    /// or removed hidden twin line.
+    pub(crate) fn sketch_with_twins(&mut self, op: Op) -> Result<Op, Vec<Issue>> {
+        let (inv, _, _) = self.apply_and_derive(op)?;
+        let ops = self.twin_ops();
+        if ops.is_empty() {
+            return Ok(inv);
+        }
+        Ok(match self.apply_and_derive(Op::Batch(ops)) {
+            Ok((inv2, _, _)) => Op::Batch(vec![inv2, inv]),
+            Err(_) => inv,
+        })
+    }
+    #[cfg(feature = "track-api")]
     pub(crate) fn unsketch(&mut self, inv: Op) {
         let _ = self.apply_and_derive(inv);
     }

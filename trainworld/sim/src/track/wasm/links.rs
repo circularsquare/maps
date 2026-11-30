@@ -186,7 +186,7 @@ impl TrackApi {
     /// (`Join::Link`) a plain joint of two pieces of one track count whose tracks are each linked onto its own across:
     /// those links go, since the i-th onto i-th rule (`compile_node`) gives the same moves, so the two pieces can be
     /// joined into one again (`unjoin_near`). The ops setting those ends back to `Join::Auto`.
-    fn unlink_ops(&self, gone: &[u32]) -> Vec<Op> {
+    pub(super) fn unlink_ops(&self, gone: &[u32]) -> Vec<Op> {
         let net = &self.w.net;
         let mut out: Vec<(u32, EdgeData)> = vec![];
         for &g in gone {
@@ -349,6 +349,7 @@ impl TrackApi {
         }
         let mut edges: Vec<u32> = net.line_path(line).iter().map(|&p| crate::track::net::path_edge(p)).collect();
         edges.extend(net.back_only_edges(line));
+        edges.extend(self.line_turnback_crossovers(line));
         Some((edges, net.line_stops(line).to_vec(), vec![]))
     }
 

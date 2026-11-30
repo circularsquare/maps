@@ -61,7 +61,7 @@ impl TrackApi {
         d.x = Extra::of_high(&d);
         // T-3960: each stop picked as a click would
         settle_picks(&self.w.net, id, &mut d, None);
-        self.run(Op::Line { id, data: Some(d) })
+        self.run_line_turnbacks(id, d, None)
     }
     /// Change a line's stops, keeping everything else; the path is found again.
     pub fn set_stops(&mut self, id: u32, stops: &[u32]) -> u32 {
@@ -75,7 +75,7 @@ impl TrackApi {
         if !settle_stops(&self.w.net, id, &mut d, None) {
             return self.refuse(Issue::LinePath { line: id });
         }
-        self.run(Op::Line { id, data: Some(d) })
+        self.run_line_turnbacks(id, d, None)
     }
     /// T-2895: the line's stops in the order the player gave, which the line then keeps: no later
     /// stop edit puts them in a straighter one. Refused like `set_stops`, and for a bus or ferry line.
@@ -91,7 +91,7 @@ impl TrackApi {
         if !settle_stops(&self.w.net, id, &mut d, None) {
             return self.refuse(Issue::LinePath { line: id });
         }
-        self.run(Op::Line { id, data: Some(d) })
+        self.run_line_turnbacks(id, d, None)
     }
     /// T-2895: back to the game's own order. An open line's stops, each station once, go in again
     /// one at a time as clicks would add them, and that order is taken when its route costs less
@@ -115,7 +115,7 @@ impl TrackApi {
                 if !settle_stops(&self.w.net, id, &mut d, None) {
                     return self.refuse(Issue::LinePath { line: id });
                 }
-                return self.run(Op::Line { id, data: Some(d) });
+                return self.run_line_turnbacks(id, d, None);
             }
             let mut best = Some((vec![], vec![]));
             for &s in &once {
@@ -130,7 +130,7 @@ impl TrackApi {
         if !settle_stops(&self.w.net, id, &mut d, None) {
             return self.refuse(Issue::LinePath { line: id });
         }
-        self.run(Op::Line { id, data: Some(d) })
+        self.run_line_turnbacks(id, d, None)
     }
     /// T-3889: whether a line with these stops runs trams (a tram stop among them), so a new line
     /// starts with the tram's defaults.
@@ -237,7 +237,7 @@ impl TrackApi {
         if !settle_stops(&self.w.net, id, &mut d, None) {
             return self.refuse(Issue::LinePath { line: id });
         }
-        self.run(Op::Line { id, data: Some(d) })
+        self.run_line_turnbacks(id, d, None)
     }
     /// Stops `lo..=hi` out; `lo..=hi` is one interior stop, a start or an end of the line.
     fn drop_stops(&mut self, id: u32, lo: usize, hi: usize) -> u32 {
@@ -248,7 +248,7 @@ impl TrackApi {
         if !settle_stops(&self.w.net, id, &mut d, None) {
             return self.refuse(Issue::LinePath { line: id });
         }
-        self.run(Op::Line { id, data: Some(d) })
+        self.run_line_turnbacks(id, d, None)
     }
     /// Rename or recolour a line; its path stays.
     pub fn set_line_look(&mut self, id: u32, name: String, colour: u32) -> u32 {
@@ -505,7 +505,7 @@ impl TrackApi {
             if d.picks == was {
                 return 0;
             }
-            return self.run(Op::Line { id, data: Some(d) });
+            return self.run_line_turnbacks(id, d, None);
         }
         if !net.can_one_stop(station) {
             return if d.stops.contains(&station) { 0 } else { self.add_stop(id, station) };
@@ -540,7 +540,7 @@ impl TrackApi {
         if !settle_stops(net, id, &mut d, None) {
             return self.refuse(Issue::LinePath { line: id });
         }
-        self.run(Op::Line { id, data: Some(d) })
+        self.run_line_turnbacks(id, d, None)
     }
     /// T-3711: the stations of a line's one-way stops the player set.
     pub fn line_one_stops(&self, id: u32) -> Vec<u32> {
@@ -683,7 +683,7 @@ impl TrackApi {
         d.stops = t.stops;
         d.path = t.path;
         d.one_way = true;
-        self.run(Op::Line { id, data: Some(d) })
+        self.run_line_turnbacks(id, d, None)
     }
     /// T-3021: a loop line back to the open line it was made from: its stops up to where they start
     /// coming back (a circle's closing stop off, a turned line's way back).
@@ -696,7 +696,7 @@ impl TrackApi {
         let Some((stops, path)) = edited_stops(&self.w.net, &open, d.keeps_order(), d.rules(id).with_ones(&[])) else { return self.refuse(Issue::LinePath { line: id }) };
         d.stops = stops;
         d.path = path;
-        self.run(Op::Line { id, data: Some(d) })
+        self.run_line_turnbacks(id, d, None)
     }
     /// T-2981: whether a line is a loop that runs one way, round in the direction it was drawn.
     pub fn line_one_way(&self, line: u32) -> bool {
@@ -824,7 +824,7 @@ impl TrackApi {
             let built = r.built;
             return self.run_free(op, built);
         }
-        self.run(op)
+        self.run_remove_line_turnbacks(id, op)
     }
 
     /// Allocate whole trains to the entire line, across both directions.
@@ -1374,7 +1374,7 @@ impl TrackApi {
         if !settle_stops(&self.w.net, id, &mut d, force) {
             return self.refuse(Issue::LinePath { line: id });
         }
-        self.run(Op::Line { id, data: Some(d) })
+        self.run_line_turnbacks(id, d, None)
     }
 
     /// T-3889: the refusal for `stops` that have no route as line `id`'s: `TramTrack` where they are

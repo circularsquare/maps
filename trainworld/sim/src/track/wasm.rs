@@ -78,6 +78,14 @@ pub struct TrackApi {
     /// T-4776: the 4 button lays two pairs, as it did before, for the tests of old saves' quads.
     #[cfg(test)]
     pub(super) old_quads: bool,
+    /// T-4798 stage 1: enable automatic turnback crossovers on stop edits in Rust tests (always on in WASM;
+    /// pre-T-4798 tests including `lanes_tests` assume `set_line_with_trains` does not split edges until 4798-2).
+    #[cfg(test)]
+    pub(super) auto_turnbacks: bool,
+    /// T-4798: auto-laid blueprint turnback crossovers keyed by `(edge_id, single_end_id_0)` (end ids are never
+    /// reused), holding any buffer-stop track ways and station pin changed when laid so cleanup restores them and
+    /// never deletes a player-drawn two-way crossover.
+    placed_turnbacks: HashMap<(u32, u32), crossovers::TurnbackRecord>,
     /// T-3092: the crossing legs of the flyovers the last route asked about lays, each J3 to J2.
     route_legs: Vec<Vec<Pi>>,
     /// T-3168: the last preview's crossing legs' vertex rows (`preview_leg_curves`).
@@ -483,6 +491,9 @@ impl TrackApi {
             route_tracks: 2,
             #[cfg(test)]
             old_quads: false,
+            #[cfg(test)]
+            auto_turnbacks: false,
+            placed_turnbacks: HashMap::new(),
             route_legs: vec![],
             preview_leg_rows: vec![],
             preview_ramps: vec![],
@@ -694,6 +705,7 @@ impl TrackApi {
         net.roads = self.w.net.roads.clone();
         net.streets = self.w.net.streets.clone();
         self.w = TrackWorld::new(net);
+        self.placed_turnbacks.clear();
         self.touched.everything();
         self.kept.everything();
         self.rebuild_water();
@@ -970,6 +982,7 @@ impl TrackApi {
                 }
                 // T-2669: the last game's lines' prices are not this one's; the app sends them again
                 self.run_factor.clear();
+                self.placed_turnbacks.clear();
                 // lines saved at a frequency, not trains, are given trains (T-1146), and derived
                 // again with them
                 if self.w.allocate_unallocated() && water {
@@ -1118,6 +1131,7 @@ mod flyover;
 use draw::Ramp;
 mod beside;
 mod crossings;
+mod crossovers;
 mod links;
 mod oneway;
 mod purpose;
