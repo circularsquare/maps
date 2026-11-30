@@ -27,11 +27,12 @@ import { effect } from "@preact/signals";
 import { type Map as MlMap, type MapMouseEvent } from "maplibre-gl";
 import { lngLatToPack, packToLngLat } from "../game/coords";
 import { distance, money } from "../game/format";
+import { buildMode } from "../game/buildMode";
 import { activeCity, worldFrameEpoch } from "../game/cities";
 import { demandView } from "../game/demand";
 import { settleNewLineColour } from "../game/lineColour";
 import { metresBetween } from "../game/walks";
-import { ask, autoRamp, buildLevel, buildPlatform, buildTramPlatform, buswayTrack, designSpeed, flyoverSpeed, highSpeed, inClickOrder, keepPlacing, lineDraft, newLine, quadTrack, selection, singleTrack, besideOn, snapping, snapMode, snapRealTram, snapRoads, snapStreets, stationKind, stationOnTram, stationTemplate, stationTracks, TEMPLATE_CODE, tool, tramTrack } from "../game/ui";
+import { ask, autoRamp, buildLevel, buildPlatform, buildTramPlatform, buswayTrack, designSpeed, flyoverSpeed, highSpeed, inClickOrder, keepPlacing, lineDraft, moreTracks, newLine, quadTrack, selection, singleTrack, besideOn, snapping, snapMode, snapRealTram, snapRoads, snapStreets, stationKind, stationOnTram, stationTemplate, stationTracks, TEMPLATE_CODE, tool, tramTrack } from "../game/ui";
 import { type Removable } from "../game/remove";
 import { loadPlacesAt } from "../game/placeList";
 import { warmStreetNames } from "./stationNames";
@@ -251,7 +252,7 @@ export class Tools {
       if (this.start) this.reset();
       else this.exit();
     });
-    effect(() => { buildLevel.value; autoRamp.value; highSpeed.value; tramTrack.value; quadTrack.value; singleTrack.value; designSpeed.value; flyoverSpeed.value; if (tool.peek() === "track" && this.start) this.real?.active ? this.real.again() : this.street?.active ? this.street.again() : this.requestPreview(); });
+    effect(() => { buildLevel.value; autoRamp.value; highSpeed.value; tramTrack.value; quadTrack.value; moreTracks.value; singleTrack.value; designSpeed.value; flyoverSpeed.value; if (tool.peek() === "track" && this.start) this.real?.active ? this.real.again() : this.street?.active ? this.street.again() : this.requestPreview(); });
     // T-1929: the worker prices road crossings from the basemap's own zoom 14 tiles; the ghost is
     // asked again when more of them land
     let roadsSent = false;
@@ -282,7 +283,7 @@ export class Tools {
         this.clearPreview();
       }
       this.place();
-    }, () => this.place(), () => this.freeLevel(), () => ({ design: designSpeed.peek(), hsr: highSpeed.peek(), quad: quadTrack.peek() }));
+    }, () => this.place(), () => this.freeLevel(), () => ({ design: designSpeed.peek(), hsr: highSpeed.peek(), tracks: buildMode(true).count }));
     effect(() => { tool.value; tramTrack.value; snapStreets.value; snapRoads.value; snapRealTram.value; this.streetSwitch(); });
     effect(() => { besideOn.value; this.place(); });
     // T-1260: the touch control bar and the handle that drags the point being previewed
@@ -772,7 +773,7 @@ export class Tools {
         const ux = pts[k + 3] - pts[k], uy = pts[k + 4] - pts[k + 1], ul = Math.hypot(ux, uy) || 1;
         const fx = pts[k] + ux * t, fy = pts[k + 1] + uy * t;
         const side = Math.sign(ux * (at[1] - fy) - uy * (at[0] - fx)) || 1;
-        const gap = besideSpacingM(ed?.tracks ?? 2, singleTrack.peek() ? 1 : quadTrack.peek() ? 4 : 2);
+        const gap = besideSpacingM(ed?.tracks ?? 2, buildMode(true).count);
         hit = { edge, lx: fx - (uy / ul) * gap * side, ly: fy + (ux / ul) * gap * side };
       }
     }
@@ -1334,7 +1335,7 @@ export class Tools {
 
   routeReq(to: RouteEnd, by: { edge: number } | null = this.hoverBeside, at: Snap | null = this.hover) {
     const beside: { beside?: [number, number] } = by && to.kind === "free" ? { beside: [this.start!.beside ?? 0xffffffff, by.edge] } : {};
-    return { from: this.start!.end, to, pis: [], single: singleTrack.peek(), quad: quadTrack.peek(), through: true, design: designSpeed.peek(), flyover: flyoverSpeed.peek(), hsr: highSpeed.peek(), tram: tramTrack.peek(), busway: buswayTrack.peek(), ramp: autoRamp.peek() && !tramTrack.peek(), ...beside, ...this.joinReq(at) };
+    return { from: this.start!.end, to, pis: [], tracks: buildMode(true).count, through: true, design: designSpeed.peek(), flyover: flyoverSpeed.peek(), hsr: highSpeed.peek(), tram: tramTrack.peek(), busway: buswayTrack.peek(), ramp: autoRamp.peek() && !tramTrack.peek(), ...beside, ...this.joinReq(at) };
   }
 
   /** T-3137: a route's `RouteAsk.join`, from the start's and `at`'s `Snap.join`; nothing when neither has one */
@@ -1367,8 +1368,8 @@ export class Tools {
     const free = ([lng, lat]: [number, number]): RouteEnd => ({ kind: "free", ...lngLatToPack(lng, lat), level: this.freeLevel() });
     const to = at && at.kind !== "free" ? this.endOf(at) : free(r.last);
     // T-3129: rail on roads is an ordinary route through the fitted corners, as the real snap's
-    if (!tramTrack.peek()) return { from: this.start!.end, to, pis: r.pis, single: singleTrack.peek(), quad: quadTrack.peek(), through: true, design: designSpeed.peek(), hsr: highSpeed.peek(), tram: false, ramp: autoRamp.peek(), ...this.joinReq(at) };
-    return { from: this.start!.end, to, pis: r.pis, single: singleTrack.peek(), quad: false, through: true, design: designSpeed.peek(), hsr: false, tram: true, street: true, streetLine: r.line, ramp: false, ...this.joinReq(at) };
+    if (!tramTrack.peek()) return { from: this.start!.end, to, pis: r.pis, tracks: buildMode(true).count, through: true, design: designSpeed.peek(), hsr: highSpeed.peek(), tram: false, ramp: autoRamp.peek(), ...this.joinReq(at) };
+    return { from: this.start!.end, to, pis: r.pis, tracks: singleTrack.peek() ? 1 : 2, through: true, design: designSpeed.peek(), hsr: false, tram: true, street: true, streetLine: r.line, ramp: false, ...this.joinReq(at) };
   }
 
   /** A real route's request (T-727d): from the start, or on open ground from the route's first
@@ -1376,7 +1377,7 @@ export class Tools {
   realReq(r: RealRoute, at: Snap | null = this.hover) {
     const free = ([lng, lat]: [number, number]): RouteEnd => ({ kind: "free", ...lngLatToPack(lng, lat), level: this.freeLevel() });
     const se = this.start!.end;
-    return { from: se.kind === "free" ? free(r.first) : se, to: at && at.kind !== "free" ? this.endOf(at) : free(r.last), pis: r.pis, single: singleTrack.peek(), quad: quadTrack.peek(), through: true, design: designSpeed.peek(), flyover: flyoverSpeed.peek(), hsr: highSpeed.peek(), tram: tramTrack.peek(), busway: buswayTrack.peek(), ramp: autoRamp.peek() && !tramTrack.peek(), ...this.joinReq(at) };
+    return { from: se.kind === "free" ? free(r.first) : se, to: at && at.kind !== "free" ? this.endOf(at) : free(r.last), pis: r.pis, tracks: buildMode(true).count, through: true, design: designSpeed.peek(), flyover: flyoverSpeed.peek(), hsr: highSpeed.peek(), tram: tramTrack.peek(), busway: buswayTrack.peek(), ramp: autoRamp.peek() && !tramTrack.peek(), ...this.joinReq(at) };
   }
 
   /** Ask for the ghost of a segment from the start to the pointer; true if asked. */

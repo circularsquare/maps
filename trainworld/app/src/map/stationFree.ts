@@ -8,7 +8,8 @@ import { EARTH_R } from "../game/frame";
 import { lngLatToPack } from "../game/coords";
 import { describeIssues } from "../game/issues";
 import { length, moneyShort } from "../game/format";
-import { buildLevel, buildPlatform, buildTramPlatform, quadTrack, stationOnTram, trackType } from "../game/ui";
+import { buildLevel, buildPlatform, buildTramPlatform, stationOnTram, trackType } from "../game/ui";
+import { buildMode } from "../game/buildMode";
 import { edit, say, world } from "../game/world";
 import type { StationAt } from "../workers/protocol";
 import { slotOffsets, strokesFromParts, strokesFromPieces, strokesFromPreviewTracks } from "./network";
@@ -86,7 +87,7 @@ function piece(h: Free, phi: number) {
   const plat = platform();
   const [lng0, lat0] = toLngLat(h.lx, h.ly);
   const cos = Math.cos((lat0 * Math.PI) / 180), deg = 180 / Math.PI;
-  const level = buildLevel.peek(), quad = quadTrack.peek() && !tram(), z = level * 8, tt = tram() ? "tram" : trackType.peek() === "hsr" ? "hsr" : "regular";
+  const level = buildLevel.peek(), more = tram() ? 2 : buildMode(true).count, tracks = more > 2 ? more : 2, z = level * 8, tt = tram() ? "tram" : trackType.peek() === "hsr" ? "hsr" : "regular";
   // ground metres east and north of the first end to lng, lat
   const at = (e: number, n: number): [number, number] => [lng0 + (e / (EARTH_R * cos)) * deg, lat0 + (n / EARTH_R) * deg];
   const ce = Math.cos(phi), sn = Math.sin(phi);
@@ -96,13 +97,14 @@ function piece(h: Free, phi: number) {
   const [ax, ay] = loc(a), [bx, by] = loc(b), [mx, my] = loc(at(sm * ce, sm * sn));
   const line = new Float32Array([ax, ay, z, bx, by, z]);
   const ways = [new Float32Array([mx, my, z, bx, by, z]), new Float32Array([mx, my, z, ax, ay, z])];
-  // T-4776: on quad, one piece of 4 tracks with a platform on each, as the track model lays it; the box over all 4
-  const span: PlatformSpan | null = quad ? platformSpan(slotOffsets({ tracks: 4 }), [0, 1, 2, 3]) : null;
+  // T-4776: with More (T-3968: any count), one piece of that many tracks with a platform on each, as the track model lays
+  // it; the box over them all
+  const span: PlatformSpan | null = tracks > 2 ? platformSpan(slotOffsets({ tracks }), Array.from({ length: tracks }, (_, k) => k)) : null;
   /** the piece's track as the preview (`ghost`) or drawn ahead of the network */
   const track = (ghost: boolean, bad = false) =>
-    quad ? (ghost ? strokesFromPreviewTracks(line, 4, bad) : strokesFromPieces([{ edge: 0xffffffff, pts: line, tracks: 4, kind: 0 }])) : strokesFromParts([line], bad, ghost);
+    tracks > 2 ? (ghost ? strokesFromPreviewTracks(line, tracks, bad) : strokesFromPieces([{ edge: 0xffffffff, pts: line, tracks, kind: 0 }])) : strokesFromParts([line], bad, ghost);
   const pa = lngLatToPack(...a), pb = lngLatToPack(...b);
-  const stationAt: StationAt = { kind: "free", x0: pa.x, y0: pa.y, x1: pb.x, y1: pb.y, level, quad, hsr: tt === "hsr", tram: tt === "tram" };
+  const stationAt: StationAt = { kind: "free", x0: pa.x, y0: pa.y, x1: pb.x, y1: pb.y, level, tracks, hsr: tt === "hsr", tram: tt === "tram" };
   const mid: Free = { kind: "free", lx: mx, ly: my };
   return { stationAt, plat, mid, track, ways, span, perM: 1 / cos, lengthM: s1 - s0, key: `${JSON.stringify(stationAt)}:${plat}:${world.peek()?.version}` };
 }

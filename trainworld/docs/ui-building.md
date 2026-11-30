@@ -111,12 +111,12 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   and gives the same upkeep line as the level buttons [T-2006].
   The second row: **Regular**, **High speed**, **Tram** or **Busway** track [T-255, T-817, T-2926, T-3378: Busway hides the snaps but beside, the count buttons and the ramp switch, and gives the snaps and count back when another type is picked], the
   selection bar's words, then three icon buttons, **Single track** (one line), **Double track** (two lines)
-  and More, for now **4 tracks** (four lines; its count's choice is stage 6a of T-3444) [T-2931, T-3093, T-3950].
-  Single is 0.6x the cost and the single-track upkeep shown;
-  4 tracks is two double tracks' price (2x the cost and upkeep shown). Single goes with every type, High speed and Tram too [T-3352]
-  (0.6x of the type's price); 4 tracks can be high speed [T-3126]; picking single clears 4. 4 tracks of tram is off-street tram track, so
+  and More (four lines), named with its count: **4 tracks** until the Advanced row's **Tracks** picks another, 3 to 16
+  [T-2931, T-3093, T-3950, T-3968]. Single is 0.6x the cost and the single-track upkeep shown;
+  each track of 2 or more is half a double's (4 tracks 2x the cost and upkeep shown, 6 tracks 3x; `tracksShare`). Single goes with every type, High speed and Tram too [T-3352]
+  (0.6x of the type's price); More can be high speed [T-3126]; picking single clears More. More of tram is off-street tram track, so
   picking it turns Snap to streets off, and turning that on picks Double again. A browser remembers the
-  count picked (`build.tracks`). The selection bar has Single and Double, and **Add a track** in place of More (T-4024).
+  count picked and More's count (`build.tracks`, `build.more`). The selection bar has Single and Double, and **Add a track** in place of More (T-4024).
   Then the **keep placing** switch, the **snap switch** ("Snap to real world network") [T-727]:
   while it is on and the track tool is in hand, the real network is drawn at full strength
   ([ui-map.md](ui-map.md) "Real network"); what it does to drawing is [below](#snapping-to-the-real-network);
@@ -130,7 +130,7 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   magnet at the top left over what each snaps to, a line for the real network, a road for roads, a street
   turning a corner for streets, two tracks for beside. Last, at the row's right end (not with Tram), the
   **Advanced** expander (a chevron that turns down when open) [T-3169]: it adds a third row, right
-  aligned under it, of the two target speeds; whether it is open is remembered per browser
+  aligned under it, of the two target speeds and the track count; whether it is open is remembered per browser
   (`build.advanced`), closed at first. **Target max speed** (hover "Attempt to draw
   track straight enough to reach this speed."), a stepper through 20, 40, 60, 80, 100, 120, 140, 160,
   200, 250 and 320 km/h whose value can be clicked and typed in the shown unit, any speed from 20 to
@@ -142,8 +142,10 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   Then **Flyover target max speed** (hover "Attempt to build new flyovers with curves wide enough to
   reach this speed. Faster flyovers take more room."), the same stepper, 80 km/h by default
   (`build.fly`): the speed an automatic flyover's crossing leg is laid out for where it has the room,
-  never over the target max speed ([track-and-service.md](track-and-service.md) 6.1 "Flyovers") [T-3169]. On a phone the speed
-  button (showing the target max speed) opens both, one labelled stepper each.
+  never over the target max speed ([track-and-service.md](track-and-service.md) 6.1 "Flyovers") [T-3169].
+  Then **Tracks**, a stepper from 1 to 16 showing the count the tool lays: 1 and 2 pick Single and Double track, 3 and up
+  More with that count, which one stroke lays as one piece [T-3968, T-4776]. On a phone the speed
+  button (showing the target max speed) opens all three, one labelled stepper each.
   There is no crossover tool, and the game adds none: the player draws crossing track [T-733, T-1688,
   [track-and-service.md](track-and-service.md) 6.1]. Everything the player reads says level for the
   track's steps, never elevation ("Level", "Level +1", "Levels go from −30 to +30."; "ground
@@ -346,7 +348,7 @@ Track is drawn through points, double and quad alike [T-418, T-422, T-423]. The 
   on `costTint`'s colours, as the Build tab's price: light yellow at 1x, deeper up to 2.5x, light
   green below 1x [T-2271]. It is the level's multiplier
   (6.4: 0.5x at ground, 1.0x at +1) plus terrain's and water's surcharges, averaged over the track
-  priced, all 4 tracks on quad, whose price is two double tracks' [T-711]. Where the segment could not be
+  priced, all the tracks with More, each half a double track's [T-711, T-3968]. Where the segment could not be
   built ending at the cursor, the reason comes first, in red, and the cost line is left out. With the
   ramp switch on, a junction the segment makes that has no room for a flyover adds "No room for a
   flyover here" after the cost line [T-3092]. The
@@ -401,7 +403,7 @@ Track is drawn through points, double and quad alike [T-418, T-422, T-423]. The 
 - Nothing outside the track tool reads its settings [T-3153]: the delete and select tools, drag edits and the station tool
   pick and describe any track whatever type, count, level, ramp or speed the track bar holds (only the track tool
   filters its snap to tram or rail, and only its tag and issue wording follow the type).
-- A segment is one piece (of 4 tracks on quad; each pair's where an older save's two pairs carry on); the delete tool, Construct and the track
+- A segment is one piece (of all More's tracks; each pair's where 4 from an older save's two pairs carry on); the delete tool, Construct and the track
   inspector act on one piece [T-244].
 
 ## Clicks while drawing a route or editing stops
@@ -975,7 +977,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   speed, Regular with the speed before it), so the next track placed is laid the same way [T-2474]; a level
   no picked piece could take leaves the tool as it was. Then Disable and Enable as buttons with icon and word (one key, E, enables when any picked piece is off and
   disables when all are on, T-2338; Enable's hover names it, and Disable's while all are on), each greyed when it would change nothing. For either kind, Single and Double, greyed on a pick
-  holding more (stage 6a), then **Add a track** [T-4024; `addTrackPieces`, `addTrackPicked`, `useAddTrack`]: one
+  holding more (T-5009), then **Add a track** [T-4024; `addTrackPieces`, `addTrackPicked`, `useAddTrack`]: one
   `TrackApi::add_track` for the whole pick, one undoable edit, each picked piece's segment whole, junction to
   junction (track-and-service.md "Add a track"), blueprint on built track too (drawn as blueprint beside the
   built tracks, paid on Construct) [T-4085]. Its hover:

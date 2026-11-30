@@ -15,6 +15,7 @@ import type { FromRouter, ToRouter } from "../workers/realRoute.worker";
 import type { Level } from "../game/types";
 import { effect } from "@preact/signals";
 import { designSpeed, display, singleTrack } from "../game/ui";
+import { buildMode } from "../game/buildMode";
 import { dataUrl } from "../game/dataBase";
 import { regionsJson } from "./regionsJson";
 import type { Overlay } from "./overlay";
@@ -85,7 +86,7 @@ export class RealSnap {
     private overlay: Overlay,
     private client: ClockClient,
     /** the route request (ends, corners, track) for a real route, as tools.ts builds them */
-    private request: (r: RealRoute) => { from: RouteEnd; to: RouteEnd; pis: PiInput[]; single: boolean; quad?: boolean; through?: boolean },
+    private request: (r: RealRoute) => { from: RouteEnd; to: RouteEnd; pis: PiInput[]; tracks: number; through?: boolean },
     /** show a preview answer as the drawing tool's own (null: none), with the request it answers */
     private show: (a: PreviewAnswer | null, req?: object) => void,
     private redraw: () => void,
@@ -353,7 +354,7 @@ export class RealSnap {
     s.t0 = performance.now();
     setTimeout(() => this.redraw(), SLOW_MS + 20);
     const fr = getWorldFrame();
-    this.post({ kind: "route", seq: s.seq, a: [f.lng, f.lat], b: [s.lng, s.lat], ra: f.r, rb: SNAP_PX * this.perPx(s.lat) + SLACK_M, tracks: 2, level: this.level(), tol: TOL_M, design: designSpeed.peek(), mode: this.mode, frame: { kind: fr.kind, lon: fr.lon, lat: fr.lat } });
+    this.post({ kind: "route", seq: s.seq, a: [f.lng, f.lat], b: [s.lng, s.lat], ra: f.r, rb: SNAP_PX * this.perPx(s.lat) + SLACK_M, tracks: buildMode(true).count, level: this.level(), tol: TOL_M, design: designSpeed.peek(), mode: this.mode, frame: { kind: fr.kind, lon: fr.lon, lat: fr.lat } });
   }
 
   private finish(s: Spot, phase: "done" | "none" | "off") {

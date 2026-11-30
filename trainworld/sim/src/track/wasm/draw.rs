@@ -1774,22 +1774,24 @@ impl TrackApi {
     }
 
     /// T-2927: `trace_start` for track kind `kind` (`TrackKind` number; a street's line for street
-    /// tram track): curves from that kind's smallest radius up to the radius of its top speed.
-    pub fn trace_kind(&self, lonlat: &[f64], tol: f64, kind: u8, level: f64) -> RouteTrace {
+    /// tram track): curves from that kind's smallest radius up to the radius of its top speed; on `tracks` 3 or more, the
+    /// inner track's (T-3968, as `add_route` refuses otherwise).
+    pub fn trace_kind(&self, lonlat: &[f64], tol: f64, kind: u8, tracks: u8, level: f64) -> RouteTrace {
         let f = self.w.net.frame();
         let line: Vec<(f64, f64)> = lonlat.chunks_exact(2).map(|p| f.from_lonlat(p[0], p[1])).collect();
-        let s = TrackKind::from_u8(kind).unwrap_or_default().spec();
-        RouteTrace { t: crate::track::trace::Tracer::new(&line, f.scaled(), tol, s.min_radius, design_radius(s.v_cap_kmh), Lv::of_levels(level)).tight() }
+        let k = TrackKind::from_u8(kind).unwrap_or_default();
+        let r_min = route_min_radius(k, tracks);
+        RouteTrace { t: crate::track::trace::Tracer::new(&line, f.scaled(), tol, r_min, design_radius(k.spec().v_cap_kmh).max(r_min), Lv::of_levels(level)).tight() }
     }
 
     /// T-3129: a road's line (lon, lat pairs) as rail track: `trace_kind` for the regular or high-speed
     /// kind, but each curve as wide as the design speed's radius (`set_design_speed`) allows while it
-    /// passes within `tol` ground m of the road's corner; quad track keeps its inner track at the kind's least radius.
-    pub fn trace_road(&self, lonlat: &[f64], tol: f64, hsr: bool, quad: bool, level: f64) -> RouteTrace {
+    /// passes within `tol` ground m of the road's corner; a piece of `tracks` 3 or more keeps its inner track at the kind's
+    /// least radius (T-3968: any count, as `add_route` refuses otherwise).
+    pub fn trace_road(&self, lonlat: &[f64], tol: f64, hsr: bool, tracks: u8, level: f64) -> RouteTrace {
         let f = self.w.net.frame();
         let line: Vec<(f64, f64)> = lonlat.chunks_exact(2).map(|p| f.from_lonlat(p[0], p[1])).collect();
-        let s = TrackKind::from_hsr(hsr).spec();
-        let r_min = route_min_radius(TrackKind::from_hsr(hsr), if quad { 4 } else { 2 });
+        let r_min = route_min_radius(TrackKind::from_hsr(hsr), tracks);
         RouteTrace { t: crate::track::trace::Tracer::new(&line, f.scaled(), tol, r_min, self.route_cap.max(r_min), Lv::of_levels(level)).tight_within(tol) }
     }
 

@@ -41,6 +41,27 @@ fn the_4_button_lays_one_piece() {
     assert_eq!(keys.len(), 4, "a platform on every track: {keys:?}");
 }
 
+/// T-3968: the Advanced row's track count: one stroke lays one piece of any count, each track half a double's price, the
+/// ghost's price the same.
+#[test]
+fn any_count_lays_one_piece_priced_per_track() {
+    let ends = free(0.0, 0.0, 3000.0, 0.0);
+    let mut d = api();
+    assert_eq!(d.add_route(&ends, &[], 2, false), 0, "{}", d.issues());
+    for n in [3u8, 6, 16] {
+        let mut a = api();
+        let ghost = a.preview_route(&ends, &[], n, false);
+        assert_eq!(ghost[0], 1.0, "{n}: {}", a.issues());
+        assert_eq!(a.add_route(&ends, &[], n, false), 0, "{n}: {}", a.issues());
+        let p = live(&a);
+        assert_eq!(p.len(), 1, "{n}: one piece");
+        assert_eq!(a.w.net.edge_tracks[p[0] as usize], n);
+        let want = n as f64 / 2.0 * d.total_cost();
+        assert!((a.total_cost() - want).abs() < 1e-6 * want, "{n} tracks cost {} against {want}", a.total_cost());
+        assert!((ghost[1] - a.total_cost()).abs() < 1e-6 * want, "{n}: the ghost's {} against {}", ghost[1], a.total_cost());
+    }
+}
+
 /// On a corner the inner track of a piece of 4 keeps to the kind's least radius: a corner 4 m wider than that is refused
 /// on 4 tracks and laid on 2, one 6 m wider laid on 4.
 #[test]

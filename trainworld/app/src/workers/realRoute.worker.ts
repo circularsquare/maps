@@ -39,7 +39,7 @@ export type ToRouter =
   /** T-2927: a street's line (lon, lat pairs) fitted as track of kind `track` (2, street tram) at `tol`
    * ground m; answered with a "fit". T-3129: with `rail`, a road's line fitted as rail track for that
    * target speed (km/h), curves as wide as the road allows (`TrackApi::trace_road`) */
-  | { kind: "trace"; seq: number; line: Float64Array; tol: number; track: number; level: number; frame: FrameSpec; rail?: { design: number; hsr: boolean; quad: boolean } }
+  | { kind: "trace"; seq: number; line: Float64Array; tol: number; track: number; level: number; frame: FrameSpec; rail?: { design: number; hsr: boolean; tracks: number } }
   /** the route asked as `seq` is no longer wanted (the pointer left real track, the run ended): a
    * search or fit still running for it stops at its next look (T-1039) */
   | { kind: "drop"; seq: number }
@@ -622,13 +622,13 @@ function apiIn(f: FrameSpec): TrackApi {
   return a;
 }
 
-async function traceLatest(seq: number, line: Float64Array, tol: number, tracks: number, level: number, kind = -1, frame: FrameSpec | null = null, rail: { design: number; hsr: boolean; quad: boolean } | null = null): Promise<Float64Array | null> {
+async function traceLatest(seq: number, line: Float64Array, tol: number, tracks: number, level: number, kind = -1, frame: FrameSpec | null = null, rail: { design: number; hsr: boolean; tracks: number } | null = null): Promise<Float64Array | null> {
   let t;
   if (rail) {
     const a = apiIn(frame ?? NEW_GAME_FRAME);
     a.set_design_speed(rail.design);
-    t = a.trace_road(line, tol, rail.hsr, rail.quad, level);
-  } else t = kind >= 0 ? apiIn(frame ?? NEW_GAME_FRAME).trace_kind(line, tol, kind, level) : api!.trace_start(line, tol, tracks, level);
+    t = a.trace_road(line, tol, rail.hsr, rail.tracks, level);
+  } else t = kind >= 0 ? apiIn(frame ?? NEW_GAME_FRAME).trace_kind(line, tol, kind, tracks, level) : api!.trace_start(line, tol, tracks, level);
   try {
     let slice = performance.now();
     while (!t.step()) {
@@ -710,7 +710,7 @@ async function handle(m: ToRouter) {
     if (m.mode === "tram") {
       // T-3069: tram track's own curves (`trace_kind`, down to its 18 m), close to the rail first
       for (const tol of TRAM_TOLS) {
-        out = await traceLatest(m.seq, line, tol, 2, m.level, TRAM_KIND, m.frame);
+        out = await traceLatest(m.seq, line, tol, m.tracks, m.level, TRAM_KIND, m.frame);
         if (!out || out.length >= 3) break;
       }
     } else {

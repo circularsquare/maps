@@ -520,7 +520,7 @@ fn a_street_staircase_traces_for_street_tram_track() {
         push(x + 200.0, y);
     }
     push(1200.0, 900.0);
-    let mut rt = a.trace_kind(&ll, 10.0, 2, 0.0);
+    let mut rt = a.trace_kind(&ll, 10.0, 2, 2, 0.0);
     while !rt.step() {}
     let t = rt.t.take().expect("traced");
     assert!(t.worst <= 20.0, "worst {}", t.worst);

@@ -231,7 +231,7 @@ export interface DockLayout {
  * saved the old default with everything else, so that setting is dropped once and the new default applies; 9 since the ramp's ends are lighter (T-1138); 10 since the track display starts on Line (T-1244); 11 since the station circles start off (T-1585); 12 since lines side by side are on (T-2346); 13 since everyone starts on High map detail (T-2840); 14 since the currency starts from the browser's region (T-2860). */
 const VERSION = 16;
 
-function load(): Partial<{ tab: Tab; theme: Theme; shade: Shade; display: Partial<DisplaySettings>; dock: DockLayout; build: Partial<{ level: Level; ramp: boolean; tracks: 1 | 2 | 4; hsr: boolean; tram: boolean; busway: boolean; keep: boolean; snap: boolean; tramSnap: boolean; streets: boolean; roads: boolean; beside: boolean; design: number; fly: number; advanced: boolean; platform: number; tramPlatform: number; oneTrack: boolean; platforms: boolean; template: StationTemplate; stationTracks: number; stationKind: StationChoice; selectMode: SelectMode }>; guide: boolean; v: number }> {
+function load(): Partial<{ tab: Tab; theme: Theme; shade: Shade; display: Partial<DisplaySettings>; dock: DockLayout; build: Partial<{ level: Level; ramp: boolean; tracks: 1 | 2 | 4; more: number; hsr: boolean; tram: boolean; busway: boolean; keep: boolean; snap: boolean; tramSnap: boolean; streets: boolean; roads: boolean; beside: boolean; design: number; fly: number; advanced: boolean; platform: number; tramPlatform: number; oneTrack: boolean; platforms: boolean; template: StationTemplate; stationTracks: number; stationKind: StationChoice; selectMode: SelectMode }>; guide: boolean; v: number }> {
   try {
     return JSON.parse(localStorage.getItem(STORE) || "{}");
   } catch {
@@ -404,11 +404,12 @@ export type StationTemplate = "side" | "island" | "single";
 export const stationTemplate = signal<StationTemplate>(saved.build?.template ?? (saved.build?.oneTrack === true ? "single" : "side"));
 /** the sim's number for a template (`TrackApi::add_station_as`) */
 export const TEMPLATE_CODE: Record<StationTemplate, 0 | 1 | 2> = { side: 0, island: 1, single: 2 };
+/** The most tracks side by side the track and station tools lay or cover (the sim's `MAX_TRACKS`). */
+export const MAX_TRACKS = 16;
 /** T-4774: the tracks side platforms and an island cover on a piece of 3 or more tracks (`TrackApi::add_station_as`'s
- * count), 2 to `STATION_TRACKS_MAX` (the sim's `MAX_TRACKS`); remembered in the browser */
-export const STATION_TRACKS_MAX = 16;
+ * count), 2 to `MAX_TRACKS`; remembered in the browser */
 const savedTracks = saved.build?.stationTracks;
-export const stationTracks = signal<number>(Number.isInteger(savedTracks) && savedTracks! >= 2 && savedTracks! <= STATION_TRACKS_MAX ? savedTracks! : 2);
+export const stationTracks = signal<number>(Number.isInteger(savedTracks) && savedTracks! >= 2 && savedTracks! <= MAX_TRACKS ? savedTracks! : 2);
 /** T-3999: what the station tool places: a train station or a tram stop (on its own kind of track, or on open ground with its own
  * piece), a BRT station beside a road, or a port with no ferry line yet; remembered in the browser. */
 export type StationKind = "rail" | "tram" | "bus" | "port";
@@ -489,10 +490,14 @@ export const tramTrack = signal(saved.build?.tram === true);
  * drawn as off-street tram track is, so `tramTrack` is on with it; the street and real network snaps are off and the
  * track double while it is picked, and come back as they were when another type is. */
 export const buswayTrack = signal(saved.build?.tram === true && saved.build?.busway === true);
-/** T-2931: the track tool lays quad track instead of double, one piece of 4 tracks (T-4776; an old save's two pairs carry on as
- * pairs); high-speed (T-3126) and tram (T-3166) too. */
+/** T-2931: the track count's More is on: the track tool lays one piece of `moreTracks` tracks instead of double (T-4776; 4
+ * from an old save's two pairs carries on as pairs); high-speed (T-3126) and tram (T-3166) too. */
 export const quadTrack = signal(saved.build?.tracks === 4 && saved.build?.busway !== true);
-/** T-3262: the track count the player last picked. Single is kept here while High speed or Tram shows it as
+/** T-3968: how many tracks More lays, 3 to `MAX_TRACKS`, 4 until the Advanced row's track count picks another;
+ * remembered in the browser. */
+const savedMore = saved.build?.more;
+export const moreTracks = signal<number>(Number.isInteger(savedMore) && savedMore! >= 3 && savedMore! <= MAX_TRACKS ? savedMore! : 4);
+/** T-3262: the track count the player last picked (4: More). Single is kept here while High speed or Tram shows it as
  * double, and comes back with Regular; it is what the browser remembers. */
 const countPicked = signal<1 | 2 | 4>(saved.build?.tracks === 1 || saved.build?.tracks === 4 ? saved.build.tracks : 2);
 export function setQuadTrack(on: boolean) {
@@ -525,6 +530,15 @@ export function setDoubleTrack() {
 }
 /** the count the browser remembers (`build.tracks`) */
 export const trackCountPicked = (): 1 | 2 | 4 => countPicked.value;
+/** T-3968: the Advanced row's track count, 1 to `MAX_TRACKS`: single, double, or More laying `n`. */
+export function setTrackCount(n: number) {
+  if (n === 1) return void setSingleTrack(true);
+  if (n === 2) return setDoubleTrack();
+  batch(() => {
+    moreTracks.value = n;
+    setQuadTrack(true);
+  });
+}
 /** The design speed before High speed was picked, put back when Regular is picked again. */
 let designBeforeHsr: DesignSpeed | null = null;
 /** The level before Tram was picked, put back when another type is. */
@@ -638,7 +652,7 @@ if (typeof window !== "undefined") {
 void loadNunito().then(() => document.dispatchEvent?.(new Event("tw-fontchange")));
 effect(() => {
   if (VIDEO) return; // T-2774
-  const s = { tab: tab.value, theme:theme.value, shade: shade.value, display: display.value, dock: dockLayout.value, build: { level: buildLevel.value, ramp: autoRamp.value, hsr: highSpeed.value, tram: tramTrack.value, busway: buswayTrack.value, tracks: countPicked.value, keep: keepPlacing.value, snap: snapReal.value, tramSnap: snapRealTram.value, streets: snapStreets.value, roads: snapRoads.value, beside: snapBeside.value, design: designSpeed.value, fly: flyoverSpeed.value, advanced: buildAdvanced.value, platform: buildPlatform.value, tramPlatform: buildTramPlatform.value, template: stationTemplate.value, stationTracks: stationTracks.value, platforms: platformButtons.value, stationKind: stationChoice.value, selectMode: selectMode.value }, guide: guideFinished.value, v: VERSION };
+  const s = { tab: tab.value, theme:theme.value, shade: shade.value, display: display.value, dock: dockLayout.value, build: { level: buildLevel.value, ramp: autoRamp.value, hsr: highSpeed.value, tram: tramTrack.value, busway: buswayTrack.value, tracks: countPicked.value, more: moreTracks.value, keep: keepPlacing.value, snap: snapReal.value, tramSnap: snapRealTram.value, streets: snapStreets.value, roads: snapRoads.value, beside: snapBeside.value, design: designSpeed.value, fly: flyoverSpeed.value, advanced: buildAdvanced.value, platform: buildPlatform.value, tramPlatform: buildTramPlatform.value, template: stationTemplate.value, stationTracks: stationTracks.value, platforms: platformButtons.value, stationKind: stationChoice.value, selectMode: selectMode.value }, guide: guideFinished.value, v: VERSION };
   try {
     localStorage.setItem(STORE, JSON.stringify(s));
   } catch {

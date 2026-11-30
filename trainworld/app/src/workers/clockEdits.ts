@@ -241,7 +241,7 @@ function applyInner(op: EditOp): Applied {
         ? { r: a.add_station(1, op.at.node, 0, 0, op.platform, op.name) }
         : op.at.kind === "edge"
           ? { r: a.add_station(STATION_KIND, op.at.edge, op.at.x, op.at.y, op.platform, op.name) }
-          : (a.set_route_kind(op.at.tram ? 3 : 0), a.set_route_hsr(!!op.at.hsr), { r: a.add_free_station(freeEnds(op.at), op.at.quad ? 4 : 2, op.platform, op.name) });
+          : (a.set_route_kind(op.at.tram ? 3 : 0), a.set_route_hsr(!!op.at.hsr), { r: a.add_free_station(freeEnds(op.at), op.at.tracks, op.platform, op.name) });
     case "addPort":
       return { r: a.add_port(op.x, op.y, op.bx, op.by, op.name) };
     case "addBrtStation":
@@ -788,5 +788,5 @@ export function routeArgs(a: TrackApi, r: RouteAsk): [Float64Array, Float64Array
   a.set_route_beside(...besideOf(r));
   a.set_route_join(new Float64Array((r.join ?? [null, null, null, null]).map((v) => v ?? NaN)));
   // T-3092: with ramps on, new junctions on double track are laid as flyovers
-  return [new Float64Array([...endArr(r.from), ...endArr(r.to)]), pisArr(r.pis), r.busway ? 2 : r.single ? 1 : r.quad ? 4 : 2, !!r.ramp]; // (T-3378: a busway is always double)
+  return [new Float64Array([...endArr(r.from), ...endArr(r.to)]), pisArr(r.pis), r.busway ? 2 : r.tracks, !!r.ramp]; // (T-3378: a busway is always double)
 }

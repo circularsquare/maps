@@ -2446,6 +2446,7 @@
   "toolBar.track": "Track",
   "toolBar.trackType": "Track type",
   "toolBar.trackCount": "Tracks",
+  "toolBar.trackCountLabel": "tracks",
   "toolBar.platformTracks": "Platforms",
   "toolBar.sidePlatforms": "Side platforms",
   "toolBar.islandPlatform": "Island platform",

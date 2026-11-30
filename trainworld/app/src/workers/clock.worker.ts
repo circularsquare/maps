@@ -820,7 +820,7 @@ async function processMessage(msg: ToClock) {
 };
 
 let maskedRoute = "";
-const routeKey = (r: RouteAsk) => `${trackVersion}|${JSON.stringify([r.from, r.to, r.pis, !!r.single, !!r.quad, !!r.through, designOf(r), r.flyover ?? null, !!r.hsr, !!r.tram, !!r.street, r.street ? r.streetLine ?? null : null, !!r.ramp, r.beside ?? null])}`;
+const routeKey = (r: RouteAsk) => `${trackVersion}|${JSON.stringify([r.from, r.to, r.pis, r.tracks, !!r.through, designOf(r), r.flyover ?? null, !!r.hsr, !!r.tram, !!r.street, r.street ? r.streetLine ?? null : null, !!r.ramp, r.beside ?? null])}`;
 
 /** An answer for a message the track model could not work out, so nothing waits on it for ever. */
 function failAnswer(msg: ToClock, issues: string[] = ["Internal"]) { // i18n-ignore
@@ -1395,7 +1395,7 @@ async function handleMessage(msg: ToClock) {
     const p = at.pick;
     const r = at.kind === "node" ? (p ? api.preview_station_as(1, at.node, 0, 0, msg.platform, p.template, p.count, p.x, p.y) : api.preview_station(1, at.node, 0, 0, msg.platform))
       : at.kind === "edge" ? (p ? api.preview_station_as(STATION_KIND, at.edge, at.x, at.y, msg.platform, p.template, p.count, p.x, p.y) : api.preview_station(STATION_KIND, at.edge, at.x, at.y, msg.platform))
-      : (api.set_route_kind(at.tram ? 3 : 0), api.set_route_hsr(!!at.hsr), api.preview_free_station(freeEnds(at), at.quad ? 4 : 2, msg.platform));
+      : (api.set_route_kind(at.tram ? 3 : 0), api.set_route_hsr(!!at.hsr), api.preview_free_station(freeEnds(at), at.tracks, msg.platform));
     // T-3963: the tracks the station covers, for the ghost's preview
     const pick = r === 0 && p && at.kind === "edge" ? stationPickLocal(api.station_pick(at.edge, at.x, at.y, msg.platform, p.template, p.count, p.x, p.y)) : undefined;
     send({ kind: "stationCheck", seq: msg.seq, ok: r === 0, issues: r === 0 ? [] : issues(), cost: r === 0 ? api.station_cost() : 0, ...(pick ? { pick } : {}) });

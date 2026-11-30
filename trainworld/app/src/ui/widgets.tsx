@@ -535,12 +535,12 @@ export function ModeToggles({ hidden, onToggle }: { hidden: ReadonlySet<TransitM
   );
 }
 
-/** The track count's icon buttons, `value` on (null: none): 1 line, 2 lines and More, four lines for its count of 4
- * (T-3950; the count's choice is stage 6a), the track tool's bar's (T-2931) and the Select tool's bar's (T-3321).
+/** The track count's icon buttons, `value` on (null: none): 1 line, 2 lines and More, four lines for its `moreCount`
+ * (T-3950; 4 unless the Advanced row's count picks another, T-3968), the track tool's bar's (T-2931) and the Select tool's bar's (T-3321).
  * `single` false hides the 1-line one, `more` false More (the Select bar, whose Add a track stands for it, T-4024). `moreTip` is More's hover in place of its name, `moreOff` disables it, and
- * `fewerOff` disables 1 and 2 (a pick of 4 tracks: going down to fewer comes with stage 6a). */
-export function TrackCountButtons({ value, onPick, single = true, more: showMore = true, moreTip, moreOff, fewerOff }: { value: 1 | 2 | 4 | null; onPick: (n: 1 | 2 | 4) => void; single?: boolean; more?: boolean; moreTip?: string; moreOff?: boolean; fewerOff?: boolean }) {
-  const more = t("toolBar.moreTracks", { count: 4 });
+ * `fewerOff` disables 1 and 2 (a pick of more tracks: going down to fewer is T-5009). */
+export function TrackCountButtons({ value, onPick, single = true, more: showMore = true, moreCount = 4, moreTip, moreOff, fewerOff }: { value: 1 | 2 | 4 | null; onPick: (n: 1 | 2 | 4) => void; single?: boolean; more?: boolean; moreCount?: number; moreTip?: string; moreOff?: boolean; fewerOff?: boolean }) {
+  const more = t("toolBar.moreTracks", { count: moreCount });
   return (
     <div class="group tb-count" role="group" aria-label={t("toolBar.trackCount")}>
       {single && <button class={"btn icon" + (value === 1 ? " on" : "")} aria-label={t("toolBar.singleTrack")} aria-pressed={value === 1} data-tip={t("toolBar.singleTrack")} // i18n-ignore: class names

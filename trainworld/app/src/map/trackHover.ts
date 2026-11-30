@@ -252,14 +252,14 @@ export function trackTip(ov: Overlay, px: number, py: number, zoom = 12, out?: {
   return !w && lineOnEdge(n, hit.edge) ? [...facts, t("trackHover.lineRuns")] : [...money, ...facts];
 }
 
-/** T-3727: the track count's icon in the track type's colour, for the front of the elevation row (4 where the shared
- * pick takes double track of another slot of the edge's bundle with it at the pointer `at`, T-3950); none on a
- * crossover or without the save. */
+/** T-3727: the track count's icon in the track type's colour, for the front of the elevation row: the piece's count
+ * (T-3968), 4 where the shared pick takes double track of another slot of the edge's bundle with it at the pointer `at`
+ * (T-3950); none on a crossover or without the save. */
 function countIcon(w: WorldView | null, edge: number, at: [number, number] | null): SVGSVGElement | null {
   const e = w?.edges.find((x) => x.id === edge);
   if (!e) return null;
   const four = e.tracks === 2 && !!e.bundle && tracksAt(edge, at, "whole").some((f) => f !== edge && w!.edges.find((x) => x.id === f)?.tracks === 2);
-  const count = e.tracks === 1 ? 1 : four ? 4 : 2;
+  const count = four ? 4 : e.tracks;
   return trackCountIcon(e.kind ? "tram" : e.hsr ? "hsr" : "rail", count);
 }
 

@@ -13,13 +13,13 @@ import { buildMode } from "../game/buildMode";
 import { linesByNum, wideTrack, world } from "../game/world";
 import { CAR_M, stepPlatform } from "../game/boarding";
 import { carsText } from "./inspector/schedule";
-import { autoRamp, buildAdvanced, buildLevel, buildPlatform, buildTramPlatform, clampDesign, DESIGN_SPEEDS, designSpeed, flyoverSpeed, keepPlacing, lineDraft, quadTrack, setDoubleTrack, setQuadTrack, setSingleTrack, setTrackType, singleTrack, shade, besideOn, snapBeside, snapReal, snapRealTram, snapRoads, snapStreets, selectMode, stationChoice, stationKind, stationOnTram, stationTemplate, stationTracks, STATION_TRACKS_MAX, TRAM_PLATFORM, tool, trackType, type SelectMode, type StationChoice, type StationTemplate, type TrackType } from "../game/ui";
+import { autoRamp, buildAdvanced, buildLevel, buildPlatform, buildTramPlatform, clampDesign, DESIGN_SPEEDS, designSpeed, flyoverSpeed, keepPlacing, lineDraft, MAX_TRACKS, moreTracks, quadTrack, setDoubleTrack, setQuadTrack, setSingleTrack, setTrackCount, setTrackType, singleTrack, shade, besideOn, snapBeside, snapReal, snapRealTram, snapRoads, snapStreets, selectMode, stationChoice, stationKind, stationOnTram, stationTemplate, stationTracks, TRAM_PLATFORM, tool, trackType, type SelectMode, type StationChoice, type StationTemplate, type TrackType } from "../game/ui";
 import { bpPicked, clearBpPicked, onlyOneKind } from "../game/blueprintPick";
 import { showBubbles } from "./DemandSelector";
 import { costBackground } from "../map/trackTagRows";
 import { levelTip, multText, trackMult, unitPrice, upkeepAt } from "./trackPrice";
 import { Icon, LevelButtons, Segmented, Stepper, TrackCountButtons } from "./widgets";
-import { t, tRich } from "../i18n";
+import { t, tNumber, tRich } from "../i18n";
 import { mobileDevice } from "../workers/deviceMemory";
 import { FareBar } from "./FareZoneParts";
 
@@ -64,7 +64,18 @@ function SpeedStepper({ sig = designSpeed, label = t("toolBar.targetSpeedLabel")
     type={{ text: String(Math.round(kmhToShown(v))), set: (n) => { sig.value = clampDesign(kmhFromShown(n)); } }} />;
 }
 
-/** T-3169: the track bar's Advanced settings, one label and stepper each. */
+/** T-3968: the track count, 1 to `MAX_TRACKS`: 1 and 2 are Single and Double track, 3 and up More laying that many. */
+function TrackCountStepper() {
+  const n = buildMode().count;
+  return <Stepper value={tNumber(n)} label={t("toolBar.trackCountLabel")} onStep={(s) => {
+    const to = Math.max(1, Math.min(MAX_TRACKS, n + s));
+    if (to === n) return false;
+    setTrackCount(to);
+    return undefined;
+  }} />;
+}
+
+/** T-3169: the track bar's Advanced settings, one label and stepper each; T-3968: then the track count. */
 function AdvancedSettings() {
   return (
     <>
@@ -75,6 +86,10 @@ function AdvancedSettings() {
       <span class="tb-speed">
         <span data-tip={t("toolBar.flyoverSpeedTip")}>{t("toolBar.flyoverSpeed")}</span>
         <SpeedStepper sig={flyoverSpeed} label={t("toolBar.flyoverSpeedLabel")} />
+      </span>
+      <span class="tb-speed">
+        <span>{t("toolBar.trackCount")}</span>
+        <TrackCountStepper />
       </span>
     </>
   );
@@ -91,9 +106,10 @@ function TrackBar() {
   const tram = tt === "tram" || busway;
   const q = quadTrack.value;
   const one = singleTrack.value;
+  const n = buildMode().count;
   const m = moneyState.value;
-  const mult = trackMult(lv, tt, q, one);
-  const upkeep = upkeepAt(lv, tt, m, q, one);
+  const mult = trackMult(lv, tt, n);
+  const upkeep = upkeepAt(lv, tt, m, n);
   const adv = buildAdvanced.value;
   const [open, setOpen] = useState<"level" | "type" | "speed" | null>(null);
   const toggle = (k: "level" | "type" | "speed") => setOpen(open === k ? null : k);
@@ -102,20 +118,20 @@ function TrackBar() {
       <div class="tool-bar track-bar" role="group" aria-label={t("toolBar.track")} style={{ "--mode": clickColour("track") }}>
         <div class="tb-row">
           <span class="muted tb-wide">{t("toolBar.level")}</span>
-          <div class="tb-wide"><LevelButtons value={lv} tip={(l) => levelTip(l, tt, m, q, one)} onPick={(l) => (buildLevel.value = l)} /></div>
+          <div class="tb-wide"><LevelButtons value={lv} tip={(l) => levelTip(l, tt, m, n)} onPick={(l) => (buildLevel.value = l)} /></div>
           <button class="btn lv on tb-narrow tb-level" style={{ "--lc": levelColour(lv), "--lk": inkOn(levelColour(lv)) }}
-            data-tip={levelTip(lv, tt, m, q, one)} aria-label={t("toolBar.level")} aria-expanded={open === "level"} onClick={() => toggle("level")}>{levelLabel(lv)}</button>
+            data-tip={levelTip(lv, tt, m, n)} aria-label={t("toolBar.level")} aria-expanded={open === "level"} onClick={() => toggle("level")}>{levelLabel(lv)}</button>
           {!tram && <button class={"btn icon tb-ramp" + (autoRamp.value ? " on" : "")} aria-label={t("toolBar.ramp")} aria-pressed={autoRamp.value}
             data-tip={t("toolBar.rampTip")}
             onClick={() => (autoRamp.value = !autoRamp.peek())}><Icon.autoRamp /></button>}
           <p class="muted small price tb-wide" data-tip={t(busway ? "toolBar.priceTipBusway" : tram ? "toolBar.priceTipTram" : "toolBar.priceTip", { level: levelName(lv), hsr: tt === "hsr", street: tram && snapStreets.value }) + (upkeep ? "\n" + upkeep : "")}>
-            {tRich("toolBar.price", { price: millions(unitPrice(lv, tt, q, one)), unit: distUnit(), cost: <span class={costBackground(mult) ? "cost-mult tinted" : "cost-mult"} style={{ background: costBackground(mult) }}>{t("toolBar.cost", { mult: multText(lv, tt, q, one) })}</span> })}
+            {tRich("toolBar.price", { price: millions(unitPrice(lv, tt, n)), unit: distUnit(), cost: <span class={costBackground(mult) ? "cost-mult tinted" : "cost-mult"} style={{ background: costBackground(mult) }}>{t("toolBar.cost", { mult: multText(lv, tt, n) })}</span> })}
           </p>
         </div>
         <div class="tb-row">
           <div class="tb-wide"><Segmented<TrackType> options={trackTypes()} value={tt} onChange={setTrackType} /></div>
           <button class="btn tb-narrow tb-type" aria-label={t("toolBar.trackType")} aria-expanded={open === "type"} onClick={() => toggle("type")}>{typeLabel(tt)}</button>
-          {!busway && <TrackCountButtons value={q ? 4 : one ? 1 : 2}
+          {!busway && <TrackCountButtons value={q ? 4 : one ? 1 : 2} moreCount={moreTracks.value}
             onPick={(n) => n === 1 ? setSingleTrack(true) : n === 4 ? setQuadTrack(true) : setDoubleTrack()} />}
           <span class="build-toggles">
             <button class={"btn icon" + (keepPlacing.value ? " on" : "")} aria-label={t("toolBar.keepPlacing")} aria-pressed={keepPlacing.value}
@@ -157,7 +173,7 @@ function TrackBar() {
       </div>
       {open === "level" && (
         <div class="tool-bar-pop touch-levels">
-          <LevelButtons value={lv} tip={(l) => levelTip(l, tt, m, q, one)} onPick={(l) => (buildLevel.value = l)} close={() => setOpen(null)} />
+          <LevelButtons value={lv} tip={(l) => levelTip(l, tt, m, n)} onPick={(l) => (buildLevel.value = l)} close={() => setOpen(null)} />
         </div>
       )}
       {open === "type" && (
@@ -231,7 +247,7 @@ function StationTemplates() {
         ))}
       </div>
       {on !== "single" && wideTrack.value && <Stepper value={t("toolBar.stationTracks", { count: n })} wide label={t("toolBar.stationTracksLabel")} tipValue={t("toolBar.stationTracksTip")} onStep={(s) => {
-        const to = Math.max(2, Math.min(STATION_TRACKS_MAX, n + s));
+        const to = Math.max(2, Math.min(MAX_TRACKS, n + s));
         if (to === n) return false;
         stationTracks.value = to;
         return undefined;
