@@ -1517,7 +1517,7 @@ def densest(units, taken):
 
 # T-3012: a zone or metro is one piece of land. Units (or a unit's whole land: its own exclaves stay with it) join
 # into a piece when they lie within TOUCH_M, or within ARCHIPELAGO_KM with no other unit's land across the line
-# between them (water, dead space); a line over other land by LAND_CROSS of its length is a break
+# between them (water, dead space); a line over other land by LAND_CROSS of its length off their own land is a break
 TOUCH_M = 500.0
 LAND_CROSS = 0.3
 BRIDGE_SHARE = 0.25  # a free unit with this share of its people in a metro's area may join it to close a break
@@ -1547,7 +1547,8 @@ def land_pieces(nodes, others, reach_m=None):
             a = root[a]
         return a
     mine = set(ids)
-    for a, b in zip(*STRtree(geoms).query(geoms, predicate="dwithin", distance=reach_m * stretch(geoms))):
+    own_tree = STRtree(geoms)
+    for a, b in zip(*own_tree.query(geoms, predicate="dwithin", distance=reach_m * stretch(geoms))):
         a, b = int(a), int(b)
         if a >= b or find(a) == find(b):
             continue
@@ -1557,9 +1558,13 @@ def land_pieces(nodes, others, reach_m=None):
         if gap > TOUCH_M and others is not None and others.tree is not None:
             from shapely.ops import nearest_points
             line = shapely.LineString(nearest_points(geoms[a], geoms[b]))
-            over = sum(line.intersection(others.geoms[int(k)]).length for k in others.tree.query(line, predicate="intersects")
-                       if others.keys[int(k)] not in mine)
-            if over >= LAND_CROSS * d:
+            # lengths of the line's union with the land, so units that overlap (a city drawn inside its district) count once
+            over = shapely.union_all([line.intersection(others.geoms[int(k)]) for k in others.tree.query(line, predicate="intersects")
+                                      if others.keys[int(k)] not in mine] or [shapely.LineString()]).length
+            # the share is of the line's stretch off the nodes' own land: a line to a far node of the same piece runs
+            # mostly over that piece, which hid a unit ringed by another row's land (T-5059: Tigaon, Shamirpet)
+            own = shapely.union_all([line.intersection(geoms[int(k)]) for k in own_tree.query(line, predicate="intersects")]).length
+            if over > 0 and over >= LAND_CROSS * max(d - own, 0.0):
                 continue
         root[find(a)] = find(b)
     by = collections.defaultdict(list)
@@ -3944,7 +3949,6 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
                     ids.remove(i)
                     dead.append({"unit": i, "name": by[i].name, "people": round(by[i].free), "scattered": True})
                     lines.append(f"  {by[i].name}: towns over {SCATTER_KM:g} km from the rest of its zone, dead space")
-        lines += mend_zones(groups, zby, pk, cap)
         if corridor:  # T-3287: a group holding corridor units, split by the route each unit lies nearest
             routes = [shapely.transform(shapely.LineString(r), lambda a: np.column_stack(FWD.transform(a[:, 0], a[:, 1])))
                       for r in CORRIDORS[iso]["routes"]]
@@ -3958,6 +3962,9 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
                     for p in parts.values():
                         groups[max(p, key=lambda i: zby[i].free)] = p
                     lines.append(f"  {zby[lead].name}: corridor units split by route into {len(parts)} zones (T-3287)")
+        # after the route split, which leaves a route's towns apart where the other route holds the land between
+        # (T-5059: Marathon in six pieces inside Thunder Bay's)
+        lines += mend_zones(groups, zby, pk, cap)
         if alone_min:  # T-897: no pack for an islet of a few hundred people that can join nothing
             for lead in [k for k, ids in groups.items() if sum(zby[i].free for i in ids) < alone_min]:
                 n = sum(zby[i].free for i in groups[lead])

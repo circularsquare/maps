@@ -163,11 +163,13 @@ Three rules after the merge, in every country (T-1984):
   zone (`CUT_OFF_MIN`, T-1999: Vieques with Culebra, Nantucket, Aland, Ceuta, Gorazde, Trebinje).
 
 **One piece of land** (T-3012, every country, metros and zones): two units are one piece when they lie within **500 m**
-(`TOUCH_M`) or within 50 km with less than 30% of the line between them over other units' or packs' land (water or dead
-space between: islands, archipelagos); a unit's own exclaves stay with it. A metro's units (`assign`) in more than one piece
+(`TOUCH_M`) or within 50 km with less than 30% of the line between them over other units' or packs' land, counted on the
+line's stretch off their own zone's land (water or dead space between: islands, archipelagos; T-5059: a unit ringed by
+another zone, Tigaon by Delhi's, is apart however much of a line to a far unit of its zone runs over that zone); a unit's
+own exclaves stay with it. A metro's units (`assign`) in more than one piece
 are bridged by the free units touching two pieces with **25%** of their people in the metro's area (`BRIDGE_SHARE`, the
 biggest first; Mansoura takes Sinbillawin), else the piece with fewer people goes back to the free units. A zone in more than
-one piece (after the packs are cut out, `mend_zones`) sends each smaller piece whole to the zone it touches longest that stays
+one piece (after the packs are cut out and after the corridor split below, `mend_zones`) sends each smaller piece whole to the zone it touches longest that stays
 within the cap, else makes it a zone of its own. `checks/split_zones.py` lists what is left, in the built rows.
 A replan of the metros keeps zone rows as
 they are. Countryside zones use the zone curve (section 4) and global sources only, unless their
