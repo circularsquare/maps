@@ -583,6 +583,14 @@ Full design, numbers and sources: `notes/T-008.md`.
   (the run's ramps are not copied, T-1722); the route ramps over what it crosses as any route does.
   Otherwise it is an ordinary route: the same checks, its own loose ends, no crossovers. The
   drawing tool's side is [ui-building.md](ui-building.md) "Drawing track".
+- **Drawn crossovers** (T-3974): single track drawn with no corners from one track of a piece of two or more to the
+  track beside it, both ends inside that piece (each end's track the one under the pointer's join point), splits the
+  piece at both ends and runs between the two new nodes along the middle part. At each node it is linked to the track
+  it was drawn from, and every track of the parts is linked to its own across the node, so trains change track there
+  only by the single; removing it takes those links off, leaving plain joints. Its speed is its S's: two equal curves
+  from the one track to the other, d apart (4 m) over its length L, radius (L^2 + d^2) / 4d, under its kind's cap,
+  which a piece's limit never raises. A pick of tracks not side by side is drawn as before. On double track whose
+  tracks run opposite ways no through line takes one (it leads against the other track's way).
 - **Crossovers** (T-338, design notes/T-334.md): a crossover joins a track to the track running
   beside it. The game never places them (T-1688, above) and the player has no tool for them
   (T-733): they come only from saves, which keep theirs, and from checks. Tram track takes them as rail does (T-3575,
@@ -1008,7 +1016,8 @@ one, T-3297). `(edge, direction)` is the segment in SPEC 2.1's keyframes; on dou
 direction names the track, and a track section's capacity is keyed by the track. At a node, every
 edge end leaves along the node's heading or its reverse, and its tracks lie across the node about
 a place of its own (its rank right to left on its side, neighbouring ends half their widths plus
-4 m apart: two doubles 8 m), so each end's tracks stay together. The node's **moves**, compiled on
+4 m apart: two doubles 8 m), so each end's tracks stay together; single track linked to a track of a wider piece
+across (a drawn crossover's end, T-3974) takes no place in that order and lies on that track. The node's **moves**, compiled on
 every edit with its ports, say which track ends a train arriving on each track may leave by: any
 on the other side running the way the move needs. Routing, a line's check, the badge, junction
 capacity and the train guard all read them. Each track has a **partner**, the track a return run

@@ -115,6 +115,7 @@ impl TrackApi {
             ops.push(Op::DeleteEdge { id: p });
         }
         let gone: Vec<u32> = [Some(id), partner].into_iter().flatten().collect();
+        ops.extend(self.unlink_ops(&gone));
         let (keep, nn, ne) = self.keep_under_stations(&gone, &[]);
         let kept = !keep.is_empty();
         let plain = ops.clone();
@@ -128,6 +129,54 @@ impl TrackApi {
             }
         }
         r
+    }
+
+    /// T-3974: removing `gone` (a drawn crossover, `crossover_ops`) leaves a node where one of them was linked
+    /// (`Join::Link`) a plain joint of two pieces of one track count whose tracks are each linked onto its own across:
+    /// those links go, since the i-th onto i-th rule (`compile_node`) gives the same moves, so the two pieces can be
+    /// joined into one again (`unjoin_near`). The ops setting those ends back to `Join::Auto`.
+    fn unlink_ops(&self, gone: &[u32]) -> Vec<Op> {
+        let net = &self.w.net;
+        let mut out: Vec<(u32, EdgeData)> = vec![];
+        for &g in gone {
+            for which in 0..2u32 {
+                if !net.edge_recs[g as usize].recs().iter().any(|r| r.join[which as usize].link().is_some()) {
+                    continue;
+                }
+                let p = &net.node_ports[net.end_node(g, which) as usize];
+                let left: Vec<usize> = (0..p.n as usize).filter(|&j| !gone.contains(&(p.end[j] >> 1))).collect();
+                let &[i, j] = &left[..] else { continue };
+                let (ci, cj) = (p.end[i], p.end[j]);
+                let (ri, rj) = (net.edge_recs[(ci >> 1) as usize].recs(), net.edge_recs[(cj >> 1) as usize].recs());
+                if p.side[i] == p.side[j] || ci >> 1 == cj >> 1 || ri.len() != rj.len() {
+                    continue;
+                }
+                // slot s carries on as slot s where both pieces run on the same way across, else as the mirror slot
+                let along = |q: usize| (p.end[q] & 1 == 0) == (p.side[q] == 1);
+                let flip = along(i) != along(j);
+                let (wi, wj) = ((ci & 1) as usize, (cj & 1) as usize);
+                let n = ri.len();
+                if !(0..n).all(|s| ri[s].join[wi].link().is_some() && ri[s].join[wi] == rj[if flip { n - 1 - s } else { s }].join[wj]) {
+                    continue;
+                }
+                for (e, w) in [(ci >> 1, wi), (cj >> 1, wj)] {
+                    let k = match out.iter().position(|x| x.0 == e) {
+                        Some(k) => k,
+                        None => match net.edge_data(e) {
+                            Some(d) => {
+                                out.push((e, d));
+                                out.len() - 1
+                            }
+                            None => continue,
+                        },
+                    };
+                    for r in out[k].1.tracks.recs_mut() {
+                        r.join[w] = Join::Auto;
+                    }
+                }
+            }
+        }
+        out.into_iter().map(|(id, d)| Op::Edge { id, data: Some(d) }).collect()
     }
 
     /// T-1699: a station that removing `gone` takes an end from keeps a straight piece under it for
@@ -656,6 +705,7 @@ impl TrackApi {
             return None;
         }
         let mut ops: Vec<Op> = gone.iter().map(|&id| Op::DeleteEdge { id }).collect();
+        ops.extend(self.unlink_ops(&gone));
         // T-4037 (her 11-23: removing track never removes a station): an anchor whose piece goes untrimmed
         // (`removal_ops` cuts the piece past its platform first where it can) waits for new track as a station on its
         // node, its platforms by the node's axis, so it never names a piece id a later edit may reuse

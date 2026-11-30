@@ -2951,3 +2951,5 @@ mod t4152_tests;
 mod move_tests;
 #[cfg(test)]
 mod gap_timing_tests;
+#[cfg(test)]
+mod crossover_tests;

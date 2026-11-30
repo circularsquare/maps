@@ -84,13 +84,42 @@ impl Network {
         }
     }
     /// The speed limit of an edge's kind of track, m/s: `V_CROSSOVER` on a crossover, 320 km/h on
-    /// high-speed track, 160 on other rail, the tram kinds' own (T-817).
+    /// high-speed track, 160 on other rail, the tram kinds' own (T-817); a drawn crossover's S under it (`s_cap`).
     pub fn v_kind_cap(&self, e: u32) -> f64 {
         self.v_kind_cap_on(e, self.edge_vert(e))
     }
     /// street tram track raised or sunk takes tram track's cap (`TrackKind::v_cap_on`, T-4438).
     pub fn v_kind_cap_on(&self, e: u32, vert: &[[f64; 2]]) -> f64 {
-        if self.edge_crossover[e as usize] { V_CROSSOVER } else { self.edge_kind[e as usize].v_cap_on(vert) }
+        if self.edge_crossover[e as usize] {
+            return V_CROSSOVER;
+        }
+        let kind = self.edge_kind[e as usize].v_cap_on(vert);
+        self.s_cap(e).map_or(kind, |s| s.min(kind))
+    }
+    /// T-3974: the speed of a drawn crossover's S, m/s: single track between the two nodes of a piece of two or more
+    /// tracks (`TrackApi::crossover_ops`), linked at each end to a track across, runs two equal curves from the one
+    /// track's offset to the other's, d apart over its length L: radius (L^2 + d^2) / 4d. None for any other piece,
+    /// and before the derive has worked out its nodes' sides and compiled its tracks (`derive` times it again after).
+    pub fn s_cap(&self, e: u32) -> Option<f64> {
+        let i = e as usize;
+        let [r] = self.edge_recs[i].recs() else { return None };
+        let (Join::Link(k0), Join::Link(k1)) = (r.join[0], r.join[1]) else { return None };
+        let (a, b) = (self.edge_a[i], self.edge_b[i]);
+        let beside = |c: &u32| c >> 1 != e && self.end_node(c >> 1, 1 - (c & 1)) == b && self.edge_recs[(c >> 1) as usize].n() >= 2;
+        if !self.node_ports[a as usize].ends().iter().any(beside) {
+            return None;
+        }
+        let mut off = [0.0; 2];
+        for (w, k) in [(0u32, k0), (1, k1)] {
+            let &(o, slot) = self.linked_ends(e << 1 | w, k).first()?;
+            let key = self.edge_recs[(o >> 1) as usize].recs()[slot].key;
+            let left = self.track(self.piece_tracks(o >> 1).find(|&t| self.track(t).key == key)?).off as f64;
+            // left of this piece's a to b: the same where the track runs on into it in its own a to b
+            off[w as usize] = if (o & 1 == 1) == (w == 0) { left } else { -left };
+        }
+        let d = (off[1] - off[0]).abs();
+        let l = self.edge_len[i];
+        (d > 0.5).then(|| geom::curve_speed((l * l + d * d) / (4.0 * d)))
     }
     /// A line's trains' top speed, m/s: high-speed trains or ordinary ones (T-817), trams at the tram
     /// track's 75 km/h wherever they run (T-3889).

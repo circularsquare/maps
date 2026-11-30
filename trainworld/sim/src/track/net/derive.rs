@@ -162,6 +162,23 @@ impl Network {
                 self.compile_node(n);
             }
         }
+        // T-3974: a drawn crossover's speed reads its nodes' sides and its tracks' places (`s_cap`), worked out just above
+        let mut linked: Vec<u32> = nodes
+            .iter()
+            .filter(|&&n| self.node_ok(n))
+            .flat_map(|&n| self.node_ports[n as usize].ends().iter().map(|&c| c >> 1))
+            .filter(|&e| matches!(self.edge_recs[e as usize].recs(), [r] if r.join.iter().all(|j| j.link().is_some())))
+            .collect();
+        linked.sort_unstable();
+        linked.dedup();
+        for e in linked {
+            let i = e as usize;
+            let time = geom::run_time(self.edge_pieces(e), self.edge_vert(e), self.edge_ramp[i] == 0, self.v_cap(e)).max(1e-3);
+            if time != self.edge_time[i] {
+                self.edge_time[i] = time;
+                refit.push(e);
+            }
+        }
         // (an anchor's piece is recut when it is touched: its parts and the moves at its cuts are new)
         let mut moved: Vec<u32> = t.edges.iter().chain(&refit).chain(&d.ways).chain(&recut).copied().collect();
         for (&n, (before, built)) in &seen {

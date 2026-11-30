@@ -428,9 +428,18 @@ impl Network {
         }
         let p: Ports = self.node_ports[i];
         let k = if self.node_ok(n) { p.n as usize } else { 0 };
+        // a piece runs a to b outward from its end a, and an end on side 1 leaves along the heading: the sign of its
+        // tracks' offsets as seen along the heading
+        let sign = |j: usize| if (p.end[j] & 1 == 0) == (p.side[j] == 1) { 1.0 } else { -1.0 };
+        // T-3974: single track linked to a track of a wider piece across (a crossover's end) lies on that track: it
+        // takes no room in its side's order, and its end lies where that track's does
+        let mut onto = [None; MAX_PORTS];
+        for (j, o) in onto.iter_mut().enumerate().take(k) {
+            *o = self.linked_onto(&p, j).map(|(q, off)| (q, sign(q) * off));
+        }
         let mut place = [0.0f64; MAX_PORTS];
         for side in 0..2u8 {
-            let mut idx: Vec<usize> = (0..k).filter(|&j| p.side[j] == side).collect();
+            let mut idx: Vec<usize> = (0..k).filter(|&j| p.side[j] == side && onto[j].is_none()).collect();
             idx.sort_by_key(|&j| p.rank[j]);
             let mut at = 0.0;
             for (r, &j) in idx.iter().enumerate() {
@@ -441,12 +450,15 @@ impl Network {
                 place[j] = at;
             }
         }
+        for j in 0..k {
+            if let Some((q, off)) = onto[j] {
+                place[j] = place[q] + off;
+            }
+        }
         let mut nt = NodeTracks::default();
         for j in 0..k {
             let c = p.end[j];
-            // a piece runs a to b outward from its end a, and an end on side 1 leaves along the heading: the
-            // track's offset as seen along the heading
-            let sign = if (c & 1 == 0) == (p.side[j] == 1) { 1.0 } else { -1.0 };
+            let sign = sign(j);
             // trains leave the node through end a on a track running a to b
             let (out, inn) = if c & 1 == 0 { (WAY_AB, WAY_BA) } else { (WAY_BA, WAY_AB) };
             for t in self.piece_tracks(c >> 1) {
@@ -495,6 +507,21 @@ impl Network {
             }
         }
         self.dg.nodes[i] = nt;
+    }
+
+    /// T-3974: the end across node ports `p` from single track at port `j` that holds the link the single's end there
+    /// holds (`Join::Link`), on a piece of two or more tracks: its port and that track's offset. None for any other end.
+    fn linked_onto(&self, p: &Ports, j: usize) -> Option<(usize, f64)> {
+        let [r] = self.edge_recs[(p.end[j] >> 1) as usize].recs() else { return None };
+        let link = r.join[(p.end[j] & 1) as usize];
+        link.link()?;
+        (0..p.n as usize).filter(|&q| p.side[q] != p.side[j]).find_map(|q| {
+            let (o, end) = (p.end[q] >> 1, (p.end[q] & 1) as usize);
+            let recs = self.edge_recs[o as usize].recs();
+            let key = recs.iter().find(|t| t.join[end] == link).filter(|_| recs.len() >= 2)?.key;
+            let t = self.piece_tracks(o).find(|&t| self.track(t).key == key)?;
+            Some((q, self.track(t).off as f64))
+        })
     }
 
     /// Takes the moves between ends `i` and `j` of node `n` out of its table, both ways (a test of what reads it).

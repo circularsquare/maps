@@ -144,6 +144,10 @@ impl TrackApi {
     }
 
     fn route_op_plain(&mut self, ends: &[f64], pis: &[f64], tracks: u8) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
+        if let Some(r) = self.drawn_crossover(ends, pis, tracks) {
+            self.route_beside = None;
+            return r;
+        }
         if let Some(eb) = self.route_beside.take().filter(|_| pis.is_empty()) {
             let scaled = self.w.net.frame().scaled();
             let gap = self.beside_gap(eb, tracks);
@@ -184,6 +188,102 @@ impl TrackApi {
             };
         }
         self.route_op_ramped(ends, pis, tracks)
+    }
+
+    /// T-3974: single track drawn with no corners from one track of a piece of two or more to the track beside it, both
+    /// ends inside that piece, is a crossover (`crossover_ops`). Each end's track is the one under the pointer's join
+    /// point (`set_route_join`), else under the click. None for any other route, tracks not side by side included,
+    /// which is drawn as before.
+    fn drawn_crossover(&mut self, ends: &[f64], pis: &[f64], tracks: u8) -> Option<Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue>> {
+        if tracks != 1 || !pis.is_empty() {
+            return None;
+        }
+        let (End::Edge { e, x: xa, y: ya }, End::Edge { e: eb, x: xb, y: yb }) = (end_from(&ends[0..5]), end_from(&ends[5..10])) else { return None };
+        let net = &self.w.net;
+        if e != eb || !net.edge_ok(e) || net.edge_crossover[e as usize] || net.edge_recs[e as usize].n() < 2 {
+            return None;
+        }
+        let n = net.edge_recs[e as usize].n();
+        let at = self.join_at;
+        let slot = |k: usize, x: f64, y: f64| {
+            let s = net.project(e, x, y).0;
+            let pt = if at[2 * k].is_finite() && at[2 * k + 1].is_finite() { [at[2 * k], at[2 * k + 1]] } else { [x, y] };
+            (s, self.pointer_slot(e, s, pt).round().clamp(0.0, n as f64 - 1.0) as usize)
+        };
+        let ((sa, from), (sb, to)) = (slot(0, xa, ya), slot(1, xb, yb));
+        if from.abs_diff(to) != 1 {
+            return None;
+        }
+        Some(self.crossover_ops(e, [sa, sb], [from, to]))
+    }
+
+    /// T-3974: the ops laying a crossover on piece `e` from chainage `s[0]` on the track in slot `slots[0]` (from the
+    /// left looking a to b) to `s[1]` on `slots[1]`: the piece split at both, and single track between the two new
+    /// nodes along the middle half. At each node every track of the halves is linked (`Join::Link`) to its own across,
+    /// and the single's end to the track it was drawn from, so it meets that one alone and nothing else connects
+    /// anew. As `route_op_as` returns, its route fields set the same way.
+    fn crossover_ops(&mut self, e: u32, s: [f64; 2], slots: [usize; 2]) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
+        let (lo, hi) = (s[0].min(s[1]), s[0].max(s[1]));
+        let (nd, _, _) = self.w.net.split_plan(e, lo)?;
+        let lo_at = self.w.net.project(e, nd.x, nd.y).0;
+        let net = &mut self.w.net;
+        let (n1, e1, n2, e2, single) = (net.alloc_node(), net.alloc_edge(), net.alloc_node(), net.alloc_edge(), net.alloc_edge());
+        let (nodes, edges) = (vec![n1, n2], vec![e1, e2, single]);
+        let splits = vec![Op::Split { edge: e, s: lo, node: n1, new_edge: e1 }, Op::Split { edge: e1, s: hi - lo_at, node: n2, new_edge: e2 }];
+        // the three halves and the two nodes as the splits leave them
+        let read = match self.w.sketch(Op::Batch(splits.clone()), false) {
+            Ok(inv) => {
+                let net = &self.w.net;
+                let got = ([e, e1, e2].map(|q| net.edge_data(q)), [n1, n2].map(|m| net.node_data(m)));
+                self.w.unsketch(inv);
+                Some(got)
+            }
+            Err(_) => None,
+        };
+        let Some(([Some(h0), Some(h1), Some(h2)], [Some(m1), Some(m2)])) = read else {
+            self.release(&nodes, &edges);
+            return Err(Issue::SplitPoint { edge: e });
+        };
+        let mut halves = [h0, h1, h2];
+        let n = halves[0].tracks.n() as usize;
+        let base = self.w.net.next_link();
+        let link = |node: usize, slot: usize| Join::Link(base.saturating_add((node * n + slot) as u16));
+        for slot in 0..n {
+            halves[0].tracks.recs_mut()[slot].join[1] = link(0, slot);
+            halves[1].tracks.recs_mut()[slot].join = [link(0, slot), link(1, slot)];
+            halves[2].tracks.recs_mut()[slot].join[0] = link(1, slot);
+        }
+        // the single runs from the first click's node to the second's
+        let (ka, kb) = if s[0] <= s[1] { (0, 1) } else { (1, 0) };
+        let at = [(n1, m1), (n2, m2)];
+        let (a, b) = (&at[ka], &at[kb]);
+        let mut pis = halves[1].pis.clone();
+        if ka == 1 {
+            pis.reverse();
+        }
+        let mut tracks = Tracks::new(1);
+        tracks.set_join(0, link(ka, slots[0]));
+        tracks.set_join(1, link(kb, slots[1]));
+        let kind = match halves[1].kind {
+            k if k.spec().family != 0 => k,
+            _ => TrackKind::Regular,
+        };
+        let data = EdgeData { a: a.0, b: b.0, tracks, pis: pis.clone(), built: false, off: false, thru: vec![], crossover: false, kind, sep: false, day: 0, limit: 0, ramp: halves[1].ramp, bundle: Default::default() };
+        let mut ops = splits;
+        ops.extend([e, e1, e2].into_iter().zip(halves).map(|(id, d)| Op::Edge { id, data: Some(d) }));
+        ops.push(Op::Edge { id: single, data: Some(data) });
+        let mut verts = vec![Pi::new(a.1.x, a.1.y, 0.0, a.1.level)];
+        verts.extend(pis);
+        verts.push(Pi::new(b.1.x, b.1.y, 0.0, b.1.level));
+        self.route_pieces = vec![single];
+        self.route_junctions = vec![(a.0, [a.1.x, a.1.y]), (b.0, [b.1.x, b.1.y])];
+        self.route_end = b.0;
+        self.route_join_out = [3, 3];
+        self.route_arc.clear();
+        self.route_bridged.clear();
+        self.route_express.clear();
+        self.bridge_refused = false;
+        Ok((Op::Batch(ops), verts, nodes, edges))
     }
 
     fn route_op_ramped(&mut self, ends: &[f64], pis: &[f64], tracks: u8) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {

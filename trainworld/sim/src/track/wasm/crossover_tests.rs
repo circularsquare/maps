@@ -1,0 +1,171 @@
+//! T-3974: crossovers drawn as single track.
+
+use super::*;
+
+fn api() -> TrackApi {
+    TrackApi::new(-73.985, 40.758, true)
+}
+
+/// T-3974 step 0: an old crossover (T-338's tool, between a quad's two pairs, at x 2000 of a quad 0..4000, stations on the
+/// local pair at 500 and the express pair at 3500, everything constructed) saved 11-30 before crossovers became single
+/// track. The line from the local pair to the express pair runs over one diagonal; once old crossovers load as plain
+/// pieces with a 50 km/h limit its trip figures must stay these.
+#[test]
+fn old_crossover_keeps_its_figures() {
+    let mut a = api();
+    assert!(a.load(include_bytes!("old_crossover.save")));
+    let id = (0..a.w.net.line_count() as u32).find(|&l| a.w.net.line_ok(l)).unwrap();
+    let path = a.line_path(id);
+    assert_eq!(path.len(), 3, "{path:?}");
+    let diag = path[1] >> 1;
+    assert!((a.w.net.edge_time[diag as usize] - 8.665577164823741).abs() < 1e-9, "{}", a.w.net.edge_time[diag as usize]);
+    let ls = &a.w.svc.lines[id as usize];
+    assert!((ls.round_trip[0] - 670.9852681254096).abs() < 1e-6, "{:?}", ls.round_trip);
+    assert_eq!(format!("{:?}", ls.trains), "[6, 0, 0, 4, 2]");
+}
+
+fn free(x: f64, y: f64) -> [f64; 5] {
+    [0.0, 0.0, x, y, 0.0]
+}
+fn on(e: u32, x: f64, y: f64) -> [f64; 5] {
+    [2.0, e as f64, x, y, 0.0]
+}
+fn node_near(a: &TrackApi, x: f64) -> u32 {
+    let n = &a.w.net;
+    let d = |k: u32| (n.node_x[k as usize] - x).hypot(n.node_y[k as usize]);
+    (0..n.node_count() as u32).filter(|&k| n.node_ok(k)).min_by(|&p, &q| d(p).total_cmp(&d(q))).unwrap()
+}
+
+/// A straight double (0, 0) to (4000, 0), both tracks running both ways, and single track drawn on it from the track
+/// under `from` to the track under `to` (slot 0 is the north one, at y 2), the pointer's join points there. Returns
+/// the API and the single.
+fn crossover(from: (f64, f64), to: (f64, f64)) -> (TrackApi, u32) {
+    let mut a = api();
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.set_tracks_way(&[e, e], &[0, 1], &[3, 3]), 0, "{}", a.issues());
+    a.set_route_join(&[from.0, from.1, to.0, to.1]);
+    assert_eq!(a.add_route(&[on(e, from.0, from.1), on(e, to.0, to.1)].concat(), &[], 1, false), 0, "{}", a.issues());
+    let net = &a.w.net;
+    let single = (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1).unwrap();
+    (a, single)
+}
+
+/// Node `n`'s moves, each end as (piece, slot), sorted.
+fn moves(a: &TrackApi, n: u32) -> Vec<((u32, usize), (u32, usize))> {
+    let net = &a.w.net;
+    let (nt, p) = (net.node_compiled(n), &net.node_ports[n as usize]);
+    let at = |x: u8| {
+        let y = &nt.ends[x as usize];
+        let e = p.end[y.port as usize] >> 1;
+        let key = net.track(y.track).key;
+        (e, net.edge_recs[e as usize].recs().iter().position(|r| r.key == key).unwrap())
+    };
+    let mut v: Vec<_> = nt.moves.iter().map(|&(x, y)| (at(x), at(y))).collect();
+    v.sort();
+    v
+}
+
+/// Both ways between each pair, sorted.
+fn both(pairs: &[((u32, usize), (u32, usize))]) -> Vec<((u32, usize), (u32, usize))> {
+    let mut v: Vec<_> = pairs.iter().flat_map(|&(x, y)| [(x, y), (y, x)]).collect();
+    v.sort();
+    v
+}
+
+/// The two-track piece ending at node `n` on its west side (`west`) or east side.
+fn half_at(a: &TrackApi, n: u32, west: bool) -> u32 {
+    let net = &a.w.net;
+    let x = net.node_x[n as usize];
+    let mid = |e: u32| (net.node_x[net.edge_a[e as usize] as usize] + net.node_x[net.edge_b[e as usize] as usize]) / 2.0;
+    net.node_ports[n as usize].ends().iter().map(|&c| c >> 1).find(|&e| net.edge_tracks[e as usize] == 2 && (mid(e) < x) == west).unwrap()
+}
+
+/// T-3974: single track drawn from one track of a double to the other, both ends inside the piece, is a crossover in
+/// either drawing direction: at the west node the north track runs on into it and onto itself, at the east node it
+/// runs onto the south track, every other track carries on onto its own, and its ends lie on those tracks (no
+/// crossing at either node).
+#[test]
+fn drawn_crossover_joins_the_tracks_it_was_drawn_from() {
+    for (from, to) in [((1500.0, 2.0), (1700.0, -2.0)), ((1700.0, -2.0), (1500.0, 2.0))] {
+        let (a, single) = crossover(from, to);
+        let (n1, n2) = (node_near(&a, 1500.0), node_near(&a, 1700.0));
+        let (w, mid, e) = (half_at(&a, n1, true), half_at(&a, n1, false), half_at(&a, n2, false));
+        assert_eq!(half_at(&a, n2, true), mid);
+        let net = &a.w.net;
+        assert_eq!([net.edge_a[single as usize], net.edge_b[single as usize]], if from.0 < to.0 { [n1, n2] } else { [n2, n1] });
+        assert_eq!(moves(&a, n1), both(&[((w, 0), (mid, 0)), ((w, 0), (single, 0)), ((w, 1), (mid, 1))]), "{from:?}: west node");
+        assert_eq!(moves(&a, n2), both(&[((mid, 0), (e, 0)), ((mid, 1), (e, 1)), ((single, 0), (e, 1))]), "{from:?}: east node");
+        for (n, other, slot) in [(n1, w, 0), (n2, e, 1)] {
+            let (nt, p) = (net.node_compiled(n), &net.node_ports[n as usize]);
+            let pos = |piece: u32, s: usize| {
+                let key = net.edge_recs[piece as usize].recs()[s].key;
+                nt.ends.iter().find(|x| p.end[x.port as usize] >> 1 == piece && net.track(x.track).key == key).unwrap().pos
+            };
+            assert!((pos(single, 0) - pos(other, slot)).abs() < 1e-4, "{from:?}: the single's end on its track");
+            assert!((pos(mid, slot) - pos(other, slot)).abs() < 1e-4, "{from:?}: the middle half in line");
+            assert!(!crate::track::capacity::junction_crosses(net, n), "{from:?}: no crossing at {n}");
+        }
+    }
+}
+
+/// T-3974: the S's speed comes from its shape, two curves taking it 4 m across over its length, under the track's
+/// own; a load times it the same.
+#[test]
+fn drawn_crossover_speed_from_its_shape() {
+    let (a, single) = crossover((1500.0, 2.0), (1560.0, -2.0));
+    let net = &a.w.net;
+    let l = net.edge_len[single as usize];
+    let want = geom::curve_speed((l * l + 16.0) / 16.0);
+    assert!(want < net.edge_kind[single as usize].v_cap() - 1.0, "short enough to be slower: {want}");
+    assert!((net.v_cap(single) - want).abs() < 1e-9, "{} vs {want}", net.v_cap(single));
+    let time = net.edge_time[single as usize];
+    let mut b = api();
+    assert!(b.load(&crate::track::save::encode(&a.w.net)));
+    let net = &b.w.net;
+    let s = (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1).unwrap();
+    assert!((net.edge_time[s as usize] - time).abs() < 1e-9, "{} after a load, {time} drawn", net.edge_time[s as usize]);
+}
+
+/// T-3974: with the middle half running west on both tracks, a line between stations either side of it runs
+/// eastbound over the crossover (the north track onto the south one), westbound along the middle half.
+#[test]
+fn drawn_crossover_carries_a_line_across() {
+    let (mut a, single) = crossover((1500.0, 2.0), (1700.0, -2.0));
+    let mid = half_at(&a, node_near(&a, 1500.0), false);
+    let mut d = a.w.net.edge_data(mid).unwrap();
+    for r in d.tracks.recs_mut() {
+        r.way = 2;
+    }
+    assert_eq!(a.run(Op::Edge { id: mid, data: Some(d) }), 0, "{}", a.issues());
+    let mut stops = vec![];
+    for (x, west) in [(300.0, true), (3700.0, false)] {
+        let e = half_at(&a, node_near(&a, if west { 1500.0 } else { 1700.0 }), west);
+        assert_eq!(a.add_station(2, e, x, 0.0, 120, "S".into()), 0, "{}", a.issues());
+        stops.push(node_near(&a, x));
+    }
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert!(!a.line_broken(l));
+    let path = a.line_path(l);
+    assert_eq!(path.iter().filter(|&&p| p >> 1 == single).count(), 1, "{path:?}");
+}
+
+/// T-3974: removing the crossover leaves both nodes plain joints, the halves' links gone (each track carries on onto
+/// its own there as before); undo brings them back.
+#[test]
+fn removing_a_drawn_crossover_clears_its_links() {
+    let (mut a, single) = crossover((1500.0, 2.0), (1700.0, -2.0));
+    let (n1, n2) = (node_near(&a, 1500.0), node_near(&a, 1700.0));
+    let (w, mid, e) = (half_at(&a, n1, true), half_at(&a, n1, false), half_at(&a, n2, false));
+    let links = |a: &TrackApi| [w, mid, e].iter().flat_map(|&q| a.w.net.edge_recs[q as usize].recs().to_vec()).filter(|r| r.join.iter().any(|j| j.link().is_some())).count();
+    assert_eq!(links(&a), 6);
+    assert_eq!(a.delete_edge(single), 0, "{}", a.issues());
+    assert_eq!(links(&a), 0);
+    assert_eq!(moves(&a, n1), both(&[((w, 0), (mid, 0)), ((w, 1), (mid, 1))]));
+    assert_eq!(moves(&a, n2), both(&[((mid, 0), (e, 0)), ((mid, 1), (e, 1))]));
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(links(&a), 6);
+    assert_eq!(moves(&a, n1), both(&[((w, 0), (mid, 0)), ((w, 0), (single, 0)), ((w, 1), (mid, 1))]));
+}
