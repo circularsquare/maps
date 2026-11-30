@@ -359,7 +359,7 @@ Full design, numbers and sources: `notes/T-008.md`.
   `lines_on_edge` holds forward paths only). Setting the flag also moves the **forward** path of
   every line that ran against it, through its same stops (`route_hops_turn`), in the same edit (a Batch);
   the app asks first, listing the lines whose way changes ("{line} takes another way", `oneway_effects`) and
-  those whose trains would then stop at another platform or station for a stop ("{line} stops at another platform at
+  those whose trains would then stop at another platform or station for a stop ("{line} will stop at another platform at
   {station}", T-4772: rows of three, line, kind and stop), and the edit is refused (`OneWayNoWay`) when a line has no other way. A line already on its way keeps it. A line
   already broken never refuses it (T-3647), and runs again when the edit gives it a way.
   Splitting a piece keeps the flag on both halves; pieces join only with the same way along the joined
