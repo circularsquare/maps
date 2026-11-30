@@ -26,5 +26,12 @@
     "text": "Rail waypoints line tool (T-4929): \"Add waypoint\" (reused from ferries) on Shift over a track; new \"Click to remove the waypoint\" (hover on a waypoint dot); new \"No route passes this track.\" (refusal). Text acknowledged, or other words?",
     "since": "2026-11-30",
     "by": "maps-26"
+  },
+  {
+    "id": "a-2026-11-30-5",
+    "title": "Copy layout strings",
+    "text": "Copy layout on a station (T-3982): button \"Copy layout\", hover \"Set the station tool to this station's platforms and length\". OK, or other words?",
+    "since": "2026-11-30",
+    "by": "maps-26"
   }
 ]

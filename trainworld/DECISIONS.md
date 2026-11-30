@@ -19,6 +19,7 @@ entries before the cut are in git history and in
 artifacts/trainworld/T-4120/.
 
 ## Track
+- 2026-11-30 (T-4674): A double drawn into tracks of a wider end that are not side by side parts into singles (a run side by side stays one piece) on its own line, linked at both ends, over the S length for the route's speed, shorter to fit down to the 40 km/h length; their speed comes from the S (`s_cap`, widened from crossovers). The far single's crossing of the middle double is not counted as a junction conflict yet (its end lies on its track, as a crossover's); T-3969 builds it. notes/T-4674.md
 - 2026-11-30 (T-3970): On four tracks drawn as one piece, a line's second share runs as the hidden twin on the same stations' other platforms (the next one across after the line's), not as shares derived in the sim, which about 450 two-run reads would have to change; two shares until T-4986. notes/T-3970.md
 - 2026-11-30 (T-4913): Drawing pairs each new track with the nearest track across each way, not only its own way's: a single's way changes after drawing (a station makes a branch two-way, T-3647) and needs its lead. A track reversed later keeps its pairs (T-4949). notes/T-4913.md
 - 2026-11-30 (T-4909): A tap on another stop node of a stop's station is no second stop: it moves run 0's stop there, or sets run 1's pick, or takes the stop out where the node is in use. A pick is set only where the stop's own node does not serve that way; one that overrides it waits (T-4938). notes/T-4909.md

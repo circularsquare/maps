@@ -2,6 +2,9 @@
 
 Older entries moved out of handoff.md on 2026-11-16 (T-3451 recommendation 4). New entries go at the top.
 
+## 2026-11-30, maps-26 (07:01-11:25 UTC, account 2), cycling at ~500k
+- Landed 17 changes overnight (list on handoff's Updated line); master's sim broke once (T-4775 + T-3971, fixed 5e84735f9) and T-4996 now compiles sim at landing. Save numbers handed out in a fixed order to stop collisions. Advisor: not called this session. Successor started with next_orchestrator.py.
+
 ## 2026-11-30, maps-26 takeover (07:01 UTC, from maps-a9 cycling at 500k)
 - maps-a9 done at 07:01, Previous line deleted; its eight agents and the T-4929 Gemini review adopted. Her-words lines moved here from handoff.md (done or superseded):
 - 11-29 ~20:55 UTC: home from 12:40pm her time; asked for a summary of what happened since (sent, with all open asks).

@@ -1,19 +1,26 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session eb16a892-1a36-4e71-b680-87ea6676db3b, name maps-26 [8c1ad3], account 2 (claude2), since 2026-11-30 07:01 UTC
-Updated: 2026-11-30 08:56 UTC. Landed by maps-26: T-3974 stage 2 (4a57cf78c, --left), T-4909 (052881434), T-4812 (6145b1486), T-3973 (febd31da9, 52/9; it also fixed master's test build, stand_in_tests.rs), i18n fix (d09fecc0e), T-4754 (cd19a119c, 54/10), T-4896 (48c11b96b), T-4913 (b00757c72), T-4929 sim half (a96377bb6, 53), T-3976 W1 (f8c4dbec0, 55), T-4949 (0e77519c9), T-4929 line tool (see git log). T-4940 unblocked by her 11-29 crossover speed rule (told her).
+Updated: 2026-11-30 11:23 UTC. Landed by maps-26 (07:01-11:25): T-3974 s2, T-4909, T-4812, T-3973, i18n fix, T-4754, T-4896, T-4913, T-4929 (both halves), T-3976 W1, T-4949, T-4996, T-4775, T-3971, build fix 5e84735f9, T-4813, T-3970.
 diary notes/handoff-log.md. Her time UTC-5. Core cap 14 since 11-30 03:03 UTC (her word: "ok, lets raise core cap to 14").
 
 Her messenger: maps-a2 (remote control, no Code Mode). Answer its "From Anita:" messages by SendMessage to it.
 
 ## Next
-1. Waiting to land (saves changes; save order: purpose 52, waypoints 53, levels 54 all landed; faces 55):
-   - loops-fix (T-3971, t3971): all Gemini rounds fixed, rebased; landing queued 09:41 (DECISIONS text from its notes to add after it lands).
-2. bundle-ways (T-4775) built (418k, done): saves at header 56 but body 10 clashes with levels (move to 11); Gemini: 4 findings, none save-breaking (gemini/T-4775-review.md); bundle-fix (Sonnet 09:29) fixing them, rebasing after T-3976, header 56 / body 11; land after; server walker needs bit 10 of joins word. Building: reverse-joins (T-4949, Sonnet 08:50: Reverse rejoins at junctions drawn now, my call); line-shares (T-3970, Opus 09:27, level 57 if needed); ghost-match (T-4870, Opus 09:27, track tools first); spread-draw (T-4828, Opus 09:42). T-4929 fully landed; its strings in asks.
-3. Up next: T-4727, T-3968, T-4865, T-4674, T-4813 (T-3970 first: 0.5 quad work with no draw.rs overlap). T-3968/T-4865/T-4674 share draw.rs with junction-draw: one at a time. T-3976 landed f8c4dbec0 09:38, so T-4828 (draws the spread, now Up next 1), T-3977, T-3979, T-3982 can start.
-4. 8800 = ed3fe8993 (09:57, rail waypoints to playtest); smoke on master 09:22: 29/31; wiki page rebuilt (a5fcf497f), t1053 failed only because the t4659-es rebuild had Barcelona mid-run (not a regression); T-4985 filed for wiki staleness at landing. Earlier: Smoke on master 08:12: 29 of 31 pass; wiki read page rebuilt and committed; i18n step fixed (d09fecc0e: trainMove.movedEarlier/Later translations); 5 stale keys and 99 untranslated per language left for the pre-publish batch; smoke again after the next landings, smoke on master. Then ask her for ONE server deploy by day: save check for headers 50-5x and the new body levels (each tree's notes lists its walker changes).
-5. Rebuild queue: t4659-ist/cn/es then t4823-kg/th/vn (released, her yes).
-6. Open with her: three timetable move strings (text ack); loop station price 56.1 (Check); T-4871 Shift on built track and its hover; T-4918 Andaman (P3). Agent ids for SendMessage: ls -t the session's tasks dir, match the first 2.5k chars of subagents/agent-<id>.jsonl. The quiet check false-alarms on agents launched with no task (T-4948), and on maps-a9's adopted agents (island-spread, junction-draw were alive: their transcripts are under ~/.claude-2/projects/.../ec380b06.../subagents).
+0. Landing queue (each rebase hits the last landing; resume the rebase agent, then finish again; landing now runs cargo check, T-4996):
+   - station-copy (T-3982): finish was running 11:23 (log scratch land-station-copy.log); strings in asks.
+   - ghost-match (T-4870): ghost-rebase settling protocol.ts, then finish --task T-4870 (notes/T-4870.md).
+   - spread-draw (T-4828): spread-rebase settling tools.ts/clockClient.ts/stateRows.ts; then finish --task T-4828; then add its DECISIONS entry from notes/T-4828.md "Call made"; bandPoints scratch-slot bug for the code health review.
+   - bundle-double (T-4674): double-rebase settling the wiki Tracks page; then finish --task T-4674 (T-4993, T-4994 filed). Then T-4727 can start (it waits on T-4674).
+   After these: rebuild 8800 (now ed3fe8993) and smoke on master; add T-3971's DECISIONS text from notes/T-3971.md if not in.
+1. Saves now: purpose 52, waypoints 53, levels 54, faces 55, bundle set flag 56 / body 11; next free 57 (platform-sides told 57).
+2. Building: platform-sides (T-3977, Sonnet; told about the Single-on-3+ platform bug from T-3982); shares-plan (T-4986 staged plan, Opus, notes only; its design calls go to her before any build).
+3. Up next: T-3968, T-4865, T-3979, T-4988, T-4989 (T-4988/9 after ghost-match lands). T-4991 (station ghost shows the spread) after spread-draw lands.
+4. Disk: ~39 GB free; trees are ~7 GB each, so land and remove trees promptly. disk-clear found nothing more allowed; pre-T3661 and pre-T4710 backups (7.3 GB) can go once their jobs' results are confirmed; hiberfil.sys 27.5 GB needs her yes. The rebuild queue waits for 60 GB.
+5. Ask her (daytime) for ONE server deploy: the save check is at 49/body 7 (bundle-fix found); master needs 56/body 11 with every walker change in notes T-3973, T-4754, T-4929, T-3976, T-4775, T-4826.
+6. Rebuild queue: t4659-ist/cn/es then t4823-kg/th/vn (released, her yes). t4659-es (Spain) mid-run; its pre-T4659 backup stays.
+7. Open asks (asks.py list): spread string, S speed rule, exact stops strings, waypoint strings, Copy layout strings; earlier ones too. Told her as Checks: line strokes Vienna/Amsterdam, spread on blueprint priced as built, single off a double's end. Tests on 8800: rail waypoints, exact stops, levels in 0.2 steps, track purpose, crossovers.
+8. Tooling filed tonight: T-4985 (landing rebuilds wiki read pages, P3). The quiet check false-alarms on maps-a9's adopted agents.
 
 ## Her words
 - 11-30 ~05:04-05:12 UTC: on single track "people should still be easily able to make two track stations on two-way single track, as currently ... both should be easy / maybe we choose one" (default unchanged); "these little extra track pieces ... incurring little cost are totally acceptable" (DECISIONS Track; told passing-loops). 05:13: going to bed; overnight as daytime.
