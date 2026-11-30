@@ -1578,7 +1578,7 @@
       ],
       "est_min": 2,
       "note": "moves whole units between rows and sets every touched row planned; the wave jobs after it rebuild them",
-      "hold": "orchestrator 11-30: waits for the Canada replan (T-1375), which retires or rebuilds every row this builds; notes/task-sweep-2026-11-30-world-data.md \"Queue housekeeping\""
+      "hold": "superseded (T-5059): the Canada replan retires ago, dry, kel and leb, so the plan edit refuses after it; on the fixed planner the replan mends Marathon's and Revelstoke's pieces itself and t5059-ca-plan moves Okotoks. Drop these four. Was: orchestrator 11-30: waits for the Canada replan (T-1375), which retires or rebuilds every row this builds; notes/task-sweep-2026-11-30-world-data.md \"Queue housekeeping\""
     },
     {
       "id": "t3033-ca-w1",
@@ -1613,7 +1613,7 @@
       ],
       "est_min": 40,
       "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo",
-      "hold": "orchestrator 11-30: waits for the Canada replan (T-1375), which retires or rebuilds every row this builds; notes/task-sweep-2026-11-30-world-data.md \"Queue housekeeping\""
+      "hold": "superseded (T-5059): the Canada replan retires ago, dry, kel and leb, so the plan edit refuses after it; on the fixed planner the replan mends Marathon's and Revelstoke's pieces itself and t5059-ca-plan moves Okotoks. Drop these four. Was: orchestrator 11-30: waits for the Canada replan (T-1375), which retires or rebuilds every row this builds; notes/task-sweep-2026-11-30-world-data.md \"Queue housekeeping\""
     },
     {
       "id": "t3033-ca-w2",
@@ -1648,7 +1648,7 @@
       ],
       "est_min": 40,
       "note": "takers, after their givers are shipped; exit 3 names the restore.py undo",
-      "hold": "orchestrator 11-30: waits for the Canada replan (T-1375), which retires or rebuilds every row this builds; notes/task-sweep-2026-11-30-world-data.md \"Queue housekeeping\""
+      "hold": "superseded (T-5059): the Canada replan retires ago, dry, kel and leb, so the plan edit refuses after it; on the fixed planner the replan mends Marathon's and Revelstoke's pieces itself and t5059-ca-plan moves Okotoks. Drop these four. Was: orchestrator 11-30: waits for the Canada replan (T-1375), which retires or rebuilds every row this builds; notes/task-sweep-2026-11-30-world-data.md \"Queue housekeeping\""
     },
     {
       "id": "t3033-in-plan",
@@ -2098,10 +2098,34 @@
       "note": "takes back the land krs left; exit 3 names the restore.py undo"
     },
     {
+      "id": "t5059-in-plan",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
+      "task": "T-5059",
+      "what": "the IND plan edit for zones in pieces: Tigaon (46k) from Palwal to Delhi, Nandigama (39k) from Hyderabad to Mahbubnagar, Shamirpet (126k) from its zone to Hyderabad, which zone is renamed Gajwel",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-5059/IND.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "when": "any",
+      "after": [
+        "t3033-in-w2"
+      ],
+      "est_min": 2,
+      "note": "sets ned, hth, hyd, mhb and smt planned; the outline-rule waves rebuild them, hyd twice (wave 1 gives Nandigama up, wave 4 takes Shamirpet once smt has left it in wave 3)"
+    },
+    {
       "id": "t3033-in-k2-w1",
       "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
-      "what": "ply, lkh, ned, hyd, kma, jal built again under the outline rule (kind 2, wave 1 of 4), then the join for IND and a freeze",
+      "what": "ply, lkh, ned, hyd, kma, jal built again under the outline rule (kind 2, wave 1 of 4), ned with Tigaon and hyd without Nandigama (T-5059), then the join for IND and a freeze",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -2127,7 +2151,7 @@
       "backup": false,
       "when": "any",
       "after": [
-        "t3033-in-w2"
+        "t5059-in-plan"
       ],
       "est_min": 60,
       "note": "only after the T-3033 osm_units change has landed; each leaves a tenth or more of a neighbour row's units, rebuilt in the waves after; exit 3 names the restore.py undo"
@@ -2136,7 +2160,7 @@
       "id": "t3033-in-k2-w2",
       "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
-      "what": "toh, mhi, gam, hop (mended) and hth, sxx, skd, nlg, mhb, zah, zir (taking back land) built again (kind 2, wave 2 of 4), then the join for IND and a freeze",
+      "what": "toh, mhi, gam, hop (mended) and hth, sxx, skd, nlg, mhb, zah, zir (taking back land) built again (kind 2, wave 2 of 4; mhb takes Nandigama, hth no longer holds Tigaon: T-5059), then the join for IND and a freeze",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -2171,7 +2195,7 @@
       "id": "t3033-in-k2-w3",
       "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
-      "what": "smt (mended), tdu, krj, miy built again (kind 2, wave 3 of 4), then the join for IND and a freeze",
+      "what": "smt (now Gajwel, leaving Shamirpet to hyd: T-5059), tdu, krj, miy built again (kind 2, wave 3 of 4), then the join for IND and a freeze",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -2200,13 +2224,13 @@
         "t3033-in-k2-w2"
       ],
       "est_min": 45,
-      "note": "smt after hyd, kma and zah; miy leaves land to dek; exit 3 names the restore.py undo"
+      "note": "smt after kma and zah, which leave it land, and before hyd takes Shamirpet in wave 4; miy leaves land to dek; exit 3 names the restore.py undo; Shamirpet (about 116,000 people) is in no zone from here until wave 4: no publish or freeze shipped between them"
     },
     {
       "id": "t3033-in-k2-w4",
       "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
-      "what": "dek built again (kind 2, wave 4 of 4), then the join for IND and a freeze",
+      "what": "dek, and hyd a second time to take Shamirpet now that smt (wave 3) has left it (T-5059), built again (kind 2, wave 4 of 4), then the join for IND and a freeze",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -2214,7 +2238,7 @@
         "trainworld/pipeline/world_run.py",
         "run",
         "--rows",
-        "dek",
+        "dek,hyd",
         "--rebuild",
         "T-3033",
         "--jobs",
@@ -2234,8 +2258,8 @@
       "after": [
         "t3033-in-k2-w3"
       ],
-      "est_min": 30,
-      "note": "takes back what nlg, mhb and miy leave; exit 3 names the restore.py undo"
+      "est_min": 60,
+      "note": "dek takes back what nlg, mhb and miy leave; hyd's first build (wave 1) was cut by smt's old outline, which held 83% of Shamirpet; exit 3 names the restore.py undo; run it straight after wave 3, no publish between (Shamirpet is in no zone until it ends)"
     },
     {
       "id": "t3033-ca-w3",
@@ -2270,7 +2294,7 @@
       ],
       "est_min": 30,
       "note": "only needed once the T-3033 osm_units change has landed before t3033-ca-w1 runs; exit 3 names the restore.py undo",
-      "hold": "orchestrator 11-30: waits for the Canada replan (T-1375), which retires or rebuilds every row this builds; notes/task-sweep-2026-11-30-world-data.md \"Queue housekeeping\""
+      "hold": "superseded (T-5059): the Canada replan retires ago, dry, kel and leb, so the plan edit refuses after it; on the fixed planner the replan mends Marathon's and Revelstoke's pieces itself and t5059-ca-plan moves Okotoks. Drop these four. Was: orchestrator 11-30: waits for the Canada replan (T-1375), which retires or rebuilds every row this builds; notes/task-sweep-2026-11-30-world-data.md \"Queue housekeeping\""
     },
     {
       "id": "t3754-relax",
@@ -2379,6 +2403,30 @@
       "est_min": 20,
       "hold": "orchestrator: regroups about 30 shipped Canadian rows and retires 31 ids (notes/T-1375.md), among them every row t3033-ca and t4876-tor-ca rebuild, so one Canada rebuild of the planned rows follows it with those folded in; order in notes/task-sweep-2026-11-30-world-data.md",
       "after": []
+    },
+    {
+      "id": "t5059-ca-plan",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
+      "task": "T-5059",
+      "what": "the CAN plan edit for Calgary's piece apart: Okotoks (32k), ringed by Foothills No. 31, from Calgary (cag) to the replan's Lethbridge zone (lth)",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-5059/CAN.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "when": "any",
+      "after": [
+        "t1375-ca-replan"
+      ],
+      "est_min": 2,
+      "note": "lth is the id the 11-30 dry replans give Lethbridge's new zone; plan_edit refuses if the replan names it otherwise (edit the spec then). Takes over t3033-ca-plan's Okotoks move. Not before the replan: setting cag planned first lets the replan grow Calgary (Vulcan County, Kneehill, Drumheller) and freezes Lethbridge as drawn by hand. The Canada run after it builds cag in a wave before lth (cag's old outline holds Okotoks)"
     },
     {
       "id": "t5056-ca-edit",

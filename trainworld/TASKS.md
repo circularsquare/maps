@@ -27,6 +27,15 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Gemini placement review, 11-30: a station still stores two axis platforms plus an extra list, and window_axis, part_platforms_bare and the under-3-track cases force track windows back into pairs; picking reads unspread positions and draws one box per piece. Your rule: single track is the only real unit. Staged plan first.
   - Goal: A staged plan to you: each station a flat list of the single tracks it serves, one picking path for every template.
   - Other: artifacts/trainworld/gemini/placement-review.md sections 2 and 4
+- T-5066 [P1] {L:station-placement} Extra platforms added beside a built station land as blueprint (taking, 2026-11-30, agent added-plat-blueprint)
+  - Context: Your 11-30 on 8800 (94299f24): constructing a 2-platform station and adding another beside it charges nothing and constructs the new platforms immediately instead of placing them as blueprint.
+  - Goal: Adding platforms to a constructed station places them as a priced blueprint paid at Construct.
+- T-5067 [P1] {L:station-placement} Merge stations only when aligned within 12% of platform length
+  - Context: Your 11-30 on 8800 (94299f24): stations currently merge whenever they have any length-wise overlap at all. Snap and merge only when placing within 12% of platform length of alignment.
+  - Goal: Side-by-side placements within 12% of platform length snap and merge; further offset stays a separate station.
+- T-5069 [P1] {L:station-placement} Station merge ghost distinguishes new vs existing platforms (taking, 2026-11-30, agent merge-ghost-colors)
+  - Context: Your 11-30 on 8800: placing a station that merges with an existing one on a bundle highlights every platform in the same blue. Show newly added platforms in blue and existing merged platforms in a lighter/faded blue.
+  - Goal: Station placement ghost draws newly added platforms in blue and existing merged platforms in a lighter/faded blue.
 - T-4758 [P1] {L:track-rework} Track rework design for 0.5
   - Context: You, 11-29 ~22:10: "absolutely single track is only real unit". Plan reworked so every rule is per track: connections saved track to track, stations across any adjacent tracks, platforms that take room, any count under Advanced. All track configuration is in 0.5 (your 22:35); Gemini's review folded in (T-4831). About 2,330-3,680 minutes of one agent left, plus five design-first tasks.
   - Other: notes/track-single-unit.md; notes/T-4758.md "Single track is the only real unit"
@@ -52,7 +61,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4865 [P2] {L:track-drawing} Space between parallel tracks
   - Context: Row 49, you 11-29: "space between tracks seems nice to do". A setting for how far apart side-by-side tracks are drawn, read through stage R's one offset per track.
   - Goal: Under Advanced, a quad drawn with its tracks 6 m apart instead of 4 m.
-- T-4562 [P3] {L:region-redraws} Ankara takes in Sincan (taking, 2026-11-30, agent zone-turkey)
+- T-4562 [P3] {L:region-redraws} Ankara takes in Sincan
   - Context: PR 45's code is in; the one-script job (notes/T-4562/kit/ankara.ps1) is ready, not queued. Order settled 11-30: one Turkey run with T-2296's replan, Sincan into Ankara and PR 45's turkey module on every row, so each row builds once and Turkey joins once. It waits for that replan's go.
   - Goal: Sincan in Ankara's zone, Turkey's packs on PR 45's work-from-home share and airport counts, PR 45 and 46 credited.
   - Other: notes/T-4562.md
@@ -83,7 +92,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Code is done: jobs come from Stats NZ's 2025 employee counts by SA2 plus the World Bank's jobs a resident they lack. Dry run on the six packs looks right. The rebuild waits for the queue (notes/T-2108/rebuildq-jobs.json).
   - Goal: The six New Zealand packs rebuilt on it; Wellington's centre cell near 5% of jobs.
   - Other: research/next-countries-data.md
-- T-2296 [P3] {L:census-totals} Replan Turkey's zones on census totals (taking, 2026-11-30, agent zone-turkey)
+- T-2296 [P3] {L:census-totals} Replan Turkey's zones on census totals
   - Context: A Turkey dry run makes Adana a 1.41M zone, Ceyhan's 0.51M, none over the cap; 36 shipped zones retire, 40 new. Order settled 11-30: one Turkey run with T-4562 (Sincan into Ankara, PR 45 on every row) and t4876-ank-tr's three rows, each row built once, one join. Needs a kit joining the two plan steps.
   - Goal: Turkey's zones regrouped on census people: Adana one 1.41M zone, none over the 1.5M cap (one holds 1.82M now), Konya with Tuzlukcu.
   - Other: notes/T-2294.md; notes/T-2296.md
@@ -453,7 +462,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Altamira, Itaituba, Sharurah and Dawid Kruiper (118,000-145,000 people each) are dead space in countries built before reach_from_people.
   - Goal: Those four towns in the game, each in a zone, at their countries' next replan.
   - Other: notes/T-2897.md
-- T-3033 [P2] {L:region-redraws} Split rows cut by a neighbour's outline (taking, 2026-11-30, agent zone-exclaves)
+- T-3033 [P2] {L:region-redraws} Split rows cut by a neighbour's outline
   - Context: The outline rule is built (a build leaves out a tenth or more of another row's unit); rebuild jobs for 5 split rows plus their neighbours are listed in the notes for the queue. Bar_Elahmadi and Peyziwat need a wider cut; ten more rows split for another reason.
   - Goal: The queued rebuilds run and checks/split_zones.py lists only rows with a known cause.
   - Other: plan in notes/T-3012.md; rows in artifacts/trainworld/split-zones.json
@@ -752,7 +761,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A headway line whose round trip is up to 0.5% over whole headways runs a slightly longer headway (T-2607). Overtake plans treat it as its headway, but trains drift against the express all day, some miss their next departure, and it stands a headway more at each end: 14 trains where 13 keep 10 minutes.
   - Goal: A headway line timed with a faster line at passing stations keeps in step with it; the Shinkansen 10/10 test needs no headway more.
   - Other: Found by T-3972 (AUTO_SLACK 1.0 times it cleanly). notes/T-3972.md
-- T-4798 [P1] {L:track-rework} Turnback crossovers laid by the stop edit (taking, 2026-11-30, agent turnback-crossovers)
+- T-4798 [P1] {L:track-rework} Turnback crossovers laid by the stop edit (taking, 2026-11-30, agent turnback-fix)
   - Context: Stage 1 of 3 (notes/T-3975-split.md): a stop edit at a terminus on 2+ tracks lays a turnback crossover in the blueprint within 200 m, arrival side first, at the highest speed that fits up to the track's; where none fits the line turns as today. Its spot finder is shared with T-3975.
   - Goal: Rust tests: stop edits lay a turnback crossover on double, quad and buffer-stop termini; undo removes it; tight spots fall back.
   - Other: notes/T-4758.md "Crossovers"
@@ -856,7 +865,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: notes/T-3976.md
 - T-4980 [P3] {L:track-rework} Last readers of ways from connections
   - Context: T-4775 left three: the station tool's one-platform pick by pointer reads the records (draw.rs own_way_pick), a vote sharing a way at an old junction station is refused instead of pinned (way_station_ops), and Use automatic way shows on every set track. notes/T-4775.md Left.
-- T-4994 [P3] {L:track-rework} Ghost shows a double's parting
+- T-4994 [P3] {L:track-rework} Ghost shows a double's parting (taking, 2026-11-30, agent double-parting-rebase)
   - Context: T-4674 parts a double drawn into tracks not side by side into singles before the end. The ghost still draws one double stroke to the end (the price is right) and no dot marks the tracks picked.
   - Goal: The ghost draws the parted singles and dots on the tracks they join.
   - Other: notes/T-4674.md
@@ -873,7 +882,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5035 [P2] {L:track-rework} Even gaps in the station picture
   - Context: You, 11-30: the gap between the platform boxes and the track lines in the station picture is uneven; the top platform sits too close to the first line. Platform removal on older stations moved to T-5024.
   - Goal: Even gaps above and below each track in the picture.
-- T-5024 [P1] {L:track-rework} Older stations' platforms edited like new ones
+- T-5024 [P1] {L:track-rework} Older stations' platforms edited like new ones (taking, 2026-11-30, agent older-platforms)
   - Context: Stations placed before T-3976 (every station in your current saves) have no platform side recorded, so their platforms can't be dragged, added or removed in the picture. Likely why you could remove platforms "on some stations ... on most stations i can't" (11-30). Give them their drawn side.
   - Goal: On an older Side station, a platform can be dragged into an island, removed and added back.
   - Other: notes/T-4829.md
@@ -945,6 +954,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-1776 [P3] {L:map-look} Train sounds when zoomed in
   - Context: Your TODO: very light pass-by and acceleration sounds when zoomed in on trains, varied a little like the track placement sounds.
   - Goal: A soft pass-by sound, pitch rising as it accelerates, shaped by playback speed.
+- T-5068 [P1] {L:map-look} Track bundles thicken smoothly when zooming out (taking, 2026-11-30, agent bundle-zoom-width)
+  - Context: Your 11-30 on 8800: zooming out on a bundle of track hits a point where the gray lines rapidly thicken into a solid block of gray. Keep visual weight in world space changing smoothly as zoom decreases.
+  - Goal: Zooming out on a track bundle avoids a sudden jump into a solid gray block.
 
 ## Held features
 
@@ -1028,6 +1040,24 @@ T-203 re-enriches the nine US metro packs. Also T-1345's LODES lumps (T-043).
   - Context: Her 11-30 notes on the zonediff map. Philippines: one plan edit before its held build (Zamboanga, Ipil, Iloilo, Bicol as today; Talakag to Cagayan de Oro; six small zones joined to neighbours). Canada: Marathon into Thunder Bay after its replan. Peru: Huamanga kept.
   - Goal: Both pages built as drawn on zonediff; answers in artifacts/trainworld/review/zone-answers-ph-ca-pe.md
   - Other: notes/T-5056.md
+- T-5057 [P3] {L:region-redraws} New zones keep their city names
+  - Context: A replan gives regrouped zones new ids and hand-set names key by id, so new zones showed planner names (Ortahisar for Trabzon, City of Masbate). Fixed in tree zone-names: a name follows its town to the new zone; ready to land.
+  - Goal: A replan's new zone shows the name its main town's zone had; zones keeping their units keep their names
+  - Other: notes/T-5057.md
+- T-5058 [P3] {L:region-redraws} {waits:Anita} Cities over 1M by census planned as metros
+  - Need from Anita: Should a city whose built-up area holds over 1M people by census, not satellite count, be planned as a metro with no size cap? Recommended yes, at Turkey's next replan.
+  - Context: Turkey's census replan cut Adana in three under the 1.5M zone cap. GHSL counts 0.8M in Adana's urban area, the census about 1.2M, so it missed the 1M line Konya and Gaziantep passed.
+  - Goal: No city of 1M by census split between zones by the cap
+  - Other: notes/zone-maps.md
+- T-5059 [P2] {L:region-redraws} Zones in pieces the planner missed
+  - Context: Your 11-30 look: Palwal, Shamirpet, Hyderabad and Calgary zones in pieces. A planner fix (tree zone-exclaves) and plan edits for those four are queued, held for your look; 60 zones worldwide have a piece apart on land.
+  - Goal: The held jobs run and the tree lands; the other zones with a piece apart get plan edits, biggest first (34 hold 10,000 people or more).
+  - Other: notes/T-5059.md
+- T-5060 [P3] {L:region-redraws} {waits:Anita} Strips the outline rule leaves apart
+  - Need from Anita: Should a rebuilt zone fill a strip of its own unit that touches land it fills, so the rule leaves no strip apart? I'd say yes.
+  - Context: The outline rule's rebuilds leave seven strips apart, each under a tenth of a neighbour's unit: 23 km2 by Mahbubnagar, the rest 1-4 km2 (Delhi, Lakhimpur, Jalandhar, Tirunelveli). Mending them changes how outlines fill gaps.
+  - Goal: No outline piece apart left by the rule's rebuilds.
+  - Other: notes/T-5059.md
 - T-1258 [P3] {L:jobs-places} {after:China rebuild} Medical sites in China's countryside
   - Context: China's countryside packs hold few OSM medical sites (cnu: one hospital for 2.1M people), so in 528 of 742 packs most zones send every medical outing to a neighbour pack, 63-165 km off in the worst 25.
   - Goal: Most medical trips stay in their own county, from a fallback such as county seats or the capped beds spread.
