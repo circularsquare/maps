@@ -43,9 +43,10 @@ export function deletePick(tk: Tools, px: number, py: number): (Removable & { lx
   if (station>=0 && (w.nodes.get(Number(n.stationIds[station]))?.platform ?? 0) > 0) {
     // T-3629: track under the box that is not the station's own platform stretch (a siding) is the pick
     const node = Number(n.stationIds[station]);
+    // (T-4988: a station inside a piece owns the piece's tracks its platforms are on)
     const s = tk.snap(px, py, tk.map.unproject([px, py]));
     const e = s.kind === "edge" ? edgeOf(w, s.edge) : undefined;
-    if (s.kind === "edge" && !(e && (e.a === node || e.b === node))) return { kind: "track", edge: s.edge, lx: s.lx, ly: s.ly };
+    if (s.kind === "edge" && !(e && (e.a === node || e.b === node)) && !onPlatform(w.nodes.get(node), s.edge, s.lx, s.ly)) return { kind: "track", edge: s.edge, lx: s.lx, ly: s.ly };
     return {kind:"station",node,lx:n.stations[station*3],ly:n.stations[station*3+1]};
   }
   // T-4284: only the nodes near the pointer (12 px and more), in the world's order; every node with the map pitched
@@ -102,10 +103,19 @@ export function deletePick(tk: Tools, px: number, py: number): (Removable & { lx
   return null;
 }
 
+/** T-4988: whether the pointer, on track `edge` at (lx, ly), is on the platform of `node`, a station inside that piece
+ * (an anchor): on a piece of 3 tracks or more, over one of the tracks its platforms are on. */
+function onPlatform(node: { anchor?: number; slots?: number[] } | undefined, edge: number, lx: number, ly: number): boolean {
+  if (!node || node.anchor !== edge) return false;
+  const slot = node.slots ? trackUnder(edge, [lx, ly])?.slot : undefined;
+  return slot === undefined || node.slots!.includes(slot);
+}
+
 /** T-2412: the delete tool on a station's node or its platform's stretch of track (half the platform
  * and 4 m either side, what `stationTrim` keeps; all of a terminus's platform) takes the station,
  * whose own mark is small zoomed out; the track stays, as when the station is clicked. So does a
- * station's short end piece, bare end included, which a removal could only lay back (T-2797). Not
+ * station's short end piece, bare end included, which a removal could only lay back (T-2797). So does the stretch a
+ * removal keeps for a station inside a piece (T-4988, an anchor: `anchor_keep` of the track model, links.rs). Not
  * where stations are hidden (T-205). */
 export function stationUnder(tk: Tools, s: Snap): (Removable & { lx: number; ly: number }) | null {
   const w = clickWorld(), n = tk.pickNet;
@@ -136,8 +146,27 @@ export function stationUnder(tk: Tools, s: Snap): (Removable & { lx: number; ly:
     return node ? (node.ports <= 1 ? node.platform : node.platform / 2) + 4 - d : -Infinity;
   };
   const ra = reach(e.a, along), rb = reach(e.b, e.lengthM - along);
-  if (ra < 0 && rb < 0) return null;
+  const inside = anchorAt(w, s.edge, along, e.lengthM, pts, s.lx, s.ly);
+  if (ra < 0 && rb < 0) return inside !== null ? hit(inside) : null;
   return hit(ra >= rb ? e.a : e.b);
+}
+
+/** T-4988: the station inside piece `edge` (length `len`) whose platform stretch the pointer, `along` it, is on, else null: the
+ * stretches a removal keeps (half each platform and 4 m either side, run together where they are 7 m apart or less,
+ * out to the piece's end where less than 7 m is left), of which the station nearest the pointer. */
+function anchorAt(w: WorldView, edge: number, along: number, len: number, pts: ArrayLike<number>, lx: number, ly: number): number | null {
+  const stretches = (anchorsOn(w).get(edge) ?? []).flatMap((id) => {
+    const node = w.nodes.get(id);
+    if (!node || stationOff(String(id)) || !onPlatform(node, edge, lx, ly)) return [];
+    const [x, y] = toLocal(node.lng, node.lat), mid = fractionAlong(pts, x, y) * len, r = node.platform / 2 + 4;
+    return [{ id, mid, a: mid - r < 7 ? 0 : mid - r, b: mid + r > len - 7 ? len : mid + r }];
+  }).sort((p, q) => p.mid - q.mid);
+  const nearest = (list: typeof stretches) => list.reduce((p, q) => (Math.abs(q.mid - along) < Math.abs(p.mid - along) ? q : p)).id;
+  const on = stretches.filter((s) => along >= s.a && along <= s.b);
+  if (on.length) return nearest(on);
+  // (a gap of 7 m or less between two stretches is kept with them)
+  const gap = stretches.filter((s, k) => k > 0 && s.a - stretches[k - 1].b <= 7 && along >= stretches[k - 1].b && along <= s.a);
+  return gap.length ? nearest([gap[0], stretches[stretches.indexOf(gap[0]) - 1]]) : null;
 }
 
 /** T-1872: the red stretch is the shared preview, so it goes with the hover whichever way the pointer or tool leaves. */
@@ -189,13 +218,21 @@ function goneOf(spans: [number, number, number][], why = ""): Gone {
 
 /** The pieces, of those named, at an end of which a station stands or on which one stands (an anchor): only a removal of
  * those can keep some track (the track model's `removal_spans` says what); every other piece goes whole. */
-let anchored: { w: WorldView | null; on: Set<number> } = { w: null, on: new Set() };
+let anchored: { w: WorldView | null; on: Map<number, number[]> } = { w: null, on: new Map() };
+function anchorsOn(w: WorldView): Map<number, number[]> {
+  if (anchored.w !== w) {
+    const on = new Map<number, number[]>();
+    for (const n of w.nodes.values()) if (n.anchor !== undefined && n.platform > 0 && !n.bus && !n.port) on.set(n.anchor, [...(on.get(n.anchor) ?? []), n.id]);
+    anchored = { w, on };
+  }
+  return anchored.on;
+}
 function nearStation(w: WorldView, edges: number[]): boolean {
-  if (anchored.w !== w) anchored = { w, on: new Set([...w.nodes.values()].filter((n) => n.anchor !== undefined).map((n) => n.anchor!)) };
+  const on = anchorsOn(w);
   const st = (id: number) => (w.nodes.get(id)?.platform ?? 0) > 0;
   return edges.some((id) => {
     const e = edgeOf(w, id);
-    return !!e && (st(e.a) || st(e.b) || anchored.on.has(id));
+    return !!e && (st(e.a) || st(e.b) || on.has(id));
   });
 }
 
