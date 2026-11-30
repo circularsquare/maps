@@ -405,7 +405,6 @@
 "ata": ["Vineland", "Egg Harbor Township", "Atlantic City", "Millville", "Bridgeton", "Hamilton Township"],
 "lcs": ["Reading", "Lancaster", "Lebanon"],
 "cud": ["Portland", "Lewiston", "Bangor", "South Portland", "Auburn"],
-"gua": ["广州市", "广州", "羊城", "省城", "穗城", "花城", "五羊城", "穗", "广", "省", "Shiqi", "石碁镇", "石碁"],
 "shn": ["Jieyang", "揭阳市", "揭阳", "汕头市", "汕头", "Chaozhou", "潮州市", "潮州", "海阳县", "Jiexi", "揭西县", "揭西", "Lianxia", "莲下镇", "莲下"],
 "hui": ["惠州市", "惠州", "惠阳县"],
 "dog": ["东莞市", "Huangjiang", "黄江镇", "黄江"],
@@ -453,7 +452,6 @@
 "yin": ["银川市", "Helan", "贺兰县", "贺兰"],
 "xiu": ["Haikou", "海口市", "琼山县", "Shishan", "石山镇"],
 "xin": ["西宁市", "Chengxi", "城西区", "Pengjiazhai", "彭家寨镇", "彭家寨"],
-"bei": ["北京市", "北京", "北平", "Chaoyang", "朝阳区", "Yānshān", "燕山", "Dachang", "大厂县", "大厂", "大厂回族自治县", "大厂镇", "Machikou", "马池口镇", "马池口地区", "Nankou", "南口镇", "南口地区"],
 "shi": ["石家庄市", "石家庄", "Zhengding", "正定县", "正定", "正定镇"],
 "tag": ["唐山市", "唐", "唐山", "Daxinzhuang", "大新庄镇", "大新庄"],
 "had": ["邯郸市", "邯郸"],
@@ -3377,7 +3375,6 @@
 "gla": ["Paisley", "East Kilbride", "Hamilton", "Cumbernauld", "Coatbridge"],
 "lis": ["Lisboa", "Município de Lisboa", "Amadora", "Porcalhota", "Setúbal", "Agualva-Cacém", "Queluz"],
 "pot": ["Oporto", "Vila Nova de Gaia", "Rio Tinto", "Matosinhos", "Maia", "Barreiros", "Póvoa de Varzim"],
-"ist": ["Konstantiniyye", "Esenyurt", "Küçükçekmece", "Bağcılar", "Pendik", "Ümraniye"],
 "yae": ["Yalova", "Yalakova", "Yalakabad", "Gemlik", "Çınarcık"],
 "kce": ["İzmit", "Gölcük", "Derince", "Kartepe", "Kandıra"],
 "mee": ["Medellín, Distrito Especial de Ciencia, Tecnología e Innovación", "Bello", "Itagüí", "Envigado", "Sabaneta"],
@@ -4070,5 +4067,8 @@
 "ash": ["Aşgabat", "Bäherden", "Baharly", "Änew", "Anau", "Annau"],
 "gkd": ["Gökdepe şäheri"],
 "mdq": ["Murun", "Мөрөн ᠮᠥᠷᠡᠨ", "Мөрөн"],
-"tij": ["Rosarito", "Playas de Rosarito"]
+"tij": ["Rosarito", "Playas de Rosarito"],
+"ist": ["Konstantiniyye", "Esenyurt", "Küçükçekmece", "Bağcılar", "Pendik", "Ümraniye"],
+"gua": ["广州市", "广州", "羊城", "省城", "穗城", "花城", "五羊城", "穗", "广", "省", "Shiqi", "石碁镇", "石碁"],
+"bei": ["北京市", "北京", "北平", "Chaoyang", "朝阳区", "Yānshān", "燕山", "Dachang", "大厂县", "大厂", "大厂回族自治县", "大厂镇", "Machikou", "马池口镇", "马池口地区", "Nankou", "南口镇", "南口地区"]
 }
