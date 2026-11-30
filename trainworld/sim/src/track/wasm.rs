@@ -1112,6 +1112,7 @@ mod snapshot;
 mod runrows;
 mod demand;
 mod stopchip;
+mod standin;
 mod platpic;
 mod joins;
 mod service;
@@ -2768,6 +2769,8 @@ mod flip_tests;
 mod across_tests;
 #[cfg(test)]
 mod conns_tests;
+#[cfg(test)]
+mod stand_in_tests;
 #[cfg(test)]
 mod realwater_tests;
 #[cfg(test)]

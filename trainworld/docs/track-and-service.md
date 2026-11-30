@@ -1432,7 +1432,12 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   T-3605), and one whose station goes or no longer serves that way is picked again in the same edit (`pick_ops`), the
   run passing where none is left. The line still lists one stop; its return run goes round by the other station
   (`back_run_with`); ends and stops where trains turn back keep their own. Run 0 takes another station only where
-  its path passes it. A save from before stored picks takes the ones the old rule gives (`old_picks`: no one-way
+  its path passes it. A tap on another stop node of the stop's own station (T-4909, `Network::stand_in`; a station beside it is a stop of
+  its own) adds no stop: where
+  it serves the way run 0 goes, it takes the stop's place in the line's stops and run 0's path is routed through it (the
+  stop's picks and boarding-only following, its platform pick and one-way setting going; the old node becomes run 1's pick where it
+  serves that way); where it serves only run 1's way and the stop's own node does not, it is that run's pick; a node a
+  run stops at already (the stop's pick in use) takes the stop out, as a tap on the stop does. The markers' tiers read the same. A save from before stored picks takes the ones the old rule gives (`old_picks`: no one-way
   station, picked or picking), so it runs as it did. Capacity, boarding, money and the stop ways read each run's own
   stations; a stop served both ways this way has no half dot. A click adding a one-track station (`best_slot`) also
   tries the others of its group that do, and keeps the one whose route costs least (the clicked one on a tie).

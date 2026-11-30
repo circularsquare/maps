@@ -435,6 +435,9 @@ impl TrackApi {
     /// else `insert_path`, as the worker's `toggleStop` tells them apart. Read in message order, so a read asked after a
     /// stop click is of the line that click left.
     pub fn click_path(&self, line: u32, station: u32) -> Vec<f64> {
+        if let Some(edges) = self.stand_in_path(line, station) {
+            return edges;
+        }
         if self.w.net.line_ok(line) && self.w.net.line_stops(line).contains(&station) { self.take_path(line, station) } else { self.insert_path(line, station) }
     }
     /// T-4097: the line tool's plain click on a stop: every visit of `station` out (`without_stop`), the path found
@@ -460,9 +463,13 @@ impl TrackApi {
         drawn_edges(net, line, &d.stops, &d.path, d.rules())
     }
     /// The line tool's click: `station` put in where `insert_stop` puts it, as `set_stops` takes those
-    /// stops. A line never turns round a loop by itself; the right click does that (T-3140, `turn_end`).
+    /// stops. T-4909: another stop node of a stop's station (or a stop's pick in use) is no new stop: it moves a run's
+    /// stop to that node, or takes the stop out where it is in use (`Network::stand_in`). A line never turns round a loop by itself; the right click does that (T-3140, `turn_end`).
     /// 2 when there is nowhere to put it.
     pub fn add_stop(&mut self, id: u32, station: u32) -> u32 {
+        if let Some(r) = self.stand_in_tap(id, station) {
+            return r;
+        }
         self.add_stop_with(id, station, None)
     }
     /// T-3711, the line tool's shift-click: `station` made a stop served one way only, the way that
@@ -634,6 +641,8 @@ impl TrackApi {
                 (8.0, -1.0)
             } else if stops.contains(&n) {
                 (0.0, -1.0)
+            } else if let Some(t) = self.stand_in_tier(line, n) {
+                (t, -1.0)
             } else if !stops.is_empty() && !reach[n as usize] {
                 (3.0, -1.0)
             } else {
@@ -1545,7 +1554,7 @@ fn dropped(net: &Network, d: &LineData, lo: usize, hi: usize) -> Option<(Vec<u32
 /// T-4097: the edges line `line`'s strokes would draw run over `stops` and `path`: the path's, and its return run's where
 /// that takes a way of its own (`line_back_path`); one entry a step of the app's path (`app_path`), as the worker's word
 /// reads them.
-fn drawn_edges(net: &Network, line: u32, stops: &[u32], path: &[PathEntry], rules: StopRules) -> Vec<f64> {
+pub(super) fn drawn_edges(net: &Network, line: u32, stops: &[u32], path: &[PathEntry], rules: StopRules) -> Vec<f64> {
     let back = if net.line_runs_once(line) { vec![] } else { net.back_path_of(stops, path, rules).unwrap_or_default() };
     crate::track::net::app_path(path).into_iter().chain(crate::track::net::app_path(&back)).map(|p| (p >> 1) as f64).collect()
 }

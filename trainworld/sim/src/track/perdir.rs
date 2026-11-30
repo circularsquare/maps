@@ -28,6 +28,17 @@ pub struct StopWay {
     pub choices: [Vec<u32>; 2],
 }
 
+/// T-4909: what a tap on another stop node of a stop's station does (`Network::stand_in`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum StandIn {
+    /// A run stops at the node already (the stop's pick in use): the tap takes the stop `s` out.
+    Out(u32),
+    /// Run 1's way through stop `stop` (`heading`, radians, world frame) stops at the node from now on.
+    Pick { stop: u32, heading: f64 },
+    /// The node takes stop `s`'s place in the line's stops, run 0's path routed through it.
+    Swap(u32),
+}
+
 /// T-3960: the first station stop `s`'s stored picks (`LineData::picks`) name, if any.
 pub fn pick_of(picks: &[(u32, u32)], s: u32) -> Option<u32> {
     picks.iter().find(|x| x.0 == s).map(|x| x.1)
@@ -605,6 +616,47 @@ impl Network {
             picks.push((s, m));
         }
         Some(tidy_picks(&picks, self.line_stops(l), self.line_ones(l)))
+    }
+
+    /// T-4909: what a tap on station node `m`, no stop of line `l`, does where `m` is another stop node of the station one
+    /// of the line's stops is at: the stand-in the stop's runs may use. None where it is not (the tap adds a stop as ever)
+    /// or serves neither way the stop's run 0 goes.
+    pub fn stand_in(&self, l: u32, m: u32) -> Option<StandIn> {
+        if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) || !self.node_ok(m) || !self.is_station(m) {
+            return None;
+        }
+        let (stops, path, rules, picks) = (self.line_stops(l), self.line_path(l), self.line_rules(l), self.line_picks(l));
+        if stops.contains(&m) {
+            return None;
+        }
+        // only a node of the same station: two stations beside each other are two stops (T-3605), whatever a pick names
+        let st = self.station_of(m)?;
+        let j = stops.iter().position(|&s| self.station_of(s) == Some(st))?;
+        let s = stops[j];
+        let n = stops.len();
+        // a stand-in a run stops at: the tap takes the stop out, as a tap on the stop does
+        if let Some((fwd, back)) = self.way_stops(stops, path, rules, picks) {
+            if fwd[j] == m || back[j] == m {
+                return Some(StandIn::Out(s));
+            }
+        }
+        // an end, a stop trains turn back at or a stop this run passes has no way through it: `m` takes its place
+        let sn = self.stop_nodes_for(path, stops);
+        let way = (j > 0 && j + 1 < n)
+            .then(|| self.match_run(&sn.nodes, stops, &self.stop_turns(&sn, path), rules, &sn.arr))
+            .flatten()
+            .filter(|(at, stopped)| stopped[j] && at[j] > 0 && at[j] + 1 < sn.nodes.len() && !self.path_turns(&sn, path).contains(&at[j]))
+            .and_then(|(at, _)| self.arrive_side(sn.arr[at[j] - 1]));
+        let Some(side) = way else { return Some(StandIn::Swap(s)) };
+        let th = self.node_heading[s as usize] + if side == 0 { 0.0 } else { PI };
+        let (along, against) = (self.serves_heading(m, th), self.serves_heading(m, th + PI));
+        match (along, against) {
+            (false, false) => None,
+            // run 1 alone: its pick, where its stop's own platform does not serve that way (a pick is read only there)
+            (false, true) if !self.serves_heading(s, th + PI) => Some(StandIn::Pick { stop: s, heading: th + PI }),
+            (false, true) => None,
+            _ => Some(StandIn::Swap(s)),
+        }
     }
 
     /// T-3960: the rule from before stored picks (T-3348, T-3605), which a save that stored none is read by: per
