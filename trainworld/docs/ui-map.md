@@ -200,7 +200,7 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   piece drawn track by track (three or more tracks, or a double running ways of its own), on the track it runs on
   (T-4034, T-4038, above). On a double drawn as one stroke that the runs a line serves take one way only (a return run
   of its own elsewhere, a loop run one way), the line is drawn on that way's track alone, the one on the running side
-  (T-4677, `lineSides`). Under a line's two tracks is a band as wide as the pair or its traffic
+  (T-4677, `rowSides`). Under a line's two tracks is a band as wide as the pair or its traffic
   width, whichever is wider, in the line colour mixed 60% towards the casing, over one casing
   band (Anita, 2026-10-19: the tracks over the traffic width). Bare track is two grey tracks as
   much thinner than 2.4 m as it is thinner than a line; blueprint track is two blueprint tracks,
