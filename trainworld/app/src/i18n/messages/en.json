@@ -1203,7 +1203,6 @@
   "issues.stopNotStation": "One of the line's stops is not a station any more.",
   "issues.linePath": "No track joins these stations in this order.",
   "issues.noWayBack": "No way back from this station on one-way track.",
-  "issues.stationWays": "Two tracks can't run the same way through a station where tracks meet.",
   "issues.insertStop": "No track joins these stations with that stop inserted. Check the track connections.",
   "issues.dropStop": "The line has to keep this stop.",
   "issues.lineSchedule": "Trains an hour cannot be negative.",

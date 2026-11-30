@@ -337,9 +337,11 @@ Full design, numbers and sources: `notes/T-008.md`.
   and the cash does not. Its lines are moved or the edit refused naming one, as above. A
   station at an end of a piece that gets ways of its own, whose platforms go by its node's axis, takes them by slot on
   the tracks they served (T-4770, `way_station_ops`), so platforms stay on their tracks and serve the ways those run
-  now; it is refused ("Two tracks can't run the same way through a station where tracks meet.", `StationWays`) only
-  where that cannot be (more than two pieces there, or pieces of different counts) and a piece there runs two tracks
-  one way. A one-track station keeps its platform on its track, its way (`StationData::one`) turned where the track
+  now. Where that cannot be (pieces of different track counts meet at the station) and a piece there would run two
+  tracks one way, the station moves onto the piece with more tracks (the longer on a tie) as an anchor (T-4877,
+  `clear_station_ops`): it keeps its id, stands half a platform and 1.5 m from the joint, pieces its platform would
+  stand over join it first, and its lines stop at it as before (a line that cannot is refused, `OneWayNoWay`). Placing a
+  station on such a joint does the same. A one-track station keeps its platform on its track, its way (`StationData::one`) turned where the track
   now runs only the other way. A station whose every track runs the same one way is a one-way station (`leg_heading`),
   served once a round trip. A single track joined to such a double still takes its way from the running side
   (`join_away`), not from the joined track's own way. Removing one track names it by slot and keeps the other's way; a station at an end whose platforms named their tracks by slot goes by its node's axis, both platforms on the one track (T-4765), as it does where Rebuild makes the piece single (T-4770). T-4797: on a piece of 3 or more (or taking 2 out at once) the others keep their keys, ways and joins (`Tracks::without`); a station at an end whose platforms name their slots keeps them, slots past the removed one moving down and the removed track's platform going (an extra one serving its way takes the place of a removed one of the node's two, else the station is a one-track station on the other; one left with none takes a platform on the nearest track), and a line's platform pick follows its platform or is dropped (`removed_slot_stations`).
@@ -520,7 +522,7 @@ Full design, numbers and sources: `notes/T-008.md`.
   way and is drawn meeting it. The pointer on a connected track links nothing (the join as before). The tracks lie about the piece's centre line as `layout` puts them, so the old ones
   move 2 m sideways. A station inside the segment where a way gets two tracks takes its platforms by slot (each
   platform the slot of the track it served, `axis_slot`; a one-track station its one), and a station by slot has its
-  slots moved past the new track; refused (`StationWays`) at a station where other track meets the segment's end.
+  slots moved past the new track; a station where other track meets the segment's end (pieces of two counts after) moves onto the segment's piece as an anchor first (T-4877).
   Refused with `AddTrack`: "Crossover" (nothing but a diagonal picked), "Tight" (a curve whose inside outer track
   would be under the kind's smallest radius), "NoFit" (16 tracks, a busway, or the trial's own refusal). Other
   track, water or a bridge beside the segment are not checked (the game has no structure width). Priced by the

@@ -54,30 +54,28 @@ impl TrackApi {
     /// `set_edge_oneway` for several pieces at once (`dirs[k]` for `edges[k]`), still one undoable edit.
     pub fn set_edges_oneway(&mut self, edges: &[u32], dirs: &[u8]) -> u32 {
         let set: Vec<(u32, u8, u8)> = edges.iter().zip(dirs).map(|(&e, &d)| (e, 0, d)).collect();
-        match self.oneway_plan(&set, false).and_then(|p| self.plan_ops(p)) {
-            Ok((ops, _)) => self.run_free(Op::Batch(ops), false),
-            Err(i) => self.refuse(i),
-        }
+        let plan = self.oneway_plan(&set, false);
+        self.run_way_plan(plan)
     }
 
     /// T-4038: track `slots[k]` (from the left looking a to b) of piece `edges[k]` set to run `ways[k]` (1 a to b, 2 b
     /// to a, 3 both, 0 its default: single track's automatic way, a bundle's by the running side), the way spread
     /// along that track to the nearest branch points as single track's is (`spread_ways`). One undoable edit; lines
-    /// are moved or the edit refused as `set_edges_oneway`'s are, and refused (`StationWays`) where a station would
-    /// have two tracks running one way. Free, as any way (T-4520): the per-track price (`cost::tracks_share`) puts a
+    /// are moved or the edit refused as `set_edges_oneway`'s are; a station where pieces of two track counts meet that
+    /// would have two tracks running one way moves onto the piece with more tracks (T-4877). Free, as any way (T-4520): the per-track price (`cost::tracks_share`) puts a
     /// same-way pair above an A B pair, which is set when track is laid, never charged for a way set on built track.
     pub fn set_tracks_way(&mut self, edges: &[u32], slots: &[u8], ways: &[u8]) -> u32 {
         let set = zip3(edges, slots, ways);
-        match self.oneway_plan(&set, true).and_then(|p| self.plan_ops(p)) {
-            Ok((ops, _)) => self.run_free(Op::Batch(ops), false),
-            Err(i) => self.refuse(i),
-        }
+        let plan = self.oneway_plan(&set, true);
+        self.run_way_plan(plan)
     }
 
     /// T-4038: `oneway_effects_many` for `set_tracks_way`.
     pub fn track_way_effects(&mut self, edges: &[u32], slots: &[u8], ways: &[u8]) -> Vec<f64> {
         let set = zip3(edges, slots, ways);
-        effect_rows(self.oneway_plan(&set, true))
+        let plan = self.oneway_plan(&set, true);
+        self.release_way_plan(&plan);
+        effect_rows(plan)
     }
 
     /// T-4038: `oneway_reach` for `set_tracks_way`: the pieces the tracks `slots[k]` of `edges[k]` spread to.
@@ -142,7 +140,9 @@ impl TrackApi {
     /// `oneway_effects` for `set_edges_oneway`: each line once, however many of the pieces it uses.
     pub fn oneway_effects_many(&mut self, edges: &[u32], dirs: &[u8]) -> Vec<f64> {
         let set: Vec<(u32, u8, u8)> = edges.iter().zip(dirs).map(|(&e, &d)| (e, 0, d)).collect();
-        effect_rows(self.oneway_plan(&set, false))
+        let plan = self.oneway_plan(&set, false);
+        self.release_way_plan(&plan);
+        effect_rows(plan)
     }
 }
 
@@ -187,6 +187,28 @@ fn effect_rows(plan: Result<WayPlan, Issue>) -> Vec<f64> {
 }
 
 impl TrackApi {
+    /// T-4877: a way plan (`oneway_plan`) made an edit of one undoable batch: the nodes it made new (a station's joint,
+    /// `with_clear`) are released where it does not go through.
+    fn run_way_plan(&mut self, plan: Result<WayPlan, Issue>) -> u32 {
+        let fresh = plan.as_ref().map_or(vec![], |p| self.fresh_nodes(std::slice::from_ref(&p.0)));
+        let r = match plan.and_then(|p| self.plan_ops(p)) {
+            Ok((ops, _)) => self.run_free(Op::Batch(ops), false),
+            Err(i) => self.refuse(i),
+        };
+        if r != 0 {
+            self.release(&fresh, &[]);
+        }
+        r
+    }
+
+    /// T-4877: the nodes a way plan made new, released: it is only looked at (the effects), not made.
+    fn release_way_plan(&mut self, plan: &Result<WayPlan, Issue>) {
+        if let Ok(p) = plan {
+            let fresh = self.fresh_nodes(std::slice::from_ref(&p.0));
+            self.release(&fresh, &[]);
+        }
+    }
+
     /// The edges' new data and the lines it changes, each with the path through its stops that does not
     /// run against it (None: it has no way). A line that goes both ways runs every track it uses
     /// both ways, so setting track one way changes any line over it: its forward path moves
@@ -194,6 +216,23 @@ impl TrackApi {
     /// (`Network::back_path_of`). A loop that runs one way only needs its path to avoid the flag.
     /// `set` is (piece, slot, way), single track only unless `tracks` (`spread_ways`); one op per piece.
     pub(super) fn oneway_plan(&mut self, set: &[(u32, u8, u8)], tracks: bool) -> Result<WayPlan, Issue> {
+        let ((op, rows, moves), made) = self.with_clear(|a, remap| {
+            // (a piece that joined another is picked by the one it joined, its slot and way turned where it ran against it)
+            let set: Vec<(u32, u8, u8)> = set
+                .iter()
+                .map(|&(e, slot, way)| match super::draw::remapped(e, remap) {
+                    (k, true) if a.w.net.edge_ok(k) => (k, (a.w.net.edge_tracks[k as usize].max(1) - 1).saturating_sub(slot), if way == 1 || way == 2 { 3 - way } else { way }),
+                    (k, _) => (k, slot, way),
+                })
+                .collect();
+            a.oneway_plan_on(&set, tracks)
+        })?;
+        // T-4877: a station that could not stay where pieces of two track counts meet moves first (`with_clear`)
+        let op = if made.is_empty() { op } else { Op::Batch(made.into_iter().chain([op]).collect()) };
+        Ok((op, rows, moves))
+    }
+
+    fn oneway_plan_on(&mut self, set: &[(u32, u8, u8)], tracks: bool) -> Result<WayPlan, Issue> {
         let net = &self.w.net;
         let mut pieces: Vec<(u32, EdgeData)> = vec![];
         for (edge, slot, way) in spread_ways(net, set, tracks)? {
@@ -222,7 +261,7 @@ impl TrackApi {
     /// T-4770 (T-4758 stage 1): the station ops a change of the ways of `pieces` makes (each piece's tracks as the edit
     /// leaves them). A station at their ends whose platforms go by the node's axis takes them by slot on the tracks
     /// they serve today where a piece there gets ways of its own (by the axis a platform would follow its side onto
-    /// the other track); refused (`StationWays`, choice 5) where it cannot (`pinned_at`) and a piece there runs two
+    /// the other track); moved (`Issue::StationClear`, T-4877) onto the piece with more tracks where it cannot (`pinned_at`) and a piece there runs two
     /// tracks one way. A one-track station keeps its platform on its track (choice 3), named for the way that track
     /// runs where it now runs only the other (as `flip_one` names it), so `anchor_followed` leaves it there.
     fn way_station_ops(&self, pieces: &[(u32, EdgeData)]) -> Result<Vec<Op>, Issue> {
@@ -249,7 +288,11 @@ impl TrackApi {
                     let counts: Vec<usize> = ts.iter().map(|t| t.recs().len()).collect();
                     match self.pinned_at(m, &counts, |s| s) {
                         Some(at) => sd.at = at,
-                        None if ts.iter().any(|t| t.shares_a_way(rh)) => return Err(Issue::StationWays { node: m }),
+                        // (the station moves onto the piece with more tracks, then the longer: `with_clear`)
+                        None if ts.iter().any(|t| t.shares_a_way(rh)) => {
+                            let piece = (0..ts.len()).max_by(|&a, &b| ts[a].recs().len().cmp(&ts[b].recs().len()).then(net.edge_len[(p.end[a] >> 1) as usize].total_cmp(&net.edge_len[(p.end[b] >> 1) as usize]))).map_or(0, |k| p.end[k] >> 1);
+                            return Err(Issue::StationClear { node: m, piece });
+                        }
                         None => {}
                     }
                 }

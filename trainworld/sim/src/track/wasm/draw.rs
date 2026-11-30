@@ -4,6 +4,21 @@ use super::*;
 use crate::track::net::{PlatformAt, PlatformsAt};
 use crate::track::tracks::MAX_TRACKS;
 
+/// T-4877: pieces a station's move joined into another (`clear_station_ops`): the piece that went, the one it joined, and
+/// whether it ran against that one (its slots and ways turn).
+pub(super) type Remap = Vec<(u32, u32, bool)>;
+
+/// T-4877: piece `e` as it is after the joins of `remap`, and whether the joined piece runs against it.
+pub(super) fn remapped(mut e: u32, remap: &Remap) -> (u32, bool) {
+    let mut turned = false;
+    for &(o, k, flip) in remap {
+        if e == o {
+            (e, turned) = (k, turned != flip);
+        }
+    }
+    (e, turned)
+}
+
 #[wasm_bindgen]
 impl TrackApi {
     // ---- the drawing tool (T-023, T-092)
@@ -627,6 +642,242 @@ impl TrackApi {
         };
         let ops = vec![Op::Node { id: m, data: Some(old.clone()) }, Op::Node { id: n, data: Some(nd) }, Op::Edge { id: e, data: Some(keep) }, Op::Edge { id: e2, data: Some(stub) }];
         Some((ops, m, old.x, old.y))
+    }
+
+    /// T-4877: the ops that move station `m`, a node where pieces of different track counts meet, onto piece `w` (the one
+    /// with more tracks) as an anchor, clear of the joint: its platforms could not be tied to tracks there. `m` keeps its id
+    /// (stops, names, picks, complexes are keyed by it) and stands at the platforms' middle on `w`, half a platform and
+    /// 1.5 m from the joint; a new plain node takes the joint (the second value; the caller releases it where the edit does
+    /// not go through). Lines over `w` are written in parts at the new cut, those that stop at `m` routed again. No pieces
+    /// are joined: a piece too short for the platform is left to `check_anchor` (PlatformJoint and the like).
+    pub(super) fn clear_station_ops(&mut self, m: u32, w: u32) -> Result<(Vec<Op>, u32, Remap), Issue> {
+        let bad = Issue::PlatformJoint { node: m };
+        let net = &self.w.net;
+        if !net.node_ok(m) || net.platform_len(m) == 0 || net.anchor_of(m).is_some() || net.node_ports[m as usize].n != 2 {
+            return Err(bad);
+        }
+        let p = net.node_ports[m as usize];
+        let Some(kw) = (0..2).find(|&k| p.end[k] >> 1 == w) else { return Err(bad) };
+        let v = p.end[1 - kw] >> 1;
+        if v == w || net.edge_a[w as usize] == net.edge_b[w as usize] || !net.edge_ok(w) || !net.edge_ok(v) {
+            return Err(bad);
+        }
+        // the pieces beyond `w` that the platform would stand over join it first, as for a station placed there
+        let (half, len) = (net.platform_len(m) as f64 / 2.0, net.edge_len[w as usize]);
+        let at = if p.end[kw] & 1 == 0 { half + 1.5 } else { len - half - 1.5 };
+        let joins = self.unjoin_near(w, at.clamp(0.0, len), half + 2.0).map_or(vec![], |x| x.0);
+        // where each piece that goes ran, to say which way its slots and ways turn in the joined one
+        let gone: Vec<(u32, [(f64, f64); 2])> = joins
+            .iter()
+            .filter_map(|o| match o {
+                Op::Edge { id, data: None } => Some((*id, [net.edge_a[*id as usize], net.edge_b[*id as usize]].map(|n| (net.node_x[n as usize], net.node_y[n as usize])))),
+                _ => None,
+            })
+            .collect();
+        let inv = match joins.as_slice() {
+            [] => None,
+            _ => Some(self.w.sketch(Op::Batch(joins.clone()), false).map_err(|e| e.into_iter().next().unwrap_or(Issue::PlatformJoint { node: m }))?),
+        };
+        let net = &self.w.net;
+        let remap: Remap = gone.iter().map(|(o, ends)| (*o, w, net.project(w, ends[0].0, ends[0].1).0 > net.project(w, ends[1].0, ends[1].1).0)).collect();
+        let j = self.w.net.alloc_node();
+        let r = self.clear_on(m, [w, v], kw, j);
+        if let Some(inv) = inv {
+            self.w.unsketch(inv);
+        }
+        if r.is_err() {
+            self.w.net.release_node(j);
+        }
+        r.map(|ops| (joins.into_iter().chain(ops).collect(), j, remap))
+    }
+
+    fn clear_on(&mut self, m: u32, [w, v]: [u32; 2], kw: usize, j: u32) -> Result<Vec<Op>, Issue> {
+        let net = &self.w.net;
+        let bad = Issue::PlatformJoint { node: m };
+        let (Some(mut sd), Some(old), Some(mut ow), Some(mut ov)) = (net.station_data(m), net.node_data(m), net.edge_data(w), net.edge_data(v)) else { return Err(bad) };
+        let p = net.node_ports[m as usize];
+        let wend = p.end[kw] & 1;
+        let (half, len) = (net.platform_len(m) as f64 / 2.0, net.edge_len[w as usize]);
+        let from_joint = |s: f64| if wend == 0 { s } else { len - s };
+        // the middle: half a platform and 1.5 m from the joint, on by 2 m where the split's snap fell short of the joint
+        let mut s = from_joint(half + 1.5);
+        let (nd, mid) = loop {
+            let (nd, _, _) = net.split_plan(w, s.clamp(0.0, len)).map_err(|_| Issue::PlatformNotLevel { node: m })?;
+            let mid = (net.project(w, nd.x, nd.y).0 * 1000.0).round() / 1000.0;
+            if from_joint(mid) >= half + 1.0 || from_joint(s) > half + 6.0 {
+                break (nd, mid);
+            }
+            s += if wend == 0 { 2.0 } else { -2.0 };
+        };
+        let th = geom::pos_at(net.edge_pieces(w), mid.clamp(0.0, len)).2;
+        let flipped = (net.node_heading[m as usize] - th).cos() < 0.0;
+        let keys: Vec<u8> = net.edge_recs[w as usize].recs().iter().map(|r| r.key).collect();
+        // slot as the node counts it (looking along its axis, from the left) to the piece's
+        let as_is = (p.side[kw] == 1) == (wend == 0);
+        let by_slot = sd.at.axis.iter().any(|a| a.is_some());
+        if by_slot {
+            let on = |a: &PlatformAt| match a {
+                PlatformAt::Slot(s) => keys.get(if as_is { *s as usize } else { keys.len().wrapping_sub(1 + *s as usize) }).map(|&key| PlatformAt::On { piece: w, key, mid }),
+                _ => None,
+            };
+            let off = Issue::PlatformOffTrack { node: m };
+            let mut axis = [None, None];
+            for k in 0..2 {
+                axis[k] = match &sd.at.axis[k] {
+                    Some(a) => Some(on(a).ok_or(off.clone())?),
+                    None => None,
+                };
+            }
+            if flipped {
+                axis.swap(0, 1);
+            }
+            let extra: Option<Vec<PlatformAt>> = sd.at.extra.iter().map(on).collect();
+            sd.at = PlatformsAt { axis, extra: extra.ok_or(off)? };
+        } else {
+            sd.at = net.anchor_at(w, mid, sd.one).into();
+        }
+        for d in [&mut ow, &mut ov] {
+            if d.a == m {
+                d.a = j;
+            }
+            if d.b == m {
+                d.b = j;
+            }
+        }
+        let mut ops = vec![Op::Node { id: j, data: Some(old) }, Op::Node { id: m, data: Some(nd) }, Op::Edge { id: w, data: Some(ow) }, Op::Edge { id: v, data: Some(ov) }, Op::Station { node: m, data: Some(sd) }];
+        let inv = self.w.sketch(Op::Batch(ops.clone()), false).map_err(|e| e.into_iter().next().unwrap_or(Issue::PlatformJoint { node: m }))?;
+        let lines = self.clear_lines(m, w, flipped);
+        self.w.unsketch(inv);
+        ops.extend(lines?);
+        if by_slot {
+            crate::track::world::plats_renamed(&self.w.net, &mut ops, |a, side, k| {
+                if a != m {
+                    return (side, k);
+                }
+                let slot = if as_is { k as usize } else { keys.len().wrapping_sub(1 + k as usize) };
+                (side ^ flipped as u8, keys.get(slot).copied().unwrap_or(k))
+            });
+        }
+        Ok(ops)
+    }
+
+    /// T-4877: `clear_station_ops`' line ops, on the net with the move made (`m` now an anchor on `w`, the line records
+    /// as they were): a line over `w` has its path in parts at the new cut (`cut_path`), with its kept return; a stop at `m`
+    /// that the cut path does not reach (a line ending there, or turning back) is routed again, and refused
+    /// (`OneWayNoWay`) where no way is left, unless the line was already broken. The one-way stops at `m` turn with its
+    /// platforms where the node's heading and the piece's run opposite ways.
+    fn clear_lines(&mut self, m: u32, w: u32, flipped: bool) -> Result<Vec<Op>, Issue> {
+        let net = &self.w.net;
+        let Some((_, k)) = net.cut_at(m) else { return Err(Issue::PlatformJoint { node: m }) };
+        let over = |path: &[PathEntry]| path.iter().any(|&p| path_edge(p) == w);
+        let mut ops: Vec<Op> = vec![];
+        // (line, its return before the cut, whether it stops at m)
+        let mut hit: Vec<(u32, Option<crate::track::net::RoutedBack>, bool)> = vec![];
+        for l in 0..net.line_count() as u32 {
+            if !net.line_ok(l) || net.line_bus.get(l as usize).is_some_and(|b| b.is_some()) || net.line_ferry.get(l as usize).is_some_and(|f| f.is_some()) {
+                continue;
+            }
+            let Some(mut d) = net.line_data(l) else { continue };
+            let back = net.line_back.get(l as usize).cloned().flatten();
+            let stops = d.stops.contains(&m);
+            if !stops && !over(&d.path) && !back.as_ref().is_some_and(|b| over(&b.path)) {
+                continue;
+            }
+            if flipped {
+                d.ones_flipped(|n| n == m);
+            }
+            d.path = net.cut_path(&d.path, w, k);
+            ops.push(Op::Line { id: l, data: Some(d) });
+            hit.push((l, back, stops));
+        }
+        // the lines as cut, so the stops at m are checked and routed on them
+        let inv = self.w.sketch(Op::Batch(ops.clone()), false).map_err(|e| e.into_iter().next().unwrap_or(Issue::PlatformJoint { node: m }))?;
+        let net = &self.w.net;
+        let mut out: Vec<Op> = vec![];
+        let mut refused = None;
+        for (op, (l, back, stops)) in ops.into_iter().zip(hit) {
+            let Op::Line { data: Some(mut d), .. } = op else { continue };
+            let once = net.line_runs_once(l);
+            let mut rerouted = false;
+            if stops && net.check_route(l, &d.stops, &d.path, once).is_err() {
+                let new = net.route_hops(&d.stops, net.line_rules(l)).ok().filter(|np| net.check_route(l, &d.stops, np, once || net.runs_once(l, &d.stops, np)).is_ok());
+                match new {
+                    Some(np) => {
+                        d.path = np;
+                        rerouted = true;
+                    }
+                    None if net.line_broken.get(l as usize).copied().unwrap_or(false) => {}
+                    None => {
+                        refused.get_or_insert(l);
+                    }
+                }
+            }
+            out.push(Op::Line { id: l, data: Some(d) });
+            // a line set again drops its kept return: put back, in parts where it ran over the piece
+            if let (Some(b), false) = (back, rerouted) {
+                out.push(Op::Back { id: l, back: Some(crate::track::net::RoutedBack { stops: b.stops.clone(), path: net.cut_path(&b.path, w, k) }) });
+            }
+        }
+        self.w.unsketch(inv);
+        match refused {
+            Some(line) => Err(Issue::OneWayNoWay { line }),
+            None => Ok(out),
+        }
+    }
+
+    /// T-4877: planning (`plan`, given the pieces that joined another, `Remap`) that asks a station to move (`Issue::StationClear`) with the
+    /// move made on a sketch, and planned again on it, until it asks no more. The plan's result and the ops of the moves, to go
+    /// before the plan's own; the net is as it was. The new nodes are released where it fails; one that goes ahead is the
+    /// caller's to release if the edit then fails (`fresh_nodes`).
+    pub(super) fn with_clear<R>(&mut self, mut plan: impl FnMut(&mut Self, &Remap) -> Result<R, Issue>) -> Result<(R, Vec<Op>), Issue> {
+        let (mut moves, mut invs, mut fresh, mut remap): (Vec<Op>, Vec<Op>, Vec<u32>, Remap) = (vec![], vec![], vec![], vec![]);
+        let r = loop {
+            match plan(self, &remap) {
+                Err(Issue::StationClear { node, piece }) => {
+                    if invs.len() >= 8 {
+                        break Err(Issue::PlatformJoint { node });
+                    }
+                    match self.clear_station_ops(node, piece) {
+                        Ok((ops, j, gone)) => {
+                            fresh.push(j);
+                            remap.extend(gone);
+                            match self.w.sketch(Op::Batch(ops.clone()), false) {
+                                Ok(inv) => {
+                                    invs.push(inv);
+                                    moves.extend(ops);
+                                }
+                                Err(e) => break Err(e.into_iter().next().unwrap_or(Issue::PlatformJoint { node })),
+                            }
+                        }
+                        Err(i) => break Err(i),
+                    }
+                }
+                r => break r,
+            }
+        };
+        for inv in invs.into_iter().rev() {
+            self.w.unsketch(inv);
+        }
+        match r {
+            Ok(v) => Ok((v, moves)),
+            Err(i) => {
+                self.release(&fresh, &[]);
+                Err(i)
+            }
+        }
+    }
+
+    /// T-4877: the nodes `ops` makes new (`with_clear`'s joints), for the caller to release where the edit does not go through.
+    pub(super) fn fresh_nodes(&self, ops: &[Op]) -> Vec<u32> {
+        let mut out = vec![];
+        for o in ops {
+            match o {
+                Op::Node { id, data: Some(_) } if !self.w.net.node_ok(*id) => out.push(*id),
+                Op::Batch(v) => out.extend(self.fresh_nodes(v)),
+                _ => {}
+            }
+        }
+        out
     }
 
     /// T-656: `shape` as a bridge over any water it crosses at ground level, or None where it needs
@@ -1420,6 +1671,20 @@ impl TrackApi {
                 // an existing node, `s` its id; at a loose end the platform runs its whole length
                 // back along the track, so the joints within it go first as they do for a split (T-860)
                 let n = s as u32;
+                // T-4877: where pieces of two track counts meet it stands on the one with more tracks, clear of the joint
+                match self.anchor_clear_of(n, st, pick) {
+                    Some(Ok((node, placed))) => {
+                        nodes.push(node);
+                        made.push(node);
+                        ops.extend(placed);
+                        continue;
+                    }
+                    Some(Err(i)) => {
+                        failed = Some(i);
+                        break;
+                    }
+                    None => {}
+                }
                 let p = self.w.net.node_ports[n as usize];
                 if p.n == 1 {
                     let (pe, which) = (p.ends()[0] >> 1, p.ends()[0] & 1);
@@ -1438,6 +1703,19 @@ impl TrackApi {
             let (more, s) = self.unjoin_near(e, s, reach).unwrap_or((vec![], s));
             // within a split's reach of a joint that stays (unlike pieces, T-1964), or of a bare end (T-3412), on it
             if let Some(n) = self.joint_at(e, &more, s) {
+                match anchor.then(|| self.anchor_clear_of(n, st, pick)).flatten() {
+                    Some(Ok((node, placed))) => {
+                        nodes.push(node);
+                        made.push(node);
+                        ops.extend(placed);
+                        continue;
+                    }
+                    Some(Err(i)) => {
+                        failed = Some(i);
+                        break;
+                    }
+                    None => {}
+                }
                 ops.extend(more);
                 ops.push(Op::Station { node: n, data: Some(st.clone()) });
                 made.push(n);
@@ -1497,6 +1775,31 @@ impl TrackApi {
             self.issues.retain(|i| !matches!(i, Issue::PlatformNotLevel { .. } | Issue::PlatformTooLong { .. } | Issue::PlatformJoint { .. } | Issue::PlatformJunction { .. } | Issue::PlatformStation { .. } | Issue::PlatformCrossing { .. }));
         }
         r
+    }
+
+    /// T-4877: a station placed on node `n`, where two pieces of different track counts meet, stands on the piece with more
+    /// tracks instead (the platforms of a node there cannot be tied to tracks): an anchor half a platform and 3 m from the
+    /// joint, the pieces its platform stands over joined first as for any station. The new node and the ops; None for any
+    /// other node.
+    fn anchor_clear_of(&mut self, n: u32, st: &StationData, pick: Pick) -> Option<Result<(u32, Vec<Op>), Issue>> {
+        let net = &self.w.net;
+        if !net.node_ok(n) || net.platform_len(n) != 0 || net.node_ports[n as usize].n != 2 {
+            return None;
+        }
+        let p = net.node_ports[n as usize];
+        let count = |k: usize| net.edge_recs[(p.end[k] >> 1) as usize].recs().len();
+        if count(0) == count(1) {
+            return None;
+        }
+        let k = if count(0) > count(1) { 0 } else { 1 };
+        let (w, at_b) = (p.end[k] >> 1, p.end[k] & 1 == 1);
+        if net.edge_a[w as usize] == net.edge_b[w as usize] {
+            return None;
+        }
+        let (half, len) = (st.platform as f64 / 2.0, net.edge_len[w as usize]);
+        let s = if at_b { len - half - 3.0 } else { half + 3.0 }.clamp(0.0, len);
+        let (more, s) = self.unjoin_near(w, s, half + 2.0).unwrap_or((vec![], s));
+        Some(self.anchor_ops(w, s, st, &more, pick).map(|(node, placed)| (node, more.into_iter().chain(placed).collect())))
     }
 
     /// T-4037: a station placed inside piece `e` at chainage `s` as an anchor (a node of its own with no ports, its

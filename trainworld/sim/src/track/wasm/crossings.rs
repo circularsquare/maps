@@ -31,7 +31,12 @@ impl TrackApi {
             Ok(p) => p,
             Err(i) => return self.refuse(i),
         };
-        self.run(Op::Batch(p.ops))
+        let fresh = self.fresh_nodes(&p.ops);
+        let r = self.run(Op::Batch(p.ops));
+        if r != 0 {
+            self.release(&fresh, &[]);
+        }
+        r
     }
 
     /// What `add_track` would do: `[price US$M (what the new track adds to the blueprint), segments taking a track,
@@ -46,7 +51,9 @@ impl TrackApi {
             }
         };
         let why = p.why.clone();
+        let fresh = self.fresh_nodes(&p.ops);
         let r = self.w.trial(Op::Batch(p.ops));
+        self.release(&fresh, &[]);
         let price = r.as_ref().map_or(-1.0, |r| r.cost_after - r.cost_before);
         let ok = r.is_ok();
         self.done(r.map(|mut r| {
@@ -123,6 +130,17 @@ impl TrackApi {
     /// change is (`way_lines`). T-4520: on constructed track that track runs both ways until Construct (held), so its
     /// lines stay where they are, and the refusal is the one the way change would give at Construct.
     pub(super) fn add_track_plan(&mut self, edges: &[u32], side: i32) -> Result<AddPlan, Issue> {
+        let (mut p, moves) = self.with_clear(|a, remap| {
+            // (a piece that joined another is picked by the one it joined, the side turned where it ran against it)
+            let turned = super::draw::remapped(edges.first().copied().unwrap_or(0), remap).1;
+            let edges: Vec<u32> = edges.iter().map(|&e| super::draw::remapped(e, remap).0).collect();
+            a.add_track_plan_on(&edges, if turned { -side } else { side })
+        })?;
+        p.ops.splice(0..0, moves);
+        Ok(p)
+    }
+
+    fn add_track_plan_on(&mut self, edges: &[u32], side: i32) -> Result<AddPlan, Issue> {
         let segs = self.segments_of(edges);
         let total = segs.len();
         if total == 0 {
@@ -155,6 +173,7 @@ impl TrackApi {
                         });
                     }
                 },
+                Err(i @ Issue::StationClear { .. }) => return Err(i),
                 Err(i) => {
                     why.get_or_insert(i);
                 }
@@ -293,7 +312,15 @@ impl TrackApi {
             let shift = (if as_is { s } else { n - s }) == 0;
             let moved = |slot: u8| if shift { slot + 1 } else { slot };
             let shares = ops.iter().any(|o| matches!(o, Op::Edge { id, data: Some(d) } if [d.a, d.b].contains(&m) && at_slot.iter().any(|x| x.0 == *id) && d.tracks.shares_a_way(rh)));
+            // a segment's end at a change of track count: the station moves onto the segment's piece, which has more tracks
+            // after (T-4877, `with_clear`)
+            let counts: Vec<usize> = p.ends().iter().map(|&c| net.edge_recs[(c >> 1) as usize].recs().len() + at_slot.iter().any(|x| x.0 == c >> 1) as usize).collect();
+            let clear = Issue::StationClear { node: m, piece: p.end[k] >> 1 };
+            let differ = counts.windows(2).any(|w| w[0] != w[1]);
             let at = if net.by_track(m) {
+                if differ {
+                    return Err(clear);
+                }
                 let mut at = sd.at.clone();
                 at.slots_moved(moved);
                 if shift {
@@ -301,10 +328,8 @@ impl TrackApi {
                 }
                 at
             } else if shares {
-                // T-4770: a one-platform station too, on its one platform's track; refused where pinning cannot be
-                // (other track meeting the segment there keeps its count)
-                let counts: Vec<usize> = p.ends().iter().map(|&c| net.edge_recs[(c >> 1) as usize].recs().len() + at_slot.iter().any(|x| x.0 == c >> 1) as usize).collect();
-                self.pinned_at(m, &counts, moved).ok_or(Issue::StationWays { node: m })?
+                // T-4770: a one-platform station too, on its one platform's track
+                self.pinned_at(m, &counts, moved).ok_or(clear)?
             } else {
                 continue;
             };

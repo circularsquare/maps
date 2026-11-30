@@ -588,7 +588,7 @@ impl Network {
             Some(d) => {
                 // (a platform past the two the axis names has its own track, and the one-track way names one of the two)
                 if d.one != 0 && !d.at.extra.is_empty() {
-                    return Err(Issue::StationWays { node });
+                    return Err(Issue::OneTrackHere { node });
                 }
                 let day = self.day_for(d.built, d.day, old.as_ref().map_or(0, |o| o.day));
                 // T-4012: a BRT station's waiting room is built in (`BRT_STATION`), so one a save bought is dropped, not counted twice

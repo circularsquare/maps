@@ -1207,7 +1207,6 @@
   "issues.stopNotStation": "Refusal when making a line: one of its stops was removed or was never a station.",
   "issues.linePath": "Refusal when making a line.",
   "issues.noWayBack": "Refusal when adding a stop to a line: the stop is reachable on one-way track, but trains could not come back from it.",
-  "issues.stationWays": "Refusal when the player sets the direction of a track (reverse, one way, both ways) or adds a track, and two tracks would then run the same way through a station that stands right at a junction or where pieces of different track counts meet (mostly in old saves): there its platforms cannot be tied to their tracks. Anywhere else a station takes any directions.",
   "issues.insertStop": "Refusal when adding a stop to a line.",
   "issues.dropStop": "Refusal when removing a stop from a line.",
   "issues.lineSchedule": "Refusal when setting a line's trains an hour.",
