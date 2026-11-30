@@ -30,6 +30,7 @@ import { ComplexBuilder, complexChanges, complexesDiffer, type ComplexInputs } f
 import { buildingMembers } from "../game/buildings";
 import { nameSource } from "../game/complexLead";
 import { META_PER_LINE, PROFILES_PER_LINE } from "../map/profiles";
+import { runRowsOf, type RunRows } from "../map/runRows";
 import { Regions, type Focus, type Taken } from "./regions";
 import { RowLog } from "./rowLog";
 
@@ -164,6 +165,8 @@ interface Heavy {
   backTracks: number[];
   /** T-4037: `ClockLine.windows`, empty where absent */
   windows: number[];
+  /** T-4811: `ClockLine.runRows` */
+  runRows: RunRows | undefined;
   fromStart: number[][];
   stopS: [number[], number[]];
   stretchSpeeds: number[];
@@ -1363,7 +1366,7 @@ export class StateRows {
         stops: heavy.stops, path: heavy.path,
         ...(heavy.planStops.length ? { planStops: heavy.planStops, planPath: heavy.planPath, stopStart: heavy.stopStart, pathStart: heavy.pathStart } : {}),
         ...(heavy.back.length ? { back: heavy.back } : {}), ...(heavy.backStops.length ? { backStops: heavy.backStops } : {}),
-        ...(heavy.tracks.length ? { tracks: heavy.tracks } : {}), ...(heavy.backTracks.length ? { backTracks: heavy.backTracks } : {}), ...(heavy.windows.length ? { windows: heavy.windows } : {}),
+        ...(heavy.tracks.length ? { tracks: heavy.tracks } : {}), ...(heavy.backTracks.length ? { backTracks: heavy.backTracks } : {}), ...(heavy.windows.length ? { windows: heavy.windows } : {}), ...(heavy.runRows ? { runRows: heavy.runRows } : {}),
         fromStart: heavy.fromStart,
         stopS: heavy.stopS,
         fast,
@@ -1644,6 +1647,7 @@ export class StateRows {
       tracks: [...a.line_path_tracks(id)],
       backTracks: [...a.line_back_tracks(id)],
       windows: windowsOf(a.line_path_windows(id)),
+      runRows: runRowsOf(a.line_run_rows(id)),
       fromStart: [0, 1, 2].map((lev) => [...a.stop_times(id, 0, lev)]),
       stopS: [[...a.line_stop_s(id, 0)], [...a.line_stop_s(id, 1)]],
       stretchSpeeds: ok ? [...a.line_stretch_speeds(id)] : [],

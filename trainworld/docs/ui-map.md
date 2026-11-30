@@ -724,7 +724,7 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
   [T-3264, `LAG_DROPPED`]. A clock jump of over 15 minutes starts every train on its timetable.
   Clicks, hover tags, the train panel and following a selected train use the drawn
   place. `?perfOff=follow` or `renderer.follow` turns it off.
-- **Places at a line's end** [T-2980, T-2986, `map/terminalBays.ts`]: where a line ends on double
+- **Places at a line's end** [T-2980, T-2986, `map/terminalBays.ts`]: none where the sim says its trains carry on round into the other run (a loop terminal, `runRows.runsOn`, T-4811); where a line ends on double
   track at a dead end with a terminal (T-1281), its trains use both platforms, and so do those at a through
   station with one (track-and-service.md 6.2). Nothing is drawn past a line's last station (T-3053): a
   train stands whole on its platform, its middle at a dead end's platform middle or at a through

@@ -803,7 +803,7 @@ impl TrackApi {
 
     /// A line's service where run `run` is drawn: a one-way line's return run is not kept up to date (T-4116: its entries
     /// can name track an edit removed), so it is none.
-    fn drawn_run(&self, l: u32, run: usize) -> Option<&crate::track::service::LineSvc> {
+    pub(super) fn drawn_run(&self, l: u32, run: usize) -> Option<&crate::track::service::LineSvc> {
         self.svc_line(l).filter(|s| run < s.live_runs() && !s.runs[run].segs.is_empty())
     }
 

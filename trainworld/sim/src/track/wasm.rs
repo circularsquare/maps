@@ -1109,6 +1109,7 @@ mod rebuild;
 mod lines;
 mod gap;
 mod snapshot;
+mod runrows;
 mod demand;
 mod stopchip;
 mod platpic;
@@ -2914,6 +2915,8 @@ mod trackplat_tests;
 /// T-4037: stations placed as anchors: stops, turns, slides, splits and joins beside them, removal, undo.
 #[cfg(test)]
 mod anchor_tests;
+#[cfg(test)]
+mod runrows_tests;
 /// T-4034: the app told each entry's track.
 #[cfg(test)]
 mod trackdraw_tests;

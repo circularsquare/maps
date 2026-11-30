@@ -16,6 +16,7 @@ import type { FareArea } from "../game/fareCurve";
 import type { Achieved, DayLedger, GameMode, GuideSave, HourLedger, NewGameSpec, PendingLoad, SaveSlot, SlotBackup } from "./saveFile";
 import type { NetworkBuffers } from "../map/network";
 import type { PlatformSpan } from "../map/stationGeometry";
+import type { RunRows } from "../map/runRows";
 import type { CloudContext } from "./cloud";
 import type { DiagramGraph } from "../diagram/graph";
 import type { PackedOutlines } from "../map/coarseOutlines";
@@ -800,6 +801,8 @@ export interface ClockLine {
   windows?: number[];
   /** T-4034: per entry of the return run's path (`back`, else `path` backward), its track as `tracks` gives it */
   backTracks?: number[];
+  /** T-4811: each run's track as the sim runs it, and where trains carry on forward at a run's end (`TrackApi.line_run_rows`, `map/runRows.ts`); absent for a bus, a ferry or a line not running */
+  runRows?: RunRows;
   /** T-3348: the return run's stations, first stop to last, where one is a platform beside the
    * line's own stop on the return run's track */
   backStops?: number[];

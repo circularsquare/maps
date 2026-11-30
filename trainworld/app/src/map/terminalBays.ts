@@ -265,6 +265,8 @@ export function terminalEnds(edges: readonly ClockEdge[], nodes: readonly ClockN
     const last = l.stops.length - 1;
     if (!l.ok || last < 1 || !l.path.length || l.stops[0] === l.stops[last]) continue;
     const at = (run: 0 | 1): TerminalEnd | null => {
+      // (T-4811: where the trains carry on round into the other run, none stands in a bay)
+      if (l.runRows?.runsOn[run]) return null;
       const node = nodeOf.get(run === 0 ? l.stops[last] : l.stops[0]);
       const entry = run === 0 ? l.path[l.path.length - 1] : l.path[0];
       const edge = edgeOf.get(entry >> 1);

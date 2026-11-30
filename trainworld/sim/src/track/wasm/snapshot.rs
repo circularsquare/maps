@@ -349,7 +349,7 @@ impl TrackApi {
     pub fn line_run_path(&self, id: u32) -> Vec<u32> {
         self.part_of(id).map_or_else(|| self.line_path(id), |l| app_path(&l.runs[0].piece_path(&self.w.net)))
     }
-    fn part_of(&self, id: u32) -> Option<&crate::track::service::LineSvc> {
+    pub(super) fn part_of(&self, id: u32) -> Option<&crate::track::service::LineSvc> {
         self.svc_line(id).filter(|l| l.part.is_some() && self.w.net.line_ok(id))
     }
     /// T-3117: the path of the line's return run, last stop to first, where it is not its path run
