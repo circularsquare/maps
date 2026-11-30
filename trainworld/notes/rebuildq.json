@@ -333,8 +333,7 @@
       "task": "T-5056",
       "kind": "rebuild",
       "when": "any",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
-      "what": "her 11-30 fixes to PH's new zones (plan edit): Zamboanga, Ipil, Iloilo's four zones and Bicol's five back to today's units; Talakag to Cagayan de Oro; Tagoloan into Gingoog; Lubang into Calapan, Floridablanca into Angeles, Calayan into Basco, Claveria into Masbate, Sarangani into Malita",
+      "what": "her 11-30 fixes to PH's new zones (plan edit): Zamboanga, Ipil (incl. Salug and Godod), Iloilo's four zones and Bicol's five back to today's units; Talakag to Cagayan de Oro; Tagoloan into Gingoog; Lubang into Calapan, Floridablanca into Angeles, Calayan into Basco, Claveria into Masbate, Sarangani into Malita",
       "cmd": [
         "{py}",
         "-I",
@@ -352,14 +351,13 @@
         "t4686-ph-retire"
       ],
       "est_min": 2,
-      "note": "sets the 19 rows it touches planned (ang and mli among them, shipped today) and drops tgn, lbn, fld, cbw, cve, pbm, cyr, sjv, none of them built; t4686-ph-build's --rows already match. notes/T-5056.md"
+      "note": "sets the 20 rows it touches planned (dil, ipl, ang and mli among them; ang and mli shipped today) and drops tgn, lbn, fld, cbw, cve, pbm, cyr, sjv, none of them built; t4686-ph-build's --rows already match (66 rows). Hold lifted 11-30 after Anita's approval. notes/T-5056.md"
     },
     {
       "task": "T-4686",
       "kind": "rebuild",
       "when": "any",
       "id": "t4686-ph-build",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30); until it runs, PH's 69 retired zones are holes in the registry",
       "what": "PH's 64 new zone rows, Angeles (which takes Floridablanca) and Malita (which takes Sarangani) built (T-5056), then the join for PH and a freeze",
       "cmd": [
         "{py}",
@@ -1122,7 +1120,6 @@
     },
     {
       "id": "t3033-sa-plan",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "the SAU plan edit for the split rows: Taif zone gets Medina its Rabigh, Khulays and Al Kamil units (172k)",
       "kind": "rebuild",
@@ -1146,7 +1143,6 @@
     },
     {
       "id": "t3033-sa-w1",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "atf built again after the unit moves (wave 1 of 2), then the join for SAU and a freeze",
       "kind": "rebuild",
@@ -1181,7 +1177,6 @@
     },
     {
       "id": "t3033-sa-w2",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "mei built again after the unit moves (wave 2 of 2), then the join for SAU and a freeze",
       "kind": "rebuild",
@@ -1216,9 +1211,9 @@
     },
     {
       "id": "t3033-ru-plan",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
+      "hold": "waits for Anita's call on Dagestan kutan exclaves (9 tiny MultiPolygon sub-parts of boy's mountain ADM2 units inside khy, not separate units; cannot move via plan_edit without merging all of mountain boy into khy, needs an osm_units.py rule to absorb); RUS.json now updates names (khy -> Khasavyurt, boy -> Botlikh)",
       "task": "T-3033",
-      "what": "the RUS plan edit for the split rows: Jaama gives Sosnovy Bor (68k) to St Petersburg, Botlikhsky gives Khasavyurt city (197k) to its district zone",
+      "what": "the RUS plan edit for the split rows: Jaama gives Sosnovy Bor (68k) to St Petersburg, Botlikhsky gives Khasavyurt city (197k) to its district zone (with zone-names khy -> Khasavyurt, boy -> Botlikh)",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -1236,11 +1231,11 @@
         "t3501-air"
       ],
       "est_min": 2,
-      "note": "moves whole units between rows and sets every touched row planned; the wave jobs after it rebuild them"
+      "note": "moves whole units between rows, updates zone-names (khy -> Khasavyurt, boy -> Botlikh), and sets every touched row planned; the wave jobs after it rebuild them (notes/T-5056.md)"
     },
     {
       "id": "t3033-ru-w1",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
+      "hold": "waits for Anita's call on Dagestan kutan exclaves (see t3033-ru-plan)",
       "task": "T-3033",
       "what": "boy, jac built again after the unit moves (wave 1 of 2), then the join for RUS and a freeze",
       "kind": "rebuild",
@@ -1275,7 +1270,7 @@
     },
     {
       "id": "t3033-ru-w2",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
+      "hold": "waits for Anita's call on Dagestan kutan exclaves (see t3033-ru-plan)",
       "task": "T-3033",
       "what": "khy, sai built again after the unit moves (wave 2 of 2), then the join for RUS and a freeze",
       "kind": "rebuild",
@@ -1310,7 +1305,6 @@
     },
     {
       "id": "t3033-cn-plan",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "the CHN plan edit for the split rows: Wuqing gives Jinghai County (852k) to Tianjin",
       "kind": "rebuild",
@@ -1335,7 +1329,6 @@
     },
     {
       "id": "t3033-cn-w1",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "wuq built again after the unit moves (wave 1 of 2), then the join for CHN and a freeze",
       "kind": "rebuild",
@@ -1370,7 +1363,6 @@
     },
     {
       "id": "t3033-cn-w2",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "tia built again after the unit moves (wave 2 of 2), then the join for CHN and a freeze",
       "kind": "rebuild",
@@ -1405,7 +1397,6 @@
     },
     {
       "id": "t3033-id-plan",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "the IDN plan edit for the split rows: Pangandaran gives Kota Banjar (226k) to Tasikmalaya",
       "kind": "rebuild",
@@ -1429,7 +1420,6 @@
     },
     {
       "id": "t3033-id-w1",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "png built again after the unit moves (wave 1 of 2), then the join for IDN and a freeze",
       "kind": "rebuild",
@@ -1464,7 +1454,6 @@
     },
     {
       "id": "t3033-id-w2",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "tak built again after the unit moves (wave 2 of 2), then the join for IDN and a freeze",
       "kind": "rebuild",
@@ -1499,7 +1488,6 @@
     },
     {
       "id": "t3434-id-plan",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3434",
       "what": "Kota Sabang (Weh Island, 31,710 people, in no row) added to Banda Aceh's row acb, which is set planned; also Sabang as an alias in zone-names.json",
       "kind": "rebuild",
@@ -1523,7 +1511,6 @@
     },
     {
       "id": "t3434-id",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3434",
       "what": "acb (Banda Aceh) built again with Kota Sabang, then the join for IDN and a freeze",
       "kind": "rebuild",
@@ -1652,7 +1639,6 @@
     },
     {
       "id": "t3033-in-plan",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "the IND plan edit for the split rows: Baikunthpur gives Basantpur (118k) to Maharajganj",
       "kind": "rebuild",
@@ -1676,7 +1662,6 @@
     },
     {
       "id": "t3033-in-w1",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "bku built again after the unit moves (wave 1 of 2), then the join for IND and a freeze",
       "kind": "rebuild",
@@ -1711,7 +1696,6 @@
     },
     {
       "id": "t3033-in-w2",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "maj built again after the unit moves (wave 2 of 2), then the join for IND and a freeze",
       "kind": "rebuild",
@@ -1746,7 +1730,6 @@
     },
     {
       "id": "t3033-pk-plan",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "the PAK plan edit for the split rows: Faisalabad gives Shah Kot (342k) to Safdarabad",
       "kind": "rebuild",
@@ -1770,7 +1753,6 @@
     },
     {
       "id": "t3033-pk-w1",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "fai built again after the unit moves (wave 1 of 2), then the join for PAK and a freeze",
       "kind": "rebuild",
@@ -1805,7 +1787,6 @@
     },
     {
       "id": "t3033-pk-w2",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "sdy built again after the unit moves (wave 2 of 2), then the join for PAK and a freeze",
       "kind": "rebuild",
@@ -1840,7 +1821,6 @@
     },
     {
       "id": "t3033-ph-plan",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "the PHL plan edit for the split rows: Cebu City gives Tabogon to Toledo and Oslob to Dalaguete (76k)",
       "kind": "rebuild",
@@ -1865,7 +1845,6 @@
     },
     {
       "id": "t3033-ph-w1",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "ceb built again after the unit moves (wave 1 of 2), then the join for PHL and a freeze",
       "kind": "rebuild",
@@ -1900,7 +1879,6 @@
     },
     {
       "id": "t3033-ph-w2",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "dag, tot built again after the unit moves (wave 2 of 2), then the join for PHL and a freeze",
       "kind": "rebuild",
@@ -1935,9 +1913,9 @@
     },
     {
       "id": "t3033-bd-plan",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
+      "hold": "waits for Anita's quick confirmation on retiring Feni Sadar (fed) into Cumilla (com) (her 11-30 ask; dry-run plan_edit.py BGD.json first)",
       "task": "T-3033",
-      "what": "the BGD plan edit for the split rows: Feni Sadar gives Sarishadi and Dharmapur (38k) to Comilla",
+      "what": "the BGD plan edit: Feni Sadar (fed, 132k, 7 units) retired into Cumilla (com), which gets Feni Sadar as an alias",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -1955,48 +1933,41 @@
         "t3501-air"
       ],
       "est_min": 2,
-      "note": "moves whole units between rows and sets every touched row planned; the wave jobs after it rebuild them"
+      "note": "retires fed into com in world_plan.json and extents.geojson, adds Feni Sadar alias to com in zone-names.json, and sets com planned; t3033-bd-w1 unregisters fed before t3033-bd-w2 rebuilds com"
     },
     {
       "id": "t3033-bd-w1",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
+      "hold": "waits for Anita's quick confirmation on retiring Feni Sadar (fed) into Cumilla (com) (see t3033-bd-plan)",
       "task": "T-3033",
-      "what": "fed built again after the unit moves (wave 1 of 2), then the join for BGD and a freeze",
+      "what": "Feni Sadar (fed) unregistered and its pack files moved to data/work/pre-T3033/retired/ before Cumilla rebuilds",
       "kind": "rebuild",
       "cmd": [
         "{py}",
         "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "fed",
-        "--rebuild",
-        "T-3033",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-3033/BGD.json",
+        "retire",
+        "--go"
       ],
-      "cores": 4,
-      "min": 2,
+      "cores": 1,
       "writes": [
         "packs",
         "registry"
       ],
-      "locks": "own",
-      "backup": false,
+      "locks": "packs",
+      "backup": true,
       "when": "any",
       "after": [
         "t3033-bd-plan"
       ],
-      "est_min": 30,
-      "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo"
+      "est_min": 2,
+      "note": "unregisters fed (market heal included) and moves data/packs/fed.* out so com's build is not cut by fed's old outline; keep adjacent to t3033-bd-w2"
     },
     {
       "id": "t3033-bd-w2",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
+      "hold": "waits for Anita's quick confirmation on retiring Feni Sadar (fed) into Cumilla (com) (see t3033-bd-plan)",
       "task": "T-3033",
-      "what": "com built again after the unit moves (wave 2 of 2), then the join for BGD and a freeze",
+      "what": "com (Cumilla) built again with all 7 units of Feni Sadar, then the join for BGD and a freeze",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -2025,11 +1996,34 @@
         "t3033-bd-w1"
       ],
       "est_min": 30,
-      "note": "takers, after their givers are shipped; exit 3 names the restore.py undo"
+      "note": "rebuilds Cumilla with Feni Sadar's land; backup is t3033-bd-w1's; exit 3 names the restore.py undo"
+    },
+    {
+      "id": "t3033-bd-succ",
+      "task": "T-3033",
+      "what": "successor for retired Feni Sadar (fed -> com, zone_successors.py), so saves naming fed load",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "-X",
+        "utf8",
+        "trainworld/pipeline/zone_successors.py",
+        "--set",
+        "fed=com"
+      ],
+      "cores": 1,
+      "writes": [
+        "successors"
+      ],
+      "when": "any",
+      "after": [
+        "t3033-bd-w2"
+      ],
+      "est_min": 1
     },
     {
       "id": "t3033-ru-k2-w1",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "krs built again under the outline rule (kind 2, wave 1 of 2): it leaves Novosyolovsky Rayon to uzh; then the join for RUS and a freeze",
       "kind": "rebuild",
@@ -2057,14 +2051,13 @@
       "backup": false,
       "when": "any",
       "after": [
-        "t3033-ru-w2"
+        "t3501-air"
       ],
       "est_min": 40,
-      "note": "only after the T-3033 osm_units change has landed; cutters first, the rows they leave land to second (until then that land is in no zone); exit 3 names the restore.py undo"
+      "note": "only after the T-3033 osm_units change has landed; cutters first, the rows they leave land to second (until then that land is in no zone); decoupled from held t3033-ru-w2 (different RUS regions, packs tag serialises them); exit 3 names the restore.py undo"
     },
     {
       "id": "t3033-ru-k2-w2",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "uzh built again under the outline rule (kind 2, wave 2 of 2): it fills Novosyolovsky Rayon, which mends its split; then the join for RUS and a freeze",
       "kind": "rebuild",
@@ -2099,7 +2092,6 @@
     },
     {
       "id": "t5059-in-plan",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-5059",
       "what": "the IND plan edit for zones in pieces: Tigaon (46k) from Palwal to Delhi, Nandigama (39k) from Hyderabad to Mahbubnagar, Shamirpet (126k) from its zone to Hyderabad, which zone is renamed Gajwel",
       "kind": "rebuild",
@@ -2123,7 +2115,6 @@
     },
     {
       "id": "t3033-in-k2-w1",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "ply, lkh, ned, hyd, kma, jal built again under the outline rule (kind 2, wave 1 of 4), ned with Tigaon and hyd without Nandigama (T-5059), then the join for IND and a freeze",
       "kind": "rebuild",
@@ -2158,7 +2149,6 @@
     },
     {
       "id": "t3033-in-k2-w2",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "toh, mhi, gam, hop (mended) and hth, sxx, skd, nlg, mhb, zah, zir (taking back land) built again (kind 2, wave 2 of 4; mhb takes Nandigama, hth no longer holds Tigaon: T-5059), then the join for IND and a freeze",
       "kind": "rebuild",
@@ -2193,7 +2183,6 @@
     },
     {
       "id": "t3033-in-k2-w3",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "smt (now Gajwel, leaving Shamirpet to hyd: T-5059), tdu, krj, miy built again (kind 2, wave 3 of 4), then the join for IND and a freeze",
       "kind": "rebuild",
@@ -2228,7 +2217,6 @@
     },
     {
       "id": "t3033-in-k2-w4",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "dek, and hyd a second time to take Shamirpet now that smt (wave 3) has left it (T-5059), built again (kind 2, wave 4 of 4), then the join for IND and a freeze",
       "kind": "rebuild",
@@ -2429,30 +2417,30 @@
       "note": "lth is the id the 11-30 dry replans give Lethbridge's new zone; plan_edit refuses if the replan names it otherwise (edit the spec then). Takes over t3033-ca-plan's Okotoks move. Not before the replan: setting cag planned first lets the replan grow Calgary (Vulcan County, Kneehill, Drumheller) and freezes Lethbridge as drawn by hand. The Canada run after it builds cag in a wave before lth (cag's old outline holds Okotoks)"
     },
     {
-      "id": "t5056-ca-edit",
-      "task": "T-5056",
+      "id": "t5059-ca-edm",
+      "hold": "waits for Canada replan (t1375-ca-replan) and plan_edit dry-run check of Parkland County enclaves and pkl rename (T-5059)",
+      "task": "T-5059",
+      "what": "the CAN plan edit for Edmonton's piece apart: Parkland County (43k) from pkl into Edmonton (edm), joining Stony Plain and Spruce Grove (56k) to Edmonton (her 11-30)",
       "kind": "rebuild",
-      "when": "any",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
-      "what": "Marathon (mef) merged into Thunder Bay (tde) after Canada's replan (plan edit): the corridor split left Marathon's towns as six separate pieces inside Thunder Bay's strip (her 11-30)",
       "cmd": [
         "{py}",
         "-I",
         "-X",
         "utf8",
         "trainworld/notes/T-3688/kit/plan_edit.py",
-        "trainworld/notes/T-5056/CA-edit.json",
+        "trainworld/notes/T-5059/CAN-edm.json",
         "--go"
       ],
       "cores": 1,
       "writes": [
         "plan"
       ],
+      "when": "any",
       "after": [
         "t1375-ca-replan"
       ],
       "est_min": 2,
-      "note": "ids from the 11-30 dry run (zone-maps scratchpad ca.json): refuses (no such row) if the replan names them otherwise; then redo CA-edit.json on the replan's ids. The Canada rebuild that follows the replan goes after this job"
+      "note": "pkl is the id the 11-30 dry replans give Parkland County's new zone; plan_edit refuses if the replan names it otherwise. Before lifting hold, dry-run plan_edit.py on the replanned pkl to check if enclaves inside Parkland County (Spring Lake, Wabamun, Wabamun 133A/133B) split pkl and must move with it, and whether pkl needs a new name (notes/T-5056.md, notes/T-5059.md)"
     },
     {
       "id": "t2106-id-sumatra-plan",
@@ -3041,7 +3029,6 @@
       "task": "T-5056",
       "kind": "rebuild",
       "when": "any",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "what": "Huamanga (hma) marked as drawn, units and status unchanged, so Peru's replan keeps it as today (her 11-30)",
       "cmd": [
         "{py}",
@@ -3055,11 +3042,10 @@
         "plan"
       ],
       "est_min": 1,
-      "note": "refuses if hma is not a shipped zone row"
+      "note": "refuses if hma is not a shipped zone row; hold lifted 11-30 after Anita's approval"
     },
     {
       "id": "t4687-pe-replan",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-4687",
       "what": "Peru's zones replanned with the mountain gate: 7 new rows for 8 old (Canete leaves Huancayo, Viru joins Santa, Tarma joins Huancayo, Jaen joins Utcubamba, Chota joins Cajamarca); Huamanga kept as shipped (t5056-pe-keep), so Caylloma and La Convencion stay too",
       "kind": "country",
@@ -3078,14 +3064,13 @@
         "plan"
       ],
       "est_min": 12,
-      "note": "dry run with hma kept (notes/T-4686/kit/dry.py PER <out> hma, 11-30): retires tru, hac, stp, cja, jex, sbt, viu, utc; notes/T-4687.md, notes/T-5056.md",
+      "note": "dry run with hma kept (notes/T-4686/kit/dry.py PER <out> hma, 11-30): retires tru, hac, stp, cja, jex, sbt, viu, utc; hold lifted 11-30 after Anita's approval; notes/T-4687.md, notes/T-5056.md",
       "after": [
         "t5056-pe-keep"
       ]
     },
     {
       "id": "t4687-pe-build",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-4687",
       "what": "Peru's replanned zone rows built, joined and frozen, then the retired ids' successors for old saves",
       "kind": "country",
@@ -3800,8 +3785,8 @@
       "backup": false,
       "when": "night",
       "est_min": 240,
-      "note": "replaces T-2296's replan (zone-turkey 11-30: no Turkey replan, notes/zone-maps.md); the script backs up (T4562 pre) and claims cores itself; zonediff's Turkey page draws it",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30); then -SimDir needs a sim copy (setup_sim.py <folder> make), notes/T-4562.md"
+      "note": "replaces T-2296's replan (zone-turkey 11-30: no Turkey replan, notes/zone-maps.md); the script backs up (T4562 pre) and claims cores itself; zonediff's Turkey page draws it; Anita approved 11-30",
+      "hold": "orchestrator: fill -SimDir with a sim copy (setup_sim.py <folder> make) before lifting (Anita approved Turkey 11-30); notes/T-4562.md"
     },
     {
       "id": "t4876-pra-cz",

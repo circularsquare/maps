@@ -1,7 +1,7 @@
 {
  "task": "T-5056",
  "iso": "PHL",
- "why": "Anita 11-30 on the zonediff map: Zamboanga/Ipil border, Iloilo's and Bicol's zones (Naga, Iriga, Tabaco, Daet, Legazpi) as today; Iligan's south-east arm (Talakag) to Cagayan de Oro; Gingoog and Tagoloan one zone; Lubang, Floridablanca, Calayan, Claveria and Sarangani not zones of their own",
+ "why": "Anita 11-30 on the zonediff map: Zamboanga/Ipil border (incl. Salug and Godod back in Ipil), Iloilo's and Bicol's zones (Naga, Iriga, Tabaco, Daet, Legazpi) as today; Iligan's south-east arm (Talakag) to Cagayan de Oro; Gingoog and Tagoloan one zone; Lubang, Floridablanca, Calayan, Claveria and Sarangani not zones of their own",
  "moves": [
   [
    "30758251B19142113970746",
@@ -19,6 +19,18 @@
    "30758251B7692415880789",
    "Baliguian",
    "zmb",
+   "ipl"
+  ],
+  [
+   "30758251B25584816904364",
+   "Salug",
+   "dil",
+   "ipl"
+  ],
+  [
+   "30758251B89591264310927",
+   "Godod",
+   "dil",
    "ipl"
   ],
   [

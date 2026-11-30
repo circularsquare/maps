@@ -1,0 +1,13 @@
+{
+ "task": "T-5059",
+ "iso": "CAN",
+ "moves": [
+  [
+   "43193130B45695618188842",
+   "Parkland County",
+   "pkl",
+   "edm"
+  ]
+ ],
+ "why": "Anita 11-30: Parkland County (43k, 96% of its travel to Edmonton) joins Edmonton (edm) after Canada's replan so Stony Plain and Spruce Grove (56k) are no longer cut off from Edmonton (T-5059). Dry-run plan_edit.py on the replanned pkl before lifting hold to check whether enclaves inside Parkland County (Spring Lake, Wabamun, Wabamun 133A/133B) must move with it and whether pkl needs a new name"
+}

@@ -15,5 +15,23 @@
    "khy"
   ]
  ],
- "why": "Sosnovy Bor lies apart from Jaama and goes to St Petersburg; Khasavyurt city lies apart from Botlikhsky and goes to Khasavyurtovsky (T-3033)"
+ "names": {
+  "set": {
+   "khy": {
+    "name": "Khasavyurt",
+    "aliases": [
+     "Khasavyurtovsky District",
+     "Kizilyurt",
+     "Kizlyar"
+    ]
+   },
+   "boy": {
+    "name": "Botlikh",
+    "aliases": [
+     "Botlikhsky District"
+    ]
+   }
+  }
+ },
+ "why": "Sosnovy Bor lies apart from Jaama and goes to St Petersburg; Khasavyurt city lies apart from Botlikhsky and goes to Khasavyurtovsky, with zone-names updated (khy -> Khasavyurt, boy -> Botlikh) (T-3033)"
 }
