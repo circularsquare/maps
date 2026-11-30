@@ -62,6 +62,8 @@ ${(r.stderr || r.stdout || '').trim()}`);
   return r.stdout ?? '';
 }
 const gitLoud = (cwd, ...args) => run('git', ['-C', cwd, ...args]);
+// GIT_EDITOR takes precedence over `-c core.editor`, so callers with GIT_EDITOR=false would otherwise fail rebase/merge continues.
+const noEditorEnv = () => ({ ...process.env, GIT_EDITOR: 'true', GIT_SEQUENCE_EDITOR: 'true' });
 const fail = (msg) => { if (LOG) throw new Error(msg); console.error(msg); process.exit(1); };
 const isLink = (p) => { try { return fs.lstatSync(p).isSymbolicLink(); } catch { return false; } };
 
@@ -230,7 +232,7 @@ function settle(text, rel) {
 const rebasing = (dir) => ['rebase-merge', 'rebase-apply'].some((n) => fs.existsSync(path.resolve(dir, git(dir, 'rev-parse', '--git-path', n))));
 const unmergedIn = (dir) => git(dir, 'status', '--porcelain').split('\n').filter((l) => UNMERGED.test(l)).map((l) => [l.slice(0, 2), l.slice(3).trim().replace(/^"|"$/g, '')]);
 function rebaseOnto(dir, onto = 'master') {
-  try { gitLoud(dir, 'rebase', '-q', onto); } catch (e) { continueRebase(dir, e); }
+  try { run('git', ['-C', dir, 'rebase', '-q', onto], { env: noEditorEnv() }); } catch (e) { continueRebase(dir, e); }
 }
 // Settles what settle() can in a stopped rebase and goes on, round by round; fails naming what a person must decide.
 function continueRebase(dir, last = null) {
@@ -251,7 +253,7 @@ function continueRebase(dir, last = null) {
       fail(`the rebase onto master stopped on a conflict in ${dir}: ${stuck.join(', ')}. Decide the text there and \`git add\` it, then \`node trainworld/checks/agent-tree.mjs continue ${path.basename(dir)}\` and land again (or \`git rebase --abort\`). ARCHIVE.md, and notes where one side already holds the other, are settled by the tool`);
     }
     last = null;
-    try { run('git', ['-C', dir, '-c', 'core.editor=true', 'rebase', '--continue']); } catch (e) { last = e; }
+    try { run('git', ['-C', dir, '-c', 'core.editor=true', 'rebase', '--continue'], { env: noEditorEnv() }); } catch (e) { last = e; }
   }
   if (rebasing(dir)) fail(`the rebase onto master in ${dir} kept conflicting after 30 rounds; resolve there by hand`);
 }
@@ -1101,7 +1103,7 @@ if (cmd === 'new') {
   if (marked.length) fail(`conflict markers are left in ${marked.join(', ')} (${dir}): decide the text there, then continue again`);
   if (unmerged.length) gitLoud(dir, 'add', '-A', '--', ...unmerged);
   if (merging) {
-    run('git', ['-C', dir, '-c', 'core.editor=true', 'commit', '--no-edit']);
+    run('git', ['-C', dir, '-c', 'core.editor=true', 'commit', '--no-edit'], { env: noEditorEnv() });
     console.log(`committed the merge in ${name}: ${git(dir, 'log', '-1', '--format=%h %s')}. A landing squashes it to the tree's net diff`);
   } else {
     continueRebase(dir);
