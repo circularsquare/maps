@@ -127,6 +127,34 @@ fn t4038_one_track_reversed_its_lines_moved_and_undone() {
     }
 }
 
+/// T-4949: the westbound track of X - M reversed meets every track across the junction X (it was drawn to the one slot to slot,
+/// the bypass making X a junction later), so the A A pair past X is fed by both; the other track keeps what it had; an undo
+/// gives back every byte.
+#[test]
+fn t4949_a_track_reversed_past_a_junction_pairs_with_every_track_across() {
+    for rh in [true, false] {
+        let Scene { mut a, xm, .. } = scene(rh);
+        let x = a.w.net.end_node(xm, 0);
+        let mine = |a: &TrackApi, s: usize| a.w.net.edge_recs[xm as usize].recs()[s].end[0];
+        let across = |a: &TrackApi| -> Vec<u32> {
+            let p = &a.w.net.node_ports[x as usize];
+            let side = p.side[p.find(xm, 0).unwrap()];
+            a.w.net.node_ends(x).into_iter().filter(|e| p.side[e.at.port as usize] != side).map(|e| e.at.id).collect()
+        };
+        let paired = |a: &TrackApi, id: u32| across(a).into_iter().filter(|&o| a.w.net.conns_at(x).contains(&(id.min(o), id.max(o)))).count();
+        let (west, east) = (slot(&a, xm, WAY_BA) as usize, slot(&a, xm, WAY_AB) as usize);
+        assert_eq!(across(&a).len(), 2);
+        assert!(mine(&a, west) != 0, "X has ids since the bypass was drawn");
+        let before = (a.save(), paired(&a, mine(&a, east)));
+        assert_eq!(paired(&a, mine(&a, west)), 1, "drawn to one track across (rh {rh})");
+        assert_eq!(a.set_tracks_way(&[xm], &[west as u8], &[WAY_AB]), 0, "{}", a.issues());
+        assert_eq!(paired(&a, mine(&a, west)), 2, "the reversed track meets both across (rh {rh})");
+        assert_eq!(paired(&a, mine(&a, east)), before.1, "the other keeps its pairs");
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_eq!(a.save(), before.0, "undone exactly (rh {rh})");
+    }
+}
+
 /// With the bypass pinned one way east, the westbound track reversed leaves the line no way back: refused naming
 /// it, nothing changed.
 #[test]
@@ -527,9 +555,6 @@ fn t4770_a_quad_switched_side_keeps_an_entry_on_its_pair() {
 #[test]
 fn t4772_lines_keep_their_platforms_at_an_aa_station() {
     let Scene { mut a, w, e, xm, .. } = scene(true);
-    // (X and Y as a save from before T-4913 holds them, `Auto`: every track across, so the track made A A past X is fed
-    // there; drawn now, X carries the double's tracks on slot to slot and only a crossover would feed it)
-    super::conns_tests::as_old_save(&mut a);
     let at = a.w.net.anchor_at(xm, 1000.0, 0);
     let s = anchor(&mut a, xm, 1000.0, 0, at);
     let k1 = a.w.net.edge_recs[xm as usize].recs()[slot(&a, xm, WAY_AB) as usize].key;

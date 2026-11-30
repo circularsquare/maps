@@ -187,6 +187,58 @@ pub(super) fn effect_rows(plan: Result<WayPlan, Issue>) -> Vec<f64> {
 }
 
 impl TrackApi {
+    /// T-4949: the pairs a way change needs at the junctions it reaches. A junction drawn or edited since T-4826 holds its
+    /// pairs, and the tracks through it were paired as they ran (`pair_route_ends`): a track of a bundle whose way is set
+    /// later meets only what it was paired with, so the track made A A past a junction is fed by nothing across it where
+    /// its partner across runs the other way. Each track of `ops`' pieces (each `Op::Edge` over a bundle of the same
+    /// tracks) whose way changes is paired at the node of each of its ends with every end across that `Auto` connects
+    /// there (ways aside, as `convert_node` pairs, so the junction is as an old save's). The pairs the node has stay.
+    fn way_conns(&self, ops: &[Op]) -> Vec<Op> {
+        let net = &self.w.net;
+        let rh = net.right_hand;
+        let mut changed: Vec<(u32, u32)> = vec![];
+        for op in ops {
+            let Op::Edge { id, data: Some(d) } = op else { continue };
+            if !net.edge_ok(*id) || d.tracks.n() < 2 || d.tracks.n() != net.edge_recs[*id as usize].n() {
+                continue;
+            }
+            let recs = net.edge_recs[*id as usize].recs();
+            let (was, now) = (net.edge_recs[*id as usize].ways(rh), d.tracks.ways(rh));
+            for slot in (0..recs.len()).filter(|&s| was[s] != now[s] && recs[s].key == d.tracks.recs()[s].key) {
+                for w in 0..2usize {
+                    if recs[slot].end[w] != 0 {
+                        changed.push((net.end_node(*id, w as u32), recs[slot].end[w]));
+                    }
+                }
+            }
+        }
+        changed.sort_unstable();
+        changed.dedup();
+        let mut out = vec![];
+        let mut k = 0;
+        while k < changed.len() {
+            let node = changed[k].0;
+            let mine: Vec<u32> = changed[k..].iter().take_while(|x| x.0 == node).map(|x| x.1).collect();
+            k += mine.len();
+            let ends: Vec<_> = net.node_ends(node);
+            let at: Vec<_> = ends.iter().map(|x| x.at).collect();
+            let auto = net.connector(node, &net.node_ports[node as usize], &at, false);
+            let mut conns = net.conns_at(node).to_vec();
+            let had = conns.len();
+            for a in (0..at.len()).filter(|&a| mine.contains(&at[a].id)) {
+                for b in (0..at.len()).filter(|&b| at[b].id != 0 && auto(a, b)) {
+                    conns.push((at[a].id.min(at[b].id), at[a].id.max(at[b].id)));
+                }
+            }
+            conns.sort_unstable();
+            conns.dedup();
+            if conns.len() != had {
+                out.push(Op::Conns { node, conns });
+            }
+        }
+        out
+    }
+
     /// T-4877: a way plan (`oneway_plan`) made an edit of one undoable batch: the nodes it made new (a station's joint,
     /// `with_clear`) are released where it does not go through.
     pub(super) fn run_way_plan(&mut self, plan: Result<WayPlan, Issue>) -> u32 {
@@ -471,6 +523,8 @@ impl TrackApi {
     /// `keep`, each line still running whose trains would stop at another station or platform for a stop is listed with
     /// it (`Network::stops_at`), so a way change never moves a line silently.
     pub(super) fn way_lines(&mut self, mut ops: Vec<Op>, mut edges: Vec<u32>, planned: bool, keep: bool) -> Result<WayPlan, Issue> {
+        let conns = self.way_conns(&ops);
+        ops.extend(conns);
         let net = &self.w.net;
         let op = if ops.len() == 1 { ops.remove(0) } else { Op::Batch(ops) };
         let rail = |l: u32| net.line_ok(l) && net.line_bus.get(l as usize).map_or(true, |b| b.is_none()) && net.line_ferry.get(l as usize).map_or(true, |f| f.is_none());

@@ -998,8 +998,9 @@ side the route leaves to (a single's join side), as far as the tracks across rea
 A B A B to the left joins the two left ones and on A A B B one of them crosses the track between; of two equally
 near, the one toward that side, else nearer the running side. A plain joint keeps the rule below, and so does a piece
 of another count drawn from a bare end (stage G, T-4674). A crossover's single, which lies on the track it is linked
-onto, is no target. A track whose way is changed later keeps its pairs, so one reversed next to a junction meets only
-what it was drawn to (T-4949). Flyovers and Rebuild lay pieces without ids, which meet the ends across by the rule below
+onto, is no target. A track of a bundle whose way is changed later (Reverse, an A A station) is paired at the
+junctions its ends reach with every end across that `Auto` connects there, ways aside (T-4949), so it is fed as at an old
+save's junction; the pairs the node has stay. Flyovers and Rebuild lay pieces without ids, which meet the ends across by the rule below
 (T-4914). A body level 7 link becomes ids and a pair on load. **Partners** follow one rule whenever tracks are laid or ways change
 (T-4033): a two-way track is its own, pairs still running opposite ways are kept, a pair left running one way loses
 them, and the unpaired one-way tracks pair in slot order, each with the nearest unpaired track before it running the
