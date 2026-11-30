@@ -9,7 +9,7 @@
 
 use crate::track::net::PathEntry;
 use crate::track::tracks::Tracks;
-use super::geom::Pi;
+use super::geom::{Lv, Pi};
 use super::net::{EdgeData, LineData, Network, NodeData, StationData};
 use super::params::*;
 use super::save;
@@ -60,7 +60,7 @@ pub fn synth(km: f64, stations: usize, lines: usize, seed: u64) -> Network {
     let mut cors: Vec<Corridor> = vec![];
     let new_node = |net: &mut Network, x: f64, y: f64, level: i8| {
         let id = net.alloc_node();
-        net.set_node(id, Some(NodeData { x: quant(x), y: quant(y), level, flying: false })).unwrap();
+        net.set_node(id, Some(NodeData { x: quant(x), y: quant(y), level: Lv::of(level), flying: false })).unwrap();
         id
     };
     for c in 0..n_corr {
@@ -151,7 +151,7 @@ pub fn synth(km: f64, stations: usize, lines: usize, seed: u64) -> Network {
         let mut pis = vec![];
         for &(x, y, v) in &cor.pts {
             match v {
-                V::Pi => pis.push(Pi::new(x, y, 0.0, cor.level)),
+                V::Pi => pis.push(Pi::new(x, y, 0.0, Lv::of(cor.level))),
                 V::Node(n) => {
                     if let Some(a) = from {
                         let id = net.alloc_edge();
@@ -373,9 +373,9 @@ pub fn run(km: f64, stations: usize, lines: usize, reps: usize) -> (String, Vec<
     out += &report("draw 5 km of new track no line uses", &mut w, &|w| {
         let (a, b, e) = (w.net.alloc_node(), w.net.alloc_node(), w.net.alloc_edge());
         Op::Batch(vec![
-            Op::Node { id: a, data: Some(NodeData { x: far, y: 0.0, level: 0, flying: false }) },
-            Op::Node { id: b, data: Some(NodeData { x: far + 3000.0, y: 4000.0, level: 0, flying: false }) },
-            Op::Edge { id: e, data: Some(EdgeData { a, b, tracks: Tracks::new(2), pis: vec![Pi::new(far + 3000.0, 0.0, 0.0, 0)], built: true, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) },
+            Op::Node { id: a, data: Some(NodeData { x: far, y: 0.0, level: Lv::GROUND, flying: false }) },
+            Op::Node { id: b, data: Some(NodeData { x: far + 3000.0, y: 4000.0, level: Lv::GROUND, flying: false }) },
+            Op::Edge { id: e, data: Some(EdgeData { a, b, tracks: Tracks::new(2), pis: vec![Pi::new(far + 3000.0, 0.0, 0.0, Lv::GROUND)], built: true, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) },
         ])
     });
     out += &report("delete the busiest edge (lines reroute or break)", &mut w, &|_| Op::DeleteEdge { id: busiest });

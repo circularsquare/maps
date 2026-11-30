@@ -1212,7 +1212,7 @@ export type FromClock =
       /** the draw anchor version `verts`, `pts`, `arc` and `marks` are relative to (T-307) */
       anchor?: number;
       /** where the track makes a crossing or a flat junction (T-629): x, y (local units), then 1 for a
-       * junction, or for a crossing its tram tracks as `packCross(0, trams)` (0, 0.1 or 0.2; T-3535), per mark */
+       * junction, or for a crossing its tram tracks as `packCross(0, trams)` (0, 0.04 or 0.08; T-3535), per mark */
       marks?: Float32Array;
     }
   /** `timing`: DEV builds, the worker's laps for this state since its edit (workers/clockState.ts `timing`; edit_bench --steps) */

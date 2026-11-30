@@ -55,10 +55,10 @@ fn built_single_track_rebuilds_as_double_for_its_full_price() {
     assert!(edges.iter().all(|&e| a.w.net.edge_tracks[e as usize] == 1));
     assert!(singles(&a) > 0, "one shared track before");
     let station_before = a.w.net.station_build_price(st[0]);
-    let q = a.rebuild_quote(&edges, &[], 99, 0, 2);
+    let q = a.rebuild_quote(&edges, &[], 99.0, 0, 2);
     assert!(q[0] > 0.0 && q[1] as usize == edges.len() && q[2] == 2.0 && q[3] == 0.0, "{q:?} {}", a.issue_kinds());
     let cash = a.cash();
-    assert_eq!(a.rebuild_pieces(&edges, &[], 99, 0, 2), 0, "{}", a.issue_kinds());
+    assert_eq!(a.rebuild_pieces(&edges, &[], 99.0, 0, 2), 0, "{}", a.issue_kinds());
     assert!((cash - a.cash() - q[0]).abs() < 1e-9, "charged {} quoted {}", cash - a.cash(), q[0]);
     let full: f64 = edges.iter().map(|&e| a.w.net.edge_cost[e as usize]).sum::<f64>() + st.iter().map(|&n| a.w.net.station_build_price(n)).sum::<f64>();
     assert!((q[0] - full).abs() < 1e-9, "full double price of track and stations");
@@ -71,7 +71,7 @@ fn built_single_track_rebuilds_as_double_for_its_full_price() {
     assert!(a.w.svc.lines[line as usize].running && !a.w.net.line_broken[line as usize]);
     assert!(!a.can_undo(), "paid, so final");
     // doubled already: nothing to do
-    assert_eq!(a.rebuild_pieces(&edges, &[], 99, 0, 2), 1);
+    assert_eq!(a.rebuild_pieces(&edges, &[], 99.0, 0, 2), 1);
     assert_eq!(a.last_skipped(), 0);
 }
 
@@ -99,7 +99,7 @@ fn the_stretch_ends_in_a_plain_join_and_one_way_pieces_stay() {
     let edges = live(&a);
     assert_eq!(edges.len(), 1);
     let k = a.part_at(edges[0], 500.0, 0.0);
-    assert_eq!(a.rebuild_parts(&edges, &[k], &[], 99, 0, 2), 0, "{}", a.issue_kinds());
+    assert_eq!(a.rebuild_parts(&edges, &[k], &[], 99.0, 0, 2), 0, "{}", a.issue_kinds());
     assert_eq!(live(&a).len(), 2);
     let (west, east) = (edge_at(&a, 500.0, 0.0), edge_at(&a, 4000.0, 0.0));
     assert_eq!((a.w.net.edge_tracks[west as usize], a.w.net.edge_tracks[east as usize]), (2, 1));
@@ -114,9 +114,9 @@ fn the_stretch_ends_in_a_plain_join_and_one_way_pieces_stay() {
     let mut d = a.w.net.edge_data(stub).unwrap();
     d.tracks.set_way(1);
     a.w.apply(Op::Edge { id: stub, data: Some(d) }).unwrap();
-    let q = a.rebuild_quote(&[stub], &[], 99, 0, 2);
+    let q = a.rebuild_quote(&[stub], &[], 99.0, 0, 2);
     assert_eq!((q[0], q[1], q[3]), (0.0, 0.0, 1.0), "{q:?}");
-    assert_eq!(a.rebuild_pieces(&[stub], &[], 99, 0, 2), 1);
+    assert_eq!(a.rebuild_pieces(&[stub], &[], 99.0, 0, 2), 1);
     assert_eq!(a.w.net.edge_tracks[stub as usize], 1);
 }
 
@@ -162,10 +162,10 @@ fn built_double_track_rebuilds_as_single_for_free() {
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let edges = live(&a);
     assert_eq!(singles(&a), 0);
-    let q = a.rebuild_quote(&edges, &[], 99, 0, 1);
+    let q = a.rebuild_quote(&edges, &[], 99.0, 0, 1);
     assert_eq!((q[0], q[1] as usize, q[2], q[3]), (0.0, edges.len(), 0.0, 0.0), "free, every piece, no station charged: {q:?} {}", a.issue_kinds());
     let cash = a.cash();
-    assert_eq!(a.rebuild_pieces(&edges, &[], 99, 0, 1), 0, "{}", a.issue_kinds());
+    assert_eq!(a.rebuild_pieces(&edges, &[], 99.0, 0, 1), 0, "{}", a.issue_kinds());
     assert_eq!(a.cash(), cash, "nothing charged, nothing back");
     assert_eq!(a.last_charge(), 0.0);
     assert_eq!(live(&a), edges, "no edge made or lost");
@@ -177,10 +177,10 @@ fn built_double_track_rebuilds_as_single_for_free() {
     assert!(a.w.svc.lines[line as usize].running && !a.w.net.line_broken[line as usize]);
     assert!(!a.can_undo(), "built: final");
     // single already: nothing to do
-    assert_eq!(a.rebuild_pieces(&edges, &[], 99, 0, 1), 1);
+    assert_eq!(a.rebuild_pieces(&edges, &[], 99.0, 0, 1), 1);
     assert_eq!(a.last_skipped(), 0);
     // and back to double, at the full double price
-    let q = a.rebuild_quote(&edges, &[], 99, 0, 2);
+    let q = a.rebuild_quote(&edges, &[], 99.0, 0, 2);
     assert!(q[0] > 0.0 && q[2] == 2.0, "{q:?}");
 }
 
@@ -194,7 +194,7 @@ fn part_of_a_stretch_goes_single_and_its_station_keeps_the_double_side() {
     let edges = live(&a);
     assert_eq!(edges.len(), 1);
     let k = a.part_at(edges[0], 500.0, 0.0);
-    assert_eq!(a.rebuild_parts(&edges, &[k], &[], 99, 0, 1), 0, "{}", a.issue_kinds());
+    assert_eq!(a.rebuild_parts(&edges, &[k], &[], 99.0, 0, 1), 0, "{}", a.issue_kinds());
     let first = edge_at(&a, 500.0, 0.0);
     assert_eq!(a.w.net.edge_tracks[first as usize], 1);
     assert!((a.w.net.edge_len[first as usize] - 880.0).abs() < 2.5, "{}", a.w.net.edge_len[first as usize]);
@@ -225,10 +225,10 @@ fn single_with_a_level_pays_the_single_price_at_the_level() {
     let (mut a, st, _) = run(2);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let edges = live(&a);
-    let q = a.rebuild_quote(&edges, &st, 1, 0, 1);
+    let q = a.rebuild_quote(&edges, &st, 1.0, 0, 1);
     assert!(q[0] > 0.0 && q[3] == 0.0, "{q:?} {}", a.issue_kinds());
     let cash = a.cash();
-    assert_eq!(a.rebuild_pieces(&edges, &st, 1, 0, 1), 0, "{}", a.issue_kinds());
+    assert_eq!(a.rebuild_pieces(&edges, &st, 1.0, 0, 1), 0, "{}", a.issue_kinds());
     assert!((cash - a.cash() - q[0]).abs() < 1e-9);
     let full: f64 = edges.iter().map(|&e| a.w.net.edge_cost[e as usize]).sum::<f64>() + st.iter().map(|&n| a.w.net.station_build_price(n)).sum::<f64>();
     assert!((q[0] - full).abs() < 1e-6, "the full price of single track at level +1: {} {full}", q[0]);
@@ -244,15 +244,15 @@ fn high_speed_and_tram_track_go_single_and_back() {
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
         let edges = live(&a);
         assert!(edges.iter().all(|&e| a.w.net.edge_kind[e as usize] == which));
-        assert_eq!(a.rebuild_pieces(&edges, &[], 99, 0, 1), 0, "{}", a.issue_kinds());
+        assert_eq!(a.rebuild_pieces(&edges, &[], 99.0, 0, 1), 0, "{}", a.issue_kinds());
         assert!(edges.iter().all(|&e| a.w.net.edge_tracks[e as usize] == 1 && a.w.net.edge_kind[e as usize] == which));
-        assert_eq!(a.rebuild_pieces(&edges, &[], 99, 0, 2), 0, "{}", a.issue_kinds());
+        assert_eq!(a.rebuild_pieces(&edges, &[], 99.0, 0, 2), 0, "{}", a.issue_kinds());
         assert!(edges.iter().all(|&e| a.w.net.edge_tracks[e as usize] == 2 && a.w.net.edge_kind[e as usize] == which));
     }
     let (mut a, _, _) = run(1);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let edges = live(&a);
-    assert_eq!(a.rebuild_pieces(&edges, &[], 99, 2, 0), 0, "{}", a.issue_kinds());
+    assert_eq!(a.rebuild_pieces(&edges, &[], 99.0, 2, 0), 0, "{}", a.issue_kinds());
     assert!(edges.iter().all(|&e| a.w.net.edge_tracks[e as usize] == 1 && a.w.net.edge_kind[e as usize].is_hsr()));
 }
 
@@ -287,10 +287,10 @@ fn quad_track_goes_single_pair_by_pair() {
     let edges = live(&a);
     let (express, drawn): (Vec<u32>, Vec<u32>) = edges.iter().partition(|&&e| mid_y(&a, e) > 4.0);
     assert!(!express.is_empty() && !drawn.is_empty());
-    let q = a.rebuild_quote(&edges, &[], 99, 0, 1);
+    let q = a.rebuild_quote(&edges, &[], 99.0, 0, 1);
     assert_eq!((q[0], q[1] as usize, q[3]), (0.0, edges.len(), 0.0), "{q:?} {}", a.issue_kinds());
     let cash = a.cash();
-    assert_eq!(a.rebuild_pieces(&edges, &[], 99, 0, 1), 0, "{}", a.issue_kinds());
+    assert_eq!(a.rebuild_pieces(&edges, &[], 99.0, 0, 1), 0, "{}", a.issue_kinds());
     assert_eq!(a.cash(), cash);
     assert!(tracks_of(&a, &edges).iter().all(|&t| t == 1));
     assert!(st.iter().all(|&n| a.w.net.node_tracks(n) == 1));
@@ -298,7 +298,7 @@ fn quad_track_goes_single_pair_by_pair() {
 
     let (mut a, _, line) = quad_run();
     let express: Vec<u32> = live(&a).into_iter().filter(|&e| mid_y(&a, e) > 4.0).collect();
-    assert_eq!(a.rebuild_pieces(&express, &[], 99, 0, 1), 0, "{}", a.issue_kinds());
+    assert_eq!(a.rebuild_pieces(&express, &[], 99.0, 0, 1), 0, "{}", a.issue_kinds());
     assert!(tracks_of(&a, &express).iter().all(|&t| t == 1));
     assert!(live(&a).iter().filter(|&&e| mid_y(&a, e) < 4.0).all(|&e| a.w.net.edge_tracks[e as usize] == 2), "the drawn pair stays double");
     assert!(a.w.svc.lines[line as usize].running && !a.w.net.line_broken[line as usize]);
@@ -320,7 +320,7 @@ fn a_one_way_join_keeps_the_main_double_a_two_way_one_does_not() {
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     // the branch leaves eastward, so it is joined to a track of the west piece: that one stays, the east one goes
     let west = *at_j.iter().find(|&&e| a.w.net.node_x[a.w.net.edge_a[e as usize] as usize].min(a.w.net.node_x[a.w.net.edge_b[e as usize] as usize]) < 1.0).unwrap();
-    let q = a.rebuild_quote(&main, &[], 99, 0, 1);
+    let q = a.rebuild_quote(&main, &[], 99.0, 0, 1);
     assert_eq!((q[0], q[1], q[3], q[5]), (0.0, 1.0, 1.0, west as f64), "{q:?}");
     assert!(a.issue_kinds().contains("NoSingle:OneWay"), "{}", a.issue_kinds());
     // a station at the branch's end: both ways
@@ -331,10 +331,10 @@ fn a_one_way_join_keeps_the_main_double_a_two_way_one_does_not() {
     assert!(branch.iter().all(|&e| a.w.net.edge_way(e) == 0));
     let joined = |a: &TrackApi| branch.iter().any(|&e| (0..2u32).any(|k| a.w.net.join_away(e << 1 | k).is_some()));
     assert!(joined(&a));
-    assert_eq!(a.rebuild_pieces(&main, &[], 99, 0, 1), 0, "{}", a.issue_kinds());
+    assert_eq!(a.rebuild_pieces(&main, &[], 99.0, 0, 1), 0, "{}", a.issue_kinds());
     assert!(tracks_of(&a, &main).iter().all(|&t| t == 1));
     assert!(!joined(&a) && branch.iter().any(|&e| a.w.net.join_codes(e) != [0; 2]), "the join is kept, not counted");
-    assert_eq!(a.rebuild_pieces(&main, &[], 99, 0, 2), 0, "{}", a.issue_kinds());
+    assert_eq!(a.rebuild_pieces(&main, &[], 99.0, 0, 2), 0, "{}", a.issue_kinds());
     assert!(joined(&a), "and counts again");
 }
 
@@ -369,9 +369,9 @@ fn a_station_with_passing_tracks_stays_the_double_passing_place() {
         assert_eq!(edges.len(), 1, "T-4518: the stations on the track");
         let cash = a.cash();
         if built {
-            let q = a.rebuild_quote(&edges, &[], 99, 0, 1);
+            let q = a.rebuild_quote(&edges, &[], 99.0, 0, 1);
             assert_eq!((q[0], q[1] as usize, q[2], q[3]), (0.0, 1, 0.0, 0.0), "{q:?} {}", a.issue_kinds());
-            assert_eq!(a.rebuild_pieces(&edges, &[], 99, 0, 1), 0, "{}", a.issue_kinds());
+            assert_eq!(a.rebuild_pieces(&edges, &[], 99.0, 0, 1), 0, "{}", a.issue_kinds());
         } else {
             assert_eq!(a.set_edges_tracks(&edges, 1), 0, "{}", a.issue_kinds());
         }
@@ -400,7 +400,7 @@ fn a_station_with_passing_tracks_stays_the_double_passing_place() {
         }
         // made single again: nothing left to do
         if built {
-            assert_eq!(a.rebuild_pieces(&live(&a), &[], 99, 0, 1), 1);
+            assert_eq!(a.rebuild_pieces(&live(&a), &[], 99.0, 0, 1), 1);
         }
     }
 }

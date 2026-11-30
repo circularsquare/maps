@@ -66,7 +66,7 @@ impl TrackApi {
         let side = if da > gap / 2.0 && (a.2 || !on_line) { sign(pa.1) } else { sign(pb.1) };
         // `express_verts` takes the spacing as a multiple of the quad's
         let scale = side * spacing / QUAD_SPACING;
-        let level = ends[9] as i8;
+        let level = Lv::of_levels(ends[9]);
         // the line from chainage `from` to the end, and its own ends
         let line = |from: f64| -> Option<(Vec<Pi>, (f64, f64), (f64, f64))> {
             if pb.0 - from < 1.0 {
@@ -213,7 +213,7 @@ const MIN_CUT_ARC: f64 = 0.5;
 /// Alignment `f` from chainage `s0` to `s1` as corners at `level`: a point at each end, and for
 /// each curve (or part of one) between, a corner where the tangents at that part's ends cross,
 /// with the curve's radius set. Fitted, it is the same track, cut inside a curve if need be.
-fn cut(f: &geom::Fit, s0: f64, s1: f64, level: i8) -> Vec<Pi> {
+fn cut(f: &geom::Fit, s0: f64, s1: f64, level: Lv) -> Vec<Pi> {
     let pt = |s: f64| {
         let (x, y, _) = geom::pos_at(&f.pieces, s);
         Pi::new(quant(x), quant(y), 0.0, level)

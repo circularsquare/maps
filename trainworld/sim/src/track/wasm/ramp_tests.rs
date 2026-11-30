@@ -111,7 +111,7 @@ fn levels_past_three_with_the_setting() {
     let bytes = c.save();
     let mut d = api();
     assert!(d.load(&bytes));
-    let mut lv: Vec<i8> = (0..d.w.net.node_count()).filter(|&i| d.w.net.node_alive[i]).map(|i| d.w.net.node_level[i]).collect();
+    let mut lv: Vec<i8> = (0..d.w.net.node_count()).filter(|&i| d.w.net.node_alive[i]).map(|i| d.w.net.node_level[i].whole()).collect();
     lv.sort();
     assert_eq!(lv, vec![-5, -5, 5, 5]);
     assert_eq!(d.save(), bytes);
@@ -137,7 +137,7 @@ fn any_level() {
     let bytes = c.save();
     let mut d = api();
     assert!(d.load(&bytes));
-    let mut lv: Vec<i8> = (0..d.w.net.node_count()).filter(|&i| d.w.net.node_alive[i]).map(|i| d.w.net.node_level[i]).collect();
+    let mut lv: Vec<i8> = (0..d.w.net.node_count()).filter(|&i| d.w.net.node_alive[i]).map(|i| d.w.net.node_level[i].whole()).collect();
     lv.sort();
     assert_eq!(lv, vec![-12, -12, 12, 12]);
     assert_ne!(c.add_route(&ends(&c, (0.0, 9000.0), (1000.0, 9000.0), MAX_LEVEL + 1), &[], 2, false), 0);

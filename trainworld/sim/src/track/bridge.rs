@@ -10,7 +10,7 @@
 
 use super::cost::{water_spans, WaterMask};
 use super::frame::merc_k;
-use super::geom::{self, Fit, Piece, Pi};
+use super::geom::{self, Fit, Lv, Piece, Pi};
 use super::params::*;
 
 thread_local! {
@@ -33,7 +33,7 @@ fn fit_here(v: &[Pi], scaled: bool) -> Fit {
 }
 
 /// The level a bridge runs at.
-const BRIDGE_LEVEL: i8 = 1;
+const BRIDGE_LEVEL: Lv = Lv::of(1);
 /// A ramp up to the bridge, m: the ramps of the track being laid (T-3027, `geom::with_ramps`).
 fn ramp() -> f64 {
     geom::ramps().per_level
@@ -70,7 +70,7 @@ struct Ramp {
 #[derive(Clone, Copy, Debug)]
 struct Req {
     x: f64,
-    level: i8,
+    level: Lv,
     follow: bool,
     /// The other vertex of the same ramp, where there is one (the end node can stand in).
     partner: Option<f64>,
@@ -80,12 +80,12 @@ struct Req {
 struct V {
     pi: Pi,
     mid: f64,
-    level: Option<i8>,
+    level: Option<Lv>,
 }
 
 /// The level after `k` ramps, from a start at the bridge's level where `up`.
-fn level_after(k: usize, up: bool) -> i8 {
-    ((k + usize::from(up)) % 2) as i8 * BRIDGE_LEVEL
+fn level_after(k: usize, up: bool) -> Lv {
+    if (k + usize::from(up)) % 2 == 1 { BRIDGE_LEVEL } else { Lv::GROUND }
 }
 
 /// Which ends of `verts` are up at the bridge's level already (T-1269: drawn on from an end a bridge
@@ -94,7 +94,7 @@ fn level_after(k: usize, up: bool) -> i8 {
 fn ends_up(verts: &[Pi]) -> Option<[bool; 2]> {
     let a = verts.iter().take_while(|p| p.level == BRIDGE_LEVEL).count();
     let b = verts.iter().rev().take_while(|p| p.level == BRIDGE_LEVEL).count();
-    (a + b < verts.len() && verts[a..verts.len() - b].iter().all(|p| p.level == 0)).then_some([a > 0, b > 0])
+    (a + b < verts.len() && verts[a..verts.len() - b].iter().all(|p| p.level.is_ground())).then_some([a > 0, b > 0])
 }
 
 /// The chainage spans of an alignment a bridge must clear; `fine` as for `fine_spans`.
@@ -129,9 +129,9 @@ pub fn bridge(verts: &[Pi], scaled: bool, mask: &dyn WaterMask, lift: [bool; 2])
 /// finds, by the bridge's ramps and rules (T-1615: over or under other track): the alignment seen
 /// with `base` as level 0 and the way taken as up, never past `reach` up or down unless toward the
 /// ground (T-3691). `long` as for `bridge_long`.
-pub fn ramp_over(verts: &[Pi], scaled: bool, spans: Spans, base: i8, up: bool, lift: [bool; 2], long: bool, reach: i8) -> Result<Option<Vec<Pi>>, NoRoom> {
+pub fn ramp_over(verts: &[Pi], scaled: bool, spans: Spans, base: Lv, up: bool, lift: [bool; 2], long: bool, reach: i8) -> Result<Option<Vec<Pi>>, NoRoom> {
     let dir: i8 = if up { 1 } else { -1 };
-    if !(MIN_LEVEL..=MAX_LEVEL).contains(&(base + dir)) || ((base + dir).abs() > reach && (base + dir).abs() > base.abs()) {
+    if base.up(dir).out_of_reach(base, reach) {
         return Err(NoRoom);
     }
     let rel: Vec<Pi> = verts.iter().map(|p| Pi { level: (p.level - base) * dir, ..*p }).collect();
@@ -249,7 +249,7 @@ fn one_ramp(f: &Fit, verts: &[Pi], scaled: bool, ramps: &[Ramp], up: bool, c: f6
         }
         tried.push(d);
         with.push(Ramp { c, d });
-        if build(f, verts, scaled, &with, &|k| level_after(k, up), true).is_some_and(|(_, g)| ramp_in_place(&g, c, level_after(with.len(), up) == 0)) {
+        if build(f, verts, scaled, &with, &|k| level_after(k, up), true).is_some_and(|(_, g)| ramp_in_place(&g, c, level_after(with.len(), up).is_ground())) {
             return Some(Ramp { c, d });
         }
         with.pop();
@@ -265,12 +265,12 @@ fn one_ramp(f: &Fit, verts: &[Pi], scaled: bool, ramps: &[Ramp], up: bool, c: f6
 pub fn hold_ramps(verts: &[Pi], scaled: bool, want: &[[f64; 2]]) -> Option<Vec<Pi>> {
     let n = verts.len();
     // the shape alone: the levels the cut left may be ones no ramp fits between
-    let flat: Vec<Pi> = verts.iter().map(|p| Pi { level: 0, ..*p }).collect();
+    let flat: Vec<Pi> = verts.iter().map(|p| Pi { level: Lv::GROUND, ..*p }).collect();
     let f = fit_here(&flat, scaled);
     if n < 2 || !f.issues.is_empty() || f.pieces.is_empty() {
         return None;
     }
-    let level = |z: f64| (z / LEVEL_H).round() as i8;
+    let level = super::cost::level_of;
     let spans = geom::profile_ramps(want);
     let mut levels = vec![level(want.first()?[1])];
     levels.extend(spans.iter().map(|r| level(r[3])));
@@ -364,7 +364,7 @@ fn bridge_long_in(verts: &[Pi], scaled: bool, spans: Spans, lift: [bool; 2]) -> 
             let (p, q) = (verts[a], verts[b]);
             let at = |s: f64| {
                 let t = ((s - f.vert_s[a]) / (f.vert_s[b] - f.vert_s[a])).clamp(0.05, 0.95);
-                (Pi::new(p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t, 0.0, 0), f.vert_s[a] + t * (f.vert_s[b] - f.vert_s[a]))
+                (Pi::new(p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t, 0.0, Lv::GROUND), f.vert_s[a] + t * (f.vert_s[b] - f.vert_s[a]))
             };
             sub.insert(1, at(s1 + LONG_REACH / 2.0));
             sub.insert(1, at(s0 - LONG_REACH / 2.0));
@@ -437,7 +437,7 @@ fn held(v: &[Pi], scaled: bool, spans: Spans) -> bool {
     g.issues.is_empty() && spans(&g, true).iter().all(|w| {
         let mut s = w[0];
         while s <= w[1] {
-            if geom::height_at(&g.vert, s) < LEVEL_H / 2.0 {
+            if geom::low_over_water(&g.vert, s) {
                 return false;
             }
             s += WATER_STEP / 4.0;
@@ -495,7 +495,7 @@ fn floor_mm(v: f64) -> f64 {
 
 /// The alignment with the ramps `ramps` (in order along it) and no others, fitted.
 /// `after(k)`: the level after the first k ramps; `along` as for `settle`.
-fn build(f: &Fit, verts: &[Pi], scaled: bool, ramps: &[Ramp], after: &dyn Fn(usize) -> i8, along: bool) -> Option<(Vec<Pi>, Fit)> {
+fn build(f: &Fit, verts: &[Pi], scaled: bool, ramps: &[Ramp], after: &dyn Fn(usize) -> Lv, along: bool) -> Option<(Vec<Pi>, Fit)> {
     let n = verts.len();
     let mut reqs: Vec<Req> = vec![];
     for (k, r) in ramps.iter().enumerate() {
@@ -512,7 +512,7 @@ fn build(f: &Fit, verts: &[Pi], scaled: bool, ramps: &[Ramp], after: &dyn Fn(usi
     let mut on_arc: Vec<Vec<Req>> = vec![vec![]; n];
     let mut items: Vec<(f64, Vec<V>)> = vec![];
     // an end of a ramp at a vertex the alignment has is that vertex, at the ramp's level
-    let mut fixed: Vec<Option<i8>> = vec![None; n];
+    let mut fixed: Vec<Option<Lv>> = vec![None; n];
     for r in &reqs {
         if let Some(i) = (1..n - 1).find(|&i| (f.vert_s[i] - r.x).abs() < 1e-6) {
             fixed[i] = Some(r.level);
@@ -530,7 +530,7 @@ fn build(f: &Fit, verts: &[Pi], scaled: bool, ramps: &[Ramp], after: &dyn Fn(usi
     for i in 1..n - 1 {
         // Every radius is set, since a PI next to a new one no longer has the legs the auto radius
         // was taken from.
-        let kept = Pi::new(verts[i].x, verts[i].y, if f.radius[i] > 0.0 { floor_mm(f.radius[i]) } else { 0.0 }, 0);
+        let kept = Pi::new(verts[i].x, verts[i].y, if f.radius[i] > 0.0 { floor_mm(f.radius[i]) } else { 0.0 }, Lv::GROUND);
         if on_arc[i].is_empty() {
             items.push((f.vert_s[i], vec![V { pi: kept, mid: f.vert_s[i], level: fixed[i] }]));
             continue;
@@ -557,7 +557,7 @@ fn build(f: &Fit, verts: &[Pi], scaled: bool, ramps: &[Ramp], after: &dyn Fn(usi
 fn slice(piece: &Piece, scaled: bool, reqs: &[Req]) -> Option<Vec<V>> {
     let (a, b) = (piece.s0, piece.s0 + piece.len);
     // (from, to, level of the piece)
-    let mut cuts: Vec<(f64, f64, Option<i8>)> = vec![];
+    let mut cuts: Vec<(f64, f64, Option<Lv>)> = vec![];
     let mut cur = a;
     for r in reqs {
         let (left, right);
@@ -601,7 +601,7 @@ fn slice(piece: &Piece, scaled: bool, reqs: &[Req]) -> Option<Vec<V>> {
         let t = rp * (geom::wrap(th1 - th0).abs() / 2.0).tan();
         let ymid = piece.at((c0 + c1) / 2.0 - a).1;
         let k = if scaled { merc_k(ymid) } else { 1.0 };
-        let pi = Pi::new(quant(x0 + t * th0.cos()), quant(y0 + t * th0.sin()), floor_mm(rp / k), 0);
+        let pi = Pi::new(quant(x0 + t * th0.cos()), quant(y0 + t * th0.sin()), floor_mm(rp / k), Lv::GROUND);
         V { pi, mid: (c0 + c1) / 2.0, level }
     }).collect())
 }

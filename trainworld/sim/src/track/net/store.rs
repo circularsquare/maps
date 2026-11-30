@@ -430,7 +430,7 @@ impl Network {
         self.node_alive.push(false);
         self.node_x.push(0.0);
         self.node_y.push(0.0);
-        self.node_level.push(0);
+        self.node_level.push(Lv::GROUND);
         self.node_flying.push(false);
         self.node_station.push(NO_STATION);
         self.node_platforms.push(Vec::new());

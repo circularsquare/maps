@@ -3,6 +3,7 @@
 //! TWT6, converting a conic save, and the refusals at the plane's edges.
 
 use crate::track::tracks::Tracks;
+use crate::track::lv::Lv;
 use super::frame::{great_circle, merc_k, FrameKind, MERC_MAX_LAT, WORLD_W};
 use super::geom::{self, rhumb_ground, rhumb_plane, Pi};
 use super::net::{EdgeData, Issue, Network, NodeData};
@@ -18,7 +19,7 @@ fn world_in(kind: FrameKind) -> TrackWorld {
 fn place(w: &mut TrackWorld, lon: f64, lat: f64) -> u32 {
     let (x, y) = w.net.frame().from_lonlat(lon, lat);
     let id = w.net.alloc_node();
-    w.apply(Op::Node { id, data: Some(NodeData { x: quant(x), y: quant(y), level: 0, flying: false }) }).unwrap();
+    w.apply(Op::Node { id, data: Some(NodeData { x: quant(x), y: quant(y), level: Lv::of(0), flying: false }) }).unwrap();
     id
 }
 
@@ -29,7 +30,7 @@ fn edge_ll(w: &mut TrackWorld, a: u32, b: u32, pis: &[(f64, f64, f64)], level: i
         .iter()
         .map(|&(lon, lat, r)| {
             let (x, y) = f.from_lonlat(lon, lat);
-            Pi::new(x, y, r, level).quantised()
+            Pi::new(x, y, r, Lv::of(level)).quantised()
         })
         .collect();
     let id = w.net.alloc_edge();
@@ -236,7 +237,7 @@ fn track_stops_short_of_the_poles_and_the_antimeridian() {
     let mut w = world_in(FrameKind::Merc);
     let try_node = |w: &mut TrackWorld, x: f64, y: f64| {
         let id = w.net.alloc_node();
-        w.apply(Op::Node { id, data: Some(NodeData { x, y, level: 0, flying: false }) })
+        w.apply(Op::Node { id, data: Some(NodeData { x, y, level: Lv::of(0), flying: false }) })
     };
     let f = w.net.frame();
     let (x, y) = f.from_lonlat(15.6, MERC_MAX_LAT - 0.5);
@@ -246,7 +247,7 @@ fn track_stops_short_of_the_poles_and_the_antimeridian() {
     assert!(err.iter().any(|i| matches!(i, Issue::OutsideWorld { .. })), "{err:?}");
     // T-4248: a node past the antimeridian is stored in the canonical copy of the plane.
     let id = w.net.alloc_node();
-    w.apply(Op::Node { id, data: Some(NodeData { x: WORLD_W / 2.0 + 10.0, y: 0.0, level: 0, flying: false }) }).unwrap();
+    w.apply(Op::Node { id, data: Some(NodeData { x: WORLD_W / 2.0 + 10.0, y: 0.0, level: Lv::of(0), flying: false }) }).unwrap();
     assert!((w.net.node_x[id as usize] - (10.0 - WORLD_W / 2.0)).abs() < 1e-6);
     // The other frames have no such edge.
     let mut c = world_in(FrameKind::Lcc);

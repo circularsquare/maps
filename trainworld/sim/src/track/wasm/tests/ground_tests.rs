@@ -1,4 +1,5 @@
 use super::*;
+use crate::track::lv::Lv;
 
 /// A terrain file (`cost::ClassGrid`) of one class over the whole degree block round a point.
 fn terrain_block(lon: f64, lat: f64, class: u8) -> Vec<u8> {
@@ -194,7 +195,7 @@ fn upkeep_is_cheaper_for_track_that_stays_on_the_ground() {
     assert_eq!((rate(0, 0), rate(0, 2), rate(-1, 3), rate(-3, 1), rate(-2, -1), rate(-1, 0)), (350.0, 500.0, 1000.0, 1300.0, 1300.0, 1000.0));
     // a station below ground pays 200k, any other 50k (T-2619)
     use crate::track::cost::station_upkeep as st;
-    assert_eq!((st(-3), st(-1), st(0), st(2), params[8], params[22]), (2000.0, 2000.0, 500.0, 500.0, 500.0, 2000.0));
+    assert_eq!((st(Lv::of(-3)), st(Lv::of(-1)), st(Lv::of(0)), st(Lv::of(2)), params[8], params[22]), (2000.0, 2000.0, 500.0, 500.0, 500.0, 2000.0));
 }
 
 #[test]

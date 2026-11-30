@@ -11,8 +11,9 @@ impl Network {
         // the fifth key field is a track row's terrain class (T-1839; a ramp is no price factor, it is
         // charged at its dearer end, so ramps are not told apart), 0 for every other kind
         let mut rows = std::collections::BTreeMap::<(u8, i8, u8, bool, u8), (f64, f64)>::new();
-        let mut add = |kind, level, tracks, wet, class: u8, qty, cost| {
-            let r = rows.entry((kind, level, tracks, wet, class)).or_default();
+        // T-4754: a row's level is the whole level, its price that of the height
+        let mut add = |kind, level: Lv, tracks, wet, class: u8, qty, cost| {
+            let r = rows.entry((kind, level.whole(), tracks, wet, class)).or_default();
             r.0 += qty;
             r.1 += cost;
         };
@@ -22,21 +23,21 @@ impl Network {
                 let (tracks, kind) = (self.edge_tracks[e].min(2), self.edge_kind[e]);
                 cost::track_cost_parts_s(self.edge_len[e], self.edge_vert(e as u32), self.edge_water(e as u32), self.edge_terrain(e as u32), self.edge_share(e as u32), kind, |level, wet, _ramp, class, m, c| {
                     // T-1839: the whole price, keyed by terrain class (0 where it does not count)
-                    let class = if cost::terrain_surcharge(level, class) == 0.0 { 0 } else { class };
+                    let class = if level.blend(|l| cost::terrain_surcharge(l, class)) == 0.0 { 0 } else { class };
                     let row = if kind.is_hsr() { HSR_ROW } else if kind == TrackKind::Tram { TRAM_ROW } else if kind == TrackKind::StreetTram { STREET_TRAM_ROW } else if kind.is_busway() { BUSWAY_ROW } else { tracks };
                     add(0, level, if tracks == 1 && row > 2 && row != BUSWAY_ROW { row + SINGLE_ROW_OFFSET } else { row }, wet, class, m, c);
                 });
                 // kind 7: roads crossed at ground level (T-1929), a count
                 let (n, c) = roads::charge(self.edge_vert(e as u32), self.edge_roads(e as u32));
                 if n > 0.0 {
-                    add(7, 0, 0, false, 0, n, c);
+                    add(7, Lv::GROUND, 0, false, 0, n, c);
                 }
             } else if self.edge_planned(e as u32) {
                 // T-4085: tracks still in the blueprint on constructed track, their share of its track only
                 let kind = self.edge_kind[e];
                 let row = if kind.is_hsr() { HSR_ROW } else if kind == TrackKind::Tram { TRAM_ROW } else if kind == TrackKind::StreetTram { STREET_TRAM_ROW } else { 2 };
                 cost::track_cost_parts_s(self.edge_len[e], self.edge_vert(e as u32), self.edge_water(e as u32), self.edge_terrain(e as u32), self.edge_share(e as u32) - self.built_share(e as u32), kind, |level, wet, _ramp, class, m, c| {
-                    let class = if cost::terrain_surcharge(level, class) == 0.0 { 0 } else { class };
+                    let class = if level.blend(|l| cost::terrain_surcharge(l, class)) == 0.0 { 0 } else { class };
                     add(0, level, row, wet, class, m, c);
                 });
             }
@@ -48,13 +49,13 @@ impl Network {
             let level = self.node_level[n];
             // kind 12: ports (T-2193), a flat price
             if self.platform_len(n as u32) > 0 && !self.station_built(n as u32) && !self.station_off(n as u32) && self.station_berth(n as u32).is_some() {
-                add(12, 0, 0, false, 0, 1.0, PORT_COST);
+                add(12, Lv::GROUND, 0, false, 0, 1.0, PORT_COST);
                 if self.station_upgrades(n as u32) != 0 {
                     add(8, level, 0, false, 0, 1.0, self.station_upgrades_price(n as u32, self.station_upgrades(n as u32), false));
                 }
             } else if self.platform_len(n as u32) > 0 && !self.station_built(n as u32) && !self.station_off(n as u32) && self.station_road(n as u32).is_some() {
                 // kind 17: BRT stations (T-3378), a flat price
-                add(17, 0, 0, false, 0, 1.0, BRT_STATION_COST);
+                add(17, Lv::GROUND, 0, false, 0, 1.0, BRT_STATION_COST);
                 let ups = self.station_upgrades(n as u32);
                 if ups != 0 {
                     add(8, level, 0, false, 0, ups.count_ones() as f64, self.station_upgrades_price(n as u32, ups, false));
@@ -100,14 +101,14 @@ impl Network {
             let (a, b) = (a as usize, b as usize);
             let ready = |n: usize| self.station_built(n as u32) || !self.station_off(n as u32);
             if !(self.station_built(a as u32) && self.station_built(b as u32)) && ready(a) && ready(b) {
-                add(9, 0, 0, false, 0, 1.0, price);
+                add(9, Lv::GROUND, 0, false, 0, 1.0, price);
             }
         }
         // bus routes still to be constructed (T-1464): road metres
         for l in self.bus_lines() {
             if self.line_bus[l as usize].as_ref().is_some_and(|r| !r.built) {
                 let m = self.bus_road_m(l);
-                add(10, 0, 0, false, 0, m, m / 1000.0 * BUS_ROUTE_COST_PER_KM);
+                add(10, Lv::GROUND, 0, false, 0, m, m / 1000.0 * BUS_ROUTE_COST_PER_KM);
             }
         }
         // kind 16: their BRT lanes (T-3907), road metres in town not already constructed for another line (T-3378)
@@ -116,12 +117,12 @@ impl Network {
         let all = if self.busway_planned() { self.with_busways_planned(|| self.brt_lane_m(false)) } else { self.brt_lane_m(false) };
         let town = all - self.brt_lane_m(true);
         if town.abs() > 1e-6 {
-            add(16, 0, 0, false, 0, town, town / 1000.0 * BRT_COST_PER_KM);
+            add(16, Lv::GROUND, 0, false, 0, town, town / 1000.0 * BRT_COST_PER_KM);
         }
         // kind 14: ferry routes still to be constructed (T-2193): ground metres, free
         for l in self.ferry_lines() {
             if self.line_ferry[l as usize].as_ref().is_some_and(|r| !r.built) {
-                add(14, 0, 0, false, 0, self.ferry_m(l), 0.0);
+                add(14, Lv::GROUND, 0, false, 0, self.ferry_m(l), 0.0);
             }
         }
         rows.into_iter().flat_map(|((kind, level, tracks, wet, ramp), (qty, cost))|

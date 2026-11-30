@@ -157,7 +157,7 @@ impl Network {
                 self.node_free.push(id);
             }
             Some(d) => {
-                if !(MIN_LEVEL..=MAX_LEVEL).contains(&d.level) {
+                if !(Lv::MIN..=Lv::MAX).contains(&d.level) {
                     return Err(Issue::NodeLevel { node: id });
                 }
                 self.claim_node(id);

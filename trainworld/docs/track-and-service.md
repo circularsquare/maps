@@ -227,7 +227,14 @@ Full design, numbers and sources: `notes/T-008.md`.
   slope plays no part (T-3871). Ramps on track from before T-3027 (`EdgeData::ramp` 0) are 200 m
   a level with no limit, so no line got slower; such a ramp squeezed shorter by a reshape takes
   the rule.
-- **Levels** -30 to +30, **8 m apart** (+1 viaduct, -1 cut and cover, -2 bored, -3 and below deep; T-3691, T-4711).
+- **Levels** -30 to +30, **8 m apart** (+1 viaduct, -1 cut and cover, -2 bored, -3 and below deep; T-3691, T-4711), a height in
+  **fifths of a level** (1.6 m, T-4754: `Lv`, `track/lv.rs`; `whole()` rounds, for every rule by level). Shift-click an arrow
+  of Any level moves 0.2 (the buttons stay whole); the height saves as fifths (save level 54, TWT7 body level 10; older
+  saves read whole levels). Track at 0.4 prices as 0.6 of level 0's and 0.4 of level 1's (`Lv::blend`: track with its
+  terrain surcharge, stations, junctions, crossovers, flat crossings, upgrades, upkeep), whole levels as the table, so
+  no existing price moves; the quote's rows group by whole level. Flat track at a fraction under a whole level is
+  refused over water (below). Roads and crossings read metres: 0.4 pays for roads and 0.6 clears them, and two
+  tracks cross only a full level (8 m) apart. The game's tools step by whole levels from where they start.
   Settings' Track levels picks what the level buttons offer: -3 to +3 (the default), -5 to +5, or Any level, one level
   between a down and an up arrow, to -30 and +30 (`DisplaySettings.trackLevels`); the game's own tools (a ramp over
   track, a flyover) go no further than the buttons do (`TrackApi::set_level_reach`), and track already further up or
@@ -252,7 +259,7 @@ Full design, numbers and sources: `notes/T-008.md`.
   ramp over track gives way to a flat crossing (`draw.rs` `route_op`, `ramp_tries`). The preview
   colours the ramp by its speed and labels, as a curve is, each stretch of 10 m or more where a ramp
   is the lowest limit (`geom::ramp_stretches`; none under a tighter curve); a curve's label takes a
-  slower ramp's limit at its middle (T-4349). A piece is never cut where a ramp is. Nodes and platforms sit at whole levels. Tracks cross freely
+  slower ramp's limit at its middle (T-4349). A piece is never cut where a ramp is. Nodes and platforms sit at any fifth of a level (T-4754), so a climb can pass junctions in 0.2 steps. Tracks cross freely
   where their heights differ by a level or more; at the same level they make a flat crossing; in
   between is invalid.
 
@@ -692,7 +699,9 @@ Full design, numbers and sources: `notes/T-008.md`.
   shore). The world's coarse mask is read by its cell, without this. Outside every pack's mask the world's coarse mask
   decides (T-1285, zones.md 6): the sea and large lakes in cells of 1/60 degree, so open sea between
   zones is water like water inside them. Ground level means within half a level (4 m) of the
-  ground, so the low end of a ramp counts too: bridge and tunnel approaches start on land.
+  ground, so the low end of a ramp counts too: bridge and tunnel approaches start on land. Flat track at a fraction
+  is too low over water under a whole level (so 0.4 and 0.6, and -0.4 and -0.6, are refused; a ramp's upper half
+  passes as before), `geom::low_over_water` (T-4754).
 - **A bridge by itself** (T-656, `track/bridge.rs`): a segment drawn through points at level 0
   (every vertex level 0, no clicked corners) that crosses water is raised to level 1 over each
   crossing. The ramp up (the route's length, "Levels": 200 m at 160) ends 14.5 m before the water and the ramp down starts 14.5 m after
@@ -948,9 +957,8 @@ count). **Flat crossings are not nodes**: where two edges cross at the same leve
 found from their geometry, costs money and loads capacity, but splits nothing, so dragging a PI
 across track never rewrites the graph or line paths. Track a full level (8 m) or more apart passes
 freely; nearer than that the crossing is refused (`Crossing`, "Tracks cannot cross on a ramp unless
-they are a full level apart."). Since flat track sits at whole levels, a refusal always has a ramp
-at the crossing: a ramp passing track less than a level from it, or two tracks at one level within
-1 m of a ramp's foot (`Network::find_crossings`, `CrossKind::Bad`) [T-2226]. **Tracks** (T-3137,
+they are a full level apart."). A refusal is at a ramp: one passing track less than a level from it, two tracks at one level within
+1 m of a ramp's foot, or (T-4754, flat track at other fifths) flat track under a full level from other track it crosses (`Network::find_crossings`, `CrossKind::Bad`) [T-2226]. **Tracks** (T-3137,
 T-3444 stage 3a1, `compile.rs`): an edge stays one piece to place, price and delete. It holds its
 tracks as records (T-4031, `tracks.rs`): 1 to 16, each with a key naming it in the piece (kept by a split, a join
 of pieces and an undo), a way (single track's the player's or its run's, 6.1; a bundle's either all by the running

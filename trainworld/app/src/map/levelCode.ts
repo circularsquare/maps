@@ -3,6 +3,8 @@
 // +102.75, room for every level and the ramps between (exact for fifths of a level). The stroke shader blends the level
 // colours along it from the same numbers.
 
+import { fifths } from "../game/types";
+
 export const LEVEL_STEPS = 20;
 export const LEVEL_FROM = 102;
 const LEVEL_SPAN = 4096;
@@ -19,8 +21,8 @@ export const levelsCode = (a: number, b: number) => levelCode(a * 8, b * 8);
 /** The height in levels a code has at its start (`end` 0) or its end (1). */
 export const levelOfCode = (code: number, end: 0 | 1) => (end ? code % LEVEL_SPAN : Math.floor(code / LEVEL_SPAN)) / LEVEL_STEPS - LEVEL_FROM;
 
-/** The whole level a packed segment starts at. */
-export const levelAtStart = (code: number) => Math.round(levelOfCode(code, 0));
+/** The level, to the nearest fifth, a packed segment starts at. */
+export const levelAtStart = (code: number) => fifths(levelOfCode(code, 0));
 
 /** GLSL: the height in levels at the start (`end` 0) or the end (1) of code `c`, a float. */
 export const LEVEL_OF_GLSL = (c: string, end: 0 | 1) => {

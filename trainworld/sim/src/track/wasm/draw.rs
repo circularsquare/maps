@@ -496,7 +496,7 @@ impl TrackApi {
                 let last = up.len() - 1;
                 for (k, i) in [(0, 0), (1, last)] {
                     if which[k] {
-                        up[i].level += 1;
+                        up[i].level = up[i].level.up(1);
                     }
                 }
                 self.bridge_refused = false;
@@ -505,7 +505,7 @@ impl TrackApi {
                     for (k, r) in [(0, &mut ra), (1, &mut rb)] {
                         if let (true, Some(o)) = (which[k], &raise[k]) {
                             ops.extend(o.iter().cloned());
-                            r.level += 1;
+                            r.level = r.level.up(1);
                         }
                     }
                     (verts, bridged) = (up, b);
@@ -1121,7 +1121,7 @@ impl TrackApi {
         // T-3027: its ramps laid again as its own are
         let _ramps = geom::ramps_scope(net.edge_ramps(e));
         let mut d = net.edge_data(e)?;
-        if d.built || !d.thru.is_empty() || d.a == d.b || d.pis.iter().any(|p| !(0..=1).contains(&p.level)) {
+        if d.built || !d.thru.is_empty() || d.a == d.b || d.pis.iter().any(|p| !(Lv::GROUND..=Lv::of(1)).contains(&p.level)) {
             return None;
         }
         let at_b = d.b == n;
@@ -1145,7 +1145,7 @@ impl TrackApi {
             s += 2.0;
         }
         let last = now.len() - 1;
-        let shape: Vec<Pi> = now.iter().enumerate().map(|(i, p)| if i == 0 || i == last { *p } else { Pi { level: 0, ..*p } }).collect();
+        let shape: Vec<Pi> = now.iter().enumerate().map(|(i, p)| if i == 0 || i == last { *p } else { Pi { level: Lv::GROUND, ..*p } }).collect();
         let water = bridge::water(net.water_mask.as_ref());
         let street = d.kind == TrackKind::StreetTram;
         let near_end = |f: &geom::Fit, fine: bool| {
@@ -1155,10 +1155,10 @@ impl TrackApi {
             s.sort_by(|a, b| a[0].total_cmp(&b[0]));
             s
         };
-        let up_node = |m: u32| net.node_data(m).map(|p| Op::Node { id: m, data: Some(NodeData { level: 1, ..p }) });
+        let up_node = |m: u32| net.node_data(m).map(|p| Op::Node { id: m, data: Some(NodeData { level: Lv::of(1), ..p }) });
         let far = if at_b { d.a } else { d.b };
         let mut ops = vec![up_node(n)?];
-        match bridge::ramp_over(&shape, scaled, &near_end, 0, true, [false, true], shape.len() > LONG_ROUTE_VERTS, MAX_LEVEL) {
+        match bridge::ramp_over(&shape, scaled, &near_end, Lv::GROUND, true, [false, true], shape.len() > LONG_ROUTE_VERTS, MAX_LEVEL) {
             Ok(Some(mut up)) => {
                 if !at_b {
                     up.reverse();
@@ -1167,9 +1167,9 @@ impl TrackApi {
             }
             // a piece too short for the ramp from another dead end goes up whole, as a new end
             // with no room would have
-            _ if self.dead_end_on_ground(far) && now[0].level == 0 => {
+            _ if self.dead_end_on_ground(far) && now[0].level.is_ground() => {
                 for p in &mut d.pis {
-                    p.level = 1;
+                    p.level = Lv::of(1);
                 }
                 ops.extend(up_node(far));
             }
@@ -1183,7 +1183,7 @@ impl TrackApi {
     fn dead_end_on_ground(&self, n: u32) -> bool {
         let net = &self.w.net;
         let i = n as usize;
-        net.node_ok(n) && net.platform_len(i as u32) == 0 && net.node_ports[i].n == 1 && net.node_level[i] == 0
+        net.node_ok(n) && net.platform_len(i as u32) == 0 && net.node_ports[i].n == 1 && net.node_level[i].is_ground()
     }
 
     /// `shape` as `bridged` makes it; with a ramp to try (T-1615) and track crossed at the shape's
@@ -1199,12 +1199,12 @@ impl TrackApi {
         let net = &self.w.net;
         let scaled = net.frame().scaled();
         let f = geom::fit_in(shape, scaled);
-        if !f.issues.is_empty() || flat_spans(net, &f, base, base as f64 * LEVEL_H).is_empty() {
+        if !f.issues.is_empty() || flat_spans(net, &f, base, base.m()).is_empty() {
             return self.bridged(shape, lift);
         }
         self.ramp_found = true;
-        let up = (base >= 0) == (self.ramp_try == Ramp::First);
-        let wet = up && base == 0 && self.route_kind != TrackKind::StreetTram;
+        let up = (base >= Lv::GROUND) == (self.ramp_try == Ramp::First);
+        let wet = up && base.is_ground() && self.route_kind != TrackKind::StreetTram;
         let water = bridge::water(net.water_mask.as_ref());
         // seen from `ramp_over`, the route runs at level 0. T-1708: first with room for a station
         // beside each crossed track's station, then without.
@@ -1231,9 +1231,9 @@ impl TrackApi {
             }
         }
         // a ramp onto a flat crossing at the next level does not fit either
-        let to = base + if up { 1 } else { -1 };
+        let to = base.up(if up { 1 } else { -1 });
         match r {
-            Ok(Some(v)) if flat_spans(net, &geom::fit_in(&v, scaled), to, to as f64 * LEVEL_H).is_empty() => Some(v),
+            Ok(Some(v)) if flat_spans(net, &geom::fit_in(&v, scaled), to, to.m()).is_empty() => Some(v),
             _ => {
                 self.ramp_failed = true;
                 None
@@ -1449,38 +1449,38 @@ impl TrackApi {
     /// speed (`set_design_speed`, T-1290). Returns [worst, mean distance
     /// (m), corner count, then each corner's x, y, radius (0 auto), level], or empty if it cannot
     /// be fitted.
-    pub fn trace_route(&self, lonlat: &[f64], tol: f64, tracks: u8, level: i8) -> Vec<f64> {
+    pub fn trace_route(&self, lonlat: &[f64], tol: f64, tracks: u8, level: f64) -> Vec<f64> {
         let mut t = self.trace_start(lonlat, tol, tracks, level);
         while !t.step() {}
         t.result()
     }
 
     /// `trace_route` in steps (T-754): `step` until it says done, then `result`.
-    pub fn trace_start(&self, lonlat: &[f64], tol: f64, tracks: u8, level: i8) -> RouteTrace {
+    pub fn trace_start(&self, lonlat: &[f64], tol: f64, tracks: u8, level: f64) -> RouteTrace {
         let f = self.w.net.frame();
         let line: Vec<(f64, f64)> = lonlat.chunks_exact(2).map(|p| f.from_lonlat(p[0], p[1])).collect();
         let r_min = TRACE_MIN_RADIUS + if tracks > 2 { outer_offset_m(tracks as usize) } else { 0.0 };
-        RouteTrace { t: crate::track::trace::Tracer::new(&line, f.scaled(), tol, r_min, self.route_cap, level) }
+        RouteTrace { t: crate::track::trace::Tracer::new(&line, f.scaled(), tol, r_min, self.route_cap, Lv::of_levels(level)) }
     }
 
     /// T-2927: `trace_start` for track kind `kind` (`TrackKind` number; a street's line for street
     /// tram track): curves from that kind's smallest radius up to the radius of its top speed.
-    pub fn trace_kind(&self, lonlat: &[f64], tol: f64, kind: u8, level: i8) -> RouteTrace {
+    pub fn trace_kind(&self, lonlat: &[f64], tol: f64, kind: u8, level: f64) -> RouteTrace {
         let f = self.w.net.frame();
         let line: Vec<(f64, f64)> = lonlat.chunks_exact(2).map(|p| f.from_lonlat(p[0], p[1])).collect();
         let s = TrackKind::from_u8(kind).unwrap_or_default().spec();
-        RouteTrace { t: crate::track::trace::Tracer::new(&line, f.scaled(), tol, s.min_radius, design_radius(s.v_cap_kmh), level).tight() }
+        RouteTrace { t: crate::track::trace::Tracer::new(&line, f.scaled(), tol, s.min_radius, design_radius(s.v_cap_kmh), Lv::of_levels(level)).tight() }
     }
 
     /// T-3129: a road's line (lon, lat pairs) as rail track: `trace_kind` for the regular or high-speed
     /// kind, but each curve as wide as the design speed's radius (`set_design_speed`) allows while it
     /// passes within `tol` ground m of the road's corner; quad track keeps its inner track at the kind's least radius.
-    pub fn trace_road(&self, lonlat: &[f64], tol: f64, hsr: bool, quad: bool, level: i8) -> RouteTrace {
+    pub fn trace_road(&self, lonlat: &[f64], tol: f64, hsr: bool, quad: bool, level: f64) -> RouteTrace {
         let f = self.w.net.frame();
         let line: Vec<(f64, f64)> = lonlat.chunks_exact(2).map(|p| f.from_lonlat(p[0], p[1])).collect();
         let s = TrackKind::from_hsr(hsr).spec();
         let r_min = route_min_radius(TrackKind::from_hsr(hsr), if quad { 4 } else { 2 });
-        RouteTrace { t: crate::track::trace::Tracer::new(&line, f.scaled(), tol, r_min, self.route_cap.max(r_min), level).tight_within(tol) }
+        RouteTrace { t: crate::track::trace::Tracer::new(&line, f.scaled(), tol, r_min, self.route_cap.max(r_min), Lv::of_levels(level)).tight_within(tol) }
     }
 
     /// The node the last `add_route` ended at, so the next segment can start from it (T-418).
@@ -2313,8 +2313,8 @@ pub(super) enum Ramp {
 
 /// Where alignment `f`, at height `own` there, crosses other track flat at level `base`, as spans
 /// of no length; none within `SHARED_NODE_CLEAR` of its ends, where it meets the track it leaves.
-pub(super) fn flat_spans(net: &Network, f: &geom::Fit, base: i8, own: f64) -> Vec<[f64; 2]> {
-    let z = base as f64 * LEVEL_H;
+pub(super) fn flat_spans(net: &Network, f: &geom::Fit, base: Lv, own: f64) -> Vec<[f64; 2]> {
+    let z = base.m();
     let (mut out, mut hits) = (vec![], vec![]);
     for e in net.grid.near(&f.pieces) {
         if !net.edge_ok(e) {
@@ -2359,7 +2359,7 @@ fn station_room(net: &Network, x: f64, y: f64) -> f64 {
 const STATION_ROOM_REACH: f64 = 400.0;
 
 /// T-1269: a new node the bridge leaves up, at the level its track reaches.
-fn lift_end(ops: &mut [Op], r: &mut Resolved, level: i8) {
+fn lift_end(ops: &mut [Op], r: &mut Resolved, level: Lv) {
     if r.level != level {
         r.level = level;
         set_node_level(ops, r.node, level);
@@ -2367,7 +2367,7 @@ fn lift_end(ops: &mut [Op], r: &mut Resolved, level: i8) {
 }
 
 /// The level of the node `node` that `ops` create.
-fn set_node_level(ops: &mut [Op], node: u32, level: i8) {
+fn set_node_level(ops: &mut [Op], node: u32, level: Lv) {
     for op in ops {
         if let Op::Node { id, data: Some(d) } = op {
             if *id == node {

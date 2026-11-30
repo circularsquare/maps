@@ -667,7 +667,7 @@ impl Network {
         if let Some(b) = self.station_berth(i as u32) {
             // a port's landing is on the shore, which the coarse masks may call water
             // T-3419: a waiting room is the one upgrade a port takes
-            if self.node_ports[i].n > 0 || self.station_upgrades(i as u32) & !super::upgrades::WAITING_ROOM != 0 || self.node_level[i] != 0 {
+            if self.node_ports[i].n > 0 || self.station_upgrades(i as u32) & !super::upgrades::WAITING_ROOM != 0 || !self.node_level[i].is_ground() {
                 out.push(Issue::NotAtPort { node: n });
             }
             if !super::ferry::berth_ok(self, [self.node_x[i], self.node_y[i]], b) {
@@ -678,7 +678,7 @@ impl Network {
         if let Some(h) = self.station_road(i as u32) {
             // T-3378: beside a road (the app's test; a road on a bridge stands over water); park and ride from an older
             // save still loads
-            if self.node_ports[i].n > 0 || self.station_upgrades(i as u32) & !super::upgrades::PARK_RIDE != 0 || self.node_level[i] != 0 || !h.is_finite() {
+            if self.node_ports[i].n > 0 || self.station_upgrades(i as u32) & !super::upgrades::PARK_RIDE != 0 || !self.node_level[i].is_ground() || !h.is_finite() {
                 out.push(Issue::NotAtBrtStation { node: n });
             }
             return;
@@ -731,10 +731,11 @@ impl Network {
         self.check_ground_water(n, out);
     }
 
-    /// A station at ground level over water.
+    /// A station at ground level over water: nearer the ground than a whole level, as flat track is (`geom::low_over_water`),
+    /// which street tram track skips on the edge (T-4754: 0.4 and 0.6 too).
     fn check_ground_water(&self, n: u32, out: &mut Vec<Issue>) {
         let i = n as usize;
-        if self.node_level[i] == 0 && self.water_mask.is_water(self.node_x[i], self.node_y[i]) {
+        if self.node_level[i].is_near_ground() && self.water_mask.is_water(self.node_x[i], self.node_y[i]) {
             out.push(Issue::StationGroundOverWater { node: n });
         }
     }

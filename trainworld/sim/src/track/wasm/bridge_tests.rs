@@ -141,7 +141,7 @@ fn a_traced_line_goes_in_as_one_route() {
             xy.push((ex + i as f64 * 5.0 * h.cos(), ey + i as f64 * 5.0 * h.sin()));
         }
         let lonlat: Vec<f64> = xy.iter().flat_map(|&(x, y)| a.to_lonlat(x, y)).collect();
-        let t = a.trace_route(&lonlat, 25.0, tracks, 0);
+        let t = a.trace_route(&lonlat, 25.0, tracks, 0.0);
         assert!(!t.is_empty());
         assert!(t[0] <= 25.0, "worst {}", t[0]);
         let n = t[2] as usize;
@@ -175,7 +175,7 @@ fn a_traced_line_keeps_its_wide_curves_at_a_high_design_speed() {
             xy.push((ex + i as f64 * 10.0 * k * turn.cos(), ey + i as f64 * 10.0 * k * turn.sin()));
         }
         let lonlat: Vec<f64> = xy.iter().flat_map(|&(x, y)| a.to_lonlat(x, y)).collect();
-        let t = a.trace_route(&lonlat, 25.0, 2, 0);
+        let t = a.trace_route(&lonlat, 25.0, 2, 0.0);
         assert!(!t.is_empty() && t[0] <= 25.0, "{kmh}: worst {:?}", t.first());
         let (sx, sy) = xy[0];
         let (fx, fy) = *xy.last().unwrap();
@@ -277,8 +277,8 @@ fn a_long_route_bridges_slivers_beside_a_river() {
         let at = 15_414.4 + 7.3 * k as f64;
         water(&mut a, &[(15_000.0, 15_200.0), (at, at + 6.0)]);
         let (e, pis) = zigzag(&a, 100);
-        let ends: Vec<Pi> = vec![Pi::new(e[2], e[3], 0.0, 0), Pi::new(e[7], e[8], 0.0, 0)];
-        let verts: Vec<Pi> = std::iter::once(ends[0]).chain(pis.chunks(4).map(|p| Pi::new(p[0], p[1], 0.0, 0))).chain(std::iter::once(ends[1])).collect();
+        let ends: Vec<Pi> = vec![Pi::new(e[2], e[3], 0.0, Lv::of(0)), Pi::new(e[7], e[8], 0.0, Lv::of(0))];
+        let verts: Vec<Pi> = std::iter::once(ends[0]).chain(pis.chunks(4).map(|p| Pi::new(p[0], p[1], 0.0, Lv::of(0)))).chain(std::iter::once(ends[1])).collect();
         let scaled = a.w.net.frame().scaled();
         let b = bridge::bridge_long(&verts, scaled, a.w.net.water_mask.as_ref(), [true, true]).unwrap().unwrap();
         // bridged with ramps beside the water, not the window raised whole between its corners
@@ -346,7 +346,7 @@ fn a_new_end_near_water_stays_up() {
 /// The level of the node at x from `base`.
 fn level_at_x(a: &TrackApi, x: f64) -> i8 {
     let n = (0..a.w.net.node_count()).find(|&n| a.w.net.node_ok(n as u32) && (a.w.net.node_x[n] - base(a).0 - x).abs() < 1.0).unwrap();
-    a.w.net.node_level[n]
+    a.w.net.node_level[n].whole()
 }
 
 /// T-1269: a new end over water stays up on the bridge, with the one ramp on the land side.
@@ -728,7 +728,7 @@ fn street_tram_crosses_water_at_ground_level_and_others_are_raised() {
     assert_ne!(a.set_edge_pis(s, &[bx_of(&a) + 1250.0, base(&a).1 + 30.0, 0.0, 0.0]), 0);
     // rebuilt as tram track it would have the same problem, as itself it has none
     assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
-    let q = a.rebuild_quote(&edges, &[], 99, 3, 0);
+    let q = a.rebuild_quote(&edges, &[], 99.0, 3, 0);
     assert_eq!((q[1], q[3]), (0.0, 1.0), "{q:?} {}", a.issue_kinds());
     assert!(a.issue_kinds().contains("GroundOverWater"), "{}", a.issue_kinds());
     assert_eq!(a.w.net.edge_kind[s as usize], TrackKind::StreetTram);
@@ -821,7 +821,7 @@ fn a_traced_high_speed_line_over_water_keeps_its_speed() {
             xy.push((ex + i as f64 * 10.0 * k * turn.cos(), ey + i as f64 * 10.0 * k * turn.sin()));
         }
         let lonlat: Vec<f64> = xy.iter().flat_map(|&(x, y)| a.to_lonlat(x, y)).collect();
-        let t = a.trace_route(&lonlat, 25.0, 2, 0);
+        let t = a.trace_route(&lonlat, 25.0, 2, 0.0);
         let (sx, sy) = xy[0];
         let (fx, fy) = *xy.last().unwrap();
         let e = [0.0, 0.0, sx, sy, 0.0, 0.0, 0.0, fx, fy, 0.0];

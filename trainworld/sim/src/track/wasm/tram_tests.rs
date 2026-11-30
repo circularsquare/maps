@@ -520,19 +520,19 @@ fn a_street_staircase_traces_for_street_tram_track() {
         push(x + 200.0, y);
     }
     push(1200.0, 900.0);
-    let mut rt = a.trace_kind(&ll, 10.0, 2, 0);
+    let mut rt = a.trace_kind(&ll, 10.0, 2, 0.0);
     while !rt.step() {}
     let t = rt.t.take().expect("traced");
     assert!(t.worst <= 20.0, "worst {}", t.worst);
-    let mut v = vec![Pi::new(0.0, 0.0, 0.0, 0)];
+    let mut v = vec![Pi::new(0.0, 0.0, 0.0, Lv::of(0))];
     v.extend(t.pis.iter().cloned());
     let (ex, ey) = (1200.0, 900.0);
-    v.push(Pi::new(ex, ey, 0.0, 0));
+    v.push(Pi::new(ex, ey, 0.0, Lv::of(0)));
     let f = geom::fit_min(&v, false, R_CAP, TRAM_MIN_RADIUS);
     assert!(f.issues.is_empty(), "{:?}", f.issues);
     assert!(f.radius.iter().all(|&r| r == 0.0 || r >= TRAM_MIN_RADIUS - 1e-6));
     a.set_route_kind(2);
-    let flat: Vec<f64> = t.pis.iter().flat_map(|p| [p.x, p.y, p.radius, p.level as f64]).collect();
+    let flat: Vec<f64> = t.pis.iter().flat_map(|p| [p.x, p.y, p.radius, p.level.levels()]).collect();
     assert_eq!(route_pis(&mut a, (0.0, 0.0), &flat, (ex, ey)), 0, "{}", a.issues());
     assert!(live(&a).iter().any(|&e| a.w.net.edge_kind[e as usize] == TrackKind::Tram));
 }

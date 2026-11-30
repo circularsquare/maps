@@ -29,7 +29,7 @@
 //! packed as `DemandApi::set_network` takes them (the clock worker's snapshot), for `calib`.
 
 use serde_json::{json, Value};
-use trainworld_sim::track::geom::Pi;
+use trainworld_sim::track::geom::{Lv, Pi};
 use trainworld_sim::track::legacy;
 use trainworld_sim::track::names;
 use trainworld_sim::track::net::{EdgeData, LineData, Network, NodeData, PathEntry, StationData};
@@ -103,7 +103,7 @@ fn main() {
         let xy = |p: &Value| (p[0].as_f64().unwrap(), p[1].as_f64().unwrap());
         for nd in m["nodes"].as_array().unwrap() {
             let (x, y) = xy(&nd["xy"]);
-            let level = nd["level"].as_i64().unwrap() as i8;
+            let level = Lv::of(nd["level"].as_i64().unwrap() as i8);
             let id = net.alloc_node();
             let st = &nd["station"];
             net.set_node(id, Some(NodeData { x: quant(x), y: quant(y), level, flying: st.is_null() })).unwrap();
@@ -140,7 +140,7 @@ fn main() {
             let design = if edge_hsr { design_radius(320.0) } else { R_CAP };
             let (a, b) = (ed["a"].as_u64().unwrap() as u32, ed["b"].as_u64().unwrap() as u32);
             let mut pis = vec![];
-            let node_level = |n: u32| m["nodes"][n as usize]["level"].as_i64().unwrap() as i8;
+            let node_level = |n: u32| Lv::of(m["nodes"][n as usize]["level"].as_i64().unwrap() as i8);
             let (lv_a, lv_b) = (node_level(a), node_level(b));
             if !ed["lead_a"].is_null() {
                 let (la, lb) = (xy(&ed["lead_a"]), xy(&ed["lead_b"]));
@@ -170,7 +170,7 @@ fn main() {
                     }
                     best.1
                 };
-                let runs: Vec<(f64, f64, i8)> = ed["levels"].as_array().map(|r| r.iter().map(|x| (x[0].as_f64().unwrap(), x[1].as_f64().unwrap(), x[2].as_i64().unwrap() as i8)).collect()).unwrap_or_default();
+                let runs: Vec<(f64, f64, Lv)> = ed["levels"].as_array().map(|r| r.iter().map(|x| (x[0].as_f64().unwrap(), x[1].as_f64().unwrap(), Lv::of(x[2].as_i64().unwrap() as i8))).collect()).unwrap_or_default();
                 let mut line = vec![la];
                 line.extend(inner.iter().copied());
                 line.push(lb);
@@ -215,7 +215,7 @@ fn main() {
                 seq.push((cum[cum.len() - 2], Pi::new(lb.0, lb.1, 0.0, lv_b).quantised()));
                 let len = cum[cum.len() - 1];
                 let flat = |i: usize| ed["flat"][i].as_f64().unwrap_or(0.0);
-                let pt = |seq: &Vec<(f64, Pi)>, j: usize, s: f64, lv: i8| {
+                let pt = |seq: &Vec<(f64, Pi)>, j: usize, s: f64, lv: Lv| {
                     let ((sp, p), (sq, q)) = (seq[j], seq[j + 1]);
                     let f = if sq > sp { ((s - sp) / (sq - sp)).clamp(0.0, 1.0) } else { 0.5 };
                     (s, Pi::new(p.x + (q.x - p.x) * f, p.y + (q.y - p.y) * f, 0.0, lv).quantised())
@@ -225,8 +225,8 @@ fn main() {
                 let mut room_lo = flat(0) + RAMP_SLACK_M;
                 for k in 1..runs.len() {
                     let (l0, l1, b) = (runs[k - 1].2, runs[k].2, runs[k].0);
-                    let r = RAMP_PER_LEVEL * (l1 - l0).abs() as f64;
-                    let room_hi = if k + 1 == runs.len() { len - flat(1) } else { runs[k].1 - RAMP_PER_LEVEL / 2.0 * (runs[k + 1].2 - l1).abs() as f64 } - RAMP_SLACK_M;
+                    let r = RAMP_PER_LEVEL * l1.diff(l0);
+                    let room_hi = if k + 1 == runs.len() { len - flat(1) } else { runs[k].1 - RAMP_PER_LEVEL / 2.0 * runs[k + 1].2.diff(l1) } - RAMP_SLACK_M;
                     let n = seq.len();
                     let in_room = |c: f64| c - r / 2.0 >= room_lo - 1e-6 && c + r / 2.0 <= room_hi + 1e-6;
                     // the middle wanted, inside the room where there is one
@@ -235,14 +235,14 @@ fn main() {
                     let i = (1..n).find(|&i| seq[i].0 > c).unwrap_or(n - 1);
                     let (sp, sq) = (seq[i - 1].0, seq[i].0);
                     // (corners to add as (leg, arc, level), the ramp's middle, how)
-                    let mut pick: Option<(Vec<(usize, f64, i8)>, f64, u8)> = None;
+                    let mut pick: Option<(Vec<(usize, f64, Lv)>, f64, u8)> = None;
                     if in_room(c) && sp + RAMP_CLEAR_M <= c - r / 2.0 && c + r / 2.0 + RAMP_CLEAR_M <= sq {
                         pick = Some((vec![(i - 1, c - r / 2.0, l0), (i - 1, c + r / 2.0, l1)], c, 0));
                     }
                     // one new corner q with an existing one p centred on c: p after c (the first
                     // corner on l1; lead b only for the last change), or p before c (the last on l0;
                     // lead a only for the first change); how clear q is of both corners of its leg
-                    let one = |p_after: bool| -> Option<((usize, f64, i8), f64)> {
+                    let one = |p_after: bool| -> Option<((usize, f64, Lv), f64)> {
                         let (p, other, ok) = if p_after { (sq, sp, i < n - 1 || k + 1 == runs.len()) } else { (sp, sq, i - 1 > 0 || k == 1) };
                         let q = 2.0 * c - p;
                         if !ok || !in_room(c) || (q - other).abs() < 1.0 || (q < sp.min(sq)) || (q > sp.max(sq)) {
@@ -344,7 +344,7 @@ fn main() {
         // routes reach the track, the track's heading there, per hop the real line or null, and a
         // level chosen on that geometry
         let route = route_j.as_ref().map(|r| &r["lines"][li]);
-        let level = route.unwrap_or(g)["level"].as_i64().unwrap() as i8;
+        let level = Lv::of(route.unwrap_or(g)["level"].as_i64().unwrap() as i8);
         let pts: Vec<(f64, f64)> = route.unwrap_or(g)["nodes"].as_array().unwrap().iter().map(xy).collect();
         let cars = l["cars"].as_u64().unwrap().clamp(1, 20) as u8;
         // T-1625: a Shinkansen route has high-speed track (double, traced at the 320 km/h design

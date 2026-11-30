@@ -2,6 +2,7 @@
 //! formats, converting a save, and the water mask in each frame. `frame.rs` tests the maths.
 
 use super::cost::{GeoMask, RunMask, TransformedMask, WaterMask};
+use crate::track::lv::Lv;
 use super::frame::{great_circle, Frame, FrameKind};
 use super::geom::{self, Pi};
 use super::net::Network;
@@ -56,9 +57,9 @@ fn arc_radius_and_curve_speed_are_right_in_the_world_frame() {
     for (dx, dy) in [(1.0, 0.0), (0.0, 1.0)] {
         let leg = 9000.0;
         let v = [
-            Pi::new(cx, cy, 0.0, 0),
-            Pi::new(cx + dx * leg, cy + dy * leg, 4000.0, 0),
-            Pi::new(cx + dx * leg - dy * leg, cy + dy * leg + dx * leg, 0.0, 0),
+            Pi::new(cx, cy, 0.0, Lv::of(0)),
+            Pi::new(cx + dx * leg, cy + dy * leg, 4000.0, Lv::of(0)),
+            Pi::new(cx + dx * leg - dy * leg, cy + dy * leg + dx * leg, 0.0, Lv::of(0)),
         ];
         let fit = geom::fit(&v);
         let arc = fit.pieces.iter().find(|p| p.k != 0.0).unwrap();

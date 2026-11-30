@@ -61,6 +61,7 @@ pub mod gap_pass;
 pub mod geom;
 pub mod legacy;
 pub mod localtime;
+pub mod lv;
 pub mod move_train;
 pub mod moves;
 pub mod names;
@@ -106,3 +107,5 @@ mod gap_pass_tests;
 mod tests;
 #[cfg(test)]
 mod transition_tests;
+#[cfg(test)]
+mod lv_tests;

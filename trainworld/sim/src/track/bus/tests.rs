@@ -1,4 +1,5 @@
 use super::*;
+use crate::track::lv::Lv;
 use crate::track::profile::state_at;
 
 #[test]
@@ -20,7 +21,7 @@ fn a_route_that_loops_back_stops_both_ways_on_its_way_out() {
     use crate::track::net::{NodeData, StationData};
     let mut net = Network::new(-73.985, 40.758, true);
     let n = net.alloc_node();
-    net.set_node(n, Some(NodeData { x: 500.0, y: 40.0, level: 0, flying: false })).unwrap();
+    net.set_node(n, Some(NodeData { x: 500.0, y: 40.0, level: Lv::of(0), flying: false })).unwrap();
     net.set_station(n, Some(StationData { platform: 2, name: "S".into(), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: Default::default(), id: None })).unwrap();
     let pts = [[0.0, 0.0], [2000.0, 0.0], [3000.0, 0.0], [3000.0, 1000.0], [2000.0, 1000.0], [2000.0, 0.0], [0.0, 0.0]];
     assert_eq!(loop_back_at(&pts), Some(1));
@@ -374,7 +375,7 @@ fn a_brt_station_between_two_close_train_stations_does_not_stop_them_merging() {
         let mut net = Network::new(-73.985, 40.758, true);
         let mut add = |x: f64, y: f64, road: Option<f64>| {
             let n = net.alloc_node();
-            net.set_node(n, Some(NodeData { x, y, level: 0, flying: false })).unwrap();
+            net.set_node(n, Some(NodeData { x, y, level: Lv::of(0), flying: false })).unwrap();
             net.set_station(n, Some(StationData { platform: 2, name: "S".into(), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road, at: Default::default(), id: None })).unwrap();
             n
         };

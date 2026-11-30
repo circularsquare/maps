@@ -25,7 +25,7 @@ pub(super) struct Plan {
 /// The settings a plan puts on its pieces.
 #[derive(Clone, Copy)]
 struct Want<'a> {
-    level: Option<i8>,
+    level: Option<Lv>,
     kind: Option<TrackKind>,
     /// T-3296: 2 makes single track double.
     tracks: Option<u8>,
@@ -138,12 +138,12 @@ fn changed_to(old: &[[f64; 2]], new: &[[f64; 2]], len: f64) -> f64 {
 /// between two vertices of different levels, so it is held either by the edge's corners on level `l` up to
 /// some corner, or by two new vertices on a straight with no turn (as a bridge's are, track/bridge.rs), the
 /// one that changes the least track. The shape stays as it is. None where no ramp fits.
-fn ramp_in(net: &Network, e: u32, p: u32, l: i8, reach: f64, reach_m: f64) -> Option<(EdgeData, f64)> {
+fn ramp_in(net: &Network, e: u32, p: u32, l: Lv, reach: f64, reach_m: f64) -> Option<(EdgeData, f64)> {
     // T-3027: the piece's ramps as its own are laid
     geom::with_ramps(net.edge_ramps(e), || ramp_in_at(net, e, p, l, reach, reach_m))
 }
 
-fn ramp_in_at(net: &Network, e: u32, p: u32, l: i8, reach: f64, reach_m: f64) -> Option<(EdgeData, f64)> {
+fn ramp_in_at(net: &Network, e: u32, p: u32, l: Lv, reach: f64, reach_m: f64) -> Option<(EdgeData, f64)> {
     let mut d = net.edge_data(e)?;
     let flip = net.edge_a[e as usize] != p;
     let mut old = net.edge_vertices(e);
@@ -181,7 +181,7 @@ fn ramp_in_at(net: &Network, e: u32, p: u32, l: i8, reach: f64, reach_m: f64) ->
                 s += 25.0;
             }
         }
-        let flat = (geom::height_at(&g.vert, 0.0) - l as f64 * LEVEL_H).abs() < 1e-6 && !geom::on_ramp(&g.vert, 0.0, reach + 1.0);
+        let flat = (geom::height_at(&g.vert, 0.0) - l.m()).abs() < 1e-6 && !geom::on_ramp(&g.vert, 0.0, reach + 1.0);
         if !flat || (reach_m > 0.0 && geom::on_ramp(&g.vert, g.len - reach_m - 1.0, g.len)) || platforms.iter().any(|&(a, b)| geom::on_ramp(&g.vert, a, b)) {
             return None;
         }
@@ -217,11 +217,11 @@ fn ramp_in_at(net: &Network, e: u32, p: u32, l: i8, reach: f64, reach_m: f64) ->
                 continue;
             }
             let u = (q.s0 + 1.0).max(reach + PAST_PLATFORM);
-            let w = u + geom::ramps().per_level * (l as f64 - old[i].level as f64).abs() + 0.01;
+            let w = u + geom::ramps().per_level * l.diff(old[i].level) + 0.01;
             if w > q.s0 + q.len - 1.0 {
                 continue;
             }
-            let at = |s: f64, level: i8| {
+            let at = |s: f64, level: Lv| {
                 let (x, y, _) = q.at(s - q.s0);
                 Pi::new(quant(x), quant(y), radius, level)
             };
@@ -253,7 +253,7 @@ fn ramp_in_at(net: &Network, e: u32, p: u32, l: i8, reach: f64, reach_m: f64) ->
 }
 
 /// `e` whole on level `l`.
-fn whole_at(net: &Network, e: u32, l: i8) -> Option<EdgeData> {
+fn whole_at(net: &Network, e: u32, l: Lv) -> Option<EdgeData> {
     let mut d = net.edge_data(e)?;
     for p in d.pis.iter_mut().chain(d.thru.iter_mut()) {
         p.level = l;
@@ -270,7 +270,7 @@ fn whole_at(net: &Network, e: u32, l: i8) -> Option<EdgeData> {
 /// ramp (a junction or another station too close, constructed track in a blueprint pick) stays.
 /// T-4518: `joints`, where a part picked between stations was cut out past a station that changes with it, ramp
 /// beyond as such a station does (no platform of their own: the station's is on the picked piece).
-fn beyond(net: &Network, cand: &[u32], level: Option<i8>, built_ok: bool, joints: &[u32]) -> Beyond {
+fn beyond(net: &Network, cand: &[u32], level: Option<Lv>, built_ok: bool, joints: &[u32]) -> Beyond {
     let mut out = Beyond::default();
     let Some(l) = level else { return out };
     let picked = |e: u32| cand.binary_search(&e).is_ok();
@@ -813,7 +813,7 @@ impl TrackApi {
     /// and the picked piece ramps to it as before.
     ///
     /// T-4518: `joints` ramp beyond as a station at the pick's end does (`beyond`).
-    pub(super) fn plan_edges(&mut self, ids: &[u32], level: Option<i8>, kind: Option<TrackKind>, tracks: Option<u8>, built_ok: bool, picked_stations: &[u32], joints: &[u32]) -> Plan {
+    pub(super) fn plan_edges(&mut self, ids: &[u32], level: Option<Lv>, kind: Option<TrackKind>, tracks: Option<u8>, built_ok: bool, picked_stations: &[u32], joints: &[u32]) -> Plan {
         let mut stations = picked_stations.to_vec();
         stations.sort_unstable();
         let net = &self.w.net;
@@ -1038,7 +1038,7 @@ impl TrackApi {
     /// its platform, `PAST_PLATFORM` for a level change (the ramp beyond starts there), else `PASSING_RUN_OUT`, and
     /// past any station that would leave on it too. Otherwise (made single, another track type) it keeps its track and
     /// the cut falls `PASSING_RUN_OUT` short of its platform. Parts next to each other are one stretch.
-    pub(super) fn windows(&mut self, edges: &[u32], parts: &[u32], stations: &[u32], level: Option<i8>, tracks: Option<u8>) -> Windows {
+    pub(super) fn windows(&mut self, edges: &[u32], parts: &[u32], stations: &[u32], level: Option<Lv>, tracks: Option<u8>) -> Windows {
         let mut out = Windows::default();
         self.cuts = (vec![], vec![]);
         let part = |k: usize| parts.get(k).copied().unwrap_or(WHOLE);
@@ -1163,7 +1163,7 @@ impl TrackApi {
 
     /// `plan_edges` for a pick with parts of pieces between stations (`windows`): the plan's ops after the cuts, in
     /// one edit, its ids those after them.
-    pub(super) fn plan_pick(&mut self, edges: &[u32], parts: &[u32], level: Option<i8>, kind: Option<TrackKind>, tracks: Option<u8>, built_ok: bool, stations: &[u32]) -> Plan {
+    pub(super) fn plan_pick(&mut self, edges: &[u32], parts: &[u32], level: Option<Lv>, kind: Option<TrackKind>, tracks: Option<u8>, built_ok: bool, stations: &[u32]) -> Plan {
         let win = self.windows(edges, parts, stations, level, tracks);
         let r = self.on_windows(&win, |api| api.plan_edges(&win.picked, level, kind, tracks, built_ok, stations, &win.joints));
         self.windows_plan(win, r)
@@ -1197,7 +1197,7 @@ impl TrackApi {
     /// the piece goes single: split there (`Cut`). A piece too short for that, one that will not split there (a
     /// ramp), or one whose level or type changes in the same rebuild stays double whole (`stay`), not refused.
     /// Returns the cuts, the pieces that stay (sorted), and the node and edge ids handed out.
-    fn passing_cuts(&mut self, doubles: &[u32], level: Option<i8>, kind: Option<TrackKind>) -> (Vec<Cut>, Vec<u32>, (Vec<u32>, Vec<u32>)) {
+    fn passing_cuts(&mut self, doubles: &[u32], level: Option<Lv>, kind: Option<TrackKind>) -> (Vec<Cut>, Vec<u32>, (Vec<u32>, Vec<u32>)) {
         let (mut cuts, mut stay, mut fresh) = (vec![], vec![], (vec![], vec![]));
         // every id is handed out before any trial: a trial's undo frees the ids it used, and a later hand-out
         // would give them again
@@ -1253,7 +1253,7 @@ impl TrackApi {
     /// The edges and stations of a rebuild pick that are constructed (a blueprint piece is not rebuilt
     /// but built: Construct), the level (None: kept) and the track type (None: kept) the numbers name.
     /// T-4518: `parts` kept beside their edges.
-    fn rebuild_pick(&self, edges: &[u32], parts: &[u32], stations: &[u32], level: i32, kind: i32, tracks: i32) -> (Vec<u32>, Vec<u32>, Vec<u32>, Option<i8>, Option<TrackKind>, Option<u8>) {
+    fn rebuild_pick(&self, edges: &[u32], parts: &[u32], stations: &[u32], level: f64, kind: i32, tracks: i32) -> (Vec<u32>, Vec<u32>, Vec<u32>, Option<Lv>, Option<TrackKind>, Option<u8>) {
         let net = &self.w.net;
         let (edges, parts): (Vec<u32>, Vec<u32>) =
             edges.iter().enumerate().filter(|&(_, &e)| net.edge_ok(e) && net.edge_built[e as usize]).map(|(k, &e)| (e, parts.get(k).copied().unwrap_or(WHOLE))).unzip();
@@ -1264,14 +1264,14 @@ impl TrackApi {
             3 => Some(TrackKind::Tram),
             _ => None,
         };
-        (edges, parts, stations, (MIN_LEVEL as i32..=MAX_LEVEL as i32).contains(&level).then_some(level as i8), kind, matches!(tracks, 1 | 2).then_some(tracks as u8))
+        (edges, parts, stations, (MIN_LEVEL as f64..=MAX_LEVEL as f64).contains(&level).then_some(Lv::of_levels(level)), kind, matches!(tracks, 1 | 2).then_some(tracks as u8))
     }
 
     /// What a rebuild changes: its plan, the edges it changes, those of them it charges for (all but double
     /// track only made single, T-3321), and the stations it charges for (those in the pick or moving with it
     /// whose level or track type changes, any whose track changes family, and those on track made double).
     /// T-4518: with `parts` of pieces picked between stations (`windows`), the ids those after the cuts.
-    fn rebuild_plan(&mut self, edges: &[u32], parts: &[u32], stations: &[u32], level: i32, kind: i32, tracks: i32) -> (Plan, Vec<u32>, Vec<u32>, Vec<u32>) {
+    fn rebuild_plan(&mut self, edges: &[u32], parts: &[u32], stations: &[u32], level: f64, kind: i32, tracks: i32) -> (Plan, Vec<u32>, Vec<u32>, Vec<u32>) {
         let (edges, parts, stations, level, kind, tracks) = self.rebuild_pick(edges, parts, stations, level, kind, tracks);
         let win = self.windows(&edges, &parts, &stations, level, tracks);
         let r = self.on_windows(&win, |api| api.rebuild_changes(&win.picked, &stations, level, kind, tracks, &win.joints));
@@ -1284,7 +1284,7 @@ impl TrackApi {
     }
 
     /// `rebuild_plan` on the pick as cut.
-    fn rebuild_changes(&mut self, edges: &[u32], stations: &[u32], level: Option<i8>, kind: Option<TrackKind>, tracks: Option<u8>, joints: &[u32]) -> (Plan, Vec<u32>, Vec<u32>, Vec<u32>) {
+    fn rebuild_changes(&mut self, edges: &[u32], stations: &[u32], level: Option<Lv>, kind: Option<TrackKind>, tracks: Option<u8>, joints: &[u32]) -> (Plan, Vec<u32>, Vec<u32>, Vec<u32>) {
         let stations = stations.to_vec();
         let plan = self.plan_edges(edges, level, kind, tracks, true, &stations, joints);
         let net = &self.w.net;
@@ -1357,7 +1357,7 @@ impl TrackApi {
         // T-4518: a station on a piece (an anchor) changes with it: charged where its piece goes to another level
         // (its corners, or both its ends), changes type or is made double
         let moved_nodes: Vec<u32> = plan.take.iter().filter_map(|op| match op { Op::Node { id, data: Some(_) } => Some(*id), _ => None }).collect();
-        let levels = |d: &EdgeData| d.pis.iter().chain(d.thru.iter()).map(|p| p.level).collect::<Vec<i8>>();
+        let levels = |d: &EdgeData| d.pis.iter().chain(d.thru.iter()).map(|p| p.level).collect::<Vec<Lv>>();
         for &e in &changed {
             if in_cut(e) || !net.edge_ok(e) {
                 continue;
@@ -1417,7 +1417,7 @@ fn looks_after(net: &Network, changed: &[u32]) -> Vec<f64> {
         let i = e as usize;
         let (lo, hi) = net.edge_vert(e).iter().map(|v| v[1]).fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), z| (a.min(z), b.max(z)));
         if lo <= hi {
-            out.extend([e as f64, net.edge_kind[i] as u8 as f64, net.edge_tracks[i] as f64, (lo / LEVEL_H).round(), (hi / LEVEL_H).round()]);
+            out.extend([e as f64, net.edge_kind[i] as u8 as f64, net.edge_tracks[i] as f64, crate::track::cost::level_of(lo).levels(), crate::track::cost::level_of(hi).levels()]);
         }
     }
     out
@@ -1447,7 +1447,7 @@ fn stretch_price(net: &Network, e: u32, from: u32, m: f64) -> f64 {
 #[wasm_bindgen]
 impl TrackApi {
     /// What rebuilding constructed track in place would do (T-3059), nothing applied: the picked
-    /// constructed `edges` and `stations` on `level` (outside -3 to 3: kept) and as track type `kind`
+    /// constructed `edges` and `stations` on `level` (levels, in fifths; outside -30 to 30, as 99: kept) and as track type `kind`
     /// (1 regular, 2 high speed, 3 tram, else kept) and, with `tracks` 2 (T-3296), single track made double
     /// (a piece that runs one way, or is not regular rail, stays single and is refused), or with `tracks` 1
     /// (T-3321) double track made single, free (`single_refusal` names what keeps a piece double). Returns `[price US$M, edges changed, stations charged,
@@ -1457,7 +1457,7 @@ impl TrackApi {
     /// would change family alone (T-3088). T-3241: then, for the track outside the pick that the ramps of
     /// the stations at its ends take, `edge, the node its change starts at, metres changed` each (in the
     /// price, not among the changed ids).
-    pub fn rebuild_quote(&mut self, edges: &[u32], stations: &[u32], level: i32, kind: i32, tracks: i32) -> Vec<f64> {
+    pub fn rebuild_quote(&mut self, edges: &[u32], stations: &[u32], level: f64, kind: i32, tracks: i32) -> Vec<f64> {
         self.rebuild_parts_quote(edges, &[], stations, level, kind, tracks)
     }
 
@@ -1497,7 +1497,7 @@ impl TrackApi {
     /// T-4518: `rebuild_quote` with parts of pieces picked between stations (`parts[k]` the part of `edges[k]`,
     /// `Network::part_nodes`; `u32::MAX` or none the whole piece), each cut out of its piece (`windows`). The ids are
     /// those after the cuts: a part's own piece, and what is left either side, have new ids.
-    pub fn rebuild_parts_quote(&mut self, edges: &[u32], parts: &[u32], stations: &[u32], level: i32, kind: i32, tracks: i32) -> Vec<f64> {
+    pub fn rebuild_parts_quote(&mut self, edges: &[u32], parts: &[u32], stations: &[u32], level: f64, kind: i32, tracks: i32) -> Vec<f64> {
         let (plan, changed, priced, charged) = self.rebuild_plan(edges, parts, stations, level, kind, tracks);
         let (price, looks) = if plan.take.is_empty() {
             (0.0, vec![])
@@ -1527,13 +1527,13 @@ impl TrackApi {
     /// (no undo), paid at the full price of what changed. The edges and stations keep their ids, so
     /// lines, names and upgrades stay. Pieces the track model refuses are left as they are and counted in
     /// `last_skipped`. 1 when nothing changed or the cash is short (`money_short`).
-    pub fn rebuild_pieces(&mut self, edges: &[u32], stations: &[u32], level: i32, kind: i32, tracks: i32) -> u32 {
+    pub fn rebuild_pieces(&mut self, edges: &[u32], stations: &[u32], level: f64, kind: i32, tracks: i32) -> u32 {
         self.rebuild_parts(edges, &[], stations, level, kind, tracks)
     }
 
     /// T-4518: `rebuild_pieces` with parts of pieces picked between stations, as `rebuild_parts_quote`; the cuts are
     /// in the same edit.
-    pub fn rebuild_parts(&mut self, edges: &[u32], parts: &[u32], stations: &[u32], level: i32, kind: i32, tracks: i32) -> u32 {
+    pub fn rebuild_parts(&mut self, edges: &[u32], parts: &[u32], stations: &[u32], level: f64, kind: i32, tracks: i32) -> u32 {
         let (plan, _, priced, charged) = self.rebuild_plan(edges, parts, stations, level, kind, tracks);
         self.skipped = plan.refused.len() as u32;
         // ids the edit does not take are given back (`release` skips live ones)

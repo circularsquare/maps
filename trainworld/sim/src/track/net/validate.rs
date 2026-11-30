@@ -56,7 +56,7 @@ impl Network {
             // Ground level over water: anything nearer the ground than half a level.
             let mut s = w[0];
             while s <= w[1] {
-                if geom::height_at(vert, s).abs() < LEVEL_H / 2.0 {
+                if geom::low_over_water(vert, s) {
                     out.push(Issue::GroundOverWater { edge: e, s });
                     break;
                 }
@@ -79,7 +79,7 @@ impl Network {
             let step = (w[1] - w[0]) / n as f64;
             let mut open: Option<f64> = None;
             for j in 0..n {
-                let bridged = cost::level_of(geom::height_at(vert, w[0] + (j as f64 + 0.5) * step)) >= -1;
+                let bridged = cost::level_of(geom::height_at(vert, w[0] + (j as f64 + 0.5) * step)).whole() >= -1;
                 match (bridged, open) {
                     (true, None) => open = Some(w[0] + j as f64 * step),
                     (false, Some(s0)) => {

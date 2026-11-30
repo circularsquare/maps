@@ -381,6 +381,7 @@ fn place_pass(net: &Network, svc: &Service, lines: &[u32], phase: &mut Vec<[f32;
 #[cfg(test)]
 mod tests {
     use super::super::service::Trip;
+    use crate::track::lv::Lv;
     use super::super::tests::{edge, line, node, station, world};
     use super::super::world::{Op, TrackWorld};
 
@@ -457,7 +458,7 @@ mod tests {
             for x in [t, m, br] { station(&mut w, x, 200); }
             crate::track::tests::terminals_at_dead_ends(&mut w);
             if flying {
-                w.apply(Op::Node { id: j, data: Some(NodeData { x: 3000.0, y: 0.0, level: 0, flying: true }) }).unwrap();
+                w.apply(Op::Node { id: j, data: Some(NodeData { x: 3000.0, y: 0.0, level: Lv::of(0), flying: true }) }).unwrap();
             }
             let mut ls = vec![];
             for end in [br, m] {

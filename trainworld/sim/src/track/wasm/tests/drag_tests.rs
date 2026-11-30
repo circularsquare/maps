@@ -255,11 +255,11 @@ fn add_point_to_blueprint() {
 fn t079_track_keeps_its_shape_until_reshaped() {
     let mut a = api();
     let (n0, n1, e) = (a.new_node_id(), a.new_node_id(), a.new_edge_id());
-    assert_eq!(a.set_node(n0, 0.0, 0.0, 0, false), 0);
-    assert_eq!(a.set_node(n1, 4000.0, 0.0, 0, false), 0);
+    assert_eq!(a.set_node(n0, 0.0, 0.0, 0.0, false), 0);
+    assert_eq!(a.set_node(n1, 4000.0, 0.0, 0.0, false), 0);
     // as T-079 stored it: fitted PIs with set radii, and the point clicked
-    let fitted = vec![Pi::new(1200.0, 380.0, 1500.0, 0), Pi::new(2800.0, 380.0, 1500.0, 0)];
-    let clicks = vec![Pi::new(2000.0, 300.0, 0.0, 0)];
+    let fitted = vec![Pi::new(1200.0, 380.0, 1500.0, Lv::of(0)), Pi::new(2800.0, 380.0, 1500.0, Lv::of(0))];
+    let clicks = vec![Pi::new(2000.0, 300.0, 0.0, Lv::of(0))];
     let op = Op::Edge { id: e, data: Some(EdgeData { a: n0, b: n1, tracks: Tracks::new(2), pis: fitted.clone(), built: false, off: false, thru: clicks.clone(), kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) };
     assert!(a.w.apply(op).is_ok());
     let bytes = a.save();

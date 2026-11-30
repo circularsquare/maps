@@ -3287,6 +3287,8 @@
   "widgets.level": "Level {level}",
   "widgets.levelDown": "Down a level",
   "widgets.levelUp": "Up a level",
+  "widgets.levelDownTip": "Down a level\nShift+click for 0.2",
+  "widgets.levelUpTip": "Up a level\nShift+click for 0.2",
   "widgets.levelAndUp": "{level} and up",
   "widgets.levelAndDown": "{level} and down",
   "widgets.more": "More {label}",

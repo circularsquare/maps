@@ -209,7 +209,7 @@ impl TrackApi {
         let used = crate::track::capacity::edges_in_use(&self.w.net, &self.w.svc.lines);
         for c in &n.crossings {
             let (kind, level) = match c.kind {
-                CrossKind::Flat(l) => (0.0, l as f64),
+                CrossKind::Flat(l) => (0.0, l.levels()),
                 CrossKind::Bad => (1.0, 0.0),
                 CrossKind::Overlap => continue,
             };
@@ -601,7 +601,7 @@ impl TrackApi {
         let vmin = n.edge_limits(e, n.v_kind_cap(e)).iter().map(|l| l.v).fold(n.v_kind_cap(e), f64::min);
         let zs = n.edge_vert(e).iter().map(|v| v[1]);
         let (lo, hi) = zs.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), z| (a.min(z), b.max(z)));
-        out.extend([e as f64, n.edge_a[i] as f64, n.edge_b[i] as f64, n.edge_tracks[i] as f64, n.edge_built[i] as u8 as f64, n.edge_len[i], n.edge_cost[i], vmin * 3.6, (lo / LEVEL_H).round(), (hi / LEVEL_H).round()]);
+        out.extend([e as f64, n.edge_a[i] as f64, n.edge_b[i] as f64, n.edge_tracks[i] as f64, n.edge_built[i] as u8 as f64, n.edge_len[i], n.edge_cost[i], vmin * 3.6, crate::track::cost::level_of(lo).levels(), crate::track::cost::level_of(hi).levels()]);
     }
 
     /// `nodes_info`'s 10 numbers for node `k`, if it is live; `busy`: whether a line's moves conflict there.
@@ -614,7 +614,7 @@ impl TrackApi {
         // T-3745: a built junction shows only where two moves some line runs cross; a blueprint one always
         let crosses = crate::track::capacity::junction_crosses(n, k) && (n.built_ports(k) < 3 || busy(k));
         let flags = n.node_flying[i] as u8 | (crosses as u8) << 1 | n.node_unusable(k) << 2;
-        out.extend([k as f64, n.node_x[i], n.node_y[i], n.node_level[i] as f64, n.node_ports[i].n as f64, n.built_ports(k) as f64, flags as f64, n.platform_len(k) as f64, n.station_built(k) as u8 as f64, n.node_heading[i]]);
+        out.extend([k as f64, n.node_x[i], n.node_y[i], n.node_level[i].levels(), n.node_ports[i].n as f64, n.built_ports(k) as f64, flags as f64, n.platform_len(k) as f64, n.station_built(k) as u8 as f64, n.node_heading[i]]);
     }
 }
 

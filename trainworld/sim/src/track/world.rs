@@ -5,6 +5,7 @@
 use crate::track::net::PathEntry;
 use super::capacity::ResKind;
 use super::net::{path_dir, path_edge, path_part, with_part, with_piece, EdgeData, Extra, Issue, LineData, Network, NodeData, PlatformAt, RoutedBack, StationData, Weekend};
+use super::lv::Lv;
 use super::moves::Move;
 use super::params::*;
 use super::service::{Service, ServiceDirty};
@@ -3835,7 +3836,7 @@ impl TrackWorld {
         let ground_wet = wet.iter().any(|w| {
             let mut s = w[0];
             while s <= w[1] {
-                if super::geom::height_at(&f.vert, s).abs() < LEVEL_H / 2.0 {
+                if super::geom::low_over_water(&f.vert, s) {
                     return true;
                 }
                 s += WATER_STEP / 2.0;
@@ -3879,7 +3880,7 @@ impl TrackWorld {
         super::cost::track_cost_parts_t(f.len, &f.vert, &wet, &ground, 2, super::params::TrackKind::Regular, |level, w, _, class, m, _| {
             if w {
                 out[4] += m;
-            } else if level >= TERRAIN_MIN_LEVEL {
+            } else if level > Lv::of(TERRAIN_MIN_LEVEL - 1) {
                 out[class.min(3) as usize] += m;
             }
         });

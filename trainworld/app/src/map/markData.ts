@@ -27,12 +27,16 @@ export const M_RAMPEND = 8;
 /** T-2761: a built flat crossing where a line runs on one of its two tracks only; drawn as the crossing's X in amber */
 export const M_LOOSE = 9;
 
-/** T-3062: a flat crossing's modes ride in its level slot as a tenth per tram track: level + 0.1 for a
- * tram over rail track (the tram yields), + 0.2 for two tram tracks. Whole levels still round to
- * themselves, so every reader of the level is unaffected. */
-export const packCross = (level: number, trams: number) => level + 0.1 * trams;
+import { fifths } from "../game/types";
+
+/** T-3062: a flat crossing's modes ride in its level slot as 0.04 per tram track: level + 0.04 for a
+ * tram over rail track (the tram yields), + 0.08 for two tram tracks. Under half a fifth (T-4754: levels are in
+ * fifths), so the level still rounds to itself to a fifth and to its whole level, and every reader of the level
+ * is unaffected. The shader (gradeMarks.ts) decodes the same. */
+export const packCross = (level: number, trams: number) => level + CROSS_TRAM * trams;
+const CROSS_TRAM = 0.04;
 /** The tram tracks (0 to 2) of a crossing's packed level. */
-export const crossTrams = (packed: number) => Math.round((packed - Math.round(packed)) * 10);
+export const crossTrams = (packed: number) => Math.round((packed - fifths(packed)) / CROSS_TRAM);
 
 /** Height of one level, m (sim `LEVEL_H`). */
 const LEVEL_M = 8;
@@ -82,11 +86,11 @@ export function rampMarks(pts: ArrayLike<number>, tier: number, out: number[], t
   }
 }
 
-/** A ramp end at point `j`, along the track toward point `to`; left out where the height is not a whole
+/** A ramp end at point `j`, along the track toward point `to`; left out where the height is not a fifth of a
  * level, which is an edge boundary partway up a ramp rather than the ramp's end. */
 function rampEnd(pts: ArrayLike<number>, j: number, to: number, tier: number, out: number[]) {
   const lv = pts[j * 3 + 2] / LEVEL_M;
-  if (Math.abs(lv - Math.round(lv)) > 0.02) return;
+  if (Math.abs(lv - fifths(lv)) > 0.02) return;
   const dx = pts[to * 3] - pts[j * 3], dy = pts[to * 3 + 1] - pts[j * 3 + 1];
   if (dx === 0 && dy === 0) return;
   out.push(pts[j * 3], pts[j * 3 + 1], M_RAMPEND, Math.atan2(dy, dx), tier, Math.max(-3, Math.min(3, lv)));
@@ -98,8 +102,8 @@ function markRun(run: number[], tier: number, out: number[]) {
   const zFirst = run[2], zLast = run[(n - 1) * 3 + 2];
   const forward = Math.abs(zLast) >= Math.abs(zFirst);
   const zFar = forward ? zLast : zFirst;
-  const steps = Math.round(Math.abs(zFar) / LEVEL_M);
-  if (steps < 1) return;
+  const steps = fifths(Math.abs(zFar) / LEVEL_M);
+  if (steps < 0.2) return;
   const level = Math.sign(zFar) * Math.min(3, steps);
   let total = 0;
   for (let j = 0; j + 1 < n; j++) total += Math.hypot(run[j * 3 + 3] - run[j * 3], run[j * 3 + 4] - run[j * 3 + 1]);

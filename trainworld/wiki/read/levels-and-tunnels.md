@@ -22,6 +22,8 @@ Further up, each level adds 37.5 a km, and further down 30.0.
 
 The level buttons go from 3 up to 3 down. In Settings, **Track levels** can make that 5 each way, or **Any level**: one level with an arrow down and an arrow up, as far as 30 up or 30 down. Track already built further up or down works the same whatever you pick.
 
+**In between.** With Any level, Shift-click an arrow to move 0.2 of a level. That lets a climb pass junctions a little at a time. Between two levels the price is a mix of the two either side: at 0.4 it is 0.6 of the ground's price and 0.4 of the viaduct's. Over water, flat track needs a whole level to clear it, so 0.4 and 0.6 are refused there. Roads count as crossed under half a level, so 0.4 pays for them and 0.6 doesn't. Track crosses other track only a full level apart.
+
 Each stretch of an edge costs its length, times the base price a km, times its level's multiplier plus whatever the ground or water adds, times a factor for the kind of track. Long edges are cut into stretches wherever any of those change.
 
 High-speed track is 1.5 times that. Four tracks are two lots of double, and regular, high-speed and tram track can all have four. Single track costs 0.6 of double for every type.

@@ -17,8 +17,8 @@ fn stroke(level_of: &dyn Fn(usize) -> i8) -> (Vec<f64>, Vec<f64>) {
 fn one_edge(pis: &[f64]) -> (TrackApi, u32) {
     let mut b = api();
     let (n0, n1, e) = (b.new_node_id(), b.new_node_id(), b.new_edge_id());
-    assert_eq!(b.set_node(n0, 0.0, 0.0, 0, false), 0);
-    assert_eq!(b.set_node(n1, 7600.0, 2400.0, 0, false), 0);
+    assert_eq!(b.set_node(n0, 0.0, 0.0, 0.0, false), 0);
+    assert_eq!(b.set_node(n1, 7600.0, 2400.0, 0.0, false), 0);
     assert_eq!(b.set_edge(e, n0, n1, 2, pis), 0, "{}", b.issues());
     (b, e)
 }

@@ -68,14 +68,20 @@ class Level8(unittest.TestCase):
         _, edges, _ = self.read(data)
         self.assertEqual(edges[0]["tracks"], 2)
 
+    def test_purposes_and_fifths_in_one_body_level_10_save(self):
+        # T-4754 on T-3973: body level 10 holds both, so a purpose reads past the same way and a level is in fifths
+        data = body(10, [[(PURPOSE, u(0)), (3, b"")]])
+        nodes, edges, level = self.read(data)
+        self.assertEqual((level, edges[0]["tracks"], nodes[0]["level"]), (10, 2, 0))
+
     def test_a_save_with_no_purposes_reads_as_before(self):
-        for level in (7, 8, 9):
+        for level in (7, 8, 9, 10):
             _, edges, got = self.read(body(level, [[(3, b""), (3, b"")]]))
             self.assertEqual((got, edges[0]["tracks"]), (level, 2))
 
     def test_a_newer_body_level_is_refused(self):
         with self.assertRaises(AssertionError):
-            self.read(body(10, [[(3, b"")]]))
+            self.read(body(11, [[(3, b"")]]))
 
 
 if __name__ == "__main__":

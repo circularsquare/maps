@@ -359,7 +359,7 @@ fn land_kept_up_is_priced_as_viaduct() {
     let v = a.w.net.edge_data(edge).unwrap().pis;
     let mut b = api();
     water(&mut b, &bands);
-    let pis: Vec<f64> = v.iter().flat_map(|p| [p.x, p.y, p.radius, p.level as f64]).collect();
+    let pis: Vec<f64> = v.iter().flat_map(|p| [p.x, p.y, p.radius, p.level.levels()]).collect();
     assert_eq!(b.add_route(&e, &pis, 2, false), 0, "{}", b.issue_kinds());
     let drawn: f64 = alive(&b).iter().map(|&x| b.w.net.edge_cost[x as usize]).sum();
     assert!((kept - drawn).abs() < 1e-6 * kept.max(1.0), "kept up {kept}, drawn {drawn}");

@@ -302,10 +302,11 @@ impl Grid {
 #[cfg(test)]
 mod tests {
     use super::super::geom::{fit, Pi};
+    use crate::track::lv::Lv;
     use super::*;
 
     fn line(x0: f64, y0: f64, x1: f64, y1: f64) -> Vec<Piece> {
-        fit(&[Pi::new(x0, y0, 0.0, 0), Pi::new(x1, y1, 0.0, 0)]).pieces
+        fit(&[Pi::new(x0, y0, 0.0, Lv::of(0)), Pi::new(x1, y1, 0.0, Lv::of(0))]).pieces
     }
 
     #[test]
@@ -333,7 +334,7 @@ mod tests {
     #[test]
     fn arc_cross_and_overlap() {
         // Quarter circle of radius 1000 centred on (0, 1000) from (0,0) to (1000,1000).
-        let arc = fit(&[Pi::new(0.0, 0.0, 0.0, 0), Pi::new(1000.0, 0.0, 0.0, 0), Pi::new(1000.0, 1000.0, 0.0, 0)]).pieces;
+        let arc = fit(&[Pi::new(0.0, 0.0, 0.0, Lv::of(0)), Pi::new(1000.0, 0.0, 0.0, Lv::of(0)), Pi::new(1000.0, 1000.0, 0.0, Lv::of(0))]).pieces;
         let mut out = vec![];
         // A vertical line at x = 600 meets the circle at y = 1000 - 800 = 200.
         intersect_alignments(&arc, &line(600.0, -100.0, 600.0, 900.0), false, &mut out);
@@ -349,7 +350,7 @@ mod tests {
         assert_eq!(out.len(), 2);
         assert!(out[0].2);
         // Two arcs crossing.
-        let arc2 = fit(&[Pi::new(1000.0, 0.0, 0.0, 0), Pi::new(0.0, 0.0, 0.0, 0), Pi::new(0.0, 1000.0, 0.0, 0)]).pieces;
+        let arc2 = fit(&[Pi::new(1000.0, 0.0, 0.0, Lv::of(0)), Pi::new(0.0, 0.0, 0.0, Lv::of(0)), Pi::new(0.0, 1000.0, 0.0, Lv::of(0))]).pieces;
         out.clear();
         intersect_alignments(&arc, &arc2, false, &mut out);
         assert_eq!(out.len(), 1, "{out:?}");

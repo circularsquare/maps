@@ -1,6 +1,7 @@
 //! End-to-end tests of the track model through edit operations.
 
 use crate::track::net::PathEntry;
+use crate::track::lv::Lv;
 use crate::track::tracks::Tracks;
 use super::capacity::ResKind;
 use super::cost::{RunMask, WaterMask};
@@ -16,13 +17,13 @@ pub fn world() -> TrackWorld {
 
 pub fn node(w: &mut TrackWorld, x: f64, y: f64, level: i8) -> u32 {
     let id = w.net.alloc_node();
-    w.apply(Op::Node { id, data: Some(NodeData { x, y, level, flying: false }) }).unwrap();
+    w.apply(Op::Node { id, data: Some(NodeData { x, y, level: Lv::of(level), flying: false }) }).unwrap();
     id
 }
 
 pub fn edge(w: &mut TrackWorld, a: u32, b: u32, pis: &[(f64, f64)], level: i8) -> Result<u32, Vec<Issue>> {
     let id = w.net.alloc_edge();
-    let pis = pis.iter().map(|&(x, y)| Pi::new(x, y, 0.0, level)).collect();
+    let pis = pis.iter().map(|&(x, y)| Pi::new(x, y, 0.0, Lv::of(level))).collect();
     w.apply(Op::Edge { id, data: Some(EdgeData { a, b, tracks: Tracks::new(2), pis, built: true, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) })?;
     Ok(id)
 }
@@ -156,7 +157,7 @@ fn unused_blueprint_extension_preserves_running_service_but_planned_lines_previe
 /// Track planned but not built, as a line's extension may be.
 pub fn planned_edge(w: &mut TrackWorld, a: u32, b: u32, pis: &[(f64, f64)], level: i8) -> u32 {
     let id = w.net.alloc_edge();
-    let pis = pis.iter().map(|&(x, y)| Pi::new(x, y, 0.0, level)).collect();
+    let pis = pis.iter().map(|&(x, y)| Pi::new(x, y, 0.0, Lv::of(level))).collect();
     w.apply(Op::Edge { id, data: Some(EdgeData { a, b, tracks: Tracks::new(2), pis, built: false, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
     id
 }
@@ -328,7 +329,7 @@ fn a_partly_built_one_way_stretch_never_returns_over_unbuilt_track() {
     let jb = w.net.alloc_edge();
     w.apply(Op::Edge { id: jb, data: Some(EdgeData { a: j, b, tracks: crate::track::tracks::Tracks::single(1, Default::default()), pis: vec![], built: true, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
     let bj = w.net.alloc_edge();
-    let bj_pis = [(7500.0, 0.0), (7500.0, 1500.0), (5000.0, 1500.0), (3400.0, 0.0)].into_iter().map(|(x, y)| Pi::new(x, y, 0.0, 0)).collect();
+    let bj_pis = [(7500.0, 0.0), (7500.0, 1500.0), (5000.0, 1500.0), (3400.0, 0.0)].into_iter().map(|(x, y)| Pi::new(x, y, 0.0, Lv::of(0))).collect();
     w.apply(Op::Edge { id: bj, data: Some(EdgeData { a: b, b: j, tracks: crate::track::tracks::Tracks::single(1, Default::default()), pis: bj_pis, built: false, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
     for n in [d, a, b] {
         station(&mut w, n, 200);
@@ -548,17 +549,17 @@ fn crossings_flat_separated_or_invalid() {
     let before = w.net.total_cost();
     let e = edge(&mut w, c, d, &[], 0).unwrap();
     assert_eq!(w.net.crossings.len(), 1);
-    assert_eq!(w.net.crossings[0].kind, CrossKind::Flat(0));
-    let want = 4.0 * 37.5 + super::cost::crossing_cost(0, false);
+    assert_eq!(w.net.crossings[0].kind, CrossKind::Flat(Lv::GROUND));
+    let want = 4.0 * 37.5 + super::cost::crossing_cost(Lv::of(0), false);
     assert!((w.net.total_cost() - before - want).abs() < 1e-6);
     // Moved down a level (ramps on long legs): separated.
     let mut ed = w.net.edge_data(e).unwrap();
-    ed.pis = vec![Pi::new(2000.0, -1000.0, 0.0, -1), Pi::new(2000.0, 1000.0, 0.0, -1)];
+    ed.pis = vec![Pi::new(2000.0, -1000.0, 0.0, Lv::of(-1)), Pi::new(2000.0, 1000.0, 0.0, Lv::of(-1))];
     w.apply(Op::Edge { id: e, data: Some(ed.clone()) }).unwrap();
     assert!(w.net.crossings.is_empty());
     // A ramp over the other track (from 0 at c to -1 at d, centred on y = 0): refused.
     ed.pis = vec![];
-    let ops = vec![Op::Edge { id: e, data: Some(ed) }, Op::Node { id: d, data: Some(NodeData { x: 2000.0, y: 2000.0, level: -1, flying: false }) }];
+    let ops = vec![Op::Edge { id: e, data: Some(ed) }, Op::Node { id: d, data: Some(NodeData { x: 2000.0, y: 2000.0, level: Lv::of(-1), flying: false }) }];
     let err = w.apply(Op::Batch(ops)).unwrap_err();
     assert!(err.iter().any(|i| matches!(i, Issue::Crossing { .. })), "{err:?}");
 }
@@ -605,7 +606,7 @@ fn y_junction_with(tph: [f32; 3], flying: bool, make: fn(&mut TrackWorld, &[u32]
         station(&mut w, n, 200);
     }
     if flying {
-        w.apply(Op::Node { id: j, data: Some(NodeData { x: 3000.0, y: 0.0, level: 0, flying: true }) }).unwrap();
+        w.apply(Op::Node { id: j, data: Some(NodeData { x: 3000.0, y: 0.0, level: Lv::of(0), flying: true }) }).unwrap();
     }
     let a = make(&mut w, &[t, br], tph);
     let b = make(&mut w, &[t, m], tph);
@@ -2072,7 +2073,7 @@ fn curves_cap_high_speed_trains_below_the_track_cap() {
     let c = node(&mut w, 80000.0, 8000.0, 0);
     let id = w.net.alloc_edge();
     // one bend of 3,000 m radius in the middle: sqrt(1.1 x 3000) = 57.4 m/s, 207 km/h
-    let pis = vec![Pi::new(40000.0, 0.0, 3000.0, 0)];
+    let pis = vec![Pi::new(40000.0, 0.0, 3000.0, Lv::of(0))];
     w.apply(Op::Edge { id, data: Some(EdgeData { a, b: c, tracks: Tracks::new(2), pis, built: true, off: false, thru: vec![], kind: TrackKind::HighSpeed, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
     station(&mut w, a, 200);
     station(&mut w, c, 200);

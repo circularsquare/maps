@@ -219,7 +219,7 @@ fn kinked(y: f64) -> (TrackApi, [u32; 2]) {
     a.set_cash(1e9);
     let n = [a.new_node_id(), a.new_node_id(), a.new_node_id()];
     for (k, x) in [0.0, 1000.0, 2000.0].into_iter().enumerate() {
-        assert_eq!(a.set_node(n[k], x, if k == 2 { y } else { 0.0 }, 0, false), 0);
+        assert_eq!(a.set_node(n[k], x, if k == 2 { y } else { 0.0 }, 0.0, false), 0);
     }
     let e = [a.new_edge_id(), a.new_edge_id()];
     for k in 0..2 {

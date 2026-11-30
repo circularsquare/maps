@@ -11,7 +11,7 @@ pub use super::ferry::FerryRoute;
 use super::cost::{self, NoWater, Terrain, WaterMask};
 use super::cross::{self, Grid};
 use super::frame::{Frame, FrameKind};
-use super::geom::{self, GeomIssue, Pi, Piece};
+use super::geom::{self, GeomIssue, Lv, Pi, Piece};
 use super::compile::Compiled;
 pub use super::tracks::{Join, Side, TrackRec, Tracks};
 use super::params::*;
@@ -136,7 +136,7 @@ impl Ports {
 pub struct NodeData {
     pub x: f64,
     pub y: f64,
-    pub level: i8,
+    pub level: Lv,
     pub flying: bool,
 }
 
@@ -713,7 +713,7 @@ pub struct OuterGroup {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum CrossKind {
     /// Same whole level: a flat crossing, with its delay and cost.
-    Flat(i8),
+    Flat(Lv),
     /// Heights differ by less than a level, or one is on a ramp.
     Bad,
     /// The two alignments run on top of each other.
@@ -946,7 +946,7 @@ pub struct Network {
     pub node_alive: Vec<bool>,
     pub node_x: Vec<f64>,
     pub node_y: Vec<f64>,
-    pub node_level: Vec<i8>,
+    pub node_level: Vec<Lv>,
     pub node_flying: Vec<bool>,
     /// T-3959: the stations by id (`Station`, T-4043: `StationId`), None where free (`net/stations.rs`).
     pub(crate) stations: Vec<Option<Station>>,

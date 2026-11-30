@@ -21,7 +21,7 @@ fn quad_track_and_twin_stations() {
     assert_eq!(a.add_route(&quad_ends, &pis, 4, false), 0, "{}", a.issues());
     let mut b = api();
     let (n0, n1, e) = (b.new_node_id(), b.new_node_id(), b.new_edge_id());
-    assert_eq!(b.set_node(n0, 0.0, 0.0, 0, false) + b.set_node(n1, 12000.0, 0.0, 0, false) + b.set_edge(e, n0, n1, 2, &pis), 0);
+    assert_eq!(b.set_node(n0, 0.0, 0.0, 0.0, false) + b.set_node(n1, 12000.0, 0.0, 0.0, false) + b.set_edge(e, n0, n1, 2, &pis), 0);
     let on_local = |a: &TrackApi, p: u32| { let r = a.edge_render(p); let k = r.len() / 6 * 3; b.w.net.project(e, r[k], r[k + 1]).1 < 2.0 };
     let new: Vec<u32> = live_edges(&a).into_iter().filter(|&p| p != 0).collect();
     let (local, express) = (new[..3].to_vec(), new[3..].to_vec());

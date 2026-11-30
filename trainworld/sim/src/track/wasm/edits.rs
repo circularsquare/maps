@@ -357,11 +357,11 @@ impl TrackApi {
     }
 
     // ---- low-level edits (tests and tools; the drawing tool uses `add_route`)
-    pub fn set_node(&mut self, id: u32, x: f64, y: f64, level: i8, flying: bool) -> u32 {
+    pub fn set_node(&mut self, id: u32, x: f64, y: f64, level: f64, flying: bool) -> u32 {
         if self.w.net.node_ok(id) && self.w.net.built_ports(id) > 0 {
             return self.refuse(Issue::NodeInUse { node: id });
         }
-        self.run(Op::Node { id, data: Some(NodeData { x: quant(x), y: quant(y), level, flying }) })
+        self.run(Op::Node { id, data: Some(NodeData { x: quant(x), y: quant(y), level: Lv::of_levels(level), flying }) })
     }
     /// Reshape a blueprint edge (T-064): new PIs (x, y, radius 0 = auto, level each), same ends
     /// and tracks. One undoable edit. Constructed track cannot be reshaped.
@@ -852,7 +852,7 @@ impl TrackApi {
         for (i, p) in d.pis.iter().enumerate() {
             let rad = f.radius.get(i + 1).copied().unwrap_or(0.0);
             let (mx, my) = if rad > 0.0 && !f.pieces.is_empty() { let (x, y, _) = geom::pos_at(&f.pieces, f.vert_s[i + 1]); (x, y) } else { (p.x, p.y) };
-            out.extend([p.x, p.y, p.radius, p.level as f64, rad, vertex_kmh(&f, i + 1, top, &ramps), mx, my]);
+            out.extend([p.x, p.y, p.radius, p.level.levels(), rad, vertex_kmh(&f, i + 1, top, &ramps), mx, my]);
         }
         out
     }
@@ -860,13 +860,13 @@ impl TrackApi {
 
     /// Put a whole blueprint edge on one level (its ends keep theirs, with ramps), shape
     /// unchanged. One undoable edit.
-    pub fn set_edge_level(&mut self, id: u32, level: i8) -> u32 {
+    pub fn set_edge_level(&mut self, id: u32, level: f64) -> u32 {
         let Some(mut d) = self.w.net.edge_data(id) else { return self.refuse(Issue::NoSuchEdge { edge: id }) };
         if d.built {
             return self.refuse(Issue::NodeInUse { node: d.a });
         }
         for p in d.pis.iter_mut().chain(d.thru.iter_mut()) {
-            p.level = level;
+            p.level = Lv::of_levels(level);
         }
         self.run(Op::Edge { id, data: Some(d) })
     }

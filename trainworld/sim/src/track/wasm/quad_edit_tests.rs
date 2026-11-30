@@ -20,7 +20,7 @@ fn quad_chains_never_refuse_a_curve_that_does_not_fit() {
             for _seg in 0..8 {
                 let turn = (rnd() - 0.5) * 2.0 * if rnd() < 0.5 { 3.0 } else { 170.0 };
                 let dist = 100.0 + rnd() * 2500.0;
-                let lvl = if rnd() < 0.2 { (rnd() * 3.0) as i32 - 1 } else { a.w.net.node_level[end as usize] as i32 };
+                let lvl = if rnd() < 0.2 { (rnd() * 3.0) as i32 - 1 } else { a.w.net.node_level[end as usize].whole() as i32 };
                 let off = turn.to_radians();
                 let (x0, y0) = (a.w.net.node_x[end as usize], a.w.net.node_y[end as usize]);
                 let (x, y) = (x0 + dist * (heading + off).cos(), y0 + dist * (heading + off).sin());

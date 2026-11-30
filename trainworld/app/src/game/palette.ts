@@ -2,7 +2,6 @@
 // (SPEC 8: only the UI is styled; lines, trains and stations take the line colours).
 
 import { signal } from "@preact/signals";
-import { LEVEL_MAX } from "./types";
 
 /** Default line colours: a normal saturated metro palette (SPEC 8), a new line taking the one
  * farthest from the lines near it (T-1278, `nextFreeColour`). Every pair is at least 19 apart in CIEDE2000 (T-223, T-856) and at least 17 from the
@@ -29,8 +28,9 @@ const LEVEL_COLOURS: Record<number, string> = {
   [-4]: "#7a1630",
   [-5]: "#8e1a7e",
 };
-/** A level's colour, any level (T-4711). */
-export const levelColour = (l: number): string => LEVEL_COLOURS[Math.max(-LEVEL_MAX, Math.min(LEVEL_MAX, Math.round(l)))];
+const LEVEL_STOPS: [number, string][] = Object.keys(LEVEL_COLOURS).map(Number).sort((a, b) => a - b).map((l) => [l, LEVEL_COLOURS[l]]);
+/** A level's colour, any level (T-4711); a height between two levels (T-4754) blends their colours, as the shaders do. */
+export const levelColour = (l: number): string => rampColour(LEVEL_STOPS, l);
 
 /** The Speed display's colours by km/h, one ramp for trains, trams, buses and ferries (T-3013);
  * the stroke shader is built from the same stops. Maroon to red, orange, yellow (a tram's top speed), yellow-green,

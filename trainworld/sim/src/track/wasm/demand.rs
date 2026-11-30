@@ -37,7 +37,7 @@ impl TrackApi {
         let mut out = Vec::with_capacity(DEMAND_ROW * cx.stations.len());
         for (j, &s) in cx.stations.iter().enumerate() {
             let i = s as usize;
-            out.extend([s as f64, n.node_x[i], n.node_y[i], n.node_level[i] as f64, n.platform_len(s) as f64, cx.of[j] as f64, flags[j] as f64]);
+            out.extend([s as f64, n.node_x[i], n.node_y[i], n.node_level[i].levels(), n.platform_len(s) as f64, cx.of[j] as f64, flags[j] as f64]);
         }
         out
     }

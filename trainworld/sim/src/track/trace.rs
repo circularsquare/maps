@@ -12,7 +12,7 @@
 //! Distances are ground metres; in a scaled frame the plane ones are divided by `k`.
 
 use super::frame::merc_k;
-use super::geom::{self, Fit, Pi};
+use super::geom::{self, Fit, Lv, Pi};
 use super::params::*;
 use std::f64::consts::PI;
 
@@ -45,7 +45,7 @@ pub struct Traced {
 /// the distance the fit may lie from it (ground m), `r_min` the smallest radius (ground m; 100,
 /// or 108 for quad track's inner pair), `cap` the design radius (ground m, `R_CAP` at 160 km/h).
 /// None if the line is too short to fit or the result does not fit (it never should).
-pub fn trace(line: &[(f64, f64)], scaled: bool, tol: f64, r_min: f64, cap: f64, level: i8) -> Option<Traced> {
+pub fn trace(line: &[(f64, f64)], scaled: bool, tol: f64, r_min: f64, cap: f64, level: impl Into<Lv>) -> Option<Traced> {
     let mut t = Tracer::new(line, scaled, tol, r_min, cap, level);
     while !t.step() {}
     t.take()
@@ -62,7 +62,7 @@ pub struct Tracer {
     /// the radius under which the geometry itself refuses a curve (`geom::fit_min`)
     geom_r: f64,
     cap: f64,
-    level: i8,
+    level: Lv,
     keep: Vec<usize>,
     rounds: usize,
     corners: Option<Corners>,
@@ -85,8 +85,8 @@ enum Eased {
 }
 
 impl Tracer {
-    pub fn new(line: &[(f64, f64)], scaled: bool, tol: f64, r_min: f64, cap: f64, level: i8) -> Tracer {
-        let line = dedup(line);
+    pub fn new(line: &[(f64, f64)], scaled: bool, tol: f64, r_min: f64, cap: f64, level: impl Into<Lv>) -> Tracer {
+        let (line, level) = (dedup(line), level.into());
         let mut t = Tracer { line, samples: vec![], scaled, tol, r_min, geom_r: r_min.min(MIN_RADIUS), cap, level, keep: vec![], rounds: 0, corners: None, tried: 0, widened: 0, dropped: 0, sweep: None, pis: vec![], done: None, tight: false, tight_m: TIGHT_M };
         if t.line.len() < 2 {
             t.done = Some(None);
@@ -265,7 +265,7 @@ struct Corners {
 }
 
 impl Corners {
-    fn verts(&self, line: &[(f64, f64)], level: i8) -> Vec<Pi> {
+    fn verts(&self, line: &[(f64, f64)], level: Lv) -> Vec<Pi> {
         (0..self.keep.len())
             .map(|j| {
                 let (x, y) = self.at[j].unwrap_or(line[self.keep[j]]);
@@ -273,12 +273,12 @@ impl Corners {
             })
             .collect()
     }
-    fn fit(&self, line: &[(f64, f64)], scaled: bool, cap: f64, level: i8) -> Fit {
+    fn fit(&self, line: &[(f64, f64)], scaled: bool, cap: f64, level: Lv) -> Fit {
         geom::fit_capped(&self.verts(line, level), scaled, cap)
     }
     /// The fit of the corners around corner `at` alone: a corner's arc depends only on its two
     /// legs, so away from the slice's ends it is the whole alignment's.
-    fn near(&self, line: &[(f64, f64)], scaled: bool, cap: f64, geom_r: f64, level: i8, at: usize) -> Near {
+    fn near(&self, line: &[(f64, f64)], scaled: bool, cap: f64, geom_r: f64, level: Lv, at: usize) -> Near {
         let last = self.keep.len() - 1;
         let (a, b) = (at.saturating_sub(NEAR), (at + NEAR).min(last));
         let fit = geom::fit_min(&self.slice(a, b).verts(line, level), scaled, cap, geom_r);
@@ -319,7 +319,7 @@ impl Corners {
         Some(c)
     }
     /// The worst offset over the samples between the corners two either side of corner `at`.
-    fn worst_near(&self, line: &[(f64, f64)], samples: &[((f64, f64), usize)], scaled: bool, cap: f64, level: i8, at: usize) -> f64 {
+    fn worst_near(&self, line: &[(f64, f64)], samples: &[((f64, f64), usize)], scaled: bool, cap: f64, level: Lv, at: usize) -> f64 {
         let lo = at.saturating_sub(4);
         let hi = (at + 4).min(self.keep.len() - 1);
         let (a, b) = (self.keep[at.saturating_sub(2)], self.keep[(at + 2).min(self.keep.len() - 1)]);
@@ -589,9 +589,9 @@ mod tests {
         let t = trace(&bend(), false, 25.0, TRACE_MIN_RADIUS, R_CAP, 0).unwrap();
         assert!(t.worst <= 25.0, "worst {}", t.worst);
         assert!(t.pis.len() <= 6, "{} corners", t.pis.len());
-        let mut v = vec![Pi::new(0.0, 0.0, 0.0, 0)];
+        let mut v = vec![Pi::new(0.0, 0.0, 0.0, Lv::of(0))];
         v.extend(t.pis.iter().cloned());
-        v.push(Pi::new(2600.0, 2600.0, 0.0, 0));
+        v.push(Pi::new(2600.0, 2600.0, 0.0, Lv::of(0)));
         let f = geom::fit_in(&v, false);
         assert!(f.issues.is_empty());
         let rmin = f.radius.iter().cloned().filter(|&r| r > 0.0).fold(f64::INFINITY, f64::min);
@@ -613,9 +613,9 @@ mod tests {
         assert!(at160.pis.iter().all(|p| p.radius == 0.0));
         assert!(at320.worst <= 25.0, "worst {}", at320.worst);
         let (e0, e1) = (l[0], *l.last().unwrap());
-        let mut v = vec![Pi::new(e0.0, e0.1, 0.0, 0)];
+        let mut v = vec![Pi::new(e0.0, e0.1, 0.0, Lv::of(0))];
         v.extend(at320.pis.iter().cloned());
-        v.push(Pi::new(e1.0, e1.1, 0.0, 0));
+        v.push(Pi::new(e1.0, e1.1, 0.0, Lv::of(0)));
         let f = geom::fit_in(&v, false);
         assert!(f.issues.is_empty(), "{:?}", f.issues);
         let tight = f.radius.iter().copied().filter(|&r| r > 0.0).fold(f64::INFINITY, f64::min);
@@ -629,9 +629,9 @@ mod tests {
         l.push((1015.0, 4.0));
         l.extend((1..=100).map(|i| (1015.0 + i as f64 * 10.0, 4.0)));
         let t = trace(&l, false, 25.0, TRACE_MIN_RADIUS, R_CAP, 0).unwrap();
-        let mut v = vec![Pi::new(0.0, 0.0, 0.0, 0)];
+        let mut v = vec![Pi::new(0.0, 0.0, 0.0, Lv::of(0))];
         v.extend(t.pis.iter().cloned());
-        v.push(Pi::new(2015.0, 4.0, 0.0, 0));
+        v.push(Pi::new(2015.0, 4.0, 0.0, Lv::of(0)));
         assert!(geom::fit_in(&v, false).issues.is_empty());
         assert!(t.worst <= 25.0);
     }

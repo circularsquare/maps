@@ -42,7 +42,7 @@ fn line(a: &mut TrackApi, stops: &[u32]) -> u32 {
 fn anchor(a: &mut TrackApi, e: u32, mid: f64) -> u32 {
     let (px, py, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(e), mid);
     let s = a.w.net.alloc_node();
-    assert_eq!(a.run(Op::Node { id: s, data: Some(crate::track::net::NodeData { x: px, y: py, level: 0, flying: false }) }), 0);
+    assert_eq!(a.run(Op::Node { id: s, data: Some(crate::track::net::NodeData { x: px, y: py, level: Lv::of(0), flying: false }) }), 0);
     let at = a.w.net.anchor_at(e, mid, 0);
     let st = StationData { platform: 200, name: "A".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: at.into(), id: None };
     assert_eq!(a.run(Op::Station { node: s, data: Some(st) }), 0, "{}", a.issues());

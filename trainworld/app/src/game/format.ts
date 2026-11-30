@@ -1,7 +1,7 @@
 // Number and time formatting for the UI. "−" (U+2212) for negatives, as in the mock.
 
 import { CURRENCY, isCurrency, roundTo, type CurrencySpec } from "./currency";
-import type { Level } from "./types";
+import { fifths, type Level } from "./types";
 import { display } from "./ui";
 import { language, t, tCompact, tDuration, tList, tMyriad, tNumber } from "../i18n";
 
@@ -366,10 +366,13 @@ export function dayOf(minute: number): number {
 }
 
 export function levelLabel(l: number): string {
-  return l > 0 ? "+" + l : l < 0 ? "−" + -l : "0";
+  const f = fifths(l), s = Number.isInteger(f) ? String(Math.abs(f)) : Math.abs(f).toFixed(1);
+  return f > 0 ? "+" + s : f < 0 ? "−" + s : "0";
 }
 
 /** What a level is: a high viaduct from +3 up, a viaduct at +1 and +2, the ground, cut and cover at -1, a bored tunnel
- * at -2 and a deep one from -3 down. */
-export const levelName = (l: Level): string =>
-  t(l >= 3 ? "format.levelHighViaduct" : l > 0 ? "format.levelViaduct" : l === 0 ? "format.levelGround" : l === -1 ? "format.levelCutCover" : l === -2 ? "format.levelTunnel" : "format.levelDeepTunnel");
+ * at -2 and a deep one from -3 down; a height between levels (T-4754) goes by the nearest. */
+export const levelName = (height: Level): string => {
+  const l = Math.round(height);
+  return t(l >= 3 ? "format.levelHighViaduct" : l > 0 ? "format.levelViaduct" : l === 0 ? "format.levelGround" : l === -1 ? "format.levelCutCover" : l === -2 ? "format.levelTunnel" : "format.levelDeepTunnel");
+};

@@ -279,7 +279,7 @@ fn t4765_a_station_by_slot_keeps_its_platforms_when_a_track_goes() {
 fn anchor(a: &mut TrackApi, e: u32, mid: f64, one: u8, at: [Option<crate::track::net::PlatformAt>; 2]) -> u32 {
     let (px, py, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(e), mid);
     let s = a.w.net.alloc_node();
-    assert_eq!(a.run(Op::Node { id: s, data: Some(crate::track::net::NodeData { x: px, y: py, level: 0, flying: false }) }), 0);
+    assert_eq!(a.run(Op::Node { id: s, data: Some(crate::track::net::NodeData { x: px, y: py, level: Lv::of(0), flying: false }) }), 0);
     let st = crate::track::net::StationData { platform: 200, name: "S".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one, fare: 0, own: String::new(), road: None, at: at.into(), id: None };
     assert_eq!(a.run(Op::Station { node: s, data: Some(st) }), 0, "{}", a.issues());
     s

@@ -2,6 +2,7 @@
 //! pieces, merged, gives the stops, paths in parts, run figures and capacity of the same station made as an anchor.
 
 use super::super::super::legacy::{line_pins, station_merge_within, Unmerged, MERGE_TOL_M};
+use crate::track::lv::Lv;
 use super::super::super::net::{path_edge, PlatformAt, RoutedBack};
 use super::*;
 
@@ -162,7 +163,7 @@ fn t3961_ramped_and_flat_pieces_stay_apart() {
         let m = node(&mut w, 3000.0, 0.0, 0);
         let p1 = node(&mut w, 6000.0, 0.0, 0);
         // down to a bored tunnel and back up before the station
-        let pis = vec![Pi::new(1000.0, 0.0, 0.0, if ramped { -2 } else { 0 }), Pi::new(2000.0, 0.0, 0.0, 0)];
+        let pis = vec![Pi::new(1000.0, 0.0, 0.0, Lv::of(if ramped { -2 } else { 0 })), Pi::new(2000.0, 0.0, 0.0, Lv::of(0))];
         let id = w.net.alloc_edge();
         w.apply(Op::Edge { id, data: Some(EdgeData { a: p0, b: m, tracks: Tracks::new(2), pis, built: true, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
         edge(&mut w, m, p1, &[], 0).unwrap();

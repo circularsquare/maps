@@ -196,7 +196,8 @@ void mark() {
     float under = cov(seg(v_p, vec2(-k, k), vec2(k, -k)) - g);
     // T-3062: trams crossing: the train's stroke is whole and the tram's is cut short of it, a gap each
     // side; two tram tracks: both strokes cut short of the centre
-    int trams = int(round((v_s.y - round(v_s.y)) * 10.0));
+    // (markData.ts packCross: 0.04 per tram track over the level, which is a fifth)
+    int trams = int(round((v_s.y - round(v_s.y * 5.0) / 5.0) / 0.04));
     float gap = max(1.3 * u_dpr, 0.16 * r);
     if (trams == 1) {
       under *= clamp(abs(v_p.x - v_p.y) * 0.7071 - (g + gap) + 0.5, 0.0, 1.0);

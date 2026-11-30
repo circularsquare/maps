@@ -790,6 +790,7 @@ pub fn quant(v: f64) -> f64 {
 #[cfg(test)]
 mod kind_tests {
     use super::*;
+    use crate::track::lv::Lv;
 
     #[test]
     fn regular_and_high_speed_rows_are_the_old_constants() {
@@ -861,7 +862,7 @@ mod kind_tests {
         let mut net = Network::new_in(FrameKind::Merc, 0.0, 0.0, false);
         for x in [0.0f64, 500.0, 1000.0] {
             let n = net.alloc_node();
-            net.set_node(n, Some(NodeData { x, y: 0.0, level: 0, flying: false })).unwrap();
+            net.set_node(n, Some(NodeData { x, y: 0.0, level: Lv::of(0), flying: false })).unwrap();
         }
         for (k, kind) in kinds.into_iter().enumerate() {
             let e = net.alloc_edge();

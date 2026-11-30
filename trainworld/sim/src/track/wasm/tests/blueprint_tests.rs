@@ -216,15 +216,15 @@ fn several_pieces_change_level_at_once_but_not_into_a_flat_crossing() {
     let crossings = a.w.net.crossings.iter().filter(|c| matches!(c.kind, CrossKind::Flat(_))).count();
     assert_eq!(crossings, 0, "grade separated");
     // both ground pieces to -1: one edit, the +1 piece still clear of them
-    assert_eq!(a.set_edges_level(&ids[..2], -1), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_level(&ids[..2], -1.0), 0, "{}", a.issues());
     assert_eq!(a.last_skipped(), 0);
     let lv = |a: &TrackApi, e: u32| a.edges_info().chunks(10).find(|c| c[0] as u32 == e).unwrap()[8];
     assert_eq!((lv(&a, ids[0]), lv(&a, ids[1])), (-1.0, -1.0));
     // all three to -1: the +1 piece would cross both flat, so it is left out and counted
-    assert_eq!(a.set_edges_level(&ids, -1), 1, "nothing could change");
+    assert_eq!(a.set_edges_level(&ids, -1.0), 1, "nothing could change");
     assert_eq!(a.last_skipped(), 1);
     // all three to 0: the ground pieces go, the +1 piece would cross them flat
-    assert_eq!(a.set_edges_level(&ids, 0), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_level(&ids, 0.0), 0, "{}", a.issues());
     assert_eq!(a.last_skipped(), 1);
     assert_eq!((lv(&a, ids[0]), lv(&a, ids[1])), (0.0, 0.0));
     // one undo for the batch
@@ -252,10 +252,10 @@ fn a_picked_run_changes_level_with_its_joints() {
     // the first two: the loose end and the joint go down with them; the far node has the third
     // piece, so the second piece, with no corners to ramp at, cannot change; nor then the joint,
     // so the first cannot either
-    assert_eq!(a.set_edges_level(&[0, 1], -2), 1);
+    assert_eq!(a.set_edges_level(&[0, 1], -2.0), 1);
     assert_eq!(a.last_skipped(), 2);
     // all three: every node goes, the whole run in a tunnel, one undo
-    assert_eq!(a.set_edges_level(&[0, 1, 2], -2), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_level(&[0, 1, 2], -2.0), 0, "{}", a.issues());
     assert_eq!(a.last_skipped(), 0);
     for e in 0..3 {
         assert_eq!(lv(&a, e), (-2.0, -2.0));
@@ -420,7 +420,7 @@ fn reshape_blueprint_track() {
     assert_ne!(a.set_edge_pis(e, &[2000.0, 1000.0, 20.0, 0.0]), 0);
     assert!(a.issue_kinds().contains("RadiusTooSmall"), "{}", a.issue_kinds());
     // the whole stretch one level down, shape kept
-    assert_eq!(a.set_edge_level(e, -1), 0, "{}", a.issues());
+    assert_eq!(a.set_edge_level(e, -1.0), 0, "{}", a.issues());
     assert_eq!(a.edges_info()[8], -1.0);
     assert!((a.edge_pis(e)[5] - 400.0).abs() < 1e-6);
     assert_eq!(a.undo(), 0);

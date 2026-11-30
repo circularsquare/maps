@@ -439,14 +439,14 @@ impl TrackApi {
     /// leave the pick (the rest still move whole, ramping to them: T-3087), and those with corners are
     /// tried last one by one with their ends kept. Pieces already on the level are not counted. 1 when
     /// nothing changed (the issues of the last refusal, if any).
-    pub fn set_edges_level(&mut self, ids: &[u32], level: i8) -> u32 {
+    pub fn set_edges_level(&mut self, ids: &[u32], level: f64) -> u32 {
         self.set_parts_level(ids, &[], level)
     }
 
     /// T-4518: `set_edges_level` with parts of pieces picked between stations, as `set_parts_kind`: a station at an
     /// end of a part goes to the level with it and ramps beyond.
-    pub fn set_parts_level(&mut self, ids: &[u32], parts: &[u32], level: i8) -> u32 {
-        let plan = self.plan_pick(ids, parts, Some(level), None, None, false, &[]);
+    pub fn set_parts_level(&mut self, ids: &[u32], parts: &[u32], level: f64) -> u32 {
+        let plan = self.plan_pick(ids, parts, Some(Lv::of_levels(level)), None, None, false, &[]);
         self.run_plan(plan, false)
     }
 

@@ -1,7 +1,7 @@
 // The kinds of track and what differs between them: a display copy of sim/src/track/params.rs
 // (`TrackKind`, `TRACK_SPECS`; T-2921 section 5), which owns the real table.
 
-import { LEVEL_MAX } from "./types";
+import { fifths, LEVEL_MAX } from "./types";
 
 export type TrackKind = "regular" | "highSpeed" | "streetTram" | "tram" | "busway";
 
@@ -45,9 +45,17 @@ export const TRAM_STOP_UPKEEP = 50;
 /** T-4711: a table by level's value (-5 to +5, index level + 5) at any level: past its ends its outermost step again for
  * each level further (sim `at_level`). */
 export const atLevel = (table: readonly number[], level: number) => {
-  const n = 2 * LEVEL_MAX;
-  return level > LEVEL_MAX ? table[n] + (table[n] - table[n - 1]) * (level - LEVEL_MAX)
-    : level < -LEVEL_MAX ? table[0] + (table[0] - table[1]) * (-LEVEL_MAX - level) : table[level + LEVEL_MAX];
+  const whole = (l: number) => {
+    const n = 2 * LEVEL_MAX;
+    return l > LEVEL_MAX ? table[n] + (table[n] - table[n - 1]) * (l - LEVEL_MAX)
+      : l < -LEVEL_MAX ? table[0] + (table[0] - table[1]) * (-LEVEL_MAX - l) : table[l + LEVEL_MAX];
+  };
+  return blendLevels(level, whole);
+};
+/** T-4754: a figure by whole level at any height: between two levels the two either side blended by height (sim `Lv::blend`). */
+export const blendLevels = (level: number, by: (whole: number) => number) => {
+  const lo = Math.floor(fifths(level)), t = fifths(level) - lo;
+  return t === 0 ? by(lo) : by(lo) * (1 - t) + by(lo + 1) * t;
 };
 /** Level multiplier of a kind at a level. */
 export const kindLevelMult = (k: TrackKind, level: number) => atLevel(TRACK_SPECS[k].levelMult, level);

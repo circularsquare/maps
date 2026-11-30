@@ -109,11 +109,11 @@ fn at(net: &Network, w: &Walk, s: f64) -> Option<(f64, f64, f64)> {
 /// The leg `v` (its corners at `level`, J to J3) a level up over the track it crosses at its own
 /// level, or else down under it, by the bridge's ramps (`shaped` as a route is): None where neither
 /// fits, or past `reach` (T-3691). Where each end leaves the track it starts beside is no crossing.
-fn ramp_leg(net: &Network, v: &[Pi], level: i8, reach: i8) -> Option<Vec<Pi>> {
+fn ramp_leg(net: &Network, v: &[Pi], level: Lv, reach: i8) -> Option<Vec<Pi>> {
     let scaled = net.frame().scaled();
     let water = bridge::water(net.water_mask.as_ref());
-    for up in [level >= 0, level < 0] {
-        let wet = up && level == 0;
+    for up in [level >= Lv::GROUND, level < Lv::GROUND] {
+        let wet = up && level.is_ground();
         let spans = |f: &geom::Fit, fine: bool| {
             let mut s = super::draw::flat_spans(net, f, level, 0.0);
             s.retain(|w| w[0] > SHARED_NODE_CLEAR + 5.0 && w[1] < f.len - SHARED_NODE_CLEAR - 5.0);
@@ -124,8 +124,8 @@ fn ramp_leg(net: &Network, v: &[Pi], level: i8, reach: i8) -> Option<Vec<Pi>> {
             s
         };
         if let Ok(Some(out)) = bridge::ramp_over(v, scaled, &spans, level, up, [false; 2], false, reach) {
-            let to = level + if up { 1 } else { -1 };
-            if super::draw::flat_spans(net, &geom::fit_in(&out, scaled), to, to as f64 * LEVEL_H).is_empty() {
+            let to = level.up(if up { 1 } else { -1 });
+            if super::draw::flat_spans(net, &geom::fit_in(&out, scaled), to, to.m()).is_empty() {
                 return Some(out);
             }
         }
@@ -139,18 +139,18 @@ fn ramp_leg(net: &Network, v: &[Pi], level: i8, reach: i8) -> Option<Vec<Pi>> {
 /// curves, never past `reach` up or down (T-3691). The shortest run that keeps SHORE level either side
 /// of the crossing, crosses nothing else flat at either level and keeps every ramp whole; None where
 /// none does.
-fn ramp_levels(net: &Network, v: &[Pi], level: i8, s_x: f64, reach: i8) -> Option<Vec<Pi>> {
+fn ramp_levels(net: &Network, v: &[Pi], level: Lv, s_x: f64, reach: i8) -> Option<Vec<Pi>> {
     let scaled = net.frame().scaled();
     let n = v.len();
     let ends = |s: &Vec<[f64; 2]>, len: f64| s.iter().any(|w| w[0] > SHARED_NODE_CLEAR + 5.0 && w[1] < len - SHARED_NODE_CLEAR - 5.0);
     let mut runs: Vec<(usize, usize)> = (1..n - 1).flat_map(|a| (a..n - 1).map(move |b| (a, b))).collect();
     runs.sort_by_key(|r| (r.1 - r.0, r.0));
-    for dir in if level >= 0 { [1, -1] } else { [-1, 1] } {
-        let to = level + dir;
-        if !(MIN_LEVEL..=MAX_LEVEL).contains(&to) || (to.abs() > reach && to.abs() > level.abs()) {
+    for dir in if level >= Lv::GROUND { [1, -1] } else { [-1, 1] } {
+        let to = level.up(dir);
+        if to.out_of_reach(level, reach) {
             continue;
         }
-        let z = to as f64 * LEVEL_H;
+        let z = to.m();
         for &(a, b) in &runs {
             let mut w = v.to_vec();
             for p in &mut w[a..=b] {
@@ -166,7 +166,7 @@ fn ramp_levels(net: &Network, v: &[Pi], level: i8, s_x: f64, reach: i8) -> Optio
                 level_there &= (geom::height_at(&f.vert, s) - z).abs() < 0.01;
                 s += 2.0;
             }
-            if level_there && !ends(&super::draw::flat_spans(net, &f, to, z), f.len) && !ends(&super::draw::flat_spans(net, &f, level, level as f64 * LEVEL_H), f.len) {
+            if level_there && !ends(&super::draw::flat_spans(net, &f, to, z), f.len) && !ends(&super::draw::flat_spans(net, &f, level, level.m()), f.len) {
                 return Some(w);
             }
         }

@@ -891,14 +891,14 @@ impl Network {
                 let (r0, r1) = match (f.vert.get(1 + 2 * m), f.vert.get(2 + 2 * m)) {
                     (Some(a), Some(b)) => (a[0] - 0.01, b[0] + 0.01),
                     _ => {
-                        let half = geom::ramps().per_level * (l1 as f64 - l0 as f64).abs() / 2.0 + 0.01;
+                        let half = geom::ramps().per_level * l1.diff(l0) / 2.0 + 0.01;
                         let c = (f.vert_s[i] + f.vert_s[i + 1]) / 2.0;
                         (c - half, c + half)
                     }
                 };
                 let (j0, j1) = (geom::piece_at(&f.pieces, r0), geom::piece_at(&f.pieces, r1));
                 if r0 > 0.5 && r1 < f.len - 0.5 && j0 == j1 && f.pieces[j0].k == 0.0 {
-                    let at = |r: f64, level: i8| {
+                    let at = |r: f64, level: Lv| {
                         let (x, y, _) = geom::pos_at(&f.pieces, r);
                         Pi::new(quant(x), quant(y), 0.0, level)
                     };

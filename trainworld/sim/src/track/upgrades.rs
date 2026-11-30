@@ -2,6 +2,7 @@
 //! the turning rules they change. Bought on a blueprint station with it, or paid at once on a
 //! constructed one; removing a constructed one refunds nothing. Each pays `UPKEEP_SHARE` of its price a day.
 
+use super::lv::Lv;
 use super::params::{at_level, level_mult, TrackKind, BASE_COST_PER_KM, HSR_COST, WATER_COST};
 
 /// Turnback sidings past the platform: a line turning here holds its platforms only for the dwell.
@@ -84,9 +85,9 @@ pub fn pooled_turn_s(turnaround_s: f64, margin_s: f64, tracks: f64) -> f64 {
 
 /// One upgrade's price, US$M, at a station of `platform` m on track of `kind`: tram track's km is at
 /// the tram kind's level table (T-3574), high-speed track's passing tracks cost `HSR_COST` times.
-pub fn price(bit: u8, level: i8, wet: bool, platform: u16, kind: TrackKind) -> f64 {
+pub fn price(bit: u8, level: Lv, wet: bool, platform: u16, kind: TrackKind) -> f64 {
     let tram = kind.spec().family != 0;
-    let mult = if tram { at_level(&kind.spec().level_mult, level) } else { level_mult(level) };
+    let mult = if tram { level.blend(|l| at_level(&kind.spec().level_mult, l)) } else { level.blend(level_mult) };
     let km = |km: f64| km * BASE_COST_PER_KM * mult * if wet { WATER_COST } else { 1.0 };
     match bit {
         TERMINAL => km(TERMINAL_KM),
@@ -98,6 +99,6 @@ pub fn price(bit: u8, level: i8, wet: bool, platform: u16, kind: TrackKind) -> f
 }
 
 /// All of a station's upgrades, US$M.
-pub fn cost(bits: u8, level: i8, wet: bool, platform: u16, kind: TrackKind) -> f64 {
+pub fn cost(bits: u8, level: Lv, wet: bool, platform: u16, kind: TrackKind) -> f64 {
     [TERMINAL, PARK_RIDE, WAITING_ROOM, PASSING].iter().filter(|&&b| bits & b != 0).map(|&b| price(b, level, wet, platform, kind)).sum()
 }

@@ -9,7 +9,7 @@ import { PLANE_PATH } from "../map/glyphs";
 import { bulletDraw, bulletEpoch, bulletText, bulletTextSoon, type BulletDraw } from "./bullet";
 import { shapeOf } from "../game/lineShapeState";
 import { LINE_SHAPES, type LineShape, type PickShape } from "../game/lineShape";
-import { LEVEL_CAP, LEVEL_MAX, type Level, type LineInput } from "../game/types";
+import { fifths, LEVEL_CAP, LEVEL_MAX, type Level, type LineInput } from "../game/types";
 import { display, pickLevels, selection, uiScale, type ListSort } from "../game/ui";
 import { knock } from "../game/world";
 import { transitName, transitParts, type TransitMode, type TransitShares } from "../game/transitModes";
@@ -475,21 +475,22 @@ export function LevelButtons({ value, onPick, tip, levels, close }: { value: Lev
  * (a step past it refused as a stepper's is); from 0 while `value` is null (a pick of track at mixed levels). */
 function LevelStepper({ value, onPick, tip, close }: { value: Level | null; onPick: (l: Level) => void; tip: (l: Level) => string; close?: () => void }) {
   const box = useRef<HTMLDivElement>(null);
-  const step = (d: number) => {
-    const to = (value ?? 0) + d;
+  // T-4754: Shift-click moves 0.2 of a level
+  const step = (d: number, e: MouseEvent) => {
+    const to = fifths((value ?? 0) + (e.shiftKey ? d / 5 : d));
     if (Math.abs(to) > LEVEL_CAP) { knock(); shakeEl(box.current); }
     else onPick(to);
   };
   const c = value === null ? null : levelColour(value);
-  const down = t("widgets.levelDown"), up = t("widgets.levelUp");
+  const down = t("widgets.levelDown"), up = t("widgets.levelUp"), downTip = t("widgets.levelDownTip"), upTip = t("widgets.levelUpTip");
   return (
     <div ref={box} class="group levels level-step" onAnimationEnd={() => box.current?.classList.remove("shake")}>
-      <button class="btn icon" aria-label={down} data-tip={down} onClick={() => step(-1)}><Icon.arrowDown /></button>
+      <button class="btn icon" aria-label={down} data-tip={downTip} onClick={(e) => step(-1, e)}><Icon.arrowDown /></button>
       <button class={c ? "btn lv on" : "btn"} style={c ? { "--lc": c, "--lk": inkOn(c) } : undefined} data-tip={value === null ? undefined : tip(value)}
         aria-label={value === null ? undefined : t("widgets.level", { level: levelLabel(value) })} onClick={() => close?.()}>
         {value === null ? <Icon.autoLevel /> : levelLabel(value)}
       </button>
-      <button class="btn icon" aria-label={up} data-tip={up} onClick={() => step(1)}><Icon.arrowUp /></button>
+      <button class="btn icon" aria-label={up} data-tip={upTip} onClick={(e) => step(1, e)}><Icon.arrowUp /></button>
     </div>
   );
 }

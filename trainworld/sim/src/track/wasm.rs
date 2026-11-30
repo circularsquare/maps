@@ -15,7 +15,7 @@ use super::boarding::Boarding;
 use super::bridge;
 use super::cost::{BlockIndex, ClassGrid, GeoMask, MaskSet, NoWater, RunMask, TransformedMask, UnionMask, WaterMask, WorldWater};
 use super::frame::FrameKind;
-use super::geom::{self, design_radii, GeomIssue, Pi, Ramps};
+use super::geom::{self, design_radii, GeomIssue, Lv, Pi, Ramps};
 use super::net::{app_path, path_edge, Arrived, CrossKind, Bundle, EdgeData, GroupLook, Issue, Join, Tracks, OuterGroup, LineData, LoopKind, Network, NodeData, PathTree, StationData, StopRules, Weekend, SPLIT_ROOM};
 use super::params::*;
 use super::platgoal::HopEnds;
@@ -396,14 +396,14 @@ fn station_upkeep(n: &Network, i: usize) -> f64 {
 }
 
 fn pis_from(flat: &[f64]) -> Vec<Pi> {
-    flat.chunks_exact(4).map(|c| Pi::new(c[0], c[1], c[2], c[3] as i8).quantised()).collect()
+    flat.chunks_exact(4).map(|c| Pi::new(c[0], c[1], c[2], Lv::of_levels(c[3])).quantised()).collect()
 }
 
 /// Where a drawn route starts or ends.
 #[derive(Clone, Copy, Debug)]
 enum End {
     /// A new node here, at this level.
-    Free { x: f64, y: f64, level: i8 },
+    Free { x: f64, y: f64, level: Lv },
     /// An existing node (a track end, a junction, a station).
     Node(u32),
     /// A new node splitting this edge near (x, y).
@@ -414,7 +414,7 @@ fn end_from(c: &[f64]) -> End {
     match c[0] as i32 {
         1 => End::Node(c[1] as u32),
         2 => End::Edge { e: c[1] as u32, x: c[2], y: c[3] },
-        _ => End::Free { x: quant(c[2]), y: quant(c[3]), level: c[4] as i8 },
+        _ => End::Free { x: quant(c[2]), y: quant(c[3]), level: Lv::of_levels(c[4]) },
     }
 }
 
@@ -424,7 +424,7 @@ struct Resolved {
     node: u32,
     x: f64,
     y: f64,
-    level: i8,
+    level: Lv,
     dirs: Vec<f64>,
     /// The route turns it into a junction (it had two edge ends, or it splits track).
     new_junction: bool,
@@ -1988,7 +1988,7 @@ fn street_over_water(net: &Network, pieces: Vec<(Vec<Pi>, TrackKind)>) -> Vec<(V
     pieces
         .into_iter()
         .map(|(p, k)| {
-            let wet = k == TrackKind::Tram && p.iter().all(|v| v.level == 0) && !water(&geom::fit_in(&p, scaled), false).is_empty();
+            let wet = k == TrackKind::Tram && p.iter().all(|v| v.level.is_ground()) && !water(&geom::fit_in(&p, scaled), false).is_empty();
             (p, if wet { TrackKind::StreetTram } else { k })
         })
         .collect()
@@ -2398,7 +2398,7 @@ const TANGENT_MAX_OFF: f64 = 175.0 * PI / 180.0;
 /// becomes the capped curve then a straight (T-471). Also the curve's circle (centre x, y, ground
 /// radius); None for a straight.
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
-fn tangent_arc(x: f64, y: f64, level: i8, level_to: i8, dir: f64, to: (f64, f64), scaled: bool, cap: f64) -> (Result<Vec<Pi>, ()>, Option<[f64; 3]>) {
+fn tangent_arc(x: f64, y: f64, level: Lv, level_to: Lv, dir: f64, to: (f64, f64), scaled: bool, cap: f64) -> (Result<Vec<Pi>, ()>, Option<[f64; 3]>) {
     let (dx, dy) = (to.0 - x, to.1 - y);
     let d = dx.hypot(dy);
     let off = geom::wrap(dy.atan2(dx) - dir);
@@ -2458,7 +2458,8 @@ fn design_kmh(kmh: f64) -> f64 {
 /// `preview_route`'s layout with ok 1 and no cost (NaN)]; empty where the route is refused (behind the heading).
 #[allow(clippy::too_many_arguments)]
 #[wasm_bindgen]
-pub fn ghost_tangent(x: f64, y: f64, dir: f64, tx: f64, ty: f64, level: i8, scaled: bool, kmh: f64, kind: u8, hsr: bool) -> Vec<f64> {
+pub fn ghost_tangent(x: f64, y: f64, dir: f64, tx: f64, ty: f64, level: f64, scaled: bool, kmh: f64, kind: u8, hsr: bool) -> Vec<f64> {
+    let level = Lv::of_levels(level);
     let kind = TrackKind::from_u8(kind).filter(|k| k.spec().family != 0).unwrap_or_else(|| TrackKind::from_hsr(hsr));
     let cap = design_radius(design_kmh(kmh)).max(kind.spec().min_radius);
     // a free end is placed on the millimetre grid (`resolve`)
@@ -2484,12 +2485,12 @@ pub fn ghost_tangent(x: f64, y: f64, dir: f64, tx: f64, ty: f64, level: i8, scal
 
 /// A lead-in PI leaving (x, y) on heading `dir` towards `toward` (`lead_in`), or None when the
 /// way to `toward` is already within the node's tolerance of the heading.
-fn lead_in_along(x: f64, y: f64, level: i8, dir: f64, toward: (f64, f64), scaled: bool) -> Option<Pi> {
+fn lead_in_along(x: f64, y: f64, level: Lv, dir: f64, toward: (f64, f64), scaled: bool) -> Option<Pi> {
     lead_in_capped(x, y, level, dir, toward, scaled, R_CAP)
 }
 
 /// `lead_in_along` for a curve of up to `cap` (ground m; the drawing tool's design radius, T-817).
-fn lead_in_capped(x: f64, y: f64, level: i8, dir: f64, toward: (f64, f64), scaled: bool, cap: f64) -> Option<Pi> {
+fn lead_in_capped(x: f64, y: f64, level: Lv, dir: f64, toward: (f64, f64), scaled: bool, cap: f64) -> Option<Pi> {
     let (dx, dy) = (toward.0 - x, toward.1 - y);
     let dist = dx.hypot(dy);
     if dist < 1.0 {
@@ -2607,7 +2608,7 @@ impl RouteTrace {
         let Some(t) = self.t.take() else { return vec![] };
         let mut out = vec![t.worst, t.mean, t.pis.len() as f64];
         for p in &t.pis {
-            out.extend_from_slice(&[p.x, p.y, p.radius, p.level as f64]);
+            out.extend_from_slice(&[p.x, p.y, p.radius, p.level.levels()]);
         }
         out
     }

@@ -336,7 +336,7 @@ fn apply(a: &mut TrackApi, op: &Op, now: f64) {
             a.set_edges_tracks(&[u(0)], v[1] as u8);
         }
         "rebuild" => {
-            a.rebuild_pieces(&[u(0)], &[], v[1] as i32, v[2] as i32, v[3] as i32);
+            a.rebuild_pieces(&[u(0)], &[], v[1] as f64, v[2] as i32, v[3] as i32);
         }
         "construct" => {
             let e = u(0);
@@ -407,7 +407,7 @@ fn apply(a: &mut TrackApi, op: &Op, now: f64) {
             }
         }
         "level" => {
-            a.set_edges_level(&[u(0)], v[1] as i8);
+            a.set_edges_level(&[u(0)], (v[1] as i8) as f64);
         }
         "kind" => {
             a.set_edges_kind(&[u(0)], v[1] as i32);

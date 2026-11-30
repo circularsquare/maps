@@ -16,7 +16,7 @@ export type LineId = string;
 export type StationId = string;
 export type EdgeId = number;
 export type NodeId = number;
-/** A whole level, 8 m apart: -LEVEL_CAP to +LEVEL_CAP (T-4711). */
+/** A height in levels, 8 m apart, in fifths: -LEVEL_CAP to +LEVEL_CAP (T-4711, T-4754). */
 export type Level = number;
 /** The level buttons' levels, top first (T-3691: -5 to +5); each has its own colour and Show levels toggle, which
  * also stand for the levels past them (`LEVEL_MAX`). */
@@ -24,6 +24,8 @@ export const LEVELS: readonly Level[] = [5, 4, 3, 2, 1, 0, -1, -2, -3, -4, -5];
 export const LEVEL_MAX = 5;
 /** T-4711: the farthest up or down, Settings' Any level: the sim's `MAX_LEVEL`. */
 export const LEVEL_CAP = 30;
+/** T-4754: a height in levels brought to the nearest fifth, the sim's `Lv` step (0.2 of a level, 1.6 m). */
+export const fifths = (l: number): number => Math.round(l * 5) / 5;
 /** The level buttons' levels with Settings' Track levels at -3 to +3 (`DisplaySettings.trackLevels`), the sim's `BASE_REACH`. */
 export const BASE_LEVELS: readonly Level[] = [3, 2, 1, 0, -1, -2, -3];
 export const BASE_REACH = 3;

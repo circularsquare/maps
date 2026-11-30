@@ -13,7 +13,7 @@ import { buildMode, type BuildKind } from "../game/buildMode";
 import { BASE_M_PER_KM, trackMult } from "../ui/trackPrice";
 import { TERRAIN_COLOURS, TERRAIN_NAMES, TERRAIN_SURCHARGES, WATER_SURCHARGE } from "../game/terrain";
 import { guideVerbose, highSpeed, trackType, type TrackType } from "../game/ui";
-import { LEVEL_CAP, type Level, type LineInput } from "../game/types";
+import { fifths, LEVEL_CAP, type Level, type LineInput } from "../game/types";
 import type { PreviewAnswer } from "../workers/clockClient";
 import { onScreen, placeAt } from "./screenPlace";
 
@@ -65,13 +65,13 @@ function icon(path: string, name: string): SVGSVGElement {
   return svg;
 }
 
-/** The icon and chip for an elevation (a drawn stroke's level is rounded, as the shader colours it). */
+/** The icon and chip for an elevation (a drawn stroke's level to the nearest fifth, as the shader colours it). */
 export function elevationFact(level: number, ...also: number[]): HTMLSpanElement {
   const s = document.createElement("span");
   s.className = "tag-fact";
   s.append(icon(ELEVATION_PATH, t("trackTagRows.level")));
   for (const v of [level, ...also]) {
-    const l = Math.max(-LEVEL_CAP, Math.min(LEVEL_CAP, Math.round(v))) as Level;
+    const l = Math.max(-LEVEL_CAP, Math.min(LEVEL_CAP, fifths(v))) as Level;
     s.append(chip(levelLabel(l), levelColour(l)));
   }
   return s;

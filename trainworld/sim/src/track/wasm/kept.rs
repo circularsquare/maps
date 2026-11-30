@@ -1261,7 +1261,7 @@ impl Kept {
         let mut out = vec![];
         for c in &n.crossings {
             let (kind, level) = match c.kind {
-                CrossKind::Flat(l) => (0.0, l as f64),
+                CrossKind::Flat(l) => (0.0, l.levels()),
                 CrossKind::Bad => (1.0, 0.0),
                 CrossKind::Overlap => continue,
             };

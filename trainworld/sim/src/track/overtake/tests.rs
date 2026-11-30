@@ -1,4 +1,5 @@
 use crate::track::tracks::Tracks;
+use crate::track::lv::Lv;
 use super::super::capacity::ResKind;
 use super::super::net::EdgeData;
 use super::super::params::{HIGH, MEDIUM, PLATFORM_MARGIN_S, SLOTS};
@@ -219,18 +220,18 @@ fn passing_tracks_save_and_load() {
 #[test]
 fn passing_tracks_price() {
     use crate::track::params::TrackKind::{HighSpeed, Regular, Tram};
-    assert!((upgrades::price(PASSING, 0, false, 200, Regular) - 22.5).abs() < 1e-9);
-    assert!((upgrades::price(PASSING, 0, false, 400, HighSpeed) - 45.0).abs() < 1e-9);
-    assert!((upgrades::price(PASSING, 0, true, 200, Regular) - 45.0).abs() < 1e-9);
+    assert!((upgrades::price(PASSING, Lv::of(0), false, 200, Regular) - 22.5).abs() < 1e-9);
+    assert!((upgrades::price(PASSING, Lv::of(0), false, 400, HighSpeed) - 45.0).abs() < 1e-9);
+    assert!((upgrades::price(PASSING, Lv::of(0), true, 200, Regular) - 45.0).abs() < 1e-9);
     // T-3574: a tram stop's terminal is 1 km of tram track (the same 0.5x as rail at ground, off street; 0.1x on a street), its passing tracks as rail's at that table
-    assert!((upgrades::price(upgrades::TERMINAL, 0, false, 200, Tram) - 37.5).abs() < 1e-9);
-    assert!((upgrades::price(PASSING, 0, false, 200, Tram) - 22.5).abs() < 1e-9);
-    assert!((upgrades::price(upgrades::TERMINAL, 0, false, 200, crate::track::params::TrackKind::StreetTram) - 7.5).abs() < 1e-9);
-    assert!((upgrades::price(upgrades::TERMINAL, 2, false, 200, Tram) - 82.5).abs() < 1e-9);
+    assert!((upgrades::price(upgrades::TERMINAL, Lv::of(0), false, 200, Tram) - 37.5).abs() < 1e-9);
+    assert!((upgrades::price(PASSING, Lv::of(0), false, 200, Tram) - 22.5).abs() < 1e-9);
+    assert!((upgrades::price(upgrades::TERMINAL, Lv::of(0), false, 200, crate::track::params::TrackKind::StreetTram) - 7.5).abs() < 1e-9);
+    assert!((upgrades::price(upgrades::TERMINAL, Lv::of(2), false, 200, Tram) - 82.5).abs() < 1e-9);
     let (w, n, _, _) = shinkansen();
     assert!((w.net.station_upgrades_price(n[2], PASSING, false) - 45.0).abs() < 1e-9);
     // the other upgrades keep their prices
-    assert!((upgrades::price(upgrades::TERMINAL, 0, false, 400, HighSpeed) - 37.5).abs() < 1e-9);
+    assert!((upgrades::price(upgrades::TERMINAL, Lv::of(0), false, 400, HighSpeed) - 37.5).abs() < 1e-9);
 }
 
 /// T-2231: the line button's stations: the local's stops strictly inside the shared stretch, from

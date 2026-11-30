@@ -51,8 +51,8 @@ fn a_stroke_is_one_piece_per_corner() {
     let (_, pis_flat) = stroke(&|k| if k >= 2 { 1 } else { 0 });
     let mut e2 = api();
     let (n0, n1, x) = (e2.new_node_id(), e2.new_node_id(), e2.new_edge_id());
-    assert_eq!(e2.set_node(n0, 0.0, 0.0, 0, false), 0);
-    assert_eq!(e2.set_node(n1, 7600.0, 2400.0, 0, false), 0);
+    assert_eq!(e2.set_node(n0, 0.0, 0.0, 0.0, false), 0);
+    assert_eq!(e2.set_node(n1, 7600.0, 2400.0, 0.0, false), 0);
     assert_eq!(e2.set_edge(x, n0, n1, 2, &pis_flat), 0, "{}", e2.issues());
     same_track(&d, &e2, x, 0.005);
     assert!((d.total_cost() - e2.total_cost()).abs() < 1e-6);
@@ -277,7 +277,7 @@ fn the_ghost_tangent_is_the_previewed_route() {
             let (x, y) = (1000.0 + d * off.cos(), d * off.sin());
             let pv = a.preview_route(&from_node(east, x, y), &[], 2, false);
             assert_eq!(pv[0], 1.0, "{kmh} km/h, {d} m at {deg}: {}", a.issues());
-            let g = ghost_tangent(1000.0, 0.0, 0.0, x, y, 0, false, kmh, 0, false);
+            let g = ghost_tangent(1000.0, 0.0, 0.0, x, y, 0.0, false, kmh, 0, false);
             let n = g[4] as usize;
             let block = &g[5 + n..];
             assert_eq!(block.len(), pv.len(), "{kmh} km/h, {d} m at {deg}: same layout");

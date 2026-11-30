@@ -10,7 +10,7 @@ import { loadNunito } from "./fonts";
 import { mobileDevice } from "../workers/deviceMemory";
 import { DEFAULT_RAMP, setBubbleColours, setBubbleShade, type BubbleScheme } from "./palette";
 import type { PurposeFilter } from "./purposes";
-import { BASE_LEVELS, BASE_REACH, LEVEL_CAP, LEVEL_MAX, LEVELS, type BubbleEnd, type Level, type Selection } from "./types";
+import { BASE_LEVELS, BASE_REACH, fifths, LEVEL_CAP, LEVEL_MAX, LEVELS, type BubbleEnd, type Level, type Selection } from "./types";
 import { isLineShape, MODE_SHAPES, type LineShape } from "./lineShape";
 import type { Vehicle } from "./vehicle";
 import type { SnapMode } from "./realFollow";
@@ -428,15 +428,15 @@ export const stationOnTram = computed(() => stationKind.value === "tram");
 /** T-468: the track bar's settings below are remembered per browser with the rest of the
  * UI state; anything unreadable falls back to the defaults. */
 const savedLevel = saved.build?.level;
-export const buildLevel = signal<Level>(saved.build?.tram === true ? 0 : Number.isInteger(savedLevel) && Math.abs(savedLevel!) <= LEVEL_CAP ? savedLevel! : 1);
+export const buildLevel = signal<Level>(saved.build?.tram === true ? 0 : typeof savedLevel === "number" && fifths(savedLevel) === savedLevel && Math.abs(savedLevel) <= LEVEL_CAP ? savedLevel : 1);
 const REACH: Record<TrackLevels, number> = { three: BASE_REACH, five: LEVEL_MAX, any: LEVEL_CAP };
 /** T-3691, T-4711: how far up or down the levels offered go, from Settings' Track levels (posted to the sim as its `level_reach`). */
 export const levelReach = computed(() => REACH[display.value.trackLevels]);
 /** T-3691: the level buttons' levels, -3 to +3 or -5 to +5; with Any level the Show levels toggles' -5 to +5
  * (the level buttons are then one level between arrows, ui/widgets.tsx `LevelButtons`). */
 export const pickLevels = computed<readonly Level[]>(() => (display.value.trackLevels === "three" ? BASE_LEVELS : LEVELS));
-/** `l` brought within the levels offered: the nearest of them. */
-export const offeredLevel = (l: Level): Level => Math.max(-levelReach.peek(), Math.min(levelReach.peek(), l));
+/** `l` brought within the levels offered: the nearest of them (T-4754: whole levels, but with Any level any fifth). */
+export const offeredLevel = (l: Level): Level => Math.max(-levelReach.peek(), Math.min(levelReach.peek(), display.peek().trackLevels === "any" ? fifths(l) : Math.round(l)));
 // the drawing level comes back within them when the setting narrows
 effect(() => { levelReach.value; const l = buildLevel.peek(), to = offeredLevel(l); if (to !== l) buildLevel.value = to; });
 /** T-1822: this browser has finished the Getting started guide once, so new games start without it. */

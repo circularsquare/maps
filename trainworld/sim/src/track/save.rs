@@ -4,7 +4,7 @@
 //! positions and radii are already on the 1 mm grid.
 
 use super::frame::FrameKind;
-use super::geom::Pi;
+use super::geom::{Lv, Pi};
 use super::net::{app_entry, path_dir, path_edge, EdgeData, GroupLook, Join, TrackRec, Tracks, LineData, OuterGroup, Network, PathEntry, MAX_PARTS, NodeData, PlatformAt, PlatformWay, StationData, Weekend, ALIGHT_ONLY, BOARD_ONLY, DAY_UNKNOWN};
 use super::params::*;
 use super::twin::Twin;
@@ -189,7 +189,11 @@ const MAGIC_TWT7: &[u8; 4] = b"TWT7";
 /// lines as the dense indexes the lines are written under (a line no longer there left out). A track open only to a set
 /// writes purpose 1 in bits 2-3 of its varint (the way word, not the joins') and the set's place in the table after it,
 /// before its joins; purpose 0 is any line, as levels 1 to 8 hold every track.
-pub const BODY_LEVEL: u32 = 9;
+/// Level 10 (T-4754): node and vertex levels are in fifths of a level (`Lv`); levels 1 to 9 hold whole levels.
+pub const BODY_LEVEL: u32 = FIFTHS_BODY;
+/// T-4754: the first body level whose levels are in fifths. Its own number, so a landing at a body level another change
+/// took renumbers this one line (`BODY_LEVEL` follows).
+const FIFTHS_BODY: u32 = 10;
 /// The body level that holds track end ids and node pairs (T-4826), and the bit of a track's joins where its ids start
 /// (end a, then end b). Reading and writing key on these two and nowhere else: when another change takes body level 8
 /// first, this one moves to the next level by changing the first number (and `BODY_LEVEL` to the newest level any record
@@ -219,10 +223,11 @@ pub const BLOCKS: [&[u8; 4]; 52] = [b"LUI1", b"LNK1", b"LAU1", b"LHS1", b"LBS1",
 /// Level 48 (T-3961) adds no bytes: a save at 47 or lower has its station nodes joined into anchors on load
 /// (`OLD_NODE_STATIONS`). Level 49 (T-4771): `LPF1`. Level 50 (T-3980): `LXS1` (`EXACT_STOPS_LEVEL`). Level 51 (T-4826): TWT7
 /// body level 8, track end ids and each node's pairs (`CONNS_LEVEL`). Level 52 (T-3973): TWT7 body level 9, tracks open only to
-/// some lines (`PURPOSE_LEVEL`).
+/// some lines (`PURPOSE_LEVEL`). Level 53 is reserved (rail waypoints). Level 54 (T-4754) adds no bytes: TWT7 body level 10 holds
+/// levels in fifths, which an older build's header check refuses before it reads them.
 /// `LEVEL` is the newest level's own constant, so a tree that lands after another one on the same number conflicts here and
 /// renumbers its one constant (and the app's `SAVE_LEVEL`, saveFile.ts).
-pub const LEVEL: u32 = PURPOSE_LEVEL;
+pub const LEVEL: u32 = FIFTHS_LEVEL;
 /// T-3980: the level that added the `LXS1` block (a rail line on exact stops). Nothing branches on it: a save without the block
 /// has no exact line.
 pub const EXACT_STOPS_LEVEL: u32 = 50;
@@ -230,6 +235,9 @@ pub const EXACT_STOPS_LEVEL: u32 = 50;
 pub const CONNS_LEVEL: u32 = 51;
 /// T-3973: the level that added track purposes (TWT7 body level 9). Nothing branches on it: the body level says.
 pub const PURPOSE_LEVEL: u32 = 52;
+/// T-4754: the save level of levels in fifths, its own number so a landing at a level another change took renumbers this
+/// one line (`LEVEL` follows; the app's `SAVE_LEVEL` and the server check's `twSaveLevel` carry the same number).
+const FIFTHS_LEVEL: u32 = 54;
 /// T-3759: the last level from before stations could be unbound from their complex's name; a typed
 /// station there showed its own name, so loading one makes such a station unbound (the app's pass).
 pub const OLD_BOUND_NAMES: u32 = 26;
@@ -1293,7 +1301,7 @@ fn old_body(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u
         w.mm(net.node_x[i] - px);
         w.mm(net.node_y[i] - py);
         (px, py) = (net.node_x[i], net.node_y[i]);
-        w.i(net.node_level[i] as i64);
+        w.i(net.node_level[i].whole() as i64);
         let plat = net.platform_len(i as u32);
         let ups = if plat > 0 { net.station_upgrades(i as u32) as u64 } else { 0 };
         let one = if plat > 0 { net.station_one(i as u32) as u64 } else { 0 };
@@ -1312,12 +1320,13 @@ fn old_body(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u
         w.i(node_id[d.b as usize] as i64 - a);
         prev_a = a;
         w.u(d.tracks.n() as u64 | (d.built as u64) << 2 | (!d.thru.is_empty() as u64) << 3 | ((d.off && !d.built) as u64) << 4 | (d.kind.is_hsr() as u64) << 6 | (d.sep as u64) << 7 | edge_kind_bits(d.kind) | (net.loaded_crossovers.contains(&e) as u64) << 5 | (if d.tracks.n() == 1 { d.tracks.single_way() as u64 | (d.tracks.single_join(0).code() as u64) << 2 | (d.tracks.single_join(1).code() as u64) << 4 } else { 0 }) << 11);
-        pis_out(w, net, &d);
+        pis_out(w, net, &d, false);
     }
 }
 
-/// A piece's PIs and drawn-through points, in every body.
-fn pis_out(w: &mut W, net: &Network, d: &EdgeData) {
+/// A piece's PIs and drawn-through points, in every body: their levels in fifths from TWT7 body level 10 (`fifths`), whole before.
+fn pis_out(w: &mut W, net: &Network, d: &EdgeData, fifths: bool) {
+    let lv = |l: Lv| if fifths { l.fifths() as i64 } else { l.whole() as i64 };
     w.u(d.pis.len() as u64);
     let (mut px, mut py) = (net.node_x[d.a as usize], net.node_y[d.a as usize]);
     for p in &d.pis {
@@ -1325,7 +1334,7 @@ fn pis_out(w: &mut W, net: &Network, d: &EdgeData) {
         w.mm(p.y - py);
         (px, py) = (p.x, p.y);
         w.u((p.radius / QUANT).round() as u64);
-        w.i(p.level as i64);
+        w.i(lv(p.level));
     }
     if !d.thru.is_empty() {
         w.u(d.thru.len() as u64);
@@ -1334,7 +1343,7 @@ fn pis_out(w: &mut W, net: &Network, d: &EdgeData) {
             w.mm(p.x - px);
             w.mm(p.y - py);
             (px, py) = (p.x, p.y);
-            w.i(p.level as i64);
+            w.i(lv(p.level));
         }
     }
 }
@@ -1350,6 +1359,7 @@ fn body(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u32])
 /// linked end's number follows its joins (the node's, one per node) and there are no ids or pairs.
 fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u32], level: u32) {
     let ids = level >= CONNS_BODY_LEVEL;
+    let fifths = level >= FIFTHS_BODY;
     w.0.extend_from_slice(MAGIC_TWT7);
     w.0.extend_from_slice(&net.origin_lon.to_le_bytes());
     w.0.extend_from_slice(&net.origin_lat.to_le_bytes());
@@ -1364,7 +1374,7 @@ fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u3
         w.mm(net.node_x[i] - px);
         w.mm(net.node_y[i] - py);
         (px, py) = (net.node_x[i], net.node_y[i]);
-        w.i(net.node_level[i] as i64);
+        w.i(if fifths { net.node_level[i].fifths() as i64 } else { net.node_level[i].whole() as i64 });
         w.u(net.node_flying[i] as u64);
     }
     // stations, in node order: the node as a delta from the last, flags (bit 0 constructed, 1 switched off, 2 a
@@ -1479,7 +1489,7 @@ fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u3
                 }
             }
         }
-        pis_out(w, net, &d);
+        pis_out(w, net, &d, fifths);
     }
     // each node's pairs of track end ids (body level 8), those whose ends are still there
     let at = net.end_nodes();
@@ -2403,7 +2413,7 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
 }
 
 /// A piece's PIs and drawn-through points (`pis_out`); `thru` from its flags.
-fn pis_in(r: &mut R, net: &Network, a: usize, thru: bool, cap: usize) -> Result<(Vec<Pi>, Vec<Pi>), String> {
+fn pis_in(r: &mut R, net: &Network, a: usize, thru: bool, cap: usize, fifths: bool) -> Result<(Vec<Pi>, Vec<Pi>), String> {
     let n = r.ux()?;
     let (mut px, mut py) = (net.node_x[a], net.node_y[a]);
     let mut pis = Vec::with_capacity(n.min(cap));
@@ -2411,7 +2421,7 @@ fn pis_in(r: &mut R, net: &Network, a: usize, thru: bool, cap: usize) -> Result<
         let (x, y) = (quant(px + r.mm()?), quant(py + r.mm()?));
         (px, py) = (x, y);
         let radius = r.u()? as f64 * QUANT;
-        let level = r.i()? as i8;
+        let level = lv_in(r, fifths)?;
         pis.push(Pi { x, y, radius, level });
     }
     let mut points = vec![];
@@ -2420,10 +2430,17 @@ fn pis_in(r: &mut R, net: &Network, a: usize, thru: bool, cap: usize) -> Result<
         for _ in 0..r.u()? {
             let (x, y) = (quant(px + r.mm()?), quant(py + r.mm()?));
             (px, py) = (x, y);
-            points.push(Pi { x, y, radius: 0.0, level: r.i()? as i8 });
+            points.push(Pi { x, y, radius: 0.0, level: lv_in(r, fifths)? });
         }
     }
     Ok((pis, points))
+}
+
+/// A node's or vertex's level: in fifths (`fifths`, TWT7 body level 10 up), else whole.
+fn lv_in(r: &mut R, fifths: bool) -> Result<Lv, String> {
+    let v = r.i()?;
+    let l = if fifths { i16::try_from(v).ok().map(Lv::of_fifths) } else { i8::try_from(v).ok().map(Lv::of) };
+    l.ok_or_else(|| format!("level {v}"))
 }
 
 /// TWT4 to TWT6's nodes and edges (`old_body`): the network as the converter reads it (07-saves "How old saves
@@ -2443,7 +2460,7 @@ fn read_old_body(bytes: &[u8], r: &mut R, unknown: &mut usize) -> Result<(Networ
         let id = net.alloc_node();
         let (x, y) = (quant(px + r.mm()?), quant(py + r.mm()?));
         (px, py) = (x, y);
-        let level = r.i()? as i8;
+        let level = lv_in(r, false)?;
         let flags = r.u()?;
         *unknown += (flags >> 12 != 0) as usize;
         net.set_node(id, Some(NodeData { x, y, level, flying: flags & 1 == 1 })).map_err(|e| format!("{e:?}"))?;
@@ -2475,7 +2492,7 @@ fn read_old_body(bytes: &[u8], r: &mut R, unknown: &mut usize) -> Result<(Networ
         if a < 0 || b < 0 || a as usize >= n_nodes || b as usize >= n_nodes {
             return Err("bad edge".into());
         }
-        let (pis, thru) = pis_in(r, &net, a as usize, tb & 8 != 0, bytes.len())?;
+        let (pis, thru) = pis_in(r, &net, a as usize, tb & 8 != 0, bytes.len(), false)?;
         // the old model wrote 0 to 2 (left and right of a double); nothing was ever loose
         let mut join = |c: u64| if c == 3 { join_in(4, unknown) } else { join_in(c, unknown) };
         let tracks = if tracks == 1 { Tracks::single(oneway, [join(tb >> 13 & 3), join(tb >> 15 & 3)]) } else { Tracks::new(tracks) };
@@ -2528,6 +2545,7 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
         return Err(NEWER_FORMAT.into());
     }
     *body = level as u32;
+    let fifths = level >= FIFTHS_BODY as u64;
     let kind = FrameKind::from_u8(r.u()? as u8).ok_or("bad frame")?;
     let mut net = Network::new_in(kind, f(4), f(12), false);
     net.right_hand = r.u()? == 1;
@@ -2537,7 +2555,7 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
         let id = net.alloc_node();
         let (x, y) = (quant(px + r.mm()?), quant(py + r.mm()?));
         (px, py) = (x, y);
-        let level = r.i()? as i8;
+        let level = lv_in(r, fifths)?;
         let flags = r.u()?;
         *unknown += (flags >> 1 != 0) as usize;
         net.set_node(id, Some(NodeData { x, y, level, flying: flags & 1 == 1 })).map_err(|e| format!("{e:?}"))?;
@@ -2736,7 +2754,7 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
         if a < 0 || b < 0 || a as usize >= n_nodes || b as usize >= n_nodes {
             return Err("bad edge".into());
         }
-        let (pis, thru) = pis_in(r, &net, a as usize, fl & 4 != 0, bytes.len())?;
+        let (pis, thru) = pis_in(r, &net, a as usize, fl & 4 != 0, bytes.len(), fifths)?;
         net.set_edge(id, Some(EdgeData { a: a as u32, b: b as u32, tracks, pis, built: fl & 1 != 0, off: fl & 2 != 0, thru, kind, sep: fl & 16 != 0, day: 0, limit: if fl & 8 != 0 { OLD_CROSSOVER_KMH } else { 0 }, ramp: 0, bundle: Default::default() })).map_err(|e| format!("{e:?}"))?;
         if fl & 8 != 0 {
             net.loaded_crossovers.push(id);
@@ -2961,7 +2979,7 @@ mod tests {
         let mut net = Network::new_in(FrameKind::Merc, -73.985, 40.758, true);
         for x in [0.0f64, 1000.0] {
             let n = net.alloc_node();
-            net.set_node(n, Some(NodeData { x, y: 0.0, level: 0, flying: false })).unwrap();
+            net.set_node(n, Some(NodeData { x, y: 0.0, level: Lv::of(0), flying: false })).unwrap();
             net.set_station(n, Some(StationData { platform: 2, name: format!("S{x}"), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: Default::default(), id: None })).unwrap();
         }
         let e = net.alloc_edge();
@@ -3035,15 +3053,15 @@ mod tests {
         let mut net = Network::new_in(kind, 4.9, 52.37, right_hand);
         for k in 0..8 {
             let n = net.alloc_node();
-            net.set_node(n, Some(NodeData { x: k as f64 * 1000.0, y: (k % 3) as f64 * 7.0, level: (k % 2) as i8, flying: k == 3 })).unwrap();
+            net.set_node(n, Some(NodeData { x: k as f64 * 1000.0, y: (k % 3) as f64 * 7.0, level: Lv::of((k % 2) as i8), flying: k == 3 })).unwrap();
         }
         let st = |name: &str, built, off, named, upgrades, one| StationData { platform: 160, name: name.into(), named, built, off, upgrades, berth: None, day: 0, one, fare: 0, own: String::new(), road: None, at: Default::default(), id: None };
         net.set_station(0, Some(st("A", true, false, true, super::super::upgrades::TERMINAL, 0))).unwrap();
         net.set_station(2, Some(st("B", false, true, false, 0, 2))).unwrap();
         net.set_station(7, Some(st("C", true, false, false, super::super::upgrades::ALL, 1))).unwrap();
-        let piece = |a: u32, b: u32, tracks: u8, oneway: u8, join: [u8; 2]| EdgeData { a, b, tracks: if tracks == 1 { Tracks::single(oneway, join.map(|c| Join::of_code(c).unwrap())) } else { Tracks::new(tracks) }, pis: vec![Pi { x: (a + b) as f64 * 500.0, y: 40.0, radius: 800.0, level: 0 }], built: a % 2 == 0, off: a == 3, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() };
+        let piece = |a: u32, b: u32, tracks: u8, oneway: u8, join: [u8; 2]| EdgeData { a, b, tracks: if tracks == 1 { Tracks::single(oneway, join.map(|c| Join::of_code(c).unwrap())) } else { Tracks::new(tracks) }, pis: vec![Pi { x: (a + b) as f64 * 500.0, y: 40.0, radius: 800.0, level: Lv::of(0) }], built: a % 2 == 0, off: a == 3, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() };
         let mut ds = vec![piece(0, 1, 2, 0, [0; 2]), piece(1, 2, 1, 0, [1, 2]), piece(2, 3, 1, 1, [0, 1]), piece(3, 4, 1, 2, [2, 0]), piece(4, 5, 1, 3, [0; 2]), piece(5, 6, 2, 0, [0; 2]), piece(5, 6, 2, 0, [0; 2]), piece(6, 7, 2, 0, [0; 2])];
-        ds[4].thru = vec![Pi { x: 4500.0, y: 30.0, radius: 0.0, level: 0 }];
+        ds[4].thru = vec![Pi { x: 4500.0, y: 30.0, radius: 0.0, level: Lv::of(0) }];
         ds[5].kind = TrackKind::Tram;
         ds[6].kind = TrackKind::HighSpeed;
         ds[7].sep = true;
@@ -3056,6 +3074,51 @@ mod tests {
         net.set_bundle_of(6, super::super::net::Bundle { id: q, slot: 1 });
         net.bundles_known = true;
         net
+    }
+
+    /// T-4754: from body level 10 a node's and a vertex's level are in fifths. A body level 9 save, its levels whole, loads
+    /// to the same network and writes again at 10; a 0.4 and a 0.6 come back as they were.
+    #[test]
+    fn levels_in_fifths_from_body_level_10() {
+        let net = varied(FrameKind::Merc, true);
+        assert!(net.node_level.iter().any(|&l| l == 1), "a node a level up");
+        let b8 = encode(&net);
+        assert_eq!(b8[20] as u32, BODY_LEVEL);
+        // the same network at the body level before (T-3973's, 9): its node levels whole (its vertices are at 0, written alike in both)
+        let mut b7 = b8.clone();
+        b7[20] = (BODY_LEVEL - 1) as u8;
+        let mut r = R(&b8, 20);
+        for _ in 0..3 { r.u().unwrap(); }
+        for _ in 0..r.u().unwrap() {
+            r.mm().unwrap();
+            r.mm().unwrap();
+            let at = r.1;
+            let v = r.i().unwrap();
+            let mut whole = W(vec![]);
+            whole.i(v / 5);
+            assert!(v % 5 == 0 && r.1 == at + 1 && whole.0.len() == 1);
+            b7[at] = whole.0[0];
+            r.u().unwrap();
+        }
+        assert_ne!(b7, b8);
+        let (back, unread) = decode_read(&b7).unwrap();
+        assert_eq!(unread, 0);
+        assert_eq!(back.node_level, net.node_level);
+        assert_eq!(encode(&back), b8);
+        // fifths: nodes at 0.4 and 0.6, a vertex at 0.6
+        let mut frac = varied(FrameKind::Merc, true);
+        for (n, f) in [(1u32, 2i16), (2, 3)] {
+            let d = frac.node_data(n).unwrap();
+            frac.set_node(n, Some(NodeData { level: Lv::of_fifths(f), ..d })).unwrap();
+        }
+        let mut d = frac.edge_data(1).unwrap();
+        d.pis[0].level = Lv::of_fifths(3);
+        frac.set_edge(1, Some(d)).unwrap();
+        let bytes = encode(&frac);
+        let (back, unread) = decode_read(&bytes).unwrap();
+        assert_eq!(unread, 0);
+        assert_eq!((back.node_level[1], back.node_level[2], back.edge_data(1).unwrap().pis[0].level), (Lv::of_fifths(2), Lv::of_fifths(3), Lv::of_fifths(3)));
+        assert_eq!(encode(&back), bytes);
     }
 
     /// T-3953: an old save (TWT4 to TWT6) converts to TWT7 holding everything it held, and a TWT7 save reads whole
@@ -3092,7 +3155,7 @@ mod tests {
         let mut net = Network::new_in(FrameKind::Equirect, 4.9, 52.37, true);
         for (x, y) in [(0.0, 0.0), (60.0, 6.0), (0.0, 8.0), (60.0, 14.0)] {
             let n = net.alloc_node();
-            net.set_node(n, Some(NodeData { x, y, level: 0, flying: false })).unwrap();
+            net.set_node(n, Some(NodeData { x, y, level: Lv::of(0), flying: false })).unwrap();
         }
         for (a, b) in [(0, 1), (2, 3)] {
             let e = net.alloc_edge();
@@ -3353,7 +3416,7 @@ mod tests {
         for tag in &written {
             assert!(BLOCKS.iter().any(|b| &b[..] == tag.as_bytes()), "block {tag} is written but not in BLOCKS");
         }
-        assert_eq!((LEVEL, BLOCKS.len()), (52, 52), "a new block raises LEVEL: raise it, then update this pin");
+        assert_eq!((LEVEL, BLOCKS.len()), (54, 52), "a new block raises LEVEL: raise it, then update this pin");
     }
 
     /// T-4550 (level 44): the moved trains' block follows the held rows' (T-3742, level 43). A level 43 save loads whole at

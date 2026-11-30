@@ -76,3 +76,24 @@ fn t4112_a_station_far_from_a_ramp_leaves_it_where_it_was() {
     assert_ne!(t.add_station(2, q, x, y, 60, "S".into()), 0);
     assert_eq!(t.issue_kinds(), "StationGroundOverWater");
 }
+
+/// T-4754: street tram track skips the water check on its edge, so a station on it is refused over water at any height
+/// nearer the ground than a whole level, 0.4 and 0.6 too, and passes at level 1.
+#[test]
+fn t4754_a_station_at_a_fraction_over_water_is_refused() {
+    for (level, refused) in [(0.0, true), (0.4, true), (0.6, true), (-0.6, true), (1.0, false)] {
+        let mut t = TrackApi::new(-73.985, 40.758, true);
+        t.set_cash(1e9);
+        water(&mut t, 1000.0, 1500.0);
+        t.set_route_kind(2);
+        let (bx, by) = base(&t);
+        assert_eq!(t.add_route(&[0.0, 0.0, bx, by, level, 0.0, 0.0, bx + 3000.0, by, level], &[], 2, false), 0, "at {level}: {}", t.issues());
+        let q = alive(&t)[0];
+        let (x, y, _) = crate::track::geom::pos_at(t.w.net.edge_pieces(q), 1250.0);
+        let code = t.add_station(2, q, x, y, 60, "S".into());
+        assert_eq!(code != 0, refused, "at {level}: {}", t.issues());
+        if refused {
+            assert_eq!(t.issue_kinds(), "StationGroundOverWater", "at {level}");
+        }
+    }
+}

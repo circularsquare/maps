@@ -3284,6 +3284,8 @@
   "widgets.level": "Screen reader name of a track level button. level: its label, e.g. \"+1\" or \"0\".",
   "widgets.levelDown": "Hover and screen reader name of the down arrow beside the track level (Settings' Track levels set to Any level): one level lower.",
   "widgets.levelUp": "Hover and screen reader name of the up arrow beside the track level (Settings' Track levels set to Any level): one level higher.",
+  "widgets.levelDownTip": "Hover of the down arrow beside the track level (Settings' Track levels set to Any level): the name on one line, then what Shift+click does, 0.2 of a level lower.",
+  "widgets.levelUpTip": "Hover of the up arrow beside the track level (Settings' Track levels set to Any level): the name on one line, then what Shift+click does, 0.2 of a level higher.",
   "widgets.levelAndUp": "Hover of the +5 button of Settings' Show levels while Track levels is Any level: hiding it hides every level from +5 up. level: \"+5\".",
   "widgets.levelAndDown": "Hover of the −5 button of Settings' Show levels while Track levels is Any level: hiding it hides every level from −5 down. level: \"−5\".",
   "widgets.more": "Screen reader name of the plus button of a number stepper. label: what the stepper sets, lowercase, e.g. \"fare scale\".",

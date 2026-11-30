@@ -2,6 +2,7 @@
 //! track a stop with no passing loop.
 
 use super::*;
+use crate::track::lv::Lv;
 use crate::track::capacity::ResKind;
 use std::f64::consts::PI;
 
@@ -205,9 +206,9 @@ fn on_one_way_single_track() {
 fn rebuilding_the_track() {
     let (mut a, [_, mid, _]) = run(true, 2, Some(-10.0), true);
     let edges: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect();
-    assert_eq!(a.rebuild_pieces(&edges, &[], 99, 0, 1), 0, "{}", a.issue_kinds());
+    assert_eq!(a.rebuild_pieces(&edges, &[], 99.0, 0, 1), 0, "{}", a.issue_kinds());
     assert_eq!(a.station_one(mid), 2, "a stop with no passing");
-    assert_eq!(a.rebuild_pieces(&edges, &[], 99, 0, 2), 0, "{}", a.issue_kinds());
+    assert_eq!(a.rebuild_pieces(&edges, &[], 99.0, 0, 2), 0, "{}", a.issue_kinds());
     assert_eq!(a.station_one(mid), 0, "both tracks");
 }
 
@@ -283,8 +284,8 @@ fn a_one_platform_station_pays_six_tenths_upkeep() {
     assert!((up(&single, mid_s) - up(&two, mid2)).abs() < 1e-9, "single track with a passing loop");
     // underground
     let mut two = two;
-    two.w.net.node_level[mid2 as usize] = -1;
-    one.w.net.node_level[mid1 as usize] = -1;
+    two.w.net.node_level[mid2 as usize] = Lv::of(-1);
+    one.w.net.node_level[mid1 as usize] = Lv::of(-1);
     assert!((up(&two, mid2) - UG * ECONOMY / 1e6).abs() < 1e-9);
     assert!((up(&one, mid1) - SHARE * up(&two, mid2)).abs() < 1e-9);
 }

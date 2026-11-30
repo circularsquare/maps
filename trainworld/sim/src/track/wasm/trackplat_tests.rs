@@ -159,7 +159,7 @@ fn t4035_anchor_on_three_tracks() {
     let mid = a.w.net.edge_len[e as usize] / 2.0;
     let (px, py, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(e), mid);
     let s = a.w.net.alloc_node();
-    assert_eq!(a.run(Op::Node { id: s, data: Some(crate::track::net::NodeData { x: px, y: py, level: 0, flying: false }) }), 0);
+    assert_eq!(a.run(Op::Node { id: s, data: Some(crate::track::net::NodeData { x: px, y: py, level: Lv::of(0), flying: false }) }), 0);
     let at = [1u8, 2].map(|k| Some(PlatformAt::On { piece: e, key: k, mid }));
     let st = StationData { platform: 200, name: "S".into(), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: at.into(), id: None };
     assert_eq!(a.run(Op::Station { node: s, data: Some(st) }), 0, "{}", a.issues());

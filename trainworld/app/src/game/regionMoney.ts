@@ -19,7 +19,7 @@ import { runFactorOf } from "./income";
 import { groundDist, packToLngLat } from "./coords";
 import { lineFareMul } from "./fareCurve";
 import { boatOf } from "./boats";
-import { TRACK_SPECS, TRAM_STOP_UPKEEP } from "./trackKinds";
+import { blendLevels, TRACK_SPECS, TRAM_STOP_UPKEEP } from "./trackKinds";
 import { lineFares } from "./fareInEffect";
 import { stopsById, world } from "./world";
 import { builtShare } from "./oneTrack";
@@ -148,8 +148,11 @@ export const lineRunFactor = (num: number): number => runFactorOf(lineShares.val
  * blueprint, `plannedSlots`, left out). */
 export function edgeUpkeep(e: { built: boolean; tracks: number; ways?: number[]; plannedSlots?: number[]; hsr?: boolean; kind?: number; lengthM: number; levelMin: number; levelMax: number }, m: Pick<MoneyState, "upkeepTrackKm" | "upkeepViaductKm" | "upkeepCutKm" | "upkeepBoredKm" | "upkeepSingle" | "upkeepHsr" | "economy">): number {
   if (!e.built) return 0;
-  // T-1931: the dearest structure the edge touches, as the track model counts it
-  const rate = e.levelMin <= -2 ? m.upkeepBoredKm : e.levelMin === -1 ? m.upkeepCutKm : e.levelMax > 0 ? m.upkeepViaductKm : m.upkeepTrackKm;
+  // T-1931: the dearest structure the edge touches, as the track model counts it (`cost::upkeep_km_along`); T-4754: a height
+  // between two levels pays the two either side blended. The rate only falls toward the ground and rises away from it, so the
+  // dearest height is one of the edge's two ends.
+  const at = (l: number) => blendLevels(l, (w) => w <= -2 ? m.upkeepBoredKm : w === -1 ? m.upkeepCutKm : w > 0 ? m.upkeepViaductKm : m.upkeepTrackKm);
+  const rate = Math.max(at(e.levelMin), at(e.levelMax), m.upkeepTrackKm);
   return (e.lengthM / 1000) * rate * builtShare(e.tracks, e.ways, e.plannedSlots, m.upkeepSingle) * (e.hsr ? m.upkeepHsr : e.kind ? TRACK_SPECS[e.kind === 4 ? "busway" : e.kind === 2 ? "streetTram" : "tram"].upkeep : 1) * m.economy;
 }
 /** T-1502: a bus route's road km by region, each piece of the route's own points (about 200 m of it) to the region
@@ -198,7 +201,7 @@ export const stationUpkeepOf = (m: Pick<MoneyState, "upkeepStation" | "upkeepSta
 export const nodeUpkeepOf = (m: Pick<MoneyState, "upkeepStation" | "upkeepStationUnder" | "upkeepOnePlatform" | "upkeepPort" | "economy">, s: { level: number; tram?: boolean; brt?: boolean; onePlatform?: boolean; port?: unknown; upgradeUpkeep?: number }) =>
   (s.port ? (m.upkeepPort ?? 0) * m.economy : stationUpkeepOf(m, s)) + (s.upgradeUpkeep ?? 0);
 export const stationUpkeep = (m: Pick<MoneyState, "upkeepStation" | "upkeepStationUnder" | "economy">, level: number) =>
-  (level < 0 ? m.upkeepStationUnder : m.upkeepStation) * m.economy;
+  blendLevels(level, (w) => (w < 0 ? m.upkeepStationUnder : m.upkeepStation)) * m.economy;
 
 /** Each edge midpoint's zone, kept while the edge's ends and the zone boundaries stay (T-1209). */
 const midZones = new Map<number, { lng: number; lat: number; zone: string }>();
