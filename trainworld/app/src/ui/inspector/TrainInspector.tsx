@@ -19,7 +19,7 @@ import { TrainStops } from "./TrainStops";
 import { Speedometer } from "./Speedometer";
 import { profileLine, profileRun } from "../../map/profiles";
 import { scheduleShown } from "./SchedulePanel";
-import { MOVES_SHOWN, pickedTrain } from "./trainPick";
+import { pickedTrain } from "./trainPick";
 
 export function TrainInspector({ line, profile, dep }: { line: string; profile: number; dep: number }) {
   const w = world.value;
@@ -42,8 +42,8 @@ export function TrainInspector({ line, profile, dep }: { line: string; profile: 
       <div class="title">
         <Chip line={l} size="lg" />
         <span class="name">{t("trainInspector.title", { name: nameBeforeNoun(l.name, vehicleOf(st)), vehicle: vehicleOf(st) })}</span>
-        {MOVES_SHOWN && <button class="btn icon" data-tip={t("schedulePanel.open")} aria-label={t("schedulePanel.open")}
-          onClick={() => { pickedTrain.value = { line: l.num, run, dep }; scheduleShown.value = { kind: "line", line: l.id }; }}><Icon.timetable /></button>}
+        <button class="btn icon" data-tip={t("schedulePanel.open")} aria-label={t("schedulePanel.open")}
+          onClick={() => { pickedTrain.value = { line: l.num, run, dep }; scheduleShown.value = { kind: "line", line: l.id }; }}><Icon.timetable /></button>
         <button class={"btn icon" + (following.value ? " on" : "")} aria-pressed={following.value} onClick={toggleFollow}
           data-tip={t(following.value ? "trainInspector.unfollow" : "trainInspector.follow", { vehicle: vehicleOf(st) })}
           aria-label={t(following.value ? "trainInspector.unfollow" : "trainInspector.follow", { vehicle: vehicleOf(st) })}>

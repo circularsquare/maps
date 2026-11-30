@@ -30,7 +30,7 @@ import { lineTrips, type MovedBy } from "./lineTrips";
 import { movedText, TrainMove } from "./TrainMove";
 import type { Shared } from "./mareyShare";
 import { ONLY_TIP, OnlyIcon } from "./stopOnly";
-import { dayKind, MOVES_SHOWN, pickedOf, pickedTrain } from "./trainPick";
+import { dayKind, pickedOf, pickedTrain } from "./trainPick";
 import { groupLook, groupTable, lineRows, type TtLayout } from "./ttRows";
 
 const DAY = 86400, HOUR = 3600;
@@ -452,7 +452,7 @@ function dayChoice(l: LineInput, st: LineStats): { todayRow: number; otherDay: n
  * from its local midnight), null for today. Read by the table, the chart and the board. */
 export function dayViewStart(l: LineInput, st: LineStats): number | null {
   const kind = dayKind.value;
-  if (!MOVES_SHOWN || kind === null) return null;
+  if (kind === null) return null;
   const { todayRow, otherDay } = dayChoice(l, st);
   return otherDay !== null && kind !== todayRow ? otherDay * DAY - (st.shift ?? 0) : null;
 }
@@ -509,7 +509,7 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   const hot = useMemo(() => signal<string | null>(null), []);
   const colAt = useMemo(() => new Map(cols.map((c, i) => [c.key, i])), [cols]);
   // T-4555: the picked train found again in each answer (trainPick.ts); one of the other way turns the table round to it
-  const sel = MOVES_SHOWN ? pickedTrain.value : null;
+  const sel = pickedTrain.value;
   const found = useMemo(() => (sel && both ? pickedOf(sel, both[0].concat(both[1])) : null), [sel, both]);
   useEffect(() => {
     if (!sel || !both) return;
@@ -691,7 +691,7 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   // trains come through `onPick`)
   const onClick = (e: MouseEvent) => {
     const el = e.target as Element, sc = scroller.current;
-    if (!MOVES_SHOWN || dragged.current || el.closest?.(".marey-layer") || el.closest?.(".tt-move")) return;
+    if (dragged.current || el.closest?.(".marey-layer") || el.closest?.(".tt-move")) return;
     // nor a click on the table's own scrollbars
     if (el === sc && (e.offsetX >= sc.clientWidth || e.offsetY >= sc.clientHeight)) return;
     const k = el.closest?.(".tt-body [data-k]")?.getAttribute("data-k") ?? (!lanes && el.closest?.(".tt-head") ? bulletAt(e).k : null);
@@ -704,7 +704,7 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
     const { k, tip } = bulletAt(e);
     const head = e.currentTarget as HTMLElement;
     if ((head.getAttribute("data-tip") ?? "") !== tip) head.setAttribute("data-tip", tip);
-    if (MOVES_SHOWN) head.style.cursor = k === null ? "" : "pointer";
+    head.style.cursor = k === null ? "" : "pointer";
     if (hot.value !== k) hot.value = k;
   };
 
@@ -778,7 +778,7 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
     <div class="tt">
       <div class="sp-tabs">
         <Segmented<number> options={[[down, label(down)], [1 - down, label(1 - down)]]} value={dir} onChange={(d) => { setPick(d); pickedTrain.value = null; }} />
-        {MOVES_SHOWN && otherDay !== null && (
+        {otherDay !== null && (
           <Segmented<number> options={[[0, t("schedule.weekdays")], [1, t("schedule.weekends")]]} value={viewing === null ? todayRow : 1 - todayRow}
             onChange={(k) => { dayKind.value = k === todayRow ? null : k; pickedTrain.value = null; }} />
         )}
@@ -815,7 +815,7 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
       <div class="tt-chart" {...grab}>
         {vw > 0 && scale > 0 && (
           <Chart hot={hot} key={axis.num} l={axis} st={st} links={links} width={vw + PAD_R} plotH={plotH} group={group} dir={dir}
-            win={win} view={{ t0: day0 + left / scale, k: scale }} picked={picked} onPick={MOVES_SHOWN ? onChartPick : undefined} />
+            win={win} view={{ t0: day0 + left / scale, k: scale }} picked={picked} onPick={onChartPick} />
         )}
       </div>
     </div>

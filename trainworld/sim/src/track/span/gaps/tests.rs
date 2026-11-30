@@ -95,9 +95,9 @@ fn dirty_demand_lines_take_a_nudged_shared_stretch() {
     assert!(a.dirty_demand_lines().is_empty(), "from what was sent last");
 }
 
-/// T-4543: with the switch off (as shipped) the same nudges send no factor and call for no calculation.
+/// T-4543: with the gap and the waits off (`TrackWorld::gap_on`) the same nudges send no factor and call for no calculation.
 #[test]
-fn real_gaps_are_off_until_switched_on() {
+fn real_gaps_can_be_switched_off() {
     let (mut a, l5) = two_lines_on_one_track(false);
     assert_eq!(a.nudge_row(l5, 0, 120.0, false), 0);
     assert!(a.shared_gaps().is_empty());
@@ -107,7 +107,7 @@ fn real_gaps_are_off_until_switched_on() {
 
 fn two_lines_on_one_track(on: bool) -> (TrackApi, u32) {
     let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.set_real_gaps(on);
+    a.w.gap_on = on;
     a.set_cash(1e6);
     let free = |x: f64, y: f64| [0.0, 0.0, x, y, 0.0];
     let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(6000.0, 0.0).iter()).copied().collect();

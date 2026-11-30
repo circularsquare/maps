@@ -21,7 +21,7 @@ fn gap_pass_timing_on_a_real_save() {
     let mut a = TrackApi::new(-73.985, 40.758, true);
     assert!(a.load(&bytes), "not a save");
     a.set_unlimited(true);
-    a.set_real_gaps(true);
+    a.w.gap_on = true;
     let w = &mut a.w;
     // TW_GAP_AUTO=1: auto-space on for every line (T-4554)
     if std::env::var("TW_GAP_AUTO").is_ok() {

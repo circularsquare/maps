@@ -54,7 +54,7 @@ impl TrackApi {
     /// factor on the evenly spaced wait is past 1, the line, `[(period * 2 + run) * n + stop]` (`line_span`'s layout)
     /// and the factor. Kept as what demand was sent, which `dirty_demand_lines` measures a moved wait from.
     pub fn shared_gaps(&mut self) -> Vec<f32> {
-        if !self.real_gaps {
+        if !self.w.gap_on {
             self.gaps = Default::default();
             return vec![];
         }
@@ -67,7 +67,7 @@ impl TrackApi {
     /// stretch it leaves on, `[run, mean wait s, wait s if evenly spaced, other line count, their lines...]`. Empty
     /// while the real-gap waits are off (what it shows is what demand takes), and where the stop is on no shared stretch.
     pub fn station_wait(&self, line: u32, node: u32, q: u32) -> Vec<f64> {
-        if !self.real_gaps {
+        if !self.w.gap_on {
             return vec![];
         }
         let mut out = vec![];
@@ -76,11 +76,6 @@ impl TrackApi {
             out.extend(w.lines.iter().map(|&l| l as f64));
         }
         out
-    }
-    /// T-4543: switch the waits from real gaps (`shared_gaps`) on or off; off at first.
-    pub fn set_real_gaps(&mut self, on: bool) {
-        self.real_gaps = on;
-        self.w.gap_on = on;
     }
     /// All phase tables: 4 floats per phase (t, s, v, a). notes/T-040.md "Keyframes".
     pub fn phases(&self) -> Vec<f32> {

@@ -40,7 +40,7 @@ fn built_days(days: &[u32]) -> Vec<i32> {
 
 #[wasm_bindgen]
 pub struct TrackApi {
-    w: TrackWorld,
+    pub(crate) w: TrackWorld,
     last: Option<EditResult>,
     /// T-4113: what the edits since `take_touched` touched
     touched: touched::Touched,
@@ -195,9 +195,6 @@ pub struct TrackApi {
     spans: Vec<Option<(u64, Vec<f32>)>>,
     /// T-4514: the shared stretches demand's network was last sent (`shared_gaps`), which a moved wait is measured from.
     gaps: crate::track::span::gaps::Sent,
-    /// T-4543: waits on shared stretches from the real gaps (T-4514) are off until `set_real_gaps(true)` (T-4559): with it
-    /// off `shared_gaps` sends nothing and no edit calls for a wait that moved, so demand runs as before.
-    real_gaps: bool,
     /// Game seconds now (`set_now`; NaN until the worker sets it: edits then re-space at once).
     now: f64,
     /// Game seconds after `now` the next edit takes effect (`set_edit_lead`, T-1071), and when the
@@ -516,7 +513,6 @@ impl TrackApi {
             boarding: Boarding::default(),
             spans: vec![],
             gaps: Default::default(),
-            real_gaps: false,
             now: f64::NAN,
             lead: 0.0,
             edit_at: f64::NAN,

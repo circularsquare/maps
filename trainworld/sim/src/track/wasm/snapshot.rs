@@ -72,7 +72,7 @@ impl TrackApi {
         if !r.dirty.service.demand.is_empty() {
             return r.dirty.service.demand.clone();
         }
-        if !self.real_gaps {
+        if !self.w.gap_on {
             return vec![];
         }
         self.gaps.moved(&self.w.net, &self.w.svc, &r.dirty.lines)
@@ -80,7 +80,7 @@ impl TrackApi {
     /// T-4514: of `lines`, those on a shared stretch whose wait moved past `span::gaps::MOVE_S` since `shared_gaps`:
     /// for services worked out after their edit's answer (`take_settled_demand`'s).
     pub fn gaps_moved(&self, lines: &[u32]) -> Vec<u32> {
-        if !self.real_gaps {
+        if !self.w.gap_on {
             return vec![];
         }
         self.gaps.moved(&self.w.net, &self.w.svc, lines)

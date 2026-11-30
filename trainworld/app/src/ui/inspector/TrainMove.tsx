@@ -5,7 +5,6 @@ import { useEffect } from "preact/hooks";
 import { t, tList } from "../../i18n";
 import { edit, world } from "../../game/world";
 import type { LineInput } from "../../game/types";
-import { MOVES_SHOWN } from "./trainPick";
 import { useClockQuery } from "../useClockQuery";
 import { moveKey, moveLimit, movesSeen, pendingMove, stepMove, type MoveLimit, type MoveTarget } from "../../game/trainMove";
 import { Check, Stepper } from "../widgets";
@@ -41,7 +40,7 @@ export function movedText(moved: number): string {
 export function ResetMoves({ l }: { l: LineInput }) {
   const w = world.value;
   const n = useClockQuery({ what: "lineMoveCount", line: l.num }, [l.num, w?.version], (d) => d[0] ?? 0) ?? 0;
-  if (!MOVES_SHOWN || n <= 0) return null;
+  if (n <= 0) return null;
   return (
     <button type="button" class="btn text mini" onClick={() => { pendingMove.value = null; void edit({ op: "resetMoves", line: l.num }, false, true); }}>
       {t("trainMove.reset", { count: n })}
@@ -55,7 +54,7 @@ export function AutoSpace({ l, shares }: { l: LineInput; shares: boolean }) {
   const w = world.value;
   const on = useClockQuery({ what: "lineAutospace", line: l.num }, [l.num, w?.version], (d) => (d[0] ?? 0) > 0) ?? false;
   const st = w?.lineStats[l.id];
-  if (!MOVES_SHOWN || !shares || st?.loop) return null;
+  if (!shares || st?.loop) return null;
   return (
     <Check checked={on} tip={t("trainMove.autoSpaceTip")} onChange={(v) => { pendingMove.value = null; void edit({ op: "autoSpace", line: l.num, on: v }, false, true); }}>
       {t("trainMove.autoSpace")}

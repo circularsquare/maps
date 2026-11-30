@@ -6,10 +6,6 @@
 
 import { signal } from "@preact/signals";
 
-/** Single trains (T-4511) stay off for players until T-4559 switches them on with the real-gap waits and the 90 s
- * gap; `?moves` in the address shows them for checks. */
-export const MOVES_SHOWN = typeof location !== "undefined" && new URLSearchParams(location.search).has("moves");
-
 /** A train as the timetable reads it: its line's number, its run and its departure from its first stop, game seconds
  * (`TrackApi.line_trips`'s, moves included); `at` its departure in its line's pattern, which no move changes (T-4556). */
 export interface TrainAt { line: number; run: number; dep: number; at?: number }

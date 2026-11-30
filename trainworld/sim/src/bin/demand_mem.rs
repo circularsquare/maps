@@ -10,7 +10,7 @@
 //! solve, which has no market).
 //!
 //! T-4514: `--save FILE` (a save's network bytes, `checks/save_net.py`) solves its train and tram lines as the clock worker
-//! packs them (no buses or ferries); `--gaps` adds their shared stretches' factors, `--meta FILE` writes each line's id,
+//! packs them (no buses or ferries); `--gaps` adds their shared stretches' factors, `--no-gap` leaves the 90 s gap off and `--auto-space` turns every line's on (T-4559), `--meta FILE` writes each line's id,
 //! name and largest factor, and `T4514_DEBUG=1` prints each period's factors and the morning's stretches.
 //!
 //! `--parts` prints each population's structures (`mem_parts`) after the solve; `--stages` marks each population's
@@ -125,7 +125,7 @@ fn main() {
     // (`st_ll`, `line_n`, `stops`, `times`, `tph`, `cars`, `catch_n`, `catch_ll`; longitude and latitude)
     // T-4514: `--save FILE`, a save's network bytes (`checks/save_net.py`), its train and tram lines; with `--gaps` their
     // shared stretches' factors (`span::gaps`), and `--meta FILE` per line its track id, name and largest factor
-    let from_save = get("--save").map(|p| save_net(&std::fs::read(p).unwrap(), args.iter().any(|a| a == "--gaps")));
+    let from_save = get("--save").map(|p| save_net(&std::fs::read(p).unwrap(), args.iter().any(|a| a == "--gaps"), !args.iter().any(|a| a == "--no-gap"), args.iter().any(|a| a == "--auto-space")));
     let gaps: Vec<f32> = from_save.as_ref().map_or(vec![], |s| s.2.clone());
     if let (Some(s), Some(path)) = (from_save.as_ref(), get("--meta")) {
         std::fs::write(path, s.3.iter().map(|(id, name, f)| format!("{id}\t{name}\t{f}\n")).collect::<String>()).unwrap();
@@ -349,10 +349,31 @@ fn main() {
 /// times per run and period (hop plus the dwell before it) and trains an hour per period, its cars; with `with_gaps`,
 /// per period and route node its shared stretch's factor (`span::gaps`, as `TrackApi::shared_gaps` sends), else none;
 /// per line its track id, name and largest factor.
-fn save_net(raw: &[u8], with_gaps: bool) -> (RealNet, Vec<f64>, Vec<f32>, Vec<(u32, String, f32)>) {
+fn save_net(raw: &[u8], with_gaps: bool, gap_on: bool, auto: bool) -> (RealNet, Vec<f64>, Vec<f32>, Vec<(u32, String, f32)>) {
     use trainworld_sim::track::frame::FrameKind;
     use trainworld_sim::track::{save, span::gaps, world::TrackWorld};
-    let w = TrackWorld::new(save::decode(&save::convert_frame(raw, FrameKind::Merc).unwrap()).unwrap());
+    let mut w = TrackWorld::new(save::decode(&save::convert_frame(raw, FrameKind::Merc).unwrap()).unwrap());
+    // T-4559: the world loads with the 90 s gap on; `--no-gap` works the service out without it, `--auto-space` with every line's auto-space on
+    if !gap_on || auto {
+        w.gap_on = gap_on;
+        for l in 0..w.net.line_count() {
+            if auto && w.net.line_ok(l as u32) {
+                w.net.set_autospace(l, true);
+            }
+        }
+        w.reload();
+    }
+    {
+        use trainworld_sim::track::moves::MoveKind;
+        let (mut g, mut a, mut lines) = (0, 0, 0);
+        for l in 0..w.svc.lines.len() {
+            let m = w.svc.moves_of(l);
+            g += m.iter().filter(|x| x.kind == MoveKind::Gap).count();
+            a += m.iter().filter(|x| x.kind == MoveKind::Auto).count();
+            lines += m.iter().any(|x| x.kind.derived()) as usize;
+        }
+        println!("gap moves {g}, auto-space moves {a}, on {lines} lines; pairs left under 90 s {}", w.gap_left);
+    }
     let frame = w.net.frame();
     let slot = w.net.period_slot();
     let (mut ll, mut node_st) = (vec![], std::collections::HashMap::new());
