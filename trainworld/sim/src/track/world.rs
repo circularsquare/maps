@@ -3363,14 +3363,14 @@ impl TrackWorld {
             let Some(mut d) = net.line_data(l) else { continue };
             let twin = net.twin_line(l);
             match net.twin_plan(l) {
-                Ok((stops, path)) => {
+                Ok((stops, path, plats)) => {
                     if !split {
                         super::twin::halve(&mut d);
                         d.twin = Twin::Parent { split: true };
                         ops.push(Op::Line { id: l, data: Some(d.clone()) });
                     }
                     let was = twin.and_then(|t| net.line_data(t));
-                    let mut want = super::twin::twin_data(l, &d, stops, path, was.as_ref().filter(|_| split));
+                    let mut want = super::twin::twin_data(l, &d, stops, path, plats, was.as_ref().filter(|_| split));
                     match twin {
                         Some(t) => {
                             kept.push(t);

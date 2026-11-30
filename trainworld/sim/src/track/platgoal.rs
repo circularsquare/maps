@@ -266,9 +266,15 @@ impl Network {
     }
 
     /// Where a run over `stops` (its own order) and `path` stops at stations with two or more platforms serving the way
-    /// it arrives: station, port side and platform key, the first for each station and side. A run's first stop is
-    /// where it stands first, having turned there (`first_stop_point`, its side the one it leaves by).
+    /// it arrives (`run_places`, at those).
     pub fn run_plats(&self, stops: &[u32], path: &[PathEntry], rules: StopRules) -> Vec<(u32, u8, u8)> {
+        self.run_places(stops, path, rules).into_iter().filter(|&(s, side, _)| self.side_places(s, side).len() > 1).collect()
+    }
+
+    /// Where a run over `stops` (its own order) and `path` stops at stations whose platforms name their tracks:
+    /// station, port side and platform key, the first for each station and side. A run's first stop is where it stands
+    /// first, having turned there (`first_stop_point`, its side the one it leaves by).
+    pub fn run_places(&self, stops: &[u32], path: &[PathEntry], rules: StopRules) -> Vec<(u32, u8, u8)> {
         let mut out: Vec<(u32, u8, u8)> = vec![];
         if path.is_empty() || !stops.iter().any(|&s| self.node_ok(s) && self.by_track(s)) {
             return out;
@@ -287,7 +293,7 @@ impl Network {
                 self.arrive_side(pin).and_then(|side| Some((side, self.arrive_place(s, side, self.track_of(pin)?)?)))
             };
             if let Some((side, place)) = got {
-                if !out.iter().any(|x| (x.0, x.1) == (s, side)) && self.side_places(s, side).len() > 1 {
+                if !out.iter().any(|x| (x.0, x.1) == (s, side)) {
                     out.push((s, side, place));
                 }
             }
@@ -364,6 +370,13 @@ impl Network {
     /// Line `l`'s platform picks as its path and its return run stop now (`run_plats`), run 0's first: what the
     /// reconcile after an edit and a load sets (notes/T-4758.md "The path wins").
     pub fn plats_now(&self, l: u32) -> Vec<(u32, u8, u8)> {
+        let out: Vec<(u32, u8, u8)> = self.line_places(l).into_iter().filter(|&(s, side, _)| self.side_places(s, side).len() > 1).collect();
+        super::net::tidy_plats(&out, self.line_stops(l))
+    }
+
+    /// Where rail line `l`'s path and its return run stop at stations whose platforms name their tracks (`run_places`),
+    /// run 0's first, the first for each station and side.
+    pub fn line_places(&self, l: u32) -> Vec<(u32, u8, u8)> {
         if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) {
             return vec![];
         }
@@ -371,17 +384,17 @@ impl Network {
         if !stops.iter().any(|&s| self.node_ok(s) && self.by_track(s)) {
             return vec![];
         }
-        let mut out = self.run_plats(stops, path, rules);
+        let mut out = self.run_places(stops, path, rules);
         if !self.runs_once(l, stops, path) {
             if let Some((own, back)) = self.back_run(l) {
-                for x in self.run_plats(&own, &back, rules) {
+                for x in self.run_places(&own, &back, rules) {
                     if !out.iter().any(|y| (y.0, y.1) == (x.0, x.1)) {
                         out.push(x);
                     }
                 }
             }
         }
-        super::net::tidy_plats(&out, stops)
+        out
     }
 
     /// Every rail line's picks set to `plats_now`, with no undo (a load, a running-side switch): whether any changed.

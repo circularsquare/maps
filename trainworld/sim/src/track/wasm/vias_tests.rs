@@ -165,5 +165,5 @@ fn a_twin_holds_no_waypoints() {
     assert_eq!(a.add_line_via(l, far, 0, 0.5), 0, "{}", a.issues());
     let d = a.w.net.line_data(l).unwrap();
     assert_eq!(d.vias.len(), 1);
-    assert!(crate::track::twin::twin_data(l, &d, d.stops.clone(), d.path.clone(), None).vias.is_empty());
+    assert!(crate::track::twin::twin_data(l, &d, d.stops.clone(), d.path.clone(), vec![], None).vias.is_empty());
 }

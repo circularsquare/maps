@@ -1,13 +1,15 @@
 //! T-3333 (notes/T-3333.md): a rail line run on both pairs of quad track. The player's switch is on
-//! the line (`Twin::Parent`); the sim keeps a hidden second line (`Twin::Of`) on the stations beside
-//! its stops, on the other pair, in step with it inside every edit (`TrackWorld::twin_ops`). Each runs
+//! the line (`Twin::Parent`); the sim keeps a hidden second line (`Twin::Of`) on the other pair, in step
+//! with it inside every edit (`TrackWorld::twin_ops`): at each stop the same station's other platform
+//! the line's way where it has one (T-3970, a quad drawn as one piece), else the station beside. Each runs
 //! one pair's trains, so the line's stored counts, rates and headways are one pair's while it is
 //! split; the app shows the two added up. Capacity, timetables, boarding, money and demand see two
 //! ordinary lines.
 
-use crate::track::net::PathEntry;
+use crate::track::net::{PathEntry, StopRules};
 use super::geom;
 use super::net::{LineData, Network};
+use super::platgoal::picks_at;
 
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -26,7 +28,7 @@ pub enum Twin {
 pub enum Why {
     /// Not a rail line with two stops or more.
     NotRail,
-    /// Stop `k` has no station beside it on another track.
+    /// Stop `k` has no other platform the line's way, at its station or a station beside it on another track.
     Stop(usize),
     /// No track joins the stations beside stops `k` and `k + 1` in order.
     Hop(usize),
@@ -135,9 +137,12 @@ impl Network {
 
 
 
-    /// The twin's stops and path for line `l`: the stations beside its stops, joined in order the way
-    /// any line's are (`route_hops`), turning back where it does, with a way back, and built where `l` is.
-    pub fn twin_plan(&self, l: u32) -> Result<(Vec<u32>, Vec<PathEntry>), Why> {
+    /// The twin's stops, path and platform picks for line `l`: at each stop, the same station where every way the line
+    /// stops there has another platform (T-3970: `next_platforms`), else the station beside it; joined in order the way
+    /// any line's are (`route_hops`), turning back where it does, with a way back, stopping at the platforms picked
+    /// both ways, and built where `l` is. The picks are the ones the twin's runs then stop at (as `plats_now` reads them).
+    #[allow(clippy::type_complexity)]
+    pub fn twin_plan(&self, l: u32) -> Result<(Vec<u32>, Vec<PathEntry>, Vec<(u32, u8, u8)>), Why> {
         let i = l as usize;
         if !self.line_ok(l) || self.line_bus[i].is_some() || self.line_ferry[i].is_some() {
             return Err(Why::NotRail);
@@ -146,20 +151,38 @@ impl Network {
         if stops.len() < 2 || self.line_path(l).is_empty() {
             return Err(Why::NotRail);
         }
+        // T-3970: where the line stops now, read only where a stop has several platforms a way (an old two-pair quad's
+        // stations have one each)
+        let own = if stops.iter().any(|&s| (0..2).any(|side| self.side_places(s, side).len() > 1)) { self.line_places(l) } else { vec![] };
         let mut twin = Vec::with_capacity(stops.len());
+        let mut plats: Vec<(u32, u8, u8)> = vec![];
         // T-3332, T-4765: a twin serves the same ways (a one-track station's the same one way)
         let ways = |n: u32| self.served_ways(n);
         for (k, &s) in stops.iter().enumerate() {
+            if let Some(next) = self.next_platforms(s, &own) {
+                twin.push(s);
+                plats.extend(next);
+                continue;
+            }
             match self.station_beside(s) {
                 Some(t) if !stops.contains(&t) && ways(t) == ways(s) => twin.push(t),
                 _ => return Err(Why::Stop(k)),
             }
         }
-        // T-4772 (b5): the twin aims at its own platform picks, which follow its path as any line's do
-        let rules = self.twin_line(l).map_or(super::net::StopRules::NONE.for_line(l), |t| self.line_rules(t));
+        // T-4772 (b5): at a station beside, the twin aims at its own platform picks, which follow its path as any line's do
+        if let Some(t) = self.twin_line(l) {
+            for &x in self.line_plats(t) {
+                if !stops.contains(&x.0) && twin.contains(&x.0) && !plats.iter().any(|y| (y.0, y.1) == (x.0, x.1)) {
+                    plats.push(x);
+                }
+            }
+        }
+        // the line's one-way stops at the stations the twin shares; no waypoints (`set_line` strips a twin's)
+        let ones: Vec<(u32, u8)> = self.line_ones(l).iter().copied().filter(|x| twin.contains(&x.0)).collect();
+        let rules = StopRules { ones: &ones, plats: &plats, vias: &[], line: Some(l) };
         let path = self.route_hops(&twin, rules).map_err(Why::Hop)?;
         let once = self.line_runs_once(l);
-        if self.check_route(l, &twin, &path, once).is_err() {
+        if self.check_route_with(l, &twin, &path, once, rules, &[]).is_err() {
             return Err(Why::Route);
         }
         if self.stop_reversals(&path).len() != self.stop_reversals(self.line_path(l)).len() {
@@ -169,7 +192,45 @@ impl Network {
         if self.line_constructed(l) && !built {
             return Err(Why::Unbuilt);
         }
-        Ok((twin, path))
+        // (a pick out of reach is no error to the routing, which then stops elsewhere)
+        let plats = if plats.is_empty() { plats } else { self.twin_stops_at(&twin, &path, rules, once).map_err(|k| Why::Hop(k.saturating_sub(1)))? };
+        Ok((twin, path, plats))
+    }
+
+    /// T-3970: the platforms a share of a line's trains beside its own stops at at stop station `s`, for every way the
+    /// line stops there (`own`, its `line_places`): the next platform that way across the tracks after the line's, in
+    /// slot order and round; None where the line stops there a way only one platform serves, or not by track.
+    fn next_platforms(&self, s: u32, own: &[(u32, u8, u8)]) -> Option<Vec<(u32, u8, u8)>> {
+        let mut out = vec![];
+        for &(_, side, place) in own.iter().filter(|x| x.0 == s) {
+            let mut places = self.side_places(s, side);
+            if places.len() < 2 {
+                return None;
+            }
+            places.sort_by_key(|&p| self.place_slot(s, p));
+            let k = places.iter().position(|&p| p == place)?;
+            out.push((s, side, places[(k + 1) % places.len()]));
+        }
+        (!out.is_empty()).then_some(out)
+    }
+
+    /// T-3970: where a twin over `stops` and `path` stops, run 0 and its return, at stations with two or more platforms a
+    /// way (as `plats_now` will read its picks); Err(k) where a run stops at stop `k` on another platform than
+    /// `rules` picks there.
+    fn twin_stops_at(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, once: bool) -> Result<Vec<(u32, u8, u8)>, usize> {
+        let back = if once { None } else { self.back_run_of(stops, path, rules) };
+        let mut out: Vec<(u32, u8, u8)> = vec![];
+        for (st, p) in std::iter::once((stops, path)).chain(back.as_ref().map(|b| (&b.0[..], &b.1[..]))) {
+            for (s, side, place) in self.run_places(st, p, rules) {
+                if picks_at(rules, s)[side as usize].is_some_and(|w| w != place) {
+                    return Err(stops.iter().position(|&x| x == s).unwrap_or(0));
+                }
+                if !out.iter().any(|y| (y.0, y.1) == (s, side)) && self.side_places(s, side).len() > 1 {
+                    out.push((s, side, place));
+                }
+            }
+        }
+        Ok(super::net::tidy_plats(&out, stops))
     }
 
     /// Why line `l`, its switch on, runs on one pair now; None when it runs on both or the switch
@@ -209,9 +270,9 @@ pub fn double(d: &mut LineData) {
     (x.tph, x.auto) = (x.tph.map(|t| t * 2.0), x.auto.map(|h| h / 2));
 }
 
-/// The twin line's data for `parent` (its data now) on `stops` and `path`, keeping `was` (the
-/// twin as it stands) where the settle owns a figure: a headway line's counts, every rate.
-pub fn twin_data(parent: u32, p: &LineData, stops: Vec<u32>, path: Vec<PathEntry>, was: Option<&LineData>) -> LineData {
+/// The twin line's data for `parent` (its data now) on `stops`, `path` and platform picks `plats` (`twin_plan`),
+/// keeping `was` (the twin as it stands) where the settle owns a figure: a headway line's counts, every rate.
+pub fn twin_data(parent: u32, p: &LineData, stops: Vec<u32>, path: Vec<PathEntry>, plats: Vec<(u32, u8, u8)>, was: Option<&LineData>) -> LineData {
     let mut d = p.clone();
     // T-4013: the twin's stop beside each of the line's lets riders on and off as the line's does
     if stops.len() == p.stops.len() {
@@ -228,9 +289,9 @@ pub fn twin_data(parent: u32, p: &LineData, stops: Vec<u32>, path: Vec<PathEntry
     d.exact = false;
     d.twin = Twin::Of(parent);
     // T-3960: the parent's picks name stations on its own pair; the twin's stops take none (a one-track station's
-    // other way passes on the twin), until patterns replace the twin (stage 6c)
+    // other way passes on the twin). T-3970: its platform picks are its own, the other platforms of stations it shares
     d.picks.clear();
-    d.plats.clear();
+    d.plats = plats;
     // T-4929: and no waypoints, which set_line strips from a twin
     d.vias.clear();
     if let Some(w) = was {

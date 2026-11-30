@@ -371,3 +371,71 @@ fn t3973_a_twin_runs_on_track_kept_for_its_parent() {
     assert_eq!((a.w.net.rule_line(t), a.w.net.rule_line(l)), (l, l), "a twin is its parent for the tracks it may run on");
     assert_eq!(a.w.net.line_rules(t).line, Some(l));
 }
+
+/// T-3970: four tracks drawn as one piece, a station across all four at each stop: the line's share on the other pair
+/// stops at the same stations, each way on the platform after the line's, half a headway behind; a pick the line moves
+/// onto the twin's platforms sends the twin to the ones it left; saved and loaded as it is.
+#[test]
+fn t3970_a_line_on_a_one_piece_quad_runs_half_its_trains_on_each_pair() {
+    use super::draw::TEMPLATE_SIDE;
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e9);
+    a.set_route_tangent(true);
+    let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&ends, &[], 4, false), 0, "{}", a.issues());
+    let e = track_at(&a, 2000.0, 0.0);
+    assert_eq!(a.w.net.edge_recs[e as usize].n(), 4, "one piece of four");
+    let mut stops = vec![];
+    for (x, name) in [(500.0, "West"), (2000.0, "Mid"), (3500.0, "East")] {
+        assert_eq!(a.add_station_as(3, e, x, 0.0, 200, name.into(), TEMPLATE_SIDE, 4, x, 0.0), 0, "{}", a.issues());
+        a.settle_owed();
+        let n = &a.w.net;
+        let d = |k: u32| (n.node_x[k as usize] - x).hypot(n.node_y[k as usize]);
+        let s = (0..n.node_count() as u32).filter(|&k| n.node_ok(k) && n.platform_len(k) > 0).min_by(|&p, &q| d(p).total_cmp(&d(q))).unwrap();
+        assert_eq!(n.node_platforms(s).count(), 4, "{name}: a platform on every track");
+        stops.push(s);
+    }
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &stops, 6, 4, 2, 30.0, 180.0, 0, 0xff0000, "Q".into()), 0, "{}", a.issues());
+    assert!(a.line_pairs_ok(l), "{:?}", a.w.net.twin_plan(l).err());
+    assert_eq!(a.set_line_pairs(l, true), 0, "{}", a.issues());
+    assert_eq!(a.line_pairs(l), 1, "{:?}", a.line_pairs_why(l));
+    let t = a.line_twin(l) as u32;
+    let apart = |a: &TrackApi| {
+        let n = &a.w.net;
+        assert_eq!(n.line_stops(t), n.line_stops(l), "the same stations");
+        let (lp, tp) = (n.line_plats(l), n.line_plats(t));
+        assert_eq!(tp.len(), 4, "a pick each way at Mid, one at each end: {tp:?}");
+        for &(s, side, p) in tp {
+            let own = lp.iter().find(|x| (x.0, x.1) == (s, side)).map(|x| x.2);
+            assert!(own.is_some_and(|o| o != p), "{s} side {side}: the line's {own:?}, the twin's {p}");
+        }
+        let (lpath, tpath) = (n.line_path(l), n.line_path(t));
+        assert!(lpath.iter().all(|p| !tpath.contains(p)), "each pair its own track");
+        assert!(n.check_line(l).is_ok() && n.check_line(t).is_ok() && a.w.svc.lines[t as usize].ok && a.w.svc.lines[l as usize].ok);
+    };
+    apart(&a);
+    assert_eq!((trains(&a, l), trains(&a, t)), ([3, 2, 1], [3, 2, 1]), "one pair's trains each");
+    let (pp, tq, tph) = (a.w.net.line_phase_of(l), a.w.net.line_phase_of(t), a.w.net.line_tph[l as usize]);
+    for lev in 0..3 {
+        if tph[lev] > 0.0 {
+            let h = 3600.0 / tph[lev] as f64;
+            let d = (tq[lev] as f64 - pp[lev] as f64).rem_euclid(h);
+            assert!((d - h / 2.0).abs() < 1.0, "level {lev}: {d} of {h}");
+        }
+    }
+    // the line moved onto the twin's platform at Mid (and on with it: no crossovers): the twin takes the line's old ones
+    let mid = stops[1];
+    let &(_, side, to) = a.w.net.line_plats(t).iter().find(|x| x.0 == mid).unwrap();
+    assert_eq!(a.platform_stop(l, mid, side as u32, to as u32), 0, "{}", a.issues());
+    assert!(a.w.net.line_plats(l).contains(&(mid, side, to)));
+    assert_eq!(a.line_pairs(l), 1, "{:?}", a.line_pairs_why(l));
+    apart(&a);
+    let bytes = save::encode(&a.w.net);
+    let mut b = TrackApi::new(-73.985, 40.758, true);
+    assert!(b.load(&bytes));
+    assert_eq!((b.line_pairs(l), b.line_twin(l)), (1, t as i32));
+    assert_eq!(b.w.net.line_plats(t), a.w.net.line_plats(t));
+    apart(&b);
+    assert_eq!(save::encode(&b.w.net), bytes);
+}
