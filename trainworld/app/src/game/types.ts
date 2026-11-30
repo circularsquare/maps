@@ -127,7 +127,7 @@ export interface TrackEdge {
   id: EdgeId;
   a: NodeId;
   b: NodeId;
-  tracks: 1 | 2;
+  tracks: number;
   built: boolean;
   /** a blueprint switched off (T-333): Construct skips it */
   off?: boolean;

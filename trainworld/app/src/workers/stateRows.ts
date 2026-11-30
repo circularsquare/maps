@@ -791,7 +791,7 @@ export class StateRows {
   /** an edge's row from its `edges_info` numbers at `ei[i]`, the sets and its own calls (T-4214: the one place a row is made) */
   private static edgeRow(id: number, ei: ArrayLike<number>, i: number, s: ReturnType<typeof StateRows.edgeSets>, tk: TrackSets, kind: number, setWay: 0 | 1 | 2 | 3, autoWay: 0 | 1 | 2): ClockEdge {
     const bs = tk.bundles.get(id), ways = tk.ways.get(id), pt = tk.planned.get(id), lo = tk.loose.get(id), pu = tk.purpose.get(id), ss = tk.setSlots.get(id), sp = tk.spread.get(id);
-    return { id, a: ei[i + 1], b: ei[i + 2], tracks: ei[i + 3] as 1 | 2, built: ei[i + 4] === 1, off: s.offEdges.has(id), hsr: s.hsrEdges.has(id), kind, oneWay: s.oneWays.get(id) ?? 0, join: s.joins.get(id) ?? 0, setWay, autoWay,
+    return { id, a: ei[i + 1], b: ei[i + 2], tracks: ei[i + 3], built: ei[i + 4] === 1, off: s.offEdges.has(id), hsr: s.hsrEdges.has(id), kind, oneWay: s.oneWays.get(id) ?? 0, join: s.joins.get(id) ?? 0, setWay, autoWay,
       lengthM: ei[i + 5], cost: ei[i + 6], vminKmh: ei[i + 7], limit: s.limits.get(id) ?? 0, ramp: s.ramps.get(id) ?? 0,
       bundle: bs?.[0] ?? 0, slot: bs?.[1] ?? 0, offsets: tk.offsets.get(id) ?? NO_OFFSETS, ...(sp ? { spread: sp } : {}), ...(ways ? { ways } : {}), ...(pt ? { planned: pt[0], plannedSlots: pt[1] } : {}), ...(lo ? { loose: lo } : {}), ...(pu ? { purpose: pu } : {}), ...(ss ? { setSlots: ss } : {}), levelMin: ei[i + 8], levelMax: ei[i + 9] };
   }
@@ -881,7 +881,7 @@ export class StateRows {
     for (let i = 0; i < ei.length; i += 10) {
       const id = ei[i];
       const off = offEdges.has(id), hsr = hsrEdges.has(id);
-      const tracks = ei[i + 3] as 1 | 2, built = ei[i + 4] === 1, oneWay = oneWays.get(id) ?? 0, join = joins.get(id) ?? 0, limit = limits.get(id) ?? 0, ramp = ramps.get(id) ?? 0;
+      const tracks = ei[i + 3], built = ei[i + 4] === 1, oneWay = oneWays.get(id) ?? 0, join = joins.get(id) ?? 0, limit = limits.get(id) ?? 0, ramp = ramps.get(id) ?? 0;
       let r = kept.get(id);
       // T-4113: the edge's own calls where the read takes it again, or anything bulk about it moved
       const deep = !r || sc.all || sc.edges.has(id) || (r.a !== ei[i + 1] || r.b !== ei[i + 2] || r.tracks !== tracks || r.built !== built || r.off !== off || r.hsr !== hsr || r.oneWay !== oneWay || r.join !== join || r.limit !== limit || r.ramp !== ramp);

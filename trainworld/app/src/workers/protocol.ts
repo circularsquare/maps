@@ -744,7 +744,7 @@ export interface ClockEdge {
   id: number;
   a: number;
   b: number;
-  tracks: 1 | 2;
+  tracks: number;
   built: boolean;
   /** a blueprint switched off (T-333) */
   off: boolean;
@@ -1235,7 +1235,7 @@ export type PaidFor = { line?: number; nodes?: number[]; edges?: number[] };
 export interface StationBox { lx: number; ly: number; ways: ArrayLike<number>[]; perM: number; plat: number; side: number; tram: boolean; mid?: boolean; built?: boolean; span?: PlatformSpan | null }
 /** T-4145: how an edge is drawn ahead: built (blueprint no more), switched off or on, its level at each end, its track count */
 export interface EdgeLook {
-  built?: boolean; off?: boolean; level?: [number, number]; tracks?: 1 | 2;
+  built?: boolean; off?: boolean; level?: [number, number]; tracks?: number;
   /** T-4148: the track type, as the track model numbers it (0 rail, 1 high speed, 2 street tram, 3 tram, 4 busway) */
   kind?: 0 | 1 | 2 | 3 | 4;
   /** T-4148: one-way single track's way, as the track model stores it (0 the run's own, 1 a to b, 2 b to a, 3 both) */
@@ -1245,7 +1245,7 @@ export interface EdgeLook {
 }
 /** T-4148: a new piece of track the edit made, drawn as blueprint until the network holds it: the edge's points in local
  * units (x, y, z each) */
-export interface NewPiece { edge: number; pts: Float32Array; tracks: 1 | 2; kind: number }
+export interface NewPiece { edge: number; pts: Float32Array; tracks: number; kind: number }
 /** T-4214 stage C: the records the edits since the last state read touched, as the model has them right after an edit
  * (workers/clockPatch.ts): rows as the next state's, each live edge's points in local units at draw anchor `anchor`
  * (its version), and the ids gone. The page patches the map its tools click on with it until the next state. */

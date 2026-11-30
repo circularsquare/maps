@@ -107,7 +107,7 @@ export function pieceGuess(op: EditOp): Show | null {
     }
     case "edgesKind": {
       const b = byId(), kind = KIND_OF_OP[op.kind], edges = new Map<number, EdgeLook>();
-      for (const id of wholeOf(op)) { const e = b.get(id); if (e && !e.built && e.tracks === 2 && e.kind !== 4 && kindOf(e) !== kind) edges.set(id, { kind }); }
+      for (const id of wholeOf(op)) { const e = b.get(id); if (e && !e.built && e.tracks >= 1 && e.kind !== 4 && kindOf(e) !== kind) edges.set(id, { kind }); }
       return edges.size ? { edges } : null;
     }
     case "rebuild": {

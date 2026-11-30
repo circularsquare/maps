@@ -147,7 +147,7 @@ function withLook(out: Strokes, k: number, look: EdgeLook, line: boolean, at: nu
     const [a, b] = look.level, t0 = of ? at / of : 0, t1 = of ? (at + 1) / of : 1;
     out.level[k] = levelsCode(Math.round(a + (b - a) * t0), Math.round(a + (b - a) * t1));
   }
-  if (look.tracks) out.lane![2 * k] = out.lane![2 * k + 1] = look.tracks === 2 ? 255 : 0;
+  if (look.tracks) out.lane![2 * k] = out.lane![2 * k + 1] = look.tracks >= 2 ? 255 : 0;
 }
 
 /** T-4148: the one-way track chevrons drawn ahead of network `n`: its own without those on edges an edit sets one way

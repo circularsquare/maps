@@ -60,7 +60,7 @@ export function pieceWord(api: TrackApi, op: EditOp, _answer: Applied, _posted: 
     if (!b) continue;
     const look: { edge: number } & EdgeLook = { edge: id };
     if (a[1] && !b[1]) look.built = true;
-    if (a[0] !== b[0]) look.tracks = a[0] === 1 ? 1 : 2;
+    if (a[0] !== b[0]) look.tracks = a[0];
     if ((a[2] !== b[2] || a[3] !== b[3]) && a[2] === a[3]) look.level = [a[2], a[3]];
     if (Object.keys(look).length > 1) edges.push(look);
   }

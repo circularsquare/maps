@@ -105,7 +105,7 @@ export async function fetchRebuildQuote(p: RebuildTarget, c: RebuildChoice): Pro
 function looksOf(d: ArrayLike<number>): Map<number, EdgeLook> {
   const out = new Map<number, EdgeLook>();
   for (let k = 0; k + 4 < d.length; k += 5) {
-    const look: EdgeLook = { kind: d[k + 1] as EdgeLook["kind"], tracks: d[k + 2] === 1 ? 1 : 2 };
+    const look: EdgeLook = { kind: d[k + 1] as EdgeLook["kind"], tracks: d[k + 2] };
     if (d[k + 3] === d[k + 4]) look.level = [d[k + 3], d[k + 4]];
     out.set(d[k], look);
   }

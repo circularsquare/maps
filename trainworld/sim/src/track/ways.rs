@@ -82,13 +82,13 @@ impl Network {
         (0..ne as u32).filter(|&e| single(e) && matches!(self.oneway_of(e), 1 | 2) && meets[root(&mut parent, e) as usize]).collect()
     }
 
-    /// Whether a join at edge end `c` would count: a node with double track on the end's other side, a
-    /// junction or (T-3190) the loose end of the double track itself.
+    /// Whether a join at edge end `c` would count: a node with track of two or more tracks on the end's other side, a
+    /// junction or (T-3190) the loose end of that track itself.
     pub fn join_applies(&self, c: u32) -> bool {
         let p = &self.node_ports[self.end_node(c >> 1, c & 1) as usize];
         let Some(i) = p.find(c >> 1, c & 1) else { return false };
-        let double = |k: usize| self.edge_tracks[(p.end[k] >> 1) as usize] == 2;
-        p.n >= 2 && (0..p.n as usize).any(|k| p.side[k] != p.side[i] && double(k))
+        let multi = |k: usize| self.edge_tracks[(p.end[k] >> 1) as usize] >= 2;
+        p.n >= 2 && (0..p.n as usize).any(|k| p.side[k] != p.side[i] && multi(k))
     }
 
     /// A station at either end of piece `e` or on it (an anchor, T-4037).

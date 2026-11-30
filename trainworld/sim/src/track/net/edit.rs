@@ -117,7 +117,7 @@ impl Network {
         }
         let d = (off[1] - off[0]).abs();
         let l = self.edge_len[i];
-        (d > 0.5).then(|| geom::curve_speed(geom::s_radius(l, d)))
+        (d > 0.5).then(|| geom::s_speed(l, d))
     }
     /// A line's trains' top speed, m/s: high-speed trains or ordinary ones (T-817), trams at the tram
     /// track's 75 km/h wherever they run (T-3889).
