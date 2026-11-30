@@ -242,8 +242,9 @@ void main() {
   // (Anita: no thickening before the tracks show); further out it is single track's width
   bool split = (flags & 8192) != 0;
   float lfw = split ? lfm * t : lfm;
-  // T-4704: one track of a piece drawn track by track: bare track is drawn as wide as a double's far out (never as single track),
-  // and no narrower than the gap to its neighbour close in, so the tracks meet until they part
+  // T-4704, T-5068: one track of a piece drawn track by track: bare track takes double's width scale
+  // and pixel floor far out (never single's), so neighbouring tracks meet smoothly around G = 4 px
+  // without jumping into a solid block as zoom decreases through G = 10..7 px
   bool member = (flags & ${F_MEMBER}) != 0 && u_kind == 0 && (ghost || !placement);
   float lfd = member ? 1.0 : lfw;
   bool bpShape = bpTrack || bpLine || ghost;
@@ -299,7 +300,7 @@ void main() {
     float gap = t * (G - lt);
     // (a split takes single track's widths and its tracks part with the gap, so it opens out of
     // single track's width instead of jumping to the pair's)
-    float wl = lfm > 0.0 && !split ? 0.5 * (max(core, G + lt) - gap) : mix(member ? max(core, G + 1.0) : core, lt, t);
+    float wl = lfm > 0.0 && !split ? 0.5 * (max(core, G + lt) - gap) : mix(core, lt, t);
     float half_ = 0.5 * (gap + wl);
     lane_off = split ? t * half_ : half_;
     float band = max(core * (bpShape ? 1.0 : wmul), lfw * 2.0 * half_ + wl);
@@ -314,8 +315,6 @@ void main() {
       : wl;
     if (u_cap > 0.0 && u_lane_mode > 1) w = min(w, 0.5 * u_cap);
   }
-  // (a ghost's middle, 2 u_bp.y inside its rails, as wide as the gap, so its tracks' middles meet)
-  if (member && u_lane_mode == 0) w = max(w, G + 1.0 + extra + (ghost ? 2.0 * u_bp.y : bpTrack ? (u_casing > 0.0 ? 2.0 * u_bp.y : 0.0) : cas));
   // T-3378: a built busway is one road as wide as double track's two tracks (G + lt) once they would part
   if (busway && u_kind == 0 && (u_lane_mode == 0 || u_lane_mode == 2) && !bpShape && !ghost) w = max(w, G + lt + extra + cas);
   if (u_cap > 0.0) w = min(w, u_cap);

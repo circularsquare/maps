@@ -156,8 +156,9 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   Two tracks of a piece are drawn as one stroke
   at their middle with their gap as its lanes, unless they run ways of their own (T-4038, `ClockEdge.ways`,
   `Network::drawn_by_track`: one track of the double reversed or two-way) or a station pushes them apart; such a double, and a piece of more tracks,
-  draws each on its own (bare track, `F_MEMBER`, T-4704: far out as wide as a double's, close in never narrower than the
-  4 m between neighbouring tracks plus a pixel, so they meet until they part, then easing to their true width), and there each line's ribbon
+  draws each on its own (bare track, `F_MEMBER`, T-4704, T-5068: far out taking double track's width scale and pixel floor,
+  then easing smoothly to its parted width `lt` so neighbouring tracks thicken gently and merge around 4 m = 4 px rather than
+  jumping into a solid block), and there each line's ribbon
   and its trains are on the track its path names (T-4034, `TrackApi::line_path_tracks`, `line_back_tracks`): the
   ribbon along that track's stroke (and along its return run's track, where that is another), the trains off the
   centre line by that track's offset at true scale (`sampleTrack`, the train shader's `trackPx`, `pointAt` for
