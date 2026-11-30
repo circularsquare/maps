@@ -941,3 +941,54 @@ fn high_speed_behind_ordinary_trains() {
     // and keeps only the gap of what it would gain
     assert!(run.prof[0].duration < slow_run.prof[0].duration - 60.0, "it keeps some of its gain");
 }
+
+/// T-4875: a flat crossing holds one resource per track and direction, as two pieces side by side do: two lines
+/// eastbound on separate tracks of one four-track piece each hold the crossing of a double across it alone, and the
+/// double's own direction still holds one resource, loaded by both.
+#[test]
+fn a_flat_crossing_is_held_per_track_on_a_wide_piece() {
+    use super::super::compile::{WAY_AB, WAY_BA};
+    use super::super::net::{entry, path_dir, path_edge, Join};
+    use super::super::tests::{edge, line_data, node, station, world};
+    use super::super::tracks::TrackRec;
+    let mut w = world();
+    let (s1, a, b, s2) = (node(&mut w, -1000.0, 0.0, 0), node(&mut w, 0.0, 0.0, 0), node(&mut w, 4000.0, 0.0, 0), node(&mut w, 5000.0, 0.0, 0));
+    let (c, d) = (node(&mut w, 2000.0, -2000.0, 0), node(&mut w, 2000.0, 2000.0, 0));
+    edge(&mut w, s1, a, &[], 0).unwrap();
+    edge(&mut w, b, s2, &[], 0).unwrap();
+    let wide = edge(&mut w, a, b, &[], 0).unwrap();
+    let cross = edge(&mut w, c, d, &[], 0).unwrap();
+    let mut data = w.net.edge_data(wide).unwrap();
+    data.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], planned: false, held: false }).collect());
+    w.apply(Op::Edge { id: wide, data: Some(data) }).unwrap();
+    for n in [s1, s2, c, d] {
+        station(&mut w, n, 200);
+    }
+    // the eastbound line on track `k` (it comes back on the westbound track beside it)
+    let mut east = |k: u8| {
+        let id = w.net.alloc_line();
+        let mut ld = line_data(&w, &[s1, s2], id, Some([2, 2, 2]));
+        for p in ld.path.iter_mut().filter(|p| path_edge(**p) == wide) {
+            *p = entry(wide, if path_dir(*p) == 0 { k } else { 2 + k }, path_dir(*p));
+        }
+        w.apply(Op::Line { id, data: Some(ld) }).unwrap();
+        id
+    };
+    let (e0, e1) = (east(0), east(1));
+    let north = super::super::tests::line(&mut w, &[c, d], [6.0, 6.0, 6.0]);
+    let cap = &w.svc.cap;
+    let held = |edge: u32| -> Vec<Vec<u32>> {
+        let mut v: Vec<Vec<u32>> = (0..cap.res.len()).filter(|&r| cap.res[r].kind == ResKind::Crossing && cap.res[r].edge == edge)
+            .map(|r| cap.users_of(r).iter().filter(|u| u.owner).map(|u| u.line).collect()).collect();
+        v.sort();
+        v
+    };
+    let mut east_held = held(wide);
+    east_held.retain(|u| u.iter().any(|&l| l == e0 || l == e1));
+    assert!(east_held.contains(&vec![e0]) && east_held.contains(&vec![e1]), "{east_held:?}");
+    assert!(!east_held.iter().any(|u| u.len() > 1), "one track each: {east_held:?}");
+    let cross_held = held(cross);
+    assert_eq!(cross_held.len(), 2, "the double's two directions: {cross_held:?}");
+    assert!(cross_held.iter().all(|u| u == &vec![north]));
+    same_as_global(&w, "wide crossing");
+}

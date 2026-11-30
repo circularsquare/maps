@@ -1019,7 +1019,9 @@ flat-junction badge marks a junction only where two moves in its table could cro
 (`capacity::conflict_nodes`, T-3745: a line's own two directions count; a line going straight
 through without taking the branch, or two lines merging or diverging, do not), since a junction
 with no crossing pair run holds nothing. A **flat crossing** makes every move on one
-route conflict with every move on the other; one with no train on its other route (blueprint, or
+route conflict with every move on the other, and holds one resource per track and direction of each route
+(T-4875: the tracks of a piece of 3 or more tracks hold a crossing alone, as the same tracks drawn as separate
+pieces do; the other route's trains all load each of them); one with no train on its other route (blueprint, or
 constructed track no line runs on) holds nothing, and so does one in a period where a line on either side has no trains (T-3894:
 no load, delay or limit on the lines across it; the idle line itself is still held to what the other's trains leave). A junction's
 crossing moves are the same. A **tram** crossing a train route at a flat

@@ -781,7 +781,7 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
 /// figure and the train passes at the train's (T-3032). `cand` must hold every running line on
 /// both edges of those crossings.
 fn build_crossings(net: &Network, lines: &[LineSvc], cand: &[u32], sel: &dyn Fn(&Crossing) -> bool, cap: &mut Capacity) {
-    let mut on_edge: Vec<(u32, u32, u32, u8, u32)> = vec![]; // edge, dir, line, run, seg index
+    let mut on_edge: Vec<(u32, u32, u32, u8, u32, u32)> = vec![]; // piece, dir, line, run, seg index, track
     for &l in cand {
         let ls = &lines[l as usize];
         if !ls.running || ls.is_bus() {
@@ -789,7 +789,7 @@ fn build_crossings(net: &Network, lines: &[LineSvc], cand: &[u32], sel: &dyn Fn(
         }
         for (r, run) in ls.runs.iter().enumerate().take(ls.live_runs()) {
             for (i, &p) in run.segs.iter().enumerate() {
-                on_edge.push((net.d_piece(p.edge()), p.dir(), l, r as u8, i as u32));
+                on_edge.push((net.d_piece(p.edge()), p.dir(), l, r as u8, i as u32, net.d_track(p.edge()).0));
             }
         }
     }
@@ -806,7 +806,7 @@ fn build_crossings(net: &Network, lines: &[LineSvc], cand: &[u32], sel: &dyn Fn(
         }
         for (own, s_own, other, s_other) in [(c.e1, c.s1, c.e2, c.s2), (c.e2, c.s2, c.e1, c.s1)] {
             // T-4032: of a track cut inside its piece, only the part the crossing lies on
-            let along = |o: &(u32, u32, u32, u8, u32), s: f64| net.d_along(lines[o.2 as usize].runs[o.3 as usize].segs[o.4 as usize], s);
+            let along = |o: &(u32, u32, u32, u8, u32, u32), s: f64| net.d_along(lines[o.2 as usize].runs[o.3 as usize].segs[o.4 as usize], s);
             // T-3032: a tram yields to a train at a flat crossing. The train's resource is not loaded by
             // trams (none is built if only trams cross it); the tram's is loaded by every train pass at
             // the train's own figure, on top of its own passes at the tram's.
@@ -821,21 +821,28 @@ fn build_crossings(net: &Network, lines: &[LineSvc], cand: &[u32], sel: &dyn Fn(
             if !on(other).iter().any(|o| along(o, s_other).is_some()) {
                 continue;
             }
+            // T-4875: one resource per track and direction, as two pieces side by side have (a track is the unit, not
+            // the piece it is drawn in)
+            let mut tracks: Vec<u32> = on(own).iter().map(|o| o.5).collect();
+            tracks.sort_unstable();
+            tracks.dedup();
             for dir in 0..2 {
-                users.clear();
-                for o in on(own).iter().filter(|o| o.1 == dir) {
-                    let Some(a) = along(o, s_own) else { continue };
-                    let run = &lines[o.2 as usize].runs[o.3 as usize];
-                    let at = run.seg_off[o.4 as usize] + a - hold_back(lines, o.2 as usize);
-                    users.push(User { line: o.2, run: o.3, owner: true, occ: conflict, at, stop: -1 });
+                for &t in &tracks {
+                    users.clear();
+                    for o in on(own).iter().filter(|o| o.1 == dir && o.5 == t) {
+                        let Some(a) = along(o, s_own) else { continue };
+                        let run = &lines[o.2 as usize].runs[o.3 as usize];
+                        let at = run.seg_off[o.4 as usize] + a - hold_back(lines, o.2 as usize);
+                        users.push(User { line: o.2, run: o.3, owner: true, occ: conflict, at, stop: -1 });
+                    }
+                    if users.is_empty() {
+                        continue;
+                    }
+                    for o in on(other).iter().filter(|o| along(o, s_other).is_some()) {
+                        users.push(User { line: o.2, run: o.3, owner: false, occ: other_conflict, at: 0.0, stop: -1 });
+                    }
+                    push_res(cap, ResKind::Crossing, c.x, c.y, u32::MAX, own, &users, Tag::Crossing { other, yields });
                 }
-                if users.is_empty() {
-                    continue;
-                }
-                for o in on(other).iter().filter(|o| along(o, s_other).is_some()) {
-                    users.push(User { line: o.2, run: o.3, owner: false, occ: other_conflict, at: 0.0, stop: -1 });
-                }
-                push_res(cap, ResKind::Crossing, c.x, c.y, u32::MAX, own, &users, Tag::Crossing { other, yields });
             }
         }
     }
