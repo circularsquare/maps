@@ -1460,7 +1460,14 @@ async function handleMessage(msg: ToClock) {
       const [x, y] = packLocal(rampRows[k], rampRows[k + 1]);
       ramps.set([x, y, rampRows[k + 2]], k);
     }
-    send({ kind: "preview", seq: msg.seq, ok, cost: out[1], lengthM: out[2], mult: out[4], ground, issues: ok ? [] : issues(), verts, pts, speeds, lanes, arc, anchor: anchor().version, marks, ...(joins ? { joins } : {}), ...(tracks > 2 ? { tracks } : {}), ...(flatJunctions > 0 ? { noFlyover: true } : {}), ...(legs.length ? { legs } : {}), ...(ramps.length ? { ramps } : {}) }, [verts.buffer, pts.buffer, speeds.buffer, lanes.buffer, marks.buffer]);
+    // T-4994: dots on the tracks of a wider piece the route joins (`TrackApi::preview_dots`)
+    const dotRows = msg.kind === "preview" ? a.preview_dots() : new Float64Array(0);
+    const dots = new Float32Array(dotRows.length);
+    for (let k = 0; k + 2 < dotRows.length; k += 3) {
+      const [x, y] = packLocal(dotRows[k], dotRows[k + 1]);
+      dots.set([x, y, dotRows[k + 2]], k);
+    }
+    send({ kind: "preview", seq: msg.seq, ok, cost: out[1], lengthM: out[2], mult: out[4], ground, issues: ok ? [] : issues(), verts, pts, speeds, lanes, arc, anchor: anchor().version, marks, ...(joins ? { joins } : {}), ...(tracks > 2 ? { tracks } : {}), ...(flatJunctions > 0 ? { noFlyover: true } : {}), ...(legs.length ? { legs } : {}), ...(ramps.length ? { ramps } : {}), ...(dots.length ? { dots } : {}) }, [verts.buffer, pts.buffer, speeds.buffer, lanes.buffer, marks.buffer]);
   } else if (msg.kind === "epoch") {
     if (msg.epoch !== epoch) {
       putEpoch(msg.epoch);

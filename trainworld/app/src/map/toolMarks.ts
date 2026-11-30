@@ -107,12 +107,20 @@ export function placeMarks(tk: Tools) {
   };
   const t = tool.peek();
   const start = t === "track" ? tk.ghostStart : null;
+  let endPick = false;
   if (start) {
     const pv = tk.shownPreview;
     // where the segment starts, which from a station is past its platform (T-1155)
     if (pv && pv.verts.length >= 2) put(el(tk, k++, "pi-mark"), pv.verts[0], pv.verts[1]);
     else put(el(tk, k++, "pi-mark"), ...toLocal(start.lng, start.lat));
     if (pv) {
+      // T-4994: dots on the tracks of a wider piece the route joins (`TrackApi::preview_dots`)
+      if (pv.dots) {
+        for (let i = 0; i + 2 < pv.dots.length; i += 3) {
+          put(el(tk, k++, "snap-ring join pick"), pv.dots[i], pv.dots[i + 1]);
+          if (pv.dots[i + 2] === 1) endPick = true;
+        }
+      }
       const from = k;
       k += placeCurveLabels(slowestFirst(legCurveLabels(pv.legs), rampLabels(pv.ramps), curveLabels(pv.verts)), (x, y) => tk.screen(x, y), tk.overlay.cssW, tk.overlay.cssH, (i) => el(tk, from + i, "pi-label"));
     }
@@ -215,7 +223,7 @@ export function placeMarks(tk: Tools) {
   // T-1721: the track tool's point: red branching off a piece, yellow joining at a node, blue beside track
   const hb = t === "track" && h?.kind === "free" ? tk.hoverBeside : null;
   tk.ring.className = "snap-ring" + (t !== "track" ? "" : hb ? " beside" : h?.kind === "edge" ? " branch" : h?.kind === "node" ? " join" : ""); // i18n-ignore: diagnostics, not shown to players
-  if ((t === "track" || t === "station") && h && h.kind !== "free") {
+  if ((t === "track" || t === "station") && h && h.kind !== "free" && !(t === "track" && endPick)) {
     tk.ring.style.display = "";
     if (t === "station") {
       stationRings(tk, h);

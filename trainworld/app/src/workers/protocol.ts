@@ -1349,6 +1349,8 @@ export type FromClock =
       legs?: Float64Array;
       /** T-3027: each ramp that holds trains under the track's top speed: x, y (local units, its middle), km/h */
       ramps?: Float32Array;
+      /** T-4994: the tracks of a wider piece the route joins (`TrackApi::preview_dots`): x, y (local units), end (0 start, 1 end) */
+      dots?: Float32Array;
       /** the draw anchor version `verts`, `pts`, `arc` and `marks` are relative to (T-307) */
       anchor?: number;
       /** where the track makes a crossing or a flat junction (T-629): x, y (local units), then 1 for a

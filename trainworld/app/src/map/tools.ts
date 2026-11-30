@@ -1736,11 +1736,12 @@ export class Tools {
    * says per segment (T-3134); T-3137: single track's ends on the track of double track they join, as built track's
    * are drawn, and chevrons where it would run one way. */
   ghostStrokes(a: PreviewAnswer) {
-    // T-4776: one piece of 3 or more tracks, track by track
-    if (a.tracks && a.tracks > 2) return strokesFromPreviewTracks(a.pts, a.tracks, !a.ok, a.speeds, a.marks, highSpeed.peek(), tramTrack.peek());
+    const multi = !!a.speeds?.some((v) => v < 0);
+    // T-4776: one piece of 3 or more tracks, track by track (skipped where the sim already emitted per-piece polylines, T-4994)
+    if (a.tracks && a.tracks > 2 && !multi) return strokesFromPreviewTracks(a.pts, a.tracks, !a.ok, a.speeds, a.marks, highSpeed.peek(), tramTrack.peek());
     let pts = a.pts, speeds = a.speeds, lanes: number | Uint8Array = a.lanes ?? 255;
     const n = this.pickNet, w = clickWorld(), j = a.joins;
-    if (j && (j[0] || j[1]) && speeds && !speeds.some((v) => v < 0)) {
+    if (j && (j[0] || j[1]) && speeds && !multi) {
       const sh = joinedGhost(pts, j, [this.linkedOff(pts, 0, this.start?.join), this.linkedOff(pts, 1, this.hover?.kind === "node" ? this.hover.join : undefined)]);
       if (sh) {
         const sp = speeds, ln = lanes;
@@ -1750,7 +1751,7 @@ export class Tools {
       }
     }
     // T-3171: double track leaving or reaching only single track narrows to it over TAPER_M, as built track does
-    const taper = n && w && !singleTrack.peek() ? [0, pts.length / 3 - 1].map((k) => this.onlySingle(n, w, pts[k * 3], pts[k * 3 + 1])) : null;
+    const taper = n && w && !singleTrack.peek() && !multi ? [0, pts.length / 3 - 1].map((k) => this.onlySingle(n, w, pts[k * 3], pts[k * 3 + 1])) : null;
     if (taper && (taper[0] || taper[1]) && (typeof lanes !== "number" || lanes > 0)) {
       const m = pts.length / 3, at = new Float64Array(m), sg = Uint8Array.from({ length: m - 1 }, (_, k) => (typeof lanes === "number" ? lanes : lanes[Math.min(k, lanes.length - 1)]));
       for (let k = 1; k < m; k++) at[k] = at[k - 1] + Math.hypot(pts[k * 3] - pts[k * 3 - 3], pts[k * 3 + 1] - pts[k * 3 - 2]);

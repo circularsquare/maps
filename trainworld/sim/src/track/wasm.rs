@@ -153,6 +153,8 @@ pub struct TrackApi {
     route_shift: f64,
     route_pieces: Vec<u32>,
     route_ways: Vec<u8>,
+    /// T-4994: the last route joined a wider piece (`bundle_ends`), so its preview draws each laid piece from `drawn_tracks`.
+    route_bundle: bool,
     /// The route being laid out starts on the line beside track: its ends get no lead-ins.
     beside_on: bool,
     /// The way `route_op_as` tries: `Ramp::Flat`, or the preferred way or the other.
@@ -179,6 +181,8 @@ pub struct TrackApi {
     /// Where the last preview's track makes a crossing or a flat junction (T-629): x, y, kind (0
     /// crossing, 1 junction) per mark.
     preview_marks: Vec<f64>,
+    /// T-4994: the tracks of a wider piece the last route preview joined (`preview_dots`): x, y, end (0 start, 1 end) each.
+    preview_dots: Vec<f64>,
     /// The junctions the last route asked about makes: node, x, y per junction.
     route_junctions: Vec<(u32, [f64; 2])>,
     /// What the last station trial added to the blueprint, US$M (`station_cost`).
@@ -506,6 +510,7 @@ impl TrackApi {
             route_shift: 0.0,
             route_pieces: vec![],
             route_ways: vec![],
+            route_bundle: false,
             beside_on: false,
             ramp_try: Ramp::Flat,
             ramp_found: false,
@@ -518,6 +523,7 @@ impl TrackApi {
             preview_lanes: vec![],
             preview_part_lanes: vec![],
             preview_marks: vec![],
+            preview_dots: vec![],
             route_junctions: vec![],
             station_cost: 0.0,
             last_stations: vec![],

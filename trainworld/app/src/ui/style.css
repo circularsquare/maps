@@ -1809,6 +1809,8 @@ button.save-add:hover { color: var(--text); }
 .snap-ring.branch, .snap-ring.join { width: 19px; height: 19px; margin: -9.5px 0 0 -9.5px; border-color: var(--bg); }
 .snap-ring.branch { background: var(--bad); }
 .snap-ring.join { background: var(--yellow); }
+/* T-4994: dot on each picked track of a wider piece a route joins */
+.snap-ring.join.pick { width: 12px; height: 12px; margin: -6px 0 0 -6px; }
 /* T-3204: both tracks of a double's loose end merged into the single track that carries on */
 .snap-ring.beside { width: 30px; height: 30px; margin: -15px 0 0 -15px; border-color: var(--beside); }
 .beside-band { position: absolute; left: 0; top: 0; pointer-events: none; }

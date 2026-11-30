@@ -2223,7 +2223,8 @@ export class ClockClient {
           if (msg.marks) this.toCurrentAnchor(msg.anchor, new Float64Array(0), msg.marks);
           if (msg.legs) this.toCurrentAnchor(msg.anchor, msg.legs, new Float32Array(0));
           if (msg.ramps) this.toCurrentAnchor(msg.anchor, new Float64Array(0), msg.ramps);
-          cb?.({ ok: msg.ok, cost: msg.cost, lengthM: msg.lengthM, mult: msg.mult, ground: msg.ground, issues: msg.issues, verts: msg.verts, pts: msg.pts, speeds: msg.speeds, lanes: msg.lanes, partLanes: msg.partLanes, parts: msg.parts, arc: msg.arc, marks: msg.marks, joins: msg.joins, tracks: msg.tracks, noFlyover: msg.noFlyover, legs: msg.legs, ramps: msg.ramps });
+          if (msg.dots) this.toCurrentAnchor(msg.anchor, new Float64Array(0), msg.dots);
+          cb?.({ ok: msg.ok, cost: msg.cost, lengthM: msg.lengthM, mult: msg.mult, ground: msg.ground, issues: msg.issues, verts: msg.verts, pts: msg.pts, speeds: msg.speeds, lanes: msg.lanes, partLanes: msg.partLanes, parts: msg.parts, arc: msg.arc, marks: msg.marks, joins: msg.joins, tracks: msg.tracks, noFlyover: msg.noFlyover, legs: msg.legs, ramps: msg.ramps, dots: msg.dots });
         }, (q, cb) => this.ask(q, cb));
         break;
       }

@@ -608,3 +608,71 @@ fn t4993_quad_drawn_from_a_doubles_station_end() {
     assert_eq!(a.w.net.slot_ways(q), vec![WAY_BA, WAY_BA, WAY_AB, WAY_AB]);
     assert!(!has_crossing_move(&a, stub_end), "no flat crossing at the shifted end");
 }
+
+/// T-4994: the preview of a double parting into outer tracks of 4 draws the parted singles and the double half from the
+/// same plan, with dots on the picked tracks; a side-by-side pick shifts the double's end onto them; a short-stroke
+/// refusal still reports the picked tracks' dots.
+#[test]
+fn t4994_ghost_shows_parting_and_picked_dots() {
+    let (mut a, _) = four();
+    let end = node_near(&a, 3000.0, 0.0);
+    // side-by-side pick with pointer north: slots 0 (+6 m) and 1 (+2 m), centre shifted to +4 m at the node
+    a.set_route_join(&[3000.0, 5.0, f64::NAN, f64::NAN]);
+    let pv = a.preview_route(&ends(at_node(&a, end), free(5000.0, 0.0)), &[], 2, false);
+    assert_eq!(pv[0], 1.0, "{}", a.issues());
+    let p0 = 5 + 4 * pv[3] as usize;
+    let pts = &pv[p0..];
+    let speeds = a.preview_render_speeds();
+    let lanes = a.preview_render_lanes();
+    assert_eq!(speeds.len(), pts.len() / 3 - 1);
+    assert_eq!(lanes.len(), speeds.len());
+    assert!(!speeds.contains(&-1.0), "side-by-side stays one double");
+    assert!((pts[1] - 4.0).abs() < 0.2, "double end shifted to middle of slots 0-1 (+4 m), got {}", pts[1]);
+    let mut dots: Vec<f64> = a.preview_dots().chunks_exact(3).map(|d| d[1]).collect();
+    dots.sort_by(f64::total_cmp);
+    assert_eq!(dots.len(), 2);
+    assert!((dots[0] - 2.0).abs() < 0.1 && (dots[1] - 6.0).abs() < 0.1, "dots on slots 0 and 1: {dots:?}");
+
+    // lay the middle double, then preview the second double curving north (parts into two singles onto +6 m and -6 m)
+    assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let pv = a.preview_route(&ends(at_node(&a, end), free(5000.0, 700.0)), &[], 2, false);
+    assert_eq!(pv[0], 1.0, "{}", a.issues());
+    let p0 = 5 + 4 * pv[3] as usize;
+    let pts = &pv[p0..];
+    let speeds = a.preview_render_speeds();
+    let lanes = a.preview_render_lanes();
+    assert_eq!(speeds.len(), pts.len() / 3 - 1);
+    assert_eq!(lanes.len(), speeds.len());
+    // three polylines separated by two -1.0 breaks: two singles (lane 0) and one double (lane 255)
+    let breaks: Vec<usize> = speeds.iter().enumerate().filter_map(|(i, &s)| (s < 0.0).then_some(i)).collect();
+    assert_eq!(breaks.len(), 2, "two singles + one double = 2 breaks, got {breaks:?}");
+    let mut ranges = vec![];
+    let mut from = 0;
+    for b in breaks {
+        ranges.push(from..b);
+        from = b + 1;
+    }
+    ranges.push(from..speeds.len());
+    let singles: Vec<_> = ranges.iter().filter(|r| lanes[(*r).clone()].iter().all(|&l| l == 0)).collect();
+    let doubles: Vec<_> = ranges.iter().filter(|r| lanes[(*r).clone()].iter().all(|&l| l == 255)).collect();
+    assert_eq!((singles.len(), doubles.len()), (2, 1), "2 single polylines and 1 double");
+    let mut at_end_y: Vec<f64> = singles.iter().map(|r| pts[r.start * 3 + 1]).collect();
+    at_end_y.sort_by(f64::total_cmp);
+    assert!((at_end_y[0] - -6.0).abs() < 0.2 && (at_end_y[1] - 6.0).abs() < 0.2, "singles start on outer tracks: {at_end_y:?}");
+    let mut dots: Vec<(f64, f64)> = a.preview_dots().chunks_exact(3).map(|d| (d[1], d[2])).collect();
+    dots.sort_by(|x, y| x.0.total_cmp(&y.0));
+    assert_eq!(dots.len(), 2);
+    assert!((dots[0].0 - -6.0).abs() < 0.1 && (dots[1].0 - 6.0).abs() < 0.1 && dots.iter().all(|d| d.1 == 0.0), "dots on outer tracks at start: {dots:?}");
+
+    // drawing TO the 4-track end reports end = 1 on the dots
+    let pv = a.preview_route(&ends(free(5000.0, 700.0), at_node(&a, end)), &[], 2, false);
+    assert_eq!(pv[0], 1.0, "{}", a.issues());
+    let dots: Vec<f64> = a.preview_dots().chunks_exact(3).map(|d| d[2]).collect();
+    assert_eq!(dots, vec![1.0, 1.0], "end_k = 1 when joining at the destination");
+
+    // short stroke refused with NoRoomToSpread still reports the picked tracks' dots
+    let pv = a.preview_route(&ends(at_node(&a, end), free(3050.0, 10.0)), &[], 2, false);
+    assert_eq!(pv[0], 0.0);
+    assert!(a.issues().contains("NoRoomToSpread"), "{}", a.issues());
+    assert_eq!(a.preview_dots().len(), 6, "2 dots still reported on short-stroke refusal");
+}
