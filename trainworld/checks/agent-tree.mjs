@@ -15,7 +15,8 @@
 // finish = land + archive, one line per step: 1 the tree's changelog items parked, 2 land, 3 WASM when sim/ changed, 4 remove the tree,
 // 5 tasks.py done or left per task. It stops at the first failure and says what state things are in. A landing takes everything
 // changed under trainworld/ in the tree (committed on the branch or not), rebases it onto master, copies the main tree's WASM bindings
-// in when the tree's sim/ is master's, runs the quick checks on the result (typecheck for app/, ruff for pipeline/ and tools/ .py
+// in when the tree's sim/ is master's (a tree whose own bindings are older than the sim/ it was rebased onto rebuilds them first,
+// agent_cargo.py wasm, when app/ is to be typechecked), runs the quick checks on the result (typecheck for app/, ruff for pipeline/ and tools/ .py
 // files, the pipeline's unit tests for pipeline/; --skip-checks only for a check already failing on master), squashes it into one
 // commit and fast-forwards master. The parked changelog items reach the main tree's next.json once master has the commit. A round
 // (--and) lands its trees in turn, sim/-free trees first, and rebuilds the main tree's WASM once, also when a later tree fails. A
@@ -420,6 +421,11 @@ function preflight(dir, skip = []) {
 // After the rebase the tree's app/src/wasm (copied at new, or its own agent_cargo.py build) may predate the sim/ it now sits on.
 // When the tree's sim/ is master's and the main tree's bindings are built from it, those are the right ones for the typecheck
 // (Gemini's point 4, T-4760). A tree with sim/ work keeps its own build.
+// T-4908: a tree's own bindings carry a stamp, the git hash of the sim/ they were built from (agent_cargo.py wasm writes it from
+// the working tree; the copy below writes master's). A landing whose app/ is typechecked rebuilds them when the stamp is not the
+// hash of the sim/ it now sits on, which is the tree's and master's changes together (2026-11-30: t4776 and t4559).
+const WASM_STAMP = '.sim-tree';
+const treeWasmDir = (dir) => path.join(dir, 'trainworld', 'app', 'src', 'wasm');
 const simAt = (cwd, ref) => { try { return git(cwd, 'rev-parse', `${ref}:trainworld/sim`); } catch { return null; } };
 // Whether the main tree's bindings are built from ref's sim/: no rebuild owed or under way, and the last good one started from it.
 function mainWasmFresh(ref = 'master') {
@@ -433,14 +439,28 @@ function mainWasmFresh(ref = 'master') {
   return newest > Number(git(maps, 'log', '-1', '--format=%ct', ref, '--', 'trainworld/sim')) * 1000;
 }
 // A landing that takes the main tree's bindings for its typecheck: it changes app/ and its sim/ is master's.
+function treeWasmFresh(dir) {
+  try { return fs.readFileSync(path.join(treeWasmDir(dir), WASM_STAMP), 'utf8').trim() === simAt(dir, 'HEAD'); } catch { return false; }
+}
+// agent_cargo.py claims its cores in the ledger like any agent's build, and waits at the cap.
+function rebuildTreeWasm(dir) {
+  say("the tree's WASM bindings are older than the sim/ it now sits on: rebuilding them (agent_cargo.py wasm)");
+  const t0 = Date.now();
+  try { run(pythonExe(), [path.join(dir, 'trainworld', 'tools', 'agent_cargo.py'), 'wasm'], { cwd: dir, windowsHide: true }); } catch (e) {
+    throw new Error(`the tree's WASM rebuild (agent_cargo.py wasm) failed: ${e.message.split('\n').slice(0, 12).join('\n')}`);
+  }
+  if (!treeWasmFresh(dir)) throw new Error("the tree's WASM rebuild finished but the bindings carry no stamp for this sim/ (was sim/ edited while it ran?)");
+  say(`the tree's WASM rebuilt in ${Math.round((Date.now() - t0) / 1000)} s`);
+}
 const wantsMainWasm = (files, skipChecks) => !skipChecks && files.some((f) => f.startsWith('trainworld/app/')) && !files.some((f) => f.startsWith('trainworld/sim/'));
 function refreshWasm(dir, onto = 'master') {
-  if (simAt(dir, 'HEAD') !== simAt(dir, onto)) return 'the tree has sim/ work: its own WASM build is checked';
-  if (owing || wasmMarkers().length) return "the main tree's WASM is being rebuilt: the tree keeps its own";
-  if (!mainWasmFresh(onto)) return "the main tree's WASM is older than master's sim/ (its last rebuild failed, or was made by hand: node trainworld/checks/agent-tree.mjs wasm): the tree keeps its own";
+  if (simAt(dir, 'HEAD') !== simAt(dir, onto)) return 'the tree has sim/ work: its own WASM build is used (rebuilt below when stale)';
+  if (owing || wasmMarkers().length) return "the main tree's WASM is being rebuilt: the tree keeps its own (rebuilt below when stale)";
+  if (!mainWasmFresh(onto)) return "the main tree's WASM is older than master's sim/ (its last rebuild failed, or was made by hand: node trainworld/checks/agent-tree.mjs wasm): the tree keeps its own (rebuilt below when stale)";
   const src = path.join(maps, 'trainworld', 'app', 'src', 'wasm'), dst = path.join(dir, 'trainworld', 'app', 'src', 'wasm');
   fs.rmSync(dst, { recursive: true, force: true });
   fs.cpSync(src, dst, { recursive: true });
+  fs.writeFileSync(path.join(dst, WASM_STAMP), `${simAt(dir, 'HEAD')}\n`);
   return "copied the main tree's WASM bindings in (the tree's sim/ is master's)";
 }
 
@@ -485,7 +505,10 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, sk
     say(`wasm before the checks: ${wasmNote}`);
     checks = 'quick checks skipped (--skip-checks)';
     if (!skipChecks) {
-      try { checks = quickChecks(dir, base); } catch (e) {
+      try {
+        if (tw.some((f) => f.startsWith('trainworld/app/')) && !treeWasmFresh(dir)) rebuildTreeWasm(dir);
+        checks = quickChecks(dir, base);
+      } catch (e) {
         gitLoud(dir, 'reset', '-q', base);
         fail(`${e.message}\nThe tree is rebased onto master now, its work uncommitted again (wasm: ${wasmNote}).`);
       }

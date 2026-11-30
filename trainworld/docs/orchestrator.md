@@ -188,7 +188,8 @@ lands in slices that each keep master working, and crash rounds, the Asia edit b
    `hide`), tell her in one line, no question. It first runs the quick checks for the folders the tree changed (typecheck
    for app/, ruff and the pipeline's unit tests for pipeline/ and tools/ .py files; seconds) and stops on a failure;
    `--skip-checks` only for one already failing on master. The checks run on the work rebased onto master, with the main
-   tree's WASM bindings copied in when the tree's sim/ is master's. A rebase conflict in DECISIONS.md or notes stops it:
+   tree's WASM bindings copied in when the tree's sim/ is master's; a tree whose own bindings predate the sim/ it was rebased onto
+   (stamp `app/src/wasm/.sim-tree`, written by `agent_cargo.py wasm`) rebuilds them first (T-4908). A rebase conflict in DECISIONS.md or notes stops it:
    decide the text in the tree, `git add`, `agent-tree.mjs continue <name>`, finish again (ARCHIVE.md, and notes where
    one side already holds the other, are settled by the tool). The changelog items reach next.json only once master
    has the landing. A `WARNING overlap` names another board tree that changed the same files: tell its agent.

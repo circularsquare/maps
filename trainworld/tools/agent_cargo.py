@@ -2,7 +2,8 @@
 cores claimed in the ledger for the run and released after.
 
     python trainworld/tools/agent_cargo.py test    both suites: cargo test --profile agent, then with --features demand --lib
-    python trainworld/tools/agent_cargo.py wasm    the tree's two WASM modules (npm run wasm:agent)
+    python trainworld/tools/agent_cargo.py wasm    the tree's two WASM modules (npm run wasm:agent); stamps app/src/wasm/.sim-tree
+                                                   with the sim/ they came from, so agent-tree.mjs knows when they are stale
     python trainworld/tools/agent_cargo.py cargo <args>    any other cargo command, run from trainworld/sim
 
 Run from anywhere; it works on the tree this file is in. Never ships: landing, 8800 and deploy use release/wasm.
@@ -16,6 +17,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
 TREE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the tree's root
@@ -42,6 +44,22 @@ def seed_target():
         print("the warm Rust cache could not be copied; building from nothing (several minutes)", file=sys.stderr)
     else:
         print(f"warm Rust cache copied in {round(time.time() - t0)} s")
+
+
+def sim_tree():
+    """The git hash sim/ would have if committed as it is now (what agent-tree.mjs compares with the sim/ it lands on), or None."""
+    tmp = tempfile.mkdtemp(prefix="simtree-")
+    env = dict(os.environ, GIT_INDEX_FILE=os.path.join(tmp, "index"))
+    try:
+        for args in (["read-tree", "HEAD"], ["add", "-A", "--", "trainworld/sim"]):
+            subprocess.run(["git", "-C", TREE] + args, env=env, check=True, capture_output=True)
+        out = subprocess.run(["git", "-C", TREE, "write-tree", "--prefix=trainworld/sim"], env=env, check=True,
+                             capture_output=True, text=True)
+        return out.stdout.strip() or None
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def claim(name):
@@ -75,7 +93,11 @@ def main():
                 if rc:
                     break
         elif sys.argv[1] == "wasm":
+            built_from = sim_tree()   # before the build: sim/ edited while it runs leaves a stamp that no longer matches
             rc = subprocess.call(["npm", "run", "wasm:agent", "--prefix", APP], env=env, shell=sh)
+            if rc == 0 and built_from:
+                with open(os.path.join(APP, "src", "wasm", ".sim-tree"), "w") as f:
+                    f.write(built_from + "\n")
         else:
             rc = subprocess.call(["cargo"] + sys.argv[2:], cwd=SIM, env=env, shell=sh)
     finally:
