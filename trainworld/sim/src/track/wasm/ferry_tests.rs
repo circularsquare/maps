@@ -139,6 +139,14 @@ fn a_port_is_a_station_off_the_track() {
     // a berth out of reach
     assert_ne!(a.add_port(5000.0, -100.0, 5000.0, 900.0, "Far".into()), 0);
     assert!(a.issue_kinds().contains("PortBerth") && a.last_port() == u32::MAX, "{}", a.issue_kinds());
+    // T-4989: the ghost's check is the click's own edit tried: the same refusal, and one that would work leaves nothing behind
+    assert_ne!(a.preview_port(5000.0, -100.0, 5000.0, 900.0), 0);
+    assert!(a.issue_kinds().contains("PortBerth"), "{}", a.issue_kinds());
+    let ports = a.ports().len();
+    assert_eq!(a.preview_port(5000.0, -100.0, 5000.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.ports().len(), ports);
+    assert_eq!(a.preview_brt_station(3000.0, 20.0, 0.0), 0, "{}", a.issues());
+    assert!(a.brt_stations().is_empty());
     // a bus along the shore stops there as at a train station
     let b = a.new_line_id();
     assert_eq!(a.set_bus_line(b, &[-3000.0, -250.0, 1.0, 3000.0, -250.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());

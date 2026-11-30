@@ -27,7 +27,7 @@ import { UPGRADE, UPGRADE_BITS } from "../game/upgrades";
 import { saveNetKey } from "./demandCache";
 import { currentZones, decodeSave, encodeSave, isBorderPair, savedBorders, encodeSaveParts, refuseSaveBuffers, isThisWorld, isRetiredTrackFormat, isOldTrackModel, isNewerError, SAVE_LEVEL, SAVE_NEWER, trackFrameKind, readStored, failReads, StorageReadError, SAVE_FORMAT, START_CASH, NEW_LINE_CARS, START_CLOCK, writeStored, listSlots, leaseSlot, ORIGINAL_SLOT, SAVE_DAMAGED, NO_CITIES, isDamagedError, unreadableKey, setNetworkCheck, markDamaged, rescueGood, BACKUP_STEPS, newGameName, slotName, backupSlot, takePending, sweepDeleted, WHOLE_PANEL, readClip, writeClip, deleteClips, type NewGameSpec, type SlotSummary, type SaveHeader, type LoadConverted, cleanNewHeadways } from "./saveFile";
 import { lineProfile } from "./lineProfile";
-import type { EditOp, RouteAsk, ToClock } from "./protocol";
+import type { EditOp, RouteAsk, StationAt, ToClock } from "./protocol";
 import { stampAll } from "./cloud";
 import { isMemoryFailure, loadFailKey } from "../game/loadText";
 import { autosave, bindSlots, CLOUD_RETRY_MS, newClipBox, notePasted, stay, cloudFlush, cloudKick, cloudUp, heldFrom, heldNew, hold, intoNewSlot, intoView, leave, letGoSlot, manageSlot, NO_MEMORY_TO_SAVE, noteUnsaved, pendingGame, publishSlots, saveConverted, saves } from "./slots";
@@ -1389,8 +1389,12 @@ async function handleMessage(msg: ToClock) {
       : q.what === "passingSpots" ? Float64Array.from(Array.from(api.passing_spots(q.line), (n) => [n, api!.station_upgrade_cost(n, UPGRADE.passing)]).flat())
       : q.period !== undefined ? api.line_delays_in(q.line, q.period) : api.line_delays(q.line, q.level);
     send({ kind: "answer", seq: msg.seq, data, ms: performance.now() - t0 }, [data.buffer]);
-  } else if (msg.kind === "previewStation") {
+  } else if (msg.kind === "previewStation" && (msg.at.kind === "brt" || msg.at.kind === "port")) {
     const at = msg.at;
+    const r = at.kind === "brt" ? api.preview_brt_station(at.x, at.y, at.heading) : api.preview_port(at.x, at.y, at.bx, at.by);
+    send({ kind: "stationCheck", seq: msg.seq, ok: r === 0, issues: r === 0 ? [] : issues(), cost: r === 0 ? api.station_cost() : 0 });
+  } else if (msg.kind === "previewStation") {
+    const at = msg.at as StationAt;
     api.set_station_one(at.one ? new Float64Array([at.one.x, at.one.y]) : new Float64Array(0));
     const p = at.pick;
     const r = at.kind === "node" ? (p ? api.preview_station_as(1, at.node, 0, 0, msg.platform, p.template, p.count, p.x, p.y) : api.preview_station(1, at.node, 0, 0, msg.platform))

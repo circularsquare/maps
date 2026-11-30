@@ -815,10 +815,12 @@ switch on, the track tool follows the real network the layer draws.
   places the station toward it; the bar's cancel drops the end.
 - **BRT station** [T-3378, T-3999]: never on track. The ghost is a tram stop's box beside the bus route or road the
   station would take (track-and-service.md 6.7 "BRT stations"), the tag "BRT station" over the help; with neither
-  near, "Place BRT stations beside a road" in red. A click or tap places it at once.
+  near, "Place BRT stations beside a road" in red. The ghost is also red, with the sim's reason, where the click's own edit would be refused
+  (`TrackApi::preview_brt_station`, T-4989). A click or tap places it at once.
 - **Port** [T-3999; `map/stationPort.ts`]: a port on no ferry line, found as the ferry tool finds one ("Drawing a
   ferry line"): the same ghost, tags and refusals, and a pointer on a port the network has, or a landing within 30 m of
-  one, says its name over "There is already a station here." A click or tap places a blueprint port (US$10M,
+  one, says its name over "There is already a station here." Where the click's own edit would be refused (`TrackApi::preview_port`,
+  T-4989) the ghost goes and the tag is red with the sim's reason. A click or tap places a blueprint port (US$10M,
   `TrackApi::add_port`), which a ferry line drawn later stops at as at any port.
 - **Auto** [T-4105; `map/stationAuto.ts`]: the first button of the kind group; a browser that never picked starts on Train station
   (the pick, Auto included, is remembered). The kind comes from what is under the pointer, first match wins: track

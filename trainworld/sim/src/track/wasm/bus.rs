@@ -323,18 +323,30 @@ impl TrackApi {
     /// T-3378: add a blueprint BRT station at (x, y), on no track, its platform along a road running on `heading`
     /// (plane radians; the app found the road). 0 when added; `last_brt_station` is then its node.
     pub fn add_brt_station(&mut self, x: f64, y: f64, heading: f64, name: String) -> u32 {
+        let (r, node) = self.road_station(x, y, BRT_STATION_PLATFORM, name, Some(heading as f32 as f64), None, false);
+        self.last_brt_station = if r == 0 { node } else { u32::MAX };
+        r
+    }
+    /// Whether `add_brt_station` with these arguments would succeed, tried and rolled back (T-4989: the ghost); 0 when it
+    /// would, otherwise `issue_kinds()` says why.
+    pub fn preview_brt_station(&mut self, x: f64, y: f64, heading: f64) -> u32 {
+        self.road_station(x, y, BRT_STATION_PLATFORM, String::new(), Some(heading as f32 as f64), None, true).0
+    }
+
+    /// T-4989: a station on no track (a BRT station beside a road, a port on a shore): one node and its station data,
+    /// one undoable edit, or with `dry` tried and rolled back; the node, kept when it was added. The click and its ghost
+    /// both come here, so they agree on every check.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn road_station(&mut self, x: f64, y: f64, platform: u16, name: String, road: Option<f64>, berth: Option<[f64; 2]>, dry: bool) -> (u32, u32) {
         let node = self.w.net.alloc_node();
         let fare = self.neighbour_fare(x, y);
-        let st = StationData { platform: BRT_STATION_PLATFORM, name, named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare, own: String::new(), road: Some(heading as f32 as f64), at: Default::default(), id: None };
+        let st = StationData { platform, name, named: false, built: false, off: false, upgrades: 0, berth, day: 0, one: 0, fare, own: String::new(), road, at: Default::default(), id: None };
         let op = Op::Batch(vec![Op::Node { id: node, data: Some(NodeData { x: quant(x), y: quant(y), level: Lv::GROUND, flying: false }) }, Op::Station { node, data: Some(st) }]);
-        let r = self.run(op);
-        if r == 0 {
-            self.last_brt_station = node;
-        } else {
+        let r = if dry { self.attempt(op, true) } else { self.run(op) };
+        if r != 0 || dry {
             self.w.net.release_node(node);
-            self.last_brt_station = u32::MAX;
         }
-        r
+        (r, node)
     }
     /// The node of the BRT station the last `add_brt_station` added (`u32::MAX` if it was refused).
     pub fn last_brt_station(&self) -> u32 {

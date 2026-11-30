@@ -59,6 +59,10 @@ export type StationAt = (
   pick?: { template: 0 | 1 | 2; count: number; x: number; y: number };
 };
 
+/** T-4989: where a station on no track goes, for its ghost's check (`TrackApi::preview_brt_station`, `preview_port`): a BRT
+ * station beside a road, a port on a shore with its berth in the water. Pack metres. */
+export type RoadStationAt = { kind: "brt"; x: number; y: number; heading: number } | { kind: "port"; x: number; y: number; bx: number; by: number };
+
 /** A route turning at the clicked points `pis`; a junction it makes is flat (T-080). `tracks`: 1 to 16 side by side
  * (T-3968; a busway is always 2). `through` (T-418): a route with no PIs from a heading to open ground is one tangent
  * arc. `design` (T-817): the design speed its curves are laid out for, km/h; 160 when absent. */
@@ -418,7 +422,7 @@ export type ToClock =
   | { kind: "release" }
   /** whether `addStation` with these arguments would succeed, nothing changed (T-311, the
    * placement ghost's colour); answered with "stationCheck" */
-  | { kind: "previewStation"; seq: number; at: StationAt; platform: number }
+  | { kind: "previewStation"; seq: number; at: StationAt | RoadStationAt; platform: number }
   /** the render epoch the main thread is in (start of the game hour, s): send its trips and the
    * next hour's */
   | { kind: "epoch"; epoch: number }

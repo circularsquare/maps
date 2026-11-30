@@ -18,7 +18,7 @@ import { MODE_ICON_COLOURS } from "../game/palette";
 import { TRACK_SPECS } from "../game/trackKinds";
 import { logShare } from "./modeBar";
 import { NEAR_BAR_LO, NEAR_BAR_HI, BESIDE_PX, type Snap, tooFarText, withName } from "./toolParts";
-import { tripsNear, lastPlacedName, el, svgMark, stationGhost, stationRings, checkGhost, brtSpot, boxGhost, BRT_STATION_PLATFORM, pickWords, slid } from "./stationTool";
+import { tripsNear, lastPlacedName, el, svgMark, stationGhost, stationRings, checkGhost, brtSpot, boxGhost, BRT_STATION_PLATFORM, pickWords, roadCheck, slid } from "./stationTool";
 import { touchInput } from "./touch";
 import { hidePortGhost, portMarks } from "./stationPort";
 import { freeGhost, freeHint, freeStarted } from "./stationFree";
@@ -171,10 +171,13 @@ export function placeMarks(tk: Tools) {
     if (!p || !tk.hover || tk.ghostSpent) return void (tk.tag.style.display = "none");
     const b = brtSpot(tk, p.lng, p.lat), here: Snap = { kind: "free", lx: 0, ly: 0 };
     if (b) {
-      boxGhost(tk, b.lx, b.ly, b.ways, b.perM, false, null, BRT_STATION_PLATFORM, false, null, true);
+      // T-4989: refused where the sim would refuse the click's edit
+      const c = roadCheck(tk, { kind: "brt", x: b.x, y: b.y, heading: b.heading });
+      boxGhost(tk, b.lx, b.ly, b.ways, b.perM, c.ok === false, null, BRT_STATION_PLATFORM, false, null, true);
       stationRings(tk, { ...here, lx: b.lx, ly: b.ly });
       const lines = helpLines(tk, { ...here, lx: b.lx, ly: b.ly }, null);
-      if (lines.length) showTag(tk, lines, false, p.px, p.py);
+      if (c.ok === false) showTag(tk, c.why, true, p.px, p.py);
+      else if (lines.length) showTag(tk, lines, false, p.px, p.py);
       else tk.tag.style.display = "none";
     } else if (b === null) showTag(tk, ...withName(real, tr("tools.notBesideRoad")), p.px, p.py);
     else tk.tag.style.display = "none";

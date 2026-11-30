@@ -15,7 +15,7 @@ import { newStationName, trackDirection } from "./stationNames";
 import { clicksMoved, edit, rightHand, say, stationNames, world } from "../game/world";
 import { gameStamp } from "../workers/clockClient";
 import { clickWorld } from "./clickMap";
-import { type ClockEdge, type ClockNode, type StationBox } from "../workers/protocol";
+import { type ClockEdge, type ClockNode, type RoadStationAt, type StationBox } from "../workers/protocol";
 import { kAtY, toLngLat, toLocal } from "./geo";
 import { nodesNear } from "./snapIndex";
 import { anchorAt, anchorSpan, oneSideAlong } from "./network";
@@ -112,6 +112,21 @@ export function roadUnder(tk: Tools, lng: number, lat: number, ferry = false): b
   const m = Math.max(8, Math.min(BRT_REACH_M, AUTO_ROAD_PX * metresPerPx(tk, lat)));
   if (busRouteNear(lng, lat, m, ferry)) return true;
   return !ferry && !!tk.street.busRoads.kerb({ lng, lat }, m);
+}
+
+/** T-4989: whether the sim would take a BRT station or a port at `at`, for its ghost: the worker tries the click's own edit and
+ * rolls it back (`TrackApi::preview_brt_station`, `preview_port`). `ok` is null until the answer for this spot is in. */
+let roadAsked = "", roadAns: { key: string; ok: boolean; why: string } | null = null;
+export function roadCheck(tk: Tools, at: RoadStationAt): { ok: boolean | null; why: string } {
+  const key = `${JSON.stringify(at)}:${world.peek()?.version}`;
+  if (roadAsked !== key) {
+    roadAsked = key;
+    tk.client.checkStation(at, 0, (ok, issues) => {
+      roadAns = { key, ok, why: ok ? "" : describeIssues(issues, undefined, undefined, true) || tr("tools.cannotPlace") };
+      if (tool.peek() === "station") tk.place();
+    });
+  }
+  return roadAns?.key === key ? roadAns : { ok: null, why: "" };
 }
 
 /** T-3378: where a click at `lng, lat` places a BRT station: T-3999: beside the nearest bus route within

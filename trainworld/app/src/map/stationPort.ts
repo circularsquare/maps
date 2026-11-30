@@ -11,7 +11,7 @@ import { metresBetween } from "../game/walks";
 import { portReachM } from "../ferry/route";
 import type { PortSnap } from "../ferry/ferryWater";
 import { newStationName } from "./stationNames";
-import { nameLater, placedSay, takenNames } from "./stationTool";
+import { nameLater, placedSay, roadCheck, takenNames } from "./stationTool";
 import { playBuild } from "./buildSound";
 import { withName } from "./toolParts";
 import type { Tools } from "./tools";
@@ -81,16 +81,20 @@ export function portMarks(tk: Tools, showTag: (content: string | (string | Node)
   const landing = { lng: s.landing[0], lat: s.landing[1] };
   const there = portNear(tk, landing);
   if (there) return void showTag(...withName(there.name, tr("issues.stationHere")), p.px, p.py);
+  // T-4989: what the sim would refuse as well, from the click's own edit
+  const a = lngLatToPack(landing.lng, landing.lat), b = lngLatToPack(s.berth[0], s.berth[1]);
+  const c = roadCheck(tk, { kind: "port", x: a.x, y: a.y, bx: b.x, by: b.y });
+  if (c.ok === false) return void showTag(c.why, true, p.px, p.py);
   if (!svg) {
     svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("class", "ferry-draw");
     svg.style.cssText = "position:absolute;left:0;top:0;overflow:visible;pointer-events:none";
     tk.box.appendChild(svg);
   }
-  const a = tk.map.project([s.landing[0], s.landing[1]]), b = tk.map.project([s.berth[0], s.berth[1]]);
+  const sa = tk.map.project([s.landing[0], s.landing[1]]), sb = tk.map.project([s.berth[0], s.berth[1]]);
   svg.style.display = "";
-  svg.innerHTML = `<path d="M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${b.x.toFixed(1)} ${b.y.toFixed(1)}" style="stroke:var(--ferry-ghost);stroke-width:2.5px"/>`
-    + `<circle cx="${a.x.toFixed(1)}" cy="${a.y.toFixed(1)}" r="5.5" style="fill:var(--map-land);stroke:var(--ferry-ghost);stroke-width:2.5px"/>`;
+  svg.innerHTML = `<path d="M${sa.x.toFixed(1)} ${sa.y.toFixed(1)}L${sb.x.toFixed(1)} ${sb.y.toFixed(1)}" style="stroke:var(--ferry-ghost);stroke-width:2.5px"/>`
+    + `<circle cx="${sa.x.toFixed(1)}" cy="${sa.y.toFixed(1)}" r="5.5" style="fill:var(--map-land);stroke:var(--ferry-ghost);stroke-width:2.5px"/>`;
   showTag(tr("ferryDraw.placePort"), false, p.px, p.py);
 }
 

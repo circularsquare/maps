@@ -19,18 +19,14 @@ impl TrackApi {
     /// Add a blueprint port: its landing at (x, y) on the shore, its berth at (bx, by) in the water,
     /// within `ferry::BERTH_MAX_M` of it. 0 when added; `last_port` is then its node.
     pub fn add_port(&mut self, x: f64, y: f64, bx: f64, by: f64, name: String) -> u32 {
-        let node = self.w.net.alloc_node();
-        let fare = self.neighbour_fare(x, y);
-        let st = StationData { platform: ferry::PORT_PLATFORM, name, named: false, built: false, off: false, upgrades: 0, berth: Some([quant(bx), quant(by)]), day: 0, one: 0, fare, own: String::new(), road: None, at: Default::default(), id: None };
-        let op = Op::Batch(vec![Op::Node { id: node, data: Some(NodeData { x: quant(x), y: quant(y), level: Lv::GROUND, flying: false }) }, Op::Station { node, data: Some(st) }]);
-        let r = self.run(op);
-        if r == 0 {
-            self.last_port = node;
-        } else {
-            self.w.net.release_node(node);
-            self.last_port = u32::MAX;
-        }
+        let (r, node) = self.road_station(x, y, ferry::PORT_PLATFORM, name, None, Some([quant(bx), quant(by)]), false);
+        self.last_port = if r == 0 { node } else { u32::MAX };
         r
+    }
+    /// Whether `add_port` with these arguments would succeed, tried and rolled back (T-4989: the ghost); 0 when it would,
+    /// otherwise `issue_kinds()` says why.
+    pub fn preview_port(&mut self, x: f64, y: f64, bx: f64, by: f64) -> u32 {
+        self.road_station(x, y, ferry::PORT_PLATFORM, String::new(), None, Some([quant(bx), quant(by)]), true).0
     }
     /// The node of the port the last `add_port` added (`u32::MAX` if it was refused).
     pub fn last_port(&self) -> u32 {
