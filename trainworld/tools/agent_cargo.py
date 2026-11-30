@@ -4,6 +4,8 @@ cores claimed in the ledger for the run and released after.
     python trainworld/tools/agent_cargo.py test    both suites: cargo test --profile agent, then with --features demand --lib
     python trainworld/tools/agent_cargo.py wasm    the tree's two WASM modules (npm run wasm:agent); stamps app/src/wasm/.sim-tree
                                                    with the sim/ they came from, so agent-tree.mjs knows when they are stale
+    python trainworld/tools/agent_cargo.py check   cargo check of everything the two suites and the two WASM modules compile (T-4996):
+                                                   no code generation, so seconds after the first run; landing runs it when sim/ changed
     python trainworld/tools/agent_cargo.py cargo <args>    any other cargo command, run from trainworld/sim
 
 Run from anywhere; it works on the tree this file is in. Never ships: landing, 8800 and deploy use release/wasm.
@@ -25,6 +27,9 @@ MAPS_CORES = os.path.join(TREE, "cores.py")   # finds the shared ledger itself f
 SIM = os.path.join(TREE, "trainworld", "sim")
 APP = os.path.join(TREE, "trainworld", "app")
 WANT = 3
+# What `check` compiles: the track module's features with every target (lib, tests, bins), then the demand module's, then the
+# demand features with every target (the suites' second run, and the pipeline's bins).
+CHECKS = (["--all-targets"], ["--all-targets", "--features", "demand"], ["--lib", "--no-default-features", "--features", "demand"])
 
 
 def seed_target():
@@ -75,7 +80,7 @@ def claim(name):
 
 
 def main():
-    if len(sys.argv) < 2 or sys.argv[1] not in ("test", "wasm", "cargo"):
+    if len(sys.argv) < 2 or sys.argv[1] not in ("test", "check", "wasm", "cargo"):
         sys.exit(__doc__)
     name = "rust-" + os.path.basename(TREE)
     seed_target()
@@ -90,6 +95,11 @@ def main():
         if sys.argv[1] == "test":
             for extra in ([], ["--features", "demand", "--lib"]):
                 rc = subprocess.call(["cargo", "test", "--profile", "agent"] + extra, cwd=SIM, env=env, shell=sh)
+                if rc:
+                    break
+        elif sys.argv[1] == "check":
+            for extra in CHECKS:
+                rc = subprocess.call(["cargo", "check", "--profile", "agent"] + extra + sys.argv[2:], cwd=SIM, env=env, shell=sh)
                 if rc:
                     break
         elif sys.argv[1] == "wasm":

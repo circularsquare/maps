@@ -144,7 +144,7 @@ new standing process.
 - **Typecheck** with `npm run check --prefix app`. No full builds, no commits: landing is the orchestrator's commit
   (a brief that touches shonei-server may say to commit there; pushing and deploying stay the orchestrator's).
 - **Rust**: keep the crate compiling between edits. After a sim/ change, `python trainworld/tools/agent_cargo.py
-  test`; build your tree's WASM with `agent_cargo.py wasm`, not `npm run wasm` (the shipped build, for landing).
+  test` (`check` is the quick compile of every target and feature set that landing runs); build your tree's WASM with `agent_cargo.py wasm`, not `npm run wasm` (the shipped build, for landing).
   Your tests link differently from the shipped build (DECISIONS 2026-11-18). Add a function to the WASM interface in
   Rust before any app code calls it.
 - **CPU**: the cap is the ledger's (`python cores.py list`); a claim waits at the cap, never goes over it (`cores.py

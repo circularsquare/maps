@@ -188,7 +188,7 @@ lands in slices that each keep master working, and crash rounds, the Asia edit b
    earlier commits write it). Quote the final changelog ids it prints; check each change has its item, with an area. A
    moved item that repeats or contradicts an unpublished one: merge or hide it yourself (`changelog.py reword`,
    `hide`), tell her in one line, no question. It first runs the quick checks for the folders the tree changed (typecheck
-   for app/, ruff and the pipeline's unit tests for pipeline/ and tools/ .py files; seconds) and stops on a failure;
+   for app/, ruff and the pipeline's unit tests for pipeline/ and tools/ .py files, `agent_cargo.py check` for sim/, which catches two landings that compile alone and not together: 20 s or so; the rest seconds) and stops on a failure;
    `--skip-checks` only for one already failing on master. The checks run on the work rebased onto master, with the main
    tree's WASM bindings copied in when the tree's sim/ is master's; a tree whose own bindings predate the sim/ it was rebased onto
    (stamp `app/src/wasm/.sim-tree`, written by `agent_cargo.py wasm`) rebuilds them first (T-4908). A rebase conflict in DECISIONS.md or notes stops it:

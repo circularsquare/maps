@@ -17,7 +17,7 @@
 // changed under trainworld/ in the tree (committed on the branch or not), rebases it onto master, copies the main tree's WASM bindings
 // in when the tree's sim/ is master's (a tree whose own bindings are older than the sim/ it was rebased onto rebuilds them first,
 // agent_cargo.py wasm, when app/ is to be typechecked), runs the quick checks on the result (typecheck for app/, ruff for pipeline/ and tools/ .py
-// files, the pipeline's unit tests for pipeline/; --skip-checks only for a check already failing on master), squashes it into one
+// files, the pipeline's unit tests for pipeline/, cargo check for sim/ (T-4996: agent_cargo.py check, in the tree's own target folder); --skip-checks only for a check already failing on master), squashes it into one
 // commit and fast-forwards master. The parked changelog items reach the main tree's next.json once master has the commit. A round
 // (--and) lands its trees in turn, sim/-free trees first, and rebuilds the main tree's WASM once, also when a later tree fails. A
 // landing holds landing.lock only until its commit is in; the WASM rebuild after a sim/ change runs under a marker of its own, which
@@ -357,6 +357,10 @@ function quickChecks(dir, into = 'master') {
   const touched = (folder, ext) => tw.some((f) => f.startsWith(`trainworld/${folder}/`) && (!ext || f.endsWith(ext)));
   const root = path.join(dir, 'trainworld');
   const steps = [];
+  // T-4996: two trees that each compile alone can break master together (a field one added to a struct the other builds in a new
+  // file, 2026-11-30: T-4775 and T-3971), and tw holds what this tree changes against the master it was rebased onto. cargo check, in
+  // the tree's own target folder: no code generation, and incremental after the first run.
+  if (touched('sim')) steps.push(['cargo', pythonExe(), [path.join(root, 'tools', 'agent_cargo.py'), 'check', '--message-format', 'short'], root]);
   if (touched('app')) steps.push(['typecheck', process.execPath, [path.join(root, 'app', 'node_modules', 'typescript', 'bin', 'tsc'), '--noEmit'], path.join(root, 'app')]);
   if (touched('pipeline', '.py') || touched('tools', '.py')) steps.push(['ruff', null, null, root]);
   if (touched('pipeline', '.py')) steps.push(['pipeline tests', pythonExe(), ['-m', 'unittest', 'discover', '-s', 'pipeline', '-p', 'test_*.py'], root]);
@@ -376,7 +380,9 @@ function quickChecks(dir, into = 'master') {
     const secs = ((Date.now() - t0) / 1000).toFixed(1);
     if (LOG) fs.appendFileSync(LOG, `quick check ${label} (${secs} s, exit ${r.status})\n${r.stdout ?? ''}${r.stderr ?? ''}`);
     if (r.error || r.status !== 0) {
-      const out = r.error ? String(r.error.message) : `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n').slice(-40).join('\n');
+      let all = r.error ? [String(r.error.message)] : `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n');
+      if (label === 'cargo') all = [...all.filter((l) => /\berror\b/.test(l)).slice(0, 37), ...all.slice(-3)];   // the short format lists warnings too
+      const out = all.slice(-40).join('\n');
       throw new Error(`the ${label} check failed, so nothing was landed or changed:\n${out}\nFix it in the tree and land again (--skip-checks lands anyway, for a check already failing on master).`);
     }
     done.push(`${label} ok ${secs} s`);
