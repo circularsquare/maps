@@ -164,7 +164,7 @@ fn loop_tracks(single: &Tracks, hold: bool) -> Tracks {
     let key = if r.key == 0 { 1 } else { 0 };
     // (the old track keeps its end ids and its purpose; the new one has no end ids, so its ends meet the ends across by
     // Auto's rule, as an Add a track's new track does)
-    let new = TrackRec { key, way: 0, partner: Some(r.key), join, end: [0; 2], planned: hold, held: false, only: 0, set: false };
+    let new = TrackRec { key, way: 0, partner: Some(r.key), join, end: [0; 2], planned: hold, held: false, only: 0, set: false, off: None };
     let old = TrackRec { way: 0, partner: Some(key), join, planned: false, held: hold, ..r };
     Tracks::from_recs(vec![new, old])
 }

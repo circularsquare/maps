@@ -6,7 +6,7 @@
 //! (T-4828); trains run the moved tracks as before (their length is the piece's).
 
 use super::*;
-use crate::track::tracks::MAX_TRACKS;
+use crate::track::tracks::{TrackRec, MAX_TRACKS};
 
 /// The most the headings of two pieces side by side may differ by (sin), as `twin::BESIDE_SIN`.
 const LANE_SIN: f64 = 0.1;
@@ -82,10 +82,10 @@ impl Network {
         let half = span / 2.0;
         let h0 = geom::height_at(self.edge_vert(e), s);
         let left = |px: f64, py: f64, th: f64| super::frame::wrap_dx(px - x) * -th.sin() + (py - y) * th.cos();
+        // a track's place left of its piece's centre line, plane m: its slot's, or its own base offset (T-4727)
+        let place = |r: &TrackRec, i: usize, n: usize| r.off.map_or(((n - 1 - i) as f64 - (n as f64 - 1.0) / 2.0) * pitch, |c| c as f64 / 100.0 * k);
         let n = self.edge_recs[e as usize].recs().len();
-        let mut lanes: Vec<Lane> = (0..n)
-            .map(|i| Lane { piece: e, chain: s, slot: i, key: self.edge_recs[e as usize].recs()[i].key, off: ((n - 1 - i) as f64 - (n as f64 - 1.0) / 2.0) * pitch, turned: false })
-            .collect();
+        let mut lanes: Vec<Lane> = self.edge_recs[e as usize].recs().iter().enumerate().map(|(i, r)| Lane { piece: e, chain: s, slot: i, key: r.key, off: place(r, i, n), turned: false }).collect();
         let reach = MAX_TRACKS as f64 * LANE_GAP_M * k;
         let b = [x - reach, y - reach, x + reach, y + reach];
         let near = self.grid.in_box(b).unwrap_or_else(|| (0..self.edge_count() as u32).collect());
@@ -110,7 +110,7 @@ impl Network {
             let turned = (thf - th).cos() < 0.0;
             let nf = self.edge_recs[f as usize].recs().len();
             for (i, r) in self.edge_recs[f as usize].recs().iter().enumerate() {
-                let own = ((nf - 1 - i) as f64 - (nf as f64 - 1.0) / 2.0) * pitch;
+                let own = place(r, i, nf);
                 lanes.push(Lane { piece: f, chain: sf, slot: i, key: r.key, off: lat + if turned { -own } else { own }, turned });
             }
         }

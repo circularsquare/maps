@@ -288,7 +288,7 @@ impl TrackApi {
             let join = [end(d.a), end(d.b)].map(|loose| if loose { Join::Loose } else { Join::Auto });
             let mut recs: Vec<TrackRec> = d.tracks.recs().iter().map(|r| TrackRec { join: r.join.map(|j| if j.side().is_some() && n == 1 { Join::Auto } else { j }), ..*r }).collect();
             // T-4085: on constructed track it waits in the blueprint for Construct
-            recs.insert(s, TrackRec { key, way: 0, partner: None, join, end: [0; 2], planned: d.built, held: false, only: 0, set: false });
+            recs.insert(s, TrackRec { key, way: 0, partner: None, join, end: [0; 2], planned: d.built, held: false, only: 0, set: false, off: None });
             for (r, &w) in recs.iter_mut().zip(&all) {
                 r.way = w;
             }

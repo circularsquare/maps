@@ -129,6 +129,11 @@ pub struct TrackRec {
     /// never takes its way from what it connects to (`bundle_ways.rs`); unset, it does, and `way` is only the way it was
     /// laid. Read on 3+ tracks alone (a double keeps the running side's ways unless set, `way`).
     pub set: bool,
+    /// T-4727 (01-model "offset"): its base offset, cm left of the piece's centre line looking a to b, where it is not its
+    /// slot's (`compile::layout`): a single drawn off one track of a wider piece runs on that track's line, its centre line
+    /// kept on the node's heading (`TrackApi::route_shift`). Only single track holds one for now: `repair` lays a piece of
+    /// two or more by slot.
+    pub off: Option<i16>,
 }
 
 /// A piece's tracks in slot order.
@@ -151,7 +156,7 @@ impl Tracks {
             _ if odd == 1 && k == 0 => Some(0),
             _ => Some(((k - odd) ^ 1) + odd),
         };
-        Tracks((0..n).map(|k| TrackRec { key: k, way: 0, partner: partner(k), join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: false }).collect())
+        Tracks((0..n).map(|k| TrackRec { key: k, way: 0, partner: partner(k), join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: false, off: None }).collect())
     }
 
     /// Each slot's way (`WAY_*`) on a piece of two or more tracks: its record's, else `default_way`'s. Single track's
@@ -174,6 +179,12 @@ impl Tracks {
         if n < 3 {
             for t in &mut self.0 {
                 t.set = false;
+            }
+        }
+        // (T-4727: a base offset is single track's alone)
+        if n >= 2 {
+            for t in &mut self.0 {
+                t.off = None;
             }
         }
         if n < 2 {
@@ -274,7 +285,7 @@ impl Tracks {
 
     /// Single track running `way` (`TrackRec::way`) with joins `join`.
     pub fn single(way: u8, join: [Join; 2]) -> Tracks {
-        Tracks(vec![TrackRec { key: 0, way, partner: None, join, end: [0; 2], planned: false, held: false, only: 0, set: false }])
+        Tracks(vec![TrackRec { key: 0, way, partner: None, join, end: [0; 2], planned: false, held: false, only: 0, set: false, off: None }])
     }
 
     /// T-4085: whether any track is still in the blueprint (`TrackRec::planned`).
@@ -388,14 +399,14 @@ impl Tracks {
     }
 
     /// The same tracks seen from the other end (a piece walked b to a, as `unjoin_near` joins one): slots reversed,
-    /// ways turned, joins' ends swapped (a join is seen looking out from its node, so its side stays), keys and partners
-    /// kept.
+    /// ways turned, joins' ends swapped (a join is seen looking out from its node, so its side stays), base offsets to the
+    /// other side, keys and partners kept.
     pub fn reversed(&self) -> Tracks {
         Tracks(
             self.0
                 .iter()
                 .rev()
-                .map(|t| TrackRec { way: if matches!(t.way, 1 | 2) { 3 - t.way } else { t.way }, join: [t.join[1], t.join[0]], end: [t.end[1], t.end[0]], ..*t })
+                .map(|t| TrackRec { way: if matches!(t.way, 1 | 2) { 3 - t.way } else { t.way }, join: [t.join[1], t.join[0]], end: [t.end[1], t.end[0]], off: t.off.map(|o| -o), ..*t })
                 .collect(),
         )
     }
@@ -470,7 +481,7 @@ mod tests {
         d.recs_mut()[1].partner = Some(3);
         assert!(!d.valid(), "a partner names its track back");
         assert!(!Tracks::from_recs(vec![]).valid());
-        assert_eq!(Tracks::new(2).keep_one(1, 2).unwrap().recs()[0], TrackRec { key: 1, way: 2, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: false });
+        assert_eq!(Tracks::new(2).keep_one(1, 2).unwrap().recs()[0], TrackRec { key: 1, way: 2, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: false, off: None });
     }
 
     /// T-4033 (01-model "Partner"): the bracket rule pairs A B A B 0-1 and 2-3, A A B B 1-2 and 0-3, A B B A 0-1 and

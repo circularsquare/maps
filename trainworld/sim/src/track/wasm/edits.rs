@@ -710,6 +710,9 @@ impl TrackApi {
                 // T-4775: and with the same ways set by the player slot by slot
                 let set = |t: &crate::track::net::Tracks| t.recs().iter().map(|r| r.set).collect::<Vec<_>>();
                 let unlike = unlike || set(&along) != set(&d.tracks);
+                // T-4727: and with the same base offsets, so a single's track keeps its line
+                let offs = |t: &crate::track::net::Tracks| t.recs().iter().map(|r| r.off).collect::<Vec<_>>();
+                let unlike = unlike || offs(&along) != offs(&d.tracks);
                 if seen.contains(&o) || od.built != d.built || od.off != d.off || od.tracks.n() != d.tracks.n() || od.kind != d.kind || sense != own || od.limit != d.limit || od.ramp != d.ramp || loose || unlike {
                     break;
                 }

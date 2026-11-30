@@ -525,8 +525,9 @@ mod drawn_tests {
         (0..2u32).find(|&k| a.w.net.end_node(e, k) == n).unwrap() as usize
     }
 
-    /// Single track from a double's loose end, joined to its north track, then not joined: joined, it meets the north
-    /// track (2 m north of the node) with a lead to the south track; not joined, the double's tracks meet it.
+    /// Single track from a double's loose end, joined to its north track, then not joined: joined, it runs on the north
+    /// track's line (2 m north of the node, its base offset, T-4727) with a lead to the south track; not joined, the double's
+    /// tracks meet it.
     #[test]
     fn t3955_single_from_a_loose_end() {
         for right_hand in [true, false] {
@@ -552,8 +553,9 @@ mod drawn_tests {
                 let v = a.track_rows();
                 let leads = v[1 + 7 * v[0] as usize..].to_vec();
                 if joined {
+                    assert_eq!(r.0, 2.0 * north, "the single runs on the north track's line");
                     assert_eq!(if k == 0 { r.1 } else { r.2 }, 2.0 * north, "the single meets the north track");
-                    assert_eq!(if k == 0 { r.2 } else { r.1 }, 0.0, "and is on its line at its far end");
+                    assert_eq!(if k == 0 { r.2 } else { r.1 }, r.0, "and is on its line at its far end");
                     assert!(at_d.iter().all(|&v| v.abs() == 2.0), "the double's tracks stay apart: {at_d:?}");
                     assert_eq!(leads.len(), 6, "one lead: {leads:?}");
                     assert_eq!((leads[0] as u32, leads[1] as u32, leads[5] as u32), (n, d, s));

@@ -53,7 +53,8 @@ fn t3103_badge_only_where_moves_cross() {
     // crosses nothing; a station at its end makes it a two-way branch, whose trains back cross
     let j = y_junction(&mut a, 3000.0, 2, 1);
     assert!(!junction_crosses(&a.w.net, j));
-    let end = *dead_ends(&a).iter().find(|&&n| (a.w.net.node_x[n as usize] - 2000.0).abs() < 1.0 && (a.w.net.node_y[n as usize] - 2400.0).abs() < 1.0).unwrap();
+    // (the stub's track ends at the click, its centre line 2 m off it: T-4727)
+    let end = *dead_ends(&a).iter().find(|&&n| (a.w.net.node_x[n as usize] - 2000.0).hypot(a.w.net.node_y[n as usize] - 2400.0) < 3.0).unwrap();
     let (x, y) = (a.w.net.node_x[end as usize], a.w.net.node_y[end as usize]);
     assert_eq!(a.add_station(1, end, x, y, 200, "Branch".into()), 0, "{}", a.issues());
     assert!(junction_crosses(&a.w.net, j));

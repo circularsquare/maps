@@ -12,6 +12,8 @@
 //!   stage 3e's tools stop making it).
 //! - **Single lead**: a two-way single drawn onto one track that also connects to the double's other track (the
 //!   compile gives it both) has that move drawn as a lead, along the double from the one track to the other.
+//! - **Base offset**: single track with its own offset (`TrackRec::off`, T-4727) meeting single track on another line
+//!   across the node meets it on the node's point.
 //!
 //! Offsets are metres, positive to the left looking from the piece's a to its b, as `Track::off`. Ends are drawn at
 //! the node's point: a piece end's place across the node (`TrackEnd::pos`, rank spacing included) is for crossing
@@ -35,6 +37,13 @@ pub struct Lead {
 }
 
 impl Network {
+    /// How far from its centre line the track a single's Left or Right join names lies on `pieces` (the double track
+    /// across, `Join::Left`): their outermost track's offset, m, else half the pitch.
+    pub fn join_reach(&self, pieces: impl Iterator<Item = u32>) -> f64 {
+        let h = pieces.flat_map(|e| self.piece_tracks(e)).map(|u| self.track(u).off.abs()).fold(0.0f32, f32::max) as f64;
+        if h > 0.0 { h } else { TRACK_PITCH_M / 2.0 }
+    }
+
     /// Per track id, the offset it is drawn at where it meets the node at its piece's end a and end b (its own
     /// offset where nothing moves it; `f32::NAN` for an id no live piece holds), and the single-lead links.
     pub fn drawn_tracks(&self) -> (Vec<[f32; 2]>, Vec<Lead>) {
@@ -95,14 +104,21 @@ impl Network {
             let t = nt.ends[x].track;
             let across: Vec<usize> = (0..k).filter(|&q| p.side[q] != p.side[j] && double(q)).collect();
             if across.is_empty() {
+                // T-4727: single track with a base offset meeting single track on another line meets it on the node's point
+                let own = sign(j) * self.track(t).off;
+                let mut singles = (0..k).filter(|&q| p.side[q] != p.side[j] && single(q));
+                if let Some(y) = straightest(j, &mut singles).and_then(end_of) {
+                    if own != 0.0 && (sign(nt.ends[y].port as usize) * self.track(nt.ends[y].track).off - own).abs() > 0.5 {
+                        at[t.0 as usize][end(j)] = 0.0;
+                    }
+                }
                 continue;
             }
             let c = p.end[j];
             if self.join_away(c).is_some() {
                 // 1 the track to the left looking out from the node along the piece, which runs b to a at end b
                 let left = self.end_join(c) == crate::track::net::Join::Left;
-                let h = across.iter().flat_map(|&q| self.piece_tracks(piece(q))).map(|u| self.track(u).off.abs()).fold(0.0f32, f32::max);
-                let h = if h > 0.0 { h } else { (TRACK_PITCH_M / 2.0) as f32 };
+                let h = self.join_reach(across.iter().map(|&q| piece(q))) as f32;
                 let off = if left { h } else { -h } * if end(j) == 0 { 1.0 } else { -1.0 };
                 at[t.0 as usize][end(j)] = off;
                 moved[j] = true;

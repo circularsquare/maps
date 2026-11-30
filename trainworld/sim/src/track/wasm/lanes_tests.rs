@@ -24,12 +24,15 @@ fn junctions(a: &TrackApi) -> Vec<u32> {
     (0..n.node_count() as u32).filter(|&k| n.node_ok(k) && n.node_ports[k as usize].n >= 3).collect()
 }
 
-/// Every single-track piece's joins cleared, as a save from before joins has them (T-3137 C2).
+/// Every single-track piece's joins cleared, as a save from before joins has them (T-3137 C2), and so its base offset, which
+/// a join gives (T-4727).
 fn unjoin(a: &mut TrackApi) {
     let singles: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1).collect();
     for e in singles {
         let d = a.w.net.edge_data(e).unwrap();
-        a.w.apply(Op::Edge { id: e, data: Some(EdgeData { tracks: d.tracks.cleared_at(0).cleared_at(1), ..d }) }).unwrap();
+        let mut tracks = d.tracks.cleared_at(0).cleared_at(1);
+        tracks.recs_mut()[0].off = None;
+        a.w.apply(Op::Edge { id: e, data: Some(EdgeData { tracks, ..d }) }).unwrap();
     }
 }
 
@@ -569,7 +572,8 @@ fn t3137_save_keeps_joins() {
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0);
     assert_eq!(a.add_route(&ends(on_edge(&a, 2000.0, 0.0), free(3500.0, 1500.0)), &[], 1, false), 0, "{}", a.issues());
     assert_eq!(a.add_route(&ends(on_edge(&a, 4000.0, 0.0), free(5500.0, -1500.0)), &[], 1, false), 0, "{}", a.issues());
-    let s = *singles(&a).iter().find(|&&e| a.w.net.project(e, 5500.0, -1500.0).1 < 1.0).unwrap();
+    // (its track ends at the click, its centre line 2 m off it: T-4727)
+    let s = *singles(&a).iter().find(|&&e| a.w.net.project(e, 5500.0, -1500.0).1 < 3.0).unwrap();
     assert_eq!(a.set_edge_oneway(s, 3), 0, "{}", a.issues());
     let key = |n: &Network| -> Vec<([u8; 2], u8, u8)> {
         let mut v: Vec<_> = (0..n.edge_count() as u32).filter(|&e| n.edge_ok(e)).map(|e| (n.join_codes(e), n.oneway_of(e), n.edge_way(e))).collect();
@@ -704,7 +708,8 @@ fn split_with_a_station(right_hand: bool) -> TrackApi {
         assert_eq!(a.add_route(&ends(at_node(&a, j0), at_node(&a, j1)), &[4600.0, dy, 0.0, 0.0, 5400.0, dy, 0.0, 0.0], 1, false), 0, "{}", a.issues());
     }
     assert!(singles(&a).iter().all(|&e| a.w.net.edge_way(e) != 0), "both singles one way by their joins");
-    let north = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1 && a.w.net.project(e, 5000.0, 300.0).1 < 1.0).unwrap();
+    // (its track runs through the clicked corners, its centre line 2 m off them: T-4727)
+    let north = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1 && a.w.net.project(e, 5000.0, 300.0).1 < 3.0).unwrap();
     assert_eq!(a.add_station(2, north, 5000.0, 300.0, 200, "N".into()), 0, "{}", a.issues());
     let w = node_near(&a, 0.0, 0.0);
     assert_eq!(a.add_station(1, w, 0.0, 0.0, 200, "W".into()), 0, "{}", a.issues());

@@ -522,14 +522,22 @@ impl TrackApi {
         } else {
             None
         };
-        let mut verts: Vec<Pi> = vec![Pi::new(ra.x, ra.y, 0.0, ra.level)];
-        let next_a = pis.first().map_or((rb.x, rb.y), |p| (p.x, p.y));
+        // T-4727: a single carries on the track it starts from (or ends on) along that track's line: it is laid in that
+        // track's frame, between the track's points at its ends (`sa`, `sb`), and its centre line is that moved `shift` m to
+        // the right, so it leaves each node on the node's heading; its curves keep the least radius on the centre line
+        self.route_shift = if tracks == 1 && !quad && !self.beside_on && tram_leads.is_none() { self.route_shift_of(&ra, &rb, &pis, lift) } else { 0.0 };
+        let shift = self.route_shift;
+        let cap = if shift != 0.0 { cap.max(r_min + shift.abs()) } else { cap };
+        let sa = on_track(&ra, shift, pis.first().map_or((rb.x, rb.y), |p| (p.x, p.y)), scaled);
+        let sb = on_track(&rb, -shift, pis.last().map_or((ra.x, ra.y), |p| (p.x, p.y)), scaled);
+        let mut verts: Vec<Pi> = vec![Pi::new(sa.x, sa.y, 0.0, sa.level)];
+        let next_a = pis.first().map_or((sb.x, sb.y), |p| (p.x, p.y));
         let beside_on = self.beside_on;
         let plain = |r: &Resolved, toward| lead_in(r, toward, scaled, cap).filter(|_| !beside_on);
-        let (lead_a, lead_b) = tram_leads.unwrap_or_else(|| end_leads(|t| plain(&ra, t), |t| plain(&rb, t), (ra.x, ra.y), (rb.x, rb.y), &pis));
+        let (lead_a, lead_b) = tram_leads.unwrap_or_else(|| end_leads(|t| plain(&sa, t), |t| plain(&sb, t), (sa.x, sa.y), (sb.x, sb.y), &pis));
         let tangent = through && rb.dirs.is_empty() && (!quad || beside_a.is_some()) && !self.beside_on;
-        if let (true, Some(dir)) = (tangent, nearer_dir(&ra, next_a)) {
-            let (pi, circle) = tangent_arc(ra.x, ra.y, ra.level, rb.level, dir, next_a, scaled, cap);
+        if let (true, Some(dir)) = (tangent, nearer_dir(&sa, next_a)) {
+            let (pi, circle) = tangent_arc(sa.x, sa.y, sa.level, sb.level, dir, next_a, scaled, cap);
             if let Some(c) = circle {
                 self.route_arc = c.to_vec();
             }
@@ -548,11 +556,36 @@ impl TrackApi {
         if let Some(p) = lead_b {
             verts.push(p);
         }
-        verts.push(Pi::new(rb.x, rb.y, 0.0, rb.level));
+        verts.push(Pi::new(sb.x, sb.y, 0.0, sb.level));
         // T-817: the corners made here; T-3121: under 160 the clicked ones too, so every curve follows the
         // target; T-3421: and over 160, so a clicked corner keeps the target's speed
         let made: Vec<usize> = (1..verts.len() - 1).collect();
         design_radii(&mut verts, &made, cap, scaled);
+        // (the route as laid on its track, which each end's join and pick below read, as `route_shift_of` did)
+        let mut laid = None;
+        if shift != 0.0 {
+            let Some(mut moved) = moved_left(&verts, -shift, scaled) else {
+                self.release(&new_nodes, &new_edges);
+                return Err(Issue::Geom { edge: u32::MAX, issue: GeomIssue::Reversal(1) });
+            };
+            let last = moved.len() - 1;
+            for (r, i, free) in [(&mut ra, 0, lift[0]), (&mut rb, last, lift[1])] {
+                if free {
+                    // (an end on open ground moves with the centre line, so the track ends where it was clicked)
+                    (r.x, r.y) = (moved[i].x, moved[i].y);
+                    for o in r.ops.iter_mut() {
+                        if let Op::Node { id, data: Some(d) } = o {
+                            if *id == r.node {
+                                (d.x, d.y) = (r.x, r.y);
+                            }
+                        }
+                    }
+                } else {
+                    (moved[i].x, moved[i].y) = (r.x, r.y);
+                }
+            }
+            laid = Some(std::mem::replace(&mut verts, moved));
+        }
         let mut ops = ra.ops.clone();
         ops.extend(rb.ops.clone());
         // Quad track (T-255): the drawn pair, and an express pair beside it from end to end.
@@ -626,9 +659,20 @@ impl TrackApi {
         let first_piece = new_edges.len();
         self.push_pieces(&pieces, ra.node, rb.node, tracks, &mut ops, &mut new_nodes, &mut new_edges);
         self.route_pieces = new_edges[first_piece..].to_vec();
+        let cm = (shift * 100.0).round() as i16;
+        if cm != 0 {
+            for o in ops.iter_mut() {
+                if let Op::Edge { id, data: Some(d) } = o {
+                    if let ([t], true) = (d.tracks.recs_mut(), self.route_pieces.contains(id)) {
+                        t.off = Some(cm);
+                    }
+                }
+            }
+        }
         // T-3137: which track of double track single track meets at each end
-        let (at, back) = (self.join_at, verts.iter().rev().copied().collect::<Vec<Pi>>());
-        for (k, (r, out, at)) in [(&ra, &verts, (at[0], at[1])), (&rb, &back, (at[2], at[3]))].into_iter().enumerate() {
+        let seen = laid.unwrap_or_else(|| verts.clone());
+        let (at, back) = (self.join_at, seen.iter().rev().copied().collect::<Vec<Pi>>());
+        for (k, (r, out, at)) in [(&ra, &seen, (at[0], at[1])), (&rb, &back, (at[2], at[3]))].into_iter().enumerate() {
             let (own, mut theirs) = end_joins(&self.w.net, r, out, at, tracks == 1);
             // T-4668: a single linked to a loose track end there (`link_ends`) leaves the single track already at the node as it is: joining
             // it to a track beside the new one could name the loose track, which connects to nothing
@@ -714,12 +758,12 @@ impl TrackApi {
         // T-4067: a single drawn from a loose track end (or one already linked) across its node links to that end alone;
         // T-4913: the route's other ends at track get their connections saved track to track
         let mut ids = self.w.net.next_end;
-        let linked = if tracks == 1 { self.link_ends(&mut ops, [(&ra, &verts, (at[0], at[1])), (&rb, &back, (at[2], at[3]))], &mut ids) } else { [false; 2] };
+        let linked = if tracks == 1 { self.link_ends(&mut ops, [(&ra, &seen, (at[0], at[1])), (&rb, &back, (at[2], at[3]))], &mut ids) } else { [false; 2] };
         // T-4674: the ends meeting a wider piece across join its free tracks one to one
         let bundled = if quad {
             [false; 2]
         } else {
-            match self.bundle_ends(&mut ops, [(&ra, &verts), (&rb, &back)], tracks, &mut ids, linked, &mut new_nodes, &mut new_edges) {
+            match self.bundle_ends(&mut ops, [(&ra, &seen), (&rb, &back)], tracks, &mut ids, linked, &mut new_nodes, &mut new_edges) {
                 Ok(b) => b,
                 Err(i) => {
                     self.release(&new_nodes, &new_edges);
@@ -727,7 +771,7 @@ impl TrackApi {
                 }
             }
         };
-        self.pair_route_ends(&mut ops, [(&ra, &verts), (&rb, &back)], &new_edges[first_piece..], tracks, &mut ids, [linked[0] || bundled[0], linked[1] || bundled[1]]);
+        self.pair_route_ends(&mut ops, [(&ra, &seen), (&rb, &back)], &new_edges[first_piece..], tracks, &mut ids, [linked[0] || bundled[0], linked[1] || bundled[1]]);
         self.route_junctions.clear();
         for r in [&ra, &rb] {
             if r.new_junction {
@@ -736,6 +780,79 @@ impl TrackApi {
         }
         self.route_express = express;
         Ok((Op::Batch(ops), verts, new_nodes, new_edges))
+    }
+
+    /// T-4727: how far left of a single route's centre line, m looking from its start `ra` to its end `rb` (`pis` the
+    /// corners between, `free` the ends on open ground), its track runs: the offset of the track each other end carries on
+    /// (`end_track_off`, 0 on a centre line or at a node with no track, which stays where it is), where they agree; 0 where they differ, so each end meets its own track as
+    /// before (a branch off a double that ends on single track keeps that end's line, the drawing easing the other).
+    fn route_shift_of(&self, ra: &Resolved, rb: &Resolved, pis: &[Pi], free: [bool; 2]) -> f64 {
+        let mut out = vec![Pi::new(ra.x, ra.y, 0.0, ra.level)];
+        out.extend_from_slice(pis);
+        out.push(Pi::new(rb.x, rb.y, 0.0, rb.level));
+        let at = self.join_at;
+        let a = (!free[0]).then(|| self.end_track_off(ra, &out, (at[0], at[1])));
+        out.reverse();
+        let b = (!free[1]).then(|| -self.end_track_off(rb, &out, (at[2], at[3])));
+        match (a, b) {
+            (Some(a), Some(b)) if (a - b).abs() > 0.005 => 0.0,
+            (Some(s), _) | (None, Some(s)) => s,
+            (None, None) => 0.0,
+        }
+    }
+
+    /// T-4727: where across its node, m left looking out along the route (`out` its corners from there, `at` the pointer's
+    /// join point), the track lies that a single drawn from route end `r` carries on: the track end it links to
+    /// (`link_pick`), the track of a piece of 3 or more it joins at that piece's end (`bundle_ends`), the track of double
+    /// track its join names (`end_joins`, where `drawn_tracks` draws it), or the track of single track with a base offset it
+    /// starts on; 0 for none.
+    fn end_track_off(&self, r: &Resolved, out: &[Pi], at: (f64, f64)) -> f64 {
+        let net = &self.w.net;
+        if r.dirs.is_empty() || r.dirs.len() > 2 || out.len() < 2 {
+            return 0.0;
+        }
+        // (track `key` of piece `e`, its offset looking out from the node across its end `w` there)
+        let across = |e: u32, key: u8, w: u32| {
+            let off = net.piece_tracks(e).map(|t| net.track(t)).find(|t| t.key == key).map_or(0.0, |t| t.off as f64);
+            if w == 1 { off } else { -off }
+        };
+        if let Some((c, slot)) = link_pick(net, r, out, at) {
+            return across(c >> 1, net.edge_recs[(c >> 1) as usize].recs()[slot].key, c & 1);
+        }
+        if r.ops.is_empty() && net.node_ok(r.node) {
+            if let Some(p) = end_pick(net, r, out, at, 1).filter(|p| net.edge_recs[p.edge as usize].n() >= 3) {
+                return p.slots[0].1;
+            }
+        }
+        let (th, _) = leaving(net, r, out);
+        let split = r.ops.iter().find_map(|o| if let Op::Split { edge, s, .. } = o { Some((*edge, *s)) } else { None });
+        // the piece ends there: the piece, its heading a to b there, and whether it lies across the node from the route
+        let ends: Vec<(u32, f64, bool)> = match split {
+            Some((e, s)) => vec![(e, geom::pos_at(net.edge_pieces(e), s.clamp(0.0, net.edge_len[e as usize])).2, true)],
+            None if net.node_ok(r.node) => net.node_ports[r.node as usize]
+                .ends()
+                .iter()
+                .filter(|&&c| !net.edge_pieces(c >> 1).is_empty())
+                .map(|&c| {
+                    let (e, w) = (c >> 1, c & 1);
+                    let h = geom::pos_at(net.edge_pieces(e), if w == 0 { 0.0 } else { net.edge_len[e as usize] }).2;
+                    (e, h, ((if w == 0 { h } else { h + PI }) - th).cos() < 0.0)
+                })
+                .collect(),
+            None => vec![],
+        };
+        let own = end_joins(net, r, out, at, true).0;
+        if own == 1 || own == 2 {
+            let h = net.join_reach(ends.iter().filter(|x| x.2 && net.edge_tracks[x.0 as usize] >= 2).map(|x| x.0));
+            return if own == 1 { h } else { -h };
+        }
+        // single track with a base offset of its own: the route starts on its track
+        ends.iter()
+            .find_map(|&(e, h, _)| match net.edge_recs[e as usize].recs() {
+                [t] => t.off.map(|c| c as f64 / 100.0 * (th - h).cos().signum()),
+                _ => None,
+            })
+            .unwrap_or(0.0)
     }
 
     /// T-4067: a single route's ends (start, end: its resolved end, its corners out from there, the pointer's join
@@ -941,12 +1058,7 @@ impl TrackApi {
             if skip[end_k] || r.dirs.is_empty() || r.dirs.len() > 2 || out.len() < 2 || !r.ops.is_empty() || !net.node_ok(r.node) {
                 continue;
             }
-            let (th, mine) = leaving(net, r, out);
-            let at = (self.join_at[2 * end_k], self.join_at[2 * end_k + 1]);
-            // (the pointer's place left of the node looking out along the route, m)
-            let aim = if at.0.is_finite() && at.1.is_finite() { (th.cos() * (at.1 - r.y) - th.sin() * (at.0 - r.x)) / kk(net.frame().scaled(), r.y) } else { 0.0 };
-            let lean = if mine > STRAIGHT_ON_M { 1.0 } else if mine < -STRAIGHT_ON_M { -1.0 } else { 0.0 };
-            let Some(pick) = net.bundle_pick(r.node, th, k, aim, lean) else { continue };
+            let Some(pick) = end_pick(net, r, out, (self.join_at[2 * end_k], self.join_at[2 * end_k + 1]), k) else { continue };
             if k == 1 && net.edge_recs[pick.edge as usize].n() < 3 {
                 continue;
             }
@@ -1670,6 +1782,15 @@ impl TrackApi {
         self.release(&nn, &ne);
         let r = if self.bridge_refused { r.map_err(|i| bridge_refusal(i, &self.bridge_short)) } else { r };
         let shape = std::mem::take(&mut self.route_bridged);
+        // T-4727: a single's ghost where its track runs, its base offset left of its centre line
+        let (verts, shape) = match self.route_shift {
+            0.0 => (verts, shape),
+            d => {
+                let scaled = self.w.net.frame().scaled();
+                let shape = if shape.is_empty() { shape } else { moved_left(&shape, d, scaled).unwrap_or(shape) };
+                (moved_left(&verts, d, scaled).unwrap_or(verts), shape)
+            }
+        };
         let mut out = self.preview_out(r, &verts, &shape, tracks.min(2), self.route_kind_of(tracks));
         for (j, _) in self.route_junctions.iter().zip(&crosses).filter(|c| *c.1) {
             self.preview_marks.extend([j.1[0], j.1[1], 1.0, 0.0]);
@@ -2942,6 +3063,64 @@ fn end_joins(net: &Network, r: &Resolved, out: &[Pi], at: (f64, f64), single: bo
         theirs = ends_before_double(net, &there);
     }
     (own, theirs)
+}
+
+/// T-4674: `Network::bundle_pick` for a route of `k` tracks leaving its end `r` (`out` its corners from there): aimed at the
+/// pointer's join point `at` (m left of the node looking out along the route; none: the middle), leaning to the side the
+/// route bends to.
+fn end_pick(net: &Network, r: &Resolved, out: &[Pi], at: (f64, f64), k: usize) -> Option<crate::track::net::conns::BundlePick> {
+    let (th, mine) = leaving(net, r, out);
+    let aim = if at.0.is_finite() && at.1.is_finite() { (th.cos() * (at.1 - r.y) - th.sin() * (at.0 - r.x)) / kk(net.frame().scaled(), r.y) } else { 0.0 };
+    let lean = if mine > STRAIGHT_ON_M { 1.0 } else if mine < -STRAIGHT_ON_M { -1.0 } else { 0.0 };
+    net.bundle_pick(r.node, th, k, aim, lean)
+}
+
+/// T-4727: route end `r` (`toward` the route's next point) moved onto the track `e` m left of it looking out along the
+/// route, across the way it leaves; an end with no heading (open ground) stays where it was clicked.
+fn on_track(r: &Resolved, e: f64, toward: (f64, f64), scaled: bool) -> Resolved {
+    match nearer_dir(r, toward) {
+        Some(dir) if e != 0.0 => {
+            let k = e * kk(scaled, r.y);
+            Resolved { x: r.x - dir.sin() * k, y: r.y + dir.cos() * k, ..r.clone() }
+        }
+        _ => r.clone(),
+    }
+}
+
+/// T-4727: vertices `v` moved `d` ground m to the left looking from the first to the last: each leg moved parallel, each
+/// corner to where its moved legs meet, a radius set on it kept concentric (a left turn's `d` less, a right turn's `d`
+/// more), on the millimetre grid. None where a corner turns back on itself or a leg has no length.
+pub(super) fn moved_left(v: &[Pi], d: f64, scaled: bool) -> Option<Vec<Pi>> {
+    let n = v.len();
+    // leg i's left normal, from vertex i to i + 1
+    let normal = |i: usize| {
+        let (dx, dy) = (v[i + 1].x - v[i].x, v[i + 1].y - v[i].y);
+        let l = dx.hypot(dy);
+        (l > 1e-9).then(|| (-dy / l, dx / l))
+    };
+    if n < 2 {
+        return None;
+    }
+    let mut out = Vec::with_capacity(n);
+    for i in 0..n {
+        let (m, turn) = if i == 0 || i == n - 1 {
+            (normal(if i == 0 { 0 } else { n - 2 })?, 0.0)
+        } else {
+            let (a, b) = (normal(i - 1)?, normal(i)?);
+            let c = 1.0 + a.0 * b.0 + a.1 * b.1;
+            if c < 1e-3 {
+                return None;
+            }
+            (((a.0 + b.0) / c, (a.1 + b.1) / c), a.0 * b.1 - a.1 * b.0)
+        };
+        let k = d * kk(scaled, v[i].y);
+        let mut p = Pi { x: v[i].x + m.0 * k, y: v[i].y + m.1 * k, ..v[i] };
+        if p.radius > 0.0 && turn != 0.0 {
+            p.radius = (p.radius - d * turn.signum()).max(QUANT);
+        }
+        out.push(p.quantised());
+    }
+    Some(out)
 }
 
 /// T-4826: track end `end` of track `slot` of piece `piece` given id `id` in `ops`: in the piece's last record there, else

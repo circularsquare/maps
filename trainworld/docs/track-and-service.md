@@ -283,7 +283,15 @@ Full design, numbers and sources: `notes/T-008.md`.
   other (on its side of the double track it leaves, or of the other single track there). Where only single
   track is on the route's side (double track splitting into singles) and the route has a side of it, the
   track beside wins over the pointer (T-3609). Where the map draws each track's ends comes from the sim
-  ("Where tracks are drawn", below). A single-track
+  ("Where tracks are drawn", below). **On the track's line** (T-4727, notes/T-4727.md): a single-track route whose
+  ends on track all carry on one track's line (a join or link to one track of a double or wider piece, or single track
+  with a base offset; an end on open ground follows) is laid on that line, so its arc and helper circle are tangent to
+  that track and a branch drawn straight along it is straight. The piece's centre line is that line moved back by the
+  track's offset (curves at least the kind's smallest radius plus the offset), and the piece keeps the offset as its
+  base offset (`TrackRec::off`, cm left looking a to b; single track only, cleared when the piece gets another track).
+  An end on open ground is where the track ends, so its node is the offset off the click. Ends on different lines (a
+  branch off a double that ends on single track, or at a node with no track) keep the centre line, each end drawn
+  meeting its own track. Each end's join and pick read the route as laid on its track. A single-track
   route that makes a junction of a plain joint between double and single track also gives that single
   end the track beside it. Splits keep each outer end's join on its half, joined pieces keep their
   outer ends', and a piece that stops being single loses its joins.
@@ -307,8 +315,10 @@ Full design, numbers and sources: `notes/T-008.md`.
   straight into; carrying straight on as single track, it stays on its line (T-3209). Where double track's tracks
   connect across the node only to single track not drawn onto one of its tracks (the old automatic merge), they meet
   that track's line. A two-way single drawn onto one track that the compile also connects to the double's other
-  track has that move listed as a lead (`TrackApi::track_rows`), drawn as a short crossover. Ends are drawn at the
-  node's point: a track end's place across the node (rank spacing included) is for crossing tests only.
+  track has that move listed as a lead (`TrackApi::track_rows`), drawn as a short crossover. Single track with a base
+  offset is drawn at it all along, and where it meets single track on another line across a node, meets it at the
+  node's point. Ends are drawn at the node's point: a track end's place across the node (rank spacing included) is for
+  crossing tests only.
 - **The way single track runs** (T-3094, T-3137): every single-track piece runs both ways or one way
   (`Network::edge_way`: 0, 1 a to b, 2 b to a). The player's `EdgeData.oneway` decides where set (1 a to
   b, 2 b to a, 3 both ways; saves hold it in edge flag bits 11-12, older saves read 0 = not set; never
@@ -1108,8 +1118,8 @@ pieces (another bundle, tracks, way, limit or built state, a piece or track in t
 another station, on single track with a passing loop, at a station with a platform past its two, and where a line turns back, closes its loop or has a one-way stop
 the player set; neighbours join in rounds. Every line keeps the rates by slot it was loaded with. Saves at level 47 or lower (`save::OLD_NODE_STATIONS`) are merged; this build writes 48. A new game never merges: a real network's start is merged when it is built or re-saved (`realsave`, T-3965), with no water or terrain read, so the game prices its joined pieces again on load. Each hop after a line's
 first leaves by the moves and turns of the track it arrived on. The compile gives each track an id of its own, kept while the piece lives and across an undo:
-single track one track on the centre line (both ways, or one way as its way says, 6.1 "Track
-settings"), double track two tracks 2 m either side, each carrying one direction by the running
+single track one track on the centre line or at its base offset (T-4727, "On the track's line"; both ways, or one way as
+its way says, 6.1 "Track settings"), double track two tracks 2 m either side, each carrying one direction by the running
 side (keeping right, the right track looking from a to b carries a to b; keeping left, the left
 one, T-3297). `(edge, direction)` is the segment in SPEC 2.1's keyframes; on double track the
 direction names the track, and a track section's capacity is keyed by the track. At a node, every

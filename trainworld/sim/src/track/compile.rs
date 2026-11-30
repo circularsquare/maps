@@ -518,6 +518,8 @@ impl Network {
                     } else {
                         r.partner.and_then(|p| recs.iter().position(|q| q.key == p)).and_then(id_at)
                     };
+                    // (T-4727: a base offset of its own, else its slot's)
+                    let off = r.off.map_or(off, |c| c as f32 / 100.0);
                     Track { piece: e, key: r.key, way, off, partner, loose: r.join.map(|j| j == Join::Loose), linked: r.join.map(Join::is_link), end: r.end, only: r.only }
                 }
                 None => NO_TRACK,
@@ -574,9 +576,10 @@ impl Network {
                 place[j] = at;
             }
         }
+        // (the single's own offset, T-4727, counted once: its end lies on that track)
         for j in 0..k {
             if let Some((q, off)) = onto[j] {
-                place[j] = place[q] + off;
+                place[j] = place[q] + off - sign(j) * self.piece_tracks(p.end[j] >> 1).next().map_or(0.0, |t| self.track(t).off as f64);
             }
         }
         let mut nt = NodeTracks::default();

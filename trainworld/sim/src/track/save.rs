@@ -201,7 +201,10 @@ const MAGIC_TWT7: &[u8; 4] = b"TWT7";
 /// Level 10 (T-4754): node and vertex levels are in fifths of a level (`Lv`); levels 1 to 9 hold whole levels.
 /// Level 11 (T-4775): a track whose way is the player's (`TrackRec::set`) sets bit 10 of its joins (`SET_BIT`); below it
 /// none is, and a load pins the ways of 3+ tracks as they ran then (`pin_old_bundle_ways`).
-pub const BODY_LEVEL: u32 = SET_BODY_LEVEL as u32;
+/// Level 12 (T-4727): a track with a base offset of its own (`TrackRec::off`, single track's) sets bit 4 of its varint, the
+/// offset profile 07-saves reserved: after its joins, the offset in cm and its spread zones' count (0; a zone is counted
+/// unread). Below it no track has one.
+pub const BODY_LEVEL: u32 = OFFSET_BODY_LEVEL as u32;
 /// T-4754: the first body level whose levels are in fifths. Its own number, so a landing at a body level another change
 /// took renumbers this one line (`BODY_LEVEL` follows).
 const FIFTHS_BODY: u32 = 10;
@@ -222,6 +225,10 @@ const _: () = assert!(BODY_LEVEL as u64 >= PURPOSE_BODY_LEVEL);
 const SET_BODY_LEVEL: u64 = 11;
 const SET_BIT: u32 = CONNS_ID_BIT + 2;
 const _: () = assert!(BODY_LEVEL as u64 >= SET_BODY_LEVEL);
+/// The body level that holds a track's base offset (T-4727), its own constant like the ones above: another change taking
+/// body level 12 first moves this (and `BODY_LEVEL`).
+const OFFSET_BODY_LEVEL: u64 = 12;
+const _: () = assert!(BODY_LEVEL as u64 >= OFFSET_BODY_LEVEL);
 
 /// T-3953: the network bytes are in the model from before the track rework (TWT4, TWT5, TWT6), which a load converts.
 pub fn is_old_model(bytes: &[u8]) -> bool {
@@ -244,9 +251,10 @@ pub const BLOCKS: [&[u8; 4]; 54] = [b"LUI1", b"LNK1", b"LAU1", b"LHS1", b"LBS1",
 /// Level 55 (T-3976): `LFC1` (`FACES_LEVEL`).
 /// Level 56 (T-4775) adds no bytes: TWT7 body level 11 holds tracks whose way is the player's, a bit in their joins (`SET_LEVEL`).
 /// Level 57 (T-3977) adds no block: a platform's face byte holds what each of its edges is for (`USES_LEVEL`).
+/// Level 58 (T-4727): TWT7 body level 12, single track's base offset (`OFFSET_LEVEL`).
 /// `LEVEL` is the newest level's own constant, so a tree that lands after another one on the same number conflicts here and
 /// renumbers its one constant (and the app's `SAVE_LEVEL`, saveFile.ts).
-pub const LEVEL: u32 = USES_LEVEL;
+pub const LEVEL: u32 = OFFSET_LEVEL;
 /// T-3980: the level that added the `LXS1` block (a rail line on exact stops). Nothing branches on it: a save without the block
 /// has no exact line.
 pub const EXACT_STOPS_LEVEL: u32 = 50;
@@ -268,6 +276,8 @@ pub const SET_LEVEL: u32 = 56;
 /// T-3977: the level that gave the bits above the sides of an `LFC1` face a meaning (what each platform edge is for). Nothing
 /// branches on it: a face without them is both ways at both edges.
 pub const USES_LEVEL: u32 = 57;
+/// T-4727: the level of TWT7 body level 12, a track's base offset. Nothing branches on it: the body level says.
+pub const OFFSET_LEVEL: u32 = 58;
 /// T-3759: the last level from before stations could be unbound from their complex's name; a typed
 /// station there showed its own name, so loading one makes such a station unbound (the app's pass).
 pub const OLD_BOUND_NAMES: u32 = 26;
@@ -388,7 +398,7 @@ fn tracks_in(read: &[(u8, Option<u8>)], right_hand: bool, unknown: &mut usize) -
             if way == 0 || partner.is_some_and(|p| p as usize >= n) {
                 *unknown += 1;
             }
-            TrackRec { key: s as u8, way, partner: partner.filter(|&p| (p as usize) < n), join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: false }
+            TrackRec { key: s as u8, way, partner: partner.filter(|&p| (p as usize) < n), join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: false, off: None }
         })
         .collect();
     let mut t = Tracks::from_recs(recs.clone());
@@ -1548,9 +1558,9 @@ fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u3
     // bundles, one per piece: its nodes as deltas, flags (bit 0 constructed, 1 switched off, 2 drawn-through
     // points, 3 a crossover's diagonal (read, never written, T-3974), 4 grade-separated, 5-7 `TrackKind`, 8 its tracks' joins follow; below body
     // level 4, 8-11 single track's joins), then its tracks from the left, each its way in bits 0-1, purpose 2-3 (0
-    // any line), an offset profile in bit 4 (none), and its partner's slot + 1 above (0 none), then with bit 8 its
-    // joins and (body level 5) in bit 4 whether it is still in the blueprint on a constructed bundle; then PIs and
-    // drawn-through points as TWT6's
+    // any line), an offset profile in bit 4 (body level 12: single track's base offset, its cm and no spread zones after
+    // the joins), and its partner's slot + 1 above (0 none), then with bit 8 its joins and (body level 5) in bit 4 whether
+    // it is still in the blueprint on a constructed bundle; then PIs and drawn-through points as TWT6's
     w.u(edges.len() as u64);
     let mut prev_a = 0i64;
     for &e in edges {
@@ -1562,6 +1572,8 @@ fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u3
         let recs = d.tracks.recs();
         // (single track's way is its record's own, T-3094, and a double's is the running side's or its own: neither holds a set flag)
         let player = |t: &TrackRec| t.set && recs.len() >= 3 && level as u64 >= SET_BODY_LEVEL;
+        // (T-4727: single track's base offset, its varint's bit 4)
+        let offset = |t: &TrackRec| t.off.filter(|&c| c != 0 && level as u64 >= OFFSET_BODY_LEVEL);
         let joined = recs.iter().any(|t| t.join != [Join::Auto; 2] || t.planned || ids && t.end != [0; 2] || player(t));
         let held = |s: usize| d.tracks.holds(s);
         w.u(d.built as u64 | ((d.off && !d.built) as u64) << 1 | (!d.thru.is_empty() as u64) << 2 | (d.sep as u64) << 4 | (d.kind as u64) << 5 | (joined as u64) << 8);
@@ -1569,7 +1581,7 @@ fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u3
         w.u(recs.len() as u64);
         for (s, (t, (way, partner))) in recs.iter().zip(ways).enumerate() {
             let set = place.iter().find(|p| p.0 == t.only).map_or(0, |p| p.1);
-            w.u(way as u64 | ((set != 0) as u64) << 2 | partner.map_or(0, |p| p as u64 + 1) << 5);
+            w.u(way as u64 | ((set != 0) as u64) << 2 | (offset(t).is_some() as u64) << 4 | partner.map_or(0, |p| p as u64 + 1) << 5);
             if set != 0 {
                 w.u(set - 1);
             }
@@ -1585,6 +1597,10 @@ fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u3
                         w.u(node_id[net.end_node(e, end as u32) as usize] as u64 + 1);
                     }
                 }
+            }
+            if let Some(c) = offset(t) {
+                w.i(c as i64);
+                w.u(0);
             }
         }
         pis_out(w, net, &d, fifths);
@@ -2806,7 +2822,7 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
             *unknown += 1;
             TrackKind::Regular
         });
-        let (mut read, mut joins, mut planned, mut held, mut ids, mut onlys, mut sets) = (vec![], vec![], vec![], vec![], vec![], vec![], vec![]);
+        let (mut read, mut joins, mut planned, mut held, mut ids, mut onlys, mut sets, mut offs) = (vec![], vec![], vec![], vec![], vec![], vec![], vec![], vec![]);
         // body level 4 (T-4031): with the bundle's flag bit 8, each track's joins follow its varint; before, single
         // track's two were in the flags' bits 8-11. Body level 5 (T-4085): their bit 4, the track still in the blueprint;
         // body level 6 (T-4520): their bit 5, a constructed track held running both ways; body level 7 (T-4067): bits 6
@@ -2859,13 +2875,21 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
             if v >> 2 & 3 != 0 && !purpose {
                 *unknown += 1;
             }
+            // the offset profile (body level 12, T-4727): a base offset alone; spread zones are counted unread
+            let mut base = None;
             if v >> 4 & 1 != 0 {
-                *unknown += 1;
-                r.i()?;
-                for _ in 0..r.u()? {
+                let c = r.i()?;
+                let zones = r.u()?;
+                for _ in 0..zones {
                     (r.u()?, r.u()?, r.i()?, r.u()?);
                 }
+                // (no writer makes 0, which is none, or i16::MIN, which has no opposite for the other way along)
+                match i16::try_from(c) {
+                    Ok(c) if level >= OFFSET_BODY_LEVEL && zones == 0 && c != i16::MIN => base = (c != 0).then_some(c),
+                    _ => *unknown += 1,
+                }
             }
+            offs.push(base);
             read.push(((v & 3) as u8, (v >> 5).checked_sub(1).map(|p| p.min(u8::MAX as u64) as u8)));
         }
         if !(1..=super::tracks::MAX_TRACKS).contains(&read.len()) {
@@ -2899,6 +2923,11 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
                 *unknown += 1;
                 tracks.recs_mut()[s].held = false;
             }
+        }
+        // (a base offset is single track's, `TrackRec::off`)
+        for (t, &o) in tracks.recs_mut().iter_mut().zip(&offs) {
+            *unknown += (o.is_some() && n > 1) as usize;
+            t.off = o.filter(|_| n == 1);
         }
         if !tracks.valid() {
             // a join this build cannot hold (left or right on a bundle): kept as the old rule's
@@ -3570,7 +3599,7 @@ mod tests {
         for tag in &written {
             assert!(BLOCKS.iter().any(|b| &b[..] == tag.as_bytes()), "block {tag} is written but not in BLOCKS");
         }
-        assert_eq!((LEVEL, BLOCKS.len()), (57, 54), "a new block raises LEVEL: raise it, then update this pin");
+        assert_eq!((LEVEL, BLOCKS.len()), (58, 54), "a new block raises LEVEL: raise it, then update this pin");
     }
 
     /// T-4550 (level 44): the moved trains' block follows the held rows' (T-3742, level 43). A level 43 save loads whole at

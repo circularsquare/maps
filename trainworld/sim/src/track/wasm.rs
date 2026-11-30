@@ -148,6 +148,9 @@ pub struct TrackApi {
     /// T-3137: the last route's joins at its start and end, and its pieces in the order drawn
     /// (`route_joins`).
     route_join_out: [u8; 2],
+    /// T-4727: how far left of its centre line, m looking from its start, the last single route's track runs (its pieces'
+    /// base offset, `TrackRec::off`), for its preview to draw it there.
+    route_shift: f64,
     route_pieces: Vec<u32>,
     route_ways: Vec<u8>,
     /// The route being laid out starts on the line beside track: its ends get no lead-ins.
@@ -423,6 +426,7 @@ fn end_from(c: &[f64]) -> End {
 
 /// A resolved end: the node (new or existing), where it is, its level, and the directions a new
 /// edge may leave it in (empty = any).
+#[derive(Clone)]
 struct Resolved {
     node: u32,
     x: f64,
@@ -499,6 +503,7 @@ impl TrackApi {
             station_one: None,
             join_at: [f64::NAN; 4],
             route_join_out: [0; 2],
+            route_shift: 0.0,
             route_pieces: vec![],
             route_ways: vec![],
             beside_on: false,
@@ -2792,6 +2797,8 @@ mod across_tests;
 mod layout_tests;
 #[cfg(test)]
 mod conns_tests;
+#[cfg(test)]
+mod offset_tests;
 #[cfg(test)]
 mod bundle_ways_tests;
 #[cfg(test)]
