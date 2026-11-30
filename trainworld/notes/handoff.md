@@ -1,21 +1,22 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session f20f7632-defa-49bd-bfdc-47f16867b19b, name maps-75, account 2 (claude2), since 2026-11-29 23:31 UTC
-Updated: 2026-11-29 23:53 UTC.
+Updated: 2026-11-30 01:17 UTC.
 diary notes/handoff-log.md. Her time UTC-5. Core cap 14 (her word 11-28 19:45 her time); ask before raising.
 
 Her messenger: maps-a2 (remote control, no Code Mode). Answer its "From Anita:" messages by SendMessage to it.
 
 ## Next
-0. maps-75 took over 23:31 UTC; maps-a8 wound down, nothing mid-landing (oneway4817 landed d9930ee7b). No new performance work until 0.5's features are in.
-1. Istanbul (rebuildq t4659-ist) is done. Its json commit waits for t4659-cn (Beijing, Guangzhou; running since ~21:40 UTC, holds packs and the registry) since both write registry.json, market-rows.json, world_plan.json, zone-aliases.json: when cn ends, commit both, land frz4767 (T-4767), snap8800 (a-49 if she hasn't answered), smoke, then drop the hold on t4686-ph-keep. Don't commit those json files meanwhile; check them out in a tree before finish. Two queue jobs failed (exit 1): t4710-ferries, t3661-centres; not yet looked at.
-2. Track: her rules in notes/track-single-unit.md; plan notes/T-4758.md "The order". Up next: T-4776 (F; start once st4774 lands, shares draw.rs/network.ts), T-4797, T-4869, T-4704, T-3974. Review the queue's order once a session (orchestrator.md).
-3. Running: st4772b (T-4772, finishing 2b in tree st4770 with stage 1; land together), t4820 (T-4820, Sonnet), design4861 (T-4861, T-4862 design notes for her word, Opus, no tree), t4823 (T-4823, Opus). Tree st4774 is ready (wide4857 done: T-4857, T-4849's ghost fix, changelog st4774-2); it lands after st4770, then T-4874 (my call: no 22 m floor on wide-piece station boxes) and T-4849's blueprint part. Landed 23:35-23:50: T-4869 (4d6371953), T-4792/T-4794 (84d191bfe), round t4873 + wk4728 (T-4728 left: weekend track limit, a-50) + rqfail (queue jobs t4710-ferries and t3661-centres fixed and requeued). shonei-server branch tw-savecheck-49 at 4fc77cb is ready (levels -30..+30, LPF1/level 49, go test passes, her save passes); deploy on her yes (a-48), then merge to main and push.
-4. oneway4817's doc text (notes/T-4817.md) still to go into docs/track-and-service.md and SPEC.md after st4770 lands; T-4818 after T-4772.
-5. Open with her: a-48 server deploy for the save check (her Helsinki save refused as damaged: levels past +-3); where she saw it (likely the account sync). Strings not yet acked: T-4770 "Two tracks can't run the same way through a station where tracks meet.", T-4772 "{line} stops at another platform at {station}", T-4774 "{count} tracks" / "Tracks the station covers". a-50 weekend track limits (T-4728).
-6. T-4760 stage 2: my OK, start when no run is live. T-4873 (tasks.py add for agents in trees) would remove a friction hit six times today.
+0. maps-75 since 23:31 UTC. Landed 11-30 so far: T-4869, T-4792/94, T-4873, T-4728 (test, then the weekend limit), rqfail queue fixes, T-4774/T-4857 (st4774), T-4872, T-4653, T-4770/T-4772 (st4770), T-4820, T-4704, T-4875, T-4767 (frz4767), T-4878, T-4876 (45 airport jobs + 60 GB disk floor), T-4797, notes for T-4761, T-3958, T-4877. Server deploy of the save check done 00:29 (T-4866), shonei-server main pushed.
+1. 8800 rebuild at 241541c3b running (snap8800, log in my scratchpad); then smoke on 8800 and drop the hold on t4686-ph-keep in notes/rebuildq.json. Rebuild queue runner restarted 01:06 with the disk rule (pid 21592 .cmd in scratchpad). t4823 (TH/KG/VN census configs) lands after its ask (a-53); its plan jobs hold until it lands.
+2. Track: rules notes/track-single-unit.md; plan notes/T-4758.md "The order". Running: t4776 (T-4776 second agent: old_quads test switch, partner_back fix, app side), t3974 (T-3974 second agent, crossovers), t4871 (shift-click remove one track; rebases after T-4797), t4877b (T-4877 station off a count change, her yes), t4849 (blueprint platforms), t4818, t4879 (route hang). Next up: T-4773, T-3976, T-4874, T-4754, T-4795 (wiki lines only).
+3. My calls told her 11-30: doubles keep the running side's ways unless set; no Side by side / By direction picker on the 4 button; crossover length from the rule (about 170 m at 160 km/h); T-4874 no 22 m floor on wide-piece station boxes; quad 16 m wide before parting (T-4704).
+4. Open with her: a-53 TH/VN/KG census rebuilds. Strings acked: T-4774, T-4878; T-4770's refusal text goes with T-4877.
+5. T-4876 left: Seoul, Sapporo and nine US metros need a chained queue job before t1933-us. AWS given up (DECISIONS 11-30).
 
 ## Her words
+- 11-30 ~00:20-01:14 UTC: weekend limits yes; server deploy yes (done); tram track over water stays ramped (asked 4 times before: "please close the task"); no slowing at level crossings; tail tracks out of 0.5, later; one-way row "will stop" yes; T-4774 strings fine; T-4877 move stations off count changes yes; old crossovers as plain single fine, no money check; keep rebuilds here; give up on AWS ("they dont approve us, they dont get our business").
+- 11-30 ~00:08 UTC: keep Madrid/Barcelona's airport rebuild (t4659-es); "can do those other rebuilds too, for spare cores ya": the other airport staff fixes get their own rebuilds on spare cores, replacing her 11-28 ride-along rule (T-4876).
 - 11-29 ~23:35 UTC: "yes we can wait for next data round to finish to do rebuild" (a-49: 8800 waits for t4659-cn).
 - 11-29 ~23:30 UTC: she finds bugs on 8800 (can't test master), so keep 8800 close to master; T-4873 yes (Up next 2); open-task pruning not needed now, short-term list is what matters; asked for an 8800 rebuild and its cost. snap8800 6884993ac refused: run batch-20261129-164047 holds packs and the newest freeze 20261129-163107 has other registry/market-rows/zone-aliases. Ask a-49 (--live now, or wait for the run).
 - 11-29 ~23:08 UTC: reorder made sense; orchestrators look at the queue's order at least once a session (docs/orchestrator.md); T-4431, T-4442, T-4501 down to P2 until the performance round.
@@ -48,9 +49,7 @@ Her messenger: maps-a2 (remote control, no Code Mode). Answer its "From Anita:" 
 - 11-28 07:50 her time: an hourly watchdog that restarts a stalled orchestrator, yes ("maybe hourly", T-4582); T-4230 packs after the first state, yes (T-4583); PR 23 reply "ok to send yes" after the next open-source sync; show her the text itself, never a notes file to search. Asked what T-3938 is (warm start was never on 8800; her fast loads were the T-328 cache).
 - 11-27 21:16-21:33 her time: track rework before new modes (DECISIONS); catch up tw/track, Gemini on it and the plan; crash testing all at once near release, not before; easy tasks to cut the count (notes/task-sweep-2026-11-28.md).
 - 11-27 20:55 her time, nudges: players shift trains to space interlined lines evenly ("not one train A then a train B 2 minutes later, then like 20 minutes until the next train A"); "it would be cool if [ridership responded] ... but if it introduces lots of cost we dont have to do it in full weight way". T-4511: weekday/weekend switch yes, build now yes.
-- 11-27 20:14: pause edit-speed work under 50 ms an action (DECISIONS); server deploy (07f5a75, 3a8e65c) once more is in.
 - 11-27 18:25 her time, priorities: demand solve speed (if improvements are possible), memory (if actually possible), schedule nudging, monorail and cable cars, track rework. Real bug fixes and regular chores come before these.
-- 11-25 00:51: "the game reworking the whole network after each edit is really the target here and everything else is
 
 ## Only a person knows
 - Undoing a redrawn country: notes/T-4364.md "The job" (restore.py T4364<cc> pre).

@@ -658,6 +658,186 @@
       "note": "cas 4.70M -> 4.69M people, Al Fida 44k -> 126k, Hay Hassani 291k -> 538k; the only MAR row the units touch"
     },
     {
+      "id": "t4823-kg-plan",
+      "task": "T-4823",
+      "what": "the KGZ rows' plan edit for their census hook (module admin_totals, archetype C), right before their rebuild",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-4823/plan_edit_KGZ.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "when": "any",
+      "after": [
+        "t4659-ist",
+        "t4659-cn",
+        "t4659-es"
+      ],
+      "hold": "lands with T-4823: the KG configs (pipeline/admin_totals.py, tools/country/citypop_units.py), the KGZ zone rule and notes/T-4823/plan_edit_KGZ.json must be in the main tree first",
+      "est_min": 2,
+      "note": "sets the rows planned; the rebuild job after it takes them"
+    },
+    {
+      "id": "t4823-kg",
+      "task": "T-4823",
+      "what": "Kyrgyzstan's 6 rows built again on the 2022 census by district and city (admin_totals KG), then the join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "bis,kcd,szk,tpx,aky,llk",
+        "--rebuild",
+        "T-4823",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t4823-kg-plan"
+      ],
+      "est_min": 45,
+      "note": "packs 6.25M -> 6.74M people (the census 6.94M); Karakol 40k -> 79k, Tup 147k -> 71k, Bishkek 1.27M -> 1.12M in its OSM outline; no relax needed; notes/T-4823.md"
+    },
+    {
+      "id": "t4823-th-plan",
+      "task": "T-4823",
+      "what": "the THA rows' plan edit for their census hook (module admin_totals, archetype C), right before their rebuild",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-4823/plan_edit_THA.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "when": "any",
+      "after": [
+        "t4659-ist",
+        "t4659-cn",
+        "t4659-es"
+      ],
+      "hold": "lands with T-4823: the TH configs (pipeline/admin_totals.py, tools/country/citypop_units.py), the THA zone rule and notes/T-4823/plan_edit_THA.json must be in the main tree first; then the orchestrator's call: 67 rows, about 5.5 h",
+      "est_min": 2,
+      "note": "sets the rows planned; the rebuild job after it takes them"
+    },
+    {
+      "id": "t4823-th",
+      "task": "T-4823",
+      "what": "Thailand's 67 rows built again on the 2010 census's shares by amphoe within each province (admin_totals TH), then the join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "ban,mug,muh,mut,mup,muu,muw,hty,mub,meg,mno,mep,mnu,meb,kln,phx,mnh,mna,mnk,mnm,wan,mnb,bng,mnp,mne,mnx,mnl,mni,caj,mgs,mga,knt,mgm,kbi,muy,tug,swa,mgc,mgp,mgr,mgt,mgk,mgh,mgl,mge,phi,mgu,mew,mgo,thl,mgi,mgx,phk,mgb,mkh,mtr,mlm,mso,msn,mud,bnp,mph,mnd,snp,mpe,nog,mpr",
+        "--rebuild",
+        "T-4823",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "night",
+      "after": [
+        "t4823-th-plan"
+      ],
+      "est_min": 330,
+      "note": "packs 70.77M -> 70.72M people; bnp (Ban Phaeo) 378k -> 192k with a pop_vs_plan relax, the other 66 rows within 15% (61 within 10%); notes/T-4823.md"
+    },
+    {
+      "id": "t4823-vn-plan",
+      "task": "T-4823",
+      "what": "the VNM rows' plan edit for their census hook (module admin_totals, archetype C), right before their rebuild",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-4823/plan_edit_VNM.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "when": "any",
+      "after": [
+        "t4659-ist",
+        "t4659-cn",
+        "t4659-es"
+      ],
+      "hold": "lands with T-4823: the VN configs (pipeline/admin_totals.py, tools/country/citypop_units.py), the VNM zone rule and notes/T-4823/plan_edit_VNM.json must be in the main tree first; then the orchestrator's call: 93 rows, about 7.5 h, and big changes (Can Tho 1.66M -> 1.06M)",
+      "est_min": 2,
+      "note": "sets the rows planned; the rebuild job after it takes them"
+    },
+    {
+      "id": "t4823-vn",
+      "task": "T-4823",
+      "what": "Vietnam's 93 rows built again on the 2019 census by district (admin_totals VN), then the join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "hoc,hao,can,ann,ple,rah,hiu,thn,thg,qun,cma,din,cup,btr,buo,nha,pha,dox,thc,thb,tcu,dax,hux,hot,hia,vun,cmo,log,kim,lao,ung,lyh,bcl,dau,quy,nah,tuy,cmk,bot,lea,hox,vih,qux,bua,diq,tho,vac,huy,xua,kea,sog,baq,dai,huu,phu,myx,quo,bvi,kou,kya,hlo,cib,thh,tht,thx,trp,eah,cnl,cmg,phr,cog,tox,kro,thy,hug,trg,cil,boc,laa,cut,lng,cba,duc,lax,dib,cuu,hip,lpt,tah,thm,goc,phc,yen",
+        "--rebuild",
+        "T-4823",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "night",
+      "after": [
+        "t4823-vn-plan"
+      ],
+      "est_min": 450,
+      "note": "packs 96.08M -> 95.63M people; can 1.66M -> 1.06M, tho 0.71x, diq 0.76x, bua 0.77x, cmk 1.36x, hip 1.27x, 38 rows move over 10%; pop_vs_plan relaxed for can, tho, diq, bua, dau, xua, trg; notes/T-4823.md"
+    },
+    {
       "id": "t2984-il-ps",
       "task": "T-2984",
       "what": "West Jerusalem and the Ramallah pack built again, then the join for Israel and Palestine and a freeze, so the Jerusalem pair takes its 0.2 (pipeline/border_pairs.json)",
@@ -2835,6 +3015,1446 @@
       "hold": "T-4722 lands (waits on t4722-spikes too)",
       "est_min": 10,
       "note": "the sea work is cached, so a run redoes only the zones whose boundaries changed (docs/world-run.md says when outlines are rebuilt); notes/T-4722.md"
+    },
+    {
+      "id": "t4876-riy-sa",
+      "task": "T-4876",
+      "what": "Riyadh, Dammam built again on today's code so RUH, DMM get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "riy,dam",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 100,
+      "need_gb": 0.8,
+      "note": "jobs short of the staff figure near the airport: 32,141 (before, packs today: RUH 5937/30080; DMM 2242/10240); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-xia-cn-shaanxi",
+      "task": "T-4876",
+      "what": "Xi'an, Yuyang built again on today's code so XIY, UYN get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "xia,yya",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 100,
+      "need_gb": 3,
+      "note": "jobs short of the staff figure near the airport: 29,316 (before, packs today: XIY 11865/38828; UYN 132/2485); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-kun-cn-yunnan",
+      "task": "T-4876",
+      "what": "Kunming, Lanping built again on today's code so KMG, LJG get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "kun,lpx",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 105,
+      "need_gb": 5.8,
+      "note": "jobs short of the staff figure near the airport: 26,870 (before, packs today: KMG 16708/39765; LJG 3091/6905); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-ber-de",
+      "task": "T-4876",
+      "what": "Rosenheim built again on today's code so MUC get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "rse",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 100,
+      "need_gb": 1.7,
+      "note": "jobs short of the staff figure near the airport: 26,139 (before, packs today: MUC 7116/33254); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-mil-it",
+      "task": "T-4876",
+      "what": "Milan, Venezia built again on today's code so MXP, VCE get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "mil,ven",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 120,
+      "need_gb": 1.4,
+      "note": "jobs short of the staff figure near the airport: 25,644 (before, packs today: MXP 7620/25108; VCE 1325/9480); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-yic-cn-hubei",
+      "task": "T-4876",
+      "what": "Wuhan, Qianjiang built again on today's code so WUH, SHS get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "wuh,qaj",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 105,
+      "need_gb": 3,
+      "note": "jobs short of the staff figure near the airport: 21,092 (before, packs today: WUH 4565/25071; SHS 415/1001); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-ath-gr",
+      "task": "T-4876",
+      "what": "Athens, Kalymnos, Karpathos, Kasos, Kos, Rodos, Irakleio built again on today's code so ATH, RHO, CHQ get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "ath,klm,irl",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 120,
+      "need_gb": 0.9,
+      "note": "jobs short of the staff figure near the airport: 20,469 (before, packs today: ATH 5310/20459; RHO 710/4434; CHQ 791/2387); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-sto-se",
+      "task": "T-4876",
+      "what": "Stockholm, Västra Götalands län, Östergötlands län, Skåne län built again on today's code so ARN, GOT, NYO, MMX get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "sto,vag,osg,skn",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 145,
+      "need_gb": 1,
+      "note": "jobs short of the staff figure near the airport: 19,441 (before, packs today: ARN 6230/20514; GOT 2418/5337; NYO 452/1837; MMX 727/1580); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-tor-ca",
+      "task": "T-4876",
+      "what": "Vancouver, Halifax built again on today's code so YVR, YHZ get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "van,hli",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 115,
+      "need_gb": 2.8,
+      "note": "jobs short of the staff figure near the airport: 18,873 (before, packs today: YVR 4354/21531; YHZ 1410/3105); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-mel",
+      "task": "T-4876",
+      "what": "Melbourne, Newcastle (NSW) built again on today's code so MEL, NTL get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "mel,cer",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 100,
+      "need_gb": 0.6,
+      "note": "jobs short of the staff figure near the airport: 18,511 (before, packs today: MEL 11951/29707; NTL 205/960); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-mos-ru",
+      "task": "T-4876",
+      "what": "Novosibirsk, Moscow, Partizansk, Tyumensky District, Murmansk, Saratov built again on today's code so OVB, DME, VVO, TJM, MMK, GSV get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "nov,mos,prz,tye,mrs,sar",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 275,
+      "need_gb": 4.9,
+      "note": "jobs short of the staff figure near the airport: 18,071 (before, packs today: OVB 929/7744; DME 4825/11088; VVO 836/2608; TJM 597/2208; MMK 252/1128; GSV 117/851); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-asy-eg",
+      "task": "T-4876",
+      "what": "Hurghada 1, Sharm el-Sheikh built again on today's code so HRG, RMF, SSH get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "hud,shl",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 125,
+      "need_gb": 0.6,
+      "note": "jobs short of the staff figure near the airport: 16,027 (before, packs today: HRG 1255/9140; RMF 254/2254; SSH 1096/7237); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-trd-no",
+      "task": "T-4876",
+      "what": "Oslo built again on today's code so OSL get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "osl",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 70,
+      "need_gb": 1.4,
+      "note": "jobs short of the staff figure near the airport: 13,236 (before, packs today: OSL 9638/22874); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-lan-cn-gansu",
+      "task": "T-4876",
+      "what": "Jingyuan, Suzhou built again on today's code so LHW, DNH get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "jga,szu",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 95,
+      "need_gb": 3,
+      "note": "jobs short of the staff figure near the airport: 11,787 (before, packs today: LHW 3085/14188; DNH 345/1028); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-chc-cn-jilin",
+      "task": "T-4876",
+      "what": "Changchun built again on today's code so CGQ get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "chc",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 70,
+      "need_gb": 3.7,
+      "note": "jobs short of the staff figure near the airport: 11,186 (before, packs today: CGQ 3021/14207); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-ank-tr",
+      "task": "T-4876",
+      "what": "Bodrum, Tarsus, Gaziantep built again on today's code so DLM, BJV, COV, GZT get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "bdm,tsu,gai",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 150,
+      "need_gb": 1.5,
+      "note": "jobs short of the staff figure near the airport: 11,044 (before, packs today: DLM 1004/4510; BJV 1273/3245; COV 621/4347; GZT 616/2455); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-pra-cz",
+      "task": "T-4876",
+      "what": "Prague built again on today's code so PRG get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "pra",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 70,
+      "need_gb": 1,
+      "note": "jobs short of the staff figure near the airport: 10,533 (before, packs today: PRG 3667/14200); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-alm-kz",
+      "task": "T-4876",
+      "what": "Almaty, Astana, Aqtau built again on today's code so ALA, NQZ, SCO get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "alm,ast,aqt",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 130,
+      "need_gb": 3.9,
+      "note": "jobs short of the staff figure near the airport: 9,918 (before, packs today: ALA 4252/9141; NQZ 2358/6652; SCO 88/824); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-buc-ro",
+      "task": "T-4876",
+      "what": "Bucharest built again on today's code so OTP get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "buc",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 75,
+      "need_gb": 1,
+      "note": "jobs short of the staff figure near the airport: 8,960 (before, packs today: OTP 4641/13601); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-lon-gb",
+      "task": "T-4876",
+      "what": "Bristol, City of, Belfast built again on today's code so BRS, BFS get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "bry,bel",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 120,
+      "need_gb": 1,
+      "note": "jobs short of the staff figure near the airport: 8,500 (before, packs today: BRS 2013/7168; BFS 1678/5023); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-shi-cn-jingjinji",
+      "task": "T-4876",
+      "what": "Gaocheng built again on today's code so SJW get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "goe",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 90,
+      "need_gb": 3,
+      "note": "jobs short of the staff figure near the airport: 8,495 (before, packs today: SJW 1117/9611); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-shn-cn-guangdong",
+      "task": "T-4876",
+      "what": "Zhuhai built again on today's code so ZUH get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "zhu",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 85,
+      "need_gb": 3.1,
+      "note": "jobs short of the staff figure near the airport: 7,314 (before, packs today: ZUH 3289/10602); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-nac-cn-jiangxi",
+      "task": "T-4876",
+      "what": "Nanchang built again on today's code so KHN get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "nac",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 80,
+      "need_gb": 3,
+      "note": "jobs short of the staff figure near the airport: 7,179 (before, packs today: KHN 2370/9549); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-yin-cn-ningxia",
+      "task": "T-4876",
+      "what": "Litong built again on today's code so INC get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "lit",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 65,
+      "need_gb": 3,
+      "note": "jobs short of the staff figure near the airport: 7,144 (before, packs today: INC 745/7888); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-jin-cn-shandong",
+      "task": "T-4876",
+      "what": "Longkou, Dongying built again on today's code so YNT, DOY get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "lnk,dgy",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 115,
+      "need_gb": 3,
+      "note": "jobs short of the staff figure near the airport: 6,216 (before, packs today: YNT 1101/6429; DOY 153/1041); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-hoc-vn",
+      "task": "T-4876",
+      "what": "Nha Trang built again on today's code so CXR get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "nha",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 110,
+      "need_gb": 3.5,
+      "note": "jobs short of the staff figure near the airport: 6,142 (before, packs today: CXR 1858/8000); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-gra",
+      "task": "T-4876",
+      "what": "Gran Canaria built again on today's code so FUE get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "gra",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 65,
+      "need_gb": 0.6,
+      "note": "jobs short of the staff figure near the airport: 4,393 (before, packs today: FUE 1116/5510); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-kyp",
+      "task": "T-4876",
+      "what": "Kýpros built again on today's code so ECN get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "kyp",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 60,
+      "need_gb": 0.5,
+      "note": "jobs short of the staff figure near the airport: 3,576 (before, packs today: ECN 297/3874); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-mum-in-maharashtra",
+      "task": "T-4876",
+      "what": "Salcete built again on today's code so GOX get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "slx",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 95,
+      "need_gb": 2.5,
+      "note": "jobs short of the staff figure near the airport: 3,332 (before, packs today: GOX 970/4301); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-mad-es",
+      "task": "T-4876",
+      "what": "A Coruña, Asturias, Murcia built again on today's code so SCQ, OVD, RMU get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "acr,asr,mur",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 135,
+      "need_gb": 1.2,
+      "note": "jobs short of the staff figure near the airport: 3,176 (before, packs today: SCQ 807/2323; OVD 567/1641; RMU 287/873); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-amt-ec",
+      "task": "T-4876",
+      "what": "Quito built again on today's code so UIO get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "qui",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 75,
+      "need_gb": 0.7,
+      "note": "jobs short of the staff figure near the airport: 2,974 (before, packs today: UIO 1056/4030); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-bao-cn-innermongolia",
+      "task": "T-4876",
+      "what": "Dongsheng, Xilinhot built again on today's code so DSN, XIL get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "dns,xln",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 100,
+      "need_gb": 3.7,
+      "note": "jobs short of the staff figure near the airport: 2,714 (before, packs today: DSN 725/2561; XIL 71/949); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-war-pl",
+      "task": "T-4876",
+      "what": "Katowice built again on today's code so KTW get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "kat",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 85,
+      "need_gb": 2,
+      "note": "jobs short of the staff figure near the airport: 2,156 (before, packs today: KTW 2082/4238); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-tun-tn",
+      "task": "T-4876",
+      "what": "بن قردان, سوسة جوهرة built again on today's code so DJE, NBE get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "xan,xak",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 100,
+      "need_gb": 0.7,
+      "note": "jobs short of the staff figure near the airport: 2,021 (before, packs today: DJE 495/1575; NBE 222/1163); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-cor-ar",
+      "task": "T-4876",
+      "what": "Confluencia, Oberá built again on today's code so BRC, IGR get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "cof,obe",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 110,
+      "need_gb": 2.2,
+      "note": "jobs short of the staff figure near the airport: 2,000 (before, packs today: BRC 52/1248; IGR 67/871); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-san-cl",
+      "task": "T-4876",
+      "what": "Antofagasta, Iquique built again on today's code so ANF, IQQ get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "anf,iqu",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 100,
+      "need_gb": 0.9,
+      "note": "jobs short of the staff figure near the airport: 1,917 (before, packs today: ANF 225/1522; IQQ 337/957); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-psh-xk",
+      "task": "T-4876",
+      "what": "Prishtinë built again on today's code so PRN get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "psh",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 65,
+      "need_gb": 0.6,
+      "note": "jobs short of the staff figure near the airport: 1,848 (before, packs today: PRN 1418/3266); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-pri-hr",
+      "task": "T-4876",
+      "what": "Splitsko-dalmatinska županija built again on today's code so DBV get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "spi",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 70,
+      "need_gb": 0.8,
+      "note": "jobs short of the staff figure near the airport: 1,653 (before, packs today: DBV 664/2317); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-ahw-ir",
+      "task": "T-4876",
+      "what": "Isfahan County built again on today's code so IFN get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "isc",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 105,
+      "need_gb": 1.3,
+      "note": "jobs short of the staff figure near the airport: 1,480 (before, packs today: IFN 25/1505); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-lnc",
+      "task": "T-4876",
+      "what": "Clarence built again on today's code so HBA get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "cln",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 65,
+      "need_gb": 0.6,
+      "note": "jobs short of the staff figure near the airport: 1,240 (before, packs today: HBA 985/2225); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-kta-my",
+      "task": "T-4876",
+      "what": "Semporna built again on today's code so TWU get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "sep",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 70,
+      "need_gb": 1,
+      "note": "jobs short of the staff figure near the airport: 1,188 (before, packs today: TWU 278/1466); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-bse-il",
+      "task": "T-4876",
+      "what": "Be'er Sheva built again on today's code so ETM get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "bse",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 65,
+      "need_gb": 0.6,
+      "note": "jobs short of the staff figure near the airport: 1,094 (before, packs today: ETM 133/1227); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-chg-cn-sichuan",
+      "task": "T-4876",
+      "what": "Yibin built again on today's code so YBP get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "ybi",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 85,
+      "need_gb": 3,
+      "note": "jobs short of the staff figure near the airport: 973 (before, packs today: YBP 700/1673); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-uru-cn-xinjiang",
+      "task": "T-4876",
+      "what": "Yizhou, Fukang built again on today's code so HMI get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "yik",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 75,
+      "need_gb": 3,
+      "note": "jobs short of the staff figure near the airport: 701 (before, packs today: HMI 168/869); notes/T-4876.md"
+    },
+    {
+      "id": "t4876-bit",
+      "task": "T-4876",
+      "what": "Bintulu built again on today's code so BTU get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "bit",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 60,
+      "need_gb": 1,
+      "note": "jobs short of the staff figure near the airport: 639 (before, packs today: BTU 253/891); notes/T-4876.md"
     }
   ]
 }
