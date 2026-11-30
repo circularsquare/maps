@@ -262,10 +262,25 @@ impl Network {
         entry(tr.piece, tr.key, dir)
     }
 
-    /// Each slot's way (`WAY_*`) on piece `e` from its records, as the compile lays them: a record's own way, else
-    /// single track's from `edge_way`, a bundle's from `default_way`; both ways for a track held until Construct
-    /// (T-4520, `Tracks::holds`). The ways as laid, held ones their own, are `Tracks::ways`.
+    /// Each slot's way (`WAY_*`) on piece `e`, as the compile lays them and trains run: single track's from `edge_way`;
+    /// on more tracks the way as laid (`laid_ways`), except a track of 3+ that takes its way from what it connects to
+    /// (T-4775, `Network::bundle_ways`); both ways for a track held until Construct (T-4520, `Tracks::holds`).
     pub fn slot_ways(&self, e: u32) -> Vec<u8> {
+        let mut ways = self.laid_ways(e);
+        if let Some(v) = self.voted_ways(e) {
+            let t = &self.edge_recs[e as usize];
+            for (s, w) in ways.iter_mut().enumerate() {
+                if !t.holds(s) && !t.recs()[s].set {
+                    *w = v[s];
+                }
+            }
+        }
+        ways
+    }
+
+    /// `slot_ways` from the records alone, as laid (no way taken from connections): what prices, saves and the ways pass
+    /// itself read (T-4775). The ways as laid, held ones their own, are `Tracks::ways`.
+    pub fn laid_ways(&self, e: u32) -> Vec<u8> {
         let recs = self.edge_recs[e as usize].recs();
         let n = recs.len();
         if n == 1 {
@@ -277,6 +292,44 @@ impl Network {
         }
         let t = &self.edge_recs[e as usize];
         recs.iter().enumerate().map(|(s, r)| if t.holds(s) { WAY_AB | WAY_BA } else if r.way != 0 { r.way } else { default_way(n, s, self.right_hand) }).collect()
+    }
+
+    /// T-4775: piece `e`'s ways as its connections gave them (`Network::bundle_ways`), where they did and the entry
+    /// still fits its tracks.
+    pub fn voted_ways(&self, e: u32) -> Option<&[u8]> {
+        self.bundle_ways.get(&e).map(|v| &v[..]).filter(|v| v.len() == self.edge_recs[e as usize].recs().len() && v.len() >= 3)
+    }
+
+    /// Piece `e` of two or more tracks runs ways other than the running side's: of its own (`Tracks::own_ways`) or from
+    /// what it connects to (T-4775).
+    pub fn piece_own_ways(&self, e: u32) -> bool {
+        self.edge_recs[e as usize].own_ways() || self.voted_ways(e).is_some()
+    }
+
+    /// T-4775: `tracks`' ways (`Tracks::ways`, held tracks by their own), each track that piece `e` has as it is and that
+    /// takes its way from what it connects to by the way it took: what a tool reading the ways trains run on an edit's
+    /// tracks sees. Just `Tracks::ways` on a piece no connection gave a way.
+    pub fn run_ways_of(&self, e: u32, tracks: &super::tracks::Tracks) -> Vec<u8> {
+        let mut ways = tracks.ways(self.right_hand);
+        if let Some(v) = self.voted_ways(e) {
+            let now = self.edge_recs[e as usize].recs();
+            for (s, r) in tracks.recs().iter().enumerate() {
+                if now.get(s).is_some_and(|q| q.key == r.key && !q.set && !r.set) {
+                    ways[s] = v[s];
+                }
+            }
+        }
+        ways
+    }
+
+    /// `Tracks::shares_a_way` for the ways piece `e`'s trains run (`run_ways_of`).
+    pub fn piece_shares_a_way(&self, e: u32) -> bool {
+        let t = &self.edge_recs[e as usize];
+        if t.n() < 2 {
+            return false;
+        }
+        let ways = self.run_ways_of(e, t);
+        [WAY_AB, WAY_BA].iter().any(|&w| ways.iter().filter(|&&x| x & w != 0).count() > 1)
     }
 
     /// T-4024: what piece `e`'s tracks cost against double track (`cost::tracks_share`), from its records alone, so
@@ -317,7 +370,8 @@ impl Network {
         if !self.edge_planned(e) {
             return self.edge_share(e);
         }
-        let ways = self.slot_ways(e);
+        // (as laid: connections never change a price, T-4775)
+        let ways = self.laid_ways(e);
         let built: Vec<u8> = self.edge_recs[e as usize].recs().iter().zip(ways).filter(|(t, _)| !t.planned).map(|(_, w)| w).collect();
         if built.is_empty() { 0.0 } else { super::cost::tracks_share(&built) }
     }
@@ -447,6 +501,8 @@ impl Network {
         let recs = self.edge_recs[i].recs().to_vec();
         // the id of the track in slot `s`
         let id_at = |s: usize| tracks.iter().position(|t| t.0 == s).map(|k| TrackId(first + k as u32));
+        // T-4775: ways taken from connections pair by the ways laid out here; elsewhere the records' partners
+        let pairs: Option<Vec<Option<usize>>> = self.voted_ways(e).map(|_| self.edge_recs[i].pairs(&ways));
         for k in 0..size as usize {
             self.dg.tracks[first as usize + k] = match tracks.get(k) {
                 Some(&(slot, off)) => {
@@ -454,7 +510,13 @@ impl Network {
                     // single track pairs with itself where it runs both ways, whatever its record says; so does a
                     // track held running both ways (T-4520), its partner still planned
                     let held = self.edge_recs[i].holds(slot);
-                    let partner = if n == 1 || held { (way == WAY_AB | WAY_BA).then_some(TrackId(first + k as u32)) } else { r.partner.and_then(|p| recs.iter().position(|q| q.key == p)).and_then(id_at) };
+                    let partner = if n == 1 || held {
+                        (way == WAY_AB | WAY_BA).then_some(TrackId(first + k as u32))
+                    } else if let Some(p) = &pairs {
+                        p[slot].and_then(id_at)
+                    } else {
+                        r.partner.and_then(|p| recs.iter().position(|q| q.key == p)).and_then(id_at)
+                    };
                     Track { piece: e, key: r.key, way, off, partner, loose: r.join.map(|j| j == Join::Loose), linked: r.join.map(Join::is_link), end: r.end, only: r.only }
                 }
                 None => NO_TRACK,

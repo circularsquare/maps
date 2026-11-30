@@ -373,16 +373,27 @@ impl TrackApi {
         // T-3348: a return run to a one-track station beside may leave the path on two-way track too
         if back == backward(n.line_path(id)) { vec![] } else { back }
     }
-    /// T-4038: the pieces of two or more tracks running ways of their own (`Tracks::own_ways`), drawn track by track,
-    /// each as its edge id, its track count and each slot's way (`WAY_*`, slots from the left looking a to b).
+    /// T-4038: the pieces of two or more tracks running ways of their own (`Tracks::own_ways`) or, T-4775, from what they
+    /// connect to (`Network::piece_own_ways`), drawn track by track, each as its edge id, its track count and each slot's way
+    /// (`WAY_*`, slots from the left looking a to b).
     pub fn own_way_pieces(&self) -> Vec<u32> {
         let n = &self.w.net;
         (0..n.edge_count() as u32)
-            .filter(|&e| n.edge_ok(e) && n.edge_recs[e as usize].own_ways())
+            .filter(|&e| n.edge_ok(e) && n.piece_own_ways(e))
             .flat_map(|e| {
                 let ways = n.slot_ways(e);
                 [e, ways.len() as u32].into_iter().chain(ways.into_iter().map(u32::from)).collect::<Vec<_>>()
             })
+            .collect()
+    }
+    /// T-4775: the tracks of 3+ whose way the player set (`TrackRec::set`), which take none from what they connect to, as pairs:
+    /// edge, slot (from the left looking a to b).
+    pub fn set_way_tracks(&self) -> Vec<u32> {
+        let n = &self.w.net;
+        (0..n.edge_count() as u32)
+            .filter(|&e| n.edge_ok(e) && n.edge_recs[e as usize].n() >= 3)
+            .flat_map(|e| n.edge_recs[e as usize].recs().iter().enumerate().filter(|(_, r)| r.set).map(move |(s, _)| [e, s as u32]).collect::<Vec<_>>())
+            .flatten()
             .collect()
     }
     /// T-4085: the tracks still in the blueprint on constructed pieces (`TrackRec::planned`), as threes: edge, the

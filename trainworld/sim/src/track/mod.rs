@@ -48,6 +48,7 @@ pub mod boarding;
 pub mod bridge;
 pub mod building;
 pub mod bus;
+pub mod bundle_ways;
 pub mod capacity;
 pub mod compile;
 pub mod complexes;

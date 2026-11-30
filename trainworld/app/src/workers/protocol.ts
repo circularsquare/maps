@@ -693,6 +693,9 @@ export interface ClockEdge {
   /** T-4067: its track ends that connect to nothing across their node (`TrackApi::loose_track_ends`), per track in
    * `offsets`' order: 1 at a, 2 at b. Absent: none */
   loose?: number[];
+  /** T-4775: on 3+ tracks, the slots whose way the player set (`TrackApi::set_way_tracks`), which take none from what they
+   * connect to. Absent: none */
+  setSlots?: number[];
   levelMin: number;
   levelMax: number;
 }

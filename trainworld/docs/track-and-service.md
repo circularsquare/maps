@@ -363,6 +363,17 @@ Full design, numbers and sources: `notes/T-008.md`.
   now runs only the other way. A station whose every track runs the same one way is a one-way station (`leg_heading`),
   served once a round trip. A single track joined to such a double still takes its way from the running side
   (`join_away`), not from the joined track's own way. Removing one track names it by slot and keeps the other's way; a station at an end whose platforms named their tracks by slot goes by its node's axis, both platforms on the one track (T-4765), as it does where Rebuild makes the piece single (T-4770). T-4797: on a piece of 3 or more (or taking 2 out at once) the others keep their keys, ways and joins (`Tracks::without`); a station at an end whose platforms name their slots keeps them, slots past the removed one moving down and the removed track's platform going (an extra one serving its way takes the place of a removed one of the node's two, else the station is a one-track station on the other; one left with none takes a platform on the nearest track), and a line's platform pick follows its platform or is dropped (`removed_slot_stations`).
+  **3+ tracks from what they connect to** (T-4775, `bundle_ways.rs`): a track of a piece of 3 or more the player gave no
+  way (`TrackRec::set` off; the switch, Reverse and an old save's pin set it, way 0 "Use automatic way" clears it) takes
+  its way from its connections. Its unit carries on through each node onto the one such track of another 3+ piece it
+  connects to (connected to several, the i-th of the one piece across with as many tracks); at every node of the unit
+  what else its tracks connect to says which way trains come: single track by its run's way (two-way says nothing), a
+  double or a set track by its way as laid, a fork both bringing and taking trains nothing, stations nothing (placing one
+  changes no way). All agreeing sets the unit's way, else each track keeps the way it was laid. Single track reads such a
+  track as saying nothing (`link_vote`), so the ways follow from the records alone, whatever the order of edits. Doubles
+  keep the running side's (a way set on one holds no flag). Prices and the saved ways and partners stay as laid; the compile pairs the ways it
+  lays by the bracket rule. A save below TWT7 body level 11 sets each 3+ track a single is linked to and each that would
+  now take another way (`pin_old_bundle_ways`), so it runs as it did.
   Route searches
   (`find_path_turn`, `loop_back`) and `check_line` skip an entry against the way (`Network::dir_ok`).
   An edit that changes a run's way moves each line it left running against it through its same stops

@@ -120,21 +120,26 @@ impl Network {
     /// T-4067: what the tracks across the node that run end `c` is linked to (`linked_ends`) say about its way: trains
     /// from the node into the run where they all bring trains in, out of it where they all take trains away, else
     /// both; nothing where none is paired with it. A single track linked to is taken as running both ways (its own way
-    /// is still being worked out here).
+    /// is still being worked out here). T-4775: a track of a double, or a set one of 3+, by its way as laid; one of 3+
+    /// that takes its way from what it connects to says nothing (its way is worked out after single track's, from them).
     fn link_vote(&self, c: u32) -> Vote {
         use super::compile::{WAY_AB, WAY_BA};
-        let (mut into, mut out) = (false, false);
+        let (mut into, mut out, mut any) = (false, false, false);
         let linked = self.linked_ends(c, 0);
         for &(o, slot) in &linked {
             let q = o >> 1;
-            let way = if self.edge_tracks[q as usize] == 1 { WAY_AB | WAY_BA } else { self.slot_ways(q).get(slot).copied().unwrap_or(0) };
+            if self.takes_way(q, slot) {
+                continue;
+            }
+            any = true;
+            let way = if self.edge_tracks[q as usize] == 1 { WAY_AB | WAY_BA } else { self.laid_ways(q).get(slot).copied().unwrap_or(0) };
             // trains come into the node on a track running towards the piece end there
             let (arrive, leave) = if o & 1 == 1 { (WAY_AB, WAY_BA) } else { (WAY_BA, WAY_AB) };
             into |= way & arrive != 0;
             out |= way & leave != 0;
         }
         match (into, out) {
-            _ if linked.is_empty() => Vote::None,
+            _ if !any => Vote::None,
             (true, false) => Vote::Joined(true),
             (false, true) => Vote::Joined(false),
             _ => Vote::Both,

@@ -136,6 +136,13 @@ impl Network {
         let mut runs = edges.clone();
         runs.extend(recut.iter().filter(|e| edges.binary_search(e).is_err()));
         d.ways = self.derive_ways(&runs, &seeds);
+        // T-4775: then the ways 3+ tracks take from what they connect to, which read single track's just worked out
+        let bundles = self.derive_bundle_ways(&runs, &seeds, &d.ways);
+        if !bundles.is_empty() {
+            d.ways.extend(bundles);
+            d.ways.sort_unstable();
+            d.ways.dedup();
+        }
         let mut pieces = edges.clone();
         pieces.extend_from_slice(&d.ways);
         pieces.sort_unstable();

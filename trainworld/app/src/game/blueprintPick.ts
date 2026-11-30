@@ -386,6 +386,17 @@ export function reverseTracks(tracks: readonly OneTrack[]) {
   return setTrackWays(trackWays(tracks).filter((x) => x.dir !== null).map((x) => ({ ...x.o, way: x.dir === 0 ? 2 : 1 })), true);
 }
 
+/** T-4775: the picked tracks of 3+ whose way the player set, which Use automatic way gives back to what they connect to. */
+export function setTracks(tracks: readonly OneTrack[]): OneTrack[] {
+  const rows = new Map(world.peek()?.edges.map((e) => [e.id, e]));
+  return tracks.filter((o) => !!rows.get(o.edge)?.setSlots?.includes(o.slot));
+}
+
+/** T-4775: Use automatic way for picked tracks of 3+: each takes its way from what it connects to again. */
+export function autoTracks(tracks: readonly OneTrack[]) {
+  return setTrackWays(tracks.map((o) => ({ ...o, way: 0 as const })));
+}
+
 /** T-4038: whether every picked track of double track runs one way, and whether some does. */
 export function tracksOneWay(tracks: readonly OneTrack[]): { all: boolean; some: boolean } {
   const ts = trackWays(tracks);

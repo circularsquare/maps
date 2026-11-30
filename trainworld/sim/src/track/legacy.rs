@@ -333,7 +333,9 @@ pub fn station_merge_within(net: &Network, n: u32, tol: f64, pins: &HashSet<u32>
     let loose = d.tracks.apart_at(end as usize) || od.tracks.apart_at(which as usize);
     let along = if flip { od.tracks.reversed() } else { od.tracks.clone() };
     let ways = |t: &Tracks| t.ways(net.right_hand);
-    let unlike = od.tracks.n() > 1 && ways(&along) != ways(&d.tracks);
+    // (T-4775: and the ways set by the player slot by slot)
+    let set = |t: &Tracks| t.recs().iter().map(|r| r.set).collect::<Vec<_>>();
+    let unlike = od.tracks.n() > 1 && (ways(&along) != ways(&d.tracks) || set(&along) != set(&d.tracks));
     let planned = |t: &Tracks| t.recs().iter().any(|r| r.planned);
     if od.bundle != d.bundle {
         return Err(Unmerged::Bundle);

@@ -4,7 +4,7 @@ import { inkOn, levelColour } from "../game/palette";
 import type { Level, TrackEdge } from "../game/types";
 import { distUnit, distance, levelLabel, levelName, millions, money, moneyCash, perDistance, speed, unitShort, upkeepText } from "../game/format";
 import { edgeUpkeep, nodeUpkeepOf } from "../game/regionMoney";
-import { bpPicked, clearBpPicked, dropPicked, addTrackPicked, addTrackPieces, enableAll, limitPieces, oneWayPicked, oneWayPieces, reversePicked, kindPicked, levelPicked, offTotals, pickedState, pickedTrack, pickedTracks, oneWayTracks, reverseTracks, tracksOneWay, removePicked, switchPicked, tracksPicked } from "../game/blueprintPick";
+import { bpPicked, clearBpPicked, dropPicked, addTrackPicked, addTrackPieces, enableAll, limitPieces, oneWayPicked, oneWayPieces, reversePicked, kindPicked, levelPicked, offTotals, pickedState, pickedTrack, pickedTracks, oneWayTracks, reverseTracks, tracksOneWay, removePicked, switchPicked, tracksPicked, setTracks, autoTracks } from "../game/blueprintPick";
 import { TrackPicture, useAddTrack } from "./TrackPicture";
 import { canRebuild, type RebuildKind, rebuildKind, rebuildLevel, rebuildPicked, rebuildQuote, rebuildTip, rebuildTracks } from "../game/rebuild";
 import { busUpkeepDay, liveMoney, moneyState } from "../game/money";
@@ -237,10 +237,13 @@ function PickOneWay() {
   const tracks = pickedTracks(p);
   if (tracks) {
     const { all, some } = tracksOneWay(tracks);
+    // T-4775: tracks of 3+ whose way the player set take theirs from what they connect to again
+    const set = setTracks(tracks);
     return (
       <div class="group">
         <button class={"btn text" + (all ? " on" : "")} aria-pressed={all} onClick={() => void oneWayTracks(tracks)}>{t("trackInspector.oneWay")}</button>
         {some && <button class="btn text" onClick={() => void reverseTracks(tracks)}>{t("trackInspector.reverse")}</button>}
+        {set.length > 0 && <button class="btn text" onClick={() => void autoTracks(set)}>{t("trackInspector.autoWay")}</button>}
       </div>
     );
   }

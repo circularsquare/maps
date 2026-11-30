@@ -707,6 +707,9 @@ impl TrackApi {
                 // T-3973: and with the same purpose slot by slot, so a join never widens a track a line is barred from
                 let only = |t: &crate::track::net::Tracks| t.recs().iter().map(|r| r.only).collect::<Vec<_>>();
                 let unlike = unlike || only(&along) != only(&d.tracks);
+                // T-4775: and with the same ways set by the player slot by slot
+                let set = |t: &crate::track::net::Tracks| t.recs().iter().map(|r| r.set).collect::<Vec<_>>();
+                let unlike = unlike || set(&along) != set(&d.tracks);
                 if seen.contains(&o) || od.built != d.built || od.off != d.off || od.tracks.n() != d.tracks.n() || od.kind != d.kind || sense != own || od.limit != d.limit || od.ramp != d.ramp || loose || unlike {
                     break;
                 }

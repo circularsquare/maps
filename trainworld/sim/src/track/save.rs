@@ -198,7 +198,9 @@ const MAGIC_TWT7: &[u8; 4] = b"TWT7";
 /// writes purpose 1 in bits 2-3 of its varint (the way word, not the joins') and the set's place in the table after it,
 /// before its joins; purpose 0 is any line, as levels 1 to 8 hold every track.
 /// Level 10 (T-4754): node and vertex levels are in fifths of a level (`Lv`); levels 1 to 9 hold whole levels.
-pub const BODY_LEVEL: u32 = FIFTHS_BODY;
+/// Level 11 (T-4775): a track whose way is the player's (`TrackRec::set`) sets bit 10 of its joins (`SET_BIT`); below it
+/// none is, and a load pins the ways of 3+ tracks as they ran then (`pin_old_bundle_ways`).
+pub const BODY_LEVEL: u32 = SET_BODY_LEVEL as u32;
 /// T-4754: the first body level whose levels are in fifths. Its own number, so a landing at a body level another change
 /// took renumbers this one line (`BODY_LEVEL` follows).
 const FIFTHS_BODY: u32 = 10;
@@ -214,6 +216,11 @@ const _: () = assert!(BODY_LEVEL >= CONNS_BODY_LEVEL);
 /// the next level by changing it (and `BODY_LEVEL`).
 const PURPOSE_BODY_LEVEL: u64 = 9;
 const _: () = assert!(BODY_LEVEL as u64 >= PURPOSE_BODY_LEVEL);
+/// The body level that holds a track's set way (T-4775) and its bit in the track's joins, their own constants like the two
+/// above: another change taking body level 11 or bit 10 first moves these (and `BODY_LEVEL`).
+const SET_BODY_LEVEL: u64 = 11;
+const SET_BIT: u32 = CONNS_ID_BIT + 2;
+const _: () = assert!(BODY_LEVEL as u64 >= SET_BODY_LEVEL);
 
 /// T-3953: the network bytes are in the model from before the track rework (TWT4, TWT5, TWT6), which a load converts.
 pub fn is_old_model(bytes: &[u8]) -> bool {
@@ -234,9 +241,10 @@ pub const BLOCKS: [&[u8; 4]; 54] = [b"LUI1", b"LNK1", b"LAU1", b"LHS1", b"LBS1",
 /// some lines (`PURPOSE_LEVEL`). Level 53 (T-4929): `LRW1` (`WAYPOINTS_LEVEL`). Level 54 (T-4754) adds no bytes: TWT7 body level 10 holds
 /// levels in fifths, which an older build's header check refuses before it reads them.
 /// Level 55 (T-3976): `LFC1` (`FACES_LEVEL`).
+/// Level 56 (T-4775) adds no bytes: TWT7 body level 11 holds tracks whose way is the player's, a bit in their joins (`SET_LEVEL`).
 /// `LEVEL` is the newest level's own constant, so a tree that lands after another one on the same number conflicts here and
 /// renumbers its one constant (and the app's `SAVE_LEVEL`, saveFile.ts).
-pub const LEVEL: u32 = FACES_LEVEL;
+pub const LEVEL: u32 = SET_LEVEL;
 /// T-3980: the level that added the `LXS1` block (a rail line on exact stops). Nothing branches on it: a save without the block
 /// has no exact line.
 pub const EXACT_STOPS_LEVEL: u32 = 50;
@@ -253,6 +261,8 @@ pub const WAYPOINTS_LEVEL: u32 = 53;
 /// T-3976: the level that added the `LFC1` block (platforms' faces). Nothing branches on it: a save without the block has
 /// no faces.
 pub const FACES_LEVEL: u32 = 55;
+/// T-4775: the level that added tracks set by the player (TWT7 body level 11). Nothing branches on it: the body level says.
+pub const SET_LEVEL: u32 = 56;
 /// T-3759: the last level from before stations could be unbound from their complex's name; a typed
 /// station there showed its own name, so loading one makes such a station unbound (the app's pass).
 pub const OLD_BOUND_NAMES: u32 = 26;
@@ -373,7 +383,7 @@ fn tracks_in(read: &[(u8, Option<u8>)], right_hand: bool, unknown: &mut usize) -
             if way == 0 || partner.is_some_and(|p| p as usize >= n) {
                 *unknown += 1;
             }
-            TrackRec { key: s as u8, way, partner: partner.filter(|&p| (p as usize) < n), join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0 }
+            TrackRec { key: s as u8, way, partner: partner.filter(|&p| (p as usize) < n), join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: false }
         })
         .collect();
     let mut t = Tracks::from_recs(recs.clone());
@@ -434,6 +444,12 @@ pub(crate) fn encode_old(net: &Network) -> Vec<u8> {
 #[cfg(test)]
 pub(crate) fn encode_level7(net: &Network) -> Vec<u8> {
     encode_as(net, false, 7)
+}
+
+/// T-4775: the network as body level 9 wrote it (no track's way set by the player), for the tests of how such a save loads.
+#[cfg(test)]
+pub(crate) fn encode_level9(net: &Network) -> Vec<u8> {
+    encode_as(net, false, 9)
 }
 
 fn encode_as(net: &Network, old: bool, level: u32) -> Vec<u8> {
@@ -1539,7 +1555,9 @@ fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u3
         w.i(node_id[d.b as usize] as i64 - a);
         prev_a = a;
         let recs = d.tracks.recs();
-        let joined = recs.iter().any(|t| t.join != [Join::Auto; 2] || t.planned || ids && t.end != [0; 2]);
+        // (single track's way is its record's own, T-3094, and a double's is the running side's or its own: neither holds a set flag)
+        let player = |t: &TrackRec| t.set && recs.len() >= 3 && level as u64 >= SET_BODY_LEVEL;
+        let joined = recs.iter().any(|t| t.join != [Join::Auto; 2] || t.planned || ids && t.end != [0; 2] || player(t));
         let held = |s: usize| d.tracks.holds(s);
         w.u(d.built as u64 | ((d.off && !d.built) as u64) << 1 | (!d.thru.is_empty() as u64) << 2 | (d.sep as u64) << 4 | (d.kind as u64) << 5 | (joined as u64) << 8);
         let ways = file_tracks(&d.tracks, net.right_hand);
@@ -1553,7 +1571,7 @@ fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u3
             if joined {
                 let linked = |end: usize| t.join[end].is_link() as u64;
                 let id = |end: usize| (ids && t.end[end] != 0) as u64;
-                w.u(t.join[0].code() as u64 | (t.join[1].code() as u64) << 2 | (t.planned as u64) << 4 | (held(s) as u64) << 5 | linked(0) << 6 | linked(1) << 7 | id(0) << CONNS_ID_BIT | id(1) << (CONNS_ID_BIT + 1));
+                w.u(t.join[0].code() as u64 | (t.join[1].code() as u64) << 2 | (t.planned as u64) << 4 | (held(s) as u64) << 5 | linked(0) << 6 | linked(1) << 7 | id(0) << CONNS_ID_BIT | id(1) << (CONNS_ID_BIT + 1) | (player(t) as u64) << SET_BIT);
                 for &i in t.end.iter().filter(|&&i| ids && i != 0) {
                     w.u(i as u64);
                 }
@@ -2532,6 +2550,11 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
         fold_links(&mut net, &old_links);
         net.take_touch();
     }
+    // T-4775: below body level 11 no 3+ track took its way from its connections; those that would now are pinned
+    if (body as u64) < SET_BODY_LEVEL {
+        net.pin_old_bundle_ways();
+        net.take_touch();
+    }
     Ok((net, bytes.len() - r.1 + unknown))
 }
 
@@ -2778,7 +2801,7 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
             *unknown += 1;
             TrackKind::Regular
         });
-        let (mut read, mut joins, mut planned, mut held, mut ids, mut onlys) = (vec![], vec![], vec![], vec![], vec![], vec![]);
+        let (mut read, mut joins, mut planned, mut held, mut ids, mut onlys, mut sets) = (vec![], vec![], vec![], vec![], vec![], vec![], vec![]);
         // body level 4 (T-4031): with the bundle's flag bit 8, each track's joins follow its varint; before, single
         // track's two were in the flags' bits 8-11. Body level 5 (T-4085): their bit 4, the track still in the blueprint;
         // body level 6 (T-4520): their bit 5, a constructed track held running both ways; body level 7 (T-4067): bits 6
@@ -2824,7 +2847,8 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
             let p = level >= 5 && j >> 4 & 1 != 0;
             planned.push(p && built);
             held.push(level >= 6 && j >> 5 & 1 != 0);
-            if j >> match level { 0..=4 => 4, 5 => 5, 6 => 6, l if l < CONNS_BODY_LEVEL as u64 => CONNS_ID_BIT, _ => CONNS_ID_BIT + 2 } != 0 || p && !built {
+            sets.push(level >= SET_BODY_LEVEL && j >> SET_BIT & 1 != 0);
+            if j >> match level { 0..=4 => 4, 5 => 5, 6 => 6, l if l < CONNS_BODY_LEVEL as u64 => CONNS_ID_BIT, l if l < SET_BODY_LEVEL => CONNS_ID_BIT + 2, _ => SET_BIT + 1 } != 0 || p && !built {
                 *unknown += 1;
             }
             if v >> 2 & 3 != 0 && !purpose {
@@ -2855,8 +2879,10 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
         } else if level >= 4 && fl >> 9 & 7 != 0 {
             *unknown += 1;
         }
-        for (((((t, j), &p), &h), i), &o) in tracks.recs_mut().iter_mut().zip(&joins).zip(&planned).zip(&held).zip(&ids).zip(&onlys) {
+        for ((((((t, j), &p), &h), i), &o), &st) in tracks.recs_mut().iter_mut().zip(&joins).zip(&planned).zip(&held).zip(&ids).zip(&onlys).zip(&sets) {
             t.only = o;
+            // (the set flag is read on 3+ tracks alone, `TrackRec::set`)
+            t.set = st && n >= 3;
             t.join = *j;
             t.end = *i;
             t.planned = p;
@@ -3200,7 +3226,7 @@ mod tests {
     }
 
     /// T-4754: from body level 10 a node's and a vertex's level are in fifths. A body level 9 save, its levels whole, loads
-    /// to the same network and writes again at 10; a 0.4 and a 0.6 come back as they were.
+    /// to the same network and writes again in fifths; a 0.4 and a 0.6 come back as they were.
     #[test]
     fn levels_in_fifths_from_body_level_10() {
         let net = varied(FrameKind::Merc, true);
@@ -3209,7 +3235,7 @@ mod tests {
         assert_eq!(b8[20] as u32, BODY_LEVEL);
         // the same network at the body level before (T-3973's, 9): its node levels whole (its vertices are at 0, written alike in both)
         let mut b7 = b8.clone();
-        b7[20] = (BODY_LEVEL - 1) as u8;
+        b7[20] = (FIFTHS_BODY - 1) as u8;
         let mut r = R(&b8, 20);
         for _ in 0..3 { r.u().unwrap(); }
         for _ in 0..r.u().unwrap() {
@@ -3419,7 +3445,7 @@ mod tests {
         };
         assert_eq!(edit(&joined([0, 3 << 2])), Ok(0), "a double's track loose at its end b");
         assert_eq!(edit(&joined([1, 0])), Ok(1), "a double's track joined left");
-        assert_eq!(edit(&joined([1 << (CONNS_ID_BIT + 2), 0])), Ok(1), "a join code past this build's");
+        assert_eq!(edit(&joined([1 << (SET_BIT + 1), 0])), Ok(1), "a join code past this build's");
         // T-4520 (body level 6): bit 5, held both ways, only beside a planned track
         assert_eq!(edit(&joined([1 << 5, 0])), Ok(1), "held with nothing planned beside it");
         assert_eq!(edit(&joined([1 << 5, 1 << 4])), Ok(0), "held beside a planned track");
@@ -3539,7 +3565,7 @@ mod tests {
         for tag in &written {
             assert!(BLOCKS.iter().any(|b| &b[..] == tag.as_bytes()), "block {tag} is written but not in BLOCKS");
         }
-        assert_eq!((LEVEL, BLOCKS.len()), (55, 54), "a new block raises LEVEL: raise it, then update this pin");
+        assert_eq!((LEVEL, BLOCKS.len()), (56, 54), "a new block raises LEVEL: raise it, then update this pin");
     }
 
     /// T-4550 (level 44): the moved trains' block follows the held rows' (T-3742, level 43). A level 43 save loads whole at

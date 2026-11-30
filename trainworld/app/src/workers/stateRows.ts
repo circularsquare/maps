@@ -753,7 +753,14 @@ export class StateRows {
       if (!v) purpose.set(pu[k], (v = []));
       v.push(pu[k + 1], pu[k + 2], ...pu.subarray(k + 3, k + 3 + pu[k + 2]));
     }
-    return { bundles, offsets, ways, planned, leads, loose, purpose };
+    // T-4775: tracks of 3+ whose way the player set, per piece their slots
+    const st = a.set_way_tracks(), setSlots = new Map<number, number[]>();
+    for (let k = 0; k + 1 < st.length; k += 2) {
+      let v = setSlots.get(st[k]);
+      if (!v) setSlots.set(st[k], (v = []));
+      v.push(st[k + 1]);
+    }
+    return { bundles, offsets, ways, planned, leads, loose, purpose, setSlots };
   }
   /** the pieces whose `trackSets` records differ between two reads */
   private static tracksMoved(was: TrackSets, now: TrackSets, into: Set<number>) {
@@ -768,14 +775,15 @@ export class StateRows {
     cmp(was.planned, now.planned, pairs);
     cmp(was.loose, now.loose, (m, k) => m.get(k) ?? NO_OFFSETS);
     cmp(was.purpose, now.purpose, (m, k) => m.get(k) ?? NO_OFFSETS);
+    cmp(was.setSlots, now.setSlots, (m, k) => m.get(k) ?? NO_OFFSETS);
   }
 
   /** an edge's row from its `edges_info` numbers at `ei[i]`, the sets and its own calls (T-4214: the one place a row is made) */
   private static edgeRow(id: number, ei: ArrayLike<number>, i: number, s: ReturnType<typeof StateRows.edgeSets>, tk: TrackSets, kind: number, setWay: 0 | 1 | 2 | 3, autoWay: 0 | 1 | 2): ClockEdge {
-    const bs = tk.bundles.get(id), ways = tk.ways.get(id), pt = tk.planned.get(id), lo = tk.loose.get(id), pu = tk.purpose.get(id);
+    const bs = tk.bundles.get(id), ways = tk.ways.get(id), pt = tk.planned.get(id), lo = tk.loose.get(id), pu = tk.purpose.get(id), ss = tk.setSlots.get(id);
     return { id, a: ei[i + 1], b: ei[i + 2], tracks: ei[i + 3] as 1 | 2, built: ei[i + 4] === 1, off: s.offEdges.has(id), hsr: s.hsrEdges.has(id), kind, oneWay: s.oneWays.get(id) ?? 0, join: s.joins.get(id) ?? 0, setWay, autoWay,
       lengthM: ei[i + 5], cost: ei[i + 6], vminKmh: ei[i + 7], limit: s.limits.get(id) ?? 0, ramp: s.ramps.get(id) ?? 0,
-      bundle: bs?.[0] ?? 0, slot: bs?.[1] ?? 0, offsets: tk.offsets.get(id) ?? NO_OFFSETS, ...(ways ? { ways } : {}), ...(pt ? { planned: pt[0], plannedSlots: pt[1] } : {}), ...(lo ? { loose: lo } : {}), ...(pu ? { purpose: pu } : {}), levelMin: ei[i + 8], levelMax: ei[i + 9] };
+      bundle: bs?.[0] ?? 0, slot: bs?.[1] ?? 0, offsets: tk.offsets.get(id) ?? NO_OFFSETS, ...(ways ? { ways } : {}), ...(pt ? { planned: pt[0], plannedSlots: pt[1] } : {}), ...(lo ? { loose: lo } : {}), ...(pu ? { purpose: pu } : {}), ...(ss ? { setSlots: ss } : {}), levelMin: ei[i + 8], levelMax: ei[i + 9] };
   }
   /** an edge's own calls: its kind, and on single track its way as set and as worked out */
   private static edgeOwn(a: TrackApi, id: number, tracks: number): { kind: number; setWay: 0 | 1 | 2 | 3; autoWay: 0 | 1 | 2 } {
@@ -849,6 +857,7 @@ export class StateRows {
       && r.bundle === (bs?.[0] ?? 0) && r.slot === (bs?.[1] ?? 0) && sameNumbers(r.offsets ?? NO_OFFSETS, tk.offsets.get(id) ?? NO_OFFSETS) && sameNumbers(r.ways ?? NO_OFFSETS, tk.ways.get(id) ?? NO_OFFSETS)
       && sameNumbers(r.planned ?? NO_OFFSETS, pt?.[0] ?? NO_OFFSETS) && sameNumbers(r.plannedSlots ?? NO_OFFSETS, pt?.[1] ?? NO_OFFSETS)
       && sameNumbers(r.loose ?? NO_OFFSETS, tk.loose.get(id) ?? NO_OFFSETS) && sameNumbers(r.purpose ?? NO_OFFSETS, tk.purpose.get(id) ?? NO_OFFSETS)
+      && sameNumbers(r.setSlots ?? NO_OFFSETS, tk.setSlots.get(id) ?? NO_OFFSETS)
       && Object.is(r.lengthM, ei[i + 5]) && Object.is(r.cost, ei[i + 6]) && Object.is(r.vminKmh, ei[i + 7]) && r.levelMin === ei[i + 8] && r.levelMax === ei[i + 9];
   }
 

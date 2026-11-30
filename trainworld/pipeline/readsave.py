@@ -9,9 +9,10 @@ QUANT = 0.001
 # sim/src/track/save.rs BODY_LEVEL: TWT7's own layout counter, read up to here. A raise that changes the layout adds a
 # branch on `level` in _twt7_body, as read_body has it; a bit or reserved field that carries bytes is read past (below).
 FIFTHS_BODY = 10  # T-4754: the body level of levels in fifths, its own number for a renumbering at landing
-MAX_BODY_LEVEL = FIFTHS_BODY
+SET_BODY_LEVEL = 11  # T-4775: a track's set way is bit 10 of its joins (save.rs SET_BIT); it carries no bytes, so it is read past
+MAX_BODY_LEVEL = SET_BODY_LEVEL
 # the body levels of track end ids and node pairs (T-4826; save.rs CONNS_BODY_LEVEL, CONNS_ID_BIT) and of track purposes
-# (T-3973; save.rs PURPOSE_BODY_LEVEL): a renumbering changes these and MAX_BODY_LEVEL
+# (T-3973; save.rs PURPOSE_BODY_LEVEL): a renumbering changes these, SET_BODY_LEVEL and MAX_BODY_LEVEL
 CONNS_BODY_LEVEL = 8
 CONNS_ID_BIT = 8
 PURPOSE_BODY_LEVEL = 9

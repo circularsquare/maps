@@ -205,7 +205,7 @@ fn t4772_two_lines_end_on_two_platforms_of_a_four_track_terminal() {
     let (w, end) = (node_near(&a, 0.0, 0.0), node_near(&a, 4000.0, 0.0));
     let q = piece(&a, j, end);
     let mut d = a.w.net.edge_data(q).unwrap();
-    d.tracks = Tracks::from_recs((0..4).map(|key| TrackRec { key, way: 3, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0 }).collect());
+    d.tracks = Tracks::from_recs((0..4).map(|key| TrackRec { key, way: 3, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: true }).collect());
     assert_eq!(a.run(Op::Edge { id: q, data: Some(d) }), 0, "{}", a.issues());
     station(&mut a, w);
     let t = anchor_on_every_track(&mut a, q, 1600.0);
@@ -247,7 +247,7 @@ fn t4772_a_loop_from_an_aa_anchor_closes_on_its_own_platform() {
     for (k, &x) in e.iter().enumerate() {
         let mut d = w.net.edge_data(x).unwrap();
         d.tracks = if k == 0 {
-            Tracks::from_recs((0..2).map(|s| TrackRec { key: s, way: WAY_AB, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0 }).collect())
+            Tracks::from_recs((0..2).map(|s| TrackRec { key: s, way: WAY_AB, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: true }).collect())
         } else {
             Tracks::new(1)
         };
@@ -286,7 +286,7 @@ fn quad_stations(mids: &[f64]) -> (TrackApi, u32, Vec<u32>) {
     let (w, end) = (node_near(&a, 0.0, 0.0), node_near(&a, 4000.0, 0.0));
     let q = piece(&a, j, end);
     let mut d = a.w.net.edge_data(q).unwrap();
-    d.tracks = Tracks::from_recs((0..4).map(|key| TrackRec { key, way: 3, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0 }).collect());
+    d.tracks = Tracks::from_recs((0..4).map(|key| TrackRec { key, way: 3, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: true }).collect());
     assert_eq!(a.run(Op::Edge { id: q, data: Some(d) }), 0, "{}", a.issues());
     station(&mut a, w);
     let anchors = mids.iter().map(|&m| anchor_on_every_track(&mut a, q, m)).collect();

@@ -38,16 +38,16 @@ fn piece(a: &TrackApi, m: u32, n: u32) -> u32 {
     (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && [net.edge_a[e as usize], net.edge_b[e as usize]] == [m, n] && net.edge_tracks[e as usize] >= 2).unwrap()
 }
 
-struct Scene {
-    a: TrackApi,
-    nodes: [u32; 5],
-    xm: u32,
-    my: u32,
+pub(super) struct Scene {
+    pub(super) a: TrackApi,
+    pub(super) nodes: [u32; 5],
+    pub(super) xm: u32,
+    pub(super) my: u32,
 }
 
 /// Doubles W (0, 0) - X - M - Y - E (8000, 0), 2 km each, stations at W, M and E, single track X - Y bowed 400 m
 /// north, and X - M - Y given two tracks on its left (north): from the north the new pair then the old, W E W E.
-fn scene(right_hand: bool) -> Scene {
+pub(super) fn scene(right_hand: bool) -> Scene {
     let mut a = api(right_hand);
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
     for k in 1..4 {
@@ -70,7 +70,7 @@ fn scene(right_hand: bool) -> Scene {
 }
 
 /// The key of the new track (key 2 or 3) of piece `p` running `way`.
-fn new_key(a: &TrackApi, p: u32, way: u8) -> u8 {
+pub(super) fn new_key(a: &TrackApi, p: u32, way: u8) -> u8 {
     let net = &a.w.net;
     net.edge_recs[p as usize].recs().iter().zip(net.slot_ways(p)).find(|(r, w)| r.key >= 2 && *w == way).unwrap().0.key
 }
@@ -136,7 +136,7 @@ fn runs(a: &TrackApi, l: u32) -> bool {
 /// A single from junction `j` (the pointer `lift` north of it, on the new track there) to the double beyond at
 /// (`tx`, its track on the side `ty` names), bowed `bow` north at `cx`.
 /// Its piece at the junction.
-fn connect(a: &mut TrackApi, j: u32, lift: f64, tx: f64, ty: f64, cx: f64, bow: f64) -> u32 {
+pub(super) fn connect(a: &mut TrackApi, j: u32, lift: f64, tx: f64, ty: f64, cx: f64, bow: f64) -> u32 {
     let (jx, jy) = (a.w.net.node_x[j as usize], a.w.net.node_y[j as usize]);
     a.set_route_join(&[jx, jy + lift, tx, ty]);
     let to = on_track(a, tx, 0.0);

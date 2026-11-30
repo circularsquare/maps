@@ -198,7 +198,7 @@ impl Network {
             let counts: Vec<usize> = p.ends().iter().map(|&c| self.edge_recs[(c >> 1) as usize].recs().len()).collect();
             let slots_ok = counts.windows(2).all(|w| w[0] == w[1])
                 && self.node_platforms(n).all(|(_, q)| matches!(q.at, Some(PlatformAt::Slot(s)) if counts.first().is_some_and(|&c| (s as usize) < c)));
-            if let Some(&c) = p.ends().iter().find(|&&c| (!by_slot && self.edge_recs[(c >> 1) as usize].shares_a_way(self.right_hand)) || (by_slot && !slots_ok)) {
+            if let Some(&c) = p.ends().iter().find(|&&c| (!by_slot && self.piece_shares_a_way(c >> 1)) || (by_slot && !slots_ok)) {
                 out.push(Issue::Tracks { edge: c >> 1 });
             }
         }

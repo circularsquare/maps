@@ -125,6 +125,10 @@ pub struct TrackRec {
     /// T-3973: who may run on it (01-model "Purpose per track"): 0 any line, k the set `Network::only_sets[k - 1]`, only
     /// the lines in it. Ids are never reused, so an id an undo holds stays right.
     pub only: u16,
+    /// T-4775: its way is the player's (Reverse direction, Run one way, an old save's pin), so on a piece of 3+ tracks it
+    /// never takes its way from what it connects to (`bundle_ways.rs`); unset, it does, and `way` is only the way it was
+    /// laid. Read on 3+ tracks alone (a double keeps the running side's ways unless set, `way`).
+    pub set: bool,
 }
 
 /// A piece's tracks in slot order.
@@ -147,7 +151,7 @@ impl Tracks {
             _ if odd == 1 && k == 0 => Some(0),
             _ => Some(((k - odd) ^ 1) + odd),
         };
-        Tracks((0..n).map(|k| TrackRec { key: k, way: 0, partner: partner(k), join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0 }).collect())
+        Tracks((0..n).map(|k| TrackRec { key: k, way: 0, partner: partner(k), join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: false }).collect())
     }
 
     /// Each slot's way (`WAY_*`) on a piece of two or more tracks: its record's, else `default_way`'s. Single track's
@@ -166,6 +170,12 @@ impl Tracks {
     /// leaves slot 2 unpaired). Single track holds none (the compile pairs it from its way).
     pub fn repair(&mut self, right_hand: bool) {
         let n = self.0.len();
+        // (a way the player set matters on 3+ tracks alone, `TrackRec::set`: a piece that falls to two keeps none)
+        if n < 3 {
+            for t in &mut self.0 {
+                t.set = false;
+            }
+        }
         if n < 2 {
             if let Some(t) = self.0.first_mut() {
                 t.partner = None;
@@ -178,6 +188,17 @@ impl Tracks {
         for (t, &w) in self.0.iter_mut().zip(&ways) {
             t.way = if by_side { 0 } else { w };
         }
+        let pair = self.pairs(&ways);
+        for s in 0..n {
+            self.0[s].partner = pair[s].map(|o| self.0[o].key);
+        }
+    }
+
+    /// Each slot's partner's slot were the tracks running `ways`, by 01-model's rule (`repair`): a two-way track its own,
+    /// a stored pair kept while it runs opposite ways, then the rest by the bracket match. The compile pairs a piece
+    /// whose ways come from what it connects to by it too (T-4775).
+    pub fn pairs(&self, ways: &[u8]) -> Vec<Option<usize>> {
+        let n = self.0.len();
         let both = WAY_AB | WAY_BA;
         let slot = |k: u8| self.0.iter().position(|t| t.key == k);
         let mut pair: Vec<Option<usize>> = vec![None; n];
@@ -198,9 +219,7 @@ impl Tracks {
                 }
             }
         }
-        for s in 0..n {
-            self.0[s].partner = pair[s].map(|o| self.0[o].key);
-        }
+        pair
     }
 
     /// Whether some way has more than one track on this piece (more than one track runs a to b, or b to a). Never on
@@ -222,7 +241,8 @@ impl Tracks {
 
     /// Track `slot`'s way set to `way` (`TrackRec::way`; 0 its default) on a piece of two or more tracks, the other
     /// tracks keeping theirs: every record takes its way as laid, then `repair` (run by `set_edge`) gives them all
-    /// back to the running side where they are its defaults.
+    /// back to the running side where they are its defaults. T-4775: a way given is the player's (`TrackRec::set`); 0 gives
+    /// the track back to what it connects to.
     pub fn set_slot_way(&mut self, slot: usize, way: u8, right_hand: bool) {
         let n = self.0.len();
         if n < 2 {
@@ -234,6 +254,7 @@ impl Tracks {
         }
         if let Some(t) = self.0.get_mut(slot) {
             t.way = if way == 0 { default_way(n, slot, right_hand) } else { way };
+            t.set = way != 0 && n >= 3;
             // T-4520: a way the player sets runs from now
             t.held = false;
         }
@@ -253,7 +274,7 @@ impl Tracks {
 
     /// Single track running `way` (`TrackRec::way`) with joins `join`.
     pub fn single(way: u8, join: [Join; 2]) -> Tracks {
-        Tracks(vec![TrackRec { key: 0, way, partner: None, join, end: [0; 2], planned: false, held: false, only: 0 }])
+        Tracks(vec![TrackRec { key: 0, way, partner: None, join, end: [0; 2], planned: false, held: false, only: 0, set: false }])
     }
 
     /// T-4085: whether any track is still in the blueprint (`TrackRec::planned`).
@@ -383,7 +404,7 @@ impl Tracks {
     /// joins kept, no partner.
     pub fn keep_one(&self, key: u8, way: u8) -> Option<Tracks> {
         let t = self.0.iter().find(|t| t.key == key)?;
-        Some(Tracks(vec![TrackRec { way, partner: None, held: false, ..*t }]))
+        Some(Tracks(vec![TrackRec { way, partner: None, held: false, set: false, ..*t }]))
     }
 
     /// T-4797: these tracks with the ones in slots `gone` taken out, two or more left: each keeps its record, key, joins
@@ -449,7 +470,7 @@ mod tests {
         d.recs_mut()[1].partner = Some(3);
         assert!(!d.valid(), "a partner names its track back");
         assert!(!Tracks::from_recs(vec![]).valid());
-        assert_eq!(Tracks::new(2).keep_one(1, 2).unwrap().recs()[0], TrackRec { key: 1, way: 2, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0 });
+        assert_eq!(Tracks::new(2).keep_one(1, 2).unwrap().recs()[0], TrackRec { key: 1, way: 2, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: false });
     }
 
     /// T-4033 (01-model "Partner"): the bracket rule pairs A B A B 0-1 and 2-3, A A B B 1-2 and 0-3, A B B A 0-1 and

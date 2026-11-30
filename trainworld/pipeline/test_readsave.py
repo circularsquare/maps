@@ -81,7 +81,7 @@ class Level8(unittest.TestCase):
 
     def test_a_newer_body_level_is_refused(self):
         with self.assertRaises(AssertionError):
-            self.read(body(11, [[(3, b"")]]))
+            self.read(body(readsave.MAX_BODY_LEVEL + 1, [[(3, b"")]]))
 
 
 if __name__ == "__main__":

@@ -160,6 +160,8 @@ export interface TrackEdge {
   purpose?: number[];
   /** T-4067: its track ends connected to nothing across their node (`ClockEdge.loose`); absent none */
   loose?: number[];
+  /** T-4775: on 3+ tracks, the slots whose way the player set (`ClockEdge.setSlots`); absent none */
+  setSlots?: number[];
   /** its tracks' offsets as drawn (`ClockEdge.offsets`), absent where drawn as by default; by slot: `slotOffsets` (T-4847) */
   offsets?: number[];
   /** T-3949: the bundle it is in (quad's two pairs), absent none; its slot there */
