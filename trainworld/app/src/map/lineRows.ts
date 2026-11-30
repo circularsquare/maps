@@ -92,3 +92,43 @@ export function lineRows(rr: RunRows | undefined, planPath: readonly number[], r
   const windows = entries.some((e) => e.lo > 0 || e.hi < 1) ? entries.flatMap((e) => [e.lo, e.hi]) : [];
   return { entries, back: backE, taken, windows, key: [...rr.own, -1, ...rr.back, -1, ...rr.faded] };
 }
+
+/** T-4813: a part of a piece's window (fractions from its end a) and the stroke segment that draws it */
+export interface Cover {
+  lo: number;
+  hi: number;
+  stroke: number;
+}
+
+const COVER_EPS = 1e-3;
+
+/** The window `a`..`b` of an entry whose first stroke is `first`, as its strokes cover it: one, or one per part where
+ * stops cut it (`cuts`, fractions of the window along the entry's travel direction; `strokes` one more than they are) */
+export function entryCover(a: number, b: number, rev: boolean, cuts: readonly number[] | null, strokes: readonly number[] | null, first: number): Cover[] {
+  if (!cuts || !strokes) return [{ lo: a, hi: b, stroke: first }];
+  const f = [0, ...cuts, 1], span = b - a, out: Cover[] = [];
+  for (let i = 0; i + 1 < f.length; i++) out.push({ lo: rev ? b - f[i + 1] * span : a + f[i] * span, hi: rev ? b - f[i] * span : a + f[i + 1] * span, stroke: strokes[i] });
+  return out;
+}
+
+/** The strokes under a run's entry over the window `a`..`b` of its piece, in its travel direction: `stroke` per part and the
+ * fractions along the window where it changes (`at`, one fewer). A part no stroke covers takes `fallback`. */
+export function strokesAlong(cover: readonly Cover[], a: number, b: number, rev: boolean, fallback: number): { at: number[]; stroke: number[] } {
+  const span = b - a;
+  if (!(span > 0)) return { at: [], stroke: [fallback] };
+  const inner: number[] = [];
+  for (const c of cover) for (const x of [c.lo, c.hi]) if (x > a + COVER_EPS && x < b - COVER_EPS) inner.push(x);
+  inner.sort((x, y) => x - y);
+  const marks = [a];
+  for (const x of inner) if (x - marks[marks.length - 1] > COVER_EPS) marks.push(x);
+  marks.push(b);
+  const stroke: number[] = [], change: number[] = [];
+  for (let i = 0; i + 1 < marks.length; i++) {
+    const mid = (marks[i] + marks[i + 1]) / 2, c = cover.find((v) => v.lo - COVER_EPS <= mid && mid <= v.hi + COVER_EPS), s = c ? c.stroke : fallback;
+    if (stroke.length && stroke[stroke.length - 1] === s) continue;
+    if (stroke.length) change.push(marks[i]);
+    stroke.push(s);
+  }
+  if (!rev) return { at: change.map((x) => (x - a) / span), stroke };
+  return { at: change.map((x) => (b - x) / span).reverse(), stroke: stroke.reverse() };
+}

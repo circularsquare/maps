@@ -30,7 +30,7 @@ import { stationOutside } from "./stationSide";
 import { F_MEMBER } from "./strokeSlots";
 import { META_PER_LINE, ROW_SLOT, profileLine, profileOf, profileRun } from "./profiles";
 import { rowsLeft } from "./runRows";
-import { lineRows as rowsOfLine, type EntryRow, type LineRows } from "./lineRows";
+import { lineRows as rowsOfLine, entryCover, strokesAlong, type Cover, type EntryRow, type LineRows } from "./lineRows";
 
 /** A bus line's `lineCars` (T-1464): one car of this share of a train car's 20 m (a bus is 12 m),
  * narrower than a train's (rendererShaders.ts); below 1, so it tells a bus from a train. */
@@ -3354,6 +3354,16 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
         // (a return run with no rows counts the stops it reaches at the ends of its entries)
         let bd = 0, back = 0, nextBack = l.stops.length - 2;
         const left = rr ? rowsLeft(rr, keyOf) : null;
+        // T-4813: per piece (by its stroke's key), the parts of its window the strokes drawn so far cover: run 0's entries, then
+        // the parts only run 1 takes; the return run's samples take the stroke under where they run
+        const cover = rr ? new Map<number | string, Cover[]>() : null;
+        if (cover) l.path.forEach((p, k) => {
+          const kk = k + runStart, en = lr!.entries[kk];
+          if (firstStroke[kk] < 0) return;
+          const key = keyOf(p >> 1, tracks[kk]), v = cover.get(key) ?? [];
+          v.push(...entryCover(en.lo, en.hi, (p & 1) === 1, cutsAt[kk], cutStrokes[kk], firstStroke[kk]));
+          cover.set(key, v);
+        });
         for (const [j, p] of l.back.entries()) {
           const side = sides.length ? sides[planPath.length + j] : -1;
           const e = p >> 1, piece = drawn.get(e), ends = edgeEnds.get(e), key = keyOf(e, backTracks[j]);
@@ -3378,8 +3388,18 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
               const flags = (l.running ? 0 : F_FADED | (builtEdge.get(e) ? 0 : F_BLUEPRINT | (offEdge.has(e) ? F_OFF : 0))) | (l.fast && hsrEdge.has(e) ? F_HSR : 0) | (l.tram && tramEdge.has(e) ? F_TRAM : 0) | (splitEdge.has(e) ? F_SPLIT : 0);
               for (const x of more) {
                 const wp = windowPoints(dr.lpts, dr.lane, x.lo, x.hi);
+                const v = cover!.get(key) ?? [];
+                v.push({ lo: x.lo, hi: x.hi, stroke: lines.count });
+                cover!.set(key, v);
                 bd = lines.add(wp.pts, l.id, e, flags, x.reversed, bd, Math.max(0, Math.min(last, last - x.stretch)), wp.lane);
               }
+            }
+            // T-4813: the strokes under run 1's window of the piece, not run 0's stroke by piece alone
+            const cv = enB && cover ? cover.get(key) : undefined;
+            if (cv && firstStroke[ok] >= 0) {
+              const s = strokesAlong(cv, enB!.lo, enB!.hi, (p & 1) === 1, firstStroke[ok]);
+              backStroke[j] = s.stroke[0];
+              backCut[j] = s.at.length ? { at: s.at, stroke: s.stroke, flip: false } : null;
             }
           } else if (band && dr && own0 && fk !== undefined && winFrom(windows, fk) === 0 && winTo(windows, fk) === 1 && dr.lpts.length >= 6) {
             // T-3967: on another track of a piece drawn track by track that its path runs too, drawn as the path's entry
@@ -3443,6 +3463,14 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     };
     /** T-4153: how many entries of the run's `path` from its start are as `sm`'s were made from: the same entry and piece of
      * track (so lengths and lanes), stroke and band knots */
+    // T-4813: the band of run 0's entry on a piece, for a return run's samples that run inside the window of it run 0 runs (a ribbon
+    // is drawn there only); -1 for none
+    const bandEntry = (e: number, j: number): number => {
+      const k = fwdOf(e);
+      if (k === undefined) return -1;
+      const w = rr && lr ? lr.back[j] : null, w0 = lr?.entries[k + runStart];
+      return w && w0 && (w.lo < w0.lo - 1e-3 || w.hi > w0.hi + 1e-3) ? -1 : k;
+    };
     const alikeSamples = (sm: LineSamples, path: readonly number[]) => {
       const o = sm.c, n = Math.min(path.length, sm.path.length), band = c!.band;
       if (!o.bits || !band !== !o.band || sm.bus !== !!l.bus) return 0;
@@ -3468,7 +3496,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
         // (T-4034: a run on its own tracks has its samples made whole: `alikeSamples` does not compare tracks)
         const upTo = sm && !back && !trk && sm.step === step ? alikeSamples(sm, path) : 0, was = sm;
         // a return run's own samples take the path's band on an edge both use, turned round where it runs the other way
-        sm = makeSamples(c!, path, lens, count, step, strokeOf, !!l.bus, drawn, back ? (j) => fwdOf(path[j] >> 1) ?? -1 : null, back ? (j, f) => (l.path[f] & 1) !== (path[j] & 1) : null, was, upTo, trk, wins, back ? (j) => c!.backCut[j] : (j) => (c!.cuts[j + runStart] && c!.cutStroke[j + runStart] ? { at: c!.cuts[j + runStart]!, stroke: c!.cutStroke[j + runStart]!, flip: false } : null));
+        sm = makeSamples(c!, path, lens, count, step, strokeOf, !!l.bus, drawn, back ? (j) => bandEntry(path[j] >> 1, j) : null, back ? (j, f) => (l.path[f] & 1) !== (path[j] & 1) : null, was, upTo, trk, wins, back ? (j) => c!.backCut[j] : (j) => (c!.cuts[j + runStart] && c!.cutStroke[j + runStart] ? { at: c!.cuts[j + runStart]!, stroke: c!.cutStroke[j + runStart]!, flip: false } : null));
         // T-4280: named for the renderer where the values it draws with differ (most made again are the same)
         const differ = was ? sampleValuesDiffer(was, sm) : 3;
         if (differ & 1) stretchesNew.add(l.id);
@@ -3545,7 +3573,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     const ts0 = performance.now();
     runSamples(l.id, l.id * 2, l.path, l.planPath ? c.firstStroke.slice(runStart, runEnd) : c.firstStroke, false, trkOf(t0s, t1s), windows.length ? windows.slice(runStart * 2, runEnd * 2) : NO_WINDOWS);
     const slot = backSlotOf(r.lineTable, r.meta, l.id);
-    if (slot >= 0 && l.back?.length) runSamples(slot, l.id * 2 + 1, l.back, c.backStroke ?? [], true, trkOf(backTracks.length === l.back.length ? backTracks : null, null), NO_WINDOWS);
+    if (slot >= 0 && l.back?.length) runSamples(slot, l.id * 2 + 1, l.back, c.backStroke ?? [], true, trkOf(backTracks.length === l.back.length ? backTracks : null, null), rr && lr!.back.some((e) => e.lo > 0 || e.hi < 1) ? lr!.back.flatMap((e) => [e.lo, e.hi]) : NO_WINDOWS);
     netLaps["lines.samples"] = (netLaps["lines.samples"] ?? 0) + performance.now() - ts0;
   }
   // (T-4153 stage 10: a slot written at the last build and not now holds the fill values, as a whole build's tables do)
