@@ -181,6 +181,8 @@ interface Heavy {
   stopPicks: number[];
   /** T-2895: the player set its stop order by hand (`TrackApi::line_hand`) */
   hand: boolean;
+  /** T-4896: `TrackApi.line_visits` on an exact line, else null */
+  visits: number[] | null;
 }
 
 /** a kept line: its row, and the numbers the row was made from */
@@ -1389,6 +1391,7 @@ export class StateRows {
         ...(heavy.stopOnly.length ? { stopOnly: heavy.stopOnly } : {}),
         ...(heavy.stopPicks.length ? { stopPicks: heavy.stopPicks } : {}),
         hand: heavy.hand,
+        ...(heavy.visits ? { exact: { visits: heavy.visits } } : {}),
         loopKind,
         oneWay,
         oneWayByTrack,
@@ -1666,6 +1669,8 @@ export class StateRows {
       stopOnly: [...a.line_stop_only(id)],
       stopPicks: [...a.line_stop_picks(id)],
       hand: a.line_hand(id),
+      // (no stamp of its own: a run's visits follow from its stops, path and one-way stops, which `line_stamp` covers)
+      visits: a.line_exact(id) ? [...a.line_visits(id)] : null,
     };
   }
 }

@@ -1386,6 +1386,8 @@
   "lineInspector.setBoardBoth": "Allow boarding and disembarking",
   "lineInspector.sortStops": "Sort stops",
   "lineInspector.sortStopsTip": "Put the stops in the order with the shortest route",
+  "exactStops.toggle": "Exact stops",
+  "exactStops.toggleTip": "List each stop in the order trains reach it, out and back",
   "lineInspector.orderNoTrack": "No track joins {a} and {b}.",
   "lineInspector.orderJunction": "{vehicle, select, tram {Trams can't get from {a} to {b} without turning back at a junction.} other {Trains can't get from {a} to {b} without turning back at a junction.}}",
   "lineInspector.showMarks": "Show flat junctions and crossings",

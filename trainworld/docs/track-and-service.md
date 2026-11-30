@@ -1549,9 +1549,10 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   platform, a stored pick, a one-way stop's side, `plats`), so the switch is one undoable edit that changes no run,
   stop time, path or demand array, and switching back restores the line's data exactly. What exact changes is that
   the line keeps the order it has (`LineData::keeps_order`: no stop edit or reroute pass puts its stops in a straighter
-  one), as a line ordered by hand does. No bus, ferry or hidden twin line is exact; a copy of an exact line is. Left for
-  later (T-4896, T-3981): clicks on a stop point's circle, two runs that share no order (demand packs them as two
-  one-way lines), a station stopped at twice.
+  one), as a line ordered by hand does. No bus, ferry or hidden twin line is exact; a copy of an exact line is. The line
+  panel switches it and lists the visits (T-4896, ui-building.md "Exact stops"). Left for later (T-3981, T-4897, T-2920):
+  clicks on a stop point's circle, two runs that share no order (demand packs them as two one-way lines), a station
+  stopped at twice.
 - **Boarding-only and disembarking-only stops** (T-4013, a player's request; `LineData::only`, `TrackApi::set_stop_only`,
   notes/T-4013.md): a stop of a rail line (train or tram) can be kept to boarding only (riders get on, never off) or
   disembarking only (off, never on), on both runs; trains still stop and stand the dwell there. Kept per station of

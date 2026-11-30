@@ -1387,6 +1387,8 @@
   "lineInspector.setBoardBoth": "Hover on the button beside a getting-off-only stop while a line's stops are edited: a click lets riders get on and off there again.",
   "lineInspector.sortStops": "Button in a line view's Stops heading while its stops are edited, on a line whose stop order the player set by dragging. It gives the order back to the game.",
   "lineInspector.sortStopsTip": "Hover on the Sort stops button in a line view.",
+  "exactStops.toggle": "Short toggle button in a line view's Stops heading, while its stops are edited or while it is on. On, the line keeps the stop order the player gives it and its stops are listed in the order trains reach them, the way out then the way back.",
+  "exactStops.toggleTip": "Hover on the Exact stops toggle in a line view.",
   "lineInspector.orderNoTrack": "Refusal when the player drags a stop to a new place in a line's stop list. a, b: station names, \"Canal St\".",
   "lineInspector.orderJunction": "Refusal when the player drags a stop to a new place in a line's stop list and the trains could not run in that order. a, b: station names, \"Canal St\". vehicle: train or tram.",
   "lineInspector.showMarks": "Hover and screen-reader label of the toggle after Stops in a line view that shows the marks for flat junctions and flat crossings on the stops diagram.",

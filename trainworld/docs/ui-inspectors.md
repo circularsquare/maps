@@ -489,7 +489,8 @@ The stops (above Schedule while being edited [T-670]),
   ("Westbound trains stop at Noord", or "... trains pass without stopping"). A click opens a list under the row,
   one row per way ("Westbound") with that way's choices as pictures, the one taken ringed, hover "Stop at
   {station}"; a pick is one edit for that way only (`set_stop_pick`, the stop's stored pick). One row per stop, never
-  one per station. Never on plain double or single track; **flat junctions and
+  one per station. Never on plain double or single track; **an exact line** lists its stops numbered in running order,
+  out then back, instead (ui-building.md "Exact stops", T-4896); **flat junctions and
   flat crossings on the route** [T-629, `TrackApi.line_marks`] as small marks on the diagram's bar between the
   two stops they lie between, spread evenly in the gap (the diagram is not to scale): a white diamond for a
   junction with no flyover and no station, a cross for a flat crossing, each with a hover naming it and

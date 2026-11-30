@@ -1062,6 +1062,10 @@ rect.now { fill-opacity: .45; }
 .order li.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
 .order li.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
 .h .sort-stops { margin-left: 8px; font-weight: 400; }
+/* T-4896: the exact stops switch, and an exact line's rows numbered in running order */
+.h .exact-toggle { margin-left: 8px; font-weight: 400; }
+.h .exact-toggle + .sort-stops { margin-left: 4px; }
+.stops .visit-n { display: inline-block; min-width: 18px; margin-right: 6px; text-align: right; color: var(--muted); }
 /* T-4259: a line's stations renamed together, a box per station on the line's bar */
 .stops.rename li { min-height: 28px; }
 .rename-box { flex: 1; min-width: 0; height: 24px; box-sizing: border-box; margin: 0; padding: 0 4px; font: inherit; color: var(--text);

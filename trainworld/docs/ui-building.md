@@ -1184,6 +1184,15 @@ a **Sort stops** button (hover "Put the stops in the order with the shortest rou
 `sort_stops`): the stops, each station once, go in again one at a time as clicks would add them, that
 order is taken when its route costs less, and the line follows the game's order again; one undo.
 
+**Exact stops** (T-4896; `ExactStops.tsx`, `TrackApi::set_line_exact`, notes/T-3980.md): while a rail line's stops are
+edited, or while it is on exact stops, the Stops heading has an **Exact stops** toggle (hover "List each stop in the
+order trains reach it, out and back"), one edit (`lineExact`) and one undo each way, which changes no run, path or
+figure. An exact line keeps its stop order as a line ordered by hand does, and its list is a plain numbered list in
+running order (`line_visits`): the way out, then the way back, the end where trains turn back one row, a stop a run
+goes by left out; a stop's boardings (both ways') on its first row; no related lines, flat junction marks, times or
+row edits (its stops are edited on the map). Switching back says nothing, since nothing is dropped: an order made
+while exact stays as a hand order (`set_line_exact`).
+
 A **new line** (T-1899) is one from New line until its stop editing first ends (Done, Enter, Escape,
 another tool or line). While it is new, each stop added or removed on the map sets its trains: high
 speed when more than half its route's km is high-speed track, ordinary otherwise (a track's New line

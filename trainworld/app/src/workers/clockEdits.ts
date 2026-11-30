@@ -463,6 +463,8 @@ function applyInner(op: EditOp): Applied {
     }
     case "sortStops":
       return { r: a.sort_stops(op.line) };
+    case "lineExact":
+      return { r: a.set_line_exact(op.line, op.on) };
     case "turnEnd":
       return { r: a.turn_end(op.line, op.station) };
     case "openLoop":

@@ -53,6 +53,7 @@ import { hasUpgrade, UPGRADE, upgradeUpkeep } from "../../game/upgrades";
 import { AverageSpeed, carsBought, carsText, type Limit, rowLabel, NO_LIMITS, PastDay, Schedule, useLinePeriods, vehicleOf } from "./schedule";
 import { LineTitle, useLineTitle } from "./LineTitle";
 import { StopChip, StopChipPop } from "./StopChip";
+import { ExactStops, ExactToggle } from "./ExactStops";
 import { TRACK_SPECS } from "../../game/trackKinds";
 
 const stationsNow = (): ReadonlyMap<number, StationInput> => (world.value ? stationsByNum(world.value) : new Map());
@@ -1003,7 +1004,9 @@ function RailLineInspector({ id }: { id: string }) {
       </li>
     );
   };
-  const related = relatedLines.value && l.stops.length >= 2;
+  // T-4896: an exact line is a plain numbered list in running order, with no related lines or flat junction marks
+  const exact = st.exact?.visits.length ? st.exact.visits : null;
+  const related = relatedLines.value && l.stops.length >= 2 && !exact;
   // T-1391: a loop shows each station once, its bar going on past both ends; while its stops are
   // edited the last row stays, holding the button that opens the loop
   const loopOnce = !!st.loop && !editingStops && l.stops.length > 2;
@@ -1041,13 +1044,13 @@ function RailLineInspector({ id }: { id: string }) {
     <>
       <div class="h divided">
         {tr("lineInspector.stops")}
-        {l.stops.length >= 2 && !renaming && (
+        {l.stops.length >= 2 && !renaming && !exact && (
           <button class={"btn icon mini related-toggle" + (related ? " on" : "")} data-tip={tr(related ? "lineInspector.hideRelated" : "lineInspector.showRelated")}
             aria-label={tr(related ? "lineInspector.hideRelated" : "lineInspector.showRelated")} aria-pressed={related} onClick={() => (relatedLines.value = !relatedLines.value)}>
             <Icon.related />
           </button>
         )}
-        {marks.length > 0 && !renaming && (
+        {marks.length > 0 && !renaming && !exact && (
           <button class={"btn icon mini related-toggle" + (showMarks ? " on" : "")} data-tip={tr(showMarks ? "lineInspector.hideMarks" : "lineInspector.showMarks")}
             aria-label={tr(showMarks ? "lineInspector.hideMarks" : "lineInspector.showMarks")} aria-pressed={showMarks} onClick={() => setDisplay("stopMarks", !showMarks)}>
             <Icon.routeMarks />
@@ -1058,6 +1061,7 @@ function RailLineInspector({ id }: { id: string }) {
             <Icon.rename />
           </button>
         )}
+        {(editingStops || st.exact) && l.stops.length >= 2 && !renaming && <ExactToggle line={l.num} on={!!st.exact} send={stopEdit} />}
         {editingStops && st.hand && (
           <button class="btn text mini sort-stops" data-tip={tr("lineInspector.sortStopsTip")} onClick={sortStops}>{tr("lineInspector.sortStops")}</button>
         )}
@@ -1066,6 +1070,8 @@ function RailLineInspector({ id }: { id: string }) {
       {renaming ? (
         <RenameStops colour={shown} onClose={() => setRenaming(false)}
           order={(turned ? turned.rows.map((row) => row.i) : flip ? l.stops.map((_, k) => nStops - 1 - k) : l.stops.map((_, i) => i)).map((i) => l.stops[i])} />
+      ) : exact ? (
+        <ExactStops line={l.id} visits={exact} colour={shown} name={name} />
       ) : related ? (
         <div class={orderClass + (turned ? " turned-rel" : "")} onDblClick={onListDblClick}>
           <RelatedStops l={l} stopS={st.stopS[0]} colour={shown} loop={loopOnce && !turned} flip={flip} rows={turned?.rows}

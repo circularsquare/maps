@@ -215,6 +215,8 @@ export type EditOp =
   /** T-2895: the stops in the order the player dragged them to, which the line then keeps (`TrackApi::order_stops`); refused with "StopOrder:<kind>:<from>:<to>" naming the first two stops in a row with no route between them (kind 0 no track joins them, 1 only by turning back at a junction), else "LinePath". `sortStops` gives the order back to the game (`sort_stops`) */
   | { op: "orderStops"; line: number; stops: NodeId[] }
   | { op: "sortStops"; line: number }
+  /** T-4896: the line on exact stops or back on simple stops (`TrackApi::set_line_exact`): one edit, no run or figure moves */
+  | { op: "lineExact"; line: number; on: boolean }
   /** T-3021: the line's end turned round the loop past `station`, the stop before the branch, run one way (`TrackApi::turn_end`); `openLoop` makes a loop line open again: a circle less its closing stop, a turned line less its way back (`open_loop`). Refused with "LinePath" */
   | { op: "turnEnd"; line: number; station: NodeId }
   | { op: "openLoop"; line: number }
@@ -834,6 +836,9 @@ export interface ClockLine {
   stopPicks?: number[];
   /** T-2895: the player set its stop order by hand (`TrackApi::line_hand`) */
   hand: boolean;
+  /** T-4896: on exact stops (`TrackApi::line_exact`), with its stops in running order, four numbers each (`TrackApi::line_visits`);
+   * absent when not */
+  exact?: { visits: number[] };
   /** a loop (`TrackApi::line_loop`, T-798): 0 none, 1 a circle, 2 a balloon */
   loopKind: number;
   /** T-2981: a loop that runs one way (`TrackApi::line_one_way`) */
