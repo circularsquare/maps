@@ -959,8 +959,7 @@ order, kept and dropped as the Lines tab's is [T-1813]. Riders follows the rider
   beside shows too, under a small gap: its twin's tracks and platforms (its last platform removes the twin, asking
   as Remove station does), or dashed boxes that place a twin with that one platform, named alike. A complex that is
   just a station and its twin shows the picture under a "Platforms" heading. A station whose platforms name their
-  tracks (T-4035, as the station tool places them) is shown with no clicks, except on a platform that has edges (T-3977, the tool's
-  since T-3976): its place is above or below its track by the side each edge is on, a chevron in the block towards the track where riders board,
+  tracks (T-4035, as the station tool places them) is shown with no clicks, except on a platform that has edges (T-3977, including older platforms on a piece from before T-3976, which start on their drawn side, T-5024): its place is above or below its track by the side each edge is on, a chevron in the block towards the track where riders board,
   away from it where they disembark, both where they do both (hovers "Boarding and disembarking", "Boarding only", "Disembarking only");
   a click steps the edge through those three and, where the platform's other edge is there, to no edge, and a dashed box on the free side
   ("Click to add a platform") adds an edge (a second edge on one track is the Spanish solution; track-and-service.md "What an edge is

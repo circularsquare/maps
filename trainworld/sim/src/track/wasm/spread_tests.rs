@@ -795,3 +795,236 @@ fn t4829_a_held_island_past_a_plain_joint_is_charged_as_quoted() {
     assert!((quote - other).abs() < 1e-6 && (charged - other).abs() < 1e-6, "quoted {quote}, charged {charged}, the new station {other}");
     assert!(a.w.net.station_spread(m).unwrap().is_empty());
 }
+
+// T-5024: stations from before faces (`face == 0`) get their drawn side in the picture and can be edited like new ones.
+
+/// Strip every platform face on station `m` to 0 (as a save from before T-3976 loads it).
+fn strip_faces(a: &mut TrackApi, m: u32) {
+    let mut d = a.w.net.station_data(m).unwrap();
+    for p in d.at.all_mut() {
+        if let crate::track::net::PlatformAt::On { face, .. } = p {
+            *face = 0;
+        }
+    }
+    assert_eq!(a.run(crate::track::world::Op::Station { node: m, data: Some(d) }), 0, "{}", a.issues());
+    assert!(!a.w.net.station_faced(m));
+}
+
+#[test]
+fn t5024_older_built_side_station_drags_to_island_and_adds_removes_edge() {
+    let mut a = api();
+    let (m, _) = built_side(&mut a, 2000.0);
+    strip_faces(&mut a, m);
+    let e = a.w.net.anchor_of(m).unwrap().0;
+    let per_m = a.w.net.edge_cost[e as usize] / a.w.net.edge_len[e as usize] / 2.0;
+    let want = 2.0 * (200.0 + 2.0 * s160(3.0)) * per_m;
+    // picture gives the older Side station its drawn sides [1, 4]
+    let rows = edges_of(&a, m);
+    assert_eq!(rows.iter().map(|r| r.1).collect::<Vec<_>>(), vec![1, 4], "{rows:?}");
+    // no-op on drawn side is no edit
+    assert_eq!(a.set_platform_edges(m, rows[0].0, 0.0, 1, 0), 0, "{}", a.issues());
+    assert!(!a.w.net.station_faced(m));
+    // use-only change on drawn side is free, undoable, and needs no Construct
+    let cash = a.cash();
+    assert_eq!(a.set_platform_edges(m, rows[0].0, 0.0, 2, 0), 0, "{}", a.issues());
+    assert_eq!(edges_of(&a, m).iter().map(|r| r.1).collect::<Vec<_>>(), vec![2, 4]);
+    assert!(!a.w.net.station_planned(m) && near(a.cash(), cash));
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert!(!a.w.net.station_faced(m));
+    // drag both platforms into the gap: held with laid = 0, quoted as spread, survives save/load, Construct lays and charges
+    assert_eq!(a.set_platform_edges(m, rows[0].0, 0.0, 0, 1), 0, "{}", a.issues());
+    assert_eq!(edges_of(&a, m).iter().map(|r| r.1).collect::<Vec<_>>(), vec![4 + 16 + 32, 4]);
+    assert!(a.w.net.station_spread(m).unwrap().is_empty() && a.w.net.station_planned(m));
+    // dragging back to drawn side before Construct cancels back to face 0
+    assert_eq!(a.set_platform_edges(m, rows[0].0, 0.0, 1, 0), 0, "{}", a.issues());
+    assert!(!a.w.net.station_faced(m) && !a.w.net.station_planned(m));
+    // drag both in
+    assert_eq!(a.set_platform_edges(m, rows[0].0, 0.0, 0, 1), 0, "{}", a.issues());
+    assert_eq!(a.set_platform_edges(m, rows[1].0, 0.0, 1, 0), 0, "{}", a.issues());
+    assert_eq!(edges_of(&a, m).iter().map(|r| r.1).collect::<Vec<_>>(), vec![4 + 16 + 32, 1 + 16 + 32]);
+    assert!((a.blueprint_cost() - want).abs() < 1e-6);
+    kept_same(&mut a, "older Side held as island");
+    // save round-trip keeps the held plan with laid = 0
+    let back = crate::track::world::TrackWorld::new(crate::track::save::decode(&crate::track::save::encode(&a.w.net)).unwrap()).net;
+    let n = (0..back.node_count() as u32).find(|&k| back.node_ok(k) && back.anchor_of(k).is_some()).unwrap();
+    assert!(back.station_planned(n) && back.station_spread(n).unwrap().is_empty() && back.station_spread_as(n, true).unwrap().len() == 2);
+    // Construct lays the island and charges as quoted
+    let (quote, charged) = paid(&mut a);
+    assert!((quote - want).abs() < 1e-6 && (charged - want).abs() < 1e-6, "quoted {quote}, charged {charged} for {want}");
+    assert_eq!(moves(&a).len(), 2);
+    assert_eq!(edges_of(&a, m).iter().map(|r| r.1).collect::<Vec<_>>(), vec![4, 1]);
+    // Spanish solution on an older station: add a second edge, construct, remove one edge, add it back
+    strip_faces(&mut a, m);
+    let rows = edges_of(&a, m);
+    assert_eq!(a.set_platform_edges(m, rows[0].0, 0.0, 1, 1), 0, "{}", a.issues());
+    assert_eq!(edges_of(&a, m)[0].1, 1 + 4 + 32, "second edge held below");
+    let (quote, charged) = paid(&mut a);
+    assert!((quote - want).abs() < 1e-6 && (charged - want).abs() < 1e-6);
+    assert_eq!(edges_of(&a, m)[0].1, 1 + 4);
+    assert_eq!(a.set_platform_edges(m, rows[0].0, 0.0, 0, 1), 0, "{}", a.issues());
+    assert_eq!(edges_of(&a, m)[0].1, 4 + 16, "top edge held removed");
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(edges_of(&a, m)[0].1, 4);
+    assert_eq!(a.set_platform_edges(m, rows[0].0, 0.0, 1, 1), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(edges_of(&a, m)[0].1, 1 + 4);
+}
+
+/// T-5024: on an older built station on one pair of an old two-pair quad (the pieces 8 m apart), dragging a platform
+/// keeps 0 spread as laid until Construct, so built track never shifts early.
+#[test]
+fn t5024_older_built_old_quad_keeps_zero_spread_until_construct() {
+    let mut a = api();
+    a.old_quads = true;
+    a.set_route_tangent(true);
+    let _ = route(&mut a, 4);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let live: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&p| a.w.net.edge_ok(p)).collect();
+    let local = *live.iter().min_by(|&&p, &&q| a.w.net.project(p, 2000.0, 0.0).1.total_cmp(&a.w.net.project(q, 2000.0, 0.0).1)).unwrap();
+    assert_eq!(place(&mut a, local, 2000.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let m = station(&a);
+    strip_faces(&mut a, m);
+    assert!(a.w.net.station_spread(m).unwrap().is_empty());
+    // find station m's own group in the quad picture
+    let rows_of = |a: &TrackApi| -> Vec<(u32, u8)> {
+        let v = a.station_picture(m);
+        let mut k = 2;
+        for _ in 0..v[1] as usize {
+            let (st, n) = (v[k], v[k + 4] as usize);
+            k += 5;
+            let mut rs = vec![];
+            for _ in 0..n {
+                rs.push((v[k + 3] as u32, v[k + 8] as u8));
+                k += 9 + v[k + 7] as usize;
+            }
+            if st == m as f64 {
+                return rs;
+            }
+        }
+        vec![]
+    };
+    let rows = rows_of(&a);
+    assert_eq!(rows.iter().map(|r| r.1).collect::<Vec<_>>(), vec![1, 4], "{rows:?}");
+    // drag the inner track's platform into the gap: laid stays 0 (no spread yet), planned spreads at Construct
+    assert_eq!(a.set_platform_edges(m, rows[0].0, 0.0, 0, 1), 0, "{}", a.issues());
+    assert!(a.w.net.station_spread(m).unwrap().is_empty(), "built track does not shift before Construct");
+    assert!(!a.w.net.station_spread_as(m, true).unwrap().is_empty());
+    kept_same(&mut a, "older quad station held");
+    let (quote, charged) = paid(&mut a);
+    assert!(quote > 0.0 && (quote - charged).abs() < 1e-6, "quoted {quote}, charged {charged}");
+}
+
+/// T-5024: an older blueprint Side station spreads immediately when dragged; a pre-T-3971 drawn single-track passing
+/// loop (two platforms sharing one track) stays un-edged.
+#[test]
+fn t5024_older_blueprint_drags_at_once_and_passing_loop_stays_refused() {
+    let mut a = api();
+    let e = route(&mut a, 2);
+    assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
+    let m = station(&a);
+    strip_faces(&mut a, m);
+    let rows = edges_of(&a, m);
+    assert_eq!(rows.iter().map(|r| r.1).collect::<Vec<_>>(), vec![1, 4]);
+    assert_eq!(a.set_platform_edges(m, rows[0].0, 0.0, 0, 1), 0, "{}", a.issues());
+    assert_eq!(moves(&a).len(), 2, "blueprint spreads at once");
+    // drawn single-track passing loop (2 platforms on 1 track): picture has edges 0 and set_platform_edges refuses
+    let mut b = api();
+    let e = route(&mut b, 1);
+    let id = b.w.net.node_count() as u32;
+    let nd = crate::track::net::NodeData { x: 2000.0, y: 0.0, level: Default::default(), flying: false };
+    let st = crate::track::net::StationData {
+        platform: 200, name: "L".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0,
+        one: 0, fare: 0, own: String::new(), road: None, at: b.w.net.anchor_at(e, 2000.0, 0).into(), id: None,
+    };
+    assert_eq!(b.run(crate::track::world::Op::Batch(vec![
+        crate::track::world::Op::Node { id, data: Some(nd) },
+        crate::track::world::Op::Station { node: id, data: Some(st) },
+    ])), 0, "{}", b.issues());
+    let rows = edges_of(&b, id);
+    assert_eq!(rows.iter().map(|r| r.1).collect::<Vec<_>>(), vec![0, 0], "{rows:?}");
+    assert_ne!(b.set_platform_edges(id, rows[0].0, 0.0, 0, 1), 0);
+}
+
+/// T-5024 (review finding 2): a use-only click on an older platform whose drawn side faces another track (an old
+/// two-pair quad, built with or without room to spread, and blueprint) stays free, unspread, unheld, undoable and
+/// survives save/load.
+#[test]
+fn t5024_older_use_only_beside_other_track_is_free_and_unspread() {
+    let quad_rows = |a: &TrackApi, m: u32| -> Vec<(u32, u8)> {
+        let v = a.station_picture(m);
+        let mut k = 2;
+        for _ in 0..v[1] as usize {
+            let (st, n) = (v[k], v[k + 4] as usize);
+            k += 5;
+            let mut rs = vec![];
+            for _ in 0..n {
+                rs.push((v[k + 3] as u32, v[k + 8] as u8));
+                k += 9 + v[k + 7] as usize;
+            }
+            if st == m as f64 {
+                return rs;
+            }
+        }
+        vec![]
+    };
+    let setup = |x: f64, built: bool| {
+        let mut a = api();
+        a.old_quads = true;
+        a.set_route_tangent(true);
+        let _ = route(&mut a, 4);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let live: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&p| a.w.net.edge_ok(p)).collect();
+        let local = *live.iter().min_by(|&&p, &&q| a.w.net.project(p, x, 0.0).1.total_cmp(&a.w.net.project(q, x, 0.0).1)).unwrap();
+        let id = a.w.net.node_count() as u32;
+        let (px, py, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(local), x);
+        let nd = crate::track::net::NodeData { x: px, y: py, level: Default::default(), flying: false };
+        let st = crate::track::net::StationData {
+            platform: 200, name: "S".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0,
+            one: 0, fare: 0, own: String::new(), road: None, at: a.w.net.anchor_at(local, x, 0).into(), id: None,
+        };
+        assert_eq!(a.run(crate::track::world::Op::Batch(vec![
+            crate::track::world::Op::Node { id, data: Some(nd) },
+            crate::track::world::Op::Station { node: id, data: Some(st) },
+        ])), 0, "{}", a.issues());
+        if built {
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        }
+        assert!(!a.w.net.station_faced(id));
+        (a, id)
+    };
+    // 1. Built on an old two-pair quad: use-only on the inner platform (facing the other pair) costs nothing, moves nothing, needs no Construct, survives save/load, and undoes
+    let (mut a, m) = setup(2000.0, true);
+    let rows = quad_rows(&a, m);
+    assert_eq!(rows.iter().map(|r| r.1).collect::<Vec<_>>(), vec![1, 4], "{rows:?}");
+    let cash = a.cash();
+    assert_eq!(a.set_platform_edges(m, rows[0].0, 0.0, 2, 0), 0, "{}", a.issues());
+    assert_eq!(quad_rows(&a, m).iter().map(|r| r.1).collect::<Vec<_>>(), vec![2, 4]);
+    assert!(!a.w.net.station_planned(m) && !a.w.net.station_faced(m) && a.w.net.station_spread(m).unwrap().is_empty());
+    assert!(near(a.cash(), cash) && a.blueprint_cost() < 1e-9);
+    assert_eq!(a.set_platform_edges(m, rows[0].0, 0.0, 3, 0), 0, "{}", a.issues());
+    assert_eq!(quad_rows(&a, m).iter().map(|r| r.1).collect::<Vec<_>>(), vec![3, 4]);
+    let back = crate::track::world::TrackWorld::new(crate::track::save::decode(&crate::track::save::encode(&a.w.net)).unwrap()).net;
+    let n = (0..back.node_count() as u32).find(|&k| back.node_ok(k) && back.anchor_of(k).is_some()).unwrap();
+    assert!(!back.station_planned(n) && !back.station_faced(n) && back.station_spread(n).unwrap().is_empty());
+    let uses: Vec<u8> = back.node_platforms(n).filter_map(|p| match p.1.at { Some(crate::track::net::PlatformAt::On { face, .. }) => Some(face), _ => None }).collect();
+    assert!(uses.iter().any(|&f| f != 0 && f & crate::track::net::FACE_SIDES == 0), "saved use with laid=0: {uses:?}");
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(quad_rows(&a, m).iter().map(|r| r.1).collect::<Vec<_>>(), vec![2, 4]);
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(quad_rows(&a, m).iter().map(|r| r.1).collect::<Vec<_>>(), vec![1, 4]);
+    // 2. Built near piece end (no room to spread): use-only still succeeds, never refused with NoRoomToSpread
+    let (mut b, mb) = setup(150.0, true);
+    let rows = quad_rows(&b, mb);
+    assert_eq!(b.set_platform_edges(mb, rows[0].0, 0.0, 2, 0), 0, "{}", b.issues());
+    assert_eq!(quad_rows(&b, mb).iter().map(|r| r.1).collect::<Vec<_>>(), vec![2, 4]);
+    assert!(!b.w.net.station_planned(mb) && b.blueprint_cost() < 1e-9);
+    // 3. Blueprint on an old two-pair quad: use-only spreads nothing and adds no cost
+    let (mut c, mc) = setup(2000.0, false);
+    let cost_before = c.blueprint_cost();
+    let rows = quad_rows(&c, mc);
+    assert_eq!(c.set_platform_edges(mc, rows[0].0, 0.0, 2, 0), 0, "{}", c.issues());
+    assert_eq!(quad_rows(&c, mc).iter().map(|r| r.1).collect::<Vec<_>>(), vec![2, 4]);
+    assert!(c.w.net.station_spread(mc).unwrap().is_empty());
+    assert!((c.blueprint_cost() - cost_before).abs() < 1e-9, "blueprint cost moved: {cost_before} -> {}", c.blueprint_cost());
+}

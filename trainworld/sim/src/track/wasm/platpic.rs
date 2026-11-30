@@ -46,6 +46,30 @@ fn up_is_piece_left(net: &Network, piece: u32, mid: f64, right: f64) -> bool {
     (th - right).cos() > 0.0
 }
 
+/// T-5024: the side a platform from before faces (`face & FACE_SIDES == 0`) is drawn on in the picture (above the
+/// upper half's tracks, below the lower half's), stored against the fixed axis.
+fn drawn_face(net: &Network, piece: u32, key: u8, mid: f64, right: f64) -> Option<u8> {
+    if !net.edge_ok(piece) {
+        return None;
+    }
+    let recs = &net.edge_recs[piece as usize];
+    let n = recs.recs().len();
+    let slot = recs.slot_of(key)? as usize;
+    let up_is_left = up_is_piece_left(net, piece, mid, right);
+    let row_i = if up_is_left { slot } else { n - 1 - slot };
+    let drawn_up = 2 * row_i < n;
+    let on_piece = if drawn_up == up_is_left { FACE_LEFT } else { FACE_RIGHT };
+    Some(net.face_on_piece(piece, mid, on_piece))
+}
+
+/// T-5024: whether `node` is a single-track anchor with both platforms on its one track (a drawn passing loop, not
+/// two real tracks).
+fn is_looped_single(net: &Network, node: u32, piece: u32, key: u8) -> bool {
+    net.edge_ok(piece)
+        && net.edge_recs[piece as usize].recs().len() == 1
+        && net.node_platforms(node).filter(|(_, q)| matches!(q.at, Some(PlatformAt::On { piece: pe, key: pk, .. }) if pe == piece && pk == key)).count() > 1
+}
+
 #[wasm_bindgen]
 impl TrackApi {
     /// The platform picture of station `node`: [the heading trains running right take (radians, world frame), group
@@ -112,7 +136,9 @@ impl TrackApi {
     /// T-3977: what the edges of platform `platform` of stop node `node` are, as the station panel's picture has it (`right`,
     /// its first number): `up` and `down` each 0 for no edge on that side of its track, 1 riders board and disembark,
     /// 2 only board, 3 only disembark (the Spanish solution: one side to get off, the other to get on). A platform with
-    /// no edge is no platform, so both 0 and a platform from before faces (it has none) are refused. A side with no edge
+    /// no edge is no platform, so both 0 and a platform not on a piece (or a single-track passing loop) are refused.
+    /// T-5024: a platform from before faces (`face == 0`) starts on its drawn side (`drawn_face`), and on a constructed
+    /// station holds side changes with laid = 0 so built track stays unmoved until Construct. A side with no edge
     /// before gets one, which spreads the tracks beside as any face does (`station_spread`, refused where there is no room).
     /// T-4829: on a constructed station a change of sides moves built track, so it is held until Construct (`face_plan`),
     /// which lays it and charges its spread; sides set back to those laid drop the plan. Always an undoable edit, uncharged.
@@ -123,9 +149,12 @@ impl TrackApi {
         let (Some(old), Some(p)) = (net.station_data(node).filter(|d| d.berth.is_none() && d.road.is_none()), net.platform(id).filter(|p| p.node == node)) else {
             return self.refuse(Issue::NoSuchNode { node });
         };
-        let Some(PlatformAt::On { piece, key, mid, face }) = p.at.filter(|a| matches!(a, PlatformAt::On { face, .. } if *face != 0)) else {
+        let Some(PlatformAt::On { piece, key, mid, face }) = p.at else {
             return self.refuse(Issue::NoSuchNode { node });
         };
+        if !net.edge_ok(piece) || (face & FACE_SIDES == 0 && is_looped_single(net, node, piece, key)) {
+            return self.refuse(Issue::NoSuchNode { node });
+        }
         if up > 3 || down > 3 || up + down == 0 {
             return self.refuse(Issue::NoSuchNode { node });
         }
@@ -140,31 +169,52 @@ impl TrackApi {
         }
         // (the face is kept against the fixed axis, the piece's left and right where it runs that way)
         let new = net.face_on_piece(piece, mid, new);
-        // T-4829: a constructed station keeps the sides laid now until Construct, each edge laid now or planned with the use asked
-        // for (a laid edge going away keeps its own)
-        let new = if old.built && new & FACE_SIDES != face & FACE_SIDES {
-            let laid = face & FACE_SIDES;
+        let had_sides = face & FACE_SIDES != 0;
+        let drawn = if had_sides {
+            face & FACE_SIDES
+        } else {
+            let Some(d) = drawn_face(net, piece, key, mid, right) else {
+                return self.refuse(Issue::NoSuchNode { node });
+            };
+            d
+        };
+        let way = p.way;
+        let extra = net.node_platforms(node).filter(|x| x.1.way == PlatformWay::Extra).position(|x| x.0 == id);
+        let with_face = |base: &StationData, f: u8| -> Option<StationData> {
+            let mut d = base.clone();
+            let at = PlatformAt::On { piece, key, mid, face: f };
+            match (way, extra) {
+                (PlatformWay::Along, _) => d.at.axis[0] = Some(at),
+                (PlatformWay::Against, _) => d.at.axis[1] = Some(at),
+                (PlatformWay::Extra, Some(i)) if i < d.at.extra.len() => d.at.extra[i] = at,
+                _ => return None,
+            }
+            Some(d)
+        };
+        let hold = |laid: u8| {
             let uses = [false, true].iter().fold(laid, |f, &r| {
                 let bit = if r { FACE_RIGHT } else { FACE_LEFT };
                 with_face_use(f, r, if new & bit != 0 { face_use(new, r) } else if laid & bit != 0 { face_use(face, r) } else { 0 })
             });
             with_face_plan(uses, new & FACE_SIDES)
+        };
+        // T-4829: a constructed station keeps the sides laid now until Construct, each edge laid now or planned with the use asked
+        // for (a laid edge going away keeps its own). T-5024: a platform from before faces keeps laid = 0 on a use-only change
+        // (free, moves no track, even beside another piece or on a blueprint) and while held on a built station so built track
+        // never shifts before Construct; back to its drawn side drops any plan.
+        let new = if !had_sides && new & FACE_SIDES == drawn {
+            new & !FACE_SIDES
+        } else if old.built && new & FACE_SIDES != drawn {
+            hold(face & FACE_SIDES)
         } else {
             new
         };
         if new == face {
             return 0;
         }
-        let way = p.way;
-        let extra = net.node_platforms(node).filter(|x| x.1.way == PlatformWay::Extra).position(|x| x.0 == id);
-        let mut d = old;
-        let at = PlatformAt::On { piece, key, mid, face: new };
-        match (way, extra) {
-            (PlatformWay::Along, _) => d.at.axis[0] = Some(at),
-            (PlatformWay::Against, _) => d.at.axis[1] = Some(at),
-            (PlatformWay::Extra, Some(i)) if i < d.at.extra.len() => d.at.extra[i] = at,
-            _ => return self.refuse(Issue::NoSuchNode { node }),
-        }
+        let Some(d) = with_face(&old, new) else {
+            return self.refuse(Issue::NoSuchNode { node });
+        };
         // (nothing moves until Construct on a constructed station, which pays the spread then)
         self.run(Op::Station { node, data: Some(d) })
     }
@@ -299,18 +349,30 @@ impl TrackApi {
             }
         }
         // T-3977: each platform's edges, as the picture's up and down, read on the platform's own piece (a joined station's
-        // other stop node can run the other way round the picture's)
-        for r in &mut rows {
-            let at = net.platform(PlatformId(r.platform.max(0.0) as u32)).filter(|_| r.platform >= 0.0).and_then(|p| match p.at {
-                Some(PlatformAt::On { piece, mid, face, .. }) if face != 0 => Some((piece, mid, face)),
-                _ => None,
-            });
-            if let Some((piece, mid, face)) = at {
-                let up_is_left = up_is_piece_left(net, piece, mid, right);
-                // T-4829: drawn as Construct will leave it, each edge to be laid or taken away then marked
-                let (f, laid) = (net.face_on_piece(piece, mid, face_planned(face)), net.face_on_piece(piece, mid, face));
-                let held = |right_side: bool| face_plan(face) != 0 && (edge_state(f, right_side) == 0) != (edge_state(laid, right_side) == 0);
-                r.edges = edge_state(f, !up_is_left) + 4 * edge_state(f, up_is_left) + 16 * held(!up_is_left) as u8 + 32 * held(up_is_left) as u8;
+        // other stop node can run the other way round the picture's). T-5024: a platform from before faces (`face & FACE_SIDES == 0`,
+        // not a single-track passing loop) takes its drawn side.
+        if !looped {
+            for r in &mut rows {
+                let at = net.platform(PlatformId(r.platform.max(0.0) as u32)).filter(|_| r.platform >= 0.0).and_then(|p| match p.at {
+                    Some(PlatformAt::On { piece, key, mid, face }) => Some((piece, key, mid, face)),
+                    _ => None,
+                });
+                if let Some((piece, key, mid, face)) = at {
+                    let laid_fixed = if face & FACE_SIDES != 0 {
+                        face
+                    } else {
+                        let Some(d) = drawn_face(net, piece, key, mid, right) else { continue };
+                        d | (face & 0x3c)
+                    };
+                    let shown_fixed = if face_plan(face) != 0 { face_planned(face) } else { laid_fixed };
+                    let up_is_left = up_is_piece_left(net, piece, mid, right);
+                    // T-4829: drawn as Construct will leave it, each edge to be laid or taken away then marked
+                    let (f, laid) = (net.face_on_piece(piece, mid, shown_fixed), net.face_on_piece(piece, mid, laid_fixed));
+                    let held = |right_side: bool| {
+                        face_plan(face) != 0 && (edge_state(f, right_side) == 0) != (edge_state(laid, right_side) == 0)
+                    };
+                    r.edges = edge_state(f, !up_is_left) + 4 * edge_state(f, up_is_left) + 16 * held(!up_is_left) as u8 + 32 * held(up_is_left) as u8;
+                }
             }
         }
         rows

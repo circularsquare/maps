@@ -369,10 +369,13 @@ pub fn with_face_use(face: u8, right: bool, u: u8) -> u8 {
     (face & !(3u8 << at)) | ((u & 3) << at)
 }
 /// T-3977: whether `face` is one `PlatformAt::On` may hold: uses only on the sides it has or is to have
-/// (`face_plan`), each `BOARD_ONLY` or `ALIGHT_ONLY` or 0; a plan only beside sides laid now.
+/// (`face_plan`), each `BOARD_ONLY` or `ALIGHT_ONLY` or 0. T-5024: a platform from before faces may hold a plan
+/// with no laid sides (`face & FACE_SIDES == 0`), or a use on its drawn side with neither laid nor planned sides.
 pub fn face_valid(face: u8) -> bool {
-    let has = |r: bool| (face | face_plan(face)) & if r { FACE_RIGHT } else { FACE_LEFT } != 0;
-    (face_plan(face) == 0 || face & FACE_SIDES != 0) && [false, true].iter().all(|&r| face_use(face, r) < 3 && (face_use(face, r) == 0 || has(r)))
+    let sides = (face & FACE_SIDES) | face_plan(face);
+    let has = |r: bool| sides == 0 || sides & if r { FACE_RIGHT } else { FACE_LEFT } != 0;
+    [false, true].iter().all(|&r| face_use(face, r) < 3 && (face_use(face, r) == 0 || has(r)))
+        && (sides != 0 || face_use(face, false) == 0 || face_use(face, true) == 0)
 }
 /// T-4829: the sides a constructed station's platform is to have once Construct runs, bits 6 and 7 of `face` as
 /// `FACE_SIDES`, 0 for none. A change of sides there moves built track, so the station panel holds it until Construct

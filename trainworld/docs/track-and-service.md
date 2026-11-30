@@ -885,7 +885,7 @@ Full design, numbers and sources: `notes/T-008.md`.
   from the track it ran beside. Short of that room an S is shorter, laid for the speed its length allows (the highest that fits,
   up to the track's own, as a crossover's), down to the 40 km/h length (`S_LEAST_V`: 37 m for 3 m); each end has its
   own. Refused (`NoRoomToSpread`) where a moved track would come within 4 m of a track past the station's, or an S has
-  less room than that. Platforms from before faces, and those `add_station` places, have none and take no room. The spread is
+  less room than that. Platforms from before faces, and those `add_station` places, have none and take no room until a side is moved or added. The spread is
   worked out when asked (`LFC1` saves the faces and what each edge is for, nothing else). It adds each moved track's share of its piece's price per
   metre over the platforms and both S to the station's price (`spread_split`), on blueprint track as on constructed
   track; a track's share is paid with the station where it is constructed, and on Construct where it is not yet (a
@@ -898,7 +898,7 @@ Full design, numbers and sources: `notes/T-008.md`.
   track with an edge on each side is the Spanish solution (one platform record, one stop point), usually one side to board
   and the other to disembark; the second edge is a face like any other, so it makes a strip and spreads the tracks beside
   it, charged as above. The station panel's picture sets both (ui-inspectors.md "Station view"); a change of use alone costs nothing and is undoable even on a built station. No rule reads what an
-  edge is for yet (Anita's decision 22): no figure moves, and a platform from before faces has no edges to set.
+  edge is for yet (Anita's decision 22): no figure moves. Platforms from before faces on a piece (except single-track passing loops) start on their drawn side in the picture (T-5024, notes/T-5024.md), so they can be dragged, have edges added/removed and uses set like new ones; a use-only change keeps laid sides at 0 (free, moves no track), and on a constructed station a side change holds its plan with laid sides at 0 so built track stays unmoved until Construct.
   **Held until Construct** (T-4829, notes/T-4829.md; `face_plan`): on a constructed station a change of which sides a platform's
   edges are on (an edge dragged across its track in the picture, added or taken away) moves built track, so it waits for
   Construct (her 11-29: "click construct to finalize and shift the tracks"): the face keeps the sides laid now, which trains run

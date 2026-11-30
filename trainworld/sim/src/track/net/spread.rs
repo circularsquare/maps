@@ -518,9 +518,9 @@ impl Network {
         self.station_of(n).and_then(|s| self.station_nodes(s).first().copied()).unwrap_or(n)
     }
 
-    /// T-3976: whether any platform of station `n` (any of its stop nodes) has a face: no other station has a spread.
+    /// T-3976: whether any platform of station `n` (any of its stop nodes) has a laid or planned face side: no other station has a spread.
     pub fn station_faced(&self, n: u32) -> bool {
-        self.station_faces_any(n, |f| f != 0)
+        self.station_faces_any(n, |f| (f & FACE_SIDES) != 0 || face_plan(f) != 0)
     }
 
     /// T-4829: whether any platform of station `n` (any of its stop nodes) has sides held until Construct (`face_plan`).
