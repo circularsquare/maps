@@ -329,6 +329,61 @@
       "note": "airport jobs within 3 km: PKX 4.7k -> 42.9k, PEK 27.1k -> 56.6k, CAN 35.5k -> 66.9k; both 15M+ rows, one China join; backup CN, HK, MO, TW about 3.6 GB"
     },
     {
+      "task": "T-4686",
+      "kind": "rebuild",
+      "when": "any",
+      "id": "t4686-ph-build",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30); until it runs, PH's 69 retired zones are holes in the registry",
+      "what": "PH's 72 new zone rows built, then the join for PH and a freeze",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "api,bgc,bgy,bsc,bts,btu,byb,cbw,cby,cct,cfa,cfm,cft,cgy,ctw,cve,cya,cyb,cyc,cyg,cyh,cyi,cyk,cyn,cyp,cyr,cys,cyt,cyu,cyv,cyw,cyx,cyy,dgu,dil,dtu,dtx,fld,git,ilc,iln,ilt,ipl,irg,jol,lbn,lez,lty,mpn,msp,ngc,ola,orm,oto,pbm,pgd,pmb,pqu,pty,rxs,sjt,sjv,sse,ssy,tcb,tge,tgn,tgr,tlb,uby,vga,zmb",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "after": [
+        "t4686-ph-retire"
+      ],
+      "est_min": 720,
+      "note": "rough: about 10 min a row at 4 cores, as AU's earlier estimate; backup is the retire job's (data/work/pre-T4686/packs); exit 3 names the restore.py undo"
+    },
+    {
+      "task": "T-4686",
+      "kind": "rebuild",
+      "when": "any",
+      "id": "t4686-ph-succ",
+      "what": "successors for PH's retired zone ids (zone_successors.py), so saves naming them load",
+      "cmd": [
+        "{py}",
+        "-I",
+        "-X",
+        "utf8",
+        "trainworld/pipeline/zone_successors.py"
+      ],
+      "cores": 1,
+      "writes": [
+        "successors"
+      ],
+      "after": [
+        "t4686-ph-build"
+      ],
+      "est_min": 1
+    },
+    {
       "id": "t4659-es",
       "task": "T-4659",
       "what": "Madrid and Barcelona built again on today's code, then one join for Spain and a freeze",
@@ -379,11 +434,7 @@
         "plan"
       ],
       "when": "any",
-      "after": [
-        "t4659-ist",
-        "t4659-cn",
-        "t4659-es"
-      ],
+      "after": [],
       "est_min": 2,
       "note": "sets the rows planned; the rebuild job after it takes them"
     },
@@ -438,11 +489,7 @@
         "plan"
       ],
       "when": "any",
-      "after": [
-        "t4659-ist",
-        "t4659-cn",
-        "t4659-es"
-      ],
+      "after": [],
       "est_min": 2,
       "note": "sets the rows planned; the rebuild job after it takes them"
     },
@@ -497,11 +544,7 @@
         "plan"
       ],
       "when": "any",
-      "after": [
-        "t4659-ist",
-        "t4659-cn",
-        "t4659-es"
-      ],
+      "after": [],
       "est_min": 2,
       "note": "sets the rows planned; the rebuild job after it takes them"
     },
@@ -556,11 +599,7 @@
         "plan"
       ],
       "when": "any",
-      "after": [
-        "t4659-ist",
-        "t4659-cn",
-        "t4659-es"
-      ],
+      "after": [],
       "est_min": 2,
       "note": "sets the rows planned; the rebuild job after it takes them"
     },
@@ -616,8 +655,6 @@
       ],
       "when": "any",
       "after": [
-        "t4659-ist",
-        "t4659-cn",
         "t4659-es"
       ],
       "est_min": 2,
@@ -674,11 +711,7 @@
         "plan"
       ],
       "when": "any",
-      "after": [
-        "t4659-ist",
-        "t4659-cn",
-        "t4659-es"
-      ],
+      "after": [],
       "est_min": 2,
       "note": "sets the rows planned; the rebuild job after it takes them"
     },
@@ -733,11 +766,7 @@
         "plan"
       ],
       "when": "any",
-      "after": [
-        "t4659-ist",
-        "t4659-cn",
-        "t4659-es"
-      ],
+      "after": [],
       "est_min": 2,
       "note": "sets the rows planned; the rebuild job after it takes them"
     },
@@ -792,11 +821,7 @@
         "plan"
       ],
       "when": "any",
-      "after": [
-        "t4659-ist",
-        "t4659-cn",
-        "t4659-es"
-      ],
+      "after": [],
       "est_min": 2,
       "note": "sets the rows planned; the rebuild job after it takes them"
     },
@@ -941,61 +966,8 @@
       "task": "T-4686",
       "kind": "rebuild",
       "when": "any",
-      "id": "t4686-ph-build",
-      "what": "PH's 72 new zone rows built, then the join for PH and a freeze",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "api,bgc,bgy,bsc,bts,btu,byb,cbw,cby,cct,cfa,cfm,cft,cgy,ctw,cve,cya,cyb,cyc,cyg,cyh,cyi,cyk,cyn,cyp,cyr,cys,cyt,cyu,cyv,cyw,cyx,cyy,dgu,dil,dtu,dtx,fld,git,ilc,iln,ilt,ipl,irg,jol,lbn,lez,lty,mpn,msp,ngc,ola,orm,oto,pbm,pgd,pmb,pqu,pty,rxs,sjt,sjv,sse,ssy,tcb,tge,tgn,tgr,tlb,uby,vga,zmb",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "cores": 4,
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "after": [
-        "t4686-ph-retire"
-      ],
-      "est_min": 720,
-      "note": "rough: about 10 min a row at 4 cores, as AU's earlier estimate; backup is the retire job's (data/work/pre-T4686/packs); exit 3 names the restore.py undo"
-    },
-    {
-      "task": "T-4686",
-      "kind": "rebuild",
-      "when": "any",
-      "id": "t4686-ph-succ",
-      "what": "successors for PH's retired zone ids (zone_successors.py), so saves naming them load",
-      "cmd": [
-        "{py}",
-        "-I",
-        "-X",
-        "utf8",
-        "trainworld/pipeline/zone_successors.py"
-      ],
-      "cores": 1,
-      "writes": [
-        "successors"
-      ],
-      "after": [
-        "t4686-ph-build"
-      ],
-      "est_min": 1
-    },
-    {
-      "task": "T-4686",
-      "kind": "rebuild",
-      "when": "any",
       "id": "t4686-au-replan",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "what": "AU zones replanned on ground distances (world_plan zones --replan; drawn rows kept)",
       "cmd": [
         "{py}",
@@ -1021,6 +993,7 @@
       "kind": "rebuild",
       "when": "any",
       "id": "t4686-au-shape",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "what": "Canberra's north-west block (Hilltops, Weddin) moved to Dubbo, (Bland, Temora, Cootamundra-Gundagai) to Shepparton (plan edit)",
       "cmd": [
         "{py}",
@@ -1046,6 +1019,7 @@
       "kind": "rebuild",
       "when": "any",
       "id": "t4686-au-retire",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "what": "AU's replan and shape edit checked against the dry run, then its 6 old rows retired (unregistered, files to data/work/pre-T4686/retired/) and zone-names.json set",
       "cmd": [
         "{py}",
@@ -1073,6 +1047,7 @@
       "kind": "rebuild",
       "when": "any",
       "id": "t4686-au-build",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "what": "AU's 9 changed zone rows built (gte,ppi,rop,tov,unn,why,wox new; dbb and grs rebuilt), then the join for AU and a freeze",
       "cmd": [
         "{py}",
@@ -1124,6 +1099,7 @@
     },
     {
       "id": "t3033-sa-plan",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "the SAU plan edit for the split rows: Taif zone gets Medina its Rabigh, Khulays and Al Kamil units (172k)",
       "kind": "rebuild",
@@ -1147,6 +1123,7 @@
     },
     {
       "id": "t3033-sa-w1",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "atf built again after the unit moves (wave 1 of 2), then the join for SAU and a freeze",
       "kind": "rebuild",
@@ -1181,6 +1158,7 @@
     },
     {
       "id": "t3033-sa-w2",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "mei built again after the unit moves (wave 2 of 2), then the join for SAU and a freeze",
       "kind": "rebuild",
@@ -1215,6 +1193,7 @@
     },
     {
       "id": "t3033-ru-plan",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "the RUS plan edit for the split rows: Jaama gives Sosnovy Bor (68k) to St Petersburg, Botlikhsky gives Khasavyurt city (197k) to its district zone",
       "kind": "rebuild",
@@ -1238,6 +1217,7 @@
     },
     {
       "id": "t3033-ru-w1",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "boy, jac built again after the unit moves (wave 1 of 2), then the join for RUS and a freeze",
       "kind": "rebuild",
@@ -1272,6 +1252,7 @@
     },
     {
       "id": "t3033-ru-w2",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "khy, sai built again after the unit moves (wave 2 of 2), then the join for RUS and a freeze",
       "kind": "rebuild",
@@ -1306,6 +1287,7 @@
     },
     {
       "id": "t3033-cn-plan",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "the CHN plan edit for the split rows: Wuqing gives Jinghai County (852k) to Tianjin",
       "kind": "rebuild",
@@ -1330,6 +1312,7 @@
     },
     {
       "id": "t3033-cn-w1",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "wuq built again after the unit moves (wave 1 of 2), then the join for CHN and a freeze",
       "kind": "rebuild",
@@ -1364,6 +1347,7 @@
     },
     {
       "id": "t3033-cn-w2",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "tia built again after the unit moves (wave 2 of 2), then the join for CHN and a freeze",
       "kind": "rebuild",
@@ -1398,6 +1382,7 @@
     },
     {
       "id": "t3033-id-plan",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "the IDN plan edit for the split rows: Pangandaran gives Kota Banjar (226k) to Tasikmalaya",
       "kind": "rebuild",
@@ -1421,6 +1406,7 @@
     },
     {
       "id": "t3033-id-w1",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "png built again after the unit moves (wave 1 of 2), then the join for IDN and a freeze",
       "kind": "rebuild",
@@ -1455,6 +1441,7 @@
     },
     {
       "id": "t3033-id-w2",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "tak built again after the unit moves (wave 2 of 2), then the join for IDN and a freeze",
       "kind": "rebuild",
@@ -1489,6 +1476,7 @@
     },
     {
       "id": "t3434-id-plan",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3434",
       "what": "Kota Sabang (Weh Island, 31,710 people, in no row) added to Banda Aceh's row acb, which is set planned; also Sabang as an alias in zone-names.json",
       "kind": "rebuild",
@@ -1512,6 +1500,7 @@
     },
     {
       "id": "t3434-id",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3434",
       "what": "acb (Banda Aceh) built again with Kota Sabang, then the join for IDN and a freeze",
       "kind": "rebuild",
@@ -1565,7 +1554,8 @@
         "t3501-air"
       ],
       "est_min": 2,
-      "note": "moves whole units between rows and sets every touched row planned; the wave jobs after it rebuild them"
+      "note": "moves whole units between rows and sets every touched row planned; the wave jobs after it rebuild them",
+      "hold": "orchestrator 11-30: waits for the Canada replan (T-1375), which retires or rebuilds every row this builds; notes/task-sweep-2026-11-30-world-data.md \"Queue housekeeping\""
     },
     {
       "id": "t3033-ca-w1",
@@ -1599,7 +1589,8 @@
         "t3033-ca-plan"
       ],
       "est_min": 40,
-      "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo"
+      "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo",
+      "hold": "orchestrator 11-30: waits for the Canada replan (T-1375), which retires or rebuilds every row this builds; notes/task-sweep-2026-11-30-world-data.md \"Queue housekeeping\""
     },
     {
       "id": "t3033-ca-w2",
@@ -1633,10 +1624,12 @@
         "t3033-ca-w1"
       ],
       "est_min": 40,
-      "note": "takers, after their givers are shipped; exit 3 names the restore.py undo"
+      "note": "takers, after their givers are shipped; exit 3 names the restore.py undo",
+      "hold": "orchestrator 11-30: waits for the Canada replan (T-1375), which retires or rebuilds every row this builds; notes/task-sweep-2026-11-30-world-data.md \"Queue housekeeping\""
     },
     {
       "id": "t3033-in-plan",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "the IND plan edit for the split rows: Baikunthpur gives Basantpur (118k) to Maharajganj",
       "kind": "rebuild",
@@ -1660,6 +1653,7 @@
     },
     {
       "id": "t3033-in-w1",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "bku built again after the unit moves (wave 1 of 2), then the join for IND and a freeze",
       "kind": "rebuild",
@@ -1694,6 +1688,7 @@
     },
     {
       "id": "t3033-in-w2",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "maj built again after the unit moves (wave 2 of 2), then the join for IND and a freeze",
       "kind": "rebuild",
@@ -1728,6 +1723,7 @@
     },
     {
       "id": "t3033-pk-plan",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "the PAK plan edit for the split rows: Faisalabad gives Shah Kot (342k) to Safdarabad",
       "kind": "rebuild",
@@ -1751,6 +1747,7 @@
     },
     {
       "id": "t3033-pk-w1",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "fai built again after the unit moves (wave 1 of 2), then the join for PAK and a freeze",
       "kind": "rebuild",
@@ -1785,6 +1782,7 @@
     },
     {
       "id": "t3033-pk-w2",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "sdy built again after the unit moves (wave 2 of 2), then the join for PAK and a freeze",
       "kind": "rebuild",
@@ -1819,6 +1817,7 @@
     },
     {
       "id": "t3033-ph-plan",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "the PHL plan edit for the split rows: Cebu City gives Tabogon to Toledo and Oslob to Dalaguete (76k)",
       "kind": "rebuild",
@@ -1843,6 +1842,7 @@
     },
     {
       "id": "t3033-ph-w1",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "ceb built again after the unit moves (wave 1 of 2), then the join for PHL and a freeze",
       "kind": "rebuild",
@@ -1877,6 +1877,7 @@
     },
     {
       "id": "t3033-ph-w2",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "dag, tot built again after the unit moves (wave 2 of 2), then the join for PHL and a freeze",
       "kind": "rebuild",
@@ -1911,6 +1912,7 @@
     },
     {
       "id": "t3033-bd-plan",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "the BGD plan edit for the split rows: Feni Sadar gives Sarishadi and Dharmapur (38k) to Comilla",
       "kind": "rebuild",
@@ -1934,6 +1936,7 @@
     },
     {
       "id": "t3033-bd-w1",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "fed built again after the unit moves (wave 1 of 2), then the join for BGD and a freeze",
       "kind": "rebuild",
@@ -1968,6 +1971,7 @@
     },
     {
       "id": "t3033-bd-w2",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "com built again after the unit moves (wave 2 of 2), then the join for BGD and a freeze",
       "kind": "rebuild",
@@ -2002,6 +2006,7 @@
     },
     {
       "id": "t3033-ru-k2-w1",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "krs built again under the outline rule (kind 2, wave 1 of 2): it leaves Novosyolovsky Rayon to uzh; then the join for RUS and a freeze",
       "kind": "rebuild",
@@ -2036,6 +2041,7 @@
     },
     {
       "id": "t3033-ru-k2-w2",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "uzh built again under the outline rule (kind 2, wave 2 of 2): it fills Novosyolovsky Rayon, which mends its split; then the join for RUS and a freeze",
       "kind": "rebuild",
@@ -2070,6 +2076,7 @@
     },
     {
       "id": "t3033-in-k2-w1",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "ply, lkh, ned, hyd, kma, jal built again under the outline rule (kind 2, wave 1 of 4), then the join for IND and a freeze",
       "kind": "rebuild",
@@ -2104,6 +2111,7 @@
     },
     {
       "id": "t3033-in-k2-w2",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "toh, mhi, gam, hop (mended) and hth, sxx, skd, nlg, mhb, zah, zir (taking back land) built again (kind 2, wave 2 of 4), then the join for IND and a freeze",
       "kind": "rebuild",
@@ -2138,6 +2146,7 @@
     },
     {
       "id": "t3033-in-k2-w3",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "smt (mended), tdu, krj, miy built again (kind 2, wave 3 of 4), then the join for IND and a freeze",
       "kind": "rebuild",
@@ -2172,6 +2181,7 @@
     },
     {
       "id": "t3033-in-k2-w4",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-3033",
       "what": "dek built again (kind 2, wave 4 of 4), then the join for IND and a freeze",
       "kind": "rebuild",
@@ -2236,7 +2246,8 @@
         "t3033-ca-w2"
       ],
       "est_min": 30,
-      "note": "only needed once the T-3033 osm_units change has landed before t3033-ca-w1 runs; exit 3 names the restore.py undo"
+      "note": "only needed once the T-3033 osm_units change has landed before t3033-ca-w1 runs; exit 3 names the restore.py undo",
+      "hold": "orchestrator 11-30: waits for the Canada replan (T-1375), which retires or rebuilds every row this builds; notes/task-sweep-2026-11-30-world-data.md \"Queue housekeeping\""
     },
     {
       "id": "t3754-relax",
@@ -2320,8 +2331,8 @@
       "backup": false,
       "when": "night",
       "est_min": 300,
-      "note": "after batch3764's country builds; world_run backs up CN,IN,KP,LA,MM,MN,RU,TH,TW,VN itself (1955 packs, about 7 GB, into data/work/pre-T1765/); exit 3 names restore.py",
-      "hold": "orchestrator: about 5 h and a 7 GB backup over 10 countries; run on a night after batch3764, disk checked first (T-1765)"
+      "note": "world_run backs up CN,IN,KP,LA,MM,MN,RU,TH,TW,VN itself (1955 packs, about 7 GB, into data/work/pre-T1765/); exit 3 names restore.py",
+      "need_gb": 7
     },
     {
       "id": "t1375-ca-replan",
@@ -2343,10 +2354,8 @@
         "plan"
       ],
       "est_min": 20,
-      "hold": "orchestrator: a Canada rebuild of the rows it sets planned (world_run.py run --countries CA) follows",
-      "after": [
-        "t4686-ph-replan"
-      ]
+      "hold": "orchestrator: regroups about 30 shipped Canadian rows and retires 31 ids (notes/T-1375.md), among them every row t3033-ca and t4876-tor-ca rebuild, so one Canada rebuild of the planned rows follows it with those folded in; order in notes/task-sweep-2026-11-30-world-data.md",
+      "after": []
     },
     {
       "id": "t2106-id-sumatra-plan",
@@ -2579,6 +2588,117 @@
       "hold": "orchestrator: redo on the Philippines' new row ids after t4686-ph-succ (22 of its 28 rows retire in T-4686); notes/T-4686.md"
     },
     {
+      "id": "t1193-stale",
+      "task": "T-1193",
+      "what": "the seamless pairs of T-1193 checked again after the India, Indonesia, Bangladesh and Philippines joins: which packs still last solved at an old factor (read only)",
+      "kind": "check",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/notes/T-1193/stale_seams.py",
+        "."
+      ],
+      "cores": 1,
+      "writes": [],
+      "after": [
+        "t3033-in-k2-w4",
+        "t2106-id-east",
+        "t3434-id",
+        "t3033-bd-w2",
+        "t3033-ph-w2",
+        "t4686-ph-succ"
+      ],
+      "est_min": 2,
+      "note": "its STALE lines are what t1193-in and t1193-rest still need: cut their --ids to those packs before lifting their holds"
+    },
+    {
+      "id": "t1193-dry",
+      "task": "T-1193",
+      "what": "the solve units the two T-1193 jobs would rerun, printed (join --reseam --dry, writes nothing)",
+      "kind": "check",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "join",
+        "--reseam",
+        "--ids",
+        "bbe,bhd,bsn,bss,cmr,cng,deh,dlo,eng,gya,hnk,jai,jod,kap,knx,koc,koh,kol,koz,lni,lud,mci,mdx,nwa,pon,pry,rma,snt,sri,sxx,tam,tja,udh,wal,bap,bnu,bza,cal,cha,cio,cir,cmx,com,dha,emf,gff,hiu,jak,jlb,joh,kgy,kis,kmp,krw,ktp,kub,lea,lmg,lnt,lot,mai,mdf,med,mil,pal,pek,plm,rnm,sav,sem,sjg,smg,snr,sos,syl,teg,ull,yog",
+        "--dry"
+      ],
+      "cores": 1,
+      "writes": [],
+      "after": [
+        "t1193-stale"
+      ],
+      "est_min": 10,
+      "note": "about 20 units expected before the joins (notes/T-1193.md); stop and read if it names many more"
+    },
+    {
+      "id": "t1193-in",
+      "task": "T-1193",
+      "what": "India's solve units holding the 18 seamless pairs added 11-26, solved again, then the market step and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "join",
+        "--reseam",
+        "--ids",
+        "bbe,bhd,bsn,bss,cmr,cng,deh,dlo,eng,gya,hnk,jai,jod,kap,knx,koc,koh,kol,koz,lni,lud,mci,mdx,nwa,pon,pry,rma,snt,sri,sxx,tam,tja,udh,wal",
+        "--jobs",
+        "{cores}"
+      ],
+      "cores": 8,
+      "min": 4,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": true,
+      "when": "any",
+      "after": [
+        "t1193-dry"
+      ],
+      "est_min": 210,
+      "note": "about 11 units, 380 members solved (Uttar Pradesh 132 the biggest); estimate from Bangladesh's 142-member unit (13 min solve and gate) and Pakistan's (49 min), plus about an hour of market and drives",
+      "hold": "orchestrator: cut --ids to the packs t1193-stale still lists STALE (the joins before it may clear some), then lift"
+    },
+    {
+      "id": "t1193-rest",
+      "task": "T-1193",
+      "what": "the solve units holding the 22 other seamless pairs added 11-26 (Indonesia, Bangladesh, Philippines, Vietnam, South Africa, Italy, Colombia, Afghanistan), solved again, then the market step and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "join",
+        "--reseam",
+        "--ids",
+        "bap,bnu,bza,cal,cha,cio,cir,cmx,com,dha,emf,gff,hiu,jak,jlb,joh,kgy,kis,kmp,krw,ktp,kub,lea,lmg,lnt,lot,mai,mdf,med,mil,pal,pek,plm,rnm,sav,sem,sjg,smg,snr,sos,syl,teg,ull,yog",
+        "--jobs",
+        "{cores}"
+      ],
+      "cores": 8,
+      "min": 4,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": true,
+      "when": "any",
+      "after": [
+        "t1193-in"
+      ],
+      "est_min": 240,
+      "note": "9 units, about 690 members solved; same basis as t1193-in. After both: notes/T-1193/stale_seams.py <maps root> prints no STALE line",
+      "hold": "orchestrator: cut --ids to the packs t1193-stale still lists STALE (the joins before it may clear some), then lift"
+    },
+    {
       "id": "t2108-nz",
       "task": "T-2108",
       "what": "New Zealand's 6 packs (auc hml weg cri dun whn) built again with jobs from Stats NZ's 2025 employee counts by SA2 (admin_totals NZ jobs), then the join and a freeze",
@@ -2668,6 +2788,7 @@
     },
     {
       "id": "t2297-ru-plan",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30): its build t2297-ru rebuilds krs and uzh, which the T-3033 outline rule moves; plan and build stay adjacent",
       "task": "T-2297",
       "what": "Russia's 61 rows' plan edit for their census hook (module admin_totals, archetype C, pop_vs_plan relaxed for svt and xad), right before their rebuild",
       "kind": "rebuild",
@@ -2687,6 +2808,7 @@
     },
     {
       "id": "t2297-ru",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30): its rows include krs and uzh, which the T-3033 outline rule moves (krs leaves Novosyolovsky Rayon to uzh)",
       "task": "T-2297",
       "what": "Russia's 61 rows moving over 10% built again on the 2021 census by municipal unit (admin_totals RU), then the mos-ru join and a freeze",
       "kind": "rebuild",
@@ -2787,6 +2909,7 @@
     },
     {
       "id": "t2869-jak",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30): the outline gains two port islands (small)",
       "task": "T-2869",
       "what": "Jakarta built again so its zone takes the port islands off Tanjung Priok and Kamal Muara, then the join for its group, the market and a freeze",
       "kind": "rebuild",
@@ -2818,6 +2941,7 @@
     },
     {
       "id": "t4687-pe-replan",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-4687",
       "what": "Peru's zones replanned with the mountain gate: 9 new rows for 11 old (Canete leaves Huancayo, Viru joins Santa, Tarma joins Huancayo, Jaen joins Utcubamba, Chota joins Cajamarca; Huamanga, Caylloma and La Convencion regroup by rules since Peru shipped)",
       "kind": "country",
@@ -2840,6 +2964,7 @@
     },
     {
       "id": "t4687-pe-build",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-4687",
       "what": "Peru's replanned zone rows built, joined and frozen, then the retired ids' successors for old saves",
       "kind": "country",
@@ -2903,6 +3028,7 @@
     },
     {
       "id": "t4703-mn",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-4703",
       "what": "Mongolia's two new zones (Baruun-Urt, Altai) built, gated, then Mongolia's join and a freeze",
       "kind": "rebuild",
@@ -3298,7 +3424,8 @@
       "when": "any",
       "est_min": 115,
       "need_gb": 2.8,
-      "note": "jobs short of the staff figure near the airport: 18,873 (before, packs today: YVR 4354/21531; YHZ 1410/3105); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 18,873 (before, packs today: YVR 4354/21531; YHZ 1410/3105); notes/T-4876.md",
+      "hold": "orchestrator 11-30: waits for the Canada replan (T-1375), which retires or rebuilds every row this builds; notes/task-sweep-2026-11-30-world-data.md \"Queue housekeeping\""
     },
     {
       "id": "t4876-mel",
@@ -3522,7 +3649,8 @@
       "when": "any",
       "est_min": 150,
       "need_gb": 1.5,
-      "note": "jobs short of the staff figure near the airport: 11,044 (before, packs today: DLM 1004/4510; BJV 1273/3245; COV 621/4347; GZT 616/2455); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 11,044 (before, packs today: DLM 1004/4510; BJV 1273/3245; COV 621/4347; GZT 616/2455); notes/T-4876.md",
+      "hold": "orchestrator: rides the one Turkey run (T-2296's replan with T-4562): bdm retires in that replan and gai, tsu rebuild in it, so built now they would be built twice"
     },
     {
       "id": "t4876-pra-cz",

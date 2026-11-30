@@ -23,10 +23,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4724 [P3] {L:station-placement} Station name dots missing while placing a station
   - Context: Cause found and fixed on master (63ad06282): a failed regions.json or lines.json load was cached for the page, so real-station rings stayed off. Left: the Japanese Safari player (or another) confirms rings return on this build; if not, check Safari handling of patientFetch's rebuilt Response.
   - Goal: She or another Safari player sees the rings back on the next build.
-- T-5034 [P1] {L:station-placement} Any free pair of a bundle takes a station (taking, 2026-11-30, agent station-tracks)
-  - Context: You, 11-30: "its kinda a base feature to be able to put more than 2 platforms on a station"; a second 2-platform station on 5 tracks is forced beside the first. Gemini (artifacts/trainworld/gemini/placement-review.md): anchor_joined and check_anchor test overlap per piece, not per track, so a second station joins or is refused.
-  - Goal: On 5 tracks with a station on the left 2, a second 2-platform station goes on the right 2 or the middle, wherever clicked.
-- T-5041 [P1] {L:station-placement} {after:T-5034} Stations stored as a list of single tracks
+- T-5041 [P1] {L:station-placement} Stations stored as a list of single tracks
   - Context: Gemini placement review, 11-30: a station still stores two axis platforms plus an extra list, and window_axis, part_platforms_bare and the under-3-track cases force track windows back into pairs; picking reads unspread positions and draws one box per piece. Your rule: single track is the only real unit. Staged plan first.
   - Goal: A staged plan to you: each station a flat list of the single tracks it serves, one picking path for every template.
   - Other: artifacts/trainworld/gemini/placement-review.md sections 2 and 4
@@ -56,14 +53,15 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Row 49, you 11-29: "space between tracks seems nice to do". A setting for how far apart side-by-side tracks are drawn, read through stage R's one offset per track.
   - Goal: Under Advanced, a quad drawn with its tracks 6 m apart instead of 4 m.
 - T-4562 [P3] {L:region-redraws} Ankara takes in Sincan
-  - Context: Spec, dry runs and a one-script job (notes/T-4562/kit/ankara.ps1) are ready, and PR 45's code is in. Waits for the packs lock: batch3764's country builds hold it. Needs a night run, about 4 h with PR 45.
-  - Goal: Sincan retired into Ankara and shipped after the Turkey join, PR 46 credited; PR 45's rows rebuilt in the same run.
+  - Context: PR 45's code is in; the one-script job (notes/T-4562/kit/ankara.ps1) is ready, not queued. Order settled 11-30: one Turkey run with T-2296's replan, Sincan into Ankara and PR 45's turkey module on every row, so each row builds once and Turkey joins once. It waits for that replan's go.
+  - Goal: Sincan in Ankara's zone, Turkey's packs on PR 45's work-from-home share and airport counts, PR 45 and 46 credited.
   - Other: notes/T-4562.md
 - T-3706 [P4] {L:new-countries} Venezuela's trips to Caracas look low
   - Context: Discord bug-reports 2026-11-18 (lekker puh): Venezuela intercity travel "should be boosted", most of all the Valles del Tuy cities (Charallave, Cúa, Ocumare) to Caracas, less the Altos Mirandinos. You, 11-18: "no need to worry about the venezuela intercity demand yet, thats fine tuning we can do later".
   - Goal: Compared with any published commute or travel figure for those pairs; a fix proposed to you if one is clearly off, else recorded as within the worldwide rule.
 - T-3701 [P3] {L:region-redraws} {after:Venezuela's next join} Merge Carora into a neighbour
-  - Context: From T-3671: tsx (Carora) is parked because one square holds 41% of its jobs; no open task names it.
+  - Context: From T-3671: tsx (Carora, 0.20M) is parked, so dark, because one square holds 41% of its jobs. A neighbour that touches it (irb Iribarren, scv or cbl) can take it at Venezuela's next join.
+  - Goal: Carora's 0.20M people in the game inside a neighbour's zone.
   - Other: notes/T-3671.md
 - T-4044 [P3] {L:census-totals} {after:next week} China's populations brought to the newest figures
   - Context: From T-4028: China uses the 2020 census by township; the fast-growing cities are 2-7% above it at 2024 year end, and growth inside new districts (Hangzhou's Qiantang, Hefei's Binhu, Chengdu's Tianfu) is likely larger. You, 11-22: "would like to correct the shape if its not too hard, but like next week."
@@ -73,10 +71,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: From T-930 (regate): cross_everyday rewrites `everyday_kept_*` in every joint solve and the rates read them, but no gate checks rates after a join (before T-930 too).
   - Goal: A join's re-gate checks the rates a solve can change, or the reason it needn't is recorded.
   - Other: notes/T-930.md
-- T-2578 [P3] {L:borders} Mexico-US border factor 0.08 waits for a rebuild
-  - Context: Fitted on the US 2024 land crossing counts: the game makes 0.64 of them at 0.05, about 0.96 at 0.08. Patch and held rebuild job in the notes. Commutes still run the wrong way (T-3489).
-  - Goal: Anita says yes, the patch lands and Mexico's join runs at 0.08.
-  - Other: notes/T-2578.md
 - T-2106 [P3] {L:census-totals} Other zones on census totals, Indonesia and Philippines
   - Context: 112 rows of Indonesia and the Philippines moving over 10% on census totals have plan edits and rebuild jobs ready in notes, waiting for the queue.
   - Goal: The 112 rows shipped on census totals (Indonesia 77.2M to 82.8M people in them, the Philippines 21.4M to 18.7M).
@@ -89,17 +83,13 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Code is done: jobs come from Stats NZ's 2025 employee counts by SA2 plus the World Bank's jobs a resident they lack. Dry run on the six packs looks right. The rebuild waits for the queue (notes/T-2108/rebuildq-jobs.json).
   - Goal: The six New Zealand packs rebuilt on it; Wellington's centre cell near 5% of jobs.
   - Other: research/next-countries-data.md
-- T-2112 [P3] {L:borders} Rerun Uzbekistan's seamless solve
-  - Context: Every join now runs seams.py, and join --reseam solves again where a factor moved. Two Uzbek pairs moved (Namangan-Yangikurgan to 1, Kasan-Karshi to 0.66); the tas-uz job waits for the queue.
-  - Goal: Solve unit tas-uz rerun; join --reseam --dry names no pair.
-  - Other: notes/T-2112.md
 - T-2296 [P3] {L:census-totals} Replan Turkey's zones on census totals
-  - Context: The planner now zones on census totals in every admin_totals country. A Turkey dry run makes Adana a 1.41M zone, Ceyhan's 0.51M, none over the cap; 36 shipped zones retire, 40 new.
-  - Goal: Turkey replanned, built and shipped by T-2302's retire procedure.
+  - Context: A Turkey dry run makes Adana a 1.41M zone, Ceyhan's 0.51M, none over the cap; 36 shipped zones retire, 40 new. Order settled 11-30: one Turkey run with T-4562 (Sincan into Ankara, PR 45 on every row) and t4876-ank-tr's three rows, each row built once, one join. Needs a kit joining the two plan steps.
+  - Goal: Turkey's zones regrouped on census people: Adana one 1.41M zone, none over the 1.5M cap (one holds 1.82M now), Konya with Tuzlukcu.
   - Other: notes/T-2294.md; notes/T-2296.md
 - T-2297 [P3] {L:census-totals} Russia's rows rebuilt on the 2021 census
-  - Context: Config RU is ready (2021 census by settlement summed into OSM municipal units). GHS-POP puts Perm city's people on Permsky district (city 0.10x the census). 61 rows move over 10%; their rebuild jobs are held for Anita's look.
-  - Goal: The 61 rows rebuilt from notes/T-2297/rebuildq-jobs.json once Anita has seen the shifts.
+  - Context: Config RU is ready (2021 census by settlement summed into OSM municipal units). GHS-POP puts Perm city's people on Permsky district (city 0.10x the census). 61 rows move over 10%. You said yes 11-29; t2297-ru-plan and t2297-ru are in the queue, ready.
+  - Goal: Perm at about 1.03M people (about 140k now) and the other 60 rows at their census figures on 8800.
   - Other: notes/T-2297.md
 - T-3747 [P3] {L:jobs-places} Brazil rebuild for RAIS jobs
   - Context: The RAIS jobs hook is in brazil.py: formal jobs at CNEFE addresses, public and outsourcing jobs over the municipio, the rest by the proxy up to PNAD's people at work. Checked on 10 rows; packs unchanged until the rebuild.
@@ -109,6 +99,13 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: owner_cells ridge loop, the window point filters and a per-worker boundary-point cache are done, byte-identical on Kanto and UK box trials. Open: a cold full-world run for time and hash once the packs lock is free; reach buffers (21%) unchanged.
   - Goal: A cold run is near 3 min.
   - Other: See notes/T-1992.md.
+- T-5050 [P3] {L:world-tooling} Data jobs park rows when master stops compiling
+  - Context: Madrid and Barcelona parked on 11-30 (t4659-es): the world run compiles sim/ from the main tree mid-run, and two landings left it not compiling for 35 minutes. A compile error counts as the rows' fault, so they left the registry. T-4996 now checks landings, but runs still build whatever sim/ holds at that moment.
+  - Goal: A compile error mid-run stops the run as a fault with its rows kept registered, or each job builds from the sim it started with
+  - Other: notes/T-4659.md
+- T-5051 [P3] {L:world-tooling} Queue status stops at a name outside cp1252
+  - Context: rebuildq.py status, read through a pipe (agents, scripts), dies with a UnicodeEncodeError at the first job name outside cp1252 (t4876-kyp, Kıbrıs) and lists nothing after it; --json too. `python -I -X utf8` gets round it (-I ignores PYTHONIOENCODING).
+  - Goal: status lists every job whatever its names
 - T-3780 [P2] {L:timetables} {after:T-3346 stage 2 landing} Station and complex timetables
   - Context: Your pad, 2026-11-19: players ask for per-station timetables, "could be cool and not so hard". Per station and complex, lines in their colours; for a complex, trains shown as the direction most platforms face or its opposite ("eastbound"). Opened by a timetable button on the station view. Waits for the timetables port.
   - Goal: A timetable icon on the station and complex views opens departures by line in line colours, a complex's split into two directions, with bullet and line name on hover.
@@ -126,25 +123,21 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: Each batch built and joined, next Nepal, Bhutan and Sri Lanka.
   - Other: Folds T-2070: the next batch also confirms read-ahead. notes/T-3764.md
 - T-1765 [P3] {L:region-redraws} Origins on the densest pixel, far from town
-  - Context: China's 61 county-town zones over 25 km from their town (Guyang 235 km) have new origins worked out and a rebuild job ready for the queue, waiting for tonight's country batch.
+  - Context: China's 61 county-town zones over 25 km from their town (Guyang 235 km) have new origins and a queued rebuild (t1765-cn), no longer held: it runs on a night with 7 GB of disk beyond the queue's 60 GB floor.
   - Goal: The queued rebuild ships all 61; zone_origins.py then lists no China zone over 25 km.
   - Other: notes/T-1765.md
 - T-1375 [P3] {L:region-redraws} Replan Canada after the ring cut fix
-  - Context: Ring cuts now shed a thin arm with a home before halving (Whistler and Pemberton to Vancouver, Fraser Valley one zone in a dry run). Canada's replan is queued, held: it also regroups about 30 shipped rows from rules landed since.
+  - Context: Ring cuts now shed a thin arm with a home before halving (Whistler and Pemberton to Vancouver, Fraser Valley one zone in a dry run). The replan is queued, held: it regroups about 30 shipped rows and retires 31 ids, including every row t3033-ca and t4876-tor-ca rebuild, so those fold into one Canada rebuild after it.
   - Goal: Canada replanned and rebuilt, Abbotsford and Chilliwack one zone.
   - Other: notes/T-1375.md section 1
-- T-1376 [P4] {L:region-redraws} Madeleine Islands zone fails the park check
-  - Context: The park check now fails a build only when 2.0 or more of the park draw is off the cells (T-1738), so retry lel and scd. Les Iles-de-la-Madeleine (12,000 people) has under 85% of its park draw on a cell. Solola, Guatemala (scd, 0.56M, 6 of 31 parks off every cell) is the same, dead space beside Chimaltenango.
+- T-1376 [P3] {L:region-redraws} Madeleine Islands zone fails the park check
+  - Context: The park check now fails a build only when 2.0 or more of the park draw is off the cells (T-1738), so retry lel and scd. Solola (scd, 0.56M, 6 of 31 parks off every cell) is dark beside Chimaltenango, with Lago de Atitlan's unit (31,196, T-3660). Les Iles-de-la-Madeleine has 12,000 people.
   - Goal: Both zones built with parks on cells (or the check let through for parks at the water's edge), or Madeleine left as dead space; Solola, at 0.56M, not left dark.
   - Other: notes/T-1239.md
-- T-1193 [P3] {L:borders} Rerun 40 seamless solves outside China
-  - Context: Bristol, Milan-Como, Puerto Rico and Hsinchu pairs went with their replans. 40 pairs added 11-26 (India 18, Indonesia 8, Bangladesh 6, six more countries) were never solved at their factor; three jobs wait for T-2112's join --reseam.
-  - Goal: notes/T-1193/stale_seams.py prints no STALE line.
+- T-1193 [P3] {L:borders} Rerun the 42 stale seamless solves
+  - Context: 42 pairs whose line runs through one city were never solved at their seamless factor: India 18, Indonesia 8, Bangladesh 6, others. Queued after the India, Indonesia, Bangladesh and Philippines joins: a recheck (t1193-stale), a dry run, then two solves, held until their lists are cut to the pairs still stale. Uzbekistan's 2 ride with t4647-uz.
+  - Goal: More commuters across those lines (Jakarta-Karawang, Dhaka-Savar, Johannesburg-Ekurhuleni at 1); stale_seams.py prints no STALE line.
   - Other: notes/T-1193.md
-- T-3660 [P3] {L:region-redraws} {after:Egypt's next batch} Two Egyptian units into mif and aai
-  - Context: The plan state lost units outside every first-level unit; fixed 11-21 (c2ec5711), 28 countries affected. Egypt's two (634 people) need a plan edit: North Coast to mif, Port Suez Police Department to aai (spec notes/T-3660/t3660-egy.json), then rebuild aai and mif and join asy-eg. Lago de Atitlan (Guatemala, 31,196) and Canada's small units go with their countries' next batches.
-  - Goal: Both units inside the rebuilt outlines.
-  - Other: notes/T-3660.md, notes/T-3671.md
 - T-3659 [P3] {L:solve-speed} Contributors' speed-up pull requests
   - Context: You, 2026-11-18: "PRs from caelum418 that have to do with speedups that we should look at". Both ported by hand with credit: 24 (layout about twice as fast), and 23's stations-only fares and once-a-zone logs (tree pr23, same figures to the bit, no saving visible on NYC). Its deferred walking times were left out.
   - Goal: Both replies posted after the sync that carries the ports; drafts in notes/T-3659.md.
@@ -155,7 +148,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4045 [P2] {L:small-fixes} {after:next week's usage} Adding stops is slow on lines with one-way stations
   - Context: A player, 11-22: a line with 21 one-way platforms is "extremely laggy", once 40 minutes for the stops to register. You: "dont have to spend a lot of time looking into this since we're doing a track rework but if we see an easy fix, would be interested". Tree onewaylag has a memo making stop_tiers 2.3x faster (uncommitted). Notes/T-4045.md.
   - Goal: The cause of the slow stop adding named; fixed if the fix is small, else a note of what it would take.
-- T-4153 [P2] {L:edit-speed} The built look after an edit, what's left
+- T-4153 [P3] {L:edit-speed} The built look after an edit, what's left
   - Context: Stages 1-12 done: a station shows at the click and is built about 0.36 s after it on your Asia save (1.27 s on 11-23). Left, by size: the worker's rows and post (44-56 ms in Node), the network's last whole-line passes (20-30), the page's own work (18-39), demand layers with the Traffic view on (not timed).
   - Goal: About 20% off a station's built look on your Asia save (0.05-0.09 of 0.36 s), and no slower edits with the Traffic view on.
   - Other: Folds in T-4429, T-4459, T-4291, T-4284, T-4460. Their Left sections: notes/T-4291.md "Round 2", notes/T-4284.md, notes/T-4460.md; notes/T-4153.md "Stage 12"
@@ -192,7 +185,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: Time left within about 30% of the real wait on 1 worker too, on NYC.
   - Other: notes/T-4209.md
 - T-4647 [P2] {L:region-redraws} Tashkent's Sergeli far denser than the centre
-  - Context: The Uzbekistan census fix (11-28) is right; only the rebuild is left, queued as t4647-uz-plan then t4647-uz behind t4659-cn and t4659-es (about 00:30 UTC). Close with admin_totals.py shipped UZ UZ26 on the new packs: Tashkent's 12 districts within 0.80-1.25x.
+  - Context: The Uzbekistan census fix (11-28) is right; only the rebuild is left: t4647-uz-plan then t4647-uz, no longer behind Spain's rebuild, waiting for disk. Close with admin_totals.py shipped UZ UZ26 on the new packs: Tashkent's 12 districts within 0.80-1.25x.
   - Goal: Tashkent's districts at their published figures on 8800.
   - Other: notes/T-4647.md; worth a census check next: Thailand, Kyrgyzstan, Vietnam
 - T-4651 [P2] {L:code-health} {after:country batch 3} Country rules out of world_plan.py
@@ -218,15 +211,16 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
-- T-4053 [P3] {L:borders} Common language border factor
-  - Context: Your scratch pad, 11-22: "i think bogota-quito travel might be a bit small? relative to number of planes (liek 6 a day, maybe 2000 people a day vs our 800) i wonder if we should do a like 'common language' border multiplier... and maybe also between like switzerland and france". A new demand factor: the design goes to you first.
+- T-4053 [P3] {L:borders} Border factors where crossing is easy
+  - Context: Your pad, 11-22: Bogota-Quito looks small (game 800 a day, about 2,000 flown). Commutes use 0.05 at every national border, so open EU borders come out low too (Luxembourg, Geneva, Basel; T-810), and twin towns (Rivera-Livramento, Leticia-Tabatinga; T-2713). You, 11-30: fit a factor per border where a published count exists.
+  - Goal: Those crossings within 25% of published counts, by a rule you pick.
 - T-3247 [P2] {L:attractions} {after:next world rebuild} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
   - Other: Rides with the world rebuild. General tourist spots stay out for now. notes/T-3247.md
 - T-3215 [P3] {L:jobs-places} {after:Canada rebuild} Canada's planned rows take census jobs
-  - Context: The four Canadian plan rows (van mon cag edm) use the tier 0 jobs proxy.
-  - Goal: Census jobs and home-end commuters by tract, like England's BRES (T-3213 option B).
+  - Context: The four Canadian metro rows (van mon cag edm) use the tier 0 jobs proxy. Census place of work by tract and home-end commuters would replace it, like England's BRES (T-3213 option B). Needs the Canada rebuild.
+  - Goal: Campuses and job centres at their census jobs: UBC about 12,500 (6,360 now), SFU about 10,000 (3,400).
   - Other: UBC goes from 6,360 to about 12,500 jobs, SFU from 3,400 to about 10,000. Needs the Canada rebuild. notes/T-3213.md
 - T-2093 [P3] {L:ridership-checks} Rest of the Japan ridership check
   - Context: Part 1 is done (2026-11-03): five cities from the jpn7 save came out 0.35-0.52 of S12.
@@ -298,10 +292,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-3483 [P3] {L:route-choice} Measure Tokyo-Osaka with both real networks
   - Context: Market station lists now keep a linked inter-city station (NYC +147). Left: one Tokyo-Osaka run with both real networks; crowding on the shared high-speed stretch is the other likely cause.
   - Goal: One Tokyo-Osaka run with both real networks: rail at least the line alone's 48k, or the reason written down.
-- T-3489 [P3] {L:borders} Commute border factor by direction
-  - Context: From T-3484: across Hong Kong-Shenzhen the game sends 3x too many Hong Kong residents to work in Shenzhen, and Macau-Zhuhai and Malaysia-Singapore are backwards the same way; real commutes mostly go toward the richer side. You, 2026-11-16: "ehhh oky we can do border factor depending on direction, if it fits. low prio."
-  - Goal: Commutes across these three borders go mostly the real way, with each total within 25% of today's; dropped if no simple rule fits.
-  - Other: Also worth a look then: what rail carries across Hong Kong-Shenzhen in a running game (about 4 cores, 30-45 min). notes/T-3484.md
 - T-3458 [P3] {L:cleanup} {after:T-2374} Trim comments in files just split
   - Context: Your 11-16 ask after the code tour: about 1 in 8 of 80 sampled comment blocks restated the code, 1 in 30 told history. The split clock worker files are done (11-20); task ids in comments stay as pointers.
   - Goal: Each file still to be split by T-2374 or T-3873 gets one pass after its move: comments that restate the code or tell history go, no code change.
@@ -339,10 +329,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: A player on 0.4.7.1 (tw-feedback 1795758918-74f19db0, 11-27): with the list filtered to Tokyo, the open panel showed a Gifu to Nagoya line's stops under a Tokyo line. Not reproduced 11-27: the panel keys by line id, and Escape or a map click close it.
   - Goal: Reopen if another player reports it with steps or a diagnostics download.
   - Other: notes/T-4373.md
-- T-4850 [P3] {L:map-look} Size slider for the station dots
-  - Context: You, 11-29: Settings' Station circles Size (T-1565) scales only the ridership circles; players (1795024290) want the station dots themselves bigger or smaller.
-  - Goal: A setting that scales the station dots on the map.
-  - Other: research/track-requests-2026-11-29.md row 28
 - T-4852 [P3] {L:small-fixes} Station upgrades on several stations at once
   - Context: Your 11-29: "yeah we can build out a whole panel for this, but can do it later". Player request row 33 (research/track-requests-2026-11-29.md).
   - Goal: One upgrade bought for every station picked, in one payment.
@@ -391,8 +377,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Your 11-29: in 0.5. With the ramp switch on, a double parting into two tracks of a bundle (T-4674), or branching off one, goes over the tracks between on a flyover. Drawing by direction and the peel-off come from T-4674 and T-4775's directions.
   - Goal: Locals and expresses on AA/BB with no flat crossing at the split.
   - Other: Closes T-3348 and T-340 with T-3970. A far single crossing a double where it parts (T-4674) isn't counted as a flat crossing yet; build it here. Files: wasm/flyover.rs, wasm/draw.rs. notes/T-4758.md "The flying split"
-- T-3972 [P1] {L:passing-tracks} Passing tracks as real track (taking, 2026-11-30, agent passing-real2)
-  - Context: Built in tree passing-real: the button lays real track (passing.rs), overtakes read the tracks, old saves converted on load, the two-platform refusal gone (T-4796). Left: incremental round trip differs from a fresh solve after the edit (phases), test expectations, dead bit readers, the station panel button and drawing, strings, docs, NYC diff. Notes/T-3972.md.
+- T-3972 [P1] {L:passing-tracks} Passing tracks as real track (taking, 2026-11-30, agent passing-real4)
+  - Context: Built in tree passing-real: real passing tracks, overtakes read the track, old saves converted, the station and line panels offer them where they can be laid. Left: seven sim tests on the overtake fixture (one is T-5039), the drawn passing tracks to delete, docs, the NYC figure diff.
   - Goal: T-2231's line keeps its express and local times.
   - Other: Files: upgrades.rs, overtake.rs, network.ts passing drawing, the station panel. Real passing tracks keep marking FOLLOW_PASSING, so lines timed together still nudge together (10-build-plan.md). notes/T-4758.md "Passing tracks as real track"
 - T-3975 [P1] {L:track-rework} Build crossovers offer
@@ -445,49 +431,28 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Other: Reshipping London moves its settled rates. notes/T-3234.md.
 - T-3654 [P3] {L:map-look} Draw on the map for planning
   - Context: Your pad, 2026-11-18, from Discord, "not high prio": "some people want draw on map tool for planning stuff. could add it in a discreet way, hideable".
-  - Goal: A design to you first (what can be drawn, whether it saves and shares, where the hide control sits), then a first version.
+  - Goal: A hideable layer for sketching plans on the map; a design to you first (what can be drawn, whether it saves and shares).
 Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese first, Spanish and German second; no human reviewer, Claude translates and reviews for meaning; plan in research/localization.md):
 - T-3871 [P4] {L:terrain} Real terrain as a building cost
   - Context: You, 11-20: tying speed to real elevation is too disruptive; "i think cost not speed is probably the way to go, but we can think about it later". New track over steep ground would cost more (cuttings, embankments); only new construction pays it; the cross section could show the ground's grade.
 - T-2754 [P3] {L:terrain} Water depth for the cross section
   - Context: Your note 2026-11-07: "i thought our terrain had water depth. lets try to bring that back in eventually but its not high prio". The cross section draws a fixed 4 m band.
   - Other: Sources to try: GEBCO, HydroLAKES.
-- T-2726 [P3] {L:region-redraws} {after:each country's rebuild} Small units still in no zone
-  - Context: Fernando de Noronha, Con Dao, Lakshadweep, Misu-dong and Chukotka (35k, crosses the 180th meridian) are in no row.
-  - Goal: Each is folded in at its country's next rebuild.
-  - Other: notes/T-2702.md
-- T-2713 [P3] {L:borders} Border factors for open twin towns
-  - Context: Rivera/Santana do Livramento, Leticia/Tabatinga, the King Fahd causeway and Al Ain/Buraimi sit at the national 0.05.
-  - Goal: Each pair has a factor from a crossing count or judgement.
-  - Other: notes/T-2695.md
-- T-2714 [P3] {L:census-totals} Census totals for Peru, Chile, Ecuador, Saudi, Oman, UAE
-  - Context: These countries (T-2695 to T-2697) ship on GHSL alone.
-  - Goal: Census-totals configs for each, and finer UAE units than the seven emirates (Abu Dhabi with Al Ain is one 3.2M zone).
+- T-2714 [P3] {L:census-totals} Census check for the countries still on GHSL
+  - Context: Peru, Chile, Ecuador, Saudi Arabia, Oman, the UAE, Tunisia (T-2968) and Korea (T-1243) ship on GHSL alone; Egypt is on governorate totals with GHSL inside each (T-2967). In Uzbekistan GHSL put Tashkent's centre at 0.04-0.35x its census (T-4647). Abu Dhabi with Al Ain is one 3.1M zone.
+  - Goal: Each screened with notes/T-4647/ghsl_steps.py, a census config where a 50,000+ district is off 2x; Abu Dhabi and Al Ain separate zones.
   - Other: Polygons and several totals are in religiondots/data/geo/. notes/T-2695.md
 - T-2920 [P2] {L:stops} Stop order stages 2 to 4
   - Context: Remaining: mark refused or reversing gaps before the drop, stop twice at one station, touch. Your TODO 2026-11-15 asks for two stops in one station complex on the same line.
   - Other: notes/T-2895.md.
-- T-2985 [P3] {L:census-totals} Israel's people on the end-2024 register
-  - Context: The census totals for Israel (T-2964) leave out 2-3 years of growth since the 2022 census.
-  - Goal: People from CBS's end-2024 locality register spread over the census statistical areas.
-  - Other: Religiondots has the 2023 version.
 - T-2969 [P3] {L:region-redraws} {after:Egypt replan} Kharga oasis needs its own zone
-  - Context: Kharga is in the Juhayna zone with a Sohag valley markaz 200 km of desert away.
+  - Context: Kharga is in the Juhayna zone with a Sohag valley markaz 200 km of desert away. Proposed order: T-2714's Egypt census screen, then one Egypt replan whose dry run shows Kharga alone (a rule change first if not), with t4876-asy-eg's two rows built inside it.
   - Goal: Kharga gets a zone of about 0.1M on Egypt's next replan.
   - Other: notes/T-2897.md
 - T-2966 [P3] {L:region-redraws} {after:each country's replan} Reach-country dead space
   - Context: Altamira, Itaituba, Sharurah and Dawid Kruiper (118,000-145,000 people each) are dead space in countries built before reach_from_people.
-  - Goal: Those countries use reach_from_people on their next replan.
+  - Goal: Those four towns in the game, each in a zone, at their countries' next replan.
   - Other: notes/T-2897.md
-- T-2967 [P3] {L:census-totals} Egypt by kism and markaz
-  - Context: COD-AB has 19 polygons, CAPMAS has 32 newer kism.
-  - Other: notes/T-2897.md
-- T-2968 [P3] {L:census-totals} Tunisia by delegation
-  - Context: COD-PS TUN 2020 by delegation is unused (N in the data register).
-  - Other: notes/T-2897.md
-- T-3011 [P3] {L:region-redraws} Cairo border misses the Nile
-  - Context: You said (2026-11-10) the border is too far east of the river and islands, and the river should just be part of Cairo. Since 2026-11-18 (T-3671) downtown is in the zone, so the border runs along both banks; the Nile's channels themselves (about 160 m and 440 m wide at Tahrir) stay outside, since no admin unit covers the water.
-  - Goal: Cairo's zone lines up with the Nile and keeps Gezira and Zamalek.
 - T-3033 [P2] {L:region-redraws} Split rows cut by a neighbour's outline
   - Context: The outline rule is built (a build leaves out a tenth or more of another row's unit); rebuild jobs for 5 split rows plus their neighbours are listed in the notes for the queue. Bar_Elahmadi and Peyziwat need a wider cut; ten more rows split for another reason.
   - Goal: The queued rebuilds run and checks/split_zones.py lists only rows with a known cause.
@@ -528,25 +493,10 @@ Anita's notes 2026-11-05 late morning (verbatim in notes/todo-2026-11-05b.md; br
   - Context: Two speedups landed 2026-11-06. All Japan takes 38 s in the page and New York 9.3 s.
   - Goal: All Japan well under 15 s and New York under 4 s.
   - Other: Folded in T-2592 (Diagram sheet map step speed). Most of what is left is the layout on a country map, about 13 s of Japan's 41. notes/T-2589.md
-- T-2538 [P3] {L:schematic-layout} Diagram routing loses crossings B kept
-  - Context: After T-2534, all Japan outside dense places keeps 0.76 of B's crossings but draws 0.49: stations slide along a bent piece past the crossing.
-  - Other: notes/T-2534.md
-- T-2539 [P3] {L:schematic-layout} Diagram rebuild moves more since T-2534
-  - Context: The t2407 rebuild check shows the median city station further beyond its block (0.071 to 0.186 hops in one city).
-  - Goal: Decide whether the limit or the rebuild's crossing weights change.
-  - Other: notes/T-2534.md
 - T-2551 [P3] {L:schematic-rivers} New York river bands wind
   - Context: In the diagram, New York's core river bands wind where the layout scatters a river's crossings. Hidden stretches also show on the LIRR by Jamaica.
   - Other: notes/T-2541.md, notes/T-2550.md
 Anita's notes 2026-11-05 morning (verbatim in notes/todo-2026-11-05a.md; briefs quote it word for word):
-- T-2529 [P3] {L:schematic-layout} Parallel lines lose their direction in routing
-  - Context: After T-2520, 80-90% of parallel pairs share a direction after B but 62-70% once drawn, because each piece picks its two legs separately.
-  - Goal: Couple the leg order or snap, so parallel pieces jog the same way.
-  - Other: notes/T-2520.md
-- T-2530 [P3] {L:schematic-layout} Diagram B converges slower
-  - Context: Since T-2520, New York's layout takes 3.6 s (was 2.8) and B 1.99 s (was 1.37). All Japan has 481 near pairs on the wrong side (was 387).
-  - Goal: A cheaper way to the same choices, and fewer wrong-side pairs.
-  - Other: notes/T-2520.md
 Anita's notes 2026-11-04 late (verbatim in notes/todo-2026-11-04j.md):
 - T-3882 [P3] {L:loading} No bar or time left while calculating trips here
   - Context: Bar and time left added for the kept-result wait but not yet seen running; cold-load first 90 s still has no time left.
@@ -555,10 +505,6 @@ Anita's notes 2026-11-04 late (verbatim in notes/todo-2026-11-04j.md):
 Anita's chat 2026-11-04 ~17:10 (verbatim in notes/todo-2026-11-04h.md; briefs quote it word for word):
 Anita's notes 2026-11-04 late afternoon (verbatim in notes/todo-2026-11-04g.md; briefs quote it word for word):
 Anita's notes 2026-11-04 evening (verbatim in notes/todo-2026-11-04f.md; briefs quote it word for word):
-- T-2425 [P3] {L:schematic-layout} All Japan diagram has longer stretches
-  - Context: After T-2407, all Japan's single-line stretches are 19% longer (21,886 pitches) and pill overlaps went from 4 to 9.
-  - Goal: Find the cause, likely the block stage's box spacing and the sprawling block 25 (Iga-Ueno to Hikone).
-  - Other: notes/T-2425.md
 - T-2422 [P3] {L:world-rebuild} {after:next data batch} Tunnels on Governors Island
   - Context: Tunnels should join land only at their two ends, not draw onto the water (T-2418 fix 2).
   - Goal: Tunnels fixed worldwide, with checks for Hong Kong Island, Haneda and Umihotaru.
@@ -585,13 +531,8 @@ Her notes from testing the 11-02 landings (verbatim in notes/todo-2026-11-02c.md
 Anita's playtest of 8800 (build 40593370), 2026-10-26 morning: the lighter map "feels nice", Traffic view "looks pretty good", related lines "looks great", adding local games to the account worked.
 - T-1876 [P3] {L:jobs-places} Australian jobs from the 2016 census
   - Context: Australia uses tier 0's job proxy; 2021's place of work was taken in lockdown.
-  - Goal: Jobs by destination zone from the 2016 Working Population Profile (ABS DataPacks, CC BY 4.0).
+  - Goal: Commuters in Sydney, Melbourne and the other cities go to the job centres of the 2016 Working Population Profile (ABS, CC BY 4.0).
   - Other: notes/T-1857.md
-- T-1878 [P3] {L:region-redraws} Planner never splits far-apart pieces
-  - Context: The zone planner does not split a zone from its own pieces hundreds of km apart (Australia).
-  - Other: notes/T-1857.md
-- T-1879 [P3] {L:region-redraws} Metro rule for 1M+ cities GHSL misses
-  - Context: Adelaide was made one zone by hand; GHSL urban centres miss some 1M+ cities.
 - T-2141 [P4] {L:map-look} Tight and loose ribbons by zoom
   - Context: T-2132's hold keeps a ribbon across gaps up to 50 m at every zoom, so a close ribbon can sit up to 25 m off its track.
   - Goal: Mix a held and an unheld profile by line width on screen, if the offset shows.
@@ -600,21 +541,9 @@ Anita's playtest of 8800 (build 40593370), 2026-10-26 morning: the lighter map "
   - Context: Stage 3 of achievements. The sim would report each line's longest unbroken water run in LineStats.
   - Goal: A line crossing 10 km of unbroken water earns the Sea crossing. Needs its own worktree (WASM change).
   - Other: notes/T-2150.md
-- T-2242 [P3] {L:schematic-layout} Tokyo diagram close pairs
-  - Context: Left over from T-2205: Tokyo has 7 close pairs, mostly key nodes. Rebuilds leave 13 because of the 0.3 hop cap.
-  - Goal: Fewer close pairs in Tokyo, fresh and after rebuilds.
-  - Other: Folded in T-2321 (Diagram pill overlaps in all Japan). notes/T-2205.md
-- T-2259 [P3] {L:schematic-layout} Separation can still fold a line
-  - Context: When a redraw leaves a node another way, the separation can fold a line (3 of 16 perturbed Tokyo samples).
-  - Goal: No folds in the perturbed samples.
-  - Other: notes/T-2255.md
-- T-2260 [P3] {L:schematic-layout} Diagram hooks at four-way hubs
-  - Context: Where lines end at a four-way hub the diagram draws hooks (New York Penn, Jamaica, Sutphin).
-  - Goal: No hooks, letting A's pushes move to its last 3 rounds.
-  - Other: notes/T-2255.md
-- T-2246 [P3] {L:schematic-layout} Room for names in the diagram layout
-  - Context: Reserve label space at busy interchanges, as Nöllenburg and Wolff do. Tied to T-2242.
-  - Goal: Times Sq's 15 interchanges are all named at 14 px.
+- T-2246 [P3] {L:schematic-layout} Busy schematic hubs drawn clean and named
+  - Context: T-2242 and T-2260 folded in. On the rubber sheet (11-12 shot, schem2-after-nyc-game.png) Grand Central is a knot of pills with no name. The old layout left 13 of Times Sq's 15 interchanges named, hooks at Penn and Grand Central, 7 close pairs in Tokyo. Room for names reserved in the layout (Nöllenburg and Wolff) is the likely way.
+  - Goal: In the real New York and Tokyo schematics, busy hubs (Grand Central, Penn, Times Sq, Shinjuku) have no hooks or overlapping pills and are named at the opening zoom.
   - Other: notes/T-2246.md, notes/T-2162.md
 - T-2247 [P3] {L:schematic-speed} Diagram name placement takes too long
   - Context: Name placement takes 0.5-1 s of New York's layout, which nears the 5 s limit on a loaded machine.
@@ -639,7 +568,8 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: A train can lose minutes behind slower ones, but it shows only in the line panel, never on the map or trouble list. You 2026-11-16: this goes in the detailed crowding panel when it is built.
   - Goal: The loss shows in the detailed crowding panel.
 - T-3456 [P3] {L:map-look} Detailed crowding panel
-  - Context: You 2026-11-16: clicking a crowding bubble opens a panel showing how crowded the line is per segment; T-2198 (where faster trains lose time) goes in it too. Your TODO.md, 11-20: "more detailed load panel that opens when u click on a crowding bubble / show weekends and such, have intervals and stations be hoverable".
+  - Context: You 11-16, and TODO.md 11-20: "more detailed load panel that opens when u click on a crowding bubble / show weekends and such, have intervals and stations be hoverable"; T-2198 (where faster trains lose time) goes in it. Today the line panel's Traffic view draws its stops by load, with a hover per stretch (T-1272).
+  - Goal: Clicking a crowding mark opens that line's load by stretch, weekdays and weekends, stretches and stations hoverable, with T-2198's lost time in it.
   - Other: notes/T-2198.md
 - T-2200 [P3] {L:achievements} {after:T-2150} Named crossings
   - Context: Your 2026-11-03: "ok we can do named crossings. perhaps have them hidden". A hand-made list of 20-30 straits and tunnels. Comes after T-2150.
@@ -647,19 +577,19 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Other: research/late-game-spending.md B
 - T-2201 [P3] {L:other-modes} Maglev track kind
   - Context: Your note 2026-11-03: "we could do maglev lol. can make it super expensive". A third track kind at 500 km/h, to compete with planes.
-  - Goal: A maglev track kind, design first.
+  - Goal: A very dear track kind for 500 km/h trains, so trips of 400-1,000 km can beat the plane; a design to you first.
   - Other: research/late-game-spending.md C.
 - T-4334 [P3] {L:other-modes} Choose which modes the construct panel shows
   - Context: Your pad, 11-25: most players won't care about every mode as niche ones come (cable cars, monorail, maglev, maybe planes). Your design: a gear on the construct panel to hide or show modes; by default it shows today's (bus and ferry), with checkboxes for cable cars and monorail.
   - Goal: That gear and its setting, kept per player; a mode switched off and never built shows up nowhere, build menus included (you, 11-27). Needed before the next mode ships.
   - Other: stages T-4479 to T-4482; design notes/T-4334.md
 - T-4335 [P3] {L:other-modes} Monorail as a mode
-  - Context: Your pad, 11-25: a train that can't connect to train track, only at or above grade, a bit dearer at grade and a bit cheaper elevated, steeper slopes allowed, top speed about 80-100 km/h, maybe tighter curve limits. Players ask for it. Design answered 11-27; starts after solve speed, memory and nudging.
-  - Goal: The mode behind T-4334's gear, in stages T-4483 to T-4490.
+  - Context: Your pad, 11-25: a train that can't connect to train track, only at or above grade, a bit dearer at grade and a bit cheaper elevated, steeper slopes allowed, top speed about 80-100 km/h, maybe tighter curve limits. Players ask for it. Design answered 11-27; starts after solve speed and memory (nudging landed 11-27, T-3742).
+  - Goal: Players can build monorail: its own track from ground to +3, 80 km/h, curves down to 30 m, its own cars and stations; stages T-4483 to T-4490.
   - Other: notes/T-4334.md
 - T-4336 [P3] {L:other-modes} Cable cars
   - Context: Your pad, 11-25: Mi Teleferico style. Straight spans only (waypoints allowed), very cheap to build, at or above grade, no slope limit, very short headways, small low-capacity cars drawn as little squircles. No terrain yet, so it will look a bit odd. Design answered 11-27; after monorail.
-  - Goal: The mode behind T-4334's gear, in stages T-4491 to T-4498.
+  - Goal: Players can build cable car lines: straight spans between stations, cabins of 10 as often as every 12 s, US$10M a km; stages T-4491 to T-4498.
   - Other: notes/T-4334.md
 - T-4479 [P3] {L:other-modes} {after:solve speed, memory and nudging} One list of modes for the gear
   - Context: Stage G1 of T-4334. Each mode is written down once (name, icon, colour, key, what counts as having it), and today's eleven separate mode lists read from it.
@@ -744,8 +674,9 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
   - Other: notes/T-2228.md section 8
-- T-3843 [P4] {L:region-redraws} Isfahan's north strip in no zone
-  - Context: Found by T-3763: a 141 km2 strip on Isfahan's north edge (51.624, 32.739), between the outlines of bcs and isf, holds about 70,000-137,000 people and is in no pack. Also Duhok governorate comes out at 1.45 of Iraq's 2024 census.
+- T-3843 [P3] {L:region-redraws} Land in no outline at Isfahan and Ninghe
+  - Context: A 141 km2 strip on Isfahan's north edge (51.624, 32.739), between the outlines of bcs and isf, holds about 70,000-137,000 people and is in no pack. Ninghe's 4,645 people (T-1232) sit in tag's outline only by a hand fix that tag's next rebuild loses. Duhok's 1.45x of Iraq's census rides with T-4656.
+  - Goal: The strip's people in bcs's or isf's zone; Ninghe stays in tag after a rebuild.
   - Other: notes/T-3763.md
 - T-3838 [P3] {L:islands} {after:seasia's world run} Places on the wrong landmass
   - Context: Found in the T-2216 design: 13 rows whose landmass differs from their pack's main land. Reggio Calabria sits on Sicily's, so Cosenza - Reggio (10,000 trips each way) has no car today; the Isle of Wight is joined to Great Britain; Naval (Biliran) isn't joined to Leyte. A pipeline and market-rows.json fix, about 1-2 h.
@@ -800,12 +731,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-4332 [P3] {L:community} Leaderboards for continents, regions and every country
   - Context: Your pad, 11-25: leaderboards for continents, for regions like Benelux, and for the countries added lately (some may be missing). Add the leaderboard step to the add-a-country checklist (docs/adding-a-country.md) so new countries get one.
   - Goal: Every country, continent and named region with a board; the checklist has the step.
-- T-3417 [P3] {L:map-look} Pixel-art city map style
-  - Context: Your TODO 2026-11-15: a pixel-art style like the city maps going around Twitter. An idea.
-  - Goal: A mock for you first.
 - T-3418 [P3] {L:map-look} Isochrone map mode
   - Context: Your TODO 2026-11-15: a map mode showing travel time from a point to everywhere. Your pad, 11-25 (a player): also time to reach any stop, in tiers (train; train and tram; train, tram and bus), getting there by any other mode, walking or car.
-  - Goal: Design first, then the mode.
+  - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
 - T-3858 [P4] {L:map-look} Station logo or paint
   - Context: Your TODO.md, 11-20, from player suggestions: "station logo?? paint it?" Design for you first.
 
@@ -820,6 +748,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-4977 [P2] {L:passing-tracks} Lengthen a loop station's platform past its loop
   - Context: A platform made longer than its loop's double track (the platform plus 20 m past each end) is refused with PlatformJoint, as double track cannot join single mid-platform. Needs the loop extended into the single pieces beside it, in the same edit. Notes/T-3971.md.
   - Other: notes/T-3971.md
+- T-5039 [P2] {L:passing-tracks} Stretched headway lines drift off their express
+  - Context: A headway line whose round trip is up to 0.5% over whole headways runs a slightly longer headway (T-2607). Overtake plans treat it as its headway, but trains drift against the express all day, some miss their next departure, and it stands a headway more at each end: 14 trains where 13 keep 10 minutes.
+  - Goal: A headway line timed with a faster line at passing stations keeps in step with it; the Shinkansen 10/10 test needs no headway more.
+  - Other: Found by T-3972 (AUTO_SLACK 1.0 times it cleanly). notes/T-3972.md
 - T-4798 [P1] {L:track-rework} Turnback crossovers laid with the stop edit
   - Context: The second half of stage 8a: where a line turns back on one-way track with no crossover by the stop, the stop edit lays one, priced; old saves get theirs free; where none fits it turns as today (you, 11-21). The sandbox starts are rebuilt with theirs.
   - Goal: A line turning at a terminus keeps its figures; deleting its crossover refuses or reroutes it by name.
@@ -885,9 +817,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Level 1 (data open to any site) is done. Levels 2-4 are data-file mods, a JavaScript mod API, then city packs.
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
   - Other: Reference (you, 2026-11-18): peanutmow (Alice) runs an unofficial wiki, trainsworld.org, and hosts her mod there; look at how that mod is set up when designing this. The mark's entry point exists: `trainsworld.markModded("<name>")` (notes/T-3707.md); a page on another site such as trainsworld.org already marks its games.
-- T-3375 [P2] {L:region-redraws} Empty units beside metros join them in a data run
-  - Context: Rule built (world_plan metro_fill): a unit with no residents or under the floor sharing half its land border with a metro joins it. Worldwide count 57 units; shipped Vancouver, Konya, Kyiv dark now.
-  - Goal: zones replanned for CA, TR, UA and van, kon, kyi rebuilt; then BJ GM KE NP SL SO TZ before their metros build
+- T-3375 [P2] {L:region-redraws} Kyiv's empty hromadas join its zone
+  - Context: The rule is built (world_plan metro_fill) and runs at every zones plan: Canada's replan (T-1375) takes Lions Bay, Turkey's (T-2296) takes Tuzlukcu. Left: Ukraine's zones plan and a kyi rebuild for Kyiv's five hromadas (1,524 people, now in Ukraine's dead list). BJ, GM, KE, NP, SL, SO, TZ get it when their zones are planned.
+  - Goal: Kyiv's five hromadas (1,524 people) inside kyi's zone after a Ukraine zones plan.
   - Other: notes/T-3375.md
 - T-3836 [P3] {L:real-networks} Real network names in the player's language
   - Context: In-game feedback 11-20 (1795147183-e2778951, Japanese): on a real network, station and line names should follow the game's language. OSM often has name:ja and name:en. A design call for you: which languages, and what when a name has none. Reach: players on real networks in another language.
@@ -901,18 +833,16 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: A design call, 4-6 h. notes/T-3344.md, notes/T-3956.md.
 - T-3453 [P3] {L:schematic-layout} Finer schematic grid near dense cities
   - Context: Option B of T-3448, queued by you 2026-11-16 for later: make the sheet's grid finer wherever stations are dense, whatever the map's size; would also help cities squished too much. A redesign of the sheet's land and water grid, a day or more.
+  - Goal: In a big rail-joined game (one region over 600 km, like your North America save), each city is drawn at the detail it gets alone, not squashed.
   - Other: notes/T-3448.md
-- T-4814 [P2] {L:schematic-layout} Ribbons for every run's legs
-  - Context: Stage 4 of T-4809: lineBands takes legs only a return run or a pattern uses (no ribbon today), and back, tracks, backTracks and windows leave the line rows once their other readers move.
+- T-4814 [P2] {L:track-rework} Ribbons for every run's legs
+  - Context: Stage 4 of T-4809, T-4951 folded in: lineBands takes legs only a return run or a pattern (T-3970) uses, which get no ribbon today; a mirror line's return on pieces drawn track by track takes its track from rows; then back, tracks, backTracks and windows leave the line rows.
+  - Goal: Lines sharing track sit side by side on every leg their trains use, return runs and patterns included; the old line fields are gone.
   - Other: notes/T-4809.md "Readers of the old fields"
-- T-4816 [P2] {L:schematic-layout} Trains at a loop terminal drawn straight off the platform
+- T-4816 [P2] {L:track-rework} Trains at a loop terminal drawn straight off the platform
   - Context: From T-4810: where trains carry on forward at a line's end (your Tallinn loop terminal), the train standing there is drawn with half its length straight past the end of its run, off a curved platform. Needs T-4811's flag for such ends.
   - Goal: Past such an end a train is drawn along the other run's track, so it stays on the loop platform.
   - Other: notes/T-4810.md
-- T-4951 [P3] {L:schematic-layout} Return run on by-track pieces from rows
-  - Context: T-4812 draws strokes from rows, but a mirror line's run 1 on a piece drawn track by track still reads backTracks: its rows are not sent and a row gives no partner there. Send that track in the rows, then backTracks goes. No save here has such a piece, so that branch is untested.
-  - Goal: Mirror run 1's track on by-track pieces comes from rows; strokes read no backTracks.
-  - Other: notes/T-4812.md
 - T-4914 [P2] {L:track-rework} Flyover, rebuild and One way keep track connections
   - Context: After T-4826 a piece laid again by flyover or rebuild loses its track end ids, so its ends fall back to Auto's every-track rule. One way moving a single's join must move its pair too. Notes/T-4826.md.
   - Goal: Those edits leave a converted junction's pairs as they were.
@@ -924,17 +854,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A stop's pick is read only where its own node cannot serve that way (way_runs), so a tap on a second node serving the same way as the stop's own does nothing useful yet (T-4909). A pick naming a sister node would be read first; old saves' ignored picks would then count.
   - Goal: A tap on a second node serving a run's way picks it, NYC figures unchanged.
   - Other: notes/T-4909.md
-- T-4940 [P1] {L:track-rework} Spreads fit curves and short room (taking, 2026-11-30, agent spread-room)
-  - Context: You, 11-30 on 8800: placing an Island "complains about no room to spread tracks here in many cases. i think it doesnt handle curves", "roughly over half of places". W1 (T-3976) refuses where the full-speed S does not fit. Your crossover rule: the highest speed that fits, up to the track's own.
-  - Goal: An Island on a curved double or near a junction spreads with the fastest S that fits; refused only where even the 40 km/h S does not.
-  - Other: notes/T-3976.md
 - T-4941 [P2] {L:track-rework} Spread stations keep their faces through edits
   - Context: Add a track, Remove track and other edits that lay an anchor's platforms again drop their faces, so an island station loses its spread (g4d in notes/T-4758.md). Two stations side by side on pieces beside each other each work out their spread alone, so each pushes the other's tracks.
   - Goal: Add a track beside an island station keeps it spread; side platforms on two doubles side by side share one strip.
   - Other: notes/T-3976.md
 - T-4980 [P3] {L:track-rework} Last readers of ways from connections
   - Context: T-4775 left three: the station tool's one-platform pick by pointer reads the records (draw.rs own_way_pick), a vote sharing a way at an old junction station is refused instead of pinned (way_station_ops), and Use automatic way shows on every set track. notes/T-4775.md Left.
-- T-4993 [P2] {L:track-rework} 4 tracks drawn on from a double's end
+- T-4993 [P2] {L:track-rework} 4 tracks drawn on from a double's end (taking, 2026-11-30, agent quad-from-double)
   - Context: Stage G's other way round (notes/T-4758.md): the 4 button from a double's end; the end's tracks carry on into the drawn tracks nearest them, the others start from the same-way track nearest. Today the double meets all 4 by Auto.
   - Goal: A quad drawn on from a double's end comes out A A B B with no flat crossing.
   - Other: notes/T-4674.md
@@ -942,7 +868,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-4674 parts a double drawn into tracks not side by side into singles before the end. The ghost still draws one double stroke to the end (the price is right) and no dot marks the tracks picked.
   - Goal: The ghost draws the parted singles and dots on the tracks they join.
   - Other: notes/T-4674.md
-- T-4998 [P3] {L:track-rework} {after:T-3977} Platform edges drawn on the map
+- T-4998 [P3] {L:track-rework} Platform edges drawn on the map
   - Context: T-3977 stores what each platform edge is for and sets it in the station panel. The map draws no mark for it yet (after T-4828 draws the spread), and an edge added at a built station shows no price in its hover.
   - Goal: A mark on each edge in the map's station box; the added edge's price in its hover.
   - Other: notes/T-3977.md
@@ -952,10 +878,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5011 [P3] {L:track-rework} Ferry tool ghost checks a new port with the sim
   - Context: A new port drawn with the Ferry tool is made only when the line is, so a sim refusal of that port shows at finish, not on the ghost. The Station tool's port kind now previews it (T-4989); ferryDraw.ts has no worker client to ask with.
   - Other: notes/T-4989.md
-- T-5030 [P1] {L:track-rework} Crossover ends set by its two clicks (taking, 2026-11-30, agent crossover-length)
-  - Context: You, 11-30: "i dont think crossovers should be laid with one click. its much more intuitive to just click twice to set the 2 endpoints". T-3974 made the second click set the direction only and laid the full S from the first. Back to both clicks as ends; speed from the drawn S, up to the track's.
-  - Goal: A crossover drawn between two clicks ends at both; the ghost shows that S and its speed.
-  - Other: Also in the same tree: "Less tracks" becomes "Fewer tracks" (her yes). notes/T-3974.md
 - T-5035 [P2] {L:track-rework} Even gaps in the station picture
   - Context: You, 11-30: the gap between the platform boxes and the track lines in the station picture is uneven; the top platform sits too close to the first line. Platform removal on older stations moved to T-5024.
   - Goal: Even gaps above and below each track in the picture.
@@ -979,9 +901,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-3970, in 0.5: a line on several tracks each way runs one share per track. Your 11-30 pick (option C): each share is a hidden line row the sim remakes at every edit, undo and load, never shown or in undo, saved only for its rates. Stages T-5001 to T-5005.
   - Goal: No second line the player ever sees; a 6-track line runs 3 shares; quad saves and NYC figures unchanged.
   - Other: notes/T-3970.md
-- T-5001 [P1] {L:quad-track} Line figures summed before the app sees them (taking, 2026-11-30, agent share-figures)
-  - Context: Stage 1 of T-4986, any shape. The app adds a quad line's hidden twin into its figures in about ten files (pairStats, foldTwins, twinsToo, achievements, points, fares). The sim's exports give the whole line instead, after a stored baseline (figures and old-format save bytes) of a two-pair and a one-piece quad line.
-  - Goal: The app's twin folding gone; panel figures and the stored baseline unchanged.
+- T-5001 [P1] {L:quad-track} Quad twin running cost still added in the app
+  - Context: Trains, headways, rows, upkeep and the day's account now come whole from the sim and clock worker. Running cost (today.ts), the line cover (points.ts) and the fare multiple list (clockFares) still add the twin, from demand's own figures per line.
+  - Goal: No twin lookup left in running cost, cover or fare multiples; panel figures unchanged.
   - Other: notes/T-4986.md "Stages"
 - T-5002 [P1] {L:quad-track} {after:T-3335} The app sees only the player's lines
   - Context: Stage 3 of T-4986, any shape. The main thread still gets the hidden twin as a line for drawing, hiding, picking and the lines at a station. The clock worker keeps share rows for demand and fares and posts the player's lines; a share's trains, strokes and stations come under its line.
@@ -1056,19 +978,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5044 [P2] {L:workflow} Save levels handed out without conflicts
   - Context: Every save format change bumps the same level constants in save.rs and saveFile.ts, so two trees changing saves always conflict there at landing (T-4727, T-3977, T-4829 on 11-30, each needing a rebase agent). You, 11-30: file it.
   - Goal: Two trees that each change the save format land one after the other with no conflict on the level.
-- T-5045 [P2] {L:workflow} Landing knows the full Rust tests passed (taking, 2026-11-30, agent landing-tools)
-  - Context: Landing runs cargo check only. Twice on 11-30 an agent last ran the full agent_cargo.py test before its last change. A stamp from that run, keyed to the sim code it tested, would let landing refuse sim work tested on older code. You, 11-30: file it.
-  - Goal: finish refuses a sim/ tree whose last full test run predates its last sim change, naming the command to run.
-- T-5046 [P2] {L:workflow} Figure diffs in a tree use master game json (taking, 2026-11-30, agent landing-tools)
-  - Context: A new tree copies the main tree's uncommitted world-run json (market-rows, registry, zone-aliases), so a tree's NYC figure diff drifts from master's stored numbers (13,734,955.86 against 956.01, twice on 11-30) for changes that move no figures. You, 11-30: file it.
-  - Goal: A tree's NYC figure diff of a change that moves no figures matches master's stored numbers.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
   - Context: Eurostat avia_paoa gives passengers by airport per year, a published source beside Wikidata.
   - Other: notes/T-2896.md
 - T-4876 [P2] {L:airports} Airport staff rebuilds for hand packs
-  - Context: 45 airport rebuild jobs queued (notes/T-4876.md). Left: Seoul, Sapporo and the nine US metros are built hand packs that --rebuild refuses; they need a chained queue job (build_city then merge, join, gate, freeze) before t1933-us can run.
+  - Context: 45 airport rebuild jobs queued (notes/T-4876.md); t4876-ank-tr is held for the Turkey run, where Bodrum's zone retires. Left: Seoul, Sapporo and the nine US metros are built hand packs that --rebuild refuses; they need a chained queue job (build_city then merge, join, gate, freeze) before t1933-us can run.
   - Goal: Seoul, Sapporo and the nine US metros have their airports' staff in jobs.
   - Other: notes/T-4659.md
 - T-4405 [P3] {L:world-rebuild} Japan's small inhabited islands and the Kurils
@@ -1077,84 +993,47 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 Tasks that land only when a pack or country is rebuilt, grouped by that rebuild, so whoever runs it knows what rides along (2026-10-26). The two replan groups are also in notes/T-1189.md "What rides along".
 
 ### Europe's next rebuild (T-1189's Europe replan ran without these, T-2302, 2026-11-05)
-- T-785 [P3] {L:census-totals} {after:Europe rebuild} France's countryside zones
-  - Context: France's countryside needs the France module's sources.
-  - Other: notes/someday.md
-- T-771 [P3] {L:census-totals} {after:Europe rebuild} Spain module from phone trip tables and INE grid
+- T-771 [P4] {L:census-totals} {after:Europe rebuild} Spain module from phone trip tables and INE grid
   - Context: Spain would use the ministry's phone trip tables and INE's grid.
+  - Goal: Spain's trips fitted to the transport ministry's phone counts; Madrid, Barcelona, Valencia, Seville, Malaga and the 40 zones rebuilt.
   - Other: notes/someday.md
-- T-2083 [P3] {L:census-totals} {after:Europe rebuild} Eurostat 1 km census grid for the EU
-  - Context: GHSL is good in the EU, so the gain is small.
-  - Goal: Eurostat's Census 2021 1 km grid as population for every built EU country.
-  - Other: research/next-countries-data.md
-- T-853 [P3] {L:jobs-places} {after:Europe rebuild} Tertiary share for Kosovo
-  - Context: UNESCO has no tertiary share for places like Prizren.
+- T-853 [P4] {L:jobs-places} {after:Europe rebuild} Tertiary share for Kosovo
+  - Context: UNESCO has no tertiary share for places like Prizren, so its universities stand unscaled by OSM area: Prizren (piz) has 933 students for 0.9M people.
+  - Goal: Prizren's students at a national statistics figure or a neighbour's share.
   - Other: notes/someday.md
 - T-765 [P3] {L:jobs-places} {after:Europe rebuild} Work at home in archetype D packs
-  - Context: Work at home is 0 in archetype D packs.
-  - Goal: A per-country constant, which needs your call.
-  - Other: notes/someday.md
-- T-810 [P3] {L:borders} {after:Europe rebuild} Open EU border commutes too damped
-  - Context: Commutes across open EU borders are far too low at 0.05.
-  - Other: notes/someday.md
-- T-429 [P3] {L:borders} {after:Europe rebuild} Low cross-border long trips in Europe
-  - Context: Land pairs like Paris-Brussels come out low.
+  - Context: Work at home is 0 in every tier 0 row whose country module sets no share: most countries (archetype D). Eurostat LFS has EU and EFTA shares (Germany 0.10, France 0.12), ONS 0.27 for Wales, Scotland and Northern Ireland. You, 11-30: yes, cut commuters by the published share.
+  - Goal: Commuters in those countries cut by their published work-from-home share; a per-country constant, your call.
   - Other: notes/someday.md
 - T-932 [P3] {L:borders} {after:Europe rebuild} Held neighbours left off solve margins
-  - Context: Countries solved in turn leave a held neighbour off their margins.
+  - Context: Countries solved in turn leave a held neighbour off its own margins: after the GB re-solve, Ireland's bod moved 28% and mis 3% on their row sums (notes/T-928.md section 3). Each country rebuild in the queue solves with its neighbours held.
+  - Goal: Border zones keep their commuters within 5% when a neighbour is solved again.
   - Other: notes/someday.md
 Also T-1344's Paris and London items if those metros are rebuilt.
 
 ### US replan (T-1189's US part)
-- T-1019 [P3] {L:jobs-places} Schools, colleges and airports for planned US rows
-  - Context: Planned US rows lack NCES schools, IPEDS and FAA enplanements.
+- T-203 [P3] {L:jobs-places} Hospitals mapped as multipolygons get medical trips
+  - Context: enrich_medical.py asks Overpass for out geom tags, which leaves out a relation's members, so hospitals mapped as multipolygon relations are skipped in every pack, tier 0 too (overpass.polygon's note). Fixing the query lets each rebuild take them; the bed pool (hospital_beds.py pool) is redone after it (T-548).
+  - Goal: Big hospital campuses mapped as relations draw their medical visits in each rebuilt pack; the nine US metro packs re-enriched.
   - Other: notes/someday.md
-- T-1034 [P3] {L:jobs-places} Planned US rows' home end from LODES
-  - Context: Planned US rows need home ends by block.
-  - Other: notes/someday.md
-- T-142 [P3] {L:jobs-places} Private schools in US packs
-  - Context: US packs lack private schools.
-  - Other: notes/T-142.md
-- T-203 [P3] {L:jobs-places} Medical sites mapped as multipolygons
-  - Context: Medical sites mapped as multipolygon relations are skipped.
-  - Other: notes/someday.md
-- T-548 [P3] {L:jobs-places} {after:T-203} Rerun hospital beds pool after T-203
-  - Context: The bed pool predates the multipolygon medical sites fix (T-203).
-  - Other: notes/T-387.md
-- T-235 [P3] {L:jobs-places} Rerun the park draw on new population
-  - Context: T-234 changed the population the park draw uses.
-  - Other: notes/someday.md
-T-203, T-548 and T-235 re-enrich the nine US metro packs. Also T-1345's LODES lumps (T-043).
+T-203 re-enriches the nine US metro packs. Also T-1345's LODES lumps (T-043).
 
 ### China's next rebuild
-- T-985 [P3] {L:region-redraws} {after:China rebuild} Wei and Linquan solve_region wrong
-  - Context: Wei and Linquan rows carry solve_region henan though they are in Hebei and Anhui.
-  - Other: notes/someday.md
-- T-996 [P3] {L:census-totals} {after:China rebuild} GHSL population spikes in Dazhou and Benxi
-  - Context: GHSL shows spikes in these two cities.
-  - Goal: The spikes measured against T-1150's bound.
-  - Other: notes/someday.md
-- T-1232 [P3] {L:region-redraws} {after:China rebuild} osm_units.enclaves can drop land
-  - Context: Land can end up in no outline (Ninghe).
-  - Other: notes/someday.md
-- T-4918 [P3] {L:region-redraws} The rest of the Andaman Islands
-  - Context: A player asked; you, 11-30: islands get a little priority even when sparse, since people pay more attention to islands per capita. The other Andaman islands can join Port Blair's city zone. Not high priority.
-  - Goal: The inhabited Andaman Islands beyond Port Blair's are in the game, in Port Blair's zone.
+- T-4918 [P3] {L:region-redraws} Inhabited islands left out of zones
+  - Context: A player asked for the rest of the Andaman Islands; you, 11-30: islands get a little priority even when sparse, since people pay more attention to islands per capita. Also in no zone (T-2726): Lakshadweep (Agatti 6k), Con Dao 6k, Fernando de Noronha 3k, Korea's Misu-dong 7k. Each joins its nearest zone at its country's next rebuild.
+  - Goal: Those islands' people in the game, the Andamans in Port Blair's zone.
 - T-1258 [P3] {L:jobs-places} {after:China rebuild} Medical sites in China's countryside
-  - Context: China's countryside packs hold few OSM medical sites.
+  - Context: China's countryside packs hold few OSM medical sites (cnu: one hospital for 2.1M people), so in 528 of 742 packs most zones send every medical outing to a neighbour pack, 63-165 km off in the worst 25.
+  - Goal: Most medical trips stay in their own county, from a fallback such as county seats or the capped beds spread.
   - Other: notes/someday.md
 
 ### Korea's next rebuild, and Toronto's (tor was only re-solved in T-1239)
-- T-1243 [P3] {L:census-totals} {after:Korea rebuild} Korea's registration counts for plan rows
-  - Context: Plan rows need resident registration counts by si-gun-gu; the same counts would be Korea's tier 0 hook (T-564; Canada's DA population is done, T-1239).
-  - Goal: Those counts in the plan rows and as Korea's tier 0 hook.
-  - Other: notes/someday.md; notes/T-555.md
 Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto airport (T-283).
 
 ### Russia's build (held)
 - T-791 [P3] {L:jobs-places} {after:Russia rebuild} Moscow's jobs are too even
-  - Context: You said it was "definitely noticeable". Russia is built (T-2295) on tier 0's job proxy.
-  - Goal: A general change to the job proxy that makes Moscow's jobs uneven.
+  - Context: You said it was "definitely noticeable". Russia is built (T-2295) on tier 0's job proxy (30% GHSL non-residential volume, 50% OSM job places, 20% people). Moscow is not among T-2297's 61 census rows, so it needs a rebuild of its own.
+  - Goal: Moscow's jobs bunched in the centre and business districts as Mosstat's okrug figures are, by a proxy change for big cities.
   - Other: notes/someday.md
 
 ### The next data batch on every pack
@@ -1165,11 +1044,9 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
-- T-578 [P3] {L:jobs-places} {after:pack rebuild} Older tier 0 packs on current job rules
-  - Context: Paris, London, Sao Paulo and Japan packs predate the current job rules.
-  - Other: notes/someday.md
-- T-315 [P3] {L:jobs-places} {after:pack rebuild} Tier 0 universities matched by name
-  - Context: Tier 0 universities are not matched to Wikidata.
+- T-315 [P3] {L:jobs-places} {after:pack rebuild} Tier 0 universities sized by their own enrolment
+  - Context: Few OSM campuses carry a Wikidata id (4 of 63 in Toronto's tier 0 test), so most are sized by area: 20% too many students there, 10.7% on the wrong campus. The 228 US rows could take IPEDS enrolments as the built US packs do (T-1019).
+  - Goal: Students on the right campuses: OSM campuses matched to Wikidata universities by name, IPEDS in US rows.
   - Other: notes/T-315.md
 
 ## Someday
