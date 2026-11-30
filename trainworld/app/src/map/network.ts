@@ -27,6 +27,7 @@ import { bridgeEnds, PASS_LEAD_M, passBow, PLATFORM_POINTS, platformPoints, plat
 import { planStrokes, strokesOfPieces, type StrokeKind, type StrokeMode, type StrokePiece } from "./strokePost";
 import { oneWayTrackChevrons, oneWayTrackRuns, trainChevrons, type OneWayEdge } from "./oneWayMarks";
 import { stationOutside } from "./stationSide";
+import { F_MEMBER } from "./strokeSlots";
 import { META_PER_LINE, ROW_SLOT, profileLine, profileOf, profileRun } from "./profiles";
 
 /** A bus line's `lineCars` (T-1464): one car of this share of a train car's 20 m (a bus is 12 m),
@@ -2872,7 +2873,9 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     const e = s.edges[i];
     const given = parts[i];
     const sg: ArrayLike<number> | undefined = speedParts?.[i];
-    const flags = (e.built ? 0 : F_BLUEPRINT | (e.off ? F_OFF : 0)) | (e.hsr ? F_HSR : 0) | (e.kind ? F_TRAM : 0) | (e.kind === 4 ? F_BUSWAY : 0) | (e.tracks === 1 && splits.ends.has(e.id) ? F_SPLIT : 0);
+    const planned = e.planned ?? NO_TRACKS, plannedKey = planned.join(",");
+    const apart = e.tracks === 2 && (!!e.ways || planned.length > 0) && e.kind !== 4;
+    const flags = (e.built ? 0 : F_BLUEPRINT | (e.off ? F_OFF : 0)) | (e.hsr ? F_HSR : 0) | (e.kind ? F_TRAM : 0) | (e.kind === 4 ? F_BUSWAY : 0) | (e.tracks === 1 && splits.ends.has(e.id) ? F_SPLIT : 0) | ((e.tracks > 2 || apart) && e.kind !== 4 ? F_MEMBER : 0);
     // each track at its own offset (T-3955); a busway is one road, never two tracks parting
     const split = e.tracks === 1 ? splits.ends.get(e.id) ?? null : null;
     const own = [e.a, e.b].flatMap((x, k) => (e.tracks > 1 && (splits.stations.has(x) || splits.full.has(x)) ? [k] : []));
@@ -2880,8 +2883,6 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     const held = e.kind !== 4 ? heldAt(i, s.edges, parts, endsAt) : null, hk = heldKey(held);
     const splitKey = split ? `${e.lengthM}|` + split.map((x) => `${+x.a},${x.p},${x.lead}`).join("|") : "";
     // T-4085: a track still in the blueprint on constructed track is drawn on its own, as blueprint
-    const planned = e.planned ?? NO_TRACKS, plannedKey = planned.join(",");
-    const apart = e.tracks === 2 && (!!e.ways || planned.length > 0) && e.kind !== 4;
     const flagsOf = (t: number) => (planned.includes(t) ? flags | F_BLUEPRINT : flags);
     let c = cache.edges.get(e.id);
     if (c && c.a === e.a && c.b === e.b && c.flags === flags && c.apart === apart && c.planned === plannedKey && sameArray(c.offs, offs) && c.held === hk && c.split === splitKey && (c.given === given || sameFloats(c.pts, given))) {
@@ -2910,7 +2911,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
         if (segFlags) while (segFlags.length < b.count) segFlags.push(flagsOf(j + 1));
       }
       const ramps: number[] = [];
-      rampMarks(own, e.built ? 0 : 1, ramps, e.tracks === 2 ? 2 : 1, e.kind ? 1 : e.hsr ? 2 : 0);
+      rampMarks(own, e.built ? 0 : 1, ramps, e.tracks >= 2 ? 2 : 1, e.kind ? 1 : e.hsr ? 2 : 0);
       const kt = b.keepTrack(), strokes: TrackStrokes = segFlags ? { ...kt.strokes, flags: Float32Array.from(segFlags) } : kt.strokes;
       c = { given, pts: own, edge: e.id, colour: TRACK, a: e.a, b: e.b, flags, offs, apart, planned: plannedKey, held: hk, split: splitKey, ...lp, src, strokes, ramps: ramps.length ? ramps : NO_RAMPS, speedGiven: sg, vmin: e.vminKmh, speed: speedsOf(src, kt.speed), train: NO_TRAIN };
     }

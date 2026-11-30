@@ -4,8 +4,11 @@
 // free are written. Where the room there is too small, the nearest stretch with room enough is laid out again, and
 // only when the whole set has too little is it laid out afresh in larger buffers.
 
-/** a slot no segment holds: the stroke shader draws nothing for it (a bit past every `F_` flag, network.ts) */
+/** a slot no segment holds: the stroke shader draws nothing for it (a bit no other `F_` flag of network.ts uses) */
 export const F_HOLE = 32768;
+/** T-4704: one track of a piece drawn track by track (3 or more tracks, or a double running ways of its own): bare track
+ * drawn as wide as a double's far out, and no narrower than the gap to its neighbour close in, so the tracks meet until they part */
+export const F_MEMBER = 65536;
 
 /** where a set's segments are: per block its first segment and the slot it is in, both increasing; block k holds
  * the segments up to block k + 1's first. `count` segments, `end` the slots drawn (to the last block's end),

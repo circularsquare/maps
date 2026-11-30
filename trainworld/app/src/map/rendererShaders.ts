@@ -7,7 +7,7 @@ import { PROFIT_STOPS, rgb, SPEED_STOPS } from "../game/palette";
 import { PSI_PER_UNIT } from "./geo";
 import { BAND_M_RANGE, BAND_RANGE, BAND_SHARE } from "./lineBands";
 import { PROJECT_GLSL } from "./gl";
-import { F_HOLE } from "./strokeSlots";
+import { F_HOLE, F_MEMBER } from "./strokeSlots";
 import { LEVEL_SHOWN_GLSL, MODE_BIT } from "./visibility";
 import { LEVEL_OF_GLSL } from "./levelCode";
 import { LEVEL_MAX } from "../game/types";
@@ -242,12 +242,16 @@ void main() {
   // (Anita: no thickening before the tracks show); further out it is single track's width
   bool split = (flags & 8192) != 0;
   float lfw = split ? lfm * t : lfm;
+  // T-4704: one track of a piece drawn track by track: bare track is drawn as wide as a double's far out (never as single track),
+  // and no narrower than the gap to its neighbour close in, so the tracks meet until they part
+  bool member = (flags & ${F_MEMBER}) != 0 && u_kind == 0 && !ghost && !placement;
+  float lfd = member ? 1.0 : lfw;
   bool bpShape = bpTrack || bpLine || ghost;
   float lt = (blueprint && !placement) || ghost ? u_lanes.w : u_width.z * (tram ? ${TRAM_WIDTH.toFixed(2)} : 1.0);
   float tw = tram ? ${TRAM_WIDTH.toFixed(2)} : 1.0;
   // (T-3580: a line's Traffic view width is its riders' alone, the same on single and double track)
   bool trafficLine = u_kind == 1 && u_band_traffic == 1;
-  float tk = tram || turnback || passing || trafficLine ? 1.0 : mix(mix(${SINGLE_WIDTH.toFixed(2)}, ${DOUBLE_WIDTH.toFixed(2)}, lfw), 1.0, u_lanes.z);
+  float tk = tram || turnback || passing || trafficLine ? 1.0 : mix(mix(${SINGLE_WIDTH.toFixed(2)}, ${DOUBLE_WIDTH.toFixed(2)}, lfd), 1.0, u_lanes.z);
   float core = bpShape ? u_bp.x * tw * tk + 2.0 * u_bp.y : u_width.x * tw * tk;
   int id = gl_VertexID;
   float along = float(id & 1);
@@ -295,7 +299,7 @@ void main() {
     float gap = t * (G - lt);
     // (a split takes single track's widths and its tracks part with the gap, so it opens out of
     // single track's width instead of jumping to the pair's)
-    float wl = lfm > 0.0 && !split ? 0.5 * (max(core, G + lt) - gap) : mix(core, lt, t);
+    float wl = lfm > 0.0 && !split ? 0.5 * (max(core, G + lt) - gap) : mix(member ? max(core, G + 1.0) : core, lt, t);
     float half_ = 0.5 * (gap + wl);
     lane_off = split ? t * half_ : half_;
     float band = max(core * (bpShape ? 1.0 : wmul), lfw * 2.0 * half_ + wl);
@@ -310,6 +314,7 @@ void main() {
       : wl;
     if (u_cap > 0.0 && u_lane_mode > 1) w = min(w, 0.5 * u_cap);
   }
+  if (member && u_lane_mode == 0) w = max(w, G + 1.0 + extra + (bpTrack ? (u_casing > 0.0 ? 2.0 * u_bp.y : 0.0) : cas));
   // T-3378: a built busway is one road as wide as double track's two tracks (G + lt) once they would part
   if (busway && u_kind == 0 && (u_lane_mode == 0 || u_lane_mode == 2) && !bpShape && !ghost) w = max(w, G + lt + extra + cas);
   if (u_cap > 0.0) w = min(w, u_cap);
@@ -321,7 +326,7 @@ void main() {
   float faint = clamp(w, 0.05, 1.0);
   float floorPx = 1.0;
   if (u_kind == 0 && !(tram || turnback || passing)) {
-    floorPx = mix(1.0, ${DOUBLE_FLOOR_PX.toFixed(1)}, lfw * (1.0 - u_lanes.z));
+    floorPx = mix(1.0, ${DOUBLE_FLOOR_PX.toFixed(1)}, lfd * (1.0 - u_lanes.z));
     // a blueprint's middle and a ghost's inner layer sit between rails of their own
     if ((bpShape && u_casing <= 0.0 && !ghost) || (ghost && u_ghost_layer == 2)) floorPx = max(1.0, floorPx - 2.0 * u_bp.y);
   }
