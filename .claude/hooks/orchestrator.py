@@ -88,6 +88,20 @@ def session_start(data):
     print(" ".join(msg))
 
 
+_USAGE_KEYS = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens")
+
+
+def usage_tokens(u):
+    """Context size of one model reply from its usage block. The top-level fields are summed over every iteration
+    of the reply, so a reply that called the advisor counts its prompt twice (before and after the call) plus the
+    advisor's own read of the whole conversation: 414k shown at a real 208k (T-4912). The context is the last
+    plain "message" iteration's input and output; replies without iterations use the top-level fields."""
+    its = [i for i in (u.get("iterations") or []) if isinstance(i, dict) and i.get("type", "message") == "message"]
+    if its:
+        u = its[-1]
+    return sum(u.get(k) or 0 for k in _USAGE_KEYS)
+
+
 def context_tokens(transcript):
     """Context size of the latest main-thread reply, read from the end of the transcript."""
     try:
@@ -107,8 +121,7 @@ def context_tokens(transcript):
         if entry.get("isSidechain") or entry.get("type") != "assistant":
             continue
         u = (entry.get("message") or {}).get("usage") or {}
-        return sum(u.get(k) or 0 for k in ("input_tokens", "cache_creation_input_tokens",
-                                            "cache_read_input_tokens", "output_tokens"))
+        return usage_tokens(u)
     return 0
 
 
@@ -568,8 +581,7 @@ def agent_context(transcript):
         if entry.get("type") != "assistant":
             continue
         u = (entry.get("message") or {}).get("usage") or {}
-        total = sum(u.get(k) or 0 for k in ("input_tokens", "cache_creation_input_tokens",
-                                             "cache_read_input_tokens", "output_tokens"))
+        total = usage_tokens(u)
         if total:
             return total
     return 0
