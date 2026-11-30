@@ -1,18 +1,18 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session f20f7632-defa-49bd-bfdc-47f16867b19b, name maps-75, account 2 (claude2), since 2026-11-29 23:31 UTC
-Updated: 2026-11-30 01:17 UTC.
-diary notes/handoff-log.md. Her time UTC-5. Core cap 14 (her word 11-28 19:45 her time); ask before raising.
+Updated: 2026-11-30 02:35 UTC.
+diary notes/handoff-log.md. Her time UTC-5. Core cap 12 since 11-30 01:39 UTC (her word: "for a few hours"); 14 again only when she says.
 
 Her messenger: maps-a2 (remote control, no Code Mode). Answer its "From Anita:" messages by SendMessage to it.
 
 ## Next
-0. maps-75 since 23:31 UTC. Landed 11-30 so far: T-4869, T-4792/94, T-4873, T-4728 (test, then the weekend limit), rqfail queue fixes, T-4774/T-4857 (st4774), T-4872, T-4653, T-4770/T-4772 (st4770), T-4820, T-4704, T-4875, T-4767 (frz4767), T-4878, T-4876 (45 airport jobs + 60 GB disk floor), T-4797, notes for T-4761, T-3958, T-4877. Server deploy of the save check done 00:29 (T-4866), shonei-server main pushed.
-1. 8800 rebuild at 241541c3b running (snap8800, log in my scratchpad); then smoke on 8800 and drop the hold on t4686-ph-keep in notes/rebuildq.json. Rebuild queue runner restarted 01:06 with the disk rule (pid 21592 .cmd in scratchpad). t4823 (TH/KG/VN census configs) lands after its ask (a-53); its plan jobs hold until it lands.
-2. Track: rules notes/track-single-unit.md; plan notes/T-4758.md "The order". Running: t4776 (T-4776 second agent: old_quads test switch, partner_back fix, app side), t3974 (T-3974 second agent, crossovers), t4871 (shift-click remove one track; rebases after T-4797), t4877b (T-4877 station off a count change, her yes), t4849 (blueprint platforms), t4818, t4879 (route hang). Next up: T-4773, T-3976, T-4874, T-4754, T-4795 (wiki lines only).
-3. My calls told her 11-30: doubles keep the running side's ways unless set; no Side by side / By direction picker on the 4 button; crossover length from the rule (about 170 m at 160 km/h); T-4874 no 22 m floor on wide-piece station boxes; quad 16 m wide before parting (T-4704).
-4. Open with her: a-53 TH/VN/KG census rebuilds. Strings acked: T-4774, T-4878; T-4770's refusal text goes with T-4877.
-5. T-4876 left: Seoul, Sapporo and nine US metros need a chained queue job before t1933-us. AWS given up (DECISIONS 11-30).
+0. maps-75 cycling at ~02:35 UTC (context 500k). Landed 11-30 (since 23:31): T-4869, T-4792/94, T-4873, T-4728 (+weekend limit), rqfail queue fixes, T-4774/T-4857, T-4872, T-4653, T-4770/T-4772, T-4820, T-4704, T-4875, T-4767, T-4878, T-4876, T-4797, T-4871, T-4818, T-4849, T-4874, T-4879, T-4880, T-4795, notes T-4761/T-3958/T-4877. Server save check deployed 00:29 (T-4866). 8800 rebuilt at 241541c3b 01:23, smoke passed; rebuild 8800 again after the next round.
+1. Landing now (my detached scripts; check `git log`): t4877b (T-4877 station off a count change, her yes) and t4773 (T-4773 a button per platform), each after its tree's own WASM rebuild. If either failed: `python trainworld/tools/agent_cargo.py wasm` in the tree, then finish. Land in rounds (--and) until T-4881 lands.
+2. Running: t4776 (T-4776 2nd agent: old_quads test switch, partner_back fix, app side), t3974 (T-3974 2nd agent: crossovers, step 0 done), t4754 (T-4754 fractional levels; save format change: saves review before landing, server check must follow), t4559 (T-4559 timetable switch-on; Belgrade diff goes to her before landing), t4881 (T-4881 WASM rebuild out of the landing lock). Up next: T-4827, T-3976 (collides with t4754/t4776 files), T-4870, T-4760 (no live run), T-4721.
+3. Rebuild queue runner restarted 01:06 with the 60 GB disk rule (.cmd in maps-75's scratchpad); 45 airport jobs (T-4876) and t4686-ph jobs (hold released) queued. T-4876 left: chained job for Seoul, Sapporo, nine US metros. t4823 tree (TH/KG/VN census configs) waits for her answer (a-53) before landing.
+4. My calls told her 11-30: doubles keep the running side's ways unless set; no layout picker on the 4 button; crossover S length from the rule, speed per her 11-29 rule; no 22 m floor on wide-piece station boxes; quad 16 m wide before parting.
+5. Open with her: a-53 TH/VN/KG census rebuilds; T-4871 Shift on built track still asks (I'd keep) and its hover string "Shift+click to remove one track"; test T-4877 on 8800 after the next rebuild. AWS given up (DECISIONS). Core cap 12 for "a few hours" from 01:39 UTC.
 
 ## Her words
 - 11-30 ~00:20-01:14 UTC: weekend limits yes; server deploy yes (done); tram track over water stays ramped (asked 4 times before: "please close the task"); no slowing at level crossings; tail tracks out of 0.5, later; one-way row "will stop" yes; T-4774 strings fine; T-4877 move stations off count changes yes; old crossovers as plain single fine, no money check; keep rebuilds here; give up on AWS ("they dont approve us, they dont get our business").

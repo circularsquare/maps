@@ -1,6 +1,14 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-4773 [P1] {L:track-rework} Pick platforms on every platform (2026-11-29): One Pick platforms button per platform on stations with several platforms a way; a click moves the line's pick, other stops following where trains keep their track, refused where nothing reaches it. notes/T-4773.md.
+- T-4877 [P1] {L:track-rework} Stations stand clear of track count changes (2026-11-29): A station where track counts change moves onto the side with more tracks (a way change, Add a track, the station tool); notes/T-4877.md.
+- T-4879 [P2] {L:track-rework} Route finding hangs after an undone new line (2026-11-29): the flyover search for J3 stops 3 km out along the route; the fuzz replay route answers in 0.14 s instead of hanging (notes/T-4879.md)
+- T-4874 [P1] {L:track-rework} Station box on a wide piece fits its own tracks (2026-11-29): A station's box, ghost and click box on a piece of 3+ tracks cover only its own tracks plus 4 m past each; no 22 m floor (ST_SPAN flag, shader and CPU twin). notes/T-4874.md.
+- T-4849 [P1] {L:track-rework} Blueprint tracks take platforms when placing a station (2026-11-29): Blueprint tracks on a piece of 3+ take platforms from the station tool; kept through edits, charged and served at Construct. notes/T-4849.md.
+- T-4795 [P1] {L:quad-track} What two pairs and by direction are for (2026-11-29): Wiki Tracks page says what side by side (A B A B) and by direction (A A B B) are for and how to get each.
+- T-4880 [P1] {L:workflow} A landing never writes over a newer master (2026-11-29): Landing builds its commit on the master it checked; a master that moved makes the fast-forward refuse and the landing rebases and goes again (up to 4 times). notes/T-4880.md.
+- T-4818 [P2] {L:track-rework} Nobody boards at a one-way end on a loop (2026-11-29): A run's first stop at a one-way end is passed only where the train turns back before its next stop; round a one-way loop both runs stop at both ends.
 - T-4871 [P2] {L:track-rework} Shift-click removes the single track under the cursor (2026-11-29): Shift+click with the Delete tool removes the one track under the pointer, its ghost showing that track alone; built track asks as before. notes/T-4871.md.
 - T-4728 [P3] {L:timetables} Weekend track limit uses other lines' weekday trains (2026-11-29): Weekend track limits (cells, red headway, hand-count cap, weekend headway clamp) count the other lines' weekend trains.
 - T-4797 [P1] {L:track-rework} Remove one track of any count (2026-11-29): Remove takes one track off a piece of any count: others keep keys, ways and joins, a station across it keeps their platforms, picks follow; Rust test and one game run (4 to 3 with a station).

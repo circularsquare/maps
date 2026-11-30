@@ -24,12 +24,12 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: The car across a zone line now drives as the local car does (her 11-29 yes): the Tzeachten reserve's rail share fell from 33% to 11%. Commutes across a line still choose only rail or car, so short ones skip the walking local commutes take.
   - Goal: Commutes across a zone line walk under the local walk reach as local commutes do, checked on the Tzeachten reserve.
 - T-4724 [P3] {L:station-placement} Station name dots missing while placing a station
-  - Context: Real-station rings stayed off for good after one failed regions.json load (cached failure); now retried on the next pan. The player's own cause is unconfirmed: server data and the build were unchanged. Reach: one report.
+  - Context: Cause found and fixed on master (63ad06282): a failed regions.json or lines.json load was cached for the page, so real-station rings stayed off. Left: the Japanese Safari player (or another) confirms rings return on this build; if not, check Safari handling of patientFetch's rebuilt Response.
   - Goal: She or another Safari player sees the rings back on the next build.
 - T-4727 [P1] {L:track-drawing} {after:T-4826} Single track off a double can't branch straight
   - Context: A player on Discord (11-27, with pictures): branching a single track off a double, the helper circle is tangent to the double's centreline, not the one track's, so a straight branch can't be built; making the first segment look straight costs speed and bends the second. Track rework may change this. Reach: anyone branching off double track.
   - Goal: A branch leaves the track it starts on, straight when drawn straight.
-- T-4754 [P2] {L:track-drawing} Track levels in 0.2 steps
+- T-4754 [P2] {L:track-drawing} Track levels in 0.2 steps (taking, 2026-11-29, agent t4754)
   - Context: You, 11-29: players want fractional heights so a ramp can span more than one segment while turning. Junctions and stations need fractions too: a new save format, about 150 min (notes/T-4711.md). Shift-click in Any level mode only.
 - T-4758 [P1] {L:track-rework} Track rework design for 0.5
   - Context: You, 11-29 ~22:10: "absolutely single track is only real unit". Plan reworked so every rule is per track: connections saved track to track, stations across any adjacent tracks, platforms that take room, any count under Advanced. All track configuration is in 0.5 (your 22:35); Gemini's review folded in (T-4831). About 2,330-3,680 minutes of one agent left, plus five design-first tasks.
@@ -38,7 +38,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: You, 11-29, on "every track connects to every same direction track": not sure you like it. Every meeting a tool makes is saved as connections from one track end to another; nothing is worked out later. Old saves keep theirs until an edit touches the junction.
   - Goal: A double branching off a quad joins only the two tracks nearest it; NYC figures identical.
   - Other: notes/T-4758.md "New and reopened stages" (J)
-- T-4827 [P1] {L:track-rework} {after:T-4773} One station across tracks of several pieces
+- T-4827 [P1] {L:track-rework} One station across tracks of several pieces
   - Context: You, 11-29: a station on any 2 adjacent singles. Stage C covers one piece; this spans pieces side by side (old two-pair quads, doubles drawn beside each other) as one station, a line's platform picked per way. Covers T-4715.
   - Goal: One click puts one station across an old two-pair quad's four tracks.
   - Other: notes/T-4758.md "New and reopened stages" (S)
@@ -76,6 +76,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Stage 1 is in flow4760's tree: one WASM rebuild per landing round, checks after the rebase, a continue command for conflicts, an exclusive landing lock with merge windows, snap8800 picking a fitting freeze. Left: Gemini's point 6, a run commits its tracked outputs when it ends, then freezes, so the main tree's json is dirty only during a run.
   - Goal: A finished run leaves no uncommitted game json in the main tree, and its freeze matches master's committed json.
   - Other: research/workflow-review-fable-2026-11-29.md and Gemini's take on it, research/workflow-review-gemini-on-fable-2026-11-29.md (drops the branch-only items, adds lock races, checks before the rebase, the early changelog move).
+- T-4881 [P1] {L:workflow} {after:T-4880} Landings stop waiting on the WASM rebuild (taking, 2026-11-29, agent t4881)
+  - Context: 11-30: every landing that changes sim/ rebuilds the main tree's WASM inside landing.lock, about 5-15 minutes at a 12-core cap. Landings of notes, wiki or tools queued behind them and three gave up after 30 minutes.
+  - Goal: The lock frees once the commit is in; the WASM rebuilds under its own lock, which only freezes, snap8800 and app landings after a sim change wait for.
 - T-4562 [P3] {L:region-redraws} Ankara takes in Sincan
   - Context: Spec, dry runs and a one-script job (notes/T-4562/kit/ankara.ps1) are ready, and PR 45's code is in. Waits for the packs lock: batch3764's country builds hold it. Needs a night run, about 4 h with PR 45.
   - Goal: Sincan retired into Ankara and shipped after the Turkey join, PR 46 credited; PR 45's rows rebuilt in the same run.
@@ -492,7 +495,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Design done, no code yet (agent t3974, 11-30). A crossover is a single linked at both split nodes to the picked track's halves; the S is laid for the track's own speed, its speed kept as the piece's limit. Next: capture an old crossover save as test data, then build, convert old saves, remove the T-338 tool.
   - Goal: A single drawn between the two tracks of a same-way double is a crossover a line takes, priced as single track; old saves' crossovers keep their trip figures.
   - Other: Turnback crossovers: T-4798. notes/T-4758.md "Crossovers"; notes/T-3974.md
-- T-3975 [P1] {L:track-rework} {after:T-3974 and T-4773} Build crossovers offer
+- T-3975 [P1] {L:track-rework} {after:T-3974} Build crossovers offer
   - Context: Your follow-up on decision 8, in 0.5 (your 11-29): when a line can't reach a track for lack of crossovers (a Pick platforms click, the fifth track's line), the refusal offers to build them in sensible spots, as a blueprint with its cost, in one click.
   - Goal: The fifth track's line and a stop on the far tracks of 4 each work in one click.
   - Other: Files: a crossover placer in the sim, issues.ts, the stop UI. notes/T-4758.md "Crossovers"
@@ -768,7 +771,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Your 11-27: single-train moves, a 90 s minimum gap between lines at shared stops and an auto-space option per line land in one release with the real-gap waits (T-4514). 16 of 18 stages landed, all switched off until T-4559; a Belgrade group edit with auto-space everywhere takes 23.6 ms. Left: T-4559, T-4560.
   - Goal: The last three stages landed and everything switched on; closes with T-4560.
   - Other: notes/T-4511.md
-- T-4559 [P2] {L:timetables} Switch on waits, gap and controls
+- T-4559 [P2] {L:timetables} Switch on waits, gap and controls (taking, 2026-11-29, agent t4559)
   - Context: Stage 17 of 18 (T-4511). Everything goes on together. Estimates: Belgrade -3.9% rail trips with the gap, -2.2% with auto-space on every line, against -4.7% for the waits alone; NYC unchanged.
   - Goal: You see Belgrade's figure diff before it lands; NYC to the bit; edits within 10% of master's. 1-1.5 h.
   - Other: notes/T-4511.md "Stages"
@@ -937,12 +940,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Your TODO.md, 11-20, from player suggestions: "station logo?? paint it?" Design for you first.
 
 ## Track and trains
-- T-4773 [P1] {L:track-rework} Pick platforms on every platform
-  - Context: Stage 3 of T-4758: one Pick platforms button per platform, buffer-stop terminals included.
-  - Other: notes/T-4758.md "Stage 3"
 - T-4775 [P1] {L:track-rework} {after:T-4826} Bundle directions from what connects in
   - Context: Stage E of T-4758, your 11-29: a bundle of 3+ tracks takes each track's way from what it connects to (AB into the outer pair, AB into the middle: AABB); old saves pinned so they run as before. Reviewed by Gemini.
-  - Other: notes/T-4758.md "Stage E"
+  - Other: The Tracks wiki paragraph "Two pairs or by direction." (T-4795) already says unset tracks take their way from what they join: check it at landing. notes/T-4758.md "Stage E"
 - T-4776 [P1] {L:track-rework} The 4-track button as one piece (taking, 2026-11-29, agent t4776)
   - Context: Part built (tree t4776, notes/T-4776.md): the sim lays one 4-track piece, curves and beside spacing done, new tests pass. Left: old-quad tests set old_quads, the OneTrackStop fix in partner_back (stations on the middle two tracks refuse lines), the app ghost and free station, docs, checks.
   - Goal: The 4 button lays one piece; a station at the quad's middle takes a line; old quads carry on as pairs; NYC figures identical.
@@ -951,10 +951,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Idea 3 of research/track-systems-comparison.md, in 0.5 (your 11-29): a line that goes a long way around for want of a crossover is told nothing. The Build crossovers offer comes up too when its route takes 1.5 times as long as with crossovers, or 2 minutes more.
   - Goal: A line forced around a loop by a missing crossover is offered one at its stop click.
   - Other: notes/T-4758.md "Crossovers"
-- T-4795 [P1] {L:quad-track} What two pairs and by direction are for
-  - Context: Idea 5 of research/track-systems-comparison.md. My call 11-30: the 4 button gets no Side by side / By direction choice, since directions come from what connects (your 11-29: AB into the outer tracks and AB into the middle makes AABB); the two layouts get wiki lines instead.
-  - Goal: Wiki lines on the Tracks page say what side by side and by direction layouts are for.
-  - Other: notes/T-4758.md "Hovers", choice 16
 - T-4796 [P1] {L:passing-tracks} {after:T-3972} Passing tracks at any station
   - Context: You, 11-29, on "Passing tracks aren't needed where two platforms serve the same way.": "if someone wants to add passing tracks they should be able to add a passing track i guess". That refusal goes; the button works where two platforms already serve a way.
   - Goal: Add passing tracks on a 4-track A A B B station gives 6 tracks, a platform on each new one.
@@ -1052,27 +1048,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-4810: where trains carry on forward at a line's end (your Tallinn loop terminal), the train standing there is drawn with half its length straight past the end of its run, off a curved platform. Needs T-4811's flag for such ends.
   - Goal: Past such an end a train is drawn along the other run's track, so it stays on the loop platform.
   - Other: notes/T-4810.md
-- T-4818 [P2] {L:track-rework} Nobody boards at a one-way end on a loop (taking, 2026-11-29, agent t4818)
-  - Context: A line Peetri ring to Raudsudame around a one-way loop leaves Raudsudame without stopping (T-4748's end rule assumes the train reverses further on), so nobody rides from Raudsudame to Peetri ring.
-  - Goal: The end rule applies only when the run turns back before its next stop.
-  - Other: notes/T-4817.md
-- T-4849 [P1] {L:track-rework} Blueprint tracks take platforms when placing a station (taking, 2026-11-29, agent t4849)
-  - Context: The ghost now asks again for each track pointed at and keeps its look while the pointer moves (tree st4774, shown in a game run 11-29). Left: a track still in the blueprint gets platforms like a built one, ready at Construct; this needs net/stations.rs and world.rs, held in tree st4770 until T-4772 lands.
-  - Goal: A station placed over blueprint tracks of a 15-track piece gets platforms there; existing stations keep theirs through Add a track.
 - T-4870 [P2] {L:track-rework} Every track and station ghost matches the click
   - Context: Your 11-29: "theres lots of ghosts that dont match up with what actually happens after you click. we should eventually sequentially go through all of these track/station ghosts and make sure they line up." Station placement ghosts also flicker, disappearing and reappearing (sent to T-4849's agent).
   - Goal: Each track and station tool's ghost, one by one, shows exactly what its click does, with no flicker; listed in notes.
-- T-4874 [P1] {L:track-rework} Station box on a wide piece fits its own tracks
-  - Context: T-4857 puts a station's box over its own tracks on pieces of 3 or more tracks, but keeps it at least 22 m wide, so a 2-track station on a 15-track piece also covers about two tracks either side. My call, single track being the unit: no 22 m floor on pieces of 3 or more tracks.
-  - Goal: A 2-track station's box on a 15-track piece covers its 2 tracks and 4 m past each, ghost and click box alike.
-  - Other: notes/T-4857.md
-- T-4877 [P1] {L:track-rework} Stations stand clear of track count changes (taking, 2026-11-29, agent t4877b)
-  - Context: Account in notes/T-4877.md: the refused case is a station on the point where track counts change (3+ pieces never hold one). No save has one; Add a track up to a station where track kind changes hits it (3 in her Helsinki save). T-4826 won't remove it. Fix: such a station moves onto the side with more tracks.
-  - Goal: No way change or added track is refused at any station; NYC figures identical.
-- T-4879 [P2] {L:track-rework} Route finding hangs after an undone new line (taking, 2026-11-29, agent t4879)
-  - Context: Found by T-4166's AWS edit fuzz on NYC: turning a track's way, a line look, a new line, then undo, makes the next route search run past 30 s. Replay in notes/T-4166-route-hang.txt.
-  - Goal: The four-step replay's route search answers in normal time, and the cause is fixed for its cousins.
-  - Other: notes/T-4166-route-hang.txt
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).

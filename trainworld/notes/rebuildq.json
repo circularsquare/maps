@@ -886,8 +886,7 @@
         "plan"
       ],
       "est_min": 1,
-      "note": "run first; refuses if kpa is not a shipped zone row",
-      "hold": "orchestrator: after the Istanbul run exit steps (commit its json, land frz4767, snap8800); then remove this hold"
+      "note": "run first; refuses if kpa is not a shipped zone row"
     },
     {
       "task": "T-4686",

@@ -3,6 +3,56 @@
   "line": "",
   "items": [
     {
+      "id": "c137",
+      "text": "fixed the game freezing while drawing a long straight branch from double track",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4879",
+      "by": "t4879",
+      "at": "2026-11-30T02:02:00Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c136",
+      "text": "stations can be placed on tracks still in the blueprint, their platforms ready at Construct",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4849",
+      "by": "t4849",
+      "at": "2026-11-30T01:44:37Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c135",
+      "text": "fixed trains not stopping at the end of a line that runs round a one-way loop",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4818",
+      "by": "t4818",
+      "at": "2026-11-30T01:30:21Z",
+      "rev": 2,
+      "area": "scheduling",
+      "fix": true,
+      "reworded": "fixed trains not stopping at the end of a line that runs around a one-way loop",
+      "changed": "2026-11-30T01:41:50Z"
+    },
+    {
+      "id": "c134",
+      "text": "added Shift+click with the Delete tool to remove one track",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4871",
+      "by": "t4871",
+      "at": "2026-11-30T01:29:22Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
       "id": "c133",
       "text": "fixed a line's weekend train limit counting other lines' weekday trains",
       "edited": null,
