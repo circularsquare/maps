@@ -1527,11 +1527,11 @@ function sendNodePreview(seq: number, out: Float64Array) {
 // T-2710: the script has loaded (every import with it); the page posts its held messages on this
 send({ kind: "booted" });
 
-/** T-3963: `TrackApi::station_pick` with each track's platform ends in local units (6 numbers a track after 2). */
+/** T-3963: `TrackApi::station_pick` with each track's platform ends in local units (7 numbers a track after 2: ends, way, state, offset). */
 function stationPickLocal(v: Float64Array): number[] | undefined {
   if (v.length < 2) return undefined;
   const out = Array.from(v);
-  for (let k = 2; k + 5 < out.length; k += 6) {
+  for (let k = 2; k + 6 < out.length; k += 7) {
     [out[k], out[k + 1]] = packLocal(out[k], out[k + 1]);
     [out[k + 2], out[k + 3]] = packLocal(out[k + 2], out[k + 3]);
   }

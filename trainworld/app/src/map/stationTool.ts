@@ -23,7 +23,7 @@ import { type TrackEdge } from "../game/types";
 import { circleOnScreen } from "./curveCircle";
 import { stationOutside } from "./stationSide";
 import { splitsAt } from "./terminalBays";
-import { platformShape, reversed, spanBox, stationPath, stationShape, waysFrom, waysThrough, type PlatformShape, type PlatformSpan, type StationShape } from "./stationGeometry";
+import { platformShape, platformSpan, reversed, spanBox, stationPath, stationShape, waysFrom, waysThrough, type PlatformShape, type PlatformSpan, type StationShape } from "./stationGeometry";
 import { placeAt } from "./screenPlace";
 import { firstAccepted, fractionAlong, layoutIssues, layoutOf, likelyFirst, nearestOn, pointAlong, rampSpans, roomNear, type Candidate } from "./stationSnap";
 import { M_CROSSING, MARK_STRIDE } from "./markData";
@@ -408,13 +408,14 @@ export function stationGhost(tk: Tools, h: Exclude<Snap,{kind:"free"}>) {
   pickPreview(tk, pick, shape);
 }
 
-/** T-4857: where a ghost's box lies across a piece of 3 tracks or more: over the tracks its pick gives a platform (states 1
- * and 2, `TrackApi::station_pick`); null without a pick, as a refusal has none */
+/** T-4857: where a ghost's box lies across a piece of 3 tracks or more, or across pieces side by side: over the tracks its pick
+ * gives a platform (states 1 and 2, `TrackApi::station_pick`); null without a pick, as a refusal has none */
 function pickSpan(h: Exclude<Snap,{kind:"free"}>, pick: number[] | undefined): PlatformSpan | null {
   if (!pick || h.kind!=="edge") return null;
-  const slots:number[]=[];
-  for (let i=0,k=2;k+5<pick.length;i++,k+=6) if (pick[k+5]>0) slots.push(i);
-  return anchorSpan(clickWorld()?.edges.find((e)=>e.id===h.edge),slots);
+  const e=clickWorld()?.edges.find((x)=>x.id===h.edge), slots:number[]=[], offs:number[]=[];
+  for (let i=0,k=2;k+6<pick.length;i++,k+=7) { offs.push(pick[k+6]); if (pick[k+5]>0) slots.push(i); }
+  // T-4827: more rows than the piece has tracks: the window lies across the pieces beside it, rows left to right with their offsets
+  return e && pick[1]>e.tracks ? platformSpan(offs,slots) : anchorSpan(e,slots);
 }
 
 /** T-3963: the station's preview under its ghost: each track of the piece along the platform, the ones it gets a
@@ -423,17 +424,17 @@ function pickPreview(tk: Tools, pick: number[] | undefined, at: { x: number; y: 
   // (the group stays hidden where the ghost is redrawn without a pick: `boxGhost` hides it)
   const NS="http://www.w3.org/2000/svg";
   let g=tk.ghost?.querySelector("g.pick-preview") as SVGGElement|null;
-  if (!pick || pick.length<8 || !tk.ghost) { if (g) g.style.display="none"; return; }
+  if (!pick || pick.length<9 || !tk.ghost) { if (g) g.style.display="none"; return; }
   if (!g) g=tk.ghost.appendChild(document.createElementNS(NS,"g")), g.setAttribute("class","pick-preview");
   g.style.display="";
   const kids:SVGElement[]=[];
   // each track where the map draws it: its tracks lie at least a track line's width apart on screen
   const n=Math.round(pick[1]), ends=(k:number)=>[...tk.screen(pick[k],pick[k+1]),...tk.screen(pick[k+2],pick[k+3])];
   const mid=(k:number)=>{ const e=ends(k); return [(e[0]+e[2])/2,(e[1]+e[3])/2]; };
-  const [fx,fy]=mid(2), [lx,ly]=mid(2+(n-1)*6), span=Math.hypot(lx-fx,ly-fy);
+  const [fx,fy]=mid(2), [lx,ly]=mid(2+(n-1)*7), span=Math.hypot(lx-fx,ly-fy);
   const nx=n>1&&span>0?(lx-fx)/span:0, ny=n>1&&span>0?(ly-fy)/span:0, cx=(fx+lx)/2, cy=(fy+ly)/2;
   const pitch=n>1?Math.max(span/(n-1),tk.overlay.renderer.stationStyle.boxLinePx):0;
-  for (let i=0,k=2;k+5<pick.length;i++,k+=6) {
+  for (let i=0,k=2;k+6<pick.length;i++,k+=7) {
     const e=ends(k), [mx0,my0]=mid(k), s=(i-(n-1)/2)*pitch, sx=cx+nx*s-mx0, sy=cy+ny*s-my0;
     const x0=e[0]+sx-at.x, y0=e[1]+sy-at.y, x1=e[2]+sx-at.x, y1=e[3]+sy-at.y, way=pick[k+4], on=pick[k+5]>0;
     const l=Math.hypot(x1-x0,y1-y0)||1, ux=(x1-x0)/l, uy=(y1-y0)/l, mx=(x0+x1)/2, my=(y0+y1)/2, c=3.5;
@@ -463,7 +464,7 @@ export function pickWords(tk: Tools): string[] {
     if (name) out.push(tr("tools.addsPlatform",{station:name}));
   }
   const on:number[]=[];
-  for (let k=2;k+5<pick.length;k+=6) if (pick[k+5]===1) on.push(k);
+  for (let k=2;k+6<pick.length;k+=7) if (pick[k+5]===1) on.push(k);
   if (stationTemplate.peek()==="single" && pick[1]>=2 && on.length===1 && (pick[on[0]+4]===1 || pick[on[0]+4]===2)) {
     const k=on[0], [lng0,lat0]=toLngLat(pick[k],pick[k+1]), [lng1,lat1]=toLngLat(pick[k+2],pick[k+3]);
     const s=pick[k+4]===1?1:-1, h=Math.atan2(s*(lat1-lat0),s*(lng1-lng0)*Math.cos(lat0*Math.PI/180));

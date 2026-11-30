@@ -811,6 +811,15 @@ Full design, numbers and sources: `notes/T-008.md`.
   A placement there overlapping a station adds platforms on the tracks it lacks, an empty axis place first (a
   one-track station so becomes a two-way one), refused where it has them all (`PlatformsThere`). The ghost previews
   the piece's tracks along the platform, those getting one highlighted, each with a chevron its way (`station_pick`).
+  **Across pieces** (T-4827, `wasm/across.rs`): the window runs over every track side by side at the click, not the piece's alone:
+  the live pieces parallel there (within 0.1 in sine, level, of the same kind, long enough for the platform), chained outward
+  while the gap between neighbouring tracks is at most 8.5 m (an old two-pair quad's pairs, a double drawn beside a double),
+  left to right in the clicked piece's direction, the window's start read between the tracks' own offsets. A window not wholly
+  on the piece clicked puts one anchor on each covered piece (each with its part of the window, one platform where it is on one
+  track, on the axis place of the way that track runs), all stop nodes of one station, one edit. A covered piece with a
+  station there takes its platforms on the tracks it lacks and the new anchors join that station while it is a blueprint with
+  no upgrades, else they are a station of their own named alike; a window whose every track has a platform is refused
+  (`PlatformsThere`). A window inside one piece is placed as above.
 - **One-track stations** (T-3332, notes/T-3332.md; `StationData::one`, `wasm/onetrack.rs`): a station's
   platform on one track only (a **one way station**; both tracks is a **two way station**), placed with the station
   bar's Single platform (T-3963) and switched in the station panel's platform picture (a platform block removed or a dashed box added, ui-inspectors.md "Station view"; T-3964). On double track (each pair of quad) the platform is on

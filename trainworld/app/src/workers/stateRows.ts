@@ -358,7 +358,7 @@ export class StateRows {
   private edgeRows = new Map<number, ClockEdge>();
   /** T-3955: the single-lead links `edges` read last (`ClockState.leads`) */
   leads = new Float32Array(0);
-  /** T-4774: whether that read had a piece of 3 or more tracks (`ClockState.wide`) */
+  /** T-4774: whether that read had a piece of 3 or more tracks, or pieces side by side in a bundle (`ClockState.wide`) */
   wide = false;
   private nodeRows = new Map<number, ClockNode>();
   /** T-3288: the rows shown with a complex's name, by station (`foldNames`) */
@@ -798,8 +798,10 @@ export class StateRows {
     // join the scope, as the sets' do; the model does not yet name them
     const tk = StateRows.trackSets(a);
     this.leads = tk.leads;
-    // (a piece of 3 or more has its offsets, 3 numbers a track)
-    this.wide = [...tk.offsets.values()].some((v) => v.length >= 9);
+    // (a piece of 3 or more has its offsets, 3 numbers a track; T-4827: or pieces side by side, the slots of a bundle)
+    const slotsIn = new Map<number, Set<number>>();
+    for (const [b, s] of tk.bundles.values()) if (b) slotsIn.set(b, (slotsIn.get(b) ?? new Set()).add(s));
+    this.wide = [...tk.offsets.values()].some((v) => v.length >= 9) || [...slotsIn.values()].some((s) => s.size > 1);
     if (patch && this.lastTracks) StateRows.tracksMoved(this.lastTracks, tk, setMoved);
     this.lastTracks = tk;
     for (const id of setMoved) {

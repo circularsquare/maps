@@ -1097,6 +1097,7 @@ impl TrackApi {
 mod money;
 mod edits;
 mod draw;
+mod across;
 mod flyover;
 use draw::Ramp;
 mod beside;
@@ -2782,6 +2783,8 @@ impl TrackApi {
 mod tests;
 #[cfg(test)]
 mod flip_tests;
+#[cfg(test)]
+mod across_tests;
 #[cfg(test)]
 mod realwater_tests;
 #[cfg(test)]
