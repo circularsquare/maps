@@ -13,6 +13,7 @@ import type { BlueprintItem } from "../game/types";
 import { constructBlueprints } from "../game/lineActions";
 import { edit, say, world } from "../game/world";
 import { setOneWays } from "../game/oneWay";
+import { purposeLines, purposeTracks, setTrackPurpose, sharedPurpose } from "../game/trackPurpose";
 import { mapBearing } from "../map/live";
 import { tipGrid, tipMuted } from "./tip";
 import { useBlueprintPieces, useBlueprintQuote } from "../game/quotes";
@@ -257,6 +258,47 @@ function PickOneWay() {
   );
 }
 
+/** T-3973: the picked tracks open only to some lines: a switch, and the game's rail lines to tick, those running there now
+ * first. Switching on keeps the lines there now, so it moves none; switching off opens the tracks to any line. */
+function PickPurpose() {
+  const p = bpPicked.value, w = world.value;
+  const [forced, setForced] = useState(false);
+  const tracks = useMemo(() => purposeTracks(), [p, w]);
+  const lines = useMemo(() => purposeLines(tracks), [tracks]);
+  useEffect(() => setForced(false), [p]);
+  if (!tracks.length || !lines.length) return null;
+  const shared = sharedPurpose(tracks);
+  const on = forced || shared !== null;
+  const ticked = new Set(shared ?? []);
+  const flip = () => {
+    if (on) {
+      setForced(false);
+      return void setTrackPurpose(tracks, [], true);
+    }
+    const here = lines.filter((l) => l.here).map((l) => l.num);
+    if (!here.length) return setForced(true);
+    void setTrackPurpose(tracks, here, false);
+  };
+  const tick = (num: number) => {
+    const now = ticked.has(num) ? [...ticked].filter((x) => x !== num) : [...ticked, num];
+    void setTrackPurpose(tracks, now, now.length === 0);
+  };
+  return (
+    <>
+      <div class="group">
+        <button class={"btn text" + (on ? " on" : "")} aria-pressed={on} onClick={flip}>{t("trackPurpose.toggle")}</button>
+      </div>
+      {on && (
+        <div class="group purpose-lines">
+          {lines.map((l) => (
+            <button key={l.num} class={"btn text" + (ticked.has(l.num) ? " on" : "")} aria-pressed={ticked.has(l.num)} onClick={() => tick(l.num)}>{l.name}</button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
 /** T-3746: Construct and Add point for a pick of one blueprint piece, as its track panel had them. */
 function PickOnePiece() {
   const p = bpPicked.value, w = world.value;
@@ -379,6 +421,7 @@ export function BlueprintBar() {
         </div>
       )}
       <PickOneWay />
+      <PickPurpose />
       <PickLimit />
       <button class="btn text" data-tip={t("blueprint.copyTip")} onClick={() => { copying.value = bpPicked.peek(); savesOpen.value = true; }}><Icon.copy /><span class="bp-label">{t("blueprint.copy")}</span></button>
       <button class="btn text" data-tip={t("blueprint.removeTip", { keyed: true }) + tipMuted(t("common.shiftSkip"))} onClick={(e) => void removePicked(e.shiftKey)}><Icon.bin /><span class="bp-label">{t("blueprint.remove")}</span></button>

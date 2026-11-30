@@ -90,6 +90,13 @@ impl TrackApi {
                 let Some(h) = heading(net, s, side) else { continue };
                 let on = platform_on(net, &d, s, side);
                 let places = if side < 2 { net.side_places(s, side) } else { vec![] };
+                // T-3973: no button for a platform on a track closed to the line
+                let all = places.len();
+                let open = net.line_rules(line).line;
+                let places: Vec<_> = places.into_iter().filter(|&p| net.anchor_of(s).map_or(true, |(e, _)| net.key_open_to(e, p, open))).collect();
+                if all > 0 && places.is_empty() {
+                    continue;
+                }
                 let row = |on: bool, place: f64, across: f64| [s as f64, side as f64, h, if on { 1.0 } else { 0.0 }, place, across];
                 if places.len() < 2 {
                     // (one platform: as before; across by the running side where its place is no track)
@@ -172,7 +179,7 @@ impl TrackApi {
             if let Some(w) = net.can_one_stop(p).then(|| side_against(net, station, p)).flatten() {
                 d.ones.push((p, w));
             }
-            let Some((st, path)) = edited_stops(net, &stops, d.keeps_order(), d.rules()) else { return self.refuse(Issue::LinePath { line: id }) };
+            let Some((st, path)) = edited_stops(net, &stops, d.keeps_order(), d.rules(id)) else { return self.refuse(Issue::LinePath { line: id }) };
             (d.stops, d.path) = (st, path);
             if !settle_stops(net, id, &mut d, Some((p, false))) {
                 return self.refuse(Issue::LinePath { line: id });
@@ -182,7 +189,7 @@ impl TrackApi {
             return self.take_stop(id, station);
         }
         stops = d.stops.clone();
-        let Some((st, path)) = edited_stops(net, &stops, d.keeps_order(), d.rules()) else { return self.refuse(Issue::LinePath { line: id }) };
+        let Some((st, path)) = edited_stops(net, &stops, d.keeps_order(), d.rules(id)) else { return self.refuse(Issue::LinePath { line: id }) };
         (d.stops, d.path) = (st, path);
         if !settle_stops(net, id, &mut d, None) {
             return self.refuse(Issue::LinePath { line: id });
@@ -211,7 +218,7 @@ impl TrackApi {
                 d.plats.retain(|x| !(x.0 == station && x.1 == s));
                 d.plats.push((station, s, p));
             }
-            let Some((stops, _)) = best_insert_exact(&self.w.net, id, station, &mut HopMemo::new(), d.rules()) else {
+            let Some((stops, _)) = best_insert_exact(&self.w.net, id, station, &mut HopMemo::new(), d.rules(id)) else {
                 if !last {
                     continue;
                 }
@@ -223,14 +230,14 @@ impl TrackApi {
                 return 2;
             };
             let net = &self.w.net;
-            let Some((stops, path)) = edited_stops(net, &stops, d.keeps_order(), d.rules()) else {
+            let Some((stops, path)) = edited_stops(net, &stops, d.keeps_order(), d.rules(id)) else {
                 if !last {
                     continue;
                 }
                 return self.refuse(Issue::LinePath { line: id });
             };
             (d.stops, d.path) = (stops, path);
-            if !settle_stops(net, id, &mut d, force) || pick.is_some_and(|(s, p)| !stops_at_pick(net, &d, station, s, p)) {
+            if !settle_stops(net, id, &mut d, force) || pick.is_some_and(|(s, p)| !stops_at_pick(net, id, &d, station, s, p)) {
                 if !last {
                     continue;
                 }
@@ -259,9 +266,9 @@ impl TrackApi {
             }
             d.plats.retain(|x| !(x.0 == station && x.1 == side));
             d.plats.push((station, side, place));
-            let (stops, path) = edited_stops(net, &d.stops, d.keeps_order(), d.rules())?;
+            let (stops, path) = edited_stops(net, &d.stops, d.keeps_order(), d.rules(id))?;
             (d.stops, d.path) = (stops, path);
-            (settle_stops(net, id, &mut d, None) && stops_at_pick(net, &d, station, side, place)).then_some(d)
+            (settle_stops(net, id, &mut d, None) && stops_at_pick(net, id, &d, station, side, place)).then_some(d)
         };
         let Some(mut d) = routed(true).or_else(|| routed(false)) else { return self.refuse(Issue::LinePath { line: id }) };
         self.w.net.fit_kind(id, &mut d);
@@ -272,8 +279,8 @@ impl TrackApi {
 /// T-4773: whether line data `d`'s trains stop at platform `place` of `station` for those arriving by `side`, as the
 /// reconcile after the edit will set its pick (`Network::plats_now`): where its path stops, else its return run (the
 /// partner lookup where it stops at the picks, else routed to them).
-fn stops_at_pick(net: &Network, d: &LineData, station: u32, side: u8, place: u8) -> bool {
-    let rules = d.rules();
+fn stops_at_pick(net: &Network, id: u32, d: &LineData, station: u32, side: u8, place: u8) -> bool {
+    let rules = d.rules(id);
     let mut now = net.run_plats(&d.stops, &d.path, rules);
     if let Some((own, back)) = net.back_run_of(&d.stops, &d.path, rules) {
         for x in net.run_plats(&own, &back, rules) {

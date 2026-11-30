@@ -1351,6 +1351,7 @@ async function handleMessage(msg: ToClock) {
       : q.what === "oneWays" ? new Float64Array(api.oneway_effects_many(new Uint32Array(q.edges), new Uint8Array(q.dirs)))
       : q.what === "oneWayReach" ? new Float64Array(api.oneway_reach(new Uint32Array(q.edges)))
       : q.what === "trackWays" ? new Float64Array(api.track_way_effects(new Uint32Array(q.edges), new Uint8Array(q.slots), new Uint8Array(q.ways)))
+      : q.what === "trackPurpose" ? new Float64Array(api.track_purpose_effects(new Uint32Array(q.edges), new Uint8Array(q.slots), new Uint32Array(q.lines), q.any))
       : q.what === "trackWayReach" ? new Float64Array(api.track_way_reach(new Uint32Array(q.edges), new Uint8Array(q.slots)))
       : q.what === "traceTrack" ? new Float64Array(api.trace_track(q.edge, q.slot))
       : q.what === "lineAccount" ? api.line_account(q.line, q.day)

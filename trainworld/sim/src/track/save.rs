@@ -185,7 +185,11 @@ const MAGIC_TWT7: &[u8; 4] = b"TWT7";
 /// as a varint, a's first, and a linked end (bits 6 and 7) has no link number after it; after the bundles, the nodes'
 /// pairs of track end ids (`Network::node_conns`): a count, then per node its number, a count and the pairs. Level 7's
 /// link numbers fold into ids and pairs on load (`fold_links`).
-pub const BODY_LEVEL: u32 = 8;
+/// Level 9 (T-3973): the line sets are filled in. Each is a track's purpose, "Only for" its lines: its count, then its
+/// lines as the dense indexes the lines are written under (a line no longer there left out). A track open only to a set
+/// writes purpose 1 in bits 2-3 of its varint (the way word, not the joins') and the set's place in the table after it,
+/// before its joins; purpose 0 is any line, as levels 1 to 8 hold every track.
+pub const BODY_LEVEL: u32 = 9;
 /// The body level that holds track end ids and node pairs (T-4826), and the bit of a track's joins where its ids start
 /// (end a, then end b). Reading and writing key on these two and nowhere else: when another change takes body level 8
 /// first, this one moves to the next level by changing the first number (and `BODY_LEVEL` to the newest level any record
@@ -193,6 +197,11 @@ pub const BODY_LEVEL: u32 = 8;
 const CONNS_BODY_LEVEL: u32 = 8;
 const CONNS_ID_BIT: u32 = 8;
 const _: () = assert!(BODY_LEVEL >= CONNS_BODY_LEVEL);
+/// The body level that holds track purposes (T-3973: the line-set table and purpose 1 in a track's varint), its own constant
+/// like the one above: reading and writing key on it nowhere else, and another change taking body level 9 first moves this to
+/// the next level by changing it (and `BODY_LEVEL`).
+const PURPOSE_BODY_LEVEL: u64 = 9;
+const _: () = assert!(BODY_LEVEL as u64 >= PURPOSE_BODY_LEVEL);
 
 /// T-3953: the network bytes are in the model from before the track rework (TWT4, TWT5, TWT6), which a load converts.
 pub fn is_old_model(bytes: &[u8]) -> bool {
@@ -209,15 +218,18 @@ pub const BLOCKS: [&[u8; 4]; 52] = [b"LUI1", b"LNK1", b"LAU1", b"LHS1", b"LBS1",
 /// as 0. The app keeps a copy (`SAVE_LEVEL`, app/src/workers/saveFile.ts; `the_app_knows_this_level`).
 /// Level 48 (T-3961) adds no bytes: a save at 47 or lower has its station nodes joined into anchors on load
 /// (`OLD_NODE_STATIONS`). Level 49 (T-4771): `LPF1`. Level 50 (T-3980): `LXS1` (`EXACT_STOPS_LEVEL`). Level 51 (T-4826): TWT7
-/// body level 8, track end ids and each node's pairs (`CONNS_LEVEL`).
+/// body level 8, track end ids and each node's pairs (`CONNS_LEVEL`). Level 52 (T-3973): TWT7 body level 9, tracks open only to
+/// some lines (`PURPOSE_LEVEL`).
 /// `LEVEL` is the newest level's own constant, so a tree that lands after another one on the same number conflicts here and
 /// renumbers its one constant (and the app's `SAVE_LEVEL`, saveFile.ts).
-pub const LEVEL: u32 = CONNS_LEVEL;
+pub const LEVEL: u32 = PURPOSE_LEVEL;
 /// T-3980: the level that added the `LXS1` block (a rail line on exact stops). Nothing branches on it: a save without the block
 /// has no exact line.
 pub const EXACT_STOPS_LEVEL: u32 = 50;
 /// T-4826: the level that added track end ids and the nodes' pairs (TWT7 body level 8). Nothing branches on it: the body level says.
 pub const CONNS_LEVEL: u32 = 51;
+/// T-3973: the level that added track purposes (TWT7 body level 9). Nothing branches on it: the body level says.
+pub const PURPOSE_LEVEL: u32 = 52;
 /// T-3759: the last level from before stations could be unbound from their complex's name; a typed
 /// station there showed its own name, so loading one makes such a station unbound (the app's pass).
 pub const OLD_BOUND_NAMES: u32 = 26;
@@ -338,7 +350,7 @@ fn tracks_in(read: &[(u8, Option<u8>)], right_hand: bool, unknown: &mut usize) -
             if way == 0 || partner.is_some_and(|p| p as usize >= n) {
                 *unknown += 1;
             }
-            TrackRec { key: s as u8, way, partner: partner.filter(|&p| (p as usize) < n), join: [Join::Auto; 2], end: [0; 2], planned: false, held: false }
+            TrackRec { key: s as u8, way, partner: partner.filter(|&p| (p as usize) < n), join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0 }
         })
         .collect();
     let mut t = Tracks::from_recs(recs.clone());
@@ -1393,8 +1405,40 @@ fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u3
         }
         w.u(len as u64);
     }
-    // line sets (a track "Only for" some lines): none yet
-    w.u(0);
+    // line sets (T-3973, from `PURPOSE_BODY_LEVEL`): the purposes the tracks hold, each as the dense indexes of its live lines; a set
+    // with none left reads as any line
+    let lines: Vec<u32> = (0..net.line_count() as u32).filter(|&l| net.line_ok(l)).collect();
+    let mut line_ix = vec![u32::MAX; net.line_count()];
+    for (i, &l) in lines.iter().enumerate() {
+        line_ix[l as usize] = i as u32;
+    }
+    let mut used: Vec<u16> = edges.iter().flat_map(|&e| net.edge_recs[e as usize].recs().iter().map(|t| t.only).filter(|&o| o != 0 && level as u64 >= PURPOSE_BODY_LEVEL)).collect();
+    used.dedup();
+    used.sort_unstable();
+    used.dedup();
+    let mut table: Vec<Vec<u32>> = vec![];
+    let mut place: Vec<(u16, u64)> = vec![];
+    for o in used {
+        let mut set: Vec<u32> = net.only_lines(o).iter().filter_map(|&l| line_ix.get(l as usize).copied().filter(|&i| i != u32::MAX)).collect();
+        set.sort_unstable();
+        if set.is_empty() {
+            place.push((o, 0));
+        } else {
+            // two ids that name the same live lines (a line since removed) share an entry
+            let k = table.iter().position(|t| *t == set).unwrap_or_else(|| {
+                table.push(set);
+                table.len() - 1
+            });
+            place.push((o, k as u64 + 1));
+        }
+    }
+    w.u(table.len() as u64);
+    for set in &table {
+        w.u(set.len() as u64);
+        for &i in set {
+            w.u(i as u64);
+        }
+    }
     // bundles, one per piece: its nodes as deltas, flags (bit 0 constructed, 1 switched off, 2 drawn-through
     // points, 3 a crossover's diagonal (read, never written, T-3974), 4 grade-separated, 5-7 `TrackKind`, 8 its tracks' joins follow; below body
     // level 4, 8-11 single track's joins), then its tracks from the left, each its way in bits 0-1, purpose 2-3 (0
@@ -1416,7 +1460,11 @@ fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u3
         let ways = file_tracks(&d.tracks, net.right_hand);
         w.u(recs.len() as u64);
         for (s, (t, (way, partner))) in recs.iter().zip(ways).enumerate() {
-            w.u(way as u64 | partner.map_or(0, |p| p as u64 + 1) << 5);
+            let set = place.iter().find(|p| p.0 == t.only).map_or(0, |p| p.1);
+            w.u(way as u64 | ((set != 0) as u64) << 2 | partner.map_or(0, |p| p as u64 + 1) << 5);
+            if set != 0 {
+                w.u(set - 1);
+            }
             if joined {
                 let linked = |end: usize| t.join[end].is_link() as u64;
                 let id = |end: usize| (ids && t.end[end] != 0) as u64;
@@ -1572,6 +1620,7 @@ pub fn convert_frame(bytes: &[u8], to: FrameKind) -> Result<Vec<u8>, String> {
     }
     // T-3954: kept returns name the same ids
     out.line_back = net.line_back.clone();
+    out.only_sets = net.only_sets.clone();
     out.next_line_number = net.next_line_number;
     out.links = net.links.clone();
     out.keeps = net.keeps.iter().map(|k| k.as_ref().map(|k| { let (x, y) = at(k.x, k.y); KeptStop { x, y, ..k.clone() } })).collect();
@@ -1685,6 +1734,7 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
         net.line_back[id as usize] = back;
     }
     net.next_line_number = n_lines as u32 + 1;
+    net.trim_only_sets(n_lines as u32).map_err(|e| format!("{e:?}"))?;
     if r.0.get(r.1..r.1 + 4) == Some(b"LUI1") {
         r.1 += 4;
         net.next_line_number = (r.u32()?).max(1);
@@ -2557,10 +2607,17 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
     for (node, d) in stations {
         net.set_station(node as u32, Some(d)).map_err(|e| format!("{e:?}"))?;
     }
+    // T-3973 (from `PURPOSE_BODY_LEVEL`): the line sets, each a purpose a track may hold; before it none are written
+    let mut purposes: Vec<u16> = vec![];
     for _ in 0..r.u()? {
-        *unknown += 1;
+        let mut set = vec![];
         for _ in 0..r.u()? {
-            r.u()?;
+            set.push(r.u32()?);
+        }
+        if level >= PURPOSE_BODY_LEVEL {
+            purposes.push(net.only_id(&set));
+        } else {
+            *unknown += 1;
         }
     }
     let n_edges = r.ux()?;
@@ -2580,7 +2637,7 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
             *unknown += 1;
             TrackKind::Regular
         });
-        let (mut read, mut joins, mut planned, mut held, mut ids) = (vec![], vec![], vec![], vec![], vec![]);
+        let (mut read, mut joins, mut planned, mut held, mut ids, mut onlys) = (vec![], vec![], vec![], vec![], vec![], vec![]);
         // body level 4 (T-4031): with the bundle's flag bit 8, each track's joins follow its varint; before, single
         // track's two were in the flags' bits 8-11. Body level 5 (T-4085): their bit 4, the track still in the blueprint;
         // body level 6 (T-4520): their bit 5, a constructed track held running both ways; body level 7 (T-4067): bits 6
@@ -2590,6 +2647,12 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
         let built = fl & 1 != 0;
         for _ in 0..r.u()? {
             let v = r.u()?;
+            let purpose = level >= PURPOSE_BODY_LEVEL && v >> 2 & 3 == 1;
+            let only = if purpose { r.ux()? } else { 0 };
+            onlys.push(purposes.get(only).copied().filter(|_| purpose).unwrap_or_else(|| {
+                *unknown += purpose as usize;
+                0
+            }));
             let j = if joined { r.u()? } else { 0 };
             let mut ends = [join_in(j & 3, unknown), join_in(j >> 2 & 3, unknown)];
             let mut end_ids = [0u32; 2];
@@ -2623,7 +2686,7 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
             if j >> match level { 0..=4 => 4, 5 => 5, 6 => 6, l if l < CONNS_BODY_LEVEL as u64 => CONNS_ID_BIT, _ => CONNS_ID_BIT + 2 } != 0 || p && !built {
                 *unknown += 1;
             }
-            if v >> 2 & 3 != 0 {
+            if v >> 2 & 3 != 0 && !purpose {
                 *unknown += 1;
             }
             if v >> 4 & 1 != 0 {
@@ -2651,7 +2714,8 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
         } else if level >= 4 && fl >> 9 & 7 != 0 {
             *unknown += 1;
         }
-        for ((((t, j), &p), &h), i) in tracks.recs_mut().iter_mut().zip(&joins).zip(&planned).zip(&held).zip(&ids) {
+        for (((((t, j), &p), &h), i), &o) in tracks.recs_mut().iter_mut().zip(&joins).zip(&planned).zip(&held).zip(&ids).zip(&onlys) {
+            t.only = o;
             t.join = *j;
             t.end = *i;
             t.planned = p;
@@ -3097,7 +3161,7 @@ mod tests {
             decode_read(&out).map(|x| x.1)
         };
         assert_eq!(edit(&|w, n, a, b, c| body(w, n, a, b, c)), Ok(0));
-        // a track's purpose: the first double's left track "Only for" a set
+        // a track's purpose of a later stage: the first double's left track
         let tweak = |at: fn(&[u8]) -> usize, set: u8| {
             move |w: &mut W, n: &Network, a: &[u32], b: &[u32], c: &[u32]| {
                 body(w, n, a, b, c);
@@ -3132,7 +3196,7 @@ mod tests {
             r.u().unwrap();
             r.1
         }
-        assert_eq!(edit(&tweak(first_track, 1 << 2)), Ok(1), "a purpose");
+        assert_eq!(edit(&tweak(first_track, 2 << 2)), Ok(1), "a purpose no build writes");
         assert_eq!(edit(&tweak(first_track, 3)), Ok(1), "a double's track made two-way, still paired: partners the rule would change");
         // T-4031: joins of its own after the first track's varint (bit 5): loose is held, left or right on a double
         // is not yet
@@ -3289,7 +3353,7 @@ mod tests {
         for tag in &written {
             assert!(BLOCKS.iter().any(|b| &b[..] == tag.as_bytes()), "block {tag} is written but not in BLOCKS");
         }
-        assert_eq!((LEVEL, BLOCKS.len()), (51, 52), "a new block raises LEVEL: raise it, then update this pin");
+        assert_eq!((LEVEL, BLOCKS.len()), (52, 52), "a new block raises LEVEL: raise it, then update this pin");
     }
 
     /// T-4550 (level 44): the moved trains' block follows the held rows' (T-3742, level 43). A level 43 save loads whole at

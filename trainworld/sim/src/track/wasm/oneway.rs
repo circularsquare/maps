@@ -179,7 +179,7 @@ pub(super) type WayPlan = (Op, Vec<(u32, Option<Vec<PathEntry>>)>, Vec<(u32, u32
 
 /// A way plan's lines as `oneway_effects` gives them, three numbers each: line, kind (0 it has no way, 1 it takes
 /// another, 2 it stops at another platform or station for the stop that follows), stop (0 for kinds 0 and 1).
-fn effect_rows(plan: Result<WayPlan, Issue>) -> Vec<f64> {
+pub(super) fn effect_rows(plan: Result<WayPlan, Issue>) -> Vec<f64> {
     match plan {
         Ok((_, rows, moves)) => rows.iter().flat_map(|r| [r.0 as f64, r.1.is_some() as u8 as f64, 0.0]).chain(moves.iter().flat_map(|m| [m.0 as f64, 2.0, m.1 as f64])).collect(),
         Err(_) => vec![],
@@ -189,7 +189,7 @@ fn effect_rows(plan: Result<WayPlan, Issue>) -> Vec<f64> {
 impl TrackApi {
     /// T-4877: a way plan (`oneway_plan`) made an edit of one undoable batch: the nodes it made new (a station's joint,
     /// `with_clear`) are released where it does not go through.
-    fn run_way_plan(&mut self, plan: Result<WayPlan, Issue>) -> u32 {
+    pub(super) fn run_way_plan(&mut self, plan: Result<WayPlan, Issue>) -> u32 {
         let fresh = plan.as_ref().map_or(vec![], |p| self.fresh_nodes(std::slice::from_ref(&p.0)));
         let r = match plan.and_then(|p| self.plan_ops(p)) {
             Ok((ops, _)) => self.run_free(Op::Batch(ops), false),
@@ -202,7 +202,7 @@ impl TrackApi {
     }
 
     /// T-4877: the nodes a way plan made new, released: it is only looked at (the effects), not made.
-    fn release_way_plan(&mut self, plan: &Result<WayPlan, Issue>) {
+    pub(super) fn release_way_plan(&mut self, plan: &Result<WayPlan, Issue>) {
         if let Ok(p) = plan {
             let fresh = self.fresh_nodes(std::slice::from_ref(&p.0));
             self.release(&fresh, &[]);
@@ -491,7 +491,9 @@ impl TrackApi {
         let mut rows = vec![];
         let mut moves = vec![];
         for (k, (l, stops, path, once, ones)) in lines.into_iter().enumerate() {
-            let fwd_ok = path.iter().all(|&p| net.dir_ok(p));
+            // (T-3973: and on no track open only to other lines)
+            let open = net.line_rules(l).line;
+            let fwd_ok = path.iter().all(|&p| net.dir_ok(p) && net.open_to(p, open));
             let new = if fwd_ok { Some(path.clone()) } else { net.route_hops(&stops, net.line_rules(l).with_ones(&ones)).ok() };
             // (a loop the edit leaves no way back round runs one way, T-3835)
             let new = new.filter(|np| once || net.runs_once(l, &stops, np) || net.back_path_of(&stops, np, net.line_rules(l).with_ones(&ones)).is_some());

@@ -8,7 +8,12 @@ import gzip, json, math, struct, sys
 QUANT = 0.001
 # sim/src/track/save.rs BODY_LEVEL: TWT7's own layout counter, read up to here. A raise that changes the layout adds a
 # branch on `level` in _twt7_body, as read_body has it; a bit or reserved field that carries bytes is read past (below).
-MAX_BODY_LEVEL = 7
+MAX_BODY_LEVEL = 9
+# the body levels of track end ids and node pairs (T-4826; save.rs CONNS_BODY_LEVEL, CONNS_ID_BIT) and of track purposes
+# (T-3973; save.rs PURPOSE_BODY_LEVEL): a renumbering changes these and MAX_BODY_LEVEL
+CONNS_BODY_LEVEL = 8
+CONNS_ID_BIT = 8
+PURPOSE_BODY_LEVEL = 9
 
 
 class R:
@@ -106,7 +111,7 @@ def _twt7_body(r):
                 if flags & bit:
                     r.u()
             nodes[stations[st]]["platform"] = r.u()
-    for _ in range(r.u()):  # line sets (a track "Only for" some lines): the line indexes, read past
+    for _ in range(r.u()):  # line sets (from PURPOSE_BODY_LEVEL, a track "Only for" some lines): the line indexes, read past
         for _ in range(r.u()):
             r.u()
     edges = []
@@ -117,13 +122,20 @@ def _twt7_body(r):
         tracks = r.u()
         for _ in range(tracks):  # per track its varint; from body level 4, with the flags' bit 8, its joins follow
             # (from body level 5 with bit 4 set where the track is still in the blueprint on a constructed bundle; from
-            # body level 6 bit 5 where a constructed track runs both ways until then, T-4520)
+            # body level 6 bit 5 where a constructed track runs both ways until then, T-4520; from PURPOSE_BODY_LEVEL a purpose,
+            # bits 2-3 of the varint = 1, puts its line set's place before the joins, T-3973)
             v = r.u()
+            if level >= PURPOSE_BODY_LEVEL and v >> 2 & 3 == 1:  # T-3973: a purpose, its line set's place, before the joins
+                r.u()
             if level >= 4 and flags >> 8 & 1:
                 j = r.u()
-                if level >= 7:  # body level 7 (T-4067): bits 6 and 7, end a or b linked by hand, its link varint after
+                if 7 <= level < CONNS_BODY_LEVEL:  # body level 7 (T-4067): bits 6 and 7, end a or b linked by hand, its link varint after
                     for end in (0, 1):
                         if j >> (6 + end) & 1:
+                            r.u()
+                if level >= CONNS_BODY_LEVEL:  # T-4826: a track end's id, a's first, after the joins
+                    for end in (0, 1):
+                        if j >> (CONNS_ID_BIT + end) & 1:
                             r.u()
             if v >> 4 & 1:  # reserved: an offset profile, a base offset then zones of four numbers; read past
                 r.i()
@@ -131,6 +143,11 @@ def _twt7_body(r):
                     r.u(); r.u(); r.i(); r.u()
         pts, length = _pis(r, nodes, a, b, flags & 4)
         edges.append({"a": a, "b": b, "tracks": tracks, "built": bool(flags & 1), "crossover": bool(flags & 8), "hsr": (flags >> 5) & 7 == 1, "len": length, "pts": pts})
+    if level >= CONNS_BODY_LEVEL:  # each node's pairs of track end ids: its number, then its pairs
+        for _ in range(r.u()):
+            r.u()
+            for _ in range(r.u()):
+                r.u(); r.u()
     return nodes, edges, level
 
 

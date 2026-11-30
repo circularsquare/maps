@@ -259,6 +259,8 @@ function applyInner(op: EditOp): Applied {
       return { r: a.delete_tracks(new Uint32Array(op.edges), new Uint8Array(op.slots)) };
     case "trackWays":
       return { r: a.set_tracks_way(new Uint32Array(op.edges), new Uint8Array(op.slots), new Uint8Array(op.ways)) };
+    case "trackPurpose":
+      return { r: a.set_tracks_purpose(new Uint32Array(op.edges), new Uint8Array(op.slots), new Uint32Array(op.lines), op.any) };
     case "pieceLimit":
       return { r: a.set_edges_limit(new Uint32Array(op.edges), op.kmh) };
     case "stationTracks":

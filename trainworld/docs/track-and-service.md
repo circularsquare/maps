@@ -279,6 +279,18 @@ Full design, numbers and sources: `notes/T-008.md`.
   route that makes a junction of a plain joint between double and single track also gives that single
   end the track beside it. Splits keep each outer end's join on its half, joined pieces keep their
   outer ends', and a piece that stops being single loses its joins.
+- **Track purpose** (T-3973, notes/T-3973.md): each track is open to any line or only to a set of lines
+  (`TrackRec::only`: 0 any, k the set `Network::only_sets[k - 1]`, sorted sim line ids; sets are only ever added, so an
+  id an undo holds stays right). A hop's search treats a track open only to other lines as tram track is treated by a
+  train (`Network::open_to`, the line in `StopRules::line` and `HopEnds::line`; a line in no set, a new one, is barred
+  from every such track; a hidden twin counts as its parent). The return run is held to it too: the partner lookup,
+  a kept return (`kept_back`), the routed return and `loop_back`; `check_route` refuses a path on a closed track
+  (`Issue::PurposeLine`). `set_tracks_purpose` sets the tracks named, spread to no others, and moves the lines on them
+  as a way change does (`way_lines`; refused naming a line with no other way); `remove_line` takes the line out of every
+  set in the same undoable edit, a set left empty meaning any line. Pieces join (`unjoin_near`) only where their
+  tracks have the same purpose slot by slot; a paste clears it. Saves: TWT7 body level 9 writes the sets (dense
+  line indexes) and a track's purpose 1 with its set after the track's varint. Pick platforms lists no platform on a
+  track closed to the line.
 - **Where tracks are drawn** (T-3955, `track/drawn.rs`, `TrackApi::track_rows`): every track at its own offset from
   its piece's centre line, and at each end at the offset where it meets the tracks it connects to across the node,
   from the compile's moves and the end's join, so the map works out nothing at nodes. Single track whose end has a

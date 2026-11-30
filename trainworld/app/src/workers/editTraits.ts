@@ -72,6 +72,7 @@ export const TRAITS: Record<OpName, Traits> = {
   oneWays: {},
   deleteTracks: {},
   trackWays: {},
+  trackPurpose: {},
   pieceLimit: {},
   // stations
   stationProps: { nameOnly: "when" },

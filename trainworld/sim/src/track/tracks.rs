@@ -122,6 +122,9 @@ pub struct TrackRec {
     /// takes then: two-way single track given a second (Add a track), so the lines on it keep running until Construct.
     /// Read through `Tracks::holds`, which counts it only while a planned track is beside it.
     pub held: bool,
+    /// T-3973: who may run on it (01-model "Purpose per track"): 0 any line, k the set `Network::only_sets[k - 1]`, only
+    /// the lines in it. Ids are never reused, so an id an undo holds stays right.
+    pub only: u16,
 }
 
 /// A piece's tracks in slot order.
@@ -144,7 +147,7 @@ impl Tracks {
             _ if odd == 1 && k == 0 => Some(0),
             _ => Some(((k - odd) ^ 1) + odd),
         };
-        Tracks((0..n).map(|k| TrackRec { key: k, way: 0, partner: partner(k), join: [Join::Auto; 2], end: [0; 2], planned: false, held: false }).collect())
+        Tracks((0..n).map(|k| TrackRec { key: k, way: 0, partner: partner(k), join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0 }).collect())
     }
 
     /// Each slot's way (`WAY_*`) on a piece of two or more tracks: its record's, else `default_way`'s. Single track's
@@ -250,7 +253,7 @@ impl Tracks {
 
     /// Single track running `way` (`TrackRec::way`) with joins `join`.
     pub fn single(way: u8, join: [Join; 2]) -> Tracks {
-        Tracks(vec![TrackRec { key: 0, way, partner: None, join, end: [0; 2], planned: false, held: false }])
+        Tracks(vec![TrackRec { key: 0, way, partner: None, join, end: [0; 2], planned: false, held: false, only: 0 }])
     }
 
     /// T-4085: whether any track is still in the blueprint (`TrackRec::planned`).
@@ -446,7 +449,7 @@ mod tests {
         d.recs_mut()[1].partner = Some(3);
         assert!(!d.valid(), "a partner names its track back");
         assert!(!Tracks::from_recs(vec![]).valid());
-        assert_eq!(Tracks::new(2).keep_one(1, 2).unwrap().recs()[0], TrackRec { key: 1, way: 2, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false });
+        assert_eq!(Tracks::new(2).keep_one(1, 2).unwrap().recs()[0], TrackRec { key: 1, way: 2, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0 });
     }
 
     /// T-4033 (01-model "Partner"): the bracket rule pairs A B A B 0-1 and 2-3, A A B B 1-2 and 0-3, A B B A 0-1 and

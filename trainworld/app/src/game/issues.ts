@@ -117,6 +117,11 @@ export function noWay(line: number): string {
   return t("issues.oneWayNoWay", { line: shownLine(line)?.name ?? "" });
 }
 
+/** T-3973: a track made only for some lines refused, the line that runs on it named */
+export function purposeLine(line: number): string {
+  return t("issues.purposeLine", { line: shownLine(line)?.name ?? "" });
+}
+
 /** T-3964: a platform change from the station panel refused: the line that needs the platform named, else as any
  * refusal. */
 export function platformRefusal(kinds: string[]): string {
@@ -138,6 +143,7 @@ export function describeIssue(kind: string, buys?: Buys, vehicle: Vehicle = "tra
   }
   // T-3094: the line that has no other way round one-way track, by its number
   if (kind.startsWith("OneWayNoWay:")) return noWay(Number(kind.split(":")[1]));
+  if (kind.startsWith("PurposeLine:")) return purposeLine(Number(kind.split(":")[1]));
   // T-3964: the sim names the line; outside the station panel the stop's own text
   if (kind.startsWith("OneTrackStop:")) return t("issues.oneTrackStop");
   const text = TEXT[kind];

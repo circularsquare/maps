@@ -729,7 +729,7 @@ impl TrackApi {
                 if closed(&d.stops) && again.len() >= 2 && again[0] != again[again.len() - 1] {
                     again.push(again[0]);
                 }
-                let rerouted = super::lines::edited_stops(net, &again, d.keeps_order(), d.rules()).filter(|(s, p)| net.turn_count(s, p) <= turns && net.route_runs(l, s, p));
+                let rerouted = super::lines::edited_stops(net, &again, d.keeps_order(), d.rules(net.rule_line(l))).filter(|(s, p)| net.turn_count(s, p) <= turns && net.route_runs(l, s, p));
                 match rerouted {
                     Some((s, p)) => (d.stops, d.path) = (s, p),
                     // the old path kept where it still runs the rest, or runs over removed track (the line

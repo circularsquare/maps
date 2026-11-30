@@ -22,7 +22,7 @@ impl TrackApi {
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
         let net = &self.w.net;
         swap_in(&mut d, s, m);
-        let Some((stops, path)) = edited_stops(net, &d.stops, d.hand, d.rules()) else { return self.refuse(Issue::LinePath { line: id }) };
+        let Some((stops, path)) = edited_stops(net, &d.stops, d.hand, d.rules(id)) else { return self.refuse(Issue::LinePath { line: id }) };
         (d.stops, d.path) = (stops, path);
         if !settle_stops(net, id, &mut d, None) {
             return self.refuse(Issue::LinePath { line: id });
@@ -40,8 +40,8 @@ impl TrackApi {
             StandIn::Swap(s) => {
                 let mut d = net.line_data(line)?;
                 swap_in(&mut d, s, station);
-                let (stops, path) = edited_stops(net, &d.stops, d.hand, d.rules())?;
-                drawn_edges(net, line, &stops, &path, d.rules())
+                let (stops, path) = edited_stops(net, &d.stops, d.hand, d.rules(line))?;
+                drawn_edges(net, line, &stops, &path, d.rules(line))
             }
         })
     }
@@ -56,7 +56,7 @@ impl TrackApi {
             StandIn::Swap(s) => {
                 let mut d = net.line_data(line)?;
                 swap_in(&mut d, s, n);
-                if edited_stops(net, &d.stops, d.hand, d.rules()).is_some() { 2.0 } else { 3.0 }
+                if edited_stops(net, &d.stops, d.hand, d.rules(line)).is_some() { 2.0 } else { 3.0 }
             }
         })
     }

@@ -1648,6 +1648,7 @@ button.save-add:hover { color: var(--text); }
 /* the bar's buttons are 28 px: the stepper as tall, so their edges line up */
 .blueprint-bar .bp-limit .stepper .btn { height: 28px; width: 28px; min-width: 28px; }
 .blueprint-bar .bp-limit .stepper .v { height: 28px; }
+.blueprint-bar .group.purpose-lines { flex: 1 1 100%; flex-wrap: wrap; max-height: 5.5em; overflow-y: auto; }
 @container map-column (max-width: 1350px) { .blueprint-bar, .tool-bar { top: 46px; } }
 @container map-column (max-width: 1000px) { .blueprint-bar, .tool-bar { top: 80px; } }
 @container map-column (max-width: 680px) { .blueprint-bar, .tool-bar { top: 148px; } }

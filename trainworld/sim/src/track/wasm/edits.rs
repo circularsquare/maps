@@ -704,6 +704,9 @@ impl TrackApi {
                 // T-4085: and with the same tracks still in the blueprint
                 let planned = |t: &crate::track::net::Tracks| t.recs().iter().map(|r| r.planned).collect::<Vec<_>>();
                 let unlike = unlike || planned(&along) != planned(&d.tracks);
+                // T-3973: and with the same purpose slot by slot, so a join never widens a track a line is barred from
+                let only = |t: &crate::track::net::Tracks| t.recs().iter().map(|r| r.only).collect::<Vec<_>>();
+                let unlike = unlike || only(&along) != only(&d.tracks);
                 if seen.contains(&o) || od.built != d.built || od.off != d.off || od.tracks.n() != d.tracks.n() || od.kind != d.kind || sense != own || od.limit != d.limit || od.ramp != d.ramp || loose || unlike {
                     break;
                 }

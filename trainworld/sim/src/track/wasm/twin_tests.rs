@@ -350,3 +350,24 @@ fn t4765_a_twin_serves_the_same_ways() {
     assert_eq!(a.set_tracks_way(&[other], &[west], &[WAY_AB]), 0, "{}", a.issues());
     assert_eq!(a.line_pairs_why(l), vec![1.0, 0.0], "West's twin serves east only");
 }
+
+/// T-3973: a hidden twin runs by its parent's track purposes, whether the twin is made now or already there. Every track
+/// is for the line alone: the twin, in no list of its own, still runs on the other pair.
+#[test]
+fn t3973_a_twin_runs_on_track_kept_for_its_parent() {
+    let (mut a, l, _) = quad_line();
+    for x in [500.0, 2000.0, 3500.0] {
+        station(&mut a, x, QUAD_SPACING, "x");
+    }
+    let (edges, slots): (Vec<u32>, Vec<u8>) = live(&a)
+        .into_iter()
+        .flat_map(|e| (0..a.w.net.piece_tracks(e).count() as u8).map(move |s| (e, s)))
+        .unzip();
+    assert_eq!(a.set_tracks_purpose(&edges, &slots, &[l], false), 0, "{}", a.issues());
+    assert_eq!(a.set_line_pairs(l, true), 0, "{}", a.issues());
+    assert_eq!(a.line_pairs(l), 1, "on both pairs: {:?}", a.line_pairs_why(l));
+    let t = a.line_twin(l) as u32;
+    assert!(a.w.net.is_twin(t));
+    assert_eq!((a.w.net.rule_line(t), a.w.net.rule_line(l)), (l, l), "a twin is its parent for the tracks it may run on");
+    assert_eq!(a.w.net.line_rules(t).line, Some(l));
+}

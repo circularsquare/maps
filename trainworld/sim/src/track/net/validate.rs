@@ -215,10 +215,10 @@ impl Network {
         self.check_route_back(l, self.line_stops(l), self.line_path(l), self.line_runs_once(l), self.kept_back(l))
     }
 
-    /// T-3954: the return run line `l` keeps (`line_back`), while it still runs: one an edit broke counts for nothing
+    /// T-3954: the return run line `l` keeps (`line_back`), while it still runs (T-3973: and on no track closed to it): one an edit broke counts for nothing
     /// (the line's return is then worked out, as before it was kept) until `TrackWorld::back_ops` replaces it.
     pub fn kept_back(&self, l: u32) -> Option<&RoutedBack> {
-        self.line_back.get(l as usize).and_then(|b| b.as_ref()).filter(|b| self.kept_back_runs(b) && self.kept_back_stops(l, b))
+        self.line_back.get(l as usize).and_then(|b| b.as_ref()).filter(|b| self.kept_back_runs(b) && self.kept_back_stops(l, b) && b.path.iter().all(|&p| self.open_to(p, self.line_rules(l).line)))
     }
 
     /// T-3954: a kept return run (`line_back`) still runs: every entry on live track its way (and the part it names
@@ -266,6 +266,10 @@ impl Network {
             if !self.edge_ok(path_edge(p)) || self.entry_d(p).is_none() || self.edge_busway(path_edge(p)) {
                 return Err(Issue::LinePath { line: l });
             }
+        }
+        // T-3973: and on no track open only to other lines
+        if path.iter().any(|&p| !self.open_to(p, self.line_rules(l).line)) {
+            return Err(Issue::PurposeLine { line: l });
         }
         if self.path_tram(path) && !self.stops_tram(stops) {
             return Err(Issue::TramTrack { line: l });

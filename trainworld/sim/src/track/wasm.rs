@@ -1103,6 +1103,7 @@ mod beside;
 mod crossings;
 mod links;
 mod oneway;
+mod purpose;
 mod limits;
 mod flip;
 mod rebuild;
@@ -1227,7 +1228,7 @@ pub(super) struct HopMemo {
 
 /// (T-4772: with the line's platform picks at the hop's ends, `platgoal::HopEnds`)
 type HopKey = (u32, u32, Arrived, Option<u8>, bool, HopEnds);
-type SearchKey = (u32, Arrived, bool, [Option<u8>; 2]);
+type SearchKey = (u32, Arrived, bool, [Option<u8>; 2], Option<u32>);
 
 /// T-4255: cap retained `PathTree` arrays during a stop-marker scan so track-worker WASM linear
 /// memory stays within the edit-speed memory budget on small devices (8 MiB vs PR 29's 32 MiB).
@@ -1245,15 +1246,15 @@ struct StopSearches {
 
 impl StopSearches {
     fn find(&mut self, net: &Network, (from, to, arrived, want, tram, ends): HopKey) -> Option<(Vec<PathEntry>, u8)> {
-        let key = (from, arrived, tram, ends.from);
+        let key = (from, arrived, tram, ends.from, ends.line);
         if let Some(tree) = self.line.get(&key) {
             return tree.path(net, to, want, ends.to);
         }
         if from == self.candidate {
-            return self.local.entry(key).or_insert_with(|| net.path_tree(from, arrived, tram, ends.from)).path(net, to, want, ends.to);
+            return self.local.entry(key).or_insert_with(|| net.path_tree(from, arrived, tram, ends.from, ends.line)).path(net, to, want, ends.to);
         }
         if self.line.len() < self.line_limit && self.stops.contains(&from) {
-            let tree = net.path_tree(from, arrived, tram, ends.from);
+            let tree = net.path_tree(from, arrived, tram, ends.from, ends.line);
             let path = tree.path(net, to, want, ends.to);
             self.line.insert(key, tree);
             return path;
@@ -1422,7 +1423,7 @@ fn turn_last(net: &Network, line: u32, stops: &[u32], path: &[PathEntry], memo: 
         return None;
     }
     let old = round_guess(net, line, stops, path);
-    let (_, k) = net.loop_back(path, true, path.len() + 1, old + turn_allowance(old), net.line_tram(line))?;
+    let (_, k) = net.loop_back(path, true, path.len() + 1, old + turn_allowance(old), net.line_tram(line), net.line_rules(line).line)?;
     // (on the stop nodes, a stop may be an anchor; `k` is a piece node)
     let sn = net.stop_nodes_for(path, stops);
     let k = sn.at[k];
@@ -1440,7 +1441,7 @@ fn turn_first(net: &Network, line: u32, stops: &[u32], path: &[PathEntry], memo:
     let sn = net.stop_nodes_for(path, stops);
     let at = net.match_run(&sn.nodes, stops, &net.stop_turns(&sn, path), net.line_rules(line).with_ones(&[]), &sn.arr)?.0;
     let old = round_guess(net, line, stops, path);
-    let (_, k) = net.loop_back(path, false, sn.path_from(at[open_prefix(stops)]), old + turn_allowance(old), net.line_tram(line))?;
+    let (_, k) = net.loop_back(path, false, sn.path_from(at[open_prefix(stops)]), old + turn_allowance(old), net.line_tram(line), net.line_rules(line).line)?;
     let k = sn.at[k];
     let mut new: Vec<u32> = (1..n).filter(|&i| at[i] > k).map(|i| stops[i]).collect();
     let &first = new.first()?;
@@ -2574,6 +2575,7 @@ fn issue_kind(i: &Issue) -> String {
         ),
         Issue::Crossing { overlap: true, .. } => "CrossingOverlap".into(),
         Issue::OneWayNoWay { line } => format!("OneWayNoWay:{line}"),
+        Issue::PurposeLine { line } => format!("PurposeLine:{line}"),
         // T-3964: the station panel names the line
         Issue::OneTrackStop { line, .. } => format!("OneTrackStop:{line}"),
         Issue::NoSingle { why, .. } => format!("NoSingle:{why}"),
@@ -2825,6 +2827,8 @@ mod stop_pass_tests;
 mod stop_order_tests;
 #[cfg(test)]
 mod oneway_tests;
+#[cfg(test)]
+mod purpose_tests;
 /// T-3835: a loop its track takes round only one way runs one way.
 #[cfg(test)]
 mod loop_way_tests;

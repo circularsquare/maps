@@ -369,7 +369,8 @@ impl Network {
     /// a one-way platform (`way_beside`).
     pub fn back_watch(&self, edges: &[u32]) -> Vec<u32> {
         let over = |l: u32| self.line_back[l as usize].as_ref().is_some_and(|b| b.path.iter().any(|&p| edges.binary_search(&path_edge(p)).is_ok()));
-        let any_one_way = self.any_one_way();
+        // T-3973: a track closed to a line by its purpose leaves a partner as one-way track does
+        let any_one_way = self.any_one_way() || !self.only_sets.is_empty();
         (0..self.line_count() as u32)
             .filter(|&l| {
                 self.line_ok(l)
@@ -377,7 +378,7 @@ impl Network {
                     && self.line_ferry.get(l as usize).map_or(true, |f| f.is_none())
                     && (over(l)
                         || (any_one_way
-                            && ((self.line_back[l as usize].is_none() && self.line_path(l).iter().any(|&p| self.partner_entry(p).is_none())) || self.way_beside(l))
+                            && ((self.line_back[l as usize].is_none() && self.line_path(l).iter().any(|&p| self.partner_entry(p).map_or(true, |q| !self.open_to(q, self.line_rules(l).line)))) || self.way_beside(l))
                             // (a loop set to run one way needs no return)
                             && !(self.set_once(l, self.line_stops(l), self.line_path(l)) && self.stretch_set_once(l))))
             })
@@ -468,17 +469,17 @@ impl Network {
     /// pick at `from` names where it can.
     pub fn find_hop(&self, from: u32, to: u32, arrived: Arrived, want: Option<u8>, tram: bool, ends: HopEnds) -> Option<(Vec<PathEntry>, u8)> {
         let mut aim = Aim::new(self, to, want, ends.to);
-        let (s, _) = self.search_hop(from, arrived, tram, ends.from, |node, st, side, t| if node == to { aim.offer(self, t, side, st) } else { aim.tick(self, t) });
+        let (s, _) = self.search_hop(from, arrived, tram, ends.from, ends.line, |node, st, side, t| if node == to { aim.offer(self, t, side, st) } else { aim.tick(self, t) });
         let (end, side) = aim.finish(self)?;
         Some((s.path_to(PathEntry::from_raw(end)), side))
     }
 
     /// T-4255: every node's first arrivals from `from` in one search (`PathTree`), for a stop-marker scan.
     #[cfg(feature = "track-api")]
-    pub(crate) fn path_tree(&self, from: u32, arrived: Arrived, tram: bool, picks: [Option<u8>; 2]) -> PathTree {
+    pub(crate) fn path_tree(&self, from: u32, arrived: Arrived, tram: bool, picks: [Option<u8>; 2], line: Option<u32>) -> PathTree {
         let mut arrivals: std::collections::HashMap<u32, [u64; 3]> = std::collections::HashMap::new();
         let mut plats: std::collections::HashMap<u32, Vec<(f64, u8, u64)>> = std::collections::HashMap::new();
-        let (s, _) = self.search_hop(from, arrived, tram, picks, |node, st, side, t| {
+        let (s, _) = self.search_hop(from, arrived, tram, picks, line, |node, st, side, t| {
             if self.by_track(node) {
                 plats.entry(node).or_default().push((t, side, st.raw()));
             }
@@ -496,11 +497,12 @@ impl Network {
         PathTree { arrivals, prev, plats }
     }
 
-    /// A hop's search from `from`: the entries settled in time order, each with its node, the side it arrives on there
+    /// A hop's search for line `line` from `from`: the entries settled in time order, each with its node, the side it arrives on there
     /// and its time, handed to `done` until it says stop (then that entry and side). A hop starting a run (`arrived`
     /// None) leaves from the platforms `picks` name at `from` where it can (`first_stop_point`).
-    fn search_hop(&self, from: u32, arrived: Arrived, tram: bool, picks: [Option<u8>; 2], mut done: impl FnMut(u32, PathEntry, u8, f64) -> bool) -> (Search<'_>, Option<(PathEntry, u8)>) {
-        let barred = |e: u32| self.edge_barred(e, tram);
+    fn search_hop(&self, from: u32, arrived: Arrived, tram: bool, picks: [Option<u8>; 2], line: Option<u32>, mut done: impl FnMut(u32, PathEntry, u8, f64) -> bool) -> (Search<'_>, Option<(PathEntry, u8)>) {
+        // (T-3973: and a track open only to other lines, as tram track is barred to a train: `line` None is a line in no set)
+        let barred = |p: PathEntry| self.edge_barred(path_edge(p), tram) || !self.open_to(p, line);
         let mut s = Search::new(self);
         let on = match arrived {
             Arrived::On(p) => self.entry_d(p).filter(|_| self.arrive_at(p).0 == from).map(|d| (p, d)),
@@ -510,7 +512,7 @@ impl Network {
             let on = self.table_from(p, d, false).chain(self.cut_from(p, d, false)).map(|m| (m, 0.0));
             let turn = self.table_from(p, d, true).chain(self.cut_from(p, d, true)).map(|m| (m, REVERSAL_SEARCH_S));
             for (nst, k, nd) in on.chain(turn).map(|((q, _, nd), c)| (q, c, nd)) {
-                if !barred(path_edge(nst)) {
+                if !barred(nst) {
                     s.reach(nst, nd, self.entry_d_time(nst, nd) + k, None);
                 }
             }
@@ -546,7 +548,7 @@ impl Network {
                 self.start_at_picks(from, picks, &mut seeds);
             }
             for (st, side) in seeds {
-                if !barred(path_edge(st)) {
+                if !barred(st) {
                     s.start(st, if arrived == Some(side) { REVERSAL_SEARCH_S } else { 0.0 });
                 }
             }
@@ -563,7 +565,7 @@ impl Network {
             if arr.is_none() {
                 // a cut passed on the way (a train never turns back at a stop it passes): on into the next part
                 for (nst, _, nd) in self.cut_from(st, d, false) {
-                    if !barred(path_edge(nst)) {
+                    if !barred(nst) {
                         s.reach(nst, nd, t + self.entry_d_time(nst, nd), Some(st));
                     }
                 }
@@ -574,7 +576,7 @@ impl Network {
             let back = if self.turn_end(node) { arr } else { None };
             let turns = back.into_iter().flat_map(|i| self.table_from(st, d, true).filter(move |x| x.1 == i));
             for (nst, k, nd) in self.table_from(st, d, false).chain(turns) {
-                if !barred(path_edge(nst)) {
+                if !barred(nst) {
                     let enter = t + if back == Some(k) { REVERSAL_SEARCH_S } else { 0.0 };
                     s.reach(nst, nd, enter + self.entry_d_time(nst, nd), Some(st));
                 }
@@ -723,9 +725,9 @@ impl Network {
     /// into the path's node list where it rejoins. `back`: headed back toward the path's start (the
     /// train leaves node k over `path[k - 1]` the other way, k >= 1, the latest k where several
     /// fit); else carrying on along `path[k]` (a balloon's first pass, k <= `limit`, the earliest).
-    /// Over tram track only for a tram line (`tram`, T-3889).
-    pub fn loop_back(&self, path: &[PathEntry], back: bool, limit: usize, budget: f64, tram: bool) -> Option<(Vec<PathEntry>, usize)> {
-        let barred = |p: PathEntry| self.edge_barred(path_edge(p), tram);
+    /// Over tram track only for a tram line (`tram`, T-3889), and over a track open only to some lines only for line `line`.
+    pub fn loop_back(&self, path: &[PathEntry], back: bool, limit: usize, budget: f64, tram: bool, line: Option<u32>) -> Option<(Vec<PathEntry>, usize)> {
+        let barred = |p: PathEntry| self.edge_barred(path_edge(p), tram) || !self.open_to(p, line);
         let &last = path.last()?;
         let mut nodes = vec![self.path_nodes(path[0]).0];
         nodes.extend(path.iter().map(|&p| self.path_nodes(p).1));

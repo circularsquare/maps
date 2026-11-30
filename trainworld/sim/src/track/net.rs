@@ -525,9 +525,9 @@ impl LineData {
         any
     }
 
-    /// T-4771: its `StopRules`.
-    pub fn rules(&self) -> StopRules<'_> {
-        StopRules { ones: &self.ones, plats: &self.plats }
+    /// T-4771: its `StopRules`, as line `line`'s (T-3973: which tracks it may run on).
+    pub fn rules(&self, line: u32) -> StopRules<'_> {
+        StopRules { ones: &self.ones, plats: &self.plats, line: Some(line) }
     }
 }
 
@@ -538,11 +538,18 @@ impl LineData {
 pub struct StopRules<'a> {
     pub ones: &'a [(u32, u8)],
     pub plats: &'a [(u32, u8, u8)],
+    /// T-3973: the line whose rules these are, for the tracks open only to some lines (`Network::open_to`; a hidden twin
+    /// is its parent). None: a line that does not exist yet, which no such track is open to.
+    pub line: Option<u32>,
 }
 
 impl<'a> StopRules<'a> {
-    /// A line that does not exist yet: neither.
-    pub const NONE: StopRules<'static> = StopRules { ones: &[], plats: &[] };
+    /// A line that does not exist yet: none of them.
+    pub const NONE: StopRules<'static> = StopRules { ones: &[], plats: &[], line: None };
+    /// These for line `line`.
+    pub fn for_line(self, line: u32) -> StopRules<'a> {
+        StopRules { line: Some(line), ..self }
+    }
     /// These with `ones` for the one-way stops (a stop edit's, before it is made).
     pub fn with_ones(self, ones: &'a [(u32, u8)]) -> StopRules<'a> {
         StopRules { ones, ..self }
@@ -811,6 +818,8 @@ pub enum Issue {
     StationClear { node: u32, piece: u32 },
     /// One-way single track (T-3094) that a line cannot go round: it has no other way between its stations.
     OneWayNoWay { line: u32 },
+    /// T-3973: a track made only for some lines that line `line`, not among them, has no other way over: it runs on it.
+    PurposeLine { line: u32 },
     /// T-3332: a line stops at a one-track station only on runs that pass it on the other track, or
     /// ends there arriving on the other track.
     OneTrackStop { line: u32, node: u32 },
@@ -974,6 +983,9 @@ pub struct Network {
     pub edge_sep: Vec<bool>,
     /// T-4031: `EdgeData::tracks`; `edge_tracks` is their count.
     pub edge_recs: Vec<Tracks>,
+    /// T-3973: the sets of lines a track is open only to (`TrackRec::only` k is `only_sets[k - 1]`), each sorted line ids.
+    /// Only ever added to, so a set an undo holds is still there (`Network::only_id`).
+    pub only_sets: Vec<Vec<u32>>,
     /// T-3405: `EdgeData::limit`.
     pub edge_limit: Vec<u16>,
     /// T-3027: `EdgeData::ramp`.
