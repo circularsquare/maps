@@ -372,8 +372,7 @@ export function BlueprintBar() {
   // picked whole, or a piece of three or more). T-4024: Add a track beside them takes any count one more
   const ownTracks = s.ones && !s.twos ? 1 : s.twos && !s.ones && !s.fours && !s.many ? 2 : null;
   const chosenTracks = s.built ? rebuildTracks.value ?? ownTracks : ownTracks;
-  const pickTracks = (n: 1 | 2 | 4) => {
-    if (n === 4) return;
+  const pickTracks = (n: 1 | 2) => {
     if (s.built) rebuildTracks.value = n === ownTracks ? null : n;
     else if (n !== ownTracks) void tracksPicked(n);
   };
@@ -407,7 +406,7 @@ export function BlueprintBar() {
           <button class={"btn" + (typeOn("tram") ? " on" : "")} onClick={() => pickType("tram")}>{t("toolBar.tram")}</button>
         </div>
       )}
-      {s.ones + s.twos > 0 && !pickedTrack(bpPicked.value) && <TrackCountButtons value={chosenTracks} onPick={pickTracks} fewerOff={s.fours > 0 || s.many > 0} more={false} />}
+      {s.ones + s.twos > 0 && !pickedTrack(bpPicked.value) && <TrackCountButtons value={chosenTracks} onPick={pickTracks} fewerOff={s.fours > 0 || s.many > 0} />}
       {addPieces.length > 0 && !pickedTrack(bpPicked.value) && (
         <button class="btn text" data-tip={add.tip ?? undefined} disabled={!add.ok} onClick={() => void addTrackPicked(addPieces, 0, add.counts)}>
           <Icon.addTrack /><span class="bp-label">{t("blueprint.addTrack")}</span>

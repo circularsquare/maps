@@ -111,8 +111,8 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   and gives the same upkeep line as the level buttons [T-2006].
   The second row: **Regular**, **High speed**, **Tram** or **Busway** track [T-255, T-817, T-2926, T-3378: Busway hides the snaps but beside, the count buttons and the ramp switch, and gives the snaps and count back when another type is picked], the
   selection bar's words, then three icon buttons, **Single track** (one line), **Double track** (two lines)
-  and More (four lines), named with its count: **4 tracks** until the Advanced row's **Tracks** picks another, 3 to 16
-  [T-2931, T-3093, T-3950, T-3968]. Single is 0.6x the cost and the single-track upkeep shown;
+  and More, named with its count: **4 tracks** until the Advanced row's **Tracks** picks another, 3 to 16; its icon is that
+  number above up to four lines, and it is on for any count above 2 [T-2931, T-3093, T-3950, T-3968, T-5047]. Single is 0.6x the cost and the single-track upkeep shown;
   each track of 2 or more is half a double's (4 tracks 2x the cost and upkeep shown, 6 tracks 3x; `tracksShare`). Single goes with every type, High speed and Tram too [T-3352]
   (0.6x of the type's price); More can be high speed [T-3126]; picking single clears More. More of tram is off-street tram track, so
   picking it turns Snap to streets off, and turning that on picks Double again. A browser remembers the
@@ -145,8 +145,8 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   never over the target max speed ([track-and-service.md](track-and-service.md) 6.1 "Flyovers") [T-3169].
   Then **Tracks**, a stepper from 1 to 16 showing the count the tool lays: 1 and 2 pick Single and Double track, 3 and up
   More with that count, which one stroke lays as one piece [T-3968, T-4776]. The count buttons are Single, Double and
-  **4 tracks**, each setting its count from any other (the four-line one too, at 6 say); only a count of 1, 2 or 4 lights
-  one, and 3 or 5 to 16 come from the stepper [T-5033]. On a phone the speed
+  More (named with the count last picked, **6 tracks** say), each setting its count from any other; More lights for 3 to 16
+  and shows the count, which the stepper sets [T-5033, T-5047]. On a phone the speed
   button (showing the target max speed) opens all three, one labelled stepper each.
   There is no crossover tool, and the game adds none: the player draws crossing track [T-733, T-1688,
   [track-and-service.md](track-and-service.md) 6.1]. Everything the player reads says level for the

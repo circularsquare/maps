@@ -77,7 +77,7 @@ export function elevationFact(level: number, ...also: number[]): HTMLSpanElement
   return s;
 }
 
-/** The track count buttons' icons (ui/widgets.tsx `Icon.tracks1/2/4`), seen through a 16-unit window at 16 px so
+/** The track count buttons' icons (ui/widgets.tsx `Icon.tracks1/2` and `TracksMore`'s four lines), seen through a 16-unit window at 16 px so
  * their 2-unit strokes land on whole pixels. */
 const TRACK_COUNT_PATHS = { 1: "M10 3v14", 2: "M6 3v14M14 3v14", 4: "M4 3v14M8 3v14M12 3v14M16 3v14" } as const;
 const trackCountName = (n: number) => (n === 1 ? t("toolBar.singleTrack") : n === 2 ? t("toolBar.doubleTrack") : t("toolBar.moreTracks", { count: n }));
