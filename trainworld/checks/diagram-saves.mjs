@@ -7,7 +7,7 @@ import init, { TrackApi, CarrySolver } from '../app/src/wasm/track/sim.js';
 export { CarrySolver };
 import { loadApp, REAL_SAVE } from './lib.mjs';
 
-export const app = await loadApp(`export { diagramGraph, bandEdges } from '@app/src/diagram/graph.ts';
+export const app = await loadApp(`export { diagramGraph, bandEdges, placedOnPieces } from '@app/src/diagram/graph.ts';
 export { besideSamples } from '@app/src/map/corridors.ts';
 export { makeAnchor, setAnchor, toLocal } from '@app/src/map/geo.ts';
 export { makeFrame } from '@app/src/game/frame.ts';
@@ -49,7 +49,7 @@ export function openSave(name) {
   const ei = api.edges_info(), edges = [], pts = new Map();
   for (let i = 0; i < ei.length; i += 10) {
     const id = ei[i];
-    edges.push({ id, a: ei[i + 1], b: ei[i + 2] });
+    edges.push({ id, a: ei[i + 1], b: ei[i + 2], lengthM: ei[i + 5] });
     const r = api.edge_render(id), p = new Float32Array(r.length);
     for (let k = 0; k < r.length; k += 3) { const [x, y] = local(r[k], r[k + 1]); p[k] = x; p[k + 1] = y; p[k + 2] = r[k + 2]; }
     pts.set(id, p);
@@ -71,11 +71,13 @@ export function openSave(name) {
   const complexOf = new Uint32Array(top + 1).fill(0xffffffff);
   for (const g of geo) complexOf[Number(g.id)] = cx.of.get(g.id);
   const ends = new Map(edges.map((e) => [e.id, e]));
+  // stations placed partway along a piece (T-4807): the game's own rule, as the clock worker calls it
+  const on = app.placedOnPieces(complexOf, (e) => ends.get(e)?.lengthM, (n) => api.station_anchor(n));
   const graph = () => {
     const t0 = performance.now();
     const beside = app.besideSamples(app.bandEdges(lines), pts, ends);
     const t1 = performance.now();
-    const g = app.diagramGraph(lines, edges, pts, complexOf, beside);
+    const g = app.diagramGraph(lines, edges, pts, complexOf, beside, undefined, on);
     const t2 = performance.now();
     return { g, ms: t2 - t1, besideMs: t1 - t0 };
   };
