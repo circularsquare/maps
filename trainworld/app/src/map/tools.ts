@@ -1803,12 +1803,12 @@ export class Tools {
 
   /** T-4749, a platform button: that platform of the station on or off for the line (`platformStop`), its other
    * platform as it was; it waits its turn, as a shift-click does, since what it does depends on the stops before it. */
-  platformStop(station: number, side: number) {
+  platformStop(station: number, side: number, place: number) {
     const id = lineDraft.peek().line, game = gameStamp.peek();
     if (id === null) return;
     const go = async () => {
       if (game !== gameStamp.peek() || !clickWorld()?.save.lines.some((l) => Number(l.id) === id)) return;
-      const a = await edit({ op: "platformStop", line: id, station, side, autoFast: this.autoFast(id) }, false, false, "rows", game);
+      const a = await edit({ op: "platformStop", line: id, station, side, place, autoFast: this.autoFast(id) }, false, false, "rows", game);
       if (a.ok && game === gameStamp.peek()) this.stopEdited(id);
     };
     void queueStopEdit(go).catch(() => {

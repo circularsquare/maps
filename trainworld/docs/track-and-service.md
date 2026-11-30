@@ -1473,7 +1473,14 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   station already stopped at the other way (another stop's pick) becomes a stop served both ways. On to off: a through
   station served both ways becomes a one-way stop served by the other side; a stop's only platform goes, and its pick,
   if it has one, becomes the stop served one way; a pick is dropped, its stop served one way. At the line's ends a
-  through station's two are one stop (it is served as any stop there) and either click takes it out. The side is
+  through station's two are one stop (it is served as any stop there) and either click takes it out. T-4773: where a
+  side has two or more platforms (a station on 4 tracks, or 3 or more with platforms by track) it has a button for each,
+  `line_platforms` giving each its key (`place`) and where it lies across the station (`across`); the one the line's pick
+  (`plats`) names is on. A click on another moves the pick (`move_pick`): the line is routed with its other picks as they
+  are, and, trains keeping their track between stations, with only the new one where they leave no way to it (the
+  other stops follow where the line then stops); neither reaching it, refused (`LinePath`; T-3975's crossover offer
+  starts from this). The kept return goes, so it is routed to the pick. A line's end has buttons only on the side its
+  trains arrive by, as it holds one pick. A buffer-stop terminal with several platforms has them too. The side is
   weighed again on later edits as any one-way stop the player set (above), so a platform whose trains would have to
   turn back more is served by the other.
 - **Platform picks** (T-4772, stage 2b of notes/T-4758.md; `track/platgoal.rs`): at a station whose platforms name

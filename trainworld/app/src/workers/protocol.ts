@@ -194,8 +194,9 @@ export type EditOp =
    * puts it if it is no stop yet), or such a stop served both ways again; refused as insertStop */
   | { op: "oneWayStop"; line: number; station: NodeId; autoFast?: boolean }
   /** T-4749, a platform button in the line tool: that platform of the station (`side` as `linePlatforms` lists it) on
-   * or off for the line, its other platform as it was (`TrackApi::platform_stop`); refused as insertStop */
-  | { op: "platformStop"; line: number; station: NodeId; side: number; autoFast?: boolean }
+   * or off for the line, its other platform as it was (`TrackApi::platform_stop`); `place` the platform's key from
+   * `linePlatforms`, which moves the line's pick on a side with several platforms (T-4773); refused as insertStop */
+  | { op: "platformStop"; line: number; station: NodeId; side: number; place: number; autoFast?: boolean }
   /** T-4114, the line tool's plain click: the station taken out of the line's plan, every visit of it (a loop that loses
    * its first stop closes again on its new first stop, T-3050), when it is a stop then, else put in as `insertStop`. The
    * worker reads the stops it holds, so a click is sent without waiting for the one before it. */

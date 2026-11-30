@@ -1229,7 +1229,12 @@ running line's trains stop at then wins over one they do; then the nearest.
   inside the way its trains run: a through station two, each set off from the middle to the side its trains keep to
   (right of their way, left with keep left), a one-way or one-track station one. A button is in the line's colour
   where its trains stop there, white with a grey ring where they don't. A click turns that platform alone on or off
-  (track-and-service.md "Platform stops"); it shows at once and the worker's answer replaces it. Its tag reads "Add a
+  (track-and-service.md "Platform stops"); it shows at once and the worker's answer replaces it. T-4773: a station with
+  several platforms a way has a button for each, laid across in the order the tracks lie (the first to the left looking
+  along side 0's way, whose `across` grows to the right) and arrowed by way; a track both ways has two side by side
+  along it. The one the line stops at is in its colour, a click on another moves the line there. They show where the row
+  fits the platform on screen (n x (d + 2) at most its length plus d + 2, so 4 tracks from about zoom 15, 6 from 16;
+  two always), else the plain marker. Its tag reads "Add a
   stop at this platform" or "Remove the stop at this platform" under the station's name, then the
   marker's right-click row. A loop, a station the line can't reach, and a station with neither (a dead end) keep the
   plain marker; the right click works on a button as on the marker.

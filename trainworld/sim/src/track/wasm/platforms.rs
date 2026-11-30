@@ -7,6 +7,8 @@ use crate::track::perdir::pick_of;
 
 /// The side of a station's only platform (`Network::way_limited`): a one-way station's or a one-track station's.
 const ONLY: u8 = 2;
+/// A `line_platforms` row's place where its platform names no track (a station by the node's axis, one platform a way).
+const NO_PLACE: f64 = 255.0;
 
 /// The way trains run at a one-way or one-track station (radians, world frame), as `line_stop_ways` draws it.
 fn only_heading(net: &Network, s: u32) -> Option<f64> {
@@ -22,9 +24,18 @@ fn platform_sides(net: &Network, s: u32) -> &'static [u8] {
         &[0, 1]
     } else if only_heading(net, s).is_some() {
         &[ONLY]
+    } else if let Some(side) = buffer_side(net, s) {
+        if side == 0 { &[0] } else { &[1] }
     } else {
         &[]
     }
+}
+
+/// T-4773: the one port side of a buffer-stop terminal (a station at a track's end) where two or more of its platforms,
+/// each on its own track, serve the trains arriving there: a line's pick there says which one it ends at.
+fn buffer_side(net: &Network, s: u32) -> Option<u8> {
+    let p = &net.node_ports[s as usize];
+    (p.n == 1 && net.by_track(s) && net.side_places(s, p.side[0]).len() > 1).then_some(p.side[0])
 }
 
 /// The way trains run at platform `side` of station `s`: arriving by side 0 runs along the node's heading.
@@ -58,10 +69,14 @@ fn platform_on(net: &Network, d: &LineData, s: u32, side: u8) -> bool {
 
 #[wasm_bindgen]
 impl TrackApi {
-    /// T-4749: the platforms of the network line `line` could stop at by their own buttons, `[node, side, heading, on]`
-    /// each: side 0 and 1 a through station's two, 2 a one-way or one-track station's one (`platform_sides`); heading the
-    /// way its trains run there (radians, world frame); on 1 where the line's trains stop there (`platform_on`). Empty
-    /// for a loop and a bus or ferry line, whose stops are clicked whole.
+    /// T-4749: the platforms of the network line `line` could stop at by their own buttons, `[node, side, heading, on,
+    /// place, across]` each: side 0 and 1 a through station's two, 2 a one-way or one-track station's one
+    /// (`platform_sides`); heading the way its trains run there (radians, world frame); on 1 where the line's trains stop
+    /// there (`platform_on`). T-4773: one row per platform a side has, `place` its key for `platform_stop` (255 where
+    /// the platform names no track) and `across` where it lies across the station, in tracks, growing to the right of
+    /// the heading side 0 runs along; where a side has two or more platforms `on` is the one the line's pick names
+    /// there. At a line's end only the side its trains arrive by has rows. Empty for a loop and a bus or ferry line,
+    /// whose stops are clicked whole.
     pub fn line_platforms(&self, line: u32) -> Vec<f64> {
         let net = &self.w.net;
         let Some(d) = net.line_data(line) else { return vec![] };
@@ -69,10 +84,31 @@ impl TrackApi {
             return vec![];
         }
         let mut out = vec![];
+        let n = d.stops.len();
         for s in 0..net.node_count() as u32 {
             for &side in platform_sides(net, s) {
-                if let Some(h) = heading(net, s, side) {
-                    out.extend([s as f64, side as f64, h, if platform_on(net, &d, s, side) { 1.0 } else { 0.0 }]);
+                let Some(h) = heading(net, s, side) else { continue };
+                let on = platform_on(net, &d, s, side);
+                let places = if side < 2 { net.side_places(s, side) } else { vec![] };
+                let row = |on: bool, place: f64, across: f64| [s as f64, side as f64, h, if on { 1.0 } else { 0.0 }, place, across];
+                if places.len() < 2 {
+                    // (one platform: as before; across by the running side where its place is no track)
+                    let at = places.first().map_or_else(
+                        || match side {
+                            ONLY => 0.0,
+                            _ => if (side == 0) == net.right_hand { 0.5 } else { -0.5 },
+                        },
+                        |&p| net.place_slot(s, p) as f64,
+                    );
+                    out.extend(row(on, places.first().map_or(NO_PLACE, |&p| p as f64), at));
+                    continue;
+                }
+                let end = d.stops.iter().position(|&x| x == s).is_some_and(|k| k == 0 || k + 1 == n);
+                if end && !d.plats.iter().any(|x| x.0 == s && x.1 == side) {
+                    continue;
+                }
+                for p in places {
+                    out.extend(row(on && d.plats.contains(&(s, side, p)), p as f64, net.place_slot(s, p) as f64));
                 }
             }
         }
@@ -84,7 +120,12 @@ impl TrackApi {
     /// stopped at, served both ways. On, they stop there no more and the station's other platform keeps its trains: a
     /// through station served both ways is served the other way only; a stop's only platform goes, and the station
     /// picked for its other way becomes the stop. At a line's end the stop goes. 2 when there is nowhere to put it.
-    pub fn platform_stop(&mut self, id: u32, station: u32, side: u32) -> u32 {
+    ///
+    /// T-4773: `place` is the platform's key from `line_platforms` (255 where it names none). Where its side has two or
+    /// more platforms, a click on one the line's pick there is not on moves the pick (the stop served that way again if
+    /// it was not, the station added with the pick if the line did not stop there): the line is routed with its other
+    /// picks as they are, and with only the new one where they leave it no way to reach it, else refused (2).
+    pub fn platform_stop(&mut self, id: u32, station: u32, side: u32, place: u32) -> u32 {
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
         let side = side.min(ONLY as u32) as u8;
         let net = &self.w.net;
@@ -93,6 +134,13 @@ impl TrackApi {
         }
         let on = platform_on(net, &d, station, side);
         let n = d.stops.len();
+        let places = if side < 2 { net.side_places(station, side) } else { vec![] };
+        let want = u8::try_from(place).ok().filter(|p| places.len() > 1 && places.contains(p)).map(|p| (side, p));
+        if let (Some((_, p)), true) = (want, d.stops.contains(&station)) {
+            if !on || !d.plats.contains(&(station, side, p)) {
+                return self.move_pick(id, station, side, p, on);
+            }
+        }
         let Some(k) = d.stops.iter().position(|&x| x == station) else {
             let picked_by = d.picks.iter().find(|x| x.1 == station).map(|x| x.0);
             return match (picked_by, on) {
@@ -102,9 +150,9 @@ impl TrackApi {
                     self.run(Op::Line { id, data: Some(d) })
                 }
                 // its other platform a stop's pick: a stop served both ways (the pick goes as it becomes a stop)
-                (Some(_), false) => self.add_platform(id, station, None, None),
-                (None, _) if side == ONLY => self.add_platform(id, station, None, Some((station, false))),
-                (None, _) => self.add_platform(id, station, Some(side), None),
+                (Some(_), false) => self.add_platform(id, station, None, None, None),
+                (None, _) if side == ONLY => self.add_platform(id, station, None, Some((station, false)), None),
+                (None, _) => self.add_platform(id, station, Some(side), None, want),
             };
         };
         let end = k == 0 || k + 1 == n;
@@ -145,27 +193,94 @@ impl TrackApi {
 
 impl TrackApi {
     /// T-4749: `station` put in line `id`'s stops as itself (`best_insert_exact`), a one-way stop the player set served
-    /// by `side` where given, the picks settled with `force`.
-    fn add_platform(&mut self, id: u32, station: u32, side: Option<u8>, force: Option<(u32, bool)>) -> u32 {
-        let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
-        d.ones.retain(|x| x.0 != station);
-        if let Some(w) = side {
-            d.ones.push((station, w));
-        }
-        let Some((stops, _)) = best_insert_exact(&self.w.net, id, station, &mut HopMemo::new(), d.rules()) else {
-            if self.train_kept_off(&d.stops, station) {
-                return self.refuse(Issue::TramTrack { line: id });
+    /// by `side` where given, the picks settled with `force`. T-4773: `pick` (side, platform key) the platform it stops
+    /// at, tried with the line's other picks as they are, then alone; None of them reaching it, the click is refused.
+    fn add_platform(&mut self, id: u32, station: u32, side: Option<u8>, force: Option<(u32, bool)>, pick: Option<(u8, u8)>) -> u32 {
+        let tries = if pick.is_some() { 2 } else { 1 };
+        for t in 0..tries {
+            let last = t + 1 == tries;
+            let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
+            d.ones.retain(|x| x.0 != station);
+            if let Some(w) = side {
+                d.ones.push((station, w));
             }
-            self.issues.clear();
-            self.money_short = None;
-            return 2;
-        };
-        let net = &self.w.net;
-        let Some((stops, path)) = edited_stops(net, &stops, d.hand, d.rules()) else { return self.refuse(Issue::LinePath { line: id }) };
-        (d.stops, d.path) = (stops, path);
-        if !settle_stops(net, id, &mut d, force) {
-            return self.refuse(Issue::LinePath { line: id });
+            if let Some((s, p)) = pick {
+                if t == 1 {
+                    d.plats.clear();
+                }
+                d.plats.retain(|x| !(x.0 == station && x.1 == s));
+                d.plats.push((station, s, p));
+            }
+            let Some((stops, _)) = best_insert_exact(&self.w.net, id, station, &mut HopMemo::new(), d.rules()) else {
+                if !last {
+                    continue;
+                }
+                if self.train_kept_off(&d.stops, station) {
+                    return self.refuse(Issue::TramTrack { line: id });
+                }
+                self.issues.clear();
+                self.money_short = None;
+                return 2;
+            };
+            let net = &self.w.net;
+            let Some((stops, path)) = edited_stops(net, &stops, d.hand, d.rules()) else {
+                if !last {
+                    continue;
+                }
+                return self.refuse(Issue::LinePath { line: id });
+            };
+            (d.stops, d.path) = (stops, path);
+            if !settle_stops(net, id, &mut d, force) || pick.is_some_and(|(s, p)| !stops_at_pick(net, &d, station, s, p)) {
+                if !last {
+                    continue;
+                }
+                return self.refuse(Issue::LinePath { line: id });
+            }
+            return self.run(Op::Line { id, data: Some(d) });
         }
-        self.run(Op::Line { id, data: Some(d) })
+        2
     }
+
+    /// T-4773: line `id`'s pick at `station` for trains arriving by `side` moved to platform `place` (`platform_stop`):
+    /// the stop served both ways again if `on` is false. Routed with the line's other picks as they are; where they
+    /// leave no way to it (trains keep their track between stations), with only this one, the others following where the
+    /// line then stops (the reconcile after the edit). Neither reaching it, refused. The kept return goes with it: it
+    /// would be read as where the line stops.
+    fn move_pick(&mut self, id: u32, station: u32, side: u8, place: u8, on: bool) -> u32 {
+        let Some(d0) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
+        let net = &self.w.net;
+        let routed = |keep: bool| -> Option<LineData> {
+            let mut d = d0.clone();
+            if !on {
+                d.ones.retain(|x| x.0 != station);
+            }
+            if !keep {
+                d.plats.clear();
+            }
+            d.plats.retain(|x| !(x.0 == station && x.1 == side));
+            d.plats.push((station, side, place));
+            let (stops, path) = edited_stops(net, &d.stops, d.hand, d.rules())?;
+            (d.stops, d.path) = (stops, path);
+            (settle_stops(net, id, &mut d, None) && stops_at_pick(net, &d, station, side, place)).then_some(d)
+        };
+        let Some(mut d) = routed(true).or_else(|| routed(false)) else { return self.refuse(Issue::LinePath { line: id }) };
+        self.w.net.fit_kind(id, &mut d);
+        self.run(Op::Batch(vec![Op::Line { id, data: Some(d) }, Op::Back { id, back: None }]))
+    }
+}
+
+/// T-4773: whether line data `d`'s trains stop at platform `place` of `station` for those arriving by `side`, as the
+/// reconcile after the edit will set its pick (`Network::plats_now`): where its path stops, else its return run (the
+/// partner lookup where it stops at the picks, else routed to them).
+fn stops_at_pick(net: &Network, d: &LineData, station: u32, side: u8, place: u8) -> bool {
+    let rules = d.rules();
+    let mut now = net.run_plats(&d.stops, &d.path, rules);
+    if let Some((own, back)) = net.back_run_of(&d.stops, &d.path, rules) {
+        for x in net.run_plats(&own, &back, rules) {
+            if !now.iter().any(|y| (y.0, y.1) == (x.0, x.1)) {
+                now.push(x);
+            }
+        }
+    }
+    now.contains(&(station, side, place))
 }

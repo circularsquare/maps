@@ -272,3 +272,78 @@ fn t4772_a_loop_from_an_aa_anchor_closes_on_its_own_platform() {
     let once = a.w.net.runs_once(l, &stops, &other);
     assert!(a.w.net.check_route(l, &stops, &other, once).is_err(), "closing on the other platform is refused");
 }
+
+/// T-4773: W (0, 0) - J a double, J - E (4000, 0) four two-way tracks (a spur at J, so the double meets every one), W a
+/// station and an anchor with a platform on each track at each of `mids` on the four. Returns the api, W, the anchors.
+fn quad_stations(mids: &[f64]) -> (TrackApi, u32, Vec<u32>) {
+    use crate::track::net::{Join, Tracks};
+    use crate::track::tracks::TrackRec;
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let j = node_near(&a, 2000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, j), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(at_node(&a, j), free(3000.0, 1500.0)), &[], 1, false), 0, "{}", a.issues());
+    let (w, end) = (node_near(&a, 0.0, 0.0), node_near(&a, 4000.0, 0.0));
+    let q = piece(&a, j, end);
+    let mut d = a.w.net.edge_data(q).unwrap();
+    d.tracks = Tracks::from_recs((0..4).map(|key| TrackRec { key, way: 3, partner: None, join: [Join::Auto; 2], planned: false, held: false }).collect());
+    assert_eq!(a.run(Op::Edge { id: q, data: Some(d) }), 0, "{}", a.issues());
+    station(&mut a, w);
+    let anchors = mids.iter().map(|&m| anchor_on_every_track(&mut a, q, m)).collect();
+    (a, w, anchors)
+}
+
+/// The `line_platforms` rows of line `l` at station `n`: side, on, place, across.
+fn plat_rows(a: &TrackApi, l: u32, n: u32) -> Vec<(u8, bool, u8, f64)> {
+    a.line_platforms(l).chunks(6).filter(|c| c[0] as u32 == n).map(|c| (c[1] as u8, c[3] == 1.0, c[4] as u8, c[5])).collect()
+}
+
+/// The platform key line `l` stops at at `n` for the trains arriving by `side`: its pick.
+fn pick_at(a: &TrackApi, l: u32, n: u32, side: u8) -> Option<u8> {
+    a.w.net.line_plats(l).iter().find(|x| (x.0, x.1) == (n, side)).map(|x| x.2)
+}
+
+/// T-4773 (notes/T-4758.md, stage 3): at the end of a line on four tracks there is one button per platform, on the side
+/// its trains arrive by, the one its pick names on. A click on another moves the line to it, its return leaving from there.
+#[test]
+fn t4773_a_click_on_another_platform_moves_the_line_s_end_to_it() {
+    use crate::track::net::{path_edge, path_key};
+    let (mut a, w, t) = quad_stations(&[1600.0]);
+    let t = t[0];
+    let l = line(&mut a, &[w, t]);
+    let side = a.w.net.arrive_side(*a.w.net.line_path(l).last().unwrap()).unwrap();
+    let was = pick_at(&a, l, t, side).expect("a pick where four platforms serve the way");
+    let rows = plat_rows(&a, l, t);
+    assert_eq!(rows.len(), 4, "one button per platform, on the arrival side alone: {rows:?}");
+    assert!(rows.iter().all(|r| r.0 == side));
+    assert_eq!(rows.iter().filter(|r| r.1).map(|r| r.2).collect::<Vec<_>>(), vec![was], "only its pick on");
+    let mut across: Vec<f64> = rows.iter().map(|r| r.3).collect();
+    across.sort_by(|x, y| x.total_cmp(y));
+    assert_eq!(across, vec![0.0, 1.0, 2.0, 3.0], "across the four tracks");
+    let to = rows.iter().find(|r| r.2 != was).unwrap().2;
+    assert_eq!(a.platform_stop(l, t, side as u32, to as u32), 0, "{}", a.issues());
+    let last = *a.w.net.line_path(l).last().unwrap();
+    assert_eq!(path_key(last), to, "ends on the platform clicked");
+    assert_eq!(pick_at(&a, l, t, side), Some(to));
+    let first = a.w.net.back_run(l).expect("a return run").1[0];
+    assert_eq!((path_edge(first), path_key(first)), (path_edge(last), to), "and leaves it from there");
+    assert!(runs(&a, l));
+    assert_eq!(plat_rows(&a, l, t).iter().filter(|r| r.1).map(|r| r.2).collect::<Vec<_>>(), vec![to]);
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(pick_at(&a, l, t, side), Some(was), "undone");
+}
+
+/// T-4773: a line stopping at two anchors on four tracks keeps its track between them, so a click on the second's other
+/// platform moves the first's pick with it (tried with the first's pick as it was, it has no way there).
+#[test]
+fn t4773_a_pick_the_line_s_other_stops_leave_no_way_to_takes_them_along() {
+    let (mut a, w, s) = quad_stations(&[800.0, 1500.0]);
+    let l = line(&mut a, &[w, s[0], s[1]]);
+    let side = a.w.net.arrive_side(*a.w.net.line_path(l).last().unwrap()).unwrap();
+    let was = pick_at(&a, l, s[1], side).unwrap();
+    assert_eq!(pick_at(&a, l, s[0], side), Some(was), "no crossovers: the same track at both");
+    let to = plat_rows(&a, l, s[1]).iter().find(|r| r.2 != was).unwrap().2;
+    assert_eq!(a.platform_stop(l, s[1], side as u32, to as u32), 0, "{}", a.issues());
+    assert_eq!((pick_at(&a, l, s[1], side), pick_at(&a, l, s[0], side)), (Some(to), Some(to)), "both on the clicked track");
+    assert!(runs(&a, l));
+}

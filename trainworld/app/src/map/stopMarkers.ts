@@ -19,7 +19,7 @@ import { effect } from "@preact/signals";
 import type { Map as MlMap } from "maplibre-gl";
 import { planStopsOf, type LineInput, type WorldView } from "../game/types";
 import { lineDraft, loopTap, newLine, platformButtons, stopEditing } from "../game/ui";
-import { rightHand, world } from "../game/world";
+import { world } from "../game/world";
 import { halfFill } from "./halfDot";
 import { headingOnScreen } from "./stopHeading";
 import { headingChevron } from "./trackTagRows";
@@ -162,17 +162,27 @@ interface Mark {
 /** T-4749: one platform of a station as the worker lists it for the line (`TrackApi::line_platforms`): `side` 0 or 1 a
  * through station's two, 2 a one-way or one-track station's one; the way its trains run (radians, world frame); whether
  * the line stops there */
-interface Plat { side: number; heading: number; on: boolean }
+interface Plat { side: number; heading: number; on: boolean; place: number; across: number }
 
+/** T-4773: `place` the platform's key (255: it names no track), `across` where it lies across the station in tracks,
+ * growing to the right of the way side 0 runs; a side with several platforms has a button each, one on at most */
 function platsFrom(d: Float64Array, w: WorldView): Map<string, Plat[]> {
   const byNum = new Map(w.save.stations.map((s) => [s.num, s.id]));
   const out = new Map<string, Plat[]>();
-  for (let i = 0; i + 3 < d.length; i += 4) {
+  for (let i = 0; i + 5 < d.length; i += 6) {
     const id = byNum.get(d[i]);
     if (id === undefined) continue;
-    (out.get(id) ?? out.set(id, []).get(id)!).push({ side: d[i + 1], heading: d[i + 2], on: d[i + 3] === 1 });
+    (out.get(id) ?? out.set(id, []).get(id)!).push({ side: d[i + 1], heading: d[i + 2], on: d[i + 3] === 1, place: d[i + 4], across: d[i + 5] });
   }
   return out;
+}
+
+/** T-4773: platform buttons across 3 or 4 tracks fit from about zoom 15 and 5 or more from 16: a row of n fits when
+ * n x (d + 2) is at most the platform's length on screen plus d + 2 (notes/T-3444-design/04-stops.md); two always fit */
+function platsFit(plats: Plat[], lengthM: number, mPerPx: number, d: number): boolean {
+  const across = plats.map((p) => p.across);
+  const n = Math.round(Math.max(...across) - Math.min(...across)) + 1;
+  return n <= 2 || n * (d + 2) <= lengthM / mPerPx + d + 2;
 }
 
 /** In the order a click prefers when markers overlap: the stops, then the ones that can be added. */
@@ -218,9 +228,11 @@ export class StopMarkers {
   private guessKey = (line: number, id: string) => `${line}:${id}`;
   /** T-4749: per station, its platforms for the line being edited, the worker's last word */
   private plats = new Map<string, Plat[]>();
-  /** T-4749: the platform buttons, by `${station}/${side}` */
-  private platMarks = new Map<string, Mark & { id: string; side: number }>();
-  /** T-4749: a clicked platform drawn as the click leaves it, by line, station and side: `n` clicks out, and once none
+  /** T-4749: the platform buttons, by `${station}/${side}/${place}` */
+  private platMarks = new Map<string, Mark & { id: string; side: number; place: number }>();
+  /** T-4773: the keys of the buttons each station had at the last `place`, so those it no longer has are hidden */
+  private platKeys = new Map<string, string[]>();
+  /** T-4749: a clicked platform drawn as the click leaves it, by line, station, side and place: `n` clicks out, and once none
    * is, the platforms asked after (`asked`), whose answer ends it */
   private platGuess = new Map<string, { on: boolean; n: number; asked: number }>();
   private platAsked = 0;
@@ -230,7 +242,7 @@ export class StopMarkers {
   /** the tap a long press leaves behind is not a click on the marker */
   private swallow = false;
 
-  constructor(private map: MlMap, private overlay: Overlay, private toggle: (station: number, oneWay: boolean) => void, private loop: (station: number, tier: StopTier) => void, private platform: (station: number, side: number) => void) {
+  constructor(private map: MlMap, private overlay: Overlay, private toggle: (station: number, oneWay: boolean) => void, private loop: (station: number, tier: StopTier) => void, private platform: (station: number, side: number, place: number) => void) {
     this.gap = new GapFlash(map, overlay);
     this.box = document.createElement("div");
     this.box.className = "stop-marks";
@@ -367,66 +379,91 @@ export class StopMarkers {
   }
 
   private platOn(id: string, p: Plat): boolean {
-    return this.line ? this.platGuess.get(`${this.line.num}:${id}/${p.side}`)?.on ?? p.on : p.on;
+    return this.line ? this.platGuess.get(`${this.line.num}:${id}/${p.side}/${p.place}`)?.on ?? p.on : p.on;
   }
 
-  /** T-4749: station `id`'s platform buttons placed by its marker's middle (x, y), each of a through station's two
-   * on its own side of the track, the side its trains keep to; hidden where `plats` is null. */
+  /** T-4749: station `id`'s platform buttons placed by its marker's middle (x, y), in a row across the tracks in the order
+   * they lie, each with the way its trains run (T-4773: two on one track, one a way, side by side along it); hidden where
+   * `plats` is null. */
   private placePlats(id: string, plats: Plat[] | null, x: number, y: number, size: number, hot: boolean) {
     const n = this.overlay.renderer.net;
-    for (const side of [0, 1, 2]) {
-      const key = `${id}/${side}`, p = plats?.find((q) => q.side === side);
-      let pm = this.platMarks.get(key);
-      const heading = p && n ? headingOnScreen(this.overlay, n, id, p.heading, this.index) : null;
-      if (!p || heading === null) {
-        if (pm?.shown) {
-          pm.el.style.display = "none";
-          pm.shown = false;
-        }
-        continue;
-      }
-      if (!pm) {
-        const el = document.createElement("div");
-        el.setAttribute("aria-hidden", "true");
-        pm = { el, cls: "", x: 0, y: 0, d: 0, shown: false, id, side, chev: headingChevron("", 0) };
-        el.append(pm.chev!);
-        this.platMarks.set(key, pm);
-        this.box.appendChild(el);
-      }
+    const used: string[] = [];
+    if (plats && n) {
       const d = Math.max(9, size * NEAR_SCALE);
-      const r = (heading * Math.PI) / 180, k = rightHand.peek() ? 1 : -1;
-      const off = side === 2 ? 0 : d / 2 + 1;
-      pm.x = x - Math.sin(r) * k * off;
-      pm.y = y + Math.cos(r) * k * off;
-      pm.d = d;
-      const cls = "plat-btn" + (this.platOn(id, p) ? " on" : "") + (hot ? " hot" : "");
-      if (pm.cls !== cls) pm.el.className = pm.cls = cls;
-      if (!pm.shown) {
-        pm.el.style.display = "";
-        pm.shown = true;
+      const lo = Math.min(...plats.map((p) => p.across)), hi = Math.max(...plats.map((p) => p.across));
+      for (const p of plats) {
+        const heading = headingOnScreen(this.overlay, n, id, p.heading, this.index);
+        if (heading === null) continue;
+        const key = `${id}/${p.side}/${p.place}`;
+        used.push(key);
+        let pm = this.platMarks.get(key);
+        if (!pm) {
+          const el = document.createElement("div");
+          el.setAttribute("aria-hidden", "true");
+          pm = { el, cls: "", x: 0, y: 0, d: 0, shown: false, id, side: p.side, place: p.place, chev: headingChevron("", 0) };
+          el.append(pm.chev!);
+          this.platMarks.set(key, pm);
+          this.box.appendChild(el);
+        }
+        // across to the right of side 0's way (side 1's own way is the other way round); two platforms of one track
+        // (one a way) side by side along it
+        const r0 = ((p.side === 1 ? heading - 180 : heading) * Math.PI) / 180;
+        const across = (p.across - (lo + hi) / 2) * (d + 2);
+        const pair = plats.some((q) => q !== p && q.across === p.across);
+        const along = pair ? (p.side === 0 ? -1 : 1) * (d / 2 + 1) : 0;
+        pm.x = x - Math.sin(r0) * across + Math.cos(r0) * along;
+        pm.y = y + Math.cos(r0) * across + Math.sin(r0) * along;
+        pm.d = d;
+        const cls = "plat-btn" + (this.platOn(id, p) ? " on" : "") + (hot ? " hot" : "");
+        if (pm.cls !== cls) pm.el.className = pm.cls = cls;
+        if (!pm.shown) {
+          pm.el.style.display = "";
+          pm.shown = true;
+        }
+        pm.el.style.setProperty("--pd", d.toFixed(1) + "px");
+        pm.el.style.transform = `translate(${Math.round(pm.x)}px, ${Math.round(pm.y)}px)`;
+        pm.chev!.style.transform = `rotate(${heading.toFixed(1)}deg) scale(${(d / 20).toFixed(2)})`;
       }
-      pm.el.style.setProperty("--pd", d.toFixed(1) + "px");
-      pm.el.style.transform = `translate(${Math.round(pm.x)}px, ${Math.round(pm.y)}px)`;
-      pm.chev!.style.transform = `rotate(${heading.toFixed(1)}deg) scale(${(d / 20).toFixed(2)})`;
     }
+    for (const key of this.platKeys.get(id) ?? []) {
+      const pm = this.platMarks.get(key);
+      if (pm?.shown && !used.includes(key)) {
+        pm.el.style.display = "none";
+        pm.shown = false;
+      }
+    }
+    if (used.length) this.platKeys.set(id, used);
+    else this.platKeys.delete(id);
   }
 
-  /** T-4749: a click on platform `side` of station `id`, drawn turned at once */
-  private guessPlat(id: string, side: number) {
-    const p = this.plats.get(id)?.find((q) => q.side === side);
-    if (!p || !this.line) return;
-    const key = `${this.line.num}:${id}/${side}`, g = this.platGuess.get(key);
-    this.platGuess.set(key, { on: !this.platOn(id, p), n: (g?.n ?? 0) + 1, asked: 0 });
+  /** T-4749: a click on platform `place` of side `side` of station `id`, drawn turned at once; T-4773: where it comes on,
+   * the platform of its side that was on goes off (the line's pick moves) */
+  private guessPlat(id: string, side: number, place: number) {
+    const rows = this.plats.get(id)?.filter((q) => q.side === side);
+    const p = rows?.find((q) => q.place === place);
+    if (!p || !rows || !this.line) return;
+    const on = !this.platOn(id, p);
+    for (const q of rows) {
+      if (q !== p && !(on && this.platOn(id, q))) continue;
+      const key = `${this.line.num}:${id}/${q.side}/${q.place}`, g = this.platGuess.get(key);
+      this.platGuess.set(key, { on: q === p ? on : false, n: (g?.n ?? 0) + 1, asked: 0 });
+    }
     this.place();
   }
 
   /** T-4749: the edit of a platform click is answered: the guess stands until the platforms asked now are in */
   settlePlatform(line: number, id: number, side: number) {
-    const g = this.platGuess.get(`${line}:${id}/${side}`);
-    if (!g || --g.n > 0) return;
-    if (this.line?.num !== line) return void this.platGuess.delete(`${line}:${id}/${side}`);
-    this.askPlats();
-    g.asked = this.platAsked;
+    // (T-4773: every platform of the side the click turned, the one that came on and the one that went off)
+    const head = `${line}:${id}/${side}/`;
+    for (const [k, g] of this.platGuess) {
+      if (!k.startsWith(head) || --g.n > 0) continue;
+      if (this.line?.num !== line) {
+        this.platGuess.delete(k);
+        continue;
+      }
+      this.askPlats();
+      g.asked = this.platAsked;
+    }
   }
 
   private tierOf(id: string): StopTier {
@@ -483,6 +520,8 @@ export class StopMarkers {
       this.box.style.setProperty("--ms", size + "px");
     }
     const pad = size;
+    // metres a pixel here, as stationGeometry.ts reckons (3.6 at zoom 14 in New York)
+    const mPerPx = (78271.517 * Math.cos((this.map.getCenter().lat * Math.PI) / 180)) / 2 ** this.map.getZoom();
     const lit = new Set(hot().stations);
     for (const [id, tier] of this.tiers) {
       const i = this.index.get(id);
@@ -494,7 +533,8 @@ export class StopMarkers {
         [x, y] = this.overlay.toScreen(n.stations[i * 3] + mx, n.stations[i * 3 + 1] + my);
         on = x > -pad && y > -pad && x < this.overlay.cssW + pad && y < this.overlay.cssH + pad;
       }
-      const plats = on ? this.buttonsFor(id, tier) : null;
+      const all = on ? this.buttonsFor(id, tier) : null;
+      const plats = all && i !== undefined && platsFit(all, n.stationLength?.[i] ?? 200, mPerPx, Math.max(9, size * NEAR_SCALE)) ? all : null;
       this.placePlats(id, plats, x, y, size, lit.has(id));
       if (!on || plats) {
         if (m?.shown) {
@@ -555,27 +595,27 @@ export class StopMarkers {
     return this.hit(px, py)?.id ?? null;
   }
 
-  /** `pick`, and the platform button under the point (T-4749): its side, null for a station's marker. */
-  private hit(px: number, py: number): { id: string; side: number | null } | null {
+  /** `pick`, and the platform button under the point (T-4749): its side and place, null for a station's marker. */
+  private hit(px: number, py: number): { id: string; side: number | null; place: number } | null {
     if (!this.line) return null;
     const served = newLine.peek()?.line === this.line.num ? this.served() : null;
     // rank, then 1 for a station no trains stop at on a new line, then nearness
-    let best: string | null = null, bestRank = -1, bestD = Infinity, side: number | null = null;
+    let best: string | null = null, bestRank = -1, bestD = Infinity, side: number | null = null, place = 0;
     for (const [id, m] of this.marks) {
       if (!m.shown) continue;
       const d = Math.hypot(m.x - px, m.y - py);
       if (d > m.d / 2 + 2) continue;
       const rank = RANK[this.tierOf(id)] * 2 + (served && !served.has(id) ? 1 : 0);
-      if (rank > bestRank || (rank === bestRank && d < bestD)) [best, bestRank, bestD, side] = [id, rank, d, null];
+      if (rank > bestRank || (rank === bestRank && d < bestD)) [best, bestRank, bestD, side, place] = [id, rank, d, null, 0];
     }
     for (const m of this.platMarks.values()) {
       if (!m.shown) continue;
       const d = Math.hypot(m.x - px, m.y - py);
       if (d > m.d / 2 + 2) continue;
       const rank = RANK[this.tierOf(m.id)] * 2 + (served && !served.has(m.id) ? 1 : 0);
-      if (rank > bestRank || (rank === bestRank && d < bestD)) [best, bestRank, bestD, side] = [m.id, rank, d, m.side];
+      if (rank > bestRank || (rank === bestRank && d < bestD)) [best, bestRank, bestD, side, place] = [m.id, rank, d, m.side, m.place];
     }
-    return best === null ? null : { id: best, side };
+    return best === null ? null : { id: best, side, place };
   }
 
   private servedFor: { w: WorldView; ids: Set<string> } | null = null;
@@ -595,10 +635,10 @@ export class StopMarkers {
   }
 
   /** What hovering a marker says: a stop's click, then its right click where that does something (T-3109). */
-  private words(id: string, side: number | null = null): string[] {
+  private words(id: string, side: number | null = null, place = 0): string[] {
     const name = this.names.get(id) ?? t("stopMarkers.station");
     // T-4749: a platform button's click, in place of the station's
-    const p = side === null ? undefined : this.plats.get(id)?.find((q) => q.side === side);
+    const p = side === null ? undefined : this.plats.get(id)?.find((q) => q.side === side && q.place === place);
     if (p) {
       const loop = this.tierOf(id) === "turn" ? [t("stopMarkers.rightLoopBack")] : this.tierOf(id) === "unturn" ? [t("stopMarkers.rightStopLooping")] : this.tierOf(id) === "close" ? [t("stopMarkers.rightClose")] : [];
       return [name, t(this.platOn(id, p) ? "stopMarkers.platformOff" : "stopMarkers.platformOn"), ...loop];
@@ -650,7 +690,7 @@ export class StopMarkers {
     // (a click there adds or takes out a stop: its path is read ahead, T-4147, T-4097)
     if (this.line && h?.side === null && !NO_CLICK_TIERS.has(this.tierOf(id))) hoverStop(this.line.num, Number(id));
     if (this.reasonFor !== null && this.reasonFor !== id) this.hideTag();
-    if (this.reasonFor === null) this.showTag(this.words(id, h?.side ?? null), px, py);
+    if (this.reasonFor === null) this.showTag(this.words(id, h?.side ?? null, h?.place ?? 0), px, py);
   }
 
   /** A click on the marker of station `id`: the stop added or taken out; with Shift held (T-3711) added as a stop
@@ -683,8 +723,8 @@ export class StopMarkers {
     // T-4749: a platform button turns its platform alone
     const h = this.hit(px, py);
     if (h?.id === id && h.side !== null) {
-      this.guessPlat(id, h.side);
-      this.platform(Number(id), h.side);
+      this.guessPlat(id, h.side, h.place);
+      this.platform(Number(id), h.side, h.place);
       return;
     }
     // a shift-click on a stop keeps it a stop

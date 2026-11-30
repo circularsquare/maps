@@ -879,44 +879,44 @@ fn t4749_platform_buttons_turn_one_platform_each() {
     for right_hand in [true, false] {
         let (mut a, [p, q, n, s]) = pair(right_hand, 40.0);
         let m = station_near(&mut a, 1000.0, 0.0);
-        let on = |a: &TrackApi, l: u32, st: u32, side: u8| a.line_platforms(l).chunks(4).find(|c| c[0] as u32 == st && c[1] as u8 == side).map(|c| c[3] == 1.0);
+        let on = |a: &TrackApi, l: u32, st: u32, side: u8| a.line_platforms(l).chunks(6).find(|c| c[0] as u32 == st && c[1] as u8 == side).map(|c| c[3] == 1.0);
         let what = format!("right hand {right_hand}");
         // the legs: one platform each, added with no pick for the other way
         let l = new_line(&mut a, &[p, q]);
         assert_eq!((on(&a, l, s, 2), on(&a, l, n, 2)), (Some(false), Some(false)), "{what}: leg buttons");
-        assert_eq!(a.platform_stop(l, s, 2), 0, "{what}: {}", a.issues());
+        assert_eq!(a.platform_stop(l, s, 2, 255), 0, "{what}: {}", a.issues());
         assert_eq!((on(&a, l, s, 2), on(&a, l, n, 2)), (Some(true), Some(false)), "{what}: south leg alone");
-        assert_eq!(a.platform_stop(l, n, 2), 0, "{what}: {}", a.issues());
+        assert_eq!(a.platform_stop(l, n, 2, 255), 0, "{what}: {}", a.issues());
         assert_eq!((on(&a, l, s, 2), on(&a, l, n, 2)), (Some(true), Some(true)), "{what}: both legs");
-        assert_eq!(a.platform_stop(l, s, 2), 0, "{what}: {}", a.issues());
+        assert_eq!(a.platform_stop(l, s, 2, 255), 0, "{what}: {}", a.issues());
         assert_eq!((on(&a, l, s, 2), on(&a, l, n, 2)), (Some(false), Some(true)), "{what}: north leg kept");
         assert!(a.w.net.line_picks(l).is_empty() && a.w.net.check_line(l).is_ok(), "{what}: no pick, runs");
         // a plain click's pick (the other leg) is a platform: off, the stop is served one way; on again, both stops
         let l = new_line(&mut a, &[p, q]);
         assert_eq!(a.add_stop(l, s), 0, "{what}: {}", a.issues());
         assert_eq!((on(&a, l, s, 2), on(&a, l, n, 2)), (Some(true), Some(true)), "{what}: picked");
-        assert_eq!(a.platform_stop(l, n, 2), 0, "{what}: {}", a.issues());
+        assert_eq!(a.platform_stop(l, n, 2, 255), 0, "{what}: {}", a.issues());
         assert_eq!((on(&a, l, s, 2), on(&a, l, n, 2)), (Some(true), Some(false)), "{what}: pick off");
         assert!(!a.w.net.line_stops(l).contains(&n) && a.w.net.line_picks(l).is_empty(), "{what}: no pick");
-        assert_eq!(a.platform_stop(l, n, 2), 0, "{what}: {}", a.issues());
+        assert_eq!(a.platform_stop(l, n, 2, 255), 0, "{what}: {}", a.issues());
         assert_eq!((on(&a, l, s, 2), on(&a, l, n, 2)), (Some(true), Some(true)), "{what}: pick on again");
         // the stop off with its pick kept: the pick becomes the stop
         let l = new_line(&mut a, &[p, q]);
         assert_eq!(a.add_stop(l, s), 0, "{what}: {}", a.issues());
-        assert_eq!(a.platform_stop(l, s, 2), 0, "{what}: {}", a.issues());
+        assert_eq!(a.platform_stop(l, s, 2, 255), 0, "{what}: {}", a.issues());
         assert_eq!((on(&a, l, s, 2), on(&a, l, n, 2)), (Some(false), Some(true)), "{what}: the pick stands in");
         assert!(a.w.net.line_stops(l).contains(&n) && !a.w.net.line_stops(l).contains(&s), "{what}: {:?}", a.w.net.line_stops(l));
         // a through station on double track: its two platforms in turn
         let l = new_line(&mut a, &[p, q]);
         assert_eq!((on(&a, l, m, 0), on(&a, l, m, 1)), (Some(false), Some(false)), "{what}: two buttons");
-        assert_eq!(a.platform_stop(l, m, 0), 0, "{what}: {}", a.issues());
+        assert_eq!(a.platform_stop(l, m, 0, 255), 0, "{what}: {}", a.issues());
         assert_eq!((on(&a, l, m, 0), on(&a, l, m, 1)), (Some(true), Some(false)), "{what}: side 0 alone");
-        assert_eq!(a.line_stop_ways(l).chunks(2).find(|c| c[0] as u32 == m).map(|c| c[1]), Some(a.line_platforms(l).chunks(4).find(|c| c[0] as u32 == m && c[1] == 0.0).unwrap()[2]), "{what}: drawn its way");
-        assert_eq!(a.platform_stop(l, m, 1), 0, "{what}: {}", a.issues());
+        assert_eq!(a.line_stop_ways(l).chunks(2).find(|c| c[0] as u32 == m).map(|c| c[1]), Some(a.line_platforms(l).chunks(6).find(|c| c[0] as u32 == m && c[1] == 0.0).unwrap()[2]), "{what}: drawn its way");
+        assert_eq!(a.platform_stop(l, m, 1, 255), 0, "{what}: {}", a.issues());
         assert_eq!((on(&a, l, m, 0), on(&a, l, m, 1)), (Some(true), Some(true)), "{what}: both ways");
-        assert_eq!(a.platform_stop(l, m, 0), 0, "{what}: {}", a.issues());
+        assert_eq!(a.platform_stop(l, m, 0, 255), 0, "{what}: {}", a.issues());
         assert_eq!((on(&a, l, m, 0), on(&a, l, m, 1)), (Some(false), Some(true)), "{what}: side 1 alone");
-        assert_eq!(a.platform_stop(l, m, 1), 0, "{what}: {}", a.issues());
+        assert_eq!(a.platform_stop(l, m, 1, 255), 0, "{what}: {}", a.issues());
         assert!(!a.w.net.line_stops(l).contains(&m), "{what}: gone");
         // the line's end: its two platforms are one stop
         assert_eq!((on(&a, l, p, 0), on(&a, l, p, 1)).0.is_some(), false, "{what}: a dead end has no buttons");
