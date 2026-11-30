@@ -108,6 +108,8 @@ export class Tools {
   /** the delete tool: what a click would remove, and the pointer (map px) */
   delHover: (Removable & { lx: number; ly: number }) | null = null;
   delAt: [number, number] = [0, 0];
+  /** what the hover last drew (toolDelete.ts), so the same pick under the same Shift is not drawn again */
+  delKey = "";
   lastPreview: PreviewAnswer | null = null;
   /** T-4136: while the pointer has moved on from the spot `lastPreview` answers, the ghost drawn is that answer bent
    * so its end is at the pointer (`bend`), `from` the answer it was made from */
@@ -176,6 +178,10 @@ export class Tools {
   constructor(readonly map: MlMap, readonly overlay: Overlay, readonly client: ClockClient) {
     for (const k of ["keydown", "keyup"] as const) window.addEventListener(k, (e) => this.noSnapFrom(e));
     window.addEventListener("blur", () => this.noSnapFrom({ ctrlKey: false, metaKey: false }));
+    // T-4871: Shift pressed or let go over a track the delete tool shows changes what it shows, with no pointer move
+    for (const k of ["keydown", "keyup", "blur"] as const) window.addEventListener(k, (e) => {
+      if (tool.peek() === "delete" && this.delHover && !touchInput.peek()) deleteHover(this, ...this.delAt, k !== "blur" && (e as KeyboardEvent).shiftKey);
+    });
     this.box = marksLayer(map);
     this.tag = document.createElement("div");
     this.tag.className = "tool-tag build-tag";
@@ -838,7 +844,7 @@ export class Tools {
   move(e: MapMouseEvent) {
     const t = tool.peek();
     if (t === "select") return;
-    if (t === "delete") return deleteHover(this, e.point.x, e.point.y);
+    if (t === "delete") return deleteHover(this, e.point.x, e.point.y, !!e.originalEvent?.shiftKey);
     if (t === "bus") return this.bus.move(e);
     if (t === "ferry") return this.ferry.move(e);
     if (t === "building") return this.building.move(e);

@@ -928,7 +928,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   is decided by the pick before the double click's first click, so nothing waits on a timer; plain selecting does
   the same. The panel of a traced track sums its length; Remove takes that track on every piece in one edit
   (`delete_tracks`); Shift+click on track past it adds the trace of the track under the pointer there. Shift+click
-  and a finger's tap otherwise add or take out all the tracks of a place. The Delete tool takes what a first click picks, every track there (both doubles of 4 tracks). The Delete key
+  and a finger's tap otherwise add or take out all the tracks of a place. The Delete tool takes what a first click picks, every track there (both doubles of 4 tracks); with Shift held it takes the one track under the pointer (the ghost shows that track alone), asking first as for any built track, where Shift on its other picks skips the question [T-4871]. The Delete key
   with 4 tracks picked removes them as the bar's Remove does.
 - **Runs** [T-1680; `runOf`, `pathTo` in `game/blueprintPick.ts`]: a double click on track picks
   its run, every piece out each way to the next junction or track end (through stations and

@@ -2459,6 +2459,7 @@
   "toolBar.singleTrack": "Button and hover choosing single track (one track), in the track tool's bar. It shows one line.",
   "toolKeys.delete": "Name of the delete tool in the Build tab.",
   "toolKeys.deleteTip": "Hover on the delete tool in the Build tab.",
+  "toolKeys.deleteShift": "Grey last line of the hover on the delete tool in the Build tab. Shift is the key; holding it while clicking track removes only the one track under the pointer, not every track there.",
   "toolKeys.select": "Name of the tool that selects track and stations by dragging a box, in the Build tab.",
   "toolKeys.selectTip": "Hover on the Select tool in the Build tab: three lines. Shift is a key name.",
   "toolKeys.selectTipTouch": "Hover on the Select tool in the Build tab, on a phone or tablet.",

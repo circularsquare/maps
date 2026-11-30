@@ -18,8 +18,8 @@ import { BuildingFloors } from "./buildingFloors";
 import { type Snap, trimPolyline } from "./toolParts";
 import { touchStop } from "./toolTouch";
 import type { Tools } from "./tools";
-import { pickAt } from "./trackPick";
-import { removePieces } from "../game/blueprintPick";
+import { pickAt, trackUnder } from "./trackPick";
+import { removePieces, removeTracks } from "../game/blueprintPick";
 import { edgeOff, nodeOff, stationOff } from "./visibility";
 
 /** What a click with the delete tool would remove: a station, a flyover, else a stretch of
@@ -143,13 +143,24 @@ export function clearDelHover(tk: Tools) {
   tk.clearPreview();
 }
 
-export function deleteHover(tk: Tools, px: number, py: number) {
-  timed("hover.delete", () => deleteHoverNow(tk, px, py));
+export function deleteHover(tk: Tools, px: number, py: number, shift = false) {
+  timed("hover.delete", () => deleteHoverNow(tk, px, py, shift));
 }
-function deleteHoverNow(tk: Tools, px: number, py: number) {
+
+/** T-4871: what Shift held on track picks instead of the whole place: the one track under the pointer of a piece of
+ * 2 or more tracks (`slot`), else the piece alone (`slot` null; a crossover still goes whole, null). */
+function oneAt(h: Removable & { lx: number; ly: number }): { edge: number; slot: number | null } | null {
+  const cw = clickWorld(), row = h.kind === "track" && cw ? edgeOf(cw, h.edge) : undefined;
+  if (h.kind !== "track" || !row || row.crossover) return null;
+  return { edge: h.edge, slot: trackUnder(h.edge, [h.lx, h.ly])?.slot ?? null };
+}
+function deleteHoverNow(tk: Tools, px: number, py: number, shift: boolean) {
   const h = timed("hover.pick", () => deletePick(tk, px, py));
-  const same = (a: Removable | null, b: Removable | null) => JSON.stringify(a && { ...a, lx: 0, ly: 0 }) === JSON.stringify(b && { ...b, lx: 0, ly: 0 });
-  const changed = !same(h, tk.delHover);
+  const one = h && shift ? oneAt(h) : null;
+  // (the track under the pointer changes while the pick stays the same piece)
+  const key = h ? JSON.stringify({ ...h, lx: 0, ly: 0 }) + (one ? `/${one.slot ?? "p"}` : "") : "";
+  const changed = key !== (tk.delHover ? tk.delKey : "");
+  tk.delKey = key;
   tk.delHover = h;
   tk.delAt = [px, py];
   if (changed) {
@@ -162,11 +173,13 @@ function deleteHoverNow(tk: Tools, px: number, py: number) {
     const ones: Float32Array[] = [], parts: Float32Array[] = [];
     // T-1161: past a station, only what goes
     const [ka, kb] = h?.kind === "track" ? stationTrim(h.edge) : [0, 0], len = he?.lengthM ?? 0;
-    if (h?.kind === "track" && edgePts && cw) [...wholeAt(h), partner].forEach((id, i) => {
+    // T-4871: Shift held, the one track under the pointer alone
+    if (h?.kind === "track" && edgePts && cw) (one ? [h.edge] : [...wholeAt(h), partner]).forEach((id, i) => {
       const pts = edgePts.get(id), row = edgeOf(cw, id);
       if (!pts || pts.length < 6) return;
       const cut = (l: Float32Array) => (i === 0 && (ka || kb) && len > 0 ? trimPolyline(l, ka / len, kb / len) : l);
-      if (row && !row.crossover && row.tracks > 2) for (const l of slotLines(pts, row)) ones.push(cut(l));
+      if (one?.slot != null && row) ones.push(slotLines(pts, row)[one.slot]);
+      else if (row && !row.crossover && row.tracks > 2 && !one) for (const l of slotLines(pts, row)) ones.push(cut(l));
       else parts.push(cut(pts));
     });
     timed("hover.preview", () => tk.overlay.renderer.setPreview(ones.length || parts.length ? strokesFromParts([...ones, ...parts], true, false, he?.tracks === 1 ? 0 : 255, ones.length) : null));
@@ -184,8 +197,12 @@ function wholeAt(h: Removable & { lx: number; ly: number }): number[] {
 export function deleteClick(tk: Tools, e: MapMouseEvent): Promise<unknown> | undefined {
   const h = deletePick(tk, e.point.x, e.point.y);
   if (!h) return;
-  const shift = e.originalEvent.shiftKey, whole = wholeAt(h);
-  const cw = clickWorld(), built = !!(cw && edgeOf(cw, whole[0])?.built);
+  const shift = e.originalEvent.shiftKey, whole = wholeAt(h), one = shift ? oneAt(h) : null;
+  const cw = clickWorld(), built = !!(cw && edgeOf(cw, one?.edge ?? whole[0])?.built);
+  const after = () => touchInput.peek() ? touchStop(tk) : tool.peek() === "delete" && deleteHover(tk, e.point.x, e.point.y, shift);
+  // T-4871: Shift takes one track and asks as any removal of built track does; the question is not skipped
+  if (one?.slot != null) return removeTracks([{ edge: one.edge, slot: one.slot }], built, false, false).then(after);
+  if (one) return removeThing(h).then(after);
   // on touch nothing is shown until the next tap (T-1260)
-  return (whole.length > 1 ? removePieces(whole, [], built, shift) : removeThing(h, shift)).then(() => touchInput.peek() ? touchStop(tk) : tool.peek() === "delete" && deleteHover(tk, e.point.x, e.point.y));
+  return (whole.length > 1 ? removePieces(whole, [], built, shift) : removeThing(h, shift)).then(after);
 }

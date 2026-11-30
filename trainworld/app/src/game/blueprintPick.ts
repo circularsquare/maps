@@ -583,7 +583,7 @@ export async function removePieces(edges: number[], stations: number[], built: b
 /** T-3956, T-3957, T-4797: the picked tracks removed (one, or a traced track's, in one edit), of any count; a piece of
  * two is single track after, its lines rerouted by the track model or the edit refused naming the line. Built track asks
  * first, as any removal of it. */
-async function removeTracks(tracks: readonly OneTrack[], built: boolean, now = false) {
+export async function removeTracks(tracks: readonly OneTrack[], built: boolean, now = false, repick = true) {
   const rows = new Map(world.peek()?.edges.map((e) => [e.id, e]));
   const ways = tracks.map((o) => ({ o, e: rows.get(o.edge)! })).filter((x) => x.e);
   if (!ways.length) return;
@@ -594,7 +594,7 @@ async function removeTracks(tracks: readonly OneTrack[], built: boolean, now = f
     const a = await edit({ op: "deleteTracks", edges: ways.map((x) => x.o.edge), slots: ways.map((x) => x.o.slot) });
     if (a.ok) {
       say(t("remove.done", { what }));
-      bpPicked.value = onlyOneKind({ edges: ways.map((x) => x.o.edge), stations: [] });
+      if (repick) bpPicked.value = onlyOneKind({ edges: ways.map((x) => x.o.edge), stations: [] });
     } else if (!a.issues.length) say(t("remove.failed"), true);
   };
   if (!built || now) return void go();
