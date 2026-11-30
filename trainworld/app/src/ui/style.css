@@ -1676,6 +1676,8 @@ button.save-add:hover { color: var(--text); }
 /* T-2664: Regular / High speed sat about 1 px high in their buttons (descenders count in the centring); the level digits are fine */
 .tool-bar .group .btn:not(.lv) { padding-top: 2px; }
 .tool-bar .stepper.wide .v { min-width: 72px; }
+/* T-5033: a control that does not apply to what the station tool is over stays in place, greyed */
+.tool-bar .dim, .tool-bar .stepper.dim .v { color: var(--rule); }
 .tool-bar .btn.icon svg { width: 19px; height: 19px; }
 .tool-bar .tb-narrow, .tool-bar-pop { display: none; }
 /* T-4330: the Select tool's modes, her icons: track in the blueprint blue (game/shadeTable.ts markBlueprint), track in

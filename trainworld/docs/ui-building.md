@@ -144,7 +144,9 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   (`build.fly`): the speed an automatic flyover's crossing leg is laid out for where it has the room,
   never over the target max speed ([track-and-service.md](track-and-service.md) 6.1 "Flyovers") [T-3169].
   Then **Tracks**, a stepper from 1 to 16 showing the count the tool lays: 1 and 2 pick Single and Double track, 3 and up
-  More with that count, which one stroke lays as one piece [T-3968, T-4776]. On a phone the speed
+  More with that count, which one stroke lays as one piece [T-3968, T-4776]. The count buttons are Single, Double and
+  **4 tracks**, each setting its count from any other (the four-line one too, at 6 say); only a count of 1, 2 or 4 lights
+  one, and 3 or 5 to 16 come from the stepper [T-5033]. On a phone the speed
   button (showing the target max speed) opens all three, one labelled stepper each.
   There is no crossover tool, and the game adds none: the player draws crossing track [T-733, T-1688,
   [track-and-service.md](track-and-service.md) 6.1]. Everything the player reads says level for the
@@ -152,11 +154,11 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   level" is one of them) [T-2226, reversing T-526].
 - **The station bar**, one row: first what the tool places [T-3999], four icon buttons with their names as hovers,
   **Train station** (the default), **Tram stop**, **BRT station** and **Port**, remembered per browser (`build.stationKind`);
-  on a phone one button showing the picked kind, which opens the four above the bar. With Train station or Tram stop picked,
-  **Station length** (the label left out on a phone) and its stepper, then the three template buttons **Side platforms**,
+  on a phone one button showing the picked kind, which opens the four above the bar. **Station length** (the label left out on a phone) and its stepper, then the three template buttons **Side platforms**,
   **Island platform** and **Single platform** (T-3963, track-and-service.md "Station templates"; `build.template`), and
   with Side platforms or Island platform picked, once the game has a piece of 3 or more tracks, the track count stepper
-  (**2 tracks** to 16, hover "Tracks the station covers"; `build.stationTracks`, T-4774). Each
+  (**2 tracks** to 16, hover "Tracks the station covers"; `build.stationTracks`, T-4774). They apply
+  to a train station or tram stop; under BRT station or Port (or Auto over one) they stay in place, greyed [T-5033]. Each
   kind places only its own: a train station snaps to train track only (never tram track), a tram stop to tram track only,
   and on open ground a train station brings regular or high-speed track (the track bar's high speed) and a tram stop tram
   track, whatever type the track tool has picked [T-4010]. Tram stops and train stations each keep their own length (tram

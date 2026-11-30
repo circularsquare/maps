@@ -296,7 +296,7 @@ export function shakeEl(el: HTMLElement | null) {
  * refusal, shaken and knocked like a step's (T-3152). `text` is what the box
  * starts with, `tip` the value's hover. `onStep` returns false for a step refused (T-1844): the
  * stepper shakes and the refusal knock plays; a promise of false is an edit the worker refused. */
-export function Stepper(p: { value: ComponentChildren; onStep: (d: number) => boolean | void | Promise<boolean>; wide?: boolean; label: string; jump?: boolean; jumpUnit?: string; type?: { text: string; set: (v: number) => void | boolean; tip?: string }; tipDown?: string; tipUp?: string; tipValue?: string; steps?: { by: [number, number, number]; tip: string } }) {
+export function Stepper(p: { value: ComponentChildren; onStep: (d: number) => boolean | void | Promise<boolean>; wide?: boolean; label: string; jump?: boolean; jumpUnit?: string; type?: { text: string; set: (v: number) => void | boolean; tip?: string }; tipDown?: string; tipUp?: string; tipValue?: string; steps?: { by: [number, number, number]; tip: string }; disabled?: boolean }) {
   // T-3742: `steps`: a click's step, with Shift and with Ctrl, and the hover's line saying so
   const by = (e: MouseEvent) => (p.steps ? p.steps.by[e.ctrlKey ? 2 : e.shiftKey ? 1 : 0] : p.jump ? (e.ctrlKey ? 20 : e.shiftKey ? 5 : 1) : 1);
   const jump = mobileDevice() ? undefined : p.steps ? p.steps.tip : p.jump ? (p.jumpUnit ? t("widgets.jumpUnit", { unit: p.jumpUnit }) : t("widgets.jump")) : undefined;
@@ -313,12 +313,12 @@ export function Stepper(p: { value: ComponentChildren; onStep: (d: number) => bo
     else if (r instanceof Promise) void r.then((ok) => { if (ok === false) shake(); });
   };
   return (
-    <span ref={box} class={"stepper" + (p.wide ? " wide" : "")} onAnimationEnd={() => box.current?.classList.remove("shake")}>
-      <button class="btn" aria-label={t("widgets.less", { label: p.label })} data-tip={tip(p.tipDown)} onClick={(e) => step(-by(e))}>
+    <span ref={box} class={"stepper" + (p.wide ? " wide" : "") + (p.disabled ? " dim" : "")} onAnimationEnd={() => box.current?.classList.remove("shake")}>
+      <button class="btn" aria-label={t("widgets.less", { label: p.label })} data-tip={tip(p.tipDown)} disabled={p.disabled} onClick={(e) => step(-by(e))}>
         <Icon.minus />
       </button>
       {p.type ? <TypedValue label={p.label} type={{ ...p.type, set: (v) => { if (p.type!.set(v) === false) { knock(); shake(); } } }}>{p.value}</TypedValue> : <span class="v" data-tip={p.tipValue}>{p.value}</span>}
-      <button class="btn" aria-label={t("widgets.more", { label: p.label })} data-tip={tip(p.tipUp)} onClick={(e) => step(by(e))}>
+      <button class="btn" aria-label={t("widgets.more", { label: p.label })} data-tip={tip(p.tipUp)} disabled={p.disabled} onClick={(e) => step(by(e))}>
         <Icon.plus />
       </button>
     </span>
@@ -535,12 +535,12 @@ export function ModeToggles({ hidden, onToggle }: { hidden: ReadonlySet<TransitM
   );
 }
 
-/** The track count's icon buttons, `value` on (null: none): 1 line, 2 lines and More, four lines for its `moreCount`
- * (T-3950; 4 unless the Advanced row's count picks another, T-3968), the track tool's bar's (T-2931) and the Select tool's bar's (T-3321).
+/** The track count's icon buttons, `value` on (null: none): 1 line, 2 lines and More, four lines (T-3950; the Advanced row's
+ * stepper picks 3 or 5 to 16, T-3968), the track tool's bar's (T-2931) and the Select tool's bar's (T-3321).
  * `single` false hides the 1-line one, `more` false More (the Select bar, whose Add a track stands for it, T-4024). `moreTip` is More's hover in place of its name, `moreOff` disables it, and
  * `fewerOff` disables 1 and 2 (a pick of more tracks: going down to fewer is T-5009). */
-export function TrackCountButtons({ value, onPick, single = true, more: showMore = true, moreCount = 4, moreTip, moreOff, fewerOff }: { value: 1 | 2 | 4 | null; onPick: (n: 1 | 2 | 4) => void; single?: boolean; more?: boolean; moreCount?: number; moreTip?: string; moreOff?: boolean; fewerOff?: boolean }) {
-  const more = t("toolBar.moreTracks", { count: moreCount });
+export function TrackCountButtons({ value, onPick, single = true, more: showMore = true, moreTip, moreOff, fewerOff }: { value: 1 | 2 | 4 | null; onPick: (n: 1 | 2 | 4) => void; single?: boolean; more?: boolean; moreTip?: string; moreOff?: boolean; fewerOff?: boolean }) {
+  const more = t("toolBar.moreTracks", { count: 4 });
   return (
     <div class="group tb-count" role="group" aria-label={t("toolBar.trackCount")}>
       {single && <button class={"btn icon" + (value === 1 ? " on" : "")} aria-label={t("toolBar.singleTrack")} aria-pressed={value === 1} data-tip={t("toolBar.singleTrack")} // i18n-ignore: class names
