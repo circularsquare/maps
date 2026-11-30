@@ -15,7 +15,7 @@ pipeline writer replaces a file (a .part renamed over it) and none rewrites one 
 would show a writer that did. Links need the volume data/packs is on (NTFS: no space, seconds).
 
 The runner freezes at the end of every run whose join ended clean, holding the packs lock
-(`--locked`). By hand, a freeze takes the packs and registry locks, waits for gates under way and
+(`--locked`), after committing the game json it wrote (run_commit.py, T-4760), so a freeze matches a commit. By hand, a freeze takes the packs and registry locks, waits for gates under way and
 refuses while a run is live, unless --force. The newest KEEP freezes stay. A registered zone
 missing a file stops the freeze (it would not be a good state), and so does a registry that lacks a zone
 HEAD's registry ships and zone-successors.json does not name (T-4767: a zone being rebuilt is out of the

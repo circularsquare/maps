@@ -175,7 +175,9 @@ lands in slices that each keep master working, and crash rounds, the Asia edit b
    own Vite.
 2. **Commit without asking**: explicit `trainworld/` paths (and root `serve.py` for board changes), one plain sentence
    (`git commit -m "..." -- <paths>`, `git add` new files first). Check the staged diff of shared docs right before.
-   Push maps master a couple of times a session.
+   Push maps master a couple of times a session. A world run, join or rebuild-queue job commits the game json it wrote
+   itself when it ends (T-4760, `pipeline/run_commit.py`, docs/world-run.md "Run commit"), so don't commit a run's json by hand
+   unless its report says it was left dirty.
 3. **Rebuild 8800**: `venv\Scripts\python.exe trainworld/tools/ops/snap8800.py <hash> --log <scratch>\snapbuild.log`
    from the maps root. While a country run or a packs job owns `data/packs` it builds with the newest freeze when that
    freeze's game json is the commit's, else stops and says so (name a freeze after the hash, or `--live` for the live

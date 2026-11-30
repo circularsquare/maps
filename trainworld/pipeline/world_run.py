@@ -161,6 +161,14 @@ def shared():
     return shared_lock
 
 
+def run_commit():
+    """pipeline/run_commit (the runner runs with -I, so the pipeline is not on the path)."""
+    if str(HERE) not in sys.path:
+        sys.path.insert(0, str(HERE))
+    import run_commit as mod
+    return mod
+
+
 # ================================================================ a step, in its own process
 
 def _norm(p):
@@ -838,6 +846,7 @@ class Run:
                 self.everyday.unlink(missing_ok=True)
         self.report["seconds"] = round(time.time() - t0)
         self.report["stopped"] = self.stop_asked()
+        self.commit_outputs()
         self.write_report()
 
     def join_only(self):
@@ -891,6 +900,7 @@ class Run:
                 self.unclaim()
             self.report["join_seconds"] = self.report["seconds"] = round(time.time() - t0)
             self.report["stopped"] = False
+            self.commit_outputs()
             self.write_report()
             print()
             status(self.root)
@@ -1769,6 +1779,7 @@ class Run:
                 print(f"\nRUN FAULT, the market step stops: {x}", flush=True)
             self.report["seconds"] = round(time.time() - t0)
             self.report["stopped"] = False
+            self.commit_outputs()
             self.write_report()
             print(f"market step {'ok' if not self.report.get('problems') else 'with problems: ' + '; '.join(self.report['problems'])}"
                   f"; {self.report['seconds']} s", flush=True)
@@ -1821,6 +1832,7 @@ class Run:
                 print(f"\nRUN FAULT, the solves stop: {x}", flush=True)
             self.report["join_seconds"] = self.report["seconds"] = round(time.time() - t0)
             self.report["stopped"] = False
+            self.commit_outputs()
             self.write_report()
         if "fault" in self.report or self.report.get("problems"):
             sys.exit(2)
@@ -1845,9 +1857,23 @@ class Run:
         print(f"  ids from {p}: {len(ids)}", flush=True)
         return ids
 
+    def commit_outputs(self):
+        """T-4760: the tracked game json this run wrote, committed in the main tree (pipeline/run_commit.py: explicit paths, one
+        sentence, under landing.lock), so the tree's json is dirty only while a run is going. Left for the last run to end while
+        another is live; a scratch tree has no commit. A refusal (a zone HEAD ships lost, a git failure) is a report problem and
+        the files stay dirty."""
+        if self.scratch:
+            return
+        _, problem = run_commit().commit(self.root, self.batch, ignore={f"batch-{self.batch}"})
+        if problem and problem not in self.report.setdefault("problems", []):
+            self.report["problems"].append(problem)
+            print(f"PROBLEM: {problem}", flush=True)
+
     def freeze(self):
         """T-928: the state this join left, frozen for publishing (pipeline/freeze.py), unless its
-        market step failed or another run is live (its rows may be registered and not yet joined)."""
+        market step failed or another run is live (its rows may be registered and not yet joined). The json it ships is
+        committed first (T-4760), so a freeze always matches a commit."""
+        self.commit_outputs()
         others = [p.stem for p in (self.work / "world_run/locks").glob("batch-*.lock")
                   if p.stem != f"batch-{self.batch}" and shared().is_held(p.stem, self.root)]
         why = ("the market step failed" if any(p.startswith("market step failed") for p in self.report.get("problems", [])) else

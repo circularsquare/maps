@@ -613,6 +613,8 @@ Run with `..\venv\Scripts\python.exe` (the maps venv).
   runner region) with `wavepack.py` (a region's result tar on the machine), `land.py` (results into
   data/ under the plan lock, rows "built"). The fine terrain (T-1854): `userdata/terrain.sh` runs
   `pipeline/terrain_fine.py run` over a block list and puts its part tars as they fill.
+- `run_commit.py [label] [--force] [--dry]` (T-4760): the tracked game json a run, join or rebuild job wrote, committed in the main
+  tree under landing.lock (`OUTPUTS` is the one list of those files); `world_run.py commit_outputs` and `rebuildq.py finish_data` call it.
 - `freeze.py [--label L] | list | check [stamp] | build [stamp] [--tree] [--out]` (T-928): the data a
   production build copies, frozen in `data/frozen/<stamp>/` as hard links to data/packs plus copies
   of the four game data files, with a size and time manifest; `build` makes a publishable build of a

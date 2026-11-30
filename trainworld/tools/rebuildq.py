@@ -47,6 +47,8 @@ the cores, nothing starts, so a big job isn't starved by small ones below it.
 Each job runs in its own process (rebuildq.py exec <id>), which claims the cores with its own pid (TW_CORES=<granted> for
 the command, so a child that claims honours it), takes the packs lock and makes the backup, runs the command with its
 output in artifacts/trainworld/rebuildq/<id>-<stamp>.log, and records the end in data/work/rebuildq/state.json. A job
+that ends clean after writing data commits the tracked game json it left and, when it ran under the packs lock this runner holds, freezes (T-4760,
+run_commit.py and freeze.py; a live world run does both at its own end); a job
 that fails stays failed (its log named) until "again"; nothing is retried. The runner never runs as a standing process
 by itself: the orchestrator starts it (tools/country/start_hidden.ps1 on a .cmd) and it ends when nothing is left to
 start. REBUILDQ_ROOT=<a trainworld-shaped folder> points queue, state, locks and packs elsewhere, for tests.
@@ -84,6 +86,8 @@ FIELDS = {"id", "task", "what", "cmd", "cores", "min", "writes", "locks", "backu
 NO_WINDOW = 0x08000000
 
 sys.path.insert(0, str(HERE.parent / "pipeline"))
+import freeze  # noqa: E402
+import run_commit  # noqa: E402
 import shared_lock  # noqa: E402
 
 sys.path.insert(0, str(_maps))
@@ -338,6 +342,8 @@ def exec_job(jid):
             rc = subprocess.run(cmd, cwd=str(MAPS), stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                                 env=env, creationflags=NO_WINDOW if os.name == "nt" else 0).returncode
             out.write(f"{stamp()} exit {rc}\n")
+            if rc == 0 and job.get("writes") and job.get("kind") != "check":
+                finish_data(job, out, owned=writes_packs(job) and job.get("locks", "packs") == "packs")
     except Exception as e:  # noqa: BLE001 (the record must say why whatever went wrong)
         why = f"{type(e).__name__}: {e}"
     finally:
@@ -352,6 +358,27 @@ def exec_job(jid):
                    why=why or ("" if rc == 0 else f"exit {rc}"))
     change_state(end)
     return f"{jid}: {'done' if rc == 0 else 'failed ' + (why or f'exit {rc}')}"
+
+
+def finish_data(job, out, owned):
+    """T-4760: a job that wrote data and ended clean commits the tracked game json it left (pipeline/run_commit.py; left
+    alone while a world run is live, which commits it at its own end), then freezes the packs when it wrote any: the main
+    tree's json is dirty only while something runs. A failed job leaves its json for a person to judge. owned: this process
+    holds the packs lock; a job that takes it itself (light_pass, a join) freezes as it always did."""
+    def say(s):
+        out.write(f"{stamp()} {s.strip()}\n")
+    what, problem = run_commit.commit(TW, f"rebuildq {job['id']} ({job.get('task', '')})", say=say)
+    say(f"run commit: {what}")
+    if problem:
+        say(f"PROBLEM: {problem}")
+        return
+    if owned and not freeze.live_runs(TW):
+        try:
+            freeze.freeze(TW, f"rebuildq {job['id']}", locked=True)
+        except SystemExit as x:     # a freeze that refuses says why; the job itself ended clean
+            say(f"not frozen: {x}")
+        except Exception as e:  # noqa: BLE001
+            say(f"freeze failed: {type(e).__name__}: {e}")
 
 
 def run_owns_packs_but_packs():

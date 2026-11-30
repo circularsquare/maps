@@ -276,6 +276,18 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
 - **Start tiers** (T-3619): the join does not rescore starts, and a start missing from `app/src/game/start-difficulty.json`
   shows as hard. After a join, `venv\Scripts\python.exe trainworld\pipeline\start_difficulty.py --fresh --jobs N`
   (claim N cores; docs/zones.md "Start tiers").
+- **Run commit** (T-4760): a run, join, market step and reseam commit the tracked game json they wrote when they end, and a
+  freeze commits it first, so the main tree's json is dirty only while a run is going and a freeze always matches a commit.
+  `pipeline/run_commit.py` holds the one list of files (`OUTPUTS`: the four `freeze.GAME` files, `realms.json`,
+  `start-difficulty.json`, `countryIncome.json`, `zone-successors.json`, `pipeline/world_plan.json`, `borders.json`) and commits
+  the changed ones with explicit paths and one sentence ("<batch>: the game json the run wrote (...)"), holding `data/work/landing.lock` so it
+  never meets a landing's merge (it waits up to 30 minutes for a live landing). It leaves the files dirty, and says so in the
+  run's report, when another run is live (the last run to end commits them all), HEAD is not master, a merge window is open,
+  or the registry lacks a zone HEAD's registry ships that `zone-successors.json` does not name (the freeze's own refusal,
+  T-4767); `python -I pipeline/run_commit.py [label] [--force] [--dry]` commits by hand after that. A `--root` scratch run
+  never commits. A rebuild-queue job that ends clean after writing data commits the same way, and freezes when it ran under the packs lock
+  (`tools/rebuildq.py`); a failed job's json stays dirty for a person to judge. `start_difficulty.py` and `zone_successors.py`,
+  run by hand, leave their file dirty: `run_commit.py` commits them, or the next run does.
 - **Freeze** (T-928): a join with no market failure and no other run live ends with
   `pipeline/freeze.py`, which hard-links every file a production build copies from data/packs (the routed drives' table
   included, T-2054) into
