@@ -359,7 +359,7 @@ impl Network {
                 self.claim_line(id);
                 let i = id as usize;
                 // T-3954: a kept return run goes with the plan it was routed for (`Op::Line`'s inverse keeps it)
-                if old.as_ref().map_or(true, |o| o.stops != d.stops || o.path != d.path || o.ones != d.ones || d.bus.is_some() || d.ferry.is_some()) {
+                if old.as_ref().map_or(true, |o| o.stops != d.stops || o.path != d.path || o.ones != d.ones || o.vias != d.vias || d.bus.is_some() || d.ferry.is_some()) {
                     self.line_back[i] = None;
                 }
                 let built = d.bus.as_ref().map(|r| r.built).or(d.ferry.as_ref().map(|r| r.built)).unwrap_or(true);
@@ -380,6 +380,7 @@ impl Network {
                 self.line_fast[i] = d.fast;
                 self.line_hand[i] = d.hand && d.bus.is_none() && d.ferry.is_none();
                 self.line_exact[i] = d.exact && d.bus.is_none() && d.ferry.is_none() && !matches!(d.twin, super::twin::Twin::Of(_));
+                self.line_vias[i] = if d.bus.is_some() || d.ferry.is_some() || matches!(d.twin, super::twin::Twin::Of(_)) { vec![] } else { d.vias };
                 self.line_ones[i] = if d.bus.is_some() || d.ferry.is_some() { vec![] } else { d.ones.iter().copied().filter(|x| d.stops.contains(&x.0)).collect() };
                 self.line_picks[i] = if d.bus.is_some() || d.ferry.is_some() { vec![] } else { crate::track::perdir::tidy_picks(&d.picks, &d.stops, &d.ones) };
                 self.line_plats[i] = if d.bus.is_some() || d.ferry.is_some() { vec![] } else { super::tidy_plats(&d.plats, &d.stops) };
@@ -413,6 +414,7 @@ impl Network {
                 self.line_day[i] = 0;
                 self.line_hand[i] = false;
                 self.line_exact[i] = false;
+                self.line_vias[i].clear();
                 self.line_ones[i].clear();
                 self.line_picks[i].clear();
                 self.line_plats[i].clear();

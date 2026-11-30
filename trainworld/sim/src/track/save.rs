@@ -34,7 +34,10 @@ use super::bus::keep::{KeepLink, KeptStop};
 /// first built; without it, or where it is damaged, they read as built before recording began.
 /// A trailing `LBP1` block (T-2885) gives the bus lines with a stop spacing of their own theirs (count,
 /// then index and metres); without it every bus line's stops place themselves.
-/// A trailing `LXS1` block (T-3980), last, lists the rail lines on exact stops (count, then indices); without it none is.
+/// A trailing `LXS1` block (T-3980) lists the rail lines on exact stops (count, then indices); without it none is.
+/// A trailing `LRW1` block (T-4929), last, gives the rail lines' waypoints (count, then per line its index, its count and
+/// per waypoint its piece, its track's slot, its chainage in decimetres and its hop's place in the stops); without it
+/// none has any.
 /// A trailing `LHO1` block (T-2895) lists the lines whose stop order the player set by hand (count,
 /// then indices); without it none is.
 /// A trailing `LMN1` block (T-3023, written until T-3109 dropped manual mode) lists lines that were in manual
@@ -214,7 +217,7 @@ pub fn is_old_model(bytes: &[u8]) -> bool {
 
 /// T-1826: the trailing blocks this build reads, in the order they are written. A block it does not
 /// know stops the decoder, which then reports the bytes left over (`decode_read`).
-pub const BLOCKS: [&[u8; 4]; 52] = [b"LUI1", b"LNK1", b"LAU1", b"LHS1", b"LBS1", b"LBS2", b"LRT1", b"LGR1", b"LGL1", b"LOR1", b"LPH1", b"LSP1", b"LFR1", b"LFR2", b"LFR3", b"BLD1", b"LBD1", b"LBP1", b"LHO1", b"LMN1", b"LBH1", b"LOW1", b"LSL1", b"LPC1", b"LTW1", b"LPS1", b"LWE1", b"LOS1", b"LPD1", b"LHR1", b"LFZ1", b"LSN1", b"LFD1", b"LGN1", b"LRA1", b"LWP1", b"LFB1", b"LBR1", b"LBT1", b"LBQ1", b"LBO1", b"LBE1", b"LBK1", b"LAP1", b"LAF1", b"LOF1", b"LBN1", b"LMV1", b"LSJ1", b"LPX1", b"LPF1", b"LXS1"];
+pub const BLOCKS: [&[u8; 4]; 53] = [b"LUI1", b"LNK1", b"LAU1", b"LHS1", b"LBS1", b"LBS2", b"LRT1", b"LGR1", b"LGL1", b"LOR1", b"LPH1", b"LSP1", b"LFR1", b"LFR2", b"LFR3", b"BLD1", b"LBD1", b"LBP1", b"LHO1", b"LMN1", b"LBH1", b"LOW1", b"LSL1", b"LPC1", b"LTW1", b"LPS1", b"LWE1", b"LOS1", b"LPD1", b"LHR1", b"LFZ1", b"LSN1", b"LFD1", b"LGN1", b"LRA1", b"LWP1", b"LFB1", b"LBR1", b"LBT1", b"LBQ1", b"LBO1", b"LBE1", b"LBK1", b"LAP1", b"LAF1", b"LOF1", b"LBN1", b"LMV1", b"LSJ1", b"LPX1", b"LPF1", b"LXS1", b"LRW1"];
 /// T-1826: the save level this build writes into the game header (`level`) and reads up to. Raised
 /// with every new block, every new field inside a header field (a new top-level header field is seen
 /// as unknown on its own) and every new meaning of existing bytes, so an older build knows a newer
@@ -223,7 +226,7 @@ pub const BLOCKS: [&[u8; 4]; 52] = [b"LUI1", b"LNK1", b"LAU1", b"LHS1", b"LBS1",
 /// Level 48 (T-3961) adds no bytes: a save at 47 or lower has its station nodes joined into anchors on load
 /// (`OLD_NODE_STATIONS`). Level 49 (T-4771): `LPF1`. Level 50 (T-3980): `LXS1` (`EXACT_STOPS_LEVEL`). Level 51 (T-4826): TWT7
 /// body level 8, track end ids and each node's pairs (`CONNS_LEVEL`). Level 52 (T-3973): TWT7 body level 9, tracks open only to
-/// some lines (`PURPOSE_LEVEL`). Level 53 is reserved (rail waypoints). Level 54 (T-4754) adds no bytes: TWT7 body level 10 holds
+/// some lines (`PURPOSE_LEVEL`). Level 53 (T-4929): `LRW1` (`WAYPOINTS_LEVEL`). Level 54 (T-4754) adds no bytes: TWT7 body level 10 holds
 /// levels in fifths, which an older build's header check refuses before it reads them.
 /// `LEVEL` is the newest level's own constant, so a tree that lands after another one on the same number conflicts here and
 /// renumbers its one constant (and the app's `SAVE_LEVEL`, saveFile.ts).
@@ -238,6 +241,9 @@ pub const PURPOSE_LEVEL: u32 = 52;
 /// T-4754: the save level of levels in fifths, its own number so a landing at a level another change took renumbers this
 /// one line (`LEVEL` follows; the app's `SAVE_LEVEL` and the server check's `twSaveLevel` carry the same number).
 const FIFTHS_LEVEL: u32 = 54;
+/// T-4929: the level that added the `LRW1` block (a rail line's waypoints). Nothing branches on it: a save without the block
+/// has no waypoint.
+pub const WAYPOINTS_LEVEL: u32 = 53;
 /// T-3759: the last level from before stations could be unbound from their complex's name; a typed
 /// station there showed its own name, so loading one makes such a station unbound (the app's pass).
 pub const OLD_BOUND_NAMES: u32 = 26;
@@ -1228,6 +1234,38 @@ fn encode_as(net: &Network, old: bool, level: u32) -> Vec<u8> {
         w.u(exact.len() as u64);
         for i in exact { w.u(i as u64); }
     }
+    // T-4929: last, after LXS1, only where a rail line has waypoints: count, then per such line its index, its count and per
+    // waypoint its piece (as paths write it), its track's slot, its chainage in decimetres and its hop's place in the line's
+    // stops; one on a piece or track no longer there, or whose hop is no two stops side by side, is left out
+    let vias: Vec<(usize, Vec<[u64; 4]>)> = lines
+        .iter()
+        .enumerate()
+        .filter_map(|(i, &l)| {
+            let st = net.line_stops(l);
+            let v: Vec<[u64; 4]> = net
+                .line_vias(l)
+                .iter()
+                .filter_map(|v| {
+                    let e = edge_id.get(v.piece as usize).copied().filter(|&e| e != u32::MAX && net.edge_ok(v.piece))?;
+                    let slot = net.edge_recs[v.piece as usize].slot_of(v.key)?;
+                    let k = st.windows(2).position(|w| (w[0], w[1]) == v.hop)?;
+                    Some([e as u64, slot as u64, (v.s.max(0.0) * 10.0).round() as u64, k as u64])
+                })
+                .collect();
+            (!v.is_empty()).then_some((i, v))
+        })
+        .collect();
+    if !vias.is_empty() {
+        w.0.extend_from_slice(b"LRW1");
+        w.u(vias.len() as u64);
+        for (i, v) in vias {
+            w.u(i as u64);
+            w.u(v.len() as u64);
+            for x in v {
+                x.iter().for_each(|&n| w.u(n));
+            }
+        }
+    }
     w.0
 }
 
@@ -1740,7 +1778,7 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
         } else {
             None
         };
-        net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour, stops, path, tph, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, twin: Default::default(), weekend: Default::default(), ones: vec![], picks: line_picks, plats: vec![], only: vec![], fare_dist: false, exact: false })).map_err(|e| format!("{e:?}"))?;
+        net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour, stops, path, tph, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, twin: Default::default(), weekend: Default::default(), ones: vec![], picks: line_picks, plats: vec![], only: vec![], fare_dist: false, exact: false, vias: vec![] })).map_err(|e| format!("{e:?}"))?;
         net.line_back[id as usize] = back;
     }
     net.next_line_number = n_lines as u32 + 1;
@@ -2395,6 +2433,24 @@ fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize), String> 
             }
         }
     }
+    if r.0.get(r.1..r.1 + 4) == Some(b"LRW1") {
+        r.1 += 4;
+        for _ in 0..r.u()? {
+            let i = r.ux()?;
+            for _ in 0..r.u()? {
+                let (e, slot, dm, k) = (r.ux()?, r.ux()?, r.u()?, r.ux()?);
+                // a rail line that is there and no hidden twin, a live piece's track and two stops side by side
+                let rail = i < n_lines && net.line_ok(i as u32) && net.line_bus[i].is_none() && net.line_ferry[i].is_none() && !net.is_twin(i as u32);
+                let hop = rail.then(|| k.checked_add(2).and_then(|end| net.line_stops(i as u32).get(k..end)).map(|w| (w[0], w[1]))).flatten();
+                let e = u32::try_from(e).ok().filter(|&e| net.edge_ok(e));
+                let key = e.and_then(|e| net.edge_recs[e as usize].recs().get(slot).map(|t| t.key));
+                match (hop, e.zip(key)) {
+                    (Some(hop), Some((piece, key))) => net.line_vias[i].push(super::vias::Via { piece, key, s: dm as f32 / 10.0, hop }),
+                    _ => unknown += 1,
+                }
+            }
+        }
+    }
     for l in manual {
         fold_manual(&mut net, l);
     }
@@ -2986,7 +3042,7 @@ mod tests {
         net.set_edge(e, Some(EdgeData { a: 0, b: 1, tracks: Tracks::new(2), pis: vec![], built: true, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
         let l = net.alloc_line();
         let path = vec![net.entry_for(e, 0)];
-        net.set_line(l, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 1], path, tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, twin: Default::default(), weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false })).unwrap();
+        net.set_line(l, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 1], path, tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, twin: Default::default(), weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, vias: vec![] })).unwrap();
         encode(&net)
     }
 
@@ -3184,7 +3240,7 @@ mod tests {
         let mut net = varied(FrameKind::Merc, true);
         let l = net.alloc_line();
         let path = vec![net.entry_for(0, 0), net.entry_for(1, 0)];
-        let d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 2], path, tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, twin: Default::default(), weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false };
+        let d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 2], path, tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, twin: Default::default(), weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, vias: vec![] };
         net.set_line(l, Some(d)).unwrap();
         let none = encode(&net);
         net.line_picks[l as usize] = vec![(2, 7)];
@@ -3416,7 +3472,7 @@ mod tests {
         for tag in &written {
             assert!(BLOCKS.iter().any(|b| &b[..] == tag.as_bytes()), "block {tag} is written but not in BLOCKS");
         }
-        assert_eq!((LEVEL, BLOCKS.len()), (54, 52), "a new block raises LEVEL: raise it, then update this pin");
+        assert_eq!((LEVEL, BLOCKS.len()), (54, 53), "a new block raises LEVEL: raise it, then update this pin");
     }
 
     /// T-4550 (level 44): the moved trains' block follows the held rows' (T-3742, level 43). A level 43 save loads whole at

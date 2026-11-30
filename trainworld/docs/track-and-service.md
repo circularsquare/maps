@@ -1564,6 +1564,15 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   panel switches it and lists the visits (T-4896, ui-building.md "Exact stops"). Left for later (T-3981, T-4897, T-2920):
   clicks on a stop point's circle, two runs that share no order (demand packs them as two one-way lines), a station
   stopped at twice.
+- **Waypoints** (T-4929, notes/T-4929.md; `track/vias.rs`, `LineData::vias`): a rail line may hold points it passes through
+  without stopping, each on one single track (a piece's track at a place along it) and in one hop between two stops, at
+  most 4 a hop. A fresh route of that hop goes through them in order, each the first arrival on its track or that track's
+  partner (so on a pair the run the other way takes the track itself), never turning back at one but at a bare track end;
+  one no train reaches, or whose track is gone, is passed over. A stop put in or taken out of its hop moves it to the hop
+  after its first stop or before its second, or between the two to the hop it adds least straight distance to; after every
+  edit each takes the hop its stored path passes it in, and one the path no longer passes goes. Free; no dwell, riders or
+  departures. No bus, ferry or hidden twin line has any. Saved in `LRW1` (save level 53). The line tool's clicks for them
+  are not built yet (T-4929).
 - **Boarding-only and disembarking-only stops** (T-4013, a player's request; `LineData::only`, `TrackApi::set_stop_only`,
   notes/T-4013.md): a stop of a rail line (train or tram) can be kept to boarding only (riders get on, never off) or
   disembarking only (off, never on), on both runs; trains still stop and stand the dwell there. Kept per station of

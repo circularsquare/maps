@@ -3161,6 +3161,14 @@ impl TrackWorld {
                 inv = Op::Batch(vec![inv2, inv]);
             }
         }
+        // T-4929: each line's waypoints follow where its path passes them now, as the platform picks do
+        let ops = if rerouted { self.via_ops(&self.edit_lines(&t, &der)) } else { vec![] };
+        if !ops.is_empty() {
+            if let Ok((inv2, t2, der2)) = self.apply_and_derive(Op::Batch(ops)) {
+                merge_derived(&mut t, &mut der, t2, der2);
+                inv = Op::Batch(vec![inv2, inv]);
+            }
+        }
         // T-3954: the return runs the edit may have changed, routed again and kept in the same edit, so its undo puts
         // back exactly the ones it took (an undo, a redo or a rollback restores them as they were and routes nothing)
         let ops = if rerouted { self.back_ops(&t, &der) } else { vec![] };
@@ -3310,6 +3318,25 @@ impl TrackWorld {
                 }
                 let mut d = net.line_data(l)?;
                 d.plats = now;
+                Some(Op::Line { id: l, data: Some(d) })
+            })
+            .collect()
+    }
+
+    /// T-4929: ops setting each of `lines`' waypoints to the hops its path passes them in (`Network::vias_now`): one the path
+    /// no longer passes goes.
+    fn via_ops(&self, lines: &[u32]) -> Vec<Op> {
+        let net = &self.net;
+        lines
+            .iter()
+            .filter(|&&l| net.line_ok(l) && !net.line_vias(l).is_empty())
+            .filter_map(|&l| {
+                let now = net.vias_now(l);
+                if now == net.line_vias(l) {
+                    return None;
+                }
+                let mut d = net.line_data(l)?;
+                d.vias = now;
                 Some(Op::Line { id: l, data: Some(d) })
             })
             .collect()
@@ -3773,6 +3800,10 @@ impl TrackWorld {
                         }
                     }
                     d.path = path;
+                    // T-4929: and its waypoints past where it fell go to the second half
+                    for v in d.vias.iter_mut().filter(|v| v.piece == edge && v.s as f64 >= len1) {
+                        (v.piece, v.s) = (new_edge, v.s - len1 as f32);
+                    }
                     ops.push(Op::Line { id: l, data: Some(d) });
                 }
                 match self.apply_raw(Op::Batch(ops)) {

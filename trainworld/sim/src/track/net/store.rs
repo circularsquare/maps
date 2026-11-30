@@ -101,6 +101,7 @@ impl Network {
             line_day: vec![],
             line_hand: vec![],
             line_exact: vec![],
+            line_vias: vec![],
             line_ones: vec![],
             line_picks: vec![],
             line_plats: vec![],
@@ -489,6 +490,7 @@ impl Network {
         self.line_day.push(0);
         self.line_hand.push(false);
         self.line_exact.push(false);
+        self.line_vias.push(vec![]);
         self.line_ones.push(vec![]);
         self.line_picks.push(vec![]);
         self.line_plats.push(vec![]);
@@ -604,6 +606,7 @@ impl Network {
                 day: self.line_day[i],
                 hand: self.line_hand[i],
                 exact: self.line_exact[i],
+                vias: self.line_vias[i].clone(),
                 ones: self.line_ones[i].clone(),
                 picks: self.line_picks[i].clone(),
                 plats: self.line_plats[i].clone(),
@@ -923,7 +926,7 @@ impl Network {
     }
     /// T-4771: a line's one-way stops and platform picks as routing reads them (`StopRules`).
     pub fn line_rules(&self, l: u32) -> super::StopRules<'_> {
-        super::StopRules { ones: self.line_ones(l), plats: self.line_plats(l), line: Some(self.rule_line(l)) }
+        super::StopRules { ones: self.line_ones(l), plats: self.line_plats(l), vias: self.line_vias(l), line: Some(self.rule_line(l)) }
     }
     /// T-3973: the line whose track purposes line `l` runs by: a hidden twin's parent, else itself. For `LineData::rules`,
     /// which takes the id its caller decided.

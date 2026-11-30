@@ -484,6 +484,9 @@ pub struct LineData {
     /// as stop points in running order (`TrackApi::line_visits`). It keeps the order it has (`keeps_order`) and the
     /// stop each way stops at (`picks`, `plats`, `ones`), which are its stop points. Saved in `LXS1`.
     pub exact: bool,
+    /// T-4929: the points the line passes through without stopping, in running order, each on one single track and in
+    /// one hop (`track/vias.rs`). A rail line's alone, a hidden twin none. Saved in `LRW1`.
+    pub vias: Vec<super::vias::Via>,
 }
 
 impl LineData {
@@ -498,7 +501,7 @@ impl LineData {
     /// leaves the rates as they are.
     pub fn same_service(&self, o: &LineData) -> bool {
         // (T-3960: a stop's way picks follow its stops, as a station placed on running track moves them)
-        let bare = |d: &LineData| LineData { stops: vec![], path: vec![], ones: vec![], picks: vec![], plats: vec![], only: vec![], day: 0, exact: false, ..d.clone() };
+        let bare = |d: &LineData| LineData { stops: vec![], path: vec![], ones: vec![], picks: vec![], plats: vec![], only: vec![], day: 0, exact: false, vias: vec![], ..d.clone() };
         bare(self) == bare(o)
     }
 
@@ -527,13 +530,14 @@ impl LineData {
 
     /// T-4771: its `StopRules`, as line `line`'s (T-3973: which tracks it may run on).
     pub fn rules(&self, line: u32) -> StopRules<'_> {
-        StopRules { ones: &self.ones, plats: &self.plats, line: Some(line) }
+        StopRules { ones: &self.ones, plats: &self.plats, vias: &self.vias, line: Some(line) }
     }
 }
 
 /// T-4771 (stage 2a of notes/T-4758.md): what a line asks of its stops past stopping there, as routing and run building
 /// read it: the stops the player made one way (`LineData::ones`) and its platform picks (`LineData::plats`, which nothing
-/// reads yet). Passed whole, so a reader is never handed one without the other.
+/// reads yet). Passed whole, so a reader is never handed one without the other. T-4929: and its waypoints, which a hop's
+/// route goes through (`HopEnds::of`).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct StopRules<'a> {
     pub ones: &'a [(u32, u8)],
@@ -541,11 +545,12 @@ pub struct StopRules<'a> {
     /// T-3973: the line whose rules these are, for the tracks open only to some lines (`Network::open_to`; a hidden twin
     /// is its parent). None: a line that does not exist yet, which no such track is open to.
     pub line: Option<u32>,
+    pub vias: &'a [super::vias::Via],
 }
 
 impl<'a> StopRules<'a> {
     /// A line that does not exist yet: none of them.
-    pub const NONE: StopRules<'static> = StopRules { ones: &[], plats: &[], line: None };
+    pub const NONE: StopRules<'static> = StopRules { ones: &[], plats: &[], vias: &[], line: None };
     /// These for line `line`.
     pub fn for_line(self, line: u32) -> StopRules<'a> {
         StopRules { line: Some(line), ..self }
@@ -1030,6 +1035,8 @@ pub struct Network {
     pub line_hand: Vec<bool>,
     /// T-3980: per line, whether it is on exact stops (`LineData::exact`).
     pub line_exact: Vec<bool>,
+    /// T-4929: per line, its waypoints (`LineData::vias`).
+    pub line_vias: Vec<Vec<super::vias::Via>>,
     /// T-3711: per line, its one-way stops the player set (`LineData::ones`).
     pub line_ones: Vec<Vec<(u32, u8)>>,
     /// T-3960: per line, its stored way picks (`LineData::picks`).

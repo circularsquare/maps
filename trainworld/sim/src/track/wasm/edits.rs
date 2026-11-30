@@ -791,10 +791,18 @@ impl TrackApi {
             ops.push(Op::Node { id: net.end_node(o, which), data: None });
         }
         for l in 0..net.line_count() as u32 {
-            if !net.line_ok(l) || !net.line_path(l).iter().any(|&p| forward.iter().any(|f| f.0 == crate::track::net::path_edge(p))) {
+            let on_forward = |piece: u32| forward.iter().any(|f| f.0 == piece);
+            if !net.line_ok(l) || !(net.line_path(l).iter().any(|&p| on_forward(crate::track::net::path_edge(p))) || net.line_vias(l).iter().any(|v| on_forward(v.piece))) {
                 continue;
             }
             let mut ld = net.line_data(l)?;
+            // T-4929: its waypoints on those pieces go along with them, at the same place on their track
+            for v in ld.vias.iter_mut() {
+                if let Some(&(_, flip, recs, off, _)) = order.iter().find(|x| x.0 == v.piece) {
+                    let len = net.edge_len[v.piece as usize];
+                    (v.key, v.s, v.piece) = (joined_key(recs, v.key, flip), (off + if flip { len - v.s as f64 } else { v.s as f64 }) as f32, e);
+                }
+            }
             let mut path: Vec<PathEntry> = vec![];
             for &p in &ld.path {
                 let pe = crate::track::net::path_edge(p);

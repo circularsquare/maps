@@ -19,19 +19,21 @@ pub const PLAT_TIE_S: f64 = 20.0;
 pub const PLAT_REACH_S: f64 = 120.0;
 
 /// A line's platform picks at a hop's two ends, per port side trains arrive by: at `from` read only where the hop starts
-/// a run (it stands there first, `first_stop_point`), at `to` where it arrives.
+/// a run (it stands there first, `first_stop_point`), at `to` where it arrives. T-4929: and the waypoints the hop goes
+/// through, in running order (`vias::hop_vias_of`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct HopEnds {
     pub from: [Option<u8>; 2],
     pub to: [Option<u8>; 2],
     /// T-3973: the line (`StopRules::line`), as the tracks open only to some lines are searched for it.
     pub line: Option<u32>,
+    pub vias: [Option<super::vias::HopVia>; super::vias::MAX_HOP_VIAS],
 }
 
 impl HopEnds {
     /// The ends of a hop from `from` to `to` by `rules`' picks; `start`: the hop starts the run.
     pub fn of(rules: StopRules, from: u32, to: u32, start: bool) -> HopEnds {
-        HopEnds { from: if start { picks_at(rules, from) } else { [None; 2] }, to: picks_at(rules, to), line: rules.line }
+        HopEnds { from: if start { picks_at(rules, from) } else { [None; 2] }, to: picks_at(rules, to), line: rules.line, vias: super::vias::hop_vias_of(rules.vias, from, to) }
     }
 }
 
@@ -151,6 +153,16 @@ impl Aim {
                 true
             }
         }
+    }
+
+    /// Whether this aim takes an arrival at `to` on `p` from `side` as the one it ends at, taken alone: on the side wanted and
+    /// at a platform it aims at.
+    pub(crate) fn takes(mut self, net: &Network, side: u8, p: PathEntry) -> bool {
+        self.offer(net, 0.0, side, p);
+        if let (Some((t0, lead)), None) = (self.lead, self.hit) {
+            self.hit = self.tied(net, t0, lead);
+        }
+        self.hit.is_some()
     }
 
     /// The arrival the search ends at, once it has stopped or run out: the entry and its side.

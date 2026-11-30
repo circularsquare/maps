@@ -231,6 +231,8 @@ pub fn twin_data(parent: u32, p: &LineData, stops: Vec<u32>, path: Vec<PathEntry
     // other way passes on the twin), until patterns replace the twin (stage 6c)
     d.picks.clear();
     d.plats.clear();
+    // T-4929: and no waypoints, which set_line strips from a twin
+    d.vias.clear();
     if let Some(w) = was {
         d.tph = w.tph;
         d.x.tph = w.x.tph;

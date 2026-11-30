@@ -1131,6 +1131,7 @@ mod kept;
 mod copy;
 mod trip_memo;
 mod platforms;
+mod vias;
 
 /// What buying the cars the running lines need beyond `fleet` costs, US$M.
 fn trains_to_buy(w: &TrackWorld, fleet: [u32; FLEETS]) -> f64 {
@@ -1246,6 +1247,10 @@ struct StopSearches {
 
 impl StopSearches {
     fn find(&mut self, net: &Network, (from, to, arrived, want, tram, ends): HopKey) -> Option<(Vec<PathEntry>, u8)> {
+        // (T-4929: a hop through waypoints is no first arrival from `from`)
+        if ends.vias[0].is_some() {
+            return net.find_hop(from, to, arrived, want, tram, ends);
+        }
         let key = (from, arrived, tram, ends.from, ends.line);
         if let Some(tree) = self.line.get(&key) {
             return tree.path(net, to, want, ends.to);
@@ -1330,6 +1335,9 @@ fn route_memo(net: &Network, stops: &[u32], memo: &mut HopMemo, rules: StopRules
 }
 
 fn route_plain_memo(net: &Network, stops: &[u32], memo: &mut HopMemo, rules: StopRules, tram: bool) -> Option<Vec<PathEntry>> {
+    // T-4929: each waypoint on a hop of these stops, as `Network::route_hops_plain_t`
+    let vias = net.hop_vias(stops, rules.vias);
+    let rules = StopRules { vias: &vias, ..rules };
     let mut path = vec![];
     let closes = stops.len() >= 3 && stops[0] == stops[stops.len() - 1];
     for (k, w) in stops.windows(2).enumerate() {
@@ -1470,9 +1478,13 @@ fn turned(net: &Network, line: u32, stops: Vec<u32>, branch: u32, old: f64, turn
 /// first stop if that is it.
 fn route_plain_close(net: &Network, stops: &[u32], memo: &mut HopMemo, rules: StopRules) -> Option<Vec<PathEntry>> {
     let n = stops.len();
-    let mut path = route_memo(net, &stops[..n - 1], memo, rules)?;
+    // T-4929: the waypoints of the closing hop are for that hop alone, not for the open part before it
+    let vias = net.hop_vias(stops, rules.vias);
+    let open: Vec<crate::track::vias::Via> = vias.iter().filter(|v| v.hop != (stops[n - 2], stops[n - 1])).copied().collect();
+    let mut path = route_memo(net, &stops[..n - 1], memo, StopRules { vias: &open, ..rules })?;
     let arrived = Arrived::after(&path);
     let tram = memo.tram_for(net, stops);
+    let rules = StopRules { vias: &vias, ..rules };
     let hop = memo.hop(net, (stops[n - 2], stops[n - 1], arrived, None, tram, HopEnds::of(rules, stops[n - 2], stops[n - 1], false)))?.0.clone();
     path.extend_from_slice(&hop);
     Some(path)
@@ -2953,3 +2965,5 @@ mod crossover_tests;
 /// T-3980: exact stops.
 #[cfg(test)]
 mod exact_tests;
+#[cfg(test)]
+mod vias_tests;
