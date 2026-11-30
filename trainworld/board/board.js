@@ -715,7 +715,7 @@ function upnextArea(t) { return (DATA.lines.find((l) => l.slug === t.line) || {}
 function taskCard(t, col) {
   const line = DATA.lines.find((l) => l.slug === t.line);
   return el('button', { class: 'card task', type: 'button', style: colour(col), 'data-task': t.id, onclick: () => goTask(t.id) },
-    el('div', { class: 'row' }, el('div', { class: 'name' }, t.id), col === 'progress' && t.agent ? el('div', { class: 'agent' }, t.agent) : null, priBadge(t.pri)),
+    el('div', { class: 'row' }, el('div', { class: 'name' }, t.id), col === 'progress' && t.agent ? el('div', { class: 'agent', title: t.agent }, t.agent) : null, priBadge(t.pri)),
     el('div', { class: 'ttl' }, t.text),
     line ? el('div', { class: 'sub' }, line.name) : null);
 }

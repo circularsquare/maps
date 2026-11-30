@@ -185,10 +185,12 @@ a.task:hover, button.link:hover { text-decoration: underline; }
 }
 .card:hover { border-color: var(--muted); border-left-color: var(--c); }
 .card.open { outline: 2px solid var(--accent); outline-offset: -1px; }
-.card .row { display: flex; align-items: baseline; gap: 8px; }
+.card .row { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .card .name { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+.card.task .name { flex: none; white-space: nowrap; overflow-wrap: normal; }
 .card .bestpri { font-size: 11px; color: var(--muted); }
-.card .agent { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.card .agent { flex: 1; min-width: 0; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+.card.task .pri { flex: none; margin-left: auto; }
 .card .count { font-size: 12px; color: var(--muted); white-space: nowrap; }
 /* a line card's bars: one segment per open task, status above (1 px), then a 1 px gap, priority under it (2 px) */
 .bar {
@@ -261,7 +263,7 @@ a.task:hover, button.link:hover { text-decoration: underline; }
 }
 .task-row.closed::after { display: none; }
 .task-row .top { display: flex; align-items: baseline; gap: 6px; font-size: 12px; color: var(--muted); }
-.task-row .top .tid { flex: none; color: var(--text); font-weight: 700; }
+.task-row .top .tid { flex: none; white-space: nowrap; color: var(--text); font-weight: 700; }
 .task-row .top .pri { flex: none; }
 .task-row .top .title { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; color: var(--text); }
 .task-row .text { font-size: 13px; }
