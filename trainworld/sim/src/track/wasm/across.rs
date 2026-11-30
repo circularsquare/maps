@@ -227,9 +227,9 @@ impl TrackApi {
             let at = |c: f64| geom::pos_at(net.edge_pieces(l.piece), c.clamp(0.0, len));
             let n = net.edge_recs[l.piece as usize].recs().len();
             let k = net.k_at(at(mid).1);
-            // T-4991: a track the platforms push aside, as its piece's own left (the hovered piece's, where it runs against)
+            // T-5090: arrow ends stay at each track's current (pre-spread) drawn position; the 7th value keeps the post-spread offset (T-4991) for the ghost box
+            let own = (((n - 1 - l.slot) as f64 - (n as f64 - 1.0) / 2.0) * TRACK_PITCH_M + self.pushed_at(l.piece, l.key, mid)) * k;
             let pushed: f64 = pushes.iter().filter(|p| p.piece == l.piece && p.key == l.key).map(|p| p.d).sum();
-            let own = ((n - 1 - l.slot) as f64 - (n as f64 - 1.0) / 2.0) * TRACK_PITCH_M * k + pushed * k;
             let (mut a, mut b) = (at(mid - half), at(mid + half));
             if l.turned {
                 (a, b) = (b, a);

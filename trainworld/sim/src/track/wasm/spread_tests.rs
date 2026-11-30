@@ -531,8 +531,9 @@ fn t3977_an_edge_added_at_a_built_station_pays_the_spread_at_construct() {
     kept_same(&mut a, "an edge added at a built station");
 }
 
-/// T-4991: the station tool's pick shows the tracks where the platforms will push them: the offsets (last of a row) are
-/// the ones the placed station's spread gives, a double's 2 m about the centre line becoming 5 m.
+/// T-4991, T-5090: the station tool's pick gives post-spread offsets (last of a row, for the ghost box: a double's 2 m
+/// about the centre line becomes 5 m), while the platform ends (for the track arrows) stay at each track's current
+/// pre-spread drawn position.
 #[test]
 fn t4991_the_pick_of_an_island_on_a_double_shows_its_spread() {
     let mut a = api();
@@ -541,15 +542,46 @@ fn t4991_the_pick_of_an_island_on_a_double_shows_its_spread() {
     let pick = a.station_pick(e, 2000.0, 0.0, 200, TEMPLATE_ISLAND, 2, 2000.0, 0.0);
     let off = |v: &[f64]| (0..v[1] as usize).map(|i| v[2 + i * 7 + 6]).collect::<Vec<_>>();
     assert!(off(&pick).iter().zip([5.0, -5.0]).all(|(x, y)| near(*x, y)), "{pick:?}");
-    // the platform ends lie on the pushed tracks (plane units: y runs the other way from the offset)
-    assert!(near(pick[2 + 1].abs(), 5.0 * k) && near(pick[2 + 7 + 1].abs(), 5.0 * k), "{pick:?}");
+    // T-5090: platform ends lie on the current (pre-spread) tracks (2 m about the centre line, not 5 m)
+    assert!(near(pick[2 + 1].abs(), 2.0 * k) && near(pick[2 + 7 + 1].abs(), 2.0 * k), "{pick:?}");
     // Side platforms face out: nothing moves
     let side = a.station_pick(e, 2000.0, 0.0, 200, TEMPLATE_SIDE, 2, 2000.0, 0.0);
     assert!(off(&side).iter().zip([2.0, -2.0]).all(|(x, y)| near(*x, y)), "{side:?}");
-    // placed, the tracks lie where the pick showed
+    // placed, the tracks lie where the pick's box offsets showed
     assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
     let m = moves(&a);
     assert!(m.len() == 2 && near(m[0].1, 3.0) && near(m[1].1, -3.0), "{m:?}");
+}
+
+/// T-5090: when merging onto a 4-track bundle that already has a spread station on its left pair, `station_pick`'s
+/// arrow ends follow every track's current drawn position (already-spread existing tracks + unspread new tracks),
+/// while the 7th offset keeps the post-spread box positions.
+#[test]
+fn t5090_merge_pick_ends_follow_current_drawn_positions() {
+    let mut a = api();
+    let e = route(&mut a, 4);
+    let k = a.w.net.k_at(0.0);
+    // Place an Island on the left pair (tracks 0 and 1, initially at +6 and +2 m)
+    assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_ISLAND, 2, 4.0 * k), 0, "{}", a.issues());
+    let cur_offs: Vec<f64> = a.w.net.edge_recs[e as usize]
+        .recs()
+        .iter()
+        .enumerate()
+        .map(|(i, r)| ((3 - i) as f64 - 1.5) * 4.0 + a.pushed_at(e, r.key, 2000.0))
+        .collect();
+    // Hover the midpoint of the right pair (tracks 2 and 3) at their current drawn positions with Island to merge
+    let hover_y = (cur_offs[2] + cur_offs[3]) / 2.0 * k;
+    let pick = a.station_pick(e, 2000.0, 0.0, 200, TEMPLATE_ISLAND, 2, 2000.0, hover_y);
+    let states: Vec<f64> = pick[2..].chunks(7).map(|r| r[5]).collect();
+    assert_eq!(states, vec![2.0, 2.0, 1.0, 1.0], "existing left pair (2), new right pair (1)");
+    // Arrow ends match current drawn positions (pre-new-spread)
+    let end_ys: Vec<f64> = pick[2..].chunks(7).map(|r| r[1] / k).collect();
+    for (got, want) in end_ys.iter().zip(&cur_offs) {
+        assert!(near(*got, *want), "end y {got} != current {want} (cur={cur_offs:?}, pick={pick:?})");
+    }
+    // Box offsets (7th element) reflect post-spread positions (different from current on the newly spread right pair)
+    let box_offs: Vec<f64> = pick[2..].chunks(7).map(|r| r[6]).collect();
+    assert!(box_offs.iter().zip(&cur_offs).any(|(b, c)| (b - c).abs() > 1.0), "box offsets should reflect new spread: box={box_offs:?}, cur={cur_offs:?}");
 }
 
 // T-4829: platforms dragged in the station panel's picture (a change of sides, `set_platform_edges`) on a constructed station
