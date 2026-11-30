@@ -87,6 +87,24 @@ fn a_loop_its_track_takes_round_one_way_runs_one_way() {
     assert_eq!(a.w.net.line_trains[l as usize], Some([4, 2, 2]), "both ways again, the odd counts round up");
 }
 
+/// T-4818: an open line between two stations of a one-way ring (her Peetri ring and Raudsudame): both runs go round
+/// the ring the same way and never turn back, so each stops at the stop it starts at, and nobody is left without a
+/// train to board at either end.
+#[test]
+fn a_line_between_two_stations_on_a_one_way_ring_stops_at_both_ends_both_ways() {
+    let (mut a, n, e) = triangle();
+    for &x in &e {
+        assert_eq!(a.set_edge_oneway(x, 1), 0, "{}", a.issues());
+    }
+    let l = line(&mut a.w, &[n[0], n[1]], [8.0, 4.0, 2.0]);
+    assert_eq!(a.set_train_counts(l, 4, 2, 2), 0, "{}", a.issues());
+    let ls = &a.w.svc.lines[l as usize];
+    assert!(ls.running && !a.w.net.line_broken[l as usize], "runs");
+    for (r, run) in ls.runs.iter().enumerate() {
+        assert!(!run.passes(0) && !run.passes(1), "run {r} stops at both ends: {:?}", run.pass);
+    }
+}
+
 /// A ring of double track whose bottom side splits into two singles 150 m apart and joins again (a pair
 /// of one-way streets), the legs one way each, opposite: a loop over it runs both ways, each way on
 /// its own leg. With both legs set east it runs one way.
@@ -187,8 +205,9 @@ fn teardrop() -> (TrackApi, u32, u32) {
     (a, st[0], st[1])
 }
 
-/// T-4810: a line out to a station on that loop: run 1 cannot turn back on the loop, so it passes the station (a line's
-/// end at a one-way station, T-4748) and carries on round. Its trains leave from where run 0's stand and are timed all
+/// T-4810, T-4818: a line out to a station on that loop: run 1 cannot turn back on the loop, so it carries on round
+/// from the station without turning back, and stops there (T-4748's end rule applies only where the train turns back
+/// before the run's next stop). Its trains leave from where run 0's stand and are timed all
 /// the way round; before, its timetable came out empty and every train vanished at the station.
 #[test]
 fn a_line_ending_on_a_one_way_loop_runs_its_trains_round_it() {
@@ -200,7 +219,7 @@ fn a_line_ending_on_a_one_way_loop_runs_its_trains_round_it() {
     let ls = &a.w.svc.lines[l as usize];
     assert!(ls.running && !ls.one_way && ls.kind == LoopKind::None);
     let (r0, r1) = (&ls.runs[0], &ls.runs[1]);
-    assert!(r1.passes(0) && r1.len > r0.len + 1000.0, "run 1 goes round the loop from the station: {:?}", r1.nodes);
+    assert!(!r1.passes(0) && r1.len > r0.len + 1000.0, "run 1 goes round the loop from the station: {:?}", r1.nodes);
     for lev in ROW_SLOT {
         assert!(r1.prof[lev].phases.first().is_some_and(|f| f.s == r1.stop_s[0]), "run 1 leaves from the station");
         assert!(r1.prof[lev].duration > r0.prof[lev].duration, "and is timed all the way round");

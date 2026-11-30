@@ -1439,9 +1439,10 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   side out leaves the other served one way (its pick is not made again). Shift-clicked, a one-way station's stop
   drops its pick (served one way), or makes one again. Any number may sit on a leg, none on the other included. Half
   dots and the departures board show each one served once one way. A line's end at a one-way station (T-4748,
-  `Network::end_once`) is served once too, by the run arriving there: the train carries on along its leg to turn
-  back further on, and the run leaving passes it (riders only disembark at a last stop there, only board at a first
-  one); an end that was one keeps no pick when a stop past it is added. The leaving run's trains still start from that
+  `Network::end_once`) is served once too, by the run arriving there, where the train turns back before the leaving
+  run's next stop: it carries on along its leg to turn back further on, and the run leaving passes it (riders only
+  disembark at a last stop there, only board at a first one). A run that goes on round a one-way loop without turning
+  back stops at its first stop as at any end (T-4818); an end that was one keeps no pick when a stop past it is added. The leaving run's trains still start from that
   stop, where the arriving run's stand, so its timetable is timed from there (T-4810: a run's first and last stops are
   always where its profile starts and ends; a line out to a station on a loop that runs one way goes round it this way).
 - **One-way stops the player sets** (T-3711, Anita 2026-11-18; `LineData::ones`, `Network::one_stop_side`,
