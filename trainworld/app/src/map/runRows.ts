@@ -32,3 +32,53 @@ export function runRowsOf(v: ArrayLike<number>): RunRows | undefined {
   const [own, back, faded] = [block(), block(), block()];
   return { mirror: (v[0] & 1) !== 0, runsOn: [(v[0] & 2) !== 0, (v[0] & 4) !== 0], own, back, faded };
 }
+
+/** A stretch of a piece run 1 runs that run 0's strokes do not draw (window `lo`..`hi` from end a) */
+export interface RowLeft {
+  piece: number;
+  track: number;
+  lo: number;
+  hi: number;
+  reversed: boolean;
+  stretch: number;
+}
+
+/** T-4812: the parts of run 1's rows that run 0's rows do not cover, in run 1's order, by what its stroke is told apart by
+ * (`key` of a row's piece and track): a double drawn as one stroke is covered by either of its tracks. A part run 1 passes
+ * twice is left once. */
+export function rowsLeft(rr: RunRows, key: (piece: number, track: number) => number | string): Map<number | string, RowLeft[]> {
+  const cover = new Map<number | string, number[]>(), out = new Map<number | string, RowLeft[]>();
+  const add = (k: number | string, lo: number, hi: number) => {
+    const v = cover.get(k);
+    if (v) v.push(lo, hi);
+    else cover.set(k, [lo, hi]);
+  };
+  for (let i = 0; i < rr.own.length; i += ROW) add(key(rr.own[i], rr.own[i + 1]), rr.own[i + 2], rr.own[i + 3]);
+  for (let i = 0; i < rr.back.length; i += ROW) {
+    const piece = rr.back[i], track = rr.back[i + 1], k = key(piece, track);
+    // (the covered windows cut out of this row's, left to right)
+    const have = cover.get(k) ?? [], gaps: number[] = [];
+    let at = rr.back[i + 2];
+    const hi = rr.back[i + 3];
+    const spans = [];
+    for (let j = 0; j < have.length; j += 2) spans.push([have[j], have[j + 1]]);
+    spans.sort((a, b) => a[0] - b[0]);
+    for (const [a, b] of spans) {
+      if (b <= at + EPS) continue;
+      if (a >= hi - EPS) break;
+      if (a > at + EPS) gaps.push(at, a);
+      at = Math.max(at, b);
+    }
+    if (hi > at + EPS) gaps.push(at, hi);
+    for (let j = 0; j < gaps.length; j += 2) {
+      const left: RowLeft = { piece, track, lo: gaps[j], hi: gaps[j + 1], reversed: rr.back[i + 4] === 1, stretch: rr.back[i + 5] };
+      const v = out.get(k);
+      if (v) v.push(left);
+      else out.set(k, [left]);
+      add(k, left.lo, left.hi);
+    }
+  }
+  return out;
+}
+
+const EPS = 1e-3;
