@@ -31,12 +31,23 @@ export function compactOf(digits: string, scale: number, unit: string): string {
   return tCompact(Number(digits) * scale, digits.replace(/\D/g, "").replace(/^0+/, "").length);
 }
 
-/** 312000 -> "312k", 1.84e6 -> "1.84M"; "31.2万", "184万" in Japanese */
-export function count(n: number): string {
-  if (n >= 1e6) return compactOf((n / 1e6).toFixed(n >= 1e7 ? 1 : 2).replace(/\.?0+$/, ""), 1e6, "M");
-  if (n >= 1e3) return compactOf(String(Math.round(n / 1000)), 1e3, "k");
+const UNITS: [scale: number, unit: string][] = [[1e15, "Q"], [1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "k"]];
+
+/** `v` to `sig` significant digits, two at least, whole from 10^sig up: 1.049 -> "1.0", 1.149 -> "1.1", 12.4 -> "12", 125 -> "125". */
+export function figure(v: number, sig = 2): string {
+  const r = v >= 10 ** sig ? Math.round(v) : Number(v.toPrecision(sig));
+  return r < 10 && Number.isInteger(r) ? r.toFixed(1) : String(r);
+}
+
+/** The one place a number is written in k, M, B, T or Q (T-4911): `n` in the largest unit it reaches, its figure from
+ * `fig` (given the unit's scale); a figure that would round up to 1000 is written in the next unit. Under 1,000 whole. */
+export function shorten(n: number, fig: (v: number, scale: number) => string): string {
+  for (const [scale, unit] of UNITS) if (n >= scale * 0.9995) return compactOf(fig(n / scale, scale), scale, unit);
   return String(Math.round(n));
 }
+
+/** 1049 -> "1.0k", 1149 -> "1.1k", 312000 -> "312k", 1.25e6 -> "1.3M"; "31.2万", "184万" in Japanese */
+export const count = (n: number): string => shorten(n, (v) => figure(v));
 
 // Money (T-2798). Every amount the game holds is US$; these turn one into the player's currency
 // (`display.currency`, game/currency.ts) at a fixed rate, and the two `typed` helpers turn what the
@@ -150,12 +161,7 @@ export const sig3 = (v: number): string => {
 /** Three significant figures, for the drawing tag (T-085): "$25.5M", "$133M", "$1.33B". */
 export function moneyShort(n: number): string {
   const a = Math.abs(n) * cu().rate, s = (n < 0 ? "−" : "") + cu().symbol;
-  // a figure that rounds up to the next unit (999.6k, 999.7M) is written in that unit
-  if (a >= 999.5e12) return s + compactOf(sig3(a / 1e15), 1e15, "Q");
-  if (a >= 999.5e9) return s + compactOf(sig3(a / 1e12), 1e12, "T");
-  if (a >= 999.5e6) return s + compactOf(sig3(a / 1e9), 1e9, "B");
-  if (a >= 999.5e3) return s + compactOf(sig3(a / 1e6), 1e6, "M");
-  return s + compactOf(String(Math.round(a / 1000)), 1e3, "k");
+  return s + shorten(a, (v, scale) => (scale === 1e3 ? figure(v) : sig3(v)));
 }
 
 // Distances, lengths and speeds shown to the player (T-381). Every figure in the game is metric;
