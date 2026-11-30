@@ -682,7 +682,7 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
         // another line's bullet names its line where the bullet's letters don't already
         const b = cols[j].bullet;
         if (b.num !== axis.num && b.name !== b.letter) tip = b.name;
-        if (cols[j].by) tip = [tip, movedText(cols[j].moved)].filter(Boolean).join("\n");
+        if (cols[j].by) tip = [tip, movedText(cols[j].moved, cols[j].by)].filter(Boolean).join("\n");
       }
     }
     return { k, tip };

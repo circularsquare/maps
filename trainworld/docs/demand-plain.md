@@ -139,9 +139,15 @@ only reach stations on it. The city panel counts these trips as "No route" until
   the local's share fades to nothing as it nears 40 minutes slower. Two lines every 10 minutes with the same ride but different stops or
   platforms mean waiting a third of 10 minutes, not a quarter, since their trains aren't spread out
   evenly.
-- Lines on the same track and the same stops (Anita, 2026-11-22, the 4 and 5 trains): the
-  timetable spaces them evenly, so for people disembarking at the same stop they are one line,
-  and two lines every 10 minutes mean waiting 2.5 minutes, people splitting by trains an hour. A
+- Lines on the same track and the same stops (Anita, 2026-11-22, the 4 and 5 trains): for people
+  disembarking at the same stop they are one line, people splitting by trains an hour, and the wait
+  comes from the real gaps between their trains (Anita, 2026-11-27): the gaps squared and added up,
+  over twice the gaps added up. Two lines every 10 minutes evenly spaced mean waiting 2.5 minutes;
+  2 and 8 minutes apart, 3.4. Every 20 minutes with the second line 2 minutes behind the first, then
+  18 minutes to the next: 8.2 minutes, not 5. So evening out lines that share track wins riders: the
+  game keeps trains of different lines 90 seconds apart at shared stops, a line can space its trains
+  evenly with the others' (auto-space), and a train moved by hand changes the wait. Moving a row or a
+  train calculates trips when it changes such a wait by more than 5 seconds. A
   line there that costs more, by a fare or a crowded train, loses its people a few at a time
   (Anita, 2026-11-27): someone takes its train unless the other line's next one comes soon enough
   to make up the difference, so of two lines every 10 minutes, one 5 minutes dearer keeps a quarter

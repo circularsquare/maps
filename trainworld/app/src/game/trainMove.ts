@@ -15,11 +15,11 @@ interface Pending { key: string; target: number; sent: number; busy: boolean; fr
 export const pendingMove = signal<Pending | null>(null);
 
 /** Why a train can't move further one way (`TrackApi.move_refusal`): `dir` the way (-1 earlier, 1 later), `limit` the seconds
- * it is moved at that end, the reason and the stop and game time it names (null where it names none). */
-export interface MoveLimit { key: string; dir: number; limit: number; why: "Leaves" | "Arrives" | "Close" | "Far" | "NoTimetable" | "NoTrain"; node: number | null; at: number | null }
+ * it is moved at that end, the reason and the stop (for Gap, the other line's number) and game time it names (null where it names none). */
+export interface MoveLimit { key: string; dir: number; limit: number; why: "Leaves" | "Arrives" | "Close" | "Gap" | "Far" | "NoTimetable" | "NoTrain"; node: number | null; at: number | null }
 export const moveLimit = signal<MoveLimit | null>(null);
 
-const WHYS = new Set(["Leaves", "Arrives", "Close", "Far", "NoTimetable", "NoTrain"]); // i18n-ignore: code id
+const WHYS = new Set(["Leaves", "Arrives", "Close", "Gap", "Far", "NoTimetable", "NoTrain"]); // i18n-ignore: code id
 /** A refusal's words (`TrainMove:<why>:<limit>:<node>:<at>`) for train `key` stepped way `dir`; null for another refusal. */
 export function moveLimitOf(key: string, dir: number, issue: string): MoveLimit | null {
   const [kind, why, limit, node, at] = issue.split(":");

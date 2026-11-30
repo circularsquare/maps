@@ -156,13 +156,31 @@ levels:
    combined headway keeps its trains-an-hour share, from the service's headway minus that it gets
    none, and its share fades in a straight line between; riders pay the extra or the gap,
    whichever is less, so the pool's cost rises smoothly and never above taking every train or none
-   of the dearer line's. Two lines every 10 minutes on one track and stops wait 2.5 minutes; every
-   10 and every 5 split a third and two thirds; of two every 10, one dearer by 5 minutes keeps a
-   quarter of the riders, by 7.5 none. A line skipping a stop has another next stop and stays
+   of the dearer line's. **Its wait is from the real gaps** (Anita 2026-11-27, T-4514): two or more
+   lines that join wait as riders turning up at random against their combined departures there do,
+   the sum of the squared gaps over twice their sum, not as if evenly spaced. In the pool the
+   service runs as if its trains an hour were divided by the factor n x (sum of squared gaps) /
+   (sum of gaps)², 1 where evenly spaced (`Graph::rn_gap` from `Network::gap_f`, the largest of
+   its joined lines'); riders still split by the trains it runs. The clock worker works the factor
+   out per period (`track::span::gaps`): runs leaving one station node for one at the next stop,
+   rides within 30 s of the shortest (`SAME_RIDE_S`), of two or more lines, each laid out from its
+   weekday departure nearest the period's middle and that departure's headway, or from its real
+   departures where one of its trains is moved there (the player's, the 90 s gap's and auto-space's,
+   [track-and-service.md](track-and-service.md) 6.3 "Moved trains"); over one headway, round, where
+   they all run at one, else over the period; sent to hundredths. So two lines every 10 minutes
+   evenly spaced wait 2.5 minutes, 2 and 8 minutes apart 3.4; every 20, 2 and 18 apart, 8.2 (not
+   5); every 10 and every 5 at their best 1.9 (not 1.67), split a third and two thirds; of two
+   every 10 evenly spaced, one dearer by 5 minutes keeps a quarter of the riders, by 7.5 none. A
+   shared stretch's wait that moved by more than 5 s (`MOVE_S`) since the network demand last got
+   calculates trips (`TrackApi::dirty_demand_lines`: a row's Offset, a moved train, a re-spacing,
+   which move no run time or rate); less does not. A line skipping a stop has another next stop and stays
    independent (the 4 beside the 6), as do lines at platforms of their own, and coupled lines whose
    riders get off elsewhere (bound past the split, each branch's riders board their own as above).
-   **The lie** (DECISIONS 2026-11-27): lines at different rates cannot be spread exactly evenly
-   (every 10 and every 5 really wait about 1.9 minutes, not 1.67); on a timetable the gap behind a
+   **The lies** (DECISIONS 2026-11-27): riders turn up at random through the period (on long
+   headways real riders time their arrival; the planned first wait keeps its cap), on a weekday,
+   against each line's pattern at the period's middle (a bunched half hour in an even rest counts as
+   its period's share), the timetable's gaps (not trains held on the map), and the service's largest
+   factor whichever of its lines join; on a timetable the gap behind a
    dearer line's train comes in steps of the combined headway, not spread evenly (two lines every
    10 minutes: always 5, so all of the dearer one's riders really leave it at once, 5 minutes
    dearer); riders past the split wait for their own line at their own station (no change onto the

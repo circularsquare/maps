@@ -1858,12 +1858,57 @@ Greedy on
   `timing::retime` keeps timing it. Back at 0 the row is released and placed again at its line's next edit;
   a line removed holds none, its undo holding them again. A line timed behind a slower one (`Capacity::follow_pairs`)
   holds no offset: a nudge of either moves the slower line's (up the chain), and every line timed with it by the
-  same seconds, so passes and waits stay as sized. A nudge settles nothing and asks for no demand solve: waits are by
-  headway, and a stop's first and last trains, which move by up to the offset, reach demand at the line's next edit. Riders' waits
-  are by headway, so demand does not move; it cannot keep an express from catching a local far down a
+  same seconds, so passes and waits stay as sized. A nudge settles nothing. It calculates trips only where it moves the
+  wait on a shared stretch (lines leaving one platform for one at the next stop, `span::gaps`, T-4514) by more than
+  5 s since the network demand last got; other waits are by headway, and a stop's first and last trains, which move by
+  up to the offset, reach demand at the line's next edit. A nudge cannot keep an express from catching a local far down a
   long stretch (its slower running above and the display guard keep it trailing). When the pattern changes (a new period, or an edit) a new
   departure closer than half a headway after the old pattern's last one is left out, so trains
   never leave a terminal in pairs.
+
+- **Moved trains** (T-4511, notes/T-4511.md; `track/moves.rs`, `move_train.rs`): a rail or tram line's single departure moves earlier or
+  later than its pattern draws it, the whole way along the line and one way only (a step 1 min, Shift 15 s, Ctrl 10 min;
+  `Op::MoveTrain`: one undoable service edit with the edit lead, nothing to settle). No train enters or leaves service for it:
+  a `Trip` carries its move and `hand_over` pairs trains by the unmoved times. **Range** (`move_range`, on the slot's own
+  timetable, variant 0): later, its train stands at least `TURN_MIN_S.min(close_stand)` (60 s) at the far end before its next
+  departure; earlier, the train that runs it stood that long at the first stop; at least the longer of 60 s and the line's
+  longest `User::occ` that way from its own neighbours, so the order never changes; at most 30 min (`MAX_MOVE_S`); on a running
+  rail or tram line that isn't a circle (a circle's trains never stand at an end). A step past a limit goes to the limit; the
+  next is refused with its reason (`Why`: Leaves, Arrives, Close, Far, NoTimetable, Gap). **Kept**: the player's moves are the
+  network's, per line (`Network::line_moves`): run, kind of day, seconds, own or with another train, and a key, the time of day of
+  the pattern's point for the departure (`departure + shift + lead`). A departure takes the nearest key of its run within half
+  its headway (`moves::secs`), so a move stays on "the 7:32" through a rate change, a new stop or a reroute. A move no
+  departure is that near waits: not run, kept, saved and cleared by Reset. The seconds run are clamped to the room there is now
+  (`clamp_moves`, in `retime`). `Op::Nudge` rewrites the keys with the phases it moves; a line's removal and its undo carry its
+  moves; a line with its ends swapped swaps its moves' runs; eras keep the moves they ran. Saved in `LMV1`, after `LOF1`, with
+  the auto-space flags (save level 44). A line with a move is held as with an offset (`Service::move_holds`: `spacing::place`
+  leaves its row). **Timed partners**: the trains `retime` timed directly with a moved train (`Service::pairs`, from
+  `following` and `passing_waits`; one step, never through a partner) move by the same seconds as moves "with" it, the range
+  the tightest of the group's, reset together. **Weekends**: a move belongs to its kind of day (`Move::row`); the lattice carries
+  the line's calendar and never `rest_on`, so timed pairs stay timed; a weekend train moves alone. `retime` takes each train's
+  moved stand off its room and checks it per train (`train_lost`, `floor`). **Lies**: capacity's queueing and the spacing see
+  the even pattern (a line placed later can meet a moved train); an uneven pattern's mean wait is longer than by headway, up to
+  about half a minute where every other train of a 30 min row moves 6 min, and riders see it only at shared stops (6.3 above,
+  demand-kernel.md 4).
+- **The 90 s gap** (T-4552, T-4553; `track/gap_pass.rs`, `MIN_GAP_S`): at every stop where trains of two or more rail or tram
+  lines leave one platform for the same next one (`span::gaps::shared_hops`), departures of different lines are at least 90 s
+  apart on both kinds of day, wherever a train can move that far; one 90 s for trains and trams. It runs in
+  `TrackWorld::retime` after the player's moves are clamped and before `timing::retime`, per component of lines joined by shared
+  hops or trains timed together, each kept in `gap_cache` under a key of what it reads. At a pair under 90 s the train of the
+  line that runs less often moves (the lower line id on a tie, the other where it can't), by the smallest shift that clears
+  every shared stop it leaves, within the range's first two rules; trains timed together move as one group; the player's moved
+  trains and their partners, a circle's trains and trains with no shared stop stay. Its moves are `MoveKind::Gap`, worked out
+  again on every edit and never saved or held. Pairs no move clears are counted (`gap_pairs_left`, in diagnostics). A player's
+  step is refused when it would leave a pair under 90 s that the other train can't move aside from (`Why::Gap`, naming the
+  other line and when its train leaves). `TrackWorld::gap_on` switches the pass and the real-gap waits together (on in a
+  game). **Lie**: retime's passing holds, worked out after, can bring a pair back under 90 s further down a stretch.
+- **Auto-space** (T-4554; `gap_pass/auto.rs`, `Network::line_autospace`, `Op::AutoSpace`, the flag in `LMV1`): a per-line option,
+  off by default. In each component's pass a flagged line's trains (line id order, time order, two sweeps) go to the place within
+  360 s of the pattern (`REACH_S`, 15 s steps) with the least sum of squared gaps at the hops they leave, T-4514's wait over twice
+  the day, a gap capped at 5,400 s: at a shared hop every line's departures together, at a stop the line runs alone its own two
+  gaps to its neighbours, so a line with a short shared stretch barely moves. The player's moved trains stay. The 90 s pass then
+  starts from where auto put each train; the moves are `MoveKind::Auto`, derived and never saved, and worked out again with
+  every edit near them, not on a button.
 
 #### Trains on a running line
 

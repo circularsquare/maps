@@ -127,7 +127,8 @@ institutions** (prisons, nursing homes and the like, T-234).
   share of them (`everyday_kept_<purpose>`, its budget times it) and the rest travel in the regional
   layer (section 5.1). Packs built before carry none and keep everything.
 - **Mode choice** recomputes after service or fare changes: station access, destination-specific
-  common-line strategies (a wait is half the combined headway, in plain minutes [T-585]; a change
+  common-line strategies (a wait is half the combined headway, in plain minutes [T-585], and where lines share track
+  and stops from the real gaps between their departures [T-4514]; a change
   of trains costs a fixed 2 perceived minutes, its wait and the walk between the two platforms'
   centres [T-717]; a train's or tram's first boarding and last alighting, 2
   each, at any level [T-3888, T-3910]), fare-sensitive choice between rail and driving, and up to three crowding
@@ -255,7 +256,12 @@ timetable chart (a bus or ferry line's its schedule alone, weekends included, T-
 of every station of its lines over its chart [T-3346 stage 1, T-4276; more modes to come, notes/T-3346.md]. There a
 rail line's rows can be nudged earlier or later, up to half a headway, weekdays and weekends each on their own,
 and keep those times through later edits [T-3742, T-4510]. The Offset column is hidden until a button in the
-window's header turns it on.
+window's header turns it on. A click on a train in the timetable or chart picks it, and arrows over its column move that
+one train earlier or later, as far as it still makes its next departure and stays a minute or more from its line's
+other trains, weekdays and weekends apart [T-4511]. Trains of different lines leaving one platform onto the same track are
+kept at least 90 s apart wherever a train can move that far, and a per-line option spaces a line's trains evenly with the
+others' at the stops they share; the game works both out again at every edit, and riders there wait by the real gaps
+between departures [T-4511, T-4514].
 The clock worker owns edits (with undo for reversible changes), capacity, fleet, costs, money and
 the boarding account. Fares are paid into the cash as trains pick up riders and running costs
 drain evenly [T-284], each hour's share following when riders travel and trains run, fares

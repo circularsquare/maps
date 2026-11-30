@@ -16,11 +16,17 @@ If the round trip leaves time over, the extra trains wait at the ends, half at e
 
 **Spacing between lines.** Lines that share track or a platform are set a little apart, so their trains don't arrive together. Two lines at one gap on one track leave half a gap apart.
 
-**Nudging.** In a rail line's schedule window you can move a weekday row's departures earlier or later, up to half a gap either way. The game then keeps that row where you put it, and other lines are set around it. A line timed just behind it moves with it. Weekends follow the weekdays. Back at zero, the game sets the row again at the line's next change.
+**Nudging.** In a rail line's schedule window you can move a weekday row's departures earlier or later, up to half a gap either way. The game then keeps that row where you put it, and other lines are set around it. A line timed just behind it moves with it. Weekends follow the weekdays. Back at zero, the game sets the row again at the line's next change. Where lines share track and stops, their trains' spacing sets the wait there ([waiting and changing](waiting-and-changing.md)), so a nudge that changes that wait by more than 5 seconds calculates trips.
+
+**Moving one train.** Click a train in the schedule window's timetable or chart, then use the arrows over its column to run it earlier or later, a minute a click. It can move as far as its train still makes its next departure, and stays a minute or more from the line's other trains. Weekdays and weekends are moved apart. A train timed behind or ahead of it moves with it. "Reset" puts the moved trains back.
+
+**Ninety seconds apart.** Where trains of different lines leave one platform for the same next one, the game keeps them at least 90 seconds apart, by moving one of them a little, the one on the line that runs less often. If a train can't move far enough, the pair stays closer. It never adds or removes a train, and you can't move a train of yours closer than that.
+
+**Spacing evenly.** A line can be set to space its trains evenly with other lines. Its trains then move to even out the gaps at the stops it shares. A line with only a short shared stretch barely moves. Trains you moved stay put. Both the 90 seconds and this are worked out again at every change, so they are never saved.
 
 **Changing the count.** Trains join and leave at the ends. A new train enters at a terminal, and a removed one finishes its trip first. Trains already running carry on where they were. The edit takes effect a moment after you click, so old and new service swap on one frame.
 
 **Cars.** Each line also sets its train length. A new line starts at 5 cars, or at the length you set last. A platform shorter than the train caps it ([full trains](full-trains.md)).
 
 Exact rule: `docs/track-and-service.md` "Scheduling", "Trains on a running line" and "Train length".
-In the code: **main** `sim/src/track/service.rs` `build_line` `sim/src/track/params.rs` `PERIOD_ROW` `WEEKEND_SHARE_MIN` `WEEKEND_SHARE_MAX` `sim/src/track/world.rs` `weekend_counts` `settle_weekend` `sim/src/track/nudge.rs` `nudge_op` `app/src/game/world.ts` `HEADWAY_MAX_S` `app/src/workers/saveFile.ts` `NEW_LINE_CARS`
+In the code: **main** `sim/src/track/service.rs` `build_line` `sim/src/track/params.rs` `PERIOD_ROW` `WEEKEND_SHARE_MIN` `WEEKEND_SHARE_MAX` `sim/src/track/world.rs` `weekend_counts` `settle_weekend` `sim/src/track/nudge.rs` `nudge_op` `sim/src/track/move_train.rs` `move_op`, `move_range` `sim/src/track/gap_pass.rs` `MIN_GAP_S` `sim/src/track/gap_pass/auto.rs` `app/src/game/world.ts` `HEADWAY_MAX_S` `app/src/workers/saveFile.ts` `NEW_LINE_CARS`

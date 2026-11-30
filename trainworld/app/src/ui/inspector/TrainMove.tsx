@@ -9,6 +9,7 @@ import { useClockQuery } from "../useClockQuery";
 import { moveKey, moveLimit, movesSeen, pendingMove, stepMove, type MoveLimit, type MoveTarget } from "../../game/trainMove";
 import { Check, Stepper } from "../widgets";
 import { NUDGE_STEPS, offsetSize, offsetText } from "./schedule";
+import type { MovedBy } from "./lineTrips";
 
 /** A time of day as a limit's hover names it, local: "7:38". */
 function hm(at: number, shift: number): string {
@@ -17,22 +18,24 @@ function hm(at: number, shift: number): string {
 }
 
 /** Why the train goes no further that way, or null to keep the arrow's own hover. */
-function limitText(l: MoveLimit, nameOf: (node: number) => string, shift: number): string | null {
+function limitText(l: MoveLimit, nameOf: (node: number) => string, lineName: (num: number) => string, shift: number): string | null {
   const station = l.node === null ? "" : nameOf(l.node), time = l.at === null ? "" : hm(l.at, shift);
   switch (l.why) {
     case "Leaves": return t("trainMove.leaves", { station, time });
     case "Arrives": return t("trainMove.arrives", { station, time });
     case "Close": return t("trainMove.close", { time });
+    case "Gap": return t("trainMove.closeLine", { time, line: l.node === null ? "" : lineName(l.node) });
     case "Far": return t("trainMove.far");
     case "NoTimetable": return t("trainMove.circle");
     case "NoTrain": return null;
   }
 }
 
-/** A train's bullet's hover for its move: "Moved 2 min later"; empty for a train not moved. */
-export function movedText(moved: number): string {
+/** A train's bullet's hover for its move: "Moved 2 min later", with why where the game moved it ("... to stay 90 s from other
+ * lines' trains"); empty for a train not moved. */
+export function movedText(moved: number, by: MovedBy | null): string {
   if (Math.abs(moved) < 0.5) return "";
-  return t(moved > 0 ? "trainMove.movedLater" : "trainMove.movedEarlier", { by: offsetSize(moved) });
+  return t(moved > 0 ? "trainMove.movedLater" : "trainMove.movedEarlier", { by: offsetSize(moved), why: by === "gap" || by === "auto" ? by : "" });
 }
 
 /** T-4612: the timetable tool that puts every train the player moved on line `l` back where its row puts it: one edit, one undo.
@@ -71,9 +74,10 @@ export function TrainMove({ m, moved, version, nameOf, shift }: { m: MoveTarget;
   const l = moveLimit.value;
   // the reason holds while the train is still at that end
   const at = l && l.key === key && Math.abs(now - l.limit) < 0.5 ? l : null;
-  const why = at && limitText(at, nameOf, shift);
-  // the other lines' trains timed with this one (on a weekday), named on the value's hover
   const w = world.value;
+  const lineName = (num: number) => w?.save.lines.find((x) => x.num === num)?.name ?? "";
+  const why = at && limitText(at, nameOf, lineName, shift);
+  // the other lines' trains timed with this one (on a weekday), named on the value's hover
   const timed = useClockQuery({ what: "trainPartners", line: m.line, run: m.run, dep: m.at }, [m.line, m.run, m.at, w?.version], (d) => Array.from(d));
   const names = (timed ?? []).map((n) => w?.save.lines.find((x) => x.num === n)?.name).filter((x): x is string => !!x);
   const step = (d: number) => (at && Math.sign(d) === at.dir ? false : stepMove(m, now, now + d));

@@ -1567,8 +1567,8 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   stay, since trains still leave it. Where other lines run the same stretch from the station (the track side's shared
   stretches, `span::gaps`, in the period the line is in now), a muted line under the picker gives the average wait for
   any of them (their bullets, each with a hover naming the line: "Average wait with 5: 3.1 min", the line's hover the wait if their trains were evenly spaced, left out
-  when the two read the same); a direction that differs gets its own line ("Average wait to Gum with 5"). Nothing
-  shows while the real-gap waits are off (`station_wait`; T-4515).
+  when the two read the same); a direction that differs gets its own line ("Average wait to Gum with 5",
+  `station_wait`; T-4515).
 - **Timetable** (T-3469), as a printed one: one direction at a time ("to Gum" / "to Ash", the way the chart reads
   top to bottom first), with the other lines toggle right after that switch, as tall as it (T-3819); stations down
   the side (a boarding-only or disembarking-only stop with the line panel's icon after its name, hover naming it, T-4013), one column per train under its line's bullet (a bullet too wide for a column becomes its letters down a
@@ -1599,6 +1599,27 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   kept one per 3 px); their bullets and times at 50%, 25% once gone, 50% when lit. Hovering a bullet
   of another line names the line where its letters don't already. On the chart they are drawn as other lines, stop
   to stop where they have no shared track.
+- **Moving a train** (T-4555 to T-4558, T-4612; `TrainTable.tsx`, `TrainMove.tsx`, `trainPick.ts`, `game/trainMove.ts`;
+  track-and-service.md 6.3 "Moved trains"): a click (a press let go within 4 px, or a tap) on a train's column or bullet in the
+  timetable, or on its line in the chart, picks it: its column is tinted in its line's ink, its chart line drawn lit as on a
+  hover, and a 30 px band opens over the hour marks (the table steps down) with a stepper over its column ("−  +1m36s  +": 1 min a
+  click, Shift 15 s, Ctrl 10 min; the arrows' hovers are the Offset column's, "1 min later"). A click elsewhere in the table or
+  chart, a switch of direction or day, or Esc lets it go (Esc closes the window on the second press). A press on the arrows
+  neither drags the table nor lets it go. The pick is kept by its line, run and departure in the line's pattern (`lineTrips`' `at`),
+  else the nearest departure within half the gap to its neighbour, so a move of any size keeps it. Clicks while an edit is out go as
+  the next. At a limit the arrow knocks and shakes, and its hover is the reason: "Its train has to leave {station} again at {time}",
+  "Its train gets to {station} at {time}", "Too close to the {time}", "Too close to the {time} on {line}" (the other line's train, under 90 s, that can't move aside), "30 min at most", "Trains on a circle never stand at an end,
+  so one can't move alone"; a step past a limit goes to the limit and the knock comes on the next click. The value's hover names the
+  lines timed with the train ("Express is timed with this train and moves with it"). A train the player moved (or that moved
+  with another) has a dot over its bullet, and every moved train's bullet hover adds "Moved 2 min later" or "Moved 1m15s earlier",
+  and for a train the game moved ("Moved 40 s later to stay 90 s from other lines' trains", "... to even out gaps with other lines")
+  no dot. The table's tools, before "Show other lines", hold the **auto-space** checkbox ("Space trains evenly with other lines",
+  shown for a rail line with related lines or a shared stretch on the chart, not a circle) and, while the line has any moved
+  train, "Reset 3 moved trains": one undoable edit that puts the player's moves back to 0 (partners too) and clears the ones
+  waiting for their train. Over the table, a **Weekdays / Weekends** switch shows the next day of that kind within a week from
+  its local midnight, in the table, the chart and the Departures board (no "now" row or line there); a move belongs to the kind
+  it was made on. The train view's "Detailed schedule" icon opens the window with that train picked. Ctrl+Z and Ctrl+Y work in
+  the window (`undoKeys`, `keyIsTheirs`). Bus and ferry lines have no timetable and no moves.
 - **Chart**: the timetable chart ([ui-inspectors.md](ui-inspectors.md) "The timetable chart") under the timetable,
   its stops 240 px tall, scaled by distance, on the table's time axis: it zooms and scrolls with it. It draws the
   table's direction in front and the other direction dimmed behind, every line of a group alike (another line's way
