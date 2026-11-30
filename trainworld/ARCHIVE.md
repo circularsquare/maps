@@ -1,6 +1,11 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-3353 [P1] {L:single-track} Second single from a double's end refused (2026-11-30): lead_in_capped and end_leads open on tight curves; 2 tests; both reported cases build in NYC (Gemini, single-cone). DECISIONS 2026-11-30.
+- T-4993 [P2] {L:track-rework} 4 tracks drawn on from a double's end (2026-11-30): Network::bundle_widen; 5 tests; NYC game check B B A A, no flat crossings (Gemini, quad-from-double).
+- T-5001 [P1] {L:quad-track} Quad twin running cost still added in the app (2026-11-30): Twin figures summed in the sim; share-check's quad game run found them whole. Leftover (running cost, points.ts cover, clockFares twin list) closed: internal, no player effect (her 11-30 leftover rule).
+- T-5044 [P2] {L:workflow} Save levels handed out without conflicts (2026-11-30): The save level is sim/save-levels/BASE plus one per *.level file, counted by build.rs and vite.config.ts; a change adds its own file, so two trees no longer conflict on it.
+- T-5048 [P2] {L:workflow} Gemini runs claim cores only while working (2026-11-30): A Gemini run holds no cores of its own: cargo runs and checks claim as they run, and the --game test game claims its core only while it works (tick in play.mjs, lazy lease in cores.mjs). Applies to the next start. notes/T-5048.md.
 - T-5034 [P1] {L:station-placement} Any free pair of a bundle takes a station (2026-11-30): A second click on free tracks beside a station joins it at its middle, on the tracks clicked, on one piece or pieces side by side; the pointer reads the tracks as drawn. Separate side-by-side stations wait for her. notes/T-5034.md.
 - T-4940 [P1] {L:track-rework} Spreads fit curves and short room (2026-11-30): a spread's S runs on through plain joints (curves are a piece per click) and, short of room, is shorter and slower down to 40 km/h, slowing only its track's trains.
 - T-5047 [P2] {L:track-drawing} Track count button shows the picked count (2026-11-30): The more-tracks button is lit for any count above 2 and shows the count picked under Advanced above up to four lines; click lays the last picked count.

@@ -329,19 +329,45 @@
       "note": "airport jobs within 3 km: PKX 4.7k -> 42.9k, PEK 27.1k -> 56.6k, CAN 35.5k -> 66.9k; both 15M+ rows, one China join; backup CN, HK, MO, TW about 3.6 GB"
     },
     {
+      "id": "t5056-ph-edit",
+      "task": "T-5056",
+      "kind": "rebuild",
+      "when": "any",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
+      "what": "her 11-30 fixes to PH's new zones (plan edit): Zamboanga, Ipil, Iloilo's four zones and Bicol's five back to today's units; Talakag to Cagayan de Oro; Tagoloan into Gingoog; Lubang into Calapan, Floridablanca into Angeles, Calayan into Basco, Claveria into Masbate, Sarangani into Malita",
+      "cmd": [
+        "{py}",
+        "-I",
+        "-X",
+        "utf8",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-5056/PH-edit.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "after": [
+        "t4686-ph-retire"
+      ],
+      "est_min": 2,
+      "note": "sets the 19 rows it touches planned (ang and mli among them, shipped today) and drops tgn, lbn, fld, cbw, cve, pbm, cyr, sjv, none of them built; t4686-ph-build's --rows already match. notes/T-5056.md"
+    },
+    {
       "task": "T-4686",
       "kind": "rebuild",
       "when": "any",
       "id": "t4686-ph-build",
       "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30); until it runs, PH's 69 retired zones are holes in the registry",
-      "what": "PH's 72 new zone rows built, then the join for PH and a freeze",
+      "what": "PH's 64 new zone rows, Angeles (which takes Floridablanca) and Malita (which takes Sarangani) built (T-5056), then the join for PH and a freeze",
       "cmd": [
         "{py}",
         "-I",
         "trainworld/pipeline/world_run.py",
         "run",
         "--rows",
-        "api,bgc,bgy,bsc,bts,btu,byb,cbw,cby,cct,cfa,cfm,cft,cgy,ctw,cve,cya,cyb,cyc,cyg,cyh,cyi,cyk,cyn,cyp,cyr,cys,cyt,cyu,cyv,cyw,cyx,cyy,dgu,dil,dtu,dtx,fld,git,ilc,iln,ilt,ipl,irg,jol,lbn,lez,lty,mpn,msp,ngc,ola,orm,oto,pbm,pgd,pmb,pqu,pty,rxs,sjt,sjv,sse,ssy,tcb,tge,tgn,tgr,tlb,uby,vga,zmb",
+        "api,bgc,bgy,bsc,bts,btu,byb,cby,cct,cfa,cfm,cft,cgy,ctw,cya,cyb,cyc,cyg,cyh,cyi,cyk,cyn,cyp,cys,cyt,cyu,cyv,cyw,cyx,cyy,dgu,dil,dtu,dtx,git,ilc,iln,ilt,ipl,irg,jol,lez,lty,mpn,msp,ngc,ola,orm,oto,pgd,pmb,pqu,pty,rxs,sjt,sse,ssy,tcb,tge,tgr,tlb,uby,vga,zmb,ang,mli",
         "--jobs",
         "{cores}",
         "--port",
@@ -356,10 +382,11 @@
       "locks": "own",
       "backup": false,
       "after": [
-        "t4686-ph-retire"
+        "t4686-ph-retire",
+        "t5056-ph-edit"
       ],
       "est_min": 720,
-      "note": "rough: about 10 min a row at 4 cores, as AU's earlier estimate; backup is the retire job's (data/work/pre-T4686/packs); exit 3 names the restore.py undo"
+      "note": "rough: about 10 min a row at 4 cores, as AU's earlier estimate; backup is the retire job's (data/work/pre-T4686/packs, Angeles's and Malita's packs included); exit 3 names the restore.py undo. --rows is PH.json's 72 rows less the eight t5056-ph-edit retires, plus ang and mli"
     },
     {
       "task": "T-4686",
@@ -967,7 +994,6 @@
       "kind": "rebuild",
       "when": "any",
       "id": "t4686-au-replan",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "what": "AU zones replanned on ground distances (world_plan zones --replan; drawn rows kept)",
       "cmd": [
         "{py}",
@@ -993,7 +1019,6 @@
       "kind": "rebuild",
       "when": "any",
       "id": "t4686-au-shape",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "what": "Canberra's north-west block (Hilltops, Weddin) moved to Dubbo, (Bland, Temora, Cootamundra-Gundagai) to Shepparton (plan edit)",
       "cmd": [
         "{py}",
@@ -1019,7 +1044,6 @@
       "kind": "rebuild",
       "when": "any",
       "id": "t4686-au-retire",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "what": "AU's replan and shape edit checked against the dry run, then its 6 old rows retired (unregistered, files to data/work/pre-T4686/retired/) and zone-names.json set",
       "cmd": [
         "{py}",
@@ -1047,7 +1071,6 @@
       "kind": "rebuild",
       "when": "any",
       "id": "t4686-au-build",
-      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "what": "AU's 9 changed zone rows built (gte,ppi,rop,tov,unn,why,wox new; dbb and grs rebuilt), then the join for AU and a freeze",
       "cmd": [
         "{py}",
@@ -2358,6 +2381,32 @@
       "after": []
     },
     {
+      "id": "t5056-ca-edit",
+      "task": "T-5056",
+      "kind": "rebuild",
+      "when": "any",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
+      "what": "Marathon (mef) merged into Thunder Bay (tde) after Canada's replan (plan edit): the corridor split left Marathon's towns as six separate pieces inside Thunder Bay's strip (her 11-30)",
+      "cmd": [
+        "{py}",
+        "-I",
+        "-X",
+        "utf8",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-5056/CA-edit.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "after": [
+        "t1375-ca-replan"
+      ],
+      "est_min": 2,
+      "note": "ids from the 11-30 dry run (zone-maps scratchpad ca.json): refuses (no such row) if the replan names them otherwise; then redo CA-edit.json on the replan's ids. The Canada rebuild that follows the replan goes after this job"
+    },
+    {
       "id": "t2106-id-sumatra-plan",
       "task": "T-2106",
       "what": "Sumatra's 33 rows' plan edit for their census hook (module admin_totals, archetype C), right before their rebuild",
@@ -2940,10 +2989,31 @@
       "note": "osm_units.reclaimed now takes islands across a strait of 500 m or less (RECLAIM_STRAIT_KM). Offline on jak's outline it finds 3.96, 3.22 and 1.32 km2 of port island (about 106.906, 106.748 and 106.735 E, 6.09 S), 0.13-0.23 km off the coast; build's islet filter (T-3375) keeps the first two (34 and 241 people, GHSL 2020) and drops the third (nobody, no built surface). Other coastal rows pick islands up at their own next rebuild (notes/T-2869.md). world_run plan --rebuild T-2869 --rows jak did not finish in 2.5 min when tried (it waits, as the T-3747 note says): run plan first"
     },
     {
+      "id": "t5056-pe-keep",
+      "task": "T-5056",
+      "kind": "rebuild",
+      "when": "any",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
+      "what": "Huamanga (hma) marked as drawn, units and status unchanged, so Peru's replan keeps it as today (her 11-30)",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/notes/T-4686/kit/keep.py",
+        "trainworld/notes/T-5056/PE-keep.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "est_min": 1,
+      "note": "refuses if hma is not a shipped zone row"
+    },
+    {
       "id": "t4687-pe-replan",
       "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30)",
       "task": "T-4687",
-      "what": "Peru's zones replanned with the mountain gate: 9 new rows for 11 old (Canete leaves Huancayo, Viru joins Santa, Tarma joins Huancayo, Jaen joins Utcubamba, Chota joins Cajamarca; Huamanga, Caylloma and La Convencion regroup by rules since Peru shipped)",
+      "what": "Peru's zones replanned with the mountain gate: 7 new rows for 8 old (Canete leaves Huancayo, Viru joins Santa, Tarma joins Huancayo, Jaen joins Utcubamba, Chota joins Cajamarca); Huamanga kept as shipped (t5056-pe-keep), so Caylloma and La Convencion stay too",
       "kind": "country",
       "when": "night",
       "cmd": [
@@ -2960,7 +3030,10 @@
         "plan"
       ],
       "est_min": 12,
-      "note": "dry run on the tree: artifacts/trainworld/T-4687/pe.json; retires tru, hac, stp, cja, jex, hma, sbt, viu, cyl, utc, lco; notes/T-4687.md"
+      "note": "dry run with hma kept (notes/T-4686/kit/dry.py PER <out> hma, 11-30): retires tru, hac, stp, cja, jex, sbt, viu, utc; notes/T-4687.md, notes/T-5056.md",
+      "after": [
+        "t5056-pe-keep"
+      ]
     },
     {
       "id": "t4687-pe-build",
@@ -3000,7 +3073,7 @@
         "t4687-pe-replan"
       ],
       "est_min": 90,
-      "note": "zone_successors writes app/src/game/zone-successors.json for the 11 retired ids: the orchestrator commits it with the registry"
+      "note": "zone_successors writes app/src/game/zone-successors.json for the 8 retired ids: the orchestrator commits it with the registry"
     },
     {
       "id": "t4703-mn-plan",
@@ -3650,7 +3723,37 @@
       "est_min": 150,
       "need_gb": 1.5,
       "note": "jobs short of the staff figure near the airport: 11,044 (before, packs today: DLM 1004/4510; BJV 1273/3245; COV 621/4347; GZT 616/2455); notes/T-4876.md",
-      "hold": "orchestrator: rides the one Turkey run (T-2296's replan with T-4562): bdm retires in that replan and gai, tsu rebuild in it, so built now they would be built twice"
+      "hold": "rides t4562-ankara, which rebuilds every Turkish row (bdm, tsu, gai among them) on today's code with no replan (zone-turkey 11-30), so built now they would be built twice"
+    },
+    {
+      "id": "t4562-ankara",
+      "task": "T-4562",
+      "what": "Ankara takes in Sincan (PR 46) and Turkey's rows move to the turkey module (PR 45) in today's zones: plan edit, retire sic, rebuild 72 rows, one TR join",
+      "kind": "country",
+      "cmd": [
+        "powershell",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "trainworld/notes/T-4562/kit/ankara.ps1",
+        "-All",
+        "-SimDir",
+        "<sim copy folder>"
+      ],
+      "cores": 6,
+      "min": 3,
+      "writes": [
+        "packs",
+        "registry",
+        "plan"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "night",
+      "est_min": 240,
+      "note": "replaces T-2296's replan (zone-turkey 11-30: no Turkey replan, notes/zone-maps.md); the script backs up (T4562 pre) and claims cores itself; zonediff's Turkey page draws it",
+      "hold": "waits for Anita's look at the proposed-changes map (DECISIONS 2026-11-30); then -SimDir needs a sim copy (setup_sim.py <folder> make), notes/T-4562.md"
     },
     {
       "id": "t4876-pra-cz",

@@ -19,6 +19,8 @@ entries before the cut are in git history and in
 artifacts/trainworld/T-4120/.
 
 ## Track
+- 2026-11-30 (T-4798, T-3975): crossovers the game lays itself (turnbacks, the Build crossovers offer) follow her rule for drawn ones: the highest speed that fits, up to the track's own; they go in the blueprint and are paid at Construct, like any track edit. notes/T-3975-split.md
+- 2026-11-30 (T-3353): routes still leave a node along its heading (no cone, which would kink offset single-track joins); a second single refused on a short curve is fixed by giving its lead-in half the leg, or the whole leg when its far end is free. notes/T-3353.md
 - 2026-11-30 (T-4727): A single off one track of a double runs on that track's line at one constant offset from its centre line (`TrackRec::off`); an offset per end was ruled out, as it adds flat crossings with the double's centre line past 25 m. Ends on different lines keep the centre line. notes/T-4727.md
 - 2026-11-30 (T-4674): A double drawn into tracks of a wider end that are not side by side parts into singles (a run side by side stays one piece) on its own line, linked at both ends, over the S length for the route's speed, shorter to fit down to the 40 km/h length; their speed comes from the S (`s_cap`, widened from crossovers). The far single's crossing of the middle double is not counted as a junction conflict yet (its end lies on its track, as a crossover's); T-3969 builds it. notes/T-4674.md
 - 2026-11-30 (T-3970): On four tracks drawn as one piece, a line's second share runs as the hidden twin on the same stations' other platforms (the next one across after the line's), not as shares derived in the sim, which about 450 two-run reads would have to change; two shares until T-4986. notes/T-3970.md
@@ -428,6 +430,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-09 (Anita, T-051): Simulate flows, not agents: trains are functions of time, no signals for now, tangles discouraged by capacity; 10k trains is a simulation target, not a rendering one (Anita). Rust to WebAssembly at opt-level 3, since CPU outranks download size. notes/T-051.md
 
 ## World data and zones
+- 2026-11-30 (Anita, T-5056): Lubang, Calayan and Sarangani (15,000-27,000) are too small to stand alone: they join Calapan, Basco and Malita, Burias Masbate, Floridablanca Angeles, Marathon Thunder Bay. Zamboanga-Ipil, Iloilo's and Bicol's zones and Peru's Huamanga stay as shipped. notes/T-5056.md
 - 2026-11-30 (Anita): no job that rebuilds or rearranges zones (replan, regroup, split, retire) starts before she has looked at a map of the proposed changes; queue such jobs with a hold until then. "dont want to start rebuilding / rearranging zones without me eyeballing the changes"
 - 2026-11-30 (Anita, T-4918): Islands get a little priority even when sparsely populated ("people pay more attention to islands per capita"); outlying islands may join the nearest island city's zone, as the rest of the Andamans join Port Blair's.
 - 2026-11-29 (Anita, T-4743): a replan never turns land that is part of a zone into dead space; players will have built there and would lose its demand. notes/T-4743.md

@@ -52,7 +52,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4865 [P2] {L:track-drawing} Space between parallel tracks
   - Context: Row 49, you 11-29: "space between tracks seems nice to do". A setting for how far apart side-by-side tracks are drawn, read through stage R's one offset per track.
   - Goal: Under Advanced, a quad drawn with its tracks 6 m apart instead of 4 m.
-- T-4562 [P3] {L:region-redraws} Ankara takes in Sincan
+- T-4562 [P3] {L:region-redraws} Ankara takes in Sincan (taking, 2026-11-30, agent zone-turkey)
   - Context: PR 45's code is in; the one-script job (notes/T-4562/kit/ankara.ps1) is ready, not queued. Order settled 11-30: one Turkey run with T-2296's replan, Sincan into Ankara and PR 45's turkey module on every row, so each row builds once and Turkey joins once. It waits for that replan's go.
   - Goal: Sincan in Ankara's zone, Turkey's packs on PR 45's work-from-home share and airport counts, PR 45 and 46 credited.
   - Other: notes/T-4562.md
@@ -83,7 +83,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Code is done: jobs come from Stats NZ's 2025 employee counts by SA2 plus the World Bank's jobs a resident they lack. Dry run on the six packs looks right. The rebuild waits for the queue (notes/T-2108/rebuildq-jobs.json).
   - Goal: The six New Zealand packs rebuilt on it; Wellington's centre cell near 5% of jobs.
   - Other: research/next-countries-data.md
-- T-2296 [P3] {L:census-totals} Replan Turkey's zones on census totals
+- T-2296 [P3] {L:census-totals} Replan Turkey's zones on census totals (taking, 2026-11-30, agent zone-turkey)
   - Context: A Turkey dry run makes Adana a 1.41M zone, Ceyhan's 0.51M, none over the cap; 36 shipped zones retire, 40 new. Order settled 11-30: one Turkey run with T-4562 (Sincan into Ankara, PR 45 on every row) and t4876-ank-tr's three rows, each row built once, one join. Needs a kit joining the two plan steps.
   - Goal: Turkey's zones regrouped on census people: Adana one 1.41M zone, none over the 1.5M cap (one holds 1.82M now), Konya with Tuzlukcu.
   - Other: notes/T-2294.md; notes/T-2296.md
@@ -377,13 +377,13 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Your 11-29: in 0.5. With the ramp switch on, a double parting into two tracks of a bundle (T-4674), or branching off one, goes over the tracks between on a flyover. Drawing by direction and the peel-off come from T-4674 and T-4775's directions.
   - Goal: Locals and expresses on AA/BB with no flat crossing at the split.
   - Other: Closes T-3348 and T-340 with T-3970. A far single crossing a double where it parts (T-4674) isn't counted as a flat crossing yet; build it here. Files: wasm/flyover.rs, wasm/draw.rs. notes/T-4758.md "The flying split"
-- T-3972 [P1] {L:passing-tracks} Passing tracks as real track (taking, 2026-11-30, agent passing-real4)
+- T-3972 [P1] {L:passing-tracks} Passing tracks as real track (taking, 2026-11-30, agent passing-fix)
   - Context: Built in tree passing-real: real passing tracks, overtakes read the track, old saves converted, the station and line panels offer them where they can be laid. Left: seven sim tests on the overtake fixture (one is T-5039), the drawn passing tracks to delete, docs, the NYC figure diff.
   - Goal: T-2231's line keeps its express and local times.
   - Other: Files: upgrades.rs, overtake.rs, network.ts passing drawing, the station panel. Real passing tracks keep marking FOLLOW_PASSING, so lines timed together still nudge together (10-build-plan.md). notes/T-4758.md "Passing tracks as real track"
-- T-3975 [P1] {L:track-rework} Build crossovers offer
-  - Context: Your follow-up on decision 8, in 0.5 (your 11-29): when a line can't reach a track for lack of crossovers (a Pick platforms click, the fifth track's line), the refusal offers to build them in sensible spots, as a blueprint with its cost, in one click.
-  - Goal: The fifth track's line and a stop on the far tracks of 4 each work in one click.
+- T-3975 [P1] {L:track-rework} {after:T-4798} Crossover placer for unreachable tracks
+  - Context: Stage 1 of 3 (notes/T-3975-split.md): after a route fails, a relaxed search finds where crossovers would let the line reach its track (the fifth track, far tracks of 4, return runs), using T-4798's spot finder; one undo takes them back. Sim only.
+  - Goal: Rust tests: fifth-track stop and far-track Pick platforms planned; no room names the two stations; one undo.
   - Other: Folds T-4793: also offered when a line goes the long way for want of a crossover (1.5x as long or 2 minutes more). Files: a crossover placer in the sim, issues.ts, the stop UI. notes/T-4758.md "Crossovers"
 - T-3978 [P3] {L:route-choice} Island change counts one minute
   - Context: Your decision 23: a change between the two edges of one island counts 1 minute instead of 2, as flavour.
@@ -453,7 +453,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Altamira, Itaituba, Sharurah and Dawid Kruiper (118,000-145,000 people each) are dead space in countries built before reach_from_people.
   - Goal: Those four towns in the game, each in a zone, at their countries' next replan.
   - Other: notes/T-2897.md
-- T-3033 [P2] {L:region-redraws} Split rows cut by a neighbour's outline
+- T-3033 [P2] {L:region-redraws} Split rows cut by a neighbour's outline (taking, 2026-11-30, agent zone-exclaves)
   - Context: The outline rule is built (a build leaves out a tenth or more of another row's unit); rebuild jobs for 5 split rows plus their neighbours are listed in the notes for the queue. Bar_Elahmadi and Peyziwat need a wider cut; ten more rows split for another reason.
   - Goal: The queued rebuilds run and checks/split_zones.py lists only rows with a known cause.
   - Other: plan in notes/T-3012.md; rows in artifacts/trainworld/split-zones.json
@@ -752,9 +752,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A headway line whose round trip is up to 0.5% over whole headways runs a slightly longer headway (T-2607). Overtake plans treat it as its headway, but trains drift against the express all day, some miss their next departure, and it stands a headway more at each end: 14 trains where 13 keep 10 minutes.
   - Goal: A headway line timed with a faster line at passing stations keeps in step with it; the Shinkansen 10/10 test needs no headway more.
   - Other: Found by T-3972 (AUTO_SLACK 1.0 times it cleanly). notes/T-3972.md
-- T-4798 [P1] {L:track-rework} Turnback crossovers laid with the stop edit
-  - Context: The second half of stage 8a: where a line turns back on one-way track with no crossover by the stop, the stop edit lays one, priced; old saves get theirs free; where none fits it turns as today (you, 11-21). The sandbox starts are rebuilt with theirs.
-  - Goal: A line turning at a terminus keeps its figures; deleting its crossover refuses or reroutes it by name.
+- T-4798 [P1] {L:track-rework} Turnback crossovers laid by the stop edit (taking, 2026-11-30, agent turnback-crossovers)
+  - Context: Stage 1 of 3 (notes/T-3975-split.md): a stop edit at a terminus on 2+ tracks lays a turnback crossover in the blueprint within 200 m, arrival side first, at the highest speed that fits up to the track's; where none fits the line turns as today. Its spot finder is shared with T-3975.
+  - Goal: Rust tests: stop edits lay a turnback crossover on double, quad and buffer-stop termini; undo removes it; tight spots fall back.
   - Other: notes/T-4758.md "Crossovers"
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
   - Context: The All setting already shows and snaps to abandoned and freight rail (v0.4.0, v0.4.3). Players also want lines under construction, which the pipeline skips, and abandoned stations; some Japanese abandoned lines are missing (1795389654).
@@ -783,7 +783,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A design to you first, then one place to add or remove improvements at each station of a line.
 - T-3865 [P4] {L:stops} Limited express
   - Context: Your TODO.md, 11-20, from player suggestions: "what is limited express ? people occasionally request it. in japanese sense. i think we already support it?" Find out whether a skip-stop pattern with a fare multiple already covers it, and say so in the help or wiki; otherwise design for you first.
-- T-3335 [P1] {L:quad-track} {after:T-5001} Line panel on both quad pairs
+- T-3335 [P1] {L:quad-track} Line panel on both quad pairs
   - Context: Several parts of a line's panel still show only its own pair: timetable, held trains, delays, riders, boardings. In 0.5 with T-4986, which replaces the twin by shares of one line.
   - Goal: Each part shows the whole line, every share of its trains included.
   - Other: Stage 2 of T-4986, 40-60 minutes. notes/T-3333.md "As built"; notes/T-4986.md "Stages"
@@ -827,10 +827,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: You, 11-20: "rivers big improvement. still not perfect (there are some islands that are not islands irl) but i think its good to ship this." On your North America save: a line through Panama to Colombia, "panama appearing as a tiny archipelago of many disconnected islands... not super high prio but should file" (artifacts/trainworld/board/20261120-112548-a8e1.png).
   - Goal: Thin land (Panama's isthmus first) stays joined land on a country map, and a line over land never runs mostly through water.
   - Other: notes/T-3839.md
-- T-3353 [P1] {L:single-track} Second single from a double's end refused
-  - Context: When the first single came in at an angle, a second single to a close target gets RadiusTooSmall. Stage 3e (T-3956) did not fix it: the node's heading, set by the first single, is the cause, not the joins; a double's two tracks extended from a straight end work.
-  - Goal: A route leaves a node anywhere in the cone between the ends' headings.
-  - Other: A design call, 4-6 h. notes/T-3344.md, notes/T-3956.md.
 - T-3453 [P3] {L:schematic-layout} Finer schematic grid near dense cities
   - Context: Option B of T-3448, queued by you 2026-11-16 for later: make the sheet's grid finer wherever stations are dense, whatever the map's size; would also help cities squished too much. A redesign of the sheet's land and water grid, a day or more.
   - Goal: In a big rail-joined game (one region over 600 km, like your North America save), each city is drawn at the detail it gets alone, not squashed.
@@ -860,10 +856,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: notes/T-3976.md
 - T-4980 [P3] {L:track-rework} Last readers of ways from connections
   - Context: T-4775 left three: the station tool's one-platform pick by pointer reads the records (draw.rs own_way_pick), a vote sharing a way at an old junction station is refused instead of pinned (way_station_ops), and Use automatic way shows on every set track. notes/T-4775.md Left.
-- T-4993 [P2] {L:track-rework} 4 tracks drawn on from a double's end (taking, 2026-11-30, agent quad-from-double)
-  - Context: Stage G's other way round (notes/T-4758.md): the 4 button from a double's end; the end's tracks carry on into the drawn tracks nearest them, the others start from the same-way track nearest. Today the double meets all 4 by Auto.
-  - Goal: A quad drawn on from a double's end comes out A A B B with no flat crossing.
-  - Other: notes/T-4674.md
 - T-4994 [P3] {L:track-rework} Ghost shows a double's parting
   - Context: T-4674 parts a double drawn into tracks not side by side into singles before the end. The ghost still draws one double stroke to the end (the price is right) and no dot marks the tracks picked.
   - Goal: The ghost draws the parted singles and dots on the tracks they join.
@@ -885,6 +877,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stations placed before T-3976 (every station in your current saves) have no platform side recorded, so their platforms can't be dragged, added or removed in the picture. Likely why you could remove platforms "on some stations ... on most stations i can't" (11-30). Give them their drawn side.
   - Goal: On an older Side station, a platform can be dragged into an island, removed and added back.
   - Other: notes/T-4829.md
+- T-5049 [P1] {L:track-rework} {after:T-4798} Turns run over turnback crossovers
+  - Context: Stage 2 of T-4798's split (notes/T-3975-split.md): turns inside a station on 2+ tracks only where no crossover fits; deleting a turnback crossover refuses or reroutes by name; old saves get theirs free at load.
+  - Goal: NYC figures unchanged; a terminus line keeps its figures; deleting its crossover refuses by name; old saves load with built crossovers.
+- T-5052 [P1] {L:track-rework} {after:T-5049} Drawn turnback marks removed
+  - Context: Stage 3 of T-4798's split (notes/T-3975-split.md): the drawn turnback marks go now that turnbacks are real track; sandbox starts rebuilt with real turnback crossovers.
+  - Goal: One game run shows real turnback crossovers and no drawn ones; sandbox starts load.
+- T-5054 [P1] {L:track-rework} {after:T-3975} Build crossovers offer in the stop tool
+  - Context: Stage 2 of T-3975's split (notes/T-3975-split.md): the refusal offers the planned crossovers as a blueprint preview with their price, built in one click; its strings go to you at landing.
+  - Goal: The fifth track's line and a stop on the far tracks of 4 each work in one click; one undo reverts both.
+- T-5055 [P2] {L:track-rework} {after:T-5054} Crossover offer for a long way around
+  - Context: Stage 3 of T-3975's split (was T-4793): when a line's own edit routes it 1.5x as long or 2 minutes slower for want of a crossover, offer to build it, with the minutes saved.
+  - Goal: A detour over the trigger gets the offer; accepting builds it, declining keeps the route; no search during other edits.
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -901,10 +905,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-3970, in 0.5: a line on several tracks each way runs one share per track. Your 11-30 pick (option C): each share is a hidden line row the sim remakes at every edit, undo and load, never shown or in undo, saved only for its rates. Stages T-5001 to T-5005.
   - Goal: No second line the player ever sees; a 6-track line runs 3 shares; quad saves and NYC figures unchanged.
   - Other: notes/T-3970.md
-- T-5001 [P1] {L:quad-track} Quad twin running cost still added in the app
-  - Context: Trains, headways, rows, upkeep and the day's account now come whole from the sim and clock worker. Running cost (today.ts), the line cover (points.ts) and the fare multiple list (clockFares) still add the twin, from demand's own figures per line.
-  - Goal: No twin lookup left in running cost, cover or fare multiples; panel figures unchanged.
-  - Other: notes/T-4986.md "Stages"
 - T-5002 [P1] {L:quad-track} {after:T-3335} The app sees only the player's lines
   - Context: Stage 3 of T-4986, any shape. The main thread still gets the hidden twin as a line for drawing, hiding, picking and the lines at a station. The clock worker keeps share rows for demand and fares and posts the player's lines; a share's trains, strokes and stations come under its line.
   - Goal: No twin id reaches the main thread; a quad line draws, hides and picks as one line.
@@ -975,9 +975,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-4985 [P3] {L:workflow} Landing rebuilds the wiki read pages
   - Context: Smoke on master failed twice on 11-30 because a landing changed wiki sources (tracks.md, levels-and-tunnels.md) without rebuilding wiki/read; the orchestrator ran wiki_build.py by hand both times.
   - Goal: agent-tree.mjs finish runs wiki_build.py when the landing touched wiki/ or the figures it reads, and commits the read pages with it.
-- T-5044 [P2] {L:workflow} Save levels handed out without conflicts
-  - Context: Every save format change bumps the same level constants in save.rs and saveFile.ts, so two trees changing saves always conflict there at landing (T-4727, T-3977, T-4829 on 11-30, each needing a rebase agent). You, 11-30: file it.
-  - Goal: Two trees that each change the save format land one after the other with no conflict on the level.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
@@ -997,6 +994,10 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: Spain would use the ministry's phone trip tables and INE's grid.
   - Goal: Spain's trips fitted to the transport ministry's phone counts; Madrid, Barcelona, Valencia, Seville, Malaga and the 40 zones rebuilt.
   - Other: notes/someday.md
+- T-5053 [P3] {L:census-totals} Turkey planned on census totals again
+  - Context: PR 45 set Turkey's module to turkey (world_plan ARCHETYPE and ZONE_RULES), and census_isos counts only admin_totals, so a zones run plans Turkey on GHSL again: today's dry replan retires 6 zones, not 37, and Adana stays one zone. Found by zone-maps 11-30; its map drew T-2296 with Turkey added back by hand.
+  - Goal: census_isos counts every module that takes the admin_totals hook (turkey); a Turkey dry replan retires about 37 zones and makes Adana 1.41M
+  - Other: notes/zone-maps.md
 - T-853 [P4] {L:jobs-places} {after:Europe rebuild} Tertiary share for Kosovo
   - Context: UNESCO has no tertiary share for places like Prizren, so its universities stand unscaled by OSM area: Prizren (piz) has 933 students for 0.9M people.
   - Goal: Prizren's students at a national statistics figure or a neighbour's share.
@@ -1022,6 +1023,11 @@ T-203 re-enriches the nine US metro packs. Also T-1345's LODES lumps (T-043).
 - T-4918 [P3] {L:region-redraws} Inhabited islands left out of zones
   - Context: A player asked for the rest of the Andaman Islands; you, 11-30: islands get a little priority even when sparse, since people pay more attention to islands per capita. Also in no zone (T-2726): Lakshadweep (Agatti 6k), Con Dao 6k, Fernando de Noronha 3k, Korea's Misu-dong 7k. Each joins its nearest zone at its country's next rebuild.
   - Goal: Those islands' people in the game, the Andamans in Port Blair's zone.
+- T-5056 [P3] {L:region-redraws} {waits:Anita} Her Philippines and Peru zone fixes, held for her look
+  - Need from Anita: Look at the Philippines and Peru pages at localhost:8800/zonediff; a yes lifts their holds (I'd say yes)
+  - Context: Her 11-30 notes on the zonediff map. Philippines: one plan edit before its held build (Zamboanga, Ipil, Iloilo, Bicol as today; Talakag to Cagayan de Oro; six small zones joined to neighbours). Canada: Marathon into Thunder Bay after its replan. Peru: Huamanga kept.
+  - Goal: Both pages built as drawn on zonediff; answers in artifacts/trainworld/review/zone-answers-ph-ca-pe.md
+  - Other: notes/T-5056.md
 - T-1258 [P3] {L:jobs-places} {after:China rebuild} Medical sites in China's countryside
   - Context: China's countryside packs hold few OSM medical sites (cnu: one hospital for 2.1M people), so in 528 of 742 packs most zones send every medical outing to a neighbour pack, 63-165 km off in the worst 25.
   - Goal: Most medical trips stay in their own county, from a fallback such as county seats or the capped beds spread.
