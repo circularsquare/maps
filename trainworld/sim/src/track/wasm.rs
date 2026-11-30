@@ -2337,16 +2337,62 @@ fn lead_in(r: &Resolved, toward: (f64, f64), scaled: bool, cap: f64) -> Option<P
 /// The lead-ins at the two ends of a stretch, a and b (`at_a`, `at_b`: that end's lead-in toward a
 /// point), with the corners `between`. With none, an end the other lies straight ahead of gets no
 /// lead-in, and the other end's lead-in would then move its straight off the heading, a kink at the
-/// node (T-4152): such an end is aimed at the other's lead-in instead.
+/// node (T-4152): such an end is aimed at the other's lead-in instead. When only one end gets a
+/// lead-in and no corner lies between, its second leg is an end leg (used whole by `geom::fit`), so
+/// a lead-in clamped by the shared-leg room stretches to the full-leg room (T-3353).
 fn end_leads(at_a: impl Fn((f64, f64)) -> Option<Pi>, at_b: impl Fn((f64, f64)) -> Option<Pi>, a: (f64, f64), b: (f64, f64), between: &[Pi]) -> (Option<Pi>, Option<Pi>) {
     if let (Some(f), Some(l)) = (between.first(), between.last()) {
         return (at_a((f.x, f.y)), at_b((l.x, l.y)));
     }
     match (at_a(b), at_b(a)) {
-        (None, Some(q)) => (at_a((q.x, q.y)), Some(q)),
-        (Some(p), None) => (Some(p), at_b((p.x, p.y))),
+        (None, Some(q)) => match at_a((q.x, q.y)) {
+            Some(p) => (Some(p), Some(q)),
+            None => {
+                let q2 = stretch_lone_lead(b, a, q);
+                (None, Some(if at_a((q2.x, q2.y)).is_none() { q2 } else { q }))
+            }
+        },
+        (Some(p), None) => match at_b((p.x, p.y)) {
+            Some(q) => (Some(p), Some(q)),
+            None => {
+                let p2 = stretch_lone_lead(a, b, p);
+                (Some(if at_b((p2.x, p2.y)).is_none() { p2 } else { p }), None)
+            }
+        },
         pair => pair,
     }
+}
+
+/// Lead-in distance `d` from an end along its heading where the first leg equals half the second
+/// (`L1 = L2 / 2`), for a target `dist` away at angle `delta` off the heading (T-3353).
+fn lead_half_room(dist: f64, delta: f64) -> f64 {
+    let c = delta.cos();
+    dist * ((c * c + 3.0).sqrt() - c) / 3.0
+}
+
+/// Lead-in distance `d` where the first leg fits inside the whole second leg (`L1 <= L2`, exact
+/// `L1 = L2` tangent arc up to `cos delta > 1/3`, capped at `1.5 * dist` above it; T-3353).
+fn lead_full_room(dist: f64, delta: f64) -> f64 {
+    let c = delta.cos();
+    if c > 1.0 / 3.0 { dist / (2.0 * c) } else { 1.5 * dist }
+}
+
+/// Stretch a lone lead-in `p` (from `end` toward `other`, no other corner on the segment) from
+/// shared-leg room to full-leg room when `lead_in_capped` was clamped by `lead_half_room` rather
+/// than the design-speed cap (T-3353).
+fn stretch_lone_lead(end: (f64, f64), other: (f64, f64), p: Pi) -> Pi {
+    let dist = (other.0 - end.0).hypot(other.1 - end.1);
+    let d0 = (p.x - end.0).hypot(p.y - end.1);
+    if dist < 1.0 || d0 < 1e-6 {
+        return p;
+    }
+    let dir = (p.y - end.1).atan2(p.x - end.0);
+    let delta = geom::wrap((other.1 - end.1).atan2(other.0 - end.0) - dir).abs();
+    if d0 < lead_half_room(dist, delta) - 0.01 {
+        return p;
+    }
+    let d = lead_full_room(dist, delta).max(d0);
+    Pi::new(end.0 + dir.cos() * d, end.1 + dir.sin() * d, p.radius, p.level).quantised()
 }
 
 /// Street corners `tram_ends` may drop at each end of a route.
@@ -2524,8 +2570,18 @@ fn lead_in_capped(x: f64, y: f64, level: Lv, dir: f64, toward: (f64, f64), scale
         return None;
     }
     // The arc at the lead-in uses the whole first leg (auto radius, notes/T-008.md 1.2) as long
-    // as its radius stays under the cap; 0.3 of the way keeps it inside half the next leg.
-    let d = (cap * kk(scaled, y) * (delta / 2.0).tan()).min(0.3 * dist).max(0.5);
+    // as its radius stays under the cap; 0.3 of the way keeps normal junctions unchanged, and when
+    // that would force a tight curve (< HSR_MIN_RADIUS) it opens up to `lead_half_room` (L1 = L2 / 2; T-3353).
+    let k = kk(scaled, y);
+    let cap_d = cap * k * (delta / 2.0).tan();
+    let d0 = cap_d.min(0.3 * dist).max(0.5);
+    let turn = (dist * delta.sin()).atan2(dist * delta.cos() - d0);
+    let r0 = d0 / (turn / 2.0).tan();
+    let d = if d0 < cap_d - 0.01 && r0 < 1.05 * HSR_MIN_RADIUS * k {
+        cap_d.min(lead_half_room(dist, delta)).max(d0)
+    } else {
+        d0
+    };
     Some(Pi::new(x + dir.cos() * d, y + dir.sin() * d, 0.0, level).quantised())
 }
 

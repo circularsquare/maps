@@ -905,3 +905,51 @@ fn t3609_split_into_singles_ignores_a_far_track_press() {
         assert!(junction_crosses(&a.w.net, junctions(&a)[0]), "right hand {right_hand}: the far track's join stays");
     }
 }
+
+/// T-3353: a single came in at an angle, a double was drawn east from its end, then a second single
+/// leaves the node for a close target on the other side: passes both ways round, with or without
+/// tangent drawing, on both running sides, joining opposite tracks while staying tangent at the node.
+#[test]
+fn t3353_second_single_from_slanted_double_end_to_close_target() {
+    for right_hand in [true, false] {
+        for tangent in [false, true] {
+            for rev in [false, true] {
+                for &(tx, ty) in &[(2950.0, 50.0), (2960.0, 40.0), (2970.0, 50.0)] {
+                    let mut a = api(right_hand);
+                    a.set_route_tangent(tangent);
+                    assert_eq!(a.add_route(&ends(free(2900.0, -40.0), free(3000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+                    let n = node_near(&a, 3000.0, 0.0);
+                    assert_eq!(a.add_route(&ends(at_node(&a, n), free(6000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+                    let seg = if rev { ends(free(tx, ty), at_node(&a, n)) } else { ends(at_node(&a, n), free(tx, ty)) };
+                    assert_eq!(
+                        a.add_route(&seg, &[], 1, false),
+                        0,
+                        "right_hand={right_hand} tangent={tangent} rev={rev} to=({tx},{ty}): {}",
+                        a.issues()
+                    );
+                    let s = singles(&a);
+                    let net = &a.w.net;
+                    let j: Vec<u8> = s.iter().map(|&e| net.join_codes(e)[(net.end_node(e, 1) == n) as usize]).collect();
+                    assert!(j.iter().all(|&x| x != 0) && j[0] != j[1], "joins {j:?}");
+                    let ways: Vec<u8> = s.iter().map(|&e| net.edge_way(e)).collect();
+                    assert!(ways.iter().all(|&w| w != 0), "ways {ways:?}");
+                }
+            }
+        }
+    }
+}
+
+/// T-3353: shared-leg lead-in (`lead_half_room`): connecting the slanted double's end to a second
+/// node 100 m away (both ends have headings, so the lead-in shares its second leg) passes too.
+#[test]
+fn t3353_second_single_to_nearby_node_uses_half_leg_room() {
+    let mut a = api(true);
+    a.set_route_tangent(true);
+    assert_eq!(a.add_route(&ends(free(2900.0, -40.0), free(3000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    let n = node_near(&a, 3000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, n), free(6000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    // another single ending at (2930, 70) facing north-west (both ends get lead-ins)
+    assert_eq!(a.add_route(&ends(free(2930.0, 70.0), free(2830.0, 220.0)), &[], 1, false), 0, "{}", a.issues());
+    let m = node_near(&a, 2930.0, 70.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, n), at_node(&a, m)), &[], 1, false), 0, "{}", a.issues());
+}
