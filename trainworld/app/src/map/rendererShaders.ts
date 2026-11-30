@@ -12,7 +12,7 @@ import { LEVEL_SHOWN_GLSL, MODE_BIT } from "./visibility";
 import { LEVEL_OF_GLSL } from "./levelCode";
 import { LEVEL_MAX } from "../game/types";
 import { TURNBACK_M } from "./terminalBays";
-import { ONE_BULGE_K, ONE_BUMP, ONE_END, PASS_LEAD_M, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_PASSING, ST_ROOM, ST_SINGLE, ST_TERMINAL, ST_TRAM, TRAM_BOX, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
+import { ONE_BULGE_K, ONE_BUMP, ONE_END, PASS_LEAD_M, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_PASSING, ST_ROOM, ST_SINGLE, ST_SPAN, ST_TERMINAL, ST_TRAM, SPAN_MIN_EXTRA_PX, TRAM_BOX, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
 import { PROFILES_PER_LINE, PROFILES_PER_RUN } from "./profiles";
 
 /** T-2926: tram track and the lines over it as a share of a rail line's width; a tram stop's dot as a share of a station's */
@@ -607,10 +607,13 @@ void main() {
   // quarter, whatever lines are drawn wider (T-239), so its length and width scale together and
   // it keeps one shape from there in; further out it keeps that width on screen (T-553)
   float perLoc = axisLoc > 1e-9 ? len / axisLoc : 0.0;
-  float hw = max(max(a_shape.w, u_fixed.x * u_fixed.y) * perLoc, boxes ? u_fixed.x : 0.0);
+  // T-4874: a box over its own tracks (ST_SPAN) is the span's width, with no floor but its rim, and no tram share
+  bool spanBox = (flags & ${ST_SPAN}) != 0;
+  float hw = spanBox ? max(a_shape.w * perLoc, boxes ? u_ring + ${SPAN_MIN_EXTRA_PX.toFixed(1)} : 0.0)
+    : max(max(a_shape.w, u_fixed.x * u_fixed.y) * perLoc, boxes ? u_fixed.x : 0.0);
   // T-3540: a tram stop's box narrower
   bool tramBox = (flags & ${ST_TRAM}) != 0;
-  if (tramBox) hw *= ${TRAM_BOX.toFixed(2)};
+  if (tramBox && !spanBox) hw *= ${TRAM_BOX.toFixed(2)};
   // wide enough for its outer tracks' trains (T-2233)
   if (boxes && (flags & ${ST_PASSING}) != 0) hw = max(hw, u_pass_half);
   // a dot covers a plain line through it as drawn now

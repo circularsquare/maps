@@ -13,7 +13,7 @@
 import { levelColour, rgbf } from "../game/palette";
 import { LEVELS } from "../game/types";
 import { levelOfCode } from "./levelCode";
-import { ANNEX_ROOM, stationAnnexes, stationCoords, ST_BUFFER, ST_BUILDING, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_PASSING, ST_TRAM, ST_ROOM, ST_TERMINAL, TERMINAL_CAP, BOX_WIDTH_ZOOM, bridgeShape, connectorHalfPx, insideStation, PLATFORM_POINTS, platformPoints, STATIONS_ZOOM, TRAINS_ZOOM, stationRadii, stationReachPx, stationRing, stationShape, type Project, type StationShape, type StationStyle } from "./stationGeometry";
+import { ANNEX_ROOM, stationAnnexes, stationCoords, ST_BUFFER, ST_BUILDING, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_PASSING, ST_TRAM, ST_ROOM, ST_SPAN, ST_TERMINAL, TERMINAL_CAP, BOX_WIDTH_ZOOM, bridgeShape, connectorHalfPx, insideStation, PLATFORM_POINTS, platformPoints, STATIONS_ZOOM, TRAINS_ZOOM, stationRadii, stationReachPx, stationRing, stationShape, type Project, type StationShape, type StationStyle } from "./stationGeometry";
 import { shadeColours } from "../game/shades";
 import { readBoardHour, trainStands, type BoardHour, type CrowdedStretch } from "../game/boarding";
 import { UPGRADE } from "../game/upgrades";
@@ -216,7 +216,7 @@ export class NetworkRenderer {
     const n = this.net!;
     const flag = Math.round(n.stations[i * 3 + 2]);
     const one = (flag & ST_ONE) === 0 ? 0 : (flag & ST_ONE_NEG) !== 0 ? -1 : 1;
-    return stationShape(n.stations[i * 3], n.stations[i * 3 + 1], platformShapeAt(n, i), n.stationShape?.[i * 4 + 3] ?? 0, project, this.stationStyle, (flag & 1) !== 0, !plain && (flag & ST_PASSING) !== 0, plain ? 0 : one, { tram: (flag & ST_TRAM) !== 0, mid: (flag & ST_ONE_MID) !== 0 });
+    return stationShape(n.stations[i * 3], n.stations[i * 3 + 1], platformShapeAt(n, i), n.stationShape?.[i * 4 + 3] ?? 0, project, this.stationStyle, (flag & 1) !== 0, !plain && (flag & ST_PASSING) !== 0, plain ? 0 : one, { tram: (flag & ST_TRAM) !== 0, mid: (flag & ST_ONE_MID) !== 0, span: (flag & ST_SPAN) !== 0 });
   }
   hotList = new Int32Array(HOT_STATIONS);
   /** The bridge program's hovered instances (T-730): the pairs in `pairs` (station indices, two

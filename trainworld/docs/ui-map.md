@@ -553,8 +553,9 @@ number) and shows n as its symbol.
   `PLATFORM_POINTS`; straight on past an edge that stops short), flat-ended, centred on the station
   node, or at a dead end running from the node along the track. A station inside a piece of 3 tracks or more, and its
   ghost, lie over the tracks it has platforms on (would have, for the ghost): shifted off the centre line to the middle of
-  their offsets, 4 m past the outer two's centres when that is wider than the box below (`station_slots`, `platformSpan`,
-  T-4857). Its width is fixed on the ground
+  their offsets, and are only as wide as those tracks plus 4 m past the outer two's centres, with no minimum width and no
+  tram share (`station_slots`, `platformSpan`, `ST_SPAN`, T-4857, T-4874); on screen never narrower than the rim plus 1 px. Any other
+  box's width is fixed on the ground
   like its length from zoom 15 (`BOX_WIDTH_ZOOM`): 1.125 times a plain line and its rim
   there (11.25 px, about 24 m at New York's latitude; `BOX_NARROW`, T-652), so its shape never changes with zoom and it is
   never shorter than it is wide. Further out, to zoom 14, it keeps that 11.25 px on screen (white 7.25 px

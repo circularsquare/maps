@@ -176,9 +176,11 @@ export function platformPoints(sh: PlatformShape): ArrayLike<number> {
  * piece's centre line and its true half width, m, left looking a to b as the tracks' offsets are */
 export interface PlatformSpan { off: number; half: number }
 
-/** How far a box reaches past the centre of its outermost track, m: a double's tracks lie 2 m either side of its
- * middle, inside PLATFORM_HALF_M. */
-const SPAN_RIM_M = PLATFORM_HALF_M - 2;
+/** How far a box reaches past the centre of its outermost track, m (T-4874). */
+const SPAN_RIM_M = 4;
+/** A box over its own tracks (ST_SPAN) is never narrower on screen than its rim and this, CSS px: it has no fixed
+ * width floor (T-4874), so zoomed out it stays a visible band. STATION_VS uses the same number. */
+export const SPAN_MIN_EXTRA_PX = 1;
 
 /** T-4857: the box over the tracks `slots` (from the left looking a to b) of a piece whose tracks lie `bySlot` m left of
  * its centre line (network.ts `slotOffsets`); null for none. */
@@ -190,7 +192,7 @@ export function platformSpan(bySlot: readonly number[], slots: readonly number[]
     lo = Math.min(lo, o);
     hi = Math.max(hi, o);
   }
-  return lo > hi ? null : { off: (lo + hi) / 2, half: Math.max(PLATFORM_HALF_M, (hi - lo) / 2 + SPAN_RIM_M) };
+  return lo > hi ? null : { off: (lo + hi) / 2, half: (hi - lo) / 2 + SPAN_RIM_M };
 }
 
 /** T-4857: platform `sh` moved `by` local units to the left of its axis (local y runs south, so left of (ux, uy) is
@@ -413,7 +415,7 @@ export function polyFrame(q: ArrayLike<number>, a: number, b: number): [number, 
  * length and width are both fixed on the ground, so it has one shape at every zoom (T-204), and
  * the same width for every station (T-239).
  */
-export function stationShape(x: number, y: number, sh: PlatformShape, halfWidth: number, project: Project, st: StationStyle, transfer: boolean, passing = false, one = 0, kind: { tram?: boolean; mid?: boolean } = {}): StationShape {
+export function stationShape(x: number, y: number, sh: PlatformShape, halfWidth: number, project: Project, st: StationStyle, transfer: boolean, passing = false, one = 0, kind: { tram?: boolean; mid?: boolean; span?: boolean } = {}): StationShape {
   const mx = x + sh.mx, my = y + sh.my;
   const [cx, cy] = project(mx, my), [ex, ey] = project(mx + sh.ax, my + sh.ay), [qx, qy] = project(mx - sh.ay, my + sh.ax);
   const len = Math.hypot(ex - cx, ey - cy), nl = Math.hypot(qx - cx, qy - cy);
@@ -423,8 +425,11 @@ export function stationShape(x: number, y: number, sh: PlatformShape, halfWidth:
   const axisLoc = Math.hypot(sh.ax, sh.ay);
   const [ox, oy] = axisLoc > 1e-9 ? [0, 0] : project(mx + 1, my);
   const perLoc = axisLoc > 1e-9 ? len / axisLoc : Math.hypot(ox - cx, oy - cy);
-  const tk = kind.tram ? TRAM_BOX : 1;
-  const full = Math.max(tk * Math.max(boxHalfLoc(st, halfWidth) * perLoc, st.boxes ? boxHalfPxAtBoxZoom(st) : 0), st.boxes && passing ? st.passHalfPx ?? 0 : 0);
+  const tk = kind.tram && !kind.span ? TRAM_BOX : 1;
+  // T-4874: over its own tracks a box is the span's width, however narrow
+  const floor = kind.span ? st.ringPx + SPAN_MIN_EXTRA_PX : boxHalfPxAtBoxZoom(st);
+  const wide = kind.span ? halfWidth * perLoc : boxHalfLoc(st, halfWidth) * perLoc;
+  const full = Math.max(tk * Math.max(wide, st.boxes ? floor : 0), st.boxes && passing ? st.passHalfPx ?? 0 : 0);
   // T-3332: a one-track station (`one` the side, 1 or -1): a bar with a bulge on that side, as STATION_VS
   // draws it, sized by its box (T-3615); T-3540: on track drawn as one (`kind.mid`)
   const cov = st.boxes && one ? (kind.mid ? st.oneMid : st.one) : undefined;
@@ -502,6 +507,9 @@ export const ST_ONE = 8192, ST_ONE_NEG = 16384;
 /** T-3540: a station on single track with no passing loop, drawn with ST_ONE on its outside: its one platform
  * filled as its fuller side (ST_SINGLE), its bar centred on the track (ST_ONE_MID) */
 export const ST_SINGLE = 32768, ST_ONE_MID = 65536;
+/** T-4874: a box over its own tracks on a piece of 3 tracks or more (`platformSpan`): its width is the span's, with
+ * no fixed width floor and no tram share. */
+export const ST_SPAN = 131072;
 /** Passing tracks' outer pair (T-2233): this far from the centre line on the ground, m (the
  * running tracks are 2 m out), and joining the running track over this much past the platform's end. */
 export const PASS_TRACK_M = 6, PASS_LEAD_M = 100;
