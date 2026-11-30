@@ -34,6 +34,23 @@ pub struct NodeEnd {
     pub w: usize,
 }
 
+/// T-4913: a track end at a node as the drawing tool pairs it (`nearest_pairs`): its id, its side of the node, where it
+/// lies across that side (`TrackEnd::pos`, m, only comparable within one side), the ways it carries trains through
+/// the node, and whether the edit lays it.
+#[derive(Clone, Copy, Debug)]
+pub struct MeetEnd {
+    pub id: u32,
+    pub side: u8,
+    pub pos: f64,
+    pub arrive: bool,
+    pub leave: bool,
+    pub loose: bool,
+    pub drawn: bool,
+    /// A single linked onto a track of a wider piece across (a crossover's end, `linked_onto`): it lies on that track,
+    /// its place that one's, and no drawn track pairs with it.
+    pub onto: bool,
+}
+
 /// What converting a node changes: the pieces whose tracks get ids (their whole new tracks) and the node's pairs.
 #[derive(Clone, Debug)]
 pub struct Conversion {
@@ -187,6 +204,25 @@ impl Network {
         Some(Conversion { edges, conns })
     }
 
+    /// T-4913: node `n`'s track ends as compiled, each with its piece, slot and piece end (0 a, 1 b); `drawn` the pieces
+    /// an edit lays.
+    pub fn meet_ends(&self, n: u32, drawn: &[u32]) -> Vec<(MeetEnd, u32, usize, usize)> {
+        let p = &self.node_ports[n as usize];
+        self.node_compiled(n)
+            .ends
+            .iter()
+            .map(|x| {
+                let c = p.end[x.port as usize];
+                let (e, w) = (c >> 1, (c & 1) as usize);
+                let tr = self.track(x.track);
+                let slot = self.edge_recs[e as usize].slot_of(tr.key).map_or(0, |s| s as usize);
+                let onto = self.linked_onto(n, p, x.port as usize).is_some();
+                let at = MeetEnd { id: tr.end[w], side: p.side[x.port as usize], pos: x.pos as f64, arrive: x.arrive, leave: x.leave, loose: tr.loose[w], drawn: drawn.contains(&e), onto };
+                (at, e, slot, w)
+            })
+            .collect()
+    }
+
     /// The node each track end id sits at, from the records alone (a network not derived, as a decode leaves it, has no
     /// ports to read them from).
     pub fn end_nodes(&self) -> std::collections::HashMap<u32, u32> {
@@ -223,4 +259,44 @@ impl Network {
         // (across the node: a pair between ends of one side, which no move runs through, is no partner)
         self.node_ends(n).into_iter().filter(|x| others.contains(&x.at.id) && p.side[x.at.port as usize] != p.side[mine]).map(|x| (x.edge << 1 | x.w as u32, x.slot)).collect()
     }
+}
+
+/// T-4913 (03-tools: a branch joins the same-way track nearest it): the pairs from each drawn track end at a node to the
+/// tracks across it joins, every end with an id. Each drawn track pairs with the nearest track across arriving and the
+/// nearest leaving, whatever way it runs itself, so the compile's moves follow its way as it is (one way: the same-way
+/// track nearest it, so a single carries on the one track its join picks) and as it may later be (two ways, as a station
+/// at a branch's end makes it: a single's lead to the other track too, wiki "Single-lead junctions"; a One way, a
+/// Reverse). Places across a side are read from each side's middle, the drawn tracks moved toward `lean` (+1 left, -1
+/// right, looking out along them; 0 none) as far as the tracks across reach, so a double leaving 4 tracks to the left
+/// takes the two left ones. Of two equally near, the one toward `lean`, else nearer the running side. Loose ends, and a
+/// crossover's single (`MeetEnd::onto`), take no pair.
+pub fn nearest_pairs(ends: &[MeetEnd], lean: f64, right_hand: bool) -> Vec<(u32, u32)> {
+    let mut out = vec![];
+    for side in 0..2u8 {
+        let mine: Vec<&MeetEnd> = ends.iter().filter(|x| x.drawn && x.side == side).collect();
+        let across: Vec<&MeetEnd> = ends.iter().filter(|y| !y.drawn && y.side != side && !y.loose && !y.onto).collect();
+        if mine.is_empty() || across.is_empty() {
+            continue;
+        }
+        let span = |v: &[&MeetEnd]| v.iter().fold((f64::MAX, f64::MIN), |(lo, hi), x| (lo.min(x.pos), hi.max(x.pos)));
+        let ((ml, mh), (al, ah)) = (span(&mine), span(&across));
+        // (`pos` grows to the left of the node's heading, along which side 1 leaves)
+        let out_sign = if side == 1 { 1.0 } else { -1.0 };
+        let room = ((ah - al) - (mh - ml)).max(0.0) / 2.0;
+        let shift = (al + ah) / 2.0 - (ml + mh) / 2.0 + out_sign * lean * room;
+        let prefer = out_sign * if lean != 0.0 { lean } else if right_hand { -1.0 } else { 1.0 };
+        for x in &mine {
+            let at = x.pos + shift;
+            let nearest = |fits: &dyn Fn(&MeetEnd) -> bool| {
+                across.iter().filter(|y| fits(y)).min_by(|a, b| {
+                    let (da, db) = ((a.pos - at).abs(), (b.pos - at).abs());
+                    if (da - db).abs() < 1e-3 { (b.pos * prefer).total_cmp(&(a.pos * prefer)) } else { da.total_cmp(&db) }
+                })
+            };
+            out.extend([nearest(&|y| y.leave), nearest(&|y| y.arrive)].into_iter().flatten().map(|y| pair(x.id, y.id)));
+        }
+    }
+    out.sort_unstable();
+    out.dedup();
+    out
 }

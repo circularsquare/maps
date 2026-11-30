@@ -970,8 +970,19 @@ id of its own (`TrackRec::end`, never reused) and a node holds pairs of them (`N
 saved from body level 8, `net/conns.rs`): where both ends across a node have ids, a move between them exists only where
 the node holds the pair; an end with no id meets the ends across by the rule below, so a node nobody has edited since
 the ids came loads as it always did. The first edit at a junction gives every end there an id and pairs what that rule
-connects (ways aside, so a later Reverse does not cut it); a split's new node starts with none, and a pasted piece takes
-fresh ids with its node's pairs. A body level 7 link becomes ids and a pair on load. **Partners** follow one rule whenever tracks are laid or ways change
+connects (ways aside, so a later Reverse does not cut it), and a pasted piece takes fresh ids with its node's pairs.
+**Drawing** (T-4913, `pair_route_ends`, `nearest_pairs`) saves the pairs where a route meets track: at a split (its
+halves carry on slot to slot), at a node of two piece ends or more, and where a single picks one track of a double's
+end. Each drawn track pairs with the nearest track across arriving and the nearest leaving, whatever way it runs, so
+its moves follow its way: one way, the same-way track nearest it (a single the one its join picks); both ways, a
+single's lead to the other track too, as a station at a branch's end makes it (T-3647). The drawn tracks sit toward the
+side the route leaves to (a single's join side), as far as the tracks across reach, so a double leaving 4 tracks
+A B A B to the left joins the two left ones and on A A B B one of them crosses the track between; of two equally
+near, the one toward that side, else nearer the running side. A plain joint keeps the rule below, and so does a piece
+of another count drawn from a bare end (stage G, T-4674). A crossover's single, which lies on the track it is linked
+onto, is no target. A track whose way is changed later keeps its pairs, so one reversed next to a junction meets only
+what it was drawn to (T-4949). Flyovers and Rebuild lay pieces without ids, which meet the ends across by the rule below
+(T-4914). A body level 7 link becomes ids and a pair on load. **Partners** follow one rule whenever tracks are laid or ways change
 (T-4033): a two-way track is its own, pairs still running opposite ways are kept, a pair left running one way loses
 them, and the unpaired one-way tracks pair in slot order, each with the nearest unpaired track before it running the
 other way (A B A B pairs 0-1 and 2-3, A A B B 1-2 and 0-3, A B B A 0-1 and 2-3; A B A leaves one unpaired, its

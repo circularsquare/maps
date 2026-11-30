@@ -527,6 +527,9 @@ fn t4770_a_quad_switched_side_keeps_an_entry_on_its_pair() {
 #[test]
 fn t4772_lines_keep_their_platforms_at_an_aa_station() {
     let Scene { mut a, w, e, xm, .. } = scene(true);
+    // (X and Y as a save from before T-4913 holds them, `Auto`: every track across, so the track made A A past X is fed
+    // there; drawn now, X carries the double's tracks on slot to slot and only a crossover would feed it)
+    super::conns_tests::as_old_save(&mut a);
     let at = a.w.net.anchor_at(xm, 1000.0, 0);
     let s = anchor(&mut a, xm, 1000.0, 0, at);
     let k1 = a.w.net.edge_recs[xm as usize].recs()[slot(&a, xm, WAY_AB) as usize].key;

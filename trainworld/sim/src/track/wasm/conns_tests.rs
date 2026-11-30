@@ -2,7 +2,7 @@
 //! them (`net/conns.rs`); converting a node leaves its moves as they were, a pair decides a move, and a level 7 link
 //! becomes ids and a pair on load.
 
-use super::trackpaths_tests::{at_node, chain, ends, free, lay, node_near, piece};
+use super::trackpaths_tests::{api, at_node, chain, ends, free, lay, node_near, piece};
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
 
@@ -191,7 +191,7 @@ fn t4826_linked_ends_are_across_the_node() {
     let (xm, my) = (piece(&a, x, m), piece(&a, m, y));
     assert_eq!(a.add_route(&ends(at_node(&a, m), free(6000.0, 800.0)), &[], 1, false), 0, "{}", a.issues());
     let br = a.route_pieces[0];
-    assert!(convert(&mut a, m));
+    assert!(!convert(&mut a, m), "drawing the branch converted M (T-4913)");
     let (p, q) = (id_of(&a, xm, 0, m), id_of(&a, my, 0, m));
     let r = id_of(&a, br, 0, m);
     let mut conns = a.w.net.conns_at(m).to_vec();
@@ -236,4 +236,137 @@ fn t4826_unjoin_reads_each_joint_by_its_own_ends() {
         assert_eq!(a.run(Op::Batch(ops)), 0, "{}", a.issues());
         assert_eq!(live(&a), left, "extra pair {extra}");
     }
+}
+
+/// The network as a save from before T-4826 holds it: no track end ids, no pairs, every node `Auto`'s.
+pub(super) fn as_old_save(a: &mut TrackApi) {
+    let live: Vec<usize> = (0..a.w.net.edge_count()).filter(|&p| a.w.net.edge_ok(p as u32)).collect();
+    for p in live {
+        for t in a.w.net.edge_recs[p].recs_mut() {
+            t.end = [0; 2];
+        }
+    }
+    for n in 0..a.w.net.node_count() as u32 {
+        a.w.net.set_conns(n, vec![]);
+    }
+    a.w.reload();
+}
+
+/// The live piece from node `m` to the node nearest (x, y).
+fn piece_to(a: &TrackApi, m: u32, x: f64, y: f64) -> u32 {
+    piece(a, m, node_near(a, x, y))
+}
+
+/// Straight 4 tracks from (0, 0) east to (3000, 0), one piece.
+fn four() -> (TrackApi, u32) {
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.w.net.edge_recs[e as usize].n(), 4);
+    (a, e)
+}
+
+/// T-4913: a double drawn off the middle of 4 tracks (A B A B from the right) joins the two tracks nearest it on the side
+/// it leaves to, one each way, and the halves carry on slot to slot: `Auto` met every track across both ways. An undo gives
+/// back the bytes, a save and load keep the moves, and with the double deleted the halves join again.
+#[test]
+fn t4913_a_double_off_4_tracks_joins_the_two_nearest() {
+    // (where it goes, the slots it joins from the left looking east: the one running west, then east)
+    for (to_y, [west, east]) in [(700.0, [0usize, 1]), (-700.0, [2, 3])] {
+        let (mut a, _) = four();
+        let before = a.save();
+        let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+        assert_eq!(a.add_route(&ends([2.0, e as f64, 1500.0, 0.0, 0.0], free(2500.0, to_y)), &[], 2, false), 0, "{}", a.issues());
+        let j = node_near(&a, 1500.0, 0.0);
+        let (w, x, b) = (piece(&a, node_near(&a, 0.0, 0.0), j), piece(&a, j, node_near(&a, 3000.0, 0.0)), piece_to(&a, j, 2500.0, to_y));
+        // the double drawn out from the junction runs east on its right track (slot 1)
+        let mut want = vec![((w, 1), (x, 1)), ((w, 3), (x, 3)), ((x, 0), (w, 0)), ((x, 2), (w, 2)), ((w, east), (b, 1)), ((b, 0), (w, west))];
+        want.sort();
+        assert_eq!(moves(&a, j), want, "to y {to_y}");
+        let after = a.save();
+        let mut c = api_like(&a);
+        assert!(c.load(&after));
+        assert_eq!(moves(&c, j), want, "loaded");
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_eq!(a.save(), before, "undone to the bytes");
+        assert_eq!(a.redo(), 0, "{}", a.issues());
+        assert_eq!(moves(&a, j), want, "redone");
+        assert_eq!(a.delete_edge(b), 0, "{}", a.issues());
+        assert!(a.unjoin_near(w, a.w.net.edge_len[w as usize] - 10.0, 100.0).is_some(), "the halves join again");
+    }
+}
+
+/// T-4913: a single drawn from a double's end carries on the track the pointer picked. Its pairs name both of the double's
+/// tracks (the other one its lead, should it run both ways), so its moves follow its way: one way, onto the picked track
+/// only, and One way the other way moves it to the other track, as `Auto` did.
+#[test]
+fn t4913_a_single_from_a_doubles_end_joins_the_picked_track() {
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let n = node_near(&a, 2000.0, 0.0);
+    let d = piece(&a, node_near(&a, 0.0, 0.0), n);
+    // the pointer on the north track (slot 0, running west)
+    a.set_route_join(&[2000.0, 3.0, f64::NAN, f64::NAN]);
+    assert_eq!(a.add_route(&ends(at_node(&a, n), free(3000.0, 300.0)), &[], 1, false), 0, "{}", a.issues());
+    let s = piece_to(&a, n, 3000.0, 300.0);
+    let mate = |a: &TrackApi| {
+        let id = id_of(a, s, 0, n);
+        a.w.net.conns_at(n).iter().filter_map(|&(p, q)| if p == id { Some(q) } else if q == id { Some(p) } else { None }).collect::<Vec<u32>>()
+    };
+    let mut both = vec![id_of(&a, d, 0, n), id_of(&a, d, 1, n)];
+    both.sort();
+    assert_eq!(mate(&a), both, "paired with both tracks");
+    assert_eq!(moves(&a, n), vec![((s, 0), (d, 0))], "onto the north track only");
+    assert_eq!(a.set_edge_oneway(s, 1), 0, "{}", a.issues());
+    assert_eq!(moves(&a, n), vec![((d, 1), (s, 0))], "and the south one after One way");
+}
+
+/// T-4913: at a junction as a save from before the pairs holds it (no ids, `Auto`: a single joined to one track of a
+/// double, and one unjoined meeting both), a double drawn on converts it first, so the moves among its own ends stay.
+#[test]
+fn t4913_drawing_at_an_old_junction_keeps_its_moves() {
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.add_route(&ends([2.0, e as f64, 1500.0, 0.0, 0.0], free(2500.0, 700.0)), &[], 1, false), 0, "{}", a.issues());
+    let j = node_near(&a, 1500.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, j), free(2500.0, -700.0)), &[], 1, false), 0, "{}", a.issues());
+    let s2 = piece_to(&a, j, 2500.0, -700.0);
+    a.w.net.edge_recs[s2 as usize].recs_mut()[0].join[0] = Join::Auto;
+    as_old_save(&mut a);
+    let old = moves(&a, j);
+    assert!(old.iter().any(|m| m.0 .0 == s2) && old.iter().filter(|m| m.1 .0 == s2).count() == 1 && old.len() == 5, "{old:?}");
+    assert_eq!(a.add_route(&ends(at_node(&a, j), free(500.0, -700.0)), &[], 2, false), 0, "{}", a.issues());
+    let b = piece_to(&a, j, 500.0, -700.0);
+    let now = moves(&a, j);
+    let kept: Vec<_> = now.iter().copied().filter(|m| m.0 .0 != b && m.1 .0 != b).collect();
+    assert_eq!(kept, old, "the junction's own moves stay");
+    assert!(now.len() > kept.len(), "and the double connects");
+}
+
+/// T-4913: a double drawn from a crossover's node (T-3974) joins the half's tracks across, not the crossover's single,
+/// which lies on the track it is linked onto (`MeetEnd::onto`). The double leaves west, on the side of the half the
+/// single is linked onto, so the single is across from it.
+#[test]
+fn t4913_a_double_from_a_crossover_node_skips_its_single() {
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    a.set_route_join(&[1500.0, 2.0, 2500.0, -2.0]);
+    assert_eq!(a.add_route(&ends([2.0, e as f64, 1500.0, 2.0, 0.0], [2.0, e as f64, 2500.0, -2.0, 0.0]), &[], 1, false), 0, "{}", a.issues());
+    let net = &a.w.net;
+    let single = (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1).unwrap();
+    let n = node_near(&a, 1500.0, 0.0);
+    assert!((0..2).any(|k| a.w.net.end_node(single, k) == n), "the crossover starts at the node near 1500");
+    let n2 = node_near(&a, 2500.0, 0.0);
+    let east = (0..a.w.net.edge_count() as u32).find(|&p| a.w.net.edge_ok(p) && a.w.net.edge_a[p as usize] == n && a.w.net.edge_b[p as usize] == n2 && a.w.net.edge_tracks[p as usize] == 2).unwrap();
+    assert_eq!(a.add_route(&ends(at_node(&a, n), free(500.0, 700.0)), &[], 2, false), 0, "{}", a.issues());
+    let b = piece_to(&a, n, 500.0, 700.0);
+    let ids = |p: u32| (0..a.w.net.edge_recs[p as usize].n()).map(|s| id_of(&a, p, s as usize, n)).collect::<Vec<u32>>();
+    let (mine, theirs, single_id) = (ids(b), ids(east), id_of(&a, single, 0, n));
+    let pairs = a.w.net.conns_at(n);
+    let with = |x: u32| pairs.iter().filter(move |&&(p, q)| p == x || q == x).map(move |&(p, q)| if p == x { q } else { p });
+    assert!(mine.iter().all(|&m| with(m).count() > 0 && with(m).all(|o| theirs.contains(&o))), "the double joins the half east only: {pairs:?}");
+    assert!(!with(single_id).any(|o| mine.contains(&o)), "and not the crossover's single");
+    assert!(moves(&a, n).iter().any(|m| m.0 .0 == b || m.1 .0 == b), "and it connects");
 }

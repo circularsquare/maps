@@ -560,7 +560,7 @@ impl Network {
 
     /// T-3974: the end across node ports `p` from single track at port `j` that holds the link the single's end there
     /// holds (`Join::Link`), on a piece of two or more tracks: its port and that track's offset. None for any other end.
-    fn linked_onto(&self, n: u32, p: &Ports, j: usize) -> Option<(usize, f64)> {
+    pub(crate) fn linked_onto(&self, n: u32, p: &Ports, j: usize) -> Option<(usize, f64)> {
         let [r] = self.edge_recs[(p.end[j] >> 1) as usize].recs() else { return None };
         let w = (p.end[j] & 1) as usize;
         let id = r.end[w];

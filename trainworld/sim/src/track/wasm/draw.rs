@@ -1,6 +1,7 @@
 //! The drawing tool: routes, previews and reshaping a blueprint edge.
 
 use super::*;
+use crate::track::net::conns::{nearest_pairs, MeetEnd};
 use crate::track::net::{PlatformAt, PlatformsAt};
 use crate::track::tracks::MAX_TRACKS;
 
@@ -569,10 +570,6 @@ impl TrackApi {
                 }
             }
         }
-        // T-4067: a single drawn from a loose track end (or one already linked) across its node links to that end alone
-        if tracks == 1 {
-            self.link_ends(&mut ops, [(&ra, &verts, (at[0], at[1])), (&rb, &back, (at[2], at[3]))]);
-        }
         self.route_bridged = bridged.unwrap_or_default();
         let mut express = vec![];
         if quad {
@@ -633,6 +630,11 @@ impl TrackApi {
             }
             express = ex_bridged.unwrap_or(ex);
         }
+        // T-4067: a single drawn from a loose track end (or one already linked) across its node links to that end alone;
+        // T-4913: the route's other ends at track get their connections saved track to track
+        let mut ids = self.w.net.next_end;
+        let linked = if tracks == 1 { self.link_ends(&mut ops, [(&ra, &verts, (at[0], at[1])), (&rb, &back, (at[2], at[3]))], &mut ids) } else { [false; 2] };
+        self.pair_route_ends(&mut ops, [(&ra, &verts), (&rb, &back)], &new_edges[first_piece..], tracks, &mut ids, linked);
         self.route_junctions.clear();
         for r in [&ra, &rb] {
             if r.new_junction {
@@ -647,8 +649,10 @@ impl TrackApi {
     /// point) each linked by hand (`Join::Link`) to the track end across its node the pointer picks where that one
     /// connects to nothing (`Join::Loose`) or is linked already (a second single then pairs with it too, a turnout): the route's end piece and that track's record in `ops`, the node converted first
     /// (`Network::convert_node`, T-4826), its pairs set with the new end's. Other ends are left as `end_joins` made them.
-    fn link_ends(&mut self, ops: &mut Vec<Op>, ends: [(&Resolved, &Vec<Pi>, (f64, f64)); 2]) {
-        let mut next = self.w.net.next_end;
+    /// Takes new ids from `ids` on; returns which of the two ends it linked.
+    fn link_ends(&mut self, ops: &mut Vec<Op>, ends: [(&Resolved, &Vec<Pi>, (f64, f64)); 2], ids: &mut u32) -> [bool; 2] {
+        let mut next = *ids;
+        let mut linked = [false; 2];
         let mut conns: Vec<(u32, Vec<(u32, u32)>)> = vec![];
         for (k, (r, out, at)) in ends.into_iter().enumerate() {
             let net = &self.w.net;
@@ -663,15 +667,7 @@ impl TrackApi {
             if conns.iter().any(|x| x.0 == node) {
                 continue;
             }
-            let set_end = |ops: &mut Vec<Op>, piece: u32, slot: usize, end: usize, id: u32| {
-                if let Some(Op::Edge { data: Some(d), .. }) = ops.iter_mut().rev().find(|o| matches!(o, Op::Edge { id, data: Some(_) } if *id == piece)) {
-                    d.tracks.recs_mut()[slot].end[end] = id;
-                } else if let Some(mut d) = net.edge_data(piece) {
-                    d.tracks.recs_mut()[slot].end[end] = id;
-                    // first, so a piece this route splits is split with its ids (the halves keep their outer ends')
-                    ops.insert(0, Op::Edge { id: piece, data: Some(d) });
-                }
-            };
+            let set_end = |ops: &mut Vec<Op>, piece: u32, slot: usize, end: usize, id: u32| set_end_id(ops, net, piece, slot, end, id);
             let mut base: Vec<(u32, u32)> = conns.iter().find(|x| x.0 == node).map_or_else(|| net.conns_at(node).to_vec(), |x| x.1.clone());
             let converted = net.convert_node(node, &mut next);
             if let Some(cv) = &converted {
@@ -707,10 +703,127 @@ impl TrackApi {
                 d.tracks.recs_mut()[0].end[k] = fresh;
             }
             self.route_join_out[k] = 3;
+            linked[k] = true;
             if let Some(Op::Edge { data: Some(d), .. }) = ops.iter_mut().rev().find(|o| matches!(o, Op::Edge { id, data: Some(_) } if *id == e)) {
                 d.tracks.recs_mut()[slot].join[end] = Join::Link;
             } else if let Some(mut d) = self.w.net.edge_data(e) {
                 d.tracks.recs_mut()[slot].join[end] = Join::Link;
+                ops.push(Op::Edge { id: e, data: Some(d) });
+            }
+        }
+        ops.extend(conns.into_iter().map(|(node, conns)| Op::Conns { node, conns }));
+        *ids = next;
+        linked
+    }
+
+    /// T-4913 (notes/T-4913.md): the route's ends where it meets track across them, other than those `link_ends` linked
+    /// (`skip`), get their connections saved track to track: a split's halves carry on slot to slot, a node's own ends
+    /// keep what they connected before (`Network::convert_node`), and each drawn track (`drawn`, the route's pieces)
+    /// joins the nearest track across each way (`nearest_pairs`), a single toward its Left or Right join
+    /// (`route_join_out`). That is at a split, at a node of two piece ends or more, and for a single picking a track of
+    /// a double's end; a plain joint is left to `Auto`'s slot by slot, a wider or narrower piece's end to stage G
+    /// (T-4674). Each end without an id gets one from `ids` on; the records are written as the edit leaves them, after
+    /// its other ops.
+    fn pair_route_ends(&mut self, ops: &mut Vec<Op>, ends: [(&Resolved, &[Pi]); 2], drawn: &[u32], tracks: u8, ids: &mut u32, skip: [bool; 2]) {
+        struct Meet {
+            node: u32,
+            halves: Option<[u32; 2]>,
+            base: Vec<(u32, u32)>,
+            lean: f64,
+        }
+        let mut meets: Vec<Meet> = vec![];
+        for (k, (r, out)) in ends.into_iter().enumerate() {
+            let net = &self.w.net;
+            if skip[k] || r.dirs.is_empty() || r.dirs.len() > 2 || out.len() < 2 {
+                continue;
+            }
+            let halves = r.ops.iter().find_map(|o| match o {
+                Op::Split { edge, node, new_edge, .. } if *node == r.node => Some([*edge, *new_edge]),
+                _ => None,
+            });
+            let ports = if net.node_ok(r.node) { net.node_ports[r.node as usize].n } else { 0 };
+            let own = if tracks == 1 { self.route_join_out[k] } else { 0 };
+            if halves.is_none() && ports < 2 && !(ports == 1 && matches!(own, 1 | 2)) {
+                continue;
+            }
+            // (looking out along the route: its Left or Right join, else the side it bends to)
+            let (_, mine) = leaving(net, r, out);
+            let lean = match own {
+                1 => 1.0,
+                2 => -1.0,
+                _ if mine > STRAIGHT_ON_M => 1.0,
+                _ if mine < -STRAIGHT_ON_M => -1.0,
+                _ => 0.0,
+            };
+            // what the node's own ends connect before the route is there
+            let mut base = net.conns_at(r.node).to_vec();
+            if halves.is_none() {
+                if let Some(cv) = net.convert_node(r.node, ids) {
+                    for (p, t) in &cv.edges {
+                        for (s, rec) in t.recs().iter().enumerate() {
+                            for w in 0..2 {
+                                if rec.end[w] != 0 && net.edge_recs[*p as usize].recs()[s].end[w] == 0 {
+                                    set_end_id(ops, net, *p, s, w, rec.end[w]);
+                                }
+                            }
+                        }
+                    }
+                    base = cv.conns;
+                }
+            }
+            meets.push(Meet { node: r.node, halves, base, lean });
+        }
+        if meets.is_empty() {
+            return;
+        }
+        // the ends as the edit leaves them
+        let Ok(inv) = self.w.sketch(Op::Batch(ops.clone()), false) else { return };
+        let net = &self.w.net;
+        let mut fresh: Vec<(u32, usize, usize, u32)> = vec![];
+        let mut conns: Vec<(u32, Vec<(u32, u32)>)> = vec![];
+        for m in meets {
+            let mut at = net.meet_ends(m.node, drawn);
+            for (x, e, slot, w) in at.iter_mut() {
+                if x.id == 0 {
+                    (x.id, *ids) = (*ids, *ids + 1);
+                    fresh.push((*e, *slot, *w, x.id));
+                }
+            }
+            let mut pairs = m.base;
+            if let Some(h) = m.halves {
+                for (x, _, slot, _) in at.iter().filter(|t| t.1 == h[0]) {
+                    pairs.extend(at.iter().filter(|t| t.1 == h[1] && t.2 == *slot && t.0.side != x.side).map(|t| (x.id.min(t.0.id), x.id.max(t.0.id))));
+                }
+            }
+            let ends: Vec<MeetEnd> = at.iter().map(|t| t.0).collect();
+            pairs.extend(nearest_pairs(&ends, m.lean, net.right_hand));
+            conns.push((m.node, pairs));
+        }
+        let mut laid: Vec<(u32, EdgeData)> = vec![];
+        for &(e, slot, w, id) in &fresh {
+            if !laid.iter().any(|l| l.0 == e) {
+                let Some(d) = net.edge_data(e) else { continue };
+                laid.push((e, d));
+            }
+            if let Some(l) = laid.iter_mut().find(|l| l.0 == e) {
+                l.1.tracks.recs_mut()[slot].end[w] = id;
+            }
+        }
+        self.w.unsketch(inv);
+        let split: Vec<u32> = ops.iter().flat_map(|o| if let Op::Split { edge, new_edge, .. } = o { vec![*edge, *new_edge] } else { vec![] }).collect();
+        for (e, d) in laid {
+            // a piece the edit lays or changes, split by none of it: its own records take the ids (later ops keep them)
+            if !split.contains(&e) && ops.iter().any(|o| matches!(o, Op::Edge { id, data: Some(_) } if *id == e)) {
+                for o in ops.iter_mut() {
+                    if let Op::Edge { id, data: Some(od) } = o {
+                        if *id == e {
+                            for &(_, slot, w, id) in fresh.iter().filter(|f| f.0 == e) {
+                                od.tracks.recs_mut()[slot].end[w] = id;
+                            }
+                        }
+                    }
+                }
+            } else {
                 ops.push(Op::Edge { id: e, data: Some(d) });
             }
         }
@@ -2400,19 +2513,8 @@ fn end_joins(net: &Network, r: &Resolved, out: &[Pi], at: (f64, f64), single: bo
     if !(r.double || singles_first) || r.dirs.is_empty() || r.dirs.len() > 2 || out.len() < 2 {
         return (0, vec![]);
     }
-    let (dx, dy) = (out[1].x - r.x, out[1].y - r.y);
-    let along = |th: f64| th.cos() * dx + th.sin() * dy;
-    // (a loose end has one: the way it carries on, T-3190)
-    let th = if r.dirs.len() == 1 || along(r.dirs[0]) >= along(r.dirs[1]) { r.dirs[0] } else { r.dirs[1] };
+    let (th, mine) = leaving(net, r, out);
     let left_of = |x: f64, y: f64| th.cos() * (y - r.y) - th.sin() * (x - r.x);
-    let f = geom::fit_in(out, net.frame().scaled());
-    let mine = match f.pieces.is_empty() {
-        true => out[1..].iter().map(|p| left_of(p.x, p.y)).find(|l| l.abs() > 0.5).unwrap_or(0.0),
-        false => {
-            let (x, y, _) = geom::pos_at(&f.pieces, f.len.min(200.0));
-            left_of(x, y)
-        }
-    };
     // the ends there already: (edge end, lateral, double, on the route's side); a split's halves
     // run along the centre line
     let split = r.ops.iter().any(|o| matches!(o, Op::Split { .. }));
@@ -2477,6 +2579,36 @@ fn end_joins(net: &Network, r: &Resolved, out: &[Pi], at: (f64, f64), single: bo
         theirs = ends_before_double(net, &there);
     }
     (own, theirs)
+}
+
+/// T-4826: track end `end` of track `slot` of piece `piece` given id `id` in `ops`: in the piece's last record there, else
+/// in one put first, so a piece the route splits is split with its ids (the halves keep their outer ends').
+fn set_end_id(ops: &mut Vec<Op>, net: &Network, piece: u32, slot: usize, end: usize, id: u32) {
+    if let Some(Op::Edge { data: Some(d), .. }) = ops.iter_mut().rev().find(|o| matches!(o, Op::Edge { id, data: Some(_) } if *id == piece)) {
+        d.tracks.recs_mut()[slot].end[end] = id;
+    } else if let Some(mut d) = net.edge_data(piece) {
+        d.tracks.recs_mut()[slot].end[end] = id;
+        ops.insert(0, Op::Edge { id: piece, data: Some(d) });
+    }
+}
+
+/// The heading a route leaves its end `r` by (one of `r.dirs`, which must be 1 or 2; `out` the route's corners from
+/// there, 2 or more), and how far left of it the route lies 200 m out (`end_joins`).
+fn leaving(net: &Network, r: &Resolved, out: &[Pi]) -> (f64, f64) {
+    let (dx, dy) = (out[1].x - r.x, out[1].y - r.y);
+    let along = |th: f64| th.cos() * dx + th.sin() * dy;
+    // (a loose end has one: the way it carries on, T-3190)
+    let th = if r.dirs.len() == 1 || along(r.dirs[0]) >= along(r.dirs[1]) { r.dirs[0] } else { r.dirs[1] };
+    let left_of = |x: f64, y: f64| th.cos() * (y - r.y) - th.sin() * (x - r.x);
+    let f = geom::fit_in(out, net.frame().scaled());
+    let mine = match f.pieces.is_empty() {
+        true => out[1..].iter().map(|p| left_of(p.x, p.y)).find(|l| l.abs() > 0.5).unwrap_or(0.0),
+        false => {
+            let (x, y, _) = geom::pos_at(&f.pieces, f.len.min(200.0));
+            left_of(x, y)
+        }
+    };
+    (th, mine)
 }
 
 /// T-4067: the track end across the node at route end `r` (an existing node; `out` the route's corners from there)
