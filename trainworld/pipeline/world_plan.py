@@ -57,6 +57,7 @@ UCDB = MAPS / "citybrowser/data/GHS_UCDB_THEME_GENERAL_CHARACTERISTICS_GLOBE_R20
 ITL3 = ROOT / "data/raw/tier0/itl3_jan2025_uk_bgc.geojson"
 NE = ROOT / "data/raw/world_field/ne_10m_admin_0_countries.zip"
 REGISTRY = ROOT / "app/src/game/registry.json"
+ZONE_NAMES = ROOT / "app/src/game/zone-names.json"  # the names the game shows, set by hand over the plan's
 UA = {"User-Agent": "trainworld-pipeline/0.1 (rail game data build; python-requests)"}
 
 GHSL = "https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL"
@@ -2675,8 +2676,10 @@ def zone_groups(units, free, region, floor=ZONE_MIN_POP, cap=ZONE_CAP, contiguou
     return zones, lines
 
 
-def zone_name(s, iso=None):
-    """A unit's name without its kind ("Rostock, Kreisfreie Stadt", "Arr. Leuven") or second language."""
+def zone_name(s, iso=None, parents=()):
+    """A unit's name without its kind ("Rostock, Kreisfreie Stadt", "Arr. Leuven", "Aksaray merkez", "City of Masbate")
+    or second language. `parents`: the unit's (id, name) parents; a Philippine city named like one keeps its kind
+    ("Tarlac City" in Tarlac province)."""
     import re
     if "Ã" in s:  # T-1191: geoBoundaries' Canadian names are UTF-8 read as Latin-1 ("QuÃ©bec")
         for enc in ("latin-1", "cp1252"):
@@ -2695,11 +2698,44 @@ def zone_name(s, iso=None):
     if iso == "KOR":  # T-1191: "Cheongju-si", "Nam-gu [South District]"; a gu keeps its kind ("Jung-gu")
         s = re.sub(r"\s*\[[^\]]*\]$", "", s)
         s = re.sub(r"-(si|gun)$", "", s)
+    if iso == "TUR":  # T-5057: an il's central ilce ("Niğde (merkez)", "Afyonkarahisar (Merkez İlçe)", "Rize merkezi")
+        s = re.sub(r"\s+(\([Mm]erkez( İlçe)?\)|[Mm]erkezi?|District)$", "", s)
+    if iso == "THA":  # T-5057: a province's capital amphoe ("Mueang Chiang Mai")
+        s = re.sub(r"^Mueang\s+", "", s)
+    if iso == "BGD":  # T-5057: a district's capital upazila ("Feni Sadar")
+        s = re.sub(r"\s+Sadar$", "", s)
+    if iso == "PHL":  # T-5057: PSGC's "City of Masbate", "Iligan City"
+        bare = re.sub(r"^City of\s+|\s+City$", "", s)
+        key = lambda t: "".join(c for c in ascii_name(t).lower() if c.isalpha())  # noqa: E731
+        if bare != s:  # its province's name it keeps as people write it ("Tarlac City")
+            s = f"{bare} City" if key(bare) in {key(p[1]) for p in parents if p and p[1]} else bare
     if iso == "MAR":  # T-2897: "Province de Nador إقليم الناظور", "Préfecture d'Oujda-Angad ...", "Tata Province"
         s = re.sub(r"[؀-ۿⴰ-⵿].*$", "", s).strip()
         s = re.sub(r"^(Province|Pr[ée]fecture)\s+(de\s+|d')", "", s)
         s = re.sub(r"\s+(Province|Prefecture)$", "", s)
     return s.strip()
+
+
+def carried_names(iso, old, by, groups):
+    """T-5057: {unit id: (name, old row id)}: for each replaced zone row, the unit its shown name (zone-names.json's,
+    else its plan name) belongs to, its place: its unit named alike (City of Masbate for Masbate), else the one holding
+    its origin. A new zone led by that unit (its most populous) takes the name, so a zone keeps the name players know
+    where its city goes (Trabzon, which the plan named Ortahisar), unless an urban centre of another name names the new
+    zone (Vigan's, led by Candon). Rows whose units recur keep their own."""
+    hand = json.loads(ZONE_NAMES.read_text(encoding="utf-8")) if ZONE_NAMES.exists() else {}
+    recur = {tuple(sorted(ids)) for ids in groups.values()}
+    out = {}
+    for r in old:
+        us = [i for i in r["units"][iso] if i in by]
+        if not us or tuple(sorted(r["units"][iso])) in recur:
+            continue
+        name = (hand.get(r["id"]) or {}).get("name") or r["name"]  # as the game shows it, its own cleaning to come
+        place = next((i for i in us if same_place(zone_name(name, iso), zone_name(by[i].name, iso, by[i].parents))), None)
+        if place is None and r.get("origin"):
+            pt = shapely.Point(*FWD.transform(*r["origin"]))
+            place = next((i for i in us if by[i].geom.contains(pt)), None)
+        out[us[0] if place is None else place] = (name, r["id"])
+    return out
 
 
 def solve_region(iso, u):
@@ -2995,14 +3031,14 @@ def centre_label(centre, fua):
 _CENTRES = {}
 
 
-def centre_name(geom, unit_name="", unit_geom=None):
+def centre_name(geom, unit_name=""):
     """T-1995: (name, people, names of the FUAs holding it) of the biggest GHSL urban centre (UCDB R2024A) whose centroid lies in `geom`
     (Mollweide) and holds CENTRE_NAME_MIN people or more, else None. A zone named for its most populous unit shows a
     suburb (Newcastle as Lake Macquarie); the centre is the city. UCDB sometimes names a centre for a town in it
     (Dhaka's is "Savar", Townsville's "Thuringowa Central"): when `unit_name` already is the centre's name, its FUA's or
-    its bracketed common name (or holds it, "Greater Geelong"), or holds the centre's centroid (Townsville), the unit's
-    name stands (None). T-4689: a centre that no FUA holding it names alike is
-    skipped."""
+    its bracketed common name (or holds it, "Greater Geelong"), the unit's name stands (None). T-4689: a centre that no
+    FUA holding it names alike is skipped. T-5057: a unit holding the centre's centroid gives way to it too, as a city's
+    district does (Ortahisar to Trabzon); Townsville's centre is skipped by its FUA's name."""
     if not _CENTRES:
         lay = "GHS_UCDB_THEME_GENERAL_CHARACTERISTICS_GLOBE_R2024A"
         uc = pyogrio.read_dataframe(UCDB, layer=lay, columns=["ID_UC_G0", "GC_UCN_MAI_2025", "GC_POP_TOT_2025"], read_geometry=False)
@@ -3023,8 +3059,6 @@ def centre_name(geom, unit_name="", unit_geom=None):
         fuas = [_CENTRES["fua"][int(j)] for j in _CENTRES["ftree"].query(_CENTRES["pts"][int(k)], predicate="within")]
         key = lambda s: "".join(c for c in ascii_name(s).lower() if c.isalpha())
         mine = key(unit_name)
-        if unit_geom is not None and unit_geom.contains(_CENTRES["pts"][int(k)]):
-            return None
         aliases = (label, name, *re.findall(r"\[(.+?)\]", name))
         for alias in (*aliases, *fuas):
             a = key(re.sub(r"\s*\[.*?\]", "", alias))
@@ -3956,7 +3990,10 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
         for ln in lines:
             log(ln)
         was = {tuple(sorted(r["units"][iso])): r for r in old.values()}
-        out, feats, names = [], [], {r["name"] for r in kept}
+        # the names rows keeping their units keep (T-5057), taken before any new row can take one
+        names = {r["name"] for r in kept} | {was[k]["name"] for k in {tuple(sorted(ids)) for ids in groups.values()} if k in was}
+        out, feats = [], []
+        carry = carried_names(iso, list(old.values()), by, groups)
         for lead, ids in sorted(groups.items(), key=lambda kv: -sum(by[i].free for i in kv[1])):
             us = sorted((by[i] for i in ids), key=lambda u: -u.free)
             g = polygonal(union_all([u.geom for u in us]))
@@ -3989,10 +4026,12 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
                 us = [by[best[3]]] + [u for u in us if u.id != best[3]]  # the unit it leads with holds its origin
             lon, lat = INV.transform(best[1], best[2])
             tz = COUNTRY_TZ.get(iso) or tf.timezone_at(lng=lon, lat=lat) or tf.closest_timezone_at(lng=lon, lat=lat)
-            cn = None if fz and latin(fz[1]) else centre_name(g, zone_name(named[0].name, iso), named[0].geom)
-            if cn and zone_name(cn[0], iso) != zone_name(named[0].name, iso):
-                log(f"  zone named {zone_name(cn[0], iso)} (urban centre of {cn[1]:,.0f}; FUA {'/'.join(cn[2]) or '-'}), not {zone_name(named[0].name, iso)} (T-1995)")
-            name = fz[1] if fz and latin(fz[1]) else zone_name(cn[0], iso) if cn else zone_name(named[0].name, iso)
+            own = zone_name(named[0].name, iso, named[0].parents)
+            cn = None if fz and latin(fz[1]) else centre_name(g, own)
+            if cn and zone_name(cn[0], iso) != own:
+                log(f"  zone named {zone_name(cn[0], iso)} (urban centre of {cn[1]:,.0f}; FUA {'/'.join(cn[2]) or '-'}), not {own} (T-1995)")
+            name = fz[1] if fz and latin(fz[1]) else zone_name(cn[0], iso) if cn else own
+            centred = name != own
             if iso == "KOR" and level is not None and re.search(r"-gu( \[|$)", named[0].name) and named[0].parents and not fz and not cn:
                 name = named[0].parents[0][1]  # a gu is a district of a metropolitan city: the city (Ulsan)
             if name in names and iso in ("USA", "PRI"):  # Jefferson County in many states: with its state
@@ -4000,15 +4039,19 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
             elif name in names and level is not None and named[0].parents:  # Korea's two Goseong-gun: with the province
                 name = f"{name}, {named[0].parents[0][1]}"
             elif name in names:  # Leipzig the city and Leipzig the Landkreis: the smaller by its two largest units
-                name = ", ".join(zone_name(u.name, iso) for u in named[:2]) if len(named) > 1 else named[0].name
-            names.add(name)
+                name = ", ".join(zone_name(u.name, iso, u.parents) for u in named[:2]) if len(named) > 1 else named[0].name
             prev = was.get(tuple(sorted(ids)))
             # zones: global sources and the zone curve, no country module (T-779), but where the rule names one
             arch, module = (ARCHETYPE[iso][0], rule["module"]) if rule.get("module") else ("D", None)
-            if prev:
-                cid, n = prev["id"], prev["order"]
-            else:
+            if prev:  # T-5057: a row that keeps its units keeps its name too
+                cid, n, name = prev["id"], prev["order"], prev["name"]
+            else:  # the id from the plan's own name, so a carried name moves no id a queued spec names
                 cid, n = make_id(name, used), None
+                c = next((carry[m] for m in members.get(named[0].id, [named[0].id]) if m in carry), None)
+                if c and c[0] != name and c[0] not in names and (not centred or same_place(c[0], name)):
+                    log(f"  {cid} named {c[0]}, as {c[1]} was, not {name} (T-5057)")
+                    name = c[0]
+            names.add(name)
             row = {"order": n, "id": cid, "name": name, "kind": "zone", "status": "planned",
                    "region": "uk" if iso == "GBR" else ("europe" if iso in st["europe"] else "world"),
                    "countries": [iso], "iso2": a2.get(iso), "people": round(sum(u.free for u in us)),
