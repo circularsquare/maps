@@ -794,7 +794,9 @@ impl Network {
         }
         for m in self.anchors_on(e).filter(|&m| m != n) {
             let Some((_, mm)) = self.anchor_of(m) else { continue };
-            if (mm - mid).abs() < half + self.platform_len(m) as f64 / 2.0 {
+            // T-5067: single track is the only real unit; anchors on disjoint tracks of the same piece may overlap lengthwise
+            let shares = self.node_platforms(m).any(|(_, p)| matches!(p.at, Some(PlatformAt::On { piece, key, .. }) if piece == e && keys.contains(&key)));
+            if shares && (mm - mid).abs() < half + self.platform_len(m) as f64 / 2.0 {
                 out.push(Issue::PlatformStation { node: n });
             }
         }

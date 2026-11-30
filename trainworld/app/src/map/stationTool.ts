@@ -414,13 +414,50 @@ export function ghostPath(tk: Tools, el: SVGPathElement, shape: StationShape) {
   el.style.strokeWidth = `${ring}px`;
 }
 
+/** T-5067: when `pick` snaps or merges onto an existing station, return the point on `h.edge` aligned with that
+ * station's actual middle rather than the cursor; otherwise `h` unchanged. */
+export function mergeSpot(tk: Tools, h: Exclude<Snap, { kind: "free" }>, pick: number[] | undefined): Exclude<Snap, { kind: "free" }> {
+  if (!pick || pick.length < 9 || h.kind !== "edge") return h;
+  const pts = tk.pickNet?.edgePts.get(h.edge);
+  if (!pts || pts.length < 6) return h;
+  if (pick[0] >= 0) {
+    const node = clickWorld()?.nodes.get(pick[0]);
+    if (node) {
+      const [nlx, nly] = toLocal(node.lng, node.lat);
+      const [frac] = nearestOn(pts, nlx, nly);
+      const [lx, ly] = pointAlong(pts, frac);
+      return { kind: "edge", edge: h.edge, lx, ly };
+    }
+  }
+  // beside_level snapping to a built station (pick[0] === -1): read the snapped middle from the first picked track
+  for (let k = 2; k + 6 < pick.length; k += 7) {
+    if (pick[k + 5] === 1) {
+      const [frac] = nearestOn(pts, (pick[k] + pick[k + 2]) / 2, (pick[k + 1] + pick[k + 3]) / 2);
+      const [lx, ly] = pointAlong(pts, frac);
+      if (Math.hypot(lx - h.lx, ly - h.ly) > 0.5 * kAtY(h.ly)) return { kind: "edge", edge: h.edge, lx, ly };
+      break;
+    }
+  }
+  return h;
+}
+
+/** T-5067: when merging onto an existing anchor on the same edge (`join_op` keeps its platform length), use that
+ * station's length for the ghost box. */
+function mergePlat(h: Exclude<Snap, { kind: "free" }>, pick: number[] | undefined, fallback: number): number {
+  if (!pick || pick[0] < 0 || h.kind !== "edge") return fallback;
+  const node = clickWorld()?.nodes.get(pick[0]);
+  return node && node.anchor === h.edge && node.platform > 0 ? node.platform : fallback;
+}
+
 export function stationGhost(tk: Tools, h: Exclude<Snap,{kind:"free"}>) {
-  const b=boxParts(tk, h);
+  const v=tk.verdict(), pick=v?.ok && v.spot===h ? v.pick : undefined;
+  const at=mergeSpot(tk, h, pick);
+  const b=boxParts(tk, at);
   tk.lastBoxAt=b?h:null;
   if (!b) return;
-  const v=tk.verdict(), pick=v?.ok && v.spot===h ? v.pick : undefined;
-  const shape=boxGhost(tk, h.lx,h.ly,b.ways,b.perM,v?.ok===false,null,undefined,b.double,b.outside,false,pickSpan(h,pick));
-  mergeBoxes(tk, h, b, pick, shape);
+  const plat=mergePlat(h, pick, tk.platFor(h));
+  const shape=boxGhost(tk, at.lx,at.ly,b.ways,b.perM,v?.ok===false,null,plat,b.double,b.outside,false,pickSpan(h,pick));
+  mergeBoxes(tk, at, b, pick, shape, plat);
   pickPreview(tk, pick, shape);
 }
 
@@ -453,7 +490,7 @@ function pickSpans(pick: number[]): { span: PlatformSpan; have: boolean }[] | nu
 
 /** T-5069: replace the single ghost box with per-run boxes (blue for new platforms, lighter blue for existing merged
  * ones) when `pick` merges with existing platforms. */
-function mergeBoxes(tk: Tools, h: Exclude<Snap, { kind: "free" }>, b: NonNullable<ReturnType<typeof boxParts>>, pick: number[] | undefined, shape: StationShape) {
+function mergeBoxes(tk: Tools, h: Exclude<Snap, { kind: "free" }>, b: NonNullable<ReturnType<typeof boxParts>>, pick: number[] | undefined, shape: StationShape, plat = tk.platFor(tk.stationSpot())) {
   const runs = pick ? pickSpans(pick) : null;
   if (!runs || !tk.ghost) return;
   const NS = "http://www.w3.org/2000/svg";
@@ -468,7 +505,7 @@ function mergeBoxes(tk: Tools, h: Exclude<Snap, { kind: "free" }>, b: NonNullabl
     else tk.ghost.appendChild(g);
   }
   g.style.display = "";
-  const plat = tk.platFor(tk.stationSpot()), tram = stationOnTram.peek();
+  const tram = stationOnTram.peek();
   const kids: SVGElement[] = [];
   for (const { span, have } of runs) {
     const rs = ghostShape(tk, h.lx, h.ly, b.ways, b.perM, plat, 0, tram, false, span);

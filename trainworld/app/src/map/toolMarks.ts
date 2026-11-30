@@ -18,7 +18,7 @@ import { MODE_ICON_COLOURS } from "../game/palette";
 import { TRACK_SPECS } from "../game/trackKinds";
 import { logShare } from "./modeBar";
 import { NEAR_BAR_LO, NEAR_BAR_HI, BESIDE_PX, type Snap, tooFarText, withName } from "./toolParts";
-import { tripsNear, lastPlacedName, el, svgMark, stationGhost, stationRings, checkGhost, brtSpot, boxGhost, BRT_STATION_PLATFORM, pickWords, roadCheck, slid } from "./stationTool";
+import { tripsNear, lastPlacedName, el, svgMark, stationGhost, stationRings, checkGhost, brtSpot, boxGhost, BRT_STATION_PLATFORM, pickWords, roadCheck, slid, mergeSpot } from "./stationTool";
 import { touchInput } from "./touch";
 import { hidePortGhost, portMarks } from "./stationPort";
 import { freeGhost, freeHint, freeStarted } from "./stationFree";
@@ -226,7 +226,7 @@ export function placeMarks(tk: Tools) {
   if ((t === "track" || t === "station") && h && h.kind !== "free" && !(t === "track" && endPick)) {
     tk.ring.style.display = "";
     if (t === "station") {
-      stationRings(tk, h);
+      stationRings(tk, mergeSpot(tk, h, v?.ok && v.spot === h ? v.pick : undefined));
       stationGhost(tk, h);
     } else put(tk.ring, h.lx, h.ly, ...(h.dot ?? [0, 0]));
   } else if (hb) {

@@ -186,19 +186,21 @@ impl TrackApi {
     /// state and offset.
     pub(super) fn station_pick_across(&self, e: u32, s: f64, platform: u16, parts: &[Part], pick: Pick) -> Vec<f64> {
         let net = &self.w.net;
-        // per covered piece: its platforms' middle, the keys it has and those it would get
+        // per covered piece: its platforms' middle, platform length, the keys it has and those it would get
         let mut joined = -1.0;
-        let mut plan: Vec<(u32, f64, Vec<u8>, Vec<u8>)> = vec![];
+        let mut snapped: Option<u32> = None;
+        let mut plan: Vec<(u32, f64, u16, Vec<u8>, Vec<u8>)> = vec![];
         let mut added: Vec<PlatformAt> = vec![];
         for &(p, sp, mask, faces) in parts {
             let pk = Pick { mask, faces, ..pick };
-            let (mid, have) = match self.anchor_joined(p, sp, platform) {
+            let (mid, plat, have) = match self.anchor_joined(p, sp, platform) {
                 Some(m) => {
                     let Some((d, mid)) = net.station_data(m).zip(net.anchor_of(m).map(|x| x.1)) else { return vec![] };
                     if joined < 0.0 {
                         joined = m as f64;
                     }
-                    (mid, d.at.all().filter_map(key_of).collect())
+                    snapped = snapped.or(Some(m));
+                    (mid, d.platform, d.at.all().filter_map(key_of).collect())
                 }
                 // T-5034: level with a station on the tracks beside (`station_ops` places it there)
                 None => match self.beside_level(p, sp, platform) {
@@ -206,23 +208,25 @@ impl TrackApi {
                         if joined < 0.0 && self.joins_into(m) {
                             joined = m as f64;
                         }
-                        (level, vec![])
+                        snapped = snapped.or(Some(m));
+                        (level, platform, vec![])
                     }
-                    None => (sp, vec![]),
+                    None => (sp, platform, vec![]),
                 },
             };
             let at = self.template_at(p, mid, 0, pk);
             added.extend(at.all().copied());
             let want = at.all().filter_map(key_of).collect();
-            plan.push((p, mid, have, want));
+            plan.push((p, mid, plat, have, want));
         }
         let pushes = self.pick_pushes((joined >= 0.0).then_some(joined as u32), &added);
         let lanes = self.lanes_at(e, s, platform);
-        let half = platform as f64 / 2.0;
         let kh = net.k_at(geom::pos_at(net.edge_pieces(e), s.clamp(0.0, net.edge_len[e as usize])).1);
         let mut out = vec![joined, lanes.len() as f64];
         for l in &lanes {
-            let (mid, have, want) = plan.iter().find(|q| q.0 == l.piece).map_or((l.chain, &[][..], &[][..]), |q| (q.1, q.2.as_slice(), q.3.as_slice()));
+            let fallback = snapped.map_or(l.chain, |m| net.project(l.piece, net.node_x[m as usize], net.node_y[m as usize]).0);
+            let (mid, plat, have, want) = plan.iter().find(|q| q.0 == l.piece).map_or((fallback, platform, &[][..], &[][..]), |q| (q.1, q.2, q.3.as_slice(), q.4.as_slice()));
+            let half = plat as f64 / 2.0;
             let len = net.edge_len[l.piece as usize];
             let at = |c: f64| geom::pos_at(net.edge_pieces(l.piece), c.clamp(0.0, len));
             let k = net.k_at(at(mid).1);

@@ -2095,10 +2095,10 @@ impl TrackApi {
         let Ok(one) = self.one_for(edge, s, pick) else { return vec![] };
         let recs = net.edge_recs[edge as usize].recs();
         let n = recs.len();
-        let (joined, mid, have, new) = match self.anchor_joined(edge, s, platform) {
+        let (joined, mid, plat, have, new) = match self.anchor_joined(edge, s, platform) {
             Some(m) => {
                 let Some((d, mid)) = net.station_data(m).zip(net.anchor_of(m).map(|x| x.1)) else { return vec![] };
-                (m as f64, mid, d.at.all().copied().collect::<Vec<_>>(), self.template_at(edge, mid, one, pick).all().copied().collect::<Vec<_>>())
+                (m as f64, mid, d.platform, d.at.all().copied().collect::<Vec<_>>(), self.template_at(edge, mid, one, pick).all().copied().collect::<Vec<_>>())
             }
             // T-5034: level with a station on the tracks beside, joining it where it can take them
             None => {
@@ -2106,13 +2106,13 @@ impl TrackApi {
                     Some((m, level)) => (self.joins_into(m).then_some(m as f64), level),
                     None => (None, s),
                 };
-                (into.unwrap_or(-1.0), mid, vec![], self.template_at(edge, mid, one, pick).all().copied().collect())
+                (into.unwrap_or(-1.0), mid, platform, vec![], self.template_at(edge, mid, one, pick).all().copied().collect())
             }
         };
         let key_of = |p: &PlatformAt| match p { PlatformAt::On { key, .. } => Some(*key), _ => None };
         let has = |v: &[PlatformAt], k: u8| v.iter().any(|p| key_of(p) == Some(k));
         let ways = net.slot_ways(edge);
-        let half = platform as f64 / 2.0;
+        let half = plat as f64 / 2.0;
         let len = net.edge_len[edge as usize];
         let at = |c: f64| geom::pos_at(net.edge_pieces(edge), c.clamp(0.0, len));
         let (a, b) = (at(mid - half), at(mid + half));
@@ -2882,21 +2882,22 @@ impl TrackApi {
         at
     }
 
-    /// T-3963: the anchor on piece `e` that a platform `platform` m long with its middle at `s` overlaps, the nearest: the
-    /// pick's platforms are added to it (`join_op`). T-5034: on any track count, a double's or a single's too.
+    /// T-3963, T-5067: the anchor on piece `e` aligned within `STATION_MERGE_ALIGN` of platform length of a placement
+    /// `platform` m long at `s`, the nearest: the pick's platforms are added to it (`join_op`). T-5034: on any track
+    /// count, a double's or a single's too.
     pub(super) fn anchor_joined(&self, e: u32, s: f64, platform: u16) -> Option<u32> {
         let net = &self.w.net;
         net.anchors_on(e)
             .filter_map(|m| net.anchor_of(m).map(|(_, mm)| (m, (mm - s).abs())))
-            .filter(|&(m, d)| d < (platform as f64 + net.platform_len(m) as f64) / 2.0)
+            .filter(|&(m, d)| merge_aligned(d, platform, net.platform_len(m)))
             .min_by(|a, b| a.1.total_cmp(&b.1))
             .map(|x| x.0)
     }
 
-    /// T-5034: a station on a piece beside `e`, among the tracks side by side at chainage `s` (`lanes_around`), whose
-    /// platforms a platform `platform` m long with its middle there overlaps, the nearest: its anchor there and the
-    /// chainage of `e` level with its middle, where the pick's platforms go (in that station, `joining`). None where
-    /// `e` has one itself (`anchor_joined`).
+    /// T-5034, T-5067: a station on a piece beside `e`, among the tracks side by side at chainage `s` (`lanes_around`),
+    /// aligned within `STATION_MERGE_ALIGN` of platform length of `s`, the nearest: its anchor there and the chainage
+    /// of `e` level with its middle, where the pick's platforms go (in that station, `joining`). None where `e` has one
+    /// itself (`anchor_joined`).
     pub(super) fn beside_level(&self, e: u32, s: f64, platform: u16) -> Option<(u32, f64)> {
         let net = &self.w.net;
         if !net.edge_ok(e) || self.anchor_joined(e, s, platform).is_some() {
@@ -2913,7 +2914,7 @@ impl TrackApi {
             for m in net.anchors_on(l.piece) {
                 let Some((_, mm)) = net.anchor_of(m) else { continue };
                 let d = (mm - l.chain).abs();
-                if net.platform_len(m) > 0 && d < (platform as f64 + net.platform_len(m) as f64) / 2.0 && best.is_none_or(|b| d < b.1) {
+                if merge_aligned(d, platform, net.platform_len(m)) && best.is_none_or(|b| d < b.1) {
                     best = Some((m, d));
                 }
             }
@@ -2948,6 +2949,16 @@ impl TrackApi {
         Ok(Op::Station { node: m, data: Some(StationData { at, one: 0, ..old }) })
     }
 
+}
+
+/// T-5067: maximum lengthwise offset between station centres (as a share of platform length) that snaps and merges them.
+pub(super) const STATION_MERGE_ALIGN: f64 = 0.12;
+
+/// T-5067: whether a placement of length `platform` at distance `d` along the track from a station of length `other`
+/// is aligned closely enough to snap and merge with it.
+#[inline]
+pub(super) fn merge_aligned(d: f64, platform: u16, other: u16) -> bool {
+    other > 0 && d <= STATION_MERGE_ALIGN * (platform as f64 + other as f64) / 2.0
 }
 
 /// T-4774: the slots of `window` (side by side, ascending; `ways` the piece's per slot) a station's two axis platforms go
