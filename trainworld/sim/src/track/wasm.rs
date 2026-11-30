@@ -193,6 +193,10 @@ pub struct TrackApi {
     preview_dots: Vec<f64>,
     /// The junctions the last route asked about makes: node, x, y per junction.
     route_junctions: Vec<(u32, [f64; 2])>,
+    /// T-3969: whether the route being built has the ramp switch on (`flying`) and any parted bundle ends deferred for
+    /// `with_flyovers` to try laying as flying splits before falling back to flat parting.
+    route_flying: bool,
+    pending_splits: Vec<draw::PendingSplit>,
     /// What the last station trial added to the blueprint, US$M (`station_cost`).
     station_cost: f64,
     /// T-4214: the station nodes the last station edit placed (`last_stations`).
@@ -536,6 +540,8 @@ impl TrackApi {
             preview_marks: vec![],
             preview_dots: vec![],
             route_junctions: vec![],
+            route_flying: false,
+            pending_splits: vec![],
             station_cost: 0.0,
             last_stations: vec![],
             building_last: (u32::MAX, 0.0),

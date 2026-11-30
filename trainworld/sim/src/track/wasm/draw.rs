@@ -20,6 +20,18 @@ pub(super) fn remapped(mut e: u32, remap: &Remap) -> (u32, bool) {
     (e, turned)
 }
 
+/// T-3969: a double-track parting at a bundle's end deferred from `bundle_ends` so `with_flyovers` can lay the
+/// crossing track on a flyover first, falling back to `part_route` where there is no room.
+pub(super) struct PendingSplit {
+    pub node: u32,
+    pub piece: u32,
+    pub w: usize,
+    pub places: Vec<(usize, f64)>,
+    pub targets: Vec<u32>,
+    pub runs: Vec<(usize, usize)>,
+    pub base: Vec<(u32, u32)>,
+}
+
 #[wasm_bindgen]
 impl TrackApi {
     // ---- the drawing tool (T-023, T-092)
@@ -70,6 +82,7 @@ impl TrackApi {
     fn route_op_at(&mut self, ends: &[f64], pis: &[f64], tracks: u8, flying: bool) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
         self.route_legs.clear();
         self.flyover_fell_back = 0;
+        self.route_flying = flying;
         self.join_at = self.route_join.take().unwrap_or([f64::NAN; 4]);
         (self.route_join_out, self.route_pieces, self.route_bundle) = ([0; 2], vec![], false);
         self.preview_dots.clear();
@@ -101,7 +114,8 @@ impl TrackApi {
                 self.route_op_plain(ends, pis, tracks)
             }
         }?;
-        Ok(if flying { self.with_flyovers(r, tracks) } else { r })
+        self.route_flying = false;
+        if flying { self.with_flyovers(r, tracks) } else { Ok(r) }
     }
 
     /// T-3949: track drawn beside track shares a bundle with the run's pieces it lies along (`beside_ends`): the bundle
@@ -146,6 +160,7 @@ impl TrackApi {
     }
 
     fn route_op_plain(&mut self, ends: &[f64], pis: &[f64], tracks: u8) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
+        self.pending_splits.clear();
         if let Some(r) = self.drawn_crossover(ends, pis, tracks) {
             self.route_beside = None;
             return r;
@@ -1000,6 +1015,14 @@ impl TrackApi {
                         }
                     }
                     ops.push(Op::Conns { node, conns: pairs });
+                } else if self.route_flying
+                    && k == 2
+                    && self.route_kind_of(2).spec().family == 0
+                    && self.w.net.platform_len(node) == 0
+                    && !self.w.net.node_flying[node as usize]
+                    && self.w.net.node_ports[node as usize].n >= 2
+                {
+                    self.pending_splits.push(PendingSplit { node, piece, w, places: pick.slots, targets: target_ids, runs, base });
                 } else {
                     self.part_route(ops, (piece, w, node), &pick.slots, &target_ids, &runs, base, ids, nodes, edges)?;
                 }
@@ -1066,7 +1089,7 @@ impl TrackApi {
     /// looking out from the node, each run onto tracks side by side), linked at both ends: to the drawn tracks at the new
     /// node, to the picked tracks (`places`, their ids `targets`) at the node, where `base` are the node's pairs before.
     #[allow(clippy::too_many_arguments)]
-    fn part_route(&mut self, ops: &mut Vec<Op>, (piece, w, node): (u32, usize, u32), places: &[(usize, f64)], targets: &[u32], runs: &[(usize, usize)], base: Vec<(u32, u32)>, ids: &mut u32, nodes: &mut Vec<u32>, edges: &mut Vec<u32>) -> Result<(), Issue> {
+    pub(super) fn part_route(&mut self, ops: &mut Vec<Op>, (piece, w, node): (u32, usize, u32), places: &[(usize, f64)], targets: &[u32], runs: &[(usize, usize)], base: Vec<(u32, u32)>, ids: &mut u32, nodes: &mut Vec<u32>, edges: &mut Vec<u32>) -> Result<(), Issue> {
         let k = places.len();
         let slot = |i: usize, n: usize| if w == 0 { i } else { n - 1 - i };
         let refuse = || Issue::NoRoomToSpread { node };
@@ -1076,15 +1099,15 @@ impl TrackApi {
         let v = self.route_kind_of(k as u8).v_cap().min(geom::curve_speed(self.route_cap));
         let want = runs.iter().map(|r| geom::s_len(shift(r), v)).fold(0.0, f64::max);
         let least = runs.iter().map(|r| geom::s_len(shift(r), 40.0 / 3.6)).fold(0.0, f64::max);
-        // (every id taken before the sketches: one gives back to the free lists what it laid)
+        // (every id taken while `ops` is sketched in so a prior sketch's undo can't hand back the route's own ids)
+        let inv = self.w.sketch(Op::Batch(ops.clone()), false).map_err(|_| refuse())?;
+        let len = self.w.net.edge_len[piece as usize];
         let (p, half) = (self.w.net.alloc_node(), self.w.net.alloc_edge());
         let more: Vec<u32> = (1..runs.len()).map(|_| self.w.net.alloc_edge()).collect();
+        self.w.unsketch(inv);
         nodes.push(p);
         edges.push(half);
         edges.extend(&more);
-        let inv = self.w.sketch(Op::Batch(ops.clone()), false).map_err(|_| refuse())?;
-        let len = self.w.net.edge_len[piece as usize];
-        self.w.unsketch(inv);
         let room = len - BRANCH_CLEAR;
         let l = if want <= room {
             want

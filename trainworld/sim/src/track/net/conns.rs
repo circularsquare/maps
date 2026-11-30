@@ -269,7 +269,28 @@ impl Network {
             }
         }
         let some_free = free.iter().filter(|&&f| f).count() >= k;
-        let mut cand: Vec<usize> = (0..count).filter(|&s| free[s] || !some_free).collect();
+        // T-3969 (03-tools' A A B B end rule): on a 4-track end whose ways pair 0-3 and 1-2 (A A B B), a double with
+        // the pointer on a side band takes the outer pair (0, 3) and on the middle band takes the inner pair (1, 2)
+        // when those tracks are free, never two same-way tracks
+        let mut cand: Vec<usize> = if k == 2 && count == 4 {
+            let ways = self.slot_ways(e);
+            let aabb = ways.len() == 4
+                && ways[0] == ways[1]
+                && ways[2] == ways[3]
+                && ways[0] != ways[2]
+                && matches!(ways[0], WAY_AB | WAY_BA)
+                && matches!(ways[2], WAY_AB | WAY_BA);
+            let ok = |a: usize, b: usize| !some_free || (free[a] && free[b]);
+            if aabb && aim.abs() > TRACK_PITCH_M && ok(0, 3) {
+                vec![0, 3]
+            } else if aabb && aim.abs() <= TRACK_PITCH_M && ok(1, 2) {
+                vec![1, 2]
+            } else {
+                (0..count).filter(|&s| free[s] || !some_free).collect()
+            }
+        } else {
+            (0..count).filter(|&s| free[s] || !some_free).collect()
+        };
         let prefer = if lean != 0.0 { lean } else if self.right_hand { -1.0 } else { 1.0 };
         cand.sort_by(|&a, &b| {
             let (da, db) = ((place[a] - aim).abs(), (place[b] - aim).abs());

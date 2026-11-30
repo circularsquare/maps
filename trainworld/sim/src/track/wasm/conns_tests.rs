@@ -420,6 +420,8 @@ fn t4674_a_double_into_the_middle_two_then_the_outer_two() {
     let mut want = vec![((q, 2), (d1, 1)), ((d1, 0), (q, 1)), ((q, 3), (south, 0)), ((north, 0), (q, 0))];
     want.sort();
     assert_eq!(moves(&a, end), want);
+    assert!(crate::track::capacity::junction_crosses(&a.w.net, end), "T-3969: far single crossing the middle double is a flat crossing");
+    assert!(!crate::track::capacity::junction_crosses(&a.w.net, p), "no crossing at the parting node");
     assert_eq!(a.w.net.slot_ways(q), vec![WAY_BA, WAY_BA, WAY_AB, WAY_AB], "B B A A from the left");
     let after = a.save();
     let mut c = api_like(&a);
@@ -473,16 +475,20 @@ fn t4674_a_parting_with_no_room_is_refused() {
     assert_eq!(a.save(), before);
 }
 
-/// T-4674: with the ramp switch on (flyovers at new junctions of double track), the second double to the end of 4 tracks
-/// parts the same: the end node meets 4 tracks, so no flyover is planned there.
+/// T-4674 / T-3969: with the ramp switch on, the second double to the end of 4 tracks lays a flying split: its far
+/// single goes over the middle double on a flyover, leaving no flat crossing at the end.
 #[test]
 fn t4674_the_parting_with_flyovers_on() {
     let (mut a, q) = four();
     let end = node_near(&a, 3000.0, 0.0);
     assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
     assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 700.0)), &[], 2, true), 0, "{}", a.issues());
+    assert_eq!(a.route_flyovers_flat(), 0);
     let at_end = pieces_at(&a, end);
-    assert_eq!(at_end.iter().filter(|&&e| a.w.net.edge_recs[e as usize].n() == 1).count(), 2, "{at_end:?}");
+    let singles: Vec<u32> = at_end.iter().copied().filter(|&e| a.w.net.edge_recs[e as usize].n() == 1).collect();
+    assert_eq!(singles.len(), 2, "{at_end:?}");
+    assert!(singles.iter().any(|&e| a.w.net.edge_vert(e).iter().any(|v| v[1] >= LEVEL_H - 0.01)), "far leg ramped up");
+    assert!(!crate::track::capacity::junction_crosses(&a.w.net, end), "no flat crossing at the end");
     assert!([0, 3].iter().all(|&s| mates(&a, q, s, end).len() == 1), "each outer track joined once");
     assert_eq!(a.w.net.slot_ways(q), vec![WAY_BA, WAY_BA, WAY_AB, WAY_AB]);
 }
@@ -675,4 +681,106 @@ fn t4994_ghost_shows_parting_and_picked_dots() {
     assert_eq!(pv[0], 0.0);
     assert!(a.issues().contains("NoRoomToSpread"), "{}", a.issues());
     assert_eq!(a.preview_dots().len(), 6, "2 dots still reported on short-stroke refusal");
+}
+
+/// T-3969 (the flying split): with the ramp switch on, the outer double drawn after the middle one at a 4-track end
+/// flies its crossing track over the middle double on either side and for both running sides, with no flat crossing
+/// anywhere, B B A A / A A B B ways by stage E, and save/load + undo/redo intact. Where there is no room for a
+/// flyover, it falls back to flat parting (`route_flyovers_flat() == 1`) with the flat crossing counted.
+#[test]
+fn t3969_flying_split_at_quad_end() {
+    for (rh, side) in [(true, 1.0), (true, -1.0), (false, 1.0), (false, -1.0)] {
+        let mut a = TrackApi::new(-73.985, 40.758, rh);
+        a.set_cash(1e9);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+        let end = node_near(&a, 3000.0, 0.0);
+        let q = piece(&a, node_near(&a, 0.0, 0.0), end);
+        assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let before = a.save();
+        assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, side * 900.0)), &[], 2, true), 0, "{}", a.issues());
+        assert_eq!(a.route_flyovers_flat(), 0, "rh {rh}, side {side}");
+        let singles: Vec<u32> = pieces_at(&a, end).into_iter().filter(|&e| a.w.net.edge_recs[e as usize].n() == 1).collect();
+        assert_eq!(singles.len(), 2, "rh {rh}, side {side}");
+        assert!(singles.iter().any(|&e| a.w.net.edge_vert(e).iter().any(|v| v[1] >= LEVEL_H - 0.01)), "rh {rh}, side {side}: ramped");
+        let j3 = {
+            let e = singles[0] as usize;
+            if a.w.net.edge_a[e] == end { a.w.net.edge_b[e] } else { a.w.net.edge_a[e] }
+        };
+        assert!(!crate::track::capacity::junction_crosses(&a.w.net, end), "rh {rh}, side {side}: no crossing at end");
+        assert!(!crate::track::capacity::junction_crosses(&a.w.net, j3), "rh {rh}, side {side}: no crossing at J3");
+        let (left_w, right_w) = if rh { (WAY_BA, WAY_AB) } else { (WAY_AB, WAY_BA) };
+        assert_eq!(a.w.net.slot_ways(q), vec![left_w, left_w, right_w, right_w], "rh {rh}, side {side}: grouped ways");
+        let want = moves(&a, end);
+        let after = a.save();
+        let mut c = api_like(&a);
+        assert!(c.load(&after));
+        assert_eq!(moves(&c, end), want, "rh {rh}, side {side}: loaded");
+        assert!(!crate::track::capacity::junction_crosses(&c.w.net, end), "rh {rh}, side {side}: loaded clean");
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_eq!(a.save(), before, "rh {rh}, side {side}: undone");
+        assert_eq!(a.redo(), 0, "{}", a.issues());
+        assert_eq!(moves(&a, end), want, "rh {rh}, side {side}: redone");
+    }
+    // No room for a flyover (stroke too short for ramps): falls back to flat parting with the flat crossing counted
+    let (mut a, _) = four();
+    let end = node_near(&a, 3000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(at_node(&a, end), free(3350.0, 120.0)), &[], 2, true), 0, "{}", a.issues());
+    assert_eq!(a.route_flyovers_flat(), 1, "reported as flat fallback");
+    assert!(crate::track::capacity::junction_crosses(&a.w.net, end), "flat fallback counts as a flat crossing");
+}
+
+/// T-3969: a double branching mid-way off a 4-track A A B B piece with the ramp switch on flies its crossing leg over
+/// all four tracks onto the far outer track, leaving zero flat crossings at both junctions.
+#[test]
+fn t3969_branch_off_aabb_quad_flies_over() {
+    for (rh, side) in [(true, 1.0), (true, -1.0), (false, 1.0), (false, -1.0)] {
+        let mut a = TrackApi::new(-73.985, 40.758, rh);
+        a.set_cash(1e9);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+        let q = piece(&a, node_near(&a, 0.0, 0.0), node_near(&a, 6000.0, 0.0));
+        // Set A A B B (flip slots 1 and 2)
+        let (left_w, right_w) = if rh { (WAY_BA, WAY_AB) } else { (WAY_AB, WAY_BA) };
+        assert_eq!(a.set_tracks_way(&[q, q], &[1, 2], &[left_w, right_w]), 0, "{}", a.issues());
+        a.set_route_ramp(true);
+        assert_eq!(a.add_route(&ends([2.0, q as f64, 1000.0, 0.0, 0.0], free(3500.0, side * 1500.0)), &[], 2, true), 0, "{}", a.issues());
+        a.set_route_ramp(false);
+        assert_eq!(a.route_flyovers_flat(), 0, "rh {rh}, side {side}");
+        let j = node_near(&a, 1000.0, 0.0);
+        let singles: Vec<u32> = pieces_at(&a, j).into_iter().filter(|&e| a.w.net.edge_recs[e as usize].n() == 1).collect();
+        assert_eq!(singles.len(), 2, "rh {rh}, side {side}: two one-way legs");
+        assert!(singles.iter().any(|&e| a.w.net.edge_vert(e).iter().any(|v| v[1] >= LEVEL_H - 0.01)), "rh {rh}, side {side}: ramped");
+        let j3 = {
+            let e = singles[0] as usize;
+            if a.w.net.edge_a[e] == j { a.w.net.edge_b[e] } else { a.w.net.edge_a[e] }
+        };
+        assert!(!crate::track::capacity::junction_crosses(&a.w.net, j), "rh {rh}, side {side}: no crossing at J");
+        assert!(!crate::track::capacity::junction_crosses(&a.w.net, j3), "rh {rh}, side {side}: no crossing at J3");
+    }
+}
+
+/// T-3969 (03-tools' A A B B end rule): on a 4-track end whose ways pair 0-3 and 1-2 (A A B B), a double with the
+/// pointer on a side band takes the outer pair (0, 3) and on the middle band takes the inner pair (1, 2).
+#[test]
+fn t3969_aabb_end_pointer_on_side_takes_outer_pair() {
+    let make_aabb = || {
+        let (mut a, q) = four();
+        assert_eq!(a.set_tracks_way(&[q, q], &[1, 2], &[WAY_BA, WAY_AB]), 0, "{}", a.issues());
+        let end = node_near(&a, 3000.0, 0.0);
+        (a, q, end)
+    };
+    // Pointer on north side band (+5.5 m): picks outer pair (0, 3)
+    let (mut a, q, end) = make_aabb();
+    a.set_route_join(&[3000.0, 5.5, f64::NAN, f64::NAN]);
+    assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 700.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(mates(&a, q, 0, end).len(), 1, "north outer track joined");
+    assert_eq!(mates(&a, q, 3, end).len(), 1, "south outer track joined");
+    assert!(mates(&a, q, 1, end).is_empty() && mates(&a, q, 2, end).is_empty(), "inner pair still free");
+    assert!(!crate::track::capacity::junction_crosses(&a.w.net, end), "no crossing with nothing between");
+    // Pointer on middle band (+2.5 m, off-centre but inside the middle band): picks inner pair (1, 2), never (0, 1)
+    let (mut a, q, end) = make_aabb();
+    a.set_route_join(&[3000.0, 2.5, f64::NAN, f64::NAN]);
+    assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let d = piece_to(&a, end, 5000.0, 0.0);
+    assert_eq!((mates(&a, d, 0, end), mates(&a, d, 1, end)), (vec![id_of(&a, q, 1, end)], vec![id_of(&a, q, 2, end)]));
 }

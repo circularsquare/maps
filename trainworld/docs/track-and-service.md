@@ -643,10 +643,10 @@ Full design, numbers and sources: `notes/T-008.md`.
   ordinary flat crossing. `wasm/old_crossover.save` and `old_crossover_keeps_its_figures` hold one.
 - **Junctions** (T-080): with the ramp switch off, a new junction is built flat (the branch crosses
   the other direction's track at the same level: cheaper, trains may wait for each other).
-- **Flyovers** (T-3092, T-3120, T-3169, T-3170, T-3188, `wasm/flyover.rs`): with the ramp switch on, a
-  double-track regular or high-speed route that makes a new junction **J** on double rail track (a split, or a plain two-end node) lays
+- **Flyovers** (T-3092, T-3120, T-3169, T-3170, T-3188, T-3969, `wasm/flyover.rs`): with the ramp switch on, a
+  double-track regular or high-speed route that makes a new junction **J** on double or wider rail track (a split, or a plain two-end node) or parts into non-adjacent tracks of a bundle's end across track between (the **flying split**) lays
   it as a flying junction of real track, all of it ahead of J, the point clicked: a branch clicked
-  just past a station's platform gets one. The route's first stretch, as drawn, J to **J3** (a new
+  just past a station's platform gets one. On a 3+ track bundle, each leg links (`Join::Link`) onto its target track at J (a mid-way branch onto the outermost matching track on each side; a parting onto its picked outer tracks, clearing the full width of the track ahead on the far side), and on an A A B B 4-track end a double with the pointer on a side band picks the outer pair (0, 3) and on the middle band the inner pair (1, 2). With the ramp switch off, or where no flyover fits, a parting falls back to flat parting (`part_route`) with its crossing track counted as a flat junction (`junction_crosses`). The route's first stretch, as drawn, J to **J3** (a new
   node on the route), is one-way single track for the direction that crosses nothing (the **plain
   leg**); the route stays double past J3. The other direction gets a **crossing leg**, one-way
   single track that leaves the main at J too, on its far side (J then has four ends, and no move

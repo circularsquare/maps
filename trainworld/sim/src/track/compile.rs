@@ -542,7 +542,7 @@ impl Network {
     }
 
     /// The width of piece `e`'s tracks, centre to centre of the outer two (0 for single track).
-    fn piece_width(&self, e: u32) -> f64 {
+    pub(crate) fn piece_width(&self, e: u32) -> f64 {
         let offs = self.piece_tracks(e).map(|t| self.track(t).off as f64);
         let (lo, hi) = offs.fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), o| (lo.min(o), hi.max(o)));
         if lo.is_finite() { hi - lo } else { 0.0 }
@@ -573,6 +573,29 @@ impl Network {
         for side in 0..2u8 {
             let mut idx: Vec<usize> = (0..k).filter(|&j| p.side[j] == side && onto[j].is_none()).collect();
             idx.sort_by_key(|&j| p.rank[j]);
+            // T-3969: parted singles share both endpoints and centerline, so `rank` breaks their tie by edge id;
+            // order any such group by the track across each links to, so they never falsely cross each other
+            let shared_other = |j: usize| {
+                let (e, w) = (p.end[j] >> 1, (p.end[j] & 1) as usize);
+                let [r] = self.edge_recs[e as usize].recs() else { return None };
+                r.join[w].is_link().then(|| self.end_node(e, 1 - w as u32))
+            };
+            let mut a = 0;
+            while a < idx.len() {
+                let mut b = a + 1;
+                if let Some(other) = shared_other(idx[a]) {
+                    while b < idx.len() && shared_other(idx[b]) == Some(other) {
+                        b += 1;
+                    }
+                    if b - a >= 2 {
+                        idx[a..b].sort_by(|&u, &v| {
+                            let target = |j: usize| self.linked_target(n, &p, j).map_or(0.0, |(q, off)| sign(q) * off);
+                            target(u).total_cmp(&target(v))
+                        });
+                    }
+                }
+                a = b;
+            }
             let mut at = 0.0;
             for (r, &j) in idx.iter().enumerate() {
                 if r > 0 {
@@ -630,9 +653,9 @@ impl Network {
         self.dg.nodes[i] = nt;
     }
 
-    /// T-3974: the end across node ports `p` from single track at port `j` that holds the link the single's end there
-    /// holds (`Join::Link`), on a piece of two or more tracks: its port and that track's offset. None for any other end.
-    pub(crate) fn linked_onto(&self, n: u32, p: &Ports, j: usize) -> Option<(usize, f64)> {
+    /// The end across node ports `p` from single track at port `j` that holds the link the single's end there holds
+    /// (`Join::Link`), on a piece of two or more tracks: its port and that track's offset. None for any other end.
+    fn linked_target(&self, n: u32, p: &Ports, j: usize) -> Option<(usize, f64)> {
         let [r] = self.edge_recs[(p.end[j] >> 1) as usize].recs() else { return None };
         let w = (p.end[j] & 1) as usize;
         let id = r.end[w];
@@ -648,6 +671,21 @@ impl Network {
             let t = self.piece_tracks(o).find(|&t| self.track(t).key == key)?;
             Some((q, self.track(t).off as f64))
         })
+    }
+
+    /// T-3974 / T-3969: `linked_target` for a crossover's end only (a single running alongside a 2+ track piece to the
+    /// same other node): a parted double's single or linked branch keeps its own port rank so crossing tracks between
+    /// is counted as a flat junction.
+    pub(crate) fn linked_onto(&self, n: u32, p: &Ports, j: usize) -> Option<(usize, f64)> {
+        let (e, w) = (p.end[j] >> 1, p.end[j] & 1);
+        let other = self.end_node(e, 1 - w);
+        let along = (0..p.n as usize).any(|q| {
+            q != j
+                && p.side[q] == p.side[j]
+                && self.edge_recs[(p.end[q] >> 1) as usize].n() >= 2
+                && self.end_node(p.end[q] >> 1, 1 - (p.end[q] & 1)) == other
+        });
+        along.then(|| self.linked_target(n, p, j)).flatten()
     }
 
     /// Takes the moves between ends `i` and `j` of node `n` out of its table, both ways (a test of what reads it).
