@@ -757,7 +757,7 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   if (effectiveAt !== undefined) s.effectiveAt = effectiveAt;
   if (!trips) s.noTrips = true;
   if (ghostFirst) s.ghostFirst = true;
-  moneyLag = runLag(s.lines.filter((l) => l.ok && l.running).map((l) => ({ tph: l.tph[1], lengthM: l.lengthM, cars: l.cars, oneWayS: l.roundTrip[1] / 2 - l.turnaround })));
+  moneyLag = runLag(s.lines.filter((l) => l.ok && l.running && l.twinOf === undefined).map((l) => ({ tph: l.tph[1], lengthM: l.lengthM, cars: l.cars, oneWayS: l.roundTrip[1] / 2 - l.turnaround })));
   // a line gaining its first train or losing its last changes the draw order (T-533)
   const running = s.lines.filter((l) => l.ok && runsTrains(l)).map((l) => l.id).join();
   const r = s.render;

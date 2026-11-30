@@ -74,6 +74,11 @@ impl Network {
         (0..self.line_count() as u32).find(|&t| self.line_ok(t) && self.line_twin_of(t) == Twin::Of(l))
     }
 
+    /// The lines whose figures add up to line `l`'s, itself first, then its hidden twin if one is made (T-5001).
+    pub fn line_shares(&self, l: u32) -> Vec<u32> {
+        std::iter::once(l).chain(self.twin_line(l)).collect()
+    }
+
     /// Whether `l` is a hidden twin.
     pub fn is_twin(&self, l: u32) -> bool {
         matches!(self.line_twin_of(l), Twin::Of(_))

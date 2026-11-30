@@ -874,14 +874,16 @@ export interface ClockLine {
   ok: boolean;
   running: boolean;
   broken: boolean;
+  /** trains an hour per level; a line on both pairs of quad track has its hidden twin's added (`TrackApi::line_totals`, T-5001) */
   tph: [number, number, number];
   cars: number;
   /** the train length the player set, cars, 0 for the most its shortest platform fits (T-733) */
   carsSet: number;
   lengthM: number;
   roundTrip: [number, number, number];
+  /** trains needed per level, the whole line's (as `tph`) */
   trains: [number, number, number];
-  /** headway in seconds per level when the trains follow it (T-625), else null */
+  /** headway in seconds per level when the trains follow it (T-625), else null; the whole line's */
   auto: [number, number, number] | null;
   delay: [number, number, number];
   dwell: number;
@@ -920,7 +922,7 @@ export interface ClockLine {
   fast: boolean;
   /** a line on tram track (T-2926) */
   tram: boolean;
-  /** its share of the upkeep of the track and stations it uses, US$M a game day (T-867) */
+  /** its share of the upkeep of the track and stations it uses, US$M a game day (T-867), its hidden twin's with it */
   upkeep: number;
   /** per stretch between stops of run 0: top speed reached, the limit there (km/h), what sets
    * the limit (`TrackApi::line_stretch_speeds`, T-817) */
@@ -965,8 +967,8 @@ export interface ClockLine {
   /** T-3521: the line's trains an hour on weekends, high, medium, low, as settled for them
    * (`TrackApi::line_tph_rest`) */
   restTph?: number[];
-  /** T-3333: the switch to run on both pairs of quad track is on: 1 it runs on both (its counts,
-   * rates and headways are one pair's, its hidden twin runs the other), 2 on one pair for now
+  /** T-3333: the switch to run on both pairs of quad track is on: 1 it runs on both (its hidden twin runs the
+   * other pair; the figures here are the whole line's), 2 on one pair for now
    * (`TrackApi::line_pairs`) */
   pairs?: 1 | 2;
   /** T-3333: a hidden twin, the line it runs the other pair for (`TrackApi::line_twin_of`) */

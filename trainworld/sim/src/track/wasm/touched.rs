@@ -104,7 +104,7 @@ impl TrackApi {
             self.line_fast(l), self.line_tram(l), self.line_loop(l), self.line_one_way(l), self.line_one_way_by_track(l), self.line_limit(l),
             self.line_fare_dist(l), self.line_weekend_in(l, most), self.line_tph_rest(l), self.line_shift(l), self.line_period_count(l), self.line_periods_own(l),
             self.line_tph_by_period(l), self.line_hours(l), self.line_hours_own(l), self.line_row_headways(l), self.line_rows(l), self.line_row_trains(l),
-            self.line_row_weekend_in(l, most), self.line_pairs(l), self.line_twin_of(l));
+            self.line_row_weekend_in(l, most), self.line_pairs(l), self.line_twin_of(l), self.line_totals(l));
         self.stamp_phases(l, &mut h);
         h.0
     }

@@ -59,11 +59,42 @@ impl TrackApi {
         self.w.net.twin_line(line).map_or(-1, |t| t as i32)
     }
 
+    /// Line `line`'s settled trains and its trains an hour at high, medium and low demand (`lines_info`'s
+    /// columns), the line and its hidden twin added up: the whole line as its panel shows it (T-5001). Six
+    /// numbers, empty for no line.
+    pub fn line_totals(&self, line: u32) -> Vec<f64> {
+        let n = &self.w.net;
+        if !n.line_ok(line) {
+            return vec![];
+        }
+        let mut out = vec![0.0; 6];
+        for l in n.line_shares(line) {
+            for (k, t) in self.line_trains_now(l as usize).into_iter().enumerate() {
+                out[k] += t as f64;
+            }
+            for (k, t) in n.rows_of(n.line_tph[l as usize]).into_iter().enumerate() {
+                out[3 + k] += t as f64;
+            }
+        }
+        out
+    }
+
     /// The line a hidden twin runs the other pair for, else -1.
     pub fn line_twin_of(&self, line: u32) -> i32 {
         match self.w.net.line_twin_of(line) {
             Twin::Of(p) if self.w.net.line_ok(line) => p as i32,
             _ => -1,
+        }
+    }
+}
+
+impl TrackApi {
+    /// Line `i`'s trains at each level as the service runs them, else as set (`lines_info`'s).
+    pub(super) fn line_trains_now(&self, i: usize) -> [u32; 3] {
+        let n = &self.w.net;
+        match self.w.svc.lines.get(i).filter(|s| s.ok) {
+            Some(s) => n.rows_of(s.trains),
+            None => n.line_trains[i].unwrap_or([0; 3]),
         }
     }
 }

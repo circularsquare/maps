@@ -439,3 +439,276 @@ fn t3970_a_line_on_a_one_piece_quad_runs_half_its_trains_on_each_pair() {
     apart(&b);
     assert_eq!(save::encode(&b.w.net), bytes);
 }
+
+
+// ---- T-5001: a line's figures as the app reads them, the line and its hidden twin added up
+//
+// Every figure the app used to add a twin's into (trains, headways, rows, upkeep, today) is one number of the line in the
+// sim's export. The digests below were taken from the exports of the line and its twin added up by hand, before the
+// exports gave the whole line; they stay as they are, so a later change to how a share is made (T-4986) can be held to them.
+
+/// A one-piece quad line with its switch on (as t3970's).
+fn piece_line() -> (TrackApi, u32) {
+    use super::draw::TEMPLATE_SIDE;
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e9);
+    a.set_route_tangent(true);
+    let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&ends, &[], 4, false), 0, "{}", a.issues());
+    let e = track_at(&a, 2000.0, 0.0);
+    let mut stops = vec![];
+    for (x, name) in [(500.0, "West"), (2000.0, "Mid"), (3500.0, "East")] {
+        assert_eq!(a.add_station_as(3, e, x, 0.0, 200, name.into(), TEMPLATE_SIDE, 4, x, 0.0), 0, "{}", a.issues());
+        a.settle_owed();
+        let n = &a.w.net;
+        let d = |k: u32| (n.node_x[k as usize] - x).hypot(n.node_y[k as usize]);
+        stops.push((0..n.node_count() as u32).filter(|&k| n.node_ok(k) && n.platform_len(k) > 0).min_by(|&p, &q| d(p).total_cmp(&d(q))).unwrap());
+    }
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &stops, 6, 4, 2, 30.0, 180.0, 0, 0xff0000, "Q".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_pairs(l, true), 0, "{}", a.issues());
+    assert_eq!(a.line_pairs(l), 1, "{:?}", a.line_pairs_why(l));
+    (a, l)
+}
+
+/// An old two-pair quad line (a station beside each stop) with its switch on.
+fn beside_line() -> (TrackApi, u32) {
+    let (mut a, l, _) = quad_line();
+    for x in [500.0, 2000.0, 3500.0] {
+        station(&mut a, x, QUAD_SPACING, "x");
+    }
+    assert_eq!(a.set_line_pairs(l, true), 0, "{}", a.issues());
+    assert_eq!(a.line_pairs(l), 1, "{:?}", a.line_pairs_why(l));
+    (a, l)
+}
+
+/// Fixed riders for the line and its twin (a different crowd on each), counted over a day.
+fn fixed_riders(a: &mut TrackApi, lines: &[(u32, f32)]) {
+    use crate::track::boarding::PERIODS;
+    let (mut riders, mut come) = (vec![1.0f32; PERIODS], vec![]);
+    for &(l, scale) in lines {
+        let n = a.w.net.line_stops(l).len();
+        riders.extend([l as f32, n as f32]);
+        come.extend([l as f32, n as f32]);
+        for p in 0..PERIODS {
+            let x = [200.0f32, 120.0, 100.0, 150.0, 30.0][p] * scale;
+            let (mut on, mut off, mut came) = (vec![0.0f32; 2 * n], vec![0.0f32; 2 * n], vec![0.0f32; 2 * n]);
+            (on[0], off[n - 1], on[1], off[1]) = (x, x, x / 2.0, x / 3.0);
+            (on[n], off[2 * n - 1], came[0], came[n]) = (x / 2.0, x / 2.0, 2.0 * x, x);
+            riders.extend(on.into_iter().chain(off));
+            come.extend(came);
+        }
+    }
+    a.set_riders(riders, 0);
+    a.set_arrivals(come, 0);
+    a.boarding.ensure(&a.w.net, &a.w.svc);
+}
+
+fn rounded(v: impl IntoIterator<Item = f64>) -> String {
+    v.into_iter().map(|x| format!("{:.4}", x)).collect::<Vec<_>>().join(" ")
+}
+
+/// What the app shows of line `l`, as one text: its trains and trains an hour at each level, its headways, its rows' trains and
+/// trains an hour, its weekends, its upkeep, and its day so far.
+fn app_figures(a: &mut TrackApi, l: u32) -> String {
+    use crate::track::boarding::DAY;
+    let t = a.line_twin(l);
+    let mut out = vec![];
+    let totals = a.line_totals(l);
+    // the line's own row and its twin's, added by hand, are what the total is
+    let info = a.lines_info();
+    let row = |id: u32| info.chunks(22).find(|c| c[0] as u32 == id).unwrap().to_vec();
+    let (own, tw) = (row(l), (t >= 0).then(|| row(t as u32)));
+    for k in 0..3 {
+        assert_eq!(totals[k], own[13 + k] + tw.as_ref().map_or(0.0, |r| r[13 + k]), "trains {k}");
+        assert!((totals[3 + k] - own[5 + k] - tw.as_ref().map_or(0.0, |r| r[5 + k])).abs() < 1e-9, "tph {k}");
+    }
+    out.push(format!("trains {}", rounded(totals[..3].to_vec())));
+    out.push(format!("tph {}", rounded(totals[3..].to_vec())));
+    let auto = a.line_auto(l);
+    out.push(format!("auto {}", rounded(auto)));
+    let rows = a.line_rows(l);
+    out.push(format!("rows {}", rounded(rows)));
+    out.push(format!("rowtrains {}", rounded(a.line_row_trains(l).into_iter().map(|x| x as f64))));
+    out.push(format!("weekend {} rest {}", rounded(a.line_weekend(l)), rounded(a.line_tph_rest(l).into_iter().map(|x| x as f64))));
+    let hours = [4.0, 4.0, 4.0, 6.0, 6.0];
+    let up = a.line_upkeep_periods(&hours);
+    let share = |id: u32| up.chunks(2).find(|c| c[0] as u32 == id).map_or(0.0, |c| c[1]);
+    if t >= 0 {
+        assert_eq!(a.w.net.line_shares(l), vec![l, t as u32]);
+        assert!(share(t as u32) > 0.0 && share(l) > share(t as u32), "the twin keeps its own share; the line's has both");
+    }
+    out.push(format!("upkeep {:.6}", share(l)));
+    let day = a.past_day(2.0 * DAY + 23.999 * 3600.0);
+    let mut d = day_of(&day, l).unwrap_or_default();
+    if let Some(b) = (t >= 0).then(|| day_of(&day, t as u32)).flatten() { d.fold(&b); }
+    out.push(format!("today {}", rounded(d.all())));
+    out.join("\n")
+}
+
+/// A line's block of `past_day`'s answer (`readToday` in the app has the layout; the fares come after it, from the clock worker).
+#[derive(Default, Clone)]
+struct Day {
+    riders: f64, full_trains: f64, left: f64, trains_now: f64, full_now: f64, trains: f64, came: f64, crowd: f64,
+    stops: Vec<f64>,
+}
+impl Day {
+    fn all(&self) -> Vec<f64> {
+        let mut v = vec![self.riders, self.full_trains, self.left, self.trains_now, self.full_now, self.trains, self.came, self.crowd];
+        v.extend(&self.stops);
+        v
+    }
+    fn fold(&mut self, b: &Day) {
+        self.riders += b.riders; self.full_trains += b.full_trains; self.left += b.left; self.trains_now += b.trains_now; self.full_now += b.full_now;
+        self.trains += b.trains; self.came += b.came; self.crowd = self.crowd.max(b.crowd);
+        for (k, x) in b.stops.iter().enumerate() { if let Some(s) = self.stops.get_mut(k) { *s += x; } }
+    }
+}
+fn day_of(d: &[f64], id: u32) -> Option<Day> {
+    let (count, mut i) = (d[0] as usize, 1);
+    let mut found = vec![];
+    for _ in 0..count {
+        let (n, spans) = (d[i + 1] as usize, d[i + 6] as usize);
+        let s = i + 7 + 2 * spans;
+        let e = s + n;
+        found.push((d[i] as u32, Day { riders: d[i + 2], full_trains: d[i + 3], left: d[i + 4], trains_now: d[e], full_now: d[e + 1], trains: d[e + 2], came: d[e + 6], crowd: d[e + 7], stops: d[s..e].to_vec() }));
+        i = e + 8;
+    }
+    found.into_iter().find(|f| f.0 == id).map(|f| f.1)
+}
+
+/// The figures to hold the exports to (T-5001): the line's, with its twin's added in.
+fn digest_of(mut a: TrackApi, l: u32, label: &str) -> String {
+    let t = a.line_twin(l) as u32;
+    a.set_cash(1e9);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(a.w.svc.lines[l as usize].running && a.w.svc.lines[t as usize].running, "built and running");
+    fixed_riders(&mut a, &[(l, 1.0), (t, 0.8)]);
+    let mut out = vec![format!("{label}: three rows")];
+    out.push(app_figures(&mut a, l));
+    assert_eq!(a.set_auto_headway(l, 600, 900, 1800), 0, "{}", a.issues());
+    out.push(format!("{label}: headways"));
+    out.push(app_figures(&mut a, l));
+    assert_eq!(a.clear_auto_headway(l), 0, "{}", a.issues());
+    assert_eq!(a.set_line_periods(l, 5), 0, "{}", a.issues());
+    out.push(format!("{label}: five rows"));
+    out.push(app_figures(&mut a, l));
+    out.join("
+")
+}
+
+/// The figures of an old two-pair line (a station beside each stop) and of a line on a one-piece quad, taken before the exports
+/// gave the whole line: trains and trains an hour at each level, headways, rows (round trip, trains, delay, trains an hour on
+/// weekdays and weekends), weekends, the line's upkeep (US$M a day) and its day so far (`past_day`'s block: riders, full trains,
+/// left behind, trains now, full now, trains, came, crowding, then the boardings at each stop), the twin's added in.
+const BESIDE_DIGEST: &str = "beside: three rows\n\
+trains 6.0000 4.0000 2.0000\n\
+tph 28.5237 19.0158 9.5079\n\
+auto \n\
+rows 757.2646 6.0000 0.0000 28.5237 28.5237 757.2646 4.0000 0.0000 19.0158 19.0158 757.2646 2.0000 0.0000 9.5079 9.5079\n\
+rowtrains 6.0000 4.0000 2.0000\n\
+weekend 100.0000 0.0000 6.0000 4.0000 2.0000 0.0000 0.0000 0.0000 rest 28.5237 19.0158 9.5079\n\
+upkeep 0.580000\n\
+today 3780.0000 0.0000 0.0000 4.0000 0.0000 1065.0000 3780.0000 0.0050 2160.0000 540.0000 1080.0000\n\
+beside: headways\n\
+trains 4.0000 3.0000 2.0000\n\
+tph 6.0000 4.0000 2.0000\n\
+auto 600.0000 900.0000 1800.0000\n\
+rows 757.2646 4.0000 0.0000 6.0000 6.0000 757.2646 3.0000 0.0000 4.0000 4.0000 757.2646 2.0000 0.0000 2.0000 2.0000\n\
+rowtrains 6.0000 4.0000 2.0000\n\
+weekend 100.0000 0.0000 6.0000 4.0000 2.0000 0.0000 0.0000 0.0000 rest 6.0000 4.0000 2.0000\n\
+upkeep 0.580000\n\
+today 3780.0000 0.0000 0.0000 4.0000 0.0000 1065.0000 3780.0000 0.0050 2160.0000 540.0000 1080.0000\n\
+beside: five rows\n\
+trains 6.0000 4.0000 2.0000\n\
+tph 28.5237 19.0158 9.5079\n\
+auto \n\
+rows 757.2646 6.0000 0.0000 28.5237 28.5237 757.2646 6.0000 0.0000 28.5237 28.5237 757.2646 6.0000 0.0000 28.5237 28.5237 757.2646 4.0000 0.0000 19.0158 19.0158 757.2646 2.0000 0.0000 9.5079 9.5079\n\
+rowtrains 6.0000 6.0000 6.0000 4.0000 2.0000\n\
+weekend 100.0000 0.0000 6.0000 4.0000 2.0000 0.0000 0.0000 0.0000 rest 28.5237 19.0158 9.5079\n\
+upkeep 0.580000\n\
+today 3780.0000 0.0000 0.0000 4.0000 0.0000 1065.0000 3780.0000 0.0050 2160.0000 540.0000 1080.0000";
+
+const PIECE_DIGEST: &str = "piece: three rows\n\
+trains 6.0000 4.0000 2.0000\n\
+tph 24.7878 18.1370 9.3730\n\
+auto \n\
+rows 871.4019 6.0000 114.1372 24.7878 24.7878 793.9577 4.0000 36.6930 18.1370 18.1370 768.1817 2.0000 10.9058 9.3730 9.3730\n\
+rowtrains 6.0000 4.0000 2.0000\n\
+weekend 100.0000 0.0000 6.0000 4.0000 2.0000 0.0000 0.0000 0.0000 rest 24.7878 18.1370 9.3730\n\
+upkeep 0.430000\n\
+today 3780.0000 0.0000 0.0000 2.0000 0.0000 952.0000 3780.0000 0.0053 2160.0000 540.0000 1080.0000\n\
+piece: headways\n\
+trains 4.0000 3.0000 2.0000\n\
+tph 6.0000 4.0000 2.0000\n\
+auto 600.0000 900.0000 1800.0000\n\
+rows 763.2649 4.0000 6.0000 6.0000 6.0000 757.2646 3.0000 0.0000 4.0000 4.0000 757.2646 2.0000 0.0000 2.0000 2.0000\n\
+rowtrains 6.0000 4.0000 2.0000\n\
+weekend 100.0000 0.0000 6.0000 4.0000 2.0000 0.0000 0.0000 0.0000 rest 6.0000 4.0000 2.0000\n\
+upkeep 0.430000\n\
+today 3780.0000 0.0000 0.0000 2.0000 0.0000 952.0000 3780.0000 0.0053 2160.0000 540.0000 1080.0000\n\
+piece: five rows\n\
+trains 6.0000 4.0000 2.0000\n\
+tph 24.7878 18.1370 9.3730\n\
+auto \n\
+rows 871.4015 6.0000 114.1369 24.7878 24.7878 871.4015 6.0000 114.1369 24.7878 24.7878 871.4015 6.0000 114.1369 24.7878 24.7878 793.9577 4.0000 36.6930 18.1370 18.1370 768.1817 2.0000 10.9058 9.3730 9.3730\n\
+rowtrains 6.0000 6.0000 6.0000 4.0000 2.0000\n\
+weekend 100.0000 0.0000 6.0000 4.0000 2.0000 0.0000 0.0000 0.0000 rest 24.7878 18.1370 9.3730\n\
+upkeep 0.430000\n\
+today 3780.0000 0.0000 0.0000 2.0000 0.0000 952.0000 3780.0000 0.0053 2160.0000 540.0000 1080.0000";
+
+#[test]
+fn t5001_a_line_on_both_pairs_gives_its_whole_figures() {
+    let (a, l) = beside_line();
+    assert_eq!(digest_of(a, l, "beside"), BESIDE_DIGEST);
+    let (a, l) = piece_line();
+    assert_eq!(digest_of(a, l, "piece"), PIECE_DIGEST);
+}
+
+/// `lines_info` is still one row a line (the twin has its own: demand, drawing and the timetable read it), and a line with no
+/// twin is its own total.
+#[test]
+fn t5001_lines_info_stays_one_row_a_line() {
+    let (mut a, l) = beside_line();
+    let t = a.line_twin(l) as u32;
+    let info = a.lines_info();
+    let own = |id: u32| info.chunks(22).find(|c| c[0] as u32 == id).unwrap()[13..16].to_vec();
+    assert_eq!(own(l), vec![3.0, 2.0, 1.0], "one pair's trains");
+    assert_eq!(own(t), vec![3.0, 2.0, 1.0]);
+    assert_eq!(a.line_totals(l)[..3], [6.0, 4.0, 2.0], "the line's total has both");
+    assert_eq!(a.line_totals(t)[..3], [3.0, 2.0, 1.0], "a twin is its own total");
+    assert_eq!(a.set_line_pairs(l, false), 0, "{}", a.issues());
+    assert_eq!(a.line_totals(l)[..3], [6.0, 4.0, 2.0], "no twin: the line's own");
+}
+
+/// The two lines as an old save holds them: before a share is a line row of its own (T-4986), a hidden twin is saved as one
+/// (`LTW1`). Stored so the later stages can hold their loading to the same figures.
+const SAVES: [(&str, &[u8]); 2] = [("beside", include_bytes!("twin_saves/beside.save")), ("piece", include_bytes!("twin_saves/piece.save"))];
+
+fn saves_path(name: &str) -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/track/wasm/twin_saves").join(format!("{name}.save"))
+}
+
+/// Writes the fixtures above, from a line made as the tests above make them (run once, with --ignored).
+#[test]
+#[ignore]
+fn t5001_write_the_old_format_saves() {
+    for (name, (a, _)) in [("beside", beside_line()), ("piece", piece_line())] {
+        let bytes = save::encode(&a.w.net);
+        assert!(bytes.windows(4).any(|w| w == b"LTW1"));
+        std::fs::create_dir_all(saves_path(name).parent().unwrap()).unwrap();
+        std::fs::write(saves_path(name), bytes).unwrap();
+    }
+}
+
+#[test]
+fn t5001_an_old_save_loads_to_the_same_figures() {
+    for (name, bytes) in SAVES {
+        let mut a = TrackApi::new(-73.985, 40.758, true);
+        assert!(a.load(bytes), "{name}");
+        let l = (0..a.w.net.line_count() as u32).find(|&l| a.w.net.line_ok(l) && !a.w.net.is_twin(l)).unwrap();
+        assert_eq!(a.line_pairs(l), 1, "{name}: {:?}", a.line_pairs_why(l));
+        assert!(a.line_twin(l) >= 0);
+        assert_eq!(digest_of(a, l, name), if name == "beside" { BESIDE_DIGEST } else { PIECE_DIGEST }, "{name}");
+    }
+}

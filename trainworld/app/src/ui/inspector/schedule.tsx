@@ -26,7 +26,7 @@ import { pendingLabel } from "../../game/lineFigures";
 import { headwaysFor, lineKind, makeDefaultHeadway, newHeadway, applyDefaultHeadway } from "../../game/newHeadway";
 import { liveMoney, moneyState, type MoneyState } from "../../game/money";
 import { demandView, lineFiguresIn } from "../../game/demand";
-import { AUTO_SLACK, autoTrainsFor, headwayFromMinutes, nextHeadway, pairRows, refusedForCash, restHeadwayStep, restRowTphShown, rowCount, rowHeadwayShown, rowTrainsShown, rowWeekendShown, knock, setHours, setRowAuto, setRowCount, setRowHeadway, setRowWeekendCount, setRowWeekendShare, setWeekendShareAll, stepRowCount, stepRowHeadway, stepRowWeekendCount, stepRowWeekendHeadway, trainCap, typeRowWeekendHeadway, world, MAX_TYPED_VEHICLES, WEEKEND_SHARE_STEP } from "../../game/world";
+import { AUTO_SLACK, autoTrainsFor, headwayFromMinutes, nextHeadway, refusedForCash, restHeadwayStep, restRowTphShown, rowCount, rowHeadwayShown, rowTrainsShown, rowWeekendShown, knock, setHours, setRowAuto, setRowCount, setRowHeadway, setRowWeekendCount, setRowWeekendShare, setWeekendShareAll, stepRowCount, stepRowHeadway, stepRowWeekendCount, stepRowWeekendHeadway, trainCap, typeRowWeekendHeadway, world, MAX_TYPED_VEHICLES, WEEKEND_SHARE_STEP } from "../../game/world";
 import { Icon, Row, Segmented, shakeEl, Stepper } from "../widgets";
 import { demandPending, Spinner } from "../Spinner";
 import { composing } from "../keys";
@@ -115,12 +115,9 @@ function rowsFigs(st: LineStats): RowsOf {
   const r = st.rows, n = rowCount(st);
   return { n, rows: rowsOf(n), trip: r ? r.roundTrip : st.roundTripByLevel, settled: r ? r.trains : st.trainsNeeded, autoSettled: r ? r.auto : st.autoS };
 }
-/** Row `i`'s trains an hour on weekdays, with a hidden twin's (T-3333). */
+/** Row `i`'s trains an hour on weekdays. */
 function rowTph(l: LineInput, st: LineStats, i: number): number {
-  const w = world.value;
-  if (st.rows && w) return pairRows(w, st)!.tph[i] ?? 0;
-  const d = DEMANDS[i], twin = st.twin ? w?.save.lines.find((x) => x.id === st.twin) : undefined;
-  return l.tph[d] + (twin?.tph[d] ?? 0);
+  return st.rows ? st.rows.tph[i] ?? 0 : l.tph[DEMANDS[i]];
 }
 
 /** Why a count's headway differs from the same count's in another row: this row's round trip is over 5% longer than the
@@ -163,7 +160,6 @@ function LevelCells({ l, st, lev, auto, limits }: { l: LineInput; st: LineStats;
   const k = loop ? 2 : 1;
   if (!auto) {
     const over = limit !== null && counts[lev] > 0 && counts[lev] - trip / limit.s > 0.01;
-    // T-3333: a line on both pairs: its hidden twin's trains an hour too
     const tph = countPending ? (trip > 0 ? (counts[lev] * 3600) / trip : 0) : rowTph(l, st, lev);
     // T-3165: one train more than the track lets run, so one is held and the held messages show
     const cap = trainCap(st, trip, limit?.capS ?? null);

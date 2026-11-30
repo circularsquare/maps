@@ -264,13 +264,13 @@ impl TrackApi {
                 Some(s) => {
                     out.push(s.runs[0].len);
                     out.extend(n.rows_of(s.round_trip));
-                    out.extend(n.rows_of(s.trains).iter().map(|&t| t as f64));
+                    out.extend(self.line_trains_now(i).map(|t| t as f64));
                     out.extend(n.rows_of(s.delay));
                     out.extend([n.line_dwell[i] as f64, n.line_turn[i] as f64, s.cars as f64]);
                 }
                 None => {
                     out.extend([0.0; 4]);
-                    out.extend(n.line_trains[i].unwrap_or([0; 3]).iter().map(|&t| t as f64));
+                    out.extend(self.line_trains_now(i).map(|t| t as f64));
                     out.extend([0.0; 3]);
                     out.extend([n.line_dwell[i] as f64, n.line_turn[i] as f64, 0.0]);
                 }

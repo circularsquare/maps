@@ -1511,9 +1511,12 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   station beside it, the stops no track joins on the other pair, a route that turns elsewhere, an unbuilt pair) until
   an edit lets it run on both again. Off: the twin goes and the line takes the whole line's trains. Capacity,
   timetables, boarding, money and demand see two lines; demand's stations within 100 m are one, so riders see one line
-  at the combined frequency. The app keeps both rows (every sum counts the twin) and leaves the twin out of every list
-  (`listedLines`); a click on its train or track selects the line; the line's panel shows the two pairs' trains, headway,
-  past 24 hours, running cost and upkeep together (`pairStats`, `foldTwins`, `upkeepToday`). Saved in the `LTW1` block
+  at the combined frequency. The app keeps both rows and leaves the twin out of every list
+  (`listedLines`); a click on its train or track selects the line. The line's figures arrive as the whole line's: its trains
+  and trains an hour (`line_totals`), headways (`line_auto`), rows' trains and trains an hour (`line_rows`) and upkeep
+  (`line_upkeep_periods`) are the two pairs' added up in the sim, and the clock worker adds the twin's past 24 hours and fares
+  into the line's (`foldTwinDays`); `lines_info` stays one row a line, as demand, boarding and the timetable read it. Only the
+  running cost is still added in the app (`runningToday`: it comes from each pair's own length and solved service). Saved in the `LTW1` block
   (count, then line index and kind: 1 on one pair for now, 2 on both, 3 a twin with its line's index), save level 17;
   old saves load with none.
 - **Lines**: ordered stops, plus the exact path between them stored as edges with a direction, so

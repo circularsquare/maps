@@ -556,7 +556,7 @@ export function today(): Float64Array {
   // T-2793: while the account works through new riders a line can have a new account for one kind of day and none yet
   // for yesterday's, and its past 24 hours would read only today so far: the last answer stands until it has finished
   if (todayLast && api!.boarding_step(0)) return todayLast.data.slice();
-  const data = packDays(pastDays(now));
+  const data = packDays(foldTwinDays(api!, pastDays(now)));
   todayLast = { key, data };
   return data.slice();
 }
@@ -598,6 +598,35 @@ function pastDays(now: number): LineDay[] {
     for (const id of faresKept.keys()) if (!ids.has(id)) faresKept.delete(id);
   }
   return out;
+}
+
+/** T-3333: a line run on both pairs counts its hidden twin's riders, trains and fares as its own (the twin's stop k is the
+ * station beside the line's stop k), so the panels read the whole line; the twin's entry goes (T-5001). A twin whose line has
+ * no entry takes the line's place. The sim's blocks stay one to a line (demand, the boarding account and the timetable read
+ * the twin as a line), and the fares come from the demand income of each, so the two are added here, where both are in hand. */
+function foldTwinDays(a: TrackApi, days: LineDay[]): LineDay[] {
+  let at: Map<number, number> | null = null, gone: Set<number> | null = null;
+  for (const b of days) {
+    const p = a.line_twin_of(b.id);
+    if (p < 0) continue;
+    at ??= new Map(days.map((d, k) => [d.id, k]));
+    (gone ??= new Set()).add(b.id);
+    const k = at.get(p);
+    if (k === undefined) { days[at.get(b.id)!] = { ...b, block: Float64Array.from(b.block, (x, j) => (j === 0 ? p : x)) }; gone.delete(b.id); continue; }
+    days[k] = addDays(days[k], b);
+  }
+  return gone ? days.filter((d) => !gone!.has(d.id)) : days;
+}
+/** `a`'s block, fares and day added to `b`'s as `readToday` reads them; the crowding is the fuller of the two. */
+function addDays(a: LineDay, b: LineDay): LineDay {
+  const x = Float64Array.from(a.block), y = b.block;
+  // (a block's spans come before its stops, so each one's stops and the numbers after them are found by its own)
+  const s = 7 + 2 * x[6], e = s + x[1], t = 7 + 2 * y[6], f = t + y[1];
+  for (const k of [2, 3, 4]) x[k] += y[k];
+  for (const k of [0, 1, 2, 6]) x[e + k] += y[f + k];
+  for (let k = 0; k < x[1]; k++) x[s + k] += k < y[1] ? y[t + k] : 0;
+  x[e + 7] = Math.max(x[e + 7], y[f + 7]);
+  return { id: a.id, block: x, fare: a.fare + b.fare, day: a.day + b.day };
 }
 
 /** T-4281: per line, its fares in each hour of the past 24 (`fareHour`) and over its local day, kept while the hour,

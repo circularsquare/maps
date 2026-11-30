@@ -20,7 +20,7 @@ import { noteEdit } from "./editCap";
 import { asRun, sendingRun } from "./pending";
 import { checkPatches, freshly, freshNow, sameBuilt, worldDiff } from "./worldDiff";
 import { timed } from "./stepTimes";
-import type { Demand, KeepInput, LineId, LineInput, LineStats, RowFigs, Save, StationInput, WorldView } from "./types";
+import type { Demand, KeepInput, LineId, LineInput, LineStats, Save, StationInput, WorldView } from "./types";
 import { DEMAND_INDEX, DEMANDS, loopHalves } from "./types";
 
 export const world = signal<WorldView | null>(null);
@@ -184,8 +184,8 @@ export const pendingTrains = signal<ReadonlyMap<LineId, [number, number, number]
 
 /** A line's trains on the entire line per demand level, as the player last set them. */
 export function trainsShown(id: LineId): [number, number, number] | null {
-  const w = world.value, st = w?.lineStats[id];
-  return pendingTrains.value.get(id) ?? (st ? pairStats(w!, st).trainsNeeded as [number, number, number] : null);
+  const st = world.value?.lineStats[id];
+  return pendingTrains.value.get(id) ?? (st ? st.trainsNeeded : null);
 }
 
 /** Step a line's trains for one demand level, `by` from what it shows now (T-229). Clicks while an
@@ -445,7 +445,7 @@ function folded<V>(pending: Signal<ReadonlyMap<LineId, V>>, send: (id: LineId, v
 }
 
 const sendTrainCounts = folded(pendingTrains, async (id, trains) => {
-  const w = world.peek(), st = w?.lineStats[id], had = st && pairStats(w!, st).trainsNeeded;
+  const st = world.peek()?.lineStats[id], had = st?.trainsNeeded;
   const a = await edit({ op: "setTrainCount", line: num(id), trains }, false, true);
   noteAnswer(id, a, trains, had);
   return a.ok;
@@ -453,19 +453,17 @@ const sendTrainCounts = folded(pendingTrains, async (id, trains) => {
 /** T-4021: the load's cap lowering of a line (game/capLoad.ts): each level takes the lesser of its count and `caps` (null:
  * none). The counts are read here, after the answers it waited for, and shown at once as a player's are: a click made
  * while the edit is out steps from them (the stepper sends whole counts, so one made from the old count wrote it back, and
- * nothing lowered the line again). A line whose count the player has out is theirs. A hidden twin's pair shows the
- * pair's total, which these are not, so a paired line is not shown. */
+ * nothing lowered the line again). A line whose count the player has out is theirs. */
 export async function capTrainCounts(l: { id: LineId; num: number }, caps: readonly (number | null)[]): Promise<void> {
   const st = world.peek()?.lineStats[l.id];
   if (!st || pendingTrains.peek().has(l.id)) return;
   const to = st.trainsNeeded.map((n, lev) => Math.min(n, caps[lev] ?? n)) as [number, number, number];
   if (to.every((n, lev) => n === st.trainsNeeded[lev])) return;
-  const shown = !st.twin;
-  if (shown) pendingTrains.value = new Map(pendingTrains.peek()).set(l.id, to);
+  pendingTrains.value = new Map(pendingTrains.peek()).set(l.id, to);
   try {
     await edit({ op: "setTrainCount", line: l.num, trains: to, unrecorded: true }, true, true);
   } finally {
-    if (shown && pendingTrains.peek().get(l.id) === to) {
+    if (pendingTrains.peek().get(l.id) === to) {
       const q = new Map(pendingTrains.peek());
       q.delete(l.id);
       pendingTrains.value = q;
@@ -535,8 +533,8 @@ export const pendingHeadway = signal<ReadonlyMap<LineId, [number, number, number
 export function headwayShown(id: LineId): [number, number, number] | null {
   const p = pendingHeadway.value;
   if (p.has(id)) return p.get(id) ?? null;
-  const w = world.value, st = w?.lineStats[id];
-  return st ? pairStats(w!, st).autoS : null;
+  const st = world.value?.lineStats[id];
+  return st ? st.autoS : null;
 }
 
 /** The headway limits (0 is no service) and the step from one headway to the next (T-1872): to the
@@ -680,19 +678,11 @@ function headwayOfTrains(st: LineStats, trip: number, k: number): number {
 // through the row edits (`setRowTrains`, `setRowHeadways`, `rowWeekend`), every value an array in the
 // day's order. The functions below take a row index and pick the way by the line.
 
-/** A line's busiest row's trains (its own, without a hidden twin's): the fleet it runs. */
+/** A line's busiest row's trains: the fleet it runs. */
 export const fleetOf = (st: LineStats): number => Math.max(...(st.rows?.trains ?? st.trainsNeeded));
 
 /** A line's rows as its panels show them (3, 4 or 5). */
 export const rowCount = (st: LineStats | undefined): number => st?.periods ?? 3;
-
-/** A line of four or five rows' figures with its hidden twin's trains added (T-3333, as `pairStats`;
- * the sim's row headways and weekends are whole-line already); undefined for a line of three. */
-export function pairRows(w: WorldView, st: LineStats): RowFigs | undefined {
-  const r = st.rows, tw = r && st.twin ? w.lineStats[st.twin]?.rows : undefined;
-  if (!r || !tw) return r;
-  return { ...r, trains: r.trains.map((n, i) => n + (tw.trains[i] ?? 0)), tph: r.tph.map((x, i) => x + (tw.tph[i] ?? 0)) };
-}
 
 const pendingRowTrains = signal<ReadonlyMap<LineId, number[]>>(new Map());
 const pendingRowHeadway = signal<ReadonlyMap<LineId, number[] | null>>(new Map());
@@ -700,10 +690,10 @@ const pendingRowWeekend = signal<ReadonlyMap<LineId, WeekendRows>>(new Map());
 
 /** A line's trains per row as the player last set them (`trainsShown` for a line of three). */
 export function rowTrainsShown(id: LineId): number[] | null {
-  const w = world.value, st = w?.lineStats[id];
+  const st = world.value?.lineStats[id];
   if (!st?.rows) return trainsShown(id);
   const p = pendingRowTrains.value.get(id);
-  return p && p.length === st.periods ? p : pairRows(w!, st)!.trains;
+  return p && p.length === st.periods ? p : st.rows.trains;
 }
 
 /** A line's headways per row as last set, or null on counts (`headwayShown` for a line of three). */
@@ -1177,16 +1167,3 @@ export const lineIndicesAt = (w: WorldView) => lookup(w.save.lines, "lineIndices
 export const lineById = (id: LineId) => (world.value ? linesById(world.value).get(id) : undefined);
 export const linesAt = (station: string) => (world.value ? linesAtMap(world.value).get(station) : undefined) ?? [];
 
-const paired = new WeakMap<LineStats, { twin: LineStats; v: LineStats }>();
-/** T-3333: a line run on both pairs of quad track as its panel shows it: its hidden twin's trains added
- * to its own and the headway the two keep together (each pair runs twice as long). Its edits take the
- * same whole-line figures (`TrackApi.set_train_counts`, `set_auto_headway`). Other lines as they are. */
-export function pairStats(w: WorldView, st: LineStats): LineStats {
-  const tw = st.twin ? w.lineStats[st.twin] : undefined;
-  if (!tw) return st;
-  const had = paired.get(st);
-  if (had && had.twin === tw) return had.v;
-  const v: LineStats = { ...st, trainsNeeded: [0, 1, 2].map((k) => st.trainsNeeded[k] + tw.trainsNeeded[k]) as [number, number, number], autoS: st.autoS ? st.autoS.map((h) => h / 2) as [number, number, number] : null };
-  paired.set(st, { twin: tw, v });
-  return v;
-}

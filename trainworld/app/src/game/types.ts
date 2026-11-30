@@ -287,7 +287,7 @@ export interface LineStats {
   fast: boolean;
   /** a line on tram track (T-2926) */
   tram: boolean;
-  /** its share of the upkeep of the track and stations it uses, US$ a game day (T-867) */
+  /** its share of the upkeep of the track and stations it uses, US$ a game day (T-867), its hidden twin's with it */
   upkeep: number;
   /** per stretch between stops, run 0: the top speed reached and the limit there, km/h, and what
    * sets the limit (0 the trains, 1 ordinary track, 2 curves) */
@@ -347,8 +347,7 @@ export interface LineStats {
   /** T-3521: trains an hour on weekends, high, medium, low (`ClockLine.restTph`) */
   restTph?: number[];
   /** T-3333: the switch to run on both pairs of quad track is on: 1 it runs on both (the figures here
-   * are its own pair's; its hidden twin, `twin`, runs the other, and its panel adds the two), 2 on one
-   * pair for now */
+   * are the whole line's; its hidden twin, `twin`, runs the other pair), 2 on one pair for now */
   pairs?: 1 | 2;
   twin?: LineId;
   /** T-3333: a hidden twin, the line it runs the other pair for */
@@ -374,7 +373,7 @@ export interface RowFigs {
   /** trains the service runs (as `LineStats.trainsNeeded`) */
   trains: number[];
   delay: number[];
-  /** trains an hour on weekdays; on weekends with a hidden twin's (as `restTph`) */
+  /** trains an hour on weekdays, a hidden twin's with it (as `restTph` on weekends) */
   tph: number[];
   restTph: number[];
   /** headway in seconds when the trains follow it, else null (as `autoS`) */

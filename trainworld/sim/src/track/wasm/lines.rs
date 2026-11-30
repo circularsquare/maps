@@ -35,6 +35,9 @@ impl TrackApi {
     }
 }
 
+/// T-3542: the numbers `line_rows` gives per row (workers/clockClient.ts `rowFigsOf`).
+const ROW_FIGS: usize = 5;
+
 /// T-2987: the lowest speed limit a rail line can be given, km/h.
 const LINE_LIMIT_MIN: u32 = 40;
 
@@ -1192,11 +1195,23 @@ impl TrackApi {
     }
     /// T-3542: line `id`'s figures per row in the day's order (`line_period_count` rows), `ROW_FIGS`
     /// numbers each: round trip s, trains the service runs, capacity delay over the round trip s,
-    /// trains an hour on weekdays, and on weekends with its hidden twin's (as `line_tph_rest`). A row
-    /// over several slots (rush; a row of three in a game of five) shows the longest round trip, the
-    /// most trains and delay, and the fewest trains an hour (its longest headway) of them. Empty for
-    /// no line.
+    /// trains an hour on weekdays, and on weekends. A row over several slots (rush; a row of three
+    /// in a game of five) shows the longest round trip, the most trains and delay, and the fewest
+    /// trains an hour (its longest headway) of them. A line on both pairs adds its hidden twin's
+    /// trains and trains an hour to its own (T-5001). Empty for no line.
     pub fn line_rows(&self, id: u32) -> Vec<f64> {
+        let mut out = self.line_rows_of(id);
+        for t in self.w.net.line_shares(id).into_iter().skip(1) {
+            let twin = self.line_rows_of(t);
+            for (i, x) in out.iter_mut().enumerate() {
+                // the trains and the weekdays' trains an hour; the weekends' already have the twin's (`line_tph_rest`)
+                if matches!(i % ROW_FIGS, 1 | 3) { *x += twin.get(i).copied().unwrap_or(0.0); }
+            }
+        }
+        out
+    }
+    /// `line_rows` of the line alone, a hidden twin's figures not added.
+    fn line_rows_of(&self, id: u32) -> Vec<f64> {
         let (net, l) = (&self.w.net, id as usize);
         if !net.line_ok(id) { return vec![] }
         let svc = self.svc_line(l as u32);
@@ -1282,10 +1297,13 @@ impl TrackApi {
         self.run(Op::Batch(vec![Op::Weekend { id, weekend }, Op::Extra { id, x }]))
     }
 
-    /// The line's headways in seconds per level when its counts follow them, else empty (T-625).
+    /// The line's headways in seconds per level when its counts follow them, else empty (T-625). A line on both
+    /// pairs gives the headway its two share (each pair runs twice as long; T-5001).
     pub fn line_auto(&self, id: u32) -> Vec<f64> {
-        if !self.w.net.line_ok(id) { return vec![]; }
-        self.w.net.line_auto[id as usize].map_or(vec![], |a| a.iter().map(|&s| s as f64).collect())
+        let net = &self.w.net;
+        if !net.line_ok(id) { return vec![]; }
+        let k = net.line_shares(id).len() as f64;
+        net.line_auto[id as usize].map_or(vec![], |a| a.iter().map(|&s| s as f64 / k).collect())
     }
 
     // ---- undo

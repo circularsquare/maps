@@ -19,7 +19,7 @@ import { stationZone } from "./listScope";
 import { playedSeconds, TRAINSFAN_HOURS, trainsfanReached } from "./hoursPlayed";
 import { moneyState } from "./money";
 import { marketOff } from "./ui";
-import { foldTwins, readToday, runningToday, upkeepToday } from "./today";
+import { readToday, runningToday, upkeepToday } from "./today";
 import { weekdayOf } from "./days";
 import { stationsById, world } from "./world";
 import { builtCitiesOf, RIDES_PER_PERSON, sumModes } from "./worldTotals";
@@ -590,7 +590,6 @@ effect(() => {
     const w = world.peek();
     if (!raw || !w || gameStamp.peek() !== g) return;
     const t = readToday(raw);
-    if (w.twins.size) foldTwins(t, w.twins);
     let best: Detail | null = null, pearl: Detail | null = null, ferry: Detail | null = null;
     for (const { l, st } of runningLines(w, true)) {
       const d = t.get(l.id);
