@@ -1527,6 +1527,16 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   leaves from (`closes_on_track`, checked by `check_route` where two or more serve that way). The return run is the
   partner lookup only where that stops at run 1's picks, else it is routed to them (`partner_return`). A way change
   never moves a line silently: the question lists it (above).
+- **Exact stops** (T-3980, stage 11a of notes/T-3444-design/04-stops.md; `LineData::exact`, `TrackApi::set_line_exact`,
+  saved in `LXS1`, notes/T-3980.md): a rail line can be switched to exact stops, its stops as stop points in running order,
+  out and back (`TrackApi::line_visits`: per visit the run, the stop's place in the list, the station the run stops at there
+  and whether it stops or goes by). A stop point is what a run already has: the station it stops at (the stop's own
+  platform, a stored pick, a one-way stop's side, `plats`), so the switch is one undoable edit that changes no run,
+  stop time, path or demand array, and switching back restores the line's data exactly. What exact changes is that
+  the line keeps the order it has (`LineData::keeps_order`: no stop edit or reroute pass puts its stops in a straighter
+  one), as a line ordered by hand does. No bus, ferry or hidden twin line is exact; a copy of an exact line is. Left for
+  later (T-4896, T-3981): clicks on a stop point's circle, two runs that share no order (demand packs them as two
+  one-way lines), a station stopped at twice.
 - **Boarding-only and disembarking-only stops** (T-4013, a player's request; `LineData::only`, `TrackApi::set_stop_only`,
   notes/T-4013.md): a stop of a rail line (train or tram) can be kept to boarding only (riders get on, never off) or
   disembarking only (off, never on), on both runs; trains still stop and stand the dwell there. Kept per station of

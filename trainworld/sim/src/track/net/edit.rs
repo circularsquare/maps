@@ -387,6 +387,7 @@ impl Network {
                 self.line_cars[i] = d.cars;
                 self.line_fast[i] = d.fast;
                 self.line_hand[i] = d.hand && d.bus.is_none() && d.ferry.is_none();
+                self.line_exact[i] = d.exact && d.bus.is_none() && d.ferry.is_none() && !matches!(d.twin, super::twin::Twin::Of(_));
                 self.line_ones[i] = if d.bus.is_some() || d.ferry.is_some() { vec![] } else { d.ones.iter().copied().filter(|x| d.stops.contains(&x.0)).collect() };
                 self.line_picks[i] = if d.bus.is_some() || d.ferry.is_some() { vec![] } else { crate::track::perdir::tidy_picks(&d.picks, &d.stops, &d.ones) };
                 self.line_plats[i] = if d.bus.is_some() || d.ferry.is_some() { vec![] } else { super::tidy_plats(&d.plats, &d.stops) };
@@ -419,6 +420,7 @@ impl Network {
                 self.line_alive[i] = false;
                 self.line_day[i] = 0;
                 self.line_hand[i] = false;
+                self.line_exact[i] = false;
                 self.line_ones[i].clear();
                 self.line_picks[i].clear();
                 self.line_plats[i].clear();

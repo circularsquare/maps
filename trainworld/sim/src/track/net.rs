@@ -482,15 +482,25 @@ pub struct LineData {
     /// T-3758: its rides pay the distance fare where the game has fare zones (else zone fares).
     /// Saved in `LFD1`.
     pub fare_dist: bool,
+    /// T-3980 (stage 11a of notes/T-3444-design/04-stops.md): the player switched the line to exact stops, its stops
+    /// as stop points in running order (`TrackApi::line_visits`). It keeps the order it has (`keeps_order`) and the
+    /// stop each way stops at (`picks`, `plats`, `ones`), which are its stop points. Saved in `LXS1`.
+    pub exact: bool,
 }
 
 impl LineData {
+    /// T-2895, T-3980: no stop edit puts the stops in another order (`straighten`, `legs::ordered`): the player set
+    /// it, or the line is exact.
+    pub fn keeps_order(&self) -> bool {
+        self.hand || self.exact
+    }
+
     /// Whether `o` runs the same service: everything but the stops and path they run over (and what hangs on
     /// those). An edit that keeps it sets no rates, so none is owed a settle (`sets_rates`) and `set_line`
     /// leaves the rates as they are.
     pub fn same_service(&self, o: &LineData) -> bool {
         // (T-3960: a stop's way picks follow its stops, as a station placed on running track moves them)
-        let bare = |d: &LineData| LineData { stops: vec![], path: vec![], ones: vec![], picks: vec![], plats: vec![], only: vec![], day: 0, ..d.clone() };
+        let bare = |d: &LineData| LineData { stops: vec![], path: vec![], ones: vec![], picks: vec![], plats: vec![], only: vec![], day: 0, exact: false, ..d.clone() };
         bare(self) == bare(o)
     }
 
@@ -1010,6 +1020,8 @@ pub struct Network {
     pub line_alive: Vec<bool>,
     pub line_day: Vec<u32>,
     pub line_hand: Vec<bool>,
+    /// T-3980: per line, whether it is on exact stops (`LineData::exact`).
+    pub line_exact: Vec<bool>,
     /// T-3711: per line, its one-way stops the player set (`LineData::ones`).
     pub line_ones: Vec<Vec<(u32, u8)>>,
     /// T-3960: per line, its stored way picks (`LineData::picks`).

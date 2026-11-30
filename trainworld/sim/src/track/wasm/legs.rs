@@ -176,19 +176,23 @@ pub(super) fn sorted(net: &Network, stops: &[u32], memo: &mut HopMemo, rules: St
     flatten(net, &s, &legs, memo, rules)
 }
 
+/// The stops and path a simple rail line has once `ordered` is applied to it, None where that is what it has: a load
+/// rewrites a line that is not hand-ordered to it, so a line that is to stay as it is must not differ (T-3980).
+pub(super) fn straightened(net: &Network, l: u32) -> Option<(Vec<u32>, Vec<PathEntry>)> {
+    let (stops, path) = ordered(net, net.line_stops(l), &mut HopMemo::new(), net.line_rules(l))?;
+    (stops != net.line_stops(l) || path != net.line_path(l)).then_some((stops, path))
+}
+
 /// Every open rail line of a loaded save, not ordered by hand, with its one-way stations where
 /// `ordered` puts them: saved before the rule, a line could reach one only by turning back and
 /// looping the pair. Whether any changed.
 pub(super) fn straighten_legs(net: &mut Network) -> bool {
     let mut changed = false;
     for l in 0..net.line_count() as u32 {
-        if !net.line_ok(l) || net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() || net.line_hand[l as usize] {
+        if !net.line_ok(l) || net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() || net.line_keeps_order(l) {
             continue;
         }
-        let Some((stops, path)) = ordered(net, net.line_stops(l), &mut HopMemo::new(), net.line_rules(l)) else { continue };
-        if stops == net.line_stops(l) && path == net.line_path(l) {
-            continue;
-        }
+        let Some((stops, path)) = straightened(net, l) else { continue };
         let mut d = net.line_data(l).unwrap();
         (d.stops, d.path) = (stops, path);
         changed |= net.set_line(l, Some(d)).is_ok();

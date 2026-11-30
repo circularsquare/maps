@@ -1620,7 +1620,7 @@ fn best_insert_with(net: &Network, line: u32, station: u32, memo: &mut HopMemo, 
         return None;
     }
     // T-3565: a line with one-way stations served once orders them by the track
-    if !net.line_hand[line as usize] {
+    if !net.line_keeps_order(line) {
         if let Some(r) = legs::insert(net, net.line_stops(line), station, memo, rules) {
             return Some(r);
         }
@@ -1650,7 +1650,7 @@ fn best_insert_exact(net: &Network, line: u32, station: u32, memo: &mut HopMemo,
         return None;
     }
     let old = net.line_stops(line);
-    if !net.line_hand[line as usize] {
+    if !net.line_keeps_order(line) {
         if let Some(r) = legs::insert(net, old, station, memo, rules).filter(|r| r.0.contains(&station)) {
             return Some(r);
         }
@@ -2959,3 +2959,6 @@ mod move_tests;
 mod gap_timing_tests;
 #[cfg(test)]
 mod crossover_tests;
+/// T-3980: exact stops.
+#[cfg(test)]
+mod exact_tests;

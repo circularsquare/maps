@@ -172,7 +172,7 @@ impl TrackApi {
             if let Some(w) = net.can_one_stop(p).then(|| side_against(net, station, p)).flatten() {
                 d.ones.push((p, w));
             }
-            let Some((st, path)) = edited_stops(net, &stops, d.hand, d.rules()) else { return self.refuse(Issue::LinePath { line: id }) };
+            let Some((st, path)) = edited_stops(net, &stops, d.keeps_order(), d.rules()) else { return self.refuse(Issue::LinePath { line: id }) };
             (d.stops, d.path) = (st, path);
             if !settle_stops(net, id, &mut d, Some((p, false))) {
                 return self.refuse(Issue::LinePath { line: id });
@@ -182,7 +182,7 @@ impl TrackApi {
             return self.take_stop(id, station);
         }
         stops = d.stops.clone();
-        let Some((st, path)) = edited_stops(net, &stops, d.hand, d.rules()) else { return self.refuse(Issue::LinePath { line: id }) };
+        let Some((st, path)) = edited_stops(net, &stops, d.keeps_order(), d.rules()) else { return self.refuse(Issue::LinePath { line: id }) };
         (d.stops, d.path) = (st, path);
         if !settle_stops(net, id, &mut d, None) {
             return self.refuse(Issue::LinePath { line: id });
@@ -223,7 +223,7 @@ impl TrackApi {
                 return 2;
             };
             let net = &self.w.net;
-            let Some((stops, path)) = edited_stops(net, &stops, d.hand, d.rules()) else {
+            let Some((stops, path)) = edited_stops(net, &stops, d.keeps_order(), d.rules()) else {
                 if !last {
                     continue;
                 }
@@ -259,7 +259,7 @@ impl TrackApi {
             }
             d.plats.retain(|x| !(x.0 == station && x.1 == side));
             d.plats.push((station, side, place));
-            let (stops, path) = edited_stops(net, &d.stops, d.hand, d.rules())?;
+            let (stops, path) = edited_stops(net, &d.stops, d.keeps_order(), d.rules())?;
             (d.stops, d.path) = (stops, path);
             (settle_stops(net, id, &mut d, None) && stops_at_pick(net, &d, station, side, place)).then_some(d)
         };

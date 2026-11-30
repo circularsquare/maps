@@ -53,7 +53,7 @@ impl TrackApi {
         let Some((stops, path)) = edited_stops(&self.w.net, stops, false, StopRules::NONE) else {
             return self.no_route(id, stops);
         };
-        let mut d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([high, medium, low]), auto: None, name, colour, tph: if stops.len() < 2 { [0.0; 3] } else { [6.0, 3.0, 1.0] }, stops, path, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, twin: Default::default(), weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false };
+        let mut d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([high, medium, low]), auto: None, name, colour, tph: if stops.len() < 2 { [0.0; 3] } else { [6.0, 3.0, 1.0] }, stops, path, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, twin: Default::default(), weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false };
         // T-3542: a line of four or five rows runs its high count at midday and in the afternoon too
         d.x = Extra::of_high(&d);
         // T-3960: each stop picked as a click would
@@ -66,7 +66,7 @@ impl TrackApi {
         if self.port_clash(&d, stops) {
             return self.refuse(Issue::PortStop { line: id });
         }
-        let Some((stops, path)) = edited_stops(&self.w.net, stops, d.hand, d.rules()) else { return self.no_route(id, stops) };
+        let Some((stops, path)) = edited_stops(&self.w.net, stops, d.keeps_order(), d.rules()) else { return self.no_route(id, stops) };
         d.stops = stops;
         d.path = path;
         if !settle_stops(&self.w.net, id, &mut d, None) {
@@ -138,6 +138,54 @@ impl TrackApi {
     pub fn line_hand(&self, id: u32) -> bool {
         self.w.net.line_ok(id) && self.w.net.line_hand[id as usize]
     }
+    /// T-3980: whether the line is on exact stops (`LineData::exact`).
+    pub fn line_exact(&self, id: u32) -> bool {
+        self.w.net.line_ok(id) && self.w.net.line_exact[id as usize]
+    }
+    /// T-3980: switch a rail line between simple and exact stops, one undoable edit that changes no run, path or
+    /// figure: an exact line's stops are the stop points its runs stop at (`line_visits`), which it keeps in the order it
+    /// has (`LineData::keeps_order`). 0 done, 1 already so, otherwise refused (a bus or ferry line, or a twin).
+    pub fn set_line_exact(&mut self, id: u32, on: bool) -> u32 {
+        let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
+        if d.bus.is_some() || d.ferry.is_some() || matches!(d.twin, crate::track::twin::Twin::Of(_)) {
+            return self.refuse(Issue::LinePath { line: id });
+        }
+        if d.exact == on {
+            return 1;
+        }
+        d.exact = on;
+        // a simple line's stops are the order a load gives it (`legs::straighten_legs`); stop edits made while exact may have
+        // left another, which the player's order now is
+        if !on && !d.hand && super::legs::straightened(&self.w.net, id).is_some() {
+            d.hand = true;
+        }
+        self.run(Op::Line { id, data: Some(d) })
+    }
+    /// T-3980: a rail line's stops as stop points in running order, out and back, four numbers each: the run (0 out,
+    /// 1 back), the stop's place in `line_stops` (-1 where the way back stops at other stations than the way out), the
+    /// station the run stops at there (`LineSvc::stop_node`: its own, or the one beside where its platform is on the
+    /// other track) and 1 where it stops, 0 where it goes by. A line run one way has no back rows. Empty for a line not
+    /// running, and for a bus or a ferry line.
+    pub fn line_visits(&self, id: u32) -> Vec<f64> {
+        let Some(ls) = self.svc_line(id).filter(|l| l.bus.is_none()) else { return vec![] };
+        let n = ls.stops.len();
+        let mut out = vec![];
+        for run in 0..ls.live_runs().min(2) {
+            let r = &ls.runs[run];
+            let m = r.stop_idx.len();
+            for k in 0..m {
+                let Some(node) = ls.stop_node(run, k) else { continue };
+                let place = match (run, m == n) {
+                    (0, _) => k as f64,
+                    (_, true) => (n - 1 - k) as f64,
+                    _ => -1.0,
+                };
+                let passes = r.pass.get(k).copied().unwrap_or(false);
+                out.extend([run as f64, place, node as f64, if passes { 0.0 } else { 1.0 }]);
+            }
+        }
+        out
+    }
     /// T-2895: why `stops` cannot be a line's stops in this order: `[kind, from, to]` for the first
     /// two stops in a row with no route between them, kind 0 when no track joins them at all, 1
     /// when the only way turns back at a junction or a station passed. Empty when the order has a
@@ -177,7 +225,7 @@ impl TrackApi {
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
         let Some(stops) = stopped_at(&self.w.net, &d, station) else { return self.refuse(Issue::LinePath { line: id }) };
         // T-3565: a one-way station goes where the track puts it
-        if let Some((s, p)) = (!d.hand).then(|| super::legs::ordered(&self.w.net, &stops, &mut HopMemo::new(), d.rules())).flatten() {
+        if let Some((s, p)) = (!d.keeps_order()).then(|| super::legs::ordered(&self.w.net, &stops, &mut HopMemo::new(), d.rules())).flatten() {
             d.path = p;
             d.stops = s;
         } else {
@@ -404,7 +452,7 @@ impl TrackApi {
         if d.bus.is_some() || d.ferry.is_some() || !d.stops.contains(&station) {
             return vec![];
         }
-        let Some((stops, path)) = edited_stops(net, &without_stop(&d.stops, station), d.hand, d.rules()) else { return vec![] };
+        let Some((stops, path)) = edited_stops(net, &without_stop(&d.stops, station), d.keeps_order(), d.rules()) else { return vec![] };
         (d.stops, d.path) = (stops, path);
         if !settle_ones(net, &mut d) {
             return vec![];
@@ -473,11 +521,11 @@ impl TrackApi {
             };
             d.ones.retain(|x| x.0 != station);
             d.ones.push((station, side));
-            let Some((stops, path)) = edited_stops(net, &stops, d.hand, d.rules()) else { return self.refuse(Issue::LinePath { line: id }) };
+            let Some((stops, path)) = edited_stops(net, &stops, d.keeps_order(), d.rules()) else { return self.refuse(Issue::LinePath { line: id }) };
             (d.stops, d.path) = (stops, path);
         }
         // the way it is served comes from the route with it a plain stop; then the route with it one way
-        let Some((stops, path)) = edited_stops(net, &d.stops, d.hand, d.rules()) else { return self.refuse(Issue::LinePath { line: id }) };
+        let Some((stops, path)) = edited_stops(net, &d.stops, d.keeps_order(), d.rules()) else { return self.refuse(Issue::LinePath { line: id }) };
         (d.stops, d.path) = (stops, path);
         if !settle_stops(net, id, &mut d, None) {
             return self.refuse(Issue::LinePath { line: id });
@@ -633,7 +681,7 @@ impl TrackApi {
             return self.refuse(Issue::LinePath { line: id });
         }
         let open = d.stops[..=open_prefix(&d.stops)].to_vec();
-        let Some((stops, path)) = edited_stops(&self.w.net, &open, d.hand, d.rules().with_ones(&[])) else { return self.refuse(Issue::LinePath { line: id }) };
+        let Some((stops, path)) = edited_stops(&self.w.net, &open, d.keeps_order(), d.rules().with_ones(&[])) else { return self.refuse(Issue::LinePath { line: id }) };
         d.stops = stops;
         d.path = path;
         self.run(Op::Line { id, data: Some(d) })
@@ -1289,7 +1337,7 @@ impl TrackApi {
             self.money_short = None;
             return 2;
         };
-        let Some((stops, path)) = edited_stops(&self.w.net, &stops, d.hand, d.rules()) else { return self.refuse(Issue::LinePath { line: id }) };
+        let Some((stops, path)) = edited_stops(&self.w.net, &stops, d.keeps_order(), d.rules()) else { return self.refuse(Issue::LinePath { line: id }) };
         (d.stops, d.path) = (stops, path);
         if !settle_stops(&self.w.net, id, &mut d, force) {
             return self.refuse(Issue::LinePath { line: id });
@@ -1405,7 +1453,7 @@ fn settle_ones(net: &Network, d: &mut LineData) -> bool {
         for side in [now, 1 - now] {
             let mut t = d.clone();
             t.ones[k].1 = side;
-            let Some((st, path)) = edited_stops(net, &t.stops, t.hand, t.rules()) else { continue };
+            let Some((st, path)) = edited_stops(net, &t.stops, t.keeps_order(), t.rules()) else { continue };
             let Some((_, back)) = net.back_run_of(&st, &path, t.rules()) else { continue };
             let score = net.path_reversals(&path).len() + net.path_reversals(&back).len();
             (t.stops, t.path) = (st, path);
@@ -1477,14 +1525,14 @@ fn dropped(net: &Network, d: &LineData, lo: usize, hi: usize) -> Option<(Vec<u32
         return None;
     }
     // T-3565: with one-way stations the path is found again, as they go where the track puts them
-    if !d.hand {
+    if !d.keeps_order() {
         if let Some(r) = super::legs::ordered(net, &stops, &mut HopMemo::new(), d.rules()) {
             return Some(r);
         }
     }
     // T-3711: a one-way stop the player set may be one the forward path only passes: found again
     if stops.iter().any(|s| d.ones.iter().any(|x| x.0 == *s)) {
-        return edited_stops(net, &stops, d.hand, d.rules());
+        return edited_stops(net, &stops, d.keeps_order(), d.rules());
     }
     let first = if lo == 0 { hi + 1 } else { 0 };
     let last = if hi == n - 1 { lo - 1 } else { n - 1 };

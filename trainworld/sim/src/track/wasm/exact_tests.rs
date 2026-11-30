@@ -1,0 +1,211 @@
+//! T-3980 (stage 11a of notes/T-3444-design/04-stops.md): exact stops. A line switched to exact changes no run, path or
+//! figure; it keeps the order it has; it lists its stop points in running order; the save carries it.
+
+use super::*;
+use crate::track::tests::{edge, node, station, world};
+
+fn api() -> TrackApi {
+    TrackApi::new(-73.985, 40.758, true)
+}
+
+/// `stop_order_tests::detour`: A - JA, a direct stretch to JB (10 km) and a long way round through X1 and X2, JB - B.
+fn detour() -> (TrackApi, [u32; 4]) {
+    let mut w = world();
+    let a = node(&mut w, 0.0, 0.0, 0);
+    let ja = node(&mut w, 1000.0, 0.0, 0);
+    let jb = node(&mut w, 11000.0, 0.0, 0);
+    let b = node(&mut w, 12000.0, 0.0, 0);
+    let x1 = node(&mut w, 4000.0, 15000.0, 0);
+    let x2 = node(&mut w, 8000.0, 15000.0, 0);
+    edge(&mut w, a, ja, &[], 0).unwrap();
+    edge(&mut w, ja, jb, &[], 0).unwrap();
+    edge(&mut w, jb, b, &[], 0).unwrap();
+    edge(&mut w, ja, x1, &[(2500.0, 0.0), (2500.0, 15000.0)], 0).unwrap();
+    edge(&mut w, x1, x2, &[], 0).unwrap();
+    edge(&mut w, x2, jb, &[(9500.0, 15000.0), (9500.0, 0.0)], 0).unwrap();
+    for n in [a, b, x1, x2] {
+        station(&mut w, n, 200);
+    }
+    let mut t = api();
+    t.set_cash(1e9);
+    t.w = w;
+    (t, [a, x1, x2, b])
+}
+
+/// Everything the app reads of a line to draw it, list it and give demand its stops and times (workers/stateRows.ts,
+/// clockDemand.ts), but its exact flag: equal reads are equal runs and equal demand arrays.
+fn reads(a: &mut TrackApi, l: u32) -> String {
+    let mut s = format!(
+        "{:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?}",
+        a.w.net.line_stops(l), a.w.net.line_path(l), a.line_back_path(l), a.line_back_stops(l), a.line_fwd_stops(l), a.line_run_stops(l),
+        a.line_reversals(l), a.line_stop_ways(l), a.line_one_stops(l), a.line_stop_picks(l), a.line_visits(l)
+    );
+    for run in 0..2 {
+        s += &format!(" {:?}", a.line_stop_s(l, run));
+        for q in 0..3 {
+            s += &format!(" {:?} {:?}", a.stop_times_in(l, run, q), a.stop_departures_in(l, run, q));
+        }
+    }
+    s += &format!(" {:?} {:?}", a.line_span(l), a.line_demand_tph(l));
+    s
+}
+
+/// Switching a line to exact and back changes no run, no stop time and no demand array, and the line's data is as it was.
+#[test]
+fn switching_to_exact_and_back_changes_nothing() {
+    let (mut a, [sa, _, _, sb]) = detour();
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[sa, sb], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    // a one-way station served once and the other leg's station its way back stops at (T-3565, T-3960)
+    let (mut p, [e0, e1, n, _]) = super::oneleg_tests::pair(true, 40.0);
+    let m = super::oneleg_tests::new_line(&mut p, &[e0, n, e1]);
+    for (api, l) in [(&mut a, l), (&mut p, m)] {
+        let (before, data) = (reads(api, l), api.w.net.line_data(l).unwrap());
+        assert!(!api.line_exact(l));
+        assert_eq!(api.set_line_exact(l, true), 0, "{}", api.issues());
+        assert_eq!(api.set_line_exact(l, true), 1, "already");
+        assert!(api.line_exact(l));
+        assert_eq!(reads(api, l), before, "exact: same runs and arrays");
+        assert_eq!(api.w.net.line_data(l).unwrap(), LineData { exact: true, ..data.clone() });
+        assert!(api.w.net.line_data(l).unwrap().same_service(&data), "the switch owes no rates");
+        assert_eq!(api.set_line_exact(l, false), 0, "{}", api.issues());
+        assert_eq!(reads(api, l), before, "simple again: same runs and arrays");
+        assert_eq!(api.w.net.line_data(l).unwrap(), data);
+        assert_eq!(api.set_line_exact(l, false), 1, "already");
+        // one undo each way
+        assert_eq!(api.set_line_exact(l, true), 0);
+        assert_eq!(api.undo(), 0);
+        assert!(!api.line_exact(l));
+    }
+}
+
+/// The stop points in running order: out, then back, the end stops in both runs, a station run 1 stops beside at the one
+/// run 0 stops at.
+#[test]
+fn the_visits_list_the_stop_points_out_and_back() {
+    let (mut a, [sa, x1, _, sb]) = detour();
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[sa, x1, sb], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    let v = a.line_visits(l);
+    let rows: Vec<(u32, i32, u32, u32)> = v.chunks(4).map(|c| (c[0] as u32, c[1] as i32, c[2] as u32, c[3] as u32)).collect();
+    assert_eq!(rows, [(0, 0, sa, 1), (0, 1, x1, 1), (0, 2, sb, 1), (1, 2, sb, 1), (1, 1, x1, 1), (1, 0, sa, 1)]);
+    // one way stop: the way back goes by
+    let (mut p, [e0, e1, n, s]) = super::oneleg_tests::pair(true, 40.0);
+    let m = super::oneleg_tests::new_line(&mut p, &[e0, n, e1]);
+    let rows: Vec<(u32, u32, u32)> = p.line_visits(m).chunks(4).map(|c| (c[0] as u32, c[2] as u32, c[3] as u32)).collect();
+    assert_eq!(rows.iter().filter(|r| r.0 == 0).map(|r| r.1).collect::<Vec<_>>(), [e0, n, e1], "out stops at the clicked station");
+    let back: Vec<u32> = rows.iter().filter(|r| r.0 == 1).map(|r| r.1).collect();
+    assert_eq!(back, [e1, s, e0], "back stops at the station on its own leg");
+}
+
+/// An exact line keeps the order it has: a stop edit that straightens a simple line leaves it. Switched off, it is a simple
+/// line again.
+#[test]
+fn an_exact_line_keeps_its_order() {
+    let (mut a, [sa, x1, _, sb]) = detour();
+    let (simple, exact) = (a.new_line_id(), a.new_line_id());
+    for l in [simple, exact] {
+        assert_eq!(a.set_line_with_trains(l, &[sa, sb], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    }
+    assert_eq!(a.set_line_exact(exact, true), 0);
+    // set_stops straightens this order (stop_order_tests); an exact line's stays
+    assert_eq!(a.set_stops(simple, &[x1, sa, sb]), 0, "{}", a.issues());
+    assert_eq!(a.set_stops(exact, &[x1, sa, sb]), 0, "{}", a.issues());
+    assert_ne!(a.w.net.line_stops(simple), &[x1, sa, sb][..], "a simple line is straightened");
+    assert_eq!(a.w.net.line_stops(exact), &[x1, sa, sb]);
+    assert_eq!(a.line_reversals(exact), [1.0], "trains reverse at A");
+    assert!(!a.line_hand(exact), "no hand order: Sort stops stays the player's");
+    assert_eq!(a.set_line_exact(exact, false), 0);
+    assert_eq!(a.set_stops(exact, &[sa, x1, sb]), 0, "{}", a.issues());
+    assert!(a.line_reversals(exact).is_empty());
+}
+
+/// The save carries it (a block of its own, none where no line is exact), a copy keeps it, a bus line has none.
+#[test]
+fn the_save_and_a_copy_carry_exact_stops() {
+    let (mut a, [sa, _, _, sb]) = detour();
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[sa, sb], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert!(!a.save().windows(4).any(|w| w == b"LXS1"), "none exact: no block");
+    assert_eq!(a.set_line_exact(l, true), 0);
+    let copy = a.new_line_id();
+    assert_eq!(a.copy_line(l, copy, "L copy".into()), 0, "{}", a.issues());
+    assert!(a.line_exact(copy));
+    let bytes = a.save();
+    let at = bytes.windows(4).rposition(|w| w == b"LXS1").expect("LXS1 written");
+    assert_eq!(at, bytes.windows(4).rposition(|w| w == b"LPF1" || w == b"LXS1").unwrap(), "the last block");
+    let mut b = api();
+    assert!(b.load(&bytes));
+    assert!(b.line_exact(0) && b.line_exact(1));
+    assert!(save::decode(&bytes[..at]).map(|n| n.line_exact.iter().all(|&e| !e)).unwrap(), "without the block every line is simple");
+    assert_eq!(b.save(), bytes, "and writes it back");
+    assert_ne!(b.set_line_exact(7, true), 0, "no such line");
+}
+
+/// A line edited while exact (its stops left in an order a simple line is not left in) and switched back is saved and
+/// loaded as it is: a load rewrites a line that is not hand-ordered to the order `legs::ordered` gives (one-way legs
+/// ends go where the track puts them), so the switch back keeps the player's order as hand-ordered.
+#[test]
+fn a_line_edited_while_exact_and_switched_back_survives_a_save() {
+    let (mut p, [e0, e1, n, _]) = super::oneleg_tests::pair(true, 40.0);
+    let l = super::oneleg_tests::new_line(&mut p, &[e0, n, e1]);
+    let straight = p.w.net.line_stops(l).to_vec();
+    assert_eq!(p.set_line_exact(l, true), 0);
+    // an order the simple line would be given the straight one for
+    let order = [[n, e0, e1], [e0, e1, n], [n, e1, e0]].into_iter().find(|o| {
+        p.set_stops(l, o) == 0 && p.w.net.line_stops(l) == o && super::legs::straightened(&p.w.net, l).is_some()
+    });
+    let order = order.expect("some order of the three is kept as given and is not the straight one");
+    assert_ne!(p.w.net.line_stops(l), &straight[..]);
+    assert!(!p.line_hand(l), "exact alone is not a hand order");
+    assert_eq!(p.set_line_exact(l, false), 0);
+    assert!(p.line_hand(l), "its order is the player's now");
+    let (stops, path) = (p.w.net.line_stops(l).to_vec(), p.w.net.line_path(l).to_vec());
+    assert_eq!(stops, order);
+    let bytes = p.save();
+    let mut b = api();
+    assert!(b.load(&bytes));
+    assert_eq!((b.w.net.line_stops(l), b.w.net.line_path(l)), (&stops[..], &path[..]), "the load changes nothing");
+    assert_eq!(b.save(), bytes);
+    // a line switched back with its order straight stays a simple line, not a hand-ordered one
+    let (mut a, [sa, _, _, sb]) = detour();
+    let m = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(m, &[sa, sb], 6, 4, 2, 30.0, 180.0, 0, 0, "M".into()), 0, "{}", a.issues());
+    assert_eq!((a.set_line_exact(m, true), a.set_line_exact(m, false)), (0, 0));
+    assert!(!a.line_hand(m));
+}
+
+/// An LXS1 entry that is no rail line, or is a hidden twin, is read as unknown and leaves the line simple.
+#[test]
+fn exact_entries_that_name_no_rail_line_are_unread() {
+    use super::twin_tests::{quad_line, station};
+    let (mut a, l, _) = quad_line();
+    for x in [500.0, 2000.0, 3500.0] {
+        station(&mut a, x, QUAD_SPACING, "x");
+    }
+    assert_eq!(a.set_line_pairs(l, true), 0, "{}", a.issues());
+    let t = a.line_twin(l) as u32;
+    assert!(a.w.net.is_twin(t));
+    let base = save::encode(&a.w.net);
+    assert!(!base.windows(4).any(|w| w == b"LXS1"));
+    let with = |ids: &[u8]| {
+        let mut v = base.clone();
+        v.extend_from_slice(b"LXS1");
+        v.push(ids.len() as u8);
+        v.extend_from_slice(ids);
+        v
+    };
+    let (net, unread) = save::decode_read(&with(&[l as u8])).unwrap();
+    assert_eq!((unread, net.line_exact[l as usize]), (0, true));
+    let (net, unread) = save::decode_read(&with(&[t as u8])).unwrap();
+    assert_eq!((unread, net.line_exact[t as usize]), (1, false), "a hidden twin is never exact");
+    let (net, unread) = save::decode_read(&with(&[l as u8, 99])).unwrap();
+    assert_eq!((unread, net.line_exact[l as usize]), (1, true), "a line that is not there");
+    assert_eq!(TrackApi::save_unread(&with(&[99])), 1);
+    // and an edit that names it
+    let mut d = a.w.net.line_data(t).unwrap();
+    d.exact = true;
+    a.w.net.set_line(t, Some(d)).unwrap();
+    assert!(!a.w.net.line_exact[t as usize] && !a.line_exact(t));
+    assert_ne!(a.set_line_exact(t, true), 0, "refused");
+}

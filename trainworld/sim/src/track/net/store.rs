@@ -99,6 +99,7 @@ impl Network {
             line_alive: vec![],
             line_day: vec![],
             line_hand: vec![],
+            line_exact: vec![],
             line_ones: vec![],
             line_picks: vec![],
             line_plats: vec![],
@@ -485,6 +486,7 @@ impl Network {
         self.line_broken.push(false);
         self.line_day.push(0);
         self.line_hand.push(false);
+        self.line_exact.push(false);
         self.line_ones.push(vec![]);
         self.line_picks.push(vec![]);
         self.line_plats.push(vec![]);
@@ -599,6 +601,7 @@ impl Network {
                 outer: self.line_group_outer[i].clone(),
                 day: self.line_day[i],
                 hand: self.line_hand[i],
+                exact: self.line_exact[i],
                 ones: self.line_ones[i].clone(),
                 picks: self.line_picks[i].clone(),
                 plats: self.line_plats[i].clone(),
@@ -903,6 +906,10 @@ impl Network {
     }
     pub fn line_stops(&self, l: u32) -> &[u32] {
         self.stops.get(self.line_stops[l as usize])
+    }
+    /// T-2895, T-3980: whether no stop edit puts line `l`'s stops in another order (`LineData::keeps_order`).
+    pub fn line_keeps_order(&self, l: u32) -> bool {
+        self.line_hand[l as usize] || self.line_exact[l as usize]
     }
     /// T-3711: a line's one-way stops the player set (`LineData::ones`).
     pub fn line_ones(&self, l: u32) -> &[(u32, u8)] {
