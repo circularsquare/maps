@@ -19,6 +19,8 @@ entries before the cut are in git history and in
 artifacts/trainworld/T-4120/.
 
 ## Track
+- 2026-11-30 (T-4776): A route of 3 or more tracks whose inner track would curve under its kind's least radius is refused when planned, not by the network's check, so older saves' tight pieces of 3 or more from Add a track still load and edit. notes/T-4776.md
+- 2026-11-30 (T-4776): Track drawn beside track keeps 8 m between the nearest tracks, never under 12 m centre to centre (12 for doubles as before, 16 for 4 tracks beside 2, 20 for 4 beside 4), replacing a flat 12 m that overlapped quads. notes/T-4776.md
 - 2026-11-30 (Anita, T-4863): Tail tracks that trains turn back on are out of 0.5, the first track item left out ("worth looking at later but not urgent").
 - 2026-11-30 (T-4704): Bare track of a piece drawn track by track (3 or more tracks, or a double with ways of its own) is drawn 4 m plus a pixel wide per track before its tracks part, so they meet, then eases to its true width as they part. The lie: a quad is 16 m wide there, 0.4 of a lane over to scale (14.4 m); the tracks never move. notes/T-4704.md
 - 2026-11-30 (Anita, T-4862): Level crossings cost a fixed amount and are otherwise ignored: trains don't slow over them and there are no road bridges to buy ("wanna keep it simple").
@@ -456,7 +458,7 @@ artifacts/trainworld/T-4120/.
 ## Tooling and process
 - 2026-11-30 (Anita): AWS is given up for now: no daily fuzz, no quota re-ask, no runs on her account until she says otherwise ("they dont approve us, they dont get our business"). Rebuilds and timing runs stay on this PC.
 - 2026-11-29 (Anita, T-4760): no long-lived branches: new behaviour lands on master switched off, and a model or save-format rework lands in slices that keep master working (Fable's review); tw/track retires after its merge; crash rounds, Asia edit bench and reference saves are publish checks, not merge gates. research/workflow-review-gemini-2026-11-29.md
-- 2026-11-29 (T-4760): A round of landings is one `agent-tree.mjs finish ... --and ...` process, since landing.lock belongs to a live process and a deferred WASM build would let gates copy app/ beside stale WASM. snap8800 uses a run's freeze only when its game json matches the commit. notes/T-4760.md
+- 2026-11-29 (T-4760, T-4881): A round of landings is one `agent-tree.mjs finish ... --and ...` process, since the WASM rebuild's marker belongs to a live process and a build deferred to a later call would let gates copy app/ beside stale WASM. landing.lock covers only a landing's commit and the rebuild has its own marker, which only the main tree's WASM readers wait for: one lock for both made every landing queue behind a 5-15 minute rebuild. snap8800 uses a run's freeze only when its game json matches the commit. notes/T-4760.md, notes/T-4881.md
 
 - 2026-11-28 (T-4655): The rebuild queue starts only its top ready job, with that job's cores free plus 4 more by day (2 at night; Anita: rebuilds may run slowly by day). A running job is never stopped. notes/T-4655.md
 - 2026-11-28 (Anita): Review findings are fixed when found; the old rule parked all but save, crash and money ones until release, meant to spare fixes later work would undo, but "to keep it simple we can just do them when we find them". docs/orchestrator.md
