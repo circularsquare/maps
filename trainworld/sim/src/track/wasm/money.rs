@@ -468,7 +468,7 @@ impl TrackApi {
                     let v = own.min(cap).min(top);
                     if v > best + 1e-9 {
                         best = v;
-                        why = if top <= cap && top <= own { 0.0 } else if cap <= own { if net.edge_crossover[e as usize] { 3.0 } else if cap < net.v_kind_cap(e) { 4.0 } else { 1.0 } } else if l.ramp { 5.0 } else { 2.0 };
+                        why = if top <= cap && top <= own { 0.0 } else if cap <= own { if cap < net.v_kind_cap(e) { 4.0 } else { 1.0 } } else if l.ramp { 5.0 } else { 2.0 };
                     }
                 }
             }

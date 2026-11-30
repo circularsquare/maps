@@ -140,10 +140,6 @@ export interface TrackEdge {
   /** T-3137 C4: the stored way (`ClockEdge.setWay`) and the automatic one (`autoWay`); absent 0 */
   setWay?: 1 | 2 | 3;
   autoWay?: 1 | 2;
-  /** one diagonal of a crossover (T-338): fixed shape, deleted with the other */
-  crossover?: boolean;
-  /** a crossover diagonal's other diagonal, -1 if none */
-  partner?: EdgeId;
   lengthM: number;
   /** build cost, US$ */
   cost: number;
@@ -284,7 +280,7 @@ export interface LineStats {
   /** its share of the upkeep of the track and stations it uses, US$ a game day (T-867) */
   upkeep: number;
   /** per stretch between stops, run 0: the top speed reached and the limit there, km/h, and what
-   * sets the limit (0 the trains, 1 ordinary track, 2 curves, 3 a crossover) */
+   * sets the limit (0 the trains, 1 ordinary track, 2 curves) */
   stretches: { reached: number; limit: number; why: number }[];
   /** where each stop is along run 0's and run 1's path, m */
   stopS: [number[], number[]];

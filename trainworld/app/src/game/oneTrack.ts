@@ -49,7 +49,7 @@ export function boundOf(w: WorldView, e: TrackEdge, dir: 0 | 1): Bound {
  * north-south track) across, each piece's tracks where they are drawn off its line (`slotOffsets`) and the pieces where
  * their middles lie. */
 export function placeTracks(w: WorldView, edges: readonly number[]): PlaceTrack[] {
-  const rows = edges.map((id) => w.edges.find((e) => e.id === id)).filter((e): e is TrackEdge => !!e && !e.crossover);
+  const rows = edges.map((id) => w.edges.find((e) => e.id === id)).filter((e): e is TrackEdge => !!e);
   const ref = rows[0];
   if (!ref) return [];
   const mid = (e: TrackEdge) => {

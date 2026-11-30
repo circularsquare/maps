@@ -29,7 +29,7 @@ fn changes_are_listed_once_and_only_what_an_edit_touched() {
         route(&mut a, 0.0, y, 6000.0, y);
         for (j, x) in [500.0, 3000.0, 5500.0].into_iter().enumerate() {
             let e = (0..a.w.net.edge_count() as u32)
-                .filter(|&e| a.w.net.edge_ok(e) && !a.w.net.edge_crossover[e as usize])
+                .filter(|&e| a.w.net.edge_ok(e))
                 .min_by(|&p, &q| a.w.net.project(p, x, y).1.total_cmp(&a.w.net.project(q, x, y).1))
                 .unwrap();
             assert_eq!(a.add_station(2, e, x, y, 120, format!("S{k}{j}")), 0, "{}", a.issues());
@@ -99,7 +99,7 @@ fn weekend_edits_list_lines_whose_rates_do_not_move() {
         route(&mut a, 0.0, y, 6000.0, y);
         for (j, x) in [500.0, 3000.0, 5500.0].into_iter().enumerate() {
             let e = (0..a.w.net.edge_count() as u32)
-                .filter(|&e| a.w.net.edge_ok(e) && !a.w.net.edge_crossover[e as usize])
+                .filter(|&e| a.w.net.edge_ok(e))
                 .min_by(|&p, &q| a.w.net.project(p, x, y).1.total_cmp(&a.w.net.project(q, x, y).1))
                 .unwrap();
             assert_eq!(a.add_station(2, e, x, y, 120, format!("S{k}{j}")), 0, "{}", a.issues());
@@ -142,7 +142,7 @@ fn lines_left_off_the_moved_list_run_where_they_ran() {
         route(&mut a, 0.0, y, 6000.0, y);
         for (j, x) in [500.0, 3000.0, 5500.0].into_iter().enumerate() {
             let e = (0..a.w.net.edge_count() as u32)
-                .filter(|&e| a.w.net.edge_ok(e) && !a.w.net.edge_crossover[e as usize])
+                .filter(|&e| a.w.net.edge_ok(e))
                 .min_by(|&p, &q| a.w.net.project(p, x, y).1.total_cmp(&a.w.net.project(q, x, y).1))
                 .unwrap();
             assert_eq!(a.add_station(2, e, x, y, 120, format!("S{k}{j}")), 0, "{}", a.issues());
@@ -176,7 +176,7 @@ fn lines_left_off_the_moved_list_run_where_they_ran() {
     let r = a.set_stops(l0, &first[..2]);
     let moved = step(&mut a, "a stop dropped", r);
     assert!(moved.contains(&l0) && !moved.contains(&l1), "{moved:?}");
-    let e = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && !a.w.net.edge_crossover[e as usize]).min_by(|&p, &q| a.w.net.project(p, 4200.0, 5000.0).1.total_cmp(&a.w.net.project(q, 4200.0, 5000.0).1)).unwrap();
+    let e = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).min_by(|&p, &q| a.w.net.project(p, 4200.0, 5000.0).1.total_cmp(&a.w.net.project(q, 4200.0, 5000.0).1)).unwrap();
     let r = a.add_station(2, e, 4200.0, 5000.0, 120, "Mid".into());
     step(&mut a, "a station on the other line's track", r);
     let r = a.undo();
@@ -203,7 +203,7 @@ fn a_station_on_a_lines_track_moves_its_runs_only_around_it() {
     assert_eq!(a.add_route(&ends, &[4000.0, 0.0, 600.0, 0.0], 2, false), 0, "{}", a.issues());
     let near = |a: &TrackApi, x: f64, y: f64| {
         (0..a.w.net.edge_count() as u32)
-            .filter(|&e| a.w.net.edge_ok(e) && !a.w.net.edge_crossover[e as usize])
+            .filter(|&e| a.w.net.edge_ok(e))
             .min_by(|&p, &q| a.w.net.project(p, x, y).1.total_cmp(&a.w.net.project(q, x, y).1))
             .unwrap()
     };

@@ -169,9 +169,6 @@ export interface EditAnswer {
  * message's own handling reads. */
 export type PreviewAnswer = Omit<Extract<FromClock, { kind: "preview" }>, "kind" | "seq" | "stale" | "anchor">;
 
-/** A crossover preview (T-338): its cost US$M or why not, and its diagonals' centre lines. */
-export type CrossoverAnswer = Pick<Extract<FromClock, { kind: "crossoverCheck" }>, "ok" | "issues" | "cost" | "parts">;
-
 const snapshotListeners: ((s: NetworkSnapshot) => void)[] = [];
 /** Call `f` with every network snapshot from now on (and the newest one, if there is one). */
 export function onNetworkSnapshot(f: (s: NetworkSnapshot) => void) {
@@ -393,7 +390,7 @@ function edgesOf(s: ClockState, keep: boolean, step?: ReadonlySet<number> | null
     const v = j >= 0 ? lastViews[j] : undefined;
     if (v && sameObjects(v.lines, ls)) return v;
     return {
-      id: e.id, a: e.a, b: e.b, tracks: e.tracks, built: e.built, off: e.off, hsr: e.hsr, kind: e.kind || undefined, oneWay: e.oneWay || undefined, join: e.join || undefined, setWay: e.setWay || undefined, autoWay: e.autoWay || undefined, crossover: e.crossover, partner: e.partner, lengthM: e.lengthM, cost: e.cost * 1e6, vminKmh: e.vminKmh, limit: e.limit || undefined, ramp: e.ramp || undefined,
+      id: e.id, a: e.a, b: e.b, tracks: e.tracks, built: e.built, off: e.off, hsr: e.hsr, kind: e.kind || undefined, oneWay: e.oneWay || undefined, join: e.join || undefined, setWay: e.setWay || undefined, autoWay: e.autoWay || undefined, lengthM: e.lengthM, cost: e.cost * 1e6, vminKmh: e.vminKmh, limit: e.limit || undefined, ramp: e.ramp || undefined,
       bundle: e.bundle || undefined, slot: e.bundle ? e.slot : undefined, ways: e.ways, plannedSlots: e.plannedSlots,
       ...(e.loose ? { loose: e.loose } : {}), ...(e.offsets?.length ? { offsets: e.offsets } : {}),
       levelMin: e.levelMin as any, levelMax: e.levelMax as any, lines: ls === none ? [] : ls,
@@ -1150,7 +1147,6 @@ export class ClockClient {
     return this.sent.values().next().value?.at ?? null;
   }
   private stations = new Newest<{ at: StationAt; platform: number }, [ok: boolean, issues: string[], cost: number, pick?: number[]]>();
-  private crossovers = new Newest<{ edge: number; x: number; y: number }, [a: CrossoverAnswer]>();
   private previews = new Newest<(seq: number) => ToClock, [a: PreviewAnswer]>();
   /** whether a preview is in flight (read by checks) */
   private epoch = NaN;
@@ -2228,13 +2224,6 @@ export class ClockClient {
         this.stations.answered((cb) => cb?.(msg.ok, msg.issues, msg.cost, msg.pick), (q, cb) => this.checkStation(q.at, q.platform, cb));
         break;
       }
-      case "crossoverCheck": {
-        this.crossovers.answered((cb) => {
-          for (const p of msg.parts) this.toCurrentAnchor(msg.anchor, new Float64Array(0), p);
-          cb?.(msg);
-        }, (q, cb) => this.checkCrossover(q.edge, q.x, q.y, cb));
-        break;
-      }
       case "snapshot":
         networkSnapshot.value = msg.snapshot;
         noteSnapshotWhy(msg.why);
@@ -2412,13 +2401,6 @@ export class ClockClient {
     this.lastPreviewAt = performance.now();
     if (!this.stations.ask({ at, platform }, cb)) return;
     this.post({ kind: "previewStation", seq: ++this.seq, at, platform });
-  }
-
-  /** What a crossover on track `edge` near pack metres (x, y) would cost, or why not (T-338), with
-   * its two diagonals to draw. One request in flight; a newer one replaces a waiting one. */
-  checkCrossover(edge: number, x: number, y: number, cb: (a: CrossoverAnswer) => void) {
-    if (!this.crossovers.ask({ edge, x, y }, cb)) return;
-    this.post({ kind: "previewCrossover", seq: ++this.seq, edge, x, y });
   }
 
   /** Drop a preview waiting to be sent, and the one in flight if it is not yet being worked out (a

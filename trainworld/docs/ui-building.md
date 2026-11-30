@@ -31,7 +31,7 @@ The rules behind these tools (geometry, levels, stations, costs, edits) are in
   by default (it opens and closes with its heading, 13 px and semibold over rows of 12 px with the
   parts' names in medium weight, T-2339; past the pane's height the breakdown scrolls within it).
   Open, it lists the blueprint by **part**: track joined by
-  blueprint track (crossovers included), biggest price first, each a heading row named by the first
+  blueprint track, biggest price first, each a heading row named by the first
   and last stations met walking it from an end ("Alpha St to Charlie Sq"; one station's name; "Track"
   with none). A part is that one line until its chevron opens it [T-2339]; each part opens and
   folds on its own, all folded at first, and stays open across edits while the breakdown is open. A
@@ -41,7 +41,7 @@ The rules behind these tools (geometry, levels, stations, costs, edits) are in
   "Alpha St to a junction", "Bravo Av to a track end", "Bravo Av to built track"; an end within
   250 m of a station takes the station's name, since track drawn from a station starts at its
   platform's end), with its length and price (its flat crossings in it); then one "2 junctions"
-  row for the part's junction switches, flyovers and crossovers. Quad track's twin rows (the same
+  row for the part's junction switches and flyovers. Quad track's twin rows (the same
   names, ends within 80 m) are one row. A blueprint station on built track only is a part of its
   own. Prices come from the track model piece by piece (`blueprint_piece_costs`, kind, two ids,
   US$M and whether the quote counts it; `game/blueprintStretches.ts` groups them); the parts' counted
@@ -745,7 +745,7 @@ switch on, the track tool follows the real network the layer draws.
   and shows that: a spot is refused when the
   platform (half its length each way, all of it from a dead end node) and a station's reach beyond
   come within 1 m of the next station, junction or track end, a drawn route's plain joints within
-  reach joined through when the pieces match (built or blueprint, tracks, high speed, not a crossover), as the
+  reach joined through when the pieces match (built or blueprint, tracks, high speed), as the
   track model joins them; or when a flat crossing (the map's marks) is under the platform. Then the
   clock worker tries the real edit
   (`TrackApi.preview_station`) and its answer replaces the guess; a refused spot stays where the
@@ -827,13 +827,13 @@ switch on, the track tool follows the real network the layer draws.
 [T-338, T-733, T-1688; rules in [track-and-service.md](track-and-service.md) 6.1] The game adds no
 crossovers and there is no crossover tool: the player draws crossing track between two pairs where
 lines should change over, or single track from one track of a piece to the track beside it, a drawn crossover
-[T-3974]. A crossover a save holds is selected, constructed and removed whole like
-other track (below). Tram track takes crossing track and crossovers as rail does [T-3575]. The clock worker's `previewCrossover` and `crossover` edit are for checks only.
+[T-3974]. A crossover an old save holds loads as two plain pieces of track limited to 50 km/h (T-3974), selected, constructed and
+removed like other track. Tram track takes crossing track as rail does [T-3575].
 
 ## Deleting
 
 [T-096, T-244, T-338; `game/remove.ts`] Hovering shows what a click removes: a stretch of track
-drawn red (one piece of a drawn route, or "the crossover", both diagonals drawn red since it goes whole), a station or a
+drawn red (one piece of a drawn route), a station or a
 flyover ringed, its name by the cursor. The red goes with the pointer leaving the map or the tool
 changing by any route, and a delete's late reply does not draw it again under another tool [T-1872;
 `clearDelHover` in `map/tools.ts`]. The track under a station takes the station [T-2412; `stationUnder` in
@@ -891,7 +891,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   of its nodes (a grab cursor there) moves every movable node of the pick by the same offset,
   previewed as a node drag is: the nodes a box held inside it (T-1898, Anita: "only move the
   waypoints that are in the selection box"; `BpPicked.nodes`), and for pieces picked by a click,
-  a double click or Shift+click both their ends; picked stations; never a crossover's ends. A
+  a double click or Shift+click both their ends; picked stations. A
   piece with one end outside the pick stretches to follow. Track between two moved nodes keeps its shape; track to a node that stays bends as in a node
   drag (`TrackApi.move_nodes`). One undoable edit. A press there without a drag is a click.
   While the tool has a pick, every movable node of it has the white square of a draggable point
@@ -937,11 +937,11 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   its run, every piece out each way to the next junction or track end (through stations and
   joints where only two pieces meet), stopping where built track meets blueprint; with Shift held
   it adds the run. Shift+click on unpicked track adds it and the shortest way there along track
-  of the pick's kind (by length, from any picked piece's end), never through a crossover; with no such way it adds
+  of the pick's kind (by length, from any picked piece's end); with no such way it adds
   the piece alone, and so does a detour [T-3746; Anita, 2026-11-19: "add only the clicked piece when way around is a
   big detour, no key for "just this piece""]: a way more than 3 times the straight distance from the clicked
   piece's ends to the nearest end of a picked piece, plus 2 km (a parallel line joined only at a terminus). A
-  crossover Shift+clicked goes in alone. Shift+click on a picked piece or station takes it out; Shift+click on a
+  Shift+click on a picked piece or station takes it out; Shift+click on a
   station adds it. The same rule holds while plain selecting ("Shift+click while plain selecting" above). The
   tool's hover says so. A finger's tap adds or takes out one piece as before.
 - **Right or middle drag moves the map** while the tool is on; the wheel and arrow keys work as
@@ -953,7 +953,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   clears the status tag beside them [T-349]; one row lower below that, lower again below 680 px; it
   appears and goes in one step). It is the pick's inspector: "N selected" (its hover says blueprint or
   constructed and lists track and stations), the picked track's total length (its hover: "Length of the selected
-  track", then the picked track's upkeep a day, once built for blueprint, crossovers left out [T-3746]), and the
+  track", then the picked track's upkeep a day, once built for blueprint [T-3746]), and the
   actions.
   For blueprint: the seven level buttons tinted as in the track bar (the one all the picked
   track is on solid), **Regular**, **High speed** and **Tram** while the pick holds blueprint double track
@@ -961,7 +961,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   mixed; High speed's hover gives its 1.5x price): every picked double piece to that kind in one
   undoable edit, free, by the rules of Rebuild below: stations all on tram track are cut to a tram stop or back
   and lines become tram or train lines by their stops, with the new kind's dwell and turnaround (T-3889: rail and
-  tram join, so any part of a stretch changes). Single track, crossovers and pieces the track model refuses (a curve
+  tram join, so any part of a stretch changes). Single track and pieces the track model refuses (a curve
   too tight for trains, track under a train line) stay as they are and are counted in the message as for
   elevation ("3 of 5 pieces set to high-speed track. 2 could not change."). A level or kind picked here
   (its key too) becomes the track tool's as well, as if picked in the track bar (High speed with its top design
@@ -994,11 +994,10 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
 - **Track count** [T-3296, T-3321 (Anita 2026-11-12: "same as for placing new track, just the little 1 ilne or 2
   lines"); `TrackCountButtons` in widgets.tsx, `tracksPicked`, `rebuildTracks`; `TrackApi::set_edges_tracks`,
   `rebuild_pieces`]: the track bar's 1-line and 2-line icons (same buttons and hovers, "Single track" and "Double
-  track"), after the track type buttons, shown while the pick holds rail track that is not a crossover. The one for
+  track"), after the track type buttons, shown while the pick holds rail track. The one for
   what the pick's rail track is now is on; neither when it holds both. For blueprint, picking the other makes every
   piece that can change single or double at once, free, one undoable edit, with the notice ("5 pieces set to single
-  track."; "3 of 5 pieces set to double track. 2 could not change.", then why where the track model names it, "A crossover
-  needs double track."). For a built pick it is a choice like the level buttons (picking the pick's own count
+  track."; "3 of 5 pieces set to double track. 2 could not change.", then why where the track model names it). For a built pick it is a choice like the level buttons (picking the pick's own count
   again drops the choice) and Rebuild spends: the hover, question and notice say "double track" or "single track"
   ("Rebuild 3.1 km to single track"). Double costs the full price of the double track and of the stations on it as
   double-track stations; single is free, so the hover's second line is "Free" and the question "Rebuild 3.1 km of
@@ -1006,7 +1005,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   the hover says what keeps double track double. Either edit is final. Rules in
   [track-and-service.md](track-and-service.md) "Rebuilding constructed track".
 - **Speed limit** [T-3525; `PickLimit` in `ui/Blueprint.tsx`, `usePieceLimit` in `ui/inspector/PieceLimit.tsx`]: the
-  limit for every picked piece but a crossover, blueprint or built, free and at once (no Rebuild), after the one-way
+  limit for every picked piece, blueprint or built, free and at once (no Rebuild), after the one-way
   buttons; one piece included, with the tool or plain selecting (T-3746: the track panel only shows it). A **Speed
   limit** toggle, on while any picked piece has a limit, opens a stepper beside it (steps of 10 km/h, 40 up to the
   highest top speed in the pick) showing the speed all the picked track runs at (its limit, else its kind's top),
@@ -1022,7 +1021,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   node with other track keeps its elevation and the picked piece ramps to it, except a blueprint
   station: it goes with the pick and ramps on the blueprint track beyond it (T-3241,
   [track-and-service.md](track-and-service.md) "Rebuilding constructed track"). Pieces that cannot
-  change are left as they are: a crossover, a piece with no corners whose two ends cannot both
+  change are left as they are: a piece with no corners whose two ends cannot both
   move, and pieces the track model refuses there (a ramp with no room, a crossing between levels)
   or that would make a flat crossing not there before; those are tried group by group (pieces
   joined through moving nodes), then a refused group's pieces with corners one by one with their
@@ -1057,7 +1056,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   Construct, and waits for terrain, water and road tiles as Construct does. The notice says how many
   pieces were rebuilt ("9 of 12 pieces rebuilt to level +1. 3 could not change.").
 - **Remove** [T-829; `TrackApi.delete_pieces`]: everything picked goes in one edit, with the nodes
-  left bare and a crossover whole. Blueprint goes at once (one undo) unless it is big (above);
+  left bare. Blueprint goes at once (one undo) unless it is big (above);
   constructed asks first, as for one piece ("Remove 3.1 km of built track and 2 built stations?
   Nothing is refunded."), and one undo brings it back.
 - **Copy** [T-1447, Anita's design; `game/clips.ts`, `TrackApi::clip` and `paste` in `sim/src/track/wasm/copy.rs`;
@@ -1078,9 +1077,8 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
 [T-064, T-071, T-092, T-093; `map/edgeEdit.ts`, `map/nodeDrag.ts`; rules in
 [track-and-service.md](track-and-service.md) 6.1]
 
-- With the select tool, a selected blueprint stretch shows its corners as small hollow diamonds [T-2977] (not a
-  crossover's, which keeps its shape [T-338]); any blueprint track end, junction or station can be
-  dragged, except a node at a crossover's end. The cursor is a grab cursor over a node or diamond
+- With the select tool, a selected blueprint stretch shows its corners as small hollow diamonds [T-2977]); any blueprint track end, junction or station can be
+  dragged. The cursor is a grab cursor over a node or diamond
   that can, and a grabbing one anywhere while dragging [T-474]. A draggable node takes the drag
   over a demand bubble. A click on a node's square (drawn over the bubbles) acts on the point, never
   the bubble [T-486]; a click on a blueprint station under a bubble selects the station, as for any
@@ -1119,13 +1117,13 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   own (Anita, 2026-11-19: "we can have the controls only show in the selection bar at the top. if 1 piece is
   selected, or if many pieces"): a click on track while plain selecting opens it and makes that piece the pick, so
   the selection bar ([below](#the-select-tool)) shows above the map with every control for it. The title names the
-  track: Double track, Single track or High-speed track [T-817], the tram kinds, or Crossover [T-391], and "4 tracks"
+  track: Double track, Single track or High-speed track [T-817], or the tram kinds, and "4 tracks"
   for 4 tracks picked whole, whose cost, upkeep, slowest curve and lines are all of them [T-3950] (its hover,
   not on touch: "Shift+click to add to selection.", since the gesture has no control); under it the
   length, kind and level, "Blueprint" and "Disabled" while they hold. A **Top speed** row gives the track's cap,
   160 km/h or 320 on high-speed track (the tram kinds' 60 and 80), its hover saying which trains run up to what while
   no limit is set [T-817]; with a limit set, a **Speed limit** row gives it [T-3405; `ui/inspector/PieceLimit.tsx`];
-  then Slowest curve (on high-speed track counted up to 320), Cost to construct (both diagonals of a crossover) and
+  then Slowest curve (on high-speed track counted up to 320), Cost to construct and
   Upkeep with its hover. Then the lines here, each opening its line, and with none a **+** for a new line from the
   stations on it [T-1669]. It stays for what the bar cannot hold: the lines through the piece, its slowest curve, its
   cost and upkeep. It has no corner list and no curve radius: corners are dragged on the map.
@@ -1140,8 +1138,8 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   switch. Each spreads along the track to the nearest junctions (T-3957, track-and-service.md 6.1); when it went
   past the pieces picked the notice says how far: "Set one way for 1.7 km, out to the junctions." ("Reversed 1.7 km
   of track, ...", "Set both ways for ...", "Set the automatic way for ..."). A pick of one blueprint piece adds **Add point** [T-2951] (an icon of track with a square on it and a plus,
-  not on a crossover: a point halfway along the piece, as a double click adds one; hover "Add a point halfway
-  along") and **Construct for $X** (the piece, or both diagonals of a crossover, built alone at its own price).
+  a point halfway along the piece, as a double click adds one; hover "Add a point halfway
+  along") and **Construct for $X** (the piece, built alone at its own price).
 - **Shift+click while plain selecting** [T-3746; `selectAt` in `main.ts`, `BlueprintBox.shiftClick`]: with anything
   picked, Shift+click adds to the pick by the Select tool's own rule (the track between, a station, a picked piece
   taken out; [below](#the-select-tool) "Runs"), a line on the track or not; a Shift+click on nothing pickable keeps
@@ -1153,7 +1151,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   none); any building tool clears it. A finger has no Shift: a tap selects one piece as before.
 - **The junction inspector** [T-031, T-080] draws the junction as a small diagram with its moves,
   says in plain words that it is flat, and offers "Construct a flyover" (built junction) or "Add a flyover" (blueprint), a button under its header, with its price and the waiting
-  it saves ([track-and-service.md](track-and-service.md) 6.2), except at a crossover's end, where
+  it saves ([track-and-service.md](track-and-service.md) 6.2), where
   the flyover offer is left out [T-391]. A junction's capacity tag opens it.
 
 ## Making and editing lines

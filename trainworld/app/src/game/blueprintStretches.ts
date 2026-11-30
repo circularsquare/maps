@@ -37,7 +37,7 @@ export interface BpPart extends Omit<BpRow, "kind" | "crossings" | "crossingCost
   rows: BpRow[];
   /** built and blueprint stations its track reaches */
   stationCount: number;
-  /** junction switches, flyovers and crossovers, not switched on their own */
+  /** junction switches and flyovers, not switched on their own */
   junctions: number;
   junctionCost: number;
   junctionOnCost: number;
@@ -67,14 +67,14 @@ export function blueprintParts(w: WorldView, pieces: ArrayLike<number>): BpPart[
   }
   const isStation = (n: number) => { const t = w.nodes.get(n); return !!t && t.platform > 0 && !t.bus && !t.port && !t.brtStation; };
   const bp = w.edges.filter((e) => !e.built);
-  // every edge end at a node, crossovers apart, and the blueprint ones
+  // every edge end at a node, and the blueprint ones
   const allAt = new Map<number, TrackEdge[]>(), bpAt = new Map<number, TrackEdge[]>();
   const push = (m: Map<number, TrackEdge[]>, n: number, e: TrackEdge) => { const l = m.get(n); l ? l.push(e) : m.set(n, [e]); };
-  for (const e of w.edges) if (!e.crossover) {
+  for (const e of w.edges) {
     push(allAt, e.a, e), push(allAt, e.b, e);
     if (!e.built) push(bpAt, e.a, e), push(bpAt, e.b, e);
   }
-  // parts: nodes joined by blueprint track, crossovers included
+  // parts: nodes joined by blueprint track
   const up = new Map<number, number>();
   const find = (n: number): number => { let r = n; while (up.has(r) && up.get(r) !== r) r = up.get(r)!; up.set(n, r); return r; };
   for (const e of bp) { const ra = find(e.a), rb = find(e.b); if (ra !== rb) up.set(ra, rb); }
@@ -116,10 +116,6 @@ export function blueprintParts(w: WorldView, pieces: ArrayLike<number>): BpPart[
     let junctions = 0, jCost = 0, jOn = 0;
     const nodesOf = new Set<number>();
     for (const e of edges) nodesOf.add(e.a), nodesOf.add(e.b);
-    for (const e of edges) if (e.crossover) {
-      const [c, on] = edgeCost.get(e.id) ?? [0, false];
-      seen.add(e.id), junctions++, jCost += c, jOn += on ? c : 0;
-    }
     for (const n of nodesOf) {
       const j = junctionCost.get(n);
       if (j) junctions++, jCost += j[0], jOn += j[1] ? j[0] : 0;
@@ -162,13 +158,13 @@ export function blueprintParts(w: WorldView, pieces: ArrayLike<number>): BpPart[
     const start = ends.find(isStation) ?? ends[0] ?? [...nodesOf].find(splits) ?? edges[0].a;
     visit(start);
     for (const e of edges) if (!seen.has(e.id)) visit(e.a); // a loop the walk did not reach
-    parts.push(partOf(rows, named, junctions, jCost, jOn, edges.filter((e) => e.crossover).map((e) => e.id)));
+    parts.push(partOf(rows, named, junctions, jCost, jOn));
   }
   // blueprint stations on built track only
   for (const n of stationCost.keys()) {
     if (used.has(n) || !isStation(n) || stationByNum.get(n)?.built !== false) continue;
     if ((bpAt.get(n)?.length ?? 0) > 0) continue;
-    parts.push(partOf([stationRow(n)], [n], 0, 0, 0, []));
+    parts.push(partOf([stationRow(n)], [n], 0, 0, 0));
   }
   // flat crossings go with a blueprint stretch they are on, passages with a blueprint station
   const rowOfEdge = new Map<number, BpRow>(), rowOfStation = new Map<number, BpRow>(), partOfRow = new Map<BpRow, BpPart>();
@@ -193,8 +189,7 @@ export function blueprintParts(w: WorldView, pieces: ArrayLike<number>): BpPart[
   for (const p of parts) mergeTwins(p, near);
   return parts.sort((a, b) => b.cost - a.cost);
 
-  /** `crossovers`: the crossover diagonals, which have no row and switch with the part */
-  function partOf(rows: BpRow[], named: number[], junctions: number, jCost: number, jOn: number, crossovers: number[]): BpPart {
+  function partOf(rows: BpRow[], named: number[], junctions: number, jCost: number, jOn: number): BpPart {
     const first = named[0], last = named[named.length - 1];
     const name = (n: number) => stationByNum.get(n)?.name || t("blueprintStretches.station");
     const label = !named.length ? t("blueprintStretches.track") : name(first) === name(last) ? name(first) : t("blueprintStretches.fromTo", { from: name(first), to: name(last) });
@@ -209,7 +204,6 @@ export function blueprintParts(w: WorldView, pieces: ArrayLike<number>): BpPart[
       if (r.levelMin < p.levelMin) p.levelMin = r.levelMin;
       if (r.levelMax > p.levelMax) p.levelMax = r.levelMax;
     }
-    p.edges.push(...crossovers);
     return p;
   }
 }

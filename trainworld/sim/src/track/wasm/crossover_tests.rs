@@ -8,8 +8,8 @@ fn api() -> TrackApi {
 
 /// T-3974 step 0: an old crossover (T-338's tool, between a quad's two pairs, at x 2000 of a quad 0..4000, stations on the
 /// local pair at 500 and the express pair at 3500, everything constructed) saved 11-30 before crossovers became single
-/// track. The line from the local pair to the express pair runs over one diagonal; once old crossovers load as plain
-/// pieces with a 50 km/h limit its trip figures must stay these.
+/// track. The line from the local pair to the express pair runs over one diagonal; old crossovers load as plain
+/// pieces with a 50 km/h limit (stage 2) and its trip figures stay these.
 #[test]
 fn old_crossover_keeps_its_figures() {
     let mut a = api();
@@ -18,10 +18,20 @@ fn old_crossover_keeps_its_figures() {
     let path = a.line_path(id);
     assert_eq!(path.len(), 3, "{path:?}");
     let diag = path[1] >> 1;
+    // stage 2: the diagonal is a plain piece held to 50 km/h, and nothing of the old flag is kept
+    assert_eq!(a.w.net.edge_limit[diag as usize], 50);
+    assert!(a.w.net.loaded_crossovers.is_empty());
     assert!((a.w.net.edge_time[diag as usize] - 8.665577164823741).abs() < 1e-9, "{}", a.w.net.edge_time[diag as usize]);
     let ls = &a.w.svc.lines[id as usize];
     assert!((ls.round_trip[0] - 670.9852681254096).abs() < 1e-6, "{:?}", ls.round_trip);
     assert_eq!(format!("{:?}", ls.trains), "[6, 0, 0, 4, 2]");
+    // saved and loaded again it is the same (the limit is saved as any piece's)
+    let mut b = api();
+    assert!(b.load(&a.save()));
+    let (lb, db) = (id, b.line_path(id)[1] >> 1);
+    assert_eq!(b.w.net.edge_limit[db as usize], 50);
+    assert!((b.w.net.edge_time[db as usize] - 8.665577164823741).abs() < 1e-9);
+    assert!((b.w.svc.lines[lb as usize].round_trip[0] - 670.9852681254096).abs() < 1e-6);
 }
 
 fn free(x: f64, y: f64) -> [f64; 5] {

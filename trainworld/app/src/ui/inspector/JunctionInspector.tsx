@@ -100,8 +100,6 @@ export function JunctionInspector({ node }: { node: number }) {
   const n = w?.nodes.get(node);
   if (!w || !n) return null;
   const built = n.builtPorts >= 3;
-  // a crossover's end keeps its shape, so no flyover there
-  const atCrossover = w.edges.some((e) => e.crossover && (e.a === node || e.b === node));
   const setFlying = async (flying: boolean) => {
     const a = await edit({ op: "flying", node, flying });
     if (a.ok && flying) say(a.charge > 0 ? t("junctionInspector.built", { price: money(a.charge * 1e6) }) : t("junctionInspector.planned"));
@@ -133,7 +131,7 @@ export function JunctionInspector({ node }: { node: number }) {
             {t("junctionInspector.remove")}
           </button>
         </Actions>
-      )) : !atCrossover && (
+      )) : (
         <Actions>
           <span class="muted small">{built ? t("junctionInspector.paidAtOnce") : t("junctionInspector.addedToBlueprint")}</span>
           <button class="btn text" data-tip={t("junctionInspector.flyoverTip")} onClick={() => setFlying(true)}>
@@ -145,12 +143,10 @@ export function JunctionInspector({ node }: { node: number }) {
       {!n.flying && (
         <>
           <p class="note muted">{crossing ? t("junctionInspector.wait") : t("junctionInspector.noCross")}</p>
-          {!atCrossover && (
-            <ul class="rows">
-              <Row label={t("junctionInspector.price")}>{price === null ? "" : money(price * 1e6)}</Row>
-              <Row label={t("junctionInspector.saves")}>{perTrain >= 1 ? t("junctionInspector.savesFigure", { time: duration(perTrain), demand: demandWord }) : t("junctionInspector.none")}</Row>
-            </ul>
-          )}
+          <ul class="rows">
+            <Row label={t("junctionInspector.price")}>{price === null ? "" : money(price * 1e6)}</Row>
+            <Row label={t("junctionInspector.saves")}>{perTrain >= 1 ? t("junctionInspector.savesFigure", { time: duration(perTrain), demand: demandWord }) : t("junctionInspector.none")}</Row>
+          </ul>
         </>
       )}
       {info && moves.length > 0 && (

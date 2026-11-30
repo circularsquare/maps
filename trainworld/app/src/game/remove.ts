@@ -26,7 +26,7 @@ export type Removable = { kind: "track"; edge: number } | { kind: "station"; nod
 export function stationTrim(edge: number): [number, number] {
   const w = clickWorld();
   const e = w && edgeOf(w, edge);
-  if (!w || !e || e.crossover || e.a === e.b) return [0, 0];
+  if (!w || !e || e.a === e.b) return [0, 0];
   const keep = (id: number) => {
     const n = w.nodes.get(id);
     return n && n.platform > 0 && n.ports === 2 ? n.platform / 2 + 4 : 0;
@@ -40,7 +40,7 @@ export function stationTrim(edge: number): [number, number] {
 export function stationStub(edge: number): number | null {
   const w = clickWorld();
   const e = w && edgeOf(w, edge);
-  if (!w || !e || e.crossover || e.a === e.b) return null;
+  if (!w || !e || e.a === e.b) return null;
   const bare = (id: number) => {
     const n = w.nodes.get(id);
     return n?.ports === 1 && !(n.platform > 0);
@@ -74,8 +74,6 @@ export function describeRemovable(r: Removable): { what: string; built: boolean 
   if (!w) return null;
   if (r.kind === "track") {
     const e = edgeOf(w, r.edge);
-    // a crossover goes as a whole, both diagonals (T-338)
-    if (e?.crossover) return { what: t("remove.crossover", { built: e.built }), built: e.built };
     const [ka, kb] = stationTrim(r.edge);
     return e ? { what: t("remove.track", { length: distance(e.lengthM - ka - kb), built: e.built }), built: e.built } : null;
   }
@@ -166,7 +164,7 @@ export async function removeThing(r: Removable, now = false) {
   const e = r.kind === "track" ? clickWorld()?.edges.find((x) => x.id === r.edge) : undefined;
   const [ka, kb] = r.kind === "track" ? stationTrim(r.edge) : [0, 0];
   if (now) return go();
-  const big = !!e && !e.crossover && isBigDelete(e.lengthM - ka - kb);
+  const big = !!e && isBigDelete(e.lengthM - ka - kb);
   // nothing a line or a station hangs on: no side effects to ask the worker about
   if (r.kind === "track" && e && !d.built && !big && !ka && !kb && hider && !hider.onLine(r.edge)) return go();
   const lines = r.kind === "flyover" || r.kind === "bus" || r.kind === "building" ? [] : await lineEffects(r.kind === "track" ? [r.edge] : [], r.kind === "station" ? [r.node] : []);

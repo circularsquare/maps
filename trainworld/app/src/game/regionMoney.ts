@@ -144,10 +144,10 @@ function shareParts(l: LineInput, st: LineStats, g: LineGeo, dm: LineDemand | un
  * shares, `runFactorOf`); the clock worker charges it the same. 1 before the line is placed. */
 export const lineRunFactor = (num: number): number => runFactorOf(lineShares.value.get(num)?.run, zoneCountry);
 
-/** T-867: a constructed edge's upkeep a game day, US$ (0 for blueprint and crossovers; T-4085: its tracks still in the
+/** T-867: a constructed edge's upkeep a game day, US$ (0 for blueprint; T-4085: its tracks still in the
  * blueprint, `plannedSlots`, left out). */
-export function edgeUpkeep(e: { built: boolean; crossover?: boolean; tracks: number; ways?: number[]; plannedSlots?: number[]; hsr?: boolean; kind?: number; lengthM: number; levelMin: number; levelMax: number }, m: Pick<MoneyState, "upkeepTrackKm" | "upkeepViaductKm" | "upkeepCutKm" | "upkeepBoredKm" | "upkeepSingle" | "upkeepHsr" | "economy">): number {
-  if (!e.built || e.crossover) return 0;
+export function edgeUpkeep(e: { built: boolean; tracks: number; ways?: number[]; plannedSlots?: number[]; hsr?: boolean; kind?: number; lengthM: number; levelMin: number; levelMax: number }, m: Pick<MoneyState, "upkeepTrackKm" | "upkeepViaductKm" | "upkeepCutKm" | "upkeepBoredKm" | "upkeepSingle" | "upkeepHsr" | "economy">): number {
+  if (!e.built) return 0;
   // T-1931: the dearest structure the edge touches, as the track model counts it
   const rate = e.levelMin <= -2 ? m.upkeepBoredKm : e.levelMin === -1 ? m.upkeepCutKm : e.levelMax > 0 ? m.upkeepViaductKm : m.upkeepTrackKm;
   return (e.lengthM / 1000) * rate * builtShare(e.tracks, e.ways, e.plannedSlots, m.upkeepSingle) * (e.hsr ? m.upkeepHsr : e.kind ? TRACK_SPECS[e.kind === 4 ? "busway" : e.kind === 2 ? "streetTram" : "tram"].upkeep : 1) * m.economy;

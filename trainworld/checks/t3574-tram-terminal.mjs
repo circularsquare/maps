@@ -1,10 +1,9 @@
-// T-3574, T-3575: tram stops take the terminal and passing tracks as rail stations do, and tram track takes crossovers.
+// T-3574, T-3575: tram stops take the terminal and passing tracks as rail stations do.
 // Played through lib/play.mjs in a new game in New York:
 //  1. a tram double track with two stops, constructed; the stop's panel row has Terminal and Passing tracks (and no
 //     Park and ride); a rail station beside has all four; the terminal's hover says it costs $37.5M (1 km of the stop's
 //     own kind, the same as rail at ground off street), pressing it builds it and the station's upgrade bit is set;
-//  2. crossing track drawn between two tram doubles is tram track and joins them;
-//  3. the crossover edit on a tram quad makes two tram crossover edges, priced as the same on rail track.
+//  2. crossing track drawn between two tram doubles is tram track and joins them.
 // Shot: artifacts/trainworld/review/t3574_tramstop.png, the tram stop's panel.
 // From the tree root, on a Vite of your own:   node trainworld/checks/t3574-tram-terminal.mjs [dev url]
 import { openGame } from './lib/play.mjs';
@@ -89,28 +88,6 @@ try {
   }
   await g.shot('C:/Users/anita/AppData/Local/Temp/claude/dce1fefcc1d43aef/f0b2a436-f42b-45c6-999f-26d970f36c1a/scratchpad/tramterm/crossing.png');
 
-  // 3. the crossover edit on tram and rail quads, same price at ground level
-  const price = {};
-  for (const [kind, y] of [['tram', 3], ['regular', 3.6]]) {
-    await g.act.camera(P(0, y), 14);
-    await g.act.tool('track', { type: kind, tracks: 4 });
-    const q = await g.act.drawTrack([P(-1.5, y), P(1.5, y)]);
-    if (!q.ok) { check(false, `${kind} quad drawn`, JSON.stringify(q.segments?.map((s) => s.notes))); continue; }
-    const r = await g.page.evaluate(async (y) => {
-      const tw = window.tw, c = tw.client;
-      const w = tw.world.value;
-      const p = tw.lngLatToPack(...y);
-      const edges = [...w.edges.values()].filter((e) => !e.crossover);
-      let best = null, bd = 1e12;
-      for (const e of edges) { const a = w.nodes.get(e.a), b = w.nodes.get(e.b); const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; const d = Math.hypot(mx - p.x, my - p.y); if (d < bd) { bd = d; best = e; } }
-      const pre = await new Promise((res) => c.checkCrossover(best.id, p.x, p.y, res));
-      return { ok: pre.ok, cost: pre.cost, issues: pre.issues };
-    }, y === 3 ? P(0, 3) : P(0, 3.6));
-    price[kind] = r;
-    console.log(`${kind} crossover preview:`, JSON.stringify(r));
-  }
-  check(price.tram?.ok === true, 'a tram quad takes a crossover (preview ok)', JSON.stringify(price.tram));
-  check(price.tram?.ok && price.regular?.ok && Math.abs(price.tram.cost - price.regular.cost) < 1e-6, 'priced as rail at ground level off street', `${price.tram?.cost} / ${price.regular?.cost}`);
   check(g.pageErrors().length === 0, 'no console errors', g.pageErrors().slice(0, 3).join(' | '));
 } catch (e) {
   check(false, 'the check ran to the end', e.stack ?? e.message);

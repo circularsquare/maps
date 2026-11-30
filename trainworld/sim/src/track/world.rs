@@ -724,6 +724,8 @@ impl TrackWorld {
         if !self.net.bundles_known {
             super::legacy::find_bundles(&mut self.net);
         }
+        // T-3974: a save's old crossover diagonals are plain pieces from here (limited to 50 km/h as loaded)
+        self.net.loaded_crossovers.clear();
         // T-3954: a save from before kept returns (or a line that kept none) routes them once here
         self.net.keep_old_picks();
         self.net.keep_backs();

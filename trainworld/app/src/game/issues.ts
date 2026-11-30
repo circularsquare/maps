@@ -68,13 +68,10 @@ const TEXT: Record<string, () => string> = {
   EdgeLoop: () => t("issues.edgeLoop"),
   Tracks: () => t("issues.tracks"),
   OutsideWorld: () => t("issues.outsideWorld"),
-  Crossover: () => t("issues.crossover"),
   // T-4024: what keeps a segment from taking another track (`Issue::AddTrack`)
-  "AddTrack:Crossover": () => t("issues.addTrackCrossover"),
   "AddTrack:Tight": () => t("issues.addTrackTight"),
   "AddTrack:NoFit": () => t("blueprintPick.addNone"),
   // T-3321: what keeps double track from being rebuilt as single (`single_refusal` in sim/src/track/wasm/rebuild.rs)
-  "NoSingle:Crossover": () => t("issues.singleCrossover"),
   "NoSingle:OneWay": () => t("issues.singleOneWay"),
   "NoSingle:Flyover": () => t("issues.singleFlyover"),
   // T-3332: one-track stations
@@ -99,7 +96,6 @@ const TEXT: Record<string, () => string> = {
   RoadsMissing: () => t("issues.roadsMissing"),
   BranchNoRoom: () => t("issues.branchNoRoom", { tram: onTram() }),
   Internal: () => t("issues.internal"),
-  NoParallel: () => t("issues.noParallel", { near: length(15), plain: length(60) }),
   BuildingCorners: () => t("issues.buildingCorners"),
   BuildingEdgesCross: () => t("issues.buildingEdgesCross"),
   BuildingTooWide: () => t("issues.buildingTooWide", { distance: roughDistance(1000) }),

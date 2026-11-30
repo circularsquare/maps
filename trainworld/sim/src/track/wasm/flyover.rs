@@ -69,7 +69,7 @@ struct Walk {
 fn walk(net: &Network, from: u32, first: u32, max: f64, ok: impl Fn(u32) -> bool) -> Walk {
     let (mut segs, mut len, mut n, mut e) = (vec![], 0.0, from, first);
     loop {
-        if !ok(e) || net.edge_crossover[e as usize] {
+        if !ok(e) {
             return Walk { segs, len, stop: Some((n, len)) };
         }
         segs.push((e, n, len));
@@ -276,7 +276,7 @@ impl TrackApi {
         let (re, rside) = ends[r];
         let fwd = ends.iter().enumerate().find(|(k, e)| *k != r && e.1 == rside)?.1 .0;
         let back = ends.iter().enumerate().find(|(k, e)| *k != r && e.1 != rside)?.1 .0;
-        let rail = |e: u32| net.edge_tracks[e as usize] == 2 && !net.edge_crossover[e as usize] && net.edge_kind[e as usize].spec().family == 0;
+        let rail = |e: u32| net.edge_tracks[e as usize] == 2 && net.edge_kind[e as usize].spec().family == 0;
         if !rail(re) || !rail(fwd) || !rail(back) {
             return None;
         }
@@ -523,7 +523,7 @@ impl TrackApi {
             ops.push(Op::Edge { id, data: Some(d) });
         }
         let pis = shape[1..shape.len() - 1].to_vec();
-        ops.push(Op::Edge { id: leg, data: Some(EdgeData { a: j, b: j3, tracks: Tracks::single(if crossing_out { 1 } else { 2 }, [join_for(crossing_out, net.right_hand), join_for(!crossing_out, net.right_hand)]), pis, built: false, off: false, thru: vec![], crossover: false, kind: net.edge_kind[re as usize], sep: false, day: 0, limit: 0, ramp: super::draw::stored_ramp(RAMP_PER_LEVEL as u16, net.edge_kind[re as usize]), bundle: Default::default() }) });
+        ops.push(Op::Edge { id: leg, data: Some(EdgeData { a: j, b: j3, tracks: Tracks::single(if crossing_out { 1 } else { 2 }, [join_for(crossing_out, net.right_hand), join_for(!crossing_out, net.right_hand)]), pis, built: false, off: false, thru: vec![], kind: net.edge_kind[re as usize], sep: false, day: 0, limit: 0, ramp: super::draw::stored_ramp(RAMP_PER_LEVEL as u16, net.edge_kind[re as usize]), bundle: Default::default() }) });
         Some((ops, vec![j3], vec![e3b, leg], shape))
     }
 }

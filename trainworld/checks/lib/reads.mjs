@@ -177,7 +177,7 @@ export const STATE = {
   doubleUpPricing: async ({ n = 20, waitMs = 120000 } = {}) => {
     const tw = window.tw, w = tw.world.value, c = tw.client;
     const bp = await import('/src/game/blueprintPick.ts');
-    const ok = (e) => e.tracks === 2 && !e.crossover && e.kind !== 4;
+    const ok = (e) => e.tracks === 2 && e.kind !== 4;
     const family = (e) => (e.hsr ? 1 : e.kind === 4 ? 3 : e.kind ? 2 : 0);
     const at = new Map();
     for (const e of w.edges) for (const k of [e.a, e.b]) { if (!at.has(k)) at.set(k, []); at.get(k).push(e); }

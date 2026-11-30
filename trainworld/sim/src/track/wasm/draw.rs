@@ -200,7 +200,7 @@ impl TrackApi {
         }
         let (End::Edge { e, x: xa, y: ya }, End::Edge { e: eb, x: xb, y: yb }) = (end_from(&ends[0..5]), end_from(&ends[5..10])) else { return None };
         let net = &self.w.net;
-        if e != eb || !net.edge_ok(e) || net.edge_crossover[e as usize] || net.edge_recs[e as usize].n() < 2 {
+        if e != eb || !net.edge_ok(e) || net.edge_recs[e as usize].n() < 2 {
             return None;
         }
         let n = net.edge_recs[e as usize].n();
@@ -281,7 +281,7 @@ impl TrackApi {
             k if k.spec().family != 0 => k,
             _ => TrackKind::Regular,
         };
-        let data = EdgeData { a: a.0, b: b.0, tracks, pis: pis.clone(), built: false, off: false, thru: vec![], crossover: false, kind, sep: false, day: 0, limit: 0, ramp: halves[1].ramp, bundle: Default::default() };
+        let data = EdgeData { a: a.0, b: b.0, tracks, pis: pis.clone(), built: false, off: false, thru: vec![], kind, sep: false, day: 0, limit: 0, ramp: halves[1].ramp, bundle: Default::default() };
         let mut ops = splits;
         ops.extend([e, e1, e2].into_iter().zip(halves).map(|(id, d)| Op::Edge { id, data: Some(d) }));
         ops.push(Op::Edge { id: single, data: Some(data) });
@@ -738,7 +738,7 @@ impl TrackApi {
                     1 => vec![if p.side[0] == 1 { h + PI } else { h }],
                     _ => vec![h, h + PI],
                 };
-                Ok(Resolved { node: n, x: net.node_x[i], y: net.node_y[i], level: net.node_level[i], dirs, new_junction: p.n == 2 && net.platform_len(i as u32) == 0, double: p.ends().iter().any(|&c| net.edge_tracks[(c >> 1) as usize] == 2 && !net.edge_crossover[(c >> 1) as usize]), ops: vec![] })
+                Ok(Resolved { node: n, x: net.node_x[i], y: net.node_y[i], level: net.node_level[i], dirs, new_junction: p.n == 2 && net.platform_len(i as u32) == 0, double: p.ends().iter().any(|&c| net.edge_tracks[(c >> 1) as usize] == 2), ops: vec![] })
             }
             End::Edge { e, x, y } => {
                 if !net.edge_ok(e) {
@@ -1121,7 +1121,7 @@ impl TrackApi {
         // T-3027: its ramps laid again as its own are
         let _ramps = geom::ramps_scope(net.edge_ramps(e));
         let mut d = net.edge_data(e)?;
-        if d.built || d.crossover || !d.thru.is_empty() || d.a == d.b || d.pis.iter().any(|p| !(0..=1).contains(&p.level)) {
+        if d.built || !d.thru.is_empty() || d.a == d.b || d.pis.iter().any(|p| !(0..=1).contains(&p.level)) {
             return None;
         }
         let at_b = d.b == n;
@@ -1506,7 +1506,7 @@ impl TrackApi {
             };
             let edge = self.w.net.alloc_edge();
             edges.push(edge);
-            ops.push(Op::Edge { id: edge, data: Some(EdgeData { a: from, b: to, tracks: Tracks::new(tracks), pis: p[1..p.len() - 1].to_vec(), built: false, off: false, thru: vec![], crossover: false, kind, sep: false, day: 0, limit: 0, ramp: stored_ramp(self.route_ramp_m, kind), bundle: Default::default() }) });
+            ops.push(Op::Edge { id: edge, data: Some(EdgeData { a: from, b: to, tracks: Tracks::new(tracks), pis: p[1..p.len() - 1].to_vec(), built: false, off: false, thru: vec![], kind, sep: false, day: 0, limit: 0, ramp: stored_ramp(self.route_ramp_m, kind), bundle: Default::default() }) });
             from = to;
         }
     }
@@ -2430,7 +2430,7 @@ fn end_joins(net: &Network, r: &Resolved, out: &[Pi], at: (f64, f64), single: bo
                 }
                 let d = len.min(200.0);
                 let (h, (x, y, _)) = if which == 0 { (geom::pos_at(pcs, 0.0).2, geom::pos_at(pcs, d)) } else { (geom::pos_at(pcs, len).2 + PI, geom::pos_at(pcs, len - d)) };
-                Some((c, left_of(x, y), net.edge_tracks[e as usize] == 2 && !net.edge_crossover[e as usize], (h - th).cos() > 0.0))
+                Some((c, left_of(x, y), net.edge_tracks[e as usize] == 2, (h - th).cos() > 0.0))
             })
             .collect()
     };
@@ -2462,7 +2462,7 @@ fn end_joins(net: &Network, r: &Resolved, out: &[Pi], at: (f64, f64), single: bo
     if !split && !singles_first && r.new_junction && there.iter().any(|t| !t.3 && t.2) {
         for t in there.iter().filter(|t| t.3) {
             let e = (t.0 >> 1) as usize;
-            if net.edge_tracks[e] != 1 || net.edge_crossover[e] || net.end_join(t.0) != Join::Auto {
+            if net.edge_tracks[e] != 1 || net.end_join(t.0) != Join::Auto {
                 continue;
             }
             let mut others: Vec<(f64, bool)> = there.iter().filter(|u| u.3 && u.0 != t.0).map(|u| (u.1, u.2)).collect();
@@ -2495,7 +2495,7 @@ fn link_pick(net: &Network, r: &Resolved, out: &[Pi], at: (f64, f64)) -> Option<
     for &c in net.node_ports[r.node as usize].ends() {
         let (e, which) = (c >> 1, c & 1);
         let (pcs, len) = (net.edge_pieces(e), net.edge_len[e as usize]);
-        if pcs.is_empty() || net.edge_crossover[e as usize] {
+        if pcs.is_empty() {
             continue;
         }
         // its heading leaving the node, and its a to b heading there
@@ -2535,7 +2535,7 @@ fn ends_before_double(net: &Network, there: &[(u32, f64, bool, bool)]) -> Vec<(u
         .iter()
         .filter(|t| {
             let e = (t.0 >> 1) as usize;
-            !t.3 && !t.2 && net.edge_tracks[e] == 1 && !net.edge_crossover[e] && net.end_join(t.0) == Join::Auto
+            !t.3 && !t.2 && net.edge_tracks[e] == 1 && net.end_join(t.0) == Join::Auto
         })
         .filter_map(|t| match net.oneway_of(t.0 >> 1) {
             w @ 1..=2 => Some((t.0, crate::track::ways::join_for((w == 1) == (t.0 & 1 == 0), net.right_hand).code())),
@@ -2614,7 +2614,7 @@ fn branch_end(net: &Network, end: End, toward: (f64, f64)) -> Result<(End, Optio
 /// left to refuse. Any other end is unchanged.
 fn split_room(net: &Network, end: End, toward: (f64, f64)) -> End {
     let End::Edge { e, x, y } = end else { return end };
-    if !net.edge_ok(e) || net.edge_crossover[e as usize] {
+    if !net.edge_ok(e) {
         return end;
     }
     let (s, _) = net.project(e, x, y);
@@ -2663,7 +2663,7 @@ fn back_on_bare(net: &Network, end: End, toward: (f64, f64)) -> End {
     }
     let i = n as usize;
     let (e, which) = (net.node_ports[i].end[0] >> 1, net.node_ports[i].end[0] & 1);
-    if !net.edge_ok(e) || net.edge_a[e as usize] == net.edge_b[e as usize] || net.edge_crossover[e as usize] {
+    if !net.edge_ok(e) || net.edge_a[e as usize] == net.edge_b[e as usize] {
         return end;
     }
     let len = net.edge_len[e as usize];

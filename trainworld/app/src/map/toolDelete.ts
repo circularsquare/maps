@@ -125,7 +125,7 @@ export function stationUnder(tk: Tools, s: Snap): (Removable & { lx: number; ly:
   const held = stub(s.edge);
   if (held) return held;
   const e = edgeOf(w, s.edge), pts = n.edgePts.get(s.edge);
-  if (!e || !pts || e.crossover) return null;
+  if (!e || !pts) return null;
   const along = fractionAlong(pts, s.lx, s.ly) * e.lengthM;
   const reach = (id: number, d: number) => {
     const node = station(id);
@@ -148,10 +148,10 @@ export function deleteHover(tk: Tools, px: number, py: number, shift = false) {
 }
 
 /** T-4871: what Shift held on track picks instead of the whole place: the one track under the pointer of a piece of
- * 2 or more tracks (`slot`), else the piece alone (`slot` null; a crossover still goes whole, null). */
+ * 2 or more tracks (`slot`), else the piece alone (`slot` null). */
 function oneAt(h: Removable & { lx: number; ly: number }): { edge: number; slot: number | null } | null {
   const cw = clickWorld(), row = h.kind === "track" && cw ? edgeOf(cw, h.edge) : undefined;
-  if (h.kind !== "track" || !row || row.crossover) return null;
+  if (h.kind !== "track" || !row) return null;
   return { edge: h.edge, slot: trackUnder(h.edge, [h.lx, h.ly])?.slot ?? null };
 }
 function deleteHoverNow(tk: Tools, px: number, py: number, shift: boolean) {
@@ -165,21 +165,20 @@ function deleteHoverNow(tk: Tools, px: number, py: number, shift: boolean) {
   tk.delAt = [px, py];
   if (changed) {
     // the stretch that would go, drawn red over itself
-    // a crossover goes whole: both diagonals (T-391); T-3956: every track there (4 tracks: both doubles)
+    // T-3956: every track there (4 tracks: both doubles)
     const edgePts = tk.pickNet?.edgePts, cw = clickWorld(), he = h?.kind === "track" && cw ? edgeOf(cw, h.edge) : undefined;
-    const partner = he?.partner ?? -1;
     // T-4869: a piece of more than two tracks, each of its tracks drawn on its own (first, single width); the rest as one
     // stroke at the plain gap
     const ones: Float32Array[] = [], parts: Float32Array[] = [];
     // T-1161: past a station, only what goes
     const [ka, kb] = h?.kind === "track" ? stationTrim(h.edge) : [0, 0], len = he?.lengthM ?? 0;
     // T-4871: Shift held, the one track under the pointer alone
-    if (h?.kind === "track" && edgePts && cw) (one ? [h.edge] : [...wholeAt(h), partner]).forEach((id, i) => {
+    if (h?.kind === "track" && edgePts && cw) (one ? [h.edge] : wholeAt(h)).forEach((id, i) => {
       const pts = edgePts.get(id), row = edgeOf(cw, id);
       if (!pts || pts.length < 6) return;
       const cut = (l: Float32Array) => (i === 0 && (ka || kb) && len > 0 ? trimPolyline(l, ka / len, kb / len) : l);
       if (one?.slot != null && row) ones.push(slotLines(pts, row)[one.slot]);
-      else if (row && !row.crossover && row.tracks > 2 && !one) for (const l of slotLines(pts, row)) ones.push(cut(l));
+      else if (row && row.tracks > 2 && !one) for (const l of slotLines(pts, row)) ones.push(cut(l));
       else parts.push(cut(pts));
     });
     timed("hover.preview", () => tk.overlay.renderer.setPreview(ones.length || parts.length ? strokesFromParts([...ones, ...parts], true, false, he?.tracks === 1 ? 0 : 255, ones.length) : null));

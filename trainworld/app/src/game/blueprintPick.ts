@@ -150,7 +150,7 @@ export function pickedTracks(p: BpPicked): OneTrack[] | null {
   const rows = new Map(world.peek()?.edges.map((e) => [e.id, e]));
   const ok = p.tracks.every((o) => {
     const e = rows.get(o.edge);
-    return e && e.tracks >= 2 && o.slot < e.tracks && !e.crossover && p.edges.includes(o.edge);
+    return e && e.tracks >= 2 && o.slot < e.tracks && p.edges.includes(o.edge);
   });
   return ok ? p.tracks : null;
 }
@@ -281,9 +281,9 @@ function nodeDist(w: NonNullable<ReturnType<typeof world.peek>>, a: number, b: n
 export function pathTo(p: BpPicked, edge: number): number[] {
   const w = world.peek();
   const target = w?.edges.find((e) => e.id === edge);
-  if (!w || !target || !p.edges.length || target.crossover || edgeOff(target)) return [edge];
+  if (!w || !target || !p.edges.length || edgeOff(target)) return [edge];
   const built = p.built ?? target.built;
-  const usable = w.edges.filter((e) => e.built === built && !e.crossover && !edgeOff(e));
+  const usable = w.edges.filter((e) => e.built === built && !edgeOff(e));
   const adj = adjacency(usable);
   const goal = new Set<number>();
   const picked = new Set(p.edges);
@@ -345,13 +345,13 @@ export async function addTrackPicked(pieces: number[], side: -1 | 0 | 1, preview
 /** T-3101: the picked single-track pieces (no crossover), the ones the track panel's one-way switch applies to. */
 export function oneWayPieces(p: BpPicked): TrackEdge[] {
   const picked = new Set(p.edges);
-  return (world.peek()?.edges ?? []).filter((e) => picked.has(e.id) && e.tracks === 1 && !e.crossover);
+  return (world.peek()?.edges ?? []).filter((e) => picked.has(e.id) && e.tracks === 1);
 }
 
 /** T-3525: the picked pieces a speed limit can go on (no crossover). */
 export function limitPieces(p: BpPicked): TrackEdge[] {
   const picked = new Set(p.edges);
-  return (world.peek()?.edges ?? []).filter((e) => picked.has(e.id) && !e.crossover);
+  return (world.peek()?.edges ?? []).filter((e) => picked.has(e.id));
 }
 
 /** T-3101: the track panel's switch for every picked single-track piece: all one way gives them back both ways
@@ -433,9 +433,9 @@ export const pickedState = computed(() => {
     const l = e.levelMin === e.levelMax ? e.levelMin : null;
     level = level === undefined || level === l ? l : null;
     if (canBeHsr(e)) e.hsr ? hsr++ : regular++;
-    else if (e.kind && e.kind !== 4 && !e.crossover) tram++; // T-3378: a busway is never retyped
-    if (!e.crossover) e.tracks === 1 ? ones++ : twos++;
-    if (!e.crossover && e.tracks > 2) many++; // T-4024: pieces of three or more tracks
+    else if (e.kind && e.kind !== 4) tram++; // T-3378: a busway is never retyped
+    e.tracks === 1 ? ones++ : twos++;
+    if (e.tracks > 2) many++; // T-4024: pieces of three or more tracks
   }
   for (const id of p.stations) (stations.get(id)?.off ? off++ : on++);
   return { edges: p.edges.length, stations: p.stations.length, off, on, built: !!p.built, lengthM, level: level ?? null, hsr, regular, tram, ones, twos, fours, many, places, placeM };
@@ -443,7 +443,7 @@ export const pickedState = computed(() => {
 
 /** T-1898: track that can be high-speed or regular (`TrackApi::set_edges_kind`, and T-3059's rebuild for built track): double, no crossover.
  * Tram track (`tram` in `pickedState`) can become either, and rail tram (T-3088, T-3108). */
-const canBeHsr = (e: TrackEdge) => !e.crossover && !e.kind;
+const canBeHsr = (e: TrackEdge) => !e.kind;
 
 /** Every blueprint piece switched off, for the Build tab. T-4284: the last world's counts moved by the pieces its diff
  * names, not a pass over every piece */

@@ -334,7 +334,7 @@ function CLICK_EDGES([n, skip]) {
     if (l.id === skip || st?.status !== 'running' || st.bus) continue;
     for (const p of st.path ?? []) {
       const e = edges.get(p >> 1), a = e && w.nodes.get(e.a), b = e && w.nodes.get(e.b);
-      if (!e || !a || !b || !e.built || e.crossover || out.some((x) => x.id === e.id)) continue;
+      if (!e || !a || !b || !e.built || out.some((x) => x.id === e.id)) continue;
       // the longest stretch of the piece between its ends and the stations inside it, 3-8 km as master's pieces are
       const cuts = [0, ...(inside.get(e.id) ?? []).map((nd) => fracOf(e.id, nd)), 1];
       if (cuts.some((f) => f === null)) continue;

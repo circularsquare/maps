@@ -49,12 +49,6 @@ pub const HEADING_TOL: f64 = 0.003;
 pub const FIT_TOL: f64 = 0.01;
 /// Intersections closer than this to a node both edges share are the node itself, not a crossing.
 pub const SHARED_NODE_CLEAR: f64 = 25.0;
-/// A crossover (T-338): its length along the track, m, the farthest apart the two tracks it joins
-/// may be (centre to centre, m; the nearest is `CROSSOVER_MIN_GAP`), and its speed limit, m/s.
-pub const CROSSOVER_LEN: f64 = 120.0;
-pub const CROSSOVER_REACH: f64 = 15.0;
-pub const CROSSOVER_MIN_GAP: f64 = 6.0;
-pub const V_CROSSOVER: f64 = 50.0 / 3.6;
 /// A piece's neighbouring tracks lie this far apart, m (double track 2 m either side of its centre
 /// line, T-319); `compile.rs`.
 pub const TRACK_PITCH_M: f64 = 4.0;
@@ -871,7 +865,7 @@ mod kind_tests {
         }
         for (k, kind) in kinds.into_iter().enumerate() {
             let e = net.alloc_edge();
-            net.set_edge(e, Some(EdgeData { a: k as u32, b: k as u32 + 1, tracks: crate::track::tracks::Tracks::new(2), pis: vec![], built: false, off: false, thru: vec![], crossover: false, kind, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
+            net.set_edge(e, Some(EdgeData { a: k as u32, b: k as u32 + 1, tracks: crate::track::tracks::Tracks::new(2), pis: vec![], built: false, off: false, thru: vec![], kind, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
         }
         net
     }

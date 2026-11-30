@@ -235,7 +235,7 @@ fn a_twin_serves_the_same_way() {
     let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];
     assert_eq!(a.add_route(&ends, &[], 4, false), 0, "{}", a.issues());
     let at = |a: &TrackApi, x: f64, y: f64| {
-        (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && !a.w.net.edge_crossover[e as usize]).min_by(|&p, &q| a.w.net.project(p, x, y).1.total_cmp(&a.w.net.project(q, x, y).1)).unwrap()
+        (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).min_by(|&p, &q| a.w.net.project(p, x, y).1.total_cmp(&a.w.net.project(q, x, y).1)).unwrap()
     };
     let place = |a: &mut TrackApi, x: f64, y: f64, one: Option<f64>| {
         match one {

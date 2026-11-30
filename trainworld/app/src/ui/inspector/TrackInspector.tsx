@@ -26,33 +26,31 @@ export function TrackInspector({ edge }: { edge: number }) {
   const picked = bpPicked.value.edges;
   const whole = picked.includes(e.id) && pairedIn(w, picked).has(e.id) ? w.edges.filter((x) => picked.includes(x.id)) : [e];
   // T-4024: one piece of three or more tracks is titled by its count too
-  const four = whole.length > 1 || (e.tracks > 2 && !e.crossover);
+  const four = whole.length > 1 || (e.tracks > 2);
   // T-3956: one track picked (the second click): its way as its title, the place it is part of under it
   const tracks = pickedTracks(bpPicked.value);
   const one = tracks?.find((o) => o.edge === e.id);
   if (tracks && one) return <OneTrackPanel e={e} slot={one.slot} tracks={tracks} />;
   const lines = w.save.lines.filter((l) => whole.some((x) => x.lines.includes(l.id)));
   const lv = e.levelMin === e.levelMax ? t("trackInspector.level", { level: levelLabel(e.levelMin) }) : t("trackInspector.levels", { from: levelLabel(e.levelMin), to: levelLabel(e.levelMax) });
-  // a crossover is one thing: both diagonals are priced, built and removed together (T-391)
-  const other = e.crossover ? w.edges.find((x) => x.id === e.partner) : undefined;
-  const cost = whole.reduce((s, x) => s + x.cost, 0) + (other?.cost ?? 0);
+  const cost = whole.reduce((s, x) => s + x.cost, 0);
   const m = moneyState.value;
-  const kind = e.crossover ? "crossover" : e.kind ? (e.kind === 2 ? "streetTram" : "tram") : e.hsr ? "hsr" : e.tracks >= 2 ? "double" : "single";
+  const kind = e.kind ? (e.kind === 2 ? "streetTram" : "tram") : e.hsr ? "hsr" : e.tracks >= 2 ? "double" : "single";
   return (
     <>
       <div class="title">
-        <span class="name" data-tip={touchInput.value ? undefined : t("trackInspector.shiftTip")}>{four ? t("trackInspector.nameTracks", { count: whole.reduce((n, x) => n + x.tracks, 0) }) : e.kind && !e.crossover ? t(e.kind === 4 ? "trackInspector.nameBusway" : e.kind === 2 ? "trackInspector.nameStreetTram" : "trackInspector.nameTram") : t("trackInspector.name", { kind: e.crossover ? "crossover" : e.hsr ? "hsr" : e.tracks === 2 ? "double" : "single" })}</span>
+        <span class="name" data-tip={touchInput.value ? undefined : t("trackInspector.shiftTip")}>{four ? t("trackInspector.nameTracks", { count: whole.reduce((n, x) => n + x.tracks, 0) }) : e.kind ? t(e.kind === 4 ? "trackInspector.nameBusway" : e.kind === 2 ? "trackInspector.nameStreetTram" : "trackInspector.nameTram") : t("trackInspector.name", { kind: e.hsr ? "hsr" : e.tracks === 2 ? "double" : "single" })}</span>
       </div>
       <div class="sub muted">
-        {tSeries([distance(e.lengthM), ...(four && kind === "double" ? [] : [e.kind === 4 && !e.crossover ? t("trackInspector.kindBusway") : t("trackInspector.kind", { kind })]), lv])}
+        {tSeries([distance(e.lengthM), ...(four && kind === "double" ? [] : [e.kind === 4 ? t("trackInspector.kindBusway") : t("trackInspector.kind", { kind })]), lv])}
       </div>
       <Built built={e.built} />
       {!e.built && e.off && <p class="muted" data-tip={t("trackInspector.disabledTip")}>{t("trackInspector.disabled")}</p>}
       <ul class="rows top-speed">
-        {!e.crossover && e.kind !== 4 && <PieceLimit e={e} />}
+        {e.kind !== 4 && <PieceLimit e={e} />}
         <Row label={t("trackInspector.slowest")}>{speed(Math.min(...whole.map((x) => x.vminKmh)))}</Row>
         <Row label={t("trackInspector.cost")}>{money(cost)}</Row>
-        {!e.crossover && m && (
+        {m && (
           <Row label={t("trackInspector.upkeep")}>
             <span class="money-neg" data-tip={t("trackInspector.upkeepTip", { text: upkeepText(m, e.built ? t("trackInspector.upkeepLead") : t("trackInspector.upkeepLeadPlanned")) })}>
               {t("inspector.perDay", { value: money(whole.reduce((s, x) => s + edgeUpkeep({ ...x, built: true }, m), 0)) })}

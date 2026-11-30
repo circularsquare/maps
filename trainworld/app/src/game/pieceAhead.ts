@@ -56,7 +56,7 @@ function restyledStations(n: NetworkBuffers, ids: Iterable<number>, flag: (f: nu
   return out;
 }
 
-/** blueprint pieces a construct would build: not built, not switched off, a crossover's partner with it */
+/** blueprint pieces a construct would build: not built, not switched off */
 function toBuild(w: WorldView, edges: Iterable<number> | null, stations: Iterable<number> | null) {
   const byId = new Map(w.edges.map((e) => [e.id, e]));
   const es = new Set<number>(), ss = new Set<number>();
@@ -64,7 +64,6 @@ function toBuild(w: WorldView, edges: Iterable<number> | null, stations: Iterabl
     const e = byId.get(id);
     if (!e || e.built || e.off) continue;
     es.add(id);
-    if (e.crossover && e.partner !== undefined) es.add(e.partner);
   }
   const byNum = new Map(w.save.stations.map((s) => [s.num, s]));
   for (const num of stations ?? w.save.stations.map((s) => s.num)) { const s = byNum.get(num); if (s && !s.built && !s.off) ss.add(num); }
@@ -108,14 +107,14 @@ export function pieceGuess(op: EditOp): Show | null {
     }
     case "edgesKind": {
       const b = byId(), kind = KIND_OF_OP[op.kind], edges = new Map<number, EdgeLook>();
-      for (const id of wholeOf(op)) { const e = b.get(id); if (e && !e.built && !e.crossover && e.tracks === 2 && e.kind !== 4 && kindOf(e) !== kind) edges.set(id, { kind }); }
+      for (const id of wholeOf(op)) { const e = b.get(id); if (e && !e.built && e.tracks === 2 && e.kind !== 4 && kindOf(e) !== kind) edges.set(id, { kind }); }
       return edges.size ? { edges } : null;
     }
     case "rebuild": {
       const b = byId(), edges = new Map<number, EdgeLook>();
       for (const id of wholeOf(op)) {
         const e = b.get(id);
-        if (!e || !e.built || e.crossover) continue;
+        if (!e || !e.built) continue;
         const look: EdgeLook = {};
         if (op.level !== null) look.level = [op.level, op.level];
         if (op.kind) look.kind = KIND_OF_OP[op.kind];
@@ -126,17 +125,17 @@ export function pieceGuess(op: EditOp): Show | null {
     }
     case "edgesLevel": {
       const b = byId(), edges = new Map<number, { level: [number, number] }>();
-      for (const id of wholeOf(op)) { const e = b.get(id); if (e && !e.built && !e.crossover) edges.set(id, { level: [op.level, op.level] }); }
+      for (const id of wholeOf(op)) { const e = b.get(id); if (e && !e.built) edges.set(id, { level: [op.level, op.level] }); }
       return edges.size ? { edges } : null;
     }
     case "edgesTracks": {
       const b = byId(), edges = new Map<number, { tracks: 1 | 2 }>();
-      for (const id of wholeOf(op)) { const e = b.get(id); if (e && !e.built && !e.crossover) edges.set(id, { tracks: op.tracks }); }
+      for (const id of wholeOf(op)) { const e = b.get(id); if (e && !e.built) edges.set(id, { tracks: op.tracks }); }
       return edges.size ? { edges } : null;
     }
     case "removePieces": {
       const b = byId(), hide = new Set<number>();
-      for (const id of wholeOf(op)) { const e = b.get(id); if (!e) continue; hide.add(id); if (e.crossover && e.partner !== undefined) hide.add(e.partner); }
+      for (const id of wholeOf(op)) { const e = b.get(id); if (!e) continue; hide.add(id); }
       return hide.size || op.stations.length ? { hideEdges: hide, hideStations: op.stations } : null;
     }
     case "pieceLimit": {
@@ -150,7 +149,7 @@ export function pieceGuess(op: EditOp): Show | null {
       edges.forEach((id, k) => {
         fields.set("edge:" + id, { oneWay: dirs[k] === 1 || dirs[k] === 2 ? dirs[k] : undefined });
         const e = b.get(id);
-        if (e && e.tracks === 1 && !e.crossover) looks.set(id, { oneWay: dirs[k], ends: [e.a, e.b] });
+        if (e && e.tracks === 1) looks.set(id, { oneWay: dirs[k], ends: [e.a, e.b] });
       });
       return { fields, ...(looks.size ? { edges: looks } : {}) };
     }

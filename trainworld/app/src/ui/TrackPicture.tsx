@@ -48,7 +48,7 @@ export function TrackPicture() {
   const row = (id: number) => w!.edges.find((e) => e.id === id)!;
   // the top of the picture is a piece's left looking a to b where it heads east or north (`placeTracks`)
   const leftUp = (e: TrackEdge) => { const b = boundOf(w!, e, 0); return b === "east" || b === "north"; };
-  const whole = tracks.length >= 2 && !picked && tracks.every((x) => !row(x.edge).crossover && row(x.edge).kind !== 4);
+  const whole = tracks.length >= 2 && !picked && tracks.every((x) => row(x.edge).kind !== 4);
   const top = whole ? row(tracks[0].edge) : null, bottom = whole ? row(tracks[tracks.length - 1].edge) : null;
   const up = useAddTrack(top ? [top.id] : [], top && leftUp(top) ? 1 : -1);
   const down = useAddTrack(bottom ? [bottom.id] : [], bottom && leftUp(bottom) ? -1 : 1);

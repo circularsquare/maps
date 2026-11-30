@@ -159,8 +159,6 @@ pub struct EdgeData {
     /// (a PI drag, a radius, a node drag) makes these points its PIs with auto radius and clears
     /// them (`TrackApi::editable`). Empty for every edge drawn before T-079 or after T-092.
     pub thru: Vec<Pi>,
-    /// One diagonal of a crossover (T-338): fixed shape, `V_CROSSOVER`, priced as a junction.
-    pub crossover: bool,
     /// The kind of track (`TrackKind`): high speed (T-817) is always double.
     pub kind: TrackKind,
     /// Grade-separated from every edge with this set, itself included (T-1751): where two meet there is no
@@ -169,7 +167,7 @@ pub struct EdgeData {
     pub sep: bool,
     /// The day this was first constructed (T-2871), as `DAY_UNKNOWN` documents; 0 on a blueprint.
     pub day: u32,
-    /// T-3405: the player's speed limit on this piece, km/h; 0 none. Never on a crossover, always below
+    /// T-3405: the player's speed limit on this piece, km/h; 0 none. Always below
     /// the kind's top speed: a limit at or over the top is none (T-3525), so the piece joins unlimited
     /// track (`Network::set_edge` keeps it so).
     pub limit: u16,
@@ -200,12 +198,12 @@ impl Bundle {
     }
 }
 
-/// The speed limit a piece of `kind` keeps when asked for `kmh` (T-3405): none on a crossover, for 0,
+/// The speed limit a piece of `kind` keeps when asked for `kmh` (T-3405): none for 0,
 /// or at or over the kind's top speed (T-3525); else at least `EDGE_LIMIT_MIN`.
-pub fn piece_limit(kmh: u16, kind: TrackKind, crossover: bool) -> u16 {
+pub fn piece_limit(kmh: u16, kind: TrackKind) -> u16 {
     // street tram track raised or sunk runs at tram track's cap, so a limit is kept up to that (T-4438)
     let top = ((if kind == TrackKind::StreetTram { TrackKind::Tram } else { kind }).v_cap() * 3.6).round() as u16;
-    if crossover || kmh == 0 || kmh >= top { 0 } else { kmh.max(EDGE_LIMIT_MIN) }
+    if kmh == 0 || kmh >= top { 0 } else { kmh.max(EDGE_LIMIT_MIN) }
 }
 
 /// T-3332: `StationData::one` for trains travelling heading `th`: 1 eastward (northward where the
@@ -839,13 +837,9 @@ pub enum Issue {
     /// A node or PI nearer the poles than 85 degrees or past the antimeridian (Mercator frame,
     /// docs/world.md).
     OutsideWorld { x: f64, y: f64 },
-    /// A crossover's shape is fixed (T-338): it cannot be reshaped, split, raised or moved.
-    Crossover { edge: u32 },
-    /// No track runs parallel within `CROSSOVER_REACH` for a crossover, or not for its length.
-    NoParallel { edge: u32 },
     /// Doubling up track that has track beside it already (T-708).
     Alongside { edge: u32 },
-    /// T-4024: Add a track refused on piece `edge`'s segment: `why` "Crossover" (only a crossover's diagonal picked),
+    /// T-4024: Add a track refused on piece `edge`'s segment: `why`
     /// "Tight" (a curve too tight for the new outer track), "NoFit" (anything else, the most tracks a piece holds
     /// among them, T-4085).
     AddTrack { edge: u32, why: &'static str },
@@ -976,7 +970,6 @@ pub struct Network {
     pub edge_pis: Vec<Span>,
     /// Per edge: the points a T-079 edge was drawn through (`EdgeData::thru`), else empty.
     pub edge_thru: Vec<Vec<Pi>>,
-    pub edge_crossover: Vec<bool>,
     pub edge_kind: Vec<TrackKind>,
     pub edge_sep: Vec<bool>,
     /// T-4031: `EdgeData::tracks`; `edge_tracks` is their count.
@@ -995,6 +988,9 @@ pub struct Network {
     /// save from before bundles until its load finds them (`legacy::find_bundles`), and for one a tool builds
     /// (`realsave`), whose save then carries no `LBN1`, so its load finds them too.
     pub bundles_known: bool,
+    /// T-3974: the pieces a save from before drawn crossovers marked as a crossover's diagonal (T-338), kept only
+    /// until `TrackWorld::reload_with` has found bundles without them. They loaded as plain pieces limited to 50 km/h.
+    pub loaded_crossovers: Vec<u32>,
     /// Derived (T-3137): the way single track's run takes by itself (`ways.rs` `derive_ways`): 0
     /// both, 1 a to b, 2 b to a.
     pub edge_infer: Vec<u8>,

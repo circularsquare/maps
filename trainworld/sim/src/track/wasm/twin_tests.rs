@@ -7,7 +7,7 @@ fn live(a: &TrackApi) -> Vec<u32> {
     (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect()
 }
 fn track_at(a: &TrackApi, x: f64, y: f64) -> u32 {
-    live(a).into_iter().filter(|&e| !a.w.net.edge_crossover[e as usize]).min_by(|&p, &q| a.w.net.project(p, x, y).1.total_cmp(&a.w.net.project(q, x, y).1)).unwrap()
+    live(a).into_iter().min_by(|&p, &q| a.w.net.project(p, x, y).1.total_cmp(&a.w.net.project(q, x, y).1)).unwrap()
 }
 pub(super) fn station(a: &mut TrackApi, x: f64, y: f64, name: &str) -> u32 {
     assert_eq!(a.add_station(2, track_at(a, x, y), x, y, 200, name.into()), 0, "{}", a.issues());

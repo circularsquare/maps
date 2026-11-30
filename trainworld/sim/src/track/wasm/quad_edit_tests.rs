@@ -74,8 +74,8 @@ fn beside(a: &TrackApi, ex: &[u32], local: &[u32], taper: f64) {
 
 /// T-708: doubling up. A double-track run of two pieces (a joint, then a station on the second, T-4518) gets an
 /// express pair beside it, one piece each, a plain joint beside each, no station, loose ends at
-/// both ends; one undo takes it all back. Track with a pair beside already, single track and
-/// a crossover are refused. A branch from a junction swings in to meet at it. Constructed
+/// both ends; one undo takes it all back. Track with a pair beside already and single track
+/// are refused. A branch from a junction swings in to meet at it. Constructed
 /// track gets a blueprint pair, priced as the preview said.
 #[test]
 fn double_up_makes_quad() {
@@ -95,13 +95,12 @@ fn double_up_makes_quad() {
     assert!(old.load(&a.save()));
     assert_eq!(a.double_up(local[1]), 0, "{}", a.issues());
     assert!((a.total_cost() - before - price).abs() < 1e-6, "priced {price}, the edit added {}", a.total_cost() - before);
-    assert!(a.crossover_edges().is_empty(), "no crossover goes in (T-1688)");
     let on_old = |e: u32| {
         let r = a.edge_render(e);
         let k = r.len() / 6 * 3;
         local.iter().any(|&l| old.w.net.project(l, r[k], r[k + 1]).1 < 1.0)
     };
-    let plain: Vec<u32> = live(&a).into_iter().filter(|&e| !a.w.net.edge_crossover[e as usize]).collect();
+    let plain: Vec<u32> = live(&a).into_iter().collect();
     let ex: Vec<u32> = plain.iter().copied().filter(|&e| !on_old(e)).collect();
     let now_local: Vec<u32> = plain.iter().copied().filter(|&e| on_old(e)).collect();
     assert_eq!((ex.len(), now_local.len()), (2, 2), "one express piece per piece");
@@ -190,7 +189,7 @@ fn double_up_carries_on_from_quad() {
 
 /// The plain track nearest (x, y): a station's spot.
 fn track_at(a: &TrackApi, x: f64, y: f64) -> u32 {
-    live(a).into_iter().filter(|&e| !a.w.net.edge_crossover[e as usize]).min_by(|&p, &q| a.w.net.project(p, x, y).1.total_cmp(&a.w.net.project(q, x, y).1)).unwrap()
+    live(a).into_iter().min_by(|&p, &q| a.w.net.project(p, x, y).1.total_cmp(&a.w.net.project(q, x, y).1)).unwrap()
 }
 fn stations(a: &TrackApi, name: &str) -> Vec<u32> {
     (0..a.w.net.node_count() as u32).filter(|&k| a.w.net.node_ok(k) && a.w.net.platform_len(k) > 0 && a.w.net.station_name(k) == name).collect()
@@ -205,7 +204,6 @@ fn quad_station_one_pair_per_click_and_no_crossovers() {
     a.old_quads = true;
     a.set_route_tangent(true);
     route(&mut a, [0.0, 0.0, 0.0, 0.0, 0.0], 3000.0, 0.0, 4);
-    assert!(a.crossover_edges().is_empty(), "drawing quad adds none");
     assert_eq!(a.add_station(3, track_at(&a, 800.0, 0.0), 800.0, 0.0, 200, "West".into()), 0, "{}", a.issues());
     let west = stations(&a, "West");
     assert_eq!(west.len(), 1, "the pair clicked only");
@@ -218,7 +216,6 @@ fn quad_station_one_pair_per_click_and_no_crossovers() {
     assert_eq!(a.add_station(3, track_at(&a, 2200.0, QUAD_SPACING), 2200.0, QUAD_SPACING, 200, "East".into()), 0, "{}", a.issues());
     let east = stations(&a, "East");
     assert!(east.len() == 1 && a.w.net.node_y[east[0] as usize] > 1.0, "the express pair's");
-    assert!(a.crossover_edges().is_empty(), "stations add none");
     let id = a.new_line_id();
     assert_ne!(a.set_line_with_trains(id, &[west[0], east[0]], 6, 4, 2, 30.0, 180.0, 0, 0, "X".into()), 0);
     assert!(a.issue_kinds().contains("LinePath"), "{}", a.issue_kinds());
@@ -226,14 +223,12 @@ fn quad_station_one_pair_per_click_and_no_crossovers() {
     let (from, to) = (track_at(&a, 1300.0, 0.0), track_at(&a, 1700.0, QUAD_SPACING));
     let ends = [2.0, from as f64, 1300.0, 0.0, 0.0, 2.0, to as f64, 1700.0, QUAD_SPACING, 0.0];
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
-    assert!(a.crossover_edges().is_empty(), "drawing adds none");
     assert_eq!(a.set_line_with_trains(id, &[west[0], east[0]], 6, 4, 2, 30.0, 180.0, 0, 0, "X".into()), 0, "{}", a.issues());
     // a free station on quad: the drawn pair's only
     let mut b = TrackApi::new(-73.985, 40.758, true);
     let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 220.0, 0.0, 0.0];
     assert_eq!(b.add_free_station(&ends, 4, 200, "Free".into()), 0, "{}", b.issues());
     assert_eq!(stations(&b, "Free").len(), 1);
-    assert!(b.crossover_edges().is_empty());
 }
 
 /// T-646: the stations a line passes, by gap and in path order; on quad track only those on
@@ -367,11 +362,10 @@ fn line_train_length_capped_by_platforms() {
     assert_eq!(b.w.svc.lines[id as usize].cars, 6);
 }
 
-/// T-733: the crossover tool and single track are gone from the game's Build tab, but saves
-/// holding them still load and run: a line over single track and one over a hand-placed
-/// crossover keep their routes and timetables.
+/// T-733: single track is gone from the game's Build tab, but saves holding it still load and run: a line over
+/// it keeps its route and timetable (an old crossover: `old_crossover_keeps_its_figures`).
 #[test]
-fn old_saves_with_crossovers_and_single_track_still_run() {
+fn old_saves_with_single_track_still_run() {
     let mut a = TrackApi::new(-73.985, 40.758, true);
     a.old_quads = true;
     a.set_route_tangent(true);
@@ -383,24 +377,12 @@ fn old_saves_with_crossovers_and_single_track_still_run() {
     let single = a.new_line_id();
     let ss = [stations(&a, "S1")[0], stations(&a, "S2")[0]];
     assert_eq!(a.set_line_with_trains(single, &ss, 4, 2, 1, 30.0, 180.0, 0, 0, "Single".into()), 0, "{}", a.issues());
-    // quad with a station on each pair and a crossover placed by hand between
-    route(&mut a, [0.0, 0.0, 2000.0, 0.0, 0.0], 6000.0, 0.0, 4);
-    for (x, y, name) in [(2500.0, 0.0, "Q1"), (5500.0, QUAD_SPACING, "Q2")] {
-        assert_eq!(a.add_station(3, track_at(&a, x, y), x, y, 120, name.into()), 0, "{}", a.issues());
-    }
-    assert_eq!(a.add_crossover(track_at(&a, 4000.0, 0.0), 4000.0, 0.0), 0, "{}", a.issues());
-    let (q1, q2) = (stations(&a, "Q1")[0], stations(&a, "Q2")[0]);
-    let cross = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(cross, &[q1, q2], 6, 4, 2, 30.0, 180.0, 0, 0, "Cross".into()), 0, "{}", a.issues());
     let bytes = a.save();
     let mut b = TrackApi::new(-73.985, 40.758, true);
     assert!(b.load(&bytes));
-    assert_eq!(b.crossover_edges().len(), 2);
     assert!(live(&b).iter().any(|&e| b.w.net.edge_tracks[e as usize] == 1), "single track kept");
     assert!((b.total_cost() - a.total_cost()).abs() < 1e-6);
-    let xs = b.crossover_edges();
-    assert!(b.line_path(cross).iter().any(|p| xs.contains(&(p >> 1))), "still across the crossover");
-    for id in [single, cross] {
+    for id in [single] {
         assert!(!b.w.net.line_broken[id as usize]);
         let s = b.line_summary(id);
         assert!(s[0] > 0.0 && s[1] > 0.0, "line {id} runs: {s:?}");

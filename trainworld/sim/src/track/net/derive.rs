@@ -82,7 +82,7 @@ impl Network {
                 continue;
             }
             let f = self.fit_edge(e, &self.edge_vertices(e));
-            let (wet, ground, cross) = self.ground_along(&f, !self.edge_crossover[i] && self.edge_kind[i].spec().road_crossings);
+            let (wet, ground, cross) = self.ground_along(&f, self.edge_kind[i].spec().road_crossings);
             self.edge_len[i] = f.len;
             self.edge_cost[i] = self.edge_price(i, &f.vert, &wet, &ground, &cross);
             self.edge_terrain[i] = self.terrain_spans.replace(self.edge_terrain[i], &ground);

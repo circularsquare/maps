@@ -67,7 +67,7 @@ fn a_piece_limit_slows_trains_there_only_is_free_and_clears_exactly() {
 }
 
 #[test]
-fn a_piece_limit_is_kept_within_its_kind_and_never_on_a_crossover() {
+fn a_piece_limit_is_kept_within_its_kind() {
     let (mut a, l, e) = two_pieces();
     assert_eq!(a.set_edges_limit(&[e[0], e[1]], 10), 0);
     assert_eq!(a.edge_limits(), vec![e[0], 40, e[1], 40], "40 at least");
@@ -83,13 +83,6 @@ fn a_piece_limit_is_kept_within_its_kind_and_never_on_a_crossover() {
     assert_eq!(a.set_line_limit(l, 80), 0);
     assert!((top_kmh(&a, l, 1000.0, 38000.0) - 80.0).abs() < 1e-6);
     assert!((top_kmh(&a, l, 41000.0, 79000.0) - 40.0).abs() < 1e-6);
-    // a crossover is refused
-    let mut d = a.w.net.edge_data(e[0]).unwrap();
-    d.crossover = true;
-    d.limit = 100;
-    a.w.apply(Op::Edge { id: e[0], data: Some(d) }).unwrap();
-    assert_eq!(a.w.net.edge_limit[e[0] as usize], 0, "set_edge drops it on a crossover");
-    assert_ne!(a.set_edges_limit(&[e[0]], 60), 0);
 }
 
 #[test]

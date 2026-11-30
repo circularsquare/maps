@@ -249,8 +249,6 @@ function applyInner(op: EditOp): Applied {
       return { r: a.add_port(op.x, op.y, op.bx, op.by, op.name) };
     case "addBrtStation":
       return { r: a.add_brt_station(op.x, op.y, op.heading, op.name) };
-    case "crossover":
-      return { r: a.add_crossover(op.edge, op.x, op.y) };
     case "addTrack":
       return { r: a.add_track(new Uint32Array(op.edges), op.side) };
     case "oneWay":

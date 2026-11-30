@@ -826,7 +826,6 @@ const routeKey = (r: RouteAsk) => `${trackVersion}|${JSON.stringify([r.from, r.t
 function failAnswer(msg: ToClock, issues: string[] = ["Internal"]) { // i18n-ignore
   if (msg.kind === "edit") send({ kind: "edited", seq: msg.seq, ok: false, issues, charge: 0 }); // i18n-ignore
   if (msg.kind === "previewStation") send({ kind: "stationCheck", seq: msg.seq, ok: false, issues, cost: 0 }); // i18n-ignore
-  if (msg.kind === "previewCrossover") send({ kind: "crossoverCheck", seq: msg.seq, ok: false, issues, cost: 0, parts: [] }); // i18n-ignore
   if (isPreview(msg)) send({ kind: "preview", seq: msg.seq, ok: false, cost: 0, lengthM: 0, mult: 0, issues, verts: new Float64Array(0), pts: new Float32Array(0) });
   if (msg.kind === "query" || msg.kind === "flipSide") send({ kind: "answer", seq: msg.seq, data: new Float64Array(0) });
 }
@@ -1395,19 +1394,6 @@ async function handleMessage(msg: ToClock) {
     // T-3963: the tracks the station covers, for the ghost's preview
     const pick = r === 0 && p && at.kind === "edge" ? stationPickLocal(api.station_pick(at.edge, at.x, at.y, msg.platform, p.template, p.count, p.x, p.y)) : undefined;
     send({ kind: "stationCheck", seq: msg.seq, ok: r === 0, issues: r === 0 ? [] : issues(), cost: r === 0 ? api.station_cost() : 0, ...(pick ? { pick } : {}) });
-  } else if (msg.kind === "previewCrossover") {
-    const out = api.preview_crossover(msg.edge, msg.x, msg.y);
-    const ok = out[0] === 1;
-    const parts: Float32Array[] = [];
-    for (let k = 2; k < out.length; ) {
-      const n = out[k++], pts = new Float32Array(n * 3);
-      for (let j = 0; j < n; j++, k += 3) {
-        const [x, y] = packLocal(out[k], out[k + 1]);
-        pts.set([x, y, out[k + 2]], j * 3);
-      }
-      parts.push(pts);
-    }
-    send({ kind: "crossoverCheck", seq: msg.seq, ok, issues: ok ? [] : issues(), cost: out[1], parts, anchor: anchor().version }, parts.map((p) => p.buffer));
   } else if (msg.kind === "previewNode" || msg.kind === "previewNodes") {
     const a = api;
     const out = await parkedOn(withMasks(() => (a.set_design_speed(designOf(msg)), msg.kind === "previewNode" ? a.preview_move_node(msg.node, msg.x, msg.y) : a.preview_move_nodes(new Uint32Array(msg.nodes), msg.dx, msg.dy)), nodePoints, msg.seq));

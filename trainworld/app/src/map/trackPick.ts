@@ -76,7 +76,7 @@ export function tracksAt(edge: number, at: [number, number] | null, ask: TrackAs
   const reach = LEVEL_WITH_M * kAtY(y);
   const best = new Map<number, [number, number]>(); // slot -> [edge, distance]
   for (const f of bundled(w).by.get(e.bundle) ?? []) {
-    if (f.slot === e.slot || f.crossover) continue;
+    if (f.slot === e.slot) continue;
     const fp = pts.get(f.id);
     if (!fp || fp.length < 6) continue;
     const d = nearestPoint(fp, x, y)[2];
@@ -101,7 +101,7 @@ export interface OneTrack { edge: number; slot: number }
  * the pointer (T-4847: one of 15 as one of 2); null for single track. */
 export function trackUnder(edge: number, at: [number, number] | null): OneTrack | null {
   const w = world.peek(), e = w?.edges.find((x) => x.id === edge), pts = live.overlay?.renderer.net?.edgePts.get(edge);
-  if (!e || e.tracks < 2 || e.crossover || !pts || pts.length < 6) return null;
+  if (!e || e.tracks < 2 || !pts || pts.length < 6) return null;
   const lines = slotLines(pts, e);
   if (lines.length !== e.tracks) return null;
   const [x, y] = at ?? middle(pts);
@@ -163,7 +163,7 @@ export function pairedIn(w: WorldView, edges: readonly number[]): Set<number> {
   const { by, ids } = bundled(w);
   for (const id of edges) {
     const e = ids.get(id);
-    if (!e?.bundle || e.crossover) continue;
+    if (!e?.bundle) continue;
     if ((by.get(e.bundle) ?? []).some((f) => f.slot !== e.slot && picked.has(f.id))) out.add(id);
   }
   return out;

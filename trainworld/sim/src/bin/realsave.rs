@@ -300,7 +300,7 @@ fn main() {
                 pis = seq.into_iter().map(|(_, p)| p).collect();
             }
             let e = net.alloc_edge();
-            if net.set_edge(e, Some(EdgeData { a, b, tracks: trainworld_sim::track::tracks::Tracks::new(2), pis, built: true, off: false, thru: vec![], crossover: false, kind: TrackKind::from_hsr(edge_hsr), sep: true, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).is_err() {
+            if net.set_edge(e, Some(EdgeData { a, b, tracks: trainworld_sim::track::tracks::Tracks::new(2), pis, built: true, off: false, thru: vec![], kind: TrackKind::from_hsr(edge_hsr), sep: true, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).is_err() {
                 refused += 1;
             } else if let Some(g) = ed["beside"].as_array() {
                 beside.entry(g[0].as_str().unwrap().to_string()).or_default().push((g[1].as_u64().unwrap(), e));
@@ -433,7 +433,7 @@ fn main() {
             }
             pis.push(Pi::new(lead_b.0, lead_b.1, 0.0, level).quantised());
             let e = net.alloc_edge();
-            net.set_edge(e, Some(EdgeData { a, b, tracks: trainworld_sim::track::tracks::Tracks::new(2), pis, built: true, off: false, thru: vec![], crossover: false, kind: trainworld_sim::track::params::TrackKind::from_hsr(hsr), sep: true, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
+            net.set_edge(e, Some(EdgeData { a, b, tracks: trainworld_sim::track::tracks::Tracks::new(2), pis, built: true, off: false, thru: vec![], kind: trainworld_sim::track::params::TrackKind::from_hsr(hsr), sep: true, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
             path.push(net.entry_for(e, 0));
         }
         let tph: Vec<f32> = l["tph"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap() as f32).collect();
@@ -644,7 +644,7 @@ fn main() {
         for l in lost.iter().take(25) {
             let (a, b) = (w.net.edge_a[l.1], w.net.edge_b[l.1]);
             let (x, y) = local(w.net.node_x[a as usize], w.net.node_y[a as usize]);
-            eprintln!("  edge {} ({}-{}) {:.0} line-s, slowest {:.0} km/h, {:.0} m, crossover {}, at {x:.0},{y:.0}", l.1, a, b, l.0, l.2, l.3, w.net.edge_crossover[l.1]);
+            eprintln!("  edge {} ({}-{}) {:.0} line-s, slowest {:.0} km/h, {:.0} m, at {x:.0},{y:.0}", l.1, a, b, l.0, l.2, l.3);
         }
     }
     let live: Vec<usize> = (0..w.net.edge_count()).filter(|&e| w.net.edge_alive[e]).collect();

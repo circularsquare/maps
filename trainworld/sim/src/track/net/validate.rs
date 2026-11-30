@@ -63,7 +63,7 @@ impl Network {
                 s += WATER_STEP / 2.0;
             }
         }
-        if !self.edge_water(e).is_empty() && !self.edge_crossover[e as usize] && self.bridged_water_through(e) > WATER_SPAN_MAX {
+        if !self.edge_water(e).is_empty() && self.bridged_water_through(e) > WATER_SPAN_MAX {
             out.push(Issue::WaterTooLong { edge: e });
         }
     }
@@ -124,7 +124,7 @@ impl Network {
         let mut best = 0.0f64;
         for &c in self.node_ports[node].ends() {
             let (o, ow) = (c >> 1, c & 1);
-            if o == e || seen.contains(&o) || self.edge_crossover[o as usize] || !self.edge_ok(o) {
+            if o == e || seen.contains(&o) || !self.edge_ok(o) {
                 continue;
             }
             let olen = self.edge_len[o as usize];

@@ -70,7 +70,7 @@ fn quad_track_and_twin_stations() {
 /// between, the express pair 8 m beside all the way, each local segment one arc with the
 /// express arc concentric); a segment from the express pair's loose end carries both on the
 /// other way; one ending on other track joins it as a junction; twin stations go across a
-/// joint and on the loose ends; a crossover goes on it.
+/// joint and on the loose ends.
 #[test]
 fn quad_snapped_through_corners_carries_both_pairs_on() {
     // T-3261: a route through corners (the real-network or road snap's) on quad track ends both pairs apart on
@@ -154,11 +154,6 @@ fn quad_drawn_through_points_carries_both_pairs_on() {
     for _ in 0..3 {
         assert_eq!(a.undo(), 0);
     }
-    // a crossover on the new quad track, mid-segment
-    let mid = local[2];
-    let (cx, cy, _) = geom::pos_at(a.w.net.edge_pieces(mid), a.w.net.edge_len[mid as usize] / 2.0);
-    assert_eq!(a.add_crossover(mid, cx, cy), 0, "{}", a.issues());
-    assert_eq!(a.undo(), 0);
     // from the express pair's loose end at the start, the other way: both pairs carry on
     let ex0 = nearest(&a, 0.0, QUAD_SPACING);
     let before = live_edges(&a);
@@ -185,97 +180,6 @@ fn quad_drawn_through_points_carries_both_pairs_on() {
     let meet = a.route_end();
     assert_eq!(a.w.net.node_ports[meet as usize].n, 4, "the crossed track, the local and the express pair");
     assert_eq!(net_nodes(&a).iter().filter(|&&k| a.w.net.node_ports[k as usize].n == 1).count(), 4, "the new start's two and the crossed track's two");
-}
-
-/// T-338: a crossover on quad track joins the two pairs mid-stretch, so a line can change from
-/// the local pair to the express pair there; it runs at 50 km/h at most over it, is priced as
-/// two junctions, has a fixed shape, saves, deletes as a whole and undoes in one step. Track
-/// with nothing beside it is refused.
-#[test]
-fn crossover_joins_the_pairs() {
-    let mut a = api();
-    a.old_quads = true;
-    let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(4000.0, 0.0).iter()).copied().collect();
-    assert_eq!(a.add_route(&ends, &[], 4, false), 0, "{}", a.issues());
-    let edge_at = |t: &TrackApi, x: f64, y: f64| -> u32 {
-        live_edges(t).into_iter().filter(|&e| !t.w.net.edge_crossover[e as usize]).min_by(|&p, &q| t.w.net.project(p, x, y).1.total_cmp(&t.w.net.project(q, x, y).1)).unwrap()
-    };
-    let station_at = |t: &TrackApi, x: f64, y: f64| -> u32 {
-        t.nodes_info().chunks(10).filter(|c| c[7] > 0.0).min_by(|p, q| (p[1] - x).hypot(p[2] - y).total_cmp(&(q[1] - x).hypot(q[2] - y))).unwrap()[0] as u32
-    };
-    for (x, y) in [(500.0, 0.0), (3500.0, QUAD_SPACING)] {
-        assert_eq!(a.add_station(2, edge_at(&a, x, y), x, y, 120, format!("S{x}")), 0, "{}", a.issues());
-    }
-    let (w_local, e_express) = (station_at(&a, 500.0, 0.0), station_at(&a, 3500.0, QUAD_SPACING));
-    assert!((a.w.net.node_y[e_express as usize] - QUAD_SPACING).abs() < 0.1);
-    let id = a.new_line_id();
-    assert_ne!(a.set_line_with_trains(id, &[w_local, e_express], 6, 4, 2, 30.0, 180.0, 0, 0, "X".into()), 0, "no way across yet");
-    // nothing beside plain double track
-    let mut plain = api();
-    assert_eq!(plain.add_route(&ends, &[], 2, false), 0);
-    let only = live_edges(&plain)[0];
-    assert_eq!(plain.preview_crossover(only, 2000.0, 0.0)[0], 0.0);
-    assert_eq!(plain.issue_kinds(), "NoParallel");
-    assert_ne!(plain.add_crossover(only, 2000.0, 0.0), 0);
-    // on the local pair, in the middle
-    let local = edge_at(&a, 2000.0, 0.0);
-    let (edges0, cost0, cash0) = (live_edges(&a).len(), a.total_cost(), a.cash);
-    let pv = a.preview_crossover(local, 2000.0, 0.0);
-    assert_eq!(pv[0], 1.0, "{}", a.issues());
-    let two_junctions = 2.0 * super::super::super::cost::junction_cost(0, false, false);
-    assert!((pv[1] - two_junctions).abs() < 1e-6, "priced {} not {two_junctions}", pv[1]);
-    assert_eq!(live_edges(&a).len(), edges0, "a preview changes nothing");
-    assert_eq!(a.add_crossover(local, 2000.0, 0.0), 0, "{}", a.issues());
-    assert!((a.total_cost() - cost0 - two_junctions).abs() < 1e-6);
-    assert_eq!(a.cash, cash0, "a blueprint is free until constructed");
-    let xs = a.crossover_edges();
-    assert_eq!(xs.len(), 2);
-    assert_eq!(live_edges(&a).len(), edges0 + 6, "four splits and two diagonals");
-    for &x in &xs {
-        let len = a.w.net.edge_len[x as usize];
-        assert!(len > 110.0 && len < 130.0, "diagonal {len} m");
-        assert!(a.w.net.edge_time[x as usize] >= len / V_CROSSOVER - 1e-6);
-        assert_eq!(crossover_partner(&a.w.net, x), xs.iter().copied().find(|&o| o != x));
-    }
-    // a line from the local pair to the express pair now runs across it, at 50 km/h at most
-    assert_eq!(a.set_line_with_trains(id, &[w_local, e_express], 6, 4, 2, 30.0, 180.0, 0, 0, "X".into()), 0, "{}", a.issues());
-    let path = a.line_path(id);
-    let over: Vec<u32> = path.iter().map(|p| p >> 1).filter(|e| xs.contains(e)).collect();
-    assert_eq!(over.len(), 1, "one diagonal: {path:?}");
-    let run = &a.w.svc.lines[id as usize].runs[0];
-    let k = run.piece_path(&a.w.net).iter().position(|&p| crate::track::net::path_edge(p) == over[0]).unwrap();
-    let (s0, s1) = (run.seg_off[k], run.seg_off[k] + a.w.net.edge_len[over[0] as usize]);
-    let v = profile::v_max(&run.free.phases, s0, s1);
-    assert!(v <= V_CROSSOVER + 1e-6, "{} km/h over the crossover", v * 3.6);
-    // fixed shape
-    assert_ne!(a.set_edge_pis(xs[0], &[]), 0);
-    assert_eq!(a.issue_kinds(), "Crossover");
-    let n = a.w.net.edge_a[xs[0] as usize];
-    assert_ne!(a.move_node(n, a.w.net.node_x[n as usize] + 5.0, a.w.net.node_y[n as usize]), 0);
-    // saved and loaded with the flag
-    let bytes = a.save();
-    let mut b = api();
-    assert!(b.load(&bytes));
-    assert_eq!(b.crossover_edges().len(), 2);
-    assert!((b.total_cost() - a.total_cost()).abs() < 1e-6);
-    // deleting one diagonal takes the whole crossover; the line goes back to no route
-    assert_eq!(a.remove_line(id), 0);
-    assert_eq!(a.delete_edge(xs[0]), 0, "{}", a.issues());
-    assert!(a.crossover_edges().is_empty());
-    assert_eq!(a.undo(), 0);
-    assert_eq!(a.crossover_edges().len(), 2);
-    // constructing one diagonal builds both (T-391)
-    assert_eq!(b.crossover_partners(), vec![xs[1], xs[0]]);
-    b.cash = 1e6;
-    assert_eq!(b.construct(&[xs[0]], &[]), 0, "{}", b.issues());
-    assert!(xs.iter().all(|&x| b.w.net.edge_built[x as usize]));
-    // undoing the placement takes it all away
-    assert_eq!(a.undo(), 0); // the line's removal
-    assert_eq!(a.undo(), 0); // the line
-    assert_eq!(a.undo(), 0); // the crossover
-    assert!(a.crossover_edges().is_empty());
-    assert_eq!(live_edges(&a).len(), edges0);
-    assert!((a.total_cost() - cost0).abs() < 1e-6);
 }
 
 /// T-244: dragging a corner of a piece moves the joints next to it along, so the stroke

@@ -154,7 +154,7 @@ Full design, numbers and sources: `notes/T-008.md`.
   **Adding a point** (T-2951, `add_point`): a blueprint edge is split where the player asks, as a
   station or a branch splits it (`split_plan`: the shape unchanged, a split inside a curve gives
   each half a PI at the curve's radius), leaving a plain node that drags by the rules above. It is
-  refused on constructed track (as a reshape is), on a crossover, within 5 m of either end, on a
+  refused on constructed track (as a reshape is), within 5 m of either end, on a
   ramp, and where a platform would then reach the new joint. Either end of a blueprint platform
   drags the station node by the pointer's move (T-1869).
 
@@ -221,8 +221,7 @@ Full design, numbers and sources: `notes/T-008.md`.
   nothing: it is a vertex a tool laid on a straight (a ramp's end at a bridge or a crossing), a hair off it on the
   millimetre grid.
   Each piece of track runs at the **lowest of its curve speed, its track's cap and the line's
-  trains' top speed** (T-817): track caps at **160 km/h**, high-speed track at **320**, a crossover
-  at 50; ordinary trains top out at 160, high-speed trains at 320 (6.3). **A ramp is a limit too**
+  trains' top speed** (T-817): track caps at **160 km/h**, high-speed track at **320**, a drawn crossover's S at its curves' speed (T-3974); ordinary trains top out at 160, high-speed trains at 320 (6.3). **A ramp is a limit too**
   (T-3027, Anita 2026-11-20): **0.8 km/h per metre of ramp per level** (`RAMP_KMH_PER_M`), so 200 m
   a level is 160, 250 m 200, 400 m 320, over the whole ramp (`geom::limits`). The ground's own
   slope plays no part (T-3871). Ramps on track from before T-3027 (`EdgeData::ramp` 0) are 200 m
@@ -532,7 +531,7 @@ Full design, numbers and sources: `notes/T-008.md`.
   move 2 m sideways. A station inside the segment where a way gets two tracks takes its platforms by slot (each
   platform the slot of the track it served, `axis_slot`; a one-track station its one), and a station by slot has its
   slots moved past the new track; a station where other track meets the segment's end (pieces of two counts after) moves onto the segment's piece as an anchor first (T-4877).
-  Refused with `AddTrack`: "Crossover" (nothing but a diagonal picked), "Tight" (a curve whose inside outer track
+  Refused with `AddTrack`: "Tight" (a curve whose inside outer track
   would be under the kind's smallest radius), "NoFit" (16 tracks, a busway, or the trial's own refusal). Other
   track, water or a bridge beside the segment are not checked (the game has no structure width). Priced by the
   per-track rule (cost.rs `tracks_share`: single 0.6 of double; else each track 0.5 beside one running the other
@@ -591,26 +590,12 @@ Full design, numbers and sources: `notes/T-008.md`.
   from the one track to the other, d apart (4 m) over its length L, radius (L^2 + d^2) / 4d, under its kind's cap,
   which a piece's limit never raises. A pick of tracks not side by side is drawn as before. On double track whose
   tracks run opposite ways no through line takes one (it leads against the other track's way).
-- **Crossovers** (T-338, design notes/T-334.md): a crossover joins a track to the track running
-  beside it. The game never places them (T-1688, above) and the player has no tool for them
-  (T-733): they come only from saves, which keep theirs, and from checks. Tram track takes them as rail does (T-3575,
-  Anita 2026-11-17; high-speed track has none): the diagonals are tram track, priced as a junction at the tram kind's
-  level table. `TrackApi::add_crossover` finds the nearest other track whose centre line is 6-15 m
-  from the click and parallel there (quad's other pair, or a separate route drawn alongside), splits
-  both 60 m either side of the click (or uses a plain joint within 8 m of that point), and joins
-  the four new nodes with two diagonals in an X, one each way, so a train can change track in
-  either direction. Each diagonal is an edge flagged as a crossover (saved as edge flag 32; a save
-  without it has none): an S of two reverse curves leaving each end along the track like a turnout
-  (PIs a quarter of the way in from each end), the track count of the narrower of the two, a
-  50 km/h limit whatever its curves allow, and the price of one junction (0.25 km of track at its
-  level, 2x over water). The four end nodes are not priced as junctions unless three other tracks
-  meet there, and the flat crossing between the two diagonals is part of the price, so a crossover
-  costs two junctions. Routing and capacity need nothing new: each end is a junction node whose
-  moves the crossing rule (6.2) prices, the diagonals' own crossing is a flat crossing, and a line
-  takes a crossover when it is the fastest way to its next stop. Refused where nothing runs beside within 15 m, or where 60 m either way reaches a track end, a
-  junction or a station. A crossover keeps its shape: no corners to drag, no level change, its end
-  nodes cannot be moved or made a flyover, no station or junction on a diagonal. Deleting either
-  diagonal deletes both (the four nodes stay as plain joints); constructing either builds both.
+- **Old crossovers** (T-338, design notes/T-334.md; gone with T-3974): the tool that made two diagonals between two
+  parallel tracks (edge flag 32, a flag the game no longer writes) is removed, and so is `EdgeData.crossover`. A save that
+  holds them loads each diagonal as a plain piece of its own track count with a 50 km/h piece limit (`save::OLD_CROSSOVER_KMH`),
+  left out of the legacy bundle search (`Network::loaded_crossovers`, cleared after it), so its trains run as before. The pieces
+  are priced, built, removed and kept as any other track (nothing is paired any more); a crossing between the two diagonals is an
+  ordinary flat crossing. `wasm/old_crossover.save` and `old_crossover_keeps_its_figures` hold one.
 - **Junctions** (T-080): with the ramp switch off, a new junction is built flat (the branch crosses
   the other direction's track at the same level: cheaper, trains may wait for each other).
 - **Flyovers** (T-3092, T-3120, T-3169, T-3170, T-3188, `wasm/flyover.rs`): with the ramp switch on, a
@@ -1374,14 +1359,14 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   takes 67.5 s. The whole train must be under a limit before it may speed up again, so where
   high-speed track meets ordinary track the train brakes to 160 before the joint as for a curve.
   The line panel's stop times carry a hover with the top speed reached from the stop before and
-  what limits it (the trains, ordinary track, curves, a crossover or a piece's speed limit; `TrackApi.line_stretch_speeds`).
+  what limits it (the trains, ordinary track, curves or a piece's speed limit; `TrackApi.line_stretch_speeds`).
   **A line's speed limit** (T-2987; Anita 2026-11-10, for realism on metro lines): a rail line may carry a limit,
   40 km/h up to its kind's top speed in whole km/h (`LineData::limit`, 0 none; `TrackApi.set_line_limit`), that
   takes the place of the trains' top speed in `build_run` (`Network::line_run_top`, the lowest of curve, track cap and
   this), so run times, round trip, fleet for headway lines, capacity and demand all follow; the stop-time hover
   names it as "the trains". Saved in the `LSL1` block (count, then line index and km/h), save level 13; old saves load
   with none. Bus and ferry lines ignore it.
-  **A piece's speed limit** (T-3405; Anita 2026-11-15 and 2026-11-17): any piece of track but a crossover may carry
+  **A piece's speed limit** (T-3405; Anita 2026-11-15 and 2026-11-17): any piece of track may carry
   a limit, 40 km/h up to under its kind's top speed in whole km/h (`EdgeData::limit`, 0 none, kept in range by
   `set_edge` through `piece_limit`: a limit at or over the top is none, T-3525, so such a piece joins unlimited track
   and an old save's limit at the top loads as none; `TrackApi.set_edges_limit`, free, one undoable edit for any
@@ -2092,7 +2077,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   blueprint after a load, and puts each in the track model (`TrackApi::add_road_tile`,
   `track/roads.rs`: in Web Mercator tile units, indexed 32 x 32 cells a tile, never dropped in a
   session). Like terrain, each edge keeps its crossings' chainages (`Network::edge_roads`, the
-  alignment sampled every 20 m, `ROAD_STEP`; none on a crossover or on track wholly half a level
+  alignment sampled every 20 m, `ROAD_STEP`; none on track wholly half a level
   or more off the ground, which can never be charged). Each crossing is found in one tile, so a
   tile landing adds its own to the edges near it (found in the 1 km edge grid) and changes nothing
   else; a split, a reshape or a load works them out from the tiles in hand, nothing is saved.
@@ -2113,8 +2098,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   crossing 0.1 km (cheap to build, dear in delay). Station upgrades (6.1, T-1281): a terminal
   1 km of track at the station's level (US$37.5M at grade, US$120M at -2, 2x over water; a tram stop's at the tram kind's table, T-3574: the same US$37.5M off street at grade, US$7.5M on a street), passing
   tracks the platform plus 0.4 km of it, 1.5x on high-speed track (US$22.5M for a 200 m station at
-  grade, US$72M at -2; T-2231), park and ride US$20M (US$5M at a tram stop, T-4344), waiting room US$5M, a passage US$10M plus US$90M a km, a station building US$2,000 a m² of floor (T-2217). A crossover: two junctions, all told (6.1,
-  T-338); the blueprint breakdown counts it as two junction switches. A tram crossover is priced at the tram kind's level table (T-3575).
+  grade, US$72M at -2; T-2231), park and ride US$20M (US$5M at a tram stop, T-4344), waiting room US$5M, a passage US$10M plus US$90M a km, a station building US$2,000 a m² of floor (T-2217).
 
 #### Blueprint, trains and running costs
 
@@ -2181,7 +2165,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   that change is paid as usual at the single track's price. Stations on it become single-track stations, uncharged
   (a station keeps a double-track platform while any of its track stays double, `node_tracks`). Lines keep running
   over it at once, now with a shared `SingleTrack` section. Nothing that cannot work on single track is taken away:
-  the piece is refused, with its reason (`Issue::NoSingle`), when it has a crossover at either end, meets a flying junction, or has a one-way single piece
+  the piece is refused, with its reason (`Issue::NoSingle`), when it meets a flying junction, or has a one-way single piece
   joined to one of its two tracks at an end (a flyover's leg, a lane beside double track). A two-way single piece
   joined to it is no reason: the join stays stored and counts again if the track is made double again
   (`join_applies`). A piece refused for its count keeps its level and type too. Quad track is two doubles (T-3339,
@@ -2271,7 +2255,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   `UPKEEP_ONE_PLATFORM_SHARE` (0.6, Anita 2026-11-13) when its platform is on one track only: a one way
   station, or a stop on single track without a passing loop (`Network::one_platform`; the app reads the set
   from `one_platform_stations`); what is bought on a station 0.2% of its price ("Station upgrades", T-3922; the
-  app reads each station's from `station_upgrade_upkeep`); crossovers, junctions and flyovers
+  app reads each station's from `station_upgrade_upkeep`); junctions and flyovers
   nothing on top; blueprint nothing (`UPKEEP_GROUND_KM`, `UPKEEP_VIADUCT_KM`, `UPKEEP_CUT_KM`,
   `UPKEEP_BORED_KM`, `UPKEEP_STATION`, `UPKEEP_STATION_UNDER`, real US$350, 500, 1,000, 1,300, 500 and
   2,000 times `ECONOMY`; `cost::track_upkeep_km`, `cost::station_upkeep`, `TrackApi::upkeep`; the app
@@ -2282,7 +2266,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   edge's upkeep counts where its midpoint is and each station's in its own region
   (`upkeepShares`, game/regionMoney.ts). The ledgers keep it as `upkeep` beside `running`. Shown
   in the Money tab's Upkeep row, an Upkeep row a day in the station panel (constructed stations)
-  and the track inspector (not on crossovers), and "$X / day upkeep" under the Build tab's
+  and the track inspector , and "$X / day upkeep" under the Build tab's
   blueprint total (the pieces switched off left out); each hover states the rule. The panels' upkeep
   figures (station, track and the Build tab's) are in the alert red, as a cost [T-1893].
 

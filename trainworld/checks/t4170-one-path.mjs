@@ -88,7 +88,7 @@ try {
 
   // 1. a station with the station tool, on built track near the centre (its ghost's box drawn at the click)
   const spot = await page.evaluate(() => {
-    const tw = window.tw, n = tw.renderer.net, w = tw.world.value, built = new Set(w.edges.filter((e) => e.built && !e.crossover).map((e) => e.id));
+    const tw = window.tw, n = tw.renderer.net, w = tw.world.value, built = new Set(w.edges.filter((e) => e.built).map((e) => e.id));
     const W = tw.map.getCanvas().clientWidth, H = tw.map.getCanvas().clientHeight;
     let best = null;
     for (const [edge, pts] of n.edgePts) {
@@ -285,7 +285,7 @@ try {
     /** blueprint track no line runs on: an express pair beside built double track */
     const blueprint = async () => {
       const w = wm.world.peek(), had = new Set(w.edges.map((e) => e.id));
-      for (const e of w.edges.filter((e) => e.built && !e.crossover && e.tracks === 2 && !e.kind).slice(0, 40)) {
+      for (const e of w.edges.filter((e) => e.built && e.tracks === 2 && !e.kind).slice(0, 40)) {
         const a = await wm.edit({ op: 'doubleUp', edge: e.id }, true);
         if (!a.ok) continue;
         await idle();
@@ -439,7 +439,7 @@ try {
     // Rebuild as the select bar sends it: what the quote refuses is not drawn, what it changes is charged as quoted
     {
       const w = wm.world.peek(), lineEdges = new Set(w.save.lines.find((l) => l.num === site.line)?.path?.map((p) => p >> 1) ?? []);
-      const pick = w.edges.filter((e) => e.built && !e.crossover && (lineEdges.size ? lineEdges.has(e.id) : true)).slice(0, 4).map((e) => e.id);
+      const pick = w.edges.filter((e) => e.built && (lineEdges.size ? lineEdges.has(e.id) : true)).slice(0, 4).map((e) => e.id);
       for (const ch of [{ level: 1, kind: null, tracks: null }, { level: null, kind: null, tracks: 1 }]) {
         const q = await rb.fetchRebuildQuote({ edges: pick, stations: [] }, ch);
         if (!q) continue;

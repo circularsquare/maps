@@ -91,7 +91,7 @@ function spaced(list: readonly { x: number; y: number }[]): number {
 function firstSteps(w: WorldView, g: GuideSave): GuideStep[] {
   let laid = 0, built = 0;
   for (const e of w.edges) {
-    if (e.off || e.crossover) continue;
+    if (e.off) continue;
     laid += e.lengthM;
     if (e.built) built += e.lengthM;
   }

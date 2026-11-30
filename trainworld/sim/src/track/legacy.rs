@@ -19,7 +19,7 @@ const GRID_M: f64 = 100.0;
 /// T-3949: a network from a save without `LBN1` gets its bundles once, from the old rule asked at each piece's middle
 /// (as doubling up asked it): every piece and the nearest it finds beside it are one bundle, in other slots, and the
 /// pieces so linked, one after another, make one bundle. Slots alternate across (a third pair beside a quad gets the
-/// first pair's slot, so each piece's neighbour across is still the nearest of another slot). Crossovers are in none.
+/// first pair's slot, so each piece's neighbour across is still the nearest of another slot). A save's old crossover diagonals (`Network::loaded_crossovers`) are in none.
 /// Needs the network derived; changes nothing else.
 pub fn find_bundles(net: &mut Network) {
     let edges = candidates(net);
@@ -50,7 +50,7 @@ pub fn lay_bundles(net: &mut Network, beside_links: &[(u32, u32, u8)]) {
             let ends = net.node_ports[n as usize].ends();
             if let [c, d] = ends[..] {
                 let f = if c >> 1 == e { d >> 1 } else { c >> 1 };
-                if f > e && beside.contains_key(&f) && !net.edge_crossover[f as usize] {
+                if f > e && beside.contains_key(&f) {
                     links.push((e, f, 0));
                 }
             }
@@ -69,9 +69,9 @@ pub fn lay_bundles(net: &mut Network, beside_links: &[(u32, u32, u8)]) {
     }
 }
 
-/// The pieces of track the rule looks at: live, not crossovers.
+/// The pieces of track the rule looks at: live, not a save's old crossover diagonals.
 fn candidates(net: &Network) -> Vec<u32> {
-    (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && !net.edge_crossover[e as usize] && net.edge_len[e as usize] > 0.0).collect()
+    (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && !net.loaded_crossovers.contains(&e) && net.edge_len[e as usize] > 0.0).collect()
 }
 
 /// Each of `edges` with the one of them the rule finds beside its middle, if any, in `edges`' order.
@@ -229,7 +229,7 @@ pub enum Unmerged {
     /// A piece drawn through its points (T-079), whose PIs are not yet fitted.
     Drawn,
     /// The two pieces differ in what `unjoin_near` joins on: built or off, track count, kind, way, limit, ramp, a
-    /// loose end, a crossover.
+    /// loose end.
     Unlike,
     /// The two pieces lie in different bundles (or slots of one): a quad's pairs, track drawn beside track.
     Bundle,
@@ -344,7 +344,7 @@ pub fn station_merge_within(net: &Network, n: u32, tol: f64, pins: &HashSet<u32>
     if d.tracks.own_ways() || od.tracks.own_ways() {
         return Err(Unmerged::Ways);
     }
-    if od.built != d.built || od.off != d.off || od.tracks.n() != d.tracks.n() || od.kind != d.kind || od.crossover || d.crossover || sense != own || od.limit != d.limit || od.ramp != d.ramp || loose || unlike || od.sep != d.sep {
+    if od.built != d.built || od.off != d.off || od.tracks.n() != d.tracks.n() || od.kind != d.kind || sense != own || od.limit != d.limit || od.ramp != d.ramp || loose || unlike || od.sep != d.sep {
         return Err(Unmerged::Unlike);
     }
     let oriented = |e: u32, rev: bool| {

@@ -20,7 +20,7 @@ export const SINGLE_SPLIT_LEAD_M = 60;
  * at station `node`: two-way, no crossover, not joining one track of a double there, and no one-track
  * station, where trains cannot pass (T-3332). A tram stop splits too, its trams meeting there (T-3540, T-3563). */
 export function splitsAt(e: ClockEdge, end: 0 | 1, node: ClockNode | undefined): boolean {
-  return !!node && node.platform > 0 && !node.one && e.tracks === 1 && !e.oneWay && !e.crossover && ((end ? e.join >> 2 : e.join) & 3) === 0;
+  return !!node && node.platform > 0 && !node.one && e.tracks === 1 && !e.oneWay && ((end ? e.join >> 2 : e.join) & 3) === 0;
 }
 
 /** One end's split along a single-track edge: two tracks for `p` m from that end (`a` true: the a
@@ -64,7 +64,7 @@ export interface SplitState { res: SplitEnds; by: Map<number, StationSplit>; edg
 
 function stationSplit(s: ClockNode, at: (node: number) => readonly ClockEdge[], stationOf: (id: number) => ClockNode | undefined): StationSplit {
   const out: StationSplit = { items: [], split: false, full: [], nodes: [s.id], edges: [] };
-  const plainSingle = (e: ClockEdge) => e.tracks === 1 && !e.oneWay && !e.crossover;
+  const plainSingle = (e: ClockEdge) => e.tracks === 1 && !e.oneWay;
   const joinedAt = (e: ClockEdge, node: number) => ((e.a === node ? e.join : e.join >> 2) & 3) !== 0;
   const here = at(s.id);
   for (const e of here) out.edges.push(e.id);

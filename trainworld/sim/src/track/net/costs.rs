@@ -17,10 +17,7 @@ impl Network {
             r.1 += cost;
         };
         for e in 0..self.edge_count() {
-            if self.edge_alive[e] && !self.edge_built[e] && !self.edge_off[e] && self.edge_crossover[e] {
-                let a = self.edge_a[e] as usize;
-                add(2, self.node_level[a], 0, !self.edge_water(e as u32).is_empty(), 0, 1.0, self.edge_cost[e]);
-            } else if self.edge_alive[e] && !self.edge_built[e] && !self.edge_off[e] {
+            if self.edge_alive[e] && !self.edge_built[e] && !self.edge_off[e] {
                 // T-4024: three or more rail tracks go in double track's row (their price is their share of it)
                 let (tracks, kind) = (self.edge_tracks[e].min(2), self.edge_kind[e]);
                 cost::track_cost_parts_s(self.edge_len[e], self.edge_vert(e as u32), self.edge_water(e as u32), self.edge_terrain(e as u32), self.edge_share(e as u32), kind, |level, wet, _ramp, class, m, c| {
@@ -92,7 +89,7 @@ impl Network {
         for x in &self.crossings {
             if let CrossKind::Flat(level) = x.kind {
                 let (e1, e2) = (x.e1 as usize, x.e2 as usize);
-                if (!self.edge_built[e1] || !self.edge_built[e2]) && !self.edge_off[e1] && !self.edge_off[e2] && self.priced_crossing(x) {
+                if (!self.edge_built[e1] || !self.edge_built[e2]) && !self.edge_off[e1] && !self.edge_off[e2] {
                     let wet = self.water_mask.is_water(x.x, x.y);
                     add(4, level, 0, wet, 0, 1.0, cost::crossing_cost(level, wet));
                 }
@@ -173,7 +170,7 @@ impl Network {
         for x in &self.crossings {
             if let CrossKind::Flat(level) = x.kind {
                 let (e1, e2) = (x.e1 as usize, x.e2 as usize);
-                if (!self.edge_built[e1] || !self.edge_built[e2]) && self.priced_crossing(x) {
+                if (!self.edge_built[e1] || !self.edge_built[e2]) {
                     let wet = self.water_mask.is_water(x.x, x.y);
                     row(3, e1, e2, cost::crossing_cost(level, wet), !self.edge_off[e1] && !self.edge_off[e2]);
                 }
@@ -204,7 +201,7 @@ impl Network {
         on.sort_unstable();
         for x in &self.crossings {
             if let CrossKind::Flat(level) = x.kind {
-                if (on.binary_search(&x.e1).is_ok() || on.binary_search(&x.e2).is_ok()) && self.priced_crossing(x) {
+                if (on.binary_search(&x.e1).is_ok() || on.binary_search(&x.e2).is_ok()) {
                     c += cost::crossing_cost(level, self.water_mask.is_water(x.x, x.y));
                 }
             }
@@ -235,7 +232,7 @@ impl Network {
         }
         for x in &self.crossings {
             if let CrossKind::Flat(level) = x.kind {
-                if self.priced_crossing(x) {
+                {
                     c += cost::crossing_cost(level, self.water_mask.is_water(x.x, x.y));
                 }
             }
@@ -285,7 +282,7 @@ impl Network {
         }
         for x in &self.crossings {
             if let CrossKind::Flat(level) = x.kind {
-                if self.priced_crossing(x) {
+                {
                     let price = cost::crossing_cost(level, self.water_mask.is_water(x.x, x.y));
                     t += price;
                     if self.edge_built[x.e1 as usize] && self.edge_built[x.e2 as usize] {
@@ -333,7 +330,7 @@ impl Network {
         let (mut t, mut b) = (0.0, 0.0);
         for x in &self.crossings {
             if let CrossKind::Flat(level) = x.kind {
-                if self.priced_crossing(x) {
+                {
                     let price = cost::crossing_cost(level, self.water_mask.is_water(x.x, x.y));
                     t += price;
                     if self.edge_built[x.e1 as usize] && self.edge_built[x.e2 as usize] {
@@ -374,7 +371,7 @@ impl Network {
         }
         for x in &self.crossings {
             if let CrossKind::Flat(level) = x.kind {
-                if self.edge_built[x.e1 as usize] && self.edge_built[x.e2 as usize] && self.priced_crossing(x) {
+                if self.edge_built[x.e1 as usize] && self.edge_built[x.e2 as usize] {
                     c += cost::crossing_cost(level, self.water_mask.is_water(x.x, x.y));
                 }
             }

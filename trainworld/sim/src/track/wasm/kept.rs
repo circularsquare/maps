@@ -162,7 +162,7 @@ pub(super) struct Kept {
     meta_from: Option<usize>,
     /// the list flags the clock worker's rows read, per edge and node (`edge_flags`, `node_flags`), and the records whose
     /// flags or upgrade upkeep moved since `take_flags` (`flags_all`: every one)
-    ef: Vec<[u32; 8]>,
+    ef: Vec<[u32; 6]>,
     nf: Vec<[u32; 7]>,
     flag_edges: Vec<u32>,
     flag_nodes: Vec<u32>,
@@ -305,18 +305,16 @@ fn line_units(w: &TrackWorld, l: usize, weight: f64) -> LineK {
     LineK { edges, stops, road, used, moves, key: units_key(w, l, weight) }
 }
 
-/// T-4299: an edge's list flags as the clock worker's rows read them (`off_edges`, `hsr_edges`, `crossover_edges` and
-/// `crossover_partners`, `oneway_edges`, `join_edges`, `edge_limits`, `edge_ramps`): off, high speed, crossover, its
-/// partner (`u32::MAX` none), way, joins, limit, ramp; a gone edge's all none
-pub(super) fn edge_flags(n: &Network, e: u32) -> [u32; 8] {
+/// T-4299: an edge's list flags as the clock worker's rows read them (`off_edges`, `hsr_edges`, `oneway_edges`,
+/// `join_edges`, `edge_limits`, `edge_ramps`): off, high speed, way, joins, limit, ramp; a gone edge's all none
+pub(super) fn edge_flags(n: &Network, e: u32) -> [u32; 6] {
     if !n.edge_ok(e) {
-        return [0, 0, 0, u32::MAX, 0, 0, 0, 0];
+        return [0; 6];
     }
     let i = e as usize;
-    let cross = n.edge_crossover[i];
     let counted = |which: u32| if n.join_away(e << 1 | which).is_some() { n.end_join(e << 1 | which).code() as u32 } else { 0 };
     let join = if n.edge_tracks[i] == 1 { counted(0) | counted(1) << 2 } else { 0 };
-    [n.edge_off[i] as u32, n.edge_hsr(e) as u32, cross as u32, if cross { crossover_partner(n, e).unwrap_or(u32::MAX) } else { u32::MAX }, n.edge_way(e) as u32, join, n.edge_limit[i] as u32, n.edge_ramp[i] as u32]
+    [n.edge_off[i] as u32, n.edge_hsr(e) as u32, n.edge_way(e) as u32, join, n.edge_limit[i] as u32, n.edge_ramp[i] as u32]
 }
 
 /// T-4299: a node's list flags as the rows read them (`off_stations`, `named_stations`, `unbound_stations`,
@@ -669,11 +667,10 @@ impl Kept {
     }
 
     /// The list flags of the edges and nodes named, the edges at the nodes named (a join counts by the track beyond an
-    /// end, a one-platform station by its tracks) and a crossover's partner before and after; those that moved go in
-    /// the flags' log.
+    /// end, a one-platform station by its tracks); those that moved go in the flags' log.
     fn flags_named(&mut self, n: &Network, edges: &[u32], nodes: &[u32]) {
         if self.ef.len() < n.edge_alive.len() {
-            self.ef.resize(n.edge_alive.len(), [0, 0, 0, u32::MAX, 0, 0, 0, 0]);
+            self.ef.resize(n.edge_alive.len(), [0; 6]);
         }
         if self.nf.len() < n.node_alive.len() {
             self.nf.resize(n.node_alive.len(), [0; 7]);
@@ -686,17 +683,7 @@ impl Kept {
         }
         es.sort_unstable();
         es.dedup();
-        let mut partners = vec![];
         for &e in &es {
-            let Some(was) = self.ef.get(e as usize).copied() else { continue };
-            let now = edge_flags(n, e);
-            partners.extend([was[3], now[3]].into_iter().filter(|&p| p != u32::MAX && es.binary_search(&p).is_err()));
-            if now != was {
-                self.ef[e as usize] = now;
-                self.flag_edges.push(e);
-            }
-        }
-        for e in partners {
             let Some(was) = self.ef.get(e as usize).copied() else { continue };
             let now = edge_flags(n, e);
             if now != was {
@@ -734,7 +721,7 @@ impl Kept {
     /// the list flags and upgrade upkeep that differ from `whole`'s (worked out from nothing): "" for none
     pub(super) fn flags_differ(&self, whole: &Kept) -> String {
         let ne = self.ef.len().max(whole.ef.len());
-        let e: Vec<usize> = (0..ne).filter(|&i| self.ef.get(i).copied().unwrap_or([0, 0, 0, u32::MAX, 0, 0, 0, 0]) != whole.ef.get(i).copied().unwrap_or([0, 0, 0, u32::MAX, 0, 0, 0, 0])).take(6).collect();
+        let e: Vec<usize> = (0..ne).filter(|&i| self.ef.get(i).copied().unwrap_or([0; 6]) != whole.ef.get(i).copied().unwrap_or([0; 6])).take(6).collect();
         let nn = self.nf.len().max(whole.nf.len());
         let v: Vec<usize> = (0..nn).filter(|&i| self.nf.get(i).copied().unwrap_or([0; 7]) != whole.nf.get(i).copied().unwrap_or([0; 7]) || self.up_of(i as u32).to_bits() != whole.up_of(i as u32).to_bits()).take(6).collect();
         if e.is_empty() && v.is_empty() { String::new() } else { format!("list flags of edges {e:?} and nodes {v:?}") }

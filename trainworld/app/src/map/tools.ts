@@ -682,7 +682,7 @@ export class Tools {
       for (const e of w.edges) {
         for (const k of [e.a, e.b]) ends.set(k, (ends.get(k) ?? 0) + 1);
         if (e.tracks === 1) singles.add(e.id);
-        if (e.tracks !== 2 || e.crossover) continue;
+        if (e.tracks !== 2) continue;
         ids.add(e.id);
         for (const k of [e.a, e.b]) byNode.set(k, [...(byNode.get(k) ?? []), e.id]);
       }

@@ -257,7 +257,7 @@ export function trackTip(ov: Overlay, px: number, py: number, zoom = 12, out?: {
  * crossover or without the save. */
 function countIcon(w: WorldView | null, edge: number, at: [number, number] | null): SVGSVGElement | null {
   const e = w?.edges.find((x) => x.id === edge);
-  if (!e || e.crossover) return null;
+  if (!e) return null;
   const four = e.tracks === 2 && !!e.bundle && tracksAt(edge, at, "whole").some((f) => f !== edge && w!.edges.find((x) => x.id === f)?.tracks === 2);
   const count = e.tracks === 1 ? 1 : four ? 4 : 2;
   return trackCountIcon(e.kind ? "tram" : e.hsr ? "hsr" : "rail", count);

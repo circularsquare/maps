@@ -83,16 +83,13 @@ impl Network {
             lim => cap.min(lim as f64 / 3.6),
         }
     }
-    /// The speed limit of an edge's kind of track, m/s: `V_CROSSOVER` on a crossover, 320 km/h on
+    /// The speed limit of an edge's kind of track, m/s: 320 km/h on
     /// high-speed track, 160 on other rail, the tram kinds' own (T-817); a drawn crossover's S under it (`s_cap`).
     pub fn v_kind_cap(&self, e: u32) -> f64 {
         self.v_kind_cap_on(e, self.edge_vert(e))
     }
     /// street tram track raised or sunk takes tram track's cap (`TrackKind::v_cap_on`, T-4438).
     pub fn v_kind_cap_on(&self, e: u32, vert: &[[f64; 2]]) -> f64 {
-        if self.edge_crossover[e as usize] {
-            return V_CROSSOVER;
-        }
         let kind = self.edge_kind[e as usize].v_cap_on(vert);
         self.s_cap(e).map_or(kind, |s| s.min(kind))
     }
@@ -134,14 +131,9 @@ impl Network {
         let top = self.line_top(l);
         if lim == 0 { top } else { top.min(lim as f64 / 3.6) }
     }
-    /// Edge ends at a node that are not crossovers and pass `keep`. A crossover pays for its own
-    /// turnouts (T-338), so the nodes at its ends are priced as junctions only with three others.
+    /// Edge ends at a node that pass `keep`.
     pub(super) fn priced_ends(&self, n: u32, keep: impl Fn(usize) -> bool) -> usize {
-        self.node_ports[n as usize].ends().iter().map(|&c| (c >> 1) as usize).filter(|&e| !self.edge_crossover[e] && keep(e)).count()
-    }
-    /// A flat crossing between the two diagonals of one crossover is part of its price.
-    pub(super) fn priced_crossing(&self, x: &Crossing) -> bool {
-        !(self.edge_crossover[x.e1 as usize] && self.edge_crossover[x.e2 as usize])
+        self.node_ports[n as usize].ends().iter().map(|&c| (c >> 1) as usize).filter(|&e| keep(e)).count()
     }
 
     // ---------------------------------------------------------------- raw setters
@@ -224,10 +216,9 @@ impl Network {
             if d.a == d.b {
                 return Err(Issue::EdgeLoop { edge: id });
             }
-            // T-3352: high-speed track has no crossover; T-3575: tram track takes them as rail does
             // T-4033: partners by 01-model's rule, whatever laid the tracks
             d.tracks.repair(self.right_hand);
-            if !d.tracks.valid() || (d.kind.is_hsr() && d.crossover) {
+            if !d.tracks.valid() {
                 return Err(Issue::Tracks { edge: id });
             }
             for (node, which) in [(d.a, 0u32), (d.b, 1u32)] {
@@ -263,12 +254,11 @@ impl Network {
                 self.edge_off[i] = d.off && !d.built;
                 self.edge_pis[i] = self.pis.replace(self.edge_pis[i], &d.pis);
                 self.edge_thru[i] = d.thru;
-                self.edge_crossover[i] = d.crossover;
                 self.edge_kind[i] = d.kind;
                 self.edge_sep[i] = d.sep;
                 self.edge_recs[i] = d.tracks;
                 self.note_ends(id);
-                self.edge_limit[i] = piece_limit(d.limit, d.kind, d.crossover);
+                self.edge_limit[i] = piece_limit(d.limit, d.kind);
                 self.edge_ramp[i] = d.ramp;
                 self.set_bundle_of(id, d.bundle);
                 self.node_ports[d.a as usize].add(id << 1);
@@ -288,7 +278,6 @@ impl Network {
                 self.pis.free(self.edge_pis[i]);
                 self.edge_pis[i] = Span::default();
                 self.edge_thru[i] = vec![];
-                self.edge_crossover[i] = false;
                 self.edge_kind[i] = TrackKind::Regular;
                 self.edge_sep[i] = false;
                 self.edge_recs[i] = Tracks::new(2);
@@ -610,7 +599,7 @@ impl Network {
         for e in edges {
             let i = e as usize;
             // (as `derive`: a crossover's price has no crossings, and track off the ground keeps none)
-            if !self.edge_ok(e) || self.edge_crossover[i] || !self.edge_kind[i].spec().road_crossings || roads::off_ground(self.verts.get(self.edge_vert[i])) {
+            if !self.edge_ok(e) || !self.edge_kind[i].spec().road_crossings || roads::off_ground(self.verts.get(self.edge_vert[i])) {
                 continue;
             }
             let pieces = self.pieces.get(self.edge_pieces[i]);
@@ -682,17 +671,13 @@ impl Network {
 
     /// `edge_price` for a length `len`.
     fn price_at(&self, i: usize, len: f64, vert: &[[f64; 2]], wet: &[[f64; 2]], terrain: &[[f64; 3]], cross: &[[f64; 2]]) -> f64 {
-        if self.edge_crossover[i] {
-            cost::crossover_cost(self.node_level[self.edge_a[i] as usize], !wet.is_empty(), self.edge_kind[i])
-        } else {
-            cost::track_cost_s(len, vert, wet, terrain, self.edge_share(i as u32), self.edge_kind[i]) + roads::charge(vert, cross).1
-        }
+        cost::track_cost_s(len, vert, wet, terrain, self.edge_share(i as u32), self.edge_kind[i]) + roads::charge(vert, cross).1
     }
 
     /// T-3961: what piece `e` would cost fitted as `f` (its kind and tracks as they are), the ground read along `f`.
     pub fn price_of_fit(&self, e: u32, f: &geom::Fit) -> f64 {
         let i = e as usize;
-        let (wet, ground, cross) = self.ground_along(f, !self.edge_crossover[i] && self.edge_kind[i].spec().road_crossings);
+        let (wet, ground, cross) = self.ground_along(f, self.edge_kind[i].spec().road_crossings);
         self.price_at(i, f.len, &f.vert, &wet, &ground, &cross)
     }
 }

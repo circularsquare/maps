@@ -466,9 +466,6 @@ impl TrackApi {
         if d.built {
             return Err(Issue::NodeInUse { node: d.a });
         }
-        if d.crossover {
-            return Err(Issue::Crossover { edge: id });
-        }
         let old = std::mem::replace(&mut d.pis, pis_from(pis));
         d.thru.clear();
         // T-2927: street tram track shaped by hand no longer follows the street
@@ -707,7 +704,7 @@ impl TrackApi {
                 // T-4085: and with the same tracks still in the blueprint
                 let planned = |t: &crate::track::net::Tracks| t.recs().iter().map(|r| r.planned).collect::<Vec<_>>();
                 let unlike = unlike || planned(&along) != planned(&d.tracks);
-                if seen.contains(&o) || od.built != d.built || od.off != d.off || od.tracks.n() != d.tracks.n() || od.kind != d.kind || od.crossover || d.crossover || sense != own || od.limit != d.limit || od.ramp != d.ramp || loose || unlike {
+                if seen.contains(&o) || od.built != d.built || od.off != d.off || od.tracks.n() != d.tracks.n() || od.kind != d.kind || sense != own || od.limit != d.limit || od.ramp != d.ramp || loose || unlike {
                     break;
                 }
                 seen.push(o);
@@ -749,7 +746,7 @@ impl TrackApi {
                 }
             }
         }
-        let joined = EdgeData { a, b, tracks, pis: pis[1..pis.len() - 1].to_vec(), built: d.built, off: d.off, thru: vec![], crossover: false, kind: d.kind, sep: d.sep, limit: d.limit, ramp: d.ramp, day: sides.iter().flatten().fold(d.day, |day, m| crate::track::net::earliest_day(day, m.2.day)), bundle: d.bundle };
+        let joined = EdgeData { a, b, tracks, pis: pis[1..pis.len() - 1].to_vec(), built: d.built, off: d.off, thru: vec![], kind: d.kind, sep: d.sep, limit: d.limit, ramp: d.ramp, day: sides.iter().flatten().fold(d.day, |day, m| crate::track::net::earliest_day(day, m.2.day)), bundle: d.bundle };
         // each part's direction that runs the joined edge's way, and its tracks
         let mut forward: Vec<(u32, u32, &crate::track::net::Tracks)> = vec![(e, 0, &d.tracks)];
         forward.extend(sides[0].iter().map(|(o, which, od)| (*o, if *which == 1 { 0 } else { 1 }, &od.tracks)));
@@ -864,9 +861,6 @@ impl TrackApi {
         let Some(mut d) = self.w.net.edge_data(id) else { return self.refuse(Issue::NoSuchEdge { edge: id }) };
         if d.built {
             return self.refuse(Issue::NodeInUse { node: d.a });
-        }
-        if d.crossover {
-            return self.refuse(Issue::Crossover { edge: id });
         }
         for p in d.pis.iter_mut().chain(d.thru.iter_mut()) {
             p.level = level;
@@ -1022,9 +1016,6 @@ impl TrackApi {
             let i = node as usize;
             if net.built_ports(node) > 0 || (net.platform_len(i as u32) > 0 && net.station_built(i as u32)) {
                 return Err(Issue::NodeInUse { node });
-            }
-            if let Some(&c) = net.node_ports[i].ends().iter().find(|&&c| net.edge_crossover[(c >> 1) as usize]) {
-                return Err(Issue::Crossover { edge: c >> 1 });
             }
             if moves.iter().any(|m| m.0 == node) {
                 continue;

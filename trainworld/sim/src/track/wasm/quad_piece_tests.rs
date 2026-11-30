@@ -11,7 +11,7 @@ fn api() -> TrackApi {
 }
 
 fn live(a: &TrackApi) -> Vec<u32> {
-    (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && !a.w.net.edge_crossover[e as usize]).collect()
+    (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect()
 }
 
 fn free(x0: f64, y0: f64, x1: f64, y1: f64) -> [f64; 10] {

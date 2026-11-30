@@ -820,7 +820,7 @@ export function previewStrokes(a: PreviewAnswer, hsr = false): Strokes | null {
   return out;
 }
 
-/** A crossover's two diagonals as the placement preview (T-338), red when it cannot be built. */
+/** Parts as a placement preview, red when it cannot be built. */
 export function strokesFromParts(parts: Float32Array[], bad: boolean, placement = true, lane = 255, singles = 0): Strokes {
   const b = new StrokeBuilder();
   // (the first `singles` parts are one track each, drawn single width)
@@ -3897,7 +3897,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     // splits round a loop keeps a platform each side, each way's trains stopping on their own track (T-3564)
     const pe = edgeEnds.get(piece ?? platformEdge.get(n.id) ?? -1);
     const split = splits.stations.has(n.id);
-    const single = !oneSide && !split && !!pe && ids.every((id) => edgeEnds.get(id)?.tracks === 1 && !edgeEnds.get(id)?.crossover);
+    const single = !oneSide && !split && !!pe && ids.every((id) => edgeEnds.get(id)?.tracks === 1);
     // (T-4153: kept while the edges, the stations' ways and its own piece are)
     let out = 0;
     if (!oneSide && single) {

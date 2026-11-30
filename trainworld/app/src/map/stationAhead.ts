@@ -31,11 +31,10 @@ export function stationGoneShow(n: NetworkBuffers | null, node: number): Show {
   return { hideStations: [node], lines };
 }
 
-/** Track `edge` removed (a crossover with its other diagonal): hidden, with the lines over it, until the word says where
+/** Track `edge` removed: hidden, with the lines over it, until the word says where
  * they are routed instead. */
 export function trackGoneShow(edge: number): Show {
-  const e = world.peek()?.edges.find((x) => x.id === edge);
-  return { hideEdges: e?.crossover && e.partner !== undefined && e.partner >= 0 ? [edge, e.partner] : [edge] };
+  return { hideEdges: [edge] };
 }
 
 /** Station `node` as drawn in `n` with `changes` to its box (`plat` metres, `side`), laid along the drawn track at its node

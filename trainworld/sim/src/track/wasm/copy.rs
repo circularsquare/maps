@@ -74,8 +74,7 @@ fn named(i: &Issue) -> (Vec<u32>, Vec<u32>, Vec<u32>) {
     use Issue::*;
     match *i {
         Geom { edge, .. } | GroundOverWater { edge, .. } | WaterTooLong { edge } | NoSuchEdge { edge } | StationTrack { edge } | EdgeLoop { edge }
-        | Tracks { edge } | BuswayTrack { edge } | SplitPoint { edge } | SplitRamp { edge } | Crossover { edge } | NoParallel { edge }
-        | Alongside { edge } | NoSingle { edge, .. } | NodeHeading { edge, .. } => (vec![edge], vec![], vec![]),
+        | Tracks { edge } | BuswayTrack { edge } | SplitPoint { edge } | SplitRamp { edge }        | Alongside { edge } | NoSingle { edge, .. } | NodeHeading { edge, .. } => (vec![edge], vec![], vec![]),
         Crossing { e1, e2, .. } => (vec![e1, e2], vec![], vec![]),
         NoSuchNode { node } | TooManyPorts { node } | NodeOneSided { node } | NodeLevel { node } | NodeInUse { node } | StationPorts { node }
         | StationFamily { node } | BuswayJoin { node } | BuswayStation { node } | StationJunction { node } | PlatformLength { node }

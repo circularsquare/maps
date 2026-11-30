@@ -688,7 +688,7 @@ impl Network {
         let mut out = 0;
         for (k, x) in nt.ends.iter().enumerate() {
             let e = p.end[x.port as usize] >> 1;
-            if self.edge_crossover[e as usize] || !self.one_way_single(e) {
+            if !self.one_way_single(e) {
                 continue;
             }
             if x.arrive && !nt.moves.iter().any(|m| m.0 as usize == k) {

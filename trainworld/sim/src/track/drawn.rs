@@ -55,7 +55,7 @@ impl Network {
         let p = self.node_ports[n as usize];
         let k = p.n as usize;
         let piece = |j: usize| p.end[j] >> 1;
-        let single = |j: usize| self.edge_tracks[piece(j) as usize] == 1 && !self.edge_crossover[piece(j) as usize];
+        let single = |j: usize| self.edge_tracks[piece(j) as usize] == 1;
         // every rule starts from single track
         if !(0..k).any(single) {
             return;
@@ -70,7 +70,7 @@ impl Network {
             *h = if end(j) == 0 { geom::pos_at(pcs, 0.0).2 } else { geom::pos_at(pcs, self.edge_len[piece(j) as usize]).2 + std::f64::consts::PI };
         }
         let heading = |j: usize| heads[j];
-        let double = |j: usize| self.edge_tracks[piece(j) as usize] >= 2 && !self.edge_crossover[piece(j) as usize];
+        let double = |j: usize| self.edge_tracks[piece(j) as usize] >= 2;
         // the track ends each track end connects to through the node (either way a train runs), each once: a two-way
         // pair is two moves
         let links = |x: usize| {

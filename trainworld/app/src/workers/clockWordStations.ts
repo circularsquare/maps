@@ -16,9 +16,7 @@ export function stationWord(api: TrackApi, op: EditOp, _answer: Applied, posted:
   const drawn = posted.net?.pts;
   if (!drawn) return undefined;
   if (op.op === "removeEdge") {
-    const e = posted.edges.get(op.edge);
-    // a crossover goes as a whole, both diagonals (T-338)
-    const gone = e?.crossover && e.partner >= 0 ? [op.edge, e.partner] : [op.edge];
+    const gone = [op.edge];
     const users = [...posted.lines.values()].filter((l) => [...(l.planPath ?? l.path), ...(l.back ?? [])].some((p) => gone.includes(p >> 1)));
     return { lines: users.flatMap((l) => said(api, l.id, drawn, new Set(gone), [])), hideEdges: gone.filter((x) => drawn.has(x)) };
   }

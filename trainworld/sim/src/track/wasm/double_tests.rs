@@ -304,28 +304,6 @@ fn quad_track_goes_single_pair_by_pair() {
     assert!(a.w.svc.lines[line as usize].running && !a.w.net.line_broken[line as usize]);
 }
 
-/// A crossover at a piece's end keeps it double; the pieces with none go single.
-#[test]
-fn a_crossover_keeps_its_track_double() {
-    let mut a = api();
-    a.set_cash(1e6);
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
-    let n = node_near(&a, 6000.0, 0.0);
-    assert_eq!(a.add_route(&ends([1.0, n as f64, 6000.0, 0.0, 0.0], free(9000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
-    let gap = 12.0 * a.w.net.k_at(0.0);
-    assert_eq!(a.add_route(&ends(free(0.0, gap), free(6000.0, gap)), &[], 2, false), 0, "{}", a.issues());
-    assert_eq!(a.add_crossover(edge_at(&a, 3000.0, 0.0), 3000.0, 0.0), 0, "{}", a.issue_kinds());
-    let main = on_line(&a, 0.0);
-    assert!(main.len() >= 3, "{main:?}");
-    let at_x = |a: &TrackApi, e: u32| [a.w.net.edge_a[e as usize], a.w.net.edge_b[e as usize]].iter().any(|&n| a.w.net.node_ports[n as usize].ends().iter().any(|&c| a.w.net.edge_crossover[(c >> 1) as usize]));
-    let (kept, gone): (Vec<u32>, Vec<u32>) = main.iter().partition(|&&e| at_x(&a, e));
-    assert!(!kept.is_empty() && !gone.is_empty());
-    assert_eq!(a.set_edges_tracks(&main, 1), 0, "{}", a.issue_kinds());
-    assert_eq!(a.last_skipped() as usize, kept.len());
-    assert!(a.issue_kinds().contains("NoSingle:Crossover"), "{}", a.issue_kinds());
-    assert!(tracks_of(&a, &kept).iter().all(|&t| t == 2) && tracks_of(&a, &gone).iter().all(|&t| t == 1));
-}
-
 /// A one-way single branch joined to one track of the main (a stub runs one way, as a flyover's leg does) keeps
 /// the main's piece it joins double. With a station at its end it runs both ways: the main goes single,
 /// its join kept, counting again once the main is double.

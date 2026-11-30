@@ -404,7 +404,7 @@ fn what_a_refused_edit_or_a_trial_worked_out_still_reaches_settle_owed() {
 
 /// A station clicked on quad track at (x, y): on the piece nearest, never a crossover.
 fn quad_station(a: &mut TrackApi, x: f64, y: f64) -> u32 {
-    let e = live_edges(a).into_iter().filter(|&e| !a.w.net.edge_crossover[e as usize]).min_by(|&p, &q| a.w.net.project(p, x, y).1.total_cmp(&a.w.net.project(q, x, y).1)).unwrap();
+    let e = live_edges(a).into_iter().min_by(|&p, &q| a.w.net.project(p, x, y).1.total_cmp(&a.w.net.project(q, x, y).1)).unwrap();
     a.add_station(2, e, x, y, 200, String::new())
 }
 

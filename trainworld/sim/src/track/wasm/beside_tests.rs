@@ -212,9 +212,6 @@ fn beside_sweep_real_save() {
     let mut refused: std::collections::BTreeMap<String, usize> = Default::default();
     let mut why: std::collections::BTreeMap<String, usize> = Default::default();
     for &e in &edges {
-        if a.w.net.edge_crossover[e as usize] {
-            continue;
-        }
         let Some((_, run)) = a.beside_run(e, e, scaled) else { continue };
         let run_pts: Vec<Vec<f64>> = run.iter().map(|&r| a.edge_render(r)).collect();
         let len = a.w.net.edge_len[e as usize];

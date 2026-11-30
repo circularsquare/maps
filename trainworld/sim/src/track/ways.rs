@@ -52,7 +52,7 @@ impl Network {
     /// their way, and the leg that crosses the main is again the one that ramps over it.
     pub fn flip_reversals(&self) -> Vec<u32> {
         let ne = self.edge_count();
-        let single = |e: u32| self.edge_ok(e) && self.edge_tracks[e as usize] == 1 && !self.edge_crossover[e as usize];
+        let single = |e: u32| self.edge_ok(e) && self.edge_tracks[e as usize] == 1;
         let mut parent: Vec<u32> = (0..ne as u32).collect();
         fn root(parent: &mut [u32], mut e: u32) -> u32 {
             while parent[e as usize] != e {
@@ -87,7 +87,7 @@ impl Network {
     pub fn join_applies(&self, c: u32) -> bool {
         let p = &self.node_ports[self.end_node(c >> 1, c & 1) as usize];
         let Some(i) = p.find(c >> 1, c & 1) else { return false };
-        let double = |k: usize| self.edge_tracks[(p.end[k] >> 1) as usize] == 2 && !self.edge_crossover[(p.end[k] >> 1) as usize];
+        let double = |k: usize| self.edge_tracks[(p.end[k] >> 1) as usize] == 2;
         p.n >= 2 && (0..p.n as usize).any(|k| p.side[k] != p.side[i] && double(k))
     }
 
@@ -97,7 +97,7 @@ impl Network {
     }
 
     fn in_run(&self, e: u32) -> bool {
-        self.edge_ok(e) && self.edge_tracks[e as usize] == 1 && !self.edge_crossover[e as usize]
+        self.edge_ok(e) && self.edge_tracks[e as usize] == 1
     }
 
     /// What the node at run end `c` says about the run's way.
@@ -171,7 +171,7 @@ impl Network {
     /// meet (a station between them too), never into a crossover. As (piece, slot, walked a to b), from one end to
     /// the other, `e` walked a to b; on single track it is `run_through`'s run. Empty for a dead piece or a crossover.
     pub fn track_trace(&self, e: u32, slot: u8) -> Vec<(u32, u8, bool)> {
-        let ok = |p: u32| self.edge_ok(p) && !self.edge_crossover[p as usize] && self.edge_tracks[p as usize] == self.edge_tracks[e as usize];
+        let ok = |p: u32| self.edge_ok(p) && self.edge_tracks[p as usize] == self.edge_tracks[e as usize];
         // (a slot past its tracks: a pick the app held from before an edit took a track away)
         if !ok(e) || slot >= self.edge_tracks[e as usize] {
             return vec![];

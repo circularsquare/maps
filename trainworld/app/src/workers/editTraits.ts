@@ -67,7 +67,6 @@ export const TRAITS: Record<OpName, Traits> = {
   addStation: { ...BUILD, replayable: true },
   addBrtStation: BUILD,
   addPort: BUILD,
-  crossover: BUILD,
   addTrack: BUILD,
   oneWay: {},
   oneWays: {},

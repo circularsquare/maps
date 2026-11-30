@@ -109,12 +109,7 @@ impl TrackApi {
                 ops.push(Op::Node { id: n, data: None });
             }
         }
-        // a crossover goes as a whole: both diagonals (T-338)
-        let partner = crossover_partner(net, id);
-        if let Some(p) = partner {
-            ops.push(Op::DeleteEdge { id: p });
-        }
-        let gone: Vec<u32> = [Some(id), partner].into_iter().flatten().collect();
+        let gone = [id];
         ops.extend(self.unlink_ops(&gone));
         let (keep, nn, ne) = self.keep_under_stations(&gone, &[]);
         let kept = !keep.is_empty();
@@ -218,7 +213,7 @@ impl TrackApi {
                     net.edge_len[ei]
                 };
                 let len = (reach + STATION_TRIM_MARGIN_M).min(room).max(reach + 1.0);
-                let d = EdgeData { a: n, b: 0, tracks: net.edge_recs[ei].cleared_at(0).cleared_at(1), pis: vec![], built: net.edge_built[ei], off: net.edge_off[ei], thru: vec![], crossover: false, kind: net.edge_kind[ei], sep: net.edge_sep[ei], day: net.edge_day[ei], limit: net.edge_limit[ei], ramp: net.edge_ramp[ei], bundle: net.edge_bundle[ei] };
+                let d = EdgeData { a: n, b: 0, tracks: net.edge_recs[ei].cleared_at(0).cleared_at(1), pis: vec![], built: net.edge_built[ei], off: net.edge_off[ei], thru: vec![], kind: net.edge_kind[ei], sep: net.edge_sep[ei], day: net.edge_day[ei], limit: net.edge_limit[ei], ramp: net.edge_ramp[ei], bundle: net.edge_bundle[ei] };
                 let k = len * kk(net.frame().scaled(), y);
                 let (m, id) = (self.w.net.alloc_node(), self.w.net.alloc_edge());
                 nn.push(m);
@@ -233,10 +228,6 @@ impl TrackApi {
     /// Flat or flying junction. On a constructed junction the flyover is paid at once (final).
     pub fn set_flying(&mut self, node: u32, flying: bool) -> u32 {
         let Some(mut d) = self.w.net.node_data(node) else { return self.refuse(Issue::NoSuchNode { node }) };
-        let net = &self.w.net;
-        if let Some(&c) = net.node_ports[node as usize].ends().iter().find(|&&c| net.edge_crossover[(c >> 1) as usize]) {
-            return self.refuse(Issue::Crossover { edge: c >> 1 });
-        }
         d.flying = flying;
         let op = Op::Node { id: node, data: Some(d) };
         if self.w.net.built_ports(node) >= 3 {
@@ -306,16 +297,7 @@ impl TrackApi {
     pub(super) fn construct_ops(&self, edges: &[u32], stations: &[u32], buses: &[u32]) -> Vec<Op> {
         let net = &self.w.net;
         let mut ops = vec![];
-        // a crossover is built as a whole: both diagonals (T-391)
-        let mut all = edges.to_vec();
         for &e in edges {
-            if let Some(p) = crossover_partner(net, e) {
-                if !all.contains(&p) {
-                    all.push(p);
-                }
-            }
-        }
-        for &e in &all {
             if let Some(mut d) = net.edge_data(e) {
                 // T-4085: and the tracks still in the blueprint on constructed track
                 if !d.built || d.tracks.any_planned() {
@@ -696,11 +678,6 @@ impl TrackApi {
     pub(super) fn pieces_ops(&mut self, edges: &[u32], stations: &[u32], plain: bool) -> Option<(Vec<Op>, (Vec<u32>, Vec<u32>), Vec<u32>)> {
         let net = &self.w.net;
         let mut gone: Vec<u32> = edges.iter().copied().filter(|&e| net.edge_ok(e)).collect();
-        for &e in edges {
-            if let Some(p) = crossover_partner(net, e).filter(|&p| net.edge_ok(p)) {
-                gone.push(p);
-            }
-        }
         gone.sort_unstable();
         gone.dedup();
         let mut st: Vec<u32> = stations.iter().copied().filter(|&n| net.station_data(n).is_some()).collect();
@@ -860,9 +837,6 @@ impl TrackApi {
         }
         let net = &self.w.net;
         let i = id as usize;
-        if net.edge_crossover[i] {
-            return false;
-        }
         let bare = |n: u32| net.node_ports[n as usize].n == 1 && net.platform_len(n) == 0;
         let (a, b) = (net.edge_a[i], net.edge_b[i]);
         let st = if bare(b) { a } else if bare(a) { b } else { return false };
@@ -878,7 +852,7 @@ impl TrackApi {
         let net = &self.w.net;
         let i = id as usize;
         let (a, b, len) = (net.edge_a[i], net.edge_b[i], net.edge_len[i]);
-        if a == b || net.edge_crossover[i] {
+        if a == b {
             return None;
         }
         let keep = |n: u32| (net.platform_len(n) > 0 && net.node_ports[n as usize].n == 2).then(|| net.platform_reach(n) + STATION_TRIM_MARGIN_M);

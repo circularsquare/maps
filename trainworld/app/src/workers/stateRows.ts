@@ -691,8 +691,6 @@ export class StateRows {
   static edgeSets(a: TrackApi) {
     const offEdges = new Set<number>(a.off_edges());
     const hsrEdges = new Set<number>(a.hsr_edges());
-    const crossoverIds = a.crossover_edges(), crossoverPartners = a.crossover_partners();
-    const crossovers = new Map<number, number>(Array.from(crossoverIds, (id, k) => [id, crossoverPartners[k] === 0xffffffff ? -1 : crossoverPartners[k]]));
     const ow = a.oneway_edges(), oneWays = new Map<number, 1 | 2>();
     for (let k = 0; k + 1 < ow.length; k += 2) oneWays.set(ow[k], ow[k + 1] as 1 | 2);
     const jn = a.join_edges(), joins = new Map<number, number>();
@@ -701,7 +699,7 @@ export class StateRows {
     for (let k = 0; k + 1 < lm.length; k += 2) limits.set(lm[k], lm[k + 1]);
     const rp = a.edge_ramps(), ramps = new Map<number, number>();
     for (let k = 0; k + 1 < rp.length; k += 2) ramps.set(rp[k], rp[k + 1]);
-    return { offEdges, hsrEdges, crossovers, oneWays, joins, limits, ramps };
+    return { offEdges, hsrEdges, oneWays, joins, limits, ramps };
   }
 
   /** The track rework's records an edge row reads (T-3955, T-4038, T-4085), each read whole: each piece's bundle and slot,
@@ -764,7 +762,7 @@ export class StateRows {
   private static edgeRow(id: number, ei: ArrayLike<number>, i: number, s: ReturnType<typeof StateRows.edgeSets>, tk: TrackSets, kind: number, setWay: 0 | 1 | 2 | 3, autoWay: 0 | 1 | 2): ClockEdge {
     const bs = tk.bundles.get(id), ways = tk.ways.get(id), pt = tk.planned.get(id), lo = tk.loose.get(id);
     return { id, a: ei[i + 1], b: ei[i + 2], tracks: ei[i + 3] as 1 | 2, built: ei[i + 4] === 1, off: s.offEdges.has(id), hsr: s.hsrEdges.has(id), kind, oneWay: s.oneWays.get(id) ?? 0, join: s.joins.get(id) ?? 0, setWay, autoWay,
-      crossover: s.crossovers.has(id), partner: s.crossovers.get(id) ?? -1, lengthM: ei[i + 5], cost: ei[i + 6], vminKmh: ei[i + 7], limit: s.limits.get(id) ?? 0, ramp: s.ramps.get(id) ?? 0,
+      lengthM: ei[i + 5], cost: ei[i + 6], vminKmh: ei[i + 7], limit: s.limits.get(id) ?? 0, ramp: s.ramps.get(id) ?? 0,
       bundle: bs?.[0] ?? 0, slot: bs?.[1] ?? 0, offsets: tk.offsets.get(id) ?? NO_OFFSETS, ...(ways ? { ways } : {}), ...(pt ? { planned: pt[0], plannedSlots: pt[1] } : {}), ...(lo ? { loose: lo } : {}), levelMin: ei[i + 8], levelMax: ei[i + 9] };
   }
   /** an edge's own calls: its kind, and on single track its way as set and as worked out */
@@ -835,7 +833,7 @@ export class StateRows {
   private static edgeSame(r: ClockEdge, ei: ArrayLike<number>, i: number, s: ReturnType<typeof StateRows.edgeSets>, tk: TrackSets, kind: number, setWay: number, autoWay: number): boolean {
     const id = ei[i], bs = tk.bundles.get(id), pt = tk.planned.get(id);
     return r.a === ei[i + 1] && r.b === ei[i + 2] && r.tracks === ei[i + 3] && r.built === (ei[i + 4] === 1) && r.off === s.offEdges.has(id) && r.hsr === s.hsrEdges.has(id) && r.kind === kind && r.oneWay === (s.oneWays.get(id) ?? 0)
-      && r.join === (s.joins.get(id) ?? 0) && r.limit === (s.limits.get(id) ?? 0) && r.ramp === (s.ramps.get(id) ?? 0) && r.setWay === setWay && r.autoWay === autoWay && r.crossover === s.crossovers.has(id) && r.partner === (s.crossovers.get(id) ?? -1)
+      && r.join === (s.joins.get(id) ?? 0) && r.limit === (s.limits.get(id) ?? 0) && r.ramp === (s.ramps.get(id) ?? 0) && r.setWay === setWay && r.autoWay === autoWay
       && r.bundle === (bs?.[0] ?? 0) && r.slot === (bs?.[1] ?? 0) && sameNumbers(r.offsets ?? NO_OFFSETS, tk.offsets.get(id) ?? NO_OFFSETS) && sameNumbers(r.ways ?? NO_OFFSETS, tk.ways.get(id) ?? NO_OFFSETS)
       && sameNumbers(r.planned ?? NO_OFFSETS, pt?.[0] ?? NO_OFFSETS) && sameNumbers(r.plannedSlots ?? NO_OFFSETS, pt?.[1] ?? NO_OFFSETS)
       && sameNumbers(r.loose ?? NO_OFFSETS, tk.loose.get(id) ?? NO_OFFSETS)
@@ -845,17 +843,17 @@ export class StateRows {
   /** every edge visited (its bulk numbers compared), as before T-4291: a load, `?patch=walk`, repricing */
   private walkEdges(a: TrackApi, sc: ReadScope, sets: ReturnType<typeof StateRows.edgeSets>, tk: TrackSets): ClockEdge[] {
     const ei = sc.ei;
-    const { offEdges, hsrEdges, crossovers, oneWays, joins, limits, ramps } = sets;
+    const { offEdges, hsrEdges, oneWays, joins, limits, ramps } = sets;
     const out: ClockEdge[] = [];
     const kept = this.edgeRows;
     const seen = new Set<number>();
     for (let i = 0; i < ei.length; i += 10) {
       const id = ei[i];
-      const off = offEdges.has(id), hsr = hsrEdges.has(id), crossover = crossovers.has(id), partner = crossovers.get(id) ?? -1;
+      const off = offEdges.has(id), hsr = hsrEdges.has(id);
       const tracks = ei[i + 3] as 1 | 2, built = ei[i + 4] === 1, oneWay = oneWays.get(id) ?? 0, join = joins.get(id) ?? 0, limit = limits.get(id) ?? 0, ramp = ramps.get(id) ?? 0;
       let r = kept.get(id);
       // T-4113: the edge's own calls where the read takes it again, or anything bulk about it moved
-      const deep = !r || sc.all || sc.edges.has(id) || (r.a !== ei[i + 1] || r.b !== ei[i + 2] || r.tracks !== tracks || r.built !== built || r.off !== off || r.hsr !== hsr || r.oneWay !== oneWay || r.join !== join || r.limit !== limit || r.ramp !== ramp || r.crossover !== crossover || r.partner !== partner);
+      const deep = !r || sc.all || sc.edges.has(id) || (r.a !== ei[i + 1] || r.b !== ei[i + 2] || r.tracks !== tracks || r.built !== built || r.off !== off || r.hsr !== hsr || r.oneWay !== oneWay || r.join !== join || r.limit !== limit || r.ramp !== ramp);
       if (deep) this.work.edges++;
       const { kind, setWay, autoWay } = !deep ? r! : StateRows.edgeOwn(a, id, tracks);
       if (!r || !StateRows.edgeSame(r, ei, i, sets, tk, kind, setWay, autoWay)) {
@@ -1466,19 +1464,18 @@ export class StateRows {
     for (let k = 1 + fl[0]; k < fl.length; k++) o.nodes.add(fl[k]);
   }
 
-  /** T-4299: `edge_flags_of`'s rows (id, off, high speed, crossover, partner, way, joins, limit, ramp) into the sets, for
+  /** T-4299: `edge_flags_of`'s rows (id, off, high speed, way, joins, limit, ramp) into the sets, for
    * `ids` (a gone edge has no row) */
   private static patchEdgeSets(s: EdgeSets, f: ArrayLike<number>, ids: readonly number[]) {
-    for (const id of ids) { s.offEdges.delete(id); s.hsrEdges.delete(id); s.crossovers.delete(id); s.oneWays.delete(id); s.joins.delete(id); s.limits.delete(id); s.ramps.delete(id); }
-    for (let k = 0; k + 8 < f.length; k += 9) {
+    for (const id of ids) { s.offEdges.delete(id); s.hsrEdges.delete(id); s.oneWays.delete(id); s.joins.delete(id); s.limits.delete(id); s.ramps.delete(id); }
+    for (let k = 0; k + 6 < f.length; k += 7) {
       const id = f[k];
       if (f[k + 1]) s.offEdges.add(id);
       if (f[k + 2]) s.hsrEdges.add(id);
-      if (f[k + 3]) s.crossovers.set(id, f[k + 4] === 0xffffffff ? -1 : f[k + 4]);
-      if (f[k + 5]) s.oneWays.set(id, f[k + 5] as 1 | 2);
-      if (f[k + 6]) s.joins.set(id, f[k + 6]);
-      if (f[k + 7]) s.limits.set(id, f[k + 7]);
-      if (f[k + 8]) s.ramps.set(id, f[k + 8]);
+      if (f[k + 3]) s.oneWays.set(id, f[k + 3] as 1 | 2);
+      if (f[k + 4]) s.joins.set(id, f[k + 4]);
+      if (f[k + 5]) s.limits.set(id, f[k + 5]);
+      if (f[k + 6]) s.ramps.set(id, f[k + 6]);
     }
   }
 

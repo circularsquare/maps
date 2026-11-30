@@ -533,11 +533,11 @@ function boxParts(tk: Tools, h: Exclude<Snap,{kind:"free"}>): { ways: ArrayLike<
     : candidates.map((id)=>{ const e=w.edges.find((x)=>x.id===id), p=n.edgePts.get(id); return !e||!p?new Float32Array(0):e.a===h.node?p:reversed(p); });
   // on quad track the pair clicked only (T-1687); T-3332: a one-track station's half on double track
   const double=candidates.some((id)=>w.edges.find((x)=>x.id===id)?.tracks===2);
-  // network.ts's `single`: every track under the platform is single and not a crossover
+  // network.ts's `single`: every track under the platform is single
   const ends=candidates.map((id)=>w.edges.find((x)=>x.id===id));
   // a snap made before an undo can name track the undo took away: no ghost until the next snap
   if (!ends.length||!ends.every((e):e is TrackEdge=>!!e)) return null;
-  const single=!double&&ends.every((e)=>e.tracks===1&&!e.crossover);
+  const single=!double&&ends.every((e)=>e.tracks===1);
   const outside=single?(sh:PlatformShape)=>outsideSide(tk, h,ends,ways,sh):null;
   return {ways,perM,double,outside};
 }
@@ -545,7 +545,7 @@ function boxParts(tk: Tools, h: Exclude<Snap,{kind:"free"}>): { ways: ArrayLike<
 /** The side of its platform a station on one-way single track (or single track joining double) draws its one bar, from the same `stationOutside` a
  * built one uses. Part way along an edge the new station's node is -1, with the edge's two halves either side. */
 export function outsideSide(tk: Tools, h: Exclude<Snap,{kind:"free"}>, ends: TrackEdge[], ways: ArrayLike<number>[], sh: PlatformShape): number {
-  const clock=(e: TrackEdge, over: Partial<ClockEdge> = {}) => ({ ...e, off: !!e.off, hsr: !!e.hsr, kind: e.kind ?? 0, oneWay: e.oneWay ?? 0, join: e.join ?? 0, crossover: !!e.crossover, ...over }) as unknown as ClockEdge;
+  const clock=(e: TrackEdge, over: Partial<ClockEdge> = {}) => ({ ...e, off: !!e.off, hsr: !!e.hsr, kind: e.kind ?? 0, oneWay: e.oneWay ?? 0, join: e.join ?? 0, ...over }) as unknown as ClockEdge;
   let node: number, at: ClockEdge[], way: (n: number, id: number) => ArrayLike<number>, platformEdge: ClockEdge;
   // (an anchor: one piece, the two ways through it; its one way out goes towards the piece's a end, as network.ts has it)
   const anchored=h.kind==="node"&&ends.length===1&&ways.length===2;

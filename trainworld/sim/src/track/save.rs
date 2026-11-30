@@ -19,7 +19,8 @@ use super::bus::keep::{KeepLink, KeptStop};
 /// so such an edge reshapes from its clicks, and written back as long as it is unchanged.
 /// Optional trailing blocks follow the lines: `LUI1` (line numbers and symbols) and, when the
 /// player linked stations, `LNK1` (T-197: count, then node pairs in the dense ids). A save without
-/// them loads with none. An edge's flags `| 32` mark a crossover's diagonal (T-338), `| 64`
+/// them loads with none. An edge's flags `| 32` marked a crossover's diagonal (T-338; never written now, and read as a plain piece limited to
+/// `OLD_CROSSOVER_KMH`, T-3974), `| 64`
 /// high-speed track (T-817); older saves have none; bits 11-12 give one-way single track (T-3094: 0 not set, 1 a to b, 2 b to a, 3 both ways, T-3137), bits 13-14 and 15-16 the joins of its ends a and b (T-3137, `TrackRec::join`, `Join::code`). A trailing `LHS1` block (T-817) lists the
 /// lines running high-speed trains; without it all are ordinary. A trailing `LBS2` block (T-1465;
 /// `LBS1`, T-1464, is the same without a kind per point) gives the bus lines their routes; without
@@ -146,6 +147,8 @@ use super::bus::keep::{KeepLink, KeptStop};
 /// Level 44 is the track rework's (T-3444, tracksync of 11-28: `LBN1` and TWT7 after master's 39 to 43). Its builds
 /// before that wrote 39 to 42 for `LBN1`, TWT7 and its body levels, so a save at 39 to 42 may hold `LBN1` and TWT7 or
 /// master's blocks of those levels; every read goes by a block's tag or the magic, none by a level from 39 to 44.
+/// T-3974: the speed limit, km/h, a save's old crossover diagonal (T-338) loads with: the 50 km/h it was held to.
+const OLD_CROSSOVER_KMH: u16 = 50;
 const MAGIC: &[u8; 4] = b"TWT4";
 /// TWT5 (T-125) is TWT4 byte for byte except that the metres are in the Lambert conformal world
 /// frame (`frame.rs`). TWT4 and older are always the legacy equirectangular frame, and a network
@@ -1296,7 +1299,7 @@ fn old_body(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u
         w.i(a - prev_a);
         w.i(node_id[d.b as usize] as i64 - a);
         prev_a = a;
-        w.u(d.tracks.n() as u64 | (d.built as u64) << 2 | (!d.thru.is_empty() as u64) << 3 | ((d.off && !d.built) as u64) << 4 | (d.crossover as u64) << 5 | (d.kind.is_hsr() as u64) << 6 | (d.sep as u64) << 7 | edge_kind_bits(d.kind) | (if d.tracks.n() == 1 { d.tracks.single_way() as u64 | (d.tracks.single_join(0).code() as u64) << 2 | (d.tracks.single_join(1).code() as u64) << 4 } else { 0 }) << 11);
+        w.u(d.tracks.n() as u64 | (d.built as u64) << 2 | (!d.thru.is_empty() as u64) << 3 | ((d.off && !d.built) as u64) << 4 | (d.kind.is_hsr() as u64) << 6 | (d.sep as u64) << 7 | edge_kind_bits(d.kind) | (net.loaded_crossovers.contains(&e) as u64) << 5 | (if d.tracks.n() == 1 { d.tracks.single_way() as u64 | (d.tracks.single_join(0).code() as u64) << 2 | (d.tracks.single_join(1).code() as u64) << 4 } else { 0 }) << 11);
         pis_out(w, net, &d);
     }
 }
@@ -1393,7 +1396,7 @@ fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u3
     // line sets (a track "Only for" some lines): none yet
     w.u(0);
     // bundles, one per piece: its nodes as deltas, flags (bit 0 constructed, 1 switched off, 2 drawn-through
-    // points, 3 a crossover's diagonal, 4 grade-separated, 5-7 `TrackKind`, 8 its tracks' joins follow; below body
+    // points, 3 a crossover's diagonal (read, never written, T-3974), 4 grade-separated, 5-7 `TrackKind`, 8 its tracks' joins follow; below body
     // level 4, 8-11 single track's joins), then its tracks from the left, each its way in bits 0-1, purpose 2-3 (0
     // any line), an offset profile in bit 4 (none), and its partner's slot + 1 above (0 none), then with bit 8 its
     // joins and (body level 5) in bit 4 whether it is still in the blueprint on a constructed bundle; then PIs and
@@ -1409,7 +1412,7 @@ fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u3
         let recs = d.tracks.recs();
         let joined = recs.iter().any(|t| t.join != [Join::Auto; 2] || t.planned || ids && t.end != [0; 2]);
         let held = |s: usize| d.tracks.holds(s);
-        w.u(d.built as u64 | ((d.off && !d.built) as u64) << 1 | (!d.thru.is_empty() as u64) << 2 | (d.crossover as u64) << 3 | (d.sep as u64) << 4 | (d.kind as u64) << 5 | (joined as u64) << 8);
+        w.u(d.built as u64 | ((d.off && !d.built) as u64) << 1 | (!d.thru.is_empty() as u64) << 2 | (d.sep as u64) << 4 | (d.kind as u64) << 5 | (joined as u64) << 8);
         let ways = file_tracks(&d.tracks, net.right_hand);
         w.u(recs.len() as u64);
         for (s, (t, (way, partner))) in recs.iter().zip(ways).enumerate() {
@@ -1479,7 +1482,15 @@ fn read_days(r: &mut R, n: [usize; 3]) -> Option<[Vec<u32>; 3]> {
 /// 1.2% longer around Philadelphia); money, schedules and fares are not touched. Not applied to
 /// any save unasked: a legacy save stays in its frame unless a player converts it.
 pub fn convert_frame(bytes: &[u8], to: FrameKind) -> Result<Vec<u8>, String> {
-    let net = decode(bytes)?;
+    let mut net = decode(bytes)?;
+    // T-3974: a save from before bundles has them found by the load's rule, which leaves out its old crossover diagonals
+    // (`loaded_crossovers`); the bytes written below keep neither, so the bundles are found here and written (`LBN1`)
+    if !net.bundles_known {
+        net.touch_all();
+        let t = net.take_touch();
+        net.derive(&t);
+        super::legacy::find_bundles(&mut net);
+    }
     if net.frame_kind == to {
         return Ok(encode(&net));
     }
@@ -2418,7 +2429,10 @@ fn read_old_body(bytes: &[u8], r: &mut R, unknown: &mut usize) -> Result<(Networ
         // the old model wrote 0 to 2 (left and right of a double); nothing was ever loose
         let mut join = |c: u64| if c == 3 { join_in(4, unknown) } else { join_in(c, unknown) };
         let tracks = if tracks == 1 { Tracks::single(oneway, [join(tb >> 13 & 3), join(tb >> 15 & 3)]) } else { Tracks::new(tracks) };
-        net.set_edge(id, Some(EdgeData { a: a as u32, b: b as u32, tracks, pis, built, off, thru, crossover, kind, sep, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).map_err(|e| format!("{e:?}"))?;
+        net.set_edge(id, Some(EdgeData { a: a as u32, b: b as u32, tracks, pis, built, off, thru, kind, sep, day: 0, limit: if crossover { OLD_CROSSOVER_KMH } else { 0 }, ramp: 0, bundle: Default::default() })).map_err(|e| format!("{e:?}"))?;
+        if crossover {
+            net.loaded_crossovers.push(id);
+        }
     }
     Ok((net, n_nodes, n_edges))
 }
@@ -2659,7 +2673,10 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
             return Err("bad edge".into());
         }
         let (pis, thru) = pis_in(r, &net, a as usize, fl & 4 != 0, bytes.len())?;
-        net.set_edge(id, Some(EdgeData { a: a as u32, b: b as u32, tracks, pis, built: fl & 1 != 0, off: fl & 2 != 0, thru, crossover: fl & 8 != 0, kind, sep: fl & 16 != 0, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).map_err(|e| format!("{e:?}"))?;
+        net.set_edge(id, Some(EdgeData { a: a as u32, b: b as u32, tracks, pis, built: fl & 1 != 0, off: fl & 2 != 0, thru, kind, sep: fl & 16 != 0, day: 0, limit: if fl & 8 != 0 { OLD_CROSSOVER_KMH } else { 0 }, ramp: 0, bundle: Default::default() })).map_err(|e| format!("{e:?}"))?;
+        if fl & 8 != 0 {
+            net.loaded_crossovers.push(id);
+        }
     }
     if level >= CONNS_BODY_LEVEL as u64 {
         // each node's pairs of track end ids
@@ -2884,7 +2901,7 @@ mod tests {
             net.set_station(n, Some(StationData { platform: 2, name: format!("S{x}"), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: Default::default(), id: None })).unwrap();
         }
         let e = net.alloc_edge();
-        net.set_edge(e, Some(EdgeData { a: 0, b: 1, tracks: Tracks::new(2), pis: vec![], built: true, off: false, thru: vec![], crossover: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
+        net.set_edge(e, Some(EdgeData { a: 0, b: 1, tracks: Tracks::new(2), pis: vec![], built: true, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
         let l = net.alloc_line();
         let path = vec![net.entry_for(e, 0)];
         net.set_line(l, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 1], path, tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, twin: Default::default(), weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false })).unwrap();
@@ -2948,7 +2965,7 @@ mod tests {
     }
 
     /// A network with every kind of piece and station field the bodies hold: double and single track of each way,
-    /// joins, a crossover, drawn-through points, quad's bundle, and stations constructed, switched off, named, with
+    /// joins, drawn-through points, quad's bundle, and stations constructed, switched off, named, with
     /// upgrades and a one-track way, in the frame `kind`.
     fn varied(kind: FrameKind, right_hand: bool) -> Network {
         let mut net = Network::new_in(kind, 4.9, 52.37, right_hand);
@@ -2960,10 +2977,9 @@ mod tests {
         net.set_station(0, Some(st("A", true, false, true, super::super::upgrades::TERMINAL, 0))).unwrap();
         net.set_station(2, Some(st("B", false, true, false, 0, 2))).unwrap();
         net.set_station(7, Some(st("C", true, false, false, super::super::upgrades::ALL, 1))).unwrap();
-        let piece = |a: u32, b: u32, tracks: u8, oneway: u8, join: [u8; 2]| EdgeData { a, b, tracks: if tracks == 1 { Tracks::single(oneway, join.map(|c| Join::of_code(c).unwrap())) } else { Tracks::new(tracks) }, pis: vec![Pi { x: (a + b) as f64 * 500.0, y: 40.0, radius: 800.0, level: 0 }], built: a % 2 == 0, off: a == 3, thru: vec![], crossover: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() };
+        let piece = |a: u32, b: u32, tracks: u8, oneway: u8, join: [u8; 2]| EdgeData { a, b, tracks: if tracks == 1 { Tracks::single(oneway, join.map(|c| Join::of_code(c).unwrap())) } else { Tracks::new(tracks) }, pis: vec![Pi { x: (a + b) as f64 * 500.0, y: 40.0, radius: 800.0, level: 0 }], built: a % 2 == 0, off: a == 3, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() };
         let mut ds = vec![piece(0, 1, 2, 0, [0; 2]), piece(1, 2, 1, 0, [1, 2]), piece(2, 3, 1, 1, [0, 1]), piece(3, 4, 1, 2, [2, 0]), piece(4, 5, 1, 3, [0; 2]), piece(5, 6, 2, 0, [0; 2]), piece(5, 6, 2, 0, [0; 2]), piece(6, 7, 2, 0, [0; 2])];
         ds[4].thru = vec![Pi { x: 4500.0, y: 30.0, radius: 0.0, level: 0 }];
-        ds[4].crossover = true;
         ds[5].kind = TrackKind::Tram;
         ds[6].kind = TrackKind::HighSpeed;
         ds[7].sep = true;
@@ -3002,6 +3018,35 @@ mod tests {
                     assert_eq!(back.station_data(n), net.station_data(n), "station {n}");
                 }
             }
+        }
+    }
+
+    /// T-3974: an old save's crossover diagonals stay out of the bundle search when the save is converted to another
+    /// frame first (as the app does): two side by side would otherwise be found as one bundle, the flag having gone.
+    #[test]
+    fn old_crossovers_stay_out_of_bundles_through_a_frame_conversion() {
+        let mut net = Network::new_in(FrameKind::Equirect, 4.9, 52.37, true);
+        for (x, y) in [(0.0, 0.0), (60.0, 6.0), (0.0, 8.0), (60.0, 14.0)] {
+            let n = net.alloc_node();
+            net.set_node(n, Some(NodeData { x, y, level: 0, flying: false })).unwrap();
+        }
+        for (a, b) in [(0, 1), (2, 3)] {
+            let e = net.alloc_edge();
+            net.set_edge(e, Some(EdgeData { a, b, tracks: Tracks::new(2), pis: vec![], built: true, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: OLD_CROSSOVER_KMH, ramp: 0, bundle: Default::default() })).unwrap();
+            net.loaded_crossovers.push(e);
+        }
+        net.bundles_known = false;
+        let old = encode_old(&net);
+        let bundled = |bytes: &[u8]| {
+            let (net, unread) = decode_read(bytes).unwrap();
+            assert_eq!(unread, 0);
+            let w = crate::track::world::TrackWorld::new(net);
+            (0..2).map(|e| (w.net.edge_bundle[e].is_some(), w.net.edge_limit[e])).collect::<Vec<_>>()
+        };
+        let direct = bundled(&old);
+        assert_eq!(direct, [(false, OLD_CROSSOVER_KMH); 2]);
+        for to in [FrameKind::Lcc, FrameKind::Merc] {
+            assert_eq!(bundled(&convert_frame(&old, to).unwrap()), direct, "{to:?}");
         }
     }
 

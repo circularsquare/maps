@@ -7,7 +7,7 @@
 //!
 //! The track bytes are a save's network part (`checks/t3137-lanes-parity.mjs` cuts them out of
 //! the real save). `game` builds a small network of its own (flat and flying junctions, a
-//! flyover, single track two-way and one-way, quad with a crossover, a circle line, a flat
+//! flyover, single track two-way and one-way, quad, a circle line, a flat
 //! crossing, stations on single track) with
 //! right-hand running, `game-left` the same with left-hand. T-3297: `mirror-right` is that game
 //! without its quad track, `mirror-left` its mirror image with left-hand running, which must
@@ -106,8 +106,7 @@ fn game(right_hand: bool, sx: f64, quad: bool) -> TrackApi {
             .unwrap();
         ok!(a, a.set_flying(fly, true), "flying");
     }
-    // quad track (its express pair swings out and back in) with a crossover between the pairs, and
-    // double track on from each end
+    // quad track (its express pair swings out and back in), and double track on from each end
     let mut express = None;
     if quad {
         ok!(a, a.add_route(&ends(free(x(0.0), -6000.0), free(x(6000.0), -6000.0)), &[], 4, false), "quad");
@@ -122,8 +121,6 @@ fn game(right_hand: bool, sx: f64, quad: bool) -> TrackApi {
             let n = &a.world().net;
             (0..n.node_count() as u32).find(|&k| n.node_ok(k) && (n.node_x[k as usize] - x(3000.0)).abs() < 1.0 && (n.node_y[k as usize] + 6000.0).abs() > 1.0 && (n.node_y[k as usize] + 6000.0).abs() < 30.0).unwrap()
         });
-        let r = a.add_crossover(edge_at(&a, x(2200.0), -6000.0), x(2200.0), -6000.0);
-        ok!(a, r, "crossover");
     }
     // a loop: a straight, then a route from its east end round to its west end
     ok!(a, a.add_route(&ends(free(x(0.0), -10000.0), free(x(4000.0), -10000.0)), &[], 2, false), "loop straight");

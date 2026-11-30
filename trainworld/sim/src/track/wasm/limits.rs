@@ -1,4 +1,4 @@
-//! A speed limit on a piece of track (T-3405): the player's, free, on any piece but a crossover.
+//! A speed limit on a piece of track (T-3405): the player's, free, on any piece.
 
 use super::*;
 
@@ -18,16 +18,13 @@ impl TrackApi {
     }
 
     /// Hold trains on these pieces to `kmh` (at least 40; 0, or the kind of track's top speed or more,
-    /// takes the limit off, T-3525). Free and one undoable edit, constructed track or blueprint; refused
-    /// on a crossover. Returns 1 when nothing changed.
+    /// takes the limit off, T-3525). Free and one undoable edit, constructed track or blueprint.
+    /// Returns 1 when nothing changed.
     pub fn set_edges_limit(&mut self, ids: &[u32], kmh: u32) -> u32 {
         let mut ops = vec![];
         for &e in ids {
             let Some(mut d) = self.w.net.edge_data(e) else { return self.refuse(Issue::NoSuchEdge { edge: e }) };
-            if d.crossover {
-                return self.refuse(Issue::Crossover { edge: e });
-            }
-            let lim = crate::track::net::piece_limit(kmh.min(u16::MAX as u32) as u16, d.kind, false);
+            let lim = crate::track::net::piece_limit(kmh.min(u16::MAX as u32) as u16, d.kind);
             if lim != d.limit {
                 d.limit = lim;
                 ops.push(Op::Edge { id: e, data: Some(d) });

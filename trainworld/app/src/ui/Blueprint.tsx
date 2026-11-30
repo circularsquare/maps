@@ -262,15 +262,14 @@ function PickOnePiece() {
   const p = bpPicked.value, w = world.value;
   const e = !p.built && p.edges.length === 1 && !p.stations.length ? w?.edges.find((x) => x.id === p.edges[0]) : undefined;
   if (!w || !e || e.built) return null;
-  // a crossover is one thing: both diagonals are priced and built together (T-391)
-  const cost = e.cost + (e.crossover ? w.edges.find((x) => x.id === e.partner)?.cost ?? 0 : 0);
+  const cost = e.cost;
   const construct = async () => {
     const a = await edit({ op: "construct", edges: [e.id], stations: [] });
-    if (a.ok) say(t("trackInspector.constructed", { crossover: !!e.crossover, price: money(a.charge * 1e6) }));
+    if (a.ok) say(t("trackInspector.constructed", { price: money(a.charge * 1e6) }));
   };
   return (
     <>
-      {!e.crossover && (
+      {(
         <button class="btn icon" data-tip={t("trackInspector.addPointTip")} aria-label={t("trackInspector.addPoint")} onClick={() => void edit({ op: "addPoint", edge: e.id })}>
           <Icon.addPoint />
         </button>
@@ -341,7 +340,7 @@ export function BlueprintBar() {
   let upkeep = 0;
   if (m && w && s.edges > 0) {
     const picked = new Set(bpPicked.value.edges);
-    for (const e of w.edges) if (picked.has(e.id) && !e.crossover) upkeep += edgeUpkeep({ ...e, built: true, plannedSlots: undefined }, m);
+    for (const e of w.edges) if (picked.has(e.id)) upkeep += edgeUpkeep({ ...e, built: true, plannedSlots: undefined }, m);
   }
   const lengthTip = m ? `${t("blueprint.lengthTip")}\n${tipGrid([[t("trackInspector.upkeep"), t("inspector.perDay", { value: money(upkeep) })]])}` : t("blueprint.lengthTip");
   return (

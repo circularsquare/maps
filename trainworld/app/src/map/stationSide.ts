@@ -42,7 +42,7 @@ export function stationOutside(node: number, platformEdge: ClockEdge, at: (n: nu
         break;
       }
       const next = at(far).filter((o) => o.id !== cur.id);
-      if (next.length !== 1 || next[0].tracks !== 1 || next[0].crossover) break;
+      if (next.length !== 1 || next[0].tracks !== 1) break;
       from = far;
       cur = next[0];
     }

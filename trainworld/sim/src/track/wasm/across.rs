@@ -71,7 +71,7 @@ impl TrackApi {
         let b = [x - reach, y - reach, x + reach, y + reach];
         let near = net.grid.in_box(b).unwrap_or_else(|| (0..net.edge_count() as u32).collect());
         for f in near {
-            if f == e || !net.edge_ok(f) || net.edge_crossover[f as usize] || net.edge_kind[f as usize].spec().family != net.edge_kind[e as usize].spec().family {
+            if f == e || !net.edge_ok(f) || net.edge_kind[f as usize].spec().family != net.edge_kind[e as usize].spec().family {
                 continue;
             }
             let (sf, dist) = net.project(f, x, y);

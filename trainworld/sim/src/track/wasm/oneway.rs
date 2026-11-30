@@ -364,7 +364,7 @@ impl TrackApi {
         for (edge, gone) in &pieces {
             let mut d = net.edge_data(*edge).ok_or(Issue::NoSuchEdge { edge: *edge })?;
             let n = d.tracks.n() as usize;
-            if n < 2 || d.crossover || gone.iter().any(|&s| s as usize >= n) || gone.len() >= n {
+            if n < 2 || gone.iter().any(|&s| s as usize >= n) || gone.len() >= n {
                 return Err(Issue::Tracks { edge: *edge });
             }
             if n - gone.len() == 1 {
@@ -550,7 +550,7 @@ pub(super) fn spread_ways(net: &crate::track::net::Network, set: &[(u32, u8, u8)
     let mut have = std::collections::HashSet::new();
     for &(edge, slot, dir) in set {
         let d = net.edge_data(edge).filter(|_| net.edge_ok(edge)).ok_or(Issue::NoSuchEdge { edge })?;
-        let bad = if tracks { slot >= d.tracks.n() || d.crossover } else { dir != 0 && (d.tracks.n() != 1 || d.crossover) };
+        let bad = if tracks { slot >= d.tracks.n() } else { dir != 0 && (d.tracks.n() != 1) };
         if dir > 3 || bad {
             return Err(Issue::Tracks { edge });
         }
@@ -559,7 +559,7 @@ pub(super) fn spread_ways(net: &crate::track::net::Network, set: &[(u32, u8, u8)
         }
     }
     for &(edge, slot, dir) in set {
-        if (!tracks && net.edge_tracks[edge as usize] != 1) || net.edge_crossover[edge as usize] {
+        if !tracks && net.edge_tracks[edge as usize] != 1 {
             continue;
         }
         for (p, s, fwd) in net.track_trace(edge, slot) {

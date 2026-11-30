@@ -164,7 +164,7 @@ fn t3961_ramped_and_flat_pieces_stay_apart() {
         // down to a bored tunnel and back up before the station
         let pis = vec![Pi::new(1000.0, 0.0, 0.0, if ramped { -2 } else { 0 }), Pi::new(2000.0, 0.0, 0.0, 0)];
         let id = w.net.alloc_edge();
-        w.apply(Op::Edge { id, data: Some(EdgeData { a: p0, b: m, tracks: Tracks::new(2), pis, built: true, off: false, thru: vec![], crossover: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
+        w.apply(Op::Edge { id, data: Some(EdgeData { a: p0, b: m, tracks: Tracks::new(2), pis, built: true, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
         edge(&mut w, m, p1, &[], 0).unwrap();
         for n in [p0, m, p1] {
             station(&mut w, n, 200);

@@ -166,7 +166,7 @@ export class BlueprintBox {
   }
 
   private movableOf: { pick: BpPicked | null; version: number; visV: number; nodes: number[] } = { pick: null, version: -1, visV: -1, nodes: [] };
-  /** The pick's nodes that can move: every edge there blueprint, no crossover, station not
+  /** The pick's nodes that can move: every edge there blueprint, station not
    * constructed (of `dragNodes`: those a box held, or the ends of picked track and picked stations). */
   private movable(): number[] {
     const w = world.peek(), p = bpPicked.peek();
@@ -175,13 +175,11 @@ export class BlueprintBox {
     const was = this.movableOf;
     if (was.pick === p && was.version === w.version && was.visV === hidden.v) return was.nodes;
     const ids = dragNodes(p);
-    const fixed = new Set<number>();
-    for (const e of w.edges) if (e.crossover) fixed.add(e.a), fixed.add(e.b);
     const stByNum = stationsByNum(w);
     const nodes: number[] = [];
     for (const id of ids) {
       const n = w.nodes.get(id);
-      if (!n || n.builtPorts > 0 || fixed.has(id)) continue;
+      if (!n || n.builtPorts > 0) continue;
       const st = stByNum.get(id);
       if (st?.built || (st ? stationOff(st.id, st.built) : nodeOff(id, n.builtPorts))) continue;
       nodes.push(id);
@@ -268,7 +266,7 @@ export class BlueprintBox {
         const a = n.edgePts.get(e), s = side.get(e), part = parts.get(e), row = wv && edgeOf(wv, e);
         if (!a) continue;
         const cut = (l: Float32Array) => (part ? spanOf(l, part.s0, part.s1, part.len) : l);
-        const each = row && !row.crossover && (s !== undefined || row.tracks > 2) ? slotLines(a, row) : null;
+        const each = row && (s !== undefined || row.tracks > 2) ? slotLines(a, row) : null;
         if (each && s !== undefined) ones.push(cut(each[s] ?? a));
         else if (each) for (const l of each) ones.push(cut(l));
         else pts.push(cut(a));

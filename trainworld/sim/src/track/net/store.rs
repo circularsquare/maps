@@ -70,7 +70,6 @@ impl Network {
             edge_off: vec![],
             edge_pis: vec![],
             edge_thru: vec![],
-            edge_crossover: vec![],
             edge_kind: vec![],
             edge_sep: vec![],
             edge_recs: vec![],
@@ -80,6 +79,7 @@ impl Network {
             bundle_members: Default::default(),
             next_bundle: 1,
             bundles_known: true,
+            loaded_crossovers: vec![],
             edge_infer: vec![],
             edge_len: vec![],
             edge_pieces: vec![],
@@ -446,7 +446,6 @@ impl Network {
         self.edge_off.push(false);
         self.edge_pis.push(Span::default());
         self.edge_thru.push(vec![]);
-        self.edge_crossover.push(false);
         self.edge_kind.push(TrackKind::Regular);
         self.edge_sep.push(false);
         self.edge_recs.push(Tracks::new(2));
@@ -544,7 +543,7 @@ impl Network {
     pub fn edge_data(&self, e: u32) -> Option<EdgeData> {
         self.edge_ok(e).then(|| {
             let i = e as usize;
-            EdgeData { a: self.edge_a[i], b: self.edge_b[i], tracks: self.edge_recs[i].clone(), pis: self.pis.get(self.edge_pis[i]).to_vec(), built: self.edge_built[i], off: self.edge_off[i], thru: self.edge_thru[i].clone(), crossover: self.edge_crossover[i], kind: self.edge_kind[i], sep: self.edge_sep[i], day: self.edge_day[i], limit: self.edge_limit[i], ramp: self.edge_ramp[i], bundle: self.edge_bundle[i] }
+            EdgeData { a: self.edge_a[i], b: self.edge_b[i], tracks: self.edge_recs[i].clone(), pis: self.pis.get(self.edge_pis[i]).to_vec(), built: self.edge_built[i], off: self.edge_off[i], thru: self.edge_thru[i].clone(), kind: self.edge_kind[i], sep: self.edge_sep[i], day: self.edge_day[i], limit: self.edge_limit[i], ramp: self.edge_ramp[i], bundle: self.edge_bundle[i] }
         })
     }
 

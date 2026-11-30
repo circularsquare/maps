@@ -186,7 +186,7 @@ fn t4024_double_to_four_tracks_in_two_adds() {
 }
 
 /// The right side, asked for, puts the new track in the right slot; past the model's 16 tracks it is refused as not
-/// fitting (T-4085: no limit of the game's own to name), and on nothing but a crossover's diagonal with its own reason.
+/// fitting (T-4085: no limit of the game's own to name).
 #[test]
 fn t4024_side_and_refusals() {
     let Scene { mut a, nodes, xm, my } = scene(true);
@@ -486,12 +486,12 @@ fn t4628_a_one_track_anchor_takes_the_track_of_its_way_at_construct() {
 }
 
 /// A line ending at a terminus whose station takes its platforms by slot (W - X, W a terminus) keeps its path and
-/// runs; a pick of nothing but a crossover's diagonal is refused with its own reason.
+/// runs.
 #[test]
-fn t4024_terminus_with_a_line_and_a_crossover() {
+fn t4024_terminus_with_a_line() {
     for rh in [true, false] {
         let Scene { mut a, nodes, .. } = scene(rh);
-        let [w, x, m, y, e] = nodes;
+        let [w, x, m, _y, e] = nodes;
         let l = line(&mut a, &[w, m, e]);
         let (path, back) = (a.w.net.line_path(l).to_vec(), a.w.net.back_path(l));
         let wx = piece(&a, w, x, 2);
@@ -501,12 +501,6 @@ fn t4024_terminus_with_a_line_and_a_crossover() {
         assert_eq!(a.w.net.back_path(l), back);
         assert!(runs(&a, l), "{:?}", a.w.net.check_line(l));
 
-        let ye = piece(&a, y, e, 2);
-        let mut d = a.w.net.edge_data(ye).unwrap();
-        d.crossover = true;
-        assert_eq!(a.run(Op::Edge { id: ye, data: Some(d) }), 0, "{}", a.issues());
-        assert_ne!(a.add_track(&[ye], 0), 0);
-        assert_eq!(a.issue_kinds(), "AddTrack:Crossover");
     }
 }
 

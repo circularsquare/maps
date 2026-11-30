@@ -2,7 +2,7 @@
 // tracks, and the nearest spot with room when the platform would not fit the pointer's. Pure, so
 // checks/t671-station-snap-check.mjs runs it without a browser.
 
-interface SnapEdge { id: number; a: number; b: number; built: boolean; lengthM: number; off?: boolean; tracks?: number; crossover?: boolean; hsr?: boolean; limit?: number; ramp?: number; kind?: number }
+interface SnapEdge { id: number; a: number; b: number; built: boolean; lengthM: number; off?: boolean; tracks?: number; hsr?: boolean; limit?: number; ramp?: number; kind?: number }
 interface SnapNode { platform: number; ports: number; bus?: true }
 /** a spot on a track: the edge, and how far along it from node `a` to node `b`, 0 to 1 */
 export interface Spot { edge: number; frac: number }
@@ -260,7 +260,7 @@ function crossedVia(lay: Layout, via: readonly Walked[], start: number, reach: n
 /** From `node`, `gap` metres along `e0`, on through plain joints while the gap is under `reach`,
  * as unjoin_near joins them: the node reached, the gap to it, and the edges joined on the way. */
 function joinThrough(e0: SnapEdge, node: number, gap: number, reach: number, lay: Layout, joint: (n: number) => boolean): [number, number, Walked[]] {
-  const same = (o: SnapEdge) => o.built === e0.built && !!o.off === !!e0.off && (o.tracks ?? 1) === (e0.tracks ?? 1) && !!o.hsr === !!e0.hsr && (o.limit ?? 0) === (e0.limit ?? 0) && (o.ramp ?? 0) === (e0.ramp ?? 0) && (o.kind ?? 0) === (e0.kind ?? 0) && !o.crossover && !e0.crossover;
+  const same = (o: SnapEdge) => o.built === e0.built && !!o.off === !!e0.off && (o.tracks ?? 1) === (e0.tracks ?? 1) && !!o.hsr === !!e0.hsr && (o.limit ?? 0) === (e0.limit ?? 0) && (o.ramp ?? 0) === (e0.ramp ?? 0) && (o.kind ?? 0) === (e0.kind ?? 0);
   let from = e0.id;
   const seen = new Set([from]), via: Walked[] = [];
   while (gap < reach && joint(node)) {

@@ -285,7 +285,7 @@ fn beyond(net: &Network, cand: &[u32], level: Option<i8>, built_ok: bool, joints
         .collect();
     ends.sort_unstable();
     ends.dedup();
-    let usable = |e: u32| net.edge_ok(e) && !net.edge_crossover[e as usize] && (built_ok || !net.edge_built[e as usize]) && !picked(e);
+    let usable = |e: u32| net.edge_ok(e) && (built_ok || !net.edge_built[e as usize]) && !picked(e);
     let plain = |n: u32| {
         let i = n as usize;
         net.node_ports[i].n == 2 && net.platform_len(i as u32) == 0 && !net.trackless(i as u32)
@@ -407,20 +407,20 @@ fn beyond(net: &Network, cand: &[u32], level: Option<i8>, built_ok: bool, joints
 /// tram form).
 fn kind_ok(d: &EdgeData, w: Want) -> bool {
     // T-3378: a busway is never retyped, nor anything retyped to one
-    !d.crossover && !(w.kind.is_some() && d.kind.is_busway())
+    !(w.kind.is_some() && d.kind.is_busway())
 }
 
 /// T-3296: single track that becomes double: plain rail track that runs both ways. A piece set or joined to
 /// run one way (a flyover's leg, a lane beside double track) stays single, and so does high-speed track, which
 /// is single only as such a leg.
 fn single_ok(d: &EdgeData, w: Want) -> bool {
-    w.tracks == Some(2) && d.tracks.n() == 1 && !d.crossover && !matches!(d.tracks.single_way(), 1 | 2)
+    w.tracks == Some(2) && d.tracks.n() == 1 && !matches!(d.tracks.single_way(), 1 | 2)
 }
 
 /// T-3321: double track that becomes single: regular rail once the plan's track type is on it (high-speed and tram
 /// track are never single, but for a flyover's legs). What else keeps a piece double is `single_refusal`'s.
 fn double_ok(d: &EdgeData, w: Want) -> bool {
-    w.tracks == Some(1) && d.tracks.n() == 2 && !d.crossover
+    w.tracks == Some(1) && d.tracks.n() == 2
 }
 
 /// Whether `d` is fit for the plan's track count: it has it already, or can change to it.
@@ -448,9 +448,6 @@ fn single_refusal(net: &Network, e: u32, _kind: TrackKind) -> Option<&'static st
             let (c, f) = (p.end[k], p.end[k] >> 1);
             if f == e {
                 continue;
-            }
-            if net.edge_crossover[f as usize] {
-                return Some("Crossover");
             }
             if net.one_way_single(f) && p.side[k] != p.side[me] && net.join_away(c).is_some() {
                 return Some("OneWay");
@@ -624,8 +621,6 @@ fn culprits(net: &Network, cand: &[u32], issues: &[Issue], flats: &[(u32, u32)],
             | Issue::NodeHeading { edge: e, .. }
             | Issue::SplitPoint { edge: e }
             | Issue::SplitRamp { edge: e }
-            | Issue::Crossover { edge: e }
-            | Issue::NoParallel { edge: e }
             | Issue::Alongside { edge: e }
             | Issue::AddTrack { edge: e, .. }
             | Issue::BuswayTrack { edge: e } => edge(e, &mut out),
@@ -829,7 +824,7 @@ impl TrackApi {
         let mut keep: Vec<(u32, &'static str)> = vec![];
         let mut doubles: Vec<u32> = vec![];
         if tracks == Some(1) {
-            doubles = want.iter().copied().filter(|&e| net.edge_tracks[e as usize] == 2 && !net.edge_crossover[e as usize] && (built_ok || !net.edge_built[e as usize])).collect();
+            doubles = want.iter().copied().filter(|&e| net.edge_tracks[e as usize] == 2 && (built_ok || !net.edge_built[e as usize])).collect();
             keep = doubles.iter().filter_map(|&e| single_refusal(net, e, kind.unwrap_or(net.edge_kind[e as usize])).map(|why| (e, why))).collect();
             doubles.retain(|&e| keep.binary_search_by_key(&e, |k| k.0).is_err());
         }
@@ -841,7 +836,7 @@ impl TrackApi {
         // a piece that cannot take the track count asked for is refused whole, level and type included
         cand.retain(|&e| {
             (built_ok || !net.edge_built[e as usize])
-                && !net.edge_crossover[e as usize]
+               
                 && keep.binary_search_by_key(&e, |k| k.0).is_err()
                 && net.edge_data(e).is_some_and(|d| tracks_ok(&d, w) && (level.is_some() || kind.is_none() || kind_ok(&d, w)))
         });

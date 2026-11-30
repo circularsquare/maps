@@ -114,8 +114,6 @@ export type EditOp =
   | { op: "addBrtStation"; x: number; y: number; heading: number; name: string; ticket?: number }
   /** T-3999: a blueprint port on no ferry line, its landing at x, y and its berth at bx, by (world metres) */
   | { op: "addPort"; x: number; y: number; bx: number; by: number; name: string; ticket?: number }
-  /** a crossover on track `edge` near x, y and the track running beside it (T-338) */
-  | { op: "crossover"; edge: EdgeId; x: number; y: number }
   /** T-4024: one more track on each segment of the picked pieces, on `side` of the first (1 left, -1 right looking a to b, 0 the side with more room); loose at the segments' ends; on constructed track paid at once */
   | { op: "addTrack"; edges: EdgeId[]; side: -1 | 0 | 1 }
   /** single track run one way (`dir` 1 a to b, 2 b to a) or both (0), the lines that ran against it taking another way in the same edit (T-3094); refused with "OneWayNoWay:<line>" */
@@ -408,8 +406,6 @@ export type ToClock =
   /** whether `addStation` with these arguments would succeed, nothing changed (T-311, the
    * placement ghost's colour); answered with "stationCheck" */
   | { kind: "previewStation"; seq: number; at: StationAt; platform: number }
-  /** what the crossover op would do (T-338); answered with "crossoverCheck" */
-  | { kind: "previewCrossover"; seq: number; edge: EdgeId; x: number; y: number }
   /** the render epoch the main thread is in (start of the game hour, s): send its trips and the
    * next hour's */
   | { kind: "epoch"; epoch: number }
@@ -657,10 +653,6 @@ export interface ClockEdge {
   setWay: 0 | 1 | 2 | 3;
   /** T-3137 C4: the way the edge's run takes by itself (`TrackApi::edge_infer`): 0 both, 1 a to b, 2 b to a */
   autoWay: 0 | 1 | 2;
-  /** one diagonal of a crossover (T-338) */
-  crossover: boolean;
-  /** the crossover's other diagonal, -1 if none */
-  partner: number;
   lengthM: number;
   /** US$M */
   cost: number;
@@ -1299,9 +1291,6 @@ export type FromClock =
   /** a station placement's check (T-311): `issues` as an edit's; `cost` what it adds to the
    * blueprint, US$M */
   | { kind: "stationCheck"; seq: number; ok: boolean; issues: string[]; cost: number; /** T-3963: `TrackApi::station_pick`, its ends in local units */ pick?: number[] }
-  /** a crossover preview (T-338): cost US$M, each diagonal's centre line (local x, y, height),
-   * relative to draw anchor version `anchor` */
-  | { kind: "crossoverCheck"; seq: number; ok: boolean; issues: string[]; cost: number; parts: Float32Array[]; anchor?: number }
   /** a query's answer, in the track model's flat layout (pack metres); `ms`, the worker's own time for it (T-3801) */
   | { kind: "answer"; seq: number; data: Float64Array; ms?: number }
   /** an autosave was written (Date.now()), its size, and worker ms to encode and to write */

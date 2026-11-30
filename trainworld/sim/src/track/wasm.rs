@@ -16,7 +16,7 @@ use super::bridge;
 use super::cost::{BlockIndex, ClassGrid, GeoMask, MaskSet, NoWater, RunMask, TransformedMask, UnionMask, WaterMask, WorldWater};
 use super::frame::FrameKind;
 use super::geom::{self, design_radii, GeomIssue, Pi, Ramps};
-use super::net::{app_entry, app_path, path_edge, Arrived, CrossKind, Bundle, EdgeData, GroupLook, Issue, Join, Tracks, OuterGroup, LineData, LoopKind, Network, NodeData, PathTree, StationData, StopRules, Weekend, SPLIT_ROOM};
+use super::net::{app_path, path_edge, Arrived, CrossKind, Bundle, EdgeData, GroupLook, Issue, Join, Tracks, OuterGroup, LineData, LoopKind, Network, NodeData, PathTree, StationData, StopRules, Weekend, SPLIT_ROOM};
 use super::params::*;
 use super::platgoal::HopEnds;
 use super::profile;
@@ -353,10 +353,9 @@ fn fleet_kind(n: &Network, l: usize) -> usize {
 /// Price of a car of each kind (a bus or a boat counting as one), US$M.
 const CAR_PRICES: [f64; FLEETS] = [CAR_PRICE, HS_CAR_PRICE, BUS_PRICE, BOAT_PRICE, TRAM_CAR_PRICE, SMALL_BOAT_PRICE, LARGE_BOAT_PRICE];
 
-/// A constructed edge's upkeep a game day, US$M; None for blueprint, and for crossovers, which cost
-/// nothing on top of their track (T-867).
+/// A constructed edge's upkeep a game day, US$M; None for blueprint.
 fn edge_upkeep(n: &Network, e: usize) -> Option<f64> {
-    (n.edge_alive[e] && n.edge_built[e] && !n.edge_crossover[e])
+    (n.edge_alive[e] && n.edge_built[e])
         .then(|| n.edge_len[e] / 1000.0 * edge_upkeep_km(n, e) * super::cost::share_factor(n.built_share(e as u32), n.edge_kind[e]) * ECONOMY / 1e6)
 }
 /// An edge's upkeep rate a route-km, real US$ (T-1931): the dearest structure between its lowest and
@@ -2239,25 +2238,21 @@ fn express_end(verts: &[Pi], at: usize, side: f64, scaled: bool) -> (f64, f64) {
     (quant(o.x - dy / l * d), quant(o.y + dx / l * d))
 }
 
-/// Where a crossover's end goes (T-338): a split of an edge at a chainage, or a plain joint.
+/// Where a point along track goes (T-338, now the route's ends): a split of an edge at a chainage, or a plain joint.
 #[derive(Clone, Copy, Debug)]
 enum Loc {
     Split(u32, f64),
     Node(u32),
 }
 
-/// How near a plain joint a crossover's end uses the joint instead of a split, m (a split needs
+/// How near a plain joint a point uses the joint instead of a split, m (a split needs
 /// 5 m from a node).
 const JOINT_SNAP: f64 = 8.0;
 
 /// The point chainage `s` along edge `e`, which may be off either end: walked on through plain
 /// joints (two edge ends, no station) onto the next piece. None where the track ends, meets a
-/// junction or a station first, or the point would be within a few metres of one.
-fn locate(net: &Network, e: u32, s: f64) -> Option<Loc> {
-    locate_or_stop(net, e, s).ok()
-}
-
-/// `locate`, or the node it stopped at (u32::MAX: it walked too far).
+/// junction or a station first, or the point would be within a few metres of one. Err: the node it stopped at
+/// (u32::MAX: it walked too far).
 fn locate_or_stop(net: &Network, mut e: u32, mut s: f64) -> Result<Loc, u32> {
     for _ in 0..16 {
         let len = net.edge_len[e as usize];
@@ -2277,25 +2272,11 @@ fn locate_or_stop(net: &Network, mut e: u32, mut s: f64) -> Result<Loc, u32> {
         }
         let &c = p.ends().iter().find(|&&c| c != (e << 1 | which)).ok_or(n)?;
         let (o, ow) = (c >> 1, c & 1);
-        if net.edge_crossover[o as usize] {
-            return Err(n);
-        }
         // `over` metres on from `n` into `o`
         s = if ow == 0 { over } else { net.edge_len[o as usize] - over };
         e = o;
     }
     Err(u32::MAX)
-}
-
-/// The other diagonal of the crossover edge `e` is (T-338): the crossover edge crossing it.
-fn crossover_partner(net: &Network, e: u32) -> Option<u32> {
-    if !net.edge_ok(e) || !net.edge_crossover[e as usize] {
-        return None;
-    }
-    net.crossings.iter().find_map(|c| {
-        let o = if c.e1 == e { c.e2 } else if c.e2 == e { c.e1 } else { return None };
-        (o != e && net.edge_crossover[o as usize]).then_some(o)
-    })
 }
 
 /// T-656: a segment that needed a bridge and had no room for the ramps fails ground over water;
@@ -2695,7 +2676,7 @@ impl TrackApi {
         if self.w.net.edge_ok(id) && self.w.net.edge_built[id as usize] {
             return self.refuse(Issue::NoSuchEdge { edge: id });
         }
-        self.run(Op::Edge { id, data: Some(EdgeData { a, b, tracks: Tracks::new(tracks), pis: pis_from(pis), built: false, off: false, thru: vec![], crossover: false, kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) })
+        self.run(Op::Edge { id, data: Some(EdgeData { a, b, tracks: Tracks::new(tracks), pis: pis_from(pis), built: false, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) })
     }
     pub fn set_station(&mut self, node: u32, platform: u16, name: String) -> u32 {
         self.run(Op::Station { node, data: Some(StationData { platform, name, named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: Default::default(), id: None }) })
