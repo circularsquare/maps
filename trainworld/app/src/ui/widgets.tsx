@@ -296,7 +296,7 @@ export function shakeEl(el: HTMLElement | null) {
  * refusal, shaken and knocked like a step's (T-3152). `text` is what the box
  * starts with, `tip` the value's hover. `onStep` returns false for a step refused (T-1844): the
  * stepper shakes and the refusal knock plays; a promise of false is an edit the worker refused. */
-export function Stepper(p: { value: ComponentChildren; onStep: (d: number) => boolean | void | Promise<boolean>; wide?: boolean; label: string; jump?: boolean; jumpUnit?: string; type?: { text: string; set: (v: number) => void | boolean; tip?: string }; tipDown?: string; tipUp?: string; tipValue?: string; steps?: { by: [number, number, number]; tip: string }; disabled?: boolean }) {
+export function Stepper(p: { value: ComponentChildren; onStep: (d: number) => boolean | void | Promise<boolean>; wide?: boolean; label: string; jump?: boolean; jumpUnit?: string; type?: { text: string; set: (v: number) => void | boolean; tip?: string }; tipDown?: string; tipUp?: string; tipValue?: string; count?: boolean; steps?: { by: [number, number, number]; tip: string }; disabled?: boolean }) {
   // T-3742: `steps`: a click's step, with Shift and with Ctrl, and the hover's line saying so
   const by = (e: MouseEvent) => (p.steps ? p.steps.by[e.ctrlKey ? 2 : e.shiftKey ? 1 : 0] : p.jump ? (e.ctrlKey ? 20 : e.shiftKey ? 5 : 1) : 1);
   const jump = mobileDevice() ? undefined : p.steps ? p.steps.tip : p.jump ? (p.jumpUnit ? t("widgets.jumpUnit", { unit: p.jumpUnit }) : t("widgets.jump")) : undefined;
@@ -314,7 +314,7 @@ export function Stepper(p: { value: ComponentChildren; onStep: (d: number) => bo
   };
   return (
     <span ref={box} class={"stepper" + (p.wide ? " wide" : "") + (p.disabled ? " dim" : "")} onAnimationEnd={() => box.current?.classList.remove("shake")}>
-      <button class="btn" aria-label={t("widgets.less", { label: p.label })} data-tip={tip(p.tipDown)} disabled={p.disabled} onClick={(e) => step(-by(e))}>
+      <button class="btn" aria-label={t(p.count ? "widgets.fewer" : "widgets.less", { label: p.label })} data-tip={tip(p.tipDown)} disabled={p.disabled} onClick={(e) => step(-by(e))}>
         <Icon.minus />
       </button>
       {p.type ? <TypedValue label={p.label} type={{ ...p.type, set: (v) => { if (p.type!.set(v) === false) { knock(); shake(); } } }}>{p.value}</TypedValue> : <span class="v" data-tip={p.tipValue}>{p.value}</span>}

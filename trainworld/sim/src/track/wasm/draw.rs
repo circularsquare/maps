@@ -300,25 +300,24 @@ impl TrackApi {
         Ok((Op::Batch(ops), verts, nodes, edges))
     }
 
-    /// T-3974: the chainages a crossover drawn on piece `e` is laid between, from the first click `clicks[0]` toward the second:
-    /// as long as an S of the kind's speed needs (`geom::s_len`, the track's own speed, under the design speed), shorter where
-    /// the piece's end, a station's platform (`BRANCH_CLEAR` past it) or a ramp is in the way, down to the 40 km/h length, else
-    /// refused (`SplitPoint`). A second click nearer than that only gives the direction.
+    /// T-3974: the chainages a crossover drawn on piece `e` is laid between: the two clicks, each end where it was clicked. Refused
+    /// (`SplitPoint`) where an end or the stretch between is on a ramp or an end is within `SPLIT_ROOM` of the piece's end, and
+    /// (`NoRoomForCrossover`) where it lies within a station's platform (`BRANCH_CLEAR` past it) or the splits leave it shorter
+    /// than the S of 40 km/h (`geom::s_len`).
+    /// Its speed is the highest that S allows, up to the track's own (`Network::s_cap`).
     fn crossover_span(&self, e: u32, clicks: [f64; 2]) -> Result<[f64; 2], Issue> {
         let net = &self.w.net;
-        let refuse = Issue::SplitPoint { edge: e };
-        let kind = match net.edge_data(e).ok_or(refuse.clone())?.kind {
-            k if k.spec().family != 0 => k,
-            _ => TrackKind::Regular,
-        };
-        let d = TRACK_PITCH_M;
-        let want = geom::s_len(d, kind.v_cap().min(geom::curve_speed(self.route_cap)));
-        let least = geom::s_len(d, 40.0 / 3.6);
-        let (s0, dir) = (clicks[0], if clicks[1] >= clicks[0] { 1.0 } else { -1.0 });
-        // the stretch of the piece free of the end, platforms and ramps, around the first click
+        let (refuse, no_room) = (Issue::SplitPoint { edge: e }, Issue::NoRoomForCrossover { edge: e });
+        let least = geom::s_len(TRACK_PITCH_M, 40.0 / 3.6);
+        let (lo, hi) = (clicks[0].min(clicks[1]), clicks[0].max(clicks[1]));
         let len = net.edge_len[e as usize];
-        let (mut lo, mut hi) = (SPLIT_ROOM + 0.1, len - SPLIT_ROOM - 0.1);
-        let mut busy: Vec<(f64, f64)> = net.ramp_spans(e).into_iter().map(|(a, b)| (a - 2.0, b + 2.0)).collect();
+        if lo < SPLIT_ROOM || hi > len - SPLIT_ROOM {
+            return Err(refuse);
+        }
+        if net.ramp_spans(e).into_iter().any(|(a, b)| a - 2.0 < hi && lo < b + 2.0) {
+            return Err(refuse);
+        }
+        let mut busy: Vec<(f64, f64)> = vec![];
         for w in 0..2u32 {
             let m = net.end_node(e, w);
             if net.platform_len(m) > 0 {
@@ -332,29 +331,15 @@ impl TrackApi {
                 busy.push((mid - clear, mid + clear));
             }
         }
-        for (a, b) in busy {
-            if a < s0 && s0 < b {
-                return Err(refuse);
-            }
-            if b <= s0 {
-                lo = lo.max(b);
-            } else {
-                hi = hi.min(a);
-            }
+        if busy.iter().any(|&(a, b)| a < hi && lo < b) {
+            return Err(no_room);
         }
-        let room = if dir > 0.0 { hi - s0 } else { s0 - lo };
-        let l = want.min(room);
-        if l < least - 1e-6 {
-            return Err(refuse);
-        }
-        // the splits snap to a piece's boundary within 2 m: lengthen the far one by what the near ones took
+        // the splits snap to a piece's boundary within 2 m: the length is the one they leave
         let at = |s: f64| net.split_plan(e, s).map(|(nd, _, _)| net.project(e, nd.x, nd.y).0);
-        let (a0, mut far) = (at(s0)?, s0 + dir * l);
-        let short = l - (at(far)? - a0).abs();
-        if short > 0.01 {
-            far = (far + dir * short).clamp(lo, hi);
+        if (at(hi)? - at(lo)?) < least - 1e-6 {
+            return Err(no_room);
         }
-        Ok([s0, far])
+        Ok(clicks)
     }
 
     /// T-3974: the S of the crossover whose nodes `ends` (x, y, level) are the first click's then the second's, on piece `e`

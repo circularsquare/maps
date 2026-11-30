@@ -61,6 +61,7 @@ const TEXT: Record<string, () => string> = {
   LineSchedule: () => t("issues.lineSchedule"),
   StationCurveTight: () => t("issues.stationCurveTight"),
   SplitPoint: () => t("issues.splitPoint"),
+  NoRoomForCrossover: () => t("issues.noRoomForCrossover"),
   SplitRamp: () => t("issues.splitRamp"),
   NodeInUse: () => t("issues.nodeInUse"),
   NoSuchEdge: () => t("issues.noSuchEdge"),

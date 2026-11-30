@@ -67,7 +67,7 @@ function SpeedStepper({ sig = designSpeed, label = t("toolBar.targetSpeedLabel")
 /** T-3968: the track count, 1 to `MAX_TRACKS`: 1 and 2 are Single and Double track, 3 and up More laying that many. */
 function TrackCountStepper() {
   const n = buildMode().count;
-  return <Stepper value={tNumber(n)} label={t("toolBar.trackCountLabel")} onStep={(s) => {
+  return <Stepper value={tNumber(n)} count label={t("toolBar.trackCountLabel")} onStep={(s) => {
     const to = Math.max(1, Math.min(MAX_TRACKS, n + s));
     if (to === n) return false;
     setTrackCount(to);
@@ -244,7 +244,7 @@ function StationTemplates({ disabled }: { disabled: boolean }) {
           <button class={"btn icon" + (on === k ? " on" : "")} aria-label={label} aria-pressed={on === k} data-tip={label} disabled={disabled} onClick={() => (stationTemplate.value = k)}><I /></button>
         ))}
       </div>
-      {on !== "single" && wideTrack.value && <Stepper value={t("toolBar.stationTracks", { count: n })} wide label={t("toolBar.stationTracksLabel")} disabled={disabled} tipValue={t("toolBar.stationTracksTip")} onStep={(s) => {
+      {on !== "single" && wideTrack.value && <Stepper value={t("toolBar.stationTracks", { count: n })} wide count label={t("toolBar.stationTracksLabel")} disabled={disabled} tipValue={t("toolBar.stationTracksTip")} onStep={(s) => {
         const to = Math.max(2, Math.min(MAX_TRACKS, n + s));
         if (to === n) return false;
         stationTracks.value = to;

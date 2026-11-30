@@ -127,21 +127,21 @@ fn drawn_crossover_joins_the_tracks_it_was_drawn_from() {
     }
 }
 
-/// T-3974: the S is laid as long as the track's own speed needs from the first click, whatever the second click is
-/// (it gives the direction): 160 km/h on 4 m across, east or west of the first click. A load times it the same.
+/// T-3974: a crossover runs between its two clicks, each end where it was clicked, in either drawing direction. Its speed is
+/// its S's, the track's own where the S allows it (200 m on 4 m across: 160 km/h), lower where it is shorter (60 m). A load times
+/// it the same.
 #[test]
-fn drawn_crossover_is_laid_for_the_track_speed() {
-    for (from, to, first) in [((1500.0, 2.0), (1560.0, -2.0), 1500.0), ((1500.0, 2.0), (1900.0, -2.0), 1500.0), ((1500.0, 2.0), (1400.0, -2.0), 1500.0)] {
+fn drawn_crossover_runs_between_its_clicks() {
+    for (from, to) in [((1500.0, 2.0), (1700.0, -2.0)), ((1700.0, -2.0), (1500.0, 2.0)), ((1500.0, 2.0), (1560.0, -2.0)), ((1560.0, -2.0), (1500.0, 2.0))] {
         let (a, single) = crossover(from, to);
         let net = &a.w.net;
         let (n1, n2) = nodes_of(&a, single);
-        let want = geom::s_len(4.0, 160.0 / 3.6);
-        let l = net.node_x[n2 as usize] - net.node_x[n1 as usize];
-        assert!((l - want).abs() < 0.1, "{from:?} to {to:?}: {l} m, wanted {want}");
-        let kept = if to.0 > from.0 { n1 } else { n2 };
-        assert!((net.node_x[kept as usize] - first).abs() < 0.1, "the first click's node stays where it was clicked");
+        let (lo, hi) = (from.0.min(to.0), from.0.max(to.0));
+        assert!((net.node_x[n1 as usize] - lo).abs() < 0.1 && (net.node_x[n2 as usize] - hi).abs() < 0.1, "{from:?} to {to:?}: nodes at {} and {}", net.node_x[n1 as usize], net.node_x[n2 as usize]);
+        let want = geom::curve_speed(geom::s_radius(hi - lo, 4.0)).min(160.0 / 3.6) * 3.6;
         let kmh = net.v_cap(single) * 3.6;
-        assert!((kmh - 160.0).abs() < 0.5, "{kmh} km/h");
+        assert!((kmh - want).abs() < 0.5, "{from:?} to {to:?}: {kmh} km/h, wanted {want}");
+        assert_eq!(hi - lo > 100.0, kmh > 159.0, "{kmh} km/h over {} m", hi - lo);
         let time = net.edge_time[single as usize];
         let mut b = api();
         assert!(b.load(&crate::track::save::encode(&a.w.net)));
@@ -151,45 +151,46 @@ fn drawn_crossover_is_laid_for_the_track_speed() {
     }
 }
 
-/// T-3974: the ghost draws the S the click will lay: four vertices from the first click's track to the other's, the two
-/// curves read at the track's speed, as long as the S laid.
+/// T-3974: the ghost draws the S the clicks will lay: four vertices from the first click's track to the other's, the two
+/// curves read at the S's speed (the track's where it allows, lower on a short one).
 #[test]
 fn the_ghost_draws_the_s_and_its_speed() {
     let mut a = api();
     a.set_cash(1e9);
     assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
     let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
-    a.set_route_join(&[1500.0, 2.0, 1700.0, -2.0]);
-    let out = a.preview_route(&[on(e, 1500.0, 2.0), on(e, 1700.0, -2.0)].concat(), &[], 1, false);
-    assert_eq!((out[0], out[3]), (1.0, 4.0), "{}", a.issues());
-    let row = |i: usize| &out[5 + 4 * i..9 + 4 * i];
-    let want = geom::s_len(4.0, 160.0 / 3.6);
-    assert!((out[2] - want).abs() < 1.0, "{} m, wanted {want}", out[2]);
-    assert!((row(0)[0] - 1500.0).abs() < 0.1 && (row(0)[1] - 2.0).abs() < 0.1, "{:?}", row(0));
-    assert!((row(3)[0] - (1500.0 + want)).abs() < 0.5 && (row(3)[1] + 2.0).abs() < 0.1, "{:?}", row(3));
-    for i in [1, 2] {
-        assert!((row(i)[3] - 160.0).abs() < 1.5, "{} km/h at the curve {i}", row(i)[3]);
+    for (len, kmh) in [(200.0, 160.0), (60.0, geom::curve_speed(geom::s_radius(60.0, 4.0)) * 3.6)] {
+        a.set_route_join(&[1500.0, 2.0, 1500.0 + len, -2.0]);
+        let out = a.preview_route(&[on(e, 1500.0, 2.0), on(e, 1500.0 + len, -2.0)].concat(), &[], 1, false);
+        assert_eq!((out[0], out[3]), (1.0, 4.0), "{}", a.issues());
+        let row = |i: usize| &out[5 + 4 * i..9 + 4 * i];
+        assert!((out[2] - len).abs() < 1.0, "{} m, wanted {len}", out[2]);
+        assert!((row(0)[0] - 1500.0).abs() < 0.1 && (row(0)[1] - 2.0).abs() < 0.1, "{:?}", row(0));
+        assert!((row(3)[0] - (1500.0 + len)).abs() < 0.5 && (row(3)[1] + 2.0).abs() < 0.1, "{:?}", row(3));
+        for i in [1, 2] {
+            assert!((row(i)[3] - kmh).abs() < 1.5, "{} km/h at the curve {i}, wanted {kmh}", row(i)[3]);
+        }
+        assert_eq!(a.preview_render_speeds().iter().map(|v| v.round() as i32).max(), Some(kmh.round() as i32));
     }
-    assert_eq!(a.preview_render_speeds().iter().map(|v| v.round() as i32).max(), Some(160));
 }
 
-/// T-3974: near the end of the piece the S is shorter, so slower, down to the 40 km/h length; closer than that it is
-/// refused. The first click is 50 m and 38 m from the end, 4000 m piece, the second click along it.
+/// T-3974: a crossover shorter than the 40 km/h S (about 42 m) is refused as no room for it, one with an end within 5 m of the
+/// piece's end as a split point;
+/// one just longer than the 40 km/h S is drawn, at about that speed.
 #[test]
-fn drawn_crossover_is_shorter_where_the_piece_ends() {
-    let (a, single) = crossover((3950.0, 2.0), (3990.0, -2.0));
-    let net = &a.w.net;
-    let (n1, n2) = nodes_of(&a, single);
-    let l = net.node_x[n2 as usize] - net.node_x[n1 as usize];
-    assert!((l - 44.9).abs() < 0.3, "{l} m: to 5 m from the end");
-    let kmh = net.v_cap(single) * 3.6;
-    assert!(kmh > 40.0 && kmh < 60.0, "{kmh} km/h");
+fn drawn_crossover_is_refused_where_it_cannot_be_laid() {
     let mut a = api();
     a.set_cash(1e9);
     assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
     let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
-    a.set_route_join(&[3962.0, 2.0, 3990.0, -2.0]);
-    assert_ne!(a.add_route(&[on(e, 3962.0, 2.0), on(e, 3990.0, -2.0)].concat(), &[], 1, false), 0);
+    for (x0, x1, why) in [(1500.0, 1520.0, "NoRoomForCrossover"), (1500.0, 1540.0, "NoRoomForCrossover"), (3950.0, 3996.0, "SplitPoint"), (1.0, 60.0, "SplitPoint")] {
+        a.set_route_join(&[x0, 2.0, x1, -2.0]);
+        assert_ne!(a.add_route(&[on(e, x0, 2.0), on(e, x1, -2.0)].concat(), &[], 1, false), 0, "{x0} to {x1}");
+        assert!(a.issues().contains(why), "{x0} to {x1}: {}", a.issues());
+    }
+    let (b, single) = crossover((3950.0, 2.0), (3994.0, -2.0));
+    let kmh = b.w.net.v_cap(single) * 3.6;
+    assert!(kmh > 40.0 && kmh < 45.0, "{kmh} km/h");
 }
 
 /// T-3974: with the middle half running west on both tracks, a line between stations either side of it runs

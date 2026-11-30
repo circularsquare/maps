@@ -628,12 +628,11 @@ Full design, numbers and sources: `notes/T-008.md`.
   track beside it, both ends inside that piece (each end's track the one under the pointer's join point), splits the
   piece at both ends and runs between the two new nodes along the middle part. At each node it is linked to the track
   it was drawn from, and every track of the parts is linked to its own across the node, so trains change track there
-  only by the single; removing it takes those links off, leaving plain joints. It starts at the first click and runs
-  toward the second for the length its kind's own speed needs (`geom::s_len`: about 170 m at 160 km/h), whatever the
-  second click's distance (it gives the direction); shorter where the piece's end, a station's platform (20 m past it)
-  or a ramp is in the way, down to the 40 km/h length (about 42 m), else refused. Its speed is its S's: two equal curves
-  from the one track to the other, d apart (4 m) over its length L, radius (L^2 + d^2) / 4d, under its kind's cap,
-  which a piece's limit never raises. The ghost draws that S (the preview's vertices are its two curves) and its curves'
+  only by the single; removing it takes those links off, leaving plain joints. It runs between the two clicks, each end
+  where it was clicked, whatever the length; refused where an end or the stretch between is on a ramp or within a station's
+  platform (20 m past it), an end is within 5 m of the piece's end, or the S is under the 40 km/h length (about 42 m). Its speed
+  is its S's, the highest it allows up to its kind's cap: two equal curves from the one track to the other, d apart (4 m) over
+  its length L, radius (L^2 + d^2) / 4d (160 km/h from about 170 m), which a piece's limit never raises. The ghost draws that S (the preview's vertices are its two curves) and its curves'
   speed. A pick of tracks not side by side is drawn as before. On double track whose
   tracks run opposite ways no through line takes one (it leads against the other track's way).
 - **Old crossovers** (T-338, design notes/T-334.md; gone with T-3974): the tool that made two diagonals between two
@@ -1053,7 +1052,7 @@ meet the node (`drawn_tracks`). Otherwise the route **parts** (`part_route`): ba
 the drawn piece, and from there each run of picked tracks side by side goes on as a piece of its own, linked at both
 ends, over the length the widest run's S needs at the route's speed (`geom::s_len`, its sideways move from the drawn
 tracks' places to the picked ones'), shorter where the piece is short down to the 40 km/h length, never within
-`BRANCH_CLEAR` of the piece's far end, else refused (`NoRoomToSpread`, "No room to spread the tracks here."). Such a
+`BRANCH_CLEAR` of the piece's far end, else refused (`NoRoomToSpread`, "No room to spread out tracks here"). Such a
 single's speed comes from its S (`s_cap`, as a drawn crossover's). So a double drawn to a bare end of 4 tracks takes
 the middle two, and a second double there takes the outer two, parting into two singles, the far one over the first
 double; stage E then gives the 4 tracks B B A A from the left. That crossing is not held as a flat junction: each
