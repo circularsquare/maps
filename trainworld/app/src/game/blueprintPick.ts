@@ -580,15 +580,13 @@ export async function removePieces(edges: number[], stations: number[], built: b
   ask.value = { ...removeQuestion(what, built, big), run: () => void go(), lines };
 }
 
-/** T-3956, T-3957: the picked tracks of double track removed (one, or a traced track's, in one edit); each piece is
- * single track after, its lines rerouted by the track model or the edit refused naming the line. Built track asks
+/** T-3956, T-3957, T-4797: the picked tracks removed (one, or a traced track's, in one edit), of any count; a piece of
+ * two is single track after, its lines rerouted by the track model or the edit refused naming the line. Built track asks
  * first, as any removal of it. */
 async function removeTracks(tracks: readonly OneTrack[], built: boolean, now = false) {
   const rows = new Map(world.peek()?.edges.map((e) => [e.id, e]));
   const ways = tracks.map((o) => ({ o, e: rows.get(o.edge)! })).filter((x) => x.e);
   if (!ways.length) return;
-  // T-4847: the track model takes one track out of a double only (T-4856 for more): said before any question
-  if (ways.some((x) => x.e.tracks > 2)) return say(t("issues.tracks"), true);
   const lengthM = ways.reduce((m, x) => m + x.e.lengthM, 0);
   const what = t("blueprintPick.trackOf", { length: (isBigDelete(lengthM) ? bigDistance : distance)(lengthM), built });
   const go = async () => {

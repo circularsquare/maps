@@ -478,3 +478,54 @@ fn t4772_lines_keep_their_platforms_at_an_aa_station() {
     assert_eq!(a.w.net.line_plats(l1), &[(s, 0, k1)], "line 1 still at its own platform");
     assert_eq!(a.w.net.line_plats(l2), &other[..], "line 2 untouched");
 }
+
+/// T-4797: X - M - Y as two pieces of 4 tracks running A A B B, a station at M by slot on all four (the two it names
+/// along and against its axis, two extra). One track taken out of both pieces leaves 3, the keys of the others and their
+/// ways, the station its other platforms on the slots they were on, and an undo gives back every byte; the same with the
+/// platform of the two it names, an extra taking its place; two out at once leaves two tracks.
+#[test]
+fn t4797_one_track_of_four_removed_a_station_keeps_the_rest() {
+    use crate::track::net::{Join, PlatformAt, PlatformsAt, StationData, Tracks};
+    use crate::track::tracks::TrackRec;
+    for gone in [1u8, 0, 3] {
+        let mut a = api(true);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let from = node_near(&a, 2000.0, 0.0);
+        assert_eq!(a.add_route(&ends(at_node(&a, from), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let (x, m, y) = (node_near(&a, 0.0, 0.0), node_near(&a, 2000.0, 0.0), node_near(&a, 4000.0, 0.0));
+        let (xm, my) = (piece(&a, x, m, 2), piece(&a, m, y, 2));
+        for e in [xm, my] {
+            let mut d = a.w.net.edge_data(e).unwrap();
+            d.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], planned: false, held: false }).collect());
+            assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
+        }
+        let at = PlatformsAt { axis: [Some(PlatformAt::Slot(0)), Some(PlatformAt::Slot(3))], extra: vec![PlatformAt::Slot(1), PlatformAt::Slot(2)] };
+        let st = StationData { platform: 200, name: "M".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at, id: None };
+        assert_eq!(a.run(Op::Station { node: m, data: Some(st) }), 0, "{}", a.issues());
+        assert_eq!(a.w.net.node_platforms(m).count(), 4);
+        let before = a.save();
+        let keys = |a: &TrackApi, e: u32| a.w.net.edge_recs[e as usize].recs().iter().map(|r| (r.key, r.way)).collect::<Vec<_>>();
+        let was = keys(&a, xm);
+        assert_eq!(a.delete_tracks(&[xm, my], &[gone, gone]), 0, "slot {gone}: {}", a.issues());
+        let left: Vec<_> = was.iter().enumerate().filter(|x| x.0 != gone as usize).map(|x| *x.1).collect();
+        assert_eq!((keys(&a, xm), keys(&a, my)), (left.clone(), left), "slot {gone}: the other tracks kept");
+        let at = a.w.net.station_data(m).unwrap().at;
+        assert_eq!(a.w.net.node_platforms(m).count(), 3, "slot {gone}: {at:?}");
+        assert!(at.all().all(|p| matches!(p, PlatformAt::Slot(s) if *s < 3)), "slot {gone}: {at:?}");
+        let mut slots: Vec<u8> = at.all().map(|p| p.place()).collect();
+        slots.sort();
+        assert_eq!(slots, [0, 1, 2], "slot {gone}: one platform on each track left: {at:?}");
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_eq!(a.save(), before, "slot {gone}: undone");
+    }
+    // two at once, the station and the pieces still valid
+    let mut a = api(true);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let e = piece(&a, node_near(&a, 0.0, 0.0), node_near(&a, 2000.0, 0.0), 2);
+    let mut d = a.w.net.edge_data(e).unwrap();
+    d.tracks = Tracks::new(4);
+    assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
+    assert_eq!(a.delete_tracks(&[e, e], &[0, 2]), 0, "{}", a.issues());
+    assert_eq!(a.w.net.edge_recs[e as usize].recs().len(), 2);
+    assert_ne!(a.delete_tracks(&[e, e], &[0, 0]), 0, "the same track twice is refused");
+}

@@ -381,6 +381,16 @@ impl Tracks {
         Some(Tracks(vec![TrackRec { way, partner: None, held: false, ..*t }]))
     }
 
+    /// T-4797: these tracks with the ones in slots `gone` taken out, two or more left: each keeps its record, key, joins
+    /// and the way it runs now (the running side's defaults change with the count, so every way is its own until
+    /// `repair` gives them back where they are the defaults), and the partners are paired again.
+    pub fn without(&self, gone: &[u8], right_hand: bool) -> Tracks {
+        let ways = self.ways(right_hand);
+        let mut t = Tracks(self.0.iter().zip(ways).enumerate().filter(|(s, _)| !gone.contains(&(*s as u8))).map(|(_, (r, way))| TrackRec { way, ..*r }).collect());
+        t.repair(right_hand);
+        t
+    }
+
     /// A piece's tracks the model can hold: 1 to 16, keys under 16 and unique, ways 0 to 3; single track with no
     /// stored partner; on more tracks each partner its own track or one naming it back, and joins only `Auto`,
     /// `Loose` or `Link` (left and right are single track's).
