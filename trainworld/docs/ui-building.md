@@ -1183,10 +1183,11 @@ reversal), the stop goes where the stops lie closest together along the path (le
 distances between every two stops), so it is served on the pass that leads on to the rest of the
 line, whatever order the stations were clicked in (T-1674); a full tie goes to the later position.
 
-**Stop order by hand** (T-2895; `LineInspector.tsx`, `TrackApi::order_stops`): while a line's stops are
-edited, a press on a stop's row dragged more than 4 px moves the stop to the gap the drop line marks,
-in the plain list and in related lines alike (the pointer is a grab hand; not by touch; Escape puts it
-back). A loop's first and closing rows stay, and nothing drops outside them. The drop is one edit
+**Stop order by hand** (T-2895, T-2920; `LineInspector.tsx`, `TrackApi::order_stops`, `TrackApi::order_gaps`): while a line's stops are
+edited, a press on a stop's row dragged more than 4 px (or held 350 ms on touch) moves the stop to the gap the drop line marks,
+in the plain list and in related lines alike (the pointer is a grab hand; Escape puts it
+back). A loop's first and closing rows stay, and nothing drops outside them. When a drag starts, `order_gaps` checks every gap:
+gaps that would be refused show no drop line, and gaps that add a reversal show the small reversal icon on the drop line. The drop is one edit
 (`orderStops`) and one undo: the route is found again for that order, trains reversing wherever it
 needs, with no question asked, and the line then keeps its order (`LineData::hand`): no stop edit
 straightens it, and a map click still fits a new stop in where it costs least without moving the
@@ -1331,8 +1332,9 @@ running line's trains stop at then wins over one they do; then the nearest.
   once, so an unintended reversal shows; the stop list marks a reversing stop with a small copy of
   the icon (hover: the stand and the limit of 12 an hour a side; a bare end is no stop and has no
   row), and the round trip gains a "Reversing partway" row counting both.
-- **Stations passed** [T-646, `TrackApi::passed_stations`]: while editing, the stop list shows,
-  between two stops whose stretch of the line's own path runs through other stations, a row
+- **Stations passed** [T-646, T-2920, `TrackApi::passed_stations`]: while editing, the stop list shows,
+  between two stops whose stretch of the line's own path runs through other stations (including a station
+  already stopped at elsewhere on the line when the path passes it again without stopping), a row
   "+ 2 stations passed" (its hover lists them: "Add Foo, Bar and Baz") [T-814]. A click on it
   puts Add and Cancel in its place, Add stretched wide so it is under the pointer, with the stations
   listed below as faint "+ Name" rows in path order; Add makes them stops in one undoable edit. A

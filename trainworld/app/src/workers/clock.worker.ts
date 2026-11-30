@@ -1338,6 +1338,7 @@ async function handleMessage(msg: ToClock) {
       : q.what === "linePlatforms" ? api.line_platforms(q.line)
       : q.what === "stopGap" ? api.stop_gap(q.line, q.station)
       : q.what === "passedStations" ? api.passed_stations(q.line)
+      : q.what === "orderGaps" ? api.order_gaps(q.line, q.from)
       : q.what === "junction" ? api.junction_info(q.node)
       : q.what === "edgePis" ? api.edge_pis(q.edge)
       : q.what === "flyover" ? new Float64Array([api.flyover_cost(q.node)])

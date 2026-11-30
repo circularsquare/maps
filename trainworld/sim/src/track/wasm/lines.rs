@@ -78,10 +78,11 @@ impl TrackApi {
         self.run_line_turnbacks(id, d, None)
     }
     /// T-2895: the line's stops in the order the player gave, which the line then keeps: no later
-    /// stop edit puts them in a straighter one. Refused like `set_stops`, and for a bus or ferry line.
+    /// stop edit puts them in a straighter one. Refused like `set_stops`, for a bus or ferry line,
+    /// or when two identical stops sit side by side (which would silently drop one).
     pub fn order_stops(&mut self, id: u32, stops: &[u32]) -> u32 {
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
-        if d.bus.is_some() || d.ferry.is_some() {
+        if d.bus.is_some() || d.ferry.is_some() || stops.windows(2).any(|w| w[0] == w[1]) {
             return self.refuse(Issue::LinePath { line: id });
         }
         let Some((stops, path)) = edited_stops(&self.w.net, stops, true, d.rules(id)) else { return self.no_route(id, stops) };
@@ -205,6 +206,43 @@ impl TrackApi {
             Err(k) if !net.stops_tram(&stops) && !net.joined_by(stops[k], stops[k + 1], false) && net.joined(stops[k], stops[k + 1]) => vec![],
             Err(k) => vec![if net.joined(stops[k], stops[k + 1]) { 1.0 } else { 0.0 }, stops[k] as f64, stops[k + 1] as f64],
         }
+    }
+    /// T-2920 (stage 2 of T-2895): while stop `from` of rail line `line` is dragged, what each gap
+    /// `0..=stops.len()` (dropping before stop `gap`) would do: 0 refused (or same place / outside
+    /// a loop's ends), 1 ok with no new reversal, 2 ok and adds a reversal.
+    pub fn order_gaps(&self, line: u32, from: u32) -> Vec<f64> {
+        let net = &self.w.net;
+        let Some(d) = net.line_data(line) else { return vec![] };
+        if d.bus.is_some() || d.ferry.is_some() {
+            return vec![];
+        }
+        let stops = &d.stops;
+        let n = stops.len();
+        let from = from as usize;
+        let loop_ends = usize::from(closed(stops));
+        if from >= n || (loop_ends > 0 && (from == 0 || from == n - 1)) {
+            return vec![];
+        }
+        let old_turns = turn_nodes(net, &d.path);
+        let rules = d.rules(line);
+        let mut memo = HopMemo::of(net.stops_tram(stops));
+        let mut out = vec![0.0; n + 1];
+        for gap in loop_ends..=(n - loop_ends) {
+            if gap == from || gap == from + 1 {
+                continue;
+            }
+            let mut trial: Vec<u32> = stops.iter().enumerate().filter(|&(k, _)| k != from).map(|(_, &s)| s).collect();
+            let to = if gap > from { gap - 1 } else { gap };
+            trial.insert(to, stops[from]);
+            if trial.windows(2).any(|w| w[0] == w[1]) {
+                continue;
+            }
+            let Some(path) = route_memo(net, &trial, &mut memo, rules) else { continue };
+            let turns = turn_nodes(net, &path);
+            let adds_rev = turns.len() > old_turns.len() || turns.iter().any(|t| !old_turns.contains(t));
+            out[gap] = if adds_rev { 2.0 } else { 1.0 };
+        }
+        out
     }
     /// T-1791: take stop `i` out and keep the path: a stop between the ends leaves the track as it
     /// is (`set_stops` would find the route again, and could move a local onto faster track); an
@@ -571,24 +609,32 @@ impl TrackApi {
         self.w.net.line_only(id).iter().flat_map(|&(s, k)| [s, k as u32]).collect()
     }
 
-    /// The stations a line passes without stopping (T-646): `[gap, node]` pairs in path order, gap
-    /// i lying between stop i and stop i + 1. Only stations on the line's own path count, not
-    /// those on a quad pair beside it; each once.
+    /// The stations a line passes without stopping (T-646, T-2920): `[gap, node]` pairs in path
+    /// order, gap i lying between stop i and stop i + 1. Only stations on the line's own path
+    /// count, not those on a quad pair beside it; each once per gap, including a station that is
+    /// already a stop elsewhere when the path passes it again.
     pub fn passed_stations(&self, line: u32) -> Vec<f64> {
         let net = &self.w.net;
-        if !net.line_ok(line) {
+        let Some(d) = net.line_data(line) else { return vec![] };
+        let stops = &d.stops;
+        let path = &d.path;
+        if stops.len() < 2 || path.is_empty() {
             return vec![];
         }
-        let stops = net.line_stops(line);
-        let path = net.line_path(line);
-        let nodes = net.stop_nodes_for(path, stops).nodes;
-        let (mut gap, mut out, mut seen) = (0usize, vec![], vec![]);
-        for n in nodes {
-            if gap + 1 < stops.len() && n == stops[gap + 1] {
-                gap += 1;
-            } else if net.is_station(n) && !stops.contains(&n) && !seen.contains(&n) && gap + 1 < stops.len() {
-                seen.push(n);
-                out.extend([gap as f64, n as f64]);
+        let sn = net.stop_nodes_for(path, stops);
+        let must = net.stop_turns(&sn, path);
+        let Some((at, _)) = net.match_run(&sn.nodes, stops, &must, d.rules(line), &sn.arr) else {
+            return vec![];
+        };
+        let mut out = vec![];
+        for gap in 0..stops.len() - 1 {
+            let mut seen = vec![];
+            let (lo, hi) = (at[gap], at[gap + 1]);
+            for &n in sn.nodes.get(lo + 1..hi).unwrap_or(&[]) {
+                if net.is_station(n) && n != stops[gap] && n != stops[gap + 1] && !seen.contains(&n) {
+                    seen.push(n);
+                    out.extend([gap as f64, n as f64]);
+                }
             }
         }
         out
@@ -1592,19 +1638,20 @@ fn without_stop(stops: &[u32], station: u32) -> Vec<u32> {
     out
 }
 
-/// T-1791: a line's stops with a station its path passes put in, the path untouched. None if it is
-/// a stop already, not on the path, or the path would turn back where no stop is.
+/// T-1791, T-2920: a line's stops with a station its path passes put in, the path untouched. Also
+/// accepts a station that is already a stop elsewhere when the path passes it again without
+/// stopping. None if not passed without stopping, or the path would turn back where no stop is.
 fn stopped_at(net: &Network, id: u32, d: &LineData, station: u32) -> Option<Vec<u32>> {
-    if d.bus.is_some() || d.ferry.is_some() || d.stops.contains(&station) || !net.is_station(station) {
+    if d.bus.is_some() || d.ferry.is_some() || !net.is_station(station) {
         return None;
     }
     let sn = net.stop_nodes_for(&d.path, &d.stops);
     let must = net.stop_turns(&sn, &d.path);
     let at = net.match_run(&sn.nodes, &d.stops, &must, d.rules(id), &sn.arr)?.0;
-    sn.nodes.iter().enumerate().filter(|x| *x.1 == station).find_map(|(k, _)| {
+    sn.nodes.iter().enumerate().filter(|&(k, &n)| n == station && !at.contains(&k)).find_map(|(k, _)| {
         let pos = at.iter().filter(|&&a| a < k).count();
         let mut stops = d.stops.clone();
-        if pos == 0 || pos == stops.len() {
+        if pos == 0 || pos == stops.len() || stops[pos - 1] == station || stops[pos] == station {
             return None;
         }
         stops.insert(pos, station);

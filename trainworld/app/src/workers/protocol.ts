@@ -553,6 +553,7 @@ export type ToClock =
         | { what: "linePlatforms"; line: number }
         | { what: "stopGap"; line: number; station: number }
         | { what: "passedStations"; line: number }
+        | { what: "orderGaps"; line: number; from: number }
         | { what: "junction"; node: number }
         | { what: "lineDelays"; line: number; level: number; period?: number }
         | { what: "lineWaits"; line: number; level: number; period?: number }

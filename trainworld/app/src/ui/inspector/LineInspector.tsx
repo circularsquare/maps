@@ -25,7 +25,7 @@ import { fullParts, fullTip, fullTitle, heldText, heldTip, heldTrains } from "..
 import { toggleEditStops } from "../../game/lineActions";
 import { repeatedEdge } from "../../game/repeatTrack";
 import { runsAgainstOneWay } from "../../game/oneWay";
-import { gameStamp } from "../../workers/clockClient";
+import { gameStamp, queryClock } from "../../workers/clockClient";
 import { shown as pendingShown } from "../../game/pending";
 import { noteHeadwayLimits, edit, linesAt, say, stationNames, stationsById, stationsByNum, stepLineCars, pendingCars, world, linesById, linesByNum, queueStopEdit, rowCount, fleetOf, lineIndicesAt } from "../../game/world";
 import { CUTS_DEFAULT, periodAt, rowAt } from "../../game/periods";
@@ -705,8 +705,9 @@ function RailLineInspector({ id }: { id: string }) {
   // the gaps picked hold for the world version they were picked in)
   const editingStops = tool.value === "line" && !!l && lineDraft.value.line === l.num;
   const [pendingAt, setPendingAt] = useState<{ v: number; gaps: number[] } | null>(null);
-  // T-2895: a stop row being dragged to a new place: the stop, and the gap it would drop into (before stop `gap`)
-  const [drag, setDrag] = useState<{ from: number; gap: number } | null>(null);
+  // T-2895, T-2920: a stop row being dragged to a new place: the stop, the gap it would drop into
+  // (before stop `gap`), and per-gap status from `order_gaps` (0 refused, 1 ok, 2 adds a reversal)
+  const [drag, setDrag] = useState<{ from: number; gap: number; gaps: number[] | null } | null>(null);
   const draggedRow = useRef(false);
   useEffect(() => setPendingAt(null), [l?.num, editingStops]);
   // T-3962: the stop whose track chip's list is open
@@ -827,8 +828,9 @@ function RailLineInspector({ id }: { id: string }) {
   const turned = turnedLine(l.stops, st, (a, b) => !drawnReversed(byId.get(a), byId.get(b)));
   // T-1894: north (or for an east-west line, west) end on top; a loop as built
   const flip = !turned && drawnReversed(byId.get(l.stops[0]), byId.get(l.stops[nStops - 1]), !!st.loop);
-  // T-2895: while stops are edited a row drags to a new place in the list (not by touch; in related lines the
-  // line's own rows); a loop keeps its first and closing stop where they are. The line then keeps the order.
+  // T-2895, T-2920: while stops are edited a row drags to a new place in the list (mouse drag > 4 px,
+  // or touch press-and-hold 350 ms; in related lines the line's own rows); a loop keeps its first and
+  // closing stop where they are. The line then keeps the order.
   const loopEnds = st.loop ? 1 : 0;
   const canDrag = editingStops && !partly && !turned && nStops >= 3 + 2 * loopEnds;
   const orderWhy = (issues: string[]) => {
@@ -849,13 +851,35 @@ function RailLineInspector({ id }: { id: string }) {
     }, true, (issues) => say(orderWhy(issues), true));
   };
   const rowDown = (e: PointerEvent, from: number) => {
-    if (!canDrag || e.button !== 0 || e.pointerType === "touch" || (e.target as Element | null)?.closest?.(".stop-hit, button")) return;
+    if (!canDrag || e.button !== 0 || (e.target as Element | null)?.closest?.(".stop-hit, button")) return;
     if (loopEnds && (from === 0 || from === nStops - 1)) return;
-    const x0 = e.clientX, y0 = e.clientY;
-    let on = false, gap = from;
-    const move = (m: PointerEvent) => {
-      if (!on && Math.hypot(m.clientX - x0, m.clientY - y0) < 4) return;
+    const x0 = e.clientX, y0 = e.clientY, touch = e.pointerType === "touch", pid = e.pointerId;
+    let on = false, done = false, gap = from, gaps: number[] | null = null;
+    const start = () => {
+      if (on || done) return;
       on = true;
+      setDrag({ from, gap, gaps });
+      void queryClock({ what: "orderGaps", line: l.num, from }).then((d) => {
+        if (done || !d) return;
+        gaps = Array.from(d);
+        setDrag({ from, gap, gaps });
+      }).catch(() => {});
+    };
+    const hold = touch ? window.setTimeout(start, 350) : 0;
+    const cancelHold = () => { if (hold) clearTimeout(hold); };
+    const noScroll = (t: TouchEvent) => { if (on) t.preventDefault(); };
+    const noMenu = (c: Event) => { if (on) c.preventDefault(); };
+    const move = (m: PointerEvent) => {
+      if (m.pointerId !== pid) return;
+      if (!on) {
+        if (touch) {
+          // finger moved before hold fired: let the panel scroll natively
+          if (Math.hypot(m.clientX - x0, m.clientY - y0) > 10) end(m);
+          return;
+        }
+        if (Math.hypot(m.clientX - x0, m.clientY - y0) < 4) return;
+        start();
+      }
       const row = document.elementFromPoint(m.clientX, m.clientY)?.closest("[data-stop]") as HTMLElement | null;
       if (row) {
         const b = row.getBoundingClientRect(), k = Number(row.dataset.stop);
@@ -863,12 +887,20 @@ function RailLineInspector({ id }: { id: string }) {
         const top = m.clientY - b.top < b.height / 2;
         gap = Math.min(nStops - loopEnds, Math.max(loopEnds, top !== flip ? k : k + 1));
       }
-      setDrag({ from, gap });
+      setDrag({ from, gap, gaps });
     };
     const end = (u: PointerEvent | KeyboardEvent) => {
+      if ("pointerId" in u && u.pointerId !== pid) return;
+      done = true;
+      cancelHold();
       removeEventListener("pointermove", move);
       removeEventListener("pointerup", end);
+      removeEventListener("pointercancel", end);
       removeEventListener("keydown", key);
+      if (touch) {
+        removeEventListener("touchmove", noScroll);
+        removeEventListener("contextmenu", noMenu);
+      }
       setDrag(null);
       if (!on) return;
       draggedRow.current = true;
@@ -878,14 +910,21 @@ function RailLineInspector({ id }: { id: string }) {
     const key = (k: KeyboardEvent) => { if (k.key === "Escape") end(k); };
     addEventListener("pointermove", move);
     addEventListener("pointerup", end);
+    addEventListener("pointercancel", end);
     addEventListener("keydown", key);
+    if (touch) {
+      addEventListener("touchmove", noScroll, { passive: false });
+      addEventListener("contextmenu", noMenu);
+    }
   };
   const moving = drag && drag.gap !== drag.from && drag.gap !== drag.from + 1 ? drag : null;
-  // the drop line on row `i`: over it for the gap above it as drawn, under the last row drawn for the gap past it
-  const dropClass = (i: number) => {
-    if (!moving) return "";
-    if (moving.gap === (flip ? i + 1 : i)) return " drop-before";
-    return (flip ? i === 0 && moving.gap === 0 : i === nStops - 1 && moving.gap === nStops) ? " drop-after" : "";
+  const gapState = moving ? (moving.gaps ? (moving.gaps[moving.gap] ?? 0) : 1) : 0;
+  // the drop line on row `i`: over it for the gap above it as drawn, under the last row drawn for the gap past it;
+  // refused gaps (gapState === 0) show no drop line (T-2920)
+  const dropEdge = (i: number): "before" | "after" | "" => {
+    if (!moving || gapState === 0) return "";
+    if (moving.gap === (flip ? i + 1 : i)) return "before";
+    return (flip ? i === 0 && moving.gap === 0 : i === nStops - 1 && moving.gap === nStops) ? "after" : "";
   };
   const orderClass = canDrag ? (drag ? " order dragging" : " order") : ""; // i18n-ignore: class names
   const sortStops = () => void stopEdit({ op: "sortStops", line: l.num });
@@ -957,9 +996,11 @@ function RailLineInspector({ id }: { id: string }) {
     const only = st.stopOnly?.[s];
     const picks = !partly ? st.stopPicks?.[i] : undefined;
     const chipName = (m: string) => name.get(m) ?? "";
+    const edge = dropEdge(i);
     return (
-      <li class={(xfer ? "xfer" : "") + (tall ? " tall" : "") + (drag?.from === i ? " dragged" : "") + (!row && loopEnds && (i === 0 || i === nStops - 1) ? " pinned" : "") + (st.oneWayAt?.[s] !== undefined ? " oneway" : "") + dropClass(i)} data-r={drawn ? true : undefined}
+      <li class={(xfer ? "xfer" : "") + (tall ? " tall" : "") + (drag?.from === i ? " dragged" : "") + (!row && loopEnds && (i === 0 || i === nStops - 1) ? " pinned" : "") + (st.oneWayAt?.[s] !== undefined ? " oneway" : "") + (edge ? " drop-" + edge : "")} data-r={drawn ? true : undefined}
         data-stop={i} data-station={s} onPointerDown={(e) => rowDown(e, i)} onMouseEnter={() => setListHot({ stations: complexOf(s) })} onMouseLeave={() => setListHot(null)}>
+        {edge && gapState === 2 && <span class={"drop-rev " + edge} aria-hidden="true"><Icon.uturn /></span>}
         {row?.arc && <i class={"arc " + row.arc} aria-hidden="true" />}
         {row?.arc === "end" && <i class="dir" aria-hidden="true" />}
         {looks && !drawn && above >= 0 && looks[above] && <StretchHalf s={looks[above]} down={false} />}
