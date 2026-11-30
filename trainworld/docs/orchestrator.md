@@ -192,8 +192,14 @@ lands in slices that each keep master working, and crash rounds, the Asia edit b
    one side already holds the other, are settled by the tool). The changelog items reach next.json only once master
    has the landing. A `WARNING overlap` names another board tree that changed the same files: tell its agent.
    - **A round**: when more than one tree is ready, `finish a "..." --task T-1 --outcome "..." --and b "..." --no-task`
-     lands them in turn under one landing.lock (sim/-free trees first) and rebuilds the WASM once at the end, also when
-     a later tree fails; landed trees are still removed and archived.
+     lands them in turn (sim/-free trees first) and rebuilds the WASM once at the end, also when a later tree fails;
+     landed trees are still removed and archived.
+   - **The WASM rebuild** after a sim/ landing (T-4881): landing.lock is held only until each commit is in, so other
+     landings go on during the rebuild, and a queued landing waits for the lock as long as its holder lives. Only the
+     main tree's WASM readers wait for the rebuild: a world run's gate copy and corridor step, `freeze.py build` of the
+     main tree, and a landing that changes app/ but not sim/ (its typecheck takes those bindings). Rebuilds go one at a
+     time, oldest first, and one already covered by the build before it is skipped. After a failed one, an `npm run
+     wasm` by hand, or a sim/ commit made outside a landing (a revert): `node trainworld/checks/agent-tree.mjs wasm`.
    - **Merge window**: `agent-tree.mjs hold <name> "<why>" [--minutes 120]` keeps master still while a long merge is
      resolved in that tree; other landings refuse until it lands (its landing ends the window) or `agent-tree.mjs release`.
    - Don't commit `notes/T-x.md` on master while a tree is open on T-x; it lands with the tree.
@@ -247,9 +253,9 @@ checks (smoke, perf_bench, strings) current meanwhile; after a big batch of land
 - Staging only some hunks of a file: `checks/keep_hunks.py`. Of a JSON file: parse the staged blob (`git show
   :<path>`) first; a line-level stage can put keys after the closing brace.
 - Files copied back after a source swap keep old mtimes, so cargo and wasm-pack skip the rebuild: touch them.
-- A world run's gates serve a frozen copy of app/ made at each chunk's start (T-2298); a landing holds
-  data/work/landing.lock until its WASM is rebuilt and the freeze waits for it (T-4571); a second landing waits for the
-  first (T-4760), so landings need no hold of yours.
+- A world run's gates serve a frozen copy of app/ made at each chunk's start (T-2298); the copy waits for a landing's
+  commit (data/work/landing.lock, T-4571) and for the WASM rebuild after a sim/ landing (data/work/wasm-rebuild/,
+  T-4881), and a second landing waits for the first's commit (T-4760), so landings need no hold of yours.
 - Run `date` before writing a time in the handoff (guesses run 1-2 h ahead). Two sessions can share a name: message by
   id.
 - Recount what a change touches before landing; an agent's estimate can miss it.

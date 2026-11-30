@@ -115,27 +115,6 @@ GATE_CHUNK = int(os.environ.get("TW_GATE_CHUNK", 10))
 GATE_SLOTS = 2
 
 
-def wait_for_landing(limit=45 * 60):
-    """T-4571: agent-tree.mjs holds data/work/landing.lock from before it merges a tree until its WASM is
-    built, and app/ is out of step with the WASM in between; wait for it. A dead owner's lock, or one older
-    than `limit` seconds, is ignored."""
-    lock = REAL / "data/work/landing.lock"
-    announced = False
-    while lock.exists():
-        try:
-            pid = json.loads(lock.read_text(encoding="utf-8")).get("pid")
-            age = time.time() - lock.stat().st_mtime
-        except (OSError, ValueError):
-            return
-        alive = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True).stdout.count(str(pid)) if os.name == "nt" and pid else (pid is not None and Path(f"/proc/{pid}").exists())
-        if not alive or age > limit:
-            return
-        if not announced:
-            print(f"    a landing (pid {pid}) is under way: waiting before the gate copies app/", flush=True)
-            announced = True
-        time.sleep(5)
-
-
 class RunFault(Exception):
     """A fault of the run, not of a row (T-764, T-773): the run stops and parks nothing for it."""
 
@@ -306,6 +285,8 @@ def step_main(argv):
 def corridors_file(args):
     """T-4199: the market's corridor file (tools/corridor_file.mjs) over the run root's rows, drives and demand WASM."""
     root = Path(os.environ.get("TW_RUN_ROOT") or REAL)
+    if root.resolve() == REAL.resolve():  # it loads this tree's demand WASM and app/ sources
+        shared().wait_app(REAL)
     flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
     r = subprocess.run(["node", str(root / "tools/corridor_file.mjs"), "--strict", "--need-drives", *args], cwd=str(root.parent),
                        stdout=sys.stdout, stderr=subprocess.STDOUT, creationflags=flags)
@@ -1526,10 +1507,12 @@ class Run:
     def freeze_app(self, L):
         """T-2298: the gate's Vite serves a copy of app/ made now (after the rows are registered, so it holds
         their registry entries), so a WASM or UI landing in the tree mid-gate cannot change the page under the
-        browser check (72 of Russia's rows parked on a half-rebuilt sim). The copy's node_modules and its
-        sibling data are junctions: vite.config.ts reads ../data/packs, terrain and the rest from there."""
+        browser check (72 of Russia's rows parked on a half-rebuilt sim). It waits while a landing merges or the
+        main tree's WASM is rebuilt after a sim/ landing (T-4571, T-4881: app/ and its WASM are out of step then).
+        The copy's node_modules and its sibling data are junctions: vite.config.ts reads ../data/packs, terrain
+        and the rest from there."""
         import tempfile
-        wait_for_landing()
+        shared().wait_app(REAL)
         self.drop_frozen()
         src = self.root / "app"
         top = Path(tempfile.mkdtemp(prefix="tw-frozen-"))
@@ -1739,7 +1722,10 @@ class Run:
         if not ok:
             self.report.setdefault("problems", []).append(
                 f"routed drives not rebuilt, so the new zones take the drive rule (again: world_run.py step market_drives build): {str(tail)[-300:]}")
-        # T-4199: the market's corridor file for the rows and drives now (a stale one only makes loads slower)
+        # T-4199: the market's corridor file for the rows and drives now (a stale one only makes loads slower). It loads the
+        # tree's demand WASM: a rebuild under way is waited for here, outside the step's time limit.
+        if not self.scratch:
+            shared().wait_app(REAL)
         ok, _, tail = self.step("@corridors", [], f"{L}.corridors.log", threads=1, limit=600)
         if not ok:
             self.report.setdefault("problems", []).append(

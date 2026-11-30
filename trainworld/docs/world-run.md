@@ -191,7 +191,8 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   about 9 s): a register racing another region's unregister no longer parks. The browser check serves a copy of app/ made after the
   registration (T-2298; `world_run.freeze_app`, a temp folder with node_modules and data as junctions, removed when the
   gate's Vite stops), so a WASM or UI landing in the tree mid-gate changes nothing under it; the next chunk's copy takes
-  the new app. Nothing needs holding still for it.
+  the new app, once no landing is merging and no WASM rebuild after a sim/ landing is under way (T-4571, T-4881). Nothing
+  needs holding still for it.
   **When the browser check breaks** (T-2399): after the first 3 rows (of more than 3) have failed the same way with none
   passing (`pack_gate.BROWSER_SAME_FAIL`; the same way is the failed checks and the error's first line, ids and numbers
   taken out), the rest of the chunk is not run; and a chunk of 3 or more rows all failing one way is a run fault, not

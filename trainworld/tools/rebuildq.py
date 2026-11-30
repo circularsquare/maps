@@ -33,7 +33,8 @@ The queue is notes/rebuildq.json in the main tree, edited by hand, top job first
       "est_min": 5}]}
 
 A job starts only when all of these hold (status prints the first that doesn't):
-  - no STOP file (data/work/rebuildq/STOP), no landing under way (data/work/landing.lock, as world_run's gate reads it)
+  - no STOP file (data/work/rebuildq/STOP), no landing under way (data/work/landing.lock, held until its commit is in; the
+    main tree's WASM rebuild after it doesn't stop a job, whose gates wait for it themselves)
   - no claim is waiting in cores.py (cores-waiting.json): claims coming in stop new starts; a running job finishes
   - the disk keeps MIN_FREE_GB free beyond the job's need_gb (REBUILDQ_MIN_FREE_GB overrides it, for tests)
   - the ledger has the job's cores free and RESERVE_DAY (RESERVE_NIGHT at night) more, for agents' checks
@@ -140,17 +141,6 @@ def pid_alive(pid):
     return bool(pid) and ledger.alive(int(pid))
 
 
-def lock_file_live(path, limit_s=45 * 60):
-    """A {pid, since} lock file (landing.lock, snapbuild.lock) whose owner lives and is under limit_s old, as
-    world_run.wait_for_landing reads it."""
-    try:
-        pid = json.loads(path.read_text(encoding="utf-8")).get("pid")
-        age = time.time() - path.stat().st_mtime
-    except (OSError, ValueError, AttributeError):
-        return False
-    return pid_alive(pid) and age <= limit_s
-
-
 def run_owns_packs():
     """Why a world run, light pass or freeze owns data/packs now, or None."""
     locks = WORK / "world_run" / "locks"
@@ -192,7 +182,7 @@ def why_not(job, rows):
     """None if the job may start now, else the first rule that stops it; the claim is the exec's."""
     if STOP.exists():
         return "STOP file"
-    if lock_file_live(WORK / "landing.lock"):
+    if shared_lock.lock_file_live(WORK / "landing.lock"):
         return "a landing is under way"
     free_gb = shutil.disk_usage(TW).free / 1e9
     if free_gb - job.get("need_gb", 0) < MIN_FREE_GB:
@@ -207,7 +197,7 @@ def why_not(job, rows):
         owner = run_owns_packs()
         if owner:
             return f"a run owns data/packs: {owner}"
-        if lock_file_live(WORK / "snapbuild.lock"):
+        if shared_lock.lock_file_live(WORK / "snapbuild.lock"):
             return "8800 is building (snapbuild.lock)"
     cap, claims = ledger.load()
     claims, _ = ledger.prune(claims)

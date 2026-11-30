@@ -21,6 +21,7 @@ MAPS = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import rebuildq  # noqa: E402  (also puts pipeline/ on the path)
 import freeze  # noqa: E402
+import shared_lock  # noqa: E402
 
 
 def take_lock(lock):
@@ -32,7 +33,7 @@ def take_lock(lock):
                 f.write(body)
             return None
         except FileExistsError:
-            if rebuildq.lock_file_live(lock):
+            if shared_lock.lock_file_live(lock):
                 try:
                     return json.loads(lock.read_text(encoding="utf-8"))
                 except (OSError, ValueError):

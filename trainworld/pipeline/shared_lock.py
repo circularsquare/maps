@@ -25,6 +25,7 @@ import contextlib
 import datetime
 import json
 import os
+import sys
 import threading
 import time
 from pathlib import Path
@@ -157,3 +158,57 @@ def read_json(path):
             if k == 39:
                 raise
             time.sleep(0.25)
+
+
+def pid_alive(pid):
+    """Whether process `pid` runs (the core ledger's check, cores.py at the maps root)."""
+    if not pid:
+        return False
+    if str(ROOT.parent) not in sys.path:
+        sys.path.append(str(ROOT.parent))
+    import cores
+    return cores.alive(int(pid))
+
+
+def lock_file_live(path, limit_s=45 * 60):
+    """A {pid, since} lock file (landing.lock, snapbuild.lock, a WASM rebuild marker) whose owner lives and that is under
+    limit_s old; one being written (unreadable, under 10 s old) counts. A merge window (landing.lock with no pid) does not."""
+    path = Path(path)
+    try:
+        age = time.time() - path.stat().st_mtime
+    except OSError:
+        return False
+    try:
+        pid = json.loads(path.read_text(encoding="utf-8")).get("pid")
+    except FileNotFoundError:
+        return False
+    except (OSError, ValueError, AttributeError):
+        return age < 10
+    return age <= limit_s and pid_alive(pid)
+
+
+def app_busy(root=ROOT):
+    """T-4571, T-4881: why root's app/ is not fit to read now, or None. checks/agent-tree.mjs holds data/work/landing.lock from
+    before a landing's merge until its commit is in, and a process whose landing changed sim/ keeps
+    data/work/wasm-rebuild/<pid>.json until it has rebuilt the main tree's WASM (the same rule as its wasmMarkers)."""
+    work = Path(root) / "data/work"
+    if lock_file_live(work / "landing.lock"):
+        return "a landing is under way"
+    owed = sorted(p.stem for p in (work / "wasm-rebuild").glob("*.json") if p.stem.isdigit() and lock_file_live(p))
+    if owed:
+        return f"the main tree's WASM is being rebuilt (pid {', '.join(owed)})"
+    return None
+
+
+def wait_app(root=ROOT, say=None):
+    """Waits while app_busy(root) gives a reason (readers of the main tree's app/ and WASM: a gate's app/ copy, the corridor
+    file, freeze.py build of the main tree); says each reason once."""
+    said = None
+    while True:
+        why = app_busy(root)
+        if why is None:
+            return
+        if why != said:
+            (say or (lambda m: print(m, flush=True)))(f"    {why}: waiting before reading app/")
+            said = why
+        time.sleep(5)

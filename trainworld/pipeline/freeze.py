@@ -222,6 +222,8 @@ def build(path, tree, out):
     dirty = subprocess.run(["git", "-C", str(tree), "status", "--porcelain", "--", *rels], capture_output=True, text=True).stdout.strip()
     if dirty:
         sys.exit(f"{tree} has changes in the game data files, which a build on a freeze replaces for a while:\n{dirty}")
+    if tree.resolve() == MAPS.resolve():  # the main tree's WASM is rebuilt after a sim/ landing (T-4881)
+        shared_lock.wait_app(ROOT)
     vite = app / "node_modules/vite/bin/vite.js"
     if not vite.exists() or not (app / "src/wasm/track").is_dir():
         sys.exit(f"{app} lacks node_modules or its wasm: run its `npm run build` once first")

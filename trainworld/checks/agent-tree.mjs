@@ -4,11 +4,12 @@
 //   node trainworld/checks/agent-tree.mjs finish <name> "<one sentence>" (--task T-1,T-2 --outcome "..." [--notes notes/T-1.md]
 //        | --left T-3 "<context>" [--left-title "<title>"] [--left-goal "<goal>"] (repeatable) | --no-task)
 //        [--coauthor "Name <email>"] [--keep-tree] [--skip-checks] [--dry-run] [--log <file>]
-//        [--and <name2> "<one sentence>" <its own task options> ...]   a round: one landing lock, one WASM rebuild at the end
+//        [--and <name2> "<one sentence>" <its own task options> ...]   a round: one WASM rebuild at the end
 //   node trainworld/checks/agent-tree.mjs land <name> "<one sentence>" [--dry-run] [--skip-checks]   land only (no changelog, tasks, removal)
 //   node trainworld/checks/agent-tree.mjs continue <name>   after resolving the conflict a landing (or the tree's own merge) stopped on
 //   node trainworld/checks/agent-tree.mjs hold <name> "<why>" [--minutes 120]   merge window: other trees' landings wait until <name> lands
 //   node trainworld/checks/agent-tree.mjs release   ends a merge window early
+//   node trainworld/checks/agent-tree.mjs wasm   rebuilds the main tree's WASM for master's sim/, in turn with landings' (after a failed rebuild)
 //   node trainworld/checks/agent-tree.mjs remove <name> [--force]
 //
 // finish = land + archive, one line per step: 1 the tree's changelog items parked, 2 land, 3 WASM when sim/ changed, 4 remove the tree,
@@ -17,8 +18,9 @@
 // in when the tree's sim/ is master's, runs the quick checks on the result (typecheck for app/, ruff for pipeline/ and tools/ .py
 // files, the pipeline's unit tests for pipeline/; --skip-checks only for a check already failing on master), squashes it into one
 // commit and fast-forwards master. The parked changelog items reach the main tree's next.json once master has the commit. A round
-// (--and) lands its trees under one landing.lock, sim/-free trees first, and rebuilds the main tree's WASM once, also when a later
-// tree fails. Master moving during a landing (a commit on it while the checks run) makes the fast-forward refuse; the landing then rebases onto the new master and goes again, up to 4 times (T-4880). A rebase conflict in ARCHIVE.md keeps both sides (master's first) and one in notes/ is settled where one side already
+// (--and) lands its trees in turn, sim/-free trees first, and rebuilds the main tree's WASM once, also when a later tree fails. A
+// landing holds landing.lock only until its commit is in; the WASM rebuild after a sim/ change runs under a marker of its own, which
+// only the main tree's WASM readers wait for (T-4881). Master moving during a landing (a commit on it while the checks run) makes the fast-forward refuse; the landing then rebases onto the new master and goes again, up to 4 times (T-4880). A rebase conflict in ARCHIVE.md keeps both sides (master's first) and one in notes/ is settled where one side already
 // holds the other; any other conflict stops: decide it in the tree, git add, continue <name>, finish again. Merge commits on the
 // branch are squashed to its net diff first, since the rebase would drop them. new copies the main tree's uncommitted
 // app/src/game/*.json into the tree (the packs were built for them); a landing puts back the copies the agent did not edit.
@@ -416,18 +418,26 @@ function preflight(dir, skip = []) {
 }
 
 // After the rebase the tree's app/src/wasm (copied at new, or its own agent_cargo.py build) may predate the sim/ it now sits on.
-// When the tree's sim/ is master's and the main tree's bindings were built after master's last sim/ change, those are the right ones
-// for the typecheck (Gemini's point 4, T-4760). A tree with sim/ work keeps its own build.
-function mainWasmFresh() {
+// When the tree's sim/ is master's and the main tree's bindings are built from it, those are the right ones for the typecheck
+// (Gemini's point 4, T-4760). A tree with sim/ work keeps its own build.
+const simAt = (cwd, ref) => { try { return git(cwd, 'rev-parse', `${ref}:trainworld/sim`); } catch { return null; } };
+// Whether the main tree's bindings are built from ref's sim/: no rebuild owed or under way, and the last good one started from it.
+function mainWasmFresh(ref = 'master') {
+  if (owing || wasmMarkers().length) return false;
+  const built = readStamp();
+  if (built) return built.sim === simAt(maps, ref);
+  // no stamp yet (no landing rebuild since T-4881): the bindings' newest file against ref's last sim/ commit
   let newest = 0;
   const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else newest = Math.max(newest, fs.statSync(p).mtimeMs); } };
   try { walk(path.join(maps, 'trainworld', 'app', 'src', 'wasm')); } catch { return false; }
-  return newest > Number(git(maps, 'log', '-1', '--format=%ct', 'master', '--', 'trainworld/sim')) * 1000;
+  return newest > Number(git(maps, 'log', '-1', '--format=%ct', ref, '--', 'trainworld/sim')) * 1000;
 }
-function refreshWasm(dir, stale, onto = 'master') {
-  const simOf = (ref) => { try { return git(dir, 'rev-parse', `${ref}:trainworld/sim`); } catch { return null; } };
-  if (simOf('HEAD') !== simOf(onto)) return 'the tree has sim/ work: its own WASM build is checked';
-  if (stale || !mainWasmFresh()) return "the main tree's WASM is older than master's sim/ (rebuilt at the end of this round): the tree keeps its own";
+// A landing that takes the main tree's bindings for its typecheck: it changes app/ and its sim/ is master's.
+const wantsMainWasm = (files, skipChecks) => !skipChecks && files.some((f) => f.startsWith('trainworld/app/')) && !files.some((f) => f.startsWith('trainworld/sim/'));
+function refreshWasm(dir, onto = 'master') {
+  if (simAt(dir, 'HEAD') !== simAt(dir, onto)) return 'the tree has sim/ work: its own WASM build is checked';
+  if (owing || wasmMarkers().length) return "the main tree's WASM is being rebuilt: the tree keeps its own";
+  if (!mainWasmFresh(onto)) return "the main tree's WASM is older than master's sim/ (its last rebuild failed, or was made by hand: node trainworld/checks/agent-tree.mjs wasm): the tree keeps its own";
   const src = path.join(maps, 'trainworld', 'app', 'src', 'wasm'), dst = path.join(dir, 'trainworld', 'app', 'src', 'wasm');
   fs.rmSync(dst, { recursive: true, force: true });
   fs.cpSync(src, dst, { recursive: true });
@@ -437,7 +447,7 @@ function refreshWasm(dir, stale, onto = 'master') {
 // Puts the tree's work on master as one commit: rebase, bindings, quick checks, squash, fast-forward. Returns the trainworld/ files
 // it changed and the checks' summary. A check that fails leaves the tree rebased, its work uncommitted again.
 const LAND_ATTEMPTS = 4;
-function landTree(dir, branch, message, { coauthors = [], skipChecks = false, wasmStale = false, skip = [] } = {}) {
+function landTree(dir, branch, message, { coauthors = [], skipChecks = false, skip = [], mine = [] } = {}) {
   if (!message) fail('land needs a commit message');
   if (!fs.existsSync(dir)) fail(`no tree ${dir}`);
   { const p = inProgress(dir); if (p) fail(p); }
@@ -445,6 +455,7 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, wa
   const pre = preflight(dir, skip);
   if (pre.error) fail(pre.error);
   const tw = pre.tw;
+  const mainWasm = wantsMainWasm(tw, skipChecks);
   warnGameJson(dir, 'land');
   // The links are untracked junctions; `add trainworld` must not see them as content.
   gitLoud(dir, 'add', '--all', '--', 'trainworld');
@@ -460,10 +471,17 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, wa
   // sit under a commit holding the older copies of the files it changed, and the fast-forward would pass. Now the fast-forward
   // refuses, and the landing rebases onto the new master and goes again.
   let checks;
-  for (let attempt = 1; ; attempt++) {
+  for (let attempt = 1; ;) {
     const base = git(maps, 'rev-parse', 'master');
     rebaseOnto(dir, base);
-    const wasmNote = refreshWasm(dir, wasmStale, base);
+    if (mainWasm && othersRebuilding()) {
+      // a landing with sim/ work went in after this one's wait: wait for its rebuild with landing.lock let go, then go again
+      releaseLanding();
+      waitWasm(path.basename(dir));
+      holdLanding(mine);
+      continue;
+    }
+    const wasmNote = refreshWasm(dir, base);
     say(`wasm before the checks: ${wasmNote}`);
     checks = 'quick checks skipped (--skip-checks)';
     if (!skipChecks) {
@@ -480,7 +498,8 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, wa
     try { gitLoud(maps, 'merge', '-q', '--ff-only', branch); } catch (e) {
       const now = git(maps, 'rev-parse', 'master');
       if (now !== base && attempt < LAND_ATTEMPTS) {
-        say(`master moved from ${base.slice(0, 9)} to ${now.slice(0, 9)} while the checks ran (${git(maps, 'log', '-1', '--format=%h %s', now).slice(0, 100)}): rebasing onto it and going again (attempt ${attempt + 1} of ${LAND_ATTEMPTS})`);
+        attempt++;
+        say(`master moved from ${base.slice(0, 9)} to ${now.slice(0, 9)} while the checks ran (${git(maps, 'log', '-1', '--format=%h %s', now).slice(0, 100)}): rebasing onto it and going again (attempt ${attempt} of ${LAND_ATTEMPTS})`);
         continue;
       }
       const name = path.basename(dir);
@@ -498,15 +517,17 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, wa
     }
     break;
   }
+  // before the caller lets landing.lock go, so a reader of the main tree's WASM never finds both free
+  if (tw.some((f) => f.startsWith('trainworld/sim/'))) oweWasm();
   say(`master is now ${git(maps, 'log', '-1', '--format=%h %s')}`);
   return { tw, checks };
 }
 
-// T-4571: a landing changes app/ at the merge and the WASM only minutes later, so a gate (world_run.py freeze_app) copying app/ in
-// between would serve a page its WASM can't run. A landing holds this file ({pid, since}) from before the merge until the WASM is
-// built; freeze_app and rebuildq wait while its owner lives and it is under 45 minutes old (a round rewrites it per step). T-4760: it
-// is taken only when free, so two landings never interleave. A merge window (hold) is the same file with no pid, a tree and an
-// until: other trees' landings refuse until that tree lands or the time is up. Gates don't wait for a window: master stands still.
+// T-4571, T-4881: a landing holds this file ({pid, since}) from before its rebase until its commit is on master and its changelog
+// items are moved, so a gate (world_run.py freeze_app) never copies app/ mid-merge, and (T-4760: taken only when free) two landings
+// never interleave. A queued landing waits for it as long as its holder lives; a dead holder's, or one 45 minutes old, is taken over.
+// Gates and rebuildq wait for it on the same terms. A merge window (hold) is the same file with no pid, a tree and an until: other
+// trees' landings refuse until that tree lands or the time is up. Gates don't wait for a window: master stands still.
 const landingLock = path.join(maps, 'trainworld', 'data', 'work', 'landing.lock');
 const LOCK_STALE_MIN = 45;
 const pidAlive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
@@ -546,12 +567,13 @@ function takeLock(body, mine, waitMin) {
     sleepMs(3000);
   }
 }
-let holdingLanding = false;
+let holdingLanding = false, releaseHooked = false;
 function holdLanding(mine) {
   const body = JSON.stringify({ pid: process.pid, since: new Date().toISOString() });
+  touchMarker();   // a round's marker, written at its first sim/ landing, stays fresh while its later trees land
   if (holdingLanding) { fs.writeFileSync(landingLock, body); return; }
-  takeLock(body, mine, 30);
-  process.on('exit', releaseLanding);
+  takeLock(body, mine, Infinity);
+  if (!releaseHooked) { process.on('exit', releaseLanding); releaseHooked = true; }
   holdingLanding = true;
 }
 function releaseLanding() {
@@ -569,6 +591,84 @@ function rebuildWasm() {
     shell: true,
     env: { ...process.env, CARGO_BUILD_JOBS: '3', PATH: `${cargoBin}${path.delimiter}${process.env.PATH}` },
   });
+}
+
+// T-4881: the main tree's WASM is rebuilt outside landing.lock, so a landing that needs no WASM never waits for a rebuild. A process
+// whose landing changed sim/ owes the rebuild: landTree writes its marker (wasm-rebuild/<pid>.json) right after the fast-forward,
+// before landing.lock goes, so from the merge until the WASM is built one of the two is live. The readers of the main tree's WASM
+// wait while a marker lives: a world run's gate copy and corridor step and freeze.py build of the main tree (shared_lock.wait_app,
+// the same rule in Python), and here a landing whose typecheck takes the main tree's bindings. Markers build oldest first, one at a
+// time; built.json holds master's sim/ tree as read before the last good build, so a turn an earlier build already covered is skipped.
+const wasmDir = path.join(maps, 'trainworld', 'data', 'work', 'wasm-rebuild');
+const wasmStamp = path.join(wasmDir, 'built.json');
+const myMarker = path.join(wasmDir, `${process.pid}.json`);
+// The live markers, oldest first: owner alive, refreshed within LOCK_STALE_MIN; one being written (unreadable, under 10 s old) counts.
+function wasmMarkers() {
+  let names;
+  try { names = fs.readdirSync(wasmDir).filter((n) => /^\d+\.json$/.test(n)); } catch { return []; }
+  const out = [];
+  for (const n of names) {
+    const p = path.join(wasmDir, n);
+    let age, j = null;
+    try { age = Date.now() - fs.statSync(p).mtimeMs; } catch { continue; }
+    try { j = JSON.parse(fs.readFileSync(p, 'utf8')); } catch { /* being written */ }
+    if (!j) { if (age < 10e3) out.push({ pid: Number(n.slice(0, -5)), t: 0, since: 'now' }); continue; }
+    if (!pidAlive(j.pid)) { try { fs.rmSync(p, { force: true }); } catch { /* a reader has it open */ } continue; }
+    if (age < LOCK_STALE_MIN * 60e3) out.push(j);
+  }
+  return out.sort((a, b) => a.t - b.t || a.pid - b.pid);
+}
+const othersRebuilding = () => wasmMarkers().some((m) => m.pid !== process.pid);
+const markerText = (ms) => ms.map((m) => `pid ${m.pid} since ${m.since}`).join(', ');
+const readStamp = () => { try { return JSON.parse(fs.readFileSync(wasmStamp, 'utf8')); } catch { return null; } };
+const tell = (m) => { console.log(m); if (LOG) fs.appendFileSync(LOG, `${m}\n`); };
+let owing = null;
+function oweWasm() {
+  if (owing) return;
+  owing = { pid: process.pid, t: Date.now(), since: new Date().toISOString() };
+  fs.mkdirSync(wasmDir, { recursive: true });
+  fs.writeFileSync(myMarker, JSON.stringify(owing));
+  process.on('exit', dropMarker);
+}
+function dropMarker() {
+  if (!owing) return;
+  owing = null;
+  // a reader holding it open makes Windows refuse the delete for a moment
+  for (let k = 0; k < 20; k++) { try { fs.rmSync(myMarker, { force: true }); return; } catch { sleepMs(100); } }
+}
+const touchMarker = () => { if (!owing) return; try { const now = new Date(); fs.utimesSync(myMarker, now, now); } catch { /* gone */ } };
+// Waits, holding no landing.lock, while another process owes the main tree a rebuild (never for this process's own marker).
+function waitWasm(name) {
+  let said = false;
+  while (othersRebuilding()) {
+    if (!said) { tell(`waiting for the main tree's WASM rebuild before landing ${name} (its app/ typecheck takes those bindings): ${markerText(wasmMarkers())}`); said = true; }
+    touchMarker();
+    sleepMs(3000);
+  }
+  if (said) tell(`the main tree's WASM is rebuilt: landing ${name}`);
+}
+// This process's rebuild in its turn, after the markers older than its own; the marker goes whatever happens. Says what was done.
+function payWasm() {
+  try {
+    let said = false;
+    for (;;) {
+      const ahead = wasmMarkers().filter((m) => m.pid !== process.pid && (m.t < owing.t || (m.t === owing.t && m.pid < process.pid)));
+      if (!ahead.length) break;
+      if (!said) { tell(`the main tree's WASM: waiting for the rebuild ahead of this one (${markerText(ahead)})`); said = true; }
+      touchMarker();
+      sleepMs(3000);
+    }
+    touchMarker();
+    // read before the build: a later commit's sim/ that the build happens to take in still gets its own turn
+    const sim = simAt(maps, 'master');
+    if (sim && readStamp()?.sim === sim) return "already built for master's sim/ by the rebuild ahead: skipped";
+    rebuildWasm();
+    if (sim) {
+      fs.writeFileSync(`${wasmStamp}.part`, JSON.stringify({ sim, commit: git(maps, 'rev-parse', '--short', 'master'), at: new Date().toISOString() }));
+      fs.renameSync(`${wasmStamp}.part`, wasmStamp);
+    }
+    return 'rebuilt';
+  } finally { dropMarker(); }
 }
 
 const CHANGELOG = 'trainworld/changelog/next.json';
@@ -718,9 +818,10 @@ function parseFinish(args) {
   return o;
 }
 
-// finish for one tree or a round (--and): every tree's arguments are checked before anything changes; the trees land in turn under
-// one landing.lock, sim/-free ones first (their checks meet the main tree's bindings while those are fresh); the WASM is rebuilt once
-// after the last landing, also when a later tree failed; then each landed tree is removed and its tasks archived.
+// finish for one tree or a round (--and): every tree's arguments are checked before anything changes; the trees land in turn, each
+// under landing.lock until its commit is in, sim/-free ones first (their checks meet the main tree's bindings while those are
+// fresh); the WASM is rebuilt once after the last landing, also when a later tree failed; then each landed tree is removed and its
+// tasks archived.
 function finishRound(specs) {
   const dry = specs.some((s) => s.dry);
   const names = specs.map((s) => s.name);
@@ -748,7 +849,6 @@ function finishRound(specs) {
   const failAt = (s, step, e) => { failed = { s, step, e }; };
 
   // 1-2 per tree: changelog parked, landed, items moved
-  let simLanded = false;
   for (const s of order) {
     let step = 0;
     try {
@@ -772,11 +872,11 @@ function finishRound(specs) {
         line(s, 2, `land ${s.branch}: ${pre.tw.length} trainworld file(s), ${git(s.dir, 'rev-list', '--count', 'master..HEAD')} branch commit(s) plus any uncommitted work, rebased onto master and squashed into one commit "${s.message}"`);
         continue;
       }
+      if (wantsMainWasm(pre.tw, s.skipChecks)) waitWasm(s.name);
       holdLanding(names);
-      const { tw, checks } = landTree(s.dir, s.branch, s.message, { coauthors: s.coauthor, skipChecks: s.skipChecks, wasmStale: simLanded });
+      const { tw, checks } = landTree(s.dir, s.branch, s.message, { coauthors: s.coauthor, skipChecks: s.skipChecks, mine: names });
       s.state.landed = true;
       if (!s.keep) releaseBoard(s.name);
-      if (tw.some((f) => f.startsWith('trainworld/sim/'))) simLanded = true;
       line(s, 2, `landed ${s.branch} on master: ${git(maps, 'log', '-1', '--format=%h %s')} (${tw.length} trainworld file(s); ${checks})`);
       step = 1;
       const { moved, dup } = moveChangelog(s.dir);
@@ -785,11 +885,11 @@ function finishRound(specs) {
         line(s, 1, `changelog: ${moved.length} item(s) moved to the main tree${dup ? `, ${dup} already there` : ''}`);
         for (const it of moved) console.log(`      ${it.finalId ? `${it.finalId} ` : ''}${it.fix ? 'fix ' : ''}${it.area ?? 'other'} ${it.task ?? '-'} ${it.by ?? '-'}: ${it.text}`);
       }
-    } catch (e) { failAt(s, step, e); break; }
+    } catch (e) { failAt(s, step, e); break; } finally { releaseLanding(); }
   }
 
-  // 3: one WASM rebuild for the round
-  const wasmTodo = !dry && simLanded;
+  // 3: one WASM rebuild for the round, after any other process's owed before it (landTree marked it owed at the first sim/ landing)
+  const wasmTodo = !dry && !!owing;
   let wasmDone = false;
   if (dry) {
     const sims = order.filter((s) => s.sim).map((s) => s.name);
@@ -797,13 +897,11 @@ function finishRound(specs) {
     line(s0, 3, sims.length ? `wasm: sim/ changed (${sims.join(', ')}), the main tree's WASM would be rebuilt once` : 'wasm: sim/ unchanged, no rebuild');
   } else if (wasmTodo) {
     try {
-      holdLanding(names);   // a fresh mtime, so the 45-minute rule never drops it mid-build
-      rebuildWasm();
+      const how = payWasm();
       wasmDone = true;
-      line(specs[0], 3, "wasm: sim/ changed, main tree's WASM rebuilt");
+      line(specs[0], 3, `wasm: sim/ changed, main tree's WASM ${how}`);
     } catch (e) { if (!failed) failAt(specs[0], 3, e); else warn(`the WASM rebuild failed too: ${e.message.split('\n')[0]}`); }
   } else if (!failed) line(specs[0], 3, 'wasm: sim/ unchanged, no rebuild');
-  releaseLanding();
 
   // 4-5 per landed tree (in a dry run, per tree that passed)
   for (const s of order) {
@@ -850,7 +948,7 @@ function finishRound(specs) {
   const { s: fs0, step, e } = failed;
   console.error(`FAILED at step ${step}/5 (${stepNames[step]})${specs.length > 1 ? ` for ${fs0.name}` : ''}:\n${e.message}`);
   const todo = [];
-  if (wasmTodo && !wasmDone) todo.push(`npm run wasm --prefix ${path.join(maps, 'trainworld', 'app')}`);
+  if (wasmTodo && !wasmDone) todo.push('node trainworld/checks/agent-tree.mjs wasm');
   for (const s of specs) {
     const st = s.state;
     const parts = [];
@@ -888,7 +986,10 @@ if (cmd === 'new') {
   // Generated WASM bindings, so the app runs before the first `npm run wasm`; a copy, since they differ by branch.
   const wasm = path.join(maps, 'trainworld', 'app', 'src', 'wasm');
   if (fs.existsSync(wasm)) fs.cpSync(wasm, path.join(dir, 'trainworld', 'app', 'src', 'wasm'), { recursive: true });
-  if (fs.existsSync(wasm) && !mainWasmFresh()) console.warn("WARNING: the main tree's WASM is older than master's last sim/ change (a landing's rebuild failed or is under way); the tree's copy is too, so run agent_cargo.py wasm in it before a game run");
+  if (fs.existsSync(wasm) && !mainWasmFresh()) {
+    console.warn(wasmMarkers().length ? "WARNING: the main tree's WASM is being rebuilt after a sim/ landing, so the tree's copy may be part old: run agent_cargo.py wasm in it before a game run"
+      : "WARNING: the main tree's WASM is older than master's sim/ (a landing's rebuild failed: node trainworld/checks/agent-tree.mjs wasm), and so is the tree's copy: run agent_cargo.py wasm in it before a game run");
+  }
   console.log(`\n${dir}\nbranch ${branch} from ${git(dir, 'rev-parse', '--short', 'HEAD')}`);
   console.log("Sparse checkout: trainworld/ and .claude/ (other folders at the maps root are not in the tree). Rust builds into the tree's own trainworld/sim/target; its first agent_cargo.py run copies the warm cache in (T-4672).");
   const copied = copyGameJson(dir);
@@ -927,12 +1028,18 @@ if (cmd === 'new') {
     console.log(`(dry run) land ${branch} onto master: ${pre.tw.length} trainworld file(s), ${git(dir, 'rev-list', '--count', 'master..HEAD')} branch commit(s) plus any uncommitted work`);
     process.exit(0);
   }
+  const pre = preflight(dir);
+  if (!pre.error && wantsMainWasm(pre.tw, skipChecks)) waitWasm(name);
   holdLanding([name]);
-  const { tw, checks } = landTree(dir, branch, words.join(' ').trim(), { skipChecks });
+  const { checks } = landTree(dir, branch, words.join(' ').trim(), { skipChecks, mine: [name] });
   console.log(checks);
   releaseBoard(name);
-  if (tw.some((f) => f.startsWith('trainworld/sim/'))) { holdLanding([name]); rebuildWasm(); }
   releaseLanding();
+  if (owing) {
+    try { console.log(`wasm: sim/ changed, main tree's WASM ${payWasm()}`); } catch (e) {
+      fail(`the commit is on master, but the main tree's WASM rebuild failed: ${e.message.split('\n')[0]}\nRebuild it with: node trainworld/checks/agent-tree.mjs wasm`);
+    }
+  }
 } else if (cmd === 'finish') {
   // a round: finish a "..." --task ... --and b "..." --task ...
   const parts = [[]];
@@ -981,6 +1088,10 @@ if (cmd === 'new') {
   else if (l.j?.until) { fs.rmSync(landingLock, { force: true }); console.log(`ended the merge window for ${l.j.tree}`); }
   else if (liveHolder(l)) fail(`landing.lock is held by ${holderText(liveHolder(l))}; it lets go by itself when that landing ends`);
   else { fs.rmSync(landingLock, { force: true }); console.log('removed a stale landing.lock (its owner had died)'); }
+} else if (cmd === 'wasm') {
+  // T-4881: after a failed rebuild, or one by hand (npm run wasm leaves built.json behind); queued like a landing's
+  oweWasm();
+  try { console.log(`the main tree's WASM: ${payWasm()}`); } catch (e) { fail(`the main tree's WASM rebuild failed: ${e.message.split('\n')[0]}`); }
 } else if (cmd === 'remove') {
   const { dir, branch } = treeOf(name);
   const force = rest.includes('--force');
