@@ -340,7 +340,8 @@ pub(crate) const NO_STATION: u32 = u32::MAX;
 /// m, at a station off the track (an anchor: a node with no ports at that middle, the derived stop node the compile
 /// cuts every track of the piece at). T-3976: `face`, the sides of its track it has a platform edge on (`FACE_LEFT`,
 /// `FACE_RIGHT`; 0 for a platform from before faces, which takes no room and is drawn facing out). T-3977: and what each
-/// edge is for (`face_use`, bits 2 to 5 of `face`).
+/// edge is for (`face_use`, bits 2 to 5 of `face`). T-4829: and on a constructed station the sides it is to have once
+/// Construct runs (`face_plan`, bits 6 and 7).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PlatformAt {
     Slot(u8),
@@ -367,11 +368,29 @@ pub fn with_face_use(face: u8, right: bool, u: u8) -> u8 {
     let at = if right { 4 } else { 2 };
     (face & !(3u8 << at)) | ((u & 3) << at)
 }
-/// T-3977: whether `face` is one `PlatformAt::On` may hold: uses only on the sides it has, each `BOARD_ONLY` or
-/// `ALIGHT_ONLY` or 0.
+/// T-3977: whether `face` is one `PlatformAt::On` may hold: uses only on the sides it has or is to have
+/// (`face_plan`), each `BOARD_ONLY` or `ALIGHT_ONLY` or 0; a plan only beside sides laid now.
 pub fn face_valid(face: u8) -> bool {
-    let has = |r: bool| face & if r { FACE_RIGHT } else { FACE_LEFT } != 0;
-    face < 64 && [false, true].iter().all(|&r| face_use(face, r) < 3 && (face_use(face, r) == 0 || has(r)))
+    let has = |r: bool| (face | face_plan(face)) & if r { FACE_RIGHT } else { FACE_LEFT } != 0;
+    (face_plan(face) == 0 || face & FACE_SIDES != 0) && [false, true].iter().all(|&r| face_use(face, r) < 3 && (face_use(face, r) == 0 || has(r)))
+}
+/// T-4829: the sides a constructed station's platform is to have once Construct runs, bits 6 and 7 of `face` as
+/// `FACE_SIDES`, 0 for none. A change of sides there moves built track, so the station panel holds it until Construct
+/// (`Network::station_spread_as`); the sides laid now stay what trains run past and the map draws.
+pub fn face_plan(face: u8) -> u8 {
+    (face >> 6) & FACE_SIDES
+}
+/// T-4829: `face` with its planned sides `sides` (0 drops the plan).
+pub fn with_face_plan(face: u8, sides: u8) -> u8 {
+    (face & 0x3f) | ((sides & FACE_SIDES) << 6)
+}
+/// T-4829: `face` as Construct leaves it: its planned sides laid, each with its use, and no plan.
+pub fn face_planned(face: u8) -> u8 {
+    let sides = face_plan(face);
+    if sides == 0 {
+        return face;
+    }
+    [false, true].iter().filter(|&&r| sides & if r { FACE_RIGHT } else { FACE_LEFT } != 0).fold(sides, |f, &r| with_face_use(f, r, face_use(face, r)))
 }
 
 /// T-3959 (stage 4a1, notes/T-3444-design/02-station.md): a station as a record of its own, holding everything

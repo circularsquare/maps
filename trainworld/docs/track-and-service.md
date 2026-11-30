@@ -895,6 +895,14 @@ Full design, numbers and sources: `notes/T-008.md`.
   and the other to disembark; the second edge is a face like any other, so it makes a strip and spreads the tracks beside
   it, charged as above. The station panel's picture sets both (ui-inspectors.md "Station view"); a change of use alone costs nothing and is undoable even on a built station. No rule reads what an
   edge is for yet (Anita's decision 22): no figure moves, and a platform from before faces has no edges to set.
+  **Held until Construct** (T-4829, notes/T-4829.md; `face_plan`): on a constructed station a change of which sides a platform's
+  edges are on (an edge dragged across its track in the picture, added or taken away) moves built track, so it waits for
+  Construct (her 11-29: "click construct to finalize and shift the tracks"): the face keeps the sides laid now, which trains run
+  past and the map draws, and holds the new sides in bits 6 and 7 (save level 59). The edit is undoable and costs nothing;
+  setting the sides back as laid drops it. The station is in the blueprint meanwhile (Construct All, its own Construct button
+  and the quote reach it), priced at the dearer of the held spread and the built price of the one laid (whose tracks still in
+  the blueprint, beside it, Construct no longer spreads), so Construct charges the spread it adds and taking a spread away
+  charges and refunds nothing, whatever else the same Construct builds. The room check reads both. On a station still in the blueprint a change is made at once.
 - **One-track stations** (T-3332, notes/T-3332.md; `StationData::one`, `wasm/onetrack.rs`): a station's
   platform on one track only (a **one way station**; both tracks is a **two way station**), placed with the station
   bar's Single platform (T-3963) and switched in the station panel's platform picture (a platform block removed or a dashed box added, ui-inspectors.md "Station view"; T-3964). On double track (each pair of quad) the platform is on

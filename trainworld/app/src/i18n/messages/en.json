@@ -2289,6 +2289,8 @@
   "stationInspector.useBoth": "Boarding and disembarking",
   "stationInspector.useBoard": "Boarding only",
   "stationInspector.useAlight": "Disembarking only",
+  "stationInspector.dragEdge": "Drag to the other side of its track to move it",
+  "stationInspector.heldEdge": "Changes when constructed",
   "stationInspector.joinStation": "Join to station",
   "stationInspector.copyLayout": "Copy layout",
   "stationInspector.copyLayoutTip": "Set the station tool to this station's platforms and length",

@@ -119,9 +119,11 @@ pub fn changed_pieces(was: &Spreads, now: &Spreads) -> Vec<u32> {
     out
 }
 
-/// A face's left and right swapped (the other way along its track), each edge keeping its use (T-3977).
+/// A face's left and right swapped (the other way along its track), each edge keeping its use (T-3977), its planned
+/// sides too (T-4829).
 pub fn swap_face(f: u8) -> u8 {
-    ((f & FACE_LEFT) << 1) | ((f & FACE_RIGHT) >> 1) | (face_use(f, false) << 4) | (face_use(f, true) << 2)
+    let sides = |s: u8| ((s & FACE_LEFT) << 1) | ((s & FACE_RIGHT) >> 1);
+    with_face_plan(sides(f & FACE_SIDES) | (face_use(f, false) << 4) | (face_use(f, true) << 2), sides(face_plan(f)))
 }
 
 impl Network {
@@ -222,7 +224,13 @@ impl Network {
     /// track would come within `TRACK_PITCH_M` of a track past the station's, or an S has less room than the `S_LEAST_V`
     /// length.
     /// Other stations' faces are not read: two stations side by side on pieces beside each push the other's tracks (T-4941).
+    /// The sides laid now: what trains run past and the map draws.
     pub fn station_spread(&self, n: u32) -> Result<Vec<Push>, Issue> {
+        self.station_spread_as(n, false)
+    }
+
+    /// T-4829: `station_spread`, `planned`: with each platform's sides as Construct will leave them (`face_plan`).
+    pub fn station_spread_as(&self, n: u32, planned: bool) -> Result<Vec<Push>, Issue> {
         let nodes: Vec<u32> = match self.station_of(n) {
             Some(s) => self.station_nodes(s).to_vec(),
             None => vec![n],
@@ -235,7 +243,8 @@ impl Network {
                 if let Some(PlatformAt::On { piece, key, mid, face }) = p.at {
                     if self.edge_ok(piece) {
                         first = first.or(Some((piece, mid)));
-                        plats.push((piece, key, self.face_on_piece(piece, mid, face) & FACE_SIDES));
+                        let f = if planned { face_planned(face) } else { face };
+                        plats.push((piece, key, self.face_on_piece(piece, mid, f) & FACE_SIDES));
                     }
                 }
             }
@@ -438,7 +447,8 @@ impl Network {
 
     /// T-3976, T-4940: whether station `n` (its first platform on piece `e` at `mid`) leaves a station near it with a
     /// face no room for its spread: one on `e`, a piece beside it or a piece their tracks run on into, since an S runs
-    /// past a plain joint (`station_spread`, read again as it would be with `n` there).
+    /// past a plain joint (`station_spread`, read again as it would be with `n` there; T-4829: and as Construct will lay
+    /// its sides held until then, `station_spread_as`).
     pub fn spread_blocked(&self, n: u32, e: u32, mid: f64) -> bool {
         let (lanes, _) = self.lanes_around(e, mid, self.platform_len(n) as f64);
         let mut pieces = vec![e];
@@ -452,7 +462,7 @@ impl Network {
         pieces.sort_unstable();
         pieces.dedup();
         let mates = self.station_of(n);
-        pieces.iter().any(|&p| self.anchors_on(p).any(|m| m != n && (mates.is_none() || self.station_of(m) != mates) && self.station_faced(m) && self.station_spread(m).is_err()))
+        pieces.iter().any(|&p| self.anchors_on(p).any(|m| m != n && (mates.is_none() || self.station_of(m) != mates) && self.station_faced(m) && (self.station_spread(m).is_err() || self.station_planned(m) && self.station_spread_as(m, true).is_err())))
     }
 
     /// T-3976: the speed an S of piece `e` is laid for beside platforms over chainage `s0` to `s1`, m/s: the least of
@@ -471,7 +481,7 @@ impl Network {
         }
         let mut out = Spreads::default();
         for n in 0..self.node_count() as u32 {
-            if !self.node_ok(n) || self.anchor_of(n).is_none() || self.station_of(n).is_some_and(|s| self.station_nodes(s).first() != Some(&n)) || !self.station_faced(n) {
+            if !self.node_ok(n) || self.anchor_of(n).is_none() || self.spread_node(n) != n || !self.station_faced(n) {
                 continue;
             }
             for p in self.station_spread(n).unwrap_or_default() {
@@ -503,12 +513,26 @@ impl Network {
         }
     }
 
+    /// T-3976: the stop node station `n` (any of its stop nodes) counts its spread and its price at: its station's first.
+    pub fn spread_node(&self, n: u32) -> u32 {
+        self.station_of(n).and_then(|s| self.station_nodes(s).first().copied()).unwrap_or(n)
+    }
+
     /// T-3976: whether any platform of station `n` (any of its stop nodes) has a face: no other station has a spread.
     pub fn station_faced(&self, n: u32) -> bool {
-        let faced = |m: u32| self.node_platforms(m).any(|(_, p)| matches!(p.at, Some(PlatformAt::On { face, .. }) if face != 0));
+        self.station_faces_any(n, |f| f != 0)
+    }
+
+    /// T-4829: whether any platform of station `n` (any of its stop nodes) has sides held until Construct (`face_plan`).
+    pub fn station_planned(&self, n: u32) -> bool {
+        self.station_faces_any(n, |f| face_plan(f) != 0)
+    }
+
+    fn station_faces_any(&self, n: u32, hit: impl Fn(u8) -> bool) -> bool {
+        let any = |m: u32| self.node_platforms(m).any(|(_, p)| matches!(p.at, Some(PlatformAt::On { face, .. }) if hit(face)));
         match self.station_of(n) {
-            Some(s) => self.station_nodes(s).iter().any(|&m| faced(m)),
-            None => faced(n),
+            Some(s) => self.station_nodes(s).iter().any(|&m| any(m)),
+            None => any(n),
         }
     }
 
@@ -518,14 +542,27 @@ impl Network {
     /// not switched off), `built` those laid now (a constructed piece, the track not one of its planned ones), so the quote
     /// of a station or piece still to be constructed is `all - built` whatever the pieces' state, and what Construct adds
     /// to the built cost is the same. A spread on blueprint track is priced as on built track, the price of the moved
-    /// track's metres, since the one price per metre is all there is.
+    /// track's metres, since the one price per metre is all there is. T-4829: with sides held until Construct (`face_plan`),
+    /// `all` is the dearer of `built` and the held sides' `all`: Construct lays the held sides, never the tracks of the laid
+    /// spread still to lay (on a planned track or a blueprint piece beside), so a held change that takes a spread away is
+    /// quoted and charged nothing and refunds nothing, as removing constructed track refunds nothing (SPEC 6.4).
     pub fn spread_split(&self, n: u32) -> (f64, f64) {
-        if !self.station_faced(n) || self.station_of(n).is_some_and(|s| self.station_nodes(s).first() != Some(&n)) {
+        if !self.station_faced(n) || self.spread_node(n) != n {
             return (0.0, 0.0);
         }
         let Ok(pushes) = self.station_spread(n) else { return (0.0, 0.0) };
+        let (all, built) = self.pushes_price(&pushes);
+        if !self.station_planned(n) {
+            return (all, built);
+        }
+        let planned = self.station_spread_as(n, true).map_or(0.0, |p| self.pushes_price(&p).0);
+        (built.max(planned), built)
+    }
+
+    /// `spread_split` of the moved tracks `pushes`.
+    fn pushes_price(&self, pushes: &[Push]) -> (f64, f64) {
         let (mut all, mut built) = (0.0, 0.0);
-        for p in &pushes {
+        for p in pushes {
             let i = p.piece as usize;
             if !self.edge_built[i] && self.edge_off[i] {
                 continue;

@@ -69,8 +69,9 @@ impl Network {
                 }
             } else if self.platform_len(n as u32) > 0 && self.station_built(n as u32) {
                 // T-4668: a constructed station beside a track still in the blueprint is paid for the tracks it gains on Construct
+                // (T-4829: and one with platform sides held until Construct, at no price too, so Construct All reaches it)
                 let owed = self.station_price_owed(n, &is_wet);
-                if owed > 1e-9 {
+                if owed > 1e-9 || self.plan_row(n) {
                     add(8, level, 0, is_wet(), 0, 1.0, owed);
                 }
             }
@@ -156,9 +157,9 @@ impl Network {
                 };
                 row(1, n, n, price, !self.station_off(n as u32));
             } else if self.platform_len(n as u32) > 0 {
-                // T-4668: and a constructed one's price still owed beside a track in the blueprint
+                // T-4668: and a constructed one's price still owed beside a track in the blueprint (T-4829: or its held sides)
                 let owed = self.station_price_owed(n, &is_wet);
-                if owed > 1e-9 {
+                if owed > 1e-9 || self.plan_row(n) {
                     row(1, n, n, owed, true);
                 }
             }

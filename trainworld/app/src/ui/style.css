@@ -1125,6 +1125,18 @@ rect.now { fill-opacity: .45; }
 .platform-picture .pp-chip { cursor: pointer; display: inline-flex; }
 .platform-picture .pp-lines .stop-more { flex: none; width: 10px; font-size: 12px; text-align: center; color: var(--muted); }
 .platform-picture .pp-gap { height: 6px; }
+/* T-4829: an edge held until Construct in the blueprint's blue; a block being dragged, the gap it can go to, and two edges
+   facing each other across a gap drawn as one island */
+.platform-picture .pp-platform.held { background: #2f62b3; }
+.platform-picture .pp-platform.add.held { background: none; border-color: #2f62b3; }
+:root[data-shade="dark"] .platform-picture .pp-platform.held { background: #8fb6ec; }
+:root[data-shade="dark"] .platform-picture .pp-platform.add.held { background: none; border-color: #8fb6ec; }
+.platform-picture .pp-platform { touch-action: none; }
+.platform-picture .pp-platform.moving { opacity: 0.4; }
+.platform-picture .pp-slot.drop { background: var(--tint); border-radius: 2px; }
+.platform-picture .pp-slot.drop.over { background: color-mix(in srgb, var(--text) 25%, var(--bg)); }
+.platform-picture .pp-platform.isl-a { align-self: flex-end; height: 8px; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.platform-picture .pp-platform.isl-b { align-self: flex-start; height: 8px; border-top-left-radius: 0; border-top-right-radius: 0; }
 .platform-picture .pp-head { display: flex; justify-content: flex-end; margin-bottom: 2px; }
 .platform-picture .pp-head .btn.icon.mini svg { width: 14px; height: 14px; }
 /* T-3962: the track chip after a stop's name, and its list of each way's choices */

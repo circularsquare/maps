@@ -2701,9 +2701,32 @@ impl TrackWorld {
         }
     }
 
+    /// T-4829: the constructed stations with sides held until Construct that `op` sets (a Station edit at any depth of
+    /// Batches: Construct with a held way nests one, `plan_ops`), each once at the stop node its spread is counted at
+    /// (`spread_node`; the edit may set only another), with the built price of its spread now (`spread_split`'s `built`);
+    /// empty unless one has held sides, so most edits cost nothing here.
+    fn held_spreads(&self, op: &Op) -> Vec<(u32, f64)> {
+        fn walk(net: &Network, op: &Op, out: &mut Vec<u32>) {
+            match op {
+                Op::Batch(v) => v.iter().for_each(|o| walk(net, o, out)),
+                Op::Station { node, .. } if net.station_built(*node) && net.station_planned(*node) => {
+                    let n = net.spread_node(*node);
+                    if !out.contains(&n) {
+                        out.push(n);
+                    }
+                }
+                _ => {}
+            }
+        }
+        let mut nodes = vec![];
+        walk(&self.net, op, &mut nodes);
+        nodes.into_iter().map(|n| (n, self.net.spread_split(n).1)).collect()
+    }
+
     /// `service`: rebuild the services the edit touches (every real edit; a `trial` skips it).
     fn commit_with(&mut self, op: Op, checked: bool, service: bool) -> Result<(EditResult, Op), Vec<Issue>> {
         let (cost_before, built_before) = self.net.total_and_built_cost();
+        let held = self.held_spreads(&op);
         let ahead = service.then(|| self.ahead(Some(&op)));
         let (inv, t, der) = self.apply_checked(op, checked)?;
         let dirty = match ahead {
@@ -2712,7 +2735,10 @@ impl TrackWorld {
         };
         let (cost_after, built_after) = self.net.total_and_built_cost();
         // below a millionth of a dollar is rounding from re-summing the same shapes (T-624)
-        let charge = if built_after - built_before > 1e-9 { built_after - built_before } else { 0.0 };
+        // T-4829: a spread a held change takes away (an island taken back to side platforms) refunds nothing against the rest of the batch
+        let refund: f64 = held.iter().map(|&(n, b)| (b - self.net.spread_split(n).1).max(0.0)).sum();
+        let rise = built_after - built_before + refund;
+        let charge = if rise > 1e-9 { rise } else { 0.0 };
         Ok((EditResult { dirty, cost_before, cost_after, built_before, built_after, charge }, inv))
     }
 

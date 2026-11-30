@@ -764,8 +764,9 @@ impl Network {
                 }
             }
         }
-        // T-3976: room to push the tracks apart for its platforms between them
-        if let Err(i) = self.station_spread(n) {
+        // T-3976: room to push the tracks apart for its platforms between them (T-4829: as laid now and as Construct will
+        // lay them, so Construct never meets a spread with no room it took on)
+        if let Err(i) = self.station_spread(n).and_then(|_| if self.station_planned(n) { self.station_spread_as(n, true) } else { Ok(vec![]) }) {
             out.push(i);
         }
         // and not so as to take it from a station near it: a platform in another station's S zone leaves that spread no room

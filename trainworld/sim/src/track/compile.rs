@@ -351,6 +351,12 @@ impl Network {
         (0..self.edge_count() as u32).filter(|&e| self.edge_ok(e) && (!self.edge_built[e as usize] && !self.edge_off[e as usize] || self.edge_planned(e))).collect()
     }
 
+    /// The stations Construct All builds: those still in the blueprint and not switched off, and T-4829 constructed ones
+    /// with platform sides held until Construct (`station_planned`).
+    pub fn blueprint_stations(&self) -> Vec<u32> {
+        (0..self.node_count() as u32).filter(|&n| self.node_ok(n) && self.platform_len(n) > 0 && (!self.station_built(n) && !self.station_off(n) || self.station_built(n) && self.station_planned(n))).collect()
+    }
+
     /// Path entry `p` runs on constructed track: its piece is constructed and its track is not still in the blueprint.
     pub fn entry_built(&self, p: PathEntry) -> bool {
         let e = path_edge(p);

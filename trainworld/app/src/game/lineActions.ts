@@ -209,7 +209,7 @@ export async function addAllPassedSelected() {
 export async function constructBlueprints() {
   const w = world.peek();
   const items = w ? await blueprintQuote(w.version, true) : null;
-  if (!items?.some((r) => r.cost > 0)) return;
+  if (!items?.length) return;
   const a = await edit({ op: "constructAll" });
   if (a.ok) say(t("lineActions.constructed", { cost: money(a.charge * 1e6) }));
 }

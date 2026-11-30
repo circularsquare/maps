@@ -735,6 +735,11 @@ impl Network {
         let tracks = if self.beside_planned(n) { (self.station_base_price(n, &wet) - self.station_base_built(n, &wet)).max(0.0) } else { 0.0 };
         tracks + (all - built).max(0.0)
     }
+    /// T-4829: constructed station `n` has platform sides held until Construct, and is its station's first stop node (where its
+    /// price, the spread's included, is counted), so the blueprint lists it once.
+    pub(super) fn plan_row(&self, n: usize) -> bool {
+        self.station_planned(n as u32) && self.spread_node(n as u32) == n as u32
+    }
     /// T-4085: `station_price` as built: a station by its node's axis beside a track still in the blueprint (single
     /// track given a second) is priced on its constructed tracks, the difference paid on Construct. T-3976: and its
     /// spread on the tracks laid now.

@@ -43,7 +43,7 @@ import { ComplexMap } from "./ComplexMap";
 import { ClosestStations } from "./ClosestStations";
 import { PurposeSplit } from "./PurposeSplit";
 import { StationUpgrades, TerminalButton } from "./StationUpgrades";
-import { PlatformPicture, pictureStations, usePicture, type Picture } from "./PlatformPicture";
+import { PlatformPicture, pictureHeld, pictureStations, usePicture, type Picture } from "./PlatformPicture";
 import { FareZoneRow } from "../FareZoneParts";
 import { fareAreas } from "../../game/fareZonePaint";
 
@@ -282,7 +282,8 @@ export function StationInspector({ id }: { id: string }) {
       )}
       {asComplex && <div class="sub muted">{tr("stationInspector.complexOfN", { count: members.length })}</div>}
       {linking.value === id && <p class="muted">{tr(mobileDevice() ? "stationInspector.linkingTouch" : "stationInspector.linking", { distance: roughDistance(LINK_MAX_M) })}</p>}
-      {!asComplex && !s.built && <Actions><button class="btn text" onClick={construct}>{tr(s.port ? "stationInspector.constructPort" : "stationInspector.constructStation")}</button></Actions>}
+      {/* T-4829: and a constructed one with platform edges that change only when it is constructed */}
+      {!asComplex && (!s.built || (pic && pictureHeld(pic, nodes))) && <Actions><button class="btn text" onClick={construct}>{tr(s.port ? "stationInspector.constructPort" : "stationInspector.constructStation")}</button></Actions>}
       {/* T-3419: a port takes the waiting room only; in a complex view its upgrades are the complex's */}
       {(!s.port || !asComplex) && <div class="h">{tr("stationUpgrades.group")}</div>}
       {(!s.port || !asComplex) && <StationUpgrades s={s} members={asComplex ? members : undefined} />}

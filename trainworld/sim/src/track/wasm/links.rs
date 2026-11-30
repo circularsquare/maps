@@ -1,6 +1,7 @@
 //! Station links, deleting, constructing and what removing track costs.
 
 use super::*;
+use crate::track::net::{face_plan, face_planned, PlatformAt};
 use crate::track::upgrades;
 
 #[wasm_bindgen]
@@ -366,8 +367,15 @@ impl TrackApi {
         }
         for n in self.stop_nodes(stations) {
             if let Some(mut d) = net.station_data(n) {
-                if !d.built {
+                // T-4829: and the platform sides held until Construct on a constructed one, laid now
+                let planned = d.at.all().any(|p| matches!(p, PlatformAt::On { face, .. } if face_plan(*face) != 0));
+                if !d.built || planned {
                     d.built = true;
+                    for p in d.at.all_mut() {
+                        if let PlatformAt::On { face, .. } = p {
+                            *face = face_planned(*face);
+                        }
+                    }
                     ops.push(Op::Station { node: n, data: Some(d) });
                 }
             }
@@ -401,8 +409,7 @@ impl TrackApi {
     /// Construct the whole blueprint except what is switched off (T-333).
     pub fn construct_all(&mut self) -> u32 {
         let net = &self.w.net;
-        let edges = net.blueprint_edges();
-        let stations: Vec<u32> = (0..net.node_count() as u32).filter(|&n| net.node_ok(n) && net.platform_len(n) > 0 && !net.station_built(n) && !net.station_off(n)).collect();
+        let (edges, stations) = (net.blueprint_edges(), net.blueprint_stations());
         let mut buses = net.bus_lines();
         buses.extend(net.ferry_lines());
         self.construct_with_buses(&edges, &stations, &buses)

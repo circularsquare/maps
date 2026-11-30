@@ -534,8 +534,7 @@ impl TrackApi {
         let mut rows = self.w.net.blueprint_cost_items();
         if !rows.is_empty() && self.w.svc.lines.iter().any(|s| s.ok && !s.running) {
             let net = &self.w.net;
-            let edges = net.blueprint_edges();
-            let stations: Vec<u32> = (0..net.node_count() as u32).filter(|&n| net.node_ok(n) && net.platform_len(n) > 0 && !net.station_built(n) && !net.station_off(n)).collect();
+            let (edges, stations) = (net.blueprint_edges(), net.blueprint_stations());
             let mut buses = net.bus_lines();
             buses.extend(net.ferry_lines());
             let ops = self.construct_ops(&edges, &stations, &buses);

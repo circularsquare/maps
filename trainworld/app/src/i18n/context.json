@@ -2288,6 +2288,8 @@
   "stationInspector.useBoth": "Hover on a platform edge in the station view's track picture when riders board and disembark there; a click changes what the edge is for.",
   "stationInspector.useBoard": "Hover on a platform edge in the station view's track picture when riders only board there (the Spanish solution: one side of the track to get on, the other to get off).",
   "stationInspector.useAlight": "Hover on a platform edge in the station view's track picture when riders only disembark there (the Spanish solution).",
+  "stationInspector.dragEdge": "Second line of the hover on a platform edge in the station view's track picture: dragging it to the other side of its track moves the platform there (between two tracks it makes an island).",
+  "stationInspector.heldEdge": "Last line of the hover on a platform edge in the station view's track picture that a built station gains or loses only when Construct is clicked (the tracks move then).",
   "stationInspector.needsPlatform": "Hover on the only platform in the station view's track picture, and the notice when it is clicked: it cannot be removed (Remove station does that).",
   "stationInspector.joinStation": "Button in a station view under the platform picture: the next station clicked (within 300 m) becomes one station with this one, under its name.",
   "stationInspector.copyLayout": "Button in a station view beside Join to station: the station tool is picked and set to this station's platform kind, track count and length, to place another like it.",

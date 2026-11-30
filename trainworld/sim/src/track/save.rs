@@ -252,9 +252,10 @@ pub const BLOCKS: [&[u8; 4]; 54] = [b"LUI1", b"LNK1", b"LAU1", b"LHS1", b"LBS1",
 /// Level 56 (T-4775) adds no bytes: TWT7 body level 11 holds tracks whose way is the player's, a bit in their joins (`SET_LEVEL`).
 /// Level 57 (T-3977) adds no block: a platform's face byte holds what each of its edges is for (`USES_LEVEL`).
 /// Level 58 (T-4727): TWT7 body level 12, single track's base offset (`OFFSET_LEVEL`).
+/// Level 59 (T-4829) adds no block: a platform's face byte holds the sides it is to have once Construct runs (`PLANS_LEVEL`).
 /// `LEVEL` is the newest level's own constant, so a tree that lands after another one on the same number conflicts here and
 /// renumbers its one constant (and the app's `SAVE_LEVEL`, saveFile.ts).
-pub const LEVEL: u32 = OFFSET_LEVEL;
+pub const LEVEL: u32 = PLANS_LEVEL;
 /// T-3980: the level that added the `LXS1` block (a rail line on exact stops). Nothing branches on it: a save without the block
 /// has no exact line.
 pub const EXACT_STOPS_LEVEL: u32 = 50;
@@ -278,6 +279,9 @@ pub const SET_LEVEL: u32 = 56;
 pub const USES_LEVEL: u32 = 57;
 /// T-4727: the level of TWT7 body level 12, a track's base offset. Nothing branches on it: the body level says.
 pub const OFFSET_LEVEL: u32 = 58;
+/// T-4829: the level that gave bits 6 and 7 of an `LFC1` face a meaning (the sides held until Construct, `face_plan`).
+/// Nothing branches on it: a face without them holds nothing.
+pub const PLANS_LEVEL: u32 = 59;
 /// T-3759: the last level from before stations could be unbound from their complex's name; a typed
 /// station there showed its own name, so loading one makes such a station unbound (the app's pass).
 pub const OLD_BOUND_NAMES: u32 = 26;
@@ -3599,7 +3603,7 @@ mod tests {
         for tag in &written {
             assert!(BLOCKS.iter().any(|b| &b[..] == tag.as_bytes()), "block {tag} is written but not in BLOCKS");
         }
-        assert_eq!((LEVEL, BLOCKS.len()), (58, 54), "a new block raises LEVEL: raise it, then update this pin");
+        assert_eq!((LEVEL, BLOCKS.len()), (59, 54), "a new block raises LEVEL: raise it, then update this pin");
     }
 
     /// T-4550 (level 44): the moved trains' block follows the held rows' (T-3742, level 43). A level 43 save loads whole at

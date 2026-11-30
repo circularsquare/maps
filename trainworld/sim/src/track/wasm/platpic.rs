@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::track::compile::{TrackId, WAY_AB, WAY_BA};
-use crate::track::net::{face_use, path_dir, path_edge, with_face_use, LoopKind, PlatformAt, PlatformId, PlatformWay, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
+use crate::track::net::{face_plan, face_planned, face_use, path_dir, path_edge, with_face_plan, with_face_use, LoopKind, PlatformAt, PlatformId, PlatformWay, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
 use std::f64::consts::PI;
 
 /// One track across the picture.
@@ -21,6 +21,8 @@ struct Row {
     /// Across the picture, m, up positive.
     lat: f64,
     /// T-3977: its platform's edges, `edge_state` of the one above the track plus 4 times the one below; 0 for none.
+    /// T-4829: as Construct will leave them, plus 16 where the edge above is held until Construct (to be laid or taken
+    /// away), 32 the one below.
     edges: u8,
     lines: Vec<u32>,
 }
@@ -54,7 +56,8 @@ impl TrackApi {
     /// platform (US$M, `station_tracks_cost`; 0 for a blueprint or any other), row count, then per
     /// track (up first): piece, track key, way (1 right, 2 left, 3 both), platform id (-1 none), x, y (world), across
     /// (m, up positive), line count, its platform's edges (T-3977: the one above the track's state, 0 none, 1 both
-    /// ways, 2 boarding only, 3 disembarking only, plus 4 times the one below's) and the lines stopping beside it. A station on single track with a passing loop
+    /// ways, 2 boarding only, 3 disembarking only, plus 4 times the one below's; T-4829: as Construct will leave them, plus
+    /// 16 where the one above is held until Construct, 32 the one below) and the lines stopping beside it. A station on single track with a passing loop
     /// has two rows on its one track, one each way. Empty for no station, a port or a BRT station.
     pub fn station_picture(&self, node: u32) -> Vec<f64> {
         let net = &self.w.net;
@@ -110,8 +113,10 @@ impl TrackApi {
     /// its first number): `up` and `down` each 0 for no edge on that side of its track, 1 riders board and disembark,
     /// 2 only board, 3 only disembark (the Spanish solution: one side to get off, the other to get on). A platform with
     /// no edge is no platform, so both 0 and a platform from before faces (it has none) are refused. A side with no edge
-    /// before gets one, which spreads the tracks beside as any face does (`station_spread`, refused where there is no room,
-    /// charged on a built station as the spread's price, a final edit, T-3977: one that only changes what an edge is for is undoable). No rule reads what an edge is for yet (decision 22).
+    /// before gets one, which spreads the tracks beside as any face does (`station_spread`, refused where there is no room).
+    /// T-4829: on a constructed station a change of sides moves built track, so it is held until Construct (`face_plan`),
+    /// which lays it and charges its spread; sides set back to those laid drop the plan. Always an undoable edit, uncharged.
+    /// No rule reads what an edge is for yet (decision 22).
     pub fn set_platform_edges(&mut self, node: u32, platform: u32, right: f64, up: u8, down: u8) -> u32 {
         let net = &self.w.net;
         let id = PlatformId(platform);
@@ -135,6 +140,18 @@ impl TrackApi {
         }
         // (the face is kept against the fixed axis, the piece's left and right where it runs that way)
         let new = net.face_on_piece(piece, mid, new);
+        // T-4829: a constructed station keeps the sides laid now until Construct, each edge laid now or planned with the use asked
+        // for (a laid edge going away keeps its own)
+        let new = if old.built && new & FACE_SIDES != face & FACE_SIDES {
+            let laid = face & FACE_SIDES;
+            let uses = [false, true].iter().fold(laid, |f, &r| {
+                let bit = if r { FACE_RIGHT } else { FACE_LEFT };
+                with_face_use(f, r, if new & bit != 0 { face_use(new, r) } else if laid & bit != 0 { face_use(face, r) } else { 0 })
+            });
+            with_face_plan(uses, new & FACE_SIDES)
+        } else {
+            new
+        };
         if new == face {
             return 0;
         }
@@ -148,10 +165,8 @@ impl TrackApi {
             (PlatformWay::Extra, Some(i)) if i < d.at.extra.len() => d.at.extra[i] = at,
             _ => return self.refuse(Issue::NoSuchNode { node }),
         }
-        let built = d.built;
-        let op = Op::Station { node, data: Some(d) };
-        // a built station pays for the spread an edge makes; only what an edge is for changes nothing and can be taken back
-        if built && new & FACE_SIDES != face & FACE_SIDES { self.run_charged(op) } else { self.run(op) }
+        // (nothing moves until Construct on a constructed station, which pays the spread then)
+        self.run(Op::Station { node, data: Some(d) })
     }
 }
 
@@ -292,8 +307,10 @@ impl TrackApi {
             });
             if let Some((piece, mid, face)) = at {
                 let up_is_left = up_is_piece_left(net, piece, mid, right);
-                let f = net.face_on_piece(piece, mid, face);
-                r.edges = edge_state(f, !up_is_left) + 4 * edge_state(f, up_is_left);
+                // T-4829: drawn as Construct will leave it, each edge to be laid or taken away then marked
+                let (f, laid) = (net.face_on_piece(piece, mid, face_planned(face)), net.face_on_piece(piece, mid, face));
+                let held = |right_side: bool| face_plan(face) != 0 && (edge_state(f, right_side) == 0) != (edge_state(laid, right_side) == 0);
+                r.edges = edge_state(f, !up_is_left) + 4 * edge_state(f, up_is_left) + 16 * held(!up_is_left) as u8 + 32 * held(up_is_left) as u8;
             }
         }
         rows
