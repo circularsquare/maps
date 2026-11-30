@@ -12,5 +12,19 @@
     "text": "I applied your 11-29 crossover rule (\"the highest speed that fits, up to the tracks own speed\") to the S a station spread lays (T-4940): where the full-speed S does not fit, lay the fastest S that fits and slow only trains on the moved tracks. Say if you meant that rule for drawn crossovers only.",
     "since": "2026-11-30",
     "by": "maps-26"
+  },
+  {
+    "id": "a-2026-11-30-3",
+    "title": "Exact stops strings",
+    "text": "Exact stops (T-4896, on master, not yet on 8800): toggle \"Exact stops\", its hover \"List each stop in the order trains reach it, out and back\". Your toggle rule says start with a verb, so I would make the toggle \"Use exact stops\". OK, or other words?",
+    "since": "2026-11-30",
+    "by": "maps-26"
+  },
+  {
+    "id": "a-2026-11-30-4",
+    "title": "Rail waypoint strings",
+    "text": "Rail waypoints line tool (T-4929): \"Add waypoint\" (reused from ferries) on Shift over a track; new \"Click to remove the waypoint\" (hover on a waypoint dot); new \"No route passes this track.\" (refusal). Text acknowledged, or other words?",
+    "since": "2026-11-30",
+    "by": "maps-26"
   }
 ]
