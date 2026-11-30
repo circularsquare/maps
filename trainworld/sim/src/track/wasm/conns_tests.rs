@@ -486,3 +486,125 @@ fn t4674_the_parting_with_flyovers_on() {
     assert!([0, 3].iter().all(|&s| mates(&a, q, s, end).len() == 1), "each outer track joined once");
     assert_eq!(a.w.net.slot_ways(q), vec![WAY_BA, WAY_BA, WAY_AB, WAY_AB]);
 }
+
+/// Whether any two moves at node `n` cross each other (same check `capacity::move_conflicts` runs).
+fn has_crossing_move(a: &TrackApi, n: u32) -> bool {
+    let nt = a.w.net.node_compiled(n);
+    let side = a.w.net.node_ports[n as usize].side;
+    let pos_pair = |(i, j): (u8, u8)| {
+        let (x, y) = (&nt.ends[i as usize], &nt.ends[j as usize]);
+        if side[x.port as usize] == 0 { (x.pos, y.pos) } else { (y.pos, x.pos) }
+    };
+    let ps: Vec<(f32, f32)> = nt.moves.iter().copied().map(pos_pair).collect();
+    ps.iter().enumerate().any(|(i, x)| ps[i + 1..].iter().any(|y| (x.0 - y.0) * (x.1 - y.1) < 0.0))
+}
+
+/// T-4993 (T-4758 stage G, "the other way round"): 4 tracks drawn on from a double's end carry the double's two tracks
+/// into the middle two and start the outer two from the nearest same-way track, giving B B A A (RHT) / A A B B (LHT)
+/// with no flat crossing, even with an off-centre pointer. Save/load and undo/redo keep it.
+#[test]
+fn t4993_quad_drawn_from_a_doubles_end() {
+    for rh in [true, false] {
+        let mut a = TrackApi::new(-73.985, 40.758, rh);
+        a.set_cash(1e9);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let end = node_near(&a, 3000.0, 0.0);
+        let d = piece(&a, node_near(&a, 0.0, 0.0), end);
+        let before = a.save();
+        // off-centre pointer north of the end: the quad still lines up on the double's tracks
+        a.set_route_join(&[3000.0, 5.0, f64::NAN, f64::NAN]);
+        assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+        let q = piece_to(&a, end, 5000.0, 0.0);
+        let (left_w, right_w) = if rh { (WAY_BA, WAY_AB) } else { (WAY_AB, WAY_BA) };
+        assert_eq!(a.w.net.slot_ways(q), vec![left_w, left_w, right_w, right_w], "rh {rh}: grouped by direction");
+        assert!(a.w.net.piece_own_ways(q), "rh {rh}: drawn with its voted arrows");
+        assert!(a.w.net.edge_recs[q as usize].recs().iter().all(|r| !r.set), "rh {rh}: no way set");
+        let mut want = if rh {
+            vec![((q, 0), (d, 0)), ((q, 1), (d, 0)), ((d, 1), (q, 2)), ((d, 1), (q, 3))]
+        } else {
+            vec![((d, 0), (q, 0)), ((d, 0), (q, 1)), ((q, 2), (d, 1)), ((q, 3), (d, 1))]
+        };
+        want.sort();
+        assert_eq!(moves(&a, end), want, "rh {rh}");
+        assert!(!has_crossing_move(&a, end), "rh {rh}: no flat crossing");
+        let after = a.save();
+        let mut c = api_like(&a);
+        assert!(c.load(&after));
+        assert_eq!(moves(&c, end), want, "rh {rh}: loaded");
+        assert_eq!(c.w.net.slot_ways(q), vec![left_w, left_w, right_w, right_w], "rh {rh}: loaded ways");
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_eq!(a.save(), before, "rh {rh}: undone to the bytes");
+        assert_eq!(a.redo(), 0, "{}", a.issues());
+        assert_eq!(moves(&a, end), want, "rh {rh}: redone");
+    }
+}
+
+/// T-4993: 4 tracks drawn the other way (from open ground to a double's end), and with flyovers on: same B B A A and
+/// no flat crossing.
+#[test]
+fn t4993_quad_drawn_to_a_doubles_end_and_with_flyovers() {
+    for fly in [false, true] {
+        let mut a = api();
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let end = node_near(&a, 3000.0, 0.0);
+        let d = piece(&a, node_near(&a, 0.0, 0.0), end);
+        assert_eq!(a.add_route(&ends(free(5000.0, 0.0), at_node(&a, end)), &[], 4, fly), 0, "{}", a.issues());
+        let q = piece(&a, node_near(&a, 5000.0, 0.0), end);
+        // q runs east to west (a to b), so slots 0..3 from its left (south to north) are eastbound, eastbound, westbound, westbound
+        assert_eq!(a.w.net.slot_ways(q), vec![WAY_BA, WAY_BA, WAY_AB, WAY_AB], "fly {fly}");
+        let mut want = vec![((q, 3), (d, 0)), ((q, 2), (d, 0)), ((d, 1), (q, 1)), ((d, 1), (q, 0))];
+        want.sort();
+        assert_eq!(moves(&a, end), want, "fly {fly}");
+        assert!(!has_crossing_move(&a, end), "fly {fly}: no flat crossing");
+    }
+}
+
+/// T-4993: 4 tracks drawn off a node where two doubles already meet converts the node first so the doubles' moves stay,
+/// and the 4 tracks still come out B B A A with no crossing among their own moves.
+#[test]
+fn t4993_quad_off_a_double_joint_keeps_the_doubles_moves() {
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let j = node_near(&a, 3000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, j), free(5000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let old = moves(&a, j);
+    assert_eq!(a.add_route(&ends(at_node(&a, j), free(5000.0, 700.0)), &[], 4, false), 0, "{}", a.issues());
+    let q = piece_to(&a, j, 5000.0, 700.0);
+    assert_eq!(a.w.net.slot_ways(q), vec![WAY_BA, WAY_BA, WAY_AB, WAY_AB]);
+    let now = moves(&a, j);
+    let kept: Vec<_> = now.iter().copied().filter(|m| m.0 .0 != q && m.1 .0 != q).collect();
+    assert_eq!(kept, old, "the doubles' moves stay");
+    assert_eq!(now.iter().filter(|m| m.0 .0 == q || m.1 .0 == q).count(), 4, "all 4 tracks of the quad connect");
+}
+
+/// T-4993: 3 tracks drawn on from a double's end: the double's two tracks carry on into two adjacent tracks, and the
+/// third (two-way) track pairs with both tracks of the double, keeping its two-way way.
+#[test]
+fn t4993_triple_drawn_from_a_doubles_end() {
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let end = node_near(&a, 3000.0, 0.0);
+    let d = piece(&a, node_near(&a, 0.0, 0.0), end);
+    assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 0.0)), &[], 3, false), 0, "{}", a.issues());
+    let t = piece_to(&a, end, 5000.0, 0.0);
+    assert_eq!(a.w.net.slot_ways(t), vec![WAY_AB | WAY_BA, WAY_BA, WAY_AB]);
+    let mut want = vec![((t, 0), (d, 0)), ((d, 1), (t, 0)), ((t, 1), (d, 0)), ((d, 1), (t, 2))];
+    want.sort();
+    assert_eq!(moves(&a, end), want);
+}
+
+/// T-4993: 4 tracks drawn on from a dead-end station at a double's end (`end_station_shift` puts a stub past the
+/// station): the stub's new end still widens into B B A A with no flat crossing.
+#[test]
+fn t4993_quad_drawn_from_a_doubles_station_end() {
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let end = node_near(&a, 3000.0, 0.0);
+    let (x, y) = (a.w.net.node_x[end as usize], a.w.net.node_y[end as usize]);
+    assert_eq!(a.add_station(1, end, x, y, 200, "S".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+    let q = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_recs[e as usize].n() == 4).unwrap();
+    let stub_end = a.w.net.edge_a[q as usize];
+    assert_eq!(a.w.net.slot_ways(q), vec![WAY_BA, WAY_BA, WAY_AB, WAY_AB]);
+    assert!(!has_crossing_move(&a, stub_end), "no flat crossing at the shifted end");
+}

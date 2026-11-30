@@ -9,6 +9,8 @@
 //! in any order need no carrying, and such pairs are left out when a save is written (`live_conns`).
 
 use super::*;
+use crate::track::compile::{default_way, WAY_AB, WAY_BA};
+use crate::track::params::TRACK_PITCH_M;
 use crate::track::tracks::{Join, Tracks};
 
 /// A track end at a node as the connection rules read it.
@@ -59,6 +61,18 @@ pub struct BundlePick {
     pub w: usize,
     /// The slots picked, left to right looking out along the drawn piece, each with its place there (m left of the node).
     pub slots: Vec<(usize, f64)>,
+}
+
+/// T-4993 (T-4758 stage G, "the other way round"): the connections when a piece of `k` tracks is drawn from a node where
+/// the one piece across has fewer (`Network::bundle_widen`).
+#[derive(Clone, Debug)]
+pub struct BundleWiden {
+    /// The narrower piece and its end at the node (0 a, 1 b).
+    pub edge: u32,
+    pub w: usize,
+    /// `(drawn_i, their_slot)` pairs: `drawn_i` is the drawn track's index left to right looking out along the route
+    /// (`0..k`), `their_slot` the slot on `edge`.
+    pub pairs: Vec<(usize, usize)>,
 }
 
 /// What converting a node changes: the pieces whose tracks get ids (their whole new tracks) and the node's pairs.
@@ -264,6 +278,93 @@ impl Network {
         cand.truncate(k);
         cand.sort_by(|&a, &b| place[b].total_cmp(&place[a]));
         Some(BundlePick { edge: e, w, slots: cand.into_iter().map(|s| (s, place[s])).collect() })
+    }
+
+    /// T-4993 (T-4758 stage G, "the other way round"): when a piece of `k` tracks (3 or more, end `drawn_w` at `n`) is
+    /// drawn out of node `n` along heading `th` and the one piece across has fewer tracks, its active tracks carry on
+    /// into the drawn tracks nearest them (centred on theirs, left to right, ties toward `lean`, else running side),
+    /// and each other drawn track pairs with the nearest same-way track of the piece across.
+    pub fn bundle_widen(&self, n: u32, th: f64, k: usize, drawn_w: usize, lean: f64) -> Option<BundleWiden> {
+        if !self.node_ok(n) || k < 3 {
+            return None;
+        }
+        let p = self.node_ports[n as usize];
+        let out = |c: u32| {
+            let (e, w) = (c >> 1, c & 1);
+            let (pcs, len) = (self.edge_pieces(e), self.edge_len[e as usize]);
+            (!pcs.is_empty()).then(|| if w == 0 { geom::pos_at(pcs, 0.0).2 } else { geom::pos_at(pcs, len).2 + std::f64::consts::PI })
+        };
+        let across: Vec<usize> = (0..p.n as usize).filter(|&j| out(p.end[j]).is_some_and(|h| (h - th).cos() < 0.0)).collect();
+        let [j] = across[..] else { return None };
+        let (e, w) = (p.end[j] >> 1, (p.end[j] & 1) as usize);
+        let recs = self.edge_recs[e as usize].recs();
+        let count = recs.len();
+        if count == 0 || count >= k {
+            return None;
+        }
+        let ways = self.slot_ways(e);
+        let (out_t, in_t) = if w == 0 { (WAY_AB, WAY_BA) } else { (WAY_BA, WAY_AB) };
+        let mut place = vec![0.0f64; count];
+        for t in self.piece_tracks(e) {
+            let tr = self.track(t);
+            if let Some(s) = recs.iter().position(|q| q.key == tr.key) {
+                place[s] = if w == 1 { tr.off as f64 } else { -(tr.off as f64) };
+            }
+        }
+        struct Their {
+            slot: usize,
+            place: f64,
+            arrive: bool,
+            leave: bool,
+        }
+        let mut theirs: Vec<Their> = (0..count)
+            .filter(|&s| recs[s].join[w] != Join::Loose)
+            .map(|s| Their { slot: s, place: place[s], arrive: ways[s] & in_t != 0, leave: ways[s] & out_t != 0 })
+            .collect();
+        if theirs.is_empty() {
+            return None;
+        }
+        theirs.sort_by(|a, b| b.place.total_cmp(&a.place));
+        let drawn_place: Vec<f64> = (0..k).map(|i| ((k as f64 - 1.0) / 2.0 - i as f64) * TRACK_PITCH_M).collect();
+        let mid = (theirs[0].place + theirs[theirs.len() - 1].place) / 2.0;
+        let prefer = if lean != 0.0 { lean } else if self.right_hand { -1.0 } else { 1.0 };
+        let mut carry: Vec<usize> = (0..k).collect();
+        carry.sort_by(|&a, &b| {
+            let (da, db) = ((drawn_place[a] - mid).abs(), (drawn_place[b] - mid).abs());
+            if (da - db).abs() < 1e-3 { (drawn_place[b] * prefer).total_cmp(&(drawn_place[a] * prefer)) } else { da.total_cmp(&db) }
+        });
+        carry.truncate(theirs.len());
+        carry.sort_unstable();
+        let mut pairs: Vec<(usize, usize)> = carry.iter().enumerate().map(|(idx, &di)| (di, theirs[idx].slot)).collect();
+        let (out_d, in_d) = if drawn_w == 0 { (WAY_AB, WAY_BA) } else { (WAY_BA, WAY_AB) };
+        for i in 0..k {
+            if carry.contains(&i) {
+                continue;
+            }
+            let slot = if drawn_w == 0 { i } else { k - 1 - i };
+            let way = default_way(k, slot, self.right_hand);
+            let (d_arrive, d_leave) = (way & in_d != 0, way & out_d != 0);
+            let at = drawn_place[i];
+            let nearest = |fits: &dyn Fn(&Their) -> bool| {
+                theirs.iter().filter(|t| fits(t)).min_by(|a, b| {
+                    let (da, db) = ((a.place - at).abs(), (b.place - at).abs());
+                    if (da - db).abs() < 1e-3 { (b.place * prefer).total_cmp(&(a.place * prefer)) } else { da.total_cmp(&db) }
+                })
+            };
+            if d_arrive {
+                if let Some(t) = nearest(&|t| t.leave) {
+                    pairs.push((i, t.slot));
+                }
+            }
+            if d_leave {
+                if let Some(t) = nearest(&|t| t.arrive) {
+                    if !pairs.contains(&(i, t.slot)) {
+                        pairs.push((i, t.slot));
+                    }
+                }
+            }
+        }
+        Some(BundleWiden { edge: e, w, pairs })
     }
 
     /// T-4913: node `n`'s track ends as compiled, each with its piece, slot and piece end (0 a, 1 b); `drawn` the pieces

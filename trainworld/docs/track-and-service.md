@@ -1063,7 +1063,12 @@ single's speed comes from its S (`s_cap`, as a drawn crossover's). So a double d
 the middle two, and a second double there takes the outer two, parting into two singles, the far one over the first
 double; stage E then gives the 4 tracks B B A A from the left. That crossing is not held as a flat junction: each
 single's end lies on its own track at the node (`linked_onto`), so no conflict is counted there (T-3969 builds it).
-A crossover's single, which lies on the track it is linked onto, is no target. A track of a bundle whose way is changed later (Reverse, an A A station) is paired at the
+A crossover's single, which lies on the track it is linked onto, is no target. **From a narrower end** (T-4993,
+`Network::bundle_widen`): a route of 3 or more tracks drawn from a node where the one piece across has fewer (including
+a dead-end station's shifted stub) carries that piece's active tracks on left to right into the drawn tracks nearest
+their middle (ties toward the side the route leaves to, else the running side), and pairs each remaining drawn track
+with the nearest same-way track across (both ways for a two-way track), written as explicit pairs (`Join::Auto`). So 4
+tracks from a double's end come out A A B B (B B A A in right-hand running) with no flat crossing. A track of a bundle whose way is changed later (Reverse, an A A station) is paired at the
 junctions its ends reach with every end across that `Auto` connects there, ways aside (T-4949), so it is fed as at an old
 save's junction; the pairs the node has stay. Flyovers and Rebuild lay pieces without ids, which meet the ends across by the rule below
 (T-4914). A body level 7 link becomes ids and a pair on load. **Partners** follow one rule whenever tracks are laid or ways change
