@@ -20,29 +20,18 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4715 [P3] {L:trams} Tram stop past a junction offers only the reverse direction
   - Context: Cause found (notes/T-4715.md): a line stopping at one platform of a staggered pair can't also reach its partner, and the tap is refused. Decided 11-29 (orchestrator): tapping the partner switches that direction's stored platform to it, one stop. Built on T-4772's platform picks.
   - Goal: Tapping the partner platform of a staggered pair on a line moves that direction's stop to it; the Nagasaki case adds.
-- T-4721 [P3] {L:region-redraws} Commutes across a zone line never walk (taking, 2026-11-29, agent t4721)
-  - Context: The car across a zone line now drives as the local car does (her 11-29 yes): the Tzeachten reserve's rail share fell from 33% to 11%. Commutes across a line still choose only rail or car, so short ones skip the walking local commutes take.
-  - Goal: Commutes across a zone line walk under the local walk reach as local commutes do, checked on the Tzeachten reserve.
 - T-4724 [P3] {L:station-placement} Station name dots missing while placing a station
   - Context: Cause found and fixed on master (63ad06282): a failed regions.json or lines.json load was cached for the page, so real-station rings stayed off. Left: the Japanese Safari player (or another) confirms rings return on this build; if not, check Safari handling of patientFetch's rebuilt Response.
   - Goal: She or another Safari player sees the rings back on the next build.
-- T-4727 [P1] {L:track-drawing} {after:T-4826} Single track off a double can't branch straight
+- T-4727 [P1] {L:track-drawing} Single track off a double can't branch straight
   - Context: A player on Discord (11-27, with pictures): branching a single track off a double, the helper circle is tangent to the double's centreline, not the one track's, so a straight branch can't be built; making the first segment look straight costs speed and bends the second. Track rework may change this. Reach: anyone branching off double track.
   - Goal: A branch leaves the track it starts on, straight when drawn straight.
-- T-4754 [P2] {L:track-drawing} Track levels in 0.2 steps
+- T-4754 [P2] {L:track-drawing} Track levels in 0.2 steps (taking, 2026-11-29, agent levels-fifths)
   - Context: Stage 1 built in tree t4754 (11-30): heights saved in fifths (save level 50), prices blend between the two levels, a flat 0.4 or 0.6 is refused over water. Left: the NYC figure diff, the 0.2 step control (shift-click in Any level), labels and colours, tracing and rebuild taking fifths, docs, the server save check.
   - Goal: A climb passes junctions in 0.2 steps; NYC figures identical
 - T-4758 [P1] {L:track-rework} Track rework design for 0.5
   - Context: You, 11-29 ~22:10: "absolutely single track is only real unit". Plan reworked so every rule is per track: connections saved track to track, stations across any adjacent tracks, platforms that take room, any count under Advanced. All track configuration is in 0.5 (your 22:35); Gemini's review folded in (T-4831). About 2,330-3,680 minutes of one agent left, plus five design-first tasks.
   - Other: notes/track-single-unit.md; notes/T-4758.md "Single track is the only real unit"
-- T-4826 [P1] {L:track-rework} Connections saved track to track (taking, 2026-11-29, agent track-links)
-  - Context: Planned, nothing built (t4826 ran out of context reading): end ids beside each track's join, pairs per node with their own op, old links folded on load, notes/T-4826.md. Waits on T-4776 landing for the drawing tool; t3974 builds on today's links, so the orchestrator picks the order.
-  - Goal: A double branching off a quad joins only the two tracks nearest it; NYC figures identical.
-  - Other: notes/T-4758.md "New and reopened stages" (J)
-- T-4827 [P1] {L:track-rework} One station across tracks of several pieces
-  - Context: Planned, not built: agent t4827 stopped at the 400k context note. Next: find tracks side by side by place, run stage C's window over them, one anchor per piece joined into one station; then stops per way and T-4715's tap. Plan and traps in notes/T-4827.md.
-  - Goal: One click puts one station across an old two-pair quad's four tracks.
-  - Other: notes/T-4758.md "New and reopened stages" (S)
 - T-4828 [P1] {L:track-rework} {after:T-3976} Tracks drawn spread at stations
   - Context: Second half of T-3976: tracks, trains, picking, boxes and line strokes drawn along each track's spread at a station.
   - Goal: An island station on a double draws its tracks apart, trains on them.
@@ -61,7 +50,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4859 [P2] {L:track-rework} {after:T-4674} Three track reports checked on the new track
   - Context: Rows 9, 12 and 18: one-way single track held to 12 trains an hour (1794643454), trains stopping near a single/double merge (1795532704), tracks one level apart refused to cross (1795716802). Each checked on a small case once the stages it needs land; fixed or filed.
   - Other: notes/T-4758.md "Gemini review, 11-29, of the single-track section"
-- T-4860 [P2] {L:track-rework} {after:T-4826 and T-4798} Switchback stations
+- T-4860 [P2] {L:track-rework} {after:T-4798} Switchback stations
   - Context: Row 14 (1795489167): a station where trains come in, reverse and leave down another leg; today an X of track is read as a Y and refused. A station on a Y's stem already reverses lines (wiki line-capacity "Turning"), so the design may need only the X layout. Design first, for your word.
   - Goal: A line reverses at a switchback station and carries on down the other leg.
 - T-4863 [P3] {L:track-rework} {after:T-4798} Tail tracks trains turn back on
@@ -73,10 +62,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4865 [P2] {L:track-drawing} Space between parallel tracks
   - Context: Row 49, you 11-29: "space between tracks seems nice to do". A setting for how far apart side-by-side tracks are drawn, read through stage R's one offset per track.
   - Goal: Under Advanced, a quad drawn with its tracks 6 m apart instead of 4 m.
-- T-4760 [P2] {L:workflow} Country runs commit their own json
-  - Context: Stage 1 is in flow4760's tree: one WASM rebuild per landing round, checks after the rebase, a continue command for conflicts, an exclusive landing lock with merge windows, snap8800 picking a fitting freeze. Left: Gemini's point 6, a run commits its tracked outputs when it ends, then freezes, so the main tree's json is dirty only during a run.
-  - Goal: A finished run leaves no uncommitted game json in the main tree, and its freeze matches master's committed json.
-  - Other: research/workflow-review-fable-2026-11-29.md and Gemini's take on it, research/workflow-review-gemini-on-fable-2026-11-29.md (drops the branch-only items, adds lock races, checks before the rebase, the early changelog move).
 - T-4562 [P3] {L:region-redraws} Ankara takes in Sincan
   - Context: Spec, dry runs and a one-script job (notes/T-4562/kit/ankara.ps1) are ready, and PR 45's code is in. Waits for the packs lock: batch3764's country builds hold it. Needs a night run, about 4 h with PR 45.
   - Goal: Sincan retired into Ankara and shipped after the Turkey join, PR 46 credited; PR 45's rows rebuilt in the same run.
@@ -454,7 +439,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: From T-4038: a single joined to a double whose tracks run ways of their own still takes its way from the running side (`join_away`, `join_for`), not from the joined track. Only meets a flip whose segment ends at a junction with a joined single. Reach: few players until they flip tracks.
   - Goal: The single reads the joined track's real way, with `way_lines` checking lines in the same edit.
   - Other: notes/T-4038.md
-- T-4674 [P1] {L:track-rework} {after:T-4826} Double track into any two tracks of a bundle
+- T-4674 [P1] {L:track-rework} Double track into any two tracks of a bundle
   - Context: You, 11-29: "treat drawing 2 tracks as drawing 2 single tracks at once". A double drawn to a bundle's end takes the two free tracks nearest the pointer; where they aren't side by side it parts into two singles and crosses the tracks between (flat; the flyover is T-3969).
   - Goal: Your AABB end: a double into the middle two of 4, then a second double to the same end joins the outer two by itself.
   - Other: notes/T-4758.md "Stage G"
@@ -473,24 +458,20 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Your 11-29: in 0.5. With the ramp switch on, a double parting into two tracks of a bundle (T-4674), or branching off one, goes over the tracks between on a flyover. Drawing by direction and the peel-off come from T-4674 and T-4775's directions.
   - Goal: Locals and expresses on AA/BB with no flat crossing at the split.
   - Other: Closes T-3348 and T-340 with T-3970. Files: wasm/flyover.rs, wasm/draw.rs. notes/T-4758.md "The flying split"
-- T-3970 [P1] {L:quad-track} {after:T-4827} One line over several tracks
+- T-3970 [P1] {L:quad-track} One line over several tracks
   - Context: Your 11-29: in 0.5, since a quad drawn as one piece has no second pair for the hidden twin. The twin goes; a line runs equal shares of its trains on each track its way; its own platforms steer the first share.
   - Goal: The t3333 save gives the same trains and rides; a line on both pairs of a one-piece quad runs half its trains on each.
   - Other: The panel: T-3335. Files: twin.rs, service.rs, world.rs twin_ops. notes/T-4758.md "One line over several tracks"; notes/T-3444-design/05-sim.md 7
-- T-3971 [P1] {L:passing-tracks} Real passing loops on single track (taking, 2026-11-29, agent t3971)
-  - Context: Your 11-29: in 0.5. The loop drawn at a single-track station becomes real track with a platform each way; a little less waiting where lines share one, and a terminal there turns 30 an hour (decision 20).
-  - Goal: Parity B except the reviewed differences part 5 lists.
+- T-3971 [P1] {L:passing-tracks} Real passing loops on single track (taking, 2026-11-30, agent passing-loops)
+  - Context: Built (agent t3971, 11-30): stations on two-way single track stand on a real loop, laid by the station tool, the platform switch, Rebuild to single and on load; single sections held station to station. Left: 21 older Rust tests to update, NYC figure diff, changelog and DECISIONS.
+  - Goal: Rust suites green and NYC identical; notes/T-3971.md Left lists the steps.
   - Other: Files: capacity.rs, overtake.rs, terminalBays.ts, save.rs converter. notes/T-4758.md "Real passing loops"
 - T-3972 [P1] {L:passing-tracks} {after:T-3971} Passing tracks as real track
   - Context: Your 11-29: in 0.5. The passing tracks button adds a track each way outside the station's tracks, a platform on each; overtakes read the tracks (a train that doesn't stop takes the free track past a stopped one); the terminal stays an upgrade.
   - Goal: T-2231's line keeps its express and local times.
   - Other: Files: upgrades.rs, overtake.rs, network.ts passing drawing, the station panel. Real passing tracks keep marking FOLLOW_PASSING, so lines timed together still nudge together (10-build-plan.md). notes/T-4758.md "Passing tracks as real track"
-- T-3973 [P1] {L:track-rework} Track purpose (taking, 2026-11-29, agent t3973)
-  - Context: Design read from code, nothing built yet (agent t3973 stopped at its context limit, 11-30). Purpose is a field on each track record with a table of line sets; routing gets the line through StopRules and HopEnds; the save fills TWT7's reserved line sets and purpose bits. Next: build in the order in notes/T-3973.md.
-  - Goal: An express pair kept to expresses by Only for chosen lines.
-  - Other: Files: net/paths.rs, TrackInspector.tsx. notes/T-4758.md "Track purpose"
-- T-3974 [P1] {L:track-rework} Crossovers drawn as single track (taking, 2026-11-29, agent t3974)
-  - Context: Stage 1 built (agent t3974, 11-30): single track drawn from one track of a double to the other, both ends on one piece, is a crossover linked at both nodes, its speed from its S. Next: old saves load their crossovers as plain pieces at 50 km/h, then the T-338 tool goes; the ghost and the S's length rule after.
+- T-3974 [P1] {L:track-rework} Crossovers drawn as single track (taking, 2026-11-29, agent crossovers-old-saves)
+  - Context: Stage 1 landed: drawn crossovers link both nodes, S speed from shape, links cleared on delete. Left: the length rule, the preview's shape and speed tag, stage 2 (old saves' crossovers as plain track at 50 km/h, the old crossover tool removed).
   - Goal: Old saves' crossovers load as plain track keeping their trip figures; the drawing ghost shows the S at its speed.
   - Other: Turnback crossovers: T-4798. notes/T-4758.md "Crossovers"; notes/T-3974.md
 - T-3975 [P1] {L:track-rework} {after:T-3974} Build crossovers offer
@@ -508,19 +489,15 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Your decision 23: a change between the two edges of one island counts 1 minute instead of 2, as flavour.
   - Goal: The kernel test passes; ceiling tests unchanged.
   - Other: Side by side with anything. Files: demand kernel change cost, demand-worldwide.md. 2-3 h. stage 9c
-- T-3979 [P2] {L:track-rework} {after:T-3976 and T-4827} Tapering and drawn platforms
+- T-3979 [P2] {L:track-rework} {after:T-3976} Tapering and drawn platforms
   - Context: Platforms between two bundles' tracks where they split; the drawn platform from T-3859.
   - Goal: A wedge station at a Y works.
   - Other: Closes T-3859. 4-6 h. stage 10
-- T-3980 [P2] {L:stops} Exact stops in running order (taking, 2026-11-29, agent t3980)
-  - Context: A line's stops as stop points in running order, out and back; switching between simple and exact both ways with a notice.
-  - Goal: A line listed exactly as its simple stops gives the same runs and demand arrays.
-  - Other: Side by side with 7 and 8, not with 6c. Files: wasm/lines.rs, LineData, demandClient.ts. 5-6 h. stage 11a
-- T-3981 [P2] {L:stops} {after:T-3980} Numbered stop circles per track
+- T-3981 [P2] {L:stops} Numbered stop circles per track
   - Context: Your notes: a circle per stop point, pushed apart along its platform, tinted by level, the chosen ones in the line colour with the stop number; clicks, waypoints, touch.
   - Goal: Works on 4 tracks and a Spanish station; closes T-3079.
   - Other: Files: stopMarkers.ts, the line panel. 5-6 h. stage 11b
-- T-3982 [P2] {L:track-rework} {after:T-3976 and T-4827} Quick-place and copy station layouts
+- T-3982 [P2] {L:track-rework} {after:T-3976} Quick-place and copy station layouts
   - Context: Your decision 2: place a station on all of a bundle's tracks in one click (AA/BB's islands too) and copy a station's layout to another place.
   - Other: Files: stationTool.ts, ToolBar.tsx. 4-6 h. stage 13
 - T-3983 [P4] {L:real-networks} Track and platform extract from OSM
@@ -580,7 +557,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: These countries (T-2695 to T-2697) ship on GHSL alone.
   - Goal: Census-totals configs for each, and finer UAE units than the seven emirates (Abu Dhabi with Al Ain is one 3.2M zone).
   - Other: Polygons and several totals are in religiondots/data/geo/. notes/T-2695.md
-- T-2920 [P2] {L:stops} {after:T-3980} Stop order stages 2 to 4
+- T-2920 [P2] {L:stops} Stop order stages 2 to 4
   - Context: Remaining: mark refused or reversing gaps before the drop, stop twice at one station, touch. Your TODO 2026-11-15 asks for two stops in one station complex on the same line.
   - Other: notes/T-2895.md.
 - T-2985 [P3] {L:census-totals} Israel's people on the end-2024 register
@@ -926,7 +903,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Your TODO.md, 11-20, from player suggestions: "station logo?? paint it?" Design for you first.
 
 ## Track and trains
-- T-4775 [P1] {L:track-rework} {after:T-4826} Bundle directions from what connects in
+- T-4775 [P1] {L:track-rework} Bundle directions from what connects in
   - Context: Stage E of T-4758, your 11-29: a bundle of 3+ tracks takes each track's way from what it connects to (AB into the outer pair, AB into the middle: AABB); old saves pinned so they run as before. Reviewed by Gemini.
   - Other: The Tracks wiki paragraph "Two pairs or by direction." (T-4795) already says unset tracks take their way from what they join: check it at landing. notes/T-4758.md "Stage E"
 - T-4793 [P1] {L:track-rework} {after:T-3975} Crossover offer when a line goes the long way
@@ -1004,18 +981,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: You, 11-20: "rivers big improvement. still not perfect (there are some islands that are not islands irl) but i think its good to ship this." On your North America save: a line through Panama to Colombia, "panama appearing as a tiny archipelago of many disconnected islands... not super high prio but should file" (artifacts/trainworld/board/20261120-112548-a8e1.png).
   - Goal: Thin land (Panama's isthmus first) stays joined land on a country map, and a line over land never runs mostly through water.
   - Other: notes/T-3839.md
-- T-3353 [P1] {L:single-track} {after:T-4826} Second single from a double's end refused
+- T-3353 [P1] {L:single-track} Second single from a double's end refused
   - Context: When the first single came in at an angle, a second single to a close target gets RadiusTooSmall. Stage 3e (T-3956) did not fix it: the node's heading, set by the first single, is the cause, not the joins; a double's two tracks extended from a straight end work.
   - Goal: A route leaves a node anywhere in the cone between the ends' headings.
   - Other: A design call, 4-6 h. notes/T-3344.md, notes/T-3956.md.
 - T-3453 [P3] {L:schematic-layout} Finer schematic grid near dense cities
   - Context: Option B of T-3448, queued by you 2026-11-16 for later: make the sheet's grid finer wherever stations are dense, whatever the map's size; would also help cities squished too much. A redesign of the sheet's land and water grid, a day or more.
   - Other: notes/T-3448.md
-- T-4811 [P1] {L:schematic-layout} Each run's track sent from the sim (taking, 2026-11-29, agent t4811)
-  - Context: Stage 1 of T-4809. The sim sends each run's stretches of track (piece, track, window, pair) and whether trains carry on forward at a run's end; end bays only where they reverse. No strokes change yet.
-  - Goal: Rust tests give the right rows for her loop terminal and one-way loop; NYC lines all sent as mirrors.
-  - Other: T-3970 adds its patterns to the run list. notes/T-4809.md
-- T-4812 [P2] {L:schematic-layout} {after:T-4811} Line strokes drawn from the runs' track
+- T-4812 [P2] {L:schematic-layout} Line strokes drawn from the runs' track (taking, 2026-11-29, agent line-strokes)
   - Context: Stage 2 of T-4809: one pass draws every stretch any run takes, a double used both ways still one stroke. Replaces the return-run branch, lineSides, lineLeads' guesses and stop cuts. Fixes her two loop pictures.
   - Goal: Her loop terminal and one-way loop drawn whole; NYC strokes equal to master's; one edit_bench on NYC.
   - Other: notes/T-4809.md "The design"
@@ -1026,13 +999,27 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-4814 [P2] {L:schematic-layout} {after:T-4813 and T-3970} Ribbons for every run's legs
   - Context: Stage 4 of T-4809: lineBands takes legs only a return run or a pattern uses (no ribbon today), and back, tracks, backTracks and windows leave the line rows once their other readers move.
   - Other: notes/T-4809.md "Readers of the old fields"
-- T-4816 [P2] {L:schematic-layout} {after:T-4811} Trains at a loop terminal drawn straight off the platform
+- T-4816 [P2] {L:schematic-layout} Trains at a loop terminal drawn straight off the platform
   - Context: From T-4810: where trains carry on forward at a line's end (your Tallinn loop terminal), the train standing there is drawn with half its length straight past the end of its run, off a curved platform. Needs T-4811's flag for such ends.
   - Goal: Past such an end a train is drawn along the other run's track, so it stays on the loop platform.
   - Other: notes/T-4810.md
 - T-4870 [P2] {L:track-rework} Every track and station ghost matches the click
   - Context: Your 11-29: "theres lots of ghosts that dont match up with what actually happens after you click. we should eventually sequentially go through all of these track/station ghosts and make sure they line up." Station placement ghosts also flicker, disappearing and reappearing (sent to T-4849's agent).
   - Goal: Each track and station tool's ghost, one by one, shows exactly what its click does, with no flicker; listed in notes.
+- T-4913 [P1] {L:track-rework} Junction drawing pairs new tracks with the nearest tracks across
+  - Context: T-4826 saved connections as pairs of track end ids, but a bundle drawn onto a junction or a split still meets every track across. Convert the node first, pair slot to slot, pair each new track with the nearest. Design in notes/T-4826.md.
+  - Goal: A double branching off the middle of 4 tracks pairs with the two tracks nearest, not all four; undo and save keep it.
+- T-4914 [P3] {L:track-rework} {after:T-4913} Flyover, rebuild and One way keep track connections
+  - Context: After T-4826 a piece laid again by flyover or rebuild loses its track end ids, so its ends fall back to Auto's every-track rule. One way moving a single's join must move its pair too. Notes/T-4826.md.
+  - Goal: Those edits leave a converted junction's pairs as they were.
+- T-4909 [P2] {L:track-rework} Stops per way at stations across pieces
+  - Context: Placing a station across pieces works (T-4827). Left: a tap on a stand-in or another stop node of a stop's station sets that run's pick, not a second stop (T-4715); moving run 0 swaps the node in stops.
+  - Goal: A line stopping each way at an old quad's inner two tracks, its return through the other pair's anchor, runs and reads right.
+  - Other: notes/T-4827.md
+- T-4910 [P3] {L:track-rework} Platform picks at stand-ins saved
+  - Context: A stand-in a run stops at holds no platform pick, so one with 2+ platforms a side can't keep it. Save picks at stand-ins by node id, one new save level; t3980 and t4754 take 50.
+  - Goal: A pick at a stand-in with 2 platforms a side survives save and load.
+  - Other: notes/T-4827.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -1067,6 +1054,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-3980's exact line has the order and stop points its two runs already have. Left: a line whose runs share no order (out by one route, back by another) packed for demand as two one-way lines, and stored stop points that a track edit refuses to move.
   - Goal: An exact line out by one route and back by another runs, and its trips are counted on both.
   - Other: notes/T-3980.md
+- T-4929 [P2] {L:stops} {after:T-3980} Rail waypoints a line passes without stopping
+  - Context: You, 11-30: "yes def want waypoints", shift click to match ferries. While editing a rail line, a shift click on one single track adds a point the line passes through without stopping, so a player can keep an express on the middle tracks or make a line take the passing track. Built on T-3980's stop points, beside T-3981's circles.
+  - Goal: A shift-clicked waypoint on a quad's middle track makes an express run there through a station, saved and loaded.
 - T-1776 [P3] {L:map-look} Train sounds when zoomed in
   - Context: Your TODO: very light pass-by and acceleration sounds when zoomed in on trains, varied a little like the track placement sounds.
   - Goal: A soft pass-by sound, pitch rising as it accelerates, shaped by playback speed.

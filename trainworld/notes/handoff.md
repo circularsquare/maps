@@ -1,20 +1,23 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session ec380b06-b0b5-4ce6-a2df-f06293439cfc, name maps-a9 [3fdb7d], account 2 (claude2), since 2026-11-30 02:35 UTC
-Updated: 2026-11-30 02:45 UTC.
+Updated: 2026-11-30 05:25 UTC.
 diary notes/handoff-log.md. Her time UTC-5. Core cap 14 since 11-30 03:03 UTC (her word: "ok, lets raise core cap to 14").
 
 Her messenger: maps-a2 (remote control, no Code Mode). Answer its "From Anita:" messages by SendMessage to it.
 
 ## Next
-1. Landing (my script #537, logs in maps-a9's scratchpad land-*.log): t4559 (timetables on, her yes), t4776 (after its tree WASM rebuild), t4823 (TH/KG/VN census configs, her yes to the rebuilds: release the t4823-kg/th/vn holds in notes/rebuildq.json once it lands). station-span (T-4827 builder) starts by itself after t4776 lands. Then rebuild 8800 (13+ commits behind).
-2. Running (descriptive names from 11-30): t3974 (crossovers stage 1), t3971 (passing loops), t4811 (runs' track), t3980 (exact stops), t3973 (track purpose builder), t4721 (cross-zone walks), number-digits (T-4911), track-links (T-4826 builder), context-note (T-4912: does the 400k note overcount?). Up next: T-3976, T-4870, T-4760, T-3968, T-4865 (each waits on a running agent's files; reasons in item 3).
-3. Collisions: T-3968, T-4865 share draw.rs/network.ts/tools.ts with J (track-links); T-3976 template_at with S (station-span) and t4754; T-4870 every track tool. t4754 stage 2 (fresh agent) after t4776 lands; saves review before landing; server check must accept save level 50, body level 8. T-4560 (timetable docs and strings) after t4559 lands.
-4. Opus track agents stopped at the 400k note while planning: the note overcounted replies that called the advisor (T-4912, hook fix committed 03:27: t3973 was at 208k when it said 414k). Builders from planners' notes continue on t3973, t4826, t4827.
-5. cores.py (maps root): fixed the lock retry on Windows PermissionError (it crashed Rust builds waiting at the cap); uncommitted, a root file: ask her before committing. Trees keep their old copy until they merge master.
-6. Open with her: T-4871 Shift on built track and its hover string; test T-4877 on 8800 after the next rebuild; "1.0k" keeps its .0 (T-4911).
+1. Landing now (background, maps-a9 scratchpad land-*.log): t4827 (T-4827 stations across pieces), run-commits (T-4760). Then rebuild 8800 (last 4b142d0a0; since: T-3974 stage 1, T-4811, T-4721, T-4827).
+2. Review fixes running, each lands after its fix (saves-changing): exact-stops-fix on t3980 (T-3980, Gemini 4 findings), purpose-fix on t3973 (T-3973, 5 findings), links-fix on t4826 (T-4826 model half, 6 findings, 3 save-breaking). SAVE LEVELS: t4754, t3980, t3973, t4826 all moved header 49->50 and most body 7->8; identical edits merge silently, so each later lander renumbers its one named level constant (all four agents told). Server save check must follow (deploy on her word, by day).
+3. Building: levels-fifths (T-4754 stage 2 on t4754), crossovers-old-saves (T-3974 stage 2 on t3974), passing-loops (T-3971 on t3971: 21 old tests to sort; single-track station default unchanged, both kinds easy, her 05:12), line-strokes (T-4812).
+4. Up next: T-4913 (junction drawing, after links-fix lands T-4826), T-4775, T-4909, T-3976, T-4870, T-3968, T-4865, T-4674. T-3968/T-4865/T-4913/T-4674 share draw.rs: one at a time. T-4929 rail waypoints and T-4896 exact stops panel after T-3980 lands.
+5. Rebuild queue: t4710-ferries running; t4659-ist/cn/es then t4823-kg/th/vn (released, her yes). cores.py fix committed (01957b395); trees get it on merge.
+6. Open with her: the three timetable move strings (text ack); T-4871 Shift on built track and its hover string; T-4918 Andaman (P3). Agent ids for SendMessage: ls -t the session tasks dir, match by the first 2.5k chars of subagents/agent-<id>.jsonl.
 
 ## Her words
+- 11-30 ~05:04-05:12 UTC: on single track "people should still be easily able to make two track stations on two-way single track, as currently ... both should be easy / maybe we choose one" (default unchanged); "these little extra track pieces ... incurring little cost are totally acceptable" (DECISIONS Track; told passing-loops). 05:13: going to bed; overnight as daytime.
+- 11-30 ~04:50 UTC: "yes def want waypoints", shift click to match ferries (T-4929, rail waypoints, after T-3980 lands; automatic passing stays the default).
+- 11-30 ~04:25 UTC: heading to bed; "we can proceed as normal as if it were daytime" (keep agents and landings going overnight; server deploys still wait for her, never overnight). Passing tracks: she agreed nothing needs marking (non-stopping trains take the free track at stations).
 - 11-30 ~03:39 UTC: a player asked for the rest of the Andaman Islands; "slightly prioritize random islands, even if kinda sparsely populated ... people pay more attention to islands per capita", same zone as Port Blair, "not high prio" (T-4918 P3, DECISIONS World data).
 - 11-30 ~03:30 UTC: numbers "at least 2 figs, of course. more is fine where we currently do", goals bare ("they are exact"), "the analogous thing for like ten thousand, in the relevant languages" (T-4917, after number-digits lands); cores.py fix commit yes (done); "could you get schedules on 8800? in general when we land a big feature that i should playtest, you should build it on 8800 if u can" (docs/orchestrator.md Landing).
 - 11-30 03:12 UTC (a-53): "this is to correct the really crude ghsl building stuff right? if so, yes in general these are all totally fine to run whenever on spare cores".

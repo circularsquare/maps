@@ -19,6 +19,8 @@ entries before the cut are in git history and in
 artifacts/trainworld/T-4120/.
 
 ## Track
+- 2026-11-30 (Anita, T-3971): On single track, both a single-platform station and a two-track station (a platform each way, on its real passing loop) stay easy to make, as before; the tool's default is unchanged (she has no strong view). Small extra track pieces that making track real adds may cost a little ("totally acceptable").
+- 2026-11-30 (T-3973): Deleting a line takes it out of every track's "Only for" list in the same undoable edit, and a track left with no line is open to any line again, since line ids are reused and a save writes dense ones. A twin counts as its parent; pieces join only where their purposes match (never widening a track a line is barred from); a paste clears purposes. notes/T-3973.md
 - 2026-11-30 (T-4776): A route of 3 or more tracks whose inner track would curve under its kind's least radius is refused when planned, not by the network's check, so older saves' tight pieces of 3 or more from Add a track still load and edit. notes/T-4776.md
 - 2026-11-30 (T-4776): Track drawn beside track keeps 8 m between the nearest tracks, never under 12 m centre to centre (12 for doubles as before, 16 for 4 tracks beside 2, 20 for 4 beside 4), replacing a flat 12 m that overlapped quads. notes/T-4776.md
 - 2026-11-30 (Anita, T-4863): Tail tracks that trains turn back on are out of 0.5, the first track item left out ("worth looking at later but not urgent").
@@ -138,7 +140,7 @@ artifacts/trainworld/T-4120/.
 
 ## Demand
 - 2026-11-29 (T-4720, T-4759): The trip explorer and selection bubbles count a far place pair's zone pairs under 0.01 trips a day as one railless lump (`Market::lumped`). Lie: the lump is priced centre to centre and leans by the far place's touristiness; zoomed in, a far zone with no bigger pairs shows only at 0.5 trips or more. notes/T-4759.md
-- 2026-11-29 (Anita, T-4721): Commutes and outings across a zone line take the local car, each end's street speeds from the market's own sites (option A, no rebuild), on the routed road km alone. Lie: an end is its 6 km zone's mean, residents stand in for commuters, and routed slow-road minutes are dropped. notes/T-4721.md
+- 2026-11-29 (Anita, T-4721): Commutes and outings across a zone line take the local car, each end's street speeds from the market's own sites (option A, no rebuild), on the routed road km alone. Lie: an end is its 6 km zone's mean, residents stand in for commuters, and routed slow-road minutes are dropped. notes/T-4721.md Commutes across a line also walk (Anita: the local walk reach, no new factor): the three-way logit at the zones' centre distance within 10 km, as the outings do; the walking rule is not applied to them.
 - 2026-11-29 (Anita, T-4718): riders skipping an infrequent direct line (every 30+ min) for a frequent line with a change is working as ridden (T-4041's first-train rule: riders turn up at random times); kept. Future "roundabout routes" reports: check this first (Tokyo save, Haneda's direct line 41% against the Airport Line). notes/T-4718.md
 
 - 2026-11-28 (Anita, T-4658): A visitor's airport trip shows the terminal under Homes and the hotel or job cell under Destinations ("lets flip it"); trips don't move. Lie: legs crossing a zone line split a flat half each way. notes/T-4658.md
@@ -463,6 +465,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-09 (Anita, T-044, T-013): Blocks are spread over their polygon by land area on 50 m pixels, replacing all at the centroid (202k New York cells, recompute 12% slower). Grain matters most in centres; adaptive cells only if performance needs it (Anita). notes/archive/t0001-0499/T-013.md
 
 ## Tooling and process
+- 2026-11-30 (T-4760): A world run or rebuild-queue job commits the tracked game json it wrote when it ends (pipeline/run_commit.py holds the one list, explicit paths, under landing.lock), then freezes, so the main tree's json is dirty only while a run is live. notes/T-4760.md
 - 2026-11-30 (Anita): AWS is given up for now: no daily fuzz, no quota re-ask, no runs on her account until she says otherwise ("they dont approve us, they dont get our business"). Rebuilds and timing runs stay on this PC.
 - 2026-11-29 (Anita, T-4760): no long-lived branches: new behaviour lands on master switched off, and a model or save-format rework lands in slices that keep master working (Fable's review); tw/track retires after its merge; crash rounds, Asia edit bench and reference saves are publish checks, not merge gates. research/workflow-review-gemini-2026-11-29.md
 - 2026-11-29 (T-4760, T-4881): A round of landings is one `agent-tree.mjs finish ... --and ...` process, since the WASM rebuild's marker belongs to a live process and a build deferred to a later call would let gates copy app/ beside stale WASM. landing.lock covers only a landing's commit and the rebuild has its own marker, which only the main tree's WASM readers wait for: one lock for both made every landing queue behind a 5-15 minute rebuild. snap8800 uses a run's freeze only when its game json matches the commit. notes/T-4760.md, notes/T-4881.md
