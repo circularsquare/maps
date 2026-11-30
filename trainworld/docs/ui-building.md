@@ -248,7 +248,8 @@ Track is drawn through points, double and quad alike [T-418, T-422, T-423]. The 
 - **Drawing beside track** [T-1685, T-1721]: with the beside switch on and the track tool in hand, a
   faint blue band 40 px either side of all track, blueprint or built, marks where drawing snaps beside
   it. A start clicked in the band on open ground (further than the 8 px that joins track) goes on
-  the line 12 m (`BESIDE_SPACING`) from that track, on the click's side. From any start (that one, a
+  the line `beside_spacing` from that track (12 m for doubles, more beside or for 4 tracks: track-and-service.md
+  "A route beside track"), on the click's side. From any start (that one, a
   track end, the end of the last segment), while the pointer is on open ground in the band, the
   segment ends on the line beside the pointer and runs along it, curves concentric with the
   track's: a start on the line runs along it all the way; any other start comes in, turning onto
@@ -345,7 +346,7 @@ Track is drawn through points, double and quad alike [T-418, T-422, T-423]. The 
   on `costTint`'s colours, as the Build tab's price: light yellow at 1x, deeper up to 2.5x, light
   green below 1x [T-2271]. It is the level's multiplier
   (6.4: 0.5x at ground, 1.0x at +1) plus terrain's and water's surcharges, averaged over the track
-  priced, both pairs on quad, whose price is two double tracks' [T-711]. Where the segment could not be
+  priced, all 4 tracks on quad, whose price is two double tracks' [T-711]. Where the segment could not be
   built ending at the cursor, the reason comes first, in red, and the cost line is left out. With the
   ramp switch on, a junction the segment makes that has no room for a flyover adds "No room for a
   flyover here" after the cost line [T-3092]. The
@@ -400,7 +401,7 @@ Track is drawn through points, double and quad alike [T-418, T-422, T-423]. The 
 - Nothing outside the track tool reads its settings [T-3153]: the delete and select tools, drag edits and the station tool
   pick and describe any track whatever type, count, level, ramp or speed the track bar holds (only the track tool
   filters its snap to tram or rail, and only its tag and issue wording follow the type).
-- A segment is one piece (each pair's on quad); the delete tool, Construct and the track
+- A segment is one piece (of 4 tracks on quad; each pair's where an older save's two pairs carry on); the delete tool, Construct and the track
   inspector act on one piece [T-244].
 
 ## Clicks while drawing a route or editing stops
@@ -734,7 +735,8 @@ switch on, the track tool follows the real network the layer draws.
 - **The ghost** is the platform's full box at its true length at every zoom: blue (`#2f6fe0` fill,
   `#1c4fb8` outline) where a click would place it and red (`#e03c3c`, `#b91f1f`) where it would be
   refused, fixed colours with a thin white halo; a refused spot shows the reason in the tag. On
-  quad track it is on the pair under the pointer only, as the station will be [T-1687]. With the
+  an older save's two-pair quad it is on the pair under the pointer only, as the station will be [T-1687]. The track
+  ghost of a piece of 4 draws each track, as built track of 3 or more is drawn (T-4704, T-4776). With the
   pointer off the map, no ghost, ring or tag shows for the station, track and delete tools [T-1777],
   except a track segment being drawn, whose ghost and tag (its price, or why it can't be built) stay
   where the pointer left [T-3130].

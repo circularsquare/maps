@@ -27,6 +27,7 @@ fn trains(a: &TrackApi, l: u32) -> [u32; 3] {
 /// A 4 km quad stretch with a line on its drawn pair between West, Mid and East.
 fn quad_line() -> (TrackApi, u32, Vec<u32>) {
     let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.old_quads = true;
     a.set_route_tangent(true);
     let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];
     assert_eq!(a.add_route(&ends, &[], 4, false), 0, "{}", a.issues());

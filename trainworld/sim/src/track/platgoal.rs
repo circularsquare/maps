@@ -315,6 +315,31 @@ impl Network {
         })
     }
 
+    /// T-4776: the stations of a run over `stops` (its own order) and `path` it passes on a track with no platform there
+    /// while one serves the way it arrives (stations whose platforms name their tracks). The return lookup
+    /// (`partner_back`) maps a track onto its partner, which on a piece of 3 or more need not be beside a platform where
+    /// the track it pairs with is.
+    pub fn platform_misses(&self, stops: &[u32], path: &[PathEntry], rules: StopRules) -> Vec<u32> {
+        if path.is_empty() || !stops.iter().any(|&s| self.node_ok(s) && self.by_track(s)) {
+            return vec![];
+        }
+        let sn = self.stop_nodes_for(path, stops);
+        let Some((at, _)) = self.match_run(&sn.nodes, stops, &self.stop_turns(&sn, path), rules, &sn.arr) else { return vec![] };
+        stops.iter().zip(at).filter(|&(&s, k)| {
+            if !self.node_ok(s) || !self.by_track(s) {
+                return false;
+            }
+            // (a run's first stop is where it stands first, having turned there, as `run_plats` reads it)
+            let pin = (k > 0).then(|| sn.arr[k - 1]);
+            let Some(side) = pin.map_or_else(|| self.leave_side(path[0]), |p| self.arrive_side(p)) else { return false };
+            let stands = match pin {
+                None => self.first_stop_point(s, path[0]).is_some(),
+                Some(p) => self.track_of(p).is_some_and(|t| self.arrive_place(s, side, t).is_some()),
+            };
+            !stands && !self.side_places(s, side).is_empty()
+        }).map(|(&s, _)| s).collect()
+    }
+
     /// Whether a run over `stops` and `path` stops at `rules`' picks wherever it stops at a station with one for that
     /// side (a pick no platform serving that way names counting as none).
     pub fn run_at_picks(&self, stops: &[u32], path: &[PathEntry], rules: StopRules) -> bool {

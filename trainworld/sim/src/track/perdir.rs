@@ -723,8 +723,13 @@ impl Network {
                 let sn = self.stop_nodes_for(&back, &own);
                 self.match_run(&sn.nodes, &own, &self.stop_turns(&sn, &back), rules, &sn.arr).is_some()
             };
-            // T-4772: and it stops at run 1's platform picks, else it is routed to them
-            if fits && self.run_at_picks(&own, &back, rules) {
+            // T-4772: and it stops at run 1's platform picks, else it is routed to them; T-4776: and on a platform wherever
+            // one serves its way, but where run 0 passes too (the line is refused then, `check_one_track`)
+            let on_platforms = || {
+                let missed = self.platform_misses(&own, &back, rules);
+                missed.is_empty() || { let fwd = self.platform_misses(stops, path, rules); missed.iter().all(|s| fwd.contains(s)) }
+            };
+            if fits && self.run_at_picks(&own, &back, rules) && on_platforms() {
                 return Ok((own, back));
             }
         }

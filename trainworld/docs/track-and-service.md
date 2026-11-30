@@ -71,7 +71,7 @@ Full design, numbers and sources: `notes/T-008.md`.
   back on itself": the circle grows without bound), and anything the edit refuses (water, crossing
   other track at its level, a ramp shorter than the floor, "Levels" below). The preview gives the arc's
   circle (centre and radius, `TrackApi::route_arc`) and an edit the segment's end node (`route_end`)
-  to chain from. Segment ends are plain joints. **Quad drawn through points** (T-423): a segment
+  to chain from. Segment ends are plain joints. **Quad drawn through points** (T-423; two pairs, "Quad track" below): a segment
   ending on open ground leaves each pair its own loose end, the express pair's 8 m to its side; a
   segment from a loose quad end (a loose end of the other slot of its bundle within 15 m at the same level, the
   nearest, T-3949) carries both pairs on with no swing-out or junction (T-3261: a route through corners
@@ -165,7 +165,7 @@ Full design, numbers and sources: `notes/T-008.md`.
   ground, where the station brings its own track [T-794, T-3999, `TrackApi::add_free_station`; ui-building.md "On open
   ground"]: a straight blueprint piece at the selected level, double or quad as the track bar is set, tram track for a tram stop, high-speed
   track for a train station with high speed picked, the platform plus 10 m past each end
-  long, with the station at its middle (on quad on the drawn pair only, T-1687), one undoable edit
+  long, with the station at its middle (on quad one piece of 4 tracks with a platform on each, T-4776), one undoable edit
   priced as the track and station together. Its ends are ordinary loose ends, so later track joins
   them by the drawing rules. The edit's own checks refuse it as any track or station (water, a
   crossing between levels, track on top of track), and so does any flat crossing on the piece
@@ -369,8 +369,17 @@ Full design, numbers and sources: `notes/T-008.md`.
   (section = `edge_section_s` + v / `SIGNAL_BRAKE`, per direction, `capacity::directed`), not shared.
   Platforms and stations on it are unchanged. The map draws chevrons along it (`oneWayTrackRuns`, one every 300 m of distance along a connected run),
   and the track hover's arrow points its way (ui-map.md "Hover tags on the network", T-4792).
-- **Quad track** (T-255): the other setting. The stroke draws the double track as usual and an
-  express double track beside it, 8 m to the left of the drawn direction (centre to centre, so
+- **Quad track** (T-255): the other setting. **One piece** (T-4776, T-4758 stage F): the 4 button lays one piece of 4
+  tracks, 4 m apart about its centre line (the outer two `outer_offset_m`, 6 m, out), priced as two double tracks. On a
+  curve its inner track keeps to the kind's least radius: a route of 3 or more tracks takes curves of at least that plus
+  `outer_offset_m` (`route_min_radius`), and one tighter is refused (`RadiusTooSmall`) when the route is planned, never
+  by the network's check, so tight pieces of 3 or more an older save got from Add a track still load and edit. A station
+  on it has a platform on the tracks its template and count pick (ui-building.md); one on open ground, on every track.
+  A line's return run on it is the lookup of 6.3 where that stops on a platform wherever one serves its way, else routed
+  to the platforms (`platform_misses`; a track's partner need not be beside a platform where the track is).
+  **Two pairs**: an older save's quad is two doubles, and the 4 button drawn from or to a loose end of one
+  (`bundle_end_beside` finds the other pair's end beside it) lays two pairs again, so both carry on. The stroke draws
+  the double track as usual and an express double track beside it, 8 m to the left of the drawn direction (centre to centre, so
   4 m between every pair of neighbouring tracks), from the same start node to the same end node:
   it leaves each end along the node's heading like a turnout and swings out over 150 m (less on a
   short leg), and between them runs parallel, each corner concentric with the drawn one (radius
@@ -551,7 +560,9 @@ Full design, numbers and sources: `notes/T-008.md`.
 - **A route beside track** (T-1685, T-1721, `TrackApi::set_route_beside(_, to_edge)`, used by the
   next `preview_route` or `add_route` only): a route with no PIs whose end is open ground beside the
   run of track through `to_edge` (walked through plain joints and stations as doubling up walks, any
-  track count, at most 400 pieces) ends on the line 12 m (`BESIDE_SPACING`, T-1895) from that run
+  track count, at most 400 pieces) ends on the line `beside_spacing` from that run (T-1895, T-4776: 8 m between their
+  nearest tracks, never under 12 m: 12 for doubles and single track, 16 for 4 tracks beside a double, 20 for two of 4; the
+  run's widest piece decides)
   and runs along it, sharing a bundle with the run's pieces between where it starts and ends (T-3949, "Quad
   track" above): `express_verts` on the run's track as fitted, cut where the route starts and
   ends (inside a curve, a corner where the tangents at the cut part's ends cross, with the curve's

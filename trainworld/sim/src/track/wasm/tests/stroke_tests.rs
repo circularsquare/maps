@@ -194,8 +194,9 @@ fn tangent_start() -> (TrackApi, u32) {
     (a, east)
 }
 /// T-442: the same straight in quad track, and its drawn pair's east end.
-fn quad_start() -> (TrackApi, u32) {
+fn quad_start(old_quads: bool) -> (TrackApi, u32) {
     let mut a = api();
+    a.old_quads = old_quads;
     a.set_route_tangent(true);
     let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(1000.0, 0.0).iter()).copied().collect();
     assert_eq!(a.add_route(&ends, &[], 4, false), 0);
@@ -317,8 +318,8 @@ fn design_speed_lays_wider_curves() {
     let clicks = [(500.0, 30.0), (5000.0, 40.0), (9000.0, -100.0), (20000.0, 30.0), (3000.0, 8.0)];
     for tracks in [2u8, 4] {
         // 160, named or by default, draws exactly what the default does
-        let (mut plain, east) = if tracks == 4 { quad_start() } else { tangent_start() };
-        let (mut at160, _) = if tracks == 4 { quad_start() } else { tangent_start() };
+        let (mut plain, east) = if tracks == 4 { quad_start(false) } else { tangent_start() };
+        let (mut at160, _) = if tracks == 4 { quad_start(false) } else { tangent_start() };
         at160.set_design_speed(160.0);
         for (d, deg) in clicks {
             let off: f64 = (deg as f64).to_radians();
@@ -330,7 +331,7 @@ fn design_speed_lays_wider_curves() {
         for kmh in [200.0, 250.0, 320.0] {
             let cap = design_radius(kmh);
             for (d, deg) in clicks {
-                let (mut a, east) = if tracks == 4 { quad_start() } else { tangent_start() };
+                let (mut a, east) = if tracks == 4 { quad_start(false) } else { tangent_start() };
                 a.set_design_speed(kmh);
                 let what = format!("{tracks} tracks at {kmh}, {d} m at {deg}");
                 let off: f64 = (deg as f64).to_radians();
@@ -395,6 +396,7 @@ fn high_speed_track_costs_half_again_and_is_saved() {
     let mut plain = api();
     assert_eq!(plain.add_route(&ends, &[], 2, false), 0, "{}", plain.issues());
     let mut a = api();
+    a.old_quads = true;
     a.set_route_hsr(true);
     let pv = a.preview_route(&ends, &[], 2, false);
     assert_eq!(pv[0], 1.0, "{}", a.issue_kinds());
@@ -481,7 +483,7 @@ fn high_speed_track_survives_split_and_join() {
 fn a_tangent_segment_turns_past_a_half_turn() {
     for tracks in [2u8, 4] {
         for (d, deg) in [(400.0, 84.0), (400.0, -100.0), (300.0, 150.0), (200.0, -170.0), (60.0, 174.0), (4000.0, 120.0), (3600.0, 170.0), (9000.0, -100.0), (5000.0, 40.0)] {
-            let (mut a, east) = if tracks == 4 { quad_start() } else { tangent_start() };
+            let (mut a, east) = if tracks == 4 { quad_start(true) } else { tangent_start() };
             let off: f64 = (deg as f64).to_radians();
             let (x, y) = (1000.0 + d * off.cos(), d * off.sin());
             let ends = from_node(east, x, y);

@@ -58,6 +58,10 @@ pub const V_CROSSOVER: f64 = 50.0 / 3.6;
 /// A piece's neighbouring tracks lie this far apart, m (double track 2 m either side of its centre
 /// line, T-319); `compile.rs`.
 pub const TRACK_PITCH_M: f64 = 4.0;
+/// How far the outer tracks of a piece of `n` tracks lie from its centre line, m: 0 for single track, 2 for double, 6 for 4.
+pub fn outer_offset_m(n: usize) -> f64 {
+    (n.max(1) as f64 - 1.0) / 2.0 * TRACK_PITCH_M
+}
 /// Across a node, the gap between the outer tracks of two neighbouring piece ends, m (T-3444 05-sim
 /// "Node positions"): two double ends' centres 8 m apart, so their tracks never interleave.
 pub const END_GAP_M: f64 = 4.0;

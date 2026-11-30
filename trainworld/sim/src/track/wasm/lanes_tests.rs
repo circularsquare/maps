@@ -211,6 +211,7 @@ fn t3952_partners() {
         }
     }
     let mut a = api(true);
+    a.old_quads = true;
     a.set_route_tangent(true);
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
     let net = &a.w.net;

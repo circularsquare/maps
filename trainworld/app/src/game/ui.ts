@@ -489,7 +489,8 @@ export const tramTrack = signal(saved.build?.tram === true);
  * drawn as off-street tram track is, so `tramTrack` is on with it; the street and real network snaps are off and the
  * track double while it is picked, and come back as they were when another type is. */
 export const buswayTrack = signal(saved.build?.tram === true && saved.build?.busway === true);
-/** T-2931: the track tool lays quad track (two pairs) instead of double; high-speed (T-3126) and tram (T-3166) too. */
+/** T-2931: the track tool lays quad track instead of double, one piece of 4 tracks (T-4776; an old save's two pairs carry on as
+ * pairs); high-speed (T-3126) and tram (T-3166) too. */
 export const quadTrack = signal(saved.build?.tracks === 4 && saved.build?.busway !== true);
 /** T-3262: the track count the player last picked. Single is kept here while High speed or Tram shows it as
  * double, and comes back with Regular; it is what the browser remembers. */

@@ -52,7 +52,7 @@ import { planStopsOf, type Level, type TrackEdge } from "../game/types";
 import { endHeading } from "./curveCircle";
 import { ahead, asRun, editsSentCount, lastSentSeq, setRunBreak, type Ahead, type Show } from "../game/pending";
 import { ghostTangent, LOCAL_PX, sameLine, warmGhostLocal, type TangentSpec } from "./ghostLocal";
-import { ghostChevrons, joinedGhost, strokesFromPreview, TAPER_M, type Strokes } from "./network";
+import { ghostChevrons, joinedGhost, strokesFromPreview, strokesFromPreviewTracks, TAPER_M, type Strokes } from "./network";
 import { type PlatformShape, type PlatformSpan } from "./stationGeometry";
 import { type Overlay } from "./overlay";
 import { marksLayer } from "./screenPlace";
@@ -69,7 +69,7 @@ import { startBuildingFloors } from "./buildingFloors";
 import { playBuild } from "./buildSound";
 import { perfOff } from "../perfFlags";
 import { guessRow, settleRow } from "../ui/inspector/stopRowGuess";
-import { type LngLatish, SNAP_EDGE_PX, TRACK_NODE_PX, TRACK_EDGE_PX, DEAD_PX, DOT_MIN_PX, HELD_NEAR_PX, HELD_START_PX, BESIDE_PX, OVERLAP_PX, type Snap, type Spot, type Verdict, BESIDE_SPACING_M, LANE_HALF_M, type Placed, MAX_PIECE_KM, WAIT_MS, tooFarText, placedAt, standInPts } from "./toolParts";
+import { type LngLatish, SNAP_EDGE_PX, TRACK_NODE_PX, TRACK_EDGE_PX, DEAD_PX, DOT_MIN_PX, HELD_NEAR_PX, HELD_START_PX, BESIDE_PX, OVERLAP_PX, type Snap, type Spot, type Verdict, besideSpacingM, LANE_HALF_M, type Placed, MAX_PIECE_KM, WAIT_MS, tooFarText, placedAt, standInPts } from "./toolParts";
 import { nearTouch, touchConfirm, touchBack, touchStop, dragHandle, placeTouch } from "./toolTouch";
 import { autoPick } from "./stationAuto";
 import { nameAhead, stationClick, askLegs, placePending, layout } from "./stationTool";
@@ -727,7 +727,7 @@ export class Tools {
   }
 
   /** T-1685: with Snap beside on, open ground within BESIDE_PX of track: the nearest piece, and the
-   * spot BESIDE_SPACING_M from it on the pointer's side (local units) */
+   * spot `besideSpacingM` from it on the pointer's side (local units) */
   besideAt(px: number, py: number): { edge: number; lx: number; ly: number } | null {
     const n = this.pickNet;
     const at = pointerLocal(this.overlay, px, py);
@@ -749,7 +749,8 @@ export class Tools {
         const ux = pts[k + 3] - pts[k], uy = pts[k + 4] - pts[k + 1], ul = Math.hypot(ux, uy) || 1;
         const fx = pts[k] + ux * t, fy = pts[k + 1] + uy * t;
         const side = Math.sign(ux * (at[1] - fy) - uy * (at[0] - fx)) || 1;
-        hit = { edge, lx: fx - (uy / ul) * BESIDE_SPACING_M * side, ly: fy + (ux / ul) * BESIDE_SPACING_M * side };
+        const gap = besideSpacingM(ed?.tracks ?? 2, singleTrack.peek() ? 1 : quadTrack.peek() ? 4 : 2);
+        hit = { edge, lx: fx - (uy / ul) * gap * side, ly: fy + (ux / ul) * gap * side };
       }
     }
     return hit;
@@ -1698,6 +1699,8 @@ export class Tools {
    * says per segment (T-3134); T-3137: single track's ends on the track of double track they join, as built track's
    * are drawn, and chevrons where it would run one way. */
   ghostStrokes(a: PreviewAnswer) {
+    // T-4776: one piece of 3 or more tracks, track by track
+    if (a.tracks && a.tracks > 2) return strokesFromPreviewTracks(a.pts, a.tracks, !a.ok, a.speeds, a.marks, highSpeed.peek(), tramTrack.peek());
     let pts = a.pts, speeds = a.speeds, lanes: number | Uint8Array = a.lanes ?? 255;
     const n = this.pickNet, w = clickWorld(), j = a.joins;
     if (j && (j[0] || j[1]) && speeds && !speeds.some((v) => v < 0)) {

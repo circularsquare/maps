@@ -185,7 +185,7 @@ export function placeMarks(tk: Tools) {
     // T-3999 (T-794, T-907): after the first click on open ground, the station and its own piece toward the pointer
     tk.ring.style.display = "none";
     tk.shown = null;
-    const g = freeGhost(tk, (lx, ly, ways, perM, bad, plat, tram) => boxGhost(tk, lx, ly, ways, perM, bad, null, plat, false, null, tram));
+    const g = freeGhost(tk, (lx, ly, ways, perM, bad, plat, tram, span) => boxGhost(tk, lx, ly, ways, perM, bad, null, plat, false, null, tram, span));
     const p = tk.pointer;
     if (!g || !p) return void (tk.tag.style.display = "none");
     stationRings(tk, g.mid);

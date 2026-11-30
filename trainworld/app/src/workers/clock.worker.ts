@@ -1450,6 +1450,7 @@ async function handleMessage(msg: ToClock) {
     const ground = msg.kind === "preview" ? Array.from(a.preview_ground()) : undefined;
     const flatJunctions = msg.kind === "preview" ? a.route_flyovers_flat() : 0;
     const joins = msg.kind === "preview" ? a.route_joins() : undefined;
+    const tracks = msg.kind === "preview" ? a.route_tracks() : 0;
     // T-3168: each flyover leg's slowest curve, labelled on the map beside the route's own
     const legRows = msg.kind === "preview" ? a.preview_leg_curves() : new Float64Array(0);
     const legs = new Float64Array(legRows.length);
@@ -1464,7 +1465,7 @@ async function handleMessage(msg: ToClock) {
       const [x, y] = packLocal(rampRows[k], rampRows[k + 1]);
       ramps.set([x, y, rampRows[k + 2]], k);
     }
-    send({ kind: "preview", seq: msg.seq, ok, cost: out[1], lengthM: out[2], mult: out[4], ground, issues: ok ? [] : issues(), verts, pts, speeds, lanes, arc, anchor: anchor().version, marks, ...(joins ? { joins } : {}), ...(flatJunctions > 0 ? { noFlyover: true } : {}), ...(legs.length ? { legs } : {}), ...(ramps.length ? { ramps } : {}) }, [verts.buffer, pts.buffer, speeds.buffer, lanes.buffer, marks.buffer]);
+    send({ kind: "preview", seq: msg.seq, ok, cost: out[1], lengthM: out[2], mult: out[4], ground, issues: ok ? [] : issues(), verts, pts, speeds, lanes, arc, anchor: anchor().version, marks, ...(joins ? { joins } : {}), ...(tracks > 2 ? { tracks } : {}), ...(flatJunctions > 0 ? { noFlyover: true } : {}), ...(legs.length ? { legs } : {}), ...(ramps.length ? { ramps } : {}) }, [verts.buffer, pts.buffer, speeds.buffer, lanes.buffer, marks.buffer]);
   } else if (msg.kind === "epoch") {
     if (msg.epoch !== epoch) {
       putEpoch(msg.epoch);

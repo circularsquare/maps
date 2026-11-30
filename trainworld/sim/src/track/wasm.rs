@@ -73,6 +73,11 @@ pub struct TrackApi {
     route_vertices: Vec<Pi>,
     /// The express pair of the last quad route asked about (T-255), else empty.
     route_express: Vec<Pi>,
+    /// T-4776: how many tracks each piece of the last route asked about has (`route_tracks`).
+    route_tracks: u8,
+    /// T-4776: the 4 button lays two pairs, as it did before, for the tests of old saves' quads.
+    #[cfg(test)]
+    pub(super) old_quads: bool,
     /// T-3092: the crossing legs of the flyovers the last route asked about lays, each J3 to J2.
     route_legs: Vec<Vec<Pi>>,
     /// T-3168: the last preview's crossing legs' vertex rows (`preview_leg_curves`).
@@ -465,6 +470,9 @@ impl TrackApi {
             last_trains: 0.0,
             route_vertices: vec![],
             route_express: vec![],
+            route_tracks: 2,
+            #[cfg(test)]
+            old_quads: false,
             route_legs: vec![],
             preview_leg_rows: vec![],
             preview_ramps: vec![],
@@ -2921,6 +2929,9 @@ mod joins_tests;
 /// T-4024: Add a track.
 #[cfg(test)]
 mod addtrack_tests;
+/// T-4776: the 4 button's one piece of 4 tracks.
+#[cfg(test)]
+mod quad_piece_tests;
 #[cfg(test)]
 mod plats_tests;
 /// T-4067: an added track connected manually.

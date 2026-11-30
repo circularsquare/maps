@@ -769,6 +769,24 @@ export function strokesFromPreview(pts: Float32Array, bad: boolean, speed?: Floa
   return strokes;
 }
 
+/** T-4776: a route preview of one piece of 3 or more tracks (`PreviewAnswer.tracks`): each track at its offset
+ * (`offsetsOf`), drawn as a built piece of that many is (F_MEMBER, T-4704); `speed` per segment of `pts` */
+export function strokesFromPreviewTracks(pts: Float32Array, tracks: number, bad: boolean, speed?: Float32Array, simMarks?: ArrayLike<number>, hsr = false, tram = false): Strokes {
+  const b = new StrokeBuilder();
+  const flags = F_BLUEPRINT | F_PLACEMENT | F_MEMBER | (bad ? F_BAD : 0) | (hsr ? F_HSR : 0) | (tram ? F_TRAM : 0);
+  const tp = trackPoints(pts, offsetsOf({ tracks }), undefined, true);
+  const sp: number[] = [];
+  for (const t of [{ pts: tp.lpts, src: tp.src }, ...(tp.more ?? [])]) {
+    const from: number[] = [];
+    b.add(t.pts, TRACK, 0xffffffff, flags, false, 0, undefined, 0, undefined, undefined, from);
+    if (speed) for (const k of from) sp.push(speed[t.src ? t.src[k] : k] ?? 0);
+  }
+  const strokes = b.build();
+  strokes.marks = previewMarks(pts, simMarks);
+  if (speed) strokes.speed = Float32Array.from(sp);
+  return strokes;
+}
+
 /** One stroke set from a preview of several alignments (`parts`), red when it cannot be built; `hsr`: drawn as high-speed track (T-1949) */
 export function previewStrokes(a: PreviewAnswer, hsr = false): Strokes | null {
   const parts = a.parts ?? new Uint32Array([0, a.pts.length / 3]);
@@ -811,12 +829,11 @@ export function strokesFromParts(parts: Float32Array[], bad: boolean, placement 
 
 /** T-4148: edges the track model added, as the strokes the network will lay for them (blueprint, their kind's look, double
  * track's lanes), for drawing them ahead of it; `pts` are local units, x, y, z each */
-export function strokesFromPieces(pieces: readonly { edge: number; pts: Float32Array; tracks: 1 | 2; kind: number }[]): Strokes {
+export function strokesFromPieces(pieces: readonly { edge: number; pts: Float32Array; tracks: number; kind: number }[]): Strokes {
   const b = new StrokeBuilder(false, MIN_SEG_M);
   for (const p of pieces) {
-    const lp = plainLane(p.pts, p.tracks === 2 && p.kind !== 4);
     const flags = F_BLUEPRINT | (p.kind === 1 ? F_HSR : 0) | (p.kind >= 2 ? F_TRAM : 0) | (p.kind === 4 ? F_BUSWAY : 0);
-    b.add(lp.lpts, TRACK, p.edge, flags, false, 0, undefined, lp.lane);
+    addPiece(b, p.pts, p.edge, flags, p);
   }
   return b.build();
 }
@@ -824,12 +841,11 @@ export function strokesFromPieces(pieces: readonly { edge: number; pts: Float32A
 /** T-4214 stage E: pieces of the map the tools pick on drawn in place of the drawn edges they replace (map/clickMap.ts
  * `openUnder`), with the look network.ts lays an edge with (built or blueprint, switched off, high speed, tram, busway, its
  * tracks); `pts` are local units, x, y, z each. Its junction tapers and single-track splits wait for the network. */
-export function strokesFromRows(pieces: readonly { pts: Float32Array; row: { id: number; built: boolean; off?: boolean; hsr?: boolean; kind?: number; tracks: 1 | 2 } }[]): Strokes {
+export function strokesFromRows(pieces: readonly { pts: Float32Array; row: { id: number; built: boolean; off?: boolean; hsr?: boolean; kind?: number; tracks: number; offsets?: number[] } }[]): Strokes {
   const b = new StrokeBuilder(false, MIN_SEG_M);
   for (const { pts, row: e } of pieces) {
     const flags = (e.built ? 0 : F_BLUEPRINT | (e.off ? F_OFF : 0)) | (e.hsr ? F_HSR : 0) | (e.kind ? F_TRAM : 0) | (e.kind === 4 ? F_BUSWAY : 0);
-    const lp = plainLane(pts, e.kind !== 4 && e.tracks === 2);
-    b.add(lp.lpts, TRACK, e.id, flags, false, 0, undefined, lp.lane);
+    addPiece(b, pts, e.id, flags, e);
   }
   return b.build();
 }
@@ -901,7 +917,7 @@ interface LanePoints { lpts: Float32Array; lane: number | Uint8Array; src: numbe
 /** A piece's tracks (T-3955, `ClockEdge.offsets`): per track its offset and where it is drawn at the piece's a and
  * b ends, m left looking from a to b; without rows, today's: single on the centre line, double 2 m either side (more
  * tracks as far apart about it). */
-const offsetsOf = (e: Pick<ClockEdge, "offsets" | "tracks">): number[] =>
+const offsetsOf = (e: { offsets?: number[]; tracks: number }): number[] =>
   e.offsets?.length ? e.offsets
     : e.tracks === 2 ? [-HALF_GAP_M, -HALF_GAP_M, -HALF_GAP_M, HALF_GAP_M, HALF_GAP_M, HALF_GAP_M]
     : e.tracks > 2 ? Array.from({ length: e.tracks * 3 }, (_, k) => (Math.floor(k / 3) - (e.tracks - 1) / 2) * 2 * HALF_GAP_M)
@@ -1158,7 +1174,7 @@ function trackPoints(pts: Float32Array, offs: readonly number[], held?: Held, ap
 const slotOrder = (offs: readonly number[]) => Array.from({ length: offs.length / 3 }, (_, t) => t).sort((p, q) => offs[q * 3] - offs[p * 3]);
 
 /** T-4847: each track's offset from piece `e`'s centre line, m left looking a to b, by slot from the left. */
-export function slotOffsets(e: Pick<ClockEdge, "offsets" | "tracks">): number[] {
+export function slotOffsets(e: { offsets?: number[]; tracks: number }): number[] {
   const offs = offsetsOf(e);
   return slotOrder(offs).map((t) => offs[t * 3]);
 }
@@ -1203,6 +1219,18 @@ export function ghostChevrons(s: Strokes, joins: ArrayLike<number> | undefined):
 /** T-4148, T-4214: a piece drawn ahead of the network, before the sim's track rows come: double track as one stroke at its
  * plain gap, single track on its centre line */
 const plainLane = (pts: Float32Array, double: boolean): LanePoints => ({ lpts: pts, lane: double ? 255 : 0, src: null });
+
+/** T-4776: a piece drawn ahead of the network (`strokesFromPieces`, `strokesFromRows`) into `b`: single track or a double
+ * as one stroke, a piece of 3 or more track by track at its offsets (`offsetsOf`), as the network draws it (F_MEMBER, T-4704) */
+function addPiece(b: StrokeBuilder, pts: Float32Array, edge: number, flags: number, e: { offsets?: number[]; tracks: number; kind?: number }) {
+  if (e.tracks > 2 && e.kind !== 4) {
+    const tp = trackPoints(pts, offsetsOf(e), undefined, true);
+    for (const t of [tp.lpts, ...(tp.more ?? []).map((m) => m.pts)]) b.add(t, TRACK, edge, flags | F_MEMBER, false, 0, undefined, 0);
+    return;
+  }
+  const lp = plainLane(pts, e.tracks === 2 && e.kind !== 4);
+  b.add(lp.lpts, TRACK, edge, flags, false, 0, undefined, lp.lane);
+}
 
 /**
  * T-3212: single track's points with its splits at stations (`singleSplitEnds`), the edge `lenM`

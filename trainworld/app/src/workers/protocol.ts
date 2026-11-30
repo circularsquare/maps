@@ -1189,6 +1189,8 @@ export type FromClock =
       speeds?: Float32Array;
       /** T-3134: its track per segment, as `speeds`: 0 single, 255 double */
       lanes?: Uint8Array;
+      /** T-4776: the tracks of the one piece a route lays, where 3 or more (`TrackApi::route_tracks`) */
+      tracks?: number;
       /** T-3134: a node drag's track per part: 0 single, 255 double */
       partLanes?: Uint8Array;
       /** T-3137: a route's `TrackApi::route_joins`: the track of double track its start and end join (0 none, 1

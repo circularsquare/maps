@@ -636,6 +636,7 @@ fn a_bridge_off_constructed_track_and_quad_track() {
     bridge_ok(&a, new);
     // quad track: both pairs cross on a bridge
     let mut q = api();
+    q.old_quads = true;
     water(&mut q, &[(1000.0, 1300.0)]);
     let e = ends(&q, (0.0, 0.0), (3000.0, 0.0));
     let pv = q.preview_route(&e, &[], 4, false);

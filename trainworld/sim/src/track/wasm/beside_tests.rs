@@ -277,7 +277,7 @@ fn beside_sweep_real_save() {
                                 println!("run piece: [{}]", ll(r));
                             }
                             println!("start {:?} pointer {:?}", a.to_lonlat(st[2], st[3]), a.to_lonlat(q.0, q.1));
-                            println!("beside_ends: {:?}", a.beside_ends(&ends, e).map(|r| (r.1.len() / 4, r.2, r.3, r.4)));
+                            println!("beside_ends: {:?}", a.beside_ends(&ends, e, beside::BESIDE_SPACING).map(|r| (r.1.len() / 4, r.2, r.3, r.4)));
                         }
                         if shown[kind] < 4 {
                             shown[kind] += 1;

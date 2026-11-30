@@ -39,6 +39,7 @@ fn tram_track_is_drawn_double_priced_by_its_table_and_saved() {
     let mut plain = api();
     assert_eq!(route(&mut plain, (0.0, 0.0), (3000.0, 0.0), 2), 0);
     let mut a = api();
+    a.old_quads = true;
     a.set_route_kind(3);
     // quad is two tram doubles (T-3166)
     assert_eq!(route(&mut a, (0.0, 0.0), (3000.0, 0.0), 2), 0, "{}", a.issues());
@@ -603,6 +604,7 @@ fn a_tram_stop_takes_a_terminal_and_passing_tracks_priced_as_tram_track() {
 fn tram_track_takes_crossovers_priced_as_tram_track() {
     let build = |kind: u8| {
         let mut a = api();
+        a.old_quads = true;
         a.set_cash(1e6);
         a.set_route_kind(kind);
         assert_eq!(route(&mut a, (0.0, 0.0), (3000.0, 0.0), 4), 0, "{}", a.issues());

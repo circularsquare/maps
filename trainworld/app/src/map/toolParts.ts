@@ -50,6 +50,9 @@ export const KNOWN_PX = 16;
 export const LAYOUT_ISSUES = new Set(["PlatformTooLong", "PlatformStation", "PlatformJunction", "PlatformJoint", "PlatformCrossing", "PlatformNotLevel", "StationPorts", "StationJunction"]);
 /** track drawn beside track, centre to centre (sim `BESIDE_SPACING`, T-1895) */
 export const BESIDE_SPACING_M = 12;
+/** T-4776: centre to centre between track of `near` tracks and a route of `tracks` drawn beside it, m (sim
+ * `beside_spacing`): 8 m between their nearest tracks, a piece's outer tracks 2 m a track apart from its middle */
+export const besideSpacingM = (near: number, tracks: number) => Math.max(BESIDE_SPACING_M, 8 + (Math.max(near, 1) - 1) * 2 + (Math.max(tracks, 1) - 1) * 2);
 /** each of double track's two tracks from its centre line once drawn apart, m (renderer.ts `LANE_M`, sim `LANE_HALF_M`) */
 export const LANE_HALF_M = 2;
 

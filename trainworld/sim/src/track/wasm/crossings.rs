@@ -405,7 +405,7 @@ impl TrackApi {
     fn tight_for(&self, e: u32, n: usize, min_r: f64) -> Result<(), Issue> {
         let Some(d) = self.editable(e) else { return Ok(()) };
         let f = self.w.net.fit(&vertices_of(&self.w.net, &d, &[]));
-        let (was, now) = ((n as f64 - 1.0) / 2.0 * TRACK_PITCH_M, n as f64 / 2.0 * TRACK_PITCH_M);
+        let (was, now) = (outer_offset_m(n), outer_offset_m(n + 1));
         if f.radius.iter().any(|&r| r > 0.0 && r - was >= min_r - 1e-6 && r - now < min_r - 1e-6) {
             return Err(Issue::AddTrack { edge: e, why: "Tight" });
         }

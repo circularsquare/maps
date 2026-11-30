@@ -202,6 +202,7 @@ fn stations(a: &TrackApi, name: &str) -> Vec<u32> {
 #[test]
 fn quad_station_one_pair_per_click_and_no_crossovers() {
     let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.old_quads = true;
     a.set_route_tangent(true);
     route(&mut a, [0.0, 0.0, 0.0, 0.0, 0.0], 3000.0, 0.0, 4);
     assert!(a.crossover_edges().is_empty(), "drawing quad adds none");
@@ -241,6 +242,7 @@ fn quad_station_one_pair_per_click_and_no_crossovers() {
 fn passed_stations_in_path_order() {
     for tracks in [2u8, 4] {
         let mut a = TrackApi::new(-73.985, 40.758, true);
+        a.old_quads = true;
         a.set_route_tangent(true);
         route(&mut a, [0.0, 0.0, 0.0, 0.0, 0.0], 6000.0, 0.0, tracks);
         let xs = [500.0, 1700.0, 2900.0, 4100.0, 5500.0];
@@ -274,6 +276,7 @@ fn passed_stations_in_path_order() {
 #[test]
 fn drop_stop_end_line_and_stop_passed_keep_the_path() {
     let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.old_quads = true;
     a.set_route_tangent(true);
     route(&mut a, [0.0, 0.0, 0.0, 0.0, 0.0], 6000.0, 0.0, 4);
     let xs = [500.0, 1700.0, 2900.0, 4100.0, 5500.0];
@@ -370,6 +373,7 @@ fn line_train_length_capped_by_platforms() {
 #[test]
 fn old_saves_with_crossovers_and_single_track_still_run() {
     let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.old_quads = true;
     a.set_route_tangent(true);
     // single track with two stations
     route(&mut a, [0.0, 0.0, 0.0, 0.0, 0.0], 0.0, 3000.0, 1);
@@ -499,6 +503,7 @@ fn high_speed_quad_is_two_high_speed_doubles() {
     dbl.set_route_hsr(true);
     let pd = dbl.preview_route(&ends, &[], 2, false);
     let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.old_quads = true;
     a.set_route_hsr(true);
     let pq = a.preview_route(&ends, &[], 4, false);
     assert_eq!(pq[0], 1.0, "{}", a.issue_kinds());

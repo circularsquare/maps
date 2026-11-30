@@ -230,6 +230,7 @@ fn a_flip_keeps_the_platform_on_its_track() {
 #[test]
 fn a_twin_serves_the_same_way() {
     let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.old_quads = true;
     a.set_route_tangent(true);
     let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];
     assert_eq!(a.add_route(&ends, &[], 4, false), 0, "{}", a.issues());

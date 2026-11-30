@@ -5,8 +5,17 @@ use super::*;
 
 /// Pieces walked from the start's piece, all told, looking for the end's.
 const BESIDE_WALK: usize = 400;
-/// Centre line to centre line between track and a route drawn beside it, m (T-1685; T-1895).
+/// Centre line to centre line between track and a route drawn beside it, m (T-1685; T-1895), the least: wider pieces
+/// keep `BESIDE_CLEAR_M` between their nearest tracks (`beside_spacing`).
 pub const BESIDE_SPACING: f64 = 12.0;
+/// T-4776: between the nearest tracks of track and a route drawn beside it, m: `BESIDE_SPACING` between two doubles.
+const BESIDE_CLEAR_M: f64 = 8.0;
+
+/// T-4776: centre line to centre line between track whose widest piece has `near` tracks and a route of `tracks` drawn
+/// beside it, m: 12 for two doubles (and anything narrower), 16 for a quad beside a double, 20 for two quads.
+pub fn beside_spacing(near: usize, tracks: usize) -> f64 {
+    BESIDE_SPACING.max(BESIDE_CLEAR_M + outer_offset_m(near) + outer_offset_m(tracks))
+}
 
 impl TrackApi {
     /// `route_op`'s ends and PIs for a route beside the run of track through piece `eb` (the one
@@ -20,7 +29,8 @@ impl TrackApi {
     /// Distances and sides are taken from the track as fitted, curves and all, and the line is cut
     /// where the start and end are, inside a curve too. None if an end is on track, or every way
     /// onto the line would cross the track. Last, the run's pieces along the stretch the route is beside.
-    pub(super) fn beside_ends(&self, ends: &[f64], eb: u32) -> Option<(Vec<f64>, Vec<f64>, bool, Vec<u32>, Vec<u32>)> {
+    /// T-4776: `spacing` is `beside_gap`'s.
+    pub(super) fn beside_ends(&self, ends: &[f64], eb: u32, spacing: f64) -> Option<(Vec<f64>, Vec<f64>, bool, Vec<u32>, Vec<u32>)> {
         let net = &self.w.net;
         let at = |c: &[f64]| -> Option<(f64, f64, bool)> {
             match c[0] as i32 {
@@ -49,13 +59,13 @@ impl TrackApi {
             (pa, pb) = (place(&f, a.0, a.1), place(&f, b.0, b.1));
         }
         let k = kk(scaled, a.1);
-        let gap = BESIDE_SPACING * k;
+        let gap = spacing * k;
         let da = pa.1.abs();
         let on_line = (da - gap).abs() <= gap / 2.0 || !a.2 && da <= gap * 3.0;
         let sign = |o: f64| if o >= 0.0 { 1.0 } else { -1.0 };
         let side = if da > gap / 2.0 && (a.2 || !on_line) { sign(pa.1) } else { sign(pb.1) };
         // `express_verts` takes the spacing as a multiple of the quad's
-        let scale = side * BESIDE_SPACING / QUAD_SPACING;
+        let scale = side * spacing / QUAD_SPACING;
         let level = ends[9] as i8;
         // the line from chainage `from` to the end, and its own ends
         let line = |from: f64| -> Option<(Vec<Pi>, (f64, f64), (f64, f64))> {
@@ -129,6 +139,44 @@ impl TrackApi {
         if !net.edge_ok(ea) || !net.edge_ok(eb) {
             return None;
         }
+        let run = self.run_through(ea);
+        if !run.iter().any(|r| r.0 == eb) {
+            return None;
+        }
+        let mut v: Vec<Pi> = vec![];
+        for &(e, rev) in &run {
+            let mut d = self.editable(e)?;
+            if rev {
+                d.pis.reverse();
+                std::mem::swap(&mut d.a, &mut d.b);
+            }
+            let mut s = vertices_of(net, &d, &[]);
+            let f = geom::fit_in(&s, scaled);
+            for i in 1..s.len() - 1 {
+                if f.radius[i] > 0.0 {
+                    s[i].radius = quant(f.radius[i]);
+                }
+            }
+            if !v.is_empty() {
+                s.remove(0);
+            }
+            v.extend(s);
+        }
+        Some((v, run.iter().map(|r| r.0).collect()))
+    }
+
+    /// T-4776: how far from the run of track through piece `eb` a route of `tracks` is drawn beside it, m
+    /// (`beside_spacing` for the run's widest piece).
+    pub(super) fn beside_gap(&self, eb: u32, tracks: u8) -> f64 {
+        let net = &self.w.net;
+        let near = if net.edge_ok(eb) { self.run_through(eb).iter().map(|r| net.edge_tracks[r.0 as usize] as usize).max().unwrap_or(1) } else { 1 };
+        beside_spacing(near, tracks as usize)
+    }
+
+    /// The run of track through piece `ea`, through plain joints and stations (at most `BESIDE_WALK` pieces): its pieces in
+    /// order, and whether each runs b to a.
+    fn run_through(&self, ea: u32) -> Vec<(u32, bool)> {
+        let net = &self.w.net;
         let mut run = vec![(ea, false)];
         let mut nodes = vec![net.edge_a[ea as usize], net.edge_b[ea as usize]];
         for back in [false, true] {
@@ -153,29 +201,7 @@ impl TrackApi {
                 }
             }
         }
-        if !run.iter().any(|r| r.0 == eb) {
-            return None;
-        }
-        let mut v: Vec<Pi> = vec![];
-        for &(e, rev) in &run {
-            let mut d = self.editable(e)?;
-            if rev {
-                d.pis.reverse();
-                std::mem::swap(&mut d.a, &mut d.b);
-            }
-            let mut s = vertices_of(net, &d, &[]);
-            let f = geom::fit_in(&s, scaled);
-            for i in 1..s.len() - 1 {
-                if f.radius[i] > 0.0 {
-                    s[i].radius = quant(f.radius[i]);
-                }
-            }
-            if !v.is_empty() {
-                s.remove(0);
-            }
-            v.extend(s);
-        }
-        Some((v, run.iter().map(|r| r.0).collect()))
+        run
     }
 }
 

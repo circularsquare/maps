@@ -130,6 +130,14 @@ impl TrackApi {
         Op::Batch(ops)
     }
 
+    /// T-4776: the 4 button lays two pairs everywhere (`old_quads`, the tests' old saves), not one piece.
+    fn two_pair_quads(&self) -> bool {
+        #[cfg(test)]
+        return self.old_quads;
+        #[cfg(not(test))]
+        false
+    }
+
     /// The route's last end is an existing bare track end (T-3713); its start is the player's own pick of that end.
     fn route_end_bare(&self, ends: &[f64]) -> bool {
         matches!(end_from(&ends[5..10]), End::Node(n) if bare_end(&self.w.net, n))
@@ -138,15 +146,16 @@ impl TrackApi {
     fn route_op_plain(&mut self, ends: &[f64], pis: &[f64], tracks: u8) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
         if let Some(eb) = self.route_beside.take().filter(|_| pis.is_empty()) {
             let scaled = self.w.net.frame().scaled();
+            let gap = self.beside_gap(eb, tracks);
             // T-1895: never across the track followed, lead-ins included (a start on that track
             // meets it there)
             let crossed = |s: &Self, run: &[u32], verts: &[Pi]| {
-                let skip = 0.5 * beside::BESIDE_SPACING * kk(scaled, verts[0].y);
+                let skip = 0.5 * gap * kk(scaled, verts[0].y);
                 let on_run = run.iter().any(|&e| s.w.net.edge_ok(e) && s.w.net.project(e, verts[0].x, verts[0].y).1 < skip);
                 run.iter().any(|&e| s.w.net.edge_ok(e) && beside::route_crosses(verts, s.w.net.edge_pieces(e), scaled, if on_run { 2.0 * skip } else { 0.0 }))
             };
             let mut followed = None;
-            if let Some((b_ends, b_pis, on_line, run, along)) = self.beside_ends(ends, eb) {
+            if let Some((b_ends, b_pis, on_line, run, along)) = self.beside_ends(ends, eb, gap) {
                 // a start on the line leaves along it; one coming in keeps its lead-in
                 self.beside_on = on_line;
                 let r = self.route_op_ramped(&b_ends, &b_pis, tracks);
@@ -156,7 +165,7 @@ impl TrackApi {
                         let (nn, ne) = (nn.clone(), ne.clone());
                         self.release(&nn, &ne);
                     }
-                    _ if tracks == 4 => return r,
+                    _ if tracks > 2 => return r,
                     _ => return r.map(|(op, verts, nn, ne)| (self.beside_bundle(op, &along), verts, nn, ne)),
                 }
                 followed = Some(run);
@@ -213,8 +222,6 @@ impl TrackApi {
     fn route_op_as(&mut self, ends: &[f64], pis: &[f64], tracks: u8) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
         let mut pis = pis_from(pis);
         let scaled = self.w.net.frame().scaled();
-        // T-3121: a target speed under the kind's smallest curve's lays out that curve
-        let cap = self.route_cap.max(self.route_kind_of(tracks).spec().min_radius);
         let (a, b) = (end_from(&ends[0..5]), end_from(&ends[5..10]));
         let lift = [matches!(a, End::Free { .. }), matches!(b, End::Free { .. })];
         let mut new_nodes = vec![];
@@ -262,7 +269,13 @@ impl TrackApi {
         self.bridge_short = Issue::BridgeNoRoom;
         // T-418: ending on open ground, the segment is one arc through the end; ending on track it
         // must join that like a turnout, so it keeps the usual shape
-        let quad = tracks == 4;
+        // T-4776 (T-4758 stage F): the 4 button lays one piece of 4 tracks; from or to a loose end of an old two-pair quad
+        // (`bundle_end_beside` finds the other pair's end beside it) it lays two pairs as before, so both carry on
+        let quad = tracks == 4 && (self.two_pair_quads() || [ra.node, rb.node].into_iter().any(|n| bundle_end_beside(&self.w.net, n).is_some()));
+        // T-3121: a target speed under the kind's smallest curve's lays out that curve; T-4776: on a piece of 3 or more
+        // tracks, its inner track's (`tight_for`'s rule)
+        let r_min = route_min_radius(self.route_kind_of(tracks), if quad { 2 } else { tracks });
+        let cap = self.route_cap.max(r_min);
         let through = self.route_tangent && pis.is_empty();
         // T-423: quad drawn through points carries both pairs on from a loose quad end, the other
         // pair's end beside the one clicked (on either side); from other track it swings out as in
@@ -350,6 +363,7 @@ impl TrackApi {
         // High-speed quad is two high-speed doubles (T-3126); single track is never high-speed.
         let kind = self.route_kind_of(tracks);
         let tracks = if quad { 2 } else { tracks };
+        self.route_tracks = tracks;
         // One piece of track per corner clicked (T-244), joined at plain nodes, the shape unchanged.
         // T-656: ground level over water is a bridge, raised over the water with ramps on land.
         // Clicked corners at ground level too (T-667, the real-network snap's routes, T-727): the
@@ -400,11 +414,18 @@ impl TrackApi {
         let (shape, clicks) = (bridged.as_deref().unwrap_or(&verts), cut(&bridged, verts.len(), pis.len()));
         // T-3027: a route whose ramps a shorter length might fit (`route_op`)
         self.route_levels |= self.bridge_refused || shape.iter().any(|p| p.level != shape[0].level);
+        // T-4776: no curve of a piece of 3 or more tracks puts its inner track under the kind's least radius
+        if tracks > 2 {
+            if let Some(j) = geom::fit_min(shape, scaled, R_CAP, r_min).issues.iter().find_map(|g| if let GeomIssue::RadiusTooSmall(j) = g { Some(*j) } else { None }) {
+                self.release(&new_nodes, &new_edges);
+                return Err(Issue::Geom { edge: u32::MAX, issue: GeomIssue::RadiusTooSmall(j) });
+            }
+        }
         // T-2927: street tram track's curves that leave the street are tram track
         let pieces = if kind == TrackKind::StreetTram {
             street_over_water(&self.w.net, street_pieces(shape, first_click, clicks, scaled, &self.route_street))
         } else {
-            stroke_pieces(shape, first_click, clicks, scaled, kind.spec().min_radius).into_iter().map(|p| (p, kind)).collect()
+            stroke_pieces(shape, first_click, clicks, scaled, r_min).into_iter().map(|p| (p, kind)).collect()
         };
         let first_piece = new_edges.len();
         self.push_pieces(&pieces, ra.node, rb.node, tracks, &mut ops, &mut new_nodes, &mut new_edges);
@@ -1256,6 +1277,12 @@ impl TrackApi {
         self.route_join_out.iter().chain(&self.route_ways).copied().collect()
     }
 
+    /// T-4776: how many tracks each piece of the last route asked about (preview or add) has side by side: 4 for the 4
+    /// button's one piece, 2 for double track and each pair of an old quad's, 1 for single track.
+    pub fn route_tracks(&self) -> u8 {
+        self.route_tracks
+    }
+
     /// The circle of the last route preview's tangent arc (T-418): centre x, y and ground radius,
     /// even when the route was refused; empty when it had none.
     pub fn route_arc(&self) -> Vec<f64> {
@@ -1264,7 +1291,7 @@ impl TrackApi {
 
     /// A real railway's line as corners for `add_route` (T-727, `trace.rs`): `lonlat` the line as
     /// lon, lat pairs from one end to the other, `tol` how far the track may lie from it (ground
-    /// m), quad track (`tracks` 4) keeping its inner pair at 100 m, curves laid out for the design
+    /// m), quad track (`tracks` 4) keeping its inner track at 100 m, curves laid out for the design
     /// speed (`set_design_speed`, T-1290). Returns [worst, mean distance
     /// (m), corner count, then each corner's x, y, radius (0 auto), level], or empty if it cannot
     /// be fitted.
@@ -1278,7 +1305,7 @@ impl TrackApi {
     pub fn trace_start(&self, lonlat: &[f64], tol: f64, tracks: u8, level: i8) -> RouteTrace {
         let f = self.w.net.frame();
         let line: Vec<(f64, f64)> = lonlat.chunks_exact(2).map(|p| f.from_lonlat(p[0], p[1])).collect();
-        let r_min = if tracks == 4 { TRACE_MIN_RADIUS + QUAD_SPACING } else { TRACE_MIN_RADIUS };
+        let r_min = TRACE_MIN_RADIUS + if tracks > 2 { outer_offset_m(tracks as usize) } else { 0.0 };
         RouteTrace { t: crate::track::trace::Tracer::new(&line, f.scaled(), tol, r_min, self.route_cap, level) }
     }
 
@@ -1293,12 +1320,12 @@ impl TrackApi {
 
     /// T-3129: a road's line (lon, lat pairs) as rail track: `trace_kind` for the regular or high-speed
     /// kind, but each curve as wide as the design speed's radius (`set_design_speed`) allows while it
-    /// passes within `tol` ground m of the road's corner; quad track keeps its inner pair `QUAD_SPACING` wider.
+    /// passes within `tol` ground m of the road's corner; quad track keeps its inner track at the kind's least radius.
     pub fn trace_road(&self, lonlat: &[f64], tol: f64, hsr: bool, quad: bool, level: i8) -> RouteTrace {
         let f = self.w.net.frame();
         let line: Vec<(f64, f64)> = lonlat.chunks_exact(2).map(|p| f.from_lonlat(p[0], p[1])).collect();
         let s = TrackKind::from_hsr(hsr).spec();
-        let r_min = s.min_radius + if quad { QUAD_SPACING } else { 0.0 };
+        let r_min = route_min_radius(TrackKind::from_hsr(hsr), if quad { 4 } else { 2 });
         RouteTrace { t: crate::track::trace::Tracer::new(&line, f.scaled(), tol, r_min, self.route_cap.max(r_min), level).tight_within(tol) }
     }
 
@@ -1516,8 +1543,8 @@ impl TrackApi {
 
     /// A station on open ground (T-794): a straight piece of new track between two free `ends` (as
     /// `add_route`'s, both kind 0) and a station at its middle, one undoable edit. The piece's ends
-    /// are ordinary loose ends. On quad (`tracks` 4) the express pair gets the twin, as on drawn
-    /// quad track. 0 when placed; otherwise `issue_kinds()` says why.
+    /// are ordinary loose ends. On quad (`tracks` 4) one piece of 4 tracks with a platform on each (T-4776). 0 when placed;
+    /// otherwise `issue_kinds()` says why.
     pub fn add_free_station(&mut self, ends: &[f64], tracks: u8, platform: u16, name: String) -> u32 {
         self.free_station(ends, tracks, platform, name, false)
     }
@@ -1569,7 +1596,7 @@ impl TrackApi {
         if ends.len() < 10 || ends[0] != 0.0 || ends[5] != 0.0 {
             return self.refuse(Issue::Geom { edge: u32::MAX, issue: GeomIssue::ZeroLeg(0) });
         }
-        // through: a quad piece's express pair gets its own ends beside the drawn pair's
+        // through: two pairs' express pair (`old_quads`) gets its own ends beside the drawn pair's
         // a platform is level, so the piece never ramps over track it crosses
         let keep = (self.route_tangent, self.route_ramp);
         (self.route_tangent, self.route_ramp) = (true, false);
@@ -1601,8 +1628,9 @@ impl TrackApi {
         };
         let own = self.new_own(&name);
         let st = StationData { platform, name, named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own, road: None, at: Default::default(), id: None };
-        // on quad, the drawn pair's only (T-1687)
-        let r = self.station_ops(Some(&route), &[(e, s)], &st, dry, true, self.old_pick());
+        // T-4776: on the 4 button's piece, platforms on all its tracks (the window of all of them, centred on its middle)
+        let pick = if tracks > 2 && self.station_one.is_none() { Pick { template: TEMPLATE_SIDE, count: tracks, pt: Some([mx, my]) } } else { self.old_pick() };
+        let r = self.station_ops(Some(&route), &[(e, s)], &st, dry, true, pick);
         if r != 0 || dry {
             self.release(&nn, &ne);
         }
@@ -2510,6 +2538,12 @@ pub(super) fn stored_ramp(m: u16, kind: TrackKind) -> u16 {
 }
 
 /// T-3963: the station tool's templates (03-tools.md "The station tool"), `add_station_as`'s `template`.
+/// T-4776: the smallest radius on the centre line of a route of `tracks` of `kind`: the kind's least, and on a piece of 3
+/// or more its inner track's, so that track is no tighter (`tight_for`'s rule for Add a track).
+fn route_min_radius(kind: TrackKind, tracks: u8) -> f64 {
+    kind.spec().min_radius + if tracks > 2 { outer_offset_m(tracks as usize) } else { 0.0 }
+}
+
 pub const TEMPLATE_SIDE: u8 = 0;
 pub const TEMPLATE_ISLAND: u8 = 1;
 pub const TEMPLATE_SINGLE: u8 = 2;

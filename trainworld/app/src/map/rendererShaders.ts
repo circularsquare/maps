@@ -244,7 +244,7 @@ void main() {
   float lfw = split ? lfm * t : lfm;
   // T-4704: one track of a piece drawn track by track: bare track is drawn as wide as a double's far out (never as single track),
   // and no narrower than the gap to its neighbour close in, so the tracks meet until they part
-  bool member = (flags & ${F_MEMBER}) != 0 && u_kind == 0 && !ghost && !placement;
+  bool member = (flags & ${F_MEMBER}) != 0 && u_kind == 0 && (ghost || !placement);
   float lfd = member ? 1.0 : lfw;
   bool bpShape = bpTrack || bpLine || ghost;
   float lt = (blueprint && !placement) || ghost ? u_lanes.w : u_width.z * (tram ? ${TRAM_WIDTH.toFixed(2)} : 1.0);
@@ -314,7 +314,8 @@ void main() {
       : wl;
     if (u_cap > 0.0 && u_lane_mode > 1) w = min(w, 0.5 * u_cap);
   }
-  if (member && u_lane_mode == 0) w = max(w, G + 1.0 + extra + (bpTrack ? (u_casing > 0.0 ? 2.0 * u_bp.y : 0.0) : cas));
+  // (a ghost's middle, 2 u_bp.y inside its rails, as wide as the gap, so its tracks' middles meet)
+  if (member && u_lane_mode == 0) w = max(w, G + 1.0 + extra + (ghost ? 2.0 * u_bp.y : bpTrack ? (u_casing > 0.0 ? 2.0 * u_bp.y : 0.0) : cas));
   // T-3378: a built busway is one road as wide as double track's two tracks (G + lt) once they would part
   if (busway && u_kind == 0 && (u_lane_mode == 0 || u_lane_mode == 2) && !bpShape && !ghost) w = max(w, G + lt + extra + cas);
   if (u_cap > 0.0) w = min(w, u_cap);

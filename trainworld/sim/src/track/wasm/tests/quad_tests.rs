@@ -7,6 +7,7 @@ fn quad_track_and_twin_stations() {
     let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(12000.0, 0.0).iter()).copied().collect();
     let pis = vec![3000.0, 400.0, 0.0, 0.0, 6000.0, 0.0, 0.0, 0.0, 9000.0, 400.0, 0.0, 0.0];
     let mut a = api();
+    a.old_quads = true;
     // continuing an existing track end, so the start becomes a junction
     let lead: Vec<f64> = free(-3000.0, 0.0).iter().chain(free(0.0, 0.0).iter()).copied().collect();
     assert_eq!(a.add_route(&lead, &[], 2, false), 0);
@@ -75,6 +76,7 @@ fn quad_snapped_through_corners_carries_both_pairs_on() {
     // T-3261: a route through corners (the real-network or road snap's) on quad track ends both pairs apart on
     // open ground, and the next carries both on from there: no junction where they meet, four loose ends
     let mut a = api();
+    a.old_quads = true;
     a.set_route_tangent(true);
     let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(1500.0, 0.0).iter()).copied().collect();
     let pis = vec![500.0, 0.0, 0.0, 0.0, 1000.0, 200.0, 0.0, 0.0];
@@ -92,6 +94,7 @@ fn quad_snapped_through_corners_carries_both_pairs_on() {
 #[test]
 fn quad_drawn_through_points_carries_both_pairs_on() {
     let mut a = api();
+    a.old_quads = true;
     a.set_route_tangent(true);
     let net_nodes = |a: &TrackApi| (0..a.w.net.node_count() as u32).filter(|&k| a.w.net.node_ok(k)).collect::<Vec<u32>>();
     let nearest = |a: &TrackApi, x: f64, y: f64| -> u32 { net_nodes(a).into_iter().min_by(|&p, &q| { let d = |k: u32| (a.w.net.node_x[k as usize] - x).hypot(a.w.net.node_y[k as usize] - y); d(p).total_cmp(&d(q)) }).unwrap() };
@@ -191,6 +194,7 @@ fn quad_drawn_through_points_carries_both_pairs_on() {
 #[test]
 fn crossover_joins_the_pairs() {
     let mut a = api();
+    a.old_quads = true;
     let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(4000.0, 0.0).iter()).copied().collect();
     assert_eq!(a.add_route(&ends, &[], 4, false), 0, "{}", a.issues());
     let edge_at = |t: &TrackApi, x: f64, y: f64| -> u32 {

@@ -50,6 +50,7 @@ fn loaded(bytes: &[u8]) -> TrackApi {
 #[test]
 fn drawn_quad_is_one_saved_bundle() {
     let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.old_quads = true;
     a.set_route_tangent(true);
     route(&mut a, [0.0, 0.0, 0.0, 0.0, 0.0], 3000.0, 0.0, 4);
     let g = grouping(&a);
@@ -79,6 +80,7 @@ fn drawn_quad_is_one_saved_bundle() {
 #[test]
 fn the_pair_beside_is_the_bundles_other_slot() {
     let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.old_quads = true;
     a.set_route_tangent(true);
     let j = route(&mut a, [0.0, 0.0, 0.0, 0.0, 0.0], 1000.0, 0.0, 4);
     route(&mut a, [1.0, j as f64, 0.0, 0.0, 0.0], 2000.0, 0.0, 4);
@@ -114,6 +116,7 @@ fn old_saves_find_bundles_once() {
     assert_eq!(grouping(&loaded(&c.save())), g);
     // drawn quad loses nothing through a save from before bundles
     let mut q = TrackApi::new(-73.985, 40.758, true);
+    q.old_quads = true;
     q.set_route_tangent(true);
     let j = route(&mut q, [0.0, 0.0, 0.0, 0.0, 0.0], 1500.0, 0.0, 4);
     route(&mut q, [1.0, j as f64, 0.0, 0.0, 0.0], 2500.0, 600.0, 4);
@@ -122,6 +125,7 @@ fn old_saves_find_bundles_once() {
     // and quad drawn as by default, its pairs meeting at both ends' nodes: a node of the two pairs' ends is no joint of
     // one pair (the twin links are joined first, and that link would put both in one slot)
     let mut d = TrackApi::new(-73.985, 40.758, true);
+    d.old_quads = true;
     let j = route(&mut d, [0.0, 0.0, 0.0, 0.0, 0.0], 2000.0, 0.0, 4);
     route(&mut d, [1.0, j as f64, 0.0, 0.0, 0.0], 4000.0, 500.0, 4);
     let g = grouping(&d);
